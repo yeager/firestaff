@@ -14,15 +14,24 @@ typedef struct DM2_V2_SceneDoor {
     int16_t right;
     int16_t forward;
     uint16_t source_tile;
+    uint16_t source_record_handle;
+    uint16_t source_record_word2;
     uint8_t state;
     uint8_t open_pct;
     uint8_t cell_index;
+    uint8_t record_source_bound;
+    uint8_t record_type;
+    uint8_t opening_dir;
+    uint8_t ornament_index;
+    uint8_t button;
+    uint8_t button_state;
 } DM2_V2_SceneDoor;
 
 typedef struct DM2_V2_SceneDoors {
     DM2_V2_SceneDoor doors[9];
     uint8_t count;
     uint16_t unresolved_mask; /* type-4 tiles without a valid live state */
+    uint16_t record_unresolved_mask; /* live door without a valid DB0 record */
     uint32_t source_hash;
 } DM2_V2_SceneDoors;
 

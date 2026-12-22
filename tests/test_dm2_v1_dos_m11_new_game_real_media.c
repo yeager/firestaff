@@ -642,10 +642,34 @@ static int dos_new_game_v2_live_door_check(M11_GameViewState *view)
                 if (dm2_v2_live_scene_capture(profile, &scene)) {
                     for (int i = 0; i < scene.doors.count; ++i) {
                         const DM2_V2_SceneDoor *door = &scene.doors.doors[i];
+                        int first = dm2_v1_dungeon_get_first_thing(
+                            dungeon, map, x, y);
+                        int handle = first < 0 ? -1 :
+                            dm2_v1_dungeon_find_thing_of_type(dungeon,
+                                (uint16_t)first, 0, 8);
+                        int type = -1, index = -1, size = 0;
+                        const uint8_t *record = handle < 0 ? NULL :
+                            dm2_v1_dungeon_get_thing_record(dungeon,
+                                (uint16_t)handle, &type, &index, &size);
+                        uint16_t word2 = 0u;
+                        if (record && size >= 4)
+                            word2 = (uint16_t)((uint16_t)record[2] |
+                                ((uint16_t)record[3] << 8));
+                        (void)index;
                         if (door->source_x == x && door->source_y == y &&
                             door->state == expected &&
                             door->cell_index == 4u &&
-                            !(scene.doors.unresolved_mask & (1u << 4))) {
+                            !(scene.doors.unresolved_mask & (1u << 4)) &&
+                            !(scene.doors.record_unresolved_mask & (1u << 4)) &&
+                            record && type == 0 && size >= 4 &&
+                            door->record_source_bound &&
+                            door->source_record_handle == (uint16_t)handle &&
+                            door->source_record_word2 == word2 &&
+                            door->record_type == (word2 & 1u) &&
+                            door->ornament_index == ((word2 >> 1) & 15u) &&
+                            door->opening_dir == ((word2 >> 5) & 1u) &&
+                            door->button == ((word2 >> 6) & 1u) &&
+                            door->button_state == ((word2 >> 11) & 1u)) {
                             dm2_v1_runtime_set_position(saved_map, saved_x,
                                                         saved_y, saved_dir);
                             game->current_level = saved_map;

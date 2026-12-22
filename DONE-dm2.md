@@ -3873,3 +3873,12 @@ single-digit glyph shape, and confirms that the icon disappears when the
 source `0x0C` timer expires. The startup gate, DOS New Game M11 test and
 SKProject core test pass locally. The fixture mutates an in-memory party;
 a natural hit and matched original-executable frame remain open.
+
+## DM2 V2 mounted door record metadata
+
+The read-only live scene now follows the mounted dungeon's DB0 record chain
+for each admitted type-4 door. It carries the record handle and raw `w2`
+alongside the source door type, opening direction, ornament and button bits,
+and marks a missing or short record unresolved. The focused DOS New Game
+original-media test passes after comparing one live scene door's fields with
+the mounted record. No 3D panel geometry or material selection is claimed.

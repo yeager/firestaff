@@ -5801,9 +5801,11 @@ overlays. Do not select the GPU path for normal play until those are modeled
 and the M11 viewport-only composition is validated against source captures.
 The live scene now uses the real runtime query for type-4 door state, and an
 original-media DOS New Game check confirms that one mounted door reaches the
-V2 receipt with its source cell and state. Derive door geometry and materials
-from source records and verify state changes across a live opening animation.
-Preserve the unresolved marker when a state or record is unavailable.
+V2 receipt with its source cell and state. The same mounted test now also
+checks the per-tile DB0 record handle and door metadata. Derive panel
+orientation, geometry and GDAT materials from that record and map controls;
+verify state changes across a live opening animation. Preserve the unresolved
+marker when a state or record is unavailable.
 
 ## Spell Reflector follow-up
 

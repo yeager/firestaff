@@ -81,3 +81,8 @@ An authentic DOS New Game test scans the mounted dungeon for a door, captures
 its cell through the live scene owner and checks the state and cell index
 against the runtime query. This verifies the read-only bridge, not door
 animation, geometry, material selection or a presented 3D frame.
+The live capture now follows each admitted door cell's mounted DB0 chain and
+stores its record handle, raw `w2` and decoded type, opening direction,
+ornament and button bits. The focused DOS original-media test compares those
+fields with the mounted record. Missing or short records remain explicitly
+unresolved; these fields do not establish panel orientation or GDAT art.
