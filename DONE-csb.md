@@ -7441,9 +7441,9 @@ A separate OpenGL 3.3 probe now draws the source-derived mesh to a GPU
 framebuffer with depth testing and culling. Mesa 4.6 readback passed for both
 original FM Towns English and Japanese dungeons: the entrance drew 60 quads
 and 360 vertices, while the closed west-door view drew 78 quads and 468
-vertices with 40,000 diagnostic door pixels at 640x400. This is a geometry
-diagnostic with semantic colors. It does not use original graphics as
-materials or establish playable 3D, PBR, performance or visual parity.
+vertices with 40,000 diagnostic door pixels at 640x400. Its initial version
+used semantic colors; the source-mean albedo follow-up below supersedes those
+colors. This does not establish playable 3D, PBR, performance or visual parity.
 
 ## V2.2 original FM Towns source albedo
 
@@ -7455,3 +7455,13 @@ respective dimensions 224x97, 224x39, 160x111 and 96x88. The source images
 all have nontrivial color variation; the flat normal, fully rough and
 nonmetallic defaults remain intact. This is a material decoding check, not
 an active textured GPU scene or a live F0093 palette check.
+
+## V2.2 source color GPU readback
+
+The offscreen OpenGL probe now colors every emitted surface with the mean
+linear albedo of the corresponding original F31 floor, ceiling, wall or
+door bitmap. Both English and Japanese original-media runs pass for entrance
+and closed-door poses. The door-center readback matches the gamma-converted
+source material mean within three 8-bit values per channel. This confirms
+source color reaches the GPU for these probes; texture detail, live palette
+changes, lighting and gameplay integration are still open.

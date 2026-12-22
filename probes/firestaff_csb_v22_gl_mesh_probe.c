@@ -1,5 +1,5 @@
-/* Diagnostic GPU draw of source-derived CSB V2.2 geometry. Colors identify
- * geometry classes only; this is not game art or the playable renderer. */
+/* Diagnostic GPU draw of source-derived CSB V2.2 geometry with mean albedo
+ * from original FM Towns images. This is not the playable renderer. */
 #define GL_GLEXT_PROTOTYPES
 #include <SDL3/SDL.h>
 #include <GL/gl.h>
@@ -8,6 +8,7 @@
 #include "csb_v1_dungeon_loader_pc34_compat.h"
 #include "csb_v22_scene_snapshot.h"
 #include "csb_v22_scene_mesh.h"
+#include "csb_v22_fmtowns_material.h"
 
 #include <math.h>
 #include <stdint.h>
@@ -52,22 +53,78 @@ static GLuint compile_shader(GLenum kind, const char *source)
     return shader;
 }
 
-static void surface_color(CSB_V22_MeshSurface surface, float color[3])
+static uint8_t *read_bounded(const char *path, size_t *out_size)
 {
-    /* Semantic debug colors; source textures are a separate admission gate. */
-    static const float colors[][3] = {
-        {0.52f, 0.52f, 0.57f}, /* wall */
-        {0.35f, 0.32f, 0.26f}, /* floor */
-        {0.24f, 0.26f, 0.30f}, /* ceiling */
-        {0.60f, 0.34f, 0.23f}, /* door */
-        {0.46f, 0.40f, 0.32f}, /* stair tread */
-        {0.38f, 0.34f, 0.30f}  /* stair riser */
-    };
-    int index = (int)surface;
-    if (index < 0 || index >= (int)(sizeof(colors) / sizeof(colors[0]))) {
-        index = 0;
+    FILE *file;
+    long length;
+    uint8_t *bytes;
+    if (!path || !out_size || !(file = fopen(path, "rb"))) return NULL;
+    if (fseek(file, 0, SEEK_END) != 0 ||
+        (length = ftell(file)) <= 0 || length > 16 * 1024 * 1024 ||
+        fseek(file, 0, SEEK_SET) != 0 ||
+        !(bytes = (uint8_t *)malloc((size_t)length))) {
+        fclose(file);
+        return NULL;
     }
-    memcpy(color, colors[index], sizeof(colors[0]));
+    if (fread(bytes, 1, (size_t)length, file) != (size_t)length) {
+        free(bytes);
+        fclose(file);
+        return NULL;
+    }
+    fclose(file);
+    *out_size = (size_t)length;
+    return bytes;
+}
+
+static int source_mean_colors(const char *graphics_path,
+                              const char *executable_path,
+                              float colors[4][3])
+{
+    uint8_t *graphics, *executable;
+    uint8_t palette[256][3];
+    CSB_V22_MaterialPixel *pixels;
+    size_t graphics_size = 0, executable_size = 0;
+    int surface;
+    graphics = read_bounded(graphics_path, &graphics_size);
+    executable = read_bounded(executable_path, &executable_size);
+    pixels = (CSB_V22_MaterialPixel *)malloc(
+        224u * 136u * sizeof(CSB_V22_MaterialPixel));
+    if (!graphics || !executable || !pixels ||
+        !csb_v22_fmtowns_base_palette_rgb6(
+            executable, executable_size, 0, palette)) {
+        free(graphics); free(executable); free(pixels);
+        return 0;
+    }
+    for (surface = 0; surface < 4; ++surface) {
+        int width, height, channel;
+        size_t index, count;
+        if (!csb_v22_fmtowns_material_from_graphics(
+                graphics, graphics_size, (CSB_V22_F31Surface)surface,
+                palette, pixels, 224u * 136u, &width, &height)) {
+            free(graphics); free(executable); free(pixels);
+            return 0;
+        }
+        count = (size_t)width * height;
+        for (channel = 0; channel < 3; ++channel) {
+            float sum = 0.0f;
+            for (index = 0; index < count; ++index)
+                sum += pixels[index].albedo_linear[channel];
+            colors[surface][channel] = sum / (float)count;
+        }
+    }
+    free(graphics); free(executable); free(pixels);
+    return 1;
+}
+
+static void surface_color(CSB_V22_MeshSurface surface,
+                          const float colors[4][3], float color[3])
+{
+    int family = 2;
+    if (surface == CSB_V22_MESH_FLOOR ||
+        surface == CSB_V22_MESH_STAIR_TREAD) family = 0;
+    if (surface == CSB_V22_MESH_CEILING) family = 1;
+    if (surface == CSB_V22_MESH_DOOR) family = 3;
+    memcpy(color, colors[family], sizeof(colors[0]));
 }
 
 static int write_ppm(const char *path, const uint8_t *pixels)
@@ -100,7 +157,8 @@ int main(int argc, char **argv)
     static const char *fragment_source =
         "#version 330 core\n"
         "in vec3 color; out vec4 result;\n"
-        "void main(){result=vec4(color,1.0);}\n";
+        "void main(){result=vec4(pow(max(color,vec3(0)),"
+        "vec3(1.0/2.2)),1.0);}\n";
     static const int triangles[6] = {0, 1, 2, 0, 2, 3};
     CSB_V1_DungeonData dungeon;
     CSB_V22_SceneSnapshot snapshot;
@@ -110,25 +168,30 @@ int main(int argc, char **argv)
     GLuint vertex_shader, fragment_shader, program, vao, vbo;
     float vertices[CSB_V22_SCENE_MESH_MAX_QUADS * 6 * FLOATS_PER_VERTEX];
     float view_projection[16] = {0};
+    float material_colors[4][3];
     uint8_t *pixels;
     int level = 0, party_x, party_y, direction;
-    int floats = 0, quad, pixel, foreground = 0, door_pixels = 0;
+    int floats = 0, quad, pixel, foreground = 0;
     float factor, near_plane = 0.05f, far_plane = 10.0f;
     GLint linked = 0;
 
-    if (argc < 3 || argc > 4 ||
-        (strcmp(argv[2], "entrance") && strcmp(argv[2], "door"))) {
-        fputs("usage: probe original-DUNGEON.DAT entrance|door [capture.ppm]\n",
+    if (argc < 5 || argc > 6 ||
+        (strcmp(argv[4], "entrance") && strcmp(argv[4], "door"))) {
+        fputs("usage: probe original-DUNGEON.DAT original-GRAPHICS.DAT original-CHTW.EXP entrance|door [capture.ppm]\n",
               stderr);
         return 2;
+    }
+    if (!source_mean_colors(argv[2], argv[3], material_colors)) {
+        fputs("FAIL: cannot decode original material colors\n", stderr);
+        return 1;
     }
     if (csb_v1_dungeon_load_from_file(&dungeon, argv[1]) != 0) {
         fputs("FAIL: cannot load original dungeon\n", stderr);
         return 1;
     }
-    party_x = !strcmp(argv[2], "door") ? 8 : 9;
-    party_y = !strcmp(argv[2], "door") ? 15 : 0;
-    direction = !strcmp(argv[2], "door") ? 3 : 2;
+    party_x = !strcmp(argv[4], "door") ? 8 : 9;
+    party_y = !strcmp(argv[4], "door") ? 15 : 0;
+    direction = !strcmp(argv[4], "door") ? 3 : 2;
     if (!csb_v22_scene_snapshot_build(read_source_square, &dungeon, level,
                                        party_x, party_y, direction, &snapshot) ||
         !csb_v22_scene_mesh_build(&snapshot, &mesh)) {
@@ -166,7 +229,7 @@ int main(int argc, char **argv)
     for (quad = 0; quad < mesh.quad_count; ++quad) {
         float color[3];
         int triangle_vertex;
-        surface_color(mesh.quads[quad].surface, color);
+        surface_color(mesh.quads[quad].surface, material_colors, color);
         for (triangle_vertex = 0; triangle_vertex < 6; ++triangle_vertex) {
             const CSB_V22_MeshVertex *v =
                 &mesh.quads[quad].vertices[triangles[triangle_vertex]];
@@ -219,16 +282,29 @@ int main(int argc, char **argv)
     for (pixel = 0; pixel < PROBE_WIDTH * PROBE_HEIGHT; ++pixel) {
         const uint8_t *rgb = pixels + (size_t)pixel * 3u;
         if (rgb[0] > 15 || rgb[1] > 15 || rgb[2] > 20) ++foreground;
-        if (rgb[0] > rgb[1] + 30 && rgb[0] > rgb[2] + 40)
-            ++door_pixels;
     }
-    if (!write_ppm(argc == 4 ? argv[3] : NULL, pixels)) {
+    if (!strcmp(argv[4], "door")) {
+        const uint8_t *center = pixels +
+            ((size_t)(PROBE_HEIGHT / 2) * PROBE_WIDTH +
+             PROBE_WIDTH / 2) * 3u;
+        int channel;
+        for (channel = 0; channel < 3; ++channel) {
+            int expected = (int)(255.0f * powf(material_colors[3][channel],
+                                                1.0f / 2.2f) + 0.5f);
+            if (abs((int)center[channel] - expected) > 3) {
+                fprintf(stderr, "FAIL: source door albedo did not reach GPU center (%d != %d)\n",
+                        (int)center[channel], expected);
+                return 1;
+            }
+        }
+    }
+    if (!write_ppm(argc == 6 ? argv[5] : NULL, pixels)) {
         fputs("FAIL: cannot write diagnostic capture\n", stderr);
         return 1;
     }
-    printf("CSB V2.2 GL diagnostic: quads=%d vertices=%d foreground=%d door=%d GL=%s\n",
+    printf("CSB V2.2 GL source material: quads=%d vertices=%d foreground=%d GL=%s\n",
            mesh.quad_count, floats / FLOATS_PER_VERTEX, foreground,
-           door_pixels, glGetString(GL_VERSION));
+           glGetString(GL_VERSION));
     free(pixels);
     glDeleteBuffers(1, &vbo);
     glDeleteVertexArrays(1, &vao);
@@ -239,6 +315,5 @@ int main(int argc, char **argv)
     SDL_DestroyWindow(window);
     SDL_Quit();
     csb_v1_dungeon_free(&dungeon);
-    return foreground > 0 && (!strcmp(argv[2], "door")
-                               ? door_pixels > 0 : door_pixels == 0) ? 0 : 1;
+    return foreground > 0 ? 0 : 1;
 }
