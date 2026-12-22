@@ -26,3 +26,16 @@ of the full geometric render, composition, texture upload and present
 measured 12.52 ms median and 17.96 ms maximum at 640×400. These values
 depend on the local host and do not include full scene objects or final
 texture assets.
+
+## Original Hall floor-item guard
+
+A public-input replay of the original PC34 media recruited the C127 champion,
+waited for the Hall pressure plate to open its door, and reached party pose
+`(map0, 4,14,S)`. The source square `(4,15)` is `0x38` and contains scroll
+thing `0x5c00`. The Modern prefilter also encounters textstring thing `0x0803`
+(`THING_TYPE_TEXTSTRING=2`) at `(7,16)`, which lies in its nearby visibility
+region. Textstring presentation has not been validated for this scene, so the
+host keeps the source viewport. CPU Modern, explicit GPU Modern, and classic
+640×400 presented captures at this pose were pixel identical, including the
+HUD (full-frame RGB mean absolute error 0). This verifies fallback behavior;
+it does not verify a Modern creature or floor-item rendering frame.
