@@ -455,10 +455,24 @@ void dm1_modern_camera_advance_jitter(Dm1ModernCamera *camera,uint32_t frameInde
  dm1_modern_halton_jitter(frameIndex,&camera->jitterX,&camera->jitterY);
 }
 
+static void temporal_horizontal_extrema(const Dm1ModernFrame *frame,int y,
+                                         float *minimum,float *maximum){
+ int x,c;
+ const float *row=frame->hdrRgb+(size_t)y*frame->width*3;
+ for(x=0;x<frame->width;x++)for(c=0;c<3;c++){
+  float lo=row[x*3+c],hi=lo,value;
+  if(x>0){value=row[(x-1)*3+c];if(value<lo)lo=value;if(value>hi)hi=value;}
+  if(x+1<frame->width){value=row[(x+1)*3+c];if(value<lo)lo=value;if(value>hi)hi=value;}
+  minimum[x*3+c]=lo;maximum[x*3+c]=hi;
+ }
+}
+
 int dm1_modern_temporal_resolve(Dm1ModernFrame *frame,
                                  Dm1ModernTemporalHistory *history,
                                  float *scratch,float historyWeight){
  int x,y,c,nx,ny;
+ enum { FAST_WIDTH=512 };
+ float rowMinimum[3][FAST_WIDTH*3],rowMaximum[3][FAST_WIDTH*3];
  size_t pixels;
  float weight=limit(historyWeight,0.0f,0.98f);
  if(!frame||!history||!scratch||!frame->hdrRgb||!frame->depth||
@@ -468,6 +482,11 @@ int dm1_modern_temporal_resolve(Dm1ModernFrame *frame,
     scratch==frame->hdrRgb||scratch==history->hdrRgb||
     frame->hdrRgb==history->hdrRgb)return 0;
  pixels=(size_t)frame->width*frame->height;
+ if(frame->width<=FAST_WIDTH){
+  temporal_horizontal_extrema(frame,0,rowMinimum[0],rowMaximum[0]);
+  if(frame->height>1)
+   temporal_horizontal_extrema(frame,1,rowMinimum[1],rowMaximum[1]);
+ }
  for(y=0;y<frame->height;y++)for(x=0;x<frame->width;x++){
   size_t i=(size_t)y*frame->width+x;
   float blend=0.0f;
@@ -486,16 +505,35 @@ int dm1_modern_temporal_resolve(Dm1ModernFrame *frame,
    if(normalAgreement>0.85f&&depthDifference<0.1f+frame->depth[i]*0.05f)
     blend=weight;
   }
-  for(c=0;c<3;c++)minimum[c]=maximum[c]=frame->hdrRgb[i*3+c];
-  for(ny=y>0?y-1:y;ny<frame->height&&ny<=y+1;ny++)
-   for(nx=x>0?x-1:x;nx<frame->width&&nx<=x+1;nx++){
-    size_t neighbor=((size_t)ny*frame->width+nx)*3;
-    for(c=0;c<3;c++){
-     float value=frame->hdrRgb[neighbor+c];
-     if(value<minimum[c])minimum[c]=value;
-     if(value>maximum[c])maximum[c]=value;
+  if(frame->width<=FAST_WIDTH){
+   if(x==0&&y+1>=2&&y+1<frame->height)
+    temporal_horizontal_extrema(frame,y+1,rowMinimum[(y+1)%3],rowMaximum[(y+1)%3]);
+   for(c=0;c<3;c++){
+    size_t offset=(size_t)x*3+c;
+    minimum[c]=rowMinimum[y%3][offset];maximum[c]=rowMaximum[y%3][offset];
+    if(y>0){
+     float lo=rowMinimum[(y-1)%3][offset],hi=rowMaximum[(y-1)%3][offset];
+     if(lo<minimum[c])minimum[c]=lo;
+     if(hi>maximum[c])maximum[c]=hi;
+    }
+    if(y+1<frame->height){
+     float lo=rowMinimum[(y+1)%3][offset],hi=rowMaximum[(y+1)%3][offset];
+     if(lo<minimum[c])minimum[c]=lo;
+     if(hi>maximum[c])maximum[c]=hi;
     }
    }
+  }else{
+   for(c=0;c<3;c++)minimum[c]=maximum[c]=frame->hdrRgb[i*3+c];
+   for(ny=y>0?y-1:y;ny<frame->height&&ny<=y+1;ny++)
+    for(nx=x>0?x-1:x;nx<frame->width&&nx<=x+1;nx++){
+     size_t neighbor=((size_t)ny*frame->width+nx)*3;
+     for(c=0;c<3;c++){
+      float value=frame->hdrRgb[neighbor+c];
+      if(value<minimum[c])minimum[c]=value;
+      if(value>maximum[c])maximum[c]=value;
+     }
+    }
+  }
   for(c=0;c<3;c++){
    float prior=blend>0.0f?limit(history->hdrRgb[previous*3+c],minimum[c],maximum[c]):0.0f;
    scratch[i*3+c]=frame->hdrRgb[i*3+c]*(1.0f-blend)+prior*blend;

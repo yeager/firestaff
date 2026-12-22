@@ -35,6 +35,11 @@ The 3 × 3 temporal neighborhood clamp now scans RGB together once per pixel.
 On a bounded 448 × 272 synthetic frame, 30 resolves measured 86.4 ms before
 and 72.5 ms after on the local CPU; the final HDR byte hash was identical.
 This microbenchmark excludes scene rendering, postprocessing, and presentation.
+For widths up to 512 pixels, a separable horizontal/vertical clamp now uses
+three bounded scanline buffers (36 KiB stack) and preserves the direct 3 × 3
+fallback for wider frames. At 448 × 272 the same 30-resolve benchmark measured
+73.1 ms before and 59.3 ms after this pass, with the same final HDR byte hash.
+The focused test compares fast and direct paths exactly at widths 512/513.
 
 This foundation does not yet include complete door/creature/item geometry,
 general 3D shadow maps, probe or screen-space reflections,
