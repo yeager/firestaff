@@ -1,0 +1,324 @@
+/* CSB V2.2 source-scene GPU viewport. It must run in a dedicated current
+ * OpenGL 3.3 context; M11's classic SDL renderer owns its own context. */
+#define GL_GLEXT_PROTOTYPES
+#include <GL/gl.h>
+#include <GL/glext.h>
+
+#include "csb_v22_gl_renderer.h"
+
+#include <math.h>
+#include <stdlib.h>
+#include <string.h>
+
+typedef struct CSB_V22_GLState {
+    int width, height;
+    GLuint scene_program, display_program;
+    GLuint vao, vbo;
+    GLuint albedo, detail, environment;
+    GLuint hdr_fbo, hdr_color, hdr_depth;
+    GLuint display_fbo, display_color;
+    uint8_t *readback;
+} CSB_V22_GLState;
+
+static const char scene_vertex_source[] =
+    "#version 330 core\n"
+    "layout(location=0) in vec3 position;\n"
+    "layout(location=1) in vec2 texture_uv;\n"
+    "layout(location=2) in vec3 surface_normal;\n"
+    "out vec2 uv; out vec3 world_pos; out vec3 world_normal;\n"
+    "uniform mat4 view_projection;\n"
+    "void main(){uv=texture_uv;world_pos=position;"
+    "world_normal=surface_normal;"
+    "gl_Position=view_projection*vec4(position,1.0);}\n";
+static const char scene_fragment_source[] =
+    "#version 330 core\n"
+    "in vec2 uv; in vec3 world_pos; in vec3 world_normal;\n"
+    "out vec4 result; uniform sampler2D albedo_atlas;\n"
+    "uniform sampler2D detail_atlas;\n"
+    "uniform sampler2D environment_map;\n"
+    "const float pi=3.14159265359;\n"
+    "vec2 env_uv(vec3 d){d=normalize(d);return vec2(atan(d.z,d.x)/"
+    "(2.0*pi)+0.5,acos(clamp(d.y,-1.0,1.0))/pi);}\n"
+    "void main(){\n"
+    "vec4 source=texture(albedo_atlas,uv);\n"
+    "if(source.a<0.5)discard;\n"
+    "vec3 albedo=source.rgb;\n"
+    "vec4 detail=texture(detail_atlas,uv);\n"
+    "vec3 n0=normalize(world_normal);\n"
+    "vec3 dpdx=dFdx(world_pos),dpdy=dFdy(world_pos);\n"
+    "vec2 dudx=dFdx(uv),dudy=dFdy(uv);\n"
+    "float det=dudx.x*dudy.y-dudx.y*dudy.x;\n"
+    "vec3 tangent=dpdx*dudy.y-dpdy*dudx.y;\n"
+    "tangent=normalize(tangent-n0*dot(n0,tangent));\n"
+    "vec3 bitangent=normalize(cross(n0,tangent))*sign(det);\n"
+    "vec3 map_n=normalize(detail.rgb*2.0-1.0);\n"
+    "vec3 n=abs(det)>1e-8?normalize(mat3(tangent,bitangent,n0)*map_n):n0;\n"
+    "float rough=clamp(detail.a,0.08,1.0);\n"
+    "vec3 v=normalize(vec3(0.0,0.5,0.0)-world_pos);\n"
+    "vec3 l=v;\n"
+    "vec3 h=normalize(l+v);\n"
+    "float nl=max(dot(n,l),0.0),nv=max(dot(n,v),0.001);\n"
+    "float nh=max(dot(n,h),0.0),vh=max(dot(v,h),0.0);\n"
+    "float a=rough*rough,a2=a*a;\n"
+    "float denom=nh*nh*(a2-1.0)+1.0;\n"
+    "float d=a2/(pi*denom*denom);\n"
+    "float k=(rough+1.0)*(rough+1.0)/8.0;\n"
+    "float g=(nl/(nl*(1.0-k)+k))*(nv/(nv*(1.0-k)+k));\n"
+    "vec3 f=vec3(0.04)+(vec3(1.0)-vec3(0.04))*pow(1.0-vh,5.0);\n"
+    "vec3 spec=d*g*f/max(4.0*nl*nv,0.001);\n"
+    "vec3 radiance=(albedo*(vec3(1.0)-f)/pi+spec)*nl*5.0;\n"
+    "radiance+=albedo*0.12;\n"
+    "vec3 env_d=texture(environment_map,env_uv(n)).rgb;\n"
+    "vec3 env_s=texture(environment_map,env_uv(reflect(-v,n))).rgb;\n"
+    "radiance+=albedo*(vec3(1.0)-f)*env_d*0.65+"
+    "f*env_s*(1.0-rough*0.5);\n"
+    "result=vec4(radiance,1.0);}\n";
+static const char display_vertex_source[] =
+    "#version 330 core\n"
+    "out vec2 uv;\n"
+    "void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);"
+    "uv=p;gl_Position=vec4(p*2.0-1.0,0.0,1.0);}\n";
+static const char display_fragment_source[] =
+    "#version 330 core\n"
+    "in vec2 uv; out vec4 result; uniform sampler2D hdr_scene;\n"
+    "void main(){vec3 radiance=texture(hdr_scene,uv).rgb;\n"
+    "vec3 mapped=(radiance*(2.51*radiance+0.03))/"
+    "(radiance*(2.43*radiance+0.59)+0.14);\n"
+    "result=vec4(pow(clamp(mapped,0.0,1.0),vec3(1.0/2.2)),1.0);}\n";
+
+static GLuint compile_shader(GLenum kind, const char *source)
+{
+    GLuint shader = glCreateShader(kind);
+    GLint compiled = 0;
+    if (!shader) return 0;
+    glShaderSource(shader, 1, &source, NULL);
+    glCompileShader(shader);
+    glGetShaderiv(shader, GL_COMPILE_STATUS, &compiled);
+    if (!compiled) {
+        glDeleteShader(shader);
+        return 0;
+    }
+    return shader;
+}
+
+static GLuint link_program(const char *vertex, const char *fragment)
+{
+    GLuint v = compile_shader(GL_VERTEX_SHADER, vertex);
+    GLuint f = compile_shader(GL_FRAGMENT_SHADER, fragment);
+    GLuint program = 0;
+    GLint linked = 0;
+    if (v && f) {
+        program = glCreateProgram();
+        if (program) {
+            glAttachShader(program, v);
+            glAttachShader(program, f);
+            glLinkProgram(program);
+            glGetProgramiv(program, GL_LINK_STATUS, &linked);
+        }
+    }
+    if (v) glDeleteShader(v);
+    if (f) glDeleteShader(f);
+    if (!linked && program) {
+        glDeleteProgram(program);
+        program = 0;
+    }
+    return program;
+}
+
+void csb_v22_gl_renderer_destroy(CSB_V22_GLRenderer *renderer)
+{
+    CSB_V22_GLState *state;
+    if (!renderer || !(state = (CSB_V22_GLState *)renderer->state)) return;
+    if (state->scene_program) glDeleteProgram(state->scene_program);
+    if (state->display_program) glDeleteProgram(state->display_program);
+    if (state->vbo) glDeleteBuffers(1, &state->vbo);
+    if (state->vao) glDeleteVertexArrays(1, &state->vao);
+    if (state->albedo) glDeleteTextures(1, &state->albedo);
+    if (state->detail) glDeleteTextures(1, &state->detail);
+    if (state->environment) glDeleteTextures(1, &state->environment);
+    if (state->hdr_color) glDeleteTextures(1, &state->hdr_color);
+    if (state->display_color) glDeleteTextures(1, &state->display_color);
+    if (state->hdr_depth) glDeleteRenderbuffers(1, &state->hdr_depth);
+    if (state->hdr_fbo) glDeleteFramebuffers(1, &state->hdr_fbo);
+    if (state->display_fbo) glDeleteFramebuffers(1, &state->display_fbo);
+    free(state->readback);
+    free(state);
+    renderer->state = NULL;
+}
+
+static void upload_texture(GLuint texture, GLenum format, int width,
+                           int height, GLenum source_format,
+                           GLenum source_type, const void *pixels,
+                           GLint filtering, GLint wrapping)
+{
+    glBindTexture(GL_TEXTURE_2D, texture);
+    glTexImage2D(GL_TEXTURE_2D, 0, format, width, height, 0,
+                 source_format, source_type, pixels);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, filtering);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, filtering);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, wrapping);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+}
+
+int csb_v22_gl_renderer_create(
+    CSB_V22_GLRenderer *renderer, int width, int height,
+    const uint8_t *albedo_rgba, size_t albedo_size,
+    const uint8_t *detail_rgba, size_t detail_size,
+    const float *environment_rgb, size_t environment_count)
+{
+    CSB_V22_GLState *state;
+    GLuint textures[5], framebuffers[2];
+    if (!renderer || renderer->state || !glGetString(GL_VERSION) ||
+        width < 1 || height < 1 || width > 2048 || height > 2048 ||
+        !albedo_rgba || albedo_size < CSB_V22_F31_ATLAS_RGBA_BYTES ||
+        !detail_rgba || detail_size < CSB_V22_F31_ATLAS_RGBA_BYTES ||
+        !environment_rgb || environment_count < CSB_V22_ENV_FLOATS) return 0;
+    state = (CSB_V22_GLState *)calloc(1, sizeof(*state));
+    if (!state) return 0;
+    renderer->state = state;
+    state->width = width;
+    state->height = height;
+    state->readback = (uint8_t *)malloc((size_t)width * height * 4u);
+    state->scene_program = link_program(scene_vertex_source,
+                                        scene_fragment_source);
+    state->display_program = link_program(display_vertex_source,
+                                          display_fragment_source);
+    if (!state->readback || !state->scene_program || !state->display_program)
+        goto failed;
+    glGenVertexArrays(1, &state->vao);
+    glBindVertexArray(state->vao);
+    glGenBuffers(1, &state->vbo);
+    glBindBuffer(GL_ARRAY_BUFFER, state->vbo);
+    glBufferData(GL_ARRAY_BUFFER,
+                 (GLsizeiptr)CSB_V22_DRAW_MAX_VERTICES *
+                     CSB_V22_DRAW_VERTEX_FLOATS * sizeof(float),
+                 NULL, GL_DYNAMIC_DRAW);
+    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE,
+                          CSB_V22_DRAW_VERTEX_FLOATS * sizeof(float), NULL);
+    glEnableVertexAttribArray(0);
+    glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE,
+                          CSB_V22_DRAW_VERTEX_FLOATS * sizeof(float),
+                          (void *)(3 * sizeof(float)));
+    glEnableVertexAttribArray(1);
+    glVertexAttribPointer(2, 3, GL_FLOAT, GL_FALSE,
+                          CSB_V22_DRAW_VERTEX_FLOATS * sizeof(float),
+                          (void *)(5 * sizeof(float)));
+    glEnableVertexAttribArray(2);
+    glGenTextures(5, textures);
+    state->albedo = textures[0];
+    state->detail = textures[1];
+    state->environment = textures[2];
+    state->hdr_color = textures[3];
+    state->display_color = textures[4];
+    glActiveTexture(GL_TEXTURE0);
+    upload_texture(state->albedo, GL_SRGB8_ALPHA8,
+                   CSB_V22_F31_ATLAS_WIDTH, CSB_V22_F31_ATLAS_HEIGHT,
+                   GL_RGBA, GL_UNSIGNED_BYTE, albedo_rgba,
+                   GL_NEAREST, GL_CLAMP_TO_EDGE);
+    glActiveTexture(GL_TEXTURE1);
+    upload_texture(state->detail, GL_RGBA8,
+                   CSB_V22_F31_ATLAS_WIDTH, CSB_V22_F31_ATLAS_HEIGHT,
+                   GL_RGBA, GL_UNSIGNED_BYTE, detail_rgba,
+                   GL_NEAREST, GL_CLAMP_TO_EDGE);
+    glActiveTexture(GL_TEXTURE2);
+    upload_texture(state->environment, GL_RGB16F,
+                   CSB_V22_ENV_WIDTH, CSB_V22_ENV_HEIGHT,
+                   GL_RGB, GL_FLOAT, environment_rgb,
+                   GL_LINEAR, GL_REPEAT);
+    glActiveTexture(GL_TEXTURE0);
+    upload_texture(state->hdr_color, GL_RGBA16F, width, height,
+                   GL_RGBA, GL_FLOAT, NULL, GL_NEAREST, GL_CLAMP_TO_EDGE);
+    upload_texture(state->display_color, GL_RGBA8, width, height,
+                   GL_RGBA, GL_UNSIGNED_BYTE, NULL,
+                   GL_NEAREST, GL_CLAMP_TO_EDGE);
+    glGenRenderbuffers(1, &state->hdr_depth);
+    glBindRenderbuffer(GL_RENDERBUFFER, state->hdr_depth);
+    glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT24,
+                          width, height);
+    glGenFramebuffers(2, framebuffers);
+    state->hdr_fbo = framebuffers[0];
+    state->display_fbo = framebuffers[1];
+    glBindFramebuffer(GL_FRAMEBUFFER, state->hdr_fbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
+                           GL_TEXTURE_2D, state->hdr_color, 0);
+    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT,
+                              GL_RENDERBUFFER, state->hdr_depth);
+    if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE)
+        goto failed;
+    glBindFramebuffer(GL_FRAMEBUFFER, state->display_fbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
+                           GL_TEXTURE_2D, state->display_color, 0);
+    if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE)
+        goto failed;
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    if (glGetError() != GL_NO_ERROR) goto failed;
+    return 1;
+failed:
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    csb_v22_gl_renderer_destroy(renderer);
+    return 0;
+}
+
+int csb_v22_gl_renderer_draw(
+    CSB_V22_GLRenderer *renderer, const CSB_V22_DrawPacket *packet,
+    const float view_projection[16], uint8_t *output_rgba,
+    size_t output_size, int output_stride)
+{
+    CSB_V22_GLState *state;
+    int row, i;
+    if (!renderer || !(state = (CSB_V22_GLState *)renderer->state) ||
+        !packet || packet->vertex_count < 1 ||
+        packet->vertex_count > CSB_V22_DRAW_MAX_VERTICES ||
+        !view_projection || !output_rgba ||
+        output_stride < state->width * 4 ||
+        output_size < (size_t)output_stride * state->height) return 0;
+    for (i = 0; i < 16; ++i)
+        if (!isfinite(view_projection[i])) return 0;
+    for (i = 0; i < packet->vertex_count * CSB_V22_DRAW_VERTEX_FLOATS; ++i)
+        if (!isfinite(packet->vertices[i])) return 0;
+    glBindVertexArray(state->vao);
+    glBindBuffer(GL_ARRAY_BUFFER, state->vbo);
+    glBufferData(GL_ARRAY_BUFFER,
+                 (GLsizeiptr)packet->vertex_count *
+                     CSB_V22_DRAW_VERTEX_FLOATS * sizeof(float),
+                 packet->vertices, GL_DYNAMIC_DRAW);
+    glViewport(0, 0, state->width, state->height);
+    glBindFramebuffer(GL_FRAMEBUFFER, state->hdr_fbo);
+    glEnable(GL_DEPTH_TEST);
+    glEnable(GL_CULL_FACE);
+    glClearColor(0.02f, 0.03f, 0.05f, 1.0f);
+    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    glUseProgram(state->scene_program);
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, state->albedo);
+    glActiveTexture(GL_TEXTURE1);
+    glBindTexture(GL_TEXTURE_2D, state->detail);
+    glActiveTexture(GL_TEXTURE2);
+    glBindTexture(GL_TEXTURE_2D, state->environment);
+    glUniform1i(glGetUniformLocation(state->scene_program, "albedo_atlas"), 0);
+    glUniform1i(glGetUniformLocation(state->scene_program, "detail_atlas"), 1);
+    glUniform1i(glGetUniformLocation(state->scene_program, "environment_map"), 2);
+    glUniformMatrix4fv(glGetUniformLocation(state->scene_program,
+                                            "view_projection"),
+                       1, GL_FALSE, view_projection);
+    glDrawArrays(GL_TRIANGLES, 0, packet->vertex_count);
+    glBindFramebuffer(GL_FRAMEBUFFER, state->display_fbo);
+    glDisable(GL_DEPTH_TEST);
+    glDisable(GL_CULL_FACE);
+    glUseProgram(state->display_program);
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, state->hdr_color);
+    glUniform1i(glGetUniformLocation(state->display_program, "hdr_scene"), 0);
+    glDrawArrays(GL_TRIANGLES, 0, 3);
+    glReadPixels(0, 0, state->width, state->height, GL_RGBA,
+                 GL_UNSIGNED_BYTE, state->readback);
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    if (glGetError() != GL_NO_ERROR) return 0;
+    for (row = 0; row < state->height; ++row) {
+        memcpy(output_rgba + (size_t)row * output_stride,
+               state->readback + (size_t)(state->height - 1 - row) *
+                   state->width * 4u,
+               (size_t)state->width * 4u);
+    }
+    return 1;
+}

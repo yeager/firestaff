@@ -164,7 +164,9 @@ estimated detail and lighting affect the GPU image, not physical fidelity.
 The scene pass now writes linear radiance to an RGBA16F color attachment,
 with depth in a separate renderbuffer. A full-screen pass applies the filmic
 curve after scene rendering. Both original-media entrance and door probes
-read a 1.577 peak linear channel from the HDR attachment before tonemapping.
+originally reported a 1.577 peak linear channel, but that measurement used an
+incorrect texture-unit binding. See the corrected reusable-renderer evidence
+below.
 The diagnostic light is at the camera so the admitted surfaces exercise the
 full range. A captured door frame was inspected locally. Surface orientation
 and UVs must be reviewed before a playable PBR path. There is no shadow,
@@ -179,9 +181,28 @@ not measured radiance or physically prefiltered GGX IBL. English and Japanese
 original-media environment tests pass and verify that a palette change also
 changes this image. Both original-media door GPU probes pass; an English
 IBL/no-IBL capture pair differs in 253,283 of 256,000 pixels, and the HDR
-peak rises from 1.515 to 1.855. The IBL capture was inspected locally. This
+peak rises from 1.826 to 2.127 after correcting the detail-atlas texture
+binding. The IBL capture was inspected locally. The earlier 1.515/1.855 peaks
+were invalid because the scene shader sampled the HDR target instead of the
+detail atlas. This
 proves image-based lighting reaches the diagnostic GPU, not the playable
 V2.2 viewport or physical reflection accuracy.
+
+The OpenGL 3.3 render path is now also available as the isolated
+`csb_v22_gl_renderer` module. It owns persistent atlas/environment textures,
+an RGBA16F scene target, a filmic display pass and bounded RGBA8 readback;
+the caller supplies a draw packet and camera matrix. It lives outside the
+game's `CSB_V2_SOURCES` glob because M11 does not yet create or own a CSB 3D
+context. A focused original-media probe uses the retained F31 graphics and
+live scene adapter to render the English and Japanese D1C closed-door views
+(78 quads) and entrance views (60 quads). A repeated door frame is byte
+identical, and changing the pose changes 29,062 of 256,000 pixels. After the
+legacy probe explicitly rebinds all three scene textures, its English and
+Japanese closed-door captures are pixel identical to the reusable renderer.
+The old probe had accidentally rebound its HDR color target on texture unit
+1, replacing the estimated normal/roughness atlas. This invalidated previous
+quantitative lighting/detail comparisons, but not the source decoding and
+topology checks. The module has no live M11 connection or frame-time result.
 The source D1C pit images decode as 139x24 visible and 144x24 invisible in
 both languages. Synthetic pit/invisible-pit poses from the original door view
 draw 498/456 vertices with their respective image families; their English

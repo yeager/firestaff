@@ -7670,3 +7670,21 @@ HDR peak changes from 1.515 to 1.855, and the IBL capture was inspected.
 This verifies diagnostic image-based lighting. The environment is an artistic
 source-image interpretation; physical radiance, roughness prefiltering,
 live M11 integration and frame-time performance remain open.
+
+## V2.2 reusable offscreen GL renderer and corrected material binding
+
+The legacy GPU probe accidentally bound its HDR color target on detail-atlas
+texture unit 1. It now selects unit 0 for that target and explicitly rebinds
+all three scene textures before drawing. Earlier HDR peak and lighting/detail
+comparison figures above were therefore invalid; the corrected English
+original-media door probe reports peak linear channel 2.127 with source-image
+IBL and 1.826 without it. The corrected display captures differ in 253,283
+of 256,000 pixels. The isolated `csb_v22_gl_renderer` provides persistent
+OpenGL 3.3 textures and HDR/filmic targets with a draw-packet input. A
+separate original-media probe builds materials and scene from retained F31
+bytes, renders two byte-identical door frames and a changed entrance pose in
+both English and Japanese editions, and reports 78/60 quads and 29,062
+changed pixels. Its door capture matches the corrected legacy probe pixel
+for pixel in both editions. This verifies a reusable offscreen renderer and
+the repaired diagnostic binding, not live M11 integration, visual parity or
+real-time performance.

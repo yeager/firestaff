@@ -1,0 +1,31 @@
+#ifndef FIRESTAFF_CSB_V22_GL_RENDERER_H
+#define FIRESTAFF_CSB_V22_GL_RENDERER_H
+
+#include "csb_v22_draw_packet.h"
+#include "csb_v22_source_environment.h"
+
+#include <stddef.h>
+#include <stdint.h>
+
+typedef struct CSB_V22_GLRenderer {
+    void *state;
+} CSB_V22_GLRenderer;
+
+/* Requires a current OpenGL 3.3 core context. Owns only GPU resources and a
+ * bounded readback buffer; the caller owns source media and game state. */
+int csb_v22_gl_renderer_create(
+    CSB_V22_GLRenderer *renderer, int width, int height,
+    const uint8_t *albedo_rgba, size_t albedo_size,
+    const uint8_t *detail_rgba, size_t detail_size,
+    const float *environment_rgb, size_t environment_count);
+
+/* Draw a source packet to HDR, apply the display curve, and return a
+ * top-left-origin RGBA8 image. No gameplay or source palette is modified. */
+int csb_v22_gl_renderer_draw(
+    CSB_V22_GLRenderer *renderer, const CSB_V22_DrawPacket *packet,
+    const float view_projection[16], uint8_t *output_rgba,
+    size_t output_size, int output_stride);
+
+void csb_v22_gl_renderer_destroy(CSB_V22_GLRenderer *renderer);
+
+#endif
