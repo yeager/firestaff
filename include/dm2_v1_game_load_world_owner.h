@@ -73,7 +73,8 @@ typedef struct {
 int dm2_v1_game_load_sound_owner_queue_noise_gen2(
     DM2_V1_GameLoadSoundOwner *owner,
     int8_t cls1, int8_t cls2, int8_t cls3, int8_t cls_alt,
-    int16_t x, int16_t y, int16_t ecxw, int16_t volume, int16_t delay_mode,
+    int16_t x, int16_t y, int16_t delay_mode, int16_t priority,
+    int16_t volume,
     const DM2_V1_SoundQueueEnv *env,
     DM2_V1_GameLoadSoundNoiseReceipt *out_receipt);
 

@@ -202,13 +202,14 @@ int dm2_v1_sound_queue_noise_gen1(DM2_V1_SoundQueueState *state,
                                   DM2_V1_SoundQueueReceipt *out_receipt);
 
 /* DM2_QUEUE_NOISE_GEN2, SKWINDOS/src/c_sfx.cpp:337-343: keep cls2 fixed;
- * use cls_alt as cls3 only when (cls1, cls2, cls_alt) is present. */
+ * use cls_alt as cls3 only when (cls1, cls2, cls_alt) is present. The
+ * trailing source arguments are delay mode, priority, then volume. */
 int dm2_v1_sound_queue_noise_gen2(DM2_V1_SoundQueueState *state,
                                   int8_t cls1, int8_t cls2, int8_t cls3,
                                   int8_t cls_alt,
                                   int16_t x, int16_t y,
-                                  int16_t ecxw, int16_t volume,
-                                  int16_t delay_mode,
+                                  int16_t delay_mode, int16_t priority,
+                                  int16_t volume,
                                   const DM2_V1_SoundQueueEnv *env,
                                   DM2_V1_SoundQueueReceipt *out_receipt);
 

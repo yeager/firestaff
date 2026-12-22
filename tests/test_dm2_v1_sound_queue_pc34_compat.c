@@ -202,14 +202,15 @@ int main(void)
     /* ── GEN2 remap (c_sfx.cpp:334-345) ── */
     /* (1,2,3) exists, so the subtype 3 replaces fallback 99. The
      * existing sample 7 at the same position is a duplicate. */
-    assert(dm2_v1_sound_queue_noise_gen2(&st, 1, 2, 99, 3, 12, 13, 3, 10,
-                                         1, &env, &r) == 0);
+    assert(dm2_v1_sound_queue_noise_gen2(&st, 1, 2, 99, 3, 12, 13, 1, 3,
+                                         10, &env, &r) == 0);
     assert(r.rejected_duplicate);
     /* (3,1,99) is absent; the fixed class 2 stays 1 and fallback class 3
      * stays 4, resolving the existing (3,1,4) sample. */
-    assert(dm2_v1_sound_queue_noise_gen2(&st, 3, 1, 4, 99, 20, 20, 5, 10,
-                                         1, &env, &r) == 1);
-    assert(r.queued_positional && r.sample_id == 12);
+    assert(dm2_v1_sound_queue_noise_gen2(&st, 3, 1, 4, 99, 20, 20, 1, 5,
+                                         10, &env, &r) == 1);
+    assert(r.queued_positional && r.sample_id == 12 &&
+           r.priority == 5 && r.volume == 10);
 
     /* ── delayed path (c_sfx.cpp:300-330) ── */
     env.map_origin_dx = 1;

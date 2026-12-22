@@ -5552,5 +5552,11 @@ direct-index color handling and clipping against the original resources.
 The DOS saved-session DB15 subtype `0x0e` creation and one-shot expiry now
 have original-media coverage. Verify incoming projectile reflection, sound
 playback, and the same lifecycle on Amiga, FM Towns and Macintosh. The GEN2
-sound wrapper's class selection now follows `SKWINDOS/src/c_sfx.cpp:337-343`;
-audit the remaining cloud and merchant callers against that argument contract.
+sound wrapper's class selection and trailing argument mapping now follow
+`SKWINDOS/src/c_sfx.cpp:337-343`;
+the DOS cloud, ornate, wall, hero, shooter, merchant and consumption callers
+have source-matched argument order. Verify their actual sound entry selection,
+timer admission and audible output in live scenes across supported editions.
+The DOS moneybox and push/pull fixtures currently stop before their sound
+paths because their saved record prerequisites are absent in the loaded
+fixture; repair those fixtures independently before using them as sound proof.

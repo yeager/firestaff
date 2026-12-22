@@ -1672,7 +1672,8 @@ uint16_t dm2_v1_game_load_sound_owner_query_entry(
 int dm2_v1_game_load_sound_owner_queue_noise_gen2(
     DM2_V1_GameLoadSoundOwner *owner,
     int8_t cls1, int8_t cls2, int8_t cls3, int8_t cls_alt,
-    int16_t x, int16_t y, int16_t ecxw, int16_t volume, int16_t delay_mode,
+    int16_t x, int16_t y, int16_t delay_mode, int16_t priority,
+    int16_t volume,
     const DM2_V1_SoundQueueEnv *env,
     DM2_V1_GameLoadSoundNoiseReceipt *out_receipt)
 {
@@ -1730,7 +1731,7 @@ int dm2_v1_game_load_sound_owner_queue_noise_gen2(
     memcpy(state.sample_slots, sample_slots, sizeof(sample_slots));
 
     queued = dm2_v1_sound_queue_noise_gen2(
-        &state, cls1, cls2, cls3, cls_alt, x, y, ecxw, volume, delay_mode,
+        &state, cls1, cls2, cls3, cls_alt, x, y, delay_mode, priority, volume,
         env, &noise);
     if (!queued) {
         receipt.blocked_queue = noise.rejected_positional_full ||
@@ -1764,8 +1765,9 @@ int dm2_v1_game_load_sound_owner_queue_noise_gen2(
         (uint32_t)(uint16_t)x ^ ((uint32_t)(uint16_t)y << 16));
     receipt.transaction_hash = dm2_v1_game_load_owner_hash_step(
         receipt.transaction_hash,
-        (uint32_t)(uint16_t)ecxw ^ ((uint32_t)(uint16_t)volume << 16) ^
-        (uint32_t)(uint16_t)delay_mode ^ noise.queue_index);
+        (uint32_t)(uint16_t)delay_mode ^
+        ((uint32_t)(uint16_t)volume << 16) ^
+        (uint32_t)(uint16_t)priority ^ noise.queue_index);
     if (receipt.transaction_hash == 0u) receipt.valid = 0;
     if (!receipt.valid) {
         owner->positional_count = positional_count;
@@ -7670,8 +7672,8 @@ int dm2_v1_game_load_runtime_session_candidate_proceed_ornate_noise_timer(
             (uint32_t)dm2_v1_timer_get_ticks(&timer_entry) + animation_length);
         if (candidate->sound_owner.valid &&
             dm2_v1_game_load_sound_owner_queue_noise_gen2(
-                &candidate->sound_owner, (int8_t)category, (int8_t)decoration,
-                (int8_t)0x88, (int8_t)0xfe, (int16_t)x, (int16_t)y, 1,
+                &candidate->sound_owner, (int8_t)category, (int8_t)0x88,
+                (int8_t)0xfe, (int8_t)decoration, (int16_t)x, (int16_t)y, 1,
                 (int16_t)0x8c, (int16_t)0x80, &sound_env, &sound_receipt))
             receipt.sound_queued = 1;
         if (dm2_v1_timer_queue(&candidate->timer_queue, &next_timer) < 0)
@@ -8249,8 +8251,11 @@ int dm2_v1_game_load_runtime_session_candidate_proceed_resurrection_timer(
             memset(&sound_receipt, 0, sizeof(sound_receipt));
             if (candidate->sound_owner.spatial_context_valid &&
                 dm2_v1_game_load_sound_owner_queue_noise_gen2(
-                    &candidate->sound_owner, 0x0d, 0x64, (int8_t)0x81,
-                    (int8_t)0xfe, (int16_t)x, (int16_t)y, 1, 0x6c, 1,
+                    &candidate->sound_owner, 0x0d, (int8_t)0x81,
+                    (int8_t)0xfe, 0x64, (int16_t)x, (int16_t)y, 1, 0x6c,
+                    (map == candidate->source_party_map &&
+                     x == candidate->source_party_x &&
+                     y == candidate->source_party_y) ? 0xff : 0x80,
                     &sound_env, &sound_receipt)) {
                 receipt.cloud_sound_queued = 1;
             }
@@ -9327,8 +9332,8 @@ int dm2_v1_game_load_runtime_session_candidate_proceed_cloud_timer(
     memset(&sound_receipt, 0, sizeof(sound_receipt));
     if (candidate->sound_owner.spatial_context_valid &&
         dm2_v1_game_load_sound_owner_queue_noise_gen2(
-            &candidate->sound_owner, 0x0d, 0x64, (int8_t)0x81,
-            (int8_t)0xfe, (int16_t)x, (int16_t)y, 1, 0x6c, 0xc8,
+            &candidate->sound_owner, 0x0d, (int8_t)0x81,
+            (int8_t)0xfe, 0x64, (int16_t)x, (int16_t)y, 1, 0x6c, 0xc8,
             &sound_env, &sound_receipt))
         receipt.sound_queued = 1;
     next_timer = timer_entry;

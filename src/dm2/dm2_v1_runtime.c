@@ -5749,14 +5749,14 @@ static int dm2_runtime_spell_create_cloud(
     sound_env.gametick = (int32_t)rt->tick_count;
     memset(&sound_receipt, 0, sizeof(sound_receipt));
     /* SKWINDOS/dm2bye.cpp:628 requests class (0x0d,0x81,0xfe) with
-     * the cloud subtype as fallback; the wrapper orders priority, volume,
-     * delay after the coordinates. */
+     * the cloud subtype as alternate class3, then distance mode 1,
+     * volume 0x6c and party-map final argument 0xff. */
     /* SKWINDOS/dm2bye.cpp:628-629 does not gate APPEND_RECORD_TO on
      * QUEUE_NOISE_GEN2. Missing sound entries must not cancel the cloud. */
     (void)dm2_v1_sound_queue_noise_gen2(
         &rt->sound_queue, 0x0d, (int8_t)0x81, (int8_t)0xfe,
         (int8_t)(record[2] & 0x7f), (int16_t)x, (int16_t)y,
-        0x6c, 0xff, 1, &sound_env, &sound_receipt);
+        1, 0x6c, 0xff, &sound_env, &sound_receipt);
 
     memset(&timer, 0, sizeof(timer));
     timer.ticks_and_map = ((uint32_t)(map & 0xff) << 24) |
@@ -11647,7 +11647,7 @@ static int dm2_runtime_queue_shooter_noise(
     sound_queue_before = rt->sound_queue;
     timer_queue_before = rt->timer_queue;
     if (dm2_runtime_queue_door_collision_noise(
-            rt, map, x, y, cls1, cls2, 0x86, 0xfe, 0x6e, 0x80,
+            rt, map, x, y, cls1, 0x86, 0xfe, cls2, 0x6e, 0x80,
             game_tick, noise->source_index))
         return 1;
     rt->sound_queue = sound_queue_before;
@@ -12332,11 +12332,11 @@ static void dm2_runtime_queue_ornate_activation_sound(
         rt->last_ornate_sound.volume = 0x80u;
         /* SKWINDOS/dm2bya.cpp:4402 passes (category, 0x88, 0xfe,
          * decoration) and GDAT field 0x88 plus one as delay. The
-         * compatibility wrapper takes priority, volume, delay. */
+         * source order after x/y is delay, priority, volume. */
         queued_result = dm2_v1_sound_queue_noise_gen2(
             &rt->sound_queue, (int8_t)category, (int8_t)0x88,
             (int8_t)0xfe, (int8_t)decoration, (int16_t)x, (int16_t)y,
-            0x8c, 0x80, (int16_t)sound_row, &env, &sound);
+            (int16_t)sound_row, 0x8c, 0x80, &env, &sound);
         rt->last_ornate_sound.rejected_query_miss = sound.rejected_query_miss;
         rt->last_ornate_sound.rejected_sample_unresolved =
             sound.rejected_sample_unresolved;
@@ -12440,7 +12440,7 @@ static void dm2_runtime_queue_ornate_activation_sound(
             (void)dm2_v1_sound_queue_noise_gen2(
                 &rt->sound_queue, (int8_t)category, (int8_t)0x88,
                 (int8_t)0xfe, (int8_t)decoration, noise_x, noise_y,
-                (int16_t)0x8c, (int16_t)0x80, 1, &env, &sound);
+                1, (int16_t)0x8c, (int16_t)0x80, &env, &sound);
         }
     }
 }
@@ -13645,8 +13645,11 @@ static int dm2_runtime_resurrection_timer(void *user,
         sound_env.gametick = (int32_t)phase_game_tick;
         memset(&sound_receipt, 0, sizeof(sound_receipt));
         (void)dm2_v1_sound_queue_noise_gen2(
-            &rt->sound_queue, 0x0d, 0x64, (int8_t)0x81, (int8_t)0xfe,
-            (int16_t)x, (int16_t)y, 1, 0x6c, 1, &sound_env,
+            &rt->sound_queue, 0x0d, (int8_t)0x81, (int8_t)0xfe, 0x64,
+            (int16_t)x, (int16_t)y, 1, 0x6c,
+            (map == rt->dungeon_level &&
+             x == dm2_v1_runtime_get_party_x() &&
+             y == dm2_v1_runtime_get_party_y()) ? 0xff : 0x80, &sound_env,
             &sound_receipt);
         memset(&cloud_timer, 0, sizeof(cloud_timer));
         cloud_timer.ticks_and_map =
@@ -14347,7 +14350,7 @@ static int dm2_runtime_process_cloud_timer(
             env.gametick = receipt ? (int32_t)receipt->game_tick : rt->tick_count;
             memset(&sound_receipt, 0, sizeof(sound_receipt));
             (void)dm2_v1_sound_queue_noise_gen2(
-                &rt->sound_queue, 0x0d, 0x64, (int8_t)0x81, (int8_t)0xfe,
+                &rt->sound_queue, 0x0d, (int8_t)0x81, (int8_t)0xfe, 0x64,
                 (int16_t)x, (int16_t)y, 1, 0x6c, 0xc8, &env,
                 &sound_receipt);
         }
@@ -15038,7 +15041,7 @@ static int dm2_runtime_ornate_noise_timer(
     (void)dm2_v1_sound_queue_noise_gen2(
         &rt->sound_queue, (int8_t)category, (int8_t)0x88,
         (int8_t)0xfe, (int8_t)decoration, (int16_t)x, (int16_t)y,
-        (int16_t)0x8c, (int16_t)0x80, 1, &sound_env, &sound_receipt);
+        1, (int16_t)0x8c, (int16_t)0x80, &sound_env, &sound_receipt);
 
     {
         DM2_V1_SourceTimer next_timer = *timer;
@@ -23086,9 +23089,9 @@ static void dm2_runtime_queue_wall_switch_sound(
             env.gametick = rt->tick_count;
             memset(&sound, 0, sizeof(sound));
             (void)dm2_v1_sound_queue_noise_gen2(&rt->sound_queue,
-                9, (int8_t)wall_index, (int8_t)0x88, (int8_t)0xfe,
+                9, (int8_t)0x88, (int8_t)0xfe, (int8_t)wall_index,
                 (int16_t)game->party_x, (int16_t)game->party_y,
-                0x8c, 0x80, 1, &env, &sound);
+                1, 0x8c, 0x80, &env, &sound);
         }
     }
 }
@@ -25913,8 +25916,9 @@ static void dm2_runtime_push_pull_failed_lift_noise(
     env.gametick = (int32_t)rt->tick_count;
     memset(&sound, 0, sizeof(sound));
     if (!dm2_v1_sound_queue_noise_gen2(
-            &rt->sound_queue, 0x16, (int8_t)hero_index, 0x82, (int8_t)0xfe,
-            (int16_t)x, (int16_t)y, 0x69, 0xc8, 1, &env, &sound) ||
+            &rt->sound_queue, 0x16, (int8_t)0x82, (int8_t)0xfe,
+            rt->source_party.hero[hero_index].herotype,
+            (int16_t)x, (int16_t)y, 1, 0x69, 0xc8, &env, &sound) ||
         !sound.valid) {
         rt->sound_queue = sound_before;
         rt->timer_queue = timers_before;
@@ -26996,12 +27000,10 @@ static void dm2_runtime_request_mouth_sound(
     env.gametick = rt->tick_count;
     memset(&queued, 0, sizeof(queued));
     /* SKWINDOS/dm2byf.cpp:7239: both food and water request this
-     * immediate hero-type sound after the item transaction succeeds.
-     * The compatibility wrapper orders the trailing arguments as priority,
-     * volume, delay, while SKProject GEN2 takes delay, priority, volume. */
+     * immediate hero-type sound after the item transaction succeeds. */
     if (dm2_v1_sound_queue_noise_gen2(&rt->sound_queue,
             0x16, (int8_t)0x83, (int8_t)0xfe, hero->herotype,
-            x, y, 0x96, 0x80, 0, &env, &queued) &&
+            x, y, 0, 0x96, 0x80, &env, &queued) &&
         queued.play_sound_requested &&
         queued.queue_index < DM2_V1_SOUND_POSITIONAL_CAP) {
         memset(&played, 0, sizeof(played));
@@ -28097,9 +28099,9 @@ static int dm2_runtime_ccm_creature_shoot(
         sound_env.gametick = rt->tick_count;
         memset(&sound_receipt, 0, sizeof(sound_receipt));
         (void)dm2_v1_sound_queue_noise_gen2(
-            &rt->sound_queue, (int8_t)item_cls1, (int8_t)item_cls2,
-            (int8_t)0x86, (int8_t)0xfe, (int16_t)goal->x,
-            (int16_t)goal->y, 0x6e, 0x80, 1,
+            &rt->sound_queue, (int8_t)item_cls1, (int8_t)0x86,
+            (int8_t)0xfe, (int8_t)item_cls2, (int16_t)goal->x,
+            (int16_t)goal->y, 1, 0x6e, 0x80,
             &sound_env, &sound_receipt);
     }
 
@@ -28351,7 +28353,8 @@ static void dm2_runtime_ccm_merchandise_queue_noise(
     env.gametick = rt->tick_count;
     memset(&receipt, 0, sizeof(receipt));
     (void)dm2_v1_sound_queue_noise_gen2(
-        &rt->sound_queue, (int8_t)cls1, (int8_t)cls2, 0x85, 0xfe,
+        &rt->sound_queue, (int8_t)cls1, (int8_t)0x85,
+        (int8_t)0xfe, (int8_t)cls2,
         (int16_t)merch->goal->table_x, (int16_t)merch->goal->table_y,
         1, 0x3a, 0x80, &env, &receipt);
 }

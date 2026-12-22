@@ -574,8 +574,8 @@ int dm2_v1_sound_queue_noise_gen2(DM2_V1_SoundQueueState *state,
                                   int8_t cls1, int8_t cls2, int8_t cls3,
                                   int8_t cls_alt,
                                   int16_t x, int16_t y,
-                                  int16_t ecxw, int16_t volume,
-                                  int16_t delay_mode,
+                                  int16_t delay_mode, int16_t priority,
+                                  int16_t volume,
                                   const DM2_V1_SoundQueueEnv *env,
                                   DM2_V1_SoundQueueReceipt *out_receipt)
 {
@@ -586,7 +586,7 @@ int dm2_v1_sound_queue_noise_gen2(DM2_V1_SoundQueueState *state,
                                               cls_alt) != 0u)
         effective_cls3 = cls_alt;
     return dm2_v1_sound_queue_noise_gen1(state, cls1, cls2, effective_cls3,
-                                         ecxw, volume, x, y, delay_mode,
+                                         priority, volume, x, y, delay_mode,
                                          env, out_receipt);
 }
 

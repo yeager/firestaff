@@ -3458,3 +3458,19 @@ new timer ticket, and a dynamic DB15 slot could be confused with a stale raw
 archive record at the same index. The adjacent CAII and cloud unit tests pass.
 This establishes one DOS saved-session lifecycle, not spell-bounce behavior or
 parity on other editions.
+
+## DOS GEN2 sound caller argument audit
+
+`SKWINDOS/src/c_sfx.cpp:337-343` fixes class2 and conditionally selects
+class3. It passes the trailing GEN2 words to GEN1 as delay mode, priority,
+volume; the wrapper and GAME_LOAD adapter now follow that order. A caller
+audit against `dm2bya.cpp:4402,5549`, `dm2bye.cpp:628,3489`,
+`dm2byf.cpp:1621,5121,5232,7239` and `dm2byc.cpp:491` corrected the
+class/subtype and trailing argument order for reflector and ordinary cloud,
+ornate, wall, failed-lift hero, shooter, merchant and consumption requests.
+The focused sound-wrapper test, DOS ornate map-gate test, retail Spell
+Reflector cloud test, GAME_LOAD startup gate and M11 New Game test pass
+locally. DOS cursor food, cursor water and potion water original-media tests
+also pass. These checks cover
+request construction and selected gates; they do not prove audible playback
+or every caller in a live source state.
