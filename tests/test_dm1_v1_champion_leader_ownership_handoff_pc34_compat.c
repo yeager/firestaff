@@ -54,6 +54,24 @@ int main(void)
         !receipt.candidateBlocksF0296 && receipt.redrawOwnerMask == 0x5U &&
         receipt.inventoryChampionIndex == 1);
 
+    party_with_members(&party, 1, -1);
+    input.candidateChampionOrdinal = 1;
+    input.inventoryChampionOrdinal = 1;
+    ok &= check("first mirror candidate owns inventory before leader confirmation",
+        dm1_v1_champion_leader_ownership_handoff_pc34(&party, &input, &receipt) &&
+        receipt.leaderChampionIndex == -1 && receipt.leaderChampionOrdinal == 0 &&
+        receipt.inventoryChampionIndex == 0 && receipt.topRowChampionMask == 1U);
+    input.candidateChampionOrdinal = 0;
+    ok &= check("leaderless party without candidate still fails closed",
+        !dm1_v1_champion_leader_ownership_handoff_pc34(&party, &input, &receipt));
+    input.candidateChampionOrdinal = 2;
+    ok &= check("candidate beyond party count still fails closed",
+        !dm1_v1_champion_leader_ownership_handoff_pc34(&party, &input, &receipt));
+
+    party_with_members(&party, 3, 1);
+    input.candidateChampionOrdinal = 1;
+    input.inventoryChampionOrdinal = 2;
+
     party.activeChampionIndex = 3;
     ok &= check("invalid active leader fails closed",
         !dm1_v1_champion_leader_ownership_handoff_pc34(&party, &input, &receipt));

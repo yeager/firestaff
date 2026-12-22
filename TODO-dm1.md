@@ -7635,8 +7635,12 @@ That does not establish exact rendered pixels for all 24 PC34 mirrors,
 host-window scaling, every graphic asset in context, or all door and plate
 interactions. One preinteraction champion mirror viewport now matches the
 original DOS frame at all 30,464 RGB pixels; the other mirrors and mirror
-interaction frames remain open. Two PC34 campaign plate continuations still
-fail at tick 1667,
+interaction frames remain open.
+The first mirror click now presents its candidate status row, but the paired
+original DOS frame still differs at 1,885/30,464 inventory viewport pixels.
+Trace the source candidate inventory body and right-side controls before
+claiming recruitment-panel visual parity.
+Two PC34 campaign plate continuations still fail at tick 1667,
 map8 `(18,4,dir1)`, HP61: required chest `0x6405` is on floor `(19,3)`
 instead of in the party inventory. A focused original-media tick trace shows
 hero 0 has the chest before idle tick 1656->1657, then reaches zero HP while

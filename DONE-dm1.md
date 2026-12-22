@@ -10408,3 +10408,13 @@ champion mirror viewport and Firestaff's actual presented view at host tuple
 `(map0,14,3,N)` match at all 30,464 RGB pixels. The full frame differs at
 54 original cursor pixels. The mirror was not clicked in this capture; other
 mirrors, recruitment interactions and the original internal pose remain open.
+
+## PC34 first mirror candidate status row (2026-12-22)
+
+The first mirror click reaches a provisional one-champion candidate before a
+leader is assigned. The source-owned top-row receipt now accepts that exact
+interval and still rejects a leaderless party without a candidate. The
+focused ownership test passed, and a same-archive DOSBox-X comparison of the
+actual Firestaff menu route improved from 4,778 to 3,785 differing full-frame
+pixels. The HUD now reports `pc34-top-row-presented`. The inventory viewport
+still differs at 1,885 pixels, so the complete candidate panel remains open.
