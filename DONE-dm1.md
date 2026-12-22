@@ -10411,10 +10411,11 @@ mirrors, recruitment interactions and the original internal pose remain open.
 
 ## PC34 first mirror candidate status row (2026-12-22)
 
-The first mirror click reaches a provisional one-champion candidate before a
-leader is assigned. The source-owned top-row receipt now accepts that exact
-interval and still rejects a leaderless party without a candidate. The
-focused ownership test passed, and the HUD now reports
+The first mirror click reaches a provisional one-champion candidate. The
+initial status-row repair admitted a leaderless candidate, but ReDMCSB
+`REVIVE.C F0280` actually selects the first candidate as leader immediately.
+That source state is now modeled and the ownership receipt rejects a
+leaderless party. The focused ownership test passed, and the HUD reports
 `pc34-top-row-presented`. A second original DOSBox-X capture held the mirror
 mouse button and showed the same C040 candidate phase as Firestaff. The
 same-phase comparison improved from 4,711 to 3,718 differing full-frame
@@ -10428,6 +10429,7 @@ hatch to C009. In a same-phase original DOSBox-X candidate comparison, all
 3,915 pixels of the movement-arrow rectangle match; its previous 553
 differences became zero. Full-frame differences fell from 3,718 to 3,165.
 Candidate inventory and the other right-side controls remain open.
+
 ## Normal PC34 direct six-plate entry (2026-12-21)
 
 A focused continuous replay of the unchanged original PC 3.4 archive with
@@ -10476,3 +10478,21 @@ Rendered inventory and floor input drops distinct original carried item
 upper-row fireball. The party reaches `(18,4,E)` at tick34628,
 HP20/19/13, and all three plate items, chest and Green Gem retain one
 owner each. Three plates and the field exit remain open.
+
+## PC34 first candidate leader and spell menu (2026-12-22)
+
+The first C127 candidate is now assigned leader and magic caster during
+`F0280`, before the C040 decision panel. `F0456`'s source checker hatch is
+applied to the disabled spell and action menus. The authentic PC34 mirror
+skills/equipment test and focused ownership test pass. A same-phase DOSBox-X
+comparison reduces full-frame differences from 3,165 to 2,785; the spell
+area falls from 395 to 15. At this stage the candidate viewport still differs
+at 1,818 pixels and one action icon at 53 pixels.
+
+## PC34 action-icon palette table (2026-12-22)
+
+The action-icon painter now applies all 16 entries of ReDMCSB
+`ACTIDRAW.C G0498`: only source index 12 becomes cyan; all other source
+indices become black. A same-phase original candidate capture improves from
+2,785 to 2,766 differing full-frame pixels and from 53 to 34 action-area
+pixels. The remaining icon silhouette difference is open.

@@ -1143,8 +1143,9 @@ static const M11_AssetSlot *m11_dm1_creature_derived_source(
 static int dm1_v1_champion_panel_action_icon_map_palette_color_pc34(
         int color,
         int applyActionPalette) {
-    if (applyActionPalette && color == 12) return 4;
-    return color;
+    /* ReDMCSB ACTIDRAW.C:3 G0498 maps source index 12 to cyan 4 and
+     * all other action-icon indices to black on PC34. */
+    return applyActionPalette ? (color == 12 ? 4 : 0) : color;
 }
 
 
@@ -51379,6 +51380,14 @@ static int m11_select_mirror_candidate_by_ordinal(M11_GameViewState* state,
         state->dm1InventoryChampionOrdinal = previousPartyCount + 1;
         state->dm1NormalPanel = M11_DM1_PANEL_CANDIDATE;
         state->dm1VisiblePanel = M11_DM1_PANEL_CANDIDATE;
+        if (previousPartyCount == 0) {
+            /* ReDMCSB REVIVE.C F0280:277-283 assigns the first C127
+             * candidate as leader and calls F0394 for that magic caster
+             * before F0355 opens the candidate inventory at line 353. */
+            state->world.party.activeChampionIndex = 0;
+            (void)m11_dm1_spell_select_caster(state, 0);
+            state->spellPanelOpen = 1;
+        }
     }
     state->candidateMirrorRenameActive = 0;
     memset(&state->candidateMirrorRename, 0, sizeof(state->candidateMirrorRename));
@@ -104329,6 +104338,20 @@ static void m11_game_view_draw_source(M11_GameViewState* state,
     }
     m11_draw_v1_movement_arrows(state, framebuffer, framebufferWidth,
                                 framebufferHeight);
+    if (state->candidateMirrorPanelActive &&
+        m11_dm1_english_input_identity(state)) {
+        DM1_V1_SpellAreaRectPc34 spell =
+            dm1_v1_spell_area_source_box_rect_pc34();
+        DM1_V1_ActionAreaRectPc34 action =
+            dm1_v1_action_area_rect_pc34();
+        /* ReDMCSB REVIVE.C F0280:353 invokes STARTUP2.C F0456, which
+         * hatches C013 and C011 after drawing the first candidate's
+         * spell and action menus. VIDEODRV.C F8155 preserves odd pixels. */
+        m11_hatch_rect(framebuffer, framebufferWidth, framebufferHeight,
+                       spell.x, spell.y, spell.w, spell.h, M11_COLOR_BLACK, 0);
+        m11_hatch_rect(framebuffer, framebufferWidth, framebufferHeight,
+                       action.x, action.y, action.w, action.h, M11_COLOR_BLACK, 0);
+    }
     m11_draw_v1_message_area(state, framebuffer, framebufferWidth,
                              framebufferHeight);
 

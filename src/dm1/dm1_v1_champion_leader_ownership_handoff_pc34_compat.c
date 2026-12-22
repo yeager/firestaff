@@ -52,10 +52,8 @@ int dm1_v1_champion_leader_ownership_handoff_pc34(
     if (party->championCount == 0) {
         if (party->activeChampionIndex != -1 ||
             input->inventoryChampionOrdinal != 0 || input->inventoryPanelActive) return 0;
-    } else if ((party->activeChampionIndex < 0 ||
-                party->activeChampionIndex >= party->championCount) &&
-               !(party->activeChampionIndex == -1 &&
-                 input->candidateChampionOrdinal != 0)) {
+    } else if (party->activeChampionIndex < 0 ||
+               party->activeChampionIndex >= party->championCount) {
         return 0;
     }
 
@@ -63,10 +61,9 @@ int dm1_v1_champion_leader_ownership_handoff_pc34(
     outReceipt->partyChampionCount = party->championCount;
     outReceipt->topRowChampionMask = topRowMask;
     outReceipt->leaderChampionIndex = party->activeChampionIndex;
-    /* REVIVE.C F0280:353 opens G0423 candidate inventory before F0282
-     * confirms the first champion as G0411 leader. CHAMDRAW.C F0296:
-     * 1208-1210 still permits the candidate redraw in this interval. */
-    outReceipt->leaderChampionOrdinal = party->activeChampionIndex < 0 ? 0 :
+    /* REVIVE.C F0280:277-283 assigns the first candidate as leader before
+     * F0355 opens that candidate's G0423 inventory at line 353. */
+    outReceipt->leaderChampionOrdinal = party->championCount == 0 ? 0 :
         party->activeChampionIndex + 1;
 
     inventoryIndex = input->inventoryChampionOrdinal - 1;

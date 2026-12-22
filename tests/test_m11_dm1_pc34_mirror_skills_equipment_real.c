@@ -148,6 +148,10 @@ int main(void)
     REQUIRE(click(&state, 112, 83) && state.candidateMirrorOrdinal == 5 &&
             state.candidateMirrorPanelActive, "visible CHANI C127 pointer recruitment");
     REQUIRE(state.world.party.championCount == 1, "candidate appended to party");
+    CHECK(state.world.party.activeChampionIndex == 0 &&
+          state.dm1SpellCasting.magicCasterIndex == 0 &&
+          state.spellPanelOpen,
+          "F0280 selects the first candidate as leader and magic caster");
     {
         struct ChampionState_Compat *champ = &state.world.party.champions[0];
         struct ChampionLifecycleState_Compat *life = &state.world.lifecycle.champions[0];

@@ -162,13 +162,13 @@ recruitment, or any of the other mirror views.
 The same original DOSBox-X route clicked the visible mirror at `(112,83)`.
 Its capture one second later shows a normal champion inventory. Firestaff's
 menu route at that click shows the candidate command panel with one provisional
-champion. Its top status row was absent because the PC34
-ownership receipt rejected a party with one candidate and no confirmed
-leader. ReDMCSB `REVIVE.C F0280:353` opens that candidate's inventory before
-`F0282` confirms the first leader; `CHAMDRAW.C F0296:1208-1210` treats the
-candidate and inventory ordinals as separate inputs. The ownership receipt
-now admits `activeChampionIndex == -1` only while a candidate ordinal is
-present. Its focused test also rejects a leaderless party without a candidate.
+champion. Its top status row was initially absent because Firestaff appended
+the first candidate without assigning a leader, and the PC34 ownership
+receipt rejected that state. A temporary receipt allowance made the row
+visible, but further source inspection showed it modeled the wrong state:
+ReDMCSB `REVIVE.C F0280:277-283` assigns the first candidate as leader and
+magic caster before `F0355:353` opens inventory. Firestaff now makes that
+source transition and the ownership receipt again rejects a leaderless party.
 
 A second DOSBox-X capture held the mouse button down on the same mirror and
 recorded the original C040 candidate panel before release. Its subsequent
@@ -196,3 +196,29 @@ full-frame difference fell from **3,718 to 3,165 of 64,000**. The candidate
 viewport remains at **1,818 of 30,464** differences, and the remaining
 right-side controls have 448 differences. This is a bounded PC 3.4 inventory
 arrow match on the tested candidate route, not a complete panel match.
+
+## First candidate leader and disabled spell menu
+
+ReDMCSB `REVIVE.C F0280:277-283` selects the first candidate as leader and
+magic caster; `STARTUP2.C F0456:376-383` then hatches C013 and C011 while
+the C040 decision panel is active. Firestaff now performs that state
+transition and source checker pass. The authentic PC34 mirror equipment test
+and focused ownership test pass. A same-phase 320×200 capture against the
+held-button DOS frame reduces full-frame differences from **3,165 to 2,785**.
+The spell-area difference falls from 395 to 15 pixels. The remaining
+right-side difference is **68 pixels**: 15 in the spell area and 53 in one
+action icon. The candidate viewport is unchanged at **1,818/30,464**
+differing pixels. No claim is made for other mirrors or full candidate-panel
+parity.
+
+## Action-icon source palette
+
+ReDMCSB `ACTIDRAW.C:3` defines G0498 as source color 12 to cyan 4 and
+every other action-icon color to black. Firestaff previously preserved
+non-12 colors. Applying the full source table on the same candidate route
+reduces the action-area difference from **53 to 34 pixels** and the full
+frame from **2,785 to 2,766 of 64,000**. The remaining 34 pixels form a
+different 16×16 action-icon silhouette; the tested Firestaff route selects
+empty-hand icon 201. Its source object/icon selection needs a separate trace.
+The spell area still differs at 15 pixels and the candidate viewport at
+1,818 pixels.
