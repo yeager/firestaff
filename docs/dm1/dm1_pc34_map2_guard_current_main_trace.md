@@ -233,3 +233,13 @@ controller consumes the prepared Vi, faces east and executes an ordinary
 Katana action at T27928. It accepts 15 damage, leaves group33 count two
 with no lethal or repel event, and sets Katana cooldown 19. One such action
 cannot clear the 299-HP occupant; the subsequent route remains unsafe.
+## Pre-prisoner food allocation trial
+
+The original-media allocation trial confirmed WUUF consumes Thing287e at
+T27120, food -353 to 637. At T27360 pit-barrier REST the party food is
+-243/343/389, versus -243/1333/-586 before the change. The finite Vi
+phase still passes at T27419. The full focused profile advances beyond
+WUUF's old T29312 death and stops at T30348, map3 `(0,4,N)`, HP30/37/48:
+group34 recovery reports no affordable native Vi exit, with another group
+two squares away and IAIDO stamina 71. The profile returns 1; map4 is not
+verified. Local replay: `.codex-scratch/map3-prisoner-wuuf-food/run-rd0gw_e8/run.log`.
