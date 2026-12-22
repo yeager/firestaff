@@ -2,6 +2,7 @@
 #include "csb_v22_fmtowns_atlas.h"
 #include "csb_v1_fmtowns_graphics_dat.h"
 #include "csb_v22_live_material_f31.h"
+#include "csb_v22_source_environment.h"
 #include "csb_v1_boot.h"
 
 #include <stdio.h>
@@ -227,6 +228,39 @@ int main(int argc, char **argv)
                estimated, changed_normal, changed_roughness);
     }
     {
+        float environment[CSB_V22_ENV_FLOATS];
+        float before[CSB_V22_ENV_FLOATS];
+        CSB_V22_AtlasRect invalid[CSB_V22_F31_SURFACE_COUNT];
+        size_t index;
+        if (!csb_v22_source_environment_build(
+                atlas, CSB_V22_F31_ATLAS_RGBA_BYTES, rects,
+                environment, CSB_V22_ENV_FLOATS) ||
+            environment[0] == environment[
+                (CSB_V22_ENV_HEIGHT / 2) * CSB_V22_ENV_WIDTH * 3] ||
+            environment[0] == environment[
+                (CSB_V22_ENV_HEIGHT - 1) * CSB_V22_ENV_WIDTH * 3]) {
+            fputs("FAIL: source ceiling/wall/floor environment\n", stderr);
+            return 1;
+        }
+        for (index = 0; index < CSB_V22_ENV_FLOATS; ++index) {
+            if (environment[index] < 0.0f || environment[index] > 1.0f) {
+                fputs("FAIL: source environment linear range\n", stderr);
+                return 1;
+            }
+        }
+        memcpy(before, environment, sizeof(before));
+        memcpy(invalid, rects, sizeof(invalid));
+        invalid[CSB_V22_F31_WALL_D1C_SET0].width = 0;
+        if (csb_v22_source_environment_build(
+                atlas, CSB_V22_F31_ATLAS_RGBA_BYTES, invalid,
+                environment, CSB_V22_ENV_FLOATS) ||
+            memcmp(before, environment, sizeof(before)) != 0) {
+            fputs("FAIL: invalid source environment changed output\n", stderr);
+            return 1;
+        }
+        puts("original F31 environment: ceiling/wall/floor image admitted");
+    }
+    {
         CSB_V1_BootProfile *profile =
             (CSB_V1_BootProfile *)calloc(1, sizeof(*profile));
         CSB_V22_LiveMaterialF31 *live = NULL;
@@ -294,6 +328,21 @@ int main(int argc, char **argv)
             fputs("FAIL: active palette did not change original material\n",
                   stderr);
             return 1;
+        }
+        {
+            float source_env[CSB_V22_ENV_FLOATS];
+            float changed_env[CSB_V22_ENV_FLOATS];
+            if (!csb_v22_source_environment_build(
+                    live->albedo_rgba, sizeof(live->albedo_rgba),
+                    live->rects, source_env, CSB_V22_ENV_FLOATS) ||
+                !csb_v22_source_environment_build(
+                    recolored->albedo_rgba, sizeof(recolored->albedo_rgba),
+                    recolored->rects, changed_env, CSB_V22_ENV_FLOATS) ||
+                memcmp(source_env, changed_env, sizeof(source_env)) == 0) {
+                fputs("FAIL: active palette did not change environment\n",
+                      stderr);
+                return 1;
+            }
         }
         printf("original F31 live palette: changed=%zu alpha-stable\n",
                changed);

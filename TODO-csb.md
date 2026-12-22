@@ -3569,8 +3569,10 @@ teleporter animation and interaction, fake-wall ornaments,
 object and
 creature meshes and
 original-media textures; supply verified normal and
-roughness maps. Integrate GPU lighting, HDR environment lighting, contact
-shadows, atmospheric depth, reflections, tone mapping, bloom, temporal AA and
+roughness maps. Integrate the diagnostic's GPU lighting and source-derived
+linear environment image into the live viewport; add HDRI calibration,
+contact shadows,
+atmospheric depth, reviewed reflections, tone mapping, bloom, temporal AA and
 velocity-based motion blur across the scene. Measure frame time and memory on
 supported hardware. Preserve Original mode and keep V2.2 unavailable until a
 complete playable 3D path can be verified with original media.
@@ -3590,6 +3592,7 @@ accepts the active RGB6 registers and boot-profile graphics bytes, but no
 live frame consumes it. Add other active sets. A bounded source-image detail
 estimate is lit with a direct-light dielectric GGX model in the separate GPU
 probe; its UV orientation and physical interpretation still need review.
-The offscreen probe also has a linear RGBA16F scene target and a separate
-filmic display pass. Integrate and verify the corresponding live V2.2 path,
-including HDRI lighting, remaining effects and frame-time budgets.
+The offscreen probe also has a linear RGBA16F scene target, source-image
+environment lighting and a separate filmic display pass. Integrate and
+verify the corresponding live V2.2 path, including physically reviewed IBL,
+remaining effects and frame-time budgets.

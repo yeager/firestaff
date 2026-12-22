@@ -167,9 +167,21 @@ curve after scene rendering. Both original-media entrance and door probes
 read a 1.577 peak linear channel from the HDR attachment before tonemapping.
 The diagnostic light is at the camera so the admitted surfaces exercise the
 full range. A captured door frame was inspected locally. Surface orientation
-and UVs must be reviewed before a playable PBR path. There is no HDRI
-environment lighting, shadow, reflection, temporal history or live game
-integration in this probe.
+and UVs must be reviewed before a playable PBR path. There is no shadow,
+physically prefiltered reflection, temporal history or live game integration
+in this probe.
+`csb_v22_source_environment_build` now forms a bounded 64x32 linear-light
+equirectangular image from column means of the original F31 ceiling, wall
+and floor atlas rectangles. The GPU diagnostic uploads it as RGB16F and
+samples diffuse and reflection directions for every admitted mesh surface.
+The banded spatial interpretation and roughness response are V2.2 estimates,
+not measured radiance or physically prefiltered GGX IBL. English and Japanese
+original-media environment tests pass and verify that a palette change also
+changes this image. Both original-media door GPU probes pass; an English
+IBL/no-IBL capture pair differs in 253,283 of 256,000 pixels, and the HDR
+peak rises from 1.515 to 1.855. The IBL capture was inspected locally. This
+proves image-based lighting reaches the diagnostic GPU, not the playable
+V2.2 viewport or physical reflection accuracy.
 The source D1C pit images decode as 139x24 visible and 144x24 invisible in
 both languages. Synthetic pit/invisible-pit poses from the original door view
 draw 498/456 vertices with their respective image families; their English
