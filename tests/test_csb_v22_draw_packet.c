@@ -1,0 +1,63 @@
+#include "csb_v22_draw_packet.h"
+
+#include <assert.h>
+#include <math.h>
+#include <stdio.h>
+#include <string.h>
+
+int main(void)
+{
+    static const int family[9] = {2, 0, 1, 3, 0, 2, 4, 2, 5};
+    CSB_V22_SceneMesh mesh;
+    CSB_V22_AtlasRect rects[CSB_V22_F31_SURFACE_COUNT];
+    CSB_V22_DrawPacket packet, before;
+    int surface, vertex;
+    memset(&mesh, 0, sizeof(mesh));
+    memset(rects, 0, sizeof(rects));
+    for (surface = 0; surface < CSB_V22_F31_SURFACE_COUNT; ++surface) {
+        rects[surface].u0 = (float)surface / 8.0f;
+        rects[surface].u1 = (float)(surface + 1) / 8.0f;
+        rects[surface].v0 = 0.125f;
+        rects[surface].v1 = 0.25f;
+        rects[surface].width = 1;
+        rects[surface].height = 1;
+    }
+    mesh.quad_count = 9;
+    for (surface = 0; surface < mesh.quad_count; ++surface) {
+        CSB_V22_MeshQuad *quad = &mesh.quads[surface];
+        quad->surface = (CSB_V22_MeshSurface)surface;
+        quad->normal[2] = 1.0f;
+        for (vertex = 0; vertex < 4; ++vertex) {
+            quad->vertices[vertex].x = (float)vertex;
+            quad->vertices[vertex].u = vertex == 1 || vertex == 2;
+            quad->vertices[vertex].v = vertex >= 2;
+        }
+    }
+    assert(csb_v22_draw_packet_build(&mesh, rects, &packet));
+    assert(packet.vertex_count == 54);
+    for (surface = 0; surface < mesh.quad_count; ++surface) {
+        const float *v = &packet.vertices[
+            surface * 6 * CSB_V22_DRAW_VERTEX_FLOATS];
+        assert(v[3] == rects[family[surface]].u0);
+        assert(v[4] == rects[family[surface]].v0);
+        assert(v[7] == 1.0f);
+    }
+    before = packet;
+    mesh.quads[0].surface = (CSB_V22_MeshSurface)9;
+    assert(!csb_v22_draw_packet_build(&mesh, rects, &packet));
+    assert(memcmp(&packet, &before, sizeof(packet)) == 0);
+    mesh.quads[0].surface = CSB_V22_MESH_WALL;
+    rects[CSB_V22_F31_WALL_D1C_SET0].u1 = 2.0f;
+    assert(!csb_v22_draw_packet_build(&mesh, rects, &packet));
+    assert(memcmp(&packet, &before, sizeof(packet)) == 0);
+    rects[CSB_V22_F31_WALL_D1C_SET0].u1 = 0.375f;
+    rects[CSB_V22_F31_WALL_D1C_SET0].u0 = NAN;
+    assert(!csb_v22_draw_packet_build(&mesh, rects, &packet));
+    assert(memcmp(&packet, &before, sizeof(packet)) == 0);
+    rects[CSB_V22_F31_WALL_D1C_SET0].u0 = 0.25f;
+    mesh.quads[0].vertices[0].u = 2.0f;
+    assert(!csb_v22_draw_packet_build(&mesh, rects, &packet));
+    assert(memcmp(&packet, &before, sizeof(packet)) == 0);
+    puts("csb_v22_draw_packet: all surfaces and atomic admission passed");
+    return 0;
+}

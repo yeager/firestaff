@@ -7551,3 +7551,13 @@ English captures differ in 32,445 pixels and were inspected locally. This
 proves the distinct original images reach the GPU. The perspective-baked
 graphics distort on the 3D surfaces, and no available original F31 dungeon
 contains a pit scene for emulator comparison.
+
+## V2.2 reusable draw packet
+
+`csb_v22_draw_packet_build` now converts the admitted source mesh and atlas
+rectangles into position/UV/normal triangles for every one of the nine mesh
+surface classes. The local test checks all class mappings and atomic failure
+on invalid material or geometry input. The separate GPU probe consumes this
+packet; English and Japanese original-media entrance, door and synthetic pit
+runs still pass with 360, 468, 498 and 456 vertices respectively. No live
+M11 context or playable V2.2 view uses the packet yet.

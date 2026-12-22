@@ -10,6 +10,7 @@
 #include "csb_v22_scene_mesh.h"
 #include "csb_v22_fmtowns_material.h"
 #include "csb_v22_fmtowns_atlas.h"
+#include "csb_v22_draw_packet.h"
 
 #include <math.h>
 #include <stdint.h>
@@ -19,7 +20,6 @@
 
 #define PROBE_WIDTH 640
 #define PROBE_HEIGHT 400
-#define FLOATS_PER_VERTEX 8
 
 /* A loose original DAT never enters the loader's virtual-archive branch. */
 int asset_read_virtual_path_alloc(const char *path, uint8_t **bytes,
@@ -100,20 +100,6 @@ static int source_albedo_atlas(const char *graphics_path,
     return 1;
 }
 
-static int surface_family(CSB_V22_MeshSurface surface)
-{
-    int family = 2;
-    if (surface == CSB_V22_MESH_FLOOR ||
-        surface == CSB_V22_MESH_STAIR_TREAD ||
-        surface == CSB_V22_MESH_PIT_RIM ||
-        surface == CSB_V22_MESH_PIT_INVISIBLE_FLOOR) family = 0;
-    if (surface == CSB_V22_MESH_CEILING) family = 1;
-    if (surface == CSB_V22_MESH_DOOR) family = 3;
-    if (surface == CSB_V22_MESH_PIT_RIM) family = 4;
-    if (surface == CSB_V22_MESH_PIT_INVISIBLE_FLOOR) family = 5;
-    return family;
-}
-
 static int write_ppm(const char *path, const uint8_t *pixels)
 {
     FILE *file;
@@ -190,7 +176,6 @@ int main(int argc, char **argv)
         "vec3 mapped=(radiance*(2.51*radiance+0.03))/"
         "(radiance*(2.43*radiance+0.59)+0.14);\n"
         "result=vec4(pow(clamp(mapped,0.0,1.0),vec3(1.0/2.2)),1.0);}\n";
-    static const int triangles[6] = {0, 1, 2, 0, 2, 3};
     CSB_V1_DungeonData dungeon;
     CSB_V22_SceneSnapshot snapshot;
     CSB_V22_SceneMesh mesh;
@@ -199,7 +184,7 @@ int main(int argc, char **argv)
     GLuint vertex_shader, fragment_shader, program, vao, vbo, texture[2];
     GLuint display_vertex_shader, display_fragment_shader, display_program;
     GLuint hdr_framebuffer, hdr_color, hdr_depth;
-    float vertices[CSB_V22_SCENE_MESH_MAX_QUADS * 6 * FLOATS_PER_VERTEX];
+    CSB_V22_DrawPacket packet;
     float view_projection[16] = {0};
     CSB_V22_AtlasRect atlas_rects[CSB_V22_F31_SURFACE_COUNT];
     uint8_t *atlas;
@@ -207,7 +192,7 @@ int main(int argc, char **argv)
     uint8_t *pixels;
     float *hdr_pixels;
     int level = 0, party_x, party_y, direction;
-    int floats = 0, quad, pixel, foreground = 0, door_changes = 0;
+    int pixel, foreground = 0, door_changes = 0;
     int detail_transitions = 0;
     float factor, near_plane = 0.05f, far_plane = 10.0f;
     GLint linked = 0;
@@ -300,38 +285,27 @@ int main(int argc, char **argv)
         fputs("FAIL: GLSL display program link\n", stderr);
         return 1;
     }
-    for (quad = 0; quad < mesh.quad_count; ++quad) {
-        const CSB_V22_AtlasRect *rect =
-            &atlas_rects[surface_family(mesh.quads[quad].surface)];
-        int triangle_vertex;
-        for (triangle_vertex = 0; triangle_vertex < 6; ++triangle_vertex) {
-            const CSB_V22_MeshVertex *v =
-                &mesh.quads[quad].vertices[triangles[triangle_vertex]];
-            vertices[floats++] = v->x;
-            vertices[floats++] = v->y;
-            vertices[floats++] = v->z;
-            vertices[floats++] = rect->u0 + (rect->u1 - rect->u0) * v->u;
-            vertices[floats++] = rect->v0 + (rect->v1 - rect->v0) * v->v;
-            vertices[floats++] = mesh.quads[quad].normal[0];
-            vertices[floats++] = mesh.quads[quad].normal[1];
-            vertices[floats++] = mesh.quads[quad].normal[2];
-        }
+    if (!csb_v22_draw_packet_build(&mesh, atlas_rects, &packet)) {
+        fputs("FAIL: cannot build V2.2 draw packet\n", stderr);
+        return 1;
     }
     glGenVertexArrays(1, &vao);
     glBindVertexArray(vao);
     glGenBuffers(1, &vbo);
     glBindBuffer(GL_ARRAY_BUFFER, vbo);
-    glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)floats * sizeof(float),
-                 vertices, GL_STATIC_DRAW);
+    glBufferData(GL_ARRAY_BUFFER,
+                 (GLsizeiptr)packet.vertex_count *
+                     CSB_V22_DRAW_VERTEX_FLOATS * sizeof(float),
+                 packet.vertices, GL_STATIC_DRAW);
     glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE,
-                          FLOATS_PER_VERTEX * sizeof(float), NULL);
+                          CSB_V22_DRAW_VERTEX_FLOATS * sizeof(float), NULL);
     glEnableVertexAttribArray(0);
     glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE,
-                          FLOATS_PER_VERTEX * sizeof(float),
+                          CSB_V22_DRAW_VERTEX_FLOATS * sizeof(float),
                           (void *)(3 * sizeof(float)));
     glEnableVertexAttribArray(1);
     glVertexAttribPointer(2, 3, GL_FLOAT, GL_FALSE,
-                          FLOATS_PER_VERTEX * sizeof(float),
+                          CSB_V22_DRAW_VERTEX_FLOATS * sizeof(float),
                           (void *)(5 * sizeof(float)));
     glEnableVertexAttribArray(2);
     glGenTextures(2, texture);
@@ -396,7 +370,7 @@ int main(int argc, char **argv)
     glUniform1i(glGetUniformLocation(program, "detail_atlas"), 1);
     glUniformMatrix4fv(glGetUniformLocation(program, "view_projection"),
                        1, GL_FALSE, view_projection);
-    glDrawArrays(GL_TRIANGLES, 0, floats / FLOATS_PER_VERTEX);
+    glDrawArrays(GL_TRIANGLES, 0, packet.vertex_count);
     glFinish();
     hdr_pixels = (float *)malloc((size_t)PROBE_WIDTH * PROBE_HEIGHT * 4u *
                                  sizeof(float));
@@ -453,7 +427,7 @@ int main(int argc, char **argv)
         return 1;
     }
     printf("CSB V2.2 GL HDR material: quads=%d vertices=%d foreground=%d detail=%d door_changes=%d peak=%.3f GL=%s\n",
-           mesh.quad_count, floats / FLOATS_PER_VERTEX, foreground,
+           mesh.quad_count, packet.vertex_count, foreground,
            detail_transitions, door_changes, peak_radiance,
            glGetString(GL_VERSION));
     free(pixels);

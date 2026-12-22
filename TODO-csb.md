@@ -3575,6 +3575,9 @@ synthetic visible/invisible pit poses
 with source-image textures from a bounded sRGB atlas;
 connect a production GPU viewport to M11 only after source materials and
 the remaining object classes are admitted.
+The nine admitted mesh surface classes now translate through a reusable
+source-atlas draw packet; the actual M11 GPU context, scene lifetime and
+playable presentation connection remain open.
 Original FM Towns floor, ceiling, D1C wall, door-set-0 panel and D1C pit pixels now
 decode to linear albedo and are bound in the probe. Review UVs and the live
 F0093 palette changes; add other active sets. A bounded source-image detail

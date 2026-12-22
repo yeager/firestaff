@@ -131,11 +131,21 @@ GPU captures differ in 32,445 of 256,000 pixels. Both captures were inspected
 locally and show significant projection distortion. This verifies original
 image selection and GPU delivery, not pit appearance parity with an emulator.
 
+`csb_v22_draw_packet_build` now translates every admitted mesh surface into
+interleaved position, source-atlas UV and world normal triangles outside the
+probe. It checks atlas bounds, UVs and surface class before atomically
+publishing the packet. A focused local test covers all nine surface classes
+and invalid inputs. The GPU probe now consumes this packet; English and
+Japanese original-media runs still draw 360/468 vertices for entrance/door
+and 498/456 for synthetic visible/invisible pit poses. This is a reusable
+CPU-to-GPU boundary, not a live M11 renderer or frame-time result.
+
 The probe builds without touching game files or extracting media to disk:
 
 ```sh
 cc -std=c11 -O2 -ffunction-sections -fdata-sections -Iinclude \
   -Wl,--gc-sections probes/firestaff_csb_v22_gl_mesh_probe.c \
+  src/csb/csb_v22_draw_packet.c \
   src/csb/csb_v22_scene_cell.c src/csb/csb_v22_scene_snapshot.c \
   src/csb/csb_v22_scene_mesh.c src/csb/csb_v22_fmtowns_atlas.c \
   src/csb/csb_v22_fmtowns_material.c \

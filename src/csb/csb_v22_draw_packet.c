@@ -1,0 +1,80 @@
+#include "csb_v22_draw_packet.h"
+
+#include <math.h>
+#include <string.h>
+
+static int surface_family(CSB_V22_MeshSurface surface)
+{
+    switch (surface) {
+    case CSB_V22_MESH_FLOOR:
+    case CSB_V22_MESH_STAIR_TREAD:
+        return CSB_V22_F31_FLOOR_SET0;
+    case CSB_V22_MESH_CEILING:
+        return CSB_V22_F31_CEILING_SET0;
+    case CSB_V22_MESH_DOOR:
+        return CSB_V22_F31_DOOR_D1C_SET0;
+    case CSB_V22_MESH_PIT_RIM:
+        /* ReDMCSB DUNVIEW.C:7005-7013 selects visible pit item 55. */
+        return CSB_V22_F31_PIT_VISIBLE_D1C;
+    case CSB_V22_MESH_PIT_INVISIBLE_FLOOR:
+        /* The same F31 call selects invisible pit item 61. */
+        return CSB_V22_F31_PIT_INVISIBLE_D1C;
+    case CSB_V22_MESH_WALL:
+    case CSB_V22_MESH_STAIR_RISER:
+    case CSB_V22_MESH_PIT_SHAFT:
+        return CSB_V22_F31_WALL_D1C_SET0;
+    default:
+        return -1;
+    }
+}
+
+int csb_v22_draw_packet_build(
+    const CSB_V22_SceneMesh *mesh,
+    const CSB_V22_AtlasRect rects[CSB_V22_F31_SURFACE_COUNT],
+    CSB_V22_DrawPacket *output)
+{
+    static const int triangles[6] = {0, 1, 2, 0, 2, 3};
+    CSB_V22_DrawPacket next;
+    int quad;
+    if (!mesh || !rects || !output || mesh->quad_count < 0 ||
+        mesh->quad_count > CSB_V22_SCENE_MESH_MAX_QUADS) return 0;
+    memset(&next, 0, sizeof(next));
+    for (quad = 0; quad < mesh->quad_count; ++quad) {
+        const CSB_V22_MeshQuad *source = &mesh->quads[quad];
+        int family = surface_family(source->surface);
+        const CSB_V22_AtlasRect *rect;
+        int triangle_vertex;
+        if (family < 0) return 0;
+        rect = &rects[family];
+        if (rect->width < 1 || rect->height < 1 ||
+            !isfinite(rect->u0) || !isfinite(rect->u1) ||
+            !isfinite(rect->v0) || !isfinite(rect->v1) ||
+            rect->u0 < 0.0f || rect->v0 < 0.0f ||
+            rect->u1 > 1.0f || rect->v1 > 1.0f ||
+            rect->u0 >= rect->u1 || rect->v0 >= rect->v1) return 0;
+        for (triangle_vertex = 0; triangle_vertex < 6; ++triangle_vertex) {
+            const CSB_V22_MeshVertex *v =
+                &source->vertices[triangles[triangle_vertex]];
+            float *target = &next.vertices[
+                next.vertex_count * CSB_V22_DRAW_VERTEX_FLOATS];
+            if (!isfinite(v->x) || !isfinite(v->y) || !isfinite(v->z) ||
+                !isfinite(v->u) || !isfinite(v->v) ||
+                !isfinite(source->normal[0]) ||
+                !isfinite(source->normal[1]) ||
+                !isfinite(source->normal[2]) ||
+                v->u < 0.0f || v->u > 1.0f ||
+                v->v < 0.0f || v->v > 1.0f) return 0;
+            target[0] = v->x;
+            target[1] = v->y;
+            target[2] = v->z;
+            target[3] = rect->u0 + (rect->u1 - rect->u0) * v->u;
+            target[4] = rect->v0 + (rect->v1 - rect->v0) * v->v;
+            target[5] = source->normal[0];
+            target[6] = source->normal[1];
+            target[7] = source->normal[2];
+            ++next.vertex_count;
+        }
+    }
+    *output = next;
+    return 1;
+}
