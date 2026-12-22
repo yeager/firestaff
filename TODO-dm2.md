@@ -5433,6 +5433,16 @@ objects (`.codex-scratch/dm2-live-idle/`). The direct-pose scan does not run
 movement sensors, and the idle check covers only the starting square. Their
 absence therefore narrows the next reproduction to the user's later route or
 state; it does not identify the photographed pose or the object pass.
+The user reattached two 5712x3213 New Game photographs. Their cave backdrop
+and three blue/yellow foreground fragments stay in the same positions while
+the cyan wall machinery changes phase, so the pair is evidence of one pose
+at two times rather than a movement route. A task-local retained-frame probe
+redrew each of the 132 initial map-0 poses once from zero and once from a
+255-filled host framebuffer. All 132 full 320x200 indexed outputs matched
+exactly (`.codex-scratch/dm2-retained-frame-probe.log`), ruling out retained
+host pixels for those direct-pose draws. The photographed pose and its
+progression state are still unknown; this probe does not exclude a runtime
+overlay, later-map object, or earlier gameplay transition.
 The paired viewport capture under `.codex-scratch/dm2-emulator/` aligns the
 two machine housings, but the original machine display stayed dark blue while
 the pre-fix Firestaff renderer painted it bright cyan. A second original
