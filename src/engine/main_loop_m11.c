@@ -33,6 +33,7 @@
 #include "audio_sdl_m11.h"
 #include "render_sdl_m11.h"
 #include "dm1_modern_scene.h"
+#include "dm1_modern_backend_registry.h"
 #include "dm1_v2_startup_title_filter_handoff_pc34.h"
 #include "csb_v2_filter_config_pc34.h"
 #include "csb_v2_texture_upscale_pc34.h"
@@ -2097,7 +2098,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     const struct DungeonDatState_Compat* dungeon;
     const struct DungeonMapDesc_Compat* map;
     const struct DungeonMapTiles_Compat* tiles;
-    int mapIndex, x, z, direction;
+    int mapIndex, x, z, direction, gpuEligible;
     const char* enabled = getenv("FIRESTAFF_DM1_MODERN_3D");
     if (!enabled || strcmp(enabled, "1") != 0 || !view || !indexed ||
         strcmp(view->sourceId, "dm1") != 0 ||
@@ -2257,8 +2258,23 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     camera.previousX = previousMap == mapIndex ? previous.x : camera.x;
     camera.previousZ = previousMap == mapIndex ? previous.z : camera.z;
     camera.previousYawRadians = previousMap == mapIndex ? previous.yawRadians : camera.yawRadians;
-    if (!dm1_modern_scene_render(&scene, &camera, &frame) ||
-        !dm1_modern_postprocess(&frame, scratch, &fx) ||
+    /* The GPU path currently has no source object billboards or centered
+     * door slab. Route those cells through the complete CPU scene renderer. */
+    gpuEligible = scene.primitiveCount == 0;
+    if (gpuEligible) for (z = 0; z < map->height; ++z)
+        for (x = 0; x < map->width; ++x) {
+            int dx = x - view->world.party.mapX;
+            int dz = z - view->world.party.mapY;
+            int forward = dx * (int[]){0,1,0,-1}[direction] +
+                          dz * (int[]){-1,0,1,0}[direction];
+            int side = dx * (int[]){1,0,-1,0}[direction] +
+                       dz * (int[]){0,1,0,-1}[direction];
+            if (forward > 0 && forward <= 5 && abs(side) <= forward + 1 &&
+                scene.sourceClass[z][x] == 4) gpuEligible = 0;
+        }
+    if (!(gpuEligible && dm1_modern_backend_render(&scene, &camera, 1, &frame)) &&
+        !dm1_modern_scene_render(&scene, &camera, &frame)) return 0;
+    if (!dm1_modern_postprocess(&frame, scratch, &fx) ||
         !dm1_modern_tonemap_rgba8(&frame, viewport, W * 4, 1.0f) ||
         !M11_Render_ExpandEpxIndexedRGBA(indexed, M11_FB_WIDTH, M11_FB_HEIGHT,
                                          composed, OUT_W * 4)) return 0;
