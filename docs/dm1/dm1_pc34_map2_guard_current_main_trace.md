@@ -151,3 +151,23 @@ food2828 consumed by IAIDO, two Worm deaths and three source-owned Rounds.
 The next continuous frontier is the prisoner east corridor at tick 27420,
 pose `(3,3)`, HP 32/40/32 after the source star-impact prisoner death. Map 4
 handoff and map 8 remain unverified on current main.
+## Prisoner east corridor bounded original-media Vi trial
+
+With the earlier verified route commits through `94d8eb482b`, the normal PC34
+profile reached `(3,3,E)` at T27420 with HP32/40/32, but the live resident
+was only three squares away and IAIDO had one mana. The finite Vi guard
+requires four squares and four mana. A six-tick native rest at `(2,3,E)`
+regenerated IAIDO only to two mana while the resident closed to three squares.
+
+A bounded public-input trial brewed the earlier Lo Vi at power one instead of
+power six, then stopped at `(2,3,E)` for the finite Vi phase. The original
+flask and spell paid for a power-88 dose at T27419 (IAIDO mana 6 to 0); the
+recipient drank it at T27958 and reached HP59. This cleared the T27420 gate,
+but the full focused replay still failed at T29312, `(0,9)`, HP19/17/0.
+The dropped original Round at `(8,9)` was eaten by WUUF at T28355. Group37
+then occupied waypoint `(6,6)` at T28808. Combat made no accepted damage
+through 145 decisions, and WUUF died during a 22-tick recovery with food
+-625 and water 1. This trial did not verify an east-corridor route, so its
+test-header edits were discarded. Replay log:
+`.codex-scratch/map3-prisoner-vi-safe/run-qlfx2e5j/run.log` in the upstream
+Github checkout (local, untracked).
