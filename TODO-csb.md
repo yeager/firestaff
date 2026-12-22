@@ -230,7 +230,13 @@ any waits inside called routines, so they cannot be treated as exclusive
 CPU costs. The PCs are specific to the tested executable. ReDMCSB
 `ENTRANCE.C` F0438 copies and blits before waiting for VBlank. A fixed
 delay inferred from this run would not establish timing parity on other
-hardware or editions. Full opening cadence parity remains open.
+hardware or editions. The host now schedules Atari ST door-opening composites
+at a rounded 160 ms after the first step, preserving the 20 ms PAL cadence
+for the rest of startup. This predicts about 4.64 s across 29 visible step
+intervals, close to the captured approximately 4.56 s. A new paired
+wall-clock recording and measurements on other Atari configurations remain
+open. The fixed host interval cannot reproduce the original run's 120–219 ms
+step variation.
 
 ## Atari F0349 held-food route
 

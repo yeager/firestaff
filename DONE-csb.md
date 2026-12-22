@@ -7100,3 +7100,17 @@ match the original-STX native boot probe at all 64,000 RGB pixels, at source
 stages 17 and 1 respectively. The focused title test now checks twelve
 full-frame checkpoints. These are raster matches at selected source stages;
 the actual time between stages remains open.
+
+## Atari ST entrance door presentation cadence
+
+ReDMCSB `ENTRANCE.C:171-262` F0438 composites the 161-row door image and
+copies it to the ST screen before a VBlank wait. Hatari's original ST 2.1
+disk trace measured a median 161 ms between step starts (range 120–219 ms),
+while the host's PAL-only 20 ms scheduler opened the doors about eight times
+faster. ST20/ST21 door-opening steps after the first now use a rounded 160 ms
+presentation interval. Title, credits, and the switch delay retain 20 ms.
+The focused startup cadence test passes for both Atari profiles and speed
+settings. The original-STX Entrance/Mirror frame test also passes, confirming
+that the selected door and later dungeon rasters remain unchanged. Exact
+wall-clock parity for a full new recording and other Atari configurations
+remains open in `TODO-csb.md`.

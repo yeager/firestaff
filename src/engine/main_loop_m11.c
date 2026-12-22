@@ -315,6 +315,17 @@ uint32_t M11_GameView_IdleTickIntervalMs(const M11_GameViewState* gameView,
         if (profile &&
             (profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
              profile->variant_id == CSB_V1_VARIANT_ST21_EN)) {
+            if (gameView->csbState.startup_entrance_opening_active &&
+                gameView->csbState.startup_entrance_opening_step > 0) {
+                /* ReDMCSB ENTRANCE.C:171-262 F0438 composites and copies
+                 * 161 rows before its VBlank wait. The original ST 2.1 disk
+                 * takes a median 161 ms between step starts in Hatari. The
+                 * 20 ms VBlank alone opens the host doors about eight times
+                 * faster.
+                 * This is a calibrated presentation interval for the ST
+                 * profile, not a claim about every Atari configuration. */
+                return 160u;
+            }
             /* BASE.C's VBL handler runs at the Atari ST's 50 Hz source
              * cadence. Use 20 ms host scheduler steps during title and
              * Entrance instead of treating each VGA tick as a PAL blank. */
