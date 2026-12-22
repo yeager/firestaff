@@ -64,8 +64,9 @@ dungeon has no native scroll. Full interactive visual parity remains open.
 
 The first stable Atari rest screen, HUD and pointer now match a Hatari
 capture at all 64,000 RGB pixels after a C145 inventory click. The focused
-original-media check verifies the source cache and wake glyphs. Compare
-wake-up, later rest timing and other pointer positions with Hatari. The
+original-media check verifies the source cache and wake glyphs. The first
+C146 wake frame also matches Hatari at all 64,000 RGB pixels. Compare later
+rest timing and other pointer positions with Hatari. The
 consistent trv2 M11 handoff run passed 21,570 checks with one skip.
 
 ## CSB Amiga interactive presentation verification

@@ -6760,5 +6760,12 @@ Forcing the original arrow during rest and aligning the pointer hotspot
 at source (195,40) gives a complete 64,000/64,000 RGB pixel match with
 original STX media, SHA-256
 `669ecaa37d64efbbb36d39f35f4bd17dfde5e95b18830108fa61e57bd57acb66`.
-The original-media regression checks this complete rest frame. Wake-up,
-rest timing and other pointer positions remain open.
+The original-media regression checks this complete rest frame. Rest timing
+and other pointer positions remain open.
+ReDMCSB `COMMAND.C` G0450 C146 wakes on a viewport click. A stable Hatari
+frame after that click restores the dungeon and hand pointer. The native
+original-STX frame matches it at all 64,000 RGB pixels after aligning the
+pointer hotspot at source (195,40), raw SHA-256
+`b1ba24271beb9b293baf24590e55e2d6548ed93bebfc2dd66e7dba08170283e6`.
+The original-media regression checks the first wake frame. Longer rest
+timing and other pointer positions remain open.
