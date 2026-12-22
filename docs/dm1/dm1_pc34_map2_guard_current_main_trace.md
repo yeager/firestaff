@@ -214,3 +214,13 @@ because it is adjacent to a live group, leaving the retreat `(9,8)` as
 the only safe edge. The unchanged exact profile exits 1 at T29312,
 `(0,9)`, HP19/17/0. Local receipt:
 `.codex-scratch/map3-prisoner-neighbor-census/run-kat8lj3z/run.log`.
+
+A bounded actual-input trial took the otherwise excluded source-passable
+edge `(9,7,S)` to `(9,6,S)` at T27924–27925. The public input was accepted,
+the party took no immediate damage (HP22/35/32), and group33 stood at
+`(10,6)` while groups34/36/37 stood at `(0,6)`/`(7,5)`/`(6,5)`.
+The next controller decision at T27926 had nearest distance 1 and could
+not safely proceed toward `(6,6)`. Its subsequent group34 combat ended
+with IAIDO dead at T28497, party `(4,3,W)`, HP15/0/20. The full focused
+profile returned 1; the conditional step was discarded. Local receipt:
+`.codex-scratch/map3-prisoner-contact-step/run-wqsuiwp6/run.log`.
