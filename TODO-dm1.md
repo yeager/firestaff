@@ -19,6 +19,9 @@ Gold checkpoint before this failure. Thus the later six-plate receipts below
 are historical successful route evidence, but are not a passing end-to-end
 regression on current main. Restore a reproducible live continuation through
 the Worm lure before using that profile to claim current plate coverage.
+The field-exit endpoint added in `3b4f748425` also stops at the same Teowand
+requirement with the exact normal-resource and first-through-sixth flags on
+this machine, before any field-exit assertion runs.
 
 The authenticated first-Gold checkpoint at `(23,30,E)`, T18985, retains all
 three original champions and the unique Gold key. The longer original-media
