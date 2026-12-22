@@ -6403,6 +6403,10 @@ captured 50 frames during the original Atari door opening. The source
 C002/C003, matched every door-covered RGB pixel in 45 captured frames.
 Those exact captures include steps 0–17, 20–24, 27–28 and 31. Five
 intermediate captures had 19–556 door-pixel differences from their nearest
-single step and may straddle updates; they are not counted as matches.
-This verifies the visible door layer in those original captures, while the
-revealed F0797 viewport and frame timing remain open.
+single step and are not counted as exact step matches. Row-wise comparison
+showed the newer step above a scanline seam and the prior step below it.
+The seams were at y=181, 182, 188, 185 and 178, with 11, 3, 6, 2 and 3
+residual pixels respectively on the transition rows. This supports a
+partially updated emulator screen during the copy. It verifies the visible
+door layer in the exact captures, while the revealed F0797 viewport and
+frame timing remain open.

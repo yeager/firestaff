@@ -3277,6 +3277,7 @@ Firestaff presenter against the same source frame, then compare door
 opening, F0797 viewport reveal and pointer behavior at matched phases.
 
 The original Atari Prison click is now confirmed in Hatari. Door-covered
-pixels match source geometry in 45 opening captures. Determine whether
-five intermediate captures represent partial screen updates, then compare
-the exposed F0797 viewport and source timing with a current native frame.
+pixels match source geometry in 45 opening captures. Five intermediate
+captures show the new door step above a scanline seam and the prior step
+below it, with a few transition-row pixels still unmatched. Compare the
+exposed F0797 viewport and source timing with a current native frame.
