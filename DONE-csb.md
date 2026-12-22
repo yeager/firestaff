@@ -7487,4 +7487,10 @@ from linear-light differences inside each of its four original bitmap
 rectangles. Both English and Japanese original-media tests cover 56,672
 pixels and find 29,379 non-flat estimates. These are deterministic artistic
 estimates, not source-authored or physically measured maps. The GPU probe
-does not yet sample them; UV orientation and lighting remain open.
+now samples them with a direct-light dielectric GGX model and a bounded filmic
+curve. Both language editions draw the 468-vertex closed-door scene and the
+360-vertex entrance scene offscreen. The English door capture changes 252,568
+of 256,000 pixels from the prior unlit texture probe. This proves the GPU
+image changed, not that the estimates are physically accurate or visually
+equivalent to the emulator. Live V2.2 rendering, UV review and remaining
+render effects remain open.

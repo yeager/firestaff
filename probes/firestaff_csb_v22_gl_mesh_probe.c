@@ -1,5 +1,5 @@
-/* Diagnostic GPU draw of source-derived CSB V2.2 geometry with mean albedo
- * from original FM Towns images. This is not the playable renderer. */
+/* Diagnostic GPU draw of source-derived CSB V2.2 geometry and F31 material
+ * estimates. This is not the playable renderer. */
 #define GL_GLEXT_PROTOTYPES
 #include <SDL3/SDL.h>
 #include <GL/gl.h>
@@ -19,7 +19,7 @@
 
 #define PROBE_WIDTH 640
 #define PROBE_HEIGHT 400
-#define FLOATS_PER_VERTEX 5
+#define FLOATS_PER_VERTEX 8
 
 /* A loose original DAT never enters the loader's virtual-archive branch. */
 int asset_read_virtual_path_alloc(const char *path, uint8_t **bytes,
@@ -134,26 +134,60 @@ int main(int argc, char **argv)
         "#version 330 core\n"
         "layout(location=0) in vec3 position;\n"
         "layout(location=1) in vec2 texture_uv;\n"
-        "out vec2 uv; uniform mat4 view_projection;\n"
-        "void main(){uv=texture_uv;"
+        "layout(location=2) in vec3 surface_normal;\n"
+        "out vec2 uv; out vec3 world_pos; out vec3 world_normal;\n"
+        "uniform mat4 view_projection;\n"
+        "void main(){uv=texture_uv;world_pos=position;"
+        "world_normal=surface_normal;"
         "gl_Position=view_projection*vec4(position,1.0);}\n";
     static const char *fragment_source =
         "#version 330 core\n"
-        "in vec2 uv; out vec4 result; uniform sampler2D albedo_atlas;\n"
-        "void main(){vec3 color=texture(albedo_atlas,uv).rgb;"
-        "result=vec4(pow(max(color,vec3(0)),"
-        "vec3(1.0/2.2)),1.0);}\n";
+        "in vec2 uv; in vec3 world_pos; in vec3 world_normal;\n"
+        "out vec4 result; uniform sampler2D albedo_atlas;\n"
+        "uniform sampler2D detail_atlas;\n"
+        "const float pi=3.14159265359;\n"
+        "void main(){\n"
+        "vec3 albedo=texture(albedo_atlas,uv).rgb;\n"
+        "vec4 detail=texture(detail_atlas,uv);\n"
+        "vec3 n0=normalize(world_normal);\n"
+        "vec3 dpdx=dFdx(world_pos),dpdy=dFdy(world_pos);\n"
+        "vec2 dudx=dFdx(uv),dudy=dFdy(uv);\n"
+        "float det=dudx.x*dudy.y-dudx.y*dudy.x;\n"
+        "vec3 tangent=dpdx*dudy.y-dpdy*dudx.y;\n"
+        "tangent=normalize(tangent-n0*dot(n0,tangent));\n"
+        "vec3 bitangent=normalize(cross(n0,tangent))*sign(det);\n"
+        "vec3 map_n=normalize(detail.rgb*2.0-1.0);\n"
+        "vec3 n=abs(det)>1e-8?normalize(mat3(tangent,bitangent,n0)*map_n):n0;\n"
+        "float rough=clamp(detail.a,0.08,1.0);\n"
+        "vec3 l=normalize(vec3(0.35,0.65,0.7));\n"
+        "vec3 v=normalize(vec3(0.0,0.5,0.0)-world_pos);\n"
+        "vec3 h=normalize(l+v);\n"
+        "float nl=max(dot(n,l),0.0),nv=max(dot(n,v),0.001);\n"
+        "float nh=max(dot(n,h),0.0),vh=max(dot(v,h),0.0);\n"
+        "float a=rough*rough,a2=a*a;\n"
+        "float denom=nh*nh*(a2-1.0)+1.0;\n"
+        "float d=a2/(pi*denom*denom);\n"
+        "float k=(rough+1.0)*(rough+1.0)/8.0;\n"
+        "float g=(nl/(nl*(1.0-k)+k))*(nv/(nv*(1.0-k)+k));\n"
+        "vec3 f=vec3(0.04)+(vec3(1.0)-vec3(0.04))*pow(1.0-vh,5.0);\n"
+        "vec3 spec=d*g*f/max(4.0*nl*nv,0.001);\n"
+        "vec3 radiance=(albedo*(vec3(1.0)-f)/pi+spec)*nl*2.5;\n"
+        "radiance+=albedo*0.12;\n"
+        "vec3 mapped=(radiance*(2.51*radiance+0.03))/"
+        "(radiance*(2.43*radiance+0.59)+0.14);\n"
+        "result=vec4(pow(clamp(mapped,0.0,1.0),vec3(1.0/2.2)),1.0);}\n";
     static const int triangles[6] = {0, 1, 2, 0, 2, 3};
     CSB_V1_DungeonData dungeon;
     CSB_V22_SceneSnapshot snapshot;
     CSB_V22_SceneMesh mesh;
     SDL_Window *window = NULL;
     SDL_GLContext context = NULL;
-    GLuint vertex_shader, fragment_shader, program, vao, vbo, texture;
+    GLuint vertex_shader, fragment_shader, program, vao, vbo, texture[2];
     float vertices[CSB_V22_SCENE_MESH_MAX_QUADS * 6 * FLOATS_PER_VERTEX];
     float view_projection[16] = {0};
     CSB_V22_AtlasRect atlas_rects[4];
     uint8_t *atlas;
+    uint8_t *detail;
     uint8_t *pixels;
     int level = 0, party_x, party_y, direction;
     int floats = 0, quad, pixel, foreground = 0, door_changes = 0;
@@ -168,10 +202,15 @@ int main(int argc, char **argv)
         return 2;
     }
     atlas = (uint8_t *)malloc(CSB_V22_F31_ATLAS_RGBA_BYTES);
-    if (!atlas || !source_albedo_atlas(argv[2], argv[3], atlas,
-                                        atlas_rects)) {
+    detail = (uint8_t *)malloc(CSB_V22_F31_ATLAS_RGBA_BYTES);
+    if (!atlas || !detail ||
+        !source_albedo_atlas(argv[2], argv[3], atlas, atlas_rects) ||
+        !csb_v22_fmtowns_estimate_detail_atlas(
+            atlas, CSB_V22_F31_ATLAS_RGBA_BYTES, atlas_rects,
+            detail, CSB_V22_F31_ATLAS_RGBA_BYTES)) {
         fputs("FAIL: cannot decode original material atlas\n", stderr);
         free(atlas);
+        free(detail);
         return 1;
     }
     if (csb_v1_dungeon_load_from_file(&dungeon, argv[1]) != 0) {
@@ -227,6 +266,9 @@ int main(int argc, char **argv)
             vertices[floats++] = v->z;
             vertices[floats++] = rect->u0 + (rect->u1 - rect->u0) * v->u;
             vertices[floats++] = rect->v0 + (rect->v1 - rect->v0) * v->v;
+            vertices[floats++] = mesh.quads[quad].normal[0];
+            vertices[floats++] = mesh.quads[quad].normal[1];
+            vertices[floats++] = mesh.quads[quad].normal[2];
         }
     }
     glGenVertexArrays(1, &vao);
@@ -242,9 +284,13 @@ int main(int argc, char **argv)
                           FLOATS_PER_VERTEX * sizeof(float),
                           (void *)(3 * sizeof(float)));
     glEnableVertexAttribArray(1);
-    glGenTextures(1, &texture);
+    glVertexAttribPointer(2, 3, GL_FLOAT, GL_FALSE,
+                          FLOATS_PER_VERTEX * sizeof(float),
+                          (void *)(5 * sizeof(float)));
+    glEnableVertexAttribArray(2);
+    glGenTextures(2, texture);
     glActiveTexture(GL_TEXTURE0);
-    glBindTexture(GL_TEXTURE_2D, texture);
+    glBindTexture(GL_TEXTURE_2D, texture[0]);
     glTexImage2D(GL_TEXTURE_2D, 0, GL_SRGB8_ALPHA8,
                  CSB_V22_F31_ATLAS_WIDTH, CSB_V22_F31_ATLAS_HEIGHT,
                  0, GL_RGBA, GL_UNSIGNED_BYTE, atlas);
@@ -252,7 +298,17 @@ int main(int argc, char **argv)
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glActiveTexture(GL_TEXTURE1);
+    glBindTexture(GL_TEXTURE_2D, texture[1]);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8,
+                 CSB_V22_F31_ATLAS_WIDTH, CSB_V22_F31_ATLAS_HEIGHT,
+                 0, GL_RGBA, GL_UNSIGNED_BYTE, detail);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
     free(atlas);
+    free(detail);
     /* 90-degree vertical FOV gives the source west door approximately its
      * Hatari viewport width; this is a diagnostic camera, not pixel parity. */
     factor = 1.0f / tanf(1.57079632679f * 0.5f);
@@ -271,6 +327,7 @@ int main(int argc, char **argv)
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     glUseProgram(program);
     glUniform1i(glGetUniformLocation(program, "albedo_atlas"), 0);
+    glUniform1i(glGetUniformLocation(program, "detail_atlas"), 1);
     glUniformMatrix4fv(glGetUniformLocation(program, "view_projection"),
                        1, GL_FALSE, view_projection);
     glDrawArrays(GL_TRIANGLES, 0, floats / FLOATS_PER_VERTEX);
@@ -305,12 +362,12 @@ int main(int argc, char **argv)
         fputs("FAIL: cannot write diagnostic capture\n", stderr);
         return 1;
     }
-    printf("CSB V2.2 GL source texture: quads=%d vertices=%d foreground=%d detail=%d door_changes=%d GL=%s\n",
+    printf("CSB V2.2 GL estimated material: quads=%d vertices=%d foreground=%d detail=%d door_changes=%d GL=%s\n",
            mesh.quad_count, floats / FLOATS_PER_VERTEX, foreground,
            detail_transitions, door_changes, glGetString(GL_VERSION));
     free(pixels);
     glDeleteBuffers(1, &vbo);
-    glDeleteTextures(1, &texture);
+    glDeleteTextures(2, texture);
     glDeleteVertexArrays(1, &vao);
     glDeleteProgram(program);
     glDeleteShader(vertex_shader);

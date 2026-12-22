@@ -77,17 +77,26 @@ approximates the Hatari west-door width. This tests source texture delivery,
 not that the 3D mode runs in M11. The original bitmap views are already
 perspective-projected, so the current tile UVs repeat and stretch their
 patterns. Their mapping needs review against the emulator and a real 3D
-material plan. No PBR, HDR, lighting,
-shadows, reflections, temporal effects or performance budget is verified.
+material plan. The subsequent diagnostic lighting is described below; no
+playable PBR, HDR, shadows, reflections, temporal effects or performance
+budget is verified.
 
 `csb_v22_fmtowns_estimate_detail_atlas` computes a tangent-space normal and
 roughness estimate from local linear-light differences in each original
 bitmap, staying inside the four source rectangles. The English and Japanese
 original-media tests cover all 56,672 admitted pixels and find 29,379 with non-flat
 estimates. These are artistic estimates from already perspective-projected
-color images, not physical measurements or authored source maps. They are not
-yet used by the GPU probe. Surface orientation, UVs and lighting must be
-reviewed before using them in a playable PBR path.
+color images, not physical measurements or authored source maps. The GPU
+probe now samples both atlases and applies a direct-light dielectric GGX
+BRDF to every mesh surface, followed by a bounded filmic curve. The English
+and Japanese door probes each draw 468 vertices and record 57,219 horizontal
+color transitions; the entrance probes draw 360 and record 67,142. A capture
+comparison against the prior unlit texture probe finds 252,568 changed
+pixels out of 256,000 in the English door view. This establishes that the
+estimated detail and lighting affect the GPU image, not physical fidelity.
+Surface orientation and UVs must be reviewed before a playable PBR path.
+There is no HDR render target, environment lighting, shadow, reflection,
+temporal history or live game integration in this probe.
 
 The probe builds without touching game files or extracting media to disk:
 

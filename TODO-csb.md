@@ -3570,4 +3570,5 @@ the remaining object classes are admitted.
 Original FM Towns floor, ceiling, D1C wall and door-set-0 panel pixels now
 decode to linear albedo and are bound in the probe. Review UVs and the live
 F0093 palette changes; add other active sets. A bounded source-image detail
-estimate exists but still needs reviewed UVs and lighting before GPU use.
+estimate is lit with a direct-light dielectric GGX model in the separate GPU
+probe; its UV orientation and physical interpretation still need review.
