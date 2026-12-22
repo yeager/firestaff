@@ -1,0 +1,31 @@
+# PC34 map 2 guard: current-main normal-resource trace
+
+On source commit `29666254b6`, the exact
+`tests/profiles/dm1_pc34_normal_map8_nw_west.json` flags with the original
+PC34 archive reach the Creature Cavern generator. Its authentic event at tick
+10045 creates group 0, two type-16 creatures with HP 25/22. Immediately after
+the event, the party is at `(20,17,S)`, HP 62/64/40, mana 8/6/17, with one
+ready Vi potion in WUUF's inventory. The route has one original flask; the
+ready dose is consumed on IAIDO at tick 10205 (HP 35 to 51) during the
+earlier guard sequence.
+
+At tick 10223, group 0 blocks the route to `(14,13,E)`. Fireball validation
+rejects the attempted Fire1 cast. At tick 10326, group 0 is at `(23,24)` with
+first HP 25; the party is `(22,25,E)`, HP 62/55/40, mana 11/8/7, and has no
+ready Vi. The group remains at `(23,24)` while the party advances to `(23,25)`
+and retreats to `(22,25)` repeatedly. `dm1cavern_try_recover` returns without
+an input at ticks 10326, 10332, 10340, 10348 and 10356. Retreat moves the
+party from `(23,25)` to `(22,25)` at ticks 10333, 10341 and 10349, then the
+outer planner reapproaches. HP falls to 43/55/40, 19/55/40, 19/39/40,
+19/15/40 and finally 19/0/40 at tick 10358. Group 0's first HP remains 25.
+
+Two bounded public-input route trials failed. Disengaging at tick 10326
+preserved HP 43/55/40, but the outer path planner repeatedly selected the
+same live blocker at tick 10328 without advancing input or time. Bypassing
+the automatic disengage and slow Vi preparation let the existing action menu
+try melee at ticks 10336 and 10345. Group 0 remained two creatures with first
+HP 25, and IAIDO died by tick 10351, HP 43/0/4. These trials did not establish
+a source-paid continuation. No trial source change was retained.
+
+The focused replay remains blocked at map 2 on current main. A later map 8
+checkpoint from a different worktree is not an end-to-end current-main pass.
