@@ -27,6 +27,20 @@ supports reordering an existing ticket and separately allocating a reusable
 16-bit source slot after load and deletion (DONE-dm2.md). The runtime has not
 yet bound that source slot to `c_hero.timeridx`; resolve pending damage,
 defeat and timer ownership together before drawing the indicator.
+The DOS source keeps pending wounds in `v1e0bb0[hero]`, separate from
+`c_hero::damagesuffered` (`SKWINDOS/dm2bya.cpp:3019-3060`). Its loop calls
+`SKW_PROCESS_PLAYERS_DAMAGE` after input and sound queueing
+(`SKWINDOS/dm2byf.cpp:6250-6253`): a surviving hero loses HP, receives the
+displayed wound amount, and gets a new or refreshed type-0x0C timer due in
+five ticks. Firestaff's live CCM, cloud and poison callbacks currently write
+directly to `damagesuffered`; they need a separate pending buffer and
+transaction rollback before the source timer slot can be bound safely.
+The existing original-media startup gate seeds an authenticated New Game
+party with a poison timer and currently asserts unchanged HP after that
+tick. Replace that expectation with HP loss, displayed damage and a stable
+0x0C source-slot/expiry postcondition when the full live owner is present.
+Lethal wounds must invoke the original defeat owner; retaining them as
+pending without a proven defeat path is only a fail-closed intermediate.
 Delayed PROCESS_SOUND class order now follows the DOS source and the private
 candidate gate passes. Verify audible replay and live 0x15 timer processing
 against the original executable before claiming full sound parity.
