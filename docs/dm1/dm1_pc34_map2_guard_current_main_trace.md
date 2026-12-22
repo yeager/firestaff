@@ -119,3 +119,19 @@ fourth Gold and map 3 arrival, including the Apple availability requirement.
 It then stops at the live map 3 Rockpile frontier, tick 24439, pose
 `(28,30,W)`, HP 0/71/30. The Apple resource gap is resolved; the combat
 continuation is not yet a full map 3 pass.
+
+## Map 3 stamina recovery
+
+The first live Rockpile29 fight spends 249 ordinary Katana kite decisions.
+With the earlier Apple rest stopping when WUUF reaches 100 stamina, CHANI
+has only 24 stamina at decision 160, reaches zero by decision 224, and
+loses the last of her HP through source movement underflow by tick 24439;
+Rockpile29 still has 22 HP. Extending the same genuine REST after the
+original Apple meal until CHANI also has at least 200 stamina resolves that
+frontier without a resource or state write. Two exact original-media replays
+passed Rockpile29, first Gold, Wasp25 and the original Teowand endpoint
+`(20,18,N)` at tick 25491, HP 68/71/40, with both original Worms alive and
+Ghost32 dead through native C25. The continuous northwest profile still
+exits 1 at the map 3 west-food rest, tick 25868 `(18,13,S)`: WUUF reaches
+zero HP while CHANI/IAIDO remain 68/71. The later maps are not a passing
+current-main regression yet.
