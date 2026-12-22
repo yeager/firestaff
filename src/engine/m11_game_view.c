@@ -105486,10 +105486,12 @@ static void m11_draw_dm1_source_loss(M11_GameViewState *state,unsigned char *fra
     m11_fill_rect(frame,width,height,0,0,width,height,M11_COLOR_BLACK);
     if(state->endgameF0444PresentationPhase==M11_DM1_LOSS_PENDING_DRAW && state->dm1MusicSourceBound)
         (void)M11_Audio_RequestSourceMusicTrack(&state->audioState,3);
-    /* ENDGAME.C:440-468: black, MUSIC3, then authentic C006 at120,95.
-     * Only the actual emitted raster can mint the pending-present marker. */
-    M11_AssetLoader_Blit(end,frame,width,height,120,95,-1);
-    for(int y=0;y<14;y++)if(memcmp(frame+(95+y)*width+120,end->pixels+y*80,80)) {
+    /* I34E ENDGAME.C:450 blits C006 to centered C005 zone. Only the
+     * actual emitted raster can mint the pending-present marker. */
+    DM1_V1_EndgameRectPc34 theEndRect;
+    if(!dm1_v1_endgame_the_end_rect_pc34(&theEndRect))return;
+    M11_AssetLoader_Blit(end,frame,width,height,theEndRect.x,theEndRect.y,-1);
+    for(int y=0;y<14;y++)if(memcmp(frame+(theEndRect.y+y)*width+theEndRect.x,end->pixels+y*80,80)) {
         state->endgameF0444PresentationPhase=-1;
         m11_set_status(state,"DEATH","SOURCE LOSS C006 DRAW REJECTED");return;
     }

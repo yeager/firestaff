@@ -127,7 +127,7 @@ int dm1_v1_endgame_final_presentation_receipt_pc34(
              DM1_V1_ENDGAME_CHAMPION_MIRROR_GRAPHIC_PC34 &&
          input->championPortraitsGraphicId ==
              DM1_V1_ENDGAME_CHAMPION_PORTRAITS_GRAPHIC_PC34 &&
-         input->theEndX == 120 && input->theEndY == 95 &&
+         input->theEndX == 120 && input->theEndY == 93 &&
          input->theEndW == 80 && input->theEndH == 14) ? 1 : 0;
     output->f0444MaterialBound = input->f0444MaterialBound ? 1 : 0;
     output->creditsPaletteRoute =
