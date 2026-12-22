@@ -170,32 +170,35 @@ ReDMCSB `REVIVE.C F0280:277-283` assigns the first candidate as leader and
 magic caster before `F0355:353` opens inventory. Firestaff now makes that
 source transition and the ownership receipt again rejects a leaderless party.
 
-A second DOSBox-X capture held the mouse button down on the same mirror and
-recorded the original C040 candidate panel before release. Its subsequent
-frames remained byte-identical; the multi-frame health gate rejected those
-duplicates, but the held-button frame itself is the authenticated original
-candidate-phase screenshot. Against it, the Firestaff change reduced
+A second DOSBox-X capture held the mouse button down on the same mirror.
+The recorded frame shows the candidate inventory body without a visible C040
+decision panel, whereas the Firestaff frame shows C040. Its subsequent three
+frames remained byte-identical, and the multi-frame health gate rejected the
+capture sequence. The capture therefore does not establish a matching C040
+phase or a reliable post-release state. Against the held-button frame, the
+Firestaff change reduced
 full-frame RGB differences from **4,711 to 3,718 of 64,000**. The HUD
 diagnostic changed from `pc34-top-row-atomic-consume-rejected` to
 `pc34-top-row-presented`. The 224×136 candidate viewport still differs at
 **1,818 of 30,464** pixels, principally in the inventory body; the right
-controls also differ. This is a same-phase visible comparison, not a proof of
-internal original state or complete mirror interaction parity. All captures
+controls also differ. These counts describe the two recorded images, but
+cannot establish candidate-panel parity until the original C040 phase is
+captured or the phase difference is explained. All captures
 and original media stayed in local ignored scratch space.
 
 ## Inventory movement-arrow hatch
 
 ReDMCSB `PANEL.C F0355:2367-2384` hatches C009 when opening inventory;
 `VIDEODRV.C F8155` forces the even checker pixels to black. The original
-held-button candidate frame changes 553 pixels in the arrow rectangle
+held-button inventory frame changes 553 pixels in the arrow rectangle
 `(233..319,124..168)` relative to the pre-click frame, while Firestaff had
 left that rectangle unchanged. Replaying the same Firestaff menu route with
 the source hatch matches **all 3,915 arrow pixels** in that rectangle against
-the original candidate frame: 553 differing arrow pixels became zero. The
+the original inventory frame: 553 differing arrow pixels became zero. The
 full-frame difference fell from **3,718 to 3,165 of 64,000**. The candidate
 viewport remains at **1,818 of 30,464** differences, and the remaining
 right-side controls have 448 differences. This is a bounded PC 3.4 inventory
-arrow match on the tested candidate route, not a complete panel match.
+arrow match on the tested candidate route; the panel phase remains unverified.
 
 ## First candidate leader and disabled spell menu
 
@@ -203,8 +206,9 @@ ReDMCSB `REVIVE.C F0280:277-283` selects the first candidate as leader and
 magic caster; `STARTUP2.C F0456:376-383` then hatches C013 and C011 while
 the C040 decision panel is active. Firestaff now performs that state
 transition and source checker pass. The authentic PC34 mirror equipment test
-and focused ownership test pass. A same-phase 320×200 capture against the
-held-button DOS frame reduces full-frame differences from **3,165 to 2,785**.
+and focused ownership test pass. A 320×200 comparison against the
+held-button DOS frame reduces full-frame differences from **3,165 to 2,785**,
+but the original frame does not visibly contain C040.
 The spell-area difference falls from 395 to 15 pixels. The remaining
 right-side difference is **68 pixels**: 15 in the spell area and 53 in one
 action icon. The candidate viewport is unchanged at **1,818/30,464**
@@ -215,10 +219,13 @@ parity.
 
 ReDMCSB `ACTIDRAW.C:3` defines G0498 as source color 12 to cyan 4 and
 every other action-icon color to black. Firestaff previously preserved
-non-12 colors. Applying the full source table on the same candidate route
+non-12 colors. Applying the full source table on the tested Firestaff route
 reduces the action-area difference from **53 to 34 pixels** and the full
 frame from **2,785 to 2,766 of 64,000**. The remaining 34 pixels form a
 different 16×16 action-icon silhouette; the tested Firestaff route selects
 empty-hand icon 201. Its source object/icon selection needs a separate trace.
 The spell area still differs at 15 pixels and the candidate viewport at
-1,818 pixels.
+1,818 pixels in this phase-mismatched comparison. ReDMCSB `PANEL.C F0355`
+and `CHAMDRAW.C F0292` require the candidate inventory body and leader-colored
+name; inspect a validated original C040 frame before changing the runtime to
+match this particular held-button image.

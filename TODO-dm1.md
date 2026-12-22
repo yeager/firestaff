@@ -7637,11 +7637,13 @@ interactions. One preinteraction champion mirror viewport now matches the
 original DOS frame at all 30,464 RGB pixels; the other mirrors and mirror
 interaction frames remain open.
 The first mirror click now presents its candidate status row. A held-button
-original DOS capture shows the same C040 phase, but its candidate viewport
-still differs from Firestaff at 1,818/30,464 RGB pixels. Trace the source
-inventory body and the remaining right-side controls before claiming recruitment-panel
-visual parity. The C009 movement-arrow hatch now matches the tested original
-candidate frame at all 3,915 pixels. The first candidate now becomes leader
+original DOS capture shows the candidate inventory without a visible C040
+panel, while Firestaff shows C040. The later original frames are byte-identical
+and fail the capture health gate. The 1,818/30,464 RGB viewport difference
+is therefore a phase-mismatched image comparison, not panel parity evidence.
+Capture a validated original C040 frame and trace the source inventory body
+before claiming recruitment-panel visual parity. The C009 movement-arrow hatch
+matches the tested original inventory frame at all 3,915 pixels. The first candidate now becomes leader
 and magic caster as in `REVIVE.C F0280`; after `F0456` hatching, the remaining
 right-side differences are 15 spell pixels and 34 action-icon pixels after
 applying `ACTIDRAW.C G0498`. Trace the remaining empty-hand icon silhouette
