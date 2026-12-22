@@ -14,6 +14,13 @@ timeridx, and the M11 viewport lacks the DRAW_PLAYER_DAMAGE pass from
 skguidr5.cpp:4534–4553. Implement and verify the timer lifecycle before
 binding the native indicator raster. A standalone raster test cannot
 establish natural gameplay parity.
+The eight bundled DOS SKSAVE0–3 `.dat`/`.bak` entries contain no hero with
+an active `timeridx` or nonzero `damagesuffered`, so they do not supply a
+saved live-indicator frame. A source-order runtime pass needs separate
+pending-damage ownership, HP/defeat handling, and a stable refreshable
+timer slot before the HUD can consume this state. The current source timer
+queue has a monotonic 32-bit ticket, while `c_hero.timeridx` is signed 16-bit;
+its due-tick update and slot-range contract remain to be resolved.
 
 The DM2 opaque floor/ceiling light transform now follows SKProject without
 excluding a scene color key. A focused DOS original-media palette oracle
