@@ -53,3 +53,15 @@ sampling unchanged. In a repeat 22-frame admitted run, scene median was
 A deterministic 448×272 synthetic HDR frame had the same FNV-1a hash
 `51bf69c895e84469` in uncached and cached builds. The admitted CPU preview
 still exceeds the 16.7 ms target and stays opt-in.
+
+## Stable TAA blur comparison
+
+A separate original-media 22-frame stable corridor run used the zero-velocity
+blur fast path with TAA enabled. TAA with motion blur strength zero measured
+median scene/postprocess/present/total 10.078/6.323/0.272/16.707 ms, worst
+total 17.294 ms. TAA with strength 0.20 measured
+10.147/6.333/0.239/16.697 ms, worst total 18.018 ms. The two final
+640×400 frames were pixel-identical because the stationary view's resolved
+velocity did not move blur samples to a different pixel. The host therefore
+keeps motion blur disabled under TAA; moving-camera quality needs separate
+measurement.
