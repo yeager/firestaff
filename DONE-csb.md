@@ -7192,3 +7192,11 @@ checks the exact C01 target/effect and one-tick delay, and observes
 `TIMELINE.C:F0241` take the real door from state zero to four. This proves
 the source-driven gameplay transition in the native runtime; natural
 Hatari activation and ornament pixels remain open.
+
+The original-STX Hatari route from the verified west end at map-0 (11,14)
+turns north and steps to (11,13). The native boot probe matches the full
+320x200 Hatari RGB frame at both stable checkpoints (64,000 pixels each),
+including the HUD and aligned pointer. The focused Entrance/Mirror original
+media regression now locks both hashes and party poses. This extends the
+verified approach toward the imaginary wall at (8,14); it does not yet
+establish traversal or a closed G0196 panel in Hatari.

@@ -3434,6 +3434,12 @@ face now verifies the one-tick delay, target, effect and full four-step
 closure. Reach this wall in a natural Hatari route with a recruited leader,
 click it, then capture the closed door's same-pose raster. The focused
 runtime test does not establish emulator activation or ornament pixels.
+The original-STX Hatari/native route now matches full frames through the
+north turn at `(11,14)` and first north step to `(11,13)`. Continue west
+to `(8,13)`, then south through the imaginary fake wall at `(8,14)`: ReDMCSB
+`CLIKMENU.C:F0366` allows movement through an imaginary fake wall even
+when its open bit is clear. Hatari keyboard injection has dropped inputs
+on this longer route, so validate each stable pose before comparing pixels.
 Keep the exceptional F0108 front-wall path separate.
 
 ## Atari Reincarnate form follow-up
