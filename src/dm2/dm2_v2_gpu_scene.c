@@ -79,15 +79,35 @@ fail:
     return 0;
 }
 
-int dm2_v2_gpu_scene_draw(DM2_V2_GPUScene *scene,
+static void dm2_v2_gpu_scene_push_cube(SDL_GPUCommandBuffer *commands,
+    SDL_GPURenderPass *pass, const DM2_V2_GPUSceneFrame *frame,
+    const DM2_V2_SceneMeshInstance *instance)
+{
+    float vertex_uniform[32] = {0};
+    memcpy(vertex_uniform, frame->view_projection,
+           sizeof(frame->view_projection));
+    vertex_uniform[16] = instance ? instance->size[0] : 1.0f;
+    vertex_uniform[21] = instance ? instance->size[1] : 1.0f;
+    vertex_uniform[26] = instance ? instance->size[2] : 1.0f;
+    vertex_uniform[28] = instance ? instance->center[0] : 0.0f;
+    vertex_uniform[29] = instance ? instance->center[1] : 0.0f;
+    vertex_uniform[30] = instance ? instance->center[2] : 0.0f;
+    vertex_uniform[31] = 1.0f;
+    SDL_PushGPUVertexUniformData(commands, 0, vertex_uniform,
+                                sizeof(vertex_uniform));
+    SDL_DrawGPUPrimitives(pass, 36, 1, 0, 0);
+}
+
+static int dm2_v2_gpu_scene_draw_internal(DM2_V2_GPUScene *scene,
     SDL_GPUCommandBuffer *commands, SDL_GPUTexture *color,
-    const DM2_V2_GPUSceneFrame *frame)
+    const DM2_V2_GPUSceneFrame *frame, const DM2_V2_SceneMesh *mesh)
 {
     SDL_GPUColorTargetInfo target;
     SDL_GPUDepthStencilTargetInfo depth;
     SDL_GPURenderPass *pass;
     if (!scene || !scene->pipeline || !scene->depth || !commands ||
         !color || !frame) return 0;
+    if (mesh && (mesh->count > 9u || !mesh->source_hash)) return 0;
     memset(&target, 0, sizeof(target));
     target.texture = color;
     target.load_op = SDL_GPU_LOADOP_CLEAR;
@@ -101,10 +121,30 @@ int dm2_v2_gpu_scene_draw(DM2_V2_GPUScene *scene,
     pass = SDL_BeginGPURenderPass(commands, &target, 1, &depth);
     if (!pass) return 0;
     SDL_BindGPUGraphicsPipeline(pass, scene->pipeline);
-    SDL_PushGPUVertexUniformData(commands, 0, frame, sizeof(frame->view_projection));
     SDL_PushGPUFragmentUniformData(commands, 0,
         &frame->albedo_metallic, sizeof(*frame) - sizeof(frame->view_projection));
-    SDL_DrawGPUPrimitives(pass, 36, 1, 0, 0);
+    if (mesh) {
+        for (unsigned i = 0u; i < mesh->count; ++i)
+            dm2_v2_gpu_scene_push_cube(commands, pass, frame,
+                                       &mesh->instances[i]);
+    } else {
+        dm2_v2_gpu_scene_push_cube(commands, pass, frame, NULL);
+    }
     SDL_EndGPURenderPass(pass);
     return 1;
+}
+
+int dm2_v2_gpu_scene_draw(DM2_V2_GPUScene *scene,
+    SDL_GPUCommandBuffer *commands, SDL_GPUTexture *color,
+    const DM2_V2_GPUSceneFrame *frame)
+{
+    return dm2_v2_gpu_scene_draw_internal(scene, commands, color, frame, NULL);
+}
+
+int dm2_v2_gpu_scene_draw_mesh(DM2_V2_GPUScene *scene,
+    SDL_GPUCommandBuffer *commands, SDL_GPUTexture *color,
+    const DM2_V2_GPUSceneFrame *frame, const DM2_V2_SceneMesh *mesh)
+{
+    if (!mesh) return 0;
+    return dm2_v2_gpu_scene_draw_internal(scene, commands, color, frame, mesh);
 }

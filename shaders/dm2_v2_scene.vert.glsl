@@ -2,6 +2,7 @@
 // SDL GPU SPIR-V vertex uniforms use set 1, binding 0.
 layout(set = 1, binding = 0) uniform Camera {
     mat4 view_projection;
+    mat4 model;
 } camera;
 layout(location = 0) out vec3 world_position;
 layout(location = 1) out vec3 world_normal;
@@ -23,7 +24,7 @@ void main() {
     vec3 b = cross(n, t);
     float u = ((id & 1) != 0) ? 0.5 : -0.5;
     float v = ((id & 2) != 0) ? 0.5 : -0.5;
-    world_position = n * 0.5 + t * u + b * v;
-    world_normal = n;
+    world_position = (camera.model * vec4(n * 0.5 + t * u + b * v, 1.0)).xyz;
+    world_normal = normalize(mat3(camera.model) * n);
     gl_Position = camera.view_projection * vec4(world_position, 1.0);
 }

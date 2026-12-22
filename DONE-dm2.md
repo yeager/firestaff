@@ -3827,3 +3827,11 @@ openness mapping. An authentic DOS dungeon supplies the center door tile in
 the standalone test; the states are injected through a callback, and missing
 or invalid states stay unresolved. This does not verify a live door animation
 or door geometry in the GPU viewport.
+
+2026-12-22 DM2 V2 offscreen geometry draw: the optional GPU path now accepts
+the bounded source wall/floor mesh. Its updated vertex shader transforms each
+instance with a separate model matrix inside one depth-tested render pass.
+Using the authenticated DOS map-0 New Game cell window, a local offscreen
+Vulkan render and readback reported 2,144 pixels different from the clear
+color. This verifies the partial mesh reaches the GPU; the test does not
+establish viewport composition, textures or visual parity.

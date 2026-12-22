@@ -3,6 +3,7 @@
 
 #include <SDL3/SDL_gpu.h>
 #include <stddef.h>
+#include "dm2_v2_scene_mesh.h"
 
 /* Optional V2 scene pass. The caller owns the GPU device, command buffer,
  * color target and compiled shaders. V1 gameplay and indexed HUD stay separate.
@@ -46,5 +47,10 @@ void dm2_v2_gpu_scene_destroy(DM2_V2_GPUScene *scene);
 int dm2_v2_gpu_scene_draw(DM2_V2_GPUScene *scene,
     SDL_GPUCommandBuffer *commands, SDL_GPUTexture *color,
     const DM2_V2_GPUSceneFrame *frame);
+/* Draw only admitted wall/floor geometry from an authenticated cell mesh.
+ * Unresolved special tiles and record overlays remain absent. */
+int dm2_v2_gpu_scene_draw_mesh(DM2_V2_GPUScene *scene,
+    SDL_GPUCommandBuffer *commands, SDL_GPUTexture *color,
+    const DM2_V2_GPUSceneFrame *frame, const DM2_V2_SceneMesh *mesh);
 
 #endif
