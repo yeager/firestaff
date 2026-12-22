@@ -54,6 +54,8 @@ existing V1 frame as fallback. Verify tile topology, doors, pits and object
 occlusion against the same source frame. A GPU-to-SDL composition path must be
 specified: the current `SDL_Renderer` presentation cannot simply reuse an
 SDL_GPU swapchain. `dm2_v2_scene_capture_cells` supplies a bounded raw-tile
-window when given the live dungeon owner, map and party pose. The runtime has
-no authoritative public current-map receipt; its session snapshot can be
-stale after stairs. Dynamic records and GPU-to-SDL composition remain open.
+window when given the live dungeon owner, map and party pose.
+`dm2_v1_runtime_get_party_pose` supplies the current map and pose together,
+rejecting a mismatch between the runtime and game-state map owners. The
+session snapshot can still be stale after stairs. Dynamic records and
+GPU-to-SDL composition remain open.

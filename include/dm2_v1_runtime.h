@@ -1470,6 +1470,9 @@ int dm2_v1_runtime_last_fallback_hud_portrait_count(void);
 int dm2_v1_runtime_get_party_x(void);
 int dm2_v1_runtime_get_party_y(void);
 int dm2_v1_runtime_get_party_dir(void);
+/* Coherent live pose for read-only V2 scene capture. Returns zero before
+ * GAME_LOAD or if the runtime and game-state map owners disagree. */
+int dm2_v1_runtime_get_party_pose(int *map, int *x, int *y, int *dir);
 int dm2_v1_runtime_get_weather(void);
 int dm2_v1_runtime_get_weather_intensity(void);
 int dm2_v1_runtime_last_timer_post_load_receipt(

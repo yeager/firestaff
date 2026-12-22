@@ -3807,3 +3807,9 @@ nine camera-relative raw tiles and square types from an authenticated DOS
 for the New Game pose, rotation, repeatability and bounds. It is not a live
 renderer: the caller must supply the authoritative current map and live
 dungeon owner, and dynamic records are not yet represented.
+
+2026-12-22 DM2 V2 live pose boundary: `dm2_v1_runtime_get_party_pose` returns
+the game-state map, x/y and direction together after checking that the
+runtime map owner agrees and the tile is valid. An authentic DOS New Game
+test passes after placing the party on map 20 in four directions. The receipt
+does not yet connect the cell adapter to the active renderer.

@@ -5773,11 +5773,12 @@ shadow passes, HDR postprocessing, temporal AA and motion vectors, UI
 composition, platform shader formats and GPU performance tiers described in
 `docs/design/DM2_V2_GPU_PIPELINE.md`. Preserve the source-bound 2D viewport
 and gameplay timing while qualifying each stage with actual render captures.
-The 3x3 raw-tile adapter is verified against the local DOS dungeon, but it
-requires a current map argument from the owning frame. The public session
-snapshot's `party_level` can be stale after stairs; do not bind this adapter
-through that field. Add an authoritative live map receipt and dynamic
-door/pit/object state before generating playable geometry.
+The 3x3 raw-tile adapter is verified against the local DOS dungeon. The live
+pose receipt now supplies an authoritative map alongside x/y/direction and
+rejects disagreement between the runtime and game-state map owners. Bind the
+adapter to the live dungeon owner, then add dynamic door/pit/object state
+before generating playable geometry. The session snapshot's `party_level`
+can be stale after stairs and must not drive the scene.
 
 ## Spell Reflector follow-up
 

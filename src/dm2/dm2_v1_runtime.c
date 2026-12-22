@@ -26670,6 +26670,28 @@ int dm2_v1_runtime_get_party_dir(void) {
     return gs->party_dir;
 }
 
+int dm2_v1_runtime_get_party_pose(int *map, int *x, int *y, int *dir) {
+    DM2_V1_RuntimeState *rt = &g_dm2_runtime;
+    const DM2_V1_GameState *gs;
+    const DM2_V1_DungeonData *dungeon;
+    if (!map || !x || !y || !dir || !rt->boot || !rt->boot->dm2_state ||
+        !rt->boot->dungeon_data || !rt->source_party_valid)
+        return 0;
+    gs = (const DM2_V1_GameState *)rt->boot->dm2_state;
+    dungeon = (const DM2_V1_DungeonData *)rt->boot->dungeon_data;
+    if (gs->current_level != rt->dungeon_level ||
+        gs->current_level < 0 || gs->current_level >= dungeon->level_count ||
+        gs->party_dir < 0 || gs->party_dir > 3 ||
+        dm2_v1_dungeon_get_tile_raw(dungeon, gs->current_level,
+                                    gs->party_x, gs->party_y) < 0)
+        return 0;
+    *map = gs->current_level;
+    *x = gs->party_x;
+    *y = gs->party_y;
+    *dir = gs->party_dir;
+    return 1;
+}
+
 int dm2_v1_runtime_get_weather(void) {
     return g_dm2_runtime.weather.weather;
 }

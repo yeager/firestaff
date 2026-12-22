@@ -521,7 +521,12 @@ static int dos_new_game_failed_lift_check(M11_GameViewState *view,
     for (int dir = 0; dir < 4; ++dir) {
         int party_x = 8 - dx[dir], party_y = 4 - dy[dir];
         int center_x = -1, center_y = -1;
+        int pose_map = -1, pose_x = -1, pose_y = -1, pose_dir = -1;
         dm2_v1_runtime_set_position(20, party_x, party_y, dir);
+        if (!dm2_v1_runtime_get_party_pose(&pose_map, &pose_x,
+                                            &pose_y, &pose_dir) ||
+            pose_map != 20 || pose_x != party_x || pose_y != party_y ||
+            pose_dir != dir) return 0;
         view->dm2State.party_x = party_x;
         view->dm2State.party_y = party_y;
         view->dm2State.party_dir = dir;
