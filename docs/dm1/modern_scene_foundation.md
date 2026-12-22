@@ -27,10 +27,9 @@ explicit camera-cut reset. This is a temporal accumulation foundation; the
 host must add subpixel projection jitter and stable animated-object velocities
 before it can be called full temporal antialiasing.
 
-This foundation does not yet include a GPU backend, tangent-space normal
-mapping, geometry for doors/creatures/items, contact shadows, probe or screen
-space reflections, prefiltered environment maps, or complete temporal
-antialiasing.
+This foundation does not yet include tangent-space normal mapping, complete
+door/creature/item geometry, shadow maps, probe or screen-space reflections,
+or complete temporal antialiasing.
 The velocity buffer supplies camera-motion data for later
 postprocessing; moving objects need their own previous transforms. Dynamic
 resolution and quality settings should precede expensive full-scene effects.
@@ -79,7 +78,13 @@ must be reuploaded explicitly after asset changes; normal frame rendering
 does not upload textures again. A bounded moving point light adds distance
 falloff; the shared depth/normal postprocess supplies approximate contact
 occlusion, and the shared temporal resolver can use GPU readback with camera
-motion. Environment reflections are not prefiltered by roughness and are not
+motion. Environment reflections use a bounded 128 × 64 GGX importance-sampled
+prefilter with seven mip levels and a 64 × 64 numerically integrated BRDF LUT.
+Both are computed on material upload; the environment is sampled by roughness
+at render time. This is a finite-sample split-sum approximation, not an exact
+path-traced reflection. The point light has no shadow map: the current CPU
+scene only emits the visible camera mesh, so an omnidirectional map needs six
+light-facing geometry passes and dedicated occluder coverage. Reflections are not
 physically accurate. The backend does not yet submit creatures, items,
 projectiles, or doors as distinct mesh assets. It requires a current SDL_GL
 3.3 context and remains a renderable foundation rather than a complete AAA

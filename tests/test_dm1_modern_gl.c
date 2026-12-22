@@ -22,6 +22,8 @@ int main(void){
  static const uint8_t normal[4]={130,127,255,255};
  static const uint8_t roughness[4]={80,80,80,255};
  static const float environment[3]={4.0f,0.2f,0.2f};
+ static float patternedEnvironment[16*8*3];
+ static const uint8_t smooth[4]={8,8,8,255},matte[4]={250,250,250,255};
  if(!SDL_Init(SDL_INIT_VIDEO)){
   SDL_Quit();
   SDL_SetHint(SDL_HINT_VIDEO_DRIVER,"offscreen");
@@ -76,6 +78,22 @@ int main(void){
  assert(dm1_modern_gl_upload_materials(&backend,&scene));
  assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
  assert(fabsf(frame.hdrRgb[((H/2)*W+W/2)*3]-withAlbedo)>0.001f);
+ {
+  float smoothSum=0.0f,matteSum=0.0f;
+  for(i=0;i<16*8;i++)patternedEnvironment[i*3]=i%16<8?8.0f:0.1f;
+  scene.environment=(Dm1ModernEnvironment){patternedEnvironment,16,8,16*3};
+  scene.materials[0].metallic=1.0f;
+  scene.materials[0].roughnessMap=(Dm1ModernTexture){smooth,1,1,4};
+  assert(dm1_modern_gl_upload_materials(&backend,&scene));
+  assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
+  for(i=0;i<N;i++)if(frame.materialId[i]==0)smoothSum+=frame.hdrRgb[i*3];
+  scene.materials[0].roughnessMap=(Dm1ModernTexture){matte,1,1,4};
+  assert(dm1_modern_gl_upload_materials(&backend,&scene));
+  assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
+  for(i=0;i<N;i++)if(frame.materialId[i]==0)matteSum+=frame.hdrRgb[i*3];
+  assert(fabsf(smoothSum-matteSum)>0.1f);
+  scene.materials[0].metallic=0.0f;
+ }
  beforePoint=frame.hdrRgb[((H/2)*W+W/2)*3];
  scene.pointLightPosition[0]=7.0f;
  scene.pointLightPosition[1]=0.0f;

@@ -81,7 +81,8 @@ typedef struct GlVertex {float x,y,z,nx,ny,nz,r,g,b,roughness,metallic,material,
 typedef struct GlState {
  GlApi gl;
  GLuint program,vao,vbo,fbo,hdr,material,normal,velocity,depth;
- GLuint albedoArray,normalArray,roughnessArray,environment;
+ GLuint albedoArray,normalArray,roughnessArray,environment,brdfLut;
+ int environmentLevels;
  int width,height;
  int materialsReady;
 } GlState;
@@ -122,6 +123,75 @@ static int load_api(GlApi *g){
  return 1;
 }
 
+static float radical_inverse(unsigned bits){
+ float result=0.0f,scale=0.5f;
+ while(bits){result+=(bits&1u)*scale;bits>>=1;scale*=0.5f;}
+ return result;
+}
+
+static void ggx_half(float u,float v,float rough,float h[3]){
+ float a=rough*rough,a2=a*a,phi=6.2831853f*u;
+ float cosTheta=sqrtf((1.0f-v)/(1.0f+(a2-1.0f)*v));
+ float sinTheta=sqrtf(fmaxf(0.0f,1.0f-cosTheta*cosTheta));
+ h[0]=cosf(phi)*sinTheta;h[1]=sinf(phi)*sinTheta;h[2]=cosTheta;
+}
+
+static void sample_environment(const Dm1ModernEnvironment *env,const float fallback[3],
+                               const float direction[3],float out[3]){
+ int x,y,c;
+ float u,v;
+ if(!env->linearRgb||env->width<1||env->height<1||
+    env->strideFloats<env->width*3){memcpy(out,fallback,3*sizeof(float));return;}
+ u=atan2f(direction[2],direction[0])/6.2831853f+0.5f;
+ v=acosf(fmaxf(-1.0f,fminf(1.0f,direction[1])))/3.14159265f;
+ x=(int)floorf(u*env->width);x=(x%env->width+env->width)%env->width;
+ y=(int)(v*env->height);if(y>=env->height)y=env->height-1;
+ for(c=0;c<3;c++)out[c]=fmaxf(0.0f,env->linearRgb[(size_t)y*env->strideFloats+x*3+c]);
+}
+
+static void prefilter_texel(const Dm1ModernEnvironment *env,const float fallback[3],
+                           float u,float v,float rough,float out[3]){
+ float normal[3],tangent[3],bitangent[3],weight=0.0f;
+ int i,c;
+ float phi=(u-0.5f)*6.2831853f,theta=v*3.14159265f;
+ normal[0]=cosf(phi)*sinf(theta);normal[1]=cosf(theta);normal[2]=sinf(phi)*sinf(theta);
+ tangent[0]=-sinf(phi);tangent[1]=0.0f;tangent[2]=cosf(phi);
+ bitangent[0]=normal[1]*tangent[2];bitangent[1]=-sinf(theta);bitangent[2]=-normal[1]*tangent[0];
+ out[0]=out[1]=out[2]=0.0f;
+ for(i=0;i<64;i++){
+  float h[3],worldH[3],direction[3],radiance[3],dotNH,dotNL;
+  ggx_half((i+0.5f)/64.0f,radical_inverse((unsigned)i),rough,h);
+  for(c=0;c<3;c++)worldH[c]=tangent[c]*h[0]+bitangent[c]*h[1]+normal[c]*h[2];
+  dotNH=normal[0]*worldH[0]+normal[1]*worldH[1]+normal[2]*worldH[2];
+  for(c=0;c<3;c++)direction[c]=2.0f*dotNH*worldH[c]-normal[c];
+  dotNL=direction[0]*normal[0]+direction[1]*normal[1]+direction[2]*normal[2];
+  if(dotNL<=0.0f)continue;
+  sample_environment(env,fallback,direction,radiance);
+  for(c=0;c<3;c++)out[c]+=radiance[c]*dotNL;
+  weight+=dotNL;
+ }
+ if(weight>0.0f)for(c=0;c<3;c++)out[c]/=weight;
+}
+
+static void integrate_brdf(float nv,float rough,float out[2]){
+ float view[3]={sqrtf(fmaxf(0.0f,1.0f-nv*nv)),0.0f,nv};
+ int i;
+ out[0]=out[1]=0.0f;
+ for(i=0;i<128;i++){
+  float h[3],light[3],vl,nl,nh,g,visibility,fresnel;
+  ggx_half((i+0.5f)/128.0f,radical_inverse((unsigned)i),rough,h);
+  vl=fmaxf(view[0]*h[0]+view[2]*h[2],0.0f);
+  light[0]=2.0f*vl*h[0]-view[0];light[1]=2.0f*vl*h[1];light[2]=2.0f*vl*h[2]-view[2];
+  nl=light[2];nh=fmaxf(h[2],0.001f);if(nl<=0.0f)continue;
+  {float k=rough*rough*0.5f;
+   g=(nv/(nv*(1.0f-k)+k))*(nl/(nl*(1.0f-k)+k));}
+  visibility=g*vl/(nh*nv+0.0001f);
+  fresnel=powf(1.0f-vl,5.0f);
+  out[0]+=(1.0f-fresnel)*visibility/128.0f;
+  out[1]+=fresnel*visibility/128.0f;
+ }
+}
+
 static const char vertex_shader[]=
  "#version 330 core\n"
  "layout(location=0) in vec3 position; layout(location=1) in vec3 surfaceNormal;\n"
@@ -147,6 +217,7 @@ static const char fragment_shader[]=
  "uniform float tanHalf; uniform float aspect;\n"
  "uniform sampler2DArray albedoMaps; uniform sampler2DArray normalMaps; uniform sampler2DArray roughnessMaps;\n"
  "uniform sampler2D environmentMap;\n"
+ "uniform sampler2D brdfMap; uniform float environmentMaxLod;\n"
  "void main(){ vec3 n=normalize(vNormal);\n"
  " vec3 v=normalize(vec3(cameraXZ.x-vWorldPosition.x,-vWorldPosition.y,cameraXZ.y-vWorldPosition.z));\n"
  " float layer=round(vProperties.z); vec3 albedo=pow(texture(albedoMaps,vec3(vUv,layer)).rgb,vec3(2.2));\n"
@@ -163,8 +234,9 @@ static const char fragment_shader[]=
  " vec3 spec=D*G*F/(4.0*nv*nl+0.0001);\n"
  " vec3 linear=(base*(1.0-metal)/3.14159265+spec)*lightColor*lightIntensity*nl;\n"
  " vec3 reflectDir=reflect(-v,n); vec2 envUv=vec2(atan(reflectDir.z,reflectDir.x)/6.2831853+0.5,acos(clamp(reflectDir.y,-1.0,1.0))/3.14159265);\n"
- " vec3 envSpec=texture(environmentMap,envUv).rgb;\n"
- " linear+=environmentColor*base*(1.0-metal)*0.55+envSpec*F*(1.0-rough);\n"
+ " vec3 envSpec=textureLod(environmentMap,envUv,rough*environmentMaxLod).rgb;\n"
+ " vec2 brdf=texture(brdfMap,vec2(nv,rough)).rg;\n"
+ " linear+=environmentColor*base*(1.0-metal)*0.55+envSpec*(f0*brdf.x+brdf.y);\n"
  " vec3 pointVector=pointPosition-vWorldPosition; float pointDistance=length(pointVector);\n"
  " if(pointRadius>0.0&&pointDistance>0.0001&&pointDistance<pointRadius){\n"
  " float falloff=1.0-pointDistance/pointRadius;\n"
@@ -236,6 +308,7 @@ void dm1_modern_gl_destroy(Dm1ModernGl *backend){
   if(state->normalArray)state->gl.DeleteTextures(1,&state->normalArray);
   if(state->roughnessArray)state->gl.DeleteTextures(1,&state->roughnessArray);
   if(state->environment)state->gl.DeleteTextures(1,&state->environment);
+  if(state->brdfLut)state->gl.DeleteTextures(1,&state->brdfLut);
  }
  if(state->fbo)state->gl.DeleteFramebuffers(1,&state->fbo);
  if(state->vao)state->gl.DeleteVertexArrays(1,&state->vao);
@@ -286,8 +359,9 @@ int dm1_modern_gl_create(Dm1ModernGl *backend,int width,int height){
  s->normalArray=make_texture_array(&s->gl);
  s->roughnessArray=make_texture_array(&s->gl);
  s->gl.GenTextures(1,&s->environment);
+ s->gl.GenTextures(1,&s->brdfLut);
  if(!s->vao||!s->vbo||!s->hdr||!s->material||!s->normal||!s->velocity||!s->depth||
-    !s->albedoArray||!s->normalArray||!s->roughnessArray||!s->environment)goto fail;
+    !s->albedoArray||!s->normalArray||!s->roughnessArray||!s->environment||!s->brdfLut)goto fail;
  s->gl.GenFramebuffers(1,&s->fbo);
  s->gl.BindFramebuffer(GL_FRAMEBUFFER,s->fbo);
  s->gl.FramebufferTexture2D(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,GL_TEXTURE_2D,s->hdr,0);
@@ -348,30 +422,46 @@ int dm1_modern_gl_upload_materials(Dm1ModernGl *backend,
  }
  {
   const Dm1ModernEnvironment *environment=&scene->environment;
-  int width=1,height=1;
+  int width=128,height=64,level,levels=7,x,c;
   float fallback[3]={scene->environmentColor[0],scene->environmentColor[1],
                      scene->environmentColor[2]};
-  float *packed=NULL;
-  const float *pixels=fallback;
-  if(environment->linearRgb&&environment->width>0&&environment->height>0&&
-     environment->strideFloats>=environment->width*3){
-   width=environment->width;height=environment->height;
-   packed=(float *)malloc((size_t)width*height*3*sizeof(float));
-   if(!packed)return 0;
-   for(y=0;y<height;y++)
-    memcpy(packed+(size_t)y*width*3,
-           environment->linearRgb+(size_t)y*environment->strideFloats,
-           (size_t)width*3*sizeof(float));
-   pixels=packed;
-  }
+  float *packed=(float *)malloc((size_t)width*height*3*sizeof(float));
+  if(!packed)return 0;
   g->ActiveTexture(GL_TEXTURE3);
   g->BindTexture(GL_TEXTURE_2D,state->environment);
-  g->TexImage2D(GL_TEXTURE_2D,0,GL_RGB16F,width,height,0,GL_RGB,GL_FLOAT,pixels);
-  g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);
+  for(level=0;level<levels;level++){
+   int w=width>>level,h=height>>level;
+   float rough=(float)level/(levels-1);
+   for(y=0;y<h;y++)for(x=0;x<w;x++){
+    float color[3];
+    prefilter_texel(environment,fallback,(x+0.5f)/w,(y+0.5f)/h,
+                   fmaxf(0.04f,rough),color);
+    for(c=0;c<3;c++)packed[((size_t)y*w+x)*3+c]=color[c];
+   }
+   g->TexImage2D(GL_TEXTURE_2D,level,GL_RGB16F,w,h,0,GL_RGB,GL_FLOAT,packed);
+  }
+  state->environmentLevels=levels;
+  g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_BASE_LEVEL,0);
+  g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAX_LEVEL,levels-1);
+  g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR_MIPMAP_LINEAR);
   g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
   g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_REPEAT);
   g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
   free(packed);
+  {
+   enum { LUT=64 };
+   float lut[LUT*LUT*2];
+   for(y=0;y<LUT;y++)for(x=0;x<LUT;x++)
+    integrate_brdf((x+0.5f)/LUT,fmaxf(0.04f,(y+0.5f)/LUT),
+                   &lut[((size_t)y*LUT+x)*2]);
+   g->ActiveTexture(GL_TEXTURE4);
+   g->BindTexture(GL_TEXTURE_2D,state->brdfLut);
+   g->TexImage2D(GL_TEXTURE_2D,0,GL_RG16F,LUT,LUT,0,GL_RG,GL_FLOAT,lut);
+   g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);
+   g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
+   g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);
+   g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
+  }
  }
  state->materialsReady=1;
  return 1;
@@ -558,10 +648,13 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
  uniform_integer(g,state->program,"normalMaps",1);
  uniform_integer(g,state->program,"roughnessMaps",2);
  uniform_integer(g,state->program,"environmentMap",3);
+ uniform_integer(g,state->program,"brdfMap",4);
+ uniform1(g,state->program,"environmentMaxLod",(float)(state->environmentLevels-1));
  g->ActiveTexture(GL_TEXTURE0);g->BindTexture(GL_TEXTURE_2D_ARRAY,state->albedoArray);
  g->ActiveTexture(GL_TEXTURE1);g->BindTexture(GL_TEXTURE_2D_ARRAY,state->normalArray);
  g->ActiveTexture(GL_TEXTURE2);g->BindTexture(GL_TEXTURE_2D_ARRAY,state->roughnessArray);
  g->ActiveTexture(GL_TEXTURE3);g->BindTexture(GL_TEXTURE_2D,state->environment);
+ g->ActiveTexture(GL_TEXTURE4);g->BindTexture(GL_TEXTURE_2D,state->brdfLut);
  g->BindVertexArray(state->vao);g->BindBuffer(GL_ARRAY_BUFFER,state->vbo);
  g->BufferData(GL_ARRAY_BUFFER,(ptrdiff_t)list.count*sizeof(GlVertex),list.data,GL_STREAM_DRAW);
  g->EnableVertexAttribArray(0);g->VertexAttribPointer(0,3,GL_FLOAT,GL_FALSE,sizeof(GlVertex),(void *)0);
