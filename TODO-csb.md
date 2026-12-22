@@ -3623,7 +3623,8 @@ Remove this gate only as each source actor class receives verified geometry,
 material and interaction coverage.
 Map-1 F0195 activation verifies the authentic F31 mummy group's live cells,
 directions, aspect and three static 3D positions in both editions. Feed all
-three transforms and the chosen edition-specific image into the GPU view;
+three transforms and the chosen edition-specific image into the new
+multi-actor GPU pass;
 cache the aspect textures and measure moving-scene performance. Verify
 movement and attacks after runtime ticks, then resolve F0115 occlusion and
 other Things before enabling V2.2 gameplay. The isolated GPU preview still

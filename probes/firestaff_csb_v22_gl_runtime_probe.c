@@ -104,6 +104,8 @@ int main(int argc, char **argv)
     CSB_V22_DrawPacket packet;
     CSB_V22_MummyMesh *mummy_mesh = NULL;
     CSB_V22_ActorPacket *actor_packet = NULL;
+    CSB_V22_ActorPacket *group_packets = NULL;
+    CSB_V22_GLActorDraw group_draws[3];
     SDL_Window *window = NULL;
     SDL_GLContext context = NULL;
     uint8_t *graphics = NULL, *executable = NULL;
@@ -120,6 +122,7 @@ int main(int argc, char **argv)
     size_t atmosphere_changed = 0;
     size_t exposure_changed = 0;
     size_t actor_changed = 0;
+    size_t group_changed = 0;
     float factor, near_plane = 0.05f, far_plane = 10.0f;
     int quads, entrance_quads;
     int viewport_quads = -1;
@@ -141,8 +144,9 @@ int main(int argc, char **argv)
     saved = (uint8_t *)malloc(pixels);
     mummy_mesh = (CSB_V22_MummyMesh *)malloc(sizeof(*mummy_mesh));
     actor_packet = (CSB_V22_ActorPacket *)malloc(sizeof(*actor_packet));
+    group_packets = (CSB_V22_ActorPacket *)calloc(3, sizeof(*group_packets));
     if (!graphics || !executable || !runtime || !profile || !first || !second ||
-        !saved || !mummy_mesh || !actor_packet ||
+        !saved || !mummy_mesh || !actor_packet || !group_packets ||
         csb_v1_dungeon_load_from_file(&dungeon, argv[1]) != 0 ||
         !csb_v22_fmtowns_base_palette_rgb6(
             executable, executable_size, 0, palette)) goto cleanup;
@@ -374,9 +378,42 @@ int main(int argc, char **argv)
             CSB_V22_F31_MUMMY_FRONT_HEIGHT, view_projection,
             second, pixels, WIDTH * 4) ||
         memcmp(saved, second, pixels) != 0) goto cleanup;
-    printf("CSB V2.2 reusable GL: door=%d entrance=%d changed=%zu transitions=%zu palette_changed=%zu atmosphere_changed=%zu exposure_changed=%zu actor_changed=%zu viewport=door/entrance/palette/invalid/mummy-gate restored=yes\n",
+    {
+        static const float positions[3][2] = {
+            {-0.42f, -0.75f}, {0.0f, -0.9f}, {0.42f, -0.75f}
+        };
+        int member;
+        for (member = 0; member < 3; ++member) {
+            if (!csb_v22_actor_packet_from_mummy(
+                    mummy_mesh, positions[member][0], positions[member][1],
+                    &group_packets[member])) goto cleanup;
+            group_draws[member].packet = &group_packets[member];
+            group_draws[member].rgba = mummy_rgba;
+            group_draws[member].rgba_size = sizeof(mummy_rgba);
+            group_draws[member].width = CSB_V22_F31_MUMMY_FRONT_WIDTH;
+            group_draws[member].height = CSB_V22_F31_MUMMY_FRONT_HEIGHT;
+        }
+    }
+    if (!csb_v22_gl_renderer_draw_with_actors(
+            &renderer, &packet, group_draws, 3, view_projection,
+            second, pixels, WIDTH * 4)) goto cleanup;
+    for (i = 0; i < pixels; i += 4)
+        group_changed += memcmp(saved + i, second + i, 3u) != 0;
+    if (group_changed < 1000u) goto cleanup;
+    memcpy(saved, second, pixels);
+    group_draws[2].rgba_size = 1u;
+    if (csb_v22_gl_renderer_draw_with_actors(
+            &renderer, &packet, group_draws, 3, view_projection,
+            second, pixels, WIDTH * 4) ||
+        memcmp(saved, second, pixels) != 0 ||
+        csb_v22_gl_renderer_draw_with_actors(
+            &renderer, &packet, group_draws, 5, view_projection,
+            second, pixels, WIDTH * 4) ||
+        memcmp(saved, second, pixels) != 0) goto cleanup;
+    printf("CSB V2.2 reusable GL: door=%d entrance=%d changed=%zu transitions=%zu palette_changed=%zu atmosphere_changed=%zu exposure_changed=%zu actor_changed=%zu group_changed=%zu viewport=door/entrance/palette/invalid/mummy-gate restored=yes\n",
            quads, entrance_quads, changed, transitions, palette_changed,
-           atmosphere_changed, exposure_changed, actor_changed);
+           atmosphere_changed, exposure_changed, actor_changed,
+           group_changed);
     ok = 1;
 cleanup:
     if (!ok) fprintf(stderr, "FAIL: reusable CSB V2.2 GL original-media probe: %s\n",
@@ -390,7 +427,7 @@ cleanup:
     csb_v22_live_material_free_f31(recolored);
     csb_v1_dungeon_free(&dungeon);
     free(first); free(second); free(saved); free(profile); free(runtime);
-    free(mummy_mesh); free(actor_packet);
+    free(mummy_mesh); free(actor_packet); free(group_packets);
     free(graphics); free(executable);
     return ok ? 0 : 1;
 }

@@ -7862,3 +7862,15 @@ from this live owner and selects the source side aspect for an east-facing
 party. The check links the existing local M10 runtime library and current
 V2.2 sources. It proves activation-to-placement data flow for this static
 original scene; it does not prove movement, animation or GPU occlusion.
+
+## V2.2 three-actor GPU pass
+
+The isolated V2.2 GL renderer now accepts up to four source actor packets in
+one shared depth, HDR lighting and display pass. English and Japanese F31
+original-media GPU probes render three mummy volumes at diagnostic positions;
+the result differs from the one-actor frame at 48,488 of 256,000 pixels in
+both editions. The pre-existing one-actor, door, entrance, palette,
+atmosphere and exposure checks remain unchanged. A short texture for the
+third actor or an actor count above four is rejected before output changes.
+This verifies multiple GPU draw calls and bounded input, not actual map-1
+placement, F0115 ordering or frame-time performance.

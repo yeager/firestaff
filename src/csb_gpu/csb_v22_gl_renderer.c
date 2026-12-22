@@ -339,34 +339,36 @@ int csb_v22_gl_renderer_set_exposure(
 
 static int draw_internal(
     CSB_V22_GLRenderer *renderer, const CSB_V22_DrawPacket *packet,
-    const CSB_V22_ActorPacket *actor,
-    const uint8_t *actor_rgba, size_t actor_rgba_size,
-    int actor_width, int actor_height,
+    const CSB_V22_GLActorDraw *actors, int actor_count,
     const float view_projection[16], uint8_t *output_rgba,
     size_t output_size, int output_stride)
 {
     CSB_V22_GLState *state;
-    int row, i;
+    int row, i, actor_index;
     if (!renderer || !(state = (CSB_V22_GLState *)renderer->state) ||
         !packet || packet->vertex_count < 1 ||
         packet->vertex_count > CSB_V22_DRAW_MAX_VERTICES ||
         !view_projection || !output_rgba ||
         output_stride < state->width * 4 ||
-        output_size < (size_t)output_stride * state->height) return 0;
-    if (actor && (!actor_rgba || actor_width < 1 || actor_width > 64 ||
-                  actor_height < 1 || actor_height > 96 ||
-                  actor_rgba_size < (size_t)actor_width * actor_height * 4u ||
-                  actor->vertex_count < 1 ||
-                  actor->vertex_count > CSB_V22_ACTOR_PACKET_MAX_VERTICES))
-        return 0;
+        output_size < (size_t)output_stride * state->height ||
+        actor_count < 0 || actor_count > CSB_V22_GL_MAX_ACTORS ||
+        (actor_count && !actors)) return 0;
     for (i = 0; i < 16; ++i)
         if (!isfinite(view_projection[i])) return 0;
     for (i = 0; i < packet->vertex_count * CSB_V22_DRAW_VERTEX_FLOATS; ++i)
         if (!isfinite(packet->vertices[i])) return 0;
-    if (actor)
-        for (i = 0; i < actor->vertex_count *
+    for (actor_index = 0; actor_index < actor_count; ++actor_index) {
+        const CSB_V22_GLActorDraw *actor = &actors[actor_index];
+        if (!actor->packet || !actor->rgba || actor->width < 1 ||
+            actor->width > 64 || actor->height < 1 || actor->height > 96 ||
+            actor->rgba_size < (size_t)actor->width * actor->height * 4u ||
+            actor->packet->vertex_count < 1 ||
+            actor->packet->vertex_count > CSB_V22_ACTOR_PACKET_MAX_VERTICES)
+            return 0;
+        for (i = 0; i < actor->packet->vertex_count *
                         CSB_V22_ACTOR_PACKET_VERTEX_FLOATS; ++i)
-            if (!isfinite(actor->vertices[i])) return 0;
+            if (!isfinite(actor->packet->vertices[i])) return 0;
+    }
     glBindVertexArray(state->vao);
     glBindBuffer(GL_ARRAY_BUFFER, state->vbo);
     glBufferData(GL_ARRAY_BUFFER,
@@ -396,22 +398,23 @@ static int draw_internal(
                                             "view_projection"),
                        1, GL_FALSE, view_projection);
     glDrawArrays(GL_TRIANGLES, 0, packet->vertex_count);
-    if (actor) {
+    for (actor_index = 0; actor_index < actor_count; ++actor_index) {
+        const CSB_V22_GLActorDraw *actor = &actors[actor_index];
         /* ReDMCSB DUNVIEW.C F0115:5319-5394 chooses the source actor
          * aspect. Use the same scene BRDF, depth and HDR target as walls. */
         glActiveTexture(GL_TEXTURE0);
         glBindTexture(GL_TEXTURE_2D, state->actor_albedo);
         glTexImage2D(GL_TEXTURE_2D, 0, GL_SRGB8_ALPHA8,
-                     actor_width, actor_height, 0, GL_RGBA,
-                     GL_UNSIGNED_BYTE, actor_rgba);
+                     actor->width, actor->height, 0, GL_RGBA,
+                     GL_UNSIGNED_BYTE, actor->rgba);
         glActiveTexture(GL_TEXTURE1);
         glBindTexture(GL_TEXTURE_2D, state->actor_detail);
         glBindBuffer(GL_ARRAY_BUFFER, state->vbo);
         glBufferData(GL_ARRAY_BUFFER,
-                     (GLsizeiptr)actor->vertex_count *
+                     (GLsizeiptr)actor->packet->vertex_count *
                          CSB_V22_ACTOR_PACKET_VERTEX_FLOATS * sizeof(float),
-                     actor->vertices, GL_DYNAMIC_DRAW);
-        glDrawArrays(GL_TRIANGLES, 0, actor->vertex_count);
+                     actor->packet->vertices, GL_DYNAMIC_DRAW);
+        glDrawArrays(GL_TRIANGLES, 0, actor->packet->vertex_count);
     }
     glBindFramebuffer(GL_FRAMEBUFFER, state->display_fbo);
     glDisable(GL_DEPTH_TEST);
@@ -441,7 +444,7 @@ int csb_v22_gl_renderer_draw(
     const float view_projection[16], uint8_t *output_rgba,
     size_t output_size, int output_stride)
 {
-    return draw_internal(renderer, packet, NULL, NULL, 0, 0, 0,
+    return draw_internal(renderer, packet, NULL, 0,
                          view_projection, output_rgba, output_size,
                          output_stride);
 }
@@ -454,9 +457,25 @@ int csb_v22_gl_renderer_draw_with_actor(
     const float view_projection[16], uint8_t *output_rgba,
     size_t output_size, int output_stride)
 {
+    CSB_V22_GLActorDraw draw;
     if (!actor) return 0;
-    return draw_internal(renderer, packet, actor, actor_rgba,
-                         actor_rgba_size, actor_width, actor_height,
+    draw.packet = actor;
+    draw.rgba = actor_rgba;
+    draw.rgba_size = actor_rgba_size;
+    draw.width = actor_width;
+    draw.height = actor_height;
+    return draw_internal(renderer, packet, &draw, 1,
+                         view_projection, output_rgba, output_size,
+                         output_stride);
+}
+
+int csb_v22_gl_renderer_draw_with_actors(
+    CSB_V22_GLRenderer *renderer, const CSB_V22_DrawPacket *packet,
+    const CSB_V22_GLActorDraw *actors, int actor_count,
+    const float view_projection[16], uint8_t *output_rgba,
+    size_t output_size, int output_stride)
+{
+    return draw_internal(renderer, packet, actors, actor_count,
                          view_projection, output_rgba, output_size,
                          output_stride);
 }
