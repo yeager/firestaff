@@ -7614,3 +7614,14 @@ views still pass. The English and Japanese offscreen GPU diagnostics draw
 82 quads and 492 vertices, and the English capture was inspected. This does
 not establish a live side-stair frame, landing continuity or emulator
 appearance parity; source bitmap projection remains distorted.
+
+## V2.2 active-runtime scene adapter
+
+The CSB-specific `csb_v22_live_scene_build_pc34` reads the already loaded
+runtime dungeon and current party pose through ReDMCSB `DUNGEON.C` F0151
+square semantics. It builds a snapshot and mesh without advancing gameplay
+or reloading media, and leaves both outputs untouched on rejection. Focused
+English and Japanese F31 original-media tests exercise the entrance and
+closed-door poses through a runtime profile, obtaining 60 and 78 quads, and
+check atomic rejection of an invalid direction. This prepares the live scene
+boundary; M11 has not yet connected it to the playable viewport.

@@ -5,11 +5,13 @@
 #include "csb_v22_scene_snapshot.h"
 #include "csb_v22_scene_mesh.h"
 #include "csb_v22_door_source.h"
+#include "csb_v22_live_scene_pc34.h"
 
 #include <stdint.h>
 #include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 /* The loose-file test does not use the loader's virtual-archive branch. */
 int asset_read_virtual_path_alloc(const char *path, uint8_t **bytes,
@@ -62,6 +64,46 @@ int main(void)
         fputs("FAIL: original entrance wall/corridor mesh\n", stderr);
         csb_v1_dungeon_free(&dungeon);
         return 1;
+    }
+    {
+        CSB_V1_RuntimeProfile *runtime =
+            (CSB_V1_RuntimeProfile *)calloc(1, sizeof(*runtime));
+        CSB_V22_SceneSnapshot live_snapshot;
+        CSB_V22_SceneSnapshot previous_snapshot;
+        CSB_V22_SceneMesh live_mesh;
+        CSB_V22_SceneMesh previous;
+        if (!runtime) {
+            csb_v1_dungeon_free(&dungeon);
+            return 1;
+        }
+        runtime->dungeon_handle = &dungeon;
+        runtime->current_level = level;
+        runtime->party_x = px;
+        runtime->party_y = py;
+        runtime->party_dir = direction;
+        if (!csb_v22_live_scene_build_pc34(
+                runtime, &live_snapshot, &live_mesh) ||
+            live_mesh.quad_count != 60 ||
+            live_snapshot.party_x != px || live_snapshot.party_y != py) {
+            fputs("FAIL: active runtime source scene\n", stderr);
+            free(runtime);
+            csb_v1_dungeon_free(&dungeon);
+            return 1;
+        }
+        previous = live_mesh;
+        previous_snapshot = live_snapshot;
+        runtime->party_dir = 4;
+        if (csb_v22_live_scene_build_pc34(
+                runtime, &live_snapshot, &live_mesh) ||
+            memcmp(&live_snapshot, &previous_snapshot,
+                   sizeof(live_snapshot)) != 0 ||
+            memcmp(&live_mesh, &previous, sizeof(live_mesh)) != 0) {
+            fputs("FAIL: invalid runtime scene changed output\n", stderr);
+            free(runtime);
+            csb_v1_dungeon_free(&dungeon);
+            return 1;
+        }
+        free(runtime);
     }
     for (square = 0; square < 19; ++square) {
         CSB_V22_SceneCell cell;
@@ -146,6 +188,32 @@ int main(void)
                     }
                     printf("original door-view mesh: quads=%d\n",
                            mesh.quad_count);
+                    {
+                        CSB_V1_RuntimeProfile *runtime =
+                            (CSB_V1_RuntimeProfile *)calloc(1, sizeof(*runtime));
+                        CSB_V22_SceneSnapshot live_snapshot;
+                        CSB_V22_SceneMesh live_mesh;
+                        if (!runtime) {
+                            csb_v1_dungeon_free(&dungeon);
+                            return 1;
+                        }
+                        runtime->dungeon_handle = &dungeon;
+                        runtime->current_level = level;
+                        runtime->party_x = ax;
+                        runtime->party_y = ay;
+                        runtime->party_dir = facing;
+                        if (!csb_v22_live_scene_build_pc34(
+                                runtime, &live_snapshot, &live_mesh) ||
+                            live_mesh.quad_count != 78 ||
+                            live_snapshot.cells[3].door_state != (raw & 7) ||
+                            live_snapshot.cells[3].door_vertical != 1) {
+                            fputs("FAIL: active runtime door scene\n", stderr);
+                            free(runtime);
+                            csb_v1_dungeon_free(&dungeon);
+                            return 1;
+                        }
+                        free(runtime);
+                    }
                     {
                         CSB_V22_SceneSnapshot isolated = snapshot;
                         CSB_V22_SceneSnapshot fakewall_isolated = snapshot;

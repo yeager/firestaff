@@ -3550,11 +3550,12 @@ checks outside the bar tips without hardcoding a captured emulator bar length.
 V2.2 Modern is the requested CSB 3D mode. The bounded indexed-palette to
 linear-albedo material conversion and PC/I34 view-square coordinate mapping
 are implemented, including direction-relative map addresses. A read-only
-19-cell source snapshot now records square type and door state; it is not
-connected to the playable renderer. A wall/corridor quad mesh is available
-for source-only views; fully closed source doors have two-sided panels and
-open state-0 doors have no panel. Moving states 1-3 now have clipped geometry
-for source-vertical doors. Split moving doors now have two sliding panels in
+19-cell source snapshot now records square type and door state. A read-only
+adapter builds the snapshot and mesh from the active runtime dungeon and
+party pose; M11 does not yet present that scene. A wall/corridor quad mesh is
+available for source-only views; fully closed source doors have two-sided
+panels and open state-0 doors have no panel. Moving states 1-3 have clipped
+geometry for source-vertical doors. Split moving doors have two sliding panels in
 the mesh, but the available F31 startup maps contain no split door for
 original-media parity. Destroyed state 5 still needs the source mask.
 Visible pit shaft and invisible-pit floor geometry are in the source-scene
