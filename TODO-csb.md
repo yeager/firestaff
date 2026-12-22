@@ -3359,6 +3359,6 @@ live frame original-media regression.
 
 Compare the first candidate frame after clicking the front mirror with
 Hatari at the same pointer position. The C040 center and disabled spell and
-movement areas match exactly; 314 of 64,000 full-frame pixels still differ.
-Check the top-left status box, inventory face and empty slot frame, action
-hand C201 icon, load unit and pointer before claiming full-frame parity.
+movement and action icon areas match exactly; 269 of 64,000 full-frame
+pixels still differ. Check the top-left status box, inventory face and empty
+slot frame, load unit and pointer before claiming full-frame parity.

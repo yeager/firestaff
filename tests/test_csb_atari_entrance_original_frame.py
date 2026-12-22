@@ -28,6 +28,7 @@ EXPECTED_MIRROR_FRONT_SHA256 = "648cd1136e4a8d2b3c79f595db0926531c812b384a01f924
 EXPECTED_CANDIDATE_C040_CENTER_SHA256 = "db2e027afc256c92b435ad84e04d5ff7bbd83eb76768946229f6f0ff1d3ef172"
 EXPECTED_CANDIDATE_SPELL_SHA256 = "73aa3708808ee4b9fb9c7f1fe2b24e6bf654494303354eb6605f4080341cd52f"
 EXPECTED_CANDIDATE_ARROWS_SHA256 = "962ce9cae28ac0777aefb8b1f13ed4515f69358a2c510e927f80adb70c7d3fd7"
+EXPECTED_CANDIDATE_ACTION_ICON_SHA256 = "591b148893e1f68859fdc971e435fe5c669d9322e24ff43ecd027ab6e1357182"
 
 
 def region_sha256(rgb: bytes, left: int, top: int, right: int, bottom: int) -> str:
@@ -197,6 +198,7 @@ def main() -> int:
     for label, box, expected in (
             ("C040 center", (100, 100, 210, 140), EXPECTED_CANDIDATE_C040_CENTER_SHA256),
             ("disabled spell", (224, 42, 320, 75), EXPECTED_CANDIDATE_SPELL_SHA256),
+            ("disabled action icon", (233, 86, 253, 121), EXPECTED_CANDIDATE_ACTION_ICON_SHA256),
             ("disabled arrows", (224, 124, 320, 169), EXPECTED_CANDIDATE_ARROWS_SHA256)):
         actual = region_sha256(candidate, *box)
         if actual != expected:

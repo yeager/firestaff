@@ -6586,5 +6586,7 @@ menus. The checkerboard uses the parity seen in the original ST frame.
 The focused local hatch test passes. An original-STX boot regression checks
 the C040 center, disabled spell area and movement arrows against stable
 Hatari captures at every RGB pixel. The complete candidate frame still has
-314 differing pixels, chiefly status and inventory details and the action
-icon; complete candidate parity remains open.
+314 differing pixels at this stage. A follow-up draws original C201 from
+the action icon atlas before the action hatch; its 20x35 region now matches
+Hatari exactly and the full-frame difference falls to 269 pixels. Status,
+inventory and pointer details remain open.

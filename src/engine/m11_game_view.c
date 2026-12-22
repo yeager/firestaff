@@ -7786,6 +7786,27 @@ static int m11_csb_present_atari_st_runtime_hud(
             memset(candidate + clear_y * 320 + 224, 0, 96u);
         for (int icon_y = 86; icon_y <= 120; ++icon_y)
             memset(candidate + icon_y * 320 + 233, 4, 20u);
+        /* ACTIDRAW.C F0386 paints C201 for the newly admitted, empty
+         * action hand before F0456 disables the action area. The runtime
+         * party snapshot used above still precedes F0280's admission. */
+        {
+            DM1_V1_ObjectIconSourceZonePc34 zone;
+            const uint8_t *atlas = NULL;
+            int atlas_width = 0, atlas_height = 0;
+            if (!dm1_v1_object_icon_source_zone_pc34(201, &zone) ||
+                !m11_csb_csbwin_hud_source_resolver(
+                    state, zone.graphic_index, &atlas,
+                    &atlas_width, &atlas_height) || !atlas ||
+                atlas_width != 256 || zone.x + 16 > atlas_width ||
+                zone.y + 16 > atlas_height) return 0;
+            for (int icon_y = 0; icon_y < 16; ++icon_y)
+                for (int icon_x = 0; icon_x < 16; ++icon_x) {
+                    const uint8_t color = atlas[
+                        (zone.y + icon_y) * atlas_width + zone.x + icon_x];
+                    candidate[(95 + icon_y) * 320 + 235 + icon_x] =
+                        color == 12u ? 4u : 0u;
+                }
+        }
         m11_csb_atari_st_hatch_rest_menus(candidate, 1);
         for (int panel_y = 0; panel_y < 73; ++panel_y)
             for (int panel_x = 0; panel_x < 144; ++panel_x) {
