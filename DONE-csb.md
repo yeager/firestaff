@@ -7160,3 +7160,11 @@ The production loader reads that door's word as `0x0060`, with switch set
 and ornament ordinal zero. The same read-only map scan found
 ornament-ordinal-one doors at map-0 (19,2) and (1,14), which remain the
 natural G0196 visual targets.
+
+ReDMCSB `CLIKVIEW.C:F0377` checks for a leader before admitting the
+front-door button action. At the same (17,6) pose, Hatari's empty-party
+button click leaves the door shut, and a following forward input is
+blocked. With the pointer aligned at source (167,82), the native
+original-STX result matches the complete Hatari frame at all 64,000 RGB
+pixels. The focused route regression includes this rejected-click state;
+opening the button door still needs a recruited champion.
