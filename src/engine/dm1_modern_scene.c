@@ -186,3 +186,58 @@ int dm1_modern_tonemap_rgba8(const Dm1ModernFrame *frame,uint8_t *rgba8,
  }
  return 1;
 }
+
+int dm1_modern_postprocess(Dm1ModernFrame *frame,float *scratch,
+                            const Dm1ModernPostFx *settings){
+ static const int offsetX[4]={-1,1,0,0};
+ static const int offsetY[4]={0,0,-1,1};
+ int x,y,c,k;
+ float bloomStrength,blurStrength,aoStrength,threshold;
+ if(!frame||!scratch||!settings||!frame->hdrRgb||!frame->depth||
+    !frame->normalXyz||!frame->velocityXy||frame->width<=0||frame->height<=0||
+    scratch==frame->hdrRgb)return 0;
+ bloomStrength=limit(settings->bloomStrength,0.0f,1.0f);
+ blurStrength=limit(settings->motionBlurStrength,0.0f,1.0f);
+ aoStrength=limit(settings->contactAoStrength,0.0f,1.0f);
+ threshold=fmaxf(0.0f,settings->bloomThreshold);
+ for(y=0;y<frame->height;y++)for(x=0;x<frame->width;x++){
+  size_t i=(size_t)y*frame->width+x;
+  float occlusion=0.0f,bloom[3]={0.0f,0.0f,0.0f};
+  float blur[3]={0.0f,0.0f,0.0f};
+  float vx=limit(frame->velocityXy[i*2]*blurStrength,-8.0f,8.0f);
+  float vy=limit(frame->velocityXy[i*2+1]*blurStrength,-8.0f,8.0f);
+  for(k=0;k<4;k++){
+   int nx=x+offsetX[k],ny=y+offsetY[k];
+   size_t ni;
+   float luminance,normalAgreement,depthGap;
+   if(nx<0||ny<0||nx>=frame->width||ny>=frame->height)continue;
+   ni=(size_t)ny*frame->width+nx;
+   luminance=0.2126f*frame->hdrRgb[ni*3]+0.7152f*frame->hdrRgb[ni*3+1]+
+             0.0722f*frame->hdrRgb[ni*3+2];
+   if(luminance>threshold)
+    for(c=0;c<3;c++)bloom[c]+=frame->hdrRgb[ni*3+c]*0.25f;
+   depthGap=frame->depth[i]-frame->depth[ni];
+   normalAgreement=frame->normalXyz[i*3]*frame->normalXyz[ni*3]+
+       frame->normalXyz[i*3+1]*frame->normalXyz[ni*3+1]+
+       frame->normalXyz[i*3+2]*frame->normalXyz[ni*3+2];
+   if(depthGap>0.02f&&depthGap<0.7f)
+    occlusion+=limit(depthGap*1.5f,0.0f,1.0f)*
+        (0.25f+0.75f*limit(normalAgreement,0.0f,1.0f))*0.25f;
+  }
+  for(k=-1;k<=1;k++){
+   int nx=(int)floorf(x+vx*k+0.5f),ny=(int)floorf(y+vy*k+0.5f);
+   size_t ni;
+   if(nx<0)nx=0;
+   if(ny<0)ny=0;
+   if(nx>=frame->width)nx=frame->width-1;
+   if(ny>=frame->height)ny=frame->height-1;
+   ni=(size_t)ny*frame->width+nx;
+   for(c=0;c<3;c++)blur[c]+=frame->hdrRgb[ni*3+c]/3.0f;
+  }
+  for(c=0;c<3;c++)
+   scratch[i*3+c]=fmaxf(0.0f,(blurStrength>0.0f?blur[c]:frame->hdrRgb[i*3+c])*
+       (1.0f-aoStrength*occlusion)+bloomStrength*bloom[c]);
+ }
+ memcpy(frame->hdrRgb,scratch,(size_t)frame->width*frame->height*3*sizeof(float));
+ return 1;
+}

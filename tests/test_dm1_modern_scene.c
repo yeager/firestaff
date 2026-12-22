@@ -2,9 +2,11 @@
 #include <assert.h>
 #include <math.h>
 #include <stdlib.h>
+#include <string.h>
 int main(void) {
  enum { W=64,H=48,N=W*H };
  Dm1ModernScene scene; Dm1ModernCamera camera={0}; Dm1ModernFrame frame={0};
+ Dm1ModernPostFx post={0}; float *scratch,*baseline;
  unsigned char rgba[N*4]; int i, sawWall=0, sawFloor=0, sawVelocity=0;
  dm1_modern_scene_init(&scene);
  for(i=3;i<7;i++) assert(dm1_modern_scene_set_cell(&scene,8,i,1,0));
@@ -26,6 +28,17 @@ int main(void) {
   assert(rgba[i*4+3]==255);
  }
  assert(sawWall&&sawFloor&&sawVelocity);
+ scratch=calloc(N*3,sizeof(float));baseline=calloc(N*3,sizeof(float));
+ assert(scratch&&baseline);
+ memcpy(baseline,frame.hdrRgb,N*3*sizeof(float));
+ assert(dm1_modern_postprocess(&frame,scratch,&post));
+ assert(memcmp(baseline,frame.hdrRgb,N*3*sizeof(float))==0);
+ post.bloomStrength=0.3f;post.bloomThreshold=0.02f;
+ post.motionBlurStrength=0.4f;post.contactAoStrength=0.5f;
+ assert(dm1_modern_postprocess(&frame,scratch,&post));
+ assert(memcmp(baseline,frame.hdrRgb,N*3*sizeof(float))!=0);
+ for(i=0;i<N*3;i++)assert(isfinite(frame.hdrRgb[i])&&frame.hdrRgb[i]>=0.0f);
+ free(scratch);free(baseline);
  free(frame.hdrRgb);free(frame.depth);free(frame.normalXyz);
  free(frame.velocityXy);free(frame.materialId);return 0;
 }

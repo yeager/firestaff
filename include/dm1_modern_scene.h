@@ -67,6 +67,13 @@ typedef struct Dm1ModernFrame {
     uint16_t *materialId; /* width * height */
 } Dm1ModernFrame;
 
+typedef struct Dm1ModernPostFx {
+    float bloomStrength;      /* 0..1, local bright-pass diffusion */
+    float bloomThreshold;     /* linear HDR threshold */
+    float motionBlurStrength; /* 0..1, velocity sampling */
+    float contactAoStrength;  /* 0..1, screen-space depth approximation */
+} Dm1ModernPostFx;
+
 void dm1_modern_scene_init(Dm1ModernScene *scene);
 int dm1_modern_scene_set_cell(Dm1ModernScene *scene, int x, int z,
                               int solid, unsigned materialId);
@@ -75,6 +82,8 @@ int dm1_modern_scene_render(const Dm1ModernScene *scene,
                             const Dm1ModernFrame *frame);
 int dm1_modern_tonemap_rgba8(const Dm1ModernFrame *frame,
                              uint8_t *rgba8, int strideBytes, float exposure);
+int dm1_modern_postprocess(Dm1ModernFrame *frame, float *scratchHdrRgb,
+                            const Dm1ModernPostFx *settings);
 
 #ifdef __cplusplus
 }

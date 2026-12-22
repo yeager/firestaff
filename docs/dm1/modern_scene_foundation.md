@@ -14,10 +14,16 @@ GGX direct-light term, approximate environment diffuse and specular terms,
 distance haze, and an ACES-inspired output transform. Missing textures use
 material constants. The first corridor scene needs no private art assets.
 
+An optional CPU postprocess consumes the produced buffers with explicit
+strengths for a local bright-pass bloom, velocity-sampled blur, and a
+depth/normal-based contact occlusion approximation. A caller-owned scratch
+buffer keeps it allocation-free. These are bounded screen-space effects, not
+physically accurate contact shadows or a temporal reconstruction system.
+
 This foundation does not yet include a GPU backend, tangent-space normal
 mapping, geometry for doors/creatures/items, contact shadows, probe or screen
-space reflections, prefiltered environment maps, temporal antialiasing, bloom,
-or motion blur. The velocity buffer supplies camera-motion data for later
+space reflections, prefiltered environment maps, or temporal antialiasing.
+The velocity buffer supplies camera-motion data for later
 postprocessing; moving objects need their own previous transforms. Dynamic
 resolution and quality settings should precede expensive full-scene effects.
 
