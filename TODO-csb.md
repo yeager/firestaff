@@ -3222,3 +3222,11 @@ A second Hatari STE session made two Entrance screenshots two host seconds
 apart. Both have the same SHA-256 as the first capture above, so the
 reference scene is stable over that interval. This does not synchronize
 Firestaff's animation phase or establish pixel parity.
+
+A 2026-12-20 Firestaff binary from the separate `build-check` directory
+accepted the same original STX and reached `csb-entrance-4` in the boot
+probe, but its raw and presented BMP captures were entirely black. This
+binary predates the current source, so it is unsuitable as a parity result.
+A current build on the dedicated host and a matched menu frame are still
+needed. The local PC-9801 archives contain raw tracks or HDM disk images,
+not a directly supplied executable for pcrecomp's 16-bit differential test.
