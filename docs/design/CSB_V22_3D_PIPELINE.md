@@ -29,6 +29,18 @@ validation. The English and Japanese original-media tests check dimensions,
 palette values, color variation and conservative material defaults. F0093
 dynamic color replacements, later wall/floor/door sets and reviewed texture
 UVs remain open. The eight slots are bound in the separate GPU probe below.
+`csb_v22_live_material_build_f31` can now rebuild those atlases from the
+boot profile's already loaded F31 graphics bytes and the active 16 RGB6
+registers retained by M11. It publishes a new immutable material allocation
+only after color and detail atlases both pass. ReDMCSB `DUNVIEW.C` F0093
+changes creature replacement colors 9/10, while dungeon light selects the
+G8151 palette row; the active registers capture both effects. English and
+Japanese original-media tests match the base atlases byte for byte, exercise
+both packed and generic in-memory graphics buffers, and find 72,936 changed
+atlas RGB texels with stable alpha after a valid palette change. This includes
+transparent texels and does not count displayed pixels. This seam is
+not connected to the active M11 renderer yet; actual frame timing and palette
+change cadence still need measurement.
 
 `csb_v22_scene_cell_from_pc34_view_square` maps the PC/I34 view-square IDs
 in ReDMCSB `DEFS.H` MEDIA720 to depth and lateral offsets, including D2L2,

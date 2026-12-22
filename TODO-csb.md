@@ -3585,7 +3585,9 @@ playable presentation connection remain open.
 Original FM Towns floor, ceiling, D1C wall, door-set-0 panel, D1C pit,
 teleporter-field and destroyed-door mask pixels now
 decode to linear albedo and are bound in the probe. Review UVs and the live
-F0093 palette changes; add other active sets. A bounded source-image detail
+F0093 palette changes in the M11 viewport; a read-only material builder now
+accepts the active RGB6 registers and boot-profile graphics bytes, but no
+live frame consumes it. Add other active sets. A bounded source-image detail
 estimate is lit with a direct-light dielectric GGX model in the separate GPU
 probe; its UV orientation and physical interpretation still need review.
 The offscreen probe also has a linear RGBA16F scene target and a separate

@@ -7640,3 +7640,17 @@ isolated scene in both editions. Synthetic GPU destroyed-door poses draw
 468 vertices in both languages; the English closed/destroyed captures differ
 in 11,869 pixels and the hole was inspected. A live destruction event,
 source animation and emulator appearance parity remain open.
+
+## V2.2 F31 live-palette material builder
+
+`csb_v22_live_material_build_f31` consumes the F31 graphics bytes already
+retained by the CSB boot profile and the active 16 RGB6 registers. ReDMCSB
+`DUNVIEW.C` F0093 replaces colors 9/10, and the dungeon light selects the
+G8151 palette row; the caller supplies the resulting live registers. The
+builder publishes a complete color/detail atlas allocation only on success.
+English and Japanese original-media tests match the base atlases byte for
+byte, exercise packed and generic in-memory graphics buffers, reject an
+invalid RGB6 value without replacing the result, and find 72,936 changed
+atlas RGB texels with unchanged alpha under a valid palette change. This
+includes transparent texels and does
+not verify live M11 GPU upload, palette timing or frame-time cost.
