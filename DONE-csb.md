@@ -7145,3 +7145,9 @@ The production Atari F0108/F0109 planners now read those selectors from
 original C558 bytes. The focused CSBWin layout unit and original-STX C558
 CTest cases both pass. This binds the byte-level evidence to the live
 selection logic without adopting the differing PC34 selector values.
+
+A read-only local probe loaded `DUNGEON.DAT` directly from the original
+English ST 2.1 STX through the production loader. Map 0 and map 1 both
+reported zero ordinary and zero random floor ornaments. This bounds what
+that particular campaign can show; the exceptional F0108 front-wall path
+and natural door ornament pixels remain unverified.
