@@ -98,10 +98,12 @@ has an end marker at map 11 `(7,10)`, where the old test expected a DB4 body.
 The earlier arrow, delayed-move, failed-lift and chain assertions were based
 on the invalid save decode and no longer establish original-media behavior.
 Their CTests now explicitly skip at the absent-body gate. The source C080 and
-movement-arrow code remains implemented, but a new original-media encounter
-with an actual pushable DB4, a center-zone viewport click, stamina, movement
-timing and pool/raw chain postconditions is needed. A probe that copied a
-retail mounted DB4 into the saved map in memory rendered its side click zone
+movement-arrow code remains implemented. A separate New Game original-media
+test now verifies one mounted type-22 DB4 at map 11 `(8,10)`, a center-zone
+viewport click, arrow-5 move, stamina decrease and decoded/raw tile-chain
+postconditions after one runtime tick. It uses an in-memory party pose;
+natural campaign access and original-executable timing remain open. A probe
+that copied a retail mounted DB4 into the saved map in memory rendered its side click zone
 only; it did not arm a source push/pull and was not retained as a test.
 Successful source command 4 pull, unchanged retail RNG outcomes, and
 cross-platform behavior remain open.

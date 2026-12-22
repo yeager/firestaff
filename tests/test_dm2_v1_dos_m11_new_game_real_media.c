@@ -74,6 +74,118 @@ static int file_readable(const char *path)
     return 1;
 }
 
+/* Probe an unmodified mounted-dungeon creature from the normal New Game
+ * session. The party pose is local to this process; no campaign route is
+ * implied. A side-zone hit cannot arm SKProject's C080 push/pull path. */
+static int dos_new_game_push_pull_target_check(M11_GameViewState *view,
+                                               uint8_t *framebuffer)
+{
+    DM2_V1_RuntimeViewportClickReceipt hit;
+    DM2_V1_RuntimeCreatureRecordReceipt body;
+    DM2_V1_RuntimeSourceHeroStateReceipt hero_before;
+    DM2_V1_BootProfile *profile;
+    DM2_V1_InterfaceRect arrow_rect;
+    DM2_V1_DungeonData *dungeon;
+    int16_t handle = DM2_V1_RECORD_HANDLE_NULL;
+    const int target_x = 8, target_y = 10;
+    int source_contains = 0, destination_contains = 0;
+    if (!view || !view->dm2BootProfile ||
+        !dm2_v1_runtime_query_creature_at(11, target_x, target_y, &handle) ||
+        handle == DM2_V1_RECORD_HANDLE_NULL ||
+        !dm2_v1_runtime_creature_record_receipt(handle, &body) ||
+        body.creature_type != 22u) {
+        fputs("FAIL: mounted New Game pushable body is absent\n", stderr);
+        return 0;
+    }
+    dm2_v1_runtime_set_position(11, 7, 10, 1);
+    view->dm2State.party_x = 7;
+    view->dm2State.party_y = 10;
+    view->dm2State.party_dir = 1;
+    memset(framebuffer, 0, M11_FB_BYTES);
+    M11_GameView_Draw(view, framebuffer, M11_FB_WIDTH, M11_FB_HEIGHT);
+    if (!view->dm2LastRuntimeFrameAccepted) return 0;
+    profile = (DM2_V1_BootProfile *)view->dm2BootProfile;
+    dungeon = (DM2_V1_DungeonData *)profile->dungeon_data;
+    if (!dungeon ||
+        !dm2_v1_runtime_tile_chain_mirrors_complete(
+            11, 8, 10, handle, &source_contains) || !source_contains ||
+        !dm2_v1_runtime_tile_chain_mirrors_complete(
+            11, 8, 9, handle, &destination_contains) ||
+        destination_contains ||
+        !dm2_v1_runtime_get_source_hero_state(0, &hero_before)) return 0;
+    for (int y = 0; y < M11_FB_HEIGHT; ++y) {
+        for (int x = 0; x < M11_FB_WIDTH; ++x) {
+            if (!dm2_v1_runtime_route_viewport_click(x, y, &hit) ||
+                !hit.accepted || hit.target_kind != 5 ||
+                hit.view_slot != 3 || hit.map_x != target_x ||
+                hit.map_y != target_y || hit.orientation != 0)
+                continue;
+            if (M11_GameView_HandlePointerButton(
+                    view, x, y, DM1_V1_MOUSE_MASK_LEFT_PC34) !=
+                    M11_GAME_INPUT_REDRAW ||
+                !dm2_v1_runtime_push_pull_active()) return 0;
+            {
+                DM2_V1_BootExpandedRectReceipt scene;
+                static const int px[6] = {10, 210, 210, 160, 100, 100};
+                static const int py[6] = {10, 100, 120, 120, 120, 100};
+                if (!dm2_v1_boot_query_expanded_rect_receipt(
+                        (DM2_V1_BootProfile *)view->dm2BootProfile,
+                        7u, &scene) || !scene.valid) return 0;
+                for (int arrow = 0; arrow < 6; ++arrow) {
+                    (void)M11_GameView_HandlePointerMove(
+                        view, scene.rect.x + px[arrow],
+                        scene.rect.y + py[arrow]);
+                    if (arrow != 5) continue;
+                    if (!dm2_v1_runtime_push_pull_has_selected_arrow() ||
+                        dm2_v1_runtime_push_pull_selected_arrow() != 5) return 0;
+                }
+            }
+            if (!dm2_v1_boot_query_blit_rect_for_dimensions(
+                    profile, 45u, 29, 23, &arrow_rect) ||
+                arrow_rect.w <= 0 || arrow_rect.h <= 0 ||
+                M11_GameView_HandlePointerButton(
+                    view, arrow_rect.x + arrow_rect.w / 2,
+                    arrow_rect.y + arrow_rect.h / 2,
+                    DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW)
+                return 0;
+            for (int tick = 0; tick < 64; ++tick) {
+                int16_t source = DM2_V1_RECORD_HANDLE_NULL;
+                int16_t destination = DM2_V1_RECORD_HANDLE_NULL;
+                if (!dm2_v1_runtime_query_creature_at(11, 8, 10, &source) ||
+                    !dm2_v1_runtime_query_creature_at(11, 8, 9, &destination))
+                    return 0;
+                if (source == DM2_V1_RECORD_HANDLE_NULL &&
+                    destination == handle) {
+                    DM2_V1_RuntimeSourceHeroStateReceipt hero_after;
+                    if (dm2_v1_runtime_get_party_x() != 8 ||
+                        dm2_v1_runtime_get_party_y() != 10 ||
+                        !dm2_v1_runtime_tile_chain_mirrors_complete(
+                            11, 8, 10, handle, &source_contains) ||
+                        source_contains ||
+                        !dm2_v1_runtime_tile_chain_mirrors_complete(
+                            11, 8, 9, handle, &destination_contains) ||
+                        !destination_contains ||
+                        !dm2_v1_runtime_get_source_hero_state(0, &hero_after) ||
+                        hero_after.cur_stamina >= hero_before.cur_stamina)
+                        return 0;
+                    printf("PASS: authentic New Game DB4 moved after %d ticks with party, chains and stamina\n", tick);
+                    return 1;
+                }
+                if (source != handle ||
+                    dm2_v1_runtime_get_party_x() != 7 ||
+                    dm2_v1_runtime_get_party_y() != 10) return 0;
+                dm2_v1_runtime_tick();
+            }
+            fputs("FAIL: New Game push/pull did not commit within 64 ticks\n",
+                  stderr);
+            return 0;
+        }
+    }
+    fputs("FAIL: mounted New Game creature has no opaque center-zone hit\n",
+          stderr);
+    return 0;
+}
+
 static int dos_push_pull_two_cell_membership(
     const DM2_V1_DungeonData *dungeon, int map,
     int from_x, int from_y, int to_x, int to_y,
@@ -5398,6 +5510,12 @@ int main(int argc, char **argv)
               stderr);
         M11_GameView_Shutdown(&view);
         return 1;
+    }
+    if (argc == 2 &&
+        strcmp(argv[1], "--new-game-push-pull-target-only") == 0) {
+        int ok = dos_new_game_push_pull_target_check(&view, framebuffer);
+        M11_GameView_Shutdown(&view);
+        return ok ? 0 : 1;
     }
     {
         const int hero_count = dm2_v1_runtime_get_champion_count();

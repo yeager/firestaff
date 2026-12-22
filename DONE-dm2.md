@@ -1799,6 +1799,17 @@ platforms, plus full class-by-class bar coverage, remain open. Source references
 SKProject `SKWINDOS/dm2byf.cpp:716-812`, `dm2byb.cpp:883-898`, and
 `c_rect.cpp:640-682`.
 
+## DOS New Game push/pull body transaction (2026-12-22)
+
+A DOS New Game original-media test mounts an existing DB4 type-22 body at
+map 11 `(8,10)`, changes only the party pose in memory to `(7,10,E)`, and
+finds an opaque center-zone C080 hit. The retail arrow-5 pointer and click
+move the body to `(8,9)` and the party into `(8,10)` after one runtime tick.
+The test checks reduced hero stamina and complete decoded/raw source and
+destination tile-chain mirrors. It passed against the local DOS English ZIP.
+This verifies the tested live transaction, not a natural campaign route,
+original-executable timing, other arrows or full push/pull parity.
+
 ## Historical DOS push/pull fixture (invalidated 2026-12-22)
 
 The corrected DOS SKSAVE0 decoder has an end marker at map 11 `(7,10)`;
@@ -1806,7 +1817,7 @@ there is no DB4 body there. The push/pull assertions below came from the
 earlier invalid save decode and are **not current verification evidence**.
 The related original-media CTests now skip when that body is absent. A new
 fixture must use an authenticated present creature and a center-zone
-viewport click before these paths can be called verified again.
+viewport click before its remaining paths can be called verified again.
 
 An authentic DOS SKSAVE0 fixture with an in-memory party pose exercises the
 retail C080 creature hit and GDAT arrow click. Arrow 1 moves the party and DB4
