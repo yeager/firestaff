@@ -6982,7 +6982,7 @@ and the native original-media regression match the entire 320x200 frame at
 (13,7), SHA-256
 `039797376b0d668becf219501010a980d73be8ba65a2c49afe2ab10ba5bfd0a6`.
 The focused Entrance and Mirror original-media test passed with this checkpoint.
-The next step at (14,7) has an unresolved 18-pixel F1 wall difference.
+The next step at (14,7) has an unresolved 18-pixel F3R1 wall difference.
 
 ## Atari ST CHAOS title zoom sampling
 
