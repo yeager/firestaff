@@ -88,7 +88,8 @@ def masked_regions_sha256(rgb: bytes, *boxes: tuple[int, int, int, int]) -> str:
 
 
 def capture_rgb(executable: Path, media: Path, scratch: Path,
-                frames: int, script: Optional[str], phase: str) -> bytes:
+                frames: int, script: Optional[str], phase: str,
+                expected_party: Optional[str] = None) -> bytes:
     with tempfile.TemporaryDirectory(prefix="csb-atari-entrance-", dir=scratch) as capture:
         # Host window settings change pointer-to-source hit testing. Keep
         # the 3x original raster and windowed mode used by these captures.
@@ -117,6 +118,9 @@ def capture_rgb(executable: Path, media: Path, scratch: Path,
         output = result.stdout + result.stderr
         if result.returncode or f"phase={phase} " not in output:
             raise AssertionError(f"native original-STX Entrance boot failed:\n{output}")
+        if expected_party and f"party={expected_party} " not in output:
+            raise AssertionError(
+                f"native original-STX party != {expected_party}:\n{output}")
         screenshots = glob.glob(os.path.join(capture, "*.bmp"))
         if len(screenshots) != 1:
             raise AssertionError(f"expected one native Entrance BMP, found {len(screenshots)}")
@@ -407,6 +411,17 @@ def main() -> int:
         raise AssertionError(
             f"Atari Cancel west end (11,14) full RGB hash {digest} "
             f"!= Hatari {EXPECTED_CANCEL_SOUTH_WEST_END_SHA256}")
+    # F0366:180 admits a north turn and two steps to (11,12). The
+    # boot-probe state distinguishes this from the same-looking south hall.
+    digest = hashlib.sha256(capture_rgb(
+        executable, media, scratch, 0,
+        southwest + ",up,wait20" * 2 + ",turn-right,wait20" +
+        ",up,wait20" * 3 + ",turn-right,wait20" +
+        ",up,wait20" * 2, "inactive", "11,12,0")).hexdigest()
+    if digest != EXPECTED_CANCEL_EAST_WING_SOUTH_END_SHA256:
+        raise AssertionError(
+            f"Atari Cancel north passage (11,12) full RGB hash {digest} "
+            f"!= Hatari {EXPECTED_CANCEL_EAST_WING_SOUTH_END_SHA256}")
     # F0282 C162 resets the candidate ordinal, so clicking the mirror again
     # must restore the same C040 panel and disabled HUD, with no stale party.
     reopened = capture_rgb(executable, media, scratch, 0,

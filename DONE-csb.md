@@ -7037,6 +7037,17 @@ retains the final full-frame SHA-256
 `4333120cba0ef4821a896b4d82feb2e31e859a3107d5db1c6152811c3d1ddfdf`.
 The northbound route and other interactions remain open.
 
+## Atari post-Cancel north return
+
+ReDMCSB `CLIKMENU.C` F0366:180 admits a north turn and two steps from
+(11,14) to (11,12). The native boot probe reports `party=11,12,0` after
+those commands. Its complete original-STX frame matches the corresponding
+Hatari capture at all 64,000 RGB pixels, SHA-256
+`0bec69affbe4180a693b930e5510bdbee5f8fb9d55237b354436f89f58047e43`.
+This stone raster also occurs on the earlier south passage, so the state
+assertion verifies the native destination. Hatari coordinates were not
+read independently. Later routes and interactions remain open.
+
 ## Atari ST CHAOS title zoom sampling
 
 ReDMCSB `BLTSHRNK.C` F0129's Atari assembly (lines 252-276) starts both

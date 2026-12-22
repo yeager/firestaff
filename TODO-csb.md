@@ -3396,7 +3396,8 @@ third corridor step matches at (10,6), and the route through (13,7)
 matches in the full original STX frame. The next step at (14,7) also matches
 after restoring the Atari G0198 D3 ornament color table. The focused
 original-media route checks both full frames and the south and west passage
-through the blocked south end at (13,14) and west end at (11,14). Compare
+through the blocked south end at (13,14), west end at (11,14), and north
+return to (11,12). Compare
 later dungeon routes,
 other ornaments and mouse hotspots after other actions before claiming
 complete parity.
