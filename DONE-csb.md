@@ -6333,3 +6333,12 @@ placement tests and M11 syntax checks passed on trv2. The opt-in original
 Amiga 3.3 test checked all 24 portraits against the decoded atlas, including
 16,559 opaque and 5,713 transparent pixels. Matched interactive original-frame
 comparison remains open.
+
+## CSB Amiga message boundary spaces
+
+ReDMCSB TEXT.C F0646 (325–363) and F0047 (1745–1775) use the byte
+after a consumed wrap space to select the row. The focused Amiga message
+test failed on the old trailing-space cursor and passed after the fix
+both standalone and with original Amiga 3.3 Graphics.DAT. At x=306,
+"AA " ends at x=318 on the same row. With LF appended, both glyphs
+match the original font on the next row and the cursor resets to zero.

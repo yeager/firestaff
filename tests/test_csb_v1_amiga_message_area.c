@@ -55,6 +55,18 @@ static int check_original_font(const char *path)
         csb_amiga_message_vblank(&area, 1, 0);
         CHECK(!area.scroll_pending);
     }
+    csb_amiga_message_init(&area);
+    csb_amiga_message_move(&area, 51, 0);
+    unsigned waited = 0;
+    CHECK(csb_amiga_message_print(&area, font, 768u, "AA \n", 5, 10, &waited));
+    CHECK(area.row == 1 && area.column == 0 && waited == 0);
+    for (unsigned y = 0; y < 6; ++y)
+        for (unsigned x = 0; x < 5; ++x) {
+            unsigned expected = font[y * 128u + 'A'] & (0x10u >> x) ? 5u : 0u;
+            CHECK(area.screen[y][306 + x] == 0);
+            CHECK(area.screen[7 + y][306 + x] == expected);
+            CHECK(area.screen[7 + y][312 + x] == expected);
+        }
     free(data);
     return 0;
 }
@@ -254,6 +266,16 @@ int main(void)
         CHECK(csb_amiga_message_print(&a, font, sizeof(font), "AA AA", 3, 10, &waited));
         CHECK(waited == 1 && a.row == 1 && a.column == 24);
         CHECK(a.screen[0][300] == 3 && a.screen[7][12] == 3);
+        /* A boundary space can consume the last byte before NUL or LF. */
+        csb_amiga_message_init(&a);
+        csb_amiga_message_move(&a, 51, 0);
+        CHECK(csb_amiga_message_print(&a, font, sizeof(font), "AA ", 3, 10, &waited));
+        CHECK(a.row == 0 && a.column == 318 && waited == 0);
+        csb_amiga_message_init(&a);
+        csb_amiga_message_move(&a, 51, 0);
+        CHECK(csb_amiga_message_print(&a, font, sizeof(font), "AA \n", 3, 10, &waited));
+        CHECK(a.row == 1 && a.column == 0 && waited == 0);
+        CHECK(a.screen[0][306] == 0 && a.screen[7][306] == 3);
         /* F0646 splits an overlong word even without a space. */
         {
             char word[61];

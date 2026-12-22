@@ -3200,3 +3200,9 @@ The focused synthetic tests cover scroll ordering and expiry.
 
 Compare native menu hover and click behavior with matching original
 captures. C696 source-zone boundary checks pass for both languages.
+
+## CSB Amiga message boundary capture
+
+Compare a bottom-row boundary space followed by LF with a matched Amiga
+capture to verify visible scroll timing. The A33 font check covers direct
+drawing from row zero.
