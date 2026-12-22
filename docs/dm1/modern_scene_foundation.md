@@ -37,10 +37,11 @@ physically accurate contact shadows or full temporal reconstruction.
 The live GL host reads its HDR/depth/normal/velocity buffers back and uses
 the CPU postprocess. An optional GL presentation prototype can instead tone
 map and apply a local bright-pass bloom and three-sample velocity blur before
-LDR readback. A separate opt-in GPU temporal resolve reprojects HDR history
-using velocity, depth, normals, and a neighborhood clamp. These prototypes
-are not wired into the live host; the CPU contact-occlusion pass and the
-optional primitive floor shadow are not part of that GL presentation path.
+LDR readback. The optional GPU presentation can also apply the CPU-reference
+four-neighbor depth/normal contact occlusion. A separate opt-in GPU temporal
+resolve reprojects HDR history using velocity, depth, normals, and a
+neighborhood clamp. These prototypes are not wired into the live host; the
+optional primitive floor shadow is not part of that GL presentation path.
 Both paths use bounded
 approximations rather than multiscale bloom, full scene-space ambient
 occlusion, or physically accurate motion integration.
