@@ -88,6 +88,44 @@ static int dos_sleep_wake_pointer_route(M11_GameViewState *view,
     (void)M11_GameView_HandlePointerButtonRelease(
         view, 100, 100, DM1_V1_MOUSE_MASK_LEFT_PC34);
     M11_GameView_Draw(view, framebuffer, M11_FB_WIDTH, M11_FB_HEIGHT);
+    if (!view->dm2LastRuntimeFrameAccepted || view->inventoryPanelActive ||
+        dm2_v1_runtime_is_sleeping()) return 0;
+    {
+        int opened = M11_GameView_HandleInput(
+            view, M12_MENU_INPUT_INVENTORY_TOGGLE);
+        if (opened != M11_GAME_INPUT_REDRAW || !view->inventoryPanelActive) {
+            fprintf(stderr, "second CHARSHEET open: %d active=%d\n",
+                    opened, view->inventoryPanelActive);
+            return 0;
+        }
+    }
+    {
+        int slept = M11_GameView_HandlePointerButton(
+            view, 190, 48, DM1_V1_MOUSE_MASK_LEFT_PC34);
+        if (slept != M11_GAME_INPUT_REDRAW ||
+            !dm2_v1_runtime_is_sleeping()) {
+            fprintf(stderr, "second sleep click: %d sleeping=%d\n",
+                    slept, dm2_v1_runtime_is_sleeping());
+            return 0;
+        }
+    }
+    (void)M11_GameView_HandlePointerButtonRelease(
+        view, 190, 48, DM1_V1_MOUSE_MASK_LEFT_PC34);
+    M11_GameView_Draw(view, framebuffer, M11_FB_WIDTH, M11_FB_HEIGHT);
+    /* DOS sleep-view table row 8 admits a right-button wake on the
+     * whole 320x200 page, including outside the dungeon aperture. */
+    {
+        int woke = M11_GameView_HandlePointerButton(
+            view, 300, 190, DM1_V1_MOUSE_MASK_RIGHT_PC34);
+        if (woke != M11_GAME_INPUT_REDRAW || dm2_v1_runtime_is_sleeping()) {
+            fprintf(stderr, "right wake click: %d sleeping=%d\n",
+                    woke, dm2_v1_runtime_is_sleeping());
+            return 0;
+        }
+    }
+    (void)M11_GameView_HandlePointerButtonRelease(
+        view, 300, 190, DM1_V1_MOUSE_MASK_RIGHT_PC34);
+    M11_GameView_Draw(view, framebuffer, M11_FB_WIDTH, M11_FB_HEIGHT);
     return view->dm2LastRuntimeFrameAccepted &&
            !view->inventoryPanelActive && !dm2_v1_runtime_is_sleeping();
 }

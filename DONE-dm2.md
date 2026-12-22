@@ -88,11 +88,14 @@ transitions and an original-executable matched frame remain open.
 
 The source DOS inventory rectangle `0x8234` now dispatches Sleep, closes
 CHARSHEET and sets the runtime sleeping state. The source sleep-view
-rectangle `0x0007` wakes the party through the same public pointer path.
+rectangle `0x0007` wakes the party on a left viewport click; its full-screen
+right-button row also wakes from outside the viewport. The sleep input owner
+now runs before ordinary status and panel controls.
 SKWINSPX v4 `skuievnt.cpp:900-923` defines the transition and v5
 `uiinput.cpp:459-485` guards Sleep during recruitment. The linked DOS New
 Game original-media test opens CHARSHEET, clicks Sleep, draws an admitted
-sleeping frame, clicks Wake and draws an admitted awake frame. It passes
+sleeping frame, checks left and right Wake clicks, and draws admitted awake
+frames. It passes
 locally. Other option modes and an original-executable same-scene comparison
 remain open in TODO-dm2.md.
 
