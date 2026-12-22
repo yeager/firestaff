@@ -15,7 +15,10 @@ if(TARGET SDL3::SDL3 AND OpenGL_FOUND)
         target_include_directories(test_dm1_modern_gl PRIVATE
             ${CMAKE_CURRENT_SOURCE_DIR}/include)
         target_link_libraries(test_dm1_modern_gl PRIVATE
-            firestaff_dm1_modern_gl SDL3::SDL3 m)
+            firestaff_dm1_modern_gl SDL3::SDL3)
+        if(NOT MSVC)
+            target_link_libraries(test_dm1_modern_gl PRIVATE m)
+        endif()
         add_test(NAME dm1_modern_gl_smoke COMMAND test_dm1_modern_gl)
         set_tests_properties(dm1_modern_gl_smoke PROPERTIES
             LABELS "dm1;modern;gpu" SKIP_RETURN_CODE 77)
