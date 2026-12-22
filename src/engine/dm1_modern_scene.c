@@ -471,6 +471,7 @@ int dm1_modern_temporal_resolve(Dm1ModernFrame *frame,
  for(y=0;y<frame->height;y++)for(x=0;x<frame->width;x++){
   size_t i=(size_t)y*frame->width+x;
   float blend=0.0f;
+  float minimum[3],maximum[3];
   int previousX=(int)floorf(x-frame->velocityXy[i*2]+0.5f);
   int previousY=(int)floorf(y-frame->velocityXy[i*2+1]+0.5f);
   size_t previous=0;
@@ -485,16 +486,18 @@ int dm1_modern_temporal_resolve(Dm1ModernFrame *frame,
    if(normalAgreement>0.85f&&depthDifference<0.1f+frame->depth[i]*0.05f)
     blend=weight;
   }
-  for(c=0;c<3;c++){
-   float minimum=frame->hdrRgb[i*3+c],maximum=minimum,prior;
-   for(ny=y-1;ny<=y+1;ny++)for(nx=x-1;nx<=x+1;nx++){
-    float value;
-    if(nx<0||ny<0||nx>=frame->width||ny>=frame->height)continue;
-    value=frame->hdrRgb[((size_t)ny*frame->width+nx)*3+c];
-    if(value<minimum)minimum=value;
-    if(value>maximum)maximum=value;
+  for(c=0;c<3;c++)minimum[c]=maximum[c]=frame->hdrRgb[i*3+c];
+  for(ny=y>0?y-1:y;ny<frame->height&&ny<=y+1;ny++)
+   for(nx=x>0?x-1:x;nx<frame->width&&nx<=x+1;nx++){
+    size_t neighbor=((size_t)ny*frame->width+nx)*3;
+    for(c=0;c<3;c++){
+     float value=frame->hdrRgb[neighbor+c];
+     if(value<minimum[c])minimum[c]=value;
+     if(value>maximum[c])maximum[c]=value;
+    }
    }
-   prior=blend>0.0f?limit(history->hdrRgb[previous*3+c],minimum,maximum):0.0f;
+  for(c=0;c<3;c++){
+   float prior=blend>0.0f?limit(history->hdrRgb[previous*3+c],minimum[c],maximum[c]):0.0f;
    scratch[i*3+c]=frame->hdrRgb[i*3+c]*(1.0f-blend)+prior*blend;
   }
  }
