@@ -7573,4 +7573,16 @@ all three states, both orientations, winding and missing-metadata rejection.
 Setting state 3 on that authentic source door byte yields the expected mesh
 in both editions, and a synthetic offscreen GPU pose renders the opening.
 The capture was inspected locally. This is not a live door event or bitmap
-animation parity; split moving and destroyed doors remain open.
+animation parity. The split-panel follow-up below addresses moving geometry;
+destroyed doors remain open.
+
+## V2.2 split moving-door geometry
+
+ReDMCSB `DUNVIEW.C` F0111:4307-4336 selects two lateral zones for a
+non-vertical door. The V2.2 mesh now represents states 1-3 as two sliding,
+double-sided panels with separate source-image half UVs. Local tests verify
+the center gap, six-quads door cell, normals and winding in front and side
+orientation. Both English and Japanese original-media closed/vertical door
+regressions pass, and a synthetic split-door GPU pose draws 480 vertices;
+its capture was inspected. The available F31 startup dungeons contain four
+vertical doors and no split door, so split-door visual parity is still open.

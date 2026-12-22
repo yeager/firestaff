@@ -24,6 +24,50 @@ static void add_quad(CSB_V22_SceneMesh *mesh, int square,
     }
 }
 
+static void add_split_panel(CSB_V22_SceneMesh *mesh, int square,
+                            int side_facing, float center_plane,
+                            float first, float second, float u0, float u1)
+{
+    float a[4][3], b[4][3];
+    float n_a[3] = {0, 0, 1};
+    float n_b[3] = {0, 0, -1};
+    int face;
+    if (side_facing) {
+        /* Along z, first is farther from the camera than second. */
+        const float side_a[4][3] = {
+            {center_plane, 0, first}, {center_plane, 0, second},
+            {center_plane, 1, second}, {center_plane, 1, first}
+        };
+        const float side_b[4][3] = {
+            {center_plane, 0, second}, {center_plane, 0, first},
+            {center_plane, 1, first}, {center_plane, 1, second}
+        };
+        memcpy(a, side_a, sizeof(a));
+        memcpy(b, side_b, sizeof(b));
+        n_a[0] = -1; n_a[2] = 0;
+        n_b[0] = 1; n_b[2] = 0;
+    } else {
+        const float front[4][3] = {
+            {first, 0, center_plane}, {second, 0, center_plane},
+            {second, 1, center_plane}, {first, 1, center_plane}
+        };
+        const float back[4][3] = {
+            {second, 0, center_plane}, {first, 0, center_plane},
+            {first, 1, center_plane}, {second, 1, center_plane}
+        };
+        memcpy(a, front, sizeof(a));
+        memcpy(b, back, sizeof(b));
+    }
+    for (face = 0; face < 2; ++face) {
+        CSB_V22_MeshQuad *quad;
+        add_quad(mesh, square, CSB_V22_MESH_DOOR,
+                 face ? n_b : n_a, face ? b : a);
+        quad = &mesh->quads[mesh->quad_count - 1];
+        quad->vertices[0].u = quad->vertices[3].u = u0;
+        quad->vertices[1].u = quad->vertices[2].u = u1;
+    }
+}
+
 int csb_v22_scene_mesh_build(const CSB_V22_SceneSnapshot *snapshot,
                               CSB_V22_SceneMesh *output)
 {
@@ -140,7 +184,8 @@ int csb_v22_scene_mesh_build(const CSB_V22_SceneSnapshot *snapshot,
                    (geometry_type == 4 &&
                     (cell->door_state == 0 || cell->door_state == 4 ||
                      (cell->door_state >= 1 && cell->door_state <= 3 &&
-                      cell->door_vertical == 1)))) {
+                      (cell->door_vertical == 0 ||
+                       cell->door_vertical == 1))))) {
             const float floor[4][3] = {{left, 0, near_z}, {right, 0, near_z},
                                        {right, 0, far_z}, {left, 0, far_z}};
             const float ceiling[4][3] = {{left, 1, far_z}, {right, 1, far_z},
@@ -153,6 +198,33 @@ int csb_v22_scene_mesh_build(const CSB_V22_SceneSnapshot *snapshot,
              * DUNGEON.C F0172:2698-2715 still classifies its square as a
              * door, with traversable floor and ceiling in the 3D view. */
             if (geometry_type == 4 && cell->door_state > 0) {
+                int side_facing = ((cell->raw_square >> 3) & 1) ==
+                    (snapshot->party_direction & 1);
+                if (cell->door_state < 4 && cell->door_vertical == 0) {
+                    /* ReDMCSB DUNVIEW.C F0111:4307-4336 uses two lateral
+                     * zones for split doors. Each half slides by a quarter
+                     * of its span per state in this V2.2 interpretation. */
+                    float shift = (float)(4 - cell->door_state) * 0.125f;
+                    if (side_facing) {
+                        float center_x = (left + right) * 0.5f;
+                        float center_z = (near_z + far_z) * 0.5f;
+                        add_split_panel(&next, square, 1, center_x,
+                                        far_z - shift, center_z - shift,
+                                        0.0f, 0.5f);
+                        add_split_panel(&next, square, 1, center_x,
+                                        center_z + shift, near_z + shift,
+                                        0.5f, 1.0f);
+                    } else {
+                        float center_x = (left + right) * 0.5f;
+                        float center_z = (near_z + far_z) * 0.5f;
+                        add_split_panel(&next, square, 0, center_z,
+                                        left - shift, center_x - shift,
+                                        0.0f, 0.5f);
+                        add_split_panel(&next, square, 0, center_z,
+                                        center_x + shift, right + shift,
+                                        0.5f, 1.0f);
+                    }
+                } else {
                 /* F31 F0111:4307-4336 shifts the vertical door zone by
                  * state. Quarter-height motion is a V2.2 interpretation;
                  * retain the lower bitmap portion when clipping at y=1. */
@@ -161,8 +233,7 @@ int csb_v22_scene_mesh_build(const CSB_V22_SceneSnapshot *snapshot,
                 /* ReDMCSB DUNVIEW.C F0111 draws state 4 as the closed
                  * panel. F0172 classifies the door as side-facing when
                  * the square's orientation bit equals direction parity. */
-                if (((cell->raw_square >> 3) & 1) ==
-                    (snapshot->party_direction & 1)) {
+                if (side_facing) {
                     float center = (left + right) * 0.5f;
                     const float side_a[4][3] = {
                         {center, bottom, far_z}, {center, bottom, near_z},
@@ -198,6 +269,7 @@ int csb_v22_scene_mesh_build(const CSB_V22_SceneSnapshot *snapshot,
                     add_quad(&next, square, CSB_V22_MESH_DOOR, n_back, back);
                     next.quads[next.quad_count - 1].vertices[2].v = top_uv;
                     next.quads[next.quad_count - 1].vertices[3].v = top_uv;
+                }
                 }
             }
         } else if (geometry_type == 3 &&

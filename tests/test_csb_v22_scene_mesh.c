@@ -72,6 +72,7 @@ int main(void)
     before = mesh;
     snapshot.cells[14].door_state = 3;
     snapshot.cells[14].raw_square = (4 << 5) | 8 | 3;
+    snapshot.cells[14].door_vertical = -1;
     assert(!csb_v22_scene_mesh_build(&snapshot, &mesh));
     assert(memcmp(&mesh, &before, sizeof(mesh)) == 0);
     snapshot.cells[14].door_vertical = 1;
@@ -91,6 +92,26 @@ int main(void)
     }
     snapshot.cells[14].raw_square &= ~8;
     assert(csb_v22_scene_mesh_build(&snapshot, &mesh));
+    assert(mesh.quads[30].normal[0] == -1.0f);
+    check_winding(&mesh);
+    snapshot.cells[14].door_vertical = 0;
+    {
+        int state;
+        for (state = 1; state <= 3; ++state) {
+            snapshot.cells[14].door_state = state;
+            snapshot.cells[14].raw_square = (4 << 5) | 8 | state;
+            assert(csb_v22_scene_mesh_build(&snapshot, &mesh));
+            assert(mesh.quad_count == 42);
+            assert(mesh.quads[30].vertices[1].x <
+                   mesh.quads[32].vertices[0].x);
+            assert(mesh.quads[30].vertices[1].u == 0.5f);
+            assert(mesh.quads[32].vertices[0].u == 0.5f);
+            check_winding(&mesh);
+        }
+    }
+    snapshot.cells[14].raw_square &= ~8;
+    assert(csb_v22_scene_mesh_build(&snapshot, &mesh));
+    assert(mesh.quad_count == 42);
     assert(mesh.quads[30].normal[0] == -1.0f);
     check_winding(&mesh);
     snapshot.cells[14].square_type = 6;

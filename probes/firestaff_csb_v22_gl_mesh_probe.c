@@ -202,8 +202,9 @@ int main(int argc, char **argv)
     if (argc < 5 || argc > 6 ||
         (strcmp(argv[4], "entrance") && strcmp(argv[4], "door") &&
          strcmp(argv[4], "pit") && strcmp(argv[4], "invisible-pit") &&
-         strcmp(argv[4], "moving-door"))) {
-        fputs("usage: probe original-DUNGEON.DAT original-GRAPHICS.DAT original-CHTW.EXP entrance|door|moving-door|pit|invisible-pit [capture.ppm]\n",
+         strcmp(argv[4], "moving-door") &&
+         strcmp(argv[4], "split-door"))) {
+        fputs("usage: probe original-DUNGEON.DAT original-GRAPHICS.DAT original-CHTW.EXP entrance|door|moving-door|split-door|pit|invisible-pit [capture.ppm]\n",
               stderr);
         return 2;
     }
@@ -248,6 +249,14 @@ int main(int argc, char **argv)
         snapshot.cells[3].raw_square =
             (snapshot.cells[3].raw_square & ~7) | 3;
         snapshot.cells[3].door_state = 3;
+    }
+    if (!strcmp(argv[4], "split-door")) {
+        /* F31 start maps have only vertical doors. Override the authentic
+         * D1C cell's door metadata for a split geometry diagnostic. */
+        snapshot.cells[3].raw_square =
+            (snapshot.cells[3].raw_square & ~7) | 3;
+        snapshot.cells[3].door_state = 3;
+        snapshot.cells[3].door_vertical = 0;
     }
     if (!csb_v22_scene_mesh_build(&snapshot, &mesh)) {
         fputs("FAIL: source scene is not admitted\n", stderr);

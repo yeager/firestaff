@@ -55,8 +55,12 @@ without a panel, matching ReDMCSB `DUNVIEW.C` F0111:4247-4249. The scene
 snapshot can now read the source DOOR.Vertical bit (ReDMCSB `DEFS.H`:
 1123-1135) through a caller-owned adapter. The authentic F31 D1C door at
 (7,15) is vertical in both editions. Its states 1-3 lift a clipped panel in
-quarter-height V2.2 modelling steps. Split moving doors and destroyed state
-5 remain rejected; source F0111's zone placement and torn-door mask still
+quarter-height V2.2 modelling steps. Source-split moving doors now emit two
+panels, each displaced by a quarter of its half-span per state. Front and
+side orientations are covered locally. Both F31 startup dungeons have four
+vertical doors and no split door, so the split GPU pose overrides the
+authentic door metadata and cannot establish original visual parity.
+Destroyed state 5 remains rejected; source F0111's zone placement and mask still
 need modelling. The tested
 original D1C door at (7,15) builds in isolation from its source byte, but
 the complete original view now produces 78 quads, including a front-facing
