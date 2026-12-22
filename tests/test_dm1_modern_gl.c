@@ -73,6 +73,32 @@ int main(void){
   free(reference.hdrRgb);free(reference.depth);free(reference.normalXyz);
   free(reference.velocityXy);free(reference.materialId);
  }
+ {
+  Dm1ModernFrame reference={0};
+  size_t center=(H/2)*W+W/2;
+  reference.width=W;reference.height=H;
+  reference.hdrRgb=calloc(N*3,sizeof(float));reference.depth=calloc(N,sizeof(float));
+  reference.normalXyz=calloc(N*3,sizeof(float));
+  reference.velocityXy=calloc(N*2,sizeof(float));
+  reference.materialId=calloc(N,sizeof(uint16_t));
+  assert(reference.hdrRgb&&reference.depth&&reference.normalXyz&&
+         reference.velocityXy&&reference.materialId);
+  assert(dm1_modern_scene_set_cell(&scene,1,3,1,0));
+  assert(dm1_modern_scene_set_cell(&scene,2,3,1,0));
+  camera.x=1.5f;camera.z=3.5f;
+  assert(dm1_modern_scene_render(&scene,&camera,&reference));
+  assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
+  assert(fabsf(reference.depth[center]-0.5f)<0.01f);
+  assert(fabsf(reference.depth[center]-frame.depth[center])<0.01f);
+  assert(fabsf(reference.hdrRgb[center*3]-frame.hdrRgb[center*3])<0.01f);
+  assert(reference.normalXyz[center*3]<-0.8f&&frame.normalXyz[center*3]<-0.8f);
+  assert(dm1_modern_scene_set_cell(&scene,1,3,0,0));
+  assert(dm1_modern_scene_set_cell(&scene,2,3,0,0));
+  camera.x=5.5f;camera.z=5.5f;
+  assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
+  free(reference.hdrRgb);free(reference.depth);free(reference.normalXyz);
+  free(reference.velocityXy);free(reference.materialId);
+ }
  for(i=0;i<N;i++){
   assert(isfinite(frame.hdrRgb[i*3])&&isfinite(frame.depth[i]));
   sawWall|=frame.materialId[i]==0&&frame.depth[i]<30.0f;

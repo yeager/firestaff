@@ -125,6 +125,13 @@ CPU reference. A same-scene 448 × 272 corridor check found zero material-ID
 mismatches across 121,856 pixels and negligible depth error. This verifies
 geometry/projection agreement for that bounded scene; lighting and full DM1
 art parity still require separate comparison.
+An adjacent-solid near-wall case exposed a mesh culling mismatch: the CPU
+marcher skips the camera's starting cell and hits the next solid boundary,
+while the GL mesh had omitted faces between solid cells. GL now submits every
+bounded solid-cell face but skips the camera's own solid cell. At camera
+(1.5, 3.5) facing east with both the party cell and east neighbor solid,
+CPU and GL center depth both read 0.5 tile and the same inward-facing normal;
+the 448 × 272 reference has zero material-ID mismatches and HDR MAE 0.0015.
 The CPU and GPU shaders now use the same tangent basis for normal maps. On the
 same 448 × 272 scene with identical materials, environment, and directional
 light, linear HDR RGB mean absolute error across 365,568 channel samples fell

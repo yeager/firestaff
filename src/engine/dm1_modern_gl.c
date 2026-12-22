@@ -503,11 +503,6 @@ static int quad(VertexList *list,GlVertex a,GlVertex b,GlVertex c,GlVertex d){
  return 1;
 }
 
-static int exposed(const Dm1ModernScene *scene,int x,int z){
- return x<0||z<0||x>=DM1_MODERN_GRID_SIZE||z>=DM1_MODERN_GRID_SIZE||
-        !scene->solid[z][x];
-}
-
 /* A radial depth map is sufficient for the full-height static wall/door cells. */
 static float radial_occluder(const Dm1ModernScene *scene,float px,float pz,
                              float dx,float dz,float radius){
@@ -546,7 +541,8 @@ static void upload_point_shadow(GlState *state,const Dm1ModernScene *scene){
  g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
 }
 
-static int build_vertices(const Dm1ModernScene *scene,VertexList *list){
+static int build_vertices(const Dm1ModernScene *scene,
+                          const Dm1ModernCamera *camera,VertexList *list){
  int x,z;
 #define V(id,x,y,z,nx,ny,nz) vertex(scene,id,x,y,z,nx,ny,nz)
  for(z=0;z<DM1_MODERN_GRID_SIZE;z++)for(x=0;x<DM1_MODERN_GRID_SIZE;x++){
@@ -555,16 +551,19 @@ static int build_vertices(const Dm1ModernScene *scene,VertexList *list){
   float bottom=-0.5f,top=0.5f;
   if(id>=DM1_MODERN_MATERIAL_CAPACITY)id=0;
   if(scene->solid[z][x]){
-   if(exposed(scene,x-1,z)&&!quad(list,V(id,left,bottom,front,-1,0,0),
+   /* The CPU marcher starts at the next cell boundary even when the party
+    * stands in a solid source cell. Do not shade that cell's exit face. */
+   if(x==(int)floorf(camera->x)&&z==(int)floorf(camera->z))continue;
+   if(!quad(list,V(id,left,bottom,front,-1,0,0),
       V(id,left,bottom,back,-1,0,0),V(id,left,top,back,-1,0,0),
       V(id,left,top,front,-1,0,0)))return 0;
-   if(exposed(scene,x+1,z)&&!quad(list,V(id,right,bottom,back,1,0,0),
+   if(!quad(list,V(id,right,bottom,back,1,0,0),
       V(id,right,bottom,front,1,0,0),V(id,right,top,front,1,0,0),
       V(id,right,top,back,1,0,0)))return 0;
-   if(exposed(scene,x,z-1)&&!quad(list,V(id,right,bottom,front,0,0,-1),
+   if(!quad(list,V(id,right,bottom,front,0,0,-1),
       V(id,left,bottom,front,0,0,-1),V(id,left,top,front,0,0,-1),
       V(id,right,top,front,0,0,-1)))return 0;
-   if(exposed(scene,x,z+1)&&!quad(list,V(id,left,bottom,back,0,0,1),
+   if(!quad(list,V(id,left,bottom,back,0,0,1),
       V(id,right,bottom,back,0,0,1),V(id,right,top,back,0,0,1),
       V(id,left,top,back,0,0,1)))return 0;
   }else{
@@ -665,7 +664,7 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
  list.capacity=65536;
  list.data=(GlVertex *)malloc((size_t)list.capacity*sizeof(GlVertex));
  if(!list.data)return 0;
- if(!build_vertices(scene,&list))goto finish;
+ if(!build_vertices(scene,camera,&list))goto finish;
  if(scene->pointLightRadius>0.0f&&scene->pointLightIntensity>0.0f)
   upload_point_shadow(state,scene);
  clearColor[0]=scene->environmentColor[0];clearColor[1]=scene->environmentColor[1];
