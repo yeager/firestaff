@@ -43,8 +43,9 @@ movement inputs reach the native stair and map9 `(12,0,S)`, T34615,
 HP9/19/13, with all three champions alive and the chest and Gem uniquely
 owned. This north landing is a side branch: the original corridor ends at
 `(12,3)` with a wall at `(12,4)`, and no live or terrain route reaches a
-map10 stair or floor food from the landing. Verify the reciprocal return to
-map8, then find a source-paid alternate stair or puzzle route toward map10.
+map10 stair or floor food from the landing. Public reciprocal stair input
+returns to map8 `(10,4,N)`, T34617, HP9/19/13, with chest and Gem uniquely
+owned. Find a source-paid alternate stair or puzzle route toward map10.
 The focused replay uses 160 native REST ticks and finite original-flask Vi;
 no state refill or pose write is involved. Assisted route topology does not
 establish this normal-resource continuation beyond the north branch.

@@ -10352,3 +10352,15 @@ input hands the party to map9 `(12,0,S)` at T34615, HP9/19/13, with all
 three original champions alive, one chest owner, one Green Gem owner, and
 22 original live groups on arrival. Later map9 puzzles and combat remain
 outside this focused normal-resource proof.
+
+## Normal PC34 reciprocal map8 return (2026-12-21)
+
+A focused continuous original-media replay with
+`FIRESTAFF_TEST_DM1_NORMAL_RESOURCES=1` and
+`FIRESTAFF_TEST_DM1_NORMAL_MAP9_RETURN_ONLY=1` exits 0. From the verified
+north map9 arrival `(12,0,S)`, public input faces north, waits for the
+native movement gate, and steps through the reciprocal stair to map8
+`(10,4,N)`, T34617, HP9/19/13. All three original champions remain alive;
+the chest and Green Gem each retain exactly one owner. The original upper
+plate approach is reachable from this returned pose. Alternate stair access
+and map10 remain outside this focused normal-resource proof.
