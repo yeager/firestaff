@@ -7561,3 +7561,16 @@ on invalid material or geometry input. The separate GPU probe consumes this
 packet; English and Japanese original-media entrance, door and synthetic pit
 runs still pass with 360, 468, 498 and 456 vertices respectively. No live
 M11 context or playable V2.2 view uses the packet yet.
+
+## V2.2 source-vertical moving door
+
+The scene snapshot can now read DOOR.Vertical from the original dungeon's
+door thing (ReDMCSB `DEFS.H`:1123-1135). Both English and Japanese F31
+original-media tests find the closed D1C door at map 0 (7,15) with its
+vertical bit set. Source states 1-3 now emit a lifted, clipped panel with
+quarter-height V2.2 model steps and trimmed texture UVs; local tests cover
+all three states, both orientations, winding and missing-metadata rejection.
+Setting state 3 on that authentic source door byte yields the expected mesh
+in both editions, and a synthetic offscreen GPU pose renders the opening.
+The capture was inspected locally. This is not a live door event or bitmap
+animation parity; split moving and destroyed doors remain open.

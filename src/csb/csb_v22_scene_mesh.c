@@ -138,7 +138,9 @@ int csb_v22_scene_mesh_build(const CSB_V22_SceneSnapshot *snapshot,
             }
         } else if (geometry_type == 1 ||
                    (geometry_type == 4 &&
-                    (cell->door_state == 0 || cell->door_state == 4))) {
+                    (cell->door_state == 0 || cell->door_state == 4 ||
+                     (cell->door_state >= 1 && cell->door_state <= 3 &&
+                      cell->door_vertical == 1)))) {
             const float floor[4][3] = {{left, 0, near_z}, {right, 0, near_z},
                                        {right, 0, far_z}, {left, 0, far_z}};
             const float ceiling[4][3] = {{left, 1, far_z}, {right, 1, far_z},
@@ -150,7 +152,12 @@ int csb_v22_scene_mesh_build(const CSB_V22_SceneSnapshot *snapshot,
             /* ReDMCSB DUNVIEW.C F0111:4247-4249 skips state 0 entirely;
              * DUNGEON.C F0172:2698-2715 still classifies its square as a
              * door, with traversable floor and ceiling in the 3D view. */
-            if (geometry_type == 4 && cell->door_state == 4) {
+            if (geometry_type == 4 && cell->door_state > 0) {
+                /* F31 F0111:4307-4336 shifts the vertical door zone by
+                 * state. Quarter-height motion is a V2.2 interpretation;
+                 * retain the lower bitmap portion when clipping at y=1. */
+                float bottom = (float)(4 - cell->door_state) * 0.25f;
+                float top_uv = 1.0f - bottom;
                 /* ReDMCSB DUNVIEW.C F0111 draws state 4 as the closed
                  * panel. F0172 classifies the door as side-facing when
                  * the square's orientation bit equals direction parity. */
@@ -158,31 +165,39 @@ int csb_v22_scene_mesh_build(const CSB_V22_SceneSnapshot *snapshot,
                     (snapshot->party_direction & 1)) {
                     float center = (left + right) * 0.5f;
                     const float side_a[4][3] = {
-                        {center, 0, far_z}, {center, 0, near_z},
+                        {center, bottom, far_z}, {center, bottom, near_z},
                         {center, 1, near_z}, {center, 1, far_z}
                     };
                     const float side_b[4][3] = {
-                        {center, 0, near_z}, {center, 0, far_z},
+                        {center, bottom, near_z}, {center, bottom, far_z},
                         {center, 1, far_z}, {center, 1, near_z}
                     };
                     const float n_a[3] = {-1, 0, 0};
                     const float n_b[3] = {1, 0, 0};
                     add_quad(&next, square, CSB_V22_MESH_DOOR, n_a, side_a);
+                    next.quads[next.quad_count - 1].vertices[2].v = top_uv;
+                    next.quads[next.quad_count - 1].vertices[3].v = top_uv;
                     add_quad(&next, square, CSB_V22_MESH_DOOR, n_b, side_b);
+                    next.quads[next.quad_count - 1].vertices[2].v = top_uv;
+                    next.quads[next.quad_count - 1].vertices[3].v = top_uv;
                 } else {
                     float center = (near_z + far_z) * 0.5f;
                     const float front[4][3] = {
-                        {left, 0, center}, {right, 0, center},
+                        {left, bottom, center}, {right, bottom, center},
                         {right, 1, center}, {left, 1, center}
                     };
                     const float back[4][3] = {
-                        {right, 0, center}, {left, 0, center},
+                        {right, bottom, center}, {left, bottom, center},
                         {left, 1, center}, {right, 1, center}
                     };
                     const float n_front[3] = {0, 0, 1};
                     const float n_back[3] = {0, 0, -1};
                     add_quad(&next, square, CSB_V22_MESH_DOOR, n_front, front);
+                    next.quads[next.quad_count - 1].vertices[2].v = top_uv;
+                    next.quads[next.quad_count - 1].vertices[3].v = top_uv;
                     add_quad(&next, square, CSB_V22_MESH_DOOR, n_back, back);
+                    next.quads[next.quad_count - 1].vertices[2].v = top_uv;
+                    next.quads[next.quad_count - 1].vertices[3].v = top_uv;
                 }
             }
         } else if (geometry_type == 3 &&

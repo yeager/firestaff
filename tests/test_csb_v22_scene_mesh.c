@@ -71,9 +71,28 @@ int main(void)
     check_winding(&mesh);
     before = mesh;
     snapshot.cells[14].door_state = 3;
-    snapshot.cells[14].raw_square = (4 << 5) | 3;
+    snapshot.cells[14].raw_square = (4 << 5) | 8 | 3;
     assert(!csb_v22_scene_mesh_build(&snapshot, &mesh));
     assert(memcmp(&mesh, &before, sizeof(mesh)) == 0);
+    snapshot.cells[14].door_vertical = 1;
+    {
+        int state;
+        for (state = 1; state <= 3; ++state) {
+            snapshot.cells[14].door_state = state;
+            snapshot.cells[14].raw_square = (4 << 5) | 8 | state;
+            assert(csb_v22_scene_mesh_build(&snapshot, &mesh));
+            assert(mesh.quad_count == 40);
+            assert(mesh.quads[30].vertices[0].y ==
+                   (float)(4 - state) * 0.25f);
+            assert(mesh.quads[30].vertices[2].v ==
+                   (float)state * 0.25f);
+            check_winding(&mesh);
+        }
+    }
+    snapshot.cells[14].raw_square &= ~8;
+    assert(csb_v22_scene_mesh_build(&snapshot, &mesh));
+    assert(mesh.quads[30].normal[0] == -1.0f);
+    check_winding(&mesh);
     snapshot.cells[14].square_type = 6;
     snapshot.cells[14].raw_square = 6 << 5;
     snapshot.cells[14].door_state = -1;

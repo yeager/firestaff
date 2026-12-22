@@ -51,9 +51,13 @@ square byte and local coordinate before emitting geometry. Both original
 FM Towns start views produce 60 quads from 11 walls and eight corridors.
 Closed door state 4 now emits a two-sided panel, oriented by the source
 square's door-direction bit. Open state 0 emits traversable floor and ceiling
-without a panel, matching ReDMCSB `DUNVIEW.C` F0111:4247-4249. States 1-3
-and destroyed state 5 remain rejected because the F31 drawing path also
-depends on the door thing's vertical/split type and zone placement. The tested
+without a panel, matching ReDMCSB `DUNVIEW.C` F0111:4247-4249. The scene
+snapshot can now read the source DOOR.Vertical bit (ReDMCSB `DEFS.H`:
+1123-1135) through a caller-owned adapter. The authentic F31 D1C door at
+(7,15) is vertical in both editions. Its states 1-3 lift a clipped panel in
+quarter-height V2.2 modelling steps. Split moving doors and destroyed state
+5 remain rejected; source F0111's zone placement and torn-door mask still
+need modelling. The tested
 original D1C door at (7,15) builds in isolation from its source byte, but
 the complete original view now produces 78 quads, including a front-facing
 down stair. ReDMCSB `DUNGEON.C` F0172 maps type-6 fake walls to wall geometry
@@ -63,6 +67,10 @@ path below, but not the game's active viewport, lights or collision/hit zones.
 The original-media test clears only the three state bits of that authentic
 closed-door byte to exercise state 0; it does not claim to observe a live
 opening event.
+The focused original-media test also sets state 3 on that authentic vertical
+door byte and checks the lower panel edge at y=0.25. It does not claim that
+the original game produced a live moving-door frame. A synthetic GPU probe
+renders this lifted state in both languages; its capture was inspected.
 Closed pits use corridor floor and ceiling, following ReDMCSB `DUNGEON.C`
 F0172:2628-2646. Open visible pits emit a ceiling, four floor-rim pieces and
 four inward shaft walls; the rim width and shaft depth are V2.2 modelling
@@ -146,6 +154,7 @@ The probe builds without touching game files or extracting media to disk:
 cc -std=c11 -O2 -ffunction-sections -fdata-sections -Iinclude \
   -Wl,--gc-sections probes/firestaff_csb_v22_gl_mesh_probe.c \
   src/csb/csb_v22_draw_packet.c \
+  src/csb/csb_v22_door_source.c \
   src/csb/csb_v22_scene_cell.c src/csb/csb_v22_scene_snapshot.c \
   src/csb/csb_v22_scene_mesh.c src/csb/csb_v22_fmtowns_atlas.c \
   src/csb/csb_v22_fmtowns_material.c \

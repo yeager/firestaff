@@ -2,10 +2,10 @@
 
 #include <string.h>
 
-int csb_v22_scene_snapshot_build(CSB_V22_ReadSquare read_square,
-                                  void *context, int level, int party_x,
-                                  int party_y, int party_direction,
-                                  CSB_V22_SceneSnapshot *output)
+int csb_v22_scene_snapshot_build_with_doors(
+    CSB_V22_ReadSquare read_square, CSB_V22_ReadDoorVertical read_vertical,
+    void *context, int level, int party_x, int party_y, int party_direction,
+    CSB_V22_SceneSnapshot *output)
 {
     CSB_V22_SceneSnapshot next;
     int square;
@@ -35,7 +35,20 @@ int csb_v22_scene_snapshot_build(CSB_V22_ReadSquare read_square,
         cell->square_type = cell->raw_square >> 5;
         cell->door_state = cell->square_type == 4
             ? (cell->raw_square & 7) : -1;
+        cell->door_vertical = cell->square_type == 4 && read_vertical
+            ? read_vertical(context, level, cell->map_x, cell->map_y) : -1;
+        if (cell->door_vertical < -1 || cell->door_vertical > 1) return 0;
     }
     *output = next;
     return 1;
+}
+
+int csb_v22_scene_snapshot_build(CSB_V22_ReadSquare read_square,
+                                  void *context, int level, int party_x,
+                                  int party_y, int party_direction,
+                                  CSB_V22_SceneSnapshot *output)
+{
+    return csb_v22_scene_snapshot_build_with_doors(
+        read_square, NULL, context, level, party_x, party_y,
+        party_direction, output);
 }

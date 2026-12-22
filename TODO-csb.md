@@ -3553,8 +3553,9 @@ are implemented, including direction-relative map addresses. A read-only
 19-cell source snapshot now records square type and door state; it is not
 connected to the playable renderer. A wall/corridor quad mesh is available
 for source-only views; fully closed source doors have two-sided panels and
-open state-0 doors have no panel. Moving states 1-3 and destroyed state 5
-still need door-thing type and source zone placement.
+open state-0 doors have no panel. Moving states 1-3 now have clipped geometry
+for source-vertical doors. Moving split doors and
+destroyed state 5 still need source zone placement and masks.
 Visible pit shaft and invisible-pit floor geometry are in the source-scene
 mesh, but neither F31 startup dungeon nor the authenticated Japanese F31
 save corpus contains a pit square. The source-selected D1C visible and

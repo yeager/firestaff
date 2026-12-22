@@ -11,6 +11,7 @@
 #include "csb_v22_fmtowns_material.h"
 #include "csb_v22_fmtowns_atlas.h"
 #include "csb_v22_draw_packet.h"
+#include "csb_v22_door_source.h"
 
 #include <math.h>
 #include <stdint.h>
@@ -200,8 +201,9 @@ int main(int argc, char **argv)
 
     if (argc < 5 || argc > 6 ||
         (strcmp(argv[4], "entrance") && strcmp(argv[4], "door") &&
-         strcmp(argv[4], "pit") && strcmp(argv[4], "invisible-pit"))) {
-        fputs("usage: probe original-DUNGEON.DAT original-GRAPHICS.DAT original-CHTW.EXP entrance|door|pit|invisible-pit [capture.ppm]\n",
+         strcmp(argv[4], "pit") && strcmp(argv[4], "invisible-pit") &&
+         strcmp(argv[4], "moving-door"))) {
+        fputs("usage: probe original-DUNGEON.DAT original-GRAPHICS.DAT original-CHTW.EXP entrance|door|moving-door|pit|invisible-pit [capture.ppm]\n",
               stderr);
         return 2;
     }
@@ -224,8 +226,9 @@ int main(int argc, char **argv)
     party_x = strcmp(argv[4], "entrance") ? 8 : 9;
     party_y = strcmp(argv[4], "entrance") ? 15 : 0;
     direction = strcmp(argv[4], "entrance") ? 3 : 2;
-    if (!csb_v22_scene_snapshot_build(read_source_square, &dungeon, level,
-                                       party_x, party_y, direction, &snapshot)) {
+    if (!csb_v22_scene_snapshot_build_with_doors(
+            read_source_square, csb_v22_door_vertical_from_dungeon,
+            &dungeon, level, party_x, party_y, direction, &snapshot)) {
         fputs("FAIL: source scene is not admitted\n", stderr);
         csb_v1_dungeon_free(&dungeon);
         return 1;
@@ -238,6 +241,13 @@ int main(int argc, char **argv)
             (!strcmp(argv[4], "invisible-pit") ? 4 : 0);
         snapshot.cells[3].square_type = 2;
         snapshot.cells[3].door_state = -1;
+    }
+    if (!strcmp(argv[4], "moving-door")) {
+        /* Source door thing is vertical in both F31 editions. Only the
+         * state bits change; no live door event is claimed here. */
+        snapshot.cells[3].raw_square =
+            (snapshot.cells[3].raw_square & ~7) | 3;
+        snapshot.cells[3].door_state = 3;
     }
     if (!csb_v22_scene_mesh_build(&snapshot, &mesh)) {
         fputs("FAIL: source scene is not admitted\n", stderr);

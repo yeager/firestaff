@@ -4,6 +4,7 @@
 #include "csb_v22_scene_cell.h"
 #include "csb_v22_scene_snapshot.h"
 #include "csb_v22_scene_mesh.h"
+#include "csb_v22_door_source.h"
 
 #include <stdint.h>
 #include <stddef.h>
@@ -123,12 +124,15 @@ int main(void)
                     int adjacent = csb_v1_dungeon_get_raw_square(
                         &dungeon, level, ax, ay);
                     if (adjacent < 0 || (adjacent >> 5) != 1) continue;
-                    if (!csb_v22_scene_snapshot_build(read_source_square,
+                    if (!csb_v22_scene_snapshot_build_with_doors(
+                            read_source_square,
+                            csb_v22_door_vertical_from_dungeon,
                             &dungeon, level, ax, ay, facing, &snapshot) ||
                         snapshot.cells[3].map_x != door_x ||
                         snapshot.cells[3].map_y != door_y ||
                         snapshot.cells[3].square_type != 4 ||
-                        snapshot.cells[3].door_state != (raw & 7)) {
+                        snapshot.cells[3].door_state != (raw & 7) ||
+                        snapshot.cells[3].door_vertical < 0) {
                         fputs("FAIL: original D1C door snapshot\n", stderr);
                         csb_v1_dungeon_free(&dungeon);
                         return 1;
@@ -229,9 +233,23 @@ int main(void)
                             csb_v1_dungeon_free(&dungeon);
                             return 1;
                         }
+                        isolated.cells[3].raw_square =
+                            (isolated.cells[3].raw_square & ~7) | 3;
+                        isolated.cells[3].door_state = 3;
+                        if (isolated.cells[3].door_vertical != 1 ||
+                            !csb_v22_scene_mesh_build(&isolated, &mesh) ||
+                            mesh.quad_count != 40 ||
+                            mesh.quads[8].surface != CSB_V22_MESH_DOOR ||
+                            mesh.quads[8].vertices[0].y != 0.25f) {
+                            fputs("FAIL: moving original vertical door cell mesh\n",
+                                  stderr);
+                            csb_v1_dungeon_free(&dungeon);
+                            return 1;
+                        }
                     }
-                    printf("original D1C door: level=%d pos=%d,%d state=%d\n",
-                           level, door_x, door_y, raw & 7);
+                    printf("original D1C door: level=%d pos=%d,%d state=%d vertical=%d\n",
+                           level, door_x, door_y, raw & 7,
+                           snapshot.cells[3].door_vertical);
                     found_door = 1;
                     break;
                 }

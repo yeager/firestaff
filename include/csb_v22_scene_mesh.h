@@ -36,7 +36,7 @@ typedef struct CSB_V22_SceneMesh {
 
 /* ReDMCSB DEFS.H wall/corridor, type-6 fake wall topology, open/closed
  * doors, visible/invisible pits and front-facing up/down stairs. Fail closed
- * for side stairs, moving/destroyed doors and teleporters. */
+ * for side stairs, split moving/destroyed doors and teleporters. */
 int csb_v22_scene_mesh_build(const CSB_V22_SceneSnapshot *snapshot,
                               CSB_V22_SceneMesh *output);
 
