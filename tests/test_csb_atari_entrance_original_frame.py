@@ -13,7 +13,9 @@ from typing import Optional
 
 
 EXPECTED_CLOSED_SHA256 = "ebf5781f7bd589f189b4931813fee31230961db7ded6f4e7428fe4845a9a7d6d"
+EXPECTED_OPEN_STEP_1_SHA256 = "6350a646f3863ab3fd7b9fa55adcbb9e3283b7f0f0626e8627a89f10bc6a72d3"
 EXPECTED_OPEN_STEP_13_SHA256 = "f65609de9312998fc629291e9a6ac9ad4cb0e4476fd4295a47cff061eacf4302"
+EXPECTED_OPEN_STEP_31_SHA256 = "d17146d17bceb17f5f0edb71c7c0f8e73e6688d0f17ad216b5522e69a1f430c6"
 
 
 def capture_digest(executable: Path, media: Path, scratch: Path,
@@ -87,15 +89,19 @@ def main() -> int:
     scratch.mkdir(parents=True, exist_ok=True)
     cases = (
         (180, None, "csb-entrance-4", True, EXPECTED_CLOSED_SHA256),
+        (0, "wait180,click:813:156,wait20", "csb-entrance-opening-1",
+         False, EXPECTED_OPEN_STEP_1_SHA256),
         (0, "wait180,click:813:156,wait32", "csb-entrance-opening-13",
          False, EXPECTED_OPEN_STEP_13_SHA256),
+        (0, "wait180,click:813:156,wait50", "csb-entrance-opening-31",
+         False, EXPECTED_OPEN_STEP_31_SHA256),
     )
     for frames, script, phase, exclude_pointer, expected in cases:
         digest = capture_digest(executable, media, scratch, frames, script,
                                 phase, exclude_pointer)
         if digest != expected:
             raise AssertionError(f"{phase} RGB hash {digest} != Hatari {expected}")
-    print("Atari Entrance: closed 63,840 and opening-step-13 64,000 Hatari RGB pixels match")
+    print("Atari Entrance: closed 63,840 and opening steps 1, 13, 31 at 64,000 Hatari RGB pixels match")
     return 0
 
 

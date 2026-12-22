@@ -6396,7 +6396,14 @@ same step in Hatari at all 64,000 pixels, including the exposed F0797 viewport;
 both images have SHA-256
 `f65609de9312998fc629291e9a6ac9ad4cb0e4476fd4295a47cff061eacf4302`.
 The focused original-media regression now checks this opening step alongside
-the closed frame. Other steps and source timing remain open.
+the closed frame. The same transient native presenter was captured at each
+opening step 1–31. Across the 50 normal-speed Hatari screenshots, 42 images
+matched a native step at all 64,000 RGB pixels, including steps 1, 13 and 31.
+Four captures during the moving doors differed from their nearest native
+step by 39–289 pixels and had scanline seams; the first four screenshots
+preceded a stable moving-door step. The regression now checks the first,
+middle and final moving steps. Timing and the intermediate scanline writes
+remain open.
 
 A focused current-source decoder check read C002, C003 and C004 directly
 from the original STX's GRAPHICS.DAT. Their decoded dimensions were

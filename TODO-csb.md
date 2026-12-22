@@ -3306,7 +3306,11 @@ decode check pass locally. A transient native executable linked the current
 build archives. Its original-STX boot probe produced a closed Entrance frame
 matching Hatari at all 63,840 pixels outside the pointer box. The new
 original-media regression passes on that executable and fails on the older
-unfixed executable. A second boot probe captures opening step 13 from the
-changed native renderer and matches all 64,000 Hatari RGB pixels, including
-the revealed F0797 viewport. A complete current-source build, other opening
-steps, pointer raster, fade cadence and first live dungeon frame remain open.
+unfixed executable. Boot probes for opening steps 1, 13 and 31 from the
+changed native renderer match all 64,000 Hatari RGB pixels at each step,
+including the revealed F0797 viewport. In a read-only comparison across the
+normal-speed Hatari sequence, 42 of 50 frames matched a native opening step
+at all 64,000 pixels. Four intermediate screenshots had 39–289 mismatched
+pixels and scanline seams; four early screenshots preceded a stable moving
+step. A complete current-source build, scanline transition behavior, pointer
+raster, fade cadence and first live dungeon frame remain open.
