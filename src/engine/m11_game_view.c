@@ -39952,6 +39952,9 @@ static void m11_apply_dm1_presentation_mode_resolution(
     const M11_GameLaunchSpec* spec,
     const char* phase) {
     DM1_V2_BootStartupReceipt_PC34 receipt;
+    if (state && spec && spec->gameId && strcmp(spec->gameId, "dm1") == 0)
+        memset(&state->dm1ModernRealArtGate, 0,
+               sizeof(state->dm1ModernRealArtGate));
     if (!state || !spec || !spec->gameId ||
         strcmp(spec->gameId, "dm1") != 0 ||
         !dm1_v2_boot_startup_prepare_pc34(spec->gameId,
@@ -39960,6 +39963,7 @@ static void m11_apply_dm1_presentation_mode_resolution(
                                           &receipt)) {
         return;
     }
+    state->dm1ModernRealArtGate = receipt.v22_real_art_runtime_gate;
     if (spec->debugStartup) {
         const DM1_V22_RealArtRuntimeGate_PC34* gate =
             &receipt.v22_real_art_runtime_gate;

@@ -7,6 +7,7 @@
 #include "dm1_pc34_c73_c74_native_timeline.h"
 
 #include "dm1_v1_champion_needs_pc34_compat.h"
+#include "dm1_v22_real_art_runtime_gate_pc34.h"
 #include "dm1_v1_action_list_pc34_compat.h"
 #include "dm1_v1_hoc_presented_frame_consumer_pc34_compat.h"
 #include "dm1_v1_center_door_render_pc34_compat.h"
@@ -871,6 +872,7 @@ typedef struct M11_GameViewState {
     char bootAssetMd5[M11_BOOT_RECEIPT_MD5_CAPACITY];
     M11_GameSourceKind sourceKind;
     int presentationMode;
+    DM1_V22_RealArtRuntimeGate_PC34 dm1ModernRealArtGate;
     int presentationWidth;
     int presentationHeight;
     /* F10 runtime presentation panel. It changes only M11 presentation

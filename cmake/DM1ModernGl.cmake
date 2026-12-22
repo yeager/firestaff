@@ -1,7 +1,8 @@
 # Optional geometric DM1 GPU prototype. This is separate from firestaff_m11
 # and never changes the authenticated classic presentation path.
 target_sources(firestaff_m11 PRIVATE
-    src/engine/dm1_modern_backend_registry.c)
+    src/engine/dm1_modern_backend_registry.c
+    src/engine/dm1_modern_scene_bridge.c)
 
 # Reviewed V2.2 texture bridge remains independent of the GL backend and M11.
 add_library(firestaff_dm1_modern_reviewed STATIC
@@ -11,6 +12,7 @@ target_include_directories(firestaff_dm1_modern_reviewed PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_link_libraries(firestaff_dm1_modern_reviewed PUBLIC firestaff_v2)
 firestaff_link_zlib(firestaff_dm1_modern_reviewed PUBLIC)
+target_link_libraries(firestaff_m11 PUBLIC firestaff_dm1_modern_reviewed)
 
 if(BUILD_TESTING)
     add_executable(test_dm1_modern_temporal_fast

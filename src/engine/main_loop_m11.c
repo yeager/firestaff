@@ -34,6 +34,8 @@
 #include "render_sdl_m11.h"
 #include "dm1_modern_scene.h"
 #include "dm1_modern_backend_registry.h"
+#include "dm1_modern_reviewed_assets.h"
+#include "dm1_modern_scene_bridge.h"
 #include <math.h>
 #include "dm1_v2_startup_title_filter_handoff_pc34.h"
 #include "csb_v2_filter_config_pc34.h"
@@ -2126,6 +2128,10 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     static int previousEligible;
     static int previousGpu;
     static uint32_t jitterFrame;
+    static Dm1ModernReviewedAssets reviewedAssets;
+    static char reviewedManifest[FSP_PATH_MAX];
+    static int reviewedAttempted, reviewedCount, previousReviewedBound;
+    static uint64_t materialsRevision = 1;
     Dm1ModernScene scene;
     Dm1ModernCamera camera;
     Dm1ModernFrame frame = { W, H, hdr, depth, normals, velocity, ids };
@@ -2134,6 +2140,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     const struct DungeonMapDesc_Compat* map;
     const struct DungeonMapTiles_Compat* tiles;
     int mapIndex, x, z, direction, gpuEligible, usedGpu = 0;
+    int reviewedBound = 0;
     int wasEligible = previousEligible;
     const char* enabled = getenv("FIRESTAFF_DM1_MODERN_3D");
     const char* taaEnabled = getenv("FIRESTAFF_DM1_MODERN_TAA");
@@ -2151,6 +2158,15 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     tiles = &dungeon->tiles[mapIndex];
     if (!tiles->squareData || map->width < 1 || map->height < 1 ||
         map->width > DM1_MODERN_GRID_SIZE || map->height > DM1_MODERN_GRID_SIZE) return 0;
+    if (view->world.party.mapX < 0 || view->world.party.mapX >= map->width ||
+        view->world.party.mapY < 0 || view->world.party.mapY >= map->height) return 0;
+    {
+        unsigned char partySquare = tiles->squareData[
+            view->world.party.mapX * map->height + view->world.party.mapY];
+        unsigned partyElement = (partySquare & DUNGEON_SQUARE_MASK_TYPE) >> 5;
+        if ((partyElement == DUNGEON_ELEMENT_TELEPORTER && (partySquare & 0x08)) ||
+            partyElement == DUNGEON_ELEMENT_FAKEWALL) return 0;
+    }
     /* Keep source presentation for nearby visual states without a supported
      * geometric representation or validated source ownership. */
     for (z = 0; z < map->height; ++z) for (x = 0; x < map->width; ++x) {
@@ -2174,7 +2190,8 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
             return 0;
         if (element != DUNGEON_ELEMENT_WALL && element != DUNGEON_ELEMENT_CORRIDOR &&
             element != DUNGEON_ELEMENT_PIT && element != DUNGEON_ELEMENT_STAIRS &&
-            element != DUNGEON_ELEMENT_DOOR)
+            element != DUNGEON_ELEMENT_DOOR &&
+            !(element == DUNGEON_ELEMENT_TELEPORTER && !(square & 0x08)))
             return 0;
         if (view->world.things) {
             unsigned short thing = F0511_DUNGEON_GetSquareFirstThing_Compat(
@@ -2190,6 +2207,8 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                      THING_GET_INDEX(thing) >= (unsigned)view->world.things->doorCount ||
                      view->world.things->doors[THING_GET_INDEX(thing)].button)) return 0;
                 if (!(type == THING_TYPE_DOOR && element == DUNGEON_ELEMENT_DOOR) &&
+                    !(type == THING_TYPE_TELEPORTER &&
+                      element == DUNGEON_ELEMENT_TELEPORTER && !(square & 0x08)) &&
                     type != THING_TYPE_GROUP && type != THING_TYPE_WEAPON &&
                     type != THING_TYPE_ARMOUR && type != THING_TYPE_SCROLL &&
                     type != THING_TYPE_POTION && type != THING_TYPE_CONTAINER &&
@@ -2203,6 +2222,26 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
         }
     }
     dm1_modern_scene_init(&scene);
+    {
+        const DM1_V22_RealArtRuntimeGate_PC34* gate =
+            &view->dm1ModernRealArtGate;
+        if (gate->admitted && gate->manifest_path[0]) {
+            if (!reviewedAttempted ||
+                strcmp(reviewedManifest, gate->manifest_path) != 0) {
+                reviewedCount = dm1_modern_reviewed_assets_load(
+                    &reviewedAssets, gate);
+                snprintf(reviewedManifest, sizeof(reviewedManifest), "%s",
+                         gate->manifest_path);
+                reviewedAttempted = 1;
+                ++materialsRevision;
+            }
+            if (reviewedCount > 0)
+                reviewedBound = dm1_modern_scene_bind_v22_materials(
+                    &scene, dm1_modern_reviewed_texture, &reviewedAssets);
+        }
+        if (reviewedBound != previousReviewedBound) ++materialsRevision;
+        previousReviewedBound = reviewedBound;
+    }
     scene.materials[3].baseColor[0] = 0.56f;
     scene.materials[3].baseColor[1] = 0.45f;
     scene.materials[3].baseColor[2] = 0.30f;
@@ -2219,7 +2258,8 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                 element == DUNGEON_ELEMENT_STAIRS ? 3 :
                 element == DUNGEON_ELEMENT_DOOR ?
                 (((square & 7) == 0 || (square & 7) == 5) ? 1 : 4) :
-                element == DUNGEON_ELEMENT_CORRIDOR ? 1 : 0;
+                (element == DUNGEON_ELEMENT_CORRIDOR ||
+                 element == DUNGEON_ELEMENT_TELEPORTER) ? 1 : 0;
             solid = sourceClass == 0 || sourceClass == 4;
             (void)dm1_modern_scene_set_cell(&scene, x, z, solid,
                                              sourceClass == 4 ? 3 : 0);
@@ -2249,7 +2289,9 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
             Dm1ModernPrimitive primitive;
             int count = 1, slot;
             if (type == THING_TYPE_SENSOR ||
-                (type == THING_TYPE_DOOR && element == DUNGEON_ELEMENT_DOOR)) {
+                (type == THING_TYPE_DOOR && element == DUNGEON_ELEMENT_DOOR) ||
+                (type == THING_TYPE_TELEPORTER &&
+                 element == DUNGEON_ELEMENT_TELEPORTER && !(square & 0x08))) {
                 thing = F0512_DUNGEON_GetThingNext_Compat(things, thing);
                 continue;
             }
@@ -2341,7 +2383,8 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                 scene.sourceClass[z][x] == 4) gpuEligible = 0;
         }
     if (gpuEligible)
-        usedGpu = dm1_modern_backend_render(&scene, &camera, 1, &frame);
+        usedGpu = dm1_modern_backend_render(&scene, &camera,
+                                           materialsRevision, &frame);
     if (!usedGpu && !dm1_modern_scene_render(&scene, &camera, &frame)) return 0;
     if (taa && usedGpu != previousGpu) dm1_modern_temporal_reset(&history);
     if ((taa && !dm1_modern_temporal_resolve(&frame, &history, scratch, 0.85f)) ||
