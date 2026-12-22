@@ -131,6 +131,9 @@ int  M11_Render_CopyIndexedPaletteRgb8(uint8_t out_rgb8[256][3]);
 /* Expand the current indexed game palette without presenting a frame. */
 int  M11_Render_ExpandIndexedRGBA(const uint8_t* indexed, int width, int height,
                                   uint8_t* rgba, int strideBytes);
+/* Apply the same 2x EPX source expansion used by V2.1 before palette output. */
+int  M11_Render_ExpandEpxIndexedRGBA(const uint8_t* indexed, int width, int height,
+                                     uint8_t* rgba, int strideBytes);
 
 /* Clear the framebuffer to a single 4-bit palette index value.
    Returns the number of bytes written, or -1 if not initialised. */

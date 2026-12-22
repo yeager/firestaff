@@ -1607,6 +1607,18 @@ int M11_Render_ExpandIndexedRGBA(const uint8_t* indexed, int width, int height,
     return 1;
 }
 
+int M11_Render_ExpandEpxIndexedRGBA(const uint8_t* indexed, int width, int height,
+                                     uint8_t* rgba, int strideBytes) {
+    static unsigned char* scratch;
+    static int scratchW, scratchH;
+    if (!indexed || !rgba || width <= 0 || height <= 0 ||
+        width > 2048 || height > 2048 || strideBytes < width * 8) return 0;
+    if (!m11_epx_expand_indexed_to(indexed, width, height,
+                                   &scratch, &scratchW, &scratchH)) return 0;
+    return M11_Render_ExpandIndexedRGBA(scratch, width * 2, height * 2,
+                                        rgba, strideBytes);
+}
+
 long M11_Render_ClearFramebuffer(unsigned char colorIndex) {
     if (!g_state.initialised) {
         return -1;

@@ -2086,7 +2086,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     static float hdr[W * H * 3], depth[W * H], normals[W * H * 3];
     static float velocity[W * H * 2], scratch[W * H * 3];
     static uint16_t ids[W * H];
-    static uint8_t viewport[W * H * 4], base[M11_FB_WIDTH * M11_FB_HEIGHT * 4];
+    static uint8_t viewport[W * H * 4];
     static uint8_t composed[OUT_W * OUT_H * 4];
     static Dm1ModernCamera previous;
     static int previousMap = -1;
@@ -2161,11 +2161,8 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     if (!dm1_modern_scene_render(&scene, &camera, &frame) ||
         !dm1_modern_postprocess(&frame, scratch, &fx) ||
         !dm1_modern_tonemap_rgba8(&frame, viewport, W * 4, 1.0f) ||
-        !M11_Render_ExpandIndexedRGBA(indexed, M11_FB_WIDTH, M11_FB_HEIGHT,
-                                      base, M11_FB_WIDTH * 4)) return 0;
-    for (z = 0; z < OUT_H; ++z) for (x = 0; x < OUT_W; ++x)
-        memcpy(composed + ((size_t)z * OUT_W + x) * 4,
-               base + ((size_t)(z / S) * M11_FB_WIDTH + x / S) * 4, 4);
+        !M11_Render_ExpandEpxIndexedRGBA(indexed, M11_FB_WIDTH, M11_FB_HEIGHT,
+                                         composed, OUT_W * 4)) return 0;
     for (z = 0; z < H; ++z)
         memcpy(composed + ((Y + z) * OUT_W + X) * 4,
                viewport + z * W * 4, W * 4);
