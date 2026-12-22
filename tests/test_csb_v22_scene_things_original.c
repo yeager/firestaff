@@ -141,6 +141,13 @@ static int check_edition(const char *path)
     }
     record[0] = saved_next[0];
     record[1] = saved_next[1];
+    /* A near-edge westward view samples x < 0 at D4. F0162 treats those
+     * squares as empty while retaining the two real map-1 candidates. */
+    if (!csb_v22_scene_snapshot_build(square, &dungeon, 1, 2, 10, 3,
+                                       &snapshot) ||
+        !csb_v22_scene_things_collect_pc34(&dungeon, &snapshot, &things) ||
+        things.count != 2 || things.items[0].handle != 0x1003u)
+        goto cleanup;
     ok = 1;
 cleanup:
     csb_v1_dungeon_free(&dungeon);
@@ -155,6 +162,6 @@ int main(int argc, char **argv)
         fputs("FAIL: CSB V2.2 original source Thing collector\n", stderr);
         return 1;
     }
-    puts("CSB V2.2 original Things: entrance=0 mummy-candidate=1 active-owner=required source-cells=3 aspects=front/side/back/attack cycle=reject (English/Japanese)");
+    puts("CSB V2.2 original Things: entrance=0 mummy-candidate=1 edge-candidates=2 active-owner=required source-cells=3 aspects=front/side/back/attack cycle=reject (English/Japanese)");
     return 0;
 }

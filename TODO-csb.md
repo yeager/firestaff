@@ -3621,11 +3621,9 @@ projectile/explosion classes before enabling V2.2 gameplay.
 The viewport currently rejects any scene with unresolved Thing candidates.
 Remove this gate only as each source actor class receives verified geometry,
 material and interaction coverage.
-Map-1 F0195 activation verifies the authentic F31 mummy group's live cells,
-directions, aspect and three static 3D positions in both editions. Feed all
-three transforms and the chosen edition-specific image into the new
-multi-actor GPU pass;
-cache the aspect textures and measure moving-scene performance. Verify
+Map-1 F0195 activation now feeds three source-cell positions and the
+edition-specific side image into a GPU diagnostic in both F31 editions.
+Cache the aspect textures and measure moving-scene performance. Verify
 movement and attacks after runtime ticks, then resolve F0115 occlusion and
-other Things before enabling V2.2 gameplay. The isolated GPU preview still
-uses synthetic placement, and the viewport still gates Thing scenes.
+other Things before enabling V2.2 gameplay. The isolated viewport still
+gates Thing scenes; the diagnostic draws one of two candidate groups.

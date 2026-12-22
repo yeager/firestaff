@@ -15,6 +15,8 @@
 #include "csb_v22_live_scene_pc34.h"
 #include "csb_v22_source_environment.h"
 #include "csb_v22_mummy_mesh.h"
+#include "csb_v22_mummy_aspect_pc34.h"
+#include "csb_v22_scene_things_pc34.h"
 
 #include <math.h>
 #include <stdint.h>
@@ -24,12 +26,10 @@
 
 enum { WIDTH = 640, HEIGHT = 400 };
 
-/* A loose original DAT never enters the loader's virtual-archive branch. */
-int asset_read_virtual_path_alloc(const char *path, uint8_t **bytes,
-                                  size_t *size)
+static int square(void *context, int level, int x, int y)
 {
-    (void)path; (void)bytes; (void)size;
-    return 0;
+    return csb_v1_dungeon_f0151_get_square_pc34(
+        (const CSB_V1_DungeonData *)context, level, x, y);
 }
 
 static uint8_t *read_bounded(const char *path, size_t *size)
@@ -106,6 +106,8 @@ int main(int argc, char **argv)
     CSB_V22_ActorPacket *actor_packet = NULL;
     CSB_V22_ActorPacket *group_packets = NULL;
     CSB_V22_GLActorDraw group_draws[3];
+    CSB_V22_SceneSnapshot active_snapshot;
+    CSB_V22_SceneThings active_things, active_resolved;
     SDL_Window *window = NULL;
     SDL_GLContext context = NULL;
     uint8_t *graphics = NULL, *executable = NULL;
@@ -114,6 +116,7 @@ int main(int argc, char **argv)
     uint8_t initial_palette[16][3];
     uint8_t changed_palette[16][3];
     uint8_t mummy_rgba[CSB_V22_F31_MUMMY_FRONT_RGBA_BYTES];
+    uint8_t active_rgba[CSB_V22_F31_MUMMY_MAX_RGBA_BYTES];
     float environment[CSB_V22_ENV_FLOATS];
     float recolored_environment[CSB_V22_ENV_FLOATS];
     float view_projection[16] = {0};
@@ -123,13 +126,18 @@ int main(int argc, char **argv)
     size_t exposure_changed = 0;
     size_t actor_changed = 0;
     size_t group_changed = 0;
+    size_t active_changed = 0;
     float factor, near_plane = 0.05f, far_plane = 10.0f;
     int quads, entrance_quads;
     int viewport_quads = -1;
+    int active_width = 0, active_height = 0;
+    int active_quads = 0;
+    int active_index = -1;
+    int runtime_initialized = 0;
     int bench = argc == 5 && strcmp(argv[4], "--bench") == 0;
     int ok = 0;
-    if (argc != 4 && argc != 5 && argc != 6 && argc != 7) {
-        fputs("usage: probe original-DUNGEON.DAT original-GRAPHICS.DAT original-CHTW.EXP [reference.ppm [low-exposure.ppm [actor.ppm]] | --bench]\n",
+    if (argc != 4 && argc != 5 && argc != 6 && argc != 7 && argc != 8) {
+        fputs("usage: probe original-DUNGEON.DAT original-GRAPHICS.DAT original-CHTW.EXP [reference.ppm [low-exposure.ppm [actor.ppm [active.ppm]]] | --bench]\n",
               stderr);
         return 2;
     }
@@ -153,6 +161,8 @@ int main(int argc, char **argv)
     profile->fmtowns_graphics_bytes = graphics;
     profile->fmtowns_graphics_size = graphics_size;
     memcpy(initial_palette, palette, sizeof(initial_palette));
+    csb_v1_runtime_init(runtime, NULL);
+    runtime_initialized = 1;
     if (!csb_v22_live_material_build_f31(
             profile, (const uint8_t (*)[3])palette, &material) ||
         !csb_v22_source_environment_build(
@@ -410,10 +420,86 @@ int main(int argc, char **argv)
             &renderer, &packet, group_draws, 5, view_projection,
             second, pixels, WIDTH * 4) ||
         memcmp(saved, second, pixels) != 0) goto cleanup;
-    printf("CSB V2.2 reusable GL: door=%d entrance=%d changed=%zu transitions=%zu palette_changed=%zu atmosphere_changed=%zu exposure_changed=%zu actor_changed=%zu group_changed=%zu viewport=door/entrance/palette/invalid/mummy-gate restored=yes\n",
-           quads, entrance_quads, changed, transitions, palette_changed,
+    runtime->current_level = 1;
+    runtime->party_x = 2;
+    runtime->party_y = 10;
+    runtime->party_dir = 3;
+    if (csb_v1_runtime_f0195_group_add_all_active_groups(runtime) != 12 ||
+        !csb_v22_scene_snapshot_build(square, &dungeon, 1, 2, 10, 3,
+                                       &active_snapshot) ||
+        !csb_v22_scene_things_collect_pc34(
+            &dungeon, &active_snapshot, &active_things) ||
+        active_things.count != 2 ||
+        !csb_v22_scene_things_resolve_active_groups_pc34(
+            runtime, &active_things, &active_resolved) ||
+        !build_packet(runtime, material, &packet, &active_quads) ||
+        !csb_v22_gl_renderer_draw(
+            &renderer, &packet, view_projection, first, pixels,
+            WIDTH * 4)) goto cleanup;
+    for (i = 0; i < (size_t)active_resolved.count; ++i)
+        if (active_resolved.items[i].handle == 0x1003u) active_index = (int)i;
+    if (active_index < 0) goto cleanup;
+    {
+        CSB_V22_F31_MummyAspect aspect;
+        int mirror, member, x, y;
+        if (!csb_v22_mummy_aspect_for_group_pc34(
+                &active_resolved.items[active_index], runtime->party_dir, 0,
+                &aspect, &mirror) ||
+            !csb_v22_fmtowns_mummy_aspect_build(
+                graphics, graphics_size, palette, aspect, active_rgba,
+                sizeof(active_rgba), &active_width, &active_height))
+            goto cleanup;
+        if (mirror)
+            for (y = 0; y < active_height; ++y)
+                for (x = 0; x < active_width / 2; ++x) {
+                    int c;
+                    for (c = 0; c < 4; ++c) {
+                        size_t left = ((size_t)y * active_width + x) * 4u + c;
+                        size_t right = ((size_t)y * active_width +
+                                        active_width - 1 - x) * 4u + c;
+                        uint8_t hold = active_rgba[left];
+                        active_rgba[left] = active_rgba[right];
+                        active_rgba[right] = hold;
+                    }
+                }
+        if (!csb_v22_mummy_mesh_build(
+                active_rgba, (size_t)active_width * active_height * 4u,
+                active_width, active_height, mummy_mesh)) goto cleanup;
+        for (member = 0; member < 3; ++member) {
+            CSB_V22_F31_MummyAspect member_aspect;
+            int member_mirror;
+            float actor_x, actor_z;
+            if (!csb_v22_mummy_aspect_for_group_pc34(
+                    &active_resolved.items[active_index],
+                    runtime->party_dir, member, &member_aspect,
+                    &member_mirror) || member_aspect != aspect ||
+                member_mirror != mirror ||
+                !csb_v22_scene_creature_position_pc34(
+                    &active_resolved.items[active_index], runtime->party_dir,
+                    member,
+                    &actor_x, &actor_z) ||
+                !csb_v22_actor_packet_from_mummy(
+                    mummy_mesh, actor_x, actor_z,
+                    &group_packets[member])) goto cleanup;
+            group_draws[member].packet = &group_packets[member];
+            group_draws[member].rgba = active_rgba;
+            group_draws[member].rgba_size =
+                (size_t)active_width * active_height * 4u;
+            group_draws[member].width = active_width;
+            group_draws[member].height = active_height;
+        }
+    }
+    if (!csb_v22_gl_renderer_draw_with_actors(
+            &renderer, &packet, group_draws, 3, view_projection,
+            second, pixels, WIDTH * 4) ||
+        !write_capture(argc == 8 ? argv[7] : NULL, second)) goto cleanup;
+    for (i = 0; i < pixels; i += 4)
+        active_changed += memcmp(first + i, second + i, 3u) != 0;
+    if (active_changed < 100u) goto cleanup;
+    printf("CSB V2.2 reusable GL: door=%d entrance=%d active=%d changed=%zu transitions=%zu palette_changed=%zu atmosphere_changed=%zu exposure_changed=%zu actor_changed=%zu group_changed=%zu active_changed=%zu viewport=door/entrance/palette/invalid/mummy-gate restored=yes\n",
+           quads, entrance_quads, active_quads, changed, transitions, palette_changed,
            atmosphere_changed, exposure_changed, actor_changed,
-           group_changed);
+           group_changed, active_changed);
     ok = 1;
 cleanup:
     if (!ok) fprintf(stderr, "FAIL: reusable CSB V2.2 GL original-media probe: %s\n",
@@ -425,6 +511,10 @@ cleanup:
     SDL_Quit();
     csb_v22_live_material_free_f31(material);
     csb_v22_live_material_free_f31(recolored);
+    if (runtime_initialized) {
+        runtime->dungeon_handle = NULL;
+        csb_v1_runtime_cleanup(runtime);
+    }
     csb_v1_dungeon_free(&dungeon);
     free(first); free(second); free(saved); free(profile); free(runtime);
     free(mummy_mesh); free(actor_packet); free(group_packets);

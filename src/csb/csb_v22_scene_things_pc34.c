@@ -29,7 +29,10 @@ int csb_v22_scene_things_collect_pc34(
             csb_v1_dungeon_f0162_get_square_first_object_pc34(
                 dungeon, snapshot->level, cell->map_x, cell->map_y);
         int visited = 0;
-        if (cell->map_x < 0 || cell->map_y < 0) return 0;
+        /* ReDMCSB DUNGEON.C F0162:1748-1760 obtains an empty list when
+         * F0161 has no square outside the map. A near-edge viewport still
+         * samples those coordinates; they contain no drawable Things. */
+        if (cell->map_x < 0 || cell->map_y < 0) continue;
         while (thing != 0xfffeu) {
             const uint8_t *record;
             uint16_t next;
