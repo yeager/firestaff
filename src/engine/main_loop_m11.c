@@ -35,6 +35,8 @@
 #include "dm1_modern_scene.h"
 #include "dm1_modern_backend_registry.h"
 #include "dm1_modern_reviewed_assets.h"
+#include "dm1_modern_pbr_assets.h"
+#include "dm1_modern_hdri.h"
 #include "dm1_modern_scene_bridge.h"
 #include <math.h>
 #include "dm1_v2_startup_title_filter_handoff_pc34.h"
@@ -2109,6 +2111,102 @@ static int m11_dm1_modern_source_cell_occluded(
     }
     return 0;
 }
+
+/* Explicit preview manifests are exact file-byte identities, separate from
+ * the V2.2 reviewed source-art gate. No path is read after admission. */
+static int m11_dm1_modern_preview_manifest_directory(
+    const char* path, const char* name, size_t expectedSize,
+    uint64_t expectedHash, size_t* outDirectoryLength) {
+    unsigned char buffer[2048];
+    uint64_t hash = UINT64_C(14695981039346656037);
+    size_t pathLength, nameLength, total = 0, count;
+    FILE* file;
+    if (!path || !name || !outDirectoryLength || path[0] != '/') return 0;
+    pathLength = strlen(path);
+    nameLength = strlen(name);
+    if (pathLength <= nameLength || pathLength >= FSP_PATH_MAX ||
+        path[pathLength - nameLength - 1] != '/' ||
+        strcmp(path + pathLength - nameLength, name) != 0) return 0;
+    file = fopen(path, "rb");
+    if (!file) return 0;
+    while ((count = fread(buffer, 1, sizeof(buffer), file)) > 0) {
+        size_t i;
+        if (total + count > 4096) { fclose(file); return 0; }
+        for (i = 0; i < count; ++i) {
+            hash ^= buffer[i];
+            hash *= UINT64_C(1099511628211);
+        }
+        total += count;
+    }
+    {
+        int readError = ferror(file);
+        int closeError = fclose(file);
+        if (readError || closeError != 0 || total != expectedSize ||
+            hash != expectedHash) return 0;
+    }
+    *outDirectoryLength = pathLength - nameLength;
+    return 1;
+}
+
+static int m11_dm1_modern_preview_bundle_load(
+    const char* pbrManifest, const char* hdriManifest,
+    Dm1ModernPbrAssets* pbr, Dm1ModernHdri* hdri) {
+    static const char* names[3][3] = {
+        { "wall_albedo.png", "wall_normal.png", "wall_roughness.png" },
+        { "floor_albedo.png", "floor_normal.png", "floor_roughness.png" },
+        { "door_albedo.png", "door_normal.png", "door_roughness.png" }
+    };
+    static const uint64_t hashes[3][3] = {
+        { UINT64_C(0x4786024dbb21c5ae), UINT64_C(0xb31cccdd8140fce2),
+          UINT64_C(0x646f9f8fa7e90317) },
+        { UINT64_C(0x542e2680115df8d3), UINT64_C(0x7a912b0f200e1202),
+          UINT64_C(0x0ab9b29db9190309) },
+        { UINT64_C(0x46f2b4b06b379389), UINT64_C(0xc12093d7ac62ab44),
+          UINT64_C(0xc5c2b0eb14717e59) }
+    };
+    char paths[3][3][FSP_PATH_MAX], hdriPath[FSP_PATH_MAX];
+    Dm1ModernPbrAdmission pbrAdmission = {0};
+    Dm1ModernHdriAdmission hdriAdmission = {0};
+    size_t pbrDirectoryLength, hdriDirectoryLength;
+    int material, channel, written;
+    if (!pbr || !hdri ||
+        !m11_dm1_modern_preview_manifest_directory(pbrManifest,
+            "pbr_preview_manifest.json", 1551u,
+            UINT64_C(0x33c271b19c1af82b), &pbrDirectoryLength) ||
+        !m11_dm1_modern_preview_manifest_directory(hdriManifest,
+            "manifest.json", 275u,
+            UINT64_C(0x4729a75993a1fefa), &hdriDirectoryLength)) return 0;
+    pbrAdmission.explicitOptIn = 1;
+    pbrAdmission.provenance = DM1_MODERN_PBR_PROVENANCE_AUTHORED_SYNTHETIC;
+    for (material = 0; material < 3; ++material)
+        for (channel = 0; channel < 3; ++channel) {
+            Dm1ModernPbrMapSpec* spec = &pbrAdmission.maps[material][channel];
+            written = snprintf(paths[material][channel], FSP_PATH_MAX,
+                "%.*s%s", (int)pbrDirectoryLength, pbrManifest,
+                names[material][channel]);
+            if (written < 0 || written >= FSP_PATH_MAX) return 0;
+            spec->path = paths[material][channel];
+            spec->expectedFnv1a64 = hashes[material][channel];
+            spec->width = spec->height = 64;
+        }
+    written = snprintf(hdriPath, sizeof(hdriPath), "%.*s%s",
+        (int)hdriDirectoryLength, hdriManifest, "synthetic_atrium.pfm");
+    if (written < 0 || written >= (int)sizeof(hdriPath)) return 0;
+    hdriAdmission.path = hdriPath;
+    hdriAdmission.expectedFnv1a64 = UINT64_C(0xf5bbd5f224080b50);
+    hdriAdmission.width = 128;
+    hdriAdmission.height = 64;
+    hdriAdmission.explicitOptIn = 1;
+    hdriAdmission.provenance = DM1_MODERN_HDRI_PROVENANCE_AUTHORED_SYNTHETIC;
+    if (!dm1_modern_pbr_assets_load(pbr, &pbrAdmission) ||
+        !dm1_modern_hdri_load(hdri, &hdriAdmission)) {
+        memset(pbr, 0, sizeof(*pbr));
+        dm1_modern_hdri_destroy(hdri);
+        return 0;
+    }
+    return 1;
+}
+
 static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                                         const unsigned char* indexed) {
     enum { S = 2, W = 224 * S, H = 136 * S, X = 0, Y = 33 * S,
@@ -2133,6 +2231,11 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     static Dm1ModernReviewedAssets reviewedAssets;
     static char reviewedManifest[FSP_PATH_MAX];
     static int reviewedAttempted, reviewedCount, previousReviewedBound;
+    static Dm1ModernPbrAssets previewPbr;
+    static Dm1ModernHdri previewHdri;
+    static char previewPbrManifest[FSP_PATH_MAX];
+    static char previewHdriManifest[FSP_PATH_MAX];
+    static int previewAttempted, previewLoaded, previousPreviewBound;
     static uint64_t materialsRevision = 1;
     Dm1ModernScene scene;
     Dm1ModernCamera camera;
@@ -2148,10 +2251,15 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     int cameraCut;
     float toneExposure = 1.0f;
     int reviewedBound = 0;
+    int previewBound = 0;
     int wasEligible = previousEligible;
     const char* enabled = getenv("FIRESTAFF_DM1_MODERN_3D");
     const char* taaEnabled = getenv("FIRESTAFF_DM1_MODERN_TAA");
     const char* exposureEnabled = getenv("FIRESTAFF_DM1_MODERN_EXPOSURE");
+    const char* pbrManifest = getenv("FIRESTAFF_DM1_MODERN_PBR_PREVIEW_MANIFEST");
+    const char* hdriManifest = getenv("FIRESTAFF_DM1_MODERN_HDRI_PREVIEW_MANIFEST");
+    int previewRequested = (pbrManifest && pbrManifest[0]) ||
+        (hdriManifest && hdriManifest[0]);
     int taa = taaEnabled && strcmp(taaEnabled, "1") == 0;
     int adaptExposure = exposureEnabled && strcmp(exposureEnabled, "1") == 0;
     if (taa) fx.motionBlurStrength = 0.0f;
@@ -2235,7 +2343,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     {
         const DM1_V22_RealArtRuntimeGate_PC34* gate =
             &view->dm1ModernRealArtGate;
-        if (gate->admitted && gate->manifest_path[0]) {
+        if (!previewRequested && gate->admitted && gate->manifest_path[0]) {
             if (!reviewedAttempted ||
                 strcmp(reviewedManifest, gate->manifest_path) != 0) {
                 reviewedCount = dm1_modern_reviewed_assets_load(
@@ -2252,6 +2360,34 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
         if (reviewedBound != previousReviewedBound) ++materialsRevision;
         previousReviewedBound = reviewedBound;
     }
+    if (pbrManifest && pbrManifest[0] && hdriManifest && hdriManifest[0] &&
+        strlen(pbrManifest) < sizeof(previewPbrManifest) &&
+        strlen(hdriManifest) < sizeof(previewHdriManifest)) {
+        if (!previewAttempted ||
+            strcmp(previewPbrManifest, pbrManifest) != 0 ||
+            strcmp(previewHdriManifest, hdriManifest) != 0) {
+            dm1_modern_hdri_destroy(&previewHdri);
+            memset(&previewPbr, 0, sizeof(previewPbr));
+            snprintf(previewPbrManifest, sizeof(previewPbrManifest), "%s",
+                     pbrManifest);
+            snprintf(previewHdriManifest, sizeof(previewHdriManifest), "%s",
+                     hdriManifest);
+            previewAttempted = 1;
+            previewLoaded = m11_dm1_modern_preview_bundle_load(
+                pbrManifest, hdriManifest, &previewPbr, &previewHdri);
+            ++materialsRevision;
+        }
+        if (previewLoaded) {
+            Dm1ModernScene candidate = scene;
+            if (dm1_modern_pbr_assets_bind(&candidate, &previewPbr) &&
+                dm1_modern_hdri_bind(&candidate, &previewHdri)) {
+                scene = candidate;
+                previewBound = 1;
+            }
+        }
+    }
+    if (previewBound != previousPreviewBound) ++materialsRevision;
+    previousPreviewBound = previewBound;
     scene.materials[3].baseColor[0] = 0.56f;
     scene.materials[3].baseColor[1] = 0.45f;
     scene.materials[3].baseColor[2] = 0.30f;

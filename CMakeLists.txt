@@ -80234,9 +80234,10 @@ endif()
 # Optional DM1 geometric GPU backend; kept outside classic M11 linkage.
 include(cmake/DM1ModernGl.cmake)
 
-# Optional synthetic Modern HDRI preview admission; independent of M11 and V2.2 media.
+# Optional synthetic Modern HDRI preview admission; independent of V2.2 media.
 add_library(firestaff_dm1_modern_hdri STATIC src/engine/dm1_modern_hdri.c)
 target_include_directories(firestaff_dm1_modern_hdri PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(firestaff_m11 PUBLIC firestaff_dm1_modern_hdri)
 add_executable(test_dm1_modern_hdri tests/test_dm1_modern_hdri.c)
 target_sources(test_dm1_modern_hdri PRIVATE src/engine/dm1_modern_scene.c)
 target_link_libraries(test_dm1_modern_hdri PRIVATE firestaff_dm1_modern_hdri)
