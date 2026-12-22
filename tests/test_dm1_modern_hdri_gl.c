@@ -46,7 +46,7 @@ int main(int argc,char **argv){
  dm1_modern_scene_init(&scene);
  for(i=3;i<8;i++)if(!dm1_modern_scene_set_cell(&scene,8,i,1,0))return 3;
  scene.materials[0].metallic=1.0f;scene.materials[0].roughness=0.2f;
- camera.x=5.5f;camera.z=5.5f;camera.previousX=camera.x;
+ camera.x=5.5f;camera.z=5.5f;camera.previousX=camera.x-0.04f;
  camera.previousZ=camera.z;camera.fieldOfViewRadians=1.1f;
  admission.path=argv[1];admission.width=128;admission.height=64;
  admission.expectedFnv1a64=hash_file(argv[1]);admission.explicitOptIn=1;
@@ -121,6 +121,30 @@ int main(int argc,char **argv){
   printf("GPU tone map LDR MAE %.3f/255; bloom MAE %.3f/255; CPU post+tone %.3f ms; GPU present+readback %.3f ms\n",
    plainError/(N*3),ldrError/(N*3),cpuTotal/30000000.0,total/30000000.0);
   if(ldrError/(N*3)>2.0)return 15;
+  {
+   double motionError=0,motionResponse=0;uint64_t motionNs;int moving=0;
+   post.motionBlurStrength=0.8f;
+   memcpy(copy,gpu.hdrRgb,(size_t)N*3*sizeof(float));
+   if(!dm1_modern_postprocess(&reference,scratch,&post)||
+      !dm1_modern_tonemap_rgba8(&reference,cpuLdr,W*4,1.2f)||
+      !dm1_modern_gl_present_effects_rgba8(&gl,gpuLdr,W*4,1.2f,0.12f,0.8f,0.8f))return 19;
+   for(pixel=0;pixel<N;pixel++){
+    int channel;
+    if(fabsf(gpu.velocityXy[pixel*2])>0.01f)moving++;
+    for(channel=0;channel<3;channel++)
+     motionError+=abs((int)cpuLdr[pixel*4+channel]-(int)gpuLdr[pixel*4+channel]);
+   }
+   if(moving<N/4||motionError/(N*3)>2.0)return 20;
+   start=SDL_GetTicksNS();
+   for(run=0;run<30;run++)
+    if(!dm1_modern_gl_present_effects_rgba8(&gl,gpuLdr,W*4,1.2f,0.12f,0.8f,0.8f))return 21;
+   motionNs=SDL_GetTicksNS()-start;
+   if(!dm1_modern_gl_present_rgba8(&gl,cpuLdr,W*4,1.2f,0.12f,0.8f))return 22;
+   for(pixel=0;pixel<N*3;pixel++)motionResponse+=abs((int)cpuLdr[(pixel/3)*4+pixel%3]-(int)gpuLdr[(pixel/3)*4+pixel%3]);
+   printf("GPU velocity blur LDR MAE %.3f/255; response %.3f/255 (%d moving); present+readback %.3f ms\n",
+    motionError/(N*3),motionResponse/(N*3),moving,motionNs/30000000.0);
+   if(motionResponse/(N*3)<0.001)return 23;
+  }
   free(cpuLdr);free(gpuLdr);free(copy);free(scratch);
  }
  free(baseline);deallocate(&cpu);deallocate(&gpu);dm1_modern_gl_destroy(&gl);

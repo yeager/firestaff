@@ -26,6 +26,12 @@ int dm1_modern_gl_render(Dm1ModernGl *backend, const Dm1ModernScene *scene,
 int dm1_modern_gl_present_rgba8(Dm1ModernGl *backend,uint8_t *rgba8,
                                  int strideBytes,float exposure,
                                  float bloomStrength,float bloomThreshold);
+/* Optional velocity-based three-tap motion blur on the same HDR target.
+ * Strength 0 reproduces the original presentation path. */
+int dm1_modern_gl_present_effects_rgba8(Dm1ModernGl *backend,uint8_t *rgba8,
+                                 int strideBytes,float exposure,
+                                 float bloomStrength,float bloomThreshold,
+                                 float motionBlurStrength);
 void dm1_modern_gl_destroy(Dm1ModernGl *backend);
 
 #ifdef __cplusplus
