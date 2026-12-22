@@ -40,6 +40,11 @@ rose only from 33 to 53, and the continuation still lost him before Teowand.
 Directly targeting `(17,27)` from the west entry or from `(12,30)` was also
 source-blocked by the current live group positions. These trial route edits
 were reverted.
+An opt-in original-media idle-lure trial for Worm30 reached the corridor at
+tick19657 instead of 19693, but spent 122 decisions waiting for the live
+group. CHANI had only 16 HP at `(9,24,E)` on tick19682, where the prepared
+antivenin step failed. The trial code was reverted; fewer movement inputs
+alone did not yield a safe continuation.
 
 ## Normal-resource PC34 map 9 north side branch (2026-12-21)
 
