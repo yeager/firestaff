@@ -8,6 +8,21 @@
 #define CSB_V22_F31_MUMMY_FRONT_HEIGHT 81
 #define CSB_V22_F31_MUMMY_FRONT_RGBA_BYTES \
     (CSB_V22_F31_MUMMY_FRONT_WIDTH * CSB_V22_F31_MUMMY_FRONT_HEIGHT * 4)
+#define CSB_V22_F31_MUMMY_MAX_RGBA_BYTES (64 * 96 * 4)
+
+typedef enum CSB_V22_F31_MummyAspect {
+    CSB_V22_F31_MUMMY_FRONT = 0,
+    CSB_V22_F31_MUMMY_SIDE = 1,
+    CSB_V22_F31_MUMMY_BACK = 2,
+    CSB_V22_F31_MUMMY_ATTACK = 3
+} CSB_V22_F31_MummyAspect;
+
+int csb_v22_fmtowns_mummy_aspect_build(
+    const uint8_t *graphics, size_t graphics_size,
+    const uint8_t palette_rgb6[256][3],
+    CSB_V22_F31_MummyAspect aspect,
+    uint8_t *output_rgba, size_t output_size,
+    int *out_width, int *out_height);
 
 /* Decode original F31 front-facing mummy pixels to sRGB8/alpha. The caller
  * provides the active RGB6 palette and owns the destination. No media is

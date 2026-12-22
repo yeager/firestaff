@@ -28,36 +28,54 @@ static uint8_t *read_bounded(const char *path, size_t *size)
 }
 
 static int build_edition(const char *graphics_path, const char *executable_path,
-                         uint8_t output[CSB_V22_F31_MUMMY_FRONT_RGBA_BYTES])
+                         int japanese,
+                         uint8_t output[4][CSB_V22_F31_MUMMY_MAX_RGBA_BYTES])
 {
+    static const int widths[2][4] = {{49,44,36,53},{49,44,36,54}};
+    static const int heights[2][4] = {{81,79,80,83},{81,79,80,82}};
+    static const size_t opaque_expected[2][4] = {
+        {1880,1635,1747,2072}, {1880,1635,1747,2076}
+    };
     uint8_t *graphics = NULL, *executable = NULL;
     uint8_t palette[256][3];
     uint8_t before[CSB_V22_F31_MUMMY_FRONT_RGBA_BYTES];
+    uint8_t front[CSB_V22_F31_MUMMY_FRONT_RGBA_BYTES];
     size_t graphics_size = 0, executable_size = 0;
-    size_t i, opaque = 0, shades = 0;
+    size_t i, opaque, shades;
     uint8_t seen[256] = {0};
-    int ok = 0;
+    int ok = 0, aspect, width, height;
     graphics = read_bounded(graphics_path, &graphics_size);
     executable = read_bounded(executable_path, &executable_size);
     if (!graphics || !executable ||
         !csb_v22_fmtowns_base_palette_rgb6(
-            executable, executable_size, 0, palette) ||
-        !csb_v22_fmtowns_mummy_front_build(
-            graphics, graphics_size, palette, output,
-            CSB_V22_F31_MUMMY_FRONT_RGBA_BYTES)) goto cleanup;
-    for (i = 0; i < CSB_V22_F31_MUMMY_FRONT_RGBA_BYTES; i += 4) {
-        opaque += output[i + 3u] == 255u;
-        if (output[i + 3u] == 255u)
-            seen[output[i]] = 1u;
+            executable, executable_size, 0, palette)) goto cleanup;
+    memset(output, 0, 4u * CSB_V22_F31_MUMMY_MAX_RGBA_BYTES);
+    for (aspect = 0; aspect < 4; ++aspect) {
+        opaque = 0;
+        if (!csb_v22_fmtowns_mummy_aspect_build(
+                graphics, graphics_size, palette,
+                (CSB_V22_F31_MummyAspect)aspect, output[aspect],
+                CSB_V22_F31_MUMMY_MAX_RGBA_BYTES, &width, &height) ||
+            width != widths[japanese][aspect] ||
+            height != heights[japanese][aspect]) goto cleanup;
+        for (i = 0; i < (size_t)width * height * 4u; i += 4)
+            opaque += output[aspect][i + 3u] == 255u;
+        if (opaque != opaque_expected[japanese][aspect]) goto cleanup;
     }
+    if (!csb_v22_fmtowns_mummy_front_build(
+            graphics, graphics_size, palette, front, sizeof(front)) ||
+        memcmp(front, output[0], sizeof(front)) != 0) goto cleanup;
+    shades = 0;
+    for (i = 0; i < sizeof(front); i += 4)
+        if (front[i + 3u] == 255u) seen[front[i]] = 1u;
     for (i = 0; i < sizeof(seen); ++i) shades += seen[i] != 0u;
-    if (opaque != 1880u || shades < 3u) goto cleanup;
-    memcpy(before, output, sizeof(before));
+    if (shades < 3u) goto cleanup;
+    memcpy(before, output[0], sizeof(before));
     palette[4][0] = 64;
     if (csb_v22_fmtowns_mummy_front_build(
-            graphics, graphics_size, palette, output,
+            graphics, graphics_size, palette, output[0],
             CSB_V22_F31_MUMMY_FRONT_RGBA_BYTES) ||
-        memcmp(before, output, sizeof(before)) != 0) goto cleanup;
+        memcmp(before, output[0], sizeof(before)) != 0) goto cleanup;
     ok = 1;
 cleanup:
     free(graphics); free(executable);
@@ -66,14 +84,17 @@ cleanup:
 
 int main(int argc, char **argv)
 {
-    uint8_t english[CSB_V22_F31_MUMMY_FRONT_RGBA_BYTES];
-    uint8_t japanese[CSB_V22_F31_MUMMY_FRONT_RGBA_BYTES];
-    if (argc != 5 || !build_edition(argv[1], argv[2], english) ||
-        !build_edition(argv[3], argv[4], japanese) ||
-        memcmp(english, japanese, sizeof(english)) != 0) {
-        fputs("FAIL: CSB V2.2 original F31 mummy front material\n", stderr);
+    uint8_t english[4][CSB_V22_F31_MUMMY_MAX_RGBA_BYTES];
+    uint8_t japanese[4][CSB_V22_F31_MUMMY_MAX_RGBA_BYTES];
+    if (argc != 5 || !build_edition(argv[1], argv[2], 0, english) ||
+        !build_edition(argv[3], argv[4], 1, japanese) ||
+        memcmp(english, japanese,
+               3u * CSB_V22_F31_MUMMY_MAX_RGBA_BYTES) != 0 ||
+        memcmp(english[3], japanese[3],
+               CSB_V22_F31_MUMMY_MAX_RGBA_BYTES) == 0) {
+        fputs("FAIL: CSB V2.2 original F31 mummy aspect materials\n", stderr);
         return 1;
     }
-    puts("CSB V2.2 original F31 mummy: item=613 size=49x81 opaque=1880 English/Japanese identical");
+    puts("CSB V2.2 original F31 mummy: items=613-616 front/side/back identical, attack EN=53x83 JP=54x82");
     return 0;
 }

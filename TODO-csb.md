@@ -3629,3 +3629,6 @@ inactive GROUP.Cells byte cannot locate moving creatures by itself.
 The active-group resolver is source-structured but tested with a synthetic
 owner. Exercise an authentic moving group in a live CSB runtime before
 admitting actor placement or direction-specific images.
+The mummy's four original aspect images are decoded, including the differing
+English/Japanese attack dimensions. Select aspects from live group direction
+and animation state before projecting the image onto reviewed 3D geometry.

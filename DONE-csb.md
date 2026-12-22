@@ -7796,3 +7796,13 @@ active-group owner and copies live Cells, Directions and Aspects. ReDMCSB
 and Japanese original F31 mummy records paired with a synthetic live owner
 pass; a missing owner leaves output unchanged. This verifies the ownership
 boundary, not an actual moving mummy event or GPU actor rendering.
+
+## V2.2 original mummy aspect variants
+
+The source-palette mummy builder now decodes G0219 front, side, back and
+attack images from F31 GRAPHICS.DAT items 613-616 with color 4 transparent.
+Original English/Japanese tests find byte-identical front 49x81, side 44x79
+and back 36x80 materials. The attack image differs by edition: English 53x83
+with 2,072 opaque pixels, Japanese 54x82 with 2,076 opaque pixels. Both
+variants are admitted by their own decoded dimensions. This verifies source
+art identity and the edition split, not actor animation or GPU rendering.

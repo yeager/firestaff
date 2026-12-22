@@ -282,6 +282,14 @@ ReDMCSB `DUNVIEW.C` F0115:5220-5224 and 5244-5257. The English/Japanese
 original-media test uses the real mummy record and a synthetic current-map
 active-group state to verify the join and missing-owner rejection. It does
 not establish live movement or appearance parity.
+The mummy material builder now admits all four G0219 aspect images, original
+F31 items 613-616, with the same source transparency index 4. English and
+Japanese front (49x81), side (44x79) and back (36x80) pixels match byte for
+byte. The attack image is edition-specific: English 53x83 with 2,072 opaque
+pixels, Japanese 54x82 with 2,076 opaque pixels. The builder keeps each
+edition's decoded dimensions instead of assuming a shared art rectangle.
+Aspect selection from live active-group Directions/Aspects and 3D delivery
+remain open.
 The original-media viewport probe can also run `--bench`, which warms twenty
 frames and times 120 steady closed-door frames including source-scene build,
 GL draw and synchronous 640x400 RGBA readback. On the local Mesa radeonsi
