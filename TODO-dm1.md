@@ -7834,6 +7834,19 @@ the trial; no further sensor approach was attempted.
 A separate bounded direct route crosses west from `(8,0,W)` using two public forward inputs and reaches `(6,0,W)` at T34813 with HP13/19/13. The northwest sensor continuation beyond `(6,0)` remains unverified.
 A bounded original-media planner probe at this waypoint finds a live route toward original sensor282 face `(3,2)`, but its first left/south step is adjacent to group75 `(7,1)`, so the guard issues no input. A west detour to `(5,0)` has no live planner path. A bounded original-media public LEFT input from `(6,0,W)` at T34813 did not move the party by T34819 while group75 stayed `(7,1)`; CHANI fell from HP13 to HP6. Do not treat an adjacent step as a resource-safe sensor continuation. Neither route proves a sensor approach; the guard position or resource balance must change.
 
+A bounded full original-media resource trial extended the safe map7 upper-stair
+REST before the pit from 160 ticks to 164, 168, 176, 184, or 192 ticks.
+At 164–176 ticks, WUUF had 12 mana after REST instead of 11, and IAIDO
+had 13 instead of 12. At 184–192 ticks, both had 13 and 14 respectively.
+All five original pre-fall Vi doses remained paid, and the pit chest and
+Door98 route remained reachable. The extra ticks changed movement cooldown
+and fireball timing: 164 and 168 stopped at the fifth plate, 176 at the
+fourth, and 184/192 required public gate waits to pass those plates but
+then could not leave the sixth firing row safely. An idle before or after
+the sixth drop killed CHANI in the 184-tick profile. These are resource
+receipts, not a verified extra-mana northwest route. A future trial should
+find a safe sixth-plate timing before spending the added mana at group75.
+
 A read-only original-media survey at that field exit finds the corridor
 waypoints `(10,2)`, `(10,1)` and `(10,0)` live-reachable, while `(9,0)`
 and the northwest waypoint `(8,0)` are terrain-reachable but blocked in
