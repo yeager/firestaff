@@ -62,14 +62,15 @@ int main(void)
     static const unsigned char expected[13][3] = {
         {10,0,0},{11,0,1},{12,1,0},{12,1,0},{12,1,0},
         {10,0,0},{11,0,1},{12,1,0},{12,1,0},{12,1,0},
-        {10,0,0},{12,1,0},{12,1,0}
+        {10,0,0},{11,0,1},{12,1,0}
     };
     for (unsigned i=0; i<13; ++i) {
         CSB_V1_AtariWallOrnamentRoute r =
             csb_v1_atari_media009_wall_ornament_route(i, 0);
         if (r.source_view != expected[i][0] ||
             r.bitmap_increment != expected[i][1] ||
-            r.flip_horizontal != expected[i][2]) return 1;
+            r.flip_horizontal != expected[i][2] ||
+            r.presentation != (i == 10 || i == 11)) return 1;
     }
     for (unsigned i=0; i<16; ++i) {
         if (csb_v1_atari_media009_wall_updates_click_zone(i, 0) != (i == 12) ||

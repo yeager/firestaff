@@ -20,6 +20,7 @@ EXPECTED_FIRST_DUNGEON_SHA256 = "0ab944da87fea900de5cc43185ae8a9616f88b6fe7d9b09
 EXPECTED_FIRST_MOVE_SHA256 = "155cfc575db6a4aa81e441da1da24adeb637253aba9792ccc625751046f58a55"
 EXPECTED_MIRROR_D3_SHA256 = "6a8fd20a27f6b1388ba88db78195bb363b9e8d3b3b86e7add420b1bb2ad61f63"
 EXPECTED_MIRROR_D2_SHA256 = "ed861135ddd33d24e964daa82079a29ee86b1f4994b52cd2b014e63cac300805"
+EXPECTED_MIRROR_D1_SHA256 = "c2177960d5325f0e1de164d7cd3849bcae6f9baefe1a9d3bdfe7940ba3c16074"
 
 
 def capture_rgb(executable: Path, media: Path, scratch: Path,
@@ -127,9 +128,10 @@ def main() -> int:
             f"first Atari forward step RGB hash {digest} != Hatari "
             f"{EXPECTED_FIRST_MOVE_SHA256}")
     # DEFS.H M615=121 for ST20/ST21; the Champion Mirror side bitmap
-    # becomes visible at D3 and then D2 during forward movement.
+    # becomes visible at D3, D2 and D1 during forward movement.
     for steps, expected in ((6, EXPECTED_MIRROR_D3_SHA256),
-                            (7, EXPECTED_MIRROR_D2_SHA256)):
+                            (7, EXPECTED_MIRROR_D2_SHA256),
+                            (8, EXPECTED_MIRROR_D1_SHA256)):
         script = "wait180,click:753:153,wait52" + ",up,wait20" * steps
         digest = hashlib.sha256(capture_rgb(
             executable, media, scratch, 0, script, "inactive")).hexdigest()
@@ -137,7 +139,7 @@ def main() -> int:
             raise AssertionError(
                 f"Atari Champion Mirror step {steps} RGB hash {digest} "
                 f"!= Hatari {expected}")
-    print("Atari Entrance, first move and Champion Mirror D3/D2 frames match Hatari")
+    print("Atari Entrance, first move and Champion Mirror D3/D2/D1 frames match Hatari")
     return 0
 
 

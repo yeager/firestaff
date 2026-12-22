@@ -6231,6 +6231,17 @@ The original-media regression passes with a per-process 960x600 window
 config and fails at step six against the previous executable. These two
 mirror views do not prove other ornaments or interactions.
 
+ReDMCSB `DUNVIEW.C` F0107:3610-3615 and 3747-3763 selects the native
+side bitmap for D1R and flips it with F0099. The previous native route
+shrunk the front bitmap through the D2 palette, leaving 487 differing RGB
+pixels in Hatari's party (9,8,2) frame. Routing D1L/D1R to their native
+side bitmap makes the D1R frame match the original STX capture at all
+64,000 pixels (SHA-256
+`c2177960d5325f0e1de164d7cd3849bcae6f9baefe1a9d3bdfe7940ba3c16074`).
+The focused route test and the original-media regression for Entrance,
+first move, D3, D2 and D1 pass. D1L and other wall ornaments remain
+unverified against original emulator frames.
+
 ## Atari footprint coordinate set (2026-12-21)
 
 The Atari footprint projection now uses G0206 set 1, as selected by STARTUP2.C. ST21 original graphic dimensions support the mapping. A focused regression covers all nine views and mirroring.

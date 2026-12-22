@@ -2709,8 +2709,9 @@ remain open.
   F0172 sensor with ordinal zero suppresses F0171's random result. The
   inscription unit test, phase-3 viewport test, and A31M/A35M original-ADF
   boot tests pass.
-  Paired stock-game D3/D2 Champion Mirror side-view screenshots now match
-  Hatari after selecting ST20/ST21's M615 base at C121. Other wall ornaments,
+  Paired stock-game D3/D2/D1 Champion Mirror side-view screenshots now match
+  Hatari after selecting ST20/ST21's M615 base at C121 and using F0107's
+  native, horizontally flipped D1R side bitmap. Other wall ornaments,
   wall sets, interactions and complete CSB ornament parity remain open.
 
 ## CSB Amiga D1C Champion Mirror (2026-12-09)
