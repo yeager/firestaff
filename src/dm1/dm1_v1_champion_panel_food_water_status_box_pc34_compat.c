@@ -651,10 +651,15 @@ dm1_v1_champion_panel_food_water_status_box_probe_pc34(
 dm1_v1_champion_panel_food_water_bar_zone_pc34_t
 dm1_v1_champion_panel_food_bar_zone_pc34(void) {
     dm1_v1_champion_panel_food_water_bar_zone_pc34_t zone;
-    zone.x = 112;
-    zone.y = 67;
-    zone.w = 67;
-    zone.h = 5;
+    /* PANEL.C F0344:1546-1558 resolves C103 through F0637. The
+     * authenticated I34E C007 capture places its proportional bar at
+     * viewport (113,69) with six filled rows. F0344's proportional formula,
+     * F0280's 1500..1755 range and the captured bar lengths support a
+     * 100-pixel full zone; its exact layout record still needs a dump. */
+    zone.x = 113;
+    zone.y = 69;
+    zone.w = 100;
+    zone.h = 6;
     /* DEFS.H G2097_FoodOrWaterBarShadowOffset is 2 in the PC 3.4 data. */
     zone.shadow_offset = 2;
     return zone;
@@ -663,10 +668,11 @@ dm1_v1_champion_panel_food_bar_zone_pc34(void) {
 dm1_v1_champion_panel_food_water_bar_zone_pc34_t
 dm1_v1_champion_panel_water_bar_zone_pc34(void) {
     dm1_v1_champion_panel_food_water_bar_zone_pc34_t zone;
-    zone.x = 112;
-    zone.y = 90;
-    zone.w = 67;
-    zone.h = 5;
+    /* PANEL.C F0344 resolves C104 with the same proportional geometry. */
+    zone.x = 113;
+    zone.y = 92;
+    zone.w = 100;
+    zone.h = 6;
     zone.shadow_offset = 2;
     return zone;
 }

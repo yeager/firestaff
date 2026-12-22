@@ -7675,6 +7675,18 @@ C211/C212 hand frame and icon origins. The matching local capture is in
 `.codex-scratch/dm1-c040-panel-click-exact-20261222/`. This proves only
 CHANI's one post-click pose and frame. Compare the next portrait-click frame,
 other candidates and subsequent gameplay states separately.
+The next original `image0006-raw.png` portrait-click frame exposes the
+C103/C104 food/water bars. Correcting their PC34 viewport zones from the
+host's `(112,67)/(112,90)` 67x5 rectangles to the observed
+`(113,69)/(113,92)` anchors and six-row fills, with a source-inferred
+100-pixel proportional width, reduces the complete frame difference
+from 1,284 to 114/64,000 RGB pixels. The corrected Firestaff capture is in
+`.codex-scratch/dm1-c040-food-geometry-20261222/`. A temporary trace
+confirmed Firestaff food 1684 and water 1534 at tick 29; both satisfy the
+`REVIVE.C F0280` source range. The original captured bars have different
+lengths, so this is not exact same-state parity. Match the original RNG and
+source state before changing the bar value formula. Eight top-row pixels,
+25 statistic pixels and one other viewport pixel also remain to be checked.
 Two PC34 campaign plate continuations still fail at tick 1667,
 map8 `(18,4,dir1)`, HP61: required chest `0x6405` is on floor `(19,3)`
 instead of in the party inventory. A focused original-media tick trace shows

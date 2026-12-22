@@ -2754,6 +2754,17 @@ for this CHANI pose. The local build, two focused top-row tests and two
 authentic PC34 mirror tests pass. Other champions and later states remain
 unverified.
 
+The next original DOS frame opens CHANI's food/water panel. Its C103/C104
+bars begin at viewport (113,69) and (113,92), with a six-pixel fill. A
+100-pixel proportional zone is consistent with the source F0344 formula,
+the F0280 food/water range and both observed bar lengths. Correcting
+Firestaff's narrower, displaced zones
+reduces the full-frame difference from 1,284 to 114 RGB pixels. A temporary
+local trace confirmed Firestaff's staged values at tick 29 are food 1684 and
+water 1534, both within `REVIVE.C F0280`'s 1500–1755 range; the trace was
+removed. The local build and focused food/water panel CTest pass. The
+remaining bar lengths and status pixels require a matched RNG/state capture.
+
 ## 2026-12-22 — DM1 PC 3.4 inventory name colors
 
 ReDMCSB `CHAMDRAW.C F0292:847-850` selects yellow for the leader's
