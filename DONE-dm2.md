@@ -156,6 +156,14 @@ and five. Every changed destination index matches the source palette remap;
 the test fails against the previous renderer. This verifies the nonzero-light
 palette path, not an original-executable frame or the reported cyan artifact.
 
+An authentic DOS New Game map-41 `(6,23,N)` outdoor frame now passes the M11
+presentation gate. Its source sky and ground GDAT planes, HUD and zero
+fallbacks were already present, but the shared full-frame gate incorrectly
+required the indoor floor/ceiling local-palette consumption counter. The
+focused map-41 real-media test asserts the outdoor plane receipts and
+accepted frame; it fails against the previous gate. This does not verify
+the later map-24 floor-pile click or outdoor original-frame pixels.
+
 ## DM2 DOS eye skill and ability labels (2026-12-18)
 
 The empty-hand eye view draws source GDAT labels, class names, levels and

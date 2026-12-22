@@ -157,6 +157,31 @@ static int dos_teleporter_local_palette_light_check(DM2_V1_BootProfile *boot)
         frames[0][0] == 0x5au && frames[1][0] == 0x5au;
 }
 
+static int dos_outdoor_map41_frame_check(
+    M11_GameViewState *view, uint8_t framebuffer[M11_FB_BYTES])
+{
+    DM2_V1_ViewportM11FrameReceipt frame;
+    DM2_V1_RuntimeFrameOwnershipReceipt ownership;
+    if (!view) return 0;
+    /* Retail map 41 is outdoors; (6,23,N) sees no active tile-class-5
+     * effect. Its GDAT sky/ground planes own the viewport base. */
+    dm2_v1_runtime_set_position(41, 6, 23, 0);
+    M11_GameView_Draw(view, framebuffer, M11_FB_WIDTH, M11_FB_HEIGHT);
+    memset(&frame, 0, sizeof(frame));
+    memset(&ownership, 0, sizeof(ownership));
+    return view->dm2LastRuntimeFrameAccepted &&
+        dm2_v1_runtime_last_m11_frame_receipt(&frame) && frame.valid &&
+        dm2_v1_runtime_last_frame_ownership(&ownership) &&
+        ownership.valid && ownership.is_outdoor &&
+        ownership.outdoor_gdat_frame_valid &&
+        ownership.outdoor_sky_gdat_blits > 0 &&
+        ownership.outdoor_ground_gdat_blits > 0 &&
+        ownership.gdat_material_palette_floor_ceiling_consumed == 0 &&
+        ownership.blocked_material_draws == 0 &&
+        ownership.total_runtime_fallback_draws == 0 &&
+        !frame.teleporter_material_plan_required;
+}
+
 /* A no-tick transition comparison separates old host pixels from the next
  * source scene. It does not identify the user's later photographed pose. */
 static int dos_new_game_framebuffer_reuse_check(M11_GameViewState *view)
@@ -5915,6 +5940,13 @@ int main(int argc, char **argv)
               stderr);
         M11_GameView_Shutdown(&view);
         return 1;
+    }
+    if (argc == 2 && strcmp(argv[1], "--outdoor-map41-frame-only") == 0) {
+        int ok = dos_outdoor_map41_frame_check(&view, framebuffer);
+        if (!ok) fputs("FAIL: DOS map-41 outdoor GDAT frame was rejected\n",
+                       stderr);
+        M11_GameView_Shutdown(&view);
+        return ok ? 0 : 1;
     }
     if (argc == 2 &&
         strcmp(argv[1], "--new-game-push-pull-target-only") == 0) {

@@ -22028,7 +22028,11 @@ int dm2_v1_runtime_render_frame(int party_dir, int party_x, int party_y,
         g_dm2_frame_ownership.gdat_scene_control_hash != 0u &&
         g_dm2_frame_ownership.gdat_interface_palette_ready &&
         g_dm2_frame_ownership.gdat_interface_palette_consumed > 0 &&
-        g_dm2_frame_ownership.gdat_material_palette_floor_ceiling_consumed > 0 &&
+        /* Outdoor sky/ground use their own GDAT planes and are validated
+         * by outdoor_gdat_frame_valid below.  They never consume the
+         * indoor floor/ceiling local-palette counter. */
+        (g_dm2_frame_ownership.is_outdoor ||
+         g_dm2_frame_ownership.gdat_material_palette_floor_ceiling_consumed > 0) &&
         (g_dm2_frame_ownership.is_outdoor ||
          g_dm2_frame_ownership.gdat_material_palette_wall_consumed > 0 ||
          (g_dm2_frame_ownership.wall_source_cell_required_mask == 0u &&
