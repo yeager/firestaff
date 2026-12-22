@@ -7806,9 +7806,13 @@ checkpoint finds live paths back to `(10,0)` and `(10,1)`, but the nearest
 group is only two tiles away. CHANI has HP20, mana14, stamina0 and negative
 food/water; IAIDO has HP19, mana1, stamina161 and carries the original Axe
 `0x141e` and Bow `0x1424`; WUUF has HP13, mana3, stamina40. No food is
-carried. Safe REST, Bow ammunition and effective weapon damage at this
-corridor have not been verified. Find a safe public retreat, recovery or
-further damage tactic before crossing the guarded edge.
+carried. An authenticated F0158 weapon audit finds no Bow ammunition
+(class10), although IAIDO carries two Throwing Stars `0x144b` and `0x145d`
+and one Rock `0x1475`. A focused public throw of source-owned `0x145d`
+from `(9,0,W)` hits group75 for one native HP at T34792, leaving it at
+172 HP and the party at HP20/19/13 with star, chest and Gem uniquely owned.
+Safe REST remains unverified at nearest group distance2. Find a safe public
+retreat, recovery or further damage tactic before crossing the guarded edge.
 
 A read-only original-media survey at that field exit finds the corridor
 waypoints `(10,2)`, `(10,1)` and `(10,0)` live-reachable, while `(9,0)`

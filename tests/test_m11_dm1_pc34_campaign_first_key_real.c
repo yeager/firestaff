@@ -5798,7 +5798,8 @@ int main(void)
         int fourthPlate = getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_FOURTH_PLATE_ONLY") != NULL;
         int fifthPlate = getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_FIFTH_PLATE_ONLY") != NULL;
         int sixthPlate = getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_SIXTH_PLATE_ONLY") != NULL;
-        int nwFireball = getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_NW_FIREBALL_ONLY") != NULL;
+        int nwThrow = getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_NW_THROW_ONLY") != NULL;
+        int nwFireball = getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_NW_FIREBALL_ONLY") != NULL || nwThrow;
         int fieldExit = getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_FIELD_EXIT_ONLY") != NULL || nwFireball;
         if (directPlate) {
             unsigned start = state.world.gameTick;
@@ -6442,7 +6443,9 @@ int main(void)
                 dm1cavern_owners(&state, 0x2848u));
         }
         int verified = normal && strcmp(normal, "1") == 0 &&
-            (directPlate ? ((nwFireball ? pose(&state, 8, 9, 0, 3) &&
+            (directPlate ? ((nwThrow ? pose(&state, 8, 9, 0, 3) &&
+                                      state.world.things->groups[75].health[0] == 172 :
+                             nwFireball ? pose(&state, 8, 9, 0, 3) &&
                                          state.world.things->groups[75].health[0] == 173 :
                              fieldExit ? (state.world.party.mapIndex == 8 &&
                                           state.world.party.mapX == 21 && state.world.party.mapY == 3) :
@@ -6492,7 +6495,9 @@ int main(void)
             state.world.party.direction, state.world.party.champions[0].hp.current,
             state.world.party.champions[1].hp.current, state.world.party.champions[2].hp.current,
             door122 & 7, door132 & 7, dm1cavern_owners(&state, 0x1c0d));
-        puts(nwFireball ? (verified ? "PASS normal-resource PC34 NW first Fireball" :
+        puts(nwThrow ? (verified ? "PASS normal-resource PC34 NW throwing star" :
+                                 "FAIL normal-resource PC34 NW throwing star") :
+             nwFireball ? (verified ? "PASS normal-resource PC34 NW first Fireball" :
                                     "FAIL normal-resource PC34 NW first Fireball") :
              fieldExit ? (verified ? "PASS normal-resource PC34 six-plate field exit" :
                                    "FAIL normal-resource PC34 six-plate field exit") :
