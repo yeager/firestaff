@@ -344,10 +344,11 @@ static int dm1m3_normal_apple_recovery(M11_GameViewState *s,unsigned char *fb)
   "original Apple grants exactly 500 food and retires its native owner");
  M3_REQUIRE(M11_GameView_HandleInput(s,M12_MENU_INPUT_REST_TOGGLE)!=M11_GAME_INPUT_IGNORED&&s->resting,
   "ordinary rest begins after the real meal");
- for(int tick=0;tick<1024&&s->resting&&s->world.party.champions[2].stamina.current<100;tick++)
+ for(int tick=0;tick<1024&&s->resting&&
+     (s->world.party.champions[2].stamina.current<100||s->world.party.champions[0].stamina.current<200);tick++)
   M3_REQUIRE(M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED&&dm1iron_party_alive(s),
    "native rest ticks preserve the living original party");
- M3_REQUIRE(s->resting&&s->world.party.champions[2].stamina.current>=100&&
+ M3_REQUIRE(s->resting&&s->world.party.champions[2].stamina.current>=100&&s->world.party.champions[0].stamina.current>=200&&
   M11_GameView_HandleInput(s,M12_MENU_INPUT_REST_TOGGLE)!=M11_GAME_INPUT_IGNORED&&
   !s->resting&&pose(s,3,30,31,0),"the actual map3 party wakes with usable recovered stamina");
  return 1;
