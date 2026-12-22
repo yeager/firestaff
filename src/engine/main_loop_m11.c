@@ -2110,6 +2110,24 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     tiles = &dungeon->tiles[mapIndex];
     if (!tiles->squareData || map->width < 1 || map->height < 1 ||
         map->width > DM1_MODERN_GRID_SIZE || map->height > DM1_MODERN_GRID_SIZE) return 0;
+    /* Until doors, pits, fields and things have geometric instances, keep
+     * source presentation whenever one is near enough to affect the view. */
+    for (z = 0; z < map->height; ++z) for (x = 0; x < map->width; ++x) {
+        int distance = abs(x - view->world.party.mapX) +
+                       abs(z - view->world.party.mapY);
+        unsigned char square;
+        unsigned element;
+        if (distance > 4) continue;
+        square = tiles->squareData[x * map->height + z];
+        element = (square & DUNGEON_SQUARE_MASK_TYPE) >> 5;
+        if (element != DUNGEON_ELEMENT_WALL && element != DUNGEON_ELEMENT_CORRIDOR)
+            return 0;
+        if (view->world.things) {
+            unsigned short thing = F0511_DUNGEON_GetSquareFirstThing_Compat(
+                dungeon, view->world.things, mapIndex, x, z);
+            if (thing != THING_NONE && thing != THING_ENDOFLIST) return 0;
+        }
+    }
     dm1_modern_scene_init(&scene);
     for (z = 0; z < DM1_MODERN_GRID_SIZE; ++z) for (x = 0; x < DM1_MODERN_GRID_SIZE; ++x) {
         int solid = 1;
