@@ -5423,6 +5423,16 @@ A temporary read-only GDAT probe found WALL_GFX/91 image fields 0, 1, 4 and
 probe was removed. Source and Firestaff image-field formulas agree, but the
 original executable's game tick was not measured, so this evidence does not
 yet distinguish timer cadence from image-query or composition behavior.
+A read-only DOS New Game map-0 scan rendered all 132 floor-facing poses in its
+7x10 grid from the initial state. Every frame was accepted and reported zero
+item and creature material-plan commands. Contact sheets and the task-local
+scanner are under `.codex-scratch/dm2-map0-contact-*`. A separate normal X11
+New Game run held the starting `(1,8,N)` pose for 60 s: seven captures showed
+the wall-machine animation but none of the two photographed foreground
+objects (`.codex-scratch/dm2-live-idle/`). The direct-pose scan does not run
+movement sensors, and the idle check covers only the starting square. Their
+absence therefore narrows the next reproduction to the user's later route or
+state; it does not identify the photographed pose or the object pass.
 The paired viewport capture under `.codex-scratch/dm2-emulator/` aligns the
 two machine housings, but the original machine display stayed dark blue while
 the pre-fix Firestaff renderer painted it bright cyan. A second original
