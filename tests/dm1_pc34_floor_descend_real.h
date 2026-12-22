@@ -592,7 +592,8 @@ static int dm1fd_map8_open_west_button_door(M11_GameViewState *s,unsigned char *
     "ordinary inventory storage keeps the exact read scroll carried by the party");
    foundScroll=1;
    if(getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_DOOR132_ONLY")||
-      getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_SENSOR252_ONLY")){
+      getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_SENSOR252_ONLY")||
+      getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_CHEST_ONLY")){
     unsigned hp=s->world.party.champions[0].hp.current;
     FD_REQUIRE(dm1prisoner_prepare_potion(s,fb,1)&&
      dm1cavern_drink_ready_vi(s,fb,0)&&
@@ -720,8 +721,10 @@ static int dm1fd_map8_open_west_button_door(M11_GameViewState *s,unsigned char *
       fprintf(stderr,"Map8 alternate stair route Door132 east-side rendered button click%d state%d\n",secondOpen,*door132&7);
      }
      if(getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_DOOR132_ONLY")||
-        getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_SENSOR252_ONLY")){
-      if(getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_SENSOR252_ONLY")){
+        getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_SENSOR252_ONLY")||
+        getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_CHEST_ONLY")){
+      if(getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_SENSOR252_ONLY")||
+         getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_CHEST_ONLY")){
        int walked=dm1fd_walk_to_square(s,map,9,10);
        int stepped=walked&&dm1cavern_face(s,2)&&
         M11_GameView_HandleInput(s,M12_MENU_INPUT_UP)!=M11_GAME_INPUT_IGNORED;
@@ -734,6 +737,47 @@ static int dm1fd_map8_open_west_button_door(M11_GameViewState *s,unsigned char *
         chain_has(s,map,9,7,0x2405u),s->world.party.champions[0].hp.current,
         s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current,
         s->world.gameTick);
+       if(getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_CHEST_ONLY")){
+        int toStair=dm1fd_walk_to_square(s,map,11,12);
+        int up=toStair&&dm1cavern_face(s,0)&&
+         M11_GameView_HandleInput(s,M12_MENU_INPUT_UP)!=M11_GAME_INPUT_IGNORED;
+        if(!up||!pose(s,7,3,5,0))return 0;
+        unsigned restStart=s->world.gameTick;
+        int restStarted=M11_GameView_HandleInput(s,M12_MENU_INPUT_REST_TOGGLE)!=M11_GAME_INPUT_IGNORED&&s->resting;
+        int restTicks=0;
+        for(;restStarted&&restTicks<160&&s->resting&&dm1iron_party_alive(s);restTicks++)
+         if(M11_GameView_AdvanceIdleTick(s)==M11_GAME_INPUT_IGNORED)break;
+        if(s->resting)(void)M11_GameView_HandleInput(s,M12_MENU_INPUT_REST_TOGGLE);
+        fprintf(stderr,"Map8 normal upper REST started%d T%u->%u elapsed%d HP%u/%u/%u mana%u/%u/%u alive%d pose%d,%d\n",restStarted,restStart,s->world.gameTick,restTicks,s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current,s->world.party.champions[0].mana.current,s->world.party.champions[1].mana.current,s->world.party.champions[2].mana.current,dm1iron_party_alive(s),s->world.party.mapX,s->world.party.mapY);
+        if(!restStarted||!dm1iron_party_alive(s))return 0;
+        unsigned before0=s->world.party.champions[0].hp.current;
+        unsigned before2=s->world.party.champions[2].hp.current;
+        unsigned mana1=s->world.party.champions[1].mana.current;
+        unsigned mana2=s->world.party.champions[2].mana.current;
+        int viWuuf=dm1prisoner_prepare_potion(s,fb,1)&&dm1cavern_drink_ready_vi(s,fb,2);
+        int viChani=viWuuf&&dm1prisoner_prepare_potion(s,fb,1)&&dm1cavern_drink_ready_vi(s,fb,0);
+        int viIaido=viChani&&dm1heal_vi_resource_loop_for_recipient(s,fb,0,0);
+        int viIaido2=viIaido&&dm1heal_vi_resource_loop_for_recipient(s,fb,0,0);
+        int viIaido3=viIaido2&&dm1heal_vi_resource_loop_for_recipient(s,fb,0,2);
+        fprintf(stderr,"Map8 normal pre-fall Vi WUUF%d CHANI%d IAIDO%d/%d/%d HP%u->%u/%u/%u->%u mana IAIDO%u->%u WUUF%u->%u T%u\n",viWuuf,viChani,viIaido,viIaido2,viIaido3,before0,s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,before2,s->world.party.champions[2].hp.current,mana1,s->world.party.champions[1].mana.current,mana2,s->world.party.champions[2].mana.current,s->world.gameTick);
+        if(!viIaido3||s->world.party.champions[0].hp.current<=36||s->world.party.champions[2].hp.current<=36)return 0;
+        int upper=up&&pose(s,7,3,5,0)&&dm1fd_walk_to_square(s,7,1,2)&&
+         dm1cavern_face(s,0);
+        int fell=upper&&dm1cavern_wait_step_gate(s)&&
+         M11_GameView_HandleInput(s,M12_MENU_INPUT_UP)!=M11_GAME_INPUT_IGNORED;
+        int chestPickup=0;
+        if(fell&&pose(s,map,9,7,0))for(int item=0;item<16&&!chestPickup;item++){
+         M11_GameView_Draw(s,fb,320,200);
+         if(M11_GameView_HandleInput(s,M12_MENU_INPUT_PICKUP_ITEM)==M11_GAME_INPUT_IGNORED)break;
+         unsigned short held=DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s);
+         chestPickup=(held&0x3fffu)==0x2405u;
+         if(!chestPickup&&(held==THING_NONE||!dm1gem_store(s,fb)))break;
+        }
+        fprintf(stderr,"Map8 normal chest pickup toStair%d up%d upper%d fell%d chest%d pose%d:%d,%d,d%d owner%d floor%d HP%u/%u/%u T%u\n",toStair,up,upper,fell,chestPickup,s->world.party.mapIndex,s->world.party.mapX,s->world.party.mapY,s->world.party.direction,dm1cavern_owners(s,0x2405u),chain_has(s,map,9,7,0x2405u),s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current,s->world.gameTick);
+        return foundScroll&&secondOpen&&walked&&stepped&&toStair&&up&&upper&&fell&&
+         chestPickup&&pose(s,map,9,7,0)&&dm1cavern_owners(s,0x2405u)==1&&
+         !chain_has(s,map,9,7,0x2405u)&&dm1iron_party_alive(s);
+       }
        return foundScroll&&secondOpen&&walked&&stepped&&
         s->world.things->sensors[252].sensorType==0&&
         chain_has(s,map,9,7,0x2405u)&&dm1iron_party_alive(s);

@@ -5612,7 +5612,8 @@ int main(void)
     REQUIRE(dm1_pc34_floor_descend_real(&state, 7), "natural original map7 route reaches the ordinary down stair and map8");
     puts("PASS natural PC34 campaign through original map8 stair handoff");
     if (getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_DOOR132_ONLY") ||
-        getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_SENSOR252_ONLY")) {
+        getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_SENSOR252_ONLY") ||
+        getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_CHEST_ONLY")) {
         unsigned start = state.world.gameTick;
         unsigned mana1 = state.world.party.champions[1].mana.current;
         unsigned mana2 = state.world.party.champions[2].mana.current;
@@ -5762,14 +5763,21 @@ int main(void)
                 : dm1fd_map8_open_west_button_door(&state, frame),
             level9RouteRequirement);
     if (getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_DOOR132_ONLY") ||
-        getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_SENSOR252_ONLY")) {
+        getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_SENSOR252_ONLY") ||
+        getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_CHEST_ONLY")) {
         unsigned char door122 = state.world.dungeon->tiles[8].squareData[
             3 * state.world.dungeon->maps[8].height + 22];
         unsigned char door132 = state.world.dungeon->tiles[8].squareData[
             7 * state.world.dungeon->maps[8].height + 12];
         int sensor = getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_SENSOR252_ONLY") != NULL;
+        int chest = getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_CHEST_ONLY") != NULL;
         int verified = normal && strcmp(normal, "1") == 0 &&
-            (sensor ? (pose(&state, 8, 9, 11, 2) &&
+            (chest ? (pose(&state, 8, 9, 7, 0) &&
+                      state.world.things->sensors[252].sensorType == 0 &&
+                      !chain_has(&state, 8, 9, 7, 0x2405u) &&
+                      dm1cavern_owners(&state, 0x2405u) == 1 &&
+                      (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(&state) & 0x3fffu) == 0x2405u) :
+             sensor ? (pose(&state, 8, 9, 11, 2) &&
                        state.world.things->sensors[252].sensorType == 0 &&
                        chain_has(&state, 8, 9, 7, 0x2405u) &&
                        dm1cavern_owners(&state, 0x2405u) == 1) :
@@ -5783,7 +5791,9 @@ int main(void)
             state.world.party.direction, state.world.party.champions[0].hp.current,
             state.world.party.champions[1].hp.current, state.world.party.champions[2].hp.current,
             door122 & 7, door132 & 7, dm1cavern_owners(&state, 0x1c0d));
-        puts(sensor ? (verified ? "PASS normal-resource PC34 map8 chest sensor252" :
+        puts(chest ? (verified ? "PASS normal-resource PC34 map8 original chest pickup" :
+                                 "FAIL normal-resource PC34 map8 original chest pickup") :
+             sensor ? (verified ? "PASS normal-resource PC34 map8 chest sensor252" :
                                   "FAIL normal-resource PC34 map8 chest sensor252") :
                       (verified ? "PASS normal-resource PC34 map8 Door122 and Door132" :
                                   "FAIL normal-resource PC34 map8 Door122 and Door132"));

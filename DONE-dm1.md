@@ -10303,3 +10303,17 @@ and drops unique original chest `0x2405` onto `(9,7)`. At T34243 the
 party is alive, HP24/44/30, and the Lightning Bolt scroll remains uniquely
 carried. Chest pickup, Green Gem and map9 stair remain outside this focused
 normal-resource proof.
+
+## Normal PC34 map8 upper pit chest checkpoint (2026-12-21)
+
+A focused continuous original-media replay with
+`FIRESTAFF_TEST_DM1_NORMAL_RESOURCES=1` and
+`FIRESTAFF_TEST_DM1_NORMAL_MAP8_CHEST_ONLY=1` exits 0. After the verified
+sensor252 chest drop, ordinary movement uses the original up stair to map7
+`(3,5)`. The party rests for 160 native ticks there, then WUUF pays for two
+Lo Vi doses and IAIDO pays for three more using the carried original flask.
+CHANI rises 13→46 HP, WUUF 30→48, and IAIDO mana falls 12→0. Ordinary
+movement reaches the upper pit, its native fall lands on map8 `(9,7)`, and
+public floor pickup removes original chest `0x2405` with exactly one owner.
+At T34558 all three original champions remain alive, HP9/18/13. Green Gem
+extraction, Door98 and the map9 stair remain outside this focused proof.
