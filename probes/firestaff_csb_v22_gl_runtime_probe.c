@@ -7,6 +7,7 @@
 #include "csb_v22_draw_packet.h"
 #include "csb_v22_fmtowns_material.h"
 #include "csb_v22_gl_renderer.h"
+#include "csb_v22_gl_viewport.h"
 #include "csb_v22_live_material_f31.h"
 #include "csb_v22_live_scene_pc34.h"
 #include "csb_v22_source_environment.h"
@@ -88,12 +89,15 @@ int main(int argc, char **argv)
     CSB_V22_LiveMaterialF31 *material = NULL;
     CSB_V22_LiveMaterialF31 *recolored = NULL;
     CSB_V22_GLRenderer renderer = {0};
+    CSB_V22_GLViewport viewport = {0};
     CSB_V22_DrawPacket packet;
     SDL_Window *window = NULL;
     SDL_GLContext context = NULL;
     uint8_t *graphics = NULL, *executable = NULL;
-    uint8_t *first = NULL, *second = NULL;
+    uint8_t *first = NULL, *second = NULL, *saved = NULL;
     uint8_t palette[256][3];
+    uint8_t initial_palette[16][3];
+    uint8_t changed_palette[16][3];
     float environment[CSB_V22_ENV_FLOATS];
     float recolored_environment[CSB_V22_ENV_FLOATS];
     float view_projection[16] = {0};
@@ -103,6 +107,7 @@ int main(int argc, char **argv)
     size_t exposure_changed = 0;
     float factor, near_plane = 0.05f, far_plane = 10.0f;
     int quads, entrance_quads;
+    int viewport_quads = -1;
     int ok = 0;
     if (argc != 4 && argc != 5 && argc != 6) {
         fputs("usage: probe original-DUNGEON.DAT original-GRAPHICS.DAT original-CHTW.EXP [reference.ppm [low-exposure.ppm]]\n",
@@ -117,12 +122,15 @@ int main(int argc, char **argv)
     pixels = (size_t)WIDTH * HEIGHT * 4u;
     first = (uint8_t *)malloc(pixels);
     second = (uint8_t *)malloc(pixels);
+    saved = (uint8_t *)malloc(pixels);
     if (!graphics || !executable || !runtime || !profile || !first || !second ||
+        !saved ||
         csb_v1_dungeon_load_from_file(&dungeon, argv[1]) != 0 ||
         !csb_v22_fmtowns_base_palette_rgb6(
             executable, executable_size, 0, palette)) goto cleanup;
     profile->fmtowns_graphics_bytes = graphics;
     profile->fmtowns_graphics_size = graphics_size;
+    memcpy(initial_palette, palette, sizeof(initial_palette));
     if (!csb_v22_live_material_build_f31(
             profile, (const uint8_t (*)[3])palette, &material) ||
         !csb_v22_source_environment_build(
@@ -243,7 +251,52 @@ int main(int argc, char **argv)
         !csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
                                   second, pixels, WIDTH * 4) ||
         memcmp(first, second, pixels) != 0) goto cleanup;
-    printf("CSB V2.2 reusable GL: door=%d entrance=%d changed=%zu transitions=%zu palette_changed=%zu atmosphere_changed=%zu exposure_changed=%zu restored=yes\n",
+    if (!csb_v22_gl_renderer_set_exposure(&renderer, 0.45f) ||
+        !csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
+                                  first, pixels, WIDTH * 4) ||
+        !csb_v22_gl_viewport_open(&viewport, WIDTH, HEIGHT, profile,
+                                  initial_palette) ||
+        !csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+                                  initial_palette, view_projection,
+                                  second, pixels, WIDTH * 4,
+                                  &viewport_quads) ||
+        viewport_quads != 78 || memcmp(first, second, pixels) != 0)
+        goto cleanup;
+    runtime->party_x = 9;
+    runtime->party_y = 0;
+    runtime->party_dir = 2;
+    if (!csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+                                  initial_palette, view_projection,
+                                  second, pixels, WIDTH * 4,
+                                  &viewport_quads) ||
+        viewport_quads != 60 || memcmp(first, second, pixels) == 0)
+        goto cleanup;
+    runtime->party_x = 8;
+    runtime->party_y = 15;
+    runtime->party_dir = 3;
+    memcpy(changed_palette, initial_palette, sizeof(changed_palette));
+    changed_palette[0][0] = 64;
+    memcpy(saved, second, pixels);
+    if (csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+                                 changed_palette, view_projection,
+                                 second, pixels, WIDTH * 4,
+                                 &viewport_quads) || viewport_quads != 60 ||
+        memcmp(saved, second, pixels) != 0)
+        goto cleanup;
+    for (i = 0; i < sizeof(changed_palette); ++i)
+        ((uint8_t *)changed_palette)[i] = 63u -
+            ((uint8_t *)initial_palette)[i];
+    if (!csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+                                  changed_palette, view_projection,
+                                  second, pixels, WIDTH * 4,
+                                  &viewport_quads) ||
+        viewport_quads != 78 || memcmp(first, second, pixels) == 0 ||
+        !csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+                                  initial_palette, view_projection,
+                                  second, pixels, WIDTH * 4,
+                                  &viewport_quads) ||
+        memcmp(first, second, pixels) != 0) goto cleanup;
+    printf("CSB V2.2 reusable GL: door=%d entrance=%d changed=%zu transitions=%zu palette_changed=%zu atmosphere_changed=%zu exposure_changed=%zu viewport=door/entrance/palette/invalid restored=yes\n",
            quads, entrance_quads, changed, transitions, palette_changed,
            atmosphere_changed, exposure_changed);
     ok = 1;
@@ -251,13 +304,14 @@ cleanup:
     if (!ok) fprintf(stderr, "FAIL: reusable CSB V2.2 GL original-media probe: %s\n",
                      SDL_GetError());
     csb_v22_gl_renderer_destroy(&renderer);
+    csb_v22_gl_viewport_close(&viewport);
     if (context) SDL_GL_DestroyContext(context);
     if (window) SDL_DestroyWindow(window);
     SDL_Quit();
     csb_v22_live_material_free_f31(material);
     csb_v22_live_material_free_f31(recolored);
     csb_v1_dungeon_free(&dungeon);
-    free(first); free(second); free(profile); free(runtime);
+    free(first); free(second); free(saved); free(profile); free(runtime);
     free(graphics); free(executable);
     return ok ? 0 : 1;
 }

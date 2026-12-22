@@ -1,0 +1,35 @@
+#ifndef FIRESTAFF_CSB_V22_GL_VIEWPORT_H
+#define FIRESTAFF_CSB_V22_GL_VIEWPORT_H
+
+#include "csb_v1_boot.h"
+
+#include <stddef.h>
+#include <stdint.h>
+
+typedef struct CSB_V22_GLViewport {
+    void *state;
+} CSB_V22_GLViewport;
+
+/* Requires a current GL 3.3 core context. The caller retains the original
+ * boot-profile graphics and owns the CSB runtime; this session owns only
+ * derived CPU materials and GPU resources. */
+int csb_v22_gl_viewport_open(
+    CSB_V22_GLViewport *viewport, int width, int height,
+    const CSB_V1_BootProfile *profile,
+    const uint8_t active_palette_rgb6[16][3]);
+
+/* Read the live PC/I34 dungeon pose, refresh derived materials if the active
+ * palette changed, and return a top-left RGBA8 frame. No game state is
+ * advanced. On validation failure, output and out_quads are untouched. */
+int csb_v22_gl_viewport_draw(
+    CSB_V22_GLViewport *viewport,
+    const CSB_V1_BootProfile *profile,
+    const CSB_V1_RuntimeProfile *runtime,
+    const uint8_t active_palette_rgb6[16][3],
+    const float view_projection[16],
+    uint8_t *output_rgba, size_t output_size, int output_stride,
+    int *out_quads);
+
+void csb_v22_gl_viewport_close(CSB_V22_GLViewport *viewport);
+
+#endif

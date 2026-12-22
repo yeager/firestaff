@@ -3607,3 +3607,7 @@ synthetic density. Calibrate distance and scattering with reviewed scenes,
 then verify live camera motion and frame-time cost before admission.
 The isolated filmic exposure default was reviewed only on the F31 D1C door
 scene. Review it across authentic maps and light levels when live V2.2 runs.
+The CSB-only GL viewport session consumes current runtime pose and retained
+graphics but needs an M11-owned GL context, palette trigger and composition
+path. Verify movement, clicks and mode switches in actual gameplay before
+admitting it as the V2.2 renderer.

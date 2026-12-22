@@ -7724,3 +7724,15 @@ exactly to the reference at 1.0. English mean RGB falls from 195.0 to 151.0;
 pixels with mean RGB at least 240 fall from 5,423 to zero. The lower-exposure
 capture was inspected. Other maps, live light changes, perceptual review and
 frame-time cost remain open.
+
+## V2.2 source-scene GL viewport session
+
+The CSB-only `csb_v22_gl_viewport` owns a persistent renderer and derived
+materials while reading the caller's active runtime pose and retained F31
+graphics. ReDMCSB `DUNVIEW.C` F0093 and F0128 supply the palette and scene
+ownership boundary. English and Japanese original-media GPU runs match the
+lower-exposure standalone door image byte for byte, update from 78 door
+quads to 60 entrance quads on movement, refresh and restore a synthetic
+valid palette change, and reject an invalid palette without changing the
+output or quad count. This is a ready CSB-only GPU session API, not an M11
+presentation connection or a playable 3D mode.

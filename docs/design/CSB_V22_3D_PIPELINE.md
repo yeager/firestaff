@@ -232,6 +232,18 @@ falls from 195.0 to 151.0, and pixels with mean RGB at least 240 fall from
 5,423 to zero. The lower-exposure capture was visually inspected. This is a
 reviewable diagnostic default, not a calibrated scene exposure across maps or
 a live M11 presentation result.
+`csb_v22_gl_viewport` now assembles the admitted source scene and retained F31
+boot-profile graphics into a persistent offscreen session. Each draw reads
+the current PC/I34 runtime party pose, rebuilds source-derived material when
+the active RGB6 registers change, and delivers a top-left RGBA8 frame. The
+adapter does not advance simulation or retain a stale mesh after movement.
+On both English and Japanese original-media tests, its door frame matches
+the lower-exposure renderer frame byte for byte, entrance movement changes
+the frame and yields 60 rather than 78 quads, a valid synthetic palette
+change updates and restores the frame, and an invalid palette leaves the
+output and quad count unchanged. It still needs an M11-owned GL context,
+presentation surface, live palette trigger and lifecycle integration;
+objects and creatures remain unmeshed.
 The source D1C pit images decode as 139x24 visible and 144x24 invisible in
 both languages. Synthetic pit/invisible-pit poses from the original door view
 draw 498/456 vertices with their respective image families; their English
