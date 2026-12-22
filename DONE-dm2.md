@@ -3751,3 +3751,13 @@ DOS, Macintosh, FM Towns and Amiga. Original inputs were hash-checked before
 and after staging. This verifies selected-media startup ownership and the
 tested first-level CLI/menu paths under SDL dummy, not native presentation or
 full gameplay parity.
+
+2026-12-22 DM2 source timer-slot allocation precursor: SKProject
+`SKULLWIN/c_timer.cpp:98-121,216-257` rebuilds free timerarray slots in
+ascending order after load and pushes deleted slots at the head. The bounded
+source queue now offers an explicit allocator with that slot choice, separate
+from its monotonic session tickets. A focused C11 regression passes imported
+gaps, last-freed-first reuse, duplicate imported indices, due-timer release,
+and explicit slot reclamation. The local game rebuild, DOS New Game test and
+retail public-route WIELD test pass. No runtime damage path uses this new API
+yet, so it does not establish hero HP, defeat or damage-indicator parity.

@@ -43,15 +43,17 @@ static inline uint32_t dm2_v1_source_timer_tick(const DM2_V1_SourceTimer *t) {
 typedef struct {
     DM2_V1_SourceTimer timers[DM2_V1_SOURCE_TIMER_MAX];
     uint16_t source_indices[DM2_V1_SOURCE_TIMER_MAX];
-    /* Stable session-issued timer identities (additive DM2-003
-     * follow-up): mirrors the source timerarray slot index —
-     * c_timer.cpp:235-257 DM2_QUEUE_TIMER returns the stable slot index
-     * from the available_timeridx free-list, and c_timer.cpp:215-232
-     * DM2_DELETE_TIMER clears the slot and pushes it back.  Ticket 0 is
-     * "no timer" (the source stores -1 in owner words like the CAII
-     * slot timer word; bounded slices keep 0 to stay unsigned). */
+    /* Session-issued tickets identify a queued timer across sorted moves.
+     * They are distinct from source_indices, which represent c_timer.cpp's
+     * reusable timerarray slots. Ticket 0 is the unsigned no-timer value. */
     uint32_t tickets[DM2_V1_SOURCE_TIMER_MAX];
     uint32_t next_ticket;
+    /* SKULLWIN/c_timer.cpp:98-121,216-257 rebuilds the free source-slot
+     * chain in ascending order after load and pushes deleted slots at its
+     * head. Imported timers retain their supplied source_indices; newly
+     * allocated source owners use this LIFO tail before the lowest gap. */
+    uint16_t freed_source_slots[DM2_V1_SOURCE_TIMER_MAX];
+    size_t freed_source_slot_count;
     size_t count;
 } DM2_V1_SourceTimerQueue;
 
@@ -88,6 +90,15 @@ uint32_t dm2_v1_source_timer_enqueue_ticketed(
     const DM2_V1_SourceTimer *timer,
     uint16_t source_index,
     DM2_V1_SourceTimerResult *out_result);
+/* Allocate a unique source timerarray slot for a new owner. Unlike the
+ * additive ticket, this 0-based index can be stored in c_hero.timeridx or
+ * a DB14 record word. Imported/caller-supplied duplicate indices remain
+ * supported by the legacy enqueue; this allocator never issues one. */
+DM2_V1_SourceTimerResult dm2_v1_source_timer_enqueue_allocated(
+    DM2_V1_SourceTimerQueue *queue,
+    const DM2_V1_SourceTimer *timer,
+    uint16_t *out_source_index,
+    uint32_t *out_ticket);
 /* Cancel the timer carrying `ticket` (source DM2_DELETE_TIMER slice,
  * c_timer.cpp:215-232): removes it from the queue, 1 when found and
  * removed, 0 when the ticket is 0 or unknown (fail-closed). */

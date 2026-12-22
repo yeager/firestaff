@@ -23,10 +23,13 @@ an active `timeridx` or nonzero `damagesuffered`, so they do not supply a
 saved live-indicator frame. A source-order runtime pass needs separate
 pending-damage ownership, HP/defeat handling, and a stable refreshable
 timer slot before the HUD can consume this state. The source timer queue now
-supports reordering an existing ticket after a due-tick refresh, but its
-monotonic 32-bit ticket is not yet a proven equivalent of the signed 16-bit
-`c_hero.timeridx` slot. Resolve that slot-range/reuse contract and the defeat
-path before binding the source damage timer.
+supports reordering an existing ticket and separately allocating a reusable
+16-bit source slot after load and deletion (DONE-dm2.md). The runtime has not
+yet bound that source slot to `c_hero.timeridx`; resolve pending damage,
+defeat and timer ownership together before drawing the indicator.
+The current local `dm2_v1_m11_startup_profile_gate` fails its separate private
+PROCESS_SOUND delayed-slot assertion. That fixture uses the older candidate
+timer queue, not the new source-slot allocator; investigate it independently.
 
 The DM2 opaque floor/ceiling light transform now follows SKProject without
 excluding a scene color key. A focused DOS original-media palette oracle

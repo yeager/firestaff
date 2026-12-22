@@ -7,6 +7,43 @@ static uint32_t timer_ticks(const DM2_V1_SourceTimer *timer)
     return timer->ticks_and_map & DM2_V1_SOURCE_TIMER_TICK_MASK;
 }
 
+static int source_slot_live(const DM2_V1_SourceTimerQueue *queue,
+                            uint16_t source_index)
+{
+    size_t i;
+    for (i = 0U; i < queue->count; ++i)
+        if (queue->source_indices[i] == source_index) return 1;
+    return 0;
+}
+
+static void source_slot_remove_free(DM2_V1_SourceTimerQueue *queue,
+                                    uint16_t source_index)
+{
+    size_t i;
+    for (i = 0U; i < queue->freed_source_slot_count; ++i) {
+        if (queue->freed_source_slots[i] != source_index) continue;
+        if (i + 1U < queue->freed_source_slot_count)
+            memmove(&queue->freed_source_slots[i],
+                    &queue->freed_source_slots[i + 1U],
+                    (queue->freed_source_slot_count - i - 1U) *
+                        sizeof(queue->freed_source_slots[0]));
+        --queue->freed_source_slot_count;
+        return;
+    }
+}
+
+static void source_slot_record_free(DM2_V1_SourceTimerQueue *queue,
+                                    uint16_t source_index)
+{
+    size_t i;
+    if (source_index >= DM2_V1_SOURCE_TIMER_MAX ||
+        queue->freed_source_slot_count >= DM2_V1_SOURCE_TIMER_MAX ||
+        source_slot_live(queue, source_index)) return;
+    for (i = 0U; i < queue->freed_source_slot_count; ++i)
+        if (queue->freed_source_slots[i] == source_index) return;
+    queue->freed_source_slots[queue->freed_source_slot_count++] = source_index;
+}
+
 void dm2_v1_source_timer_queue_init(DM2_V1_SourceTimerQueue *queue)
 {
     if (queue != NULL) {
@@ -93,10 +130,55 @@ uint32_t dm2_v1_source_timer_enqueue_ticketed(
     queue->source_indices[position] = source_index;
     queue->tickets[position] = ticket;
     ++queue->count;
+    source_slot_remove_free(queue, source_index);
     if (out_result != NULL) {
         *out_result = DM2_V1_SOURCE_TIMER_OK;
     }
     return ticket;
+}
+
+DM2_V1_SourceTimerResult dm2_v1_source_timer_enqueue_allocated(
+    DM2_V1_SourceTimerQueue *queue,
+    const DM2_V1_SourceTimer *timer,
+    uint16_t *out_source_index,
+    uint32_t *out_ticket)
+{
+    uint16_t source_index;
+    uint32_t ticket;
+    DM2_V1_SourceTimerResult result;
+    size_t i;
+
+    if (out_source_index) *out_source_index = UINT16_MAX;
+    if (out_ticket) *out_ticket = 0U;
+    if (!queue || !timer || timer->type == 0U)
+        return DM2_V1_SOURCE_TIMER_DISPATCH_REJECTED;
+    if (queue->count >= DM2_V1_SOURCE_TIMER_MAX)
+        return DM2_V1_SOURCE_TIMER_FULL;
+
+    source_index = UINT16_MAX;
+    for (i = queue->freed_source_slot_count; i > 0U; --i) {
+        uint16_t candidate = queue->freed_source_slots[i - 1U];
+        if (!source_slot_live(queue, candidate)) {
+            source_index = candidate;
+            break;
+        }
+    }
+    if (source_index == UINT16_MAX) {
+        for (i = 0U; i < DM2_V1_SOURCE_TIMER_MAX; ++i) {
+            if (!source_slot_live(queue, (uint16_t)i)) {
+                source_index = (uint16_t)i;
+                break;
+            }
+        }
+    }
+    if (source_index == UINT16_MAX)
+        return DM2_V1_SOURCE_TIMER_FULL;
+    ticket = dm2_v1_source_timer_enqueue_ticketed(
+        queue, timer, source_index, &result);
+    if (result != DM2_V1_SOURCE_TIMER_OK) return result;
+    if (out_source_index) *out_source_index = source_index;
+    if (out_ticket) *out_ticket = ticket;
+    return DM2_V1_SOURCE_TIMER_OK;
 }
 
 int dm2_v1_source_timer_cancel(
@@ -104,12 +186,14 @@ int dm2_v1_source_timer_cancel(
     uint32_t ticket)
 {
     size_t i;
+    uint16_t freed_source_index;
 
     if (queue == NULL || ticket == 0U) {
         return 0;
     }
     for (i = 0U; i < queue->count; i++) {
         if (queue->tickets[i] == ticket) {
+            freed_source_index = queue->source_indices[i];
             if (i + 1U < queue->count) {
                 memmove(&queue->timers[i], &queue->timers[i + 1U],
                         (queue->count - 1U - i) * sizeof(queue->timers[0]));
@@ -122,6 +206,7 @@ int dm2_v1_source_timer_cancel(
                             sizeof(queue->tickets[0]));
             }
             --queue->count;
+            source_slot_record_free(queue, freed_source_index);
             return 1;
         }
     }
@@ -160,6 +245,7 @@ int dm2_v1_source_timer_cancel_source_index(
                 (queue->count - 1U - match) * sizeof(queue->tickets[0]));
     }
     --queue->count;
+    source_slot_record_free(queue, source_index);
     return 1;
 }
 
@@ -347,6 +433,7 @@ DM2_V1_SourceTimerResult dm2_v1_source_timer_pop_due(
     DM2_V1_SourceTimer *out_timer,
     uint16_t *out_source_index)
 {
+    uint16_t freed_source_index;
     if (queue == NULL || queue->count == 0U) {
         return DM2_V1_SOURCE_TIMER_EMPTY;
     }
@@ -356,6 +443,7 @@ DM2_V1_SourceTimerResult dm2_v1_source_timer_pop_due(
     if (out_timer != NULL) {
         *out_timer = queue->timers[0];
     }
+    freed_source_index = queue->source_indices[0];
     if (out_source_index != NULL) {
         *out_source_index = queue->source_indices[0];
     }
@@ -368,6 +456,7 @@ DM2_V1_SourceTimerResult dm2_v1_source_timer_pop_due(
                 (queue->count - 1U) * sizeof(queue->tickets[0]));
     }
     --queue->count;
+    source_slot_record_free(queue, freed_source_index);
     return DM2_V1_SOURCE_TIMER_OK;
 }
 

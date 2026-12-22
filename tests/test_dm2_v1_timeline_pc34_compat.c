@@ -44,6 +44,71 @@ static __attribute__((unused)) bool capture_dispatch(void *context, const DM2_V1
     return capture->reject_type != (int)timer->type;
 }
 
+static void check_source_slot_allocation(void)
+{
+    DM2_V1_SourceTimerQueue queue;
+    DM2_V1_SourceTimer timer = make_timer(8U, 0x0cU, 0U);
+    uint16_t slot = UINT16_MAX;
+    uint32_t first_ticket = 0U, second_ticket = 0U;
+    uint32_t ticket = 0U;
+    unsigned int i;
+
+    /* REARRANGE_TIMERLIST chains unused save slots in ascending order. */
+    dm2_v1_source_timer_queue_init(&queue);
+    assert(dm2_v1_source_timer_enqueue(&queue, &timer, 0U) ==
+           DM2_V1_SOURCE_TIMER_OK);
+    assert(dm2_v1_source_timer_enqueue(&queue, &timer, 2U) ==
+           DM2_V1_SOURCE_TIMER_OK);
+    assert(dm2_v1_source_timer_enqueue_allocated(
+               &queue, &timer, &slot, &first_ticket) ==
+           DM2_V1_SOURCE_TIMER_OK && slot == 1U && first_ticket != 0U);
+    assert(dm2_v1_source_timer_enqueue_allocated(
+               &queue, &timer, &slot, &second_ticket) ==
+           DM2_V1_SOURCE_TIMER_OK && slot == 3U &&
+           second_ticket != first_ticket);
+
+    /* DELETE_TIMER puts each released slot at the head of the free chain. */
+    assert(dm2_v1_source_timer_cancel(&queue, first_ticket));
+    assert(dm2_v1_source_timer_cancel(&queue, second_ticket));
+    assert(dm2_v1_source_timer_enqueue_allocated(
+               &queue, &timer, &slot, &ticket) ==
+           DM2_V1_SOURCE_TIMER_OK && slot == 3U);
+    assert(dm2_v1_source_timer_enqueue_allocated(
+               &queue, &timer, &slot, &ticket) ==
+           DM2_V1_SOURCE_TIMER_OK && slot == 1U);
+
+    /* A caller-supplied import may have duplicate indices. The allocator
+     * must wait until the last owner releases such a slot. */
+    dm2_v1_source_timer_queue_init(&queue);
+    for (i = 0U; i < 10U; ++i)
+        assert(dm2_v1_source_timer_enqueue(&queue, &timer, (uint16_t)i) ==
+               DM2_V1_SOURCE_TIMER_OK);
+    ticket = dm2_v1_source_timer_enqueue_ticketed(
+        &queue, &timer, 9U, NULL);
+    assert(ticket != 0U);
+    assert(dm2_v1_source_timer_cancel(&queue, ticket));
+    assert(dm2_v1_source_timer_enqueue_allocated(
+               &queue, &timer, &slot, &ticket) ==
+           DM2_V1_SOURCE_TIMER_OK && slot == 10U);
+    assert(dm2_v1_source_timer_cancel_source_index(&queue, 9U));
+    assert(dm2_v1_source_timer_enqueue_allocated(
+               &queue, &timer, &slot, &ticket) ==
+           DM2_V1_SOURCE_TIMER_OK && slot == 9U);
+
+    /* A due timer releases its source slot; an explicit owner reclaiming
+     * that slot removes it from the allocator's free chain. */
+    dm2_v1_source_timer_queue_init(&queue);
+    assert(dm2_v1_source_timer_enqueue(&queue, &timer, 4U) ==
+           DM2_V1_SOURCE_TIMER_OK);
+    assert(dm2_v1_source_timer_pop_due(&queue, 8U, NULL, &slot) ==
+           DM2_V1_SOURCE_TIMER_OK && slot == 4U);
+    assert(dm2_v1_source_timer_enqueue(&queue, &timer, 4U) ==
+           DM2_V1_SOURCE_TIMER_OK);
+    assert(dm2_v1_source_timer_enqueue_allocated(
+               &queue, &timer, &slot, &ticket) ==
+           DM2_V1_SOURCE_TIMER_OK && slot == 0U);
+}
+
 int main(void)
 {
     DM2_V1_SourceTimerQueue queue;
@@ -166,5 +231,6 @@ int main(void)
            DM2_V1_SOURCE_TIMER_DISPATCH_REJECTED);
     assert(strstr(dm2_v1_source_timer_source_evidence(),
                   "DM2_cmp_timers") != NULL);
+    check_source_slot_allocation();
     return 0;
 }
