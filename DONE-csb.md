@@ -7463,5 +7463,19 @@ linear albedo of the corresponding original F31 floor, ceiling, wall or
 door bitmap. Both English and Japanese original-media runs pass for entrance
 and closed-door poses. The door-center readback matches the gamma-converted
 source material mean within three 8-bit values per channel. This confirms
-source color reaches the GPU for these probes; texture detail, live palette
-changes, lighting and gameplay integration are still open.
+source color reaches the GPU for these probes. The atlas follow-up below
+supersedes flat means; live palette changes, lighting and gameplay
+integration are still open.
+
+## V2.2 original texture GPU diagnostic
+
+Four original FM Towns images now pack into a 512x256 sRGB atlas in memory,
+with 56,672 opaque source pixels in both English and Japanese editions. The
+OpenGL probe samples this atlas on every emitted wall, floor, ceiling, door
+and stair surface. GPU readback found 36,610 horizontal color transitions in
+the entrance scene and 30,057 at the closed west door on this Mesa host;
+the prior flat-material diagnostic had only broad color regions. Hatari's
+closed west-door capture was used to inspect perspective and major forms.
+Repeated preprojected bitmap details and the absence of live F0093 palette
+changes prevent a visual-parity claim. This remains a separate probe, not
+the game's active V2.2 renderer.

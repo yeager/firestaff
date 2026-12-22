@@ -66,14 +66,18 @@ geometry, landing continuity and the next-map connection remain open.
 `probes/firestaff_csb_v22_gl_mesh_probe.c` opens an offscreen OpenGL 3.3 core
 context and draws the source-derived entrance or west-door mesh with depth
 testing and face culling. It decodes the four source bitmap families and
-uses their mean linear albedo per surface; it does not yet upload their image
-detail as textures. On this host, Mesa 4.6 rendered 360 vertices for the
+packs their sRGB albedo into a bounded 512x256 atlas in RAM and uploads it
+as an sRGB GPU texture. On this host, Mesa 4.6 rendered 360 vertices for the
 English and Japanese entrance views and 468 for the closed-door views. The
-center door pixel matches the expected source-mean albedo after gamma
-conversion. The 90-degree vertical diagnostic camera approximates the
-Hatari west-door width. This tests that original-media color and triangles
-reach a GPU framebuffer, not that the 3D mode runs in M11. No source texture
-details, PBR, HDR, lighting,
+English and Japanese original-media tests each find 56,672 opaque atlas
+pixels. GPU readback records 36,610 horizontal color transitions for the
+entrance and 30,057 for the door view, confirming that source image detail
+reaches the framebuffer. The 90-degree vertical diagnostic camera
+approximates the Hatari west-door width. This tests source texture delivery,
+not that the 3D mode runs in M11. The original bitmap views are already
+perspective-projected, so the current tile UVs repeat and stretch their
+patterns. Their mapping needs review against the emulator and a real 3D
+material plan. No PBR, HDR, lighting,
 shadows, reflections, temporal effects or performance budget is verified.
 
 The probe builds without touching game files or extracting media to disk:
@@ -82,7 +86,8 @@ The probe builds without touching game files or extracting media to disk:
 cc -std=c11 -O2 -ffunction-sections -fdata-sections -Iinclude \
   -Wl,--gc-sections probes/firestaff_csb_v22_gl_mesh_probe.c \
   src/csb/csb_v22_scene_cell.c src/csb/csb_v22_scene_snapshot.c \
-  src/csb/csb_v22_scene_mesh.c src/csb/csb_v22_fmtowns_material.c \
+  src/csb/csb_v22_scene_mesh.c src/csb/csb_v22_fmtowns_atlas.c \
+  src/csb/csb_v22_fmtowns_material.c \
   src/csb/csb_v22_material.c src/csb/csb_v1_fmtowns_graphics_dat.c \
   src/csb/csb_v1_dungeon_loader_pc34_compat.c \
   src/shared/dungeon_decompressor_ftl.c \
