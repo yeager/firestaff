@@ -3770,3 +3770,11 @@ GAME_LOAD candidate now use that replay order. The original-media private
 PROCESS_SOUND gate, DOS New Game, DOS ornate sound and sound-queue tests pass
 locally. These checks do not prove audible playback or an original-executable
 same-scene capture.
+
+2026-12-22 DM2 delayed sound reservation follow-up: The GEN1 delayed
+queue now stores class bytes in the DOS source slot order, category, index,
+field (`SKWINDOS/src/c_sfx.cpp:303-327`). A focused source-order regression
+checks the stored bytes and replays them through GEN1, resolving the same
+sample. The sound-queue unit test, original-media PROCESS_SOUND gate, DOS
+ornate sound and DOS New Game tests pass after the change. Live audible
+output and a matched original-executable sound trace remain open.

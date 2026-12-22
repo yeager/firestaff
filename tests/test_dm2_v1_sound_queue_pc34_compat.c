@@ -222,9 +222,17 @@ int main(void)
     assert(r.timer_type == 0x15 && r.timer_actor == 6 && r.timer_a == 0);
     assert(r.timer_mticks == 1000 + 2 - 1);
     assert(st.delayed[0].l_00 == 1);
-    assert(st.delayed[0].barr_04[0] == 1 && st.delayed[0].barr_04[1] == 3);
-    assert(st.delayed[0].barr_04[2] == 2 && st.delayed[0].barr_04[3] == 2);
+    assert(st.delayed[0].barr_04[0] == 1 && st.delayed[0].barr_04[1] == 2);
+    assert(st.delayed[0].barr_04[2] == 3 && st.delayed[0].barr_04[3] == 2);
     assert(st.delayed[0].w_0a == 6 && st.delayed[0].w_0c == 30);
+    /* SKWINDOS/src/c_sound.cpp:551-566 must resolve the same entry when
+     * PROCESS_SOUND replays the stored slot with fields 1 and 2 swapped. */
+    assert(dm2_v1_sound_queue_noise_gen1(&st,
+        (int8_t)st.delayed[0].barr_04[0],
+        (int8_t)st.delayed[0].barr_04[2],
+        (int8_t)st.delayed[0].barr_04[1],
+        st.delayed[0].w_0a, st.delayed[0].w_0c, 40, 50, 1,
+        &env, &r) == 1 && r.sample_id == 7);
     /* fill the remaining delayed slots, then reject */
     for (int i = 1; i < 8; ++i)
         assert(dm2_v1_sound_queue_noise_gen1(&st, 1, 3, 2, 6, 30, 40, 50,

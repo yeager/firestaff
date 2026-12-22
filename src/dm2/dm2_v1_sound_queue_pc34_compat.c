@@ -545,8 +545,10 @@ int dm2_v1_sound_queue_noise_gen1(DM2_V1_SoundQueueState *state,
         }
         state->delayed[slot].l_00 = 1;
         state->delayed[slot].barr_04[0] = (uint8_t)cls1;
-        state->delayed[slot].barr_04[1] = (uint8_t)cls2;
-        state->delayed[slot].barr_04[2] = (uint8_t)cls3;
+        /* SKWINDOS/src/c_sfx.cpp:303-327 stores GEN1's fourth argument
+         * before its second argument for later PROCESS_SOUND replay. */
+        state->delayed[slot].barr_04[1] = (uint8_t)cls3;
+        state->delayed[slot].barr_04[2] = (uint8_t)cls2;
         state->delayed[slot].barr_04[3] = (uint8_t)env->current_map;
         state->delayed[slot].barr_04[4] = (uint8_t)x;
         state->delayed[slot].barr_04[5] = (uint8_t)y;
