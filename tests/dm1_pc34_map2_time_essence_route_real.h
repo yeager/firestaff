@@ -701,6 +701,12 @@ static int dm1_pc34_map2_time_essence_route_real(M11_GameViewState *s,unsigned c
  TIME_REQUIRE(dm1cavern_walk(s,fb,16,3,1)&&dm1gem_raw_sensor(s,94,0xcc5d,0x0001,0xb3c0,0x1be0)&&
   dm1gem_raw_sensor(s,93,0xfffe,0x0001,0xb048,0x1be0)&&(dm1central_square(s,15,3)&8),
   "actual closed first pit and inactive TP admit the party to the original CLEAR0/SET7 second-pit switch");
+ /* Let the live guard leave the far side of the open pit while ordinary
+  * REST advances every source AI, food and timer owner. */
+ TIME_REQUIRE(M11_GameView_HandleInput(s,M12_MENU_INPUT_REST_TOGGLE)!=M11_GAME_INPUT_IGNORED&&s->resting,"ordinary REST begins behind the open source pit");
+ for(int restTick=0;restTick<256&&s->resting&&dm1iron_party_alive(s);restTick++)(void)M11_GameView_AdvanceIdleTick(s);
+ if(s->resting)TIME_REQUIRE(M11_GameView_HandleInput(s,M12_MENU_INPUT_REST_TOGGLE)!=M11_GAME_INPUT_IGNORED&&!s->resting,"ordinary wake ends bounded rest behind the open pit");
+ TIME_REQUIRE(dm1iron_party_alive(s),"bounded native rest retains all original champions");
  tick=s->world.gameTick;
  int shortClick=dm1gem_wall_click(s,fb);
  fprintf(stderr,"actual Time source93 CLEAR0 click%d GT%u->%u pit%02x nativeCLEAR0=%d SET7=%d\n",shortClick,tick,s->world.gameTick,dm1central_square(s,15,3),dm1matrix_events(s,15,3,1,tick),dm1matrix_events(s,15,3,0,tick+7));
