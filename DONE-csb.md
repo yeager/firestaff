@@ -7932,3 +7932,17 @@ without any test-written actor transform. The resulting frame changes 8,981
 of 256,000 pixels, and the English turned frame was visually inspected.
 This verifies a source-driven turn and aspect refresh, not square-to-square
 movement, attack animation or emulator image parity.
+
+## V2.2 shared HDR highlight bloom
+
+The CSB-only GL renderer now adds a bounded nine-sample, small-radius HDR
+highlight glow before its filmic display curve. The default strength is
+0.04, with a 0..0.25 control; zero disables bloom. Because the pass samples
+the composited HDR scene, it covers dungeon surfaces and supported actors
+consistently. English and Japanese F31 door probes change 20,129 of 256,000
+pixels when bloom is disabled, then restore exact output at the default;
+out-of-range strengths are rejected. The English capture was visually
+inspected. One local Mesa radeonsi run of 120 static original door frames,
+including synchronous readback, measured 0.905 ms p50 and 0.920 ms p95.
+This verifies the focused pass and one static performance sample, not a
+multi-scale cinematic bloom, moving-scene budget or M11 integration.

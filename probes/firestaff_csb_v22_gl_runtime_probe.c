@@ -124,6 +124,7 @@ int main(int argc, char **argv)
     size_t graphics_size = 0, executable_size = 0;
     size_t pixels, i, changed = 0, transitions = 0, palette_changed = 0;
     size_t atmosphere_changed = 0;
+    size_t bloom_changed = 0;
     size_t exposure_changed = 0;
     size_t actor_changed = 0;
     size_t group_changed = 0;
@@ -208,6 +209,18 @@ int main(int argc, char **argv)
         memcmp(first, second, pixels) != 0 ||
         !write_capture(argc >= 5 && !bench ? argv[4] : NULL, first))
         goto cleanup;
+    if (!csb_v22_gl_renderer_set_bloom(&renderer, 0.0f) ||
+        !csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
+                                  second, pixels, WIDTH * 4)) goto cleanup;
+    for (i = 0; i < pixels; i += 4)
+        bloom_changed += memcmp(first + i, second + i, 3u) != 0;
+    if (bloom_changed < 100u ||
+        !csb_v22_gl_renderer_set_bloom(&renderer, 0.04f) ||
+        !csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
+                                  second, pixels, WIDTH * 4) ||
+        memcmp(first, second, pixels) != 0 ||
+        csb_v22_gl_renderer_set_bloom(&renderer, -0.01f) ||
+        csb_v22_gl_renderer_set_bloom(&renderer, 0.26f)) goto cleanup;
     runtime->party_x = 9;
     runtime->party_y = 0;
     runtime->party_dir = 2;
@@ -564,11 +577,11 @@ int main(int argc, char **argv)
     for (i = 0; i < pixels; i += 4)
         turn_changed += memcmp(first + i, second + i, 3u) != 0;
     if (turn_changed < 100u) goto cleanup;
-    printf("CSB V2.2 reusable GL: door=%d entrance=%d active=%d actors=%d uploads=%llu changed=%zu transitions=%zu palette_changed=%zu atmosphere_changed=%zu exposure_changed=%zu actor_changed=%zu group_changed=%zu active_changed=%zu turn_changed=%zu viewport=door/entrance/palette/invalid/unresolved-gate/active-mummy restored=yes\n",
+    printf("CSB V2.2 reusable GL: door=%d entrance=%d active=%d actors=%d uploads=%llu changed=%zu transitions=%zu palette_changed=%zu atmosphere_changed=%zu bloom_changed=%zu exposure_changed=%zu actor_changed=%zu group_changed=%zu active_changed=%zu turn_changed=%zu viewport=door/entrance/palette/invalid/unresolved-gate/active-mummy restored=yes\n",
            quads, entrance_quads, active_quads, active_actor_count,
            (unsigned long long)cached_uploads,
            changed, transitions, palette_changed,
-           atmosphere_changed, exposure_changed, actor_changed,
+           atmosphere_changed, bloom_changed, exposure_changed, actor_changed,
            group_changed, active_changed, turn_changed);
     ok = 1;
 cleanup:

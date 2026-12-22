@@ -3569,10 +3569,10 @@ teleporter animation and interaction, fake-wall ornaments,
 object and
 creature meshes and
 original-media textures; supply verified normal and
-roughness maps. Integrate the diagnostic's GPU lighting and source-derived
-linear environment image into the live viewport; add HDRI calibration,
-contact shadows,
-atmospheric depth, reviewed reflections, tone mapping, bloom, temporal AA and
+roughness maps. The isolated GL viewport has estimated GGX materials,
+source-derived environment light, atmospheric depth, filmic tone mapping and
+a small-radius HDR highlight bloom. Calibrate HDRI lighting, add realistic
+contact shadows, reviewed reflections, multi-scale bloom, temporal AA and
 velocity-based motion blur across the scene. Measure frame time and memory on
 supported hardware. Preserve Original mode and keep V2.2 unavailable until a
 complete playable 3D path can be verified with original media.

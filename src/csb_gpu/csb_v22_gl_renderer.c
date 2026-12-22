@@ -24,6 +24,7 @@ typedef struct CSB_V22_GLState {
     int width, height;
     float atmosphere_density;
     float exposure;
+    float bloom_strength;
     GLuint scene_program, display_program;
     GLuint vao, vbo;
     GLuint albedo, detail, environment, actor_detail;
@@ -99,8 +100,24 @@ static const char display_vertex_source[] =
 static const char display_fragment_source[] =
     "#version 330 core\n"
     "in vec2 uv; out vec4 result; uniform sampler2D hdr_scene;\n"
-    "uniform float exposure;\n"
-    "void main(){vec3 radiance=texture(hdr_scene,uv).rgb*exposure;\n"
+    "uniform float exposure,bloom_strength;\n"
+    "vec3 bright(vec2 p){vec3 c=texture(hdr_scene,p).rgb;"
+    "float l=dot(c,vec3(0.2126,0.7152,0.0722));"
+    "return c*max(l-1.0,0.0)/max(l,0.0001);}\n"
+    "void main(){vec3 radiance=texture(hdr_scene,uv).rgb;\n"
+    "if(bloom_strength>0.0){\n"
+    "vec2 px=1.0/vec2(textureSize(hdr_scene,0));\n"
+    "vec3 glow=bright(uv)*0.20;\n"
+    "glow+=bright(uv+vec2(4.0,0.0)*px)*0.10;\n"
+    "glow+=bright(uv-vec2(4.0,0.0)*px)*0.10;\n"
+    "glow+=bright(uv+vec2(0.0,4.0)*px)*0.10;\n"
+    "glow+=bright(uv-vec2(0.0,4.0)*px)*0.10;\n"
+    "glow+=bright(uv+vec2(3.0,3.0)*px)*0.10;\n"
+    "glow+=bright(uv+vec2(-3.0,3.0)*px)*0.10;\n"
+    "glow+=bright(uv+vec2(3.0,-3.0)*px)*0.10;\n"
+    "glow+=bright(uv+vec2(-3.0,-3.0)*px)*0.10;\n"
+    "radiance+=glow*bloom_strength;}\n"
+    "radiance*=exposure;\n"
     "vec3 mapped=(radiance*(2.51*radiance+0.03))/"
     "(radiance*(2.43*radiance+0.59)+0.14);\n"
     "result=vec4(pow(clamp(mapped,0.0,1.0),vec3(1.0/2.2)),1.0);}\n";
@@ -204,6 +221,7 @@ int csb_v22_gl_renderer_create(
     state->width = width;
     state->height = height;
     state->exposure = 0.45f;
+    state->bloom_strength = 0.04f;
     state->readback = (uint8_t *)malloc((size_t)width * height * 4u);
     state->scene_program = link_program(scene_vertex_source,
                                         scene_fragment_source);
@@ -353,6 +371,17 @@ int csb_v22_gl_renderer_set_exposure(
     return 1;
 }
 
+int csb_v22_gl_renderer_set_bloom(
+    CSB_V22_GLRenderer *renderer, float strength)
+{
+    CSB_V22_GLState *state;
+    if (!renderer || !(state = (CSB_V22_GLState *)renderer->state) ||
+        !isfinite(strength) || strength < 0.0f || strength > 0.25f)
+        return 0;
+    state->bloom_strength = strength;
+    return 1;
+}
+
 static GLuint actor_texture_for_draw(CSB_V22_GLState *state,
                                       const CSB_V22_GLActorDraw *actor)
 {
@@ -483,6 +512,9 @@ static int draw_internal(
     glUniform1i(glGetUniformLocation(state->display_program, "hdr_scene"), 0);
     glUniform1f(glGetUniformLocation(state->display_program, "exposure"),
                 state->exposure);
+    glUniform1f(glGetUniformLocation(state->display_program,
+                                    "bloom_strength"),
+                state->bloom_strength);
     glDrawArrays(GL_TRIANGLES, 0, 3);
     glReadPixels(0, 0, state->width, state->height, GL_RGBA,
                  GL_UNSIGNED_BYTE, state->readback);
