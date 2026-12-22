@@ -6242,6 +6242,13 @@ The focused route test and the original-media regression for Entrance,
 first move, D3, D2 and D1 pass. D1L and other wall ornaments remain
 unverified against original emulator frames.
 
+Hatari's Atari cursor-left sidestep from the D1R mirror pose at (9,8,2)
+matches the native `strafe-left` input at all 64,000 RGB pixels, SHA-256
+`0c36ef0a26e1ba9c1f94c441a24f3ecb19baeb76b5248f8bf15a5d587b63cd3b`.
+The original-media regression now covers that next movement frame. The
+native replay token `left` means turn-left, so it is not equivalent to
+the original cursor-left key. This check does not exercise D1L.
+
 ## Atari footprint coordinate set (2026-12-21)
 
 The Atari footprint projection now uses G0206 set 1, as selected by STARTUP2.C. ST21 original graphic dimensions support the mapping. A focused regression covers all nine views and mirroring.
