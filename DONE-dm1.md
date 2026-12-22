@@ -1,3 +1,12 @@
+## PC34 held-object and eye presentation (2026-12-22)
+
+`m11_dm1_real_object_names` passed locally with the original DOS 3.4 archive.
+It checked held-cursor rendering for 605 original Things, including the
+apple, and verified the source-font object label, object-description panel,
+and native eye-button release path. Its in-memory frame checks establish
+these runtime routes; they do not compare every cursor or label pixel with
+an independently captured DOS executable frame.
+
 ## PC34 focused plates and doors (2026-12-22)
 
 Local original-media checks passed for the Level 8 A plate and its native pit
