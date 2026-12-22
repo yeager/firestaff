@@ -3321,3 +3321,11 @@ same position as Hatari, 62,103 of 64,000 pixels match; 1,897 differences
 remain in two wall regions at x=60..163, y=53..123. Determine whether the
 live wall material order or source state causes those differences before
 claiming a matched dungeon viewport.
+
+ReDMCSB `DUNVIEW.C` F0128:8487-8496 calls D3L and D3R in the same order as
+the native plan, and `DUNGEON.C` F0150:1371-1400 plus F0152:1481-1493
+confirm the relative coordinate mapping. A transient original-STX trial
+forcing the nonflipped Atari wall variant reduced the first-frame match from
+62,103 to 59,486 pixels, so that variant alone does not explain the two wall
+regions. No source or media was changed by the trial. Inspect the D3L/D3R
+surface placement and original per-square material state next.
