@@ -10496,3 +10496,16 @@ The action-icon painter now applies all 16 entries of ReDMCSB
 indices become black. A same-phase original candidate capture improves from
 2,785 to 2,766 differing full-frame pixels and from 53 to 34 action-area
 pixels. The remaining icon silhouette difference is open.
+## Normal PC34 fourth six-plate activation (2026-12-21)
+
+A focused continuous original-media replay adds
+`FIRESTAFF_TEST_DM1_NORMAL_MAP8_FOURTH_PLATE_ONLY=1` to the verified
+first-through-third flags and exits 0. No fourth distinct spare item
+remains in the source-carried candidate set. After the third fireball
+retires, ordinary west movement and rendered floor pickup reclaim item
+`0x1827` from the second plate while preserving its unique owner.
+Ordinary east movement and rendered floor drop reuse it on sensor259 at
+`(19,4)`; an immediate north strafe avoids the native lower-row
+fireball. The party reaches `(18,3,E)` at tick34646, HP20/19/13.
+All three plate items, chest and Green Gem retain one owner each.
+Two plates and the field exit remain open.
