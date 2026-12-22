@@ -14,6 +14,12 @@
   Modern renderer, plus a static swamp-slime mesh study in the optional GPU
   path. Other creatures still use billboards; the closed-door source view
   remains on the CPU path until GPU visibility matches it.
+- Add an explicit opt-in admission path and reproducible synthetic preview
+  maps for Modern wall, floor, and door albedo, normal, and roughness. The
+  pack is disabled by default and creates no V2.2 review receipt.
+- Capture the original PC 3.4 first-Mummy loss sequence through its natural
+  public-input route in DOSBox-X. A matching physical Firestaff loss frame
+  remains to be verified.
 - Advance the original-media DM1 PC34 normal-resource route by feeding the
   existing prisoner ration to WUUF. The verified replay now reaches tick
   30348; the later prisoner corridor remains blocked by a nearby group.
