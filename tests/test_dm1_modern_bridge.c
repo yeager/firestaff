@@ -42,8 +42,13 @@ int main(void){
     assert(scene.solid[4][4]&&scene.materialId[4][4]==wall);
     assert(!scene.solid[4][5]&&scene.materialId[4][5]==floor);
     assert(scene.solid[4][6]&&scene.materialId[4][6]==door);
+    assert(scene.sourceClass[4][4]==0&&scene.sourceClass[4][5]==1&&
+           scene.sourceClass[4][6]==4);
     assert(dm1_modern_scene_set_source_cell(&scene,6,4,0x80,0));
     assert(!scene.solid[4][6]);
+    assert(dm1_modern_scene_set_source_cell(&scene,7,4,0x40,0));
+    assert(dm1_modern_scene_set_source_cell(&scene,8,4,0x60,0));
+    assert(scene.sourceClass[4][7]==2&&scene.sourceClass[4][8]==3);
     assert(dm1_modern_scene_bind_v22_materials(&scene,reviewed_texture,NULL));
     assert(scene.materials[0].albedo.width==1);
     assert(scene.materials[0].normal.width==2);

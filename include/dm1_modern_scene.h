@@ -9,6 +9,13 @@ extern "C" {
 
 #define DM1_MODERN_GRID_SIZE 32
 #define DM1_MODERN_MATERIAL_CAPACITY 16
+#define DM1_MODERN_PRIMITIVE_CAPACITY 128
+
+typedef enum Dm1ModernPrimitiveKind {
+    DM1_MODERN_CREATURE = 1,
+    DM1_MODERN_ITEM = 2,
+    DM1_MODERN_PROJECTILE = 3
+} Dm1ModernPrimitiveKind;
 
 typedef struct Dm1ModernTexture {
     const uint8_t *rgba8;
@@ -44,9 +51,19 @@ typedef struct Dm1ModernCamera {
     float fieldOfViewRadians;
 } Dm1ModernCamera;
 
+typedef struct Dm1ModernPrimitive {
+    Dm1ModernPrimitiveKind kind;
+    float x,y,z;
+    float previousX,previousY,previousZ;
+    float width,height;
+    uint8_t materialId;
+    Dm1ModernTexture sprite; /* Optional reviewed art; neutral fallback otherwise. */
+} Dm1ModernPrimitive;
+
 typedef struct Dm1ModernScene {
     uint8_t solid[DM1_MODERN_GRID_SIZE][DM1_MODERN_GRID_SIZE];
     uint8_t materialId[DM1_MODERN_GRID_SIZE][DM1_MODERN_GRID_SIZE];
+    uint8_t sourceClass[DM1_MODERN_GRID_SIZE][DM1_MODERN_GRID_SIZE];
     Dm1ModernMaterial materials[DM1_MODERN_MATERIAL_CAPACITY];
     uint8_t proceduralRoughness[DM1_MODERN_MATERIAL_CAPACITY][16];
     uint8_t floorMaterialId;
@@ -56,6 +73,8 @@ typedef struct Dm1ModernScene {
     float lightDirection[3];
     float lightColor[3];
     float lightIntensity;
+    Dm1ModernPrimitive primitives[DM1_MODERN_PRIMITIVE_CAPACITY];
+    int primitiveCount;
 } Dm1ModernScene;
 
 typedef struct Dm1ModernFrame {
@@ -87,6 +106,8 @@ typedef struct Dm1ModernTemporalHistory {
 void dm1_modern_scene_init(Dm1ModernScene *scene);
 int dm1_modern_scene_set_cell(Dm1ModernScene *scene, int x, int z,
                               int solid, unsigned materialId);
+int dm1_modern_scene_add_primitive(Dm1ModernScene *scene,
+                                    const Dm1ModernPrimitive *primitive);
 int dm1_modern_scene_render(const Dm1ModernScene *scene,
                             const Dm1ModernCamera *camera,
                             const Dm1ModernFrame *frame);

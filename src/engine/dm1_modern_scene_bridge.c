@@ -79,5 +79,7 @@ int dm1_modern_scene_set_source_cell(Dm1ModernScene *scene,int x,int z,
     if(shape.material_id<0||shape.material_id>=DM1_MODERN_MATERIAL_CAPACITY)return 0;
     /* Only the game runtime may decide whether a door/fake wall blocks. */
     solid=sourceType==0?1:(sourceType==4||sourceType==6?isBlocking:0);
-    return dm1_modern_scene_set_cell(scene,x,z,solid,(unsigned)shape.material_id);
+    if(!dm1_modern_scene_set_cell(scene,x,z,solid,(unsigned)shape.material_id))return 0;
+    scene->sourceClass[z][x]=(uint8_t)sourceType;
+    return 1;
 }

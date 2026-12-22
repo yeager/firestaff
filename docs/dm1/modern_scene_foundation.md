@@ -40,6 +40,14 @@ parity remains an explicit selectable mode. Modern mode integration should
 map dungeon cell types through the existing V2.2 shape/material bridge and
 never change collision, timing, item ownership, or other game state.
 
+The reference geometry now distinguishes solid wall cells, recessed closed
+door panels, lower pit floors, and shallow stair treads. A bounded list of
+camera-facing creature, item, and projectile billboards can be depth-tested
+against that geometry. Each billboard records current and previous position,
+material ID, and optional reviewed sprite art; missing art uses neutral
+material color. These are provisional shapes, not source-authenticated object
+models or animations.
+
 `dm1_modern_scene_bridge` performs that mapping through
 `m11_v22_shape_for_cell()` and `m11_v22_material_get()`. The host supplies the
 live door/fake-wall blocking state; the bridge never decides gameplay

@@ -8,7 +8,9 @@ int main(void) {
  Dm1ModernScene scene; Dm1ModernCamera camera={0}; Dm1ModernFrame frame={0};
  Dm1ModernPostFx post={0}; float *scratch,*baseline;
  Dm1ModernTemporalHistory history={0};
- unsigned char rgba[N*4]; int i, sawWall=0, sawFloor=0, sawVelocity=0;
+ unsigned char rgba[N*4]; int i, sawWall=0, sawFloor=0, sawVelocity=0, sawPrimitive=0;
+ Dm1ModernPrimitive primitive={0};
+ float plainDepth,pitDepth,stairDepth;
  dm1_modern_scene_init(&scene);
  for(i=3;i<7;i++) assert(dm1_modern_scene_set_cell(&scene,8,i,1,0));
  camera.x=5.5f;camera.z=5.5f;camera.previousX=5.3f;camera.previousZ=5.5f;
@@ -29,6 +31,24 @@ int main(void) {
   assert(rgba[i*4+3]==255);
  }
  assert(sawWall&&sawFloor&&sawVelocity);
+ plainDepth=frame.depth[(H-1)*W+W/2];
+ scene.sourceClass[5][6]=2;
+ assert(dm1_modern_scene_render(&scene,&camera,&frame));
+ pitDepth=frame.depth[(H-1)*W+W/2];
+ scene.sourceClass[5][6]=3;
+ assert(dm1_modern_scene_render(&scene,&camera,&frame));
+ stairDepth=frame.depth[(H-1)*W+W/2];
+ assert(pitDepth>plainDepth&&stairDepth<plainDepth);
+ scene.sourceClass[5][6]=1;
+ primitive.kind=DM1_MODERN_CREATURE;
+ primitive.x=6.5f;primitive.z=5.5f;primitive.previousX=6.4f;
+ primitive.width=0.5f;primitive.height=0.8f;primitive.materialId=3;
+ scene.materials[3].baseColor[0]=0.5f;
+ scene.materials[3].roughness=0.6f;
+ assert(dm1_modern_scene_add_primitive(&scene,&primitive));
+ assert(dm1_modern_scene_render(&scene,&camera,&frame));
+ for(i=0;i<N;i++)sawPrimitive|=frame.materialId[i]==3;
+ assert(sawPrimitive);
  scratch=calloc(N*3,sizeof(float));baseline=calloc(N*3,sizeof(float));
  assert(scratch&&baseline);
  memcpy(baseline,frame.hdrRgb,N*3*sizeof(float));

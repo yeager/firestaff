@@ -37,7 +37,10 @@ void dm1_modern_scene_init(Dm1ModernScene *s){
  if(!s)return;
  memset(s,0,sizeof(*s));
  for(z=0;z<DM1_MODERN_GRID_SIZE;z++)for(x=0;x<DM1_MODERN_GRID_SIZE;x++)
+ {
   s->solid[z][x]=(x==0||z==0||x==DM1_MODERN_GRID_SIZE-1||z==DM1_MODERN_GRID_SIZE-1);
+  s->sourceClass[z][x]=s->solid[z][x]?0:1;
+ }
  s->materials[0].baseColor[0]=0.46f;s->materials[0].baseColor[1]=0.43f;s->materials[0].baseColor[2]=0.38f;
  s->materials[0].roughness=0.85f;
  s->materials[1].baseColor[0]=0.28f;s->materials[1].baseColor[1]=0.25f;s->materials[1].baseColor[2]=0.22f;
@@ -53,6 +56,16 @@ int dm1_modern_scene_set_cell(Dm1ModernScene *s,int x,int z,int solid,unsigned m
  if(!s||x<0||z<0||x>=DM1_MODERN_GRID_SIZE||z>=DM1_MODERN_GRID_SIZE||
     material>=DM1_MODERN_MATERIAL_CAPACITY)return 0;
  s->solid[z][x]=solid!=0;s->materialId[z][x]=(uint8_t)material;return 1;
+}
+
+int dm1_modern_scene_add_primitive(Dm1ModernScene *scene,
+                                    const Dm1ModernPrimitive *primitive){
+ if(!scene||!primitive||scene->primitiveCount>=DM1_MODERN_PRIMITIVE_CAPACITY||
+    primitive->materialId>=DM1_MODERN_MATERIAL_CAPACITY||
+    primitive->kind<DM1_MODERN_CREATURE||primitive->kind>DM1_MODERN_PROJECTILE||
+    primitive->width<=0.0f||primitive->height<=0.0f)return 0;
+ scene->primitives[scene->primitiveCount++]=*primitive;
+ return 1;
 }
 
 static void shade(const Dm1ModernScene *s,unsigned id,const float geometryN[3],
@@ -102,6 +115,8 @@ static float wall_hit(const Dm1ModernScene *s,float x,float z,float dx,float dz,
   else{distance=edgeZ;edgeZ+=deltaZ;cz+=sz;side=1;}
   if(cx<0||cz<0||cx>=DM1_MODERN_GRID_SIZE||cz>=DM1_MODERN_GRID_SIZE)break;
   if(s->solid[cz][cx]){
+   if(s->sourceClass[cz][cx]==4)
+    distance+=side==0?0.5f*deltaX:0.5f*deltaZ;
    *hitX=x+dx*distance;*hitZ=z+dz*distance;
    n[0]=side==0?-(float)sx:0.0f;n[1]=0.0f;n[2]=side==1?-(float)sz:0.0f;
    *material=s->materialId[cz][cx];return distance;
@@ -121,6 +136,55 @@ static void previous_pixel(const Dm1ModernCamera *camera,float x,float y,float z
  *outY=height*0.5f-y*focal/forward;
 }
 
+static void draw_primitives(const Dm1ModernScene *scene,const Dm1ModernCamera *camera,
+                            const Dm1ModernFrame *frame,float forwardX,float forwardZ,
+                            float focal){
+ int primitiveIndex;
+ for(primitiveIndex=0;primitiveIndex<scene->primitiveCount;primitiveIndex++){
+  const Dm1ModernPrimitive *p=&scene->primitives[primitiveIndex];
+  float deltaX=p->x-camera->x,deltaZ=p->z-camera->z;
+  float distance=deltaX*forwardX+deltaZ*forwardZ;
+  float side=-deltaX*forwardZ+deltaZ*forwardX;
+  float centerX,centerY,previousX,previousY,halfWidth,halfHeight;
+  int left,right,top,bottom,x,y;
+  if(distance<=0.05f)continue;
+  centerX=frame->width*0.5f+side*focal/distance;
+  centerY=frame->height*0.5f-p->y*focal/distance;
+  halfWidth=p->width*focal/(2.0f*distance);
+  halfHeight=p->height*focal/(2.0f*distance);
+  if(halfWidth<0.5f||halfHeight<0.5f)continue;
+  previous_pixel(camera,p->previousX,p->previousY,p->previousZ,
+                 frame->width,frame->height,&previousX,&previousY);
+  left=(int)floorf(centerX-halfWidth);right=(int)ceilf(centerX+halfWidth);
+  top=(int)floorf(centerY-halfHeight);bottom=(int)ceilf(centerY+halfHeight);
+  if(left<0)left=0;
+  if(top<0)top=0;
+  if(right>frame->width)right=frame->width;
+  if(bottom>frame->height)bottom=frame->height;
+  for(y=top;y<bottom;y++)for(x=left;x<right;x++){
+   size_t index=(size_t)y*frame->width+x;
+   float u=(x+0.5f-(centerX-halfWidth))/(halfWidth*2.0f);
+   float v=(y+0.5f-(centerY-halfHeight))/(halfHeight*2.0f);
+   float facing[3]={-forwardX,0.0f,-forwardZ};
+   float color[3],normal[3],view[3]={-forwardX,0.0f,-forwardZ};
+   const uint8_t *sprite=texel(&p->sprite,u,v);
+   int c;
+   if(distance>=frame->depth[index]||u<0.0f||u>=1.0f||v<0.0f||v>=1.0f||
+      (sprite&&sprite[3]<128))continue;
+   shade(scene,p->materialId,facing,view,u,v,distance,color,normal);
+   if(sprite)for(c=0;c<3;c++)color[c]*=powf(sprite[c]/255.0f,2.2f);
+   for(c=0;c<3;c++){
+    frame->hdrRgb[index*3+c]=color[c];
+    frame->normalXyz[index*3+c]=normal[c];
+   }
+   frame->depth[index]=distance;
+   frame->velocityXy[index*2]=centerX-previousX;
+   frame->velocityXy[index*2+1]=centerY-previousY;
+   frame->materialId[index]=p->materialId;
+  }
+ }
+}
+
 int dm1_modern_scene_render(const Dm1ModernScene *s,const Dm1ModernCamera *camera,
                             const Dm1ModernFrame *frame){
  int px,py;
@@ -134,7 +198,7 @@ int dm1_modern_scene_render(const Dm1ModernScene *s,const Dm1ModernCamera *camer
  for(px=0;px<frame->width;px++){
   float sx=(2.0f*(px+0.5f)/frame->width-1.0f)*plane;
   float dx=fx-fz*sx,dz=fz+fx*sx;
-  float hitX=0.0f,hitZ=0.0f,wallN[3],wallDistance;
+  float hitX=0.0f,hitZ=0.0f,wallN[3]={0.0f,0.0f,0.0f},wallDistance;
   unsigned wallMaterial=0;
   wallDistance=wall_hit(s,camera->x,camera->z,dx,dz,&hitX,&hitZ,wallN,&wallMaterial);
   for(py=0;py<frame->height;py++){
@@ -143,11 +207,28 @@ int dm1_modern_scene_render(const Dm1ModernScene *s,const Dm1ModernCamera *camer
    unsigned material=wallMaterial;
    size_t index=(size_t)py*frame->width+px;
    if(fabsf(sy)>0.00001f&&fabsf(0.5f/sy)<wallDistance){
+    int cellX,cellZ;
     y=sy>0?0.5f:-0.5f;distance=fabsf(0.5f/sy);
     x=camera->x+dx*distance;z=camera->z+dz*distance;
+    cellX=(int)floorf(x);cellZ=(int)floorf(z);
+    if(sy<0&&cellX>=0&&cellZ>=0&&
+       cellX<DM1_MODERN_GRID_SIZE&&cellZ<DM1_MODERN_GRID_SIZE){
+     unsigned kind=s->sourceClass[cellZ][cellX];
+     if(kind==2)y=-1.25f; /* Open source pit: lower visible floor. */
+     if(kind==3)y=-0.36f; /* First shallow source stair tread. */
+     if(kind==2||kind==3){
+      distance=fabsf(y/sy);
+      x=camera->x+dx*distance;z=camera->z+dz*distance;
+     }
+    }
     n[0]=n[2]=0.0f;n[1]=sy>0?-1.0f:1.0f;
     material=sy>0?s->ceilingMaterialId:s->floorMaterialId;
     u=x;v=z;
+    if(distance>=wallDistance){
+     distance=wallDistance;x=hitX;z=hitZ;y=sy*wallDistance;
+     memcpy(n,wallN,sizeof(n));material=wallMaterial;
+     u=n[0]!=0.0f?z:x;v=y+0.5f;
+    }
    }else{
     x=hitX;z=hitZ;y=sy*wallDistance;
     memcpy(n,wallN,sizeof(n));
@@ -164,6 +245,7 @@ int dm1_modern_scene_render(const Dm1ModernScene *s,const Dm1ModernCamera *camer
    frame->materialId[index]=(uint16_t)material;
   }
  }
+ draw_primitives(s,camera,frame,fx,fz,focal);
  return 1;
 }
 
