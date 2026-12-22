@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Add a bounded RGBA8 conversion for DM2 V2 door images that preserves the
+  original local palette and transparency key; GPU panel presentation remains open.
 - Extend the DM2 V2 read-only dungeon window to three tiles ahead and select
   mounted distance-two and distance-three door image entries.
 - Extend the opt-in DM1 Modern viewport with source-owned doors, pits, stairs,

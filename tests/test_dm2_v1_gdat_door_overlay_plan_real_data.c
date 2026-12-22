@@ -2,6 +2,7 @@
 #include "dm2_v1_door_mechanics.h"
 #include "dm2_v1_gdat_door_overlay_m11_command.h"
 #include "dm2_v1_viewport_renderer.h"
+#include "dm2_v2_door_material_rgba.h"
 #include "firestaff_zip_extract.h"
 
 #include <stdio.h>
@@ -33,6 +34,81 @@ static void bind_scene_control(DM2_V1_ViewportState *viewport)
     dm2_v1_viewport_set_gdat_scene_control(
         viewport, 1, DM2_V1_VIEWPORT_GFX_WALL_DEFAULT_GRAPHICSSET,
         0x53434e45u, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+}
+
+static uint32_t rgba_test_hash(const uint8_t *bytes, size_t count)
+{
+    uint32_t hash = 2166136261u;
+    for (size_t i = 0u; i < count; ++i) {
+        hash ^= bytes[i];
+        hash *= 16777619u;
+    }
+    return hash;
+}
+
+static int check_rgba_raw_colorkey(void)
+{
+    uint8_t pixels[4] = { 1u, 2u, 7u, 17u };
+    uint8_t rgb8[256][3] = {{0}};
+    uint8_t rgba[16] = {0};
+    DM2_V1_GdatDoorOverlayM11Command command = {0};
+    command.pixels = pixels;
+    command.width = command.height = 2u;
+    command.source_width = command.source_height = 2u;
+    command.color_key = 2u;
+    command.palette16[1] = 9u;
+    command.palette16[2] = 7u;
+    command.palette16[7] = 11u;
+    command.decoded_hash = rgba_test_hash(pixels, sizeof(pixels));
+    command.palette_hash = rgba_test_hash(command.palette16, 16u);
+    for (unsigned i = 0u; i < 256u; ++i) rgb8[i][0] = (uint8_t)i;
+    if (!dm2_v2_door_material_expand_rgba(&command, rgb8, rgba,
+            sizeof(rgba), 8u)) return 0;
+    return rgba[0] == 9u && rgba[3] == 255u &&
+           rgba[4] == 7u && rgba[7] == 0u &&
+           rgba[8] == 11u && rgba[11] == 255u &&
+           rgba[12] == 17u && rgba[15] == 255u;
+}
+
+static int check_rgba_door_material(
+    const DM2_V1_GdatDoorOverlayM11Command *command)
+{
+    uint8_t rgb8[256][3], *rgba;
+    DM2_V1_GdatDoorOverlayM11Command corrupt;
+    size_t pixel_count, byte_count;
+    if (!command || !command->width || !command->height ||
+        command->width > 1024u || command->height > 1024u) return 0;
+    pixel_count = (size_t)command->width * command->height;
+    byte_count = pixel_count * 4u;
+    rgba = malloc(byte_count);
+    if (!rgba) return 0;
+    for (unsigned i = 0u; i < 256u; ++i) {
+        rgb8[i][0] = (uint8_t)i;
+        rgb8[i][1] = (uint8_t)(i ^ 0x55u);
+        rgb8[i][2] = (uint8_t)(255u - i);
+    }
+    if (!dm2_v2_door_material_expand_rgba(command, rgb8, rgba,
+            byte_count, (size_t)command->width * 4u)) goto fail;
+    for (size_t i = 0u; i < pixel_count; ++i) {
+        uint8_t raw = command->pixels[i];
+        uint8_t index = raw < 16u ? command->palette16[raw] : raw;
+        if (rgba[i * 4u] != rgb8[index][0] ||
+            rgba[i * 4u + 1u] != rgb8[index][1] ||
+            rgba[i * 4u + 2u] != rgb8[index][2] ||
+            rgba[i * 4u + 3u] !=
+                (raw == (uint8_t)command->color_key ? 0u : 255u)) goto fail;
+    }
+    corrupt = *command;
+    corrupt.decoded_hash ^= 1u;
+    if (dm2_v2_door_material_expand_rgba(&corrupt, rgb8, rgba,
+            byte_count, (size_t)command->width * 4u) ||
+        dm2_v2_door_material_expand_rgba(command, rgb8, rgba,
+            byte_count - 1u, (size_t)command->width * 4u)) goto fail;
+    free(rgba);
+    return 1;
+fail:
+    free(rgba);
+    return 0;
 }
 
 int main(void)
@@ -154,6 +230,8 @@ int main(void)
             &material_plan)) {
         goto fail;
     }
+    if (!check_rgba_door_material(&material_plan.commands[0]) ||
+        !check_rgba_raw_colorkey()) goto fail;
     if (!dm2_v1_gdat_door_overlay_m11_command_plan_build_for_movement(
             &loader, &door_plan, 1, &moving_material_plan) ||
         !moving_material_plan.valid ||

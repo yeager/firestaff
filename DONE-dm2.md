@@ -3916,3 +3916,15 @@ are present in this corpus, so field-zero fallback is still unverified.
 An additional loadability scan of all 256 door graphic indices found no
 entry with image 0 present but image 1 or 2 absent in this DOS archive.
 This does not add panel geometry, record overlays or a playable GPU viewport.
+
+## DM2 V2 door image RGBA intake
+
+A bounded, read-only converter now expands a V1 GDAT door command to RGBA8
+using an explicit scene RGB8 palette snapshot. It validates the decoded image
+and local palette hashes and the source crop before writing. Its alpha test
+uses the raw indexed pixel before the local 16-color translation, as V1 does.
+The original-media DOS door-plan test checks every converted pixel and rejects
+a corrupted hash or short buffer; a separate raw-key fixture distinguishes
+color-key comparison before and after palette translation. The test uses an
+explicit diagnostic RGB palette, not a live M11 frame. GPU upload and visible
+panel placement remain unverified.

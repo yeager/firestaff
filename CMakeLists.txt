@@ -20189,6 +20189,7 @@ if(BUILD_TESTING)
 
     add_executable(test_dm2_v1_gdat_door_overlay_plan_real_data
         tests/test_dm2_v1_gdat_door_overlay_plan_real_data.c
+        src/dm2/dm2_v2_door_material_rgba.c
     )
     target_include_directories(test_dm2_v1_gdat_door_overlay_plan_real_data PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/include

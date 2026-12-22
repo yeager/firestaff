@@ -91,5 +91,10 @@ the corresponding `DOORS/dtImage` entry. Its field and receipt hash identify
 source material without copying pixels into the scene snapshot. A missing
 entry remains unresolved. The current 3x5 capture reaches panel image fields
 0, 1 and 2. A mounted DOS live-door check directly selected fields 1 and 2
-at distances 2 and 3. Field-zero fallback at those distances, decoded
-texture intake and panel geometry still need source-frame validation.
+at distances 2 and 3. A bounded RGBA8 intake now expands a V1 source-owned
+door command with its local palette, raw-pixel color key and an explicit M11
+RGB8 palette snapshot. The DOS GDAT door-plan test checks every converted
+pixel against the source command, with separate raw-key and corrupt-receipt
+cases. This is a CPU material boundary; no GPU texture upload, panel geometry,
+same-frame palette capture or playable viewport is established. Field-zero
+fallback at distances 2 and 3 still needs source-frame validation.
