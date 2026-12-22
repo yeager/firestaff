@@ -11,7 +11,13 @@ see the first-turn audit.
 
 DM1 PC34 F0034 champion-bones naming now matches the ReDMCSB prefix
 order. A focused public setter/getter A/B check passed on trv2. Full
-original-media presentation remains unverified.
+original-media presentation remains unverified. The available DOSBox-X
+entrance/first-turn/mirror captures contain no held bones; the existing
+FMTOWNS pixel test explicitly converts a native junk record into a
+temporary bones fixture because the startup dungeon has none. A PC34
+visual oracle needs a real champion death, generated bones, ordinary
+pickup and a matched original/Firestaff frame. No such bounded local
+capture route has been verified.
 
 ## Normal-resource PC34 map 3 after first Gold (2026-12-21)
 
