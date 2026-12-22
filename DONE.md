@@ -2755,10 +2755,8 @@ authentic PC34 mirror tests pass. Other champions and later states remain
 unverified.
 
 The next original DOS frame opens CHANI's food/water panel. Its C103/C104
-bars begin at viewport (113,69) and (113,92), with a six-pixel fill. A
-100-pixel proportional zone is consistent with the source F0344 formula,
-the F0280 food/water range and both observed bar lengths. Correcting
-Firestaff's narrower, displaced zones
+bars begin at viewport (113,69) and (113,92), with a six-pixel fill.
+Correcting Firestaff's narrower, displaced zones
 reduces the full-frame difference from 1,284 to 114 RGB pixels. A temporary
 local trace confirmed Firestaff's staged values at tick 29 are food 1684 and
 water 1534, both within `REVIVE.C F0280`'s 1500–1755 range; the trace was
@@ -2771,6 +2769,13 @@ now preserves that initial pixel and records the release blit separately.
 The CHANI portrait-click frame difference falls from 114 to 113/64,000 RGB
 pixels. The local build, focused eye material/route checks and original-media
 capture pass. Other eye sequences still need matched original frames.
+
+The recovered original I34E layout-696 records C103/C104 both have parent
+C102, a type-9 95x6 zone. Replacing the earlier screenshot-inferred
+100-pixel width with this authenticated width reduces the current CHANI
+portrait-click comparison from 113 to 101/64,000 different RGB pixels.
+The local build and focused food/water contract test pass. The original
+RNG draw and small status differences remain unmatched.
 
 ## 2026-12-22 — DM1 PC 3.4 inventory name colors
 

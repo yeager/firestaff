@@ -144,14 +144,14 @@ static void test_contract_and_evidence(void)
         dm1_v1_champion_panel_food_water_bar_zone_pc34_t water_zone =
             dm1_v1_champion_panel_water_bar_zone_pc34();
         /* Original I34E C007 capture fixes the C103/C104 anchors and six
-         * filled rows; F0344/F0280 plus captured lengths infer width 100. */
+         * filled rows; layout-696 parent C102 fixes their width at 95. */
         expect_int("food_bar.x", food_zone.x, 113, "I34E C103 capture");
         expect_int("food_bar.y", food_zone.y, 69, "I34E C103 capture");
-        expect_int("food_bar.w", food_zone.w, 100, "I34E C103 capture");
+        expect_int("food_bar.w", food_zone.w, 95, "layout-696 C102");
         expect_int("food_bar.h", food_zone.h, 6, "I34E C103 capture");
         expect_int("water_bar.x", water_zone.x, 113, "I34E C104 capture");
         expect_int("water_bar.y", water_zone.y, 92, "I34E C104 capture");
-        expect_int("water_bar.w", water_zone.w, 100, "I34E C104 capture");
+        expect_int("water_bar.w", water_zone.w, 95, "layout-696 C102");
         expect_int("water_bar.h", water_zone.h, 6, "I34E C104 capture");
         expect_int("food_bar.shadow_offset", food_zone.shadow_offset, 2,
                    "DEFS.H G2097_FoodOrWaterBarShadowOffset");

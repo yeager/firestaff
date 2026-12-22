@@ -7678,8 +7678,7 @@ other candidates and subsequent gameplay states separately.
 The next original `image0006-raw.png` portrait-click frame exposes the
 C103/C104 food/water bars. Correcting their PC34 viewport zones from the
 host's `(112,67)/(112,90)` 67x5 rectangles to the observed
-`(113,69)/(113,92)` anchors and six-row fills, with a source-inferred
-100-pixel proportional width, reduces the complete frame difference
+`(113,69)/(113,92)` anchors and six-row fills initially reduced the frame difference
 from 1,284 to 114/64,000 RGB pixels. The corrected Firestaff capture is in
 `.codex-scratch/dm1-c040-food-geometry-20261222/`. A temporary trace
 confirmed Firestaff food 1684 and water 1534 at tick 29; both satisfy the
@@ -7692,6 +7691,13 @@ closes the one other viewport pixel. The latest local frame is in
 `.codex-scratch/dm1-c040-food-eye-20261222/` and differs at 113/64,000
 pixels. Verify an actual F0352/F0353 eye press and release against original
 DOS frames before extending that interaction claim.
+The authenticated layout-696 records C103/C104 both inherit C102's 95x6
+dimensions. Correcting the earlier inferred 100-pixel width to 95 reduces
+the latest CHANI portrait-click difference to 101/64,000 pixels. The
+local capture is in `.codex-scratch/dm1-c040-food-layout95-20261222/`.
+The original food bar spans 82 pixels and Firestaff 83; the water bars span
+85 and 79 respectively. Match RNG/state before changing the proportional
+formula or claiming full panel parity.
 Two PC34 campaign plate continuations still fail at tick 1667,
 map8 `(18,4,dir1)`, HP61: required chest `0x6405` is on floor `(19,3)`
 instead of in the party inventory. A focused original-media tick trace shows
