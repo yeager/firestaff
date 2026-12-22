@@ -39,6 +39,15 @@ Entrance captures and start-menu routes.
 
 ## CSB Atari and F31J presentation verification
 
+The normal SDL Atari STX route reaches the same first Mirror Resurrect
+frame as Hatari, but after Escape it prints the original DUNGEON.DAT
+"THERE IS ONLY ONE LEVEL HERE" utility instruction in C015. Hatari's
+message area remains blank after six additional seconds before Escape;
+the 1,134 differing RGB pixels are confined to y=180..198. The boot
+probe Escape frame still matches all 64,000 RGB pixels, so investigate
+the normal loop's message event or timer order before changing C015
+rendering. ReDMCSB MOVESENS.C F0276 and TEXT.C F0047 are relevant.
+
 Compare the Atari native-origin composition and inventory against a
 matching original capture. Verify F31J editor raster with the original
 font ROM and complete Japanese input and file-dialog parity. The editor
