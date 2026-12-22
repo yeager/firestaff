@@ -2081,11 +2081,13 @@ static void m11_composite_nexus_stat_bars(const M11_GameViewState *view,
  * input, objects, and every HUD pixel; unsupported states use the normal path. */
 static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                                         const unsigned char* indexed) {
-    enum { W = 224, H = 136, X = 48, Y = 33 };
+    enum { S = 2, W = 224 * S, H = 136 * S, X = 48 * S, Y = 33 * S,
+           OUT_W = M11_FB_WIDTH * S, OUT_H = M11_FB_HEIGHT * S };
     static float hdr[W * H * 3], depth[W * H], normals[W * H * 3];
     static float velocity[W * H * 2], scratch[W * H * 3];
     static uint16_t ids[W * H];
-    static uint8_t viewport[W * H * 4], composed[M11_FB_WIDTH * M11_FB_HEIGHT * 4];
+    static uint8_t viewport[W * H * 4], base[M11_FB_WIDTH * M11_FB_HEIGHT * 4];
+    static uint8_t composed[OUT_W * OUT_H * 4];
     static Dm1ModernCamera previous;
     static int previousMap = -1;
     Dm1ModernScene scene;
@@ -2129,13 +2131,16 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
         !dm1_modern_postprocess(&frame, scratch, &fx) ||
         !dm1_modern_tonemap_rgba8(&frame, viewport, W * 4, 1.0f) ||
         !M11_Render_ExpandIndexedRGBA(indexed, M11_FB_WIDTH, M11_FB_HEIGHT,
-                                      composed, M11_FB_WIDTH * 4)) return 0;
+                                      base, M11_FB_WIDTH * 4)) return 0;
+    for (z = 0; z < OUT_H; ++z) for (x = 0; x < OUT_W; ++x)
+        memcpy(composed + ((size_t)z * OUT_W + x) * 4,
+               base + ((size_t)(z / S) * M11_FB_WIDTH + x / S) * 4, 4);
     for (z = 0; z < H; ++z)
-        memcpy(composed + ((Y + z) * M11_FB_WIDTH + X) * 4,
+        memcpy(composed + ((Y + z) * OUT_W + X) * 4,
                viewport + z * W * 4, W * 4);
     previous = camera;
     previousMap = mapIndex;
-    return M11_Render_PresentRGBA(composed, M11_FB_WIDTH, M11_FB_HEIGHT) == M11_RENDER_OK;
+    return M11_Render_PresentRGBA(composed, OUT_W, OUT_H) == M11_RENDER_OK;
 }
 
 static int m11_present_game_frame(const M11_GameViewState* gameView,
