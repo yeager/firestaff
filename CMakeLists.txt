@@ -8607,6 +8607,7 @@ list(REMOVE_ITEM DM2_V2_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/src/dm2/dm2_v2_viewport_renderer.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/dm2/dm2_v2_gpu_scene.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/dm2/dm2_v2_gpu_door_material.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/dm2/dm2_v2_gpu_door_panel.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/dm2/dm2_v22_finished_art_material_gate_pc34.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/dm2/dm2_v22_inplace_draw_pc34.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/dm2/dm2_v22_modern_assets_pc34.c"
@@ -8639,7 +8640,8 @@ option(FIRESTAFF_EXPERIMENTAL_DM2_GPU_SCENE "Build the DM2 V2 GPU scene prototyp
 if(FIRESTAFF_EXPERIMENTAL_DM2_GPU_SCENE)
     add_library(firestaff_dm2_v2_gpu_scene STATIC
         src/dm2/dm2_v2_gpu_scene.c
-        src/dm2/dm2_v2_gpu_door_material.c)
+        src/dm2/dm2_v2_gpu_door_material.c
+        src/dm2/dm2_v2_gpu_door_panel.c)
     target_include_directories(firestaff_dm2_v2_gpu_scene PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
     target_link_libraries(firestaff_dm2_v2_gpu_scene PUBLIC SDL3::SDL3
         PRIVATE firestaff_dm2_v2)
@@ -8664,6 +8666,36 @@ if(FIRESTAFF_EXPERIMENTAL_DM2_GPU_SCENE)
         SKIP_RETURN_CODE 77
         ENVIRONMENT "SDL_VIDEODRIVER=offscreen;FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip"
         LABELS "dm2;gpu;door;dos;offscreen;real-media;in-memory;skip-safe")
+    find_program(FIRESTAFF_GLSLANG_VALIDATOR NAMES glslangValidator)
+    if(FIRESTAFF_GLSLANG_VALIDATOR)
+        set(DM2_DOOR_VERT_SPV "${CMAKE_CURRENT_BINARY_DIR}/dm2_v2_door_panel.vert.spv")
+        set(DM2_DOOR_FRAG_SPV "${CMAKE_CURRENT_BINARY_DIR}/dm2_v2_door_panel.frag.spv")
+        add_custom_command(OUTPUT "${DM2_DOOR_VERT_SPV}"
+            COMMAND "${FIRESTAFF_GLSLANG_VALIDATOR}" -V -S vert
+                    -o "${DM2_DOOR_VERT_SPV}"
+                    "${CMAKE_CURRENT_SOURCE_DIR}/shaders/dm2_v2_door_panel.vert.glsl"
+            DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/shaders/dm2_v2_door_panel.vert.glsl")
+        add_custom_command(OUTPUT "${DM2_DOOR_FRAG_SPV}"
+            COMMAND "${FIRESTAFF_GLSLANG_VALIDATOR}" -V -S frag
+                    -o "${DM2_DOOR_FRAG_SPV}"
+                    "${CMAKE_CURRENT_SOURCE_DIR}/shaders/dm2_v2_door_panel.frag.glsl"
+            DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/shaders/dm2_v2_door_panel.frag.glsl")
+        add_custom_target(dm2_v2_door_panel_shaders
+            DEPENDS "${DM2_DOOR_VERT_SPV}" "${DM2_DOOR_FRAG_SPV}")
+        add_dependencies(test_dm2_v2_gpu_door_material dm2_v2_door_panel_shaders)
+        add_test(NAME dm2_v2_gpu_door_panel_render
+            COMMAND test_dm2_v2_gpu_door_material --render)
+        add_test(NAME dm2_v2_gpu_door_panel_render_dos_real_media
+            COMMAND test_dm2_v2_gpu_door_material --render-real-media)
+        set_tests_properties(dm2_v2_gpu_door_panel_render PROPERTIES
+            SKIP_RETURN_CODE 77
+            ENVIRONMENT "SDL_VIDEODRIVER=offscreen;FIRESTAFF_DM2_DOOR_PANEL_VERT_SPV=${DM2_DOOR_VERT_SPV};FIRESTAFF_DM2_DOOR_PANEL_FRAG_SPV=${DM2_DOOR_FRAG_SPV}"
+            LABELS "dm2;gpu;door;sampled;offscreen;skip-safe")
+        set_tests_properties(dm2_v2_gpu_door_panel_render_dos_real_media PROPERTIES
+            SKIP_RETURN_CODE 77
+            ENVIRONMENT "SDL_VIDEODRIVER=offscreen;FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip;FIRESTAFF_DM2_DOOR_PANEL_VERT_SPV=${DM2_DOOR_VERT_SPV};FIRESTAFF_DM2_DOOR_PANEL_FRAG_SPV=${DM2_DOOR_FRAG_SPV}"
+            LABELS "dm2;gpu;door;sampled;dos;offscreen;real-media;in-memory;skip-safe")
+    endif()
 endif()
 
 if(Python3_EXECUTABLE)

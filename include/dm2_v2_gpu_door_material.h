@@ -7,7 +7,8 @@
 /* Load-time transfer of a validated source door image to an sRGB sampled
  * texture. The upload waits for its fence before releasing staging memory;
  * callers cache the returned texture and release it with SDL_ReleaseGPUTexture.
- * Do not call this once per frame. The GPU scene does not sample it yet. */
+ * Do not call this once per frame. The optional door-panel pass can sample it;
+ * the playable GPU scene does not yet compose that pass. */
 SDL_GPUTexture *dm2_v2_gpu_door_material_upload(
     SDL_GPUDevice *device,
     const DM2_V1_GdatDoorOverlayM11Command *command,

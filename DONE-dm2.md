@@ -3978,3 +3978,14 @@ The M11 receipt now includes a monotonic frame generation. A second accepted
 draw at the same pose retains the door-plan and palette hashes, while the
 copy API rejects the prior frame's receipt. The previously owned V2 material
 snapshot remains valid after that draw.
+
+## DM2 V2 sampled door panel prototype
+
+The opt-in SDL3 GPU module now samples an owned sRGB door texture on a
+camera-facing quad. A shader compiler is needed only to build the opt-in
+SPIR-V render tests. Local offscreen Vulkan readback compared every rendered
+RGB pixel for a cropped synthetic 2x2 image and an authentic DOS 96x88
+`DOORS/0/dtImage/0` image, including color-key transparency against a black
+target. The comparison allows one channel value of sRGB round-trip error.
+The door's RAW4 rectangle remains metadata; neither source-depth placement,
+scene occlusion nor the playable V2 viewport is established by this pass.

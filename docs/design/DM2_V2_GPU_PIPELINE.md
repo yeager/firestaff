@@ -101,11 +101,16 @@ An original-media DOS test also uploads the decoded 96x88 `DOORS/0/dtImage/0`
 image with its local palette and color key, and matches the full byte readback.
 It also uses the mounted DOS interface RGB6 palette with M11's VGA expansion.
 It constructs the command from mounted entries rather than a live frame.
-No sampled panel, same-frame
-palette capture or playable viewport is established. Field-zero
+The optional offscreen GPU panel pass now samples that owned texture on a
+camera-facing quad. Local synthetic crop and mounted DOS 96x88 readback
+match each rendered RGB pixel within one sRGB value, including keyed pixels.
+One mounted near-door New Game pose also joins a consumed V1 plan to the
+active M11 palette and rejects stale frame generations. The standalone GPU
+pass does not yet consume that live snapshot, nor does it provide depth
+occlusion, source-accurate placement or a playable viewport. Field-zero
 fallback at distances 2 and 3 still needs source-frame validation.
 The material bridge now owns its expanded RGBA pixels and source crop after
 the V1 command is released. The original-media plan test checks the copied
 receipt fields, and the offscreen upload test frees its decoded source image
-before transfer. A live frame identity and active M11 palette must be captured
-in the render transaction before this can feed a playable scene.
+before transfer. A live frame identity and active M11 palette are captured
+for one DOS pose; broader scene and platform coverage remains open.

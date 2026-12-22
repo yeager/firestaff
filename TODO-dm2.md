@@ -5807,24 +5807,21 @@ orientation, geometry and GDAT materials from that record and map controls;
 verify state changes across a live opening animation. Preserve the unresolved
 marker when a state or record is unavailable.
 The live receipt now selects the mounted map's door graphics slot with the
-DB0 type bit. Bind the GDAT panel image to source placement rectangles,
-then animate the source split/vertical paths before drawing a GPU
-panel. The original-media check covers one DOS New Game door; other maps,
-editions and a naturally opening door remain unverified.
+DB0 type bit. The optional GPU pass samples an owned panel image on a
+camera-facing quad. Bind the same-frame live material to source depth and
+placement rectangles, then animate the source split/vertical paths before
+compositing it in play. The original-media live-frame check covers one DOS
+New Game door; other maps, editions and a naturally opening door remain
+unverified.
 The live receipt now checks the selected mounted `DOORS/dtImage` entry and
 retains its field and source receipt hash, with an explicit missing-image
 mask. The expanded scene window now reaches distances 2 and 3, with mounted
 DOS doors directly selecting image fields 1 and 2. Verify the source
-field-zero fallback at those distances, then decode and upload the selected
-image through a bounded GPU material intake. The CPU RGBA8 intake now preserves
-the source command's raw colorkey and local-to-scene palette mapping. Connect
-it to a same-frame M11 palette snapshot and sampled panel. An opt-in,
-load-time SDL GPU upload and synthetic offscreen byte readback pass locally;
-an original-media DOS `DOORS/0/dtImage/0` byte readback also passes. Bind the
-live V1 door command and active M11 palette before treating that image as a
-same-frame source material;
-the owned RGBA snapshot survives release of its source command pixels in the
-DOS offscreen test, but its frame identity still needs a live M11 receipt;
+field-zero fallback at those distances. The CPU RGBA8 intake preserves the
+source command's raw colorkey and local-to-scene palette mapping. One live
+DOS M11 frame now binds a copied door command to the active palette and frame
+generation. Separate synthetic and original-media offscreen tests verify
+GPU upload and sampled quad pixels. Join the live snapshot to that GPU pass,
 add source-owned caching and avoid a fence wait during active frames;
 match the source crop, placement and intermediate-state split/vertical motion
 to SKProject before using it in a playable viewport.
