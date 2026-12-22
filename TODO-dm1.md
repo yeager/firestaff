@@ -7832,7 +7832,7 @@ then `(10,0)` at T34813 with HP13. Group75 remained `(7,1)` throughout.
 A native hit at T34816 dropped CHANI to HP5, and the HP guard stopped
 the trial; no further sensor approach was attempted.
 A separate bounded direct route crosses west from `(8,0,W)` using two public forward inputs and reaches `(6,0,W)` at T34813 with HP13/19/13. The northwest sensor continuation beyond `(6,0)` remains unverified.
-A bounded original-media planner probe at this waypoint finds a live route toward original sensor282 face `(3,2)`, but its first left/south step is adjacent to group75 `(7,1)`, so the guard issues no input. A west detour to `(5,0)` has no live planner path. Neither route proves a sensor approach; the guard position or resource balance must change.
+A bounded original-media planner probe at this waypoint finds a live route toward original sensor282 face `(3,2)`, but its first left/south step is adjacent to group75 `(7,1)`, so the guard issues no input. A west detour to `(5,0)` has no live planner path. A bounded original-media public LEFT input from `(6,0,W)` at T34813 did not move the party by T34819 while group75 stayed `(7,1)`; CHANI fell from HP13 to HP6. Do not treat an adjacent step as a resource-safe sensor continuation. Neither route proves a sensor approach; the guard position or resource balance must change.
 
 A read-only original-media survey at that field exit finds the corridor
 waypoints `(10,2)`, `(10,1)` and `(10,0)` live-reachable, while `(9,0)`
