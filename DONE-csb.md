@@ -6384,3 +6384,15 @@ The focused decoder was compiled locally with only its required source
 modules, and all media and generated pixels stayed in transient memory.
 This verifies those uncovered background rows, not the doors, viewport,
 menu labels, fade timing or full native presented frame.
+
+The same original STX C004 background, overlaid with C002 at x=0..104
+and C003 at x=105..231 on rows 30..190, follows the closed-door
+`m11_csb_atari_st_entrance_doors(0)` geometry. With the source RGB3
+palette, it matched the stable Hatari Entrance frame at all 63,840 pixels
+outside rectangle x=251..260, y=51..66. That rectangle contained all
+83 differences and coincides with the emulated mouse pointer. The raw
+RGB SHA-256 outside it is
+`ebf5781f7bd589f189b4931813fee31230961db7ded6f4e7428fe4845a9a7d6d`.
+This verifies source asset decoding, closed-door placement and palette
+against one original emulator frame. It does not prove Firestaff's live
+presenter, opening animation, pointer raster or input behavior.

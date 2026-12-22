@@ -3270,3 +3270,8 @@ The C004 background is now pixel-matched to Hatari on 12,480 uncovered
 Entrance pixels. C002/C003 door composites, the F0797 viewport, text,
 credits and fade phases still need same-phase comparisons. A current
 Firestaff presented frame is required to close full visual parity.
+
+The closed-door source composite now matches Hatari on 63,840 of 64,000
+pixels outside the original mouse pointer's 10x16 box. Verify the live
+Firestaff presenter against the same source frame, then compare door
+opening, F0797 viewport reveal and pointer behavior at matched phases.
