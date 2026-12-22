@@ -6374,6 +6374,22 @@ only isolated instruction lifting, not CSB runtime or visual parity.
 
 ## CSB Atari Entrance C004 original-frame strips
 
+The Atari F0797 Entrance micro dungeon now bypasses scheduled F0115 Thing
+passes before the live dungeon handoff. ReDMCSB `ENTRANCE.C` F0797:63-86
+constructs only empty square map data; `DUNVIEW.C` F0115:4547-4582 owns the
+Thing scans. The prior presenter returned failure and cleared the whole frame
+when those passes requested unavailable live Things metadata. A transient
+native executable linked the current `m11_game_view.c` and `main_loop_m11.c`
+objects against copies of the existing build archives, without changing that
+build directory. With original Atari STX media, its closed Entrance frame
+matched a Hatari capture on every one of 63,840 RGB pixels outside the
+original pointer's 10x16 rectangle. The original-media regression passed on
+the changed executable and failed on the older unfixed executable. The focused
+Entrance viewport test, original STX C002-C004 decode check, and current
+source compilation also passed. This verifies the closed frame and the fix's
+regression boundary; opening-phase and complete current-build parity remain
+open in `TODO-csb.md`.
+
 A focused current-source decoder check read C002, C003 and C004 directly
 from the original STX's GRAPHICS.DAT. Their decoded dimensions were
 128x161, 128x161 and 320x200. Mapping C004 through the source Atari

@@ -21177,6 +21177,17 @@ endif()
         TIMEOUT 900
     )
     add_test(
+        NAME csb_atari_entrance_original_frame
+        COMMAND python3 "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_csb_atari_entrance_original_frame.py"
+            "$<TARGET_FILE:firestaff>"
+    )
+    set_tests_properties(csb_atari_entrance_original_frame PROPERTIES
+        SKIP_RETURN_CODE 77
+        LABELS "tier2;csb;atari;entrance;real_data;visual"
+        ENVIRONMENT "FIRESTAFF_CSB_ATARI_STX=${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/Chaos Strikes Back.stx"
+        TIMEOUT 90
+    )
+    add_test(
         NAME csb_v1_atari_only_auto_start
         COMMAND bash "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_csb_v1_atari_only_auto_start.sh"
             "$<TARGET_FILE:firestaff>"

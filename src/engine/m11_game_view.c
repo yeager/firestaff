@@ -10161,7 +10161,7 @@ static int m11_csb_atari_st_draw_floor_ornament(
 static int m11_csb_atari_st_draw_scheduled_cell(
     M11_GameViewState *state, const CSB_V1_DungeonData *dungeon,
     const CSB_V1_RuntimeProfile *runtime, uint8_t *viewport,
-    uint8_t source_function, unsigned pass)
+    uint8_t source_function, unsigned pass, int entrance_micro_dungeon)
 {
     enum { FRAME_WIDTH = 320, FRAME_HEIGHT = 200 };
     enum {
@@ -10179,6 +10179,12 @@ static int m11_csb_atari_st_draw_scheduled_cell(
         source_function < 115u || source_function > 127u || pass > 2u) {
         return -1;
     }
+    /* ReDMCSB ENTRANCE.C F0797:63-86 builds only a 5x5 square map,
+     * before the real dungeon is loaded. DUNVIEW.C F0115:4547-4582
+     * scans Things for these content layers, so every scan is empty.
+     * Keep F0128 wall/floor drawing, but do not require a live handoff
+     * or Things metadata for this synthetic source-owned view. */
+    if (entrance_micro_dungeon) return 0;
     memset(frame, 0, sizeof(frame));
     for (row = 0; row < 136; ++row) {
         memcpy(frame + (size_t)(33 + row) * FRAME_WIDTH + 48,
@@ -10449,7 +10455,7 @@ static int m11_csb_present_atari_st_runtime_viewport(
             profile->runtime.party_dir))
         return 0;
     if (m11_csb_atari_st_draw_scheduled_cell(
-            state, dungeon, &profile->runtime, viewport, 115u, 0u) < 0)
+            state, dungeon, &profile->runtime, viewport, 115u, 0u, entrance_micro_dungeon) < 0)
         return 0;
     for (draw_index = 0u; draw_index < material_plan.wall_command_count;
          ++draw_index) {
@@ -10584,7 +10590,7 @@ static int m11_csb_present_atari_st_runtime_viewport(
                     wall_locations[draw->wall].right)) return 0;
             if (source_function && m11_csb_atari_st_draw_scheduled_cell(
                     state, dungeon, &profile->runtime, viewport,
-                    source_function, 0u) < 0) return 0;
+                    source_function, 0u, entrance_micro_dungeon) < 0) return 0;
             continue;
         }
         if (square_type == 3) { /* roomSTAIRS */
@@ -10618,7 +10624,7 @@ static int m11_csb_present_atari_st_runtime_viewport(
                     VIEWPORT_WIDTH, VIEWPORT_HEIGHT)) return 0;
             if (source_function && m11_csb_atari_st_draw_scheduled_cell(
                     state, dungeon, &profile->runtime, viewport,
-                    source_function, 0u) < 0) return 0;
+                    source_function, 0u, entrance_micro_dungeon) < 0) return 0;
             continue;
         }
         if (square_type == 4 && csb_v1_csbwin_viewport_door_is_facing(
@@ -10648,7 +10654,7 @@ static int m11_csb_present_atari_st_runtime_viewport(
                     wall_locations[draw->wall].right)) return 0;
             if (source_function && m11_csb_atari_st_draw_scheduled_cell(
                     state, dungeon, &profile->runtime, viewport,
-                    source_function, 1u) < 0) return 0;
+                    source_function, 1u, entrance_micro_dungeon) < 0) return 0;
             if (!csb_v1_csbwin_viewport_build_door_frame_plan(
                     &layout, family, &door_plan)) return 0;
             for (door_draw = 0u; door_draw < door_plan.count; ++door_draw) {
@@ -10685,7 +10691,7 @@ static int m11_csb_present_atari_st_runtime_viewport(
                     &door_word)) {
                 if (source_function && m11_csb_atari_st_draw_scheduled_cell(
                         state, dungeon, &profile->runtime, viewport,
-                        source_function, 2u) < 0) return 0;
+                        source_function, 2u, entrance_micro_dungeon) < 0) return 0;
                 continue;
             }
             if (!csb_v1_csbwin_viewport_door_panel_projections(
@@ -10760,7 +10766,7 @@ static int m11_csb_present_atari_st_runtime_viewport(
             }
             if (source_function && m11_csb_atari_st_draw_scheduled_cell(
                     state, dungeon, &profile->runtime, viewport,
-                    source_function, 2u) < 0) return 0;
+                    source_function, 2u, entrance_micro_dungeon) < 0) return 0;
             continue;
         }
         /* CSBWin Codea59a.cpp::SummarizeRoomInfo routes an unrevealed
@@ -10779,7 +10785,7 @@ static int m11_csb_present_atari_st_runtime_viewport(
                     wall_locations[draw->wall].right)) return 0;
             if (source_function && m11_csb_atari_st_draw_scheduled_cell(
                     state, dungeon, &profile->runtime, viewport,
-                    source_function, 0u) < 0) return 0;
+                    source_function, 0u, entrance_micro_dungeon) < 0) return 0;
             /* G20E F0172 sets M554 only when OPEN and VISIBLE are both set. */
             if (square_type == 5 && (raw_square & 0x0cu) == 0x0cu &&
                 !m11_csb_atari_st_draw_teleporter_field(state, &layout,
@@ -10935,7 +10941,7 @@ static int m11_csb_present_atari_st_runtime_viewport(
          * dispatched immediately by draw_wall_ornament(). */
         if (source_function && m11_csb_atari_st_draw_scheduled_cell(
                 state, dungeon, &profile->runtime, viewport,
-                source_function, 0u) < 0) return 0;
+                source_function, 0u, entrance_micro_dungeon) < 0) return 0;
     }
     {
         int raw = csb_v1_dungeon_f0152_get_relative_square_pc34(
@@ -10976,7 +10982,7 @@ static int m11_csb_present_atari_st_runtime_viewport(
             0, 0, &layout, viewport, VIEWPORT_WIDTH, VIEWPORT_HEIGHT)) return 0;
     /* F0127 owns D0C's F0115 transaction after F0125/F0126. */
     if (m11_csb_atari_st_draw_scheduled_cell(
-            state, dungeon, &profile->runtime, viewport, 127u, 0u) < 0) {
+            state, dungeon, &profile->runtime, viewport, 127u, 0u, entrance_micro_dungeon) < 0) {
         return 0;
     }
     {

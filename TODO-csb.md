@@ -3288,3 +3288,23 @@ Hatari run. Its 224x136 raw RGB SHA-256 is
 `91dd8785e70fc61b1159fd2df5403daf867173ef5852928bddfe456c8410290f`
 and it contains six RGB colors. This is a matched original target for a
 current native F0797 viewport draw, not proof of that draw.
+
+A process-local GDB check of the older native binary identified two failing
+content passes in the F0797 micro dungeon: the first F0115 explosion pass and
+the following F0115 object pass both returned failure before the live dungeon
+handoff was ready. ReDMCSB `ENTRANCE.C` F0797 builds an empty five-by-five
+micro dungeon, so those Thing passes have no content to draw. Temporarily
+returning success from the two passes in that process produced a native frame
+matching Hatari on 63,840 closed-door pixels outside the pointer rectangle.
+At opening step 13, all 64,000 RGB pixels matched the corresponding Hatari
+frame; the raw RGB SHA-256 was
+`f65609de9312998fc629291e9a6ac9ad4cb0e4476fd4295a47cff061eacf4302`.
+The current source change bypasses scheduled Thing passes only for the F0797
+micro dungeon. Its focused Entrance viewport test and original STX C002-C004
+decode check pass locally. A transient native executable linked the current
+`m11_game_view.c` and `main_loop_m11.c` objects against copies of the existing
+build archives. Its original-STX boot probe produced a closed Entrance frame
+matching Hatari at all 63,840 pixels outside the pointer box. The new
+original-media regression passes on that executable and fails on the older
+unfixed executable. A complete current-source build, opening-phase capture,
+pointer raster, fade cadence and first live dungeon frame remain open.
