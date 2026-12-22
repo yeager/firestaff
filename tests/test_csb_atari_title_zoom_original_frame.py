@@ -13,6 +13,8 @@ from test_csb_atari_entrance_original_frame import capture_rgb
 # black, and the F0441 fade to the entrance palette. Boot-probe frames
 # select the same source stage; capture times need not be identical.
 CASES = (
+    (1, "csb-title-1", "4e5ef04179324d365931237750d234fdb3c0ff93d29875e10741cd4234384a7a"),
+    (17, "csb-title-1", "bdfc43999c223daffbbfd449fa971c8c272785bfbc2b378d75e686da424db34b"),
     (37, "csb-title-1", "c2ed554e0d2979021cb9a4481570e0320245a655ce7aa0b079235fee37f1de99"),
     (43, "csb-title-1", "a140f26234d98941ab903b416f30c77a98a5ee4436cf5a0d7c4a3d8ac6667c85"),
     (45, "csb-title-1", "fb94c5b527d7ca3f819df27dc1ab9622883dc3734322219f76a3123707cf5534"),

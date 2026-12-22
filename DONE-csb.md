@@ -7065,3 +7065,9 @@ entrance fade levels. All six full 320x200 RGB rasters match the native
 boot-probe's corresponding source stages. The expanded original-STX test
 passes ten checkpoints. This compares source-stage pixels; matched wall-clock
 cadence and every intermediate VBlank remain unverified.
+
+Two earlier normal-speed Hatari `Presents`/dark-transition captures also
+match the original-STX native boot probe at all 64,000 RGB pixels, at source
+stages 17 and 1 respectively. The focused title test now checks twelve
+full-frame checkpoints. These are raster matches at selected source stages;
+the actual time between stages remains open.

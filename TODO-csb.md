@@ -169,7 +169,8 @@ remains open.
 
 ## Atari ST title and `PRISON / RESUME` menu parity (2026-12-14)
 
-The C425 CHAOS zoom, an early C426 overlay, two title fade levels, and two
+The C425 CHAOS zoom, an early C426 overlay, the `Presents` raster, two title
+fade levels, and two
 Entrance fade levels now match normal-speed Hatari raster checkpoints pixel
 for pixel. Compare the remaining zoom/fade steps and the title-to-Entrance
 cadence at matched VBlanks.
