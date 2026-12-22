@@ -22,6 +22,15 @@ int dm1_modern_gl_adapter_render(Dm1ModernGlAdapter *adapter,
                                  const Dm1ModernCamera *camera,
                                  uint64_t materialRevision,
                                  Dm1ModernFrame *frame);
+/* Optional viewport-only LDR presentation after adapter_render. Exposure comes
+ * from the caller's existing HDR adaptation. Returns 0 for unsupported
+ * contact+TAA ordering so the CPU composition path can be used. */
+int dm1_modern_gl_adapter_present(Dm1ModernGlAdapter *adapter,
+                                  const Dm1ModernScene *scene,
+                                  const Dm1ModernCamera *camera,
+                                  uint8_t *rgba8,int strideBytes,float exposure,
+                                  const Dm1ModernPostFx *post,
+                                  float historyWeight,int cameraCut);
 void dm1_modern_gl_adapter_destroy(Dm1ModernGlAdapter *adapter);
 
 #ifdef __cplusplus

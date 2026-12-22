@@ -3,6 +3,7 @@
 
 #include <SDL3/SDL.h>
 #include <stdlib.h>
+#include <math.h>
 
 typedef struct AdapterState {
     SDL_Window *window;
@@ -107,6 +108,7 @@ int dm1_modern_gl_adapter_render(Dm1ModernGlAdapter *adapter,
     previous=previous_context();
     if(!SDL_GL_MakeCurrent(state->window,state->context))goto finish;
     if(state->uploadedScene!=scene||state->uploadedRevision!=materialRevision){
+        dm1_modern_gl_temporal_reset(&state->backend);
         if(!dm1_modern_gl_upload_materials(&state->backend,scene))goto finish;
         state->uploadedScene=scene;state->uploadedRevision=materialRevision;
     }
@@ -115,4 +117,45 @@ finish:
     restore_context(previous);
     if(!ok)adapter->unavailable=1;
     return ok;
+}
+
+int dm1_modern_gl_adapter_present(Dm1ModernGlAdapter *adapter,
+                                  const Dm1ModernScene *scene,
+                                  const Dm1ModernCamera *camera,
+                                  uint8_t *rgba8,int strideBytes,float exposure,
+                                  const Dm1ModernPostFx *post,
+                                  float historyWeight,int cameraCut){
+ AdapterState *state;
+ PreviousContext previous;
+ int contacts,taa,ok=0;
+ if(!adapter||!adapter->state||adapter->unavailable||!scene||!camera||
+    !rgba8||!post||strideBytes<1||!isfinite(exposure)||exposure<=0.0f||
+    !isfinite(historyWeight)||!isfinite(post->bloomStrength)||
+    !isfinite(post->bloomThreshold)||!isfinite(post->motionBlurStrength)||
+    !isfinite(post->contactAoStrength))return 0;
+ state=(AdapterState *)adapter->state;
+ if(strideBytes<state->width*4)return 0;
+ contacts=scene->primitiveContactShadowStrength>0.0f&&scene->primitiveCount>0;
+ taa=historyWeight>0.0f;
+ if(contacts&&(taa||post->bloomStrength>0.0f||
+               post->motionBlurStrength>0.0f))return 0;
+ previous=previous_context();
+ if(!SDL_GL_MakeCurrent(state->window,state->context)){
+  adapter->unavailable=1;
+  restore_context(previous);
+  return 0;
+ }
+ if(!taa)dm1_modern_gl_temporal_reset(&state->backend);
+ else if(!dm1_modern_gl_temporal_resolve(&state->backend,historyWeight,cameraCut))
+  goto finish;
+ if(contacts)
+  ok=dm1_modern_gl_present_scene_rgba8(&state->backend,scene,camera,rgba8,
+                       strideBytes,exposure,post->contactAoStrength);
+ else
+  ok=dm1_modern_gl_present_full_rgba8(&state->backend,rgba8,strideBytes,
+                       exposure,post->bloomStrength,post->bloomThreshold,
+                       post->motionBlurStrength,post->contactAoStrength);
+finish:
+ restore_context(previous);
+ return ok;
 }
