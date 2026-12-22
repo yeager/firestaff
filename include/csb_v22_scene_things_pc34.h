@@ -51,7 +51,7 @@ int csb_v22_scene_creature_position_pc34(
     const CSB_V22_SceneThing *group, int party_direction,
     int creature_index, float *out_x, float *out_z);
 
-/* Apply the source F0115 cell orders for D1L/D1R side squares. Other view
+/* Apply the source F0115 cell orders for D0 and D1 side squares. Other view
  * squares currently retain their candidates for separate occlusion review. */
 int csb_v22_scene_creature_in_f0115_order_pc34(
     const CSB_V22_SceneThing *group, int party_direction,

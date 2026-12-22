@@ -174,12 +174,19 @@ int csb_v22_scene_creature_in_f0115_order_pc34(
         party_direction > 3) return 0;
     if (group->active_cells != 0xffu) {
         /* ReDMCSB DUNVIEW.C F0115:4830 maps view cell to absolute cell
-         * using party direction. D1L corridor F0122:7536 uses order 0x0032
-         * (back-right/front-right); D1R F0123:7704 uses 0x0041
-         * (back-left/front-left). Mummy is quarter-square size. */
+         * using party direction. F0125:8005/F0126:8115 admit one back
+         * cell on D0L/D0R; F0127:8294 admits both back cells on D0C.
+         * F0122:7536/F0123:7704 admit the right/left column on D1L/D1R.
+         * Mummy is quarter-square size. */
         cell = (group->active_cells >> (creature_index * 2)) & 3;
         view_cell = (cell - party_direction + 4) & 3;
-        if (group->view_square == 4)
+        if (group->view_square == 0)
+            visible = view_cell == 2 || view_cell == 3;
+        else if (group->view_square == 1)
+            visible = view_cell == 2;
+        else if (group->view_square == 2)
+            visible = view_cell == 3;
+        else if (group->view_square == 4)
             visible = view_cell == 1 || view_cell == 2;
         else if (group->view_square == 5)
             visible = view_cell == 0 || view_cell == 3;

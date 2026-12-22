@@ -7990,3 +7990,14 @@ The reusable viewport and independent GPU diagnostic remain pixel-identical
 with three actor packets; both F31 GPU runs pass, and the English frame was
 visually inspected. This fixes one source-backed occlusion case, not all
 F0115 cell orders, doors or line-of-sight decisions.
+
+## V2.2 F0115 D0 back-cell visibility
+
+ReDMCSB `DUNVIEW.C` F0125:8005, F0126:8115 and F0127:8294 call F0115
+with only back-right in D0L, only back-left in D0R, and both back cells in
+D0C. The V2.2 mummy gate now applies those three PC/I34 view-square orders
+using the live packed cells and party direction. English and Japanese
+original-media Thing tests reuse group `0x1003` and check every member in
+synthetic D0 view slots; the unchanged F31 GPU pose is a regression test.
+This verifies cell selection, not the complete F0115 pass, wall occlusion
+or gameplay composition.

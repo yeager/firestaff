@@ -177,6 +177,26 @@ static int check_edition(const char *path)
         !csb_v22_scene_creature_in_f0115_order_pc34(
             &resolved.items[1], 3, 1, &visible) || !visible)
         goto cleanup;
+    /* ReDMCSB DUNVIEW.C F0125:8005, F0126:8115 and F0127:8294
+     * select D0's back cells. Reuse the original packed mummy cells in
+     * synthetic view slots to check every member of that source group. */
+    {
+        static const uint8_t expected[3][3] = {
+            {0, 0, 1}, /* D0C: back-left and back-right */
+            {0, 0, 0}, /* D0L: back-right */
+            {0, 0, 1}  /* D0R: back-left */
+        };
+        int square_index, member;
+        for (square_index = 0; square_index < 3; ++square_index) {
+            resolved.items[0].view_square = (uint8_t)square_index;
+            for (member = 0; member < 3; ++member) {
+                if (!csb_v22_scene_creature_in_f0115_order_pc34(
+                        &resolved.items[0], 3, member, &visible) ||
+                    visible != expected[square_index][member])
+                    goto cleanup;
+            }
+        }
+    }
     ok = 1;
 cleanup:
     csb_v1_dungeon_free(&dungeon);
@@ -191,6 +211,6 @@ int main(int argc, char **argv)
         fputs("FAIL: CSB V2.2 original source Thing collector\n", stderr);
         return 1;
     }
-    puts("CSB V2.2 original Things: entrance=0 mummy-candidate=1 edge-candidates=2 D1L-hidden=2 active-owner=required source-cells=3 aspects=front/side/back/attack cycle=reject (English/Japanese)");
+    puts("CSB V2.2 original Things: entrance=0 mummy-candidate=1 edge-candidates=2 D1L-hidden=2 D0-orders=3 active-owner=required source-cells=3 aspects=front/side/back/attack cycle=reject (English/Japanese)");
     return 0;
 }
