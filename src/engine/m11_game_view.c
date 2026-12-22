@@ -6999,7 +6999,7 @@ static int m11_csb_draw_atari_st_inventory_values(
             /* F0020 blits G0048/G0049 at viewport (55,12)/(11,12),
              * using C12 as the transparent color. */
             M11_AssetLoader_BlitRegion(asset, 0, 0, 18, 18, pixels, 320, 200,
-                                       which ? 59 : 103, 45, 12);
+                                       which ? 11 : 55, 45, 12);
         }
     }
     current[0] = champion->hp.current;
@@ -7041,11 +7041,11 @@ static int m11_csb_draw_atari_st_inventory_values(
                 kg, sizeof(kg)) ||
             !CSB_ChampionPanel_FormatIntegerF0288((int)((maximum + 5u) / 10u),
                 1, 3, max_kg, sizeof(max_kg))) goto fail;
-        snprintf(value, sizeof(value), "%s.%u/%s", kg, load % 10u, max_kg);
+        snprintf(value, sizeof(value), "%s.%u/%s KG", kg, load % 10u, max_kg);
         color = (uint8_t)CSB_ChampionPanel_LoadColor((int)load, (int)maximum);
         /* CHAMDRAW.C F0292 draws LOAD and the padded decimal value in
          * viewport coordinates (104,132) and (148,132), with C12 behind
-         * the F0052 glyphs. Atari has no KG suffix. */
+         * the F0052 glyphs, including its English KG suffix. */
         m11_csb_atari_st_print_identity(&state->originalFont, pixels,
             104, 33 + 132 - 4, "LOAD ", color, 12u);
         m11_csb_atari_st_print_identity(&state->originalFont, pixels,
@@ -12099,6 +12099,15 @@ static int m11_csb_present_atari_st_runtime_champion_panel(
     }
     m11_draw_v1_champion_icons(party_state, candidate, 320, 200);
     m11_draw_party_panel(party_state, candidate, 320, 200);
+    if (state->candidateMirrorPanelActive &&
+        state->candidateMirrorPartyIndex >= 0 &&
+        state->candidateMirrorPartyIndex < 4) {
+        const int left = 69 * state->candidateMirrorPartyIndex;
+        /* CHAMDRAW.C F0292 clears the live status box to C12 before
+         * PANEL.C F0354 restores the candidate portrait below. */
+        for (int y = 0; y < 29; ++y)
+            memset(candidate + y * 320 + left, 12, 67u);
+    }
     if (!m11_csb_atari_st_draw_shield_borders(party_state,
             (const CSB_V1_BootProfile *)state->csbBootProfile, candidate)) goto fail;
     (void)m11_csb_draw_atari_st_inventory_champion_portrait(
@@ -85849,7 +85858,14 @@ static int m11_draw_csb_st_cursor(const M11_GameViewState *s,
         DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s) != THING_NONE);
     /* ReDMCSB STARTUP2.C F0456:383 restores the arrow when F0280
      * opens the candidate C040 panel after a mirror click. */
-    if (s->candidateMirrorPanelActive) type = CSB_ST_CURSOR_ARROW;
+    if (s->candidateMirrorPanelActive) {
+        type = CSB_ST_CURSOR_ARROW;
+        /* F0456 restores the arrow using the Atari pointer hotspot.
+         * The mirror click's first stable Hatari frame places its raster
+         * one pixel left and down from the host event coordinate. */
+        --x;
+        ++y;
+    }
     if (type == CSB_ST_CURSOR_OBJECT) return 0;
     pixels = type == CSB_ST_CURSOR_HAND ? s_csb_st_cursor.hand : s_csb_st_cursor.arrow;
     for (int row = 0; row < 16; ++row) for (int column = 0; column < 16; ++column) {

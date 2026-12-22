@@ -29,6 +29,8 @@ EXPECTED_CANDIDATE_C040_CENTER_SHA256 = "db2e027afc256c92b435ad84e04d5ff7bbd83eb
 EXPECTED_CANDIDATE_SPELL_SHA256 = "73aa3708808ee4b9fb9c7f1fe2b24e6bf654494303354eb6605f4080341cd52f"
 EXPECTED_CANDIDATE_ARROWS_SHA256 = "962ce9cae28ac0777aefb8b1f13ed4515f69358a2c510e927f80adb70c7d3fd7"
 EXPECTED_CANDIDATE_ACTION_ICON_SHA256 = "591b148893e1f68859fdc971e435fe5c669d9322e24ff43ecd027ab6e1357182"
+EXPECTED_CANDIDATE_EYE_MOUTH_SHA256 = "df9e47c4d0d6e1b6060d92f77bebd4b2393d48cc5ec4517c8dc1a1f3e591b264"
+EXPECTED_CANDIDATE_FULL_SHA256 = "d59472e49205e5c4aebe365a4971bc86fe8c853d0d8c99cab11701266beafa7f"
 
 
 def region_sha256(rgb: bytes, left: int, top: int, right: int, bottom: int) -> str:
@@ -197,13 +199,18 @@ def main() -> int:
                             front_mirror + ",click:336:240,wait20", "inactive")
     for label, box, expected in (
             ("C040 center", (100, 100, 210, 140), EXPECTED_CANDIDATE_C040_CENTER_SHA256),
+            ("eye and mouth frames", (11, 45, 73, 63), EXPECTED_CANDIDATE_EYE_MOUTH_SHA256),
             ("disabled spell", (224, 42, 320, 75), EXPECTED_CANDIDATE_SPELL_SHA256),
             ("disabled action icon", (233, 86, 253, 121), EXPECTED_CANDIDATE_ACTION_ICON_SHA256),
             ("disabled arrows", (224, 124, 320, 169), EXPECTED_CANDIDATE_ARROWS_SHA256)):
         actual = region_sha256(candidate, *box)
         if actual != expected:
             raise AssertionError(f"Atari candidate {label} RGB hash {actual} != Hatari {expected}")
-    print("Atari Entrance, Mirror route and candidate regions match Hatari")
+    digest = hashlib.sha256(candidate).hexdigest()
+    if digest != EXPECTED_CANDIDATE_FULL_SHA256:
+        raise AssertionError(
+            f"Atari candidate full RGB hash {digest} != Hatari {EXPECTED_CANDIDATE_FULL_SHA256}")
+    print("Atari Entrance, Mirror route and candidate frame match Hatari")
     return 0
 
 

@@ -3359,6 +3359,7 @@ live frame original-media regression.
 
 Compare the first candidate frame after clicking the front mirror with
 Hatari at the same pointer position. The C040 center and disabled spell and
-movement and action icon areas match exactly; 269 of 64,000 full-frame
-pixels still differ. Check the top-left status box, inventory face and empty
-slot frame, load unit and pointer before claiming full-frame parity.
+movement and action icon areas match exactly. Source-coordinate, load-text,
+status-box and pointer fixes now give a 64,000/64,000 RGB match for the
+first stable candidate frame. Compare later Resurrect/Reincarnate/Cancel
+frames and pointer motion before claiming complete interaction parity.

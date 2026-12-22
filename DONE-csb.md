@@ -6589,4 +6589,12 @@ Hatari captures at every RGB pixel. The complete candidate frame still has
 314 differing pixels at this stage. A follow-up draws original C201 from
 the action icon atlas before the action hatch; its 20x35 region now matches
 Hatari exactly and the full-frame difference falls to 269 pixels. Status,
-inventory and pointer details remain open.
+inventory and pointer details remained open at that stage. ReDMCSB
+`CHAMDRAW.C` F0292 and `DATA.C` G0048/G0049 place the eye and mouth
+frames at x=11/55 and append ` KG` to the load value; both now match the
+original frame. F0292 also clears the 67x29 candidate status box before
+the portrait is drawn. Restoring that order and the F0456 candidate pointer
+hotspot gives a 64,000/64,000 RGB pixel match for the first stable Hatari
+candidate frame after the front mirror click. The original-STX regression
+checks its full RGB SHA-256; subsequent panel actions and pointer motion
+remain unverified.
