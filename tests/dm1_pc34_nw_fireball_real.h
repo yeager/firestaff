@@ -10,6 +10,9 @@ static int dm1nw_first_fireball(M11_GameViewState *s, unsigned char *fb,
                                 unsigned short first, unsigned short second,
                                 unsigned short third, unsigned short cover)
 {
+    const int nwWest = getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_NW_WEST_ONLY") != NULL;
+    const int nwCross = nwWest || getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_NW_CROSS_ONLY") != NULL;
+    const int nwThrow = nwCross || getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_NW_THROW_ONLY") != NULL;
     const unsigned short dose = 0xa00cu;
     unsigned hp0 = s->world.party.champions[0].hp.current;
     unsigned mana0 = s->world.party.champions[0].mana.current;
@@ -126,9 +129,7 @@ static int dm1nw_first_fireball(M11_GameViewState *s, unsigned char *fb,
                     weapon ? weaponInfo.weaponClass : -1);
         }
     }
-    if (getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_NW_THROW_ONLY") ||
-        getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_NW_CROSS_ONLY") ||
-        getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_NW_WEST_ONLY")) {
+    if (nwThrow) {
         unsigned short thrown = THING_NONE;
         int tx = -1, ty = -1;
         int groupMap = locate_group(s, 75, &tx, &ty, NULL);
@@ -167,8 +168,7 @@ static int dm1nw_first_fireball(M11_GameViewState *s, unsigned char *fb,
                 dm1cavern_owners(s, 0x145du), dm1cavern_owners(s, 0x2405u),
                 dm1cavern_owners(s, 0x2848u));
     }
-    if (getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_NW_CROSS_ONLY") ||
-        getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_NW_WEST_ONLY")) {
+    if (nwCross) {
         static const int moveCodes[6] = {MOVE_FORWARD, MOVE_RIGHT, MOVE_BACKWARD,
             MOVE_LEFT, MOVE_TURN_RIGHT, MOVE_TURN_LEFT};
         static const M12_MenuInput moveInputs[6] = {M12_MENU_INPUT_UP,
@@ -271,7 +271,7 @@ static int dm1nw_first_fireball(M11_GameViewState *s, unsigned char *fb,
             dm1cavern_owners(s, 0x145du), dm1cavern_owners(s, 0x2405u),
             dm1cavern_owners(s, 0x2848u));
     }
-    if (getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_NW_WEST_ONLY")) {
+    if (nwWest) {
         int gx=-1,gy=-1,gm=locate_group(s,75,&gx,&gy,NULL);
         fprintf(stderr,"NW west before T%u pose%d,%d guard%d:%d,%d HP%u/%u/%u\n",s->world.gameTick,s->world.party.mapX,s->world.party.mapY,gm,gx,gy,s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current);
         if (s->world.party.champions[0].hp.current>10 && pose(s,8,8,0,3)) {
