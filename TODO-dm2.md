@@ -5380,8 +5380,9 @@ A later local DOSBox-X input replay reached map 0 `(2,4,N)` from New Game
 by walking north four squares, turning east, walking one square, then
 turning north. A Firestaff replay of the same inputs reached the same pose.
 The paired viewport capture under `.codex-scratch/dm2-emulator/` aligns the
-two machine housings, but the original machine display stays dark blue while
-Firestaff paints it bright cyan. A second original capture about ten seconds
+two machine housings, but the original machine display stayed dark blue while
+the pre-fix Firestaff renderer painted it bright cyan. A second original
+capture about ten seconds
 later changed only 142 of 30,464 viewport RGB pixels; sixteen Firestaff
 runtime ticks left its frame unchanged. Host-captured RGB and unaligned
 simulation ticks do not establish indexed-pixel or palette parity, and this
@@ -5404,6 +5405,12 @@ other distance/material branches before claiming full dungeon parity.
 The authenticated DOS GRAPHICSSET-5 category-8/type-7 branch now applies its
 raw7 table before scene-light remapping (DONE-dm2.md). Other editions and
 image formats still need source-pose comparisons.
+A scratch replay of the eight walked New Game poses from `(1,8,N)` through
+`(2,4,N)`, followed by sixteen stable frames, returned zero source static
+object delivery plans and zero item GDAT blits on every frame. Its wall
+ornament required and consumed masks matched. This excludes the static-item
+pass as the source of grey fragments on that tested route only; it does not
+identify the photographed pose or exclude progression-dependent objects.
 A fresh `--game dm2` auto-discovery launch chose
 the same local DOS English archive as an explicit `--platform pc --data-dir`
 launch, and their first four New Game RGB frames matched byte for byte.
