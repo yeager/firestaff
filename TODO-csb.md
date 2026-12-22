@@ -3447,6 +3447,13 @@ crossed the west stair into map 1 at `(5,12)` facing west in both Hatari
 and the native original-STX boot probe. Nearby moving groups change the
 arrival raster across independent runs; align their state and simulation
 tick before asserting full-frame stair-arrival parity.
+The original Hatari route with one recruited champion ended at the Chaos
+Creators credits after the first west command on map 1, so the subsequent
+RAM bytes were no longer party coordinates. ReDMCSB F0366 blocks movement
+into a group and triggers its adjacent reaction. Resolve the map-1 encounter
+with a viable party before continuing to the map-0 G0196 sensor; compare
+monster state and elapsed ticks before treating native and Hatari combat
+outcomes as parity evidence.
 Check RAM pose at each stage because keyboard injection has dropped inputs.
 The original-STX RAM pose and visual evidence are in
 `parity-evidence/csb-atari-west-route-pose-20261222.md`.

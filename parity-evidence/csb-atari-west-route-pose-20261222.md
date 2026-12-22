@@ -103,3 +103,16 @@ group arrangements and effects. The Hatari arrival frame SHA-256 was
 two native captures differed from it and from each other. Match the monster
 state and simulation tick before using a stair-arrival image as a visual
 parity assertion. The route onward to the G0196 sensor remains open.
+
+A later original-STX Hatari run reached the same stair pose with two visible
+monsters in front of the single recruited champion. The next west command
+showed the game's Chaos Creators end credits. The former party-pose RAM
+address then contained unrelated values; it must not be interpreted as a
+map-1 movement trace after death. ReDMCSB `CLIKMENU.C:F0366:291-313`
+blocks movement into a group and schedules an adjacent-party reaction.
+`CHAMPION.C:1662-1667` marks the party dead when the last champion's
+health reaches zero. A separate native original-media boot probe remained
+at `map=1 party=5,12,3` after the same west command, consistent with a
+blocked step, but the independent runs had different elapsed combat time
+and monster states. Recruit more champions or resolve the encounter in
+Hatari before using this route to reach the remote G0196 wall sensor.
