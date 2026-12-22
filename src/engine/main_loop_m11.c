@@ -5070,6 +5070,9 @@ static M12_MenuInput m11_next_script_input(const char** cursor,
                                           const M11_GameViewState* gameView,
                                           int debug);
 static M12_MenuInput m11_map_script_token(const char* token, size_t len);
+static int m11_dm1_rename_text_input_active(const M11_GameViewState* gameView);
+static M11_GameInputResult m11_dm1_rename_handle_keydown(
+    M11_GameViewState* gameView, int key, int keypadEnterKey);
 static int m11_push_script_event_token(const char* token, size_t len);
 static int m11_script_event_token_is_valid(const char* token, size_t len);
 static int m11_game_view_is_dm1(const M11_GameViewState* gameView);
@@ -13452,6 +13455,19 @@ static int m11_apply_boot_probe_event_token(M11_GameViewState* gameView,
     buffer[len] = '\0';
     if (strncmp(buffer, "key:", 4) == 0) {
         int keycode = m11_script_keycode_from_name(buffer + 4);
+        /* ReDMCSB REVIVE.C F0281:535-545 moves Return from the name to
+         * the title field. Match the live SDL keydown route before the
+         * generic boot-probe ACCEPT mapping can treat it as C027 OK. */
+        if (m11_dm1_rename_text_input_active(gameView)) {
+            if (outResult) {
+                *outResult = m11_dm1_rename_handle_keydown(
+                    gameView, keycode, SDLK_KP_ENTER);
+            } else {
+                (void)m11_dm1_rename_handle_keydown(
+                    gameView, keycode, SDLK_KP_ENTER);
+            }
+            return 1;
+        }
         M12_MenuInput input = m11_boot_probe_key_input(gameView, keycode);
         M11_GameInputResult utilityResult;
         int functionNumber = m11_csb_fmtowns_utility_function_number(keycode, 0);

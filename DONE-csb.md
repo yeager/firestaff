@@ -6638,5 +6638,10 @@ cover a second glyph, cursor advance and erasure. Selecting OK after `A`
 returns to the dungeon in both versions, matching every RGB pixel outside
 the 23x24 hand-pointer rectangle. Hatari Enter followed by title `T`
 also matches the native C027 title-control and `T` clicks outside the
-synthetic pointer region. Exact pointer placement and later edits remain
-open.
+synthetic pointer region. The boot-probe `key:return` route had mapped to
+generic ACCEPT, incorrectly selecting C027 OK. It now uses the live SDL
+keydown route, following `REVIVE.C` F0281:535-545. An original-STX probe
+using `key:return` then clicking `T` matches the Hatari title frame outside
+the pointer area, with the same masked RGB SHA-256 as the on-screen control:
+`5bebb87b5f1f2285d415858ae90dfed2c1060d7098ad61743f05b54b40bba06f`.
+Exact pointer placement, a physical keyboard trial and later edits remain open.

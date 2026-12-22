@@ -3377,7 +3377,7 @@ then compare longer title edits and more name lengths against original
 Hatari behavior. Cancel's dungeon surface also matches outside the two
 pointer positions in the current synthetic capture; capture one matched
 pointer pose before adding a full-frame regression.
-The native boot-probe `key:return` token did not move this form to the
-title field, while the C027 on-screen title control did; check the
-scripted SDL key route against a live keyboard event before attributing
-this to gameplay input.
+The boot-probe `key:return` token now moves this form to the title field
+and matches the C027 on-screen control and Hatari outside pointer positions.
+The live SDL rename route is source-backed; compare it with a physical
+keyboard event in a visible session before claiming full keyboard parity.

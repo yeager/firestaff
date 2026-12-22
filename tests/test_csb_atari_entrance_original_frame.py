@@ -337,6 +337,16 @@ def main() -> int:
         raise AssertionError(
             f"Atari rename title RGB hash outside pointers {digest} != Hatari "
             f"{EXPECTED_RENAME_TITLE_T_MASKED_SHA256}")
+    # The boot-probe Return token must follow the same F0281 name-to-title
+    # transition as live SDL keydown and the C027 on-screen Return button.
+    keyed_title = capture_rgb(executable, media, scratch, 0,
+                              front_mirror + ",click:336:240,wait20,click:570:345,wait100,click:321:348,wait20,key:return,wait20,click:570:390,wait20",
+                              "inactive")
+    digest = masked_pointer_sha256(keyed_title, (184, 107, 216, 149))
+    if digest != EXPECTED_RENAME_TITLE_T_MASKED_SHA256:
+        raise AssertionError(
+            f"Atari keyed rename title RGB hash outside pointers {digest} != Hatari "
+            f"{EXPECTED_RENAME_TITLE_T_MASKED_SHA256}")
     print("Atari Entrance and Mirror choice frames match Hatari")
     return 0
 
