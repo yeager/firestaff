@@ -29,3 +29,23 @@ a source-paid continuation. No trial source change was retained.
 
 The focused replay remains blocked at map 2 on current main. A later map 8
 checkpoint from a different worktree is not an end-to-end current-main pass.
+
+## Earlier worktree comparison
+
+The older `dm1-work` replay that reached map 8 first diverges from current
+main after identical Screamer153 deaths and an identical Vi receipt at tick
+8467. The next original food inputs occur at tick 8659 in that worktree and
+8653 on current main. The later Vi differs (tick 9214, power 89 versus tick
+9208, power 80); the first generator then creates one creature at tick 9294
+in the older replay versus two at tick 10045 on current main. Replacing only
+the current Cavern route header or Time route header with the older version
+does not restore the earlier food tick or generator result.
+
+The older worktree omits the post-move timing recalculation in
+`src/engine/m11_game_view.c` that current main performs after stamina and
+load changes. ReDMCSB `CLIKMENU.C` lines 237–255 spends movement stamina;
+lines 330–346 then computes the cooldown from each living champion's
+`F0310_CHAMPION_GetMovementTicks` and assigns `G0310` from the maximum. Thus
+the current post-stamina timing step follows the PC34 ordering. The old map 8
+checkpoint is useful route evidence, but its clock and RNG trajectory do not
+validate the current-main campaign or justify removing that timing step.
