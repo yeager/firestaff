@@ -27,7 +27,7 @@ and C007. That stale-message capture differed by 455 pixels and lacked the
 
 With the fast route, the presented C007 frame differs by **229 of 64,000**
 RGB pixels. Of these, 177 lie in the pointer region `(50,0)`–`(69,24)`;
-the remaining 52 are confined to two small inventory marks at
+the remaining 52 are confined to the FOOD and WATER bar tips at
 `x=192..197,y=102..109` and `x=191..193,y=125..132`. No current source
 change was needed for the message. An earlier isolated indexed-frame
 comparison counted 4,982 differences; the current presented-frame result
