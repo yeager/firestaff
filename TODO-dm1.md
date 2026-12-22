@@ -7646,17 +7646,30 @@ unavailable C017 controls, and places the saved portrait in the top status
 box as `PANEL.C F0354` does. The original status portrait box matches all
 928 RGB pixels. The candidate name was four rows too low in the prior
 Firestaff frame and has been moved to the original C553 glyph row. Full C040
-pixel parity remains open: the last measured pre-name-fix frame differed at
-1,626/64,000 RGB pixels, including 1,399/30,464 in the viewport. The C009 movement-arrow hatch
+pixel parity remains open. A fresh same-phase Firestaff capture after the text
+baseline fixes differs from the original at 412/64,000 RGB pixels, including
+242/30,464 in the viewport. The name, lower status text, portrait and C040
+panel regions match exactly. Remaining differences are 210 pixels in the
+inventory slots, 121 in the upper HUD, 15 in the spell controls, 34 in the
+action controls, and 32 elsewhere. A local original-media diagnostic confirms
+all four mirror-square objects are staged in the candidate inventory: source
+things `a802`, `9827`, `9826` and `9828` occupy slots 1–4. The remaining
+slot pixels therefore need an icon composition comparison, including the
+source's empty-slot silhouettes in `CHAMDRAW.C F0291`. An experiment drawing
+all empty-slot icons increased the full-frame difference from 412 to 596
+pixels and was reverted. Check atlas selection and draw cadence before
+retrying. The C009 movement-arrow hatch
 matches the tested original inventory frame at all 3,915 pixels. The first candidate now becomes leader
 and magic caster as in `REVIVE.C F0280`; after `F0456` hatching, the remaining
 right-side differences are 15 spell pixels and 34 action-icon pixels after
 applying `ACTIDRAW.C G0498`. Trace the remaining empty-hand icon silhouette
 against the original source object and atlas selection.
 The confirmed DOS capture is retained locally under
-`.codex-scratch/dm1-c040-recapture-followup-20261222/`; original media and
-screenshots remain outside the repository. Compare remaining stats and
-equipment geometry against its `image0004-raw.png` before claiming parity.
+`.codex-scratch/dm1-c040-recapture-followup-20261222/`; the matching
+Firestaff frame is in `.codex-scratch/dm1-c040-labels-20261222/`.
+Original media and screenshots remain outside the repository. Compare the
+remaining slot art and HUD details against `image0004-raw.png` before
+claiming parity.
 Two PC34 campaign plate continuations still fail at tick 1667,
 map8 `(18,4,dir1)`, HP61: required chest `0x6405` is on floor `(19,3)`
 instead of in the party inventory. A focused original-media tick trace shows

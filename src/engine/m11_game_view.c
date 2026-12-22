@@ -98467,41 +98467,42 @@ static void m11_draw_dm1_v1_inventory_state_overlay(
      * without changing the original geometry or original glyph source. */
     m11_draw_v1_m653_text_top(g_activeOriginalFont, framebuffer,
                               framebufferWidth, framebufferHeight,
-                              M11_VIEWPORT_X + 5, M11_VIEWPORT_Y + 116,
+                              M11_VIEWPORT_X + 5, M11_VIEWPORT_Y + 112,
                               m11_translate_for_state(state, "HEALTH"),
                               M11_COLOR_SILVER);
     m11_draw_v1_m653_text_top(g_activeOriginalFont, framebuffer,
                               framebufferWidth, framebufferHeight,
-                              M11_VIEWPORT_X + 5, M11_VIEWPORT_Y + 124,
+                              M11_VIEWPORT_X + 5, M11_VIEWPORT_Y + 120,
                               m11_translate_for_state(state, "STAMINA"),
                               M11_COLOR_SILVER);
     m11_draw_v1_m653_text_top(g_activeOriginalFont, framebuffer,
                               framebufferWidth, framebufferHeight,
-                              M11_VIEWPORT_X + 5, M11_VIEWPORT_Y + 132,
+                              M11_VIEWPORT_X + 5, M11_VIEWPORT_Y + 128,
                               m11_translate_for_state(state, "MANA"),
                               M11_COLOR_SILVER);
 
-    /* CHAMDRAW.C F0289/F0290: PC's direct F0052 positions are x=55 and
-     * y=116/124/132.  Stamina, unlike health and mana, is in tenths. */
+    /* CHAMDRAW.C F0289/F0290: PC34 text at x=55 uses baselines
+     * 116/124/132; the five-pixel glyphs begin four rows above them.
+     * Stamina, unlike health and mana, is in tenths. */
     if (m11_format_v1_inventory_status_value(
             state, DM1_STATUS_VALUE_HEALTH, champ, value, sizeof(value))) {
         m11_draw_v1_m653_text_top(g_activeOriginalFont, framebuffer,
                                   framebufferWidth, framebufferHeight,
-                                  M11_VIEWPORT_X + 55, M11_VIEWPORT_Y + 116,
+                                  M11_VIEWPORT_X + 55, M11_VIEWPORT_Y + 112,
                                   value, M11_COLOR_SILVER);
     }
     if (m11_format_v1_inventory_status_value(
             state, DM1_STATUS_VALUE_STAMINA, champ, value, sizeof(value))) {
         m11_draw_v1_m653_text_top(g_activeOriginalFont, framebuffer,
                                   framebufferWidth, framebufferHeight,
-                                  M11_VIEWPORT_X + 55, M11_VIEWPORT_Y + 124,
+                                  M11_VIEWPORT_X + 55, M11_VIEWPORT_Y + 120,
                                   value, M11_COLOR_SILVER);
     }
     if (m11_format_v1_inventory_status_value(
             state, DM1_STATUS_VALUE_MANA, champ, value, sizeof(value))) {
         m11_draw_v1_m653_text_top(g_activeOriginalFont, framebuffer,
                                   framebufferWidth, framebufferHeight,
-                                  M11_VIEWPORT_X + 55, M11_VIEWPORT_Y + 132,
+                                  M11_VIEWPORT_X + 55, M11_VIEWPORT_Y + 128,
                                   value, M11_COLOR_SILVER);
     }
     if (DM1_ChampionPanel_FormatLoadValue(champ->load, champ->maxLoad,
@@ -98510,12 +98511,12 @@ static void m11_draw_dm1_v1_inventory_state_overlay(
             champ->load, champ->maxLoad);
         m11_draw_v1_m653_text_top(g_activeOriginalFont, framebuffer,
                                   framebufferWidth, framebufferHeight,
-                                  M11_VIEWPORT_X + 104, M11_VIEWPORT_Y + 132,
+                                  M11_VIEWPORT_X + 104, M11_VIEWPORT_Y + 128,
                                   m11_translate_for_state(state, "LOAD "),
                                   loadColor);
         m11_draw_v1_m653_text_top(g_activeOriginalFont, framebuffer,
                                   framebufferWidth, framebufferHeight,
-                                  M11_VIEWPORT_X + 148, M11_VIEWPORT_Y + 132,
+                                  M11_VIEWPORT_X + 148, M11_VIEWPORT_Y + 128,
                                   load, loadColor);
     }
 }

@@ -2713,6 +2713,15 @@ name also moves four rows upward to the original C553 glyph position. Local
 build and focused authentic PC34 mirror equipment and HoC viewport CTests
 pass. Remaining C040 panel differences are tracked in `TODO-dm1.md`.
 
+The PC34 inventory name and status values use bottom-aligned text positions
+in ReDMCSB `CHAMDRAW.C F0292/F0289/F0290` and `PANEL.C F0355`. Firestaff's
+top-aligned glyph helper now subtracts four rows for the health, stamina,
+mana and load lines. A new local C040 capture matches the original name,
+lower status text, portrait and C040 panel pixel for pixel. The complete
+320x200 frame still differs at 412 pixels. The local `firestaff` target
+builds and both focused authentic PC34 mirror equipment and HoC viewport
+CTests pass.
+
 ## 2026-12-22 — DM1 PC 3.4 inventory name colors
 
 ReDMCSB `CHAMDRAW.C F0292:847-850` selects yellow for the leader's
