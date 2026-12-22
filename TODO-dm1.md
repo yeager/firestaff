@@ -53,6 +53,11 @@ An opt-in trial of the existing Worm combat controller also stopped at
 reached an adjacent attack square for Worm30. It made no Worm kill or food
 receipt. The trial code was reverted; combat needs a different real approach
 before it can replace the living lure.
+An opt-in shorter source-paid REST after first Gold woke at tick19249 with
+HP41/66/40 and food -485/84/-341 instead of the full-rest tick19361.
+It changed live Worm positions: the lure stopped on an all-vertex blocked
+frontier at `(9,26,N)`, tick19428, HP34/58/33. The shorter-rest trial was
+reverted; it needs a route that handles that actual occupancy.
 
 ## Normal-resource PC34 map 9 north side branch (2026-12-21)
 
