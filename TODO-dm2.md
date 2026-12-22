@@ -5370,6 +5370,23 @@ a fallback item or creature draw. This excludes those fallback draws only
 in the direct-pose New Game state; it does not identify the photographed
 pose or exclude progression-dependent record and draw-order errors. The
 probe is `.codex-scratch/dm2-map0-fallback-scan.c`.
+A later local DOSBox-X input replay reached map 0 `(2,4,N)` from New Game
+by walking north four squares, turning east, walking one square, then
+turning north. A Firestaff replay of the same inputs reached the same pose.
+The paired viewport capture under `.codex-scratch/dm2-emulator/` aligns the
+two machine housings, but the original machine display stays dark blue while
+Firestaff paints it bright cyan. A second original capture about ten seconds
+later changed only 142 of 30,464 viewport RGB pixels; sixteen Firestaff
+runtime ticks left its frame unchanged. Host-captured RGB and unaligned
+simulation ticks do not establish indexed-pixel or palette parity, and this
+pose has not been identified as either user photograph.
+SKProject `SKWINDOS/dm2bya.cpp:3660-3724` routes teleporter-tile imagery
+through `SKW_32cb_0649` (`:3476-3491`), which applies `R_B073` to its local
+PAL16 with the scene light `v1e12d2`. Firestaff reports light level zero at
+this pose, so that remap alone would be an identity if the light receipt is
+correct. The local pcrecomp reconstruction's `skull-functions.json` catalog
+has no semantic teleporter/palette attribution yet. Compare the original
+indexed image, local palette and light state before changing this renderer.
 A fresh `--game dm2` auto-discovery launch chose
 the same local DOS English archive as an explicit `--platform pc --data-dir`
 launch, and their first four New Game RGB frames matched byte for byte.
