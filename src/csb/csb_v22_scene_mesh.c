@@ -34,6 +34,7 @@ int csb_v22_scene_mesh_build(const CSB_V22_SceneSnapshot *snapshot,
     for (square = 0; square < CSB_V22_SCENE_SNAPSHOT_CELLS; ++square) {
         const CSB_V22_SnapshotCell *cell = &snapshot->cells[square];
         CSB_V22_SceneCell expected;
+        int geometry_type = cell->square_type;
         float left = (float)cell->local.lateral - 0.5f;
         float right = left + 1.0f;
         float near_z = -(float)cell->local.depth + 0.5f;
@@ -45,7 +46,12 @@ int csb_v22_scene_mesh_build(const CSB_V22_SceneSnapshot *snapshot,
             cell->square_type != (cell->raw_square >> 5)) {
             return 0;
         }
-        if (cell->square_type == 0) {
+        /* ReDMCSB DUNGEON.C F0172:2651-2670 resolves a fake wall to a
+         * wall until MASK0x0004_FAKEWALL_OPEN is set, then a corridor. */
+        if (geometry_type == 6) {
+            geometry_type = (cell->raw_square & 4) ? 1 : 0;
+        }
+        if (geometry_type == 0) {
             const float front[4][3] = {{left, 0, near_z}, {right, 0, near_z},
                                        {right, 1, near_z}, {left, 1, near_z}};
             const float back[4][3] = {{right, 0, far_z}, {left, 0, far_z},
@@ -62,8 +68,8 @@ int csb_v22_scene_mesh_build(const CSB_V22_SceneSnapshot *snapshot,
             add_quad(&next, square, CSB_V22_MESH_WALL, n_back, back);
             add_quad(&next, square, CSB_V22_MESH_WALL, n_left, side_left);
             add_quad(&next, square, CSB_V22_MESH_WALL, n_right, side_right);
-        } else if (cell->square_type == 1 ||
-                   (cell->square_type == 4 && cell->door_state == 4)) {
+        } else if (geometry_type == 1 ||
+                   (geometry_type == 4 && cell->door_state == 4)) {
             const float floor[4][3] = {{left, 0, near_z}, {right, 0, near_z},
                                        {right, 0, far_z}, {left, 0, far_z}};
             const float ceiling[4][3] = {{left, 1, far_z}, {right, 1, far_z},
@@ -72,7 +78,7 @@ int csb_v22_scene_mesh_build(const CSB_V22_SceneSnapshot *snapshot,
             const float n_ceiling[3] = {0, -1, 0};
             add_quad(&next, square, CSB_V22_MESH_FLOOR, n_floor, floor);
             add_quad(&next, square, CSB_V22_MESH_CEILING, n_ceiling, ceiling);
-            if (cell->square_type == 4) {
+            if (geometry_type == 4) {
                 /* ReDMCSB DUNVIEW.C F0111 draws state 4 as the closed
                  * panel. F0172 classifies the door as side-facing when
                  * the square's orientation bit equals direction parity. */

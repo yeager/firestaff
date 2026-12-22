@@ -44,7 +44,9 @@ Closed door state 4 now emits a two-sided panel, oriented by the source
 square's door-direction bit; other door states remain rejected. The tested
 original D1C door at (7,15) builds in isolation from its source byte, but
 the complete original view is still rejected because it also contains a
-stair and fake wall. This geometry is not connected to a GPU draw path,
+stair. ReDMCSB `DUNGEON.C` F0172 maps type-6 fake walls to wall geometry
+until the open bit is set, then to corridor geometry; this topology is now
+represented in the mesh. This geometry is not connected to a GPU draw path,
 source textures, lights or collision/hit zones.
 
 ## Required render path

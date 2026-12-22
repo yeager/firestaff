@@ -29,9 +29,9 @@ typedef struct CSB_V22_SceneMesh {
     int quad_count;
 } CSB_V22_SceneMesh;
 
-/* ReDMCSB DEFS.H elements 0 (wall), 1 (corridor) and fully closed front/side
- * doors (type 4, state 4). Fail closed for other door states, pits, stairs,
- * teleporters and fake walls until their geometry is implemented. */
+/* ReDMCSB DEFS.H wall/corridor, type-6 fake wall topology and fully closed
+ * front/side doors (type 4, state 4). Fail closed for other door states,
+ * pits, stairs and teleporters until their geometry is implemented. */
 int csb_v22_scene_mesh_build(const CSB_V22_SceneSnapshot *snapshot,
                               CSB_V22_SceneMesh *output);
 

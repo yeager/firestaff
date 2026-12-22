@@ -3553,7 +3553,8 @@ are implemented, including direction-relative map addresses. A read-only
 19-cell source snapshot now records square type and door state; it is not
 connected to a scene renderer. A wall/corridor quad mesh is available for
 source-only views, and fully closed source doors have two-sided panels.
-Build pit, stair, moving/destroyed door, teleporter, fake-wall, object and
+Build pit, stair, moving/destroyed door, teleporter, fake-wall ornaments,
+object and
 creature meshes and
 original-media textures; supply verified normal and
 roughness maps. Integrate GPU lighting, HDR environment lighting, contact

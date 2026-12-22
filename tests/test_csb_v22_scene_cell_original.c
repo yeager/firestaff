@@ -135,23 +135,44 @@ int main(void)
                     }
                     if (csb_v22_scene_mesh_build(&snapshot, &mesh) ||
                         mesh.quad_count != 60) {
-                        fputs("FAIL: unmodelled stair/fake-wall view admitted\n",
+                        fputs("FAIL: unmodelled stair view admitted\n",
                               stderr);
                         csb_v1_dungeon_free(&dungeon);
                         return 1;
                     }
                     {
                         CSB_V22_SceneSnapshot isolated = snapshot;
+                        CSB_V22_SceneSnapshot fakewall_isolated = snapshot;
                         int types[8] = {0};
                         int i;
+                        int fakewall_square = -1;
                         for (i = 0; i < 19; ++i) {
                             ++types[snapshot.cells[i].square_type];
+                            if (snapshot.cells[i].square_type == 6) {
+                                fakewall_square = i;
+                            }
                         }
                         printf("door view types: wall=%d corridor=%d pit=%d stairs=%d door=%d teleporter=%d fakewall=%d other=%d\n",
                                types[0], types[1], types[2], types[3],
                                types[4], types[5], types[6], types[7]);
                         if (types[3] != 1 || types[4] != 1 || types[6] != 1) {
                             fputs("FAIL: unexpected original door-view topology\n",
+                                  stderr);
+                            csb_v1_dungeon_free(&dungeon);
+                            return 1;
+                        }
+                        for (i = 0; i < 19; ++i) {
+                            if (i == fakewall_square) continue;
+                            fakewall_isolated.cells[i].raw_square = 1 << 5;
+                            fakewall_isolated.cells[i].square_type = 1;
+                            fakewall_isolated.cells[i].door_state = -1;
+                        }
+                        if (fakewall_square < 0 ||
+                            !csb_v22_scene_mesh_build(&fakewall_isolated,
+                                                       &mesh) ||
+                            mesh.quad_count != (snapshot.cells[fakewall_square].raw_square & 4
+                                                    ? 38 : 40)) {
+                            fputs("FAIL: isolated original fake-wall mesh\n",
                                   stderr);
                             csb_v1_dungeon_free(&dungeon);
                             return 1;

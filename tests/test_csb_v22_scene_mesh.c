@@ -62,6 +62,16 @@ int main(void)
     snapshot.cells[14].raw_square = (4 << 5) | 3;
     assert(!csb_v22_scene_mesh_build(&snapshot, &mesh));
     assert(memcmp(&mesh, &before, sizeof(mesh)) == 0);
+    snapshot.cells[14].square_type = 6;
+    snapshot.cells[14].raw_square = 6 << 5;
+    snapshot.cells[14].door_state = -1;
+    assert(csb_v22_scene_mesh_build(&snapshot, &mesh));
+    assert(mesh.quad_count == 40);
+    assert(mesh.quads[28].surface == CSB_V22_MESH_WALL);
+    snapshot.cells[14].raw_square |= 4;
+    assert(csb_v22_scene_mesh_build(&snapshot, &mesh));
+    assert(mesh.quad_count == 38);
+    assert(mesh.quads[28].surface == CSB_V22_MESH_FLOOR);
     puts("csb_v22_scene_mesh: quads, normals and admission passed");
     return 0;
 }

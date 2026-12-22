@@ -7400,7 +7400,7 @@ The local test checks all quad normals against vertex winding, spatial
 placement and rejection without changing the prior mesh. Both original
 FM Towns dungeon files produce 60 quads for the initial 11-wall,
 eight-corridor view. The complete closed-door source view still contains
-unmodelled stair and fake-wall cells. No GPU frame, texture or
+an unmodelled stair cell. No GPU frame, texture or
 interactive 3D rendering is proven.
 
 ## V2.2 closed-door panel
@@ -7410,6 +7410,15 @@ side axis, using the original square orientation bit and party direction.
 The focused test checks both orientations and vertex winding; partial/open
 and destroyed door states remain unavailable. In both original FM Towns
 dungeons, the closed D1C door at (7,15) builds when its authentic square is
-isolated from the surrounding scene. That full view also contains a stair and
-fake wall, so it remains rejected. This is geometry admission only, not a
+isolated from the surrounding scene. That full view also contains a stair,
+so it remains rejected. This is geometry admission only, not a
 rendered or animated door parity check.
+
+## V2.2 fake-wall topology
+
+Following ReDMCSB `DUNGEON.C` F0172:2651-2670, a type-6 fake wall now uses
+wall geometry until its source open bit is set, then corridor floor and
+ceiling geometry. Local checks cover both states. The original FM Towns
+door view includes one fake wall; its authentic square byte builds with the
+expected topology when isolated from other cells. The full view still needs
+stair geometry and all source ornaments before it can be rendered.
