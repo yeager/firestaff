@@ -5438,6 +5438,8 @@ static void test_runtime_mirror_accepts_empty_source_title(void)
 
     F0600_CHAMPION_InitEmpty_Compat(&mirror);
     csb_v1_runtime_init(&runtime, NULL);
+    runtime.csbwin_random_seed_valid = 1;
+    runtime.csbwin_random_seed = 0x12345678u;
     CHECK(F0606_CHAMPION_ParseMirrorTextIdentity_Compat(a31_necro, &mirror) &&
               mirror.sex == 'M' &&
               F0634_CHAMPION_HasValidEncodedMirrorFields_Compat(&mirror),
@@ -5448,6 +5450,18 @@ static void test_runtime_mirror_accepts_empty_source_title(void)
               strcmp(runtime.party_state.Champions[0].Name, "NECRO") == 0 &&
               runtime.party_state.Champions[0].Title[0] == '\0',
           "F0280 runtime appends original A31 empty-title candidate");
+    {
+        uint32_t first = 0x12345678u * UINT32_C(0xbb40e62d) + 11u;
+        uint32_t second = first * UINT32_C(0xbb40e62d) + 11u;
+        int expected_food = 1500 + (int)((first >> 8) & 255u);
+        int expected_water = 1500 + (int)((second >> 8) & 255u);
+        CHECK(runtime.party_state.Champions[0].Food ==
+                  expected_food &&
+                  runtime.party_state.Champions[0].Water ==
+                  expected_water &&
+                  runtime.csbwin_random_seed == second,
+              "F0280 consumes two live RNG draws for candidate food and water");
+    }
     csb_v1_runtime_cleanup(&runtime);
 }
 

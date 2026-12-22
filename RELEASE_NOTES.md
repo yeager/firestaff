@@ -1,5 +1,6 @@
 # Unreleased development notes
 
+- Initialize Atari CSB Mirror recruits' Food and Water from the source RNG stream, correcting their initial inventory bar lengths; exact Hatari RNG alignment remains open.
 - Mark the DOS DM2 SKSAVE0 push/pull fixture as unavailable after corrected save decoding showed its supposed body tile is empty; its prior movement claims need a new authentic pose.
 - Preserve a newly fired DOS DM2 missile's energy through its first movement step; later ticks resume normal energy loss.
 - Present the Atari CSB Reincarnate C027 name form with its original art and source text; name and title entry, Backspace and OK frames match Hatari outside the synthetic pointer positions. Return in the title field now leaves the form open, as in the Atari source.

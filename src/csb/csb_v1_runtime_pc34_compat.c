@@ -32573,8 +32573,12 @@ int csb_v1_runtime_append_mirror_candidate_source_compat(
     champion->Direction = (uint8_t)(party.PartyDirection & 3);
     champion->DirectionMaximumDamageReceived =
         (uint16_t)(party.PartyDirection & 3);
-    champion->Food = 1500;
-    champion->Water = 1500;
+    /* REVIVE.C F0280:184-185 draws each initial reserve from the live
+     * dungeon RNG stream after the candidate has passed validation. */
+    champion->Food = (int16_t)(1500 + (profile->csbwin_random_seed_valid
+        ? csb_v1_runtime_main_random_mod(profile, 256) : 0));
+    champion->Water = (int16_t)(1500 + (profile->csbwin_random_seed_valid
+        ? csb_v1_runtime_main_random_mod(profile, 256) : 0));
     champion->Load = 0u;
     if (source_record->portraitBitmapValid) {
         /* PC I34 F0280:142 blits C026 using C016 byte-width (16) for 29

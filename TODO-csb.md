@@ -3392,3 +3392,13 @@ The title-field Return no-op now has a matching original Hatari capture.
 Title Backspace and the return to the name now match Hatari at every RGB
 pixel with a matched pointer position. Continue with longer edits and
 physical keyboard input.
+
+## Atari mirror recruit RNG alignment
+
+The first original-STX Hatari inventory frame after Mirror Resurrect and the
+native boot-probe frame differ in their Food and Water bar lengths. The
+source-backed two-draw initialization is implemented and tested, but the
+independent Hatari and native sessions do not yet have a proven common RNG
+seed and call history. Compare the seed and intervening draws before
+claiming exact inventory bar parity. The 146 remaining RGB pixel differences
+also include 77 pixels at the top HUD edge; inspect that edge separately.

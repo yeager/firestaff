@@ -6769,3 +6769,15 @@ pointer hotspot at source (195,40), raw SHA-256
 `b1ba24271beb9b293baf24590e55e2d6548ed93bebfc2dd66e7dba08170283e6`.
 The original-media regression checks the first wake frame. Longer rest
 timing and other pointer positions remain open.
+
+## Atari mirror recruit food and water
+
+ReDMCSB `REVIVE.C` F0280:184-185 initializes a recruited champion's Food
+and Water with two consecutive `1500 + RANDOM(256)` draws. The native CSB
+runtime had assigned 1500 to both. It now consumes the live dungeon RNG
+stream when available. A seeded boot-handoff test verifies both values and
+the resulting seed. The test binary passed, and the original-STX Entrance,
+Mirror, Resurrect, Cancel, rest and wake frame regression still passed.
+In the first Hatari inventory comparison, the native water bar's differing
+pixels fell from 82 to 14 after the fix; this capture does not establish an
+identical initial RNG seed between Hatari and the boot probe.
