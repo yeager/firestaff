@@ -367,6 +367,19 @@ int dm2_v1_caii_delete_timer(
     return 0;
   }
 
+  /* A restored CAII slot may retain a source timer index while the bounded
+   * session queue issues fresh tickets. Do not let an index collision cancel
+   * a timer owned by another subsystem (for example a DB15 cloud). */
+  {
+    DM2_V1_SourceTimer pending;
+    if (dm2_v1_source_timer_peek_ticket(queue, (uint32_t)word2, &pending) &&
+        pending.type != 0x21u && pending.type != 0x22u) {
+      dm2_v1_write_u16le(slot + 2, 0xffffu);
+      receipt->no_pending_timer = 1;
+      return 0;
+    }
+  }
+
   /* DM2_DELETE_TIMER(word@2) + word@2 = -1 (c_1c9a.cpp:5754-5759). */
   if (dm2_v1_source_timer_cancel(queue, (uint32_t)word2) != 1) {
     /* The owner word referenced a ticket the queue no longer holds

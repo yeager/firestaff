@@ -5546,3 +5546,11 @@ Inventory and held-chest icons now use the shared source blitter. Verify complet
 Bind the source-owned Macintosh C8/U8 object icon path in the inventory and
 held-chest panels. The current live icon route excludes Macintosh; verify
 direct-index color handling and clipping against the original resources.
+
+## Spell Reflector follow-up
+
+The DOS saved-session DB15 subtype `0x0e` creation and one-shot expiry now
+have original-media coverage. Verify incoming projectile reflection, sound
+playback, and the same lifecycle on Amiga, FM Towns and Macintosh. The GEN2
+sound wrapper's class selection now follows `SKWINDOS/src/c_sfx.cpp:337-343`;
+audit the remaining cloud and merchant callers against that argument contract.

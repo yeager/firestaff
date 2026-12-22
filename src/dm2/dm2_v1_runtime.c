@@ -5665,10 +5665,9 @@ int dm2_v1_runtime_bind_boot_profile(DM2_V1_BootProfile *boot_profile) {
     return 1;
 }
 
-/* Source-owned DM2_CREATE_CLOUD admission for the player Poison Cloud spell.
- * The ordinary DB15/0x19 lifecycle is present in the runtime. Reflector
- * subtype 0x0e is deliberately not admitted here: its timer lifecycle and
- * incoming spell-bounce consumer are separate source owners. */
+/* Source-owned DM2_CREATE_CLOUD admission for player Spell Reflector.
+ * This covers its DB15 subtype 0x0e and expiry timer; incoming spell-bounce
+ * behavior remains a separate source owner. */
 static int dm2_runtime_spell_create_cloud(
     DM2_V1_RuntimeState *rt, int spell_index, int cast_power,
     int *out_record, uint32_t *out_ticket)
@@ -5691,7 +5690,7 @@ static int dm2_runtime_spell_create_cloud(
     memset(&pool_before, 0, sizeof(pool_before));
     if (rt) queue_before = rt->timer_queue;
     if (!rt || !rt->boot || !rt->boot->dungeon_data ||
-        !rt->record_pools_valid || !rt->sound_queue_ready ||
+        !rt->record_pools_valid ||
         rt->timer_queue.count >= DM2_V1_SOURCE_TIMER_MAX) {
         return 0;
     }
@@ -5699,10 +5698,12 @@ static int dm2_runtime_spell_create_cloud(
     map = rt->dungeon_level;
     x = dm2_v1_runtime_get_party_x();
     y = dm2_v1_runtime_get_party_y();
-    if (spell_index == 14) {
-        cloud_spell = (int)(int16_t)0xff87;
+    if (spell_index == 12) {
+        /* SKWINDOS/dm2bye.cpp:4291 routes Spell Reflector through
+         * CREATE_CLOUD(0xff8e, party x/y, max(2, power), 0xff). */
+        cloud_spell = (int)(int16_t)0xff8e;
         strength = cast_power;
-        if (strength < 1) strength = 1;
+        if (strength < 2) strength = 2;
         if (strength > 255) strength = 255;
     } else {
         return 0;
@@ -5729,7 +5730,9 @@ static int dm2_runtime_spell_create_cloud(
         rt->record_pools.pools[15].record_size < 4) goto cloud_cast_rollback;
     record[0] = 0xfeu; record[1] = 0xffu;
     record[2] = (uint8_t)(((cloud_spell - (int)(int16_t)0xff80) & 0x7f) | 0x80u);
-    record[3] = (uint8_t)strength;
+    /* SKWINDOS/dm2bye.cpp:618-623 writes the subtype into both bytes of
+     * u2.w for this reflector cloud; strength controls timer duration. */
+    record[3] = (uint8_t)(record[2] & 0x7fu);
     head = (int16_t)dm2_v1_dungeon_get_first_thing(dungeon, map, x, y);
     if (!dm2_v1_record_pool_append_to_list(&rt->record_pools, &head,
                                            record_handle) ||
@@ -5745,21 +5748,20 @@ static int dm2_runtime_spell_create_cloud(
     sound_env.facing = (uint16_t)rt->view_dir;
     sound_env.gametick = (int32_t)rt->tick_count;
     memset(&sound_receipt, 0, sizeof(sound_receipt));
-    if (!dm2_v1_sound_queue_noise_gen2(
-        &rt->sound_queue, 0x0d, (uint8_t)(record[2] & 0x7f),
-        (int8_t)0x81, (int8_t)0xfe, (int16_t)x, (int16_t)y,
-        1, 0x6c, 0xff, &sound_env, &sound_receipt) ||
-        !sound_receipt.valid) {
-        /* c_sfx.cpp::DM2_QUEUE_NOISE_GEN2 is part of the cloud creation
-         * transaction. A rejected/missing source sound owner must not leave
-         * a DB15 record and PROCESS_CLOUD timer published without its paired
-         * source event. */
-        goto cloud_cast_rollback;
-    }
+    /* SKWINDOS/dm2bye.cpp:628 requests class (0x0d,0x81,0xfe) with
+     * the cloud subtype as fallback; the wrapper orders priority, volume,
+     * delay after the coordinates. */
+    /* SKWINDOS/dm2bye.cpp:628-629 does not gate APPEND_RECORD_TO on
+     * QUEUE_NOISE_GEN2. Missing sound entries must not cancel the cloud. */
+    (void)dm2_v1_sound_queue_noise_gen2(
+        &rt->sound_queue, 0x0d, (int8_t)0x81, (int8_t)0xfe,
+        (int8_t)(record[2] & 0x7f), (int16_t)x, (int16_t)y,
+        0x6c, 0xff, 1, &sound_env, &sound_receipt);
 
     memset(&timer, 0, sizeof(timer));
     timer.ticks_and_map = ((uint32_t)(map & 0xff) << 24) |
-        ((uint32_t)(rt->tick_count + 1u) & DM2_V1_SOURCE_TIMER_TICK_MASK);
+        ((uint32_t)(rt->tick_count + (uint32_t)(strength / 2)) &
+         DM2_V1_SOURCE_TIMER_TICK_MASK);
     timer.type = DM2_V1_TIMER_PROCESS_CLOUD;
     timer.value_a = (int16_t)((x & 0xff) | ((y & 0xff) << 8));
     timer.value_b = record_handle;
@@ -6476,7 +6478,7 @@ int dm2_v1_runtime_cast_spell_player(
         return 1;
     }
     if (receipt.cast.timer_kind == DM2_V1_SPELL_TIMER_CLOUD &&
-        receipt.cast.spell_index == 14) {
+        receipt.cast.spell_index == 12) {
         uint32_t cloud_ticket = 0u;
         int cloud_record = -1;
         if (!dm2_runtime_spell_create_cloud(
@@ -13934,8 +13936,8 @@ static int16_t dm2_runtime_cloud_wound_party(
  * The runtime keeps the source pool and dungeon bytes in lockstep; ordinary
  * types use their source lifecycle (including 0x07/0x28 decay), type 0x64
  * becomes 0x65 and requeues once, while terminal 0x65 is cut/deallocated.
- * Reflector subtype 0x0e is deliberately excluded: its incoming-spell/
- * bounce owner is not the ordinary PROCESS_CLOUD lifecycle. */
+ * Reflector subtype 0x0e skips ordinary damage and expires at its source
+ * timer; incoming-spell bounce is a separate owner. */
 static int dm2_runtime_process_cloud_timer(
     void *user, const DM2_V1_SourceTimer *timer, uint16_t source_index,
     DM2_V1_ProceedTimersReceipt *receipt) {
@@ -13999,13 +14001,17 @@ static int dm2_runtime_process_cloud_timer(
     cloud_word = (uint16_t)pool_record[2] |
         ((uint16_t)pool_record[3] << 8);
     cloud_type = (uint8_t)(cloud_word & 0x7fu);
-    if ((cloud_type >= 8u && cloud_type != 0x28u &&
+    if ((cloud_type >= 8u && cloud_type != 0x0eu &&
+         cloud_type != 0x28u &&
          cloud_type != 0x64u && cloud_type != 0x65u))
         goto cloud_runtime_reject;
+    /* A newly allocated DB15 pool slot can reuse an index still mapped by
+     * the loaded raw archive. The tile-rooted pool chain owns that slot;
+     * the raw pointer is only a mirror when its subtype matches. */
     if (dungeon_record && ((((uint16_t)dungeon_record[2] |
           ((uint16_t)dungeon_record[3] << 8)) & 0x7fu) !=
         (cloud_word & 0x7fu)))
-        goto cloud_runtime_reject;
+        dungeon_record = NULL;
 
     /* The source effect owns the complete tile-rooted chain, not merely the
      * prefix through the DB15 cloud.  A malformed tail must be rejected
@@ -14290,7 +14296,7 @@ static int dm2_runtime_process_cloud_timer(
         }
     }
 
-    if ((cloud_word & 0x7fu) == 0x65u) {
+    if ((cloud_word & 0x7fu) == 0x65u || cloud_type == 0x0eu) {
         cursor = (int16_t)dm2_v1_dungeon_get_first_thing(
             dungeon, map, x, y);
         for (steps = 0; cursor >= 0 &&

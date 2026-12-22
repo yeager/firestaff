@@ -3444,3 +3444,17 @@ candidate functions and 97.9% of the executable code range. The rewrapped
 PE, function catalog and capture frames stayed in task-local scratch. This
 proves analysis-tool coverage, not the identity or behavior of any specific
 viewport draw routine.
+
+## DOS Spell Reflector cloud lifecycle
+
+The retail DOS SKSAVE1 hero casts Spell Reflector (`YA ZO BRO ROS`), creating
+DB15 subtype `0x0e` at the party tile and a type `0x19` expiry timer at
+`max(2, cast_power)/2` ticks. The original-media test verifies creation,
+mana debit, survival before expiry, timer dispatch and removal at expiry.
+`SKWINDOS/dm2bye.cpp:4291,618-629` supplies the creation and sound arguments;
+`SKWINDOS/dm2byf.cpp:5059+` supplies the one-shot expiry. The test exposed
+two shared ownership defects: a restored CAII index could cancel an unrelated
+new timer ticket, and a dynamic DB15 slot could be confused with a stale raw
+archive record at the same index. The adjacent CAII and cloud unit tests pass.
+This establishes one DOS saved-session lifecycle, not spell-bounce behavior or
+parity on other editions.

@@ -200,14 +200,14 @@ int main(void)
     assert(st.positional_count == 8); /* scratch write did not increment */
 
     /* ── GEN2 remap (c_sfx.cpp:334-345) ── */
-    /* (1,2,3) queued => cls2 stays; same pos as existing sample 7 entry at
-     * (2,-3) => duplicate */
-    assert(dm2_v1_sound_queue_noise_gen2(&st, 1, 2, 3, 99, 12, 13, 3, 10,
+    /* (1,2,3) exists, so the subtype 3 replaces fallback 99. The
+     * existing sample 7 at the same position is a duplicate. */
+    assert(dm2_v1_sound_queue_noise_gen2(&st, 1, 2, 99, 3, 12, 13, 3, 10,
                                          1, &env, &r) == 0);
     assert(r.rejected_duplicate);
-    /* (3,1,4) not queued under cls2=99 => routed via cls_alt=1: (3,1,4)
-     * was sound9'd, so GEN1(3,1,4,...) succeeds */
-    assert(dm2_v1_sound_queue_noise_gen2(&st, 3, 99, 4, 1, 20, 20, 5, 10,
+    /* (3,1,99) is absent; the fixed class 2 stays 1 and fallback class 3
+     * stays 4, resolving the existing (3,1,4) sample. */
+    assert(dm2_v1_sound_queue_noise_gen2(&st, 3, 1, 4, 99, 20, 20, 5, 10,
                                          1, &env, &r) == 1);
     assert(r.queued_positional && r.sample_id == 12);
 

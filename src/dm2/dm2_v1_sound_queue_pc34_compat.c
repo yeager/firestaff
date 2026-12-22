@@ -579,11 +579,13 @@ int dm2_v1_sound_queue_noise_gen2(DM2_V1_SoundQueueState *state,
                                   const DM2_V1_SoundQueueEnv *env,
                                   DM2_V1_SoundQueueReceipt *out_receipt)
 {
-    /* DM2_QUEUE_NOISE_GEN2, c_sfx.cpp:334-345. */
-    int8_t effective_cls2 = cls_alt;
-    if (dm2_v1_sound_queue_query_entry_index(state, cls1, cls2, cls3) != 0u)
-        effective_cls2 = cls2;
-    return dm2_v1_sound_queue_noise_gen1(state, cls1, effective_cls2, cls3,
+    /* SKWINDOS/src/c_sfx.cpp:337-343 keeps cls2 fixed and substitutes
+     * cls_alt for cls3 only when that exact sound entry is present. */
+    int8_t effective_cls3 = cls3;
+    if (dm2_v1_sound_queue_query_entry_index(state, cls1, cls2,
+                                              cls_alt) != 0u)
+        effective_cls3 = cls_alt;
+    return dm2_v1_sound_queue_noise_gen1(state, cls1, cls2, effective_cls3,
                                          ecxw, volume, x, y, delay_mode,
                                          env, out_receipt);
 }

@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Preserve DOS DM2 Spell Reflector clouds through their source timer and remove them at expiry; protect unrelated cloud timers from restored creature timer index collisions.
+- Match the skproject GEN2 sound wrapper's class selection for DM2 sound requests.
 - Restore the Atari CSB Entrance image and its original pointer, then draw the first live dungeon frame after the doors open. The closed frame, opening steps 1, 13 and 31, the first stable dungeon frame and the first forward move match Hatari at all 64,000 RGB pixels.
 - Use Atari ST20/ST21's original wall ornament graphic base for the Champion Mirror. Its D3 and D2 side views now match original-STX Hatari frames at all 64,000 RGB pixels.
 - Schedule DM2 creature thinking from the creature cell after a retail WIELD hit, so pending damage reaches HP naturally.
