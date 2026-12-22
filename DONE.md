@@ -2704,6 +2704,15 @@ does not establish complete panel pixel parity. The authentic PC34 native
 CLI boot regression also passed its candidate presentation and click routes
 (1,668.48 seconds locally).
 
+A later local DOS capture produced a distinct original C040 frame followed by
+resurrection and inventory frames. The original status portrait belongs at
+the top of the selected champion box (`PANEL.C F0354`); Firestaff's saved
+portrait now draws there instead of in the inventory viewport. The top status
+portrait region matches the original at all 928 RGB pixels. The candidate
+name also moves four rows upward to the original C553 glyph position. Local
+build and focused authentic PC34 mirror equipment and HoC viewport CTests
+pass. Remaining C040 panel differences are tracked in `TODO-dm1.md`.
+
 ## 2026-12-22 — DM1 PC 3.4 inventory name colors
 
 ReDMCSB `CHAMDRAW.C F0292:847-850` selects yellow for the leader's

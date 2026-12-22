@@ -7636,23 +7636,27 @@ host-window scaling, every graphic asset in context, or all door and plate
 interactions. One preinteraction champion mirror viewport now matches the
 original DOS frame at all 30,464 RGB pixels; the other mirrors and mirror
 interaction frames remain open.
-The first mirror click now presents its candidate status row. A held-button
-original DOS capture shows the candidate inventory without a visible C040
-panel, while Firestaff shows C040. The later original frames are byte-identical
-and fail the capture health gate. The 1,818/30,464 RGB viewport difference
-is therefore a phase-mismatched image comparison, not panel parity evidence.
-Firestaff now draws the candidate inventory slots, portrait and status beneath
-C040, and clears the three unavailable C017 controls. Capture a validated
-original C040 frame before claiming recruitment-panel pixel parity. The C009 movement-arrow hatch
+The first mirror click now presents its candidate status row. The initial
+held-button DOS capture lacked C040, so its viewport comparison was phase
+mismatched. A later writable-stage capture has a distinct, visible original
+C040 frame followed by resurrection and ordinary inventory frames; its raw
+frame health gate passes. This permits same-phase C040 comparison.
+Firestaff now draws candidate inventory slots beneath C040, clears the three
+unavailable C017 controls, and places the saved portrait in the top status
+box as `PANEL.C F0354` does. The original status portrait box matches all
+928 RGB pixels. The candidate name was four rows too low in the prior
+Firestaff frame and has been moved to the original C553 glyph row. Full C040
+pixel parity remains open: the last measured pre-name-fix frame differed at
+1,626/64,000 RGB pixels, including 1,399/30,464 in the viewport. The C009 movement-arrow hatch
 matches the tested original inventory frame at all 3,915 pixels. The first candidate now becomes leader
 and magic caster as in `REVIVE.C F0280`; after `F0456` hatching, the remaining
 right-side differences are 15 spell pixels and 34 action-icon pixels after
 applying `ACTIDRAW.C G0498`. Trace the remaining empty-hand icon silhouette
 against the original source object and atlas selection.
-For the C040 recapture, use a timed mirror click and delayed screenshots both
-before and after release. Require distinct raw frame hashes, a visibly drawn
-C040 rectangle, and evidence that the original emulator continues advancing
-before comparing complete frames.
+The confirmed DOS capture is retained locally under
+`.codex-scratch/dm1-c040-recapture-followup-20261222/`; original media and
+screenshots remain outside the repository. Compare remaining stats and
+equipment geometry against its `image0004-raw.png` before claiming parity.
 Two PC34 campaign plate continuations still fail at tick 1667,
 map8 `(18,4,dir1)`, HP61: required chest `0x6405` is on floor `(19,3)`
 instead of in the party inventory. A focused original-media tick trace shows

@@ -96207,6 +96207,25 @@ static int m11_draw_dm1_v1_top_row_receipt(
         }
     }
 
+    if (m11_dm1_english_input_identity(state)) {
+        /* ReDMCSB CHAMDRAW.C F0292:810-812 calls PANEL.C F0354:2195-2236
+         * after clearing the selected status box. C175+n is at
+         * (championIndex * 69 + 7, 0), outside the inventory viewport. */
+        const int selected = state->candidateMirrorPanelActive
+            ? state->candidateMirrorPartyIndex
+            : state->inventoryPanelActive
+                ? m11_inventory_champion_index(state) : -1;
+        if (selected >= 0 && selected < state->world.party.championCount &&
+            selected < CHAMPION_MAX_PARTY &&
+            state->world.party.champions[selected].present &&
+            state->world.party.champions[selected].hp.current > 0) {
+            (void)m11_draw_saved_champion_portrait_pc34(
+                &state->world.party.champions[selected], framebuffer,
+                framebufferWidth, framebufferHeight,
+                DM1_ChampionPanel_PortraitScreenX(selected), 0);
+        }
+    }
+
     statusBarFrameReady = m11_draw_dm1_v1_status_bar_frame_receipt(
         state, &assets, framebuffer, framebufferWidth, framebufferHeight);
     if (!statusBarFrameReady) {
@@ -98425,12 +98444,11 @@ static void m11_draw_dm1_v1_inventory_state_overlay(
         champ == &state->world.party.champions[
             state->world.party.activeChampionIndex] ?
         M11_COLOR_YELLOW : M11_COLOR_ORANGE;
-    /* CHAMDRAW.C F0292:841-875: F0052 name starts at (3,7); its title
-     * starts after six pixels per name cell plus the source's conditional
-     * separating cell. */
+    /* CHAMDRAW.C F0292:841-875 uses the C553 name zone for PC34. Its
+     * glyphs start at viewport row 3 in the original DOS C040 capture. */
     m11_draw_v1_m653_text_top(g_activeOriginalFont, framebuffer,
                               framebufferWidth, framebufferHeight,
-                              M11_VIEWPORT_X + 3, M11_VIEWPORT_Y + 7,
+                              M11_VIEWPORT_X + 3, M11_VIEWPORT_Y + 3,
                               name, nameColor);
     titleX = 3 + (int)strlen(name) * DM1_PANEL_TEXT_CHAR_WIDTH;
     if (title[0] != '\0') {
@@ -98440,7 +98458,7 @@ static void m11_draw_dm1_v1_inventory_state_overlay(
         m11_draw_v1_m653_text_top(g_activeOriginalFont, framebuffer,
                                   framebufferWidth, framebufferHeight,
                                   M11_VIEWPORT_X + titleX,
-                                  M11_VIEWPORT_Y + 7, title,
+                                  M11_VIEWPORT_Y + 3, title,
                                   nameColor);
     }
 
@@ -98720,14 +98738,8 @@ static void m11_draw_inventory_panel(const M11_GameViewState* state,
                 }
             }
         }
-        /* PANEL.C F0355 calls CHAMDRAW.C F0292 after its F0291 slot loop.
-         * F0435 restored this exact 32x29 M516 bitmap from the save; it is
-         * not interchangeable with the C026 recruit atlas.  The order is
-         * observable because C509's box overlaps the portrait's lower edge.
-         * Leave the C017 inset untouched when no saved portrait is valid. */
-        (void)m11_draw_saved_champion_portrait_pc34(
-            champ, framebuffer, framebufferWidth, framebufferHeight,
-            M11_VIEWPORT_X + 5, M11_VIEWPORT_Y + 4);
+        /* ReDMCSB PANEL.C F0354:2195-2236 and CHAMDRAW.C F0292:811
+         * draw M516's portrait in the top status box, not in C017. */
         m11_draw_dm1_v1_inventory_state_overlay(
             state, champ, framebuffer, framebufferWidth, framebufferHeight);
         /* PANEL.C F0355:2427-2434 draws slots, then CHAMDRAW.C F0292
