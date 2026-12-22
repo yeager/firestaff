@@ -71,6 +71,22 @@ int main(int argc, char **argv)
         fprintf(stderr, "Atari C558 G0207 door coordinate mismatch\n");
         return 6;
     }
+    /* ReDMCSB DUNVIEW.C MEDIA009 G0195/G0196 select the floor and door
+     * coordinate sets. They precede the G0198/G0199 palettes in C558. */
+    {
+        static const unsigned char floor_sets[9] =
+            {0, 0, 0, 0, 2, 0, 0, 2, 0};
+        static const unsigned char door_sets[12] =
+            {0, 1, 1, 1, 0, 2, 3, 1, 2, 2, 1, 1};
+        if (memcmp(c558 + 3136u, floor_sets, sizeof(floor_sets)) != 0) {
+            fprintf(stderr, "Atari C558 G0195 floor selector mismatch\n");
+            return 7;
+        }
+        if (memcmp(c558 + 3124u, door_sets, sizeof(door_sets)) != 0) {
+            fprintf(stderr, "Atari C558 G0196 door selector mismatch\n");
+            return 8;
+        }
+    }
     puts("Atari C558 wall, floor and door ornament tables match original bytes");
     return 0;
 }

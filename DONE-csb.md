@@ -7128,3 +7128,14 @@ Hatari hash failed; at 13 s the unchanged tick-1 C015 hash passed. The full
 test then passed the settled message, Mirror Resurrect, F1 inventory, and
 Escape frame checks against their original Hatari captures. The timing
 adjustment changes only the test's capture deadline.
+
+## Atari C558 floor and door selector bytes
+
+The focused original-STX C558 ornament test now checks G0195's nine floor
+coordinate selectors at offset 3136 and G0196's twelve door selectors at
+offset 3124. Both arrays match the Atari values used by the production
+F0108/F0109 ornament planners, which differ from the PC34 tables. The
+test also continues to check complete G0205/G0206/G0207 coordinates,
+G0194 selectors and G0198/G0199 palettes against the authenticated
+GRAPHICS.DAT record. The local original-media run passed. A natural
+Hatari floor or door ornament frame remains open for visual comparison.

@@ -3414,6 +3414,9 @@ return to (11,12). Compare
 later dungeon routes,
 other ornaments and mouse hotspots after other actions before claiming
 complete parity.
+The focused original-STX C558 test now also locks the complete G0195/G0196
+floor/door selector arrays to source bytes. A natural same-pose Hatari
+floor or door ornament raster remains to be captured.
 
 ## Atari Reincarnate form follow-up
 
