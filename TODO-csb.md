@@ -2933,10 +2933,12 @@ save loader.
 composition and wait two 50 Hz VBlanks before publishing each composite.
 `ENTRANCE.C:F0442` emits the switch cue and delays 20 source ticks before the
 first door composite; M11 now preserves the closed page through those ticks.
-The current M11 scheduler uses 40 ms per visible door step and the real-media
-regression passes through the opening-to-runtime state handoff. This verifies
-state progression, not each Atari planar source slice or rendered animation
-frame. The decoded
+The current ST20/ST21 scheduler uses a calibrated 160 ms after the first
+visible door step, based on the original-STX Hatari step-start interval;
+its other startup phases retain 20 ms VBlank steps. The real-media regression
+passes through the opening-to-runtime state handoff. This verifies state
+progression, not each Atari planar source slice or rendered animation frame.
+The decoded
 C004/C002/C003 assets now enter the M11 cache once and are reused on later
 draws; the repeated-draw real-media regression also passes under Valgrind with
 no memory errors. Closed-door pixels and the C200 click route are covered by
@@ -3189,6 +3191,11 @@ the source model at VBlank 18, while the current native capture matches
 the initial bitmap three scanlines lower; both are exact 8,960-pixel RGB
 matches to those modeled stages. Verify synchronized presentation timing,
 later expiration and other interrupt owners.
+An isolated 48-frame presentation-queue prototype passed a source-model
+unit check but showed a cleared C015 region through `wait12` in the
+original-STX entrance probe, where the existing `wait1` intermediate
+stage had passed. It was removed. Measure prepaid waits and host VBlank
+ownership at the message boundary before implementing queue playback.
 See `parity-evidence/csb-atari-c015-scroll-20261219.md`.
 
 ## Atari intro presentation cadence

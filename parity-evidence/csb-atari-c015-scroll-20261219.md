@@ -73,6 +73,20 @@ states without changing the receipt's logical end state, rollback behavior,
 or F0044 expiry. Simply lengthening the host VBlank interval cannot expose
 states that have already been overwritten by synchronous source printing.
 
+A local, uncommitted prototype retained up to 48 intermediate logical C015
+screens and replayed one after each prepaid host VBlank. Its focused source
+model test passed, but the original-STX boot probe showed a cleared 320x28
+C015 region at each `wait1` through `wait12` after the second entrance step.
+The previously passing `wait1` intermediate hash was
+`11c9706126436a89c9963b1345f019411fa9d4b0efe8971e970174ac81fb8e91`;
+the prototype instead produced the cleared hash
+`010928b46bb6bf8bb3cee61ac400e2d808ef5064a1eb9e6a83ceb008d68b80a7`.
+The prototype was removed. This failure shows that replay cannot be attached
+to the current prepaid counter alone. Inspect the message queue and VBlank
+count at the source event boundary, including waits accrued before the second
+step, then relate queued presentation to the host clock before changing the
+renderer. The source-model unit test by itself did not cover that boundary.
+
 In the boot probe, the same intermediate surface remains through `wait69`;
 `wait70` clears C015 to the original Hatari settled surface, SHA-256
 `010928b46bb6bf8bb3cee61ac400e2d808ef5064a1eb9e6a83ceb008d68b80a7`
