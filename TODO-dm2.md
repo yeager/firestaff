@@ -5494,7 +5494,7 @@ used creatures absent from the correctly decoded save and are invalid. The
 new original-media SKSAVE3.bak Fireball fixture proves HP 16 to 11 after a
 strengthened cast, but does not verify presented projectile pixels. Find a
 valid saved-map visual fixture, an untouched inactive DB4 for CAII allocation,
-and an unmodified retail WIELD/Fireball hit. The photographed New Game
+and an unmodified retail Fireball hit. The photographed New Game
 artifacts remain unresolved.
 
 2026-12-22 DOS save-pose survey: a task-local read-only loader inspected the
@@ -5502,8 +5502,16 @@ party pose and four adjacent tiles of all eight bundled SKSAVE0–3 `.dat` and
 `.bak` entries. No active creature was adjacent at any saved party pose.
 SKSAVE1.dat and `.bak` both start at map 11 `(15,10,2)`, whereas the current
 WIELD hit fixture targets map 3 `(8,11)`. A public-input route to a live
-target remains necessary before claiming an unmodified retail hit. The
-survey did not alter the archive or establish reachability.
+target was subsequently verified as described in DONE-dm2.md. The survey
+did not alter the archive.
+
+2026-12-22 public WIELD follow-up: SKSAVE1.dat reaches its map-11 DB4
+`0x1003` with one north and ten west public moves, followed by a left turn.
+Saved retail hero stats and RNG yield a two-damage WIELD hit and two aggregate
+skill-0 XP. The pending damage is not consumed by a natural think timer in
+20 runtime ticks; explicit scheduling consumes it and lowers DB4 HP 160 to
+158. Bind the missing natural creature timer/think owner before claiming a
+fully automatic HP postcondition or complete original gameplay parity.
 
 - Compare the complete active DOS squad composition against a matched original
   frame. The isolated aura raster passes original EN/FR resource comparisons.

@@ -1863,6 +1863,20 @@ and learned skill 5 each gain 20 XP. This proves one retail-stat hit under
 the stated fixture conditions, not continuous campaign input or complete
 combat parity.
 
+## DM2 DOS public-route retail WIELD hit (2026-12-22)
+
+An authentic SKSAVE1.dat Resume test starts at map 11 `(15,10,2)` with the
+saved hero stats, equipment, RNG and party pose unchanged. Public movement
+goes north once and west ten times to `(5,9)`, then turns south to face the
+saved DB4 `0x1003` at `(5,10)`. Hero 0's WIELD command hits for two pending
+damage; aggregate skill 0 XP rises from 21728 to 21730. The creature has
+160 HP before the hit. No natural think timer consumed its pending damage
+during the next 20 runtime ticks, so the test invokes the normal DB4 think
+producer explicitly; one tick then changes HP to 158 and clears pending
+damage. The focused original-media CTest passes locally. This proves a
+continuous retail movement/input hit and the separate HP consumer, while
+natural creature scheduling and original-executable input parity remain open.
+
 ## DM2 DOS wall creature generator (2026-12-19)
 
 DOS `SKWINDOS/dm2bya.cpp:5925-5943` dispatches wall DB3 type `0x2e` to
