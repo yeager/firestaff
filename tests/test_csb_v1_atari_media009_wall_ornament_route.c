@@ -16,10 +16,10 @@ int main(void)
                 if (csb_atari_st_g0205[expected[i][0]][expected[i][1]][j] !=
                     expected[i][j+2]) return 8;
     }
-    /* ST20/ST21 C558 G0198, normalized from native color values / 10. */
+    /* ReDMCSB DUNVIEW.C G0198, Atari MEDIA379. */
     {
         static const unsigned char expected[16] = {
-            0, 0, 12, 3, 4, 3, 0, 6, 3, 9, 10, 11, 0, 2, 0, 13
+            0, 0, 12, 3, 4, 3, 0, 6, 3, 9, 10, 11, 0, 1, 0, 2
         };
         for (unsigned i = 0; i < 16; ++i)
             if (csb_atari_st_g0198_d3[i] != expected[i]) return 9;

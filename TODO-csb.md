@@ -3389,19 +3389,11 @@ The first Cancel result, reopened mirror candidate, blocked forward command,
 right turn, five corridor steps and the corridor-end right turn match stable
 Hatari frames at all 64,000 RGB pixels. The east side passage after the
 third corridor step matches at (10,6), and the route through (13,7)
-matches in the full original STX frame. At (14,7), the stable Hatari and
-native frames differ at 18 RGB pixels within x192-202, y70-82 on the F3R1
-wall (native light gray, Hatari dark gray). Correcting for the Atari viewport's
-48-pixel presentation shift locates all 18 native index-13 pixels in the
-F3R1 wall pass using original graphic 88; they remain index 13 in the final
-viewport. The selected dungeon palette maps index 13 to the observed light
-gray and index 2 to Hatari's dark gray. A temporary variant that forced the
-large-heap horizontal flip changed 4,561 RGB pixels and did not resolve the
-difference. Launching the native route from Hatari's exact loose STX also
-retained the same 18-pixel difference. Compare graphic 88 expansion and the
-F3R1 source blit before changing graphic data or claiming parity at (14,7).
-Compare other dungeon routes and
-mouse hotspots after other actions before claiming complete parity.
+matches in the full original STX frame. The next step at (14,7) also matches
+after restoring the Atari G0198 D3 ornament color table. The focused
+original-media route checks both full frames. Compare later dungeon routes,
+other ornaments and mouse hotspots after other actions before claiming
+complete parity.
 
 ## Atari Reincarnate form follow-up
 

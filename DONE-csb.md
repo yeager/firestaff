@@ -6982,7 +6982,20 @@ and the native original-media regression match the entire 320x200 frame at
 (13,7), SHA-256
 `039797376b0d668becf219501010a980d73be8ba65a2c49afe2ab10ba5bfd0a6`.
 The focused Entrance and Mirror original-media test passed with this checkpoint.
-The next step at (14,7) has an unresolved 18-pixel F3R1 wall difference.
+The next step at (14,7) is verified in the wall-ornament correction below.
+
+## Atari F3R1 wall ornament palette
+
+ReDMCSB `DUNVIEW.C` G0198 (MEDIA379, line 1042) maps original D3 ornament
+colors 13 and 15 to indices 1 and 2. The native table had mapped them to 2
+and 13. At the empty-party east passage (14,7), graphic 208's color 15
+therefore left 18 light-gray pixels instead of the original dark gray.
+Hatari's resident graphic 88 matched the native decoded bytes, isolating the
+difference to the overlaid ornament. With the source table restored, the
+original STX Hatari and native frames at (14,7) match all 64,000 RGB pixels,
+SHA-256 `5399eb7bfe5be8b249fbf7437c3b85aff151930961d1b8beaf4795452b4e6a6d`.
+The focused table test and full Entrance/Mirror original-media route pass.
+Other wall ornaments and later dungeon cells remain open.
 
 ## Atari ST CHAOS title zoom sampling
 

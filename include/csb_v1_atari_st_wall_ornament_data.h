@@ -137,8 +137,9 @@ static const unsigned char csb_atari_st_g0205[8][13][6] = {
   },
 };
 
+/* ReDMCSB DUNVIEW.C G0198, MEDIA379: D3 wall ornament color reduction. */
 static const unsigned char csb_atari_st_g0198_d3[16] =
-    { 0, 0, 12, 3, 4, 3, 0, 6, 3, 9, 10, 11, 0, 2, 0, 13 };
+    { 0, 0, 12, 3, 4, 3, 0, 6, 3, 9, 10, 11, 0, 1, 0, 2 };
 static const unsigned char csb_atari_st_g0199_d2[16] =
     { 0, 12, 1, 3, 4, 3, 6, 7, 5, 9, 10, 11, 0, 2, 14, 13 };
 

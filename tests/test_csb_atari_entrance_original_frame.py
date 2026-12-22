@@ -50,6 +50,7 @@ EXPECTED_CANCEL_CORRIDOR_SHA256 = "bdb88b4f89ed30d27fabfe952087dfb14aedca150137f
 EXPECTED_CANCEL_CORRIDOR_END_TURN_SHA256 = "37611bfbc254b4cb725a6a18be9ce7f1427bec66d6ba6b3c48d385e168717fe6"
 EXPECTED_CANCEL_SIDE_CORRIDOR_SHA256 = "d460922599c52f04aed2d2b45a7dc1f4f72c86ef5a2f2a86c829a5526507011d"
 EXPECTED_CANCEL_EAST_WING_STEP_1_SHA256 = "039797376b0d668becf219501010a980d73be8ba65a2c49afe2ab10ba5bfd0a6"
+EXPECTED_CANCEL_EAST_WING_STEP_2_SHA256 = "5399eb7bfe5be8b249fbf7437c3b85aff151930961d1b8beaf4795452b4e6a6d"
 EXPECTED_RESURRECT_REST_SHA256 = "669ecaa37d64efbbb36d39f35f4bd17dfde5e95b18830108fa61e57bd57acb66"
 EXPECTED_RESURRECT_WAKE_SHA256 = "b1ba24271beb9b293baf24590e55e2d6548ed93bebfc2dd66e7dba08170283e6"
 EXPECTED_REINCARNATE_RENAME_FULL_SHA256 = "0415a4956cc01ffb305665a142c88f83c2ea3bb6b6142151ecf7ab07008adee4"
@@ -352,6 +353,16 @@ def main() -> int:
         raise AssertionError(
             f"Atari Cancel east wing (13,7) full RGB hash {digest} != Hatari "
             f"{EXPECTED_CANCEL_EAST_WING_STEP_1_SHA256}")
+    # DUNVIEW.C G0198 maps graphic 208's D3 ornament color 15 to index 2.
+    # The next source step reaches (14,7), where the earlier wrong index 13
+    # left 18 light-gray pixels in the right-hand cyan wall detail.
+    digest = hashlib.sha256(capture_rgb(
+        executable, media, scratch, 0, east_wing + ",up,wait20",
+        "inactive")).hexdigest()
+    if digest != EXPECTED_CANCEL_EAST_WING_STEP_2_SHA256:
+        raise AssertionError(
+            f"Atari Cancel east wing (14,7) full RGB hash {digest} != Hatari "
+            f"{EXPECTED_CANCEL_EAST_WING_STEP_2_SHA256}")
     # F0282 C162 resets the candidate ordinal, so clicking the mirror again
     # must restore the same C040 panel and disabled HUD, with no stale party.
     reopened = capture_rgb(executable, media, scratch, 0,
