@@ -951,6 +951,24 @@ static int dos_new_game_v2_same_frame_door_material_check(
         snapshot->rect_width != copy->command.rect_width ||
         snapshot->rect_height != copy->command.rect_height)
         goto restore;
+    /* A repeated pose can have the same plan and palette hashes. An old
+     * receipt must still be rejected after the next runtime frame. */
+    M11_GameView_Draw(view, framebuffer, M11_FB_WIDTH, M11_FB_HEIGHT);
+    {
+        DM2_V1_ViewportM11FrameReceipt next = {0};
+        DM2_V1_RuntimeDoorPanelCopy *wrong;
+        if (!view->dm2LastRuntimeFrameAccepted ||
+            !dm2_v1_runtime_last_m11_frame_receipt(&next) ||
+            next.frame_generation == receipt.frame_generation ||
+            next.door_material_plan_hash != receipt.door_material_plan_hash ||
+            next.palette_hash != receipt.palette_hash)
+            goto restore;
+        wrong = dm2_v1_runtime_copy_last_door_panel_command(&receipt, 0u);
+        if (wrong) {
+            dm2_v1_runtime_free_door_panel_copy(wrong);
+            goto restore;
+        }
+    }
     ok = 1;
 restore:
     dm2_v1_runtime_set_position(saved_map, saved_x, saved_y, saved_dir);

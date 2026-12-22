@@ -3974,3 +3974,7 @@ That fixture exposed a V1 DOS selector error: a valid type-zero DB0 door had
 been treated as an unrecorded square panel because the selector required a
 G1-only direct-root flag. The selector now uses the admitted map door graphic.
 The canonical DOS GDAT door-plan test and full DOS New Game test pass locally.
+The M11 receipt now includes a monotonic frame generation. A second accepted
+draw at the same pose retains the door-plan and palette hashes, while the
+copy API rejects the prior frame's receipt. The previously owned V2 material
+snapshot remains valid after that draw.

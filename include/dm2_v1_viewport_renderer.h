@@ -981,6 +981,8 @@ typedef struct {
 typedef struct {
     int valid;
     int m11_consume_frame;
+    /* Monotonic runtime frame identity; material hashes may repeat. */
+    uint64_t frame_generation;
     int source_materials_required;
     uint32_t map_load_token;
     uint32_t scene_control_hash;

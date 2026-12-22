@@ -2302,6 +2302,7 @@ static int g_dm2_last_hud_party_valid;
 static DM2_V1_PerformMoveReceipt g_dm2_last_perform_move;
 static DM2_V1_RuntimeFrameOwnershipReceipt g_dm2_frame_ownership;
 static DM2_V1_ViewportM11FrameReceipt g_dm2_last_m11_frame;
+static uint64_t g_dm2_m11_frame_generation;
 static int g_dm2_last_render_failure_stage;
 
 typedef struct {
@@ -22203,6 +22204,9 @@ int dm2_v1_runtime_render_frame(int party_dir, int party_x, int party_y,
             rt->boot, rt->map_graphics_style, &rt->gdat_wall_material_plan);
     }
     memset(&g_dm2_last_m11_frame, 0, sizeof(g_dm2_last_m11_frame));
+    ++g_dm2_m11_frame_generation;
+    if (!g_dm2_m11_frame_generation) ++g_dm2_m11_frame_generation;
+    g_dm2_last_m11_frame.frame_generation = g_dm2_m11_frame_generation;
     g_dm2_last_m11_frame.source_materials_required =
         viewport.source_materials_required ? 1 : 0;
     g_dm2_last_m11_frame.map_load_token =
@@ -22541,6 +22545,9 @@ dm2_v1_runtime_copy_last_door_panel_command(
         !g_dm2_last_m11_frame.valid ||
         !g_dm2_last_m11_frame.door_material_plan_consumed ||
         !expected_frame->door_material_plan_consumed ||
+        !expected_frame->frame_generation ||
+        expected_frame->frame_generation !=
+            g_dm2_last_m11_frame.frame_generation ||
         expected_frame->door_material_plan_hash == 0u ||
         expected_frame->door_material_plan_hash !=
             g_dm2_last_m11_frame.door_material_plan_hash ||
