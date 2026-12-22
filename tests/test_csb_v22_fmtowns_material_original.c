@@ -36,6 +36,7 @@ int main(int argc, char **argv)
     CSB_V22_MaterialPixel *pixels;
     CSB_V22_AtlasRect rects[4];
     uint8_t *atlas;
+    uint8_t *detail;
     size_t graphics_size = 0, executable_size = 0;
     int surface;
     if (argc != 3) {
@@ -47,13 +48,14 @@ int main(int argc, char **argv)
     pixels = (CSB_V22_MaterialPixel *)malloc(
         224u * 136u * sizeof(CSB_V22_MaterialPixel));
     atlas = (uint8_t *)malloc(CSB_V22_F31_ATLAS_RGBA_BYTES);
-    if (!graphics || !executable || !pixels || !atlas ||
+    detail = (uint8_t *)malloc(CSB_V22_F31_ATLAS_RGBA_BYTES);
+    if (!graphics || !executable || !pixels || !atlas || !detail ||
         !csb_v22_fmtowns_base_palette_rgb6(
             executable, executable_size, 0, palette) ||
         palette[1][0] != 27 || palette[1][1] != 27 ||
         palette[1][2] != 27) {
         fputs("FAIL: original source palette or media\n", stderr);
-        free(graphics); free(executable); free(pixels); free(atlas);
+        free(graphics); free(executable); free(pixels); free(atlas); free(detail);
         return 1;
     }
     for (surface = 0; surface < 4; ++surface) {
@@ -66,7 +68,7 @@ int main(int argc, char **argv)
             width != expected_width[surface] ||
             height != expected_height[surface]) {
             fprintf(stderr, "FAIL: original F31 material %d\n", surface);
-            free(graphics); free(executable); free(pixels); free(atlas);
+            free(graphics); free(executable); free(pixels); free(atlas); free(detail);
             return 1;
         }
         count = (size_t)width * height;
@@ -80,13 +82,13 @@ int main(int argc, char **argv)
                 pixels[i].roughness != 1.0f ||
                 pixels[i].metallic != 0.0f) {
                 fputs("FAIL: default material parameters changed\n", stderr);
-                free(graphics); free(executable); free(pixels); free(atlas);
+                free(graphics); free(executable); free(pixels); free(atlas); free(detail);
                 return 1;
             }
         }
         if (max_luma - min_luma < 0.01f) {
             fputs("FAIL: original material lacks color variation\n", stderr);
-            free(graphics); free(executable); free(pixels); free(atlas);
+            free(graphics); free(executable); free(pixels); free(atlas); free(detail);
             return 1;
         }
         printf("original F31 material item %d: %dx%d luma %.3f..%.3f\n",
@@ -96,7 +98,7 @@ int main(int argc, char **argv)
             graphics, graphics_size, palette, atlas,
             CSB_V22_F31_ATLAS_RGBA_BYTES, rects)) {
         fputs("FAIL: original source atlas\n", stderr);
-        free(graphics); free(executable); free(pixels); free(atlas);
+        free(graphics); free(executable); free(pixels); free(atlas); free(detail);
         return 1;
     }
     {
@@ -107,7 +109,7 @@ int main(int argc, char **argv)
         }
         if (opaque != 56672u) {
             fprintf(stderr, "FAIL: original atlas opaque count %zu\n", opaque);
-            free(graphics); free(executable); free(pixels); free(atlas);
+            free(graphics); free(executable); free(pixels); free(atlas); free(detail);
             return 1;
         }
         for (surface = 0; surface < 4; ++surface) {
@@ -122,6 +124,45 @@ int main(int argc, char **argv)
         }
         printf("original F31 atlas: 512x256 opaque=%zu\n", opaque);
     }
-    free(graphics); free(executable); free(pixels); free(atlas);
+    if (!csb_v22_fmtowns_estimate_detail_atlas(
+            atlas, CSB_V22_F31_ATLAS_RGBA_BYTES, rects, detail,
+            CSB_V22_F31_ATLAS_RGBA_BYTES)) {
+        fputs("FAIL: original source detail estimate\n", stderr);
+        free(graphics); free(executable); free(pixels); free(atlas); free(detail);
+        return 1;
+    }
+    {
+        size_t index;
+        size_t estimated = 0;
+        size_t changed_normal = 0;
+        size_t changed_roughness = 0;
+        for (index = 0; index < CSB_V22_F31_ATLAS_RGBA_BYTES; index += 4) {
+            if (atlas[index + 3u] == 0) {
+                if (detail[index] || detail[index + 1u] ||
+                    detail[index + 2u] || detail[index + 3u]) {
+                    fputs("FAIL: detail outside source images\n", stderr);
+                    return 1;
+                }
+                continue;
+            }
+            ++estimated;
+            changed_normal += detail[index] != 128u ||
+                              detail[index + 1u] != 128u;
+            changed_roughness += detail[index + 3u] != 230u;
+            if (detail[index + 2u] < 128u || detail[index + 3u] < 127u ||
+                detail[index + 3u] > 230u) {
+                fputs("FAIL: detail estimate range\n", stderr);
+                return 1;
+            }
+        }
+        if (estimated != 56672u || changed_normal < 1000u ||
+            changed_roughness < 1000u) {
+            fputs("FAIL: original source detail lacks variation\n", stderr);
+            return 1;
+        }
+        printf("original F31 detail: estimated=%zu normals=%zu roughness=%zu\n",
+               estimated, changed_normal, changed_roughness);
+    }
+    free(graphics); free(executable); free(pixels); free(atlas); free(detail);
     return 0;
 }

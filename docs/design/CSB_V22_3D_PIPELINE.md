@@ -25,8 +25,8 @@ and door-set-0 D1C panel 248. The base LIGHT palette is scanned from the
 original F31 executable with the source G8151 signature and six-row
 validation. The English and Japanese original-media tests check dimensions,
 palette values, color variation and conservative material defaults. F0093
-dynamic color replacements, later wall/floor/door sets and texture UVs remain
-open; the decoded source images are not yet bound to the GPU scene.
+dynamic color replacements, later wall/floor/door sets and reviewed texture
+UVs remain open. The four images are bound in the separate GPU probe below.
 
 `csb_v22_scene_cell_from_pc34_view_square` maps the PC/I34 view-square IDs
 in ReDMCSB `DEFS.H` MEDIA720 to depth and lateral offsets, including D2L2,
@@ -54,8 +54,8 @@ original D1C door at (7,15) builds in isolation from its source byte, but
 the complete original view now produces 78 quads, including a front-facing
 down stair. ReDMCSB `DUNGEON.C` F0172 maps type-6 fake walls to wall geometry
 until the open bit is set, then to corridor geometry; this topology is now
-represented in the mesh. This geometry is not connected to a GPU draw path,
-source textures, lights or collision/hit zones.
+represented in the mesh. This geometry is connected to the diagnostic GPU
+path below, but not the game's active viewport, lights or collision/hit zones.
 Front-facing stairs use the source up flag and orientation test to build four
 treads and risers. The number and dimensions of steps are a V2.2 modelling
 choice, not a reconstruction of F0114 bitmap pixels. Side-view stair
@@ -79,6 +79,15 @@ perspective-projected, so the current tile UVs repeat and stretch their
 patterns. Their mapping needs review against the emulator and a real 3D
 material plan. No PBR, HDR, lighting,
 shadows, reflections, temporal effects or performance budget is verified.
+
+`csb_v22_fmtowns_estimate_detail_atlas` computes a tangent-space normal and
+roughness estimate from local linear-light differences in each original
+bitmap, staying inside the four source rectangles. The English and Japanese
+original-media tests cover all 56,672 admitted pixels and find 29,379 with non-flat
+estimates. These are artistic estimates from already perspective-projected
+color images, not physical measurements or authored source maps. They are not
+yet used by the GPU probe. Surface orientation, UVs and lighting must be
+reviewed before using them in a playable PBR path.
 
 The probe builds without touching game files or extracting media to disk:
 
@@ -129,5 +138,6 @@ reference, not as an expected pixel match for the new 3D art direction.
 Record frame-time percentiles and GPU memory on a real-time run. Original mode
 pixel parity remains a separate gate.
 
-At present the material conversion alone is implemented. No mesh scene,
-lighting, reflections, temporal effects or performance result is established.
+At present source-derived materials, a limited mesh scene and an offscreen
+GPU diagnostic are implemented. The playable V2.2 renderer, lighting,
+reflections, temporal effects and performance result remain open.

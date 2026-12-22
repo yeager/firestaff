@@ -26,4 +26,12 @@ int csb_v22_fmtowns_build_albedo_atlas(
     uint8_t *output_rgba, size_t output_size,
     CSB_V22_AtlasRect output_rects[4]);
 
+/* Diagnostic detail estimate from original sRGB albedo, never an authored
+ * physical material. RGB stores tangent-space normal and A stores roughness.
+ * Pixels outside the four admitted source rectangles remain zero. */
+int csb_v22_fmtowns_estimate_detail_atlas(
+    const uint8_t *albedo_rgba, size_t albedo_size,
+    const CSB_V22_AtlasRect rects[4],
+    uint8_t *output_rgba, size_t output_size);
+
 #endif

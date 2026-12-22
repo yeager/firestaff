@@ -7479,3 +7479,12 @@ closed west-door capture was used to inspect perspective and major forms.
 Repeated preprojected bitmap details and the absence of live F0093 palette
 changes prevent a visual-parity claim. This remains a separate probe, not
 the game's active V2.2 renderer.
+
+## V2.2 source-image detail estimate
+
+The bounded F31 atlas now also estimates tangent-space normals and roughness
+from linear-light differences inside each of its four original bitmap
+rectangles. Both English and Japanese original-media tests cover 56,672
+pixels and find 29,379 non-flat estimates. These are deterministic artistic
+estimates, not source-authored or physically measured maps. The GPU probe
+does not yet sample them; UV orientation and lighting remain open.
