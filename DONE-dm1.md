@@ -10631,3 +10631,16 @@ Stars `0x144b` and `0x145d`. Public inventory and throw input launch
 at tick34792. Party HP remains 20/19/13, and the thrown star, chest and
 Green Gem each retain one owner. Group75 still blocks a safe step to
 `(8,0)`.
+
+## Normal PC34 guarded northwest crossing (2026-12-22)
+
+A focused continuous original-media replay adds
+`FIRESTAFF_TEST_DM1_NORMAL_MAP8_NW_CROSS_ONLY=1` to the verified Door98,
+plate and field-exit flags and exits 0. After the unique throwing-star
+hit, two public movement inputs retreat to map8 `(10,1,W)`. Group75
+moves from `(7,0)` to `(7,1)` at tick34800 while the party waits only
+five native ticks. Three ordinary inputs reach `(8,0,W)` at tick34807;
+each projected step remains at least two tiles from the group. CHANI,
+IAIDO and WUUF remain alive at HP15/19/13. Group75 retains 172 HP;
+throwing star, chest and Green Gem each retain one owner. The sensor
+approach beyond this waypoint is not yet verified in the normal route.
