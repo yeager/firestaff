@@ -1,0 +1,74 @@
+# PC34 map 2 guard: current-main normal-resource trace
+
+On source commit `29666254b6`, the exact
+`tests/profiles/dm1_pc34_normal_map8_nw_west.json` flags with the original
+PC34 archive reach the Creature Cavern generator. Its authentic event at tick
+10045 creates group 0, two type-16 creatures with HP 25/22. Immediately after
+the event, the party is at `(20,17,S)`, HP 62/64/40, mana 8/6/17, with one
+ready Vi potion in WUUF's inventory. The route has one original flask; the
+ready dose is consumed on IAIDO at tick 10205 (HP 35 to 51) during the
+earlier guard sequence.
+
+At tick 10223, group 0 blocks the route to `(14,13,E)`. Fireball validation
+rejects the attempted Fire1 cast. At tick 10326, group 0 is at `(23,24)` with
+first HP 25; the party is `(22,25,E)`, HP 62/55/40, mana 11/8/7, and has no
+ready Vi. The group remains at `(23,24)` while the party advances to `(23,25)`
+and retreats to `(22,25)` repeatedly. `dm1cavern_try_recover` returns without
+an input at ticks 10326, 10332, 10340, 10348 and 10356. Retreat moves the
+party from `(23,25)` to `(22,25)` at ticks 10333, 10341 and 10349, then the
+outer planner reapproaches. HP falls to 43/55/40, 19/55/40, 19/39/40,
+19/15/40 and finally 19/0/40 at tick 10358. Group 0's first HP remains 25.
+
+Two bounded public-input route trials failed. Disengaging at tick 10326
+preserved HP 43/55/40, but the outer path planner repeatedly selected the
+same live blocker at tick 10328 without advancing input or time. Bypassing
+the automatic disengage and slow Vi preparation let the existing action menu
+try melee at ticks 10336 and 10345. Group 0 remained two creatures with first
+HP 25, and IAIDO died by tick 10351, HP 43/0/4. These trials did not establish
+a source-paid continuation. No trial source change was retained.
+
+The focused replay remains blocked at map 2 on current main. A later map 8
+checkpoint from a different worktree is not an end-to-end current-main pass.
+
+## Earlier worktree comparison
+
+The older `dm1-work` replay that reached map 8 first diverges from current
+main after identical Screamer153 deaths and an identical Vi receipt at tick
+8467. The next original food inputs occur at tick 8659 in that worktree and
+8653 on current main. The later Vi differs (tick 9214, power 89 versus tick
+9208, power 80); the first generator then creates one creature at tick 9294
+in the older replay versus two at tick 10045 on current main. Replacing only
+the current Cavern route header or Time route header with the older version
+does not restore the earlier food tick or generator result.
+
+The older worktree omits the post-move timing recalculation in
+`src/engine/m11_game_view.c` that current main performs after stamina and
+load changes. ReDMCSB `CLIKMENU.C` lines 237–255 spends movement stamina;
+lines 330–346 then computes the cooldown from each living champion's
+`F0310_CHAMPION_GetMovementTicks` and assigns `G0310` from the maximum. Thus
+the current post-stamina timing step follows the PC34 ordering. The old map 8
+checkpoint is useful route evidence, but its clock and RNG trajectory do not
+validate the current-main campaign or justify removing that timing step.
+
+A bounded timing trial added six ordinary native idle ticks at the cleared
+Screamer food stop `(22,29,N)` before the first meal. It matched the older
+food tick 8659 and next Vi tick 9214, but the Vi power was 90 rather than
+the older 89. Group 0 spawned later at tick 9806 with two creatures, HP
+24/22, and IAIDO died at tick 10516, party `(13,11,S)`, HP 62/0/26. The
+extra source-paid wait did not reproduce the old RNG path or solve map 2;
+its trial code was reverted.
+
+## Verified one-tick route decision
+
+A single ordinary idle tick at that same cleared Screamer food stop before
+eating moves the food receipt to tick 8654. Two independent original-media
+runs with the exact northwest flag profile passed the authentic map 2 second
+Gold endpoint at `(24,30,E)`, tick 12544, HP 62/71/40. The later generator
+receipt was group 0, one type-16 creature with HP 25 at tick 12456. The
+normal-resource route spends one native tick without changing resources,
+party state, RNG or dungeon state directly.
+
+The full northwest profile still exits 1 later at the map 2 Time Is Of The
+Essence SET7 window, tick 23446, pose `(15,3,E)`, HP 10/71/24: the native
+zero-delay timeline closes pit `(15,3)` before both ordinary backsteps finish.
+It has not reached map 8 on current main.

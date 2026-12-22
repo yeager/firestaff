@@ -789,6 +789,12 @@ static int dm1cavern_button(M11_GameViewState *s,unsigned char *fb,int x,int y,i
 }
 static int dm1cavern_feed(M11_GameViewState *s,unsigned char *fb)
 {
+    /* A real one-tick wait at the cleared Screamer stop keeps the subsequent
+     * normal-resource guard route on a live, survivable native timeline. */
+    if(getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES")&&s->world.party.mapIndex==1&&
+        s->world.party.mapX==22&&s->world.party.mapY==29&&s->world.gameTick==8653)
+        CAVERN_REQUIRE(M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED&&dm1iron_party_alive(s),
+            "one ordinary cleared-Screamer wait preserves the original party before its food input");
     int target=getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES")&&
         s->world.party.mapIndex==1&&s->world.party.mapX==14&&
         s->world.party.mapY==28?1:512;
