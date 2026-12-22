@@ -167,7 +167,8 @@ static void shade(const Dm1ModernScene *s,unsigned id,const float geometryN[3],
 }
 
 static float wall_hit(const Dm1ModernScene *s,float x,float z,float dx,float dz,
-                      float *hitX,float *hitZ,float n[3],unsigned *material){
+                      float *hitX,float *hitZ,float n[3],unsigned *material,
+                      int *isDoor,float *doorLocal){
  int cx=(int)floorf(x),cz=(int)floorf(z),sx=dx<0?-1:1,sz=dz<0?-1:1,k;
  float deltaX=fabsf(dx)>0.00001f?fabsf(1.0f/dx):1.0e30f;
  float deltaZ=fabsf(dz)>0.00001f?fabsf(1.0f/dz):1.0e30f;
@@ -179,9 +180,11 @@ static float wall_hit(const Dm1ModernScene *s,float x,float z,float dx,float dz,
   else{distance=edgeZ;edgeZ+=deltaZ;cz+=sz;side=1;}
   if(cx<0||cz<0||cx>=DM1_MODERN_GRID_SIZE||cz>=DM1_MODERN_GRID_SIZE)break;
   if(s->solid[cz][cx]){
-   if(s->sourceClass[cz][cx]==4)
+   *isDoor=s->sourceClass[cz][cx]==4;
+   if(*isDoor)
     distance+=side==0?0.5f*deltaX:0.5f*deltaZ;
    *hitX=x+dx*distance;*hitZ=z+dz*distance;
+   *doorLocal=side==0?*hitZ-cz:*hitX-cx;
    n[0]=side==0?-(float)sx:0.0f;n[1]=0.0f;n[2]=side==1?-(float)sz:0.0f;
    *material=s->materialId[cz][cx];return distance;
   }
@@ -196,8 +199,8 @@ static void previous_pixel(const Dm1ModernCamera *camera,float x,float y,float z
  float forward=dx*fx+dz*fz,right=-dx*fz+dz*fx;
  float focal=width/(2.0f*tanf(camera->fieldOfViewRadians*0.5f));
  if(forward<=0.01f){*outX=-100000.0f;*outY=-100000.0f;return;}
- *outX=width*0.5f+right*focal/forward;
- *outY=height*0.5f-y*focal/forward;
+ *outX=width*0.5f+right*focal/forward+camera->previousJitterX;
+ *outY=height*0.5f-y*focal/forward+camera->previousJitterY;
 }
 
 static void draw_primitives(const Dm1ModernScene *scene,const Dm1ModernCamera *camera,
@@ -212,8 +215,8 @@ static void draw_primitives(const Dm1ModernScene *scene,const Dm1ModernCamera *c
   float centerX,centerY,previousX,previousY,halfWidth,halfHeight;
   int left,right,top,bottom,x,y;
   if(distance<=0.05f)continue;
-  centerX=frame->width*0.5f+side*focal/distance;
-  centerY=frame->height*0.5f-p->y*focal/distance;
+  centerX=frame->width*0.5f+side*focal/distance+camera->jitterX;
+  centerY=frame->height*0.5f-p->y*focal/distance+camera->jitterY;
   halfWidth=p->width*focal/(2.0f*distance);
   halfHeight=p->height*focal/(2.0f*distance);
   if(halfWidth<0.5f||halfHeight<0.5f)continue;
@@ -263,13 +266,16 @@ int dm1_modern_scene_render(const Dm1ModernScene *s,const Dm1ModernCamera *camer
  fx=cosf(camera->yawRadians);fz=sinf(camera->yawRadians);
  plane=tanf(camera->fieldOfViewRadians*0.5f);focal=frame->width/(2.0f*plane);
  for(px=0;px<frame->width;px++){
-  float sx=(2.0f*(px+0.5f)/frame->width-1.0f)*plane;
+  float sx=(2.0f*(px+0.5f-camera->jitterX)/frame->width-1.0f)*plane;
   float dx=fx-fz*sx,dz=fz+fx*sx;
   float hitX=0.0f,hitZ=0.0f,wallN[3]={0.0f,0.0f,0.0f},wallDistance;
   unsigned wallMaterial=0;
-  wallDistance=wall_hit(s,camera->x,camera->z,dx,dz,&hitX,&hitZ,wallN,&wallMaterial);
+  int wallIsDoor=0;
+  float doorLocal=0.0f;
+  wallDistance=wall_hit(s,camera->x,camera->z,dx,dz,&hitX,&hitZ,wallN,
+                        &wallMaterial,&wallIsDoor,&doorLocal);
   for(py=0;py<frame->height;py++){
-   float sy=(frame->height*0.5f-(py+0.5f))/focal;
+   float sy=(frame->height*0.5f-(py+0.5f-camera->jitterY))/focal;
    float distance=wallDistance,x,y,z,n[3],view[3],color[3],prevX,prevY,u,v;
    unsigned material=wallMaterial;
    size_t index=(size_t)py*frame->width+px;
@@ -303,9 +309,31 @@ int dm1_modern_scene_render(const Dm1ModernScene *s,const Dm1ModernCamera *camer
    }
    view[0]=camera->x-x;view[1]=-y;view[2]=camera->z-z;unit(view);
    if(material>=DM1_MODERN_MATERIAL_CAPACITY)material=0;
+   if(wallIsDoor&&material==wallMaterial&&fabsf(distance-wallDistance)<0.0001f){
+    float edge=fminf(doorLocal,1.0f-doorLocal);
+    int stone=edge<0.13f||y>0.34f||y< -0.43f;
+    if(stone){
+     material=0;
+     /* Stone jamb and lintel stand slightly proud of the inset leaves. */
+     distance=fmaxf(0.01f,distance-0.035f);
+    }else material=2;
+   }
    {
     float position[3]={x,y,z};
     shade(s,material,n,view,position,u,v,distance,color,n);
+   }
+   if(wallIsDoor&&fabsf(wallDistance-distance)<0.04f&&material==2){
+    float seam=fabsf(doorLocal-0.5f);
+    float leafEdge=fminf(doorLocal-0.13f,0.87f-doorLocal);
+    float dark=0.12f;
+    int c;
+    if(seam<0.012f||leafEdge<0.012f)dark=0.035f;
+    else if(seam<0.025f||leafEdge<0.030f)dark=0.07f;
+    /* Two iron bands and paired round handles remain visible in low light. */
+    if(fabsf(y-0.22f)<0.014f||fabsf(y+0.20f)<0.014f)dark=0.20f;
+    if((fabsf(doorLocal-0.43f)<0.018f||fabsf(doorLocal-0.57f)<0.018f)&&
+       fabsf(y)<0.026f)dark=0.72f;
+    for(c=0;c<3;c++)color[c]*=dark;
    }
    previous_pixel(camera,x,y,z,frame->width,frame->height,&prevX,&prevY);
    frame->hdrRgb[index*3]=color[0];frame->hdrRgb[index*3+1]=color[1];frame->hdrRgb[index*3+2]=color[2];
@@ -396,6 +424,25 @@ int dm1_modern_postprocess(Dm1ModernFrame *frame,float *scratch,
 
 void dm1_modern_temporal_reset(Dm1ModernTemporalHistory *history){
  if(history)history->valid=0;
+}
+
+static float halton(uint32_t index,uint32_t base){
+ float result=0.0f,factor=1.0f/base;
+ while(index){result+=(index%base)*factor;index/=base;factor/=base;}
+ return result;
+}
+
+void dm1_modern_halton_jitter(uint32_t frameIndex,float *x,float *y){
+ uint32_t sample=frameIndex%8u+1u;
+ if(x)*x=halton(sample,2u)-0.5f;
+ if(y)*y=halton(sample,3u)-0.5f;
+}
+
+void dm1_modern_camera_advance_jitter(Dm1ModernCamera *camera,uint32_t frameIndex){
+ if(!camera)return;
+ camera->previousJitterX=camera->jitterX;
+ camera->previousJitterY=camera->jitterY;
+ dm1_modern_halton_jitter(frameIndex,&camera->jitterX,&camera->jitterY);
 }
 
 int dm1_modern_temporal_resolve(Dm1ModernFrame *frame,

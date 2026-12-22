@@ -198,10 +198,11 @@ static const char vertex_shader[]=
  "layout(location=2) in vec3 baseColor; layout(location=3) in vec3 properties;\n"
  "layout(location=4) in vec2 uv;\n"
  "uniform vec2 cameraXZ; uniform vec2 cameraForward; uniform float tanHalf; uniform float aspect;\n"
+ "uniform vec2 jitterClip;\n"
  "out vec3 vNormal; out vec3 vColor; out vec3 vProperties; out vec3 vWorldPosition; out vec2 vUv; out float vDepth;\n"
  "void main(){ vec2 d=position.xz-cameraXZ; float f=dot(d,cameraForward);\n"
  " float right=dot(d,vec2(-cameraForward.y,cameraForward.x));\n"
- " gl_Position=vec4(right/(aspect*tanHalf),position.y/tanHalf,\n"
+ " gl_Position=vec4(right/(aspect*tanHalf)+jitterClip.x*f,position.y/tanHalf+jitterClip.y*f,\n"
  " f*1.001564-0.100078,f); vNormal=surfaceNormal; vColor=baseColor;\n"
  " vProperties=properties; vWorldPosition=position; vUv=uv; vDepth=f; }\n";
 
@@ -214,6 +215,7 @@ static const char fragment_shader[]=
  "uniform vec3 pointPosition; uniform vec3 pointColor; uniform float pointIntensity; uniform float pointRadius;\n"
  "uniform vec3 environmentColor; uniform vec2 cameraXZ;\n"
  "uniform vec2 previousCameraXZ; uniform vec2 previousCameraForward; uniform vec2 viewportSize;\n"
+ "uniform vec2 previousJitter;\n"
  "uniform float tanHalf; uniform float aspect;\n"
  "uniform sampler2DArray albedoMaps; uniform sampler2DArray normalMaps; uniform sampler2DArray roughnessMaps;\n"
  "uniform sampler2D environmentMap;\n"
@@ -253,6 +255,7 @@ static const char fragment_shader[]=
  " float prevR=dot(prevD,vec2(-previousCameraForward.y,previousCameraForward.x));\n"
  " vec2 prevPixel=vec2(0.5+prevR/(2.0*max(prevF,0.001)*aspect*tanHalf),\n"
  " 0.5+vWorldPosition.y/(2.0*max(prevF,0.001)*tanHalf))*viewportSize;\n"
+ " prevPixel+=previousJitter;\n"
  " motionVelocity=gl_FragCoord.xy-prevPixel; }\n";
 
 static GLuint compile_shader(GlApi *g,GLenum kind,const char *text){
@@ -681,6 +684,10 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
  uniform2(g,state->program,"previousCameraXZ",camera->previousX,camera->previousZ);
  uniform2(g,state->program,"previousCameraForward",cosf(camera->previousYawRadians),sinf(camera->previousYawRadians));
  uniform2(g,state->program,"viewportSize",(float)state->width,(float)state->height);
+ uniform2(g,state->program,"jitterClip",2.0f*camera->jitterX/state->width,
+          -2.0f*camera->jitterY/state->height);
+ uniform2(g,state->program,"previousJitter",camera->previousJitterX,
+          -camera->previousJitterY);
  uniform1(g,state->program,"tanHalf",tanf(camera->fieldOfViewRadians*0.5f));
  uniform1(g,state->program,"aspect",(float)state->width/state->height);
  uniform3(g,state->program,"lightDirection",scene->lightDirection);

@@ -50,6 +50,8 @@ typedef struct Dm1ModernCamera {
     float previousZ;
     float previousYawRadians;
     float fieldOfViewRadians;
+    float jitterX,jitterY;                 /* Current pixel offset, right/down. */
+    float previousJitterX,previousJitterY; /* Previous frame's pixel offset. */
 } Dm1ModernCamera;
 
 typedef struct Dm1ModernPrimitive {
@@ -128,6 +130,9 @@ int dm1_modern_tonemap_rgba8(const Dm1ModernFrame *frame,
 int dm1_modern_postprocess(Dm1ModernFrame *frame, float *scratchHdrRgb,
                             const Dm1ModernPostFx *settings);
 void dm1_modern_temporal_reset(Dm1ModernTemporalHistory *history);
+/* Eight-sample Halton sequence centered on the pixel. Index starts at zero. */
+void dm1_modern_halton_jitter(uint32_t frameIndex,float *x,float *y);
+void dm1_modern_camera_advance_jitter(Dm1ModernCamera *camera,uint32_t frameIndex);
 int dm1_modern_temporal_resolve(Dm1ModernFrame *frame,
                                  Dm1ModernTemporalHistory *history,
                                  float *scratchHdrRgb, float historyWeight);

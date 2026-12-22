@@ -24,8 +24,13 @@ A separate temporal resolve keeps caller-owned HDR, depth, and normal history.
 It reprojects by the current velocity buffer, rejects large depth or normal
 changes, clamps history to the current 3 × 3 color range, and exposes an
 explicit camera-cut reset. This is a temporal accumulation foundation; the
-host must add subpixel projection jitter and stable animated-object velocities
-before it can be called full temporal antialiasing.
+host must supply stable animated-object velocities before it can be called
+full temporal antialiasing. The camera carries current and previous subpixel
+jitter in pixel units. CPU rays, sprite projection, GPU clip positions, and
+both motion-vector paths use those values. `dm1_modern_camera_advance_jitter()`
+supplies a repeating eight-sample Halton sequence and shifts the prior
+offsets. The host must call it once per Modern frame and reset temporal
+history after camera cuts.
 
 This foundation does not yet include tangent-space normal mapping, complete
 door/creature/item geometry, general 3D shadow maps, probe or screen-space reflections,
@@ -46,6 +51,12 @@ against that geometry. Each billboard records current and previous position,
 material ID, and optional reviewed sprite art; missing art uses neutral
 material color. These are provisional shapes, not source-authenticated object
 models or animations.
+
+Closed source-class doors in the CPU renderer have an inset dark double-leaf
+slab, stone jamb and lintel, center seam, iron bands, and paired handles.
+The slab uses the door material's procedural or reviewed texture slots and
+the frame uses stone. These are geometric/procedural placeholders, not the
+authenticated classic door artwork.
 
 `dm1_modern_scene_bridge` performs that mapping through
 `m11_v22_shape_for_cell()` and `m11_v22_material_get()`. The host supplies the

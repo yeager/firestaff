@@ -125,6 +125,13 @@ int main(void){
    litGain+=fmaxf(0.0f,frame.hdrRgb[i*3]-shadowed[i]);
   assert(litGain>1.0f);
  }
+ camera.previousX=camera.x;camera.previousZ=camera.z;
+ camera.previousYawRadians=camera.yawRadians;
+ camera.jitterX=0.25f;camera.jitterY=-0.25f;
+ camera.previousJitterX=0.0f;camera.previousJitterY=0.0f;
+ assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
+ assert(fabsf(frame.velocityXy[((H/2)*W+W/2)*2]-0.25f)<0.06f);
+ assert(fabsf(frame.velocityXy[((H/2)*W+W/2)*2+1]+0.25f)<0.06f);
  {
   Dm1ModernPostFx post={0};
   post.contactAoStrength=0.5f;
