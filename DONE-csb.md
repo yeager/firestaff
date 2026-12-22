@@ -7850,4 +7850,15 @@ three creatures; paired with a synthetic active owner retaining its original
 packed cells, the focused test places them in distinct right-hand view cells.
 It also verifies the centered single-creature sentinel and unchanged output
 on unresolved or invalid requests. This proves coordinate translation for
-the original record, not actual runtime activation or GPU placement.
+the original record, with runtime activation checked separately below.
+
+## V2.2 original active mummy group
+
+A focused local integration test loads each original F31 dungeon and invokes
+the CSB runtime's ReDMCSB F0195 map-1 activation. Both editions activate 12
+groups; the authentic mummy group `0x1003` owns live Cells `0x2c` and
+Directions `0`. The V2.2 resolver then produces three distinct positions
+from this live owner and selects the source side aspect for an east-facing
+party. The check links the existing local M10 runtime library and current
+V2.2 sources. It proves activation-to-placement data flow for this static
+original scene; it does not prove movement, animation or GPU occlusion.

@@ -3621,29 +3621,10 @@ projectile/explosion classes before enabling V2.2 gameplay.
 The viewport currently rejects any scene with unresolved Thing candidates.
 Remove this gate only as each source actor class receives verified geometry,
 material and interaction coverage.
-The authentic F31 mummy front image is decoded with the source transparency
-key. Add source cell/count/direction placement, a 3D silhouette and GPU
-delivery before admitting the map 1 group; then cover side/back/attack frames.
-Resolve active-group Cells/Aspects when the party enters map 1; the raw
-inactive GROUP.Cells byte cannot locate moving creatures by itself.
-The active-group resolver is source-structured but tested with a synthetic
-owner. Exercise an authentic moving group in a live CSB runtime before
-admitting actor placement or direction-specific images.
-The mummy's four original aspect images are decoded, including the differing
-English/Japanese attack dimensions. Select aspects from live group direction
-and animation state before projecting the image onto reviewed 3D geometry.
-The source-backed mummy aspect selector is tested with a synthetic active
-group. Verify it against a real moving/attacking mummy and wire the chosen
-edition-specific image into the 3D actor draw path.
-The original mummy aspects now form thin source-silhouette 3D volumes.
-Upload their texture and geometry into the V2.2 scene, position individual
-creatures from active Cells/Directions, and review depth/occlusion and
-animation against an authenticated moving group.
-The original mummy volume now renders in an isolated GPU preview with
-synthetic placement. Cache its four aspect textures, bind active GROUP
-Cells/Directions/Aspects to individual actor transforms, then test actual
-map 1 visibility, occlusion and animation before lifting the Thing gate.
-The source cell-to-3D coordinate transform now passes original F31 records
-with synthetic active ownership. Verify positions against an actually
-activated group and feed all three transforms into the GL renderer with
-source F0115 occlusion ordering.
+Map-1 F0195 activation verifies the authentic F31 mummy group's live cells,
+directions, aspect and three static 3D positions in both editions. Feed all
+three transforms and the chosen edition-specific image into the GPU view;
+cache the aspect textures and measure moving-scene performance. Verify
+movement and attacks after runtime ticks, then resolve F0115 occlusion and
+other Things before enabling V2.2 gameplay. The isolated GPU preview still
+uses synthetic placement, and the viewport still gates Thing scenes.
