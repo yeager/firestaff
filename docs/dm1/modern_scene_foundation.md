@@ -108,6 +108,14 @@ driver, which is not a production frame-time estimate. The adapter requires
 SDL video already initialized on the render thread and does not change the
 classic renderer's window or context.
 
+The host-facing `dm1_modern_backend_registry` contains only a callback and
+caller pointer. Core M11 code can request a Modern frame through it and use
+the CPU reference when it returns zero. The desktop application registers the
+offscreen GL adapter at startup only when the optional GL target is built,
+then unregisters and destroys it after M11 exits. M11 tests therefore have
+no GL link dependency. Registration and rendering occur on the application
+render thread; the registry is not a cross-thread dispatch queue.
+
 Local feasibility check: SDL3 3.4.14 created a hidden OpenGL core context on
 Mesa 4.6/GLSL 4.60. The hidden-window test rendered a 96 × 64 corridor into
 all three offscreen attachments and read back finite HDR/depth and both wall

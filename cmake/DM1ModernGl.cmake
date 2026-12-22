@@ -1,5 +1,19 @@
 # Optional geometric DM1 GPU prototype. This is separate from firestaff_m11
 # and never changes the authenticated classic presentation path.
+target_sources(firestaff_m11 PRIVATE
+    src/engine/dm1_modern_backend_registry.c)
+
+if(BUILD_TESTING)
+    add_executable(test_dm1_modern_backend_registry
+        tests/test_dm1_modern_backend_registry.c
+        src/engine/dm1_modern_backend_registry.c)
+    target_include_directories(test_dm1_modern_backend_registry PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    add_test(NAME dm1_modern_backend_registry COMMAND test_dm1_modern_backend_registry)
+    set_tests_properties(dm1_modern_backend_registry PROPERTIES
+        LABELS "dm1;modern;gpu")
+endif()
+
 find_package(OpenGL QUIET)
 if(TARGET SDL3::SDL3 AND OpenGL_FOUND)
     add_library(firestaff_dm1_modern_gl STATIC
@@ -8,6 +22,8 @@ if(TARGET SDL3::SDL3 AND OpenGL_FOUND)
     target_include_directories(firestaff_dm1_modern_gl PUBLIC
         ${CMAKE_CURRENT_SOURCE_DIR}/include)
     target_link_libraries(firestaff_dm1_modern_gl PUBLIC SDL3::SDL3)
+    target_link_libraries(firestaff PRIVATE firestaff_dm1_modern_gl)
+    target_compile_definitions(firestaff PRIVATE FIRESTAFF_DM1_MODERN_GL_AVAILABLE=1)
 
     if(BUILD_TESTING)
         add_executable(test_dm1_modern_gl
