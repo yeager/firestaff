@@ -277,6 +277,43 @@ int main(void)
     dm2_v1_sound_stop_all_voices();
     for (i = 0; i < DM2_V1_SOUND_VOICE_MAX; ++i)
         assert(!dm2_v1_sound_voice_active(i));
+    /* DOS food/water fallback: source GEN2 field/index arguments must
+     * select the retail GDAT row and reach the real SDL playback backend. */
+    {
+        DM2_V1_GdatSoundEntryReceipt mouth_entry;
+        DM2_V1_SoundQueueState mouth_queue;
+        DM2_V1_SoundQueueEnv mouth_env;
+        DM2_V1_SoundQueueReceipt mouth_sound;
+        DM2_V1_SoundPlayReceipt mouth_play;
+        uint16_t mouth_index = 0u;
+        memset(&mouth_entry, 0, sizeof(mouth_entry));
+        assert(dm2_v1_gdat_sound_entry_receipt(&loader, 0x16, 0xfe, 0x83,
+                                                0, 0, &mouth_entry) == 1);
+        assert(mouth_entry.accepted && mouth_entry.raw_length > 2u);
+        dm2_v1_sound_queue_state_init(&mouth_queue, 1u);
+        assert(dm2_v1_sound_queue_sound9(&mouth_queue, 0x16, (int8_t)0xfe,
+                                         (int8_t)0x83, -1,
+                                         &mouth_index) == 1);
+        mouth_queue.ssound[0].w_00 = 0;
+        mouth_queue.ssound[0].w_05 = (int16_t)mouth_entry.raw_index;
+        memset(&mouth_env, 0, sizeof(mouth_env));
+        mouth_env.current_map = 0;
+        mouth_env.gate_map_a = 0;
+        memset(&mouth_sound, 0, sizeof(mouth_sound));
+        assert(dm2_v1_sound_queue_noise_gen2(&mouth_queue, 0x16,
+               (int8_t)0x83, (int8_t)0xfe, 14, 0, 0, 0, 0x96, 0x80,
+               &mouth_env, &mouth_sound) == 1);
+        assert(mouth_sound.valid && mouth_sound.play_sound_requested);
+        memset(&mouth_play, 0, sizeof(mouth_play));
+        assert(dm2_v1_sound_queue_play_sound(&mouth_queue,
+               &mouth_queue.positional[mouth_sound.queue_index], 1u,
+               &mouth_play) == 1);
+        assert(mouth_play.played_count == 1u &&
+               !mouth_play.playback_unavailable);
+        assert(dm2_v1_sound_sdl_backend_started_voice_count() ==
+               1u + 1u + 1u + 1u + DM2_V1_SOUND_VOICE_MAX + 1u);
+        dm2_v1_sound_stop_all_voices();
+    }
     assert(dm2_v1_sound_play_gdat_entry(small_cat, small_idx, small_field,
                                         127, &play) == 1);
     assert(play.voice_slot == 0u);

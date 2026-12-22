@@ -2213,6 +2213,9 @@ paths; the original DOS GDAT test resolves the retail food/water fallback
 mouth request reaching the playback backend on maps 8, 11 and 24, with one
 voice accepted and no backend-unavailable flag. This is not a recorded
 speaker-output comparison or cross-platform proof.
+The original-media SDL dummy-driver regression now carries that retail
+fallback through source-order GEN2, queue playback and SDL voice start in
+one process. It proves backend admission for this sample, not acoustic output.
 
 ## DM2 push/pull failed-lift sound timing (2026-12-19)
 

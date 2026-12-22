@@ -5561,6 +5561,8 @@ GEN1/GEN2 now translate source field/index order to the stored GDAT order;
 the retail DOS food/water fallback resolves and a live diagnostic reached the
 playback backend, but audible output and other sound classes still need
 same-scene capture against the DOS original.
+An original-media SDL dummy-driver regression also verifies this fallback's
+GEN2-to-playback handoff; physical audio capture remains open.
 The DOS moneybox and push/pull fixtures currently stop before their sound
 paths because their saved record prerequisites are absent in the loaded
 fixture; repair those fixtures independently before using them as sound proof.
