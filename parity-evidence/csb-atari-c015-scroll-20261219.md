@@ -107,6 +107,22 @@ also passes the later settled text, expiry, Mirror Resurrect, F1 inventory
 and Escape frames. Other C015 messages, the exact full scroll wall-clock
 cadence and bursts beyond the bounded presentation cache remain open.
 
+Further normal SDL captures with the same original STX matched five of the
+normal-speed Hatari C015 surfaces exactly:
+
+| SDL exit time | Hatari capture | C015 source-model VBlank | 320x28 RGB SHA-256 |
+| --- | --- | --- | --- |
+| 8230 ms | `grab0008` | 14 | `11c9706126436a89c9963b1345f019411fa9d4b0efe8971e970174ac81fb8e91` |
+| 8260 ms | `grab0009` | 15 | `42c3edeae4c0b691a06ea2adb7431b0bb399e0b220b8fdebb6ad5bcafec2bee9` |
+| 8300 ms | `grab0011` | 18 | `2b250c5c043b8f5bdddd97fd27b946afca8ffffbec338bbe0c8fe7e35bd54c0f` |
+| 8360 ms | `grab0012` | 20 | `7e93b6f2c41356882629c037b032accfa5336750363ffd4d9d4a3650543a8c5f` |
+| 8370 ms | `grab0013` | 21 | `3c7e5a929d91b9ff33d1b96b517623451c844078ad13097734393b40663a3629` |
+
+The focused live regression locks the early, middle and late rows. Each of
+those three timing points repeated with the same hash on this host. These
+captures establish raster order and several matching stages, not equal
+wall-clock phase between independently started emulator and SDL runs.
+
 In the boot probe, the same intermediate surface remains through `wait69`;
 `wait70` clears C015 to the original Hatari settled surface, SHA-256
 `010928b46bb6bf8bb3cee61ac400e2d808ef5064a1eb9e6a83ceb008d68b80a7`

@@ -7269,3 +7269,7 @@ Hatari's `grab0011` on all 8,960 C015 RGB pixels; the focused live
 original-media regression now locks that stage and passes the later settled
 text, expiry, Mirror Resurrect, F1 inventory and Escape frames. Other C015
 messages and complete wall-clock scroll cadence remain open in `TODO-csb.md`.
+Additional timed original-media captures match four more Hatari C015 stages;
+the live regression now locks the early `grab0008`, middle `grab0011` and
+late `grab0013` surfaces. Their exact hashes and source-model VBlank indices
+are recorded in `parity-evidence/csb-atari-c015-scroll-20261219.md`.
