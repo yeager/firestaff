@@ -2089,6 +2089,8 @@ static int m11_dm1_modern_source_cell_occluded(
     int dx = targetX - fromX, dz = targetZ - fromZ;
     int steps = (abs(dx) > abs(dz) ? abs(dx) : abs(dz)) * 16;
     int i;
+    /* A diagonal thing may remain partially visible around a corner. */
+    if (dx && dz) return 0;
     for (i = 1; i < steps; ++i) {
         int x = (int)floorf(fromX + 0.5f + dx * (float)i / steps);
         int z = (int)floorf(fromZ + 0.5f + dz * (float)i / steps);
