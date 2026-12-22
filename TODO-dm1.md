@@ -7821,6 +7821,11 @@ forward `(7,0)` and south `(8,1)` would be adjacent to it, while east
 therefore fails the distance-two safety gate. Wait for a further native
 wander only with an HP-safe position, or use a source-paid tactic; no
 normal-resource chamber entry is claimed from this checkpoint.
+A separate bounded original-media wait from that same waypoint sampled eight
+native ticks through T34814. Group75 stayed at `(7,1)`, party HP stayed
+15/19/13, and the projected `(7,0)` step at T34815 remained distance one.
+The guard made no unsafe input; star, chest and Gem kept unique owners.
+This wait did not open the sensor route.
 
 A read-only original-media survey at that field exit finds the corridor
 waypoints `(10,2)`, `(10,1)` and `(10,0)` live-reachable, while `(9,0)`
