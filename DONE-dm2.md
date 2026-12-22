@@ -3800,3 +3800,10 @@ GPU readback yielded 1024 pixels differing from the clear color. This proves
 the depth-tested, direct-lit cube path runs on the local Vulkan backend. It is
 not connected to the playable viewport and does not prove scene parity or
 the requested full rendering effects.
+
+2026-12-22 DM2 V2 cell input boundary: an isolated read-only adapter captures
+nine camera-relative raw tiles and square types from an authenticated DOS
+`Dungeon.dat` with explicit invalid edge cells. Its original-media test passes
+for the New Game pose, rotation, repeatability and bounds. It is not a live
+renderer: the caller must supply the authoritative current map and live
+dungeon owner, and dynamic records are not yet represented.

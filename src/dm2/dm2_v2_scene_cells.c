@@ -1,0 +1,61 @@
+#include "dm2_v2_scene_cells.h"
+#include <string.h>
+
+static uint32_t mix_word(uint32_t hash, uint32_t word)
+{
+    hash ^= word;
+    return hash * UINT32_C(16777619);
+}
+
+int dm2_v2_scene_capture_cells(const DM2_V1_DungeonData *dungeon,
+    int map, int party_x, int party_y, int party_dir,
+    DM2_V2_SceneCells *out)
+{
+    static const int8_t forward_x[4] = { 0, 1, 0, -1 };
+    static const int8_t forward_y[4] = { -1, 0, 1, 0 };
+    uint32_t hash = UINT32_C(2166136261);
+    int forward, right, index = 0;
+    if (out) memset(out, 0, sizeof(*out));
+    if (!out || !dungeon || !dungeon->raw_data ||
+        map < 0 || map >= dungeon->level_count ||
+        party_dir < 0 || party_dir > 3 ||
+        party_x < 0 || party_x >= dungeon->level_widths[map] ||
+        party_y < 0 || party_y >= dungeon->level_heights[map] ||
+        dm2_v1_dungeon_get_tile_raw(dungeon, map, party_x, party_y) < 0)
+        return 0;
+    out->map = (int16_t)map;
+    out->party_x = (int16_t)party_x;
+    out->party_y = (int16_t)party_y;
+    out->party_dir = (uint8_t)party_dir;
+    hash = mix_word(hash, (uint32_t)map);
+    hash = mix_word(hash, (uint32_t)party_x);
+    hash = mix_word(hash, (uint32_t)party_y);
+    hash = mix_word(hash, (uint32_t)party_dir);
+    for (forward = -1; forward <= 1; ++forward) {
+        for (right = -1; right <= 1; ++right, ++index) {
+            DM2_V2_SceneCell *cell = &out->cells[index];
+            int x = party_x + forward * forward_x[party_dir] -
+                    right * forward_y[party_dir];
+            int y = party_y + forward * forward_y[party_dir] +
+                    right * forward_x[party_dir];
+            int raw = dm2_v1_dungeon_get_tile_raw(dungeon, map, x, y);
+            cell->map_x = (int16_t)x;
+            cell->map_y = (int16_t)y;
+            cell->right = (int16_t)right;
+            cell->forward = (int16_t)forward;
+            if (raw < 0) {
+                hash = mix_word(hash, UINT32_C(0xffffffff));
+                continue;
+            }
+            cell->raw_tile = (uint16_t)raw;
+            cell->square_type = (int16_t)dm2_v1_dungeon_get_square_type(
+                dungeon, map, x, y);
+            cell->valid = 1u;
+            ++out->valid_count;
+            hash = mix_word(hash, (uint32_t)(uint16_t)raw);
+            hash = mix_word(hash, (uint32_t)(uint16_t)cell->square_type);
+        }
+    }
+    out->source_hash = hash;
+    return 1;
+}

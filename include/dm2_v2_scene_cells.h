@@ -1,0 +1,36 @@
+#ifndef FIRESTAFF_DM2_V2_SCENE_CELLS_H
+#define FIRESTAFF_DM2_V2_SCENE_CELLS_H
+
+#include "dm2_v1_dungeon_loader.h"
+#include <stdint.h>
+
+/* Read-only V2 geometry input. The caller must pass the authenticated live
+ * dungeon owner and a current party pose from the V1 runtime. This adapter
+ * does not choose a map, mutate records, or substitute procedural tiles. */
+typedef struct DM2_V2_SceneCell {
+    int16_t map_x;
+    int16_t map_y;
+    int16_t right;
+    int16_t forward;
+    uint16_t raw_tile;
+    int16_t square_type;
+    uint8_t valid;
+} DM2_V2_SceneCell;
+
+typedef struct DM2_V2_SceneCells {
+    int16_t map;
+    int16_t party_x;
+    int16_t party_y;
+    uint8_t party_dir;
+    uint8_t valid_count;
+    DM2_V2_SceneCell cells[9]; /* forward -1..1, then right -1..1 */
+    uint32_t source_hash;
+} DM2_V2_SceneCells;
+
+/* Returns zero when the map/pose is invalid. Edge cells are marked invalid;
+ * no out-of-range tile is interpreted as a wall or floor. */
+int dm2_v2_scene_capture_cells(const DM2_V1_DungeonData *dungeon,
+    int map, int party_x, int party_y, int party_dir,
+    DM2_V2_SceneCells *out);
+
+#endif
