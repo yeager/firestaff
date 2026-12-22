@@ -7942,3 +7942,14 @@ six plate, field-exit, and northwest chamber endpoint flags. One also set
 Cavern generator, at ticks 9249 and 10972 respectively, before reaching
 map8. These failures do not invalidate the earlier chamber capture, but they
 do not reproduce it or establish a continuous chamber-to-key route.
+
+### Normal PC34 northwest food census (2026-12-22)
+
+A temporary read-only census during the continuous original-media replay at
+map8 `(6,0,W)`, tick34813, found original floor food junk types 29–36 at
+`(1,7)` (four items), `(1,11)` (one item), and `(23,23)` (one item). The live
+and terrain-only F0702 planners both found no route from this checkpoint to
+any of those three tiles. The replay still passed its existing northwest
+checkpoint, and the census code was removed. These floor items therefore do
+not provide a demonstrated food refill for the current northwest approach;
+earlier stair access or a different route would need separate verification.
