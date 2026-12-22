@@ -6687,3 +6687,16 @@ Each native original-STX frame matches its stable Hatari capture at all
 `7683c5983328e901cddab588dac0b713a7b1de4007e6b096506773faccdeed23`
 and `10eba7d6cbb29b7c454691ed6c8a4c5194b94baa890d49d6511700beb9bd96d0`.
 The original-media regression now checks all three full frames.
+ReDMCSB `REVIVE.C` F0281:529-530 advances to the title field after the
+seventh name character. A stable Hatari run entered seven `A` characters;
+the native original-STX C027 frames matched every emulator frame at all
+64,000 RGB pixels, including the seventh frame's title cursor. The seven
+raw RGB SHA-256 values were
+`7683c5983328e901cddab588dac0b713a7b1de4007e6b096506773faccdeed23`,
+`70bb4cca8d878a28d0c09ec69798aa537167df95845f47cbd213e281c5b59b39`,
+`b87a98aa148948ca9fec73535a16ca3dd3bd705cf39ffcfdf99a675d7087f1be`,
+`b3151bcae9a3602889c444ef0e62592ae12e006b2b6ba886031e5dc8a079553f`,
+`ce5d0629f3ddd45f1ab389e1ebdeca4d6301cbdf65c9af41482bd3ca813b726d`,
+`a38dfad3e3fea096d52269661c6e0b6e8a254d16d7bffa28abc72a06374fdf7d`
+and `539163e53abcd0c4aa0b197926b493f11aec993afaefc7920a1a7b4c678f6b14`.
+The original-media regression retains the seventh boundary frame.

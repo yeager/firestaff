@@ -37,6 +37,7 @@ EXPECTED_RESURRECT_CORRIDOR_SHA256 = "7e98349a570230773ad2faf9db82a4977a8774ac7f
 EXPECTED_RESURRECT_CORRIDOR_STEP_5_SHA256 = "5988e0716f6945e2a53ed86a4230c82d2a2d0f401237de0c9aaf6660b509a593"
 EXPECTED_REINCARNATE_RENAME_FULL_SHA256 = "0415a4956cc01ffb305665a142c88f83c2ea3bb6b6142151ecf7ab07008adee4"
 EXPECTED_RENAME_A_FULL_SHA256 = "7683c5983328e901cddab588dac0b713a7b1de4007e6b096506773faccdeed23"
+EXPECTED_RENAME_SEVEN_A_FULL_SHA256 = "539163e53abcd0c4aa0b197926b493f11aec993afaefc7920a1a7b4c678f6b14"
 EXPECTED_RENAME_AT_MASKED_SHA256 = "0a95e44a0adb6f4bf82ca9d236c4845b597e42048699ea2c2f471213247f0c67"
 EXPECTED_RENAME_BACKSPACE_MASKED_SHA256 = "b9526cd82a448439ad68106dd91936e6fefcd13a1a75287bd4810771859ebcff"
 EXPECTED_RENAME_OK_MASKED_SHA256 = "92f88c98558be47ec620056d2d908b4b1914e1ab22985ad26a730535749bf55a"
@@ -296,6 +297,17 @@ def main() -> int:
         raise AssertionError(
             f"Atari rename A full RGB hash {digest} != Hatari "
             f"{EXPECTED_RENAME_A_FULL_SHA256}")
+    # REVIVE.C F0281:529-530 moves to title immediately after the seventh
+    # name character. The stable original capture includes that new cursor.
+    full_name = capture_rgb(executable, media, scratch, 0,
+                            front_mirror + ",click:336:240,wait20,click:570:345,wait100" +
+                            ",click:321:348,wait20" * 7 +
+                            ",move:570:333,wait20", "inactive")
+    digest = hashlib.sha256(full_name).hexdigest()
+    if digest != EXPECTED_RENAME_SEVEN_A_FULL_SHA256:
+        raise AssertionError(
+            f"Atari seven-character name full RGB hash {digest} != Hatari "
+            f"{EXPECTED_RENAME_SEVEN_A_FULL_SHA256}")
     # F0281 Return advances from a nonempty name to the empty title field.
     title_started = capture_rgb(executable, media, scratch, 0,
                                 front_mirror + ",click:336:240,wait20,click:570:345,wait100,click:321:348,wait20,key:return,wait20,move:570:333,wait20",

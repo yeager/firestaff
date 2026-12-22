@@ -3373,7 +3373,8 @@ after other actions before claiming complete mirror interaction parity.
 
 The first C027 Reincarnate form, `A` and name-to-title Return frames now match
 Hatari at all 64,000 RGB pixels with the pointer at the captured hotspot.
-Compare longer title edits and more name lengths against original Hatari
+The seven-character name boundary now matches Hatari at every RGB pixel.
+Compare longer title edits and other name lengths against original Hatari
 behavior. Cancel's dungeon surface also matches outside the two
 pointer positions in the current synthetic capture; capture one matched
 pointer pose before adding a full-frame regression.
