@@ -7284,3 +7284,13 @@ boot probe reaches the same party pose; its complete 320x200 RGB image,
 including the second portrait and pointer, matches Hatari on all 64,000
 pixels (SHA-256 `f070a8a4161978f80e9176e3232364d751336394e18cfbadb54d6d0f45eeb65d`).
 This verifies the approach frame, not candidate selection or recruitment.
+
+Opening that Mirror presents Dema. ReDMCSB `REVIVE.C:F0280` retains the
+first champion's spell controls before `STARTUP2.C:F0456` hatches them. The
+native candidate renderer previously cleared those controls as it does
+for a party with no champion. It now clears only for that first candidate.
+The original-STX comparison changed from 449 to 123 differing pixels; 81
+are the independent pointer position and 42 form one 12x7 spell glyph.
+Every other candidate pixel matches Hatari under those two explicit masks.
+The original-media entrance regression passes, including the first Mirror
+checkpoints and the second candidate.

@@ -1,5 +1,6 @@
 # Unreleased development notes
 
+- Preserve the first Atari CSB champion's spell controls beneath the second Mirror candidate's disabled menu hatch, matching the original ST frame outside the pointer and one spell glyph.
 - Match the original Atari CSB second Champion Mirror approach at (10,8) north to Hatari on all 64,000 RGB pixels after recruiting the first champion.
 - Restore DOS DM2 delayed sound lookup when PROCESS_SOUND replays a queued event.
 - Present the original Atari CSB C015 message's intermediate scroll frames during the normal SDL loop; one live original-STX frame now matches Hatari across the full message area.

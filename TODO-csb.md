@@ -3507,7 +3507,9 @@ physical keyboard input.
 ## Atari mirror recruit RNG alignment
 
 The second Mirror approach at (10,8) north now matches original-STX Hatari
-on the full frame. Open its candidate, compare the Resurrect result, and
+on the full frame. Its Dema candidate matches outside the independent
+pointer and a 12x7 spell glyph at x280-291, y42-48. Explain that glyph
+from the source render sequence, then compare the Resurrect result and
 test whether a two-champion party survives the map 1 stair route. The
 single-champion Hatari party died shortly after arrival at (5,12).
 

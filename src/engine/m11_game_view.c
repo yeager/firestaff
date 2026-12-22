@@ -7799,9 +7799,13 @@ static int m11_csb_present_atari_st_runtime_hud(
          * within C017 with C12 before C040 is painted. */
         for (int clear_y = 35; clear_y <= 45; ++clear_y)
             memset(candidate + clear_y * 320 + 174, 12, 45u);
-        /* The first Atari candidate has no F0394 spell selection. */
-        for (int clear_y = 42; clear_y <= 74; ++clear_y)
-            memset(candidate + clear_y * 320 + 224, 0, 96u);
+        /* REVIVE.C F0280:273 sets the candidate ordinal to the previous
+         * party count plus one. STARTUP2.C F0456:335-385 hatches the
+         * existing spell area; only ordinal one has no prior champion's
+         * controls to retain beneath that checkerboard. */
+        if (profile->runtime.candidate_champion_ordinal == 1)
+            for (int clear_y = 42; clear_y <= 74; ++clear_y)
+                memset(candidate + clear_y * 320 + 224, 0, 96u);
         for (int icon_y = 86; icon_y <= 120; ++icon_y)
             memset(candidate + icon_y * 320 + 233, 4, 20u);
         /* ACTIDRAW.C F0386 paints C201 for the newly admitted, empty
