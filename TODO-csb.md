@@ -3149,7 +3149,11 @@ See `parity-evidence/csb-amiga-c015-scroll-20261219.md`.
 
 Compare the native message raster against matched Atari captures. During
 synchronous source waits the stored raster can advance before intermediate
-host frames are presented. Verify timing against other interrupt owners.
+host frames are presented. One original Hatari C02 message area matches
+the source model at VBlank 18, while the current native capture matches
+the initial bitmap three scanlines lower; both are exact 8,960-pixel RGB
+matches to those modeled stages. Verify synchronized presentation timing,
+later expiration and other interrupt owners.
 See `parity-evidence/csb-atari-c015-scroll-20261219.md`.
 
 ## Atari intro presentation cadence

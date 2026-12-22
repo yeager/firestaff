@@ -13,7 +13,17 @@ host VBlank edges. F0304 preserves its separate text calls.
 Data-free tests cover font bounds, direct and staged output, seven shifts,
 final injection, wrapping, interrupted scrolling, expiry and source fragment
 order. Original Atari ST handoffs cover the native font and presentation
-modes. Matched original captures are still needed to establish pixel parity.
+modes. Broader matched captures remain needed for other text and expirations.
+
+A read-only comparison on 2026-12-22 used the original Atari STX Hatari
+capture after the second forward step and the original GRAPHICS.DAT font.
+The source C015 model at VBlank 18 matches the complete 320x28 message
+area at all 8,960 RGB pixels (black and RGB 238 white). The current native
+original-STX boot capture matches the model's initial message bitmap
+shifted down three scanlines, also at all 8,960 RGB pixels. This locates
+the observed difference in capture phase rather than glyph or palette
+content. It does not establish synchronized SDL presentation, later row
+expiration, or behavior for other messages.
 
 Synchronous source waits currently advance the stored message raster before
 intermediate host frames can be presented. Other interrupt owners continue on

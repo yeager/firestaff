@@ -6519,6 +6519,15 @@ same model at VBlanks 7–14, also at all 8,960 pixels. The initial text
 difference was capture timing, not a missing C02 event. Later message
 expiration and gameplay poses remain unverified.
 
+A subsequent RGB check of the normal-speed original-STX Hatari frame
+after the second forward step matched the source model at VBlank 18 on
+all 8,960 message-area pixels, including black and RGB 238 white. The
+current native original-STX boot frame matched that model's initial
+message bitmap shifted down three scanlines on all 8,960 pixels. This
+confirms the rendered glyph colors and vertical phase of these two
+captures; it does not synchronize their presentation clocks or verify
+later expiration.
+
 A focused current-source decoder check read C002, C003 and C004 directly
 from the original STX's GRAPHICS.DAT. Their decoded dimensions were
 128x161, 128x161 and 320x200. Mapping C004 through the source Atari
