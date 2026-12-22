@@ -4154,12 +4154,32 @@ void M11_GameView_GetDm1UnreadableInscriptionHostPresentationReceipt(
 /* F0107 inscription draws from the latest source viewport frame. This
  * records actual draw calls in source order, not nearby TextString things. */
 #define M11_DM1_VIEWPORT_INSCRIPTION_DRAW_MAX 19
+#define M11_DM1_VIEWPORT_INSCRIPTION_PIXEL_SIDE 64
 typedef struct M11_Dm1ViewportInscriptionDrawReceipt {
     int mapX;
     int mapY;
     int textStringIndex;
     int viewWallIndex;
+    int materialAvailable;
 } M11_Dm1ViewportInscriptionDrawReceipt;
+
+/* F0791's post-depth-map indexed samples and C10 alpha mask. The source
+ * framebuffer palette is applied later; this buffer owns its pixels. */
+typedef struct M11_Dm1ViewportInscriptionIndexedMaterial {
+    int valid;
+    int graphicIndex;
+    int destinationX;
+    int destinationY;
+    int width;
+    int height;
+    int transparentColor;
+    int paletteMapValid;
+    unsigned char paletteMap[16];
+    unsigned char indexed[M11_DM1_VIEWPORT_INSCRIPTION_PIXEL_SIDE *
+                          M11_DM1_VIEWPORT_INSCRIPTION_PIXEL_SIDE];
+    unsigned char alpha[M11_DM1_VIEWPORT_INSCRIPTION_PIXEL_SIDE *
+                        M11_DM1_VIEWPORT_INSCRIPTION_PIXEL_SIDE];
+} M11_Dm1ViewportInscriptionIndexedMaterial;
 
 typedef struct M11_Dm1ViewportInscriptionDrawFrameReceipt {
     int valid;
@@ -4175,6 +4195,8 @@ typedef struct M11_Dm1ViewportInscriptionDrawFrameReceipt {
 
 void M11_GameView_GetDm1ViewportInscriptionDrawFrameReceipt(
     M11_Dm1ViewportInscriptionDrawFrameReceipt* outReceipt);
+int M11_GameView_CopyDm1ViewportInscriptionIndexedMaterial(
+    int drawIndex, M11_Dm1ViewportInscriptionIndexedMaterial* outMaterial);
 
 /* DM1 V1 F0128 complete per-square source scheduler, live M11 bridge
  * receipt (ReDMCSB DUNVIEW.C F0128:8318-8561 visit order; per-square

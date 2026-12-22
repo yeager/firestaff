@@ -11,11 +11,7 @@ The debug ornament log for this pose names ornaments at `(3,16)` and
 evidence: a read-only receipt added at the actual F0107 draw sites proves
 that `0xc86b` **is drawn** at the scroll pose. A focused original-PC34-media
 test also checks a drawn side/depth inscription and clears the receipt after
-a turn. The existing unreadable-inscription receipt exposes one draw's text
-index, graphic index, destination rectangle, transparent palette index, and
-palette map. It does not expose an ordered per-cell pixel/alpha image. The
-final indexed source framebuffer has already mixed the wall, floor,
-ornaments, and items.
+a turn.
 
 `M11_GameView_GetDm1ViewportInscriptionDrawFrameReceipt` now publishes the
 latest source frame's party pose and up to 19 actual inscription draws as
@@ -24,11 +20,19 @@ draw and marks overflow, so a future Modern visibility decision can fail
 closed if the source frame is missing or incomplete. It does not change the
 current Modern guard.
 
-A read-only bridge should publish each source inscription draw with its map
-cell and face, source visit order, text index, destination rectangle, and
-bounded post-palette RGBA pixels plus alpha from the in-memory GRAPHICS.DAT
-slot. The Modern CPU scene can then place a decal only when that receipt
-matches a visible wall face. This needs a source draw fixture that proves the
-bitmap and placement at the same party pose before enabling the Hall view.
-The current host keeps the classic fallback because `0xc86b` owns real
-source pixels; no synthetic plaque or disk extraction is used.
+`M11_GameView_CopyDm1ViewportInscriptionIndexedMaterial` now copies up to
+64×64 post-depth-map source indices and the C10 alpha mask from F0791's
+actual in-memory GRAPHICS.DAT blit. A draw larger than this bound, a second
+blit, or a readable front inscription has no material available and must
+fall back. The source display palette is applied later; the material keeps
+indexed colors and its depth palette map, not an invented RGB conversion.
+The original-media Hall fixture locks draw order 0, view index 2, graphic
+260, source destination `(24,71)` at 39×20, transparent index 10, palette map
+`00c3430639ab0102`, and indexed/alpha FNV-1a `b32d35b7` (184 opaque,
+596 transparent pixels).
+
+This handoff identifies the bitmap and its 2D source destination, but no
+validated mapping from the 2D F0107 rectangle to the Modern wall face's UV
+coordinates exists yet. The host therefore keeps the classic fallback at
+the Hall scroll. No synthetic plaque, disk extraction, or gameplay change
+is used.

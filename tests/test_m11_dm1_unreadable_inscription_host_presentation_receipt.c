@@ -223,6 +223,35 @@ static int original_inscription_oracle(M11_GameViewState* state,
     return opaque > 0;
 }
 
+static int verify_indexed_inscription_material(
+    const M11_Dm1ViewportInscriptionDrawFrameReceipt* frame,
+    int drawIndex, int expectedGraphic)
+{
+    M11_Dm1ViewportInscriptionIndexedMaterial material;
+    int opaque = 0;
+    if (!frame || drawIndex < 0 || drawIndex >= frame->count ||
+        !frame->entries[drawIndex].materialAvailable ||
+        !M11_GameView_CopyDm1ViewportInscriptionIndexedMaterial(
+            drawIndex, &material) || !material.valid ||
+        (expectedGraphic >= 0 && material.graphicIndex != expectedGraphic) ||
+        material.width <= 0 || material.height <= 0 ||
+        material.width > M11_DM1_VIEWPORT_INSCRIPTION_PIXEL_SIDE ||
+        material.height > M11_DM1_VIEWPORT_INSCRIPTION_PIXEL_SIDE ||
+        material.destinationX < 0 || material.destinationY < kViewportY ||
+        material.destinationX + material.width > kFramebufferWidth ||
+        material.destinationY + material.height > kFramebufferHeight)
+        return 0;
+    for (int y = 0; y < material.height; ++y)
+        for (int x = 0; x < material.width; ++x) {
+            int at = y * M11_DM1_VIEWPORT_INSCRIPTION_PIXEL_SIDE + x;
+            if (material.alpha[at] !=
+                (material.indexed[at] != material.transparentColor ? 255 : 0))
+                return 0;
+            opaque += material.alpha[at] != 0;
+        }
+    return opaque > 0;
+}
+
 static int find_and_verify_real_side_or_depth_pose(M11_GameViewState* state,
     const unsigned char* original, size_t original_size)
 {
@@ -290,17 +319,19 @@ static int find_and_verify_real_side_or_depth_pose(M11_GameViewState* state,
                                 M11_GameView_GetDm1ViewportInscriptionDrawFrameReceipt(
                                     &drawFrame);
                                 {
-                                    int foundDraw = 0;
+                                    int foundDraw = -1;
                                     for (int di = 0; di < drawFrame.count; ++di)
                                         if (drawFrame.entries[di].mapX == x &&
                                             drawFrame.entries[di].mapY == y &&
                                             drawFrame.entries[di].textStringIndex == textStringIndex &&
                                             drawFrame.entries[di].viewWallIndex == receipt.viewWallIndex)
-                                            foundDraw = 1;
-                                    if (!drawFrame.valid || drawFrame.overflow || !foundDraw ||
+                                            foundDraw = di;
+                                    if (!drawFrame.valid || drawFrame.overflow || foundDraw < 0 ||
                                         drawFrame.mapIndex != mapIndex ||
                                         drawFrame.partyX != partyX || drawFrame.partyY != partyY ||
-                                        drawFrame.direction != direction) {
+                                        drawFrame.direction != direction ||
+                                        !verify_indexed_inscription_material(
+                                            &drawFrame, foundDraw, receipt.graphicIndex)) {
                                         fputs("source F0107 inscription draw frame omitted the actual wall draw\n", stderr);
                                         return 0;
                                     }
@@ -391,16 +422,69 @@ static int find_and_verify_real_side_or_depth_pose(M11_GameViewState* state,
                                     return 0;
                                 }
                                 {
-                                    int hallDraw = 0;
+                                    int hallDraw = -1;
                                     for (int di = 0; di < drawFrame.count; ++di)
                                         if (drawFrame.entries[di].mapX == 5 &&
                                             drawFrame.entries[di].mapY == 17 &&
                                             drawFrame.entries[di].textStringIndex ==
                                                 (int)THING_GET_INDEX(0xc86bu))
-                                            hallDraw = 1;
-                                    if (!hallDraw) {
+                                            hallDraw = di;
+                                    if (hallDraw < 0 ||
+                                        !verify_indexed_inscription_material(
+                                            &drawFrame, hallDraw, -1)) {
                                         fputs("Hall wall TextString draw was missing at scroll pose\n", stderr);
                                         return 0;
+                                    }
+                                    {
+                                        M11_Dm1ViewportInscriptionIndexedMaterial hallMaterial;
+                                        M11_GameView_CopyDm1ViewportInscriptionIndexedMaterial(
+                                            hallDraw, &hallMaterial);
+                                        unsigned int opaque = 0, transparent = 0;
+                                        unsigned int indexedHash = 2166136261u;
+                                        for (int hy = 0; hy < hallMaterial.height; ++hy)
+                                            for (int hx = 0; hx < hallMaterial.width; ++hx) {
+                                                int at = hy * M11_DM1_VIEWPORT_INSCRIPTION_PIXEL_SIDE + hx;
+                                                indexedHash = (indexedHash ^ hallMaterial.indexed[at]) * 16777619u;
+                                                indexedHash = (indexedHash ^ hallMaterial.alpha[at]) * 16777619u;
+                                                opaque += hallMaterial.alpha[at] != 0;
+                                                transparent += hallMaterial.alpha[at] == 0;
+                                            }
+                                        {
+                                            static const unsigned char expectedPalette[16] = {
+                                                0, 0, 12, 3, 4, 3, 0, 6,
+                                                3, 9, 10, 11, 0, 1, 0, 2
+                                            };
+                                            if (hallDraw != 0 ||
+                                                drawFrame.entries[hallDraw].viewWallIndex != 2 ||
+                                                hallMaterial.graphicIndex != 260 ||
+                                                hallMaterial.destinationX != 24 ||
+                                                hallMaterial.destinationY != 71 ||
+                                                hallMaterial.width != 39 ||
+                                                hallMaterial.height != 20 ||
+                                                hallMaterial.transparentColor != 10 ||
+                                                !hallMaterial.paletteMapValid ||
+                                                memcmp(hallMaterial.paletteMap,
+                                                       expectedPalette, 16) != 0 ||
+                                                indexedHash != 0xb32d35b7u ||
+                                                opaque != 184 || transparent != 596) {
+                                                fputs("Hall original indexed inscription material changed\n", stderr);
+                                                return 0;
+                                            }
+                                        }
+                                        printf("ok: Hall inscription source draw order=%d view=%d graphic=%d rect=%d,%d,%dx%d transparent=%d palette-map=%d\n",
+                                               hallDraw,
+                                               drawFrame.entries[hallDraw].viewWallIndex,
+                                               hallMaterial.graphicIndex,
+                                               hallMaterial.destinationX,
+                                               hallMaterial.destinationY,
+                                               hallMaterial.width, hallMaterial.height,
+                                               hallMaterial.transparentColor,
+                                               hallMaterial.paletteMapValid);
+                                        printf("ok: Hall inscription indexed-alpha fnv=%08x opaque=%u transparent=%u map=",
+                                               indexedHash, opaque, transparent);
+                                        for (int pi = 0; pi < 16; ++pi)
+                                            printf("%x", hallMaterial.paletteMap[pi] & 15);
+                                        putchar('\n');
                                     }
                                 }
                                 printf("ok: real PC34 unreadable inscription map=%d wall=(%d,%d) view=%d rel=(%d,%d)\n",
