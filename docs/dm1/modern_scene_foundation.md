@@ -192,3 +192,33 @@ the depth-aware temporal resolver. A local 50-frame 320 × 200 render and
 readback benchmark of all five attachments took 0.06 seconds with optimized
 code on this host. This excludes the full application and is not a gameplay
 frame rate.
+
+## Live Modern DM1 frame timing
+
+The original PC 3.4 DM1 media was launched in the 640 × 400 Modern presentation
+with `FIRESTAFF_DM1_MODERN_3D=1` and SDL's offscreen video driver. The Modern
+viewport was 448 × 272. A scripted series of actual HUD clicks alternated
+`click:610:270` (turn right to west) and `click:495:270` (turn left to south),
+with `wait:30` between clicks. The run used `--duration 11000`; eight of the
+eleven scripted turns completed. Source outcome serials 1, 3, 5, and 7 all
+reported `turned=1` at map 0, party (1,3), facing west. The intervening south
+frames used the classic fallback because nearby source visuals remain outside
+the geometric preview. The values below are `draw-to-present-return-ms` from
+those four west-facing source outcomes, including the Modern render and SDL
+present call; physical display scanout was not measured.
+
+| Mode | West frame times (ms) | Warm median (ms) | Warm worst (ms) |
+| --- | --- | ---: | ---: |
+| CPU preview | 16.233, 14.739, 15.615, 14.708 | 14.739 | 15.615 |
+| GPU preview, `FIRESTAFF_DM1_MODERN_GPU=1` | 56.914, 8.698, 9.632, 9.751 | 9.632 | 9.751 |
+| CPU temporal resolve, `FIRESTAFF_DM1_MODERN_TAA=1` | 17.631, 16.047, 16.213, 15.610 | 16.047 | 16.213 |
+
+Warm statistics exclude the first west frame. The first GPU frame paid a
+56.914 ms context/upload cost; subsequent west frames stayed below 10 ms in
+this small sample. Warm temporal resolve added about 1.3 ms to the CPU median.
+Each west frame followed a south-facing classic frame, so the host reset its
+temporal history before the next west frame. These values measure resolve and
+reset overhead, not stable multi-frame temporal accumulation. GPU and temporal
+resolve remain separate opt-in flags. A prior same-pose west capture had exact
+HUD pixels and CPU/GPU viewport RGB mean absolute error 2.02; this timing run
+did not capture screenshots.
