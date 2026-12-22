@@ -11,4 +11,10 @@ typedef struct CSB_V22_SceneCell {
 int csb_v22_scene_cell_from_pc34_view_square(int view_square,
                                               CSB_V22_SceneCell *out_cell);
 
+/* ReDMCSB CLIKMENU.C F0366 direction 0=N, 1=E, 2=S, 3=W.
+ * Resolve a source view square to a map coordinate without reading the map. */
+int csb_v22_scene_cell_map_position(int view_square, int party_x,
+                                     int party_y, int party_direction,
+                                     int *out_x, int *out_y);
+
 #endif

@@ -25,6 +25,11 @@ in ReDMCSB `DEFS.H` MEDIA720 to depth and lateral offsets, including D2L2,
 D2R2, D3L2 and D3R2. It establishes local coordinates only. The runtime
 must still join these coordinates to actual dungeon cell state before it
 creates geometry.
+The coordinate function also rotates source depth and lateral offsets by
+the party direction into dungeon map coordinates. A focused loose-DAT test
+loads each local original FM Towns English/Japanese dungeon and resolves all
+19 view squares at its initial party pose. It does not infer a wall mesh,
+door animation or drawable texture from those square bytes.
 
 ## Required render path
 

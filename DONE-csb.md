@@ -7367,3 +7367,15 @@ D0C through D4R, including the double-lateral D2 and D3 squares. A bounded
 lookup now returns their depth and lateral coordinates. The focused C test
 passes for all 19 IDs and five boundary checks. This is a source
 coordinate boundary, not a rendered mesh or original-media visual check.
+The follow-up map-position function rotates those coordinates by source
+direction 0=N, 1=E, 2=S, 3=W. Its local test covers four directions and
+rejects invalid party coordinates. A focused original-media test loaded the
+FM Towns English and Japanese `DUNGEON.DAT` files directly from
+`.firestaff/data`. Both reported initial map 0 pose (9,0) south and resolved
+all 19 source view squares to in-map dungeon cells. This checks map addressing
+at the initial pose, not 3D geometry or visual parity.
+The tested file SHA-256 values were
+`b9dbada2954a343edba05f5c0c1a58682db49261d7fb5da79d80f720271748ad`
+(English) and
+`426d5696711ce8bb66bb1882340690b16eb522773bff764f44b2ddad1e9011b9`
+(Japanese); the files themselves remain outside Git.
