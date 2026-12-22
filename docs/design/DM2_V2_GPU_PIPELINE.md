@@ -42,3 +42,16 @@ The shader source under `shaders/dm2_v2_scene.*.glsl` requires offline SPIR-V
 compilation for the Vulkan backend. Other SDL3 GPU backends need their own
 compiled shader formats. Do not treat shader compilation or a submitted GPU
 command buffer as proof of the final image or gameplay parity.
+
+## Playable viewport integration seam
+
+`src/engine/m11_game_view.c` draws and accepts the DM2 source frame before it
+adds inventory and HUD elements. `src/engine/render_sdl_m11.c` then expands
+the indexed framebuffer and presents it through `SDL_Renderer`. The first
+playable 3D slice must use a read-only 3x3 cell window from the live saved-map
+owner and party pose, cover only the 224x136 dungeon viewport, and retain the
+existing V1 frame as fallback. Verify tile topology, doors, pits and object
+occlusion against the same source frame. A GPU-to-SDL composition path must be
+specified: the current `SDL_Renderer` presentation cannot simply reuse an
+SDL_GPU swapchain. This bridge and the immutable live-cell snapshot do not yet
+exist.
