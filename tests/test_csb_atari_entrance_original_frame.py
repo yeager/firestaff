@@ -33,6 +33,7 @@ EXPECTED_CANDIDATE_EYE_MOUTH_SHA256 = "df9e47c4d0d6e1b6060d92f77bebd4b2393d48cc5
 EXPECTED_CANDIDATE_FULL_SHA256 = "d59472e49205e5c4aebe365a4971bc86fe8c853d0d8c99cab11701266beafa7f"
 EXPECTED_RESURRECT_SHA256 = "e4d7a453bcf8c8ba2861cb3ba79199e1f2a4ca7322c07be50bf0d5acdda930a4"
 EXPECTED_REINCARNATE_RENAME_MASKED_SHA256 = "f846d94ef123deda012f085b3ee3fa0bfd1eee2d96795f4e35b94b218b0551fa"
+EXPECTED_RENAME_A_MASKED_SHA256 = "a31ec15253a7803fc8c88b00f89d52efa1c00d42402796587d6155cfd5a8c614"
 
 
 def region_sha256(rgb: bytes, left: int, top: int, right: int, bottom: int) -> str:
@@ -41,12 +42,12 @@ def region_sha256(rgb: bytes, left: int, top: int, right: int, bottom: int) -> s
     return hashlib.sha256(region).hexdigest()
 
 
-def masked_pointer_sha256(rgb: bytes, left: int, top: int,
-                          right: int, bottom: int) -> str:
+def masked_pointer_sha256(rgb: bytes, *boxes: tuple[int, int, int, int]) -> str:
     masked = bytearray(rgb)
-    for y in range(top, bottom):
-        masked[(y * 320 + left) * 3:(y * 320 + right) * 3] = \
-            b"\x00" * ((right - left) * 3)
+    for left, top, right, bottom in boxes:
+        for y in range(top, bottom):
+            masked[(y * 320 + left) * 3:(y * 320 + right) * 3] = \
+                b"\x00" * ((right - left) * 3)
     return hashlib.sha256(masked).hexdigest()
 
 
@@ -236,11 +237,23 @@ def main() -> int:
     rename = capture_rgb(executable, media, scratch, 0,
                          front_mirror + ",click:336:240,wait20,click:570:345,wait100",
                          "inactive")
-    digest = masked_pointer_sha256(rename, 184, 107, 205, 136)
+    digest = masked_pointer_sha256(rename, (184, 107, 205, 136))
     if digest != EXPECTED_REINCARNATE_RENAME_MASKED_SHA256:
         raise AssertionError(
             f"Atari rename RGB hash outside pointer {digest} != Hatari "
             f"{EXPECTED_REINCARNATE_RENAME_MASKED_SHA256}")
+    # F0281 accepts A from either the original Atari keyboard or the
+    # on-screen C027 key. These captures used different mouse positions;
+    # the remaining source page, glyph and cursor cell match exactly.
+    renamed = capture_rgb(executable, media, scratch, 0,
+                          front_mirror + ",click:336:240,wait20,click:570:345,wait100,click:321:348,wait20",
+                          "inactive")
+    digest = masked_pointer_sha256(renamed, (100, 107, 123, 138),
+                                   (184, 107, 205, 136))
+    if digest != EXPECTED_RENAME_A_MASKED_SHA256:
+        raise AssertionError(
+            f"Atari rename A RGB hash outside pointers {digest} != Hatari "
+            f"{EXPECTED_RENAME_A_MASKED_SHA256}")
     print("Atari Entrance and Mirror choice frames match Hatari")
     return 0
 

@@ -6617,4 +6617,8 @@ stable original-STX Hatari capture and the native Reincarnate capture
 match at all 63,391 RGB pixels outside the pointer rectangle
 x=184..204, y=107..135. The original-media regression checks that
 masked hash. The 99 differing pixels are within that pointer area;
-its synthetic placement, typing, confirmation and later frames remain open.
+its synthetic placement, longer typing, confirmation and later frames remain open.
+An original Hatari `A` keypress and a native C027 on-screen `A` click now
+match at every RGB pixel outside their two distinct mouse-pointer regions.
+This verifies the first name glyph, following cursor cell and unchanged
+form surface. Longer names, Backspace and OK remain open.

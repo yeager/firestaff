@@ -3373,7 +3373,7 @@ parity.
 
 The C027 Reincarnate form matches a stable Hatari frame outside a 21x29
 pointer mask. Align the emulated mouse position to verify the whole frame,
-then compare typed name/title edits, OK and Backspace against original
+then compare longer name/title edits, OK and Backspace against original
 Hatari behavior. Cancel's dungeon surface also matches outside the two
 pointer positions in the current synthetic capture; capture one matched
 pointer pose before adding a full-frame regression.
