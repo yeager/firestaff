@@ -6871,6 +6871,16 @@ Hatari capture. The complete original-STX Entrance/Mirror regression passed.
 This verifies a changing seed reaches the recruit bars, but does not prove
 the host clock produces the same TOS `Random()` value or call history.
 
+## Atari C027 Escape input list
+
+ReDMCSB `REVIVE.C` F0281:599-604 installs the C027 keyboard list from
+`COMMAND.C` G2046:723-783. It has no C147 Escape binding. The local C027
+host route also ignores Escape; the original-STX Hatari and native frames
+remain identical at all 64,000 RGB pixels after that key, SHA-256
+`7dced01090e86c8d3e663cdf4d1d2853b68889beec0b82491e915deefdeaabc7`.
+The original-media regression checks this modal input boundary. Other keys
+outside G2046 remain unverified.
+
 ## Atari empty Reincarnate name gate
 
 ReDMCSB `REVIVE.C` F0281:622-624 accepts C166 OK only after at least one

@@ -49,6 +49,7 @@ EXPECTED_CANCEL_CORRIDOR_END_TURN_SHA256 = "37611bfbc254b4cb725a6a18be9ce7f1427b
 EXPECTED_RESURRECT_REST_SHA256 = "669ecaa37d64efbbb36d39f35f4bd17dfde5e95b18830108fa61e57bd57acb66"
 EXPECTED_RESURRECT_WAKE_SHA256 = "b1ba24271beb9b293baf24590e55e2d6548ed93bebfc2dd66e7dba08170283e6"
 EXPECTED_REINCARNATE_RENAME_FULL_SHA256 = "0415a4956cc01ffb305665a142c88f83c2ea3bb6b6142151ecf7ab07008adee4"
+EXPECTED_RENAME_ESCAPE_IGNORED_FULL_SHA256 = "7dced01090e86c8d3e663cdf4d1d2853b68889beec0b82491e915deefdeaabc7"
 EXPECTED_RENAME_EMPTY_OK_FULL_SHA256 = "4d7eadecb0b8aa720382905a33a184c51c1c9ccf728a08dac7e97929e973ac8c"
 EXPECTED_RENAME_A_FULL_SHA256 = "7683c5983328e901cddab588dac0b713a7b1de4007e6b096506773faccdeed23"
 EXPECTED_RENAME_SEVEN_A_FULL_SHA256 = "539163e53abcd0c4aa0b197926b493f11aec993afaefc7920a1a7b4c678f6b14"
@@ -566,6 +567,17 @@ def main() -> int:
             f"{EXPECTED_RENAME_BACKSPACE_MASKED_SHA256}")
     # REVIVE.C F0281:622-624 rejects OK while the name is empty. Hatari's
     # pointer is over the OK button, and the complete C027 frame remains.
+    # COMMAND.C G2046 replaces the normal key list during F0281, so Escape
+    # has no C147 freeze binding until the editor closes.
+    rename_escape = capture_rgb(
+        executable, media, scratch, 0,
+        front_mirror + ",click:336:240,wait20,click:570:345,wait100,key:escape,wait20",
+        "inactive")
+    digest = hashlib.sha256(rename_escape).hexdigest()
+    if digest != EXPECTED_RENAME_ESCAPE_IGNORED_FULL_SHA256:
+        raise AssertionError(
+            f"Atari C027 Escape RGB hash {digest} != Hatari "
+            f"{EXPECTED_RENAME_ESCAPE_IGNORED_FULL_SHA256}")
     empty_ok = capture_rgb(executable, media, scratch, 0,
                            front_mirror + ",click:336:240,wait20,click:570:345,wait100,click:630:450,wait20",
                            "inactive")
