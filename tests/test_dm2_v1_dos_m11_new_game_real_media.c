@@ -5320,8 +5320,9 @@ static int dos_ornate_sound_real_media_check(M11_GameViewState *view,
                 break;
             }
     if (party_x < 0) return 0;
-    /* A test-selected pose loads map-22 graphics without changing SKSAVE0's
-     * source audible-map owner. The positional sound must report that gate. */
+    party_x = 7;
+    party_y = 5;
+    /* A test-selected pose loads map-22 graphics at the animator tile. */
     dm2_v1_runtime_set_position(22, party_x, party_y, 0);
     memset(&timer, 0, sizeof(timer));
     timer.ticks_and_map = (22u << 24) |
@@ -5347,10 +5348,10 @@ static int dos_ornate_sound_real_media_check(M11_GameViewState *view,
         sound.decoration != floor_gfx[gfx_index - 1] ||
         sound.gfx_index != gfx_index ||
         sound.gdat_delay_found || sound.gdat_delay_value != 0u ||
-        !sound.rejected_map_gate || sound.queue_valid ||
-        sound.queued_positional || sound.timer_pending ||
+        sound.rejected_map_gate || !sound.queue_valid ||
+        !sound.queued_positional || sound.timer_pending ||
         sound.timer_enqueued || sound.play_requested) return 0;
-    printf("PASS: original DOS map-22 ornate animator requests delay %u; sound map gate rejects test pose\n",
+    printf("PASS: original DOS map-22 ornate animator requests delay %u and queues positional sound\n",
            (unsigned)expected_delay);
     return 1;
 }

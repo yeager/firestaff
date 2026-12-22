@@ -129,9 +129,10 @@ fixture still needs a fresh queue/timer probe and actual sample playback
 verification; the earlier rejection cannot establish post-fix behavior.
 Fixed-delay wall interaction and thrown-item sound requests now use the same
 wrapper ordering. The three ornate animator calls now pass source class
-ordering (`category, 0x88, 0xfe, decoration`), but the authentic map-22
-fixture is rejected by the saved audible-map gate. Queue acceptance and
-playback remain unverified. Cloud and merchant sound callers still need
+ordering (`category, 0x88, 0xfe, decoration`). The authentic map-22
+fixture admits a positional queue entry from an in-memory pose on the
+animator tile after party-map sound ownership is refreshed. Actual playback
+and a natural campaign route remain unverified. Cloud and merchant callers still need
 source-by-source argument and playback verification.
 
 2026-12-19 DM2 WIELD miss evidence: the DOS-English SKSave1 integration now

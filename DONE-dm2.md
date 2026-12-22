@@ -3562,12 +3562,18 @@ audit against `dm2bya.cpp:4402,5549`, `dm2bye.cpp:628,3489`,
 `dm2byf.cpp:1621,5121,5232,7239` and `dm2byc.cpp:491` corrected the
 class/subtype and trailing argument order for reflector and ordinary cloud,
 ornate, wall, failed-lift hero, shooter, merchant and consumption requests.
-The focused sound-wrapper test, DOS ornate map-gate test, retail Spell
+The focused sound-wrapper test, DOS ornate queue test, retail Spell
 Reflector cloud test, GAME_LOAD startup gate and M11 New Game test pass
 locally. DOS cursor food, cursor water and potion water original-media tests
 also pass. These checks cover
 request construction and selected gates; they do not prove audible playback
 or every caller in a live source state.
+
+The DOS-English SKSAVE0 map-22 ornate animator regression now places the
+party in memory at the authentic animator tile `(7,5)`. The source-ordered
+request has delay one, reaches the positional queue, and is not rejected by
+the audible-map gate. The fixture does not establish backend playback or a
+natural route to that pose.
 ## DOS party transition sound-map ownership
 
 `SKWINDOS/src/c_sfx.cpp:161-164` admits delayed sound only on the source
