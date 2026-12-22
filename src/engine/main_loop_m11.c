@@ -2126,7 +2126,13 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
         if (forward <= 0 || forward > 5 || abs(side) > forward + 1) continue;
         square = tiles->squareData[x * map->height + z];
         element = (square & DUNGEON_SQUARE_MASK_TYPE) >> 5;
-        if (element != DUNGEON_ELEMENT_WALL && element != DUNGEON_ELEMENT_CORRIDOR)
+        if (element == DUNGEON_ELEMENT_DOOR && (square & 7) >= 1 &&
+            (square & 7) <= 3) return 0;
+        if ((square & DUNGEON_SQUARE_MASK_THING_LIST) && !view->world.things)
+            return 0;
+        if (element != DUNGEON_ELEMENT_WALL && element != DUNGEON_ELEMENT_CORRIDOR &&
+            element != DUNGEON_ELEMENT_PIT && element != DUNGEON_ELEMENT_STAIRS &&
+            element != DUNGEON_ELEMENT_DOOR)
             return 0;
         if (view->world.things) {
             unsigned short thing = F0511_DUNGEON_GetSquareFirstThing_Compat(
@@ -2135,20 +2141,113 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
             for (link = 0; link < 64 && thing != THING_NONE &&
                  thing != THING_ENDOFLIST; ++link) {
                 unsigned type = THING_GET_TYPE(thing);
-                if (type != THING_TYPE_SENSOR) return 0;
+                if (type != THING_TYPE_SENSOR &&
+                    !(type == THING_TYPE_DOOR && element == DUNGEON_ELEMENT_DOOR) &&
+                    type != THING_TYPE_GROUP && type != THING_TYPE_WEAPON &&
+                    type != THING_TYPE_ARMOUR && type != THING_TYPE_SCROLL &&
+                    type != THING_TYPE_POTION && type != THING_TYPE_CONTAINER &&
+                    type != THING_TYPE_JUNK && type != THING_TYPE_PROJECTILE) return 0;
+                /* Wall alcove objects need a wall-facing source placement. */
+                if (element == DUNGEON_ELEMENT_WALL)
+                    return 0;
                 thing = F0512_DUNGEON_GetThingNext_Compat(view->world.things, thing);
             }
             if (link == 64) return 0;
         }
     }
     dm1_modern_scene_init(&scene);
+    scene.materials[3].baseColor[0] = 0.56f;
+    scene.materials[3].baseColor[1] = 0.45f;
+    scene.materials[3].baseColor[2] = 0.30f;
+    scene.materials[3].roughness = 0.65f;
+    scene.materials[4] = scene.materials[3];
+    scene.materials[5] = scene.materials[3];
     for (z = 0; z < DM1_MODERN_GRID_SIZE; ++z) for (x = 0; x < DM1_MODERN_GRID_SIZE; ++x) {
         int solid = 1;
         if (x < map->width && z < map->height) {
             unsigned char square = tiles->squareData[x * map->height + z];
-            solid = ((square & DUNGEON_SQUARE_MASK_TYPE) >> 5) == DUNGEON_ELEMENT_WALL;
+            unsigned element = (square & DUNGEON_SQUARE_MASK_TYPE) >> 5;
+            unsigned sourceClass = element == DUNGEON_ELEMENT_PIT ?
+                ((square & 0x08) ? 2 : 1) :
+                element == DUNGEON_ELEMENT_STAIRS ? 3 :
+                element == DUNGEON_ELEMENT_DOOR ?
+                (((square & 7) == 0 || (square & 7) == 5) ? 1 : 4) :
+                element == DUNGEON_ELEMENT_CORRIDOR ? 1 : 0;
+            solid = sourceClass == 0 || sourceClass == 4;
+            (void)dm1_modern_scene_set_cell(&scene, x, z, solid,
+                                             sourceClass == 4 ? 3 : 0);
+            scene.sourceClass[z][x] = (uint8_t)sourceClass;
+            continue;
         }
         (void)dm1_modern_scene_set_cell(&scene, x, z, solid, 0);
+    }
+    for (z = 0; z < map->height; ++z) for (x = 0; x < map->width; ++x) {
+        static const int stepX[4] = { 0, 1, 0, -1 };
+        static const int stepZ[4] = { -1, 0, 1, 0 };
+        const struct DungeonThings_Compat* things = view->world.things;
+        int d = view->world.party.direction & 3;
+        int dx = x - view->world.party.mapX, dz = z - view->world.party.mapY;
+        int forward = dx * stepX[d] + dz * stepZ[d];
+        int side = dx * -stepZ[d] + dz * stepX[d];
+        unsigned short thing;
+        int link;
+        if (!things || forward <= 0 || forward > 5 || abs(side) > forward + 1)
+            continue;
+        thing = F0511_DUNGEON_GetSquareFirstThing_Compat(dungeon, things, mapIndex, x, z);
+        for (link = 0; link < 64 && thing != THING_NONE &&
+             thing != THING_ENDOFLIST; ++link) {
+            unsigned type = THING_GET_TYPE(thing), index = THING_GET_INDEX(thing);
+            unsigned char square = tiles->squareData[x * map->height + z];
+            unsigned element = (square & DUNGEON_SQUARE_MASK_TYPE) >> 5;
+            Dm1ModernPrimitive primitive;
+            int count = 1, slot;
+            if (type == THING_TYPE_SENSOR ||
+                (type == THING_TYPE_DOOR && element == DUNGEON_ELEMENT_DOOR)) {
+                thing = F0512_DUNGEON_GetThingNext_Compat(things, thing);
+                continue;
+            }
+            memset(&primitive, 0, sizeof(primitive));
+            primitive.kind = DM1_MODERN_ITEM;
+            primitive.width = primitive.height = 0.30f;
+            primitive.y = -0.33f;
+            primitive.materialId = 5;
+            if (type == THING_TYPE_GROUP) {
+                if (!things->groups || index >= (unsigned)things->groupCount) return 0;
+                count = things->groups[index].count + 1;
+                if (count < 1 || count > 4) return 0;
+                primitive.kind = DM1_MODERN_CREATURE;
+                primitive.width = 0.55f; primitive.height = 0.85f;
+                primitive.y = -0.03f; primitive.materialId = 4;
+            } else if (type == THING_TYPE_PROJECTILE) {
+                if (!things->projectiles || index >= (unsigned)things->projectileCount) return 0;
+                primitive.kind = DM1_MODERN_PROJECTILE;
+                primitive.width = primitive.height = 0.20f;
+                primitive.y = 0.0f; primitive.materialId = 3;
+            } else if (!((type == THING_TYPE_WEAPON && things->weapons && index < (unsigned)things->weaponCount) ||
+                         (type == THING_TYPE_ARMOUR && things->armours && index < (unsigned)things->armourCount) ||
+                         (type == THING_TYPE_SCROLL && things->scrolls && index < (unsigned)things->scrollCount) ||
+                         (type == THING_TYPE_POTION && things->potions && index < (unsigned)things->potionCount) ||
+                         (type == THING_TYPE_CONTAINER && things->containers && index < (unsigned)things->containerCount) ||
+                         (type == THING_TYPE_JUNK && things->junks && index < (unsigned)things->junkCount))) return 0;
+            for (slot = 0; slot < count; ++slot) {
+                unsigned groupCells = type == THING_TYPE_GROUP ?
+                    things->groups[index].cells : 0;
+                unsigned cell = type == THING_TYPE_GROUP ?
+                    (groupCells == 0xFFu ? 4u : (groupCells >> (2 * slot)) & 3u) :
+                    THING_GET_CELL(thing);
+                if (type == THING_TYPE_GROUP && !things->groups[index].health[slot]) continue;
+                primitive.x = x + (cell == 4 ? 0.5f :
+                    (cell == 1 || cell == 2) ? 0.72f : 0.28f);
+                primitive.z = z + (cell == 4 ? 0.5f :
+                    cell >= 2 ? 0.72f : 0.28f);
+                primitive.previousX = primitive.x;
+                primitive.previousY = primitive.y;
+                primitive.previousZ = primitive.z;
+                if (!dm1_modern_scene_add_primitive(&scene, &primitive)) return 0;
+            }
+            thing = F0512_DUNGEON_GetThingNext_Compat(things, thing);
+        }
+        if (link == 64) return 0;
     }
     direction = view->world.party.direction & 3;
     camera.x = view->world.party.mapX + 0.5f;
