@@ -68,4 +68,19 @@ button door at `(7,15)`. Its full-frame hash is
 `b98b5c61bb48de89885d54738df3ab950a04eca1b1af4788d669272a0e70997a`
 in both implementations. Hatari RAM checked both positions and directions;
 the native boot probe checked them independently. The door click and its
-open panel remain unverified in Hatari.
+open panel were checked in a later Hatari run. ReDMCSB
+`CLIKVIEW.C:F0377:385` queues `F0268`'s door toggle after the leader
+clicks the front switch. The pointer was aligned to source `(167,82)` by
+observing its actual sprite in the emulator frame.
+
+| Recruited party at the west button | Full 320x200 RGB SHA-256 |
+| --- | --- |
+| `(8,15)` west, pointer over switch | `ed59a61682498974fcefbd29077c6c08489fdc1e857c620bcd3a5b138c48a5b0` |
+| `(8,15)` west, door fully open | `a6795a350d29c9037b6251a6bbcce9e67fb0206d23c8b1d76749d7386eef98a7` |
+| `(7,15)` west, first step through | `54135cd1daddd141ad630fc7ae874a6fbc4a1fd5208b043d67abc2240fec2ccf` |
+
+The original-STX Hatari frames and native boot-probe frames share the
+complete RGB hash at all three checkpoints. Hatari RAM checked the final
+party position and direction. The focused original-media regression locks
+the hashes and native party poses. The western stair and G0196 wall sensor
+remain to be reached and compared in the emulator.

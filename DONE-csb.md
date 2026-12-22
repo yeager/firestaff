@@ -7219,4 +7219,10 @@ south and west after a right turn. With the pointer aligned at source
 (152,151), both complete frames match the native original-media boot probe
 at all 64,000 RGB pixels, including the closed C05 button door at (7,15).
 The focused Entrance/Mirror test locks the two hashes and native party
-coordinates. The button activation and G0196 panel remain open.
+coordinates. After aligning the pointer to source (167,82), Hatari's switch
+hover, stable open door and first west step through to (7,15) each match
+the complete native original-STX frame. ReDMCSB `CLIKVIEW.C:F0377:385`
+queues the door toggle through F0268. The original-media regression locks
+all three added hashes and native party poses; Hatari RAM confirms the
+first step reached (7,15) west. The western stair and G0196 wall sensor
+remain open.

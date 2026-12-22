@@ -62,6 +62,9 @@ EXPECTED_CANCEL_IMAGINARY_WALL_SHA256 = "bb405c055b655c64280e5fe973dabfdb6262f71
 EXPECTED_CANCEL_AFTER_IMAGINARY_WALL_SHA256 = "0bec69affbe4180a693b930e5510bdbee5f8fb9d55237b354436f89f58047e43"
 EXPECTED_RESURRECT_WEST_APPROACH_SHA256 = "7ccbac48e9c01791f4e3d282673bbe6498abd8098c5acffb0b7517394dee9a4c"
 EXPECTED_RESURRECT_WEST_BUTTON_CLOSED_SHA256 = "b98b5c61bb48de89885d54738df3ab950a04eca1b1af4788d669272a0e70997a"
+EXPECTED_RESURRECT_WEST_BUTTON_HOVER_SHA256 = "ed59a61682498974fcefbd29077c6c08489fdc1e857c620bcd3a5b138c48a5b0"
+EXPECTED_RESURRECT_WEST_BUTTON_OPEN_SHA256 = "a6795a350d29c9037b6251a6bbcce9e67fb0206d23c8b1d76749d7386eef98a7"
+EXPECTED_RESURRECT_WEST_BUTTON_FORWARD_SHA256 = "54135cd1daddd141ad630fc7ae874a6fbc4a1fd5208b043d67abc2240fec2ccf"
 EXPECTED_CANCEL_BUTTON_DOOR_SHA256 = "b0f907e7329130125dffcbb93565b2517ea66979cb874dc301cf376736d4cac9"
 EXPECTED_CANCEL_BUTTON_REJECTED_SHA256 = "d5c2d0be83d9799b77b9c7bc418a6460d30d3ccae599e42caee9c794c4ecb01d"
 EXPECTED_RESURRECT_BUTTON_OPEN_SHA256 = "48f45b038294ed8b2a88586a283ef1e49a4c1491af3cb0f933be53a8ed33c05c"
@@ -497,7 +500,9 @@ def main() -> int:
     # ReDMCSB CLIKMENU.C F0366 admits the same route with a recruited
     # champion. Original-STX Hatari RAM fixes both poses; the first frame
     # faces south at (8,15), and the right turn faces the C05 button door
-    # at (7,15). The button still needs a separate F0377 click comparison.
+    # at (7,15). ReDMCSB CLIKVIEW.C F0377:385 queues F0268's C10 door
+    # toggle after the leader clicks its switch. Hatari's aligned pointer,
+    # stable open-door frame and first step through also match completely.
     resurrect_west = front_mirror + \
         ",click:336:240,wait20,click:360:345,wait20,move:456:453,wait20" + \
         (imaginary + ",up,wait20")[len(cancel_route):]
@@ -505,7 +510,16 @@ def main() -> int:
             ("approach", resurrect_west, "8,15,2",
              EXPECTED_RESURRECT_WEST_APPROACH_SHA256),
             ("closed button door", resurrect_west + ",turn-right,wait20",
-             "8,15,3", EXPECTED_RESURRECT_WEST_BUTTON_CLOSED_SHA256)):
+             "8,15,3", EXPECTED_RESURRECT_WEST_BUTTON_CLOSED_SHA256),
+            ("button hover", resurrect_west +
+             ",turn-right,wait20,move:504:243,wait20", "8,15,3",
+             EXPECTED_RESURRECT_WEST_BUTTON_HOVER_SHA256),
+            ("open button door", resurrect_west +
+             ",turn-right,wait20,click:504:243,wait64", "8,15,3",
+             EXPECTED_RESURRECT_WEST_BUTTON_OPEN_SHA256),
+            ("through button door", resurrect_west +
+             ",turn-right,wait20,click:504:243,wait64,up,wait20", "7,15,3",
+             EXPECTED_RESURRECT_WEST_BUTTON_FORWARD_SHA256)):
         digest = hashlib.sha256(capture_rgb(
             executable, media, scratch, 0, script,
             "inactive", party)).hexdigest()
