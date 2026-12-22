@@ -248,3 +248,35 @@ reset overhead, not stable multi-frame temporal accumulation. GPU and temporal
 resolve remain separate opt-in flags. A prior same-pose west capture had exact
 HUD pixels and CPU/GPU viewport RGB mean absolute error 2.02; this timing run
 did not capture screenshots.
+
+### Stable temporal-history replay
+
+To measure accumulation rather than repeated resets, a second original-media
+run made one actual `click:610:270` turn from the Hall start to map 0,
+party (1,3), facing west, then held that pose for `--duration 12000`. The
+640 × 400 offscreen presentation used the same 448 × 272 Modern viewport.
+`FIRESTAFF_DM1_MODERN_3D=1` was set in both runs; only the second added
+`FIRESTAFF_DM1_MODERN_TAA=1`. Temporary, uncommitted instrumentation timed
+each complete Modern host presentation with `SDL_GetPerformanceCounter` and
+recorded camera-cut, history-valid, and jitter counters. It was removed from
+the shared checkout after the test. The timer includes scene setup/render,
+postprocessing, tone mapping, HUD composition, and the SDL present return;
+it excludes source outcome/draw time and physical display scanout.
+
+Both runs presented 22 Modern frames at the fixed pose. Frame 1 was a camera
+cut. TAA reused valid history on all following 21 frames (`cut=0`) and
+advanced the Halton jitter counter to 22. Fixed exposure and CPU rendering
+were used in both runs; GPU and eye adaptation remained off.
+
+| Mode | First frame (ms) | Warm median (ms) | Warm worst (ms) |
+| --- | ---: | ---: | ---: |
+| CPU preview, TAA off | 17.149 | 15.640 | 18.171 |
+| CPU preview, TAA on | 18.012 | 17.125 | 18.331 |
+
+Warm statistics cover frames 2–22. TAA added 1.485 ms to the warm median
+and its 17.125 ms median exceeded the 16.7 ms frame target on this host.
+The final TAA viewport differed from the fixed-view screenshot by RGB mean
+absolute error 0.342, while every pixel outside the viewport, including the
+HUD, matched. Both runs reported the same source turn outcome (`turned=1`,
+`moved=0`). TAA remains opt-in; this receipt verifies history reuse and
+input/HUD isolation, not a sustained 60 FPS guarantee.
