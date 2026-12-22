@@ -75,6 +75,7 @@ static int check_rgba_door_material(
 {
     uint8_t rgb8[256][3], *rgba;
     DM2_V1_GdatDoorOverlayM11Command corrupt;
+    DM2_V2_DoorMaterialSnapshot *snapshot = NULL;
     size_t pixel_count, byte_count;
     if (!command || !command->width || !command->height ||
         command->width > 1024u || command->height > 1024u) return 0;
@@ -98,15 +99,30 @@ static int check_rgba_door_material(
             rgba[i * 4u + 3u] !=
                 (raw == (uint8_t)command->color_key ? 0u : 255u)) goto fail;
     }
+    snapshot = dm2_v2_door_material_snapshot_create(command, rgb8);
+    if (!snapshot || snapshot->rgba_size != byte_count ||
+        snapshot->source_x != command->source_x ||
+        snapshot->source_y != command->source_y ||
+        snapshot->source_width != command->source_width ||
+        snapshot->source_height != command->source_height ||
+        snapshot->rect_x != command->rect_x ||
+        snapshot->rect_y != command->rect_y ||
+        snapshot->rect_width != command->rect_width ||
+        snapshot->rect_height != command->rect_height ||
+        snapshot->geometry_hash != command->geometry_hash ||
+        snapshot->material_receipt_hash != command->material_receipt_hash ||
+        memcmp(snapshot->rgba, rgba, byte_count) != 0) goto fail;
     corrupt = *command;
     corrupt.decoded_hash ^= 1u;
     if (dm2_v2_door_material_expand_rgba(&corrupt, rgb8, rgba,
             byte_count, (size_t)command->width * 4u) ||
         dm2_v2_door_material_expand_rgba(command, rgb8, rgba,
             byte_count - 1u, (size_t)command->width * 4u)) goto fail;
+    dm2_v2_door_material_snapshot_free(snapshot);
     free(rgba);
     return 1;
 fail:
+    dm2_v2_door_material_snapshot_free(snapshot);
     free(rgba);
     return 0;
 }

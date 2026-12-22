@@ -14,4 +14,26 @@ int dm2_v2_door_material_expand_rgba(
     const uint8_t rgb8[256][3], uint8_t *rgba,
     size_t rgba_size, size_t row_stride);
 
+/* A bounded copy of one admitted V1 material. It owns the expanded pixels
+ * and contains no pointer into the V1 runtime's short-lived command plan.
+ * This is not a live-frame or visible-door receipt on its own. */
+typedef struct DM2_V2_DoorMaterialSnapshot {
+    uint8_t *rgba;
+    size_t rgba_size;
+    uint16_t width, height;
+    uint16_t source_x, source_y, source_width, source_height;
+    int16_t rect_x, rect_y;
+    uint16_t rect_width, rect_height;
+    uint8_t kind, field;
+    int gdat_index;
+    uint32_t decoded_hash, palette_hash, scene_rgb8_hash;
+    uint32_t material_receipt_hash, geometry_hash, selection_hash;
+} DM2_V2_DoorMaterialSnapshot;
+
+DM2_V2_DoorMaterialSnapshot *dm2_v2_door_material_snapshot_create(
+    const DM2_V1_GdatDoorOverlayM11Command *command,
+    const uint8_t rgb8[256][3]);
+void dm2_v2_door_material_snapshot_free(
+    DM2_V2_DoorMaterialSnapshot *snapshot);
+
 #endif

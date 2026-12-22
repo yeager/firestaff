@@ -5823,6 +5823,8 @@ load-time SDL GPU upload and synthetic offscreen byte readback pass locally;
 an original-media DOS `DOORS/0/dtImage/0` byte readback also passes. Bind the
 live V1 door command and active M11 palette before treating that image as a
 same-frame source material;
+the owned RGBA snapshot survives release of its source command pixels in the
+DOS offscreen test, but its frame identity still needs a live M11 receipt;
 add source-owned caching and avoid a fence wait during active frames;
 match the source crop, placement and intermediate-state split/vertical motion
 to SKProject before using it in a playable viewport.

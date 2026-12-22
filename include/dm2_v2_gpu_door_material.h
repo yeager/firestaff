@@ -13,4 +13,10 @@ SDL_GPUTexture *dm2_v2_gpu_door_material_upload(
     const DM2_V1_GdatDoorOverlayM11Command *command,
     const uint8_t rgb8[256][3]);
 
+/* Upload an owned material after the source command has been freed. This is
+ * the lifetime-safe intake for a later frame-owned V2 scene bridge. */
+SDL_GPUTexture *dm2_v2_gpu_door_material_upload_snapshot(
+    SDL_GPUDevice *device,
+    const DM2_V2_DoorMaterialSnapshot *snapshot);
+
 #endif

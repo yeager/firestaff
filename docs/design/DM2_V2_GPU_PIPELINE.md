@@ -104,3 +104,8 @@ It constructs the command from mounted entries rather than a live frame.
 No sampled panel, same-frame
 palette capture or playable viewport is established. Field-zero
 fallback at distances 2 and 3 still needs source-frame validation.
+The material bridge now owns its expanded RGBA pixels and source crop after
+the V1 command is released. The original-media plan test checks the copied
+receipt fields, and the offscreen upload test frees its decoded source image
+before transfer. A live frame identity and active M11 palette must be captured
+in the render transaction before this can feed a playable scene.

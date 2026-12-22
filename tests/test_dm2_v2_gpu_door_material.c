@@ -26,8 +26,10 @@ int main(int argc, char **argv)
     size_t graphics_size = 0u, byte_count;
     DM2_V1_AssetLoader loader = {0};
     DM2_V1_GdatDoorOverlayM11Command command = {0};
+    DM2_V2_DoorMaterialSnapshot *snapshot = NULL;
     SDL_GPUDevice *device = NULL;
     SDL_GPUTexture *texture = NULL;
+    SDL_GPUTexture *wrapped_texture = NULL;
     SDL_GPUTransferBuffer *download = NULL;
     SDL_GPUCommandBuffer *commands = NULL;
     SDL_GPUCopyPass *pass = NULL;
@@ -111,7 +113,28 @@ int main(int argc, char **argv)
         }
     if (!dm2_v2_door_material_expand_rgba(&command, rgb8, expected,
             byte_count, (size_t)command.width * 4u)) goto done;
-    texture = dm2_v2_gpu_door_material_upload(device, &command, rgb8);
+    wrapped_texture = dm2_v2_gpu_door_material_upload(device, &command, rgb8);
+    if (!wrapped_texture) goto done;
+    SDL_ReleaseGPUTexture(device, wrapped_texture);
+    wrapped_texture = NULL;
+    snapshot = dm2_v2_door_material_snapshot_create(&command, rgb8);
+    if (!snapshot || snapshot->rgba_size != byte_count ||
+        snapshot->width != command.width ||
+        snapshot->height != command.height ||
+        snapshot->source_width != command.source_width ||
+        snapshot->source_height != command.source_height ||
+        memcmp(snapshot->rgba, expected, byte_count) != 0) goto done;
+    /* V1 may release the command's decoded image on the next render.
+     * The GPU transfer must consume only this owned copy. */
+    if (real_mode) {
+        dm2_v1_asset_free_pixels(owned_pixels);
+        owned_pixels = NULL;
+    } else {
+        memset(pixels, 0, sizeof(pixels));
+    }
+    texture = dm2_v2_gpu_door_material_upload_snapshot(device, snapshot);
+    dm2_v2_door_material_snapshot_free(snapshot);
+    snapshot = NULL;
     if (!texture) {
         fprintf(stderr, "FAIL: GPU upload: %s\n", SDL_GetError());
         goto done;
@@ -152,7 +175,9 @@ done:
     if (fence) SDL_ReleaseGPUFence(device, fence);
     if (download) SDL_ReleaseGPUTransferBuffer(device, download);
     if (texture) SDL_ReleaseGPUTexture(device, texture);
+    if (wrapped_texture) SDL_ReleaseGPUTexture(device, wrapped_texture);
     if (device) SDL_DestroyGPUDevice(device);
+    dm2_v2_door_material_snapshot_free(snapshot);
     if (owned_pixels) dm2_v1_asset_free_pixels(owned_pixels);
     if (loader_ready) dm2_v1_asset_loader_free(&loader);
     free(graphics);

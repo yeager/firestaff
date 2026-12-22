@@ -1,5 +1,6 @@
 #include "dm2_v2_door_material_rgba.h"
 #include <stdint.h>
+#include <stdlib.h>
 
 static uint32_t hash_bytes(const uint8_t *bytes, size_t count)
 {
@@ -48,4 +49,52 @@ int dm2_v2_door_material_expand_rgba(
         }
     }
     return 1;
+}
+
+DM2_V2_DoorMaterialSnapshot *dm2_v2_door_material_snapshot_create(
+    const DM2_V1_GdatDoorOverlayM11Command *command,
+    const uint8_t rgb8[256][3])
+{
+    DM2_V2_DoorMaterialSnapshot *snapshot;
+    size_t byte_count;
+    if (!command || !rgb8 || !command->width || !command->height ||
+        command->width > 1024u || command->height > 1024u) return NULL;
+    byte_count = (size_t)command->width * command->height * 4u;
+    snapshot = calloc(1u, sizeof(*snapshot));
+    if (!snapshot) return NULL;
+    snapshot->rgba = malloc(byte_count);
+    if (!snapshot->rgba || !dm2_v2_door_material_expand_rgba(command, rgb8,
+            snapshot->rgba, byte_count, (size_t)command->width * 4u)) {
+        dm2_v2_door_material_snapshot_free(snapshot);
+        return NULL;
+    }
+    snapshot->rgba_size = byte_count;
+    snapshot->width = command->width;
+    snapshot->height = command->height;
+    snapshot->source_x = command->source_x;
+    snapshot->source_y = command->source_y;
+    snapshot->source_width = command->source_width;
+    snapshot->source_height = command->source_height;
+    snapshot->rect_x = command->rect_x;
+    snapshot->rect_y = command->rect_y;
+    snapshot->rect_width = command->rect_width;
+    snapshot->rect_height = command->rect_height;
+    snapshot->kind = command->kind;
+    snapshot->field = command->field;
+    snapshot->gdat_index = command->gdat_index;
+    snapshot->decoded_hash = command->decoded_hash;
+    snapshot->palette_hash = command->palette_hash;
+    snapshot->scene_rgb8_hash = hash_bytes((const uint8_t *)rgb8, 256u * 3u);
+    snapshot->material_receipt_hash = command->material_receipt_hash;
+    snapshot->geometry_hash = command->geometry_hash;
+    snapshot->selection_hash = command->selection_hash;
+    return snapshot;
+}
+
+void dm2_v2_door_material_snapshot_free(
+    DM2_V2_DoorMaterialSnapshot *snapshot)
+{
+    if (!snapshot) return;
+    free(snapshot->rgba);
+    free(snapshot);
 }

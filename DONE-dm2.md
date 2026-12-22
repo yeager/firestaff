@@ -3946,3 +3946,14 @@ downloaded RGBA byte with the CPU expansion. This proves authentic source
 image byte transfer on the local Vulkan backend. The test constructs the
 command from those entries; it does not use a same-frame V1 door plan or
 verify the final panel placement and shading.
+
+## DM2 V2 door material lifetime
+
+The V2 material intake can now make a bounded, owned RGBA snapshot of a V1
+door command. It retains the source crop, destination rectangle and receipt
+hashes without borrowing decoded pixels from the V1 runtime. The DOS GDAT
+door-plan test checks those fields and the entire copy against a source
+command. The offscreen DOS GPU test releases its decoded source image before
+uploading the snapshot and still matches every downloaded byte. This proves
+the material copy survives source release; the live M11 frame and active
+palette have not yet been joined to it.
