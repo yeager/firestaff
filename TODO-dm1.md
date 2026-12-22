@@ -7685,8 +7685,11 @@ and Gem owners. A later focused normal-resource replay activates the
 second plate `(18,4)` with distinct item `0x1827`, avoids its native
 fireball by strafing north, and reaches `(17,3,E)` at tick34613,
 HP20/19/13, with both plate items, chest and Gem uniquely owned.
-Activate the remaining four plates and cross their fireball field while
-preserving those objects. The earlier
+The third plate `(19,3)` is also verified with distinct original item
+`0x1810`; an immediate south strafe avoids its native fireball and leaves
+the party at `(18,4,E)`, tick34628, HP20/19/13, with all five source
+objects uniquely owned. Activate the remaining three plates and cross
+their fireball field while preserving those objects. The earlier
 map9 reciprocal-return branch below remains a separate verified route.
 
 A separate continuous normal-resource original-media replay reaches map9

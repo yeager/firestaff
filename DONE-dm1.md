@@ -10464,3 +10464,15 @@ north strafe escapes the lower firing row. The second native fireball
 launches by tick34613 with the party at `(17,3,E)`, HP20/19/13. Both
 plate items, the chest and Green Gem each retain one owner. Four plates
 and the field exit remain open.
+
+## Normal PC34 third six-plate activation (2026-12-21)
+
+A focused continuous original-media replay adds
+`FIRESTAFF_TEST_DM1_NORMAL_MAP8_THIRD_PLATE_ONLY=1` to the verified
+first- and second-plate flags and exits 0. After both native firing rows
+become quiet, public movement reaches the first occupied plate.
+Rendered inventory and floor input drops distinct original carried item
+`0x1810` onto sensor262 at `(19,3)`; an immediate south strafe avoids the
+upper-row fireball. The party reaches `(18,4,E)` at tick34628,
+HP20/19/13, and all three plate items, chest and Green Gem retain one
+owner each. Three plates and the field exit remain open.
