@@ -40,7 +40,9 @@ test passed on trv2. Full live frame comparison remains open.
 
 DM2 FM Towns sleeping-squad overlay: source geometry and palette were
 checked against original GDAT, and the focused raster test passed on trv2.
-The new live M11 original-media frame comparison still needs to run.
+The live M11 New Game test now passes against the local original FM Towns
+archive: it checks masked and preserved pixels across sleep and wake draws.
+An aligned original-executable frame comparison remains open.
 
 DM2 Mega CD native stairs: the source-bounded Japanese map block contains
 four stairs, all in graphics set 3. Original GRAPHICS.DAT lacks several

@@ -1,3 +1,11 @@
+## FM Towns sleeping-squad live frame verification
+
+The FM Towns M11 New Game original-media test passes its live sleep/wake
+overlay check with the local retail archive. It verifies source-mask pixels,
+preserved pixels and an admitted runtime frame. The first unconfigured run
+skipped; the configured original-media run passed. This does not establish
+an aligned original-executable frame match.
+
 ## Macintosh inventory and held-chest icons
 
 The inventory and held-chest paths now use the shared source icon blitter
