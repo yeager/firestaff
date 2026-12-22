@@ -5798,7 +5798,8 @@ int main(void)
         int fourthPlate = getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_FOURTH_PLATE_ONLY") != NULL;
         int fifthPlate = getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_FIFTH_PLATE_ONLY") != NULL;
         int sixthPlate = getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_SIXTH_PLATE_ONLY") != NULL;
-        int nwCross = getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_NW_CROSS_ONLY") != NULL;
+        int nwCross = getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_NW_CROSS_ONLY") != NULL ||
+            getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_NW_WEST_ONLY") != NULL;
         int nwThrow = getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_NW_THROW_ONLY") != NULL || nwCross;
         int nwFireball = getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_NW_FIREBALL_ONLY") != NULL || nwThrow;
         int fieldExit = getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_FIELD_EXIT_ONLY") != NULL || nwFireball;
@@ -6444,8 +6445,11 @@ int main(void)
                 dm1cavern_owners(&state, 0x2848u));
         }
         int verified = normal && strcmp(normal, "1") == 0 &&
-            (directPlate ? ((nwCross ? pose(&state, 8, 8, 0, 3) &&
-                                      state.world.things->groups[75].health[0] == 172 :
+            (directPlate ? ((nwCross ? ((getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_NW_WEST_ONLY") ?
+                                      (pose(&state, 8, 6, 0, 3) && state.world.gameTick == 34813 &&
+                                       state.world.party.champions[0].hp.current == 13) :
+                                      pose(&state, 8, 8, 0, 3)) &&
+                                      state.world.things->groups[75].health[0] == 172) :
                              nwThrow ? pose(&state, 8, 9, 0, 3) &&
                                       state.world.things->groups[75].health[0] == 172 :
                              nwFireball ? pose(&state, 8, 9, 0, 3) &&

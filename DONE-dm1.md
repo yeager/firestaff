@@ -10644,3 +10644,7 @@ each projected step remains at least two tiles from the group. CHANI,
 IAIDO and WUUF remain alive at HP15/19/13. Group75 retains 172 HP;
 throwing star, chest and Green Gem each retain one owner. The sensor
 approach beyond this waypoint is not yet verified in the normal route.
+
+## Normal PC34 northwest westward continuation (2026-12-22)
+
+A focused continuous original-media replay adds `FIRESTAFF_TEST_DM1_NORMAL_MAP8_NW_WEST_ONLY=1` to the verified Door98, plate and northwest crossing flags. Two further public forward inputs reach map8 `(6,0,W)` at tick34813, HP13/19/13, while group75 remains at `(7,1)` with 172 HP. The first step reaches `(7,0)` at tick34810 and HP14/19/13. The original throwing star, chest and Green Gem remain uniquely owned. The focused run exits 0.
