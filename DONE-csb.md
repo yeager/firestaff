@@ -6621,4 +6621,7 @@ its synthetic placement, longer typing, confirmation and later frames remain ope
 An original Hatari `A` keypress and a native C027 on-screen `A` click now
 match at every RGB pixel outside their two distinct mouse-pointer regions.
 This verifies the first name glyph, following cursor cell and unchanged
-form surface. Longer names, Backspace and OK remain open.
+form surface. Hatari `AT` and then Backspace also match the native C027
+on-screen controls outside their synthetic pointer regions. These checks
+cover a second glyph, cursor advance and erasure; title edits and OK
+remain open.

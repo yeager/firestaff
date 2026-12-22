@@ -34,6 +34,8 @@ EXPECTED_CANDIDATE_FULL_SHA256 = "d59472e49205e5c4aebe365a4971bc86fe8c853d0d8c99
 EXPECTED_RESURRECT_SHA256 = "e4d7a453bcf8c8ba2861cb3ba79199e1f2a4ca7322c07be50bf0d5acdda930a4"
 EXPECTED_REINCARNATE_RENAME_MASKED_SHA256 = "f846d94ef123deda012f085b3ee3fa0bfd1eee2d96795f4e35b94b218b0551fa"
 EXPECTED_RENAME_A_MASKED_SHA256 = "a31ec15253a7803fc8c88b00f89d52efa1c00d42402796587d6155cfd5a8c614"
+EXPECTED_RENAME_AT_MASKED_SHA256 = "0a95e44a0adb6f4bf82ca9d236c4845b597e42048699ea2c2f471213247f0c67"
+EXPECTED_RENAME_BACKSPACE_MASKED_SHA256 = "b9526cd82a448439ad68106dd91936e6fefcd13a1a75287bd4810771859ebcff"
 
 
 def region_sha256(rgb: bytes, left: int, top: int, right: int, bottom: int) -> str:
@@ -254,6 +256,26 @@ def main() -> int:
         raise AssertionError(
             f"Atari rename A RGB hash outside pointers {digest} != Hatari "
             f"{EXPECTED_RENAME_A_MASKED_SHA256}")
+    # F0281 advances the name cursor for T, then Backspace erases it.
+    # Original Hatari used ST scancodes 20 and 14; the native surface
+    # exercises the corresponding on-screen C027 controls.
+    rename_at_script = front_mirror + \
+        ",click:336:240,wait20,click:570:345,wait100,click:321:348,wait20,click:570:390,wait20"
+    rename_at = capture_rgb(executable, media, scratch, 0,
+                            rename_at_script, "inactive")
+    digest = masked_pointer_sha256(rename_at, (184, 107, 206, 149))
+    if digest != EXPECTED_RENAME_AT_MASKED_SHA256:
+        raise AssertionError(
+            f"Atari rename AT RGB hash outside pointers {digest} != Hatari "
+            f"{EXPECTED_RENAME_AT_MASKED_SHA256}")
+    erased = capture_rgb(executable, media, scratch, 0,
+                         rename_at_script + ",click:390:450,wait20", "inactive")
+    digest = masked_pointer_sha256(erased, (184, 107, 206, 149),
+                                   (125, 145, 145, 169))
+    if digest != EXPECTED_RENAME_BACKSPACE_MASKED_SHA256:
+        raise AssertionError(
+            f"Atari rename Backspace RGB hash outside pointers {digest} != Hatari "
+            f"{EXPECTED_RENAME_BACKSPACE_MASKED_SHA256}")
     print("Atari Entrance and Mirror choice frames match Hatari")
     return 0
 
