@@ -3548,9 +3548,10 @@ checks outside the bar tips without hardcoding a captured emulator bar length.
 ## V2.2 Modern 3D renderer
 
 V2.2 Modern is the requested CSB 3D mode. The bounded indexed-palette to
-linear-albedo material conversion is implemented but is not connected to a
-scene renderer. Build source-derived wall, floor, ceiling, door, object and
-creature meshes and original-media textures; supply verified normal and
+linear-albedo material conversion and PC/I34 view-square coordinate mapping
+are implemented but are not connected to a scene renderer. Build
+source-derived wall, floor, ceiling, door, object and creature meshes and
+original-media textures; supply verified normal and
 roughness maps. Integrate GPU lighting, HDR environment lighting, contact
 shadows, atmospheric depth, reflections, tone mapping, bloom, temporal AA and
 velocity-based motion blur across the scene. Measure frame time and memory on

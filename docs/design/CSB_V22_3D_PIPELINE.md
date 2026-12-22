@@ -20,6 +20,12 @@ normal, roughness 1 and metallic 0 are conservative defaults. They do not
 represent authored normal or roughness maps. Material maps need a documented
 derivation or an original-media source before they can be enabled.
 
+`csb_v22_scene_cell_from_pc34_view_square` maps the PC/I34 view-square IDs
+in ReDMCSB `DEFS.H` MEDIA720 to depth and lateral offsets, including D2L2,
+D2R2, D3L2 and D3R2. It establishes local coordinates only. The runtime
+must still join these coordinates to actual dungeon cell state before it
+creates geometry.
+
 ## Required render path
 
 1. Construct camera and meshes for every visible wall, floor, ceiling, door,

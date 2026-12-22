@@ -7359,3 +7359,11 @@ The original-STX Atari Entrance and Mirror choice regression passed against
 Hatari using the existing native executable. That protects the existing
 Original path at its tested checkpoints; it does not exercise this new,
 currently disconnected material conversion with original-media pixels.
+
+## V2.2 PC/I34 view-square coordinates
+
+ReDMCSB `DEFS.H` MEDIA720 defines the 19 PC/I34 view-square identifiers from
+D0C through D4R, including the double-lateral D2 and D3 squares. A bounded
+lookup now returns their depth and lateral coordinates. The focused C test
+passes for all 19 IDs and five boundary checks. This is a source
+coordinate boundary, not a rendered mesh or original-media visual check.
