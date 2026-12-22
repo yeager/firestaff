@@ -32913,7 +32913,7 @@ static int dm2_runtime_attack_creature_at(
     {
         int source_attack_completed = dm2_v1_combat_attack_creature_source(
             &request, &rt->record_pools, dungeon, &rt->caii, &rt->timer_queue,
-            /* SKWINDOS/dm2byf.cpp:5343 and 6315-6357 pass the DB4 cell
+            /* SKWINDOS/dm2byf.cpp:5337 and 6315-6357 pass the DB4 cell
              * to ATTACK_CREATURE's x/y allocation and think producer.
              * The party cell is only the vector target for its reaction. */
             &rt->session_rng, map, (unsigned long)rt->tick_count,
