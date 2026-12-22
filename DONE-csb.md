@@ -7767,3 +7767,14 @@ changing output or quad count; the empty entrance and door scenes still
 render. This is an admission guard, not creature rendering. Short timing
 reruns after the guard varied from 0.752 to 1.338 ms p50 on the same local
 renderer, so the diagnostic timing does not establish a stable budget.
+
+## V2.2 original F31 mummy front material
+
+ReDMCSB `DEFS.H` MEDIA720 M618 and `DUNVIEW.C` G0219 identify original F31
+item 613 as the mummy front, with palette index 4 transparent. A bounded
+builder decodes its indexed image to active-palette sRGB8/alpha entirely in
+memory. English and Japanese source-media tests find the same 49x81 raster,
+1,880 opaque pixels, at least three opaque shades and byte-identical RGBA.
+An invalid RGB6 palette value is rejected without changing output. The
+original image was inspected locally. This verifies material identity and
+silhouette, not group placement, 3D geometry or live GPU delivery.

@@ -3621,3 +3621,6 @@ projectile/explosion classes before enabling V2.2 gameplay.
 The viewport currently rejects any scene with unresolved Thing candidates.
 Remove this gate only as each source actor class receives verified geometry,
 material and interaction coverage.
+The authentic F31 mummy front image is decoded with the source transparency
+key. Add source cell/count/direction placement, a 3D silhouette and GPU
+delivery before admitting the map 1 group; then cover side/back/attack frames.

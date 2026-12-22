@@ -260,6 +260,14 @@ touching its output buffer or quad count. English and Japanese original-media
 probes confirm this on the map 1 mummy pose, while the empty entrance and door
 poses still render. This is a temporary admission boundary; the 3D mode must
 render all source actors before release.
+The first actor material is now decoded separately from the wall atlas:
+ReDMCSB `DEFS.H` MEDIA720 sets first creature graphic 584, and `DUNVIEW.C`
+G0219 assigns mummy front offset 29 and transparent color 4. Thus original
+F31 item 613 provides a 49x81 mummy image. A bounded sRGB8/alpha builder
+uses the active RGB6 palette without writing media to disk. English and
+Japanese original files produce byte-identical material pixels with 1,880
+opaque and 2,089 transparent pixels. Invalid palette input leaves output
+unchanged. This material is not yet a mesh or GPU actor draw.
 The original-media viewport probe can also run `--bench`, which warms twenty
 frames and times 120 steady closed-door frames including source-scene build,
 GL draw and synchronous 640x400 RGBA readback. On the local Mesa radeonsi
