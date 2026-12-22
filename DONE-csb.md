@@ -6737,3 +6737,15 @@ are `2d18c161bb6b3d4f831ab078173b8516762153acd1b8d58283b671f9de20742c`,
 and `bdb88b4f89ed30d27fabfe952087dfb14aedca150137fa803d56a1caff2ff137`.
 The original-media regression checks all three. Later dungeon movement
 without a champion remains open.
+ReDMCSB `CLIKMENU.C` F0366 permits the empty party to keep moving after
+C162. In a stable Hatari session, four further forward steps after the
+first Cancel corridor step and a right turn at the corridor end matched
+native original-STX frames at all 64,000 RGB pixels each. The raw RGB
+SHA-256 values were
+`0cc253c675ccccc1d8c5083a81a2b1aca44271db6082d45db2408ae92bc8b2c6`,
+`c46fdc051cee9ee816aadd5d5a19342a5af0ebc5dc87837e8efaea54405dfd12`,
+`ae6b164c4286ce9132a36baf6dadbdbbf4eece054e1fd2ddd58588ee82c99d7c`,
+`eef5c475def444c0b08edbdbfca4e6c3f85567c8c4ade032b3610d9bac903608`
+and `37611bfbc254b4cb725a6a18be9ce7f1427bec66d6ba6b3c48d385e168717fe6`.
+The original-media regression retains the final right-turn frame. Other
+branches and interactions remain open.

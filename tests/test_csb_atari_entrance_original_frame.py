@@ -38,6 +38,7 @@ EXPECTED_RESURRECT_CORRIDOR_STEP_5_SHA256 = "5988e0716f6945e2a53ed86a4230c82d2a2
 EXPECTED_CANDIDATE_CANCEL_SHA256 = "2d18c161bb6b3d4f831ab078173b8516762153acd1b8d58283b671f9de20742c"
 EXPECTED_CANCEL_RIGHT_TURN_SHA256 = "be590d23d629b5e8b0f26f93e7a9d866faa2f0c57c5be41eae681f9fe02846a2"
 EXPECTED_CANCEL_CORRIDOR_SHA256 = "bdb88b4f89ed30d27fabfe952087dfb14aedca150137fa803d56a1caff2ff137"
+EXPECTED_CANCEL_CORRIDOR_END_TURN_SHA256 = "37611bfbc254b4cb725a6a18be9ce7f1427bec66d6ba6b3c48d385e168717fe6"
 EXPECTED_REINCARNATE_RENAME_FULL_SHA256 = "0415a4956cc01ffb305665a142c88f83c2ea3bb6b6142151ecf7ab07008adee4"
 EXPECTED_RENAME_A_FULL_SHA256 = "7683c5983328e901cddab588dac0b713a7b1de4007e6b096506773faccdeed23"
 EXPECTED_RENAME_SEVEN_A_FULL_SHA256 = "539163e53abcd0c4aa0b197926b493f11aec993afaefc7920a1a7b4c678f6b14"
@@ -264,6 +265,17 @@ def main() -> int:
         if digest != expected:
             raise AssertionError(
                 f"Atari Cancel {label} full RGB hash {digest} != Hatari {expected}")
+    # CLIKMENU.C F0366 permits movement with no champion. The four further
+    # corridor steps and the right turn at its end matched Hatari; retain
+    # the final different wall pose as the regression checkpoint.
+    end_turn = capture_rgb(executable, media, scratch, 0,
+                           cancel_route + ",up,wait20,turn-right,wait20" +
+                           ",up,wait20" * 5 + ",turn-right,wait20", "inactive")
+    digest = hashlib.sha256(end_turn).hexdigest()
+    if digest != EXPECTED_CANCEL_CORRIDOR_END_TURN_SHA256:
+        raise AssertionError(
+            f"Atari Cancel corridor end turn full RGB hash {digest} != Hatari "
+            f"{EXPECTED_CANCEL_CORRIDOR_END_TURN_SHA256}")
     # F0282 C162 resets the candidate ordinal, so clicking the mirror again
     # must restore the same C040 panel and disabled HUD, with no stale party.
     reopened = capture_rgb(executable, media, scratch, 0,

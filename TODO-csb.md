@@ -3368,8 +3368,9 @@ frames and pointer motion before claiming complete interaction parity.
 The first Resurrect result, blocked forward command, right turn and five
 corridor steps now match stable Hatari frames at all 64,000 RGB pixels.
 The first Cancel result, reopened mirror candidate, blocked forward command,
-right turn and first corridor step match stable Hatari frames at all 64,000
-RGB pixels. Compare later dungeon routes and mouse hotspots after other
+right turn, five corridor steps and the corridor-end right turn match stable
+Hatari frames at all 64,000 RGB pixels. Compare other dungeon routes and
+mouse hotspots after other
 actions before claiming complete parity.
 ## Atari Reincarnate form follow-up
 
@@ -3379,8 +3380,8 @@ The seven-character name boundary, first title character, 19-character
 title limit and rejected 20th title character now match Hatari at every
 RGB pixel. Compare other name lengths and title edits against original
 Hatari behavior. Cancel's first result now has a full-frame regression
-with a matched pointer pose. Mirror reuse and first post-Cancel movement now
-match; later dungeon movement remains open.
+with a matched pointer pose. Mirror reuse and five post-Cancel corridor
+steps plus the end turn now match; other dungeon routes remain open.
 The boot-probe `key:return` token now moves this form to the title field
 and matches the C027 on-screen control and Hatari outside pointer positions.
 The live SDL rename route is source-backed; compare it with a physical
