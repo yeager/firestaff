@@ -244,6 +244,17 @@ change updates and restores the frame, and an invalid palette leaves the
 output and quad count unchanged. It still needs an M11-owned GL context,
 presentation surface, live palette trigger and lifecycle integration;
 objects and creatures remain unmeshed.
+`csb_v22_scene_things_collect_pc34` now walks the source F0162/F0159 Thing
+chains for the nineteen sampled squares without changing the dungeon. It
+records handle, type, cell, map coordinate and GROUP.Type as bounded 3D-scene
+candidates. ReDMCSB `DUNVIEW.C` F0115:4547-4579 performs the object/creature
+draw traversal; its cell order, occlusion and image selection remain to be
+ported. Both original F31 editions have no drawable Things in the tested
+entrance view, but at map 1 pose (0,9) facing east the collector finds the
+same C04 mummy group handle 0x1003 at (1,10). An injected cycle in the
+in-memory copy of that original record is rejected without changing the
+output. The original source raster for this group is still not in the 3D
+atlas, so the viewport must not claim creature-complete play.
 The original-media viewport probe can also run `--bench`, which warms twenty
 frames and times 120 steady closed-door frames including source-scene build,
 GL draw and synchronous 640x400 RGBA readback. On the local Mesa radeonsi

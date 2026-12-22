@@ -7746,3 +7746,14 @@ Raphael/Mendocino runs measured English p50/p95 0.882/1.057 ms and Japanese
 0.873/0.898 ms. This establishes only the steady diagnostic cost of that
 scene on this renderer, not complete-game frame time, M11 composition or a
 performance budget for missing geometry and effects.
+
+## V2.2 source Thing-chain scene candidates
+
+A bounded, read-only collector now follows ReDMCSB `DUNVIEW.C` F0115's
+square Thing traversal through the original F0162/F0159 accessors, retaining
+handle, cell, type, location and GROUP.Type for the nineteen sampled scene
+squares. English and Japanese F31 original-media tests find zero candidates
+in the entrance view and the same mummy group handle 0x1003 at map 1 (1,10)
+from pose (0,9) facing east. An in-memory cycle injected into the authentic
+group record is rejected atomically. This proves source-chain admission, not
+F0115 draw order, occlusion, creature graphics or visible 3D actors.

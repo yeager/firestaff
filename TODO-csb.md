@@ -3614,3 +3614,7 @@ admitting it as the V2.2 renderer.
 The optional offscreen benchmark covers one static original F31 door view
 with synchronous readback. Measure moving scenes, palette updates, complete
 geometry/effects and M11 composition before assigning a real-time budget.
+The new source Thing collector finds a real C04 mummy group in F31 map 1.
+Resolve its F0115 cells, aspect and native GRAPHICS.DAT image, then render
+and compare the group in an authenticated view; extend to all group/object/
+projectile/explosion classes before enabling V2.2 gameplay.

@@ -1,0 +1,74 @@
+#include "csb_v1_dungeon_loader_pc34_compat.h"
+#include "csb_v22_scene_snapshot.h"
+#include "csb_v22_scene_things_pc34.h"
+
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+
+int asset_read_virtual_path_alloc(const char *path, uint8_t **bytes,
+                                  size_t *size)
+{
+    (void)path; (void)bytes; (void)size;
+    return 0;
+}
+
+static int square(void *context, int level, int x, int y)
+{
+    return csb_v1_dungeon_f0151_get_square_pc34(
+        (const CSB_V1_DungeonData *)context, level, x, y);
+}
+
+static int check_edition(const char *path)
+{
+    CSB_V1_DungeonData dungeon = {0};
+    CSB_V22_SceneSnapshot snapshot;
+    CSB_V22_SceneThings things, before;
+    uint8_t *record;
+    uint8_t saved_next[2];
+    int ok = 0;
+    if (csb_v1_dungeon_load_from_file(&dungeon, path) != 0 ||
+        !csb_v22_scene_snapshot_build(square, &dungeon, 0, 9, 0, 2,
+                                       &snapshot) ||
+        !csb_v22_scene_things_collect_pc34(&dungeon, &snapshot, &things) ||
+        things.count != 0 ||
+        !csb_v22_scene_snapshot_build(square, &dungeon, 1, 0, 9, 1,
+                                       &snapshot) ||
+        !csb_v22_scene_things_collect_pc34(&dungeon, &snapshot, &things) ||
+        things.count != 1 || things.items[0].handle != 0x1003u ||
+        things.items[0].type != 4 || things.items[0].creature_type != 10 ||
+        things.items[0].map_x != 1 || things.items[0].map_y != 10)
+        goto cleanup;
+    record = (uint8_t *)csb_v1_dungeon_get_thing_record(
+        &dungeon, 0x1003u, NULL, NULL, NULL);
+    if (!record) goto cleanup;
+    saved_next[0] = record[0];
+    saved_next[1] = record[1];
+    record[0] = 0x03;
+    record[1] = 0x10;
+    memset(&things, 0xa5, sizeof(things));
+    before = things;
+    if (csb_v22_scene_things_collect_pc34(&dungeon, &snapshot, &things) ||
+        memcmp(&things, &before, sizeof(things)) != 0) {
+        record[0] = saved_next[0];
+        record[1] = saved_next[1];
+        goto cleanup;
+    }
+    record[0] = saved_next[0];
+    record[1] = saved_next[1];
+    ok = 1;
+cleanup:
+    csb_v1_dungeon_free(&dungeon);
+    return ok;
+}
+
+int main(int argc, char **argv)
+{
+    if (argc != 3 || !check_edition(argv[1]) ||
+        !check_edition(argv[2])) {
+        fputs("FAIL: CSB V2.2 original source Thing collector\n", stderr);
+        return 1;
+    }
+    puts("CSB V2.2 original Things: entrance=0 mummy-candidate=1 cycle=reject (English/Japanese)");
+    return 0;
+}
