@@ -7815,3 +7815,14 @@ front, side, back or attack image using ReDMCSB `DUNGEON.C` G0243 GraphicInfo
 and Japanese original mummy records paired with synthetic active Directions
 and Aspects pass front/side/back/attack, mirror and missing-owner tests. This
 proves source rule translation, not a live attack frame or rendered 3D actor.
+
+## V2.2 source-silhouette mummy volume
+
+The original F31 mummy alpha image now generates a thin 3D volume with
+textured front/back faces and side quads along each silhouette boundary.
+The 0.9 world-unit height and 0.12 thickness are V2.2 modelling choices.
+English front/side/back/attack images produce 434/460/310/502 quads;
+Japanese produces 434/460/310/504 because its attack raster differs.
+Original-media tests verify positive face-normal winding for every quad and
+atomic rejection of short input. This proves bounded source-derived geometry,
+not actual GPU actor rendering, live placement or full anatomical modelling.

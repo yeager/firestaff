@@ -3635,3 +3635,7 @@ and animation state before projecting the image onto reviewed 3D geometry.
 The source-backed mummy aspect selector is tested with a synthetic active
 group. Verify it against a real moving/attacking mummy and wire the chosen
 edition-specific image into the 3D actor draw path.
+The original mummy aspects now form thin source-silhouette 3D volumes.
+Upload their texture and geometry into the V2.2 scene, position individual
+creatures from active Cells/Directions, and review depth/occlusion and
+animation against an authenticated moving group.

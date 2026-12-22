@@ -298,6 +298,16 @@ test pairs the authentic mummy group with synthetic active Directions and
 Aspects, checking front/side/back/attack selection, side mirroring and
 rejection without an active owner. The image selection rule is source-backed;
 actual movement/attack frames and GPU creature placement remain unverified.
+`csb_v22_mummy_mesh_build` now gives each original aspect a shallow 3D
+silhouette: source-alpha textured front/back faces and outward-wound side
+quads along every opaque/transparent boundary. World height 0.9 and
+thickness 0.12 are explicit V2.2 modelling choices. English original front,
+side, back and attack images produce 434/460/310/502 quads; Japanese produces
+434/460/310/504. Original-media tests check all face normals against vertex
+winding and reject undersized input atomically. This creates a true bounded
+volume from original media, but it is still a thin relief rather than an
+anatomically modeled mummy; GPU drawing and source cell placement remain
+open.
 The original-media viewport probe can also run `--bench`, which warms twenty
 frames and times 120 steady closed-door frames including source-scene build,
 GL draw and synchronous 640x400 RGBA readback. On the local Mesa radeonsi

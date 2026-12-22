@@ -1,0 +1,101 @@
+#include "csb_v22_fmtowns_material.h"
+#include "csb_v22_fmtowns_mummy_material.h"
+#include "csb_v22_mummy_mesh.h"
+
+#include <math.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+static uint8_t *read_bounded(const char *path, size_t *size)
+{
+    FILE *file;
+    long length;
+    uint8_t *bytes;
+    if (!path || !size || !(file = fopen(path, "rb"))) return NULL;
+    if (fseek(file, 0, SEEK_END) != 0 ||
+        (length = ftell(file)) <= 0 || length > 16 * 1024 * 1024 ||
+        fseek(file, 0, SEEK_SET) != 0 ||
+        !(bytes = (uint8_t *)malloc((size_t)length))) {
+        fclose(file); return NULL;
+    }
+    if (fread(bytes, 1, (size_t)length, file) != (size_t)length) {
+        free(bytes); fclose(file); return NULL;
+    }
+    fclose(file);
+    *size = (size_t)length;
+    return bytes;
+}
+
+static int check_edition(const char *graphics_path, const char *executable_path,
+                         int counts[4])
+{
+    uint8_t *graphics = NULL, *executable = NULL;
+    uint8_t palette[256][3];
+    uint8_t rgba[CSB_V22_F31_MUMMY_MAX_RGBA_BYTES];
+    CSB_V22_MummyMesh *mesh = NULL;
+    size_t graphics_size = 0, executable_size = 0;
+    int aspect, width, height, quad, ok = 0;
+    graphics = read_bounded(graphics_path, &graphics_size);
+    executable = read_bounded(executable_path, &executable_size);
+    mesh = (CSB_V22_MummyMesh *)malloc(sizeof(*mesh));
+    if (!graphics || !executable || !mesh ||
+        !csb_v22_fmtowns_base_palette_rgb6(
+            executable, executable_size, 0, palette)) goto cleanup;
+    for (aspect = 0; aspect < 4; ++aspect) {
+        if (!csb_v22_fmtowns_mummy_aspect_build(
+                graphics, graphics_size, palette,
+                (CSB_V22_F31_MummyAspect)aspect, rgba, sizeof(rgba),
+                &width, &height) ||
+            !csb_v22_mummy_mesh_build(
+                rgba, (size_t)width * height * 4u, width, height, mesh) ||
+            mesh->quad_count < 10 ||
+            mesh->quad_count > CSB_V22_MUMMY_MESH_MAX_QUADS)
+            goto cleanup;
+        counts[aspect] = mesh->quad_count;
+        for (quad = 0; quad < mesh->quad_count; ++quad) {
+            const CSB_V22_MummyMeshQuad *q = &mesh->quads[quad];
+            float ax = q->vertices[1].x - q->vertices[0].x;
+            float ay = q->vertices[1].y - q->vertices[0].y;
+            float az = q->vertices[1].z - q->vertices[0].z;
+            float bx = q->vertices[2].x - q->vertices[0].x;
+            float by = q->vertices[2].y - q->vertices[0].y;
+            float bz = q->vertices[2].z - q->vertices[0].z;
+            float dot = (ay*bz-az*by)*q->normal[0] +
+                        (az*bx-ax*bz)*q->normal[1] +
+                        (ax*by-ay*bx)*q->normal[2];
+            if (!isfinite(dot) || dot <= 0.0f) goto cleanup;
+        }
+        memset(mesh, 0xa5, sizeof(*mesh));
+        {
+            CSB_V22_MummyMesh *saved =
+                (CSB_V22_MummyMesh *)malloc(sizeof(*mesh));
+            if (!saved) goto cleanup;
+            memcpy(saved, mesh, sizeof(*saved));
+            if (csb_v22_mummy_mesh_build(rgba, 1u, width, height, mesh) ||
+                memcmp(saved, mesh, sizeof(*saved)) != 0) {
+                free(saved); goto cleanup;
+            }
+            free(saved);
+        }
+    }
+    ok = 1;
+cleanup:
+    free(mesh); free(graphics); free(executable);
+    return ok;
+}
+
+int main(int argc, char **argv)
+{
+    int english[4], japanese[4];
+    if (argc != 5 || !check_edition(argv[1], argv[2], english) ||
+        !check_edition(argv[3], argv[4], japanese)) {
+        fputs("FAIL: CSB V2.2 original mummy silhouette mesh\n", stderr);
+        return 1;
+    }
+    printf("CSB V2.2 mummy mesh quads: EN=%d/%d/%d/%d JP=%d/%d/%d/%d\n",
+           english[0],english[1],english[2],english[3],
+           japanese[0],japanese[1],japanese[2],japanese[3]);
+    return 0;
+}
