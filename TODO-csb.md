@@ -3421,7 +3421,8 @@ both maps, so an ordinary floor capture cannot come from that campaign.
 The map-0 button door at (18,6) has ornament ordinal zero; its full-frame
 Hatari match checks the panel and switch only. Its empty-party button click
 is rejected by `CLIKVIEW.C:F0377` and now matches Hatari after a blocked
-forward input. Capture the opened button door after recruiting a champion.
+forward input. After Mirror Resurrect, the same button opens and the first
+forward step matches Hatari in the full original-STX frame.
 The original dungeon's ornament-ordinal-one doors are at map-0 (19,2)
 and (1,14). Reach one for a natural same-pose G0196 raster comparison,
 and keep the exceptional F0108 front-wall path separate.

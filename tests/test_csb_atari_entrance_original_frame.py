@@ -57,6 +57,8 @@ EXPECTED_CANCEL_EAST_WING_SOUTH_END_SHA256 = "0bec69affbe4180a693b930e5510bdbee5
 EXPECTED_CANCEL_SOUTH_WEST_END_SHA256 = "4333120cba0ef4821a896b4d82feb2e31e859a3107d5db1c6152811c3d1ddfdf"
 EXPECTED_CANCEL_BUTTON_DOOR_SHA256 = "b0f907e7329130125dffcbb93565b2517ea66979cb874dc301cf376736d4cac9"
 EXPECTED_CANCEL_BUTTON_REJECTED_SHA256 = "d5c2d0be83d9799b77b9c7bc418a6460d30d3ccae599e42caee9c794c4ecb01d"
+EXPECTED_RESURRECT_BUTTON_OPEN_SHA256 = "48f45b038294ed8b2a88586a283ef1e49a4c1491af3cb0f933be53a8ed33c05c"
+EXPECTED_RESURRECT_BUTTON_FORWARD_SHA256 = "44370ba59909ab8ea11199daa78ad7563334cd37c8b3b84ca0049bc4fbfab938"
 EXPECTED_RESURRECT_REST_SHA256 = "669ecaa37d64efbbb36d39f35f4bd17dfde5e95b18830108fa61e57bd57acb66"
 EXPECTED_RESURRECT_WAKE_SHA256 = "b1ba24271beb9b293baf24590e55e2d6548ed93bebfc2dd66e7dba08170283e6"
 EXPECTED_REINCARNATE_RENAME_FULL_SHA256 = "0415a4956cc01ffb305665a142c88f83c2ea3bb6b6142151ecf7ab07008adee4"
@@ -400,6 +402,25 @@ def main() -> int:
         raise AssertionError(
             f"Atari empty-party door-button rejection RGB hash {digest} "
             f"!= Hatari {EXPECTED_CANCEL_BUTTON_REJECTED_SHA256}")
+    # With a leader, F0377 admits C05 and schedules F0268's door toggle.
+    # Replay the same route after Mirror Resurrect. The stable open-door
+    # frame and first step through the source door both match Hatari with
+    # the pointer on its original button hotspot.
+    resurrect_door = front_mirror + \
+        ",click:336:240,wait20,click:360:345,wait20,move:453:456,wait20" + \
+        button_door[len(cancel_route):]
+    for label, script, party, expected in (
+            ("open", resurrect_door + ",click:504:243,wait64",
+             "17,6,1", EXPECTED_RESURRECT_BUTTON_OPEN_SHA256),
+            ("forward", resurrect_door + ",click:504:243,wait64,up,wait20",
+             "18,6,1", EXPECTED_RESURRECT_BUTTON_FORWARD_SHA256)):
+        digest = hashlib.sha256(capture_rgb(
+            executable, media, scratch, 0, script,
+            "inactive", party)).hexdigest()
+        if digest != expected:
+            raise AssertionError(
+                f"Atari Mirror Resurrect button door {label} RGB hash "
+                f"{digest} != Hatari {expected}")
     # CLIKMENU.C F0366 admits a right turn and three southbound empty-party
     # steps. The original STX frame at (14,10) includes the complete HUD.
     digest = hashlib.sha256(capture_rgb(

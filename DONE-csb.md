@@ -7167,4 +7167,12 @@ button click leaves the door shut, and a following forward input is
 blocked. With the pointer aligned at source (167,82), the native
 original-STX result matches the complete Hatari frame at all 64,000 RGB
 pixels. The focused route regression includes this rejected-click state;
-opening the button door still needs a recruited champion.
+the admitted button action is checked with a recruited champion below.
+
+After recruiting the first Mirror champion, the same original-STX route
+reaches (17,6) with a leader. `CLIKVIEW.C:F0377` admits C05 and schedules
+`F0268`'s door toggle. The stable open-door frame at (17,6) and first
+forward frame at (18,6) match Hatari at all 64,000 RGB pixels, including
+the aligned button pointer. The original-media Entrance/Mirror regression
+checks both complete frames and party coordinates. This authentic button
+door has ornament ordinal zero, so G0196 overlay parity remains open.
