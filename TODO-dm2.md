@@ -5401,8 +5401,9 @@ regression and same-pose visual comparison are in DONE-dm2.md. The local
 pcrecomp `skull-functions.json` catalog still has no confirmed semantic
 match for this routine. Compare aligned original indexed pixels and the
 other distance/material branches before claiming full dungeon parity.
-Graphics sets with a loadable category-8/type-7 light table still use their
-prior raw ornament palette; port `SKW_0b36_037e` before claiming that branch.
+The authenticated DOS GRAPHICSSET-5 category-8/type-7 branch now applies its
+raw7 table before scene-light remapping (DONE-dm2.md). Other editions and
+image formats still need source-pose comparisons.
 A fresh `--game dm2` auto-discovery launch chose
 the same local DOS English archive as an explicit `--platform pc --data-dir`
 launch, and their first four New Game RGB frames matched byte for byte.
