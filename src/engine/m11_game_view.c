@@ -59332,6 +59332,31 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
                 return M11_GAME_INPUT_REDRAW;
             }
         }
+        if (buttonMask & DM1_V1_MOUSE_MASK_LEFT_PC34) {
+            DM2_V1_DungeonInputOwner owner;
+            DM2_V1_DungeonInputReceipt route;
+            int event_hero, next_champion;
+            /* SKWINSPX/v4/skuievnt.cpp:900-920 closes CHARSHEET before
+             * entering sleep on event 0x91. The DOS inventory table maps
+             * its source rectangle to command 145; v5/uiinput.cpp:459-485
+             * rejects the transition while a recruit is pending. */
+            if (dm2_v1_dungeon_input_owner_init(
+                    &owner, profile->graphics_md5) &&
+                dm2_v1_dungeon_input_owner_route_pc_view(
+                    &owner, DM2_TOUCH_CLICK_VIEW_INVENTORY_PC34_COMPAT,
+                    (int16_t)x, (int16_t)y, buttonMask,
+                    NULL, NULL, &route) && route.accepted &&
+                route.event_index == 145u &&
+                dm2_v1_runtime_get_inventory_name_source_state(
+                    &event_hero, &next_champion) && next_champion == 0 &&
+                dm2_v1_runtime_select_status_champion(-1)) {
+                state->inventoryPanelActive = 0;
+                state->inventorySelectedSlot = -1;
+                dm2_v1_runtime_set_sleeping(1);
+                m11_sync_dm2_state_from_runtime(state);
+                return M11_GAME_INPUT_REDRAW;
+            }
+        }
         if ((buttonMask & DM1_V1_MOUSE_MASK_LEFT_PC34) != 0) {
             DM2_V1_DungeonInputOwner owner;
             DM2_V1_DungeonInputReceipt route;
@@ -59917,6 +59942,30 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
                           M11_VIEWPORT_W,
                           M11_VIEWPORT_H)) {
         if (state->sourceKind == M11_GAME_SOURCE_DM2_BOOT) {
+            const DM2_V1_BootProfile *sleep_profile =
+                (const DM2_V1_BootProfile *)state->dm2BootProfile;
+            if (sleep_profile &&
+                (sleep_profile->platform == DM2_PLATFORM_PC_EN ||
+                 sleep_profile->platform == DM2_PLATFORM_PC_FR) &&
+                dm2_v1_runtime_is_sleeping()) {
+                DM2_V1_DungeonInputOwner owner;
+                DM2_V1_DungeonInputReceipt route;
+                /* SKWINSPX/v4/skuievnt.cpp:918-923 dispatches event
+                 * 0x92 to RESUME_FROM_WAKE. The DOS sleep table exposes
+                 * it as command 146 over the dungeon viewport. */
+                if (dm2_v1_dungeon_input_owner_init(
+                        &owner, sleep_profile->graphics_md5) &&
+                    dm2_v1_dungeon_input_owner_route_pc_view(
+                        &owner, DM2_TOUCH_CLICK_VIEW_SLEEP_PC34_COMPAT,
+                        (int16_t)x, (int16_t)y, buttonMask,
+                        NULL, NULL, &route) && route.accepted &&
+                    route.event_index == 146u) {
+                    dm2_v1_runtime_set_sleeping(0);
+                    m11_sync_dm2_state_from_runtime(state);
+                    return M11_GAME_INPUT_REDRAW;
+                }
+                return M11_GAME_INPUT_IGNORED;
+            }
             if (dm2_v1_runtime_push_pull_active()) {
                 DM2_V1_BootProfile *profile =
                     (DM2_V1_BootProfile *)state->dm2BootProfile;

@@ -84,6 +84,18 @@ The current linked DOS M11 New Game original-media test passes its five
 normal-option pixel checks. Recruit-pending suppression, pressed-state
 transitions and an original-executable matched frame remain open.
 
+## DOS character-sheet Sleep and Wake pointer route
+
+The source DOS inventory rectangle `0x8234` now dispatches Sleep, closes
+CHARSHEET and sets the runtime sleeping state. The source sleep-view
+rectangle `0x0007` wakes the party through the same public pointer path.
+SKWINSPX v4 `skuievnt.cpp:900-923` defines the transition and v5
+`uiinput.cpp:459-485` guards Sleep during recruitment. The linked DOS New
+Game original-media test opens CHARSHEET, clicks Sleep, draws an admitted
+sleeping frame, clicks Wake and draws an admitted awake frame. It passes
+locally. Other option modes and an original-executable same-scene comparison
+remain open in TODO-dm2.md.
+
 ## DOS inventory champion name
 
 The selected champion's full name is drawn after the inventory panel

@@ -4,6 +4,10 @@ The normal option pictures are drawn, but source UI mode variables
 v1d26a0/2 and option flags v1e100c are not yet owned by the runtime.
 Bind the event-table case 13 transitions and redraw tracking before
 claiming pressed-state and modal parity for the five options.
+The DOS New Game character-sheet Sleep and dungeon Wake pointer route now
+passes a linked original-media regression. Disk operations, the other
+option modes, pressed pictures and a matched DOS executable trace remain
+open; this pointer result does not establish those state transitions.
 
 ## Native damage indicator ownership
 

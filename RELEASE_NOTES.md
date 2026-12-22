@@ -1,5 +1,6 @@
 # Unreleased development notes
 
+- Enable the DOS DM2 character-sheet Sleep button and dungeon Wake click through the source pointer rectangles.
 - Slow the Atari CSB Entrance door animation to the original ST 2.1 emulator's measured step cadence while retaining the PAL clock for the rest of startup.
 - Match the original DM1 PC 3.4 leader inventory name color and glyph position in a fresh Hall mirror route.
 - Restore DOS DM2 potion spell creation from an original empty flask, including oriented record handles; the cast preserves the potion class and record flags, spends mana and recomputes equipped weight.

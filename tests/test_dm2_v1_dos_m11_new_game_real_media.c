@@ -68,6 +68,30 @@ static int dos_sleep_squad_overlay_matches_source(
         !dm2_v1_runtime_is_sleeping();
 }
 
+static int dos_sleep_wake_pointer_route(M11_GameViewState *view,
+                                       uint8_t *framebuffer)
+{
+    if (!view || dm2_v1_runtime_is_sleeping() ||
+        M11_GameView_HandleInput(view, M12_MENU_INPUT_INVENTORY_TOGGLE) !=
+            M11_GAME_INPUT_REDRAW || !view->inventoryPanelActive ||
+        M11_GameView_HandlePointerButton(
+            view, 190, 48, DM1_V1_MOUSE_MASK_LEFT_PC34) !=
+            M11_GAME_INPUT_REDRAW || view->inventoryPanelActive ||
+        !dm2_v1_runtime_is_sleeping()) return 0;
+    (void)M11_GameView_HandlePointerButtonRelease(
+        view, 190, 48, DM1_V1_MOUSE_MASK_LEFT_PC34);
+    M11_GameView_Draw(view, framebuffer, M11_FB_WIDTH, M11_FB_HEIGHT);
+    if (!view->dm2LastRuntimeFrameAccepted ||
+        M11_GameView_HandlePointerButton(
+            view, 100, 100, DM1_V1_MOUSE_MASK_LEFT_PC34) !=
+            M11_GAME_INPUT_REDRAW || dm2_v1_runtime_is_sleeping()) return 0;
+    (void)M11_GameView_HandlePointerButtonRelease(
+        view, 100, 100, DM1_V1_MOUSE_MASK_LEFT_PC34);
+    M11_GameView_Draw(view, framebuffer, M11_FB_WIDTH, M11_FB_HEIGHT);
+    return view->dm2LastRuntimeFrameAccepted &&
+           !view->inventoryPanelActive && !dm2_v1_runtime_is_sleeping();
+}
+
 static int file_readable(const char *path)
 {
     FILE *file;
@@ -6437,6 +6461,12 @@ int main(int argc, char **argv)
     }
     if (!dos_sleep_squad_overlay_matches_source(&view, framebuffer)) {
         fputs("FAIL: DOS sleeping squad overlay differs from source\n", stderr);
+        M11_GameView_Shutdown(&view);
+        return 1;
+    }
+    if (!dos_sleep_wake_pointer_route(&view, framebuffer)) {
+        fputs("FAIL: DOS CHARSHEET sleep/wake pointer route differs from source\n",
+              stderr);
         M11_GameView_Shutdown(&view);
         return 1;
     }
