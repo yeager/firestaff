@@ -69,12 +69,14 @@ int dm1_modern_scene_add_primitive(Dm1ModernScene *scene,
 }
 
 static void shade(const Dm1ModernScene *s,unsigned id,const float geometryN[3],
-                  const float view[3],float u,float v,float depth,float out[3],float normal[3]){
+                  const float view[3],const float position[3],float u,float v,
+                  float depth,float out[3],float normal[3]){
  const Dm1ModernMaterial *m=&s->materials[id];
  const uint8_t *a=texel(&m->albedo,u,v),*r=texel(&m->roughnessMap,u,v),*n=texel(&m->normal,u,v);
  float base[3],light[3],halfway[3],envDiffuse[3],envSpecular[3],reflection[3];
  float rough=limit(r?r[0]/255.0f:m->roughness,0.04f,1.0f);
  float metal=limit(m->metallic,0.0f,1.0f),ndotl,ndotv,ndoth,vdoth,alpha2,d,g,fog;
+ float point[3],pointDistance,pointFactor=0.0f;
  int c;
  for(c=0;c<3;c++){
   base[c]=limit(m->baseColor[c],0.0f,1.0f)*(a?powf(a[c]/255.0f,2.2f):1.0f);
@@ -82,6 +84,15 @@ static void shade(const Dm1ModernScene *s,unsigned id,const float geometryN[3],
  }
  if(n){for(c=0;c<3;c++)normal[c]+=(n[c]/127.5f-1.0f)*0.35f;unit(normal);}
  unit(light);for(c=0;c<3;c++)halfway[c]=light[c]+view[c];unit(halfway);
+ for(c=0;c<3;c++)point[c]=s->pointLightPosition[c]-position[c];
+ pointDistance=sqrtf(dot(point,point));
+ if(s->pointLightRadius>0.0f&&pointDistance>0.0001f&&
+    pointDistance<s->pointLightRadius){
+  float falloff=1.0f-pointDistance/s->pointLightRadius;
+  unit(point);
+  pointFactor=falloff*falloff*limit(dot(normal,point),0.0f,1.0f)*
+      fmaxf(0.0f,s->pointLightIntensity);
+ }
  for(c=0;c<3;c++)reflection[c]=2.0f*dot(normal,view)*normal[c]-view[c];
  unit(reflection);environment(s,normal,envDiffuse);environment(s,reflection,envSpecular);
  ndotl=limit(dot(normal,light),0.0f,1.0f);ndotv=limit(dot(normal,view),0.001f,1.0f);
@@ -98,7 +109,8 @@ static void shade(const Dm1ModernScene *s,unsigned id,const float geometryN[3],
   float direct=((1.0f-metal)*base[c]/3.14159265f+spec)*s->lightColor[c]*s->lightIntensity*ndotl;
   float ambient=envDiffuse[c]*base[c]*(1.0f-metal)*0.55f+
       envSpecular[c]*fresnel*(1.0f-rough);
-  out[c]=(direct+ambient)*(1.0f-fog)+s->environmentColor[c]*fog;
+  float pointDirect=base[c]*(1.0f-metal)*s->pointLightColor[c]*pointFactor/3.14159265f;
+  out[c]=(direct+ambient+pointDirect)*(1.0f-fog)+s->environmentColor[c]*fog;
  }
 }
 
@@ -171,7 +183,10 @@ static void draw_primitives(const Dm1ModernScene *scene,const Dm1ModernCamera *c
    int c;
    if(distance>=frame->depth[index]||u<0.0f||u>=1.0f||v<0.0f||v>=1.0f||
       (sprite&&sprite[3]<128))continue;
-   shade(scene,p->materialId,facing,view,u,v,distance,color,normal);
+   {
+    float position[3]={p->x,p->y,p->z};
+    shade(scene,p->materialId,facing,view,position,u,v,distance,color,normal);
+   }
    if(sprite)for(c=0;c<3;c++)color[c]*=powf(sprite[c]/255.0f,2.2f);
    for(c=0;c<3;c++){
     frame->hdrRgb[index*3+c]=color[c];
@@ -236,7 +251,10 @@ int dm1_modern_scene_render(const Dm1ModernScene *s,const Dm1ModernCamera *camer
    }
    view[0]=camera->x-x;view[1]=-y;view[2]=camera->z-z;unit(view);
    if(material>=DM1_MODERN_MATERIAL_CAPACITY)material=0;
-   shade(s,material,n,view,u,v,distance,color,n);
+   {
+    float position[3]={x,y,z};
+    shade(s,material,n,view,position,u,v,distance,color,n);
+   }
    previous_pixel(camera,x,y,z,frame->width,frame->height,&prevX,&prevY);
    frame->hdrRgb[index*3]=color[0];frame->hdrRgb[index*3+1]=color[1];frame->hdrRgb[index*3+2]=color[2];
    frame->depth[index]=distance;

@@ -64,7 +64,8 @@ GLSL shaders at runtime, avoiding a mandatory external SPIR-V toolchain. It
 builds exposed wall faces plus floor and ceiling quads from the same scene
 grid, shades base color/roughness/metallic with a GGX direct-light term, and
 draws to real GPU HDR RGBA16F, unsigned material-ID, and 32-bit depth
-attachments. Optional readback populates the shared HDR, depth, and material
+attachments, plus floating world-normal and motion-vector attachments.
+Optional readback populates the shared HDR, depth, normal, velocity, and material
 buffers. It does not modify the classic SDL texture renderer.
 
 The OpenGL prototype uploads reviewed albedo/normal/roughness texture slots
@@ -72,17 +73,22 @@ from the shared material contract into small per-material texture arrays.
 Missing maps use neutral defaults. It also uploads an optional linear HDR
 equirectangular environment and samples a reflection direction. Materials
 must be reuploaded explicitly after asset changes; normal frame rendering
-does not upload textures again. Environment reflections are not prefiltered
-by roughness. The backend does not yet submit creatures, items, projectiles,
-or doors as distinct mesh assets, or write normals and velocity from GPU
-geometry. It requires a current SDL_GL 3.3 context and remains a renderable
-foundation rather than a complete AAA pipeline.
+does not upload textures again. A bounded moving point light adds distance
+falloff; the shared depth/normal postprocess supplies approximate contact
+occlusion, and the shared temporal resolver can use GPU readback with camera
+motion. Environment reflections are not prefiltered by roughness and are not
+physically accurate. The backend does not yet submit creatures, items,
+projectiles, or doors as distinct mesh assets. It requires a current SDL_GL
+3.3 context and remains a renderable foundation rather than a complete AAA
+pipeline.
 
 Local feasibility check: SDL3 3.4.14 created a hidden OpenGL core context on
 Mesa 4.6/GLSL 4.60. The hidden-window test rendered a 96 × 64 corridor into
 all three offscreen attachments and read back finite HDR/depth and both wall
-and floor material IDs. A follow-up smoke test changes reviewed map slots and
-the HDR environment and verifies the offscreen pixels change. A local
-50-frame 320 × 200 readback benchmark took
-0.13 seconds with optimized code; this excludes the full application and
-should not be treated as a gameplay frame rate.
+and floor material IDs. Follow-up smoke tests change reviewed map slots,
+the HDR environment, and a point light and verify offscreen pixels change;
+they also read nonzero world normals/camera velocity and pass the frame through
+the depth-aware temporal resolver. A local 50-frame 320 × 200 render and
+readback benchmark of all five attachments took 0.06 seconds with optimized
+code on this host. This excludes the full application and is not a gameplay
+frame rate.

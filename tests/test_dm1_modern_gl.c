@@ -13,8 +13,11 @@ int main(void){
  Dm1ModernScene scene;
  Dm1ModernCamera camera={0};
  Dm1ModernFrame frame={0};
- int i,sawFloor=0,sawWall=0;
+ Dm1ModernTemporalHistory history={0};
+ float *scratch;
+ int i,sawFloor=0,sawWall=0,sawVelocity=0,sawNormal=0;
  float before,withAlbedo;
+ float beforePoint;
  static const uint8_t albedo[4]={70,40,30,255};
  static const uint8_t normal[4]={130,127,255,255};
  static const uint8_t roughness[4]={80,80,80,255};
@@ -33,19 +36,33 @@ int main(void){
  if(!context)return 77;
  dm1_modern_scene_init(&scene);
  for(i=3;i<8;i++)assert(dm1_modern_scene_set_cell(&scene,8,i,1,0));
- camera.x=5.5f;camera.z=5.5f;camera.fieldOfViewRadians=1.1f;
+ camera.x=5.5f;camera.z=5.5f;camera.previousX=5.4f;
+ camera.previousZ=5.5f;camera.fieldOfViewRadians=1.1f;
  frame.width=W;frame.height=H;
  frame.hdrRgb=calloc(N*3,sizeof(float));frame.depth=calloc(N,sizeof(float));
+ frame.normalXyz=calloc(N*3,sizeof(float));frame.velocityXy=calloc(N*2,sizeof(float));
  frame.materialId=calloc(N,sizeof(unsigned short));
- assert(frame.hdrRgb&&frame.depth&&frame.materialId);
+ assert(frame.hdrRgb&&frame.depth&&frame.normalXyz&&frame.velocityXy&&frame.materialId);
  assert(dm1_modern_gl_create(&backend,W,H));
  assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
  for(i=0;i<N;i++){
   assert(isfinite(frame.hdrRgb[i*3])&&isfinite(frame.depth[i]));
   sawWall|=frame.materialId[i]==0&&frame.depth[i]<30.0f;
   sawFloor|=frame.materialId[i]==1&&frame.depth[i]<30.0f;
+  sawVelocity|=fabsf(frame.velocityXy[i*2])>0.01f&&frame.depth[i]<30.0f;
+  sawNormal|=fabsf(frame.normalXyz[i*3])+fabsf(frame.normalXyz[i*3+1])+
+             fabsf(frame.normalXyz[i*3+2])>0.5f;
  }
- assert(sawWall&&sawFloor);
+ assert(sawWall&&sawFloor&&sawVelocity&&sawNormal);
+ history.width=W;history.height=H;
+ history.hdrRgb=calloc(N*3,sizeof(float));history.depth=calloc(N,sizeof(float));
+ history.normalXyz=calloc(N*3,sizeof(float));scratch=calloc(N*3,sizeof(float));
+ assert(history.hdrRgb&&history.depth&&history.normalXyz&&scratch);
+ assert(dm1_modern_temporal_resolve(&frame,&history,scratch,0.8f));
+ camera.previousX=camera.x;camera.x+=0.02f;
+ assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
+ assert(dm1_modern_temporal_resolve(&frame,&history,scratch,0.8f));
+ assert(history.valid);
  assert(frame.materialId[(H/2)*W+W/2]==0);
  before=frame.hdrRgb[((H/2)*W+W/2)*3];
  scene.materials[0].albedo=(Dm1ModernTexture){albedo,1,1,4};
@@ -59,8 +76,24 @@ int main(void){
  assert(dm1_modern_gl_upload_materials(&backend,&scene));
  assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
  assert(fabsf(frame.hdrRgb[((H/2)*W+W/2)*3]-withAlbedo)>0.001f);
+ beforePoint=frame.hdrRgb[((H/2)*W+W/2)*3];
+ scene.pointLightPosition[0]=7.0f;
+ scene.pointLightPosition[1]=0.0f;
+ scene.pointLightPosition[2]=5.5f;
+ scene.pointLightColor[0]=1.0f;
+ scene.pointLightRadius=4.0f;
+ scene.pointLightIntensity=20.0f;
+ assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
+ assert(frame.hdrRgb[((H/2)*W+W/2)*3]>beforePoint);
+ {
+  Dm1ModernPostFx post={0};
+  post.contactAoStrength=0.5f;
+  assert(dm1_modern_postprocess(&frame,scratch,&post));
+ }
  dm1_modern_gl_destroy(&backend);
- free(frame.hdrRgb);free(frame.depth);free(frame.materialId);
+ free(history.hdrRgb);free(history.depth);free(history.normalXyz);free(scratch);
+ free(frame.hdrRgb);free(frame.depth);free(frame.normalXyz);
+ free(frame.velocityXy);free(frame.materialId);
  SDL_GL_DestroyContext(context);SDL_DestroyWindow(window);SDL_Quit();
  return 0;
 }

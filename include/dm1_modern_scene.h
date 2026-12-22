@@ -73,6 +73,10 @@ typedef struct Dm1ModernScene {
     float lightDirection[3];
     float lightColor[3];
     float lightIntensity;
+    float pointLightPosition[3];
+    float pointLightColor[3];
+    float pointLightIntensity;
+    float pointLightRadius;
     Dm1ModernPrimitive primitives[DM1_MODERN_PRIMITIVE_CAPACITY];
     int primitiveCount;
 } Dm1ModernScene;

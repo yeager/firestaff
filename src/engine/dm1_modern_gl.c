@@ -80,7 +80,7 @@ typedef struct GlApi {
 typedef struct GlVertex {float x,y,z,nx,ny,nz,r,g,b,roughness,metallic,material,u,v;} GlVertex;
 typedef struct GlState {
  GlApi gl;
- GLuint program,vao,vbo,fbo,hdr,material,depth;
+ GLuint program,vao,vbo,fbo,hdr,material,normal,velocity,depth;
  GLuint albedoArray,normalArray,roughnessArray,environment;
  int width,height;
  int materialsReady;
@@ -139,8 +139,12 @@ static const char fragment_shader[]=
  "#version 330 core\n"
  "in vec3 vNormal; in vec3 vColor; in vec3 vProperties; in vec3 vWorldPosition; in vec2 vUv; in float vDepth;\n"
  "layout(location=0) out vec4 hdrColor; layout(location=1) out uint materialId;\n"
+ "layout(location=2) out vec4 worldNormal; layout(location=3) out vec2 motionVelocity;\n"
  "uniform vec3 lightDirection; uniform vec3 lightColor; uniform float lightIntensity;\n"
+ "uniform vec3 pointPosition; uniform vec3 pointColor; uniform float pointIntensity; uniform float pointRadius;\n"
  "uniform vec3 environmentColor; uniform vec2 cameraXZ;\n"
+ "uniform vec2 previousCameraXZ; uniform vec2 previousCameraForward; uniform vec2 viewportSize;\n"
+ "uniform float tanHalf; uniform float aspect;\n"
  "uniform sampler2DArray albedoMaps; uniform sampler2DArray normalMaps; uniform sampler2DArray roughnessMaps;\n"
  "uniform sampler2D environmentMap;\n"
  "void main(){ vec3 n=normalize(vNormal);\n"
@@ -161,8 +165,18 @@ static const char fragment_shader[]=
  " vec3 reflectDir=reflect(-v,n); vec2 envUv=vec2(atan(reflectDir.z,reflectDir.x)/6.2831853+0.5,acos(clamp(reflectDir.y,-1.0,1.0))/3.14159265);\n"
  " vec3 envSpec=texture(environmentMap,envUv).rgb;\n"
  " linear+=environmentColor*base*(1.0-metal)*0.55+envSpec*F*(1.0-rough);\n"
+ " vec3 pointVector=pointPosition-vWorldPosition; float pointDistance=length(pointVector);\n"
+ " if(pointRadius>0.0&&pointDistance>0.0001&&pointDistance<pointRadius){\n"
+ " float falloff=1.0-pointDistance/pointRadius;\n"
+ " linear+=base*(1.0-metal)*pointColor*pointIntensity*falloff*falloff*\n"
+ " max(dot(n,pointVector/pointDistance),0.0)/3.14159265; }\n"
  " float fog=1.0-exp(-vDepth*0.025); hdrColor=vec4(mix(linear,environmentColor,fog),1.0);\n"
- " materialId=uint(vProperties.z+0.5); }\n";
+ " materialId=uint(vProperties.z+0.5); worldNormal=vec4(n,1.0);\n"
+ " vec2 prevD=vWorldPosition.xz-previousCameraXZ; float prevF=dot(prevD,previousCameraForward);\n"
+ " float prevR=dot(prevD,vec2(-previousCameraForward.y,previousCameraForward.x));\n"
+ " vec2 prevPixel=vec2(0.5+prevR/(2.0*max(prevF,0.001)*aspect*tanHalf),\n"
+ " 0.5+vWorldPosition.y/(2.0*max(prevF,0.001)*tanHalf))*viewportSize;\n"
+ " motionVelocity=gl_FragCoord.xy-prevPixel; }\n";
 
 static GLuint compile_shader(GlApi *g,GLenum kind,const char *text){
  GLint ok=0;
@@ -215,6 +229,8 @@ void dm1_modern_gl_destroy(Dm1ModernGl *backend){
  if(state->gl.DeleteTextures){
   if(state->hdr)state->gl.DeleteTextures(1,&state->hdr);
   if(state->material)state->gl.DeleteTextures(1,&state->material);
+  if(state->normal)state->gl.DeleteTextures(1,&state->normal);
+  if(state->velocity)state->gl.DeleteTextures(1,&state->velocity);
   if(state->depth)state->gl.DeleteTextures(1,&state->depth);
   if(state->albedoArray)state->gl.DeleteTextures(1,&state->albedoArray);
   if(state->normalArray)state->gl.DeleteTextures(1,&state->normalArray);
@@ -232,7 +248,8 @@ int dm1_modern_gl_create(Dm1ModernGl *backend,int width,int height){
  GlState *s;
  GLuint vertex,fragment;
  GLint linked=0;
- GLenum attachments[2]={GL_COLOR_ATTACHMENT0,GL_COLOR_ATTACHMENT1};
+ GLenum attachments[4]={GL_COLOR_ATTACHMENT0,GL_COLOR_ATTACHMENT1,
+                        GL_COLOR_ATTACHMENT2,GL_COLOR_ATTACHMENT3};
  if(!backend||backend->state||width<1||height<1||
     !SDL_GL_GetCurrentContext())return 0;
  s=(GlState *)calloc(1,sizeof(*s));
@@ -262,19 +279,23 @@ int dm1_modern_gl_create(Dm1ModernGl *backend,int width,int height){
  s->gl.GenBuffers(1,&s->vbo);
  s->hdr=make_texture(&s->gl,width,height,GL_RGBA16F,GL_RGBA,GL_FLOAT);
  s->material=make_texture(&s->gl,width,height,GL_R16UI,GL_RED_INTEGER,GL_UNSIGNED_SHORT);
+ s->normal=make_texture(&s->gl,width,height,GL_RGBA16F,GL_RGBA,GL_FLOAT);
+ s->velocity=make_texture(&s->gl,width,height,GL_RG16F,GL_RG,GL_FLOAT);
  s->depth=make_texture(&s->gl,width,height,GL_DEPTH_COMPONENT32F,GL_DEPTH_COMPONENT,GL_FLOAT);
  s->albedoArray=make_texture_array(&s->gl);
  s->normalArray=make_texture_array(&s->gl);
  s->roughnessArray=make_texture_array(&s->gl);
  s->gl.GenTextures(1,&s->environment);
- if(!s->vao||!s->vbo||!s->hdr||!s->material||!s->depth||
+ if(!s->vao||!s->vbo||!s->hdr||!s->material||!s->normal||!s->velocity||!s->depth||
     !s->albedoArray||!s->normalArray||!s->roughnessArray||!s->environment)goto fail;
  s->gl.GenFramebuffers(1,&s->fbo);
  s->gl.BindFramebuffer(GL_FRAMEBUFFER,s->fbo);
  s->gl.FramebufferTexture2D(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,GL_TEXTURE_2D,s->hdr,0);
  s->gl.FramebufferTexture2D(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT1,GL_TEXTURE_2D,s->material,0);
+ s->gl.FramebufferTexture2D(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT2,GL_TEXTURE_2D,s->normal,0);
+ s->gl.FramebufferTexture2D(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT3,GL_TEXTURE_2D,s->velocity,0);
  s->gl.FramebufferTexture2D(GL_FRAMEBUFFER,GL_DEPTH_ATTACHMENT,GL_TEXTURE_2D,s->depth,0);
- s->gl.DrawBuffers(2,attachments);
+ s->gl.DrawBuffers(4,attachments);
  if(s->gl.CheckFramebufferStatus(GL_FRAMEBUFFER)!=GL_FRAMEBUFFER_COMPLETE)goto fail;
  s->gl.BindFramebuffer(GL_FRAMEBUFFER,0);
  return 1;
@@ -448,14 +469,27 @@ static int readback_frame(GlState *state,Dm1ModernFrame *frame){
  size_t pixels=(size_t)state->width*state->height;
  float *hdr=(float *)malloc(pixels*4*sizeof(float));
  float *depth=(float *)malloc(pixels*sizeof(float));
+ float *normal=frame->normalXyz?(float *)malloc(pixels*4*sizeof(float)):NULL;
+ float *velocity=frame->velocityXy?(float *)malloc(pixels*2*sizeof(float)):NULL;
  uint16_t *material=(uint16_t *)malloc(pixels*sizeof(uint16_t));
  int x,y;
- if(!hdr||!depth||!material){free(hdr);free(depth);free(material);return 0;}
+ if(!hdr||!depth||!material||(frame->normalXyz&&!normal)||
+    (frame->velocityXy&&!velocity)){
+  free(hdr);free(depth);free(normal);free(velocity);free(material);return 0;
+ }
  g->PixelStorei(GL_PACK_ALIGNMENT,1);
  g->ReadBuffer(GL_COLOR_ATTACHMENT0);
  g->ReadPixels(0,0,state->width,state->height,GL_RGBA,GL_FLOAT,hdr);
  g->ReadBuffer(GL_COLOR_ATTACHMENT1);
  g->ReadPixels(0,0,state->width,state->height,GL_RED_INTEGER,GL_UNSIGNED_SHORT,material);
+ if(normal){
+  g->ReadBuffer(GL_COLOR_ATTACHMENT2);
+  g->ReadPixels(0,0,state->width,state->height,GL_RGBA,GL_FLOAT,normal);
+ }
+ if(velocity){
+  g->ReadBuffer(GL_COLOR_ATTACHMENT3);
+  g->ReadPixels(0,0,state->width,state->height,GL_RG,GL_FLOAT,velocity);
+ }
  g->ReadPixels(0,0,state->width,state->height,GL_DEPTH_COMPONENT,GL_FLOAT,depth);
  for(y=0;y<state->height;y++)for(x=0;x<state->width;x++){
   size_t source=(size_t)(state->height-1-y)*state->width+x;
@@ -464,10 +498,13 @@ static int readback_frame(GlState *state,Dm1ModernFrame *frame){
   for(c=0;c<3;c++)frame->hdrRgb[target*3+c]=hdr[source*4+c];
   frame->depth[target]=3.2f/(64.0f-depth[source]*63.95f);
   frame->materialId[target]=material[source];
-  if(frame->normalXyz)for(c=0;c<3;c++)frame->normalXyz[target*3+c]=0.0f;
-  if(frame->velocityXy){frame->velocityXy[target*2]=0.0f;frame->velocityXy[target*2+1]=0.0f;}
+  if(normal)for(c=0;c<3;c++)frame->normalXyz[target*3+c]=normal[source*4+c];
+  if(velocity){
+   frame->velocityXy[target*2]=velocity[source*2];
+   frame->velocityXy[target*2+1]=-velocity[source*2+1];
+  }
  }
- free(hdr);free(depth);free(material);
+ free(hdr);free(depth);free(normal);free(velocity);free(material);
  return 1;
 }
 
@@ -477,6 +514,7 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
  GlApi *g;
  VertexList list={0};
  float clearColor[4],clearDepth=1.0f;
+ float clearGeometry[4]={0.0f,0.0f,0.0f,0.0f};
  GLuint clearMaterial[4]={0,0,0,0};
  int result=0;
  if(!backend||!backend->state||!scene||!camera||
@@ -496,16 +534,25 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
  g->Viewport(0,0,state->width,state->height);
  g->ClearBufferfv(GL_COLOR,0,clearColor);
  g->ClearBufferuiv(GL_COLOR,1,clearMaterial);
+ g->ClearBufferfv(GL_COLOR,2,clearGeometry);
+ g->ClearBufferfv(GL_COLOR,3,clearGeometry);
  g->ClearBufferfv(GL_DEPTH,0,&clearDepth);
  g->Enable(GL_DEPTH_TEST);g->DepthFunc(GL_LESS);g->Disable(GL_CULL_FACE);
  g->UseProgram(state->program);
  uniform2(g,state->program,"cameraXZ",camera->x,camera->z);
  uniform2(g,state->program,"cameraForward",cosf(camera->yawRadians),sinf(camera->yawRadians));
+ uniform2(g,state->program,"previousCameraXZ",camera->previousX,camera->previousZ);
+ uniform2(g,state->program,"previousCameraForward",cosf(camera->previousYawRadians),sinf(camera->previousYawRadians));
+ uniform2(g,state->program,"viewportSize",(float)state->width,(float)state->height);
  uniform1(g,state->program,"tanHalf",tanf(camera->fieldOfViewRadians*0.5f));
  uniform1(g,state->program,"aspect",(float)state->width/state->height);
  uniform3(g,state->program,"lightDirection",scene->lightDirection);
  uniform3(g,state->program,"lightColor",scene->lightColor);
  uniform1(g,state->program,"lightIntensity",scene->lightIntensity);
+ uniform3(g,state->program,"pointPosition",scene->pointLightPosition);
+ uniform3(g,state->program,"pointColor",scene->pointLightColor);
+ uniform1(g,state->program,"pointIntensity",scene->pointLightIntensity);
+ uniform1(g,state->program,"pointRadius",scene->pointLightRadius);
  uniform3(g,state->program,"environmentColor",scene->environmentColor);
  uniform_integer(g,state->program,"albedoMaps",0);
  uniform_integer(g,state->program,"normalMaps",1);
