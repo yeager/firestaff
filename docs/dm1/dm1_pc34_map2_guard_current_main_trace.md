@@ -135,3 +135,19 @@ Ghost32 dead through native C25. The continuous northwest profile still
 exits 1 at the map 3 west-food rest, tick 25868 `(18,13,S)`: WUUF reaches
 zero HP while CHANI/IAIDO remain 68/71. The later maps are not a passing
 current-main regression yet.
+
+## West-food Axe rest
+
+At Door59, the original REST begins at tick 25636, pose `(18,13,S)`, HP
+68/71/40, stamina 288/357/8 and food -403/-59/-873. Poison dose is zero
+for all champions. IAIDO reaches 501 of 748 stamina at tick 25844, more
+than two thirds of maximum; WUUF still has 37 HP. The previous three-quarter
+target keeps the party asleep until WUUF abruptly reaches 0 HP at tick
+25868. The trace establishes the timing and zero poison dose, not the exact
+last damage owner. Waking at two thirds and paying the genuine Axe actions
+passes Door59 and the original map 3 west-food checkpoint in two full
+original-media replays: `(6,18,N)`, tick 26366, HP 68/26/37, original
+food2828 consumed by IAIDO, two Worm deaths and three source-owned Rounds.
+The next continuous frontier is the prisoner east corridor at tick 27420,
+pose `(3,3)`, HP 32/40/32 after the source star-impact prisoner death. Map 4
+handoff and map 8 remain unverified on current main.
