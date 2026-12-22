@@ -20,9 +20,10 @@
 #     dos4gw.exe), so the DOSBox config must reserve enough base memory and
 #     keep the cycles deterministic.
 #   - DM2's PC 1.0 EN first launch enters the Interplay splash, the press-any-
-#     key intro, and then the main menu. There is no proven DM2 "dungeon_gameplay"
-#     route yet on this host. This script records labeled shots and writes
-#     honest rawshot health + classifier input without inventing routes.
+#     key intro, and then the main menu. A local original-executable New Game
+#     route through map 0 (2,4,N) is recorded in TODO-dm2.md. This script
+#     still requires explicit route events and writes labeled shots and honest
+#     rawshot health + classifier input without inventing routes.
 #   - The status remains OPEN-BOUNDED in FIRESTAFF_GAP_LIST.md until paired
 #     dungeon_gameplay viewport rows from both original and Firestaff are
 #     promoted with hashes that match the documented route.

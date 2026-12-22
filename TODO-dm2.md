@@ -5383,6 +5383,21 @@ probe is `.codex-scratch/dm2-map0-fallback-scan.c`.
 A later local DOSBox-X input replay reached map 0 `(2,4,N)` from New Game
 by walking north four squares, turning east, walking one square, then
 turning north. A Firestaff replay of the same inputs reached the same pose.
+On 2026-12-22, a new Linux DOSBox-X 2026.08.02 replay used the local DOS
+archive, a private X server, fixed 100,000 cycles, and cursor-free XGetImage
+host capture. Clicking New at `(116,60)`, then four forward controls, a right
+turn, one forward control and a left turn yielded seven distinct 320x200
+original-executable frames. The last normalized full-frame
+SHA-256 was
+`f59f7960bb19f739293feb1d54b7f6e04d60bc46bef1fd1ed18070db255776eb`.
+One further forward move and four facings also yielded distinct frames. None
+shows the photographed foreground objects. A paired Firestaff replay agrees
+visually through the first three forward controls. The fourth frame differs,
+and the original route has no independent pose trace; a movement input may
+have been rejected during animation. These captures are under
+`.codex-scratch/dm2-emulator-xvfb*/`; they establish original executable
+pixels for this input sequence, not an exact same-pose, indexed-pixel or
+aligned-tick parity claim.
 The paired viewport capture under `.codex-scratch/dm2-emulator/` aligns the
 two machine housings, but the original machine display stayed dark blue while
 the pre-fix Firestaff renderer painted it bright cyan. A second original
