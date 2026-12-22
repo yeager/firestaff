@@ -585,6 +585,18 @@ struct DM2_V1_RuntimeState {
 static void dm2_runtime_cancel_pending_on_party_map_change(
     DM2_V1_RuntimeState *rt, int destination_map)
 {
+    /* SKWINDOS c_sfx.cpp:161-164 admits delayed sound on v1e0282 or
+     * v1e027c. SKWINSPX skmap.cpp::DM2_CHANGE_CURRENT_MAP_TO (366-384)
+     * refreshes v1e0282 from the party map. Only party transitions belong
+     * here: timer handlers may switch the active record map temporarily. */
+    if (rt && rt->boot && rt->boot->dm2_state && destination_map >= 0) {
+        const DM2_V1_GameState *party =
+            (const DM2_V1_GameState *)rt->boot->dm2_state;
+        if (party->current_level != destination_map) {
+            rt->sound_env.current_map = (int16_t)destination_map;
+            rt->sound_env.gate_map_a = (int16_t)destination_map;
+        }
+    }
     if (rt && rt->source_push_pull_pending.active &&
         rt->source_push_pull_pending.map != destination_map)
         memset(&rt->source_push_pull_pending, 0,
@@ -12451,6 +12463,17 @@ int dm2_v1_runtime_last_ornate_sound_receipt(
     if (!out_receipt) return 0;
     *out_receipt = g_dm2_runtime.last_ornate_sound;
     return out_receipt->valid;
+}
+
+int dm2_v1_runtime_sound_map_receipt(
+    DM2_V1_RuntimeSoundMapReceipt *out_receipt)
+{
+    const DM2_V1_RuntimeState *rt = &g_dm2_runtime;
+    if (!out_receipt || !rt->boot || !rt->boot->dm2_state) return 0;
+    out_receipt->current_map = rt->sound_env.current_map;
+    out_receipt->audible_map = rt->sound_env.gate_map_a;
+    out_receipt->alternate_map = rt->sound_env.gate_map_b;
+    return 1;
 }
 
 typedef struct {

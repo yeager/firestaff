@@ -10,6 +10,7 @@
 - Bounce a DM2 Fireball from a Spell Reflector cloud, keeping its record and next movement step in sync with the DOS source path.
 - Match the first Atari CSB Champion Mirror candidate and Cancel result frames to Hatari at all 64,000 RGB pixels, including C040/C201 art, inventory frames and status box, disabled controls and pointer.
 - Correct DM2 cloud, ornate, wall, hero, shooter, merchant and consumption sound request arguments to follow the DOS source call order. Audible playback remains under verification.
+- Refresh DM2's audible sound map when the party changes maps; the authentic DOS pit and stairs transitions now retain the destination map for delayed sound admission.
 - Resolve DM2 GEN1/GEN2 sound entries using the DOS source's field and index argument order, including the retail food and water fallback.
 - Preserve DOS DM2 Spell Reflector clouds through their source timer and remove them at expiry; protect unrelated cloud timers from restored creature timer index collisions.
 - Match the skproject GEN2 sound wrapper's class selection for DM2 sound requests.

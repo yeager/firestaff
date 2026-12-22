@@ -180,6 +180,13 @@ typedef struct {
     int play_processed;
 } DM2_V1_RuntimeOrnateSoundReceipt;
 
+/* Read-only active map and delayed-sound admission maps. */
+typedef struct {
+    int16_t current_map;
+    int16_t audible_map;
+    int16_t alternate_map;
+} DM2_V1_RuntimeSoundMapReceipt;
+
 /* Read-only inputs to SKW_24a5_1532's inventory-eye skill panel. */
 typedef struct {
     int16_t current[DM2_NUM_ABILITIES];
@@ -1826,6 +1833,8 @@ int dm2_v1_runtime_consume_potion_from_leader_hand(void);
 uint32_t dm2_v1_runtime_mouth_sound_request_count(void);
 int dm2_v1_runtime_last_ornate_sound_receipt(
     DM2_V1_RuntimeOrnateSoundReceipt *out_receipt);
+int dm2_v1_runtime_sound_map_receipt(
+    DM2_V1_RuntimeSoundMapReceipt *out_receipt);
 /* Source UI event 142/143 (SLEEP/WAKE). This state is owned by the DM2
  * runtime input boundary and is consumed only by source HUD overlay logic. */
 int dm2_v1_runtime_is_sleeping(void);

@@ -18,6 +18,15 @@ static int advance_authentic_dos_tick(DM2_V1_BootProfile *profile)
     return ok && receipt.runtime_ready;
 }
 
+static int sound_maps_follow_party_transition(int destination_map)
+{
+    DM2_V1_RuntimeSoundMapReceipt sound;
+    memset(&sound, 0, sizeof(sound));
+    return dm2_v1_runtime_sound_map_receipt(&sound) &&
+        sound.current_map == destination_map &&
+        sound.audible_map == destination_map;
+}
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -307,6 +316,9 @@ static int exercise_authentic_pit(
                         !dm2_v1_boot_runtime_capture(profile, &receipt) ||
                         receipt.current_level == map)
                         continue;
+                    if (!sound_maps_follow_party_transition(
+                            receipt.current_level))
+                        return 0;
                     printf("  authentic DM2 pit transition map %d,%d,%d -> %d,%d,%d\n",
                            map, px, py, receipt.current_level,
                            receipt.party_x, receipt.party_y);
@@ -354,6 +366,9 @@ static int census_authentic_stairs(
                     if (dm2_v1_runtime_move(dir) == 0 &&
                         dm2_v1_boot_runtime_capture(profile, &receipt) &&
                         receipt.current_level != map) {
+                        if (!sound_maps_follow_party_transition(
+                                receipt.current_level))
+                            return 0;
                         printf("  authentic DM2 stairs transition map %d,%d,%d -> %d,%d,%d\n",
                                map, x, y, receipt.current_level,
                                receipt.party_x, receipt.party_y);

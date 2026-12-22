@@ -3568,3 +3568,15 @@ locally. DOS cursor food, cursor water and potion water original-media tests
 also pass. These checks cover
 request construction and selected gates; they do not prove audible playback
 or every caller in a live source state.
+## DOS party transition sound-map ownership
+
+`SKWINDOS/src/c_sfx.cpp:161-164` admits delayed sound only on the source
+audible map or its alternate teleporter map. `SKWINSPX/src/v5/skmap.cpp::
+DM2_CHANGE_CURRENT_MAP_TO` (366-384) refreshes the audible map from the party
+map. The runtime previously retained its New Game sound maps after a party
+transition. Party-map changes now refresh the current and audible sound maps;
+timer handlers that temporarily select another record map do not use that
+path. The authentic DOS New Game pit/stairs test passes and asserts both maps
+equal the destination after each committed transition. The alternate
+teleporter map, delayed queue admission and actual playback require separate
+verification.
