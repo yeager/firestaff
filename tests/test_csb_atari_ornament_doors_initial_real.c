@@ -1,5 +1,6 @@
 #include "csb_v1_csbwin_viewport_graphics_map.h"
 #include "csb_v1_dungeon_loader_pc34_compat.h"
+#include "csb_v1_runtime_pc34_compat.h"
 
 #include <stdint.h>
 #include <stdio.h>
@@ -70,7 +71,10 @@ int main(int argc, char **argv)
                     ((uint16_t)record[7] << 8);
                 /* ReDMCSB MOVESENS.C F0272 queues this remote CLEAR event;
                  * TIMELINE.C F0241 increments an open door toward closed. */
-                if (((target >> 6) & 31u) == 19u &&
+                if ((csb_v1_dungeon_get_raw_square(
+                        &dungeon, 0, 1, 12) >> 5) == 0 &&
+                    ((thing >> 14) & 3u) == 2u &&
+                    ((target >> 6) & 31u) == 19u &&
                     ((target >> 11) & 31u) == 2u &&
                     record[2] == 1u && record[3] == 0u &&
                     ((flags >> 3) & 3u) == 1u &&
@@ -87,7 +91,78 @@ int main(int argc, char **argv)
             return 5;
         }
     }
+    {
+        CSB_V1_RuntimeProfile profile;
+        int before = csb_v1_dungeon_get_raw_square(&dungeon, 0, 19, 2);
+
+        /* This C001 is on a wall. ReDMCSB MOVESENS.C F0275 admits a
+         * leader's click on its southeast face, then F0272/F0268 queue
+         * CLEAR for the remote door and TIMELINE.C F0241 steps it. */
+        csb_v1_runtime_init(&profile, NULL);
+        profile.chaos_magic.magic_initialized = 1;
+        profile.dungeon_handle = &dungeon;
+        profile.current_level = 0;
+        profile.party_x = 1;
+        profile.party_y = 13;
+        profile.party_dir = CSB_V1_DIR_NORTH;
+        profile.champion_count = 1;
+        profile.leader_index = 0;
+        profile.party_state_valid = 1;
+        profile.party_state.ChampionCount = 1;
+        profile.party_state.LeaderIndex = 0;
+        profile.party_state.LeaderHandThing = 0xffffu;
+        profile.party_state.Champions[0].CurrentHealth = 100;
+        profile.party_state.PartyMapX = 1;
+        profile.party_state.PartyMapY = 13;
+        profile.party_state.PartyDirection = CSB_V1_DIR_NORTH;
+        csb_v1_dungeon_set_current_level(0);
+        if ((before & 0xe7) != 0x80 ||
+            csb_v1_runtime_trigger_wall_ornament_click_runtime_hand(
+                &profile, 1, 12, 2) != 1 ||
+            profile.timeline_queue.eventCount != 1) {
+            fputs("Atari ornament-door wall click did not queue CLEAR\n", stderr);
+            csb_v1_dungeon_free(&dungeon);
+            return 6;
+        }
+        {
+            const struct DM1_Event_V1 *event =
+                &profile.timeline_queue.events[
+                    profile.timeline_queue.timeline[0]];
+            if (event->type != DM1_EVENT_DOOR ||
+                event->b_mapX != 19u || event->b_mapY != 2u ||
+                event->c_effect != DM1_EFFECT_CLEAR ||
+                DM1_MAP_TIME_MAP(event->map_time) != 0u ||
+                DM1_MAP_TIME_TIME(event->map_time) != 1u) {
+                fputs("Atari ornament-door C001 event identity mismatch\n", stderr);
+                csb_v1_dungeon_free(&dungeon);
+                return 7;
+            }
+        }
+        /* Source sensor Value=1 delays the C01 event by one game tick. */
+        int ticked = csb_v1_runtime_tick_v1(&profile);
+        if (ticked == 1) ticked = csb_v1_runtime_tick_v1(&profile);
+        int after = csb_v1_dungeon_get_raw_square(&dungeon, 0, 19, 2);
+        if (ticked != 1 || (after & 7) <= (before & 7)) {
+            fprintf(stderr, "Atari ornament door did not begin closing: tick=%d before=%x after=%x time=%u queue=%d\n",
+                ticked, before, after, profile.game_time,
+                profile.timeline_queue.eventCount);
+            csb_v1_dungeon_free(&dungeon);
+            return 8;
+        }
+        for (unsigned step = 1u; step < 4u; ++step)
+            if (csb_v1_runtime_tick_v1(&profile) != 1) {
+                fputs("Atari ornament door animation tick failed\n", stderr);
+                csb_v1_dungeon_free(&dungeon);
+                return 9;
+            }
+        if ((csb_v1_dungeon_get_raw_square(&dungeon, 0, 19, 2) & 7) != 4 ||
+            profile.timeline_queue.eventCount != 0) {
+            fputs("Atari ornament door did not finish closing\n", stderr);
+            csb_v1_dungeon_free(&dungeon);
+            return 10;
+        }
+    }
     csb_v1_dungeon_free(&dungeon);
-    puts("Original Atari ornament doors start open; west sensor targets G0196 door with CLEAR");
+    puts("Original Atari C001 queues CLEAR and closes the G0196 door");
     return 0;
 }

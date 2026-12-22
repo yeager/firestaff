@@ -3426,12 +3426,14 @@ forward step matches Hatari in the full original-STX frame.
 The original dungeon's ornament-ordinal-one doors are at map-0 (19,2)
 and (1,14). The focused original-media test confirms that both start open
 (door state zero), so F0109 has no panel on which to display G0196.
-The original-media test now finds a once-only remote CLEAR sensor at map-0
-`(1,12)` targeting the G0196 door at `(19,2)`. ReDMCSB
-`MOVESENS.C:F0272` queues that effect, and `TIMELINE.C:F0241` advances an
-open door toward closed. Reach and activate that sensor in a natural route,
-then capture the closed door's same-pose Hatari raster. The test establishes
-the source event and target bytes, not its live trigger or visual result.
+The original-media test finds a once-only remote CLEAR wall-click sensor at
+map-0 `(1,12)` targeting the G0196 door at `(19,2)`. ReDMCSB
+`MOVESENS.C:F0275/F0272` queues that effect and `TIMELINE.C:F0241` closes
+the door. A native original-STX runtime click on the sensor's southeast
+face now verifies the one-tick delay, target, effect and full four-step
+closure. Reach this wall in a natural Hatari route with a recruited leader,
+click it, then capture the closed door's same-pose raster. The focused
+runtime test does not establish emulator activation or ornament pixels.
 Keep the exceptional F0108 front-wall path separate.
 
 ## Atari Reincarnate form follow-up

@@ -7184,8 +7184,11 @@ door state zero and a valid C303/G0196 set-0 source plan. ReDMCSB
 state, so their initial images cannot validate the ornament raster. The
 direct original-media run and focused CTest pass; absent media skips with
 code 77. The same test now finds the original once-only remote CLEAR sensor
-at map-0 (1,12) targeting the ornament door at (19,2). ReDMCSB
-`MOVESENS.C:F0272` queues the effect, and `TIMELINE.C:F0241` advances an
-open door toward closed. The original-media test proves the sensor bytes
-and initial door state; natural activation and Hatari ornament pixels remain
-open.
+at map-0 (1,12) targeting the ornament door at (19,2). This is a wall-click
+sensor, not a floor pressure plate: ReDMCSB `MOVESENS.C:F0275/F0272`
+requires a leader, matches the wall face and queues CLEAR. The focused
+native original-STX runtime test clicks the southeast face from (1,13),
+checks the exact C01 target/effect and one-tick delay, and observes
+`TIMELINE.C:F0241` take the real door from state zero to four. This proves
+the source-driven gameplay transition in the native runtime; natural
+Hatari activation and ornament pixels remain open.
