@@ -6347,3 +6347,9 @@ The A33 bottom-row LF path now has an original Graphics.DAT font regression.
 At x=306, the two letters are staged in the new row, the source scroll
 counter starts at six, and the cursor resets to zero. This proves the
 staging state, not the displayed VBlank timing or emulator raster.
+
+The row-one original-font assertion now indexes the A glyph as a bit address
+(`ch * 8 + 3 + x`) in each 128-byte scanline, matching the other font
+checks. The focused test passed with original Amiga 3.3 Graphics.DAT after
+this correction. The earlier indexing checked a different font byte and
+therefore did not prove the row-one glyph pixels as claimed.

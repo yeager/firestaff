@@ -62,7 +62,9 @@ static int check_original_font(const char *path)
     CHECK(area.row == 1 && area.column == 0 && waited == 0);
     for (unsigned y = 0; y < 6; ++y)
         for (unsigned x = 0; x < 5; ++x) {
-            unsigned expected = font[y * 128u + 'A'] & (0x10u >> x) ? 5u : 0u;
+            unsigned bit = 'A' * 8u + 3u + x;
+            unsigned expected = font[y * 128u + bit / 8u] &
+                (0x80u >> (bit % 8u)) ? 5u : 0u;
             CHECK(area.screen[y][306 + x] == 0);
             CHECK(area.screen[7 + y][306 + x] == expected);
             CHECK(area.screen[7 + y][312 + x] == expected);
