@@ -40,9 +40,12 @@ door orientation and moving state must be joined before mesh generation.
 floor/ceiling quads from a valid source snapshot. It validates the source
 square byte and local coordinate before emitting geometry. Both original
 FM Towns start views produce 60 quads from 11 walls and eight corridors.
-The tested closed-door view is rejected because door panels, frames and
-animation have no admitted mesh yet. This geometry is not connected to a
-GPU draw path, source textures, lights or collision/hit zones.
+Closed door state 4 now emits a two-sided panel, oriented by the source
+square's door-direction bit; other door states remain rejected. The tested
+original D1C door at (7,15) builds in isolation from its source byte, but
+the complete original view is still rejected because it also contains a
+stair and fake wall. This geometry is not connected to a GPU draw path,
+source textures, lights or collision/hit zones.
 
 ## Required render path
 

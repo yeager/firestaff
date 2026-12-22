@@ -135,10 +135,44 @@ int main(void)
                     }
                     if (csb_v22_scene_mesh_build(&snapshot, &mesh) ||
                         mesh.quad_count != 60) {
-                        fputs("FAIL: unmodelled door was admitted as a mesh\n",
+                        fputs("FAIL: unmodelled stair/fake-wall view admitted\n",
                               stderr);
                         csb_v1_dungeon_free(&dungeon);
                         return 1;
+                    }
+                    {
+                        CSB_V22_SceneSnapshot isolated = snapshot;
+                        int types[8] = {0};
+                        int i;
+                        for (i = 0; i < 19; ++i) {
+                            ++types[snapshot.cells[i].square_type];
+                        }
+                        printf("door view types: wall=%d corridor=%d pit=%d stairs=%d door=%d teleporter=%d fakewall=%d other=%d\n",
+                               types[0], types[1], types[2], types[3],
+                               types[4], types[5], types[6], types[7]);
+                        if (types[3] != 1 || types[4] != 1 || types[6] != 1) {
+                            fputs("FAIL: unexpected original door-view topology\n",
+                                  stderr);
+                            csb_v1_dungeon_free(&dungeon);
+                            return 1;
+                        }
+                        /* Isolate the authentic door byte: the complete
+                         * source view still needs stairs and fake walls. */
+                        for (i = 0; i < 19; ++i) {
+                            if (i == 3) continue;
+                            isolated.cells[i].raw_square = 1 << 5;
+                            isolated.cells[i].square_type = 1;
+                            isolated.cells[i].door_state = -1;
+                        }
+                        if (!csb_v22_scene_mesh_build(&isolated, &mesh) ||
+                            mesh.quad_count != 40 ||
+                            mesh.quads[8].source_square != 3 ||
+                            mesh.quads[8].surface != CSB_V22_MESH_DOOR) {
+                            fputs("FAIL: isolated original closed-door mesh\n",
+                                  stderr);
+                            csb_v1_dungeon_free(&dungeon);
+                            return 1;
+                        }
                     }
                     printf("original D1C door: level=%d pos=%d,%d state=%d\n",
                            level, door_x, door_y, raw & 7);

@@ -4,25 +4,11 @@
 #include <stdio.h>
 #include <string.h>
 
-int main(void)
+static void check_winding(const CSB_V22_SceneMesh *mesh)
 {
-    CSB_V22_SceneSnapshot snapshot;
-    CSB_V22_SceneMesh mesh;
-    CSB_V22_SceneMesh before;
-    int square, q;
-    memset(&snapshot, 0, sizeof(snapshot));
-    for (square = 0; square < CSB_V22_SCENE_SNAPSHOT_CELLS; ++square) {
-        assert(csb_v22_scene_cell_from_pc34_view_square(
-            square, &snapshot.cells[square].local));
-        snapshot.cells[square].square_type = 1;
-        snapshot.cells[square].raw_square = 1 << 5;
-    }
-    snapshot.cells[14].square_type = 0;
-    snapshot.cells[14].raw_square = 0;
-    assert(csb_v22_scene_mesh_build(&snapshot, &mesh));
-    assert(mesh.quad_count == 40);
-    for (q = 0; q < mesh.quad_count; ++q) {
-        const CSB_V22_MeshQuad *quad = &mesh.quads[q];
+    int q;
+    for (q = 0; q < mesh->quad_count; ++q) {
+        const CSB_V22_MeshQuad *quad = &mesh->quads[q];
         const CSB_V22_MeshVertex *a = &quad->vertices[0];
         const CSB_V22_MeshVertex *b = &quad->vertices[1];
         const CSB_V22_MeshVertex *c = &quad->vertices[2];
@@ -35,12 +21,45 @@ int main(void)
         assert(cross[1] == quad->normal[1]);
         assert(cross[2] == quad->normal[2]);
     }
+}
+
+int main(void)
+{
+    CSB_V22_SceneSnapshot snapshot;
+    CSB_V22_SceneMesh mesh;
+    CSB_V22_SceneMesh before;
+    int square;
+    memset(&snapshot, 0, sizeof(snapshot));
+    for (square = 0; square < CSB_V22_SCENE_SNAPSHOT_CELLS; ++square) {
+        assert(csb_v22_scene_cell_from_pc34_view_square(
+            square, &snapshot.cells[square].local));
+        snapshot.cells[square].square_type = 1;
+        snapshot.cells[square].raw_square = 1 << 5;
+    }
+    snapshot.cells[14].square_type = 0;
+    snapshot.cells[14].raw_square = 0;
+    assert(csb_v22_scene_mesh_build(&snapshot, &mesh));
+    assert(mesh.quad_count == 40);
+    check_winding(&mesh);
     assert(mesh.quads[28].source_square == 14);
     assert(mesh.quads[28].vertices[0].x == -2.5f);
     assert(mesh.quads[28].vertices[0].z == -2.5f);
     before = mesh;
     snapshot.cells[14].square_type = 4;
     snapshot.cells[14].raw_square = (4 << 5) | 4;
+    snapshot.cells[14].door_state = 4;
+    assert(csb_v22_scene_mesh_build(&snapshot, &mesh));
+    assert(mesh.quad_count == 40);
+    assert(mesh.quads[30].surface == CSB_V22_MESH_DOOR);
+    assert(mesh.quads[30].normal[0] == -1.0f);
+    check_winding(&mesh);
+    snapshot.cells[14].raw_square |= 8;
+    assert(csb_v22_scene_mesh_build(&snapshot, &mesh));
+    assert(mesh.quads[30].normal[2] == 1.0f);
+    check_winding(&mesh);
+    before = mesh;
+    snapshot.cells[14].door_state = 3;
+    snapshot.cells[14].raw_square = (4 << 5) | 3;
     assert(!csb_v22_scene_mesh_build(&snapshot, &mesh));
     assert(memcmp(&mesh, &before, sizeof(mesh)) == 0);
     puts("csb_v22_scene_mesh: quads, normals and admission passed");

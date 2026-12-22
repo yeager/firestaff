@@ -7399,6 +7399,17 @@ ceiling quads with consistent outward normals and source-square references.
 The local test checks all quad normals against vertex winding, spatial
 placement and rejection without changing the prior mesh. Both original
 FM Towns dungeon files produce 60 quads for the initial 11-wall,
-eight-corridor view. A closed-door source view is rejected because it needs
-door orientation and moving-panel geometry. No GPU frame, texture or
+eight-corridor view. The complete closed-door source view still contains
+unmodelled stair and fake-wall cells. No GPU frame, texture or
 interactive 3D rendering is proven.
+
+## V2.2 closed-door panel
+
+Source door state 4 now emits a two-sided panel across the cell's front or
+side axis, using the original square orientation bit and party direction.
+The focused test checks both orientations and vertex winding; partial/open
+and destroyed door states remain unavailable. In both original FM Towns
+dungeons, the closed D1C door at (7,15) builds when its authentic square is
+isolated from the surrounding scene. That full view also contains a stair and
+fake wall, so it remains rejected. This is geometry admission only, not a
+rendered or animated door parity check.

@@ -62,7 +62,8 @@ int csb_v22_scene_mesh_build(const CSB_V22_SceneSnapshot *snapshot,
             add_quad(&next, square, CSB_V22_MESH_WALL, n_back, back);
             add_quad(&next, square, CSB_V22_MESH_WALL, n_left, side_left);
             add_quad(&next, square, CSB_V22_MESH_WALL, n_right, side_right);
-        } else if (cell->square_type == 1) {
+        } else if (cell->square_type == 1 ||
+                   (cell->square_type == 4 && cell->door_state == 4)) {
             const float floor[4][3] = {{left, 0, near_z}, {right, 0, near_z},
                                        {right, 0, far_z}, {left, 0, far_z}};
             const float ceiling[4][3] = {{left, 1, far_z}, {right, 1, far_z},
@@ -71,6 +72,41 @@ int csb_v22_scene_mesh_build(const CSB_V22_SceneSnapshot *snapshot,
             const float n_ceiling[3] = {0, -1, 0};
             add_quad(&next, square, CSB_V22_MESH_FLOOR, n_floor, floor);
             add_quad(&next, square, CSB_V22_MESH_CEILING, n_ceiling, ceiling);
+            if (cell->square_type == 4) {
+                /* ReDMCSB DUNVIEW.C F0111 draws state 4 as the closed
+                 * panel. F0172 classifies the door as side-facing when
+                 * the square's orientation bit equals direction parity. */
+                if (((cell->raw_square >> 3) & 1) ==
+                    (snapshot->party_direction & 1)) {
+                    float center = (left + right) * 0.5f;
+                    const float side_a[4][3] = {
+                        {center, 0, far_z}, {center, 0, near_z},
+                        {center, 1, near_z}, {center, 1, far_z}
+                    };
+                    const float side_b[4][3] = {
+                        {center, 0, near_z}, {center, 0, far_z},
+                        {center, 1, far_z}, {center, 1, near_z}
+                    };
+                    const float n_a[3] = {-1, 0, 0};
+                    const float n_b[3] = {1, 0, 0};
+                    add_quad(&next, square, CSB_V22_MESH_DOOR, n_a, side_a);
+                    add_quad(&next, square, CSB_V22_MESH_DOOR, n_b, side_b);
+                } else {
+                    float center = (near_z + far_z) * 0.5f;
+                    const float front[4][3] = {
+                        {left, 0, center}, {right, 0, center},
+                        {right, 1, center}, {left, 1, center}
+                    };
+                    const float back[4][3] = {
+                        {right, 0, center}, {left, 0, center},
+                        {left, 1, center}, {right, 1, center}
+                    };
+                    const float n_front[3] = {0, 0, 1};
+                    const float n_back[3] = {0, 0, -1};
+                    add_quad(&next, square, CSB_V22_MESH_DOOR, n_front, front);
+                    add_quad(&next, square, CSB_V22_MESH_DOOR, n_back, back);
+                }
+            }
         } else {
             return 0;
         }

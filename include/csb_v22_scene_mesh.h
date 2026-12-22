@@ -8,7 +8,8 @@
 typedef enum CSB_V22_MeshSurface {
     CSB_V22_MESH_WALL = 0,
     CSB_V22_MESH_FLOOR = 1,
-    CSB_V22_MESH_CEILING = 2
+    CSB_V22_MESH_CEILING = 2,
+    CSB_V22_MESH_DOOR = 3
 } CSB_V22_MeshSurface;
 
 typedef struct CSB_V22_MeshVertex {
@@ -28,9 +29,9 @@ typedef struct CSB_V22_SceneMesh {
     int quad_count;
 } CSB_V22_SceneMesh;
 
-/* ReDMCSB DEFS.H elements 0 (wall) and 1 (corridor) only. Fail closed for
- * pits, stairs, doors, teleporters and fake walls until their source state
- * and geometry are implemented. Output is unchanged on failure. */
+/* ReDMCSB DEFS.H elements 0 (wall), 1 (corridor) and fully closed front/side
+ * doors (type 4, state 4). Fail closed for other door states, pits, stairs,
+ * teleporters and fake walls until their geometry is implemented. */
 int csb_v22_scene_mesh_build(const CSB_V22_SceneSnapshot *snapshot,
                               CSB_V22_SceneMesh *output);
 
