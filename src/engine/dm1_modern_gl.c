@@ -95,6 +95,7 @@ typedef struct GlState {
  GLuint albedoArray,normalArray,roughnessArray,environment,brdfLut,pointShadow,spriteArray,meshDetail;
  int environmentLevels;
  int width,height;
+ SDL_GLContext ownerContext;
  int materialsReady,rendered;
 } GlState;
 
@@ -467,6 +468,11 @@ void dm1_modern_gl_destroy(Dm1ModernGl *backend){
  GlState *state;
  if(!backend||!backend->state)return;
  state=(GlState *)backend->state;
+ /* Context loss makes GL names invalid; release CPU ownership without issuing
+  * GL calls in an unrelated context. The adapter normally binds the owner. */
+ if(SDL_GL_GetCurrentContext()!=state->ownerContext){
+  free(state);backend->state=NULL;return;
+ }
  if(state->gl.DeleteTextures){
   if(state->hdr)state->gl.DeleteTextures(1,&state->hdr);
   if(state->presentTexture)state->gl.DeleteTextures(1,&state->presentTexture);
@@ -510,6 +516,7 @@ int dm1_modern_gl_create(Dm1ModernGl *backend,int width,int height){
  s=(GlState *)calloc(1,sizeof(*s));
  if(!s)return 0;
  backend->state=s;s->width=width;s->height=height;
+ s->ownerContext=SDL_GL_GetCurrentContext();
  if(!load_api(&s->gl))goto fail;
  vertex=compile_shader(&s->gl,GL_VERTEX_SHADER,vertex_shader);
  fragment=compile_shader(&s->gl,GL_FRAGMENT_SHADER,fragment_shader);
@@ -598,6 +605,7 @@ int dm1_modern_gl_upload_materials(Dm1ModernGl *backend,
  int kind,id,x,y,c;
  if(!backend||!backend->state||!scene||!SDL_GL_GetCurrentContext())return 0;
  state=(GlState *)backend->state;g=&state->gl;
+ if(SDL_GL_GetCurrentContext()!=state->ownerContext)return 0;
  arrays[0]=state->albedoArray;arrays[1]=state->normalArray;
  arrays[2]=state->roughnessArray;
  g->PixelStorei(GL_UNPACK_ALIGNMENT,1);
@@ -1010,6 +1018,7 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
     camera->fieldOfViewRadians<=0.1f||camera->fieldOfViewRadians>=3.0f||
     !SDL_GL_GetCurrentContext())return 0;
  state=(GlState *)backend->state;g=&state->gl;
+ if(SDL_GL_GetCurrentContext()!=state->ownerContext)return 0;
  state->rendered=0;state->temporalResolved=0;
  if(readback&&(readback->width!=state->width||readback->height!=state->height||
     !readback->hdrRgb||!readback->depth||!readback->materialId))return 0;
@@ -1105,6 +1114,7 @@ int dm1_modern_gl_present_full_rgba8(Dm1ModernGl *backend,uint8_t *rgba8,
     !isfinite(bloomThreshold)||!isfinite(motionBlurStrength)||
     !isfinite(contactAoStrength))return 0;
  s=(GlState *)backend->state;g=&s->gl;
+ if(SDL_GL_GetCurrentContext()!=s->ownerContext)return 0;
  if(!s->rendered||strideBytes<s->width*4)return 0;
  raw=(uint8_t *)malloc((size_t)s->width*s->height*4);
  if(!raw)return 0;
@@ -1208,6 +1218,7 @@ int dm1_modern_gl_temporal_resolve(Dm1ModernGl *backend,float historyWeight,
  if(!backend||!backend->state||!SDL_GL_GetCurrentContext()||
     !isfinite(historyWeight))return 0;
  s=(GlState *)backend->state;g=&s->gl;
+ if(SDL_GL_GetCurrentContext()!=s->ownerContext)return 0;
  if(!s->rendered||s->temporalResolved||!ensure_temporal_targets(s))return 0;
  if(cameraCut)s->temporalValid=0;
  next=1-s->temporalIndex;

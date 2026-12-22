@@ -61,6 +61,20 @@ int main(int argc,char **argv){
     !dm1_modern_gl_render(&gl,&scene,&camera,&gpu))return 10;
  memcpy(baseline,gpu.hdrRgb,(size_t)N*3*sizeof(float));
  if(!dm1_modern_hdri_bind(&scene,&owner))return 11;
+ {
+  SDL_Window *other=SDL_CreateWindow("Other GL context",W,H,
+      SDL_WINDOW_OPENGL|SDL_WINDOW_HIDDEN);
+  SDL_GLContext otherContext=other?SDL_GL_CreateContext(other):NULL;
+  uint8_t *discard=malloc((size_t)N*4);
+  if(!other||!otherContext||!discard||
+     !SDL_GL_MakeCurrent(other,otherContext))return 36;
+  if(dm1_modern_gl_upload_materials(&gl,&scene)||
+     dm1_modern_gl_render(&gl,&scene,&camera,&gpu)||
+     dm1_modern_gl_present_rgba8(&gl,discard,W*4,1.0f,0.0f,1.0f)||
+     dm1_modern_gl_temporal_resolve(&gl,0.8f,0))return 37;
+  if(!SDL_GL_MakeCurrent(window,context))return 38;
+  SDL_GL_DestroyContext(otherContext);SDL_DestroyWindow(other);free(discard);
+ }
  start=SDL_GetTicksNS();
  if(!dm1_modern_gl_upload_materials(&gl,&scene))return 5;
  uploadNs=SDL_GetTicksNS()-start;
@@ -238,6 +252,19 @@ int main(int argc,char **argv){
   free(copy);free(scratch);free(cpuLdr);free(gpuLdr);free(plain);
  }
  free(baseline);deallocate(&cpu);deallocate(&gpu);dm1_modern_gl_destroy(&gl);
+ {
+  Dm1ModernGl lost={0};
+  SDL_Window *other=SDL_CreateWindow("Destroy on other context",W,H,
+      SDL_WINDOW_OPENGL|SDL_WINDOW_HIDDEN);
+  SDL_GLContext otherContext=other?SDL_GL_CreateContext(other):NULL;
+  if(!other||!otherContext||!SDL_GL_MakeCurrent(window,context)||
+     !dm1_modern_gl_create(&lost,W,H)||
+     !SDL_GL_MakeCurrent(other,otherContext))return 39;
+  dm1_modern_gl_destroy(&lost);
+  if(lost.state||SDL_GL_GetCurrentContext()!=otherContext||
+     !SDL_GL_MakeCurrent(window,context))return 40;
+  SDL_GL_DestroyContext(otherContext);SDL_DestroyWindow(other);
+ }
  dm1_modern_hdri_destroy(&owner);SDL_GL_DestroyContext(context);
  SDL_DestroyWindow(window);SDL_Quit();return 0;
 }
