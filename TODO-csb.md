@@ -52,7 +52,8 @@ ordinary SDL loop's complete visible cadence remains open.
 Normal-speed Hatari C015 captures at six stable intermediate frames match
 the original-font source model exactly at VBlank steps 14, 15, 17, 18, 20,
 and 21. The remaining work is to present source wait states at host VBlank
-edges without changing source text order or expiry; see the parity evidence.
+edges without changing source text order, receipt rollback, or expiry; see
+the parity evidence for the current logical-raster ownership boundary.
 
 Compare the Atari native-origin composition and inventory against a
 matching original capture. Verify F31J editor raster with the original
