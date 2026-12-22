@@ -10,7 +10,9 @@ normal Macintosh item-survey parity remain open.
 The inventory panel now draws the five source GDAT option pictures in
 their normal state and suppresses the three source-hidden options while
 a recruit is pending. Original DOS image and rectangle checks passed.
-The full M11 original-media frame test remains open.
+The current linked DOS M11 New Game original-media test passes its five
+normal-option pixel checks. Recruit-pending suppression, pressed-state
+transitions and an original-executable matched frame remain open.
 
 ## DOS inventory champion name
 
