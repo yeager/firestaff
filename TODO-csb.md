@@ -3442,7 +3442,11 @@ even when its open bit is clear. The recruited route now matches Hatari at
 hover, fully open panel and first forward step to `(7,15)` now match the
 RAM-checked Hatari route at all 64,000 RGB pixels. Follow the western
 stairs to the wall-click sensor at `(1,12)` and compare the resulting
-G0196 ornament door after its CLEAR event.
+G0196 ornament door after its CLEAR event. The recruited party has now
+crossed the west stair into map 1 at `(5,12)` facing west in both Hatari
+and the native original-STX boot probe. Nearby moving groups change the
+arrival raster across independent runs; align their state and simulation
+tick before asserting full-frame stair-arrival parity.
 Check RAM pose at each stage because keyboard injection has dropped inputs.
 The original-STX RAM pose and visual evidence are in
 `parity-evidence/csb-atari-west-route-pose-20261222.md`.

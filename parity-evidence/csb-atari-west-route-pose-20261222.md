@@ -84,3 +84,22 @@ complete RGB hash at all three checkpoints. Hatari RAM checked the final
 party position and direction. The focused original-media regression locks
 the hashes and native party poses. The western stair and G0196 wall sensor
 remain to be reached and compared in the emulator.
+
+## Western stair transition
+
+One further west step from `(7,15)` enters the stair at `(6,15)`.
+ReDMCSB `CLIKMENU.C:F0364` applies the stair move and `DUNGEON.C:F0154/F0155`
+resolves the destination on map 1. An original-STX Hatari RAM capture after
+the step read direction `3`, X `5`, Y `12`. The native original-STX boot probe
+independently reports `map=1 party=5,12,3 champions=1`; the focused test
+checks its map and party pose.
+
+This arrival is not a fixed full-frame RGB checkpoint. Original
+`DUNGEON.DAT` contains seven initial monster groups within the nearby
+map-1 rectangle X `1..4`, Y `10..14`, including `(3,12)` and `(3,13)`.
+Independent Hatari and native captures at the same party pose show different
+group arrangements and effects. The Hatari arrival frame SHA-256 was
+`b53942a5bfd4e3ba09efddbafedc78b2f1b33ab3e92941fdf2f9775d07205322`;
+two native captures differed from it and from each other. Match the monster
+state and simulation tick before using a stair-arrival image as a visual
+parity assertion. The route onward to the G0196 sensor remains open.

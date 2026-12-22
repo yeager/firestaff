@@ -103,7 +103,8 @@ def masked_regions_sha256(rgb: bytes, *boxes: tuple[int, int, int, int]) -> str:
 
 def capture_rgb(executable: Path, media: Path, scratch: Path,
                 frames: int, script: Optional[str], phase: str,
-                expected_party: Optional[str] = None) -> bytes:
+                expected_party: Optional[str] = None,
+                expected_map: Optional[int] = None) -> bytes:
     with tempfile.TemporaryDirectory(prefix="csb-atari-entrance-", dir=scratch) as capture:
         # Host window settings change pointer-to-source hit testing. Keep
         # the 3x original raster and windowed mode used by these captures.
@@ -135,6 +136,9 @@ def capture_rgb(executable: Path, media: Path, scratch: Path,
         if expected_party and f"party={expected_party} " not in output:
             raise AssertionError(
                 f"native original-STX party != {expected_party}:\n{output}")
+        if expected_map is not None and f"map={expected_map} " not in output:
+            raise AssertionError(
+                f"native original-STX map != {expected_map}:\n{output}")
         screenshots = glob.glob(os.path.join(capture, "*.bmp"))
         if len(screenshots) != 1:
             raise AssertionError(f"expected one native Entrance BMP, found {len(screenshots)}")
@@ -527,6 +531,16 @@ def main() -> int:
             raise AssertionError(
                 f"Atari Resurrect west {label} RGB hash {digest} "
                 f"!= Hatari {expected}")
+    # ReDMCSB CLIKMENU.C F0364 enters the stair at (6,15), and
+    # DUNGEON.C F0154/F0155 resolves its map-relative destination.
+    # Hatari RAM confirms direction=3, x=5, y=12 after this step.
+    # Map 1 has moving groups near the arrival, so its frame is not a
+    # deterministic image checkpoint across independent game boots.
+    capture_rgb(
+        executable, media, scratch, 0,
+        resurrect_west +
+        ",turn-right,wait20,click:504:243,wait64,up,wait20,up,wait20",
+        "inactive", "5,12,3", expected_map=1)
     # F0366:180 admits a north turn and two steps to (11,12). The
     # boot-probe state distinguishes this from the same-looking south hall.
     digest = hashlib.sha256(capture_rgb(

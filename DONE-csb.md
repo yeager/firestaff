@@ -7226,3 +7226,10 @@ queues the door toggle through F0268. The original-media regression locks
 all three added hashes and native party poses; Hatari RAM confirms the
 first step reached (7,15) west. The western stair and G0196 wall sensor
 remain open.
+
+The recruited west route also crossed the `(6,15)` stair in original-STX
+Hatari. Its RAM pose became `(5,12)` west; the native original-media boot
+probe reached `map=1 party=5,12,3` and the focused Entrance test checks that
+map transition. Nearby moving groups make independent arrival images
+non-deterministic; the observations and open visual comparison are recorded
+in `parity-evidence/csb-atari-west-route-pose-20261222.md`.
