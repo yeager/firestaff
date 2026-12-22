@@ -91,7 +91,8 @@ static int dos_teleporter_test_randbit(void *user)
 /* Authenticated WALL_GFX images and DOS action table. The D1 front ornament
  * follows SKWINDOS/dm2byf.cpp:3798-3806 and dm2bya.cpp:3494-3520. */
 static int dos_wall_ornament_local_palette_light_check(
-    DM2_V1_BootProfile *boot, int graphicsset, uint8_t wall_gfx)
+    DM2_V1_BootProfile *boot, int graphicsset, uint8_t wall_gfx,
+    unsigned distance)
 {
     uint8_t frames[2][DM2_VP_WIDTH * DM2_VP_HEIGHT];
     uint8_t base_palette[16], base_map[256], lit_palette[256];
@@ -108,7 +109,8 @@ static int dos_wall_ornament_local_palette_light_check(
     int has_custom, palette_count;
     int checked = 0, changed = 0;
 
-    if (!boot || !(loader = dm2_v1_boot_asset_loader(boot)) ||
+    if (!boot || distance < 1u || distance > 4u ||
+        !(loader = dm2_v1_boot_asset_loader(boot)) ||
         !dm2_v1_boot_interface_action_table(boot, &table) ||
         !dm2_v1_wall_ornament_material_receipt(
             loader, wall_gfx, 1u, &material) ||
@@ -121,12 +123,12 @@ static int dos_wall_ornament_local_palette_light_check(
         return 0;
     has_custom = dm2_v1_query_gdat_entry_if_loadable(loader,
         DM2_GDAT_CATEGORY_GRAPHICSSET, graphicsset,
-        DM2_GDAT_ENTRY_TYPE_RAW7, 1, &custom_light);
+        DM2_GDAT_ENTRY_TYPE_RAW7, (int)distance, &custom_light);
     if (has_custom != (graphicsset == 5)) return 0;
     if (has_custom) {
         raw7 = dm2_v1_asset_load_typed_sized(loader,
             DM2_GDAT_CATEGORY_GRAPHICSSET, graphicsset,
-            DM2_GDAT_ENTRY_TYPE_RAW7, 1, &raw7_size);
+            DM2_GDAT_ENTRY_TYPE_RAW7, (int)distance, &raw7_size);
         if (!raw7 || raw7_size != 256u) return 0;
     }
     for (int color = 0; color < palette_count; ++color) {
@@ -135,9 +137,18 @@ static int dos_wall_ornament_local_palette_light_check(
         base_map[color] = has_custom ? raw7[source_color] : source_color;
         lit_palette[color] = base_map[color];
     }
-    if (!dm2_v1_interface_action_table_remap_palette(
-            &table, lit_palette, (uint32_t)palette_count, 10u,
+    {
+        static const uint8_t distance_light[5] = {0u, 0u, 12u, 28u, 46u};
+        unsigned base_darkness = has_custom ? 0u : distance_light[distance];
+        unsigned darkness = has_custom ? 10u :
+            64u - (((64u - distance_light[distance]) * 54u) >> 6);
+        if (!dm2_v1_interface_action_table_remap_palette(
+            &table, base_map, (uint32_t)palette_count,
+            (uint8_t)base_darkness, (int16_t)material.colorkey, -1)) return 0;
+        if (!dm2_v1_interface_action_table_remap_palette(
+            &table, lit_palette, (uint32_t)palette_count, (uint8_t)darkness,
             (int16_t)material.colorkey, -1)) return 0;
+    }
     for (int light = 0; light <= 1; ++light) {
         uint8_t *frame = frames[light];
         memset(frame, 0x5a, sizeof(frames[0]));
@@ -153,7 +164,7 @@ static int dos_wall_ornament_local_palette_light_check(
         plan.valid = 1;
         plan.ornament_count = 1;
         plan.ornaments[0].view_square = DM2_SQ_D1C;
-        plan.ornaments[0].light_distance = 1u;
+        plan.ornaments[0].light_distance = (uint8_t)distance;
         plan.ornaments[0].gdat_index =
             dm2_v1_viewport_wall_gfx_map_chip_graphic_index(wall_gfx);
         plan.ornaments[0].image_field = 1u;
@@ -6054,19 +6065,20 @@ int main(int argc, char **argv)
         M11_GameView_Shutdown(&view);
         return 1;
     }
-    if (!dos_wall_ornament_local_palette_light_check(
-            (DM2_V1_BootProfile *)view.dm2BootProfile, 1, 91u) ||
-        !dos_wall_ornament_local_palette_light_check(
-            (DM2_V1_BootProfile *)view.dm2BootProfile, 5, 91u) ||
-        !dos_wall_ornament_local_palette_light_check(
-            (DM2_V1_BootProfile *)view.dm2BootProfile, 1, 5u) ||
-        !dos_wall_ornament_local_palette_light_check(
-            (DM2_V1_BootProfile *)view.dm2BootProfile, 5, 5u)) {
-        fputs("FAIL: DOS wall ornament local palette did not follow c_light\n",
-              stderr);
-        M11_GameView_Shutdown(&view);
-        return 1;
-    }
+    for (unsigned distance = 1u; distance <= 4u; ++distance)
+        if (!dos_wall_ornament_local_palette_light_check(
+                (DM2_V1_BootProfile *)view.dm2BootProfile, 1, 91u, distance) ||
+            !dos_wall_ornament_local_palette_light_check(
+                (DM2_V1_BootProfile *)view.dm2BootProfile, 5, 91u, distance) ||
+            !dos_wall_ornament_local_palette_light_check(
+                (DM2_V1_BootProfile *)view.dm2BootProfile, 1, 5u, distance) ||
+            !dos_wall_ornament_local_palette_light_check(
+                (DM2_V1_BootProfile *)view.dm2BootProfile, 5, 5u, distance)) {
+            fprintf(stderr, "FAIL: DOS wall ornament palette at distance %u\n",
+                    distance);
+            M11_GameView_Shutdown(&view);
+            return 1;
+        }
     if (argc == 2 && strcmp(argv[1], "--outdoor-map41-frame-only") == 0) {
         int ok = dos_outdoor_map41_frame_check(&view, framebuffer);
         if (!ok) fputs("FAIL: DOS map-41 outdoor GDAT frame was rejected\n",

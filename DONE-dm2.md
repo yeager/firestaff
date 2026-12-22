@@ -3643,7 +3643,7 @@ the loadable GRAPHICSSET/type-7 256-byte table (`R_B012`) before `R_B073`
 applies the scene-light darkness. The authenticated DOS archive has these
 tables for GRAPHICSSET 5, distances 1-4. The renderer now uses that branch
 for DOS wall ornaments. The original-media test binds the authenticated
-WALL_GFX/91 IMG9 and WALL_GFX/5 IMG3 images at distance 1 under both
+WALL_GFX/91 IMG9 and WALL_GFX/5 IMG3 images at distances 1-4 under both
 GRAPHICSSET 1 (fallback) and 5 (custom table), draws at controlled light
 0 and 1, and checks the framebuffer palette pairs against the archive's
 local palettes, raw7 and action tables.
