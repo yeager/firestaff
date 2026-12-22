@@ -7757,3 +7757,13 @@ in the entrance view and the same mummy group handle 0x1003 at map 1 (1,10)
 from pose (0,9) facing east. An in-memory cycle injected into the authentic
 group record is rejected atomically. This proves source-chain admission, not
 F0115 draw order, occlusion, creature graphics or visible 3D actors.
+
+## V2.2 unresolved-actor viewport gate
+
+The offscreen viewport now refuses to render a source scene containing
+unresolved Thing candidates, so its 3D image cannot silently omit a creature
+or object. English and Japanese original F31 map 1 mummy poses reject without
+changing output or quad count; the empty entrance and door scenes still
+render. This is an admission guard, not creature rendering. Short timing
+reruns after the guard varied from 0.752 to 1.338 ms p50 on the same local
+renderer, so the diagnostic timing does not establish a stable budget.

@@ -6,6 +6,7 @@
 #include "csb_v22_live_material_f31.h"
 #include "csb_v22_live_scene_pc34.h"
 #include "csb_v22_source_environment.h"
+#include "csb_v22_scene_things_pc34.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -75,6 +76,7 @@ int csb_v22_gl_viewport_draw(
     CSB_V22_SceneSnapshot snapshot;
     CSB_V22_SceneMesh mesh;
     CSB_V22_DrawPacket packet;
+    CSB_V22_SceneThings things;
     CSB_V22_LiveMaterialF31 *next = NULL;
     const CSB_V22_LiveMaterialF31 *material;
     float environment[CSB_V22_ENV_FLOATS];
@@ -82,7 +84,10 @@ int csb_v22_gl_viewport_draw(
     if (!viewport || !(state = (CSB_V22_GLViewportState *)viewport->state) ||
         !state->healthy || !profile || !runtime || !active_palette_rgb6 ||
         !view_projection || !output_rgba || !out_quads ||
-        !csb_v22_live_scene_build_pc34(runtime, &snapshot, &mesh)) return 0;
+        !csb_v22_live_scene_build_pc34(runtime, &snapshot, &mesh) ||
+        !csb_v22_scene_things_collect_pc34(runtime->dungeon_handle,
+                                            &snapshot, &things) ||
+        things.count != 0) return 0;
     /* ReDMCSB DUNVIEW.C F0093:1996-2020 changes active color registers;
      * F0128:2750-2814 draws the current source square view. Do not retain
      * a previous packet across either palette or party-pose changes. */

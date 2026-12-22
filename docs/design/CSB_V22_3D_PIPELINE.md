@@ -254,7 +254,12 @@ entrance view, but at map 1 pose (0,9) facing east the collector finds the
 same C04 mummy group handle 0x1003 at (1,10). An injected cycle in the
 in-memory copy of that original record is rejected without changing the
 output. The original source raster for this group is still not in the 3D
-atlas, so the viewport must not claim creature-complete play.
+atlas, so the viewport must not claim creature-complete play. The offscreen
+viewport now rejects a scene with any unresolved Thing candidate before
+touching its output buffer or quad count. English and Japanese original-media
+probes confirm this on the map 1 mummy pose, while the empty entrance and door
+poses still render. This is a temporary admission boundary; the 3D mode must
+render all source actors before release.
 The original-media viewport probe can also run `--bench`, which warms twenty
 frames and times 120 steady closed-door frames including source-scene build,
 GL draw and synchronous 640x400 RGBA readback. On the local Mesa radeonsi
@@ -263,6 +268,9 @@ Raphael/Mendocino renderer, the English run measured p50 0.882 ms and p95
 single-view GPU diagnostic. It does not measure M11 composition, camera
 movement, palette refresh, missing actors, post-processing beyond the
 current passes or sustained gameplay; those remain performance gates.
+Repeating the short benchmark after the Thing gate produced English p50 values
+from 0.752 to 1.338 ms under changing local load. This probe is useful for
+gross regressions but is too variable to set a frame budget.
 The source D1C pit images decode as 139x24 visible and 144x24 invisible in
 both languages. Synthetic pit/invisible-pit poses from the original door view
 draw 498/456 vertices with their respective image families; their English

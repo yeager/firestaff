@@ -3618,3 +3618,6 @@ The new source Thing collector finds a real C04 mummy group in F31 map 1.
 Resolve its F0115 cells, aspect and native GRAPHICS.DAT image, then render
 and compare the group in an authenticated view; extend to all group/object/
 projectile/explosion classes before enabling V2.2 gameplay.
+The viewport currently rejects any scene with unresolved Thing candidates.
+Remove this gate only as each source actor class receives verified geometry,
+material and interaction coverage.

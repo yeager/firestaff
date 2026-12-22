@@ -306,6 +306,17 @@ int main(int argc, char **argv)
                                   second, pixels, WIDTH * 4,
                                   &viewport_quads) ||
         memcmp(first, second, pixels) != 0) goto cleanup;
+    memcpy(saved, second, pixels);
+    runtime->current_level = 1;
+    runtime->party_x = 0;
+    runtime->party_y = 9;
+    runtime->party_dir = 1;
+    if (csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+                                 initial_palette, view_projection,
+                                 second, pixels, WIDTH * 4,
+                                 &viewport_quads) || viewport_quads != 78 ||
+        memcmp(saved, second, pixels) != 0) goto cleanup;
+    runtime->current_level = 0;
     if (bench) {
         double milliseconds[120];
         uint64_t frequency = SDL_GetPerformanceFrequency();
@@ -327,7 +338,7 @@ int main(int argc, char **argv)
                milliseconds[60], milliseconds[114],
                (const char *)glGetString(GL_RENDERER));
     }
-    printf("CSB V2.2 reusable GL: door=%d entrance=%d changed=%zu transitions=%zu palette_changed=%zu atmosphere_changed=%zu exposure_changed=%zu viewport=door/entrance/palette/invalid restored=yes\n",
+    printf("CSB V2.2 reusable GL: door=%d entrance=%d changed=%zu transitions=%zu palette_changed=%zu atmosphere_changed=%zu exposure_changed=%zu viewport=door/entrance/palette/invalid/mummy-gate restored=yes\n",
            quads, entrance_quads, changed, transitions, palette_changed,
            atmosphere_changed, exposure_changed);
     ok = 1;
