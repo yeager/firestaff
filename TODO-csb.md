@@ -3281,3 +3281,10 @@ pixels match source geometry in 45 opening captures. Five intermediate
 captures show the new door step above a scanline seam and the prior step
 below it, with a few transition-row pixels still unmatched. Compare the
 exposed F0797 viewport and source timing with a current native frame.
+
+Once the Atari doors reached step 31, the exposed F0797 viewport at
+x=0..223, y=33..168 was stable across captures 34–50 of the normal-speed
+Hatari run. Its 224x136 raw RGB SHA-256 is
+`91dd8785e70fc61b1159fd2df5403daf867173ef5852928bddfe456c8410290f`
+and it contains six RGB colors. This is a matched original target for a
+current native F0797 viewport draw, not proof of that draw.
