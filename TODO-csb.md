@@ -3556,9 +3556,10 @@ for source-only views; fully closed source doors have two-sided panels and
 open state-0 doors have no panel. Moving states 1-3 and destroyed state 5
 still need door-thing type and source zone placement.
 Visible pit shaft and invisible-pit floor geometry are in the source-scene
-mesh, but neither F31 startup dungeon contains a pit square. Decode the
-source-selected invisible-pit bitmap and use the authenticated F31 save
-corpus to seek a real pit view for appearance comparison. Build
+mesh, but neither F31 startup dungeon nor the authenticated Japanese F31
+save corpus contains a pit square. The source-selected D1C visible and
+invisible pit bitmaps now decode and reach synthetic GPU probe poses. Obtain
+an authentic pit scene to compare their projection and interactions. Build
 side stair and landing continuity, moving/destroyed door,
 teleporter, fake-wall ornaments,
 object and
@@ -3569,11 +3570,12 @@ shadows, atmospheric depth, reflections, tone mapping, bloom, temporal AA and
 velocity-based motion blur across the scene. Measure frame time and memory on
 supported hardware. Preserve Original mode and keep V2.2 unavailable until a
 complete playable 3D path can be verified with original media.
-An offscreen GPU geometry diagnostic passes for the entrance and west door
+An offscreen GPU geometry diagnostic passes for the entrance, west door and
+synthetic visible/invisible pit poses
 with source-image textures from a bounded sRGB atlas;
 connect a production GPU viewport to M11 only after source materials and
 the remaining object classes are admitted.
-Original FM Towns floor, ceiling, D1C wall and door-set-0 panel pixels now
+Original FM Towns floor, ceiling, D1C wall, door-set-0 panel and D1C pit pixels now
 decode to linear albedo and are bound in the probe. Review UVs and the live
 F0093 palette changes; add other active sets. A bounded source-image detail
 estimate is lit with a direct-light dielectric GGX model in the separate GPU

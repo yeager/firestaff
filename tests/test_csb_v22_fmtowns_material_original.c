@@ -29,12 +29,12 @@ static uint8_t *read_bounded(const char *path, size_t *out_size)
 
 int main(int argc, char **argv)
 {
-    static const int expected_width[] = {224, 224, 160, 96};
-    static const int expected_height[] = {97, 39, 111, 88};
+    static const int expected_width[] = {224, 224, 160, 96, 139, 144};
+    static const int expected_height[] = {97, 39, 111, 88, 24, 24};
     uint8_t *graphics, *executable;
     uint8_t palette[256][3];
     CSB_V22_MaterialPixel *pixels;
-    CSB_V22_AtlasRect rects[4];
+    CSB_V22_AtlasRect rects[CSB_V22_F31_SURFACE_COUNT];
     uint8_t *atlas;
     uint8_t *detail;
     size_t graphics_size = 0, executable_size = 0;
@@ -58,7 +58,7 @@ int main(int argc, char **argv)
         free(graphics); free(executable); free(pixels); free(atlas); free(detail);
         return 1;
     }
-    for (surface = 0; surface < 4; ++surface) {
+    for (surface = 0; surface < CSB_V22_F31_SURFACE_COUNT; ++surface) {
         int width = 0, height = 0;
         size_t i, count;
         float min_luma = 3.0f, max_luma = 0.0f;
@@ -107,12 +107,12 @@ int main(int argc, char **argv)
         for (index = 3; index < CSB_V22_F31_ATLAS_RGBA_BYTES; index += 4) {
             opaque += atlas[index] == 255;
         }
-        if (opaque != 56672u) {
+        if (opaque != 63464u) {
             fprintf(stderr, "FAIL: original atlas opaque count %zu\n", opaque);
             free(graphics); free(executable); free(pixels); free(atlas); free(detail);
             return 1;
         }
-        for (surface = 0; surface < 4; ++surface) {
+        for (surface = 0; surface < CSB_V22_F31_SURFACE_COUNT; ++surface) {
             if (rects[surface].width != expected_width[surface] ||
                 rects[surface].height != expected_height[surface] ||
                 rects[surface].u0 >= rects[surface].u1 ||
@@ -155,7 +155,7 @@ int main(int argc, char **argv)
                 return 1;
             }
         }
-        if (estimated != 56672u || changed_normal < 1000u ||
+        if (estimated != 63464u || changed_normal < 1000u ||
             changed_roughness < 1000u) {
             fputs("FAIL: original source detail lacks variation\n", stderr);
             return 1;

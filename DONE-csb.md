@@ -7536,4 +7536,18 @@ the distinct bitmap selection in `DUNVIEW.C`:7005-7013. The local test
 checks its 38-quads topology and winding; English and Japanese F31 startup
 scenes still pass their existing original-media tests. Their dungeon files
 contain no pit square, and the invisible-pit source bitmap is not decoded
-yet, so original appearance remains unverified.
+yet in that batch. The source-bitmap follow-up below supersedes that gap;
+original pit appearance remains unverified.
+
+## V2.2 original D1C pit images
+
+ReDMCSB `DEFS.H` MEDIA720:2335-2344 selects original F31 item 55 for the
+visible D1C pit and 61 for the invisible D1C pit. Both English and Japanese
+`GRAPHICS.DAT` files decode these as 139x24 and 144x24. The in-memory
+512x256 atlas now holds six source images and 63,464 opaque pixels; its
+estimated detail map covers those pixels. Offscreen source-media probes
+using synthetic pit flags draw 498 and 456 vertices respectively. Their
+English captures differ in 32,445 pixels and were inspected locally. This
+proves the distinct original images reach the GPU. The perspective-baked
+graphics distort on the 3D surfaces, and no available original F31 dungeon
+contains a pit scene for emulator comparison.

@@ -37,7 +37,7 @@ static float source_luma(const uint8_t *rgba, int x, int y)
  * physical normal or roughness data, so these gradients are V2.2 estimates. */
 int csb_v22_fmtowns_estimate_detail_atlas(
     const uint8_t *albedo_rgba, size_t albedo_size,
-    const CSB_V22_AtlasRect rects[4],
+    const CSB_V22_AtlasRect rects[CSB_V22_F31_SURFACE_COUNT],
     uint8_t *output_rgba, size_t output_size)
 {
     uint8_t *next;
@@ -48,7 +48,7 @@ int csb_v22_fmtowns_estimate_detail_atlas(
         albedo_rgba == output_rgba) return 0;
     next = (uint8_t *)calloc(CSB_V22_F31_ATLAS_RGBA_BYTES, 1u);
     if (!next) return 0;
-    for (surface = 0; surface < 4; ++surface) {
+    for (surface = 0; surface < CSB_V22_F31_SURFACE_COUNT; ++surface) {
         int x0 = (int)lroundf(rects[surface].u0 *
                              CSB_V22_F31_ATLAS_WIDTH - 0.5f);
         int y0 = (int)lroundf(rects[surface].v0 *
@@ -95,13 +95,15 @@ int csb_v22_fmtowns_build_albedo_atlas(
     const uint8_t *graphics, size_t graphics_size,
     const uint8_t palette_rgb6[256][3],
     uint8_t *output_rgba, size_t output_size,
-    CSB_V22_AtlasRect output_rects[4])
+    CSB_V22_AtlasRect output_rects[CSB_V22_F31_SURFACE_COUNT])
 {
-    static const int x[4] = {1, 227, 1, 163};
-    static const int y[4] = {1, 1, 100, 100};
+    static const int x[CSB_V22_F31_SURFACE_COUNT] =
+        {1, 227, 1, 163, 261, 261};
+    static const int y[CSB_V22_F31_SURFACE_COUNT] =
+        {1, 1, 100, 100, 100, 127};
     uint8_t *next;
     CSB_V22_MaterialPixel *pixels;
-    CSB_V22_AtlasRect rects[4];
+    CSB_V22_AtlasRect rects[CSB_V22_F31_SURFACE_COUNT];
     int surface;
     if (!graphics || !palette_rgb6 || !output_rgba || !output_rects ||
         output_size < CSB_V22_F31_ATLAS_RGBA_BYTES) return 0;
@@ -112,7 +114,7 @@ int csb_v22_fmtowns_build_albedo_atlas(
         free(next); free(pixels);
         return 0;
     }
-    for (surface = 0; surface < 4; ++surface) {
+    for (surface = 0; surface < CSB_V22_F31_SURFACE_COUNT; ++surface) {
         int width, height, row, column;
         if (!csb_v22_fmtowns_material_from_graphics(
                 graphics, graphics_size, (CSB_V22_F31Surface)surface,

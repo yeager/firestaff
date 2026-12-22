@@ -19,14 +19,15 @@ bounded indexed plane and its source RGB6 palette to linear albedo. Its flat
 normal, roughness 1 and metallic 0 are conservative defaults. They do not
 represent authored normal or roughness maps. Material maps need a documented
 derivation or an original-media source before they can be enabled.
-`csb_v22_fmtowns_material_from_graphics` now decodes four source item families
-from an admitted FM Towns `GRAPHICS.DAT`: floor 78, ceiling 79, D1C wall 97
-and door-set-0 D1C panel 248. The base LIGHT palette is scanned from the
-original F31 executable with the source G8151 signature and six-row
+`csb_v22_fmtowns_material_from_graphics` now decodes six source item families
+from an admitted FM Towns `GRAPHICS.DAT`: floor 78, ceiling 79, D1C wall 97,
+door-set-0 D1C panel 248, and visible/invisible D1C pits 55/61. The base
+LIGHT palette is scanned from the original F31 executable with the source
+G8151 signature and six-row
 validation. The English and Japanese original-media tests check dimensions,
 palette values, color variation and conservative material defaults. F0093
 dynamic color replacements, later wall/floor/door sets and reviewed texture
-UVs remain open. The four images are bound in the separate GPU probe below.
+UVs remain open. The six images are bound in the separate GPU probe below.
 
 `csb_v22_scene_cell_from_pc34_view_square` maps the PC/I34 view-square IDs
 in ReDMCSB `DEFS.H` MEDIA720 to depth and lateral offsets, including D2L2,
@@ -67,13 +68,15 @@ F0172:2628-2646. Open visible pits emit a ceiling, four floor-rim pieces and
 four inward shaft walls; the rim width and shaft depth are V2.2 modelling
 choices based on the source's pit bitmap call in `DUNVIEW.C`:7005-7013.
 Open invisible pits retain a distinct floor surface so the source-selected
-invisible-pit bitmap family can later be bound without changing geometry or game
-state. The probe temporarily maps it to the admitted floor bitmap. The
+invisible-pit bitmap can be bound without changing geometry or game state.
+The probe now samples the original D1C invisible-pit image. The
 focused mesh test checks counts, surface classes and winding. Neither
 available F31 startup dungeon contains a pit square, so the English/Japanese
 original-media scene tests only show that existing entrance and closed-door
-views still build. The separate F31 user-save corpus has an authenticated
-saved dungeon but is not yet a V2.2 pit test.
+views still build. A bounded scan of the authenticated Japanese F31 user-save
+dungeon also found two maps and no pit squares. The pit probe below replaces
+the authentic D1C door byte with source pit flags to test material delivery;
+it is not a recorded game pose.
 Front-facing stairs use the source up flag and orientation test to build four
 treads and risers. The number and dimensions of steps are a V2.2 modelling
 choice, not a reconstruction of F0114 bitmap pixels. Side-view stair
@@ -83,11 +86,11 @@ geometry, landing continuity and the next-map connection remain open.
 
 `probes/firestaff_csb_v22_gl_mesh_probe.c` opens an offscreen OpenGL 3.3 core
 context and draws the source-derived entrance or west-door mesh with depth
-testing and face culling. It decodes the four source bitmap families and
+testing and face culling. It decodes the six source bitmap families and
 packs their sRGB albedo into a bounded 512x256 atlas in RAM and uploads it
 as an sRGB GPU texture. On this host, Mesa 4.6 rendered 360 vertices for the
 English and Japanese entrance views and 468 for the closed-door views. The
-English and Japanese original-media tests each find 56,672 opaque atlas
+English and Japanese original-media tests each find 63,464 opaque atlas
 pixels. GPU readback records 36,610 horizontal color transitions for the
 entrance and 30,057 for the door view, confirming that source image detail
 reaches the framebuffer. The 90-degree vertical diagnostic camera
@@ -101,9 +104,9 @@ budget is verified.
 
 `csb_v22_fmtowns_estimate_detail_atlas` computes a tangent-space normal and
 roughness estimate from local linear-light differences in each original
-bitmap, staying inside the four source rectangles. The English and Japanese
-original-media tests cover all 56,672 admitted pixels and find 29,379 with non-flat
-estimates. These are artistic estimates from already perspective-projected
+bitmap, staying inside the six source rectangles. The English and Japanese
+original-media tests cover all 63,464 admitted pixels and find 30,909 with
+non-flat estimates. These are artistic estimates from already perspective-projected
 color images, not physical measurements or authored source maps. The GPU
 probe now samples both atlases and applies a direct-light dielectric GGX
 BRDF to every mesh surface, followed by a bounded filmic curve. The English
@@ -121,6 +124,12 @@ full range. A captured door frame was inspected locally. Surface orientation
 and UVs must be reviewed before a playable PBR path. There is no HDRI
 environment lighting, shadow, reflection, temporal history or live game
 integration in this probe.
+The source D1C pit images decode as 139x24 visible and 144x24 invisible in
+both languages. Synthetic pit/invisible-pit poses from the original door view
+draw 498/456 vertices with their respective image families; their English
+GPU captures differ in 32,445 of 256,000 pixels. Both captures were inspected
+locally and show significant projection distortion. This verifies original
+image selection and GPU delivery, not pit appearance parity with an emulator.
 
 The probe builds without touching game files or extracting media to disk:
 

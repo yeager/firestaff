@@ -10,7 +10,10 @@ typedef enum CSB_V22_F31Surface {
     CSB_V22_F31_FLOOR_SET0 = 0,
     CSB_V22_F31_CEILING_SET0 = 1,
     CSB_V22_F31_WALL_D1C_SET0 = 2,
-    CSB_V22_F31_DOOR_D1C_SET0 = 3
+    CSB_V22_F31_DOOR_D1C_SET0 = 3,
+    CSB_V22_F31_PIT_VISIBLE_D1C = 4,
+    CSB_V22_F31_PIT_INVISIBLE_D1C = 5,
+    CSB_V22_F31_SURFACE_COUNT = 6
 } CSB_V22_F31Surface;
 
 /* Read ReDMCSB G8151..G8156 LIGHT rows from a bounded original F31 executable
@@ -21,7 +24,7 @@ int csb_v22_fmtowns_base_palette_rgb6(const uint8_t *executable,
                                         uint8_t output[256][3]);
 
 /* Decode selected original F31 GRAPHICS.DAT items into caller-owned linear
- * albedo materials. Source: DEFS.H MEDIA720 indices 78,79,97 and 248;
+ * albedo materials. Source: DEFS.H MEDIA720 indices 78,79,97,248,55,61;
  * IMAGE2.C F0689 through csb_v1_fmtowns_graphics_decode_item. */
 int csb_v22_fmtowns_material_from_graphics(
     const uint8_t *graphics, size_t graphics_size, CSB_V22_F31Surface surface,

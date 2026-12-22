@@ -59,7 +59,7 @@ int csb_v22_fmtowns_material_from_graphics(
     const uint8_t palette_rgb6[256][3], CSB_V22_MaterialPixel *output,
     size_t output_count, int *out_width, int *out_height)
 {
-    static const uint16_t items[] = {78u, 79u, 97u, 248u};
+    static const uint16_t items[] = {78u, 79u, 97u, 248u, 55u, 61u};
     uint8_t indexed[224u * 136u];
     CSB_V1_FmtownsItemDecodeReceipt receipt;
     size_t count;

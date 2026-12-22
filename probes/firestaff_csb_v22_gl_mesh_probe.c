@@ -80,7 +80,7 @@ static uint8_t *read_bounded(const char *path, size_t *out_size)
 static int source_albedo_atlas(const char *graphics_path,
                                const char *executable_path,
                                uint8_t *atlas,
-                               CSB_V22_AtlasRect rects[4])
+                               CSB_V22_AtlasRect rects[CSB_V22_F31_SURFACE_COUNT])
 {
     uint8_t *graphics, *executable;
     uint8_t palette[256][3];
@@ -109,6 +109,8 @@ static int surface_family(CSB_V22_MeshSurface surface)
         surface == CSB_V22_MESH_PIT_INVISIBLE_FLOOR) family = 0;
     if (surface == CSB_V22_MESH_CEILING) family = 1;
     if (surface == CSB_V22_MESH_DOOR) family = 3;
+    if (surface == CSB_V22_MESH_PIT_RIM) family = 4;
+    if (surface == CSB_V22_MESH_PIT_INVISIBLE_FLOOR) family = 5;
     return family;
 }
 
@@ -199,7 +201,7 @@ int main(int argc, char **argv)
     GLuint hdr_framebuffer, hdr_color, hdr_depth;
     float vertices[CSB_V22_SCENE_MESH_MAX_QUADS * 6 * FLOATS_PER_VERTEX];
     float view_projection[16] = {0};
-    CSB_V22_AtlasRect atlas_rects[4];
+    CSB_V22_AtlasRect atlas_rects[CSB_V22_F31_SURFACE_COUNT];
     uint8_t *atlas;
     uint8_t *detail;
     uint8_t *pixels;
@@ -212,8 +214,9 @@ int main(int argc, char **argv)
     float peak_radiance = 0.0f;
 
     if (argc < 5 || argc > 6 ||
-        (strcmp(argv[4], "entrance") && strcmp(argv[4], "door"))) {
-        fputs("usage: probe original-DUNGEON.DAT original-GRAPHICS.DAT original-CHTW.EXP entrance|door [capture.ppm]\n",
+        (strcmp(argv[4], "entrance") && strcmp(argv[4], "door") &&
+         strcmp(argv[4], "pit") && strcmp(argv[4], "invisible-pit"))) {
+        fputs("usage: probe original-DUNGEON.DAT original-GRAPHICS.DAT original-CHTW.EXP entrance|door|pit|invisible-pit [capture.ppm]\n",
               stderr);
         return 2;
     }
@@ -233,12 +236,25 @@ int main(int argc, char **argv)
         fputs("FAIL: cannot load original dungeon\n", stderr);
         return 1;
     }
-    party_x = !strcmp(argv[4], "door") ? 8 : 9;
-    party_y = !strcmp(argv[4], "door") ? 15 : 0;
-    direction = !strcmp(argv[4], "door") ? 3 : 2;
+    party_x = strcmp(argv[4], "entrance") ? 8 : 9;
+    party_y = strcmp(argv[4], "entrance") ? 15 : 0;
+    direction = strcmp(argv[4], "entrance") ? 3 : 2;
     if (!csb_v22_scene_snapshot_build(read_source_square, &dungeon, level,
-                                       party_x, party_y, direction, &snapshot) ||
-        !csb_v22_scene_mesh_build(&snapshot, &mesh)) {
+                                       party_x, party_y, direction, &snapshot)) {
+        fputs("FAIL: source scene is not admitted\n", stderr);
+        csb_v1_dungeon_free(&dungeon);
+        return 1;
+    }
+    if (!strcmp(argv[4], "pit") || !strcmp(argv[4], "invisible-pit")) {
+        /* These two poses replace the authentic closed D1C door byte with
+         * source pit flags for a material-path diagnostic. F31's available
+         * startup maps contain no pit; this is not an emulator parity pose. */
+        snapshot.cells[3].raw_square = (2 << 5) | 8 |
+            (!strcmp(argv[4], "invisible-pit") ? 4 : 0);
+        snapshot.cells[3].square_type = 2;
+        snapshot.cells[3].door_state = -1;
+    }
+    if (!csb_v22_scene_mesh_build(&snapshot, &mesh)) {
         fputs("FAIL: source scene is not admitted\n", stderr);
         csb_v1_dungeon_free(&dungeon);
         return 1;
