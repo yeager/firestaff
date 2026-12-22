@@ -46,6 +46,20 @@ surface after the second scripted step and one wait frame. This checks one
 scroll raster stage; the capture methods do not establish equal VBlank counts
 or the complete cadence.
 
+A follow-up comparison of the normal-speed Hatari captures `grab0008` through
+`grab0013` against the original-font C015 source model found exact 8,960-pixel
+matches at model VBlank steps 14, 15, 17, 18, 20, and 21 respectively. The
+earlier captures `grab0001` through `grab0007` were taken while the message was
+still being written and did not match a completed model step. This confirms
+that the stable intermediate scroll rasters are already generated correctly
+by `csb_atari_message_vblank`; the ordinary SDL loop does not present every
+source wait step because `wait_for_scroll` in
+`src/csb/csb_v1_atari_message_area.c` advances the stored raster synchronously
+and accounts for those advances with `prepaid_vblanks`. A presentation fix
+must preserve the logical source order while exposing the intervening raster
+states on host VBlank edges. The matched step numbers do not establish a
+wall-clock phase match between the two capture methods.
+
 In the boot probe, the same intermediate surface remains through `wait69`;
 `wait70` clears C015 to the original Hatari settled surface, SHA-256
 `010928b46bb6bf8bb3cee61ac400e2d808ef5064a1eb9e6a83ceb008d68b80a7`

@@ -49,6 +49,10 @@ Hatari at all 64,000 pixels. One intermediate C015 scroll surface matches
 Hatari at all 8,960 pixels. The boot-probe `wait69`/`wait70` transition
 matches the intermediate and cleared Hatari surfaces respectively; the
 ordinary SDL loop's complete visible cadence remains open.
+Normal-speed Hatari C015 captures at six stable intermediate frames match
+the original-font source model exactly at VBlank steps 14, 15, 17, 18, 20,
+and 21. The remaining work is to present source wait states at host VBlank
+edges without changing source text order or expiry; see the parity evidence.
 
 Compare the Atari native-origin composition and inventory against a
 matching original capture. Verify F31J editor raster with the original
