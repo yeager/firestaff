@@ -8716,6 +8716,8 @@ static void dm2_v1_render_wall_ornaments_with_replay(
         int width = 0, height = 0, stride = 0;
         int gdat_index;
         int owned_pixels = 0;
+        uint8_t ornament_palette256[256];
+        int ornament_palette256_ready = 0;
         const DM2_V1_WallOrnamentRender *ornament = NULL;
 
         if (sq->square_type != DM2_SQUARE_WALL ||
@@ -8882,6 +8884,63 @@ static void dm2_v1_render_wall_ornaments_with_replay(
             owned_pixels = 1;
             s->active_asset_palette_hash = palette_hash;
             s->active_asset_palette_ready = 1;
+            if (s->gdat_c_light_receipt_ready && s->asset_profile) {
+                static const uint8_t distance_light[5] = {0u, 0u, 12u, 28u, 46u};
+                DM2_V1_BootProfile *profile = (DM2_V1_BootProfile *)s->asset_profile;
+                DM2_V1_GdatEntryQueryReceipt custom_light;
+                DM2_V1_InterfaceActionTable action_table;
+                unsigned distance = ornament->light_distance;
+                unsigned scene_darkness = (unsigned)s->gdat_c_light_level * 10u;
+                unsigned darkness;
+                /* SKWINDOS/dm2bya.cpp:3494-3520 SKW_32cb_0804 uses
+                 * table1d6c10[distance] and R_B073 when the graphics-set
+                 * category-8/type-7 light table is not loadable. */
+                if (distance > 4u || scene_darkness > 64u) {
+                    dm2_v1_asset_free_pixels((uint8_t *)pixels);
+                    dm2_v1_block_source_material(
+                        s, DM2_V1_VIEWPORT_BLOCKED_MATERIAL_WALL_ORNAMENT);
+                    continue;
+                }
+                if (profile->platform == DM2_PLATFORM_PC_EN ||
+                    profile->platform == DM2_PLATFORM_PC_FR ||
+                    profile->platform == DM2_PLATFORM_PC_JEWEL) {
+                    int has_custom_light = dm2_v1_query_gdat_entry_if_loadable(
+                            s->asset_loader, DM2_GDAT_CATEGORY_GRAPHICSSET,
+                            s->gdat_scene_material_index,
+                            DM2_GDAT_ENTRY_TYPE_RAW7, (int)distance,
+                            &custom_light);
+                    /* The category-8/type-7 branch uses _0b36_037e; retain
+                     * its material until its source table is bound. */
+                    if (!has_custom_light) {
+                        if (!dm2_v1_boot_interface_action_table(
+                                profile, &action_table)) {
+                            dm2_v1_asset_free_pixels((uint8_t *)pixels);
+                            dm2_v1_block_source_material(
+                                s, DM2_V1_VIEWPORT_BLOCKED_MATERIAL_WALL_ORNAMENT);
+                            continue;
+                        }
+                        darkness = 64u - (((64u - distance_light[distance]) *
+                                          (64u - scene_darkness)) >> 6);
+                        if (format == DM2_IMG_FMT_IMG9) {
+                            for (unsigned color = 0; color < 256u; ++color)
+                                ornament_palette256[color] = (uint8_t)color;
+                            ornament_palette256_ready = 1;
+                        }
+                        if (!dm2_v1_interface_action_table_remap_palette(
+                                &action_table,
+                                ornament_palette256_ready ? ornament_palette256 :
+                                    s->active_asset_palette16,
+                                ornament_palette256_ready ? 256u : 16u,
+                                (uint8_t)darkness, (int16_t)ornament->colorkey,
+                                -1)) {
+                            dm2_v1_asset_free_pixels((uint8_t *)pixels);
+                            dm2_v1_block_source_material(
+                                s, DM2_V1_VIEWPORT_BLOCKED_MATERIAL_WALL_ORNAMENT);
+                            continue;
+                        }
+                    }
+                }
+            }
         } else if (dm2_v1_fetch_viewport_local_material(
                        s, gdat_index, &pixels, &width, &height, &stride) != 0 ||
                    !pixels || width <= 0 || height <= 0 || stride < width) {
@@ -8906,7 +8965,7 @@ static void dm2_v1_render_wall_ornaments_with_replay(
                     s, DM2_V1_VIEWPORT_BLOCKED_MATERIAL_WALL_ORNAMENT);
                 continue;
             }
-            dm2_v1_blit_scaled_material_bitmap_region_ex(
+            dm2_v1_blit_scaled_material_bitmap_region_mapped(
                 s, s->framebuffer, s->fb_stride,
                 dst->x, dst->y, dst->w, dst->h,
                 pixels, src->x, src->y, src->w, src->h, stride,
@@ -8915,7 +8974,10 @@ static void dm2_v1_render_wall_ornaments_with_replay(
                         ? (int)s->gdat_scene_colorkey
                         : DM2_COLOR_TRANSPARENT),
                 ornament->mirror_flip,
-                &s->gdat_material_palette_wall_consumed_count);
+                &s->gdat_material_palette_wall_consumed_count,
+                ornament_palette256_ready ? ornament_palette256 : NULL);
+            if (ornament_palette256_ready)
+                ++s->gdat_material_palette_wall_consumed_count;
         }
         if (ornament && ornament->overlay_valid) {
             const DM2_V1_ViewportRect *dst = &ornament->overlay_dst_rect;

@@ -18764,6 +18764,7 @@ static void dm2_runtime_bind_wall_ornament_plan(
                         stretch_x = 0x4c;
                     entry = &plan->ornaments[plan->ornament_count++];
                     entry->view_square = square;
+                    entry->light_distance = (uint8_t)distance;
                     entry->source_map_x = surface->source_map_x;
                     entry->source_map_y = surface->source_map_y;
                     entry->gdat_index =
@@ -18861,6 +18862,7 @@ static void dm2_runtime_bind_wall_ornament_plan(
         }
         entry = &plan->ornaments[plan->ornament_count++];
         entry->view_square = square;
+        entry->light_distance = (uint8_t)distance;
         entry->source_map_x = surface->source_map_x;
         entry->source_map_y = surface->source_map_y;
         entry->gdat_index = dm2_v1_viewport_wall_gfx_map_chip_graphic_index(

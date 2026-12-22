@@ -3605,3 +3605,20 @@ path. The authentic DOS New Game pit/stairs test passes and asserts both maps
 equal the destination after each committed transition. The alternate
 teleporter map, delayed queue admission and actual playback require separate
 verification.
+
+2026-12-22 DM2 DOS New Game wall-ornament IMG9 palette lighting: At the
+walked map-0 `(2,4,north)` pose, the front and right machine displays are
+WALL_GFX/91 ornaments. SKProject `SKWINDOS/dm2byf.cpp:3798-3806` feeds the
+distance to `SKW_QUERY_TEMP_PICST`; `dm2bya.cpp:3494-3520` selects
+`R_B073` when GRAPHICSSET/type-7 distance data is unavailable. The
+authenticated DOS field-1 image is 8-bit IMG9 and graphics-set 1 has no
+loadable type-7 distance-1 entry. The renderer now translates all 256 image
+indexes with the source darkness formula, preserving the colorkey. A DOS
+original-media regression draws that image at controlled scene light 0 and
+1 and checks actual framebuffer pixels against the authenticated action
+table. A rebuilt Firestaff route changed 7,929 of 30,464 viewport RGB
+pixels at this pose; a rough host RGB comparison with the saved original DOS
+capture reduced mean absolute channel error from 12.39 to 5.57. The
+original capture has unaligned ticks and no indexed-pixel dump, so this
+does not establish pixel-perfect parity or identify the user's later
+photographed cave pose.

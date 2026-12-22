@@ -1,6 +1,7 @@
 # Unreleased development notes
 
 - Flip the original DOS DM1 Hall door's right frame; the corrected viewport matches the same-archive DOSBox-X capture pixel for pixel.
+- Darken DOS DM2 8-bit wall ornaments with the source distance and scene-light palette translation; the authenticated New Game machine displays now resemble the original capture more closely.
 - Verify the first Atari CSB Mirror Resurrect and F1 inventory through the normal SDL game loop against Hatari, including live title and Entrance handoffs; the open panel matches outside the known RNG bar-tip zone.
 - Verify that Escape stays within Atari CSB's C027 Reincarnate editor, matching Hatari's modal keyboard list without freezing the game.
 - Verify against Hatari that Atari CSB Reincarnate rejects OK with an empty name and keeps the original C027 form visible at full-frame pixel parity.

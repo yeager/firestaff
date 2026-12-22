@@ -5386,16 +5386,23 @@ later changed only 142 of 30,464 viewport RGB pixels; sixteen Firestaff
 runtime ticks left its frame unchanged. Host-captured RGB and unaligned
 simulation ticks do not establish indexed-pixel or palette parity, and this
 pose has not been identified as either user photograph.
-SKProject `SKWINDOS/dm2bya.cpp:3660-3724` routes teleporter-tile imagery
-through `SKW_32cb_0649` (`:3476-3491`), which applies `R_B073` to its local
-PAL16 with the scene light `v1e12d2`. Firestaff reports light level zero at
-this pose, so that remap alone would be an identity if the light receipt is
-correct. The local pcrecomp reconstruction's `skull-functions.json` catalog
-has no semantic teleporter/palette attribution yet. The source-owned
-nonzero-light remap now has an original-media material regression
-(DONE-dm2.md), but it does not explain the zero-light paired capture.
-Compare the original indexed image, display palette and light state at the
-paired pose before changing its remaining renderer path.
+The paired-pose wall-ornament plan identifies three `WALL_GFX/91` images,
+including the front machine at map 0 `(2,2)`, with fields 0/1. The source
+field-1 image is IMG9 with 8-bit pixels and an identity 256-color palette.
+A runtime trace reports scene light level 1; the earlier level-zero
+diagnostic evaluated a light output argument before
+the function that filled it. SKProject `SKWINDOS/dm2byf.cpp:3670-3825`
+routes `DRAW_WALL_ORNATE` through `SKW_QUERY_TEMP_PICST`, and
+`SKWINDOS/dm2bya.cpp:3494-3520` remaps that image's palette according to
+distance and scene light. The authenticated DOS graphics-set 1 has no
+loadable category-8/type-7 distance-1 table, so its `R_B073` branch applies.
+Firestaff now uses the 256-entry remap for IMG9 ornaments; the original-media
+regression and same-pose visual comparison are in DONE-dm2.md. The local
+pcrecomp `skull-functions.json` catalog still has no confirmed semantic
+match for this routine. Compare aligned original indexed pixels and the
+other distance/material branches before claiming full dungeon parity.
+Graphics sets with a loadable category-8/type-7 light table still use their
+prior raw ornament palette; port `SKW_0b36_037e` before claiming that branch.
 A fresh `--game dm2` auto-discovery launch chose
 the same local DOS English archive as an explicit `--platform pc --data-dir`
 launch, and their first four New Game RGB frames matched byte for byte.

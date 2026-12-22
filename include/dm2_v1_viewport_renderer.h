@@ -569,6 +569,7 @@ typedef struct {
 
 typedef struct {
     int view_square;
+    uint8_t light_distance;
     int16_t source_map_x;
     int16_t source_map_y;
     int gdat_index;
