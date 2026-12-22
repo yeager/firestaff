@@ -28,7 +28,7 @@ host must add subpixel projection jitter and stable animated-object velocities
 before it can be called full temporal antialiasing.
 
 This foundation does not yet include tangent-space normal mapping, complete
-door/creature/item geometry, shadow maps, probe or screen-space reflections,
+door/creature/item geometry, general 3D shadow maps, probe or screen-space reflections,
 or complete temporal antialiasing.
 The velocity buffer supplies camera-motion data for later
 postprocessing; moving objects need their own previous transforms. Dynamic
@@ -82,9 +82,13 @@ motion. Environment reflections use a bounded 128 × 64 GGX importance-sampled
 prefilter with seven mip levels and a 64 × 64 numerically integrated BRDF LUT.
 Both are computed on material upload; the environment is sampled by roughness
 at render time. This is a finite-sample split-sum approximation, not an exact
-path-traced reflection. The point light has no shadow map: the current CPU
-scene only emits the visible camera mesh, so an omnidirectional map needs six
-light-facing geometry passes and dedicated occluder coverage. Reflections are not
+path-traced reflection. The point light uses a 512-direction radial depth map
+built each frame from the same 32 × 32 solid-cell state as camera geometry.
+It shadows full-height walls and blocking doors, including source-class cells
+mapped by the bridge. This 2.5D map assumes the light is within corridor
+height; it does not shadow raised objects, ceilings, billboards, or lights
+above walls. A full cubemap would require six light-facing mesh passes and
+dedicated dynamic occluder geometry. Reflections are not
 physically accurate. The backend does not yet submit creatures, items,
 projectiles, or doors as distinct mesh assets. It requires a current SDL_GL
 3.3 context and remains a renderable foundation rather than a complete AAA

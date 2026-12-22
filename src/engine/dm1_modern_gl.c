@@ -81,7 +81,7 @@ typedef struct GlVertex {float x,y,z,nx,ny,nz,r,g,b,roughness,metallic,material,
 typedef struct GlState {
  GlApi gl;
  GLuint program,vao,vbo,fbo,hdr,material,normal,velocity,depth;
- GLuint albedoArray,normalArray,roughnessArray,environment,brdfLut;
+ GLuint albedoArray,normalArray,roughnessArray,environment,brdfLut,pointShadow;
  int environmentLevels;
  int width,height;
  int materialsReady;
@@ -218,6 +218,7 @@ static const char fragment_shader[]=
  "uniform sampler2DArray albedoMaps; uniform sampler2DArray normalMaps; uniform sampler2DArray roughnessMaps;\n"
  "uniform sampler2D environmentMap;\n"
  "uniform sampler2D brdfMap; uniform float environmentMaxLod;\n"
+ "uniform sampler2D pointShadowMap;\n"
  "void main(){ vec3 n=normalize(vNormal);\n"
  " vec3 v=normalize(vec3(cameraXZ.x-vWorldPosition.x,-vWorldPosition.y,cameraXZ.y-vWorldPosition.z));\n"
  " float layer=round(vProperties.z); vec3 albedo=pow(texture(albedoMaps,vec3(vUv,layer)).rgb,vec3(2.2));\n"
@@ -240,8 +241,12 @@ static const char fragment_shader[]=
  " vec3 pointVector=pointPosition-vWorldPosition; float pointDistance=length(pointVector);\n"
  " if(pointRadius>0.0&&pointDistance>0.0001&&pointDistance<pointRadius){\n"
  " float falloff=1.0-pointDistance/pointRadius;\n"
+ " vec2 radial=vWorldPosition.xz-pointPosition.xz;\n"
+ " float angle=atan(radial.y,radial.x)/6.2831853+0.5;\n"
+ " float blocker=texture(pointShadowMap,vec2(angle,0.5)).r;\n"
+ " float visibility=length(radial)<=blocker+0.035?1.0:0.0;\n"
  " linear+=base*(1.0-metal)*pointColor*pointIntensity*falloff*falloff*\n"
- " max(dot(n,pointVector/pointDistance),0.0)/3.14159265; }\n"
+ " max(dot(n,pointVector/pointDistance),0.0)*visibility/3.14159265; }\n"
  " float fog=1.0-exp(-vDepth*0.025); hdrColor=vec4(mix(linear,environmentColor,fog),1.0);\n"
  " materialId=uint(vProperties.z+0.5); worldNormal=vec4(n,1.0);\n"
  " vec2 prevD=vWorldPosition.xz-previousCameraXZ; float prevF=dot(prevD,previousCameraForward);\n"
@@ -309,6 +314,7 @@ void dm1_modern_gl_destroy(Dm1ModernGl *backend){
   if(state->roughnessArray)state->gl.DeleteTextures(1,&state->roughnessArray);
   if(state->environment)state->gl.DeleteTextures(1,&state->environment);
   if(state->brdfLut)state->gl.DeleteTextures(1,&state->brdfLut);
+  if(state->pointShadow)state->gl.DeleteTextures(1,&state->pointShadow);
  }
  if(state->fbo)state->gl.DeleteFramebuffers(1,&state->fbo);
  if(state->vao)state->gl.DeleteVertexArrays(1,&state->vao);
@@ -360,8 +366,9 @@ int dm1_modern_gl_create(Dm1ModernGl *backend,int width,int height){
  s->roughnessArray=make_texture_array(&s->gl);
  s->gl.GenTextures(1,&s->environment);
  s->gl.GenTextures(1,&s->brdfLut);
+ s->gl.GenTextures(1,&s->pointShadow);
  if(!s->vao||!s->vbo||!s->hdr||!s->material||!s->normal||!s->velocity||!s->depth||
-    !s->albedoArray||!s->normalArray||!s->roughnessArray||!s->environment||!s->brdfLut)goto fail;
+    !s->albedoArray||!s->normalArray||!s->roughnessArray||!s->environment||!s->brdfLut||!s->pointShadow)goto fail;
  s->gl.GenFramebuffers(1,&s->fbo);
  s->gl.BindFramebuffer(GL_FRAMEBUFFER,s->fbo);
  s->gl.FramebufferTexture2D(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,GL_TEXTURE_2D,s->hdr,0);
@@ -498,6 +505,44 @@ static int exposed(const Dm1ModernScene *scene,int x,int z){
         !scene->solid[z][x];
 }
 
+/* A radial depth map is sufficient for the full-height static wall/door cells. */
+static float radial_occluder(const Dm1ModernScene *scene,float px,float pz,
+                             float dx,float dz,float radius){
+ int x=(int)floorf(px),z=(int)floorf(pz),stepX=dx>=0.0f?1:-1,stepZ=dz>=0.0f?1:-1;
+ float nextX=fabsf(dx)>0.00001f?((stepX>0?x+1.0f:(float)x)-px)/dx:1.0e30f;
+ float nextZ=fabsf(dz)>0.00001f?((stepZ>0?z+1.0f:(float)z)-pz)/dz:1.0e30f;
+ float deltaX=fabsf(dx)>0.00001f?fabsf(1.0f/dx):1.0e30f;
+ float deltaZ=fabsf(dz)>0.00001f?fabsf(1.0f/dz):1.0e30f;
+ float distance=0.0f;
+ int step;
+ for(step=0;step<DM1_MODERN_GRID_SIZE*2+2;step++){
+  if(x<0||z<0||x>=DM1_MODERN_GRID_SIZE||z>=DM1_MODERN_GRID_SIZE)return radius;
+  if(scene->solid[z][x])return distance;
+  if(nextX<nextZ){distance=nextX;x+=stepX;nextX+=deltaX;}
+  else{distance=nextZ;z+=stepZ;nextZ+=deltaZ;}
+  if(distance>=radius)return radius;
+ }
+ return radius;
+}
+
+static void upload_point_shadow(GlState *state,const Dm1ModernScene *scene){
+ enum { BINS=512 };
+ float depth[BINS],radius=fmaxf(0.1f,scene->pointLightRadius);
+ int i;
+ GlApi *g=&state->gl;
+ for(i=0;i<BINS;i++){
+  float angle=((i+0.5f)/BINS-0.5f)*6.2831853f;
+  depth[i]=radial_occluder(scene,scene->pointLightPosition[0],
+                           scene->pointLightPosition[2],cosf(angle),sinf(angle),radius);
+ }
+ g->ActiveTexture(GL_TEXTURE5);g->BindTexture(GL_TEXTURE_2D,state->pointShadow);
+ g->TexImage2D(GL_TEXTURE_2D,0,GL_R32F,BINS,1,0,GL_RED,GL_FLOAT,depth);
+ g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_NEAREST);
+ g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_NEAREST);
+ g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_REPEAT);
+ g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
+}
+
 static int build_vertices(const Dm1ModernScene *scene,VertexList *list){
  int x,z;
 #define V(id,x,y,z,nx,ny,nz) vertex(scene,id,x,y,z,nx,ny,nz)
@@ -618,6 +663,8 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
  list.data=(GlVertex *)malloc((size_t)list.capacity*sizeof(GlVertex));
  if(!list.data)return 0;
  if(!build_vertices(scene,&list))goto finish;
+ if(scene->pointLightRadius>0.0f&&scene->pointLightIntensity>0.0f)
+  upload_point_shadow(state,scene);
  clearColor[0]=scene->environmentColor[0];clearColor[1]=scene->environmentColor[1];
  clearColor[2]=scene->environmentColor[2];clearColor[3]=1.0f;
  g->BindFramebuffer(GL_FRAMEBUFFER,state->fbo);
@@ -649,12 +696,14 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
  uniform_integer(g,state->program,"roughnessMaps",2);
  uniform_integer(g,state->program,"environmentMap",3);
  uniform_integer(g,state->program,"brdfMap",4);
+ uniform_integer(g,state->program,"pointShadowMap",5);
  uniform1(g,state->program,"environmentMaxLod",(float)(state->environmentLevels-1));
  g->ActiveTexture(GL_TEXTURE0);g->BindTexture(GL_TEXTURE_2D_ARRAY,state->albedoArray);
  g->ActiveTexture(GL_TEXTURE1);g->BindTexture(GL_TEXTURE_2D_ARRAY,state->normalArray);
  g->ActiveTexture(GL_TEXTURE2);g->BindTexture(GL_TEXTURE_2D_ARRAY,state->roughnessArray);
  g->ActiveTexture(GL_TEXTURE3);g->BindTexture(GL_TEXTURE_2D,state->environment);
  g->ActiveTexture(GL_TEXTURE4);g->BindTexture(GL_TEXTURE_2D,state->brdfLut);
+ g->ActiveTexture(GL_TEXTURE5);g->BindTexture(GL_TEXTURE_2D,state->pointShadow);
  g->BindVertexArray(state->vao);g->BindBuffer(GL_ARRAY_BUFFER,state->vbo);
  g->BufferData(GL_ARRAY_BUFFER,(ptrdiff_t)list.count*sizeof(GlVertex),list.data,GL_STREAM_DRAW);
  g->EnableVertexAttribArray(0);g->VertexAttribPointer(0,3,GL_FLOAT,GL_FALSE,sizeof(GlVertex),(void *)0);

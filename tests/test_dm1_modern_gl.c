@@ -104,6 +104,28 @@ int main(void){
  assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
  assert(frame.hdrRgb[((H/2)*W+W/2)*3]>beforePoint);
  {
+  float shadowed[N],shadowDepth[N],litGain=0.0f;
+  unsigned short shadowMaterial[N];
+  scene.pointLightPosition[0]=8.5f;
+  scene.pointLightPosition[2]=5.5f;
+  scene.pointLightIntensity=35.0f;
+  scene.pointLightRadius=7.0f;
+  assert(dm1_modern_scene_set_cell(&scene,8,5,0,0));
+  assert(dm1_modern_scene_set_cell(&scene,7,5,1,0));
+  assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
+  for(i=0;i<N;i++){
+   shadowed[i]=frame.hdrRgb[i*3];
+   shadowDepth[i]=frame.depth[i];
+   shadowMaterial[i]=frame.materialId[i];
+  }
+  assert(dm1_modern_scene_set_cell(&scene,7,5,0,0));
+  assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
+  for(i=0;i<N;i++)if(frame.materialId[i]==1&&shadowMaterial[i]==1&&
+                        fabsf(frame.depth[i]-shadowDepth[i])<0.001f)
+   litGain+=fmaxf(0.0f,frame.hdrRgb[i*3]-shadowed[i]);
+  assert(litGain>1.0f);
+ }
+ {
   Dm1ModernPostFx post={0};
   post.contactAoStrength=0.5f;
   assert(dm1_modern_postprocess(&frame,scratch,&post));
