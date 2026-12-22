@@ -37,7 +37,7 @@ were reverted.
 The source-paid original-media route opens Door97, carries its Lightning
 Bolt scroll, opens Doors122 and 132, triggers original sensor252, and picks
 up the unique chest after the native upper pit fall at `(9,7,N)`, T34558,
-HP9/18/13. The original chest UI yields its uniquely owned Green Gem. Its public floor drop activates sensor253 and opens Door98; ordinary movement carries the Gem across to `(9,9,N)`, T34567, HP9/19/13. Continue through the upper puzzle toward a map9 stair. The focused replay
+HP9/18/13. The original chest UI yields its uniquely owned Green Gem. Its public floor drop activates sensor253 and opens Door98; 24 ordinary movement inputs then reach the native stair and map9 `(12,0,S)`, T34615, HP9/19/13. Continue the normal-resource campaign on map9 with the carried Gem and 22 live groups. The focused replay
 uses 160 native REST ticks and finite original-flask Vi; no state refill or
 pose write is involved. The later exploratory path still dies before the
 chest. The assisted route establishes topology and public-input controls,

@@ -595,7 +595,8 @@ static int dm1fd_map8_open_west_button_door(M11_GameViewState *s,unsigned char *
       getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_SENSOR252_ONLY")||
       getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_CHEST_ONLY")||
       getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_GEM_ONLY")||
-      getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_DOOR98_ONLY")){
+      getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_DOOR98_ONLY")||
+      getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP9_STAIR_ONLY")){
     unsigned hp=s->world.party.champions[0].hp.current;
     FD_REQUIRE(dm1prisoner_prepare_potion(s,fb,1)&&
      dm1cavern_drink_ready_vi(s,fb,0)&&
@@ -726,11 +727,13 @@ static int dm1fd_map8_open_west_button_door(M11_GameViewState *s,unsigned char *
         getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_SENSOR252_ONLY")||
         getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_CHEST_ONLY")||
         getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_GEM_ONLY")||
-        getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_DOOR98_ONLY")){
+        getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_DOOR98_ONLY")||
+        getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP9_STAIR_ONLY")){
       if(getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_SENSOR252_ONLY")||
          getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_CHEST_ONLY")||
          getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_GEM_ONLY")||
-         getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_DOOR98_ONLY")){
+         getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_DOOR98_ONLY")||
+         getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP9_STAIR_ONLY")){
        int walked=dm1fd_walk_to_square(s,map,9,10);
        int stepped=walked&&dm1cavern_face(s,2)&&
         M11_GameView_HandleInput(s,M12_MENU_INPUT_UP)!=M11_GAME_INPUT_IGNORED;
@@ -745,7 +748,8 @@ static int dm1fd_map8_open_west_button_door(M11_GameViewState *s,unsigned char *
         s->world.gameTick);
        if(getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_CHEST_ONLY")||
           getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_GEM_ONLY")||
-          getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_DOOR98_ONLY")){
+          getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_DOOR98_ONLY")||
+          getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP9_STAIR_ONLY")){
         int toStair=dm1fd_walk_to_square(s,map,11,12);
         int up=toStair&&dm1cavern_face(s,0)&&
          M11_GameView_HandleInput(s,M12_MENU_INPUT_UP)!=M11_GAME_INPUT_IGNORED;
@@ -783,7 +787,8 @@ static int dm1fd_map8_open_west_button_door(M11_GameViewState *s,unsigned char *
         }
         fprintf(stderr,"Map8 normal chest pickup toStair%d up%d upper%d fell%d chest%d pose%d:%d,%d,d%d owner%d floor%d HP%u/%u/%u T%u\n",toStair,up,upper,fell,chestPickup,s->world.party.mapIndex,s->world.party.mapX,s->world.party.mapY,s->world.party.direction,dm1cavern_owners(s,0x2405u),chain_has(s,map,9,7,0x2405u),s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current,s->world.gameTick);
         if(getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_GEM_ONLY")||
-           getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_DOOR98_ONLY")){
+           getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_DOOR98_ONLY")||
+           getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP9_STAIR_ONLY")){
          if(s->inventoryPanelActive&&!dm1heal_close_inventory(s,fb,s->dm1InventoryChampionOrdinal-1))return 0;
          if(s->world.party.champions[0].inventory[CHAMPION_SLOT_ACTION_HAND]!=THING_NONE)
           if(!dm1heal_open_inventory(s,fb,0)||!dm1heal_click_slot(s,fb,CHAMPION_SLOT_ACTION_HAND)||
@@ -798,7 +803,8 @@ static int dm1fd_map8_open_west_button_door(M11_GameViewState *s,unsigned char *
           (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)&0x3fffu)==0x2848u&&
           dm1cavern_owners(s,0x2848u)==1;
          fprintf(stderr,"Map8 normal Gem pickup%d slot%d cursor%04x chestOwners%d gemOwners%d HP%u/%u/%u T%u\n",gemPickup,gemSlot,DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s),dm1cavern_owners(s,0x2405u),dm1cavern_owners(s,0x2848u),s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current,s->world.gameTick);
-         if(getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_DOOR98_ONLY")){
+         if(getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_DOOR98_ONLY")||
+            getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP9_STAIR_ONLY")){
           unsigned char *door98=&s->world.dungeon->tiles[map].squareData[9*s->world.dungeon->maps[map].height+8];
           int dropped=gemPickup&&M11_GameView_HandleInput(s,M12_MENU_INPUT_DROP_ITEM)!=M11_GAME_INPUT_IGNORED;
           int sensorTriggered=dropped&&chain_has(s,map,9,7,0x2848u)&&s->world.things->sensors[253].sensorType==0;
@@ -809,6 +815,12 @@ static int dm1fd_map8_open_west_button_door(M11_GameViewState *s,unsigned char *
            (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)&0x3fffu)==0x2848u;
           int crossed=picked&&dm1fd_walk_to_square(s,map,9,9);
           fprintf(stderr,"Map8 normal Door98 dropped%d sensor%d door%d picked%d crossed%d pose%d:%d,%d,d%d gemOwner%d HP%u/%u/%u T%u\n",dropped,sensorTriggered,*door98&7,picked,crossed,s->world.party.mapIndex,s->world.party.mapX,s->world.party.mapY,s->world.party.direction,dm1cavern_owners(s,0x2848u),s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current,s->world.gameTick);
+          if(getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP9_STAIR_ONLY")){
+           int descended=crossed&&dm1_pc34_floor_descend_real(s,map);
+           fprintf(stderr,"Map9 normal stair descended%d pose%d:%d,%d,d%d HP%u/%u/%u gemOwner%d T%u\n",descended,s->world.party.mapIndex,s->world.party.mapX,s->world.party.mapY,s->world.party.direction,s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current,dm1cavern_owners(s,0x2848u),s->world.gameTick);
+           return descended&&s->world.party.mapIndex==9&&dm1iron_party_alive(s)&&
+            dm1cavern_owners(s,0x2848u)==1;
+          }
           return crossed&&dm1iron_party_alive(s)&&dm1cavern_owners(s,0x2848u)==1;
          }
          return gemPickup&&dm1iron_party_alive(s);

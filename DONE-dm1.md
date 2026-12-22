@@ -10340,3 +10340,15 @@ event opens Door98 `(9,8)`. Public pickup retrieves the uniquely owned Gem
 and ordinary movement crosses the open door to map8 `(9,9,N)`, T34567,
 HP9/19/13. All three original champions remain alive. The later six-plate
 puzzle and map9 stair remain outside this focused normal-resource proof.
+
+## Normal PC34 native map9 stair arrival (2026-12-21)
+
+A focused continuous original-media replay with
+`FIRESTAFF_TEST_DM1_NORMAL_RESOURCES=1` and
+`FIRESTAFF_TEST_DM1_NORMAL_MAP9_STAIR_ONLY=1` exits 0. From the verified
+Door98 Gem crossing, the live map8 stair planner selects original stair
+`(10,5)` and 24 ordinary movement or turn inputs reach it. Native stair
+input hands the party to map9 `(12,0,S)` at T34615, HP9/19/13, with all
+three original champions alive, one chest owner, one Green Gem owner, and
+22 original live groups on arrival. Later map9 puzzles and combat remain
+outside this focused normal-resource proof.
