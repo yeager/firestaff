@@ -7233,3 +7233,13 @@ probe reached `map=1 party=5,12,3` and the focused Entrance test checks that
 map transition. Nearby moving groups make independent arrival images
 non-deterministic; the observations and open visual comparison are recorded
 in `parity-evidence/csb-atari-west-route-pose-20261222.md`.
+
+The original Atari ST 2.1 C558 regression now also checks all 24 G0208
+button coordinate bytes and both 16-entry G0200/G0201 door-ornament palette
+reductions against GRAPHICS.DAT. ReDMCSB `DUNVIEW.C:1032-1045,1210-1216`
+identifies these as the F0109/F0110 source tables. C558 stores G0201 before
+G0200 and stores its palette indices multiplied by ten; after accounting
+for that layout, the production PC34-backed tables match the original ST
+bytes. The direct original-media test and focused CTest pass, and the
+missing-media path returns 77. This verifies table data, while visible
+G0196 ornament pixels after the remote CLEAR event remain open.

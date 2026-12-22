@@ -2,6 +2,9 @@
 #include "csb_v1_graphics_atari_st_loader_pc34_compat.h"
 #include "firestaff/dm1/v1/G0206_pc34_compat.h"
 #include "firestaff/dm1/v1/G0207_pc34_compat.h"
+#include "firestaff/dm1/v1/G0208_pc34_compat.h"
+#include "firestaff/dm1/v1/G0200_pc34_compat.h"
+#include "firestaff/dm1/v1/G0201_pc34_compat.h"
 #include "csb_v1_atari_st_ornament_selectors.h"
 
 #include <stdio.h>
@@ -72,6 +75,22 @@ int main(int argc, char **argv)
         fprintf(stderr, "Atari C558 G0207 door coordinate mismatch\n");
         return 6;
     }
+    /* ReDMCSB DUNVIEW.C:1210-1216 G0208 gives all four switch blit
+     * rectangles used by F0110. The source bytes precede G0207 in C558. */
+    if (memcmp(c558 + 2152u, dm1_v1_g0208_table_pc34(),
+               DM1_V1_G0208_PC34_COMPAT_SIZE) != 0) {
+        fprintf(stderr, "Atari C558 G0208 button coordinate mismatch\n");
+        return 9;
+    }
+    /* ReDMCSB DUNVIEW.C:1032-1045 G0200/G0201 supply the D3/D2 door
+     * ornament palette reduction used by F0109. C558 stores G0201
+     * before G0200, with each original color index multiplied by ten. */
+    for (size_t i = 0; i < 16u; ++i)
+        if (c558[3074u + i] != dm1_v1_g0200_get_pc34((int)i) * 10u ||
+            c558[3058u + i] != dm1_v1_g0201_get_pc34((int)i) * 10u) {
+            fprintf(stderr, "Atari C558 G0200/G0201 palette mismatch at %zu\n", i);
+            return 10;
+        }
     /* ReDMCSB DUNVIEW.C MEDIA009 G0195/G0196 select the floor and door
      * coordinate sets. They precede the G0198/G0199 palettes in C558. */
     {

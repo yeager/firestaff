@@ -3416,6 +3416,9 @@ other ornaments and mouse hotspots after other actions before claiming
 complete parity.
 The focused original-STX C558 test now also locks the complete G0195/G0196
 floor/door selector arrays used by the production planners to source bytes.
+It also verifies the G0208 button rectangles and G0200/G0201 door-ornament
+palette tables. The latter match the original after accounting for C558's
+G0201-before-G0200 order and its tenfold palette representation.
 The original ST 2.1 STX dungeon has zero ordinary floor-ornament entries on
 both maps, so an ordinary floor capture cannot come from that campaign.
 The map-0 button door at (18,6) has ornament ordinal zero; its full-frame
