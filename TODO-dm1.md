@@ -7852,3 +7852,10 @@ toward Door74 and the RA Key from this live checkpoint without
 controlled poses or new resource refills. Keep this assisted checkpoint
 separate from the continuous normal-resource route, which has crossed
 TP54 and still needs the map 5 handoff.
+
+DM1 recently upgraded skill highlighting is now checked for DOS PC 3.4,
+but its runtime flag is currently gated by the unsigned skill accumulator
+policy. ReDMCSB `CHAMPION.C F0304:981` enables the flag for additional
+Amiga, X68000 and PC-98 editions. Bind this UI capability separately by
+authenticated edition identity, then verify level-up and eye-release
+behavior with original media for those editions.
