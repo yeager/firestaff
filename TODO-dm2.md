@@ -3712,10 +3712,10 @@ and fixed on 2026-10-25 (see the verified result above). A dedicated DOS
 English/French menu-ownership regression now exercises that result independently
 of the four-platform loose-owner matrix. Native display and input parity remain
 open beyond this SDL dummy startup check.
-The four-platform loose-owner matrix requires an authentic Macintosh archive
-with directly readable graphics/dungeon payloads. The available Mac ZIP is a
-BIN/CUE disc image, so that matrix skips locally; verify its Mac case with a
-compatible original fixture or a separately validated disc-image intake.
+The four-platform loose-owner matrix now uses the authenticated extracted
+Macintosh DMFiles pair when present; its original-media run passes locally
+(DONE-dm2.md). Native display, physical input and complete gameplay parity
+remain open for all four editions.
 2026-10-26 FM Towns squad HUD: SKProject's
 `SKWINSPX/src/v4/skguidrw.cpp::DRAW_SQUAD_POS_INTERFACE` draws the F5
 formation background and overlays champion icons without clearing each

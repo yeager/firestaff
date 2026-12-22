@@ -3734,17 +3734,20 @@ local palettes, raw7 and action tables.
 This verifies the two material transactions; it does not establish a
 same-pose original-executable pixel match for GRAPHICSSET 5.
 
-2026-12-22 DM2 DOS selected loose-language ownership isolation: The existing
-four-platform loose-owner test reaches its authentic DOS cases locally but
-stops when staging the available Macintosh BIN/CUE archive as a loose pair.
-The DOS English/French menu-selection scenario now has a separate CTest entry.
+2026-12-22 DM2 DOS selected loose-language ownership isolation: The DOS
+English/French menu-selection scenario has a separate CTest entry.
 With both original DOS archives staged only in test scratch, it verifies the
 French graphics handoff, French runtime hash, and first-level load while the
 English file is present beside it. This is a startup ownership check under
 SDL dummy, not a native display or input parity result.
 
-2026-12-22 DM2 loose-owner fixture admission: The four-platform test now
-recognizes the locally available Macintosh ZIP's BIN/CUE-only member list and
-returns a missing-fixture skip before staging any platform. The independent
-DOS language-selection test still executes and passes. This corrects the test
-result classification; it does not verify Macintosh loose-owner behavior.
+2026-12-22 DM2 loose-owner Macintosh fixture correction: The four-platform
+matrix initially skipped because the named Mac ZIP contains only a BIN/CUE
+disc image. The authenticated extracted Macintosh `DMFiles/Graphics.dat` and
+`Dungeon.dat` already available locally match the matrix's expected MD5s.
+The staging probe accepts that pair and the full four-platform original-media
+CTest passes in 206.41 s, including directory and file ownership routes on
+DOS, Macintosh, FM Towns and Amiga. Original inputs were hash-checked before
+and after staging. This verifies selected-media startup ownership and the
+tested first-level CLI/menu paths under SDL dummy, not native presentation or
+full gameplay parity.
