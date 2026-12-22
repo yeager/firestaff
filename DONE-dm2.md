@@ -3481,8 +3481,10 @@ missile appended to the original creature's map 34 `(5,4)` tile passes the
 focused test: the first tick leaves that DB4 creature's HP and pending damage
 unchanged, moves the missile to `(5,5)` and retains both energy bytes at 9;
 the next tick moves it to `(5,6)` with both bytes reduced to 1. The reflector
-and saved Fireball regressions
-also pass. This proves this constructed DOS-world path, not a naturally
+and saved Fireball regressions also pass. A second run starts at energy 8,
+equal to the step cost: it survives `0x1d` at `(5,5)` with energy unchanged,
+then the `0x1e` tick removes its timer and leaves an end marker in that tile.
+This proves these constructed DOS-world paths, not a naturally
 fired missile or executable-level parity. pcrecomp's function catalog has
 not identified a corresponding original executable routine.
 

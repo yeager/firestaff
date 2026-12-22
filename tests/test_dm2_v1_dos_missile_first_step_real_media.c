@@ -6,7 +6,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-int main(void)
+static int run_case(uint8_t initial_energy)
 {
     const char *archive=getenv("FIRESTAFF_DM2_DOS_ROOT");
     const char *save=getenv("FIRESTAFF_DM2_SKSAVE3_BAK");
@@ -43,7 +43,8 @@ int main(void)
         &candidate->record_pools,handle)));
     memset(record,0,8);
     record[0]=0xfe;record[1]=0xff;record[2]=0x80;record[3]=0xff;
-    record[4]=9;record[5]=9;record[6]=0;record[7]=0;
+    record[4]=initial_energy;record[5]=initial_energy;
+    record[6]=0;record[7]=0;
     raw=(uint8_t *)(uintptr_t)dm2_v1_dungeon_get_thing_record(
         &candidate->dungeon,(uint16_t)handle,NULL,NULL,NULL);
     REQUIRE(raw);
@@ -80,8 +81,8 @@ int main(void)
             record[4],dm2_v1_runtime_last_missile_impact_receipt(&impact));}
     REQUIRE(after.valid && after.timer_type==0x1e &&
         after.map_index==34 && after.map_x==5 && after.map_y==5 &&
-        dm2_v1_record_pool_address(pools,(int16_t)after.value)[4]==9 &&
-        dm2_v1_record_pool_address(pools,(int16_t)after.value)[5]==9 &&
+        dm2_v1_record_pool_address(pools,(int16_t)after.value)[4]==initial_energy &&
+        dm2_v1_record_pool_address(pools,(int16_t)after.value)[5]==initial_energy &&
         dm2_v1_get_creature_at(pools,dungeon,34,5,4)==0x1003 &&
         dm2_v1_runtime_creature_record_receipt(0x1003,&creature_after) &&
         creature_after.hp==creature_before.hp &&
@@ -94,15 +95,30 @@ int main(void)
         int next=((uint16_t)handle&0x3fffu)|(dir<<14);
         if(dm2_v1_runtime_live_missile_timer_receipt(next,&after)) break;
     }
-    REQUIRE(after.valid && after.timer_type==0x1e &&
-        after.map_index==34 && after.map_x==5 && after.map_y==6 &&
-        dm2_v1_record_pool_address(pools,(int16_t)after.value)[4]==1 &&
-        dm2_v1_record_pool_address(pools,(int16_t)after.value)[5]==1);
+    if (initial_energy == 8) {
+        REQUIRE(!after.valid &&
+            (uint16_t)dm2_v1_dungeon_get_first_thing(dungeon,34,5,5) ==
+                (uint16_t)DM2_V1_RECORD_HANDLE_END);
+    } else {
+        REQUIRE(after.valid && after.timer_type==0x1e &&
+            after.map_index==34 && after.map_x==5 && after.map_y==6 &&
+            dm2_v1_record_pool_address(pools,(int16_t)after.value)[4]==1 &&
+            dm2_v1_record_pool_address(pools,(int16_t)after.value)[5]==1);
+    }
     ok=1;
 done:
-    if(!ok) fprintf(stderr,"FAIL: first-step stage=%d\n",stage);
+    if(!ok) fprintf(stderr,"FAIL: first-step energy=%u stage=%d\n",
+        initial_energy,stage);
     dm2_v1_boot_startup_launch_cleanup(&launch);
-    if(ok) puts("PASS: type-0x1D first step retains energy");
+    if(ok) printf("PASS: type-0x1D first step retains energy %u\n",
+        initial_energy);
     return ok?0:1;
 #undef REQUIRE
+}
+
+int main(void)
+{
+    int result = run_case(9);
+    if (result != 0) return result;
+    return run_case(8);
 }
