@@ -7,6 +7,10 @@
   renderer. Add opt-in temporal filtering and HDR exposure controls. The
   original-media west view agrees closely between CPU and GPU; complete scene
   coverage, final artwork, and campaign verification remain open.
+- Add bounded depth atmosphere and static-cell contact shadow controls to the
+  Modern renderer, plus a static swamp-slime mesh study in the optional GPU
+  path. Other creatures still use billboards; the closed-door source view
+  remains on the CPU path until GPU visibility matches it.
 - Advance the original-media DM1 PC34 normal-resource route by feeding the
   existing prisoner ration to WUUF. The verified replay now reaches tick
   30348; the later prisoner corridor remains blocked by a nearby group.
