@@ -10392,3 +10392,11 @@ action label. The complete script passed locally with authentic PC34 media;
 its roughly 28-minute run exceeded CTest's previous 1,500-second default, so
 the CTest case now has a 2,400-second timeout. This verifies the scripted
 routes, not all DM1 platform or gameplay parity.
+
+## PC34 first forward presented frame (2026-12-22)
+
+After the actual menu handoff, Firestaff's first `key:kp5` forward frame at
+host tuple `(map0,1,4,S)` matches a same-archive original DOSBox-X forward
+arrow click screenshot at all 30,464 viewport RGB pixels. The full frame
+differs only at 71 original cursor pixels. The original binary's internal
+pose and command dispatch remain untraced; this is a bounded visual match.

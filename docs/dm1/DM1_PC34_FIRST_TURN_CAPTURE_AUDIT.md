@@ -102,7 +102,7 @@ host cursor appears. No game media or screenshots were committed.
 
 This verifies the visible first Hall frame for this local PC34 startup route.
 It does not authenticate the original internal party tuple or prove parity
-after a movement command. The direct wall-collision probe hashes above belong
+at other poses. The direct wall-collision probe hashes above belong
 to a separate presentation path and do not override the actual startup-frame
 comparison. Continue with a paired, command-traced first turn.
 
@@ -121,3 +121,21 @@ original binary's internal party tuple and command dispatch remain untraced;
 do not extend this result to other poses or interactions. The earlier direct
 probe comparison above used a different Firestaff rendering path and is not
 evidence of a defect in the actual startup and turn presentation.
+
+## First forward step from the actual startup path
+
+A fresh DOSBox-X 2026.08.02 route used the same local PC34 archive,
+`DM -vv -sn -pm`, Enter, then a click in the original forward zone
+`(275,135)`. The three screenshots of selector, Hall and post-forward view
+have distinct viewport hashes; the Hall-to-forward viewport changes at
+13,068/30,464 pixels. The corresponding Firestaff menu route used `key:kp5`
+and captured its first presented frame at host tuple `(map0,1,4,S)`, zero
+champions. Both frames were normalized to 320×200. The 224×136 viewport had
+**0/30,464 differing RGB pixels**. The full frame had 71/64,000 differences,
+all within `(275,135)-(284,150)`, the original cursor area over the arrow.
+The original media and captures remained local and uncommitted.
+
+This verifies the visible first forward frame on this route. The original
+binary's internal pose, command dispatch and presentation seam still need
+instrumentation before claiming exact-state parity or extending the result
+to later movement and interaction scenes.
