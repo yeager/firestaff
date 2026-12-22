@@ -7815,8 +7815,12 @@ Safe REST remains unverified at nearest group distance2. A later focused
 normal-resource replay instead retreats to `(10,1,W)` and waits five native
 ticks for group75 to move `(7,0)` to `(7,1)` at T34800. Three guarded
 public steps cross to `(8,0,W)` at T34807 with HP15/19/13, group75 HP172
-and unique star/chest/Gem owners. Continue toward the original northwest
-sensor from this verified waypoint without unsafe adjacency.
+and unique star/chest/Gem owners. At the verified `(8,0,W)` waypoint, group75 is at `(7,1)`: both
+forward `(7,0)` and south `(8,1)` would be adjacent to it, while east
+`(9,0)` retreats. The immediate public step toward the northwest sensor
+therefore fails the distance-two safety gate. Wait for a further native
+wander only with an HP-safe position, or use a source-paid tactic; no
+normal-resource chamber entry is claimed from this checkpoint.
 
 A read-only original-media survey at that field exit finds the corridor
 waypoints `(10,2)`, `(10,1)` and `(10,0)` live-reachable, while `(9,0)`
