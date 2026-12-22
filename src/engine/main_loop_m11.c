@@ -2181,8 +2181,13 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
             for (link = 0; link < 64 && thing != THING_NONE &&
                  thing != THING_ENDOFLIST; ++link) {
                 unsigned type = THING_GET_TYPE(thing);
-                if (type != THING_TYPE_SENSOR &&
-                    !(type == THING_TYPE_DOOR && element == DUNGEON_ELEMENT_DOOR) &&
+                /* Some source sensors own visible floor or wall ornaments. */
+                if (type == THING_TYPE_SENSOR) return 0;
+                if (type == THING_TYPE_DOOR && element == DUNGEON_ELEMENT_DOOR &&
+                    (!view->world.things->doors ||
+                     THING_GET_INDEX(thing) >= (unsigned)view->world.things->doorCount ||
+                     view->world.things->doors[THING_GET_INDEX(thing)].button)) return 0;
+                if (!(type == THING_TYPE_DOOR && element == DUNGEON_ELEMENT_DOOR) &&
                     type != THING_TYPE_GROUP && type != THING_TYPE_WEAPON &&
                     type != THING_TYPE_ARMOUR && type != THING_TYPE_SCROLL &&
                     type != THING_TYPE_POTION && type != THING_TYPE_CONTAINER &&
