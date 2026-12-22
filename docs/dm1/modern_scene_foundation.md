@@ -32,8 +32,8 @@ supplies a repeating eight-sample Halton sequence and shifts the prior
 offsets. The host must call it once per Modern frame and reset temporal
 history after camera cuts.
 
-This foundation does not yet include tangent-space normal mapping, complete
-door/creature/item geometry, general 3D shadow maps, probe or screen-space reflections,
+This foundation does not yet include complete door/creature/item geometry,
+general 3D shadow maps, probe or screen-space reflections,
 or complete temporal antialiasing.
 The velocity buffer supplies camera-motion data for later
 postprocessing; moving objects need their own previous transforms. Dynamic
@@ -110,6 +110,13 @@ CPU reference. A same-scene 448 × 272 corridor check found zero material-ID
 mismatches across 121,856 pixels and negligible depth error. This verifies
 geometry/projection agreement for that bounded scene; lighting and full DM1
 art parity still require separate comparison.
+The CPU and GPU shaders now use the same tangent basis for normal maps. On the
+same 448 × 272 scene with identical materials, environment, and directional
+light, linear HDR RGB mean absolute error across 365,568 channel samples fell
+from 0.0061 to 0.0025; the 99th-percentile absolute error fell from 0.0392
+to 0.0077. Remaining differences include texture sampling and approximated
+environment specular lighting. This is a corridor reference, not a live art
+parity result.
 
 `dm1_modern_gl_adapter` owns a hidden SDL_GL 3.3 context and lazily creates or
 resizes the backend for a caller-owned `Dm1ModernFrame`. It restores the

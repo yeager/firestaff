@@ -134,7 +134,17 @@ static void shade(const Dm1ModernScene *s,unsigned id,const float geometryN[3],
   base[c]=limit(m->baseColor[c],0.0f,1.0f)*(a?s->srgbToLinear[a[c]]:1.0f);
   normal[c]=geometryN[c];light[c]=s->lightDirection[c];
  }
- if(n){for(c=0;c<3;c++)normal[c]+=(n[c]/127.5f-1.0f)*0.35f;unit(normal);}
+ if(n){
+  float tangent[3]={0.0f,0.0f,0.0f},bitangent[3],mapped[3];
+  if(fabsf(geometryN[1])>0.5f||fabsf(geometryN[0])<=0.5f)tangent[0]=1.0f;
+  else tangent[2]=1.0f;
+  bitangent[0]=geometryN[1]*tangent[2]-geometryN[2]*tangent[1];
+  bitangent[1]=geometryN[2]*tangent[0]-geometryN[0]*tangent[2];
+  bitangent[2]=geometryN[0]*tangent[1]-geometryN[1]*tangent[0];
+  for(c=0;c<3;c++)mapped[c]=n[c]/127.5f-1.0f;
+  for(c=0;c<3;c++)normal[c]=tangent[c]*mapped[0]+bitangent[c]*mapped[1]+geometryN[c]*mapped[2];
+  unit(normal);
+ }
  unit(light);for(c=0;c<3;c++)halfway[c]=light[c]+view[c];unit(halfway);
  for(c=0;c<3;c++)point[c]=s->pointLightPosition[c]-position[c];
  pointDistance=sqrtf(dot(point,point));

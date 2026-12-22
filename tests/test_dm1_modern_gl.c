@@ -50,7 +50,7 @@ int main(void){
  {
   Dm1ModernFrame reference={0};
   int mismatch=0,compared=0;
-  float error=0.0f;
+  float error=0.0f,colorError=0.0f;
   reference.width=W;reference.height=H;
   reference.hdrRgb=calloc(N*3,sizeof(float));reference.depth=calloc(N,sizeof(float));
   reference.normalXyz=calloc(N*3,sizeof(float));
@@ -63,9 +63,13 @@ int main(void){
    mismatch+=reference.materialId[i]!=frame.materialId[i];
    if(reference.materialId[i]==frame.materialId[i]&&reference.depth[i]<30.0f){
     error+=fabsf(reference.depth[i]-frame.depth[i]);compared++;
+    colorError+=fabsf(reference.hdrRgb[i*3]-frame.hdrRgb[i*3]);
+    colorError+=fabsf(reference.hdrRgb[i*3+1]-frame.hdrRgb[i*3+1]);
+    colorError+=fabsf(reference.hdrRgb[i*3+2]-frame.hdrRgb[i*3+2]);
    }
   }
   assert(mismatch<N/100&&compared>N/2&&error/compared<0.03f);
+  assert(colorError/(compared*3)<0.012f);
   free(reference.hdrRgb);free(reference.depth);free(reference.normalXyz);
   free(reference.velocityXy);free(reference.materialId);
  }
