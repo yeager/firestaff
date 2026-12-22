@@ -22527,6 +22527,64 @@ int dm2_v1_runtime_last_m11_frame_receipt(
     return out_receipt->valid;
 }
 
+DM2_V1_RuntimeDoorPanelCopy *
+dm2_v1_runtime_copy_last_door_panel_command(
+    const DM2_V1_ViewportM11FrameReceipt *expected_frame,
+    unsigned command_index)
+{
+    const DM2_V1_GdatDoorOverlayM11CommandPlan *plan =
+        &g_dm2_runtime.gdat_door_material_plan;
+    const DM2_V1_GdatDoorOverlayM11Command *command;
+    DM2_V1_RuntimeDoorPanelCopy *copy;
+    size_t pixel_count;
+    if (!expected_frame || !expected_frame->valid ||
+        !g_dm2_last_m11_frame.valid ||
+        !g_dm2_last_m11_frame.door_material_plan_consumed ||
+        !expected_frame->door_material_plan_consumed ||
+        expected_frame->door_material_plan_hash == 0u ||
+        expected_frame->door_material_plan_hash !=
+            g_dm2_last_m11_frame.door_material_plan_hash ||
+        expected_frame->map_load_token !=
+            g_dm2_last_m11_frame.map_load_token ||
+        expected_frame->palette_hash != g_dm2_last_m11_frame.palette_hash ||
+        !plan->valid || plan->command_hash !=
+            expected_frame->door_material_plan_hash ||
+        plan->command_count !=
+            expected_frame->door_material_plan_command_count ||
+        command_index >= plan->command_count) return NULL;
+    command = &plan->commands[command_index];
+    if (command->kind != DM2_V1_GDAT_DOOR_PANEL || !command->pixels ||
+        !command->decoded_hash || !command->palette_hash ||
+        !command->width || !command->height || command->width > 1024u ||
+        command->height > 1024u || !command->source_width ||
+        !command->source_height ||
+        (unsigned)command->source_x + command->source_width > command->width ||
+        (unsigned)command->source_y + command->source_height > command->height)
+        return NULL;
+    pixel_count = (size_t)command->width * command->height;
+    if (dm2_runtime_viewport_evidence_hash_bytes(command->pixels,
+            pixel_count) != command->decoded_hash ||
+        dm2_runtime_viewport_evidence_hash_bytes(command->palette16,
+            16u) != command->palette_hash) return NULL;
+    copy = malloc(sizeof(*copy) + pixel_count);
+    if (!copy) return NULL;
+    copy->frame_door_plan_hash = expected_frame->door_material_plan_hash;
+    copy->frame_map_load_token = expected_frame->map_load_token;
+    copy->pixel_count = pixel_count;
+    copy->command = *command;
+    memcpy(copy->pixels, command->pixels, pixel_count);
+    copy->command.pixels = copy->pixels;
+    copy->command.material_source_bytes = NULL;
+    copy->command.material_source_byte_count = 0u;
+    return copy;
+}
+
+void dm2_v1_runtime_free_door_panel_copy(
+    DM2_V1_RuntimeDoorPanelCopy *copy)
+{
+    free(copy);
+}
+
 int dm2_v1_runtime_current_c_light_receipt(
     DM2_V1_CLightM11Receipt *out_receipt)
 {

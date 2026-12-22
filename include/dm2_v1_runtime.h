@@ -645,6 +645,23 @@ int dm2_v1_runtime_last_frame_ownership(
     DM2_V1_RuntimeFrameOwnershipReceipt *out_receipt);
 int dm2_v1_runtime_last_m11_frame_receipt(
     DM2_V1_ViewportM11FrameReceipt *out_receipt);
+/* Copy one panel command from the last consumed M11 door plan. The caller
+ * owns the returned allocation. Only command.pixels points into this copy;
+ * raw GDAT material_source_bytes is cleared, so this is not a V1 draw plan.
+ * Call in the same render transaction, before the next runtime frame. */
+typedef struct DM2_V1_RuntimeDoorPanelCopy {
+    uint32_t frame_door_plan_hash;
+    uint32_t frame_map_load_token;
+    size_t pixel_count;
+    DM2_V1_GdatDoorOverlayM11Command command;
+    uint8_t pixels[];
+} DM2_V1_RuntimeDoorPanelCopy;
+DM2_V1_RuntimeDoorPanelCopy *
+dm2_v1_runtime_copy_last_door_panel_command(
+    const DM2_V1_ViewportM11FrameReceipt *expected_frame,
+    unsigned command_index);
+void dm2_v1_runtime_free_door_panel_copy(
+    DM2_V1_RuntimeDoorPanelCopy *copy);
 /* Read the current source-derived c_light receipt before the next frame
  * refresh. Intended for transaction checks and debug evidence. */
 int dm2_v1_runtime_current_c_light_receipt(

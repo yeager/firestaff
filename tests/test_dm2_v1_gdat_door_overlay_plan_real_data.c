@@ -484,7 +484,8 @@ int main(void)
      * only. Its panel destination is the actual RAW4 rect transaction. */
     door_plan.doors[0].view_square = DM2_SQ_D3C;
     door_plan.doors[0].panel_gdat_index =
-        dm2_v1_viewport_door_panel_graphic_index_for_square(DM2_SQ_D3C);
+        dm2_v1_viewport_door_panel_graphic_index_for_record(
+            DM2_SQ_D3C, 0, 1);
     door_plan.doors[0].ornate_gdat_index = 0;
     door_plan.doors[0].frame_gdat_index =
         0;

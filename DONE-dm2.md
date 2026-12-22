@@ -3956,4 +3956,21 @@ door-plan test checks those fields and the entire copy against a source
 command. The offscreen DOS GPU test releases its decoded source image before
 uploading the snapshot and still matches every downloaded byte. This proves
 the material copy survives source release; the live M11 frame and active
-palette have not yet been joined to it.
+palette are joined for one mounted DOS near-door pose below.
+
+## DM2 DOS same-frame door material bridge
+
+An accepted M11 DOS door frame can now be matched to the current V1 door
+material plan and copied into owned pixel storage. The copy rejects a stale
+plan hash, checks the decoded image and local palette hashes, and drops the
+borrowed GDAT source pointer. A mounted New Game near-door fixture at map 2,
+(19,11), facing north matches the live V2 DB0 door's graphic slot 2, field 0,
+view square and state, then creates a V2 RGBA snapshot with the active M11
+RGB8 palette. The snapshot survives a subsequent V1 draw. This verifies the
+CPU material handoff for that pose; it does not draw the panel in the V2
+viewport or prove all map and platform variants.
+
+That fixture exposed a V1 DOS selector error: a valid type-zero DB0 door had
+been treated as an unrecorded square panel because the selector required a
+G1-only direct-root flag. The selector now uses the admitted map door graphic.
+The canonical DOS GDAT door-plan test and full DOS New Game test pass locally.

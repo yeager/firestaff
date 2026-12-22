@@ -18,6 +18,7 @@
 #include "dm2_v1_game.h"
 #include "dm2_v1_gfx_main_pc34_compat.h"
 #include "dm2_v2_live_scene.h"
+#include "dm2_v2_door_material_rgba.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -863,6 +864,108 @@ restore:
                selected_field[0], used_fallback[0],
                selected_field[1], used_fallback[1]);
     return found[0] && found[1];
+}
+
+/* A mounted map-2 closed door at (19,10) is one step north of the floor at
+ * (19,11). The V1 renderer consumes its four-command GDAT door plan in an
+ * accepted frame, so the V2 intake must copy panel pixels before V1 rebuilds
+ * that plan. SKProject SKWINDOS/dm2byh.cpp:3011-3139 DRAW_DOOR owns it. */
+static int dos_new_game_v2_same_frame_door_material_check(
+    M11_GameViewState *view)
+{
+    DM2_V1_BootProfile *profile = (DM2_V1_BootProfile *)view->dm2BootProfile;
+    DM2_V1_DungeonData *dungeon = profile ?
+        (DM2_V1_DungeonData *)profile->dungeon_data : NULL;
+    DM2_V1_GameState *game = profile ?
+        (DM2_V1_GameState *)profile->dm2_state : NULL;
+    DM2_V1_ViewportM11FrameReceipt receipt = {0}, stale;
+    DM2_V1_RuntimeDoorPanelCopy *copy = NULL;
+    DM2_V2_DoorMaterialSnapshot *snapshot = NULL;
+    DM2_V2_LiveScene scene;
+    const DM2_V2_SceneDoor *target = NULL;
+    uint8_t rgb8[256][3], framebuffer[M11_FB_WIDTH * M11_FB_HEIGHT];
+    int saved_map, saved_x, saved_y, saved_dir, ok = 0;
+    if (!dungeon || !game || dungeon->level_count <= 2 ||
+        dm2_v1_dungeon_get_square_type(dungeon, 2, 19, 10) != 4 ||
+        dm2_v1_dungeon_get_square_type(dungeon, 2, 19, 11) != 1 ||
+        !dm2_v1_runtime_get_party_pose(&saved_map, &saved_x, &saved_y,
+                                       &saved_dir)) return 0;
+    dm2_v1_runtime_set_position(2, 19, 11, 0);
+    game->current_level = 2;
+    view->dm2State.party_x = 19;
+    view->dm2State.party_y = 11;
+    view->dm2State.party_dir = 0;
+    if (!dm2_v2_live_scene_capture(profile, &scene)) goto restore;
+    for (int i = 0; i < scene.doors.count; ++i)
+        if (scene.doors.doors[i].source_x == 19 &&
+            scene.doors.doors[i].source_y == 10 &&
+            scene.doors.doors[i].right == 0 &&
+            scene.doors.doors[i].forward == 1)
+            target = &scene.doors.doors[i];
+    if (!target || !target->panel_image_source_bound) goto restore;
+    M11_GameView_Draw(view, framebuffer, M11_FB_WIDTH, M11_FB_HEIGHT);
+    if (!view->dm2LastRuntimeFrameAccepted ||
+        !dm2_v1_runtime_last_m11_frame_receipt(&receipt) ||
+        !receipt.valid || !receipt.door_material_plan_consumed ||
+        !receipt.door_material_plan_hash ||
+        receipt.door_material_plan_command_count <= 0 ||
+        !M11_Render_CopyIndexedPaletteRgb8(rgb8)) goto restore;
+    stale = receipt;
+    stale.door_material_plan_hash ^= 1u;
+    {
+        DM2_V1_RuntimeDoorPanelCopy *wrong =
+            dm2_v1_runtime_copy_last_door_panel_command(&stale, 0u);
+        if (wrong) {
+            dm2_v1_runtime_free_door_panel_copy(wrong);
+            goto restore;
+        }
+    }
+    for (unsigned i = 0u;
+         i < (unsigned)receipt.door_material_plan_command_count; ++i) {
+        copy = dm2_v1_runtime_copy_last_door_panel_command(&receipt, i);
+        if (copy) break;
+    }
+    if (!copy || copy->frame_door_plan_hash !=
+            receipt.door_material_plan_hash ||
+        copy->frame_map_load_token != receipt.map_load_token ||
+        copy->command.kind != DM2_V1_GDAT_DOOR_PANEL ||
+        copy->command.category != DM2_GDAT_CATEGORY_DOORS ||
+        copy->command.entry_index != target->door_gfx_index ||
+        copy->command.field != target->panel_image_field ||
+        copy->command.view_square != DM2_SQ_D1C ||
+        copy->command.door_state != target->state ||
+        copy->command.pixels != copy->pixels ||
+        copy->command.material_source_bytes != NULL ||
+        copy->pixel_count !=
+            (size_t)copy->command.width * copy->command.height)
+        goto restore;
+    snapshot = dm2_v2_door_material_snapshot_create(&copy->command, rgb8);
+    if (!snapshot || snapshot->decoded_hash != copy->command.decoded_hash ||
+        snapshot->palette_hash != copy->command.palette_hash ||
+        snapshot->source_x != copy->command.source_x ||
+        snapshot->source_y != copy->command.source_y ||
+        snapshot->source_width != copy->command.source_width ||
+        snapshot->source_height != copy->command.source_height ||
+        snapshot->rect_x != copy->command.rect_x ||
+        snapshot->rect_y != copy->command.rect_y ||
+        snapshot->rect_width != copy->command.rect_width ||
+        snapshot->rect_height != copy->command.rect_height)
+        goto restore;
+    ok = 1;
+restore:
+    dm2_v1_runtime_set_position(saved_map, saved_x, saved_y, saved_dir);
+    game->current_level = saved_map;
+    view->dm2State.party_x = saved_x;
+    view->dm2State.party_y = saved_y;
+    view->dm2State.party_dir = saved_dir;
+    M11_GameView_Draw(view, framebuffer, M11_FB_WIDTH, M11_FB_HEIGHT);
+    if (ok && (!copy || !snapshot || !snapshot->rgba ||
+               copy->command.pixels != copy->pixels ||
+               snapshot->rgba_size == 0u)) ok = 0;
+    dm2_v2_door_material_snapshot_free(snapshot);
+    dm2_v1_runtime_free_door_panel_copy(copy);
+    if (ok) puts("PASS: accepted DOS door frame copied into V2 material snapshot");
+    return ok;
 }
 
 /* SKProject skevents.cpp::DM2_PUSH_PULL_RIGID_BODY (467-581) handles
@@ -6472,7 +6575,8 @@ int main(int argc, char **argv)
     }
     if (argc == 2 && strcmp(argv[1], "--v2-live-door-only") == 0) {
         int ok = dos_new_game_v2_live_door_check(&view) &&
-            dos_new_game_v2_far_door_images_check(&view);
+            dos_new_game_v2_far_door_images_check(&view) &&
+            dos_new_game_v2_same_frame_door_material_check(&view);
         if (!ok) fputs("FAIL: mounted DOS door did not reach V2 live scene\n",
                        stderr);
         else puts("PASS: authentic DOS door state reaches the V2 live scene");
