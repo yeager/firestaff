@@ -48,6 +48,19 @@ int csb_v22_scene_things_collect_pc34(
             item->cell = (uint8_t)(thing >> 14);
             item->creature_type =
                 (uint8_t)(type == 4 && record_size >= 5 ? record[4] : 0xffu);
+            if (type == 4) {
+                uint16_t group_word;
+                if (record_size < 16) return 0;
+                /* ReDMCSB DEFS.H GROUP:1310-1336: packed Cells byte and
+                 * Behavior/Count/Direction word on an inactive map. */
+                group_word = (uint16_t)record[14] |
+                             ((uint16_t)record[15] << 8);
+                item->creature_count =
+                    (uint8_t)(((group_word >> 5) & 3u) + 1u);
+                item->group_cells = record[5];
+                item->group_direction =
+                    (uint8_t)((group_word >> 8) & 3u);
+            }
             item->view_square = (uint8_t)square;
             item->map_x = cell->map_x;
             item->map_y = cell->map_y;

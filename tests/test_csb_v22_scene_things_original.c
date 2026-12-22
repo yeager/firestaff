@@ -37,6 +37,9 @@ static int check_edition(const char *path)
         !csb_v22_scene_things_collect_pc34(&dungeon, &snapshot, &things) ||
         things.count != 1 || things.items[0].handle != 0x1003u ||
         things.items[0].type != 4 || things.items[0].creature_type != 10 ||
+        things.items[0].creature_count != 3 ||
+        things.items[0].group_cells != 0x2cu ||
+        things.items[0].group_direction != 0 ||
         things.items[0].map_x != 1 || things.items[0].map_y != 10)
         goto cleanup;
     record = (uint8_t *)csb_v1_dungeon_get_thing_record(

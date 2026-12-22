@@ -13,6 +13,9 @@ typedef struct CSB_V22_SceneThing {
     uint8_t type;
     uint8_t cell;
     uint8_t creature_type; /* GROUP.Type for type 4; 0xff otherwise */
+    uint8_t creature_count; /* GROUP.Count + 1 for inactive groups */
+    uint8_t group_cells; /* four packed two-bit source cells */
+    uint8_t group_direction; /* GROUP.Direction, 0..3 */
     uint8_t view_square;
     int map_x, map_y;
     int depth, lateral;

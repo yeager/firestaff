@@ -268,6 +268,12 @@ uses the active RGB6 palette without writing media to disk. English and
 Japanese original files produce byte-identical material pixels with 1,880
 opaque and 2,089 transparent pixels. Invalid palette input leaves output
 unchanged. This material is not yet a mesh or GPU actor draw.
+The Thing collector also retains raw GROUP Count, packed Cells and Direction
+from ReDMCSB `DEFS.H` GROUP:1310-1336. The authentic map 1 mummy record in
+both F31 editions has three creatures, packed cell byte 0x2c and direction
+0. These bytes belong to an inactive group in the original startup dungeon;
+when its map is active, `GROUP.Cells` becomes an active-group index. The 3D
+actor placement must resolve that active state before drawing a moving group.
 The original-media viewport probe can also run `--bench`, which warms twenty
 frames and times 120 steady closed-door frames including source-scene build,
 GL draw and synchronous 640x400 RGBA readback. On the local Mesa radeonsi

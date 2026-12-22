@@ -3624,3 +3624,5 @@ material and interaction coverage.
 The authentic F31 mummy front image is decoded with the source transparency
 key. Add source cell/count/direction placement, a 3D silhouette and GPU
 delivery before admitting the map 1 group; then cover side/back/attack frames.
+Resolve active-group Cells/Aspects when the party enters map 1; the raw
+inactive GROUP.Cells byte cannot locate moving creatures by itself.

@@ -7778,3 +7778,12 @@ memory. English and Japanese source-media tests find the same 49x81 raster,
 An invalid RGB6 palette value is rejected without changing output. The
 original image was inspected locally. This verifies material identity and
 silhouette, not group placement, 3D geometry or live GPU delivery.
+
+## V2.2 original mummy group count and cells
+
+The source Thing collector now reads GROUP Count, packed Cells and Direction
+from ReDMCSB `DEFS.H` GROUP:1310-1336. English and Japanese F31 original
+map 1 tests agree that mummy handle 0x1003 contains three creatures, raw
+Cells 0x2c and direction 0. This verifies the inactive source record only;
+the active-map Cells field becomes an active-group index, so live movement
+placement and animation remain open.
