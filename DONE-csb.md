@@ -6781,3 +6781,16 @@ Mirror, Resurrect, Cancel, rest and wake frame regression still passed.
 In the first Hatari inventory comparison, the native water bar's differing
 pixels fell from 82 to 14 after the fix; this capture does not establish an
 identical initial RNG seed between Hatari and the boot probe.
+
+## Atari inventory status box reset
+
+ReDMCSB `CHAMDRAW.C` F0292:779-815 clears the selected champion's C151
+status box to C12 before `PANEL.C` F0354 paints its portrait when inventory
+opens. The native Atari inventory path restored the portrait without this
+clear and left 77 RGB pixels of the old gold name at the top edge. Clearing
+the C151 box for the selected inventory owner removes those pixels. The
+first original-STX Hatari inventory and native frames now differ at only
+69 RGB pixels, all in the Food and Water bar tips at source x192-201.
+The original-media regression compares the full frame outside a bounded
+10x32 mask around those tips; other Mirror and dungeon frames remain
+covered by their exact full-frame hashes.

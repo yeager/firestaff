@@ -12141,14 +12141,19 @@ static int m11_csb_present_atari_st_runtime_champion_panel(
     }
     m11_draw_v1_champion_icons(party_state, candidate, 320, 200);
     m11_draw_party_panel(party_state, candidate, 320, 200);
-    if (state->candidateMirrorPanelActive &&
-        state->candidateMirrorPartyIndex >= 0 &&
-        state->candidateMirrorPartyIndex < 4) {
-        const int left = 69 * state->candidateMirrorPartyIndex;
-        /* CHAMDRAW.C F0292 clears the live status box to C12 before
-         * PANEL.C F0354 restores the candidate portrait below. */
-        for (int y = 0; y < 29; ++y)
-            memset(candidate + y * 320 + left, 12, 67u);
+    {
+        const int inventory_index = m11_inventory_champion_index(state);
+        const int status_index = state->candidateMirrorPanelActive
+            ? state->candidateMirrorPartyIndex : inventory_index;
+        if (state->inventoryPanelActive && status_index >= 0 &&
+            status_index < 4) {
+            const int left = 69 * status_index;
+            /* CHAMDRAW.C F0292:779-815 clears the selected C151 status box
+             * to C12 before PANEL.C F0354 restores its portrait. This also
+             * removes the previous name strip when F0355 opens inventory. */
+            for (int y = 0; y < 29; ++y)
+                memset(candidate + y * 320 + left, 12, 67u);
+        }
     }
     if (!m11_csb_atari_st_draw_shield_borders(party_state,
             (const CSB_V1_BootProfile *)state->csbBootProfile, candidate)) goto fail;

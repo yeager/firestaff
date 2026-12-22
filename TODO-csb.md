@@ -3400,5 +3400,5 @@ native boot-probe frame differ in their Food and Water bar lengths. The
 source-backed two-draw initialization is implemented and tested, but the
 independent Hatari and native sessions do not yet have a proven common RNG
 seed and call history. Compare the seed and intervening draws before
-claiming exact inventory bar parity. The 146 remaining RGB pixel differences
-also include 77 pixels at the top HUD edge; inspect that edge separately.
+claiming exact inventory bar parity. The 69 remaining RGB pixel differences
+are confined to x192-201 at the two bar tips; the top HUD edge now matches.

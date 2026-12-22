@@ -32,6 +32,7 @@ EXPECTED_CANDIDATE_ACTION_ICON_SHA256 = "591b148893e1f68859fdc971e435fe5c669d932
 EXPECTED_CANDIDATE_EYE_MOUTH_SHA256 = "df9e47c4d0d6e1b6060d92f77bebd4b2393d48cc5ec4517c8dc1a1f3e591b264"
 EXPECTED_CANDIDATE_FULL_SHA256 = "d59472e49205e5c4aebe365a4971bc86fe8c853d0d8c99cab11701266beafa7f"
 EXPECTED_RESURRECT_SHA256 = "e4d7a453bcf8c8ba2861cb3ba79199e1f2a4ca7322c07be50bf0d5acdda930a4"
+EXPECTED_RESURRECT_INVENTORY_MASKED_SHA256 = "b4ca2604edee2bba054b591210517edb32001f64a80cd601b490b26d9ad598cb"
 EXPECTED_RESURRECT_RIGHT_TURN_SHA256 = "811a6ef62a63e13eaf6e1c39577caa8ce607e2f483099d351ac65ae9f7198b55"
 EXPECTED_RESURRECT_CORRIDOR_SHA256 = "7e98349a570230773ad2faf9db82a4977a8774ac7f03698c4540dff8723926b9"
 EXPECTED_RESURRECT_CORRIDOR_STEP_5_SHA256 = "5988e0716f6945e2a53ed86a4230c82d2a2d0f401237de0c9aaf6660b509a593"
@@ -60,7 +61,7 @@ def region_sha256(rgb: bytes, left: int, top: int, right: int, bottom: int) -> s
     return hashlib.sha256(region).hexdigest()
 
 
-def masked_pointer_sha256(rgb: bytes, *boxes: tuple[int, int, int, int]) -> str:
+def masked_regions_sha256(rgb: bytes, *boxes: tuple[int, int, int, int]) -> str:
     masked = bytearray(rgb)
     for left, top, right, bottom in boxes:
         for y in range(top, bottom):
@@ -297,6 +298,17 @@ def main() -> int:
     if digest != EXPECTED_RESURRECT_SHA256:
         raise AssertionError(
             f"Atari resurrected RGB hash {digest} != Hatari {EXPECTED_RESURRECT_SHA256}")
+    # CHAMDRAW.C F0292 clears the selected C151 status box before F0354
+    # restores its portrait. Hatari's inventory differs from this native
+    # capture only at the two Food/Water bar tips because the sessions do
+    # not share a proved RNG state. Mask those 10x32 pixels, not the HUD.
+    inventory = capture_rgb(executable, media, scratch, 0,
+                            resurrect_script + ",key:f1,wait20", "inactive")
+    digest = masked_regions_sha256(inventory, (192, 102, 202, 134))
+    if digest != EXPECTED_RESURRECT_INVENTORY_MASKED_SHA256:
+        raise AssertionError(
+            f"Atari inventory outside Food/Water bar tips {digest} != Hatari "
+            f"{EXPECTED_RESURRECT_INVENTORY_MASKED_SHA256}")
     # COMMAND.C F0380:2344-2352 closes inventory and switches to the C146
     # wake input list. The original resting frame uses the arrow pointer.
     rest = capture_rgb(executable, media, scratch, 0,
@@ -415,14 +427,14 @@ def main() -> int:
         ",click:336:240,wait20,click:570:345,wait100,click:321:348,wait20,click:570:390,wait20"
     rename_at = capture_rgb(executable, media, scratch, 0,
                             rename_at_script, "inactive")
-    digest = masked_pointer_sha256(rename_at, (184, 107, 206, 149))
+    digest = masked_regions_sha256(rename_at, (184, 107, 206, 149))
     if digest != EXPECTED_RENAME_AT_MASKED_SHA256:
         raise AssertionError(
             f"Atari rename AT RGB hash outside pointers {digest} != Hatari "
             f"{EXPECTED_RENAME_AT_MASKED_SHA256}")
     erased = capture_rgb(executable, media, scratch, 0,
                          rename_at_script + ",click:390:450,wait20", "inactive")
-    digest = masked_pointer_sha256(erased, (184, 107, 206, 149),
+    digest = masked_regions_sha256(erased, (184, 107, 206, 149),
                                    (125, 145, 145, 169))
     if digest != EXPECTED_RENAME_BACKSPACE_MASKED_SHA256:
         raise AssertionError(
@@ -432,7 +444,7 @@ def main() -> int:
     # Backspace. Both routes erase T and reproduce the Hatari surface.
     keyed_erased = capture_rgb(executable, media, scratch, 0,
                                rename_at_script + ",key:backspace,wait20", "inactive")
-    digest = masked_pointer_sha256(keyed_erased, (184, 107, 206, 149),
+    digest = masked_regions_sha256(keyed_erased, (184, 107, 206, 149),
                                    (125, 145, 145, 169))
     if digest != EXPECTED_RENAME_BACKSPACE_MASKED_SHA256:
         raise AssertionError(
@@ -444,7 +456,7 @@ def main() -> int:
     accepted = capture_rgb(executable, media, scratch, 0,
                            front_mirror + ",click:336:240,wait20,click:570:345,wait100,click:321:348,wait20,click:615:450,wait50",
                            "inactive")
-    digest = masked_pointer_sha256(accepted, (200, 145, 223, 169))
+    digest = masked_regions_sha256(accepted, (200, 145, 223, 169))
     if digest != EXPECTED_RENAME_OK_MASKED_SHA256:
         raise AssertionError(
             f"Atari rename OK RGB hash outside pointer {digest} != Hatari "
