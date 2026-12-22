@@ -67,6 +67,21 @@ static int check_original_font(const char *path)
             CHECK(area.screen[7 + y][306 + x] == expected);
             CHECK(area.screen[7 + y][312 + x] == expected);
         }
+    /* A33 TEXT.C F0045:1512-1570 scrolls the bottom row for LF. */
+    csb_amiga_message_init(&area);
+    csb_amiga_message_move(&area, 51, 3);
+    waited = 0;
+    CHECK(csb_amiga_message_print(&area, font, 768u, "AA \n", 5, 10, &waited));
+    CHECK(area.row == 3 && area.column == 0 && area.scrolling_lines == 6);
+    CHECK(waited == 0);
+    for (unsigned y = 0; y < 6; ++y)
+        for (unsigned x = 0; x < 5; ++x) {
+            unsigned bit = 'A' * 8u + 3u + x;
+            unsigned expected = font[y * 128u + bit / 8u] &
+                (0x80u >> (bit % 8u)) ? 5u : 0u;
+            CHECK(area.new_row[y + 1][306 + x] == expected);
+            CHECK(area.new_row[y + 1][312 + x] == expected);
+        }
     free(data);
     return 0;
 }

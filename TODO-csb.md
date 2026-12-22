@@ -3205,4 +3205,6 @@ captures. C696 source-zone boundary checks pass for both languages.
 
 Compare a bottom-row boundary space followed by LF with a matched Amiga
 capture to verify visible scroll timing. The A33 font check covers direct
+The A33 original-font regression now also covers bottom-row staging, while
+the matched emulator raster and VBlank cadence remain open.
 drawing from row zero.

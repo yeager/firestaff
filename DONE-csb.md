@@ -6342,3 +6342,8 @@ test failed on the old trailing-space cursor and passed after the fix
 both standalone and with original Amiga 3.3 Graphics.DAT. At x=306,
 "AA " ends at x=318 on the same row. With LF appended, both glyphs
 match the original font on the next row and the cursor resets to zero.
+
+The A33 bottom-row LF path now has an original Graphics.DAT font regression.
+At x=306, the two letters are staged in the new row, the source scroll
+counter starts at six, and the cursor resets to zero. This proves the
+staging state, not the displayed VBlank timing or emulator raster.
