@@ -1,5 +1,6 @@
 # Unreleased development notes
 
+- Draw the DM1 PC 3.4 mirror candidate's inventory body beneath its C040 decision panel and clear the unavailable inventory controls.
 - Use the original DM1 PC 3.4 leader and nonleader colors for inventory names and titles.
 - Assign the first DM1 PC 3.4 mirror candidate as leader and magic caster, and show its status row and disabled spell menu.
 - Apply the original DM1 action-icon palette table when drawing held-hand icons.

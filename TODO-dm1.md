@@ -7641,13 +7641,18 @@ original DOS capture shows the candidate inventory without a visible C040
 panel, while Firestaff shows C040. The later original frames are byte-identical
 and fail the capture health gate. The 1,818/30,464 RGB viewport difference
 is therefore a phase-mismatched image comparison, not panel parity evidence.
-Capture a validated original C040 frame and trace the source inventory body
-before claiming recruitment-panel visual parity. The C009 movement-arrow hatch
+Firestaff now draws the candidate inventory slots, portrait and status beneath
+C040, and clears the three unavailable C017 controls. Capture a validated
+original C040 frame before claiming recruitment-panel pixel parity. The C009 movement-arrow hatch
 matches the tested original inventory frame at all 3,915 pixels. The first candidate now becomes leader
 and magic caster as in `REVIVE.C F0280`; after `F0456` hatching, the remaining
 right-side differences are 15 spell pixels and 34 action-icon pixels after
 applying `ACTIDRAW.C G0498`. Trace the remaining empty-hand icon silhouette
 against the original source object and atlas selection.
+For the C040 recapture, use a timed mirror click and delayed screenshots both
+before and after release. Require distinct raw frame hashes, a visibly drawn
+C040 rectangle, and evidence that the original emulator continues advancing
+before comparing complete frames.
 Two PC34 campaign plate continuations still fail at tick 1667,
 map8 `(18,4,dir1)`, HP61: required chest `0x6405` is on floor `(19,3)`
 instead of in the party inventory. A focused original-media tick trace shows

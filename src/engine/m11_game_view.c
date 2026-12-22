@@ -98553,7 +98553,7 @@ static void m11_draw_inventory_panel(const M11_GameViewState* state,
     isDead = 0;
     const int showCandidatePanel=state->candidateMirrorPanelActive &&
         (!state->dm1VisiblePanel || state->dm1VisiblePanel==M11_DM1_PANEL_CANDIDATE);
-    if (!showCandidatePanel) {
+    {
         const int owner=state->candidateMirrorPanelActive ?
             state->candidateMirrorPartyIndex : m11_inventory_champion_index(state);
         if(owner<0||owner>=state->world.party.championCount||owner>=CHAMPION_MAX_PARTY)return;
@@ -98606,6 +98606,18 @@ static void m11_draw_inventory_panel(const M11_GameViewState* state,
         }
     }
 
+    if (!state->showDebugHUD && showCandidatePanel &&
+        m11_dm1_english_input_identity(state)) {
+        /* ReDMCSB PANEL.C F0355:2381-2384 and BLITFILL.C F0734:475-482
+         * clear these three C017 controls to C12 before slot drawing. */
+        m11_fill_rect(framebuffer, framebufferWidth, framebufferHeight,
+                      M11_VIEWPORT_X + 179, M11_VIEWPORT_Y + 2, 11, 11, 12);
+        m11_fill_rect(framebuffer, framebufferWidth, framebufferHeight,
+                      M11_VIEWPORT_X + 190, M11_VIEWPORT_Y + 2, 19, 11, 12);
+        m11_fill_rect(framebuffer, framebufferWidth, framebufferHeight,
+                      M11_VIEWPORT_X + 209, M11_VIEWPORT_Y + 2, 11, 11, 12);
+    }
+
     if (!state->showDebugHUD && m11_dm1_english_input_identity(state)) {
         /* PANEL.C F0352:2151 writes C203 after Delay(8); F0353:2178
          * restores C202. C546 is viewport-local (12,13), not C019. */
@@ -98615,49 +98627,6 @@ static void m11_draw_inventory_panel(const M11_GameViewState* state,
             M11_VIEWPORT_X+12,M11_VIEWPORT_Y+13,0);
     }
 
-    /* F0345 changes only current G0424. Overlay panels retain the
-     * ordinary C017/slot/portrait body and G2008's candidate command owner. */
-    if (!state->showDebugHUD && showCandidatePanel) {
-        int zx = 0, zy = 0, zw = 0, zh = 0;
-        int drewPanel = 0;
-        {
-            DM1_V1_LayoutZoneRectPc34 panelRect =
-                dm1_v1_inventory_panel_rect_pc34();
-            zx = panelRect.x;
-            zy = panelRect.y;
-            zw = panelRect.w;
-            zh = panelRect.h;
-        }
-        if (dm1_v1_inventory_panel_zone_id_pc34() && state->assetsAvailable) {
-            const M11_AssetSlot* rrPanel = M11_AssetLoader_Load(
-                (M11_AssetLoader*)&state->assetLoader,
-                (unsigned int)(state->candidateMirrorRenameActive
-                    ? M11_GFX_PANEL_RENAME_CHAMPION
-                    : M11_GFX_PANEL_RESURRECT_REINCARNATE));
-            if (rrPanel && rrPanel->loaded && rrPanel->pixels &&
-                rrPanel->width == zw && rrPanel->height == zh) {
-                M11_AssetLoader_Blit(rrPanel, framebuffer, framebufferWidth,
-                                     framebufferHeight,
-                                     M11_VIEWPORT_X + zx,
-                                     M11_VIEWPORT_Y + zy, 6);
-                drewPanel = 1;
-            }
-        }
-        /* ReDMCSB REVIVE.C F0281 draws C027 and F0282 draws C040. These
-         * are original GRAPHICS.DAT panels, not host UI layouts: when the
-         * exact panel cannot be loaded, keep the already-cleared C017
-         * viewport and fail closed. Do not replace it with host art/text. */
-        if (!drewPanel) {
-            return;
-        }
-        if (state->candidateMirrorRenameActive) {
-            /* C027 alone is valid when M653 cannot be proven.  Do not use
-             * host text or guessed coordinates as a substitute. */
-            (void)m11_draw_dm1_hoc_rename_pc34_text(
-                state, framebuffer, framebufferWidth, framebufferHeight);
-        }
-        return;
-    }
 
     if (state->showDebugHUD) {
         m11_draw_rect(framebuffer, framebufferWidth, framebufferHeight,
@@ -98761,6 +98730,51 @@ static void m11_draw_inventory_panel(const M11_GameViewState* state,
             M11_VIEWPORT_X + 5, M11_VIEWPORT_Y + 4);
         m11_draw_dm1_v1_inventory_state_overlay(
             state, champ, framebuffer, framebufferWidth, framebufferHeight);
+        /* PANEL.C F0355:2427-2434 draws slots, then CHAMDRAW.C F0292
+         * draws the candidate body and F0347 overlays C040. */
+        if (!state->showDebugHUD && showCandidatePanel) {
+            int zx = 0, zy = 0, zw = 0, zh = 0;
+            int drewPanel = 0;
+            {
+                DM1_V1_LayoutZoneRectPc34 panelRect =
+                    dm1_v1_inventory_panel_rect_pc34();
+                zx = panelRect.x;
+                zy = panelRect.y;
+                zw = panelRect.w;
+                zh = panelRect.h;
+            }
+            if (dm1_v1_inventory_panel_zone_id_pc34() && state->assetsAvailable) {
+                const M11_AssetSlot* rrPanel = M11_AssetLoader_Load(
+                    (M11_AssetLoader*)&state->assetLoader,
+                    (unsigned int)(state->candidateMirrorRenameActive
+                        ? M11_GFX_PANEL_RENAME_CHAMPION
+                        : M11_GFX_PANEL_RESURRECT_REINCARNATE));
+                if (rrPanel && rrPanel->loaded && rrPanel->pixels &&
+                    rrPanel->width == zw && rrPanel->height == zh) {
+                    M11_AssetLoader_Blit(rrPanel, framebuffer, framebufferWidth,
+                                         framebufferHeight,
+                                         M11_VIEWPORT_X + zx,
+                                         M11_VIEWPORT_Y + zy, 6);
+                    drewPanel = 1;
+                }
+            }
+            /* ReDMCSB PANEL.C F0346:1619-1636 draws C040. C027 is used
+             * during the F0281 rename path. These
+             * are original GRAPHICS.DAT panels, not host UI layouts: when the
+             * exact panel cannot be loaded, keep the already-cleared C017
+             * viewport and fail closed. Do not replace it with host art/text. */
+            if (!drewPanel) {
+                return;
+            }
+            if (state->candidateMirrorRenameActive) {
+                /* C027 alone is valid when M653 cannot be proven.  Do not use
+                 * host text or guessed coordinates as a substitute. */
+                (void)m11_draw_dm1_hoc_rename_pc34_text(
+                    state, framebuffer, framebufferWidth, framebufferHeight);
+            }
+            return;
+        }
+
         if (DM1_V1_M11Runtime_GetOpenChestThingPc34Compat(state) != THING_NONE) {
             unsigned short chestSlots[8];
             int chestOrdinal;

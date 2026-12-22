@@ -2691,6 +2691,19 @@ only. Active work is in `TODO.md` and `TODO-<game>.md`.
   runtime receipt. This verifies scripted pointer-event delivery only, not a
   specific wall interaction.
 
+## 2026-12-22 — DM1 PC 3.4 candidate inventory body
+
+ReDMCSB `PANEL.C F0355:2378-2384,2427-2434` clears save, rest and close
+controls in C017 and draws candidate slots before `CHAMDRAW.C F0292` draws
+the portrait, statistics and C040. Firestaff now keeps that draw order. A
+fresh local original-media capture visibly includes the candidate body and
+C040, and the three cleared controls match the available held-button DOS
+frame at all 451 pixels. The focused authentic mirror equipment and HoC
+viewport CTests pass. The original C040 frame remains uncaptured, so this
+does not establish complete panel pixel parity. The authentic PC34 native
+CLI boot regression also passed its candidate presentation and click routes
+(1,668.48 seconds locally).
+
 ## 2026-12-22 — DM1 PC 3.4 inventory name colors
 
 ReDMCSB `CHAMDRAW.C F0292:847-850` selects yellow for the leader's
