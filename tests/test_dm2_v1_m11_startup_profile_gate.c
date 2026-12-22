@@ -1620,6 +1620,88 @@ static void expect_true(int condition, const char* message) {
     }
 }
 
+/* Compare the live frame against the mounted DOS GDAT damage picture. The
+ * button string can overwrite its center, so count only source icon pixels
+ * outside the single-digit text placement. */
+static int dm2_test_damage_icon_matches(
+    const DM2_V1_BootProfile *profile, const uint8_t *frame, int actor,
+    int *out_matched, int *out_total)
+{
+    const DM2_V1_AssetLoader *loader = dm2_v1_boot_asset_loader(profile);
+    DM2_V1_InterfaceRect icon_rect, text_rect;
+    DM2_ImageFormat format = DM2_IMG_FMT_UNKNOWN;
+    uint8_t palette[16], *pixels;
+    uint32_t palette_hash = 0;
+    int width = 0, height = 0, matched = 0, total = 0;
+    int16_t source_x = 0, source_y = 0;
+    if (!loader || !frame || !out_matched || !out_total ||
+        !dm2_v1_asset_load_image_local_palette(loader,
+            DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 2, 3,
+            palette, &palette_hash) || !palette_hash) return 0;
+    pixels = dm2_v1_asset_load_image_field(loader,
+        DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 2, 3,
+        &width, &height, &format);
+    if (!pixels) return 0;
+    if ((format != DM2_IMG_FMT_IMG3 && format != DM2_IMG_FMT_U4) ||
+        !dm2_v1_boot_query_blit_rect_details(profile,
+            (uint16_t)(0xb1 + actor), width, height, &icon_rect,
+            &source_x, &source_y) ||
+        !dm2_v1_boot_query_blit_rect_for_dimensions(profile,
+            (uint16_t)(0xb1 + actor), 5, 5, &text_rect) ||
+        source_x < 0 || source_y < 0 || icon_rect.x < 0 || icon_rect.y < 0 ||
+        icon_rect.x + icon_rect.w > 320 || icon_rect.y + icon_rect.h > 200 ||
+        source_x + icon_rect.w > width || source_y + icon_rect.h > height) {
+        dm2_v1_asset_free_pixels(pixels);
+        return 0;
+    }
+    for (int y = 0; y < icon_rect.h; ++y)
+        for (int x = 0; x < icon_rect.w; ++x) {
+            int dx = icon_rect.x + x, dy = icon_rect.y + y;
+            uint8_t source = pixels[(source_y + y) * width + source_x + x];
+            if (source == 10u || source >= 16u ||
+                (dx >= text_rect.x && dx < text_rect.x + text_rect.w &&
+                 dy >= text_rect.y && dy < text_rect.y + 6)) continue;
+            ++total;
+            matched += frame[dy * 320 + dx] == palette[source];
+        }
+    dm2_v1_asset_free_pixels(pixels);
+    *out_matched = matched;
+    *out_total = total;
+    return total > 0;
+}
+
+static int dm2_test_damage_digit_one_matches(
+    DM2_V1_BootProfile *profile, const uint8_t *frame,
+    int actor, uint8_t *out_foreground)
+{
+    const uint8_t *font_rows = NULL;
+    DM2_V1_InterfaceRect rect;
+    uint32_t font_hash = 0;
+    uint8_t foreground = 0;
+    int on_count = 0, off_count = 0, has_foreground = 0;
+    if (!profile || !frame || !out_foreground ||
+        !dm2_v1_boot_interface_font_table(profile, &font_rows, &font_hash) ||
+        !font_rows || !font_hash ||
+        !dm2_v1_boot_query_blit_rect_for_dimensions(profile,
+            (uint16_t)(0xb1 + actor), 5, 5, &rect)) return 0;
+    for (int row = 0; row < 6; ++row)
+        for (int col = 0; col < 5; ++col) {
+            uint8_t pixel = frame[(rect.y + row) * 320 + rect.x + col];
+            if (font_rows[row * 128 + '1'] & (0x10u >> col)) {
+                if (!has_foreground) {
+                    foreground = pixel;
+                    has_foreground = 1;
+                }
+                if (pixel != foreground) return 0;
+                ++on_count;
+            } else if (has_foreground && pixel != foreground) {
+                ++off_count;
+            }
+        }
+    *out_foreground = foreground;
+    return on_count >= 5 && off_count > 0;
+}
+
 typedef struct {
     int gdat_count;
     int fill_count;
@@ -9449,6 +9531,9 @@ int main(void) {
         int commit_map = -1;
         uint8_t commit_dir = 0u;
         uint8_t commit_framebuffer[320 * 200];
+        int damage_icon_active_matches = -1;
+        int damage_icon_active_total = 0;
+        uint8_t damage_digit_foreground = 0;
         DM2_V1_ProceedTimersReceipt commit_tick_receipt;
         DM2_V1_BootRuntimeRenderReceipt commit_render_receipt;
         DM2_V1_ViewportM11FrameReceipt commit_frame_receipt;
@@ -10345,6 +10430,26 @@ int main(void) {
                         "DM2 applies poison pending damage to HP and schedules the source 0x0C indicator timer");
                 poison_damage_slot = damage_timeridx;
             }
+            {
+                int matched = 0, total = 0;
+                memset(commit_framebuffer, 0, sizeof(commit_framebuffer));
+                memset(&commit_render_receipt, 0, sizeof(commit_render_receipt));
+                expect_true(dm2_v1_boot_runtime_render_frame(
+                                commit_profile, commit_framebuffer,
+                                320, 320, 200, NULL, NULL,
+                                &commit_render_receipt) == 1 &&
+                            commit_render_receipt.render_result == 0 &&
+                            dm2_test_damage_icon_matches(commit_profile,
+                                commit_framebuffer, poison_actor,
+                                &matched, &total) && total >= 8 &&
+                            matched == total &&
+                            dm2_test_damage_digit_one_matches(commit_profile,
+                                commit_framebuffer, poison_actor,
+                                &damage_digit_foreground),
+                            "DM2 renders the mounted DOS damage icon and one-digit RAW7 number during the live 0x0C timer");
+                damage_icon_active_matches = matched;
+                damage_icon_active_total = total;
+            }
             poison_timer.ticks_and_map = 14u |
                 ((uint32_t)(uint8_t)commit_map << 24);
             expect_true(dm2_v1_runtime_enqueue_source_timer(
@@ -10446,6 +10551,23 @@ int main(void) {
                                 NULL, NULL) == 1 &&
                             damage_timeridx == -1,
                         "DM2 expires the poison damage indicator after five source ticks");
+            }
+            {
+                int matched = 0, total = 0;
+                memset(commit_framebuffer, 0, sizeof(commit_framebuffer));
+                memset(&commit_render_receipt, 0, sizeof(commit_render_receipt));
+                expect_true(dm2_v1_boot_runtime_render_frame(
+                                commit_profile, commit_framebuffer,
+                                320, 320, 200, NULL, NULL,
+                                &commit_render_receipt) == 1 &&
+                            commit_render_receipt.render_result == 0 &&
+                            dm2_test_damage_icon_matches(commit_profile,
+                                commit_framebuffer, poison_actor,
+                                &matched, &total) &&
+                            total == damage_icon_active_total &&
+                            damage_icon_active_matches == total &&
+                            matched < total,
+                            "DM2 removes the DOS damage icon after source 0x0C expiry");
             }
         }
         M11_GameView_Shutdown(&commit_view);

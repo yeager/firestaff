@@ -1093,6 +1093,10 @@ typedef struct {
     int state_source_bound;
     int current_hp_source_bound;
     int16_t current_hp;
+    int damage_source_bound;
+    int16_t damage_timeridx;
+    int16_t damage_suffered;
+    uint16_t damage_heroflag;
     int stats_text_source_bound;
     int16_t max_hp;
     int16_t current_stamina;

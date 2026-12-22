@@ -3859,3 +3859,17 @@ archive: it found a mounted door, captured a read-only V2 scene at that cell,
 and matched the receipt's state and center-cell index to the runtime query.
 This establishes the live state bridge only. Door geometry, materials,
 animation and visible GPU composition remain open in `TODO-dm2.md`.
+
+## DOS live damage indicator raster
+
+The DOS M11 HUD now binds `c_hero::timeridx`, `heroflag` and
+`damagesuffered` from the committed source party. For an alive hero with
+flag `0x800` and an active timer, it draws GDAT interface icon `1/2/3`
+through the local palette and `ALPHA_A`, then places the unshadowed RAW7
+damage number at source button `0xB1 + hero`. The authentic DOS New Game
+startup fixture seeds a live poison wound, verifies every visible icon
+pixel outside the number against the mounted GDAT image, verifies the
+single-digit glyph shape, and confirms that the icon disappears when the
+source `0x0C` timer expires. The startup gate, DOS New Game M11 test and
+SKProject core test pass locally. The fixture mutates an in-memory party;
+a natural hit and matched original-executable frame remain open.

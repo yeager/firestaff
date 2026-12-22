@@ -14,9 +14,12 @@ open; this pointer result does not establish those state transitions.
 SKProject skhero.cpp:2790–2829 schedules the five-tick 0x0C hero
 damage indicator after distributing pending damage. Firestaff now owns the
 nonlethal live pending-damage, HP, displayed-wound and 0x0C timer lifecycle
-for CCM, cloud and poison callbacks, but the M11 viewport still lacks the
-DRAW_PLAYER_DAMAGE pass from skguidr5.cpp:4534–4553. A standalone raster
-test cannot establish natural gameplay parity.
+for CCM, cloud and poison callbacks. The DOS M11 HUD now draws the mounted
+GDAT damage icon and RAW7 number while the live 0x0C timer is active, then
+omits the icon after expiry. The original-media startup gate verifies the
+icon pixels and one-digit glyph shape in its in-memory poison fixture.
+This does not establish a natural gameplay hit, an original-executable
+matched frame, or the other platform HUD routes.
 The eight bundled DOS SKSAVE0–3 `.dat`/`.bak` entries contain no hero with
 an active `timeridx` or nonzero `damagesuffered`, so they do not supply a
 saved live-indicator frame. The source timer queue allocates a reusable

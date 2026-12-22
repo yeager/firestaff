@@ -11482,6 +11482,110 @@ static int dm2_v1_render_hud_local_stat_string(
     return 1;
 }
 
+/* SKWINSPX/skguidr5.cpp:290-312 and SKULLWIN/c_gfx_str.cpp:166-185.
+ * DRAW_PLAYER_DAMAGE paints the local-palette icon at B1+hero with ALPHA_A,
+ * then DRAW_BUTTON_STR paints one unshadowed RAW7 number on the same button.
+ * The button string has a transparent background (no 0x4000 flag). */
+static int dm2_v1_render_hud_player_damage(DM2_V1_ViewportState *s, int slot)
+{
+    DM2_V1_SkprojectDrawPlayerDamageReceipt draw;
+    DM2_V1_InterfaceRect icon_rect, text_rect;
+    const DM2_V1_HudChampionState *hero;
+    DM2_ImageFormat format = DM2_IMG_FMT_UNKNOWN;
+    uint8_t palette[16];
+    uint32_t palette_hash = 0u;
+    uint8_t *pixels;
+    int width = 0, height = 0, text_width, text_length = 0;
+    int16_t source_x = 0, source_y = 0;
+    int16_t text_source_x = 0, text_source_y = 0;
+    if (!s || slot < 0 || slot >= DM2_V1_HUD_CHAMPION_SLOT_COUNT ||
+        !s->asset_profile || !s->asset_loader || !s->framebuffer)
+        return 0;
+    hero = &s->hud_party.champions[slot];
+    if (!hero->damage_source_bound) return 0;
+    if (hero->current_hp <= 0 || !(hero->damage_heroflag & 0x0800u) ||
+        hero->damage_timeridx < 0) return 1;
+    if (hero->damage_suffered < 0 ||
+        !dm2_v1_skproject_draw_player_damage((uint16_t)slot,
+            (uint16_t)hero->damage_suffered, &draw) || !draw.valid ||
+        draw.damage_icon.category != DM2_GDAT_CATEGORY_INTERFACE_GENERAL ||
+        draw.damage_icon.cls2 != 2u || draw.damage_icon.entry != 3u ||
+        draw.damage_icon.button_id != (uint16_t)(0xb1 + slot) ||
+        draw.text_button_id != draw.damage_icon.button_id ||
+        draw.foreground_color != 15u || draw.background_color != 8u ||
+        !s->gdat_interface_font_rows || !s->gdat_interface_font_hash)
+        return 0;
+    while (text_length < 5 && draw.damage_text[text_length]) ++text_length;
+    text_width = text_length * 6 - 1;
+    if (text_length < 1 || text_length > 4 ||
+        !dm2_v1_boot_query_blit_rect_details(
+            (const DM2_V1_BootProfile *)s->asset_profile,
+            draw.text_button_id, text_width, 5, &text_rect,
+            &text_source_x, &text_source_y) ||
+        text_rect.w <= 0 || text_rect.h <= 0 ||
+        text_source_x < 0 || text_source_y < 0 ||
+        text_source_x + text_rect.w > text_width ||
+        text_source_y + text_rect.h > 5)
+        return 0;
+    for (int glyph = 0; glyph < text_length; ++glyph)
+        if (draw.damage_text[glyph] < '0' ||
+            draw.damage_text[glyph] > '9') return 0;
+    if (!dm2_v1_asset_load_image_local_palette(s->asset_loader,
+            DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 2, 3,
+            palette, &palette_hash) || !palette_hash) return 0;
+    pixels = dm2_v1_asset_load_image_field(s->asset_loader,
+        DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 2, 3,
+        &width, &height, &format);
+    if (!pixels) return 0;
+    if ((format != DM2_IMG_FMT_IMG3 && format != DM2_IMG_FMT_U4) ||
+        width <= 0 || height <= 0 ||
+        !dm2_v1_boot_query_blit_rect_details(
+            (const DM2_V1_BootProfile *)s->asset_profile,
+            draw.damage_icon.button_id, width, height, &icon_rect,
+            &source_x, &source_y) ||
+        source_x < 0 || source_y < 0 || icon_rect.w <= 0 ||
+        icon_rect.h <= 0 || source_x + icon_rect.w > width ||
+        source_y + icon_rect.h > height || icon_rect.x < 0 ||
+        icon_rect.y < 0 || icon_rect.x + icon_rect.w > DM2_VP_WIDTH ||
+        icon_rect.y + icon_rect.h > dm2_v1_viewport_draw_height(s)) {
+        dm2_v1_asset_free_pixels(pixels);
+        return 0;
+    }
+    for (int y = 0; y < icon_rect.h; ++y)
+        for (int x = 0; x < icon_rect.w; ++x) {
+            uint8_t pixel = pixels[(source_y + y) * width + source_x + x];
+            if (pixel == 10u) continue;
+            if (pixel >= 16u) {
+                dm2_v1_asset_free_pixels(pixels);
+                return 0;
+            }
+            s->framebuffer[(icon_rect.y + y) * s->fb_stride + icon_rect.x + x] =
+                palette[pixel];
+        }
+    dm2_v1_asset_free_pixels(pixels);
+    for (int glyph = 0; glyph < text_length; ++glyph) {
+        uint8_t ch = (uint8_t)draw.damage_text[glyph];
+        for (int row = 0; row < 6; ++row) {
+            uint8_t bits = s->gdat_interface_font_rows[row * 128 + ch];
+            for (int col = 0; col < 5; ++col)
+                if (bits & (0x10u >> col)) {
+                    DM2_V1_ViewportRect pixel = {
+                        text_rect.x + glyph * 6 + col - text_source_x,
+                        text_rect.y + row - text_source_y, 1, 1 };
+                    if (pixel.x < text_rect.x ||
+                        pixel.x >= text_rect.x + text_rect.w ||
+                        pixel.y < text_rect.y ||
+                        pixel.y >= text_rect.y + text_rect.h + 1)
+                        continue;
+                    dm2_v1_fill_rect(s, &pixel,
+                        dm2_v1_hud_text_palette_color(s, 15u));
+                }
+        }
+    }
+    s->gdat_interface_font_consumed_count += text_length;
+    return 1;
+}
+
 /* SKWINSPX skguidr5.cpp:4555-4591 draws the food/water and ability
  * indicators after the selected living hero's stat text. The source blits
  * INTERFACE_GENERAL/2/{4,5} at the expanded rectangles with color key 12. */
@@ -14161,6 +14265,11 @@ void dm2_v1_render_ui_chrome(DM2_V1_ViewportState *s)
                         dm2_v1_draw_hud_stat_fill(s, fills[stat],
                             slot_plan->stat_bar_color);
                     }
+                    if (s->source_materials_required && s->asset_profile &&
+                        s->hud_party.dos_squad_route_valid &&
+                        !dm2_v1_render_hud_player_damage(s, slot))
+                        dm2_v1_block_source_material(
+                            s, DM2_V1_VIEWPORT_BLOCKED_MATERIAL_HUD_CORE);
                 }
                 if (plan.champion_slots[slot].leader && !s->asset_profile) {
                     dm2_v1_fill_rect(

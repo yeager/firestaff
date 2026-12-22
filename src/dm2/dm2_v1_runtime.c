@@ -17496,6 +17496,10 @@ static void dm2_runtime_populate_hud_party(const DM2_V1_RuntimeState *rt,
         dst->state_source_bound = 0;
         dst->current_hp_source_bound = 0;
         dst->current_hp = 0;
+        dst->damage_source_bound = 0;
+        dst->damage_timeridx = -1;
+        dst->damage_suffered = 0;
+        dst->damage_heroflag = 0;
         dst->stats_text_source_bound = 0;
         dst->max_hp = 0;
         dst->current_stamina = 0;
@@ -17582,8 +17586,15 @@ static void dm2_runtime_populate_hud_party(const DM2_V1_RuntimeState *rt,
         }
         if (rt->source_party_valid &&
             slot < rt->source_party.heros_in_party) {
-            dst->current_hp = rt->source_party.hero[slot].curHP;
+            const DM2_V1_Hero *source_hero = &rt->source_party.hero[slot];
+            dst->current_hp = source_hero->curHP;
             dst->current_hp_source_bound = 1;
+            /* SKWINSPX/skguidr5.cpp:4534-4553 gates DRAW_PLAYER_DAMAGE
+             * on the live hero flag and c_hero::timeridx after the bars. */
+            dst->damage_timeridx = source_hero->timeridx;
+            dst->damage_suffered = source_hero->damagesuffered;
+            dst->damage_heroflag = (uint16_t)source_hero->heroflag;
+            dst->damage_source_bound = 1;
         }
         if (dst->occupied && stat_inputs_valid) {
             const uint8_t *raw = rt->session_snapshot
