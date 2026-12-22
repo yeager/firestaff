@@ -72,3 +72,7 @@ flat material and omitted cells stay absent.
 `dm2_v2_scene_capture_doors` can join type-4 cells to live source door states
 through a read-only callback. Its local original-media fixture uses injected
 states, so live door geometry and animation remain unverified.
+`dm2_v2_live_scene_capture` now joins the committed V1 pose and boot-owned
+dungeon to the cell, mesh and live door receipts. It rejects a pose mismatch
+and only commits a complete snapshot. The authentic DOS New Game test covers
+four map-20 headings. The snapshot still has unresolved tiles and records.

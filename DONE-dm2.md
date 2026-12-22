@@ -3842,3 +3842,10 @@ then wraps an RGBA8 GPU color target as an `SDL_Texture`. A local offscreen
 Vulkan test rendered the authenticated map-0 partial mesh, wrapped the color
 target and presented it through the GPU renderer without a presentation
 readback. This is a standalone bridge test, not the playable M11 viewport.
+
+2026-12-22 DM2 V2 live scene snapshot: a presentation-only owner now joins
+the coherent V1 pose, the same boot profile's dungeon, bounded 3x3 cell
+window, wall/floor geometry and runtime door-state receipts atomically. The
+authentic DOS New Game test passes after positioning the party on map 20 in
+four directions. The snapshot is partial and is not yet consumed by the GPU
+pass during play.

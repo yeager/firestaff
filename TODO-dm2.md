@@ -5792,6 +5792,10 @@ The optional GPU-renderer texture wrapper now provides a same-device
 presentation bridge. Integrate it into M11 only after an opt-in GPU renderer
 selection and a live scene frame owner are available. Keep the existing
 `SDL_Renderer` path and source HUD as fallback on unsupported backends.
+The live scene frame owner is now available and passes an authentic DOS
+map-20 pose test. It still carries unresolved special tiles and all record
+overlays. Do not select the GPU path for normal play until those are modeled
+and the M11 viewport-only composition is validated against source captures.
 The type-4 door receipt currently uses an injected state callback in its
 original-media test. Bind the real runtime door state during live scene
 capture, then derive door geometry and materials from source records. Preserve

@@ -16,6 +16,7 @@
 #include "dm2_v1_actuator_event_pc34_compat.h"
 #include "dm2_v1_game.h"
 #include "dm2_v1_gfx_main_pc34_compat.h"
+#include "dm2_v2_live_scene.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -522,11 +523,22 @@ static int dos_new_game_failed_lift_check(M11_GameViewState *view,
         int party_x = 8 - dx[dir], party_y = 4 - dy[dir];
         int center_x = -1, center_y = -1;
         int pose_map = -1, pose_x = -1, pose_y = -1, pose_dir = -1;
+        DM2_V2_LiveScene live_scene;
         dm2_v1_runtime_set_position(20, party_x, party_y, dir);
         if (!dm2_v1_runtime_get_party_pose(&pose_map, &pose_x,
                                             &pose_y, &pose_dir) ||
             pose_map != 20 || pose_x != party_x || pose_y != party_y ||
             pose_dir != dir) return 0;
+        if (!dm2_v2_live_scene_capture(profile, &live_scene) ||
+            live_scene.cells.map != 20 ||
+            live_scene.cells.party_x != party_x ||
+            live_scene.cells.party_y != party_y ||
+            live_scene.cells.party_dir != dir ||
+            live_scene.cells.cells[4].map_x != party_x ||
+            live_scene.cells.cells[4].map_y != party_y ||
+            live_scene.mesh.source_hash != live_scene.cells.source_hash ||
+            live_scene.doors.source_hash != live_scene.cells.source_hash)
+            return 0;
         view->dm2State.party_x = party_x;
         view->dm2State.party_y = party_y;
         view->dm2State.party_dir = dir;
