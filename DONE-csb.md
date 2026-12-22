@@ -7206,3 +7206,11 @@ fields: a left turn changed direction `2` to `1` at `(13,13)`, and one
 forward step then changed X to `14` while Y stayed `13`. The observed
 full-frame hashes and transient RAM offsets are recorded in
 `parity-evidence/csb-atari-west-route-pose-20261222.md`.
+The same RAM-checked original-STX route then reached map-0 (11,14) west,
+(11,13) north and west, (8,13) west, and crossed the imaginary fake wall
+at (8,14) to (8,15) south. The original source byte is `0xc1`, and ReDMCSB
+`CLIKMENU.C:F0366:286-287` admits its imaginary bit despite a clear open
+bit. At five new poses, the native boot probe matches the complete Hatari
+320x200 RGB frame (64,000 pixels); the focused original-media regression
+locks those hashes and native party coordinates. The button door at (7,15)
+and the G0196 wall sensor remain beyond this empty-party visual route.

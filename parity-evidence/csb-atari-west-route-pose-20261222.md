@@ -32,3 +32,26 @@ The native original-media Entrance/Mirror regression still passes after
 removing the ambiguous checkpoints. The west-route Hatari captures need
 pose validation before they can prove same-pose visual parity. A natural
 closed G0196 ornament panel remains uncaptured.
+
+## RAM-validated west passage and imaginary wall
+
+A later original-STX Hatari run checked the diagnostic direction/X/Y words
+after every command. Input was repeated when a turn had not settled. The
+party reached `(11,14)` west, `(11,13)` north, `(11,13)` west, `(8,13)` west,
+`(8,14)` south and `(8,15)` south. The source fake-wall byte at `(8,14)` is
+`0xc1`: square type six, imaginary bit set, open bit clear. ReDMCSB
+`CLIKMENU.C:F0366:286-287` admits movement when the imaginary bit is set.
+
+| RAM-checked Hatari pose | Full 320x200 RGB SHA-256 |
+| --- | --- |
+| `(11,13)` north | `bf6ac8f601affe0d53681b26e59d9f0cf1d4ea8a4fce73f0437885006d1718e4` |
+| `(11,13)` west | `224b144dee3119006685281452da366b4b9f6757ce4f0bdfc8aab19f8d18795c` |
+| `(8,13)` west | `af4f26eae03e25e90392f497d54635bbcd5e3049b36b0eed4a3de03b006495af` |
+| `(8,14)` south, inside imaginary wall | `bb405c055b655c64280e5fe973dabfdb6262f7125b5218c3c09b138912e37e03` |
+| `(8,15)` south | `0bec69affbe4180a693b930e5510bdbee5f8fb9d55237b354436f89f58047e43` |
+
+The native original-STX boot probe produced the same complete RGB hash at
+each listed pose. The focused original-media regression now locks these
+five comparisons. This verifies the visual result of crossing the authentic
+imaginary wall with an empty party. It does not activate the button door at
+`(7,15)` or the remote G0196 wall sensor.

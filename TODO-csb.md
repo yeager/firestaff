@@ -3434,17 +3434,14 @@ face now verifies the one-tick delay, target, effect and full four-step
 closure. Reach this wall in a natural Hatari route with a recruited leader,
 click it, then capture the closed door's same-pose raster. The focused
 runtime test does not establish emulator activation or ornament pixels.
-The original-STX Hatari/native route has raster matches through the west
-passage. Two later apparent full-frame matches were removed after a Hatari RAM
-dump located the party at `(13,13)` facing south rather than the assumed
-`(11,13)` facing north. Visually identical stone passages require emulator
-pose validation; recheck the west-passage Hatari poses. Continue from a
-RAM-verified pose west to `(8,13)`, then
-south through the imaginary fake wall at `(8,14)`: ReDMCSB
-`CLIKMENU.C:F0366` allows movement through an imaginary fake wall even
-when its open bit is clear. Hatari keyboard injection has dropped inputs
-on this longer route, so validate each stable pose before comparing pixels.
-The original-STX RAM turn/move trace and its pose-byte validation are in
+The original-STX Hatari/native route now has RAM-checked same-pose full-frame
+matches through the imaginary wall at `(8,14)` to `(8,15)` facing south.
+ReDMCSB `CLIKMENU.C:F0366` allows movement through an imaginary fake wall
+even when its open bit is clear. The button door at `(7,15)` still requires
+a recruited leader to open it. Continue the natural Hatari route through
+that door and the western stairs to reach the wall-click sensor at `(1,12)`.
+Check RAM pose at each stage because keyboard injection has dropped inputs.
+The original-STX RAM pose and visual evidence are in
 `parity-evidence/csb-atari-west-route-pose-20261222.md`.
 Keep the exceptional F0108 front-wall path separate.
 
