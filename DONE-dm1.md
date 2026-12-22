@@ -10619,3 +10619,15 @@ projectile reduces original group75 from 195 to 173 HP. The party stays
 at HP20/19/13. The three plate weights, cover item, chest, Green Gem
 and empty potion retain one owner each. Group75 still guards the next
 step toward `(8,0)`, so the northwest sensor remains open.
+
+## Normal PC34 northwest thrown weapon (2026-12-22)
+
+A focused continuous original-media replay adds
+`FIRESTAFF_TEST_DM1_NORMAL_MAP8_NW_THROW_ONLY=1` to the verified Door98,
+plate and field-exit flags and exits 0. The authenticated F0158 audit
+finds no Bow-class ammunition; IAIDO instead carries original Throwing
+Stars `0x144b` and `0x145d`. Public inventory and throw input launch
+`0x145d` from map8 `(9,0,W)`. Native impact lowers group75 HP173 to 172
+at tick34792. Party HP remains 20/19/13, and the thrown star, chest and
+Green Gem each retain one owner. Group75 still blocks a safe step to
+`(8,0)`.

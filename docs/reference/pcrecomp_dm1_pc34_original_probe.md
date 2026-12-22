@@ -1,0 +1,31 @@
+# PC34 original executable: bounded PCRECOMP probe
+
+This probe used the original `DM.EXE` member of the local DOS English Version 34 archive. The executable and all generated decoder output stayed in a private directory outside Git. No executable bytes were uploaded or run.
+
+## Reproduction boundary
+
+PCRECOMP was checked out at `a23ba8b9f765946714590b475222050608df9bfa`. The `decode16.py` and `analyze.py` SHA-256 values match those recorded in [the earlier assessment](pcrecomp_dm1_assessment.md). The original ZIP member is 11,471 bytes with SHA-256 `4c79b43276f1eb3191d496ba71f8e4c03380d252193561bc6bba6017ef554db4`.
+
+The original is an LZEXE 0.91 packed DOS MZ image. Its header declares exactly 11,471 bytes: 32 header bytes, 11,439 load-image bytes, zero relocation entries, entry `02AC:000E` (file offset `0x2AEE`), and overlay number zero. There are no trailing file bytes for PCRECOMP's overlay scanner. A 256-byte decode window beginning at the packed entry shows loader instructions including `rep movsb`; it is not game logic. Running `analyze.py` directly on this packed image found zero candidate functions.
+
+The pinned PCRECOMP `tools/drm/unlzexe.py` decoded it without executing it. The resulting private image is 18,704 bytes with SHA-256 `be5b99b2fa0016b0fc0d075c27987d1a9f8d057d25b0346b4273af9ab34ee40c`: 1,024 header bytes, 17,680 resident bytes, 122 relocation entries and entry `0000:0000` (file offset `0x400`). Its declared MZ image ends exactly at the file end; the relocation table ends at offset 516 within the 1,024-byte header. The first 256 bytes at the unpacked entry begin with DOS startup, including `int 21h` function `30h` (DOS version query). This is a static decode, not execution or a proof of runtime behavior.
+
+Commands (with the original ZIP member copied only to a private, ignored path):
+
+```bash
+python3 tools/drm/unlzexe.py DM.EXE DM.unpacked.EXE
+python3 tools/disasm/decode16.py DM.EXE 0x2AEE 0x100
+python3 tools/disasm/analyze.py DM.EXE
+python3 tools/disasm/decode16.py DM.unpacked.EXE 0x400 0x100
+python3 tools/disasm/analyze.py DM.unpacked.EXE
+```
+
+The unpacked `analyze.py` pass completed in under one second over the 17,680-byte resident range. It reported 107 candidate functions, zero overlays, 7,349 instructions within candidate functions, and 95 extracted strings. These are heuristic PCRECOMP counts, not validated DM1 function boundaries. The categorizer labeled 106 candidates unknown and one `gfx`; its output still carries Civilization-specific headings. Strings in the unpacked image include `VGA Graphics`, `EGA Graphics`, `Tandy Graphics`, `Mouse`, `IBMIO`, and `No compatible graphics adapter found.` Together with the startup decode, this supports treating `DM.EXE` primarily as a DOS setup/selection component for further investigation. It does **not** locate a dungeon viewport or gameplay input routine, nor establish a correspondence with ReDMCSB's `DUNVIEW.C` or `MOVESENS.C`.
+
+## Follow-up: game-code member
+
+The archive also contains `FIRES`, `ANIM`, `EGA`, `IBMIO`, `SELECTOR`, `SWOOSH`, `TANDY`, and `VGA` MZ members, plus data members. `FIRES` is the strongest game-code candidate. The launcher contains the literal `FIRES`; `FIRES` is substantially larger than the other MZ members and its unpacked strings include spell messages, save/load messages, and paths to `DATA\\DUNGEON.DAT` and `DATA\\GRAPHICS.DAT`. These strings identify game-facing code but do not by themselves locate the viewport or input routines.
+
+The original `FIRES` member is 94,779 bytes, SHA-256 `ebf84045c3edbce7690b826eadbea2e278fbb4c0a3cc19a470552586f37712eb`, and carries the `LZ91` signature. Its packed MZ image occupies the entire file, with a 32-byte header, zero declared relocations, entry `1665:000E`, overlay number zero, and no trailing file bytes. The pinned `unlzexe.py` decoded it privately to a 178,224-byte MZ image, SHA-256 `fc79ac65046e3d96c189ac3dd20ad40bacb8debee2cd1c7d2c33ca2d8f82fe94`. The unpacked header is 10,240 bytes, with 2,518 relocations; the 167,984-byte resident image ends at file end and starts at entry `0000:0000` (file offset `0x2800`). The relocation table fits within the header.
+
+Only the first 256 bytes at that unpacked entry were passed to `decode16.py` (`0x2800 0x100`). It decoded 93 instructions, beginning with DOS startup and `int 21h` function `30h`. No full `FIRES` analyzer pass was run because the 168 KB resident image calls for a targeted question and the dedicated large-analysis host. The next step for a viewport or input claim is to locate a candidate routine in this unpacked image and compare it with a named ReDMCSB function, with execution or trace evidence where needed.

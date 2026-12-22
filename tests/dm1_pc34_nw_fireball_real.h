@@ -1,5 +1,6 @@
 #ifndef DM1_PC34_NW_FIREBALL_REAL_H
 #define DM1_PC34_NW_FIREBALL_REAL_H
+#include "dm1_v1_dungeon_weapon_info_pc34_compat.h"
 
 #define NW_REQUIRE(condition, message) do { \
     if (!(condition)) { fprintf(stderr, "Map8 NW Fireball: %s T%u\n", message, s->world.gameTick); return 0; } \
@@ -115,10 +116,54 @@ static int dm1nw_first_fireball(M11_GameViewState *s, unsigned char *fb,
         for (int slot = 0; slot < CHAMPION_SLOT_COUNT; slot++) {
             unsigned short item = champ->inventory[slot];
             if (item == THING_NONE) continue;
-            fprintf(stderr, "Map8 NW item hero%d slot%d thing%04x icon%d owner%d\n",
+            DM1_WeaponInfo weaponInfo;
+            int weapon = THING_GET_TYPE(item) == THING_TYPE_WEAPON &&
+                dm1_v1_dungeon_get_weapon_info_pc34(s->world.things, item, &weaponInfo) > 0;
+            fprintf(stderr, "Map8 NW item hero%d slot%d thing%04x icon%d owner%d weaponSubtype%d weaponClass%d\n",
                     hero, slot, item, M11_GameView_GetObjectIconIndexForThing(s, item),
-                    dm1cavern_owners(s, item));
+                    dm1cavern_owners(s, item),
+                    weapon ? s->world.things->weapons[THING_GET_INDEX(item)].type : -1,
+                    weapon ? weaponInfo.weaponClass : -1);
         }
+    }
+    if (getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_NW_THROW_ONLY")) {
+        unsigned short thrown = THING_NONE;
+        int tx = -1, ty = -1;
+        int groupMap = locate_group(s, 75, &tx, &ty, NULL);
+        unsigned groupHP = s->world.things->groups[75].health[0];
+        int ready = pose(s, 8, 9, 0, 3) && groupMap == 8 && tx == 7 && ty == 0 &&
+                    groupHP == 173 && s->world.party.champions[0].hp.current > 10 &&
+                    s->world.party.champions[1].hp.current > 10 &&
+                    s->world.party.champions[2].hp.current > 10 &&
+                    s->world.party.champions[1].inventory[13] == 0x145du &&
+                    dm1cavern_owners(s, 0x145du) == 1;
+        int launched = ready && dm1fd_throw_inventory_thing(s, fb, 0x145du, 100, &thrown);
+        for (int tick = 0; launched && tick < 10 &&
+                           s->world.things->groups[75].health[0] == groupHP &&
+                           s->world.party.champions[0].hp.current > 10; tick++) {
+            groupMap = locate_group(s, 75, &tx, &ty, NULL);
+            if (groupMap == 8 && abs(s->world.party.mapX - tx) +
+                    abs(s->world.party.mapY - ty) <= 1) break;
+            (void)M11_GameView_AdvanceIdleTick(s);
+        }
+        groupMap = locate_group(s, 75, &tx, &ty, NULL);
+        NW_REQUIRE(ready && launched && thrown == 0x145du &&
+                   s->world.things->groups[75].health[0] == 172 &&
+                   pose(s, 8, 9, 0, 3) &&
+                   s->world.party.champions[0].hp.current == 20 &&
+                   s->world.party.champions[1].hp.current == 19 &&
+                   s->world.party.champions[2].hp.current == 13 &&
+                   dm1cavern_owners(s, 0x145du) == 1 &&
+                   dm1cavern_owners(s, 0x2405u) == 1 &&
+                   dm1cavern_owners(s, 0x2848u) == 1,
+                   "public source-owned throwing star hits group75 with all heroes and owners intact");
+        fprintf(stderr, "Map8 NW throwing star ready%d launched%d thing%04x group75 HP%u->%u map%d at%d,%d T%u partyHP%u/%u/%u owner%d chest%d gem%d\n",
+                ready, launched, thrown, groupHP,
+                s->world.things->groups[75].health[0], groupMap, tx, ty,
+                s->world.gameTick, s->world.party.champions[0].hp.current,
+                s->world.party.champions[1].hp.current, s->world.party.champions[2].hp.current,
+                dm1cavern_owners(s, 0x145du), dm1cavern_owners(s, 0x2405u),
+                dm1cavern_owners(s, 0x2848u));
     }
     return 1;
 }
