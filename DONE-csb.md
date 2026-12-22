@@ -6871,6 +6871,18 @@ Hatari capture. The complete original-STX Entrance/Mirror regression passed.
 This verifies a changing seed reaches the recruit bars, but does not prove
 the host clock produces the same TOS `Random()` value or call history.
 
+## Atari empty Reincarnate name gate
+
+ReDMCSB `REVIVE.C` F0281:622-624 accepts C166 OK only after at least one
+name character, or while editing the title after a nonempty name. In the
+original-STX Hatari C027 form, clicking OK with an empty name leaves the form
+open. The native original-media frame matches all 64,000 RGB pixels with
+the pointer over OK, SHA-256
+`4d7eadecb0b8aa720382905a33a184c51c1c9ccf728a08dac7e97929e973ac8c`.
+The original-media regression checks this rejection; acceptance with a
+nonempty name remains covered outside the previously documented pointer
+region. Other name-edit combinations remain open.
+
 ## Atari C027 physical text-input session
 
 ReDMCSB `REVIVE.C` F0281:515-529 accepts keyboard characters while the
