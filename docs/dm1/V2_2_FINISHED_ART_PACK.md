@@ -141,3 +141,25 @@ bounds. Neither the manifest receipt nor the preparation script binds the
 cache bytes to the PNG contents. Cache availability and correct rendering
 therefore require separate verification. No admission here establishes a
 complete Modern DM1 art pack or gameplay parity.
+
+## Separate Modern 3D PBR preview admission
+
+The optional Modern 3D renderer has a separate, caller-driven PBR preview
+loader in `dm1_modern_pbr_assets.h`. It does not change the V2.2 `REAL`
+classification, `FINISHED_REAL` receipt, in-place cache, or Original mode.
+The caller supplies an in-memory `Dm1ModernPbrAdmission` descriptor with
+`explicitOptIn=1`, provenance `AUTHORED_SYNTHETIC`, and nine PNG paths:
+albedo, tangent normal, and roughness for each wall, floor, and door material.
+Each descriptor includes exact IHDR dimensions and FNV-1a 64-bit hash of the
+whole PNG file. The loader bounds dimensions to 2048 × 2048, file bytes to
+16 MiB, checks all nine hashes and decoded dimensions, then owns a 64 × 64
+copy of every channel. It binds material IDs 0–2 only after all nine succeed;
+otherwise scene procedural maps remain available. The asset owner must
+outlive bound scenes and must not be reloaded while they reference its arrays.
+
+The content hashes catch accidental or unannounced file changes. They are
+not signatures, proof of source derivation, or human review. The provenance
+enum identifies these maps as authored/synthetic, not original
+`GRAPHICS.DAT` pixels. No review receipt is written or promoted, and no host
+path enables this preview automatically. An operator must provide the
+reviewed paths and hashes and explicitly opt in before a host can use it.
