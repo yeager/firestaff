@@ -1,3 +1,12 @@
+## PC34 focused plates and doors (2026-12-22)
+
+Local original-media checks passed for the Level 8 A plate and its native pit
+fall, the Level 10 east plate/gate campaign receipt, Door125 button and route,
+and the west-facing Door132 approach. The focused PC34 door-button source
+control also passed. The Level 10 and door routes use controlled or
+test-assisted approaches; they verify those local interactions, not a fully
+normal-resource path from the entrance.
+
 ## DM1 mirror lifecycle across original editions (2026-12-22)
 
 Eight local original-media lifecycle tests passed for the Amiga playable demo,
