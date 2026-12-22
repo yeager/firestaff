@@ -11,17 +11,14 @@ original-media presentation remains unverified.
 
 ## Normal-resource PC34 map 3 after first Gold (2026-12-21)
 
-Current main replay check (2026-12-22): after rebuilding
-`test_m11_dm1_pc34_campaign_first_key_real`, the normal-resource profile
-with the map8 sixth-plate endpoint selected still stops at the map3 Teowand
-requirement at tick19898, with WUUF at 0 HP. The same test reaches the first
-Gold checkpoint before this failure. Thus the later six-plate receipts below
-are historical successful route evidence, but are not a passing end-to-end
-regression on current main. Restore a reproducible live continuation through
-the Worm lure before using that profile to claim current plate coverage.
-The field-exit endpoint added in `3b4f748425` also stops at the same Teowand
-requirement with the exact normal-resource and first-through-sixth flags on
-this machine, before any field-exit assertion runs.
+Current main replay check (2026-12-22): a one-tick ordinary wait at the cleared
+map1 Screamer food stop passes the map2 Creature Cavern guard and second Gold
+checkpoint in two original-media replays. The focused northwest profile now
+stops later at the map2 Time Is Of The Essence SET7 pit, tick23446, pose
+`(15,3,E)`, HP10/71/24: the pit closes before both ordinary backsteps finish.
+The older map3 Teowand/Worm and map8 six-plate receipts below remain historical
+route evidence, not a passing end-to-end regression on current main. See the
+focused profile and `docs/dm1/dm1_pc34_map2_guard_current_main_trace.md`.
 
 The authenticated first-Gold checkpoint at `(23,30,E)`, T18985, retains all
 three original champions and the unique Gold key. The longer original-media
