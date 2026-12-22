@@ -2695,6 +2695,7 @@ msgstr "SPILLET ER FRYST"
 #: src/engine/m11_game_view.c:105030 src/engine/m11_game_view.c:105044
 #: src/engine/m11_game_view.c:105056 src/engine/m11_game_view.c:105057
 #: src/engine/m11_game_view.c:105062 src/engine/m11_game_view.c:105101
+#: src/engine/m11_game_view.c:105117
 msgid "RESTART THIS GAME"
 msgstr "START DETTE SPILLET PÅ NYTT"
 
@@ -2936,5 +2937,6 @@ msgstr "START DETTE SPILLET PÅ NYTT"
 #: src/engine/m11_game_view.c:105031 src/engine/m11_game_view.c:105045
 #: src/engine/m11_game_view.c:105057 src/engine/m11_game_view.c:105058
 #: src/engine/m11_game_view.c:105063 src/engine/m11_game_view.c:105102
+#: src/engine/m11_game_view.c:105118
 msgid "QUIT GAME"
 msgstr "AVSLUTT SPILLET"

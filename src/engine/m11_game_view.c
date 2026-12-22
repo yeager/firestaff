@@ -52280,6 +52280,19 @@ int M11_GameView_ConfirmMirrorCandidate(M11_GameViewState* state,
      * C127/C026 ordinals do not identify the catalog's text-storage order. */
     m11_format_champion_name(state->world.party.champions[championIndex].name,
                              mirrorName, sizeof(mirrorName));
+    if (m11_dm1_english_input_identity(state)) {
+        /* REVIVE.C F0282:847-875 prints F0051, the champion name and the
+         * I34E C160 suffix through F0047 in G0046's champion color. */
+        static const unsigned char championColors[4] = {7u, 11u, 8u, 14u};
+        int color = championColors[championIndex];
+        dm1_v1_text_set_game_time(&state->dm1V1TextMessage,
+                                  (long)state->world.gameTick);
+        dm1_v1_text_print_linefeed(&state->dm1V1TextMessage);
+        dm1_v1_text_print_message(&state->dm1V1TextMessage, color, mirrorName);
+        dm1_v1_text_print_message(&state->dm1V1TextMessage, color,
+            fs_po_gettext_in_domain("dm1", reincarnate ?
+                " REINCARNATED." : " RESURRECTED."));
+    }
     m11_refresh_hash(state);
     m11_set_status(state, "MIRROR", reincarnate ? "REINCARNATED" : "RESURRECTED");
     snprintf(state->inspectTitle, sizeof(state->inspectTitle),
@@ -96145,7 +96158,10 @@ static int m11_draw_dm1_v1_top_row_receipt(
                                 (void)m11_draw_dm_object_icon_index(
                                     state, framebuffer, framebufferWidth,
                                     framebufferHeight, iconIndex,
-                                    iconRect.x, iconRect.y, 0);
+                                    /* F0291 F0038 overlays C020 at C211's
+                                     * 16x16 origin, one pixel inside the
+                                     * expanded C033 frame. */
+                                    iconRect.x - 1, iconRect.y - 1, 0);
                             }
                         }
                     }

@@ -2744,6 +2744,16 @@ one candidate, pose and frame. The local build and focused authentic PC34
 mirror equipment and HoC viewport CTests pass. Other candidate states and
 animation frames remain unverified.
 
+ReDMCSB `REVIVE.C F0282:847-875` prints a linefeed, candidate name and
+resurrection suffix through the source `TEXT.C F0047` message area in the
+champion's `G0046` color. PC34 now follows that path. `CHAMDRAW.C F0291`
+expands C211/C212 by one pixel before drawing the 18x18 hand frames and
+places each 16x16 icon at the unexpanded zone origin. The same-phase DOS
+and Firestaff post-resurrection frames now match at all 64,000 RGB pixels
+for this CHANI pose. The local build, two focused top-row tests and two
+authentic PC34 mirror tests pass. Other champions and later states remain
+unverified.
+
 ## 2026-12-22 — DM1 PC 3.4 inventory name colors
 
 ReDMCSB `CHAMDRAW.C F0292:847-850` selects yellow for the leader's

@@ -7668,6 +7668,13 @@ The confirmed DOS capture is retained locally under
 Firestaff frame is in `.codex-scratch/dm1-c040-exact-20261222/`.
 Original media and screenshots remain outside the repository. Compare the
 additional states against `image0004-raw.png` before claiming broader parity.
+The immediately following source resurrection frame `image0005-raw.png`
+also matches a fresh Firestaff capture at all 64,000 RGB pixels after
+connecting `REVIVE.C F0282` to the source message area and correcting the
+C211/C212 hand frame and icon origins. The matching local capture is in
+`.codex-scratch/dm1-c040-panel-click-exact-20261222/`. This proves only
+CHANI's one post-click pose and frame. Compare the next portrait-click frame,
+other candidates and subsequent gameplay states separately.
 Two PC34 campaign plate continuations still fail at tick 1667,
 map8 `(18,4,dir1)`, HP61: required chest `0x6405` is on floor `(19,3)`
 instead of in the party inventory. A focused original-media tick trace shows
