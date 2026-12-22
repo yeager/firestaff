@@ -7183,4 +7183,9 @@ door state zero and a valid C303/G0196 set-0 source plan. ReDMCSB
 `DUNVIEW.C:F0109` and the native panel planner skip the panel in that open
 state, so their initial images cannot validate the ornament raster. The
 direct original-media run and focused CTest pass; absent media skips with
-code 77. A closing event and matched Hatari capture remain open.
+code 77. The same test now finds the original once-only remote CLEAR sensor
+at map-0 (1,12) targeting the ornament door at (19,2). ReDMCSB
+`MOVESENS.C:F0272` queues the effect, and `TIMELINE.C:F0241` advances an
+open door toward closed. The original-media test proves the sensor bytes
+and initial door state; natural activation and Hatari ornament pixels remain
+open.

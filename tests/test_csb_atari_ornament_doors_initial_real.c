@@ -53,7 +53,41 @@ int main(int argc, char **argv)
             return 4;
         }
     }
+    {
+        uint16_t thing = (uint16_t)csb_v1_dungeon_get_first_thing(
+            &dungeon, 0, 1, 12);
+        int found = 0;
+        for (unsigned i = 0; i < 256u && thing != 0xfffeu &&
+             thing != 0xffffu; ++i) {
+            int type = -1, size = 0;
+            const uint8_t *record = csb_v1_dungeon_get_thing_record(
+                &dungeon, thing, &type, NULL, &size);
+            if (!record) break;
+            if (type == 3 && size >= 8) {
+                uint16_t flags = (uint16_t)record[4] |
+                    ((uint16_t)record[5] << 8);
+                uint16_t target = (uint16_t)record[6] |
+                    ((uint16_t)record[7] << 8);
+                /* ReDMCSB MOVESENS.C F0272 queues this remote CLEAR event;
+                 * TIMELINE.C F0241 increments an open door toward closed. */
+                if (((target >> 6) & 31u) == 19u &&
+                    ((target >> 11) & 31u) == 2u &&
+                    record[2] == 1u && record[3] == 0u &&
+                    ((flags >> 3) & 3u) == 1u &&
+                    ((flags >> 2) & 1u) == 1u &&
+                    ((flags >> 11) & 1u) == 0u)
+                    ++found;
+            }
+            thing = csb_v1_dungeon_f0159_get_next_thing_pc34(&dungeon,
+                thing);
+        }
+        if (found != 1) {
+            fprintf(stderr, "Atari door-closing sensor mismatch: %d\n", found);
+            csb_v1_dungeon_free(&dungeon);
+            return 5;
+        }
+    }
     csb_v1_dungeon_free(&dungeon);
-    puts("Original Atari ornament doors start open with source G0196 plans");
+    puts("Original Atari ornament doors start open; west sensor targets G0196 door with CLEAR");
     return 0;
 }
