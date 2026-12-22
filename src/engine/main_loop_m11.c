@@ -2128,6 +2128,8 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     static int previousEligible;
     static int previousGpu;
     static uint32_t jitterFrame;
+    static Dm1ModernExposure exposureState;
+    static uint64_t previousExposureMs;
     static Dm1ModernReviewedAssets reviewedAssets;
     static char reviewedManifest[FSP_PATH_MAX];
     static int reviewedAttempted, reviewedCount, previousReviewedBound;
@@ -2136,15 +2138,22 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     Dm1ModernCamera camera;
     Dm1ModernFrame frame = { W, H, hdr, depth, normals, velocity, ids };
     Dm1ModernPostFx fx = { 0.12f, 1.0f, 0.20f, 0.15f };
+    const Dm1ModernExposureSettings exposureSettings = {
+        0.18f, 0.50f, 2.0f, 1.5f
+    };
     const struct DungeonDatState_Compat* dungeon;
     const struct DungeonMapDesc_Compat* map;
     const struct DungeonMapTiles_Compat* tiles;
     int mapIndex, x, z, direction, gpuEligible, usedGpu = 0;
+    int cameraCut;
+    float toneExposure = 1.0f;
     int reviewedBound = 0;
     int wasEligible = previousEligible;
     const char* enabled = getenv("FIRESTAFF_DM1_MODERN_3D");
     const char* taaEnabled = getenv("FIRESTAFF_DM1_MODERN_TAA");
+    const char* exposureEnabled = getenv("FIRESTAFF_DM1_MODERN_EXPOSURE");
     int taa = taaEnabled && strcmp(taaEnabled, "1") == 0;
+    int adaptExposure = exposureEnabled && strcmp(exposureEnabled, "1") == 0;
     previousEligible = 0;
     if (!enabled || strcmp(enabled, "1") != 0 || !view || !indexed ||
         strcmp(view->sourceId, "dm1") != 0 ||
@@ -2346,12 +2355,13 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     camera.previousX = previousMap == mapIndex ? previous.x : camera.x;
     camera.previousZ = previousMap == mapIndex ? previous.z : camera.z;
     camera.previousYawRadians = previousMap == mapIndex ? previous.yawRadians : camera.yawRadians;
+    cameraCut = !wasEligible || previousMap != mapIndex ||
+        previous.x != camera.x || previous.z != camera.z ||
+        previous.yawRadians != camera.yawRadians;
     camera.jitterX = camera.jitterY = 0.0f;
     camera.previousJitterX = camera.previousJitterY = 0.0f;
     if (taa) {
-        if (!wasEligible || previousMap != mapIndex ||
-            previous.x != camera.x || previous.z != camera.z ||
-            previous.yawRadians != camera.yawRadians) {
+        if (cameraCut) {
             dm1_modern_temporal_reset(&history);
             jitterFrame = 0;
         }
@@ -2387,9 +2397,27 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                                            materialsRevision, &frame);
     if (!usedGpu && !dm1_modern_scene_render(&scene, &camera, &frame)) return 0;
     if (taa && usedGpu != previousGpu) dm1_modern_temporal_reset(&history);
-    if ((taa && !dm1_modern_temporal_resolve(&frame, &history, scratch, 0.85f)) ||
-        !dm1_modern_postprocess(&frame, scratch, &fx) ||
-        !dm1_modern_tonemap_rgba8(&frame, viewport, W * 4, 1.0f) ||
+    if (taa && !dm1_modern_temporal_resolve(&frame, &history, scratch, 0.85f))
+        return 0;
+    if (adaptExposure) {
+        uint64_t nowMs = (uint64_t)SDL_GetTicks();
+        float deltaSeconds = previousExposureMs && nowMs >= previousExposureMs ?
+            (float)(nowMs - previousExposureMs) * 0.001f : 0.0f;
+        if (cameraCut || usedGpu != previousGpu) {
+            dm1_modern_exposure_reset(&exposureState);
+            deltaSeconds = 0.0f;
+        }
+        if (dm1_modern_exposure_update(&frame, &exposureState,
+                                       &exposureSettings, deltaSeconds))
+            toneExposure = exposureState.value;
+        else dm1_modern_exposure_reset(&exposureState);
+        previousExposureMs = nowMs;
+    } else {
+        dm1_modern_exposure_reset(&exposureState);
+        previousExposureMs = 0;
+    }
+    if (!dm1_modern_postprocess(&frame, scratch, &fx) ||
+        !dm1_modern_tonemap_rgba8(&frame, viewport, W * 4, toneExposure) ||
         !M11_Render_ExpandEpxIndexedRGBA(indexed, M11_FB_WIDTH, M11_FB_HEIGHT,
                                          composed, OUT_W * 4)) return 0;
     for (z = 0; z < H; ++z)
