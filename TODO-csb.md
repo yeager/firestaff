@@ -3208,3 +3208,12 @@ capture to verify visible scroll timing. The A33 font check covers direct
 The A33 original-font regression now also covers bottom-row staging, while
 the matched emulator raster and VBlank cadence remain open.
 drawing from row zero.
+
+A local Hatari 2.6.1 STE run on 2026-12-22 booted the original CSB v2.1
+English STX with the local TOS 2.06 image and captured the Entrance menu.
+The transient PNG had SHA-256
+`05f3d4328f4c87f79a915660cca5c5da87b592100d3c3b72dea96c237ad346e6`
+and 832x588 pixels including Hatari's border and status line. It was not
+committed. A matched Firestaff frame and synchronized input are still needed
+for pixel-level parity. The local pcrecomp `difftest16.py` compares lifted
+16-bit PC instructions and cannot produce Atari screenshots.
