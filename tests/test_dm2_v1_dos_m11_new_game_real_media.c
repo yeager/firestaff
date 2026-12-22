@@ -661,15 +661,46 @@ static int dos_new_game_v2_live_door_check(M11_GameViewState *view)
                             door->cell_index == 4u &&
                             !(scene.doors.unresolved_mask & (1u << 4)) &&
                             !(scene.doors.record_unresolved_mask & (1u << 4)) &&
+                            !(scene.doors.gfx_unresolved_mask & (1u << 4)) &&
                             record && type == 0 && size >= 4 &&
                             door->record_source_bound &&
+                            door->gfx_source_bound &&
                             door->source_record_handle == (uint16_t)handle &&
                             door->source_record_word2 == word2 &&
                             door->record_type == (word2 & 1u) &&
                             door->ornament_index == ((word2 >> 1) & 15u) &&
                             door->opening_dir == ((word2 >> 5) & 1u) &&
                             door->button == ((word2 >> 6) & 1u) &&
-                            door->button_state == ((word2 >> 11) & 1u)) {
+                            door->button_state == ((word2 >> 11) & 1u) &&
+                            ((word2 & 1u) ? dungeon->map_use_door1[map] :
+                                             dungeon->map_use_door0[map]) &&
+                            door->door_gfx_index == (uint16_t)(
+                                ((word2 & 1u) ? dungeon->map_door_set1[map] :
+                                                 dungeon->map_door_set0[map]) &
+                                0xffu)) {
+                            DM2_V2_LiveScene unresolved;
+                            int *slot_active = (word2 & 1u) ?
+                                &dungeon->map_use_door1[map] :
+                                &dungeon->map_use_door0[map];
+                            int saved_active = *slot_active;
+                            int missing_slot_reported = 0;
+                            *slot_active = 0;
+                            if (dm2_v2_live_scene_capture(profile,
+                                                           &unresolved)) {
+                                for (int j = 0; j < unresolved.doors.count;
+                                     ++j) {
+                                    const DM2_V2_SceneDoor *missing =
+                                        &unresolved.doors.doors[j];
+                                    if (missing->cell_index == 4u &&
+                                        missing->record_source_bound &&
+                                        !missing->gfx_source_bound &&
+                                        (unresolved.doors.gfx_unresolved_mask &
+                                         (1u << 4)))
+                                        missing_slot_reported = 1;
+                                }
+                            }
+                            *slot_active = saved_active;
+                            if (!missing_slot_reported) return 0;
                             dm2_v1_runtime_set_position(saved_map, saved_x,
                                                         saved_y, saved_dir);
                             game->current_level = saved_map;

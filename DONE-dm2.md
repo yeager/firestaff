@@ -3882,3 +3882,13 @@ alongside the source door type, opening direction, ornament and button bits,
 and marks a missing or short record unresolved. The focused DOS New Game
 original-media test passes after comparing one live scene door's fields with
 the mounted record. No 3D panel geometry or material selection is claimed.
+
+## DM2 V2 mounted door graphics slot
+
+The live door receipt now selects the mounted map's door graphics slot 0 or
+1 using the DB0 DoorType bit, matching SKProject's
+`glbMapDoorType[DoorType()]` panel lookup. A missing slot is marked unresolved.
+The DOS New Game real-media test independently checks the selected slot for
+one live door, then disables that slot in memory and checks the unresolved
+marker. This binds the panel identity only; the GDAT image, source
+placement rectangles, animation frames and GPU panel remain open.

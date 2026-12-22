@@ -37,6 +37,20 @@ static void dm2_v2_live_scene_bind_door_records(
         door->button = (uint8_t)((word2 >> 6) & 1u);
         door->button_state = (uint8_t)((word2 >> 11) & 1u);
         door->record_source_bound = 1u;
+        /* SKWINSPX/src/v4/skguidrw.cpp:5040-5068 selects
+         * glbMapDoorType[DoorType()] for the panel image. The mounted map
+         * header owns these two slots (as in dm2_runtime_refresh_map_wall_gfx_list). */
+        if (map >= 0 && map < dungeon->level_count &&
+            ((door->record_type == 0u && dungeon->map_use_door0[map]) ||
+             (door->record_type == 1u && dungeon->map_use_door1[map]))) {
+            door->door_gfx_index = door->record_type == 0u
+                ? (uint16_t)(dungeon->map_door_set0[map] & 0xffu)
+                : (uint16_t)(dungeon->map_door_set1[map] & 0xffu);
+            door->gfx_source_bound = 1u;
+        } else {
+            doors->gfx_unresolved_mask |=
+                (uint16_t)(1u << door->cell_index);
+        }
     }
 }
 

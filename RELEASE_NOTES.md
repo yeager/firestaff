@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Carry the mounted DM2 map's door graphics slot into the V2 live scene so
+  future door panels can select their source GDAT image.
 - Draw the DOS DM2 hero damage indicator from the original GDAT icon and
   live wound timer, including its number and expiry.
 - Add an optional DM2 V2 SDL3 GPU scene prototype with a depth-tested direct-lit cube; the playable dungeon remains on the existing renderer.
