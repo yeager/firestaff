@@ -6794,6 +6794,13 @@ first original-STX Hatari inventory and native frames now differ at only
 The original-media regression compares the full frame outside a bounded
 10x32 mask around those tips; other Mirror and dungeon frames remain
 covered by their exact full-frame hashes.
+In the original Hatari session, pressing F1 again closes the inventory and
+restores the first Resurrect frame at all 64,000 RGB pixels, SHA-256
+`e4d7a453bcf8c8ba2861cb3ba79199e1f2a4ca7322c07be50bf0d5acdda930a4`.
+The native original-STX boot probe matches that complete closed frame. The
+regression now checks the open and closed states in sequence. This does not
+resolve the independent sessions' Food and Water RNG seed mismatch while
+inventory is open.
 
 ## Atari C027 physical text-input session
 

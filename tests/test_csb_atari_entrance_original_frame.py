@@ -309,6 +309,16 @@ def main() -> int:
         raise AssertionError(
             f"Atari inventory outside Food/Water bar tips {digest} != Hatari "
             f"{EXPECTED_RESURRECT_INVENTORY_MASKED_SHA256}")
+    # A second F1 closes the inventory. Hatari returns to the exact first
+    # Resurrect frame, including the dungeon viewport and status box.
+    inventory_closed = capture_rgb(executable, media, scratch, 0,
+                                   resurrect_script + ",key:f1,wait20,key:f1,wait20",
+                                   "inactive")
+    digest = hashlib.sha256(inventory_closed).hexdigest()
+    if digest != EXPECTED_RESURRECT_SHA256:
+        raise AssertionError(
+            f"Atari inventory close full RGB hash {digest} != Hatari "
+            f"{EXPECTED_RESURRECT_SHA256}")
     # COMMAND.C F0380:2344-2352 closes inventory and switches to the C146
     # wake input list. The original resting frame uses the arrow pointer.
     rest = capture_rgb(executable, media, scratch, 0,

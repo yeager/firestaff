@@ -1,5 +1,6 @@
 # Unreleased development notes
 
+- Verify that pressing F1 twice after the first Atari CSB Mirror Resurrect restores the exact original dungeon frame; the open inventory still has an unresolved Food and Water RNG seed difference.
 - Enable host text input while the Atari CSB Reincarnate name form is open, allowing physical keyboard text to reach the original C027 editor.
 - Initialize Atari CSB Mirror recruits' Food and Water from the source RNG stream, correcting their initial inventory bar lengths; exact Hatari RNG alignment remains open.
 - Clear the Atari CSB inventory owner's status box before restoring its portrait, removing stale name pixels above the portrait.
