@@ -22,7 +22,9 @@ static int dm1west_door59(M11_GameViewState *s,unsigned char *fb)
  for(int attempt=0;attempt<32&&!scheduled;attempt++) {
   if(s->world.party.champions[1].stamina.current<s->world.party.champions[1].stamina.maximum/2){
    WEST_FOOD_REQUIRE(M11_GameView_HandleInput(s,M12_MENU_INPUT_REST_TOGGLE)!=M11_GAME_INPUT_IGNORED&&s->resting,"ordinary rest prepares actual Axe stamina");
-   for(int recovery=0;recovery<1024&&s->resting&&s->world.party.champions[1].stamina.current<s->world.party.champions[1].stamina.maximum*3/4;recovery++)
+   /* Two thirds funds the ordinary Axe sequence and wakes before the
+    * observed lethal native event in this exposed rest square. */
+   for(int recovery=0;recovery<1024&&s->resting&&s->world.party.champions[1].stamina.current<s->world.party.champions[1].stamina.maximum*2/3;recovery++)
     WEST_FOOD_REQUIRE(M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED&&dm1wt_poison(s),"real rest retains native AI and poison");
    if(s->resting)WEST_FOOD_REQUIRE(M11_GameView_HandleInput(s,M12_MENU_INPUT_REST_TOGGLE)!=M11_GAME_INPUT_IGNORED&&!s->resting,"ordinary wake restores Axe control");
    WEST_FOOD_REQUIRE(s->world.party.champions[1].stamina.current>=s->world.party.champions[1].stamina.maximum/2,"actual recovery supplies sufficient stamina before striking");
