@@ -6994,3 +6994,10 @@ at three sizes (224x56, 256x64 and 288x72) for all 64,000 RGB pixels per
 frame. The completed C426 title also matches. The focused VBlank cadence test
 and the original-STX title zoom test pass. These checkpoints verify the
 sampled title rasters; the intervening fade timing remains open.
+
+A later normal-speed Hatari capture adds the smaller C425 zoom, the early
+C426 STRIKES BACK overlay, two F0436 title fade levels, and two F0441
+entrance fade levels. All six full 320x200 RGB rasters match the native
+boot-probe's corresponding source stages. The expanded original-STX test
+passes ten checkpoints. This compares source-stage pixels; matched wall-clock
+cadence and every intermediate VBlank remain unverified.
