@@ -9,13 +9,14 @@ import sys
 import tempfile
 
 from test_csb_atari_c027_live_text_original_frame import bmp_rgb
-from test_csb_atari_entrance_original_frame import masked_regions_sha256
+from test_csb_atari_entrance_original_frame import masked_regions_sha256, region_sha256
 
 
 EXPECTED_RESURRECT_SHA256 = "e4d7a453bcf8c8ba2861cb3ba79199e1f2a4ca7322c07be50bf0d5acdda930a4"
 EXPECTED_INVENTORY_MASKED_SHA256 = "b4ca2604edee2bba054b591210517edb32001f64a80cd601b490b26d9ad598cb"
 EXPECTED_FROZEN_SHA256 = "3d7d8d66b24e5e02789d245b968749d40b44bfec21ca75564e2b8171da2b7494"
 EXPECTED_ENTRANCE_TEXT_SHA256 = "8ab88e438aaee8fe7e5590b0083c39f297cca448b7a05d0f8431cbecfc94e2dc"
+EXPECTED_ENTRANCE_SCROLL_STAGE_SHA256 = "2b250c5c043b8f5bdddd97fd27b946afca8ffffbec338bbe0c8fe7e35bd54c0f"
 EXPECTED_ENTRANCE_TEXT_EXPIRED_SHA256 = "fc45dee4a7eac94e7434ba4308e7c8298f15a5a13e28a39b6730ba7326cc9d15"
 
 
@@ -75,6 +76,19 @@ def main() -> int:
     # F0438's corrected door copy cadence adds about 4.1 s to the host
     # entrance. Leave enough wall time for the two scripted moves to finish
     # before comparing the same tick-1 C015 text raster.
+    # Hatari's original STX grab0011 is the complete C015 stage after
+    # the second entrance step. ReDMCSB TEXT.C F0045 waits on the 50 Hz
+    # interrupt while the raster moves. The normal SDL loop must show the
+    # same intermediate source bitmap, not only the settled message.
+    scrolling_text = capture_live(
+        executable, media, scratch,
+        "wait-csb-entrance,click:753:153,wait-game-runtime,up,wait20,up,wait20",
+        duration=8300, required_state="party=9,2,0 dir=2 champions=0")
+    digest = region_sha256(scrolling_text, 0, 172, 320, 200)
+    if digest != EXPECTED_ENTRANCE_SCROLL_STAGE_SHA256:
+        raise AssertionError(
+            f"live entrance C015 scroll RGB hash {digest} != Hatari "
+            f"{EXPECTED_ENTRANCE_SCROLL_STAGE_SHA256}")
     entrance_text = capture_live(
         executable, media, scratch,
         "wait-csb-entrance,click:753:153,wait-game-runtime,up,wait20,up,wait20",

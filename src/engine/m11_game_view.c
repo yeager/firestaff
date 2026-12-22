@@ -7520,8 +7520,9 @@ void m11_csb_hatch_atari_st_inventory_movement_arrows(uint8_t *pixels)
 /* TEXT.C F0046/F0047: Atari prints four 6x7 cells per column.
  * F0044 clears expired rows independently. The native viewport clears the
  * screen, so the C015 text must be repainted after it on every frame. */
-int m11_csb_draw_atari_st_message_area(const M11_FontState *font,
-    const CSB_V1_RuntimeProfile *runtime, uint8_t *pixels, int width)
+static int m11_csb_draw_atari_st_message_area_with_waits(
+    const M11_FontState *font, const CSB_V1_RuntimeProfile *runtime,
+    uint8_t *pixels, int width, int present_source_waits)
 {
     const CSB_V1_RuntimePartyTextRowsReceipt *rows;
     const CSB_V1_RuntimeTextMessageReceipt *message;
@@ -7531,11 +7532,17 @@ int m11_csb_draw_atari_st_message_area(const M11_FontState *font,
         !runtime || !pixels || width < 320) return 0;
     rows = &runtime->csb_party_text_rows_receipt;
     if (rows->atari_bound) {
+        /* Boot probes advance scripted game ticks without driving the host
+         * VBlank handler. Keep their source-logical capture; the ordinary
+         * SDL loop replays F0045's intermediate C015 source rasters. */
+        const uint8_t *message_pixels = present_source_waits
+            ? csb_atari_message_presented(&rows->atari_area)
+            : &rows->atari_area.screen[0][0];
         for (row = 169; row < 172; ++row)
             memset(pixels + (size_t)row * width, 0, 320u);
         for (row = 0; row < 28; ++row)
             memcpy(pixels + (size_t)(172 + row) * width,
-                   rows->atari_area.screen[row], 320u);
+                   message_pixels + (size_t)row * 320u, 320u);
         return 1;
     }
     message = &runtime->csbwin_text_message_receipt;
@@ -7566,6 +7573,13 @@ int m11_csb_draw_atari_st_message_area(const M11_FontState *font,
         }
     }
     return 1;
+}
+
+int m11_csb_draw_atari_st_message_area(const M11_FontState *font,
+    const CSB_V1_RuntimeProfile *runtime, uint8_t *pixels, int width)
+{
+    return m11_csb_draw_atari_st_message_area_with_waits(
+        font, runtime, pixels, width, 0);
 }
 
 /* Amiga C696 C014/C015 owns the bottom 320x27 pixels. TEXT.C F0046
@@ -103657,9 +103671,11 @@ static void m11_game_view_draw_source(M11_GameViewState* state,
             (void)m11_csb_present_atari_st_runtime_champion_panel(
                 csb_state, framebuffer, framebufferWidth, framebufferHeight);
             if (csb_state->originalFontAvailable && csb_state->csbBootProfile)
-                (void)m11_csb_draw_atari_st_message_area(&csb_state->originalFont,
+                (void)m11_csb_draw_atari_st_message_area_with_waits(
+                    &csb_state->originalFont,
                     &((const CSB_V1_BootProfile *)csb_state->csbBootProfile)->runtime,
-                    framebuffer, framebufferWidth);
+                    framebuffer, framebufferWidth,
+                    !csb_state->bootProbeFastForward);
             m11_draw_ra_overlay(state, framebuffer, framebufferWidth,
                                 framebufferHeight);
             g_drawState = NULL;

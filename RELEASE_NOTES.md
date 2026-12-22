@@ -1,5 +1,6 @@
 # Unreleased development notes
 
+- Present the original Atari CSB C015 message's intermediate scroll frames during the normal SDL loop; one live original-STX frame now matches Hatari across the full message area.
 - Enable the DOS DM2 character-sheet Sleep button and dungeon Wake click through the source pointer rectangles.
 - Slow the Atari CSB Entrance door animation to the original ST 2.1 emulator's measured step cadence while retaining the PAL clock for the rest of startup.
 - Match the original DM1 PC 3.4 leader inventory name color and glyph position in a fresh Hall mirror route.

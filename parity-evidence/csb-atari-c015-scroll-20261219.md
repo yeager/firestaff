@@ -81,11 +81,31 @@ The previously passing `wait1` intermediate hash was
 `11c9706126436a89c9963b1345f019411fa9d4b0efe8971e970174ac81fb8e91`;
 the prototype instead produced the cleared hash
 `010928b46bb6bf8bb3cee61ac400e2d808ef5064a1eb9e6a83ceb008d68b80a7`.
-The prototype was removed. This failure shows that replay cannot be attached
-to the current prepaid counter alone. Inspect the message queue and VBlank
-count at the source event boundary, including waits accrued before the second
-step, then relate queued presentation to the host clock before changing the
-renderer. The source-model unit test by itself did not cover that boundary.
+The prototype was removed. Its failure showed that replay could not be
+attached to the prepaid counter in the boot probe. The source-model unit
+test by itself did not cover the host VBlank boundary.
+
+A transient original-STX trace resolved that boundary. The fast boot probe
+printed the 142-character entrance instruction at game time 21 and prepaid
+14 scroll VBlanks, but did not call C015's host VBlank handler during its
+scripted `wait1`. The normal SDL loop printed the same instruction at game
+time 1 and then consumed all 14 prepaid VBlanks in order. The revised
+presenter therefore replays the saved 320x28 raster stages only in the
+ordinary SDL loop; boot probes still display the source-logical result.
+Frames are packed to four bits per pixel inside the rollback-owned receipt,
+with a 48-frame bound. A longer burst retains the first cached stages and
+the exact logical end state, but can skip later intermediate presentation.
+
+The focused source-model test checks seven replayed stages and the bounded
+overflow end state. The original-STX boot regression still passes all its
+complete-frame comparisons and its `wait1`, `wait69`, `wait70` C015 checks.
+Three independent normal SDL captures at 8.3 seconds after launch matched
+Hatari `second-step-normal/grab0011` on all 8,960 C015 RGB pixels, SHA-256
+`2b250c5c043b8f5bdddd97fd27b946afca8ffffbec338bbe0c8fe7e35bd54c0f`.
+The focused live original-media test locks that intermediate capture and
+also passes the later settled text, expiry, Mirror Resurrect, F1 inventory
+and Escape frames. Other C015 messages, the exact full scroll wall-clock
+cadence and bursts beyond the bounded presentation cache remain open.
 
 In the boot probe, the same intermediate surface remains through `wait69`;
 `wait70` clears C015 to the original Hatari settled surface, SHA-256

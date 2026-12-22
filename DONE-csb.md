@@ -7249,3 +7249,23 @@ bitmap increments at the production layout decoder's offset 3212. They
 match ReDMCSB `DUNVIEW.C:793-802` exactly. The authentic ST 2.1 campaign
 has no ordinary floor-ornament entries on either map, so this source-data
 check cannot establish a visible ordinary-floor raster match in that game.
+
+## Atari C015 live intermediate presentation
+
+ReDMCSB `TEXT.C:F0045` waits while `BASE.C` advances the seven-line C015
+scroll on source VBlank interrupts. The logical Atari message receipt already
+reached the correct final raster, but the normal SDL compositor displayed
+only that final state. The receipt now retains intermediate four-bit raster
+snapshots and the ordinary SDL loop presents one on each prepaid host VBlank.
+Fast boot probes still display the source-logical raster because their
+scripted waits do not drive C015's host VBlank handler. The bounded cache
+holds 48 stages; unusually long bursts can skip late presentation frames
+without changing the logical result.
+
+The focused C015 source-model test passes replay and overflow checks. The
+original-STX boot regression still passes all its full-frame and C015
+checkpoints. Three normal SDL captures at 8.3 seconds independently matched
+Hatari's `grab0011` on all 8,960 C015 RGB pixels; the focused live
+original-media regression now locks that stage and passes the later settled
+text, expiry, Mirror Resurrect, F1 inventory and Escape frames. Other C015
+messages and complete wall-clock scroll cadence remain open in `TODO-csb.md`.

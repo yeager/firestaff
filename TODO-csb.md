@@ -3194,8 +3194,14 @@ later expiration and other interrupt owners.
 An isolated 48-frame presentation-queue prototype passed a source-model
 unit check but showed a cleared C015 region through `wait12` in the
 original-STX entrance probe, where the existing `wait1` intermediate
-stage had passed. It was removed. Measure prepaid waits and host VBlank
-ownership at the message boundary before implementing queue playback.
+stage had passed. It was removed pending a measurement of prepaid waits
+and host VBlank ownership at the message boundary.
+The later trace found that fast boot probes do not drive C015's host VBlank;
+the normal SDL loop consumed all 14 prepaid waits. Normal SDL now presents
+a cached intermediate C015 stage that matches original-STX Hatari at all
+8,960 pixels. Boot probes retain their exact logical raster checks. Compare
+other text events and the complete 50 Hz wall-clock cadence; the bounded
+48-frame cache can skip late presentation stages in unusually long bursts.
 See `parity-evidence/csb-atari-c015-scroll-20261219.md`.
 
 ## Atari intro presentation cadence
