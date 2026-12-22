@@ -36,3 +36,12 @@ advanced the game clock. The later stable full-frame SHA-256 is
 The normal SDL original-STX route at the same empty-party pose after 900
 scripted frames matches all 64,000 RGB pixels. This verifies the settled
 F0044 result and pointer pose, not the intervening VBlank or exact expiry edge.
+
+A normal-speed original STX Hatari sequence captured twelve distinct C015
+message surfaces during the second-step scroll before the complete three-row
+instruction settled. One intermediate 320x28 surface has SHA-256
+`11c9706126436a89c9963b1345f019411fa9d4b0efe8971e970174ac81fb8e91`.
+The native original-STX boot probe reproduces all 8,960 RGB pixels of that
+surface after the second scripted step and one wait frame. This checks one
+scroll raster stage; the capture methods do not establish equal VBlank counts
+or the complete cadence.

@@ -6953,6 +6953,15 @@ pose and settled clock matches its entire 320x200 frame, SHA-256
 The focused original-media live regression covers the initial complete text
 and this expired state. It does not prove intermediate scrolling cadence.
 
+## Atari entrance DB2 intermediate scroll raster
+
+ReDMCSB `TEXT.C` F0045 scrolls C015 after the second entrance step. A
+normal-speed original STX Hatari capture and the native original-media boot
+probe match one intermediate 320x28 message surface at all 8,960 RGB pixels,
+SHA-256 `11c9706126436a89c9963b1345f019411fa9d4b0efe8971e970174ac81fb8e91`.
+The focused Entrance regression checks this raster stage. The two captures
+were not synchronized to the same VBlank, so cadence remains open.
+
 ## Atari post-Cancel side corridor
 
 After C162 Cancel, the empty party can turn toward the east passage after

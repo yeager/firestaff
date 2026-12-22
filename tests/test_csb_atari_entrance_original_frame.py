@@ -18,6 +18,7 @@ EXPECTED_OPEN_STEP_13_SHA256 = "f65609de9312998fc629291e9a6ac9ad4cb0e4476fd4295a
 EXPECTED_OPEN_STEP_31_SHA256 = "d17146d17bceb17f5f0edb71c7c0f8e73e6688d0f17ad216b5522e69a1f430c6"
 EXPECTED_FIRST_DUNGEON_SHA256 = "0ab944da87fea900de5cc43185ae8a9616f88b6fe7d9b0964f1d8bacdc7e3b5a"
 EXPECTED_FIRST_MOVE_SHA256 = "155cfc575db6a4aa81e441da1da24adeb637253aba9792ccc625751046f58a55"
+EXPECTED_ENTRANCE_TEXT_SCROLL_STAGE_SHA256 = "11c9706126436a89c9963b1345f019411fa9d4b0efe8971e970174ac81fb8e91"
 EXPECTED_MIRROR_D3_SHA256 = "6a8fd20a27f6b1388ba88db78195bb363b9e8d3b3b86e7add420b1bb2ad61f63"
 EXPECTED_MIRROR_D2_SHA256 = "ed861135ddd33d24e964daa82079a29ee86b1f4994b52cd2b014e63cac300805"
 EXPECTED_MIRROR_D1_SHA256 = "c2177960d5325f0e1de164d7cd3849bcae6f9baefe1a9d3bdfe7940ba3c16074"
@@ -184,6 +185,17 @@ def main() -> int:
         raise AssertionError(
             f"first Atari forward step RGB hash {digest} != Hatari "
             f"{EXPECTED_FIRST_MOVE_SHA256}")
+    # TEXT.C F0045 scrolls the C015 instruction after the second step.
+    # This original Hatari intermediate stage compares the complete 320x28
+    # message surface; capture clocks are not asserted to share a VBlank.
+    scrolling = capture_rgb(executable, media, scratch, 0,
+                            "wait180,click:753:153,wait52,up,wait20,up,wait1",
+                            "inactive")
+    digest = region_sha256(scrolling, 0, 172, 320, 200)
+    if digest != EXPECTED_ENTRANCE_TEXT_SCROLL_STAGE_SHA256:
+        raise AssertionError(
+            f"Atari C015 intermediate RGB hash {digest} != Hatari "
+            f"{EXPECTED_ENTRANCE_TEXT_SCROLL_STAGE_SHA256}")
     # DEFS.H M615=121 for ST20/ST21; the Champion Mirror side bitmap
     # becomes visible at D3, D2 and D1 during forward movement.
     for steps, expected in ((6, EXPECTED_MIRROR_D3_SHA256),
