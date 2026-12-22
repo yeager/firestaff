@@ -10414,15 +10414,17 @@ and map10 remain outside this focused normal-resource proof.
 ## PC34 first Hall startup frame (2026-12-22)
 
 Fresh DOSBox-X C040 and C007 frames confirm the source movement-control
-hatch. With the current PC34 hatch, the 87×45 movement zone matches all
-3,915 pixels in both frames; the full C040 and C007 frames still differ at
-4,245 and 5,193 pixels respectively. See the [focused capture report](docs/parity/DM1_PC34_C040_C007_MOVEMENT_HATCH_2026-12-22.md).
+hatch. In the narrow M11 indexed comparison, the 87×45 movement zone matches
+all 3,915 pixels in both frames; the full C040 and C007 frames differ at
+4,245 and 5,193 pixels respectively. A later current presented C007 comparison
+is recorded below. See the [focused capture report](docs/parity/DM1_PC34_C040_C007_MOVEMENT_HATCH_2026-12-22.md).
 
 A fresh DOSBox-X original-media route reaches CHANI's first Hall mirror,
 C040, resurrection and the C007 FOOD/WATER inventory. The mirror viewport
-matches all 30,464 pixels. The leader's yellow name and title now match all
-247 glyph pixels; the full C007 frame differs at 5,746 pixels, down from
-6,156. C040 and the remaining inventory surfaces still differ. See the
+matches all 30,464 pixels. The leader's yellow name and title match all
+247 glyph pixels in the narrow M11 indexed comparison; its full C007 frame
+differs at 5,746 pixels, down from 6,156 before that correction. C040 and
+the remaining inventory surfaces still differ. See the
 [focused parity report](docs/parity/DM1_PC34_FIRST_MIRROR_INVENTORY_NAME_2026-12-22.md).
 
 The Hall door at `(map0,1,3,N)` now matches the same-archive DOSBox-X
