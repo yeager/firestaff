@@ -149,10 +149,16 @@ mapped by the bridge. This 2.5D map assumes the light is within corridor
 height; it does not shadow raised objects, ceilings, billboards, or lights
 above walls. A full cubemap would require six light-facing mesh passes and
 dedicated dynamic occluder geometry. Reflections are not
-physically accurate. The backend does not yet submit creatures, items,
-projectiles, or doors as distinct mesh assets. It requires a current SDL_GL
-3.3 context and remains a renderable foundation rather than a complete AAA
-pipeline.
+physically accurate. The GPU backend submits centered source-class doors as
+inset double slabs with stone frames. Creature, item, and projectile primitives
+use bounded camera-facing quads with depth, material ID, normal, and motion
+attachments. Optional reviewed RGBA sprites are sampled from a 64 × 64 layer
+per primitive, with alpha cutout; without them the material provides a neutral
+placeholder. Doors use a cardinal plane chosen from the camera side, and
+sprites do not supply authored 3D meshes or animation. Unsupported source
+states still require a classic or CPU fallback. The backend requires a current
+SDL_GL 3.3 context and remains a renderable foundation rather than a complete
+AAA pipeline.
 
 The CPU reference now builds the same radial depth map when a point light is
 active, so wall contact occlusion can be compared on both paths. An optional

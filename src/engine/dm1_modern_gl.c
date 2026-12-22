@@ -77,11 +77,14 @@ typedef struct GlApi {
  GlDrawArraysProc *DrawArrays;
 } GlApi;
 
-typedef struct GlVertex {float x,y,z,nx,ny,nz,r,g,b,roughness,metallic,material,u,v;} GlVertex;
+typedef struct GlVertex {
+ float x,y,z,nx,ny,nz,r,g,b,roughness,metallic,material,u,v;
+ float tint,spriteLayer,previousX,previousY,previousZ;
+} GlVertex;
 typedef struct GlState {
  GlApi gl;
  GLuint program,vao,vbo,fbo,hdr,material,normal,velocity,depth;
- GLuint albedoArray,normalArray,roughnessArray,environment,brdfLut,pointShadow;
+ GLuint albedoArray,normalArray,roughnessArray,environment,brdfLut,pointShadow,spriteArray;
  int environmentLevels;
  int width,height;
  int materialsReady;
@@ -197,18 +200,22 @@ static const char vertex_shader[]=
  "layout(location=0) in vec3 position; layout(location=1) in vec3 surfaceNormal;\n"
  "layout(location=2) in vec3 baseColor; layout(location=3) in vec3 properties;\n"
  "layout(location=4) in vec2 uv;\n"
+ "layout(location=5) in vec2 appearance; layout(location=6) in vec3 previousPosition;\n"
  "uniform vec2 cameraXZ; uniform vec2 cameraForward; uniform float tanHalf; uniform float aspect;\n"
  "uniform vec2 jitterClip;\n"
  "out vec3 vNormal; out vec3 vColor; out vec3 vProperties; out vec3 vWorldPosition; out vec2 vUv; out float vDepth;\n"
+ "out vec3 vPreviousPosition; out float vTint; flat out float vSpriteLayer;\n"
  "void main(){ vec2 d=position.xz-cameraXZ; float f=dot(d,cameraForward);\n"
  " float right=dot(d,vec2(-cameraForward.y,cameraForward.x));\n"
  " gl_Position=vec4(right/tanHalf+jitterClip.x*f,position.y*aspect/tanHalf+jitterClip.y*f,\n"
  " f*1.001564-0.100078,f); vNormal=surfaceNormal; vColor=baseColor;\n"
- " vProperties=properties; vWorldPosition=position; vUv=uv; vDepth=f; }\n";
+ " vProperties=properties; vWorldPosition=position; vUv=uv; vDepth=f;\n"
+ " vPreviousPosition=previousPosition;vTint=appearance.x;vSpriteLayer=appearance.y; }\n";
 
 static const char fragment_shader[]=
  "#version 330 core\n"
  "in vec3 vNormal; in vec3 vColor; in vec3 vProperties; in vec3 vWorldPosition; in vec2 vUv; in float vDepth;\n"
+ "in vec3 vPreviousPosition; in float vTint; flat in float vSpriteLayer;\n"
  "layout(location=0) out vec4 hdrColor; layout(location=1) out uint materialId;\n"
  "layout(location=2) out vec4 worldNormal; layout(location=3) out vec2 motionVelocity;\n"
  "uniform vec3 lightDirection; uniform vec3 lightColor; uniform float lightIntensity;\n"
@@ -223,6 +230,7 @@ static const char fragment_shader[]=
  "uniform sampler2D environmentMap;\n"
  "uniform sampler2D brdfMap; uniform float environmentMaxLod;\n"
  "uniform sampler2D pointShadowMap;\n"
+ "uniform sampler2DArray spriteMaps;\n"
  "uniform float pointShadowSoftness;\n"
  "void main(){ vec3 n=normalize(vNormal);\n"
  " vec3 v=normalize(vec3(cameraXZ.x-vWorldPosition.x,-vWorldPosition.y,cameraXZ.y-vWorldPosition.z));\n"
@@ -265,12 +273,14 @@ static const char fragment_shader[]=
  " float cap=clamp(atmosphereMaxOpacity,0.0,vProperties.z>=1.5?0.15:0.35);\n"
  " float opacity=min(1.0-exp(-vDepth*density*exp(-falloff*height)),cap);\n"
  " shaded=mix(shaded,max(atmosphereColor,vec3(0.0)),opacity);}\n"
- " hdrColor=vec4(shaded,1.0);\n"
+ " if(vSpriteLayer>=0.0){vec4 sprite=texture(spriteMaps,vec3(vUv,vSpriteLayer));\n"
+ " if(sprite.a<0.5)discard;shaded*=pow(sprite.rgb,vec3(2.2));}\n"
+ " hdrColor=vec4(shaded*vTint,1.0);\n"
  " materialId=uint(vProperties.z+0.5); worldNormal=vec4(n,1.0);\n"
- " vec2 prevD=vWorldPosition.xz-previousCameraXZ; float prevF=dot(prevD,previousCameraForward);\n"
+ " vec2 prevD=vPreviousPosition.xz-previousCameraXZ; float prevF=dot(prevD,previousCameraForward);\n"
  " float prevR=dot(prevD,vec2(-previousCameraForward.y,previousCameraForward.x));\n"
  " vec2 prevPixel=vec2(0.5+prevR/(2.0*max(prevF,0.001)*tanHalf),\n"
- " 0.5+vWorldPosition.y*aspect/(2.0*max(prevF,0.001)*tanHalf))*viewportSize;\n"
+ " 0.5+vPreviousPosition.y*aspect/(2.0*max(prevF,0.001)*tanHalf))*viewportSize;\n"
  " prevPixel+=previousJitter;\n"
  " motionVelocity=gl_FragCoord.xy-prevPixel; }\n";
 
@@ -303,13 +313,13 @@ static GLuint make_texture(GlApi *g,int width,int height,GLint internal,
  return texture;
 }
 
-static GLuint make_texture_array(GlApi *g){
+static GLuint make_texture_array(GlApi *g,int layers){
  GLuint texture=0;
  g->GenTextures(1,&texture);
  if(!texture)return 0;
  g->BindTexture(GL_TEXTURE_2D_ARRAY,texture);
  g->TexImage3D(GL_TEXTURE_2D_ARRAY,0,GL_RGBA8,64,64,
-               DM1_MODERN_MATERIAL_CAPACITY,0,GL_RGBA,GL_UNSIGNED_BYTE,NULL);
+               layers,0,GL_RGBA,GL_UNSIGNED_BYTE,NULL);
  g->TexParameteri(GL_TEXTURE_2D_ARRAY,GL_TEXTURE_MIN_FILTER,GL_LINEAR);
  g->TexParameteri(GL_TEXTURE_2D_ARRAY,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
  g->TexParameteri(GL_TEXTURE_2D_ARRAY,GL_TEXTURE_WRAP_S,GL_REPEAT);
@@ -334,6 +344,7 @@ void dm1_modern_gl_destroy(Dm1ModernGl *backend){
   if(state->environment)state->gl.DeleteTextures(1,&state->environment);
   if(state->brdfLut)state->gl.DeleteTextures(1,&state->brdfLut);
   if(state->pointShadow)state->gl.DeleteTextures(1,&state->pointShadow);
+  if(state->spriteArray)state->gl.DeleteTextures(1,&state->spriteArray);
  }
  if(state->fbo)state->gl.DeleteFramebuffers(1,&state->fbo);
  if(state->vao)state->gl.DeleteVertexArrays(1,&state->vao);
@@ -380,14 +391,19 @@ int dm1_modern_gl_create(Dm1ModernGl *backend,int width,int height){
  s->normal=make_texture(&s->gl,width,height,GL_RGBA16F,GL_RGBA,GL_FLOAT);
  s->velocity=make_texture(&s->gl,width,height,GL_RG16F,GL_RG,GL_FLOAT);
  s->depth=make_texture(&s->gl,width,height,GL_DEPTH_COMPONENT32F,GL_DEPTH_COMPONENT,GL_FLOAT);
- s->albedoArray=make_texture_array(&s->gl);
- s->normalArray=make_texture_array(&s->gl);
- s->roughnessArray=make_texture_array(&s->gl);
+ s->albedoArray=make_texture_array(&s->gl,DM1_MODERN_MATERIAL_CAPACITY);
+ s->normalArray=make_texture_array(&s->gl,DM1_MODERN_MATERIAL_CAPACITY);
+ s->roughnessArray=make_texture_array(&s->gl,DM1_MODERN_MATERIAL_CAPACITY);
+ s->spriteArray=make_texture_array(&s->gl,DM1_MODERN_PRIMITIVE_CAPACITY);
+ s->gl.BindTexture(GL_TEXTURE_2D_ARRAY,s->spriteArray);
+ s->gl.TexParameteri(GL_TEXTURE_2D_ARRAY,GL_TEXTURE_MIN_FILTER,GL_NEAREST);
+ s->gl.TexParameteri(GL_TEXTURE_2D_ARRAY,GL_TEXTURE_MAG_FILTER,GL_NEAREST);
  s->gl.GenTextures(1,&s->environment);
  s->gl.GenTextures(1,&s->brdfLut);
  s->gl.GenTextures(1,&s->pointShadow);
  if(!s->vao||!s->vbo||!s->hdr||!s->material||!s->normal||!s->velocity||!s->depth||
-    !s->albedoArray||!s->normalArray||!s->roughnessArray||!s->environment||!s->brdfLut||!s->pointShadow)goto fail;
+    !s->albedoArray||!s->normalArray||!s->roughnessArray||!s->spriteArray||
+    !s->environment||!s->brdfLut||!s->pointShadow)goto fail;
  s->gl.GenFramebuffers(1,&s->fbo);
  s->gl.BindFramebuffer(GL_FRAMEBUFFER,s->fbo);
  s->gl.FramebufferTexture2D(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,GL_TEXTURE_2D,s->hdr,0);
@@ -508,6 +524,8 @@ static GlVertex vertex(const Dm1ModernScene *scene,unsigned id,
  v.roughness=m->roughness;v.metallic=m->metallic;v.material=(float)id;
  v.u=ny!=0.0f?x:(nx!=0.0f?z:x);
  v.v=ny!=0.0f?z:y+0.5f;
+ v.tint=1.0f;v.spriteLayer=-1.0f;
+ v.previousX=x;v.previousY=y;v.previousZ=z;
  return v;
 }
 
@@ -517,6 +535,103 @@ static int quad(VertexList *list,GlVertex a,GlVertex b,GlVertex c,GlVertex d){
  list->data[list->count++]=c;list->data[list->count++]=a;
  list->data[list->count++]=c;list->data[list->count++]=d;
  return 1;
+}
+
+static int door_quad(VertexList *list,const Dm1ModernScene *scene,
+                     int cellX,int cellZ,int axis,float sign,unsigned material,
+                     float u0,float u1,float y0,float y1,float tint,float advance){
+ GlVertex a,b,c,d;
+ float nx=axis==0?sign:0.0f,nz=axis==1?sign:0.0f;
+ float plane=(axis==0?cellX:cellZ)+0.5f+sign*advance;
+ float x0=axis==0?plane:cellX+u0;
+ float x1=axis==0?plane:cellX+u1;
+ float z0=axis==1?plane:cellZ+u0;
+ float z1=axis==1?plane:cellZ+u1;
+ a=vertex(scene,material,x0,y0,z0,nx,0.0f,nz);
+ b=vertex(scene,material,x1,y0,z1,nx,0.0f,nz);
+ c=vertex(scene,material,x1,y1,z1,nx,0.0f,nz);
+ d=vertex(scene,material,x0,y1,z0,nx,0.0f,nz);
+ a.tint=b.tint=c.tint=d.tint=tint;
+ return quad(list,a,b,c,d);
+}
+
+static int door_geometry(VertexList *list,const Dm1ModernScene *scene,
+                         const Dm1ModernCamera *camera,int x,int z){
+ float dx=camera->x-(x+0.5f),dz=camera->z-(z+0.5f);
+ int axis=fabsf(dx)>=fabsf(dz)?0:1;
+ float sign=(axis==0?dx:dz)>=0.0f?1.0f:-1.0f;
+#define DQ(id,u0,u1,y0,y1,tint,advance) \
+ if(!door_quad(list,scene,x,z,axis,sign,id,u0,u1,y0,y1,tint,advance))return 0
+ DQ(0,0.0f,0.13f,-0.5f,0.5f,1.0f,0.035f);
+ DQ(0,0.87f,1.0f,-0.5f,0.5f,1.0f,0.035f);
+ DQ(0,0.13f,0.87f,0.34f,0.5f,1.0f,0.035f);
+ DQ(0,0.13f,0.87f,-0.5f,-0.43f,1.0f,0.035f);
+ DQ(2,0.13f,0.87f,-0.43f,0.34f,0.12f,0.0f);
+ DQ(2,0.488f,0.512f,-0.43f,0.34f,0.035f,0.006f);
+ DQ(2,0.13f,0.142f,-0.43f,0.34f,0.07f,0.006f);
+ DQ(2,0.858f,0.87f,-0.43f,0.34f,0.07f,0.006f);
+ DQ(2,0.13f,0.87f,0.206f,0.234f,0.20f,0.008f);
+ DQ(2,0.13f,0.87f,-0.214f,-0.186f,0.20f,0.008f);
+ DQ(2,0.412f,0.448f,-0.026f,0.026f,0.72f,0.010f);
+ DQ(2,0.552f,0.588f,-0.026f,0.026f,0.72f,0.010f);
+#undef DQ
+ return 1;
+}
+
+static int build_primitives(const Dm1ModernScene *scene,
+                            const Dm1ModernCamera *camera,VertexList *list){
+ float forwardX=cosf(camera->yawRadians),forwardZ=sinf(camera->yawRadians);
+ float rightX=-forwardZ,rightZ=forwardX;
+ int i;
+ if(scene->primitiveCount<0||scene->primitiveCount>DM1_MODERN_PRIMITIVE_CAPACITY)return 0;
+ for(i=0;i<scene->primitiveCount;i++){
+  const Dm1ModernPrimitive *p=&scene->primitives[i];
+  float halfWidth=p->width*0.5f,halfHeight=p->height*0.5f;
+  float nx=-forwardX,nz=-forwardZ;
+  GlVertex a,b,c,d;
+  float layer=p->sprite.rgba8&&p->sprite.width>0&&p->sprite.height>0&&
+              p->sprite.strideBytes>=p->sprite.width*4?(float)i:-1.0f;
+  if(p->materialId>=DM1_MODERN_MATERIAL_CAPACITY||p->width<=0.0f||p->height<=0.0f)
+   return 0;
+#define PV(side,height) vertex(scene,p->materialId,p->x+rightX*(side)*halfWidth, \
+ p->y+(height)*halfHeight,p->z+rightZ*(side)*halfWidth,nx,0.0f,nz)
+  a=PV(-1,-1);b=PV(1,-1);c=PV(1,1);d=PV(-1,1);
+#undef PV
+  a.u=0.0f;a.v=1.0f;b.u=1.0f;b.v=1.0f;
+  c.u=1.0f;c.v=0.0f;d.u=0.0f;d.v=0.0f;
+  a.spriteLayer=b.spriteLayer=c.spriteLayer=d.spriteLayer=layer;
+  a.previousX=p->previousX-rightX*halfWidth;
+  b.previousX=c.previousX=p->previousX+rightX*halfWidth;
+  d.previousX=a.previousX;
+  a.previousY=b.previousY=p->previousY-halfHeight;
+  c.previousY=d.previousY=p->previousY+halfHeight;
+  a.previousZ=p->previousZ-rightZ*halfWidth;
+  b.previousZ=c.previousZ=p->previousZ+rightZ*halfWidth;
+  d.previousZ=a.previousZ;
+  if(!quad(list,a,b,c,d))return 0;
+ }
+ return 1;
+}
+
+static void upload_sprites(GlState *state,const Dm1ModernScene *scene){
+ uint8_t surface[64*64*4];
+ int i,x,y,c;
+ GlApi *g=&state->gl;
+ g->ActiveTexture(GL_TEXTURE6);g->BindTexture(GL_TEXTURE_2D_ARRAY,state->spriteArray);
+ g->PixelStorei(GL_UNPACK_ALIGNMENT,1);
+ for(i=0;i<scene->primitiveCount;i++){
+  const Dm1ModernTexture *sprite=&scene->primitives[i].sprite;
+  if(!sprite->rgba8||sprite->width<1||sprite->height<1||
+     sprite->strideBytes<sprite->width*4)continue;
+  for(y=0;y<64;y++)for(x=0;x<64;x++){
+   const uint8_t *source=sprite->rgba8+
+       (size_t)(y*sprite->height/64)*sprite->strideBytes+
+       (x*sprite->width/64)*4;
+   for(c=0;c<4;c++)surface[(y*64+x)*4+c]=source[c];
+  }
+  g->TexSubImage3D(GL_TEXTURE_2D_ARRAY,0,0,0,i,64,64,1,
+                   GL_RGBA,GL_UNSIGNED_BYTE,surface);
+ }
 }
 
 /* A radial depth map is sufficient for the full-height static wall/door cells. */
@@ -570,6 +685,10 @@ static int build_vertices(const Dm1ModernScene *scene,
    /* The CPU marcher starts at the next cell boundary even when the party
     * stands in a solid source cell. Do not shade that cell's exit face. */
    if(x==(int)floorf(camera->x)&&z==(int)floorf(camera->z))continue;
+   if(scene->sourceClass[z][x]==4){
+    if(!door_geometry(list,scene,camera,x,z))return 0;
+    continue;
+   }
    if(!quad(list,V(id,left,bottom,front,-1,0,0),
       V(id,left,bottom,back,-1,0,0),V(id,left,top,back,-1,0,0),
       V(id,left,top,front,-1,0,0)))return 0;
@@ -597,7 +716,7 @@ static int build_vertices(const Dm1ModernScene *scene,
   }
  }
 #undef V
- return 1;
+ return build_primitives(scene,camera,list);
 }
 
 static void uniform1(GlApi *g,GLuint program,const char *name,float value){
@@ -681,6 +800,7 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
  list.data=(GlVertex *)malloc((size_t)list.capacity*sizeof(GlVertex));
  if(!list.data)return 0;
  if(!build_vertices(scene,camera,&list))goto finish;
+ if(scene->primitiveCount>0)upload_sprites(state,scene);
  if(scene->pointLightRadius>0.0f&&scene->pointLightIntensity>0.0f)
   upload_point_shadow(state,scene);
  clearColor[0]=scene->environmentColor[0];clearColor[1]=scene->environmentColor[1];
@@ -724,6 +844,7 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
  uniform_integer(g,state->program,"environmentMap",3);
  uniform_integer(g,state->program,"brdfMap",4);
  uniform_integer(g,state->program,"pointShadowMap",5);
+ uniform_integer(g,state->program,"spriteMaps",6);
  uniform1(g,state->program,"environmentMaxLod",(float)(state->environmentLevels-1));
  g->ActiveTexture(GL_TEXTURE0);g->BindTexture(GL_TEXTURE_2D_ARRAY,state->albedoArray);
  g->ActiveTexture(GL_TEXTURE1);g->BindTexture(GL_TEXTURE_2D_ARRAY,state->normalArray);
@@ -731,6 +852,7 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
  g->ActiveTexture(GL_TEXTURE3);g->BindTexture(GL_TEXTURE_2D,state->environment);
  g->ActiveTexture(GL_TEXTURE4);g->BindTexture(GL_TEXTURE_2D,state->brdfLut);
  g->ActiveTexture(GL_TEXTURE5);g->BindTexture(GL_TEXTURE_2D,state->pointShadow);
+ g->ActiveTexture(GL_TEXTURE6);g->BindTexture(GL_TEXTURE_2D_ARRAY,state->spriteArray);
  g->BindVertexArray(state->vao);g->BindBuffer(GL_ARRAY_BUFFER,state->vbo);
  g->BufferData(GL_ARRAY_BUFFER,(ptrdiff_t)list.count*sizeof(GlVertex),list.data,GL_STREAM_DRAW);
  g->EnableVertexAttribArray(0);g->VertexAttribPointer(0,3,GL_FLOAT,GL_FALSE,sizeof(GlVertex),(void *)0);
@@ -738,6 +860,8 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
  g->EnableVertexAttribArray(2);g->VertexAttribPointer(2,3,GL_FLOAT,GL_FALSE,sizeof(GlVertex),(void *)(6*sizeof(float)));
  g->EnableVertexAttribArray(3);g->VertexAttribPointer(3,3,GL_FLOAT,GL_FALSE,sizeof(GlVertex),(void *)(9*sizeof(float)));
  g->EnableVertexAttribArray(4);g->VertexAttribPointer(4,2,GL_FLOAT,GL_FALSE,sizeof(GlVertex),(void *)(12*sizeof(float)));
+ g->EnableVertexAttribArray(5);g->VertexAttribPointer(5,2,GL_FLOAT,GL_FALSE,sizeof(GlVertex),(void *)(14*sizeof(float)));
+ g->EnableVertexAttribArray(6);g->VertexAttribPointer(6,3,GL_FLOAT,GL_FALSE,sizeof(GlVertex),(void *)(16*sizeof(float)));
  g->DrawArrays(GL_TRIANGLES,0,list.count);
  result=!readback||readback_frame(state,readback);
  g->BindFramebuffer(GL_FRAMEBUFFER,0);
