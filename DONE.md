@@ -2691,6 +2691,15 @@ only. Active work is in `TODO.md` and `TODO-<game>.md`.
   runtime receipt. This verifies scripted pointer-event delivery only, not a
   specific wall interaction.
 
+## 2026-12-22 — DM1 PC 3.4 inventory name colors
+
+ReDMCSB `CHAMDRAW.C F0292:847-850` selects yellow for the leader's
+inventory name and title, gold for other champions. The normal Firestaff
+inventory overlay now uses those indices instead of silver. The local
+`firestaff` target builds, and the authentic PC34 mirror equipment and HoC
+viewport CTests pass. Those tests do not establish pixel parity for the
+candidate C040 panel or all inventory frames.
+
 ## 2026-12-19 — archive receipts and scanner test linkage
 
 Standalone scanner tests now link the Theron CloneCD dependency. The DM2

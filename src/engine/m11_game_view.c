@@ -98408,6 +98408,7 @@ static void m11_draw_dm1_v1_inventory_state_overlay(
     char value[16];
     char load[24];
     int titleX;
+    int nameColor;
 
     if (!state || !champ || !framebuffer || !champ->present ||
         champ->hp.current == 0 ||
@@ -98417,13 +98418,20 @@ static void m11_draw_dm1_v1_inventory_state_overlay(
 
     m11_format_champion_name(champ->name, name, sizeof(name));
     m11_format_champion_title(champ->title, title, sizeof(title));
+    /* ReDMCSB CHAMDRAW.C F0292:847-850 (I34E/I34M) selects C11
+     * for the leader's inventory name/title and C09 for other champions. */
+    nameColor = state->world.party.activeChampionIndex >= 0 &&
+        state->world.party.activeChampionIndex < CHAMPION_MAX_PARTY &&
+        champ == &state->world.party.champions[
+            state->world.party.activeChampionIndex] ?
+        M11_COLOR_YELLOW : M11_COLOR_ORANGE;
     /* CHAMDRAW.C F0292:841-875: F0052 name starts at (3,7); its title
      * starts after six pixels per name cell plus the source's conditional
      * separating cell. */
     m11_draw_v1_m653_text_top(g_activeOriginalFont, framebuffer,
                               framebufferWidth, framebufferHeight,
                               M11_VIEWPORT_X + 3, M11_VIEWPORT_Y + 7,
-                              name, M11_COLOR_SILVER);
+                              name, nameColor);
     titleX = 3 + (int)strlen(name) * DM1_PANEL_TEXT_CHAR_WIDTH;
     if (title[0] != '\0') {
         if (title[0] != ',' && title[0] != ';' && title[0] != '-') {
@@ -98433,7 +98441,7 @@ static void m11_draw_dm1_v1_inventory_state_overlay(
                                   framebufferWidth, framebufferHeight,
                                   M11_VIEWPORT_X + titleX,
                                   M11_VIEWPORT_Y + 7, title,
-                                  M11_COLOR_SILVER);
+                                  nameColor);
     }
 
     /* PANEL.C F0355:2397-2414.  These remain presented strings so a

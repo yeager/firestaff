@@ -1,5 +1,6 @@
 # Unreleased development notes
 
+- Use the original DM1 PC 3.4 leader and nonleader colors for inventory names and titles.
 - Assign the first DM1 PC 3.4 mirror candidate as leader and magic caster, and show its status row and disabled spell menu.
 - Apply the original DM1 action-icon palette table when drawing held-hand icons.
 - Match the original DM1 PC 3.4 inventory movement-arrow hatch.
