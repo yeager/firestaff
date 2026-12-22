@@ -126,7 +126,8 @@ static int dm1nw_first_fireball(M11_GameViewState *s, unsigned char *fb,
                     weapon ? weaponInfo.weaponClass : -1);
         }
     }
-    if (getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_NW_THROW_ONLY")) {
+    if (getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_NW_THROW_ONLY") ||
+        getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_NW_CROSS_ONLY")) {
         unsigned short thrown = THING_NONE;
         int tx = -1, ty = -1;
         int groupMap = locate_group(s, 75, &tx, &ty, NULL);
@@ -164,6 +165,109 @@ static int dm1nw_first_fireball(M11_GameViewState *s, unsigned char *fb,
                 s->world.party.champions[1].hp.current, s->world.party.champions[2].hp.current,
                 dm1cavern_owners(s, 0x145du), dm1cavern_owners(s, 0x2405u),
                 dm1cavern_owners(s, 0x2848u));
+    }
+    if (getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_NW_CROSS_ONLY")) {
+        static const int moveCodes[6] = {MOVE_FORWARD, MOVE_RIGHT, MOVE_BACKWARD,
+            MOVE_LEFT, MOVE_TURN_RIGHT, MOVE_TURN_LEFT};
+        static const M12_MenuInput moveInputs[6] = {M12_MENU_INPUT_UP,
+            M12_MENU_INPUT_STRAFE_RIGHT, M12_MENU_INPUT_DOWN,
+            M12_MENU_INPUT_STRAFE_LEFT, M12_MENU_INPUT_TURN_RIGHT,
+            M12_MENU_INPUT_TURN_LEFT};
+        int inputs = 0, samples = 0, refuge = 0, crossed = 0;
+        for (int step = 0; step < 12 && !(s->world.party.mapX == 10 &&
+                s->world.party.mapY == 1); step++) {
+            if (s->world.party.champions[0].hp.current <= 10 ||
+                s->world.party.champions[1].hp.current <= 10 ||
+                s->world.party.champions[2].hp.current <= 10 ||
+                !dm1cavern_wait_step_gate(s)) break;
+            int action = -1;
+            if (!dm1fd_plan_square(s, 8, 10, 1, &action, 0) ||
+                action < 0 || action >= 6) break;
+            struct MovementResult_Compat edge;
+            struct PartyState_Compat party = s->world.party;
+            if (!F0702_MOVEMENT_TryMove_Compat(s->world.dungeon, &party,
+                    moveCodes[action], &edge) || edge.newMapIndex != 8) break;
+            int gx = -1, gy = -1;
+            int gm = locate_group(s, 75, &gx, &gy, NULL);
+            if (gm == 8 && abs(edge.newMapX - gx) + abs(edge.newMapY - gy) < 2) break;
+            if (M11_GameView_HandleInput(s, moveInputs[action]) == M11_GAME_INPUT_IGNORED) break;
+            inputs++;
+        }
+        refuge = s->world.party.mapIndex == 8 &&
+            s->world.party.mapX == 10 && s->world.party.mapY == 1;
+        for (int tick = 0; refuge && tick < 8; tick++) {
+            int gx = -1, gy = -1;
+            int gm = locate_group(s, 75, &gx, &gy, NULL);
+            int live = dm1fd_plan_square(s, 8, 8, 0, NULL, 0);
+            fprintf(stderr, "Map8 NW cross sample%d T%u group75map%d at%d,%d HP%u live%d partyHP%u/%u/%u\n",
+                tick, s->world.gameTick, gm, gx, gy,
+                s->world.things->groups[75].health[0], live,
+                s->world.party.champions[0].hp.current,
+                s->world.party.champions[1].hp.current,
+                s->world.party.champions[2].hp.current);
+            if (s->world.party.champions[0].hp.current <= 10 ||
+                s->world.party.champions[1].hp.current <= 10 ||
+                s->world.party.champions[2].hp.current <= 10 ||
+                (gm == 8 && abs(s->world.party.mapX - gx) +
+                    abs(s->world.party.mapY - gy) < 2)) break;
+            samples++;
+            if (live && gm == 8 &&
+                ((gx <= 6 && gy == 0) || (gx == 7 && gy == 1))) break;
+            (void)M11_GameView_AdvanceIdleTick(s);
+        }
+        for (int step = 0; refuge && step < 16 &&
+                !(s->world.party.mapX == 8 && s->world.party.mapY == 0); step++) {
+            if (s->world.party.champions[0].hp.current <= 10 ||
+                s->world.party.champions[1].hp.current <= 10 ||
+                s->world.party.champions[2].hp.current <= 10 ||
+                !dm1cavern_wait_step_gate(s)) break;
+            int action = -1;
+            if (!dm1fd_plan_square(s, 8, 8, 0, &action, 0) ||
+                action < 0 || action >= 6) break;
+            struct MovementResult_Compat edge;
+            struct PartyState_Compat party = s->world.party;
+            if (!F0702_MOVEMENT_TryMove_Compat(s->world.dungeon, &party,
+                    moveCodes[action], &edge) || edge.newMapIndex != 8) break;
+            int gx = -1, gy = -1;
+            int gm = locate_group(s, 75, &gx, &gy, NULL);
+            if (gm == 8 && abs(edge.newMapX - gx) + abs(edge.newMapY - gy) < 2) break;
+            if (M11_GameView_HandleInput(s, moveInputs[action]) == M11_GAME_INPUT_IGNORED) break;
+            inputs++;
+            fprintf(stderr, "Map8 NW cross step%d T%u pose%d:%d,%d,d%d group75map%d at%d,%d HP%u/%u/%u\n",
+                step, s->world.gameTick, s->world.party.mapIndex,
+                s->world.party.mapX, s->world.party.mapY, s->world.party.direction,
+                gm, gx, gy, s->world.party.champions[0].hp.current,
+                s->world.party.champions[1].hp.current,
+                s->world.party.champions[2].hp.current);
+            if (s->world.party.champions[0].hp.current <= 10 ||
+                s->world.party.champions[1].hp.current <= 10 ||
+                s->world.party.champions[2].hp.current <= 10) break;
+        }
+        crossed = s->world.party.mapIndex == 8 &&
+            s->world.party.mapX == 8 && s->world.party.mapY == 0;
+        int gx = -1, gy = -1;
+        int gm = locate_group(s, 75, &gx, &gy, NULL);
+        NW_REQUIRE(crossed && refuge && inputs == 5 && samples == 5 &&
+                   s->world.gameTick == 34807 &&
+                   pose(s, 8, 8, 0, 3) && gm == 8 && gx == 7 && gy == 1 &&
+                   s->world.things->groups[75].health[0] == 172 &&
+                   s->world.party.champions[0].hp.current == 15 &&
+                   s->world.party.champions[1].hp.current == 19 &&
+                   s->world.party.champions[2].hp.current == 13 &&
+                   dm1cavern_owners(s, 0x145du) == 1 &&
+                   dm1cavern_owners(s, 0x2405u) == 1 &&
+                   dm1cavern_owners(s, 0x2848u) == 1,
+                   "public Ruster wander crossing reaches the northwest waypoint safely");
+        fprintf(stderr, "Map8 NW cross result%d refuge%d inputs%d samples%d T%u pose%d:%d,%d,d%d group75map%d at%d,%d hp%u partyHP%u/%u/%u owners%d/%d/%d\n",
+            crossed, refuge, inputs, samples, s->world.gameTick,
+            s->world.party.mapIndex, s->world.party.mapX, s->world.party.mapY,
+            s->world.party.direction, gm, gx, gy,
+            s->world.things->groups[75].health[0],
+            s->world.party.champions[0].hp.current,
+            s->world.party.champions[1].hp.current,
+            s->world.party.champions[2].hp.current,
+            dm1cavern_owners(s, 0x145du), dm1cavern_owners(s, 0x2405u),
+            dm1cavern_owners(s, 0x2848u));
     }
     return 1;
 }

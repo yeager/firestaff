@@ -7811,8 +7811,12 @@ carried. An authenticated F0158 weapon audit finds no Bow ammunition
 and one Rock `0x1475`. A focused public throw of source-owned `0x145d`
 from `(9,0,W)` hits group75 for one native HP at T34792, leaving it at
 172 HP and the party at HP20/19/13 with star, chest and Gem uniquely owned.
-Safe REST remains unverified at nearest group distance2. Find a safe public
-retreat, recovery or further damage tactic before crossing the guarded edge.
+Safe REST remains unverified at nearest group distance2. A later focused
+normal-resource replay instead retreats to `(10,1,W)` and waits five native
+ticks for group75 to move `(7,0)` to `(7,1)` at T34800. Three guarded
+public steps cross to `(8,0,W)` at T34807 with HP15/19/13, group75 HP172
+and unique star/chest/Gem owners. Continue toward the original northwest
+sensor from this verified waypoint without unsafe adjacency.
 
 A read-only original-media survey at that field exit finds the corridor
 waypoints `(10,2)`, `(10,1)` and `(10,0)` live-reachable, while `(9,0)`
