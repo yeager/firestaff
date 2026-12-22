@@ -7193,10 +7193,11 @@ checks the exact C01 target/effect and one-tick delay, and observes
 the source-driven gameplay transition in the native runtime; natural
 Hatari activation and ornament pixels remain open.
 
-The original-STX Hatari route from the verified west end at map-0 (11,14)
-turns north and steps to (11,13). The native boot probe matches the full
-320x200 Hatari RGB frame at both stable checkpoints (64,000 pixels each),
-including the HUD and aligned pointer. The focused Entrance/Mirror original
-media regression now locks both hashes and party poses. This extends the
-verified approach toward the imaginary wall at (8,14); it does not yet
-establish traversal or a closed G0196 panel in Hatari.
+Two later Hatari frames appeared to match native `(11,14)` north and
+`(11,13)` north at all 64,000 RGB pixels, but a Hatari RAM dump placed the
+party at `(13,13)` facing south at the second frame. The earlier hashes
+therefore came from visually identical stone passages at different poses.
+The two incorrectly attributed checkpoints were removed from the focused
+regression. Existing west-corridor hashes remain useful raster comparisons,
+but their Hatari party coordinates also need RAM confirmation before they
+establish same-pose parity.

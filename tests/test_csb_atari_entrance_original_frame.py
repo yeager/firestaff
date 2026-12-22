@@ -55,8 +55,6 @@ EXPECTED_CANCEL_EAST_WING_SOUTH_SHA256 = "512deeea4da75536a8457402d7ffcd80c99fa0
 EXPECTED_CANCEL_EAST_WING_SOUTHWEST_SHA256 = "82ecb7aa575380fce01cf484b19141c6b8c3e847f578966247548fcc6bab21e9"
 EXPECTED_CANCEL_EAST_WING_SOUTH_END_SHA256 = "0bec69affbe4180a693b930e5510bdbee5f8fb9d55237b354436f89f58047e43"
 EXPECTED_CANCEL_SOUTH_WEST_END_SHA256 = "4333120cba0ef4821a896b4d82feb2e31e859a3107d5db1c6152811c3d1ddfdf"
-EXPECTED_CANCEL_WEST_NORTH_TURN_SHA256 = "82ecb7aa575380fce01cf484b19141c6b8c3e847f578966247548fcc6bab21e9"
-EXPECTED_CANCEL_WEST_NORTH_STEP_SHA256 = "bf6ac8f601affe0d53681b26e59d9f0cf1d4ea8a4fce73f0437885006d1718e4"
 EXPECTED_CANCEL_BUTTON_DOOR_SHA256 = "b0f907e7329130125dffcbb93565b2517ea66979cb874dc301cf376736d4cac9"
 EXPECTED_CANCEL_BUTTON_REJECTED_SHA256 = "d5c2d0be83d9799b77b9c7bc418a6460d30d3ccae599e42caee9c794c4ecb01d"
 EXPECTED_RESURRECT_BUTTON_OPEN_SHA256 = "48f45b038294ed8b2a88586a283ef1e49a4c1491af3cb0f933be53a8ed33c05c"
@@ -463,23 +461,6 @@ def main() -> int:
         raise AssertionError(
             f"Atari Cancel west end (11,14) full RGB hash {digest} "
             f"!= Hatari {EXPECTED_CANCEL_SOUTH_WEST_END_SHA256}")
-    # CLIKMENU.C F0366 admits the north turn at (11,14) and one step to
-    # (11,13). Both stable original-STX Hatari frames match all 64k RGB
-    # pixels. This is the route toward the imaginary wall at (8,14).
-    west_end = southwest + ",up,wait20" * 2 + ",turn-right,wait20" + \
-        ",up,wait20" * 2
-    for label, script, party, expected in (
-            ("north turn", west_end + ",turn-right,wait20",
-             "11,14,0", EXPECTED_CANCEL_WEST_NORTH_TURN_SHA256),
-            ("north step", west_end + ",turn-right,wait20,up,wait20",
-             "11,13,0", EXPECTED_CANCEL_WEST_NORTH_STEP_SHA256)):
-        digest = hashlib.sha256(capture_rgb(
-            executable, media, scratch, 0, script,
-            "inactive", party)).hexdigest()
-        if digest != expected:
-            raise AssertionError(
-                f"Atari Cancel west {label} RGB hash {digest} "
-                f"!= Hatari {expected}")
     # F0366:180 admits a north turn and two steps to (11,12). The
     # boot-probe state distinguishes this from the same-looking south hall.
     digest = hashlib.sha256(capture_rgb(
