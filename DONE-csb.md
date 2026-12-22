@@ -7027,6 +7027,16 @@ original-media regression retains the final (13,14) frame, SHA-256
 `0bec69affbe4180a693b930e5510bdbee5f8fb9d55237b354436f89f58047e43`.
 Other turns and interactions remain open.
 
+## Atari post-Cancel west end
+
+ReDMCSB `CLIKMENU.C` F0366:180 admits two west steps from the south end
+at (13,14), then blocks the third at (11,14). The original STX Hatari and
+native boot-probe frames match all 64,000 RGB pixels after the turn, each
+open step, and the blocked command. The focused original-media regression
+retains the final full-frame SHA-256
+`4333120cba0ef4821a896b4d82feb2e31e859a3107d5db1c6152811c3d1ddfdf`.
+The northbound route and other interactions remain open.
+
 ## Atari ST CHAOS title zoom sampling
 
 ReDMCSB `BLTSHRNK.C` F0129's Atari assembly (lines 252-276) starts both
