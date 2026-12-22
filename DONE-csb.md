@@ -6725,5 +6725,15 @@ to the first at all 64,000 RGB pixels, SHA-256
 The native original-STX path matched that second frame exactly. A local
 Hatari capture script checked the candidate and Cancel frame hashes before
 accepting the reopen capture, avoiding discarded clicks in earlier runs.
-The regression now checks the full reopened frame. Movement after Cancel
-remains open.
+The regression now checks the full reopened frame. Later movement after
+Cancel remains open.
+F0282 C162 restores the empty-party dungeon controls. From the stable
+Cancel result, an original Hatari forward command remains blocked by the
+front mirror. A right turn and one forward step then enter the corridor.
+The native original-STX frames match all three emulator captures at all
+64,000 RGB pixels, including the pointer. Their raw RGB SHA-256 values
+are `2d18c161bb6b3d4f831ab078173b8516762153acd1b8d58283b671f9de20742c`,
+`be590d23d629b5e8b0f26f93e7a9d866faa2f0c57c5be41eae681f9fe02846a2`
+and `bdb88b4f89ed30d27fabfe952087dfb14aedca150137fa803d56a1caff2ff137`.
+The original-media regression checks all three. Later dungeon movement
+without a champion remains open.

@@ -36,6 +36,8 @@ EXPECTED_RESURRECT_RIGHT_TURN_SHA256 = "811a6ef62a63e13eaf6e1c39577caa8ce607e2f4
 EXPECTED_RESURRECT_CORRIDOR_SHA256 = "7e98349a570230773ad2faf9db82a4977a8774ac7f03698c4540dff8723926b9"
 EXPECTED_RESURRECT_CORRIDOR_STEP_5_SHA256 = "5988e0716f6945e2a53ed86a4230c82d2a2d0f401237de0c9aaf6660b509a593"
 EXPECTED_CANDIDATE_CANCEL_SHA256 = "2d18c161bb6b3d4f831ab078173b8516762153acd1b8d58283b671f9de20742c"
+EXPECTED_CANCEL_RIGHT_TURN_SHA256 = "be590d23d629b5e8b0f26f93e7a9d866faa2f0c57c5be41eae681f9fe02846a2"
+EXPECTED_CANCEL_CORRIDOR_SHA256 = "bdb88b4f89ed30d27fabfe952087dfb14aedca150137fa803d56a1caff2ff137"
 EXPECTED_REINCARNATE_RENAME_FULL_SHA256 = "0415a4956cc01ffb305665a142c88f83c2ea3bb6b6142151ecf7ab07008adee4"
 EXPECTED_RENAME_A_FULL_SHA256 = "7683c5983328e901cddab588dac0b713a7b1de4007e6b096506773faccdeed23"
 EXPECTED_RENAME_SEVEN_A_FULL_SHA256 = "539163e53abcd0c4aa0b197926b493f11aec993afaefc7920a1a7b4c678f6b14"
@@ -246,6 +248,22 @@ def main() -> int:
         raise AssertionError(
             f"Atari candidate Cancel full RGB hash {digest} != Hatari "
             f"{EXPECTED_CANDIDATE_CANCEL_SHA256}")
+    # F0282 C162 restores the empty-party dungeon controls. Forward is
+    # blocked by the mirror; a right turn and forward step reach the
+    # corridor with the original Atari pointer still at the Cancel click.
+    cancel_route = front_mirror + ",click:336:240,wait20,click:480:450,wait20,move:453:456,wait20"
+    for label, suffix, expected in (
+            ("blocked forward", ",up,wait20", EXPECTED_CANDIDATE_CANCEL_SHA256),
+            ("right turn", ",up,wait20,turn-right,wait20",
+             EXPECTED_CANCEL_RIGHT_TURN_SHA256),
+            ("corridor", ",up,wait20,turn-right,wait20,up,wait20",
+             EXPECTED_CANCEL_CORRIDOR_SHA256)):
+        moved_after_cancel = capture_rgb(executable, media, scratch, 0,
+                                         cancel_route + suffix, "inactive")
+        digest = hashlib.sha256(moved_after_cancel).hexdigest()
+        if digest != expected:
+            raise AssertionError(
+                f"Atari Cancel {label} full RGB hash {digest} != Hatari {expected}")
     # F0282 C162 resets the candidate ordinal, so clicking the mirror again
     # must restore the same C040 panel and disabled HUD, with no stale party.
     reopened = capture_rgb(executable, media, scratch, 0,
