@@ -19,6 +19,14 @@ bounded indexed plane and its source RGB6 palette to linear albedo. Its flat
 normal, roughness 1 and metallic 0 are conservative defaults. They do not
 represent authored normal or roughness maps. Material maps need a documented
 derivation or an original-media source before they can be enabled.
+`csb_v22_fmtowns_material_from_graphics` now decodes four source item families
+from an admitted FM Towns `GRAPHICS.DAT`: floor 78, ceiling 79, D1C wall 97
+and door-set-0 D1C panel 248. The base LIGHT palette is scanned from the
+original F31 executable with the source G8151 signature and six-row
+validation. The English and Japanese original-media tests check dimensions,
+palette values, color variation and conservative material defaults. F0093
+dynamic color replacements, later wall/floor/door sets and texture UVs remain
+open; the decoded source images are not yet bound to the GPU scene.
 
 `csb_v22_scene_cell_from_pc34_view_square` maps the PC/I34 view-square IDs
 in ReDMCSB `DEFS.H` MEDIA720 to depth and lateral offsets, including D2L2,
@@ -57,12 +65,19 @@ geometry, landing continuity and the next-map connection remain open.
 
 `probes/firestaff_csb_v22_gl_mesh_probe.c` opens an offscreen OpenGL 3.3 core
 context and draws the source-derived entrance or west-door mesh with depth
-testing and face culling. Its colors encode geometry classes for diagnosis;
-they are not game art or admitted materials. On this host, Mesa 4.6 rendered
-360 vertices for the English and Japanese entrance views and 468 for the
-closed-door views. The door occupies 40,000 pixels at 640x400 with a 90-degree
-vertical diagnostic camera. This tests that triangles reach a GPU framebuffer,
-not that the 3D mode runs in M11. No source textures, PBR, HDR, lighting,
+testing and face culling. It decodes the four source bitmap families and
+packs their sRGB albedo into a bounded 512x256 atlas in RAM and uploads it
+as an sRGB GPU texture. On this host, Mesa 4.6 rendered 360 vertices for the
+English and Japanese entrance views and 468 for the closed-door views. The
+English and Japanese original-media tests each find 56,672 opaque atlas
+pixels. GPU readback records 36,610 horizontal color transitions for the
+entrance and 30,057 for the door view, confirming that source image detail
+reaches the framebuffer. The 90-degree vertical diagnostic camera
+approximates the Hatari west-door width. This tests source texture delivery,
+not that the 3D mode runs in M11. The original bitmap views are already
+perspective-projected, so the current tile UVs repeat and stretch their
+patterns. Their mapping needs review against the emulator and a real 3D
+material plan. No PBR, HDR, lighting,
 shadows, reflections, temporal effects or performance budget is verified.
 
 The probe builds without touching game files or extracting media to disk:
@@ -71,13 +86,16 @@ The probe builds without touching game files or extracting media to disk:
 cc -std=c11 -O2 -ffunction-sections -fdata-sections -Iinclude \
   -Wl,--gc-sections probes/firestaff_csb_v22_gl_mesh_probe.c \
   src/csb/csb_v22_scene_cell.c src/csb/csb_v22_scene_snapshot.c \
-  src/csb/csb_v22_scene_mesh.c \
+  src/csb/csb_v22_scene_mesh.c src/csb/csb_v22_fmtowns_atlas.c \
+  src/csb/csb_v22_fmtowns_material.c \
+  src/csb/csb_v22_material.c src/csb/csb_v1_fmtowns_graphics_dat.c \
   src/csb/csb_v1_dungeon_loader_pc34_compat.c \
   src/shared/dungeon_decompressor_ftl.c \
   -o /dev/shm/firestaff-csb-v22-gl-mesh-probe \
   $(pkg-config --cflags --libs sdl3 gl) -lm
 SDL_VIDEODRIVER=offscreen /dev/shm/firestaff-csb-v22-gl-mesh-probe \
-  "$FIRESTAFF_CSB_DUNGEON_DAT" entrance
+  "$FIRESTAFF_CSB_DUNGEON_DAT" "$FIRESTAFF_CSB_GRAPHICS_DAT" \
+  "$FIRESTAFF_CSB_F31_EXECUTABLE" entrance
 ```
 
 ## Required render path

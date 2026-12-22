@@ -3849,3 +3849,13 @@ window, wall/floor geometry and runtime door-state receipts atomically. The
 authentic DOS New Game test passes after positioning the party on map 20 in
 four directions. The snapshot is partial and is not yet consumed by the GPU
 pass during play.
+
+# DM2 V2 live door state receipt
+
+The V2 live scene's type-4 door callback reads the committed DM2 runtime
+through `dm2_v1_runtime_get_door_state`. The focused
+`dm2_v2_live_door_dos_real_media` test passed using the local retail DOS
+archive: it found a mounted door, captured a read-only V2 scene at that cell,
+and matched the receipt's state and center-cell index to the runtime query.
+This establishes the live state bridge only. Door geometry, materials,
+animation and visible GPU composition remain open in `TODO-dm2.md`.

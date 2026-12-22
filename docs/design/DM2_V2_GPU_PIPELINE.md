@@ -76,3 +76,8 @@ states, so live door geometry and animation remain unverified.
 dungeon to the cell, mesh and live door receipts. It rejects a pose mismatch
 and only commits a complete snapshot. The authentic DOS New Game test covers
 four map-20 headings. The snapshot still has unresolved tiles and records.
+The live door receipt calls `dm2_v1_runtime_get_door_state` for type-4 cells.
+An authentic DOS New Game test scans the mounted dungeon for a door, captures
+its cell through the live scene owner and checks the state and cell index
+against the runtime query. This verifies the read-only bridge, not door
+animation, geometry, material selection or a presented 3D frame.

@@ -5796,10 +5796,11 @@ The live scene frame owner is now available and passes an authentic DOS
 map-20 pose test. It still carries unresolved special tiles and all record
 overlays. Do not select the GPU path for normal play until those are modeled
 and the M11 viewport-only composition is validated against source captures.
-The type-4 door receipt currently uses an injected state callback in its
-original-media test. Bind the real runtime door state during live scene
-capture, then derive door geometry and materials from source records. Preserve
-the unresolved marker when a state or record is unavailable.
+The live scene now uses the real runtime query for type-4 door state, and an
+original-media DOS New Game check confirms that one mounted door reaches the
+V2 receipt with its source cell and state. Derive door geometry and materials
+from source records and verify state changes across a live opening animation.
+Preserve the unresolved marker when a state or record is unavailable.
 
 ## Spell Reflector follow-up
 
