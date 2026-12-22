@@ -72471,6 +72471,7 @@ static int m11_draw_dm1_center_door_material_receipt(
 {
     int i;
     int drawn = 0;
+    int nativePc34;
     if (!state || !receipt || !receipt->valid ||
         receipt->blitCount < receipt->frameCount ||
         receipt->blitCount > DM1_CENTER_DOOR_HOST_MATERIAL_MAX_BLITS) {
@@ -72478,12 +72479,21 @@ static int m11_draw_dm1_center_door_material_receipt(
     }
     memset(&s_m11_dm1_door_host_presentation_receipt, 0,
            sizeof(s_m11_dm1_door_host_presentation_receipt));
+    nativePc34 = m11_is_dm1_source_kind(state->sourceKind) &&
+        strcmp(state->sourceId, "dm1") == 0 && !state->assetLoader.legacyDm1 &&
+        !state->assetLoader.atariStDm1 && !state->assetLoader.dm1Amiga36 &&
+        !state->assetLoader.dm1Fmtowns;
     for (i = 0; i < receipt->blitCount; ++i) {
         M11_DM1ZoneBlit blit =
             m11_dm1_center_door_blit_from_plan(&receipt->blits[i]);
+        /* ReDMCSB DUNVIEW.C F0124:7887-7892 (I34E) mirrors G2117 into
+         * C727. F0118/F0121 mirror their right frame likewise. The right
+         * frame is the final frame blit; panel flip remains independent. */
+        int frameFlip = nativePc34 && i == receipt->frameCount - 1;
         if (!m11_draw_dm1_zone_blit_maybe_flip(
                 state, framebuffer, fbW, fbH, &blit, 10,
-                i >= receipt->frameCount ? receipt->panelFlipMask : 0)) {
+                i >= receipt->frameCount ? receipt->panelFlipMask :
+                frameFlip)) {
             return 0;
         }
         s_m11_dm1_door_host_presentation_receipt.graphicsId[drawn] =
