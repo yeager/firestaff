@@ -87155,7 +87155,8 @@ static int m11_draw_v1_inventory_champion_stats_panel(
                                M11_VIEWPORT_X + panelX, M11_VIEWPORT_Y + panelY,
                                materialReceipt.panelTransparentColor);
 
-    skillY = panelY + 6;
+    /* PANEL.C F0351:2020-2060 starts skill text at the C557 zone origin. */
+    skillY = panelY + 2;
     for (i = 0; i < CHAMPION_SKILL_COUNT; ++i) {
         unsigned int level = (unsigned int)champ->skillLevels[i];
         const char* levelName = m11_dm1_v1_skill_level_name_pc34(level);

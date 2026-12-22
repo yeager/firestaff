@@ -1,3 +1,14 @@
+## PC34 Eye hold panel emulator parity (2026-12-22)
+
+A fresh DOSBox-X Chani Eye hold/release pair and a live native SDL pair show
+the same transition. Both skill lines and six statistic rows were four source
+pixels too low in the native held panel. Correcting their C557/C559 origins
+made the complete champion panel rectangle pixel identical to the original
+(0 differing pixels). The released FOOD/WATER frame has no fixed geometry
+difference in this pair; remaining pixels track cursor position, random bar
+lengths, and elapsed game time. See
+`docs/parity/DM1_PC34_EYE_HELD_PANEL_2026-12-22.md` for the bounded comparison.
+
 ## PC34 held-object and eye presentation (2026-12-22)
 
 `m11_dm1_real_object_names` passed locally with the original DOS 3.4 archive.
