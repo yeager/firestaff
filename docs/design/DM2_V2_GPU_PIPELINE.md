@@ -59,3 +59,6 @@ window when given the live dungeon owner, map and party pose.
 rejecting a mismatch between the runtime and game-state map owners. The
 session snapshot can still be stale after stairs. Dynamic records and
 GPU-to-SDL composition remain open.
+`dm2_v2_scene_build_mesh` now converts the bounded snapshot's wall and floor
+types into camera-relative unit geometry and exposes masks for special tiles,
+map edges and missing record overlays. It does not emit a complete scene.

@@ -1,0 +1,93 @@
+/* Source-tile topology gate for optional DM2 V2 geometry. */
+#include "dm2_v2_scene_mesh.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#define CHECK(condition, message) do { \
+    if (!(condition)) { fprintf(stderr, "FAIL: %s\n", message); return 1; } \
+} while (0)
+
+static unsigned char *read_dos_dungeon(const char *path)
+{
+    FILE *file = fopen(path, "rb");
+    unsigned char *data;
+    if (!file) return NULL;
+    data = malloc(39437u);
+    if (!data) { fclose(file); return NULL; }
+    if (fread(data, 1, 39437u, file) != 39437u || fgetc(file) != EOF) {
+        free(data); fclose(file); return NULL;
+    }
+    fclose(file);
+    return data;
+}
+
+int main(int argc, char **argv)
+{
+    unsigned char *source;
+    DM2_V1_DungeonData dungeon;
+    DM2_V2_SceneCells cells;
+    DM2_V2_SceneMesh mesh;
+    int i, map, x, y, special_found = 0;
+    if (argc != 2) return 2;
+    source = read_dos_dungeon(argv[1]);
+    if (!source) { puts("SKIP: authenticated DOS Dungeon.dat unavailable"); return 77; }
+    memset(&dungeon, 0, sizeof(dungeon));
+    CHECK(dm2_v1_dungeon_load(&dungeon, source, 39437) == 0,
+          "authentic DOS dungeon loads");
+    CHECK(dm2_v2_scene_capture_cells(&dungeon, 0, 1, 8, 0, &cells) &&
+          dm2_v2_scene_build_mesh(&cells, &mesh),
+          "New Game source pose builds bounded geometry");
+    CHECK(mesh.count <= 9 && mesh.source_hash == cells.source_hash,
+          "bounded mesh retains source identity");
+    for (i = 0; i < 9; ++i) {
+        const DM2_V2_SceneCell *cell = &cells.cells[i];
+        int j, matched = 0;
+        if (!cell->valid) {
+            CHECK((mesh.invalid_mask & (1u << i)) != 0,
+                  "out-of-map boundary remains invalid");
+            continue;
+        }
+        CHECK((mesh.record_overlay_unresolved_mask & (1u << i)) != 0,
+              "record overlays remain explicitly unresolved");
+        if (cell->square_type != 0 && cell->square_type != 1) {
+            CHECK((mesh.unresolved_mask & (1u << i)) != 0,
+                  "special source tile remains unresolved");
+            continue;
+        }
+        for (j = 0; j < mesh.count; ++j) {
+            const DM2_V2_SceneMeshInstance *instance = &mesh.instances[j];
+            if (instance->source_x == cell->map_x &&
+                instance->source_y == cell->map_y &&
+                instance->source_tile == cell->raw_tile &&
+                instance->center[0] == cell->right &&
+                instance->center[2] == cell->forward &&
+                instance->kind == (cell->square_type == 0 ?
+                    DM2_V2_SCENE_MESH_WALL : DM2_V2_SCENE_MESH_FLOOR)) {
+                matched = 1;
+                break;
+            }
+        }
+        CHECK(matched, "each mesh instance maps to an original wall/floor tile");
+    }
+    for (map = 0; map < dungeon.level_count && !special_found; ++map) {
+        for (x = 0; x < dungeon.level_widths[map] && !special_found; ++x) {
+            for (y = 0; y < dungeon.level_heights[map]; ++y) {
+                int type = dm2_v1_dungeon_get_square_type(&dungeon, map, x, y);
+                if (type <= 1) continue;
+                CHECK(dm2_v2_scene_capture_cells(&dungeon, map, x, y, 0,
+                                                    &cells) &&
+                      dm2_v2_scene_build_mesh(&cells, &mesh) &&
+                      (mesh.unresolved_mask & (1u << 4)) != 0,
+                      "authentic special tile is never replaced by generic geometry");
+                special_found = 1;
+                break;
+            }
+        }
+    }
+    CHECK(special_found, "DOS original contains a special tile fixture");
+    dm2_v1_dungeon_free(&dungeon);
+    free(source);
+    puts("PASS: authentic DOS V2 wall/floor mesh and special-tile omission");
+    return 0;
+}

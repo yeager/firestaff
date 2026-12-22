@@ -5779,6 +5779,10 @@ rejects disagreement between the runtime and game-state map owners. Bind the
 adapter to the live dungeon owner, then add dynamic door/pit/object state
 before generating playable geometry. The session snapshot's `party_level`
 can be stale after stairs and must not drive the scene.
+The first wall/floor mesh adapter is source bounded, but every valid cell's
+record overlay remains unresolved. Do not present its output as a playable
+scene until dynamic objects, wall ornaments, pit and door geometry are
+source-bound and the GPU viewport is composited with the original HUD.
 
 ## Spell Reflector follow-up
 

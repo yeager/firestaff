@@ -3813,3 +3813,10 @@ the game-state map, x/y and direction together after checking that the
 runtime map owner agrees and the tile is valid. An authentic DOS New Game
 test passes after placing the party on map 20 in four directions. The receipt
 does not yet connect the cell adapter to the active renderer.
+
+2026-12-22 DM2 V2 geometry boundary: a bounded adapter turns source wall and
+floor square types into at most nine camera-relative mesh instances while
+preserving each tile's coordinate and raw value. A standalone original DOS
+media test passes and confirms that special square types remain unresolved.
+Map edges and all record overlays are marked explicitly. This is topology
+input only; no material, GPU draw or gameplay integration is claimed.
