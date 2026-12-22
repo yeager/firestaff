@@ -3202,6 +3202,8 @@ a cached intermediate C015 stage that matches original-STX Hatari at all
 8,960 pixels. Boot probes retain their exact logical raster checks. Compare
 other text events and the complete 50 Hz wall-clock cadence; the bounded
 48-frame cache can skip late presentation stages in unusually long bursts.
+Check the roughly 219 KiB inline receipt increase on other targets and verify long
+live message bursts retain acceptable memory and presentation behavior.
 See `parity-evidence/csb-atari-c015-scroll-20261219.md`.
 
 ## Atari intro presentation cadence

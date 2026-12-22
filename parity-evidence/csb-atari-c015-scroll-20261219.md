@@ -123,6 +123,21 @@ those three timing points repeated with the same hash on this host. These
 captures establish raster order and several matching stages, not equal
 wall-clock phase between independently started emulator and SDL runs.
 
+The original Hatari screenshot files for `grab0008` and `grab0013` were
+written 139 ms apart. They correspond to model steps 14 and 21, seven 50 Hz
+VBlank intervals or 140 ms. The matching SDL samples above span 8230 to
+8370 ms, also 140 ms. Screenshot file write times and process exit times
+are indirect timing measurements, so these observations support the broad
+source cadence without proving exact presentation edges or phase alignment.
+
+The packed 48-frame queue increases `CSB_AtariMessageArea` from 11,240 to
+235,248 bytes and its containing runtime profile from 361,232 to 585,240
+bytes on the local 64-bit build. It remains inline in the existing
+rollback-owned receipt, so copying a receipt retains the pending visual
+state. The focused overflow check confirms that exceeding the cache still
+reaches the exact logical end state. Memory use on other targets and longer
+live message bursts remain to be checked.
+
 In the boot probe, the same intermediate surface remains through `wait69`;
 `wait70` clears C015 to the original Hatari settled surface, SHA-256
 `010928b46bb6bf8bb3cee61ac400e2d808ef5064a1eb9e6a83ceb008d68b80a7`
