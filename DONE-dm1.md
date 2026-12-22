@@ -10678,3 +10678,14 @@ field to map8 `(21,3,E)` at tick 44901, HP102/122/5, with one owner each for
 the chest and Gem. This receipt is from a bounded exploratory run that stopped
 later at the northwest approach; it does not prove a continuous key pickup or
 normal-resource survival.
+
+## PC34 first resurrection message pixels (2026-12-22)
+
+The authentic DOSBox-X CHANI C007 frame shows the source green
+`CHANI RESURRECTED.` message. ReDMCSB `REVIVE.C:F0282` publishes that
+message through M11's C015 text state with six-pixel M653 cells. A fresh
+current-upstream presented-frame comparison confirms all 211 green glyph
+pixels, the full C015 area, and the movement hatch match the original.
+The C007 frame differs by 229 of 64,000 RGB pixels, including 177 pointer
+pixels and 52 pixels in two small inventory marks. See
+`docs/parity/DM1_PC34_C007_RESURRECTION_MESSAGE_2026-12-22.md`.
