@@ -86213,6 +86213,14 @@ static int m11_finish_v1_eye_press(M11_GameViewState* state) {
     int restored = m11_restore_v1_inventory_panel(state);
     /* PANEL.C F0353:2185-2190 clears G2016 for G0423 only when
      * G4055 is empty, after the normal panel has been restored. */
+    if (state->sourceKind == M11_GAME_SOURCE_BUILTIN_CATALOG &&
+        DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state) == THING_NONE) {
+        int owner = m11_inventory_champion_index(state);
+        if (owner >= 0 && owner < state->world.party.championCount &&
+            owner < CHAMPION_MAX_PARTY)
+            memset(state->world.skillRecentlyUpgraded[owner], 0,
+                   sizeof(state->world.skillRecentlyUpgraded[owner]));
+    }
     if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
         state->csbBootProfile &&
         DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state) == THING_NONE) {
@@ -86979,7 +86987,10 @@ static int m11_draw_v1_inventory_champion_stats_panel(
                                   framebufferWidth, framebufferHeight,
                                   M11_VIEWPORT_X + panelX + 28,
                                   M11_VIEWPORT_Y + skillY,
-                                  line, M11_COLOR_SILVER);
+                                  line,
+                                  state->world.skillRecentlyUpgraded[
+                                      m11_inventory_champion_index(state)][i]
+                                      ? M11_COLOR_LIGHT_GREEN : M11_COLOR_SILVER);
         skillY += DM1_PANEL_TEXT_LINE_HEIGHT;
     }
 

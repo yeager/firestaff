@@ -10593,3 +10593,15 @@ native firing rows clear, ordinary movement crosses the spent field to
 map8 `(21,3,E)` at tick34720. All three original champions remain alive
 at HP20/19/13. The three reused plate items, cover item, chest and
 Green Gem each retain one owner. The route beyond the field remains open.
+
+## PC34 upgraded-skill eye panel (2026-12-22)
+
+ReDMCSB `CHAMPION.C F0304:981` marks a base skill after a late-edition
+level-up. `PANEL.C F0351:2059` colors that row light green, and
+`PANEL.C F0353:2185-2190` clears the mark on an empty-hand eye release.
+Firestaff now carries the transient flag through DM1 world XP awards and
+the inventory eye panel. The local source-level XP threshold test passed
+for early and late policies. The original DOS 3.4 archive eye test passed:
+it rendered green-to-silver skill pixels and cleared the flag on release.
+This verifies the focused interaction, not all skill-panel pixels or every
+edition's level-up presentation.

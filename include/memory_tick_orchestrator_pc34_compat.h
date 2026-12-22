@@ -443,6 +443,8 @@ struct GameWorld_Compat {
     int dm1RebirthBonesPolicy;
     uint8_t levelUpAntimagicModulus; /* Edition configuration: 0/4 PC34, 3 F20. */
     enum DM1SkillAccumulatorPolicy skillAccumulatorPolicy; /* Source edition, not save data. */
+    /* CHAMPION.C F0304 / PANEL.C F0351/F0353: transient G2016 skill rows. */
+    uint8_t skillRecentlyUpgraded[CHAMPION_MAX_PARTY][CHAMPION_SKILL_COUNT];
     /* Native program-owned GS G0243 rows, copied before active groups enter
      * the world. Default PC/CSB worlds keep the explicit bound flag zero. */
     int iigsCreatureProfileBound;

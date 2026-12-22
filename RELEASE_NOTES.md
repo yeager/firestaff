@@ -1,5 +1,6 @@
 # Unreleased development notes
 
+- Show a recently upgraded DM1 skill in green in the eye panel until the empty-hand eye release.
 - Match one same-phase DM1 PC 3.4 mirror candidate C040 frame against the original DOS capture at all 64,000 RGB pixels, including empty inventory slots and the action and spell controls.
 - Match the following DM1 PC 3.4 resurrection frame, including its source message and status hand boxes, against the original DOS capture at all 64,000 RGB pixels.
 - Align the DM1 PC 3.4 inventory food and water bar zones with the original DOS frame; exact bar lengths still depend on matching the source RNG state.

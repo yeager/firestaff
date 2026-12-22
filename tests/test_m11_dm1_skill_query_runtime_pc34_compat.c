@@ -641,6 +641,9 @@ static void test_world_f0304_transaction_publication(void)
         int i, modulus = edition == 1 ? 3 : 4;
         memset(world, 0, sizeof(*world));
         world->party.championCount = 1;
+        world->skillAccumulatorPolicy = edition == 0
+            ? DM1_SKILL_ACCUMULATOR_SIGNED_EARLY
+            : DM1_SKILL_ACCUMULATOR_UNSIGNED_LATE;
         world->levelUpAntimagicModulus = (uint8_t)(edition == 0 ? 0 : modulus);
         world->gameTick = 500;
         world->masterRng.seed = seed;
@@ -673,9 +676,12 @@ static void test_world_f0304_transaction_publication(void)
         for (i = 0; i < CHAMPION_ATTR_COUNT; ++i) assert(champion->attributes[i] == 40);
         assert(champion->skillExperience[3] == 500 && champion->skillLevels[3] == 2);
         assert(marker.championIndex == 0 && marker.baseSkillIndex == 3 && marker.newLevel == 2);
+        assert(world->skillRecentlyUpgraded[0][3] == (edition == 0 ? 0u : 1u));
+        assert(world->skillRecentlyUpgraded[0][0] == 0u);
         *snapshot = *world;
         assert(F0884_WORLD_AwardSkillExperience_Compat(world, 0, 16, 1, 0, NULL) == 0);
         assert(world->masterRng.seed == seed && champion->skillExperience[3] == 501);
+        assert(world->skillRecentlyUpgraded[0][3] == (edition == 0 ? 0u : 1u));
         assert(champion->hp.maximum == snapshot->party.champions[0].hp.maximum &&
                champion->stamina.maximum == snapshot->party.champions[0].stamina.maximum &&
                champion->mana.maximum == snapshot->party.champions[0].mana.maximum);
