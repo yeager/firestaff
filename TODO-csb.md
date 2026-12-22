@@ -3371,10 +3371,10 @@ Compare later dungeon routes, Reincarnate and Cancel, and mouse hotspots
 after other actions before claiming complete mirror interaction parity.
 ## Atari Reincarnate form follow-up
 
-The C027 Reincarnate form matches a stable Hatari frame outside a 21x29
-pointer mask. Align the emulated mouse position to verify the whole frame,
-then compare longer title edits and more name lengths against original
-Hatari behavior. Cancel's dungeon surface also matches outside the two
+The first C027 Reincarnate form, `A` and name-to-title Return frames now match
+Hatari at all 64,000 RGB pixels with the pointer at the captured hotspot.
+Compare longer title edits and more name lengths against original Hatari
+behavior. Cancel's dungeon surface also matches outside the two
 pointer positions in the current synthetic capture; capture one matched
 pointer pose before adding a full-frame regression.
 The boot-probe `key:return` token now moves this form to the title field
@@ -3383,5 +3383,5 @@ The live SDL rename route is source-backed; compare it with a physical
 keyboard event in a visible session before claiming full keyboard parity.
 The title-field Return no-op now has a matching original Hatari capture.
 Title Backspace and the return to the name now match Hatari at every RGB
-pixel with a matched pointer position. Continue with longer edits, pointer
-alignment in earlier C027 states, and physical keyboard input.
+pixel with a matched pointer position. Continue with longer edits and
+physical keyboard input.

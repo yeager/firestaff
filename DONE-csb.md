@@ -6679,3 +6679,11 @@ values `59009a28b3ce5057470a370d4ce3620a1ac6ace2b4ecba3e7b9fd314173f6a51`,
 `10eba7d6cbb29b7c454691ed6c8a4c5194b94baa890d49d6511700beb9bd96d0`
 and `0415a4956cc01ffb305665a142c88f83c2ea3bb6b6142151ecf7ab07008adee4`.
 The original-media regression now checks the full frames.
+The same matched hotspot also removes the pointer difference from the
+initial empty C027 form, first `A` glyph and name-to-title Return frame.
+Each native original-STX frame matches its stable Hatari capture at all
+64,000 RGB pixels, with raw SHA-256 values
+`0415a4956cc01ffb305665a142c88f83c2ea3bb6b6142151ecf7ab07008adee4`,
+`7683c5983328e901cddab588dac0b713a7b1de4007e6b096506773faccdeed23`
+and `10eba7d6cbb29b7c454691ed6c8a4c5194b94baa890d49d6511700beb9bd96d0`.
+The original-media regression now checks all three full frames.

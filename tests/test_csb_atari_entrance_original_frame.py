@@ -35,8 +35,8 @@ EXPECTED_RESURRECT_SHA256 = "e4d7a453bcf8c8ba2861cb3ba79199e1f2a4ca7322c07be50bf
 EXPECTED_RESURRECT_RIGHT_TURN_SHA256 = "811a6ef62a63e13eaf6e1c39577caa8ce607e2f483099d351ac65ae9f7198b55"
 EXPECTED_RESURRECT_CORRIDOR_SHA256 = "7e98349a570230773ad2faf9db82a4977a8774ac7f03698c4540dff8723926b9"
 EXPECTED_RESURRECT_CORRIDOR_STEP_5_SHA256 = "5988e0716f6945e2a53ed86a4230c82d2a2d0f401237de0c9aaf6660b509a593"
-EXPECTED_REINCARNATE_RENAME_MASKED_SHA256 = "f846d94ef123deda012f085b3ee3fa0bfd1eee2d96795f4e35b94b218b0551fa"
-EXPECTED_RENAME_A_MASKED_SHA256 = "a31ec15253a7803fc8c88b00f89d52efa1c00d42402796587d6155cfd5a8c614"
+EXPECTED_REINCARNATE_RENAME_FULL_SHA256 = "0415a4956cc01ffb305665a142c88f83c2ea3bb6b6142151ecf7ab07008adee4"
+EXPECTED_RENAME_A_FULL_SHA256 = "7683c5983328e901cddab588dac0b713a7b1de4007e6b096506773faccdeed23"
 EXPECTED_RENAME_AT_MASKED_SHA256 = "0a95e44a0adb6f4bf82ca9d236c4845b597e42048699ea2c2f471213247f0c67"
 EXPECTED_RENAME_BACKSPACE_MASKED_SHA256 = "b9526cd82a448439ad68106dd91936e6fefcd13a1a75287bd4810771859ebcff"
 EXPECTED_RENAME_OK_MASKED_SHA256 = "92f88c98558be47ec620056d2d908b4b1914e1ab22985ad26a730535749bf55a"
@@ -275,28 +275,36 @@ def main() -> int:
             f"Atari post-resurrection corridor step 5 {digest} != Hatari "
             f"{EXPECTED_RESURRECT_CORRIDOR_STEP_5_SHA256}")
     # REVIVE.C F0281 presents C027 and clears the old name/title. The
-    # Hatari SDL injection and native script place their cursors a few
-    # pixels apart here; all other 63,391 RGB pixels must match.
+    # Move the native pointer to the original Atari hotspot before checking
+    # the complete stable frame, including the C027 cursor and hand pointer.
     rename = capture_rgb(executable, media, scratch, 0,
-                         front_mirror + ",click:336:240,wait20,click:570:345,wait100",
+                         front_mirror + ",click:336:240,wait20,click:570:345,wait100,move:570:333,wait20",
                          "inactive")
-    digest = masked_pointer_sha256(rename, (184, 107, 205, 136))
-    if digest != EXPECTED_REINCARNATE_RENAME_MASKED_SHA256:
+    digest = hashlib.sha256(rename).hexdigest()
+    if digest != EXPECTED_REINCARNATE_RENAME_FULL_SHA256:
         raise AssertionError(
-            f"Atari rename RGB hash outside pointer {digest} != Hatari "
-            f"{EXPECTED_REINCARNATE_RENAME_MASKED_SHA256}")
+            f"Atari rename full RGB hash {digest} != Hatari "
+            f"{EXPECTED_REINCARNATE_RENAME_FULL_SHA256}")
     # F0281 accepts A from either the original Atari keyboard or the
-    # on-screen C027 key. These captures used different mouse positions;
-    # the remaining source page, glyph and cursor cell match exactly.
+    # on-screen C027 key. Restore the original pointer hotspot after that
+    # click to compare its glyph and cursor cell in the full frame.
     renamed = capture_rgb(executable, media, scratch, 0,
-                          front_mirror + ",click:336:240,wait20,click:570:345,wait100,click:321:348,wait20",
+                          front_mirror + ",click:336:240,wait20,click:570:345,wait100,click:321:348,wait20,move:570:333,wait20",
                           "inactive")
-    digest = masked_pointer_sha256(renamed, (100, 107, 123, 138),
-                                   (184, 107, 205, 136))
-    if digest != EXPECTED_RENAME_A_MASKED_SHA256:
+    digest = hashlib.sha256(renamed).hexdigest()
+    if digest != EXPECTED_RENAME_A_FULL_SHA256:
         raise AssertionError(
-            f"Atari rename A RGB hash outside pointers {digest} != Hatari "
-            f"{EXPECTED_RENAME_A_MASKED_SHA256}")
+            f"Atari rename A full RGB hash {digest} != Hatari "
+            f"{EXPECTED_RENAME_A_FULL_SHA256}")
+    # F0281 Return advances from a nonempty name to the empty title field.
+    title_started = capture_rgb(executable, media, scratch, 0,
+                                front_mirror + ",click:336:240,wait20,click:570:345,wait100,click:321:348,wait20,key:return,wait20,move:570:333,wait20",
+                                "inactive")
+    digest = hashlib.sha256(title_started).hexdigest()
+    if digest != EXPECTED_RENAME_TITLE_ERASED_FULL_SHA256:
+        raise AssertionError(
+            f"Atari empty title full RGB hash {digest} != Hatari "
+            f"{EXPECTED_RENAME_TITLE_ERASED_FULL_SHA256}")
     # F0281 advances the name cursor for T, then Backspace erases it.
     # Original Hatari used ST scancodes 20 and 14; the native surface
     # exercises the corresponding on-screen C027 controls.
