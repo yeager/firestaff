@@ -133,6 +133,13 @@ sound entry for category `0x16`, hero index 14, field `0x82`. No delayed sound
 timer is admitted by this fixture. Check the original executable's fallback
 before calling the silence parity;
 actual sample playback remains unverified.
+The runtime binds GAME_LOAD's SOUND9 entries once at session commit
+(`dm2_v1_runtime.c:6981-6990`); no later map-change rebuild is present.
+SKProject DOS `dm2byd.cpp:1105-1132` marks map and creature resources and
+calls `SKW_LOAD_DYN4`. Compare live sound keys and source DYN4 selections
+across an authentic pit or stairs transition before changing runtime reload
+behavior. The type-14 miss above cannot establish this gap because its tuple
+is absent from the mounted GDAT itself.
 Fixed-delay wall interaction and thrown-item sound requests now use the same
 wrapper ordering. The three ornate animator calls now pass source class
 ordering (`category, 0x88, 0xfe, decoration`). The authentic map-22
