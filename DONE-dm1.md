@@ -10290,3 +10290,16 @@ Door132 `(7,12)`; rendered button clicks open both original doors. The
 endpoint is `(8,12,W)`, T34231, HP28/44/30, with both doors open, scroll
 owner count one, and no new resource or pose writes. The upper pit chest,
 Green Gem and map9 stair remain outside this normal-resource proof.
+
+## Normal PC34 map8 chest sensor checkpoint (2026-12-21)
+
+A focused continuous original-media replay with
+`FIRESTAFF_TEST_DM1_NORMAL_RESOURCES=1` and
+`FIRESTAFF_TEST_DM1_NORMAL_MAP8_SENSOR252_ONLY=1` exits 0. After the
+source-paid Door122/Door132 checkpoint, ordinary movement walks to `(9,10)`
+and steps south onto original sensor252 at `(9,11)`. Its native one-shot
+transition changes sensor type to zero, opens the pit at `(28,0)` (`b0→b8`),
+and drops unique original chest `0x2405` onto `(9,7)`. At T34243 the
+party is alive, HP24/44/30, and the Lightning Bolt scroll remains uniquely
+carried. Chest pickup, Green Gem and map9 stair remain outside this focused
+normal-resource proof.

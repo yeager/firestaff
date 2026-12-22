@@ -31,10 +31,11 @@ were reverted.
 
 ## Normal-resource PC34 map 8 chest route (2026-12-21)
 
-The source-paid original-media route now opens Door97, carries its Lightning
-Bolt scroll, and opens Doors122 and 132 through their rendered buttons at
-`(8,12,W)`, T34231, HP28/44/30. Continue through the original upper pit
-chest, recover the Green Gem, and reach the map9 stair. The focused replay
+The source-paid original-media route opens Door97, carries its Lightning
+Bolt scroll, opens Doors122 and 132 through their rendered buttons, and
+activates original floor sensor252 at `(9,11,S)`, T34243, HP24/44/30. The
+sensor drops the unique chest onto `(9,7)`. Recover that chest and its Green
+Gem with the whole party alive, then reach the map9 stair. The focused replay
 uses 160 native REST ticks and finite original-flask Vi; no state refill or
 pose write is involved. The later exploratory path still dies before the
 chest. The assisted route establishes topology and public-input controls,

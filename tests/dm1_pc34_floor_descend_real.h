@@ -591,7 +591,8 @@ static int dm1fd_map8_open_west_button_door(M11_GameViewState *s,unsigned char *
     dm1cavern_owners(s,scrollThing)==1&&dm1wt_poison(s),
     "ordinary inventory storage keeps the exact read scroll carried by the party");
    foundScroll=1;
-   if(getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_DOOR132_ONLY")){
+   if(getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_DOOR132_ONLY")||
+      getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_SENSOR252_ONLY")){
     unsigned hp=s->world.party.champions[0].hp.current;
     FD_REQUIRE(dm1prisoner_prepare_potion(s,fb,1)&&
      dm1cavern_drink_ready_vi(s,fb,0)&&
@@ -718,9 +719,28 @@ static int dm1fd_map8_open_west_button_door(M11_GameViewState *s,unsigned char *
        if(M11_GameView_AdvanceIdleTick(s)==M11_GAME_INPUT_IGNORED||!dm1wt_poison(s))break;
       fprintf(stderr,"Map8 alternate stair route Door132 east-side rendered button click%d state%d\n",secondOpen,*door132&7);
      }
-     if(getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_DOOR132_ONLY"))
+     if(getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_DOOR132_ONLY")||
+        getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_SENSOR252_ONLY")){
+      if(getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_SENSOR252_ONLY")){
+       int walked=dm1fd_walk_to_square(s,map,9,10);
+       int stepped=walked&&dm1cavern_face(s,2)&&
+        M11_GameView_HandleInput(s,M12_MENU_INPUT_UP)!=M11_GAME_INPUT_IGNORED;
+       for(int wait=0;stepped&&wait<4;wait++)
+        if(M11_GameView_AdvanceIdleTick(s)==M11_GAME_INPUT_IGNORED)break;
+       fprintf(stderr,"Map8 normal sensor252 walked%d stepped%d pose%d,%d,d%d type%d pit=%02x chest%d HP%u/%u/%u T%u\n",
+        walked,stepped,s->world.party.mapX,s->world.party.mapY,s->world.party.direction,
+        s->world.things->sensors[252].sensorType,
+        s->world.dungeon->tiles[map].squareData[28*s->world.dungeon->maps[map].height],
+        chain_has(s,map,9,7,0x2405u),s->world.party.champions[0].hp.current,
+        s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current,
+        s->world.gameTick);
+       return foundScroll&&secondOpen&&walked&&stepped&&
+        s->world.things->sensors[252].sensorType==0&&
+        chain_has(s,map,9,7,0x2405u)&&dm1iron_party_alive(s);
+      }
       return foundScroll&&secondOpen&&(*door122&7)==0&&(*door132&7)==0&&
        dm1iron_party_alive(s)&&dm1wt_poison(s);
+     }
      if(!secondOpen)fprintf(stderr,"Map8 Door132 natural obstruction party%d,%d,d%d terrain%d live%d group73map%d at%d,%d doorState%d HP%u/%u/%u\n",
       s->world.party.mapX,s->world.party.mapY,s->world.party.direction,
       dm1fd_plan_square(s,map,8,12,NULL,1),dm1fd_plan_square(s,map,8,12,NULL,0),
