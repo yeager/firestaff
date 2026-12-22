@@ -3380,3 +3380,27 @@ shared sheet pass. Macintosh C8 metadata now retains direct color indices.
 Original-media probes of the source glyph compositor passed on Mac EN/FR,
 Amiga EN, Towns EN/JA and DOS EN. Full M11 Amiga and Mac pixel regressions
 are present but remain unverified in a complete original-media run.
+
+## DOS New Game emulator recapture (2026-12-22)
+
+A local DOSBox-X 2026.08.02 run on an isolated X display followed the
+recorded New Game route from the authenticated DOS English archive. Four
+cursor-free host captures passed the scaffold's raw-frame health check; the
+first live cave frame reproduced the earlier local original-executable PNG
+byte for byte (SHA-256 `0286e5b35b8a44ce4487075bafbcc1e6d4a55faa57075ee9e86b97eb31a1ee76`).
+The SKULLWIN source-lock gate passed when given the local source tree.
+A current-build Firestaff scratch walk from map 0 `(1,8,N)` to `(1,1,N)`
+and the original capture have the same apparent starting corridor shape.
+Their first 224x136 viewport crops share 14,041 exact RGB pixels and have
+97.5% overlap in nonblack pixel masks. The original host capture is scaled
+from an SDL window, and the original executable pose and tick were not
+instrumented; these numbers are a visual diagnostic, not pixel parity.
+Neither starting crop contains the photographed large cyan machine.
+
+The local pcrecomp LE frontend parsed that same staged `SKULL.EXE` without
+changing it: two objects, 105 pages, 11,010 applied fixups and 483
+fixup-derived code pointers. Its x86-32 disassembler recovered 3,976
+candidate functions and 97.9% of the executable code range. The rewrapped
+PE, function catalog and capture frames stayed in task-local scratch. This
+proves analysis-tool coverage, not the identity or behavior of any specific
+viewport draw routine.

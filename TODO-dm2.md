@@ -5273,6 +5273,21 @@ The map-22 SKSAVE0 timer fixture only proves the request and map-gate rejection.
 
 ## DOS dungeon artifact reproduction and alcove visibility
 
+A local DOSBox-X recapture of the authenticated New Game startup corridor
+reproduces the earlier original-executable first cave frame byte for byte.
+The current Firestaff walk has a closely overlapping nonblack cave silhouette
+at the apparent start pose, but scaled host readback and an uninstrumented
+original tick prevent a pixel parity claim. The user's large cyan machine
+and floor objects remain absent from this corridor. Locate a reachable live
+pose containing those original objects, then capture its DOS and Firestaff
+frames with recorded map, coordinates, facing and tick before changing the
+renderer. The scratch captures are under `.codex-scratch/dm2-emulator/`.
+The same scratch directory contains a pcrecomp LE/PE reconstruction and
+function catalog for the original DOS executable. Identify the specific
+viewport blit and clipping routines in that catalog, then compare their
+branches with SKProject before attributing the photographed fragments to
+stale-frame composition or changing Firestaff's painter.
+
 The user supplied two DOS dungeon photos with a large blue and grey graphic
 on the left in one view. The palette appears correct. Local New Game captures
 at map 0 `(1,8)` through `(1,1)` in all four facings (32 presented frames)
