@@ -5456,6 +5456,18 @@ live cave frame lacks the photographed fragments. The repeated root-wall
 art resembles the photos but cannot uniquely identify their tile. These
 checks leave later progression and render state as the next reproduction
 target rather than proving the reported artifact fixed.
+The original DOS executable accepted the same five mouse commands under a
+local fixed-cycle DOSBox-X run. Its final 224x136 west-facing cave crop and
+the Firestaff public-route crop both lack the fragments; the source crop is
+under `.codex-scratch/dm2-photo-pose-original/`. Four further original host
+shots at that pose were byte-identical and therefore intentionally failed
+the capture harness's distinct-frame health gate. Firestaff's matching
+public-route viewport stayed byte-identical over 64 runtime ticks. The
+photograph's upper cave texture correlates most closely with this capture
+among the six frames of that route, but other map-0 poses reuse much of the
+same wall art. Without a confirmed tile and a fresh current-build symptom,
+the visual match cannot establish that the reported artifact is fixed or
+attribute the extra machinery to a specific painter pass.
 The paired viewport capture under `.codex-scratch/dm2-emulator/` aligns the
 two machine housings, but the original machine display stayed dark blue while
 the pre-fix Firestaff renderer painted it bright cyan. A second original
