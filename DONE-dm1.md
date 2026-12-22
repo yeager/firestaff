@@ -10413,6 +10413,11 @@ and map10 remain outside this focused normal-resource proof.
 
 ## PC34 first Hall startup frame (2026-12-22)
 
+Fresh DOSBox-X C040 and C007 frames confirm the source movement-control
+hatch. With the current PC34 hatch, the 87×45 movement zone matches all
+3,915 pixels in both frames; the full C040 and C007 frames still differ at
+4,245 and 5,193 pixels respectively. See the [focused capture report](docs/parity/DM1_PC34_C040_C007_MOVEMENT_HATCH_2026-12-22.md).
+
 A fresh DOSBox-X original-media route reaches CHANI's first Hall mirror,
 C040, resurrection and the C007 FOOD/WATER inventory. The mirror viewport
 matches all 30,464 pixels. The leader's yellow name and title now match all
