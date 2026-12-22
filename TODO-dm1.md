@@ -7639,8 +7639,10 @@ interaction frames remain open.
 The first mirror click now presents its candidate status row. A held-button
 original DOS capture shows the same C040 phase, but its candidate viewport
 still differs from Firestaff at 1,818/30,464 RGB pixels. Trace the source
-inventory body and right-side controls before claiming recruitment-panel
-visual parity.
+inventory body and upper right-side controls before claiming recruitment-panel
+visual parity. The C009 movement-arrow hatch now matches the tested original
+candidate frame at all 3,915 pixels; the remaining right-side controls still
+differ at 448 pixels.
 Two PC34 campaign plate continuations still fail at tick 1667,
 map8 `(18,4,dir1)`, HP61: required chest `0x6405` is on floor `(19,3)`
 instead of in the party inventory. A focused original-media tick trace shows

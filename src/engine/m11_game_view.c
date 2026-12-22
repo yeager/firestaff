@@ -90797,9 +90797,17 @@ static void m11_draw_v1_movement_arrows(const M11_GameViewState* state,
      * hatch/cyan keyboard cue below is an M11 affordance, not a CSBWin or
      * ReDMCSB framebuffer operation; CSB therefore keeps C013 unchanged
      * until a source-owned pressed-arrow state is available. */
-    if (drewMovementPanel && state->sourceKind != M11_GAME_SOURCE_CSB_BOOT) {
+    if (drewMovementPanel && state->sourceKind != M11_GAME_SOURCE_CSB_BOOT &&
+        !(state->inventoryPanelActive && m11_dm1_english_input_identity(state))) {
         m11_draw_v1_movement_arrow_visual_feedback(
             state, framebuffer, framebufferWidth, framebufferHeight);
+    }
+    if (drewMovementPanel && state->inventoryPanelActive &&
+        m11_dm1_english_input_identity(state)) {
+        /* ReDMCSB PANEL.C F0355:2367-2384 hatches C009 when opening
+         * inventory; VIDEODRV.C F8155 preserves odd checker pixels. */
+        m11_hatch_rect(framebuffer, framebufferWidth, framebufferHeight,
+                       arrowX, arrowY, arrowW, arrowH, M11_COLOR_BLACK, 0);
     }
 }
 

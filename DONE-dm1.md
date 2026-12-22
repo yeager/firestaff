@@ -10420,3 +10420,11 @@ mouse button and showed the same C040 candidate phase as Firestaff. The
 same-phase comparison improved from 4,711 to 3,718 differing full-frame
 pixels. The inventory viewport still differs at 1,818 pixels, so full
 candidate-panel parity remains open.
+
+## PC34 inventory movement-arrow hatch (2026-12-22)
+
+The PC34 inventory draw now applies ReDMCSB `PANEL.C F0355`'s black checker
+hatch to C009. In a same-phase original DOSBox-X candidate comparison, all
+3,915 pixels of the movement-arrow rectangle match; its previous 553
+differences became zero. Full-frame differences fell from 3,718 to 3,165.
+Candidate inventory and the other right-side controls remain open.

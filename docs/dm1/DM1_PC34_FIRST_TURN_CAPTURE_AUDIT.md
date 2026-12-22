@@ -182,3 +182,17 @@ diagnostic changed from `pc34-top-row-atomic-consume-rejected` to
 controls also differ. This is a same-phase visible comparison, not a proof of
 internal original state or complete mirror interaction parity. All captures
 and original media stayed in local ignored scratch space.
+
+## Inventory movement-arrow hatch
+
+ReDMCSB `PANEL.C F0355:2367-2384` hatches C009 when opening inventory;
+`VIDEODRV.C F8155` forces the even checker pixels to black. The original
+held-button candidate frame changes 553 pixels in the arrow rectangle
+`(233..319,124..168)` relative to the pre-click frame, while Firestaff had
+left that rectangle unchanged. Replaying the same Firestaff menu route with
+the source hatch matches **all 3,915 arrow pixels** in that rectangle against
+the original candidate frame: 553 differing arrow pixels became zero. The
+full-frame difference fell from **3,718 to 3,165 of 64,000**. The candidate
+viewport remains at **1,818 of 30,464** differences, and the remaining
+right-side controls have 448 differences. This is a bounded PC 3.4 inventory
+arrow match on the tested candidate route, not a complete panel match.

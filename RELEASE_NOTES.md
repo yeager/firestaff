@@ -1,6 +1,7 @@
 # Unreleased development notes
 
 - Show the first DM1 PC 3.4 mirror candidate's status row before leader confirmation.
+- Match the original DM1 PC 3.4 inventory movement-arrow hatch.
 - Draw the CSB Amiga C019 eye indicator at its native description-panel anchor.
 - Use native Amiga 3.6 ceiling-pit bitmaps and add original-media checks.
 - Verify CSB Amiga food and water panel geometry against original media.
