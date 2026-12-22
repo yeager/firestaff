@@ -2738,8 +2738,9 @@ remain open.
   selecting ST20/ST21's M615 base at C121 and using F0107's native D1
   bitmaps without a derived palette. Other wall ornaments,
   wall sets, interactions and complete CSB ornament parity remain open. The
-  Atari G0205 coordinate table matches all 624 original C558 bytes; visible
-  placement at other ornaments and depths still needs emulator comparison.
+  Atari G0205, G0194, G0198 and G0199 match original C558 after the palette
+  index normalization; visible placement at other ornaments and depths still
+  needs emulator comparison.
 
 ## CSB Amiga D1C Champion Mirror (2026-12-09)
 

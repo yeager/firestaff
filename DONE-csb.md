@@ -7001,6 +7001,12 @@ including the Champion Mirror D2R coordinate and the three Atari-specific
 wide D3 entries. It does not prove that every coordinate is exercised or
 drawn correctly in gameplay.
 
+The same original C558 check now matches all 60 G0194 selector bytes at
+offset 3146 and both 16-entry G0198/G0199 palette tables at offsets 3106
+and 3090 after reversing the native `/10` normalization. This proves these
+Atari ornament data tables against the selected original STX item, while
+other on-screen placements still need matched emulator frames.
+
 ## Atari F3R1 wall ornament palette
 
 ReDMCSB `DUNVIEW.C` G0198 (MEDIA379, line 1042) maps original D3 ornament

@@ -42,6 +42,20 @@ int main(int argc, char **argv)
                 matches, match_offset);
         return 2;
     }
-    puts("Atari C558 G0205 matches all 624 original bytes");
+    /* Atari C558 retains the source G0199/G0198 palette values in units
+     * of ten; the native header stores color indices after division by ten.
+     * G0194's sixty selectors follow the palette data unchanged. */
+    for (size_t i = 0; i < sizeof(csb_atari_st_g0198_d3); ++i)
+        if (c558[3106u + i] != csb_atari_st_g0198_d3[i] * 10u ||
+            c558[3090u + i] != csb_atari_st_g0199_d2[i] * 10u) {
+            fprintf(stderr, "Atari C558 ornament palette mismatch at %zu\n", i);
+            return 3;
+        }
+    if (memcmp(c558 + 3146u, csb_atari_st_g0194,
+               sizeof(csb_atari_st_g0194)) != 0) {
+        fprintf(stderr, "Atari C558 G0194 selector mismatch\n");
+        return 4;
+    }
+    puts("Atari C558 G0194/G0198/G0199/G0205 match original bytes");
     return 0;
 }
