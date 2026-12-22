@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 #define CHECK(expr) do { if(!(expr)) { \
@@ -31,10 +32,11 @@ int main(void){
  Dm1ModernPbrAdmission admission={0};
  Dm1ModernPbrAssets *assets=calloc(1,sizeof(*assets));
  Dm1ModernScene scene;
- int material,channel;
+ int material,channel,baseLength;
  CHECK(assets&&getcwd(cwd,sizeof(cwd)));
- CHECK(snprintf(base,sizeof(base),"%s/.dm1-pbr-assets-XXXXXX",cwd)>0);
- CHECK(mkdtemp(base)!=NULL);
+ baseLength=snprintf(base,sizeof(base),"%s/.dm1-pbr-assets-%ld",cwd,(long)getpid());
+ CHECK(baseLength>0&&(size_t)baseLength<sizeof(base));
+ CHECK(mkdir(base,0700)==0);
  CHECK(snprintf(path,sizeof(path),"%s/tile.png",base)>0);
  file=fopen(path,"wb");CHECK(file);
  CHECK(fwrite(png,1,sizeof(png),file)==sizeof(png));CHECK(fclose(file)==0);
