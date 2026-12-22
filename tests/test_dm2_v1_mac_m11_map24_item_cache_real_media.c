@@ -180,6 +180,101 @@ int main(void)
     /* Macintosh C8 glyphs use direct indices, not a local palette. */
     if (!inventory_glyph_matches(loader, pixels, 0x25, 0x221u, 8u) ||
         !inventory_glyph_matches(loader, pixels, 0x20, 0x222u, 8u)) goto fail;
+    {
+        DM2_V1_BootExpandedRectReceipt slot_rect;
+        DM2_V1_RuntimeInventoryIconSource icon;
+        DM2_V1_QueryGdatSummaryImageReceipt image;
+        memset(&slot_rect, 0, sizeof(slot_rect));
+        int rect_ok = dm2_v1_boot_query_expanded_rect_receipt(profile, 0x1ffu,
+                &slot_rect);
+        int click = rect_ok && slot_rect.valid ?
+            M11_GameView_HandlePointerButton(&view,
+                slot_rect.rect.x + slot_rect.rect.w / 2,
+                slot_rect.rect.y + slot_rect.rect.h / 2,
+                DM1_V1_MOUSE_MASK_LEFT_PC34) : M11_GAME_INPUT_IGNORED;
+        if (!rect_ok || !slot_rect.valid ||
+            click != M11_GAME_INPUT_REDRAW ||
+            dm2_v1_runtime_get_champion_inventory_object(0, 4) != selected ||
+            dm2_v1_runtime_get_leader_hand_object() != 0u ||
+            !dm2_v1_runtime_get_inventory_icon_source(0, 4, &icon) ||
+            !dm2_v1_query_gdat_summary_image_receipt(loader,
+                icon.category, icon.item_type, icon.image_field, &image)) goto fail;
+        {
+            DM2_V1_SessionState in_slot;
+            if (!dm2_v1_runtime_get_session_snapshot(&in_slot) ||
+                ((const DM2_ChampionRecord *)in_slot.champion_data[0])
+                    ->inventory[4] != selected) goto fail;
+        }
+        /* The retail map-24 record carries orientation bit 15. Verify its
+         * live inventory picture against the original Mac GDAT, not merely
+         * the record transfer. SKWIN/SkWinCore.cpp:36266-36275 retains the
+         * upper possession bits; DRAW_ITEM_ICON uses the slot RAW4 rect. */
+        {
+            DM2_V1_InterfaceRect destination;
+            DM2_ImageFormat format = DM2_IMG_FMT_UNKNOWN;
+            uint8_t *icon_pixels;
+            int width = 0, height = 0;
+            int16_t source_x = 0, source_y = 0;
+            int checked = 0;
+            memset(&destination, 0, sizeof(destination));
+            icon_pixels = dm2_v1_asset_load_image_field(loader,
+                icon.category, icon.item_type, icon.image_field,
+                &width, &height, &format);
+            if (!icon_pixels || image.colors != 16u ||
+                image.metadata.bits_per_pixel != 4u ||
+                (format != DM2_IMG_FMT_IMG3 && format != DM2_IMG_FMT_U4) ||
+                !dm2_v1_boot_query_blit_rect_details(profile, 0x1ffu,
+                    width, height, &destination, &source_x, &source_y) ||
+                source_x < 0 || source_y < 0 || destination.x < 0 ||
+                destination.y < 0 || destination.w <= 0 || destination.h <= 0 ||
+                source_x + destination.w > width ||
+                source_y + destination.h > height ||
+                destination.x + destination.w > 320 ||
+                destination.y + destination.h > 200) {
+                dm2_v1_asset_free_pixels(icon_pixels);
+                goto fail;
+            }
+            M11_GameView_Draw(&view, pixels, 320, 200);
+            for (int y = 0; y < destination.h; ++y)
+                for (int x = 0; x < destination.w; ++x) {
+                    uint8_t index = icon_pixels[(size_t)(source_y + y) *
+                        (size_t)width + (size_t)(source_x + x)];
+                    if (index == 0x0cu) continue;
+                    if (index >= 16u ||
+                        pixels[(size_t)(destination.y + y) * 320u +
+                            (size_t)(destination.x + x)] !=
+                                image.palette16[index]) {
+                        fprintf(stderr, "Mac icon mismatch x=%d y=%d index=%u actual=%u expected=%u\n",
+                            x, y, index,
+                            pixels[(size_t)(destination.y + y) * 320u +
+                                (size_t)(destination.x + x)],
+                            index < 16u ? image.palette16[index] : 0u);
+                        dm2_v1_asset_free_pixels(icon_pixels);
+                        goto fail;
+                    }
+                    ++checked;
+                }
+            dm2_v1_asset_free_pixels(icon_pixels);
+            if (checked < 20) {
+                fprintf(stderr, "Mac icon checked only %d pixels\n", checked);
+                goto fail;
+            }
+        }
+        M11_GameView_HandlePointerButtonRelease(&view,
+            slot_rect.rect.x + slot_rect.rect.w / 2,
+            slot_rect.rect.y + slot_rect.rect.h / 2,
+            DM1_V1_MOUSE_MASK_LEFT_PC34);
+        if (M11_GameView_HandlePointerButton(&view,
+                slot_rect.rect.x + slot_rect.rect.w / 2,
+                slot_rect.rect.y + slot_rect.rect.h / 2,
+                DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW) goto fail;
+        M11_GameView_HandlePointerButtonRelease(&view,
+            slot_rect.rect.x + slot_rect.rect.w / 2,
+            slot_rect.rect.y + slot_rect.rect.h / 2,
+            DM1_V1_MOUSE_MASK_LEFT_PC34);
+        if (dm2_v1_runtime_get_champion_inventory_object(0, 4) != 0u ||
+            dm2_v1_runtime_get_leader_hand_object() != selected) goto fail;
+    }
     if (M11_GameView_HandlePointerButton(&view,
             mouth_rect.rect.x + mouth_rect.rect.w / 2,
             mouth_rect.rect.y + mouth_rect.rect.h / 2,

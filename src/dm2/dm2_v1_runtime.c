@@ -6804,7 +6804,9 @@ static void dm2_runtime_copy_source_hero_to_snapshot(
     legacy->water = hero->water;
     legacy->portrait_index = (uint8_t)hero->herotype;
     for (int slot = 0; slot < DM2_NUM_ITEMS; ++slot) {
-        legacy->inventory[slot] = hero->item[slot] < 0
+        /* SKWIN/SkWinCore.cpp:36266-36275 retains orientation in bits
+         * 14-15 of a possession; only 0xffff denotes an empty slot. */
+        legacy->inventory[slot] = hero->item[slot] == -1
             ? 0u : (uint32_t)(uint16_t)hero->item[slot];
     }
 }
@@ -30601,7 +30603,7 @@ uint32_t dm2_v1_runtime_get_champion_inventory_object(uint8_t champion,
     if (g_dm2_runtime.source_party_valid &&
         g_dm2_runtime.session_snapshot_valid) {
         int16_t item = g_dm2_runtime.source_party.hero[champion].item[slot];
-        return item < 0 ? 0u : (uint32_t)(uint16_t)item;
+        return item == -1 ? 0u : (uint32_t)(uint16_t)item;
     }
     if (g_dm2_runtime.session_snapshot_valid) {
         return ((const DM2_ChampionRecord *)
@@ -31937,7 +31939,7 @@ int dm2_v1_runtime_get_inventory_icon_source(
         champion >= (uint8_t)rt->source_party.heros_in_party || slot >= 30u)
         return 0;
     record = rt->source_party.hero[champion].item[slot];
-    if (record < 0 || (uint16_t)record == 0xffffu) return 0;
+    if (record == -1) return 0;
     if (!dm2_v1_skproject_query_cls1_from_record_ex(
             (uint16_t)record, &rt->record_pools, &result.category,
             &cls1_receipt) ||

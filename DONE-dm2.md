@@ -13,6 +13,18 @@ with Macintosh C4 local and C8 direct color indices. Focused source-slice
 raster and data-free tests passed. Full original-media M11 integration and
 normal Macintosh item-survey parity remain open.
 
+## Macintosh high-bit inventory handle
+
+The retail Mac map-24 pickup has record handle `0xa01d`, whose upper bits
+encode orientation. The runtime previously treated its signed 16-bit value
+as an empty inventory slot, breaking the public slot swap and item picture.
+Only `0xffff` is now treated as empty by the source inventory getter,
+snapshot copy and icon lookup. The original-media M11 test moves the retail
+item into slot 4 and back through pointer clicks, verifies the session
+snapshot, and compares 90 opaque icon pixels with the authenticated Mac
+GDAT image and palette. This proves that C4 case and transaction, not the
+other slot/item variants or a matched original-executable frame.
+
 ## DOS character-sheet option pictures
 
 The inventory panel now draws the five source GDAT option pictures in

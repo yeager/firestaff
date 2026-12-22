@@ -5618,9 +5618,14 @@ executable before claiming complete combat parity.
 
 Inventory and held-chest icons now use the shared source blitter. Verify complete live M11 frames against original media; normal Macintosh item surveys remain open.
 
-Bind the source-owned Macintosh C8/U8 object icon path in the inventory and
-held-chest panels. The current live icon route excludes Macintosh; verify
-direct-index color handling and clipping against the original resources.
+The shared Macintosh C8/U8 direct-index blitter is present, but no live
+original-media inventory object with that format has been checked. The
+retail map-24 `0xa01d` pickup now verifies a C4 local-palette icon in live
+M11 (DONE-dm2.md). Find a C8/U8 item and compare its clipping and color
+indices against the original resource and a matched executable frame.
+Other signed-handle consumers, including the source click-slot callbacks
+and potion path, still need high-bit record fixtures; the Mac slot exchange
+uses the boot transaction rather than those callbacks.
 
 ## Spell Reflector follow-up
 
