@@ -10691,3 +10691,12 @@ pixels, the full C015 area, and the movement hatch match the original.
 The C007 frame differs by 229 of 64,000 RGB pixels, including 177 pointer
 pixels and 52 pixels in two small inventory marks. See
 `docs/parity/DM1_PC34_C007_RESURRECTION_MESSAGE_2026-12-22.md`.
+
+## PC34 first mirror C040 emulator parity (2026-12-22)
+
+A same-state fast-timing capture of the current upstream executable and the
+original DOSBox-X CHANI C040 frame differs in 87 of 64,000 pixels, all within
+the original mouse cursor at x=111–121, y=74–89. Every game pixel outside
+that cursor matches. The source archive, binary and capture hashes, route
+timing, and ReDMCSB leader call order are recorded in
+`parity-evidence/dm1_pc34_c040_current_upstream_emulator_parity_20261222.md`.
