@@ -72,10 +72,13 @@ def main() -> int:
     # MOVESENS.C F0276 prints the C02 utility DB2 when the empty party
     # enters (9,2). At runtime tick 1 the normal SDL loop and Hatari show
     # the same complete three-row C015 message and corridor frame.
+    # F0438's corrected door copy cadence adds about 4.1 s to the host
+    # entrance. Leave enough wall time for the two scripted moves to finish
+    # before comparing the same tick-1 C015 text raster.
     entrance_text = capture_live(
         executable, media, scratch,
         "wait-csb-entrance,click:753:153,wait-game-runtime,up,wait20,up,wait20",
-        duration=8000, required_state="party=9,2,0 dir=2 champions=0")
+        duration=13000, required_state="party=9,2,0 dir=2 champions=0")
     digest = hashlib.sha256(entrance_text).hexdigest()
     if digest != EXPECTED_ENTRANCE_TEXT_SHA256:
         raise AssertionError(

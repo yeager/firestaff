@@ -7121,3 +7121,10 @@ its 30 consecutive intervals were 160–161 ms, and step 1 to 30 took
 4.641 s. This verifies the actual host scheduling with original media,
 without asserting that Hatari's variable per-step timing is reproduced.
 The diagnostic source, executable, and log stayed outside the repository.
+
+The normal SDL original-STX regression's first entrance-text capture needed
+13 s instead of 8 s after the longer F0438 animation. At 8 s the full-frame
+Hatari hash failed; at 13 s the unchanged tick-1 C015 hash passed. The full
+test then passed the settled message, Mirror Resurrect, F1 inventory, and
+Escape frame checks against their original Hatari captures. The timing
+adjustment changes only the test's capture deadline.
