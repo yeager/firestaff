@@ -3521,6 +3521,10 @@ and `wait1200` show a black game image after their runtime tick stops at
 check source VBlank timing before implementing `ENDGAME.C:F0444` C006/C005
 presentation. The existing startup C005 credits renderer may be reusable;
 do not infer full endgame parity from that startup path alone.
+The first normal SDL route attempt stopped at map 0 (9,13) west in both
+50-second and 75-second captures because later forward inputs were queued
+during movement cooldown. Build a live pose-feedback driver or another
+reliable traversal before judging the normal SDL death presentation.
 
 The first original-STX Hatari inventory frame after Mirror Resurrect and the
 native boot-probe frame differ in their Food and Water bar lengths. The

@@ -7336,3 +7336,10 @@ timer. ReDMCSB `GAMELOOP.C:329` calls `ENDGAME.C:F0444` on party death;
 `ENDGAME.C:652-680` expands C005 credits and fades to the credits palette
 for Atari ST. Hatari fast-forward wall time is not a matched native VBlank
 count. This is a diagnosed presentation gap, not a proven timing defect.
+
+A normal SDL-loop attempt with the same long scripted route was captured at
+50 and 75 seconds. Both runs ended at map 0 (9,13) west with two champions,
+before the stair. The debug log records later forward inputs queued during
+movement cooldown. These captures cannot answer what the normal SDL loop
+draws after party death; the route needs feedback from the live party pose
+instead of fixed scripted delays.
