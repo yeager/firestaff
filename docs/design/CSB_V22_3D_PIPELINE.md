@@ -90,10 +90,18 @@ views still build. A bounded scan of the authenticated Japanese F31 user-save
 dungeon also found two maps and no pit squares. The pit probe below replaces
 the authentic D1C door byte with source pit flags to test material delivery;
 it is not a recorded game pose.
-Front-facing stairs use the source up flag and orientation test to build four
-treads and risers. The number and dimensions of steps are a V2.2 modelling
-choice, not a reconstruction of F0114 bitmap pixels. Side-view stair
-geometry, landing continuity and the next-map connection remain open.
+Stairs use the source up flag and orientation test to build four treads and
+risers along the view axis for front stairs or the lateral axis for side
+stairs. The number, dimensions and lateral rise direction are V2.2 modelling
+choices, not a reconstruction of F0114 bitmap pixels. The English and
+Japanese F31 tests isolate the authentic map-0 (6,15) stair byte and check
+its side classification in a rotated source view. Landing continuity, the
+next-map connection and emulator appearance comparison remain open.
+The offscreen GPU diagnostic substitutes that authentic stair byte at its
+door-view cell and rotates view parity. English and Japanese source-media
+runs draw 82 quads and 492 vertices. The English capture was inspected; its
+source floor/wall images stretch over the new 3D surfaces. This verifies GPU
+delivery, not a live stair pose or visual parity.
 ReDMCSB `DUNGEON.C` F0172:2683-2692 treats closed teleporters as
 corridor and open visible teleporters as field squares. Open invisible
 teleporters retain corridor geometry. The V2.2 mesh adds a two-sided field

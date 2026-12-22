@@ -7600,3 +7600,17 @@ startup dungeon tests pass in both languages. Synthetic visible and hidden
 GPU poses draw 468 and 456 vertices and differ in 5,373 pixels in the English
 captures. The available F31 startup maps contain no teleporter square, so
 live animation, interaction and emulator appearance parity remain open.
+
+## V2.2 side-stair mesh admission
+
+ReDMCSB `DUNGEON.C` F0172:2693-2696 classifies stairs as front or side from
+their orientation and the party direction. The CSB 3D mesh now models side
+stairs with four lateral treads and risers, using the source up/down bit.
+Their slope direction and dimensions are V2.2 modelling choices. The local
+test checks both up/down side views and winding. English and Japanese F31
+tests use the authentic map-0 (6,15) stair byte in a rotated source view and
+pass the 44-quad isolated mesh check; existing entrance and closed-door
+views still pass. The English and Japanese offscreen GPU diagnostics draw
+82 quads and 492 vertices, and the English capture was inspected. This does
+not establish a live side-stair frame, landing continuity or emulator
+appearance parity; source bitmap projection remains distorted.

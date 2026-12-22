@@ -158,6 +158,8 @@ int main(void)
                                 fakewall_square = i;
                             }
                             if (snapshot.cells[i].square_type == 3) {
+                                CSB_V22_SceneSnapshot side = snapshot;
+                                int other;
                                 if (snapshot.cells[i].raw_square != 96 ||
                                     csb_v1_dungeon_f0155_get_stairs_exit_direction_pc34(
                                         &dungeon, level,
@@ -176,6 +178,30 @@ int main(void)
                                            &dungeon, level,
                                            snapshot.cells[i].map_x,
                                            snapshot.cells[i].map_y));
+                                /* Keep the authentic F31 stair byte and
+                                 * turn the source view parity to its side
+                                 * classification (DUNGEON.C F0172:2693).
+                                 * Other cells are neutral corridor fixtures. */
+                                side.party_direction = 0;
+                                for (other = 0; other < 19; ++other) {
+                                    if (other == i) continue;
+                                    side.cells[other].raw_square = 1 << 5;
+                                    side.cells[other].square_type = 1;
+                                    side.cells[other].door_state = -1;
+                                }
+                                if (!csb_v22_scene_mesh_build(&side, &mesh) ||
+                                    mesh.quad_count != 44 ||
+                                    mesh.quads[i * 2].source_square != i ||
+                                    mesh.quads[i * 2].surface !=
+                                        CSB_V22_MESH_STAIR_TREAD ||
+                                    mesh.quads[i * 2 + 1].surface !=
+                                        CSB_V22_MESH_STAIR_RISER ||
+                                    mesh.quads[i * 2 + 1].normal[0] != 1.0f) {
+                                    fputs("FAIL: authentic F31 side-stair mesh\n",
+                                          stderr);
+                                    csb_v1_dungeon_free(&dungeon);
+                                    return 1;
+                                }
                             }
                         }
                         printf("door view types: wall=%d corridor=%d pit=%d stairs=%d door=%d teleporter=%d fakewall=%d other=%d\n",

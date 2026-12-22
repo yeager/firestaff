@@ -3562,7 +3562,7 @@ mesh, but neither F31 startup dungeon nor the authenticated Japanese F31
 save corpus contains a pit square. The source-selected D1C visible and
 invisible pit bitmaps now decode and reach synthetic GPU probe poses. Obtain
 an authentic pit scene to compare their projection and interactions. Build
-side stair and landing continuity, moving/destroyed door,
+stair landing continuity, destroyed door,
 teleporter animation and interaction, fake-wall ornaments,
 object and
 creature meshes and

@@ -170,8 +170,18 @@ int main(void)
     check_winding(&mesh);
     before = mesh;
     snapshot.cells[14].raw_square &= ~8;
-    assert(!csb_v22_scene_mesh_build(&snapshot, &mesh));
-    assert(memcmp(&mesh, &before, sizeof(mesh)) == 0);
+    assert(csb_v22_scene_mesh_build(&snapshot, &mesh));
+    assert(mesh.quad_count == 44);
+    assert(mesh.quads[28].surface == CSB_V22_MESH_STAIR_TREAD);
+    assert(mesh.quads[29].surface == CSB_V22_MESH_STAIR_RISER);
+    assert(mesh.quads[28].vertices[0].x == -2.5f);
+    assert(mesh.quads[29].normal[0] == -1.0f);
+    check_winding(&mesh);
+    snapshot.cells[14].raw_square &= ~4;
+    assert(csb_v22_scene_mesh_build(&snapshot, &mesh));
+    assert(mesh.quads[29].normal[0] == 1.0f);
+    assert(mesh.quads[34].vertices[0].y == -1.0f);
+    check_winding(&mesh);
     puts("csb_v22_scene_mesh: quads, normals and admission passed");
     return 0;
 }
