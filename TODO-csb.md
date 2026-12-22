@@ -3250,3 +3250,10 @@ while decoding C002/C003/C004, installing the decoded assets, or drawing
 the F0797 micro viewport. The older binary's black capture alone does not
 identify which gate failed. A current original-STX draw probe should record
 the exact failure before changing the fallback or asserting parity.
+
+A GDB spot check of the older 2026-12-20 binary narrowed its black
+Entrance capture: `m11_csb_present_atari_st_entrance` returned zero after
+`m11_csb_present_atari_st_entrance_micro_viewport` called
+`m11_csb_present_atari_st_runtime_viewport`, which returned zero. C002–C004
+were decoded far enough to reach that call. The exact runtime viewport
+rejection in the current source still needs a current-build probe.
