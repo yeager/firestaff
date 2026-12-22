@@ -57,3 +57,18 @@ the older 89. Group 0 spawned later at tick 9806 with two creatures, HP
 24/22, and IAIDO died at tick 10516, party `(13,11,S)`, HP 62/0/26. The
 extra source-paid wait did not reproduce the old RNG path or solve map 2;
 its trial code was reverted.
+
+## Verified one-tick route decision
+
+A single ordinary idle tick at that same cleared Screamer food stop before
+eating moves the food receipt to tick 8654. Two independent original-media
+runs with the exact northwest flag profile passed the authentic map 2 second
+Gold endpoint at `(24,30,E)`, tick 12544, HP 62/71/40. The later generator
+receipt was group 0, one type-16 creature with HP 25 at tick 12456. The
+normal-resource route spends one native tick without changing resources,
+party state, RNG or dungeon state directly.
+
+The full northwest profile still exits 1 later at the map 2 Time Is Of The
+Essence SET7 window, tick 23446, pose `(15,3,E)`, HP 10/71/24: the native
+zero-delay timeline closes pit `(15,3)` before both ordinary backsteps finish.
+It has not reached map 8 on current main.
