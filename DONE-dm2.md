@@ -61,8 +61,13 @@ spend mana and RNG, clear runes, retain their handles in inventory and the
 session snapshot, and change the original DB8 record's class-2 value and
 bytes. The source `DM2_REMOVE_POSSESSION` / `DM2_EQUIP_ITEM_TO_HAND` sequence
 also runs before and after the record change. The retail flask weighs 1 and
-the resulting potion weighs 0; both fixture cases now recompute the hero's
-equipped load from the authenticated inventory and update it from 232 to 191.
+the source-encoded potion weighs 3; both fixture cases recompute the hero's
+equipped load from the authenticated inventory and update it from 232 to 194.
+SKProject `skevents.cpp:2393-2396` narrows the power byte and ORs it into
+the DB8 word after setting the item type. The original DOS record becomes
+`1e 0c` at bytes 2–3. A separate private candidate sets the record's high
+flag and verifies that the cast retains it as `1e 8c`. The old overwrite
+lost both the potion class and the flag.
 The private fixture clears the saved cursor item, and the original saved load
 does not equal the equipped-record sum. This is a source-weight-walk
 postcondition, not a 1-point saved-load delta.

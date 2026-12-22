@@ -14,7 +14,7 @@
  * masking record orientation. skevents.cpp:2371-2402 turns that same record
  * into a potion. The retail SKSAVE2.BAK record stays in a private candidate;
  * its possession orientation changes only in the second fixture case. */
-static int check_case(const char *archive, uint16_t handle)
+static int check_case(const char *archive, uint16_t handle, int flagged)
 {
     char save[1024];
     DM2_V1_BootStartupLaunch launch = {0};
@@ -47,6 +47,12 @@ static int check_case(const char *archive, uint16_t handle)
         candidate->party.hero[0].curHP <= 0 ||
         !dm2_v1_record_pool_address(&candidate->record_pools, 0x2000))
         goto done;
+    if (flagged) {
+        uint8_t *flask = dm2_v1_record_pool_address_mut(
+            &candidate->record_pools, 0x2000);
+        if (!flask) goto done;
+        flask[3] |= 0x80u;
+    }
     candidate->party.hero[0].item[0] = (int16_t)handle;
     candidate->party.hero[0].item[1] = -1;
     candidate->party.hero[0].curMP = 999;
@@ -90,10 +96,12 @@ static int check_case(const char *archive, uint16_t handle)
         ((const DM2_ChampionRecord *)snapshot.champion_data[0])
             ->inventory[0] != handle ||
         !dm2_v1_skproject_query_cls2_from_record(handle, pools, &cls2,
-            &cls2_receipt) || !cls2_receipt.valid || cls2 == 20u ||
+            &cls2_receipt) || !cls2_receipt.valid || cls2 != 12u ||
         !dm2_v1_query_source_item_weight(handle, pools, loader,
             &weight_after) || !weight_after.valid ||
-        weight_after.final_weight >= weight_before.final_weight ||
+        weight_before.final_weight != 1 || weight_after.final_weight != 3 ||
+        dm2_v1_record_pool_address(pools, (int16_t)handle)[3] !=
+            (uint8_t)(flagged ? 0x8cu : 0x0cu) ||
         memcmp(before_record,
             dm2_v1_record_pool_address(pools, (int16_t)handle),
             sizeof(before_record)) == 0) goto done;
@@ -113,8 +121,8 @@ static int check_case(const char *archive, uint16_t handle)
     ok = 1;
 done:
     if (!ok) fprintf(stderr,
-        "FAIL: DOS flask spell handle=%04x stage=%d cast=%d valid=%d success=%d applied=%d owner=%d failure=%d spell=%d itemweight=%d/%d heroweight=%d/%d\n",
-        handle, stage, cast_result, cast.valid, cast.cast.cast_success,
+        "FAIL: DOS flask spell handle=%04x flagged=%d stage=%d cast=%d valid=%d success=%d applied=%d owner=%d failure=%d spell=%d itemweight=%d/%d heroweight=%d/%d\n",
+        handle, flagged, stage, cast_result, cast.valid, cast.cast.cast_success,
         cast.applied, cast.source_owner_available,
         cast.cast.failure.failure_class, cast.cast.spell_index,
         weight_before.final_weight, weight_after.final_weight,
@@ -127,8 +135,9 @@ int main(void)
 {
     const char *archive = getenv("FIRESTAFF_DM2_DOS_ARCHIVE");
     if (!archive || !archive[0]) return 77;
-    if (!check_case(archive, 0x2000u) ||
-        !check_case(archive, 0xa000u)) return 1;
-    puts("PASS: original DOS flask accepts plain and oriented handles for potion spell");
+    if (!check_case(archive, 0x2000u, 0) ||
+        !check_case(archive, 0xa000u, 0) ||
+        !check_case(archive, 0x2000u, 1)) return 1;
+    puts("PASS: original DOS flask accepts plain, oriented, and flagged candidates");
     return 0;
 }

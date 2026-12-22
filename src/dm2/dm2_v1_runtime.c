@@ -6319,18 +6319,21 @@ static int dm2_runtime_spell_make_potion(
     /* DM2_RAND() is consumed once; source uses CUTX16(RAND()) & 15. */
     random_low = (uint16_t)dm2_v1_drops_rand24(&rt->session_rng);
     potion_power = cast->cast_power * 40 + (random_low & 0x0fu);
-    power_word = (uint16_t)potion_power;
+    power_word = (uint8_t)potion_power;
     if (!dm2_v1_record_pool_set_itemtype(&rt->record_pools, item,
                                         (uint8_t)(spell_value & 0x3f))) {
         *hero = hero_before;
         return 0;
     }
-    if (rt->record_pools.words_big_endian) {
-        record[2] = (uint8_t)(power_word >> 8);
-        record[3] = (uint8_t)power_word;
-    } else {
-        record[2] = (uint8_t)power_word;
-        record[3] = (uint8_t)(power_word >> 8);
+    /* SKWINSPX/v5/skevents.cpp:2393-2396 narrows power to RG1Blo,
+     * writes its high byte at +2, then ORs the native word. The OR keeps
+     * DB8's high flag rather than replacing the entire data word. */
+    record[2] = (uint8_t)(power_word >> 8);
+    if (rt->record_pools.words_big_endian)
+        record[3] |= (uint8_t)power_word;
+    else {
+        record[2] |= (uint8_t)power_word;
+        record[3] |= (uint8_t)(power_word >> 8);
     }
     hero->item[hand] = item;
     if (!dm2_v1_process_source_item_bonus_for_timer(
