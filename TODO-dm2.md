@@ -124,9 +124,13 @@ playback remains unverified.
 A temporary live probe of that map-20 failed lift reached GEN2, but the
 source `c_sfx.cpp:156-163` audible-map gate rejected its one-tick request
 (`rejected_map_gate=1`); the next tick dispatched no type-`0x15` sound timer.
-That probe preceded the party-transition sound-map fix below. The failed-lift
-fixture still needs a fresh queue/timer probe and actual sample playback
-verification; the earlier rejection cannot establish post-fix behavior.
+That probe preceded the party-transition sound-map fix below. A fresh
+temporary probe now reaches sound lookup with current and audible map 20,
+then returns `rejected_query_miss=1` for the retail New Game hero type 14.
+The 15 mounted sound entries cover hero types 0–13 and 15, with no type 14
+entry. No delayed sound timer is admitted by this fixture. Check the original
+executable's binding and intended fallback before calling the silence parity;
+actual sample playback remains unverified.
 Fixed-delay wall interaction and thrown-item sound requests now use the same
 wrapper ordering. The three ornate animator calls now pass source class
 ordering (`category, 0x88, 0xfe, decoration`). The authentic map-22
