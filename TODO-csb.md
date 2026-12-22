@@ -3209,10 +3209,19 @@ captures. C696 source-zone boundary checks pass for both languages.
 ## CSB Amiga message boundary capture
 
 Compare a bottom-row boundary space followed by LF with a matched Amiga
-capture to verify visible scroll timing. The A33 font check covers direct
-The A33 original-font regression now also covers bottom-row staging, while
-the matched emulator raster and VBlank cadence remain open.
-drawing from row zero.
+capture to verify visible scroll timing. The A33 original-font regression
+covers direct drawing from row zero and bottom-row staging. A matched
+emulator raster and VBlank cadence remain open.
+
+## Historical Atari Entrance investigation
+
+The following captures and older-binary diagnostics led to the current
+Atari Entrance renderer. The original-STX regression now matches the
+closed frame, opening steps 1/13/31, first live dungeon frame, first
+forward move, Champion Mirror D3/D2/D1 views and the nearby turn and
+movement frames at all 64,000 RGB pixels. The older black-frame findings
+below are historical and are not current failures. Intermediate scanline
+transitions, fade cadence, later dungeon areas and interactions remain open.
 
 A local Hatari 2.6.1 STE run on 2026-12-22 booted the original CSB v2.1
 English STX with the local TOS 2.06 image and captured the Entrance menu.
