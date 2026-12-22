@@ -104,3 +104,18 @@ the required original Apple is unavailable. The same Apple was already
 source-consumed by the Time route at tick 23329, before this REST. Therefore
 the rest solves the observed map 2 guard and pit timing but does not restore
 the later Apple resource chain.
+
+## Original spare ration and map 3 Apple
+
+A read-only floor census at the actual late map 1 return found seven original
+Screamer Slices at `(8,26)`, each 550 nutrition and each with one owner. A
+public-input trial walks to that square, picks up uniquely owned Thing6817,
+stores it through the ordinary inventory UI, and returns to the proven
+`(14,28)` feeding square. The normal-resource meal chooses that Slice for
+WUUF rather than the uniquely carried original Apple28ea. The Slice gives
+WUUF 550 nutrition at tick 22811; the Apple remains carried with exactly one
+owner at tick 23254. The full original-media route passes the Time puzzle,
+fourth Gold and map 3 arrival, including the Apple availability requirement.
+It then stops at the live map 3 Rockpile frontier, tick 24439, pose
+`(28,30,W)`, HP 0/71/30. The Apple resource gap is resolved; the combat
+continuation is not yet a full map 3 pass.
