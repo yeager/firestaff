@@ -3381,6 +3381,5 @@ The boot-probe `key:return` token now moves this form to the title field
 and matches the C027 on-screen control and Hatari outside pointer positions.
 The live SDL rename route is source-backed; compare it with a physical
 keyboard event in a visible session before claiming full keyboard parity.
-Capture a stable original Atari title-field frame after a second Return;
-the native form now stays open by ReDMCSB F0281 and matches the prior
-Hatari title image, but the latest emulator run did not reach C027.
+The title-field Return no-op now has a matching original Hatari capture.
+Continue with longer edits, pointer alignment and physical keyboard input.

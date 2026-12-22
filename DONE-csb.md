@@ -6657,6 +6657,8 @@ closed the form. It now sends carriage return through the same F0281 field
 rule in both name and title. The focused gate test passes 90 checks; with
 original STX media the native title frame stays identical after Return and
 continues to match the previously captured Hatari title frame outside the
-pointer mask. The previous native build fails this frame check. The new
-Hatari attempt did not reach C027, so an independent post-Return emulator
-capture remains open.
+pointer mask. The previous native build fails this frame check. A later
+Hatari run reached C027 and captured the title `T` frame immediately before
+and after a second Return. Both full 320x200 RGB frames were identical,
+SHA-256 `59009a28b3ce5057470a370d4ce3620a1ac6ace2b4ecba3e7b9fd314173f6a51`.
+The native post-Return frame matches both outside the synthetic pointer mask.

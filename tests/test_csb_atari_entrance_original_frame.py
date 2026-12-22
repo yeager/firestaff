@@ -358,7 +358,8 @@ def main() -> int:
             f"Atari keyed rename title RGB hash outside pointers {digest} != Hatari "
             f"{EXPECTED_RENAME_TITLE_T_MASKED_SHA256}")
     # REVIVE.C F0281:535-545 ignores Return while editing the title.
-    # The original-media frame must remain the same after a second press.
+    # Stable Hatari frames before and after that press matched all 64,000
+    # pixels, so the original-media frame must remain unchanged here.
     title_return = capture_rgb(executable, media, scratch, 0,
                                front_mirror + ",click:336:240,wait20,click:570:345,wait100,click:321:348,wait20,key:return,wait20,click:570:390,wait20,key:return,wait20",
                                "inactive")
