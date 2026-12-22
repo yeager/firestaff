@@ -127,7 +127,8 @@ static int dm1nw_first_fireball(M11_GameViewState *s, unsigned char *fb,
         }
     }
     if (getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_NW_THROW_ONLY") ||
-        getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_NW_CROSS_ONLY")) {
+        getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_NW_CROSS_ONLY") ||
+        getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_NW_WEST_ONLY")) {
         unsigned short thrown = THING_NONE;
         int tx = -1, ty = -1;
         int groupMap = locate_group(s, 75, &tx, &ty, NULL);
@@ -166,7 +167,8 @@ static int dm1nw_first_fireball(M11_GameViewState *s, unsigned char *fb,
                 dm1cavern_owners(s, 0x145du), dm1cavern_owners(s, 0x2405u),
                 dm1cavern_owners(s, 0x2848u));
     }
-    if (getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_NW_CROSS_ONLY")) {
+    if (getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_NW_CROSS_ONLY") ||
+        getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_NW_WEST_ONLY")) {
         static const int moveCodes[6] = {MOVE_FORWARD, MOVE_RIGHT, MOVE_BACKWARD,
             MOVE_LEFT, MOVE_TURN_RIGHT, MOVE_TURN_LEFT};
         static const M12_MenuInput moveInputs[6] = {M12_MENU_INPUT_UP,
@@ -268,6 +270,22 @@ static int dm1nw_first_fireball(M11_GameViewState *s, unsigned char *fb,
             s->world.party.champions[2].hp.current,
             dm1cavern_owners(s, 0x145du), dm1cavern_owners(s, 0x2405u),
             dm1cavern_owners(s, 0x2848u));
+    }
+    if (getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_NW_WEST_ONLY")) {
+        int gx=-1,gy=-1,gm=locate_group(s,75,&gx,&gy,NULL);
+        fprintf(stderr,"NW west before T%u pose%d,%d guard%d:%d,%d HP%u/%u/%u\n",s->world.gameTick,s->world.party.mapX,s->world.party.mapY,gm,gx,gy,s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current);
+        if (s->world.party.champions[0].hp.current>10 && pose(s,8,8,0,3)) {
+            (void)M11_GameView_HandleInput(s,M12_MENU_INPUT_UP);
+            for(int i=0;i<5 && s->world.party.champions[0].hp.current>10 && s->world.party.mapX==8;i++)(void)M11_GameView_AdvanceIdleTick(s);
+        }
+        gm=locate_group(s,75,&gx,&gy,NULL);
+        if (pose(s,8,7,0,3) && s->world.party.champions[0].hp.current>10 &&
+            (gm!=8 || abs(6-gx)+abs(0-gy)>=2)) {
+            (void)M11_GameView_HandleInput(s,M12_MENU_INPUT_UP);
+            for(int i=0;i<5 && s->world.party.champions[0].hp.current>10 && s->world.party.mapX==7;i++)(void)M11_GameView_AdvanceIdleTick(s);
+        }
+        gm=locate_group(s,75,&gx,&gy,NULL);
+        fprintf(stderr,"NW west after T%u pose%d,%d guard%d:%d,%d HP%u/%u/%u\n",s->world.gameTick,s->world.party.mapX,s->world.party.mapY,gm,gx,gy,s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current);
     }
     return 1;
 }

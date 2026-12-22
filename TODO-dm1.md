@@ -7831,6 +7831,7 @@ movement during cooldown and reached `(9,0)` at T34810 with CHANI HP14,
 then `(10,0)` at T34813 with HP13. Group75 remained `(7,1)` throughout.
 A native hit at T34816 dropped CHANI to HP5, and the HP guard stopped
 the trial; no further sensor approach was attempted.
+A separate bounded direct route crosses west from `(8,0,W)` using two public forward inputs and reaches `(6,0,W)` at T34813 with HP13/19/13. The northwest sensor continuation beyond `(6,0)` remains unverified.
 
 A read-only original-media survey at that field exit finds the corridor
 waypoints `(10,2)`, `(10,1)` and `(10,0)` live-reachable, while `(9,0)`
