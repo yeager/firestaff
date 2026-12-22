@@ -6371,3 +6371,16 @@ to `uint32_t` for the generated memory checksum, because the reference
 checksum is 32-bit on this host. The unmodified tool reported spurious
 memory differences. No game media or tool copy was committed. This proves
 only isolated instruction lifting, not CSB runtime or visual parity.
+
+## CSB Atari Entrance C004 original-frame strips
+
+A focused current-source decoder check read C002, C003 and C004 directly
+from the original STX's GRAPHICS.DAT. Their decoded dimensions were
+128x161, 128x161 and 320x200. Mapping C004 through the source Atari
+Entrance RGB3 palette matched the stable Hatari game image at every pixel
+of rows 0–29 and 191–199, a total of 12,480 RGB pixels. The Hatari strip
+RGB SHA-256 is `c68c4ae8aefd9af9574258228ce2bcd5ae0505983520b21684a13dd8dceb7739`.
+The focused decoder was compiled locally with only its required source
+modules, and all media and generated pixels stayed in transient memory.
+This verifies those uncovered background rows, not the doors, viewport,
+menu labels, fade timing or full native presented frame.

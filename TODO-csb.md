@@ -3265,3 +3265,8 @@ Its first two `m11_csb_install_runtime_source_graphic` calls also succeeded,
 and the ceiling asset slot had the expected 224x29 dimensions. The failure
 is later in that viewport draw. These observations are diagnostic for the
 older binary only and need reproduction with the current source.
+
+The C004 background is now pixel-matched to Hatari on 12,480 uncovered
+Entrance pixels. C002/C003 door composites, the F0797 viewport, text,
+credits and fade phases still need same-phase comparisons. A current
+Firestaff presented frame is required to close full visual parity.
