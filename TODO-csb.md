@@ -2711,9 +2711,9 @@ remain open.
   boot tests pass.
   Paired stock-game D3/D2/D1 Champion Mirror side-view screenshots, the
   next left sidestep, a left-side near mirror after turning and the next
-  forward step now match
-  Hatari after selecting ST20/ST21's M615 base at C121 and using F0107's
-  native D1 side bitmaps. Other wall ornaments,
+  forward step and the next front-wall mirror pose now match Hatari after
+  selecting ST20/ST21's M615 base at C121 and using F0107's native D1
+  bitmaps without a derived palette. Other wall ornaments,
   wall sets, interactions and complete CSB ornament parity remain open.
 
 ## CSB Amiga D1C Champion Mirror (2026-12-09)

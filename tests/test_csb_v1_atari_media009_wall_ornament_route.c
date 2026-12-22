@@ -70,7 +70,7 @@ int main(void)
         if (r.source_view != expected[i][0] ||
             r.bitmap_increment != expected[i][1] ||
             r.flip_horizontal != expected[i][2] ||
-            r.presentation != (i == 10 || i == 11)) return 1;
+            r.presentation != (i >= 10)) return 1;
     }
     for (unsigned i=0; i<16; ++i) {
         if (csb_v1_atari_media009_wall_updates_click_zone(i, 0) != (i == 12) ||

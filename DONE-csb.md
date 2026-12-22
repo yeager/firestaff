@@ -6263,6 +6263,19 @@ The next forward input is blocked by the wall and its unchanged frame
 also matched in a read-only comparison. These captures cover this short
 route, not later dungeon movement or all wall sets.
 
+At the next forward square and a right turn, Hatari's original-STX
+Champion Mirror is centered on the front wall. ReDMCSB `DUNVIEW.C`
+F0107:3608,3722-3724,3755-3756,3906-3919 loads the native D1C front
+bitmap and blits it without G0199 palette changes before the separate
+C026 portrait. The previous native route shrank that bitmap through the
+D2 palette, darkening 419 border pixels and 42 highlights. The source
+route now uses the native bitmap for all D1 views. Its focused route test
+and original-media regression pass; the full front frame matches Hatari
+at 64,000/64,000 RGB pixels, SHA-256
+`648cd1136e4a8d2b3c79f595db0926531c812b384a01f9241b5c74c8ff46bd8a`.
+This verifies the visible D1C ornament and portrait at this pose; a
+front-wall click and other ornaments remain open.
+
 ## Atari footprint coordinate set (2026-12-21)
 
 The Atari footprint projection now uses G0206 set 1, as selected by STARTUP2.C. ST21 original graphic dimensions support the mapping. A focused regression covers all nine views and mirroring.

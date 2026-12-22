@@ -57,15 +57,16 @@ static inline unsigned csb_v1_atari_f0107_inscription_height(
     return requested < zone_height ? requested : zone_height;
 }
 
-/* DUNVIEW.C F0107 MEDIA009: D1 side views use the native side bitmap;
- * D1R_LEFT flips it with F0099. Farther views derive scaled bitmaps. */
+/* ReDMCSB DUNVIEW.C F0107:3608,3722-3724,3755-3766,3906-3907:
+ * MEDIA009 D1 views use native bitmaps; D1R_LEFT flips its side bitmap
+ * with F0099. Farther views derive scaled bitmaps with G0198/G0199. */
 static inline CSB_V1_AtariWallOrnamentRoute
 csb_v1_atari_media009_wall_ornament_route(unsigned view, int inscription)
 {
     static const CSB_V1_AtariWallOrnamentRoute routes[13] = {
         {10,0,0,0},{11,0,1,0},{12,1,0,0},{12,1,0,0},{12,1,0,0},
         {10,0,0,0},{11,0,1,0},{12,1,0,0},{12,1,0,0},{12,1,0,0},
-        {10,0,0,1},{11,0,1,1},{12,1,0,0}
+        {10,0,0,1},{11,0,1,1},{12,1,0,1}
     };
     CSB_V1_AtariWallOrnamentRoute empty = {0,0,0,0};
     if (inscription && view >= 10 && view <= 12) {

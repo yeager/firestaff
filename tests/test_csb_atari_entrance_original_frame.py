@@ -24,6 +24,7 @@ EXPECTED_MIRROR_D1_SHA256 = "c2177960d5325f0e1de164d7cd3849bcae6f9baefe1a9d3bdfe
 EXPECTED_MIRROR_D1_STRAFE_LEFT_SHA256 = "0c36ef0a26e1ba9c1f94c441a24f3ecb19baeb76b5248f8bf15a5d587b63cd3b"
 EXPECTED_MIRROR_D1_LEFT_TURN_SHA256 = "27436915acd0f019bdb57afb789aaea425c9f49a31ec8230cd62b5888eab7051"
 EXPECTED_MIRROR_LEFT_FORWARD_SHA256 = "9bd9793eb3ce1d66d13f1ed57a2f040c8714591f4339f4b5cfd1fa6db264fe89"
+EXPECTED_MIRROR_FRONT_SHA256 = "648cd1136e4a8d2b3c79f595db0926531c812b384a01f9241b5c74c8ff46bd8a"
 
 
 def capture_rgb(executable: Path, media: Path, scratch: Path,
@@ -170,7 +171,16 @@ def main() -> int:
         raise AssertionError(
             f"Atari post-mirror forward RGB hash {digest} != Hatari "
             f"{EXPECTED_MIRROR_LEFT_FORWARD_SHA256}")
-    print("Atari Entrance, first move and Mirror turn, sidestep and forward match Hatari")
+    # F0107 draws the next square's front mirror from its native bitmap.
+    front_mirror = "wait180,click:753:153,wait52" + ",up,wait20" * 9 + \
+        ",turn-right,wait20"
+    digest = hashlib.sha256(capture_rgb(
+        executable, media, scratch, 0, front_mirror, "inactive")).hexdigest()
+    if digest != EXPECTED_MIRROR_FRONT_SHA256:
+        raise AssertionError(
+            f"Atari Champion Mirror front RGB hash {digest} != Hatari "
+            f"{EXPECTED_MIRROR_FRONT_SHA256}")
+    print("Atari Entrance, first move and Champion Mirror side/front route match Hatari")
     return 0
 
 
