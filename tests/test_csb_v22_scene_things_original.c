@@ -1,6 +1,7 @@
 #include "csb_v1_dungeon_loader_pc34_compat.h"
 #include "csb_v22_scene_snapshot.h"
 #include "csb_v22_scene_things_pc34.h"
+#include "csb_v22_mummy_aspect_pc34.h"
 
 #include <stdint.h>
 #include <stdio.h>
@@ -27,6 +28,8 @@ static int check_edition(const char *path)
     CSB_V22_SceneThings things, before;
     CSB_V22_SceneThings resolved;
     CSB_V1_RuntimeProfile *runtime = NULL;
+    CSB_V22_F31_MummyAspect aspect;
+    int mirror;
     uint8_t *record;
     uint8_t saved_next[2];
     int ok = 0;
@@ -70,6 +73,26 @@ static int check_edition(const char *path)
         resolved.items[0].active_directions != 0x0123u ||
         resolved.items[0].active_aspects[0] != 0x40u)
         goto cleanup;
+    if (!csb_v22_mummy_aspect_for_group_pc34(
+            &resolved.items[0], 2, 0, &aspect, &mirror) ||
+        aspect != CSB_V22_F31_MUMMY_SIDE || mirror ||
+        !csb_v22_mummy_aspect_for_group_pc34(
+            &resolved.items[0], 2, 1, &aspect, &mirror) ||
+        aspect != CSB_V22_F31_MUMMY_FRONT || mirror ||
+        !csb_v22_mummy_aspect_for_group_pc34(
+            &resolved.items[0], 2, 2, &aspect, &mirror) ||
+        aspect != CSB_V22_F31_MUMMY_BACK || mirror ||
+        !csb_v22_mummy_aspect_for_group_pc34(
+            &resolved.items[0], 1, 1, &aspect, &mirror) ||
+        aspect != CSB_V22_F31_MUMMY_SIDE || !mirror)
+        goto cleanup;
+    resolved.items[0].active_aspects[1] = 0x80u;
+    if (!csb_v22_mummy_aspect_for_group_pc34(
+            &resolved.items[0], 2, 1, &aspect, &mirror) ||
+        aspect != CSB_V22_F31_MUMMY_ATTACK || mirror ||
+        csb_v22_mummy_aspect_for_group_pc34(
+            &things.items[0], 2, 1, &aspect, &mirror))
+        goto cleanup;
     record = (uint8_t *)csb_v1_dungeon_get_thing_record(
         &dungeon, 0x1003u, NULL, NULL, NULL);
     if (!record) goto cleanup;
@@ -101,6 +124,6 @@ int main(int argc, char **argv)
         fputs("FAIL: CSB V2.2 original source Thing collector\n", stderr);
         return 1;
     }
-    puts("CSB V2.2 original Things: entrance=0 mummy-candidate=1 active-owner=required cycle=reject (English/Japanese)");
+    puts("CSB V2.2 original Things: entrance=0 mummy-candidate=1 active-owner=required aspects=front/side/back/attack cycle=reject (English/Japanese)");
     return 0;
 }

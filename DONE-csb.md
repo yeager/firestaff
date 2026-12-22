@@ -7806,3 +7806,12 @@ and back 36x80 materials. The attack image differs by edition: English 53x83
 with 2,072 opaque pixels, Japanese 54x82 with 2,076 opaque pixels. Both
 variants are admitted by their own decoded dimensions. This verifies source
 art identity and the edition split, not actor animation or GPU rendering.
+
+## V2.2 source mummy aspect selection
+
+The CSB-only selector now maps a resolved active mummy group to the original
+front, side, back or attack image using ReDMCSB `DUNGEON.C` G0243 GraphicInfo
+0x11B8, `DEFS.H` M050 direction packing and F0115 aspect selection. English
+and Japanese original mummy records paired with synthetic active Directions
+and Aspects pass front/side/back/attack, mirror and missing-owner tests. This
+proves source rule translation, not a live attack frame or rendered 3D actor.

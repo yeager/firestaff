@@ -3632,3 +3632,6 @@ admitting actor placement or direction-specific images.
 The mummy's four original aspect images are decoded, including the differing
 English/Japanese attack dimensions. Select aspects from live group direction
 and animation state before projecting the image onto reviewed 3D geometry.
+The source-backed mummy aspect selector is tested with a synthetic active
+group. Verify it against a real moving/attacking mummy and wire the chosen
+edition-specific image into the 3D actor draw path.

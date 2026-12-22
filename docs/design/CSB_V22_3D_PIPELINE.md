@@ -290,6 +290,14 @@ pixels, Japanese 54x82 with 2,076 opaque pixels. The builder keeps each
 edition's decoded dimensions instead of assuming a shared art rectangle.
 Aspect selection from live active-group Directions/Aspects and 3D delivery
 remain open.
+`csb_v22_mummy_aspect_for_group_pc34` now selects the front, side, back or
+attack source image from a resolved active group. It uses ReDMCSB
+`DUNGEON.C` G0243 mummy GraphicInfo 0x11B8, `DEFS.H` M050's packed two-bit
+directions and the existing F0115 aspect rule. A focused original-media
+test pairs the authentic mummy group with synthetic active Directions and
+Aspects, checking front/side/back/attack selection, side mirroring and
+rejection without an active owner. The image selection rule is source-backed;
+actual movement/attack frames and GPU creature placement remain unverified.
 The original-media viewport probe can also run `--bench`, which warms twenty
 frames and times 120 steady closed-door frames including source-scene build,
 GL draw and synchronous 640x400 RGBA readback. On the local Mesa radeonsi

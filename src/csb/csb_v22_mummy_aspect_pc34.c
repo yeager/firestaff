@@ -1,0 +1,29 @@
+#include "csb_v22_mummy_aspect_pc34.h"
+
+#include "csb_v1_fmtowns_f0115_aspect.h"
+
+int csb_v22_mummy_aspect_for_group_pc34(
+    const CSB_V22_SceneThing *group, int party_direction,
+    int creature_index, CSB_V22_F31_MummyAspect *out_aspect,
+    int *out_mirror)
+{
+    CSB_V1_FmtownsF0115AspectPlan plan;
+    int creature_direction;
+    if (!group || !out_aspect || !out_mirror || group->type != 4 ||
+        group->creature_type != 10 || !group->active_group_resolved ||
+        group->creature_count < 1 || group->creature_count > 4 ||
+        creature_index < 0 || creature_index >= group->creature_count ||
+        party_direction < 0 || party_direction > 3) return 0;
+    /* ReDMCSB DEFS.H M050:1369 packs four directions in two-bit fields.
+     * DUNGEON.C G0243 MEDIA720:693 gives mummy GraphicInfo 0x11B8;
+     * DUNVIEW.C F0115:5319-5394 chooses side/back/attack/flip. */
+    creature_direction =
+        (group->active_directions >> (creature_index * 2)) & 3;
+    plan = csb_v1_fmtowns_f0115_aspect_plan(
+        0x11B8, party_direction, creature_direction,
+        group->active_aspects[creature_index]);
+    if (plan.bitmap_offset < 0 || plan.bitmap_offset > 3) return 0;
+    *out_aspect = (CSB_V22_F31_MummyAspect)plan.bitmap_offset;
+    *out_mirror = plan.mirror != 0;
+    return 1;
+}
