@@ -6924,3 +6924,13 @@ Entrance and runtime handoffs, replays a keydown plus text-input event, and
 matches Hatari's full C027 typed-A frame. It verifies the event route in
 the running frontend; a hardware keyboard and display-focus trial remains
 open.
+
+## Atari live Escape frame after Mirror Resurrect
+
+The normal SDL title, Entrance, Mirror Resurrect and C147 Escape route now
+has a Hatari frame regression. ReDMCSB MOVESENS.C F0276 prints the
+entrance DB2 on the first step; TEXT.C F0044 expires it. After matching
+the settled message state, the complete frozen frame matches the original
+STX Hatari capture at all 64,000 RGB pixels. The focused original-media
+live test also checks the first Resurrect frame and F1 inventory. This
+does not establish intermediate C015 timing parity.

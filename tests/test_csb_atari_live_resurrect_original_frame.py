@@ -14,6 +14,7 @@ from test_csb_atari_entrance_original_frame import masked_regions_sha256
 
 EXPECTED_RESURRECT_SHA256 = "e4d7a453bcf8c8ba2861cb3ba79199e1f2a4ca7322c07be50bf0d5acdda930a4"
 EXPECTED_INVENTORY_MASKED_SHA256 = "b4ca2604edee2bba054b591210517edb32001f64a80cd601b490b26d9ad598cb"
+EXPECTED_FROZEN_SHA256 = "3d7d8d66b24e5e02789d245b968749d40b44bfec21ca75564e2b8171da2b7494"
 
 
 def capture_live(executable: Path, media: Path, scratch: Path, script: str) -> bytes:
@@ -78,7 +79,17 @@ def main() -> int:
         raise AssertionError(
             f"live inventory outside bar tips {digest} != Hatari "
             f"{EXPECTED_INVENTORY_MASKED_SHA256}")
-    print("Atari live Mirror Resurrect and F1 inventory frames match Hatari")
+    # MOVESENS.C F0276 prints the entrance DB2 on the first party step,
+    # and TEXT.C F0044 expires it after 70 game ticks. Hatari fast-forward
+    # had already expired that message before its Escape capture. Allow the
+    # live loop to reach the same settled state before comparing C147.
+    frozen = capture_live(executable, media, scratch,
+                          script + ",wait900,key:escape,wait20")
+    digest = hashlib.sha256(frozen).hexdigest()
+    if digest != EXPECTED_FROZEN_SHA256:
+        raise AssertionError(
+            f"live frozen RGB hash {digest} != Hatari {EXPECTED_FROZEN_SHA256}")
+    print("Atari live Mirror Resurrect, F1 inventory, and Escape frames match Hatari")
     return 0
 
 
