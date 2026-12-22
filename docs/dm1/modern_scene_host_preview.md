@@ -1,0 +1,23 @@
+# Optional DM1 Modern geometric viewport
+
+`FIRESTAFF_DM1_MODERN_3D=1` enables the geometric scene in DM1 Modern
+presentation (`V2.1` or `V2.2`) when the live source viewport contains only
+supported bare wall/corridor geometry. The source framebuffer continues to
+own game input and HUD. The preview renders the 224×136 viewport at 2× and
+composites it into a 640×400 presentation frame. Original presentation and
+all other games retain their existing render paths.
+
+The host reads the current dungeon map and party pose. It declines the
+geometric view when a visible nearby tile is a door, pit, stair, teleporter,
+fake wall, or contains a visible source thing. Invisible sensors alone do not
+force a fallback. This keeps incomplete object coverage from displaying an
+empty walkable corridor over a source-owned obstacle. Texture and material
+bindings are provisional; this is a geometric preview, not finished art.
+
+An original-PC34-media native launch with the opt-in flag and ordinary right
+turn rendered a geometric wall viewport while preserving the original HUD
+and controls. The same turn with the flag disabled retained the classic
+viewport. A 58-frame local offscreen timing sample of the full geometric
+render, composition, texture upload and present measured 12.10 ms median and
+16.33 ms maximum at 640×400. These values depend on the local host and do
+not include full scene objects or final texture assets.

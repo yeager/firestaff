@@ -2081,7 +2081,7 @@ static void m11_composite_nexus_stat_bars(const M11_GameViewState *view,
  * input, objects, and every HUD pixel; unsupported states use the normal path. */
 static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                                         const unsigned char* indexed) {
-    enum { S = 2, W = 224 * S, H = 136 * S, X = 48 * S, Y = 33 * S,
+    enum { S = 2, W = 224 * S, H = 136 * S, X = 0, Y = 33 * S,
            OUT_W = M11_FB_WIDTH * S, OUT_H = M11_FB_HEIGHT * S };
     static float hdr[W * H * 3], depth[W * H], normals[W * H * 3];
     static float velocity[W * H * 2], scratch[W * H * 3];
