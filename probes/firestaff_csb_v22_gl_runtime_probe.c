@@ -1,0 +1,230 @@
+/* Focused original-media smoke test for the reusable CSB V2.2 GL renderer.
+ * This is a separate GPU viewport, not an M11 gameplay integration. */
+#include <SDL3/SDL.h>
+
+#include "csb_v1_boot.h"
+#include "csb_v1_dungeon_loader_pc34_compat.h"
+#include "csb_v22_draw_packet.h"
+#include "csb_v22_fmtowns_material.h"
+#include "csb_v22_gl_renderer.h"
+#include "csb_v22_live_material_f31.h"
+#include "csb_v22_live_scene_pc34.h"
+#include "csb_v22_source_environment.h"
+
+#include <math.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+enum { WIDTH = 640, HEIGHT = 400 };
+
+/* A loose original DAT never enters the loader's virtual-archive branch. */
+int asset_read_virtual_path_alloc(const char *path, uint8_t **bytes,
+                                  size_t *size)
+{
+    (void)path; (void)bytes; (void)size;
+    return 0;
+}
+
+static uint8_t *read_bounded(const char *path, size_t *size)
+{
+    FILE *file;
+    long length;
+    uint8_t *bytes;
+    if (!path || !size || !(file = fopen(path, "rb"))) return NULL;
+    if (fseek(file, 0, SEEK_END) != 0 ||
+        (length = ftell(file)) <= 0 || length > 16 * 1024 * 1024 ||
+        fseek(file, 0, SEEK_SET) != 0 ||
+        !(bytes = (uint8_t *)malloc((size_t)length))) {
+        fclose(file);
+        return NULL;
+    }
+    if (fread(bytes, 1, (size_t)length, file) != (size_t)length) {
+        free(bytes); fclose(file); return NULL;
+    }
+    fclose(file);
+    *size = (size_t)length;
+    return bytes;
+}
+
+static int build_packet(const CSB_V1_RuntimeProfile *runtime,
+                        const CSB_V22_LiveMaterialF31 *material,
+                        CSB_V22_DrawPacket *packet, int *quads)
+{
+    CSB_V22_SceneSnapshot snapshot;
+    CSB_V22_SceneMesh mesh;
+    if (!csb_v22_live_scene_build_pc34(runtime, &snapshot, &mesh) ||
+        !csb_v22_draw_packet_build(&mesh, material->rects, packet)) return 0;
+    *quads = mesh.quad_count;
+    return 1;
+}
+
+static int write_capture(const char *path, const uint8_t *rgba)
+{
+    FILE *file;
+    int y, x;
+    if (!path) return 1;
+    file = fopen(path, "wb");
+    if (!file) return 0;
+    fprintf(file, "P6\n%d %d\n255\n", WIDTH, HEIGHT);
+    for (y = 0; y < HEIGHT; ++y) {
+        for (x = 0; x < WIDTH; ++x) {
+            if (fwrite(rgba + ((size_t)y * WIDTH + x) * 4u,
+                       1, 3u, file) != 3u) {
+                fclose(file);
+                return 0;
+            }
+        }
+    }
+    return fclose(file) == 0;
+}
+
+int main(int argc, char **argv)
+{
+    CSB_V1_DungeonData dungeon;
+    CSB_V1_RuntimeProfile *runtime = NULL;
+    CSB_V1_BootProfile *profile = NULL;
+    CSB_V22_LiveMaterialF31 *material = NULL;
+    CSB_V22_LiveMaterialF31 *recolored = NULL;
+    CSB_V22_GLRenderer renderer = {0};
+    CSB_V22_DrawPacket packet;
+    SDL_Window *window = NULL;
+    SDL_GLContext context = NULL;
+    uint8_t *graphics = NULL, *executable = NULL;
+    uint8_t *first = NULL, *second = NULL;
+    uint8_t palette[256][3];
+    float environment[CSB_V22_ENV_FLOATS];
+    float recolored_environment[CSB_V22_ENV_FLOATS];
+    float view_projection[16] = {0};
+    size_t graphics_size = 0, executable_size = 0;
+    size_t pixels, i, changed = 0, transitions = 0, palette_changed = 0;
+    float factor, near_plane = 0.05f, far_plane = 10.0f;
+    int quads, entrance_quads;
+    int ok = 0;
+    if (argc != 4 && argc != 5) {
+        fputs("usage: probe original-DUNGEON.DAT original-GRAPHICS.DAT original-CHTW.EXP [capture.ppm]\n",
+              stderr);
+        return 2;
+    }
+    memset(&dungeon, 0, sizeof(dungeon));
+    graphics = read_bounded(argv[2], &graphics_size);
+    executable = read_bounded(argv[3], &executable_size);
+    runtime = (CSB_V1_RuntimeProfile *)calloc(1, sizeof(*runtime));
+    profile = (CSB_V1_BootProfile *)calloc(1, sizeof(*profile));
+    pixels = (size_t)WIDTH * HEIGHT * 4u;
+    first = (uint8_t *)malloc(pixels);
+    second = (uint8_t *)malloc(pixels);
+    if (!graphics || !executable || !runtime || !profile || !first || !second ||
+        csb_v1_dungeon_load_from_file(&dungeon, argv[1]) != 0 ||
+        !csb_v22_fmtowns_base_palette_rgb6(
+            executable, executable_size, 0, palette)) goto cleanup;
+    profile->fmtowns_graphics_bytes = graphics;
+    profile->fmtowns_graphics_size = graphics_size;
+    if (!csb_v22_live_material_build_f31(
+            profile, (const uint8_t (*)[3])palette, &material) ||
+        !csb_v22_source_environment_build(
+            material->albedo_rgba, sizeof(material->albedo_rgba),
+            material->rects, environment, CSB_V22_ENV_FLOATS)) goto cleanup;
+    runtime->dungeon_handle = &dungeon;
+    runtime->current_level = 0;
+    runtime->party_x = 8;
+    runtime->party_y = 15;
+    runtime->party_dir = 3;
+    if (!build_packet(runtime, material, &packet, &quads) || quads != 78)
+        goto cleanup;
+    if (!SDL_Init(SDL_INIT_VIDEO)) goto cleanup;
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 3);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK,
+                        SDL_GL_CONTEXT_PROFILE_CORE);
+    window = SDL_CreateWindow("CSB V2.2 runtime GL probe", WIDTH, HEIGHT,
+                              SDL_WINDOW_OPENGL | SDL_WINDOW_HIDDEN);
+    if (!window || !(context = SDL_GL_CreateContext(window))) goto cleanup;
+    if (!csb_v22_gl_renderer_create(
+            &renderer, WIDTH, HEIGHT, material->albedo_rgba,
+            sizeof(material->albedo_rgba), material->detail_rgba,
+            sizeof(material->detail_rgba), environment,
+            CSB_V22_ENV_FLOATS)) goto cleanup;
+    factor = 1.0f / tanf(1.57079632679f * 0.5f);
+    view_projection[0] = factor * HEIGHT / WIDTH;
+    view_projection[5] = factor;
+    view_projection[10] = (far_plane + near_plane) /
+                          (near_plane - far_plane);
+    view_projection[11] = -1.0f;
+    view_projection[13] = -0.5f * factor;
+    view_projection[14] = 2.0f * far_plane * near_plane /
+                          (near_plane - far_plane);
+    if (!csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
+                                  first, pixels, WIDTH * 4) ||
+        !csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
+                                  second, pixels, WIDTH * 4) ||
+        memcmp(first, second, pixels) != 0 ||
+        !write_capture(argc == 5 ? argv[4] : NULL, first)) goto cleanup;
+    runtime->party_x = 9;
+    runtime->party_y = 0;
+    runtime->party_dir = 2;
+    if (!build_packet(runtime, material, &packet, &entrance_quads) ||
+        entrance_quads != 60 ||
+        !csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
+                                  second, pixels, WIDTH * 4)) goto cleanup;
+    for (i = 0; i < pixels; i += 4) {
+        changed += memcmp(first + i, second + i, 3u) != 0;
+        if (i >= 4u && (i / 4u) % WIDTH != 0u)
+            transitions += memcmp(first + i, first + i - 4u, 3u) != 0;
+    }
+    if (changed < 1000u || transitions < 10000u) goto cleanup;
+    runtime->party_x = 8;
+    runtime->party_y = 15;
+    runtime->party_dir = 3;
+    for (i = 0; i < 16u * 3u; ++i)
+        ((uint8_t *)palette)[i] = 63u - ((uint8_t *)palette)[i];
+    if (!csb_v22_live_material_build_f31(
+            profile, (const uint8_t (*)[3])palette, &recolored) ||
+        !csb_v22_source_environment_build(
+            recolored->albedo_rgba, sizeof(recolored->albedo_rgba),
+            recolored->rects, recolored_environment, CSB_V22_ENV_FLOATS) ||
+        !build_packet(runtime, recolored, &packet, &quads) ||
+        csb_v22_gl_renderer_update_materials(
+            &renderer, recolored->albedo_rgba,
+            sizeof(recolored->albedo_rgba), recolored->detail_rgba,
+            sizeof(recolored->detail_rgba), recolored_environment,
+            CSB_V22_ENV_FLOATS - 1u) ||
+        !csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
+                                  second, pixels, WIDTH * 4) ||
+        memcmp(first, second, pixels) != 0 ||
+        !csb_v22_gl_renderer_update_materials(
+            &renderer, recolored->albedo_rgba,
+            sizeof(recolored->albedo_rgba), recolored->detail_rgba,
+            sizeof(recolored->detail_rgba), recolored_environment,
+            CSB_V22_ENV_FLOATS) ||
+        !csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
+                                  second, pixels, WIDTH * 4)) goto cleanup;
+    for (i = 0; i < pixels; i += 4)
+        palette_changed += memcmp(first + i, second + i, 3u) != 0;
+    if (palette_changed < 1000u ||
+        !csb_v22_gl_renderer_update_materials(
+            &renderer, material->albedo_rgba,
+            sizeof(material->albedo_rgba), material->detail_rgba,
+            sizeof(material->detail_rgba), environment,
+            CSB_V22_ENV_FLOATS) ||
+        !csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
+                                  second, pixels, WIDTH * 4) ||
+        memcmp(first, second, pixels) != 0) goto cleanup;
+    printf("CSB V2.2 reusable GL: door=%d entrance=%d changed=%zu transitions=%zu palette_changed=%zu restored=yes\n",
+           quads, entrance_quads, changed, transitions, palette_changed);
+    ok = 1;
+cleanup:
+    if (!ok) fprintf(stderr, "FAIL: reusable CSB V2.2 GL original-media probe: %s\n",
+                     SDL_GetError());
+    csb_v22_gl_renderer_destroy(&renderer);
+    if (context) SDL_GL_DestroyContext(context);
+    if (window) SDL_DestroyWindow(window);
+    SDL_Quit();
+    csb_v22_live_material_free_f31(material);
+    csb_v22_live_material_free_f31(recolored);
+    csb_v1_dungeon_free(&dungeon);
+    free(first); free(second); free(profile); free(runtime);
+    free(graphics); free(executable);
+    return ok ? 0 : 1;
+}

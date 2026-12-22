@@ -415,6 +415,7 @@ int main(int argc, char **argv)
     view_projection[14] = 2.0f * far_plane * near_plane /
                           (near_plane - far_plane);
     glGenTextures(1, &hdr_color);
+    glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, hdr_color);
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16F, PROBE_WIDTH,
                  PROBE_HEIGHT, 0, GL_RGBA, GL_FLOAT, NULL);
@@ -440,6 +441,12 @@ int main(int argc, char **argv)
     glClearColor(0.02f, 0.03f, 0.05f, 1.0f);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     glUseProgram(program);
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, texture[0]);
+    glActiveTexture(GL_TEXTURE1);
+    glBindTexture(GL_TEXTURE_2D, texture[1]);
+    glActiveTexture(GL_TEXTURE2);
+    glBindTexture(GL_TEXTURE_2D, texture[2]);
     glUniform1i(glGetUniformLocation(program, "albedo_atlas"), 0);
     glUniform1i(glGetUniformLocation(program, "detail_atlas"), 1);
     glUniform1i(glGetUniformLocation(program, "environment_map"), 2);

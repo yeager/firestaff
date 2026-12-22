@@ -3596,3 +3596,9 @@ The offscreen probe also has a linear RGBA16F scene target, source-image
 environment lighting and a separate filmic display pass. Integrate and
 verify the corresponding live V2.2 path, including physically reviewed IBL,
 remaining effects and frame-time budgets.
+The reusable GL renderer is currently an isolated offscreen module. Connect
+its context and output to M11 only after lifecycle, palette update and
+render-thread ownership are defined; then verify live movement and memory/
+frame-time costs with original media.
+The reusable GL material refresh passes a synthetic palette cycle, but must
+be driven by actual F31 palette changes in M11 and measured during live play.
