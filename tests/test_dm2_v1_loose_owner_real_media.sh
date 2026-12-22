@@ -13,6 +13,23 @@ hashes=(25247ede4dabb6a71e5dabdfbcd5907d 5cab25f6b975957eae4a203174e7f2a6 027ff3
 for file in "${files[@]}"; do
     [[ -f "$data_root/dm2/$file" ]] || { echo "SKIP: missing original $file"; exit 77; }
 done
+# This matrix stages direct graphics/dungeon payloads. A BIN/CUE-only ZIP is
+# a disc image fixture, not a loose-pair fixture; keep it out of this matrix.
+if python3 - "$data_root/dm2/${files[1]}" <<'PY'
+import sys
+import zipfile
+
+with zipfile.ZipFile(sys.argv[1]) as archive:
+    members = [entry.filename.lower() for entry in archive.infolist()
+               if not entry.is_dir()]
+if members and all(name.endswith((".bin", ".cue")) for name in members):
+    sys.exit(0)
+sys.exit(1)
+PY
+then
+    echo "SKIP: Macintosh archive contains a BIN/CUE disc image, not a loose pair"
+    exit 77
+fi
 scratch_root=${FIRESTAFF_TEST_SCRATCH:-"$PWD/.codex-scratch"}
 mkdir -p "$scratch_root"
 scratch=$(mktemp -d "$scratch_root/dm2-loose-owner.XXXXXX")

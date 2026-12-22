@@ -3742,3 +3742,9 @@ With both original DOS archives staged only in test scratch, it verifies the
 French graphics handoff, French runtime hash, and first-level load while the
 English file is present beside it. This is a startup ownership check under
 SDL dummy, not a native display or input parity result.
+
+2026-12-22 DM2 loose-owner fixture admission: The four-platform test now
+recognizes the locally available Macintosh ZIP's BIN/CUE-only member list and
+returns a missing-fixture skip before staging any platform. The independent
+DOS language-selection test still executes and passes. This corrects the test
+result classification; it does not verify Macintosh loose-owner behavior.
