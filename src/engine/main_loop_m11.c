@@ -2101,7 +2101,8 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     const char* enabled = getenv("FIRESTAFF_DM1_MODERN_3D");
     if (!enabled || strcmp(enabled, "1") != 0 || !view || !indexed ||
         strcmp(view->sourceId, "dm1") != 0 ||
-        view->presentationMode != M12_PRESENTATION_V22_MODERN) return 0;
+        (view->presentationMode != M12_PRESENTATION_V22_MODERN &&
+         view->presentationMode != M12_PRESENTATION_V21_UPSCALED)) return 0;
     dungeon = view->world.dungeon;
     mapIndex = view->world.party.mapIndex;
     if (!dungeon || !dungeon->loaded || !dungeon->tiles || !dungeon->maps ||
@@ -2113,11 +2114,16 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     /* Until doors, pits, fields and things have geometric instances, keep
      * source presentation whenever one is near enough to affect the view. */
     for (z = 0; z < map->height; ++z) for (x = 0; x < map->width; ++x) {
-        int distance = abs(x - view->world.party.mapX) +
-                       abs(z - view->world.party.mapY);
+        static const int stepX[4] = { 0, 1, 0, -1 };
+        static const int stepZ[4] = { -1, 0, 1, 0 };
+        int d = view->world.party.direction & 3;
+        int dx = x - view->world.party.mapX;
+        int dz = z - view->world.party.mapY;
+        int forward = dx * stepX[d] + dz * stepZ[d];
+        int side = dx * -stepZ[d] + dz * stepX[d];
         unsigned char square;
         unsigned element;
-        if (distance > 4) continue;
+        if (forward <= 0 || forward > 5 || abs(side) > forward + 1) continue;
         square = tiles->squareData[x * map->height + z];
         element = (square & DUNGEON_SQUARE_MASK_TYPE) >> 5;
         if (element != DUNGEON_ELEMENT_WALL && element != DUNGEON_ELEMENT_CORRIDOR)
@@ -2125,7 +2131,14 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
         if (view->world.things) {
             unsigned short thing = F0511_DUNGEON_GetSquareFirstThing_Compat(
                 dungeon, view->world.things, mapIndex, x, z);
-            if (thing != THING_NONE && thing != THING_ENDOFLIST) return 0;
+            int link;
+            for (link = 0; link < 64 && thing != THING_NONE &&
+                 thing != THING_ENDOFLIST; ++link) {
+                unsigned type = THING_GET_TYPE(thing);
+                if (type != THING_TYPE_SENSOR) return 0;
+                thing = F0512_DUNGEON_GetThingNext_Compat(view->world.things, thing);
+            }
+            if (link == 64) return 0;
         }
     }
     dm1_modern_scene_init(&scene);
