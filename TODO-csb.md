@@ -3557,13 +3557,14 @@ available for source-only views; fully closed source doors have two-sided
 panels and open state-0 doors have no panel. Moving states 1-3 have clipped
 geometry for source-vertical doors. Split moving doors have two sliding panels in
 the mesh, but the available F31 startup maps contain no split door for
-original-media parity. Destroyed state 5 still needs the source mask.
+original-media parity. Destroyed state 5 has a source-masked material in the
+offscreen GPU diagnostic; a live destruction event remains unverified.
 Visible pit shaft and invisible-pit floor geometry are in the source-scene
 mesh, but neither F31 startup dungeon nor the authenticated Japanese F31
 save corpus contains a pit square. The source-selected D1C visible and
 invisible pit bitmaps now decode and reach synthetic GPU probe poses. Obtain
 an authentic pit scene to compare their projection and interactions. Build
-stair landing continuity, destroyed door,
+stair landing continuity, live destroyed-door timing,
 teleporter animation and interaction, fake-wall ornaments,
 object and
 creature meshes and
@@ -3578,13 +3579,15 @@ synthetic visible/invisible pit poses
 with source-image textures from a bounded sRGB atlas;
 connect a production GPU viewport to M11 only after source materials and
 the remaining object classes are admitted.
-The ten admitted mesh surface classes now translate through a reusable
+The eleven admitted mesh surface classes now translate through a reusable
 source-atlas draw packet; the actual M11 GPU context, scene lifetime and
 playable presentation connection remain open.
-Original FM Towns floor, ceiling, D1C wall, door-set-0 panel, D1C pit and
-teleporter-field pixels now
+Original FM Towns floor, ceiling, D1C wall, door-set-0 panel, D1C pit,
+teleporter-field and destroyed-door mask pixels now
 decode to linear albedo and are bound in the probe. Review UVs and the live
-F0093 palette changes; add other active sets. A bounded source-image detail
+F0093 palette changes in the M11 viewport; a read-only material builder now
+accepts the active RGB6 registers and boot-profile graphics bytes, but no
+live frame consumes it. Add other active sets. A bounded source-image detail
 estimate is lit with a direct-light dielectric GGX model in the separate GPU
 probe; its UV orientation and physical interpretation still need review.
 The offscreen probe also has a linear RGBA16F scene target and a separate

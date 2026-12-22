@@ -1,8 +1,12 @@
 #include "csb_v22_fmtowns_material.h"
 #include "csb_v22_fmtowns_atlas.h"
+#include "csb_v1_fmtowns_graphics_dat.h"
+#include "csb_v22_live_material_f31.h"
+#include "csb_v1_boot.h"
 
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 static uint8_t *read_bounded(const char *path, size_t *out_size)
 {
@@ -29,8 +33,8 @@ static uint8_t *read_bounded(const char *path, size_t *out_size)
 
 int main(int argc, char **argv)
 {
-    static const int expected_width[] = {224, 224, 160, 96, 139, 144, 32};
-    static const int expected_height[] = {97, 39, 111, 88, 24, 24, 32};
+    static const int expected_width[] = {224, 224, 160, 96, 139, 144, 32, 96};
+    static const int expected_height[] = {97, 39, 111, 88, 24, 24, 32, 88};
     uint8_t *graphics, *executable;
     uint8_t palette[256][3];
     CSB_V22_MaterialPixel *pixels;
@@ -107,15 +111,32 @@ int main(int argc, char **argv)
         for (index = 3; index < CSB_V22_F31_ATLAS_RGBA_BYTES; index += 4) {
             opaque += atlas[index] == 255;
         }
-        if (opaque != 63558u) {
+        if (opaque != 61634u) {
             fprintf(stderr, "FAIL: original atlas opaque count %zu\n", opaque);
             free(graphics); free(executable); free(pixels); free(atlas); free(detail);
             return 1;
         }
         {
             size_t transparent = 0;
+            size_t door_transparent = 0;
+            size_t destroyed_transparent = 0;
+            uint8_t door_indexed[96u * 88u];
+            uint8_t mask_indexed[96u * 88u];
+            CSB_V1_FmtownsItemDecodeReceipt receipt;
             size_t x;
             size_t y;
+            if (!csb_v1_fmtowns_graphics_decode_item(
+                    graphics, graphics_size, 248u, door_indexed,
+                    sizeof(door_indexed), &receipt) ||
+                receipt.width != 96 || receipt.height != 88 ||
+                !csb_v1_fmtowns_graphics_decode_item(
+                    graphics, graphics_size, 439u, mask_indexed,
+                    sizeof(mask_indexed), &receipt) ||
+                receipt.width != 96 || receipt.height != 88) {
+                fputs("FAIL: original source door and C15 mask\n", stderr);
+                free(graphics); free(executable); free(pixels); free(atlas); free(detail);
+                return 1;
+            }
             for (y = 100; y < 132; ++y) {
                 for (x = 410; x < 442; ++x) {
                     transparent += atlas[(y * CSB_V22_F31_ATLAS_WIDTH + x) * 4u + 3u] == 0;
@@ -123,6 +144,33 @@ int main(int argc, char **argv)
             }
             if (transparent != 930u) {
                 fprintf(stderr, "FAIL: original field transparency %zu\n", transparent);
+                free(graphics); free(executable); free(pixels); free(atlas); free(detail);
+                return 1;
+            }
+            for (y = 0; y < 88; ++y) {
+                for (x = 0; x < 96; ++x) {
+                    size_t source = (87u - y) * 96u + x;
+                    int door_alpha = atlas[((y + 100u) *
+                        CSB_V22_F31_ATLAS_WIDTH + x + 163u) * 4u + 3u];
+                    int destroyed_alpha = atlas[((y + 134u) *
+                        CSB_V22_F31_ATLAS_WIDTH + x + 410u) * 4u + 3u];
+                    door_transparent += door_alpha == 0;
+                    destroyed_transparent += destroyed_alpha == 0;
+                    if ((door_alpha == 0) != (door_indexed[source] == 10u) ||
+                        (destroyed_alpha == 0) !=
+                            (door_indexed[source] == 10u ||
+                             mask_indexed[source] == 10u)) {
+                        fputs("FAIL: C15 mask differs from source pixels\n",
+                              stderr);
+                        free(graphics); free(executable); free(pixels); free(atlas); free(detail);
+                        return 1;
+                    }
+                }
+            }
+            if (door_transparent != 3974u ||
+                destroyed_transparent != 6398u) {
+                fputs("FAIL: original door or destroyed mask transparency\n",
+                      stderr);
                 free(graphics); free(executable); free(pixels); free(atlas); free(detail);
                 return 1;
             }
@@ -170,13 +218,88 @@ int main(int argc, char **argv)
                 return 1;
             }
         }
-        if (estimated != 63558u || changed_normal < 1000u ||
+        if (estimated != 61634u || changed_normal < 1000u ||
             changed_roughness < 1000u) {
             fputs("FAIL: original source detail lacks variation\n", stderr);
             return 1;
         }
         printf("original F31 detail: estimated=%zu normals=%zu roughness=%zu\n",
                estimated, changed_normal, changed_roughness);
+    }
+    {
+        CSB_V1_BootProfile *profile =
+            (CSB_V1_BootProfile *)calloc(1, sizeof(*profile));
+        CSB_V22_LiveMaterialF31 *live = NULL;
+        CSB_V22_LiveMaterialF31 *recolored = NULL;
+        CSB_V22_LiveMaterialF31 *saved;
+        uint8_t active[16][3];
+        size_t index, changed = 0;
+        int color, channel;
+        if (!profile) return 1;
+        profile->fmtowns_graphics_bytes = graphics;
+        profile->fmtowns_graphics_size = graphics_size;
+        memcpy(active, palette, sizeof(active));
+        if (!csb_v22_live_material_build_f31(profile, active, &live) ||
+            memcmp(live->albedo_rgba, atlas,
+                   CSB_V22_F31_ATLAS_RGBA_BYTES) != 0 ||
+            memcmp(live->detail_rgba, detail,
+                   CSB_V22_F31_ATLAS_RGBA_BYTES) != 0 ||
+            memcmp(live->rects, rects, sizeof(rects)) != 0) {
+            fputs("FAIL: active F31 material differs from original atlas\n",
+                  stderr);
+            return 1;
+        }
+        saved = live;
+        profile->media_graphics_bytes = graphics;
+        profile->media_graphics_size = graphics_size;
+        profile->fmtowns_graphics_bytes = NULL;
+        profile->fmtowns_graphics_size = 0;
+        if (!csb_v22_live_material_build_f31(
+                profile, active, &recolored) ||
+            memcmp(recolored->albedo_rgba, atlas,
+                   CSB_V22_F31_ATLAS_RGBA_BYTES) != 0) {
+            fputs("FAIL: active loose-media graphics material\n", stderr);
+            return 1;
+        }
+        csb_v22_live_material_free_f31(recolored);
+        recolored = NULL;
+        profile->fmtowns_graphics_bytes = graphics;
+        profile->fmtowns_graphics_size = graphics_size;
+        active[0][0] = 64;
+        if (csb_v22_live_material_build_f31(profile, active, &live) ||
+            live != saved) {
+            fputs("FAIL: invalid active palette changed material\n", stderr);
+            return 1;
+        }
+        active[0][0] = palette[0][0];
+        for (color = 0; color < 16; ++color) {
+            for (channel = 0; channel < 3; ++channel)
+                active[color][channel] = 63u - active[color][channel];
+        }
+        if (!csb_v22_live_material_build_f31(
+                profile, active, &recolored)) {
+            fputs("FAIL: source material palette update\n", stderr);
+            return 1;
+        }
+        for (index = 0; index < CSB_V22_F31_ATLAS_RGBA_BYTES; index += 4) {
+            changed += memcmp(live->albedo_rgba + index,
+                              recolored->albedo_rgba + index, 3u) != 0;
+            if (live->albedo_rgba[index + 3u] !=
+                recolored->albedo_rgba[index + 3u]) {
+                fputs("FAIL: palette changed source transparency\n", stderr);
+                return 1;
+            }
+        }
+        if (changed < 1000u) {
+            fputs("FAIL: active palette did not change original material\n",
+                  stderr);
+            return 1;
+        }
+        printf("original F31 live palette: changed=%zu alpha-stable\n",
+               changed);
+        csb_v22_live_material_free_f31(recolored);
+        csb_v22_live_material_free_f31(live);
+        free(profile);
     }
     free(graphics); free(executable); free(pixels); free(atlas); free(detail);
     return 0;

@@ -7625,3 +7625,32 @@ English and Japanese F31 original-media tests exercise the entrance and
 closed-door poses through a runtime profile, obtaining 60 and 78 quads, and
 check atomic rejection of an invalid direction. This prepares the live scene
 boundary; M11 has not yet connected it to the playable viewport.
+
+## V2.2 original destroyed-door mask
+
+ReDMCSB `DUNVIEW.C` F0111:4301-4302 applies the C15 destroyed mask before
+the final color-10-transparent door blit. The 3D atlas now decodes original
+F31 item 439 and combines its color-10 cutout with door image 248; ordinary
+door color-10 transparency is preserved too. The mesh admits source state 5
+with a separately tagged two-sided panel. Local mesh and draw-packet tests
+pass. English and Japanese F31 original-media tests match all 8,448 mask
+pixels, with 4,474 ordinary-door and 2,050 destroyed-door opaque pixels.
+Setting state 5 on the authentic F31 D1C door byte preserves a 40-quad
+isolated scene in both editions. Synthetic GPU destroyed-door poses draw
+468 vertices in both languages; the English closed/destroyed captures differ
+in 11,869 pixels and the hole was inspected. A live destruction event,
+source animation and emulator appearance parity remain open.
+
+## V2.2 F31 live-palette material builder
+
+`csb_v22_live_material_build_f31` consumes the F31 graphics bytes already
+retained by the CSB boot profile and the active 16 RGB6 registers. ReDMCSB
+`DUNVIEW.C` F0093 replaces colors 9/10, and the dungeon light selects the
+G8151 palette row; the caller supplies the resulting live registers. The
+builder publishes a complete color/detail atlas allocation only on success.
+English and Japanese original-media tests match the base atlases byte for
+byte, exercise packed and generic in-memory graphics buffers, reject an
+invalid RGB6 value without replacing the result, and find 72,936 changed
+atlas RGB texels with unchanged alpha under a valid palette change. This
+includes transparent texels and does
+not verify live M11 GPU upload, palette timing or frame-time cost.

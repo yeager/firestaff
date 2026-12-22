@@ -13,6 +13,9 @@ static int surface_family(CSB_V22_MeshSurface surface)
         return CSB_V22_F31_CEILING_SET0;
     case CSB_V22_MESH_DOOR:
         return CSB_V22_F31_DOOR_D1C_SET0;
+    case CSB_V22_MESH_DOOR_DESTROYED:
+        /* ReDMCSB DUNVIEW.C F0111:4301-4302 applies the C15 mask. */
+        return CSB_V22_F31_DOOR_DESTROYED_D1C_SET0;
     case CSB_V22_MESH_PIT_RIM:
         /* ReDMCSB DUNVIEW.C:7005-7013 selects visible pit item 55. */
         return CSB_V22_F31_PIT_VISIBLE_D1C;
