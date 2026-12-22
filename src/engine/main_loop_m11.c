@@ -2111,11 +2111,19 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
            OUT_W = M11_FB_WIDTH * S, OUT_H = M11_FB_HEIGHT * S };
     static float hdr[W * H * 3], depth[W * H], normals[W * H * 3];
     static float velocity[W * H * 2], scratch[W * H * 3];
+    static float historyHdr[W * H * 3], historyDepth[W * H];
+    static float historyNormals[W * H * 3];
+    static Dm1ModernTemporalHistory history = {
+        W, H, historyHdr, historyDepth, historyNormals, 0
+    };
     static uint16_t ids[W * H];
     static uint8_t viewport[W * H * 4];
     static uint8_t composed[OUT_W * OUT_H * 4];
     static Dm1ModernCamera previous;
     static int previousMap = -1;
+    static int previousEligible;
+    static int previousGpu;
+    static uint32_t jitterFrame;
     Dm1ModernScene scene;
     Dm1ModernCamera camera;
     Dm1ModernFrame frame = { W, H, hdr, depth, normals, velocity, ids };
@@ -2123,8 +2131,12 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     const struct DungeonDatState_Compat* dungeon;
     const struct DungeonMapDesc_Compat* map;
     const struct DungeonMapTiles_Compat* tiles;
-    int mapIndex, x, z, direction, gpuEligible;
+    int mapIndex, x, z, direction, gpuEligible, usedGpu = 0;
+    int wasEligible = previousEligible;
     const char* enabled = getenv("FIRESTAFF_DM1_MODERN_3D");
+    const char* taaEnabled = getenv("FIRESTAFF_DM1_MODERN_TAA");
+    int taa = taaEnabled && strcmp(taaEnabled, "1") == 0;
+    previousEligible = 0;
     if (!enabled || strcmp(enabled, "1") != 0 || !view || !indexed ||
         strcmp(view->sourceId, "dm1") != 0 ||
         (view->presentationMode != M12_PRESENTATION_V22_MODERN &&
@@ -2285,6 +2297,26 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     camera.previousX = previousMap == mapIndex ? previous.x : camera.x;
     camera.previousZ = previousMap == mapIndex ? previous.z : camera.z;
     camera.previousYawRadians = previousMap == mapIndex ? previous.yawRadians : camera.yawRadians;
+    camera.jitterX = camera.jitterY = 0.0f;
+    camera.previousJitterX = camera.previousJitterY = 0.0f;
+    if (taa) {
+        if (!wasEligible || previousMap != mapIndex ||
+            previous.x != camera.x || previous.z != camera.z ||
+            previous.yawRadians != camera.yawRadians) {
+            dm1_modern_temporal_reset(&history);
+            jitterFrame = 0;
+        }
+        camera.jitterX = previous.jitterX;
+        camera.jitterY = previous.jitterY;
+        dm1_modern_camera_advance_jitter(&camera, jitterFrame++);
+        if (!history.valid) {
+            camera.previousJitterX = camera.jitterX;
+            camera.previousJitterY = camera.jitterY;
+        }
+    } else {
+        dm1_modern_temporal_reset(&history);
+        jitterFrame = 0;
+    }
     /* The GPU path currently has no source object billboards or centered
      * door slab. Route those cells through the complete CPU scene renderer. */
     gpuEligible = scene.primitiveCount == 0 &&
@@ -2301,9 +2333,12 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
             if (forward > 0 && forward <= 5 && abs(side) <= forward + 1 &&
                 scene.sourceClass[z][x] == 4) gpuEligible = 0;
         }
-    if (!(gpuEligible && dm1_modern_backend_render(&scene, &camera, 1, &frame)) &&
-        !dm1_modern_scene_render(&scene, &camera, &frame)) return 0;
-    if (!dm1_modern_postprocess(&frame, scratch, &fx) ||
+    if (gpuEligible)
+        usedGpu = dm1_modern_backend_render(&scene, &camera, 1, &frame);
+    if (!usedGpu && !dm1_modern_scene_render(&scene, &camera, &frame)) return 0;
+    if (taa && usedGpu != previousGpu) dm1_modern_temporal_reset(&history);
+    if ((taa && !dm1_modern_temporal_resolve(&frame, &history, scratch, 0.85f)) ||
+        !dm1_modern_postprocess(&frame, scratch, &fx) ||
         !dm1_modern_tonemap_rgba8(&frame, viewport, W * 4, 1.0f) ||
         !M11_Render_ExpandEpxIndexedRGBA(indexed, M11_FB_WIDTH, M11_FB_HEIGHT,
                                          composed, OUT_W * 4)) return 0;
@@ -2312,7 +2347,9 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                viewport + z * W * 4, W * 4);
     previous = camera;
     previousMap = mapIndex;
-    return M11_Render_PresentRGBA(composed, OUT_W, OUT_H) == M11_RENDER_OK;
+    previousEligible = M11_Render_PresentRGBA(composed, OUT_W, OUT_H) == M11_RENDER_OK;
+    previousGpu = usedGpu;
+    return previousEligible;
 }
 
 static int m11_present_game_frame(const M11_GameViewState* gameView,
