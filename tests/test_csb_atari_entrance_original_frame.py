@@ -18,16 +18,26 @@ EXPECTED_OPEN_STEP_13_SHA256 = "f65609de9312998fc629291e9a6ac9ad4cb0e4476fd4295a
 EXPECTED_OPEN_STEP_31_SHA256 = "d17146d17bceb17f5f0edb71c7c0f8e73e6688d0f17ad216b5522e69a1f430c6"
 EXPECTED_FIRST_DUNGEON_SHA256 = "0ab944da87fea900de5cc43185ae8a9616f88b6fe7d9b0964f1d8bacdc7e3b5a"
 EXPECTED_FIRST_MOVE_SHA256 = "155cfc575db6a4aa81e441da1da24adeb637253aba9792ccc625751046f58a55"
+EXPECTED_MIRROR_D3_SHA256 = "6a8fd20a27f6b1388ba88db78195bb363b9e8d3b3b86e7add420b1bb2ad61f63"
+EXPECTED_MIRROR_D2_SHA256 = "ed861135ddd33d24e964daa82079a29ee86b1f4994b52cd2b014e63cac300805"
 
 
 def capture_rgb(executable: Path, media: Path, scratch: Path,
                 frames: int, script: Optional[str], phase: str) -> bytes:
     with tempfile.TemporaryDirectory(prefix="csb-atari-entrance-", dir=scratch) as capture:
+        # Host window settings change pointer-to-source hit testing. Keep
+        # the 3x original raster and windowed mode used by these captures.
+        config = Path(capture) / "config.ini"
+        config.write_text(
+            "window_mode_index = 0\nwindow_width = 960\nwindow_height = 600\n",
+            encoding="utf-8",
+        )
         env = os.environ.copy()
         env.update({
             "SDL_VIDEODRIVER": "dummy",
             "SDL_AUDIODRIVER": "dummy",
             "FIRESTAFF_AUTOTEST_SCREENSHOT_DIR": capture,
+            "FIRESTAFF_CONFIG_PATH": str(config),
         })
         env.pop("FIRESTAFF_ENABLE_EXTERNAL_ARCHIVE_TOOLS", None)
         command = [
@@ -116,7 +126,18 @@ def main() -> int:
         raise AssertionError(
             f"first Atari forward step RGB hash {digest} != Hatari "
             f"{EXPECTED_FIRST_MOVE_SHA256}")
-    print("Atari Entrance: four opening frames, first dungeon frame and first move match Hatari")
+    # DEFS.H M615=121 for ST20/ST21; the Champion Mirror side bitmap
+    # becomes visible at D3 and then D2 during forward movement.
+    for steps, expected in ((6, EXPECTED_MIRROR_D3_SHA256),
+                            (7, EXPECTED_MIRROR_D2_SHA256)):
+        script = "wait180,click:753:153,wait52" + ",up,wait20" * steps
+        digest = hashlib.sha256(capture_rgb(
+            executable, media, scratch, 0, script, "inactive")).hexdigest()
+        if digest != expected:
+            raise AssertionError(
+                f"Atari Champion Mirror step {steps} RGB hash {digest} "
+                f"!= Hatari {expected}")
+    print("Atari Entrance, first move and Champion Mirror D3/D2 frames match Hatari")
     return 0
 
 

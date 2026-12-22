@@ -9923,7 +9923,9 @@ static int m11_csb_atari_st_draw_wall_ornament(
     if (!csb_v1_atari_f0132_visible_span(
             blit_source_x, (uint16_t)blit_bitmap_width,
             (uint16_t)target_width, &visible_span)) return 0;
-    graphic = (uint16_t)(259u + global_ordinal * 2u +
+    /* ReDMCSB DEFS.H:2306 and DUNVIEW.C F0095:2690-2694: ST20/ST21
+     * M615 starts at C121. C259 belongs to the later MEDIA720 layout. */
+    graphic = (uint16_t)(121u + global_ordinal * 2u +
                          route.bitmap_increment);
     if (!m11_csb_install_runtime_source_graphic(state, graphic)) return 0;
     asset = M11_AssetLoader_Load(&state->assetLoader, graphic);

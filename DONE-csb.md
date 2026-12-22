@@ -6218,6 +6218,19 @@ nonmatching owners and the Atari ST 2.1 source branch.
 
 ST21 original C558 data confirms the existing set 5 D2R coordinate of 147. The focused test also checks the G0199 D2 palette table. ST20 original media was unavailable for this check.
 
+ReDMCSB `DEFS.H` 2306/2377 separates Atari ST20/ST21 M615 at graphic 121
+from MEDIA720 M615 at graphic 259; `DUNVIEW.C` F0095:2688-2694 adds two
+graphics per global ornament. The Atari F0107 path now uses 121. Before the
+fix, the original-STX Champion Mirror side view at party (9,6,2) loaded
+unrelated graphic 345 (32x11) and differed from Hatari by 83 pixels; at
+(9,7,2) it differed by 217 pixels. After the fix, original graphic 207
+(16x35) yields full-frame 64,000/64,000 RGB matches at both poses, SHA-256
+`6a8fd20a27f6b1388ba88db78195bb363b9e8d3b3b86e7add420b1bb2ad61f63`
+and `ed861135ddd33d24e964daa82079a29ee86b1f4994b52cd2b014e63cac300805`.
+The original-media regression passes with a per-process 960x600 window
+config and fails at step six against the previous executable. These two
+mirror views do not prove other ornaments or interactions.
+
 ## Atari footprint coordinate set (2026-12-21)
 
 The Atari footprint projection now uses G0206 set 1, as selected by STARTUP2.C. ST21 original graphic dimensions support the mapping. A focused regression covers all nine views and mirroring.
