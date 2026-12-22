@@ -8018,3 +8018,14 @@ inspected. One local 120-frame static three-actor sample measured 0.909 ms
 p50 / 0.920 ms p95 including synchronous readback. This is a linear-light
 cosine integral over original LDR art, not measured HDRI illumination or
 a complete physically calibrated BRDF; live M11 use remains open.
+
+## V2.2 F0115 D4 cell selection
+
+ReDMCSB `DUNVIEW.C` F0128:8469-8477 passes only the back-left view cell
+to F0115 for D4L, D4R and D4C. The V2.2 quarter-square mummy gate now
+uses that cell order. English and Japanese original-media tests confirm
+group `0x1003` occupies D4C from the map-1 pose (5,10) facing west, then
+check each original packed member cell in all three D4 slots. The F31 GPU
+door/group probe passes unchanged in both editions. This verifies D4
+candidate selection, not full distant-sprite ordering, occlusion or
+an authenticated emulator image at that pose.

@@ -197,6 +197,34 @@ static int check_edition(const char *path)
             }
         }
     }
+    /* F0128 uses the same single back-left order in D4C/L/R. */
+    {
+        int square_index, member;
+        for (square_index = 16; square_index <= 18; ++square_index) {
+            resolved.items[0].view_square = (uint8_t)square_index;
+            for (member = 0; member < 3; ++member) {
+                if (!csb_v22_scene_creature_in_f0115_order_pc34(
+                        &resolved.items[0], 3, member, &visible) ||
+                    visible != (member == 2))
+                    goto cleanup;
+            }
+        }
+    }
+    /* At (5,10) facing west, the original group is four squares ahead.
+     * Verify the D4C slot comes from the original map, not just a changed
+     * slot number in the synthetic checks above. */
+    if (!csb_v22_scene_snapshot_build(square, &dungeon, 1, 5, 10, 3,
+                                       &snapshot) ||
+        !csb_v22_scene_things_collect_pc34(&dungeon, &snapshot, &things))
+        goto cleanup;
+    {
+        int item, found = 0;
+        for (item = 0; item < things.count; ++item)
+            if (things.items[item].handle == 0x1003u &&
+                things.items[item].view_square == 16)
+                found = 1;
+        if (!found) goto cleanup;
+    }
     ok = 1;
 cleanup:
     csb_v1_dungeon_free(&dungeon);
@@ -211,6 +239,6 @@ int main(int argc, char **argv)
         fputs("FAIL: CSB V2.2 original source Thing collector\n", stderr);
         return 1;
     }
-    puts("CSB V2.2 original Things: entrance=0 mummy-candidate=1 edge-candidates=2 D1L-hidden=2 D0-orders=3 active-owner=required source-cells=3 aspects=front/side/back/attack cycle=reject (English/Japanese)");
+    puts("CSB V2.2 original Things: entrance=0 mummy-candidate=1 edge-candidates=2 D1L-hidden=2 D0-orders=3 D4-orders=3 active-owner=required source-cells=3 aspects=front/side/back/attack cycle=reject (English/Japanese)");
     return 0;
 }

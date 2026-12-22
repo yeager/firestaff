@@ -3629,7 +3629,8 @@ material and interaction coverage.
 Map-1 F0195 activation provides five mummy candidates from two groups, but
 the verified D1L F0115 cell order culls two in the current pose. D0's
 back-cell selection is also checked with original packed mummy cells.
-Extend source cell orders and occlusion to D2-D4 and doors.
+The D4 single back-left order is now checked against an original map-1
+group. Extend source cell orders and occlusion to D2-D3 and doors.
 Bounded CPU and GPU aspect caches avoid repeated mesh building and uploads
 in a static F31 probe.
 Measure moving-scene performance. The source-tick C37 turn now changes the
