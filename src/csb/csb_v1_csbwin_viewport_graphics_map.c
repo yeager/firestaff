@@ -1,4 +1,5 @@
 #include "csb_v1_csbwin_viewport_graphics_map.h"
+#include "csb_v1_atari_st_ornament_selectors.h"
 
 int csb_v1_csbwin_atari_floor_pit_material(
     CSB_V1_CSBWinViewportWall wall, int pit_invisible,
@@ -567,7 +568,6 @@ int csb_v1_csbwin_viewport_floor_decoration_draw_atari_st(
     uint8_t relative_cell, CSB_V1_CSBWinFloorDecorationDraw *out_draw)
 {
     /* DUNVIEW.C G0195, MEDIA009. C15 footprints use a separate path. */
-    static const uint8_t coordinate_sets[9] = {0,0,0,0,2,0,0,2,0};
     uint8_t toc_index;
     const CSB_V1_CSBWinFloorDecorationDescriptor *descriptor;
 
@@ -583,11 +583,11 @@ int csb_v1_csbwin_viewport_floor_decoration_draw_atari_st(
     if (toc_index >= CSB_V1_CSBWIN_LAYOUT_022E_FLOOR_DECORATION_TYPE_COUNT)
         return 0;
 
-    if (toc_index >= sizeof(coordinate_sets)) return 0;
+    if (toc_index >= sizeof(csb_atari_st_g0195_floor_sets)) return 0;
     /* G0195 selects set 2 for the round pressure plate and tiny pressure pad.
      * The CSBWin TOC family table is independent of this Atari mapping. */
     descriptor = &layout->floor_decoration_descriptors[
-        coordinate_sets[toc_index]][relative_cell];
+        csb_atari_st_g0195_floor_sets[toc_index]][relative_cell];
     if (descriptor->x1 > descriptor->x2 || descriptor->y1 > descriptor->y2 ||
         descriptor->y2 >= 200u || descriptor->source_stride == 0u ||
         descriptor->source_height == 0u ||
@@ -1072,10 +1072,6 @@ int csb_v1_csbwin_atari_door_ornament_plan(
     uint8_t door_state, uint8_t depth, unsigned layer,
     CSB_V1_AtariDoorOrnamentPlan *out_plan)
 {
-    static const uint8_t coordinate_sets[12] = {
-        /* ReDMCSB DUNVIEW.C:917-929, MEDIA009 G0196 (Atari ST). */
-        0, 1, 1, 1, 0, 2, 3, 1, 2, 2, 1, 1
-    };
     unsigned ordinal = (door_word >> 1u) & 15u;
     size_t descriptor, offset, count;
     unsigned global;
@@ -1111,9 +1107,9 @@ int csb_v1_csbwin_atari_door_ornament_plan(
     if (offset > (size_t)dungeon->raw_size ||
         count > (size_t)dungeon->raw_size - offset) return 0;
     global = dungeon->raw_data[offset + ordinal - 1u];
-    if (global >= 12u) return 0;
+    if (global >= sizeof(csb_atari_st_g0196_door_sets)) return 0;
     out_plan->graphic_index = (uint16_t)(303u + global);
-    out_plan->coordinate_set = coordinate_sets[global];
+    out_plan->coordinate_set = csb_atari_st_g0196_door_sets[global];
     out_plan->depth = depth;
     return 1;
 }

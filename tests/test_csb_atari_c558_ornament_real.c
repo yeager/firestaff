@@ -2,6 +2,7 @@
 #include "csb_v1_graphics_atari_st_loader_pc34_compat.h"
 #include "firestaff/dm1/v1/G0206_pc34_compat.h"
 #include "firestaff/dm1/v1/G0207_pc34_compat.h"
+#include "csb_v1_atari_st_ornament_selectors.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -74,15 +75,13 @@ int main(int argc, char **argv)
     /* ReDMCSB DUNVIEW.C MEDIA009 G0195/G0196 select the floor and door
      * coordinate sets. They precede the G0198/G0199 palettes in C558. */
     {
-        static const unsigned char floor_sets[9] =
-            {0, 0, 0, 0, 2, 0, 0, 2, 0};
-        static const unsigned char door_sets[12] =
-            {0, 1, 1, 1, 0, 2, 3, 1, 2, 2, 1, 1};
-        if (memcmp(c558 + 3136u, floor_sets, sizeof(floor_sets)) != 0) {
+        if (memcmp(c558 + 3136u, csb_atari_st_g0195_floor_sets,
+                   sizeof(csb_atari_st_g0195_floor_sets)) != 0) {
             fprintf(stderr, "Atari C558 G0195 floor selector mismatch\n");
             return 7;
         }
-        if (memcmp(c558 + 3124u, door_sets, sizeof(door_sets)) != 0) {
+        if (memcmp(c558 + 3124u, csb_atari_st_g0196_door_sets,
+                   sizeof(csb_atari_st_g0196_door_sets)) != 0) {
             fprintf(stderr, "Atari C558 G0196 door selector mismatch\n");
             return 8;
         }

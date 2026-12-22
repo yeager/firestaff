@@ -7139,3 +7139,9 @@ test also continues to check complete G0205/G0206/G0207 coordinates,
 G0194 selectors and G0198/G0199 palettes against the authenticated
 GRAPHICS.DAT record. The local original-media run passed. A natural
 Hatari floor or door ornament frame remains open for visual comparison.
+
+The production Atari F0108/F0109 planners now read those selectors from
+`csb_v1_atari_st_ornament_selectors.h`, the same arrays checked against the
+original C558 bytes. The focused CSBWin layout unit and original-STX C558
+CTest cases both pass. This binds the byte-level evidence to the live
+selection logic without adopting the differing PC34 selector values.
