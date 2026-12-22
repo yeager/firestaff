@@ -5398,6 +5398,16 @@ have been rejected during animation. These captures are under
 `.codex-scratch/dm2-emulator-xvfb*/`; they establish original executable
 pixels for this input sequence, not an exact same-pose, indexed-pixel or
 aligned-tick parity claim.
+An independent replay with three seconds between forward clicks reproduced
+the original right-wall machine in the fourth frame (viewport capture SHA-256
+`a06811284ed1ee644d5f54ff8329e6649fafa80205364ccb2e5050d06525fb99`).
+Firestaff's default headless New Game script reports `(1,4,N)` after four
+forward inputs and also draws the machine on the right. The earlier live
+window image logged `(1,4,N)` but showed a large left machine. This narrows
+the live discrepancy to frame timing or another state difference in the
+interactive path; its exact cause is unverified. The slow original replay is
+under `.codex-scratch/dm2-emulator-xvfb-slow/`, and the headless Firestaff
+frame is under `.codex-scratch/dm2-default-probe/`.
 The paired viewport capture under `.codex-scratch/dm2-emulator/` aligns the
 two machine housings, but the original machine display stayed dark blue while
 the pre-fix Firestaff renderer painted it bright cyan. A second original
