@@ -229,6 +229,12 @@ int dm1_v22_asset_load(const char* category, const char* asset_id,
                        DM1_V22_AssetProvenance desired_provenance,
                        DM1_V22_AssetDescriptor* out_descriptor);
 
+/* Decode an explicitly reviewed PNG path without the fallback chain.
+ * Returns owned RGBA8 pixels; caller frees with free(). Unsupported PNG
+ * variants return 0. The caller must bound and validate dimensions first. */
+int dm1_v22_decode_png_rgba(const char* path,int* width,int* height,
+                            void** pixels,size_t* pixelBytes);
+
 /* Free pixel data in a descriptor. Safe to call on a zero-initialised
  * descriptor or one with NULL pixels. Resets is_valid=0. */
 void dm1_v22_asset_free(DM1_V22_AssetDescriptor* desc);

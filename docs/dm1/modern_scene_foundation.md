@@ -70,6 +70,17 @@ copying a scene struct. The bridge is a separate
 link unit because it depends on the V2.2 shape library; classic M11 users do
 not need that dependency.
 
+`dm1_modern_reviewed_assets` accepts only an admitted V2.2 runtime art gate
+whose manifest path matches the active finished-art gate. For the source-backed
+wall, floor, and door material IDs, it decodes only slots classified REAL by
+that gate, bounds source PNG dimensions to 2048 × 2048, and downsamples each
+to an owned 64 × 64 RGBA texture. `dm1_modern_reviewed_texture()` is the
+resolver passed to `dm1_modern_scene_bind_v22_materials()`. Missing,
+placeholder, or undecodable slots retain the procedural scene maps. The
+asset owner must outlive every scene bound to its pointers; reloading assets
+requires rebinding scene materials and uploading GPU materials again. This
+path reads admitted installed files only and never extracts game media.
+
 ## Optional OpenGL prototype
 
 `dm1_modern_gl` is a separate SDL OpenGL 3.3 core backend. It compiles small

@@ -3,7 +3,30 @@
 target_sources(firestaff_m11 PRIVATE
     src/engine/dm1_modern_backend_registry.c)
 
+# Reviewed V2.2 texture bridge remains independent of the GL backend and M11.
+add_library(firestaff_dm1_modern_reviewed STATIC
+    src/engine/dm1_modern_reviewed_assets.c
+    src/dm1v2/dm1_v22_asset_pipeline.c)
+target_include_directories(firestaff_dm1_modern_reviewed PUBLIC
+    ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(firestaff_dm1_modern_reviewed PUBLIC firestaff_v2)
+firestaff_link_zlib(firestaff_dm1_modern_reviewed PUBLIC)
+
 if(BUILD_TESTING)
+  if(FIRESTAFF_HAS_ZLIB)
+    add_executable(test_dm1_modern_reviewed_assets
+        tests/test_dm1_modern_reviewed_assets.c
+        src/engine/dm1_modern_scene.c
+        src/engine/dm1_modern_scene_bridge.c)
+    target_include_directories(test_dm1_modern_reviewed_assets PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    target_link_libraries(test_dm1_modern_reviewed_assets PRIVATE
+        firestaff_dm1_modern_reviewed m)
+    add_test(NAME dm1_modern_reviewed_assets COMMAND test_dm1_modern_reviewed_assets)
+    set_tests_properties(dm1_modern_reviewed_assets PROPERTIES
+        LABELS "dm1;modern;assets")
+  endif()
+
     add_executable(test_dm1_modern_taa_jitter
         tests/test_dm1_modern_taa_jitter.c
         src/engine/dm1_modern_scene.c)
