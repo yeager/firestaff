@@ -62,6 +62,13 @@ int main(void)
     assert(csb_v22_scene_mesh_build(&snapshot, &mesh));
     assert(mesh.quads[30].normal[2] == 1.0f);
     check_winding(&mesh);
+    snapshot.cells[14].door_state = 0;
+    snapshot.cells[14].raw_square = (4 << 5) | 8;
+    assert(csb_v22_scene_mesh_build(&snapshot, &mesh));
+    assert(mesh.quad_count == 38);
+    assert(mesh.quads[28].surface == CSB_V22_MESH_FLOOR);
+    assert(mesh.quads[29].surface == CSB_V22_MESH_CEILING);
+    check_winding(&mesh);
     before = mesh;
     snapshot.cells[14].door_state = 3;
     snapshot.cells[14].raw_square = (4 << 5) | 3;

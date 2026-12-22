@@ -3551,8 +3551,10 @@ V2.2 Modern is the requested CSB 3D mode. The bounded indexed-palette to
 linear-albedo material conversion and PC/I34 view-square coordinate mapping
 are implemented, including direction-relative map addresses. A read-only
 19-cell source snapshot now records square type and door state; it is not
-connected to a scene renderer. A wall/corridor quad mesh is available for
-source-only views, and fully closed source doors have two-sided panels.
+connected to the playable renderer. A wall/corridor quad mesh is available
+for source-only views; fully closed source doors have two-sided panels and
+open state-0 doors have no panel. Moving states 1-3 and destroyed state 5
+still need door-thing type and source zone placement.
 Build pit, side stair and landing continuity, moving/destroyed door,
 teleporter, fake-wall ornaments,
 object and

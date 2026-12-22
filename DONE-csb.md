@@ -7505,3 +7505,14 @@ before tone mapping; the door capture was inspected locally. This verifies
 HDR headroom and pass order in the diagnostic only. Camera-positioned direct
 light is not HDRI image-based lighting, and the playable V2.2 renderer remains
 open.
+
+## V2.2 open-door topology
+
+ReDMCSB `DUNVIEW.C` F0111:4247-4249 omits the door image for state 0. The
+CSB mesh now emits traversable floor and ceiling without a panel for that
+state, while state 4 retains its two-sided closed panel. A local mesh test
+checks winding and rejection of moving state 3. Focused English and Japanese
+F31 original-media tests apply state 0 to the authentic map-0 (7,15) door
+byte and verify that the isolated mesh drops from 40 to 38 quads. This
+validates state-dependent topology on original data; it does not exercise a
+live door event or the still-open moving/destroyed states.

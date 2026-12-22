@@ -216,6 +216,19 @@ int main(void)
                             csb_v1_dungeon_free(&dungeon);
                             return 1;
                         }
+                        /* Apply source state 0 to the authentic door cell;
+                         * this tests topology, not a captured live event. */
+                        isolated.cells[3].raw_square &= ~7;
+                        isolated.cells[3].door_state = 0;
+                        if (!csb_v22_scene_mesh_build(&isolated, &mesh) ||
+                            mesh.quad_count != 38 ||
+                            mesh.quads[6].surface != CSB_V22_MESH_FLOOR ||
+                            mesh.quads[7].surface != CSB_V22_MESH_CEILING) {
+                            fputs("FAIL: opened original door cell mesh\n",
+                                  stderr);
+                            csb_v1_dungeon_free(&dungeon);
+                            return 1;
+                        }
                     }
                     printf("original D1C door: level=%d pos=%d,%d state=%d\n",
                            level, door_x, door_y, raw & 7);

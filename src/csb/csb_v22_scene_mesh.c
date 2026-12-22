@@ -69,7 +69,8 @@ int csb_v22_scene_mesh_build(const CSB_V22_SceneSnapshot *snapshot,
             add_quad(&next, square, CSB_V22_MESH_WALL, n_left, side_left);
             add_quad(&next, square, CSB_V22_MESH_WALL, n_right, side_right);
         } else if (geometry_type == 1 ||
-                   (geometry_type == 4 && cell->door_state == 4)) {
+                   (geometry_type == 4 &&
+                    (cell->door_state == 0 || cell->door_state == 4))) {
             const float floor[4][3] = {{left, 0, near_z}, {right, 0, near_z},
                                        {right, 0, far_z}, {left, 0, far_z}};
             const float ceiling[4][3] = {{left, 1, far_z}, {right, 1, far_z},
@@ -78,7 +79,10 @@ int csb_v22_scene_mesh_build(const CSB_V22_SceneSnapshot *snapshot,
             const float n_ceiling[3] = {0, -1, 0};
             add_quad(&next, square, CSB_V22_MESH_FLOOR, n_floor, floor);
             add_quad(&next, square, CSB_V22_MESH_CEILING, n_ceiling, ceiling);
-            if (geometry_type == 4) {
+            /* ReDMCSB DUNVIEW.C F0111:4247-4249 skips state 0 entirely;
+             * DUNGEON.C F0172:2698-2715 still classifies its square as a
+             * door, with traversable floor and ceiling in the 3D view. */
+            if (geometry_type == 4 && cell->door_state == 4) {
                 /* ReDMCSB DUNVIEW.C F0111 draws state 4 as the closed
                  * panel. F0172 classifies the door as side-facing when
                  * the square's orientation bit equals direction parity. */

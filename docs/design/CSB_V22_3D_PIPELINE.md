@@ -49,13 +49,19 @@ floor/ceiling quads from a valid source snapshot. It validates the source
 square byte and local coordinate before emitting geometry. Both original
 FM Towns start views produce 60 quads from 11 walls and eight corridors.
 Closed door state 4 now emits a two-sided panel, oriented by the source
-square's door-direction bit; other door states remain rejected. The tested
+square's door-direction bit. Open state 0 emits traversable floor and ceiling
+without a panel, matching ReDMCSB `DUNVIEW.C` F0111:4247-4249. States 1-3
+and destroyed state 5 remain rejected because the F31 drawing path also
+depends on the door thing's vertical/split type and zone placement. The tested
 original D1C door at (7,15) builds in isolation from its source byte, but
 the complete original view now produces 78 quads, including a front-facing
 down stair. ReDMCSB `DUNGEON.C` F0172 maps type-6 fake walls to wall geometry
 until the open bit is set, then to corridor geometry; this topology is now
 represented in the mesh. This geometry is connected to the diagnostic GPU
 path below, but not the game's active viewport, lights or collision/hit zones.
+The original-media test clears only the three state bits of that authentic
+closed-door byte to exercise state 0; it does not claim to observe a live
+opening event.
 Front-facing stairs use the source up flag and orientation test to build four
 treads and risers. The number and dimensions of steps are a V2.2 modelling
 choice, not a reconstruction of F0114 bitmap pixels. Side-view stair
