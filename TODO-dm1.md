@@ -7932,3 +7932,13 @@ and Green Gem remained owned once each. Find a bounded public-input way around
 the moving group before claiming continuous chamber entry or key acquisition
 from this refuge route. WUUF's 5 HP makes any lure or wait unsafe without an
 explicitly verified resource tactic.
+
+The exact command for the earlier tick32806 chamber witness is not preserved.
+Two current original-PC34 replay attempts omitted `FIRESTAFF_TEST_DM1_NATIVE_BOOT`
+and set `FIRESTAFF_TEST_DM1_EARLY_COMBAT_ASSIST=1`,
+`FIRESTAFF_TEST_DM1_MANA_ASSIST=1`, and the `LEVEL9_CHEST_ROUTE`, `RETURN`,
+six plate, field-exit, and northwest chamber endpoint flags. One also set
+`FIRESTAFF_TEST_DM1_NORMAL_RESOURCES=1`. Both stopped at the map2 Creature
+Cavern generator, at ticks 9249 and 10972 respectively, before reaching
+map8. These failures do not invalidate the earlier chamber capture, but they
+do not reproduce it or establish a continuous chamber-to-key route.
