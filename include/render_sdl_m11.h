@@ -128,6 +128,9 @@ int  M11_Render_SetIndexedPaletteRgb4(const uint8_t rgb4[256][3]);
 void M11_Render_ClearIndexedPaletteRgb6(void);
 int  M11_Render_CopyIndexedPaletteRgb6(uint8_t out_rgb6[256][3]);
 int  M11_Render_CopyIndexedPaletteRgb8(uint8_t out_rgb8[256][3]);
+/* Expand the current indexed game palette without presenting a frame. */
+int  M11_Render_ExpandIndexedRGBA(const uint8_t* indexed, int width, int height,
+                                  uint8_t* rgba, int strideBytes);
 
 /* Clear the framebuffer to a single 4-bit palette index value.
    Returns the number of bytes written, or -1 if not initialised. */

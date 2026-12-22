@@ -1593,6 +1593,20 @@ int M11_Render_CopyIndexedPaletteRgb8(uint8_t out_rgb8[256][3]) {
     return 1;
 }
 
+int M11_Render_ExpandIndexedRGBA(const uint8_t* indexed, int width, int height,
+                                  uint8_t* rgba, int strideBytes) {
+    int x, y;
+    if (!indexed || !rgba || width <= 0 || height <= 0 ||
+        width > 4096 || height > 4096 || strideBytes < width * 4) return 0;
+    for (y = 0; y < height; ++y) for (x = 0; x < width; ++x) {
+        int level = g_state.paletteLevel;
+        const unsigned char* rgb = m11_palette_rgb_for_pixel(indexed[y * width + x], &level);
+        uint8_t* dst = rgba + (size_t)y * (size_t)strideBytes + (size_t)x * 4u;
+        dst[0] = rgb[0]; dst[1] = rgb[1]; dst[2] = rgb[2]; dst[3] = 255;
+    }
+    return 1;
+}
+
 long M11_Render_ClearFramebuffer(unsigned char colorIndex) {
     if (!g_state.initialised) {
         return -1;
