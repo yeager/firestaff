@@ -265,3 +265,13 @@ while the party at `(0,4,N)` had HP30/37/48 and no safe recovery exit.
 Source movement gates account for the two ticks between edges. No alternate
 action was inferred from this trace alone. Local log:
 `.codex-scratch/map3-prisoner-handoff-trace/run-o3bdoy3l/run.log`.
+
+## Extra native pulse at the stair handoff
+
+A bounded original-media trial stayed at `(3,3,N)` after the T30336 F0331
+recovery and paid one public idle tick at a time toward another pulse.
+ The party kept HP30/37/48 and IAIDO stamina79/812 through 48 ticks, but
+nearest live group distance fell to two at T30384. The per-tick safety gate
+stopped before the next pulse, so the party could not safely finance more
+recovery at this square. The conditional wait was discarded; profile exit 1
+at T30384. Local replay: `.codex-scratch/map3-prisoner-extra-pulse/run-l4zuok9b/run.log`.
