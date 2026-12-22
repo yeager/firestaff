@@ -6623,5 +6623,7 @@ match at every RGB pixel outside their two distinct mouse-pointer regions.
 This verifies the first name glyph, following cursor cell and unchanged
 form surface. Hatari `AT` and then Backspace also match the native C027
 on-screen controls outside their synthetic pointer regions. These checks
-cover a second glyph, cursor advance and erasure; title edits and OK
+cover a second glyph, cursor advance and erasure. Selecting OK after `A`
+returns to the dungeon in both versions, matching every RGB pixel outside
+the 23x24 hand-pointer rectangle. Title edits and exact pointer placement
 remain open.

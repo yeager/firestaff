@@ -36,6 +36,7 @@ EXPECTED_REINCARNATE_RENAME_MASKED_SHA256 = "f846d94ef123deda012f085b3ee3fa0bfd1
 EXPECTED_RENAME_A_MASKED_SHA256 = "a31ec15253a7803fc8c88b00f89d52efa1c00d42402796587d6155cfd5a8c614"
 EXPECTED_RENAME_AT_MASKED_SHA256 = "0a95e44a0adb6f4bf82ca9d236c4845b597e42048699ea2c2f471213247f0c67"
 EXPECTED_RENAME_BACKSPACE_MASKED_SHA256 = "b9526cd82a448439ad68106dd91936e6fefcd13a1a75287bd4810771859ebcff"
+EXPECTED_RENAME_OK_MASKED_SHA256 = "92f88c98558be47ec620056d2d908b4b1914e1ab22985ad26a730535749bf55a"
 
 
 def region_sha256(rgb: bytes, left: int, top: int, right: int, bottom: int) -> str:
@@ -276,6 +277,17 @@ def main() -> int:
         raise AssertionError(
             f"Atari rename Backspace RGB hash outside pointers {digest} != Hatari "
             f"{EXPECTED_RENAME_BACKSPACE_MASKED_SHA256}")
+    # REVIVE.C F0281 accepts OK once the name is nonempty. The original
+    # Atari and native hand pointers land a few pixels apart after the
+    # panel closes; the remaining dungeon and champion HUD must match.
+    accepted = capture_rgb(executable, media, scratch, 0,
+                           front_mirror + ",click:336:240,wait20,click:570:345,wait100,click:321:348,wait20,click:615:450,wait50",
+                           "inactive")
+    digest = masked_pointer_sha256(accepted, (200, 145, 223, 169))
+    if digest != EXPECTED_RENAME_OK_MASKED_SHA256:
+        raise AssertionError(
+            f"Atari rename OK RGB hash outside pointer {digest} != Hatari "
+            f"{EXPECTED_RENAME_OK_MASKED_SHA256}")
     print("Atari Entrance and Mirror choice frames match Hatari")
     return 0
 
