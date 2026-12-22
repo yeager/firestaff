@@ -5629,8 +5629,11 @@ M11 (DONE-dm2.md). Find a C8/U8 item and compare its clipping and color
 indices against the original resource and a matched executable frame.
 The source click-slot callbacks now pass an isolated high-bit round trip
 using that retail Mac record and the authenticated item-fit table (DONE-dm2.md).
-The Mac UI still uses the separate boot slot transaction. High-bit spell
-potion input and a DOS public click route need separate fixtures.
+The Mac UI still uses the separate boot slot transaction. A private DOS
+original-media fixture now verifies a potion spell with an oriented empty
+flask handle (DONE-dm2.md). Natural acquisition and casting in a public DOS
+route, the Macintosh spell path, and a matched original-executable trace
+remain open.
 
 ## Spell Reflector follow-up
 

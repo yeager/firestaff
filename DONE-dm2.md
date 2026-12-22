@@ -44,6 +44,25 @@ pass, covering ability, HP/injury, stamina/mana, aura, water, antidote,
 empty-flask rejection, item fit and M11 mouth routing. The fixture edits
 do not establish natural potion acquisition or original-executable timing.
 
+## DOS oriented empty-flask spell
+
+SKProject `SKWINSPX/v5/skgdtqdb.cpp:1511-1535` finds an empty DB8 flask
+through the orientation-masked record handle; `skevents.cpp:2371-2402`
+turns that record into a potion. The runtime class-2 callback previously
+passed a null receipt to a query that requires one, so spell casting could
+not identify even an ordinary empty flask. It now supplies the receipt and
+checks its validity. Potion admission and transformation treat only `0xffff`
+as an empty hand, preserving oriented handles.
+
+A private candidate derived from retail DOS SKSAVE2.BAK changes only the
+original flask's possession orientation from `0x2000` to `0xa000` and boosts
+spell resources in memory. An original-media cast of YA YA BRO succeeds,
+spends mana and RNG, clears runes, retains the handle in inventory and the
+session snapshot, and changes the original DB8 record's class-2 value and
+bytes. The existing no-flask failure, DOS spell flow, DOS New Game, and Mac
+inventory original-media tests also pass. This does not prove a natural
+campaign cast, Macintosh spell behavior, or original-executable parity.
+
 ## DOS character-sheet option pictures
 
 The inventory panel now draws the five source GDAT option pictures in

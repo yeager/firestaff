@@ -1,6 +1,7 @@
 # Unreleased development notes
 
 - Match the original DM1 PC 3.4 leader inventory name color and glyph position in a fresh Hall mirror route.
+- Restore DOS DM2 potion spell creation from an original empty flask, including oriented record handles; the original-media cast now changes the flask record and spends mana.
 - Restore the Atari CSB D3 wall ornament palette from the original source; the post-Cancel east passage at (14,7) now matches Hatari pixel for pixel.
 - Match the original Atari CSB CHAOS title zoom's centered horizontal sampling; three intermediate zoom frames and the completed title now match Hatari pixel for pixel.
 - Flip the original DOS DM1 Hall door's right frame; the corrected viewport matches the same-archive DOSBox-X capture pixel for pixel.

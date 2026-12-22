@@ -6247,11 +6247,12 @@ static void dm2_runtime_apply_spell_cooldown(
 static uint8_t dm2_runtime_spell_query_cls2(uint16_t item, void *ctx)
 {
     DM2_V1_RuntimeState *rt = (DM2_V1_RuntimeState *)ctx;
+    DM2_V1_SkprojectQueryCls2Receipt receipt;
     uint8_t cls2 = 0xffu;
     if (!rt || !rt->record_pools_valid ||
         !dm2_v1_record_pool_address(&rt->record_pools, item) ||
         !dm2_v1_skproject_query_cls2_from_record(
-            item, &rt->record_pools, &cls2, NULL))
+            item, &rt->record_pools, &cls2, &receipt) || !receipt.valid)
         return 0xffu;
     return cls2;
 }
@@ -6292,7 +6293,9 @@ static int dm2_runtime_spell_make_potion(
         return 0;
     hero = &rt->source_party.hero[hero_index];
     item = hero->item[hand];
-    if (item < 0 || dm2_runtime_spell_find_empty_flask(rt, hero) != hand ||
+    /* SKWINSPX/v5/skgdtqdb.cpp:1511-1535 masks the record orientation;
+     * only the 0xffff possession sentinel is empty. */
+    if (item == -1 || dm2_runtime_spell_find_empty_flask(rt, hero) != hand ||
         !(record = dm2_v1_record_pool_address_mut(&rt->record_pools, item)) ||
         rt->record_pools.pools[8].record_size < 4)
         return 0;
@@ -6458,7 +6461,7 @@ int dm2_v1_runtime_cast_spell_player(
         DM2_V1_DropRng rng_before = rt->session_rng;
         uint8_t *item_record;
         int16_t item = hero->item[empty_flask_hand];
-        if (item < 0 || !(item_record = dm2_v1_record_pool_address_mut(
+        if (item == -1 || !(item_record = dm2_v1_record_pool_address_mut(
                 &rt->record_pools, item))) {
             if (out_receipt) *out_receipt = receipt;
             return 1;
