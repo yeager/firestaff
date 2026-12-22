@@ -7,6 +7,7 @@ target_sources(firestaff_m11 PRIVATE
 # Reviewed V2.2 texture bridge remains independent of the GL backend and M11.
 add_library(firestaff_dm1_modern_reviewed STATIC
     src/engine/dm1_modern_reviewed_assets.c
+    src/engine/dm1_modern_pbr_assets.c
     src/dm1v2/dm1_v22_asset_pipeline.c)
 target_include_directories(firestaff_dm1_modern_reviewed PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/include)
@@ -15,6 +16,19 @@ firestaff_link_zlib(firestaff_dm1_modern_reviewed PUBLIC)
 target_link_libraries(firestaff_m11 PUBLIC firestaff_dm1_modern_reviewed)
 
 if(BUILD_TESTING)
+  if(FIRESTAFF_HAS_ZLIB)
+    add_executable(test_dm1_modern_pbr_assets
+        tests/test_dm1_modern_pbr_assets.c
+        src/engine/dm1_modern_scene.c)
+    target_include_directories(test_dm1_modern_pbr_assets PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    target_link_libraries(test_dm1_modern_pbr_assets PRIVATE
+        firestaff_dm1_modern_reviewed m)
+    add_test(NAME dm1_modern_pbr_assets COMMAND test_dm1_modern_pbr_assets)
+    set_tests_properties(dm1_modern_pbr_assets PROPERTIES
+        LABELS "dm1;modern;assets")
+  endif()
+
     add_executable(test_dm1_modern_creature_signal
         tests/test_dm1_modern_creature_signal.c
         src/engine/dm1_modern_creature_signal.c)
@@ -122,6 +136,17 @@ if(TARGET SDL3::SDL3 AND OpenGL_FOUND)
         endif()
         add_test(NAME dm1_modern_gl_smoke COMMAND test_dm1_modern_gl)
         set_tests_properties(dm1_modern_gl_smoke PROPERTIES
+            LABELS "dm1;modern;gpu" SKIP_RETURN_CODE 77)
+        add_executable(test_dm1_modern_hdri_gl
+            tests/test_dm1_modern_hdri_gl.c
+            src/engine/dm1_modern_scene.c)
+        target_include_directories(test_dm1_modern_hdri_gl PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}/include)
+        target_link_libraries(test_dm1_modern_hdri_gl PRIVATE
+            firestaff_dm1_modern_gl firestaff_dm1_modern_hdri SDL3::SDL3 m)
+        add_test(NAME dm1_modern_hdri_gl COMMAND test_dm1_modern_hdri_gl
+            ${CMAKE_CURRENT_SOURCE_DIR}/assets-v2/dm1/modern-hdri-preview/synthetic_atrium.pfm)
+        set_tests_properties(dm1_modern_hdri_gl PROPERTIES
             LABELS "dm1;modern;gpu" SKIP_RETURN_CODE 77)
         add_executable(test_dm1_modern_gl_adapter
             tests/test_dm1_modern_gl_adapter.c

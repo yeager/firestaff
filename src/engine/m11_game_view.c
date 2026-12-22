@@ -2219,6 +2219,12 @@ static M11_Dm1InscriptionHostPresentationReceipt
     s_m11_dm1_inscription_host_presentation_receipt;
 static M11_Dm1UnreadableInscriptionHostPresentationReceipt
     s_m11_dm1_unreadable_inscription_host_presentation_receipt;
+static M11_Dm1ViewportInscriptionDrawFrameReceipt
+    s_m11_dm1_viewport_inscription_draw_frame_receipt;
+static M11_Dm1ViewportInscriptionIndexedMaterial
+    s_m11_dm1_viewport_inscription_materials[M11_DM1_VIEWPORT_INSCRIPTION_DRAW_MAX];
+static M11_Dm1ViewportInscriptionIndexedMaterial
+    s_m11_dm1_last_ornament_inscription_material;
 /* ReDMCSB DUNVIEW.C F0128:8318-8561 per-square scheduler bridge receipt.
  * Frame-local evidence: republished by every DM1 dungeon-view pass. */
 static M11_Dm1F0128PerSquareSchedulerReceipt
@@ -2235,6 +2241,40 @@ static void m11_dm1_invalidate_wall_inscription_material(void)
            sizeof(s_m11_dm1_inscription_host_presentation_receipt));
     memset(&s_m11_dm1_unreadable_inscription_host_presentation_receipt, 0,
            sizeof(s_m11_dm1_unreadable_inscription_host_presentation_receipt));
+    memset(&s_m11_dm1_viewport_inscription_draw_frame_receipt, 0,
+           sizeof(s_m11_dm1_viewport_inscription_draw_frame_receipt));
+}
+
+static void m11_dm1_note_viewport_inscription_frame(
+    const M11_GameViewState* state)
+{
+    M11_Dm1ViewportInscriptionDrawFrameReceipt* frame =
+        &s_m11_dm1_viewport_inscription_draw_frame_receipt;
+    if (!state || frame->valid) return;
+    frame->valid = 1;
+    frame->mapIndex = state->world.party.mapIndex;
+    frame->partyX = state->world.party.mapX;
+    frame->partyY = state->world.party.mapY;
+    frame->direction = state->world.party.direction;
+}
+
+static int m11_dm1_note_viewport_inscription_draw(
+    const M11_GameViewState* state, int mapX, int mapY,
+    int textStringIndex, int viewWallIndex)
+{
+    M11_Dm1ViewportInscriptionDrawFrameReceipt* frame =
+        &s_m11_dm1_viewport_inscription_draw_frame_receipt;
+    m11_dm1_note_viewport_inscription_frame(state);
+    if (!frame->valid || textStringIndex < 0) return -1;
+    if (frame->count >= M11_DM1_VIEWPORT_INSCRIPTION_DRAW_MAX) {
+        frame->overflow = 1;
+        return -1;
+    }
+    frame->entries[frame->count].mapX = mapX;
+    frame->entries[frame->count].mapY = mapY;
+    frame->entries[frame->count].textStringIndex = textStringIndex;
+    frame->entries[frame->count].viewWallIndex = viewWallIndex;
+    return frame->count++;
 }
 
 static void m11_publish_dm1_hoc_mirror_viewport_material(
@@ -71264,6 +71304,8 @@ typedef struct M11_PcOrnamentRaster {
     unsigned int destinationBeforeFNV1a;
     unsigned int destinationAfterFNV1a;
     unsigned int destinationChangedPixelCount;
+    M11_Dm1ViewportInscriptionIndexedMaterial* inscriptionCapture;
+    int inscriptionCaptureBlits;
 } M11_PcOrnamentRaster;
 
 /* COORD.C F0635:2300-2419, restricted to C696's checked ornament chain.
@@ -71361,6 +71403,17 @@ static void m11_pc_ornament_blit(void* user, const void* source, void* destinati
     (void)source; (void)destination; (void)source_width; (void)destination_width;
     if (source_x < 0 || source_y < 0 || source_x+xyz[2] > r->width ||
         source_y+xyz[3] > r->height) return;
+    if (r->inscriptionCapture && ++r->inscriptionCaptureBlits == 1 &&
+        xyz[2] > 0 && xyz[3] > 0 &&
+        xyz[2] <= M11_DM1_VIEWPORT_INSCRIPTION_PIXEL_SIDE &&
+        xyz[3] <= M11_DM1_VIEWPORT_INSCRIPTION_PIXEL_SIDE) {
+        r->inscriptionCapture->valid = 1;
+        r->inscriptionCapture->destinationX = M11_VIEWPORT_X + xyz[0];
+        r->inscriptionCapture->destinationY = M11_VIEWPORT_Y + xyz[1];
+        r->inscriptionCapture->width = xyz[2];
+        r->inscriptionCapture->height = xyz[3];
+        r->inscriptionCapture->transparentColor = transparent;
+    } else if (r->inscriptionCapture) r->inscriptionCapture->valid = 0;
     if (r->debugCapture) {
         r->destinationBeforeFNV1a = m11_framebuffer_rect_fnv1a(
             r->framebuffer, r->fbWidth, r->fbHeight,
@@ -71377,6 +71430,11 @@ static void m11_pc_ornament_blit(void* user, const void* source, void* destinati
             ((dy/2+(unsigned int)sy*dy)>>6)*r->slot->width +
             ((dx/2+(unsigned int)sx*dx)>>6)];
         if (r->palette) pixel = r->palette[pixel & 15];
+        if (r->inscriptionCapture && r->inscriptionCapture->valid) {
+            size_t captureAt = (size_t)y * M11_DM1_VIEWPORT_INSCRIPTION_PIXEL_SIDE + (size_t)x;
+            r->inscriptionCapture->indexed[captureAt] = pixel;
+            r->inscriptionCapture->alpha[captureAt] = pixel != transparent ? 255 : 0;
+        }
         if (pixel != transparent) {
             unsigned char* destination = r->framebuffer +
                 (M11_VIEWPORT_Y + xyz[1] + y) * r->fbWidth +
@@ -71461,6 +71519,7 @@ static int m11_draw_dm1_wall_ornament_host_material_receipt(
     unsigned int destinationChangedPixelCount = 0u;
     memset(&s_m11_dm1_wall_ornament_host_presentation_receipt, 0,
            sizeof(s_m11_dm1_wall_ornament_host_presentation_receipt));
+    s_m11_dm1_last_ornament_inscription_material.valid = 0;
     if (!state || !framebuffer || !material || !material->valid) {
         return 0;
     }
@@ -71527,6 +71586,19 @@ static int m11_draw_dm1_wall_ornament_host_material_receipt(
         raster.debugCapture = state->debugMovementTraceEnabled ? 1 : 0;
         raster.framebuffer = framebuffer; raster.fbWidth = fbW; raster.fbHeight = fbH;
         raster.palette = plan->paletteMapValid ? plan->paletteMap : NULL;
+        if (material->unreadableLineCount > 0) {
+            memset(&s_m11_dm1_last_ornament_inscription_material, 0,
+                   sizeof(s_m11_dm1_last_ornament_inscription_material));
+            s_m11_dm1_last_ornament_inscription_material.graphicIndex =
+                plan->graphicIndex;
+            s_m11_dm1_last_ornament_inscription_material.paletteMapValid =
+                plan->paletteMapValid;
+            if (plan->paletteMapValid)
+                memcpy(s_m11_dm1_last_ornament_inscription_material.paletteMap,
+                       plan->paletteMap, 16);
+            raster.inscriptionCapture =
+                &s_m11_dm1_last_ornament_inscription_material;
+        }
         /* DEFS.H M078 rounds by scale/2, not by a constant sixteen. */
         raster.width = ((int)slot->width*plan->sourceScaleX32 + (plan->sourceScaleX32>>1))>>5;
         raster.height = ((int)slot->height*plan->sourceScaleY32 + (plan->sourceScaleY32>>1))>>5;
@@ -71765,6 +71837,7 @@ static void m11_draw_dm1_wall_ornaments(const M11_GameViewState* state,
     if (!state || !state->assetsAvailable) {
         return;
     }
+    m11_dm1_note_viewport_inscription_frame(state);
     /* ReDMCSB DUNVIEW.C F0128 draws wall/ornament work square-by-square
      * from distant D3 toward near D1/D0.  Once a center wall-like square is
      * encountered, deeper squares are not visible behind that occluder.  The
@@ -71969,6 +72042,16 @@ static void m11_draw_dm1_wall_ornaments(const M11_GameViewState* state,
                 }
                 if (isInscription && spec.viewWallIndex != 12 &&
                     inscription.valid && maxHeight > 0) {
+                    int drawIndex = m11_dm1_note_viewport_inscription_draw(
+                        state, cell.mapX, cell.mapY,
+                        inscription.textStringIndex, spec.viewWallIndex);
+                    if (drawIndex >= 0 &&
+                        s_m11_dm1_last_ornament_inscription_material.valid) {
+                        s_m11_dm1_viewport_inscription_materials[drawIndex] =
+                            s_m11_dm1_last_ornament_inscription_material;
+                        s_m11_dm1_viewport_inscription_draw_frame_receipt
+                            .entries[drawIndex].materialAvailable = 1;
+                    }
                     /* ReDMCSB DUNVIEW.C F0107:3864-3901: side/depth views
                      * retain original ornament pixels, with TextString line
                      * count selecting only the unreadable box height. */
@@ -92242,6 +92325,11 @@ static void m11_repaint_dm1_f0128_front_wall_inscription(
         m11_draw_dm1_front_wall_inscription_material(
             state, &viewportReceipt.frontMaterial, framebuffer,
             framebufferWidth, framebufferHeight);
+        if (s_m11_dm1_inscription_host_presentation_receipt.valid)
+            m11_dm1_note_viewport_inscription_draw(
+                state, frontCell.mapX, frontCell.mapY,
+                s_m11_dm1_inscription_host_presentation_receipt.textStringIndex,
+                12);
         if (trace && s_m11_dm1_inscription_host_presentation_receipt.valid) {
             unsigned int afterFNV1a = m11_framebuffer_rect_fnv1a(
                 framebuffer, framebufferWidth, framebufferHeight,
@@ -106443,6 +106531,26 @@ void M11_GameView_GetDm1UnreadableInscriptionHostPresentationReceipt(
     if (outReceipt) {
         *outReceipt = s_m11_dm1_unreadable_inscription_host_presentation_receipt;
     }
+}
+
+void M11_GameView_GetDm1ViewportInscriptionDrawFrameReceipt(
+    M11_Dm1ViewportInscriptionDrawFrameReceipt* outReceipt)
+{
+    if (outReceipt) {
+        *outReceipt = s_m11_dm1_viewport_inscription_draw_frame_receipt;
+    }
+}
+
+int M11_GameView_CopyDm1ViewportInscriptionIndexedMaterial(
+    int drawIndex, M11_Dm1ViewportInscriptionIndexedMaterial* outMaterial)
+{
+    const M11_Dm1ViewportInscriptionDrawFrameReceipt* frame =
+        &s_m11_dm1_viewport_inscription_draw_frame_receipt;
+    if (!outMaterial || !frame->valid || frame->overflow ||
+        drawIndex < 0 || drawIndex >= frame->count ||
+        !frame->entries[drawIndex].materialAvailable) return 0;
+    *outMaterial = s_m11_dm1_viewport_inscription_materials[drawIndex];
+    return outMaterial->valid;
 }
 
 void M11_GameView_GetDm1F0128PerSquareSchedulerReceipt(
