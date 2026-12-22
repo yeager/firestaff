@@ -7897,6 +7897,15 @@ ReDMCSB `CHAMPION.C F0304:981` also enables it for Amiga 3.1/3.3/3.5;
 bind those editions after their package identities are admitted, and verify
 level-up and eye-release presentation with original media beyond PC 3.4.
 
+A separate direct-chamber continuation trial used the original PC34 archive,
+native boot, the declared early combat assist, and the complete chest,
+return, six-plate, field-exit, and northwest flag chain. Its live Door98
+route closed at map8 `(10,4,N)`, tick44649, HP128/140/27, while the terrain
+route remained open. The trial stopped before the chamber; it did not test
+key combat or pickup. The earlier tick32806 chamber witness has no preserved
+reproduction command in the checked-in documentation or available local logs,
+so its exact profile must be recovered before extending that witness.
+
 ### Assisted PC34 northwest approach after Vexirk73 refuge (2026-12-22)
 
 The bounded continuous original-media continuation described in DONE-dm1.md
