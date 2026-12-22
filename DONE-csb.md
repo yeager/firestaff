@@ -6794,3 +6794,13 @@ first original-STX Hatari inventory and native frames now differ at only
 The original-media regression compares the full frame outside a bounded
 10x32 mask around those tips; other Mirror and dungeon frames remain
 covered by their exact full-frame hashes.
+
+## Atari C027 physical text-input session
+
+ReDMCSB `REVIVE.C` F0281:515-529 accepts keyboard characters while the
+Reincarnate form is open. The live SDL host now keeps text input enabled for
+that form, alongside the launcher and CSB Utility editors. A boot-probe
+`text:A` token uses the same C027 host character consumer; paired with
+`key:a`, its first-name frame matches the recorded Hatari scancode-30 frame
+at all 64,000 RGB pixels after aligning the pointer hotspot. The full
+original-STX Entrance and Mirror regression passed with this path included.

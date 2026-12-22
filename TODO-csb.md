@@ -3388,6 +3388,9 @@ The boot-probe `key:return` token now moves this form to the title field
 and matches the C027 on-screen control and Hatari outside pointer positions.
 The live SDL rename route is source-backed; compare it with a physical
 keyboard event in a visible session before claiming full keyboard parity.
+The boot-probe `key:a,text:A` sequence now reproduces Hatari's first typed
+`A` frame exactly. A visible physical-keyboard run remains necessary to
+verify the platform's SDL text-input delivery and focus behavior.
 The title-field Return no-op now has a matching original Hatari capture.
 Title Backspace and the return to the name now match Hatari at every RGB
 pixel with a matched pointer position. Continue with longer edits and

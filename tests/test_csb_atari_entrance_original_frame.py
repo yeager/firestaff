@@ -385,6 +385,17 @@ def main() -> int:
         raise AssertionError(
             f"Atari rename A full RGB hash {digest} != Hatari "
             f"{EXPECTED_RENAME_A_FULL_SHA256}")
+    # Hatari's ST scancode 30 produces A in C027. A physical SDL key also
+    # emits text input; Phase A replays both events through the C027 host
+    # consumers rather than treating keydown itself as a printable glyph.
+    typed_a = capture_rgb(executable, media, scratch, 0,
+                          front_mirror + ",click:336:240,wait20,click:570:345,wait100,key:a,text:A,wait20,move:570:333,wait20",
+                          "inactive")
+    digest = hashlib.sha256(typed_a).hexdigest()
+    if digest != EXPECTED_RENAME_A_FULL_SHA256:
+        raise AssertionError(
+            f"Atari typed A full RGB hash {digest} != Hatari "
+            f"{EXPECTED_RENAME_A_FULL_SHA256}")
     # REVIVE.C F0281:529-530 moves to title immediately after the seventh
     # name character. The stable original capture includes that new cursor.
     full_name = capture_rgb(executable, media, scratch, 0,

@@ -1,5 +1,6 @@
 # Unreleased development notes
 
+- Enable host text input while the Atari CSB Reincarnate name form is open, allowing physical keyboard text to reach the original C027 editor.
 - Initialize Atari CSB Mirror recruits' Food and Water from the source RNG stream, correcting their initial inventory bar lengths; exact Hatari RNG alignment remains open.
 - Clear the Atari CSB inventory owner's status box before restoring its portrait, removing stale name pixels above the portrait.
 - Mark the DOS DM2 SKSAVE0 push/pull fixture as unavailable after corrected save decoding showed its supposed body tile is empty; its prior movement claims need a new authentic pose.

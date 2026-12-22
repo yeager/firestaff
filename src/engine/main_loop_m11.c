@@ -3008,7 +3008,7 @@ static void m11_apply_persisted_window_size(M11_PhaseA_Options* opts) {
 
 static void m11_sync_host_text_input(const M12_StartupMenuState* menuState,
                                       int launcherOwnsInput,
-                                      int csbUtilityOwnsInput,
+                                      int gameEditorOwnsInput,
                                       int* hostTextInputActive) {
     M12_StartupTextInputHostReceipt receipt;
     int active;
@@ -3017,10 +3017,10 @@ static void m11_sync_host_text_input(const M12_StartupMenuState* menuState,
     }
     active = *hostTextInputActive;
     memset(&receipt, 0, sizeof(receipt));
-    if (csbUtilityOwnsInput) {
-        /* F7028/F7041 own text while the native CSB editor field is active.
-         * SDL3 requires an explicit start, and leaving the launcher can stop
-         * SDL2 text events as well. Keep one host session across owners. */
+    if (gameEditorOwnsInput) {
+        /* ReDMCSB REVIVE.C F0281:515-529 accepts keyboard characters in
+         * C027; F7028/F7041 do likewise in the CSB Utility editor. SDL
+         * needs an active text-input session for either live field. */
         receipt.startTextInput = !active;
     } else if (!launcherOwnsInput) {
         receipt.stopTextInput = active;
@@ -5071,6 +5071,9 @@ static M12_MenuInput m11_next_script_input(const char** cursor,
                                           int debug);
 static M12_MenuInput m11_map_script_token(const char* token, size_t len);
 static int m11_dm1_rename_text_input_active(const M11_GameViewState* gameView);
+static int m11_dm1_rename_consume_text_input(M11_GameViewState* gameView,
+                                             const char* text,
+                                             M11_GameInputResult* outResult);
 static M11_GameInputResult m11_dm1_rename_handle_keydown(
     M11_GameViewState* gameView, int key, int keypadEnterKey);
 static int m11_push_script_event_token(const char* token, size_t len);
@@ -13174,6 +13177,25 @@ static int m11_push_script_event_token(const char* token, size_t len) {
     buffer[len] = '\0';
     memset(&ev, 0, sizeof(ev));
 
+    /* A physical printable key produces SDL text input after keydown.
+     * REVIVE.C F0281:515-529 consumes that character in the C027 editor;
+     * a key: token alone deliberately models only the key event. */
+    if (strncmp(buffer, "text:", 5) == 0 &&
+        buffer[5] >= 32 && buffer[5] <= 126 && buffer[6] == '\0') {
+#if SDL_VERSION_ATLEAST(3, 0, 0)
+        static char script_ascii[95][2];
+        unsigned int index = (unsigned char)buffer[5] - 32u;
+        script_ascii[index][0] = buffer[5];
+        ev.type = SDL_EVENT_TEXT_INPUT;
+        ev.text.text = script_ascii[index];
+#else
+        ev.type = SDL_TEXTINPUT;
+        ev.text.text[0] = buffer[5];
+        ev.text.text[1] = '\0';
+#endif
+        return SDL_PushEvent(&ev) > 0;
+    }
+
     if (strcmp(buffer, "touch-swipe-up") == 0 ||
         strcmp(buffer, "touch-swipe-left") == 0) {
         const int swipeUp = strcmp(buffer, "touch-swipe-up") == 0;
@@ -13337,6 +13359,9 @@ static int m11_script_event_token_is_valid(const char* token, size_t len) {
     }
     memcpy(buffer, token, len);
     buffer[len] = '\0';
+    if (strncmp(buffer, "text:", 5) == 0) {
+        return buffer[5] >= 32 && buffer[5] <= 126 && buffer[6] == '\0';
+    }
     if (strcmp(buffer, "click:dm2-new-game") == 0) {
         return 1;
     }
@@ -13454,6 +13479,13 @@ static int m11_apply_boot_probe_event_token(M11_GameViewState* gameView,
     }
     memcpy(buffer, token, len);
     buffer[len] = '\0';
+    if (strncmp(buffer, "text:", 5) == 0 && buffer[5] >= 32 &&
+        buffer[5] <= 126 && buffer[6] == '\0') {
+        /* Phase A bypasses SDL's event pump. Keep its explicit text token
+         * on the same C027 host consumer used by live SDL_TEXTINPUT. */
+        return m11_dm1_rename_consume_text_input(gameView, buffer + 5,
+                                                 outResult);
+    }
     if (strncmp(buffer, "key:", 4) == 0) {
         int keycode = m11_script_keycode_from_name(buffer + 4);
         /* ReDMCSB REVIVE.C F0281:535-545 moves Return from the name to
@@ -18545,7 +18577,8 @@ int M11_PhaseA_Run(const M11_PhaseA_Options* opts) {
                 g_m11_debug_polled_at_counter;
         }
         m11_sync_host_text_input(&menuState, useModern && !gameView.active,
-                                 M11_GameView_CsbFmtownsUtilityTextInputActive(&gameView),
+                                 M11_GameView_CsbFmtownsUtilityTextInputActive(&gameView) ||
+                                     (gameView.active && gameView.candidateMirrorRenameActive),
                                  &startupTextInputActive);
         if (quitRequested) {
             break;
@@ -18855,7 +18888,8 @@ native_end_return_to_menu:
                         if (quitRequested) break;
                     }
                     m11_sync_host_text_input(&menuState, useModern && !gameView.active,
-                        M11_GameView_CsbFmtownsUtilityTextInputActive(&gameView),
+                        M11_GameView_CsbFmtownsUtilityTextInputActive(&gameView) ||
+                            (gameView.active && gameView.candidateMirrorRenameActive),
                         &startupTextInputActive);
                     if (menuState.shouldExit) {
                         break;
