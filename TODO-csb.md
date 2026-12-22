@@ -3506,6 +3506,11 @@ physical keyboard input.
 
 ## Atari mirror recruit RNG alignment
 
+The second Mirror approach at (10,8) north now matches original-STX Hatari
+on the full frame. Open its candidate, compare the Resurrect result, and
+test whether a two-champion party survives the map 1 stair route. The
+single-champion Hatari party died shortly after arrival at (5,12).
+
 The first original-STX Hatari inventory frame after Mirror Resurrect and the
 native boot-probe frame differ in their Food and Water bar lengths. The
 source-backed two-draw initialization is implemented and tested, but the

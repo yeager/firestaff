@@ -7273,3 +7273,14 @@ Additional timed original-media captures match four more Hatari C015 stages;
 the live regression now locks the early `grab0008`, middle `grab0011` and
 late `grab0013` surfaces. Their exact hashes and source-model VBlank indices
 are recorded in `parity-evidence/csb-atari-c015-scroll-20261219.md`.
+
+## Second Atari Champion Mirror approach
+
+After the first Mirror Resurrect, original-STX Hatari RAM confirms the route
+from (9,9) west to (10,8) north: turn north, step, turn east, step, turn
+north. The wall at (10,7) displays another Champion Mirror. ReDMCSB
+`CLIKMENU.C:F0366` handles these turns and steps. The native original-media
+boot probe reaches the same party pose; its complete 320x200 RGB image,
+including the second portrait and pointer, matches Hatari on all 64,000
+pixels (SHA-256 `f070a8a4161978f80e9176e3232364d751336394e18cfbadb54d6d0f45eeb65d`).
+This verifies the approach frame, not candidate selection or recruitment.

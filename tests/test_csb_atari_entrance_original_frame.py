@@ -541,6 +541,21 @@ def main() -> int:
         resurrect_west +
         ",turn-right,wait20,click:504:243,wait64,up,wait20,up,wait20",
         "inactive", "5,12,3", expected_map=1)
+    # A second original portrait sensor is on the north wall at (10,7).
+    # ReDMCSB CLIKMENU.C F0366 handles these turns and steps. Hatari RAM
+    # confirms (10,8) facing north after recruiting the first champion;
+    # the complete original-STX frame, including the second portrait and
+    # pointer, is stable across independent boots.
+    second_mirror = front_mirror + \
+        ",click:336:240,wait20,click:360:345,wait20,move:456:453,wait20" + \
+        ",turn-right,wait20,up,wait20,turn-right,wait20,up,wait20" + \
+        ",turn-left,wait20"
+    digest = hashlib.sha256(capture_rgb(
+        executable, media, scratch, 0, second_mirror,
+        "inactive", "10,8,0")).hexdigest()
+    if digest != "f070a8a4161978f80e9176e3232364d751336394e18cfbadb54d6d0f45eeb65d":
+        raise AssertionError(
+            f"Atari second Mirror approach RGB hash {digest} != Hatari frame")
     # F0366:180 admits a north turn and two steps to (11,12). The
     # boot-probe state distinguishes this from the same-looking south hall.
     digest = hashlib.sha256(capture_rgb(

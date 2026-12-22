@@ -1,5 +1,6 @@
 # Unreleased development notes
 
+- Match the original Atari CSB second Champion Mirror approach at (10,8) north to Hatari on all 64,000 RGB pixels after recruiting the first champion.
 - Restore DOS DM2 delayed sound lookup when PROCESS_SOUND replays a queued event.
 - Present the original Atari CSB C015 message's intermediate scroll frames during the normal SDL loop; one live original-STX frame now matches Hatari across the full message area.
 - Enable the DOS DM2 character-sheet Sleep button and dungeon Wake click through the source pointer rectangles.
