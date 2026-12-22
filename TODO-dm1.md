@@ -7826,6 +7826,11 @@ native ticks through T34814. Group75 stayed at `(7,1)`, party HP stayed
 15/19/13, and the projected `(7,0)` step at T34815 remained distance one.
 The guard made no unsafe input; star, chest and Gem kept unique owners.
 This wait did not open the sensor route.
+A separate bounded original-media public retreat trial from T34807 queued
+movement during cooldown and reached `(9,0)` at T34810 with CHANI HP14,
+then `(10,0)` at T34813 with HP13. Group75 remained `(7,1)` throughout.
+A native hit at T34816 dropped CHANI to HP5, and the HP guard stopped
+the trial; no further sensor approach was attempted.
 
 A read-only original-media survey at that field exit finds the corridor
 waypoints `(10,2)`, `(10,1)` and `(10,0)` live-reachable, while `(9,0)`
