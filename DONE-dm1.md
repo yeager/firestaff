@@ -10452,3 +10452,15 @@ The party immediately strafes south to `(17,4,E)` and the native first
 plate launches a fireball by tick34599. All three champions remain alive
 at HP20/19/13; item, chest `0x2405` and Green Gem `0x2848` each have one
 owner. The remaining five plates and field exit remain open.
+
+## Normal PC34 second six-plate activation (2026-12-21)
+
+A focused continuous original-media replay adds
+`FIRESTAFF_TEST_DM1_NORMAL_MAP8_SECOND_PLATE_ONLY=1` to the verified
+first-plate flags and exits 0. After the first fireball retires, public
+inventory input retrieves distinct original carried item `0x1827`.
+A rendered floor click drops it on sensor258 at `(18,4)`, and an immediate
+north strafe escapes the lower firing row. The second native fireball
+launches by tick34613 with the party at `(17,3,E)`, HP20/19/13. Both
+plate items, the chest and Green Gem each retain one owner. Four plates
+and the field exit remain open.

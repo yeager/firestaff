@@ -7681,8 +7681,12 @@ source-paid WUUF Lo Vi after Door98 and walking directly from `(9,9,N)`.
 The first plate is now verified: public drop of original item `0x2802`
 onto `(18,3)` activates sensor261, launches a native fireball, and leaves
 the party at `(17,4,E)`, tick34599, HP20/19/13, with unique item, chest
-and Gem owners. Activate the remaining five original plates and cross
-their fireball field while preserving those objects. The earlier
+and Gem owners. A later focused normal-resource replay activates the
+second plate `(18,4)` with distinct item `0x1827`, avoids its native
+fireball by strafing north, and reaches `(17,3,E)` at tick34613,
+HP20/19/13, with both plate items, chest and Gem uniquely owned.
+Activate the remaining four plates and cross their fireball field while
+preserving those objects. The earlier
 map9 reciprocal-return branch below remains a separate verified route.
 
 A separate continuous normal-resource original-media replay reaches map9
