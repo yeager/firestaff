@@ -7755,7 +7755,11 @@ HP20/19/13; all five source objects remain uniquely owned. The sixth
 plate then activates through public pickup and reuse of `0x1827` on
 sensor260 `(20,4)`. West and north movement avoid its native fireball;
 the party reaches `(18,3,E)`, tick34682, HP20/19/13, with all five source
-objects uniquely owned. Crossing the fireball field remains open. The earlier
+objects uniquely owned. A later focused normal-resource replay uses
+original carried item `0x282a` to cover the vacated third plate, waits
+for native fireballs to retire, and crosses to `(21,3,E)` at tick34720,
+HP20/19/13, with all six source objects uniquely owned. Continue toward
+the northwest sensor and Skeleton Key from this verified field exit. The earlier
 map9 reciprocal-return branch below remains a separate verified route.
 
 A separate continuous normal-resource original-media replay reaches map9

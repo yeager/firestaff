@@ -10534,3 +10534,16 @@ escape the lower firing row before its native fireball arrives. The party
 reaches `(18,3,E)` at tick34682, HP20/19/13; all three plate items,
 chest and Green Gem retain one owner each. The six plate activations are
 verified, while crossing the fireball field remains open.
+
+## Normal PC34 six-plate field exit (2026-12-21)
+
+A focused continuous original-media replay adds
+`FIRESTAFF_TEST_DM1_NORMAL_MAP8_FIELD_EXIT_ONLY=1` to the verified
+first-through-sixth flags and exits 0. After the sixth fireball retires,
+public inventory input retrieves unique original carried item `0x282a`.
+A rendered floor drop covers the vacated third plate `(19,3)`; public
+west and south movement escapes its new upper-row fireball. After both
+native firing rows clear, ordinary movement crosses the spent field to
+map8 `(21,3,E)` at tick34720. All three original champions remain alive
+at HP20/19/13. The three reused plate items, cover item, chest and
+Green Gem each retain one owner. The route beyond the field remains open.
