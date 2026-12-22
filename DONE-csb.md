@@ -7007,6 +7007,16 @@ SHA-256 `512deeea4da75536a8457402d7ffcd80c99fa043be632110642ff672f3d3fec7`.
 This verifies the selected route and 64,000 RGB pixels, not the next cells
 or other interactions.
 
+## Atari post-Cancel southwest passage
+
+ReDMCSB `CLIKMENU.C` F0366:180 processes the empty party's further south
+step to (14,11), west turn and step to (13,11), then south turn and step to
+(13,12). Original STX Hatari and the native boot probe match all 64,000 RGB
+pixels at each stable step. The focused original-media regression retains
+the final (13,12) full-frame checkpoint, SHA-256
+`82ecb7aa575380fce01cf484b19141c6b8c3e847f578966247548fcc6bab21e9`.
+Later cells and other interactions remain open.
+
 ## Atari ST CHAOS title zoom sampling
 
 ReDMCSB `BLTSHRNK.C` F0129's Atari assembly (lines 252-276) starts both
