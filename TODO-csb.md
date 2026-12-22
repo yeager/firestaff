@@ -3623,7 +3623,8 @@ unresolved owners. Add each source actor class only with verified geometry,
 material and interaction coverage.
 Map-1 F0195 activation now feeds five source-cell positions from two groups
 and their edition-specific aspects into a GPU diagnostic in both F31 editions.
-The bounded aspect cache avoids repeated uploads in a static F31 probe.
+Bounded CPU and GPU aspect caches avoid repeated mesh building and uploads
+in a static F31 probe.
 Measure moving-scene performance. The source-tick C37 turn now changes the
 GPU viewport; verify square-to-square movement and attacks after runtime
 ticks. Resolve F0115 occlusion and

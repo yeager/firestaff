@@ -7946,3 +7946,19 @@ inspected. One local Mesa radeonsi run of 120 static original door frames,
 including synchronous readback, measured 0.905 ms p50 and 0.920 ms p95.
 This verifies the focused pass and one static performance sample, not a
 multi-scale cinematic bloom, moving-scene budget or M11 integration.
+
+## V2.2 cached source mummy aspects
+
+The reusable CSB GL viewport now caches the eight possible F31 mummy
+aspect/mirror images and their source-silhouette meshes in bounded CPU
+memory. A palette or original-graphics owner change invalidates the cache;
+individual actor packets still receive live source-cell transforms each
+frame. English and Japanese original-media GPU probes remain pixel-identical
+to the independent five-actor diagnostic, including palette inversion,
+restore and a C37-driven group turn. The optional 120-frame static actor
+benchmark includes source-scene assembly, actor packets, bloom and
+synchronous readback. Sequential local Mesa radeonsi samples measured
+1.009 ms p50 / 1.113 ms p95 (English) and 1.001 ms p50 / 1.021 ms p95
+(Japanese), versus prior local samples around 1.53 ms p50 before the CPU
+aspect cache. These are limited local samples, not a moving-scene or M11
+frame-time guarantee.

@@ -138,9 +138,11 @@ int main(int argc, char **argv)
     int active_actor_count = 0;
     int runtime_initialized = 0;
     int bench = argc == 5 && strcmp(argv[4], "--bench") == 0;
+    int bench_actors = argc == 5 &&
+                       strcmp(argv[4], "--bench-actors") == 0;
     int ok = 0;
     if (argc < 4 || argc > 9) {
-        fputs("usage: probe original-DUNGEON.DAT original-GRAPHICS.DAT original-CHTW.EXP [reference.ppm [low-exposure.ppm [actor.ppm [active.ppm [turned.ppm]]]] | --bench]\n",
+        fputs("usage: probe original-DUNGEON.DAT original-GRAPHICS.DAT original-CHTW.EXP [reference.ppm [low-exposure.ppm [actor.ppm [active.ppm [turned.ppm]]]] | --bench | --bench-actors]\n",
               stderr);
         return 2;
     }
@@ -207,7 +209,8 @@ int main(int argc, char **argv)
         !csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
                                   second, pixels, WIDTH * 4) ||
         memcmp(first, second, pixels) != 0 ||
-        !write_capture(argc >= 5 && !bench ? argv[4] : NULL, first))
+        !write_capture(argc >= 5 && !bench && !bench_actors
+                           ? argv[4] : NULL, first))
         goto cleanup;
     if (!csb_v22_gl_renderer_set_bloom(&renderer, 0.0f) ||
         !csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
@@ -577,6 +580,29 @@ int main(int argc, char **argv)
     for (i = 0; i < pixels; i += 4)
         turn_changed += memcmp(first + i, second + i, 3u) != 0;
     if (turn_changed < 100u) goto cleanup;
+    if (bench_actors) {
+        double milliseconds[120];
+        uint64_t frequency = SDL_GetPerformanceFrequency();
+        int frame;
+        memcpy(saved, first, pixels);
+        for (frame = -20; frame < 120; ++frame) {
+            uint64_t start = SDL_GetPerformanceCounter();
+            if (!csb_v22_gl_viewport_draw(
+                    &viewport, profile, runtime, initial_palette,
+                    view_projection, first, pixels, WIDTH * 4,
+                    &viewport_quads)) goto cleanup;
+            if (frame >= 0)
+                milliseconds[frame] =
+                    (double)(SDL_GetPerformanceCounter() - start) *
+                    1000.0 / (double)frequency;
+        }
+        if (memcmp(first, saved, pixels) != 0) goto cleanup;
+        qsort(milliseconds, 120, sizeof(milliseconds[0]),
+              compare_milliseconds);
+        printf("CSB V2.2 five-actor viewport bench: frames=120 p50=%.3fms p95=%.3fms renderer=%s\n",
+               milliseconds[60], milliseconds[114],
+               (const char *)glGetString(GL_RENDERER));
+    }
     printf("CSB V2.2 reusable GL: door=%d entrance=%d active=%d actors=%d uploads=%llu changed=%zu transitions=%zu palette_changed=%zu atmosphere_changed=%zu bloom_changed=%zu exposure_changed=%zu actor_changed=%zu group_changed=%zu active_changed=%zu turn_changed=%zu viewport=door/entrance/palette/invalid/unresolved-gate/active-mummy restored=yes\n",
            quads, entrance_quads, active_quads, active_actor_count,
            (unsigned long long)cached_uploads,

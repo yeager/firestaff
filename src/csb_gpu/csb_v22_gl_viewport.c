@@ -14,13 +14,24 @@
 #include <stdlib.h>
 #include <string.h>
 
+#define CSB_V22_VIEWPORT_MUMMY_ASPECTS 8
+
+typedef struct CSB_V22_ViewportMummyAspect {
+    uint8_t rgba[CSB_V22_F31_MUMMY_MAX_RGBA_BYTES];
+    CSB_V22_MummyMesh mesh;
+    int width, height, valid;
+} CSB_V22_ViewportMummyAspect;
+
 typedef struct CSB_V22_GLViewportState {
     CSB_V22_GLRenderer renderer;
     CSB_V22_LiveMaterialF31 *material;
     uint8_t palette_rgb6[16][3];
-    CSB_V22_MummyMesh *mummy_mesh;
     CSB_V22_ActorPacket *actor_packets;
-    uint8_t (*actor_rgba)[CSB_V22_F31_MUMMY_MAX_RGBA_BYTES];
+    CSB_V22_ViewportMummyAspect *mummy_aspects;
+    uint8_t actor_palette_rgb6[16][3];
+    const uint8_t *actor_graphics;
+    size_t actor_graphics_size;
+    int actor_cache_valid;
     int healthy;
 } CSB_V22_GLViewportState;
 
@@ -31,9 +42,8 @@ void csb_v22_gl_viewport_close(CSB_V22_GLViewport *viewport)
         return;
     csb_v22_gl_renderer_destroy(&state->renderer);
     csb_v22_live_material_free_f31(state->material);
-    free(state->mummy_mesh);
     free(state->actor_packets);
-    free(state->actor_rgba);
+    free(state->mummy_aspects);
     free(state);
     viewport->state = NULL;
 }
@@ -50,13 +60,11 @@ int csb_v22_gl_viewport_open(
     state = (CSB_V22_GLViewportState *)calloc(1, sizeof(*state));
     if (!state) return 0;
     viewport->state = state;
-    state->mummy_mesh = (CSB_V22_MummyMesh *)malloc(
-        sizeof(*state->mummy_mesh));
     state->actor_packets = (CSB_V22_ActorPacket *)calloc(
         CSB_V22_GL_MAX_ACTORS, sizeof(*state->actor_packets));
-    state->actor_rgba = (uint8_t (*)[CSB_V22_F31_MUMMY_MAX_RGBA_BYTES])calloc(
-        CSB_V22_GL_MAX_ACTORS, CSB_V22_F31_MUMMY_MAX_RGBA_BYTES);
-    if (!state->mummy_mesh || !state->actor_packets || !state->actor_rgba ||
+    state->mummy_aspects = (CSB_V22_ViewportMummyAspect *)calloc(
+        CSB_V22_VIEWPORT_MUMMY_ASPECTS, sizeof(*state->mummy_aspects));
+    if (!state->actor_packets || !state->mummy_aspects ||
         !csb_v22_live_material_build_f31(profile, active_palette_rgb6,
                                           &state->material) ||
         !csb_v22_source_environment_build(
@@ -99,6 +107,20 @@ static int prepare_mummy_actors(
     graphics_size = profile->fmtowns_graphics_bytes
         ? profile->fmtowns_graphics_size : profile->media_graphics_size;
     if (!graphics) return -1;
+    if (!state->actor_cache_valid ||
+        state->actor_graphics != graphics ||
+        state->actor_graphics_size != graphics_size ||
+        memcmp(state->actor_palette_rgb6, active_palette_rgb6,
+               sizeof(state->actor_palette_rgb6)) != 0) {
+        int slot;
+        for (slot = 0; slot < CSB_V22_VIEWPORT_MUMMY_ASPECTS; ++slot)
+            state->mummy_aspects[slot].valid = 0;
+        memcpy(state->actor_palette_rgb6, active_palette_rgb6,
+               sizeof(state->actor_palette_rgb6));
+        state->actor_graphics = graphics;
+        state->actor_graphics_size = graphics_size;
+        state->actor_cache_valid = 1;
+    }
     memcpy(palette, active_palette_rgb6, sizeof(palette[0]) * 16u);
     for (item = 0; item < resolved.count; ++item) {
         const CSB_V22_SceneThing *group = &resolved.items[item];
@@ -111,38 +133,48 @@ static int prepare_mummy_actors(
             CSB_V22_F31_MummyAspect aspect;
             int mirror, width, height, x, y;
             float actor_x, actor_z;
+            CSB_V22_ViewportMummyAspect *cached;
             uint8_t *rgba;
             if (count >= CSB_V22_GL_MAX_ACTORS) return -1;
-            rgba = state->actor_rgba[count];
             /* ReDMCSB DUNVIEW.C F0115:5220-5242 reads live C04 cells,
              * directions and aspect; 5319-5394 chooses the source image. */
             if (!csb_v22_mummy_aspect_for_group_pc34(
-                    group, runtime->party_dir, member, &aspect, &mirror) ||
-                !csb_v22_fmtowns_mummy_aspect_build(
-                    graphics, graphics_size, palette, aspect, rgba,
-                    CSB_V22_F31_MUMMY_MAX_RGBA_BYTES, &width, &height))
+                    group, runtime->party_dir, member, &aspect, &mirror))
                 return -1;
-            if (mirror)
-                for (y = 0; y < height; ++y)
-                    for (x = 0; x < width / 2; ++x) {
-                        int component;
-                        for (component = 0; component < 4; ++component) {
-                            size_t left = ((size_t)y * width + x) * 4u +
-                                          component;
-                            size_t right = ((size_t)y * width +
-                                            width - 1 - x) * 4u + component;
-                            uint8_t hold = rgba[left];
-                            rgba[left] = rgba[right];
-                            rgba[right] = hold;
+            cached = &state->mummy_aspects[(int)aspect * 2 + !!mirror];
+            rgba = cached->rgba;
+            if (!cached->valid) {
+                if (!csb_v22_fmtowns_mummy_aspect_build(
+                        graphics, graphics_size, palette, aspect, rgba,
+                        sizeof(cached->rgba), &width, &height)) return -1;
+                if (mirror)
+                    for (y = 0; y < height; ++y)
+                        for (x = 0; x < width / 2; ++x) {
+                            int component;
+                            for (component = 0; component < 4; ++component) {
+                                size_t left = ((size_t)y * width + x) * 4u +
+                                              component;
+                                size_t right = ((size_t)y * width +
+                                                width - 1 - x) * 4u +
+                                               component;
+                                uint8_t hold = rgba[left];
+                                rgba[left] = rgba[right];
+                                rgba[right] = hold;
+                            }
                         }
-                    }
-            if (!csb_v22_mummy_mesh_build(
-                    rgba, (size_t)width * height * 4u, width, height,
-                    state->mummy_mesh) ||
-                !csb_v22_scene_creature_position_pc34(
+                if (!csb_v22_mummy_mesh_build(
+                        rgba, (size_t)width * height * 4u, width, height,
+                        &cached->mesh)) return -1;
+                cached->width = width;
+                cached->height = height;
+                cached->valid = 1;
+            }
+            width = cached->width;
+            height = cached->height;
+            if (!csb_v22_scene_creature_position_pc34(
                     group, runtime->party_dir, member, &actor_x, &actor_z) ||
                 !csb_v22_actor_packet_from_mummy(
-                    state->mummy_mesh, actor_x, actor_z,
+                    &cached->mesh, actor_x, actor_z,
                     &state->actor_packets[count])) return -1;
             draws[count].packet = &state->actor_packets[count];
             draws[count].rgba = rgba;
