@@ -6801,6 +6801,14 @@ The native original-STX boot probe matches that complete closed frame. The
 regression now checks the open and closed states in sequence. This does not
 resolve the independent sessions' Food and Water RNG seed mismatch while
 inventory is open.
+ReDMCSB `COMMAND.C` F0380:2180-2184 accepts an F-key inventory index only
+when it is below the party champion count. With just the first Mirror recruit,
+F2 leaves the closed dungeon frame unchanged in Hatari and in the native
+original-STX probe at all 64,000 RGB pixels. F2 while that recruit's inventory
+is open leaves the panel selected in both; outside the bounded bar-tip area,
+the native and Hatari frames match. The emulator's bar tip itself changed by
+14 pixels between its F1 and F2 captures, so that comparison does not prove
+bar timing or RNG state parity.
 
 ## Atari C027 physical text-input session
 

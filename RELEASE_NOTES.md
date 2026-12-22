@@ -1,5 +1,6 @@
 # Unreleased development notes
 
+- Verify against Hatari that F2 cannot open an absent second champion's inventory after the first Atari CSB Mirror recruit, whether the first inventory is closed or open.
 - Verify that pressing F1 twice after the first Atari CSB Mirror Resurrect restores the exact original dungeon frame; the open inventory still has an unresolved Food and Water RNG seed difference.
 - Enable host text input while the Atari CSB Reincarnate name form is open, allowing physical keyboard text to reach the original C027 editor.
 - Initialize Atari CSB Mirror recruits' Food and Water from the source RNG stream, correcting their initial inventory bar lengths; exact Hatari RNG alignment remains open.

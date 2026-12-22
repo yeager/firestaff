@@ -298,6 +298,15 @@ def main() -> int:
     if digest != EXPECTED_RESURRECT_SHA256:
         raise AssertionError(
             f"Atari resurrected RGB hash {digest} != Hatari {EXPECTED_RESURRECT_SHA256}")
+    # COMMAND.C F0380 rejects F2 when only champion 0 is in the party.
+    # Hatari leaves this closed dungeon frame unchanged.
+    absent_champion = capture_rgb(executable, media, scratch, 0,
+                                  resurrect_script + ",key:f2,wait20", "inactive")
+    digest = hashlib.sha256(absent_champion).hexdigest()
+    if digest != EXPECTED_RESURRECT_SHA256:
+        raise AssertionError(
+            f"Atari absent-champion F2 full RGB hash {digest} != Hatari "
+            f"{EXPECTED_RESURRECT_SHA256}")
     # CHAMDRAW.C F0292 clears the selected C151 status box before F0354
     # restores its portrait. Hatari's inventory differs from this native
     # capture only at the two Food/Water bar tips because the sessions do
@@ -308,6 +317,16 @@ def main() -> int:
     if digest != EXPECTED_RESURRECT_INVENTORY_MASKED_SHA256:
         raise AssertionError(
             f"Atari inventory outside Food/Water bar tips {digest} != Hatari "
+            f"{EXPECTED_RESURRECT_INVENTORY_MASKED_SHA256}")
+    # F2 also leaves champion 0's open inventory selected. Hatari's bar
+    # tip advances between captures; compare the established bounded area.
+    absent_champion_open = capture_rgb(
+        executable, media, scratch, 0,
+        resurrect_script + ",key:f1,wait20,key:f2,wait20", "inactive")
+    digest = masked_regions_sha256(absent_champion_open, (192, 102, 202, 134))
+    if digest != EXPECTED_RESURRECT_INVENTORY_MASKED_SHA256:
+        raise AssertionError(
+            f"Atari absent-champion F2 inventory hash {digest} != Hatari "
             f"{EXPECTED_RESURRECT_INVENTORY_MASKED_SHA256}")
     # A second F1 closes the inventory. Hatari returns to the exact first
     # Resurrect frame, including the dungeon viewport and status box.
