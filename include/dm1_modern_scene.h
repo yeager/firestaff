@@ -11,6 +11,7 @@ extern "C" {
 #define DM1_MODERN_MATERIAL_CAPACITY 16
 #define DM1_MODERN_PRIMITIVE_CAPACITY 128
 #define DM1_MODERN_PROCEDURAL_TILE_SIZE 16
+#define DM1_MODERN_POINT_SHADOW_BINS 512
 
 typedef enum Dm1ModernPrimitiveKind {
     DM1_MODERN_CREATURE = 1,
@@ -87,6 +88,7 @@ typedef struct Dm1ModernScene {
     float pointLightColor[3];
     float pointLightIntensity;
     float pointLightRadius;
+    float pointShadowSoftnessRadians; /* Optional 3-tap angular penumbra approximation. */
     Dm1ModernPrimitive primitives[DM1_MODERN_PRIMITIVE_CAPACITY];
     int primitiveCount;
 } Dm1ModernScene;

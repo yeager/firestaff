@@ -16,6 +16,56 @@ static const uint8_t *texel(const Dm1ModernTexture *t,float u,float v){
  return t->rgba8+(size_t)y*t->strideBytes+x*4;
 }
 
+static float point_shadow_ray(const Dm1ModernScene *s,float dx,float dz){
+ float px=s->pointLightPosition[0],pz=s->pointLightPosition[2];
+ float radius=s->pointLightRadius;
+ int x=(int)floorf(px),z=(int)floorf(pz),stepX=dx>=0.0f?1:-1,stepZ=dz>=0.0f?1:-1;
+ float nextX=fabsf(dx)>0.00001f?((stepX>0?x+1.0f:(float)x)-px)/dx:1.0e30f;
+ float nextZ=fabsf(dz)>0.00001f?((stepZ>0?z+1.0f:(float)z)-pz)/dz:1.0e30f;
+ float deltaX=fabsf(dx)>0.00001f?fabsf(1.0f/dx):1.0e30f;
+ float deltaZ=fabsf(dz)>0.00001f?fabsf(1.0f/dz):1.0e30f;
+ float distance=0.0f;
+ int step;
+ for(step=0;step<DM1_MODERN_GRID_SIZE*2+2;step++){
+  if(x<0||z<0||x>=DM1_MODERN_GRID_SIZE||z>=DM1_MODERN_GRID_SIZE)return radius;
+  if(s->solid[z][x])return distance;
+  if(nextX<nextZ){distance=nextX;x+=stepX;nextX+=deltaX;}
+  else{distance=nextZ;z+=stepZ;nextZ+=deltaZ;}
+  if(distance>=radius)return radius;
+ }
+ return radius;
+}
+
+static void point_shadow_build(const Dm1ModernScene *s,
+                               float depth[DM1_MODERN_POINT_SHADOW_BINS]){
+ int i;
+ for(i=0;i<DM1_MODERN_POINT_SHADOW_BINS;i++){
+  float angle=((i+0.5f)/DM1_MODERN_POINT_SHADOW_BINS-0.5f)*6.2831853f;
+  depth[i]=point_shadow_ray(s,cosf(angle),sinf(angle));
+ }
+}
+
+static float point_shadow_visibility(const Dm1ModernScene *s,const float *depth,
+                                      const float position[3]){
+ float dx=position[0]-s->pointLightPosition[0];
+ float dz=position[2]-s->pointLightPosition[2];
+ float distance=sqrtf(dx*dx+dz*dz);
+ float angle=atan2f(dz,dx)/6.2831853f+0.5f;
+ float offset=fmaxf(0.0f,fminf(s->pointShadowSoftnessRadians,0.12f))/6.2831853f;
+ int taps=offset>0.0f?3:1,k;
+ float visibility=0.0f;
+ for(k=0;k<taps;k++){
+  float u=angle+(k-1)*offset;
+  int index;
+  if(taps==1)u=angle;
+  u-=floorf(u);
+  index=(int)(u*DM1_MODERN_POINT_SHADOW_BINS);
+  if(index>=DM1_MODERN_POINT_SHADOW_BINS)index=0;
+  visibility+=distance<=depth[index]+0.035f?1.0f:0.0f;
+ }
+ return visibility/taps;
+}
+
 static void environment(const Dm1ModernScene *s,const float direction[3],float out[3]){
  const Dm1ModernEnvironment *e=&s->environment;
  int x,y,c;
@@ -122,7 +172,7 @@ int dm1_modern_scene_add_primitive(Dm1ModernScene *scene,
 
 static void shade(const Dm1ModernScene *s,unsigned id,const float geometryN[3],
                   const float view[3],const float position[3],float u,float v,
-                  float depth,float out[3],float normal[3]){
+                  float depth,const float *pointShadow,float out[3],float normal[3]){
  const Dm1ModernMaterial *m=&s->materials[id];
  const uint8_t *a=texel(&m->albedo,u,v),*r=texel(&m->roughnessMap,u,v),*n=texel(&m->normal,u,v);
  float base[3],light[3],halfway[3],envDiffuse[3],envSpecular[3],reflection[3];
@@ -153,7 +203,8 @@ static void shade(const Dm1ModernScene *s,unsigned id,const float geometryN[3],
   float falloff=1.0f-pointDistance/s->pointLightRadius;
   unit(point);
   pointFactor=falloff*falloff*limit(dot(normal,point),0.0f,1.0f)*
-      fmaxf(0.0f,s->pointLightIntensity);
+      fmaxf(0.0f,s->pointLightIntensity)*
+      (pointShadow?point_shadow_visibility(s,pointShadow,position):1.0f);
  }
  for(c=0;c<3;c++)reflection[c]=2.0f*dot(normal,view)*normal[c]-view[c];
  unit(reflection);environment(s,normal,envDiffuse);environment(s,reflection,envSpecular);
@@ -215,7 +266,7 @@ static void previous_pixel(const Dm1ModernCamera *camera,float x,float y,float z
 
 static void draw_primitives(const Dm1ModernScene *scene,const Dm1ModernCamera *camera,
                             const Dm1ModernFrame *frame,float forwardX,float forwardZ,
-                            float focal){
+                            float focal,const float *pointShadow){
  int primitiveIndex;
  for(primitiveIndex=0;primitiveIndex<scene->primitiveCount;primitiveIndex++){
   const Dm1ModernPrimitive *p=&scene->primitives[primitiveIndex];
@@ -250,7 +301,8 @@ static void draw_primitives(const Dm1ModernScene *scene,const Dm1ModernCamera *c
       (sprite&&sprite[3]<128))continue;
    {
     float position[3]={p->x,p->y,p->z};
-    shade(scene,p->materialId,facing,view,position,u,v,distance,color,normal);
+    shade(scene,p->materialId,facing,view,position,u,v,distance,
+          pointShadow,color,normal);
    }
    if(sprite)for(c=0;c<3;c++)color[c]*=scene->srgbToLinear[sprite[c]];
    for(c=0;c<3;c++){
@@ -269,11 +321,16 @@ int dm1_modern_scene_render(const Dm1ModernScene *s,const Dm1ModernCamera *camer
                             const Dm1ModernFrame *frame){
  int px,py;
  float fx,fz,plane,focal;
+ float pointShadow[DM1_MODERN_POINT_SHADOW_BINS];
+ const float *pointShadowValues=NULL;
  if(!s||!camera||!frame||frame->width<=0||frame->height<=0||
     !frame->hdrRgb||!frame->depth||!frame->normalXyz||!frame->velocityXy||
     !frame->materialId||camera->fieldOfViewRadians<=0.1f||
     camera->fieldOfViewRadians>=3.0f)return 0;
  fx=cosf(camera->yawRadians);fz=sinf(camera->yawRadians);
+ if(s->pointLightRadius>0.0f&&s->pointLightIntensity>0.0f){
+  point_shadow_build(s,pointShadow);pointShadowValues=pointShadow;
+ }
  plane=tanf(camera->fieldOfViewRadians*0.5f);focal=frame->width/(2.0f*plane);
  for(px=0;px<frame->width;px++){
   float sx=(2.0f*(px+0.5f-camera->jitterX)/frame->width-1.0f)*plane;
@@ -330,7 +387,7 @@ int dm1_modern_scene_render(const Dm1ModernScene *s,const Dm1ModernCamera *camer
    }
    {
     float position[3]={x,y,z};
-    shade(s,material,n,view,position,u,v,distance,color,n);
+    shade(s,material,n,view,position,u,v,distance,pointShadowValues,color,n);
    }
    if(wallIsDoor&&fabsf(wallDistance-distance)<0.04f&&material==2){
     float seam=fabsf(doorLocal-0.5f);
@@ -353,7 +410,7 @@ int dm1_modern_scene_render(const Dm1ModernScene *s,const Dm1ModernCamera *camer
    frame->materialId[index]=(uint16_t)material;
   }
  }
- draw_primitives(s,camera,frame,fx,fz,focal);
+ draw_primitives(s,camera,frame,fx,fz,focal,pointShadowValues);
  return 1;
 }
 
