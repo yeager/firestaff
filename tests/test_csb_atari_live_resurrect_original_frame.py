@@ -15,9 +15,11 @@ from test_csb_atari_entrance_original_frame import masked_regions_sha256
 EXPECTED_RESURRECT_SHA256 = "e4d7a453bcf8c8ba2861cb3ba79199e1f2a4ca7322c07be50bf0d5acdda930a4"
 EXPECTED_INVENTORY_MASKED_SHA256 = "b4ca2604edee2bba054b591210517edb32001f64a80cd601b490b26d9ad598cb"
 EXPECTED_FROZEN_SHA256 = "3d7d8d66b24e5e02789d245b968749d40b44bfec21ca75564e2b8171da2b7494"
+EXPECTED_ENTRANCE_TEXT_SHA256 = "8ab88e438aaee8fe7e5590b0083c39f297cca448b7a05d0f8431cbecfc94e2dc"
 
 
-def capture_live(executable: Path, media: Path, scratch: Path, script: str) -> bytes:
+def capture_live(executable: Path, media: Path, scratch: Path, script: str,
+                 duration: int = 30000, required_state: str = "dir=3 champions=1 leader=0") -> bytes:
     with tempfile.TemporaryDirectory(prefix="csb-atari-live-resurrect-", dir=scratch) as capture:
         config = Path(capture) / "config.ini"
         config.write_text(
@@ -34,12 +36,12 @@ def capture_live(executable: Path, media: Path, scratch: Path, script: str) -> b
         env.pop("FIRESTAFF_ENABLE_EXTERNAL_ARCHIVE_TOOLS", None)
         result = subprocess.run([
             str(executable), "--game", "csb", "--platform", "atari-st",
-            "--data-dir", str(media), "--duration", "30000", "--no-music",
+            "--data-dir", str(media), "--duration", str(duration), "--no-music",
             "--no-vsync", "--debug", "--script", script,
         ], env=env, text=True, capture_output=True, timeout=45, check=False)
         output = result.stdout + result.stderr
-        if result.returncode or "dir=3 champions=1 leader=0" not in output:
-            raise AssertionError(f"live original-STX Resurrect route failed:\n{output}")
+        if result.returncode or required_state not in output:
+            raise AssertionError(f"live original-STX route failed:\n{output}")
         screenshots = list(Path(capture).glob("*.bmp"))
         if len(screenshots) != 1:
             raise AssertionError(f"expected one live Resurrect BMP, found {len(screenshots)}")
@@ -66,6 +68,17 @@ def main() -> int:
     script = ("wait-csb-entrance,click:753:153,wait-game-runtime" +
               ",up,wait20" * 9 +
               ",turn-right,wait20,click:336:240,wait20,click:360:345,wait20")
+    # MOVESENS.C F0276 prints the C02 utility DB2 when the empty party
+    # enters (9,2). At runtime tick 1 the normal SDL loop and Hatari show
+    # the same complete three-row C015 message and corridor frame.
+    entrance_text = capture_live(
+        executable, media, scratch,
+        "wait-csb-entrance,click:753:153,wait-game-runtime,up,wait20,up,wait20",
+        duration=8000, required_state="party=9,2,0 dir=2 champions=0")
+    digest = hashlib.sha256(entrance_text).hexdigest()
+    if digest != EXPECTED_ENTRANCE_TEXT_SHA256:
+        raise AssertionError(
+            f"live entrance text RGB hash {digest} != Hatari {EXPECTED_ENTRANCE_TEXT_SHA256}")
     digest = hashlib.sha256(capture_live(executable, media, scratch, script)).hexdigest()
     if digest != EXPECTED_RESURRECT_SHA256:
         raise AssertionError(
@@ -89,7 +102,7 @@ def main() -> int:
     if digest != EXPECTED_FROZEN_SHA256:
         raise AssertionError(
             f"live frozen RGB hash {digest} != Hatari {EXPECTED_FROZEN_SHA256}")
-    print("Atari live Mirror Resurrect, F1 inventory, and Escape frames match Hatari")
+    print("Atari live entrance text, Mirror Resurrect, F1 inventory, and Escape frames match Hatari")
     return 0
 
 

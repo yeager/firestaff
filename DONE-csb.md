@@ -6934,3 +6934,11 @@ the settled message state, the complete frozen frame matches the original
 STX Hatari capture at all 64,000 RGB pixels. The focused original-media
 live test also checks the first Resurrect frame and F1 inventory. This
 does not establish intermediate C015 timing parity.
+
+## Atari entrance DB2 text frame
+
+ReDMCSB MOVESENS.C F0276 prints the original utility DB2 when the empty
+party enters (9,2). The normal SDL runtime at tick 1 matches the original
+STX Hatari capture at all 64,000 RGB pixels, including all three C015
+message rows. The focused original-media live test proves that frame;
+later scrolling and expiration timing are still open.
