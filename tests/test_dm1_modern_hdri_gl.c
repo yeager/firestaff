@@ -147,6 +147,66 @@ int main(int argc,char **argv){
   }
   free(cpuLdr);free(gpuLdr);free(copy);free(scratch);
  }
+ {
+  Dm1ModernTemporalHistory history={0};
+  float *scratch=calloc((size_t)N*3,sizeof(float));
+  uint8_t *cpuLdr=malloc((size_t)N*4),*gpuLdr=malloc((size_t)N*4);
+  uint8_t *rawLdr=malloc((size_t)N*4);
+  int sequence,pixel;double error=0,response=0;uint64_t firstResolveNs=0;
+  history.width=W;history.height=H;
+  history.hdrRgb=calloc((size_t)N*3,sizeof(float));
+  history.depth=calloc(N,sizeof(float));
+  history.normalXyz=calloc((size_t)N*3,sizeof(float));
+  if(!scratch||!cpuLdr||!gpuLdr||!rawLdr||!history.hdrRgb||
+     !history.depth||!history.normalXyz)return 24;
+  dm1_modern_gl_temporal_reset(&gl);
+  for(sequence=0;sequence<3;sequence++){
+   if(sequence==1){camera.previousX=camera.x;camera.x+=0.018f;}
+   if(sequence==2){dm1_modern_temporal_reset(&history);
+                    dm1_modern_gl_temporal_reset(&gl);}
+   dm1_modern_camera_advance_jitter(&camera,(uint32_t)sequence);
+   if(!dm1_modern_gl_render(&gl,&scene,&camera,&gpu)||
+      !dm1_modern_tonemap_rgba8(&gpu,rawLdr,W*4,1.2f))return 25;
+   start=SDL_GetTicksNS();
+   if(!dm1_modern_gl_temporal_resolve(&gl,0.8f,sequence==2))return 25;
+   if(sequence==0)firstResolveNs=SDL_GetTicksNS()-start;
+   if(!dm1_modern_temporal_resolve(&gpu,&history,scratch,0.8f)||
+      !dm1_modern_tonemap_rgba8(&gpu,cpuLdr,W*4,1.2f)||
+      !dm1_modern_gl_present_rgba8(&gl,gpuLdr,W*4,1.2f,0.0f,0.8f))return 25;
+   error=0;
+   for(pixel=0;pixel<N;pixel++){
+    int channel;for(channel=0;channel<3;channel++)
+     error+=abs((int)cpuLdr[pixel*4+channel]-(int)gpuLdr[pixel*4+channel]);
+   }
+   if(sequence==1){
+    for(pixel=0;pixel<N;pixel++){
+     int channel;for(channel=0;channel<3;channel++)
+      response+=abs((int)rawLdr[pixel*4+channel]-(int)gpuLdr[pixel*4+channel]);
+    }
+   }
+   printf("GPU temporal frame %d LDR MAE %.3f/255\n",sequence,error/(N*3));
+   if(error/(N*3)>3.0)return 26;
+  }
+  if(response/(N*3)<0.001)return 27;
+  {
+   uint64_t resolvePresentNs=0,presentNs=0;int run;
+   for(run=0;run<30;run++){
+    if(!dm1_modern_gl_render(&gl,&scene,&camera,&gpu))return 28;
+    start=SDL_GetTicksNS();
+    if(!dm1_modern_gl_present_rgba8(&gl,gpuLdr,W*4,1.2f,0.0f,0.8f))return 30;
+    presentNs+=SDL_GetTicksNS()-start;
+    start=SDL_GetTicksNS();
+    if(!dm1_modern_gl_temporal_resolve(&gl,0.8f,0)||
+       !dm1_modern_gl_present_rgba8(&gl,gpuLdr,W*4,1.2f,0.0f,0.8f))return 29;
+    resolvePresentNs+=SDL_GetTicksNS()-start;
+   }
+   printf("GPU temporal response %.3f/255; first resolve %.3f ms; warm present %.3f ms, resolve+present %.3f ms\n",
+    response/(N*3),firstResolveNs/1000000.0,
+    presentNs/30000000.0,resolvePresentNs/30000000.0);
+  }
+  free(history.hdrRgb);free(history.depth);free(history.normalXyz);
+  free(scratch);free(cpuLdr);free(gpuLdr);free(rawLdr);
+ }
  free(baseline);deallocate(&cpu);deallocate(&gpu);dm1_modern_gl_destroy(&gl);
  dm1_modern_hdri_destroy(&owner);SDL_GL_DestroyContext(context);
  SDL_DestroyWindow(window);SDL_Quit();return 0;

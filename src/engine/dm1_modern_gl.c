@@ -89,7 +89,9 @@ typedef struct GlVertex {
 #include "dm1_modern_swamp_slime.inc"
 typedef struct GlState {
  GlApi gl;
- GLuint program,presentProgram,vao,vbo,fbo,presentFbo,presentTexture,hdr,material,normal,velocity,depth;
+ GLuint program,presentProgram,temporalProgram,vao,vbo,fbo,presentFbo,presentTexture,hdr,material,normal,velocity,depth;
+ GLuint temporalFbo[2],temporalColor[2],temporalMeta[2];
+ int temporalIndex,temporalValid,temporalResolved;
  GLuint albedoArray,normalArray,roughnessArray,environment,brdfLut,pointShadow,spriteArray,meshDetail;
  int environmentLevels;
  int width,height;
@@ -332,6 +334,38 @@ static const char *present_fragment_shader=
  " outColor=vec4(pow(clamp(m,0,1),vec3(1.0/2.2)),1);\n"
  "}\n";
 
+static const char *temporal_fragment_shader=
+ "#version 330 core\n"
+ "uniform sampler2D hdrMap,velocityMap,normalMap,depthMap,historyColor,historyMeta;\n"
+ "uniform float historyWeight; uniform int historyValid;\n"
+ "layout(location=0) out vec4 resolvedColor;\n"
+ "layout(location=1) out vec4 resolvedMeta;\n"
+ "void main(){\n"
+ " ivec2 p=ivec2(gl_FragCoord.xy),size=textureSize(hdrMap,0);\n"
+ " vec3 current=texelFetch(hdrMap,p,0).rgb;\n"
+ " vec3 normal=texelFetch(normalMap,p,0).rgb;\n"
+ " float depthSample=texelFetch(depthMap,p,0).r;\n"
+ " float depth=3.2/(64.0-depthSample*63.95);\n"
+ " vec2 velocity=texelFetch(velocityMap,p,0).rg;\n"
+ " ivec2 old=ivec2(floor(vec2(p)-velocity+0.5));\n"
+ " float blend=0.0;vec3 prior=vec3(0);\n"
+ " if(historyValid!=0&&all(greaterThanEqual(old,ivec2(0)))&&all(lessThan(old,size))){\n"
+ "  vec4 meta=texelFetch(historyMeta,old,0);\n"
+ "  if(dot(normal,meta.rgb)>0.85&&abs(depth-meta.a)<0.1+depth*0.05){\n"
+ "   blend=historyWeight;prior=texelFetch(historyColor,old,0).rgb;\n"
+ "  }\n"
+ " }\n"
+ " vec3 lo=current,hi=current;\n"
+ " for(int dy=-1;dy<=1;dy++)for(int dx=-1;dx<=1;dx++){\n"
+ "  ivec2 q=p+ivec2(dx,dy);\n"
+ "  if(all(greaterThanEqual(q,ivec2(0)))&&all(lessThan(q,size))){\n"
+ "   vec3 v=texelFetch(hdrMap,q,0).rgb;lo=min(lo,v);hi=max(hi,v);\n"
+ "  }\n"
+ " }\n"
+ " resolvedColor=vec4(mix(current,clamp(prior,lo,hi),blend),1);\n"
+ " resolvedMeta=vec4(normal,depth);\n"
+ "}\n";
+
 static GLuint compile_shader(GlApi *g,GLenum kind,const char *text){
  GLint ok=0;
  char message[1024];
@@ -420,6 +454,10 @@ void dm1_modern_gl_destroy(Dm1ModernGl *backend){
  if(state->gl.DeleteTextures){
   if(state->hdr)state->gl.DeleteTextures(1,&state->hdr);
   if(state->presentTexture)state->gl.DeleteTextures(1,&state->presentTexture);
+  if(state->temporalColor[0])state->gl.DeleteTextures(1,&state->temporalColor[0]);
+  if(state->temporalColor[1])state->gl.DeleteTextures(1,&state->temporalColor[1]);
+  if(state->temporalMeta[0])state->gl.DeleteTextures(1,&state->temporalMeta[0]);
+  if(state->temporalMeta[1])state->gl.DeleteTextures(1,&state->temporalMeta[1]);
   if(state->material)state->gl.DeleteTextures(1,&state->material);
   if(state->normal)state->gl.DeleteTextures(1,&state->normal);
   if(state->velocity)state->gl.DeleteTextures(1,&state->velocity);
@@ -435,10 +473,13 @@ void dm1_modern_gl_destroy(Dm1ModernGl *backend){
  }
  if(state->fbo)state->gl.DeleteFramebuffers(1,&state->fbo);
  if(state->presentFbo)state->gl.DeleteFramebuffers(1,&state->presentFbo);
+ if(state->temporalFbo[0])state->gl.DeleteFramebuffers(1,&state->temporalFbo[0]);
+ if(state->temporalFbo[1])state->gl.DeleteFramebuffers(1,&state->temporalFbo[1]);
  if(state->vao)state->gl.DeleteVertexArrays(1,&state->vao);
  if(state->vbo)state->gl.DeleteBuffers(1,&state->vbo);
  if(state->program)state->gl.DeleteProgram(state->program);
  if(state->presentProgram)state->gl.DeleteProgram(state->presentProgram);
+ if(state->temporalProgram)state->gl.DeleteProgram(state->temporalProgram);
  free(state);backend->state=NULL;
 }
 
@@ -953,6 +994,7 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
     camera->fieldOfViewRadians<=0.1f||camera->fieldOfViewRadians>=3.0f||
     !SDL_GL_GetCurrentContext())return 0;
  state=(GlState *)backend->state;g=&state->gl;
+ state->rendered=0;state->temporalResolved=0;
  if(readback&&(readback->width!=state->width||readback->height!=state->height||
     !readback->hdrRgb||!readback->depth||!readback->materialId))return 0;
  if(!state->materialsReady&&!dm1_modern_gl_upload_materials(backend,scene))return 0;
@@ -1059,7 +1101,8 @@ int dm1_modern_gl_present_effects_rgba8(Dm1ModernGl *backend,uint8_t *rgba8,
  uniform1(g,s->presentProgram,"bloomStrength",fmaxf(0.0f,fminf(1.0f,bloomStrength)));
  uniform1(g,s->presentProgram,"bloomThreshold",fmaxf(0.0f,bloomThreshold));
  uniform1(g,s->presentProgram,"motionBlurStrength",fmaxf(0.0f,fminf(1.0f,motionBlurStrength)));
- g->ActiveTexture(GL_TEXTURE0);g->BindTexture(GL_TEXTURE_2D,s->hdr);
+ g->ActiveTexture(GL_TEXTURE0);g->BindTexture(GL_TEXTURE_2D,
+    s->temporalResolved?s->temporalColor[s->temporalIndex]:s->hdr);
  g->ActiveTexture(GL_TEXTURE1);g->BindTexture(GL_TEXTURE_2D,s->velocity);
  g->BindVertexArray(s->vao);
  g->DrawArrays(GL_TRIANGLES,0,3);
@@ -1078,4 +1121,94 @@ int dm1_modern_gl_present_rgba8(Dm1ModernGl *backend,uint8_t *rgba8,
                                  float bloomStrength,float bloomThreshold){
  return dm1_modern_gl_present_effects_rgba8(backend,rgba8,strideBytes,exposure,
                                             bloomStrength,bloomThreshold,0.0f);
+}
+
+static int ensure_temporal_targets(GlState *s){
+ GlApi *g=&s->gl;int pass;
+ if(!s->temporalProgram){
+  GLuint vertex=compile_shader(g,GL_VERTEX_SHADER,present_vertex_shader);
+  GLuint fragment=compile_shader(g,GL_FRAGMENT_SHADER,temporal_fragment_shader);
+  GLint linked=0;
+  if(!vertex||!fragment){
+   if(vertex)g->DeleteShader(vertex);
+   if(fragment)g->DeleteShader(fragment);
+   return 0;
+  }
+  s->temporalProgram=g->CreateProgram();
+  if(!s->temporalProgram){g->DeleteShader(vertex);g->DeleteShader(fragment);return 0;}
+  g->AttachShader(s->temporalProgram,vertex);
+  g->AttachShader(s->temporalProgram,fragment);
+  g->LinkProgram(s->temporalProgram);
+  g->GetProgramiv(s->temporalProgram,GL_LINK_STATUS,&linked);
+  g->DeleteShader(vertex);g->DeleteShader(fragment);
+  if(!linked){g->DeleteProgram(s->temporalProgram);s->temporalProgram=0;return 0;}
+ }
+ if(s->temporalFbo[0]&&s->temporalFbo[1])return 1;
+ for(pass=0;pass<2;pass++){
+  GLenum attachments[2]={GL_COLOR_ATTACHMENT0,GL_COLOR_ATTACHMENT1};
+  if(s->temporalFbo[pass])continue;
+  if(!s->temporalColor[pass])
+   s->temporalColor[pass]=make_texture(g,s->width,s->height,GL_RGBA16F,GL_RGBA,GL_FLOAT);
+  if(!s->temporalMeta[pass])
+   s->temporalMeta[pass]=make_texture(g,s->width,s->height,GL_RGBA16F,GL_RGBA,GL_FLOAT);
+  if(!s->temporalColor[pass]||!s->temporalMeta[pass])goto fail;
+  g->GenFramebuffers(1,&s->temporalFbo[pass]);
+  if(!s->temporalFbo[pass])goto fail;
+  g->BindFramebuffer(GL_FRAMEBUFFER,s->temporalFbo[pass]);
+  g->FramebufferTexture2D(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,GL_TEXTURE_2D,
+                           s->temporalColor[pass],0);
+  g->FramebufferTexture2D(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT1,GL_TEXTURE_2D,
+                           s->temporalMeta[pass],0);
+  g->DrawBuffers(2,attachments);
+  if(g->CheckFramebufferStatus(GL_FRAMEBUFFER)!=GL_FRAMEBUFFER_COMPLETE){
+   g->DeleteFramebuffers(1,&s->temporalFbo[pass]);
+   s->temporalFbo[pass]=0;
+   goto fail;
+  }
+ }
+ g->BindFramebuffer(GL_FRAMEBUFFER,0);
+ return 1;
+fail:
+ g->BindFramebuffer(GL_FRAMEBUFFER,0);
+ return 0;
+}
+
+void dm1_modern_gl_temporal_reset(Dm1ModernGl *backend){
+ GlState *s;
+ if(!backend||!backend->state)return;
+ s=(GlState *)backend->state;
+ s->temporalValid=0;s->temporalResolved=0;
+}
+
+int dm1_modern_gl_temporal_resolve(Dm1ModernGl *backend,float historyWeight,
+                                    int cameraCut){
+ GlState *s;GlApi *g;int next;
+ if(!backend||!backend->state||!SDL_GL_GetCurrentContext()||
+    !isfinite(historyWeight))return 0;
+ s=(GlState *)backend->state;g=&s->gl;
+ if(!s->rendered||s->temporalResolved||!ensure_temporal_targets(s))return 0;
+ if(cameraCut)s->temporalValid=0;
+ next=1-s->temporalIndex;
+ g->BindFramebuffer(GL_FRAMEBUFFER,s->temporalFbo[next]);
+ g->Viewport(0,0,s->width,s->height);
+ g->Disable(GL_DEPTH_TEST);
+ g->UseProgram(s->temporalProgram);
+ uniform_integer(g,s->temporalProgram,"hdrMap",0);
+ uniform_integer(g,s->temporalProgram,"velocityMap",1);
+ uniform_integer(g,s->temporalProgram,"normalMap",2);
+ uniform_integer(g,s->temporalProgram,"depthMap",3);
+ uniform_integer(g,s->temporalProgram,"historyColor",4);
+ uniform_integer(g,s->temporalProgram,"historyMeta",5);
+ uniform1(g,s->temporalProgram,"historyWeight",fmaxf(0.0f,fminf(0.98f,historyWeight)));
+ uniform_integer(g,s->temporalProgram,"historyValid",s->temporalValid);
+ g->ActiveTexture(GL_TEXTURE0);g->BindTexture(GL_TEXTURE_2D,s->hdr);
+ g->ActiveTexture(GL_TEXTURE1);g->BindTexture(GL_TEXTURE_2D,s->velocity);
+ g->ActiveTexture(GL_TEXTURE2);g->BindTexture(GL_TEXTURE_2D,s->normal);
+ g->ActiveTexture(GL_TEXTURE3);g->BindTexture(GL_TEXTURE_2D,s->depth);
+ g->ActiveTexture(GL_TEXTURE4);g->BindTexture(GL_TEXTURE_2D,s->temporalColor[s->temporalIndex]);
+ g->ActiveTexture(GL_TEXTURE5);g->BindTexture(GL_TEXTURE_2D,s->temporalMeta[s->temporalIndex]);
+ g->BindVertexArray(s->vao);g->DrawArrays(GL_TRIANGLES,0,3);
+ g->BindFramebuffer(GL_FRAMEBUFFER,0);
+ s->temporalIndex=next;s->temporalValid=1;s->temporalResolved=1;
+ return 1;
 }
