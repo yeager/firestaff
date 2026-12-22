@@ -1,0 +1,400 @@
+#include "dm1_modern_gl.h"
+
+#include <SDL3/SDL.h>
+#include <SDL3/SDL_opengl.h>
+#include <SDL3/SDL_opengl_glext.h>
+#include <math.h>
+#include <stddef.h>
+#include <stdint.h>
+#include <stdlib.h>
+#include <string.h>
+
+typedef void (APIENTRY GlGenTexturesProc)(GLsizei,GLuint *);
+typedef void (APIENTRY GlBindTextureProc)(GLenum,GLuint);
+typedef void (APIENTRY GlTexImage2DProc)(GLenum,GLint,GLint,GLsizei,GLsizei,GLint,GLenum,GLenum,const void *);
+typedef void (APIENTRY GlTexParameteriProc)(GLenum,GLenum,GLint);
+typedef void (APIENTRY GlDeleteTexturesProc)(GLsizei,const GLuint *);
+typedef void (APIENTRY GlReadPixelsProc)(GLint,GLint,GLsizei,GLsizei,GLenum,GLenum,void *);
+typedef void (APIENTRY GlReadBufferProc)(GLenum);
+typedef void (APIENTRY GlPixelStoreiProc)(GLenum,GLint);
+typedef void (APIENTRY GlViewportProc)(GLint,GLint,GLsizei,GLsizei);
+typedef void (APIENTRY GlEnableProc)(GLenum);
+typedef void (APIENTRY GlDisableProc)(GLenum);
+typedef void (APIENTRY GlDepthFuncProc)(GLenum);
+typedef void (APIENTRY GlDrawArraysProc)(GLenum,GLint,GLsizei);
+
+typedef struct GlApi {
+ PFNGLCREATESHADERPROC CreateShader;
+ PFNGLSHADERSOURCEPROC ShaderSource;
+ PFNGLCOMPILESHADERPROC CompileShader;
+ PFNGLGETSHADERIVPROC GetShaderiv;
+ PFNGLGETSHADERINFOLOGPROC GetShaderInfoLog;
+ PFNGLDELETESHADERPROC DeleteShader;
+ PFNGLCREATEPROGRAMPROC CreateProgram;
+ PFNGLATTACHSHADERPROC AttachShader;
+ PFNGLLINKPROGRAMPROC LinkProgram;
+ PFNGLGETPROGRAMIVPROC GetProgramiv;
+ PFNGLGETPROGRAMINFOLOGPROC GetProgramInfoLog;
+ PFNGLDELETEPROGRAMPROC DeleteProgram;
+ PFNGLUSEPROGRAMPROC UseProgram;
+ PFNGLGETUNIFORMLOCATIONPROC GetUniformLocation;
+ PFNGLUNIFORM1FPROC Uniform1f;
+ PFNGLUNIFORM2FPROC Uniform2f;
+ PFNGLUNIFORM3FPROC Uniform3f;
+ PFNGLGENVERTEXARRAYSPROC GenVertexArrays;
+ PFNGLBINDVERTEXARRAYPROC BindVertexArray;
+ PFNGLDELETEVERTEXARRAYSPROC DeleteVertexArrays;
+ PFNGLGENBUFFERSPROC GenBuffers;
+ PFNGLBINDBUFFERPROC BindBuffer;
+ PFNGLBUFFERDATAPROC BufferData;
+ PFNGLDELETEBUFFERSPROC DeleteBuffers;
+ PFNGLENABLEVERTEXATTRIBARRAYPROC EnableVertexAttribArray;
+ PFNGLVERTEXATTRIBPOINTERPROC VertexAttribPointer;
+ PFNGLGENFRAMEBUFFERSPROC GenFramebuffers;
+ PFNGLBINDFRAMEBUFFERPROC BindFramebuffer;
+ PFNGLFRAMEBUFFERTEXTURE2DPROC FramebufferTexture2D;
+ PFNGLDRAWBUFFERSPROC DrawBuffers;
+ PFNGLCHECKFRAMEBUFFERSTATUSPROC CheckFramebufferStatus;
+ PFNGLDELETEFRAMEBUFFERSPROC DeleteFramebuffers;
+ GlGenTexturesProc *GenTextures;
+ GlBindTextureProc *BindTexture;
+ GlTexImage2DProc *TexImage2D;
+ GlTexParameteriProc *TexParameteri;
+ GlDeleteTexturesProc *DeleteTextures;
+ GlReadBufferProc *ReadBuffer;
+ PFNGLCLEARBUFFERFVPROC ClearBufferfv;
+ PFNGLCLEARBUFFERUIVPROC ClearBufferuiv;
+ GlReadPixelsProc *ReadPixels;
+ GlPixelStoreiProc *PixelStorei;
+ GlViewportProc *Viewport;
+ GlEnableProc *Enable;
+ GlDisableProc *Disable;
+ GlDepthFuncProc *DepthFunc;
+ GlDrawArraysProc *DrawArrays;
+} GlApi;
+
+typedef struct GlVertex {float x,y,z,nx,ny,nz,r,g,b,roughness,metallic,material;} GlVertex;
+typedef struct GlState {
+ GlApi gl;
+ GLuint program,vao,vbo,fbo,hdr,material,depth;
+ int width,height;
+} GlState;
+
+static int load_api(GlApi *g){
+#define LOAD(field, symbol) do { g->field=(void *)SDL_GL_GetProcAddress(symbol); if(!g->field)return 0; } while(0)
+ LOAD(CreateShader,"glCreateShader");LOAD(ShaderSource,"glShaderSource");
+ LOAD(CompileShader,"glCompileShader");LOAD(GetShaderiv,"glGetShaderiv");
+ LOAD(GetShaderInfoLog,"glGetShaderInfoLog");
+ LOAD(DeleteShader,"glDeleteShader");LOAD(CreateProgram,"glCreateProgram");
+ LOAD(AttachShader,"glAttachShader");LOAD(LinkProgram,"glLinkProgram");
+ LOAD(GetProgramiv,"glGetProgramiv");LOAD(GetProgramInfoLog,"glGetProgramInfoLog");
+ LOAD(DeleteProgram,"glDeleteProgram");
+ LOAD(UseProgram,"glUseProgram");LOAD(GetUniformLocation,"glGetUniformLocation");
+ LOAD(Uniform1f,"glUniform1f");LOAD(Uniform2f,"glUniform2f");
+ LOAD(Uniform3f,"glUniform3f");LOAD(GenVertexArrays,"glGenVertexArrays");
+ LOAD(BindVertexArray,"glBindVertexArray");LOAD(DeleteVertexArrays,"glDeleteVertexArrays");
+ LOAD(GenBuffers,"glGenBuffers");LOAD(BindBuffer,"glBindBuffer");
+ LOAD(BufferData,"glBufferData");LOAD(DeleteBuffers,"glDeleteBuffers");
+ LOAD(EnableVertexAttribArray,"glEnableVertexAttribArray");
+ LOAD(VertexAttribPointer,"glVertexAttribPointer");
+ LOAD(GenFramebuffers,"glGenFramebuffers");LOAD(BindFramebuffer,"glBindFramebuffer");
+ LOAD(FramebufferTexture2D,"glFramebufferTexture2D");LOAD(DrawBuffers,"glDrawBuffers");
+ LOAD(CheckFramebufferStatus,"glCheckFramebufferStatus");
+ LOAD(DeleteFramebuffers,"glDeleteFramebuffers");
+ LOAD(GenTextures,"glGenTextures");LOAD(BindTexture,"glBindTexture");
+ LOAD(TexImage2D,"glTexImage2D");LOAD(TexParameteri,"glTexParameteri");
+ LOAD(DeleteTextures,"glDeleteTextures");LOAD(ReadBuffer,"glReadBuffer");
+ LOAD(ClearBufferfv,"glClearBufferfv");LOAD(ClearBufferuiv,"glClearBufferuiv");
+ LOAD(ReadPixels,"glReadPixels");LOAD(Viewport,"glViewport");
+ LOAD(PixelStorei,"glPixelStorei");
+ LOAD(Enable,"glEnable");LOAD(Disable,"glDisable");
+ LOAD(DepthFunc,"glDepthFunc");LOAD(DrawArrays,"glDrawArrays");
+#undef LOAD
+ return 1;
+}
+
+static const char vertex_shader[]=
+ "#version 330 core\n"
+ "layout(location=0) in vec3 position; layout(location=1) in vec3 surfaceNormal;\n"
+ "layout(location=2) in vec3 baseColor; layout(location=3) in vec3 properties;\n"
+ "uniform vec2 cameraXZ; uniform vec2 cameraForward; uniform float tanHalf; uniform float aspect;\n"
+ "out vec3 vNormal; out vec3 vColor; out vec3 vProperties; out vec3 vWorldPosition; out float vDepth;\n"
+ "void main(){ vec2 d=position.xz-cameraXZ; float f=dot(d,cameraForward);\n"
+ " float right=dot(d,vec2(-cameraForward.y,cameraForward.x));\n"
+ " gl_Position=vec4(right/(aspect*tanHalf),position.y/tanHalf,\n"
+ " f*1.001564-0.100078,f); vNormal=surfaceNormal; vColor=baseColor;\n"
+ " vProperties=properties; vWorldPosition=position; vDepth=f; }\n";
+
+static const char fragment_shader[]=
+ "#version 330 core\n"
+ "in vec3 vNormal; in vec3 vColor; in vec3 vProperties; in vec3 vWorldPosition; in float vDepth;\n"
+ "layout(location=0) out vec4 hdrColor; layout(location=1) out uint materialId;\n"
+ "uniform vec3 lightDirection; uniform vec3 lightColor; uniform float lightIntensity;\n"
+ "uniform vec3 environmentColor; uniform vec2 cameraXZ;\n"
+ "void main(){ vec3 n=normalize(vNormal);\n"
+ " vec3 v=normalize(vec3(cameraXZ.x-vWorldPosition.x,-vWorldPosition.y,cameraXZ.y-vWorldPosition.z));\n"
+ " vec3 l=normalize(lightDirection); vec3 h=normalize(v+l);\n"
+ " float rough=clamp(vProperties.x,0.04,1.0); float metal=clamp(vProperties.y,0.0,1.0);\n"
+ " float nl=max(dot(n,l),0.0),nv=max(dot(n,v),0.001),nh=max(dot(n,h),0.0),vh=max(dot(v,h),0.0);\n"
+ " float a=rough*rough; float a2=a*a; float D=a2/(3.14159265*pow(nh*nh*(a2-1.0)+1.0,2.0));\n"
+ " float G=2.0*nv/(nv+sqrt(a2+(1.0-a2)*nv*nv))*2.0*nl/(nl+sqrt(a2+(1.0-a2)*nl*nl)+0.0001);\n"
+ " vec3 f0=mix(vec3(0.04),vColor,metal); vec3 F=f0+(1.0-f0)*pow(1.0-vh,5.0);\n"
+ " vec3 spec=D*G*F/(4.0*nv*nl+0.0001);\n"
+ " vec3 linear=(vColor*(1.0-metal)/3.14159265+spec)*lightColor*lightIntensity*nl;\n"
+ " linear+=environmentColor*(vColor*(1.0-metal)*0.55+F*(1.0-rough));\n"
+ " float fog=1.0-exp(-vDepth*0.025); hdrColor=vec4(mix(linear,environmentColor,fog),1.0);\n"
+ " materialId=uint(vProperties.z+0.5); }\n";
+
+static GLuint compile_shader(GlApi *g,GLenum kind,const char *text){
+ GLint ok=0;
+ char message[1024];
+ GLuint shader=g->CreateShader(kind);
+ if(!shader)return 0;
+ g->ShaderSource(shader,1,&text,NULL);
+ g->CompileShader(shader);
+ g->GetShaderiv(shader,GL_COMPILE_STATUS,&ok);
+ if(!ok){
+  g->GetShaderInfoLog(shader,sizeof(message),NULL,message);
+  SDL_SetError("DM1 modern GLSL compile: %s",message);
+  g->DeleteShader(shader);return 0;
+ }
+ return shader;
+}
+
+static GLuint make_texture(GlApi *g,int width,int height,GLint internal,
+                            GLenum format,GLenum type){
+ GLuint texture=0;
+ g->GenTextures(1,&texture);
+ if(!texture)return 0;
+ g->BindTexture(GL_TEXTURE_2D,texture);
+ g->TexImage2D(GL_TEXTURE_2D,0,internal,width,height,0,format,type,NULL);
+ g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_NEAREST);
+ g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_NEAREST);
+ g->BindTexture(GL_TEXTURE_2D,0);
+ return texture;
+}
+
+void dm1_modern_gl_destroy(Dm1ModernGl *backend){
+ GlState *state;
+ if(!backend||!backend->state)return;
+ state=(GlState *)backend->state;
+ if(state->gl.DeleteTextures){
+  if(state->hdr)state->gl.DeleteTextures(1,&state->hdr);
+  if(state->material)state->gl.DeleteTextures(1,&state->material);
+  if(state->depth)state->gl.DeleteTextures(1,&state->depth);
+ }
+ if(state->fbo)state->gl.DeleteFramebuffers(1,&state->fbo);
+ if(state->vao)state->gl.DeleteVertexArrays(1,&state->vao);
+ if(state->vbo)state->gl.DeleteBuffers(1,&state->vbo);
+ if(state->program)state->gl.DeleteProgram(state->program);
+ free(state);backend->state=NULL;
+}
+
+int dm1_modern_gl_create(Dm1ModernGl *backend,int width,int height){
+ GlState *s;
+ GLuint vertex,fragment;
+ GLint linked=0;
+ GLenum attachments[2]={GL_COLOR_ATTACHMENT0,GL_COLOR_ATTACHMENT1};
+ if(!backend||backend->state||width<1||height<1||
+    !SDL_GL_GetCurrentContext())return 0;
+ s=(GlState *)calloc(1,sizeof(*s));
+ if(!s)return 0;
+ backend->state=s;s->width=width;s->height=height;
+ if(!load_api(&s->gl))goto fail;
+ vertex=compile_shader(&s->gl,GL_VERTEX_SHADER,vertex_shader);
+ fragment=compile_shader(&s->gl,GL_FRAGMENT_SHADER,fragment_shader);
+ if(!vertex||!fragment){
+  if(vertex)s->gl.DeleteShader(vertex);
+  if(fragment)s->gl.DeleteShader(fragment);
+  goto fail;
+ }
+ s->program=s->gl.CreateProgram();
+ s->gl.AttachShader(s->program,vertex);
+ s->gl.AttachShader(s->program,fragment);
+ s->gl.LinkProgram(s->program);
+ s->gl.GetProgramiv(s->program,GL_LINK_STATUS,&linked);
+ s->gl.DeleteShader(vertex);s->gl.DeleteShader(fragment);
+ if(!linked){
+  char message[1024];
+  s->gl.GetProgramInfoLog(s->program,sizeof(message),NULL,message);
+  SDL_SetError("DM1 modern GLSL link: %s",message);
+  goto fail;
+ }
+ s->gl.GenVertexArrays(1,&s->vao);
+ s->gl.GenBuffers(1,&s->vbo);
+ s->hdr=make_texture(&s->gl,width,height,GL_RGBA16F,GL_RGBA,GL_FLOAT);
+ s->material=make_texture(&s->gl,width,height,GL_R16UI,GL_RED_INTEGER,GL_UNSIGNED_SHORT);
+ s->depth=make_texture(&s->gl,width,height,GL_DEPTH_COMPONENT32F,GL_DEPTH_COMPONENT,GL_FLOAT);
+ if(!s->vao||!s->vbo||!s->hdr||!s->material||!s->depth)goto fail;
+ s->gl.GenFramebuffers(1,&s->fbo);
+ s->gl.BindFramebuffer(GL_FRAMEBUFFER,s->fbo);
+ s->gl.FramebufferTexture2D(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,GL_TEXTURE_2D,s->hdr,0);
+ s->gl.FramebufferTexture2D(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT1,GL_TEXTURE_2D,s->material,0);
+ s->gl.FramebufferTexture2D(GL_FRAMEBUFFER,GL_DEPTH_ATTACHMENT,GL_TEXTURE_2D,s->depth,0);
+ s->gl.DrawBuffers(2,attachments);
+ if(s->gl.CheckFramebufferStatus(GL_FRAMEBUFFER)!=GL_FRAMEBUFFER_COMPLETE)goto fail;
+ s->gl.BindFramebuffer(GL_FRAMEBUFFER,0);
+ return 1;
+fail:
+ if(s->gl.BindFramebuffer)s->gl.BindFramebuffer(GL_FRAMEBUFFER,0);
+ dm1_modern_gl_destroy(backend);
+ return 0;
+}
+
+typedef struct VertexList {
+ GlVertex *data;
+ int count;
+ int capacity;
+} VertexList;
+
+static GlVertex vertex(const Dm1ModernScene *scene,unsigned id,
+                        float x,float y,float z,float nx,float ny,float nz){
+ GlVertex v;
+ const Dm1ModernMaterial *m=&scene->materials[id];
+ v.x=x;v.y=y;v.z=z;v.nx=nx;v.ny=ny;v.nz=nz;
+ v.r=m->baseColor[0];v.g=m->baseColor[1];v.b=m->baseColor[2];
+ v.roughness=m->roughness;v.metallic=m->metallic;v.material=(float)id;
+ return v;
+}
+
+static int quad(VertexList *list,GlVertex a,GlVertex b,GlVertex c,GlVertex d){
+ if(list->count+6>list->capacity)return 0;
+ list->data[list->count++]=a;list->data[list->count++]=b;
+ list->data[list->count++]=c;list->data[list->count++]=a;
+ list->data[list->count++]=c;list->data[list->count++]=d;
+ return 1;
+}
+
+static int exposed(const Dm1ModernScene *scene,int x,int z){
+ return x<0||z<0||x>=DM1_MODERN_GRID_SIZE||z>=DM1_MODERN_GRID_SIZE||
+        !scene->solid[z][x];
+}
+
+static int build_vertices(const Dm1ModernScene *scene,VertexList *list){
+ int x,z;
+#define V(id,x,y,z,nx,ny,nz) vertex(scene,id,x,y,z,nx,ny,nz)
+ for(z=0;z<DM1_MODERN_GRID_SIZE;z++)for(x=0;x<DM1_MODERN_GRID_SIZE;x++){
+  unsigned id=scene->materialId[z][x];
+  float left=(float)x,right=x+1.0f,front=(float)z,back=z+1.0f;
+  float bottom=-0.5f,top=0.5f;
+  if(id>=DM1_MODERN_MATERIAL_CAPACITY)id=0;
+  if(scene->solid[z][x]){
+   if(exposed(scene,x-1,z)&&!quad(list,V(id,left,bottom,front,-1,0,0),
+      V(id,left,bottom,back,-1,0,0),V(id,left,top,back,-1,0,0),
+      V(id,left,top,front,-1,0,0)))return 0;
+   if(exposed(scene,x+1,z)&&!quad(list,V(id,right,bottom,back,1,0,0),
+      V(id,right,bottom,front,1,0,0),V(id,right,top,front,1,0,0),
+      V(id,right,top,back,1,0,0)))return 0;
+   if(exposed(scene,x,z-1)&&!quad(list,V(id,right,bottom,front,0,0,-1),
+      V(id,left,bottom,front,0,0,-1),V(id,left,top,front,0,0,-1),
+      V(id,right,top,front,0,0,-1)))return 0;
+   if(exposed(scene,x,z+1)&&!quad(list,V(id,left,bottom,back,0,0,1),
+      V(id,right,bottom,back,0,0,1),V(id,right,top,back,0,0,1),
+      V(id,left,top,back,0,0,1)))return 0;
+  }else{
+   unsigned floorId=scene->floorMaterialId,ceilingId=scene->ceilingMaterialId;
+   if(floorId>=DM1_MODERN_MATERIAL_CAPACITY)floorId=0;
+   if(ceilingId>=DM1_MODERN_MATERIAL_CAPACITY)ceilingId=0;
+   if(scene->sourceClass[z][x]==2)bottom=-1.25f;
+   if(scene->sourceClass[z][x]==3)bottom=-0.36f;
+   if(!quad(list,V(floorId,left,bottom,front,0,1,0),
+      V(floorId,left,bottom,back,0,1,0),V(floorId,right,bottom,back,0,1,0),
+      V(floorId,right,bottom,front,0,1,0)))return 0;
+   if(!quad(list,V(ceilingId,right,top,front,0,-1,0),
+      V(ceilingId,right,top,back,0,-1,0),V(ceilingId,left,top,back,0,-1,0),
+      V(ceilingId,left,top,front,0,-1,0)))return 0;
+  }
+ }
+#undef V
+ return 1;
+}
+
+static void uniform1(GlApi *g,GLuint program,const char *name,float value){
+ GLint location=g->GetUniformLocation(program,name);
+ if(location>=0)g->Uniform1f(location,value);
+}
+static void uniform2(GlApi *g,GLuint program,const char *name,float a,float b){
+ GLint location=g->GetUniformLocation(program,name);
+ if(location>=0)g->Uniform2f(location,a,b);
+}
+static void uniform3(GlApi *g,GLuint program,const char *name,const float v[3]){
+ GLint location=g->GetUniformLocation(program,name);
+ if(location>=0)g->Uniform3f(location,v[0],v[1],v[2]);
+}
+
+static int readback_frame(GlState *state,Dm1ModernFrame *frame){
+ GlApi *g=&state->gl;
+ size_t pixels=(size_t)state->width*state->height;
+ float *hdr=(float *)malloc(pixels*4*sizeof(float));
+ float *depth=(float *)malloc(pixels*sizeof(float));
+ uint16_t *material=(uint16_t *)malloc(pixels*sizeof(uint16_t));
+ int x,y;
+ if(!hdr||!depth||!material){free(hdr);free(depth);free(material);return 0;}
+ g->PixelStorei(GL_PACK_ALIGNMENT,1);
+ g->ReadBuffer(GL_COLOR_ATTACHMENT0);
+ g->ReadPixels(0,0,state->width,state->height,GL_RGBA,GL_FLOAT,hdr);
+ g->ReadBuffer(GL_COLOR_ATTACHMENT1);
+ g->ReadPixels(0,0,state->width,state->height,GL_RED_INTEGER,GL_UNSIGNED_SHORT,material);
+ g->ReadPixels(0,0,state->width,state->height,GL_DEPTH_COMPONENT,GL_FLOAT,depth);
+ for(y=0;y<state->height;y++)for(x=0;x<state->width;x++){
+  size_t source=(size_t)(state->height-1-y)*state->width+x;
+  size_t target=(size_t)y*state->width+x;
+  int c;
+  for(c=0;c<3;c++)frame->hdrRgb[target*3+c]=hdr[source*4+c];
+  frame->depth[target]=3.2f/(64.0f-depth[source]*63.95f);
+  frame->materialId[target]=material[source];
+  if(frame->normalXyz)for(c=0;c<3;c++)frame->normalXyz[target*3+c]=0.0f;
+  if(frame->velocityXy){frame->velocityXy[target*2]=0.0f;frame->velocityXy[target*2+1]=0.0f;}
+ }
+ free(hdr);free(depth);free(material);
+ return 1;
+}
+
+int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
+                          const Dm1ModernCamera *camera,Dm1ModernFrame *readback){
+ GlState *state;
+ GlApi *g;
+ VertexList list={0};
+ float clearColor[4],clearDepth=1.0f;
+ GLuint clearMaterial[4]={0,0,0,0};
+ int result=0;
+ if(!backend||!backend->state||!scene||!camera||
+    camera->fieldOfViewRadians<=0.1f||camera->fieldOfViewRadians>=3.0f||
+    !SDL_GL_GetCurrentContext())return 0;
+ state=(GlState *)backend->state;g=&state->gl;
+ if(readback&&(readback->width!=state->width||readback->height!=state->height||
+    !readback->hdrRgb||!readback->depth||!readback->materialId))return 0;
+ list.capacity=65536;
+ list.data=(GlVertex *)malloc((size_t)list.capacity*sizeof(GlVertex));
+ if(!list.data)return 0;
+ if(!build_vertices(scene,&list))goto finish;
+ clearColor[0]=scene->environmentColor[0];clearColor[1]=scene->environmentColor[1];
+ clearColor[2]=scene->environmentColor[2];clearColor[3]=1.0f;
+ g->BindFramebuffer(GL_FRAMEBUFFER,state->fbo);
+ g->Viewport(0,0,state->width,state->height);
+ g->ClearBufferfv(GL_COLOR,0,clearColor);
+ g->ClearBufferuiv(GL_COLOR,1,clearMaterial);
+ g->ClearBufferfv(GL_DEPTH,0,&clearDepth);
+ g->Enable(GL_DEPTH_TEST);g->DepthFunc(GL_LESS);g->Disable(GL_CULL_FACE);
+ g->UseProgram(state->program);
+ uniform2(g,state->program,"cameraXZ",camera->x,camera->z);
+ uniform2(g,state->program,"cameraForward",cosf(camera->yawRadians),sinf(camera->yawRadians));
+ uniform1(g,state->program,"tanHalf",tanf(camera->fieldOfViewRadians*0.5f));
+ uniform1(g,state->program,"aspect",(float)state->width/state->height);
+ uniform3(g,state->program,"lightDirection",scene->lightDirection);
+ uniform3(g,state->program,"lightColor",scene->lightColor);
+ uniform1(g,state->program,"lightIntensity",scene->lightIntensity);
+ uniform3(g,state->program,"environmentColor",scene->environmentColor);
+ g->BindVertexArray(state->vao);g->BindBuffer(GL_ARRAY_BUFFER,state->vbo);
+ g->BufferData(GL_ARRAY_BUFFER,(ptrdiff_t)list.count*sizeof(GlVertex),list.data,GL_STREAM_DRAW);
+ g->EnableVertexAttribArray(0);g->VertexAttribPointer(0,3,GL_FLOAT,GL_FALSE,sizeof(GlVertex),(void *)0);
+ g->EnableVertexAttribArray(1);g->VertexAttribPointer(1,3,GL_FLOAT,GL_FALSE,sizeof(GlVertex),(void *)(3*sizeof(float)));
+ g->EnableVertexAttribArray(2);g->VertexAttribPointer(2,3,GL_FLOAT,GL_FALSE,sizeof(GlVertex),(void *)(6*sizeof(float)));
+ g->EnableVertexAttribArray(3);g->VertexAttribPointer(3,3,GL_FLOAT,GL_FALSE,sizeof(GlVertex),(void *)(9*sizeof(float)));
+ g->DrawArrays(GL_TRIANGLES,0,list.count);
+ result=!readback||readback_frame(state,readback);
+ g->BindFramebuffer(GL_FRAMEBUFFER,0);
+finish:
+ free(list.data);
+ return result;
+}
