@@ -83,6 +83,46 @@ int main(int argc,char **argv){
  printf("HDRI CPU/GPU HDR MAE %.6f; GPU response %.6f (%d channels); CPU %.3f ms; GPU upload %.3f ms; frame+readback %.3f ms\n",
         sum/samples,response/samples,samples,cpuNs/1000000.0,
         uploadNs/1000000.0,renderNs/(FRAMES*1000000.0));
+ {
+  Dm1ModernFrame reference=gpu;Dm1ModernPostFx post={0};
+  uint8_t *cpuLdr=malloc((size_t)N*4),*gpuLdr=malloc((size_t)N*4);
+  float *copy=malloc((size_t)N*3*sizeof(float));
+  float *scratch=malloc((size_t)N*3*sizeof(float));
+  double ldrError=0,plainError=0;uint64_t total,cpuTotal;int run,pixel;
+  if(!cpuLdr||!gpuLdr||!copy||!scratch)return 12;
+  reference.hdrRgb=copy;post.bloomStrength=0.12f;post.bloomThreshold=0.8f;
+  memcpy(copy,gpu.hdrRgb,(size_t)N*3*sizeof(float));
+  if(!dm1_modern_postprocess(&reference,scratch,&post)||
+     !dm1_modern_tonemap_rgba8(&reference,cpuLdr,W*4,1.2f)||
+     !dm1_modern_gl_present_rgba8(&gl,gpuLdr,W*4,1.2f,0.12f,0.8f))return 13;
+  for(pixel=0;pixel<N;pixel++){
+   int channel;for(channel=0;channel<3;channel++)
+    ldrError+=abs((int)cpuLdr[pixel*4+channel]-(int)gpuLdr[pixel*4+channel]);
+  }
+  if(!dm1_modern_tonemap_rgba8(&gpu,cpuLdr,W*4,1.2f)||
+     !dm1_modern_gl_present_rgba8(&gl,gpuLdr,W*4,1.2f,0.0f,0.8f))return 16;
+  for(pixel=0;pixel<N;pixel++){
+   int channel;for(channel=0;channel<3;channel++)
+    plainError+=abs((int)cpuLdr[pixel*4+channel]-(int)gpuLdr[pixel*4+channel]);
+  }
+  if(plainError/(N*3)>2.0||
+     dm1_modern_gl_present_rgba8(&gl,gpuLdr,W*4,0.0f,0.0f,0.8f))return 17;
+  start=SDL_GetTicksNS();
+  for(run=0;run<30;run++){
+   memcpy(copy,gpu.hdrRgb,(size_t)N*3*sizeof(float));
+   if(!dm1_modern_postprocess(&reference,scratch,&post)||
+      !dm1_modern_tonemap_rgba8(&reference,cpuLdr,W*4,1.2f))return 18;
+  }
+  cpuTotal=SDL_GetTicksNS()-start;
+  start=SDL_GetTicksNS();
+  for(run=0;run<30;run++)
+   if(!dm1_modern_gl_present_rgba8(&gl,gpuLdr,W*4,1.2f,0.12f,0.8f))return 14;
+  total=SDL_GetTicksNS()-start;
+  printf("GPU tone map LDR MAE %.3f/255; bloom MAE %.3f/255; CPU post+tone %.3f ms; GPU present+readback %.3f ms\n",
+   plainError/(N*3),ldrError/(N*3),cpuTotal/30000000.0,total/30000000.0);
+  if(ldrError/(N*3)>2.0)return 15;
+  free(cpuLdr);free(gpuLdr);free(copy);free(scratch);
+ }
  free(baseline);deallocate(&cpu);deallocate(&gpu);dm1_modern_gl_destroy(&gl);
  dm1_modern_hdri_destroy(&owner);SDL_GL_DestroyContext(context);
  SDL_DestroyWindow(window);SDL_Quit();return 0;

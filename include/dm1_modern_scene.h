@@ -98,6 +98,7 @@ typedef struct Dm1ModernScene {
     float pointLightIntensity;
     float pointLightRadius;
     float pointShadowSoftnessRadians; /* Optional 3-tap angular penumbra approximation. */
+    float primitiveContactShadowStrength; /* Optional soft 2.5D floor shadow; 0 disables. */
     float creatureMeshDetailStrength; /* Optional procedural mesh normal/roughness detail, 0 disables. */
     Dm1ModernPrimitive primitives[DM1_MODERN_PRIMITIVE_CAPACITY];
     int primitiveCount;
@@ -146,6 +147,9 @@ int dm1_modern_scene_set_cell(Dm1ModernScene *scene, int x, int z,
                               int solid, unsigned materialId);
 int dm1_modern_scene_add_primitive(Dm1ModernScene *scene,
                                     const Dm1ModernPrimitive *primitive);
+int dm1_modern_contact_shadows(const Dm1ModernScene *scene,
+                                 const Dm1ModernCamera *camera,
+                                 const Dm1ModernFrame *frame);
 int dm1_modern_scene_render(const Dm1ModernScene *scene,
                             const Dm1ModernCamera *camera,
                             const Dm1ModernFrame *frame);

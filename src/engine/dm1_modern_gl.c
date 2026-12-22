@@ -89,11 +89,11 @@ typedef struct GlVertex {
 #include "dm1_modern_swamp_slime.inc"
 typedef struct GlState {
  GlApi gl;
- GLuint program,vao,vbo,fbo,hdr,material,normal,velocity,depth;
+ GLuint program,presentProgram,vao,vbo,fbo,presentFbo,presentTexture,hdr,material,normal,velocity,depth;
  GLuint albedoArray,normalArray,roughnessArray,environment,brdfLut,pointShadow,spriteArray,meshDetail;
  int environmentLevels;
  int width,height;
- int materialsReady;
+ int materialsReady,rendered;
 } GlState;
 
 static int load_api(GlApi *g){
@@ -300,6 +300,30 @@ static const char fragment_shader[]=
  " prevPixel+=previousJitter;\n"
  " motionVelocity=gl_FragCoord.xy-prevPixel; }\n";
 
+static const char *present_vertex_shader=
+ "#version 330 core\n"
+ "const vec2 p[3]=vec2[3](vec2(-1,-1),vec2(3,-1),vec2(-1,3));\n"
+ "void main(){gl_Position=vec4(p[gl_VertexID],0,1);}\n";
+static const char *present_fragment_shader=
+ "#version 330 core\n"
+ "uniform sampler2D hdrMap; uniform float exposure;\n"
+ "uniform float bloomStrength; uniform float bloomThreshold;\n"
+ "out vec4 outColor;\n"
+ "void main(){\n"
+ " ivec2 p=ivec2(gl_FragCoord.xy),size=textureSize(hdrMap,0);\n"
+ " vec3 hdr=texelFetch(hdrMap,p,0).rgb,bloom=vec3(0);\n"
+ " ivec2 d[4]=ivec2[4](ivec2(-1,0),ivec2(1,0),ivec2(0,-1),ivec2(0,1));\n"
+ " for(int k=0;k<4;k++){ivec2 q=p+d[k];\n"
+ "  if(all(greaterThanEqual(q,ivec2(0)))&&all(lessThan(q,size))){\n"
+ "   vec3 v=texelFetch(hdrMap,q,0).rgb;\n"
+ "   if(dot(v,vec3(0.2126,0.7152,0.0722))>bloomThreshold)bloom+=v*0.25;\n"
+ "  }\n"
+ " }\n"
+ " vec3 v=max(vec3(0),(hdr+bloom*bloomStrength)*exposure);\n"
+ " vec3 m=(v*(2.51*v+0.03))/(v*(2.43*v+0.59)+0.14);\n"
+ " outColor=vec4(pow(clamp(m,0,1),vec3(1.0/2.2)),1);\n"
+ "}\n";
+
 static GLuint compile_shader(GlApi *g,GLenum kind,const char *text){
  GLint ok=0;
  char message[1024];
@@ -387,6 +411,7 @@ void dm1_modern_gl_destroy(Dm1ModernGl *backend){
  state=(GlState *)backend->state;
  if(state->gl.DeleteTextures){
   if(state->hdr)state->gl.DeleteTextures(1,&state->hdr);
+  if(state->presentTexture)state->gl.DeleteTextures(1,&state->presentTexture);
   if(state->material)state->gl.DeleteTextures(1,&state->material);
   if(state->normal)state->gl.DeleteTextures(1,&state->normal);
   if(state->velocity)state->gl.DeleteTextures(1,&state->velocity);
@@ -401,9 +426,11 @@ void dm1_modern_gl_destroy(Dm1ModernGl *backend){
   if(state->meshDetail)state->gl.DeleteTextures(1,&state->meshDetail);
  }
  if(state->fbo)state->gl.DeleteFramebuffers(1,&state->fbo);
+ if(state->presentFbo)state->gl.DeleteFramebuffers(1,&state->presentFbo);
  if(state->vao)state->gl.DeleteVertexArrays(1,&state->vao);
  if(state->vbo)state->gl.DeleteBuffers(1,&state->vbo);
  if(state->program)state->gl.DeleteProgram(state->program);
+ if(state->presentProgram)state->gl.DeleteProgram(state->presentProgram);
  free(state);backend->state=NULL;
 }
 
@@ -438,9 +465,24 @@ int dm1_modern_gl_create(Dm1ModernGl *backend,int width,int height){
   SDL_SetError("DM1 modern GLSL link: %s",message);
   goto fail;
  }
+ vertex=compile_shader(&s->gl,GL_VERTEX_SHADER,present_vertex_shader);
+ fragment=compile_shader(&s->gl,GL_FRAGMENT_SHADER,present_fragment_shader);
+ if(!vertex||!fragment){
+  if(vertex)s->gl.DeleteShader(vertex);
+  if(fragment)s->gl.DeleteShader(fragment);
+  goto fail;
+ }
+ s->presentProgram=s->gl.CreateProgram();
+ s->gl.AttachShader(s->presentProgram,vertex);
+ s->gl.AttachShader(s->presentProgram,fragment);
+ s->gl.LinkProgram(s->presentProgram);
+ s->gl.GetProgramiv(s->presentProgram,GL_LINK_STATUS,&linked);
+ s->gl.DeleteShader(vertex);s->gl.DeleteShader(fragment);
+ if(!linked)goto fail;
  s->gl.GenVertexArrays(1,&s->vao);
  s->gl.GenBuffers(1,&s->vbo);
  s->hdr=make_texture(&s->gl,width,height,GL_RGBA16F,GL_RGBA,GL_FLOAT);
+ s->presentTexture=make_texture(&s->gl,width,height,GL_RGBA8,GL_RGBA,GL_UNSIGNED_BYTE);
  s->material=make_texture(&s->gl,width,height,GL_R16UI,GL_RED_INTEGER,GL_UNSIGNED_SHORT);
  s->normal=make_texture(&s->gl,width,height,GL_RGBA16F,GL_RGBA,GL_FLOAT);
  s->velocity=make_texture(&s->gl,width,height,GL_RG16F,GL_RG,GL_FLOAT);
@@ -456,7 +498,7 @@ int dm1_modern_gl_create(Dm1ModernGl *backend,int width,int height){
  s->gl.GenTextures(1,&s->environment);
  s->gl.GenTextures(1,&s->brdfLut);
  s->gl.GenTextures(1,&s->pointShadow);
- if(!s->vao||!s->vbo||!s->hdr||!s->material||!s->normal||!s->velocity||!s->depth||
+ if(!s->vao||!s->vbo||!s->hdr||!s->presentTexture||!s->material||!s->normal||!s->velocity||!s->depth||
     !s->albedoArray||!s->normalArray||!s->roughnessArray||!s->spriteArray||!s->meshDetail||
     !s->environment||!s->brdfLut||!s->pointShadow)goto fail;
  s->gl.GenFramebuffers(1,&s->fbo);
@@ -467,6 +509,12 @@ int dm1_modern_gl_create(Dm1ModernGl *backend,int width,int height){
  s->gl.FramebufferTexture2D(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT3,GL_TEXTURE_2D,s->velocity,0);
  s->gl.FramebufferTexture2D(GL_FRAMEBUFFER,GL_DEPTH_ATTACHMENT,GL_TEXTURE_2D,s->depth,0);
  s->gl.DrawBuffers(4,attachments);
+ if(s->gl.CheckFramebufferStatus(GL_FRAMEBUFFER)!=GL_FRAMEBUFFER_COMPLETE)goto fail;
+ s->gl.GenFramebuffers(1,&s->presentFbo);
+ s->gl.BindFramebuffer(GL_FRAMEBUFFER,s->presentFbo);
+ s->gl.FramebufferTexture2D(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,GL_TEXTURE_2D,
+                             s->presentTexture,0);
+ s->gl.DrawBuffers(1,attachments);
  if(s->gl.CheckFramebufferStatus(GL_FRAMEBUFFER)!=GL_FRAMEBUFFER_COMPLETE)goto fail;
  s->gl.BindFramebuffer(GL_FRAMEBUFFER,0);
  return 1;
@@ -973,8 +1021,42 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
  g->EnableVertexAttribArray(7);g->VertexAttribPointer(7,3,GL_FLOAT,GL_FALSE,sizeof(GlVertex),(void *)(19*sizeof(float)));
  g->DrawArrays(GL_TRIANGLES,0,list.count);
  result=!readback||readback_frame(state,readback);
+ if(result&&readback)result=dm1_modern_contact_shadows(scene,camera,readback);
+ if(result)state->rendered=1;
  g->BindFramebuffer(GL_FRAMEBUFFER,0);
 finish:
  free(list.data);
  return result;
+}
+
+int dm1_modern_gl_present_rgba8(Dm1ModernGl *backend,uint8_t *rgba8,
+                                 int strideBytes,float exposure,
+                                 float bloomStrength,float bloomThreshold){
+ GlState *s;GlApi *g;uint8_t *raw;int y;
+ if(!backend||!backend->state||!rgba8||!SDL_GL_GetCurrentContext()||
+    !isfinite(exposure)||exposure<=0.0f||!isfinite(bloomStrength)||
+    !isfinite(bloomThreshold))return 0;
+ s=(GlState *)backend->state;g=&s->gl;
+ if(!s->rendered||strideBytes<s->width*4)return 0;
+ raw=(uint8_t *)malloc((size_t)s->width*s->height*4);
+ if(!raw)return 0;
+ g->BindFramebuffer(GL_FRAMEBUFFER,s->presentFbo);
+ g->Viewport(0,0,s->width,s->height);
+ g->Disable(GL_DEPTH_TEST);
+ g->UseProgram(s->presentProgram);
+ uniform_integer(g,s->presentProgram,"hdrMap",0);
+ uniform1(g,s->presentProgram,"exposure",exposure);
+ uniform1(g,s->presentProgram,"bloomStrength",fmaxf(0.0f,fminf(1.0f,bloomStrength)));
+ uniform1(g,s->presentProgram,"bloomThreshold",fmaxf(0.0f,bloomThreshold));
+ g->ActiveTexture(GL_TEXTURE0);g->BindTexture(GL_TEXTURE_2D,s->hdr);
+ g->BindVertexArray(s->vao);
+ g->DrawArrays(GL_TRIANGLES,0,3);
+ g->ReadBuffer(GL_COLOR_ATTACHMENT0);
+ g->PixelStorei(GL_PACK_ALIGNMENT,1);
+ g->ReadPixels(0,0,s->width,s->height,GL_RGBA,GL_UNSIGNED_BYTE,raw);
+ for(y=0;y<s->height;y++)
+  memcpy(rgba8+(size_t)y*strideBytes,
+         raw+(size_t)(s->height-1-y)*s->width*4,(size_t)s->width*4);
+ g->BindFramebuffer(GL_FRAMEBUFFER,0);
+ free(raw);return 1;
 }

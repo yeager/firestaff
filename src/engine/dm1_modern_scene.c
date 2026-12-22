@@ -82,6 +82,36 @@ static void environment(const Dm1ModernScene *s,const float direction[3],float o
  for(c=0;c<3;c++)out[c]=fmaxf(0.0f,e->linearRgb[(size_t)y*e->strideFloats+x*3+c]);
 }
 
+enum { ENV_DIFFUSE_CACHE_SIZE = 4096 };
+typedef struct EnvironmentDiffuseEntry {
+ uint32_t bits[3];
+ float rgb[3];
+ unsigned char valid;
+} EnvironmentDiffuseEntry;
+
+typedef struct EnvironmentDiffuseCache {
+ EnvironmentDiffuseEntry entries[ENV_DIFFUSE_CACHE_SIZE];
+} EnvironmentDiffuseCache;
+
+static void environment_diffuse_cached(const Dm1ModernScene *s,
+ const float direction[3],float out[3],EnvironmentDiffuseCache *cache){
+ uint32_t bits[3];
+ uint32_t hash;
+ EnvironmentDiffuseEntry *entry;
+ if(!s->environment.linearRgb){environment(s,direction,out);return;}
+ memcpy(bits,direction,sizeof(bits));
+ hash=(bits[0]*UINT32_C(0x9e3779b1))^
+      (bits[1]*UINT32_C(0x85ebca77))^
+      (bits[2]*UINT32_C(0xc2b2ae3d));
+ entry=&cache->entries[hash&(ENV_DIFFUSE_CACHE_SIZE-1)];
+ if(!entry->valid||memcmp(entry->bits,bits,sizeof(bits))!=0){
+  environment(s,direction,entry->rgb);
+  memcpy(entry->bits,bits,sizeof(bits));
+  entry->valid=1;
+ }
+ memcpy(out,entry->rgb,sizeof(entry->rgb));
+}
+
 static float tile_height(int material,int x,int y){
  const float phase=6.2831853f/DM1_MODERN_PROCEDURAL_TILE_SIZE;
  float wave;
@@ -174,7 +204,8 @@ int dm1_modern_scene_add_primitive(Dm1ModernScene *scene,
 
 static void shade(const Dm1ModernScene *s,unsigned id,const float geometryN[3],
                   const float view[3],const float position[3],float u,float v,
-                  float depth,const float *pointShadow,float out[3],float normal[3]){
+                  float depth,const float *pointShadow,float out[3],float normal[3],
+                  EnvironmentDiffuseCache *environmentCache){
  const Dm1ModernMaterial *m=&s->materials[id];
  const uint8_t *a=texel(&m->albedo,u,v),*r=texel(&m->roughnessMap,u,v),*n=texel(&m->normal,u,v);
  float base[3],light[3],halfway[3],envDiffuse[3],envSpecular[3],reflection[3];
@@ -209,7 +240,8 @@ static void shade(const Dm1ModernScene *s,unsigned id,const float geometryN[3],
       (pointShadow?point_shadow_visibility(s,pointShadow,position):1.0f);
  }
  for(c=0;c<3;c++)reflection[c]=2.0f*dot(normal,view)*normal[c]-view[c];
- unit(reflection);environment(s,normal,envDiffuse);environment(s,reflection,envSpecular);
+ unit(reflection);environment_diffuse_cached(s,normal,envDiffuse,environmentCache);
+ environment(s,reflection,envSpecular);
  ndotl=limit(dot(normal,light),0.0f,1.0f);ndotv=limit(dot(normal,view),0.001f,1.0f);
  ndoth=limit(dot(normal,halfway),0.0f,1.0f);vdoth=limit(dot(view,halfway),0.0f,1.0f);
  alpha2=rough*rough*rough*rough;
@@ -277,7 +309,8 @@ static void previous_pixel(const Dm1ModernCamera *camera,float x,float y,float z
 
 static void draw_primitives(const Dm1ModernScene *scene,const Dm1ModernCamera *camera,
                             const Dm1ModernFrame *frame,float forwardX,float forwardZ,
-                            float focal,const float *pointShadow){
+                            float focal,const float *pointShadow,
+                            EnvironmentDiffuseCache *environmentCache){
  int primitiveIndex;
  for(primitiveIndex=0;primitiveIndex<scene->primitiveCount;primitiveIndex++){
   const Dm1ModernPrimitive *p=&scene->primitives[primitiveIndex];
@@ -313,7 +346,7 @@ static void draw_primitives(const Dm1ModernScene *scene,const Dm1ModernCamera *c
    {
     float position[3]={p->x,p->y,p->z};
     shade(scene,p->materialId,facing,view,position,u,v,distance,
-          pointShadow,color,normal);
+          pointShadow,color,normal,environmentCache);
    }
    if(sprite)for(c=0;c<3;c++)color[c]*=scene->srgbToLinear[sprite[c]];
    for(c=0;c<3;c++){
@@ -333,6 +366,7 @@ int dm1_modern_scene_render(const Dm1ModernScene *s,const Dm1ModernCamera *camer
  int px,py;
  float fx,fz,plane,focal;
  float pointShadow[DM1_MODERN_POINT_SHADOW_BINS];
+ EnvironmentDiffuseCache environmentCache={0};
  const float *pointShadowValues=NULL;
  if(!s||!camera||!frame||frame->width<=0||frame->height<=0||
     !frame->hdrRgb||!frame->depth||!frame->normalXyz||!frame->velocityXy||
@@ -398,7 +432,7 @@ int dm1_modern_scene_render(const Dm1ModernScene *s,const Dm1ModernCamera *camer
    }
    {
     float position[3]={x,y,z};
-    shade(s,material,n,view,position,u,v,distance,pointShadowValues,color,n);
+    shade(s,material,n,view,position,u,v,distance,pointShadowValues,color,n,&environmentCache);
    }
    if(wallIsDoor&&fabsf(wallDistance-distance)<0.04f&&material==2){
     float seam=fabsf(doorLocal-0.5f);
@@ -421,7 +455,61 @@ int dm1_modern_scene_render(const Dm1ModernScene *s,const Dm1ModernCamera *camer
    frame->materialId[index]=(uint16_t)material;
   }
  }
- draw_primitives(s,camera,frame,fx,fz,focal,pointShadowValues);
+ draw_primitives(s,camera,frame,fx,fz,focal,pointShadowValues,
+                 &environmentCache);
+ return dm1_modern_contact_shadows(s,camera,frame);
+}
+
+/* Screen-space soft floor projection shared by CPU and GPU readback paths.
+ * It uses existing source-owned primitive placement and only darkens visible
+ * floor samples, so walls, objects, and hidden floor remain occluders. */
+int dm1_modern_contact_shadows(const Dm1ModernScene *s,
+                                const Dm1ModernCamera *camera,
+                                const Dm1ModernFrame *frame){
+ int p,x,y,c;float strength,fx,fz,plane,focal;
+ if(!s||!camera||!frame||!frame->hdrRgb||!frame->depth||
+    !frame->materialId||frame->width<=0||frame->height<=0||
+    camera->fieldOfViewRadians<=0.1f||camera->fieldOfViewRadians>=3.0f)return 0;
+ strength=limit(s->primitiveContactShadowStrength,0.0f,1.0f);
+ if(strength==0.0f||s->primitiveCount==0)return 1;
+ if(!frame->normalXyz)return 0;
+ fx=cosf(camera->yawRadians);fz=sinf(camera->yawRadians);
+ plane=tanf(camera->fieldOfViewRadians*0.5f);
+ focal=frame->width/(2.0f*plane);
+ for(p=0;p<s->primitiveCount;p++){
+  const Dm1ModernPrimitive *object=&s->primitives[p];
+  float cx=object->x,cz=object->z;
+  float radius=fmaxf(0.10f,fminf(0.75f,object->width*0.65f));
+  float height=fmaxf(0.0f,fminf(1.5f,object->height));
+  float lx=s->lightDirection[0],lz=s->lightDirection[2],ly=s->lightDirection[1];
+  if(s->pointLightIntensity>0.0f&&s->pointLightRadius>0.0f){
+   lx=s->pointLightPosition[0]-cx;
+   lz=s->pointLightPosition[2]-cz;
+   ly=s->pointLightPosition[1]-object->y;
+  }
+  if(ly>0.05f){
+   float shift=fminf(0.6f,height*0.28f/ly);
+   cx-=lx*shift;cz-=lz*shift;
+  }
+  for(y=frame->height/2;y<frame->height;y++){
+   float sy=(frame->height*0.5f-(y+0.5f-camera->jitterY))/focal;
+   if(sy>=0.0f)continue;
+   for(x=0;x<frame->width;x++){
+    size_t i=(size_t)y*frame->width+x;
+    float sx,dx,dz,wx,wz,dist2,weight;
+    if(frame->materialId[i]!=s->floorMaterialId||
+       frame->normalXyz[i*3+1]<0.9f||frame->depth[i]>20.0f)continue;
+    sx=(2.0f*(x+0.5f-camera->jitterX)/frame->width-1.0f)*plane;
+    dx=fx-fz*sx;dz=fz+fx*sx;
+    wx=camera->x+dx*frame->depth[i];
+    wz=camera->z+dz*frame->depth[i];
+    dist2=((wx-cx)*(wx-cx)+(wz-cz)*(wz-cz))/(radius*radius);
+    if(dist2>=1.0f)continue;
+    weight=strength*0.38f*(1.0f-dist2)*(1.0f-dist2);
+    for(c=0;c<3;c++)frame->hdrRgb[i*3+c]*=1.0f-weight;
+   }
+  }
+ }
  return 1;
 }
 
@@ -538,15 +626,21 @@ int dm1_modern_postprocess(Dm1ModernFrame *frame,float *scratch,
   if(blurStrength>0.0f){
    float vx=limit(frame->velocityXy[i*2]*blurStrength,-8.0f,8.0f);
    float vy=limit(frame->velocityXy[i*2+1]*blurStrength,-8.0f,8.0f);
-   for(k=-1;k<=1;k++){
-    int nx=(int)floorf(x+vx*k+0.5f),ny=(int)floorf(y+vy*k+0.5f);
-    size_t ni;
-    if(nx<0)nx=0;
-    if(ny<0)ny=0;
-    if(nx>=frame->width)nx=frame->width-1;
-    if(ny>=frame->height)ny=frame->height-1;
-    ni=(size_t)ny*frame->width+nx;
-    for(c=0;c<3;c++)blur[c]+=frame->hdrRgb[ni*3+c]/3.0f;
+   if(vx==0.0f&&vy==0.0f){
+    /* Preserve the three rounded samples and their float summation order. */
+    for(k=-1;k<=1;k++)
+     for(c=0;c<3;c++)blur[c]+=frame->hdrRgb[i*3+c]/3.0f;
+   }else{
+    for(k=-1;k<=1;k++){
+     int nx=(int)floorf(x+vx*k+0.5f),ny=(int)floorf(y+vy*k+0.5f);
+     size_t ni;
+     if(nx<0)nx=0;
+     if(ny<0)ny=0;
+     if(nx>=frame->width)nx=frame->width-1;
+     if(ny>=frame->height)ny=frame->height-1;
+     ni=(size_t)ny*frame->width+nx;
+     for(c=0;c<3;c++)blur[c]+=frame->hdrRgb[ni*3+c]/3.0f;
+    }
    }
   }
   for(c=0;c<3;c++)
