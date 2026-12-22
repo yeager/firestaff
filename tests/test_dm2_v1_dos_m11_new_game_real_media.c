@@ -771,6 +771,100 @@ static int dos_new_game_v2_live_door_check(M11_GameViewState *view)
     return 0;
 }
 
+/* SKWINSPX/src/v4/skguidrw.cpp:5082-5096 selects image distance-1,
+ * retrying field zero when the mounted distance image is absent. */
+static int dos_new_game_v2_far_door_images_check(M11_GameViewState *view)
+{
+    static const int8_t forward_x[4] = { 0, 1, 0, -1 };
+    static const int8_t forward_y[4] = { -1, 0, 1, 0 };
+    DM2_V1_BootProfile *profile = (DM2_V1_BootProfile *)view->dm2BootProfile;
+    DM2_V1_DungeonData *dungeon = profile ?
+        (DM2_V1_DungeonData *)profile->dungeon_data : NULL;
+    DM2_V1_GameState *game = profile ?
+        (DM2_V1_GameState *)profile->dm2_state : NULL;
+    const DM2_V1_AssetLoader *loader = profile ?
+        dm2_v1_boot_asset_loader(profile) : NULL;
+    int saved_map, saved_x, saved_y, saved_dir;
+    int found[2] = { 0, 0 };
+    int selected_field[2] = { -1, -1 };
+    int used_fallback[2] = { 0, 0 };
+    if (!dungeon || !game || !loader ||
+        !dm2_v1_runtime_get_party_pose(&saved_map, &saved_x, &saved_y,
+                                       &saved_dir)) return 0;
+    for (int distance = 2; distance <= 3; ++distance) {
+        for (int map = 0; map < dungeon->level_count && !found[distance - 2];
+             ++map) {
+            for (int y = 0; y < dungeon->level_heights[map] &&
+                            !found[distance - 2]; ++y) {
+                for (int x = 0; x < dungeon->level_widths[map] &&
+                                !found[distance - 2]; ++x) {
+                    if (dm2_v1_dungeon_get_square_type(dungeon, map, x, y) != 4)
+                        continue;
+                    for (int dir = 0; dir < 4 && !found[distance - 2]; ++dir) {
+                        int party_x = x - distance * forward_x[dir];
+                        int party_y = y - distance * forward_y[dir];
+                        DM2_V2_LiveScene scene;
+                        if (dm2_v1_dungeon_get_square_type(dungeon, map,
+                                party_x, party_y) != 1) continue;
+                        dm2_v1_runtime_set_position(map, party_x, party_y, dir);
+                        game->current_level = map;
+                        view->dm2State.party_x = party_x;
+                        view->dm2State.party_y = party_y;
+                        view->dm2State.party_dir = dir;
+                        if (!dm2_v2_live_scene_capture(profile, &scene)) continue;
+                        for (int i = 0; i < scene.doors.count; ++i) {
+                            const DM2_V2_SceneDoor *door = &scene.doors.doors[i];
+                            DM2_V1_GdatEntryQueryReceipt image;
+                            int field = distance - 1;
+                            int fallback = 0;
+                            if (door->source_x != x || door->source_y != y ||
+                                door->forward != distance || door->state == 0u ||
+                                !door->record_source_bound ||
+                                !door->gfx_source_bound) continue;
+                            if (!dm2_v1_query_gdat_entry_if_loadable(loader,
+                                    DM2_GDAT_CATEGORY_DOORS,
+                                    door->door_gfx_index,
+                                    DM2_GDAT_ENTRY_TYPE_IMAGE, field,
+                                    &image)) {
+                                field = 0;
+                                fallback = 1;
+                                if (!dm2_v1_query_gdat_entry_if_loadable(
+                                        loader, DM2_GDAT_CATEGORY_DOORS,
+                                        door->door_gfx_index,
+                                        DM2_GDAT_ENTRY_TYPE_IMAGE, field,
+                                        &image)) continue;
+                            }
+                            if (!door->panel_image_source_bound ||
+                                door->panel_image_field != field ||
+                                door->panel_image_fallback != fallback ||
+                                door->panel_image_receipt_hash !=
+                                    image.receipt_hash ||
+                                (scene.doors.panel_image_unresolved_mask &
+                                 (1u << door->cell_index))) goto restore;
+                            selected_field[distance - 2] = field;
+                            used_fallback[distance - 2] = fallback;
+                            found[distance - 2] = 1;
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+    }
+restore:
+    dm2_v1_runtime_set_position(saved_map, saved_x, saved_y, saved_dir);
+    game->current_level = saved_map;
+    view->dm2State.party_x = saved_x;
+    view->dm2State.party_y = saved_y;
+    view->dm2State.party_dir = saved_dir;
+    if (found[0] && found[1])
+        printf("PASS: mounted distance-2 field %d fallback %d, "
+               "distance-3 field %d fallback %d\n",
+               selected_field[0], used_fallback[0],
+               selected_field[1], used_fallback[1]);
+    return found[0] && found[1];
+}
+
 /* SKProject skevents.cpp::DM2_PUSH_PULL_RIGID_BODY (467-581) handles
  * command 4 after the arrow-2 click. The mounted DB4 and its tile chains
  * come from retail New Game data; only the party pose changes in memory. */
@@ -6377,7 +6471,8 @@ int main(int argc, char **argv)
         return ok ? 0 : 1;
     }
     if (argc == 2 && strcmp(argv[1], "--v2-live-door-only") == 0) {
-        int ok = dos_new_game_v2_live_door_check(&view);
+        int ok = dos_new_game_v2_live_door_check(&view) &&
+            dos_new_game_v2_far_door_images_check(&view);
         if (!ok) fputs("FAIL: mounted DOS door did not reach V2 live scene\n",
                        stderr);
         else puts("PASS: authentic DOS door state reaches the V2 live scene");

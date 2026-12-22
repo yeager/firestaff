@@ -3844,7 +3844,7 @@ target and presented it through the GPU renderer without a presentation
 readback. This is a standalone bridge test, not the playable M11 viewport.
 
 2026-12-22 DM2 V2 live scene snapshot: a presentation-only owner now joins
-the coherent V1 pose, the same boot profile's dungeon, bounded 3x3 cell
+the coherent V1 pose, the same boot profile's dungeon, bounded cell
 window, wall/floor geometry and runtime door-state receipts atomically. The
 authentic DOS New Game test passes after positioning the party on map 20 in
 four directions. The snapshot is partial and is not yet consumed by the GPU
@@ -3900,6 +3900,19 @@ selected by the map graphics slot. It carries the selected field and entry
 receipt hash, and marks a closed panel unresolved when its image is absent.
 The DOS New Game real-media test matches field 0 and its receipt hash to an
 independent loader query, then substitutes an absent image index in memory
-and verifies that the panel becomes unresolved. The current 3x3 scene window
-only reaches distance 0 and 1; distance 2/3 fallback, decoded pixels and
-visible GPU rendering remain unverified.
+and verifies that the panel becomes unresolved. Decoded pixels and visible
+GPU rendering remain unverified.
+
+## DM2 V2 depth-three source window
+
+The read-only scene window now captures three columns at forward depths -1
+through 3, preserving the original first nine indices and center index 4.
+The wall/floor mesh, door receipts, unresolved masks and optional GPU mesh
+bound accept all 15 cells. Local DOS media checks pass for every cell's raw
+tile identity, edge omission and mesh admission. The mounted New Game live
+door test reaches non-open doors at distances 2 and 3 and independently
+matches their source `DOORS/dtImage` fields 1 and 2. Both selected images
+are present in this corpus, so field-zero fallback is still unverified.
+An additional loadability scan of all 256 door graphic indices found no
+entry with image 0 present but image 1 or 2 absent in this DOS archive.
+This does not add panel geometry, record overlays or a playable GPU viewport.

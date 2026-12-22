@@ -108,7 +108,8 @@ static int dm2_v2_gpu_scene_draw_internal(DM2_V2_GPUScene *scene,
     SDL_GPURenderPass *pass;
     if (!scene || !scene->pipeline || !scene->depth || !commands ||
         !color || !frame) return 0;
-    if (mesh && (mesh->count > 9u || !mesh->source_hash)) return 0;
+    if (mesh && (mesh->count > DM2_V2_SCENE_CELL_COUNT ||
+                 !mesh->source_hash)) return 0;
     memset(&target, 0, sizeof(target));
     target.texture = color;
     target.load_op = SDL_GPU_LOADOP_CLEAR;

@@ -22,7 +22,7 @@ typedef struct DM2_V2_SceneMeshInstance {
 } DM2_V2_SceneMeshInstance;
 
 typedef struct DM2_V2_SceneMesh {
-    DM2_V2_SceneMeshInstance instances[9];
+    DM2_V2_SceneMeshInstance instances[DM2_V2_SCENE_CELL_COUNT];
     uint8_t count;
     uint16_t unresolved_mask; /* valid special tiles, one bit per source cell */
     uint16_t invalid_mask;    /* source map boundary, one bit per source cell */

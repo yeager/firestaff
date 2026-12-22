@@ -38,9 +38,10 @@ int main(int argc, char **argv)
     CHECK(dm2_v2_scene_capture_cells(&dungeon, 0, 1, 8, 0, &cells) &&
           dm2_v2_scene_build_mesh(&cells, &mesh),
           "New Game source pose builds bounded geometry");
-    CHECK(mesh.count <= 9 && mesh.source_hash == cells.source_hash,
+    CHECK(mesh.count <= DM2_V2_SCENE_CELL_COUNT &&
+          mesh.source_hash == cells.source_hash,
           "bounded mesh retains source identity");
-    for (i = 0; i < 9; ++i) {
+    for (i = 0; i < DM2_V2_SCENE_CELL_COUNT; ++i) {
         const DM2_V2_SceneCell *cell = &cells.cells[i];
         int j, matched = 0;
         if (!cell->valid) {

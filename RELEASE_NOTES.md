@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Extend the DM2 V2 read-only dungeon window to three tiles ahead and select
+  mounted distance-two and distance-three door image entries.
 - Extend the opt-in DM1 Modern viewport with source-owned doors, pits, stairs,
   nearby object billboards, reviewed texture binding, and an optional GPU
   renderer. Add opt-in temporal filtering and HDR exposure controls. The

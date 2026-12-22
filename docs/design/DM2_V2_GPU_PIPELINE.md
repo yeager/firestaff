@@ -48,7 +48,7 @@ command buffer as proof of the final image or gameplay parity.
 `src/engine/m11_game_view.c` draws and accepts the DM2 source frame before it
 adds inventory and HUD elements. `src/engine/render_sdl_m11.c` then expands
 the indexed framebuffer and presents it through `SDL_Renderer`. The first
-playable 3D slice must use a read-only 3x3 cell window from the live saved-map
+playable 3D slice must use a read-only depth-three cell window from the live saved-map
 owner and party pose, cover only the 224x136 dungeon viewport, and retain the
 existing V1 frame as fallback. Verify tile topology, doors, pits and object
 occlusion against the same source frame. SDL's GPU renderer exposes its
@@ -89,6 +89,7 @@ unresolved; these fields do not establish panel orientation or GDAT art.
 The receipt also selects the mounted map's door graphics slot and queries
 the corresponding `DOORS/dtImage` entry. Its field and receipt hash identify
 source material without copying pixels into the scene snapshot. A missing
-entry remains unresolved. The current 3x3 capture reaches only panel image
-field 0; distance 2/3 fallback, decoded texture intake and panel geometry
-still need source-frame validation.
+entry remains unresolved. The current 3x5 capture reaches panel image fields
+0, 1 and 2. A mounted DOS live-door check directly selected fields 1 and 2
+at distances 2 and 3. Field-zero fallback at those distances, decoded
+texture intake and panel geometry still need source-frame validation.

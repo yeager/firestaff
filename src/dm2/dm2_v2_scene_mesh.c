@@ -6,10 +6,11 @@ int dm2_v2_scene_build_mesh(const DM2_V2_SceneCells *cells,
 {
     int i;
     if (out) memset(out, 0, sizeof(*out));
-    if (!cells || !out || !cells->source_hash || cells->valid_count > 9u)
+    if (!cells || !out || !cells->source_hash ||
+        cells->valid_count > DM2_V2_SCENE_CELL_COUNT)
         return 0;
     out->source_hash = cells->source_hash;
-    for (i = 0; i < 9; ++i) {
+    for (i = 0; i < DM2_V2_SCENE_CELL_COUNT; ++i) {
         const DM2_V2_SceneCell *cell = &cells->cells[i];
         DM2_V2_SceneMeshInstance *instance;
         if (!cell->valid) {

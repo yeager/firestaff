@@ -5776,7 +5776,7 @@ shadow passes, HDR postprocessing, temporal AA and motion vectors, UI
 composition, platform shader formats and GPU performance tiers described in
 `docs/design/DM2_V2_GPU_PIPELINE.md`. Preserve the source-bound 2D viewport
 and gameplay timing while qualifying each stage with actual render captures.
-The 3x3 raw-tile adapter is verified against the local DOS dungeon. The live
+The 3x5 raw-tile adapter is verified against the local DOS dungeon. The live
 pose receipt now supplies an authoritative map alongside x/y/direction and
 rejects disagreement between the runtime and game-state map owners. Bind the
 adapter to the live dungeon owner, then add dynamic door/pit/object state
@@ -5813,10 +5813,12 @@ panel. The original-media check covers one DOS New Game door; other maps,
 editions and a naturally opening door remain unverified.
 The live receipt now checks the selected mounted `DOORS/dtImage` entry and
 retains its field and source receipt hash, with an explicit missing-image
-mask. Decode and upload the image through a bounded GPU material intake;
-expand the scene window far enough to exercise distance 2/3 image selection
-and fallback. Match the panel placement and intermediate-state split/vertical
-motion to SKProject before using it in a playable viewport.
+mask. The expanded scene window now reaches distances 2 and 3, with mounted
+DOS doors directly selecting image fields 1 and 2. Verify the source
+field-zero fallback at those distances, then decode and upload the selected
+image through a bounded GPU material intake. Match panel placement and
+intermediate-state split/vertical motion to SKProject before using it in a
+playable viewport.
 
 ## Spell Reflector follow-up
 

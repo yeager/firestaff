@@ -31,7 +31,7 @@ int dm2_v2_scene_capture_cells(const DM2_V1_DungeonData *dungeon,
     hash = mix_word(hash, (uint32_t)party_x);
     hash = mix_word(hash, (uint32_t)party_y);
     hash = mix_word(hash, (uint32_t)party_dir);
-    for (forward = -1; forward <= 1; ++forward) {
+    for (forward = -1; forward <= 3; ++forward) {
         for (right = -1; right <= 1; ++right, ++index) {
             DM2_V2_SceneCell *cell = &out->cells[index];
             int x = party_x + forward * forward_x[party_dir] -

@@ -34,7 +34,7 @@ typedef struct DM2_V2_SceneDoor {
 } DM2_V2_SceneDoor;
 
 typedef struct DM2_V2_SceneDoors {
-    DM2_V2_SceneDoor doors[9];
+    DM2_V2_SceneDoor doors[DM2_V2_SCENE_CELL_COUNT];
     uint8_t count;
     uint16_t unresolved_mask; /* type-4 tiles without a valid live state */
     uint16_t record_unresolved_mask; /* live door without a valid DB0 record */

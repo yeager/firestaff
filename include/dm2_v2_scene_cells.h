@@ -4,6 +4,8 @@
 #include "dm2_v1_dungeon_loader.h"
 #include <stdint.h>
 
+#define DM2_V2_SCENE_CELL_COUNT 15
+
 /* Read-only V2 geometry input. The caller must pass the authenticated live
  * dungeon owner and a current party pose from the V1 runtime. This adapter
  * does not choose a map, mutate records, or substitute procedural tiles. */
@@ -23,7 +25,8 @@ typedef struct DM2_V2_SceneCells {
     int16_t party_y;
     uint8_t party_dir;
     uint8_t valid_count;
-    DM2_V2_SceneCell cells[9]; /* forward -1..1, then right -1..1 */
+    DM2_V2_SceneCell cells[DM2_V2_SCENE_CELL_COUNT];
+    /* Forward -1..3, then right -1..1; the first nine keep their indices. */
     uint32_t source_hash;
 } DM2_V2_SceneCells;
 
