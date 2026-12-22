@@ -7787,3 +7787,12 @@ map 1 tests agree that mummy handle 0x1003 contains three creatures, raw
 Cells 0x2c and direction 0. This verifies the inactive source record only;
 the active-map Cells field becomes an active-group index, so live movement
 placement and animation remain open.
+
+## V2.2 active-group scene ownership join
+
+A read-only resolver now joins a collected C04 Thing to the exact current-map
+active-group owner and copies live Cells, Directions and Aspects. ReDMCSB
+`DUNVIEW.C` F0115 reads that active owner before drawing creatures. English
+and Japanese original F31 mummy records paired with a synthetic live owner
+pass; a missing owner leaves output unchanged. This verifies the ownership
+boundary, not an actual moving mummy event or GPU actor rendering.

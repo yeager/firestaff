@@ -274,6 +274,14 @@ both F31 editions has three creatures, packed cell byte 0x2c and direction
 0. These bytes belong to an inactive group in the original startup dungeon;
 when its map is active, `GROUP.Cells` becomes an active-group index. The 3D
 actor placement must resolve that active state before drawing a moving group.
+`csb_v22_scene_things_resolve_active_groups_pc34` now joins a collected C04
+candidate to its exact live active-group owner by type/index, map and cell
+coordinates. It copies current Cells, Directions and Aspects only after every
+candidate resolves; a missing owner leaves output unchanged. This mirrors
+ReDMCSB `DUNVIEW.C` F0115:5220-5224 and 5244-5257. The English/Japanese
+original-media test uses the real mummy record and a synthetic current-map
+active-group state to verify the join and missing-owner rejection. It does
+not establish live movement or appearance parity.
 The original-media viewport probe can also run `--bench`, which warms twenty
 frames and times 120 steady closed-door frames including source-scene build,
 GL draw and synchronous 640x400 RGBA readback. On the local Mesa radeonsi

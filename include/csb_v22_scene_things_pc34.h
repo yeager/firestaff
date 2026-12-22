@@ -2,6 +2,7 @@
 #define FIRESTAFF_CSB_V22_SCENE_THINGS_PC34_H
 
 #include "csb_v1_dungeon_loader_pc34_compat.h"
+#include "csb_v1_runtime_pc34_compat.h"
 #include "csb_v22_scene_snapshot.h"
 
 #include <stdint.h>
@@ -16,6 +17,10 @@ typedef struct CSB_V22_SceneThing {
     uint8_t creature_count; /* GROUP.Count + 1 for inactive groups */
     uint8_t group_cells; /* four packed two-bit source cells */
     uint8_t group_direction; /* GROUP.Direction, 0..3 */
+    uint8_t active_group_resolved;
+    uint8_t active_cells;
+    uint16_t active_directions;
+    uint8_t active_aspects[4];
     uint8_t view_square;
     int map_x, map_y;
     int depth, lateral;
@@ -32,6 +37,13 @@ typedef struct CSB_V22_SceneThings {
 int csb_v22_scene_things_collect_pc34(
     const CSB_V1_DungeonData *dungeon,
     const CSB_V22_SceneSnapshot *snapshot,
+    CSB_V22_SceneThings *output);
+
+/* F0115 reads the current map's ActiveGroup rather than the raw GROUP.Cells
+ * byte. Resolve each C04 candidate against the live runtime owner. */
+int csb_v22_scene_things_resolve_active_groups_pc34(
+    const CSB_V1_RuntimeProfile *runtime,
+    const CSB_V22_SceneThings *input,
     CSB_V22_SceneThings *output);
 
 #endif

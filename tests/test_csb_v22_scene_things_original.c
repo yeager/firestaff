@@ -4,6 +4,7 @@
 
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 int asset_read_virtual_path_alloc(const char *path, uint8_t **bytes,
@@ -24,6 +25,8 @@ static int check_edition(const char *path)
     CSB_V1_DungeonData dungeon = {0};
     CSB_V22_SceneSnapshot snapshot;
     CSB_V22_SceneThings things, before;
+    CSB_V22_SceneThings resolved;
+    CSB_V1_RuntimeProfile *runtime = NULL;
     uint8_t *record;
     uint8_t saved_next[2];
     int ok = 0;
@@ -41,6 +44,31 @@ static int check_edition(const char *path)
         things.items[0].group_cells != 0x2cu ||
         things.items[0].group_direction != 0 ||
         things.items[0].map_x != 1 || things.items[0].map_y != 10)
+        goto cleanup;
+    runtime = (CSB_V1_RuntimeProfile *)calloc(1, sizeof(*runtime));
+    if (!runtime) goto cleanup;
+    runtime->current_level = 1;
+    memset(&resolved, 0xa5, sizeof(resolved));
+    before = resolved;
+    if (csb_v22_scene_things_resolve_active_groups_pc34(
+            runtime, &things, &resolved) ||
+        memcmp(&resolved, &before, sizeof(resolved)) != 0)
+        goto cleanup;
+    runtime->active_group_state_count = 1;
+    runtime->active_group_state[0].valid = 1;
+    runtime->active_group_state[0].group_thing = 0x1003u;
+    runtime->active_group_state[0].map_index = 1;
+    runtime->active_group_state[0].map_x = 1;
+    runtime->active_group_state[0].map_y = 10;
+    runtime->active_group_state[0].cells = 0x2cu;
+    runtime->active_group_state[0].directions = 0x0123u;
+    runtime->active_group_state[0].aspect[0] = 0x40u;
+    if (!csb_v22_scene_things_resolve_active_groups_pc34(
+            runtime, &things, &resolved) ||
+        !resolved.items[0].active_group_resolved ||
+        resolved.items[0].active_cells != 0x2cu ||
+        resolved.items[0].active_directions != 0x0123u ||
+        resolved.items[0].active_aspects[0] != 0x40u)
         goto cleanup;
     record = (uint8_t *)csb_v1_dungeon_get_thing_record(
         &dungeon, 0x1003u, NULL, NULL, NULL);
@@ -62,6 +90,7 @@ static int check_edition(const char *path)
     ok = 1;
 cleanup:
     csb_v1_dungeon_free(&dungeon);
+    free(runtime);
     return ok;
 }
 
@@ -72,6 +101,6 @@ int main(int argc, char **argv)
         fputs("FAIL: CSB V2.2 original source Thing collector\n", stderr);
         return 1;
     }
-    puts("CSB V2.2 original Things: entrance=0 mummy-candidate=1 cycle=reject (English/Japanese)");
+    puts("CSB V2.2 original Things: entrance=0 mummy-candidate=1 active-owner=required cycle=reject (English/Japanese)");
     return 0;
 }

@@ -76,3 +76,49 @@ int csb_v22_scene_things_collect_pc34(
     *output = candidate;
     return 1;
 }
+
+int csb_v22_scene_things_resolve_active_groups_pc34(
+    const CSB_V1_RuntimeProfile *runtime,
+    const CSB_V22_SceneThings *input,
+    CSB_V22_SceneThings *output)
+{
+    CSB_V22_SceneThings candidate;
+    int item_index;
+    if (!runtime || !input || !output || input->count < 0 ||
+        input->count > CSB_V22_SCENE_MAX_THINGS ||
+        runtime->active_group_state_count > CSB_V1_RUNTIME_ACTIVE_GROUP_CAP)
+        return 0;
+    candidate = *input;
+    /* ReDMCSB DUNVIEW.C F0115:5220-5224 and 5244-5257 obtain Cells,
+     * Directions and Aspect through GROUP.ActiveGroupIndex for the current
+     * map. The Firestaff runtime owns the equivalent live table. */
+    for (item_index = 0; item_index < candidate.count; ++item_index) {
+        CSB_V22_SceneThing *item = &candidate.items[item_index];
+        int slot, found = -1;
+        if (item->type != 4) continue;
+        for (slot = 0; slot < runtime->active_group_state_count; ++slot) {
+            const CSB_V1_RuntimeActiveGroupState *group =
+                &runtime->active_group_state[slot];
+            if (!group->valid ||
+                (group->group_thing & 0x3fffu) !=
+                    (item->handle & 0x3fffu) ||
+                group->map_index != runtime->current_level ||
+                group->map_x != item->map_x ||
+                group->map_y != item->map_y) continue;
+            if (found >= 0) return 0;
+            found = slot;
+        }
+        if (found < 0) return 0;
+        {
+            const CSB_V1_RuntimeActiveGroupState *group =
+                &runtime->active_group_state[found];
+            item->active_group_resolved = 1u;
+            item->active_cells = group->cells;
+            item->active_directions = group->directions;
+            memcpy(item->active_aspects, group->aspect,
+                   sizeof(item->active_aspects));
+        }
+    }
+    *output = candidate;
+    return 1;
+}

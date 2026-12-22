@@ -3626,3 +3626,6 @@ key. Add source cell/count/direction placement, a 3D silhouette and GPU
 delivery before admitting the map 1 group; then cover side/back/attack frames.
 Resolve active-group Cells/Aspects when the party enters map 1; the raw
 inactive GROUP.Cells byte cannot locate moving creatures by itself.
+The active-group resolver is source-structured but tested with a synthetic
+owner. Exercise an authentic moving group in a live CSB runtime before
+admitting actor placement or direction-specific images.
