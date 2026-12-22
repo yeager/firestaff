@@ -46,8 +46,48 @@ The current source instead applies the native PC34 C710/C711 78×74
 rectangles in `m11_draw_dm1_side_wall_host_receipt` in
 `src/engine/m11_game_view.c`, using `dm1_v1_d2_side_wall_rect_pc34`.
 `DONE-dm1.md` records that correction and its original-data production
-endpoint regression. The 1,082-pixel door difference therefore describes
-the stale prebuilt runtime only. It is not a current-source defect or a
-current-source parity claim. A rebuilt executable from this worktree must
-repeat this exact Hall door route before assigning any remaining pixels to
-the current renderer.
+endpoint regression. At the time of this first capture, the 1,082-pixel door
+difference could only be assigned to the prebuilt runtime. The incremental
+renderer retest below now narrows that uncertainty.
+
+## Incremental renderer retest, 2026-12-22
+
+The operator rebuilt `firestaff` v3.0.601 from a local source checkout with
+seven changed C objects and two links at `-j1`; the rebuilt objects included
+`src/engine/m11_game_view.c`. The D2 side-wall function body in that checkout
+matched this worktree byte for byte. This was an incremental build, not a full
+rebuild of every engine object. The same private PC34 media and original
+DOSBox-X captures were used on a private 640×400 Xvfb display. The Hall view
+was confirmed by runtime receipt as map 0, party `(1,3)`, direction 0.
+
+| Original frame | Rebuilt viewport difference |
+| --- | ---: |
+| Corridor | 0 / 30,464 pixels |
+| Right-turn wall | 0 / 30,464 pixels |
+| Hall door | 1,082 / 30,464 pixels |
+
+The rebuilt Hall door viewport is pixel-identical to the earlier v3.0.600
+capture. The difference from DOSBox-X remains confined to source coordinates
+`x=155..179, y=46..139`. Thus the newer D2 side-wall code has not removed
+the observed Hall door difference. This supersedes the earlier inference
+that the difference can be assigned only to the stale binary; the remaining
+rendering path still needs investigation before a source fix is claimed.
+
+A temporary diagnostic build traced the live D2R receipt: `pc34_zone=711`,
+`nativePc34=1`, initial destination `(149,20)` and size `75×71`. The native
+78×74 correction branch in `m11_draw_dm1_side_wall_host_receipt` is selected.
+Disabling that branch in the diagnostic build left the final Hall door pixels
+unchanged. Suppressing the entire D2R draw also left them unchanged, showing
+that a later layer covers its visible contribution at this pose. Suppressing
+the D1R wall draw changed 800 viewport pixels and worsened the original
+difference to 1,858 pixels; D1R is therefore contributing correct pixels
+elsewhere. All probe edits were temporary and were removed.
+
+The next targeted check is the layer order and horizontal extent around the
+center D2 wall, its wall ornament, and the D1R wall. The debug receipt records
+the center D2 wall as graphic 102 at `(59,52)` with size `106×74`, the
+ornament as graphic 378 at `(59,52)` with size `105×73`, and D1R graphic 95
+at `(164,42)` with size `60×111`. ReDMCSB `DUNVIEW.C` F0119/F0120 and F0123
+are the source reference for those wall passes. The emulator image is the
+visual oracle for the remaining strip; the probes do not establish which
+layer or coordinate is wrong.
