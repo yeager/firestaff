@@ -193,3 +193,24 @@ cooldown idle at T28389, party `(0,8,S)`, HP11/0/13. The full focused profile
 returned 1. This shorter lure does not establish a safe group37 bypass and
 was discarded. Local replay log:
 `.codex-scratch/map3-prisoner-direct-stair-trial/run-hiivw6d4/run.log`.
+
+A later bounded source-paid movement trial kept the northern waypoints and
+delayed the resident-combat fallback from blocked attempt 3 to attempt 12.
+Group37 vacated `(6,6)` for `(6,5)` at T27924, but the party stayed at
+`(9,7,S)` through attempts 3–12, T27924–T27933: the source edge planner
+found no safe progression. Subsequent public combat drew group37 as far as
+`(0,0)` but did not open a usable stair path; IAIDO died on an attempted
+Katana action at T28830, party `(1,0,W)`, HP14/0/7. This candidate also
+returned 1 from the exact profile and was discarded. Local replay log:
+`.codex-scratch/map3-prisoner-extended-lure/run-7r_v9ncq/run.log`.
+
+At T27924 the read-only original-media neighbor census from `(9,7)` found
+exactly two source-passable first moves toward the free `(6,6)` waypoint.
+Input 1 goes to unoccupied corridor `(9,8)`, nearest live group distance 3,
+terrain-only distance to goal 31. Input 2 goes to unoccupied corridor `(9,6)`,
+nearest live group distance 1, terrain-only distance 29. Inputs 6 and 5
+are blocked by source movement. The current safety rule excludes `(9,6)`
+because it is adjacent to a live group, leaving the retreat `(9,8)` as
+the only safe edge. The unchanged exact profile exits 1 at T29312,
+`(0,9)`, HP19/17/0. Local receipt:
+`.codex-scratch/map3-prisoner-neighbor-census/run-kat8lj3z/run.log`.
