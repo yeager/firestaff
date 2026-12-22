@@ -6716,4 +6716,14 @@ Hatari Cancel capture and the native original-STX frame match at all
 64,000 RGB pixels after aligning the pointer hotspot. Their raw RGB
 SHA-256 is `2d18c161bb6b3d4f831ab078173b8516762153acd1b8d58283b671f9de20742c`.
 The original-media regression checks the complete result frame. Later
-movement and a repeated mirror click after Cancel remain open.
+movement after Cancel remains open.
+ReDMCSB `REVIVE.C` F0282:745-766 clears the candidate ordinal on C162.
+After the verified Cancel frame, clicking the same front mirror reopened
+the C040 candidate panel in Hatari. The second panel frame was identical
+to the first at all 64,000 RGB pixels, SHA-256
+`d59472e49205e5c4aebe365a4971bc86fe8c853d0d8c99cab11701266beafa7f`.
+The native original-STX path matched that second frame exactly. A local
+Hatari capture script checked the candidate and Cancel frame hashes before
+accepting the reopen capture, avoiding discarded clicks in earlier runs.
+The regression now checks the full reopened frame. Movement after Cancel
+remains open.

@@ -246,6 +246,16 @@ def main() -> int:
         raise AssertionError(
             f"Atari candidate Cancel full RGB hash {digest} != Hatari "
             f"{EXPECTED_CANDIDATE_CANCEL_SHA256}")
+    # F0282 C162 resets the candidate ordinal, so clicking the mirror again
+    # must restore the same C040 panel and disabled HUD, with no stale party.
+    reopened = capture_rgb(executable, media, scratch, 0,
+                           front_mirror + ",click:336:240,wait20,click:480:450,wait20,click:336:240,wait20",
+                           "inactive")
+    digest = hashlib.sha256(reopened).hexdigest()
+    if digest != EXPECTED_CANDIDATE_FULL_SHA256:
+        raise AssertionError(
+            f"Atari candidate after Cancel full RGB hash {digest} != Hatari "
+            f"{EXPECTED_CANDIDATE_FULL_SHA256}")
     # COMMAND.C C160 accepts the left panel choice. The original Hatari
     # capture waits for mouse-button release before the next click.
     resurrect_script = front_mirror + ",click:336:240,wait20,click:360:345,wait20"
