@@ -38,6 +38,8 @@ EXPECTED_RESURRECT_CORRIDOR_STEP_5_SHA256 = "5988e0716f6945e2a53ed86a4230c82d2a2
 EXPECTED_REINCARNATE_RENAME_FULL_SHA256 = "0415a4956cc01ffb305665a142c88f83c2ea3bb6b6142151ecf7ab07008adee4"
 EXPECTED_RENAME_A_FULL_SHA256 = "7683c5983328e901cddab588dac0b713a7b1de4007e6b096506773faccdeed23"
 EXPECTED_RENAME_SEVEN_A_FULL_SHA256 = "539163e53abcd0c4aa0b197926b493f11aec993afaefc7920a1a7b4c678f6b14"
+EXPECTED_RENAME_TITLE_FIRST_A_FULL_SHA256 = "be9a09945ab1a9f5b75dc8bdd9b661595cef4c72f26a064caba3cdeb1e5f0e11"
+EXPECTED_RENAME_TITLE_FULL_SHA256 = "11bda0c89f67d7e04ea35e5c075132a2922753f09f41799e191a561f1fc03509"
 EXPECTED_RENAME_AT_MASKED_SHA256 = "0a95e44a0adb6f4bf82ca9d236c4845b597e42048699ea2c2f471213247f0c67"
 EXPECTED_RENAME_BACKSPACE_MASKED_SHA256 = "b9526cd82a448439ad68106dd91936e6fefcd13a1a75287bd4810771859ebcff"
 EXPECTED_RENAME_OK_MASKED_SHA256 = "92f88c98558be47ec620056d2d908b4b1914e1ab22985ad26a730535749bf55a"
@@ -308,6 +310,21 @@ def main() -> int:
         raise AssertionError(
             f"Atari seven-character name full RGB hash {digest} != Hatari "
             f"{EXPECTED_RENAME_SEVEN_A_FULL_SHA256}")
+    # REVIVE.C F0281:427,521 limits the title to 19 characters. The
+    # eighth overall A starts that field; the 27th overall A is rejected.
+    for count, expected in (
+            (8, EXPECTED_RENAME_TITLE_FIRST_A_FULL_SHA256),
+            (26, EXPECTED_RENAME_TITLE_FULL_SHA256),
+            (27, EXPECTED_RENAME_TITLE_FULL_SHA256)):
+        titled_name = capture_rgb(executable, media, scratch, 0,
+                                  front_mirror + ",click:336:240,wait20,click:570:345,wait100" +
+                                  ",click:321:348,wait20" * count +
+                                  ",move:570:333,wait20", "inactive")
+        digest = hashlib.sha256(titled_name).hexdigest()
+        if digest != expected:
+            raise AssertionError(
+                f"Atari name/title character {count} full RGB hash "
+                f"{digest} != Hatari {expected}")
     # F0281 Return advances from a nonempty name to the empty title field.
     title_started = capture_rgb(executable, media, scratch, 0,
                                 front_mirror + ",click:336:240,wait20,click:570:345,wait100,click:321:348,wait20,key:return,wait20,move:570:333,wait20",

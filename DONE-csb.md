@@ -6700,3 +6700,13 @@ raw RGB SHA-256 values were
 `a38dfad3e3fea096d52269661c6e0b6e8a254d16d7bffa28abc72a06374fdf7d`
 and `539163e53abcd0c4aa0b197926b493f11aec993afaefc7920a1a7b4c678f6b14`.
 The original-media regression retains the seventh boundary frame.
+ReDMCSB `REVIVE.C` F0281:427,521 limits the title to 19 characters.
+Starting from the seven-character name, a stable Hatari run entered 20
+more `A` keys. The eighth through 27th overall frames each matched the
+native original-STX image at all 64,000 RGB pixels. The eighth began
+the title, the 26th filled its 19th cell, and the 27th left the image
+unchanged. Their raw RGB SHA-256 values were
+`be9a09945ab1a9f5b75dc8bdd9b661595cef4c72f26a064caba3cdeb1e5f0e11`,
+`11bda0c89f67d7e04ea35e5c075132a2922753f09f41799e191a561f1fc03509`
+and `11bda0c89f67d7e04ea35e5c075132a2922753f09f41799e191a561f1fc03509`.
+The original-media regression checks those three boundary frames.
