@@ -5497,6 +5497,14 @@ valid saved-map visual fixture, an untouched inactive DB4 for CAII allocation,
 and an unmodified retail WIELD/Fireball hit. The photographed New Game
 artifacts remain unresolved.
 
+2026-12-22 DOS save-pose survey: a task-local read-only loader inspected the
+party pose and four adjacent tiles of all eight bundled SKSAVE0–3 `.dat` and
+`.bak` entries. No active creature was adjacent at any saved party pose.
+SKSAVE1.dat and `.bak` both start at map 11 `(15,10,2)`, whereas the current
+WIELD hit fixture targets map 3 `(8,11)`. A public-input route to a live
+target remains necessary before claiming an unmodified retail hit. The
+survey did not alter the archive or establish reachability.
+
 - Compare the complete active DOS squad composition against a matched original
   frame. The isolated aura raster passes original EN/FR resource comparisons.
 
