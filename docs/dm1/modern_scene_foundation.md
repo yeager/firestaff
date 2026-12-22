@@ -20,6 +20,21 @@ depth/normal-based contact occlusion approximation. A caller-owned scratch
 buffer keeps it allocation-free. These are bounded screen-space effects, not
 physically accurate contact shadows or full temporal reconstruction.
 
+The optional GL path reads its HDR/depth/normal/velocity buffers back and
+uses this same CPU postprocess. Current bloom is a local four-neighbor bright
+pass, motion blur uses three velocity samples, and contact occlusion samples
+four depth/normal neighbors. Tone mapping uses a fixed ACES-like curve with
+gamma output. These are bounded approximations; there is no GPU-native
+multiscale bloom, full scene-space ambient occlusion, or physically accurate
+motion integration.
+
+An optional `dm1_modern_exposure_update()` samples every other HDR pixel into
+a 64-bin log-luminance histogram, trims the darkest and brightest 5%, and
+adapts a caller-owned exposure toward a configurable middle gray. Pass its
+value to the existing tone mapper; reset it after camera cuts or scene changes.
+It is not enabled by the live host. A 448 × 272 local benchmark measured
+14.3 ms for 100 updates (~0.14 ms/update), excluding rendering and readback.
+
 A separate temporal resolve keeps caller-owned HDR, depth, and normal history.
 It reprojects by the current velocity buffer, rejects large depth or normal
 changes, clamps history to the current 3 × 3 color range, and exposes an
@@ -94,7 +109,7 @@ path reads admitted installed files only and never extracts game media.
 
 `dm1_modern_gl` is a separate SDL OpenGL 3.3 core backend. It compiles small
 GLSL shaders at runtime, avoiding a mandatory external SPIR-V toolchain. It
-builds exposed wall faces plus floor and ceiling quads from the same scene
+builds bounded wall faces plus floor and ceiling quads from the same scene
 grid, shades base color/roughness/metallic with a GGX direct-light term, and
 draws to real GPU HDR RGBA16F, unsigned material-ID, and 32-bit depth
 attachments, plus floating world-normal and motion-vector attachments.

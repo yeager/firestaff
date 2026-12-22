@@ -357,6 +357,61 @@ int dm1_modern_scene_render(const Dm1ModernScene *s,const Dm1ModernCamera *camer
  return 1;
 }
 
+void dm1_modern_exposure_reset(Dm1ModernExposure *state){
+ if(state)state->valid=0;
+}
+
+int dm1_modern_exposure_update(const Dm1ModernFrame *frame,
+                                Dm1ModernExposure *state,
+                                const Dm1ModernExposureSettings *settings,
+                                float deltaSeconds){
+ enum { BINS=64 };
+ unsigned histogram[BINS]={0};
+ unsigned count=0,lower,upper,cumulative=0;
+ double weighted=0.0,weight=0.0;
+ int x,y,bin;
+ float target,factor;
+ if(!frame||!frame->hdrRgb||frame->width<1||frame->height<1||
+    !state||!settings||!isfinite(deltaSeconds)||deltaSeconds<0.0f||
+    !isfinite(settings->middleGray)||settings->middleGray<=0.0f||
+    !isfinite(settings->minimum)||settings->minimum<=0.0f||
+    !isfinite(settings->maximum)||settings->maximum<settings->minimum||
+    !isfinite(settings->adaptationRate)||settings->adaptationRate<0.0f)return 0;
+ for(y=0;y<frame->height;y+=2)for(x=0;x<frame->width;x+=2){
+  size_t pixel=((size_t)y*frame->width+x)*3;
+  float r=frame->hdrRgb[pixel],g=frame->hdrRgb[pixel+1],b=frame->hdrRgb[pixel+2];
+  float luminance=0.2126f*r+0.7152f*g+0.0722f*b;
+  float logLuminance;
+  if(!isfinite(luminance))continue;
+  logLuminance=log2f(fmaxf(luminance,0.000244140625f));
+  bin=(int)floorf((logLuminance+12.0f)*(BINS/20.0f));
+  if(bin<0)bin=0;
+  if(bin>=BINS)bin=BINS-1;
+  histogram[bin]++;count++;
+ }
+ if(!count)return 0;
+ lower=count/20;upper=count-lower;
+ for(bin=0;bin<BINS;bin++){
+  unsigned start=cumulative>lower?cumulative:lower;
+  unsigned end=cumulative+histogram[bin]<upper?cumulative+histogram[bin]:upper;
+  if(end>start){
+   double logCenter=-12.0+((double)bin+0.5)*(20.0/BINS);
+   weighted+=logCenter*(end-start);weight+=end-start;
+  }
+  cumulative+=histogram[bin];
+ }
+ if(weight<=0.0)return 0;
+ target=limit(settings->middleGray/exp2f((float)(weighted/weight)),
+              settings->minimum,settings->maximum);
+ if(!state->valid||!isfinite(state->value)||state->value<=0.0f){
+  state->value=target;state->valid=1;return 1;
+ }
+ factor=1.0f-expf(-settings->adaptationRate*fminf(deltaSeconds,1.0f));
+ state->value=limit(state->value+(target-state->value)*factor,
+                    settings->minimum,settings->maximum);
+ return 1;
+}
+
 int dm1_modern_tonemap_rgba8(const Dm1ModernFrame *frame,uint8_t *rgba8,
                              int strideBytes,float exposure){
  int x,y,c;

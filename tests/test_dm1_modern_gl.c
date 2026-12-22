@@ -108,6 +108,16 @@ int main(void){
              fabsf(frame.normalXyz[i*3+2])>0.5f;
  }
  assert(sawWall&&sawFloor&&sawVelocity&&sawNormal);
+ {
+  Dm1ModernExposure exposure={0};
+  Dm1ModernExposureSettings exposureSettings={0.18f,0.25f,4.0f,4.0f};
+  unsigned char ldr[N*4];
+  assert(dm1_modern_exposure_update(&frame,&exposure,&exposureSettings,1.0f/60.0f));
+  assert(exposure.valid&&isfinite(exposure.value));
+  assert(dm1_modern_tonemap_rgba8(&frame,ldr,W*4,exposure.value));
+  dm1_modern_exposure_reset(&exposure);
+  assert(!exposure.valid);
+ }
  history.width=W;history.height=H;
  history.hdrRgb=calloc(N*3,sizeof(float));history.depth=calloc(N,sizeof(float));
  history.normalXyz=calloc(N*3,sizeof(float));scratch=calloc(N*3,sizeof(float));
