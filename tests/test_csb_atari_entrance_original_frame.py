@@ -40,9 +40,9 @@ EXPECTED_RENAME_A_MASKED_SHA256 = "a31ec15253a7803fc8c88b00f89d52efa1c00d4240279
 EXPECTED_RENAME_AT_MASKED_SHA256 = "0a95e44a0adb6f4bf82ca9d236c4845b597e42048699ea2c2f471213247f0c67"
 EXPECTED_RENAME_BACKSPACE_MASKED_SHA256 = "b9526cd82a448439ad68106dd91936e6fefcd13a1a75287bd4810771859ebcff"
 EXPECTED_RENAME_OK_MASKED_SHA256 = "92f88c98558be47ec620056d2d908b4b1914e1ab22985ad26a730535749bf55a"
-EXPECTED_RENAME_TITLE_T_MASKED_SHA256 = "5bebb87b5f1f2285d415858ae90dfed2c1060d7098ad61743f05b54b40bba06f"
-EXPECTED_RENAME_TITLE_ERASED_MASKED_SHA256 = "c9dc29eb10914a2df4c99ee6a21991c980200e065c610c732d692636ec6c4e79"
-EXPECTED_RENAME_NAME_ERASED_MASKED_SHA256 = "67d05f39cdc38687f27df3969d2ecdb1a88019e14e1bbeff178e6a7f097a0d8d"
+EXPECTED_RENAME_TITLE_T_FULL_SHA256 = "59009a28b3ce5057470a370d4ce3620a1ac6ace2b4ecba3e7b9fd314173f6a51"
+EXPECTED_RENAME_TITLE_ERASED_FULL_SHA256 = "10eba7d6cbb29b7c454691ed6c8a4c5194b94baa890d49d6511700beb9bd96d0"
+EXPECTED_RENAME_NAME_ERASED_FULL_SHA256 = "0415a4956cc01ffb305665a142c88f83c2ea3bb6b6142151ecf7ab07008adee4"
 
 
 def region_sha256(rgb: bytes, left: int, top: int, right: int, bottom: int) -> str:
@@ -340,49 +340,51 @@ def main() -> int:
             f"{EXPECTED_RENAME_OK_MASKED_SHA256}")
     # F0281 moves from name to title on Return. The original captured
     # Atari Return and T scancodes; the native path clicks the matching
-    # C027 title control and T key. Mask the differing mouse positions.
+    # C027 title control and T key. Move the native pointer to the
+    # captured Atari hotspot for an exact full-frame comparison.
     titled = capture_rgb(executable, media, scratch, 0,
-                         front_mirror + ",click:336:240,wait20,click:570:345,wait100,click:321:348,wait20,click:630:390,wait20,click:570:390,wait20",
+                         front_mirror + ",click:336:240,wait20,click:570:345,wait100,click:321:348,wait20,click:630:390,wait20,click:570:390,wait20,move:570:333,wait20",
                          "inactive")
-    digest = masked_pointer_sha256(titled, (184, 107, 216, 149))
-    if digest != EXPECTED_RENAME_TITLE_T_MASKED_SHA256:
+    digest = hashlib.sha256(titled).hexdigest()
+    if digest != EXPECTED_RENAME_TITLE_T_FULL_SHA256:
         raise AssertionError(
-            f"Atari rename title RGB hash outside pointers {digest} != Hatari "
-            f"{EXPECTED_RENAME_TITLE_T_MASKED_SHA256}")
+            f"Atari rename title full RGB hash {digest} != Hatari "
+            f"{EXPECTED_RENAME_TITLE_T_FULL_SHA256}")
     # The boot-probe Return token must follow the same F0281 name-to-title
     # transition as live SDL keydown and the C027 on-screen Return button.
     keyed_title = capture_rgb(executable, media, scratch, 0,
-                              front_mirror + ",click:336:240,wait20,click:570:345,wait100,click:321:348,wait20,key:return,wait20,click:570:390,wait20",
+                              front_mirror + ",click:336:240,wait20,click:570:345,wait100,click:321:348,wait20,key:return,wait20,click:570:390,wait20,move:570:333,wait20",
                               "inactive")
-    digest = masked_pointer_sha256(keyed_title, (184, 107, 216, 149))
-    if digest != EXPECTED_RENAME_TITLE_T_MASKED_SHA256:
+    digest = hashlib.sha256(keyed_title).hexdigest()
+    if digest != EXPECTED_RENAME_TITLE_T_FULL_SHA256:
         raise AssertionError(
-            f"Atari keyed rename title RGB hash outside pointers {digest} != Hatari "
-            f"{EXPECTED_RENAME_TITLE_T_MASKED_SHA256}")
+            f"Atari keyed rename title full RGB hash {digest} != Hatari "
+            f"{EXPECTED_RENAME_TITLE_T_FULL_SHA256}")
     # REVIVE.C F0281:535-545 ignores Return while editing the title.
     # Stable Hatari frames before and after that press matched all 64,000
     # pixels, so the original-media frame must remain unchanged here.
     title_return = capture_rgb(executable, media, scratch, 0,
-                               front_mirror + ",click:336:240,wait20,click:570:345,wait100,click:321:348,wait20,key:return,wait20,click:570:390,wait20,key:return,wait20",
+                               front_mirror + ",click:336:240,wait20,click:570:345,wait100,click:321:348,wait20,key:return,wait20,click:570:390,wait20,key:return,wait20,move:570:333,wait20",
                                "inactive")
-    digest = masked_pointer_sha256(title_return, (184, 107, 216, 149))
-    if digest != EXPECTED_RENAME_TITLE_T_MASKED_SHA256:
+    digest = hashlib.sha256(title_return).hexdigest()
+    if digest != EXPECTED_RENAME_TITLE_T_FULL_SHA256:
         raise AssertionError(
             f"Atari title Return changed the C027 frame {digest} != Hatari "
-            f"{EXPECTED_RENAME_TITLE_T_MASKED_SHA256}")
+            f"{EXPECTED_RENAME_TITLE_T_FULL_SHA256}")
     # REVIVE.C F0281:549-567 erases the title's T, then a second
     # Backspace returns to the name and erases its final A. Stable Hatari
-    # frames match both states outside the 32x42 pointer rectangle.
+    # frames match both states with the pointer at the captured hotspot.
     for count, expected in (
-            (1, EXPECTED_RENAME_TITLE_ERASED_MASKED_SHA256),
-            (2, EXPECTED_RENAME_NAME_ERASED_MASKED_SHA256)):
+            (1, EXPECTED_RENAME_TITLE_ERASED_FULL_SHA256),
+            (2, EXPECTED_RENAME_NAME_ERASED_FULL_SHA256)):
         erased = capture_rgb(executable, media, scratch, 0,
                              front_mirror + ",click:336:240,wait20,click:570:345,wait100,click:321:348,wait20,key:return,wait20,click:570:390,wait20" +
-                             ",key:backspace,wait20" * count, "inactive")
-        digest = masked_pointer_sha256(erased, (184, 107, 216, 149))
+                             ",key:backspace,wait20" * count +
+                             ",move:570:333,wait20", "inactive")
+        digest = hashlib.sha256(erased).hexdigest()
         if digest != expected:
             raise AssertionError(
-                f"Atari title Backspace {count} RGB hash outside pointer "
+                f"Atari title Backspace {count} full RGB hash "
                 f"{digest} != Hatari {expected}")
     print("Atari Entrance and Mirror choice frames match Hatari")
     return 0

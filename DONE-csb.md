@@ -6670,3 +6670,12 @@ pointer mask x=184..215, y=107..148. Their masked SHA-256 values are
 and `67d05f39cdc38687f27df3969d2ecdb1a88019e14e1bbeff178e6a7f097a0d8d`.
 The 190 differing pixels in each comparison are confined to the two
 synthetic pointer positions. The original-media regression checks both states.
+Moving the native probe pointer to the original hotspot at source (190,111)
+removes those differences without changing the renderer. The title `T`,
+title Return, first Backspace and second Backspace frames now each match
+their stable Hatari captures at all 64,000 RGB pixels, with raw SHA-256
+values `59009a28b3ce5057470a370d4ce3620a1ac6ace2b4ecba3e7b9fd314173f6a51`,
+`59009a28b3ce5057470a370d4ce3620a1ac6ace2b4ecba3e7b9fd314173f6a51`,
+`10eba7d6cbb29b7c454691ed6c8a4c5194b94baa890d49d6511700beb9bd96d0`
+and `0415a4956cc01ffb305665a142c88f83c2ea3bb6b6142151ecf7ab07008adee4`.
+The original-media regression now checks the full frames.

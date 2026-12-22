@@ -3382,6 +3382,6 @@ and matches the C027 on-screen control and Hatari outside pointer positions.
 The live SDL rename route is source-backed; compare it with a physical
 keyboard event in a visible session before claiming full keyboard parity.
 The title-field Return no-op now has a matching original Hatari capture.
-Title Backspace and the return to the name now match Hatari outside pointer
-positions. Continue with longer edits, pointer alignment and physical
-keyboard input.
+Title Backspace and the return to the name now match Hatari at every RGB
+pixel with a matched pointer position. Continue with longer edits, pointer
+alignment in earlier C027 states, and physical keyboard input.
