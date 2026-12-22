@@ -98,6 +98,7 @@ typedef struct Dm1ModernScene {
     float pointLightIntensity;
     float pointLightRadius;
     float pointShadowSoftnessRadians; /* Optional 3-tap angular penumbra approximation. */
+    float creatureMeshDetailStrength; /* Optional procedural mesh normal/roughness detail, 0 disables. */
     Dm1ModernPrimitive primitives[DM1_MODERN_PRIMITIVE_CAPACITY];
     int primitiveCount;
 } Dm1ModernScene;

@@ -172,6 +172,14 @@ still use the reviewed sprite or neutral billboard. The study is a static
 rest pose without animation, normal texture, or authored distance variants;
 its vertex normals and four GLB material roughness factors drive the PBR
 shader. It does not replace source gameplay or authenticated classic art.
+The GLB contains no UV coordinates, images, samplers, normal texture, or
+roughness texture. The Blender study instead uses object-coordinate Noise
+through a Bump node on selected surfaces; that graph is not in the GLB.
+`creatureMeshDetailStrength` defaults to zero. When explicitly enabled, the
+GPU samples a deterministic 64 × 64 procedural tile in three planes using
+mesh-local positions and blends subtle normal and roughness variation. This
+is a bounded visual approximation, not an exported or reviewed material map.
+Geometry, material ID, depth, and gameplay are unchanged by this option.
 
 For source-class doors, the GPU stone jamb extends beyond the tile by a
 camera-distance-dependent amount. This matches the CPU ray marcher, which

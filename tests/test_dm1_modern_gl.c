@@ -4,6 +4,7 @@
 #include <assert.h>
 #include <math.h>
 #include <stdlib.h>
+#include <string.h>
 
 int main(void){
  enum { W=96,H=64,N=W*H };
@@ -304,7 +305,15 @@ int main(void){
   {
    int meshPixels=0;
    float nearest=30.0f,farthest=0.0f,lowNormal=1.0f,highNormal=-1.0f;
+   float normalBefore[N*3],hdrBefore[N*3],depthBefore[N];
+   uint16_t materialBefore[N];
+   float normalDelta=0.0f,hdrDelta=0.0f;
+   assert(scene.creatureMeshDetailStrength==0.0f);
    assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
+   memcpy(normalBefore,frame.normalXyz,sizeof(normalBefore));
+   memcpy(hdrBefore,frame.hdrRgb,sizeof(hdrBefore));
+   memcpy(depthBefore,frame.depth,sizeof(depthBefore));
+   memcpy(materialBefore,frame.materialId,sizeof(materialBefore));
    for(i=0;i<N;i++)if(frame.materialId[i]==3){
     meshPixels++;
     nearest=fminf(nearest,frame.depth[i]);farthest=fmaxf(farthest,frame.depth[i]);
@@ -313,6 +322,18 @@ int main(void){
    }
    assert(meshPixels>20&&nearest<1.0f&&farthest>nearest+0.01f);
    assert(highNormal-lowNormal>0.1f);
+   scene.creatureMeshDetailStrength=0.8f;
+   assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
+   for(i=0;i<N;i++){
+    assert(materialBefore[i]==frame.materialId[i]);
+    assert(fabsf(depthBefore[i]-frame.depth[i])<0.0001f);
+    if(frame.materialId[i]==3){
+     normalDelta+=fabsf(normalBefore[i*3]-frame.normalXyz[i*3]);
+     hdrDelta+=fabsf(hdrBefore[i*3]-frame.hdrRgb[i*3]);
+    }
+   }
+   assert(normalDelta/meshPixels>0.001f&&hdrDelta/meshPixels>0.00001f);
+   scene.creatureMeshDetailStrength=0.0f;
   }
   scene.primitives[0].sourceCreatureType=0; /* Other types retain billboard fallback. */
   scene.primitives[0].sprite=(Dm1ModernTexture){transparent,1,1,4};
