@@ -153,7 +153,8 @@ extern const uint8_t DM1_ChampionColor[DM1_CHAMPION_COUNT];
 #define DM1_PANEL_TEXT_LINE_HEIGHT  7
 #define DM1_STATISTIC_NAME_REL_X    28
 #define DM1_STATISTIC_CURRENT_REL_X 94
-#define DM1_STATISTIC_FIRST_REL_Y   34
+/* PANEL.C F0351:2062-2108 starts statistic text at the C559 zone origin. */
+#define DM1_STATISTIC_FIRST_REL_Y   30
 
 /* ── Slot box index ranges — DEFS.H ── */
 #define DM1_SLOTBOX_FIRST_STATUS    0

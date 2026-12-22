@@ -7967,3 +7967,29 @@ detour. Access from a different map9 stair or earlier map8 switch state remains
 unverified; do not infer a pickup or nutrition gain from the floor census.
 
 A read-only survey of the same authenticated map9 arrival shows that its `(12,0)` landing is enclosed in a seven-tile terrain component with no teleporter or switch. The other map9 up-stairs at `(16,12)`, `(18,22)`, and `(21,24)` lie outside it and cannot be reached by ordinary movement from that native landing, even with groups ignored. See `docs/dm1/dm1_pc34_map9_alternate_stair_food_survey.md`. A different map8 entry or topology change would need its own original-media route proof.
+
+## Current-main normal-resource northwest replay gate (2026-12-22)
+
+The focused flag chain is preserved in
+`tests/profiles/dm1_pc34_normal_map8_nw_west.json`. Run it against a freshly
+built `test_m11_dm1_pc34_campaign_first_key_real` with the original PC34 ZIP:
+
+```sh
+python3 tools/run_assisted_campaign.py \
+  --binary /path/to/test_m11_dm1_pc34_campaign_first_key_real \
+  --profile tests/profiles/dm1_pc34_normal_map8_nw_west.json \
+  --archive "$HOME/.firestaff/data/dm1/Dungeon-Master_DOS_EN_Version-34.zip" \
+  --workdir .codex-scratch/normal-map8-nw-west-runs
+```
+
+The 2026-12-22 upstream main checkout at `29666254b6` rebuilt this M11 target
+incrementally in nine Ninja steps and ran the exact profile against the
+original archive. It exited 1 at the map2 Creature Cavern generator/guard
+frontier, tick10358, pose `(23,25,N)`, HP19/0/40. The generated group0
+remained two creatures with first HP25; IAIDO died before the original Gold
+and second exit lock. The test had passed the first actual map2 descent,
+central chest, Matrix Gold and first exit lock. It never reached the map3
+Teowand or map8 northwest assertions. A prior worktree replay recorded the
+map8 `(6,0,W)` tick34813 checkpoint with the same flag chain, but that is
+not a passing current-main result. Stabilize the actual map2 continuation
+before using the later route receipt as an end-to-end regression.

@@ -1,3 +1,14 @@
+## PC34 Eye hold panel emulator parity (2026-12-22)
+
+A fresh DOSBox-X Chani Eye hold/release pair and a live native SDL pair show
+the same transition. Both skill lines and six statistic rows were four source
+pixels too low in the native held panel. Correcting their C557/C559 origins
+made the complete champion panel rectangle pixel identical to the original
+(0 differing pixels). The released FOOD/WATER frame has no fixed geometry
+difference in this pair; remaining pixels track cursor position, random bar
+lengths, and elapsed game time. See
+`docs/parity/DM1_PC34_EYE_HELD_PANEL_2026-12-22.md` for the bounded comparison.
+
 ## PC34 held-object and eye presentation (2026-12-22)
 
 `m11_dm1_real_object_names` passed locally with the original DOS 3.4 archive.
@@ -10414,15 +10425,17 @@ and map10 remain outside this focused normal-resource proof.
 ## PC34 first Hall startup frame (2026-12-22)
 
 Fresh DOSBox-X C040 and C007 frames confirm the source movement-control
-hatch. With the current PC34 hatch, the 87×45 movement zone matches all
-3,915 pixels in both frames; the full C040 and C007 frames still differ at
-4,245 and 5,193 pixels respectively. See the [focused capture report](docs/parity/DM1_PC34_C040_C007_MOVEMENT_HATCH_2026-12-22.md).
+hatch. In the narrow M11 indexed comparison, the 87×45 movement zone matches
+all 3,915 pixels in both frames; the full C040 and C007 frames differ at
+4,245 and 5,193 pixels respectively. A later current presented C007 comparison
+is recorded below. See the [focused capture report](docs/parity/DM1_PC34_C040_C007_MOVEMENT_HATCH_2026-12-22.md).
 
 A fresh DOSBox-X original-media route reaches CHANI's first Hall mirror,
 C040, resurrection and the C007 FOOD/WATER inventory. The mirror viewport
-matches all 30,464 pixels. The leader's yellow name and title now match all
-247 glyph pixels; the full C007 frame differs at 5,746 pixels, down from
-6,156. C040 and the remaining inventory surfaces still differ. See the
+matches all 30,464 pixels. The leader's yellow name and title match all
+247 glyph pixels in the narrow M11 indexed comparison; its full C007 frame
+differs at 5,746 pixels, down from 6,156 before that correction. C040 and
+the remaining inventory surfaces still differ. See the
 [focused parity report](docs/parity/DM1_PC34_FIRST_MIRROR_INVENTORY_NAME_2026-12-22.md).
 
 The Hall door at `(map0,1,3,N)` now matches the same-archive DOSBox-X
@@ -10678,6 +10691,20 @@ field to map8 `(21,3,E)` at tick 44901, HP102/122/5, with one owner each for
 the chest and Gem. This receipt is from a bounded exploratory run that stopped
 later at the northwest approach; it does not prove a continuous key pickup or
 normal-resource survival.
+
+## PC34 first resurrection message pixels (2026-12-22)
+
+The authentic DOSBox-X CHANI C007 frame shows the source green
+`CHANI RESURRECTED.` message. ReDMCSB `REVIVE.C:F0282` publishes that
+message through M11's C015 text state with six-pixel M653 cells. A fresh
+current-upstream presented-frame comparison confirms all 211 green glyph
+pixels, the full C015 area, and the movement hatch match the original.
+The C007 frame differs by 229 of 64,000 RGB pixels, including 177 pointer
+pixels and 52 pixels at the FOOD/WATER bar tips. ReDMCSB initializes both
+needs with random values at resurrection; the bar lengths in both captures
+are possible from that source rule, so no bar drawing change is warranted.
+See
+`docs/parity/DM1_PC34_C007_RESURRECTION_MESSAGE_2026-12-22.md`.
 
 ## PC34 first mirror C040 emulator parity (2026-12-22)
 
