@@ -5614,7 +5614,8 @@ int main(void)
     if (getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_DOOR132_ONLY") ||
         getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_SENSOR252_ONLY") ||
         getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_CHEST_ONLY") ||
-        getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_GEM_ONLY")) {
+        getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_GEM_ONLY") ||
+        getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_DOOR98_ONLY")) {
         unsigned start = state.world.gameTick;
         unsigned mana1 = state.world.party.champions[1].mana.current;
         unsigned mana2 = state.world.party.champions[2].mana.current;
@@ -5766,7 +5767,8 @@ int main(void)
     if (getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_DOOR132_ONLY") ||
         getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_SENSOR252_ONLY") ||
         getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_CHEST_ONLY") ||
-        getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_GEM_ONLY")) {
+        getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_GEM_ONLY") ||
+        getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_DOOR98_ONLY")) {
         unsigned char door122 = state.world.dungeon->tiles[8].squareData[
             3 * state.world.dungeon->maps[8].height + 22];
         unsigned char door132 = state.world.dungeon->tiles[8].squareData[
@@ -5774,8 +5776,15 @@ int main(void)
         int sensor = getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_SENSOR252_ONLY") != NULL;
         int chest = getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_CHEST_ONLY") != NULL;
         int gem = getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_GEM_ONLY") != NULL;
+        int door98 = getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_DOOR98_ONLY") != NULL;
         int verified = normal && strcmp(normal, "1") == 0 &&
-            (gem ? (pose(&state, 8, 9, 7, 0) &&
+            (door98 ? (pose(&state, 8, 9, 9, 0) &&
+                       state.world.things->sensors[253].sensorType == 0 &&
+                       (state.world.dungeon->tiles[8].squareData[
+                            9 * state.world.dungeon->maps[8].height + 8] & 7) == 0 &&
+                       dm1cavern_owners(&state, 0x2848u) == 1 &&
+                       (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(&state) & 0x3fffu) == 0x2848u) :
+             gem ? (pose(&state, 8, 9, 7, 0) &&
                     state.world.things->sensors[252].sensorType == 0 &&
                     dm1cavern_owners(&state, 0x2405u) == 1 &&
                     dm1cavern_owners(&state, 0x2848u) == 1 &&
@@ -5799,7 +5808,9 @@ int main(void)
             state.world.party.direction, state.world.party.champions[0].hp.current,
             state.world.party.champions[1].hp.current, state.world.party.champions[2].hp.current,
             door122 & 7, door132 & 7, dm1cavern_owners(&state, 0x1c0d));
-        puts(gem ? (verified ? "PASS normal-resource PC34 map8 Green Gem extraction" :
+        puts(door98 ? (verified ? "PASS normal-resource PC34 map8 Door98 Gem crossing" :
+                                  "FAIL normal-resource PC34 map8 Door98 Gem crossing") :
+             gem ? (verified ? "PASS normal-resource PC34 map8 Green Gem extraction" :
                                "FAIL normal-resource PC34 map8 Green Gem extraction") :
              chest ? (verified ? "PASS normal-resource PC34 map8 original chest pickup" :
                                  "FAIL normal-resource PC34 map8 original chest pickup") :

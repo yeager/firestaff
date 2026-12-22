@@ -10329,3 +10329,14 @@ slot click extracts Green Gem `0x2848` into the leader hand with exactly
 one chest owner and one Gem owner. At map8 `(9,7,N)`, T34558, all three
 original champions remain alive, HP9/18/13. Sensor253, Door98 and the
 map9 stair remain outside this focused normal-resource proof.
+
+## Normal PC34 map8 Door98 Gem crossing (2026-12-21)
+
+A focused continuous original-media replay with
+`FIRESTAFF_TEST_DM1_NORMAL_RESOURCES=1` and
+`FIRESTAFF_TEST_DM1_NORMAL_MAP8_DOOR98_ONLY=1` exits 0. Public floor drop
+of the extracted original Green Gem activates sensor253; its native door
+event opens Door98 `(9,8)`. Public pickup retrieves the uniquely owned Gem
+and ordinary movement crosses the open door to map8 `(9,9,N)`, T34567,
+HP9/19/13. All three original champions remain alive. The later six-plate
+puzzle and map9 stair remain outside this focused normal-resource proof.
