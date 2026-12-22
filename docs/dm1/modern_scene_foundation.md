@@ -52,8 +52,11 @@ models or animations.
 `m11_v22_shape_for_cell()` and `m11_v22_material_get()`. The host supplies the
 live door/fake-wall blocking state; the bridge never decides gameplay
 collision. A texture resolver is opt-in and should accept only reviewed source
-art. When normal or roughness maps are unavailable, a deterministic 2 × 2
-procedural fallback supplies low-amplitude detail. The bridge is a separate
+art. Wall, floor, and door materials have deterministic, tileable 16 × 16
+synthetic albedo, normal, and roughness maps owned by the scene. Reviewed
+textures take precedence per slot; other material classes retain a small
+2 × 2 fallback. Scene-owned texture pointers require reinitialization after
+copying a scene struct. The bridge is a separate
 link unit because it depends on the V2.2 shape library; classic M11 users do
 not need that dependency.
 

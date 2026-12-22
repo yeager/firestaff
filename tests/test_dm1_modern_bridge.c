@@ -26,6 +26,9 @@ int main(void){
     int wall, floor, door;
     dm1_modern_scene_init(&scene);
     assert(dm1_modern_scene_bind_v22_materials(&scene,NULL,NULL));
+    assert(scene.materials[0].albedo.width==DM1_MODERN_PROCEDURAL_TILE_SIZE);
+    assert(scene.materials[1].albedo.width==DM1_MODERN_PROCEDURAL_TILE_SIZE);
+    assert(scene.materials[2].albedo.width==DM1_MODERN_PROCEDURAL_TILE_SIZE);
     assert(scene.materials[0].normal.rgba8&&scene.materials[0].roughnessMap.rgba8);
     assert(scene.materials[1].normal.rgba8&&scene.materials[1].roughnessMap.rgba8);
     assert(scene.materials[2].normal.rgba8&&scene.materials[2].roughnessMap.rgba8);
@@ -51,6 +54,7 @@ int main(void){
     assert(scene.sourceClass[4][7]==2&&scene.sourceClass[4][8]==3);
     assert(dm1_modern_scene_bind_v22_materials(&scene,reviewed_texture,NULL));
     assert(scene.materials[0].albedo.width==1);
-    assert(scene.materials[0].normal.width==2);
+    assert(scene.materials[0].normal.width==DM1_MODERN_PROCEDURAL_TILE_SIZE);
+    assert(scene.materials[0].roughnessMap.width==DM1_MODERN_PROCEDURAL_TILE_SIZE);
     return 0;
 }

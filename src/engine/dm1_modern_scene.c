@@ -32,10 +32,61 @@ static void environment(const Dm1ModernScene *s,const float direction[3],float o
  for(c=0;c<3;c++)out[c]=fmaxf(0.0f,e->linearRgb[(size_t)y*e->strideFloats+x*3+c]);
 }
 
+static float tile_height(int material,int x,int y){
+ const float phase=6.2831853f/DM1_MODERN_PROCEDURAL_TILE_SIZE;
+ float wave;
+ x&=DM1_MODERN_PROCEDURAL_TILE_SIZE-1;
+ y&=DM1_MODERN_PROCEDURAL_TILE_SIZE-1;
+ wave=sinf(x*phase)*cosf(y*phase)+0.4f*cosf((x+y)*phase*2.0f);
+ if(material==0)
+  return 0.5f+0.12f*wave-((x&7)==0||(y&7)==0?0.12f:0.0f);
+ if(material==1)
+  return 0.5f+0.10f*wave-((x+3*y)%16==0?0.06f:0.0f);
+ return 0.5f+0.08f*sinf(y*phase*2.0f+x*phase)+
+        0.04f*cosf(y*phase*4.0f)-((x&3)==0?0.10f:0.0f);
+}
+
+static void generate_procedural_maps(Dm1ModernScene *scene){
+ int material,x,y,c;
+ for(material=0;material<3;material++){
+  float baseRoughness=scene->materials[material].roughness;
+  for(y=0;y<DM1_MODERN_PROCEDURAL_TILE_SIZE;y++)
+   for(x=0;x<DM1_MODERN_PROCEDURAL_TILE_SIZE;x++){
+    size_t i=((size_t)y*DM1_MODERN_PROCEDURAL_TILE_SIZE+x)*4;
+    float height=tile_height(material,x,y);
+    float dx=tile_height(material,x+1,y)-tile_height(material,x-1,y);
+    float dy=tile_height(material,x,y+1)-tile_height(material,x,y-1);
+    float normal[3]={-dx*1.25f,-dy*1.25f,1.0f};
+    float brightness=limit(0.88f+(height-0.5f)*0.55f,0.68f,1.0f);
+    float roughness=limit(baseRoughness+(height-0.5f)*0.24f,0.04f,1.0f);
+    unit(normal);
+    for(c=0;c<3;c++){
+     float tint=material==2&&c==2?0.96f:1.0f;
+     scene->proceduralAlbedo[material][i+c]=(uint8_t)(brightness*tint*255.0f+0.5f);
+     scene->proceduralNormal[material][i+c]=(uint8_t)(limit(normal[c]*0.5f+0.5f,0.0f,1.0f)*255.0f+0.5f);
+     scene->proceduralSurfaceRoughness[material][i+c]=(uint8_t)(roughness*255.0f+0.5f);
+    }
+    scene->proceduralAlbedo[material][i+3]=255;
+    scene->proceduralNormal[material][i+3]=255;
+    scene->proceduralSurfaceRoughness[material][i+3]=255;
+   }
+  scene->materials[material].albedo=(Dm1ModernTexture){
+      scene->proceduralAlbedo[material],DM1_MODERN_PROCEDURAL_TILE_SIZE,
+      DM1_MODERN_PROCEDURAL_TILE_SIZE,DM1_MODERN_PROCEDURAL_TILE_SIZE*4};
+  scene->materials[material].normal=(Dm1ModernTexture){
+      scene->proceduralNormal[material],DM1_MODERN_PROCEDURAL_TILE_SIZE,
+      DM1_MODERN_PROCEDURAL_TILE_SIZE,DM1_MODERN_PROCEDURAL_TILE_SIZE*4};
+  scene->materials[material].roughnessMap=(Dm1ModernTexture){
+      scene->proceduralSurfaceRoughness[material],DM1_MODERN_PROCEDURAL_TILE_SIZE,
+      DM1_MODERN_PROCEDURAL_TILE_SIZE,DM1_MODERN_PROCEDURAL_TILE_SIZE*4};
+ }
+}
+
 void dm1_modern_scene_init(Dm1ModernScene *s){
  int x,z;
  if(!s)return;
  memset(s,0,sizeof(*s));
+ for(x=0;x<256;x++)s->srgbToLinear[x]=powf(x/255.0f,2.2f);
  for(z=0;z<DM1_MODERN_GRID_SIZE;z++)for(x=0;x<DM1_MODERN_GRID_SIZE;x++)
  {
   s->solid[z][x]=(x==0||z==0||x==DM1_MODERN_GRID_SIZE-1||z==DM1_MODERN_GRID_SIZE-1);
@@ -46,7 +97,8 @@ void dm1_modern_scene_init(Dm1ModernScene *s){
  s->materials[1].baseColor[0]=0.28f;s->materials[1].baseColor[1]=0.25f;s->materials[1].baseColor[2]=0.22f;
  s->materials[1].roughness=0.90f;s->floorMaterialId=1;
  s->materials[2].baseColor[0]=0.34f;s->materials[2].baseColor[1]=0.32f;s->materials[2].baseColor[2]=0.29f;
- s->materials[2].roughness=0.90f;s->ceilingMaterialId=2;
+ s->materials[2].roughness=0.60f;s->ceilingMaterialId=0;
+ generate_procedural_maps(s);
  s->environmentColor[0]=0.11f;s->environmentColor[1]=0.14f;s->environmentColor[2]=0.20f;
  s->lightDirection[0]=0.35f;s->lightDirection[1]=0.75f;s->lightDirection[2]=0.56f;
  s->lightColor[0]=1.0f;s->lightColor[1]=0.78f;s->lightColor[2]=0.52f;s->lightIntensity=3.0f;
@@ -79,7 +131,7 @@ static void shade(const Dm1ModernScene *s,unsigned id,const float geometryN[3],
  float point[3],pointDistance,pointFactor=0.0f;
  int c;
  for(c=0;c<3;c++){
-  base[c]=limit(m->baseColor[c],0.0f,1.0f)*(a?powf(a[c]/255.0f,2.2f):1.0f);
+  base[c]=limit(m->baseColor[c],0.0f,1.0f)*(a?s->srgbToLinear[a[c]]:1.0f);
   normal[c]=geometryN[c];light[c]=s->lightDirection[c];
  }
  if(n){for(c=0;c<3;c++)normal[c]+=(n[c]/127.5f-1.0f)*0.35f;unit(normal);}
@@ -187,7 +239,7 @@ static void draw_primitives(const Dm1ModernScene *scene,const Dm1ModernCamera *c
     float position[3]={p->x,p->y,p->z};
     shade(scene,p->materialId,facing,view,position,u,v,distance,color,normal);
    }
-   if(sprite)for(c=0;c<3;c++)color[c]*=powf(sprite[c]/255.0f,2.2f);
+   if(sprite)for(c=0;c<3;c++)color[c]*=scene->srgbToLinear[sprite[c]];
    for(c=0;c<3;c++){
     frame->hdrRgb[index*3+c]=color[c];
     frame->normalXyz[index*3+c]=normal[c];

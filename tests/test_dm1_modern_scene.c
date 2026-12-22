@@ -5,13 +5,31 @@
 #include <string.h>
 int main(void) {
  enum { W=64,H=48,N=W*H };
- Dm1ModernScene scene; Dm1ModernCamera camera={0}; Dm1ModernFrame frame={0};
+ Dm1ModernScene scene,second; Dm1ModernCamera camera={0}; Dm1ModernFrame frame={0};
  Dm1ModernPostFx post={0}; float *scratch,*baseline;
  Dm1ModernTemporalHistory history={0};
  unsigned char rgba[N*4]; int i, sawWall=0, sawFloor=0, sawVelocity=0, sawPrimitive=0;
  Dm1ModernPrimitive primitive={0};
  float plainDepth,pitDepth,stairDepth;
  dm1_modern_scene_init(&scene);
+ dm1_modern_scene_init(&second);
+ for(i=0;i<3;i++){
+  int pixel,albedoDiff=0,normalDiff=0,roughnessDiff=0;
+  assert(scene.materials[i].albedo.width==DM1_MODERN_PROCEDURAL_TILE_SIZE);
+  assert(memcmp(scene.proceduralAlbedo[i],second.proceduralAlbedo[i],
+                sizeof(scene.proceduralAlbedo[i]))==0);
+  assert(memcmp(scene.proceduralNormal[i],second.proceduralNormal[i],
+                sizeof(scene.proceduralNormal[i]))==0);
+  assert(memcmp(scene.proceduralSurfaceRoughness[i],second.proceduralSurfaceRoughness[i],
+                sizeof(scene.proceduralSurfaceRoughness[i]))==0);
+  for(pixel=1;pixel<DM1_MODERN_PROCEDURAL_TILE_SIZE*DM1_MODERN_PROCEDURAL_TILE_SIZE;pixel++){
+   albedoDiff|=scene.proceduralAlbedo[i][pixel*4]!=scene.proceduralAlbedo[i][0];
+   normalDiff|=scene.proceduralNormal[i][pixel*4]!=scene.proceduralNormal[i][0];
+   roughnessDiff|=scene.proceduralSurfaceRoughness[i][pixel*4]!=
+       scene.proceduralSurfaceRoughness[i][0];
+  }
+  assert(albedoDiff&&normalDiff&&roughnessDiff);
+ }
  for(i=3;i<7;i++) assert(dm1_modern_scene_set_cell(&scene,8,i,1,0));
  camera.x=5.5f;camera.z=5.5f;camera.previousX=5.3f;camera.previousZ=5.5f;
  camera.fieldOfViewRadians=1.1f;

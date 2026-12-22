@@ -43,13 +43,25 @@ int dm1_modern_scene_bind_v22_materials(Dm1ModernScene *scene,
             target->baseColor[channel]=id<6?fallbackColor[id][channel]:0.5f;
         target->roughness=source->roughness;
         target->metallic=source->metallic;
-        target->albedo=(Dm1ModernTexture){0};
-        target->normal=(Dm1ModernTexture){0};
-        target->roughnessMap=(Dm1ModernTexture){0};
+        if(id<3){
+            target->albedo=(Dm1ModernTexture){scene->proceduralAlbedo[id],
+                DM1_MODERN_PROCEDURAL_TILE_SIZE,DM1_MODERN_PROCEDURAL_TILE_SIZE,
+                DM1_MODERN_PROCEDURAL_TILE_SIZE*4};
+            target->normal=(Dm1ModernTexture){scene->proceduralNormal[id],
+                DM1_MODERN_PROCEDURAL_TILE_SIZE,DM1_MODERN_PROCEDURAL_TILE_SIZE,
+                DM1_MODERN_PROCEDURAL_TILE_SIZE*4};
+            target->roughnessMap=(Dm1ModernTexture){scene->proceduralSurfaceRoughness[id],
+                DM1_MODERN_PROCEDURAL_TILE_SIZE,DM1_MODERN_PROCEDURAL_TILE_SIZE,
+                DM1_MODERN_PROCEDURAL_TILE_SIZE*4};
+        }else{
+            target->albedo=(Dm1ModernTexture){0};
+            target->normal=(Dm1ModernTexture){0};
+            target->roughnessMap=(Dm1ModernTexture){0};
+        }
         (void)resolve(resolver,context,source->diffuse_texture_id,&target->albedo);
-        if(!resolve(resolver,context,source->normal_texture_id,&target->normal))
+        if(!resolve(resolver,context,source->normal_texture_id,&target->normal)&&id>=3)
             target->normal=(Dm1ModernTexture){fallbackNormal,2,2,8};
-        if(!resolve(resolver,context,source->specular_texture_id,&target->roughnessMap)){
+        if(!resolve(resolver,context,source->specular_texture_id,&target->roughnessMap)&&id>=3){
             static const int variation[4]={-3,3,2,-2};
             int texelIndex,base=(int)(source->roughness*255.0f+0.5f);
             for(texelIndex=0;texelIndex<4;texelIndex++){

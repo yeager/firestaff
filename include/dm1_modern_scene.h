@@ -10,6 +10,7 @@ extern "C" {
 #define DM1_MODERN_GRID_SIZE 32
 #define DM1_MODERN_MATERIAL_CAPACITY 16
 #define DM1_MODERN_PRIMITIVE_CAPACITY 128
+#define DM1_MODERN_PROCEDURAL_TILE_SIZE 16
 
 typedef enum Dm1ModernPrimitiveKind {
     DM1_MODERN_CREATURE = 1,
@@ -65,6 +66,13 @@ typedef struct Dm1ModernScene {
     uint8_t materialId[DM1_MODERN_GRID_SIZE][DM1_MODERN_GRID_SIZE];
     uint8_t sourceClass[DM1_MODERN_GRID_SIZE][DM1_MODERN_GRID_SIZE];
     Dm1ModernMaterial materials[DM1_MODERN_MATERIAL_CAPACITY];
+    float srgbToLinear[256];
+    uint8_t proceduralAlbedo[3][DM1_MODERN_PROCEDURAL_TILE_SIZE *
+                                 DM1_MODERN_PROCEDURAL_TILE_SIZE * 4];
+    uint8_t proceduralNormal[3][DM1_MODERN_PROCEDURAL_TILE_SIZE *
+                                 DM1_MODERN_PROCEDURAL_TILE_SIZE * 4];
+    uint8_t proceduralSurfaceRoughness[3][DM1_MODERN_PROCEDURAL_TILE_SIZE *
+                                          DM1_MODERN_PROCEDURAL_TILE_SIZE * 4];
     uint8_t proceduralRoughness[DM1_MODERN_MATERIAL_CAPACITY][16];
     uint8_t floorMaterialId;
     uint8_t ceilingMaterialId;
