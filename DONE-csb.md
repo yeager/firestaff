@@ -6598,3 +6598,13 @@ hotspot gives a 64,000/64,000 RGB pixel match for the first stable Hatari
 candidate frame after the front mirror click. The original-STX regression
 checks its full RGB SHA-256; subsequent panel actions and pointer motion
 remain unverified.
+## Atari Champion Mirror Resurrect choice
+
+ReDMCSB `COMMAND.C` C160 accepts the front mirror's Resurrect choice.
+`CHAMDRAW.C` F0291 places the status hand frames one pixel above and left
+of G0030 slot coordinates, and their icons start one pixel inside those
+frames. The Atari F0073 pointer uses the corresponding post-admission
+hotspot. A stable Hatari frame after releasing the C040 click and choosing
+Resurrect matches the native original-STX frame at all 64,000 RGB pixels,
+including both hands and the pointer. The original-media regression checks
+the full frame hash. Reincarnate, Cancel and later gameplay remain open.

@@ -31,6 +31,7 @@ EXPECTED_CANDIDATE_ARROWS_SHA256 = "962ce9cae28ac0777aefb8b1f13ed4515f69358a2c51
 EXPECTED_CANDIDATE_ACTION_ICON_SHA256 = "591b148893e1f68859fdc971e435fe5c669d9322e24ff43ecd027ab6e1357182"
 EXPECTED_CANDIDATE_EYE_MOUTH_SHA256 = "df9e47c4d0d6e1b6060d92f77bebd4b2393d48cc5ec4517c8dc1a1f3e591b264"
 EXPECTED_CANDIDATE_FULL_SHA256 = "d59472e49205e5c4aebe365a4971bc86fe8c853d0d8c99cab11701266beafa7f"
+EXPECTED_RESURRECT_SHA256 = "e4d7a453bcf8c8ba2861cb3ba79199e1f2a4ca7322c07be50bf0d5acdda930a4"
 
 
 def region_sha256(rgb: bytes, left: int, top: int, right: int, bottom: int) -> str:
@@ -210,7 +211,16 @@ def main() -> int:
     if digest != EXPECTED_CANDIDATE_FULL_SHA256:
         raise AssertionError(
             f"Atari candidate full RGB hash {digest} != Hatari {EXPECTED_CANDIDATE_FULL_SHA256}")
-    print("Atari Entrance, Mirror route and candidate frame match Hatari")
+    # COMMAND.C C160 accepts the left panel choice. The original Hatari
+    # capture waits for mouse-button release before the next click.
+    resurrected = capture_rgb(executable, media, scratch, 0,
+                              front_mirror + ",click:336:240,wait20,click:360:345,wait20",
+                              "inactive")
+    digest = hashlib.sha256(resurrected).hexdigest()
+    if digest != EXPECTED_RESURRECT_SHA256:
+        raise AssertionError(
+            f"Atari resurrected RGB hash {digest} != Hatari {EXPECTED_RESURRECT_SHA256}")
+    print("Atari Entrance, Mirror candidate and Resurrect frames match Hatari")
     return 0
 
 

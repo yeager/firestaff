@@ -3363,3 +3363,9 @@ movement and action icon areas match exactly. Source-coordinate, load-text,
 status-box and pointer fixes now give a 64,000/64,000 RGB match for the
 first stable candidate frame. Compare later Resurrect/Reincarnate/Cancel
 frames and pointer motion before claiming complete interaction parity.
+## Atari Champion Mirror later choices
+
+The first Resurrect result now matches a stable Hatari frame at all 64,000
+RGB pixels. Compare Reincarnate and Cancel, subsequent movement, and mouse
+hotspots after other actions before claiming complete mirror interaction
+parity.

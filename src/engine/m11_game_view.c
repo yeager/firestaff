@@ -85858,11 +85858,11 @@ static int m11_draw_csb_st_cursor(const M11_GameViewState *s,
         DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s) != THING_NONE);
     /* ReDMCSB STARTUP2.C F0456:383 restores the arrow when F0280
      * opens the candidate C040 panel after a mirror click. */
-    if (s->candidateMirrorPanelActive) {
-        type = CSB_ST_CURSOR_ARROW;
-        /* F0456 restores the arrow using the Atari pointer hotspot.
-         * The mirror click's first stable Hatari frame places its raster
-         * one pixel left and down from the host event coordinate. */
+    if (s->candidateMirrorPanelActive) type = CSB_ST_CURSOR_ARROW;
+    if (s->candidateMirrorPanelActive || p->runtime.champion_count > 0) {
+        /* F0456 restores the arrow, and F0073 subsequently selects the
+         * hand over the dungeon. Hatari's Atari hotspot places both
+         * raster shapes left/down of the host event after admission. */
         --x;
         ++y;
     }
@@ -88795,6 +88795,10 @@ static int m11_draw_v1_status_hand_slot(const M11_GameViewState* state,
                 championSlot, handIndex, &iconRect)) {
             iconX = iconRect.x;
             iconY = iconRect.y;
+        }
+        if (m11_csb_atari_st_damage_owned(state)) {
+            --iconX;
+            --iconY;
         }
         (void)m11_draw_dm_object_icon_index(
             state, framebuffer, framebufferWidth, framebufferHeight,
@@ -97022,6 +97026,15 @@ static void m11_draw_party_panel(const M11_GameViewState* state,
                 readyY = readyRect.y;
                 actionX = actionRect.x;
                 actionY = actionRect.y;
+                if (m11_csb_atari_st_damage_owned(state)) {
+                    /* CHAMDRAW.C F0291 uses Atari G0030 slot coordinates
+                     * (4,10)/(24,10) as icon origins and places the
+                     * 18x18 C033 frame one pixel above and left. */
+                    --readyX;
+                    --readyY;
+                    --actionX;
+                    --actionY;
+                }
                 (void)m11_draw_v1_status_hand_slot(
                     state, champ, framebuffer, framebufferWidth, framebufferHeight,
                     slot, 0, readyX, readyY);

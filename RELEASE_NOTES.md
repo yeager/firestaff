@@ -1,5 +1,6 @@
 # Unreleased development notes
 
+- Match the first Atari CSB Champion Mirror Resurrect result to Hatari at all 64,000 RGB pixels, including native status hand slots and the post-admission pointer.
 - Bounce a DM2 Fireball from a Spell Reflector cloud, keeping its record and next movement step in sync with the DOS source path.
 - Match the first Atari CSB Champion Mirror candidate frame to Hatari at all 64,000 RGB pixels, including C040/C201 art, inventory frames and status box, disabled controls and pointer.
 - Correct DM2 cloud, ornate, wall, hero, shooter, merchant and consumption sound request arguments to follow the DOS source call order. Audible playback remains under verification.
