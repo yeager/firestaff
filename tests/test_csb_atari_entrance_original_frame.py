@@ -17,6 +17,7 @@ EXPECTED_OPEN_STEP_1_SHA256 = "6350a646f3863ab3fd7b9fa55adcbb9e3283b7f0f0626e862
 EXPECTED_OPEN_STEP_13_SHA256 = "f65609de9312998fc629291e9a6ac9ad4cb0e4476fd4295a47cff061eacf4302"
 EXPECTED_OPEN_STEP_31_SHA256 = "d17146d17bceb17f5f0edb71c7c0f8e73e6688d0f17ad216b5522e69a1f430c6"
 EXPECTED_FIRST_DUNGEON_SHA256 = "0ab944da87fea900de5cc43185ae8a9616f88b6fe7d9b0964f1d8bacdc7e3b5a"
+EXPECTED_FIRST_MOVE_SHA256 = "155cfc575db6a4aa81e441da1da24adeb637253aba9792ccc625751046f58a55"
 
 
 def capture_rgb(executable: Path, media: Path, scratch: Path,
@@ -107,7 +108,15 @@ def main() -> int:
         raise AssertionError(
             f"first live Atari dungeon RGB hash {digest} != Hatari "
             f"{EXPECTED_FIRST_DUNGEON_SHA256}")
-    print("Atari Entrance: four opening frames and first dungeon frame match Hatari")
+    # CLIKMENU.C F0366 moves the party one square forward from the entrance.
+    moved = capture_rgb(executable, media, scratch, 0,
+                        "wait180,click:753:153,wait52,up,wait20", "inactive")
+    digest = hashlib.sha256(moved).hexdigest()
+    if digest != EXPECTED_FIRST_MOVE_SHA256:
+        raise AssertionError(
+            f"first Atari forward step RGB hash {digest} != Hatari "
+            f"{EXPECTED_FIRST_MOVE_SHA256}")
+    print("Atari Entrance: four opening frames, first dungeon frame and first move match Hatari")
     return 0
 
 

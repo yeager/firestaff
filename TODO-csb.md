@@ -3316,10 +3316,13 @@ step. The closed native frame now also matches the original pointer raster
 at (251,51), giving a full 64,000-pixel match. A complete current-source
 build, scanline transition behavior, pointer motion across input and fades,
 fade cadence and complete live dungeon parity remain open. The first stable
-live frame now matches Hatari at all 64,000 RGB pixels after correcting the
-D3 and D2 flipped source crops. Compare later dungeon poses, wall sets,
-movement, interactions and pointer locations against matching emulator
-captures before claiming complete live dungeon parity.
+live frame and the first forward move now match Hatari at all 64,000 RGB
+pixels after correcting the D3 and D2 flipped source crops. Compare later
+dungeon poses, wall sets, interactions and pointer locations against matching
+emulator captures before claiming complete live dungeon parity. After the
+second forward move, both paths display the authentic C02 utility message,
+but their captured text scroll stages differ. Match source VBlank and game
+tick timing before asserting complete message-area parity at that pose.
 
 ReDMCSB `DUNVIEW.C` F0128:8487-8496 calls D3L and D3R in the same order as
 the native plan, and `DUNGEON.C` F0150:1371-1400 plus F0152:1481-1493

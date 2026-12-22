@@ -6440,6 +6440,17 @@ The original-media regression now checks this full frame as well as four
 Entrance frames and passes locally. This proves one matched stable pose,
 palette, pointer and wall set; later poses and interactions remain open.
 
+A later original-STX Hatari capture after one forward key press matches the
+native first move at all 64,000 RGB pixels, SHA-256
+`155cfc575db6a4aa81e441da1da24adeb637253aba9792ccc625751046f58a55`.
+The original-media regression checks this frame too. After a second forward
+press, the authentic C02 utility message appears in both paths. A fast-forward
+Hatari capture taken one second later had already lost the message; normal
+speed captures at 0.2 and 0.8 seconds showed successive scroll stages.
+The native probe shows two of the message's three lines at its terminal
+frame. These captures prove the first move and message source, while the
+second move's source VBlank timing remains open.
+
 A focused current-source decoder check read C002, C003 and C004 directly
 from the original STX's GRAPHICS.DAT. Their decoded dimensions were
 128x161, 128x161 and 320x200. Mapping C004 through the source Atari
