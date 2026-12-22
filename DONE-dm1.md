@@ -1,3 +1,12 @@
+## DM1 mirror lifecycle across original editions (2026-12-22)
+
+Eight local original-media lifecycle tests passed for the Amiga playable demo,
+Amiga 2.0 English/French/German, Amiga 3.6, FM Towns English/Japanese, and
+Atari ST. The controlled source mirror poses exercise recruitment,
+cancel/accept and C161 behavior; the Amiga/Towns test also checks its
+edition-specific fountain policy. These receipts do not establish pixel
+parity for every mirror view or complete edition gameplay.
+
 ## PC34 complete graphics record decode (2026-12-22)
 
 `m11_dm1_full_graphics_asset_audit_pc34` passed locally against the installed
