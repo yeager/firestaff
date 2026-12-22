@@ -7953,3 +7953,15 @@ any of those three tiles. The replay still passed its existing northwest
 checkpoint, and the census code was removed. These floor items therefore do
 not provide a demonstrated food refill for the current northwest approach;
 earlier stair access or a different route would need separate verification.
+
+A further read-only survey in two passing continuous normal-resource PC34
+replays checked earlier authenticated poses. At the six-plate entry map8
+`(16,3,N)`, tick34593, and after the native map9 stair and public reciprocal
+return to map8 `(10,4,N)`, tick34617, live and group-ignored F0702 planning
+found no route to any of `(23,23)`, `(1,7)`, or `(1,11)`. Both replays kept
+exactly one owner each for the original chest and Green Gem. The six-plate
+entry replay completed the northwest guarded crossing; the reciprocal return
+replay completed its focused endpoint. The temporary survey code was removed.
+Thus none of these three documented poses supplies a demonstrated floor-food
+detour. Access from a different map9 stair or earlier map8 switch state remains
+unverified; do not infer a pickup or nutrition gain from the floor census.
