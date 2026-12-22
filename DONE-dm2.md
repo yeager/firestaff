@@ -54,11 +54,11 @@ not identify even an ordinary empty flask. It now supplies the receipt and
 checks its validity. Potion admission and transformation treat only `0xffff`
 as an empty hand, preserving oriented handles.
 
-A private candidate derived from retail DOS SKSAVE2.BAK changes only the
-original flask's possession orientation from `0x2000` to `0xa000` and boosts
-spell resources in memory. An original-media cast of YA YA BRO succeeds,
-spends mana and RNG, clears runes, retains the handle in inventory and the
-session snapshot, and changes the original DB8 record's class-2 value and
+A private candidate derived from retail DOS SKSAVE2.BAK boosts spell resources
+in memory. The test casts YA YA BRO with both the original `0x2000` possession
+handle and an oriented `0xa000` handle in separate candidates. Both casts
+spend mana and RNG, clear runes, retain their handles in inventory and the
+session snapshot, and change the original DB8 record's class-2 value and
 bytes. The existing no-flask failure, DOS spell flow, DOS New Game, and Mac
 inventory original-media tests also pass. This does not prove a natural
 campaign cast, Macintosh spell behavior, or original-executable parity.
