@@ -5408,6 +5408,21 @@ the live discrepancy to frame timing or another state difference in the
 interactive path; its exact cause is unverified. The slow original replay is
 under `.codex-scratch/dm2-emulator-xvfb-slow/`, and the headless Firestaff
 frame is under `.codex-scratch/dm2-default-probe/`.
+2026-12-22 live-window follow-up: a fresh X11 run against the exact DOS EN
+archive captured every northward move from `(1,8,N)`. At the logged
+`(1,5,N)` pose its right-wall machine was visible 0.1 s after the click but
+absent from a capture about 3 s later, without another movement input. The
+same pose's renderer trace cycled through four frame hashes. Seven original
+DOSBox-X host captures after three forward moves, spaced by 137, 241, 373,
+719, 101 and 809 ms, each retained 159 blue pixels in the right-machine
+crop. Their viewport differences were confined to the pointer area. The
+capture harness intentionally reports failure for duplicate full frames;
+the raw frames remain under `.codex-scratch/dm2-emulator-xvfb-stationary-jitter/`.
+A temporary read-only GDAT probe found WALL_GFX/91 image fields 0, 1, 4 and
+5 loadable, fields 2 and 3 absent, and a four-frame animation word. The
+probe was removed. Source and Firestaff image-field formulas agree, but the
+original executable's game tick was not measured, so this evidence does not
+yet distinguish timer cadence from image-query or composition behavior.
 The paired viewport capture under `.codex-scratch/dm2-emulator/` aligns the
 two machine housings, but the original machine display stayed dark blue while
 the pre-fix Firestaff renderer painted it bright cyan. A second original
