@@ -40,8 +40,9 @@ map and apply a local bright-pass bloom and three-sample velocity blur before
 LDR readback. The optional GPU presentation can also apply the CPU-reference
 four-neighbor depth/normal contact occlusion. A separate opt-in GPU temporal
 resolve reprojects HDR history using velocity, depth, normals, and a
-neighborhood clamp. These prototypes are not wired into the live host; the
-optional primitive floor shadow is not part of that GL presentation path.
+neighborhood clamp. A separate bounded GL presentation API can apply the
+source primitive floor shadow when temporal resolve is off. These prototypes
+are not wired into the live host or yet combined into one validated GPU path.
 Both paths use bounded
 approximations rather than multiscale bloom, full scene-space ambient
 occlusion, or physically accurate motion integration.
