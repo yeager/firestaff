@@ -10521,3 +10521,16 @@ sensor263 at `(20,3)`; an immediate south strafe avoids the native
 upper-row fireball. The party reaches `(19,4,E)` at tick34662,
 HP20/19/13. All three plate items, chest and Green Gem retain one owner
 each. The sixth plate and field exit remain open.
+
+## Normal PC34 sixth six-plate activation (2026-12-21)
+
+A focused continuous original-media replay adds
+`FIRESTAFF_TEST_DM1_NORMAL_MAP8_SIXTH_PLATE_ONLY=1` to the verified
+first-through-fifth flags and exits 0. After the fifth fireball retires,
+ordinary west movement and rendered floor pickup reclaim source-owned
+item `0x1827` from the fourth plate. Ordinary east movement and rendered
+floor drop reuse it on sensor260 at `(20,4)`. West and north movement
+escape the lower firing row before its native fireball arrives. The party
+reaches `(18,3,E)` at tick34682, HP20/19/13; all three plate items,
+chest and Green Gem retain one owner each. The six plate activations are
+verified, while crossing the fireball field remains open.

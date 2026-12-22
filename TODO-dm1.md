@@ -7709,7 +7709,10 @@ source-owned second weight `0x1827`. The native fireball is avoided at
 owned. Public pickup then reuses the third weight `0x1810` on the fifth
 plate `(20,3)`, with native fireball avoidance at `(19,4,E)`, tick34662,
 HP20/19/13; all five source objects remain uniquely owned. The sixth
-plate and field exit remain open. The earlier
+plate then activates through public pickup and reuse of `0x1827` on
+sensor260 `(20,4)`. West and north movement avoid its native fireball;
+the party reaches `(18,3,E)`, tick34682, HP20/19/13, with all five source
+objects uniquely owned. Crossing the fireball field remains open. The earlier
 map9 reciprocal-return branch below remains a separate verified route.
 
 A separate continuous normal-resource original-media replay reaches map9
