@@ -107,8 +107,11 @@ stamina changes. It uses an in-memory party pose;
 natural campaign access and original-executable timing remain open. A probe
 that copied a retail mounted DB4 into the saved map in memory rendered its side click zone
 only; it did not arm a source push/pull and was not retained as a test.
-Successful source command 4 pull, unchanged retail RNG outcomes, and
-cross-platform behavior remain open.
+An independent mounted map-3 DB4 fixture now verifies a successful command-4
+pull through an opaque center click and arrow 2, including party/body moves,
+stamina and two-cell chain conservation. Natural campaign access, unchanged
+retail RNG outcomes, original-executable timing, and cross-platform behavior
+remain open.
 References: SKProject `skevents.cpp::DM2_PUSH_PULL_RIGID_BODY`,
 `skmove.cpp::DM2_move_12b4_099e` and `skguivwp.cpp::DM2_CHANCE_TABLE_OPERATION`.
 The failed-lift hero-noise request now passes the source's one-tick delay,
@@ -1684,10 +1687,10 @@ link mismatch and restores the original bytes before input. The alternate
 `(8,10,W)` command-4 pose has no
 opaque front-body hit; `(7,9,S)` renders the body but rejects arrow 2 at
 preview. A diagnostic `(7,11,N)` pose also has no admitted opaque front-body
-hit in the authentic SKSAVE0 viewport. A command-4 success fixture therefore
-needs a different saved body or a route with a suitable party step; it remains
-open, as do other
-record chains and source-to-runtime save persistence.
+hit in the authentic SKSAVE0 viewport. That historical save fixture never
+established command-4 success; the separate mounted New Game map-3 fixture
+now does. Other record chains and source-to-runtime save persistence remain
+open.
 
 2026-12-19 DM2 movement RNG order (source-backed, original-media check open):
 SKProject v5 `skmove.cpp::DM2_PERFORM_MOVE` calls

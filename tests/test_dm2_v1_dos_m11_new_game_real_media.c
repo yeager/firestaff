@@ -79,6 +79,112 @@ static int dos_push_pull_two_cell_membership(
     int from_x, int from_y, int to_x, int to_y,
     uint8_t membership[8192], int *out_count);
 
+/* SKProject skevents.cpp::DM2_PUSH_PULL_RIGID_BODY (467-581) handles
+ * command 4 after the arrow-2 click. The mounted DB4 and its tile chains
+ * come from retail New Game data; only the party pose changes in memory. */
+static int dos_new_game_command4_pull_check(M11_GameViewState *view,
+                                            uint8_t *framebuffer)
+{
+    DM2_V1_BootProfile *profile;
+    DM2_V1_DungeonData *dungeon;
+    DM2_V1_BootExpandedRectReceipt scene;
+    DM2_V1_InterfaceRect arrow;
+    DM2_V1_RuntimeViewportClickReceipt hit;
+    DM2_V1_RuntimeCreatureRecordReceipt body;
+    DM2_V1_RuntimeSourceHeroStateReceipt hero_before, hero_after;
+    uint8_t chain_before[8192], chain_after[8192];
+    int chain_count_before = 0, chain_count_after = 0;
+    int source_contains = 0, destination_contains = 0;
+    int16_t handle = DM2_V1_RECORD_HANDLE_NULL;
+    int center_x = -1, center_y = -1;
+    if (!view || !(profile = (DM2_V1_BootProfile *)view->dm2BootProfile) ||
+        !(dungeon = (DM2_V1_DungeonData *)profile->dungeon_data) ||
+        !dm2_v1_runtime_query_creature_at(3, 19, 7, &handle) ||
+        (uint16_t)handle != 0x1113u ||
+        !dm2_v1_runtime_creature_record_receipt(handle, &body) ||
+        body.creature_type != 22u ||
+        !dm2_v1_runtime_tile_chain_mirrors_complete(
+            3, 19, 7, handle, &source_contains) || !source_contains ||
+        !dm2_v1_runtime_tile_chain_mirrors_complete(
+            3, 18, 7, handle, &destination_contains) ||
+        destination_contains ||
+        !dos_push_pull_two_cell_membership(
+            dungeon, 3, 19, 7, 18, 7, chain_before,
+            &chain_count_before) ||
+        !dm2_v1_runtime_get_source_hero_state(0, &hero_before) ||
+        !dm2_v1_boot_query_expanded_rect_receipt(
+            profile, 7u, &scene) || !scene.valid)
+        return 0;
+    dm2_v1_runtime_set_position(3, 18, 7, 1);
+    view->dm2State.party_x = 18;
+    view->dm2State.party_y = 7;
+    view->dm2State.party_dir = 1;
+    memset(framebuffer, 0, M11_FB_BYTES);
+    M11_GameView_Draw(view, framebuffer, M11_FB_WIDTH, M11_FB_HEIGHT);
+    if (!view->dm2LastRuntimeFrameAccepted) return 0;
+    for (int y = 0; y < M11_FB_HEIGHT && center_x < 0; ++y) {
+        for (int x = 0; x < M11_FB_WIDTH; ++x) {
+            if (dm2_v1_runtime_route_viewport_click(x, y, &hit) &&
+                hit.accepted && hit.target_kind == 5 &&
+                hit.view_slot == 3 && hit.map_x == 19 && hit.map_y == 7 &&
+                hit.orientation == 0) {
+                center_x = x;
+                center_y = y;
+                break;
+            }
+        }
+    }
+    if (center_x < 0 || M11_GameView_HandlePointerButton(
+            view, center_x, center_y, DM1_V1_MOUSE_MASK_LEFT_PC34) !=
+            M11_GAME_INPUT_REDRAW || !dm2_v1_runtime_push_pull_active())
+        return 0;
+    (void)M11_GameView_HandlePointerMove(
+        view, scene.rect.x + 210, scene.rect.y + 120);
+    if (!dm2_v1_runtime_push_pull_has_selected_arrow() ||
+        dm2_v1_runtime_push_pull_selected_arrow() != 2 ||
+        !dm2_v1_boot_query_blit_rect_for_dimensions(
+            profile, 42u, 29, 23, &arrow) || arrow.w <= 0 || arrow.h <= 0 ||
+        M11_GameView_HandlePointerButton(
+            view, arrow.x + arrow.w / 2, arrow.y + arrow.h / 2,
+            DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW)
+        return 0;
+    {
+        int16_t source = DM2_V1_RECORD_HANDLE_NULL;
+        int16_t destination = DM2_V1_RECORD_HANDLE_NULL;
+        if (!dm2_v1_runtime_query_creature_at(3, 19, 7, &source) ||
+            !dm2_v1_runtime_query_creature_at(3, 18, 7, &destination) ||
+            source != handle || destination == handle ||
+            dm2_v1_runtime_get_party_x() != 18 ||
+            dm2_v1_runtime_get_party_y() != 7)
+            return 0;
+    }
+    dm2_v1_runtime_tick();
+    {
+        int16_t source = DM2_V1_RECORD_HANDLE_NULL;
+        int16_t destination = DM2_V1_RECORD_HANDLE_NULL;
+        if (!dm2_v1_runtime_query_creature_at(3, 19, 7, &source) ||
+            !dm2_v1_runtime_query_creature_at(3, 18, 7, &destination) ||
+            source != DM2_V1_RECORD_HANDLE_NULL || destination != handle ||
+            dm2_v1_runtime_get_party_x() != 18 ||
+            dm2_v1_runtime_get_party_y() != 8 ||
+            !dm2_v1_runtime_tile_chain_mirrors_complete(
+                3, 19, 7, handle, &source_contains) || source_contains ||
+            !dm2_v1_runtime_tile_chain_mirrors_complete(
+                3, 18, 7, handle, &destination_contains) ||
+            !destination_contains ||
+            !dos_push_pull_two_cell_membership(
+                dungeon, 3, 19, 7, 18, 7, chain_after,
+                &chain_count_after) ||
+            chain_count_before != chain_count_after ||
+            memcmp(chain_before, chain_after, sizeof(chain_before)) != 0 ||
+            !dm2_v1_runtime_get_source_hero_state(0, &hero_after) ||
+            hero_after.cur_stamina >= hero_before.cur_stamina)
+            return 0;
+    }
+    puts("PASS: authentic New Game command-4 pull moves DB4 and party with conserved chains and stamina cost");
+    return 1;
+}
+
 /* Probe an unmodified mounted-dungeon creature from the normal New Game
  * session. The party pose is local to this process; no campaign route is
  * implied. A side-zone hit cannot arm SKProject's C080 push/pull path. */
@@ -5547,6 +5653,11 @@ int main(int argc, char **argv)
     if (argc == 2 &&
         strcmp(argv[1], "--new-game-push-pull-target-only") == 0) {
         int ok = dos_new_game_push_pull_target_check(&view, framebuffer);
+        M11_GameView_Shutdown(&view);
+        return ok ? 0 : 1;
+    }
+    if (argc == 2 && strcmp(argv[1], "--new-game-command4-pull-only") == 0) {
+        int ok = dos_new_game_command4_pull_check(&view, framebuffer);
         M11_GameView_Shutdown(&view);
         return ok ? 0 : 1;
     }

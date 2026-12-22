@@ -1813,6 +1813,16 @@ English ZIP.
 This verifies the tested live transaction, not a natural campaign route,
 original-executable timing, other arrows or full push/pull parity.
 
+A separate DOS New Game fixture uses mounted DB4 `0x1113` at map 3 `(19,7)`.
+From an in-memory party pose `(18,7,E)`, an opaque center click and retail
+arrow 2 execute SKProject's command-4 pull path
+(`SKWINSPX/src/v5/skevents.cpp::DM2_PUSH_PULL_RIGID_BODY`, 467–581).
+After one runtime tick the body occupies the party's old cell `(18,7)` and
+the party stands at `(18,8)`. Hero-0 stamina decreases; both decoded/raw
+tile chains agree and the set of handles in the two cells is conserved.
+The focused local DOS English original-media test passed. This does not
+establish a natural campaign route or original-executable timing.
+
 ## Historical DOS push/pull fixture (invalidated 2026-12-22)
 
 The corrected DOS SKSAVE0 decoder has an end marker at map 11 `(7,10)`;
