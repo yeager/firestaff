@@ -19,15 +19,16 @@ bounded indexed plane and its source RGB6 palette to linear albedo. Its flat
 normal, roughness 1 and metallic 0 are conservative defaults. They do not
 represent authored normal or roughness maps. Material maps need a documented
 derivation or an original-media source before they can be enabled.
-`csb_v22_fmtowns_material_from_graphics` now decodes six source item families
+`csb_v22_fmtowns_material_from_graphics` now decodes seven source item families
 from an admitted FM Towns `GRAPHICS.DAT`: floor 78, ceiling 79, D1C wall 97,
-door-set-0 D1C panel 248, and visible/invisible D1C pits 55/61. The base
+door-set-0 D1C panel 248, visible/invisible D1C pits 55/61, and teleporter
+field 76. The base
 LIGHT palette is scanned from the original F31 executable with the source
 G8151 signature and six-row
 validation. The English and Japanese original-media tests check dimensions,
 palette values, color variation and conservative material defaults. F0093
 dynamic color replacements, later wall/floor/door sets and reviewed texture
-UVs remain open. The six images are bound in the separate GPU probe below.
+UVs remain open. The seven images are bound in the separate GPU probe below.
 
 `csb_v22_scene_cell_from_pc34_view_square` maps the PC/I34 view-square IDs
 in ReDMCSB `DEFS.H` MEDIA720 to depth and lateral offsets, including D2L2,
@@ -93,16 +94,21 @@ Front-facing stairs use the source up flag and orientation test to build four
 treads and risers. The number and dimensions of steps are a V2.2 modelling
 choice, not a reconstruction of F0114 bitmap pixels. Side-view stair
 geometry, landing continuity and the next-map connection remain open.
+ReDMCSB `DUNGEON.C` F0172:2683-2692 treats closed teleporters as
+corridor and open visible teleporters as field squares. Open invisible
+teleporters retain corridor geometry. The V2.2 mesh adds a two-sided field
+plane for the visible case. Its position is a 3D modelling choice; the
+original F31 startup maps contain no teleporter square.
 
 ## GPU geometry diagnostic
 
 `probes/firestaff_csb_v22_gl_mesh_probe.c` opens an offscreen OpenGL 3.3 core
 context and draws the source-derived entrance or west-door mesh with depth
-testing and face culling. It decodes the six source bitmap families and
+testing and face culling. It decodes the seven source bitmap families and
 packs their sRGB albedo into a bounded 512x256 atlas in RAM and uploads it
 as an sRGB GPU texture. On this host, Mesa 4.6 rendered 360 vertices for the
 English and Japanese entrance views and 468 for the closed-door views. The
-English and Japanese original-media tests each find 63,464 opaque atlas
+English and Japanese original-media tests each find 63,558 opaque atlas
 pixels. GPU readback records 36,610 horizontal color transitions for the
 entrance and 30,057 for the door view, confirming that source image detail
 reaches the framebuffer. The 90-degree vertical diagnostic camera
@@ -116,8 +122,8 @@ budget is verified.
 
 `csb_v22_fmtowns_estimate_detail_atlas` computes a tangent-space normal and
 roughness estimate from local linear-light differences in each original
-bitmap, staying inside the six source rectangles. The English and Japanese
-original-media tests cover all 63,464 admitted pixels and find 30,909 with
+bitmap, staying inside the seven source rectangles. The English and Japanese
+original-media tests cover all 63,558 admitted pixels and find 30,936 with
 non-flat estimates. These are artistic estimates from already perspective-projected
 color images, not physical measurements or authored source maps. The GPU
 probe now samples both atlases and applies a direct-light dielectric GGX
@@ -143,10 +149,18 @@ GPU captures differ in 32,445 of 256,000 pixels. Both captures were inspected
 locally and show significant projection distortion. This verifies original
 image selection and GPU delivery, not pit appearance parity with an emulator.
 
+Original F31 `GRAPHICS.DAT` item 76 supplies the teleporter field. Its 32x32
+indexed image has 930 pixels of transparent palette index 10 and 94 opaque
+pixels in both languages. The atlas and GPU alpha test preserve that mask.
+Synthetic visible/hidden teleporter poses draw 468/456 vertices; their
+English captures differ in 5,373 of 256,000 pixels. This confirms GPU
+delivery and source mask handling, not a live teleporter event, animation or
+emulator parity.
+
 `csb_v22_draw_packet_build` now translates every admitted mesh surface into
 interleaved position, source-atlas UV and world normal triangles outside the
 probe. It checks atlas bounds, UVs and surface class before atomically
-publishing the packet. A focused local test covers all nine surface classes
+publishing the packet. A focused local test covers all ten surface classes
 and invalid inputs. The GPU probe now consumes this packet; English and
 Japanese original-media runs still draw 360/468 vertices for entrance/door
 and 498/456 for synthetic visible/invisible pit poses. This is a reusable

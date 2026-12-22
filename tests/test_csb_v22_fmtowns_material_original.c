@@ -29,8 +29,8 @@ static uint8_t *read_bounded(const char *path, size_t *out_size)
 
 int main(int argc, char **argv)
 {
-    static const int expected_width[] = {224, 224, 160, 96, 139, 144};
-    static const int expected_height[] = {97, 39, 111, 88, 24, 24};
+    static const int expected_width[] = {224, 224, 160, 96, 139, 144, 32};
+    static const int expected_height[] = {97, 39, 111, 88, 24, 24, 32};
     uint8_t *graphics, *executable;
     uint8_t palette[256][3];
     CSB_V22_MaterialPixel *pixels;
@@ -107,10 +107,25 @@ int main(int argc, char **argv)
         for (index = 3; index < CSB_V22_F31_ATLAS_RGBA_BYTES; index += 4) {
             opaque += atlas[index] == 255;
         }
-        if (opaque != 63464u) {
+        if (opaque != 63558u) {
             fprintf(stderr, "FAIL: original atlas opaque count %zu\n", opaque);
             free(graphics); free(executable); free(pixels); free(atlas); free(detail);
             return 1;
+        }
+        {
+            size_t transparent = 0;
+            size_t x;
+            size_t y;
+            for (y = 100; y < 132; ++y) {
+                for (x = 410; x < 442; ++x) {
+                    transparent += atlas[(y * CSB_V22_F31_ATLAS_WIDTH + x) * 4u + 3u] == 0;
+                }
+            }
+            if (transparent != 930u) {
+                fprintf(stderr, "FAIL: original field transparency %zu\n", transparent);
+                free(graphics); free(executable); free(pixels); free(atlas); free(detail);
+                return 1;
+            }
         }
         for (surface = 0; surface < CSB_V22_F31_SURFACE_COUNT; ++surface) {
             if (rects[surface].width != expected_width[surface] ||
@@ -155,7 +170,7 @@ int main(int argc, char **argv)
                 return 1;
             }
         }
-        if (estimated != 63464u || changed_normal < 1000u ||
+        if (estimated != 63558u || changed_normal < 1000u ||
             changed_roughness < 1000u) {
             fputs("FAIL: original source detail lacks variation\n", stderr);
             return 1;

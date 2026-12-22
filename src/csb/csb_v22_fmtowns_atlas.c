@@ -1,4 +1,5 @@
 #include "csb_v22_fmtowns_atlas.h"
+#include "csb_v1_fmtowns_graphics_dat.h"
 
 #include <math.h>
 #include <stdlib.h>
@@ -79,6 +80,7 @@ int csb_v22_fmtowns_estimate_detail_atlas(
                 float variation = fminf(1.0f, sqrtf(dx * dx + dy * dy));
                 size_t index = ((size_t)y * CSB_V22_F31_ATLAS_WIDTH +
                                 (size_t)x) * 4u;
+                if (!albedo_rgba[index + 3u]) continue;
                 next[index] = (uint8_t)(127.5f * (nx * inv_length + 1.0f) + 0.5f);
                 next[index + 1u] = (uint8_t)(127.5f * (ny * inv_length + 1.0f) + 0.5f);
                 next[index + 2u] = (uint8_t)(127.5f * (nz * inv_length + 1.0f) + 0.5f);
@@ -98,9 +100,11 @@ int csb_v22_fmtowns_build_albedo_atlas(
     CSB_V22_AtlasRect output_rects[CSB_V22_F31_SURFACE_COUNT])
 {
     static const int x[CSB_V22_F31_SURFACE_COUNT] =
-        {1, 227, 1, 163, 261, 261};
+        {1, 227, 1, 163, 261, 261, 410};
     static const int y[CSB_V22_F31_SURFACE_COUNT] =
-        {1, 1, 100, 100, 100, 127};
+        {1, 1, 100, 100, 100, 127, 100};
+    uint8_t field_indexed[32u * 32u];
+    CSB_V1_FmtownsItemDecodeReceipt field_receipt;
     uint8_t *next;
     CSB_V22_MaterialPixel *pixels;
     CSB_V22_AtlasRect rects[CSB_V22_F31_SURFACE_COUNT];
@@ -111,6 +115,15 @@ int csb_v22_fmtowns_build_albedo_atlas(
     pixels = (CSB_V22_MaterialPixel *)malloc(
         224u * 136u * sizeof(CSB_V22_MaterialPixel));
     if (!next || !pixels) {
+        free(next); free(pixels);
+        return 0;
+    }
+    /* ReDMCSB DUNVIEW.C F0113:4455-4461 selects F31 item 76 and blits
+     * with source color 10 transparent. Preserve that mask in atlas alpha. */
+    if (!csb_v1_fmtowns_graphics_decode_item(
+            graphics, graphics_size, 76u, field_indexed,
+            sizeof(field_indexed), &field_receipt) ||
+        field_receipt.width != 32 || field_receipt.height != 32) {
         free(next); free(pixels);
         return 0;
     }
@@ -136,7 +149,10 @@ int csb_v22_fmtowns_build_albedo_atlas(
                     next[destination + (size_t)channel] =
                         encode_srgb8(pixel->albedo_linear[channel]);
                 }
-                next[destination + 3u] = 255u;
+                next[destination + 3u] = surface ==
+                    CSB_V22_F31_TELEPORTER_FIELD &&
+                    field_indexed[(size_t)(height - 1 - row) * width +
+                                  (size_t)column] == 10u ? 0u : 255u;
             }
         }
         rects[surface].u0 = (float)(x[surface] + 0.5f) /

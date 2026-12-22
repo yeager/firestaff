@@ -14,7 +14,8 @@ typedef enum CSB_V22_MeshSurface {
     CSB_V22_MESH_STAIR_RISER = 5,
     CSB_V22_MESH_PIT_RIM = 6,
     CSB_V22_MESH_PIT_SHAFT = 7,
-    CSB_V22_MESH_PIT_INVISIBLE_FLOOR = 8
+    CSB_V22_MESH_PIT_INVISIBLE_FLOOR = 8,
+    CSB_V22_MESH_TELEPORTER_FIELD = 9
 } CSB_V22_MeshSurface;
 
 typedef struct CSB_V22_MeshVertex {
@@ -36,7 +37,7 @@ typedef struct CSB_V22_SceneMesh {
 
 /* ReDMCSB DEFS.H wall/corridor, type-6 fake wall topology, open/closed
  * doors, visible/invisible pits and front-facing up/down stairs. Fail closed
- * for side stairs, destroyed doors and teleporters. */
+ * for side stairs and destroyed doors. */
 int csb_v22_scene_mesh_build(const CSB_V22_SceneSnapshot *snapshot,
                               CSB_V22_SceneMesh *output);
 

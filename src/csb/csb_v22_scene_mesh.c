@@ -95,6 +95,10 @@ int csb_v22_scene_mesh_build(const CSB_V22_SceneSnapshot *snapshot,
         if (geometry_type == 6) {
             geometry_type = (cell->raw_square & 4) ? 1 : 0;
         }
+        /* ReDMCSB DUNGEON.C F0172:2683-2692 presents closed or invisible
+         * F31 teleporters as ordinary corridors. */
+        if (geometry_type == 5 && (cell->raw_square & 12) != 12)
+            geometry_type = 1;
         if (geometry_type == 0) {
             const float front[4][3] = {{left, 0, near_z}, {right, 0, near_z},
                                        {right, 1, near_z}, {left, 1, near_z}};
@@ -180,7 +184,7 @@ int csb_v22_scene_mesh_build(const CSB_V22_SceneSnapshot *snapshot,
                 add_quad(&next, square, CSB_V22_MESH_PIT_SHAFT,
                          n_shaft[side], shaft[side]);
             }
-        } else if (geometry_type == 1 ||
+        } else if (geometry_type == 1 || geometry_type == 5 ||
                    (geometry_type == 4 &&
                     (cell->door_state == 0 || cell->door_state == 4 ||
                      (cell->door_state >= 1 && cell->door_state <= 3 &&
@@ -194,6 +198,25 @@ int csb_v22_scene_mesh_build(const CSB_V22_SceneSnapshot *snapshot,
             const float n_ceiling[3] = {0, -1, 0};
             add_quad(&next, square, CSB_V22_MESH_FLOOR, n_floor, floor);
             add_quad(&next, square, CSB_V22_MESH_CEILING, n_ceiling, ceiling);
+            if (geometry_type == 5) {
+                /* ReDMCSB DUNVIEW.C F0113:4455-4461 selects the field
+                 * image. A centered double-sided plane is V2.2 geometry. */
+                float center = (near_z + far_z) * 0.5f;
+                const float front[4][3] = {
+                    {left, 0, center}, {right, 0, center},
+                    {right, 1, center}, {left, 1, center}
+                };
+                const float back[4][3] = {
+                    {right, 0, center}, {left, 0, center},
+                    {left, 1, center}, {right, 1, center}
+                };
+                const float n_front[3] = {0, 0, 1};
+                const float n_back[3] = {0, 0, -1};
+                add_quad(&next, square, CSB_V22_MESH_TELEPORTER_FIELD,
+                         n_front, front);
+                add_quad(&next, square, CSB_V22_MESH_TELEPORTER_FIELD,
+                         n_back, back);
+            }
             /* ReDMCSB DUNVIEW.C F0111:4247-4249 skips state 0 entirely;
              * DUNGEON.C F0172:2698-2715 still classifies its square as a
              * door, with traversable floor and ceiling in the 3D view. */

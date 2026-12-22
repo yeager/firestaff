@@ -7586,3 +7586,17 @@ orientation. Both English and Japanese original-media closed/vertical door
 regressions pass, and a synthetic split-door GPU pose draws 480 vertices;
 its capture was inspected. The available F31 startup dungeons contain four
 vertical doors and no split door, so split-door visual parity is still open.
+
+## V2.2 original teleporter field diagnostic
+
+ReDMCSB `DUNGEON.C` F0172:2683-2692 distinguishes closed, invisible and
+visible teleporter squares. The V2.2 scene mesh now emits a two-sided field
+for the visible case and retains corridor geometry for the others. Original
+F31 `GRAPHICS.DAT` item 76 supplies the 32x32 field image; its palette-index
+10 transparency is preserved in the bounded atlas and GPU diagnostic. Local
+mesh/draw-packet tests pass, and English/Japanese original-media material
+tests find 930 transparent and 94 opaque pixels in the field. The original
+startup dungeon tests pass in both languages. Synthetic visible and hidden
+GPU poses draw 468 and 456 vertices and differ in 5,373 pixels in the English
+captures. The available F31 startup maps contain no teleporter square, so
+live animation, interaction and emulator appearance parity remain open.

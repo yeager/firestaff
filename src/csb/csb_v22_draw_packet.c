@@ -19,6 +19,9 @@ static int surface_family(CSB_V22_MeshSurface surface)
     case CSB_V22_MESH_PIT_INVISIBLE_FLOOR:
         /* The same F31 call selects invisible pit item 61. */
         return CSB_V22_F31_PIT_INVISIBLE_D1C;
+    case CSB_V22_MESH_TELEPORTER_FIELD:
+        /* ReDMCSB DUNVIEW.C F0113:4455-4461 selects F31 item 76. */
+        return CSB_V22_F31_TELEPORTER_FIELD;
     case CSB_V22_MESH_WALL:
     case CSB_V22_MESH_STAIR_RISER:
     case CSB_V22_MESH_PIT_SHAFT:

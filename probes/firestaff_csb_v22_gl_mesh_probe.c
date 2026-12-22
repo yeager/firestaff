@@ -138,7 +138,9 @@ int main(int argc, char **argv)
         "uniform sampler2D detail_atlas;\n"
         "const float pi=3.14159265359;\n"
         "void main(){\n"
-        "vec3 albedo=texture(albedo_atlas,uv).rgb;\n"
+        "vec4 source=texture(albedo_atlas,uv);\n"
+        "if(source.a<0.5)discard;\n"
+        "vec3 albedo=source.rgb;\n"
         "vec4 detail=texture(detail_atlas,uv);\n"
         "vec3 n0=normalize(world_normal);\n"
         "vec3 dpdx=dFdx(world_pos),dpdy=dFdy(world_pos);\n"
@@ -203,8 +205,10 @@ int main(int argc, char **argv)
         (strcmp(argv[4], "entrance") && strcmp(argv[4], "door") &&
          strcmp(argv[4], "pit") && strcmp(argv[4], "invisible-pit") &&
          strcmp(argv[4], "moving-door") &&
-         strcmp(argv[4], "split-door"))) {
-        fputs("usage: probe original-DUNGEON.DAT original-GRAPHICS.DAT original-CHTW.EXP entrance|door|moving-door|split-door|pit|invisible-pit [capture.ppm]\n",
+         strcmp(argv[4], "split-door") &&
+         strcmp(argv[4], "teleporter") &&
+         strcmp(argv[4], "hidden-teleporter"))) {
+        fputs("usage: probe original-DUNGEON.DAT original-GRAPHICS.DAT original-CHTW.EXP entrance|door|moving-door|split-door|pit|invisible-pit|teleporter|hidden-teleporter [capture.ppm]\n",
               stderr);
         return 2;
     }
@@ -257,6 +261,16 @@ int main(int argc, char **argv)
             (snapshot.cells[3].raw_square & ~7) | 3;
         snapshot.cells[3].door_state = 3;
         snapshot.cells[3].door_vertical = 0;
+    }
+    if (!strcmp(argv[4], "teleporter") ||
+        !strcmp(argv[4], "hidden-teleporter")) {
+        /* F31 startup maps contain no teleporter. Only the authentic D1C
+         * cell position is reused to exercise source item 76 on the GPU. */
+        snapshot.cells[3].raw_square = (5 << 5) | 8 |
+            (!strcmp(argv[4], "teleporter") ? 4 : 0);
+        snapshot.cells[3].square_type = 5;
+        snapshot.cells[3].door_state = -1;
+        snapshot.cells[3].door_vertical = -1;
     }
     if (!csb_v22_scene_mesh_build(&snapshot, &mesh)) {
         fputs("FAIL: source scene is not admitted\n", stderr);

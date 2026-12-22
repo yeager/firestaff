@@ -7,7 +7,7 @@
 
 int main(void)
 {
-    static const int family[9] = {2, 0, 1, 3, 0, 2, 4, 2, 5};
+    static const int family[10] = {2, 0, 1, 3, 0, 2, 4, 2, 5, 6};
     CSB_V22_SceneMesh mesh;
     CSB_V22_AtlasRect rects[CSB_V22_F31_SURFACE_COUNT];
     CSB_V22_DrawPacket packet, before;
@@ -22,7 +22,7 @@ int main(void)
         rects[surface].width = 1;
         rects[surface].height = 1;
     }
-    mesh.quad_count = 9;
+    mesh.quad_count = 10;
     for (surface = 0; surface < mesh.quad_count; ++surface) {
         CSB_V22_MeshQuad *quad = &mesh.quads[surface];
         quad->surface = (CSB_V22_MeshSurface)surface;
@@ -34,7 +34,7 @@ int main(void)
         }
     }
     assert(csb_v22_draw_packet_build(&mesh, rects, &packet));
-    assert(packet.vertex_count == 54);
+    assert(packet.vertex_count == 60);
     for (surface = 0; surface < mesh.quad_count; ++surface) {
         const float *v = &packet.vertices[
             surface * 6 * CSB_V22_DRAW_VERTEX_FLOATS];
@@ -43,7 +43,7 @@ int main(void)
         assert(v[7] == 1.0f);
     }
     before = packet;
-    mesh.quads[0].surface = (CSB_V22_MeshSurface)9;
+    mesh.quads[0].surface = (CSB_V22_MeshSurface)10;
     assert(!csb_v22_draw_packet_build(&mesh, rects, &packet));
     assert(memcmp(&packet, &before, sizeof(packet)) == 0);
     mesh.quads[0].surface = CSB_V22_MESH_WALL;
