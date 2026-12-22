@@ -221,6 +221,12 @@ int main(void)
         M11_GameView_Shutdown(&state);
         return 1;
     }
+    if (!state.world.skillUpgradeFlagEnabled ||
+        state.world.skillAccumulatorPolicy != DM1_SKILL_ACCUMULATOR_UNSIGNED_LATE) {
+        fprintf(stderr, "DM1 PC3.4 skill display and XP policies were not bound\n");
+        M11_GameView_Shutdown(&state);
+        return 1;
+    }
     if (state.audioState.originalSnd3LoadedCount != M11_AUDIO_ORIGINAL_SOUND_COUNT) {
         fprintf(stderr,
                 "DM1 real GRAPHICS.DAT did not bind all SND3 sounds: %d/%d\n",

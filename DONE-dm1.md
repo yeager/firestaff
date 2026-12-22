@@ -10601,7 +10601,8 @@ level-up. `PANEL.C F0351:2059` colors that row light green, and
 `PANEL.C F0353:2185-2190` clears the mark on an empty-hand eye release.
 Firestaff now carries the transient flag through DM1 world XP awards and
 the inventory eye panel. The local source-level XP threshold test passed
-for early and late policies. The original DOS 3.4 archive eye test passed:
+for signed and unsigned XP policies with the UI flag independently enabled
+and disabled. The original DOS 3.4 archive eye test passed:
 it rendered green-to-silver skill pixels and cleared the flag on release.
 This verifies the focused interaction, not all skill-panel pixels or every
 edition's level-up presentation.

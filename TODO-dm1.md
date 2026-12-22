@@ -7866,9 +7866,9 @@ controlled poses or new resource refills. Keep this assisted checkpoint
 separate from the continuous normal-resource route, which has crossed
 TP54 and still needs the map 5 handoff.
 
-DM1 recently upgraded skill highlighting is now checked for DOS PC 3.4,
-but its runtime flag is currently gated by the unsigned skill accumulator
-policy. ReDMCSB `CHAMPION.C F0304:981` enables the flag for additional
-Amiga, X68000 and PC-98 editions. Bind this UI capability separately by
-authenticated edition identity, then verify level-up and eye-release
-behavior with original media for those editions.
+DM1 recently upgraded skill highlighting is checked with original DOS PC 3.4
+media. Its UI capability is now bound independently of XP accumulation for
+the admitted PC 3.4, Amiga 3.6, X68000 and PC-98 graphics identities.
+ReDMCSB `CHAMPION.C F0304:981` also enables it for Amiga 3.1/3.3/3.5;
+bind those editions after their package identities are admitted, and verify
+level-up and eye-release presentation with original media beyond PC 3.4.

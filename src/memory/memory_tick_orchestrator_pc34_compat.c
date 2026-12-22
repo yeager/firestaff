@@ -88,7 +88,7 @@ int F0884_WORLD_AwardSkillExperience_Compat(
             life, base, after, modulus, &world->masterRng, marker);
         /* CHAMPION.C F0304:981 marks the visible base-skill row after a
          * late-edition level-up; PANEL.C F0353 clears it on eye release. */
-        if (world->skillAccumulatorPolicy == DM1_SKILL_ACCUMULATOR_UNSIGNED_LATE &&
+        if (world->skillUpgradeFlagEnabled &&
             base >= 0 && base < CHAMPION_SKILL_COUNT)
             world->skillRecentlyUpgraded[championIndex][base] = 1u;
         party->hp.maximum = life->maxHealth;

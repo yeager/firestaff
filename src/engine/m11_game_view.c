@@ -18266,6 +18266,17 @@ static int m11_apply_dm1_startup_runtime_start_receipt(
          strcmp(skillEditionMd5, "7f9458e4a3972d06e649a6fa85a7f34b") == 0)
         ? DM1_SKILL_ACCUMULATOR_UNSIGNED_LATE
         : DM1_SKILL_ACCUMULATOR_SIGNED_EARLY;
+    /* CHAMPION.C F0304:980-981 and PANEL.C F0351:2059: G2016 is an
+     * edition UI capability, independent of signed/unsigned XP storage.
+     * A31E shares the PC34 graphics digest (asset_status_m12.c:7437).
+     * Unknown identities remain disabled until their package is admitted. */
+    state->world.skillUpgradeFlagEnabled =
+        (strcmp(skillEditionMd5, "fa6b1aa29e191418713bf2cda93d962e") == 0 ||
+         strcmp(skillEditionMd5, "f934d97e43e1ba6e5159839acbcd0611") == 0 ||
+         strcmp(skillEditionMd5, "7f9458e4a3972d06e649a6fa85a7f34b") == 0 ||
+         strcmp(skillEditionMd5, "eaec2131541573658da99c13865c2e67") == 0 ||
+         strcmp(skillEditionMd5, "3e3b9b1800c67b4ce850e087813c325d") == 0 ||
+         strcmp(skillEditionMd5, "fe08a97c64766614b71164fa06eda545") == 0);
     snprintf(state->bootAssetMd5,
              sizeof(state->bootAssetMd5),
              "%s",
