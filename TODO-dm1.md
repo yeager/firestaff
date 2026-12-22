@@ -18,6 +18,11 @@ temporary bones fixture because the startup dungeon has none. A PC34
 visual oracle needs a real champion death, generated bones, ordinary
 pickup and a matched original/Firestaff frame. No such bounded local
 capture route has been verified.
+The authenticated-media Vi altar test does pick up generated bones through
+ordinary pointer input, but its death is invoked by a controlled test probe;
+it is not a source-paid DOSBox-X death/pickup oracle. The first-monster test
+uses a large party shield to avoid death, so it also provides no held-bones
+capture.
 
 ## Normal-resource PC34 map 3 after first Gold (2026-12-21)
 
