@@ -10605,3 +10605,16 @@ for early and late policies. The original DOS 3.4 archive eye test passed:
 it rendered green-to-silver skill pixels and cleared the flag on release.
 This verifies the focused interaction, not all skill-panel pixels or every
 edition's level-up presentation.
+## Normal PC34 northwest first Fireball (2026-12-22)
+
+A focused continuous original-media replay adds
+`FIRESTAFF_TEST_DM1_NORMAL_MAP8_NW_FIREBALL_ONLY=1` to the verified
+Door98, plate and field-exit flags and exits 0. IAIDO's source-owned
+Vi potion `0xa00c` heals CHANI 20 to 31 through public inventory and
+mouth input without spending her mana. Ordinary guarded movement reaches
+map8 `(9,0,W)` with HP20/19/13. A rendered CHANI Lo Ful Ir spends 13
+mana (27 to 14); native Fire validation accepts the cast and the
+projectile reduces original group75 from 195 to 173 HP. The party stays
+at HP20/19/13. The three plate weights, cover item, chest, Green Gem
+and empty potion retain one owner each. Group75 still guards the next
+step toward `(8,0)`, so the northwest sensor remains open.

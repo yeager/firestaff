@@ -1999,6 +1999,7 @@ static int dm1fd_walk_with_native_route_combat(M11_GameViewState *s,
 #include "dm1_pc34_arena_skeleton_shortcut_real.h"
 #include "dm1_pc34_natural_plate_placement_real.h"
 #include "dm1_pc34_gem_return_ra_stair_real.h"
+#include "dm1_pc34_nw_fireball_real.h"
 
 int main(void)
 {
@@ -5797,7 +5798,8 @@ int main(void)
         int fourthPlate = getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_FOURTH_PLATE_ONLY") != NULL;
         int fifthPlate = getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_FIFTH_PLATE_ONLY") != NULL;
         int sixthPlate = getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_SIXTH_PLATE_ONLY") != NULL;
-        int fieldExit = getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_FIELD_EXIT_ONLY") != NULL;
+        int nwFireball = getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_NW_FIREBALL_ONLY") != NULL;
+        int fieldExit = getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_FIELD_EXIT_ONLY") != NULL || nwFireball;
         if (directPlate) {
             unsigned start = state.world.gameTick;
             unsigned hp = state.world.party.champions[0].hp.current;
@@ -6402,6 +6404,10 @@ int main(void)
                                             dm1cavern_owners(&state, cover),
                                             dm1cavern_owners(&state, 0x2405u),
                                             dm1cavern_owners(&state, 0x2848u));
+                                        if (nwFireball)
+                                            REQUIRE(dm1nw_first_fireball(&state, frame, weight, secondWeight,
+                                                thirdWeight, cover),
+                                                "source-paid public NW corridor Fireball hits original group75");
                                     }
                                 }
                             }
@@ -6436,8 +6442,10 @@ int main(void)
                 dm1cavern_owners(&state, 0x2848u));
         }
         int verified = normal && strcmp(normal, "1") == 0 &&
-            (directPlate ? ((fieldExit ? (state.world.party.mapIndex == 8 &&
-                                        state.world.party.mapX == 21 && state.world.party.mapY == 3) :
+            (directPlate ? ((nwFireball ? pose(&state, 8, 9, 0, 3) &&
+                                         state.world.things->groups[75].health[0] == 173 :
+                             fieldExit ? (state.world.party.mapIndex == 8 &&
+                                          state.world.party.mapX == 21 && state.world.party.mapY == 3) :
                              sixthPlate ? pose(&state, 8, 18, 3, 1) :
                              fifthPlate ? pose(&state, 8, 19, 4, 1) :
                              fourthPlate ? pose(&state, 8, 18, 3, 1) :
@@ -6484,7 +6492,9 @@ int main(void)
             state.world.party.direction, state.world.party.champions[0].hp.current,
             state.world.party.champions[1].hp.current, state.world.party.champions[2].hp.current,
             door122 & 7, door132 & 7, dm1cavern_owners(&state, 0x1c0d));
-        puts(fieldExit ? (verified ? "PASS normal-resource PC34 six-plate field exit" :
+        puts(nwFireball ? (verified ? "PASS normal-resource PC34 NW first Fireball" :
+                                    "FAIL normal-resource PC34 NW first Fireball") :
+             fieldExit ? (verified ? "PASS normal-resource PC34 six-plate field exit" :
                                    "FAIL normal-resource PC34 six-plate field exit") :
              sixthPlate ? (verified ? "PASS normal-resource PC34 sixth plate fireball" :
                                      "FAIL normal-resource PC34 sixth plate fireball") :

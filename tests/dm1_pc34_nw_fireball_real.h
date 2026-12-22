@@ -1,0 +1,108 @@
+#ifndef DM1_PC34_NW_FIREBALL_REAL_H
+#define DM1_PC34_NW_FIREBALL_REAL_H
+
+#define NW_REQUIRE(condition, message) do { \
+    if (!(condition)) { fprintf(stderr, "Map8 NW Fireball: %s T%u\n", message, s->world.gameTick); return 0; } \
+} while (0)
+
+static int dm1nw_first_fireball(M11_GameViewState *s, unsigned char *fb,
+                                unsigned short first, unsigned short second,
+                                unsigned short third, unsigned short cover)
+{
+    const unsigned short dose = 0xa00cu;
+    unsigned hp0 = s->world.party.champions[0].hp.current;
+    unsigned mana0 = s->world.party.champions[0].mana.current;
+    NW_REQUIRE(pose(s, 8, 21, 3, 1) && hp0 == 20 && mana0 == 28 &&
+               s->world.party.champions[1].inventory[26] == dose &&
+               s->world.things->potions[THING_GET_INDEX(dose)].type == 14 &&
+               dm1cavern_owners(s, dose) == 1,
+               "original IAIDO Vi and CHANI resources are present at the verified field exit");
+    NW_REQUIRE(dm1heal_open_inventory(s, fb, 1) && dm1heal_click_slot(s, fb, 26) &&
+               DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s) == dose &&
+               dm1heal_open_inventory(s, fb, 0) && dm1heal_click(s, fb, 64, 54) &&
+               s->world.things->potions[THING_GET_INDEX(dose)].type == 20 &&
+               dm1heal_open_inventory(s, fb, 1) && dm1heal_click_slot(s, fb, 26) &&
+               dm1heal_close_inventory(s, fb, 1) &&
+               s->world.party.champions[1].inventory[26] == dose &&
+               dm1cavern_owners(s, dose) == 1 &&
+               s->world.party.champions[0].hp.current == 31 &&
+               s->world.party.champions[0].mana.current == mana0,
+               "public mouth input spends IAIDO's unique prepared Vi on CHANI without mana");
+
+    static const int moveCodes[6] = {MOVE_FORWARD, MOVE_RIGHT, MOVE_BACKWARD,
+                                     MOVE_LEFT, MOVE_TURN_RIGHT, MOVE_TURN_LEFT};
+    static const M12_MenuInput moveInputs[6] = {M12_MENU_INPUT_UP, M12_MENU_INPUT_STRAFE_RIGHT,
+        M12_MENU_INPUT_DOWN, M12_MENU_INPUT_STRAFE_LEFT,
+        M12_MENU_INPUT_TURN_RIGHT, M12_MENU_INPUT_TURN_LEFT};
+    for (int step = 0; step < 60 && !pose(s, 8, 10, 1, s->world.party.direction); step++) {
+        NW_REQUIRE(s->world.party.champions[0].hp.current > 10 &&
+                   s->world.party.champions[1].hp.current > 10 &&
+                   s->world.party.champions[2].hp.current > 10 && dm1cavern_wait_step_gate(s),
+                   "living party retains HP margin during the public NW approach");
+        int action = -1;
+        NW_REQUIRE(dm1fd_plan_square(s, 8, 10, 1, &action, 0) && action >= 0 && action < 6,
+                   "native live route admits a public move toward the NW corridor");
+        struct MovementResult_Compat edge;
+        struct PartyState_Compat party = s->world.party;
+        NW_REQUIRE(F0702_MOVEMENT_TryMove_Compat(s->world.dungeon, &party, moveCodes[action], &edge) &&
+                   edge.newMapIndex == 8,
+                   "projected ordinary movement stays on the original map");
+        int gx = -1, gy = -1;
+        int gm = locate_group(s, 75, &gx, &gy, NULL);
+        NW_REQUIRE(gm != 8 || abs(edge.newMapX - gx) + abs(edge.newMapY - gy) > 1,
+                   "public approach does not step adjacent to the native corridor group");
+        NW_REQUIRE(M11_GameView_HandleInput(s, moveInputs[action]) != M11_GAME_INPUT_IGNORED,
+                   "ordinary public movement advances the corridor approach");
+    }
+    NW_REQUIRE(pose(s, 8, 10, 1, 1) && s->world.party.champions[0].hp.current == 22 &&
+               s->world.party.champions[1].hp.current == 19 &&
+               s->world.party.champions[2].hp.current == 13,
+               "potion-paid approach reaches the observed safe corridor pose");
+    int gx = -1, gy = -1;
+    NW_REQUIRE(locate_group(s, 75, &gx, &gy, NULL) == 8 && gx == 7 && gy == 0 &&
+               dm1fd_walk_to_square(s, 8, 10, 0) && pose(s, 8, 10, 0, 1),
+               "public move reaches the north corridor while group75 remains distant");
+    NW_REQUIRE(dm1cavern_wait_step_gate(s) &&
+               dm1fd_plan_square(s, 8, 8, 0, NULL, 0) &&
+               M11_GameView_HandleInput(s, M12_MENU_INPUT_DOWN) != M11_GAME_INPUT_IGNORED &&
+               pose(s, 8, 9, 0, 1) &&
+               s->world.party.champions[0].hp.current == 20,
+               "one ordinary west step reaches the safe firing tile");
+    for (int turn = 0; turn < 4 && s->world.party.direction != 3; turn++)
+        NW_REQUIRE(dm1cavern_wait_step_gate(s) &&
+                   M11_GameView_HandleInput(s, M12_MENU_INPUT_TURN_RIGHT) != M11_GAME_INPUT_IGNORED,
+                   "ordinary turning faces the native corridor group");
+    NW_REQUIRE(pose(s, 8, 9, 0, 3) && locate_group(s, 75, &gx, &gy, NULL) == 8 &&
+               gx == 7 && gy == 0 && s->world.things->groups[75].health[0] == 195 &&
+               s->world.party.champions[0].mana.current == 27,
+               "group75 remains aligned and CHANI has finite source mana before casting");
+    unsigned castMana = s->world.party.champions[0].mana.current;
+    NW_REQUIRE(dm1stairs_fireball(s, fb, 0) &&
+               s->world.party.champions[0].mana.current == castMana - 13,
+               "rendered CHANI Lo Ful Ir spends its exact source rune mana");
+    for (int tick = 0; tick < 10 && s->world.things->groups[75].health[0] == 195 &&
+                       s->world.party.champions[0].hp.current > 10; tick++)
+        (void)M11_GameView_AdvanceIdleTick(s);
+    NW_REQUIRE(s->world.things->groups[75].health[0] == 173 &&
+               pose(s, 8, 9, 0, 3) &&
+               s->world.party.champions[0].hp.current == 20 &&
+               s->world.party.champions[1].hp.current == 19 &&
+               s->world.party.champions[2].hp.current == 13 &&
+               dm1cavern_owners(s, first) == 1 &&
+               dm1cavern_owners(s, second) == 1 &&
+               dm1cavern_owners(s, third) == 1 &&
+               dm1cavern_owners(s, cover) == 1 &&
+               dm1cavern_owners(s, 0x2405u) == 1 &&
+               dm1cavern_owners(s, 0x2848u) == 1 &&
+               dm1cavern_owners(s, dose) == 1,
+               "native Fireball hits the living group without losing heroes or unique items");
+    fprintf(stderr, "Map8 normal NW first Fireball T%u pose%d:%d,%d,d%d HP%u/%u/%u CHANI mana%u->%u group75 HP195->%u owners1/1/1/1/1/1/1\n",
+            s->world.gameTick, s->world.party.mapIndex, s->world.party.mapX,
+            s->world.party.mapY, s->world.party.direction,
+            s->world.party.champions[0].hp.current, s->world.party.champions[1].hp.current,
+            s->world.party.champions[2].hp.current, castMana,
+            s->world.party.champions[0].mana.current, s->world.things->groups[75].health[0]);
+    return 1;
+}
+#undef NW_REQUIRE
+#endif
