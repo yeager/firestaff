@@ -94,6 +94,20 @@ projectiles, or doors as distinct mesh assets. It requires a current SDL_GL
 3.3 context and remains a renderable foundation rather than a complete AAA
 pipeline.
 
+`dm1_modern_gl_adapter` owns a hidden SDL_GL 3.3 context and lazily creates or
+resizes the backend for a caller-owned `Dm1ModernFrame`. It restores the
+caller's prior GL context after each render and returns zero on failure for
+the host's CPU fallback. The host supplies a material revision number and
+increments it when texture pixels, environment, or material constants change;
+grid, camera, and light values are read each frame. Rendering currently reads
+HDR, depth, and material IDs synchronously from the GPU, plus normal and
+velocity when their frame buffers are present. This transfers several bytes
+per pixel and can stall the GPU; the hidden-window 96 × 64 adapter smoke took
+about 0.07 seconds for initialization and 22 frames on the local offscreen
+driver, which is not a production frame-time estimate. The adapter requires
+SDL video already initialized on the render thread and does not change the
+classic renderer's window or context.
+
 Local feasibility check: SDL3 3.4.14 created a hidden OpenGL core context on
 Mesa 4.6/GLSL 4.60. The hidden-window test rendered a 96 × 64 corridor into
 all three offscreen attachments and read back finite HDR/depth and both wall
