@@ -165,9 +165,31 @@ flask and spell paid for a power-88 dose at T27419 (IAIDO mana 6 to 0); the
 recipient drank it at T27958 and reached HP59. This cleared the T27420 gate,
 but the full focused replay still failed at T29312, `(0,9)`, HP19/17/0.
 The dropped original Round at `(8,9)` was eaten by WUUF at T28355. Group37
-then occupied waypoint `(6,6)` at T28808. Combat made no accepted damage
-through 145 decisions, and WUUF died during a 22-tick recovery with food
+then occupied waypoint `(6,6)` at T28808. Its two active original creatures
+had HP 142 and 143; the reported 828 HP is the total pool of all active
+residents. Combat made no accepted damage through 145 decisions, and WUUF
+died during a 22-tick recovery with food
 -625 and water 1. This trial did not verify an east-corridor route, so its
 test-header edits were discarded. Replay log:
 `.codex-scratch/map3-prisoner-vi-safe/run-qlfx2e5j/run.log` in the upstream
 Github checkout (local, untracked).
+
+A read-only same-map source planner probe checked the other original down
+stair `(7,12)` during the same finite-Vi continuation. It is an unoccupied
+stair tile `0x60`. Its north, south, and east neighbors `(7,11)`, `(7,13)`,
+and `(8,12)` are walls `0x00`. The west neighbor `(6,12)` is corridor `0x28`,
+but no path to it was available at T27921, T27923, T27924, T28355, T28535,
+or T28808. The stair tile itself is excluded by the same-map planner because
+entering it changes maps; the neighbor probes establish the current topology
+obstruction. Exact replay log: `.codex-scratch/map3-prisoner-alt-stair-neighbors/run-kk2985sq/run.log`
+in the upstream Github checkout (local, untracked).
+
+A bounded public-input timing/lure trial skipped the ten northern waypoints
+after the paid finite Vi at `(2,3,E)` T27419 and immediately replanned for
+the source stair frontier `(6,6)`. It first moved back to `(1,3)` T27421 and
+`(0,3)` T27423 with the live resident closing from four to two squares.
+The route then engaged group33 at `(0,9)`; IAIDO died during an observed
+cooldown idle at T28389, party `(0,8,S)`, HP11/0/13. The full focused profile
+returned 1. This shorter lure does not establish a safe group37 bypass and
+was discarded. Local replay log:
+`.codex-scratch/map3-prisoner-direct-stair-trial/run-hiivw6d4/run.log`.
