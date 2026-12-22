@@ -3235,3 +3235,11 @@ The pcrecomp PC-9801 spot check covers six isolated instructions from
 `CSB.EXE`'s entry region. Full executable reconstruction, PC-9801 video
 output, and a matched Firestaff frame remain open. The temporary checksum
 fix should be made in pcrecomp itself before relying on unmodified runs.
+
+The stable Hatari PNG contains an exact 2x enlargement of a 320x200 game
+surface at rectangle `(96,58)-(736,458)`. All 64,000 two-by-two blocks
+have identical RGB pixels. Nearest-neighbor reduction gives 14 distinct
+colors and SHA-256 `efbfd38e2b13a92750c5e76ce2c6d3b7c4edccba3f0a3030d4099262599b81ab`
+for the raw 320x200 RGB bytes. This is the reference surface for a later
+same-phase Firestaff pixel comparison. The derived image remains only in
+transient memory, outside Git.
