@@ -7309,3 +7309,11 @@ the independent pointer region x119-134, y116-137. Its masked full-frame
 SHA-256 is `b7530ef28c639ab813cba3483ca7d99e55b9e455fc22f21c5b08019b4b7996cd`.
 This verifies the immediate recruit frame; later movement and combat remain
 open.
+
+With both champions, Hatari RAM confirms all 38 turns and steps from the
+second Mirror through the east passage and the imaginary-wall corridor to
+the west button door. Clicking the button and taking two west steps enters
+map 1 at (5,12) facing west. The native original-media boot probe follows
+the same commands and reaches the same map and party pose. Dynamic monster
+positions and combat timing prevent a fixed arrival-frame comparison; this
+test establishes route admission and stair transition, not combat parity.

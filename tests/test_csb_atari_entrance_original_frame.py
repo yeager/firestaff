@@ -578,6 +578,24 @@ def main() -> int:
         raise AssertionError(
             f"Atari second Mirror Resurrect masked RGB hash {digest} "
             "!= Hatari frame")
+    # CLIKMENU.C F0366 moves the two-champion party through the east
+    # passage, then F0364 enters the west stair at (6,15). Hatari RAM
+    # confirms each intermediate pose and the map-1 arrival (5,12) west.
+    # Moving groups make this arrival raster time dependent, so check the
+    # map and party pose rather than an independent-session image hash.
+    second_to_stair = (
+        ",turn-left,wait20,up,wait20,turn-right,wait20,up,wait20,up,wait20,turn-right,wait20"
+        ",up,wait20,up,wait20,up,wait20,turn-right,wait20,up,wait20,turn-left,wait20"
+        ",up,wait20,up,wait20,turn-right,wait20,up,wait20,up,wait20,up,wait20"
+        ",up,wait20,turn-right,wait20,up,wait20,turn-left,wait20,up,wait20,up,wait20"
+        ",up,wait20,turn-right,wait20,up,wait20,up,wait20,turn-right,wait20,up,wait20"
+        ",turn-left,wait20,up,wait20,up,wait20,up,wait20,turn-left,wait20,up,wait20"
+        ",up,wait20,turn-right,wait20"
+        ",click:504:243,wait64,up,wait20,up,wait20")
+    capture_rgb(executable, media, scratch, 0,
+                second_mirror + ",move:336:240,wait20,click:336:240,wait20" +
+                ",click:360:345,wait20" + second_to_stair,
+                "inactive", "5,12,3", expected_map=1)
     # F0366:180 admits a north turn and two steps to (11,12). The
     # boot-probe state distinguishes this from the same-looking south hall.
     digest = hashlib.sha256(capture_rgb(
