@@ -5807,10 +5807,16 @@ orientation, geometry and GDAT materials from that record and map controls;
 verify state changes across a live opening animation. Preserve the unresolved
 marker when a state or record is unavailable.
 The live receipt now selects the mounted map's door graphics slot with the
-DB0 type bit. Bind that slot to a GDAT panel image and source placement
-rectangles, then animate the source split/vertical paths before drawing a GPU
+DB0 type bit. Bind the GDAT panel image to source placement rectangles,
+then animate the source split/vertical paths before drawing a GPU
 panel. The original-media check covers one DOS New Game door; other maps,
 editions and a naturally opening door remain unverified.
+The live receipt now checks the selected mounted `DOORS/dtImage` entry and
+retains its field and source receipt hash, with an explicit missing-image
+mask. Decode and upload the image through a bounded GPU material intake;
+expand the scene window far enough to exercise distance 2/3 image selection
+and fallback. Match the panel placement and intermediate-state split/vertical
+motion to SKProject before using it in a playable viewport.
 
 ## Spell Reflector follow-up
 

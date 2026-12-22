@@ -86,3 +86,9 @@ stores its record handle, raw `w2` and decoded type, opening direction,
 ornament and button bits. The focused DOS original-media test compares those
 fields with the mounted record. Missing or short records remain explicitly
 unresolved; these fields do not establish panel orientation or GDAT art.
+The receipt also selects the mounted map's door graphics slot and queries
+the corresponding `DOORS/dtImage` entry. Its field and receipt hash identify
+source material without copying pixels into the scene snapshot. A missing
+entry remains unresolved. The current 3x3 capture reaches only panel image
+field 0; distance 2/3 fallback, decoded texture intake and panel geometry
+still need source-frame validation.

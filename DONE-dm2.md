@@ -3892,3 +3892,14 @@ The DOS New Game real-media test independently checks the selected slot for
 one live door, then disables that slot in memory and checks the unresolved
 marker. This binds the panel identity only; the GDAT image, source
 placement rectangles, animation frames and GPU panel remain open.
+
+## DM2 V2 mounted door panel image identity
+
+The V2 live door receipt now queries the mounted GDAT `DOORS/dtImage` entry
+selected by the map graphics slot. It carries the selected field and entry
+receipt hash, and marks a closed panel unresolved when its image is absent.
+The DOS New Game real-media test matches field 0 and its receipt hash to an
+independent loader query, then substitutes an absent image index in memory
+and verifies that the panel becomes unresolved. The current 3x3 scene window
+only reaches distance 0 and 1; distance 2/3 fallback, decoded pixels and
+visible GPU rendering remain unverified.

@@ -17,11 +17,15 @@ typedef struct DM2_V2_SceneDoor {
     uint16_t source_record_handle;
     uint16_t source_record_word2;
     uint16_t door_gfx_index;
+    uint32_t panel_image_receipt_hash;
     uint8_t state;
     uint8_t open_pct;
     uint8_t cell_index;
     uint8_t record_source_bound;
     uint8_t gfx_source_bound;
+    uint8_t panel_image_source_bound;
+    uint8_t panel_image_field;
+    uint8_t panel_image_fallback;
     uint8_t record_type;
     uint8_t opening_dir;
     uint8_t ornament_index;
@@ -35,6 +39,7 @@ typedef struct DM2_V2_SceneDoors {
     uint16_t unresolved_mask; /* type-4 tiles without a valid live state */
     uint16_t record_unresolved_mask; /* live door without a valid DB0 record */
     uint16_t gfx_unresolved_mask; /* DB0 type without a mounted map graphics slot */
+    uint16_t panel_image_unresolved_mask; /* visible closed panel without GDAT image */
     uint32_t source_hash;
 } DM2_V2_SceneDoors;
 

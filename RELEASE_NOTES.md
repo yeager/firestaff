@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Identify DM2 V2 door panels through the mounted GDAT image entry and mark
+  missing images unresolved in the live scene.
 - Carry the mounted DM2 map's door graphics slot into the V2 live scene so
   future door panels can select their source GDAT image.
 - Draw the DOS DM2 hero damage indicator from the original GDAT icon and

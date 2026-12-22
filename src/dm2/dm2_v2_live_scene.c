@@ -1,14 +1,17 @@
 #include "dm2_v2_live_scene.h"
 #include "dm2_v1_game.h"
 #include "dm2_v1_runtime.h"
+#include "dm2_v1_asset_loader.h"
 
 /* SKWIN/DME.h Door::DoorType/OpeningDir/Button/ButtonState and
  * SKWINSPX/skguidr5.cpp:5040-5108 select the door panel through DB0, then
  * the map's door graphics. Retain the mounted record before building any
  * 3D panel; the raw type-4 tile alone does not identify its geometry. */
 static void dm2_v2_live_scene_bind_door_records(
-    const DM2_V1_DungeonData *dungeon, int map, DM2_V2_SceneDoors *doors)
+    const DM2_V1_BootProfile *profile, const DM2_V1_DungeonData *dungeon,
+    int map, DM2_V2_SceneDoors *doors)
 {
+    const DM2_V1_AssetLoader *loader = dm2_v1_boot_asset_loader(profile);
     if (!dungeon || !doors) return;
     for (int i = 0; i < doors->count; ++i) {
         DM2_V2_SceneDoor *door = &doors->doors[i];
@@ -51,6 +54,36 @@ static void dm2_v2_live_scene_bind_door_records(
             doors->gfx_unresolved_mask |=
                 (uint16_t)(1u << door->cell_index);
         }
+        /* SKWINSPX/src/v4/skguidrw.cpp:5054-5096 uses image distance-1
+         * for doors 1..3 tiles ahead, image 0 at distance 0, and falls back
+         * to image 0 when a distance image is absent. Open panels are not
+         * drawn. Keep this as an image identity, not decoded pixel data. */
+        if (door->state != 0u && door->forward >= 0) {
+            int preferred = door->forward > 0 ? door->forward - 1 : 0;
+            DM2_V1_GdatEntryQueryReceipt image;
+            if (!door->gfx_source_bound || !loader || preferred > 2) {
+                doors->panel_image_unresolved_mask |=
+                    (uint16_t)(1u << door->cell_index);
+                continue;
+            }
+            if (!dm2_v1_query_gdat_entry_if_loadable(loader,
+                    DM2_GDAT_CATEGORY_DOORS, door->door_gfx_index,
+                    DM2_GDAT_ENTRY_TYPE_IMAGE, preferred, &image)) {
+                if (preferred == 0 || !dm2_v1_query_gdat_entry_if_loadable(
+                        loader, DM2_GDAT_CATEGORY_DOORS,
+                        door->door_gfx_index, DM2_GDAT_ENTRY_TYPE_IMAGE,
+                        0, &image)) {
+                    doors->panel_image_unresolved_mask |=
+                        (uint16_t)(1u << door->cell_index);
+                    continue;
+                }
+                door->panel_image_fallback = 1u;
+                preferred = 0;
+            }
+            door->panel_image_field = (uint8_t)preferred;
+            door->panel_image_receipt_hash = image.receipt_hash;
+            door->panel_image_source_bound = 1u;
+        }
     }
 }
 
@@ -81,7 +114,8 @@ int dm2_v2_live_scene_capture(const DM2_V1_BootProfile *profile,
                                     dm2_v2_live_door_query, NULL,
                                     &candidate.doors))
         return 0;
-    dm2_v2_live_scene_bind_door_records(dungeon, map, &candidate.doors);
+    dm2_v2_live_scene_bind_door_records(profile, dungeon, map,
+                                        &candidate.doors);
     *out = candidate;
     return 1;
 }

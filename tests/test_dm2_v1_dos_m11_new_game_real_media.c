@@ -3,6 +3,7 @@
 #include "m11_game_view.h"
 #include "render_sdl_m11.h"
 #include "dm2_v1_boot.h"
+#include "dm2_v1_asset_loader.h"
 #include "dm2_v1_wall_ornament.h"
 #include "dm2_v1_gdat_hud_m11_command.h"
 #include "dm2_v1_runtime.h"
@@ -625,6 +626,8 @@ static int dos_new_game_v2_live_door_check(M11_GameViewState *view)
         (DM2_V1_DungeonData *)profile->dungeon_data : NULL;
     DM2_V1_GameState *game = profile ?
         (DM2_V1_GameState *)profile->dm2_state : NULL;
+    const DM2_V1_AssetLoader *loader = profile ?
+        dm2_v1_boot_asset_loader(profile) : NULL;
     int saved_map, saved_x, saved_y, saved_dir;
     if (!dungeon || !game || !dm2_v1_runtime_get_party_pose(
             &saved_map, &saved_x, &saved_y, &saved_dir)) return 0;
@@ -633,7 +636,7 @@ static int dos_new_game_v2_live_door_check(M11_GameViewState *view)
             for (int x = 0; x < dungeon->level_widths[map]; ++x) {
                 DM2_V2_LiveScene scene;
                 int expected = dm2_v1_runtime_get_door_state(map, x, y);
-                if (expected < 0 || expected > 5) continue;
+                if (expected <= 0 || expected > 5) continue;
                 dm2_v1_runtime_set_position(map, x, y, 0);
                 game->current_level = map;
                 view->dm2State.party_x = x;
@@ -651,6 +654,7 @@ static int dos_new_game_v2_live_door_check(M11_GameViewState *view)
                         const uint8_t *record = handle < 0 ? NULL :
                             dm2_v1_dungeon_get_thing_record(dungeon,
                                 (uint16_t)handle, &type, &index, &size);
+                        DM2_V1_GdatEntryQueryReceipt expected_image;
                         uint16_t word2 = 0u;
                         if (record && size >= 4)
                             word2 = (uint16_t)((uint16_t)record[2] |
@@ -677,7 +681,19 @@ static int dos_new_game_v2_live_door_check(M11_GameViewState *view)
                             door->door_gfx_index == (uint16_t)(
                                 ((word2 & 1u) ? dungeon->map_door_set1[map] :
                                                  dungeon->map_door_set0[map]) &
-                                0xffu)) {
+                                0xffu) &&
+                            loader && dm2_v1_query_gdat_entry_if_loadable(
+                                loader, DM2_GDAT_CATEGORY_DOORS,
+                                door->door_gfx_index,
+                                DM2_GDAT_ENTRY_TYPE_IMAGE, 0,
+                                &expected_image) &&
+                            door->panel_image_source_bound &&
+                            door->panel_image_field == 0u &&
+                            !door->panel_image_fallback &&
+                            door->panel_image_receipt_hash ==
+                                expected_image.receipt_hash &&
+                            !(scene.doors.panel_image_unresolved_mask &
+                              (1u << 4))) {
                             DM2_V2_LiveScene unresolved;
                             int *slot_active = (word2 & 1u) ?
                                 &dungeon->map_use_door1[map] :
@@ -701,6 +717,45 @@ static int dos_new_game_v2_live_door_check(M11_GameViewState *view)
                             }
                             *slot_active = saved_active;
                             if (!missing_slot_reported) return 0;
+                            {
+                                int *slot_index = (word2 & 1u) ?
+                                    &dungeon->map_door_set1[map] :
+                                    &dungeon->map_door_set0[map];
+                                int saved_index = *slot_index;
+                                int missing_index = -1;
+                                int missing_image_reported = 0;
+                                DM2_V1_GdatEntryQueryReceipt absent;
+                                for (int candidate = 0; candidate <= 255;
+                                     ++candidate) {
+                                    if (!dm2_v1_query_gdat_entry_if_loadable(
+                                            loader, DM2_GDAT_CATEGORY_DOORS,
+                                            candidate,
+                                            DM2_GDAT_ENTRY_TYPE_IMAGE, 0,
+                                            &absent)) {
+                                        missing_index = candidate;
+                                        break;
+                                    }
+                                }
+                                if (missing_index < 0) return 0;
+                                *slot_index = missing_index;
+                                if (dm2_v2_live_scene_capture(profile,
+                                                               &unresolved)) {
+                                    for (int j = 0; j < unresolved.doors.count;
+                                         ++j) {
+                                        const DM2_V2_SceneDoor *missing =
+                                            &unresolved.doors.doors[j];
+                                        if (missing->cell_index == 4u &&
+                                            missing->gfx_source_bound &&
+                                            !missing->panel_image_source_bound &&
+                                            (unresolved.doors.
+                                             panel_image_unresolved_mask &
+                                             (1u << 4)))
+                                            missing_image_reported = 1;
+                                    }
+                                }
+                                *slot_index = saved_index;
+                                if (!missing_image_reported) return 0;
+                            }
                             dm2_v1_runtime_set_position(saved_map, saved_x,
                                                         saved_y, saved_dir);
                             game->current_level = saved_map;
