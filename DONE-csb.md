@@ -7176,3 +7176,11 @@ forward frame at (18,6) match Hatari at all 64,000 RGB pixels, including
 the aligned button pointer. The original-media Entrance/Mirror regression
 checks both complete frames and party coordinates. This authentic button
 door has ornament ordinal zero, so G0196 overlay parity remains open.
+
+A focused original-STX dungeon test loads both initial G0196-ordinal-one
+doors through the production loader. Map-0 (19,2) and (1,14) each have
+door state zero and a valid C303/G0196 set-0 source plan. ReDMCSB
+`DUNVIEW.C:F0109` and the native panel planner skip the panel in that open
+state, so their initial images cannot validate the ornament raster. The
+direct original-media run and focused CTest pass; absent media skips with
+code 77. A closing event and matched Hatari capture remain open.

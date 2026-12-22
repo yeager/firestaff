@@ -3424,8 +3424,10 @@ is rejected by `CLIKVIEW.C:F0377` and now matches Hatari after a blocked
 forward input. After Mirror Resurrect, the same button opens and the first
 forward step matches Hatari in the full original-STX frame.
 The original dungeon's ornament-ordinal-one doors are at map-0 (19,2)
-and (1,14). Reach one for a natural same-pose G0196 raster comparison,
-and keep the exceptional F0108 front-wall path separate.
+and (1,14). The focused original-media test confirms that both start open
+(door state zero), so F0109 has no panel on which to display G0196.
+Find a source event that closes one, then capture its natural same-pose
+Hatari raster. Keep the exceptional F0108 front-wall path separate.
 
 ## Atari Reincarnate form follow-up
 

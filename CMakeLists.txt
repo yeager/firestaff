@@ -79532,6 +79532,16 @@ set_tests_properties(csb_atari_c558_ornament_real PROPERTIES
     SKIP_RETURN_CODE 77
     LABELS "csb;atari;ornament;real-media;skip-safe")
 
+add_executable(test_csb_atari_ornament_doors_initial_real
+    tests/test_csb_atari_ornament_doors_initial_real.c)
+target_link_libraries(test_csb_atari_ornament_doors_initial_real PRIVATE firestaff_m11)
+add_test(NAME csb_atari_ornament_doors_initial_real
+    COMMAND test_csb_atari_ornament_doors_initial_real)
+set_tests_properties(csb_atari_ornament_doors_initial_real PROPERTIES
+    ENVIRONMENT "FIRESTAFF_CSB_ATARI_DUNGEON=${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/Chaos Strikes Back.stx/Chaos Strikes Back for Atari ST Game Disk v2.1 (English).stx::DUNGEON.DAT"
+    SKIP_RETURN_CODE 77
+    LABELS "csb;atari;ornament;real-media;skip-safe")
+
 if(BUILD_TESTING AND UNIX)
     add_executable(test_csb_fmtowns_f0115_aspect tests/test_fmtowns_f0115_aspect.c)
     target_include_directories(test_csb_fmtowns_f0115_aspect PRIVATE include)
