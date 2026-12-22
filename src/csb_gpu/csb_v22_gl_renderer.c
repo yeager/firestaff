@@ -5,6 +5,7 @@
 #include <GL/glext.h>
 
 #include "csb_v22_gl_renderer.h"
+#include "csb_v22_brdf_lut.h"
 
 #include <math.h>
 #include <stdlib.h>
@@ -27,9 +28,10 @@ typedef struct CSB_V22_GLState {
     float bloom_strength;
     float reflection_blur;
     float diffuse_ibl_strength;
+    float integrated_reflection;
     GLuint scene_program, display_program;
     GLuint vao, vbo;
-    GLuint albedo, detail, environment, irradiance, actor_detail;
+    GLuint albedo, detail, environment, irradiance, brdf_lut, actor_detail;
     CSB_V22_GLActorTexture actor_textures[CSB_V22_GL_MAX_ACTORS];
     uint64_t actor_texture_epoch, actor_texture_uploads;
     GLuint hdr_fbo, hdr_color, hdr_depth;
@@ -54,7 +56,8 @@ static const char scene_fragment_source[] =
     "uniform sampler2D detail_atlas;\n"
     "uniform sampler2D environment_map;\n"
     "uniform sampler2D diffuse_irradiance;\n"
-    "uniform float atmosphere_density,reflection_blur,diffuse_ibl_strength;\n"
+    "uniform sampler2D brdf_lut;\n"
+    "uniform float atmosphere_density,reflection_blur,diffuse_ibl_strength,integrated_reflection;\n"
     "const float pi=3.14159265359;\n"
     "vec2 env_uv(vec3 d){d=normalize(d);return vec2(atan(d.z,d.x)/"
     "(2.0*pi)+0.5,acos(clamp(d.y,-1.0,1.0))/pi);}\n"
@@ -90,8 +93,10 @@ static const char scene_fragment_source[] =
     "vec3 env_d=texture(diffuse_irradiance,env_uv(n)).rgb;\n"
     "vec3 env_s=textureLod(environment_map,env_uv(reflect(-v,n)),"
     "rough*5.0*reflection_blur).rgb;\n"
-    "radiance+=albedo*(vec3(1.0)-f)*env_d*diffuse_ibl_strength+"
-    "f*env_s;\n"
+    "vec2 brdf=texture(brdf_lut,vec2(nv,rough)).rg;\n"
+    "vec3 env_f=mix(f,vec3(0.04)*brdf.x+brdf.y,integrated_reflection);\n"
+    "radiance+=albedo*0.96*env_d*diffuse_ibl_strength+"
+    "env_f*env_s;\n"
     "float distance_to_eye=length(vec3(0.0,0.5,0.0)-world_pos);\n"
     "float transmission=exp(-atmosphere_density*distance_to_eye);\n"
     "vec3 fog_light=texture(environment_map,env_uv(vec3(0.0,0.0,-1.0))).rgb;\n"
@@ -177,6 +182,7 @@ void csb_v22_gl_renderer_destroy(CSB_V22_GLRenderer *renderer)
     if (state->detail) glDeleteTextures(1, &state->detail);
     if (state->environment) glDeleteTextures(1, &state->environment);
     if (state->irradiance) glDeleteTextures(1, &state->irradiance);
+    if (state->brdf_lut) glDeleteTextures(1, &state->brdf_lut);
     for (int i = 0; i < CSB_V22_GL_MAX_ACTORS; ++i)
         if (state->actor_textures[i].id)
             glDeleteTextures(1, &state->actor_textures[i].id);
@@ -212,8 +218,9 @@ int csb_v22_gl_renderer_create(
     const float *environment_rgb, size_t environment_count)
 {
     CSB_V22_GLState *state;
-    GLuint textures[7 + CSB_V22_GL_MAX_ACTORS], framebuffers[2];
+    GLuint textures[8 + CSB_V22_GL_MAX_ACTORS], framebuffers[2];
     float irradiance[CSB_V22_ENV_FLOATS];
+    float brdf_lut[CSB_V22_BRDF_LUT_FLOATS];
     const uint8_t empty_actor[4] = {0,0,0,0};
     const uint8_t flat_detail[4] = {128,128,255,255};
     if (!renderer || renderer->state || !glGetString(GL_VERSION) ||
@@ -223,7 +230,8 @@ int csb_v22_gl_renderer_create(
         !environment_rgb || environment_count < CSB_V22_ENV_FLOATS ||
         !csb_v22_source_environment_irradiance(
             environment_rgb, environment_count, irradiance,
-            CSB_V22_ENV_FLOATS)) return 0;
+            CSB_V22_ENV_FLOATS) ||
+        !csb_v22_brdf_lut_build(brdf_lut, CSB_V22_BRDF_LUT_FLOATS)) return 0;
     state = (CSB_V22_GLState *)calloc(1, sizeof(*state));
     if (!state) return 0;
     renderer->state = state;
@@ -233,6 +241,7 @@ int csb_v22_gl_renderer_create(
     state->bloom_strength = 0.04f;
     state->reflection_blur = 1.0f;
     state->diffuse_ibl_strength = 1.0f;
+    state->integrated_reflection = 1.0f;
     state->readback = (uint8_t *)malloc((size_t)width * height * 4u);
     state->scene_program = link_program(scene_vertex_source,
                                         scene_fragment_source);
@@ -259,7 +268,7 @@ int csb_v22_gl_renderer_create(
                           CSB_V22_DRAW_VERTEX_FLOATS * sizeof(float),
                           (void *)(5 * sizeof(float)));
     glEnableVertexAttribArray(2);
-    glGenTextures(7 + CSB_V22_GL_MAX_ACTORS, textures);
+    glGenTextures(8 + CSB_V22_GL_MAX_ACTORS, textures);
     state->albedo = textures[0];
     state->detail = textures[1];
     state->environment = textures[2];
@@ -267,6 +276,7 @@ int csb_v22_gl_renderer_create(
     state->display_color = textures[4];
     state->actor_detail = textures[5];
     state->irradiance = textures[6 + CSB_V22_GL_MAX_ACTORS];
+    state->brdf_lut = textures[7 + CSB_V22_GL_MAX_ACTORS];
     for (int i = 0; i < CSB_V22_GL_MAX_ACTORS; ++i)
         state->actor_textures[i].id = textures[6 + i];
     glActiveTexture(GL_TEXTURE0);
@@ -293,6 +303,11 @@ int csb_v22_gl_renderer_create(
                    CSB_V22_ENV_WIDTH, CSB_V22_ENV_HEIGHT,
                    GL_RGB, GL_FLOAT, irradiance,
                    GL_LINEAR, GL_REPEAT);
+    glActiveTexture(GL_TEXTURE4);
+    upload_texture(state->brdf_lut, GL_RG16F,
+                   CSB_V22_BRDF_LUT_SIZE, CSB_V22_BRDF_LUT_SIZE,
+                   GL_RG, GL_FLOAT, brdf_lut,
+                   GL_LINEAR, GL_CLAMP_TO_EDGE);
     glActiveTexture(GL_TEXTURE0);
     upload_texture(state->hdr_color, GL_RGBA16F, width, height,
                    GL_RGBA, GL_FLOAT, NULL, GL_NEAREST, GL_CLAMP_TO_EDGE);
@@ -435,6 +450,17 @@ int csb_v22_gl_renderer_set_diffuse_ibl(
     return 1;
 }
 
+int csb_v22_gl_renderer_set_integrated_reflection(
+    CSB_V22_GLRenderer *renderer, float strength)
+{
+    CSB_V22_GLState *state;
+    if (!renderer || !(state = (CSB_V22_GLState *)renderer->state) ||
+        !isfinite(strength) || strength < 0.0f || strength > 1.0f)
+        return 0;
+    state->integrated_reflection = strength;
+    return 1;
+}
+
 static GLuint actor_texture_for_draw(CSB_V22_GLState *state,
                                       const CSB_V22_GLActorDraw *actor)
 {
@@ -530,11 +556,14 @@ static int draw_internal(
     glBindTexture(GL_TEXTURE_2D, state->environment);
     glActiveTexture(GL_TEXTURE3);
     glBindTexture(GL_TEXTURE_2D, state->irradiance);
+    glActiveTexture(GL_TEXTURE4);
+    glBindTexture(GL_TEXTURE_2D, state->brdf_lut);
     glUniform1i(glGetUniformLocation(state->scene_program, "albedo_atlas"), 0);
     glUniform1i(glGetUniformLocation(state->scene_program, "detail_atlas"), 1);
     glUniform1i(glGetUniformLocation(state->scene_program, "environment_map"), 2);
     glUniform1i(glGetUniformLocation(state->scene_program,
                                     "diffuse_irradiance"), 3);
+    glUniform1i(glGetUniformLocation(state->scene_program, "brdf_lut"), 4);
     glUniform1f(glGetUniformLocation(state->scene_program,
                                     "atmosphere_density"),
                 state->atmosphere_density);
@@ -544,6 +573,9 @@ static int draw_internal(
     glUniform1f(glGetUniformLocation(state->scene_program,
                                     "diffuse_ibl_strength"),
                 state->diffuse_ibl_strength);
+    glUniform1f(glGetUniformLocation(state->scene_program,
+                                    "integrated_reflection"),
+                state->integrated_reflection);
     glUniformMatrix4fv(glGetUniformLocation(state->scene_program,
                                             "view_projection"),
                        1, GL_FALSE, view_projection);

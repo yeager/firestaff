@@ -61,6 +61,11 @@ int csb_v22_gl_renderer_set_reflection_blur(
 int csb_v22_gl_renderer_set_diffuse_ibl(
     CSB_V22_GLRenderer *renderer, float strength);
 
+/* Interpolate between a direct Fresnel diagnostic and the default
+ * view/roughness-integrated GGX environment response. */
+int csb_v22_gl_renderer_set_integrated_reflection(
+    CSB_V22_GLRenderer *renderer, float strength);
+
 /* Draw a source packet to HDR, apply the display curve, and return a
  * top-left-origin RGBA8 image. No gameplay or source palette is modified. */
 int csb_v22_gl_renderer_draw(

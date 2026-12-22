@@ -8029,3 +8029,20 @@ check each original packed member cell in all three D4 slots. The F31 GPU
 door/group probe passes unchanged in both editions. This verifies D4
 candidate selection, not full distant-sprite ordering, occlusion or
 an authenticated emulator image at that pose.
+
+## V2.2 integrated GGX reflection response
+
+The CSB-only renderer now builds a bounded 64x64 numerical GGX BRDF table
+over view angle and roughness. The shared wall/actor shader uses its two
+coefficients with the original-image environment reflection; the table
+does not depend on game art, and the environment still comes only from
+original floor, wall and ceiling pixels. A focused numerical test checks
+finite energy, mirror and rough limits, and short-buffer preservation.
+English and Japanese F31 GPU probes change 105,600 of 256,000 pixels
+against the earlier direct-Fresnel response and restore identical output.
+The English door frame was visually inspected. One local static 120-frame
+three-actor sample measured 0.944 ms p50 / 1.020 ms p95 with synchronous
+readback. This adds the view/roughness BRDF factor, but the environment
+uses ordinary mip filtering instead of GGX importance-prefiltering, and
+the source LDR image is not a measured HDRI. M11 integration and moving
+scene performance remain open.
