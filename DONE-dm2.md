@@ -98,6 +98,13 @@ sleeping frame, checks left and right Wake clicks, and draws admitted awake
 frames. It passes
 locally. Other option modes and an original-executable same-scene comparison
 remain open in TODO-dm2.md.
+The same authentic DOS New Game test now samples both spell and leader icon
+RAW4 rectangles in awake and sleeping frames. Outside the full squad overlay,
+each icon has more than five visible colored pixels changed to source black
+at the group-11 gray-checker phase and more than five colored pixels preserved
+at the opposite phase. Later right-panel passes repaint some pixels inside
+those rectangles, so this is a bounded visible-state check, not a complete
+icon or original-executable frame match.
 
 ## DOS inventory champion name
 

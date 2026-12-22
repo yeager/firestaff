@@ -33,6 +33,7 @@ static int dos_sleep_squad_overlay_matches_source(
     DM2_V1_BootExpandedRectReceipt panel;
     DM2_V1_InterfaceRect group;
     DM2_V1_InterfacePalette palette;
+    DM2_V1_HudPartyState party;
     int masked_changed = 0, unmasked_preserved = 0, ok = 1;
     if (!boot || dm2_v1_runtime_is_sleeping() ||
         !dm2_v1_boot_query_expanded_rect_receipt(boot, 47u, &panel) ||
@@ -60,6 +61,56 @@ static int dos_sleep_squad_overlay_matches_source(
                        awake[offset] != palette.palette16[0]) {
                 ++unmasked_preserved;
             }
+        }
+    }
+    /* SKWINDOS/dm2byh.cpp:1048-1109 checks the spell and leader icons
+     * while sleeping. Sample their exposed pixels outside expanded RECT_47;
+     * later right-panel passes can repaint other parts of those rectangles. */
+    if (!dm2_v1_runtime_last_hud_party_state(&party) ||
+        !party.dos_squad_route_valid || !party.dos_sleeping)
+        ok = 0;
+    else for (int slot = 0; slot < party.champion_count; ++slot) {
+        const DM2_V1_HudChampionState *hero = &party.champions[slot];
+        int relative;
+        if (!hero->occupied || !hero->current_hp_source_bound ||
+            hero->current_hp <= 0 || !hero->dos_party_position_source_bound ||
+            hero->dos_party_position > 3u) continue;
+        relative = (hero->dos_party_position + 4 -
+            party.dos_party_direction) & 3;
+        for (int kind = 0; kind < 2; ++kind) {
+            DM2_V1_InterfaceRect rect;
+            int width = kind == 0 ? 18 : 19;
+            int height = kind == 0 ? 13 : 19;
+            int icon_masked = 0, icon_preserved = 0;
+            if (!dm2_v1_boot_query_blit_rect_for_dimensions(boot,
+                    (uint16_t)((kind == 0 ? 0x57 : 0x53) + relative),
+                    width, height, &rect) ||
+                rect.x < 0 || rect.y < 0 ||
+                rect.x + width > M11_FB_WIDTH ||
+                rect.y + height > M11_FB_HEIGHT) {
+                ok = 0;
+                continue;
+            }
+            for (int y = rect.y; y < rect.y + height; ++y)
+                for (int x = rect.x; x < rect.x + width; ++x) {
+                    int phase = ((rect.y - group.y) ^
+                        ((rect.y - group.y) * group.w +
+                         rect.x - group.x)) & 1;
+                    int offset = y * M11_FB_WIDTH + x;
+                    int icon_check =
+                        ((phase + x - rect.x + y - rect.y) & 1) == 0;
+                    if (x >= x0 && x < x0 + panel.rect.w &&
+                        y >= y0 && y < y0 + panel.rect.h) continue;
+                    if (icon_check && awake[offset] != palette.palette16[0] &&
+                        framebuffer[offset] == palette.palette16[0]) {
+                        ++icon_masked;
+                    } else if (!icon_check &&
+                               framebuffer[offset] == awake[offset] &&
+                               awake[offset] != palette.palette16[0]) {
+                        ++icon_preserved;
+                    }
+                }
+            if (icon_masked <= 5 || icon_preserved <= 5) ok = 0;
         }
     }
     dm2_v1_runtime_set_sleeping(0);

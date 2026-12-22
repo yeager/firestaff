@@ -5664,7 +5664,11 @@ squad-position backdrop, living-hero formation figures, and visible
 spell/leader icon pixels now match original GDAT in New Game and SKSAVE0
 Resume, as recorded in DONE-dm2.md. Compare the complete M11 Resume frame
 against the original DOS executable capture, including hand actions and
-the spell/leader gray overlays in a source cooldown/sleeping state.
+the spell/leader gray overlays in a source cooldown/sleeping state. A focused
+New Game sleeping-frame regression now checks visible gray and preserved
+pixels in each spell/leader icon outside the full squad overlay (DONE-dm2.md);
+the repainted icon regions, cooldown state and matched original frame remain
+open.
 SKProject `DRAW_SQUAD_POS_INTERFACE` also draws enchantment aura frames,
 speed jitter and a sleeping gray overlay; those DOS effects remain open.
 The DOS New Game empty-hand images now match all 233 visible source GDAT
