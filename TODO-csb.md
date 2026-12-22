@@ -3444,6 +3444,8 @@ south through the imaginary fake wall at `(8,14)`: ReDMCSB
 `CLIKMENU.C:F0366` allows movement through an imaginary fake wall even
 when its open bit is clear. Hatari keyboard injection has dropped inputs
 on this longer route, so validate each stable pose before comparing pixels.
+The original-STX RAM turn/move trace and its pose-byte validation are in
+`parity-evidence/csb-atari-west-route-pose-20261222.md`.
 Keep the exceptional F0108 front-wall path separate.
 
 ## Atari Reincarnate form follow-up

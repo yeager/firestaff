@@ -7201,3 +7201,8 @@ The two incorrectly attributed checkpoints were removed from the focused
 regression. Existing west-corridor hashes remain useful raster comparisons,
 but their Hatari party coordinates also need RAM confirmation before they
 establish same-pose parity.
+An additional original-STX Hatari RAM trace confirmed the diagnostic pose
+fields: a left turn changed direction `2` to `1` at `(13,13)`, and one
+forward step then changed X to `14` while Y stayed `13`. The observed
+full-frame hashes and transient RAM offsets are recorded in
+`parity-evidence/csb-atari-west-route-pose-20261222.md`.
