@@ -1,0 +1,139 @@
+#ifndef DM1_MODERN_SCENE_H
+#define DM1_MODERN_SCENE_H
+
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#define DM1_MODERN_GRID_SIZE 32
+#define DM1_MODERN_MATERIAL_CAPACITY 16
+#define DM1_MODERN_PRIMITIVE_CAPACITY 128
+#define DM1_MODERN_PROCEDURAL_TILE_SIZE 16
+
+typedef enum Dm1ModernPrimitiveKind {
+    DM1_MODERN_CREATURE = 1,
+    DM1_MODERN_ITEM = 2,
+    DM1_MODERN_PROJECTILE = 3
+} Dm1ModernPrimitiveKind;
+
+typedef struct Dm1ModernTexture {
+    const uint8_t *rgba8;
+    int width;
+    int height;
+    int strideBytes;
+} Dm1ModernTexture;
+
+typedef struct Dm1ModernEnvironment {
+    const float *linearRgb; /* Optional equirectangular HDR image. */
+    int width;
+    int height;
+    int strideFloats;
+} Dm1ModernEnvironment;
+
+typedef struct Dm1ModernMaterial {
+    /* ID matches the builtin m11_v22_material_get() material index. */
+    float baseColor[3];
+    float roughness;
+    float metallic;
+    Dm1ModernTexture albedo;
+    Dm1ModernTexture normal;
+    Dm1ModernTexture roughnessMap;
+} Dm1ModernMaterial;
+
+typedef struct Dm1ModernCamera {
+    float x;
+    float z;
+    float yawRadians;
+    float previousX;
+    float previousZ;
+    float previousYawRadians;
+    float fieldOfViewRadians;
+} Dm1ModernCamera;
+
+typedef struct Dm1ModernPrimitive {
+    Dm1ModernPrimitiveKind kind;
+    float x,y,z;
+    float previousX,previousY,previousZ;
+    float width,height;
+    uint8_t materialId;
+    Dm1ModernTexture sprite; /* Optional reviewed art; neutral fallback otherwise. */
+} Dm1ModernPrimitive;
+
+typedef struct Dm1ModernScene {
+    uint8_t solid[DM1_MODERN_GRID_SIZE][DM1_MODERN_GRID_SIZE];
+    uint8_t materialId[DM1_MODERN_GRID_SIZE][DM1_MODERN_GRID_SIZE];
+    uint8_t sourceClass[DM1_MODERN_GRID_SIZE][DM1_MODERN_GRID_SIZE];
+    Dm1ModernMaterial materials[DM1_MODERN_MATERIAL_CAPACITY];
+    float srgbToLinear[256];
+    uint8_t proceduralAlbedo[3][DM1_MODERN_PROCEDURAL_TILE_SIZE *
+                                 DM1_MODERN_PROCEDURAL_TILE_SIZE * 4];
+    uint8_t proceduralNormal[3][DM1_MODERN_PROCEDURAL_TILE_SIZE *
+                                 DM1_MODERN_PROCEDURAL_TILE_SIZE * 4];
+    uint8_t proceduralSurfaceRoughness[3][DM1_MODERN_PROCEDURAL_TILE_SIZE *
+                                          DM1_MODERN_PROCEDURAL_TILE_SIZE * 4];
+    uint8_t proceduralRoughness[DM1_MODERN_MATERIAL_CAPACITY][16];
+    uint8_t floorMaterialId;
+    uint8_t ceilingMaterialId;
+    float environmentColor[3];
+    Dm1ModernEnvironment environment;
+    float lightDirection[3];
+    float lightColor[3];
+    float lightIntensity;
+    float pointLightPosition[3];
+    float pointLightColor[3];
+    float pointLightIntensity;
+    float pointLightRadius;
+    Dm1ModernPrimitive primitives[DM1_MODERN_PRIMITIVE_CAPACITY];
+    int primitiveCount;
+} Dm1ModernScene;
+
+typedef struct Dm1ModernFrame {
+    int width;
+    int height;
+    float *hdrRgb;        /* width * height * 3 linear floats */
+    float *depth;         /* width * height, view-space distance */
+    float *normalXyz;     /* width * height * 3 world-space normals */
+    float *velocityXy;    /* width * height * 2 pixel displacement */
+    uint16_t *materialId; /* width * height */
+} Dm1ModernFrame;
+
+typedef struct Dm1ModernPostFx {
+    float bloomStrength;      /* 0..1, local bright-pass diffusion */
+    float bloomThreshold;     /* linear HDR threshold */
+    float motionBlurStrength; /* 0..1, velocity sampling */
+    float contactAoStrength;  /* 0..1, screen-space depth approximation */
+} Dm1ModernPostFx;
+
+typedef struct Dm1ModernTemporalHistory {
+    int width;
+    int height;
+    float *hdrRgb;    /* Caller-owned width * height * 3 floats. */
+    float *depth;     /* Caller-owned width * height floats. */
+    float *normalXyz; /* Caller-owned width * height * 3 floats. */
+    int valid;
+} Dm1ModernTemporalHistory;
+
+void dm1_modern_scene_init(Dm1ModernScene *scene);
+int dm1_modern_scene_set_cell(Dm1ModernScene *scene, int x, int z,
+                              int solid, unsigned materialId);
+int dm1_modern_scene_add_primitive(Dm1ModernScene *scene,
+                                    const Dm1ModernPrimitive *primitive);
+int dm1_modern_scene_render(const Dm1ModernScene *scene,
+                            const Dm1ModernCamera *camera,
+                            const Dm1ModernFrame *frame);
+int dm1_modern_tonemap_rgba8(const Dm1ModernFrame *frame,
+                             uint8_t *rgba8, int strideBytes, float exposure);
+int dm1_modern_postprocess(Dm1ModernFrame *frame, float *scratchHdrRgb,
+                            const Dm1ModernPostFx *settings);
+void dm1_modern_temporal_reset(Dm1ModernTemporalHistory *history);
+int dm1_modern_temporal_resolve(Dm1ModernFrame *frame,
+                                 Dm1ModernTemporalHistory *history,
+                                 float *scratchHdrRgb, float historyWeight);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif

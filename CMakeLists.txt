@@ -111,6 +111,7 @@ if(BUILD_TESTING)
     set_tests_properties(csb_st_swoosh PROPERTIES SKIP_RETURN_CODE 77)
 endif()
 
+
 if(BUILD_TESTING)
     add_test(NAME nexus_host_route_callers
         COMMAND ${Python3_EXECUTABLE}
@@ -8670,6 +8671,7 @@ endif()
 # ── M11 static library ──────────────────────────────────────────────
 set(M11_SOURCES
     src/engine/main_loop_m11.c
+    src/engine/dm1_modern_scene.c
     src/engine/hardware_debug_m11.c
     src/shared/firestaff_nexus_mednafen.c
     src/shared/firestaff_x68k_hdm.c
@@ -80205,3 +80207,6 @@ if(BUILD_TESTING AND THERON_SOURCES)
     set_tests_properties(theron_v1_startup_jp_second_tile PROPERTIES
         LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
 endif()
+
+# Optional DM1 geometric GPU backend; kept outside classic M11 linkage.
+include(cmake/DM1ModernGl.cmake)

@@ -32,6 +32,7 @@
 #include "firestaff_retroachievements.h"
 #include "audio_sdl_m11.h"
 #include "render_sdl_m11.h"
+#include "dm1_modern_scene.h"
 #include "dm1_v2_startup_title_filter_handoff_pc34.h"
 #include "csb_v2_filter_config_pc34.h"
 #include "csb_v2_texture_upscale_pc34.h"
@@ -2076,6 +2077,100 @@ static void m11_composite_nexus_stat_bars(const M11_GameViewState *view,
             engine->champion_panel_stat_bars, &engine->champions, rgba, capacity);
 }
 
+/* Optional geometric viewport preview. The source framebuffer still owns
+ * input, objects, and every HUD pixel; unsupported states use the normal path. */
+static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
+                                        const unsigned char* indexed) {
+    enum { S = 2, W = 224 * S, H = 136 * S, X = 0, Y = 33 * S,
+           OUT_W = M11_FB_WIDTH * S, OUT_H = M11_FB_HEIGHT * S };
+    static float hdr[W * H * 3], depth[W * H], normals[W * H * 3];
+    static float velocity[W * H * 2], scratch[W * H * 3];
+    static uint16_t ids[W * H];
+    static uint8_t viewport[W * H * 4];
+    static uint8_t composed[OUT_W * OUT_H * 4];
+    static Dm1ModernCamera previous;
+    static int previousMap = -1;
+    Dm1ModernScene scene;
+    Dm1ModernCamera camera;
+    Dm1ModernFrame frame = { W, H, hdr, depth, normals, velocity, ids };
+    Dm1ModernPostFx fx = { 0.12f, 1.0f, 0.20f, 0.15f };
+    const struct DungeonDatState_Compat* dungeon;
+    const struct DungeonMapDesc_Compat* map;
+    const struct DungeonMapTiles_Compat* tiles;
+    int mapIndex, x, z, direction;
+    const char* enabled = getenv("FIRESTAFF_DM1_MODERN_3D");
+    if (!enabled || strcmp(enabled, "1") != 0 || !view || !indexed ||
+        strcmp(view->sourceId, "dm1") != 0 ||
+        (view->presentationMode != M12_PRESENTATION_V22_MODERN &&
+         view->presentationMode != M12_PRESENTATION_V21_UPSCALED)) return 0;
+    dungeon = view->world.dungeon;
+    mapIndex = view->world.party.mapIndex;
+    if (!dungeon || !dungeon->loaded || !dungeon->tiles || !dungeon->maps ||
+        mapIndex < 0 || mapIndex >= dungeon->header.mapCount) return 0;
+    map = &dungeon->maps[mapIndex];
+    tiles = &dungeon->tiles[mapIndex];
+    if (!tiles->squareData || map->width < 1 || map->height < 1 ||
+        map->width > DM1_MODERN_GRID_SIZE || map->height > DM1_MODERN_GRID_SIZE) return 0;
+    /* Until doors, pits, fields and things have geometric instances, keep
+     * source presentation whenever one is near enough to affect the view. */
+    for (z = 0; z < map->height; ++z) for (x = 0; x < map->width; ++x) {
+        static const int stepX[4] = { 0, 1, 0, -1 };
+        static const int stepZ[4] = { -1, 0, 1, 0 };
+        int d = view->world.party.direction & 3;
+        int dx = x - view->world.party.mapX;
+        int dz = z - view->world.party.mapY;
+        int forward = dx * stepX[d] + dz * stepZ[d];
+        int side = dx * -stepZ[d] + dz * stepX[d];
+        unsigned char square;
+        unsigned element;
+        if (forward <= 0 || forward > 5 || abs(side) > forward + 1) continue;
+        square = tiles->squareData[x * map->height + z];
+        element = (square & DUNGEON_SQUARE_MASK_TYPE) >> 5;
+        if (element != DUNGEON_ELEMENT_WALL && element != DUNGEON_ELEMENT_CORRIDOR)
+            return 0;
+        if (view->world.things) {
+            unsigned short thing = F0511_DUNGEON_GetSquareFirstThing_Compat(
+                dungeon, view->world.things, mapIndex, x, z);
+            int link;
+            for (link = 0; link < 64 && thing != THING_NONE &&
+                 thing != THING_ENDOFLIST; ++link) {
+                unsigned type = THING_GET_TYPE(thing);
+                if (type != THING_TYPE_SENSOR) return 0;
+                thing = F0512_DUNGEON_GetThingNext_Compat(view->world.things, thing);
+            }
+            if (link == 64) return 0;
+        }
+    }
+    dm1_modern_scene_init(&scene);
+    for (z = 0; z < DM1_MODERN_GRID_SIZE; ++z) for (x = 0; x < DM1_MODERN_GRID_SIZE; ++x) {
+        int solid = 1;
+        if (x < map->width && z < map->height) {
+            unsigned char square = tiles->squareData[x * map->height + z];
+            solid = ((square & DUNGEON_SQUARE_MASK_TYPE) >> 5) == DUNGEON_ELEMENT_WALL;
+        }
+        (void)dm1_modern_scene_set_cell(&scene, x, z, solid, 0);
+    }
+    direction = view->world.party.direction & 3;
+    camera.x = view->world.party.mapX + 0.5f;
+    camera.z = view->world.party.mapY + 0.5f;
+    camera.yawRadians = (direction - 1) * 1.570796327f;
+    camera.fieldOfViewRadians = 1.10f;
+    camera.previousX = previousMap == mapIndex ? previous.x : camera.x;
+    camera.previousZ = previousMap == mapIndex ? previous.z : camera.z;
+    camera.previousYawRadians = previousMap == mapIndex ? previous.yawRadians : camera.yawRadians;
+    if (!dm1_modern_scene_render(&scene, &camera, &frame) ||
+        !dm1_modern_postprocess(&frame, scratch, &fx) ||
+        !dm1_modern_tonemap_rgba8(&frame, viewport, W * 4, 1.0f) ||
+        !M11_Render_ExpandEpxIndexedRGBA(indexed, M11_FB_WIDTH, M11_FB_HEIGHT,
+                                         composed, OUT_W * 4)) return 0;
+    for (z = 0; z < H; ++z)
+        memcpy(composed + ((Y + z) * OUT_W + X) * 4,
+               viewport + z * W * 4, W * 4);
+    previous = camera;
+    previousMap = mapIndex;
+    return M11_Render_PresentRGBA(composed, OUT_W, OUT_H) == M11_RENDER_OK;
+}
+
 static int m11_present_game_frame(const M11_GameViewState* gameView,
                                   const unsigned char** outPresentedFrame) {
     static unsigned char dm2_mac_movie_rgba[M11_FB_WIDTH * M11_FB_HEIGHT * 4];
@@ -2108,6 +2203,10 @@ static int m11_present_game_frame(const M11_GameViewState* gameView,
     m11_sync_source_object_cursor(gameView);
     if (outPresentedFrame) {
         *outPresentedFrame = NULL;
+    }
+    if (m11_present_dm1_modern_scene(gameView, presented_frame)) {
+        if (outPresentedFrame) *outPresentedFrame = presented_frame;
+        return 1;
     }
     /* A source-bound scene already contains the native HUD. Render it from
      * the engine viewport and preserve its full-color 224-line output. */

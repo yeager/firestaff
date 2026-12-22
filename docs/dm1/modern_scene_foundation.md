@@ -1,0 +1,106 @@
+# DM1 modern scene foundation
+
+`dm1_modern_scene` is an optional geometric renderer. It accepts a 32 × 32
+solid-cell map, camera pose, and material IDs matching the builtin
+`m11_v22_material_get()` index order. The caller owns its linear HDR color,
+depth, world-normal, velocity, and material-ID buffers. A deterministic CPU
+reference casts wall, floor, and ceiling geometry into those buffers. The
+classic PC34 bitmap renderer and gameplay state are untouched.
+
+The material contract includes base color, roughness, metallic, and optional
+albedo, normal, and roughness textures. An optional equirectangular linear HDR
+environment provides a directional lookup. The reference shader computes a
+GGX direct-light term, approximate environment diffuse and specular terms,
+distance haze, and an ACES-inspired output transform. Missing textures use
+material constants. The first corridor scene needs no private art assets.
+
+An optional CPU postprocess consumes the produced buffers with explicit
+strengths for a local bright-pass bloom, velocity-sampled blur, and a
+depth/normal-based contact occlusion approximation. A caller-owned scratch
+buffer keeps it allocation-free. These are bounded screen-space effects, not
+physically accurate contact shadows or full temporal reconstruction.
+
+A separate temporal resolve keeps caller-owned HDR, depth, and normal history.
+It reprojects by the current velocity buffer, rejects large depth or normal
+changes, clamps history to the current 3 × 3 color range, and exposes an
+explicit camera-cut reset. This is a temporal accumulation foundation; the
+host must add subpixel projection jitter and stable animated-object velocities
+before it can be called full temporal antialiasing.
+
+This foundation does not yet include tangent-space normal mapping, complete
+door/creature/item geometry, general 3D shadow maps, probe or screen-space reflections,
+or complete temporal antialiasing.
+The velocity buffer supplies camera-motion data for later
+postprocessing; moving objects need their own previous transforms. Dynamic
+resolution and quality settings should precede expensive full-scene effects.
+
+The module is independent of the classic presentation path so emulator pixel
+parity remains an explicit selectable mode. Modern mode integration should
+map dungeon cell types through the existing V2.2 shape/material bridge and
+never change collision, timing, item ownership, or other game state.
+
+The reference geometry now distinguishes solid wall cells, recessed closed
+door panels, lower pit floors, and shallow stair treads. A bounded list of
+camera-facing creature, item, and projectile billboards can be depth-tested
+against that geometry. Each billboard records current and previous position,
+material ID, and optional reviewed sprite art; missing art uses neutral
+material color. These are provisional shapes, not source-authenticated object
+models or animations.
+
+`dm1_modern_scene_bridge` performs that mapping through
+`m11_v22_shape_for_cell()` and `m11_v22_material_get()`. The host supplies the
+live door/fake-wall blocking state; the bridge never decides gameplay
+collision. A texture resolver is opt-in and should accept only reviewed source
+art. Wall, floor, and door materials have deterministic, tileable 16 × 16
+synthetic albedo, normal, and roughness maps owned by the scene. Reviewed
+textures take precedence per slot; other material classes retain a small
+2 × 2 fallback. Scene-owned texture pointers require reinitialization after
+copying a scene struct. The bridge is a separate
+link unit because it depends on the V2.2 shape library; classic M11 users do
+not need that dependency.
+
+## Optional OpenGL prototype
+
+`dm1_modern_gl` is a separate SDL OpenGL 3.3 core backend. It compiles small
+GLSL shaders at runtime, avoiding a mandatory external SPIR-V toolchain. It
+builds exposed wall faces plus floor and ceiling quads from the same scene
+grid, shades base color/roughness/metallic with a GGX direct-light term, and
+draws to real GPU HDR RGBA16F, unsigned material-ID, and 32-bit depth
+attachments, plus floating world-normal and motion-vector attachments.
+Optional readback populates the shared HDR, depth, normal, velocity, and material
+buffers. It does not modify the classic SDL texture renderer.
+
+The OpenGL prototype uploads reviewed albedo/normal/roughness texture slots
+from the shared material contract into small per-material texture arrays.
+Missing maps use neutral defaults. It also uploads an optional linear HDR
+equirectangular environment and samples a reflection direction. Materials
+must be reuploaded explicitly after asset changes; normal frame rendering
+does not upload textures again. A bounded moving point light adds distance
+falloff; the shared depth/normal postprocess supplies approximate contact
+occlusion, and the shared temporal resolver can use GPU readback with camera
+motion. Environment reflections use a bounded 128 × 64 GGX importance-sampled
+prefilter with seven mip levels and a 64 × 64 numerically integrated BRDF LUT.
+Both are computed on material upload; the environment is sampled by roughness
+at render time. This is a finite-sample split-sum approximation, not an exact
+path-traced reflection. The point light uses a 512-direction radial depth map
+built each frame from the same 32 × 32 solid-cell state as camera geometry.
+It shadows full-height walls and blocking doors, including source-class cells
+mapped by the bridge. This 2.5D map assumes the light is within corridor
+height; it does not shadow raised objects, ceilings, billboards, or lights
+above walls. A full cubemap would require six light-facing mesh passes and
+dedicated dynamic occluder geometry. Reflections are not
+physically accurate. The backend does not yet submit creatures, items,
+projectiles, or doors as distinct mesh assets. It requires a current SDL_GL
+3.3 context and remains a renderable foundation rather than a complete AAA
+pipeline.
+
+Local feasibility check: SDL3 3.4.14 created a hidden OpenGL core context on
+Mesa 4.6/GLSL 4.60. The hidden-window test rendered a 96 × 64 corridor into
+all three offscreen attachments and read back finite HDR/depth and both wall
+and floor material IDs. Follow-up smoke tests change reviewed map slots,
+the HDR environment, and a point light and verify offscreen pixels change;
+they also read nonzero world normals/camera velocity and pass the frame through
+the depth-aware temporal resolver. A local 50-frame 320 × 200 render and
+readback benchmark of all five attachments took 0.06 seconds with optimized
+code on this host. This excludes the full application and is not a gameplay
+frame rate.

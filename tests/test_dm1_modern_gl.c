@@ -1,0 +1,139 @@
+#include "dm1_modern_gl.h"
+
+#include <SDL3/SDL.h>
+#include <assert.h>
+#include <math.h>
+#include <stdlib.h>
+
+int main(void){
+ enum { W=96,H=64,N=W*H };
+ SDL_Window *window;
+ SDL_GLContext context;
+ Dm1ModernGl backend={0};
+ Dm1ModernScene scene;
+ Dm1ModernCamera camera={0};
+ Dm1ModernFrame frame={0};
+ Dm1ModernTemporalHistory history={0};
+ float *scratch;
+ int i,sawFloor=0,sawWall=0,sawVelocity=0,sawNormal=0;
+ float before,withAlbedo;
+ float beforePoint;
+ static const uint8_t albedo[4]={70,40,30,255};
+ static const uint8_t normal[4]={130,127,255,255};
+ static const uint8_t roughness[4]={80,80,80,255};
+ static const float environment[3]={4.0f,0.2f,0.2f};
+ static float patternedEnvironment[16*8*3];
+ static const uint8_t smooth[4]={8,8,8,255},matte[4]={250,250,250,255};
+ if(!SDL_Init(SDL_INIT_VIDEO)){
+  SDL_Quit();
+  SDL_SetHint(SDL_HINT_VIDEO_DRIVER,"offscreen");
+  if(!SDL_Init(SDL_INIT_VIDEO))return 77;
+ }
+ if(!SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION,3)||
+    !SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION,3)||
+    !SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK,SDL_GL_CONTEXT_PROFILE_CORE))return 77;
+ window=SDL_CreateWindow("DM1 modern GPU smoke",W,H,SDL_WINDOW_OPENGL|SDL_WINDOW_HIDDEN);
+ if(!window)return 77;
+ context=SDL_GL_CreateContext(window);
+ if(!context)return 77;
+ dm1_modern_scene_init(&scene);
+ for(i=3;i<8;i++)assert(dm1_modern_scene_set_cell(&scene,8,i,1,0));
+ camera.x=5.5f;camera.z=5.5f;camera.previousX=5.4f;
+ camera.previousZ=5.5f;camera.fieldOfViewRadians=1.1f;
+ frame.width=W;frame.height=H;
+ frame.hdrRgb=calloc(N*3,sizeof(float));frame.depth=calloc(N,sizeof(float));
+ frame.normalXyz=calloc(N*3,sizeof(float));frame.velocityXy=calloc(N*2,sizeof(float));
+ frame.materialId=calloc(N,sizeof(unsigned short));
+ assert(frame.hdrRgb&&frame.depth&&frame.normalXyz&&frame.velocityXy&&frame.materialId);
+ assert(dm1_modern_gl_create(&backend,W,H));
+ assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
+ for(i=0;i<N;i++){
+  assert(isfinite(frame.hdrRgb[i*3])&&isfinite(frame.depth[i]));
+  sawWall|=frame.materialId[i]==0&&frame.depth[i]<30.0f;
+  sawFloor|=frame.materialId[i]==1&&frame.depth[i]<30.0f;
+  sawVelocity|=fabsf(frame.velocityXy[i*2])>0.01f&&frame.depth[i]<30.0f;
+  sawNormal|=fabsf(frame.normalXyz[i*3])+fabsf(frame.normalXyz[i*3+1])+
+             fabsf(frame.normalXyz[i*3+2])>0.5f;
+ }
+ assert(sawWall&&sawFloor&&sawVelocity&&sawNormal);
+ history.width=W;history.height=H;
+ history.hdrRgb=calloc(N*3,sizeof(float));history.depth=calloc(N,sizeof(float));
+ history.normalXyz=calloc(N*3,sizeof(float));scratch=calloc(N*3,sizeof(float));
+ assert(history.hdrRgb&&history.depth&&history.normalXyz&&scratch);
+ assert(dm1_modern_temporal_resolve(&frame,&history,scratch,0.8f));
+ camera.previousX=camera.x;camera.x+=0.02f;
+ assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
+ assert(dm1_modern_temporal_resolve(&frame,&history,scratch,0.8f));
+ assert(history.valid);
+ assert(frame.materialId[(H/2)*W+W/2]==0);
+ before=frame.hdrRgb[((H/2)*W+W/2)*3];
+ scene.materials[0].albedo=(Dm1ModernTexture){albedo,1,1,4};
+ scene.materials[0].normal=(Dm1ModernTexture){normal,1,1,4};
+ scene.materials[0].roughnessMap=(Dm1ModernTexture){roughness,1,1,4};
+ assert(dm1_modern_gl_upload_materials(&backend,&scene));
+ assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
+ withAlbedo=frame.hdrRgb[((H/2)*W+W/2)*3];
+ assert(fabsf(withAlbedo-before)>0.001f);
+ scene.environment=(Dm1ModernEnvironment){environment,1,1,3};
+ assert(dm1_modern_gl_upload_materials(&backend,&scene));
+ assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
+ assert(fabsf(frame.hdrRgb[((H/2)*W+W/2)*3]-withAlbedo)>0.001f);
+ {
+  float smoothSum=0.0f,matteSum=0.0f;
+  for(i=0;i<16*8;i++)patternedEnvironment[i*3]=i%16<8?8.0f:0.1f;
+  scene.environment=(Dm1ModernEnvironment){patternedEnvironment,16,8,16*3};
+  scene.materials[0].metallic=1.0f;
+  scene.materials[0].roughnessMap=(Dm1ModernTexture){smooth,1,1,4};
+  assert(dm1_modern_gl_upload_materials(&backend,&scene));
+  assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
+  for(i=0;i<N;i++)if(frame.materialId[i]==0)smoothSum+=frame.hdrRgb[i*3];
+  scene.materials[0].roughnessMap=(Dm1ModernTexture){matte,1,1,4};
+  assert(dm1_modern_gl_upload_materials(&backend,&scene));
+  assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
+  for(i=0;i<N;i++)if(frame.materialId[i]==0)matteSum+=frame.hdrRgb[i*3];
+  assert(fabsf(smoothSum-matteSum)>0.1f);
+  scene.materials[0].metallic=0.0f;
+ }
+ beforePoint=frame.hdrRgb[((H/2)*W+W/2)*3];
+ scene.pointLightPosition[0]=7.0f;
+ scene.pointLightPosition[1]=0.0f;
+ scene.pointLightPosition[2]=5.5f;
+ scene.pointLightColor[0]=1.0f;
+ scene.pointLightRadius=4.0f;
+ scene.pointLightIntensity=20.0f;
+ assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
+ assert(frame.hdrRgb[((H/2)*W+W/2)*3]>beforePoint);
+ {
+  float shadowed[N],shadowDepth[N],litGain=0.0f;
+  unsigned short shadowMaterial[N];
+  scene.pointLightPosition[0]=8.5f;
+  scene.pointLightPosition[2]=5.5f;
+  scene.pointLightIntensity=35.0f;
+  scene.pointLightRadius=7.0f;
+  assert(dm1_modern_scene_set_cell(&scene,8,5,0,0));
+  assert(dm1_modern_scene_set_cell(&scene,7,5,1,0));
+  assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
+  for(i=0;i<N;i++){
+   shadowed[i]=frame.hdrRgb[i*3];
+   shadowDepth[i]=frame.depth[i];
+   shadowMaterial[i]=frame.materialId[i];
+  }
+  assert(dm1_modern_scene_set_cell(&scene,7,5,0,0));
+  assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
+  for(i=0;i<N;i++)if(frame.materialId[i]==1&&shadowMaterial[i]==1&&
+                        fabsf(frame.depth[i]-shadowDepth[i])<0.001f)
+   litGain+=fmaxf(0.0f,frame.hdrRgb[i*3]-shadowed[i]);
+  assert(litGain>1.0f);
+ }
+ {
+  Dm1ModernPostFx post={0};
+  post.contactAoStrength=0.5f;
+  assert(dm1_modern_postprocess(&frame,scratch,&post));
+ }
+ dm1_modern_gl_destroy(&backend);
+ free(history.hdrRgb);free(history.depth);free(history.normalXyz);free(scratch);
+ free(frame.hdrRgb);free(frame.depth);free(frame.normalXyz);
+ free(frame.velocityXy);free(frame.materialId);
+ SDL_GL_DestroyContext(context);SDL_DestroyWindow(window);SDL_Quit();
+ return 0;
+}
