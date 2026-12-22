@@ -5,7 +5,7 @@
 - Present the Atari CSB Reincarnate C027 name form with its original art and source text; name and title entry, Backspace and OK frames match Hatari outside the synthetic pointer positions. Return in the title field now leaves the form open, as in the Atari source.
 - Match the first Atari CSB Champion Mirror Resurrect result, blocked forward command, right turn and five corridor steps to Hatari at all 64,000 RGB pixels, including native status hand slots and the post-admission pointer.
 - Bounce a DM2 Fireball from a Spell Reflector cloud, keeping its record and next movement step in sync with the DOS source path.
-- Match the first Atari CSB Champion Mirror candidate frame to Hatari at all 64,000 RGB pixels, including C040/C201 art, inventory frames and status box, disabled controls and pointer.
+- Match the first Atari CSB Champion Mirror candidate and Cancel result frames to Hatari at all 64,000 RGB pixels, including C040/C201 art, inventory frames and status box, disabled controls and pointer.
 - Correct DM2 cloud, ornate, wall, hero, shooter, merchant and consumption sound request arguments to follow the DOS source call order. Audible playback remains under verification.
 - Resolve DM2 GEN1/GEN2 sound entries using the DOS source's field and index argument order, including the retail food and water fallback.
 - Preserve DOS DM2 Spell Reflector clouds through their source timer and remove them at expiry; protect unrelated cloud timers from restored creature timer index collisions.

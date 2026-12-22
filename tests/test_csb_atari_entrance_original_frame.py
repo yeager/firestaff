@@ -35,6 +35,7 @@ EXPECTED_RESURRECT_SHA256 = "e4d7a453bcf8c8ba2861cb3ba79199e1f2a4ca7322c07be50bf
 EXPECTED_RESURRECT_RIGHT_TURN_SHA256 = "811a6ef62a63e13eaf6e1c39577caa8ce607e2f483099d351ac65ae9f7198b55"
 EXPECTED_RESURRECT_CORRIDOR_SHA256 = "7e98349a570230773ad2faf9db82a4977a8774ac7f03698c4540dff8723926b9"
 EXPECTED_RESURRECT_CORRIDOR_STEP_5_SHA256 = "5988e0716f6945e2a53ed86a4230c82d2a2d0f401237de0c9aaf6660b509a593"
+EXPECTED_CANDIDATE_CANCEL_SHA256 = "2d18c161bb6b3d4f831ab078173b8516762153acd1b8d58283b671f9de20742c"
 EXPECTED_REINCARNATE_RENAME_FULL_SHA256 = "0415a4956cc01ffb305665a142c88f83c2ea3bb6b6142151ecf7ab07008adee4"
 EXPECTED_RENAME_A_FULL_SHA256 = "7683c5983328e901cddab588dac0b713a7b1de4007e6b096506773faccdeed23"
 EXPECTED_RENAME_SEVEN_A_FULL_SHA256 = "539163e53abcd0c4aa0b197926b493f11aec993afaefc7920a1a7b4c678f6b14"
@@ -234,6 +235,17 @@ def main() -> int:
     if digest != EXPECTED_CANDIDATE_FULL_SHA256:
         raise AssertionError(
             f"Atari candidate full RGB hash {digest} != Hatari {EXPECTED_CANDIDATE_FULL_SHA256}")
+    # REVIVE.C F0282:745-766 routes C162 Cancel, removes the temporary
+    # champion and restores the dungeon. Align the hand pointer with the
+    # stable original Hatari result before comparing the complete frame.
+    canceled = capture_rgb(executable, media, scratch, 0,
+                           front_mirror + ",click:336:240,wait20,click:480:450,wait20,move:453:456,wait20",
+                           "inactive")
+    digest = hashlib.sha256(canceled).hexdigest()
+    if digest != EXPECTED_CANDIDATE_CANCEL_SHA256:
+        raise AssertionError(
+            f"Atari candidate Cancel full RGB hash {digest} != Hatari "
+            f"{EXPECTED_CANDIDATE_CANCEL_SHA256}")
     # COMMAND.C C160 accepts the left panel choice. The original Hatari
     # capture waits for mouse-button release before the next click.
     resurrect_script = front_mirror + ",click:336:240,wait20,click:360:345,wait20"

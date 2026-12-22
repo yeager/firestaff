@@ -6710,3 +6710,10 @@ unchanged. Their raw RGB SHA-256 values were
 `11bda0c89f67d7e04ea35e5c075132a2922753f09f41799e191a561f1fc03509`
 and `11bda0c89f67d7e04ea35e5c075132a2922753f09f41799e191a561f1fc03509`.
 The original-media regression checks those three boundary frames.
+ReDMCSB `REVIVE.C` F0282:745-766 routes C162 Cancel to close the
+temporary candidate panel and remove the candidate champion. A stable
+Hatari Cancel capture and the native original-STX frame match at all
+64,000 RGB pixels after aligning the pointer hotspot. Their raw RGB
+SHA-256 is `2d18c161bb6b3d4f831ab078173b8516762153acd1b8d58283b671f9de20742c`.
+The original-media regression checks the complete result frame. Later
+movement and a repeated mirror click after Cancel remain open.
