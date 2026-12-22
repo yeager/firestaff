@@ -105,7 +105,7 @@ int main(int argc, char **argv)
     CSB_V22_MummyMesh *mummy_mesh = NULL;
     CSB_V22_ActorPacket *actor_packet = NULL;
     CSB_V22_ActorPacket *group_packets = NULL;
-    CSB_V22_GLActorDraw group_draws[3];
+    CSB_V22_GLActorDraw group_draws[CSB_V22_GL_MAX_ACTORS];
     CSB_V22_SceneSnapshot active_snapshot;
     CSB_V22_SceneThings active_things, active_resolved;
     SDL_Window *window = NULL;
@@ -116,7 +116,8 @@ int main(int argc, char **argv)
     uint8_t initial_palette[16][3];
     uint8_t changed_palette[16][3];
     uint8_t mummy_rgba[CSB_V22_F31_MUMMY_FRONT_RGBA_BYTES];
-    uint8_t active_rgba[CSB_V22_F31_MUMMY_MAX_RGBA_BYTES];
+    uint8_t active_rgba[CSB_V22_GL_MAX_ACTORS]
+                       [CSB_V22_F31_MUMMY_MAX_RGBA_BYTES];
     float environment[CSB_V22_ENV_FLOATS];
     float recolored_environment[CSB_V22_ENV_FLOATS];
     float view_projection[16] = {0};
@@ -130,9 +131,8 @@ int main(int argc, char **argv)
     float factor, near_plane = 0.05f, far_plane = 10.0f;
     int quads, entrance_quads;
     int viewport_quads = -1;
-    int active_width = 0, active_height = 0;
     int active_quads = 0;
-    int active_index = -1;
+    int active_actor_count = 0;
     int runtime_initialized = 0;
     int bench = argc == 5 && strcmp(argv[4], "--bench") == 0;
     int ok = 0;
@@ -152,7 +152,8 @@ int main(int argc, char **argv)
     saved = (uint8_t *)malloc(pixels);
     mummy_mesh = (CSB_V22_MummyMesh *)malloc(sizeof(*mummy_mesh));
     actor_packet = (CSB_V22_ActorPacket *)malloc(sizeof(*actor_packet));
-    group_packets = (CSB_V22_ActorPacket *)calloc(3, sizeof(*group_packets));
+    group_packets = (CSB_V22_ActorPacket *)calloc(
+        CSB_V22_GL_MAX_ACTORS, sizeof(*group_packets));
     if (!graphics || !executable || !runtime || !profile || !first || !second ||
         !saved || !mummy_mesh || !actor_packet || !group_packets ||
         csb_v1_dungeon_load_from_file(&dungeon, argv[1]) != 0 ||
@@ -417,7 +418,8 @@ int main(int argc, char **argv)
             second, pixels, WIDTH * 4) ||
         memcmp(saved, second, pixels) != 0 ||
         csb_v22_gl_renderer_draw_with_actors(
-            &renderer, &packet, group_draws, 5, view_projection,
+            &renderer, &packet, group_draws, CSB_V22_GL_MAX_ACTORS + 1,
+            view_projection,
             second, pixels, WIDTH * 4) ||
         memcmp(saved, second, pixels) != 0) goto cleanup;
     runtime->current_level = 1;
@@ -436,68 +438,67 @@ int main(int argc, char **argv)
         !csb_v22_gl_renderer_draw(
             &renderer, &packet, view_projection, first, pixels,
             WIDTH * 4)) goto cleanup;
-    for (i = 0; i < (size_t)active_resolved.count; ++i)
-        if (active_resolved.items[i].handle == 0x1003u) active_index = (int)i;
-    if (active_index < 0) goto cleanup;
-    {
-        CSB_V22_F31_MummyAspect aspect;
-        int mirror, member, x, y;
-        if (!csb_v22_mummy_aspect_for_group_pc34(
-                &active_resolved.items[active_index], runtime->party_dir, 0,
-                &aspect, &mirror) ||
-            !csb_v22_fmtowns_mummy_aspect_build(
-                graphics, graphics_size, palette, aspect, active_rgba,
-                sizeof(active_rgba), &active_width, &active_height))
-            goto cleanup;
-        if (mirror)
-            for (y = 0; y < active_height; ++y)
-                for (x = 0; x < active_width / 2; ++x) {
-                    int c;
-                    for (c = 0; c < 4; ++c) {
-                        size_t left = ((size_t)y * active_width + x) * 4u + c;
-                        size_t right = ((size_t)y * active_width +
-                                        active_width - 1 - x) * 4u + c;
-                        uint8_t hold = active_rgba[left];
-                        active_rgba[left] = active_rgba[right];
-                        active_rgba[right] = hold;
-                    }
-                }
-        if (!csb_v22_mummy_mesh_build(
-                active_rgba, (size_t)active_width * active_height * 4u,
-                active_width, active_height, mummy_mesh)) goto cleanup;
-        for (member = 0; member < 3; ++member) {
-            CSB_V22_F31_MummyAspect member_aspect;
-            int member_mirror;
+    for (i = 0; i < (size_t)active_resolved.count; ++i) {
+        const CSB_V22_SceneThing *group = &active_resolved.items[i];
+        int member;
+        if (group->type != 4 || group->creature_type != 10 ||
+            !group->active_group_resolved) goto cleanup;
+        for (member = 0; member < group->creature_count; ++member) {
+            CSB_V22_F31_MummyAspect aspect;
+            int mirror, width, height, x, y;
             float actor_x, actor_z;
+            uint8_t *rgba;
+            if (active_actor_count >= CSB_V22_GL_MAX_ACTORS) goto cleanup;
+            rgba = active_rgba[active_actor_count];
             if (!csb_v22_mummy_aspect_for_group_pc34(
-                    &active_resolved.items[active_index],
-                    runtime->party_dir, member, &member_aspect,
-                    &member_mirror) || member_aspect != aspect ||
-                member_mirror != mirror ||
+                    group, runtime->party_dir, member, &aspect, &mirror) ||
+                !csb_v22_fmtowns_mummy_aspect_build(
+                    graphics, graphics_size, palette, aspect, rgba,
+                    sizeof(active_rgba[0]), &width, &height)) goto cleanup;
+            if (mirror)
+                for (y = 0; y < height; ++y)
+                    for (x = 0; x < width / 2; ++x) {
+                        int component;
+                        for (component = 0; component < 4; ++component) {
+                            size_t left = ((size_t)y * width + x) * 4u +
+                                          component;
+                            size_t right = ((size_t)y * width +
+                                            width - 1 - x) * 4u + component;
+                            uint8_t hold = rgba[left];
+                            rgba[left] = rgba[right];
+                            rgba[right] = hold;
+                        }
+                    }
+            if (!csb_v22_mummy_mesh_build(
+                    rgba, (size_t)width * height * 4u, width, height,
+                    mummy_mesh) ||
                 !csb_v22_scene_creature_position_pc34(
-                    &active_resolved.items[active_index], runtime->party_dir,
-                    member,
-                    &actor_x, &actor_z) ||
+                    group, runtime->party_dir, member, &actor_x, &actor_z) ||
                 !csb_v22_actor_packet_from_mummy(
                     mummy_mesh, actor_x, actor_z,
-                    &group_packets[member])) goto cleanup;
-            group_draws[member].packet = &group_packets[member];
-            group_draws[member].rgba = active_rgba;
-            group_draws[member].rgba_size =
-                (size_t)active_width * active_height * 4u;
-            group_draws[member].width = active_width;
-            group_draws[member].height = active_height;
+                    &group_packets[active_actor_count])) goto cleanup;
+            group_draws[active_actor_count].packet =
+                &group_packets[active_actor_count];
+            group_draws[active_actor_count].rgba = rgba;
+            group_draws[active_actor_count].rgba_size =
+                (size_t)width * height * 4u;
+            group_draws[active_actor_count].width = width;
+            group_draws[active_actor_count].height = height;
+            ++active_actor_count;
         }
     }
+    if (active_actor_count != 5) goto cleanup;
     if (!csb_v22_gl_renderer_draw_with_actors(
-            &renderer, &packet, group_draws, 3, view_projection,
+            &renderer, &packet, group_draws, active_actor_count,
+            view_projection,
             second, pixels, WIDTH * 4) ||
         !write_capture(argc == 8 ? argv[7] : NULL, second)) goto cleanup;
     for (i = 0; i < pixels; i += 4)
         active_changed += memcmp(first + i, second + i, 3u) != 0;
     if (active_changed < 100u) goto cleanup;
-    printf("CSB V2.2 reusable GL: door=%d entrance=%d active=%d changed=%zu transitions=%zu palette_changed=%zu atmosphere_changed=%zu exposure_changed=%zu actor_changed=%zu group_changed=%zu active_changed=%zu viewport=door/entrance/palette/invalid/mummy-gate restored=yes\n",
-           quads, entrance_quads, active_quads, changed, transitions, palette_changed,
+    printf("CSB V2.2 reusable GL: door=%d entrance=%d active=%d actors=%d changed=%zu transitions=%zu palette_changed=%zu atmosphere_changed=%zu exposure_changed=%zu actor_changed=%zu group_changed=%zu active_changed=%zu viewport=door/entrance/palette/invalid/mummy-gate restored=yes\n",
+           quads, entrance_quads, active_quads, active_actor_count,
+           changed, transitions, palette_changed,
            atmosphere_changed, exposure_changed, actor_changed,
            group_changed, active_changed);
     ok = 1;

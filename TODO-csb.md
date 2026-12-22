@@ -3621,9 +3621,10 @@ projectile/explosion classes before enabling V2.2 gameplay.
 The viewport currently rejects any scene with unresolved Thing candidates.
 Remove this gate only as each source actor class receives verified geometry,
 material and interaction coverage.
-Map-1 F0195 activation now feeds three source-cell positions and the
-edition-specific side image into a GPU diagnostic in both F31 editions.
+Map-1 F0195 activation now feeds five source-cell positions from two groups
+and their edition-specific aspects into a GPU diagnostic in both F31 editions.
 Cache the aspect textures and measure moving-scene performance. Verify
 movement and attacks after runtime ticks, then resolve F0115 occlusion and
 other Things before enabling V2.2 gameplay. The isolated viewport still
-gates Thing scenes; the diagnostic draws one of two candidate groups.
+gates Thing scenes, and the GPU diagnostic does not establish source draw
+ordering or actor visibility through doors and walls.

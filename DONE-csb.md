@@ -7865,30 +7865,33 @@ original scene; it does not prove movement, animation or GPU occlusion.
 
 ## V2.2 three-actor GPU pass
 
-The isolated V2.2 GL renderer now accepts up to four source actor packets in
+The isolated V2.2 GL renderer now accepts up to eight source actor packets in
 one shared depth, HDR lighting and display pass. English and Japanese F31
 original-media GPU probes render three mummy volumes at diagnostic positions;
 the result differs from the one-actor frame at 48,488 of 256,000 pixels in
 both editions. The pre-existing one-actor, door, entrance, palette,
 atmosphere and exposure checks remain unchanged. A short texture for the
-third actor or an actor count above four is rejected before output changes.
+third actor or an actor count above the configured limit is rejected before
+output changes.
 This verifies multiple GPU draw calls and bounded input, not actual map-1
 placement, F0115 ordering or frame-time performance.
 
 ## V2.2 active mummy GPU diagnostic and map-edge Thing collection
 
 The F31 GPU probe now activates map 1 through CSB runtime F0195, resolves
-the original mummy group and builds three source-cell-positioned actor
-packets with its chosen side image. At a west-facing map-1 view from (2,10),
-the scene contains 68 mesh quads and the three actors change 28,000 of
-256,000 pixels versus the actor-free scene in both English and Japanese
-editions. The English GPU capture was visually inspected: mummy volumes
-appear in front of the corridor wall. This is diagnostic rendering and does
-not establish F0115 draw ordering or all groups in view. The isolated
-viewport's Thing gate remains active.
+both original mummy groups in the west-facing view from (2,10), and builds
+five source-cell-positioned actor packets with individually selected and
+mirrored aspect images. The scene contains 68 mesh quads, and the five
+actors change 46,818 of 256,000 pixels versus the actor-free scene in both
+English and Japanese editions. The English GPU capture was visually
+inspected: mummy volumes from both groups appear in the corridor. This is
+diagnostic rendering and does not establish F0115 draw ordering, movement
+or coverage of other Thing types. The isolated viewport's Thing gate remains
+active.
 
 The same pose exposed a source parity bug: one of the 19 sampled squares is
 outside the map. The Thing collector now treats negative coordinates as an
 empty F0162 list, matching ReDMCSB `DUNGEON.C` F0162 and the existing CSB
 loader. Focused original-media tests confirm the near-edge view retains two
-real map-1 Thing candidates in both F31 editions.
+real map-1 Thing candidates in both F31 editions: group `0x1003` has three
+mummies and group `0x1006` has two.

@@ -145,8 +145,12 @@ static int check_edition(const char *path)
      * squares as empty while retaining the two real map-1 candidates. */
     if (!csb_v22_scene_snapshot_build(square, &dungeon, 1, 2, 10, 3,
                                        &snapshot) ||
-        !csb_v22_scene_things_collect_pc34(&dungeon, &snapshot, &things) ||
-        things.count != 2 || things.items[0].handle != 0x1003u)
+        !csb_v22_scene_things_collect_pc34(&dungeon, &snapshot, &things))
+        goto cleanup;
+    if (things.count != 2 || things.items[0].handle != 0x1003u ||
+        things.items[1].handle != 0x1006u ||
+        things.items[1].creature_type != 10 ||
+        things.items[1].creature_count != 2)
         goto cleanup;
     ok = 1;
 cleanup:

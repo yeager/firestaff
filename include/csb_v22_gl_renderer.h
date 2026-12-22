@@ -19,7 +19,7 @@ typedef struct CSB_V22_GLActorDraw {
     int width, height;
 } CSB_V22_GLActorDraw;
 
-#define CSB_V22_GL_MAX_ACTORS 4
+#define CSB_V22_GL_MAX_ACTORS 8
 
 /* Requires a current OpenGL 3.3 core context. Owns only GPU resources and a
  * bounded readback buffer; the caller owns source media and game state. */
@@ -63,7 +63,7 @@ int csb_v22_gl_renderer_draw_with_actor(
     const float view_projection[16], uint8_t *output_rgba,
     size_t output_size, int output_stride);
 
-/* Draw up to four live group members in one shared depth/HDR pass. The caller
+/* Draw up to eight live group members in one shared depth/HDR pass. The caller
  * owns the original aspect images and source-positioned packets. */
 int csb_v22_gl_renderer_draw_with_actors(
     CSB_V22_GLRenderer *renderer, const CSB_V22_DrawPacket *packet,
