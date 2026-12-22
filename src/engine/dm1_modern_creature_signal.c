@@ -5,6 +5,12 @@
 #include "dm1_v1_creature_render_pc34_compat.h"
 #include "memory_tick_orchestrator_pc34_compat.h"
 
+/* ReDMCSB DEFS.H:572-586 defines ACTIVE_GROUP GroupThingIndex and Aspect[4];
+ * DEFS.H:603-606 names FLIP_BITMAP and IS_ATTACKING. GROUP.C:187-308
+ * F0179_GROUP_GetCreatureAspectUpdateTime publishes those bits and schedules
+ * its next source event; GROUP.C:374-390 F0182_GROUP_StopAttacking clears
+ * the attack bit. This query observes the already-published Aspect only. */
+
 int dm1_modern_creature_signal_read(const struct GameWorld_Compat *world,
                                     int groupIndex,int creatureSlot,
                                     Dm1ModernCreatureSignal *output){

@@ -45,6 +45,32 @@ an observation API only: the host has not yet mapped a primitive to a
 validated aspect query, and the Aspect byte does not give a continuous
 scorpion clip phase. Invalid or inactive owners return no signal.
 
+## PC34 scorpion timing evidence and remaining trace
+
+ReDMCSB `DUNGEON.C:673` (PC3.4 media branch) gives Giant Scorpion
+`AnimationTicks=0x0254` and
+`GraphicInfo=0x623D`. The three AnimationTicks nibbles are next behavior 4,
+idle aspect 5, and attack aspect 2. `GROUP.C:187-308`
+`F0179_GROUP_GetCreatureAspectUpdateTime` preserves the old attack/flip bits,
+randomizes offset and flip under GraphicInfo, writes the new Aspect, and
+returns `GameTime + (5 or 2) + RANDOM(2)` for idle or attack. Thus source
+aspect updates are separated by 5–6 or 2–3 game ticks; this is a scheduling
+rule, not an authored 3D gait or sting phase. `GROUP.C:374-390`
+`F0182_GROUP_StopAttacking` clears all four attack latches and deletes matching
+group events. `GROUP.C:1837 onward` `F0209_GROUP_ProcessEvents29to41` decides
+when those events are processed and can stop attack on movement or reaction.
+
+The repository's original-media Creature Cavern route exercises live groups
+but does not record a Giant Scorpion's per-slot Aspect, C32–C36 deadline,
+attack transition, and presented sprite across consecutive game ticks. No
+verified original-media scorpion aspect trace was available in this audit.
+The current read-only signal returns the published bit and `gameTick`, but
+not the time that bit first changed or the owning next-aspect event. A
+`0x80` attack latch can therefore select an *attack state* for diagnostics,
+yet cannot determine the 3D clip's phase or attack contact timing. Animation
+remains disabled until a source-owned encounter trace validates those
+transitions and the host binds its per-slot owner/deadline.
+
 ## Next bounded slice
 
 1. Extend the source primitive contract with an explicit valid source type,
