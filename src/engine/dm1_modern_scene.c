@@ -517,8 +517,6 @@ int dm1_modern_postprocess(Dm1ModernFrame *frame,float *scratch,
   size_t i=(size_t)y*frame->width+x;
   float occlusion=0.0f,bloom[3]={0.0f,0.0f,0.0f};
   float blur[3]={0.0f,0.0f,0.0f};
-  float vx=limit(frame->velocityXy[i*2]*blurStrength,-8.0f,8.0f);
-  float vy=limit(frame->velocityXy[i*2+1]*blurStrength,-8.0f,8.0f);
   for(k=0;k<4;k++){
    int nx=x+offsetX[k],ny=y+offsetY[k];
    size_t ni;
@@ -537,15 +535,19 @@ int dm1_modern_postprocess(Dm1ModernFrame *frame,float *scratch,
     occlusion+=limit(depthGap*1.5f,0.0f,1.0f)*
         (0.25f+0.75f*limit(normalAgreement,0.0f,1.0f))*0.25f;
   }
-  for(k=-1;k<=1;k++){
-   int nx=(int)floorf(x+vx*k+0.5f),ny=(int)floorf(y+vy*k+0.5f);
-   size_t ni;
-   if(nx<0)nx=0;
-   if(ny<0)ny=0;
-   if(nx>=frame->width)nx=frame->width-1;
-   if(ny>=frame->height)ny=frame->height-1;
-   ni=(size_t)ny*frame->width+nx;
-   for(c=0;c<3;c++)blur[c]+=frame->hdrRgb[ni*3+c]/3.0f;
+  if(blurStrength>0.0f){
+   float vx=limit(frame->velocityXy[i*2]*blurStrength,-8.0f,8.0f);
+   float vy=limit(frame->velocityXy[i*2+1]*blurStrength,-8.0f,8.0f);
+   for(k=-1;k<=1;k++){
+    int nx=(int)floorf(x+vx*k+0.5f),ny=(int)floorf(y+vy*k+0.5f);
+    size_t ni;
+    if(nx<0)nx=0;
+    if(ny<0)ny=0;
+    if(nx>=frame->width)nx=frame->width-1;
+    if(ny>=frame->height)ny=frame->height-1;
+    ni=(size_t)ny*frame->width+nx;
+    for(c=0;c<3;c++)blur[c]+=frame->hdrRgb[ni*3+c]/3.0f;
+   }
   }
   for(c=0;c<3;c++)
    scratch[i*3+c]=fmaxf(0.0f,(blurStrength>0.0f?blur[c]:frame->hdrRgb[i*3+c])*
