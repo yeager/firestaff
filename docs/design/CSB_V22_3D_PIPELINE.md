@@ -30,6 +30,12 @@ the party direction into dungeon map coordinates. A focused loose-DAT test
 loads each local original FM Towns English/Japanese dungeon and resolves all
 19 view squares at its initial party pose. It does not infer a wall mesh,
 door animation or drawable texture from those square bytes.
+`csb_v22_scene_snapshot_build` now reads the 19 mapped cells through a
+caller-owned source F0151 adapter. It records source square type and door
+state without advancing simulation or modifying the map. A missing source
+square rejects the whole snapshot. The original FM Towns English/Japanese
+tests also locate a closed D1C door at map 0 (7,15), state 4. Object chains,
+door orientation and moving state must be joined before mesh generation.
 
 ## Required render path
 

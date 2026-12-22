@@ -2,6 +2,7 @@
  * dungeon_decompressor_ftl.c; no archive extractor is needed for a loose DAT. */
 #include "csb_v1_dungeon_loader_pc34_compat.h"
 #include "csb_v22_scene_cell.h"
+#include "csb_v22_scene_snapshot.h"
 
 #include <stdint.h>
 #include <stddef.h>
@@ -18,11 +19,21 @@ int asset_read_virtual_path_alloc(const char *path, uint8_t **bytes,
     return 0;
 }
 
+static int read_source_square(void *context, int level, int x, int y)
+{
+    return csb_v1_dungeon_f0151_get_square_pc34(
+        (const CSB_V1_DungeonData *)context, level, x, y);
+}
+
 int main(void)
 {
     const char *path = getenv("FIRESTAFF_CSB_DUNGEON_DAT");
     CSB_V1_DungeonData dungeon;
+    CSB_V22_SceneSnapshot snapshot;
     int level, px, py, direction, x, y, square, count = 0;
+    int wall_count = 0;
+    int door_count = 0;
+    int found_door = 0;
     if (!path || !*path) {
         puts("SKIP: FIRESTAFF_CSB_DUNGEON_DAT is not configured");
         return 77;
@@ -37,7 +48,33 @@ int main(void)
         csb_v1_dungeon_free(&dungeon);
         return 1;
     }
+    if (!csb_v22_scene_snapshot_build(read_source_square, &dungeon, level,
+                                       px, py, direction, &snapshot)) {
+        fputs("FAIL: cannot build original source scene snapshot\n", stderr);
+        csb_v1_dungeon_free(&dungeon);
+        return 1;
+    }
     for (square = 0; square < 19; ++square) {
+        CSB_V22_SceneCell cell;
+        int facing;
+        if (!csb_v22_scene_cell_from_pc34_view_square(square, &cell)) {
+            fputs("FAIL: source view square lookup failed\n", stderr);
+            csb_v1_dungeon_free(&dungeon);
+            return 1;
+        }
+        for (facing = 0; facing < 4; ++facing) {
+            int mapped_x, mapped_y, source_x, source_y;
+            if (!csb_v22_scene_cell_map_position(square, px, py, facing,
+                                                   &mapped_x, &mapped_y) ||
+                csb_v1_dungeon_f0150_get_relative_location_pc34(
+                    facing, cell.depth, cell.lateral, px, py,
+                    &source_x, &source_y) != 0 ||
+                mapped_x != source_x || mapped_y != source_y) {
+                fputs("FAIL: 3D cell disagrees with source F0150\n", stderr);
+                csb_v1_dungeon_free(&dungeon);
+                return 1;
+            }
+        }
         if (!csb_v22_scene_cell_map_position(square, px, py, direction,
                                                &x, &y)) {
             fputs("FAIL: source view square has no map coordinate\n", stderr);
@@ -47,9 +84,55 @@ int main(void)
         if (csb_v1_dungeon_get_raw_square(&dungeon, level, x, y) >= 0) {
             ++count;
         }
+        if (snapshot.cells[square].map_x != x ||
+            snapshot.cells[square].map_y != y ||
+            snapshot.cells[square].raw_square !=
+                read_source_square(&dungeon, level, x, y)) {
+            fputs("FAIL: snapshot differs from original dungeon cell\n", stderr);
+            csb_v1_dungeon_free(&dungeon);
+            return 1;
+        }
+        wall_count += snapshot.cells[square].square_type == 0;
+        door_count += snapshot.cells[square].square_type == 4;
     }
-    printf("original dungeon: level=%d pose=%d,%d,%d in-map view cells=%d/19\n",
-           level, px, py, direction, count);
+    printf("original dungeon: level=%d pose=%d,%d,%d in-map=%d/19 F0150=76/76 walls=%d doors=%d\n",
+           level, px, py, direction, count, wall_count, door_count);
+    for (level = 0; level < dungeon.level_count && !found_door; ++level) {
+        int door_x, door_y;
+        for (door_x = 0; door_x < dungeon.level_widths[level] && !found_door;
+             ++door_x) {
+            for (door_y = 0; door_y < dungeon.level_heights[level] &&
+                             !found_door; ++door_y) {
+                static const int dx[4] = {0, 1, 0, -1};
+                static const int dy[4] = {-1, 0, 1, 0};
+                int raw = csb_v1_dungeon_get_raw_square(
+                    &dungeon, level, door_x, door_y);
+                int facing;
+                if (raw < 0 || (raw >> 5) != 4 || (raw & 7) == 0) continue;
+                for (facing = 0; facing < 4; ++facing) {
+                    int ax = door_x - dx[facing];
+                    int ay = door_y - dy[facing];
+                    int adjacent = csb_v1_dungeon_get_raw_square(
+                        &dungeon, level, ax, ay);
+                    if (adjacent < 0 || (adjacent >> 5) != 1) continue;
+                    if (!csb_v22_scene_snapshot_build(read_source_square,
+                            &dungeon, level, ax, ay, facing, &snapshot) ||
+                        snapshot.cells[3].map_x != door_x ||
+                        snapshot.cells[3].map_y != door_y ||
+                        snapshot.cells[3].square_type != 4 ||
+                        snapshot.cells[3].door_state != (raw & 7)) {
+                        fputs("FAIL: original D1C door snapshot\n", stderr);
+                        csb_v1_dungeon_free(&dungeon);
+                        return 1;
+                    }
+                    printf("original D1C door: level=%d pos=%d,%d state=%d\n",
+                           level, door_x, door_y, raw & 7);
+                    found_door = 1;
+                    break;
+                }
+            }
+        }
+    }
     csb_v1_dungeon_free(&dungeon);
-    return count == 19 ? 0 : 1;
+    return count == 19 && found_door ? 0 : 1;
 }

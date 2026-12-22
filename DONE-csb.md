@@ -7379,3 +7379,15 @@ The tested file SHA-256 values were
 (English) and
 `426d5696711ce8bb66bb1882340690b16eb522773bff764f44b2ddad1e9011b9`
 (Japanese); the files themselves remain outside Git.
+
+## V2.2 source dungeon snapshot
+
+The V2.2 scene builder now records 19 source-owned square bytes, map
+coordinates, square types and door states in one read-only snapshot. An
+invalid or missing square rejects the entire frame without changing the prior
+output. The local C test covers a door and atomic rejection. With both
+original FM Towns dungeon files, the initial view reports 19 in-map cells,
+11 walls and no doors. A second original-media check positions the view in
+front of the closed D1C door at map 0 (7,15); both editions report door
+state 4. The 76 source F0150 coordinate comparisons also pass in each. This
+proves scene data selection at these poses, not geometry or visual parity.
