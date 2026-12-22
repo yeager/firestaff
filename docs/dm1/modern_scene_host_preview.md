@@ -18,8 +18,10 @@ An original-PC34-media native launch with the opt-in flag and a 640×400
 on-screen right-arrow click rendered a geometric wall viewport at party pose
 `(map0,1,3,W)`. The same click with the flag disabled reached the same pose
 and retained the classic viewport. The HUD uses the existing EPX 2× indexed
-expansion before compositing; outside the 3D viewport, the two presented
-frames had zero differing pixels. A 58-frame local offscreen timing sample
+expansion before compositing; the right HUD/control strip (x448–639,
+all 400 rows) had zero differing pixels across the two presented frames.
+The other bands outside the 3D viewport were not included in that count.
+A 58-frame local offscreen timing sample
 of the full geometric render, composition, texture upload and present
 measured 12.52 ms median and 17.96 ms maximum at 640×400. These values
 depend on the local host and do not include full scene objects or final
