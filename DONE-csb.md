@@ -6607,7 +6607,10 @@ frames. The Atari F0073 pointer uses the corresponding post-admission
 hotspot. A stable Hatari frame after releasing the C040 click and choosing
 Resurrect matches the native original-STX frame at all 64,000 RGB pixels,
 including both hands and the pointer. The original-media regression checks
-the full frame hash. Reincarnate, Cancel and later gameplay remain open.
+the full frame hash. A forward command at the front mirror keeps that same
+frame, and the next right turn matches a stable original Hatari dungeon
+frame at all 64,000 RGB pixels. Reincarnate, Cancel and farther dungeon
+movement remain open.
 ## Atari Champion Mirror Reincarnate form
 
 ReDMCSB `REVIVE.C` F0281 clears the inventory name strip, overlays

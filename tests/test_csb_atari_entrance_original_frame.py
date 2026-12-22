@@ -32,6 +32,7 @@ EXPECTED_CANDIDATE_ACTION_ICON_SHA256 = "591b148893e1f68859fdc971e435fe5c669d932
 EXPECTED_CANDIDATE_EYE_MOUTH_SHA256 = "df9e47c4d0d6e1b6060d92f77bebd4b2393d48cc5ec4517c8dc1a1f3e591b264"
 EXPECTED_CANDIDATE_FULL_SHA256 = "d59472e49205e5c4aebe365a4971bc86fe8c853d0d8c99cab11701266beafa7f"
 EXPECTED_RESURRECT_SHA256 = "e4d7a453bcf8c8ba2861cb3ba79199e1f2a4ca7322c07be50bf0d5acdda930a4"
+EXPECTED_RESURRECT_RIGHT_TURN_SHA256 = "811a6ef62a63e13eaf6e1c39577caa8ce607e2f483099d351ac65ae9f7198b55"
 EXPECTED_REINCARNATE_RENAME_MASKED_SHA256 = "f846d94ef123deda012f085b3ee3fa0bfd1eee2d96795f4e35b94b218b0551fa"
 EXPECTED_RENAME_A_MASKED_SHA256 = "a31ec15253a7803fc8c88b00f89d52efa1c00d42402796587d6155cfd5a8c614"
 EXPECTED_RENAME_AT_MASKED_SHA256 = "0a95e44a0adb6f4bf82ca9d236c4845b597e42048699ea2c2f471213247f0c67"
@@ -228,13 +229,28 @@ def main() -> int:
             f"Atari candidate full RGB hash {digest} != Hatari {EXPECTED_CANDIDATE_FULL_SHA256}")
     # COMMAND.C C160 accepts the left panel choice. The original Hatari
     # capture waits for mouse-button release before the next click.
+    resurrect_script = front_mirror + ",click:336:240,wait20,click:360:345,wait20"
     resurrected = capture_rgb(executable, media, scratch, 0,
-                              front_mirror + ",click:336:240,wait20,click:360:345,wait20",
-                              "inactive")
+                              resurrect_script, "inactive")
     digest = hashlib.sha256(resurrected).hexdigest()
     if digest != EXPECTED_RESURRECT_SHA256:
         raise AssertionError(
             f"Atari resurrected RGB hash {digest} != Hatari {EXPECTED_RESURRECT_SHA256}")
+    # The front mirror blocks F0366's forward move. G0459's right turn
+    # then changes the live dungeon view with the new champion present.
+    blocked = capture_rgb(executable, media, scratch, 0,
+                          resurrect_script + ",up,wait20", "inactive")
+    digest = hashlib.sha256(blocked).hexdigest()
+    if digest != EXPECTED_RESURRECT_SHA256:
+        raise AssertionError(
+            f"Atari blocked post-resurrection move {digest} != Hatari {EXPECTED_RESURRECT_SHA256}")
+    turned = capture_rgb(executable, media, scratch, 0,
+                         resurrect_script + ",up,wait20,turn-right,wait20", "inactive")
+    digest = hashlib.sha256(turned).hexdigest()
+    if digest != EXPECTED_RESURRECT_RIGHT_TURN_SHA256:
+        raise AssertionError(
+            f"Atari post-resurrection right turn {digest} != Hatari "
+            f"{EXPECTED_RESURRECT_RIGHT_TURN_SHA256}")
     # REVIVE.C F0281 presents C027 and clears the old name/title. The
     # Hatari SDL injection and native script place their cursors a few
     # pixels apart here; all other 63,391 RGB pixels must match.
