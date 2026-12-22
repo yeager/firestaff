@@ -3419,6 +3419,9 @@ floor/door selector arrays used by the production planners to source bytes.
 It also verifies the G0208 button rectangles and G0200/G0201 door-ornament
 palette tables. The latter match the original after accounting for C558's
 G0201-before-G0200 order and its tenfold palette representation.
+The G0191 bitmap increments at the production decoder's C558 offset also
+match all nine Atari source bytes; ordinary-floor visual parity still needs
+a source game with such an ornament.
 The original ST 2.1 STX dungeon has zero ordinary floor-ornament entries on
 both maps, so an ordinary floor capture cannot come from that campaign.
 The map-0 button door at (18,6) has ornament ordinal zero; its full-frame

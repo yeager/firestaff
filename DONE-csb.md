@@ -7243,3 +7243,9 @@ for that layout, the production PC34-backed tables match the original ST
 bytes. The direct original-media test and focused CTest pass, and the
 missing-media path returns 77. This verifies table data, while visible
 G0196 ornament pixels after the remote CLEAR event remain open.
+
+The same original-STX C558 test now checks all nine G0191 floor-ornament
+bitmap increments at the production layout decoder's offset 3212. They
+match ReDMCSB `DUNVIEW.C:793-802` exactly. The authentic ST 2.1 campaign
+has no ordinary floor-ornament entries on either map, so this source-data
+check cannot establish a visible ordinary-floor raster match in that game.

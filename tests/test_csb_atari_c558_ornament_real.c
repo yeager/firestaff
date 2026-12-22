@@ -6,6 +6,7 @@
 #include "firestaff/dm1/v1/G0200_pc34_compat.h"
 #include "firestaff/dm1/v1/G0201_pc34_compat.h"
 #include "csb_v1_atari_st_ornament_selectors.h"
+#include "csb_v1_csbwin_viewport_graphics_map.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -91,6 +92,17 @@ int main(int argc, char **argv)
             fprintf(stderr, "Atari C558 G0200/G0201 palette mismatch at %zu\n", i);
             return 10;
         }
+    /* ReDMCSB DUNVIEW.C:793-802 G0191 is the nine-view bitmap increment
+     * table consumed by F0108. The production layout decoder copies it
+     * from this C558 offset, so lock that offset to the Atari source. */
+    {
+        static const unsigned char g0191[9] = {0, 1, 0, 2, 3, 2, 4, 5, 4};
+        if (memcmp(c558 + CSB_V1_CSBWIN_LAYOUT_022E_RELATIVE_CELL_INCREMENT_OFFSET,
+                   g0191, sizeof(g0191)) != 0) {
+            fprintf(stderr, "Atari C558 G0191 floor bitmap increment mismatch\n");
+            return 11;
+        }
+    }
     /* ReDMCSB DUNVIEW.C MEDIA009 G0195/G0196 select the floor and door
      * coordinate sets. They precede the G0198/G0199 palettes in C558. */
     {
