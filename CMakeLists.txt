@@ -79522,6 +79522,16 @@ add_executable(test_csb_v1_atari_media009_wall_ornament_route tests/test_csb_v1_
 target_include_directories(test_csb_v1_atari_media009_wall_ornament_route PRIVATE include)
 add_test(NAME csb_v1_atari_media009_wall_ornament_route COMMAND test_csb_v1_atari_media009_wall_ornament_route)
 
+add_executable(test_csb_atari_c558_wall_ornament_real
+    tests/test_csb_atari_c558_wall_ornament_real.c)
+target_link_libraries(test_csb_atari_c558_wall_ornament_real PRIVATE firestaff_m11)
+add_test(NAME csb_atari_c558_wall_ornament_real
+    COMMAND test_csb_atari_c558_wall_ornament_real)
+set_tests_properties(csb_atari_c558_wall_ornament_real PROPERTIES
+    ENVIRONMENT "FIRESTAFF_CSB_ATARI_GRAPHICS=${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/Chaos Strikes Back.stx/Chaos Strikes Back for Atari ST Game Disk v2.1 (English).stx::GRAPHICS.DAT"
+    SKIP_RETURN_CODE 77
+    LABELS "csb;atari;ornament;real-media;skip-safe")
+
 if(BUILD_TESTING AND UNIX)
     add_executable(test_csb_fmtowns_f0115_aspect tests/test_fmtowns_f0115_aspect.c)
     target_include_directories(test_csb_fmtowns_f0115_aspect PRIVATE include)

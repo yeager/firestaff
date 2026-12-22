@@ -1,0 +1,47 @@
+#include "csb_v1_atari_st_wall_ornament_data.h"
+#include "csb_v1_graphics_atari_st_loader_pc34_compat.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+int main(int argc, char **argv)
+{
+    const char *path = argc > 1 ? argv[1] : getenv("FIRESTAFF_CSB_ATARI_GRAPHICS");
+    CSB_AtariStLoader loader;
+    unsigned char c558[4720];
+    size_t matches = 0;
+    size_t match_offset = 0;
+
+    if (!path || !path[0]) return 77;
+    csb_atari_st_graphics_loader_init(&loader);
+    if (!csb_atari_st_graphics_loader_open(&loader, path) ||
+        loader.item_count != 563u ||
+        loader.items[558u].decompressed_size != sizeof(c558) ||
+        csb_atari_st_graphics_loader_read_item(&loader, 558u, c558,
+            sizeof(c558)) != sizeof(c558)) {
+        fprintf(stderr, "cannot read original Atari C558\n");
+        csb_atari_st_graphics_loader_close(&loader);
+        return 1;
+    }
+    csb_atari_st_graphics_loader_close(&loader);
+
+    /* ReDMCSB DUNVIEW.C:1061's MEDIA353 initializer excludes S20/S21.
+     * The Atari G0205 data is resident in authentic GRAPHICS.DAT C558.
+     * Require the complete 8x13x6 table, including D2R X1=147, to occur
+     * exactly once at its observed item offset. */
+    for (size_t i = 0; i + sizeof(csb_atari_st_g0205) <= sizeof(c558); ++i) {
+        if (memcmp(c558 + i, csb_atari_st_g0205,
+                   sizeof(csb_atari_st_g0205)) == 0) {
+            ++matches;
+            match_offset = i;
+        }
+    }
+    if (matches != 1u || match_offset != 2410u) {
+        fprintf(stderr, "Atari C558 G0205 mismatch: matches=%zu offset=%zu\n",
+                matches, match_offset);
+        return 2;
+    }
+    puts("Atari C558 G0205 matches all 624 original bytes");
+    return 0;
+}

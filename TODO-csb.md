@@ -2737,7 +2737,9 @@ remain open.
   forward step and the next front-wall mirror pose now match Hatari after
   selecting ST20/ST21's M615 base at C121 and using F0107's native D1
   bitmaps without a derived palette. Other wall ornaments,
-  wall sets, interactions and complete CSB ornament parity remain open.
+  wall sets, interactions and complete CSB ornament parity remain open. The
+  Atari G0205 coordinate table matches all 624 original C558 bytes; visible
+  placement at other ornaments and depths still needs emulator comparison.
 
 ## CSB Amiga D1C Champion Mirror (2026-12-09)
 

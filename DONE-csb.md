@@ -6994,6 +6994,13 @@ temporary X1=148 build differed from the original-STX Hatari D2 capture at
 Mirror regression locks this Atari-specific coordinate. Other G0205
 coordinates remain subject to matched-edition verification.
 
+The focused original-media C558 test compares the entire 8x13x6 G0205
+table against the authentic English Atari STX GRAPHICS.DAT item 558. All
+624 bytes match uniquely at item offset 2410. This verifies the table bytes,
+including the Champion Mirror D2R coordinate and the three Atari-specific
+wide D3 entries. It does not prove that every coordinate is exercised or
+drawn correctly in gameplay.
+
 ## Atari F3R1 wall ornament palette
 
 ReDMCSB `DUNVIEW.C` G0198 (MEDIA379, line 1042) maps original D3 ornament
