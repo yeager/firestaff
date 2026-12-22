@@ -51,14 +51,17 @@ the indexed framebuffer and presents it through `SDL_Renderer`. The first
 playable 3D slice must use a read-only 3x3 cell window from the live saved-map
 owner and party pose, cover only the 224x136 dungeon viewport, and retain the
 existing V1 frame as fallback. Verify tile topology, doors, pits and object
-occlusion against the same source frame. A GPU-to-SDL composition path must be
-specified: the current `SDL_Renderer` presentation cannot simply reuse an
-SDL_GPU swapchain. `dm2_v2_scene_capture_cells` supplies a bounded raw-tile
+occlusion against the same source frame. SDL's GPU renderer exposes its
+`SDL_GPUDevice`; `dm2_v2_gpu_scene_wrap_for_renderer` checks device identity
+and wraps an RGBA8 GPU target as an `SDL_Texture` for presentation. Other
+renderer backends remain on the existing V1 presentation path. A local
+offscreen test passed, but M11 does not yet select this path.
+`dm2_v2_scene_capture_cells` supplies a bounded raw-tile
 window when given the live dungeon owner, map and party pose.
 `dm2_v1_runtime_get_party_pose` supplies the current map and pose together,
 rejecting a mismatch between the runtime and game-state map owners. The
 session snapshot can still be stale after stairs. Dynamic records and
-GPU-to-SDL composition remain open.
+live M11 composition remain open.
 `dm2_v2_scene_build_mesh` now converts the bounded snapshot's wall and floor
 types into camera-relative unit geometry and exposes masks for special tiles,
 map edges and missing record overlays. It does not emit a complete scene.

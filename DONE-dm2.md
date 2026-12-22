@@ -3835,3 +3835,10 @@ Using the authenticated DOS map-0 New Game cell window, a local offscreen
 Vulkan render and readback reported 2,144 pixels different from the clear
 color. This verifies the partial mesh reaches the GPU; the test does not
 establish viewport composition, textures or visual parity.
+
+2026-12-22 DM2 V2 SDL presentation bridge: an optional helper now verifies
+that `SDL_Renderer` uses the GPU backend and the same device as the scene,
+then wraps an RGBA8 GPU color target as an `SDL_Texture`. A local offscreen
+Vulkan test rendered the authenticated map-0 partial mesh, wrapped the color
+target and presented it through the GPU renderer without a presentation
+readback. This is a standalone bridge test, not the playable M11 viewport.

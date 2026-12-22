@@ -2,6 +2,7 @@
 #define FIRESTAFF_DM2_V2_GPU_SCENE_H
 
 #include <SDL3/SDL_gpu.h>
+#include <SDL3/SDL_render.h>
 #include <stddef.h>
 #include "dm2_v2_scene_mesh.h"
 
@@ -12,6 +13,7 @@ typedef struct DM2_V2_GPUScene {
     SDL_GPUDevice *device;
     SDL_GPUGraphicsPipeline *pipeline;
     SDL_GPUTexture *depth;
+    SDL_GPUTextureFormat color_format;
     unsigned width;
     unsigned height;
 } DM2_V2_GPUScene;
@@ -52,5 +54,11 @@ int dm2_v2_gpu_scene_draw(DM2_V2_GPUScene *scene,
 int dm2_v2_gpu_scene_draw_mesh(DM2_V2_GPUScene *scene,
     SDL_GPUCommandBuffer *commands, SDL_GPUTexture *color,
     const DM2_V2_GPUSceneFrame *frame, const DM2_V2_SceneMesh *mesh);
+/* Wrap an RGBA8 color target for SDL's GPU renderer without a readback.
+ * The scene, renderer and color target must use the same GPU device. The
+ * returned SDL_Texture is caller-owned; destroy it before releasing color. */
+SDL_Texture *dm2_v2_gpu_scene_wrap_for_renderer(
+    const DM2_V2_GPUScene *scene, SDL_Renderer *renderer,
+    SDL_GPUTexture *color);
 
 #endif

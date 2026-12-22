@@ -25,6 +25,7 @@ int dm2_v2_gpu_scene_init(DM2_V2_GPUScene *scene, SDL_GPUDevice *device,
     scene->device = device;
     scene->width = width;
     scene->height = height;
+    scene->color_format = color_format;
     memset(&info, 0, sizeof(info));
     info.entrypoint = shaders->entrypoint ? shaders->entrypoint : "main";
     info.format = shaders->format;
@@ -147,4 +148,38 @@ int dm2_v2_gpu_scene_draw_mesh(DM2_V2_GPUScene *scene,
 {
     if (!mesh) return 0;
     return dm2_v2_gpu_scene_draw_internal(scene, commands, color, frame, mesh);
+}
+
+SDL_Texture *dm2_v2_gpu_scene_wrap_for_renderer(
+    const DM2_V2_GPUScene *scene, SDL_Renderer *renderer,
+    SDL_GPUTexture *color)
+{
+    SDL_PropertiesID renderer_props, texture_props;
+    SDL_Texture *wrapped;
+    const char *name;
+    if (!scene || !scene->device || !renderer || !color ||
+        scene->color_format != SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM)
+        return NULL;
+    name = SDL_GetRendererName(renderer);
+    if (!name || strcmp(name, SDL_GPU_RENDERER) != 0) return NULL;
+    renderer_props = SDL_GetRendererProperties(renderer);
+    if (!renderer_props || SDL_GetPointerProperty(renderer_props,
+            SDL_PROP_RENDERER_GPU_DEVICE_POINTER, NULL) != scene->device)
+        return NULL;
+    texture_props = SDL_CreateProperties();
+    if (!texture_props) return NULL;
+    if (!SDL_SetPointerProperty(texture_props,
+            SDL_PROP_TEXTURE_CREATE_GPU_TEXTURE_POINTER, color) ||
+        !SDL_SetNumberProperty(texture_props,
+            SDL_PROP_TEXTURE_CREATE_FORMAT_NUMBER, SDL_PIXELFORMAT_RGBA32) ||
+        !SDL_SetNumberProperty(texture_props,
+            SDL_PROP_TEXTURE_CREATE_WIDTH_NUMBER, scene->width) ||
+        !SDL_SetNumberProperty(texture_props,
+            SDL_PROP_TEXTURE_CREATE_HEIGHT_NUMBER, scene->height)) {
+        SDL_DestroyProperties(texture_props);
+        return NULL;
+    }
+    wrapped = SDL_CreateTextureWithProperties(renderer, texture_props);
+    SDL_DestroyProperties(texture_props);
+    return wrapped;
 }

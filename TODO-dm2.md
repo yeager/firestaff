@@ -5788,6 +5788,10 @@ but it uses one flat direct-lit material and omits unresolved geometry. Bind
 the live pose and dungeon snapshot into a presentation-only frame owner,
 complete the record geometry and materials, and establish GPU-to-SDL
 composition before enabling the path in play.
+The optional GPU-renderer texture wrapper now provides a same-device
+presentation bridge. Integrate it into M11 only after an opt-in GPU renderer
+selection and a live scene frame owner are available. Keep the existing
+`SDL_Renderer` path and source HUD as fallback on unsupported backends.
 The type-4 door receipt currently uses an injected state callback in its
 original-media test. Bind the real runtime door state during live scene
 capture, then derive door geometry and materials from source records. Preserve
