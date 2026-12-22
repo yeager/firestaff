@@ -6984,6 +6984,16 @@ and the native original-media regression match the entire 320x200 frame at
 The focused Entrance and Mirror original-media test passed with this checkpoint.
 The next step at (14,7) is verified in the wall-ornament correction below.
 
+## Atari Champion Mirror D2 coordinate
+
+The D2 Champion Mirror G0205 set 5/view 6 coordinate is X1=147 in the
+native Atari table. ReDMCSB `DUNVIEW.C`:1061's visible C initializer belongs
+to MEDIA353, which excludes S20/S21, and has X1=148 at that slot. A
+temporary X1=148 build differed from the original-STX Hatari D2 capture at
+39 RGB pixels; X1=147 matches all 64,000. The existing original-media
+Mirror regression locks this Atari-specific coordinate. Other G0205
+coordinates remain subject to matched-edition verification.
+
 ## Atari F3R1 wall ornament palette
 
 ReDMCSB `DUNVIEW.C` G0198 (MEDIA379, line 1042) maps original D3 ornament

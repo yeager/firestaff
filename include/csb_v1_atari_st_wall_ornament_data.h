@@ -97,6 +97,10 @@ static const unsigned char csb_atari_st_g0205[8][13][6] = {
     { 98, 129, 34, 53, 16, 20 },
     { 179, 210, 34, 53, 16, 20 },
     { 66, 75, 34, 56, 8, 23 },
+    /* Atari S20/S21 Champion Mirror D2R uses X1=147. DUNVIEW.C:1061's
+     * G0205 initializer is MEDIA353 (not S20/S21) and uses 148 here.
+     * The original STX Hatari D2 frame matches 147 at all 64,000 pixels;
+     * substituting 148 changes 39 pixels. */
     { 147, 157, 34, 56, 8, 23 },
     { 0, 26, 33, 61, 24, 29 },
     { 91, 133, 33, 61, 24, 29 },

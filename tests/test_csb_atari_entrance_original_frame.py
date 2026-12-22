@@ -219,7 +219,9 @@ def main() -> int:
             raise AssertionError(
                 f"Atari C015 wait{frames} RGB hash {digest} != Hatari {expected}")
     # DEFS.H M615=121 for ST20/ST21; the Champion Mirror side bitmap
-    # becomes visible at D3, D2 and D1 during forward movement.
+    # becomes visible at D3, D2 and D1 during forward movement. The D2
+    # checkpoint locks G0205 set 5/view 6's Atari X1=147: substituting
+    # MEDIA353's X1=148 changes 39 pixels against original STX Hatari.
     for steps, expected in ((6, EXPECTED_MIRROR_D3_SHA256),
                             (7, EXPECTED_MIRROR_D2_SHA256),
                             (8, EXPECTED_MIRROR_D1_SHA256)):
