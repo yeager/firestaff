@@ -159,8 +159,8 @@ int main(int argc, char **argv)
         "vec3 map_n=normalize(detail.rgb*2.0-1.0);\n"
         "vec3 n=abs(det)>1e-8?normalize(mat3(tangent,bitangent,n0)*map_n):n0;\n"
         "float rough=clamp(detail.a,0.08,1.0);\n"
-        "vec3 l=normalize(vec3(0.35,0.65,0.7));\n"
         "vec3 v=normalize(vec3(0.0,0.5,0.0)-world_pos);\n"
+        "vec3 l=v;\n"
         "vec3 h=normalize(l+v);\n"
         "float nl=max(dot(n,l),0.0),nv=max(dot(n,v),0.001);\n"
         "float nh=max(dot(n,h),0.0),vh=max(dot(v,h),0.0);\n"
@@ -171,8 +171,18 @@ int main(int argc, char **argv)
         "float g=(nl/(nl*(1.0-k)+k))*(nv/(nv*(1.0-k)+k));\n"
         "vec3 f=vec3(0.04)+(vec3(1.0)-vec3(0.04))*pow(1.0-vh,5.0);\n"
         "vec3 spec=d*g*f/max(4.0*nl*nv,0.001);\n"
-        "vec3 radiance=(albedo*(vec3(1.0)-f)/pi+spec)*nl*2.5;\n"
+        "vec3 radiance=(albedo*(vec3(1.0)-f)/pi+spec)*nl*5.0;\n"
         "radiance+=albedo*0.12;\n"
+        "result=vec4(radiance,1.0);}\n";
+    static const char *display_vertex_source =
+        "#version 330 core\n"
+        "out vec2 uv;\n"
+        "void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);"
+        "uv=p;gl_Position=vec4(p*2.0-1.0,0.0,1.0);}\n";
+    static const char *display_fragment_source =
+        "#version 330 core\n"
+        "in vec2 uv; out vec4 result; uniform sampler2D hdr_scene;\n"
+        "void main(){vec3 radiance=texture(hdr_scene,uv).rgb;\n"
         "vec3 mapped=(radiance*(2.51*radiance+0.03))/"
         "(radiance*(2.43*radiance+0.59)+0.14);\n"
         "result=vec4(pow(clamp(mapped,0.0,1.0),vec3(1.0/2.2)),1.0);}\n";
@@ -183,17 +193,21 @@ int main(int argc, char **argv)
     SDL_Window *window = NULL;
     SDL_GLContext context = NULL;
     GLuint vertex_shader, fragment_shader, program, vao, vbo, texture[2];
+    GLuint display_vertex_shader, display_fragment_shader, display_program;
+    GLuint hdr_framebuffer, hdr_color, hdr_depth;
     float vertices[CSB_V22_SCENE_MESH_MAX_QUADS * 6 * FLOATS_PER_VERTEX];
     float view_projection[16] = {0};
     CSB_V22_AtlasRect atlas_rects[4];
     uint8_t *atlas;
     uint8_t *detail;
     uint8_t *pixels;
+    float *hdr_pixels;
     int level = 0, party_x, party_y, direction;
     int floats = 0, quad, pixel, foreground = 0, door_changes = 0;
     int detail_transitions = 0;
     float factor, near_plane = 0.05f, far_plane = 10.0f;
     GLint linked = 0;
+    float peak_radiance = 0.0f;
 
     if (argc < 5 || argc > 6 ||
         (strcmp(argv[4], "entrance") && strcmp(argv[4], "door"))) {
@@ -252,6 +266,20 @@ int main(int argc, char **argv)
     glGetProgramiv(program, GL_LINK_STATUS, &linked);
     if (!linked) {
         fputs("FAIL: GLSL program link\n", stderr);
+        return 1;
+    }
+    display_vertex_shader = compile_shader(GL_VERTEX_SHADER,
+                                           display_vertex_source);
+    display_fragment_shader = compile_shader(GL_FRAGMENT_SHADER,
+                                             display_fragment_source);
+    if (!display_vertex_shader || !display_fragment_shader) return 1;
+    display_program = glCreateProgram();
+    glAttachShader(display_program, display_vertex_shader);
+    glAttachShader(display_program, display_fragment_shader);
+    glLinkProgram(display_program);
+    glGetProgramiv(display_program, GL_LINK_STATUS, &linked);
+    if (!linked) {
+        fputs("FAIL: GLSL display program link\n", stderr);
         return 1;
     }
     for (quad = 0; quad < mesh.quad_count; ++quad) {
@@ -320,6 +348,26 @@ int main(int argc, char **argv)
     view_projection[13] = -0.5f * factor;
     view_projection[14] = 2.0f * far_plane * near_plane /
                           (near_plane - far_plane);
+    glGenTextures(1, &hdr_color);
+    glBindTexture(GL_TEXTURE_2D, hdr_color);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16F, PROBE_WIDTH,
+                 PROBE_HEIGHT, 0, GL_RGBA, GL_FLOAT, NULL);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glGenRenderbuffers(1, &hdr_depth);
+    glBindRenderbuffer(GL_RENDERBUFFER, hdr_depth);
+    glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT24,
+                          PROBE_WIDTH, PROBE_HEIGHT);
+    glGenFramebuffers(1, &hdr_framebuffer);
+    glBindFramebuffer(GL_FRAMEBUFFER, hdr_framebuffer);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
+                           GL_TEXTURE_2D, hdr_color, 0);
+    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT,
+                              GL_RENDERBUFFER, hdr_depth);
+    if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
+        fputs("FAIL: HDR framebuffer incomplete\n", stderr);
+        return 1;
+    }
     glViewport(0, 0, PROBE_WIDTH, PROBE_HEIGHT);
     glEnable(GL_DEPTH_TEST);
     glEnable(GL_CULL_FACE);
@@ -331,6 +379,30 @@ int main(int argc, char **argv)
     glUniformMatrix4fv(glGetUniformLocation(program, "view_projection"),
                        1, GL_FALSE, view_projection);
     glDrawArrays(GL_TRIANGLES, 0, floats / FLOATS_PER_VERTEX);
+    glFinish();
+    hdr_pixels = (float *)malloc((size_t)PROBE_WIDTH * PROBE_HEIGHT * 4u *
+                                 sizeof(float));
+    if (!hdr_pixels) return 1;
+    glReadPixels(0, 0, PROBE_WIDTH, PROBE_HEIGHT, GL_RGBA,
+                 GL_FLOAT, hdr_pixels);
+    for (pixel = 0; pixel < PROBE_WIDTH * PROBE_HEIGHT * 4; ++pixel) {
+        if (pixel % 4 != 3 && hdr_pixels[pixel] > peak_radiance)
+            peak_radiance = hdr_pixels[pixel];
+    }
+    free(hdr_pixels);
+    if (peak_radiance <= 1.0f) {
+        fprintf(stderr, "FAIL: scene did not exercise HDR range (peak %.3f)\n",
+                peak_radiance);
+        return 1;
+    }
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    glDisable(GL_DEPTH_TEST);
+    glDisable(GL_CULL_FACE);
+    glUseProgram(display_program);
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, hdr_color);
+    glUniform1i(glGetUniformLocation(display_program, "hdr_scene"), 0);
+    glDrawArrays(GL_TRIANGLES, 0, 3);
     glFinish();
     pixels = (uint8_t *)malloc((size_t)PROBE_WIDTH * PROBE_HEIGHT * 3u);
     if (!pixels) return 1;
@@ -362,16 +434,23 @@ int main(int argc, char **argv)
         fputs("FAIL: cannot write diagnostic capture\n", stderr);
         return 1;
     }
-    printf("CSB V2.2 GL estimated material: quads=%d vertices=%d foreground=%d detail=%d door_changes=%d GL=%s\n",
+    printf("CSB V2.2 GL HDR material: quads=%d vertices=%d foreground=%d detail=%d door_changes=%d peak=%.3f GL=%s\n",
            mesh.quad_count, floats / FLOATS_PER_VERTEX, foreground,
-           detail_transitions, door_changes, glGetString(GL_VERSION));
+           detail_transitions, door_changes, peak_radiance,
+           glGetString(GL_VERSION));
     free(pixels);
     glDeleteBuffers(1, &vbo);
     glDeleteTextures(2, texture);
+    glDeleteTextures(1, &hdr_color);
+    glDeleteRenderbuffers(1, &hdr_depth);
+    glDeleteFramebuffers(1, &hdr_framebuffer);
     glDeleteVertexArrays(1, &vao);
     glDeleteProgram(program);
+    glDeleteProgram(display_program);
     glDeleteShader(vertex_shader);
     glDeleteShader(fragment_shader);
+    glDeleteShader(display_vertex_shader);
+    glDeleteShader(display_fragment_shader);
     SDL_GL_DestroyContext(context);
     SDL_DestroyWindow(window);
     SDL_Quit();

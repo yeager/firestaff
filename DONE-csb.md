@@ -7494,3 +7494,14 @@ of 256,000 pixels from the prior unlit texture probe. This proves the GPU
 image changed, not that the estimates are physically accurate or visually
 equivalent to the emulator. Live V2.2 rendering, UV review and remaining
 render effects remain open.
+
+## V2.2 offscreen HDR scene diagnostic
+
+The CSB-only OpenGL probe now renders the estimated material scene into an
+RGBA16F linear-light framebuffer with depth attachment. A second full-screen
+pass applies the filmic display curve. English and Japanese original-media
+entrance and closed-door runs all pass and read a 1.577 peak linear channel
+before tone mapping; the door capture was inspected locally. This verifies
+HDR headroom and pass order in the diagnostic only. Camera-positioned direct
+light is not HDRI image-based lighting, and the playable V2.2 renderer remains
+open.

@@ -3572,3 +3572,6 @@ decode to linear albedo and are bound in the probe. Review UVs and the live
 F0093 palette changes; add other active sets. A bounded source-image detail
 estimate is lit with a direct-light dielectric GGX model in the separate GPU
 probe; its UV orientation and physical interpretation still need review.
+The offscreen probe also has a linear RGBA16F scene target and a separate
+filmic display pass. Integrate and verify the corresponding live V2.2 path,
+including HDRI lighting, remaining effects and frame-time budgets.

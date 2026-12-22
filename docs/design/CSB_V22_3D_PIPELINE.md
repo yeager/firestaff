@@ -94,9 +94,15 @@ color transitions; the entrance probes draw 360 and record 67,142. A capture
 comparison against the prior unlit texture probe finds 252,568 changed
 pixels out of 256,000 in the English door view. This establishes that the
 estimated detail and lighting affect the GPU image, not physical fidelity.
-Surface orientation and UVs must be reviewed before a playable PBR path.
-There is no HDR render target, environment lighting, shadow, reflection,
-temporal history or live game integration in this probe.
+The scene pass now writes linear radiance to an RGBA16F color attachment,
+with depth in a separate renderbuffer. A full-screen pass applies the filmic
+curve after scene rendering. Both original-media entrance and door probes
+read a 1.577 peak linear channel from the HDR attachment before tonemapping.
+The diagnostic light is at the camera so the admitted surfaces exercise the
+full range. A captured door frame was inspected locally. Surface orientation
+and UVs must be reviewed before a playable PBR path. There is no HDRI
+environment lighting, shadow, reflection, temporal history or live game
+integration in this probe.
 
 The probe builds without touching game files or extracting media to disk:
 
