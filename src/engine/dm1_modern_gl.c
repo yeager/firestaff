@@ -202,7 +202,7 @@ static const char vertex_shader[]=
  "out vec3 vNormal; out vec3 vColor; out vec3 vProperties; out vec3 vWorldPosition; out vec2 vUv; out float vDepth;\n"
  "void main(){ vec2 d=position.xz-cameraXZ; float f=dot(d,cameraForward);\n"
  " float right=dot(d,vec2(-cameraForward.y,cameraForward.x));\n"
- " gl_Position=vec4(right/(aspect*tanHalf)+jitterClip.x*f,position.y/tanHalf+jitterClip.y*f,\n"
+ " gl_Position=vec4(right/tanHalf+jitterClip.x*f,position.y*aspect/tanHalf+jitterClip.y*f,\n"
  " f*1.001564-0.100078,f); vNormal=surfaceNormal; vColor=baseColor;\n"
  " vProperties=properties; vWorldPosition=position; vUv=uv; vDepth=f; }\n";
 
@@ -253,8 +253,8 @@ static const char fragment_shader[]=
  " materialId=uint(vProperties.z+0.5); worldNormal=vec4(n,1.0);\n"
  " vec2 prevD=vWorldPosition.xz-previousCameraXZ; float prevF=dot(prevD,previousCameraForward);\n"
  " float prevR=dot(prevD,vec2(-previousCameraForward.y,previousCameraForward.x));\n"
- " vec2 prevPixel=vec2(0.5+prevR/(2.0*max(prevF,0.001)*aspect*tanHalf),\n"
- " 0.5+vWorldPosition.y/(2.0*max(prevF,0.001)*tanHalf))*viewportSize;\n"
+ " vec2 prevPixel=vec2(0.5+prevR/(2.0*max(prevF,0.001)*tanHalf),\n"
+ " 0.5+vWorldPosition.y*aspect/(2.0*max(prevF,0.001)*tanHalf))*viewportSize;\n"
  " prevPixel+=previousJitter;\n"
  " motionVelocity=gl_FragCoord.xy-prevPixel; }\n";
 

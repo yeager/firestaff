@@ -105,6 +105,12 @@ projectiles, or doors as distinct mesh assets. It requires a current SDL_GL
 3.3 context and remains a renderable foundation rather than a complete AAA
 pipeline.
 
+The GL projection uses the same horizontal field-of-view convention as the
+CPU reference. A same-scene 448 × 272 corridor check found zero material-ID
+mismatches across 121,856 pixels and negligible depth error. This verifies
+geometry/projection agreement for that bounded scene; lighting and full DM1
+art parity still require separate comparison.
+
 `dm1_modern_gl_adapter` owns a hidden SDL_GL 3.3 context and lazily creates or
 resizes the backend for a caller-owned `Dm1ModernFrame`. It restores the
 caller's prior GL context after each render and returns zero on failure for
