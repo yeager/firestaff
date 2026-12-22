@@ -18,15 +18,18 @@ then clears the live guard, crosses SET7, passes fourth Gold and its exit, and
 reaches map3 in two original-media replays. A public detour collects an
 original map1 Screamer Slice for the Time route meal and preserves the unique
 Apple through the map3 first-play check in two original-media replays. The
-focused northwest profile now stops at the live map3 Rockpile frontier,
-tick24439, `(28,30,W)`, HP0/71/30, with CHANI dead.
-The older map3 Teowand/Worm and map8 six-plate receipts below remain historical
-route evidence, not a passing end-to-end regression on current main. See the
+original Apple meal now pays for a longer native rest; two full original-media
+replays pass Rockpile29, first Gold, Wasp25, and Teowand with Worm30/31 alive
+and Ghost32 retired. The focused northwest profile now stops during the map3
+west-food rest at tick25868, `(18,13,S)`, HP68/71/0, with WUUF dead.
+The older map8 six-plate receipts below remain historical route evidence, not
+a passing end-to-end regression on current main. Earlier map3 Teowand failures
+below were superseded by this current-main replay. See the
 focused profile and `docs/dm1/dm1_pc34_map2_guard_current_main_trace.md`.
 
-The authenticated first-Gold checkpoint at `(23,30,E)`, T18985, retains all
-three original champions and the unique Gold key. The longer original-media
-Worm/Teowand continuation is still blocked. A local per-edge diagnostic of
+An earlier authenticated first-Gold checkpoint at `(23,30,E)`, T18985, retained all
+three original champions and the unique Gold key. That earlier original-media
+Worm/Teowand continuation was blocked. A local per-edge diagnostic of
 the unchanged route recorded WUUF at 464/500 stamina before Worm preparation;
 the living-Worm lure repeatedly circles its four-square corridor, and WUUF
 reaches 0 stamina at T19878 near `(28,22)`. His HP falls from 33 to 0 by
