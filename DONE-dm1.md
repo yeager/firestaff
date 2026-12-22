@@ -10413,6 +10413,11 @@ and map10 remain outside this focused normal-resource proof.
 
 ## PC34 first Hall startup frame (2026-12-22)
 
+The Hall door at `(map0,1,3,N)` now matches the same-archive DOSBox-X
+viewport at all 30,464 RGB pixels after restoring ReDMCSB's mirrored right
+center-door frame. The corridor and first right-turn views also match at all
+30,464 viewport pixels. See the [focused source and capture report](docs/parity/DM1_PC34_HALL_DOOR_FRAME_FLIP_2026-12-22.md).
+
 The actual Firestaff menu route captured its first presented Hall frame after
 the PC34 selector handoff. Against a same-archive DOSBox-X screenshot after
 Enter, the 224x136 viewport matches at all 30,464 RGB pixels. The full frame
