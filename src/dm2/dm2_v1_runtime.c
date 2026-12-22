@@ -15148,12 +15148,12 @@ static int dm2_runtime_process_sound_timer(void *user,
     if (slot->l_00 == 0)
         return 1;
 
-    /* c_sfx.cpp:303-327: if slot map matches current or gate maps,
-     * call QUEUE_NOISE_GEN1 with the stored parameters. */
+    /* SKWINDOS/src/c_sound.cpp:551-566 swaps stored bytes 1 and 2 when
+     * replaying the delayed sound through SKW_QUEUE_NOISE_GEN1. */
     {
         int8_t cls1 = (int8_t)slot->barr_04[0];
-        int8_t cls2 = (int8_t)slot->barr_04[1];
-        int8_t cls3 = (int8_t)slot->barr_04[2];
+        int8_t cls2 = (int8_t)slot->barr_04[2];
+        int8_t cls3 = (int8_t)slot->barr_04[1];
         int8_t slot_map = (int8_t)slot->barr_04[3];
         int16_t sx = (int16_t)slot->barr_04[4];
         int16_t sy = (int16_t)slot->barr_04[5];

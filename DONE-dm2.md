@@ -3761,3 +3761,12 @@ gaps, last-freed-first reuse, duplicate imported indices, due-timer release,
 and explicit slot reclamation. The local game rebuild, DOS New Game test and
 retail public-route WIELD test pass. No runtime damage path uses this new API
 yet, so it does not establish hero HP, defeat or damage-indicator parity.
+
+2026-12-22 DM2 DOS delayed sound class order: SKProject
+`SKWINDOS/src/c_sfx.cpp:303-327` stores delayed sound fields as category,
+index and field; `SKWINDOS/src/c_sound.cpp:551-566` passes them to GEN1 in
+category, field and index order. Both the live 0x15 timer handler and the
+GAME_LOAD candidate now use that replay order. The original-media private
+PROCESS_SOUND gate, DOS New Game, DOS ornate sound and sound-queue tests pass
+locally. These checks do not prove audible playback or an original-executable
+same-scene capture.

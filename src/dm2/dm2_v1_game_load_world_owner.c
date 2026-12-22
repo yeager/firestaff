@@ -6366,9 +6366,11 @@ int dm2_v1_game_load_runtime_session_candidate_proceed_process_sound_timer(
         env.party_y = candidate->source_party_y;
         env.gametick = (int32_t)game_tick;
         memset(&snd, 0, sizeof(snd));
+        /* SKWINDOS/src/c_sound.cpp:551-566 replays delayed slot bytes
+         * 0, 2, 1 through SKW_QUEUE_NOISE_GEN1. */
         if (!dm2_v1_sound_queue_noise_gen1(
-                &state, (int8_t)slot->barr_04[0], (int8_t)slot->barr_04[1],
-                (int8_t)slot->barr_04[2], slot->w_0a, slot->w_0c,
+                &state, (int8_t)slot->barr_04[0], (int8_t)slot->barr_04[2],
+                (int8_t)slot->barr_04[1], slot->w_0a, slot->w_0c,
                 receipt.x, receipt.y, 1, &env, &snd)) {
             receipt.blocked_sound = 1;
             goto process_sound_rollback;

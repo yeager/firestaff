@@ -27,9 +27,9 @@ supports reordering an existing ticket and separately allocating a reusable
 16-bit source slot after load and deletion (DONE-dm2.md). The runtime has not
 yet bound that source slot to `c_hero.timeridx`; resolve pending damage,
 defeat and timer ownership together before drawing the indicator.
-The current local `dm2_v1_m11_startup_profile_gate` fails its separate private
-PROCESS_SOUND delayed-slot assertion. That fixture uses the older candidate
-timer queue, not the new source-slot allocator; investigate it independently.
+Delayed PROCESS_SOUND class order now follows the DOS source and the private
+candidate gate passes. Verify audible replay and live 0x15 timer processing
+against the original executable before claiming full sound parity.
 
 The DM2 opaque floor/ceiling light transform now follows SKProject without
 excluding a scene color key. A focused DOS original-media palette oracle
