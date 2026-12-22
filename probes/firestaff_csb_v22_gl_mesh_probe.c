@@ -104,7 +104,8 @@ static int surface_family(CSB_V22_MeshSurface surface)
 {
     int family = 2;
     if (surface == CSB_V22_MESH_FLOOR ||
-        surface == CSB_V22_MESH_STAIR_TREAD) family = 0;
+        surface == CSB_V22_MESH_STAIR_TREAD ||
+        surface == CSB_V22_MESH_PIT_RIM) family = 0;
     if (surface == CSB_V22_MESH_CEILING) family = 1;
     if (surface == CSB_V22_MESH_DOOR) family = 3;
     return family;

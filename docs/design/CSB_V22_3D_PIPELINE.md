@@ -62,6 +62,14 @@ path below, but not the game's active viewport, lights or collision/hit zones.
 The original-media test clears only the three state bits of that authentic
 closed-door byte to exercise state 0; it does not claim to observe a live
 opening event.
+Closed pits use corridor floor and ceiling, following ReDMCSB `DUNGEON.C`
+F0172:2628-2646. Open visible pits emit a ceiling, four floor-rim pieces and
+four inward shaft walls; the rim width and shaft depth are V2.2 modelling
+choices based on the source's pit bitmap call in `DUNVIEW.C`:7005-7013.
+Open invisible pits are still rejected. The focused mesh test checks counts,
+surface classes, winding and rejection. Neither available F31 original
+dungeon contains a pit square, so the English/Japanese original-media scene
+tests only show that existing entrance and closed-door views still build.
 Front-facing stairs use the source up flag and orientation test to build four
 treads and risers. The number and dimensions of steps are a V2.2 modelling
 choice, not a reconstruction of F0114 bitmap pixels. Side-view stair

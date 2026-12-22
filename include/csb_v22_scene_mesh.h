@@ -3,7 +3,7 @@
 
 #include "csb_v22_scene_snapshot.h"
 
-#define CSB_V22_SCENE_MESH_MAX_QUADS (CSB_V22_SCENE_SNAPSHOT_CELLS * 8)
+#define CSB_V22_SCENE_MESH_MAX_QUADS (CSB_V22_SCENE_SNAPSHOT_CELLS * 10)
 
 typedef enum CSB_V22_MeshSurface {
     CSB_V22_MESH_WALL = 0,
@@ -11,7 +11,9 @@ typedef enum CSB_V22_MeshSurface {
     CSB_V22_MESH_CEILING = 2,
     CSB_V22_MESH_DOOR = 3,
     CSB_V22_MESH_STAIR_TREAD = 4,
-    CSB_V22_MESH_STAIR_RISER = 5
+    CSB_V22_MESH_STAIR_RISER = 5,
+    CSB_V22_MESH_PIT_RIM = 6,
+    CSB_V22_MESH_PIT_SHAFT = 7
 } CSB_V22_MeshSurface;
 
 typedef struct CSB_V22_MeshVertex {
@@ -31,9 +33,9 @@ typedef struct CSB_V22_SceneMesh {
     int quad_count;
 } CSB_V22_SceneMesh;
 
-/* ReDMCSB DEFS.H wall/corridor, type-6 fake wall topology, fully closed
- * front/side doors and front-facing up/down stairs. Fail closed for side
- * stairs, other door states, pits and teleporters. */
+/* ReDMCSB DEFS.H wall/corridor, type-6 fake wall topology, open/closed
+ * doors, visible pits and front-facing up/down stairs. Fail closed for side
+ * stairs, moving/destroyed doors, invisible pits and teleporters. */
 int csb_v22_scene_mesh_build(const CSB_V22_SceneSnapshot *snapshot,
                               CSB_V22_SceneMesh *output);
 

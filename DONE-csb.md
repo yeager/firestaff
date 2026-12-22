@@ -7516,3 +7516,14 @@ F31 original-media tests apply state 0 to the authentic map-0 (7,15) door
 byte and verify that the isolated mesh drops from 40 to 38 quads. This
 validates state-dependent topology on original data; it does not exercise a
 live door event or the still-open moving/destroyed states.
+
+## V2.2 visible-pit mesh geometry
+
+ReDMCSB `DUNGEON.C` F0172:2628-2646 treats closed pits as corridor and open
+visible pits as a separate square appearance. The CSB 3D mesh now gives a
+closed pit floor and ceiling; an open visible pit has a four-piece rim and
+four inward shaft walls under a ceiling. Rim width and shaft depth are V2.2
+modelling choices. The focused local test verifies 38/45 quad counts, winding
+and rejection of invisible pits. Both F31 original-media baseline scenes
+still pass, but their two dungeon maps contain no pit square, so the new pit
+appearance has no original-media parity evidence yet.

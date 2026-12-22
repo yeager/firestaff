@@ -68,6 +68,59 @@ int csb_v22_scene_mesh_build(const CSB_V22_SceneSnapshot *snapshot,
             add_quad(&next, square, CSB_V22_MESH_WALL, n_back, back);
             add_quad(&next, square, CSB_V22_MESH_WALL, n_left, side_left);
             add_quad(&next, square, CSB_V22_MESH_WALL, n_right, side_right);
+        } else if (geometry_type == 2 && !(cell->raw_square & 8)) {
+            /* ReDMCSB DUNGEON.C F0172:2628-2646 presents a closed pit as
+             * a corridor. Its raw square still remains type 2. */
+            const float floor[4][3] = {{left, 0, near_z}, {right, 0, near_z},
+                                       {right, 0, far_z}, {left, 0, far_z}};
+            const float ceiling[4][3] = {{left, 1, far_z}, {right, 1, far_z},
+                                         {right, 1, near_z}, {left, 1, near_z}};
+            const float up[3] = {0, 1, 0};
+            const float down[3] = {0, -1, 0};
+            add_quad(&next, square, CSB_V22_MESH_FLOOR, up, floor);
+            add_quad(&next, square, CSB_V22_MESH_CEILING, down, ceiling);
+        } else if (geometry_type == 2 && (cell->raw_square & 8) &&
+                   !(cell->raw_square & 4)) {
+            /* ReDMCSB DUNGEON.C F0172:2628-2634 keeps open visible pits;
+             * DUNVIEW.C:7005-7013 draws their floor-hole bitmap. The
+             * one-fifth-width rim and unit-depth shaft are V2.2 geometry. */
+            float il = left + 0.2f, ir = right - 0.2f;
+            float izn = near_z - 0.2f, izf = far_z + 0.2f;
+            const float ceiling[4][3] = {{left, 1, far_z}, {right, 1, far_z},
+                                         {right, 1, near_z}, {left, 1, near_z}};
+            const float rim[4][4][3] = {
+                {{left, 0, near_z}, {right, 0, near_z},
+                 {right, 0, izn}, {left, 0, izn}},
+                {{left, 0, izf}, {right, 0, izf},
+                 {right, 0, far_z}, {left, 0, far_z}},
+                {{left, 0, izn}, {il, 0, izn},
+                 {il, 0, izf}, {left, 0, izf}},
+                {{ir, 0, izn}, {right, 0, izn},
+                 {right, 0, izf}, {ir, 0, izf}}
+            };
+            const float shaft[4][4][3] = {
+                {{il, 0, izn}, {ir, 0, izn},
+                 {ir, -1, izn}, {il, -1, izn}},
+                {{ir, 0, izf}, {il, 0, izf},
+                 {il, -1, izf}, {ir, -1, izf}},
+                {{il, 0, izf}, {il, 0, izn},
+                 {il, -1, izn}, {il, -1, izf}},
+                {{ir, 0, izn}, {ir, 0, izf},
+                 {ir, -1, izf}, {ir, -1, izn}}
+            };
+            const float n_shaft[4][3] = {
+                {0, 0, -1}, {0, 0, 1}, {1, 0, 0}, {-1, 0, 0}
+            };
+            const float up[3] = {0, 1, 0};
+            const float down[3] = {0, -1, 0};
+            int side;
+            add_quad(&next, square, CSB_V22_MESH_CEILING, down, ceiling);
+            for (side = 0; side < 4; ++side) {
+                add_quad(&next, square, CSB_V22_MESH_PIT_RIM, up,
+                         rim[side]);
+                add_quad(&next, square, CSB_V22_MESH_PIT_SHAFT,
+                         n_shaft[side], shaft[side]);
+            }
         } else if (geometry_type == 1 ||
                    (geometry_type == 4 &&
                     (cell->door_state == 0 || cell->door_state == 4))) {
