@@ -3624,8 +3624,9 @@ material and interaction coverage.
 Map-1 F0195 activation now feeds five source-cell positions from two groups
 and their edition-specific aspects into a GPU diagnostic in both F31 editions.
 The bounded aspect cache avoids repeated uploads in a static F31 probe.
-Measure moving-scene performance and verify movement and attacks after
-runtime ticks. Resolve F0115 occlusion and
+Measure moving-scene performance. The source-tick C37 turn now changes the
+GPU viewport; verify square-to-square movement and attacks after runtime
+ticks. Resolve F0115 occlusion and
 other Things before enabling V2.2 gameplay. The isolated viewport now draws
 these two mummy groups, but source draw ordering and actor visibility through
 doors and walls remain unverified.

@@ -128,6 +128,7 @@ int main(int argc, char **argv)
     size_t actor_changed = 0;
     size_t group_changed = 0;
     size_t active_changed = 0;
+    size_t turn_changed = 0;
     uint64_t cached_uploads = 0;
     float factor, near_plane = 0.05f, far_plane = 10.0f;
     int quads, entrance_quads;
@@ -137,8 +138,8 @@ int main(int argc, char **argv)
     int runtime_initialized = 0;
     int bench = argc == 5 && strcmp(argv[4], "--bench") == 0;
     int ok = 0;
-    if (argc != 4 && argc != 5 && argc != 6 && argc != 7 && argc != 8) {
-        fputs("usage: probe original-DUNGEON.DAT original-GRAPHICS.DAT original-CHTW.EXP [reference.ppm [low-exposure.ppm [actor.ppm [active.ppm]]] | --bench]\n",
+    if (argc < 4 || argc > 9) {
+        fputs("usage: probe original-DUNGEON.DAT original-GRAPHICS.DAT original-CHTW.EXP [reference.ppm [low-exposure.ppm [actor.ppm [active.ppm [turned.ppm]]]] | --bench]\n",
               stderr);
         return 2;
     }
@@ -379,7 +380,7 @@ int main(int argc, char **argv)
             sizeof(mummy_rgba), CSB_V22_F31_MUMMY_FRONT_WIDTH,
             CSB_V22_F31_MUMMY_FRONT_HEIGHT, view_projection,
             second, pixels, WIDTH * 4) ||
-        !write_capture(argc == 7 ? argv[6] : NULL, second)) goto cleanup;
+        !write_capture(argc >= 7 ? argv[6] : NULL, second)) goto cleanup;
     for (i = 0; i < pixels; i += 4)
         actor_changed += memcmp(first + i, second + i, 3u) != 0;
     if (actor_changed < 1000u) goto cleanup;
@@ -427,6 +428,11 @@ int main(int argc, char **argv)
     runtime->party_x = 2;
     runtime->party_y = 10;
     runtime->party_dir = 3;
+    runtime->variant_id = strstr(argv[3], "CHTWJ.EXP")
+        ? CSB_V1_VARIANT_FMTOWNS_JA : CSB_V1_VARIANT_FMTOWNS_EN;
+    runtime->party_state.PartyMapX = 2;
+    runtime->party_state.PartyMapY = 10;
+    runtime->party_state.PartyDirection = 3;
     if (csb_v1_runtime_f0195_group_add_all_active_groups(runtime) != 12 ||
         !csb_v22_scene_snapshot_build(square, &dungeon, 1, 2, 10, 3,
                                        &active_snapshot) ||
@@ -493,7 +499,7 @@ int main(int argc, char **argv)
             &renderer, &packet, group_draws, active_actor_count,
             view_projection,
             second, pixels, WIDTH * 4) ||
-        !write_capture(argc == 8 ? argv[7] : NULL, second)) goto cleanup;
+        !write_capture(argc >= 8 ? argv[7] : NULL, second)) goto cleanup;
     for (i = 0; i < pixels; i += 4)
         active_changed += memcmp(first + i, second + i, 3u) != 0;
     if (active_changed < 100u) goto cleanup;
@@ -544,12 +550,26 @@ int main(int argc, char **argv)
         record[4] = 10u;
         if (!rejected) goto cleanup;
     }
-    printf("CSB V2.2 reusable GL: door=%d entrance=%d active=%d actors=%d uploads=%llu changed=%zu transitions=%zu palette_changed=%zu atmosphere_changed=%zu exposure_changed=%zu actor_changed=%zu group_changed=%zu active_changed=%zu viewport=door/entrance/palette/invalid/unresolved-gate/active-mummy restored=yes\n",
+    /* ReDMCSB GROUP1.C F0195 schedules C37 at GameTime + 1; F0002
+     * processes the heap before incrementing GameTime. */
+    if (csb_v1_runtime_tick_v1(runtime) != 1 ||
+        csb_v1_runtime_tick_v1(runtime) != 1 ||
+        runtime->active_group_state[0].group_thing != 0x1003u ||
+        runtime->active_group_state[0].directions != 0x0005u ||
+        !csb_v22_gl_viewport_draw(
+            &viewport, profile, runtime, initial_palette,
+            view_projection, first, pixels, WIDTH * 4,
+            &viewport_quads) ||
+        !write_capture(argc == 9 ? argv[8] : NULL, first)) goto cleanup;
+    for (i = 0; i < pixels; i += 4)
+        turn_changed += memcmp(first + i, second + i, 3u) != 0;
+    if (turn_changed < 100u) goto cleanup;
+    printf("CSB V2.2 reusable GL: door=%d entrance=%d active=%d actors=%d uploads=%llu changed=%zu transitions=%zu palette_changed=%zu atmosphere_changed=%zu exposure_changed=%zu actor_changed=%zu group_changed=%zu active_changed=%zu turn_changed=%zu viewport=door/entrance/palette/invalid/unresolved-gate/active-mummy restored=yes\n",
            quads, entrance_quads, active_quads, active_actor_count,
            (unsigned long long)cached_uploads,
            changed, transitions, palette_changed,
            atmosphere_changed, exposure_changed, actor_changed,
-           group_changed, active_changed);
+           group_changed, active_changed, turn_changed);
     ok = 1;
 cleanup:
     if (!ok) fprintf(stderr, "FAIL: reusable CSB V2.2 GL original-media probe: %s\n",

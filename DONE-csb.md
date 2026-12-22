@@ -7920,3 +7920,15 @@ pixels. An unresolved owner or an unsupported creature type still rejects
 the frame without changing output.
 This verifies the read-only viewport path, not M11 gameplay integration,
 source F0115 occlusion or moving-group parity.
+
+## V2.2 source-tick mummy turn
+
+The focused F31 GPU probe now advances the authentic CSB runtime twice after
+F0195 map-1 activation. ReDMCSB `GROUP1.C` F0195 schedules C37 at game time
+plus one, and F0002 processes the event heap before incrementing time. Both
+English and Japanese original-media runs change group `0x1003` packed
+Directions from `0x0000` to `0x0005`; the reusable V2.2 viewport reacts
+without any test-written actor transform. The resulting frame changes 8,981
+of 256,000 pixels, and the English turned frame was visually inspected.
+This verifies a source-driven turn and aspect refresh, not square-to-square
+movement, attack animation or emulator image parity.
