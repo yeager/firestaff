@@ -3551,8 +3551,9 @@ V2.2 Modern is the requested CSB 3D mode. The bounded indexed-palette to
 linear-albedo material conversion and PC/I34 view-square coordinate mapping
 are implemented, including direction-relative map addresses. A read-only
 19-cell source snapshot now records square type and door state; it is not
-connected to a scene renderer. Build
-source-derived wall, floor, ceiling, door, object and creature meshes and
+connected to a scene renderer. A wall/corridor quad mesh is available for
+source-only views. Build pit, stair, door, teleporter, fake-wall, object and
+creature meshes and
 original-media textures; supply verified normal and
 roughness maps. Integrate GPU lighting, HDR environment lighting, contact
 shadows, atmospheric depth, reflections, tone mapping, bloom, temporal AA and

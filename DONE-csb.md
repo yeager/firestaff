@@ -7391,3 +7391,14 @@ original FM Towns dungeon files, the initial view reports 19 in-map cells,
 front of the closed D1C door at map 0 (7,15); both editions report door
 state 4. The 76 source F0150 coordinate comparisons also pass in each. This
 proves scene data selection at these poses, not geometry or visual parity.
+
+## V2.2 wall and corridor mesh
+
+The source snapshot now produces unit-scale wall faces and corridor floor and
+ceiling quads with consistent outward normals and source-square references.
+The local test checks all quad normals against vertex winding, spatial
+placement and rejection without changing the prior mesh. Both original
+FM Towns dungeon files produce 60 quads for the initial 11-wall,
+eight-corridor view. A closed-door source view is rejected because it needs
+door orientation and moving-panel geometry. No GPU frame, texture or
+interactive 3D rendering is proven.

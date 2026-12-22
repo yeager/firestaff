@@ -36,6 +36,13 @@ state without advancing simulation or modifying the map. A missing source
 square rejects the whole snapshot. The original FM Towns English/Japanese
 tests also locate a closed D1C door at map 0 (7,15), state 4. Object chains,
 door orientation and moving state must be joined before mesh generation.
+`csb_v22_scene_mesh_build` now constructs unit-scale wall faces and corridor
+floor/ceiling quads from a valid source snapshot. It validates the source
+square byte and local coordinate before emitting geometry. Both original
+FM Towns start views produce 60 quads from 11 walls and eight corridors.
+The tested closed-door view is rejected because door panels, frames and
+animation have no admitted mesh yet. This geometry is not connected to a
+GPU draw path, source textures, lights or collision/hit zones.
 
 ## Required render path
 

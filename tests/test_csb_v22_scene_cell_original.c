@@ -3,6 +3,7 @@
 #include "csb_v1_dungeon_loader_pc34_compat.h"
 #include "csb_v22_scene_cell.h"
 #include "csb_v22_scene_snapshot.h"
+#include "csb_v22_scene_mesh.h"
 
 #include <stdint.h>
 #include <stddef.h>
@@ -30,6 +31,7 @@ int main(void)
     const char *path = getenv("FIRESTAFF_CSB_DUNGEON_DAT");
     CSB_V1_DungeonData dungeon;
     CSB_V22_SceneSnapshot snapshot;
+    CSB_V22_SceneMesh mesh;
     int level, px, py, direction, x, y, square, count = 0;
     int wall_count = 0;
     int door_count = 0;
@@ -51,6 +53,12 @@ int main(void)
     if (!csb_v22_scene_snapshot_build(read_source_square, &dungeon, level,
                                        px, py, direction, &snapshot)) {
         fputs("FAIL: cannot build original source scene snapshot\n", stderr);
+        csb_v1_dungeon_free(&dungeon);
+        return 1;
+    }
+    if (!csb_v22_scene_mesh_build(&snapshot, &mesh) ||
+        mesh.quad_count != 60) {
+        fputs("FAIL: original entrance wall/corridor mesh\n", stderr);
         csb_v1_dungeon_free(&dungeon);
         return 1;
     }
@@ -122,6 +130,13 @@ int main(void)
                         snapshot.cells[3].square_type != 4 ||
                         snapshot.cells[3].door_state != (raw & 7)) {
                         fputs("FAIL: original D1C door snapshot\n", stderr);
+                        csb_v1_dungeon_free(&dungeon);
+                        return 1;
+                    }
+                    if (csb_v22_scene_mesh_build(&snapshot, &mesh) ||
+                        mesh.quad_count != 60) {
+                        fputs("FAIL: unmodelled door was admitted as a mesh\n",
+                              stderr);
                         csb_v1_dungeon_free(&dungeon);
                         return 1;
                     }
