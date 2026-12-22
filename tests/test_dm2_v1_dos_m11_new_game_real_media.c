@@ -5428,8 +5428,8 @@ static int dos_poison_resume_candidate_check(
         fputs("FAIL: mutated retail SKSAVE candidate did not commit\n", stderr);
         return 0;
     }
-    /* Match m11_dm2_resume_from_save_path's post-commit handoff; then open
-     * inventory with the normal M11 input action. */
+    /* Select the DOS portrait through event 7. The source event opens the
+     * character sheet, so a second host toggle would close it. */
     view->dm2State.startup_menu_active = 0;
     view->dm2State.level_loaded = 1;
     if (!dm2_v1_dungeon_input_owner_init(&input_owner, profile->graphics_md5) ||
@@ -5445,9 +5445,8 @@ static int dos_poison_resume_candidate_check(
     overlay_mask = (uint8_t *)calloc(1u, M11_FB_WIDTH * M11_FB_HEIGHT);
     if (!prior_frame || !overlay_mask) goto done;
     memcpy(prior_frame, framebuffer, M11_FB_WIDTH * M11_FB_HEIGHT);
-    if (M11_GameView_HandleInput(view, M12_MENU_INPUT_INVENTORY_TOGGLE) !=
-            M11_GAME_INPUT_REDRAW || !view->inventoryPanelActive) {
-        fputs("FAIL: M11 inventory input did not open after candidate Resume\n",
+    if (!view->inventoryPanelActive) {
+        fputs("FAIL: DOS portrait event did not open inventory after candidate Resume\n",
               stderr);
         goto done;
     }

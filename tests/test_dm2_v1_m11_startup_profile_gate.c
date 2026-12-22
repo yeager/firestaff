@@ -9490,6 +9490,7 @@ int main(void) {
         DM2_V1_RuntimeSourceHeroStateReceipt poison_before;
         DM2_V1_RuntimeSourceHeroStateReceipt poison_after;
         int poison_actor = 0;
+        int16_t poison_damage_slot = -1;
         DM2_V1_SourceTimer ench_flag_timer;
         DM2_V1_RuntimeSourceHeroStateReceipt ench_flag_after;
         DM2_V1_SourceTimer light_timer;
@@ -10313,17 +10314,42 @@ int main(void) {
                                 DM2_V1_SOURCE_TIMER_OK,
                         "DM2 admits source 0x4B POISON after GAME_LOAD commit");
             dm2_v1_runtime_tick();
-            expect_true(dm2_v1_runtime_last_proceed_timers_receipt(
+            {
+                DM2_V1_SourceTimer damage_timer;
+                uint16_t damage_source_slot = UINT16_MAX;
+                int16_t damage_timeridx = -1;
+                memset(&damage_timer, 0, sizeof(damage_timer));
+                expect_true(dm2_v1_runtime_last_proceed_timers_receipt(
                             &commit_tick_receipt) == 1 &&
                             commit_tick_receipt.type_tally[
                                 DM2_V1_TIMER_POISON] > 0 &&
                             commit_tick_receipt.handler_rejected_count == 0 &&
                             dm2_v1_runtime_get_source_hero_state(
                                 (uint8_t)poison_actor, &poison_after) == 1 &&
-                            poison_after.cur_hp == poison_before.cur_hp &&
+                            poison_after.cur_hp == poison_before.cur_hp - 1 &&
+                            poison_after.damage_suffered == 1 &&
+                            dm2_v1_runtime_get_source_hero_timer_state(
+                                (uint8_t)poison_actor, &damage_timeridx,
+                                NULL, NULL) == 1 &&
+                            damage_timeridx >= 0 &&
+                            dm2_v1_runtime_get_damage_timer(
+                                (uint8_t)poison_actor,
+                                &damage_source_slot, &damage_timer) == 1 &&
+                            damage_source_slot == (uint16_t)damage_timeridx &&
+                            damage_timer.actor == (uint8_t)poison_actor &&
+                            (damage_timer.ticks_and_map &
+                                DM2_V1_SOURCE_TIMER_TICK_MASK) ==
+                                (uint32_t)dm2_v1_runtime_get_tick_count() + 5u &&
                             poison_after.heroflag ==
                                 (uint16_t)(poison_before.heroflag | 0x2800u),
-                        "DM2 applies source 0x4B POISON wound semantics to the committed c_hero");
+                        "DM2 applies poison pending damage to HP and schedules the source 0x0C indicator timer");
+                poison_damage_slot = damage_timeridx;
+            }
+            poison_timer.ticks_and_map = 14u |
+                ((uint32_t)(uint8_t)commit_map << 24);
+            expect_true(dm2_v1_runtime_enqueue_source_timer(
+                            &poison_timer, 12u) == DM2_V1_SOURCE_TIMER_OK,
+                        "DM2 admits a second source poison wound before indicator expiry");
             memset(&ench_flag_timer, 0, sizeof(ench_flag_timer));
             ench_flag_timer.ticks_and_map = 14u |
                 ((uint32_t)(uint8_t)commit_map << 24);
@@ -10342,6 +10368,29 @@ int main(void) {
                                 (uint8_t)poison_actor, &ench_flag_after) == 1 &&
                             (ench_flag_after.heroflag & 0x4000u) != 0u,
                         "DM2 applies source 0x47 HERO_ENCH_FLAG to the committed c_hero");
+            {
+                DM2_V1_SourceTimer refreshed;
+                uint16_t source_slot = UINT16_MAX;
+                int16_t timeridx = -1;
+                DM2_V1_RuntimeSourceHeroStateReceipt wounded;
+                memset(&refreshed, 0, sizeof(refreshed));
+                expect_true(poison_damage_slot >= 0 &&
+                            dm2_v1_runtime_get_source_hero_state(
+                                (uint8_t)poison_actor, &wounded) == 1 &&
+                            wounded.cur_hp == poison_before.cur_hp - 2 &&
+                            dm2_v1_runtime_get_source_hero_timer_state(
+                                (uint8_t)poison_actor, &timeridx,
+                                NULL, NULL) == 1 &&
+                            timeridx == poison_damage_slot &&
+                            dm2_v1_runtime_get_damage_timer(
+                                (uint8_t)poison_actor, &source_slot,
+                                &refreshed) == 1 &&
+                            source_slot == (uint16_t)poison_damage_slot &&
+                            (refreshed.ticks_and_map &
+                                DM2_V1_SOURCE_TIMER_TICK_MASK) ==
+                                (uint32_t)dm2_v1_runtime_get_tick_count() + 5u,
+                        "DM2 refreshes the same source 0x0C slot after a second poison wound");
+            }
             for (int cloud_tick = 0; cloud_tick < 1; ++cloud_tick)
                 dm2_v1_runtime_tick();
             expect_true(dm2_v1_runtime_last_proceed_timers_receipt(
@@ -10379,6 +10428,25 @@ int main(void) {
                             commit_frame_receipt.valid &&
                             commit_frame_receipt.m11_consume_frame,
                         "DM2 produces the first source-owned runtime frame after the committed tick");
+            dm2_v1_runtime_tick();
+            dm2_v1_runtime_tick();
+            expect_true(dm2_v1_runtime_get_damage_timer(
+                            (uint8_t)poison_actor, NULL,
+                            &poison_timer) == 1,
+                        "DM2 keeps refreshed damage indicator active on its former expiry tick");
+            dm2_v1_runtime_tick();
+            {
+                int16_t damage_timeridx = 0;
+                expect_true(dm2_v1_runtime_last_proceed_timers_receipt(
+                                &commit_tick_receipt) == 1 &&
+                            commit_tick_receipt.type_tally[
+                                DM2_V1_TIMER_PROCESS_0C] > 0 &&
+                            dm2_v1_runtime_get_source_hero_timer_state(
+                                (uint8_t)poison_actor, &damage_timeridx,
+                                NULL, NULL) == 1 &&
+                            damage_timeridx == -1,
+                        "DM2 expires the poison damage indicator after five source ticks");
+            }
         }
         M11_GameView_Shutdown(&commit_view);
     }

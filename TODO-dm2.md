@@ -12,35 +12,30 @@ open; this pointer result does not establish those state transitions.
 ## Native damage indicator ownership
 
 SKProject skhero.cpp:2790–2829 schedules the five-tick 0x0C hero
-damage indicator after distributing pending damage. Firestaff currently
-writes damagesuffered on several paths without assigning an active hero
-timeridx, and the M11 viewport lacks the DRAW_PLAYER_DAMAGE pass from
-skguidr5.cpp:4534–4553. Implement and verify the timer lifecycle before
-binding the native indicator raster. A standalone raster test cannot
-establish natural gameplay parity.
+damage indicator after distributing pending damage. Firestaff now owns the
+nonlethal live pending-damage, HP, displayed-wound and 0x0C timer lifecycle
+for CCM, cloud and poison callbacks, but the M11 viewport still lacks the
+DRAW_PLAYER_DAMAGE pass from skguidr5.cpp:4534–4553. A standalone raster
+test cannot establish natural gameplay parity.
 The eight bundled DOS SKSAVE0–3 `.dat`/`.bak` entries contain no hero with
 an active `timeridx` or nonzero `damagesuffered`, so they do not supply a
-saved live-indicator frame. A source-order runtime pass needs separate
-pending-damage ownership, HP/defeat handling, and a stable refreshable
-timer slot before the HUD can consume this state. The source timer queue now
-supports reordering an existing ticket and separately allocating a reusable
-16-bit source slot after load and deletion (DONE-dm2.md). The runtime has not
-yet bound that source slot to `c_hero.timeridx`; resolve pending damage,
-defeat and timer ownership together before drawing the indicator.
+saved live-indicator frame. The source timer queue allocates a reusable
+16-bit slot separately from its ticket, and the live runtime now stores
+that slot in `c_hero.timeridx` for surviving wounds (DONE-dm2.md).
 The DOS source keeps pending wounds in `v1e0bb0[hero]`, separate from
 `c_hero::damagesuffered` (`SKWINDOS/dm2bya.cpp:3019-3060`). Its loop calls
 `SKW_PROCESS_PLAYERS_DAMAGE` after input and sound queueing
 (`SKWINDOS/dm2byf.cpp:6250-6253`): a surviving hero loses HP, receives the
 displayed wound amount, and gets a new or refreshed type-0x0C timer due in
-five ticks. Firestaff's live CCM, cloud and poison callbacks currently write
-directly to `damagesuffered`; they need a separate pending buffer and
-transaction rollback before the source timer slot can be bound safely.
-The existing original-media startup gate seeds an authenticated New Game
-party with a poison timer and currently asserts unchanged HP after that
-tick. Replace that expectation with HP loss, displayed damage and a stable
-0x0C source-slot/expiry postcondition when the full live owner is present.
-Lethal wounds must invoke the original defeat owner; retaining them as
-pending without a proven defeat path is only a fail-closed intermediate.
+five ticks. The original-media startup gate seeds an authenticated New Game
+party with two poison wounds and verifies HP loss, displayed damage, source
+slot identity, refresh and expiry. It is an in-memory fixture, not a
+natural gameplay hit or an original-executable matched scene. Lethal wounds
+remain pending because `SKW_PLAYER_DEFEATED` also drops inventory, creates
+a death record and updates party selection (`SKWINDOS/dm2byh.cpp:727-805`).
+Implement that full defeat transaction before claiming lethal parity.
+The GAME_LOAD candidate's wound callbacks still use their earlier direct
+`damagesuffered` path; align them with the live owner separately.
 Delayed PROCESS_SOUND class order now follows the DOS source and the private
 candidate gate passes. Verify audible replay and live 0x15 timer processing
 against the original executable before claiming full sound parity.

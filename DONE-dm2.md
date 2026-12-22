@@ -3778,3 +3778,17 @@ checks the stored bytes and replays them through GEN1, resolving the same
 sample. The sound-queue unit test, original-media PROCESS_SOUND gate, DOS
 ornate sound and DOS New Game tests pass after the change. Live audible
 output and a matched original-executable sound trace remain open.
+
+2026-12-22 DM2 DOS nonlethal pending damage: SKProject
+`SKWINDOS/dm2bya.cpp:3019-3060` separates pending wounds from the displayed
+`c_hero::damagesuffered` value. The live CCM, cloud and poison callbacks now
+accumulate a separate pending amount; source tick processing subtracts HP,
+sets the displayed wound and creates or refreshes a five-tick 0x0C timer
+using `c_hero::timeridx` as its source slot. Door/cloud/poison rollback
+restores pending amounts with the party. The authenticated DOS New Game
+fixture passes two poison wounds, stable source-slot refresh and expiry;
+DOS New Game, poison HUD, antidote, reflector cloud, public WIELD, cloud
+unit and timer-dispatch tests also pass locally. The poison HUD fixture now
+uses the portrait event's already-open character sheet instead of toggling
+it closed. This does not verify natural combat damage, lethal defeat,
+damage-number raster or other platforms.

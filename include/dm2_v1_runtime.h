@@ -155,6 +155,7 @@ typedef struct {
     int16_t first_item;
     uint16_t heroflag;
     uint8_t hand_cooldown[3];
+    int16_t damage_suffered;
 } DM2_V1_RuntimeSourceHeroStateReceipt;
 
 /* Read-only result of the most recent type-0x32 ornate sound request.
@@ -2008,6 +2009,10 @@ int dm2_v1_runtime_get_source_hero_timer_state(uint8_t champion,
                                                int16_t *out_timeridx,
                                                uint16_t *out_heroflag,
                                                int16_t *out_cur_hp);
+/* Read the unique live 0x0C timer owned by c_hero::timeridx. */
+int dm2_v1_runtime_get_damage_timer(uint8_t champion,
+                                    uint16_t *out_source_slot,
+                                    DM2_V1_SourceTimer *out_timer);
 /* Live source type-0x4b timer receipt for potion-cure postconditions. */
 int dm2_v1_runtime_get_poison_timer_summary(uint8_t champion,
                                             uint16_t *out_count,

@@ -243,6 +243,9 @@ struct DM2_V1_RuntimeState {
      * mutations. */
     DM2_V1_Party source_party;
     int source_party_valid;
+    /* SKWINDOS/dm2bya.cpp:3019-3060 v1e0bb0 is distinct from the
+     * c_hero::damagesuffered value shown by the damage indicator. */
+    int16_t source_pending_hero_damage[DM2_MAX_HEROES];
     int source_weather_light_valid;
     /* c_startend.cpp/ddat.v1e0288: the one-based hero number excluded by
      * PROCESS_POISON.  This is transferred with the GAME_LOAD party owner. */
@@ -7074,6 +7077,8 @@ int dm2_v1_runtime_commit_source_game_load(DM2_V1_BootProfile *boot_profile)
     memset(&rt->source_push_pull_pending, 0,
            sizeof(rt->source_push_pull_pending));
     rt->source_party = candidate->party;
+    memset(rt->source_pending_hero_damage, 0,
+           sizeof(rt->source_pending_hero_damage));
     memset(rt->source_command_hand, 0, sizeof(rt->source_command_hand));
     for (int hero = 0; hero < DM2_MAX_HEROES; ++hero) {
         for (int hand = 0; hand < 2; ++hand) {
@@ -9691,9 +9696,9 @@ static int16_t dm2_runtime_ccm_wound_player(void *context, int16_t hero_idx,
         return 0;
     hero = &goal->runtime->source_party.hero[hero_idx];
     if (hero->curHP <= 0) return 0;
-    pending = (int32_t)hero->damagesuffered + damage;
+    pending = (int32_t)goal->runtime->source_pending_hero_damage[hero_idx] + damage;
     if (pending > INT16_MAX) pending = INT16_MAX;
-    hero->damagesuffered = (int16_t)pending;
+    goal->runtime->source_pending_hero_damage[hero_idx] = (int16_t)pending;
     hero->heroflag = (int16_t)((uint16_t)hero->heroflag |
                                DM2_V1_HERO_FLAG_0800);
     return damage;
@@ -11841,6 +11846,7 @@ static int dm2_runtime_door_step_timer(void *user,
         DM2_V1_HeroAttackPartyCallbacks party_cb;
         DM2_V1_DropRng rng_before;
         DM2_V1_Party party_before;
+        int16_t pending_damage_before[DM2_MAX_HEROES];
         DM2_V1_SoundQueueState sound_before;
         DM2_V1_SoundSsoundEntry *sound_entries_before = NULL;
         size_t sound_entries_before_size = 0u;
@@ -11869,6 +11875,8 @@ static int dm2_runtime_door_step_timer(void *user,
         }
 
         party_before = rt->source_party;
+        memcpy(pending_damage_before, rt->source_pending_hero_damage,
+               sizeof(pending_damage_before));
         rng_before = rt->session_rng;
         sound_before = rt->sound_queue;
         queue_before = rt->timer_queue;
@@ -11913,6 +11921,8 @@ static int dm2_runtime_door_step_timer(void *user,
                     receipt ? receipt->game_tick : (uint32_t)rt->tick_count,
                     source_index)) {
                 rt->source_party = party_before;
+                memcpy(rt->source_pending_hero_damage,
+                       pending_damage_before, sizeof(pending_damage_before));
                 rt->session_rng = rng_before;
                 rt->sound_queue = sound_before;
                 if (sound_entries_before && sound_before.ssound_entries)
@@ -11938,6 +11948,8 @@ static int dm2_runtime_door_step_timer(void *user,
         dm2_runtime_record_wr16(rt, live_door_record + 2, door_attributes);
         if (dm2_v1_runtime_enqueue_source_timer(&next, source_index) != 0) {
             rt->source_party = party_before;
+            memcpy(rt->source_pending_hero_damage,
+                   pending_damage_before, sizeof(pending_damage_before));
             rt->session_rng = rng_before;
             rt->sound_queue = sound_before;
             if (sound_entries_before && sound_before.ssound_entries)
@@ -13984,10 +13996,10 @@ static int16_t dm2_runtime_cloud_wound_party(
     hero = &rt->source_party.hero[hero_idx];
     if (hero->curHP == 0)
         return 0;
-    pending = (int32_t)hero->damagesuffered + damage;
+    pending = (int32_t)rt->source_pending_hero_damage[hero_idx] + damage;
     if (pending > INT16_MAX)
         pending = INT16_MAX;
-    hero->damagesuffered = (int16_t)pending;
+    rt->source_pending_hero_damage[hero_idx] = (int16_t)pending;
     hero->heroflag = (int16_t)((uint16_t)hero->heroflag |
                                DM2_V1_HERO_FLAG_0800);
     return damage;
@@ -14028,6 +14040,7 @@ static int dm2_runtime_process_cloud_timer(
     int rng_backed_up = 0;
     DM2_V1_Party party_backup;
     int party_backed_up = 0;
+    int16_t pending_damage_backup[DM2_MAX_HEROES];
     DM2_V1_SourceTimerQueue timer_queue_backup;
     uint8_t *caii_backup = NULL;
     size_t caii_backup_bytes = 0u;
@@ -14106,6 +14119,8 @@ static int dm2_runtime_process_cloud_timer(
     rng_backup = rt->session_rng;
     rng_backed_up = 1;
     party_backup = rt->source_party;
+    memcpy(pending_damage_backup, rt->source_pending_hero_damage,
+           sizeof(pending_damage_backup));
     party_backed_up = rt->source_party_valid;
     if (!dungeon->raw_data || dungeon->raw_size <= 0) goto cloud_runtime_rollback;
     raw_backup = (uint8_t *)malloc((size_t)dungeon->raw_size);
@@ -14438,7 +14453,11 @@ cloud_runtime_rollback:
     }
     if (sound_backed_up) rt->sound_queue = sound_backup;
     if (rng_backed_up) rt->session_rng = rng_backup;
-    if (party_backed_up) rt->source_party = party_backup;
+    if (party_backed_up) {
+        rt->source_party = party_backup;
+        memcpy(rt->source_pending_hero_damage, pending_damage_backup,
+               sizeof(pending_damage_backup));
+    }
     if (timer_queue_backed_up) rt->timer_queue = timer_queue_backup;
     if (caii_backed_up && caii_backup && rt->caii.slots)
         memcpy(rt->caii.slots, caii_backup, caii_backup_bytes);
@@ -14689,6 +14708,7 @@ static int dm2_runtime_poison_timer(
     DM2_V1_RuntimeState *rt = (DM2_V1_RuntimeState *)context;
     DM2_V1_Hero *hero;
     DM2_V1_Hero hero_backup;
+    int16_t pending_damage_backup;
     DM2_V1_SourceTimerQueue queue_backup;
     DM2_V1_SourceTimer continuation;
     int map;
@@ -14715,6 +14735,7 @@ static int dm2_runtime_poison_timer(
         return 0;
 
     hero_backup = *hero;
+    pending_damage_backup = rt->source_pending_hero_damage[actor];
     queue_backup = rt->timer_queue;
     counters = timer->value_a;
     hero->poisoned = (int8_t)(hero->poisoned - 1);
@@ -14724,9 +14745,9 @@ static int dm2_runtime_poison_timer(
     wound = ((int32_t)counters + 0x1e) >> 6;
     if (wound < 1) wound = 1;
     if (hero->curHP != 0) {
-        int32_t pending = (int32_t)hero->damagesuffered + wound;
+        int32_t pending = (int32_t)rt->source_pending_hero_damage[actor] + wound;
         if (pending > INT16_MAX) pending = INT16_MAX;
-        hero->damagesuffered = (int16_t)pending;
+        rt->source_pending_hero_damage[actor] = (int16_t)pending;
     }
     hero->heroflag = (int16_t)((uint16_t)hero->heroflag | 0x2800u);
     counters = (int16_t)(counters - 1);
@@ -14752,6 +14773,7 @@ static int dm2_runtime_poison_timer(
                 DM2_V1_SOURCE_TIMER_OK) {
                 rt->timer_queue = queue_backup;
                 *hero = hero_backup;
+                rt->source_pending_hero_damage[actor] = pending_damage_backup;
                 return 0;
             }
         }
@@ -16253,6 +16275,68 @@ static void dm2_runtime_repeat_hand_commands(DM2_V1_RuntimeState *rt)
 static void dm2_runtime_update_mana_tick(DM2_V1_RuntimeState *rt);
 static void dm2_runtime_tick_pending_push_pull(DM2_V1_RuntimeState *rt);
 
+/* SKWINDOS/dm2bya.cpp:3019-3060 consumes v1e0bb0 after the input and
+ * sound passes in dm2byf.cpp:6250-6253. Keep the source timerarray slot
+ * stored in c_hero::timeridx distinct from the queue's additive ticket. */
+static void dm2_runtime_process_players_damage(DM2_V1_RuntimeState *rt)
+{
+    uint32_t due;
+    int map;
+    if (!rt || !rt->source_party_valid ||
+        rt->source_party.heros_in_party < 0 ||
+        rt->source_party.heros_in_party > DM2_MAX_HEROES ||
+        rt->tick_count < 0 ||
+        (uint32_t)rt->tick_count > DM2_V1_SOURCE_TIMER_TICK_MASK - 5u)
+        return;
+    map = rt->dungeon_level;
+    if (map < 0 || map > 0xff) return;
+    due = (uint32_t)rt->tick_count + 5u;
+    for (int i = 0; i < rt->source_party.heros_in_party; ++i) {
+        DM2_V1_Hero *hero = &rt->source_party.hero[i];
+        int16_t wound = rt->source_pending_hero_damage[i];
+        if (wound <= 0 || hero->curHP <= 0) continue;
+        /* SKW_PLAYER_DEFEATED also drops inventory, creates the death
+         * record and updates party selection (dm2byh.cpp:727-805).
+         * Preserve lethal pending damage until that owner is admitted. */
+        if (wound >= hero->curHP) continue;
+        if (hero->timeridx == -1) {
+            DM2_V1_SourceTimer timer;
+            uint16_t source_slot = UINT16_MAX;
+            memset(&timer, 0, sizeof(timer));
+            timer.ticks_and_map = ((uint32_t)map << 24) | due;
+            timer.type = DM2_V1_TIMER_PROCESS_0C;
+            timer.actor = (uint8_t)i;
+            if (dm2_v1_source_timer_enqueue_allocated(
+                    &rt->timer_queue, &timer, &source_slot, NULL) !=
+                    DM2_V1_SOURCE_TIMER_OK || source_slot > INT16_MAX)
+                continue;
+            hero->timeridx = (int16_t)source_slot;
+        } else {
+            uint32_t ticket = 0u;
+            int matches = 0;
+            if (hero->timeridx < 0) continue;
+            for (size_t t = 0u; t < rt->timer_queue.count; ++t) {
+                if (rt->timer_queue.source_indices[t] !=
+                    (uint16_t)hero->timeridx) continue;
+                if (rt->timer_queue.timers[t].type !=
+                        DM2_V1_TIMER_PROCESS_0C ||
+                    rt->timer_queue.timers[t].actor != (uint8_t)i) {
+                    matches = 2;
+                    break;
+                }
+                ticket = rt->timer_queue.tickets[t];
+                ++matches;
+            }
+            if (matches != 1 || !dm2_v1_source_timer_update_due_tick(
+                    &rt->timer_queue, ticket, map, due)) continue;
+        }
+        hero->curHP = (int16_t)(hero->curHP - wound);
+        hero->damagesuffered = wound;
+        hero->heroflag = (int16_t)((uint16_t)hero->heroflag | 0x0800u);
+        rt->source_pending_hero_damage[i] = 0;
+    }
+}
+
 void dm2_v1_runtime_tick(void) {
     DM2_V1_RuntimeState *rt = &g_dm2_runtime;
 
@@ -16488,6 +16572,8 @@ void dm2_v1_runtime_tick(void) {
         memset(&snd_receipt, 0, sizeof(snd_receipt));
         dm2_v1_sound_queue_sound8_flush(&rt->sound_queue, 0, &snd_receipt);
     }
+
+    dm2_runtime_process_players_damage(rt);
 
     /* CDDA flush: push queued FM Towns PCM to the SDL3 audio stream */
     {
@@ -30664,6 +30750,35 @@ int dm2_v1_runtime_get_source_hero_timer_state(uint8_t champion,
     return 1;
 }
 
+int dm2_v1_runtime_get_damage_timer(uint8_t champion,
+                                    uint16_t *out_source_slot,
+                                    DM2_V1_SourceTimer *out_timer)
+{
+    const DM2_V1_RuntimeState *rt = &g_dm2_runtime;
+    const DM2_V1_Hero *hero;
+    size_t match = 0u;
+    if (!out_timer || !rt->source_party_valid ||
+        champion >= (uint8_t)rt->source_party.heros_in_party)
+        return 0;
+    hero = &rt->source_party.hero[champion];
+    if (hero->timeridx < 0) return 0;
+    for (size_t i = 0u; i < rt->timer_queue.count; ++i) {
+        if (rt->timer_queue.source_indices[i] !=
+                (uint16_t)hero->timeridx)
+            continue;
+        if (match != 0u) return 0;
+        match = i + 1u;
+    }
+    if (match == 0u) return 0;
+    if (rt->timer_queue.timers[match - 1u].type !=
+            DM2_V1_TIMER_PROCESS_0C ||
+        rt->timer_queue.timers[match - 1u].actor != champion)
+        return 0;
+    if (out_source_slot) *out_source_slot = (uint16_t)hero->timeridx;
+    *out_timer = rt->timer_queue.timers[match - 1u];
+    return 1;
+}
+
 int dm2_v1_runtime_get_source_hero_state(
     uint8_t champion, DM2_V1_RuntimeSourceHeroStateReceipt *out_state) {
     const DM2_V1_Hero *hero;
@@ -30695,6 +30810,7 @@ int dm2_v1_runtime_get_source_hero_state(
     out_state->poison = hero->poison;
     out_state->first_item = hero->item[0];
     out_state->heroflag = (uint16_t)hero->heroflag;
+    out_state->damage_suffered = hero->damagesuffered;
     for (unsigned hand = 0u; hand < 3u; ++hand)
         out_state->hand_cooldown[hand] =
             (uint8_t)hero->handcooldown[hand];
