@@ -10678,3 +10678,12 @@ field to map8 `(21,3,E)` at tick 44901, HP102/122/5, with one owner each for
 the chest and Gem. This receipt is from a bounded exploratory run that stopped
 later at the northwest approach; it does not prove a continuous key pickup or
 normal-resource survival.
+
+## PC34 first mirror C040 emulator parity (2026-12-22)
+
+A same-state fast-timing capture of the current upstream executable and the
+original DOSBox-X CHANI C040 frame differs in 87 of 64,000 pixels, all within
+the original mouse cursor at x=111–121, y=74–89. Every game pixel outside
+that cursor matches. The source archive, binary and capture hashes, route
+timing, and ReDMCSB leader call order are recorded in
+`parity-evidence/dm1_pc34_c040_current_upstream_emulator_parity_20261222.md`.
