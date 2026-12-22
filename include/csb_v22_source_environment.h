@@ -15,4 +15,10 @@ int csb_v22_source_environment_build(
     const CSB_V22_AtlasRect rects[CSB_V22_F31_SURFACE_COUNT],
     float *output_rgb, size_t output_count);
 
+/* Cosine-convolve a linear equirectangular source environment. The output
+ * stores irradiance divided by pi, ready for a Lambertian diffuse BRDF. */
+int csb_v22_source_environment_irradiance(
+    const float *environment_rgb, size_t environment_count,
+    float *output_rgb, size_t output_count);
+
 #endif

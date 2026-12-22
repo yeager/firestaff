@@ -56,6 +56,11 @@ int csb_v22_gl_renderer_set_bloom(
 int csb_v22_gl_renderer_set_reflection_blur(
     CSB_V22_GLRenderer *renderer, float strength);
 
+/* Scale cosine-convolved source-environment diffuse light. One is the
+ * default; zero disables this component for diagnostic comparison. */
+int csb_v22_gl_renderer_set_diffuse_ibl(
+    CSB_V22_GLRenderer *renderer, float strength);
+
 /* Draw a source packet to HDR, apply the display curve, and return a
  * top-left-origin RGBA8 image. No gameplay or source palette is modified. */
 int csb_v22_gl_renderer_draw(

@@ -79,3 +79,51 @@ int csb_v22_source_environment_build(
     memcpy(output_rgb, next, sizeof(next));
     return 1;
 }
+
+int csb_v22_source_environment_irradiance(
+    const float *environment_rgb, size_t environment_count,
+    float *output_rgb, size_t output_count)
+{
+    enum { pixels = CSB_V22_ENV_WIDTH * CSB_V22_ENV_HEIGHT };
+    float directions[pixels][3], solid_angle[pixels];
+    float next[CSB_V22_ENV_FLOATS];
+    const double pi = 3.14159265358979323846;
+    int x, y, i, j, channel;
+    if (!environment_rgb || !output_rgb ||
+        environment_count < CSB_V22_ENV_FLOATS ||
+        output_count < CSB_V22_ENV_FLOATS) return 0;
+    for (i = 0; i < CSB_V22_ENV_FLOATS; ++i)
+        if (!isfinite(environment_rgb[i]) || environment_rgb[i] < 0.0f)
+            return 0;
+    for (y = 0; y < CSB_V22_ENV_HEIGHT; ++y) {
+        double theta = pi * ((double)y + 0.5) / CSB_V22_ENV_HEIGHT;
+        double s = sin(theta);
+        for (x = 0; x < CSB_V22_ENV_WIDTH; ++x) {
+            double phi = 2.0 * pi * (((double)x + 0.5) /
+                                       CSB_V22_ENV_WIDTH - 0.5);
+            i = y * CSB_V22_ENV_WIDTH + x;
+            directions[i][0] = (float)(cos(phi) * s);
+            directions[i][1] = (float)cos(theta);
+            directions[i][2] = (float)(sin(phi) * s);
+            solid_angle[i] = (float)(s * 2.0 * pi * pi /
+                (CSB_V22_ENV_WIDTH * CSB_V22_ENV_HEIGHT));
+        }
+    }
+    for (i = 0; i < pixels; ++i) {
+        double sum[3] = {0.0, 0.0, 0.0};
+        for (j = 0; j < pixels; ++j) {
+            double cosine = directions[i][0] * directions[j][0] +
+                            directions[i][1] * directions[j][1] +
+                            directions[i][2] * directions[j][2];
+            double weight;
+            if (cosine <= 0.0) continue;
+            weight = cosine * solid_angle[j] / pi;
+            for (channel = 0; channel < 3; ++channel)
+                sum[channel] += environment_rgb[j * 3 + channel] * weight;
+        }
+        for (channel = 0; channel < 3; ++channel)
+            next[i * 3 + channel] = (float)sum[channel];
+    }
+    memcpy(output_rgb, next, sizeof(next));
+    return 1;
+}

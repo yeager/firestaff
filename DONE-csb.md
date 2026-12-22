@@ -8001,3 +8001,20 @@ original-media Thing tests reuse group `0x1003` and check every member in
 synthetic D0 view slots; the unchanged F31 GPU pose is a regression test.
 This verifies cell selection, not the complete F0115 pass, wall occlusion
 or gameplay composition.
+
+## V2.2 cosine-convolved source environment diffuse lighting
+
+The CSB-only GL renderer now cosine-convolves its original floor, wall and
+ceiling-derived linear environment image into an irradiance texture. The
+shared wall/actor shader uses irradiance divided by pi for Lambertian
+diffuse light, while the existing roughness-filtered image handles specular
+reflection. A source palette update regenerates both images. A bounded
+diagnostic switch disables the diffuse term and restores the default
+exactly. A focused numerical test checks a constant environment, upper
+hemisphere lighting and invalid-input preservation. English and Japanese
+F31 GPU probes change 249,899 of 256,000 pixels when diffuse IBL is
+disabled and restore identical output; the English door frame was visually
+inspected. One local 120-frame static three-actor sample measured 0.909 ms
+p50 / 0.920 ms p95 including synchronous readback. This is a linear-light
+cosine integral over original LDR art, not measured HDRI illumination or
+a complete physically calibrated BRDF; live M11 use remains open.
