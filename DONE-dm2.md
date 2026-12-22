@@ -25,6 +25,15 @@ snapshot, and compares 90 opaque icon pixels with the authenticated Mac
 GDAT image and palette. This proves that C4 case and transaction, not the
 other slot/item variants or a matched original-executable frame.
 
+The generic source click-slot adapter previously rejected the same valid
+handle because its signed `i16` representation is negative. SKProject
+`SKULLWIN/c_events.cpp:45-120` compares item links with `0xffff`; the
+adapter now does likewise in item-fit, take-object and equip callbacks.
+Using the original Mac item-fit table, the M11 test admits slot 13, places
+`0xa01d` through the source helper, and takes it back with no lost handle.
+This verifies the helper transaction, not the Macintosh UI route or a
+matched original-executable input trace.
+
 ## DOS potion fixture owner correction
 
 The corrected SKSAVE2.BAK decode places the original empty-flask record

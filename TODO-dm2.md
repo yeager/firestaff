@@ -5627,9 +5627,10 @@ original-media inventory object with that format has been checked. The
 retail map-24 `0xa01d` pickup now verifies a C4 local-palette icon in live
 M11 (DONE-dm2.md). Find a C8/U8 item and compare its clipping and color
 indices against the original resource and a matched executable frame.
-Other signed-handle consumers, including the source click-slot callbacks
-and potion path, still need high-bit record fixtures; the Mac slot exchange
-uses the boot transaction rather than those callbacks.
+The source click-slot callbacks now pass an isolated high-bit round trip
+using that retail Mac record and the authenticated item-fit table (DONE-dm2.md).
+The Mac UI still uses the separate boot slot transaction. High-bit spell
+potion input and a DOS public click route need separate fixtures.
 
 ## Spell Reflector follow-up
 

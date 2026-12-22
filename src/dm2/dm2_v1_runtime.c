@@ -26938,7 +26938,9 @@ static int dm2_runtime_click_slot_item_fits(
     const DM2_V1_AssetLoader *loader;
     uint8_t cls1 = 0xffu, cls2 = 0xffu;
     (void)mode;
-    if (!ctx || !ctx->runtime || item < 0 ||
+    /* SKULLWIN/c_events.cpp:45-120 compares record links with 0xffff;
+     * orientation bits can make a valid i16 handle negative. */
+    if (!ctx || !ctx->runtime || item == -1 ||
         !(loader = dm2_v1_boot_asset_loader(ctx->runtime->boot)) ||
         !dm2_v1_skproject_query_cls1_from_record_ex(
             (uint16_t)item, &ctx->runtime->record_pools, &cls1,
@@ -27010,7 +27012,7 @@ static void dm2_runtime_click_slot_take_object(
     DM2_RuntimeClickItemSlotContext *ctx = context;
     int actor;
     (void)mode;
-    if (!ctx || !ctx->runtime || item < 0) {
+    if (!ctx || !ctx->runtime || item == -1) {
         if (ctx) ctx->failed = 1;
         return;
     }
@@ -27028,7 +27030,7 @@ static void dm2_runtime_click_slot_equip_item(
     DM2_RuntimeClickItemSlotContext *ctx = context;
     DM2_V1_RuntimeState *rt;
     if (!ctx || !(rt = ctx->runtime) || hero < 0 || hero >=
-        rt->source_party.heros_in_party || slot < 0 || slot >= 38 || item < 0) {
+        rt->source_party.heros_in_party || slot < 0 || slot >= 38 || item == -1) {
         if (ctx) ctx->failed = 1;
         return;
     }

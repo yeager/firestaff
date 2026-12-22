@@ -274,6 +274,23 @@ int main(void)
             DM1_V1_MOUSE_MASK_LEFT_PC34);
         if (dm2_v1_runtime_get_champion_inventory_object(0, 4) != 0u ||
             dm2_v1_runtime_get_leader_hand_object() != selected) goto fail;
+        {
+            DM2_V1_ItemFitForEquipReceipt fit;
+            DM2_V1_ClickItemSlotReceipt source_click;
+            memset(&source_click, 0, sizeof(source_click));
+            if (!dm2_v1_is_item_fit_for_equip_receipt(loader, 19, 14,
+                    13, 0, 0, &fit) || !fit.accepted || !fit.result ||
+                dm2_v1_runtime_get_champion_inventory_object(0, 13) != 0u ||
+                !dm2_v1_runtime_click_item_slot(21, &source_click) ||
+                !source_click.handled || !source_click.item_swapped ||
+                dm2_v1_runtime_get_champion_inventory_object(0, 13) != selected ||
+                dm2_v1_runtime_get_leader_hand_object() != 0xffffu) goto fail;
+            memset(&source_click, 0, sizeof(source_click));
+            if (!dm2_v1_runtime_click_item_slot(21, &source_click) ||
+                !source_click.handled || !source_click.item_swapped ||
+                dm2_v1_runtime_get_champion_inventory_object(0, 13) != 0u ||
+                dm2_v1_runtime_get_leader_hand_object() != selected) goto fail;
+        }
     }
     if (M11_GameView_HandlePointerButton(&view,
             mouth_rect.rect.x + mouth_rect.rect.w / 2,
