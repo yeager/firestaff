@@ -93,30 +93,24 @@ This closes those tested transitions and the mobile-goal handoff path, not
 complete Amiga movement parity. Source: SKProject `c_ai.cpp::DM2_14cd_09e2` and
 `c_creature.cpp::MOVE_RECORD_TO`.
 
-2026-12-19 DM2 DOS M11 push/pull arrow coverage: the authentic SKSAVE0 runtime
-fixture now uses the retail C080 hitbox and movement-arrow GDAT rectangles.
-Arrow 1 executes the lift/move transaction and verifies DB4 relocation, party
-movement, and stamina reduction. Arrows 0, 2, 3, 4 and 5 are rejected as
-non-movable in this save pose; the tests verify unchanged party/body state and
-stamina. The controlled party pose and stats are memory-only. All six zones
-are now exercised with onscreen pointer positions for this geometry. A second
-in-memory pose beside the same authentic DB4 body admits pull arrows 3 and 4:
-both move the body into the party's old cell and step the party after eight
-ticks. Pull arrow 2 is selected and charges lift stamina, but its party step
-is blocked: party pose and body cells remain unchanged after 16 ticks, as
-SKProject `skevents.cpp:552-581` and `skmove.cpp:303-342,805-905` prescribe.
-An isolated SKSAVE0 fixture with low in-memory stamina and seed 4 verifies a
-failed lift: the party and body stay put and each eligible hero pays the
-source five-point cost, clamped to zero. A successful source command 4 pull
-(arrow 2, which is blocked in this pose), unmodified retail RNG outcomes,
-and record-chain integrity outside the three verified successful arrow
-transactions remain open.
+2026-12-22 DM2 DOS push/pull fixture correction: the corrected SKSAVE0 decoder
+has an end marker at map 11 `(7,10)`, where the old test expected a DB4 body.
+The earlier arrow, delayed-move, failed-lift and chain assertions were based
+on the invalid save decode and no longer establish original-media behavior.
+Their CTests now explicitly skip at the absent-body gate. The source C080 and
+movement-arrow code remains implemented, but a new original-media encounter
+with an actual pushable DB4, a center-zone viewport click, stamina, movement
+timing and pool/raw chain postconditions is needed. A probe that copied a
+retail mounted DB4 into the saved map in memory rendered its side click zone
+only; it did not arm a source push/pull and was not retained as a test.
+Successful source command 4 pull, unchanged retail RNG outcomes, and
+cross-platform behavior remain open.
 References: SKProject `skevents.cpp::DM2_PUSH_PULL_RIGID_BODY`,
 `skmove.cpp::DM2_move_12b4_099e` and `skguivwp.cpp::DM2_CHANCE_TABLE_OPERATION`.
 The failed-lift hero-noise request now passes the source's one-tick delay,
 `0x69` priority and `0xc8` volume to the compatibility queue in its actual
-parameter order. The original-media push/pull tests cover the gameplay path,
-but do not prove sound sample playback.
+parameter order. The old original-media push/pull gameplay fixture is now
+skipped; sound sample playback is also unverified.
 Fixed-delay wall interaction and thrown-item sound requests now use the same
 wrapper ordering. The three ornate animator calls now pass source class
 ordering (`category, 0x88, 0xfe, decoration`), but the authentic map-22
@@ -1644,7 +1638,10 @@ the viewport renderer and the complete actuator animation cases remain open.
 
 # Firestaff TODO — DM2
 
-2026-12-19 DM2 delayed push/pull (partial original-media verification):
+2026-12-19 DM2 delayed push/pull (historical fixture invalidated 2026-12-22):
+The original-media assertions described below used an absent SKSAVE0 DB4 at
+map 11 `(7,10)` and no longer count as current verification. The data-free
+pending-state test remains valid. See the correction at the top of this file.
 SKProject DOS and v5 preserve a pending creature, command, party pose and
 countdown when `PERFORM_MOVE` delays a heavy party step. Firestaff now stores
 that transaction independently of the click preview, revalidates the party

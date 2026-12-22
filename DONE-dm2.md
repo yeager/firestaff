@@ -1799,7 +1799,14 @@ platforms, plus full class-by-class bar coverage, remain open. Source references
 SKProject `SKWINDOS/dm2byf.cpp:716-812`, `dm2byb.cpp:883-898`, and
 `c_rect.cpp:640-682`.
 
-## DM2 DOS push/pull delayed transaction fixture (2026-12-19)
+## Historical DOS push/pull fixture (invalidated 2026-12-22)
+
+The corrected DOS SKSAVE0 decoder has an end marker at map 11 `(7,10)`;
+there is no DB4 body there. The push/pull assertions below came from the
+earlier invalid save decode and are **not current verification evidence**.
+The related original-media CTests now skip when that body is absent. A new
+fixture must use an authenticated present creature and a center-zone
+viewport click before these paths can be called verified again.
 
 An authentic DOS SKSAVE0 fixture with an in-memory party pose exercises the
 retail C080 creature hit and GDAT arrow click. Arrow 1 moves the party and DB4
@@ -1827,7 +1834,7 @@ each eligible living hero, clamped to zero. The unchanged-save baseline test
 still verifies the successful arrow-1 move. This fixture does not establish
 an unchanged-retail-seed failure rate or full RNG parity.
 
-## DM2 DOS push/pull two-cell chain ownership (2026-12-20)
+## Historical DOS push/pull two-cell chain checks (invalidated 2026-12-22)
 
 The authentic SKSAVE0 push arrow 1 and pull arrows 3 and 4 check the source
 and destination tile chains before and after their eight-tick moves. Starting
@@ -1838,11 +1845,11 @@ contains both terminal forms. The DB4 handle leaves the source and enters the
 destination, and the complete set of handles in those two cells is conserved.
 An in-memory nonterminal link mismatch is rejected, and the original bytes
 are restored before the click.
-The three successful arrow tests pass with their expanded chain checks.
+The three arrow tests passed historically with their expanded chain checks.
 This does not prove other cells, save/reload persistence or a successful
 source command 4 pull (arrow 2).
 
-## DM2 DOS push/pull Aura of Speed immediate move (2026-12-20)
+## Historical DOS push/pull Aura of Speed fixture (invalidated 2026-12-22)
 
 An isolated authentic SKSAVE0 fixture raises one hero's spell skill and mana
 only in memory, then casts Aura of Speed through the committed runtime spell
@@ -2222,8 +2229,9 @@ one process. It proves backend admission for this sample, not acoustic output.
 SKProject `SKWINSPX/src/v5/skevents.cpp:614` requests the living hero's
 failed-lift sound with a one-tick delay, priority `0x69` and volume `0xc8`.
 The runtime now passes those values in the compatibility queue's parameter
-order. The authentic DOS push/pull regressions continue to check party,
-creature and stamina outcomes. They do not prove audible sound playback.
+order. The previous DOS push/pull fixture is invalidated as described above;
+its party, creature and stamina outcomes need a new authenticated pose.
+The focused sound-argument test does not prove audible playback.
 
 ## DM2 wall and thrown-item sound arguments (2026-12-19)
 

@@ -196,6 +196,16 @@ static int dos_push_pull_real_media_check(M11_GameViewState *view,
                 candidate ? candidate->party.heros_in_party : 0);
         return 0;
     }
+    /* The corrected SKSAVE0 decoder leaves this tile empty. The older
+     * push/pull fixture attributed a DB4 body to it from an invalid save
+     * decode; do not report its former assertions as a passing path. */
+    if ((uint16_t)dm2_v1_dungeon_get_first_thing(
+            &candidate->dungeon, 11, target_x, target_y) ==
+            (uint16_t)DM2_V1_RECORD_HANDLE_END) {
+        fputs("SKIP: corrected DOS SKSAVE0 has no DB4 body at the push/pull fixture tile\n",
+              stderr);
+        return 77;
+    }
     party_count = candidate->party.heros_in_party;
     /* A separate in-memory seed reaches the nonzero RAND16 admission path
      * in SKProject skmove.cpp:805-905 while retaining the saved DB4 world. */
@@ -5363,7 +5373,7 @@ int main(int argc, char **argv)
             expect_move_blocked, failed_lift_fixture, speed_aura_fixture);
         fprintf(stderr, "push/pull test mode returned %d\n", push_pull_ok);
         M11_GameView_Shutdown(&view);
-        return push_pull_ok ? 0 : 1;
+        return push_pull_ok == 77 ? 77 : (push_pull_ok ? 0 : 1);
     }
     memset(&layout, 0, sizeof(layout));
     if (!dm2_v1_boot_startup_menu_pointer_layout(

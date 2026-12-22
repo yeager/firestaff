@@ -109,24 +109,19 @@ and squad turning. Record-pool and dungeon bytes are restored only if the
 record move itself fails partway through its cut/append operation. C080 then
 syncs the runtime state and redraws.
 
-The authentic DOS push/pull runtime tests resume SKSAVE0 and keep its dungeon
-and DB4 records, then place the test party in a controlled adjacent pose
-because the saved party has no simple walk route to the selected body. Arrow 1
-verifies the rendered DB4 hitbox, selected direction, retail HUD arrow click,
-successful body relocation, party movement, and stamina reduction. Arrows 0,
-2, 3, 4 and 5 are rejected as non-movable in this saved map pose; each test
-checks that the DB4 source/destination, party position, and stamina remain
-unchanged. Test-only party stats and pose are in memory; the archive and user
-save remain read-only. The HUD click is intercepted before the ordinary PC
-mouse route, and it commits the direction previewed in the dungeon.
+The earlier DOS SKSAVE0 push/pull tests assumed a DB4 body at map 11 `(7,10)`.
+The corrected save decoder finds an end marker there. Their former movement,
+stamina and chain results are invalid as original-media evidence. The tests
+now skip explicitly at that absent-body gate. The source transaction code
+remains in place, but it needs a new original-media creature pose with an
+admitted center-zone viewport click and full postconditions.
 
-Verified command: build `test_dm2_v1_dos_m11_new_game_real_media`, then run
+Diagnostic command: build `test_dm2_v1_dos_m11_new_game_real_media`, then run
 `ctest --test-dir <build-dir> --output-on-failure -R
 '^dm2_v1_dos_m11_push_pull'`. The local archive is provided by the tests'
-`FIRESTAFF_DM2_DOS_ARCHIVE` setting. These tests cover all six preview zones,
-but only arrow 1 has a movable destination in this fixture. A deterministic
-failed lift, stale creature, rejected party movement, failure noise/RNG
-order, and partial DB4 chain rollback remain open.
+`FIRESTAFF_DM2_DOS_ARCHIVE` setting. A skip is not gameplay verification.
+Successful and blocked moves, failed lift, stale creature, failure noise/RNG
+order, and partial DB4 chain rollback remain open against valid media.
 
 ## Walk-delay handoff: one authentic delayed move
 
