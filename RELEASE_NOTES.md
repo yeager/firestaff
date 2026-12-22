@@ -834,10 +834,10 @@ Full changelog: https://github.com/yeager/firestaff/compare/v3.0.426...v3.0.427
   unnamed slots for viewport identity, allowing source item materials to
   render. An original saved-game fixture verifies item blits and floor click
   pixels; large piles still exceed the current item and click budgets.
-- `DOS ornate animator sound`: pass source delay, priority and volume to the
-  sound queue and process accepted timer or playback requests. An original
-  saved-game fixture verifies the request and its map-gate rejection; audible
-  playback remains unverified.
+- `DOS ornate animator sound`: pass source class order, delay, priority and
+  volume to the sound queue and process accepted timer or playback requests.
+  An original saved-game fixture verifies the request and its map-gate
+  rejection; audible playback remains unverified.
 - `DOS push/pull`: connect the retail creature and movement-arrow clicks to
   source-ordered party and body movement. An authentic saved-game fixture
   verifies one delayed move, five blocked arrows and stale-pose cancellation;

@@ -12328,11 +12328,12 @@ static void dm2_runtime_queue_ornate_activation_sound(
         rt->last_ornate_sound.gdat_delay_value = gdat_delay_value;
         rt->last_ornate_sound.priority = 0x8cu;
         rt->last_ornate_sound.volume = 0x80u;
-        /* SKWINDOS/dm2bya.cpp:4402 passes GDAT field 0x88 plus one as
-         * delay. The compatibility wrapper takes priority, volume, delay. */
+        /* SKWINDOS/dm2bya.cpp:4402 passes (category, 0x88, 0xfe,
+         * decoration) and GDAT field 0x88 plus one as delay. The
+         * compatibility wrapper takes priority, volume, delay. */
         queued_result = dm2_v1_sound_queue_noise_gen2(
-            &rt->sound_queue, (int8_t)category, (int8_t)decoration,
-            (int8_t)0x88, (int8_t)0xfe, (int16_t)x, (int16_t)y,
+            &rt->sound_queue, (int8_t)category, (int8_t)0x88,
+            (int8_t)0xfe, (int8_t)decoration, (int16_t)x, (int16_t)y,
             0x8c, 0x80, (int16_t)sound_row, &env, &sound);
         rt->last_ornate_sound.rejected_query_miss = sound.rejected_query_miss;
         rt->last_ornate_sound.rejected_sample_unresolved =
@@ -12435,8 +12436,8 @@ static void dm2_runtime_queue_ornate_activation_sound(
             env.gametick = (int32_t)game_tick;
             memset(&sound, 0, sizeof(sound));
             (void)dm2_v1_sound_queue_noise_gen2(
-                &rt->sound_queue, (int8_t)category, (int8_t)decoration,
-                (int8_t)0x88, (int8_t)0xfe, noise_x, noise_y,
+                &rt->sound_queue, (int8_t)category, (int8_t)0x88,
+                (int8_t)0xfe, (int8_t)decoration, noise_x, noise_y,
                 (int16_t)0x8c, (int16_t)0x80, 1, &env, &sound);
         }
     }
@@ -15029,8 +15030,8 @@ static int dm2_runtime_ornate_noise_timer(
     sound_env.gametick = (int32_t)rt->tick_count;
     memset(&sound_receipt, 0, sizeof(sound_receipt));
     (void)dm2_v1_sound_queue_noise_gen2(
-        &rt->sound_queue, (int8_t)category, (int8_t)decoration,
-        (int8_t)0x88, (int8_t)0xfe, (int16_t)x, (int16_t)y,
+        &rt->sound_queue, (int8_t)category, (int8_t)0x88,
+        (int8_t)0xfe, (int8_t)decoration, (int16_t)x, (int16_t)y,
         (int16_t)0x8c, (int16_t)0x80, 1, &sound_env, &sound_receipt);
 
     {

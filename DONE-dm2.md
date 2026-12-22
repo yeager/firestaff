@@ -2242,6 +2242,9 @@ map-22 `(7,5)` ornament. It verifies activation and the sound request's
 category, decoration, delay, priority and volume. The saved audible-map
 owner rejects this test pose, so this test does not prove queue acceptance,
 timer execution or audible playback.
+The three ornate call sites now pass SKProject's class tuple to the queue
+wrapper in the correct order. The focused real-media map-gate test and
+sound-queue unit test pass; neither verifies audible sample playback.
 
 ## DM2 DOS unnamed save item rendering (2026-12-19)
 
