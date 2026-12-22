@@ -160,3 +160,30 @@ int csb_v22_scene_creature_position_pc34(
         dy * forward_y[party_direction];
     return 1;
 }
+
+int csb_v22_scene_creature_in_f0115_order_pc34(
+    const CSB_V22_SceneThing *group, int party_direction,
+    int creature_index, int *out_visible)
+{
+    int cell, view_cell, visible = 1;
+    if (!group || !out_visible || group->type != 4 ||
+        group->creature_type != 10 ||
+        !group->active_group_resolved || group->creature_count < 1 ||
+        group->creature_count > 4 || creature_index < 0 ||
+        creature_index >= group->creature_count || party_direction < 0 ||
+        party_direction > 3) return 0;
+    if (group->active_cells != 0xffu) {
+        /* ReDMCSB DUNVIEW.C F0115:4830 maps view cell to absolute cell
+         * using party direction. D1L corridor F0122:7536 uses order 0x0032
+         * (back-right/front-right); D1R F0123:7704 uses 0x0041
+         * (back-left/front-left). Mummy is quarter-square size. */
+        cell = (group->active_cells >> (creature_index * 2)) & 3;
+        view_cell = (cell - party_direction + 4) & 3;
+        if (group->view_square == 4)
+            visible = view_cell == 1 || view_cell == 2;
+        else if (group->view_square == 5)
+            visible = view_cell == 0 || view_cell == 3;
+    }
+    *out_visible = visible;
+    return 1;
+}

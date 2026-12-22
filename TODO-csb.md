@@ -3622,13 +3622,14 @@ enabling V2.2 gameplay.
 The viewport admits resolved F31 mummy groups but rejects other Things and
 unresolved owners. Add each source actor class only with verified geometry,
 material and interaction coverage.
-Map-1 F0195 activation now feeds five source-cell positions from two groups
-and their edition-specific aspects into a GPU diagnostic in both F31 editions.
+Map-1 F0195 activation provides five mummy candidates from two groups, but
+the verified D1L F0115 cell order culls two in the current pose. Extend
+source cell orders and occlusion to the remaining view squares and doors.
 Bounded CPU and GPU aspect caches avoid repeated mesh building and uploads
 in a static F31 probe.
 Measure moving-scene performance. The source-tick C37 turn now changes the
 GPU viewport; verify square-to-square movement and attacks after runtime
 ticks. Resolve F0115 occlusion and
 other Things before enabling V2.2 gameplay. The isolated viewport now draws
-these two mummy groups, but source draw ordering and actor visibility through
-doors and walls remain unverified.
+the three admitted mummies in the diagnostic pose, but broader source draw
+ordering and actor visibility through doors and walls remain unverified.

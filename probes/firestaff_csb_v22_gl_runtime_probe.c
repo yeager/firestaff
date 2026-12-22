@@ -482,9 +482,13 @@ int main(int argc, char **argv)
             !group->active_group_resolved) goto cleanup;
         for (member = 0; member < group->creature_count; ++member) {
             CSB_V22_F31_MummyAspect aspect;
-            int mirror, width, height, x, y;
+            int mirror, width, height, x, y, visible;
             float actor_x, actor_z;
             uint8_t *rgba;
+            if (!csb_v22_scene_creature_in_f0115_order_pc34(
+                    group, runtime->party_dir, member, &visible))
+                goto cleanup;
+            if (!visible) continue;
             if (active_actor_count >= CSB_V22_GL_MAX_ACTORS) goto cleanup;
             rgba = active_rgba[active_actor_count];
             if (!csb_v22_mummy_aspect_for_group_pc34(
@@ -524,7 +528,7 @@ int main(int argc, char **argv)
             ++active_actor_count;
         }
     }
-    if (active_actor_count != 5) goto cleanup;
+    if (active_actor_count != 3) goto cleanup;
     if (!csb_v22_gl_renderer_draw_with_actors(
             &renderer, &packet, group_draws, active_actor_count,
             view_projection,
@@ -613,7 +617,7 @@ int main(int argc, char **argv)
         if (memcmp(first, saved, pixels) != 0) goto cleanup;
         qsort(milliseconds, 120, sizeof(milliseconds[0]),
               compare_milliseconds);
-        printf("CSB V2.2 five-actor viewport bench: frames=120 p50=%.3fms p95=%.3fms renderer=%s\n",
+        printf("CSB V2.2 source-actor viewport bench: frames=120 p50=%.3fms p95=%.3fms renderer=%s\n",
                milliseconds[60], milliseconds[114],
                (const char *)glGetString(GL_RENDERER));
     }

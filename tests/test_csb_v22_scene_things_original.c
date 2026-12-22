@@ -30,6 +30,7 @@ static int check_edition(const char *path)
     CSB_V1_RuntimeProfile *runtime = NULL;
     CSB_V22_F31_MummyAspect aspect;
     int mirror;
+    int visible;
     float actor_x, actor_z;
     uint8_t *record;
     uint8_t saved_next[2];
@@ -152,6 +153,30 @@ static int check_edition(const char *path)
         things.items[1].creature_type != 10 ||
         things.items[1].creature_count != 2)
         goto cleanup;
+    runtime->active_group_state_count = 2;
+    runtime->active_group_state[1].valid = 1;
+    runtime->active_group_state[1].group_thing = 0x1006u;
+    runtime->active_group_state[1].map_index = 1;
+    runtime->active_group_state[1].map_x = 1;
+    runtime->active_group_state[1].map_y = 11;
+    runtime->active_group_state[1].cells = 0x0bu;
+    if (!csb_v22_scene_things_resolve_active_groups_pc34(
+            runtime, &things, &resolved) ||
+        resolved.items[0].view_square != 3 ||
+        resolved.items[1].view_square != 4 ||
+        !csb_v22_scene_creature_in_f0115_order_pc34(
+            &resolved.items[0], 3, 0, &visible) || !visible ||
+        !csb_v22_scene_creature_in_f0115_order_pc34(
+            &resolved.items[1], 3, 0, &visible) || visible ||
+        !csb_v22_scene_creature_in_f0115_order_pc34(
+            &resolved.items[1], 3, 1, &visible) || visible)
+        goto cleanup;
+    resolved.items[1].view_square = 5;
+    if (!csb_v22_scene_creature_in_f0115_order_pc34(
+            &resolved.items[1], 3, 0, &visible) || !visible ||
+        !csb_v22_scene_creature_in_f0115_order_pc34(
+            &resolved.items[1], 3, 1, &visible) || !visible)
+        goto cleanup;
     ok = 1;
 cleanup:
     csb_v1_dungeon_free(&dungeon);
@@ -166,6 +191,6 @@ int main(int argc, char **argv)
         fputs("FAIL: CSB V2.2 original source Thing collector\n", stderr);
         return 1;
     }
-    puts("CSB V2.2 original Things: entrance=0 mummy-candidate=1 edge-candidates=2 active-owner=required source-cells=3 aspects=front/side/back/attack cycle=reject (English/Japanese)");
+    puts("CSB V2.2 original Things: entrance=0 mummy-candidate=1 edge-candidates=2 D1L-hidden=2 active-owner=required source-cells=3 aspects=front/side/back/attack cycle=reject (English/Japanese)");
     return 0;
 }

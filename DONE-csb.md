@@ -7878,16 +7878,16 @@ placement, F0115 ordering or frame-time performance.
 
 ## V2.2 active mummy GPU diagnostic and map-edge Thing collection
 
-The F31 GPU probe now activates map 1 through CSB runtime F0195, resolves
+The initial F31 GPU probe activated map 1 through CSB runtime F0195, resolved
 both original mummy groups in the west-facing view from (2,10), and builds
-five source-cell-positioned actor packets with individually selected and
+five source-cell-positioned candidate packets with individually selected and
 mirrored aspect images. The scene contains 68 mesh quads, and the five
 actors change 46,818 of 256,000 pixels versus the actor-free scene in both
 English and Japanese editions. The English GPU capture was visually
 inspected: mummy volumes from both groups appear in the corridor. This is
 diagnostic rendering and does not establish F0115 draw ordering, movement
-or coverage of other Thing types. The isolated viewport's Thing gate remains
-active.
+or coverage of other Thing types. A later source cell-order fix culls the
+two D1L candidates; see below.
 
 The same pose exposed a source parity bug: one of the 19 sampled squares is
 outside the map. The Thing collector now treats negative coordinates as an
@@ -7901,7 +7901,7 @@ mummies and group `0x1006` has two.
 The isolated GL renderer now keeps eight source actor aspect textures in
 bounded GPU storage with exact-byte CPU copies for lookup. Repeated images
 reuse the existing texture; a changed palette or aspect byte gets a new
-upload. English and Japanese F31 GPU probes render the five live-positioned
+upload. The initial English and Japanese F31 GPU probes rendered five candidate
 mummies with only two actor texture uploads (front and side across the probe)
 and verify that an identical second frame adds no uploads and has identical
 pixels. A one-byte change triggers exactly one upload; restoring the byte
@@ -7913,8 +7913,8 @@ not an end-to-end frame-time budget or moving-actor throughput.
 The reusable CSB-only GL viewport now resolves live F31 mummy groups, builds
 their source aspect images and thin volumes, and draws them with the same
 depth/HDR pipeline as the dungeon. English and Japanese F31 GPU probes
-activate the two map-1 groups and confirm the viewport's five-actor frame is
-pixel-identical to the independently assembled GPU diagnostic. Changing the
+activate the two map-1 groups and confirm the viewport's initial candidate
+frame is pixel-identical to the independently assembled GPU diagnostic. Changing the
 active RGB6 palette changes the frame, and restoring it restores exact
 pixels. An unresolved owner or an unsupported creature type still rejects
 the frame without changing output.
@@ -7928,7 +7928,7 @@ F0195 map-1 activation. ReDMCSB `GROUP1.C` F0195 schedules C37 at game time
 plus one, and F0002 processes the event heap before incrementing time. Both
 English and Japanese original-media runs change group `0x1003` packed
 Directions from `0x0000` to `0x0005`; the reusable V2.2 viewport reacts
-without any test-written actor transform. The resulting frame changes 8,981
+without any test-written actor transform. The initial frame changed 8,981
 of 256,000 pixels, and the English turned frame was visually inspected.
 This verifies a source-driven turn and aspect refresh, not square-to-square
 movement, attack animation or emulator image parity.
@@ -7954,7 +7954,7 @@ aspect/mirror images and their source-silhouette meshes in bounded CPU
 memory. A palette or original-graphics owner change invalidates the cache;
 individual actor packets still receive live source-cell transforms each
 frame. English and Japanese original-media GPU probes remain pixel-identical
-to the independent five-actor diagnostic, including palette inversion,
+to the independent original-media diagnostic, including palette inversion,
 restore and a C37-driven group turn. The optional 120-frame static actor
 benchmark includes source-scene assembly, actor packets, bloom and
 synchronous readback. Sequential local Mesa radeonsi samples measured
@@ -7975,3 +7975,18 @@ was visually inspected. A local static five-actor sample with the filtered
 path measured 1.012 ms p50 / 1.135 ms p95 including synchronous readback.
 This verifies roughness-dependent filtering and palette refresh, not a
 calibrated HDRI, split-sum BRDF integration or physically accurate materials.
+
+## V2.2 F0115 D1 side-cell visibility
+
+ReDMCSB `DUNVIEW.C` F0115:4830 converts view cells to absolute cells;
+F0122:7536 admits only back-right/front-right cells in D1L, while
+F0123:7704 admits back-left/front-left in D1R. The F31 mummy is a
+quarter-square creature, so each active packed cell is tested directly.
+At the original map-1 pose (2,10) facing west, group `0x1003` remains in
+D1C with three drawable mummies; both members of group `0x1006` occupy
+the excluded D1L cells and are now culled. English and Japanese original
+Thing tests confirm the two exclusions and the corresponding D1R mapping.
+The reusable viewport and independent GPU diagnostic remain pixel-identical
+with three actor packets; both F31 GPU runs pass, and the English frame was
+visually inspected. This fixes one source-backed occlusion case, not all
+F0115 cell orders, doors or line-of-sight decisions.

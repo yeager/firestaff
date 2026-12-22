@@ -131,10 +131,13 @@ static int prepare_mummy_actors(
             !group->active_group_resolved) return -1;
         for (member = 0; member < group->creature_count; ++member) {
             CSB_V22_F31_MummyAspect aspect;
-            int mirror, width, height, x, y;
+            int mirror, width, height, x, y, visible;
             float actor_x, actor_z;
             CSB_V22_ViewportMummyAspect *cached;
             uint8_t *rgba;
+            if (!csb_v22_scene_creature_in_f0115_order_pc34(
+                    group, runtime->party_dir, member, &visible)) return -1;
+            if (!visible) continue;
             if (count >= CSB_V22_GL_MAX_ACTORS) return -1;
             /* ReDMCSB DUNVIEW.C F0115:5220-5242 reads live C04 cells,
              * directions and aspect; 5319-5394 chooses the source image. */
