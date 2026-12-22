@@ -243,3 +243,13 @@ WUUF's old T29312 death and stops at T30348, map3 `(0,4,N)`, HP30/37/48:
 group34 recovery reports no affordable native Vi exit, with another group
 two squares away and IAIDO stamina 71. The profile returns 1; map4 is not
 verified. Local replay: `.codex-scratch/map3-prisoner-wuuf-food/run-rd0gw_e8/run.log`.
+
+## T30310 native recovery timing trial
+
+A bounded original-media trial shortened the next F0331 recovery phase from
+26 to eight public idle ticks at `(3,3,N)`. At T30318 IAIDO still had
+stamina 78/812, so the existing due-pulse receipt correctly rejected the
+phase before any stair handoff; HP was 29/37/48 and the full profile returned
+1. The source pulse is aligned to the next 64-tick boundary, so this shorter
+wait did not fund recovery. The conditional timing change was discarded.
+Local replay: `.codex-scratch/map3-prisoner-rest8/run-8dxein8o/run.log`.
