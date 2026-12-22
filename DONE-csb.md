@@ -6943,6 +6943,16 @@ STX Hatari capture at all 64,000 RGB pixels, including all three C015
 message rows. The focused original-media live test proves that frame;
 later scrolling and expiration timing are still open.
 
+## Atari entrance DB2 expiration frame
+
+ReDMCSB `TEXT.C` F0044 expires the C015 instruction rows after their source
+tick lifetime. A stable original STX Hatari capture after the second forward
+step has a cleared C015 area. The normal SDL runtime with the same empty-party
+pose and settled clock matches its entire 320x200 frame, SHA-256
+`fc45dee4a7eac94e7434ba4308e7c8298f15a5a13e28a39b6730ba7326cc9d15`.
+The focused original-media live regression covers the initial complete text
+and this expired state. It does not prove intermediate scrolling cadence.
+
 ## Atari post-Cancel side corridor
 
 After C162 Cancel, the empty party can turn toward the east passage after

@@ -28,3 +28,11 @@ expiration, or behavior for other messages.
 Synchronous source waits currently advance the stored message raster before
 intermediate host frames can be presented. Other interrupt owners continue on
 the host clock, so their relative timing during those waits remains open.
+
+A second original STX Hatari sequence captured the instruction immediately
+after the second forward step, then the cleared C015 area after fast-forward
+advanced the game clock. The later stable full-frame SHA-256 is
+`fc45dee4a7eac94e7434ba4308e7c8298f15a5a13e28a39b6730ba7326cc9d15`.
+The normal SDL original-STX route at the same empty-party pose after 900
+scripted frames matches all 64,000 RGB pixels. This verifies the settled
+F0044 result and pointer pose, not the intervening VBlank or exact expiry edge.

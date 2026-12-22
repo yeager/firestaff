@@ -16,6 +16,7 @@ EXPECTED_RESURRECT_SHA256 = "e4d7a453bcf8c8ba2861cb3ba79199e1f2a4ca7322c07be50bf
 EXPECTED_INVENTORY_MASKED_SHA256 = "b4ca2604edee2bba054b591210517edb32001f64a80cd601b490b26d9ad598cb"
 EXPECTED_FROZEN_SHA256 = "3d7d8d66b24e5e02789d245b968749d40b44bfec21ca75564e2b8171da2b7494"
 EXPECTED_ENTRANCE_TEXT_SHA256 = "8ab88e438aaee8fe7e5590b0083c39f297cca448b7a05d0f8431cbecfc94e2dc"
+EXPECTED_ENTRANCE_TEXT_EXPIRED_SHA256 = "fc45dee4a7eac94e7434ba4308e7c8298f15a5a13e28a39b6730ba7326cc9d15"
 
 
 def capture_live(executable: Path, media: Path, scratch: Path, script: str,
@@ -79,6 +80,18 @@ def main() -> int:
     if digest != EXPECTED_ENTRANCE_TEXT_SHA256:
         raise AssertionError(
             f"live entrance text RGB hash {digest} != Hatari {EXPECTED_ENTRANCE_TEXT_SHA256}")
+    # TEXT.C F0044 expires the C015 rows after the 70-tick lifetime. The
+    # normal SDL route reaches the same settled empty area and pointer as
+    # the stable original Hatari capture after its fast-forward expiry.
+    expired_text = capture_live(
+        executable, media, scratch,
+        "wait-csb-entrance,click:753:153,wait-game-runtime,up,wait20,up,wait20,wait900",
+        required_state="party=9,2,0 dir=2 champions=0")
+    digest = hashlib.sha256(expired_text).hexdigest()
+    if digest != EXPECTED_ENTRANCE_TEXT_EXPIRED_SHA256:
+        raise AssertionError(
+            f"live expired entrance text RGB hash {digest} != Hatari "
+            f"{EXPECTED_ENTRANCE_TEXT_EXPIRED_SHA256}")
     digest = hashlib.sha256(capture_live(executable, media, scratch, script)).hexdigest()
     if digest != EXPECTED_RESURRECT_SHA256:
         raise AssertionError(
@@ -102,7 +115,7 @@ def main() -> int:
     if digest != EXPECTED_FROZEN_SHA256:
         raise AssertionError(
             f"live frozen RGB hash {digest} != Hatari {EXPECTED_FROZEN_SHA256}")
-    print("Atari live entrance text, Mirror Resurrect, F1 inventory, and Escape frames match Hatari")
+    print("Atari live entrance text and expiry, Mirror Resurrect, F1 inventory, and Escape frames match Hatari")
     return 0
 
 

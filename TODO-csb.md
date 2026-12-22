@@ -44,7 +44,9 @@ through the first Mirror Resurrect, while Hatari fast-forward expires it
 before the corresponding capture. A settled 900-frame SDL wait makes the
 Escape frame match Hatari at all 64,000 RGB pixels. The first complete
 instruction frame at party (9,2), runtime tick 1 also matches Hatari at
-all 64,000 pixels. Later C015 scrolling and expiry transitions remain open.
+all 64,000 pixels. A settled expired-text frame at the same pose also matches
+Hatari at all 64,000 pixels. Intermediate C015 scrolling and the exact expiry
+edge remain open.
 
 Compare the Atari native-origin composition and inventory against a
 matching original capture. Verify F31J editor raster with the original
