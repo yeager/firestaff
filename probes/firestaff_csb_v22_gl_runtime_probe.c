@@ -544,6 +544,68 @@ int main(int argc, char **argv)
         if (!odd_ok) goto cleanup;
         printf("CSB V2.2 odd viewport pixel rows: frame=exact pixel-store=restored\n");
     }
+    {
+        uint8_t *couatl_rgba = (uint8_t *)malloc(
+            CSB_V22_F31_MUMMY_MAX_RGBA_BYTES);
+        uint8_t *actor_first = (uint8_t *)malloc(pixels);
+        uint8_t *actor_second = (uint8_t *)malloc(pixels);
+        CSB_V22_MummyMesh *couatl_mesh =
+            (CSB_V22_MummyMesh *)malloc(sizeof(*couatl_mesh));
+        CSB_V22_ActorPacket *couatl_packet =
+            (CSB_V22_ActorPacket *)malloc(sizeof(*couatl_packet));
+        CSB_V22_GLActorDraw couatl_draw = {0};
+        GLint prior_unpack, observed;
+        int width = 0, height = 0, step, actor_ok = 0;
+        glGetIntegerv(GL_UNPACK_ALIGNMENT, &prior_unpack);
+        if (couatl_rgba && actor_first && actor_second &&
+            couatl_mesh && couatl_packet &&
+            csb_v22_fmtowns_couatl_aspect_build(
+                graphics, graphics_size, palette,
+                CSB_V22_F31_COUATL_SIDE, couatl_rgba,
+                CSB_V22_F31_MUMMY_MAX_RGBA_BYTES, &width, &height) &&
+            (width & 1) != 0 &&
+            csb_v22_mummy_mesh_build(
+                couatl_rgba, (size_t)width * height * 4u,
+                width, height, couatl_mesh) &&
+            csb_v22_actor_packet_from_mummy(
+                couatl_mesh, 0.0f, -1.5f, couatl_packet)) {
+            couatl_draw.packet = couatl_packet;
+            couatl_draw.rgba = couatl_rgba;
+            couatl_draw.rgba_size = (size_t)width * height * 4u;
+            couatl_draw.width = width;
+            couatl_draw.height = height;
+            couatl_draw.actor_key = 1u;
+            for (step = 0; step < 2; ++step) {
+                CSB_V22_GLRenderer fresh = {0};
+                int alignment = step ? 8 : 1;
+                int drawn;
+                glPixelStorei(GL_UNPACK_ALIGNMENT, alignment);
+                drawn = csb_v22_gl_renderer_create(
+                    &fresh, WIDTH, HEIGHT,
+                    material->albedo_rgba, sizeof(material->albedo_rgba),
+                    material->detail_rgba, sizeof(material->detail_rgba),
+                    environment, CSB_V22_ENV_FLOATS) &&
+                    csb_v22_gl_renderer_draw_with_actors(
+                        &fresh, &packet, &couatl_draw, 1,
+                        view_projection, step ? actor_second : actor_first,
+                        pixels, WIDTH * 4);
+                glGetIntegerv(GL_UNPACK_ALIGNMENT, &observed);
+                csb_v22_gl_renderer_destroy(&fresh);
+                if (!drawn || observed != alignment) break;
+            }
+            actor_ok = step == 2 &&
+                memcmp(actor_first, actor_second, pixels) == 0;
+        }
+        glPixelStorei(GL_UNPACK_ALIGNMENT, prior_unpack);
+        free(couatl_rgba);
+        free(actor_first);
+        free(actor_second);
+        free(couatl_mesh);
+        free(couatl_packet);
+        if (!actor_ok) goto cleanup;
+        printf("CSB V2.2 odd source actor upload: width=%d frame=exact alignment=restored\n",
+               width);
+    }
     if (!csb_v22_gl_renderer_set_bloom(&renderer, 0.0f) ||
         !csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
                                   second, pixels, WIDTH * 4)) goto cleanup;

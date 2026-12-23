@@ -9053,8 +9053,10 @@ English and Japanese original-media GPU probes render a 641 by 401
 viewport with pack/unpack alignment one and eight, compare the complete
 RGBA outputs byte for byte and verify the host settings are restored.
 The palette-upload probe also verifies unpack alignment eight survives
-an F31 palette transition. Live M11 odd-size resizing and actor upload
-under a nondefault host alignment remain open.
+an F31 palette transition. A fresh-renderer test decodes the original
+111-pixel-wide Couatl side image and produces an identical actor frame
+with unpack alignment one or eight in both editions. Live M11 odd-size
+resizing and first-use actor uploads remain open.
 
 The dense transfer contract now also resets pack/unpack row length and
 skip rows/pixels to zero during readback and texture uploads, restoring
