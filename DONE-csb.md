@@ -8917,5 +8917,8 @@ A 120-frame bridge cycle through all four original executable rows
 measured 1.260/1.330 ms p95 on the local GPU, including readback and
 composition; returning to row zero restored the frame byte for byte.
 This verifies isolated cache reuse and image correctness for those
-rows. Cold first use, source F0093 replacements, live M11 upload and
+rows. A fifth register palette also evicts one slot; rebuilding light
+row 1 and returning to row 0 restore complete frames byte for byte in
+both media editions. Cold first use, authentic source F0093 replacements,
+live M11 upload and
 moving gameplay frame times remain open.

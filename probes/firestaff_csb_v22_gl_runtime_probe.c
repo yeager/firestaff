@@ -834,6 +834,47 @@ int main(int argc, char **argv)
                             FRAME_W * 4, &viewport_quads) &&
                         memcmp(bridged, frame, frame_bytes) == 0;
                 }
+                if (composed) {
+                    uint8_t evicted_palette[16][3];
+                    uint8_t *row1_frame = (uint8_t *)malloc(frame_bytes);
+                    if (!row1_frame) composed = 0;
+                    else {
+                        memset(row1_frame, 0x5a, frame_bytes);
+                        memcpy(evicted_palette, initial_palette,
+                               sizeof(evicted_palette));
+                        evicted_palette[0][0] ^= 1u;
+                        /* F0093 can change a register beyond the four
+                         * executable light rows. Evict one cache slot,
+                         * rebuild row 1 and compare complete frames. */
+                        composed = csb_v22_gl_frame_bridge_draw(
+                                &bridge, profile, runtime,
+                                (const uint8_t (*)[3])light_palettes[1],
+                                view_projection, row1_frame, frame_bytes,
+                                FRAME_W * 4, &viewport_quads) &&
+                            csb_v22_gl_frame_bridge_draw(
+                                &bridge, profile, runtime, initial_palette,
+                                view_projection, bridged, frame_bytes,
+                                FRAME_W * 4, &viewport_quads) &&
+                            csb_v22_gl_frame_bridge_draw(
+                                &bridge, profile, runtime, evicted_palette,
+                                view_projection, bridged, frame_bytes,
+                                FRAME_W * 4, &viewport_quads) &&
+                            csb_v22_gl_frame_bridge_draw(
+                                &bridge, profile, runtime,
+                                (const uint8_t (*)[3])light_palettes[1],
+                                view_projection, bridged, frame_bytes,
+                                FRAME_W * 4, &viewport_quads) &&
+                            memcmp(bridged, row1_frame, frame_bytes) == 0 &&
+                            csb_v22_gl_frame_bridge_draw(
+                                &bridge, profile, runtime, initial_palette,
+                                view_projection, bridged, frame_bytes,
+                                FRAME_W * 4, &viewport_quads) &&
+                            memcmp(bridged, frame, frame_bytes) == 0;
+                        free(row1_frame);
+                        if (composed)
+                            puts("CSB V2.2 F31 palette eviction: row1/row0 restored=yes");
+                    }
+                }
             }
             if (composed) {
                 /* ReDMCSB DUNVIEW.C F0128 owns the source frame. Verify
