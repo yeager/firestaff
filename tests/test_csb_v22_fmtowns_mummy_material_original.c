@@ -364,6 +364,22 @@ static int build_edition(const char *graphics_path, const char *executable_path,
                 goto cleanup;
         }
     }
+    {
+        uint8_t slime[CSB_V22_F31_MUMMY_MAX_RGBA_BYTES];
+        for (aspect = 0; aspect < 2; ++aspect) {
+            opaque = 0;
+            if (!csb_v22_fmtowns_swamp_slime_aspect_build(
+                    graphics, graphics_size, palette,
+                    (CSB_V22_F31_SwampSlimeAspect)aspect, slime,
+                    sizeof(slime), &width, &height) ||
+                width != (aspect ? 64 : 53) ||
+                height != (aspect ? 67 : 64)) goto cleanup;
+            for (i = 0; i < (size_t)width * height * 4u; i += 4)
+                opaque += slime[i + 3u] == 255u;
+            if (opaque < 50u || opaque >= (size_t)width * height)
+                goto cleanup;
+        }
+    }
     if (!csb_v22_fmtowns_mummy_front_build(
             graphics, graphics_size, palette, front, sizeof(front)) ||
         memcmp(front, output[0], sizeof(front)) != 0) goto cleanup;
@@ -461,6 +477,6 @@ int main(int argc, char **argv)
         fputs("FAIL: CSB V2.2 original F31 mummy aspect materials\n", stderr);
         return 1;
     }
-    puts("CSB V2.2 original F31 creatures: scorpion=584-587, mummy=613-616, rockpile=605-606, screamer=603-604, ghost=607-608, skeleton=619-622, golem=609-612, flame=617-618, couatl=623-626, vexirk=627-630, worm=631-634, trolin=635-638, wasp=639-642, armour=643-646, water=651-652, oitu=653-656, demon=657-660, chaos=661-664, dragon=665-668, grey=670 (EN/JP identical)");
+    puts("CSB V2.2 original F31 creatures: scorpion=584-587, slime=588-589, mummy=613-616, rockpile=605-606, screamer=603-604, ghost=607-608, skeleton=619-622, golem=609-612, flame=617-618, couatl=623-626, vexirk=627-630, worm=631-634, trolin=635-638, wasp=639-642, armour=643-646, water=651-652, oitu=653-656, demon=657-660, chaos=661-664, dragon=665-668, grey=670 (EN/JP identical)");
     return 0;
 }

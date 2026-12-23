@@ -8791,3 +8791,19 @@ front/side/back/attack; restoring type 7 restores the frame byte for
 byte. The English GPU capture was visually inspected. This verifies
 isolated rendering, not live encounter behavior, exact coordinate-set
 height or matched emulator parity.
+
+## V2.2 original F31 Swamp Slime in the isolated 3D viewport
+
+ReDMCSB `DUNVIEW.C` G0219:1628 maps creature type 1 to native
+front/attack items 588-589. Packed color `0x0B` uses palette index
+11 as transparent; `DUNGEON.C` G0243:675 gives GraphicInfo `0xA625`.
+English and Japanese F31 media decode the images as 53x64 and 64x67
+pixels; their bounded meshes use 316 and 404 quads.
+
+English and Japanese original-media material, source-aspect, mesh and
+complete GPU probes pass. A constructed type-1 group on an original
+Rockpile pose changes 30,145/31,192/30,530 RGB pixels for front/
+attack/mirror; restoring type 7 restores the frame byte for byte.
+The English GPU capture was visually inspected. This verifies the
+isolated viewport path, not a live Swamp Slime encounter or matched
+emulator parity.

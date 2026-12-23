@@ -84,6 +84,19 @@ typedef enum CSB_V22_F31_GiantScorpionAspect {
     CSB_V22_F31_GIANT_SCORPION_ATTACK = 3
 } CSB_V22_F31_GiantScorpionAspect;
 
+typedef enum CSB_V22_F31_SwampSlimeAspect {
+    CSB_V22_F31_SWAMP_SLIME_FRONT = 0,
+    CSB_V22_F31_SWAMP_SLIME_ATTACK = 1
+} CSB_V22_F31_SwampSlimeAspect;
+
+/* ReDMCSB DUNVIEW.C G0219:1628 maps Swamp Slime to M618+4. */
+int csb_v22_fmtowns_swamp_slime_aspect_build(
+    const uint8_t *graphics, size_t graphics_size,
+    const uint8_t palette_rgb6[256][3],
+    CSB_V22_F31_SwampSlimeAspect aspect,
+    uint8_t *output_rgba, size_t output_size,
+    int *out_width, int *out_height);
+
 /* ReDMCSB DUNVIEW.C G0219:1627 maps Giant Scorpion to M618+0. */
 int csb_v22_fmtowns_giant_scorpion_aspect_build(
     const uint8_t *graphics, size_t graphics_size,

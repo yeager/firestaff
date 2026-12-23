@@ -3920,3 +3920,10 @@ side/back/attack images. Verify a live encounter after M11 integration
 and compare matching original emulator frames. Source G0219 uses
 coordinate set 1, whose exact 3D vertical position still needs a
 matched reference; the GPU probe constructs type 0 on a Rockpile pose.
+
+## V2.2 live Swamp Slime verification
+
+The isolated 3D viewport draws original F31 Swamp Slime front/attack
+and mirror states. Verify a live encounter after M11 integration and
+compare a matching original emulator frame. The GPU probe constructs
+type 1 on an original Rockpile pose.

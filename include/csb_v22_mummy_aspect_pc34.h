@@ -101,4 +101,8 @@ int csb_v22_giant_scorpion_aspect_for_group_pc34(
     int creature_index, CSB_V22_F31_GiantScorpionAspect *out_aspect,
     int *out_mirror);
 
+int csb_v22_swamp_slime_aspect_for_group_pc34(
+    const CSB_V22_SceneThing *group, int creature_index,
+    CSB_V22_F31_SwampSlimeAspect *out_aspect, int *out_mirror);
+
 #endif

@@ -1958,6 +1958,43 @@ int main(int argc, char **argv)
         printf("CSB V2.2 original Giant Scorpion: front=%zu side=%zu back=%zu attack=%zu restored=yes\n",
                changed[0], changed[1], changed[2], changed[3]);
     }
+    {
+        uint8_t *record = (uint8_t *)csb_v1_dungeon_get_thing_record(
+            &dungeon, 0x100au, NULL, NULL, NULL);
+        CSB_V1_RuntimeActiveGroupState *slime = NULL;
+        size_t changed[3] = {0};
+        int slot, pose;
+        if (!record || record[4] != 7u) goto cleanup;
+        for (slot = 0; slot < runtime->active_group_state_count; ++slot)
+            if (runtime->active_group_state[slot].valid &&
+                (runtime->active_group_state[slot].group_thing & 0x3fffu) ==
+                    0x100au) slime = &runtime->active_group_state[slot];
+        if (!slime || slime->aspect[0] & 0xc0u) goto cleanup;
+        record[4] = 1u; /* ReDMCSB DUNVIEW.C G0219:1628 Swamp Slime. */
+        for (pose = 0; pose < 3; ++pose) {
+            slime->aspect[0] = pose == 1 ? 0x80u :
+                               pose == 2 ? 0x40u : 0u;
+            if (!csb_v22_gl_viewport_draw(
+                    &viewport, profile, runtime, initial_palette,
+                    view_projection, first, pixels, WIDTH * 4,
+                    &viewport_quads)) goto cleanup;
+            if (pose == 0 && !write_capture(
+                    getenv("FIRESTAFF_CSB_V22_SLIME_CAPTURE"), first))
+                goto cleanup;
+            for (i = 0; i < pixels; i += 4u)
+                changed[pose] += memcmp(first + i, second + i, 3u) != 0;
+        }
+        slime->aspect[0] = 0u;
+        record[4] = 7u;
+        if (changed[0] < 100u || changed[1] < 100u ||
+            changed[2] < 100u || !csb_v22_gl_viewport_draw(
+                &viewport, profile, runtime, initial_palette,
+                view_projection, first, pixels, WIDTH * 4,
+                &viewport_quads) ||
+            memcmp(first, second, pixels) != 0) goto cleanup;
+        printf("CSB V2.2 original Swamp Slime: front=%zu attack=%zu mirror=%zu restored=yes\n",
+               changed[0], changed[1], changed[2]);
+    }
     if (bench_rock) {
         double milliseconds[120];
         uint64_t frequency = SDL_GetPerformanceFrequency();

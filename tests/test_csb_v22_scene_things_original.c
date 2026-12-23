@@ -445,6 +445,7 @@ static int check_edition(const char *path)
             CSB_V22_F31_RedDragonAspect dragon_aspect;
             CSB_V22_F31_GreyLordAspect grey_aspect;
             CSB_V22_F31_GiantScorpionAspect scorpion_aspect;
+            CSB_V22_F31_SwampSlimeAspect slime_aspect;
             int mirrored;
             if (rock.handle != 0x100au) continue;
             if (rock.type != 4 || rock.creature_type != 7 ||
@@ -798,6 +799,22 @@ static int check_edition(const char *path)
             if (!csb_v22_giant_scorpion_aspect_for_group_pc34(
                     &rock, 1, 0, &scorpion_aspect, &mirrored) ||
                 scorpion_aspect != CSB_V22_F31_GIANT_SCORPION_ATTACK)
+                goto cleanup;
+            rock.creature_type = 1;
+            rock.active_aspects[0] = 0;
+            if (!csb_v22_swamp_slime_aspect_for_group_pc34(
+                    &rock, 0, &slime_aspect, &mirrored) ||
+                slime_aspect != CSB_V22_F31_SWAMP_SLIME_FRONT || mirrored)
+                goto cleanup;
+            rock.active_aspects[0] = 0x80u;
+            if (!csb_v22_swamp_slime_aspect_for_group_pc34(
+                    &rock, 0, &slime_aspect, &mirrored) ||
+                slime_aspect != CSB_V22_F31_SWAMP_SLIME_ATTACK || mirrored)
+                goto cleanup;
+            rock.active_aspects[0] = 0x40u;
+            if (!csb_v22_swamp_slime_aspect_for_group_pc34(
+                    &rock, 0, &slime_aspect, &mirrored) ||
+                slime_aspect != CSB_V22_F31_SWAMP_SLIME_FRONT || !mirrored)
                 goto cleanup;
             found = 1;
         }

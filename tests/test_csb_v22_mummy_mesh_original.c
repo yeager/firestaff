@@ -30,7 +30,7 @@ static uint8_t *read_bounded(const char *path, size_t *size)
 }
 
 static int check_edition(const char *graphics_path, const char *executable_path,
-                         int counts[67])
+                         int counts[69])
 {
     uint8_t *graphics = NULL, *executable = NULL;
     uint8_t palette[256][3];
@@ -46,7 +46,7 @@ static int check_edition(const char *graphics_path, const char *executable_path,
     if (!graphics || !executable || !mesh || !packet ||
         !csb_v22_fmtowns_base_palette_rgb6(
             executable, executable_size, 0, palette)) goto cleanup;
-    for (aspect = 0; aspect < 67; ++aspect) {
+    for (aspect = 0; aspect < 69; ++aspect) {
         if (!(aspect < 4 ? csb_v22_fmtowns_mummy_aspect_build(
                 graphics, graphics_size, palette,
                 (CSB_V22_F31_MummyAspect)aspect, rgba, sizeof(rgba),
@@ -123,9 +123,13 @@ static int check_edition(const char *graphics_path, const char *executable_path,
                 graphics, graphics_size, palette,
                 CSB_V22_F31_GREY_LORD_FRONT, rgba,
                 sizeof(rgba), &width, &height)
-              : csb_v22_fmtowns_giant_scorpion_aspect_build(
+              : aspect < 67 ? csb_v22_fmtowns_giant_scorpion_aspect_build(
                 graphics, graphics_size, palette,
                 (CSB_V22_F31_GiantScorpionAspect)(aspect - 63), rgba,
+                sizeof(rgba), &width, &height)
+              : csb_v22_fmtowns_swamp_slime_aspect_build(
+                graphics, graphics_size, palette,
+                (CSB_V22_F31_SwampSlimeAspect)(aspect - 67), rgba,
                 sizeof(rgba), &width, &height)) ||
             !csb_v22_mummy_mesh_build(
                 rgba, (size_t)width * height * 4u, width, height, mesh) ||
@@ -170,7 +174,7 @@ cleanup:
 
 int main(int argc, char **argv)
 {
-    int english[67], japanese[67];
+    int english[69], japanese[69];
     if (argc != 5 || !check_edition(argv[1], argv[2], english) ||
         !check_edition(argv[3], argv[4], japanese) ||
         english[8] != 220 || english[9] != 752 ||
@@ -219,5 +223,7 @@ int main(int argc, char **argv)
     printf("CSB V2.2 Giant Scorpion mesh quads: EN=%d/%d/%d/%d JP=%d/%d/%d/%d\n",
            english[63], english[64], english[65], english[66],
            japanese[63], japanese[64], japanese[65], japanese[66]);
+    printf("CSB V2.2 Swamp Slime mesh quads: EN=%d/%d JP=%d/%d\n",
+           english[67], english[68], japanese[67], japanese[68]);
     return 0;
 }
