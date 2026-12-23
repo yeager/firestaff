@@ -125,6 +125,26 @@ panel; it did not match the source corridor seam. The prototype was
 removed. A correct hybrid needs the source side-square wall material and
 compositing order across the full seam, not only the center-wall clip.
 
+## The adjacent side-square layer
+
+ReDMCSB `DUNGEON.C` F0151 returns a wall square beyond the map boundary.
+From `(1,17,W)`, source F0128 reaches `(-1,16)` as D2R and draws its wall
+zone x149–223 before D1R draws the item x192–209. From `(2,17,W)`, the same
+out-of-bounds wall is D3R, zone x134–216, drawn before the D2R item x166–177.
+The subsequent D1C/D2C center wall ends immediately before each item.
+This far side-square wall bitmap is the surface that visually fills the
+right side in the original frames. The focused real-media test now asserts
+the D2R/D3R zones overlap their respective item rectangles.
+
+An isolated host prototype copied the original source's complete right
+strip after the Modern center-wall render, including that side-wall material
+and item. Paired V2.2 original-media captures at both poses showed correct
+source pixels on the right, but an abrupt grey source-art/tan Modern-material
+seam at x384 (D1C) and x330 (D2C). It also lacked consistent perspective
+and lighting across the seam. The prototype was removed. A viable Modern
+surface needs a reviewed side-wall material/geometry bridge that matches the
+source layer's placement while retaining coherent shading on both sides.
+
 This is a mismatch in the projected center-wall boundary, rather than a
 case for changing the item's depth. Moving the billboard in front of the
 wall would change its source cell depth; bypassing
