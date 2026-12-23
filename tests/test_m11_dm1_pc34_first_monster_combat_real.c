@@ -1354,6 +1354,13 @@ static int verify_public_mummy_modern_art_probe(M11_GameViewState* state)
         scene->pointLightRadius = 3.0f;
         scene->pointLightIntensity = 5.0f;
     }
+    if (getenv("FIRESTAFF_DM1_MODERN_CAMERA_KEY_LIGHT") &&
+        strcmp(getenv("FIRESTAFF_DM1_MODERN_CAMERA_KEY_LIGHT"), "1") == 0) {
+        float yaw = ((state->world.party.direction & 3) - 1) * 1.570796327f;
+        float forwardX = cosf(yaw), forwardZ = sinf(yaw);
+        scene->lightDirection[0] = -0.56f * forwardX + 0.35f * forwardZ;
+        scene->lightDirection[2] = -0.56f * forwardZ - 0.35f * forwardX;
+    }
     scene->materials[6].baseColor[0] = 1.0f;
     scene->materials[6].baseColor[1] = 1.0f;
     scene->materials[6].baseColor[2] = 1.0f;
@@ -2133,7 +2140,12 @@ static int capture_t447_live_modern(M11_GameViewState *state,
     ok = hudChanged == 0u &&
         (!getenv("FIRESTAFF_DM1_T447_PARTY_LIGHT") ||
          strcmp(getenv("FIRESTAFF_DM1_T447_PARTY_LIGHT"), "1") != 0 ||
-         (mummyChannels && (double)mummyError / mummyChannels < 25.0));
+         (mummyChannels && (double)mummyError / mummyChannels < 25.0)) &&
+        (!getenv("FIRESTAFF_DM1_MODERN_CAMERA_KEY_LIGHT") ||
+         strcmp(getenv("FIRESTAFF_DM1_MODERN_CAMERA_KEY_LIGHT"), "1") != 0 ||
+         (mummyChannels && staticChannels &&
+          (double)mummyError / mummyChannels < 25.0 &&
+          (double)staticError / staticChannels < 80.0));
 done:
     if (!ok) fprintf(stderr, "T447 live Modern capture stage=%d\n", stage);
     free(classic);

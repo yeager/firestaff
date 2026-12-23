@@ -2687,6 +2687,16 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
         scene.pointLightRadius = 3.0f;
         scene.pointLightIntensity = 5.0f;
     }
+    if (getenv("FIRESTAFF_DM1_MODERN_CAMERA_KEY_LIGHT") &&
+        strcmp(getenv("FIRESTAFF_DM1_MODERN_CAMERA_KEY_LIGHT"), "1") == 0) {
+        float yaw = ((view->world.party.direction & 3) - 1) * 1.570796327f;
+        float forwardX = cosf(yaw), forwardZ = sinf(yaw);
+        /* A camera-relative key approximates a carried light at distance.
+         * Its fixed vertical angle keeps the PBR material response while
+         * facing source sprites in every direction. */
+        scene.lightDirection[0] = -0.56f * forwardX + 0.35f * forwardZ;
+        scene.lightDirection[2] = -0.56f * forwardZ - 0.35f * forwardX;
+    }
     /* ReDMCSB DUNVIEW.C F0098:2962-3002 supplies the source floor G78.
      * This bounded T447 material study keeps the PBR normal/roughness maps. */
     if (liveT447Trial &&
