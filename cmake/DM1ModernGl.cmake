@@ -149,6 +149,16 @@ if(TARGET SDL3::SDL3 AND OpenGL_FOUND)
         add_test(NAME dm1_modern_gl_smoke COMMAND test_dm1_modern_gl)
         set_tests_properties(dm1_modern_gl_smoke PROPERTIES
             LABELS "dm1;modern;gpu" SKIP_RETURN_CODE 77)
+        add_executable(test_dm1_modern_door_occlusion
+            tests/test_dm1_modern_door_occlusion.c
+            src/engine/dm1_modern_scene.c)
+        target_include_directories(test_dm1_modern_door_occlusion PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}/include)
+        target_link_libraries(test_dm1_modern_door_occlusion PRIVATE
+            firestaff_dm1_modern_gl SDL3::SDL3 m)
+        add_test(NAME dm1_modern_door_occlusion COMMAND test_dm1_modern_door_occlusion)
+        set_tests_properties(dm1_modern_door_occlusion PROPERTIES
+            LABELS "dm1;modern;gpu" SKIP_RETURN_CODE 77)
         add_executable(test_dm1_modern_contact_shadows
             tests/test_dm1_modern_contact_shadows.c
             src/engine/dm1_modern_scene.c)

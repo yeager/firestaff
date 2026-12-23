@@ -327,8 +327,20 @@ static float wall_hit(const Dm1ModernScene *s,float x,float z,float dx,float dz,
   if(cx<0||cz<0||cx>=DM1_MODERN_GRID_SIZE||cz>=DM1_MODERN_GRID_SIZE)break;
   if(s->solid[cz][cx]){
    *isDoor=s->sourceClass[cz][cx]==4;
-   if(*isDoor)
-    distance+=side==0?0.5f*deltaX:0.5f*deltaZ;
+   if(*isDoor){
+    float center=distance+(side==0?0.5f*deltaX:0.5f*deltaZ);
+    /* A nearer side wall can occlude the recessed door. The classic viewport
+     * draws nearby wall squares over the door bitmap (ReDMCSB DUNVIEW.C
+     * F0116/F0128); the ray must not extend the slab through that wall. */
+    int wallX=cx+(side==1?sx:0),wallZ=cz+(side==0?sz:0);
+    float cross=side==0?edgeZ:edgeX;
+    if(cross<center&&wallX>=0&&wallZ>=0&&
+       wallX<DM1_MODERN_GRID_SIZE&&wallZ<DM1_MODERN_GRID_SIZE&&
+       s->solid[wallZ][wallX]){
+     distance=cross;cx=wallX;cz=wallZ;side=1-side;
+     *isDoor=0;
+    }else distance=center;
+   }
    *hitX=x+dx*distance;*hitZ=z+dz*distance;
    *doorLocal=side==0?*hitZ-cz:*hitX-cx;
    n[0]=side==0?-(float)sx:0.0f;n[1]=0.0f;n[2]=side==1?-(float)sz:0.0f;
