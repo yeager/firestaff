@@ -8533,3 +8533,14 @@ inspected. A 120-frame static Skeleton front pass measured p50 1.244 ms
 and p95 1.266 ms locally. This is an isolated viewport cost. The probe
 tests a constructed group pose, not a live Skeleton
 encounter or same-state emulator parity.
+## V2.2 frame bridge destination preflight
+
+The CSB-owned bridge now validates the scaled F31E/F31J destination
+extent, stride and source viewport origin before starting its GPU draw.
+ReDMCSB `COORD.C` F0635 C696 C007 owns the 224x136 view on the
+320x200 page. Both English and Japanese original-media GPU probes pass:
+valid bridge output still matches separate source-page composition,
+short buffers and short row strides are rejected with the output
+unchanged, and the caller's GL context remains current. This proves
+the tested output and rejection contract; live M11 frame pacing and
+temporal history over mode switches remain open.

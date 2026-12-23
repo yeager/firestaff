@@ -719,6 +719,13 @@ int main(int argc, char **argv)
                     view_projection, bridged, frame_bytes - 1u,
                     FRAME_W * 4, &viewport_quads) &&
                     memcmp(bridged, frame, frame_bytes) == 0;
+                if (composed)
+                    composed = !csb_v22_gl_frame_bridge_draw(
+                        &bridge, profile, runtime, initial_palette,
+                        view_projection, bridged, frame_bytes,
+                        FRAME_W * 4 - 1, &viewport_quads) &&
+                        memcmp(bridged, frame, frame_bytes) == 0 &&
+                        SDL_GL_GetCurrentContext() == context;
             }
             if (composed && bench_bridge) {
                 double milliseconds[120];

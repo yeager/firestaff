@@ -12,7 +12,8 @@ typedef struct CSB_V22_GLFrameBridge {
 
 /* SDL video must be initialized. Keep this object on the render thread.
  * Frame is an already scaled source 320x200 RGBA page; only its original
- * dungeon viewport is replaced. A rejected frame leaves it unchanged. */
+ * dungeon viewport is replaced. Invalid destination geometry is rejected
+ * before rendering; a rejected frame leaves the source page unchanged. */
 int csb_v22_gl_frame_bridge_open(
     CSB_V22_GLFrameBridge *bridge, int scale,
     const CSB_V1_BootProfile *profile,

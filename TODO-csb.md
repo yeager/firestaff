@@ -3782,3 +3782,9 @@ authentic moving/attacking encounter after M11 integration and compare
 matched original emulator frames. The original F31 startup dungeons
 contain only Rockpile and Mummy groups, so the current GPU probe uses
 a constructed type-12 group in an original dungeon pose.
+## V2.2 bridge lifetime in M11
+
+The isolated bridge now rejects invalid frame buffers before a GPU draw.
+Once M11 can call it, verify SDL context ownership, presentation mode
+switches, temporal history reset, valid live palette changes and full
+frame pacing with English and Japanese original media.
