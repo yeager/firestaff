@@ -4,7 +4,9 @@
   original local palette and transparency key, with an opt-in sRGB GPU upload
   and sampled camera-facing panel pass validated by synthetic and DOS
   original-media offscreen readback. Playable GPU viewport composition remains
-  open. The material snapshot survives release of V1 decoded door pixels.
+  open. A mounted DOS New Game frame also passes from its accepted V1 door
+  command and active palette to GPU sampled readback after V1 redraws. The
+  material snapshot survives release of V1 decoded door pixels.
 - Extend the DM2 V2 read-only dungeon window to three tiles ahead and select
   mounted distance-two and distance-three door image entries.
 - Extend the opt-in DM1 Modern viewport with source-owned doors, pits, stairs,

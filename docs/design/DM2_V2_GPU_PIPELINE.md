@@ -105,9 +105,11 @@ The optional offscreen GPU panel pass now samples that owned texture on a
 camera-facing quad. Local synthetic crop and mounted DOS 96x88 readback
 match each rendered RGB pixel within one sRGB value, including keyed pixels.
 One mounted near-door New Game pose also joins a consumed V1 plan to the
-active M11 palette and rejects stale frame generations. The standalone GPU
-pass does not yet consume that live snapshot, nor does it provide depth
-occlusion, source-accurate placement or a playable viewport. Field-zero
+active M11 palette and rejects stale frame generations. An opt-in test takes
+that owned live panel through GPU upload and sampled readback after V1's next
+draw, matching every RGB pixel within one sRGB value. The production M11
+renderer does not yet consume this GPU pass; it lacks depth occlusion,
+source-accurate placement and a playable viewport. Field-zero
 fallback at distances 2 and 3 still needs source-frame validation.
 The material bridge now owns its expanded RGBA pixels and source crop after
 the V1 command is released. The original-media plan test checks the copied

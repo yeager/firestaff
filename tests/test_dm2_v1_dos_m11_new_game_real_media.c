@@ -19,6 +19,10 @@
 #include "dm2_v1_gfx_main_pc34_compat.h"
 #include "dm2_v2_live_scene.h"
 #include "dm2_v2_door_material_rgba.h"
+#ifdef FIRESTAFF_DM2_V2_GPU_DOOR_TEST
+#include "dm2_v2_gpu_door_material.h"
+#include "dm2_v2_gpu_panel_readback.h"
+#endif
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -871,7 +875,7 @@ restore:
  * accepted frame, so the V2 intake must copy panel pixels before V1 rebuilds
  * that plan. SKProject SKWINDOS/dm2byh.cpp:3011-3139 DRAW_DOOR owns it. */
 static int dos_new_game_v2_same_frame_door_material_check(
-    M11_GameViewState *view)
+    M11_GameViewState *view, int sample_gpu)
 {
     DM2_V1_BootProfile *profile = (DM2_V1_BootProfile *)view->dm2BootProfile;
     DM2_V1_DungeonData *dungeon = profile ?
@@ -885,6 +889,9 @@ static int dos_new_game_v2_same_frame_door_material_check(
     const DM2_V2_SceneDoor *target = NULL;
     uint8_t rgb8[256][3], framebuffer[M11_FB_WIDTH * M11_FB_HEIGHT];
     int saved_map, saved_x, saved_y, saved_dir, ok = 0;
+#ifndef FIRESTAFF_DM2_V2_GPU_DOOR_TEST
+    (void)sample_gpu;
+#endif
     if (!dungeon || !game || dungeon->level_count <= 2 ||
         dm2_v1_dungeon_get_square_type(dungeon, 2, 19, 10) != 4 ||
         dm2_v1_dungeon_get_square_type(dungeon, 2, 19, 11) != 1 ||
@@ -980,9 +987,34 @@ restore:
     if (ok && (!copy || !snapshot || !snapshot->rgba ||
                copy->command.pixels != copy->pixels ||
                snapshot->rgba_size == 0u)) ok = 0;
+#ifdef FIRESTAFF_DM2_V2_GPU_DOOR_TEST
+    if (ok && sample_gpu) {
+        SDL_GPUDevice *device = NULL;
+        SDL_GPUTexture *material = NULL;
+        if (!SDL_Init(SDL_INIT_VIDEO)) {
+            ok = 77;
+        } else {
+            device = SDL_CreateGPUDevice(SDL_GPU_SHADERFORMAT_SPIRV,
+                false, NULL);
+            if (!device) {
+                ok = 77;
+            } else {
+                material = dm2_v2_gpu_door_material_upload_snapshot(
+                    device, snapshot);
+                if (!material || !render_panel_readback(device, material,
+                        snapshot, snapshot->rgba)) ok = 0;
+            }
+        }
+        if (device) SDL_WaitForGPUIdle(device);
+        if (material) SDL_ReleaseGPUTexture(device, material);
+        if (device) SDL_DestroyGPUDevice(device);
+    }
+#endif
     dm2_v2_door_material_snapshot_free(snapshot);
     dm2_v1_runtime_free_door_panel_copy(copy);
-    if (ok) puts("PASS: accepted DOS door frame copied into V2 material snapshot");
+    if (ok == 1) puts(sample_gpu ?
+        "PASS: accepted DOS door frame sampled through V2 GPU panel" :
+        "PASS: accepted DOS door frame copied into V2 material snapshot");
     return ok;
 }
 
@@ -6591,15 +6623,26 @@ int main(int argc, char **argv)
         M11_GameView_Shutdown(&view);
         return ok ? 0 : 1;
     }
-    if (argc == 2 && strcmp(argv[1], "--v2-live-door-only") == 0) {
+    if (argc == 2 &&
+        (strcmp(argv[1], "--v2-live-door-only") == 0 ||
+         strcmp(argv[1], "--v2-live-door-gpu-only") == 0)) {
+        int sample_gpu = strcmp(argv[1], "--v2-live-door-gpu-only") == 0;
+#ifndef FIRESTAFF_DM2_V2_GPU_DOOR_TEST
+        if (sample_gpu) {
+            M11_GameView_Shutdown(&view);
+            return 77;
+        }
+#endif
         int ok = dos_new_game_v2_live_door_check(&view) &&
-            dos_new_game_v2_far_door_images_check(&view) &&
-            dos_new_game_v2_same_frame_door_material_check(&view);
+            dos_new_game_v2_far_door_images_check(&view);
+        if (ok) ok = dos_new_game_v2_same_frame_door_material_check(
+            &view, sample_gpu);
         if (!ok) fputs("FAIL: mounted DOS door did not reach V2 live scene\n",
                        stderr);
-        else puts("PASS: authentic DOS door state reaches the V2 live scene");
+        else if (ok == 1)
+            puts("PASS: authentic DOS door state reaches the V2 live scene");
         M11_GameView_Shutdown(&view);
-        return ok ? 0 : 1;
+        return ok == 77 ? 77 : (ok == 1 ? 0 : 1);
     }
     if (argc == 2 && strcmp(argv[1], "--new-game-command4-pull-only") == 0) {
         int ok = dos_new_game_command4_pull_check(&view, framebuffer);

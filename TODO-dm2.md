@@ -5808,7 +5808,8 @@ verify state changes across a live opening animation. Preserve the unresolved
 marker when a state or record is unavailable.
 The live receipt now selects the mounted map's door graphics slot with the
 DB0 type bit. The optional GPU pass samples an owned panel image on a
-camera-facing quad. Bind the same-frame live material to source depth and
+camera-facing quad. A mounted near-door test now takes the same-frame live
+material through GPU readback. Bind that path to source depth and
 placement rectangles, then animate the source split/vertical paths before
 compositing it in play. The original-media live-frame check covers one DOS
 New Game door; other maps, editions and a naturally opening door remain
@@ -5820,9 +5821,10 @@ DOS doors directly selecting image fields 1 and 2. Verify the source
 field-zero fallback at those distances. The CPU RGBA8 intake preserves the
 source command's raw colorkey and local-to-scene palette mapping. One live
 DOS M11 frame now binds a copied door command to the active palette and frame
-generation. Separate synthetic and original-media offscreen tests verify
-GPU upload and sampled quad pixels. Join the live snapshot to that GPU pass,
-add source-owned caching and avoid a fence wait during active frames;
+generation. Synthetic, mounted-image and live-frame offscreen tests verify
+GPU upload and sampled quad pixels. Join the tested path to the production
+M11 compositor, add source-owned caching and avoid a fence wait during active
+frames;
 match the source crop, placement and intermediate-state split/vertical motion
 to SKProject before using it in a playable viewport.
 

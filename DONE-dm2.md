@@ -3987,5 +3987,10 @@ SPIR-V render tests. Local offscreen Vulkan readback compared every rendered
 RGB pixel for a cropped synthetic 2x2 image and an authentic DOS 96x88
 `DOORS/0/dtImage/0` image, including color-key transparency against a black
 target. The comparison allows one channel value of sRGB round-trip error.
+An opt-in mounted DOS New Game check now takes the accepted map-2 slot-2
+panel and active M11 palette through the same GPU upload and sampled pass.
+It compares every rendered RGB pixel with the owned snapshot after V1 has
+advanced and released its source command. The full DOS New Game test and the
+separate original-media GPU image test pass locally.
 The door's RAW4 rectangle remains metadata; neither source-depth placement,
 scene occlusion nor the playable V2 viewport is established by this pass.
