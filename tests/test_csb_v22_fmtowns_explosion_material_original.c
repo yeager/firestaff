@@ -38,10 +38,11 @@ static int check_edition(const char *path)
     uint8_t palette[256][3] = {{0}};
     uint8_t indexed[CSB_V22_F31_MUMMY_MAX_RGBA_BYTES / 4];
     uint8_t rgba[CSB_V22_F31_MUMMY_MAX_RGBA_BYTES];
+    uint8_t poison[CSB_V22_F31_MUMMY_MAX_RGBA_BYTES];
     CSB_V1_FmtownsItemDecodeReceipt receipt;
     uint8_t *graphics;
     size_t graphics_size, pixel;
-    int aspect, width, height, ok = 0;
+    int aspect, width, height, remapped = 0, ok = 0;
     graphics = read_bounded(path, &graphics_size);
     if (!graphics) return 0;
     for (aspect = 0; aspect < 64; ++aspect)
@@ -63,11 +64,35 @@ static int check_edition(const char *path)
             if (rgba[pixel * 4u + 3u] !=
                 (indexed[pixel] == 10u ? 0u : 255u))
                 goto cleanup;
+        if (aspect == 2) memcpy(poison, rgba, sizeof(poison));
     }
+    if (!csb_v22_fmtowns_explosion_aspect_build(
+            graphics, graphics_size, palette, 3,
+            rgba, sizeof(rgba), &width, &height) ||
+        width != 14 || height != 28)
+        goto cleanup;
+    for (pixel = 0; pixel < receipt.pixel_count; ++pixel) {
+        uint8_t source_index = indexed[pixel];
+        if (rgba[pixel * 4u + 3u] != poison[pixel * 4u + 3u])
+            goto cleanup;
+        if (source_index == 6u || source_index == 7u) {
+            int target = source_index == 6u ? 12 : 1;
+            int expected = (target * 255 + 31) / 63;
+            int actual = rgba[pixel * 4u];
+            if (actual < expected - 1 || actual > expected + 1)
+                goto cleanup;
+            ++remapped;
+        } else if (memcmp(rgba + pixel * 4u,
+                          poison + pixel * 4u, 4u) != 0)
+            goto cleanup;
+    }
+    /* F31 item 350 contains no source index 6 or 7 in either edition,
+     * so G0212's smoke remap is byte-identical to poison in this image. */
+    if (remapped != 0) goto cleanup;
     memset(rgba, 0x5au, sizeof(rgba));
     width = 17; height = 19;
     if (csb_v22_fmtowns_explosion_aspect_build(
-            graphics, graphics_size, palette, 3,
+            graphics, graphics_size, palette, 4,
             rgba, sizeof(rgba), &width, &height) ||
         width != 17 || height != 19 || rgba[0] != 0x5au)
         goto cleanup;
@@ -84,6 +109,6 @@ int main(int argc, char **argv)
         fputs("FAIL: CSB V2.2 F31 source explosion materials\n", stderr);
         return 1;
     }
-    puts("CSB V2.2 F31 explosion materials: three original masked images match EN/JP");
+    puts("CSB V2.2 F31 explosion materials: three original masked images and smoke remap match EN/JP");
     return 0;
 }

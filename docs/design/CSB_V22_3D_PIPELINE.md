@@ -441,18 +441,20 @@ special pseudo-explosion Slot handles. English and Japanese original startup
 dungeons have no stored C14/C15 records, so the focused check attaches
 source-format records to an authentic map-1 Thing chain. The 3D renderer
 still rejects those frames until their image, position and timing paths are
-verified.
-F31 C15 fire, spell and poison source images are also decoded from M614
-items 348-350 with the source transparent index 10. The isolated material
-test verifies both original editions; smoke's G0212 palette change and live
-GPU effect rendering remain outside launch admission. A constructed C15
+verified in a live presentation.
+F31 C15 fire, spell, poison and smoke source images are decoded from M614
+items 348-350 with the source transparent index 10. Smoke applies the
+source G0212 remap to item 350; original F31 English/Japanese item 350 has
+no indices 6 or 7, so this produces the same RGBA pixels as poison. The
+isolated material test verifies both editions. A constructed C15
 Thing on the authentic map-1 Mummy chain now reaches the isolated GPU
-viewport in English and Japanese: fire/spell/poison change 951/265/966
-pixels on AMD, smoke is rejected and source-frame removal restores the
+viewport in English and Japanese: fire/spell/poison/smoke change
+951/265/966/966 pixels on AMD, fluxcage is rejected and source-frame removal restores the
 baseline exactly. The source G2028 table gates visible squares; centered
 and quarter-cell placements are retained, while world-space effect height
 is a V2.2 modelling choice. No natural encounter or emulator parity is
-claimed.
+claimed. D0C C15 uses M636's pattern bitmap in ReDMCSB
+`DUNVIEW.C` F0115:6025-6054, so the M614 sprite route rejects that square.
 
 For CSB, the requested `V2.2 Modern` presentation is the 3D mode.
 `Original` continues to use the source graphics. A finished bitmap art

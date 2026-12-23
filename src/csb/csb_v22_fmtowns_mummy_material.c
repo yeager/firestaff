@@ -17,10 +17,11 @@ static uint8_t encode_srgb8(float linear)
     return (uint8_t)(srgb * 255.0f + 0.5f);
 }
 
-static int build_source_aspect(
+static int build_source_aspect_with_palette_change(
     const uint8_t *graphics, size_t graphics_size,
     const uint8_t palette_rgb6[256][3],
     unsigned item, uint8_t transparent_index,
+    const uint8_t palette_change[16],
     uint8_t *output_rgba, size_t output_size,
     int *out_width, int *out_height)
 {
@@ -39,8 +40,14 @@ static int build_source_aspect(
             indexed, sizeof(indexed), &receipt) ||
         receipt.width == 0 || receipt.height == 0 ||
         receipt.width > 144 || receipt.height > 101 ||
-        (required = receipt.pixel_count * 4u) > output_size ||
-        !csb_v22_material_from_indexed(
+        (required = receipt.pixel_count * 4u) > output_size)
+        return 0;
+    if (palette_change)
+        for (i = 0; i < receipt.pixel_count; ++i) {
+            if (indexed[i] >= 16u) return 0;
+            indexed[i] = palette_change[indexed[i]];
+        }
+    if (!csb_v22_material_from_indexed(
             indexed, receipt.width, receipt.height, palette_rgb6,
             pixels, sizeof(pixels) / sizeof(pixels[0]))) return 0;
     for (i = 0; i < receipt.pixel_count; ++i) {
@@ -54,6 +61,18 @@ static int build_source_aspect(
     *out_width = receipt.width;
     *out_height = receipt.height;
     return 1;
+}
+
+static int build_source_aspect(
+    const uint8_t *graphics, size_t graphics_size,
+    const uint8_t palette_rgb6[256][3],
+    unsigned item, uint8_t transparent_index,
+    uint8_t *output_rgba, size_t output_size,
+    int *out_width, int *out_height)
+{
+    return build_source_aspect_with_palette_change(
+        graphics, graphics_size, palette_rgb6, item, transparent_index,
+        NULL, output_rgba, output_size, out_width, out_height);
 }
 
 int csb_v22_fmtowns_mummy_aspect_build(
@@ -529,14 +548,18 @@ int csb_v22_fmtowns_explosion_aspect_build(
     int *out_width, int *out_height)
 {
     /* ReDMCSB DEFS.H:2318 sets F31 M614 to 348; DUNVIEW.C
-     * F0115:5955-5964,6020 selects fire (0), spell (1) or poison (2).
-     * F0115:6193 uses transparent source index 10. Smoke's
-     * G0212 palette change is not admitted by this material path. */
-    if (aspect < 0 || aspect > 2) return 0;
-    return build_source_aspect(graphics, graphics_size, palette_rgb6,
-                               (unsigned)(348 + aspect), 10u,
-                               output_rgba, output_size,
-                               out_width, out_height);
+     * F0115:5955-5964,6020 selects fire/spell/poison/smoke. F0114:
+     * 4525-4542 reuses poison's native pixels for smoke with G0212's
+     * F31 palette remap at DUNVIEW.C:1533. F0115:6193 masks index 10. */
+    static const uint8_t smoke_palette_change[16] = {
+        0, 1, 2, 3, 4, 5, 12, 1, 8, 9, 10, 11, 12, 13, 14, 15
+    };
+    if (aspect < 0 || aspect > 3) return 0;
+    return build_source_aspect_with_palette_change(
+        graphics, graphics_size, palette_rgb6,
+        (unsigned)(348 + (aspect < 3 ? aspect : 2)), 10u,
+        aspect == 3 ? smoke_palette_change : NULL,
+        output_rgba, output_size, out_width, out_height);
 }
 
 int csb_v22_fmtowns_mummy_front_build(

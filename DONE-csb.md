@@ -9294,23 +9294,32 @@ ReDMCSB `DEFS.H`:2318 and `DUNVIEW.C` F0115:5955-5964,6020,6193 own
 that selection and mask. A focused English/Japanese original `GRAPHICS.DAT`
 test checks the three decoded item hashes and dimensions (14x28, 16x19,
 14x28), then every output alpha byte against the decoded source index.
-Aspect 3 is rejected without touching output because smoke needs G0212's
-palette transform. This proves reusable source pixels, not C15 positioning,
+The smoke aspect now applies F31 G0212's palette remap to item 350. Neither
+original edition uses source indices 6 or 7 in this item, so smoke and poison
+decode to identical RGBA pixels in the tested media. This proves reusable
+source pixels, not C15 positioning,
 timing or a live 3D explosion frame.
 
 ## V2.2 isolated F31 C15 GPU effects
 
-The isolated V2.2 viewport now draws source F31 C15 fire, spell and poison
+The isolated V2.2 viewport now draws source F31 C15 fire, spell, poison and smoke
 sprites as shallow 3D silhouettes at the Thing's quarter cell or centered
 position. ReDMCSB `DUNVIEW.C` G2028:373 limits source-visible squares;
 F0115:5955-5964,6020 selects the material and F0115:6099-6117 uses the
 Centered flag. The world-space height is a V2.2 modelling choice, not a
 reproduction of F31's pixel-coordinate table. The full English and Japanese
 original-media GPU probes each pass with controlled C15 records appended to
-the authentic map-1 Mummy chain: fire/spell/poison change 951/265/966
-pixels on AMD, smoke is rejected, and removing the effect restores the
-exact baseline image. Forced Mesa software GL also passes (959/277/965
-changed pixels). The English fire capture was inspected and shows a small
+the authentic map-1 Mummy chain: fire/spell/poison/smoke change
+951/265/966/966 pixels on AMD respectively;
+fluxcage is rejected, and removing the effect restores the exact baseline
+image. Forced Mesa software GL also passes (959/277/965/965 changed pixels).
+The English fire capture was inspected and shows a small
 sprite behind the group. These are isolated constructed states; natural
 runtime timing, other effect families, M11 admission and emulator parity
 remain unverified.
+
+ReDMCSB `DUNVIEW.C` F0115:6025-6054 uses M636's pattern bitmap when C15 is
+at D0C. The M614 sprite path rejects this square until its source route is
+implemented. Smoke uses F0114:4525-4542 and G0212:1533; the focused
+English/Japanese source-media test checks the remap and the identical
+poison/smoke pixels in these editions.

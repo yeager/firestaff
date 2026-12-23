@@ -16,7 +16,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define CSB_V22_VIEWPORT_CREATURE_ASPECTS 243
+#define CSB_V22_VIEWPORT_CREATURE_ASPECTS 244
 #define CSB_V22_VIEWPORT_MATERIAL_CACHE_SLOTS 4
 
 typedef struct CSB_V22_ViewportCreatureAspect {
@@ -369,18 +369,22 @@ static int prepare_scene_actors(
             CSB_V22_ViewportCreatureAspect *cached;
             float actor_x, actor_z;
             int visible, aspect, width, height;
+            /* ReDMCSB DUNVIEW.C F0115:6025-6054 uses M636's source
+             * explosion-pattern bitmap at D0C, not M614's image. */
+            if (group->view_square == 0) return -1;
             if (!csb_v22_scene_explosion_position_pc34(
                     group, runtime->party_dir, &visible,
                     &actor_x, &actor_z)) return -1;
             if (!visible) continue;
             /* ReDMCSB DUNVIEW.C F0115:5955-5964,6020 selects the
-             * fire/spell/poison image. Other effect families need their
+             * fire/spell/poison/smoke image. Other families need their
              * own source palette and timing rules before admission. */
             aspect = group->explosion_type == 0 ||
                      group->explosion_type == 2 ? 0 :
                      group->explosion_type == 6 ||
                      group->explosion_type == 7 ? 2 :
-                     group->explosion_type == 1 ? 1 : -1;
+                     group->explosion_type == 1 ? 1 :
+                     group->explosion_type == 40 ? 3 : -1;
             if (aspect < 0 || count >= CSB_V22_GL_MAX_ACTORS ||
                 !(cached = aspect_for_slot(state, 240 + aspect))) return -1;
             if (!cached->valid) {

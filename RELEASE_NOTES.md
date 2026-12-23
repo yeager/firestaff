@@ -1,9 +1,9 @@
 # Unreleased development notes
 
 - Extend the isolated CSB V2.2 3D viewport with source-derived F31
-  fire, spell and poison explosion effects. English/Japanese original-media
+  fire, spell, poison and smoke explosion effects. English/Japanese original-media
   GPU probes pass; live M11 presentation and matched emulator parity remain
-  open.
+  open. D0C patterns and fluxcage remain unimplemented.
 - Reuse the scene-independent Modern DM1 GPU GGX BRDF lookup table across
   material refreshes in one GL context. Focused warm uploads fell from about
   18.0 to 10.1 ms without changing HDR or material pixels.

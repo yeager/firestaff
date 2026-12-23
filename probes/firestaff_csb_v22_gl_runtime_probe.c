@@ -3351,7 +3351,7 @@ int main(int argc, char **argv)
         int old_base = dungeon.thing_data_bases[15];
         int old_count = dungeon.thing_type_counts[15];
         uint8_t old_next[2];
-        size_t spell_changed = 0, poison_changed = 0;
+        size_t spell_changed = 0, poison_changed = 0, smoke_changed = 0;
         if (old_count != 0 || old_size < 1 || old_size > 16000000 ||
             !csb_v22_gl_viewport_draw(
                 &viewport, profile, runtime, initial_palette,
@@ -3398,7 +3398,14 @@ int main(int argc, char **argv)
                 &viewport_quads)) goto cleanup;
         for (i = 0; i < pixels; i += 4u)
             poison_changed += memcmp(saved + i, second + i, 3u) != 0;
-        expanded[old_size + 2] = 0xa8u; /* smoke remains unsupported */
+        expanded[old_size + 2] = 0xa8u; /* centered smoke */
+        if (!csb_v22_gl_viewport_draw(
+                &viewport, profile, runtime, initial_palette,
+                view_projection, second, pixels, WIDTH * 4,
+                &viewport_quads)) goto cleanup;
+        for (i = 0; i < pixels; i += 4u)
+            smoke_changed += memcmp(saved + i, second + i, 3u) != 0;
+        expanded[old_size + 2] = 0xb2u; /* fluxcage remains unsupported */
         if (csb_v22_gl_viewport_draw(
                 &viewport, profile, runtime, initial_palette,
                 view_projection, second, pixels, WIDTH * 4,
@@ -3409,13 +3416,15 @@ int main(int argc, char **argv)
         dungeon.thing_data_bases[15] = old_base;
         if (explosion_viewport_changed < 50u ||
             spell_changed < 50u || poison_changed < 50u ||
+            smoke_changed < 50u ||
             !csb_v22_gl_viewport_draw(
                 &viewport, profile, runtime, initial_palette,
                 view_projection, second, pixels, WIDTH * 4,
                 &viewport_quads) ||
             memcmp(saved, second, pixels) != 0) goto cleanup;
-        printf("CSB V2.2 F31 source explosion viewport: fire=%zu spell=%zu poison=%zu smoke=rejected restored=yes\n",
-               explosion_viewport_changed, spell_changed, poison_changed);
+        printf("CSB V2.2 F31 source explosion viewport: fire=%zu spell=%zu poison=%zu smoke=%zu fluxcage=rejected restored=yes\n",
+               explosion_viewport_changed, spell_changed, poison_changed,
+               smoke_changed);
     }
     {
         static const int types[4] = {5, 6, 10, 5};

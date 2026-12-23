@@ -402,8 +402,8 @@ int csb_v22_fmtowns_floor_object_build(
     uint8_t *output_rgba, size_t output_size,
     int *out_width, int *out_height);
 
-/* F31 F0115 C15 fire, spell and poison explosion materials from native
- * M614 graphics 348..350. Smoke needs its separate palette transform. */
+/* F31 F0115 C15 fire, spell, poison and remapped smoke materials from
+ * native M614 graphics 348..350. */
 int csb_v22_fmtowns_explosion_aspect_build(
     const uint8_t *graphics, size_t graphics_size,
     const uint8_t palette_rgb6[256][3], int aspect,
