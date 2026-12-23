@@ -105,6 +105,18 @@ int csb_v22_scene_things_collect_pc34(
             item->handle = thing;
             item->type = (uint8_t)type;
             item->cell = (uint8_t)(thing >> 14);
+            item->object_subtype = 0xffu;
+            if (type == 7) item->object_subtype = 0;
+            if (type == 8) {
+                unsigned subtype;
+                /* ReDMCSB DUNGEON.C F0141:1157-1159 reads POTION.Type;
+                 * DEFS.H:1454-1466 packs it in bits 8..14 of word +2
+                 * for F31E/F31J. */
+                if (record_size < 4) return 0;
+                subtype = (unsigned)record[3] & 0x7fu;
+                if (subtype > 20u) return 0;
+                item->object_subtype = (uint8_t)subtype;
+            }
             item->creature_type =
                 (uint8_t)(type == 4 && record_size >= 5 ? record[4] : 0xffu);
             if (type == 4) {
@@ -238,22 +250,40 @@ static int cell_in_f0115_order(int view_square, int view_cell)
     return 1;
 }
 
-int csb_v22_scene_scroll_position_pc34(
-    const CSB_V22_SceneThing *scroll, int party_direction,
+static int floor_object_position(
+    const CSB_V22_SceneThing *object, int party_direction,
     int *out_visible, float *out_x, float *out_z)
 {
     int view_cell;
-    if (!scroll || scroll->type != 7 || scroll->cell > 3 ||
-        scroll->view_square >= CSB_V22_SCENE_SNAPSHOT_CELLS ||
+    if (!object || object->cell > 3 ||
+        object->view_square >= CSB_V22_SCENE_SNAPSHOT_CELLS ||
         party_direction < 0 || party_direction > 3 || !out_visible ||
         !out_x || !out_z) return 0;
     /* ReDMCSB DUNVIEW.C F0115:4830-4854 advances source cell ordinals
      * before drawing an object's native bitmap. D0/D1/D4 use the same
      * cell order as quarter-square creatures. */
-    view_cell = ((int)scroll->cell - party_direction + 4) & 3;
-    *out_visible = cell_in_f0115_order(scroll->view_square, view_cell);
-    return position_for_cell(scroll, party_direction, scroll->cell,
+    view_cell = ((int)object->cell - party_direction + 4) & 3;
+    *out_visible = cell_in_f0115_order(object->view_square, view_cell);
+    return position_for_cell(object, party_direction, object->cell,
                              out_x, out_z);
+}
+
+int csb_v22_scene_scroll_position_pc34(
+    const CSB_V22_SceneThing *scroll, int party_direction,
+    int *out_visible, float *out_x, float *out_z)
+{
+    return scroll && scroll->type == 7 &&
+        floor_object_position(scroll, party_direction, out_visible,
+                              out_x, out_z);
+}
+
+int csb_v22_scene_potion_position_pc34(
+    const CSB_V22_SceneThing *potion, int party_direction,
+    int *out_visible, float *out_x, float *out_z)
+{
+    return potion && potion->type == 8 && potion->object_subtype <= 20 &&
+        floor_object_position(potion, party_direction, out_visible,
+                              out_x, out_z);
 }
 
 int csb_v22_scene_creature_in_f0115_order_pc34(

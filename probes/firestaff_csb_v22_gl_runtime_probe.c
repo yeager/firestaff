@@ -150,6 +150,7 @@ int main(int argc, char **argv)
     size_t rock_attack_changed = 0;
     size_t scroll_changed = 0;
     size_t scroll_viewport_changed = 0;
+    size_t potion_viewport_changed = 0;
     uint64_t cached_uploads = 0;
     float factor, near_plane = 0.05f, far_plane = 10.0f;
     int quads, entrance_quads;
@@ -1358,7 +1359,10 @@ int main(int argc, char **argv)
         if (!csb_v22_gl_viewport_draw(
                 &viewport, profile, runtime, initial_palette,
                 view_projection, second, pixels, WIDTH * 4,
-                &viewport_quads)) goto cleanup;
+                &viewport_quads)) {
+            fputs("scroll viewport draw rejected\n", stderr);
+            goto cleanup;
+        }
         for (i = 0; i < pixels; i += 4u)
             scroll_viewport_changed +=
                 memcmp(saved + i, second + i, 3u) != 0;
@@ -1373,7 +1377,59 @@ int main(int argc, char **argv)
                 &viewport_quads) ||
             memcmp(saved, second, pixels) != 0) goto cleanup;
     }
-    printf("CSB V2.2 reusable GL: door=%d entrance=%d active=%d actors=%d uploads=%llu changed=%zu transitions=%zu palette_changed=%zu atmosphere_changed=%zu bloom_changed=%zu contact_changed=%zu viewport_contact_changed=%zu reflection_changed=%zu diffuse_ibl_changed=%zu integrated_reflection_changed=%zu temporal_changed=%zu temporal_blend_changed=%zu camera_reprojection_changed=%zu motion_blur_changed=%zu actor_motion_blur_changed=%zu actor_reorder=exact/duplicate-rejected viewport_temporal_changed=%zu viewport_motion_changed=%zu exposure_changed=%zu actor_changed=%zu group_changed=%zu active_changed=%zu turn_changed=%zu rock_changed=%zu rock_attack_changed=%zu scroll_changed=%zu scroll_viewport_changed=%zu viewport=door/entrance/palette/invalid/unresolved-gate/active-mummy/rockpile restored=yes\n",
+    {
+        uint8_t *expanded, *group_record;
+        int old_size = dungeon.raw_size;
+        int old_base = dungeon.thing_data_bases[8];
+        int old_count = dungeon.thing_type_counts[8];
+        uint8_t old_next[2];
+        if (old_count != 0 || old_size < 1 || old_size > 16000000 ||
+            !csb_v22_gl_viewport_draw(
+                &viewport, profile, runtime, initial_palette,
+                view_projection, saved, pixels, WIDTH * 4,
+                &viewport_quads) ||
+            !(expanded = (uint8_t *)realloc(
+                  dungeon.raw_data, (size_t)old_size + 8u))) goto cleanup;
+        dungeon.raw_data = expanded;
+        dungeon.raw_size = old_size + 8;
+        dungeon.thing_data_bases[8] = old_size;
+        dungeon.thing_type_counts[8] = 1;
+        group_record = (uint8_t *)csb_v1_dungeon_get_thing_record(
+            &dungeon, 0x1003u, NULL, NULL, NULL);
+        if (!group_record || group_record[0] != 0xfeu ||
+            group_record[1] != 0xffu) goto cleanup;
+        old_next[0] = group_record[0];
+        old_next[1] = group_record[1];
+        expanded[old_size] = 0xfeu;
+        expanded[old_size + 1] = 0xffu;
+        memset(expanded + old_size + 2, 0, 6u);
+        expanded[old_size + 3] = 0u; /* C08 potion subtype 0 */
+        group_record[0] = 0x00u;
+        group_record[1] = 0x20u; /* C08 potion, cell 0, record index 0 */
+        if (!csb_v22_gl_viewport_draw(
+                &viewport, profile, runtime, initial_palette,
+                view_projection, second, pixels, WIDTH * 4,
+                &viewport_quads)) {
+            fputs("potion viewport draw rejected\n", stderr);
+            goto cleanup;
+        }
+        for (i = 0; i < pixels; i += 4u)
+            potion_viewport_changed +=
+                memcmp(saved + i, second + i, 3u) != 0;
+        group_record[0] = old_next[0];
+        group_record[1] = old_next[1];
+        dungeon.thing_type_counts[8] = old_count;
+        dungeon.thing_data_bases[8] = old_base;
+        if (!write_capture(getenv("FIRESTAFF_CSB_V22_POTION_CAPTURE"),
+                           second)) goto cleanup;
+        if (potion_viewport_changed < 50u ||
+            !csb_v22_gl_viewport_draw(
+                &viewport, profile, runtime, initial_palette,
+                view_projection, second, pixels, WIDTH * 4,
+                &viewport_quads) ||
+            memcmp(saved, second, pixels) != 0) goto cleanup;
+    }
+    printf("CSB V2.2 reusable GL: door=%d entrance=%d active=%d actors=%d uploads=%llu changed=%zu transitions=%zu palette_changed=%zu atmosphere_changed=%zu bloom_changed=%zu contact_changed=%zu viewport_contact_changed=%zu reflection_changed=%zu diffuse_ibl_changed=%zu integrated_reflection_changed=%zu temporal_changed=%zu temporal_blend_changed=%zu camera_reprojection_changed=%zu motion_blur_changed=%zu actor_motion_blur_changed=%zu actor_reorder=exact/duplicate-rejected viewport_temporal_changed=%zu viewport_motion_changed=%zu exposure_changed=%zu actor_changed=%zu group_changed=%zu active_changed=%zu turn_changed=%zu rock_changed=%zu rock_attack_changed=%zu scroll_changed=%zu scroll_viewport_changed=%zu potion_viewport_changed=%zu viewport=door/entrance/palette/invalid/unresolved-gate/active-mummy/rockpile restored=yes\n",
            quads, entrance_quads, active_quads, active_actor_count,
            (unsigned long long)cached_uploads,
            changed, transitions, palette_changed,
@@ -1387,7 +1443,8 @@ int main(int argc, char **argv)
            viewport_temporal_changed, viewport_motion_changed,
            exposure_changed, actor_changed,
            group_changed, active_changed, turn_changed, rock_changed,
-           rock_attack_changed, scroll_changed, scroll_viewport_changed);
+           rock_attack_changed, scroll_changed, scroll_viewport_changed,
+           potion_viewport_changed);
     ok = 1;
 cleanup:
     if (!ok) fprintf(stderr, "FAIL: reusable CSB V2.2 GL original-media probe: %s\n",

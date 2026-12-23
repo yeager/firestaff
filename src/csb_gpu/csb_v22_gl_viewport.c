@@ -14,7 +14,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define CSB_V22_VIEWPORT_CREATURE_ASPECTS 11
+#define CSB_V22_VIEWPORT_CREATURE_ASPECTS 15
 
 typedef struct CSB_V22_ViewportCreatureAspect {
     uint8_t rgba[CSB_V22_F31_MUMMY_MAX_RGBA_BYTES];
@@ -177,21 +177,40 @@ static int prepare_scene_actors(
     for (item = 0; item < resolved.count; ++item) {
         const CSB_V22_SceneThing *group = &resolved.items[item];
         int member;
-        if (group->type == 7) {
+        if (group->type == 7 || group->type == 8) {
+            int slot = 10;
             CSB_V22_ViewportCreatureAspect *cached =
-                &state->creature_aspects[10];
+                &state->creature_aspects[slot];
             float actor_x, actor_z;
             int visible, width, height;
-            if (!csb_v22_scene_scroll_position_pc34(
-                    group, runtime->party_dir, &visible,
-                    &actor_x, &actor_z)) return -1;
+            if (group->type == 8) {
+                /* ReDMCSB DUNGEON.C G0237 rows 2..22 share four
+                 * F31 native potion bitmaps by source subtype. */
+                if (group->object_subtype <= 5) slot = 11;
+                else if (group->object_subtype <= 15) slot = 12;
+                else if (group->object_subtype <= 19) slot = 13;
+                else if (group->object_subtype == 20) slot = 14;
+                else return -1;
+                cached = &state->creature_aspects[slot];
+                if (!csb_v22_scene_potion_position_pc34(
+                        group, runtime->party_dir, &visible,
+                        &actor_x, &actor_z)) return -1;
+            } else if (!csb_v22_scene_scroll_position_pc34(
+                           group, runtime->party_dir, &visible,
+                           &actor_x, &actor_z)) return -1;
             if (!visible) continue;
             if (count >= CSB_V22_GL_MAX_ACTORS) return -1;
             if (!cached->valid) {
                 int quad, vertex;
-                if (!csb_v22_fmtowns_scroll_build(
-                        graphics, graphics_size, palette, cached->rgba,
-                        sizeof(cached->rgba), &width, &height) ||
+                if (!(group->type == 7
+                          ? csb_v22_fmtowns_scroll_build(
+                                graphics, graphics_size, palette,
+                                cached->rgba, sizeof(cached->rgba),
+                                &width, &height)
+                          : csb_v22_fmtowns_potion_build(
+                                graphics, graphics_size, palette,
+                                group->object_subtype, cached->rgba,
+                                sizeof(cached->rgba), &width, &height)) ||
                     !csb_v22_mummy_mesh_build(
                         cached->rgba, (size_t)width * height * 4u,
                         width, height, &cached->mesh)) return -1;

@@ -53,4 +53,11 @@ int csb_v22_fmtowns_scroll_build(
     uint8_t *output_rgba, size_t output_size,
     int *out_width, int *out_height);
 
+/* F31 F0115 potion object: source native bitmap selected by subtype. */
+int csb_v22_fmtowns_potion_build(
+    const uint8_t *graphics, size_t graphics_size,
+    const uint8_t palette_rgb6[256][3], int subtype,
+    uint8_t *output_rgba, size_t output_size,
+    int *out_width, int *out_height);
+
 #endif

@@ -1,6 +1,7 @@
 #include "csb_v22_fmtowns_mummy_material.h"
 
 #include "csb_v1_fmtowns_graphics_dat.h"
+#include "csb_v1_viewport_pc34_compat.h"
 #include "csb_v22_material.h"
 
 #include <math.h>
@@ -99,6 +100,24 @@ int csb_v22_fmtowns_scroll_build(
     return build_source_aspect(graphics, graphics_size, palette_rgb6,
                                500u, 10u, output_rgba, output_size,
                                out_width, out_height);
+}
+
+int csb_v22_fmtowns_potion_build(
+    const uint8_t *graphics, size_t graphics_size,
+    const uint8_t palette_rgb6[256][3], int subtype,
+    uint8_t *output_rgba, size_t output_size,
+    int *out_width, int *out_height)
+{
+    int item;
+    /* ReDMCSB DUNGEON.C F0141:1157-1159 selects potion object info;
+     * DUNVIEW.C F0115:4927-4933 maps its G0209 aspect to the native
+     * bitmap. The V1 F0115 mapper preserves those source table rows. */
+    item = csb_v1_viewport_f0115_first_object_native_graphic_pc34(
+        8, subtype);
+    if (item < 498 || item > 583) return 0;
+    return build_source_aspect(graphics, graphics_size, palette_rgb6,
+                               (unsigned)item, 10u, output_rgba,
+                               output_size, out_width, out_height);
 }
 
 int csb_v22_fmtowns_mummy_front_build(

@@ -53,6 +53,27 @@ static int check_edition(const char *graphics_path, const char *executable_path)
     if (!transparent || !opaque || transparent + opaque != 312u) goto cleanup;
     printf("original F31 scroll: 39x8 opaque=%zu transparent=%zu\n",
            opaque, transparent);
+    for (int subtype = 0; subtype <= 20; ++subtype) {
+        transparent = opaque = 0;
+        if (!csb_v22_fmtowns_potion_build(
+                graphics, graphics_size, palette, subtype, rgba,
+                sizeof(rgba), &width, &height) || width < 1 || height < 1)
+            goto cleanup;
+        for (i = 0; i < (size_t)width * height; ++i) {
+            if (rgba[i * 4u + 3u] == 0u) ++transparent;
+            else if (rgba[i * 4u + 3u] == 255u) ++opaque;
+            else goto cleanup;
+        }
+        if (!transparent || !opaque ||
+            transparent + opaque != (size_t)width * height) goto cleanup;
+        if (subtype == 0 || subtype == 6)
+            printf("potion subtype=%d size=%dx%d opaque=%zu transparent=%zu\n",
+                   subtype, width, height, opaque, transparent);
+    }
+    if (csb_v22_fmtowns_potion_build(
+            graphics, graphics_size, palette, 21, rgba,
+            sizeof(rgba), &width, &height)) goto cleanup;
+    puts("original F31 potion aspects: all 21 source subtypes decoded");
     ok = 1;
 cleanup:
     free(graphics);

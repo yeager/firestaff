@@ -8374,3 +8374,18 @@ RGB pixels, and removing it restores the prior frame byte for byte. A
 separate original-art draw changes 961 RGB pixels and was visually inspected.
 The shipped F31 startup dungeons contain no scroll Thing, so the placement
 test establishes the viewport path but not live gameplay or emulator parity.
+
+## V2.2 original F31 potion floor objects in the isolated 3D viewport
+
+ReDMCSB `DEFS.H`:1454-1466 and `DUNGEON.C` F0141 bind the F31 potion
+subtype to an object aspect; `DUNVIEW.C` F0115 selects its native bitmap.
+The V2.2 viewport now decodes the four native potion bitmap families for
+all 21 source subtypes and places C08 floor Things by source cell. English
+and Japanese F31 original-media aspect tests decode every subtype with
+binary alpha. The local scene Things test passes source-cell placement and
+rejects an invalid subtype. The English and Japanese offscreen GL probes
+pass a subtype-0 potion inserted into an original Thing chain: 150 RGB
+pixels change and removing it restores the prior frame byte for byte.
+The English capture was visually inspected; the potion is partly occluded
+by an authentic mummy. This is a synthetic placement of authentic F31 art,
+not a live gameplay or same-state emulator comparison.

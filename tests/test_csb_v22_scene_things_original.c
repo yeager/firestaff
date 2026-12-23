@@ -73,6 +73,16 @@ static int check_edition(const char *path)
         if (!csb_v22_scene_scroll_position_pc34(
                 &scroll, 0, &visible_scroll, &scroll_x, &scroll_z) ||
             !visible_scroll) goto cleanup;
+        scroll.type = 8;
+        scroll.object_subtype = 6;
+        if (!csb_v22_scene_potion_position_pc34(
+                &scroll, 0, &visible_scroll, &scroll_x, &scroll_z) ||
+            !visible_scroll || scroll_x != -0.25f ||
+            scroll_z != -1.25f) goto cleanup;
+        scroll.object_subtype = 21;
+        if (csb_v22_scene_potion_position_pc34(
+                &scroll, 0, &visible_scroll, &scroll_x, &scroll_z))
+            goto cleanup;
     }
     {
         int view_square = things.items[0].view_square;
