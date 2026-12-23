@@ -30,3 +30,14 @@ Other cone Things include items at `(6,3)` and `(8,3)`, closed vertical doors
 at `(4,5)` and `(6,5)`, and distant things at `(8,5)` and `(10,5)`. The broad
 host guard remains conservative; this receipt alone does not establish their
 final visibility. No gameplay, host guard, or renderer gate changed.
+
+A hidden GL fixture loads original G315 and projects its native D1C rectangle
+through the shared camera. The decoded button has **60** opaque C10-masked
+source pixels; at 2× scale, the GL material-ID mask has **240** pixels with
+zero mismatches against nearest sampling of that source alpha. The authentic
+T447 paired button toggle changes **46** native final indices. The other
+14 source-opaque pixels already match the background index: 13 use source
+index 13 and final index 29, and one uses source index 1 and final index 17.
+All 60 opaque source pixels therefore survive; no later draw masks them at
+this pose. The fixture's neutral tint is only a mask probe, not an approved
+color binding. It must not be used to relax the host guard.
