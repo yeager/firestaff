@@ -8707,3 +8707,19 @@ dungeon pose gives front/side/back/attack deltas of 44,318/42,774/
 type 7 restores the frame byte for byte. The English GPU capture was
 visually inspected. This verifies isolated rendering, not a live Oitu
 encounter, exact wall occlusion or matched emulator parity.
+
+## V2.2 original F31 Demon in the isolated 3D viewport
+
+ReDMCSB `DUNVIEW.C` G0219:1649 maps creature type 22 to native
+front/side/back/attack items 657-660, with palette index 4 transparent.
+`DUNGEON.C` G0243 MEDIA720:722 gives GraphicInfo `0x53BD`. Both F31
+editions decode the images as 64x87, 62x90, 64x87 and 64x88 pixels;
+their bounded meshes use 660, 572, 720 and 634 quads.
+
+English and Japanese original-media material, source-aspect, mesh and
+complete GPU probes pass. A constructed type-22 group on an original
+dungeon Rockpile pose changes 43,781/42,458/43,871/44,336 RGB pixels
+for front/side/back/attack; restoring type 7 restores the frame byte
+for byte. The English GPU capture was visually inspected. This verifies
+isolated rendering, not a live Demon encounter, exact wall occlusion
+or matched emulator parity.

@@ -440,6 +440,7 @@ static int check_edition(const char *path)
             CSB_V22_F31_AnimatedArmourAspect armour_aspect;
             CSB_V22_F31_WaterElementalAspect water_aspect;
             CSB_V22_F31_OituAspect oitu_aspect;
+            CSB_V22_F31_DemonAspect demon_aspect;
             int mirrored;
             if (rock.handle != 0x100au) continue;
             if (rock.type != 4 || rock.creature_type != 7 ||
@@ -708,6 +709,25 @@ static int check_edition(const char *path)
             if (!csb_v22_oitu_aspect_for_group_pc34(
                     &rock, 1, 0, &oitu_aspect, &mirrored) ||
                 oitu_aspect != CSB_V22_F31_OITU_ATTACK) goto cleanup;
+            rock.creature_type = 22;
+            rock.active_aspects[0] = 0;
+            rock.active_directions = 3u;
+            if (!csb_v22_demon_aspect_for_group_pc34(
+                    &rock, 1, 0, &demon_aspect, &mirrored) ||
+                demon_aspect != CSB_V22_F31_DEMON_FRONT) goto cleanup;
+            rock.active_directions = 0u;
+            if (!csb_v22_demon_aspect_for_group_pc34(
+                    &rock, 1, 0, &demon_aspect, &mirrored) ||
+                demon_aspect != CSB_V22_F31_DEMON_SIDE) goto cleanup;
+            rock.active_directions = 1u;
+            if (!csb_v22_demon_aspect_for_group_pc34(
+                    &rock, 1, 0, &demon_aspect, &mirrored) ||
+                demon_aspect != CSB_V22_F31_DEMON_BACK) goto cleanup;
+            rock.active_aspects[0] = 0x80u;
+            rock.active_directions = 3u;
+            if (!csb_v22_demon_aspect_for_group_pc34(
+                    &rock, 1, 0, &demon_aspect, &mirrored) ||
+                demon_aspect != CSB_V22_F31_DEMON_ATTACK) goto cleanup;
             found = 1;
         }
         if (!found) goto cleanup;

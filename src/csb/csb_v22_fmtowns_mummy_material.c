@@ -309,6 +309,22 @@ int csb_v22_fmtowns_oitu_aspect_build(
                                out_width, out_height);
 }
 
+int csb_v22_fmtowns_demon_aspect_build(
+    const uint8_t *graphics, size_t graphics_size,
+    const uint8_t palette_rgb6[256][3], CSB_V22_F31_DemonAspect aspect,
+    uint8_t *output_rgba, size_t output_size,
+    int *out_width, int *out_height)
+{
+    /* ReDMCSB DUNVIEW.C G0219:1649 selects M618+73 front/side/back/
+     * attack with palette index 4 transparent. */
+    if (aspect < CSB_V22_F31_DEMON_FRONT ||
+        aspect > CSB_V22_F31_DEMON_ATTACK) return 0;
+    return build_source_aspect(graphics, graphics_size,
+                               palette_rgb6, 584u + 73u + (unsigned)aspect,
+                               4u, output_rgba, output_size,
+                               out_width, out_height);
+}
+
 int csb_v22_fmtowns_scroll_build(
     const uint8_t *graphics, size_t graphics_size,
     const uint8_t palette_rgb6[256][3],

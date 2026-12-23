@@ -30,7 +30,7 @@ static uint8_t *read_bounded(const char *path, size_t *size)
 }
 
 static int check_edition(const char *graphics_path, const char *executable_path,
-                         int counts[50])
+                         int counts[54])
 {
     uint8_t *graphics = NULL, *executable = NULL;
     uint8_t palette[256][3];
@@ -46,7 +46,7 @@ static int check_edition(const char *graphics_path, const char *executable_path,
     if (!graphics || !executable || !mesh || !packet ||
         !csb_v22_fmtowns_base_palette_rgb6(
             executable, executable_size, 0, palette)) goto cleanup;
-    for (aspect = 0; aspect < 50; ++aspect) {
+    for (aspect = 0; aspect < 54; ++aspect) {
         if (!(aspect < 4 ? csb_v22_fmtowns_mummy_aspect_build(
                 graphics, graphics_size, palette,
                 (CSB_V22_F31_MummyAspect)aspect, rgba, sizeof(rgba),
@@ -103,9 +103,13 @@ static int check_edition(const char *graphics_path, const char *executable_path,
                 graphics, graphics_size, palette,
                 (CSB_V22_F31_WaterElementalAspect)(aspect - 44), rgba,
                 sizeof(rgba), &width, &height)
-              : csb_v22_fmtowns_oitu_aspect_build(
+              : aspect < 50 ? csb_v22_fmtowns_oitu_aspect_build(
                 graphics, graphics_size, palette,
                 (CSB_V22_F31_OituAspect)(aspect - 46), rgba,
+                sizeof(rgba), &width, &height)
+              : csb_v22_fmtowns_demon_aspect_build(
+                graphics, graphics_size, palette,
+                (CSB_V22_F31_DemonAspect)(aspect - 50), rgba,
                 sizeof(rgba), &width, &height)) ||
             !csb_v22_mummy_mesh_build(
                 rgba, (size_t)width * height * 4u, width, height, mesh) ||
@@ -150,7 +154,7 @@ cleanup:
 
 int main(int argc, char **argv)
 {
-    int english[50], japanese[50];
+    int english[54], japanese[54];
     if (argc != 5 || !check_edition(argv[1], argv[2], english) ||
         !check_edition(argv[3], argv[4], japanese) ||
         english[8] != 220 || english[9] != 752 ||
@@ -185,5 +189,8 @@ int main(int argc, char **argv)
     printf("CSB V2.2 Oitu mesh quads: EN=%d/%d/%d/%d JP=%d/%d/%d/%d\n",
            english[46], english[47], english[48], english[49],
            japanese[46], japanese[47], japanese[48], japanese[49]);
+    printf("CSB V2.2 Demon mesh quads: EN=%d/%d/%d/%d JP=%d/%d/%d/%d\n",
+           english[50], english[51], english[52], english[53],
+           japanese[50], japanese[51], japanese[52], japanese[53]);
     return 0;
 }

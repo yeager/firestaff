@@ -3874,3 +3874,10 @@ images. Verify a live encounter after M11 integration and compare the
 same pose with an original emulator frame. The constructed Rockpile
 pose shows the wide Oitu near the left wall; wall occlusion and exact
 scale need a matched reference before claiming visual parity.
+
+## V2.2 live Demon verification
+
+The isolated 3D viewport draws original F31 Demon front/side/back/
+attack images. Verify a live moving and attacking encounter after M11
+integration, then compare matching original emulator frames. The GPU
+probe uses a constructed type-22 group on a Rockpile pose.
