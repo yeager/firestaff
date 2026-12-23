@@ -4,6 +4,11 @@
   PBR shading at three authenticated PC34 poses. Depth and established
   object masks remain intact; material color calibration is still open.
 
+- Admit the authenticated T448 public projectile cutout in the opt-in
+  Modern DM1 host when its source identity and RGBA hash match. CPU host
+  and hidden GPU object masks match the source. This trial fails closed
+  when its authenticated receipt differs.
+
 - Expose the authenticated T448 public projectile frame's static source
   ownership behind an opt-in gate. Its viewport owner page matches T447
   byte for byte; live Modern projectile presentation remains open.
