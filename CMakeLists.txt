@@ -15344,7 +15344,8 @@ if(BUILD_TESTING)
             WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
         )
         set(_dm1_side_wall_test_environment
-            "FIRESTAFF_DM1_DATA_DIR=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/dos_extract/Dungeon-Master_DOS_EN_Version-34/DATA")
+            "FIRESTAFF_DM1_DATA_DIR=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/dos_extract/Dungeon-Master_DOS_EN_Version-34/DATA"
+            "SDL_VIDEODRIVER=offscreen")
         if(EXISTS "${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_Atari-ST_EN_Version-12.zip")
             list(APPEND _dm1_side_wall_test_environment
                 "FIRESTAFF_DM1_ATARI_ARROWS_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_Atari-ST_EN_Version-12.zip")
@@ -15364,6 +15365,24 @@ if(BUILD_TESTING)
             COMMAND test_m11_dm1_side_wall_ornament_host_presentation_receipt
             WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
         )
+        add_test(
+            NAME m11_dm1_live_wall_ornament_pc34
+            COMMAND test_m11_dm1_side_wall_ornament_host_presentation_receipt
+            WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+        )
+        add_test(
+            NAME m11_dm1_d0_walls_pc34
+            COMMAND test_m11_dm1_side_wall_ornament_host_presentation_receipt
+            WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+        )
+        set_tests_properties(m11_dm1_d0_walls_pc34 PROPERTIES
+            SKIP_RETURN_CODE 77
+            ENVIRONMENT "FIRESTAFF_DM1_DATA_DIR=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/dos_extract/Dungeon-Master_DOS_EN_Version-34/DATA;FIRESTAFF_DM1_D0_WALLS_ONLY=1"
+            LABELS "dm1;pc34;real-media;graphics;skip-safe")
+        set_tests_properties(m11_dm1_live_wall_ornament_pc34 PROPERTIES
+            SKIP_RETURN_CODE 77
+            ENVIRONMENT "FIRESTAFF_DM1_DATA_DIR=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/dos_extract/Dungeon-Master_DOS_EN_Version-34/DATA;FIRESTAFF_DM1_LIVE_ORNAMENT_ONLY=1"
+            LABELS "dm1;pc34;real-media;graphics;skip-safe")
         set_tests_properties(m11_dm1_front_mirror_palette_pc34 PROPERTIES
             SKIP_RETURN_CODE 77
             ENVIRONMENT "FIRESTAFF_DM1_DATA_DIR=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/dos_extract/Dungeon-Master_DOS_EN_Version-34/DATA;FIRESTAFF_DM1_FRONT_MIRROR_ONLY=1;SDL_VIDEODRIVER=offscreen;SDL_AUDIODRIVER=dummy"
@@ -15371,6 +15390,15 @@ if(BUILD_TESTING)
         set_tests_properties(m11_dm1_fake_wall_random_ornament_pc34 PROPERTIES
             SKIP_RETURN_CODE 77
             ENVIRONMENT "FIRESTAFF_DM1_DATA_DIR=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/dos_extract/Dungeon-Master_DOS_EN_Version-34/DATA;FIRESTAFF_DM1_FAKE_WALL_ONLY=1"
+            LABELS "dm1;pc34;real-media;graphics;skip-safe")
+        add_test(
+            NAME m11_dm1_wall_sensor_final_compare_pc34
+            COMMAND test_m11_dm1_side_wall_ornament_host_presentation_receipt
+            WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+        )
+        set_tests_properties(m11_dm1_wall_sensor_final_compare_pc34 PROPERTIES
+            SKIP_RETURN_CODE 77
+            ENVIRONMENT "FIRESTAFF_DM1_DATA_DIR=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/dos_extract/Dungeon-Master_DOS_EN_Version-34/DATA;FIRESTAFF_DM1_SENSOR_RECEIPT_ONLY=1;FIRESTAFF_DM1_SENSOR_FINAL_THING=0x4c07;SDL_VIDEODRIVER=offscreen"
             LABELS "dm1;pc34;real-media;graphics;skip-safe")
         set_tests_properties(m11_dm1_wall_sensor_draw_receipt_pc34 PROPERTIES
             SKIP_RETURN_CODE 77

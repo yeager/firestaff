@@ -773,14 +773,16 @@ static int door_geometry(VertexList *list,const Dm1ModernScene *scene,
  float rightWing=fmaxf(0.0f,fminf(1.0f,1.0f-side))*0.5f/entryDistance;
 #define DQ(id,u0,u1,y0,y1,tint,advance) \
  if(!door_quad(list,scene,x,z,axis,sign,id,u0,u1,y0,y1,tint,advance))return 0
- DQ(0,0.0f,0.13f,-0.5f,0.5f,1.0f,0.035f);
- DQ(0,0.87f,1.0f,-0.5f,0.5f,1.0f,0.035f);
+ /* Keep the stone frame on the slab plane. Moving it toward the camera
+  * widens its projected edge across an adjacent near side wall. */
+ DQ(0,0.0f,0.13f,-0.5f,0.5f,1.0f,0.0f);
+ DQ(0,0.87f,1.0f,-0.5f,0.5f,1.0f,0.0f);
  /* The CPU marcher advances an oblique door hit to the cell center. Its
   * stone jamb therefore extends beyond the source cell in screen space. */
- DQ(0,-leftWing,0.0f,-0.5f,0.5f,1.0f,0.035f);
- DQ(0,1.0f,1.0f+rightWing,-0.5f,0.5f,1.0f,0.035f);
- DQ(0,0.13f,0.87f,0.34f,0.5f,1.0f,0.035f);
- DQ(0,0.13f,0.87f,-0.5f,-0.43f,1.0f,0.035f);
+ DQ(0,-leftWing,0.0f,-0.5f,0.5f,1.0f,0.0f);
+ DQ(0,1.0f,1.0f+rightWing,-0.5f,0.5f,1.0f,0.0f);
+ DQ(0,0.13f,0.87f,0.34f,0.5f,1.0f,0.0f);
+ DQ(0,0.13f,0.87f,-0.5f,-0.43f,1.0f,0.0f);
  DQ(2,0.13f,0.87f,-0.43f,0.34f,0.12f,0.0f);
  DQ(2,0.488f,0.512f,-0.43f,0.34f,0.035f,0.006f);
  DQ(2,0.13f,0.142f,-0.43f,0.34f,0.07f,0.006f);

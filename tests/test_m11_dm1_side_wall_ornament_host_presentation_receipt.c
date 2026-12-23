@@ -561,6 +561,11 @@ static int check_original_pc34_d0_walls(const M11_GameLaunchSpec* spec)
 {
     M11_GameViewState* state = calloc(1, sizeof(*state));
     unsigned char framebuffer[64000];
+    /* ReDMCSB VIDEODRV.C G8175 default sets 8/12, C00_LIGHT0.
+     * Hall map 0 has no creature types to override F0093 colors 9/10. */
+    static const unsigned char replacementRgb6[2][3] = {
+        {0x38, 0x28, 0x00}, {0x30, 0x20, 0x18}
+    };
     int ok = 0;
     if (!state) return 0;
     M11_GameView_Init(state);
@@ -578,9 +583,12 @@ static int check_original_pc34_d0_walls(const M11_GameLaunchSpec* spec)
         {
             uint8_t rgb8[256][3];
             const int level = M11_GameView_GetDungeonPaletteIndex(state);
-            if (level < 0 || level > 5 || !M11_Render_CopyIndexedPaletteRgb8(rgb8)) goto done;
+            if (level != 0 || state->world.dungeon->maps[0].creatureTypeCount != 0 ||
+                !M11_Render_CopyIndexedPaletteRgb8(rgb8)) goto done;
             for (int color = 0; color < 16; ++color) for (int channel = 0; channel < 3; ++channel) {
-                const unsigned int dac = G9010_auc_VgaPaletteAll_Compat[level][color][channel] >> 2;
+                const unsigned int dac = color == 9 || color == 10
+                    ? replacementRgb6[color - 9][channel]
+                    : G9010_auc_VgaPaletteAll_Compat[level][color][channel] >> 2;
                 if (rgb8[color + 16][channel] != (unsigned char)((dac << 2) | (dac >> 4))) goto done;
             }
         }
@@ -1305,7 +1313,7 @@ static int pc_ornament_oracle(M11_GameViewState* state,
     static const unsigned char d2[16] = {0,12,1,3,4,3,6,7,5,9,10,11,0,2,14,13};
     const int sourceView = view >= 13 ? view - 13 : view + 2;
     const int side = view == 0 || view == 1 || view == 5 || view == 6 ||
-                     view == 10 || view == 11 || view >= 13;
+                     view >= 13;
     const int flip = view == 1 || view == 6 || view == 11 || view == 14;
     const int graphic = 259 + global * 2 + !side;
     const int scaleX = view >= 13 ? 30 : view < 5 ? 14 : view < 10 ? 21 : 32;
@@ -1623,6 +1631,11 @@ static int check_original_pc34_live_wall_ornament(const M11_GameLaunchSpec* spec
     unsigned char* original = NULL;
     size_t originalSize = 0;
     M11_Dm1WallOrnamentHostPresentationReceipt receipt;
+    /* ReDMCSB VIDEODRV.C G8175 default sets 8/12 at C00_LIGHT0.
+     * Hall map 0 has no creature types to override F0093 colors 9/10. */
+    static const unsigned char replacementRgb6[2][3] = {
+        {0x38, 0x28, 0x00}, {0x30, 0x20, 0x18}
+    };
     int result = 0, graphic, left, top, width, height, opaque = 0;
     int mapX = -1, mapY = -1, elementType = -1, ordinal = -1;
     int portrait = -1, inscription = -1, floor = -1;
@@ -1662,8 +1675,14 @@ static int check_original_pc34_live_wall_ornament(const M11_GameLaunchSpec* spec
         for (int draw = 0; draw < sensorFrame.count; ++draw) {
             const M11_Dm1WallSensorDrawEntry* entry = &sensorFrame.entries[draw];
             if (entry->mapX == 3 && entry->mapY == 14 &&
-                entry->viewWallIndex == 10 && entry->sensorThing == 0x4c07u)
+                entry->viewWallIndex == 10 && entry->sensorThing == 0x4c07u) {
+                if (getenv("FIRESTAFF_DM1_SENSOR_FINAL_THING") &&
+                    (!entry->finalCompareValid ||
+                     entry->changedPixelCount != 526 ||
+                     entry->finalSameValueCount != 521 ||
+                     entry->finalDifferentValueCount != 5)) goto done;
                 found = 1;
+            }
         }
         if (!found) goto done;
     }
@@ -1676,18 +1695,19 @@ static int check_original_pc34_live_wall_ornament(const M11_GameLaunchSpec* spec
         !M11_GameView_ProbeViewportRenderMetadata(state, 1, -1,
             &mapX, &mapY, &elementType, &ordinal, &portrait,
             &inscription, &floor) ||
-        mapX != 3 || mapY != 14 || rawSquare != 0x10 || ordinal != 7 ||
-        !state->ornamentCacheLoaded[0] || state->wallOrnamentIndices[0][6] != 38)
+        mapX != 3 || mapY != 14 || rawSquare != 0x10 || ordinal != 8 ||
+        !state->ornamentCacheLoaded[0] || state->wallOrnamentIndices[0][7] != 46 ||
+        !state->world.dungeon || state->world.dungeon->maps[0].creatureTypeCount != 0)
         goto done;
     memset(expected, 0x55, sizeof(expected));
-    if (!pc_ornament_oracle(state, original, originalSize, 38, 1, 10,
+    if (!pc_ornament_oracle(state, original, originalSize, 46, 1, 10,
             expected, &graphic, &left, &top, &width, &height) ||
-        graphic != 335 || left != 36 || top != 74 ||
-        width != 20 || height != 40) goto done;
+        graphic != 352 || left != 34 || top != 67 ||
+        width != 24 || height != 53) goto done;
     M11_GameView_GetDm1WallOrnamentHostPresentationReceipt(&receipt);
-    if (!receipt.valid || receipt.globalOrnamentIndex != 38 || receipt.viewWallIndex != 10 ||
-        receipt.graphicIndex != 335 || receipt.destinationX != left || receipt.destinationY != top ||
-        receipt.width != 20 || receipt.height != 40 || receipt.sourceScaleX32 != 32 ||
+    if (!receipt.valid || receipt.globalOrnamentIndex != 46 || receipt.viewWallIndex != 10 ||
+        receipt.graphicIndex != 352 || receipt.destinationX != left || receipt.destinationY != top ||
+        receipt.width != 24 || receipt.height != 53 || receipt.sourceScaleX32 != 32 ||
         receipt.sourceScaleY32 != 32 || receipt.paletteMapValid) {
         fprintf(stderr, "PC34 original live wall receipt global%d view%d graphic%d rect%d,%d %dx%d\n",
             receipt.globalOrnamentIndex, receipt.viewWallIndex, receipt.graphicIndex,
@@ -1699,10 +1719,10 @@ static int check_original_pc34_live_wall_ornament(const M11_GameLaunchSpec* spec
      * overdraw in the completed frame for a wall-ornament raster defect. */
     memset(actual, 0x55, sizeof(actual));
     if (!M11_GameView_ProbeDrawDm1WallOrnamentAt(
-            state, actual, 320, 200, 38, 10)) goto done;
+            state, actual, 320, 200, 46, 10)) goto done;
     M11_GameView_GetDm1WallOrnamentHostPresentationReceipt(&receipt);
-    if (!receipt.valid || receipt.globalOrnamentIndex != 38 ||
-        receipt.viewWallIndex != 10 || receipt.graphicIndex != 335 ||
+    if (!receipt.valid || receipt.globalOrnamentIndex != 46 ||
+        receipt.viewWallIndex != 10 || receipt.graphicIndex != 352 ||
         receipt.destinationX != left || receipt.destinationY != top ||
         receipt.width != width || receipt.height != height) goto done;
     for (int y = 0; y < 200; ++y) for (int x = 0; x < 320; ++x) {
@@ -1720,13 +1740,15 @@ static int check_original_pc34_live_wall_ornament(const M11_GameLaunchSpec* spec
     if (!opaque || !M11_Render_CopyIndexedPaletteRgb8(rgb)) goto done;
     {
         const unsigned int level = M11_GameView_GetDungeonPaletteIndex(state);
-        if (level > 5) goto done;
+        if (level != 0) goto done;
         for (int color = 0; color < 16; ++color) for (int channel = 0; channel < 3; ++channel) {
-            const unsigned int dac = G9010_auc_VgaPaletteAll_Compat[level][color][channel] >> 2;
+            const unsigned int dac = color == 9 || color == 10
+                ? replacementRgb6[color - 9][channel]
+                : G9010_auc_VgaPaletteAll_Compat[level][color][channel] >> 2;
             if (rgb[color + 16][channel] != (unsigned char)((dac << 2) | (dac >> 4))) goto done;
         }
     }
-    printf("PASS: original PC34 HoC(4,15,N) D1L-right samples (3,14), sensor ordinal7 -> global38/graphic335, isolated F0107 raster %dx%d with %d opaque original pixels and bank16\n", width, height, opaque);
+    printf("PASS: original PC34 HoC(4,15,N) D1L-right samples (3,14), sensor ordinal8 -> global46/graphic352, isolated F0107 raster %dx%d with %d opaque original pixels and bank16\n", width, height, opaque);
     result = 1;
 done:
     free(original);
@@ -1789,6 +1811,53 @@ int main(void)
     M11_Dm1WallOrnamentHostPresentationReceipt receipt;
     unsigned char framebuffer[320 * 200];
 
+    if (getenv("FIRESTAFF_DM1_D0_WALLS_ONLY")) {
+        M11_GameLaunchSpec spec = {0};
+        FILE* graphicsFile;
+        char dungeonPath[2048];
+        int dungeonPathLength;
+        if (!graphicsPath) return 77;
+        graphicsFile = fopen(graphicsPath, "rb");
+        if (!graphicsFile) return 77;
+        fclose(graphicsFile);
+        if (!asset_file_matches_md5(graphicsPath,
+                "fa6b1aa29e191418713bf2cda93d962e")) return 1;
+        spec.title = "Dungeon Master";
+        spec.gameId = spec.sourceId = "dm1";
+        spec.dataDir = getenv("FIRESTAFF_DM1_DATA_DIR");
+        spec.verifiedAssetPath = graphicsPath;
+        spec.verifiedAssetMd5 = "fa6b1aa29e191418713bf2cda93d962e";
+        if (!check_original_pc34_d0_walls(&spec)) return 1;
+        dungeonPathLength = snprintf(dungeonPath, sizeof(dungeonPath),
+            "%s/DUNGEON.DAT", spec.dataDir);
+        if (dungeonPathLength < 0 ||
+            (size_t)dungeonPathLength >= sizeof(dungeonPath)) return 1;
+        graphicsFile = fopen(dungeonPath, "rb");
+        if (!graphicsFile) return 77;
+        fclose(graphicsFile);
+        if (!asset_file_matches_md5(dungeonPath,
+                "766450c940651fc021c92fe5d0d0b3a6")) return 1;
+        spec.sourceKind = M11_GAME_SOURCE_DIRECT_DUNGEON;
+        spec.dungeonPath = dungeonPath;
+        return check_original_pc34_d0_walls(&spec) ? 0 : 1;
+    }
+    if (getenv("FIRESTAFF_DM1_LIVE_ORNAMENT_ONLY")) {
+        M11_GameLaunchSpec spec = {0};
+        FILE* graphicsFile;
+        const char* dataDir = getenv("FIRESTAFF_DM1_DATA_DIR");
+        if (!graphicsPath || !dataDir) return 77;
+        graphicsFile = fopen(graphicsPath, "rb");
+        if (!graphicsFile) return 77;
+        fclose(graphicsFile);
+        if (!asset_file_matches_md5(graphicsPath,
+                "fa6b1aa29e191418713bf2cda93d962e")) return 1;
+        spec.title = "Dungeon Master";
+        spec.gameId = spec.sourceId = "dm1";
+        spec.dataDir = dataDir;
+        spec.verifiedAssetPath = graphicsPath;
+        spec.verifiedAssetMd5 = "fa6b1aa29e191418713bf2cda93d962e";
+        return check_original_pc34_live_wall_ornament(&spec) ? 0 : 1;
+    }
     if (getenv("FIRESTAFF_DM1_FRONT_MIRROR_ONLY")) {
         M11_GameLaunchSpec spec = {0};
         FILE* graphicsFile;

@@ -62,6 +62,8 @@ int main(void){
         shared,shared?depthError/shared:0.0,shared?colorError/(shared*3):0.0,
         mismatch,N,side,cpuNs/12000000.0,gpuNs/12000000.0);
  if(shared<N*9/10||depthError/shared>0.04||mismatch>N/50||side<10)return 6;
+ /* The right door jamb gives way to the nearer side wall at x=407. */
+ if(fabsf(cpu.depth[136*W+407]-gpu.depth[136*W+407])>0.005f)return 7;
  dm1_modern_gl_destroy(&gl);SDL_GL_DestroyContext(context);
  SDL_DestroyWindow(window);SDL_Quit();return 0;
 }
