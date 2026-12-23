@@ -887,6 +887,94 @@ static int move_events(M11_GameViewState *s,int index)
     }
     return n;
 }
+static int probe_multicreature_modern(M11_GameViewState *s)
+{
+    static unsigned char rgba[224u*136u*4u], mask[224u*136u];
+    static uint16_t ids[448u*272u];
+    unsigned int expected=0,actual=0,mismatch=0;
+    if(!s||setenv("FIRESTAFF_DM1_MODERN_3D","1",1)||
+       setenv("FIRESTAFF_DM1_MODERN_SOURCE_OWNERSHIP","1",1)||
+       setenv("FIRESTAFF_DM1_MODERN_GENERAL_STATIC_OWNERSHIP","1",1)||
+       setenv("FIRESTAFF_DM1_MODERN_CREATURE_DRAWS","1",1))return 0;
+    /* F0003 admits the original map1 groups. Only the diagnostic camera is
+     * moved; F0115 still chooses every bitmap from live C04 state. */
+    s->world.party.mapIndex=1;s->world.party.mapX=7;
+    s->world.party.mapY=5;s->world.party.direction=1;
+    s->world.newPartyMapIndex=1;
+    if(M11_GameView_AdvanceIdleTick(s)==M11_GAME_INPUT_IGNORED||
+       s->world.partyMapIndex!=1||!ensure_modern_renderer(s))return 0;
+    s->world.party.mapX=2;s->world.party.mapY=19;
+    s->world.party.direction=3;
+    M11_GameView_Draw(s,frame,320,200);
+    if(M11_GameView_GetDm1CreatureDrawOverflow()||
+       M11_GameView_GetDm1CreatureDrawCount()!=2u)return 0;
+    memset(mask,0,sizeof(mask));
+    for(unsigned int ordinal=0;ordinal<2u;ordinal++) {
+        M11_Dm1CreatureHostPresentationReceipt draw={0};
+        unsigned int width=0,height=0;
+        if(!M11_GameView_CopyDm1CreatureDrawProjectedRgba(
+               s,ordinal,&draw,rgba,sizeof(rgba),&width,&height)||
+           !draw.valid||draw.groupThing!=0x1009u||
+           draw.creatureOrdinal!=(int)ordinal||draw.sourceMapIndex!=1||
+           draw.sourceMapX!=1||draw.sourceMapY!=19||
+           draw.destinationX!=(ordinal?109:51)||draw.destinationY!=57||
+           width!=64u||height!=82u)return 0;
+        for(unsigned int y=0;y<height;y++)for(unsigned int x=0;x<width;x++)
+            if(rgba[((size_t)y*width+x)*4u+3u])
+                mask[(size_t)(draw.destinationY-33+(int)y)*224u+
+                     (size_t)(draw.destinationX+(int)x)]=1u;
+    }
+    s->presentationMode=M12_PRESENTATION_V22_MODERN;
+    if(!M11_MainLoop_TestPresentDm1ModernScene(s,frame)||
+       !M11_MainLoop_TestCopyDm1ModernMaterialIds(ids,448u*272u))return 0;
+    for(int y=0;y<272;y++)for(int x=0;x<448;x++) {
+        int want=mask[(size_t)(y/2)*224u+(size_t)(x/2)]!=0;
+        int have=ids[(size_t)y*448u+(size_t)x]==6u;
+        expected+=want;actual+=have;mismatch+=want!=have;
+    }
+    fprintf(stderr,"MULTICREATURE_CPU expected=%u actual=%u mismatch=%u\n",
+            expected,actual,mismatch);
+    if(expected!=13080u||actual!=expected||mismatch)return 0;
+#ifdef FIRESTAFF_ARROW_GL
+    if(!SDL_Init(SDL_INIT_VIDEO)||
+       !SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION,3)||
+       !SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION,3)||
+       !SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK,
+                            SDL_GL_CONTEXT_PROFILE_CORE))return 0;
+    SDL_Window *window=SDL_CreateWindow("Multi-creature source",448,272,
+        SDL_WINDOW_OPENGL|SDL_WINDOW_HIDDEN);
+    if(!window)return 0;
+    SDL_GLContext context=SDL_GL_CreateContext(window);
+    if(!context||!dm1_modern_gl_create(&arrowGl,448,272))return 0;
+    dm1_modern_backend_register(arrow_gpu_render,NULL);
+    if(setenv("FIRESTAFF_DM1_MODERN_GPU","1",1)||
+       !SDL_GL_MakeCurrent(window,context))return 0;
+    int calls=arrowGpuCalls,success=arrowGpuSuccess;
+    int admitted=M11_MainLoop_TestPresentDm1ModernScene(s,frame)&&
+        M11_MainLoop_TestCopyDm1ModernMaterialIds(ids,448u*272u);
+    unsigned int gpuMismatch=0;
+    if(admitted)for(int y=0;y<272;y++)for(int x=0;x<448;x++)
+        gpuMismatch+=(ids[(size_t)y*448u+(size_t)x]==6u)!=
+            (mask[(size_t)(y/2)*224u+(size_t)(x/2)]!=0);
+    fprintf(stderr,"MULTICREATURE_GPU admitted=%d calls=%d->%d success=%d->%d mismatch=%u\n",
+            admitted,calls,arrowGpuCalls,success,arrowGpuSuccess,gpuMismatch);
+    dm1_modern_backend_register(NULL,NULL);
+    dm1_modern_gl_destroy(&arrowGl);
+    SDL_GL_DestroyContext(context);
+    SDL_DestroyWindow(window);
+    if(!admitted||arrowGpuCalls!=calls+1||
+       arrowGpuSuccess!=success+1||gpuMismatch)return 0;
+    (void)unsetenv("FIRESTAFF_DM1_MODERN_GPU");
+#endif
+    /* A farther five-creature view also sees a corridor sensor. Its missing
+     * source ornament stays an explicit Classic fallback. */
+    s->world.party.mapX=0;s->world.party.mapY=19;
+    s->world.party.direction=1;
+    M11_GameView_Draw(s,frame,320,200);
+    return M11_GameView_GetDm1CreatureDrawCount()==5u&&
+        !M11_MainLoop_TestPresentDm1ModernScene(s,frame);
+}
+
 int main(void)
 {
     const char *archive=getenv("FIRESTAFF_DM1_PC34_ARCHIVE");struct stat st;
@@ -898,6 +986,13 @@ int main(void)
     REQUIRE(!strcmp(s.sourceId,"dm1")&&s.sourceKind==M11_GAME_SOURCE_BUILTIN_CATALOG&&
             s.world.dungeon->loaded&&s.world.dungeon->tilesLoaded&&s.world.things->loaded,
             "registered DM1 source kind and genuinely admitted original dungeon banks");
+    if(getenv("FIRESTAFF_DM1_MULTICREATURE_MODERN_PROBE")) {
+        REQUIRE(probe_multicreature_modern(&s),
+                "original PC34 two-creature Modern CPU/GPU source ownership");
+        puts("PASS original PC34 two-creature Modern source ownership");
+        result=0;
+        goto done;
+    }
     if(getenv("FIRESTAFF_DM1_WALL_INSCRIPTION_HOST_PROBE")) {
         REQUIRE(probe_wall_inscriptions(&s),"original PC34 Modern wall inscriptions");
         puts("PASS original PC34 Modern wall inscription poses");

@@ -8039,11 +8039,12 @@ Teowand or map8 northwest assertions. A prior worktree replay recorded the
 map8 `(6,0,W)` tick34813 checkpoint with the same flag chain, but that is
 not a passing current-main result. Stabilize the actual map2 continuation
 before using the later route receipt as an end-to-end regression.
-## Modern multi-creature presenter binding
+## Broader Modern multi-creature admission
 
-Bind the frame-local PC34 F0115 creature draw list to Modern source sprites,
-requiring one-to-one live group and creature-ordinal coverage and a matching
-final ownership mask before admitting a scene.
+The source draw list and one-to-one C04 binding admit the original map1
+`(2,19,W)` two-creature view. Extend authenticated static and ornament
+coverage before admitting sensor-bearing views such as `(0,19,E)`; keep the
+complete final creature mask check.
 
 ## Modern multi-projectile presenter binding
 

@@ -24,6 +24,7 @@ The hash-pinned original PC34 archive verifies these admitted views:
 | T447 first Mummy `(6,0,S)` | `0x10a9`, G613 | 7,520 pixels | Exact source mask; floor RGB MAE 52.919, Mummy MAE 22.646, unchanged HUD |
 | Arrow T11 `(11,5,W)` | `0x1002`, G603 | 8,056 pixels | Exact source mask; 26,532/26,532 source floor pixels restored |
 | Arrow T12 `(11,5,W)` | `0x1002`, G603 | 8,056 pixels | Exact source mask; projectile mask remains 348 pixels |
+| Map1 `(2,19,W)` | `0x1009`, two F0115 draws | 13,080 pixels | Exact source union on CPU and hidden GPU |
 
 The Arrow CPU and hidden GPU object owner pages match exactly on both
 flight frames. T11 CPU/GPU presented floor RGB MAE is 4.115. The original
@@ -31,8 +32,11 @@ throw still reduces the Screamer from 56 to 31 HP and transfers Arrow
 ownership through the source C14/C49 lifecycle. The isolated T447 GL
 fixture also retains its exact Mummy mask.
 
-A separate authentic map1 camera pose `(0,19,E)` records five ordered
-source creature draws from two C04 groups. The current Modern host rejects
-that visual state even without this flag. Those five receipts establish
-multi-creature source capture, not live Modern admission. Broader geometry
-and object presentation still need verification before default use.
+The map1 `(2,19,W)` diagnostic camera follows a real F0003 map handoff and
+uses the original live C04 group `0x1009`. F0115 draws ordinals 0 and 1 at
+`(51,57) 64×82` and `(109,57) 64×82`. A focused original-media probe verifies
+both source identities and the complete doubled cutout union on CPU and
+hidden OpenGL. The broader `(0,19,E)` camera records five creatures, but also
+sees corridor sensor `0x0c20` at `(3,15)` without a represented source
+ornament. Its Modern guard remains closed. This establishes one admitted
+multi-creature view, not general multi-creature parity.

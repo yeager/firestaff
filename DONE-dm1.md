@@ -10979,3 +10979,11 @@ retain exact 7,520 and 8,056 creature masks. Arrow CPU/GPU owner masks and
 gameplay impact pass. The authentic five-creature source pose remains on
 Classic because the baseline Modern host rejects its visual state. See
 `docs/dm1/modern_source_creature_draws.md`.
+
+## Original-media two-creature Modern owner proof (2026-12-24)
+
+After the live F0003 map1 handoff, a controlled camera at `(2,19,W)` renders
+both members of C04 group `0x1009`. Opt-in Modern CPU and hidden OpenGL each
+match the complete doubled F0115 cutout union of 13,080 pixels. The wider
+five-creature view at `(0,19,E)` remains correctly guarded by an
+unrepresented corridor sensor.

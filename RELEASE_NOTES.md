@@ -1,5 +1,9 @@
 # Unreleased development notes
 
+- Verify an opt-in two-creature PC34 Modern view against both original
+  F0115 cutouts on CPU and hidden OpenGL. A wider five-creature view remains
+  Classic because a corridor sensor is unrepresented.
+
 - Extend the opt-in wall surface path to native PC34 inscriptions. Maps 3 and
   6 pass source-color and CPU/GPU ownership checks. Translated glyphs and
   unsupported overlaps retain the original presentation.
