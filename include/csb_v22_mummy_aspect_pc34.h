@@ -34,4 +34,8 @@ int csb_v22_stone_golem_aspect_for_group_pc34(
     int creature_index, CSB_V22_F31_StoneGolemAspect *out_aspect,
     int *out_mirror);
 
+int csb_v22_black_flame_aspect_for_group_pc34(
+    const CSB_V22_SceneThing *group, int creature_index,
+    CSB_V22_F31_BlackFlameAspect *out_aspect, int *out_mirror);
+
 #endif

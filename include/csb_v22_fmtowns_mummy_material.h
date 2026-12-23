@@ -48,8 +48,23 @@ typedef enum CSB_V22_F31_StoneGolemAspect {
     CSB_V22_F31_STONE_GOLEM_ATTACK = 3
 } CSB_V22_F31_StoneGolemAspect;
 
+typedef enum CSB_V22_F31_BlackFlameAspect {
+    CSB_V22_F31_BLACK_FLAME_FRONT = 0,
+    CSB_V22_F31_BLACK_FLAME_ATTACK = 1
+} CSB_V22_F31_BlackFlameAspect;
+
+/* ReDMCSB DUNVIEW.C G0219:1638 maps Black Flame to M618+33;
+ * packed color 0x14 uses palette index 4 as transparency. */
+int csb_v22_fmtowns_black_flame_aspect_build(
+    const uint8_t *graphics, size_t graphics_size,
+    const uint8_t palette_rgb6[256][3],
+    CSB_V22_F31_BlackFlameAspect aspect,
+    uint8_t *output_rgba, size_t output_size,
+    int *out_width, int *out_height);
+
 /* ReDMCSB DUNVIEW.C G0219:1636 lists Stone Golem at M618+25 with
- * transparent color 20; DUNGEON.C G0243:692 uses four aspects. */
+ * packed color 0x14 (transparent index 4);
+ * DUNGEON.C G0243:692 uses four aspects. */
 int csb_v22_fmtowns_stone_golem_aspect_build(
     const uint8_t *graphics, size_t graphics_size,
     const uint8_t palette_rgb6[256][3],

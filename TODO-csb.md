@@ -3795,3 +3795,10 @@ four source aspects. Verify a live moving and attacking encounter after
 M11 integration and compare matched original emulator frames. The
 current probe constructs a type-9 group in an original dungeon pose;
 F31 startup maps contain only Rockpile and Mummy groups.
+## V2.2 live Black Flame verification
+
+The isolated 3D viewport draws original F31 Black Flame front/attack
+and source mirror states. Verify a live moving and attacking encounter
+after M11 integration and compare matched original emulator frames.
+The current GPU probe constructs type 11 in an original dungeon pose;
+F31 startup maps contain only Rockpile and Mummy groups.

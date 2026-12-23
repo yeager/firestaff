@@ -30,7 +30,7 @@ static uint8_t *read_bounded(const char *path, size_t *size)
 }
 
 static int check_edition(const char *graphics_path, const char *executable_path,
-                         int counts[18])
+                         int counts[20])
 {
     uint8_t *graphics = NULL, *executable = NULL;
     uint8_t palette[256][3];
@@ -46,7 +46,7 @@ static int check_edition(const char *graphics_path, const char *executable_path,
     if (!graphics || !executable || !mesh || !packet ||
         !csb_v22_fmtowns_base_palette_rgb6(
             executable, executable_size, 0, palette)) goto cleanup;
-    for (aspect = 0; aspect < 18; ++aspect) {
+    for (aspect = 0; aspect < 20; ++aspect) {
         if (!(aspect < 4 ? csb_v22_fmtowns_mummy_aspect_build(
                 graphics, graphics_size, palette,
                 (CSB_V22_F31_MummyAspect)aspect, rgba, sizeof(rgba),
@@ -67,9 +67,13 @@ static int check_edition(const char *graphics_path, const char *executable_path,
                 graphics, graphics_size, palette,
                 (CSB_V22_F31_SkeletonAspect)(aspect - 10), rgba,
                 sizeof(rgba), &width, &height)
-              : csb_v22_fmtowns_stone_golem_aspect_build(
+              : aspect < 18 ? csb_v22_fmtowns_stone_golem_aspect_build(
                 graphics, graphics_size, palette,
                 (CSB_V22_F31_StoneGolemAspect)(aspect - 14), rgba,
+                sizeof(rgba), &width, &height)
+              : csb_v22_fmtowns_black_flame_aspect_build(
+                graphics, graphics_size, palette,
+                (CSB_V22_F31_BlackFlameAspect)(aspect - 18), rgba,
                 sizeof(rgba), &width, &height)) ||
             !csb_v22_mummy_mesh_build(
                 rgba, (size_t)width * height * 4u, width, height, mesh) ||
@@ -114,7 +118,7 @@ cleanup:
 
 int main(int argc, char **argv)
 {
-    int english[18], japanese[18];
+    int english[20], japanese[20];
     if (argc != 5 || !check_edition(argv[1], argv[2], english) ||
         !check_edition(argv[3], argv[4], japanese) ||
         english[8] != 220 || english[9] != 752 ||
@@ -122,7 +126,7 @@ int main(int argc, char **argv)
         fputs("FAIL: CSB V2.2 original creature silhouette mesh\n", stderr);
         return 1;
     }
-    printf("CSB V2.2 creature mesh quads: Mummy EN=%d/%d/%d/%d JP=%d/%d/%d/%d Rockpile EN=%d/%d JP=%d/%d Screamer EN=%d/%d JP=%d/%d Ghost EN=%d/%d JP=%d/%d Skeleton EN=%d/%d/%d/%d JP=%d/%d/%d/%d Golem EN=%d/%d/%d/%d JP=%d/%d/%d/%d\n",
+    printf("CSB V2.2 creature mesh quads: Mummy EN=%d/%d/%d/%d JP=%d/%d/%d/%d Rockpile EN=%d/%d JP=%d/%d Screamer EN=%d/%d JP=%d/%d Ghost EN=%d/%d JP=%d/%d Skeleton EN=%d/%d/%d/%d JP=%d/%d/%d/%d Golem EN=%d/%d/%d/%d JP=%d/%d/%d/%d Flame EN=%d/%d JP=%d/%d\n",
            english[0],english[1],english[2],english[3],
            japanese[0],japanese[1],japanese[2],japanese[3],
            english[4],english[5],japanese[4],japanese[5],
@@ -131,6 +135,7 @@ int main(int argc, char **argv)
            english[10],english[11],english[12],english[13],
            japanese[10],japanese[11],japanese[12],japanese[13],
            english[14],english[15],english[16],english[17],
-           japanese[14],japanese[15],japanese[16],japanese[17]);
+           japanese[14],japanese[15],japanese[16],japanese[17],
+           english[18],english[19],japanese[18],japanese[19]);
     return 0;
 }

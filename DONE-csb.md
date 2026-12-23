@@ -8561,3 +8561,17 @@ front/side/back/attack differ by 42,075/2,025/1,999/1,907 RGB pixels;
 restoring the type restores the original frame exactly. The English
 GPU capture was visually inspected. This verifies the isolated viewport
 path, not live encounter behavior or matched emulator parity.
+## V2.2 original F31 Black Flame in the isolated 3D viewport
+
+ReDMCSB `DUNVIEW.C` G0219:1638 maps type 11 front/attack art to native
+items 617-618. Packed color `0x14` uses palette index 4 for transparency.
+`DUNGEON.C` G0243 MEDIA720:699 gives GraphicInfo `0x0225`, including
+source mirror selection. Both original editions decode the aspects as
+53x80 and 64x99; their bounded meshes use 700 and 836 quads.
+
+English and Japanese original-media material, source-aspect, mesh and
+complete GPU probes pass. The GPU probe constructs type 11 on an
+original Rockpile group pose: front/attack/mirror differ by
+31,434/3,505/1,115 RGB pixels, and restoring type 7 restores the frame
+exactly. The English GPU capture was visually inspected. This verifies
+isolated rendering, not a live encounter or matched emulator parity.
