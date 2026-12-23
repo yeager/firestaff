@@ -362,6 +362,39 @@ int csb_v22_scene_projectile_direction_pc34(
     return 1;
 }
 
+int csb_v22_scene_lightning_image_pc34(
+    const CSB_V22_SceneThing *projectile,
+    const CSB_V1_RuntimeProfile *runtime, int party_direction,
+    int *out_image_delta, int *out_flip_horizontal)
+{
+    /* ReDMCSB DUNVIEW.C G2026:371 supplies F31 view lanes;
+     * G0210:1511-1527 makes lightning aspect 3 type 2 with SIDE.
+     * F0115:5741-5809 selects its second native image when movement
+     * orientation differs from the viewing direction and mirrors the
+     * side image by travel direction or lane/view-cell position. */
+    static const int8_t view_lane[CSB_V22_SCENE_SNAPSHOT_CELLS] = {
+        0, -1, 1, 0, -1, 1, 0, -1, 1, -2, 2,
+        0, -1, 1, -2, 2, 0, -1, 1
+    };
+    int direction, view_cell, transverse, flip;
+    if (!projectile || projectile->type != 14 ||
+        projectile->projectile_slot != 0xff82u ||
+        projectile->view_square >= CSB_V22_SCENE_SNAPSHOT_CELLS ||
+        party_direction < 0 || party_direction > 3 ||
+        !out_image_delta || !out_flip_horizontal ||
+        !csb_v22_scene_projectile_direction_pc34(
+            projectile, runtime, &direction)) return 0;
+    view_cell = (projectile->cell - party_direction + 4) & 3;
+    transverse = ((direction ^ party_direction) & 1) != 0;
+    flip = transverse ? ((party_direction + 1) & 3) == direction :
+        !(view_lane[projectile->view_square] >= 1 ||
+          (view_lane[projectile->view_square] == 0 &&
+           (view_cell == 1 || view_cell == 2)));
+    *out_image_delta = transverse;
+    *out_flip_horizontal = flip;
+    return 1;
+}
+
 int csb_v22_scene_creature_position_pc34(
     const CSB_V22_SceneThing *group, int party_direction,
     int creature_index, float *out_x, float *out_z)

@@ -3434,6 +3434,7 @@ int main(int argc, char **argv)
         int old_count = dungeon.thing_type_counts[14];
         uint8_t old_next[2];
         size_t low_energy_changed = 0;
+        size_t lightning_changed[3] = {0, 0, 0};
         size_t other_changed[5] = {0, 0, 0, 0, 0};
         static const uint8_t other_slots[5] = {
             0x81u, 0x83u, 0x84u, 0x86u, 0x87u
@@ -3501,6 +3502,71 @@ int main(int argc, char **argv)
                 &viewport, profile, runtime, initial_palette,
                 view_projection, second, pixels, WIDTH * 4,
                 &viewport_quads)) goto cleanup;
+        {
+            struct DM1_EventQueue_V1 *queue = &runtime->timeline_queue;
+            struct DM1_Event_V1 old_event, *event;
+            uint16_t old_timeline;
+            int old_event_count = queue->eventCount;
+            int old_first_unused = queue->firstUnusedIndex;
+            int event_index = old_first_unused;
+            int projectile_index = -1;
+            int variant;
+            if (old_event_count < 0 ||
+                old_event_count >= DM1_EVENT_MAX_COUNT ||
+                event_index < 0 || event_index >= DM1_EVENT_MAX_COUNT ||
+                !csb_v22_scene_snapshot_build(
+                    square, &dungeon, runtime->current_level,
+                    runtime->party_x, runtime->party_y,
+                    runtime->party_dir, &active_snapshot) ||
+                !csb_v22_scene_things_collect_pc34(
+                    &dungeon, &active_snapshot, &active_things))
+                goto cleanup;
+            for (i = 0; i < (size_t)active_things.count; ++i)
+                if (active_things.items[i].handle == 0x7800u) {
+                    projectile_index = (int)i;
+                    break;
+                }
+            if (projectile_index < 0) goto cleanup;
+            old_event = queue->events[event_index];
+            old_timeline = queue->timeline[old_event_count];
+            event = &queue->events[event_index];
+            memset(event, 0, sizeof(*event));
+            event->type = DM1_EVENT_MOVE_PROJECTILE;
+            event->map_time = (uint32_t)runtime->current_level << 24;
+            event->b_mapX = 0x00u;
+            event->b_mapY = 0x78u;
+            event->c_cell = (uint8_t)(
+                (active_things.items[projectile_index].map_x & 31) |
+                ((active_things.items[projectile_index].map_y & 7) << 5));
+            queue->timeline[old_event_count] = (uint16_t)event_index;
+            queue->eventCount = old_event_count + 1;
+            queue->firstUnusedIndex = event_index + 1;
+            expanded[old_size + 6] = (uint8_t)event_index;
+            expanded[old_size + 7] = (uint8_t)(event_index >> 8);
+            for (variant = 0; variant < 3; ++variant) {
+                int direction = variant == 0 ? runtime->party_dir :
+                    (runtime->party_dir + (variant == 1 ? 1 : 3)) & 3;
+                event->c_effect = (uint8_t)(
+                    ((active_things.items[projectile_index].map_y >> 3) & 3) |
+                    (direction << 2));
+                if (!csb_v22_gl_viewport_draw(
+                        &viewport, profile, runtime, initial_palette,
+                        view_projection, second, pixels, WIDTH * 4,
+                        &viewport_quads)) goto cleanup;
+                if (variant == 1 && !write_capture(
+                        getenv("FIRESTAFF_CSB_V22_LIGHTNING_CAPTURE"),
+                        second)) goto cleanup;
+                for (i = 0; i < pixels; i += 4u)
+                    lightning_changed[variant] +=
+                        memcmp(saved + i, second + i, 3u) != 0;
+            }
+            queue->events[event_index] = old_event;
+            queue->timeline[old_event_count] = old_timeline;
+            queue->eventCount = old_event_count;
+            queue->firstUnusedIndex = old_first_unused;
+            expanded[old_size + 6] = 0x34u;
+            expanded[old_size + 7] = 0x12u;
+        }
         group_record[0] = old_next[0];
         group_record[1] = old_next[1];
         dungeon.thing_type_counts[14] = old_count;
@@ -3512,14 +3578,21 @@ int main(int argc, char **argv)
             other_changed[4] < 20u ||
             other_changed[1] != other_changed[2] ||
             other_changed[3] != other_changed[4] ||
+            lightning_changed[0] < 20u ||
+            lightning_changed[1] < 20u ||
+            lightning_changed[2] < 20u ||
+            lightning_changed[0] == lightning_changed[1] ||
+            lightning_changed[1] == lightning_changed[2] ||
             !csb_v22_gl_viewport_draw(
                 &viewport, profile, runtime, initial_palette,
                 view_projection, second, pixels, WIDTH * 4,
                 &viewport_quads) ||
             memcmp(saved, second, pixels) != 0) goto cleanup;
-        printf("CSB V2.2 F31 source projectile viewport: fireball=%zu low=%zu slime=%zu default=%zu poison=%zu lightning=rejected restored=yes\n",
+        printf("CSB V2.2 F31 source projectile viewport: fireball=%zu low=%zu slime=%zu default=%zu poison=%zu lightning=%zu/%zu/%zu missing-event=rejected restored=yes\n",
                fireball_viewport_changed, low_energy_changed,
-               other_changed[0], other_changed[1], other_changed[3]);
+               other_changed[0], other_changed[1], other_changed[3],
+               lightning_changed[0], lightning_changed[1],
+               lightning_changed[2]);
     }
     {
         static const int types[4] = {5, 6, 10, 5};

@@ -87,6 +87,12 @@ int csb_v22_scene_projectile_direction_pc34(
     const CSB_V22_SceneThing *projectile,
     const CSB_V1_RuntimeProfile *runtime, int *out_direction);
 
+/* F31 aspect-3 lightning native image delta and horizontal source flip. */
+int csb_v22_scene_lightning_image_pc34(
+    const CSB_V22_SceneThing *projectile,
+    const CSB_V1_RuntimeProfile *runtime, int party_direction,
+    int *out_image_delta, int *out_flip_horizontal);
+
 /* F0115 source cell admission and quarter-square placement for a scroll. */
 int csb_v22_scene_scroll_position_pc34(
     const CSB_V22_SceneThing *scroll, int party_direction,

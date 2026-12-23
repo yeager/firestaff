@@ -9395,3 +9395,23 @@ the controlled C14 to the authentic map-1 chain, verifies direction 2
 for both event types, and rejects owner, queue, location and type drift
 without changing the output. This is a prerequisite for rotating source
 projectile images, not proof of lightning art or live timing.
+
+## V2.2 F31 rotating lightning projectile
+
+ReDMCSB `DUNGEON.C` F0142:1181-1188 selects lightning aspect 3.
+`DUNVIEW.C` G0210:1511-1518 gives native M613+9/+10 images, and
+F0115:5741-5809 selects the image and horizontal flip from the
+projectile event direction, party direction, view lane and view cell.
+The V2.2 material decoder now exposes source items 325/326; original
+English/Japanese `GRAPHICS.DAT` checks confirm dimensions 16x10 and
+22x16, hashes `f370bd35` and `2178cfeb`, and index-10 alpha masks.
+The isolated GPU viewport admits the source image only with a matching
+active C48/C49 owner. A controlled event on the original map-1 chain
+produces distinct along/across/mirrored image deltas of 346/1014/1082
+pixels on AMD in both F31 editions and 336/1029/1057 on Mesa software
+GL. An unmatched event is rejected and source-frame removal restores
+the exact baseline. The English controlled capture was inspected and shows
+the small green lightning silhouette beside the Mummy group. The shallow
+V2.2 mesh is a modelling choice;
+natural event timing, matched emulator framing and M11 presentation
+remain unverified.

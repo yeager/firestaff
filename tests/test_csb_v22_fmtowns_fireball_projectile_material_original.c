@@ -69,10 +69,38 @@ static int check_edition(const char *path)
             rgba, sizeof(rgba), &width, &height) ||
         width != 16 || height != 19)
         goto cleanup;
+    for (item = 0; item < 2; ++item) {
+        static const int lightning_widths[2] = {16, 22};
+        static const int lightning_heights[2] = {10, 16};
+        static const uint32_t lightning_hashes[2] = {
+            0xf370bd35u, 0x2178cfebu
+        };
+        if (!csb_v1_fmtowns_graphics_decode_item(
+                graphics, (size_t)length, (uint16_t)(325 + item),
+                indexed, sizeof(indexed), &receipt) ||
+            receipt.width != lightning_widths[item] ||
+            receipt.height != lightning_heights[item] ||
+            receipt.pixel_fnv1a != lightning_hashes[item] ||
+            !csb_v22_fmtowns_lightning_projectile_build(
+                graphics, (size_t)length, palette, item,
+                rgba, sizeof(rgba), &width, &height) ||
+            width != lightning_widths[item] ||
+            height != lightning_heights[item])
+            goto cleanup;
+        for (pixel = 0; pixel < receipt.pixel_count; ++pixel)
+            if (rgba[pixel * 4u + 3u] !=
+                (indexed[pixel] == 10u ? 0u : 255u))
+                goto cleanup;
+    }
     memset(rgba, 0x5a, sizeof(rgba));
     width = 17; height = 19;
     if (csb_v22_fmtowns_pseudo_projectile_build(
             graphics, (size_t)length, palette, 0xff82u,
+            rgba, sizeof(rgba), &width, &height) ||
+        width != 17 || height != 19 || rgba[0] != 0x5a)
+        goto cleanup;
+    if (csb_v22_fmtowns_lightning_projectile_build(
+            graphics, (size_t)length, palette, 2,
             rgba, sizeof(rgba), &width, &height) ||
         width != 17 || height != 19 || rgba[0] != 0x5a)
         goto cleanup;
@@ -90,6 +118,6 @@ int main(int argc, char **argv)
         fputs("FAIL: CSB V2.2 F31 fireball projectile material\n", stderr);
         return 1;
     }
-    puts("CSB V2.2 F31 pseudo-projectiles: four original EN/JP images and masks match");
+    puts("CSB V2.2 F31 projectiles: six original EN/JP images and masks match");
     return 0;
 }

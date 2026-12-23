@@ -604,6 +604,23 @@ int csb_v22_fmtowns_pseudo_projectile_build(
                                out_width, out_height);
 }
 
+int csb_v22_fmtowns_lightning_projectile_build(
+    const uint8_t *graphics, size_t graphics_size,
+    const uint8_t palette_rgb6[256][3], int image_delta,
+    uint8_t *output_rgba, size_t output_size,
+    int *out_width, int *out_height)
+{
+    /* ReDMCSB DUNGEON.C F0142:1181-1188 selects lightning aspect 3.
+     * DUNVIEW.C G0210:1511-1518 gives native image delta 9 with a
+     * second orientation image; DEFS.H:2317 sets M613=316 and
+     * F0115:5879-5883 masks source index 10. */
+    if (image_delta < 0 || image_delta > 1) return 0;
+    return build_source_aspect(graphics, graphics_size, palette_rgb6,
+                               (unsigned)(325 + image_delta), 10u,
+                               output_rgba, output_size,
+                               out_width, out_height);
+}
+
 int csb_v22_fmtowns_mummy_front_build(
     const uint8_t *graphics, size_t graphics_size,
     const uint8_t palette_rgb6[256][3],

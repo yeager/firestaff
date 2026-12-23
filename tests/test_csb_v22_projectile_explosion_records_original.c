@@ -164,6 +164,34 @@ static int check_edition(const char *path)
         if (csb_v22_scene_projectile_direction_pc34(
                 &projectile, runtime, &direction) || direction != 7)
             goto cleanup;
+        event->type = DM1_EVENT_MOVE_PROJECTILE;
+        projectile.projectile_slot = 0xff82u;
+        {
+            int image = -1, flip = -1;
+            event->c_effect = (uint8_t)(((projectile.map_y >> 3) & 3) |
+                                        (2u << 2));
+            if (!csb_v22_scene_lightning_image_pc34(
+                    &projectile, runtime, 1, &image, &flip) ||
+                image != 1 || flip != 1)
+                goto cleanup;
+            event->c_effect = (uint8_t)((projectile.map_y >> 3) & 3);
+            if (!csb_v22_scene_lightning_image_pc34(
+                    &projectile, runtime, 1, &image, &flip) ||
+                image != 1 || flip != 0)
+                goto cleanup;
+            event->c_effect = (uint8_t)(((projectile.map_y >> 3) & 3) |
+                                        (3u << 2));
+            projectile.view_square = 4;
+            if (!csb_v22_scene_lightning_image_pc34(
+                    &projectile, runtime, 1, &image, &flip) ||
+                image != 0 || flip != 1)
+                goto cleanup;
+            projectile.view_square = 5;
+            if (!csb_v22_scene_lightning_image_pc34(
+                    &projectile, runtime, 1, &image, &flip) ||
+                image != 0 || flip != 0)
+                goto cleanup;
+        }
     }
     {
         CSB_V22_SceneThing uncentered = things.items[2];

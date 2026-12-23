@@ -2,7 +2,8 @@
 
 - Decode the original F31 fireball projectile image for isolated CSB V2.2
   material use, retain source-visible cells and draw fireball, slime,
-  default and poison pseudo-projectile silhouettes. English/Japanese
+  default, poison and event-directed lightning pseudo-projectile silhouettes.
+  English/Japanese
   original-media GPU checks pass; natural C14
   timing and matched emulator parity remain open.
 - Extend the isolated CSB V2.2 3D viewport with source-derived F31

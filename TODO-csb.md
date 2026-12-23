@@ -4077,14 +4077,15 @@ captures, but a playable M11 3D presentation and supported-device policy
 remain open.
 The F31 C14/C15 Thing collector now retains the source record fields and
 the isolated viewport draws controlled fire/spell/poison/smoke C15 effects.
-Verify natural effect timing and placement, and add C14 projectile GPU
-presentation before admitting their frames in V2.2. The `0xff80` fireball
+Verify natural effect and projectile timing and placement before admitting
+their frames in live V2.2. The `0xff80` fireball
 has a verified original F31 material, source-visible cell admission and
 isolated GPU silhouette. Slime, default and poison pseudo-Thing materials
 and isolated silhouettes are also verified. A bounded C48/C49 direction
-receipt is available for future rotating aspects. Rotating lightning and
-object projectile images, natural event timing, matched
-emulator placement and live M11 presentation remain open. D0C's M636 pattern,
+receipt now selects the two source lightning images and their horizontal
+mirrors in controlled GPU scenes. Object projectile images, natural event
+timing, matched emulator placement and live M11 presentation remain open.
+D0C's M636 pattern,
 rebirth and fluxcage still need their own source routes. The
 original startup dungeons contain no stored C14/C15 records; exercise a
 natural runtime event and a matched emulator capture before claiming parity.
