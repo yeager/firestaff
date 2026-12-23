@@ -191,6 +191,9 @@ static void generate_object_placeholder_maps(Dm1ModernScene *scene){
     scene->proceduralObjectRoughness[kind][i+3]=255;
    }
   scene->materials[material].roughness=roughness[kind];
+  scene->materials[material].baseColor[0]=0.56f;
+  scene->materials[material].baseColor[1]=0.45f;
+  scene->materials[material].baseColor[2]=0.30f;
   scene->materials[material].albedo=(Dm1ModernTexture){
     scene->proceduralObjectAlbedo[kind],DM1_MODERN_PROCEDURAL_TILE_SIZE,
     DM1_MODERN_PROCEDURAL_TILE_SIZE,DM1_MODERN_PROCEDURAL_TILE_SIZE*4};
@@ -201,6 +204,21 @@ static void generate_object_placeholder_maps(Dm1ModernScene *scene){
     scene->proceduralObjectRoughness[kind],DM1_MODERN_PROCEDURAL_TILE_SIZE,
     DM1_MODERN_PROCEDURAL_TILE_SIZE,DM1_MODERN_PROCEDURAL_TILE_SIZE*4};
  }
+ /* The authenticated F0115 item bitmap supplies its own RGB/alpha. Material
+  * 6 only adds flat tangent-space normal and roughness inputs; no invented
+  * object relief or color is mixed into source pixels. */
+ scene->sourceItemNormal[0]=128;scene->sourceItemNormal[1]=128;
+ scene->sourceItemNormal[2]=255;scene->sourceItemNormal[3]=255;
+ scene->sourceItemRoughness[0]=217;scene->sourceItemRoughness[1]=217;
+ scene->sourceItemRoughness[2]=217;scene->sourceItemRoughness[3]=255;
+ scene->materials[6].baseColor[0]=1.0f;
+ scene->materials[6].baseColor[1]=1.0f;
+ scene->materials[6].baseColor[2]=1.0f;
+ scene->materials[6].roughness=0.85f;
+ scene->materials[6].normal=(Dm1ModernTexture){
+    scene->sourceItemNormal,1,1,4};
+ scene->materials[6].roughnessMap=(Dm1ModernTexture){
+    scene->sourceItemRoughness,1,1,4};
 }
 
 void dm1_modern_scene_init(Dm1ModernScene *s){
@@ -275,7 +293,10 @@ static void shade(const Dm1ModernScene *s,unsigned id,const float geometryN[3],
   base[c]=limit(m->baseColor[c],0.0f,1.0f)*(a?s->srgbToLinear[a[c]]:1.0f);
   normal[c]=geometryN[c];light[c]=s->lightDirection[c];
  }
- if(n){
+ /* The scene-owned 1x1 source-item map represents a flat surface. Keep it
+  * bound for material completeness without paying a tangent transform for
+  * every sprite pixel or perturbing its authenticated silhouette. */
+ if(n&&n!=s->sourceItemNormal){
   float tangent[3]={0.0f,0.0f,0.0f},bitangent[3],mapped[3];
   if(fabsf(geometryN[1])>0.5f||fabsf(geometryN[0])<=0.5f)tangent[0]=1.0f;
   else tangent[2]=1.0f;

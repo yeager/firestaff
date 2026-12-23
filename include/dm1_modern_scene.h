@@ -108,6 +108,9 @@ typedef struct Dm1ModernScene {
                                      DM1_MODERN_PROCEDURAL_TILE_SIZE * 4];
     uint8_t proceduralObjectRoughness[3][DM1_MODERN_PROCEDURAL_TILE_SIZE *
                                         DM1_MODERN_PROCEDURAL_TILE_SIZE * 4];
+    /* Flat PBR inputs for the exact source-owned item sprite (material 6). */
+    uint8_t sourceItemNormal[4];
+    uint8_t sourceItemRoughness[4];
     uint8_t proceduralRoughness[DM1_MODERN_MATERIAL_CAPACITY][16];
     uint8_t floorMaterialId;
     uint8_t ceilingMaterialId;
