@@ -2713,7 +2713,7 @@ msgstr "JÁTÉK FAGYASZTVA"
 #: src/engine/m11_game_view.c:105948 src/engine/m11_game_view.c:105958
 #: src/engine/m11_game_view.c:106007 src/engine/m11_game_view.c:106009
 #: src/engine/m11_game_view.c:106047 src/engine/m11_game_view.c:106050
-#: src/engine/m11_game_view.c:106051
+#: src/engine/m11_game_view.c:106051 src/engine/m11_game_view.c:106056
 msgid "RESTART THIS GAME"
 msgstr "A JÁTÉK ÚJRAINDÍTÁSA"
 
@@ -2973,6 +2973,6 @@ msgstr "A JÁTÉK ÚJRAINDÍTÁSA"
 #: src/engine/m11_game_view.c:105949 src/engine/m11_game_view.c:105959
 #: src/engine/m11_game_view.c:106008 src/engine/m11_game_view.c:106010
 #: src/engine/m11_game_view.c:106048 src/engine/m11_game_view.c:106051
-#: src/engine/m11_game_view.c:106052
+#: src/engine/m11_game_view.c:106052 src/engine/m11_game_view.c:106057
 msgid "QUIT GAME"
 msgstr "KILÉPÉS A JÁTÉKBÓL"
