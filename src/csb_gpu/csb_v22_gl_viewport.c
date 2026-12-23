@@ -25,7 +25,11 @@ typedef struct CSB_V22_ViewportCreatureAspect {
 typedef struct CSB_V22_GLViewportState {
     CSB_V22_GLRenderer renderer;
     CSB_V22_LiveMaterialF31 *material;
+    CSB_V22_LiveMaterialF31 *previous_material;
     uint8_t palette_rgb6[16][3];
+    uint8_t previous_palette_rgb6[16][3];
+    const uint8_t *material_graphics, *previous_material_graphics;
+    size_t material_graphics_size, previous_material_graphics_size;
     CSB_V22_ActorPacket *actor_packets;
     CSB_V22_ViewportCreatureAspect *creature_aspects;
     uint8_t actor_palette_rgb6[16][3];
@@ -42,6 +46,7 @@ void csb_v22_gl_viewport_close(CSB_V22_GLViewport *viewport)
         return;
     csb_v22_gl_renderer_destroy(&state->renderer);
     csb_v22_live_material_free_f31(state->material);
+    csb_v22_live_material_free_f31(state->previous_material);
     free(state->actor_packets);
     free(state->creature_aspects);
     free(state);
@@ -126,6 +131,10 @@ int csb_v22_gl_viewport_open(
     }
     memcpy(state->palette_rgb6, active_palette_rgb6,
            sizeof(state->palette_rgb6));
+    state->material_graphics = profile->fmtowns_graphics_bytes
+        ? profile->fmtowns_graphics_bytes : profile->media_graphics_bytes;
+    state->material_graphics_size = profile->fmtowns_graphics_bytes
+        ? profile->fmtowns_graphics_size : profile->media_graphics_size;
     state->healthy = 1;
     return 1;
 }
@@ -279,6 +288,8 @@ int csb_v22_gl_viewport_draw(
     CSB_V22_GLActorDraw actor_draws[CSB_V22_GL_MAX_ACTORS];
     CSB_V22_LiveMaterialF31 *next = NULL;
     const CSB_V22_LiveMaterialF31 *material;
+    const uint8_t *graphics;
+    size_t graphics_size;
     float environment[CSB_V22_ENV_FLOATS];
     int palette_changed;
     int actor_count;
@@ -301,14 +312,32 @@ int csb_v22_gl_viewport_draw(
     /* ReDMCSB DUNVIEW.C F0093:1996-2020 changes active color registers;
      * F0128:2750-2814 draws the current source square view. Do not retain
      * a previous packet across either palette or party-pose changes. */
+    graphics = profile->fmtowns_graphics_bytes
+        ? profile->fmtowns_graphics_bytes : profile->media_graphics_bytes;
+    graphics_size = profile->fmtowns_graphics_bytes
+        ? profile->fmtowns_graphics_size : profile->media_graphics_size;
     palette_changed = memcmp(state->palette_rgb6, active_palette_rgb6,
-                             sizeof(state->palette_rgb6)) != 0;
-    if (palette_changed &&
-        !csb_v22_live_material_build_f31(profile, active_palette_rgb6,
-                                          &next)) return reject_frame(state);
+                             sizeof(state->palette_rgb6)) != 0 ||
+        state->material_graphics != graphics ||
+        state->material_graphics_size != graphics_size;
+    if (palette_changed) {
+        /* ReDMCSB VIDEODRV.C G8151..G8156 selects a small set of source
+         * dungeon-light rows. Keep the prior decoded atlas for a return
+         * to its exact palette, but never reuse it across graphics owners. */
+        if (state->previous_material &&
+            state->previous_material_graphics == graphics &&
+            state->previous_material_graphics_size == graphics_size &&
+            memcmp(state->previous_palette_rgb6, active_palette_rgb6,
+                   sizeof(state->previous_palette_rgb6)) == 0)
+            next = state->previous_material;
+        else if (!csb_v22_live_material_build_f31(
+                     profile, active_palette_rgb6, &next))
+            return reject_frame(state);
+    }
     material = next ? next : state->material;
     if (!csb_v22_draw_packet_build(&mesh, material->rects, &packet)) {
-        csb_v22_live_material_free_f31(next);
+        if (next != state->previous_material)
+            csb_v22_live_material_free_f31(next);
         return reject_frame(state);
     }
     if (next) {
@@ -320,14 +349,24 @@ int csb_v22_gl_viewport_draw(
                 sizeof(next->albedo_rgba), next->detail_rgba,
                 sizeof(next->detail_rgba), environment,
                 CSB_V22_ENV_FLOATS)) {
-            csb_v22_live_material_free_f31(next);
+            if (next != state->previous_material)
+                csb_v22_live_material_free_f31(next);
             state->healthy = 0;
             return reject_frame(state);
         }
-        csb_v22_live_material_free_f31(state->material);
+        if (next != state->previous_material)
+            csb_v22_live_material_free_f31(state->previous_material);
+        state->previous_material = state->material;
+        memcpy(state->previous_palette_rgb6, state->palette_rgb6,
+               sizeof(state->previous_palette_rgb6));
+        state->previous_material_graphics = state->material_graphics;
+        state->previous_material_graphics_size =
+            state->material_graphics_size;
         state->material = next;
         memcpy(state->palette_rgb6, active_palette_rgb6,
                sizeof(state->palette_rgb6));
+        state->material_graphics = graphics;
+        state->material_graphics_size = graphics_size;
     }
     if (!(actor_count ? csb_v22_gl_renderer_draw_with_actors(
               &state->renderer, &packet, actor_draws, actor_count,

@@ -166,9 +166,11 @@ int main(int argc, char **argv)
                        strcmp(argv[4], "--bench-motion") == 0;
     int bench_bridge = argc == 5 &&
                        strcmp(argv[4], "--bench-bridge") == 0;
+    int bench_palette = argc == 5 &&
+                        strcmp(argv[4], "--bench-palette") == 0;
     int ok = 0;
     if (argc < 4 || argc > 13) {
-        fputs("usage: probe original-DUNGEON.DAT original-GRAPHICS.DAT original-CHTW.EXP [reference.ppm [low-exposure.ppm [actor.ppm [active.ppm [turned.ppm [temporal.ppm [motion.ppm [actor-motion.ppm]]]]]]] | --bench | --bench-actors | --bench-temporal | --bench-motion | --bench-bridge]\n",
+        fputs("usage: probe original-DUNGEON.DAT original-GRAPHICS.DAT original-CHTW.EXP [reference.ppm [low-exposure.ppm [actor.ppm [active.ppm [turned.ppm [temporal.ppm [motion.ppm [actor-motion.ppm]]]]]]] | --bench | --bench-actors | --bench-temporal | --bench-motion | --bench-bridge | --bench-palette]\n",
               stderr);
         return 2;
     }
@@ -237,7 +239,7 @@ int main(int argc, char **argv)
         memcmp(first, second, pixels) != 0 ||
         !write_capture(argc >= 5 && !bench && !bench_actors &&
                        !bench_temporal && !bench_motion && !bench_rock &&
-                       !bench_bridge
+                       !bench_bridge && !bench_palette
                            ? argv[4] : NULL, first))
         goto cleanup;
     if (!csb_v22_gl_renderer_set_bloom(&renderer, 0.0f) ||
@@ -661,6 +663,48 @@ int main(int argc, char **argv)
                     printf("CSB V2.2 original F31 bridge bench: frames=120 p50=%.3fms p95=%.3fms renderer=%s\n",
                            milliseconds[60], milliseconds[114],
                            (const char *)glGetString(GL_RENDERER));
+                }
+            }
+            if (composed && bench_palette) {
+                double milliseconds[120];
+                uint8_t light1_palette[256][3];
+                uint64_t frequency = SDL_GetPerformanceFrequency();
+                int sample;
+                /* ReDMCSB VIDEODRV.C G8151..G8156: alternate two
+                 * original F31 executable light rows on every draw. */
+                composed = csb_v22_fmtowns_base_palette_rgb6(
+                    executable, executable_size, 1, light1_palette) &&
+                    memcmp(light1_palette, initial_palette,
+                           sizeof(initial_palette)) != 0;
+                for (sample = -20; composed && sample < 120; ++sample) {
+                    const uint8_t (*draw_palette)[3] = sample & 1
+                        ? (const uint8_t (*)[3])light1_palette
+                        : initial_palette;
+                    uint64_t start = SDL_GetPerformanceCounter();
+                    if (!csb_v22_gl_frame_bridge_draw(
+                            &bridge, profile, runtime, draw_palette,
+                            view_projection, bridged, frame_bytes,
+                            FRAME_W * 4, &viewport_quads)) {
+                        composed = 0;
+                        break;
+                    }
+                    if (sample >= 0)
+                        milliseconds[sample] =
+                            (double)(SDL_GetPerformanceCounter() - start) *
+                            1000.0 / (double)frequency;
+                }
+                if (composed) {
+                    qsort(milliseconds, 120, sizeof(milliseconds[0]),
+                          compare_milliseconds);
+                    printf("CSB V2.2 original F31 palette rebuild bench: frames=120 p50=%.3fms p95=%.3fms renderer=%s\n",
+                           milliseconds[60], milliseconds[114],
+                           (const char *)glGetString(GL_RENDERER));
+                    composed = memcmp(bridged, frame, frame_bytes) != 0 &&
+                        csb_v22_gl_frame_bridge_draw(
+                            &bridge, profile, runtime, initial_palette,
+                            view_projection, bridged, frame_bytes,
+                            FRAME_W * 4, &viewport_quads) &&
+                        memcmp(bridged, frame, frame_bytes) == 0;
                 }
             }
         }

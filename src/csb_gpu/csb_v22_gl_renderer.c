@@ -45,6 +45,10 @@ typedef struct CSB_V22_GLState {
     GLuint temporal_fbo, temporal_color[2], history_depth;
     GLuint display_fbo, display_color;
     uint8_t *readback;
+    float environment_cache[2][CSB_V22_ENV_FLOATS];
+    float irradiance_cache[2][CSB_V22_ENV_FLOATS];
+    float prefiltered_cache[2][CSB_V22_ENV_PREFILTER_FLOATS];
+    int environment_cache_valid[2], environment_cache_current;
 } CSB_V22_GLState;
 
 static const char scene_vertex_source[] =
@@ -334,6 +338,13 @@ int csb_v22_gl_renderer_create(
     state = (CSB_V22_GLState *)calloc(1, sizeof(*state));
     if (!state) return 0;
     renderer->state = state;
+    memcpy(state->environment_cache[0], environment_rgb,
+           sizeof(state->environment_cache[0]));
+    memcpy(state->irradiance_cache[0], irradiance,
+           sizeof(state->irradiance_cache[0]));
+    memcpy(state->prefiltered_cache[0], prefiltered,
+           sizeof(state->prefiltered_cache[0]));
+    state->environment_cache_valid[0] = 1;
     state->width = width;
     state->height = height;
     state->exposure = 0.45f;
@@ -486,6 +497,8 @@ int csb_v22_gl_renderer_update_materials(
     CSB_V22_GLState *state;
     float irradiance[CSB_V22_ENV_FLOATS];
     float prefiltered[CSB_V22_ENV_PREFILTER_FLOATS];
+    const float *irradiance_data, *prefiltered_data;
+    int cache_slot = -1, slot;
     size_t i;
     if (!renderer || !(state = (CSB_V22_GLState *)renderer->state) ||
         !albedo_rgba || albedo_size < CSB_V22_F31_ATLAS_RGBA_BYTES ||
@@ -495,12 +508,26 @@ int csb_v22_gl_renderer_update_materials(
     for (i = 0; i < CSB_V22_ENV_FLOATS; ++i)
         if (!isfinite(environment_rgb[i]) || environment_rgb[i] < 0.0f ||
             environment_rgb[i] > 1.0f) return 0;
-    if (!csb_v22_source_environment_irradiance(
-            environment_rgb, environment_count, irradiance,
-            CSB_V22_ENV_FLOATS) ||
-        !csb_v22_source_environment_prefilter(
-            environment_rgb, environment_count, prefiltered,
-            CSB_V22_ENV_PREFILTER_FLOATS)) return 0;
+    for (slot = 0; slot < 2; ++slot)
+        if (state->environment_cache_valid[slot] &&
+            memcmp(state->environment_cache[slot], environment_rgb,
+                   sizeof(state->environment_cache[slot])) == 0) {
+            cache_slot = slot;
+            break;
+        }
+    if (cache_slot >= 0) {
+        irradiance_data = state->irradiance_cache[cache_slot];
+        prefiltered_data = state->prefiltered_cache[cache_slot];
+    } else {
+        if (!csb_v22_source_environment_irradiance(
+                environment_rgb, environment_count, irradiance,
+                CSB_V22_ENV_FLOATS) ||
+            !csb_v22_source_environment_prefilter(
+                environment_rgb, environment_count, prefiltered,
+                CSB_V22_ENV_PREFILTER_FLOATS)) return 0;
+        irradiance_data = irradiance;
+        prefiltered_data = prefiltered;
+    }
     /* ReDMCSB DUNVIEW.C F0093:1996-2020 and F0128:2805-2814 change the
      * active dungeon palette. The CPU builder regenerates source pixels;
      * keep the four GPU samplers in sync before the next scene draw. */
@@ -516,13 +543,24 @@ int csb_v22_gl_renderer_update_materials(
                     GL_RGBA, GL_UNSIGNED_BYTE, detail_rgba);
     glActiveTexture(GL_TEXTURE2);
     glBindTexture(GL_TEXTURE_2D, state->environment);
-    upload_environment_levels(prefiltered, 0);
+    upload_environment_levels(prefiltered_data, 0);
     glActiveTexture(GL_TEXTURE3);
     glBindTexture(GL_TEXTURE_2D, state->irradiance);
     glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0,
                     CSB_V22_ENV_WIDTH, CSB_V22_ENV_HEIGHT,
-                    GL_RGB, GL_FLOAT, irradiance);
+                    GL_RGB, GL_FLOAT, irradiance_data);
     if (glGetError() != GL_NO_ERROR) return 0;
+    if (cache_slot < 0) {
+        cache_slot = 1 - state->environment_cache_current;
+        memcpy(state->environment_cache[cache_slot], environment_rgb,
+               sizeof(state->environment_cache[cache_slot]));
+        memcpy(state->irradiance_cache[cache_slot], irradiance,
+               sizeof(state->irradiance_cache[cache_slot]));
+        memcpy(state->prefiltered_cache[cache_slot], prefiltered,
+               sizeof(state->prefiltered_cache[cache_slot]));
+        state->environment_cache_valid[cache_slot] = 1;
+    }
+    state->environment_cache_current = cache_slot;
     state->history_valid = 0;
     state->jitter_index = 0;
     return 1;

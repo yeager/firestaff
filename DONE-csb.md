@@ -8230,3 +8230,22 @@ readback and composition at 448x272 into 640x400. On the local Mesa AMD
 renderer it measured English p50/p95 0.658/0.684 ms and Japanese
 0.656/0.769 ms. These are isolated steady-state measurements with one
 source pose, not a live game frame budget.
+
+## V2.2 original palette switch cache
+
+The offscreen V2.2 viewport retains the two most recent decoded F31
+material atlases, keyed by the exact 16 RGB6 registers and the retained
+graphics owner. Its GL renderer likewise retains two exact source-derived
+environment, irradiance and GGX prefilter sets. A palette return reuploads
+the corresponding pixels without redecoding the source archive or
+reconvolving an unchanged environment. The cache uses bounded memory and
+never writes original media to disk.
+
+The original English and Japanese F31 GPU probes alternate executable
+light rows 0 and 1 for 120 measured frames at the map-1 actor pose.
+Before caching, the isolated p95 was 17.591/17.755 ms; after caching,
+the local Mesa AMD p95 was 1.089/1.045 ms. The two rows produce different
+frames, and returning to row 0 restores the complete 640x400 composited
+frame byte-for-byte. Existing source palette, actor and GL probe checks
+also pass. This verifies repeated switching between these two original
+rows, not first use of every light row or full M11 frame pacing.

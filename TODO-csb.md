@@ -3685,3 +3685,8 @@ Its 120-frame original map-1 bridge sample is below 0.8 ms p95 on the
 local GPU, including readback and composition. Profile moving scenes,
 palette changes, unsupported Things and M11 texture upload before setting
 a gameplay budget.
+Two-slot exact palette/material and environment caches reduce repeated
+original F31 light-row 0/1 switching to about 1.1 ms p95 in the isolated
+bridge. Benchmark first use of the other original rows, source F0093
+replacement colors, moving actors and live M11 upload; a cold palette
+still requires the full source decode and GGX convolution.
