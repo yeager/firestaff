@@ -98,7 +98,7 @@ typedef struct GlState {
  GLuint contactFbo,contactTexture;
  int contactApplied;
  int temporalIndex,temporalValid,temporalResolved;
- GLuint albedoArray,normalArray,roughnessArray,environment,diffuseEnvironment,brdfLut,pointShadow,spriteArray,meshDetail,panelPreview;
+ GLuint albedoArray,normalArray,roughnessArray,environment,diffuseEnvironment,brdfLut,pointShadow,spriteArray,meshDetail,panelPreview,sourceSurface;
  int panelPreviewReady;
  uint64_t panelPreviewHash;
  int panelPreviewWidth,panelPreviewHeight;
@@ -286,17 +286,30 @@ static const char fragment_shader[]=
  "uniform sampler2DArray spriteMaps;\n"
  "uniform sampler2D panelPreviewMap; uniform int panelPreviewReady;\n"
  "uniform sampler2D meshDetailMap; uniform float meshDetailStrength;\n"
+ "uniform sampler2D sourceSurfaceMap; uniform int sourceSurfaceActive;\n"
+ "uniform vec3 sourceWallColor,sourceFloorColor,sourceCeilingColor;\n"
  "uniform float pointShadowSoftness;\n"
  "void main(){ vec3 n=normalize(vNormal);\n"
+ " float sourceMaterial=round(vProperties.z); vec2 uv=vUv; vec3 sourceColor=vColor;\n"
+ " if(sourceSurfaceActive==1&&sourceMaterial<=1.0&&vSpriteLayer<0.0){\n"
+ " ivec2 pixel=ivec2(int(gl_FragCoord.x)/2,(271-int(gl_FragCoord.y))/2);\n"
+ " int owner=int(texelFetch(sourceSurfaceMap,pixel,0).r*255.0+0.5);\n"
+ " if(owner==1){sourceMaterial=0.0;sourceColor=sourceWallColor;\n"
+ " if(abs(n.y)>0.5){vec2 d=cameraXZ-vWorldPosition.xz;\n"
+ " n=abs(d.x)>abs(d.y)?vec3(sign(d.x),0,0):vec3(0,0,sign(d.y));\n"
+ " uv=abs(n.x)>0.5?vec2(vWorldPosition.z,vWorldPosition.y+0.5):vec2(vWorldPosition.x,vWorldPosition.y+0.5);}}\n"
+ " else if(owner==2||owner==3){sourceMaterial=owner==2?1.0:7.0;\n"
+ " sourceColor=owner==2?sourceFloorColor:sourceCeilingColor;\n"
+ " n=vec3(0,owner==2?1.0:-1.0,0);uv=vWorldPosition.xz;}}\n"
  " vec3 v=normalize(vec3(cameraXZ.x-vWorldPosition.x,-vWorldPosition.y,cameraXZ.y-vWorldPosition.z));\n"
- " float layer=round(vProperties.z); vec4 albedoSample=texture(albedoMaps,vec3(vUv,layer));\n"
+ " float layer=sourceMaterial==7.0?0.0:sourceMaterial; vec4 albedoSample=texture(albedoMaps,vec3(uv,layer));\n"
  " if(vSpriteLayer< -1.1&&vSpriteLayer> -1.4&&panelPreviewReady==1)\n"
  "   albedoSample=texture(panelPreviewMap,vUv);\n"
  " if(vSpriteLayer< -1.1&&vSpriteLayer> -1.4&&albedoSample.a<0.5)discard;\n"
  " vec3 albedo=pow(albedoSample.rgb,vec3(2.2));\n"
  " if(vSpriteLayer>=0.0){vec4 sprite=texture(spriteMaps,vec3(vUv,vSpriteLayer));\n"
  " if(sprite.a<0.5)discard;albedo*=pow(sprite.rgb,vec3(2.2));}\n"
- " vec3 mapNormal=vSpriteLayer< -1.5?vec3(0,0,1):texture(normalMaps,vec3(vUv,layer)).rgb*2.0-1.0;\n"
+ " vec3 mapNormal=vSpriteLayer< -1.5?vec3(0,0,1):texture(normalMaps,vec3(uv,layer)).rgb*2.0-1.0;\n"
  " vec3 detail=vec3(0.5,0.5,0.5);\n"
  " if(vSpriteLayer< -1.5&&meshDetailStrength>0.0){\n"
  " vec3 w=abs(n);w/=max(w.x+w.y+w.z,0.0001);\n"
@@ -307,9 +320,9 @@ static const char fragment_shader[]=
  " vec3 tangent=abs(n.y)>0.5?vec3(1,0,0):(abs(n.x)>0.5?vec3(0,0,1):vec3(1,0,0));\n"
  " vec3 bitangent=cross(n,tangent); n=normalize(tangent*mapNormal.x+bitangent*mapNormal.y+n*mapNormal.z);\n"
  " vec3 l=normalize(lightDirection); vec3 h=normalize(v+l);\n"
- " float rough=clamp(vSpriteLayer< -1.5?vProperties.x:texture(roughnessMaps,vec3(vUv,layer)).r,0.04,1.0);\n"
+ " float rough=clamp(vSpriteLayer< -1.5?vProperties.x:texture(roughnessMaps,vec3(uv,layer)).r,0.04,1.0);\n"
  " if(vSpriteLayer< -1.5)rough=clamp(rough*(1.0+(detail.b*2.0-1.0)*meshDetailStrength*0.4),0.04,1.0);\n"
- " float metal=clamp(vProperties.y,0.0,1.0); vec3 base=vSpriteLayer< -1.5?vColor:vColor*albedo;\n"
+ " float metal=clamp(vProperties.y,0.0,1.0); vec3 base=vSpriteLayer< -1.5?vColor:sourceColor*albedo;\n"
  " float nl=max(dot(n,l),0.0),nv=max(dot(n,v),0.001),nh=max(dot(n,h),0.0),vh=max(dot(v,h),0.0);\n"
  " float a=rough*rough; float a2=a*a; float D=a2/(3.14159265*pow(nh*nh*(a2-1.0)+1.0,2.0));\n"
  " float G=2.0*nv/(nv+sqrt(a2+(1.0-a2)*nv*nv))*2.0*nl/(nl+sqrt(a2+(1.0-a2)*nl*nl)+0.0001);\n"
@@ -353,7 +366,7 @@ static const char fragment_shader[]=
  " float opacity=min(1.0-exp(-vDepth*density*exp(-falloff*height)),cap);\n"
  " shaded=mix(shaded,max(atmosphereColor,vec3(0.0)),opacity);}\n"
  " hdrColor=vec4(shaded*vTint,1.0);\n"
- " materialId=uint(vProperties.z+0.5); worldNormal=vec4(n,1.0);\n"
+ " materialId=uint(sourceMaterial+0.5); worldNormal=vec4(n,1.0);\n"
  " vec2 prevD=vPreviousPosition.xz-previousCameraXZ; float prevF=dot(prevD,previousCameraForward);\n"
  " float prevR=dot(prevD,vec2(-previousCameraForward.y,previousCameraForward.x));\n"
  " vec2 prevPixel=vec2(0.5+prevR/(2.0*max(prevF,0.001)*tanHalf),\n"
@@ -605,6 +618,7 @@ void dm1_modern_gl_destroy(Dm1ModernGl *backend){
   if(state->spriteArray)state->gl.DeleteTextures(1,&state->spriteArray);
   if(state->meshDetail)state->gl.DeleteTextures(1,&state->meshDetail);
   if(state->panelPreview)state->gl.DeleteTextures(1,&state->panelPreview);
+ if(state->sourceSurface)state->gl.DeleteTextures(1,&state->sourceSurface);
  }
  if(state->fbo)state->gl.DeleteFramebuffers(1,&state->fbo);
  if(state->presentFbo)state->gl.DeleteFramebuffers(1,&state->presentFbo);
@@ -686,10 +700,11 @@ int dm1_modern_gl_create(Dm1ModernGl *backend,int width,int height){
  s->gl.GenTextures(1,&s->brdfLut);
  s->gl.GenTextures(1,&s->pointShadow);
  s->gl.GenTextures(1,&s->panelPreview);
+ s->gl.GenTextures(1,&s->sourceSurface);
  if(!s->vao||!s->vbo||!s->hdr||!s->presentTexture||!s->material||!s->normal||!s->velocity||!s->depth||
     !s->albedoArray||!s->normalArray||!s->roughnessArray||!s->spriteArray||!s->meshDetail||
     !s->environment||!s->diffuseEnvironment||!s->brdfLut||!s->pointShadow||
-    !s->panelPreview)goto fail;
+    !s->panelPreview||!s->sourceSurface)goto fail;
  s->gl.GenFramebuffers(1,&s->fbo);
  s->gl.BindFramebuffer(GL_FRAMEBUFFER,s->fbo);
  s->gl.FramebufferTexture2D(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,GL_TEXTURE_2D,s->hdr,0);
@@ -1273,6 +1288,13 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
  if(!backend||!backend->state||!scene||!camera||
     camera->fieldOfViewRadians<=0.1f||camera->fieldOfViewRadians>=3.0f||
     !SDL_GL_GetCurrentContext())return 0;
+ if(scene->sourceSurfaceOwner&&
+    (scene->sourceSurfaceOwnerStride<224u||!readback||
+     readback->width!=448||readback->height!=272))return 0;
+ if(scene->sourceSurfaceOwner)for(int row=0;row<136;row++)
+  for(int col=0;col<224;col++)
+   if(scene->sourceSurfaceOwner[(size_t)row*
+       scene->sourceSurfaceOwnerStride+col]>3u)return 0;
  state=(GlState *)backend->state;g=&state->gl;
  if(SDL_GL_GetCurrentContext()!=state->ownerContext)return 0;
  state->rendered=0;state->temporalResolved=0;state->contactApplied=0;
@@ -1321,6 +1343,18 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
  if(!list.data)return 0;
  if(!build_vertices(scene,camera,&list))goto finish;
  if(scene->primitiveCount>0)upload_sprites(state,scene);
+ if(scene->sourceSurfaceOwner){
+  uint8_t packed[224u*136u];
+  for(int row=0;row<136;row++)
+   memcpy(packed+(size_t)row*224u,
+          scene->sourceSurfaceOwner+(size_t)row*scene->sourceSurfaceOwnerStride,224u);
+  g->ActiveTexture(GL_TEXTURE0+10);
+  g->BindTexture(GL_TEXTURE_2D,state->sourceSurface);
+  g->PixelStorei(GL_UNPACK_ALIGNMENT,1);
+  g->TexImage2D(GL_TEXTURE_2D,0,GL_R8,224,136,0,GL_RED,GL_UNSIGNED_BYTE,packed);
+  g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_NEAREST);
+  g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_NEAREST);
+ }
  if(scene->pointLightRadius>0.0f&&scene->pointLightIntensity>0.0f)
   upload_point_shadow(state,scene);
  clearColor[0]=scene->environmentColor[0];clearColor[1]=scene->environmentColor[1];
@@ -1368,6 +1402,11 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
  uniform_integer(g,state->program,"spriteMaps",6);
  uniform_integer(g,state->program,"panelPreviewMap",9);
  uniform_integer(g,state->program,"panelPreviewReady",state->panelPreviewReady);
+ uniform_integer(g,state->program,"sourceSurfaceMap",10);
+ uniform_integer(g,state->program,"sourceSurfaceActive",scene->sourceSurfaceOwner!=NULL);
+ uniform3(g,state->program,"sourceWallColor",scene->materials[0].baseColor);
+ uniform3(g,state->program,"sourceFloorColor",scene->materials[1].baseColor);
+ uniform3(g,state->program,"sourceCeilingColor",scene->materials[7].baseColor);
  uniform_integer(g,state->program,"meshDetailMap",7);
  uniform1(g,state->program,"meshDetailStrength",
           fmaxf(0.0f,fminf(1.0f,scene->creatureMeshDetailStrength)));
@@ -1382,6 +1421,7 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
  g->ActiveTexture(GL_TEXTURE7);g->BindTexture(GL_TEXTURE_2D,state->meshDetail);
  g->ActiveTexture(GL_TEXTURE8);g->BindTexture(GL_TEXTURE_2D,state->diffuseEnvironment);
  g->ActiveTexture(GL_TEXTURE9);g->BindTexture(GL_TEXTURE_2D,state->panelPreview);
+ g->ActiveTexture(GL_TEXTURE0+10);g->BindTexture(GL_TEXTURE_2D,state->sourceSurface);
  g->BindVertexArray(state->vao);g->BindBuffer(GL_ARRAY_BUFFER,state->vbo);
  g->BufferData(GL_ARRAY_BUFFER,(ptrdiff_t)list.count*sizeof(GlVertex),list.data,GL_STREAM_DRAW);
  g->EnableVertexAttribArray(0);g->VertexAttribPointer(0,3,GL_FLOAT,GL_FALSE,sizeof(GlVertex),(void *)0);
