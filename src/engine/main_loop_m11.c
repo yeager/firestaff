@@ -2245,6 +2245,8 @@ static int m11_dm1_modern_preview_bundle_load(
     return 1;
 }
 
+static uint16_t s_dm1_modern_test_material_ids[448u * 272u];
+
 static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                                         const unsigned char* indexed) {
     enum { S = 2, W = 224 * S, H = 136 * S, X = 0, Y = 33 * S,
@@ -2257,11 +2259,11 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     static Dm1ModernTemporalHistory history = {
         W, H, historyHdr, historyDepth, historyNormals, 0, historyMaterials
     };
-    static uint16_t ids[W * H];
     static uint8_t viewport[W * H * 4];
     static uint8_t sourceStaticOwnership[224 * 136];
     static uint8_t sourceItemRgba[27 * 10 * 4];
     static uint8_t sourceMummyRgba[64 * 82 * 4];
+    static uint8_t sourceProjectileRgba[54 * 13 * 4];
     static uint8_t composed[OUT_W * OUT_H * 4];
     static Dm1ModernCamera previous;
     static int previousMap = -1;
@@ -2282,7 +2284,8 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     static uint64_t materialsRevision = 1;
     Dm1ModernScene scene;
     Dm1ModernCamera camera;
-    Dm1ModernFrame frame = { W, H, hdr, depth, normals, velocity, ids };
+    Dm1ModernFrame frame = { W, H, hdr, depth, normals, velocity,
+        s_dm1_modern_test_material_ids };
     Dm1ModernPostFx fx = { 0.12f, 1.0f, 0.20f, 0.15f, 0 };
     const Dm1ModernExposureSettings exposureSettings = {
         0.18f, 0.50f, 2.0f, 1.5f
@@ -2300,6 +2303,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     int sourceOwnershipBound = 0;
     int sourceSurfaceBound = 0;
     int liveT447Trial = 0;
+    int liveT448ProjectileTrial = 0;
     int sourceMummyBound = 0;
     int liveD1Panel = 0;
     int liveD1Requested = 0;
@@ -2340,12 +2344,40 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
         map->width > DM1_MODERN_GRID_SIZE || map->height > DM1_MODERN_GRID_SIZE) return 0;
     if (view->world.party.mapX < 0 || view->world.party.mapX >= map->width ||
         view->world.party.mapY < 0 || view->world.party.mapY >= map->height) return 0;
+    if (sourceOwnershipEnabled && strcmp(sourceOwnershipEnabled, "1") == 0 &&
+        getenv("FIRESTAFF_DM1_MODERN_T448_PROJECTILE") &&
+        strcmp(getenv("FIRESTAFF_DM1_MODERN_T448_PROJECTILE"), "1") == 0 &&
+        mapIndex == 1 && view->world.party.mapX == 6 &&
+        view->world.party.mapY == 0 &&
+        (view->world.party.direction & 3) == 2 &&
+        view->world.gameTick == 448u && view->world.projectiles.entries[0].reserved3 &&
+        (uint16_t)view->world.projectiles.entries[0].reserved1 == 0x9827u) {
+        M11_Dm1ProjectileHostPresentationReceipt sourceProjectile = {0};
+        unsigned int sw = 0, sh = 0;
+        uint32_t checksum = 2166136261u;
+        M11_GameView_GetDm1ProjectileHostPresentationReceipt(&sourceProjectile);
+        if (sourceProjectile.valid && sourceProjectile.projectileLane &&
+            sourceProjectile.sourceMapIndex == 1 &&
+            sourceProjectile.sourceMapX == 6 && sourceProjectile.sourceMapY == 0 &&
+            sourceProjectile.sourceProjectileSlot == 0 &&
+            sourceProjectile.objectMaterial == 1 && sourceProjectile.graphicsId == 523 &&
+            sourceProjectile.destinationX == 39 && sourceProjectile.destinationY == 68 &&
+            sourceProjectile.destinationW == 54 && sourceProjectile.destinationH == 13 &&
+            sourceProjectile.transparentColor == 10 && !sourceProjectile.flipFlags &&
+            M11_GameView_CopyDm1ProjectileProjectedRgba((M11_GameViewState *)view,
+                sourceProjectileRgba, sizeof(sourceProjectileRgba), &sw, &sh) &&
+            sw == 54u && sh == 13u) {
+            for (size_t i = 0; i < sizeof(sourceProjectileRgba); ++i)
+                checksum = (checksum ^ sourceProjectileRgba[i]) * 16777619u;
+            liveT448ProjectileTrial = checksum == 0x8801222eu;
+        }
+    }
     liveT447Trial = sourceOwnershipEnabled &&
         strcmp(sourceOwnershipEnabled, "1") == 0 &&
         mapIndex == 1 && view->world.party.mapX == 6 &&
         view->world.party.mapY == 0 &&
         (view->world.party.direction & 3) == 2 &&
-        view->world.gameTick == 447u &&
+        (view->world.gameTick == 447u || liveT448ProjectileTrial) &&
         M11_GameView_CopyDm1ModernStaticOwnership(
             view, sourceStaticOwnership, sizeof(sourceStaticOwnership));
     liveD1Requested = mapIndex == 0 && map->width > 6 && map->height > 9 &&
@@ -2787,6 +2819,21 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     }
     direction = view->world.party.direction & 3;
     if (liveT447Trial && !sourceMummyBound) return 0;
+    if (liveT448ProjectileTrial) {
+        Dm1ModernPrimitive projectile;
+        Dm1ModernTexture texture = { sourceProjectileRgba, 54, 13, 54 * 4 };
+        Dm1ModernCamera sourceCamera = {0};
+        sourceCamera.x = 6.5f;
+        sourceCamera.z = 0.5f;
+        sourceCamera.yawRadians = 1.570796327f;
+        sourceCamera.fieldOfViewRadians = 1.10f;
+        if (!dm1_modern_source_creature_from_pc34_rect(&sourceCamera, 0.25f,
+                39, 68, 54, 13, 0, &texture, &projectile)) return 0;
+        projectile.kind = DM1_MODERN_PROJECTILE;
+        projectile.materialId = 15;
+        for (int c = 0; c < 3; ++c) scene.materials[15].baseColor[c] = 1.0f;
+        if (!dm1_modern_scene_add_primitive(&scene, &projectile)) return 0;
+    }
     camera.x = view->world.party.mapX + 0.5f;
     camera.z = view->world.party.mapY + 0.5f;
     camera.yawRadians = (direction - 1) * 1.570796327f;
@@ -2939,6 +2986,14 @@ int M11_MainLoop_TestPresentDm1ModernScene(
     const M11_GameViewState *view, const unsigned char *indexed)
 {
     return m11_present_dm1_modern_scene(view, indexed);
+}
+
+int M11_MainLoop_TestCopyDm1ModernMaterialIds(uint16_t *ids, size_t capacity)
+{
+    if (!ids || capacity < 448u * 272u) return 0;
+    memcpy(ids, s_dm1_modern_test_material_ids,
+           sizeof(s_dm1_modern_test_material_ids));
+    return 1;
 }
 
 static int m11_present_game_frame(const M11_GameViewState* gameView,

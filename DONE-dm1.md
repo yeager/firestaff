@@ -10898,3 +10898,15 @@ static owner page. The authenticated T447 and T448 owner pages are byte
 identical across all 30,464 viewport pixels, while the T448 projectile
 receipt retains G523 and the pinned RGBA hash above. Default rendering and
 gameplay are unchanged. Live Modern projectile admission remains open.
+
+## Opt-in T448 live Modern projectile (2026-12-23)
+
+The host now admits the exact public T448 throw only when source ownership,
+the T448 owner page, and the projectile trial flags are enabled and its
+map/pose, C14 slot, Thing `0x9827`, G523 rectangle, and projected RGBA hash
+all match. It adds the projectile from the source F0115 rectangle even
+though its C14 is in the party square. The authenticated CPU host mask is
+1,752/1,752 pixels with zero mismatches; the hidden GL scene has the same
+projectile, button, item, and Mummy object masks. Outside-view pixels and
+the tested tick/C14 owner are unchanged. The trial fails closed without
+its flag. Broader projectile states and full visual parity remain open.
