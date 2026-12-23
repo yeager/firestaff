@@ -811,6 +811,7 @@ typedef struct VertexList {
  GlVertex *data;
  int count;
  int capacity;
+ int panelOverlayStart,panelOverlayCount;
 } VertexList;
 
 static GlVertex vertex(const Dm1ModernScene *scene,unsigned id,
@@ -939,8 +940,18 @@ static int door_geometry(VertexList *list,const Dm1ModernScene *scene,
  DQ(0,1.0f,1.0f+rightWing,-0.5f,0.5f,1.0f,0.0f);
  DQ(0,0.13f,0.87f,0.34f,0.5f,1.0f,0.0f);
  DQ(0,0.13f,0.87f,-0.5f,-0.43f,1.0f,0.0f);
- if(panelMaterial)return door_preview_slices(list,scene,x,z,axis,sign,
-                                              panelMaterial);
+ if(panelMaterial){
+  int start=list->count;
+  if(!door_preview_slices(list,scene,x,z,axis,sign,panelMaterial))return 0;
+  /* F0118/F0111 blits D3C panel pixels after its indexed door frame.
+   * Re-submit only the authenticated fixture slice after the geometric
+   * ceiling, writing its depth and material. Live host never binds it. */
+  if(scene->sourceDoor[z][x].panelPreviewDepthIndex==2){
+   list->panelOverlayStart=start;
+   list->panelOverlayCount=list->count-start;
+  }
+  return 1;
+ }
  DQ(2,0.13f,0.87f,-0.43f,0.34f,0.12f,0.0f);
  DQ(2,0.488f,0.512f,-0.43f,0.34f,0.035f,0.006f);
  DQ(2,0.13f,0.142f,-0.43f,0.34f,0.07f,0.006f);
@@ -1306,6 +1317,11 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
  g->EnableVertexAttribArray(6);g->VertexAttribPointer(6,3,GL_FLOAT,GL_FALSE,sizeof(GlVertex),(void *)(16*sizeof(float)));
  g->EnableVertexAttribArray(7);g->VertexAttribPointer(7,3,GL_FLOAT,GL_FALSE,sizeof(GlVertex),(void *)(19*sizeof(float)));
  g->DrawArrays(GL_TRIANGLES,0,list.count);
+ if(list.panelOverlayCount>0){
+  g->DepthFunc(GL_ALWAYS);
+  g->DrawArrays(GL_TRIANGLES,list.panelOverlayStart,list.panelOverlayCount);
+  g->DepthFunc(GL_LESS);
+ }
  result=!readback||readback_frame(state,readback);
  if(result&&readback)result=dm1_modern_contact_shadows(scene,camera,readback);
  if(result)state->rendered=1;

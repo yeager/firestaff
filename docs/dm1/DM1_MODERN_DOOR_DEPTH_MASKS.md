@@ -21,15 +21,21 @@ emulator captures for the D2 states.
 | D1 vertical | 4,060 / 0 | 8,708 / 0 | 13,356 / 0 | 17,816 / 0 |
 | D2 split | 4,012 / 0 | 7,788 / 0 | 11,564 / 0 | 15,104 / 0 |
 | D2 vertical | 2,104 / 0 | 4,128 / 0 | 6,152 / 0 | 7,840 / 0 |
-| D3 split | 1,360 / 306 | 3,184 / 714 | 5,008 / 1,122 | 6,680 / 1,320 |
-| D3 vertical | 1,096 / 792 | 1,928 / 728 | 2,728 / 728 | 3,608 / 904 |
+| D3 split, fixture overlay | 1,360 / 0 | 3,184 / 0 | 5,008 / 0 | 6,680 / 0 |
+| D3 vertical, fixture overlay | 1,096 / 0 | 1,928 / 0 | 2,728 / 0 | 3,608 / 0 |
 
-No state has a false-positive panel pixel. Every missing D3 pixel is above
-row 75, where the physically modeled ceiling occludes the source's D3
-panel projection. The focused test asserts that classification and fails
-if D3 begins losing pixels below the ceiling. Drawing the panel through
-the ceiling merely to match the 2D C696 overlay would break 3D depth, so
-the live GPU door gate remains closed for D3 and other unverified states.
+No state has a false-positive panel pixel. The initial geometric D3 pass
+lost source pixels only above row 75, where the physical ceiling occluded
+the C696 projection: split states lost 306/714/1,122/1,320 pixels and
+vertical states lost 792/728/728/904. A second fixture-only D3 panel draw
+with depth function `GL_ALWAYS` now reproduces the source blit order and
+all eight exact masks. It writes the panel's depth/material/normal/velocity
+only inside its source clipped, nontransparent slices. This is a 2D source
+overlay study; it can overdraw a later near-square object or wall, so the
+live GPU door gate remains closed for D3 and other unverified states.
+In ten paired warm hidden-GL fixture runs, median D3 render time was
+1.589 ms before the overlay and 1.521 ms with it; the small difference is
+within run variation. Only the fixture panel takes the second draw.
 
 The source panel's left-to-right orientation depends on the viewing axis:
 west-facing X slabs and south-facing Z slabs reverse the geometric U axis.

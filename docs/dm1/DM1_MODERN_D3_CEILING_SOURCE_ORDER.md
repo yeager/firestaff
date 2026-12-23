@@ -10,13 +10,14 @@ test. Later view-square drawing could still cover pixels in a particular
 scene, so source order alone does not authenticate a final D3 screenshot.
 
 The optional Modern GL fixture projects D3 source pixels above 448×272
-row 75, but its physical ceiling at world height 0.5 occludes them. Its
-per-pixel source test finds no false-positive panel pixels; all eight D3
-vertical/split states lose pixels only above that row. This establishes a
-source blit versus geometric ceiling difference. Projecting panel art
-through the ceiling would compromise depth; the live GPU door gate remains
-closed pending an original same-pose D3 partial frame and surrounding-wall
-visibility check.
+row 75, but its physical ceiling at world height 0.5 occluded them in its
+first pass. All eight D3 vertical/split states lost pixels only above that
+row. A fixture-only second panel draw with `GL_ALWAYS` now reproduces the
+C696 source masks exactly and writes the panel's own depth. It affects
+only source clipped opaque panel pixels. Later near-square source drawing
+can cover that panel in a real view, while this sparse fixture has no such
+square. The live GPU door gate remains closed pending an original
+same-pose D3 partial frame and surrounding-wall visibility check.
 
 A local DOSBox-X 2026.08.02 public-input retry used the existing Hall
 route and original PC34 data. After the authenticated D1 partial setup, a

@@ -231,21 +231,20 @@ static int check_pc34_panel_masks(Dm1ModernScene *scene,
                         }
                 }
                 int falsePositive = 0, falseNegative = 0;
-                int missingBelowCeiling = 0;
                 for (size_t pixel = 0; pixel < (size_t)W * H; ++pixel) {
                     int source = expected[pixel] != 0;
                     int actual = frame->materialId[pixel] == 15u;
                     falsePositive += actual && !source;
                     falseNegative += source && !actual;
-                    missingBelowCeiling += source && !actual && pixel / W >= 75u;
+                    if (depth == 2 && source && pixel / W < 75u &&
+                        (frame->depth[pixel] < 2.8f ||
+                         frame->depth[pixel] > 3.2f)) goto done;
                     matched += source;
                 }
                 printf("D%d %s state=%d source mask %d pixels fp=%d fn=%d\n",
                        depth + 1, vertical ? "vertical" : "split",
                        state, matched, falsePositive, falseNegative);
-                if (depth < 2 && (falsePositive || falseNegative)) goto done;
-                if (depth == 2 && (falsePositive || !falseNegative ||
-                                   missingBelowCeiling)) goto done;
+                if (falsePositive || falseNegative) goto done;
             }
         }
     }
