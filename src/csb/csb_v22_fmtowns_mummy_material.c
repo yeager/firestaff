@@ -443,6 +443,23 @@ int csb_v22_fmtowns_wizard_eye_aspect_build(
                                out_width, out_height);
 }
 
+int csb_v22_fmtowns_pain_rat_aspect_build(
+    const uint8_t *graphics, size_t graphics_size,
+    const uint8_t palette_rgb6[256][3],
+    CSB_V22_F31_PainRatAspect aspect,
+    uint8_t *output_rgba, size_t output_size,
+    int *out_width, int *out_height)
+{
+    /* ReDMCSB DUNVIEW.C G0219:1631 selects M618+12 front/side/back/
+     * attack; packed 0x14 uses palette index 4 as transparent. */
+    if (aspect < CSB_V22_F31_PAIN_RAT_FRONT ||
+        aspect > CSB_V22_F31_PAIN_RAT_ATTACK) return 0;
+    return build_source_aspect(graphics, graphics_size,
+                               palette_rgb6, 584u + 12u + (unsigned)aspect,
+                               4u, output_rgba, output_size,
+                               out_width, out_height);
+}
+
 int csb_v22_fmtowns_scroll_build(
     const uint8_t *graphics, size_t graphics_size,
     const uint8_t palette_rgb6[256][3],

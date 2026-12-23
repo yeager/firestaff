@@ -8842,3 +8842,20 @@ attack/mirror after the lift; restoring type 7 restores the frame byte
 for byte. The English GPU capture was visually inspected and shows the
 creature above the floor. This verifies the isolated viewport path,
 not exact flying height, a live encounter or matched emulator parity.
+
+## V2.2 original F31 Pain Rat in the isolated 3D viewport
+
+ReDMCSB `DUNVIEW.C` G0219:1631 maps creature type 4 to native
+front/side/back/attack items 596-599. Packed color `0x14` uses
+palette index 4 as transparent; `DUNGEON.C` G0243:683 gives
+GraphicInfo `0xA3B8`. English and Japanese F31 media decode the
+images as 62x64, 109x64, 64x64 and 64x64 pixels. Their bounded
+meshes use 566, 812, 736 and 766 quads.
+
+English and Japanese original-media material, source-aspect, mesh and
+complete GPU probes pass. A constructed type-4 group on an original
+Rockpile pose changes 48,437/48,281/48,411/48,389 RGB pixels for
+front/side/back/attack; restoring type 7 restores the frame byte for
+byte. The English GPU capture was visually inspected. This verifies
+isolated rendering, not live encounter behavior, exact wall occlusion
+or matched emulator parity.

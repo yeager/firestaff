@@ -3943,3 +3943,10 @@ images with source coordinate set 2. Verify a live encounter after M11
 integration and compare a matching original emulator frame to
 calibrate flying height. The GPU probe constructs type 3 on a
 Rockpile pose.
+
+## V2.2 live Pain Rat verification
+
+The isolated 3D viewport draws original F31 Pain Rat front/side/
+back/attack images. Verify a live encounter after M11 integration and
+compare a matching original emulator frame; the constructed Rockpile
+pose places its wide silhouette near a left wall.

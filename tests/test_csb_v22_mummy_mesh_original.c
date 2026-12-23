@@ -30,7 +30,7 @@ static uint8_t *read_bounded(const char *path, size_t *size)
 }
 
 static int check_edition(const char *graphics_path, const char *executable_path,
-                         int counts[74])
+                         int counts[78])
 {
     uint8_t *graphics = NULL, *executable = NULL;
     uint8_t palette[256][3];
@@ -46,7 +46,7 @@ static int check_edition(const char *graphics_path, const char *executable_path,
     if (!graphics || !executable || !mesh || !packet ||
         !csb_v22_fmtowns_base_palette_rgb6(
             executable, executable_size, 0, palette)) goto cleanup;
-    for (aspect = 0; aspect < 74; ++aspect) {
+    for (aspect = 0; aspect < 78; ++aspect) {
         if (!(aspect < 4 ? csb_v22_fmtowns_mummy_aspect_build(
                 graphics, graphics_size, palette,
                 (CSB_V22_F31_MummyAspect)aspect, rgba, sizeof(rgba),
@@ -135,9 +135,13 @@ static int check_edition(const char *graphics_path, const char *executable_path,
                 graphics, graphics_size, palette,
                 (CSB_V22_F31_GigglerAspect)(aspect - 69), rgba,
                 sizeof(rgba), &width, &height)
-              : csb_v22_fmtowns_wizard_eye_aspect_build(
+              : aspect < 74 ? csb_v22_fmtowns_wizard_eye_aspect_build(
                 graphics, graphics_size, palette,
                 (CSB_V22_F31_WizardEyeAspect)(aspect - 72), rgba,
+                sizeof(rgba), &width, &height)
+              : csb_v22_fmtowns_pain_rat_aspect_build(
+                graphics, graphics_size, palette,
+                (CSB_V22_F31_PainRatAspect)(aspect - 74), rgba,
                 sizeof(rgba), &width, &height)) ||
             !csb_v22_mummy_mesh_build(
                 rgba, (size_t)width * height * 4u, width, height, mesh) ||
@@ -182,7 +186,7 @@ cleanup:
 
 int main(int argc, char **argv)
 {
-    int english[74], japanese[74];
+    int english[78], japanese[78];
     if (argc != 5 || !check_edition(argv[1], argv[2], english) ||
         !check_edition(argv[3], argv[4], japanese) ||
         english[8] != 220 || english[9] != 752 ||
@@ -238,5 +242,8 @@ int main(int argc, char **argv)
            japanese[69], japanese[70], japanese[71]);
     printf("CSB V2.2 Wizard Eye mesh quads: EN=%d/%d JP=%d/%d\n",
            english[72], english[73], japanese[72], japanese[73]);
+    printf("CSB V2.2 Pain Rat mesh quads: EN=%d/%d/%d/%d JP=%d/%d/%d/%d\n",
+           english[74], english[75], english[76], english[77],
+           japanese[74], japanese[75], japanese[76], japanese[77]);
     return 0;
 }

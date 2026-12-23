@@ -15,7 +15,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define CSB_V22_VIEWPORT_CREATURE_ASPECTS 232
+#define CSB_V22_VIEWPORT_CREATURE_ASPECTS 240
 
 typedef struct CSB_V22_ViewportCreatureAspect {
     uint8_t rgba[CSB_V22_F31_MUMMY_MAX_RGBA_BYTES];
@@ -284,7 +284,7 @@ static int prepare_scene_actors(
              group->creature_type != 23 && group->creature_type != 24 &&
              group->creature_type != 26 && group->creature_type != 0 &&
              group->creature_type != 1 && group->creature_type != 2 &&
-             group->creature_type != 3) ||
+             group->creature_type != 3 && group->creature_type != 4) ||
             !group->active_group_resolved) return -1;
         for (member = 0; member < group->creature_count; ++member) {
             CSB_V22_F31_MummyAspect aspect;
@@ -310,6 +310,7 @@ static int prepare_scene_actors(
             CSB_V22_F31_SwampSlimeAspect slime_aspect;
             CSB_V22_F31_GigglerAspect giggler_aspect;
             CSB_V22_F31_WizardEyeAspect eye_aspect;
+            CSB_V22_F31_PainRatAspect rat_aspect;
             int mirror = 0, slot, width, height, x, y, visible;
             float actor_x, actor_z;
             CSB_V22_ViewportCreatureAspect *cached;
@@ -423,10 +424,15 @@ static int prepare_scene_actors(
                         group, runtime->party_dir, member,
                         &giggler_aspect, &mirror)) return -1;
                 slot = 222 + (int)giggler_aspect * 2 + !!mirror;
-            } else {
+            } else if (group->creature_type == 3) {
                 if (!csb_v22_wizard_eye_aspect_for_group_pc34(
                         group, member, &eye_aspect, &mirror)) return -1;
                 slot = 228 + (int)eye_aspect * 2 + !!mirror;
+            } else {
+                if (!csb_v22_pain_rat_aspect_for_group_pc34(
+                        group, runtime->party_dir, member,
+                        &rat_aspect, &mirror)) return -1;
+                slot = 232 + (int)rat_aspect * 2 + !!mirror;
             }
             cached = &state->creature_aspects[slot];
             rgba = cached->rgba;
@@ -539,9 +545,14 @@ static int prepare_scene_actors(
                           graphics, graphics_size, palette,
                           giggler_aspect, rgba, sizeof(cached->rgba),
                           &width, &height)
-                    : csb_v22_fmtowns_wizard_eye_aspect_build(
+                    : group->creature_type == 3
+                    ? csb_v22_fmtowns_wizard_eye_aspect_build(
                           graphics, graphics_size, palette,
                           eye_aspect, rgba, sizeof(cached->rgba),
+                          &width, &height)
+                    : csb_v22_fmtowns_pain_rat_aspect_build(
+                          graphics, graphics_size, palette,
+                          rat_aspect, rgba, sizeof(cached->rgba),
                           &width, &height)))
                     return -1;
                 if (mirror)
@@ -583,7 +594,8 @@ static int prepare_scene_actors(
                     group->creature_type == 0 ||
                     group->creature_type == 1 ||
                     group->creature_type == 2 ||
-                    group->creature_type == 3) {
+                    group->creature_type == 3 ||
+                    group->creature_type == 4) {
                     int quad, vertex;
                     /* Preserve the decoded source image height relative
                      * to the nominal 82-pixel Mummy base aspect. */

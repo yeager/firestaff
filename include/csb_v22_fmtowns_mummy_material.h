@@ -100,6 +100,21 @@ typedef enum CSB_V22_F31_WizardEyeAspect {
     CSB_V22_F31_WIZARD_EYE_ATTACK = 1
 } CSB_V22_F31_WizardEyeAspect;
 
+typedef enum CSB_V22_F31_PainRatAspect {
+    CSB_V22_F31_PAIN_RAT_FRONT = 0,
+    CSB_V22_F31_PAIN_RAT_SIDE = 1,
+    CSB_V22_F31_PAIN_RAT_BACK = 2,
+    CSB_V22_F31_PAIN_RAT_ATTACK = 3
+} CSB_V22_F31_PainRatAspect;
+
+/* ReDMCSB DUNVIEW.C G0219:1631 maps Pain Rat to M618+12. */
+int csb_v22_fmtowns_pain_rat_aspect_build(
+    const uint8_t *graphics, size_t graphics_size,
+    const uint8_t palette_rgb6[256][3],
+    CSB_V22_F31_PainRatAspect aspect,
+    uint8_t *output_rgba, size_t output_size,
+    int *out_width, int *out_height);
+
 /* ReDMCSB DUNVIEW.C G0219:1630 maps Wizard Eye to M618+10. */
 int csb_v22_fmtowns_wizard_eye_aspect_build(
     const uint8_t *graphics, size_t graphics_size,

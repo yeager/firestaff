@@ -410,7 +410,7 @@ int csb_v22_scene_creature_in_f0115_order_pc34(
          group->creature_type != 23 && group->creature_type != 24 &&
          group->creature_type != 26 && group->creature_type != 0 &&
          group->creature_type != 1 && group->creature_type != 2 &&
-         group->creature_type != 3) ||
+         group->creature_type != 3 && group->creature_type != 4) ||
         !group->active_group_resolved || group->creature_count < 1 ||
         group->creature_count > 4 || creature_index < 0 ||
         creature_index >= group->creature_count || party_direction < 0 ||

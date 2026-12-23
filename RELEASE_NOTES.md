@@ -1,7 +1,7 @@
 # Unreleased development notes
 
 - Extend the isolated CSB FM Towns V2.2 3D viewport with source-backed
-  floor objects and Giant Scorpion, Swamp Slime, Giggler, Wizard Eye,
+  floor objects and Giant Scorpion, Swamp Slime, Giggler, Wizard Eye, Pain Rat,
   Screamer, Ghost,
   Skeleton, Stone Golem, Black Flame,
   Couatl, Vexirk, Magenta Worm, Trolin, Giant Wasp, Animated Armour,

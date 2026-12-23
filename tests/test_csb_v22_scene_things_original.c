@@ -448,6 +448,7 @@ static int check_edition(const char *path)
             CSB_V22_F31_SwampSlimeAspect slime_aspect;
             CSB_V22_F31_GigglerAspect giggler_aspect;
             CSB_V22_F31_WizardEyeAspect eye_aspect;
+            CSB_V22_F31_PainRatAspect rat_aspect;
             int mirrored;
             if (rock.handle != 0x100au) continue;
             if (rock.type != 4 || rock.creature_type != 7 ||
@@ -853,6 +854,25 @@ static int check_edition(const char *path)
                     &rock, 0, &eye_aspect, &mirrored) ||
                 eye_aspect != CSB_V22_F31_WIZARD_EYE_FRONT || !mirrored)
                 goto cleanup;
+            rock.creature_type = 4;
+            rock.active_aspects[0] = 0;
+            rock.active_directions = 3u;
+            if (!csb_v22_pain_rat_aspect_for_group_pc34(
+                    &rock, 1, 0, &rat_aspect, &mirrored) ||
+                rat_aspect != CSB_V22_F31_PAIN_RAT_FRONT) goto cleanup;
+            rock.active_directions = 0u;
+            if (!csb_v22_pain_rat_aspect_for_group_pc34(
+                    &rock, 1, 0, &rat_aspect, &mirrored) ||
+                rat_aspect != CSB_V22_F31_PAIN_RAT_SIDE) goto cleanup;
+            rock.active_directions = 1u;
+            if (!csb_v22_pain_rat_aspect_for_group_pc34(
+                    &rock, 1, 0, &rat_aspect, &mirrored) ||
+                rat_aspect != CSB_V22_F31_PAIN_RAT_BACK) goto cleanup;
+            rock.active_aspects[0] = 0x80u;
+            rock.active_directions = 3u;
+            if (!csb_v22_pain_rat_aspect_for_group_pc34(
+                    &rock, 1, 0, &rat_aspect, &mirrored) ||
+                rat_aspect != CSB_V22_F31_PAIN_RAT_ATTACK) goto cleanup;
             found = 1;
         }
         if (!found) goto cleanup;
