@@ -298,6 +298,37 @@ int main(int argc, char **argv)
         memcmp(flat_face, textured_face, sizeof(flat_face)) == 0 ||
         textured_face[1] <= textured_face[0])
         goto done;
+    /* A live accepted V1 plane is already under the alpha-composited scene.
+     * Until it has a source-backed 3D projection, its flat slab must not
+     * cover those pixels. Standalone mesh drawing retains its floor. */
+    live_scene.mesh.instances[0].kind = DM2_V2_SCENE_MESH_FLOOR;
+    live_scene.mesh.instances[0].face_mask = DM2_V2_SCENE_FACE_POS_Y;
+    live_scene.mesh.instances[0].center[1] = -0.525f;
+    live_scene.mesh.instances[0].size[0] = 1.0f;
+    live_scene.mesh.instances[0].size[1] = 0.05f;
+    live_scene.mesh.instances[0].size[2] = 1.0f;
+    memset(frame.view_projection, 0, sizeof(frame.view_projection));
+    frame.view_projection[0] = 136.0f / 224.0f;
+    frame.view_projection[5] = 1.0f;
+    frame.view_projection[10] = 6.0f / 5.9f;
+    frame.view_projection[11] = 1.0f;
+    frame.view_projection[14] = (6.0f / 5.9f) * 0.5f - 0.6f / 5.9f;
+    frame.view_projection[15] = 0.5f;
+    if (!dm2_v2_gpu_frame_owner_draw(&owner, &frame, &live_scene.mesh) ||
+        M11_Render_SetNextViewportTexture(wrapped, 0, 40, 224, 136) !=
+            M11_RENDER_OK ||
+        M11_Render_PresentIndexed(framebuffer, 320, 200) != M11_RENDER_OK ||
+        pixel_is(renderer, 112, 132, 255, 255, 255)) goto done;
+    wall.skproject_cell = 19u;
+    walls.mask = UINT32_C(1) << 19;
+    if (!dm2_v2_gpu_frame_owner_draw_with_walls(&owner, &frame,
+            &live_scene.mesh, &walls, &wall_cells,
+            wall_vertex, wall_vertex_size,
+            wall_fragment, wall_fragment_size) ||
+        M11_Render_SetNextViewportTexture(wrapped, 0, 40, 224, 136) !=
+            M11_RENDER_OK ||
+        M11_Render_PresentIndexed(framebuffer, 320, 200) != M11_RENDER_OK ||
+        !pixel_is(renderer, 112, 132, 255, 255, 255)) goto done;
     puts("PASS: same-device GPU scene is presented once inside DM2 RECT_7");
     result = 0;
 done:

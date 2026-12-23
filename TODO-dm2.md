@@ -5960,3 +5960,7 @@ shadows, HDRI, and matched original-executable visual comparison remain open.
 Frames with multiple accepted source panels for one physical face currently
 fail closed in the optional GPU preview; compose those passes before claiming
 coverage beyond the measured DOS New Game pose.
+The live wall-material pass now leaves flat floor slabs transparent so the
+accepted V1 floor plane remains visible. Reconstruct the source floor as real
+3D geometry only after establishing its projection and unlit material; the
+GDAT IMG3 floor/ceiling records are viewport planes, not proven tile textures.

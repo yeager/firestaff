@@ -209,6 +209,11 @@ static int dm2_v2_gpu_scene_draw_internal(DM2_V2_GPUScene *scene,
     if (mesh) {
         for (unsigned i = 0u; i < mesh->count; ++i) {
             const DM2_V2_SceneMeshInstance *instance = &mesh->instances[i];
+            /* The live material pass is composited over an accepted V1
+             * viewport. Its floor plane is source-owned, while this mesh
+             * still has no authenticated floor projection or material. */
+            if (materials && instance->kind == DM2_V2_SCENE_MESH_FLOOR)
+                continue;
             /* The captured camera cell reaches the near plane and a solid
              * cube there projects an unbounded face over the source view.
              * Keep that source art until the camera cell has face geometry. */

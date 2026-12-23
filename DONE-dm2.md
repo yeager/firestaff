@@ -4193,3 +4193,8 @@ distinguishes a textured face from the flat material; the DOS live GPU launch,
 door depth test, and default-off local build pass. Because the source image is
 already perspective-projected and palette-lit, this is a provisional material
 mapping and does not establish physical UVs or visual parity.
+An offscreen GPU check with the live perspective projection shows the plain
+floor slab changes a viewport pixel in standalone mesh rendering, while the
+accepted wall-material composition now preserves that source viewport pixel.
+This limits the opt-in preview's flat floor obstruction; it does not supply
+a 3D floor texture or establish original-executable pixel parity.
