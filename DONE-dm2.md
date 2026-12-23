@@ -4026,5 +4026,8 @@ a fence. The offscreen depth test records upload, scene geometry and panel
 sampling in one submission and checks the resulting front, rear and keyed
 pixels. The existing load-time helper uses the same upload path and still
 passes synthetic and mounted DOS image readback. The mounted DOS live-frame
-GPU check and full New Game regression also pass locally. Active-frame
-integration still needs a source-identity texture cache and a frame owner.
+GPU check and full New Game regression also pass locally. A bounded eight-entry
+cache now reuses textures only for exactly matching expanded RGBA bytes and
+returns failure at capacity. The offscreen test exercises reuse, distinct
+palette pixels and the capacity boundary. Active-frame integration still
+needs a frame owner and a cache lifetime policy across map/palette changes.

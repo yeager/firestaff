@@ -15,7 +15,8 @@
   need source matching before playable composition.
 - Allow the opt-in DM2 V2 door texture upload to be recorded in the same GPU
   command buffer as scene rendering, removing its per-upload fence wait from
-  that path. A live texture cache and playable frame owner remain open.
+  that path. A bounded exact-pixel texture cache avoids repeated uploads;
+  playable frame ownership and cache eviction remain open.
 - Extend the DM2 V2 read-only dungeon window to three tiles ahead and select
   mounted distance-two and distance-three door image entries.
 - Extend the opt-in DM1 Modern viewport with source-owned doors, pits, stairs,

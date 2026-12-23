@@ -56,6 +56,7 @@ int main(void)
     DM2_V2_GPUDoorPanel panel = {0};
     DM2_V2_GPUSceneShaders shaders = {0};
     DM2_V2_GPUSceneFrame frame = {0};
+    DM2_V2_GPU_DoorTextureCache cache = {0};
     DM2_V2_SceneMesh mesh = {0};
     DM2_V2_SceneDoor door = {0};
     DM2_V2_SceneDoorPanelPose pose = {0};
@@ -88,6 +89,7 @@ int main(void)
         result = 77;
         goto done;
     }
+    dm2_v2_gpu_door_texture_cache_init(&cache, device);
     source.pixels = source_pixels;
     source.width = source.source_width = 2;
     source.height = source.source_height = 2;
@@ -165,9 +167,38 @@ int main(void)
         const uint8_t *mapped;
         int submitted = 0;
         door.forward = case_index == 1 ? 2 : 0;
-        if (case_index == 1 && commands)
-            material = dm2_v2_gpu_door_material_record_upload(
-                device, commands, snapshot);
+        if (case_index == 1 && commands) {
+            uint8_t variant_rgba[16];
+            DM2_V2_DoorMaterialSnapshot variant = *snapshot;
+            SDL_GPUTexture *again, *different;
+            material = dm2_v2_gpu_door_texture_cache_get_or_record(
+                &cache, commands, snapshot);
+            again = dm2_v2_gpu_door_texture_cache_get_or_record(
+                &cache, commands, snapshot);
+            memcpy(variant_rgba, snapshot->rgba, sizeof(variant_rgba));
+            variant_rgba[4] ^= 1u;
+            variant.rgba = variant_rgba;
+            different = dm2_v2_gpu_door_texture_cache_get_or_record(
+                &cache, commands, &variant);
+            if (!material || again != material || !different ||
+                different == material || cache.count != 2u)
+                goto case_fail;
+            for (unsigned variation = 2u;
+                 variation < DM2_V2_GPU_DOOR_TEXTURE_CACHE_CAPACITY;
+                 ++variation) {
+                variant_rgba[4] =
+                    (uint8_t)(snapshot->rgba[4] + variation);
+                if (!dm2_v2_gpu_door_texture_cache_get_or_record(
+                        &cache, commands, &variant)) goto case_fail;
+            }
+            variant_rgba[4] = (uint8_t)(snapshot->rgba[4] + 8u);
+            if (cache.count != DM2_V2_GPU_DOOR_TEXTURE_CACHE_CAPACITY ||
+                dm2_v2_gpu_door_texture_cache_get_or_record(
+                    &cache, commands, &variant) ||
+                dm2_v2_gpu_door_texture_cache_get_or_record(
+                    &cache, commands, snapshot) != material)
+                goto case_fail;
+        }
         if (!commands || !dm2_v2_scene_door_panel_pose(&door, &pose) ||
             !dm2_v2_gpu_scene_draw_mesh(&scene, commands,
                 color, &frame, &mesh)) goto case_fail;
@@ -229,7 +260,7 @@ done:
     if (color) SDL_ReleaseGPUTexture(device, color);
     dm2_v2_gpu_door_panel_destroy(&panel);
     dm2_v2_gpu_scene_destroy(&scene);
-    if (material) SDL_ReleaseGPUTexture(device, material);
+    dm2_v2_gpu_door_texture_cache_clear(&cache);
     dm2_v2_door_material_snapshot_free(snapshot);
     if (device) SDL_DestroyGPUDevice(device);
     free(scene_vert);

@@ -28,4 +28,30 @@ SDL_GPUTexture *dm2_v2_gpu_door_material_record_upload(
     SDL_GPUDevice *device, SDL_GPUCommandBuffer *commands,
     const DM2_V2_DoorMaterialSnapshot *snapshot);
 
+#define DM2_V2_GPU_DOOR_TEXTURE_CACHE_CAPACITY 8u
+
+typedef struct DM2_V2_GPU_DoorTextureCacheEntry {
+    SDL_GPUTexture *texture;
+    uint8_t *rgba;
+    size_t rgba_size;
+    uint16_t width, height;
+} DM2_V2_GPU_DoorTextureCacheEntry;
+
+typedef struct DM2_V2_GPU_DoorTextureCache {
+    SDL_GPUDevice *device;
+    DM2_V2_GPU_DoorTextureCacheEntry
+        entries[DM2_V2_GPU_DOOR_TEXTURE_CACHE_CAPACITY];
+    unsigned count;
+} DM2_V2_GPU_DoorTextureCache;
+
+void dm2_v2_gpu_door_texture_cache_init(DM2_V2_GPU_DoorTextureCache *cache,
+    SDL_GPUDevice *device);
+void dm2_v2_gpu_door_texture_cache_clear(DM2_V2_GPU_DoorTextureCache *cache);
+/* Cache exact expanded pixels, not a 32-bit source hash. The caller records
+ * and submits the command buffer. If the bounded cache is full, NULL allows
+ * the caller to retain the source viewport for that frame. */
+SDL_GPUTexture *dm2_v2_gpu_door_texture_cache_get_or_record(
+    DM2_V2_GPU_DoorTextureCache *cache, SDL_GPUCommandBuffer *commands,
+    const DM2_V2_DoorMaterialSnapshot *snapshot);
+
 #endif

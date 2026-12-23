@@ -104,8 +104,10 @@ It constructs the command from mounted entries rather than a live frame.
 The recorded upload API can place the texture copy before scene and panel
 draws in a caller-owned command buffer without a separate fence wait. Synthetic
 offscreen readback verifies that sequence in one submission. The load-time
-helper still waits for completion; a live renderer needs a bounded material
-cache and frame ownership before using this path in play.
+helper still waits for completion. An eight-entry cache reuses textures only
+for identical expanded pixels and reports full capacity to its caller. The
+live renderer still needs cache eviction and frame ownership before using
+this path in play.
 The optional offscreen GPU panel pass now samples that owned texture on a
 camera-facing quad. Local synthetic crop and mounted DOS 96x88 readback
 match each rendered RGB pixel within one sRGB value, including keyed pixels.

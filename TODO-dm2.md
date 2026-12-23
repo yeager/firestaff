@@ -5826,8 +5826,9 @@ GPU upload and sampled quad pixels. Join the tested path to the production
 M11 compositor, add source-owned caching and avoid a fence wait during active
 frames;
 the recorded upload API now avoids its own submission/fence wait and passes a
-same-command scene/panel readback. Build a bounded source-identity cache and
-submit it through the eventual live frame owner before using it every frame;
+same-command scene/panel readback. Its bounded eight-entry cache compares full
+expanded pixels. Define cache eviction/map-palette lifetime and submit it
+through the eventual live frame owner before using it every frame;
 match the source crop, placement and intermediate-state split/vertical motion
 to SKProject before using it in a playable viewport. The opt-in GPU scene and
 door passes now retain and test a shared depth attachment in a synthetic
