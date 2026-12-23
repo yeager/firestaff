@@ -25,10 +25,16 @@ The read-only bridge records the actual F0132 writes as they occur.
 
 ST12 Thing `0x6892` produces a 20×8 rectangle with 66 opaque indexed pixels
 and FNV-1a `06454f1f`; the original-media test locks that result. Its F0132
-presentation receipt gives destination `(72,120)`. After the complete host
-frame, zero of those 66 opaque pixels match the indexed framebuffer at that
-rectangle. This demonstrates that the F0132 material receipt alone does not
-prove final visibility; later source composition or coordinate transport
-replaces its apparent destination. A per-pixel final writer or exact copy
-chain is still needed before deriving a Modern camera-space placement.
-Modern retains its existing neutral placeholder or classic fallback.
+presentation receipt gives destination `(72,120)`. A read-only transport
+receipt sees all 66 pixel values immediately after F0132 and at the end of
+F0128. The next step, `dm1_viewport_3d_present_pc34`, copies the 224×136
+viewport through ReDMCSB VIDEODRV.C F8161/F8151 with color-index offset
+`0x10`, so all 66 final pixels match `0x10 | sourceIndex` at the same
+coordinates. The prior raw indexed comparison reported zero matches because
+it omitted this deliberate palette bank; it was not evidence of overpaint.
+The focused real-media test checks all three stages and the banked result.
+
+Same-valued final pixels still cannot prove last-writer identity inside
+F0128, and a 2D F0132 rectangle does not establish a matching Modern 3D
+primitive pose or sprite orientation. Modern retains its existing neutral
+placeholder or classic fallback until those source-owned facts are bound.

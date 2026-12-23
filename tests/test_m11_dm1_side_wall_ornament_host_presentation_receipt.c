@@ -450,6 +450,7 @@ static int check_original_native_item_pose(const M11_GameLaunchSpec* spec, const
     unsigned int projectedWidth=0, projectedHeight=0;
     int transparentColor=-1;
     M11_Dm1FloorItemHostPresentationReceipt receipt={0};
+    M11_Dm1Media009ItemTransportReceipt transport={0};
     int ok=0;
     if(!state)return 0;
     M11_GameView_Init(state);
@@ -468,6 +469,17 @@ static int check_original_native_item_pose(const M11_GameLaunchSpec* spec, const
     state->world.party.direction=1;
     M11_GameView_Draw(state,framebuffer,320,200);
     M11_GameView_GetDm1FloorItemHostPresentationReceipt(&receipt);
+    M11_GameView_GetDm1Media009ItemTransportReceipt(state,&transport);
+    if (!transport.valid || !transport.afterF0128Valid ||
+        !transport.afterComposeValid || transport.graphicsId != 388 ||
+        transport.destinationX != 72 || transport.destinationY != 120 ||
+        transport.width != 20 || transport.height != 8 ||
+        !transport.opaqueCount ||
+        transport.afterF0132SameCount != transport.opaqueCount ||
+        transport.afterF0128SameCount != transport.opaqueCount ||
+        transport.afterComposeSameCount != transport.opaqueCount ||
+        (!strcmp(edition,"st12-en") && transport.opaqueCount != 66))
+        goto done;
     if(!receipt.valid||!receipt.floorItemLane||receipt.graphicsId!=388||
        receipt.assetWidth!=32||receipt.assetHeight!=13||receipt.transparentColor!=10||
        receipt.usesF0791Blit||!receipt.destinationPixelsChanged||

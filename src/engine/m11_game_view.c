@@ -2078,7 +2078,31 @@ static struct {
     int graphicsId;
     unsigned int width, height;
     unsigned char pixels[224u * 136u];
+    M11_Dm1Media009ItemTransportReceipt transport;
 } s_m11_dm1_media009_floor_item_projected;
+
+static unsigned int m11_dm1_media009_item_same_count(
+    const unsigned char* framebuffer, int fbW, int fbH, int banked)
+{
+    const M11_Dm1Media009ItemTransportReceipt* t =
+        &s_m11_dm1_media009_floor_item_projected.transport;
+    unsigned int same = 0;
+    int x, y;
+    if (!framebuffer || !t->valid || fbW < 1 || fbH < 1) return 0;
+    for (y = 0; y < t->height; ++y) for (x = 0; x < t->width; ++x) {
+        int dx = t->destinationX + x, dy = t->destinationY + y;
+        unsigned char pixel = s_m11_dm1_media009_floor_item_projected.pixels[
+            (size_t)y * (unsigned int)t->width + (unsigned int)x];
+        if (pixel == 10 || dx < 0 || dy < 0 || dx >= fbW || dy >= fbH)
+            continue;
+        {
+            unsigned char actual = framebuffer[(size_t)dy * (unsigned int)fbW +
+                                               (unsigned int)dx];
+            same += actual == (unsigned char)(banked ? (0x10u | (pixel & 15u)) : pixel);
+        }
+    }
+    return same;
+}
 static M11_Dm1FloorItemHostPresentationReceipt
     s_m11_dm1_alcove_item_host_presentation_receipt;
 static CSB_V1_AtariF0115ClickBounds s_m11_csb_atari_floor_click_bounds[4];
@@ -74312,6 +74336,18 @@ static int m11_draw_dm1_media009_object(
                 (unsigned int)receipt->destinationH;
             memset(s_m11_dm1_media009_floor_item_projected.pixels, 10,
                    (size_t)receipt->destinationW * receipt->destinationH);
+            memset(&s_m11_dm1_media009_floor_item_projected.transport, 0,
+                   sizeof(s_m11_dm1_media009_floor_item_projected.transport));
+            s_m11_dm1_media009_floor_item_projected.transport.valid = 1;
+            s_m11_dm1_media009_floor_item_projected.transport.graphicsId = graphic;
+            s_m11_dm1_media009_floor_item_projected.transport.destinationX =
+                receipt->destinationX;
+            s_m11_dm1_media009_floor_item_projected.transport.destinationY =
+                receipt->destinationY;
+            s_m11_dm1_media009_floor_item_projected.transport.width =
+                receipt->destinationW;
+            s_m11_dm1_media009_floor_item_projected.transport.height =
+                receipt->destinationH;
         }
         receipt->destinationBeforeFNV1a = m11_framebuffer_rect_fnv1a(framebuffer,
             fbW, fbH, receipt->destinationX, receipt->destinationY,
@@ -74341,16 +74377,22 @@ static int m11_draw_dm1_media009_object(
             if (color != 10) {
                 framebuffer[dy*fbW+dx] = color;
                 if (receipt && !alcove &&
-                    s_m11_dm1_media009_floor_item_projected.owner == state)
+                    s_m11_dm1_media009_floor_item_projected.owner == state) {
                     s_m11_dm1_media009_floor_item_projected.pixels[
                         (size_t)(y-top) *
                         s_m11_dm1_media009_floor_item_projected.width +
                         (unsigned int)(x-left)] = color;
+                    ++s_m11_dm1_media009_floor_item_projected.transport.opaqueCount;
+                }
                 drawn = 1;
             }
         }
     }
     if (receipt) {
+        if (!alcove && s_m11_dm1_media009_floor_item_projected.owner == state)
+            s_m11_dm1_media009_floor_item_projected.transport
+                .afterF0132SameCount = m11_dm1_media009_item_same_count(
+                    framebuffer, fbW, fbH, 0);
         receipt->destinationAfterFNV1a = m11_framebuffer_rect_fnv1a(framebuffer,
             fbW, fbH, receipt->destinationX, receipt->destinationY,
             receipt->destinationW, receipt->destinationH);
@@ -94259,6 +94301,13 @@ static void m11_draw_viewport(M11_GameViewState* state,
     }
 skip_debug_legacy_texture_tiling:
 
+    if (s_m11_dm1_media009_floor_item_projected.owner == state) {
+        s_m11_dm1_media009_floor_item_projected.transport.afterF0128SameCount =
+            m11_dm1_media009_item_same_count(
+                framebuffer, framebufferWidth, framebufferHeight, 0);
+        s_m11_dm1_media009_floor_item_projected.transport.afterF0128Valid = 1;
+    }
+
     /* Compare the completed source F0128 pixels before F0097 palette
      * transport. Equal values are possible survivors, not ownership proof. */
     m11_dm1_wall_sensor_final_probe_finish(
@@ -105793,6 +105842,12 @@ void M11_GameView_Draw(M11_GameViewState* state,
     }
     m11_game_view_draw_source(state, framebuffer,
                               framebufferWidth, framebufferHeight);
+    if (s_m11_dm1_media009_floor_item_projected.owner == state) {
+        s_m11_dm1_media009_floor_item_projected.transport.afterComposeSameCount =
+            m11_dm1_media009_item_same_count(
+                framebuffer, framebufferWidth, framebufferHeight, 1);
+        s_m11_dm1_media009_floor_item_projected.transport.afterComposeValid = 1;
+    }
     if (state && state->dm1Pc34F0446Phase == 1 && framebuffer &&
         framebufferWidth == 320 && framebufferHeight == 200) {
         memcpy(state->dm1Pc34F0445Frame, framebuffer, sizeof(state->dm1Pc34F0445Frame));
@@ -106531,6 +106586,16 @@ int M11_GameView_CopyDm1FloorItemProjectedIndexed(
     *outHeight = height;
     *outTransparentColor = receipt->transparentColor;
     return 1;
+}
+
+void M11_GameView_GetDm1Media009ItemTransportReceipt(
+    const M11_GameViewState* state,
+    M11_Dm1Media009ItemTransportReceipt* outReceipt)
+{
+    if (!outReceipt) return;
+    memset(outReceipt, 0, sizeof(*outReceipt));
+    if (state && s_m11_dm1_media009_floor_item_projected.owner == state)
+        *outReceipt = s_m11_dm1_media009_floor_item_projected.transport;
 }
 
 void M11_GameView_GetDm1AlcoveItemHostPresentationReceipt(

@@ -3827,6 +3827,24 @@ int M11_GameView_CopyDm1FloorItemProjectedIndexed(
     unsigned int* outWidth, unsigned int* outHeight,
     int* outTransparentColor);
 
+/* Indexed same-value counts for the last MEDIA009 F0132 floor-item rectangle.
+ * The final count compares VIDEODRV's banked 0x10|source-index values.
+ * Matching values alone do not prove last-writer ownership. */
+typedef struct M11_Dm1Media009ItemTransportReceipt {
+    int valid;
+    int graphicsId;
+    int destinationX, destinationY, width, height;
+    unsigned int opaqueCount;
+    unsigned int afterF0132SameCount;
+    unsigned int afterF0128SameCount;
+    unsigned int afterComposeSameCount;
+    int afterF0128Valid;
+    int afterComposeValid;
+} M11_Dm1Media009ItemTransportReceipt;
+void M11_GameView_GetDm1Media009ItemTransportReceipt(
+    const M11_GameViewState* state,
+    M11_Dm1Media009ItemTransportReceipt* outReceipt);
+
 /* F0115's F0121/F0124 alcove invocation is a separate wall lane.  It uses
  * the same original C10/F0791 object material but must never impersonate a
  * floor-object capture. */
