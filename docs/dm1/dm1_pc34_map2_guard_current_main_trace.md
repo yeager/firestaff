@@ -1004,3 +1004,19 @@ defense points did not make that particular Eye route safe. The shield
 diagnostic and event trace were reverted, and the original archive remained
 unchanged. Receipt `.codex-scratch/eye-shield/run-um_qx5wc`, log SHA-256
 `a2b5020aa96cc20e8a43a73460732d265370ffff6e45498cc84b9b8781cd2f5e`.
+
+A follow-up bounded replay traced the next native obstruction with the
+same paid SPELLSHIELD. After wall170 registered, the party sought the
+second button stand `(20,23,N)`. Eye43 alternated between `(19,23)` and
+the required `(20,23)` stand, while the route controller repeatedly walked
+its eight-square western lure ring. At T31783 the party was `(19,23,W)`,
+Eye43 held `(20,23)`, and HP was `43/81/48`. The next native movement-gate
+wait took party HP to `31/25/31` at T31785, below the `24/40/24` safety
+floor. The diagnostic stopped there, before the later death observed in
+the unbounded shield trial. No second button registered. This identifies
+nonprogress in the live Eye lure as the immediate route failure: circling
+west does not free the southern stand long enough to reach it. The exact
+damage source within that gate was not isolated. Diagnostic trace and
+shield controller changes were reverted. Original archive unchanged.
+Receipt `.codex-scratch/eye-shield/run-xw2_49d0`, log SHA-256
+`3ac4c770704541f611b2676e712ba68edfa2a2bf6a9b458a053161413d7cb98c`.
