@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Add an experimental DM2 V2 GPU dungeon preview behind an explicit runtime
+  flag. It presents source-derived mesh geometry while retaining V1 gameplay
+  and HUD; incomplete materials and record geometry keep normal play on V1.
 - Verify an opt-in SDL GPU scene can share M11's GPU device and present through
   the one-frame DM2 dungeon texture overlay without CPU readback.
 - Record the authenticated DOS DM2 V2 dungeon rectangle and hashes in the

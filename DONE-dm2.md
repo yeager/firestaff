@@ -1,5 +1,16 @@
 ## DM2 V2 viewport destination and presentation hook
 
+An experimental M11 route now embeds the prototype scene shaders, captures
+the read-only live scene after an accepted DM2 V1 frame and submits its mesh
+through the retained GPU owner before normal indexed presentation. An explicit
+environment flag and V2.1 mode gate this development preview. The normal
+path retains V1 gameplay, dungeon pixels and HUD; unsupported renderers fall
+back to it. The offscreen GPU test exercises the embedded shader queue and
+one-frame composition; the DOS New Game original-media regression still
+passes. A software-renderer fallback check and a separate experimental-option-off
+build and viewport test also pass.
+A real-window live preview and visual parity are not established.
+
 An opt-in GPU-renderer test now draws the existing 3D scene on M11's own
 SDL GPU device, wraps its color target without CPU readback and presents it
 once through the dungeon rectangle. The offscreen run exercised the GPU

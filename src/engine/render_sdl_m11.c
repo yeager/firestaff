@@ -31,6 +31,11 @@
 #include "vga_palette_pc34_compat.h"
 #include "dm1v2/dm1_v2_filters.h"
 #include "color_presets_m11.h"
+#if defined(FIRESTAFF_EXPERIMENTAL_DM2_GPU_SCENE)
+#include "dm2_v2_gpu_frame_owner.h"
+#include "dm2_v2_live_scene.h"
+#include "dm2_v2_scene_embedded.h"
+#endif
 
 /* When the logical resolution is larger than this, fall back to a
  * bounded line count for the pixel-grid overlay. */
@@ -73,6 +78,10 @@ typedef struct {
     SDL_Texture*  texture;
     SDL_Texture*  nextViewportTexture;
     SDL_Rect      nextViewportRect;
+#if defined(FIRESTAFF_EXPERIMENTAL_DM2_GPU_SCENE)
+    DM2_V2_GPUFrameOwner dm2PreviewOwner;
+    int dm2PreviewOwnerTried;
+#endif
     SDL_Texture*  retiredTextures[8];
     int retiredTextureCount;
 
@@ -1444,6 +1453,10 @@ void M11_Render_Shutdown(void) {
     if (!g_state.initialised) {
         return;
     }
+    M11_Render_ClearNextViewportTexture();
+#if defined(FIRESTAFF_EXPERIMENTAL_DM2_GPU_SCENE)
+    dm2_v2_gpu_frame_owner_destroy(&g_state.dm2PreviewOwner);
+#endif
     m11_free_present_buffer();
     if (g_state.texture) {
         SDL_DestroyTexture(g_state.texture);
@@ -1655,6 +1668,62 @@ void M11_Render_ClearNextViewportTexture(void)
 {
     g_state.nextViewportTexture = NULL;
     memset(&g_state.nextViewportRect, 0, sizeof(g_state.nextViewportRect));
+}
+
+int M11_Render_QueueDm2V2GpuScene(const struct DM2_V2_LiveScene *scene)
+{
+#if defined(FIRESTAFF_EXPERIMENTAL_DM2_GPU_SCENE)
+    DM2_V2_GPUSceneShaders shaders = {0};
+    DM2_V2_GPUSceneFrame frame = {0};
+    SDL_Texture *texture;
+    const float near_plane = 0.1f, far_plane = 6.0f;
+    const float aspect = 224.0f / 136.0f;
+    const float a = far_plane / (far_plane - near_plane);
+    const float b = -far_plane * near_plane / (far_plane - near_plane);
+    if (!g_state.initialised || !scene || !scene->mesh.source_hash ||
+        !scene->mesh.count || !scene->viewport_raw4_hash ||
+        !scene->viewport_receipt_hash || scene->viewport_rect.x != 0 ||
+        scene->viewport_rect.y != 40 || scene->viewport_rect.w != 224 ||
+        scene->viewport_rect.h != 136) return 0;
+    if (!g_state.dm2PreviewOwnerTried) {
+        g_state.dm2PreviewOwnerTried = 1;
+        shaders.vertex_code = dm2_v2_scene_vertex_spirv;
+        shaders.vertex_size = sizeof(dm2_v2_scene_vertex_spirv);
+        shaders.fragment_code = dm2_v2_scene_fragment_spirv;
+        shaders.fragment_size = sizeof(dm2_v2_scene_fragment_spirv);
+        shaders.format = SDL_GPU_SHADERFORMAT_SPIRV;
+        if (!dm2_v2_gpu_frame_owner_init(&g_state.dm2PreviewOwner,
+                g_state.renderer, 224u, 136u, &shaders)) return 0;
+    }
+    frame.view_projection[0] = 1.0f / aspect;
+    frame.view_projection[5] = 1.0f;
+    frame.view_projection[10] = a;
+    frame.view_projection[11] = 1.0f;
+    frame.view_projection[14] = a * 0.5f + b;
+    frame.view_projection[15] = 0.5f;
+    frame.albedo_metallic[0] = 0.55f;
+    frame.albedo_metallic[1] = 0.42f;
+    frame.albedo_metallic[2] = 0.26f;
+    frame.roughness_exposure[0] = 0.8f;
+    frame.roughness_exposure[1] = 1.0f;
+    frame.camera_position[2] = -0.5f;
+    frame.light_position_intensity[1] = 0.25f;
+    frame.light_position_intensity[2] = 0.5f;
+    frame.light_position_intensity[3] = 4.0f;
+    frame.light_color[0] = 1.0f;
+    frame.light_color[1] = 0.85f;
+    frame.light_color[2] = 0.7f;
+    if (!dm2_v2_gpu_frame_owner_draw(&g_state.dm2PreviewOwner,
+            &frame, &scene->mesh)) return 0;
+    texture = dm2_v2_gpu_frame_owner_texture(&g_state.dm2PreviewOwner,
+                                               g_state.renderer);
+    return texture && M11_Render_SetNextViewportTexture(texture,
+        scene->viewport_rect.x, scene->viewport_rect.y,
+        scene->viewport_rect.w, scene->viewport_rect.h) == M11_RENDER_OK;
+#else
+    (void)scene;
+    return 0;
+#endif
 }
 
 static int m11_draw_next_viewport_texture(int dest_x, int dest_y,

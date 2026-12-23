@@ -32,6 +32,9 @@
 #include "firestaff_retroachievements.h"
 #include "audio_sdl_m11.h"
 #include "render_sdl_m11.h"
+#if defined(FIRESTAFF_EXPERIMENTAL_DM2_GPU_SCENE)
+#include "dm2_v2_live_scene.h"
+#endif
 #include "dm1_modern_scene.h"
 #include "dm1_modern_backend_registry.h"
 #include "dm1_modern_reviewed_assets.h"
@@ -2857,6 +2860,23 @@ static int m11_present_game_frame(const M11_GameViewState* gameView,
             *outPresentedFrame = presented_frame;
         return result == M11_RENDER_OK;
     }
+#if defined(FIRESTAFF_EXPERIMENTAL_DM2_GPU_SCENE)
+    /* A development-only preview consumes the accepted V1 source snapshot.
+     * Unresolved special tiles and record overlays keep this out of normal
+     * presentation until their geometry and materials are source-bound. */
+    const char *dm2_gpu_preview = getenv("FIRESTAFF_DM2_V2_GPU_PREVIEW");
+    if (dm2_gpu_preview && strcmp(dm2_gpu_preview, "1") == 0 &&
+        gameView && gameView->sourceKind == M11_GAME_SOURCE_DM2_BOOT &&
+        gameView->presentationMode == M12_PRESENTATION_V21_UPSCALED &&
+        gameView->dm2World && gameView->dm2BootProfile &&
+        gameView->dm2LastRuntimeFrameAccepted) {
+        DM2_V2_LiveScene scene;
+        if (dm2_v2_live_scene_capture(
+                (const DM2_V1_BootProfile *)gameView->dm2BootProfile,
+                &scene))
+            (void)M11_Render_QueueDm2V2GpuScene(&scene);
+    }
+#endif
     /* C06 F31J is a Towns-native 640x400 page, not an M11 320x200 source
      * frame. Present it directly and exclude it from PC3.4 startup receipts. */
     if (M11_GameView_GetCsbFmtownsUtilityJapaneseFrame(

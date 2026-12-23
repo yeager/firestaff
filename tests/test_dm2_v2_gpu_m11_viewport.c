@@ -1,4 +1,5 @@
 #include "dm2_v2_gpu_frame_owner.h"
+#include "dm2_v2_live_scene.h"
 #include "render_sdl_m11.h"
 
 #include <SDL3/SDL.h>
@@ -41,7 +42,7 @@ static int pixel_is(SDL_Renderer *renderer, int x, int y,
     return ok;
 }
 
-int main(void)
+int main(int argc, char **argv)
 {
     static const float projection[16] = {
         1, 0, 0, 0, 0, 1, 0, 0,
@@ -57,6 +58,7 @@ int main(void)
     DM2_V2_GPUFrameOwner owner = {0};
     DM2_V2_GPUSceneShaders shaders = {0};
     DM2_V2_GPUSceneFrame frame = {0};
+    DM2_V2_LiveScene live_scene = {0};
     int result = 1;
 
     vertex_code = read_shader(getenv("FIRESTAFF_DM2_SCENE_VERT_SPV"),
@@ -72,6 +74,22 @@ int main(void)
         goto done;
     }
     renderer = M11_Render_GetRenderer();
+    if (argc > 1 && strcmp(argv[1], "--software-fallback") == 0) {
+        live_scene.viewport_rect = (DM2_V1_InterfaceRect){0, 40, 224, 136};
+        live_scene.viewport_raw4_hash = 1u;
+        live_scene.viewport_receipt_hash = 1u;
+        live_scene.mesh.source_hash = 1u;
+        live_scene.mesh.count = 1u;
+        if (!renderer || !SDL_GetRendererName(renderer) ||
+            strcmp(SDL_GetRendererName(renderer), "software") != 0 ||
+            M11_Render_QueueDm2V2GpuScene(&live_scene) ||
+            M11_Render_SetIndexedPaletteRgb8(palette) != M11_RENDER_OK ||
+            M11_Render_PresentIndexed(framebuffer, 320, 200) != M11_RENDER_OK ||
+            !pixel_is(renderer, 112, 108, 255, 255, 255)) goto done;
+        puts("PASS: software renderer retains indexed DM2 viewport");
+        result = 0;
+        goto done;
+    }
     if (!renderer || !SDL_GetRendererName(renderer) ||
         strcmp(SDL_GetRendererName(renderer), SDL_GPU_RENDERER) != 0) {
         result = 77;
@@ -112,6 +130,22 @@ int main(void)
         pixel_is(renderer, 112, 108, 255, 255, 255) ||
         !pixel_is(renderer, 224, 108, 255, 255, 255)) goto done;
     if (M11_Render_PresentIndexed(framebuffer, 320, 200) != M11_RENDER_OK ||
+        !pixel_is(renderer, 112, 108, 255, 255, 255)) goto done;
+    live_scene.viewport_rect = (DM2_V1_InterfaceRect){0, 40, 224, 136};
+    live_scene.viewport_raw4_hash = 1u;
+    live_scene.viewport_receipt_hash = 1u;
+    live_scene.mesh.source_hash = 1u;
+    live_scene.mesh.count = 1u;
+    live_scene.mesh.instances[0].kind = DM2_V2_SCENE_MESH_WALL;
+    live_scene.mesh.instances[0].center[2] = 1.0f;
+    live_scene.mesh.instances[0].size[0] = 0.5f;
+    live_scene.mesh.instances[0].size[1] = 0.5f;
+    live_scene.mesh.instances[0].size[2] = 0.5f;
+    if (!M11_Render_QueueDm2V2GpuScene(&live_scene) ||
+        M11_Render_PresentIndexed(framebuffer, 320, 200) != M11_RENDER_OK ||
+        pixel_is(renderer, 112, 108, 255, 255, 255) ||
+        !pixel_is(renderer, 224, 108, 255, 255, 255) ||
+        M11_Render_PresentIndexed(framebuffer, 320, 200) != M11_RENDER_OK ||
         !pixel_is(renderer, 112, 108, 255, 255, 255)) goto done;
     puts("PASS: same-device GPU scene is presented once inside DM2 RECT_7");
     result = 0;

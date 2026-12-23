@@ -145,8 +145,25 @@ An opt-in offscreen test now uses M11's actual SDL GPU renderer and device,
 draws the scene into a sampler-capable RGBA8 color target, wraps it as an
 SDL texture, and presents it through the one-frame hook. It checks dungeon
 versus HUD pixels and one-shot consumption. This test passes on the local
-GPU renderer. The production renderer still needs to own the target and
-wrapper across frames and queue only source-admitted V2 views. The optional
+GPU renderer. The normal presentation route still needs source-complete
+materials and geometry before it can select V2. The optional
 `DM2_V2_GPUFrameOwner` now encapsulates same-device scene, target and wrapper
 allocation, one-command-buffer frame submission and reverse-order release;
-the test exercises it, but M11 does not construct it in production yet.
+the test and an explicit development preview exercise it.
+
+## Experimental live preview
+
+When built with `FIRESTAFF_EXPERIMENTAL_DM2_GPU_SCENE=ON` and a shader
+compiler, M11 embeds the prototype SPIR-V scene shaders. A developer can
+request the live preview with `SDL_RENDER_DRIVER=gpu`,
+`FIRESTAFF_DM2_V2_GPU_PREVIEW=1` and `--presentation-mode v21`. After V1
+accepts a DM2 frame, the presentation loop captures the boot-owned live
+scene without ticking the world, submits its mesh on the renderer's GPU device
+and queues the resulting texture for the authenticated 224x136 rectangle.
+M11 releases the owner before the renderer. Failed capture, missing GPU
+support or shader admission leaves the normal V1 view intact. The optional
+offscreen tests verify embedded-shader queueing, one-shot composition and
+the indexed fallback on SDL's software renderer;
+no walked real-window source comparison has validated the preview's geometry
+or appearance. Doors, record overlays, GDAT materials, IBL, shadows and
+post-processing remain pending.
