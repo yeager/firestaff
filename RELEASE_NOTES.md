@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Stop a blinking cyan machine from covering the DM2 DOS New Game cave at
+  map 0 `(1,3,N)` by selecting the source wall-image quartet for each phase.
+
 - Keep startup intro and scan progress at their native 16:9 aspect on
   ultrawide displays, including 32:9, while preserving the full-window menu.
 - Keep physical Escape from exiting a live DM2 dungeon; an explicit host

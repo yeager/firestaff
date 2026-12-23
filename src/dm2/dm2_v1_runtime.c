@@ -18829,21 +18829,25 @@ static void dm2_runtime_bind_wall_ornament_plan(
             return;
         }
         {
-            int frame = (int)surface->wall_ornate_gfx_field - 1;
+            /* SKWINDOS/dm2byf.cpp:3690-3783 DRAW_WALL_ORNATE takes the
+             * high byte of the summary word (frame << 10 | graphic), so
+             * the GDAT image quartet begins at frame * 4. The side/front
+             * offsets below select one image within that quartet. */
+            int frame_base = ((int)surface->wall_ornate_gfx_field - 1) * 4;
             if (lateral == 0) {
-                image_field = 1 + frame;
+                image_field = 1 + frame_base;
             } else if (lateral < 0) {
-                image_field = frame;
+                image_field = frame_base;
             } else {
                 DM2_V1_GdatImageMetadata side_metadata;
-                int right_field = 2 + frame;
+                int right_field = 2 + frame_base;
                 if (dm2_v1_asset_load_image_metadata(
                         loader, DM2_GDAT_CATEGORY_WALL_GFX,
                         surface->wall_ornate_gfx_index, right_field,
                         &side_metadata)) {
                     image_field = right_field;
                 } else {
-                    image_field = frame;
+                    image_field = frame_base;
                     mirror_flip = 1;
                 }
             }
