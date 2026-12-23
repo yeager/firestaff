@@ -61,3 +61,23 @@ could reveal floor and ceiling, but the current two masks cannot establish a
 world-space height or recession that also preserves T447 and object depth.
 Keep such geometry trials test-only until a multi-depth source-mask and
 occlusion comparison passes on both backends.
+
+At the entrance, all 224 columns show 9 ceiling rows, 111 wall rows, and
+16 floor rows in the final 136-row source viewport. A centered pinhole
+projection at the measured half-cell wall distance would require a wall only
+`0.304` cell high at the current 1.10-radian horizontal FOV
+(`111 × 0.5 / (224 / (2 tan(1.10 / 2)))`). Even the trial 1.35-radian FOV
+implies only `0.397` cell. The asymmetrical 9/16 margins also shift the wall
+midpoint three source pixels above the camera center. These values describe
+the fixed D1C bitmap's screen projection; applying either as a physical
+height would leave a large opening between the wall and the floor/ceiling,
+and would alter ray depth and object occlusion. ReDMCSB `DUNVIEW.C:7831–7840`
+confirms D1C is a bitmap blit, not a world-space wall-height parameter.
+
+The focused original-PC34 entrance probe was rerun on the source archive:
+24,864 wall, 3,584 floor, and 2,016 ceiling final pixels; Modern CPU wall
+IoU remained 0.8162 at both FOV values, and hidden GL matched the CPU wall
+normal mask. This rejects a uniform physical wall-height correction as a
+source-backed live change. The remaining work is an image-space source
+projection with independent geometric depth and explicit object occlusion
+checks at multiple poses, including T447. The geometry gate stays closed.
