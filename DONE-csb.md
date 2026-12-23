@@ -8887,3 +8887,18 @@ history, preserves the caller's GL context, and returns exactly to the
 source-composed frame after disabling the effects. Lower-level renderer
 probe deltas verify the effects themselves. This does not establish a
 live M11 enable/reset policy, moving-gameplay quality or emulator parity.
+
+## V2.2 two-radius HDR bloom
+
+The isolated CSB 3D display pass now spreads bright source-image highlights
+at near and wider pixel radii while keeping the summed bloom weights and
+low 0.04 gain. The HDR scene, source atlas and palette remain unchanged.
+
+Complete GPU probes pass with original F31 English and Japanese media,
+including the bloom on/off delta and exact restoration checks. An English
+original-media capture was visually inspected: the changed bloom remains
+subtle, with 47,937 RGB channel bytes changed and at most four 8-bit levels
+per channel versus the previous single-radius pass. On this local GPU, the
+120-frame static source-actor probe measured 1.368 ms p95 after the change
+and 1.342 ms before. This isolated sample does not establish M11 frame
+pacing, authentic highlight calibration or matched emulator parity.

@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Spread CSB V2.2 HDR highlight bloom across near and wider radii while
+  keeping its low gain. English/Japanese original-media GPU probes pass.
+
 - Expose CSB V2.2 temporal AA history and motion-blur controls through
   the isolated 3D frame bridge; English/Japanese original-media probes
   verify the controls and exact return to the source-composed frame.
