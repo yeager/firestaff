@@ -52,3 +52,31 @@ admit the one-pose transform. Its original-media 640×400 presentation is
 pixel-identical to the same V2.2 host mode with the Modern flags unset
 (zero changed viewport or HUD pixels). The neighboring wall ornament and
 floor item therefore retain source ordering and occlusion at this pose.
+
+## Other source poses
+
+The focused original-PC34 test now verifies F0115 graphic 527, scale,
+palette, transparent index, RGBA copy, and every opaque pixel in the final
+source viewport at five controlled poses:
+
+| Party pose | Source rectangle | Scale index/units | Palette | Opaque pixels surviving |
+| --- | --- | --- | --- | --- |
+| `(0,16,S)` | `(147,153) 27×10` | `-1/32` | 0 | 129/129 |
+| `(0,16,W)` | `(55,153) 27×10` | `-1/32` | 0 | 129/129 |
+| `(1,16,W)` | `(72,119) 27×10` | `-1/32` | 0 | 129/129 |
+| `(1,17,W)` | `(192,124) 18×6` | `1/21` | 1 | 48/48 |
+| `(2,17,W)` | `(166,106) 12×4` | `3/14` | 2 | 26/26 |
+
+The production sprite remains admitted only at `(1,16,W)`. A live Modern
+attempt at `(2,17,W)` placed the sprite behind a large Modern wall; the wall
+cut off its left half although those source pixels survive in the original
+frame. At `(1,17,W)`, Modern geometry hid the item entirely. The same-cell
+poses `(0,16,S/W)` are omitted by the current Modern primitive extraction,
+which only visits cells ahead of the party. These are geometry and coverage
+limits; source ownership alone does not justify admitting those poses.
+
+A read-only initial-dungeon census found no group on map 0. Map 1 contains
+group `0x10a9` at `(6,2)`, the first Mummy seen in the public route, but its
+nearby live view is still sensor-guarded. Other map 1/2 groups lack a
+controlled public-input, guard-eligible source-art pose in this bounded
+check. No creature sprite admission changed.

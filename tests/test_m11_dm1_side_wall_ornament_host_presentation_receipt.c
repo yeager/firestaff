@@ -2022,6 +2022,61 @@ static int check_original_pc34_unguarded_item(const M11_GameLaunchSpec* spec)
     }
     if(opaque!=129u||finalMatches!=opaque)goto done;
     printf("PASS: original PC34 unguarded Thing0xe8f2 graphic527 at (72,119) 27x10; opaque%u final-bank-matches%u\n",opaque,finalMatches);
+    {
+        /* Original GRAPHICS.DAT F0115 source plans and final viewport bank.
+         * Only poses admitted by the host table get a Modern billboard. */
+        const int poses[5][11]={
+            {0,16,2,147,153,27,10,-1,32,0,129},
+            {0,16,3,55,153,27,10,-1,32,0,129},
+            {1,16,3,72,119,27,10,-1,32,0,129},
+            {1,17,3,192,124,18,6,1,21,1,48},
+            {2,17,3,166,106,12,4,3,14,2,26}
+        };
+        for(int p=0;p<5;++p){
+            unsigned int pw=0,ph=0,visible=0,matched=0;
+            int transparent=-1;
+            unsigned char posePalette[256][3];
+            state->world.party.mapX=poses[p][0];
+            state->world.party.mapY=poses[p][1];
+            state->world.party.direction=poses[p][2];
+            M11_GameView_Draw(state,frame,320,200);
+            M11_GameView_GetDm1FloorItemHostPresentationReceipt(&item);
+            if(!item.valid||item.sourceThing!=0xe8f2u||
+               item.sourceMapIndex!=0||item.sourceMapX!=0||
+               item.sourceMapY!=16||item.sourceCell!=3||
+               item.graphicsId!=527||item.assetWidth!=27||
+               item.assetHeight!=10||item.sourceMirrored||
+               item.destinationX!=poses[p][3]||
+               item.destinationY!=poses[p][4]||
+               item.destinationW!=poses[p][5]||
+               item.destinationH!=poses[p][6]||
+               item.sourceScaleIndex!=poses[p][7]||
+               item.sourceScaleUnits!=poses[p][8]||
+               item.sourcePaletteIndex!=poses[p][9]||
+               !M11_GameView_CopyDm1FloorItemProjectedIndexed(state,indexed,
+                   sizeof(indexed),&pw,&ph,&transparent)||
+               !M11_GameView_CopyDm1FloorItemProjectedRgba(state,rgba,
+                   sizeof(rgba),&width,&height)||
+               !M11_Render_CopyIndexedPaletteRgb8(posePalette)||
+               pw!=(unsigned)poses[p][5]||ph!=(unsigned)poses[p][6]||
+               width!=pw||height!=ph||transparent!=10)goto done;
+            for(unsigned int i=0;i<pw*ph;++i){
+                int sx=item.destinationX+(int)(i%pw);
+                int sy=item.destinationY+(int)(i/pw);
+                if(indexed[i]==transparent){if(rgba[i*4u+3u])goto done;continue;}
+                if(sx<0||sx>=320||sy<0||sy>=200)goto done;
+                ++visible;
+                unsigned char banked=(unsigned char)(0x10u|(indexed[i]&15u));
+                if(frame[sy*320+sx]==banked)++matched;
+                if(rgba[i*4u]!=posePalette[banked][0]||
+                   rgba[i*4u+1u]!=posePalette[banked][1]||
+                   rgba[i*4u+2u]!=posePalette[banked][2]||
+                   rgba[i*4u+3u]!=255u)goto done;
+            }
+            if(visible!=(unsigned)poses[p][10]||matched!=visible)goto done;
+        }
+        printf("PASS: original PC34 Thing0xe8f2 F0115 plans and final RGBA/indexed pixels match at five source poses\n");
+    }
     ok=1;
 done:
     if(!ok)fprintf(stderr,"FAIL: PC34 unguarded item valid%d thing%04x graphic%d opaque%u final%u\n",item.valid,item.sourceThing,item.graphicsId,opaque,finalMatches);
