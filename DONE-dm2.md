@@ -4004,5 +4004,16 @@ image path. A synthetic offscreen GPU readback places the door behind and in
 front of a scene cube: the cube occludes the rear panel, and the front panel
 occludes the cube. A keyed transparent corner keeps the cube visible in both
 placements. This proves pass ordering and alpha-cutout depth composition for this
-fixture. It does not establish source-derived door coordinates or integration
-with the playable DM2 V2 viewport.
+fixture. The live cell placement described below and playable DM2 V2 viewport
+integration are separate stages.
+
+## DM2 V2 closed door cell placement
+
+The optional scene now converts a fully sourced, closed DB0 door receipt to
+the same camera-relative unit-cell X/Z center used by its wall and floor mesh.
+It rejects moving doors, absent source identities and out-of-window cells.
+The synthetic offscreen depth test uses this placement for a rear and front
+panel, while the mounted DOS New Game map-2 door at (19,10) from (19,11)
+confirms the live closed panel center (0,0,1). The unit width and height are
+provisional 3D geometry; original screen footprint, opening motion, other
+editions and playable viewport composition remain unverified.

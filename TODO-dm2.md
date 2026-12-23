@@ -5830,6 +5830,10 @@ to SKProject before using it in a playable viewport. The opt-in GPU scene and
 door passes now retain and test a shared depth attachment in a synthetic
 offscreen cube/door fixture. Derive the panel's position and depth from the
 live source plan, then verify matched original-media poses and occlusion.
+The closed-door unit-cell adapter now derives its center from the live receipt,
+and the mounted DOS map-2 pose confirms that center. Derive width, height,
+orientation and opening motion from source evidence or matched captures before
+using this provisional quad as playable geometry.
 
 ## Spell Reflector follow-up
 

@@ -111,8 +111,12 @@ draw, matching every RGB pixel within one sRGB value. The production M11
 renderer does not yet consume this GPU pass; source-accurate placement and a
 playable viewport remain open. A synthetic GPU fixture now verifies shared
 depth occlusion between a scene cube and a door panel, including keyed
-transparent pixels. Field-zero
-fallback at distances 2 and 3 still needs source-frame validation.
+transparent pixels.
+The closed-door adapter now maps a fully sourced live receipt to the mesh's
+camera-relative unit-cell center; a mounted DOS New Game pose verifies its
+center. Unit panel dimensions remain provisional, and moving doors are
+unresolved. Field-zero fallback at distances 2 and 3 still needs source-frame
+validation.
 The material bridge now owns its expanded RGBA pixels and source crop after
 the V1 command is released. The original-media plan test checks the copied
 receipt fields, and the offscreen upload test frees its decoded source image

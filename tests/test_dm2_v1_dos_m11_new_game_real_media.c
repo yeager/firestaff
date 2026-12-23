@@ -887,6 +887,7 @@ static int dos_new_game_v2_same_frame_door_material_check(
     DM2_V2_DoorMaterialSnapshot *snapshot = NULL;
     DM2_V2_LiveScene scene;
     const DM2_V2_SceneDoor *target = NULL;
+    DM2_V2_SceneDoorPanelPose panel_pose;
     uint8_t rgb8[256][3], framebuffer[M11_FB_WIDTH * M11_FB_HEIGHT];
     int saved_map, saved_x, saved_y, saved_dir, ok = 0;
 #ifndef FIRESTAFF_DM2_V2_GPU_DOOR_TEST
@@ -909,7 +910,11 @@ static int dos_new_game_v2_same_frame_door_material_check(
             scene.doors.doors[i].right == 0 &&
             scene.doors.doors[i].forward == 1)
             target = &scene.doors.doors[i];
-    if (!target || !target->panel_image_source_bound) goto restore;
+    if (!target || !target->panel_image_source_bound ||
+        !dm2_v2_scene_door_panel_pose(target, &panel_pose) ||
+        panel_pose.center[0] != 0.0f || panel_pose.center[2] != 1.0f ||
+        panel_pose.width != 1.0f || panel_pose.height != 1.0f)
+        goto restore;
     M11_GameView_Draw(view, framebuffer, M11_FB_WIDTH, M11_FB_HEIGHT);
     if (!view->dm2LastRuntimeFrameAccepted ||
         !dm2_v1_runtime_last_m11_frame_receipt(&receipt) ||

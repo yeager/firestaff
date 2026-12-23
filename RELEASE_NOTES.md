@@ -10,6 +10,9 @@
 - Preserve depth between the opt-in DM2 V2 GPU scene and sampled door passes.
   An offscreen cube/door fixture verifies front and rear occlusion; source
   placement and playable viewport composition remain open.
+- Map a fully sourced closed DM2 door to the optional V2 scene's unit-cell
+  center, with a mounted DOS pose check. Panel dimensions and animation still
+  need source matching before playable composition.
 - Extend the DM2 V2 read-only dungeon window to three tiles ahead and select
   mounted distance-two and distance-three door image entries.
 - Extend the opt-in DM1 Modern viewport with source-owned doors, pits, stairs,

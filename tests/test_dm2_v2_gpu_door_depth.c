@@ -1,6 +1,7 @@
 #include "dm2_v2_gpu_scene.h"
 #include "dm2_v2_gpu_door_material.h"
 #include "dm2_v2_gpu_door_panel.h"
+#include "dm2_v2_scene_doors.h"
 
 #include <SDL3/SDL.h>
 #include <stdio.h>
@@ -55,6 +56,9 @@ int main(void)
     DM2_V2_GPUDoorPanel panel = {0};
     DM2_V2_GPUSceneShaders shaders = {0};
     DM2_V2_GPUSceneFrame frame = {0};
+    DM2_V2_SceneMesh mesh = {0};
+    DM2_V2_SceneDoor door = {0};
+    DM2_V2_SceneDoorPanelPose pose = {0};
     SDL_GPUDevice *device = NULL;
     SDL_GPUTexture *material = NULL, *color = NULL;
     SDL_GPUTransferBuffer *download = NULL;
@@ -133,8 +137,28 @@ int main(void)
     frame.light_position_intensity[3] = 10.0f;
     frame.light_color[0] = frame.light_color[1] =
         frame.light_color[2] = 1.0f;
+    mesh.count = 1u;
+    mesh.source_hash = 1u;
+    mesh.instances[0].kind = DM2_V2_SCENE_MESH_WALL;
+    mesh.instances[0].center[2] = 1.0f;
+    mesh.instances[0].size[0] = mesh.instances[0].size[1] =
+        mesh.instances[0].size[2] = 0.5f;
+    door.state = 4u;
+    door.record_source_bound = door.gfx_source_bound =
+        door.panel_image_source_bound = 1u;
+    {
+        DM2_V2_SceneDoor invalid = door;
+        invalid.state = 3u;
+        invalid.open_pct = 25u;
+        if (dm2_v2_scene_door_panel_pose(&invalid, &pose)) goto done;
+        invalid = door;
+        invalid.panel_image_source_bound = 0u;
+        if (dm2_v2_scene_door_panel_pose(&invalid, &pose)) goto done;
+        invalid = door;
+        invalid.forward = 4;
+        if (dm2_v2_scene_door_panel_pose(&invalid, &pose)) goto done;
+    }
     for (int case_index = 0; case_index < 3; ++case_index) {
-        float center[3] = {0, 0, case_index == 1 ? 2.0f : -1.0f};
         SDL_GPUCommandBuffer *commands = SDL_AcquireGPUCommandBuffer(device);
         SDL_GPUCopyPass *pass = NULL;
         SDL_GPUFence *fence = NULL;
@@ -142,11 +166,13 @@ int main(void)
         SDL_GPUTextureTransferInfo destination = {0};
         const uint8_t *mapped;
         int submitted = 0;
-        if (!commands || !dm2_v2_gpu_scene_draw(&scene, commands,
-                color, &frame)) goto case_fail;
+        door.forward = case_index == 1 ? 2 : 0;
+        if (!commands || !dm2_v2_scene_door_panel_pose(&door, &pose) ||
+            !dm2_v2_gpu_scene_draw_mesh(&scene, commands,
+                color, &frame, &mesh)) goto case_fail;
         if (case_index && !dm2_v2_gpu_door_panel_draw(&panel, commands,
-                color, scene.depth, material, snapshot, matrix, center,
-                2.0f, 2.0f, SDL_GPU_LOADOP_LOAD)) goto case_fail;
+                color, scene.depth, material, snapshot, matrix, pose.center,
+                pose.width, pose.height, SDL_GPU_LOADOP_LOAD)) goto case_fail;
         pass = SDL_BeginGPUCopyPass(commands);
         if (!pass) goto case_fail;
         region.texture = color;
@@ -167,8 +193,8 @@ int main(void)
             goto case_fail;
         memcpy(center_samples[case_index], mapped + ((H / 2) * W + W / 2) * 4,
                4);
-        memcpy(corner_samples[case_index], mapped + (4 * W + 60) * 4, 4);
-        memcpy(keyed_samples[case_index], mapped + (20 * W + 20) * 4, 4);
+        memcpy(corner_samples[case_index], mapped + (20 * W + 44) * 4, 4);
+        memcpy(keyed_samples[case_index], mapped + (28 * W + 28) * 4, 4);
         SDL_UnmapGPUTransferBuffer(device, download);
         SDL_ReleaseGPUFence(device, fence);
         continue;

@@ -43,6 +43,20 @@ typedef struct DM2_V2_SceneDoors {
     uint32_t source_hash;
 } DM2_V2_SceneDoors;
 
+/* A closed panel in the scene's unit-cell coordinate system. The unit
+ * dimensions are a provisional 3D presentation convention; source image
+ * cropping and opening motion remain separate. */
+typedef struct DM2_V2_SceneDoorPanelPose {
+    float center[3];
+    float width;
+    float height;
+} DM2_V2_SceneDoorPanelPose;
+
+/* Derive only a closed, fully sourced panel's cell center. Moving/open
+ * doors and missing DB0/GDAT identities remain unresolved. */
+int dm2_v2_scene_door_panel_pose(const DM2_V2_SceneDoor *door,
+    DM2_V2_SceneDoorPanelPose *out);
+
 /* Only source type-4 cells with live states 0..5 become door receipts.
  * This does not resolve door geometry, assets, controls, or record overlays. */
 int dm2_v2_scene_capture_doors(const DM2_V2_SceneCells *cells,
