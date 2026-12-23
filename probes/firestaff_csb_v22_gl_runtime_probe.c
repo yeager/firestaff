@@ -467,6 +467,8 @@ int main(int argc, char **argv)
         GLint prior_pack_row, prior_pack_skip_row, prior_pack_skip_pixel;
         GLint prior_unpack_row, prior_unpack_skip_row, prior_unpack_skip_pixel;
         GLint observed_row, observed_skip_row, observed_skip_pixel;
+        GLint prior_pack_buffer, prior_unpack_buffer, observed_buffer;
+        GLuint host_pixel_buffers[2] = {0, 0};
         int odd_ok = 0;
         glGetIntegerv(GL_PACK_ALIGNMENT, &prior_pack);
         glGetIntegerv(GL_UNPACK_ALIGNMENT, &prior_unpack);
@@ -476,6 +478,8 @@ int main(int argc, char **argv)
         glGetIntegerv(GL_UNPACK_ROW_LENGTH, &prior_unpack_row);
         glGetIntegerv(GL_UNPACK_SKIP_ROWS, &prior_unpack_skip_row);
         glGetIntegerv(GL_UNPACK_SKIP_PIXELS, &prior_unpack_skip_pixel);
+        glGetIntegerv(GL_PIXEL_PACK_BUFFER_BINDING, &prior_pack_buffer);
+        glGetIntegerv(GL_PIXEL_UNPACK_BUFFER_BINDING, &prior_unpack_buffer);
         glPixelStorei(GL_PACK_ALIGNMENT, 1);
         glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
         if (odd_first && odd_second &&
@@ -495,6 +499,9 @@ int main(int argc, char **argv)
             glPixelStorei(GL_UNPACK_ROW_LENGTH, ODD_WIDTH + 7);
             glPixelStorei(GL_UNPACK_SKIP_ROWS, 1);
             glPixelStorei(GL_UNPACK_SKIP_PIXELS, 2);
+            glGenBuffers(2, host_pixel_buffers);
+            glBindBuffer(GL_PIXEL_PACK_BUFFER, host_pixel_buffers[0]);
+            glBindBuffer(GL_PIXEL_UNPACK_BUFFER, host_pixel_buffers[1]);
             odd_ok = csb_v22_gl_renderer_draw(
                 &odd_renderer, &packet, view_projection, odd_second,
                 odd_size, ODD_WIDTH * 4);
@@ -512,6 +519,12 @@ int main(int argc, char **argv)
             glGetIntegerv(GL_UNPACK_SKIP_PIXELS, &observed_skip_pixel);
             odd_ok = odd_ok && observed_row == ODD_WIDTH + 7 &&
                 observed_skip_row == 1 && observed_skip_pixel == 2;
+            glGetIntegerv(GL_PIXEL_PACK_BUFFER_BINDING, &observed_buffer);
+            odd_ok = odd_ok && observed_buffer ==
+                (GLint)host_pixel_buffers[0];
+            glGetIntegerv(GL_PIXEL_UNPACK_BUFFER_BINDING, &observed_buffer);
+            odd_ok = odd_ok && observed_buffer ==
+                (GLint)host_pixel_buffers[1];
         }
         csb_v22_gl_renderer_destroy(&odd_renderer);
         glPixelStorei(GL_PACK_ALIGNMENT, prior_pack);
@@ -522,6 +535,10 @@ int main(int argc, char **argv)
         glPixelStorei(GL_UNPACK_ROW_LENGTH, prior_unpack_row);
         glPixelStorei(GL_UNPACK_SKIP_ROWS, prior_unpack_skip_row);
         glPixelStorei(GL_UNPACK_SKIP_PIXELS, prior_unpack_skip_pixel);
+        glBindBuffer(GL_PIXEL_PACK_BUFFER, (GLuint)prior_pack_buffer);
+        glBindBuffer(GL_PIXEL_UNPACK_BUFFER, (GLuint)prior_unpack_buffer);
+        if (host_pixel_buffers[0] || host_pixel_buffers[1])
+            glDeleteBuffers(2, host_pixel_buffers);
         free(odd_first);
         free(odd_second);
         if (!odd_ok) goto cleanup;
@@ -637,12 +654,16 @@ int main(int argc, char **argv)
         GLuint host_textures[4];
         GLint prior_textures[4], prior_active, prior_unpack, observed;
         GLint prior_row, prior_skip_row, prior_skip_pixel;
+        GLint prior_unpack_buffer;
+        GLuint host_unpack_buffer;
         int unit;
         glGetIntegerv(GL_ACTIVE_TEXTURE, &prior_active);
         glGetIntegerv(GL_UNPACK_ALIGNMENT, &prior_unpack);
         glGetIntegerv(GL_UNPACK_ROW_LENGTH, &prior_row);
         glGetIntegerv(GL_UNPACK_SKIP_ROWS, &prior_skip_row);
         glGetIntegerv(GL_UNPACK_SKIP_PIXELS, &prior_skip_pixel);
+        glGetIntegerv(GL_PIXEL_UNPACK_BUFFER_BINDING,
+                      &prior_unpack_buffer);
         for (unit = 0; unit < 4; ++unit) {
             glActiveTexture(GL_TEXTURE0 + unit);
             glGetIntegerv(GL_TEXTURE_BINDING_2D, &prior_textures[unit]);
@@ -657,6 +678,8 @@ int main(int argc, char **argv)
         glPixelStorei(GL_UNPACK_ROW_LENGTH, 97);
         glPixelStorei(GL_UNPACK_SKIP_ROWS, 1);
         glPixelStorei(GL_UNPACK_SKIP_PIXELS, 2);
+        glGenBuffers(1, &host_unpack_buffer);
+        glBindBuffer(GL_PIXEL_UNPACK_BUFFER, host_unpack_buffer);
         if (!csb_v22_gl_renderer_update_materials(
                 &renderer, material->albedo_rgba,
                 sizeof(material->albedo_rgba), material->detail_rgba,
@@ -672,6 +695,8 @@ int main(int argc, char **argv)
         if (observed != 1) goto cleanup;
         glGetIntegerv(GL_UNPACK_SKIP_PIXELS, &observed);
         if (observed != 2) goto cleanup;
+        glGetIntegerv(GL_PIXEL_UNPACK_BUFFER_BINDING, &observed);
+        if (observed != (GLint)host_unpack_buffer) goto cleanup;
         for (unit = 0; unit < 4; ++unit) {
             glActiveTexture(GL_TEXTURE0 + unit);
             glGetIntegerv(GL_TEXTURE_BINDING_2D, &observed);
@@ -683,6 +708,8 @@ int main(int argc, char **argv)
         glPixelStorei(GL_UNPACK_ROW_LENGTH, prior_row);
         glPixelStorei(GL_UNPACK_SKIP_ROWS, prior_skip_row);
         glPixelStorei(GL_UNPACK_SKIP_PIXELS, prior_skip_pixel);
+        glBindBuffer(GL_PIXEL_UNPACK_BUFFER, (GLuint)prior_unpack_buffer);
+        glDeleteBuffers(1, &host_unpack_buffer);
         glDeleteTextures(4, host_textures);
         printf("CSB V2.2 palette upload host textures: state=restored\n");
     }

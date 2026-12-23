@@ -9064,3 +9064,16 @@ palette upload; complete output remains byte-for-byte identical and
 the host settings are preserved. An English 120-frame source-actor
 sample measured 1.484 ms p95 on the local GPU. M11 frame pacing and
 other pixel-store modes remain open.
+
+## V2.2 host pixel-buffer isolation
+
+The offscreen draw and palette upload now unbind host pixel pack/unpack
+buffers while transferring CPU-owned image rows, then restore both
+buffer bindings. This prevents a host buffer binding from making
+`glReadPixels` treat the renderer's CPU pointer as a buffer offset.
+English and Japanese original-media probes bind temporary pack and
+unpack buffers, retain nondefault row/skip settings, and still obtain
+the exact odd-viewport frame and palette-upload state. The English
+120-frame source-actor sample measured 1.441 ms p95 in a quiet run;
+another concurrent-load run measured 7.134 ms p95. Live M11 GL state
+and frame pacing remain open.

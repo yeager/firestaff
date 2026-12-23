@@ -4016,3 +4016,6 @@ actual M11 resizing, actor texture first use and palette transitions.
 The isolated probe now covers nonzero pack/unpack row lengths and skip
 offsets as well. Validate odd-size live M11 readback and first-use
 actor uploads under the actual host renderer's pixel-store state.
+The isolated probe now covers nonzero host pixel pack/unpack buffer
+bindings too. Recheck this contract during actual M11 texture upload,
+readback and mode switching.
