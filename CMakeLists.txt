@@ -15111,6 +15111,12 @@ if(BUILD_TESTING)
             COMMAND test_m11_dm1_pc34_first_monster_combat_real)
         add_test(NAME m11_dm1_pc34_t447_frame_scene_probe
             COMMAND test_m11_dm1_pc34_first_monster_combat_real)
+        add_test(NAME m11_dm1_pc34_static_entrance_probe
+            COMMAND test_m11_dm1_pc34_first_monster_combat_real)
+        set_tests_properties(m11_dm1_pc34_static_entrance_probe PROPERTIES
+            SKIP_RETURN_CODE 77
+            ENVIRONMENT "FIRESTAFF_DM1_PC34_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_DOS_EN_Version-34.zip;FIRESTAFF_DM1_STATIC_ENTRANCE_PROBE=1"
+            LABELS "dm1;dos;pc34;real-media;modern;render;skip-safe")
         set_tests_properties(m11_dm1_pc34_t447_frame_scene_probe PROPERTIES
             SKIP_RETURN_CODE 77
             ENVIRONMENT "FIRESTAFF_DM1_PC34_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_DOS_EN_Version-34.zip;FIRESTAFF_DM1_T447_MODERN_ART_PROBE=1;FIRESTAFF_DM1_T447_FRAME_SCENE_PROBE=1"

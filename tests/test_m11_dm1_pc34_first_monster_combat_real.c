@@ -451,21 +451,24 @@ static int verify_t447_frame_gpu(const Dm1ModernScene *scene,
     uint8_t *cpuLdr = NULL, *gpuLdr = NULL;
     SDL_Window *window = NULL;
     SDL_GLContext context = NULL;
-    unsigned mismatches = 0, counts[4] = {0};
+    unsigned mismatches = 0, normalMismatch = 0, counts[4] = {0};
     double hdrError = 0.0;
     unsigned long long ldrError = 0;
     unsigned nonfinite = 0;
     clock_t start;
     int ok = 0;
+    int stage = 0;
     if (!SDL_Init(SDL_INIT_VIDEO) ||
         !SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3) ||
         !SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 3) ||
         !SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK,
             SDL_GL_CONTEXT_PROFILE_CORE)) goto done;
+    stage = 1;
     window = SDL_CreateWindow("T447 source frame fixture", W, H,
         SDL_WINDOW_OPENGL | SDL_WINDOW_HIDDEN);
     if (!window || !(context = SDL_GL_CreateContext(window)) ||
         !dm1_modern_gl_create(&gl, W, H)) goto done;
+    stage = 2;
     frame.width = W; frame.height = H;
     frame.hdrRgb = calloc((size_t)N * 3u, sizeof(float));
     frame.depth = calloc(N, sizeof(float));
@@ -473,12 +476,18 @@ static int verify_t447_frame_gpu(const Dm1ModernScene *scene,
     frame.velocityXy = calloc((size_t)N * 2u, sizeof(float));
     frame.materialId = calloc(N, sizeof(uint16_t));
     if (!frame.hdrRgb || !frame.depth || !frame.normalXyz ||
-        !frame.velocityXy || !frame.materialId ||
-        !dm1_modern_gl_upload_materials(&gl, scene) ||
-        !dm1_modern_gl_render(&gl, scene, camera, &frame)) goto done;
+        !frame.velocityXy || !frame.materialId) goto done;
+    stage = 21;
+    if (!dm1_modern_gl_upload_materials(&gl, scene)) goto done;
+    stage = 22;
+    if (!dm1_modern_gl_render(&gl, scene, camera, &frame)) goto done;
+    stage = 3;
     for (int i = 0; i < N; ++i) {
         uint16_t id = frame.materialId[i];
         uint16_t expected = cpu->materialId[i];
+        int cpuWall = fabsf(cpu->normalXyz[i * 3 + 1]) < 0.5f;
+        int gpuWall = fabsf(frame.normalXyz[i * 3 + 1]) < 0.5f;
+        normalMismatch += cpuWall != gpuWall;
         if (id == 15) ++counts[0];
         if (id == 14) ++counts[1];
         if (id == 13) ++counts[2];
@@ -506,16 +515,20 @@ static int verify_t447_frame_gpu(const Dm1ModernScene *scene,
     start = clock();
     for (int i = 0; i < 20; ++i)
         if (!dm1_modern_gl_render(&gl, scene, camera, &frame)) goto done;
-    printf("T447 source frame GL %s masks frame=%u button=%u item=%u "
-           "mummy=%u mismatch=%u hdr_MAE=%.4f ldr_MAE=%.3f nonfinite=%u "
+    printf("Modern GL %s masks frame=%u button=%u item=%u "
+           "mummy=%u mismatch=%u wall_normal_mismatch=%u "
+           "hdr_MAE=%.4f ldr_MAE=%.3f nonfinite=%u "
            "warm_render_readback_ms=%.3f\n",
            strict ? "isolated" : "full-grid", counts[0], counts[1],
-           counts[2], counts[3], mismatches, hdrError / (N * 3.0),
+           counts[2], counts[3], mismatches, normalMismatch,
+           hdrError / (N * 3.0),
            (double)ldrError / (N * 3.0), nonfinite,
            1000.0 * (double)(clock() - start) / (CLOCKS_PER_SEC * 20.0));
     ok = !nonfinite && (!strict || (counts[0] == 4916u * 4u && counts[1] == 240u &&
         counts[2] == 16u && counts[3] == 1880u * 4u && !mismatches));
 done:
+    if (!ok) fprintf(stderr, "Modern GL diagnostic stage=%d: %s\n",
+                     stage, SDL_GetError());
     dm1_modern_gl_destroy(&gl);
     free(frame.hdrRgb); free(frame.depth); free(frame.normalXyz);
     free(frame.velocityXy); free(frame.materialId);
@@ -572,6 +585,38 @@ done:
     free(variant[0]); free(variant[1]);
     free(base); free(restored);
     return ok;
+}
+
+typedef struct StaticWallSilhouette {
+    unsigned tp, fp, fn;
+} StaticWallSilhouette;
+
+static int measure_wall_fov(const char *pose, Dm1ModernScene *scene,
+    const Dm1ModernCamera *camera, Dm1ModernFrame *frame,
+    const uint8_t *sourceWall, const uint16_t *ignoreOwners, float fov,
+    StaticWallSilhouette *out)
+{
+    enum { W = 448, H = 272 };
+    unsigned tp = 0, fp = 0, fn = 0;
+    Dm1ModernCamera trial = *camera;
+    trial.fieldOfViewRadians = fov;
+    if (!dm1_modern_scene_render(scene, &trial, frame)) return 0;
+    for (int y = 0; y < H; ++y) for (int x = 0; x < W; ++x) {
+        size_t at = (size_t)y * W + x;
+        int source = sourceWall[((y / 2) + 33) * 320 + x / 2] != 0;
+        int modern = fabsf(frame->normalXyz[at * 3u + 1u]) < 0.5f &&
+            frame->depth[at] > 0.0f;
+        if (ignoreOwners && (ignoreOwners[at] == 6 ||
+            ignoreOwners[at] == 13 || ignoreOwners[at] == 14 ||
+            ignoreOwners[at] == 15)) continue;
+        if (source && modern) ++tp;
+        else if (modern) ++fp;
+        else if (source) ++fn;
+    }
+    printf("STATIC_FOV pose=%s fov=%.2f wall_tp=%u fp=%u fn=%u IoU=%.4f\n",
+           pose, fov, tp, fp, fn, (double)tp / (double)(tp + fp + fn));
+    if (out) *out = (StaticWallSilhouette){tp, fp, fn};
+    return 1;
 }
 
 static int measure_t447_full_grid(M11_GameViewState *state,
@@ -719,12 +764,106 @@ static int measure_t447_full_grid(M11_GameViewState *state,
         wallFn != 1500u) { free(wallMask); return 0; }
     if (!probe_t447_uncovered_item_graphics(state, uncoveredX, uncoveredY,
             sourceUncovered)) { free(wallMask); return 0; }
-    free(wallMask);
+    {
+        int gpuOk = 1, fovOk;
+        int primitiveCount = scene->primitiveCount;
 #ifdef FIRESTAFF_T447_GL
-    return verify_t447_frame_gpu(scene, camera, frame, 0);
-#else
-    return 1;
+        gpuOk = verify_t447_frame_gpu(scene, camera, frame, 0);
 #endif
+        scene->primitiveCount = 0;
+        fovOk = measure_wall_fov("T447", scene, camera, frame,
+                    wallMask, isolatedMask, 1.10f, NULL) &&
+                measure_wall_fov("T447", scene, camera, frame,
+                    wallMask, isolatedMask, 1.35f, NULL);
+        scene->primitiveCount = primitiveCount;
+        free(wallMask);
+        return gpuOk && fovOk;
+    }
+}
+
+static int measure_entrance_static_pose(const char *archive)
+{
+    enum { W = 448, H = 272, N = W * H };
+    static M11_GameViewState state;
+    Dm1ModernScene *scene = NULL;
+    Dm1ModernFrame frame = {0};
+    Dm1ModernCamera camera = {0};
+    Dm1ModernT447WallProbeResult source = {0};
+    StaticWallSilhouette baseline = {0}, wider = {0};
+    uint8_t *masks = NULL;
+    const struct DungeonMapDesc_Compat *map;
+    const struct DungeonMapTiles_Compat *tiles;
+    int ok = 0;
+    M11_GameView_Init(&state);
+    if (!M11_GameView_StartDm1(&state, archive) ||
+        state.world.party.mapIndex != 0 || state.world.party.mapX != 1 ||
+        state.world.party.mapY != 3 || state.world.party.direction != 2 ||
+        M11_GameView_HandleInput(&state, M12_MENU_INPUT_TURN_RIGHT) ==
+            M11_GAME_INPUT_IGNORED || state.world.party.direction != 3)
+        goto done;
+    scene = calloc(1, sizeof(*scene));
+    masks = malloc(320u * 200u * 3u);
+    frame.width = W; frame.height = H;
+    frame.hdrRgb = calloc((size_t)N * 3u, sizeof(float));
+    frame.depth = calloc(N, sizeof(float));
+    frame.normalXyz = calloc((size_t)N * 3u, sizeof(float));
+    frame.velocityXy = calloc((size_t)N * 2u, sizeof(float));
+    frame.materialId = calloc(N, sizeof(uint16_t));
+    if (!scene || !masks || !frame.hdrRgb || !frame.depth ||
+        !frame.normalXyz || !frame.velocityXy || !frame.materialId)
+        goto done;
+    dm1_modern_scene_init(scene);
+    map = &state.world.dungeon->maps[0];
+    tiles = &state.world.dungeon->tiles[0];
+    for (int z = 0; z < 32; ++z) for (int x = 0; x < 32; ++x) {
+        int solid = 1, sourceClass = 0;
+        if (x < map->width && z < map->height) {
+            unsigned char square = tiles->squareData[x * map->height + z];
+            unsigned element = (square & DUNGEON_SQUARE_MASK_TYPE) >> 5;
+            sourceClass = element == DUNGEON_ELEMENT_PIT ?
+                ((square & 0x08) ? 2 : 1) :
+                element == DUNGEON_ELEMENT_STAIRS ? 3 :
+                element == DUNGEON_ELEMENT_DOOR ?
+                (((square & 7) == 0 || (square & 7) == 5) ? 1 : 4) :
+                (element == DUNGEON_ELEMENT_CORRIDOR ||
+                 element == DUNGEON_ELEMENT_TELEPORTER) ? 1 : 0;
+            solid = sourceClass == 0 || sourceClass == 4;
+        }
+        if (!dm1_modern_scene_set_cell(scene, x, z, solid,
+                sourceClass == 4 ? 3u : 0u)) goto done;
+        scene->sourceClass[z][x] = (uint8_t)sourceClass;
+    }
+    if (!dm1_modern_t447_wall_probe(&state, &source, masks,
+            masks + 320u * 200u, masks + 2u * 320u * 200u,
+            320u * 200u)) goto done;
+    camera.x = camera.previousX = 1.5f;
+    camera.z = camera.previousZ = 3.5f;
+    camera.yawRadians = camera.previousYawRadians = 3.141592654f;
+    printf("STATIC_ENTRANCE map0(1,3,W) source wall=%u floor=%u ceiling=%u\n",
+           source.finalOwned, source.floorOwned, source.ceilingOwned);
+    if (source.wallSet != 0 || source.floorSet != 0 ||
+        source.finalOwned != 24864u || source.floorOwned != 3584u ||
+        source.ceilingOwned != 2016u ||
+        source.finalOwned + source.floorOwned + source.ceilingOwned !=
+            224u * 136u) goto done;
+    if (!measure_wall_fov("entrance", scene, &camera, &frame, masks,
+            NULL, 1.10f, &baseline) ||
+        !measure_wall_fov("entrance", scene, &camera, &frame, masks,
+            NULL, 1.35f, &wider) ||
+        baseline.tp != 99456u || baseline.fp != 22400u || baseline.fn ||
+        wider.tp != baseline.tp || wider.fp != baseline.fp || wider.fn)
+        goto done;
+    camera.fieldOfViewRadians = 1.35f;
+#ifdef FIRESTAFF_T447_GL
+    if (!verify_t447_frame_gpu(scene, &camera, &frame, 0)) goto done;
+#endif
+    ok = 1;
+done:
+    free(scene); free(masks);
+    free(frame.hdrRgb); free(frame.depth); free(frame.normalXyz);
+    free(frame.velocityXy); free(frame.materialId);
+    M11_GameView_Shutdown(&state);
+    return ok;
 }
 
 static int verify_public_mummy_modern_art_probe(M11_GameViewState* state)
@@ -1596,6 +1735,9 @@ int main(void)
         puts("SKIP: FIRESTAFF_DM1_PC34_ARCHIVE is not set");
         return 77;
     }
+    if (getenv("FIRESTAFF_DM1_STATIC_ENTRANCE_PROBE") &&
+        strcmp(getenv("FIRESTAFF_DM1_STATIC_ENTRANCE_PROBE"), "1") == 0)
+        return measure_entrance_static_pose(archive) ? 0 : 1;
     {
         FILE *media = fopen(archive, "rb");
         if (!media) {

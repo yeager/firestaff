@@ -56,14 +56,13 @@ int dm1_modern_t447_wall_probe(M11_GameViewState *state,
     uint8_t *base = NULL, *variant[2] = {NULL, NULL}, *restored = NULL;
     int ok = 0;
     if (!state || !out || !finalMask || !floorMask || !ceilingMask ||
-        maskCapacity < PAGE ||
-        state->world.gameTick != 447u || state->world.party.mapIndex != 1 ||
-        state->world.party.mapX != 6 || state->world.party.mapY != 0 ||
-        state->world.party.direction != 2) return 0;
+        maskCapacity < PAGE || !state->world.dungeon ||
+        (state->world.party.mapIndex != 1 && state->world.party.mapIndex != 0))
+        return 0;
     memset(out, 0, sizeof(*out));
     memset(finalMask, 0, PAGE);
-    out->wallSet = state->world.dungeon->maps[1].wallSet;
-    out->floorSet = state->world.dungeon->maps[1].floorSet;
+    out->wallSet = state->world.dungeon->maps[state->world.party.mapIndex].wallSet;
+    out->floorSet = state->world.dungeon->maps[state->world.party.mapIndex].floorSet;
     if (out->wallSet < 0 || out->wallSet > 3 ||
         out->floorSet < 0 || out->floorSet > 3) return 0;
     base = malloc(PAGE); restored = malloc(PAGE);
