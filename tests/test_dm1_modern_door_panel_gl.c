@@ -1,5 +1,6 @@
 #include "dm1_modern_door_bitmap.h"
 #include "dm1_modern_gl.h"
+#include "dm1_v1_center_door_render_pc34_compat.h"
 #include "firestaff_zip_extract.h"
 #include <SDL3/SDL.h>
 #include <stdint.h>
@@ -44,6 +45,63 @@ static void save_previews(const char *dir, int depth,
         }
         fclose(file);
     }
+}
+
+static int panel_samples(const Dm1ModernFrame *frame)
+{
+    int count = 0;
+    for (size_t i = 0; i < (size_t)W * H; ++i)
+        count += frame->materialId[i] == 15u;
+    return count;
+}
+
+static int check_motion_states(Dm1ModernScene *scene,
+    const Dm1ModernCamera *camera, Dm1ModernGl *gl, Dm1ModernFrame *frame,
+    const Dm1ModernDoorBitmap *snapshot, uint8_t *rgba,
+    int depthIndex, int vertical)
+{
+    int previous = 0;
+    if (!dm1_modern_door_bitmap_bind_panel_preview(scene, 5, 9,
+            depthIndex, snapshot, rgba, 262144u * 4u) ||
+        !dm1_modern_gl_upload_materials(gl, scene) ||
+        !dm1_modern_door_bitmap_set_legacy_frame_study_state(scene, 5, 9, 0) ||
+        !dm1_modern_gl_render(gl, scene, camera, frame) ||
+        panel_samples(frame) != 0) return 0;
+    for (int state = 1; state <= 4; ++state) {
+        DM1_CenterDoorBlitPc34 sourceBlits[2];
+        int samples;
+        int invalid = 0;
+        int expected = (vertical || state == 4) ? 1 : 2;
+        int sourceCount = dm1_v1_center_door_panel_blits_for_cell_pc34(
+                depthIndex, state, vertical, sourceBlits);
+        printf("D%d %s state=%d sourceSlices=%d\n", depthIndex + 1,
+               vertical ? "vertical" : "split", state, sourceCount);
+        if (sourceCount != expected ||
+            !dm1_modern_door_bitmap_set_legacy_frame_study_state(scene, 5, 9,
+                                                              state)) return 0;
+        for (int j = 0; j < sourceCount; ++j) {
+            if (sourceBlits[j].srcX < 0 || sourceBlits[j].srcY < 0 ||
+                sourceBlits[j].srcX + sourceBlits[j].width >
+                    snapshot->panel[depthIndex].width ||
+                sourceBlits[j].srcY + sourceBlits[j].height >
+                    snapshot->panel[depthIndex].height) ++invalid;
+        }
+        if (invalid) {
+            if (dm1_modern_gl_render(gl, scene, camera, frame)) return 0;
+            printf("D%d %s state=%d rejected: source blit exceeds bitmap\n",
+                   depthIndex + 1, vertical ? "vertical" : "split", state);
+            continue;
+        }
+        if (!dm1_modern_gl_render(gl, scene, camera, frame)) return 0;
+        samples = panel_samples(frame);
+        printf("D%d %s state=%d samples=%d\n", depthIndex + 1,
+               vertical ? "vertical" : "split", state, samples);
+        if (samples <= previous) return 0;
+        previous = samples;
+    }
+    printf("D%d %s states 0..4 source slices/GPU coverage agree\n",
+           depthIndex + 1, vertical ? "vertical" : "split");
+    return 1;
 }
 
 int main(void)
@@ -188,12 +246,7 @@ int main(void)
                 0, 0, 0, 0, &ornamented, rgba, 262144u * 4u) ||
             !dm1_modern_gl_upload_materials(&gl, &scene) ||
             !dm1_modern_gl_render(&gl, &scene, &camera, &frame)) goto done;
-        {
-            int panelSamples = 0;
-            for (size_t i = 0; i < (size_t)W * H; ++i)
-                panelSamples += frame.materialId[i] == 15u;
-            if (panelSamples < 100) goto done;
-        }
+        if (panel_samples(&frame) < 100) goto done;
         save_previews(getenv("FIRESTAFF_DM1_DOOR_PANEL_PREVIEW_DIR"), 3,
                       &ornamented.panel[0], rgba, &frame);
         printf("ornament/flip/mask changed %d/%d original indexed pixels\n",
@@ -226,17 +279,78 @@ int main(void)
                 &vertical, rgba, 262144u * 4u) ||
             !dm1_modern_gl_upload_materials(&gl, &scene) ||
             !dm1_modern_gl_render(&gl, &scene, &camera, &frame)) goto done;
-        {
-            int panelSamples = 0;
-            for (size_t i = 0; i < (size_t)W * H; ++i)
-                panelSamples += frame.materialId[i] == 15u;
-            if (panelSamples < 100) goto done;
-        }
+        if (panel_samples(&frame) < 100) goto done;
         save_previews(getenv("FIRESTAFF_DM1_DOOR_PANEL_PREVIEW_DIR"), 4,
                       &vertical.panel[0], rgba, &frame);
         printf("vertical Type1 closed panel graphic=%d rendered\n",
                vertical.panel[0].graphicIndex);
+        {
+            int previous = 0;
+            if (!dm1_modern_door_bitmap_set_legacy_frame_study_state(&scene, 5, 9,
+                                                                  0) ||
+                !dm1_modern_gl_render(&gl, &scene, &camera, &frame) ||
+                panel_samples(&frame) != 0) goto done;
+            for (int state = 1; state <= 4; ++state) {
+                DM1_CenterDoorBlitPc34 sourceBlits[2];
+                int samples;
+                if (dm1_v1_center_door_panel_blits_for_cell_pc34(
+                        0, state, 1, sourceBlits) != 1) goto done;
+                if (!dm1_modern_door_bitmap_set_legacy_frame_study_state(
+                        &scene, 5, 9, state) ||
+                    !dm1_modern_gl_render(&gl, &scene, &camera, &frame)) goto done;
+                samples = panel_samples(&frame);
+                save_previews(getenv("FIRESTAFF_DM1_DOOR_PANEL_PREVIEW_DIR"),
+                              10 + state, &vertical.panel[0], rgba, &frame);
+                printf("vertical state=%d panelSamples=%d\n", state, samples);
+                if (samples <= previous) goto done;
+                previous = samples;
+            }
+        }
+        if (!check_motion_states(&scene, &camera, &gl, &frame, &vertical,
+                                 rgba, 1, 1) ||
+            !check_motion_states(&scene, &camera, &gl, &frame, &vertical,
+                                 rgba, 2, 1)) goto done;
     }
+    /* Original map0 (5,9) Type0 split movement uses two source F0111
+     * slices at states 1..3 and the full panel at state 4. */
+    door.rawSquare = 0x94;
+    door.vertical = door.artType = door.mapDoorSet = 0;
+    door.frontGraphic[0] = 248;
+    door.frontGraphic[1] = 247;
+    door.frontGraphic[2] = 246;
+    if (!dm1_modern_scene_set_source_door(&scene, 5, 9, &door)) goto done;
+    camera.x = camera.previousX = 4.5f;
+    camera.z = camera.previousZ = 9.5f;
+    camera.yawRadians = camera.previousYawRadians = 0.0f;
+    if (!dm1_modern_door_bitmap_bind_panel_preview(&scene, 5, 9, 0,
+            &snapshot, rgba, 262144u * 4u) ||
+        !dm1_modern_gl_upload_materials(&gl, &scene)) goto done;
+    {
+        int previous = 0;
+        if (!dm1_modern_door_bitmap_set_legacy_frame_study_state(&scene, 5, 9,
+                                                              0) ||
+            !dm1_modern_gl_render(&gl, &scene, &camera, &frame) ||
+            panel_samples(&frame) != 0) goto done;
+        for (int state = 1; state <= 4; ++state) {
+            DM1_CenterDoorBlitPc34 sourceBlits[2];
+            int samples;
+            if (dm1_v1_center_door_panel_blits_for_cell_pc34(
+                    0, state, 0, sourceBlits) != (state == 4 ? 1 : 2)) goto done;
+            if (!dm1_modern_door_bitmap_set_legacy_frame_study_state(&scene, 5, 9,
+                                                                 state) ||
+                !dm1_modern_gl_render(&gl, &scene, &camera, &frame)) goto done;
+            samples = panel_samples(&frame);
+            save_previews(getenv("FIRESTAFF_DM1_DOOR_PANEL_PREVIEW_DIR"),
+                          20 + state, &snapshot.panel[0], rgba, &frame);
+            printf("split state=%d panelSamples=%d\n", state, samples);
+            if (samples <= previous) goto done;
+            previous = samples;
+        }
+    }
+    if (!check_motion_states(&scene, &camera, &gl, &frame, &snapshot,
+                             rgba, 1, 0) ||
+        !check_motion_states(&scene, &camera, &gl, &frame, &snapshot,
+                             rgba, 2, 0)) goto done;
     if (mean[0] == mean[1] && mean[1] == mean[2]) goto done;
     printf("three panel upload+render: %.3f ms total\n", renderNs / 1e6);
     {

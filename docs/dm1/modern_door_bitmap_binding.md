@@ -74,10 +74,40 @@ pixels affected by the two special masks.
 
 The original map0 (1,14) Type1 panel uses graphics 251/250/249 and vertical
 travel. A fully closed panel renders with the Type1 source image in the
-hidden GL fixture. Partial vertical travel and front/rear F0115 Thing passes
-remain unimplemented: the current Modern scene contract carries neither the
-source F0115 pass ordering nor source clipping segments. The live GPU door
-gate remains closed for these states. ReDMCSB DUNVIEW.C F0111 and DUNGEON.C
+hidden GL fixture. An explicitly named legacy-frame study maps the
+G0180/G0183/G0186 blits for states 1–3 onto the door plane: one vertically
+clipped strip for Type1 and two horizontally separated strips for Type0.
+Those frame tables belong to ReDMCSB's MEDIA009 path. They are **not** the
+PC34 I34E source geometry. The legacy blit coordinates choose the visible
+world rectangle and UV crop. State 0 draws only the frame. In the 448×272
+hidden GL study, Type1 material coverage rises 19,205 → 38,647 → 58,089 →
+70,200 pixels from states 1–4; Type0 split coverage rises 8,417 → 18,164 →
+24,999 → 36,723. These are exploratory coverage checks, not PC34 raster
+parity.
+
+D3 split states 1–3 fail closed: G0180 asks for a 40-pixel source slice,
+while original PC34 G246 decodes to 44×38. This mismatch exposed the
+platform mix rather than missing padding. ReDMCSB `DUNVIEW.C:4218–4337`
+uses G0180 only under `MEDIA009`; PC34 I34E selects `C3730` plus state and
+uses `COORD.C F0635` to clip the native bitmap against the authenticated
+C696 layout zone. `MEMORY.C F0616` copies the native bitmap's four-byte
+width/height header into the temporary surface. `DUNVIEW.C F0791` then
+passes the clipped zone and source offsets to `F0132_VIDEO_Blit`. Its source width/height come from the copied native
+bitmap, not a padded 40-pixel frame. No PC34 D3 split sample reaches row 40
+by the G0180 route. We do not yet have the exact C696 door-zone records and
+F0635 output bound to the Modern fixture, so all live partial doors stay on
+the classic renderer. The [prior pinned PCRECOMP probe](../reference/pcrecomp_dm1_pc34_original_probe.md)
+unpacked original PC34 `FIRES`, but did not identify F0111/F0635 machine-code addresses or a
+door-state trace. It cannot independently validate a clip coordinate yet.
+
+F0115 rear/front Thing ordering remains unimplemented. ReDMCSB DUNVIEW.C
+F0676/F0677 draws floor ornament, F0115 pass1 (`0x0128` rear cells), F0111
+door, then F0115 pass2 (`0x0349` front cells). Firestaff's classic scheduler
+keeps that order in `m11_dm1_f0128_dispatch_door_pass1_square` and the
+foreground phase. The geometric scene currently carries primitives without
+source pass or source clipping metadata; ordinary depth testing alone cannot
+reproduce the source order for all objects. The live GPU door gate remains
+closed. ReDMCSB DUNVIEW.C F0111 and DUNGEON.C
 F0173/F0174 own those source decisions; `src/engine/m11_game_view.c` uses
 the same helpers in `m11_dm1_door_panel_graphic` and
 `m11_dm1_door_ornament_info`.

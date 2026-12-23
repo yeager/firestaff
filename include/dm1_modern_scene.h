@@ -84,6 +84,8 @@ typedef struct Dm1ModernSourceDoor {
     uint8_t mapDoorSet;     /* DoorThing.Type selects Map.DoorSet0 or 1. */
     int16_t frontGraphic[3]; /* Source D1, D2, D3 panel graphic IDs. */
     uint8_t panelPreviewMaterialId; /* Fixture-only GPU panel; 0 disables. */
+    uint8_t panelPreviewDepthIndex;  /* Fixture D1/D2/D3 panel. */
+    uint8_t panelPreviewDoorState;   /* Legacy frame study 0..5; 4 is closed. */
 } Dm1ModernSourceDoor;
 
 typedef struct Dm1ModernScene {

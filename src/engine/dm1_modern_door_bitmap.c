@@ -196,7 +196,7 @@ int dm1_modern_door_bitmap_bind_panel_preview_composed(Dm1ModernScene *scene,
     for (i = 0; i < count; ++i) {
         uint8_t index = indexed[i];
         memcpy(&rgba[i * 4u], snapshot->paletteRgb[index], 3);
-        rgba[i * 4u + 3u] = 255;
+        rgba[i * 4u + 3u] = index == 10 ? 0 : 255;
     }
     free(indexed);
     /* Slot 15 is reserved for one study panel. No host path sets this flag. */
@@ -207,5 +207,19 @@ int dm1_modern_door_bitmap_bind_panel_preview_composed(Dm1ModernScene *scene,
     material->albedo = (Dm1ModernTexture){rgba, panel->width, panel->height,
                                          panel->width * 4};
     source->panelPreviewMaterialId = 15;
+    source->panelPreviewDepthIndex = (uint8_t)depthIndex;
+    source->panelPreviewDoorState = 4;
+    return 1;
+}
+
+int dm1_modern_door_bitmap_set_legacy_frame_study_state(Dm1ModernScene *scene,
+    int x, int z, int doorState)
+{
+    Dm1ModernSourceDoor *source;
+    if (!scene || x < 0 || z < 0 || x >= DM1_MODERN_GRID_SIZE ||
+        z >= DM1_MODERN_GRID_SIZE || doorState < 0 || doorState > 5) return 0;
+    source = &scene->sourceDoor[z][x];
+    if (!source->present || !source->panelPreviewMaterialId) return 0;
+    source->panelPreviewDoorState = (uint8_t)doorState;
     return 1;
 }

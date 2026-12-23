@@ -48,5 +48,8 @@ int dm1_modern_door_bitmap_bind_panel_preview_composed(Dm1ModernScene *scene,
     int x, int z, int depthIndex, int flipMask, int destroyed,
     int thievesEye, const Dm1ModernDoorBitmap *snapshot,
     uint8_t *rgba, size_t rgbaCapacity);
+/* Older G0180/G0183/G0186 frame study only. PC34 I34E uses C696 zones. */
+int dm1_modern_door_bitmap_set_legacy_frame_study_state(Dm1ModernScene *scene,
+    int x, int z, int doorState);
 
 #endif

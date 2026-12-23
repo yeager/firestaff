@@ -1,4 +1,5 @@
 #include "dm1_modern_gl.h"
+#include "dm1_v1_center_door_render_pc34_compat.h"
 
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_opengl.h>
@@ -252,7 +253,9 @@ static const char fragment_shader[]=
  "uniform float pointShadowSoftness;\n"
  "void main(){ vec3 n=normalize(vNormal);\n"
  " vec3 v=normalize(vec3(cameraXZ.x-vWorldPosition.x,-vWorldPosition.y,cameraXZ.y-vWorldPosition.z));\n"
- " float layer=round(vProperties.z); vec3 albedo=pow(texture(albedoMaps,vec3(vUv,layer)).rgb,vec3(2.2));\n"
+ " float layer=round(vProperties.z); vec4 albedoSample=texture(albedoMaps,vec3(vUv,layer));\n"
+ " if(vSpriteLayer< -1.1&&vSpriteLayer> -1.4&&albedoSample.a<0.5)discard;\n"
+ " vec3 albedo=pow(albedoSample.rgb,vec3(2.2));\n"
  " vec3 mapNormal=vSpriteLayer< -1.5?vec3(0,0,1):texture(normalMaps,vec3(vUv,layer)).rgb*2.0-1.0;\n"
  " vec3 detail=vec3(0.5,0.5,0.5);\n"
  " if(vSpriteLayer< -1.5&&meshDetailStrength>0.0){\n"
@@ -763,9 +766,51 @@ static int door_quad(VertexList *list,const Dm1ModernScene *scene,
    * texture v=0, so top geometry samples v=0 and bottom samples v=1. */
   a.u=d.u=0.0f;b.u=c.u=1.0f;
   a.v=b.v=1.0f;c.v=d.v=0.0f;
+  a.spriteLayer=b.spriteLayer=c.spriteLayer=d.spriteLayer=-1.25f;
  }
  a.tint=b.tint=c.tint=d.tint=tint;
  return quad(list,a,b,c,d);
+}
+
+/* Exploratory G0180/G0183/G0186 MEDIA009 frame study. PC34 I34E uses
+ * C696/F0635 zones instead; no live host sets panelPreviewMaterialId. */
+static int door_preview_slices(VertexList *list,const Dm1ModernScene *scene,
+    int x,int z,int axis,float sign,unsigned material){
+ const Dm1ModernSourceDoor *source=&scene->sourceDoor[z][x];
+ DM1_CenterDoorRenderPlanPc34 plan;
+ DM1_CenterDoorBlitPc34 blits[2];
+ int count,i;
+ if(!dm1_v1_center_door_render_plan_for_depth_pc34(
+        source->panelPreviewDepthIndex,&plan))return 0;
+ count=dm1_v1_center_door_panel_blits_for_cell_pc34(
+        source->panelPreviewDepthIndex,source->panelPreviewDoorState,
+        source->vertical,blits);
+ if(source->panelPreviewDoorState!=0&&count==0)return 0;
+ if(scene->materials[material].albedo.width<=0||
+    scene->materials[material].albedo.height<=0)return 0;
+ for(i=0;i<count;i++){
+  const DM1_CenterDoorBlitPc34 *b=&blits[i];
+  const float left=0.13f+0.74f*(b->dstX-plan.closedPanel.dstX)/plan.closedPanel.width;
+  const float right=0.13f+0.74f*(b->dstX+b->width-plan.closedPanel.dstX)/plan.closedPanel.width;
+  const float top=0.34f-0.77f*(b->dstY-plan.closedPanel.dstY)/plan.closedPanel.height;
+  const float bottom=0.34f-0.77f*(b->dstY+b->height-plan.closedPanel.dstY)/plan.closedPanel.height;
+  const float u0=(float)b->srcX/scene->materials[material].albedo.width;
+  const float u1=(float)(b->srcX+b->width)/scene->materials[material].albedo.width;
+  const float v0=(float)b->srcY/scene->materials[material].albedo.height;
+  const float v1=(float)(b->srcY+b->height)/scene->materials[material].albedo.height;
+  GlVertex *v;
+  if(b->width<=0||b->height<=0||b->srcX<0||b->srcY<0||
+     b->srcX+b->width>scene->materials[material].albedo.width||
+     b->srcY+b->height>scene->materials[material].albedo.height)return 0;
+  if(!door_quad(list,scene,x,z,axis,sign,material,left,right,bottom,top,
+                1.0f,0.0f))return 0;
+  v=&list->data[list->count-6];
+  v[0].u=v[3].u=v[5].u=u0;
+  v[1].u=v[2].u=v[4].u=u1;
+  v[0].v=v[1].v=v[3].v=v1;
+  v[2].v=v[4].v=v[5].v=v0;
+ }
+ return 1;
 }
 
 static int door_geometry(VertexList *list,const Dm1ModernScene *scene,
@@ -790,9 +835,9 @@ static int door_geometry(VertexList *list,const Dm1ModernScene *scene,
  DQ(0,1.0f,1.0f+rightWing,-0.5f,0.5f,1.0f,0.0f);
  DQ(0,0.13f,0.87f,0.34f,0.5f,1.0f,0.0f);
  DQ(0,0.13f,0.87f,-0.5f,-0.43f,1.0f,0.0f);
- DQ(panelMaterial?panelMaterial:2,0.13f,0.87f,-0.43f,0.34f,
-    panelMaterial?1.0f:0.12f,0.0f);
- if(panelMaterial)return 1; /* Source panel carries its own decoration. */
+ if(panelMaterial)return door_preview_slices(list,scene,x,z,axis,sign,
+                                              panelMaterial);
+ DQ(2,0.13f,0.87f,-0.43f,0.34f,0.12f,0.0f);
  DQ(2,0.488f,0.512f,-0.43f,0.34f,0.035f,0.006f);
  DQ(2,0.13f,0.142f,-0.43f,0.34f,0.07f,0.006f);
  DQ(2,0.858f,0.87f,-0.43f,0.34f,0.07f,0.006f);
