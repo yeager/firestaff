@@ -135,3 +135,122 @@ closed. ReDMCSB DUNVIEW.C F0111 and DUNGEON.C
 F0173/F0174 own those source decisions; `src/engine/m11_game_view.c` uses
 the same helpers in `m11_dm1_door_panel_graphic` and
 `m11_dm1_door_ornament_info`.
+
+## Original PC34 D1C partial-door pixel receipt
+
+A controlled original-media route recruited CHANI from the Hall mirror and
+stepped onto the Hall pressure plate. The Firestaff source runtime recorded
+map0 door `(5,9)` raw `0x93`, `0x92`, `0x91`, `0x90` at ticks 288–291, which
+are states 3, 2, 1, 0. Turning left during the first partial state produced
+party `(6,9,W)` at tick 288, raw `0x93`. This diagnostic used the original
+PC34 archive and public movement/click input. An unrelated D3 floor-plate
+visual assertion in the existing monster test was bypassed only for the
+temporary trace; its source file was restored. The normal test remains
+unchanged.
+
+The same input sequence ran in local DOSBox-X 2026.08.02. Its first
+partial-door frame showed the D1C vertical grate; the next distinct frame
+showed the shorter panel, then a fully open frame. The emulator's internal
+tick was not read, so state assignment comes from source-panel pixel matching
+and the controlled Firestaff raw-square receipt. Original D1 graphic 248
+(96×88), clipped through authenticated C696/F0635, matched **3,339/3,339**
+opaque source pixels in the first partial frame (state 3) and
+**1,015/1,015** in the shorter frame (state 1). The state-1 to open change
+occupied exactly screen rectangle `(64,48)–(159,70)`, the 96×23 C696 span.
+The local [pixel comparison probe](../../scripts/probes/dm1_pc34_partial_emulator_pixels.py)
+reproduces these counts from caller-provided private captures. It requires
+Pillow; no original frames or panel pixels are committed.
+
+At the same tick-288 `(6,9,W)` pose, the existing classic indexed frame,
+expanded with the original LIGHT0 VGA palette, differed from the DOSBox-X
+frame at **0/30,464 viewport pixels**. This D1C vertical partial case needs
+no classic renderer change. Full-frame differences were 219 pixels outside
+the viewport, so this is a viewport receipt. Private diagnostics remain
+under `.codex-scratch/pc34-partial-emulator2`, `pc34-partial-source`, and
+`classic-partial.pgm`; SHA-256 values for the three emulator frames are
+`25b354d2b1f8e5ef72057aa6507ffc01ef0796ba65224ce44e117d2cf4bcf755`,
+`3e542f1b30cbfe1525a86033e99ac400418fd658cbb57aca3187312e1f9ad46f`,
+and `eb4fb03798ebeaccf59b881aa005c16ac035c6277b34c05a885def9e33528ef5`.
+The DOSBox capture script's multi-frame health gate flagged the last open
+frame as a duplicate of its predecessor; those frames are intentionally
+treated as one stable open state. The first partial and shorter frames are
+distinct.
+
+The `(5,9)` door square has only Door Thing `0x0099` (type 0, cell 0).
+F0115 pass 1 and pass 2 therefore have no source object on that square to
+reorder. The scheduler did execute its pass-1, panel and foreground phases,
+but this pose does not validate rear/front Thing overlap. D3 split doors and
+doors with rear/front Things still require independent original-media
+receipts; the live GPU door gate remains closed.
+
+A read-only census through `F0511_DUNGEON_GetSquareFirstThing_Compat` and
+the decoded Door `next` links found 170 door squares across the original
+PC34 dungeon, with no following Thing on a door square. Map0 has three
+doors: `(1,2)` raw `0x9c`, Type0 split, ornament ordinal 1, no button;
+`(5,9)` raw `0x94`, Type0 vertical, no button/ornament; and `(1,14)` raw
+`0x9c`, Type1 vertical, button 1. This census narrows the F0115 overlap
+question to things on adjacent visible squares and their source pass order;
+it does not establish a D3 split partial-door pixel receipt. The census
+used a temporary diagnostic in the original-media door test and its source
+file was restored.
+
+The map0 split door `(1,2)` has a specific public-input route constraint.
+Original sensor Thing `0x0e12` at party square `(1,3)` is floor type 8,
+data 27, effect SET, target `(1,2)`. ReDMCSB `MOVESENS.C F0276:1710–1714`
+triggers that sensor only when the party possesses object type 27; `DEFS.H`
+names type 27 as the Firestaff. The original door Thing `0x006b` is split,
+ornament ordinal 1, and has no button. The initial Hall route therefore
+cannot open it. A search of local original PC34 saves found none carrying a
+verified Firestaff near map0 start. The reachable split doors on maps 1–2
+also have no direct button and require separate source routes. The focused
+original-media door test now pins the map0 door and possession sensor
+metadata. A D3 split emulator capture remains open; no state or artwork is
+fabricated to satisfy it.
+
+A read-only census found 20 split doors in the original PC34 dungeon. Only
+four have a door button: map4 `(4,25)`, map8 `(7,12)`, and map10 `(10,27)`
+and `(20,27)`. None is on maps 0–2. The nearest alternate public-input
+candidate is map1 `(18,18)`, which has a floor-party sensor at `(19,17)`
+(Thing `0x0c34`, type 3, effect 1) and another sensor at `(20,18)`; no
+validated input route from the map1 entrance `(6,0)` to this pressure plate
+is currently available. The other map1 split doors use wall/object sensors
+at `(17,20)`, `(24,11)`, and `(30,8)`, also without captured routes. This
+census identifies candidates but does not establish a D3 split emulator
+pose. Temporary census instrumentation was removed after inspection.
+
+A read-only map1 topology check starts at the proven first-dungeon arrival
+`(6,0)` and targets the pressure plate `(19,17)`. Treating only corridor,
+stairs, doors, fake walls and teleporter cells as traversable leaves that
+plate disconnected; a purely geometric shortest path appears only when a
+pit is also allowed. That permissive path is 148 cell steps and crosses
+multiple door cells, a teleporter and the pit at `(24,5)`. It is not a
+valid gameplay route because the pit and teleporter have source behavior
+beyond grid adjacency. The other map1 split doors at `(18,20)`, `(25,11)`
+and `(31,8)` are likewise beyond this unresolved section; map2 `(31,25)`
+is deeper still. There is therefore no validated short original PC34
+public-input D3 split pose in maps 0–2. The D3 split emulator capture stays
+open, without interpreting a permissive grid path as a playable route.
+
+## D1 vertical GPU material lighting boundary
+
+The optional hidden-GL source panel fixture is a physically lit material
+preview, and its rendered door is visibly darker and cooler than the
+original LIGHT0 indexed palette. A local 448×272 closed Type0 G248 study
+sampled the geometry-projected source gray `(146,146,146)` texels; their
+displayed GPU median was approximately `(34,41,53)` across 2,449 in-frame
+samples. Source dark gray `(73,73,73)` yielded about `(24,28,36)` across
+862 samples. These are diagnostic correspondences through a downsampled
+64×64 upload and perspective projection, not a same-pose pixel parity
+metric. The local [lighting sample probe](../../scripts/probes/dm1_modern_door_lighting_sample.py)
+recomputes them from the fixture's private source and GPU PPMs. The same
+fixture now exercises the authenticated D1 vertical partial states: state 3
+draws 30,615 material samples at 448×272. With `--state3`, source gray
+`(146,146,146)` maps to displayed median `(34,41,53)` across 2,147
+projected samples. The source panel contains transparent color 10; those
+pixels show the underlying geometric scene and were excluded. The shader converts
+source sRGB to linear, applies its current directional/point/environment
+PBR lighting, then the fixture applies ACES-like tone mapping. That path
+does not preserve the indexed LIGHT0 output by design. A reviewed material
+lighting target and same-pose geometric projection check would be needed
+before changing exposure or claiming visual parity. The live GPU door gate
+remains closed.

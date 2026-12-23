@@ -96,7 +96,7 @@ typedef struct GlState {
  GLuint contactFbo,contactTexture;
  int contactApplied;
  int temporalIndex,temporalValid,temporalResolved;
- GLuint albedoArray,normalArray,roughnessArray,environment,brdfLut,pointShadow,spriteArray,meshDetail;
+ GLuint albedoArray,normalArray,roughnessArray,environment,diffuseEnvironment,brdfLut,pointShadow,spriteArray,meshDetail;
  int environmentLevels;
  int width,height;
  SDL_GLContext ownerContext;
@@ -193,6 +193,35 @@ static void prefilter_texel(const Dm1ModernEnvironment *env,const float fallback
  if(weight>0.0f)for(c=0;c<3;c++)out[c]/=weight;
 }
 
+static void diffuse_irradiance_texel(const Dm1ModernEnvironment *env,
+                                    const float fallback[3],float u,float v,
+                                    float out[3]){
+ float normal[3],tangent[3],bitangent[3],theta=v*3.14159265f;
+ int i,c;
+ if(!env->linearRgb){memcpy(out,fallback,3*sizeof(float));return;}
+ normal[0]=cosf((u-0.5f)*6.2831853f)*sinf(theta);
+ normal[1]=cosf(theta);
+ normal[2]=sinf((u-0.5f)*6.2831853f)*sinf(theta);
+ tangent[0]=-normal[2];tangent[1]=0.0f;tangent[2]=normal[0];
+ {float length=sqrtf(tangent[0]*tangent[0]+tangent[2]*tangent[2]);
+  if(length<0.0001f){tangent[0]=1.0f;tangent[2]=0.0f;}
+  else{tangent[0]/=length;tangent[2]/=length;}}
+ bitangent[0]=normal[1]*tangent[2];
+ bitangent[1]=normal[2]*tangent[0]-normal[0]*tangent[2];
+ bitangent[2]=-normal[1]*tangent[0];
+ out[0]=out[1]=out[2]=0.0f;
+ for(i=0;i<32;i++){
+  float radius=sqrtf((i+0.5f)/32.0f);
+  float height=sqrtf(fmaxf(0.0f,1.0f-radius*radius));
+  float angle=6.2831853f*radical_inverse((unsigned)i);
+  float direction[3],radiance[3];
+  for(c=0;c<3;c++)direction[c]=normal[c]*height+
+      radius*(tangent[c]*cosf(angle)+bitangent[c]*sinf(angle));
+  sample_environment(env,fallback,direction,radiance);
+  for(c=0;c<3;c++)out[c]+=radiance[c]/32.0f;
+ }
+}
+
 static void integrate_brdf(float nv,float rough,float out[2]){
  float view[3]={sqrtf(fmaxf(0.0f,1.0f-nv*nv)),0.0f,nv};
  int i;
@@ -245,7 +274,7 @@ static const char fragment_shader[]=
  "uniform vec2 previousJitter;\n"
  "uniform float tanHalf; uniform float aspect;\n"
  "uniform sampler2DArray albedoMaps; uniform sampler2DArray normalMaps; uniform sampler2DArray roughnessMaps;\n"
- "uniform sampler2D environmentMap;\n"
+ "uniform sampler2D environmentMap; uniform sampler2D diffuseEnvironmentMap;\n"
  "uniform sampler2D brdfMap; uniform float environmentMaxLod;\n"
  "uniform sampler2D pointShadowMap;\n"
  "uniform sampler2DArray spriteMaps;\n"
@@ -278,8 +307,10 @@ static const char fragment_shader[]=
  " vec3 linear=(base*(1.0-metal)/3.14159265+spec)*lightColor*lightIntensity*nl;\n"
  " vec3 reflectDir=reflect(-v,n); vec2 envUv=vec2(atan(reflectDir.z,reflectDir.x)/6.2831853+0.5,acos(clamp(reflectDir.y,-1.0,1.0))/3.14159265);\n"
  " vec3 envSpec=textureLod(environmentMap,envUv,rough*environmentMaxLod).rgb;\n"
+ " vec2 diffuseUv=vec2(atan(n.z,n.x)/6.2831853+0.5,acos(clamp(n.y,-1.0,1.0))/3.14159265);\n"
+ " vec3 envDiffuse=texture(diffuseEnvironmentMap,diffuseUv).rgb;\n"
  " vec2 brdf=texture(brdfMap,vec2(nv,rough)).rg;\n"
- " linear+=environmentColor*base*(1.0-metal)*0.55+envSpec*(f0*brdf.x+brdf.y);\n"
+ " linear+=envDiffuse*base*(1.0-metal)*0.55+envSpec*(f0*brdf.x+brdf.y);\n"
  " vec3 pointVector=pointPosition-vWorldPosition; float pointDistance=length(pointVector);\n"
  " if(pointRadius>0.0&&pointDistance>0.0001&&pointDistance<pointRadius){\n"
  " float falloff=1.0-pointDistance/pointRadius;\n"
@@ -520,6 +551,7 @@ void dm1_modern_gl_destroy(Dm1ModernGl *backend){
   if(state->normalArray)state->gl.DeleteTextures(1,&state->normalArray);
   if(state->roughnessArray)state->gl.DeleteTextures(1,&state->roughnessArray);
   if(state->environment)state->gl.DeleteTextures(1,&state->environment);
+  if(state->diffuseEnvironment)state->gl.DeleteTextures(1,&state->diffuseEnvironment);
   if(state->brdfLut)state->gl.DeleteTextures(1,&state->brdfLut);
   if(state->pointShadow)state->gl.DeleteTextures(1,&state->pointShadow);
   if(state->spriteArray)state->gl.DeleteTextures(1,&state->spriteArray);
@@ -601,11 +633,12 @@ int dm1_modern_gl_create(Dm1ModernGl *backend,int width,int height){
  s->gl.TexParameteri(GL_TEXTURE_2D_ARRAY,GL_TEXTURE_MIN_FILTER,GL_NEAREST);
  s->gl.TexParameteri(GL_TEXTURE_2D_ARRAY,GL_TEXTURE_MAG_FILTER,GL_NEAREST);
  s->gl.GenTextures(1,&s->environment);
+ s->gl.GenTextures(1,&s->diffuseEnvironment);
  s->gl.GenTextures(1,&s->brdfLut);
  s->gl.GenTextures(1,&s->pointShadow);
  if(!s->vao||!s->vbo||!s->hdr||!s->presentTexture||!s->material||!s->normal||!s->velocity||!s->depth||
     !s->albedoArray||!s->normalArray||!s->roughnessArray||!s->spriteArray||!s->meshDetail||
-    !s->environment||!s->brdfLut||!s->pointShadow)goto fail;
+    !s->environment||!s->diffuseEnvironment||!s->brdfLut||!s->pointShadow)goto fail;
  s->gl.GenFramebuffers(1,&s->fbo);
  s->gl.BindFramebuffer(GL_FRAMEBUFFER,s->fbo);
  s->gl.FramebufferTexture2D(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,GL_TEXTURE_2D,s->hdr,0);
@@ -698,6 +731,24 @@ int dm1_modern_gl_upload_materials(Dm1ModernGl *backend,
   g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
   g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_REPEAT);
   g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
+  {
+   enum { DIFFUSE_W=16, DIFFUSE_H=8 };
+   int iy,ix;
+   g->ActiveTexture(GL_TEXTURE8);
+   g->BindTexture(GL_TEXTURE_2D,state->diffuseEnvironment);
+   for(iy=0;iy<DIFFUSE_H;iy++)for(ix=0;ix<DIFFUSE_W;ix++){
+    float color[3];
+    diffuse_irradiance_texel(environment,fallback,
+        (ix+0.5f)/DIFFUSE_W,(iy+0.5f)/DIFFUSE_H,color);
+    for(c=0;c<3;c++)packed[((size_t)iy*DIFFUSE_W+ix)*3+c]=color[c];
+   }
+   g->TexImage2D(GL_TEXTURE_2D,0,GL_RGB16F,DIFFUSE_W,DIFFUSE_H,0,
+                 GL_RGB,GL_FLOAT,packed);
+   g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);
+   g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
+   g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_REPEAT);
+   g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
+  }
   free(packed);
   {
    enum { LUT=64 };
@@ -1170,6 +1221,7 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
  uniform_integer(g,state->program,"normalMaps",1);
  uniform_integer(g,state->program,"roughnessMaps",2);
  uniform_integer(g,state->program,"environmentMap",3);
+ uniform_integer(g,state->program,"diffuseEnvironmentMap",8);
  uniform_integer(g,state->program,"brdfMap",4);
  uniform_integer(g,state->program,"pointShadowMap",5);
  uniform_integer(g,state->program,"spriteMaps",6);
@@ -1185,6 +1237,7 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
  g->ActiveTexture(GL_TEXTURE5);g->BindTexture(GL_TEXTURE_2D,state->pointShadow);
  g->ActiveTexture(GL_TEXTURE6);g->BindTexture(GL_TEXTURE_2D_ARRAY,state->spriteArray);
  g->ActiveTexture(GL_TEXTURE7);g->BindTexture(GL_TEXTURE_2D,state->meshDetail);
+ g->ActiveTexture(GL_TEXTURE8);g->BindTexture(GL_TEXTURE_2D,state->diffuseEnvironment);
  g->BindVertexArray(state->vao);g->BindBuffer(GL_ARRAY_BUFFER,state->vbo);
  g->BufferData(GL_ARRAY_BUFFER,(ptrdiff_t)list.count*sizeof(GlVertex),list.data,GL_STREAM_DRAW);
  g->EnableVertexAttribArray(0);g->VertexAttribPointer(0,3,GL_FLOAT,GL_FALSE,sizeof(GlVertex),(void *)0);

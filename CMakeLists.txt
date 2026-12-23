@@ -80486,6 +80486,7 @@ if(BUILD_TESTING AND TARGET firestaff_dm1_modern_gl)
         tests/test_dm1_modern_door_panel_gl.c)
     target_link_libraries(test_dm1_modern_door_panel_gl PRIVATE
         firestaff_dm1_modern_door_bitmap firestaff_dm1_modern_gl
+        firestaff_dm1_modern_hdri
         firestaff_m11 firestaff_m12 firestaff_zip_extract SDL3::SDL3 m)
     add_test(NAME dm1_modern_door_panel_gl COMMAND test_dm1_modern_door_panel_gl)
 endif()

@@ -1,6 +1,9 @@
 #include "dm1_modern_gl.h"
 
 #include <SDL3/SDL.h>
+#ifdef NDEBUG
+#undef NDEBUG
+#endif
 #include <assert.h>
 #include <math.h>
 #include <stdlib.h>
@@ -221,6 +224,36 @@ int main(void){
  assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
  assert(fabsf(frame.velocityXy[((H/2)*W+W/2)*2]-0.25f)<0.06f);
  assert(fabsf(frame.velocityXy[((H/2)*W+W/2)*2+1]+0.25f)<0.06f);
+ {
+  Dm1ModernPostFx post={0};
+  float *original=malloc((size_t)N*3*sizeof(float));
+  double cutVelocity=0.0,stillVelocity=0.0,cutBlur=0.0,stillBlur=0.0;
+  int pass,pixel;
+  assert(original);
+  post.motionBlurStrength=0.2f;
+  camera.jitterX=camera.jitterY=0.0f;
+  camera.previousJitterX=camera.previousJitterY=0.0f;
+  for(pass=0;pass<2;pass++){
+   camera.previousYawRadians=pass?camera.yawRadians:
+       camera.yawRadians+1.57079633f;
+   assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
+   memcpy(original,frame.hdrRgb,(size_t)N*3*sizeof(float));
+   for(pixel=0;pixel<N;pixel++)if(frame.depth[pixel]<6.0f){
+    double magnitude=fabs(frame.velocityXy[pixel*2])+fabs(frame.velocityXy[pixel*2+1]);
+    if(pass)stillVelocity=fmax(stillVelocity,magnitude);
+    else cutVelocity=fmax(cutVelocity,magnitude);
+   }
+   assert(dm1_modern_postprocess(&frame,scratch,&post));
+   for(pixel=0;pixel<N*3;pixel++){
+    double delta=fabs(frame.hdrRgb[pixel]-original[pixel]);
+    if(pass)stillBlur+=delta;
+    else cutBlur+=delta;
+   }
+  }
+  assert(cutVelocity>8.0&&stillVelocity<0.1&&
+         cutBlur>stillBlur+0.1);
+  free(original);
+ }
  {
   Dm1ModernPostFx post={0};
   post.contactAoStrength=0.5f;

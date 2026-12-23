@@ -399,3 +399,61 @@ fighter HP. Local result:
 exit 1, exact 20-key original profile plus one diagnostic flag, log SHA-256
 `f79dc19af1e788a7f424b67961d6fbe1e8d2c03674fb575e35cb6abfe52bdef2`.
 The original archive checksum was unchanged.
+
+## Queued east-lure reaction at the safe stop
+
+At T30368 `(0,6,N)`, the original source timeline had both group36 and
+37 reactions due T30383. The east tile `(1,6)` was `F0702 MOVE_OK` and
+unoccupied but adjacent to group37 `(2,6)`, so the fighter-HP contact
+check rejected entry. Fifteen bounded public idle ticks through T30383
+held HP30/37/48 and both group positions. On the next tick, group37 moved
+onto `(1,6)` itself and group36 moved from `(0,3)` to `(0,4)`. The party
+stayed at `(0,6)` with HP unchanged, but nearest distance became one; the
+trial stopped without entering the occupied east tile. Waiting for this
+queued reaction does not open the route. The temporary controller was
+reverted. Local original-media result:
+`.codex-scratch/map3-prisoner-east-wait-replay/run-rxfvou9i/result.json`,
+exit 1, exact 20-key original profile plus one diagnostic flag, log SHA-256
+`085732ff522269837ffff24422ce37a17372d236a05e8f097480ac01a6a62c9d`.
+The original archive checksum was unchanged.
+
+## Finite combat preparation frontier
+
+The original PC34 creature table in `src/memory/memory_creature_ai_pc34_compat.c`
+identifies resident group37 as two C15 Magenta Worms. Its source attack is 45
+with poison-on-bite. The live T29898 group37 active HP was 142+143. The
+current fighter IAIDO reached T30368 at HP37/97, below the conservative
+one-hit source attack threshold. WUUF's only four mana at T29898 paid for a
+public Lo Vi using the original empty flask `0x6015`; it made potion power46,
+healed IAIDO HP21 to37, and left WUUF at zero mana. The later route held
+IAIDO HP37 but did not find another safe potion during the close pursuit.
+At the T30348 checkpoint the party had CHANI/IAIDO/WUUF mana27/17/4 and
+HP30/37/48. Mana alone does not establish a safe ranged kill against two
+worms with 285 active HP, and the previous authenticated Katana contact did
+not retire a worm. The promising untested preparation is a higher-power
+IAIDO Vi at a genuinely separated earlier square using the same single
+flask, public inventory/rune inputs, and source mana/Healing checks. Its
+casting time and resulting group position must be measured before it can
+replace the current route.
+
+## Earlier paid IAIDO Vi preparation trial
+
+At T30336 `(3,3,N)`, the original-media party had HP30/37/48,
+mana27/17/4, IAIDO Healing skill four, empty flask `0x6015` with one
+source owner, and nearest group distance four. The existing public
+inventory/rune/mouth helper paid nine IAIDO mana for a power-three Lo Vi.
+The original flask became a power-120 potion and returned to WUUF; drinking
+it raised IAIDO HP37 to61 at T30337 while the nearest group stayed four
+squares away. The cast cost one native tick and left IAIDO mana eight.
+A separate bounded continuation reached `(0,4,N)` at T30349, HP30/61/48,
+mana27/8/4, group36 `(0,2)` and group37 `(1,5)`. This is the same resident
+arrangement as the unprepared T30348 handoff, shifted one tick, with IAIDO
+above C15's source attack45. The trial stopped before contact. This local
+heal and handoff do not yet prove survival against two active worms or
+poison. Temporary trial code was not retained. Original archive SHA-256
+stayed `6d9ce72e827e066d5dd4a9294f0258801bbb32e7cdbe09a20e6b47308fd46a33`.
+Local results:
+`.codex-scratch/map3-prisoner-vi-prep-replay/run-7ywdg34x/result.json`
+(log SHA-256 `6d91a57895129ed4f3be47fe4c97e79fdadae1e675e66f0846679743c14d9673`),
+`.codex-scratch/map3-prisoner-vi-prep-handoff/run-dv3qwycs/result.json`
+(log SHA-256 `e6f270a091a599bb6efa2e33e82f9c45de4f330ab3454b61718408ffa006304c`).
