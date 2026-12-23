@@ -723,3 +723,27 @@ No ration was picked up or fed in either trial, and both controller
 branches were reverted. The original archive and unmodified 20-key
 profile were used throughout. The southern grave resource frontier
 therefore remains open.
+
+## Earlier map3 food and mandatory Iron locks
+
+Greatstone's plain-HTTP map4 listing suggests a further Drumstick at
+runtime map3 `(12,21)`. Original-media read-only checks identify it as
+Thing6877, icon174, nutrition990, with exactly one floor owner; the other
+floor Thing68AE is nonfood. From the verified west-food checkpoint
+`(6,18,N)` at T26366, F0702/group-aware `dm1m3_walk_one` returns no
+source-open path. The earlier east-side waypoint `(10,18,N)` at T26333
+likewise returns no path, nearest live group distance four. Both
+controller probes were reverted without moving or touching Thing6877.
+Their private log SHA-256 values are respectively
+`d93ac8fdf7026b1f8cadb76d2be996307d63e7e934e1e86c93f84d229af1bed5`
+and `e0f45a142051ad0d1ece5b04102541e0b7f2b91af2290c6e90b7362be575b649`.
+
+The southern grave third Iron282E is required by the current source
+route. Original map5 once-only Iron176 sensors202, 172 and 264 each
+consume one different key lifetime: Iron2911, Iron282F and Iron282E.
+The last owns Door99 toward `(25,12)`. Skipping the southern key would
+leave that original door locked; no alternate source-open passage has
+been demonstrated. All quoted replays used the exact 20-key normal
+profile, which does not set `FIRESTAFF_TEST_DM1_MANA_ASSIST` or any
+resource-assist flag. The helper is inert under this profile; no
+assisted current-mana write occurred.

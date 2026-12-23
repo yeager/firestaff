@@ -15,6 +15,7 @@
 #include "menu_input_m12.h"
 #include "render_sdl_m11.h"
 #include "dm1_modern_scene.h"
+#include "dm1_modern_t447_item_probe.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -438,13 +439,16 @@ static int verify_public_mummy_modern_art_probe(M11_GameViewState* state)
     unsigned char sourceFrame[320u * 200u];
     unsigned char sprite[SW * SH * 4u];
     unsigned char buttonRgba[16u * 19u * 4u];
+    unsigned char itemRgba[17u * 3u * 4u];
     uint8_t rgb[256][3];
     M11_Dm1CreatureHostPresentationReceipt receipt = {0};
     Dm1ModernTexture texture = {sprite, SW, SH, SW * 4};
     Dm1ModernCamera camera = {0};
     Dm1ModernPrimitive primitive = {0};
     Dm1ModernPrimitive buttonPrimitive = {0};
+    Dm1ModernPrimitive itemPrimitive = {0};
     Dm1ModernTexture buttonTexture = {buttonRgba, 16, 19, 16 * 4};
+    Dm1ModernTexture itemTexture = {itemRgba, 17, 3, 17 * 4};
     const M11_AssetSlot* buttonAsset = NULL;
     Dm1ModernScene* scene = NULL;
     Dm1ModernFrame modern = {0};
@@ -452,6 +456,7 @@ static int verify_public_mummy_modern_art_probe(M11_GameViewState* state)
     unsigned int sourceSurviving = 0, modernOpaque = 0, maskMismatch = 0;
     unsigned int buttonSourceOpaque = 0, buttonSourceSurviving = 0;
     unsigned int buttonModernOpaque = 0, buttonMaskMismatch = 0;
+    unsigned int itemModernOpaque = 0, itemMaskMismatch = 0;
     unsigned int orderMismatch = 0;
     unsigned long long rgbError = 0;
     unsigned char* modernRgba = NULL;
@@ -461,8 +466,11 @@ static int verify_public_mummy_modern_art_probe(M11_GameViewState* state)
     double overlayMs = 0.0;
     clock_t start;
     int x, y, ok = 0;
-    const int compositeProbe = getenv("FIRESTAFF_DM1_T447_MODERN_COMPOSITE_PROBE") &&
-        strcmp(getenv("FIRESTAFF_DM1_T447_MODERN_COMPOSITE_PROBE"), "1") == 0;
+    const int itemSceneProbe = getenv("FIRESTAFF_DM1_T447_ITEM_SCENE_PROBE") &&
+        strcmp(getenv("FIRESTAFF_DM1_T447_ITEM_SCENE_PROBE"), "1") == 0;
+    const int compositeProbe = itemSceneProbe ||
+        (getenv("FIRESTAFF_DM1_T447_MODERN_COMPOSITE_PROBE") &&
+        strcmp(getenv("FIRESTAFF_DM1_T447_MODERN_COMPOSITE_PROBE"), "1") == 0);
 
     if (!state || state->world.gameTick != 447u ||
         state->world.party.mapIndex != 1 ||
@@ -574,6 +582,29 @@ static int verify_public_mummy_modern_art_probe(M11_GameViewState* state)
         scene->materials[14].roughness = 1.0f;
         if (!dm1_modern_scene_add_primitive(scene, &buttonPrimitive)) goto done;
     }
+    if (itemSceneProbe) {
+        M11_Dm1FloorItemHostPresentationReceipt item = {0};
+        unsigned int itemW = 0, itemH = 0;
+        M11_GameView_GetDm1FloorItemHostPresentationReceipt(&item);
+        if (!item.valid || item.sourceThing != 0xdc1du ||
+            item.sourceMapIndex != 1 || item.sourceMapX != 6 ||
+            item.sourceMapY != 3 || item.sourceCell != 3 ||
+            item.graphicsId != 500 || item.destinationX != 110 ||
+            item.destinationY != 99 || item.destinationW != 17 ||
+            item.destinationH != 3 ||
+            !M11_GameView_CopyDm1FloorItemProjectedRgba(state, itemRgba,
+                sizeof(itemRgba), &itemW, &itemH) ||
+            itemW != 17u || itemH != 3u ||
+            !dm1_modern_source_creature_from_pc34_rect(&camera, 3.0f,
+                110, 99, 17, 3, 0, &itemTexture, &itemPrimitive)) goto done;
+        itemPrimitive.kind = DM1_MODERN_ITEM;
+        itemPrimitive.materialId = 13;
+        scene->materials[13].baseColor[0] = 1.0f;
+        scene->materials[13].baseColor[1] = 1.0f;
+        scene->materials[13].baseColor[2] = 1.0f;
+        scene->materials[13].roughness = 1.0f;
+        if (!dm1_modern_scene_add_primitive(scene, &itemPrimitive)) goto done;
+    }
     modern.width = W;
     modern.height = H;
     modern.hdrRgb = calloc((size_t)W * H * 3u, sizeof(float));
@@ -616,21 +647,35 @@ static int verify_public_mummy_modern_art_probe(M11_GameViewState* state)
             buttonModernOpaque += buttonActual;
             buttonMaskMismatch += buttonExpected != buttonActual;
         }
+        if (itemSceneProbe) {
+            int itemX = x / 2 - 110;
+            int itemY = y / 2 + 33 - 99;
+            int itemAlpha = itemX >= 0 && itemX < 17 &&
+                itemY >= 0 && itemY < 3 &&
+                itemRgba[((size_t)itemY * 17u + itemX) * 4u + 3u] != 0;
+            int expected = itemAlpha && !(
+                sourceX >= 0 && sourceX < SW && sourceY >= 0 &&
+                sourceY < SH &&
+                sprite[((size_t)sourceY * SW + sourceX) * 4u + 3u] != 0);
+            int actual = modern.materialId[(size_t)y * W + x] == 13;
+            itemModernOpaque += actual;
+            itemMaskMismatch += expected != actual;
+        }
     }
     if (compositeProbe) {
         Dm1ModernPrimitive swap;
         orderMask = malloc((size_t)W * H * sizeof(*orderMask));
-        if (!orderMask || scene->primitiveCount != 2) goto done;
+        if (!orderMask || scene->primitiveCount != (itemSceneProbe ? 3 : 2)) goto done;
         memcpy(orderMask, modern.materialId, (size_t)W * H * sizeof(*orderMask));
         swap = scene->primitives[0];
-        scene->primitives[0] = scene->primitives[1];
-        scene->primitives[1] = swap;
+        scene->primitives[0] = scene->primitives[scene->primitiveCount - 1];
+        scene->primitives[scene->primitiveCount - 1] = swap;
         if (!dm1_modern_scene_render(scene, &camera, &modern)) goto done;
         for (x = 0; x < W * H; ++x)
             orderMismatch += orderMask[x] != modern.materialId[x];
         swap = scene->primitives[0];
-        scene->primitives[0] = scene->primitives[1];
-        scene->primitives[1] = swap;
+        scene->primitives[0] = scene->primitives[scene->primitiveCount - 1];
+        scene->primitives[scene->primitiveCount - 1] = swap;
     }
     beforeOverlay = malloc((size_t)W * H * 4u);
     if (!beforeOverlay) goto done;
@@ -661,7 +706,8 @@ static int verify_public_mummy_modern_art_probe(M11_GameViewState* state)
            "mask_mismatch=%u sprite_rgb_mae=%.3f "
            "overlay_rgb_mismatch=%u outside_changed=%u overlay_written=%u "
            "overlay_ms=%.4f warm_cpu_ms=%.3f button_source=%u/%u "
-           "button_modern=%u button_mask_mismatch=%u order_mismatch=%u "
+           "button_modern=%u button_mask_mismatch=%u "
+           "item_modern=%u item_mask_mismatch=%u order_mismatch=%u "
            "button_overlap=0\n",
            state->world.gameTick, sourceSurviving, sourceOpaque,
            modernOpaque, sourceOpaque * 4u, maskMismatch,
@@ -669,7 +715,8 @@ static int verify_public_mummy_modern_art_probe(M11_GameViewState* state)
            overlayMismatch, outsideChanged, overlayWritten, overlayMs,
            1000.0 * (double)(clock() - start) / (CLOCKS_PER_SEC * 20.0),
            buttonSourceSurviving, buttonSourceOpaque,
-           buttonModernOpaque, buttonMaskMismatch, orderMismatch);
+           buttonModernOpaque, buttonMaskMismatch,
+           itemModernOpaque, itemMaskMismatch, orderMismatch);
     /* F0110 G315's final button region x163..170 is disjoint from the
      * source Mummy rectangle x80..143; layering still needs its own art. */
     ok = sourceOpaque == 1880u && sourceSurviving == sourceOpaque &&
@@ -679,6 +726,8 @@ static int verify_public_mummy_modern_art_probe(M11_GameViewState* state)
              buttonSourceSurviving == buttonSourceOpaque &&
              buttonModernOpaque == 240u && buttonMaskMismatch == 0u &&
              orderMismatch == 0u)) &&
+         (!itemSceneProbe || (itemModernOpaque == 16u &&
+             itemMaskMismatch == 0u)) &&
          receipt.destinationX + SW <= 163;
 done:
     free(modern.hdrRgb); free(modern.depth); free(modern.normalXyz);
@@ -688,6 +737,119 @@ done:
     return ok;
 }
 
+static int verify_next_public_mummy_source_frame(
+    M11_GameViewState* state, RuntimeEventAudit* audit)
+{
+    unsigned char frame[320u * 200u];
+    unsigned char sprite[224u * 136u * 4u];
+    unsigned char firstSprite[64u * 82u * 4u];
+    uint8_t rgb[256][3];
+    M11_Dm1CreatureHostPresentationReceipt first = {0}, current = {0};
+    unsigned int width = 0, height = 0, opaque = 0, matching = 0, banked = 0;
+    unsigned int firstW = 0, firstH = 0;
+    int step, x, y, t448Exact = 0;
+    if (!state || !audit || state->world.gameTick != 447u) return 0;
+    memset(frame, 0, sizeof(frame));
+    M11_GameView_Draw(state, frame, 320, 200);
+    M11_GameView_GetDm1CreatureHostPresentationReceipt(&first);
+    {
+        M11_Dm1FloorItemHostPresentationReceipt item = {0};
+        unsigned char itemRgba[224u * 136u * 4u];
+        unsigned int itemW = 0, itemH = 0;
+        int copied;
+        M11_GameView_GetDm1FloorItemHostPresentationReceipt(&item);
+        copied = M11_GameView_CopyDm1FloorItemProjectedRgba(
+            state, itemRgba, sizeof(itemRgba), &itemW, &itemH);
+        printf("PUBLIC_MUMMY_ITEM tick=%u valid=%d thing=0x%04x "
+               "map=%d cell=(%d,%d,%d) graphic=%d rect=(%d,%d,%d,%d) "
+               "copied=%d size=(%u,%u)\n",
+               state->world.gameTick, item.valid, item.sourceThing,
+               item.sourceMapIndex, item.sourceMapX, item.sourceMapY,
+               item.sourceCell, item.graphicsId, item.destinationX,
+               item.destinationY, item.destinationW, item.destinationH,
+               copied, itemW, itemH);
+    }
+    printf("PUBLIC_MUMMY_FIRST_FRAME tick=%u valid=%d owner=0x%04x graphic=%d "
+           "rect=(%d,%d,%d,%d) mirror=%d palette=%08x\n",
+           state->world.gameTick, first.valid, first.groupThing,
+           first.graphicsId, first.destinationX, first.destinationY,
+           first.destinationW, first.destinationH, first.mirrored,
+           first.paletteChecksum);
+    if (!first.valid || first.groupThing != 0x10a9u ||
+        first.graphicsId != 613 || first.destinationX != 80 ||
+        first.destinationY != 62 || first.destinationW != 64 ||
+        first.destinationH != 82 ||
+        !M11_GameView_CopyDm1CreatureProjectedRgba(
+            state, firstSprite, sizeof(firstSprite), &firstW, &firstH) ||
+        firstW != 64u || firstH != 82u) return 0;
+    for (step = 1; step <= 64; ++step) {
+        audited_idle_tick(state, audit);
+        if (state->partyDead || state->world.partyDead) break;
+        memset(frame, 0, sizeof(frame));
+        M11_GameView_Draw(state, frame, 320, 200);
+        M11_GameView_GetDm1CreatureHostPresentationReceipt(&current);
+        if (step <= 8 || step % 8 == 0)
+            printf("PUBLIC_MUMMY_STEP tick=%u step=%d valid=%d owner=0x%04x "
+                   "graphic=%d rect=(%d,%d,%d,%d) mirror=%d palette=%08x\n",
+                   state->world.gameTick, step, current.valid,
+                   current.groupThing, current.graphicsId,
+                   current.destinationX, current.destinationY,
+                   current.destinationW, current.destinationH,
+                   current.mirrored, current.paletteChecksum);
+        if (!current.valid || current.groupThing != 0x10a9u) continue;
+        if (step != 1 && current.graphicsId == first.graphicsId &&
+            current.destinationX == first.destinationX &&
+            current.destinationY == first.destinationY &&
+            current.destinationW == first.destinationW &&
+            current.destinationH == first.destinationH &&
+            current.mirrored == first.mirrored &&
+            current.paletteChecksum == first.paletteChecksum) continue;
+        if (current.destinationX < 0 || current.destinationY < 0 ||
+            current.destinationW < 1 || current.destinationH < 1 ||
+            current.destinationX + current.destinationW > 320 ||
+            current.destinationY + current.destinationH > 200 ||
+            !M11_GameView_CopyDm1CreatureProjectedRgba(
+                state, sprite, sizeof(sprite), &width, &height) ||
+            width != (unsigned int)current.destinationW ||
+            height != (unsigned int)current.destinationH ||
+            !M11_Render_CopyIndexedPaletteRgb8(rgb)) return 0;
+        for (y = 0; y < (int)height; ++y) for (x = 0; x < (int)width; ++x) {
+            size_t source = ((size_t)y * width + (size_t)x) * 4u;
+            size_t target =
+                (size_t)(current.destinationY + y) * 320u +
+                (size_t)(current.destinationX + x);
+            if (!sprite[source + 3u]) continue;
+            ++opaque;
+            if (!memcmp(sprite + source, rgb[frame[target]], 3u)) ++matching;
+            if ((frame[target] & 0x10u) != 0u) ++banked;
+        }
+        printf("PUBLIC_MUMMY_T448_OR_CHANGED tick=%u step=%d owner=0x%04x "
+               "graphic=%d rect=(%d,%d,%u,%u) mirror=%d palette=%08x "
+               "opaque=%u matching=%u bank16=%u\n",
+               state->world.gameTick, step, current.groupThing,
+               current.graphicsId, current.destinationX,
+               current.destinationY, width, height, current.mirrored,
+               current.paletteChecksum, opaque, matching, banked);
+        if (!opaque || matching != opaque || banked != opaque) return 0;
+        if (step == 1) {
+            t448Exact = state->world.gameTick == 448u &&
+                current.graphicsId == first.graphicsId &&
+                current.destinationX == first.destinationX &&
+                current.destinationY == first.destinationY &&
+                current.destinationW == first.destinationW &&
+                current.destinationH == first.destinationH &&
+                current.mirrored == first.mirrored &&
+                current.paletteChecksum == first.paletteChecksum &&
+                width == firstW && height == firstH &&
+                memcmp(sprite, firstSprite, width * height * 4u) == 0;
+            continue;
+        }
+        return 1;
+    }
+    puts("PUBLIC_MUMMY_IDLE_METADATA no change within 64 idle ticks");
+    return t448Exact;
+}
+
 int main(void)
 {
     const char *archive = getenv("FIRESTAFF_DM1_PC34_ARCHIVE");
@@ -695,6 +857,11 @@ int main(void)
     const char *shieldText = getenv("FIRESTAFF_TEST_PARTY_SHIELD");
     const int artProbe = getenv("FIRESTAFF_DM1_T447_MODERN_ART_PROBE") &&
         strcmp(getenv("FIRESTAFF_DM1_T447_MODERN_ART_PROBE"), "1") == 0;
+    const int nextFrameAudit = getenv("FIRESTAFF_DM1_NEXT_MUMMY_FRAME_AUDIT") &&
+        strcmp(getenv("FIRESTAFF_DM1_NEXT_MUMMY_FRAME_AUDIT"), "1") == 0;
+    const int itemProbe = getenv("FIRESTAFF_DM1_T447_ITEM_PROBE") &&
+        strcmp(getenv("FIRESTAFF_DM1_T447_ITEM_PROBE"), "1") == 0;
+    const int diagnosticProbe = artProbe || nextFrameAudit || itemProbe;
     M11_GameViewState state;
     static const M12_MenuInput route_to_c127[] = {
         M12_MENU_INPUT_UP, M12_MENU_INPUT_UP, M12_MENU_INPUT_UP,
@@ -907,7 +1074,7 @@ int main(void)
             }
             for (tick = 0; tick < 5; ++tick)
                 audited_idle_tick(&state, &eventAudit);
-            if (!artProbe && !verify_hoc_plate_changes_indexed_view(&state, 1, 7, 396)) {
+            if (!diagnosticProbe && !verify_hoc_plate_changes_indexed_view(&state, 1, 7, 396)) {
                 fputs("FAIL: authentic PC34 HoC plate did not change indexed pixels at D1C\n",
                       stderr);
                 M11_GameView_Shutdown(&state);
@@ -922,7 +1089,7 @@ int main(void)
             }
             for (tick = 0; tick < 5; ++tick)
                 audited_idle_tick(&state, &eventAudit);
-            if (!artProbe && !verify_hoc_plate_changes_indexed_view(&state, 2, 8, 394)) {
+            if (!diagnosticProbe && !verify_hoc_plate_changes_indexed_view(&state, 2, 8, 394)) {
                 fputs("FAIL: authentic PC34 HoC plate did not change indexed pixels at D2C\n",
                       stderr);
                 M11_GameView_Shutdown(&state);
@@ -937,7 +1104,7 @@ int main(void)
             }
             for (tick = 0; tick < 5; ++tick)
                 audited_idle_tick(&state, &eventAudit);
-            if (!artProbe && !verify_hoc_plate_changes_indexed_view(&state, 3, 9, 392)) {
+            if (!diagnosticProbe && !verify_hoc_plate_changes_indexed_view(&state, 3, 9, 392)) {
                 fputs("FAIL: authentic PC34 HoC plate did not change indexed pixels at D3C\n",
                       stderr);
                 M11_GameView_Shutdown(&state);
@@ -1064,7 +1231,7 @@ int main(void)
              state.world.party.champions[0].hp.current >= initialChampionHp &&
              !state.partyDead && !state.world.partyDead; ++tick)
             audited_idle_tick(&state, &eventAudit);
-        if (!artProbe &&
+        if (!diagnosticProbe &&
             state.world.party.champions[0].hp.current < initialChampionHp &&
             (!eventAudit.championHurtC20Queued ||
              !eventAudit.championHurtC20Played ||
@@ -1098,6 +1265,22 @@ int main(void)
         ? (unsigned int)(initialChampionHp -
                          state.world.party.champions[0].hp.current)
         : 0u;
+    if (itemProbe) {
+        Dm1ModernT447ItemProbeResult item = {0};
+        int ok = dm1_modern_t447_item_probe(&state, &item);
+        printf("T447 source item thing=%04x map1(%d,%d) cell%d "
+               "opaque=%u final-owned=%u covered=%u mummy-covered=%u\n",
+               item.sourceThing, item.sourceX, item.sourceY, item.sourceCell,
+               item.projectedOpaque, item.finalOwned, item.finalCovered,
+               item.mummyCovered);
+        M11_GameView_Shutdown(&state);
+        return ok ? 0 : 1;
+    }
+    if (nextFrameAudit) {
+        int ok = verify_next_public_mummy_source_frame(&state, &eventAudit);
+        M11_GameView_Shutdown(&state);
+        return ok ? 0 : 1;
+    }
     if (artProbe) {
         int ok = verify_public_mummy_modern_art_probe(&state);
         M11_GameView_Shutdown(&state);

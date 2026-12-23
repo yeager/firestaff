@@ -88,5 +88,29 @@ focused CPU measurements without full host composition.
 The pass is deliberately test-only. It preserves source art colors while the
 rest of the scene remains PBR, so the creature itself no longer responds to
 scene lighting after tone mapping. That is a useful parity option, not an AAA
-material solution. The live host remains Classic until the open-door button
-and other source details are represented and the combined frame is reviewed.
+material solution. The live host remains Classic while the test-only button,
+item, door frame, walls, and HUD lack a validated combined host frame.
+
+## T447 source floor item behind the Mummy
+
+The original PC34 F0115 receipt at this public tick identifies Scroll Thing
+`0xdc1d` in map 1 `(6,3)`, absolute cell 3. It projects graphic 500 to
+`(110,99)` at 17×3. `M11_GameView_CopyDm1FloorItemProjectedRgba` returns the
+matching caller-owned bitmap. Forty-two of its 51 samples are opaque.
+
+A test-only differential oracle changes only decoded G500's nontransparent
+pixels to two distinct source indices, draws the same live world twice, and
+restores the original bitmap. Four projected pixels follow both marker
+colors in the final indexed source frame. The other **38** are covered by
+opaque pixels of the source Mummy. A final redraw after restoration is
+byte-identical to the original source frame. The unchanged archive and
+public route establish Thing ownership without a gameplay edit.
+
+Adding that copied 17×3 RGBA bitmap at the source rectangle to the test-only
+Modern CPU scene yields **16** visible material pixels at 448×272, exactly
+four per source-owned final pixel. The Mummy and button masks remain exact;
+reversing primitive submission order changes zero material IDs. Twenty
+warm combined CPU renders averaged about **11.1 ms** locally, excluding HUD
+composition and present. The host still falls back to Classic because the
+open door's three source frame blits and the full wall/HUD composition have
+not been established in the Modern scene.
