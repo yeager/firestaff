@@ -2749,7 +2749,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     /* Keep exposure and HUD composition on the existing host path. The GPU
      * presenter is a separate opt-in and only uses validated no-contact,
      * non-temporal combinations; any failure falls back to CPU postprocess. */
-    if (usedGpu && !taa && !fx.gaussianBloom &&
+    if (usedGpu && !taa &&
         scene.primitiveContactShadowStrength == 0.0f &&
         gpuPresentEnabled && strcmp(gpuPresentEnabled, "1") == 0)
         gpuPresented = dm1_modern_backend_present(&scene, &camera,

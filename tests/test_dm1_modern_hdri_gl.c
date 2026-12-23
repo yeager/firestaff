@@ -100,10 +100,11 @@ int main(int argc,char **argv){
  {
   Dm1ModernFrame reference=gpu;Dm1ModernPostFx post={0};
   uint8_t *cpuLdr=malloc((size_t)N*4),*gpuLdr=malloc((size_t)N*4);
+  uint8_t *legacyLdr=malloc((size_t)N*4);
   float *copy=malloc((size_t)N*3*sizeof(float));
   float *scratch=malloc((size_t)N*3*sizeof(float));
   double ldrError=0,plainError=0;uint64_t total,cpuTotal;int run,pixel;
-  if(!cpuLdr||!gpuLdr||!copy||!scratch)return 12;
+  if(!cpuLdr||!gpuLdr||!legacyLdr||!copy||!scratch)return 12;
   reference.hdrRgb=copy;post.bloomStrength=0.12f;post.bloomThreshold=0.8f;
   memcpy(copy,gpu.hdrRgb,(size_t)N*3*sizeof(float));
   if(!dm1_modern_postprocess(&reference,scratch,&post)||
@@ -136,6 +137,43 @@ int main(int argc,char **argv){
    plainError/(N*3),ldrError/(N*3),cpuTotal/30000000.0,total/30000000.0);
   if(ldrError/(N*3)>2.0)return 15;
   {
+   double gaussianError=0.0;uint64_t gaussianCpuNs,gaussianGpuNs;
+   int bloomChanged=0;
+   post.bloomThreshold=0.1f;
+   if(!dm1_modern_gl_present_rgba8(&gl,legacyLdr,W*4,1.2f,
+       post.bloomStrength,post.bloomThreshold))return 43;
+   post.gaussianBloom=1;
+   memcpy(copy,gpu.hdrRgb,(size_t)N*3*sizeof(float));
+   if(!dm1_modern_postprocess(&reference,scratch,&post)||
+      !dm1_modern_tonemap_rgba8(&reference,cpuLdr,W*4,1.2f)||
+      !dm1_modern_gl_present_bloom_rgba8(&gl,gpuLdr,W*4,1.2f,
+          post.bloomStrength,post.bloomThreshold,0.0f,0.0f,1))return 39;
+   for(pixel=0;pixel<N;pixel++){
+    int channel;for(channel=0;channel<3;channel++)
+     gaussianError+=abs((int)cpuLdr[pixel*4+channel]-
+                        (int)gpuLdr[pixel*4+channel]);
+    if(memcmp(legacyLdr+pixel*4,gpuLdr+pixel*4,3)!=0)bloomChanged++;
+   }
+   if(gaussianError/(N*3)>2.0||bloomChanged==0)return 40;
+   start=SDL_GetTicksNS();
+   for(run=0;run<30;run++){
+    memcpy(copy,gpu.hdrRgb,(size_t)N*3*sizeof(float));
+    if(!dm1_modern_postprocess(&reference,scratch,&post)||
+       !dm1_modern_tonemap_rgba8(&reference,cpuLdr,W*4,1.2f))return 41;
+   }
+   gaussianCpuNs=SDL_GetTicksNS()-start;
+   start=SDL_GetTicksNS();
+   for(run=0;run<30;run++)
+    if(!dm1_modern_gl_present_bloom_rgba8(&gl,gpuLdr,W*4,1.2f,
+        post.bloomStrength,post.bloomThreshold,0.0f,0.0f,1))return 42;
+   gaussianGpuNs=SDL_GetTicksNS()-start;
+   printf("Gaussian bloom 448x272 CPU/GPU LDR MAE %.3f/255; %d changed pixels; CPU post+tone %.3f ms; GPU present+readback %.3f ms\n",
+       gaussianError/(N*3),bloomChanged,gaussianCpuNs/30000000.0,
+       gaussianGpuNs/30000000.0);
+   post.gaussianBloom=0;
+   post.bloomThreshold=0.8f;
+  }
+  {
    double motionError=0,motionResponse=0;uint64_t motionNs;int moving=0;
    post.motionBlurStrength=0.8f;
    memcpy(copy,gpu.hdrRgb,(size_t)N*3*sizeof(float));
@@ -159,7 +197,7 @@ int main(int argc,char **argv){
     motionError/(N*3),motionResponse/(N*3),moving,motionNs/30000000.0);
    if(motionResponse/(N*3)<0.001)return 23;
   }
-  free(cpuLdr);free(gpuLdr);free(copy);free(scratch);
+  free(cpuLdr);free(gpuLdr);free(legacyLdr);free(copy);free(scratch);
  }
  {
   Dm1ModernTemporalHistory history={0};
@@ -309,6 +347,35 @@ int main(int argc,char **argv){
   }
  }
  free(baseline);deallocate(&cpu);deallocate(&gpu);dm1_modern_gl_destroy(&gl);
+ {
+  enum {IW=7,IH=7,IN=IW*IH};
+  Dm1ModernGl impulseGl={0};Dm1ModernPostFx post={0};
+  float hdr[IN*3]={0},depth[IN]={0},normal[IN*3]={0};
+  float velocity[IN*2]={0},scratch[IN*3];uint16_t ids[IN]={0};
+  uint8_t cpuLdr[IN*4],gpuLdr[IN*4],plain[IN*4];
+  Dm1ModernFrame frame={IW,IH,hdr,depth,normal,velocity,ids};
+  double error=0.0;int pixel,channel;
+  for(channel=0;channel<3;channel++)hdr[(3*IW+3)*3+channel]=4.0f;
+  post.bloomStrength=0.12f;post.bloomThreshold=1.0f;
+  post.gaussianBloom=1;
+  if(!dm1_modern_gl_create(&impulseGl,IW,IH)||
+     !dm1_modern_gl_upload_reference_hdr(&impulseGl,&frame)||
+     !dm1_modern_gl_present_bloom_rgba8(&impulseGl,plain,IW*4,1.0f,
+          0.0f,post.bloomThreshold,0.0f,0.0f,1)||
+     !dm1_modern_gl_present_bloom_rgba8(&impulseGl,gpuLdr,IW*4,1.0f,
+          post.bloomStrength,post.bloomThreshold,0.0f,0.0f,1)||
+     !dm1_modern_postprocess(&frame,scratch,&post)||
+     !dm1_modern_tonemap_rgba8(&frame,cpuLdr,IW*4,1.0f))return 44;
+  for(pixel=0;pixel<IN;pixel++)for(channel=0;channel<3;channel++)
+   error+=abs((int)cpuLdr[pixel*4+channel]-(int)gpuLdr[pixel*4+channel]);
+  if(error/(IN*3)>1.0||
+     gpuLdr[(3*IW+2)*4]<=plain[(3*IW+2)*4]||
+     gpuLdr[(2*IW+2)*4]<=plain[(2*IW+2)*4])return 45;
+  printf("Gaussian GPU 7x7 impulse CPU/GPU LDR MAE %.3f/255; cardinal delta %d, diagonal delta %d\n",
+      error/(IN*3),(int)gpuLdr[(3*IW+2)*4]-plain[(3*IW+2)*4],
+      (int)gpuLdr[(2*IW+2)*4]-plain[(2*IW+2)*4]);
+  dm1_modern_gl_destroy(&impulseGl);
+ }
  {
   Dm1ModernGl lost={0};
   SDL_Window *other=SDL_CreateWindow("Destroy on other context",W,H,

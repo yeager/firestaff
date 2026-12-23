@@ -20,6 +20,10 @@ int dm1_modern_gl_upload_materials(Dm1ModernGl *backend,
                                     const Dm1ModernScene *scene);
 int dm1_modern_gl_render(Dm1ModernGl *backend, const Dm1ModernScene *scene,
                           const Dm1ModernCamera *camera, Dm1ModernFrame *readback);
+/* Upload a caller-owned HDR reference frame for presenter verification.
+ * This replaces only the optional backend's current HDR target. */
+int dm1_modern_gl_upload_reference_hdr(Dm1ModernGl *backend,
+                                       const Dm1ModernFrame *frame);
 /* Optional GPU HDR->LDR presentation. Call after render on the same context.
  * bloomStrength=0 matches the CPU ACES-like tone curve up to shader precision.
  * Caller supplies its existing exposure value; no eye adaptation is changed. */
@@ -38,6 +42,13 @@ int dm1_modern_gl_present_full_rgba8(Dm1ModernGl *backend,uint8_t *rgba8,
                                  int strideBytes,float exposure,
                                  float bloomStrength,float bloomThreshold,
                                  float motionBlurStrength,float contactAoStrength);
+/* Optional normalized 3x3 Gaussian bright-pass. The legacy presenter keeps
+ * its four-neighbor kernel unless gaussianBloom is explicitly enabled. */
+int dm1_modern_gl_present_bloom_rgba8(Dm1ModernGl *backend,uint8_t *rgba8,
+                                 int strideBytes,float exposure,
+                                 float bloomStrength,float bloomThreshold,
+                                 float motionBlurStrength,float contactAoStrength,
+                                 int gaussianBloom);
 /* Optional GPU temporal resolve for the latest rendered HDR frame. The caller
  * supplies camera jitter and calls reset (or cameraCut=1) on cuts/scene changes.
  * Present then uses the resolved color; HDR readback remains the raw frame. */
