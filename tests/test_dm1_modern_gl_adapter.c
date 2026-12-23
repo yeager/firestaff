@@ -119,6 +119,24 @@ int main(void){
     if(!dm1_modern_gl_adapter_render(&adapter,&scene,&camera,1,&frame)||
        !dm1_modern_gl_adapter_present(&adapter,&scene,&camera,gpuLdr,W*4,1.3f,
                                       &post,0.8f,1))return 28;
+    {
+        float *scratch=(float *)malloc(N*3*sizeof(float));
+        double error=0;int pixel,channel;
+        post.bloomStrength=0.12f;post.bloomThreshold=1.0f;
+        post.motionBlurStrength=0.20f;post.contactAoStrength=0.15f;
+        if(!scratch||!dm1_modern_gl_adapter_render(&adapter,&scene,&camera,1,&frame)||
+           !dm1_modern_postprocess(&frame,scratch,&post)||
+           !dm1_modern_tonemap_rgba8(&frame,cpuLdr,W*4,1.3f)||
+           !dm1_modern_gl_adapter_present(&adapter,&scene,&camera,gpuLdr,W*4,
+                                            1.3f,&post,0.0f,0))return 33;
+        for(pixel=0;pixel<N;pixel++)for(channel=0;channel<3;channel++)
+            error+=abs((int)cpuLdr[pixel*4+channel]-(int)gpuLdr[pixel*4+channel]);
+        printf("combined post CPU/GPU LDR MAE %.3f/255\n",error/(N*3));
+        if(error/(N*3)>2.0)return 34;
+        post=(Dm1ModernPostFx){0};
+        free(scratch);
+    }
+    if(!dm1_modern_gl_adapter_render(&adapter,&scene,&camera,1,&frame))return 35;
     before=frame.hdrRgb[((H/2)*W+W/2)*3];
     scene.materials[0].albedo=(Dm1ModernTexture){dark,1,1,4};
     if(!dm1_modern_gl_adapter_render(&adapter,&scene,&camera,2,&frame))return 20;

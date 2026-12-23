@@ -2248,6 +2248,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     const struct DungeonMapDesc_Compat* map;
     const struct DungeonMapTiles_Compat* tiles;
     int mapIndex, x, z, direction, gpuEligible, usedGpu = 0;
+    int gpuPresented = 0;
     int cameraCut;
     float toneExposure = 1.0f;
     int reviewedBound = 0;
@@ -2256,6 +2257,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     const char* enabled = getenv("FIRESTAFF_DM1_MODERN_3D");
     const char* taaEnabled = getenv("FIRESTAFF_DM1_MODERN_TAA");
     const char* exposureEnabled = getenv("FIRESTAFF_DM1_MODERN_EXPOSURE");
+    const char* gpuPresentEnabled = getenv("FIRESTAFF_DM1_MODERN_GPU_PRESENT");
     const char* pbrManifest = getenv("FIRESTAFF_DM1_MODERN_PBR_PREVIEW_MANIFEST");
     const char* hdriManifest = getenv("FIRESTAFF_DM1_MODERN_HDRI_PREVIEW_MANIFEST");
     int previewRequested = (pbrManifest && pbrManifest[0]) ||
@@ -2564,9 +2566,18 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
         dm1_modern_exposure_reset(&exposureState);
         previousExposureMs = 0;
     }
-    if (!dm1_modern_postprocess(&frame, scratch, &fx) ||
-        !dm1_modern_tonemap_rgba8(&frame, viewport, W * 4, toneExposure) ||
-        !M11_Render_ExpandEpxIndexedRGBA(indexed, M11_FB_WIDTH, M11_FB_HEIGHT,
+    /* Keep exposure and HUD composition on the existing host path. The GPU
+     * presenter is a separate opt-in and only uses validated no-contact,
+     * non-temporal combinations; any failure falls back to CPU postprocess. */
+    if (usedGpu && !taa && scene.primitiveContactShadowStrength == 0.0f &&
+        gpuPresentEnabled && strcmp(gpuPresentEnabled, "1") == 0)
+        gpuPresented = dm1_modern_backend_present(&scene, &camera,
+            viewport, W * 4, toneExposure, &fx, 0.0f, cameraCut);
+    if (!gpuPresented &&
+        (!dm1_modern_postprocess(&frame, scratch, &fx) ||
+         !dm1_modern_tonemap_rgba8(&frame, viewport, W * 4, toneExposure)))
+        return 0;
+    if (!M11_Render_ExpandEpxIndexedRGBA(indexed, M11_FB_WIDTH, M11_FB_HEIGHT,
                                          composed, OUT_W * 4)) return 0;
     for (z = 0; z < H; ++z)
         memcpy(composed + ((Y + z) * OUT_W + X) * 4,
