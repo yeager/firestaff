@@ -18,8 +18,14 @@ sprite ownership mask with the named-pose implementation and checks the
 general static page. It also exercises ordinary item pickup and inventory
 ownership. A hidden OpenGL context verifies the same floor-item mask on GPU
 with zero owner mismatches. The test restores its SDL context before the
-second GPU draw. This covers the tested pose and does not establish full
-dungeon or emulator parity.
+second GPU draw.
+
+Four additional controlled camera poses on map 1 check actual source
+identities and projected alpha against CPU material ownership. The masks
+contain 160, 52, 160 and 4,568 pixels respectively, with zero mismatches.
+Enable FIRESTAFF_DM1_FLOOR_RECEIPTS_HOST_PROBE=1 in the focused original
+PC34 projectile-impact test to run these checks. This covers the tested
+poses and does not establish full dungeon or emulator parity.
 
 The map 1 floor color study also applies to the receipt path when
 `FIRESTAFF_DM1_MODERN_SOURCE_SURFACE=1` and

@@ -512,6 +512,74 @@ static int pick_arrow(M11_GameViewState *s)
     }
     return 0;
 }
+static int probe_general_floor_receipts(M11_GameViewState *s)
+{
+    /* Controlled camera poses only. All item identities, source blits and
+     * dungeon records remain those of the running original PC34 world. */
+    static const struct {
+        int x,y,d;
+        unsigned short thing;
+        int graphic,rx,ry,w,h,pixels;
+    } poses[] = {
+        {1,10,0,0x280f,561,77,124,16,5,160},
+        {1,11,0,0x280f,561,90,106,10,3,52},
+        {2,9,3,0x280f,561,135,124,16,5,160},
+        {2,30,2,0x2400,498,129,118,47,27,4568}
+    };
+    static uint16_t ids[448u*272u];
+    static uint8_t expected[448u*272u], rgba[224u*136u*4u];
+    int oldX=s->world.party.mapX,oldY=s->world.party.mapY;
+    int oldD=s->world.party.direction,oldMode=s->presentationMode;
+    if(!modernRendererInitialized&&
+       M11_Render_Init(640,400,M11_SCALE_2X)!=M11_RENDER_OK)return 0;
+    modernRendererInitialized=1;
+    if(setenv("FIRESTAFF_DM1_MODERN_3D","1",1)||
+       setenv("FIRESTAFF_DM1_MODERN_SOURCE_OWNERSHIP","1",1)||
+       setenv("FIRESTAFF_DM1_MODERN_GENERAL_STATIC_OWNERSHIP","1",1)||
+       setenv("FIRESTAFF_DM1_MODERN_FLOOR_RECEIPTS","1",1))return 0;
+    for(size_t p=0;p<sizeof(poses)/sizeof(poses[0]);p++) {
+        M11_Dm1FloorItemHostPresentationReceipt r;
+        unsigned w=0,h=0, mismatch=0,pixels=0;
+        s->world.party.mapX=poses[p].x;s->world.party.mapY=poses[p].y;
+        s->world.party.direction=poses[p].d;
+        M11_GameView_Draw(s,frame,320,200);
+        if(M11_GameView_GetDm1FloorItemDrawCount()!=1u||
+           !M11_GameView_CopyDm1FloorItemDrawProjectedRgba(s,0,&r,rgba,
+                sizeof(rgba),&w,&h)||r.sourceThing!=poses[p].thing||
+           r.graphicsId!=poses[p].graphic||r.destinationX!=poses[p].rx||
+           r.destinationY!=poses[p].ry||w!=(unsigned)poses[p].w||
+           h!=(unsigned)poses[p].h)return 0;
+        memset(expected,0,sizeof(expected));
+        for(unsigned y=0;y<h;y++)for(unsigned x=0;x<w;x++) {
+            if(!rgba[(y*w+x)*4u+3u])continue;
+            for(int sy=0;sy<2;sy++)for(int sx=0;sx<2;sx++) {
+                int px=(r.destinationX+(int)x)*2+sx;
+                int py=(r.destinationY-33+(int)y)*2+sy;
+                if(px<0||px>=448||py<0||py>=272)return 0;
+                expected[py*448+px]=1;
+            }
+        }
+        s->presentationMode=M12_PRESENTATION_V22_MODERN;
+        int rendered=M11_MainLoop_TestPresentDm1ModernScene(s,frame)&&
+            M11_MainLoop_TestCopyDm1ModernMaterialIds(ids,448u*272u);
+        s->presentationMode=oldMode;
+        if(!rendered)return 0;
+        for(size_t at=0;at<448u*272u;at++) {
+            pixels+=ids[at]==13u;
+            mismatch+=expected[at]!=(ids[at]==13u);
+        }
+        fprintf(stderr,"FLOOR_RECEIPTS_POSE %d,%d,%d pixels=%u mismatch=%u\n",
+                poses[p].x,poses[p].y,poses[p].d,pixels,mismatch);
+        if(pixels!=(unsigned)poses[p].pixels||mismatch)return 0;
+    }
+    s->world.party.mapX=oldX;s->world.party.mapY=oldY;
+    s->world.party.direction=oldD;s->presentationMode=oldMode;
+    if(unsetenv("FIRESTAFF_DM1_MODERN_GENERAL_STATIC_OWNERSHIP")||
+       unsetenv("FIRESTAFF_DM1_MODERN_FLOOR_RECEIPTS"))return 0;
+    M11_GameView_Draw(s,frame,320,200);
+    return 1;
+}
+
 static int approach(M11_GameViewState *s,int gx,int gy)
 {
     static const int dx[4]={1,0,-1,0},dy[4]={0,1,0,-1};
@@ -590,6 +658,9 @@ int main(void)
     REQUIRE(s.world.newPartyMapIndex==-1&&activeScreamer==1&&
             s.world.things->projectileCount==s.world.things->thingCounts[THING_TYPE_PROJECTILE],
             "real F0003 admitted map1 and precisely one actual Screamer2 active-group owner");
+    if(getenv("FIRESTAFF_DM1_FLOOR_RECEIPTS_HOST_PROBE"))
+        REQUIRE(probe_general_floor_receipts(&s),
+                "general Modern floor ownership across four original PC34 poses");
     REQUIRE(pick_arrow(&s)&&inventory_owners(&s,0x1415)==1&&floor_owners(&s,0x1415)==0,
             "actual rendered original Arrow pickup and ordinary inventory handling");
     REQUIRE(locate(&s,0x1002,&gx,&gy)&&approach(&s,gx,gy),"controlled free corridor approach to actual Screamer");
