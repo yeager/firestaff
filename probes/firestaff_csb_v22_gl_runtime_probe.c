@@ -3392,6 +3392,16 @@ int main(int argc, char **argv)
                 &viewport_quads)) goto cleanup;
         for (i = 0; i < pixels; i += 4u)
             spell_changed += memcmp(saved + i, second + i, 3u) != 0;
+        memcpy(first, second, pixels);
+        for (int type = 3; type <= 4; ++type) {
+            /* F31 harm-non-material and open-door use the spell aspect. */
+            expanded[old_size + 2] = (uint8_t)(0x80u | type);
+            if (!csb_v22_gl_viewport_draw(
+                    &viewport, profile, runtime, initial_palette,
+                    view_projection, second, pixels, WIDTH * 4,
+                    &viewport_quads) || memcmp(first, second, pixels))
+                goto cleanup;
+        }
         expanded[old_size + 2] = 0x87u; /* centered poison cloud */
         if (!csb_v22_gl_viewport_draw(
                 &viewport, profile, runtime, initial_palette,
@@ -3475,6 +3485,19 @@ int main(int argc, char **argv)
                         &viewport, profile, runtime, initial_palette,
                         view_projection, second, pixels, WIDTH * 4,
                         &viewport_quads)) goto cleanup;
+                if (effect == 0) {
+                    memcpy(first, second, pixels);
+                    for (int type = 3; type <= 4; ++type) {
+                        expanded[old_size + 2] =
+                            (uint8_t)(0x80u | type);
+                        if (!csb_v22_gl_viewport_draw(
+                                &viewport, profile, runtime, initial_palette,
+                                view_projection, second, pixels, WIDTH * 4,
+                                &viewport_quads) ||
+                            memcmp(first, second, pixels)) goto cleanup;
+                    }
+                    memcpy(second, first, pixels);
+                }
                 for (i = 0; i < pixels; i += 4u)
                     d0c_other[effect] +=
                         memcmp(saved + i, second + i, 3u) != 0;

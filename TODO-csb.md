@@ -4102,3 +4102,8 @@ natural runtime event and a matched emulator capture before claiming parity.
   title, and menu framebuffer captures. Resolve menu input in the emulator
   before using any gameplay frame for a same-state comparison. Pointer
   diagnostics changed during the attempted clicks, but the menu did not.
+
+- Exercise C003 harm-non-material and C004 open-door explosions in natural
+  F31 gameplay and a matched emulator pose. Their isolated original-media
+  GPU frames now match the C001 spell aspect in world and D0C views;
+  event timing, ordering, and live M11 presentation remain open.

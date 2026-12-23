@@ -9501,3 +9501,17 @@ mouse diagnostics, but did not change the menu. The later samples were
 identical and the capture script correctly rejected them as temporal
 evidence. Menu input calibration, a gameplay pose, and a matched D0C
 visual comparison remain open.
+
+## CSB F31 ordinary spell explosion types in isolated 3D (2026-12-23)
+
+ReDMCSB `DEFS.H`:1552-1562 names C003 harm-non-material and C004
+open-door explosions. `DUNVIEW.C` F0115:5955-6020 sends both through the
+ordinary spell aspect. The isolated V2.2 renderer now admits these two
+types for visible world sprites and D0C patterns through one shared
+source-aspect selector. Rebirth and fluxcage remain separate gated paths.
+The focused original EN/JP CD GPU probes assert that both new types
+produce the exact same pixels as C001 slime's spell aspect in both views;
+the Mesa EN probe also passes. The previous fire, poison, smoke,
+fluxcage-rejection, and baseline-restoration checks still pass. This is
+controlled rendering with original media, not a natural event or matched
+emulator frame.

@@ -19,6 +19,18 @@
 #define CSB_V22_VIEWPORT_CREATURE_ASPECTS 252
 #define CSB_V22_VIEWPORT_MATERIAL_CACHE_SLOTS 4
 
+static int f31_explosion_aspect(uint8_t type)
+{
+    /* ReDMCSB DUNVIEW.C F0115:5955-6020 routes the named ordinary
+     * explosion types to fire, spell, poison, or smoke. Rebirth and
+     * fluxcage have separate paths and remain unsupported here. */
+    if (type == 0 || type == 2) return 0;
+    if (type == 1 || type == 3 || type == 4) return 1;
+    if (type == 6 || type == 7) return 2;
+    if (type == 40) return 3;
+    return -1;
+}
+
 typedef struct CSB_V22_ViewportCreatureAspect {
     uint8_t rgba[CSB_V22_F31_MUMMY_MAX_RGBA_BYTES];
     CSB_V22_MummyMesh mesh;
@@ -487,12 +499,7 @@ static int prepare_scene_actors(
             /* ReDMCSB DUNVIEW.C F0115:5955-5964,6020 selects the
              * fire/spell/poison/smoke image. Other families need their
              * own source palette and timing rules before admission. */
-            aspect = group->explosion_type == 0 ||
-                     group->explosion_type == 2 ? 0 :
-                     group->explosion_type == 6 ||
-                     group->explosion_type == 7 ? 2 :
-                     group->explosion_type == 1 ? 1 :
-                     group->explosion_type == 40 ? 3 : -1;
+            aspect = f31_explosion_aspect(group->explosion_type);
             if (aspect < 0 || count >= CSB_V22_GL_MAX_ACTORS ||
                 !(cached = aspect_for_slot(state, 240 + aspect))) return -1;
             if (!cached->valid) {
@@ -973,12 +980,7 @@ int csb_v22_gl_viewport_draw(
         ? profile->fmtowns_graphics_size : profile->media_graphics_size;
     if (has_d0c_effect) {
         uint8_t palette[256][3] = {{0}};
-        int aspect = d0c_effect.explosion_type == 0 ||
-                     d0c_effect.explosion_type == 2 ? 0 :
-                     d0c_effect.explosion_type == 6 ||
-                     d0c_effect.explosion_type == 7 ? 2 :
-                     d0c_effect.explosion_type == 1 ? 1 :
-                     d0c_effect.explosion_type == 40 ? 3 : -1;
+        int aspect = f31_explosion_aspect(d0c_effect.explosion_type);
         int pattern_width, pattern_height;
         memcpy(palette, active_palette_rgb6,
                sizeof(state->actor_palette_rgb6));
