@@ -1,7 +1,7 @@
 # Optional original PC34 D1 vertical panel binding
 
-`FIRESTAFF_DM1_MODERN_GPU_D1_PANEL=1` admits one live Modern GPU door
-view only when `FIRESTAFF_DM1_MODERN_3D=1` and
+`FIRESTAFF_DM1_MODERN_GPU_D1_PANEL=1` permits one live Modern GPU door
+candidate only when `FIRESTAFF_DM1_MODERN_3D=1` and
 `FIRESTAFF_DM1_MODERN_GPU=1` are also set. The admitted state is original
 PC34 map0 party `(6,9,W)`, source door `(5,9)` raw square `0x93`, vertical
 travel state 3, at D1. Other partial and closed doors retain their existing
@@ -26,10 +26,7 @@ at the same party cell/facing reproduces the doubled C696 panel mask at
 physically lit panel differs from the original palette: RGB MAE is
 39.41/255 over those panel pixels, and the sparse fixture's full viewport
 MAE is 62.12/255. These comparisons use the locally captured original
-frame and source panel; neither is committed. A live full-frame Modern GPU
-versus DOSBox capture is still needed before the door gate can expand or
-become a default. In particular, neighboring stone and HUD parity at this
-pose are not established by the sparse fixture.
+frame and source panel; neither is committed.
 
 The focused original-media bitmap and hidden GL tests assert admission,
 tamper rejection, source alpha mask, same-pose UV projection, and a
@@ -37,3 +34,40 @@ same-revision texture refresh. The hidden offscreen fixture measured
 2.579 ms per warm 448×272 D1 render plus HDR/depth/normal/material
 readback over 16 frames. This timing excludes host HUD composition and
 actual route input.
+
+## Live original-media gate receipt
+
+A normal V2.2 host replay followed the repository's PC34 public keypad route
+to the Hall mirror, recruited the original champion, and walked onto the
+Hall plate. At map0 party `(6,9,W)` the source door advanced through raw
+`0x93`, `0x92`, `0x91`, and `0x90`; the first three states appeared for one
+source render attempt each. With all three Modern/GPU/D1 flags enabled,
+the committed host still returned to classic at raw `0x93`. Its broad
+prefilter visits the inactive teleporter `(1,3)` raw `0xb0`, five squares
+forward and six aside, and rejects Sensor Thing `0x0e14`. Even if that
+far cell is excluded, primitive extraction visits a far TextString Thing
+`0x081f` at `(1,4)`, and GPU eligibility visits the far closed door
+`(1,14)`. ReDMCSB `DUNVIEW.C` F0118's source viewport draws D1–D3;
+these cells are outside that source view. No visibility-bound change was
+committed because the full surrounding artwork still differs materially.
+
+A temporary diagnostic bound, applied only at that exact raw-`0x93` pose
+to the three host scans, produced a live 640×400 GPU frame. Its material-15
+mask was **13,356/13,356** against the original G248/C696 doubled D1
+state-3 mask, with zero false positives and false negatives. The same-tick
+source EPX frame and GPU frame had **zero differing pixels outside the
+448×272 viewport**. Inside the viewport, GPU versus source EPX RGB MAE
+was **64.30/255**; over the panel rectangle it was **37.81/255**. Source
+EPX versus nearest-doubled DOSBox viewport MAE was **2.36/255**, reflecting
+the different scale filter. The opt-in GPU scene has the correct panel
+silhouette but a different stone surround, lighting, floor, and ceiling.
+
+The diagnostic measured **9.798 ms** for the second raw-`0x93` full frame,
+including Modern render, composition, and present. Cold entries across
+runs measured **62–336 ms** as the offscreen GL context/materials were
+prepared and system load varied. These are local offscreen timings, not
+steady live-frame guarantees. The temporary source-view bound and capture
+code were restored after the receipt. The committed gate continues to
+fail closed at this original pose, and adjacent raw `0x92`/`0x91` partial
+states retain classic presentation. Private original, source, and GPU
+frames remain under `.codex-scratch` and are not committed.
