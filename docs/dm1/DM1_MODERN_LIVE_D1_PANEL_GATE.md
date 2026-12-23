@@ -71,3 +71,31 @@ code were restored after the receipt. The committed gate continues to
 fail closed at this original pose, and adjacent raw `0x92`/`0x91` partial
 states retain classic presentation. Private original, source, and GPU
 frames remain under `.codex-scratch` and are not committed.
+
+## Surround and floor attribution
+
+The same captured source EPX and diagnostic GPU frames were compared in
+fixed 640×400 presentation coordinates. RGB mean absolute error per channel
+is shown below; the overlapping panel rectangle includes its stone gaps.
+
+| Viewport region (x0,y0,x1,y1) | RGB MAE /255 |
+| --- | ---: |
+| Panel rectangle (130,92,318,234) | 38.31 |
+| Upper surround (0,66,448,92) | 92.00 |
+| Left surround (0,92,130,234) | 89.01 |
+| Right surround (318,92,448,234) | 53.56 |
+| Floor band (0,234,448,338) | 66.73 |
+
+The source panel's exact 13,356-pixel mask confirms its C696/F0635
+projection. The original source viewport uses grayscale indexed stone and
+floor graphics, while the optional GPU scene uses warm procedural PBR
+materials with direction-dependent lighting. Its left-facing stone is
+especially dark. These differences dominate the surround error; RGB MAE
+does not identify a geometric offset. Source-authored wall faces also vary
+with view depth and lateral position (`dm1_v22_shapes.c`, PC34 graphics
+93–107), whereas this geometric scene assigns a single wall material to
+each solid cell. That is a concrete scene appearance contract gap, not a
+verified change to wall depth or camera projection. The C696 panel mask
+and the visible doorway bounds give no basis for moving the door or wall
+geometry. The live GPU door gate remains closed pending source-face
+binding and same-pose visibility evidence for the entire viewport.
