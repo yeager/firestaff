@@ -67789,8 +67789,10 @@ static void m11_draw_viewport_background(const M11_GameViewState* state,
          (state->world.party.mapIndex == 1 &&
           state->world.party.mapX == 7 && state->world.party.mapY == 5 &&
           state->world.party.direction == 1 &&
-          getenv("FIRESTAFF_DM1_FLOOR_ARROW_SOURCE_PAGE") &&
-          strcmp(getenv("FIRESTAFF_DM1_FLOOR_ARROW_SOURCE_PAGE"), "1") == 0))) {
+          ((getenv("FIRESTAFF_DM1_FLOOR_ARROW_SOURCE_PAGE") &&
+            strcmp(getenv("FIRESTAFF_DM1_FLOOR_ARROW_SOURCE_PAGE"), "1") == 0) ||
+           (getenv("FIRESTAFF_DM1_FLOOR_WEAPONS_SOURCE_PAGE") &&
+            strcmp(getenv("FIRESTAFF_DM1_FLOOR_WEAPONS_SOURCE_PAGE"), "1") == 0))))) {
         for (int y = 0; y < DM1_VIEWPORT_HEIGHT; ++y)
             memset(s_m11_dm1_modern_static_ownership.pixels +
                        (size_t)y * DM1_VIEWPORT_WIDTH,
