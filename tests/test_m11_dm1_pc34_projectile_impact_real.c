@@ -983,6 +983,28 @@ int main(void)
                 r.destinationX==55&&r.destinationY==75&&r.destinationW==22&&
                 r.destinationH==11&&copied&&w==22&&h==11&&hash==0x53944ed6u,
                 "original Arrow G455 projected presentation identity and pixels");
+        {
+            M11_Dm1ProjectileHostPresentationReceipt listed={0};
+            unsigned int lw=0,lh=0,listedHash=2166136261u;
+            REQUIRE(!M11_GameView_GetDm1ProjectileDrawOverflow()&&
+                    M11_GameView_GetDm1ProjectileDrawCount()==1u&&
+                    M11_GameView_CopyDm1ProjectileDrawProjectedRgba(
+                        &s,0,&listed,rgba,sizeof(rgba),&lw,&lh)&&
+                    listed.sourceProjectileSlot==index&&listed.sourceMapX==11&&
+                    listed.sourceMapY==5&&lw==w&&lh==h,
+                    "Arrow source draw list keeps its live C14 owner and rectangle");
+            for(unsigned int i=0;i<lw*lh*4u;i++)
+                listedHash=(listedHash^rgba[i])*16777619u;
+            REQUIRE(listedHash==hash&&
+                    !M11_GameView_CopyDm1ProjectileDrawProjectedRgba(
+                        &s,0,&listed,rgba,1u,&lw,&lh),
+                    "Arrow draw-list pixels and bounded copy match the last receipt");
+            s.world.party.direction=(s.world.party.direction+1)&3;
+            REQUIRE(!M11_GameView_CopyDm1ProjectileDrawProjectedRgba(
+                        &s,0,&listed,rgba,sizeof(rgba),&lw,&lh),
+                    "Arrow draw list rejects a stale party pose");
+            s.world.party.direction=(s.world.party.direction+3)&3;
+        }
         if(getenv("FIRESTAFF_DM1_ARROW_PROJECTILE_HOST_PROBE")) {
             static uint8_t creatureRgba[64u*60u*4u];
             unsigned int creatureW=0,creatureH=0;

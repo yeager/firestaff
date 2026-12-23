@@ -2282,6 +2282,22 @@ static struct {
     unsigned int width, height;
     unsigned char indexed[DM1_VIEWPORT_W * DM1_VIEWPORT_H];
 } s_m11_dm1_projectile_projected;
+/* ReDMCSB DUNVIEW.C F0115:5635-5900 visits every admitted C14 in C2900
+ * order. Preserve each materialized projected cutout before the next draw
+ * replaces the legacy last-projectile diagnostic buffer. */
+#define M11_DM1_PROJECTILE_DRAW_ARENA_BYTES (512u * 1024u)
+static struct {
+    const M11_GameViewState* owner;
+    int mapIndex, partyX, partyY, direction;
+    unsigned int gameTick;
+    unsigned int count, used;
+    int overflow;
+    struct {
+        M11_Dm1ProjectileHostPresentationReceipt receipt;
+        unsigned int offset, width, height;
+    } draws[M11_DM1_PROJECTILE_DRAW_MAX];
+    unsigned char indexed[M11_DM1_PROJECTILE_DRAW_ARENA_BYTES];
+} s_m11_dm1_projectile_draws;
 static M11_Dm1DoorHostPresentationReceipt
     s_m11_dm1_door_host_presentation_receipt;
 static M11_Dm1WallOrnamentHostPresentationReceipt
@@ -62439,6 +62455,42 @@ static void m11_capture_projectile_projected_pc34(
     s_m11_dm1_projectile_projected.owner = state;
 }
 
+static void m11_dm1_record_projectile_draw(const M11_GameViewState* state)
+{
+    const unsigned int width = s_m11_dm1_projectile_projected.width;
+    const unsigned int height = s_m11_dm1_projectile_projected.height;
+    unsigned int bytes, ordinal;
+    if (s_m11_dm1_projectile_draws.owner != state ||
+        s_m11_dm1_projectile_draws.overflow) return;
+    if (s_m11_dm1_projectile_projected.owner != state ||
+        !s_m11_dm1_projectile_host_presentation_receipt.valid ||
+        !width || !height || width > M11_DM1_PROJECTILE_PROJECTED_MAX_W ||
+        height > M11_DM1_PROJECTILE_PROJECTED_MAX_H ||
+        width != (unsigned int)s_m11_dm1_projectile_host_presentation_receipt.destinationW ||
+        height != (unsigned int)s_m11_dm1_projectile_host_presentation_receipt.destinationH ||
+        width > UINT_MAX / height ||
+        s_m11_dm1_projectile_draws.count >= M11_DM1_PROJECTILE_DRAW_MAX) {
+        s_m11_dm1_projectile_draws.overflow = 1;
+        return;
+    }
+    bytes = width * height;
+    if (bytes > M11_DM1_PROJECTILE_DRAW_ARENA_BYTES -
+            s_m11_dm1_projectile_draws.used) {
+        s_m11_dm1_projectile_draws.overflow = 1;
+        return;
+    }
+    ordinal = s_m11_dm1_projectile_draws.count++;
+    s_m11_dm1_projectile_draws.draws[ordinal].receipt =
+        s_m11_dm1_projectile_host_presentation_receipt;
+    s_m11_dm1_projectile_draws.draws[ordinal].offset =
+        s_m11_dm1_projectile_draws.used;
+    s_m11_dm1_projectile_draws.draws[ordinal].width = width;
+    s_m11_dm1_projectile_draws.draws[ordinal].height = height;
+    memcpy(s_m11_dm1_projectile_draws.indexed + s_m11_dm1_projectile_draws.used,
+           s_m11_dm1_projectile_projected.indexed, bytes);
+    s_m11_dm1_projectile_draws.used += bytes;
+}
+
 static int m11_draw_projectile_sprite_ex(const M11_GameViewState* state,
                                          unsigned char* framebuffer,
                                          int framebufferWidth,
@@ -62691,6 +62743,11 @@ static int m11_draw_viewport_projectile_sprite(
         s_m11_dm1_projectile_host_presentation_receipt.sourceMapY = cell->mapY;
         s_m11_dm1_projectile_host_presentation_receipt.sourceProjectileSlot =
             cell->firstProjectileSlot;
+    }
+    if (state && m11_is_dm1_source_kind(state->sourceKind) &&
+        s_m11_dm1_projectile_draws.owner == state) {
+        if (rendered) m11_dm1_record_projectile_draw(state);
+        else s_m11_dm1_projectile_draws.overflow = 1;
     }
     if (!rendered || capture->owner != state ||
         capture->runtimeTick != state->world.gameTick ||
@@ -103902,6 +103959,10 @@ static void m11_game_view_draw_source(M11_GameViewState* state,
         memset(&s_m11_dm1_floor_item_host_presentation_receipt, 0,
                sizeof(s_m11_dm1_floor_item_host_presentation_receipt));
         s_m11_dm1_floor_item_draw_count = 0;
+        s_m11_dm1_projectile_draws.owner = NULL;
+        s_m11_dm1_projectile_draws.count = 0;
+        s_m11_dm1_projectile_draws.used = 0;
+        s_m11_dm1_projectile_draws.overflow = 0;
         s_m11_dm1_creature_draws.owner = NULL;
         s_m11_dm1_creature_draws.count = 0;
         s_m11_dm1_creature_draws.used = 0;
@@ -103968,6 +104029,20 @@ static void m11_game_view_draw_source(M11_GameViewState* state,
         getenv("FIRESTAFF_DM1_CREATURE_OVERDRAW_AUDIT") != NULL;
     memset(&s_m11_dm1_projectile_host_presentation_receipt, 0,
            sizeof(s_m11_dm1_projectile_host_presentation_receipt));
+    s_m11_dm1_projectile_draws.owner =
+        m11_is_dm1_source_kind(state->sourceKind) &&
+        strcmp(state->sourceId, "dm1") == 0 &&
+        !state->assetLoader.legacyDm1 && !state->assetLoader.atariStDm1 &&
+        !state->assetLoader.dm1Amiga36 && !state->assetLoader.dm1Fmtowns
+            ? state : NULL;
+    s_m11_dm1_projectile_draws.mapIndex = state->world.party.mapIndex;
+    s_m11_dm1_projectile_draws.partyX = state->world.party.mapX;
+    s_m11_dm1_projectile_draws.partyY = state->world.party.mapY;
+    s_m11_dm1_projectile_draws.direction = state->world.party.direction;
+    s_m11_dm1_projectile_draws.gameTick = state->world.gameTick;
+    s_m11_dm1_projectile_draws.count = 0;
+    s_m11_dm1_projectile_draws.used = 0;
+    s_m11_dm1_projectile_draws.overflow = 0;
     s_m11_dm1_projectile_projected.owner = NULL;
     memset(&s_m11_dm1_door_host_presentation_receipt, 0,
            sizeof(s_m11_dm1_door_host_presentation_receipt));
@@ -107611,6 +107686,62 @@ int M11_GameView_ProbeDrawDm1CreatureHostReceipt(
         dm1_creature_transparent_color(DM1_CREATURE_MUMMY), -1);
 }
 
+unsigned int M11_GameView_GetDm1ProjectileDrawCount(void)
+{
+    return s_m11_dm1_projectile_draws.count;
+}
+
+int M11_GameView_GetDm1ProjectileDrawOverflow(void)
+{
+    return s_m11_dm1_projectile_draws.overflow;
+}
+
+int M11_GameView_CopyDm1ProjectileDrawProjectedRgba(
+    M11_GameViewState* state, unsigned int ordinal,
+    M11_Dm1ProjectileHostPresentationReceipt* outReceipt,
+    unsigned char* rgba, unsigned int capacity,
+    unsigned int* outWidth, unsigned int* outHeight)
+{
+    uint8_t palette[256][3];
+    unsigned int width, height, offset;
+    if (!state || !outReceipt || !rgba || !outWidth || !outHeight ||
+        s_m11_dm1_projectile_draws.owner != state ||
+        s_m11_dm1_projectile_draws.overflow ||
+        ordinal >= s_m11_dm1_projectile_draws.count ||
+        s_m11_dm1_projectile_draws.mapIndex != state->world.party.mapIndex ||
+        s_m11_dm1_projectile_draws.partyX != state->world.party.mapX ||
+        s_m11_dm1_projectile_draws.partyY != state->world.party.mapY ||
+        s_m11_dm1_projectile_draws.direction != state->world.party.direction ||
+        s_m11_dm1_projectile_draws.gameTick != state->world.gameTick) return 0;
+    width = s_m11_dm1_projectile_draws.draws[ordinal].width;
+    height = s_m11_dm1_projectile_draws.draws[ordinal].height;
+    offset = s_m11_dm1_projectile_draws.draws[ordinal].offset;
+    if (!width || !height || width > M11_DM1_PROJECTILE_PROJECTED_MAX_W ||
+        height > M11_DM1_PROJECTILE_PROJECTED_MAX_H ||
+        width > capacity / (height * 4u) ||
+        offset > s_m11_dm1_projectile_draws.used ||
+        width * height > s_m11_dm1_projectile_draws.used - offset ||
+        !M11_Render_CopyIndexedPaletteRgb8(palette)) return 0;
+    for (unsigned int i = 0; i < width * height; ++i) {
+        const unsigned char pixel =
+            s_m11_dm1_projectile_draws.indexed[offset + i];
+        if (pixel == 255u) memset(rgba + i * 4u, 0, 4u);
+        else {
+            /* ReDMCSB VIDEODRV.C F8161/F8151 presents C007 through VGA
+             * bank 16 after F0115 has selected the projected source bitmap. */
+            const unsigned int presented = 0x10u | (pixel & 15u);
+            rgba[i * 4u] = palette[presented][0];
+            rgba[i * 4u + 1u] = palette[presented][1];
+            rgba[i * 4u + 2u] = palette[presented][2];
+            rgba[i * 4u + 3u] = 255u;
+        }
+    }
+    *outReceipt = s_m11_dm1_projectile_draws.draws[ordinal].receipt;
+    *outWidth = width;
+    *outHeight = height;
+    return 1;
+}
+
 int M11_GameView_CopyDm1ProjectileProjectedRgba(
     M11_GameViewState* state, unsigned char* rgba, unsigned int capacity,
     unsigned int* outWidth, unsigned int* outHeight)
@@ -107659,6 +107790,10 @@ int M11_GameView_ProbeDrawDm1ThrownObjectProjectileHostReceipt(
     if (!state) return 0;
     memset(&s_m11_dm1_projectile_host_presentation_receipt, 0,
            sizeof(s_m11_dm1_projectile_host_presentation_receipt));
+    s_m11_dm1_projectile_draws.owner = NULL;
+    s_m11_dm1_projectile_draws.count = 0;
+    s_m11_dm1_projectile_draws.used = 0;
+    s_m11_dm1_projectile_draws.overflow = 0;
     /* ReDMCSB DUNGEON.C F0142 + DUNVIEW.C F0115:5896-5900: weapon 0
      * takes G0209 aspect 38 / native object bitmap 537 in C2900. */
     return m11_draw_thrown_object_projectile_sprite(

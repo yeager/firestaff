@@ -4128,6 +4128,20 @@ typedef struct M11_Dm1ProjectileHostPresentationReceipt {
     int scaleUnits;
 } M11_Dm1ProjectileHostPresentationReceipt;
 
+#define M11_DM1_PROJECTILE_DRAW_MAX 64u
+#define M11_DM1_PROJECTILE_PROJECTED_MAX_W 224u
+#define M11_DM1_PROJECTILE_PROJECTED_MAX_H 136u
+
+/* Most recent PC34 F0115 C2900 viewport draw order. Overflow or an
+ * incomplete source material makes every per-draw copy unavailable. */
+unsigned int M11_GameView_GetDm1ProjectileDrawCount(void);
+int M11_GameView_GetDm1ProjectileDrawOverflow(void);
+int M11_GameView_CopyDm1ProjectileDrawProjectedRgba(
+    M11_GameViewState* state, unsigned int ordinal,
+    M11_Dm1ProjectileHostPresentationReceipt* outReceipt,
+    unsigned char* rgba, unsigned int capacity,
+    unsigned int* outWidth, unsigned int* outHeight);
+
 void M11_GameView_GetDm1ProjectileHostPresentationReceipt(
     M11_Dm1ProjectileHostPresentationReceipt* outReceipt);
 int M11_GameView_CopyDm1ProjectileProjectedRgba(

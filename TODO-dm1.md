@@ -8039,3 +8039,10 @@ before using the later route receipt as an end-to-end regression.
 Bind the frame-local PC34 F0115 creature draw list to Modern source sprites,
 requiring one-to-one live group and creature-ordinal coverage and a matching
 final ownership mask before admitting a scene.
+
+## Modern multi-projectile presenter binding
+
+Bind the ordered PC34 C2900 projectile draw list to Modern source sprites,
+requiring complete C14 coverage and a matching final ownership mask. Verify
+a simultaneous multi-projectile original-media view before claiming broad
+parity.

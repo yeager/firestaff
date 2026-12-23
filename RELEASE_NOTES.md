@@ -3,6 +3,9 @@
 - Extend the opt-in wall surface path to native PC34 inscriptions. Maps 3 and
   6 pass source-color and CPU/GPU ownership checks. Translated glyphs and
   unsupported overlaps retain the original presentation.
+- Capture ordered PC34 C2900 projectile cutouts for Modern scene binding.
+  The original-media Arrow flight test verifies C14 identity, pixels and
+  stale-pose rejection; multiple simultaneous projectiles remain unverified.
 
 - Add opt-in PC34 wall-ornament source colors to CPU and GPU Modern shading.
   Original-media tests check visible pixels and backend color agreement.
