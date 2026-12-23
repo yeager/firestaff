@@ -9055,3 +9055,12 @@ RGBA outputs byte for byte and verify the host settings are restored.
 The palette-upload probe also verifies unpack alignment eight survives
 an F31 palette transition. Live M11 odd-size resizing and actor upload
 under a nondefault host alignment remain open.
+
+The dense transfer contract now also resets pack/unpack row length and
+skip rows/pixels to zero during readback and texture uploads, restoring
+all host values afterward. English and Japanese original-media probes
+set nonzero row lengths and skip offsets before the odd-size draw and
+palette upload; complete output remains byte-for-byte identical and
+the host settings are preserved. An English 120-frame source-actor
+sample measured 1.484 ms p95 on the local GPU. M11 frame pacing and
+other pixel-store modes remain open.

@@ -4013,3 +4013,6 @@ integration.
 The isolated odd-width viewport probe validates dense readback with
 host pack/unpack alignment eight. Verify nondefault alignment during
 actual M11 resizing, actor texture first use and palette transitions.
+The isolated probe now covers nonzero pack/unpack row lengths and skip
+offsets as well. Validate odd-size live M11 readback and first-use
+actor uploads under the actual host renderer's pixel-store state.

@@ -570,6 +570,7 @@ int csb_v22_gl_renderer_update_materials(
     CSB_V22_GLHostBindings host_bindings;
     GLenum upload_error;
     GLint host_unpack_alignment;
+    GLint host_unpack_row_length, host_unpack_skip_rows, host_unpack_skip_pixels;
     int cache_slot = -1, slot;
     size_t i;
     if (!renderer || !(state = (CSB_V22_GLState *)renderer->state) ||
@@ -605,7 +606,13 @@ int csb_v22_gl_renderer_update_materials(
      * keep the four GPU samplers in sync before the next scene draw. */
     capture_host_bindings(&host_bindings);
     glGetIntegerv(GL_UNPACK_ALIGNMENT, &host_unpack_alignment);
+    glGetIntegerv(GL_UNPACK_ROW_LENGTH, &host_unpack_row_length);
+    glGetIntegerv(GL_UNPACK_SKIP_ROWS, &host_unpack_skip_rows);
+    glGetIntegerv(GL_UNPACK_SKIP_PIXELS, &host_unpack_skip_pixels);
     glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+    glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
+    glPixelStorei(GL_UNPACK_SKIP_ROWS, 0);
+    glPixelStorei(GL_UNPACK_SKIP_PIXELS, 0);
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, state->albedo);
     glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0,
@@ -626,6 +633,9 @@ int csb_v22_gl_renderer_update_materials(
                     GL_RGB, GL_FLOAT, irradiance_data);
     upload_error = glGetError();
     glPixelStorei(GL_UNPACK_ALIGNMENT, host_unpack_alignment);
+    glPixelStorei(GL_UNPACK_ROW_LENGTH, host_unpack_row_length);
+    glPixelStorei(GL_UNPACK_SKIP_ROWS, host_unpack_skip_rows);
+    glPixelStorei(GL_UNPACK_SKIP_PIXELS, host_unpack_skip_pixels);
     restore_host_bindings(&host_bindings);
     if (upload_error != GL_NO_ERROR || glGetError() != GL_NO_ERROR) return 0;
     if (cache_slot < 0) {
@@ -914,6 +924,8 @@ static int draw_internal(
     GLfloat host_clear_color[4];
     CSB_V22_GLHostBindings host_bindings;
     GLint host_pack_alignment, host_unpack_alignment;
+    GLint host_pack_row_length, host_pack_skip_rows, host_pack_skip_pixels;
+    GLint host_unpack_row_length, host_unpack_skip_rows, host_unpack_skip_pixels;
     if (!renderer || !(state = (CSB_V22_GLState *)renderer->state) ||
         !packet || packet->vertex_count < 1 ||
         packet->vertex_count > CSB_V22_DRAW_MAX_VERTICES ||
@@ -1049,8 +1061,20 @@ static int draw_internal(
     capture_host_bindings(&host_bindings);
     glGetIntegerv(GL_PACK_ALIGNMENT, &host_pack_alignment);
     glGetIntegerv(GL_UNPACK_ALIGNMENT, &host_unpack_alignment);
+    glGetIntegerv(GL_PACK_ROW_LENGTH, &host_pack_row_length);
+    glGetIntegerv(GL_PACK_SKIP_ROWS, &host_pack_skip_rows);
+    glGetIntegerv(GL_PACK_SKIP_PIXELS, &host_pack_skip_pixels);
+    glGetIntegerv(GL_UNPACK_ROW_LENGTH, &host_unpack_row_length);
+    glGetIntegerv(GL_UNPACK_SKIP_ROWS, &host_unpack_skip_rows);
+    glGetIntegerv(GL_UNPACK_SKIP_PIXELS, &host_unpack_skip_pixels);
     glPixelStorei(GL_PACK_ALIGNMENT, 1);
     glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+    glPixelStorei(GL_PACK_ROW_LENGTH, 0);
+    glPixelStorei(GL_PACK_SKIP_ROWS, 0);
+    glPixelStorei(GL_PACK_SKIP_PIXELS, 0);
+    glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
+    glPixelStorei(GL_UNPACK_SKIP_ROWS, 0);
+    glPixelStorei(GL_UNPACK_SKIP_PIXELS, 0);
     glDisable(GL_SCISSOR_TEST);
     glDisable(GL_BLEND);
     glBindVertexArray(state->vao);
@@ -1142,6 +1166,12 @@ static int draw_internal(
             restore_host_bindings(&host_bindings);
             glPixelStorei(GL_PACK_ALIGNMENT, host_pack_alignment);
             glPixelStorei(GL_UNPACK_ALIGNMENT, host_unpack_alignment);
+            glPixelStorei(GL_PACK_ROW_LENGTH, host_pack_row_length);
+            glPixelStorei(GL_PACK_SKIP_ROWS, host_pack_skip_rows);
+            glPixelStorei(GL_PACK_SKIP_PIXELS, host_pack_skip_pixels);
+            glPixelStorei(GL_UNPACK_ROW_LENGTH, host_unpack_row_length);
+            glPixelStorei(GL_UNPACK_SKIP_ROWS, host_unpack_skip_rows);
+            glPixelStorei(GL_UNPACK_SKIP_PIXELS, host_unpack_skip_pixels);
             return 0;
         }
         glBindTexture(GL_TEXTURE_2D, actor_texture);
@@ -1263,6 +1293,12 @@ static int draw_internal(
     restore_host_bindings(&host_bindings);
     glPixelStorei(GL_PACK_ALIGNMENT, host_pack_alignment);
     glPixelStorei(GL_UNPACK_ALIGNMENT, host_unpack_alignment);
+    glPixelStorei(GL_PACK_ROW_LENGTH, host_pack_row_length);
+    glPixelStorei(GL_PACK_SKIP_ROWS, host_pack_skip_rows);
+    glPixelStorei(GL_PACK_SKIP_PIXELS, host_pack_skip_pixels);
+    glPixelStorei(GL_UNPACK_ROW_LENGTH, host_unpack_row_length);
+    glPixelStorei(GL_UNPACK_SKIP_ROWS, host_unpack_skip_rows);
+    glPixelStorei(GL_UNPACK_SKIP_PIXELS, host_unpack_skip_pixels);
     if (glGetError() != GL_NO_ERROR) {
         state->history_valid = 0;
         state->jitter_index = 0;
