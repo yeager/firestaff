@@ -101,15 +101,32 @@ and the host continues rejecting visible button doors and routing all
 closed doors to CPU.
 
 Four 448×272 exact-grid fixtures approach a flanked closed door from both
-sides of each source orientation. Shared-material depth MAE is 0.0047 tile
-in each pose, but material-ID mismatches are 6,581–6,603 of 121,856
-pixels (about 5.4%). In the first pose all 6,591 mismatches are CPU floor
-versus GPU wall; none are door versus wall. This is a separate distant
-floor/wall visibility discrepancy, so the strong near-door map0 result
-does not justify opening the GPU door gate. The source orientation bit,
+sides of each source orientation. Before the door-cell floor correction,
+shared-material depth MAE was 0.0047 tile but material-ID mismatches were
+6,581–6,603 of 121,856 pixels (about 5.4%). In the first pose all 6,591
+mismatches were CPU floor versus GPU clear background (material ID zero,
+depth about 64 tiles); none were door versus wall. The source orientation bit,
 vertical door mode, art set, ornament, and button also need validated
 view-dependent appearance before any broader door admission.
 
 The new source metadata bridge does not change rendering. An original-media
 map0 Modern CPU screenshot after the bridge has the same RGB SHA-256 as
 before it: `a839ae538b290a419c56ba17c5aba36917c5baee8f486a84f4bd44ce3a4b7275`.
+
+## Recessed door floor and ceiling
+
+The GPU door-cell mesh had only the recessed slab and stone frame. At a
+two-cell approach the CPU ray can hit the floor or ceiling in the front
+half of the door cell, before reaching the slab. The GPU then returned
+clear depth and material zero. Adding door-cell floor and ceiling quads
+is consistent with the classic view's visible floor/ceiling leading to
+the door and does not change the source state or door art.
+
+After the correction, the four approach fixtures have 0–50 material-ID
+mismatches of 121,856 pixels and 0.0042 tile shared-depth MAE. The fixture
+asserts that a bottom-center pixel in the front half of the door cell has
+the floor material and finite depth on both renderers. The live original
+PC34 map0 `(1,3,N)` GPU screenshot is byte-identical to the prior GPU
+capture; its closer pose does not expose the missing surface. The host
+closed-door GPU gate stays in place because orientation, vertical door
+mode, art set, ornament, and button presentation are not yet source-verified.

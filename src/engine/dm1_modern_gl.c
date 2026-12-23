@@ -943,7 +943,18 @@ static int build_vertices(const Dm1ModernScene *scene,
     * stands in a solid source cell. Do not shade that cell's exit face. */
    if(x==(int)floorf(camera->x)&&z==(int)floorf(camera->z))continue;
    if(scene->sourceClass[z][x]==4){
+    unsigned floorId=scene->floorMaterialId,ceilingId=scene->ceilingMaterialId;
     if(!door_geometry(list,scene,camera,x,z))return 0;
+    /* A recessed door leaves half a cell of visible floor and ceiling in
+     * front of its slab. The CPU DDA floor hit can land inside that cell. */
+    if(floorId>=DM1_MODERN_MATERIAL_CAPACITY)floorId=0;
+    if(ceilingId>=DM1_MODERN_MATERIAL_CAPACITY)ceilingId=0;
+    if(!quad(list,V(floorId,left,bottom,front,0,1,0),
+       V(floorId,left,bottom,back,0,1,0),V(floorId,right,bottom,back,0,1,0),
+       V(floorId,right,bottom,front,0,1,0)))return 0;
+    if(!quad(list,V(ceilingId,right,top,front,0,-1,0),
+       V(ceilingId,right,top,back,0,-1,0),V(ceilingId,left,top,back,0,-1,0),
+       V(ceilingId,left,top,front,0,-1,0)))return 0;
     continue;
    }
    if(!quad(list,V(id,left,bottom,front,-1,0,0),

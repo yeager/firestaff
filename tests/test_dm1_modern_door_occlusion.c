@@ -83,7 +83,6 @@ int main(void){
   * artwork/orientation bits are not represented in Dm1ModernScene yet. */
  for(int pose=0;pose<4;pose++){
   int ns=pose<2,doorX=8,doorZ=8,sharedPose=0,mismatchPose=0;
-  int materialPair[4][4]={{0}};
   double depthPose=0.0;
   dm1_modern_scene_init(&scene);
   if(!dm1_modern_scene_set_cell(&scene,doorX,doorZ,1,3))return 8;
@@ -105,18 +104,17 @@ int main(void){
      !dm1_modern_gl_render(&gl,&scene,&camera,&gpu))return 9;
   for(i=0;i<N;i++){
    mismatchPose+=cpu.materialId[i]!=gpu.materialId[i];
-   if(cpu.materialId[i]<4&&gpu.materialId[i]<4)
-    materialPair[cpu.materialId[i]][gpu.materialId[i]]++;
    if(cpu.materialId[i]==gpu.materialId[i]&&cpu.depth[i]<30&&gpu.depth[i]<30){
     sharedPose++;depthPose+=fabsf(cpu.depth[i]-gpu.depth[i]);
    }
   }
   printf("door approach pose%d depth MAE %.4f, material mismatches %d/%d\n",
          pose,sharedPose?depthPose/sharedPose:0.0,mismatchPose,N);
-  if(pose==0)for(int a=0;a<4;a++)for(int b=0;b<4;b++)
-   if(a!=b&&materialPair[a][b])
-    printf("material pair CPU%d GPU%d count%d\n",a,b,materialPair[a][b]);
-  if(sharedPose<N*8/10||depthPose/sharedPose>0.04||mismatchPose>N/10)return 10;
+  if(pose==0&&
+     (cpu.materialId[230*W+W/2]!=scene.floorMaterialId||
+      gpu.materialId[230*W+W/2]!=scene.floorMaterialId||
+      gpu.depth[230*W+W/2]>3.0f))return 11;
+  if(sharedPose<N*9/10||depthPose/sharedPose>0.04||mismatchPose>100)return 10;
  }
  dm1_modern_gl_destroy(&gl);SDL_GL_DestroyContext(context);
  SDL_DestroyWindow(window);SDL_Quit();return 0;
