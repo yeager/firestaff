@@ -10,6 +10,11 @@
 - Add opt-in PC34 wall-ornament source colors to CPU and GPU Modern shading.
   Original-media tests check visible pixels and backend color agreement.
   Dynamic overlaps and readable inscriptions retain the original view.
+- Add opt-in live Modern creature binding from the bounded PC34 F0115 draw
+  list. The presenter validates group identity and exact source masks before
+  display. T447 Mummy and two Arrow flight frames pass original-media checks;
+  unsupported multi-creature views keep Classic fallback.
+
 - Capture ordered PC34 creature draw cutouts for multi-creature Modern views.
   The original-media five-creature probe verifies source identity and RGBA;
   scene binding still needs a matching final ownership mask.

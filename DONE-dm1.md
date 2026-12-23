@@ -10969,3 +10969,14 @@ F0115 C2900 now snapshots completed projectile cutouts in source draw order,
 with their C14 pool slot and source cell. The bounded RGBA copy rejects
 overflow, short buffers and stale party poses. The original-media Arrow
 flight checks the list entry against its existing G455 receipt and pixel hash.
+draws from two live groups.
+
+## Opt-in Modern source creature draw binding (2026-12-24)
+
+The live presenter now binds bounded same-frame PC34 F0115 creature receipts
+to C04 group Thing and ordinal identities, then rejects any rendered
+silhouette mismatch. Original-media T447 Mummy and Arrow T11/T12 frames
+retain exact 7,520 and 8,056 creature masks. Arrow CPU/GPU owner masks and
+gameplay impact pass. The authentic five-creature source pose remains on
+Classic because the baseline Modern host rejects its visual state. See
+`docs/dm1/modern_source_creature_draws.md`.

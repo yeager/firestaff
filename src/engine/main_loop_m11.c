@@ -2288,6 +2288,11 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     static size_t sourceFloorOffsets[64];
     static uint8_t sourceFloorMask[224u * 136u];
     static uint8_t sourceWallRgba[224u * 136u * 4u];
+    static uint8_t sourceCreatureArena[224u * 136u * 4u * 8u];
+    static M11_Dm1CreatureHostPresentationReceipt
+        sourceCreatureDraws[M11_DM1_CREATURE_DRAW_MAX];
+    static size_t sourceCreatureOffsets[M11_DM1_CREATURE_DRAW_MAX];
+    static uint8_t sourceCreatureMask[224u * 136u];
     static uint8_t composed[OUT_W * OUT_H * 4];
     static Dm1ModernCamera previous;
     static int previousMap = -1;
@@ -2340,6 +2345,9 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     int sourceWallBound = 0;
     M11_Dm1WallSensorDrawFrameReceipt sourceWallSensors = {0};
     M11_Dm1ViewportInscriptionDrawFrameReceipt sourceWallInscriptions = {0};
+    unsigned sourceCreatureCount = 0;
+    uint64_t sourceCreatureBound = 0;
+    int sourceCreatureReceipts = 0;
     int sourceMummyBound = 0;
     int sourceArrowScreamerBound = 0;
     int liveD1Panel = 0;
@@ -2351,6 +2359,8 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
         getenv("FIRESTAFF_DM1_MODERN_SOURCE_OWNERSHIP");
     const char* sourceSurfaceEnabled =
         getenv("FIRESTAFF_DM1_MODERN_SOURCE_SURFACE");
+    const char* sourceCreatureEnabled =
+        getenv("FIRESTAFF_DM1_MODERN_CREATURE_DRAWS");
     const char* taaEnabled = getenv("FIRESTAFF_DM1_MODERN_TAA");
     const char* exposureEnabled = getenv("FIRESTAFF_DM1_MODERN_EXPOSURE");
     const char* gpuPresentEnabled = getenv("FIRESTAFF_DM1_MODERN_GPU_PRESENT");
@@ -2622,6 +2632,44 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                 return 0;
             sourceWallBound = 1;
         }
+    }
+    if (sourceCreatureEnabled && strcmp(sourceCreatureEnabled, "1") == 0 &&
+        sourceOwnershipEnabled && strcmp(sourceOwnershipEnabled, "1") == 0 &&
+        M11_GameView_CopyDm1ModernStaticOwnership(
+            view, sourceStaticOwnership, sizeof(sourceStaticOwnership))) {
+        size_t used = 0;
+        if (M11_GameView_GetDm1CreatureDrawOverflow()) return 0;
+        sourceCreatureCount = M11_GameView_GetDm1CreatureDrawCount();
+        if (sourceCreatureCount > M11_DM1_CREATURE_DRAW_MAX) return 0;
+        for (unsigned ordinal = 0; ordinal < sourceCreatureCount; ++ordinal) {
+            M11_Dm1CreatureHostPresentationReceipt *draw =
+                &sourceCreatureDraws[ordinal];
+            unsigned width = 0, height = 0;
+            int copied = used < sizeof(sourceCreatureArena) &&
+                M11_GameView_CopyDm1CreatureDrawProjectedRgba(
+                    (M11_GameViewState *)view, ordinal, draw,
+                    sourceCreatureArena + used,
+                    (unsigned)(sizeof(sourceCreatureArena) - used),
+                    &width, &height);
+            if (!copied || !draw->valid || !draw->creatureLane ||
+                !draw->groupThing ||
+                draw->sourceMapIndex != mapIndex ||
+                draw->sourceMapX < 0 || draw->sourceMapX >= map->width ||
+                draw->sourceMapY < 0 || draw->sourceMapY >= map->height ||
+                draw->creatureOrdinal < 0 || draw->creatureOrdinal >= 4 ||
+                draw->graphicsId <= 0 || draw->transparentColor < 0 ||
+                draw->transparentColor > 15 ||
+                draw->destinationX < 0 || draw->destinationX >= 224 ||
+                draw->destinationY < 33 || draw->destinationY >= 169 ||
+                width == 0 || height == 0 ||
+                width > 224u - (unsigned)draw->destinationX ||
+                height > 169u - (unsigned)draw->destinationY ||
+                draw->destinationW != (int)width ||
+                draw->destinationH != (int)height) return 0;
+            sourceCreatureOffsets[ordinal] = used;
+            used += (size_t)width * height * 4u;
+        }
+        sourceCreatureReceipts = 1;
     }
     liveD1Requested = mapIndex == 0 && map->width > 6 && map->height > 9 &&
         view->world.party.mapX == 6 && view->world.party.mapY == 9 &&
@@ -3138,7 +3186,53 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                         (int)spriteW * 4};
                     sourceItemBound = 1;
                 }
-                if (liveT447Trial && type == THING_TYPE_GROUP &&
+                if (sourceCreatureReceipts && type == THING_TYPE_GROUP) {
+                    int match = -1;
+                    for (unsigned ordinal = 0;
+                         ordinal < sourceCreatureCount; ++ordinal) {
+                        const M11_Dm1CreatureHostPresentationReceipt *draw =
+                            &sourceCreatureDraws[ordinal];
+                        if (draw->groupThing == thing &&
+                            draw->creatureOrdinal == slot) {
+                            if (match >= 0 ||
+                                (sourceCreatureBound &
+                                 (UINT64_C(1) << ordinal))) return 0;
+                            match = (int)ordinal;
+                        }
+                    }
+                    if (match < 0) continue;
+                    const M11_Dm1CreatureHostPresentationReceipt *draw =
+                        &sourceCreatureDraws[match];
+                    static const int stepX[4] = {0, 1, 0, -1};
+                    static const int stepZ[4] = {-1, 0, 1, 0};
+                    int facing = view->world.party.direction & 3;
+                    float sourceDepth =
+                        (float)((x - view->world.party.mapX) * stepX[facing] +
+                                (z - view->world.party.mapY) * stepZ[facing]);
+                    Dm1ModernCamera sourceCamera = {0};
+                    Dm1ModernTexture sourceTexture = {
+                        sourceCreatureArena + sourceCreatureOffsets[match],
+                        draw->destinationW, draw->destinationH,
+                        draw->destinationW * 4};
+                    sourceCamera.x = view->world.party.mapX + 0.5f;
+                    sourceCamera.z = view->world.party.mapY + 0.5f;
+                    sourceCamera.yawRadians = (facing - 1) * 1.570796327f;
+                    sourceCamera.fieldOfViewRadians = 1.10f;
+                    if (draw->sourceMapX != x || draw->sourceMapY != z ||
+                        draw->creatureType != primitive.sourceCreatureType ||
+                        sourceDepth < 0.5f || sourceDepth > 5.0f ||
+                        !dm1_modern_source_creature_from_pc34_rect(
+                            &sourceCamera, sourceDepth,
+                            draw->destinationX, draw->destinationY,
+                            draw->destinationW, draw->destinationH,
+                            (uint8_t)draw->creatureType, &sourceTexture,
+                            &primitive)) return 0;
+                    sourceCreatureBound |= UINT64_C(1) << match;
+                    for (int c = 0; c < 3; ++c)
+                        scene.materials[6].baseColor[c] = 1.0f;
+                }
+                if (!sourceCreatureReceipts && liveT447Trial &&
+                    type == THING_TYPE_GROUP &&
                     thing == 0x10a9u && x == 6 && z == 1) {
                     M11_Dm1CreatureHostPresentationReceipt sourceMummy = {0};
                     unsigned int spriteW = 0, spriteH = 0;
@@ -3172,7 +3266,8 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                         scene.materials[6].baseColor[c] = 1.0f;
                     sourceMummyBound = 1;
                 }
-                if (liveArrowProjectileTrial && !liveArrowNextFrame &&
+                if (!sourceCreatureReceipts && liveArrowProjectileTrial &&
+                    !liveArrowNextFrame &&
                     type == THING_TYPE_GROUP && thing == 0x1002u &&
                     x == 10 && z == 5) {
                     /* F0128's same-frame G603 cutout owns the Screamer mask;
@@ -3221,14 +3316,20 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
         if (link == 64) return 0;
     }
     direction = view->world.party.direction & 3;
+    if (sourceCreatureReceipts) {
+        uint64_t expected = sourceCreatureCount == 64u ? UINT64_MAX :
+            sourceCreatureCount == 0u ? 0u :
+            (UINT64_C(1) << sourceCreatureCount) - UINT64_C(1);
+        if (sourceCreatureBound != expected) return 0;
+    }
     if (sourceFloorReceipts) {
         uint64_t expected = sourceFloorCount == 0u ? 0u :
             (UINT64_C(1) << sourceFloorCount) - UINT64_C(1);
         if (sourceFloorBound != expected) return 0;
         for (int c = 0; c < 3; ++c) scene.materials[13].baseColor[c] = 1.0f;
     }
-    if (liveT447Trial && !sourceMummyBound) return 0;
-    if (liveArrowProjectileTrial && !liveArrowNextFrame &&
+    if (!sourceCreatureReceipts && liveT447Trial && !sourceMummyBound) return 0;
+    if (!sourceCreatureReceipts && liveArrowProjectileTrial && !liveArrowNextFrame &&
         !sourceArrowScreamerBound) return 0;
     if (liveFloorArrowTrial && !sourceFloorArrowBound) return 0;
     if (liveFloorWeaponsTrial && sourceFloorWeaponsBound != 3u) return 0;
@@ -3414,6 +3515,28 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                 if ((frame.materialId[(size_t)row * W + col] == 12u) !=
                     (sourceWallRgba[at + 3u] != 0)) return 0;
             }
+    }
+    if (sourceCreatureReceipts) {
+        /* Source F0115 cutouts are the presentation oracle. Reject any
+         * occlusion or projection disagreement on either render backend. */
+        memset(sourceCreatureMask, 0, sizeof(sourceCreatureMask));
+        for (unsigned ordinal = 0; ordinal < sourceCreatureCount; ++ordinal) {
+            const M11_Dm1CreatureHostPresentationReceipt *draw =
+                &sourceCreatureDraws[ordinal];
+            const uint8_t *rgba =
+                sourceCreatureArena + sourceCreatureOffsets[ordinal];
+            for (int row = 0; row < draw->destinationH; ++row)
+                for (int col = 0; col < draw->destinationW; ++col)
+                    if (rgba[((size_t)row * draw->destinationW + col) * 4u + 3u])
+                        sourceCreatureMask[
+                            (size_t)(draw->destinationY - 33 + row) * 224u +
+                            (size_t)(draw->destinationX + col)] = 1u;
+        }
+        for (int row = 0; row < H; ++row)
+            for (int col = 0; col < W; ++col)
+                if ((frame.materialId[(size_t)row * W + col] == 6u) !=
+                    (sourceCreatureMask[(size_t)(row / 2) * 224u + col / 2] != 0))
+                    return 0;
     }
     if (sourceFloorReceipts) {
         /* Source F0115 cutouts can extend beyond the geometric visibility

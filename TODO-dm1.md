@@ -758,6 +758,11 @@ authenticated poses. The authenticated Arrow Screamer cutout also restores
 the obscured floor; verify broader live gameplay and visual parity before
 default admission.
 
+The source creature draw-list presenter now admits authenticated T447 and
+Arrow frames with exact cutout masks. Extend Modern geometry and source
+object coverage to the five-creature map1 `(0,19,E)` view; its current host
+fallback is an existing visual-state guard.
+
 ## Latest unassisted route and native prerequisites (2026-12-11)
 
 An unpublished normal-resource replay verifies original zero-based map3

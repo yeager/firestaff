@@ -14486,6 +14486,12 @@ if(BUILD_TESTING)
         SKIP_RETURN_CODE 77 TIMEOUT 120
         ENVIRONMENT "FIRESTAFF_DM1_PC34_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_DOS_EN_Version-34.zip"
         LABELS "dm1;dos;pc34;real-media;projectile;controlled-approach;skip-safe")
+    add_test(NAME m11_dm1_pc34_source_creature_host
+        COMMAND test_m11_dm1_pc34_projectile_impact_real)
+    set_tests_properties(m11_dm1_pc34_source_creature_host PROPERTIES
+        SKIP_RETURN_CODE 77 TIMEOUT 120
+        ENVIRONMENT "FIRESTAFF_DM1_PC34_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_DOS_EN_Version-34.zip;SDL_VIDEODRIVER=offscreen;FIRESTAFF_DM1_MODERN_3D=1;FIRESTAFF_DM1_MODERN_SOURCE_OWNERSHIP=1;FIRESTAFF_DM1_MODERN_SOURCE_SURFACE=1;FIRESTAFF_DM1_MODERN_MAP1_FLOOR_CALIBRATION=1;FIRESTAFF_DM1_MODERN_CREATURE_DRAWS=1;FIRESTAFF_DM1_MODERN_ARROW_PROJECTILE=1;FIRESTAFF_DM1_ARROW_PROJECTILE_SOURCE_PAGE=1;FIRESTAFF_DM1_ARROW_PROJECTILE_HOST_PROBE=1;FIRESTAFF_DM1_ARROW_SCREAMER_HOST_PROBE=1"
+        LABELS "dm1;dos;pc34;real-media;modern;creature;render;skip-safe")
 
     add_executable(test_m11_dm1_pc34_action_magic_projectile_real
         tests/test_m11_dm1_pc34_action_magic_projectile_real.c)

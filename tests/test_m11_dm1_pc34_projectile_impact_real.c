@@ -1246,6 +1246,35 @@ int main(void)
                 }
                 fprintf(stderr,"ARROW_FOLLOW_HOST opaque=%u mismatch=%u\n",opaque,mismatch);
                 REQUIRE(opaque==348u&&!mismatch,"Arrow second flight CPU object mask");
+                if(getenv("FIRESTAFF_DM1_MODERN_CREATURE_DRAWS")) {
+                    M11_Dm1CreatureHostPresentationReceipt creature={0};
+                    static uint8_t creatureRgba[64u*60u*4u];
+                    unsigned int cw=0,ch=0,expectedCreature=0,actualCreature=0;
+                    unsigned int creatureMismatch=0;
+                    M11_GameView_GetDm1CreatureHostPresentationReceipt(&creature);
+                    REQUIRE(creature.valid&&creature.groupThing==0x1002u&&
+                        creature.graphicsId==603&&creature.destinationX==80&&
+                        creature.destinationY==84&&creature.destinationW==64&&
+                        creature.destinationH==60&&
+                        M11_GameView_CopyDm1CreatureProjectedRgba(&s,
+                            creatureRgba,sizeof(creatureRgba),&cw,&ch)&&
+                        cw==64u&&ch==60u,
+                        "Arrow second flight source Screamer identity");
+                    for(int yy=0;yy<272;yy++)for(int xx=0;xx<448;xx++) {
+                        int sx=xx/2-80,sy=yy/2+33-84;
+                        int want=sx>=0&&sx<64&&sy>=0&&sy<60&&
+                            creatureRgba[((size_t)sy*64u+sx)*4u+3u]!=0;
+                        int have=followIds[(size_t)yy*448u+xx]==6u;
+                        expectedCreature+=want;
+                        actualCreature+=have;
+                        creatureMismatch+=want!=have;
+                    }
+                    fprintf(stderr,"ARROW_FOLLOW_SCREAMER expected=%u actual=%u mismatch=%u\n",
+                        expectedCreature,actualCreature,creatureMismatch);
+                    REQUIRE(expectedCreature==8056u&&
+                        actualCreature==expectedCreature&&!creatureMismatch,
+                        "Arrow second flight source Screamer mask");
+                }
 #ifdef FIRESTAFF_ARROW_GL
                 if(gpuWanted&&getenv("FIRESTAFF_DM1_ARROW_PROJECTILE_GPU_PROBE")) {
                     static uint16_t gpuIds[448u*272u];
