@@ -29,7 +29,9 @@ normal/roughness maps and matched original-executable frames remain open.
 The V2 live wall-batch API can now capture all accepted panels into one owned,
 source-ordered transaction. A DOS New Game test verifies its 11-panel mask,
 frame identity, increasing SKProject draw passes, unchanged RGBA content after
-the next V1 frame, and rejection of a tampered or stale receipt. The batch is
+the next V1 frame, and rejection of a tampered or stale receipt. A separate
+offscreen test hands that production batch to the GPU wall-only compositor
+after the V1 frame advances and matches the CPU pixel oracle. The batch is
 not yet consumed by the live preview renderer; it does not change gameplay
 or resolve the photographed dungeon artifacts.
 The normal `FIRESTAFF_EXPERIMENTAL_DM2_GPU_SCENE=OFF` DM2 V2 library also

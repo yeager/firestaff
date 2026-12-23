@@ -1401,7 +1401,7 @@ static uint32_t dos_v2_wall_rgba_hash(const uint8_t *bytes, size_t count)
 }
 
 static int dos_new_game_v2_live_wall_batch_check(
-    M11_GameViewState *view, uint8_t *framebuffer)
+    M11_GameViewState *view, uint8_t *framebuffer, int sample_gpu)
 {
     DM2_V1_ViewportM11FrameReceipt frame = {0}, next = {0}, stale;
     DM2_V1_RuntimeFrameOwnershipReceipt ownership = {0};
@@ -1409,6 +1409,9 @@ static int dos_new_game_v2_live_wall_batch_check(
     uint8_t rgb8[256][3];
     uint32_t hashes[DM2_V2_LIVE_WALL_BATCH_MAX] = {0};
     int last_pass = -1, ok = 0;
+#ifndef FIRESTAFF_DM2_V2_GPU_DOOR_TEST
+    (void)sample_gpu;
+#endif
     M11_GameView_Draw(view, framebuffer, M11_FB_WIDTH, M11_FB_HEIGHT);
     if (!view->dm2LastRuntimeFrameAccepted ||
         !dm2_v1_runtime_last_m11_frame_receipt(&frame) ||
@@ -1450,11 +1453,33 @@ static int dos_new_game_v2_live_wall_batch_check(
         if (!batch.panels[i] ||
             dos_v2_wall_rgba_hash(batch.panels[i]->rgba,
                 batch.panels[i]->rgba_size) != hashes[i]) goto done;
+#ifdef FIRESTAFF_DM2_V2_GPU_DOOR_TEST
+    if (sample_gpu) {
+        SDL_GPUDevice *device = NULL;
+        int gpu_ok = 0;
+        if (!SDL_Init(SDL_INIT_VIDEO)) {
+            ok = 77;
+            goto done;
+        }
+        device = SDL_CreateGPUDevice(SDL_GPU_SHADERFORMAT_SPIRV, false, NULL);
+        if (device) {
+            gpu_ok = dm2_v2_gpu_wall_composite_check(device,
+                (const DM2_V2_WallMaterialSnapshot *const *)batch.panels,
+                batch.count);
+            SDL_WaitForGPUIdle(device);
+            SDL_DestroyGPUDevice(device);
+        } else ok = 77;
+        SDL_QuitSubSystem(SDL_INIT_VIDEO);
+        if (!gpu_ok) goto done;
+    }
+#endif
     ok = 1;
 done:
     dm2_v2_live_wall_batch_destroy(&rejected);
     dm2_v2_live_wall_batch_destroy(&batch);
-    if (ok) puts("PASS: accepted DOS wall batch survives next frame");
+    if (ok == 1) puts(sample_gpu ?
+        "PASS: accepted DOS wall batch survives next frame and GPU composite" :
+        "PASS: accepted DOS wall batch survives next frame");
     return ok;
 }
 
@@ -7064,11 +7089,21 @@ int main(int argc, char **argv)
         return ok ? 0 : 1;
     }
     if (argc == 2 &&
-        strcmp(argv[1], "--v2-live-wall-batch-only") == 0) {
-        int ok = dos_new_game_v2_live_wall_batch_check(&view, framebuffer);
+        (strcmp(argv[1], "--v2-live-wall-batch-only") == 0 ||
+         strcmp(argv[1], "--v2-live-wall-batch-gpu-only") == 0)) {
+        int sample_gpu = strcmp(argv[1],
+            "--v2-live-wall-batch-gpu-only") == 0;
+#ifndef FIRESTAFF_DM2_V2_GPU_DOOR_TEST
+        if (sample_gpu) {
+            M11_GameView_Shutdown(&view);
+            return 77;
+        }
+#endif
+        int ok = dos_new_game_v2_live_wall_batch_check(
+            &view, framebuffer, sample_gpu);
         if (!ok) fputs("FAIL: DOS live wall batch ownership\n", stderr);
         M11_GameView_Shutdown(&view);
-        return ok ? 0 : 1;
+        return ok == 77 ? 77 : (ok == 1 ? 0 : 1);
     }
     if (argc == 2 &&
         (strcmp(argv[1], "--v2-live-wall-only") == 0 ||
