@@ -1,7 +1,9 @@
 /* Focused original-media smoke test for the reusable CSB V2.2 GL renderer.
  * This is a separate GPU viewport, not an M11 gameplay integration. */
 #include <SDL3/SDL.h>
+#define GL_GLEXT_PROTOTYPES
 #include <GL/gl.h>
+#include <GL/glext.h>
 
 #include "csb_v1_boot.h"
 #include "csb_v1_dungeon_loader_pc34_compat.h"
@@ -366,6 +368,44 @@ int main(int argc, char **argv)
         if (!prior_depth) glDisable(GL_DEPTH_TEST);
         if (!prior_cull) glDisable(GL_CULL_FACE);
         printf("CSB V2.2 host depth/cull: frame=exact state=restored\n");
+    }
+    {
+        GLuint host_fbo[2];
+        GLint prior_viewport[4], prior_draw, prior_read;
+        GLint viewport_after[4], draw_after, read_after;
+        GLfloat prior_clear[4], clear_after[4];
+        glGetIntegerv(GL_VIEWPORT, prior_viewport);
+        glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &prior_draw);
+        glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &prior_read);
+        glGetFloatv(GL_COLOR_CLEAR_VALUE, prior_clear);
+        glGenFramebuffers(2, host_fbo);
+        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, host_fbo[0]);
+        glBindFramebuffer(GL_READ_FRAMEBUFFER, host_fbo[1]);
+        glViewport(7, 11, 101, 83);
+        glClearColor(0.2f, 0.3f, 0.4f, 0.5f);
+        if (!csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
+                                      second, pixels, WIDTH * 4) ||
+            memcmp(first, second, pixels) != 0) goto cleanup;
+        glGetIntegerv(GL_VIEWPORT, viewport_after);
+        glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &draw_after);
+        glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &read_after);
+        glGetFloatv(GL_COLOR_CLEAR_VALUE, clear_after);
+        if (draw_after != (GLint)host_fbo[0] ||
+            read_after != (GLint)host_fbo[1] ||
+            viewport_after[0] != 7 || viewport_after[1] != 11 ||
+            viewport_after[2] != 101 || viewport_after[3] != 83 ||
+            fabsf(clear_after[0] - 0.2f) > 0.00001f ||
+            fabsf(clear_after[1] - 0.3f) > 0.00001f ||
+            fabsf(clear_after[2] - 0.4f) > 0.00001f ||
+            fabsf(clear_after[3] - 0.5f) > 0.00001f) goto cleanup;
+        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, (GLuint)prior_draw);
+        glBindFramebuffer(GL_READ_FRAMEBUFFER, (GLuint)prior_read);
+        glViewport(prior_viewport[0], prior_viewport[1],
+                   prior_viewport[2], prior_viewport[3]);
+        glClearColor(prior_clear[0], prior_clear[1],
+                     prior_clear[2], prior_clear[3]);
+        glDeleteFramebuffers(2, host_fbo);
+        printf("CSB V2.2 host viewport/FBO/clear: frame=exact state=restored\n");
     }
     if (!csb_v22_gl_renderer_set_bloom(&renderer, 0.0f) ||
         !csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,

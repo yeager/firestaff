@@ -868,6 +868,8 @@ static int draw_internal(
     int temporal_index = 0;
     GLboolean framebuffer_srgb;
     GLboolean host_scissor, host_blend, host_depth, host_cull;
+    GLint host_viewport[4], host_draw_fbo, host_read_fbo;
+    GLfloat host_clear_color[4];
     if (!renderer || !(state = (CSB_V22_GLState *)renderer->state) ||
         !packet || packet->vertex_count < 1 ||
         packet->vertex_count > CSB_V22_DRAW_MAX_VERTICES ||
@@ -996,6 +998,10 @@ static int draw_internal(
     host_blend = glIsEnabled(GL_BLEND);
     host_depth = glIsEnabled(GL_DEPTH_TEST);
     host_cull = glIsEnabled(GL_CULL_FACE);
+    glGetIntegerv(GL_VIEWPORT, host_viewport);
+    glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &host_draw_fbo);
+    glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &host_read_fbo);
+    glGetFloatv(GL_COLOR_CLEAR_VALUE, host_clear_color);
     glDisable(GL_SCISSOR_TEST);
     glDisable(GL_BLEND);
     glBindVertexArray(state->vao);
@@ -1078,6 +1084,12 @@ static int draw_internal(
             if (host_blend) glEnable(GL_BLEND);
             if (!host_depth) glDisable(GL_DEPTH_TEST);
             if (!host_cull) glDisable(GL_CULL_FACE);
+            glBindFramebuffer(GL_DRAW_FRAMEBUFFER, (GLuint)host_draw_fbo);
+            glBindFramebuffer(GL_READ_FRAMEBUFFER, (GLuint)host_read_fbo);
+            glViewport(host_viewport[0], host_viewport[1],
+                       host_viewport[2], host_viewport[3]);
+            glClearColor(host_clear_color[0], host_clear_color[1],
+                         host_clear_color[2], host_clear_color[3]);
             return 0;
         }
         glBindTexture(GL_TEXTURE_2D, actor_texture);
@@ -1185,7 +1197,12 @@ static int draw_internal(
     glDrawArrays(GL_TRIANGLES, 0, 3);
     glReadPixels(0, 0, state->width, state->height, GL_RGBA,
                  GL_UNSIGNED_BYTE, state->readback);
-    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, (GLuint)host_draw_fbo);
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, (GLuint)host_read_fbo);
+    glViewport(host_viewport[0], host_viewport[1],
+               host_viewport[2], host_viewport[3]);
+    glClearColor(host_clear_color[0], host_clear_color[1],
+                 host_clear_color[2], host_clear_color[3]);
     if (framebuffer_srgb) glEnable(GL_FRAMEBUFFER_SRGB);
     if (host_scissor) glEnable(GL_SCISSOR_TEST);
     if (host_blend) glEnable(GL_BLEND);

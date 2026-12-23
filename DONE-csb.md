@@ -9002,3 +9002,14 @@ enable flags after its scene and post passes. English and Japanese
 original-media GPU probes compare exact frames under both initial flag
 states and verify those states after each draw. Other M11 GL bindings
 and real gameplay remain open.
+
+## V2.2 host viewport and framebuffer restoration
+
+The offscreen draw now restores the host viewport, separate draw/read
+framebuffer bindings and clear color after readback and on an
+actor-texture failure. English and Japanese original-media GPU probes
+use two temporary host framebuffers, a small nondefault viewport and
+a distinct clear color; the output stays byte-for-byte identical and
+the host values are restored. An English 120-frame source-actor sample
+measured 1.527 ms p95 on the local GPU. Other GL bindings and live M11
+composition remain open.

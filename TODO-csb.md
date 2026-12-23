@@ -4001,3 +4001,6 @@ isolated renderer now preserves framebuffer sRGB, scissor, blend,
 depth-test and face-culling enable flags and gives an exact image
 under deliberately restrictive host settings, but other host bindings
 and render state have not been audited in a live M11 frame.
+Viewport, draw/read framebuffer bindings and clear color are now also
+restored in the isolated probe. Check those values across actual M11
+mode transitions and UI composition.
