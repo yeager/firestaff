@@ -8176,6 +8176,7 @@ p50 and 1.325 ms p95 with synchronous readback. The original source test
 checks the group and front/attack image selection; an actual source-driven
 Rockpile attack transition, same-state emulator capture and live M11
 composition remain open.
+
 The offscreen English and Japanese probes also set the attack bit on the
 original `0x100a` active-group member, observe 4,109 changed RGB pixels,
 clear the bit, and recover the exact front image. This checks the complete
@@ -9013,3 +9014,14 @@ a distinct clear color; the output stays byte-for-byte identical and
 the host values are restored. An English 120-frame source-actor sample
 measured 1.527 ms p95 on the local GPU. Other GL bindings and live M11
 composition remain open.
+
+## V2.2 host draw-binding restoration
+
+The offscreen draw now restores the host program, vertex array,
+array-buffer binding, active texture unit and 2D bindings on texture
+units zero through four. English and Japanese original-media GPU probes
+bind temporary host objects and use texture unit seven before drawing;
+the scene remains byte-for-byte identical and all tested bindings are
+restored. An English 120-frame source-actor sample measured 1.359 ms
+p95 on the local GPU. Live M11 integration and other GL state remain
+open.

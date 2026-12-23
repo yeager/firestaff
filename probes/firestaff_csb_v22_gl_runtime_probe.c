@@ -407,6 +407,56 @@ int main(int argc, char **argv)
         glDeleteFramebuffers(2, host_fbo);
         printf("CSB V2.2 host viewport/FBO/clear: frame=exact state=restored\n");
     }
+    {
+        GLuint host_textures[5], host_vao, host_buffer;
+        GLint prior_textures[5], prior_active, prior_program;
+        GLint prior_vao, prior_buffer, observed;
+        int unit;
+        glGetIntegerv(GL_ACTIVE_TEXTURE, &prior_active);
+        glGetIntegerv(GL_CURRENT_PROGRAM, &prior_program);
+        glGetIntegerv(GL_VERTEX_ARRAY_BINDING, &prior_vao);
+        glGetIntegerv(GL_ARRAY_BUFFER_BINDING, &prior_buffer);
+        for (unit = 0; unit < 5; ++unit) {
+            glActiveTexture(GL_TEXTURE0 + unit);
+            glGetIntegerv(GL_TEXTURE_BINDING_2D, &prior_textures[unit]);
+        }
+        glGenTextures(5, host_textures);
+        for (unit = 0; unit < 5; ++unit) {
+            glActiveTexture(GL_TEXTURE0 + unit);
+            glBindTexture(GL_TEXTURE_2D, host_textures[unit]);
+        }
+        glGenVertexArrays(1, &host_vao);
+        glGenBuffers(1, &host_buffer);
+        glBindVertexArray(host_vao);
+        glBindBuffer(GL_ARRAY_BUFFER, host_buffer);
+        glUseProgram(0);
+        glActiveTexture(GL_TEXTURE7);
+        if (!csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
+                                      second, pixels, WIDTH * 4) ||
+            memcmp(first, second, pixels) != 0) goto cleanup;
+        glGetIntegerv(GL_ACTIVE_TEXTURE, &observed);
+        if (observed != GL_TEXTURE7) goto cleanup;
+        glGetIntegerv(GL_CURRENT_PROGRAM, &observed);
+        if (observed != 0) goto cleanup;
+        glGetIntegerv(GL_VERTEX_ARRAY_BINDING, &observed);
+        if (observed != (GLint)host_vao) goto cleanup;
+        glGetIntegerv(GL_ARRAY_BUFFER_BINDING, &observed);
+        if (observed != (GLint)host_buffer) goto cleanup;
+        for (unit = 0; unit < 5; ++unit) {
+            glActiveTexture(GL_TEXTURE0 + unit);
+            glGetIntegerv(GL_TEXTURE_BINDING_2D, &observed);
+            if (observed != (GLint)host_textures[unit]) goto cleanup;
+            glBindTexture(GL_TEXTURE_2D, (GLuint)prior_textures[unit]);
+        }
+        glActiveTexture(prior_active);
+        glUseProgram((GLuint)prior_program);
+        glBindVertexArray((GLuint)prior_vao);
+        glBindBuffer(GL_ARRAY_BUFFER, (GLuint)prior_buffer);
+        glDeleteTextures(5, host_textures);
+        glDeleteVertexArrays(1, &host_vao);
+        glDeleteBuffers(1, &host_buffer);
+        printf("CSB V2.2 host program/VAO/VBO/textures: frame=exact state=restored\n");
+    }
     if (!csb_v22_gl_renderer_set_bloom(&renderer, 0.0f) ||
         !csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
                                   second, pixels, WIDTH * 4)) goto cleanup;

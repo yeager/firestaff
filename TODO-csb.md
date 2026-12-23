@@ -4004,3 +4004,6 @@ and render state have not been audited in a live M11 frame.
 Viewport, draw/read framebuffer bindings and clear color are now also
 restored in the isolated probe. Check those values across actual M11
 mode transitions and UI composition.
+Program, vertex-array, array-buffer and the five used texture-unit
+bindings are now restored too. Verify their lifetime with M11's actual
+SDL renderer and any host GL state outside this isolated probe.

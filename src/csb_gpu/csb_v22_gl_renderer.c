@@ -14,6 +14,39 @@
 
 #define CSB_V22_GL_ACTOR_MAX_RGBA_BYTES (144u * 101u * 4u)
 #define CSB_V22_ENV_CACHE_SLOTS 4
+#define CSB_V22_HOST_TEXTURE_UNITS 5
+
+typedef struct CSB_V22_GLHostBindings {
+    GLint program, vao, array_buffer, active_texture;
+    GLint texture_2d[CSB_V22_HOST_TEXTURE_UNITS];
+} CSB_V22_GLHostBindings;
+
+static void capture_host_bindings(CSB_V22_GLHostBindings *host)
+{
+    int unit;
+    glGetIntegerv(GL_CURRENT_PROGRAM, &host->program);
+    glGetIntegerv(GL_VERTEX_ARRAY_BINDING, &host->vao);
+    glGetIntegerv(GL_ARRAY_BUFFER_BINDING, &host->array_buffer);
+    glGetIntegerv(GL_ACTIVE_TEXTURE, &host->active_texture);
+    for (unit = 0; unit < CSB_V22_HOST_TEXTURE_UNITS; ++unit) {
+        glActiveTexture(GL_TEXTURE0 + unit);
+        glGetIntegerv(GL_TEXTURE_BINDING_2D, &host->texture_2d[unit]);
+    }
+    glActiveTexture(host->active_texture);
+}
+
+static void restore_host_bindings(const CSB_V22_GLHostBindings *host)
+{
+    int unit;
+    for (unit = 0; unit < CSB_V22_HOST_TEXTURE_UNITS; ++unit) {
+        glActiveTexture(GL_TEXTURE0 + unit);
+        glBindTexture(GL_TEXTURE_2D, (GLuint)host->texture_2d[unit]);
+    }
+    glActiveTexture(host->active_texture);
+    glUseProgram((GLuint)host->program);
+    glBindVertexArray((GLuint)host->vao);
+    glBindBuffer(GL_ARRAY_BUFFER, (GLuint)host->array_buffer);
+}
 
 typedef struct CSB_V22_GLActorTexture {
     GLuint id, detail_id;
@@ -870,6 +903,7 @@ static int draw_internal(
     GLboolean host_scissor, host_blend, host_depth, host_cull;
     GLint host_viewport[4], host_draw_fbo, host_read_fbo;
     GLfloat host_clear_color[4];
+    CSB_V22_GLHostBindings host_bindings;
     if (!renderer || !(state = (CSB_V22_GLState *)renderer->state) ||
         !packet || packet->vertex_count < 1 ||
         packet->vertex_count > CSB_V22_DRAW_MAX_VERTICES ||
@@ -1002,6 +1036,7 @@ static int draw_internal(
     glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &host_draw_fbo);
     glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &host_read_fbo);
     glGetFloatv(GL_COLOR_CLEAR_VALUE, host_clear_color);
+    capture_host_bindings(&host_bindings);
     glDisable(GL_SCISSOR_TEST);
     glDisable(GL_BLEND);
     glBindVertexArray(state->vao);
@@ -1090,6 +1125,7 @@ static int draw_internal(
                        host_viewport[2], host_viewport[3]);
             glClearColor(host_clear_color[0], host_clear_color[1],
                          host_clear_color[2], host_clear_color[3]);
+            restore_host_bindings(&host_bindings);
             return 0;
         }
         glBindTexture(GL_TEXTURE_2D, actor_texture);
@@ -1208,6 +1244,7 @@ static int draw_internal(
     if (host_blend) glEnable(GL_BLEND);
     if (host_depth) glEnable(GL_DEPTH_TEST);
     if (host_cull) glEnable(GL_CULL_FACE);
+    restore_host_bindings(&host_bindings);
     if (glGetError() != GL_NO_ERROR) {
         state->history_valid = 0;
         state->jitter_index = 0;
