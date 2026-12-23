@@ -497,3 +497,27 @@ while the paid Vi leaves IAIDO mana eight and changes its position to
 `(1,5)` at the safe stop. A ranged combat plan still needs a measured
 straight lane, exact caster skill/mana cost, hit receipt, and safe enemy
 reaction; there is no justified projectile trial from the current stop.
+
+## Bounded public adjacent-contact diagnostic
+
+An isolated original-media trial repeated the paid IAIDO power-three Vi at
+T30337 and the distance-gated south route to T30368 `(0,6,N)`, HP30/61/48.
+Group37 was at `(1,5)`, two active worms HP142/143, with no poison events.
+After two native ticks for the movement gate, one public strafe-right moved
+the party to source-open `(1,6,N)` at T30371, adjacent to group37. The next
+two public idle ticks through T30373 produced no attack, poison, HP loss, or
+group HP change; party HP remained 30/61/48 and group37 remained `(1,5)`.
+The diagnostic stopped there. It proves the public edge and the short
+attack-timing window, not sustained contact survival or a worm kill. Its
+temporary controller was restored. Exact original-media result:
+`.codex-scratch/map3-prisoner-contact-replay/run-v92de966/result.json`,
+exit 1, exact 20-key original profile plus one diagnostic flag, log SHA-256
+`c3b4331404f562b004782b6f4f9c1b694b4994825e399214caec9f4c619523a9`.
+The original archive checksum was unchanged.
+
+The secondary [DMWeb Ian Clark walkthrough](http://dmweb.free.fr/games/dungeon-master/solutions/walkthrough-ian-clark/)
+describes point-blank fireballs or poison spells after the prisoner release.
+The [Greatstone PC 3.4 map3 page](http://greatstone.free.fr/dm/db_data/dm_pc_34/dungeon.dat/map_3.html)
+provides map context, but its displayed coordinate basis has not been
+reconciled with the loaded original runtime. Neither page certifies an
+available rune, projectile hit, or safe retreat in this exact party state.
