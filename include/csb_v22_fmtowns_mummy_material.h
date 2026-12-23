@@ -8,9 +8,9 @@
 #define CSB_V22_F31_MUMMY_FRONT_HEIGHT 81
 #define CSB_V22_F31_MUMMY_FRONT_RGBA_BYTES \
     (CSB_V22_F31_MUMMY_FRONT_WIDTH * CSB_V22_F31_MUMMY_FRONT_HEIGHT * 4)
-/* ReDMCSB DUNVIEW.C G0219:1642 uses a 112x43 Magenta Worm side image;
+/* ReDMCSB DUNVIEW.C G0219:1651 uses a 144-pixel Red Dragon side image;
  * Stone Golem reaches 101 pixels high. Bound source actor images by both. */
-#define CSB_V22_F31_MUMMY_MAX_RGBA_BYTES (112 * 101 * 4)
+#define CSB_V22_F31_MUMMY_MAX_RGBA_BYTES (144 * 101 * 4)
 
 typedef enum CSB_V22_F31_MagentaWormAspect {
     CSB_V22_F31_MAGENTA_WORM_FRONT = 0,
@@ -65,6 +65,21 @@ typedef enum CSB_V22_F31_LordChaosAspect {
     CSB_V22_F31_LORD_CHAOS_BACK = 2,
     CSB_V22_F31_LORD_CHAOS_ATTACK = 3
 } CSB_V22_F31_LordChaosAspect;
+
+typedef enum CSB_V22_F31_RedDragonAspect {
+    CSB_V22_F31_RED_DRAGON_FRONT = 0,
+    CSB_V22_F31_RED_DRAGON_SIDE = 1,
+    CSB_V22_F31_RED_DRAGON_BACK = 2,
+    CSB_V22_F31_RED_DRAGON_ATTACK = 3
+} CSB_V22_F31_RedDragonAspect;
+
+/* ReDMCSB DUNVIEW.C G0219:1651 maps Red Dragon to M618+81. */
+int csb_v22_fmtowns_red_dragon_aspect_build(
+    const uint8_t *graphics, size_t graphics_size,
+    const uint8_t palette_rgb6[256][3],
+    CSB_V22_F31_RedDragonAspect aspect,
+    uint8_t *output_rgba, size_t output_size,
+    int *out_width, int *out_height);
 
 /* ReDMCSB DUNVIEW.C G0219:1650 maps Lord Chaos to M618+77. */
 int csb_v22_fmtowns_lord_chaos_aspect_build(

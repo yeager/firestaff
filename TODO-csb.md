@@ -3888,3 +3888,11 @@ The isolated 3D viewport draws original F31 Lord Chaos front/side/
 back/attack images. Verify a live encounter after M11 integration and
 compare a matching original emulator frame. The GPU probe constructs
 type 23 on an original Rockpile pose.
+
+## V2.2 live Red Dragon size and occlusion verification
+
+The isolated 3D viewport draws original F31 Red Dragon front/side/
+back/attack images at native widths up to 144 pixels. Verify a live
+encounter after M11 integration and compare the same state in the
+original emulator. The constructed Rockpile pose places a large
+dragon against the left wall, so scale and occlusion remain unverified.

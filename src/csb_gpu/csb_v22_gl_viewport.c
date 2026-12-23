@@ -15,7 +15,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define CSB_V22_VIEWPORT_CREATURE_ASPECTS 201
+#define CSB_V22_VIEWPORT_CREATURE_ASPECTS 209
 
 typedef struct CSB_V22_ViewportCreatureAspect {
     uint8_t rgba[CSB_V22_F31_MUMMY_MAX_RGBA_BYTES];
@@ -281,7 +281,7 @@ static int prepare_scene_actors(
              group->creature_type != 16 && group->creature_type != 17 &&
              group->creature_type != 18 && group->creature_type != 20 &&
              group->creature_type != 21 && group->creature_type != 22 &&
-             group->creature_type != 23) ||
+             group->creature_type != 23 && group->creature_type != 24) ||
             !group->active_group_resolved) return -1;
         for (member = 0; member < group->creature_count; ++member) {
             CSB_V22_F31_MummyAspect aspect;
@@ -301,6 +301,7 @@ static int prepare_scene_actors(
             CSB_V22_F31_OituAspect oitu_aspect;
             CSB_V22_F31_DemonAspect demon_aspect;
             CSB_V22_F31_LordChaosAspect chaos_aspect;
+            CSB_V22_F31_RedDragonAspect dragon_aspect;
             int mirror = 0, slot, width, height, x, y, visible;
             float actor_x, actor_z;
             CSB_V22_ViewportCreatureAspect *cached;
@@ -386,11 +387,16 @@ static int prepare_scene_actors(
                         group, runtime->party_dir, member,
                         &demon_aspect, &mirror)) return -1;
                 slot = 185 + (int)demon_aspect * 2 + !!mirror;
-            } else {
+            } else if (group->creature_type == 23) {
                 if (!csb_v22_lord_chaos_aspect_for_group_pc34(
                         group, runtime->party_dir, member,
                         &chaos_aspect, &mirror)) return -1;
                 slot = 193 + (int)chaos_aspect * 2 + !!mirror;
+            } else {
+                if (!csb_v22_red_dragon_aspect_for_group_pc34(
+                        group, runtime->party_dir, member,
+                        &dragon_aspect, &mirror)) return -1;
+                slot = 201 + (int)dragon_aspect * 2 + !!mirror;
             }
             cached = &state->creature_aspects[slot];
             rgba = cached->rgba;
@@ -473,9 +479,14 @@ static int prepare_scene_actors(
                           graphics, graphics_size, palette,
                           demon_aspect, rgba, sizeof(cached->rgba),
                           &width, &height)
-                    : csb_v22_fmtowns_lord_chaos_aspect_build(
+                    : group->creature_type == 23
+                    ? csb_v22_fmtowns_lord_chaos_aspect_build(
                           graphics, graphics_size, palette,
                           chaos_aspect, rgba, sizeof(cached->rgba),
+                          &width, &height)
+                    : csb_v22_fmtowns_red_dragon_aspect_build(
+                          graphics, graphics_size, palette,
+                          dragon_aspect, rgba, sizeof(cached->rgba),
                           &width, &height)))
                     return -1;
                 if (mirror)
@@ -511,7 +522,8 @@ static int prepare_scene_actors(
                     group->creature_type == 20 ||
                     group->creature_type == 21 ||
                     group->creature_type == 22 ||
-                    group->creature_type == 23) {
+                    group->creature_type == 23 ||
+                    group->creature_type == 24) {
                     int quad, vertex;
                     /* Preserve the decoded source image height relative
                      * to the nominal 82-pixel Mummy base aspect. */

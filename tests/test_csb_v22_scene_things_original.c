@@ -442,6 +442,7 @@ static int check_edition(const char *path)
             CSB_V22_F31_OituAspect oitu_aspect;
             CSB_V22_F31_DemonAspect demon_aspect;
             CSB_V22_F31_LordChaosAspect chaos_aspect;
+            CSB_V22_F31_RedDragonAspect dragon_aspect;
             int mirrored;
             if (rock.handle != 0x100au) continue;
             if (rock.type != 4 || rock.creature_type != 7 ||
@@ -748,6 +749,25 @@ static int check_edition(const char *path)
             if (!csb_v22_lord_chaos_aspect_for_group_pc34(
                     &rock, 1, 0, &chaos_aspect, &mirrored) ||
                 chaos_aspect != CSB_V22_F31_LORD_CHAOS_ATTACK) goto cleanup;
+            rock.creature_type = 24;
+            rock.active_aspects[0] = 0;
+            rock.active_directions = 3u;
+            if (!csb_v22_red_dragon_aspect_for_group_pc34(
+                    &rock, 1, 0, &dragon_aspect, &mirrored) ||
+                dragon_aspect != CSB_V22_F31_RED_DRAGON_FRONT) goto cleanup;
+            rock.active_directions = 0u;
+            if (!csb_v22_red_dragon_aspect_for_group_pc34(
+                    &rock, 1, 0, &dragon_aspect, &mirrored) ||
+                dragon_aspect != CSB_V22_F31_RED_DRAGON_SIDE) goto cleanup;
+            rock.active_directions = 1u;
+            if (!csb_v22_red_dragon_aspect_for_group_pc34(
+                    &rock, 1, 0, &dragon_aspect, &mirrored) ||
+                dragon_aspect != CSB_V22_F31_RED_DRAGON_BACK) goto cleanup;
+            rock.active_aspects[0] = 0x80u;
+            rock.active_directions = 3u;
+            if (!csb_v22_red_dragon_aspect_for_group_pc34(
+                    &rock, 1, 0, &dragon_aspect, &mirrored) ||
+                dragon_aspect != CSB_V22_F31_RED_DRAGON_ATTACK) goto cleanup;
             found = 1;
         }
         if (!found) goto cleanup;

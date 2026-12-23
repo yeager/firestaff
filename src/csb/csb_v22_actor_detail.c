@@ -25,7 +25,7 @@ int csb_v22_actor_detail_build(const uint8_t *albedo_rgba,
     size_t bytes;
     int x, y;
     if (!albedo_rgba || !detail_rgba || width < 1 || height < 1 ||
-        width > 112 || height > 101 || albedo_rgba == detail_rgba)
+        width > 144 || height > 101 || albedo_rgba == detail_rgba)
         return 0;
     bytes = (size_t)width * height * 4u;
     if (albedo_size < bytes || detail_size < bytes) return 0;

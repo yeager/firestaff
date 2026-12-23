@@ -8740,3 +8740,22 @@ for front/side/back/attack; restoring type 7 restores the frame byte
 for byte. The English GPU capture was visually inspected. This verifies
 isolated rendering, not a live Lord Chaos encounter, exact wall
 occlusion or matched emulator parity.
+
+## V2.2 original F31 Red Dragon and wide actor support
+
+ReDMCSB `DUNVIEW.C` G0219:1651 maps creature type 24 to native
+front/side/back/attack items 665-668, with palette index 4 transparent.
+`DUNGEON.C` G0243 MEDIA720:731 gives GraphicInfo `0x97BD`. English
+and Japanese F31 media decode the images as 118x94, 144x94, 115x93
+and 120x94 pixels. The actor material, detail, silhouette mesh and GPU
+buffers now accept the 144-pixel source side width while retaining the
+101-pixel height cap. The four meshes use 766, 722, 872 and 716 quads.
+
+English and Japanese original-media material, source-aspect, mesh and
+complete GPU probes pass. The local actor-detail check admits width 144
+and rejects 145. A constructed type-24 group on an original Rockpile
+pose changes 87,178/87,179/87,179/87,179 RGB pixels for front/side/
+back/attack; restoring type 7 restores the frame byte for byte. The
+English GPU capture was visually inspected. This verifies the isolated
+render path, not a live Red Dragon encounter, exact size and occlusion
+or matched emulator parity.
