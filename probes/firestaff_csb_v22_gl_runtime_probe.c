@@ -141,22 +141,26 @@ int main(int argc, char **argv)
     size_t group_changed = 0;
     size_t active_changed = 0;
     size_t turn_changed = 0;
+    size_t rock_changed = 0;
     uint64_t cached_uploads = 0;
     float factor, near_plane = 0.05f, far_plane = 10.0f;
     int quads, entrance_quads;
     int viewport_quads = -1;
     int active_quads = 0;
+    int rock_quads = 0;
     int active_actor_count = 0;
     int runtime_initialized = 0;
     int bench = argc == 5 && strcmp(argv[4], "--bench") == 0;
     int bench_actors = argc == 5 &&
                        strcmp(argv[4], "--bench-actors") == 0;
+    int bench_rock = argc == 5 &&
+                     strcmp(argv[4], "--bench-rock") == 0;
     int bench_temporal = argc == 5 &&
                          strcmp(argv[4], "--bench-temporal") == 0;
     int bench_motion = argc == 5 &&
                        strcmp(argv[4], "--bench-motion") == 0;
     int ok = 0;
-    if (argc < 4 || argc > 12) {
+    if (argc < 4 || argc > 13) {
         fputs("usage: probe original-DUNGEON.DAT original-GRAPHICS.DAT original-CHTW.EXP [reference.ppm [low-exposure.ppm [actor.ppm [active.ppm [turned.ppm [temporal.ppm [motion.ppm [actor-motion.ppm]]]]]]] | --bench | --bench-actors | --bench-temporal | --bench-motion]\n",
               stderr);
         return 2;
@@ -225,7 +229,7 @@ int main(int argc, char **argv)
                                   second, pixels, WIDTH * 4) ||
         memcmp(first, second, pixels) != 0 ||
         !write_capture(argc >= 5 && !bench && !bench_actors &&
-                       !bench_temporal && !bench_motion
+                       !bench_temporal && !bench_motion && !bench_rock
                            ? argv[4] : NULL, first))
         goto cleanup;
     if (!csb_v22_gl_renderer_set_bloom(&renderer, 0.0f) ||
@@ -653,6 +657,48 @@ int main(int argc, char **argv)
     for (i = 0; i < pixels; i += 4)
         turn_changed += memcmp(first + i, second + i, 3u) != 0;
     if (turn_changed < 100u) goto cleanup;
+    /* Original map 1 places Rockpile group 0x100a at (15,5). */
+    runtime->party_x = runtime->party_state.PartyMapX = 14;
+    runtime->party_y = runtime->party_state.PartyMapY = 5;
+    runtime->party_dir = runtime->party_state.PartyDirection = 1;
+    if (!build_packet(runtime, material, &packet, &rock_quads) ||
+        !csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
+                                  first, pixels, WIDTH * 4) ||
+        !csb_v22_gl_viewport_draw(
+            &viewport, profile, runtime, initial_palette,
+            view_projection, second, pixels, WIDTH * 4,
+            &viewport_quads) ||
+        viewport_quads != rock_quads ||
+        !write_capture(argc >= 13 ? argv[12] : NULL, second)) goto cleanup;
+    for (i = 0; i < pixels; i += 4)
+        rock_changed += memcmp(first + i, second + i, 3u) != 0;
+    if (rock_changed < 100u) goto cleanup;
+    if (bench_rock) {
+        double milliseconds[120];
+        uint64_t frequency = SDL_GetPerformanceFrequency();
+        int frame;
+        memcpy(saved, second, pixels);
+        for (frame = -20; frame < 120; ++frame) {
+            uint64_t start = SDL_GetPerformanceCounter();
+            if (!csb_v22_gl_viewport_draw(
+                    &viewport, profile, runtime, initial_palette,
+                    view_projection, second, pixels, WIDTH * 4,
+                    &viewport_quads)) goto cleanup;
+            if (frame >= 0)
+                milliseconds[frame] =
+                    (double)(SDL_GetPerformanceCounter() - start) *
+                    1000.0 / (double)frequency;
+        }
+        if (memcmp(saved, second, pixels) != 0) goto cleanup;
+        qsort(milliseconds, 120, sizeof(milliseconds[0]),
+              compare_milliseconds);
+        printf("CSB V2.2 original Rockpile viewport bench: frames=120 p50=%.3fms p95=%.3fms renderer=%s\n",
+               milliseconds[60], milliseconds[114],
+               (const char *)glGetString(GL_RENDERER));
+    }
+    runtime->party_x = runtime->party_state.PartyMapX = 2;
+    runtime->party_y = runtime->party_state.PartyMapY = 10;
+    runtime->party_dir = runtime->party_state.PartyDirection = 3;
     if (bench_actors) {
         double milliseconds[120];
         uint64_t frequency = SDL_GetPerformanceFrequency();
@@ -909,7 +955,7 @@ int main(int argc, char **argv)
             !csb_v22_gl_viewport_set_temporal_aa(&viewport, 0))
             goto cleanup;
     }
-    printf("CSB V2.2 reusable GL: door=%d entrance=%d active=%d actors=%d uploads=%llu changed=%zu transitions=%zu palette_changed=%zu atmosphere_changed=%zu bloom_changed=%zu contact_changed=%zu viewport_contact_changed=%zu reflection_changed=%zu diffuse_ibl_changed=%zu integrated_reflection_changed=%zu temporal_changed=%zu temporal_blend_changed=%zu camera_reprojection_changed=%zu motion_blur_changed=%zu viewport_temporal_changed=%zu viewport_motion_changed=%zu exposure_changed=%zu actor_changed=%zu group_changed=%zu active_changed=%zu turn_changed=%zu viewport=door/entrance/palette/invalid/unresolved-gate/active-mummy restored=yes\n",
+    printf("CSB V2.2 reusable GL: door=%d entrance=%d active=%d actors=%d uploads=%llu changed=%zu transitions=%zu palette_changed=%zu atmosphere_changed=%zu bloom_changed=%zu contact_changed=%zu viewport_contact_changed=%zu reflection_changed=%zu diffuse_ibl_changed=%zu integrated_reflection_changed=%zu temporal_changed=%zu temporal_blend_changed=%zu camera_reprojection_changed=%zu motion_blur_changed=%zu viewport_temporal_changed=%zu viewport_motion_changed=%zu exposure_changed=%zu actor_changed=%zu group_changed=%zu active_changed=%zu turn_changed=%zu rock_changed=%zu viewport=door/entrance/palette/invalid/unresolved-gate/active-mummy/rockpile restored=yes\n",
            quads, entrance_quads, active_quads, active_actor_count,
            (unsigned long long)cached_uploads,
            changed, transitions, palette_changed,
@@ -921,7 +967,7 @@ int main(int argc, char **argv)
            camera_reprojection_changed, motion_blur_changed,
            viewport_temporal_changed, viewport_motion_changed,
            exposure_changed, actor_changed,
-           group_changed, active_changed, turn_changed);
+           group_changed, active_changed, turn_changed, rock_changed);
     ok = 1;
 cleanup:
     if (!ok) fprintf(stderr, "FAIL: reusable CSB V2.2 GL original-media probe: %s\n",

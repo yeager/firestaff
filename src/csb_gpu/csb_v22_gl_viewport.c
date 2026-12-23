@@ -14,20 +14,20 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define CSB_V22_VIEWPORT_MUMMY_ASPECTS 8
+#define CSB_V22_VIEWPORT_CREATURE_ASPECTS 10
 
-typedef struct CSB_V22_ViewportMummyAspect {
+typedef struct CSB_V22_ViewportCreatureAspect {
     uint8_t rgba[CSB_V22_F31_MUMMY_MAX_RGBA_BYTES];
     CSB_V22_MummyMesh mesh;
     int width, height, valid;
-} CSB_V22_ViewportMummyAspect;
+} CSB_V22_ViewportCreatureAspect;
 
 typedef struct CSB_V22_GLViewportState {
     CSB_V22_GLRenderer renderer;
     CSB_V22_LiveMaterialF31 *material;
     uint8_t palette_rgb6[16][3];
     CSB_V22_ActorPacket *actor_packets;
-    CSB_V22_ViewportMummyAspect *mummy_aspects;
+    CSB_V22_ViewportCreatureAspect *creature_aspects;
     uint8_t actor_palette_rgb6[16][3];
     const uint8_t *actor_graphics;
     size_t actor_graphics_size;
@@ -43,7 +43,7 @@ void csb_v22_gl_viewport_close(CSB_V22_GLViewport *viewport)
     csb_v22_gl_renderer_destroy(&state->renderer);
     csb_v22_live_material_free_f31(state->material);
     free(state->actor_packets);
-    free(state->mummy_aspects);
+    free(state->creature_aspects);
     free(state);
     viewport->state = NULL;
 }
@@ -105,9 +105,9 @@ int csb_v22_gl_viewport_open(
     viewport->state = state;
     state->actor_packets = (CSB_V22_ActorPacket *)calloc(
         CSB_V22_GL_MAX_ACTORS, sizeof(*state->actor_packets));
-    state->mummy_aspects = (CSB_V22_ViewportMummyAspect *)calloc(
-        CSB_V22_VIEWPORT_MUMMY_ASPECTS, sizeof(*state->mummy_aspects));
-    if (!state->actor_packets || !state->mummy_aspects ||
+    state->creature_aspects = (CSB_V22_ViewportCreatureAspect *)calloc(
+        CSB_V22_VIEWPORT_CREATURE_ASPECTS, sizeof(*state->creature_aspects));
+    if (!state->actor_packets || !state->creature_aspects ||
         !csb_v22_live_material_build_f31(profile, active_palette_rgb6,
                                           &state->material) ||
         !csb_v22_source_environment_build(
@@ -130,7 +130,7 @@ int csb_v22_gl_viewport_open(
     return 1;
 }
 
-static int prepare_mummy_actors(
+static int prepare_creature_actors(
     CSB_V22_GLViewportState *state, const CSB_V1_BootProfile *profile,
     const CSB_V1_RuntimeProfile *runtime,
     const uint8_t active_palette_rgb6[16][3],
@@ -156,8 +156,8 @@ static int prepare_mummy_actors(
         memcmp(state->actor_palette_rgb6, active_palette_rgb6,
                sizeof(state->actor_palette_rgb6)) != 0) {
         int slot;
-        for (slot = 0; slot < CSB_V22_VIEWPORT_MUMMY_ASPECTS; ++slot)
-            state->mummy_aspects[slot].valid = 0;
+        for (slot = 0; slot < CSB_V22_VIEWPORT_CREATURE_ASPECTS; ++slot)
+            state->creature_aspects[slot].valid = 0;
         memcpy(state->actor_palette_rgb6, active_palette_rgb6,
                sizeof(state->actor_palette_rgb6));
         state->actor_graphics = graphics;
@@ -170,13 +170,15 @@ static int prepare_mummy_actors(
         int member;
         /* F0115 draws many Thing classes. Until each class has source
          * geometry, refuse the complete frame instead of omitting it. */
-        if (group->type != 4 || group->creature_type != 10 ||
+        if (group->type != 4 ||
+            (group->creature_type != 10 && group->creature_type != 7) ||
             !group->active_group_resolved) return -1;
         for (member = 0; member < group->creature_count; ++member) {
             CSB_V22_F31_MummyAspect aspect;
-            int mirror, width, height, x, y, visible;
+            CSB_V22_F31_RockpileAspect rock_aspect;
+            int mirror = 0, slot, width, height, x, y, visible;
             float actor_x, actor_z;
-            CSB_V22_ViewportMummyAspect *cached;
+            CSB_V22_ViewportCreatureAspect *cached;
             uint8_t *rgba;
             if (!csb_v22_scene_creature_in_f0115_order_pc34(
                     group, runtime->party_dir, member, &visible)) return -1;
@@ -184,15 +186,27 @@ static int prepare_mummy_actors(
             if (count >= CSB_V22_GL_MAX_ACTORS) return -1;
             /* ReDMCSB DUNVIEW.C F0115:5220-5242 reads live C04 cells,
              * directions and aspect; 5319-5394 chooses the source image. */
-            if (!csb_v22_mummy_aspect_for_group_pc34(
-                    group, runtime->party_dir, member, &aspect, &mirror))
-                return -1;
-            cached = &state->mummy_aspects[(int)aspect * 2 + !!mirror];
+            if (group->creature_type == 10) {
+                if (!csb_v22_mummy_aspect_for_group_pc34(
+                        group, runtime->party_dir, member, &aspect,
+                        &mirror)) return -1;
+                slot = (int)aspect * 2 + !!mirror;
+            } else {
+                if (!csb_v22_rockpile_aspect_for_group_pc34(
+                        group, member, &rock_aspect)) return -1;
+                slot = 8 + (int)rock_aspect;
+            }
+            cached = &state->creature_aspects[slot];
             rgba = cached->rgba;
             if (!cached->valid) {
-                if (!csb_v22_fmtowns_mummy_aspect_build(
-                        graphics, graphics_size, palette, aspect, rgba,
-                        sizeof(cached->rgba), &width, &height)) return -1;
+                if (!(group->creature_type == 10
+                    ? csb_v22_fmtowns_mummy_aspect_build(
+                          graphics, graphics_size, palette, aspect, rgba,
+                          sizeof(cached->rgba), &width, &height)
+                    : csb_v22_fmtowns_rockpile_aspect_build(
+                          graphics, graphics_size, palette, rock_aspect,
+                          rgba, sizeof(cached->rgba), &width, &height)))
+                    return -1;
                 if (mirror)
                     for (y = 0; y < height; ++y)
                         for (x = 0; x < width / 2; ++x) {
@@ -211,6 +225,20 @@ static int prepare_mummy_actors(
                 if (!csb_v22_mummy_mesh_build(
                         rgba, (size_t)width * height * 4u, width, height,
                         &cached->mesh)) return -1;
+                if (group->creature_type == 7) {
+                    int quad, vertex;
+                    /* G0219 front heights: Mummy 82, Rockpile 43.
+                     * Preserve that source size ratio in V2.2 world units. */
+                    float scale = (float)height / 82.0f;
+                    for (quad = 0; quad < cached->mesh.quad_count; ++quad)
+                        for (vertex = 0; vertex < 4; ++vertex) {
+                            CSB_V22_MummyMeshVertex *point =
+                                &cached->mesh.quads[quad].vertices[vertex];
+                            point->x *= scale;
+                            point->y *= scale;
+                            point->z *= scale;
+                        }
+                }
                 cached->width = width;
                 cached->height = height;
                 cached->valid = 1;
@@ -266,7 +294,7 @@ int csb_v22_gl_viewport_draw(
         !csb_v22_scene_things_frame_supported_pc34(
             &snapshot, &drawable_things))
         return reject_frame(state);
-    actor_count = drawable_things.count ? prepare_mummy_actors(
+    actor_count = drawable_things.count ? prepare_creature_actors(
         state, profile, runtime, active_palette_rgb6, &drawable_things,
         actor_draws) : 0;
     if (actor_count < 0) return reject_frame(state);

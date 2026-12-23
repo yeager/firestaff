@@ -8154,3 +8154,25 @@ and retained on an open fake wall. Other Thing classes on walls still
 reject the frame. The test exercises original Things with synthetic wall
 bytes; it does not prove a specific original wall-actor scene or live M11
 composition.
+
+## V2.2 original Rockpile creatures
+
+The offscreen V2.2 viewport now draws resolved F31 Rockpile (C07) groups
+with the same lighting, depth, contact occlusion and post processing as
+the source scene and Mummies. ReDMCSB `DUNGEON.C` `G0243` gives Rockpile
+GraphicInfo `0x0220` (front and attack), and `DUNVIEW.C` `G0219` gives
+native image offset 21, transparent color 4, and front/attack heights
+43/64. The retained original FM Towns graphics decode as items 605/606,
+64x43 and 64x64, with 1,790 and 1,998 opaque pixels in both English and
+Japanese editions. V2.2 scales the shallow silhouette volume by each
+source image height relative to Mummy's 82 pixels. Both Rockpile images
+build bounded, front-facing meshes of 282 and 460 quads in each edition.
+Original map-1 group
+`0x100a` at (15,5) has two Rockpiles and appears in a D1C east-facing
+GPU probe from (14,5): drawing it changes 22,456 RGB pixels over the
+scene-only view in both editions. The English offscreen capture was
+visually inspected. A local static 120-frame sample measured 1.174 ms
+p50 and 1.325 ms p95 with synchronous readback. The original source test
+checks the group and front/attack image selection; an actual source-driven
+Rockpile attack transition, same-state emulator capture and live M11
+composition remain open.

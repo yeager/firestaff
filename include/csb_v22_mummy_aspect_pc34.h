@@ -11,4 +11,9 @@ int csb_v22_mummy_aspect_for_group_pc34(
     int creature_index, CSB_V22_F31_MummyAspect *out_aspect,
     int *out_mirror);
 
+/* Select original F31 Rockpile front/attack image from live C04 aspects. */
+int csb_v22_rockpile_aspect_for_group_pc34(
+    const CSB_V22_SceneThing *group, int creature_index,
+    CSB_V22_F31_RockpileAspect *out_aspect);
+
 #endif

@@ -3639,9 +3639,11 @@ The source Thing collector finds two C04 mummy groups in the map-1 diagnostic
 view. Compare their 3D presentation against authenticated game frames;
 extend to all group, object, projectile and explosion classes before
 enabling V2.2 gameplay.
-The viewport admits resolved F31 mummy groups but rejects other Things and
-unresolved owners. Add each source actor class only with verified geometry,
-material and interaction coverage.
+The viewport admits resolved F31 Mummy and Rockpile groups but rejects other
+Things and unresolved owners. Add each source actor class only with verified
+geometry, material and interaction coverage. Rockpile front/attack source
+pixels are verified, but a live attack transition and emulator same-state
+capture are still needed.
 Wall squares, including closed fake walls, with non-group Things still reject
 the whole offscreen frame. Decode the source front ornament and `F0107`
 alcove decision before drawing or excluding those Things, then test

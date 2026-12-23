@@ -30,7 +30,7 @@ static uint8_t *read_bounded(const char *path, size_t *size)
 }
 
 static int check_edition(const char *graphics_path, const char *executable_path,
-                         int counts[4])
+                         int counts[6])
 {
     uint8_t *graphics = NULL, *executable = NULL;
     uint8_t palette[256][3];
@@ -46,11 +46,15 @@ static int check_edition(const char *graphics_path, const char *executable_path,
     if (!graphics || !executable || !mesh || !packet ||
         !csb_v22_fmtowns_base_palette_rgb6(
             executable, executable_size, 0, palette)) goto cleanup;
-    for (aspect = 0; aspect < 4; ++aspect) {
-        if (!csb_v22_fmtowns_mummy_aspect_build(
+    for (aspect = 0; aspect < 6; ++aspect) {
+        if (!(aspect < 4 ? csb_v22_fmtowns_mummy_aspect_build(
                 graphics, graphics_size, palette,
                 (CSB_V22_F31_MummyAspect)aspect, rgba, sizeof(rgba),
-                &width, &height) ||
+                &width, &height)
+              : csb_v22_fmtowns_rockpile_aspect_build(
+                graphics, graphics_size, palette,
+                (CSB_V22_F31_RockpileAspect)(aspect - 4), rgba,
+                sizeof(rgba), &width, &height)) ||
             !csb_v22_mummy_mesh_build(
                 rgba, (size_t)width * height * 4u, width, height, mesh) ||
             mesh->quad_count < 10 ||
@@ -94,14 +98,15 @@ cleanup:
 
 int main(int argc, char **argv)
 {
-    int english[4], japanese[4];
+    int english[6], japanese[6];
     if (argc != 5 || !check_edition(argv[1], argv[2], english) ||
         !check_edition(argv[3], argv[4], japanese)) {
-        fputs("FAIL: CSB V2.2 original mummy silhouette mesh\n", stderr);
+        fputs("FAIL: CSB V2.2 original creature silhouette mesh\n", stderr);
         return 1;
     }
-    printf("CSB V2.2 mummy mesh quads: EN=%d/%d/%d/%d JP=%d/%d/%d/%d\n",
+    printf("CSB V2.2 creature mesh quads: Mummy EN=%d/%d/%d/%d JP=%d/%d/%d/%d Rockpile EN=%d/%d JP=%d/%d\n",
            english[0],english[1],english[2],english[3],
-           japanese[0],japanese[1],japanese[2],japanese[3]);
+           japanese[0],japanese[1],japanese[2],japanese[3],
+           english[4],english[5],japanese[4],japanese[5]);
     return 0;
 }

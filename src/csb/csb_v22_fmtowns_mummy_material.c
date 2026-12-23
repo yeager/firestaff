@@ -16,10 +16,10 @@ static uint8_t encode_srgb8(float linear)
     return (uint8_t)(srgb * 255.0f + 0.5f);
 }
 
-int csb_v22_fmtowns_mummy_aspect_build(
+static int build_creature_aspect(
     const uint8_t *graphics, size_t graphics_size,
     const uint8_t palette_rgb6[256][3],
-    CSB_V22_F31_MummyAspect aspect,
+    unsigned item,
     uint8_t *output_rgba, size_t output_size,
     int *out_width, int *out_height)
 {
@@ -29,16 +29,12 @@ int csb_v22_fmtowns_mummy_aspect_build(
     CSB_V1_FmtownsItemDecodeReceipt receipt;
     size_t i, required;
     if (!graphics || !palette_rgb6 || !output_rgba || !out_width ||
-        !out_height || aspect < CSB_V22_F31_MUMMY_FRONT ||
-        aspect > CSB_V22_F31_MUMMY_ATTACK) return 0;
+        !out_height) return 0;
     for (i = 0; i < 256u; ++i)
         if (palette_rgb6[i][0] > 63u || palette_rgb6[i][1] > 63u ||
             palette_rgb6[i][2] > 63u) return 0;
-    /* ReDMCSB DEFS.H MEDIA720 M618:2392 gives first creature item 584;
-     * DUNVIEW.C G0219:1665 gives mummy offset 29, side/back/attack order
-     * and transparent color 4. F0115:5319-5394 selects the aspect. */
     if (!csb_v1_fmtowns_graphics_decode_item(
-            graphics, graphics_size, (uint16_t)(584u + 29u + (unsigned)aspect),
+            graphics, graphics_size, (uint16_t)item,
             indexed, sizeof(indexed), &receipt) ||
         receipt.width == 0 || receipt.height == 0 ||
         receipt.width > 64 || receipt.height > 96 ||
@@ -56,6 +52,38 @@ int csb_v22_fmtowns_mummy_aspect_build(
     *out_width = receipt.width;
     *out_height = receipt.height;
     return 1;
+}
+
+int csb_v22_fmtowns_mummy_aspect_build(
+    const uint8_t *graphics, size_t graphics_size,
+    const uint8_t palette_rgb6[256][3],
+    CSB_V22_F31_MummyAspect aspect,
+    uint8_t *output_rgba, size_t output_size,
+    int *out_width, int *out_height)
+{
+    /* ReDMCSB DEFS.H MEDIA720 M618:2392 starts creatures at 584;
+     * DUNVIEW.C G0219:1665 gives mummy offset 29 and color 4. */
+    if (aspect < CSB_V22_F31_MUMMY_FRONT ||
+        aspect > CSB_V22_F31_MUMMY_ATTACK) return 0;
+    return build_creature_aspect(graphics, graphics_size, palette_rgb6,
+                                 584u + 29u + (unsigned)aspect, output_rgba,
+                                 output_size, out_width, out_height);
+}
+
+int csb_v22_fmtowns_rockpile_aspect_build(
+    const uint8_t *graphics, size_t graphics_size,
+    const uint8_t palette_rgb6[256][3],
+    CSB_V22_F31_RockpileAspect aspect,
+    uint8_t *output_rgba, size_t output_size,
+    int *out_width, int *out_height)
+{
+    /* ReDMCSB DUNVIEW.C G0219:1634 gives Rockpile offset 21,
+     * front/attack image order and transparent color 4. */
+    if (aspect < CSB_V22_F31_ROCKPILE_FRONT ||
+        aspect > CSB_V22_F31_ROCKPILE_ATTACK) return 0;
+    return build_creature_aspect(graphics, graphics_size, palette_rgb6,
+                                 584u + 21u + (unsigned)aspect, output_rgba,
+                                 output_size, out_width, out_height);
 }
 
 int csb_v22_fmtowns_mummy_front_build(

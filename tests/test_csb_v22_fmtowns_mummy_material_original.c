@@ -29,7 +29,8 @@ static uint8_t *read_bounded(const char *path, size_t *size)
 
 static int build_edition(const char *graphics_path, const char *executable_path,
                          int japanese,
-                         uint8_t output[4][CSB_V22_F31_MUMMY_MAX_RGBA_BYTES])
+                         uint8_t output[4][CSB_V22_F31_MUMMY_MAX_RGBA_BYTES],
+                         uint8_t rock[2][CSB_V22_F31_MUMMY_MAX_RGBA_BYTES])
 {
     static const int widths[2][4] = {{49,44,36,53},{49,44,36,54}};
     static const int heights[2][4] = {{81,79,80,83},{81,79,80,82}};
@@ -62,6 +63,18 @@ static int build_edition(const char *graphics_path, const char *executable_path,
             opaque += output[aspect][i + 3u] == 255u;
         if (opaque != opaque_expected[japanese][aspect]) goto cleanup;
     }
+    memset(rock, 0, 2u * CSB_V22_F31_MUMMY_MAX_RGBA_BYTES);
+    for (aspect = 0; aspect < 2; ++aspect) {
+        opaque = 0;
+        if (!csb_v22_fmtowns_rockpile_aspect_build(
+                graphics, graphics_size, palette,
+                (CSB_V22_F31_RockpileAspect)aspect, rock[aspect],
+                CSB_V22_F31_MUMMY_MAX_RGBA_BYTES, &width, &height) ||
+            width != 64 || height != (aspect ? 64 : 43)) goto cleanup;
+        for (i = 0; i < (size_t)width * height * 4u; i += 4)
+            opaque += rock[aspect][i + 3u] == 255u;
+        if (opaque != (aspect ? 1998u : 1790u)) goto cleanup;
+    }
     if (!csb_v22_fmtowns_mummy_front_build(
             graphics, graphics_size, palette, front, sizeof(front)) ||
         memcmp(front, output[0], sizeof(front)) != 0) goto cleanup;
@@ -86,15 +99,19 @@ int main(int argc, char **argv)
 {
     uint8_t english[4][CSB_V22_F31_MUMMY_MAX_RGBA_BYTES];
     uint8_t japanese[4][CSB_V22_F31_MUMMY_MAX_RGBA_BYTES];
-    if (argc != 5 || !build_edition(argv[1], argv[2], 0, english) ||
-        !build_edition(argv[3], argv[4], 1, japanese) ||
+    uint8_t english_rock[2][CSB_V22_F31_MUMMY_MAX_RGBA_BYTES];
+    uint8_t japanese_rock[2][CSB_V22_F31_MUMMY_MAX_RGBA_BYTES];
+    if (argc != 5 || !build_edition(argv[1], argv[2], 0, english,
+                                    english_rock) ||
+        !build_edition(argv[3], argv[4], 1, japanese, japanese_rock) ||
         memcmp(english, japanese,
                3u * CSB_V22_F31_MUMMY_MAX_RGBA_BYTES) != 0 ||
+        memcmp(english_rock, japanese_rock, sizeof(english_rock)) != 0 ||
         memcmp(english[3], japanese[3],
                CSB_V22_F31_MUMMY_MAX_RGBA_BYTES) == 0) {
         fputs("FAIL: CSB V2.2 original F31 mummy aspect materials\n", stderr);
         return 1;
     }
-    puts("CSB V2.2 original F31 mummy: items=613-616 front/side/back identical, attack EN=53x83 JP=54x82");
+    puts("CSB V2.2 original F31 creatures: mummy items=613-616, rockpile items=605-606 (EN/JP identical)");
     return 0;
 }

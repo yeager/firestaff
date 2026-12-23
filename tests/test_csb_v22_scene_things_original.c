@@ -299,6 +299,38 @@ static int check_edition(const char *path)
                 found = 1;
         if (!found) goto cleanup;
     }
+    /* Original map-1 Rockpile group 0x100a sits at D1C from (14,5)
+     * facing east. G0243 uses front/attack but no side/back images. */
+    if (!csb_v22_scene_snapshot_build(square, &dungeon, 1, 14, 5, 1,
+                                       &snapshot) ||
+        !csb_v22_scene_things_collect_pc34(&dungeon, &snapshot, &things))
+        goto cleanup;
+    {
+        int item, found = 0;
+        for (item = 0; item < things.count; ++item) {
+            CSB_V22_SceneThing rock = things.items[item];
+            CSB_V22_F31_RockpileAspect rock_aspect;
+            if (rock.handle != 0x100au) continue;
+            if (rock.type != 4 || rock.creature_type != 7 ||
+                rock.creature_count != 2 || rock.view_square != 3)
+                goto cleanup;
+            rock.active_group_resolved = 1;
+            rock.active_cells = rock.group_cells;
+            rock.active_aspects[0] = 0;
+            rock.active_aspects[1] = 0x80u;
+            if (!csb_v22_rockpile_aspect_for_group_pc34(
+                    &rock, 0, &rock_aspect) ||
+                rock_aspect != CSB_V22_F31_ROCKPILE_FRONT ||
+                !csb_v22_rockpile_aspect_for_group_pc34(
+                    &rock, 1, &rock_aspect) ||
+                rock_aspect != CSB_V22_F31_ROCKPILE_ATTACK ||
+                !csb_v22_scene_creature_in_f0115_order_pc34(
+                    &rock, 1, 0, &visible) || !visible)
+                goto cleanup;
+            found = 1;
+        }
+        if (!found) goto cleanup;
+    }
     ok = 1;
 cleanup:
     csb_v1_dungeon_free(&dungeon);
@@ -313,6 +345,6 @@ int main(int argc, char **argv)
         fputs("FAIL: CSB V2.2 original source Thing collector\n", stderr);
         return 1;
     }
-    puts("CSB V2.2 original Things: entrance=0 mummy-candidate=1 edge-candidates=2 D1L-hidden=2 D0-orders=3 D4-orders=3 active-owner=required source-cells=3 aspects=front/side/back/attack cycle=reject (English/Japanese)");
+    puts("CSB V2.2 original Things: entrance=0 mummy-candidate=1 edge-candidates=2 D1L-hidden=2 D0-orders=3 D4-orders=3 rockpile=2 front/attack active-owner=required cycle=reject (English/Japanese)");
     return 0;
 }

@@ -223,7 +223,7 @@ int csb_v22_scene_creature_in_f0115_order_pc34(
 {
     int cell, view_cell, visible = 1;
     if (!group || !out_visible || group->type != 4 ||
-        group->creature_type != 10 ||
+        (group->creature_type != 10 && group->creature_type != 7) ||
         !group->active_group_resolved || group->creature_count < 1 ||
         group->creature_count > 4 || creature_index < 0 ||
         creature_index >= group->creature_count || party_direction < 0 ||
@@ -234,7 +234,7 @@ int csb_v22_scene_creature_in_f0115_order_pc34(
          * cell on D0L/D0R; F0127:8294 admits both back cells on D0C.
          * F0122:7536/F0123:7704 admit the right/left column on D1L/D1R;
          * F0128:8469-8477 admits only back-left in all D4 squares.
-         * Mummy is quarter-square size. */
+         * DUNGEON.C G0243 gives Mummy and Rockpile quarter-square size. */
         cell = (group->active_cells >> (creature_index * 2)) & 3;
         view_cell = (cell - party_direction + 4) & 3;
         if (group->view_square == 0)
