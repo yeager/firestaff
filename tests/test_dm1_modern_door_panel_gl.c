@@ -53,6 +53,8 @@ int main(void)
     size_t graphicsSize = 0;
     M11_AssetLoader *loader = NULL;
     Dm1ModernDoorBitmap snapshot = {0};
+    Dm1ModernDoorBitmap ornamented = {0};
+    Dm1ModernDoorBitmap vertical = {0};
     Dm1ModernSourceDoor door = {0};
     Dm1ModernScene scene;
     Dm1ModernCamera camera = {0};
@@ -137,6 +139,104 @@ int main(void)
                depth + 1, panel->graphicIndex, panel->width, panel->height,
                samples, mean[depth]);
     }
+    {
+        int table[16] = {7};
+        size_t count;
+        uint8_t *base = NULL, *flipped = NULL, *masked = NULL;
+        int changed = 0, maskedChanged = 0;
+        /* Original map0 (1,2): ordinal 1 -> global ornament 7 / G448.
+         * Reopen only this original decoder; the first snapshot remains valid
+         * after its loader was shut down. */
+        loader = (M11_AssetLoader *)calloc(1, sizeof(*loader));
+        if (!loader ||
+            firestaff_zip_extract_by_suffix(archive, "DATA/GRAPHICS.DAT",
+                                            &graphics, &graphicsSize) != 0 ||
+            !M11_AssetLoader_InitFromBuffer(loader, graphics,
+                                            (long)graphicsSize)) goto done;
+        free(graphics); graphics = NULL;
+        door.rawSquare = 0x9c;
+        door.ornamentOrdinal = 1;
+        if (!dm1_modern_door_bitmap_capture(&ornamented, loader, &door,
+                                            table, 1, 0) ||
+            !dm1_modern_door_bitmap_capture_special_masks(&ornamented,
+                                                           loader)) goto done;
+        M11_AssetLoader_Shutdown(loader); free(loader); loader = NULL;
+        if (!dm1_modern_scene_set_source_door(&scene, 5, 9, &door)) goto done;
+        /* raw 0x9c faces north/south; rotate the fixture from the E/W
+         * Type0 panel pose to the original map0 (1,3,N) orientation. */
+        camera.x = camera.previousX = 5.5f;
+        camera.z = camera.previousZ = 10.5f;
+        camera.yawRadians = camera.previousYawRadians = -1.570796327f;
+        count = (size_t)ornamented.panel[0].width * ornamented.panel[0].height;
+        base = (uint8_t *)malloc(count);
+        flipped = (uint8_t *)malloc(count);
+        masked = (uint8_t *)malloc(count);
+        if (!base || !flipped || !masked) goto done;
+        if (!dm1_modern_door_bitmap_compose_indexed(&ornamented, 0, 0, 0, 0,
+                                                    base, count) ||
+            !dm1_modern_door_bitmap_compose_indexed(&ornamented, 0, 3, 0, 0,
+                                                    flipped, count) ||
+            !dm1_modern_door_bitmap_compose_indexed(&ornamented, 0, 3, 1, 1,
+                                                    masked, count)) goto done;
+        for (size_t i = 0; i < count; ++i) {
+            if (base[i] != ornamented.panel[0].pixels[i]) ++changed;
+            if (masked[i] != flipped[i]) ++maskedChanged;
+            if (flipped[i] != base[count - 1u - i]) goto done;
+        }
+        if (changed < 20 || maskedChanged < 20 ||
+            !dm1_modern_door_bitmap_bind_panel_preview_composed(&scene, 5, 9,
+                0, 0, 0, 0, &ornamented, rgba, 262144u * 4u) ||
+            !dm1_modern_gl_upload_materials(&gl, &scene) ||
+            !dm1_modern_gl_render(&gl, &scene, &camera, &frame)) goto done;
+        {
+            int panelSamples = 0;
+            for (size_t i = 0; i < (size_t)W * H; ++i)
+                panelSamples += frame.materialId[i] == 15u;
+            if (panelSamples < 100) goto done;
+        }
+        save_previews(getenv("FIRESTAFF_DM1_DOOR_PANEL_PREVIEW_DIR"), 3,
+                      &ornamented.panel[0], rgba, &frame);
+        printf("ornament/flip/mask changed %d/%d original indexed pixels\n",
+               changed, maskedChanged);
+        free(base); free(flipped); free(masked);
+    }
+    {
+        /* Original map0 (1,14) selects DoorSet1 and vertical travel.
+         * State 4 is fully closed, so its front slab shows the complete
+         * source Type1 image; partial travel remains outside this fixture. */
+        door.vertical = 1;
+        door.ornamentOrdinal = 0;
+        door.artType = 1;
+        door.mapDoorSet = 1;
+        door.frontGraphic[0] = 251;
+        door.frontGraphic[1] = 250;
+        door.frontGraphic[2] = 249;
+        loader = (M11_AssetLoader *)calloc(1, sizeof(*loader));
+        if (!loader ||
+            firestaff_zip_extract_by_suffix(archive, "DATA/GRAPHICS.DAT",
+                                            &graphics, &graphicsSize) != 0 ||
+            !M11_AssetLoader_InitFromBuffer(loader, graphics,
+                                            (long)graphicsSize) ||
+            !dm1_modern_door_bitmap_capture(&vertical, loader, &door,
+                                            NULL, 0, 0)) goto done;
+        free(graphics); graphics = NULL;
+        M11_AssetLoader_Shutdown(loader); free(loader); loader = NULL;
+        if (!dm1_modern_scene_set_source_door(&scene, 5, 9, &door) ||
+            !dm1_modern_door_bitmap_bind_panel_preview(&scene, 5, 9, 0,
+                &vertical, rgba, 262144u * 4u) ||
+            !dm1_modern_gl_upload_materials(&gl, &scene) ||
+            !dm1_modern_gl_render(&gl, &scene, &camera, &frame)) goto done;
+        {
+            int panelSamples = 0;
+            for (size_t i = 0; i < (size_t)W * H; ++i)
+                panelSamples += frame.materialId[i] == 15u;
+            if (panelSamples < 100) goto done;
+        }
+        save_previews(getenv("FIRESTAFF_DM1_DOOR_PANEL_PREVIEW_DIR"), 4,
+                      &vertical.panel[0], rgba, &frame);
+        printf("vertical Type1 closed panel graphic=%d rendered\n",
+               vertical.panel[0].graphicIndex);
+    }
     if (mean[0] == mean[1] && mean[1] == mean[2]) goto done;
     printf("three panel upload+render: %.3f ms total\n", renderNs / 1e6);
     {
@@ -155,6 +255,8 @@ done:
     free(frame.hdrRgb); free(frame.depth); free(frame.normalXyz);
     free(frame.velocityXy); free(frame.materialId); free(rgba); free(graphics);
     dm1_modern_door_bitmap_clear(&snapshot);
+    dm1_modern_door_bitmap_clear(&ornamented);
+    dm1_modern_door_bitmap_clear(&vertical);
     if (loader) { M11_AssetLoader_Shutdown(loader); free(loader); }
     return result;
 }

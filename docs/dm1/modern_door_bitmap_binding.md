@@ -54,13 +54,30 @@ pattern and vertical orientation are visible in the GPU panel. The physically
 lit result is darker than the palette-mapped source art, so this is not a
 classic appearance match. The current 64×64 material upload also downsamples
 the source panel and prefilters the environment at each upload. This path is
-not suitable for per-frame live binding. Ornament composition, palette
-remapping at distance, F0111 flips and masks still need source parity before
-the GPU closed-door gate can open.
+not suitable for per-frame live binding.
 
-This module does not compose ornaments onto panels, apply F0111 flips,
-F0109 scaling, door masks, or two thing passes. It does not install source
-art into Modern CPU/GPU rendering. Closed source doors therefore remain on
-the existing CPU gate. ReDMCSB DUNVIEW.C F0111 and DUNGEON.C F0173/F0174
-own those source decisions; `src/engine/m11_game_view.c` uses the same helpers
-in `m11_dm1_door_panel_graphic` and `m11_dm1_door_ornament_info`.
+## Ornament and special mask fixture
+
+The original map0 (1,2) Type0 panel selects ornament ordinal 1, which F0173
+maps to global 7 / graphic 448. The fixture composites it using the same
+F0109/F0129 fixed-point sample phase, depth palette remap and transparent
+color 9 as the classic M11 renderer. It then applies the F0111 whole-bitmap
+horizontal/vertical flip, followed by optional original graphics 440
+(Thieves Eye) and 439 (destroyed) masks. Mask assets are captured explicitly
+and owned after the decoder shuts down; ordinary door captures do not require
+them. The real closed door has neither special mask active. Its unmasked
+composite is the black double door visible in the classic PC34 screenshot,
+and the hidden GL fixture presents the same panel motif in the geometric
+stone frame. The indexed fixture checks 8,284 source pixels changed by the
+ordinary ornament, all coordinates of a two-axis flip, and 5,532 additional
+pixels affected by the two special masks.
+
+The original map0 (1,14) Type1 panel uses graphics 251/250/249 and vertical
+travel. A fully closed panel renders with the Type1 source image in the
+hidden GL fixture. Partial vertical travel and front/rear F0115 Thing passes
+remain unimplemented: the current Modern scene contract carries neither the
+source F0115 pass ordering nor source clipping segments. The live GPU door
+gate remains closed for these states. ReDMCSB DUNVIEW.C F0111 and DUNGEON.C
+F0173/F0174 own those source decisions; `src/engine/m11_game_view.c` uses
+the same helpers in `m11_dm1_door_panel_graphic` and
+`m11_dm1_door_ornament_info`.
