@@ -77568,6 +77568,23 @@ int M11_GameView_GetDungeonPaletteIndex(const M11_GameViewState* state) {
     return m11_compute_dungeon_palette_index(state);
 }
 
+int M11_GameView_CopyCurrentMapDoorOrnamentTable(M11_GameViewState* state,
+    int outLocalToGlobal[16]) {
+    int mapIndex;
+    if (!state || !outLocalToGlobal || !state->world.dungeon) return 0;
+    mapIndex = state->world.party.mapIndex;
+    if (mapIndex < 0 || mapIndex >= state->world.dungeon->header.mapCount ||
+        mapIndex >= 32) return 0;
+    /* ReDMCSB DUNGEON.C F0173/F0174 selects map-local ornament bytes.
+     * The classic renderer's m11_dm1_door_ornament_info uses this owner. */
+    m11_ensure_ornament_cache(state, mapIndex);
+    if (!state->ornamentCacheLoaded[mapIndex] ||
+        !state->ornamentCacheSourceValid[mapIndex]) return 0;
+    memcpy(outLocalToGlobal, state->doorOrnamentIndices[mapIndex],
+           sizeof(state->doorOrnamentIndices[mapIndex]));
+    return 1;
+}
+
 /* Classic-DM right column geometry (320x200 screen).
  *
  *   C013/C011 are the 87-pixel click zones at x=233..319.  Their bitmap

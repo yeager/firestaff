@@ -45,13 +45,13 @@ int main(void)
     source.frontGraphic[0] = 248;
     source.frontGraphic[1] = 247;
     source.frontGraphic[2] = 246;
-    /* F0173 map-local translation is supplied by the caller. Global zero
-     * verifies the original G0196 first ornament independently of map data. */
-    localToGlobal[0] = 0;
+    /* Original PC34 map0 F0173 ordinal 1 -> global 7, confirmed by the
+     * live game-view cache at door square (1,2). */
+    localToGlobal[0] = 7;
     good &= check(dm1_modern_door_bitmap_capture(&snapshot, loader, &source,
                    localToGlobal, 1, 2), "original panel/ornament capture failed");
     panel = M11_AssetLoader_Load(loader, 248);
-    ornament = M11_AssetLoader_Load(loader, 441);
+    ornament = M11_AssetLoader_Load(loader, 448);
     if (good && panel && ornament) {
         panelSize = (size_t)panel->width * panel->height;
         good &= check(snapshot.panel[0].graphicIndex == 248 &&
@@ -59,8 +59,8 @@ int main(void)
                       snapshot.panel[0].height == panel->height &&
                       memcmp(snapshot.panel[0].pixels, panel->pixels,
                              panelSize) == 0, "panel differs from original decoded bitmap");
-        good &= check(snapshot.ornament.graphicIndex == 441 &&
-                      snapshot.ornamentGlobalIndex == 0 &&
+        good &= check(snapshot.ornament.graphicIndex == 448 &&
+                      snapshot.ornamentGlobalIndex == 7 &&
                       memcmp(snapshot.ornament.pixels, ornament->pixels,
                              (size_t)ornament->width * ornament->height) == 0,
                       "ornament differs from original decoded bitmap");

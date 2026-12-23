@@ -38,6 +38,7 @@
 #include "dm1_modern_pbr_assets.h"
 #include "dm1_modern_hdri.h"
 #include "dm1_modern_scene_bridge.h"
+#include "dm1_modern_door_bitmap.h"
 #include <math.h>
 #include "dm1_v2_startup_title_filter_handoff_pc34.h"
 #include "csb_v2_filter_config_pc34.h"
@@ -2468,6 +2469,59 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
             continue;
         }
         (void)dm1_modern_scene_set_cell(&scene, x, z, solid, 0);
+    }
+    {
+        const char* receiptEnabled = getenv("FIRESTAFF_DM1_MODERN_DOOR_BITMAP_RECEIPT");
+        if (receiptEnabled && strcmp(receiptEnabled, "1") == 0) {
+            static int receiptMap = -1;
+            static uint8_t receiptSeen[DM1_MODERN_GRID_SIZE][DM1_MODERN_GRID_SIZE];
+            int localToGlobal[16];
+            int tableValid = M11_GameView_CopyCurrentMapDoorOrnamentTable(
+                (M11_GameViewState*)view, localToGlobal);
+            int paletteLevel = M11_GameView_GetDungeonPaletteIndex(view);
+            if (receiptMap != mapIndex) {
+                memset(receiptSeen, 0, sizeof(receiptSeen));
+                receiptMap = mapIndex;
+            }
+            for (z = 0; z < map->height; ++z) for (x = 0; x < map->width; ++x) {
+                const Dm1ModernSourceDoor* source = &scene.sourceDoor[z][x];
+                Dm1ModernDoorBitmap snapshot = {0};
+                uint64_t digest = UINT64_C(1469598103934665603);
+                int i;
+                if (!source->present || !source->thingPresent ||
+                    receiptSeen[z][x]) continue;
+                if (!dm1_modern_door_bitmap_capture(&snapshot,
+                        (M11_AssetLoader*)&view->assetLoader, source,
+                        tableValid ? localToGlobal : NULL, tableValid,
+                        (unsigned int)paletteLevel)) continue;
+                for (i = 0; i < 3; ++i) {
+                    size_t pixel;
+                    size_t count = (size_t)snapshot.panel[i].width *
+                        snapshot.panel[i].height;
+                    for (pixel = 0; pixel < count; ++pixel)
+                        digest = (digest ^ snapshot.panel[i].pixels[pixel]) *
+                            UINT64_C(1099511628211);
+                }
+                for (size_t pixel = 0; pixel <
+                     (size_t)snapshot.ornament.width * snapshot.ornament.height;
+                     ++pixel)
+                    digest = (digest ^ snapshot.ornament.pixels[pixel]) *
+                        UINT64_C(1099511628211);
+                fprintf(stderr,
+                    "DM1 modern door bitmap map=%d x=%d z=%d raw=%02x "
+                    "panel=%d,%d,%d ornamentOrdinal=%u ornamentGlobal=%d "
+                    "ornamentGraphic=%d palette=%d digest=%016llx\n",
+                    mapIndex, x, z, source->rawSquare,
+                    snapshot.panel[0].graphicIndex,
+                    snapshot.panel[1].graphicIndex,
+                    snapshot.panel[2].graphicIndex,
+                    snapshot.ornamentOrdinal, snapshot.ornamentGlobalIndex,
+                    snapshot.ornament.pixels ? snapshot.ornament.graphicIndex : -1,
+                    paletteLevel, (unsigned long long)digest);
+                receiptSeen[z][x] = 1;
+                dm1_modern_door_bitmap_clear(&snapshot);
+            }
+        }
     }
     for (z = 0; z < map->height; ++z) for (x = 0; x < map->width; ++x) {
         static const int stepX[4] = { 0, 1, 0, -1 };

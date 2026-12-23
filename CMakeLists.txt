@@ -80376,12 +80376,12 @@ target_link_libraries(firestaff_m11 PUBLIC firestaff_dm1_modern_hdri)
 # Read-only PC34 door-art snapshot; no Modern host or GPU registration.
 add_library(firestaff_dm1_modern_door_bitmap STATIC
     src/engine/dm1_modern_door_bitmap.c)
-target_link_libraries(firestaff_dm1_modern_door_bitmap PUBLIC firestaff_m11)
+target_link_libraries(firestaff_m11 PRIVATE firestaff_dm1_modern_door_bitmap)
 if(BUILD_TESTING)
     add_executable(test_dm1_modern_door_bitmap
         tests/test_dm1_modern_door_bitmap.c)
     target_link_libraries(test_dm1_modern_door_bitmap PRIVATE
-        firestaff_dm1_modern_door_bitmap firestaff_m12 firestaff_zip_extract)
+        firestaff_dm1_modern_door_bitmap firestaff_m11 firestaff_m12 firestaff_zip_extract)
     add_test(NAME dm1_modern_door_bitmap COMMAND test_dm1_modern_door_bitmap)
 endif()
 add_executable(test_dm1_modern_hdri tests/test_dm1_modern_hdri.c)

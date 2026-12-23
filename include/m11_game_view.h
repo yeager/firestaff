@@ -2854,6 +2854,11 @@ int M11_GameView_GetLightLevel(const M11_GameViewState* state);
 int M11_GameView_GetNativeC71RedrawReceipt(const M11_GameViewState* state,
     DM1_PC34_C71RedrawReceipt* receipt);
 int M11_GameView_GetDungeonPaletteIndex(const M11_GameViewState* state);
+/* Copy the current map's authenticated F0173 door ornament ordinal table.
+ * Returns zero when source metadata is unavailable; never exposes cache
+ * pointers with a shorter lifetime than the game view. */
+int M11_GameView_CopyCurrentMapDoorOrnamentTable(M11_GameViewState* state,
+    int outLocalToGlobal[16]);
 
 /* ── Creature animation API ── */
 

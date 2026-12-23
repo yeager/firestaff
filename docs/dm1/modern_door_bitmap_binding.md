@@ -10,12 +10,28 @@ owns its bytes and survives asset-loader shutdown. Each capture is atomic and
 bounded to 262144 pixels per bitmap.
 
 The original-media oracle test loads the installed PC34 GRAPHICS.DAT and
-compares every captured D1 panel byte and the first ordinary G0196 ornament
-byte to the decoder's original indexed slots. It also checks the active VGA
-palette and lifetime after loader shutdown. The test's ornament table entry
-uses known global ornament zero to exercise the translation path; it is not
-an assertion about map0's actual ornament table entry. Runtime must pass the
-map's authenticated F0173 table and source palette level before binding.
+compares every captured panel byte and map0's ornament 448 byte to the
+decoder's original indexed slots. The map0 F0173 ordinal 1 maps to global 7,
+as observed in the live PC34 game view at door square (1,2). It also checks
+the active VGA palette and lifetime after loader shutdown.
+
+With `FIRESTAFF_DM1_MODERN_DOOR_BITMAP_RECEIPT=1`, the live Modern host copies
+the authenticated current-map F0173 table, captures each source door square,
+logs panel/ornament IDs, palette level and a diagnostic indexed-pixel digest,
+then releases the copied bitmap. Original PC34 map0 yielded:
+
+```
+door (1,2): raw 9c; panel 248,247,246; ornament ordinal 1 -> global 7,
+            graphic 448; palette 0; digest b64c3b5f3dda6943
+door (5,9): raw 94; panel 248,247,246; no ornament; palette 0
+door (1,14): raw 9c; panel 251,250,249; no ornament; palette 0
+```
+
+The receipt is opt-in diagnostics only and does not change presentation.
+At map0 party (1,3,N), the 640×400 presented screenshot with the receipt flag
+matched the prior Modern CPU screenshot byte for byte after RGB decode. The
+flag is off by default. The logged digest covers raw indexed bitmap pixels;
+the palette level is logged separately.
 
 This module does not compose ornaments onto panels, apply F0111 flips,
 F0109 scaling, door masks, or two thing passes. It does not install source
