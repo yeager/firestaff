@@ -840,10 +840,19 @@ static int door_preview_slices(VertexList *list,const Dm1ModernScene *scene,
  if(count<0)return 0;
  for(i=0;i<count;i++){
   const Dm1ModernDoorZoneBlit *b=&blits[i],*c=&closed[0];
-  const float left=0.13f+0.74f*(b->dstX-c->dstX)/(float)c->width;
-  const float right=0.13f+0.74f*(b->dstX+b->width-c->dstX)/(float)c->width;
-  const float top=0.34f-0.77f*(b->dstY-c->dstY)/(float)c->height;
-  const float bottom=0.34f-0.77f*(b->dstY+b->height-c->dstY)/(float)c->height;
+  /* D1 fixture: C696 D1C panel is x64..159 in the 224x136 source
+   * viewport. At the authenticated one-cell pose and FOV 1.1 this maps
+   * to world u=.2375..7625. The 88-row closed parent maps to y=.2845..
+   * -.1875; F0635 then selects its state-specific destination span. This
+   * path is fixture-only: the live host never binds panelPreviewMaterialId. */
+  const float panelLeft=source->panelPreviewDepthIndex==0?0.2375f:0.13f;
+  const float panelWidth=source->panelPreviewDepthIndex==0?0.525f:0.74f;
+  const float panelTop=source->panelPreviewDepthIndex==0?0.2845f:0.34f;
+  const float panelHeight=source->panelPreviewDepthIndex==0?0.472f:0.77f;
+  const float left=panelLeft+panelWidth*(b->dstX-c->dstX)/(float)c->width;
+  const float right=panelLeft+panelWidth*(b->dstX+b->width-c->dstX)/(float)c->width;
+  const float top=panelTop-panelHeight*(b->dstY-c->dstY)/(float)c->height;
+  const float bottom=panelTop-panelHeight*(b->dstY+b->height-c->dstY)/(float)c->height;
   const float u0=(float)b->srcX/panelW;
   const float u1=(float)(b->srcX+b->width)/panelW;
   const float v0=(float)b->srcY/panelH;
