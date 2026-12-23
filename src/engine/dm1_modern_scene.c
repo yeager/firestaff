@@ -518,7 +518,8 @@ int dm1_modern_source_creature_from_pc34_rect(
 
 static void shade(const Dm1ModernScene *s,unsigned id,const float geometryN[3],
                   const float view[3],const float position[3],float u,float v,
-                  float depth,const float *pointShadow,float out[3],float normal[3],
+                  float depth,const float *pointShadow,const uint8_t *sprite,
+                  float out[3],float normal[3],
                   EnvironmentDiffuseCache *environmentCache){
  const Dm1ModernMaterial *m=&s->materials[id];
  const uint8_t *a=texel(&m->albedo,u,v),*r=texel(&m->roughnessMap,u,v),*n=texel(&m->normal,u,v);
@@ -529,7 +530,8 @@ static void shade(const Dm1ModernScene *s,unsigned id,const float geometryN[3],
  float point[3],pointDistance,pointFactor=0.0f;
  int c,filteredSpecular;
  for(c=0;c<3;c++){
-  base[c]=limit(m->baseColor[c],0.0f,1.0f)*(a?s->srgbToLinear[a[c]]:1.0f);
+  base[c]=limit(m->baseColor[c],0.0f,1.0f)*(a?s->srgbToLinear[a[c]]:1.0f)*
+      (sprite?s->srgbToLinear[sprite[c]]:1.0f);
   normal[c]=geometryN[c];light[c]=s->lightDirection[c];
  }
  /* The scene-owned 1x1 source-item map represents a flat surface. Keep it
@@ -686,9 +688,8 @@ static void draw_primitives(const Dm1ModernScene *scene,const Dm1ModernCamera *c
    {
     float position[3]={p->x,p->y,p->z};
     shade(scene,p->materialId,facing,view,position,u,v,distance,
-          pointShadow,color,normal,environmentCache);
+          pointShadow,sprite,color,normal,environmentCache);
    }
-   if(sprite)for(c=0;c<3;c++)color[c]*=scene->srgbToLinear[sprite[c]];
    for(c=0;c<3;c++){
     frame->hdrRgb[index*3+c]=color[c];
     frame->normalXyz[index*3+c]=normal[c];
@@ -699,6 +700,29 @@ static void draw_primitives(const Dm1ModernScene *scene,const Dm1ModernCamera *c
    frame->materialId[index]=p->materialId;
   }
  }
+}
+
+int dm1_modern_scene_apply_source_static_ownership(Dm1ModernFrame *frame,
+    const uint8_t *ownership, unsigned int ownershipStride)
+{
+ if(!frame||!frame->normalXyz||!frame->materialId||!ownership||
+    frame->width!=448||frame->height!=272||ownershipStride<224u)return 0;
+ for(int y=0;y<136;y++)for(int x=0;x<224;x++){
+  uint8_t owner=ownership[(size_t)y*ownershipStride+(size_t)x];
+  if(owner<1u||owner>3u)return 0;
+ }
+ for(int y=0;y<272;y++)for(int x=0;x<448;x++){
+  size_t at=(size_t)y*448u+(size_t)x;
+  uint16_t material=frame->materialId[at];
+  uint8_t owner=ownership[(size_t)(y/2)*ownershipStride+(size_t)(x/2)];
+  if(material==6u||material==13u||material==14u||material==15u)continue;
+  if(owner!=1u){
+   frame->normalXyz[at*3u]=0.0f;
+   frame->normalXyz[at*3u+2u]=0.0f;
+  }
+  frame->normalXyz[at*3u+1u]=owner==2u?1.0f:owner==3u?-1.0f:0.0f;
+ }
+ return 1;
 }
 
 int dm1_modern_scene_render(const Dm1ModernScene *s,const Dm1ModernCamera *camera,
@@ -773,7 +797,7 @@ int dm1_modern_scene_render(const Dm1ModernScene *s,const Dm1ModernCamera *camer
    }
    {
     float position[3]={x,y,z};
-    shade(s,material,n,view,position,u,v,distance,pointShadowValues,color,n,&environmentCache);
+    shade(s,material,n,view,position,u,v,distance,pointShadowValues,NULL,color,n,&environmentCache);
    }
    if(wallIsDoor&&fabsf(wallDistance-distance)<0.04f&&material==2){
     float seam=fabsf(doorLocal-0.5f);
@@ -799,6 +823,87 @@ int dm1_modern_scene_render(const Dm1ModernScene *s,const Dm1ModernCamera *camer
  draw_primitives(s,camera,frame,fx,fz,focal,pointShadowValues,
                  &environmentCache);
  return dm1_modern_contact_shadows(s,camera,frame);
+}
+
+int dm1_modern_scene_overlay_panel_preview(const Dm1ModernScene *s,
+    const Dm1ModernCamera *camera, const Dm1ModernPanelSlice *slices,
+    int sliceCount, const Dm1ModernFrame *frame){
+ const Dm1ModernTexture *art;
+ EnvironmentDiffuseCache environmentCache={0};
+ float pointShadow[DM1_MODERN_POINT_SHADOW_BINS];
+ const float *pointShadowValues=NULL;
+ float fx,fz,focal,plane,depth,normal[3]={0},position[3],view[3];
+ int cellX=-1,cellZ=-1,axis,part,px,py,c;
+ if(!s||!camera||!slices||sliceCount<0||sliceCount>2||!frame||
+    frame->width!=448||frame->height!=272||!frame->hdrRgb||!frame->depth||
+    !frame->normalXyz||!frame->velocityXy||!frame->materialId||
+    camera->fieldOfViewRadians<=0.1f||camera->fieldOfViewRadians>=3.0f)return 0;
+ art=&s->materials[15].albedo;
+ if(!art->rgba8||art->width<=0||art->height<=0||
+    art->strideBytes<art->width*4||!s->materials[15].normal.rgba8||
+    !s->materials[15].roughnessMap.rgba8)return 0;
+ for(int z=0;z<DM1_MODERN_GRID_SIZE;z++)for(int x=0;x<DM1_MODERN_GRID_SIZE;x++)
+  if(s->sourceDoor[z][x].present&&s->sourceDoor[z][x].panelPreviewMaterialId==15){
+   if(cellX>=0)return 0;
+   cellX=x;cellZ=z;
+  }
+ if(cellX<0)return 0;
+ fx=cosf(camera->yawRadians);fz=sinf(camera->yawRadians);
+ axis=fabsf(camera->x-(cellX+0.5f))>=
+      fabsf(camera->z-(cellZ+0.5f))?0:1;
+ plane=(axis==0?cellX:cellZ)+0.5f+
+     ((axis==0?camera->x:camera->z)>=
+      (axis==0?cellX:cellZ)+0.5f?0.001f:-0.001f);
+ if(axis==0)depth=(plane-camera->x)*fx;
+ else depth=(plane-camera->z)*fz;
+ if(depth<=0.0f||
+    fabsf(depth-(s->sourceDoor[cellZ][cellX].panelPreviewDepthIndex+1))>0.02f||
+    fabsf(axis==0?camera->z-(cellZ+0.5f):
+                 camera->x-(cellX+0.5f))>0.02f)return 0;
+ normal[axis==0?0:2]=(axis==0?camera->x:camera->z)>plane?1.0f:-1.0f;
+ focal=frame->width/(2.0f*tanf(camera->fieldOfViewRadians*0.5f));
+ if(s->pointLightRadius>0.0f&&s->pointLightIntensity>0.0f){
+  point_shadow_build(s,pointShadow);pointShadowValues=pointShadow;
+ }
+ for(part=0;part<sliceCount;part++){
+  const Dm1ModernPanelSlice *b=&slices[part];
+  if(b->width<=0||b->height<=0||b->srcX<0||b->srcY<0||
+     b->srcX+b->width>art->width||b->srcY+b->height>art->height||
+     b->dstX<0||b->dstY<0||b->dstX+b->width>224||
+     b->dstY+b->height>136)return 0;
+ }
+ for(part=0;part<sliceCount;part++){
+  const Dm1ModernPanelSlice *b=&slices[part];
+  for(py=0;py<b->height*2;py++)for(px=0;px<b->width*2;px++){
+   int x=(b->dstX*2)+px,y=(b->dstY*2)+py;
+   int sourceX=b->srcX+px/2,sourceY=b->srcY+py/2;
+   const uint8_t *pixel=art->rgba8+(size_t)sourceY*art->strideBytes+sourceX*4;
+   size_t index=(size_t)y*frame->width+x;
+   float color[3],mappedNormal[3],prevX,prevY;
+   float right=((x+0.5f)-frame->width*0.5f-camera->jitterX)*depth/focal;
+   float up=(frame->height*0.5f-(y+0.5f)+camera->jitterY)*depth/focal;
+   if(pixel[3]<128)continue;
+   position[0]=axis==0?plane:camera->x-fz*right;
+   position[1]=up;
+   position[2]=axis==1?plane:camera->z+fx*right;
+   view[0]=camera->x-position[0];view[1]=-up;
+   view[2]=camera->z-position[2];unit(view);
+   shade(s,15,normal,view,position,
+         (sourceX+0.5f)/art->width,(sourceY+0.5f)/art->height,
+         depth,pointShadowValues,NULL,color,mappedNormal,&environmentCache);
+   previous_pixel(camera,position[0],position[1],position[2],
+                  frame->width,frame->height,&prevX,&prevY);
+   for(c=0;c<3;c++){
+    frame->hdrRgb[index*3+c]=color[c];
+    frame->normalXyz[index*3+c]=mappedNormal[c];
+   }
+   frame->depth[index]=depth;
+   frame->velocityXy[index*2]=x+0.5f-prevX;
+   frame->velocityXy[index*2+1]=y+0.5f-prevY;
+   frame->materialId[index]=15;
+  }
+ }
+ return 1;
 }
 
 /* Screen-space soft floor projection shared by CPU and GPU readback paths.

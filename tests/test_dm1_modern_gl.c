@@ -9,6 +9,7 @@
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
+#include <time.h>
 
 int main(void){
  enum { W=96,H=64,N=W*H };
@@ -52,6 +53,23 @@ int main(void){
  assert(frame.hdrRgb&&frame.depth&&frame.normalXyz&&frame.velocityXy&&frame.materialId);
  if(!dm1_modern_gl_create(&backend,W,H))return 77;
  assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
+ {
+  float *beforeHdr=malloc(N*3*sizeof(float));
+  uint16_t *beforeMaterial=malloc(N*sizeof(uint16_t));
+  uint64_t start=SDL_GetTicksNS();
+  int repeat;
+  assert(beforeHdr&&beforeMaterial);
+  memcpy(beforeHdr,frame.hdrRgb,N*3*sizeof(float));
+  memcpy(beforeMaterial,frame.materialId,N*sizeof(uint16_t));
+  for(repeat=0;repeat<4;repeat++)
+   assert(dm1_modern_gl_upload_materials(&backend,&scene));
+  printf("Modern material upload warm %.3f ms/upload\n",
+         (SDL_GetTicksNS()-start)/4e6);
+  assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
+  assert(!memcmp(beforeHdr,frame.hdrRgb,N*3*sizeof(float)));
+  assert(!memcmp(beforeMaterial,frame.materialId,N*sizeof(uint16_t)));
+  free(beforeHdr);free(beforeMaterial);
+ }
  {
   Dm1ModernFrame reference={0};
   int mismatch=0,compared=0;
@@ -422,6 +440,28 @@ int main(void){
    assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
    assert(reference.materialId[center]==i+2&&frame.materialId[center]==i+2);
    assert(fabsf(reference.depth[center]-frame.depth[center])<0.03f);
+  }
+  {
+   static const uint8_t blackSprite[4]={0,0,0,255};
+   scene.primitives[0].kind=DM1_MODERN_ITEM;
+   scene.primitives[0].materialId=6;
+   scene.primitives[0].sprite=(Dm1ModernTexture){blackSprite,1,1,4};
+   assert(dm1_modern_scene_render(&scene,&camera,&reference));
+   assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
+   assert(reference.materialId[center]==6&&frame.materialId[center]==6);
+   /* A black dielectric sprite still reflects its environment. */
+   assert(reference.hdrRgb[center*3]>0.0001f);
+   assert(frame.hdrRgb[center*3]>0.0001f);
+   assert(fabsf(reference.hdrRgb[center*3]-frame.hdrRgb[center*3])<0.02f);
+   {
+    clock_t start;
+    int warm;
+    for(warm=0;warm<4;warm++)assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
+    start=clock();
+    for(warm=0;warm<30;warm++)assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
+    printf("Modern sprite PBR GPU warm render/readback %.3f ms\n",
+           (double)(clock()-start)*1000.0/(CLOCKS_PER_SEC*30.0));
+   }
   }
   free(reference.hdrRgb);free(reference.depth);free(reference.normalXyz);
   free(reference.velocityXy);free(reference.materialId);

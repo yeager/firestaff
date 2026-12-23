@@ -4,6 +4,25 @@
   fire, spell and poison explosion effects. English/Japanese original-media
   GPU probes pass; live M11 presentation and matched emulator parity remain
   open.
+- Reuse the scene-independent Modern DM1 GPU GGX BRDF lookup table across
+  material refreshes in one GL context. Focused warm uploads fell from about
+  18.0 to 10.1 ms without changing HDR or material pixels.
+
+- A fixture-only Modern DM1 CPU door-panel overlay now matches the GPU source
+  material mask at 24 D1–D3 partial poses, with close HDR shading. It remains
+  outside the live and Classic rendering paths.
+
+- The opt-in DM1 source door-panel preview now binds neutral normal and
+  roughness maps for PBR lighting. Original panel RGB and alpha stay intact;
+  an original-media GPU check preserves all tested door-state masks.
+
+- Modern DM1 CPU and GPU sprite rendering now feeds source RGB into PBR
+  lighting, preserving dielectric environment reflections on dark objects.
+  The opt-in 3D view still needs broader source-art and emulator parity work.
+- Add an opt-in same-frame PC34 wall, floor, and ceiling ownership feed for
+  two Modern DM1 entrance views. Each source mask matches all 30,464 native
+  pixels; CPU and hidden GPU readback consume them without changing geometric
+  depth or object IDs. Broader poses and source-color static art remain open.
 
 - Reuse authenticated DM2 V2 preview wall snapshots across unchanged frames;
   a DOS New Game regression checks palette and color-key invalidation, and a

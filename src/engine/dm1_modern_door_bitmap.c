@@ -241,11 +241,17 @@ int dm1_modern_door_bitmap_bind_panel_preview_composed(Dm1ModernScene *scene,
     free(indexed);
     /* Slot 15 is reserved for one explicitly gated source panel. */
     material = &scene->materials[15];
+    /* The indexed source panel has no authored relief or microsurface map.
+     * Bind neutral physical inputs without changing its RGB or alpha mask. */
+    static const uint8_t flatNormal[4] = {128, 128, 255, 255};
+    static const uint8_t matteRoughness[4] = {217, 217, 217, 255};
     material->baseColor[0] = material->baseColor[1] = material->baseColor[2] = 1.0f;
     material->roughness = 0.85f;
     material->metallic = 0.0f;
     material->albedo = (Dm1ModernTexture){rgba, panel->width, panel->height,
                                          panel->width * 4};
+    material->normal = (Dm1ModernTexture){flatNormal, 1, 1, 4};
+    material->roughnessMap = (Dm1ModernTexture){matteRoughness, 1, 1, 4};
     source->panelPreviewMaterialId = 15;
     source->panelPreviewDepthIndex = (uint8_t)depthIndex;
     source->panelPreviewDoorState = 4;

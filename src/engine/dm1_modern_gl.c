@@ -106,7 +106,7 @@ typedef struct GlState {
  int environmentLevels;
  int width,height;
  SDL_GLContext ownerContext;
- int materialsReady,rendered;
+ int materialsReady,brdfReady,rendered;
  int contactCount,contactFloorMaterial;
  float contactData[DM1_MODERN_PRIMITIVE_CAPACITY*4];
  float contactCameraX,contactCameraZ,contactForwardX,contactForwardZ;
@@ -294,6 +294,8 @@ static const char fragment_shader[]=
  "   albedoSample=texture(panelPreviewMap,vUv);\n"
  " if(vSpriteLayer< -1.1&&vSpriteLayer> -1.4&&albedoSample.a<0.5)discard;\n"
  " vec3 albedo=pow(albedoSample.rgb,vec3(2.2));\n"
+ " if(vSpriteLayer>=0.0){vec4 sprite=texture(spriteMaps,vec3(vUv,vSpriteLayer));\n"
+ " if(sprite.a<0.5)discard;albedo*=pow(sprite.rgb,vec3(2.2));}\n"
  " vec3 mapNormal=vSpriteLayer< -1.5?vec3(0,0,1):texture(normalMaps,vec3(vUv,layer)).rgb*2.0-1.0;\n"
  " vec3 detail=vec3(0.5,0.5,0.5);\n"
  " if(vSpriteLayer< -1.5&&meshDetailStrength>0.0){\n"
@@ -342,8 +344,6 @@ static const char fragment_shader[]=
  " float cap=clamp(atmosphereMaxOpacity,0.0,vProperties.z>=1.5?0.15:0.35);\n"
  " float opacity=min(1.0-exp(-vDepth*density*exp(-falloff*height)),cap);\n"
  " shaded=mix(shaded,max(atmosphereColor,vec3(0.0)),opacity);}\n"
- " if(vSpriteLayer>=0.0){vec4 sprite=texture(spriteMaps,vec3(vUv,vSpriteLayer));\n"
- " if(sprite.a<0.5)discard;shaded*=pow(sprite.rgb,vec3(2.2));}\n"
  " hdrColor=vec4(shaded*vTint,1.0);\n"
  " materialId=uint(vProperties.z+0.5); worldNormal=vec4(n,1.0);\n"
  " vec2 prevD=vPreviousPosition.xz-previousCameraXZ; float prevF=dot(prevD,previousCameraForward);\n"
@@ -775,7 +775,7 @@ int dm1_modern_gl_upload_materials(Dm1ModernGl *backend,
    g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
   }
   free(packed);
-  {
+  if(!state->brdfReady){
    enum { LUT=64 };
    float lut[LUT*LUT*2];
    for(y=0;y<LUT;y++)for(x=0;x<LUT;x++)
@@ -788,6 +788,7 @@ int dm1_modern_gl_upload_materials(Dm1ModernGl *backend,
    g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
    g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);
    g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
+   state->brdfReady=1;
   }
  }
  state->materialsReady=1;

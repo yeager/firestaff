@@ -1,3 +1,14 @@
+## Opt-in Modern entrance static ownership (2026-12-23)
+
+F0098/F0128 now records wall, floor, and ceiling owners during the same
+original-PC34 bootstrap and first-turn draws. The live opt-in Modern view consumes that page
+after CPU or GPU rendering while retaining geometric depth and object IDs.
+The focused original-media probes match independent final graphic
+differentials at all 30,464 native pixels in each pose, and CPU/GPU projected
+normal masks have zero mismatches. The source HUD stays byte-identical in
+the 640×400 composition check. Other poses and static RGB parity remain open. See
+`docs/dm1/modern_same_frame_static_ownership.md`.
+
 ## PC34 Eye hold panel emulator parity (2026-12-22)
 
 A fresh DOSBox-X Chani Eye hold/release pair and a live native SDL pair show
@@ -10714,3 +10725,29 @@ the original mouse cursor at x=111–121, y=74–89. Every game pixel outside
 that cursor matches. The source archive, binary and capture hashes, route
 timing, and ReDMCSB leader call order are recorded in
 `parity-evidence/dm1_pc34_c040_current_upstream_emulator_parity_20261222.md`.
+
+## Modern sprite PBR input (2026-12-23)
+
+Modern CPU and GPU renderers now apply authenticated sprite RGB as material
+albedo before lighting. A black dielectric sprite retains its environment
+reflection in the focused GPU regression; transparent sprite discard remains
+unchanged. This is material behavior only, not a source-art parity receipt.
+
+## Modern source door-panel PBR inputs (2026-12-23)
+
+The authenticated PC34 panel-preview material now binds flat normal and matte
+roughness inputs. An original-media GPU check preserves the source alpha mask
+across D1–D3 split and vertical door states; a temporary smooth roughness map
+changes reflected HDR light without moving any masked pixel. A fixture-only
+CPU overlay now matches all 24 tested GPU D1–D3 split and vertical material
+masks, with less than 0.01 mean absolute HDR error on panel pixels. It needs
+the authenticated 448x272 source pose and an explicit call; the live CPU
+renderer and Classic viewport never invoke it.
+
+## Modern GPU BRDF lookup reuse (2026-12-23)
+
+The GGX BRDF integration table is constant for a GL context. Reusing its
+texture across material refreshes reduced focused warm upload median time
+from 18.048 to 10.098 ms over seven runs each. The GPU smoke test verifies
+unchanged HDR and material pixels after repeated uploads. This does not
+resolve source-art or live D1 full-frame HUD parity gaps.
