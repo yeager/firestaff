@@ -44,6 +44,11 @@ int dm1_modern_gl_present_full_rgba8(Dm1ModernGl *backend,uint8_t *rgba8,
 int dm1_modern_gl_temporal_resolve(Dm1ModernGl *backend,float historyWeight,
                                     int cameraCut);
 void dm1_modern_gl_temporal_reset(Dm1ModernGl *backend);
+/* Apply source primitive floor contacts to a separate linear HDR target before
+ * temporal resolve and post effects. Call once after render, before resolve. */
+int dm1_modern_gl_apply_contacts_hdr(Dm1ModernGl *backend,
+                                      const Dm1ModernScene *scene,
+                                      const Dm1ModernCamera *camera);
 /* Optional source-primitive floor contact presentation. For parity this
  * excludes bloom, motion blur, and temporal resolve. Call after GL render. */
 int dm1_modern_gl_present_scene_rgba8(Dm1ModernGl *backend,

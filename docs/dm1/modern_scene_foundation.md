@@ -34,17 +34,19 @@ depth/normal-based contact occlusion approximation. A caller-owned scratch
 buffer keeps it allocation-free. These are bounded screen-space effects, not
 physically accurate contact shadows or full temporal reconstruction.
 
-The live GL host reads its HDR/depth/normal/velocity buffers back and uses
-the CPU postprocess. An optional GL presentation prototype can instead tone
+By default, the live GL host reads its HDR/depth/normal/velocity buffers back
+and uses the CPU postprocess. An optional GL presentation path can instead tone
 map and apply a local bright-pass bloom and three-sample velocity blur before
 LDR readback. The optional GPU presentation can also apply the CPU-reference
 four-neighbor depth/normal contact occlusion. A separate opt-in GPU temporal
 resolve reprojects HDR history using velocity, depth, normals, and a
 neighborhood clamp. A separate bounded GL presentation API can apply the
-source primitive floor shadow when temporal resolve is off. The live host can
-opt into GPU presentation for supported non-temporal, no-contact scenes with
+source primitive floor shadow in linear HDR before temporal resolve and the
+other post effects. The live host can opt into GPU presentation for validated
+non-temporal, no-contact scenes with
 `FIRESTAFF_DM1_MODERN_GPU_PRESENT=1`; unsupported combinations retain CPU
-postprocessing. The effects are not yet combined into one validated GPU path.
+postprocessing. The combined GPU path still needs live original-media object
+visibility and full-frame parity checks.
 Both paths use bounded
 approximations rather than multiscale bloom, full scene-space ambient
 occlusion, or physically accurate motion integration.

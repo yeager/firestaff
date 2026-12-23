@@ -23,8 +23,8 @@ int dm1_modern_gl_adapter_render(Dm1ModernGlAdapter *adapter,
                                  uint64_t materialRevision,
                                  Dm1ModernFrame *frame);
 /* Optional viewport-only LDR presentation after adapter_render. Exposure comes
- * from the caller's existing HDR adaptation. Returns 0 for unsupported
- * contact+TAA ordering so the CPU composition path can be used. */
+ * from the caller's existing HDR adaptation. Source primitive contacts are
+ * applied to linear HDR before temporal resolve and post effects. */
 int dm1_modern_gl_adapter_present(Dm1ModernGlAdapter *adapter,
                                   const Dm1ModernScene *scene,
                                   const Dm1ModernCamera *camera,

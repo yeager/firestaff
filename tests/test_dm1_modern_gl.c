@@ -4,6 +4,7 @@
 #include <assert.h>
 #include <math.h>
 #include <stdlib.h>
+#include <stdio.h>
 #include <string.h>
 
 int main(void){
@@ -46,7 +47,7 @@ int main(void){
  frame.normalXyz=calloc(N*3,sizeof(float));frame.velocityXy=calloc(N*2,sizeof(float));
  frame.materialId=calloc(N,sizeof(unsigned short));
  assert(frame.hdrRgb&&frame.depth&&frame.normalXyz&&frame.velocityXy&&frame.materialId);
- assert(dm1_modern_gl_create(&backend,W,H));
+ if(!dm1_modern_gl_create(&backend,W,H))return 77;
  assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
  {
   Dm1ModernFrame reference={0};
@@ -281,6 +282,31 @@ int main(void){
     }
    }
    assert(mismatches<N/100&&shared>N/2&&depthError/shared<0.03f);
+  }
+  /* PC34 map0 party (1,3,N): inactive teleporter under the party, door at
+   * (1,2), and adjacent solid side walls. Near wall depth must win over the
+   * door slab where the ray crosses the side cell before the door center. */
+  dm1_modern_scene_init(&scene);
+  for(int z=1;z<=4;z++)for(int x=0;x<=3;x++){
+   int open=x==1&&z>=3;
+   if(!dm1_modern_scene_set_cell(&scene,x,z,!open,
+                                 x==1&&z==2?3:0))return 52;
+   scene.sourceClass[z][x]=(uint8_t)(x==1&&z==2?4:open?1:0);
+  }
+  if(!dm1_modern_scene_render(&scene,&camera,&reference))return 53;
+  if(!dm1_modern_gl_render(&backend,&scene,&camera,&frame))return 55;
+  {
+   int mismatches=0,shared=0;double depthError=0.0;
+   for(i=0;i<N;i++){
+    mismatches+=reference.materialId[i]!=frame.materialId[i];
+    if(reference.materialId[i]==frame.materialId[i]&&reference.depth[i]<30.0f&&
+       frame.depth[i]<30.0f){
+     depthError+=fabsf(reference.depth[i]-frame.depth[i]);shared++;
+    }
+   }
+   printf("PC34 near door depth shared %d, mean %.4f, material mismatches %d/%d\n",
+          shared,shared?depthError/shared:0.0,mismatches,N);
+   if(shared<N/2||depthError/shared>0.04||mismatches>N/20)return 54;
   }
   dm1_modern_scene_init(&scene);
   assert(dm1_modern_scene_set_cell(&scene,8,5,1,2));
