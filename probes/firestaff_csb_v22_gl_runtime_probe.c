@@ -12,6 +12,7 @@
 #include "csb_v22_gl_renderer.h"
 #include "csb_v22_gl_viewport.h"
 #include "csb_v22_gl_session.h"
+#include "csb_v22_viewport_composite.h"
 #include "csb_v22_live_material_f31.h"
 #include "csb_v22_live_scene_pc34.h"
 #include "csb_v22_source_environment.h"
@@ -561,6 +562,7 @@ int main(int argc, char **argv)
     runtime->party_dir = 3;
     runtime->variant_id = strstr(argv[3], "CHTWJ.EXP")
         ? CSB_V1_VARIANT_FMTOWNS_JA : CSB_V1_VARIANT_FMTOWNS_EN;
+    profile->variant_id = runtime->variant_id;
     runtime->party_state.PartyMapX = 2;
     runtime->party_state.PartyMapY = 10;
     runtime->party_state.PartyDirection = 3;
@@ -576,6 +578,46 @@ int main(int argc, char **argv)
         !csb_v22_gl_renderer_draw(
             &renderer, &packet, view_projection, first, pixels,
             WIDTH * 4)) goto cleanup;
+    {
+        enum { VIEW_W = 448, VIEW_H = 272, FRAME_W = 640, FRAME_H = 400 };
+        const size_t view_bytes = (size_t)VIEW_W * VIEW_H * 4u;
+        const size_t frame_bytes = (size_t)FRAME_W * FRAME_H * 4u;
+        uint8_t *view = (uint8_t *)malloc(view_bytes);
+        uint8_t *frame = (uint8_t *)malloc(frame_bytes);
+        int origin_y = runtime->variant_id == CSB_V1_VARIANT_FMTOWNS_JA
+            ? 62 : 66;
+        int x, y, composed = 0;
+        if (view && frame &&
+            csb_v22_gl_session_open(&session, VIEW_W, VIEW_H, profile,
+                                    initial_palette) &&
+            csb_v22_gl_session_draw(
+                &session, profile, runtime, initial_palette,
+                view_projection, view, view_bytes, VIEW_W * 4,
+                &viewport_quads)) {
+            memset(frame, 0x5a, frame_bytes);
+            composed = csb_v22_viewport_composite_rgba(
+                profile, view, view_bytes, VIEW_W, VIEW_H, VIEW_W * 4,
+                frame, frame_bytes, FRAME_W, FRAME_H, FRAME_W * 4);
+            for (y = 0; composed && y < FRAME_H; ++y)
+                for (x = 0; x < FRAME_W; ++x) {
+                    const uint8_t *pixel = frame +
+                        ((size_t)y * FRAME_W + x) * 4u;
+                    if (x < VIEW_W && y >= origin_y &&
+                        y < origin_y + VIEW_H) {
+                        const uint8_t *source = view +
+                            ((size_t)(y - origin_y) * VIEW_W + x) * 4u;
+                        if (memcmp(pixel, source, 4u) != 0) composed = 0;
+                    } else if (pixel[0] != 0x5a || pixel[1] != 0x5a ||
+                               pixel[2] != 0x5a || pixel[3] != 0x5a)
+                        composed = 0;
+                }
+        }
+        csb_v22_gl_session_close(&session);
+        free(view);
+        free(frame);
+        if (!composed || SDL_GL_GetCurrentContext() != context)
+            goto cleanup;
+    }
     for (i = 0; i < (size_t)active_resolved.count; ++i) {
         const CSB_V22_SceneThing *group = &active_resolved.items[i];
         int member;

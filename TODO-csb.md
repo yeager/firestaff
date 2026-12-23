@@ -3671,3 +3671,8 @@ ticks. Resolve F0115 occlusion and
 other Things before enabling V2.2 gameplay. The isolated viewport now draws
 the three admitted mummies in the diagnostic pose, but broader source draw
 ordering and actor visibility through doors and walls remain unverified.
+The owned GL session and source-coordinate RGBA viewport compositor are
+verified with both original F31 media editions, but V2.2 remains outside
+the M11 gameplay loop. Connect its frame to the Modern mode texture and
+retain the original UI/input layout, then verify mode switching, pacing,
+resource lifetime and same-state emulator comparison in live gameplay.

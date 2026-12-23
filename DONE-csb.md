@@ -8194,3 +8194,22 @@ current. The probes also check context restoration after open/draw/close
 and buffer preservation on an invalid palette. This establishes a bounded
 RGBA handoff suitable for a later SDL texture upload; it does not yet
 verify composition, input, mode switching, or frame pacing in M11.
+
+## V2.2 F31 viewport composition
+
+A CSB-only RGBA compositor now places an offscreen V2.2 image in the
+original 320x200 game's 224x136 dungeon viewport. It uses the retained
+F31E/F31J layout owner for the source origin: (0,33) in English and
+(0,31) in Japanese, matching ReDMCSB `COORD.C` `F0635`/`C696`/`C007`.
+It copies only that rectangle into an already scaled frame, preserving
+the surrounding source chrome and input areas. It validates dimensions,
+strides, buffer bounds and variant before writing.
+
+The focused local test checks the exact rectangle and unchanged exterior
+at 2x and 4x in both languages, plus unchanged output on invalid input.
+The English and Japanese original-media GPU probes render an F31 map-1
+view at 448x272 from each edition's original DUNGEON.DAT, GRAPHICS.DAT
+and executable, then verify every pixel of its placement in a 640x400
+frame and preservation of every exterior pixel. These checks do not yet
+establish live M11 presentation, input mapping, or emulator same-state
+visual parity.
