@@ -8130,3 +8130,14 @@ M11 fallback was verified.
 The same guard also handles a closed fake wall as a wall under `F0172` while
 allowing its open form. English and Japanese original-data tests exercise
 both source square encodings with the original mummy Thing.
+
+## V2.2 remote fake-wall Thing suppression
+
+The source Thing collector now applies `DUNGEON.C` `F0172`'s fake-wall
+`FIRST_THING = ENDOFLIST` rule when both party coordinates differ from a
+closed fake wall's coordinates. The original map-1 mummy Thing in English
+and Japanese `DUNGEON.DAT` is hidden by a synthetic closed fake-wall byte
+in the diagonal pose, retained when one party axis aligns, and retained
+when the fake wall is open. The ordinary original map pose and offscreen
+GPU views remain unchanged. Actual fake-wall alcove art and M11 presentation
+are still unverified.

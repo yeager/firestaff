@@ -68,6 +68,35 @@ static int check_edition(const char *path)
             goto cleanup;
         snapshot.cells[view_square].square_type = original_type;
     }
+    {
+        CSB_V22_SceneThings fake_wall_things;
+        int view_square = things.items[0].view_square;
+        int original_type = snapshot.cells[view_square].square_type;
+        int original_raw = snapshot.cells[view_square].raw_square;
+        int original_party_x = snapshot.party_x;
+        snapshot.cells[view_square].square_type = 6;
+        snapshot.cells[view_square].raw_square = 0xc0;
+        /* The original group lies diagonally from the party in this
+         * map-1 pose. F0172 hides its Thing list behind a fake wall. */
+        if (!csb_v22_scene_things_collect_pc34(
+                &dungeon, &snapshot, &fake_wall_things) ||
+            fake_wall_things.count != 0)
+            goto cleanup;
+        snapshot.party_x = things.items[0].map_x;
+        if (!csb_v22_scene_things_collect_pc34(
+                &dungeon, &snapshot, &fake_wall_things) ||
+            fake_wall_things.count != 1 ||
+            fake_wall_things.items[0].handle != 0x1003u)
+            goto cleanup;
+        snapshot.cells[view_square].raw_square = 0xc4;
+        snapshot.party_x = original_party_x;
+        if (!csb_v22_scene_things_collect_pc34(
+                &dungeon, &snapshot, &fake_wall_things) ||
+            fake_wall_things.count != 1)
+            goto cleanup;
+        snapshot.cells[view_square].square_type = original_type;
+        snapshot.cells[view_square].raw_square = original_raw;
+    }
     runtime = (CSB_V1_RuntimeProfile *)calloc(1, sizeof(*runtime));
     if (!runtime) goto cleanup;
     runtime->current_level = 1;

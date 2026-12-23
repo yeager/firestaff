@@ -48,10 +48,16 @@ int csb_v22_scene_things_collect_pc34(
      * F0162 starts after non-drawable door/teleporter/text/sensor records. */
     for (square = 0; square < CSB_V22_SCENE_SNAPSHOT_CELLS; ++square) {
         const CSB_V22_SnapshotCell *cell = &snapshot->cells[square];
-        uint16_t thing =
-            csb_v1_dungeon_f0162_get_square_first_object_pc34(
-                dungeon, snapshot->level, cell->map_x, cell->map_y);
+        uint16_t thing;
         int visited = 0;
+        /* ReDMCSB DUNGEON.C F0172:2623-2624 sets FIRST_THING to
+         * ENDOFLIST for a closed fake wall off both party axes. Its
+         * wall ornament branch must still run for aligned squares. */
+        if (cell->square_type == 6 && !(cell->raw_square & 4) &&
+            snapshot->party_x != cell->map_x &&
+            snapshot->party_y != cell->map_y) continue;
+        thing = csb_v1_dungeon_f0162_get_square_first_object_pc34(
+            dungeon, snapshot->level, cell->map_x, cell->map_y);
         /* ReDMCSB DUNGEON.C F0162:1748-1760 obtains an empty list when
          * F0161 has no square outside the map. A near-edge viewport still
          * samples those coordinates; they contain no drawable Things. */

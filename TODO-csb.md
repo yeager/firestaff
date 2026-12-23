@@ -3646,6 +3646,8 @@ Wall squares, including closed fake walls, with Things now reject the whole
 offscreen frame. Decode the
 source front ornament and `F0107` alcove decision before drawing or excluding
 those Things, then test authentic alcove scenes in English and Japanese media.
+Remote closed fake-wall Things are now suppressed using `F0172`'s source
+rule; aligned closed fake walls still need that alcove decision.
 Map-1 F0195 activation provides five mummy candidates from two groups, but
 the verified D1L F0115 cell order culls two in the current pose. D0's
 back-cell selection is also checked with original packed mummy cells.
