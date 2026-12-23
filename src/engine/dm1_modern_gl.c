@@ -102,8 +102,7 @@ typedef struct GlState {
  int panelPreviewReady;
  uint64_t panelPreviewHash;
  int panelPreviewWidth,panelPreviewHeight;
- uint64_t spriteUploadHash[DM1_MODERN_PRIMITIVE_CAPACITY];
- uint8_t spriteUploadValid[DM1_MODERN_PRIMITIVE_CAPACITY];
+ uint8_t *spriteUploadPixels[DM1_MODERN_PRIMITIVE_CAPACITY];
  int environmentLevels;
  int width,height;
  SDL_GLContext ownerContext;
@@ -551,6 +550,8 @@ void dm1_modern_gl_destroy(Dm1ModernGl *backend){
  GlState *state;
  if(!backend||!backend->state)return;
  state=(GlState *)backend->state;
+ for(int i=0;i<DM1_MODERN_PRIMITIVE_CAPACITY;i++)
+  free(state->spriteUploadPixels[i]);
  /* Context loss makes GL names invalid; release CPU ownership without issuing
   * GL calls in an unrelated context. The adapter normally binds the owner. */
  if(SDL_GL_GetCurrentContext()!=state->ownerContext){
@@ -1057,14 +1058,15 @@ static void upload_sprites(GlState *state,const Dm1ModernScene *scene){
     for(c=0;c<4;c++)surface[(y*128+x)*4+c]=source[c];
    }
   }
-  uint64_t hash=UINT64_C(1469598103934665603);
-  for(size_t byte=0;byte<sizeof(surface);byte++)
-   hash=(hash^surface[byte])*UINT64_C(1099511628211);
-  if(state->spriteUploadValid[i]&&state->spriteUploadHash[i]==hash)continue;
+  uint8_t *cached=state->spriteUploadPixels[i];
+  if(cached&&!memcmp(cached,surface,sizeof(surface)))continue;
   g->TexSubImage3D(GL_TEXTURE_2D_ARRAY,0,0,0,i,128,128,1,
                    GL_RGBA,GL_UNSIGNED_BYTE,surface);
-  state->spriteUploadHash[i]=hash;
-  state->spriteUploadValid[i]=1;
+  if(!cached)cached=(uint8_t *)malloc(sizeof(surface));
+  if(cached){
+   memcpy(cached,surface,sizeof(surface));
+   state->spriteUploadPixels[i]=cached;
+  }
  }
 }
 
