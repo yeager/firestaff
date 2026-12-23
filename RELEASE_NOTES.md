@@ -363,6 +363,37 @@
 
 - Correct DM1 PC message wrapping at the available pixel width and center scrolls with double trailing newlines.
 
+# Firestaff v3.0.602
+
+## User-facing changes
+
+- `Modern Graphics camera light`: add an opt-in camera-relative light that improves Mummy visibility, with floor color calibration still open.
+- `Modern Graphics`: extend source-backed material handling for walls, floors, ceilings, doors, objects, creatures and projectiles in bounded previews. Add filtered HDRI lighting, point-light specular highlights and material-aware temporal effects. Several bindings remain opt-in or limited to authenticated capture poses; full visual parity is open.
+- `Modern Graphics floor items`: render authenticated Arrow and two-weapon floor piles in their source-backed positions, and add an independently authenticated Arrow flight frame.
+- `Modern Graphics motion`: prevent sprite motion blur and CPU/GPU temporal history from crossing object material and depth boundaries. Suppress floor contacts inside solid cells.
+
+- `DOS hero damage`: apply queued lethal wounds to the defeated hero and keep defeat presentation and Escape handling in the correct context.
+- `V2 viewport`: reuse validated wall snapshots across frames, while leaving unresolved source wall images visible through the existing presentation path.
+
+- `FM Towns V2 viewport`: use source-backed F31 fireball, lightning, smoke and explosion materials in the isolated viewport, using active projectile and explosion direction and ownership.
+
+## Developer changes
+
+- `Modern Graphics rendering`: bind same-frame source static ownership, source door panels and surface-class materials; add authenticated T447/T448 projectile and wall-projection probes, pixel-cache reuse, filtered HDRI sampling caches and GPU BRDF lookup reuse.
+- `Modern Graphics T447 lighting`: add an opt-in party light that improves Mummy visibility while increasing brightness on nearby walls.
+- `Modern Graphics viewport light`: reject nonpositive light radii and keep extreme center and radius arithmetic in range.
+- `PC34 original-media tests`: add first-Mummy and projectile-impact evidence, including public Arrow pickup and independently authenticated flight frames. Eye/CALM and Staff of Claws route investigations remain incomplete.
+- `Localization`: update DM1 catalogs for added Modern item, projectile and startup labels.
+
+- `V2 wall batches`: cache validated wall snapshots after renderer recreation and retain the source view for unresolved walls; add live-scene and original-media checks for the DOS wound lifecycle.
+
+- `F31 V2 materials`: add projectile and explosion records, source image patterns and smoke palette remaps; add focused original-media material probes.
+
+- `Startup and menu`: restore startup progress and DM2 Escape handling in their intended contexts; refresh startup-menu catalogs.
+- `Display presentation`: add aspect-ratio presentation-rectangle coverage.
+
+- `Release scope`: document that original game media is not included and that DM1 unassisted normal-resource completion and full Modern visual parity remain unverified.
+
 # Firestaff v3.0.601
 
 This release covers changes since v3.0.600. Original media, saves and firmware remain user supplied and are excluded from release assets.
