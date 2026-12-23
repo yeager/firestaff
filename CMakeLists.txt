@@ -80549,6 +80549,9 @@ include(cmake/DM1ModernGl.cmake)
 
 # Optional synthetic Modern HDRI preview admission; independent of V2.2 media.
 add_library(firestaff_dm1_modern_hdri STATIC src/engine/dm1_modern_hdri.c)
+add_executable(test_dm1_modern_source_visibility tests/test_dm1_modern_source_visibility.c)
+target_include_directories(test_dm1_modern_source_visibility PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+add_test(NAME dm1_modern_source_visibility COMMAND test_dm1_modern_source_visibility)
 target_include_directories(firestaff_dm1_modern_hdri PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_link_libraries(firestaff_m11 PUBLIC firestaff_dm1_modern_hdri)
 

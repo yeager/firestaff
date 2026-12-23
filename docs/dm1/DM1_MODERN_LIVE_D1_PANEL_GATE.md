@@ -127,3 +127,27 @@ unprojection into world surface coordinates, or a separately authored
 tileable wall material with explicit provenance. Neither is established by
 this receipt. No new mesh UV or wall-depth change was admitted, and the
 classic path and live GPU door gate remain unchanged.
+
+## Source-visible cells behind the partial panel
+
+F0128's draw order includes D4 object squares, D3 side and center squares,
+D2 side and center squares, D1, then D0. It also visits D3L2/D3R2 and
+D2L2/D2R2. The Modern prefilter currently scans a wider forward/side cone
+through distance five, so it can reject source-invisible cells, but simply
+cutting it at D3 would also omit source D4 objects. A conservative
+visible-only replacement needs the exact F0128 square list and Thing-pass
+rules; no scan bound was changed here.
+
+The authenticated `(6,9,W)` classic source trace draws D3C wall ornament
+graphic 332 at cell `(3,9)` into the native `(92,72,40,22)` rectangle. The
+same-tick source EPX frame retains **281 dark-orange ornament pixels** in
+its upper half outside the exact D1 panel mask. The private-image check is
+reproducible with `scripts/probes/dm1_modern_d1_visible_ornament.py`. Thus
+the partially open D1 panel cannot occlude every farther source cell. The
+Modern axis occlusion predicate previously treated travel states 1–3 as
+full blockers. It now treats only state 4 as an opaque door; unsupported
+art behind a partial door can trigger classic fallback. The focused raw
+state test covers original `0x94` closed, `0x93`/`0x92`/`0x91` partial,
+and `0x90` open. This only tightens fallback and does not change source
+gameplay. The live GPU D1 gate remains closed because the GPU scene does
+not render the D3C ornament or establish full F0118/F0115 ordering.

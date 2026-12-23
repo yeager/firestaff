@@ -43,6 +43,7 @@
 #include "dm1_modern_hdri.h"
 #include "dm1_modern_scene_bridge.h"
 #include "dm1_modern_door_bitmap.h"
+#include "dm1_modern_source_visibility.h"
 #include <math.h>
 #include "dm1_v2_startup_title_filter_handoff_pc34.h"
 #include "csb_v2_filter_config_pc34.h"
@@ -2105,15 +2106,11 @@ static int m11_dm1_modern_source_cell_occluded(
         int x = (int)floorf(fromX + 0.5f + dx * (float)i / steps);
         int z = (int)floorf(fromZ + 0.5f + dz * (float)i / steps);
         unsigned char square;
-        unsigned element;
         if ((x == fromX && z == fromZ) || (x == targetX && z == targetZ))
             continue;
         if (x < 0 || z < 0 || x >= map->width || z >= map->height) return 1;
         square = tiles->squareData[x * map->height + z];
-        element = (square & DUNGEON_SQUARE_MASK_TYPE) >> 5;
-        if (element == DUNGEON_ELEMENT_WALL ||
-            (element == DUNGEON_ELEMENT_DOOR && (square & 7) != 0 &&
-             (square & 7) != 5)) return 1;
+        if (dm1_modern_source_square_blocks_view(square)) return 1;
     }
     return 0;
 }
