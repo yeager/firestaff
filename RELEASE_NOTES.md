@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Skip Modern DM1 point-light GGX work when the light has zero intensity.
+  Focused dark-metal CPU/GPU checks retain the visible point-light response.
+
 - Modern DM1 optional point lights now contribute GGX specular highlights
   across physically based materials, including metallic objects, with CPU and
   GPU shading in close agreement.

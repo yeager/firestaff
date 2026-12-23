@@ -10843,3 +10843,11 @@ Modern PBR materials. A metallic wall fixture with the directional light off
 gains 0.0244 HDR in CPU shading and 0.0243 HDR in GPU shading at the tested
 pixel. GPU smoke and shadow-softness tests pass. Source art and Classic
 presentation are unchanged; this does not establish full scene parity.
+
+## Modern disabled point-light shading (2026-12-23)
+
+CPU and GPU PBR shading now skip optional point-light GGX calculations when
+the light intensity is zero. A focused dark-metal material check confirms
+that enabling the point light still raises CPU and GPU HDR at the test pixel;
+GPU smoke and point-shadow softness checks pass. This does not change source
+art, Classic presentation, or game logic.

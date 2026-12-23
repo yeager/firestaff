@@ -266,6 +266,23 @@ int main(void){
   assert(fabsf((cpuAfter-cpuBefore)-(gpuAfter-gpuBefore))<0.03f);
   printf("Modern metallic point specular CPU %.4f GPU %.4f HDR gain\n",
          cpuAfter-cpuBefore,gpuAfter-gpuBefore);
+  {
+   static const uint8_t dark[4]={40,40,40,255};
+   scene.materials[0].albedo=(Dm1ModernTexture){dark,1,1,4};
+   assert(dm1_modern_gl_upload_materials(&backend,&scene));
+   scene.pointLightIntensity=20.0f;
+   assert(dm1_modern_scene_render(&scene,&camera,&reference));
+   assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
+   cpuAfter=reference.hdrRgb[pixel*3];gpuAfter=frame.hdrRgb[pixel*3];
+   scene.pointLightIntensity=0.0f;
+   assert(dm1_modern_scene_render(&scene,&camera,&reference));
+   assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
+   cpuBefore=reference.hdrRgb[pixel*3];gpuBefore=frame.hdrRgb[pixel*3];
+   assert(cpuAfter>cpuBefore+0.001f&&gpuAfter>gpuBefore+0.001f);
+   assert(fabsf((cpuAfter-cpuBefore)-(gpuAfter-gpuBefore))<0.03f);
+   scene.materials[0].albedo=(Dm1ModernTexture){albedo,1,1,4};
+   assert(dm1_modern_gl_upload_materials(&backend,&scene));
+  }
   scene.materials[0].metallic=0.0f;
   scene.lightIntensity=3.0f;
   scene.pointLightIntensity=20.0f;

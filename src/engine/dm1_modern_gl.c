@@ -323,7 +323,7 @@ static const char fragment_shader[]=
  " vec2 brdf=texture(brdfMap,vec2(nv,rough)).rg;\n"
  " linear+=envDiffuse*base*(1.0-metal)*0.55+envSpec*(f0*brdf.x+brdf.y);\n"
  " vec3 pointVector=pointPosition-vWorldPosition; float pointDistance=length(pointVector);\n"
- " if(pointRadius>0.0&&pointDistance>0.0001&&pointDistance<pointRadius){\n"
+ " if(pointIntensity>0.0&&pointRadius>0.0&&pointDistance>0.0001&&pointDistance<pointRadius){\n"
  " float falloff=1.0-pointDistance/pointRadius;\n"
  " vec2 radial=vWorldPosition.xz-pointPosition.xz;\n"
  " float angle=atan(radial.y,radial.x)/6.2831853+0.5;\n"

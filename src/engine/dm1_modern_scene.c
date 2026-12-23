@@ -552,7 +552,8 @@ static void shade(const Dm1ModernScene *s,unsigned id,const float geometryN[3],
  unit(light);for(c=0;c<3;c++)halfway[c]=light[c]+view[c];unit(halfway);
  for(c=0;c<3;c++)point[c]=s->pointLightPosition[c]-position[c];
  pointDistance=sqrtf(dot(point,point));
- if(s->pointLightRadius>0.0f&&pointDistance>0.0001f&&
+ if(s->pointLightIntensity>0.0f&&s->pointLightRadius>0.0f&&
+    pointDistance>0.0001f&&
     pointDistance<s->pointLightRadius){
   float falloff=1.0f-pointDistance/s->pointLightRadius;
   unit(point);
