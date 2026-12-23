@@ -16295,7 +16295,14 @@ static void dm2_runtime_process_players_damage(DM2_V1_RuntimeState *rt)
     for (int i = 0; i < rt->source_party.heros_in_party; ++i) {
         DM2_V1_Hero *hero = &rt->source_party.hero[i];
         int16_t wound = rt->source_pending_hero_damage[i];
-        if (wound <= 0 || hero->curHP <= 0) continue;
+        if (wound <= 0) continue;
+        /* SKWINDOS/dm2bya.cpp:3037-3041 consumes v1e0bb0 before
+         * checking w36. A later wound on an already defeated hero must
+         * not survive into a possible revival. */
+        if (hero->curHP <= 0) {
+            rt->source_pending_hero_damage[i] = 0;
+            continue;
+        }
         /* SKW_PLAYER_DEFEATED also drops inventory, creates the death
          * record and updates party selection (dm2byh.cpp:727-805).
          * Preserve lethal pending damage until that owner is admitted. */

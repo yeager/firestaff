@@ -26,6 +26,10 @@
   without changing geometric depth or object IDs. Broader poses and
   source-color static art remain open.
 
+- Consume queued DM2 damage for an already defeated hero in the DOS source
+  order, so it cannot carry into a later revival. Full lethal defeat remains
+  open.
+
 - Reuse authenticated DM2 V2 preview wall snapshots across unchanged frames;
   a DOS New Game regression checks palette and color-key invalidation, and a
   matched local X11 frame remains pixel-identical. The preview stays opt-in.
