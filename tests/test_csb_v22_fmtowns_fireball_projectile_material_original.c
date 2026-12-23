@@ -11,6 +11,7 @@ static int check_edition(const char *path)
     uint8_t palette[256][3] = {{0}};
     uint8_t indexed[CSB_V22_F31_MUMMY_MAX_RGBA_BYTES / 4];
     uint8_t rgba[CSB_V22_F31_MUMMY_MAX_RGBA_BYTES];
+    uint8_t fireball_rgba[CSB_V22_F31_MUMMY_MAX_RGBA_BYTES];
     CSB_V1_FmtownsItemDecodeReceipt receipt;
     FILE *file;
     uint8_t *graphics = NULL;
@@ -51,6 +52,13 @@ static int check_edition(const char *path)
             if (rgba[pixel * 4u + 3u] !=
                 (indexed[pixel] == 10u ? 0u : 255u))
                 goto cleanup;
+        if (item == 0 &&
+            (!csb_v22_fmtowns_fireball_projectile_build(
+                graphics, (size_t)length, palette,
+                fireball_rgba, sizeof(fireball_rgba), &width, &height) ||
+             width != 90 || height != 12 ||
+             memcmp(fireball_rgba, rgba, receipt.pixel_count * 4u) != 0))
+            goto cleanup;
     }
     if (!csb_v22_fmtowns_pseudo_projectile_build(
             graphics, (size_t)length, palette, 0xff84u,

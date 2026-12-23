@@ -573,9 +573,9 @@ int csb_v22_fmtowns_fireball_projectile_build(
      * aspect relative graphic 28 and GraphicInfo 0x0103 (no rotated
      * image); DEFS.H:2317 sets M613 to 316. F0115:5691-5694 selects
      * the native image and F0115:5879-5883 masks palette index 10. */
-    return build_source_aspect(graphics, graphics_size, palette_rgb6,
-                               344u, 10u, output_rgba, output_size,
-                               out_width, out_height);
+    return csb_v22_fmtowns_pseudo_projectile_build(
+        graphics, graphics_size, palette_rgb6, 0xff80u,
+        output_rgba, output_size, out_width, out_height);
 }
 
 int csb_v22_fmtowns_pseudo_projectile_build(
