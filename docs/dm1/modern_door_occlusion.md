@@ -78,3 +78,114 @@ CPU and 3.127 ms GPU including readback on local software GL. The test
 asserts the x=407 wall-depth match. The host still gates visible closed
 doors to CPU; admitting GPU doors requires broader door variants and source
 object state coverage.
+
+## Authenticated PC34 door variants
+
+A read-only census of the original PC34 `DUNGEON.DAT` through the loaded
+Firestaff world found 170 door squares on 14 maps: 160 in closed state 4
+(82 with orientation bit 3 clear, 78 set) and 10 in open state 0 (4 clear,
+6 set). The common authored adjacency is a passage flanked by side walls:
+74 closed orientation-0 squares have north/south walls and east/west
+corridors; 59 closed orientation-1 squares have east/west walls and
+north/south corridors. Other cells include pits, stairs, doors, or map
+boundaries next to the door. Map 0 contains closed raw `0x9c` at `(1,2)`
+and `(1,14)`, and raw `0x94` at `(5,9)`.
+
+Map 0's decoded door things demonstrate that square orientation alone is
+insufficient: `(1,2)` has art set 0, ornament 1, vertical 0, button 0;
+`(1,14)` has art set 1, ornament 0, vertical 1, button 1; `(5,9)` has
+art set 0, ornament 0, vertical 1, button 0. `Dm1ModernSourceDoor` now
+records the raw square and these decoded fields for each map door. The
+record is read-only; CPU/GPU renderers still use their generic prototype
+and the host continues rejecting visible button doors and routing all
+closed doors to CPU.
+
+Four 448×272 exact-grid fixtures approach a flanked closed door from both
+sides of each source orientation. Before the door-cell floor correction,
+shared-material depth MAE was 0.0047 tile but material-ID mismatches were
+6,581–6,603 of 121,856 pixels (about 5.4%). In the first pose all 6,591
+mismatches were CPU floor versus GPU clear background (material ID zero,
+depth about 64 tiles); none were door versus wall. The source orientation bit,
+vertical door mode, art set, ornament, and button also need validated
+view-dependent appearance before any broader door admission.
+
+The new source metadata bridge does not change rendering. An original-media
+map0 Modern CPU screenshot after the bridge has the same RGB SHA-256 as
+before it: `a839ae538b290a419c56ba17c5aba36917c5baee8f486a84f4bd44ce3a4b7275`.
+
+## Recessed door floor and ceiling
+
+The GPU door-cell mesh had only the recessed slab and stone frame. At a
+two-cell approach the CPU ray can hit the floor or ceiling in the front
+half of the door cell, before reaching the slab. The GPU then returned
+clear depth and material zero. Adding door-cell floor and ceiling quads
+is consistent with the classic view's visible floor/ceiling leading to
+the door and does not change the source state or door art.
+
+After the correction, the four approach fixtures have 0–50 material-ID
+mismatches of 121,856 pixels and 0.0042 tile shared-depth MAE. The fixture
+asserts that a bottom-center pixel in the front half of the door cell has
+the floor material and finite depth on both renderers. The live original
+PC34 map0 `(1,3,N)` GPU screenshot is byte-identical to the prior GPU
+capture; its closer pose does not expose the missing surface. The host
+closed-door GPU gate stays in place because orientation, vertical door
+mode, art set, ornament, and button presentation are not yet source-verified.
+
+## Source front and side aspect
+
+ReDMCSB `DUNGEON.C` F0172 (lines 2693–2707) compares the door square's
+orientation bit 3 with the party direction parity. Equal parity produces
+`DOOR_SIDE`; unequal parity produces `DOOR_FRONT`. Its `DUNVIEW.C`
+F0116–F0127 side path draws floor ornament and things like a corridor,
+while the front path draws the door frame and bitmap between two thing
+passes. Firestaff's source classifier in
+`src/dm1/dm1_v1_dungeon_square_structs_pc34_compat.c` implements that same
+rule. The previous optional Modern CPU/GPU renderers treated any solid
+sourceClass 4 square as a front slab, regardless of preserved raw bit 3.
+
+The renderers now use `Dm1ModernSourceDoor.rawSquare` when present. A side
+aspect traverses the door cell as corridor for the CPU ray and submits
+floor/ceiling without a slab on GPU. A front aspect retains the recessed
+slab. Four hidden 448×272 raw-square fixtures cover `0x94` and `0x9c`
+from front and side axes. Front center depth is 2.000 tile CPU and 1.994
+GPU; side center depth is 9.500 or 24.500 tile and agrees across renderers.
+The original PC34 map0 `(1,3,N)` front-door CPU screenshot remains byte
+identical after this rule, with RGB SHA-256
+`a839ae538b290a419c56ba17c5aba36917c5baee8f486a84f4bd44ce3a4b7275`.
+
+The next blocker is authored appearance. Source map0 door `(1,2)` already
+has ornament 1 and door thing vertical 0; `(1,14)` uses art set 1,
+vertical 1, and a button. The generic Modern slab consumes none of those
+fields. The source front path's bitmap and ornament composition has no
+validated Modern material binding or equivalent geometry yet. Keep the
+host's visible closed-door GPU fallback until that source appearance and
+both thing passes are checked in live original-media poses.
+
+## Source panel IDs and appearance boundary
+
+ReDMCSB `DUNGEON.C` F0174 copies `Map.DoorSet0/1`, and `DUNVIEW.C`
+F0095/F0111 selects a panel by the door thing's one-bit Type, map door set,
+and D1/D2/D3 depth. Firestaff's
+`dm1_v1_door_panel_graphic_for_current_map_depth_pc34` is the established
+source selector. The read-only Modern source door record now carries the
+resolved map set and three graphic IDs. It does not load or redraw the
+private panel image, and renderers still use the neutral slab.
+
+An original PC34 map0 runtime receipt resolved `(1,2)` as Type 0,
+DoorSet 0, D1/D2/D3 graphics 248/247/246, ornament 1, vertical 0,
+button 0. `(1,14)` is Type 1, DoorSet 1, graphics 251/250/249,
+ornament 0, vertical 1, button 1. `(5,9)` is Type 0, DoorSet 0,
+graphics 248/247/246, ornament 0, vertical 1, button 0. The setter
+rejects an invalid or incomplete graphic triple atomically, and a focused
+test covers the three combinations. The original-media default Modern
+CPU front-door image remains byte-identical because this is metadata only.
+
+The next required slice is a source-owned, palette-correct panel/ornament
+image binding with lifetime ownership, followed by source F0110 button
+placement and F0115 rear/front object ordering. Current `Dm1ModernTexture`
+cannot select a distinct door panel per source square, and the GL material
+array is material-wide. The classic renderer owns source index/palette
+composition and transparent blits; copying its final viewport pixels into
+Modern would not provide a geometric material contract. Keep the host GPU
+closed-door gate until those per-door image and visibility paths have
+original-media comparisons.

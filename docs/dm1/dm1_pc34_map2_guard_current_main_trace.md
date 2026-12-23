@@ -275,3 +275,47 @@ nearest live group distance fell to two at T30384. The per-tick safety gate
 stopped before the next pulse, so the party could not safely finance more
 recovery at this square. The conditional wait was discarded; profile exit 1
 at T30384. Local replay: `.codex-scratch/map3-prisoner-extra-pulse/run-l4zuok9b/run.log`.
+
+## Reproduced normal-resource prisoner recovery and east-wall obstruction
+
+On integration HEAD `68406f6ba4`, the original PC34 archive (SHA-256
+`6d9ce72e827e066d5dd4a9294f0258801bbb32e7cdbe09a20e6b47308fd46a33`)
+and the exact 20-key `dm1_pc34_normal_map8_nw_west.json` profile (SHA-256
+`96416752be2ec49db607053a763b912f354d174987e9cf28433c7f4b0a041599`)
+first diverged from the older T30348 receipt at T27393. The highest-affordable
+Vi selection spent IAIDO mana 9 to 1 and made potion power 123. Choosing the
+ordinary Lo rune at the observed map3 `(7,3)` square made power 43 and spent
+mana 9 to 6. The original source spell and inventory gates remained active.
+
+The next source-safe preparation square is `(2,3,E)` at T27418, four squares
+from the nearest live group. The third ordinary east step reaches `(3,3,E)`
+at T27420 with nearest distance three, so the existing finite Vi safety gate
+correctly rejects brewing there. The normal-resource controller now stops
+at `(2,3)`, uses the original flask and public rune/inventory inputs, and
+produces power 88 with mana 6 to 0 at T27419. The unchanged assisted branch
+keeps its existing checkpoint. The full unmodified 20-key profile then
+reproduces T30348 `(0,4,N)`, HP30/37/48, with group36 `(0,2)` and group37
+`(1,5)`; map4 remains unverified. Local baseline result:
+`.codex-scratch/map3-prisoner-east-replay/run-ut7ro05w/result.json`, exit 1,
+log SHA-256 `d4dd8a11b094461f125cce45c78bb445e11db7a9301199dc3650018ea6898fd7`.
+
+A bounded diagnostic attempted one public strafe-right at T30348, then four
+public idle ticks. `F0702_MOVEMENT_TryMove_Compat` rejected the edge from
+`(0,4,N)` with `MOVE_BLOCKED_WALL=1`; the original map3 `(1,4)` square byte
+is 10, whose `>>5` element is zero (`DUNGEON_ELEMENT_WALL`). The strafe
+returned an input receipt but did not change pose or game tick, spending
+IAIDO stamina 71 to 69. Through T30352, HP stayed 30/37/48, queue count and
+lock stayed zero, group36 remained `(0,2)`, and group37 moved `(1,5)` to
+`(1,6)`. This is a terrain obstruction, not a pending input. The public
+Greatstone HTTP map page labels a coordinate `(1,4)` as Floor, but its map
+number/coordinate basis has not been reconciled with the loaded original
+PC34 map. The original archive, live source square byte, and F0702 projection
+own this conclusion. Local diagnostic result:
+`.codex-scratch/map3-prisoner-east-replay/run-ckv2z1j4/result.json`, exit 1,
+log SHA-256 `0a42ebd0c313a2eaf70541bd87ce2eda61e25adb9ff37f965fc2acc50a674358`.
+
+ReDMCSB `CLIKMENU.C` F0366 owns the public relative movement attempt;
+`CHAMPION.C` F0331 owns native recovery and mana/food effects. The route
+uses the corresponding Firestaff `F0702` source topology projection and
+ordinary pointer, rune, mouth, movement, and idle inputs. No creature,
+resource, tile, timer, or RNG state was installed by the replay.

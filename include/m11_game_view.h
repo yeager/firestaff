@@ -2854,6 +2854,11 @@ int M11_GameView_GetLightLevel(const M11_GameViewState* state);
 int M11_GameView_GetNativeC71RedrawReceipt(const M11_GameViewState* state,
     DM1_PC34_C71RedrawReceipt* receipt);
 int M11_GameView_GetDungeonPaletteIndex(const M11_GameViewState* state);
+/* Copy the current map's authenticated F0173 door ornament ordinal table.
+ * Returns zero when source metadata is unavailable; never exposes cache
+ * pointers with a shorter lifetime than the game view. */
+int M11_GameView_CopyCurrentMapDoorOrnamentTable(M11_GameViewState* state,
+    int outLocalToGlobal[16]);
 
 /* ── Creature animation API ── */
 
@@ -3769,6 +3774,8 @@ void M11_GameView_ProbeGetD2R2WriteTrace(M11_D2R2WriteTrace* outTrace);
 typedef struct M11_Dm1FloorItemHostPresentationReceipt {
     int valid;
     int floorItemLane;
+    unsigned short sourceThing;
+    int sourceMapIndex, sourceMapX, sourceMapY, sourceCell;
     int graphicsId;
     int transparentColor;
     int usesF0791Blit;
@@ -3809,6 +3816,56 @@ int M11_GameView_ProbeDrawDm1Media009Object(
 
 void M11_GameView_GetDm1FloorItemHostPresentationReceipt(
     M11_Dm1FloorItemHostPresentationReceipt* outReceipt);
+
+/* Copy the decoded GRAPHICS.DAT source bitmap selected by the latest real
+ * F0115 floor-item draw. Caller owns pixels; no asset pointer escapes. The
+ * bitmap remains indexed and requires the source palette/scale/blit plan. */
+int M11_GameView_CopyDm1FloorItemSourceIndexed(
+    M11_GameViewState* state, unsigned char* pixels, unsigned int capacity,
+    unsigned int* outWidth, unsigned int* outHeight,
+    int* outTransparentColor);
+
+/* Copy the source-selected projected item rectangle: PC34 F0129/F0791 or
+ * MEDIA009 G0218/F0132. Pixels equal to the returned key were skipped.
+ * The matching presentation receipt owns its 320x200 destination coordinates.
+ * This does not claim that later viewport layers preserve these pixels. */
+int M11_GameView_CopyDm1FloorItemProjectedIndexed(
+    M11_GameViewState* state, unsigned char* pixels, unsigned int capacity,
+    unsigned int* outWidth, unsigned int* outHeight,
+    int* outTransparentColor);
+
+/* Copy the last source-owned F0115 floor-item rectangle with the active
+ * VIDEODRV viewport palette. Caller owns RGBA pixels; no Modern admission. */
+int M11_GameView_CopyDm1FloorItemProjectedRgba(
+    M11_GameViewState* state, unsigned char* rgba, unsigned int capacity,
+    unsigned int* outWidth, unsigned int* outHeight);
+
+/* Indexed same-value counts for the last MEDIA009 F0132 floor-item rectangle.
+ * The final count compares VIDEODRV's banked 0x10|source-index values.
+ * Matching values alone do not prove last-writer ownership. */
+typedef struct M11_Dm1Media009ItemTransportReceipt {
+    int valid;
+    int graphicsId;
+    unsigned short sourceThing;
+    int sourceMapIndex, sourceMapX, sourceMapY, sourceCell;
+    int destinationX, destinationY, width, height;
+    unsigned int opaqueCount;
+    unsigned int afterF0132SameCount;
+    unsigned int afterF0128SameCount;
+    unsigned int afterComposeSameCount;
+    int afterF0128Valid;
+    int afterComposeValid;
+} M11_Dm1Media009ItemTransportReceipt;
+void M11_GameView_GetDm1Media009ItemTransportReceipt(
+    const M11_GameViewState* state,
+    M11_Dm1Media009ItemTransportReceipt* outReceipt);
+
+/* Copy the last source-owned MEDIA009 floor-item rectangle as RGBA after
+ * VIDEODRV's 0x10 viewport bank and the active original RGB palette.
+ * Caller owns the pixels; this is presentation art, not a Modern permit. */
+int M11_GameView_CopyDm1Media009ItemProjectedRgba(
+    M11_GameViewState* state, unsigned char* rgba, unsigned int capacity,
+    unsigned int* outWidth, unsigned int* outHeight);
 
 /* F0115's F0121/F0124 alcove invocation is a separate wall lane.  It uses
  * the same original C10/F0791 object material but must never impersonate a

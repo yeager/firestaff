@@ -38,12 +38,14 @@
 #include "dm1_modern_pbr_assets.h"
 #include "dm1_modern_hdri.h"
 #include "dm1_modern_scene_bridge.h"
+#include "dm1_modern_door_bitmap.h"
 #include <math.h>
 #include "dm1_v2_startup_title_filter_handoff_pc34.h"
 #include "csb_v2_filter_config_pc34.h"
 #include "csb_v2_texture_upscale_pc34.h"
 #include "m11_qol_runtime.h"
 #include "dm1_v1_minimap_pc34_compat.h"
+#include "dm1_v1_center_door_render_pc34_compat.h"
 #include "dm1_v1_automap_pc34_compat.h"
 #include "dm1_v1_combat_log_pc34_compat.h"
 #include "dm1_v1_input_command_queue_pc34_compat.h"
@@ -2419,9 +2421,107 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
             (void)dm1_modern_scene_set_cell(&scene, x, z, solid,
                                              sourceClass == 4 ? 3 : 0);
             scene.sourceClass[z][x] = (uint8_t)sourceClass;
+            if (element == DUNGEON_ELEMENT_DOOR) {
+                Dm1ModernSourceDoor sourceDoor = {0};
+                sourceDoor.present = 1;
+                sourceDoor.rawSquare = square;
+                if (view->world.things) {
+                    unsigned short doorThing = F0511_DUNGEON_GetSquareFirstThing_Compat(
+                        dungeon, view->world.things, mapIndex, x, z);
+                    int guard;
+                    for (guard = 0; guard < 64 && doorThing != THING_NONE &&
+                         doorThing != THING_ENDOFLIST; ++guard) {
+                        if (THING_GET_TYPE(doorThing) == THING_TYPE_DOOR) {
+                            unsigned doorIndex = THING_GET_INDEX(doorThing);
+                            const struct DungeonDoor_Compat* door;
+                            if (!view->world.things->doors ||
+                                doorIndex >= (unsigned)view->world.things->doorCount)
+                                return 0;
+                            door = &view->world.things->doors[doorIndex];
+                            sourceDoor.thingPresent = 1;
+                            sourceDoor.artType = door->type;
+                            sourceDoor.ornamentOrdinal = door->ornamentOrdinal;
+                            sourceDoor.vertical = door->vertical;
+                            sourceDoor.button = door->button;
+                            sourceDoor.mapDoorSet = door->type ?
+                                map->doorSet1 : map->doorSet0;
+                            for (int depthIndex = 0; depthIndex < 3;
+                                 ++depthIndex) {
+                                int graphic =
+                                    dm1_v1_door_panel_graphic_for_current_map_depth_pc34(
+                                        dungeon, mapIndex, door->type,
+                                        depthIndex);
+                                if (graphic <= 0 || graphic > 32767)
+                                    return 0;
+                                sourceDoor.frontGraphic[depthIndex] =
+                                    (int16_t)graphic;
+                            }
+                            break;
+                        }
+                        doorThing = F0512_DUNGEON_GetThingNext_Compat(
+                            view->world.things, doorThing);
+                    }
+                    if (guard == 64) return 0;
+                }
+                if (!dm1_modern_scene_set_source_door(&scene, x, z,
+                                                      &sourceDoor)) return 0;
+            }
             continue;
         }
         (void)dm1_modern_scene_set_cell(&scene, x, z, solid, 0);
+    }
+    {
+        const char* receiptEnabled = getenv("FIRESTAFF_DM1_MODERN_DOOR_BITMAP_RECEIPT");
+        if (receiptEnabled && strcmp(receiptEnabled, "1") == 0) {
+            static int receiptMap = -1;
+            static uint8_t receiptSeen[DM1_MODERN_GRID_SIZE][DM1_MODERN_GRID_SIZE];
+            int localToGlobal[16];
+            int tableValid = M11_GameView_CopyCurrentMapDoorOrnamentTable(
+                (M11_GameViewState*)view, localToGlobal);
+            int paletteLevel = M11_GameView_GetDungeonPaletteIndex(view);
+            if (receiptMap != mapIndex) {
+                memset(receiptSeen, 0, sizeof(receiptSeen));
+                receiptMap = mapIndex;
+            }
+            for (z = 0; z < map->height; ++z) for (x = 0; x < map->width; ++x) {
+                const Dm1ModernSourceDoor* source = &scene.sourceDoor[z][x];
+                Dm1ModernDoorBitmap snapshot = {0};
+                uint64_t digest = UINT64_C(1469598103934665603);
+                int i;
+                if (!source->present || !source->thingPresent ||
+                    receiptSeen[z][x]) continue;
+                if (!dm1_modern_door_bitmap_capture(&snapshot,
+                        (M11_AssetLoader*)&view->assetLoader, source,
+                        tableValid ? localToGlobal : NULL, tableValid,
+                        (unsigned int)paletteLevel)) continue;
+                for (i = 0; i < 3; ++i) {
+                    size_t pixel;
+                    size_t count = (size_t)snapshot.panel[i].width *
+                        snapshot.panel[i].height;
+                    for (pixel = 0; pixel < count; ++pixel)
+                        digest = (digest ^ snapshot.panel[i].pixels[pixel]) *
+                            UINT64_C(1099511628211);
+                }
+                for (size_t pixel = 0; pixel <
+                     (size_t)snapshot.ornament.width * snapshot.ornament.height;
+                     ++pixel)
+                    digest = (digest ^ snapshot.ornament.pixels[pixel]) *
+                        UINT64_C(1099511628211);
+                fprintf(stderr,
+                    "DM1 modern door bitmap map=%d x=%d z=%d raw=%02x "
+                    "panel=%d,%d,%d ornamentOrdinal=%u ornamentGlobal=%d "
+                    "ornamentGraphic=%d palette=%d digest=%016llx\n",
+                    mapIndex, x, z, source->rawSquare,
+                    snapshot.panel[0].graphicIndex,
+                    snapshot.panel[1].graphicIndex,
+                    snapshot.panel[2].graphicIndex,
+                    snapshot.ornamentOrdinal, snapshot.ornamentGlobalIndex,
+                    snapshot.ornament.pixels ? snapshot.ornament.graphicIndex : -1,
+                    paletteLevel, (unsigned long long)digest);
+                receiptSeen[z][x] = 1;
+                dm1_modern_door_bitmap_clear(&snapshot);
+            }
+        }
     }
     for (z = 0; z < map->height; ++z) for (x = 0; x < map->width; ++x) {
         static const int stepX[4] = { 0, 1, 0, -1 };

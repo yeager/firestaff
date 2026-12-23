@@ -2070,6 +2070,39 @@ static int m11_count_source_action_menu_rows(
 static const M11_GameViewState* g_drawState = NULL;
 static M11_Dm1FloorItemHostPresentationReceipt
     s_m11_dm1_floor_item_host_presentation_receipt;
+/* F0132 writes a MEDIA009-derived material with geometry and palette
+ * distinct from PC34 F0129. Keep its last floor-item pixels for a bounded
+ * read-only copy; the source draw remains authoritative. */
+static struct {
+    const M11_GameViewState* owner;
+    int graphicsId;
+    unsigned int width, height;
+    unsigned char pixels[224u * 136u];
+    M11_Dm1Media009ItemTransportReceipt transport;
+} s_m11_dm1_media009_floor_item_projected;
+
+static unsigned int m11_dm1_media009_item_same_count(
+    const unsigned char* framebuffer, int fbW, int fbH, int banked)
+{
+    const M11_Dm1Media009ItemTransportReceipt* t =
+        &s_m11_dm1_media009_floor_item_projected.transport;
+    unsigned int same = 0;
+    int x, y;
+    if (!framebuffer || !t->valid || fbW < 1 || fbH < 1) return 0;
+    for (y = 0; y < t->height; ++y) for (x = 0; x < t->width; ++x) {
+        int dx = t->destinationX + x, dy = t->destinationY + y;
+        unsigned char pixel = s_m11_dm1_media009_floor_item_projected.pixels[
+            (size_t)y * (unsigned int)t->width + (unsigned int)x];
+        if (pixel == 10 || dx < 0 || dy < 0 || dx >= fbW || dy >= fbH)
+            continue;
+        {
+            unsigned char actual = framebuffer[(size_t)dy * (unsigned int)fbW +
+                                               (unsigned int)dx];
+            same += actual == (unsigned char)(banked ? (0x10u | (pixel & 15u)) : pixel);
+        }
+    }
+    return same;
+}
 static M11_Dm1FloorItemHostPresentationReceipt
     s_m11_dm1_alcove_item_host_presentation_receipt;
 static CSB_V1_AtariF0115ClickBounds s_m11_csb_atari_floor_click_bounds[4];
@@ -74292,6 +74325,30 @@ static int m11_draw_dm1_media009_object(
         receipt->destinationH = bottom-top+1;
         receipt->assetWidth = slot->width;
         receipt->assetHeight = slot->height;
+        if (!alcove && receipt->destinationW > 0 &&
+            receipt->destinationH > 0 &&
+            receipt->destinationW <= 224 && receipt->destinationH <= 136) {
+            s_m11_dm1_media009_floor_item_projected.owner = state;
+            s_m11_dm1_media009_floor_item_projected.graphicsId = graphic;
+            s_m11_dm1_media009_floor_item_projected.width =
+                (unsigned int)receipt->destinationW;
+            s_m11_dm1_media009_floor_item_projected.height =
+                (unsigned int)receipt->destinationH;
+            memset(s_m11_dm1_media009_floor_item_projected.pixels, 10,
+                   (size_t)receipt->destinationW * receipt->destinationH);
+            memset(&s_m11_dm1_media009_floor_item_projected.transport, 0,
+                   sizeof(s_m11_dm1_media009_floor_item_projected.transport));
+            s_m11_dm1_media009_floor_item_projected.transport.valid = 1;
+            s_m11_dm1_media009_floor_item_projected.transport.graphicsId = graphic;
+            s_m11_dm1_media009_floor_item_projected.transport.destinationX =
+                receipt->destinationX;
+            s_m11_dm1_media009_floor_item_projected.transport.destinationY =
+                receipt->destinationY;
+            s_m11_dm1_media009_floor_item_projected.transport.width =
+                receipt->destinationW;
+            s_m11_dm1_media009_floor_item_projected.transport.height =
+                receipt->destinationH;
+        }
         receipt->destinationBeforeFNV1a = m11_framebuffer_rect_fnv1a(framebuffer,
             fbW, fbH, receipt->destinationX, receipt->destinationY,
             receipt->destinationW, receipt->destinationH);
@@ -74317,10 +74374,25 @@ static int m11_draw_dm1_media009_object(
                     ? palette[color & 15]
                     : palette[color & 15] / 10;
             }
-            if (color != 10) { framebuffer[dy*fbW+dx] = color; drawn = 1; }
+            if (color != 10) {
+                framebuffer[dy*fbW+dx] = color;
+                if (receipt && !alcove &&
+                    s_m11_dm1_media009_floor_item_projected.owner == state) {
+                    s_m11_dm1_media009_floor_item_projected.pixels[
+                        (size_t)(y-top) *
+                        s_m11_dm1_media009_floor_item_projected.width +
+                        (unsigned int)(x-left)] = color;
+                    ++s_m11_dm1_media009_floor_item_projected.transport.opaqueCount;
+                }
+                drawn = 1;
+            }
         }
     }
     if (receipt) {
+        if (!alcove && s_m11_dm1_media009_floor_item_projected.owner == state)
+            s_m11_dm1_media009_floor_item_projected.transport
+                .afterF0132SameCount = m11_dm1_media009_item_same_count(
+                    framebuffer, fbW, fbH, 0);
         receipt->destinationAfterFNV1a = m11_framebuffer_rect_fnv1a(framebuffer,
             fbW, fbH, receipt->destinationX, receipt->destinationY,
             receipt->destinationW, receipt->destinationH);
@@ -74762,6 +74834,26 @@ static int m11_draw_dm1_f0115_floor_item_sprite(
      * blit. Keep the exact final F0791 destination and its source THING so
      * C080 cannot pick an unseen neighbour from the compact chain. */
     if (drawn && thing != THING_NONE && thing != THING_ENDOFLIST) {
+        if (state && s_m11_dm1_floor_item_host_presentation_receipt.valid &&
+            s_m11_dm1_floor_item_host_presentation_receipt.floorItemLane) {
+            M11_Dm1FloorItemHostPresentationReceipt* item =
+                &s_m11_dm1_floor_item_host_presentation_receipt;
+            item->sourceThing = thing;
+            item->sourceMapIndex = state->world.party.mapIndex;
+            item->sourceMapX = mapX;
+            item->sourceMapY = mapY;
+            item->sourceCell = (int)THING_GET_CELL(thing);
+        }
+        if (m11_is_dm1_media009(state) &&
+            s_m11_dm1_media009_floor_item_projected.owner == state) {
+            M11_Dm1Media009ItemTransportReceipt* transport =
+                &s_m11_dm1_media009_floor_item_projected.transport;
+            transport->sourceThing = thing;
+            transport->sourceMapIndex = state->world.party.mapIndex;
+            transport->sourceMapX = mapX;
+            transport->sourceMapY = mapY;
+            transport->sourceCell = (int)THING_GET_CELL(thing);
+        }
         const M11_Dm1FloorItemHostPresentationReceipt* presentation =
             &s_m11_dm1_floor_item_host_presentation_receipt;
         m11_debug_dm1_f0115_item_presentation(
@@ -77484,6 +77576,23 @@ int M11_GameView_GetNativeC71RedrawReceipt(const M11_GameViewState* state,
 
 int M11_GameView_GetDungeonPaletteIndex(const M11_GameViewState* state) {
     return m11_compute_dungeon_palette_index(state);
+}
+
+int M11_GameView_CopyCurrentMapDoorOrnamentTable(M11_GameViewState* state,
+    int outLocalToGlobal[16]) {
+    int mapIndex;
+    if (!state || !outLocalToGlobal || !state->world.dungeon) return 0;
+    mapIndex = state->world.party.mapIndex;
+    if (mapIndex < 0 || mapIndex >= state->world.dungeon->header.mapCount ||
+        mapIndex >= 32) return 0;
+    /* ReDMCSB DUNGEON.C F0173/F0174 selects map-local ornament bytes.
+     * The classic renderer's m11_dm1_door_ornament_info uses this owner. */
+    m11_ensure_ornament_cache(state, mapIndex);
+    if (!state->ornamentCacheLoaded[mapIndex] ||
+        !state->ornamentCacheSourceValid[mapIndex]) return 0;
+    memcpy(outLocalToGlobal, state->doorOrnamentIndices[mapIndex],
+           sizeof(state->doorOrnamentIndices[mapIndex]));
+    return 1;
 }
 
 /* Classic-DM right column geometry (320x200 screen).
@@ -94229,6 +94338,13 @@ static void m11_draw_viewport(M11_GameViewState* state,
     }
 skip_debug_legacy_texture_tiling:
 
+    if (s_m11_dm1_media009_floor_item_projected.owner == state) {
+        s_m11_dm1_media009_floor_item_projected.transport.afterF0128SameCount =
+            m11_dm1_media009_item_same_count(
+                framebuffer, framebufferWidth, framebufferHeight, 0);
+        s_m11_dm1_media009_floor_item_projected.transport.afterF0128Valid = 1;
+    }
+
     /* Compare the completed source F0128 pixels before F0097 palette
      * transport. Equal values are possible survivors, not ownership proof. */
     m11_dm1_wall_sensor_final_probe_finish(
@@ -103369,6 +103485,7 @@ static void m11_game_view_draw_source(M11_GameViewState* state,
         s_m11_csb_rendered_floor_target_count = 0;
         memset(&s_m11_dm1_floor_item_host_presentation_receipt, 0,
                sizeof(s_m11_dm1_floor_item_host_presentation_receipt));
+        s_m11_dm1_media009_floor_item_projected.owner = NULL;
         memset(&s_m11_dm1_alcove_item_host_presentation_receipt, 0,
                sizeof(s_m11_dm1_alcove_item_host_presentation_receipt));
         if (state->world.dungeon && state->world.dungeon->maps &&
@@ -103403,6 +103520,7 @@ static void m11_game_view_draw_source(M11_GameViewState* state,
      * blit. Do not let a prior frame authorize a later projectile-only view. */
     memset(&s_m11_dm1_floor_item_host_presentation_receipt, 0,
            sizeof(s_m11_dm1_floor_item_host_presentation_receipt));
+    s_m11_dm1_media009_floor_item_projected.owner = NULL;
     memset(s_m11_dm1_rendered_pile_targets, 0,
            sizeof(s_m11_dm1_rendered_pile_targets));
     s_m11_dm1_rendered_pile_target_count = 0;
@@ -105761,6 +105879,12 @@ void M11_GameView_Draw(M11_GameViewState* state,
     }
     m11_game_view_draw_source(state, framebuffer,
                               framebufferWidth, framebufferHeight);
+    if (s_m11_dm1_media009_floor_item_projected.owner == state) {
+        s_m11_dm1_media009_floor_item_projected.transport.afterComposeSameCount =
+            m11_dm1_media009_item_same_count(
+                framebuffer, framebufferWidth, framebufferHeight, 1);
+        s_m11_dm1_media009_floor_item_projected.transport.afterComposeValid = 1;
+    }
     if (state && state->dm1Pc34F0446Phase == 1 && framebuffer &&
         framebufferWidth == 320 && framebufferHeight == 200) {
         memcpy(state->dm1Pc34F0445Frame, framebuffer, sizeof(state->dm1Pc34F0445Frame));
@@ -106406,6 +106530,177 @@ void M11_GameView_GetDm1FloorItemHostPresentationReceipt(
     if (outReceipt) {
         *outReceipt = s_m11_dm1_floor_item_host_presentation_receipt;
     }
+}
+
+int M11_GameView_CopyDm1FloorItemSourceIndexed(
+    M11_GameViewState* state, unsigned char* pixels, unsigned int capacity,
+    unsigned int* outWidth, unsigned int* outHeight,
+    int* outTransparentColor)
+{
+    const M11_Dm1FloorItemHostPresentationReceipt* receipt =
+        &s_m11_dm1_floor_item_host_presentation_receipt;
+    const M11_AssetSlot* slot;
+    unsigned int count;
+    if (!state || !pixels || !outWidth || !outHeight ||
+        !outTransparentColor || !receipt->valid || !receipt->floorItemLane ||
+        receipt->graphicsId < 0 || !m11_is_dm1_source_kind(state->sourceKind))
+        return 0;
+    slot = M11_AssetLoader_Load(&state->assetLoader,
+                                (unsigned int)receipt->graphicsId);
+    if (!slot || !slot->loaded || !slot->pixels || !slot->width ||
+        !slot->height || slot->width != (unsigned int)receipt->assetWidth ||
+        slot->height != (unsigned int)receipt->assetHeight ||
+        slot->width > 1024u || slot->height > 1024u ||
+        slot->width > capacity / slot->height) return 0;
+    count = slot->width * slot->height;
+    memcpy(pixels, slot->pixels, count);
+    *outWidth = slot->width;
+    *outHeight = slot->height;
+    *outTransparentColor = receipt->transparentColor;
+    return 1;
+}
+
+int M11_GameView_CopyDm1FloorItemProjectedIndexed(
+    M11_GameViewState* state, unsigned char* pixels, unsigned int capacity,
+    unsigned int* outWidth, unsigned int* outHeight,
+    int* outTransparentColor)
+{
+    const M11_Dm1FloorItemHostPresentationReceipt* receipt =
+        &s_m11_dm1_floor_item_host_presentation_receipt;
+    const M11_AssetSlot* slot;
+    const unsigned char* palette;
+    unsigned int width, height;
+    int y, x;
+    if (!state || !pixels || !outWidth || !outHeight ||
+        !outTransparentColor || !receipt->valid || !receipt->floorItemLane ||
+        receipt->graphicsId < 0 || !m11_is_dm1_source_kind(state->sourceKind) ||
+        receipt->transparentColor < 0 || receipt->transparentColor > 255 ||
+        receipt->destinationW < 1 || receipt->destinationH < 1 ||
+        receipt->destinationW > 1024 || receipt->destinationH > 1024)
+        return 0;
+    width = (unsigned int)receipt->destinationW;
+    height = (unsigned int)receipt->destinationH;
+    if (width > capacity / height) return 0;
+    if (m11_is_dm1_media009(state)) {
+        if (s_m11_dm1_media009_floor_item_projected.owner != state ||
+            s_m11_dm1_media009_floor_item_projected.graphicsId !=
+                receipt->graphicsId ||
+            s_m11_dm1_media009_floor_item_projected.width != width ||
+            s_m11_dm1_media009_floor_item_projected.height != height)
+            return 0;
+        memcpy(pixels, s_m11_dm1_media009_floor_item_projected.pixels,
+               width * height);
+        *outWidth = width;
+        *outHeight = height;
+        *outTransparentColor = receipt->transparentColor;
+        return 1;
+    }
+    slot = M11_AssetLoader_Load(&state->assetLoader,
+                                (unsigned int)receipt->graphicsId);
+    if (!slot || !slot->loaded || !slot->pixels ||
+        slot->width != (unsigned int)receipt->assetWidth ||
+        slot->height != (unsigned int)receipt->assetHeight) return 0;
+    memset(pixels, receipt->transparentColor, width * height);
+    palette = receipt->sourcePaletteIndex == 1 ? DM1_FloorOrnPalette_D2 :
+        receipt->sourcePaletteIndex == 2 ? DM1_FloorOrnPalette_D3 : NULL;
+    if (receipt->sourceScaleUnits != 32) {
+        if (!dm1_v1_f0129_blit_indexed_pc34(slot->pixels,
+                (int)slot->width, (int)slot->height, pixels,
+                (int)width, (int)height, 0, 0, (int)width, (int)height,
+                palette, receipt->sourceMirrored,
+                receipt->transparentColor)) return 0;
+    } else {
+        if (width > slot->width || height > slot->height) return 0;
+        for (y = 0; y < (int)height; ++y) for (x = 0; x < (int)width; ++x) {
+            unsigned int sourceX = receipt->sourceMirrored ?
+                slot->width - 1u - (unsigned int)x : (unsigned int)x;
+            unsigned char pixel = slot->pixels[(size_t)y * slot->width + sourceX];
+            if (pixel != (unsigned char)receipt->transparentColor)
+                pixels[(size_t)y * width + (unsigned int)x] = pixel;
+        }
+    }
+    *outWidth = width;
+    *outHeight = height;
+    *outTransparentColor = receipt->transparentColor;
+    return 1;
+}
+
+int M11_GameView_CopyDm1FloorItemProjectedRgba(
+    M11_GameViewState* state, unsigned char* rgba, unsigned int capacity,
+    unsigned int* outWidth, unsigned int* outHeight)
+{
+    const M11_Dm1FloorItemHostPresentationReceipt* receipt =
+        &s_m11_dm1_floor_item_host_presentation_receipt;
+    uint8_t indexed[224u * 136u], palette[256][3];
+    unsigned int width = 0, height = 0, count, i;
+    int transparent = -1;
+    if (!state || !rgba || !outWidth || !outHeight || !receipt->valid ||
+        !receipt->floorItemLane || !receipt->sourceThing ||
+        receipt->destinationW < 1 || receipt->destinationW > 224 ||
+        receipt->destinationH < 1 || receipt->destinationH > 136 ||
+        !M11_GameView_CopyDm1FloorItemProjectedIndexed(
+            state, indexed, sizeof(indexed), &width, &height, &transparent) ||
+        width > capacity / (height * 4u) || transparent < 0 ||
+        transparent > 255 || !M11_Render_CopyIndexedPaletteRgb8(palette))
+        return 0;
+    count = width * height;
+    for (i = 0; i < count; ++i) {
+        unsigned char pixel = indexed[i];
+        if (pixel == (unsigned char)transparent) {
+            memset(rgba + i * 4u, 0, 4u);
+        } else {
+            unsigned int banked = 0x10u | (pixel & 15u);
+            rgba[i * 4u] = palette[banked][0];
+            rgba[i * 4u + 1u] = palette[banked][1];
+            rgba[i * 4u + 2u] = palette[banked][2];
+            rgba[i * 4u + 3u] = 255u;
+        }
+    }
+    *outWidth = width;
+    *outHeight = height;
+    return 1;
+}
+
+void M11_GameView_GetDm1Media009ItemTransportReceipt(
+    const M11_GameViewState* state,
+    M11_Dm1Media009ItemTransportReceipt* outReceipt)
+{
+    if (!outReceipt) return;
+    memset(outReceipt, 0, sizeof(*outReceipt));
+    if (state && s_m11_dm1_media009_floor_item_projected.owner == state)
+        *outReceipt = s_m11_dm1_media009_floor_item_projected.transport;
+}
+
+int M11_GameView_CopyDm1Media009ItemProjectedRgba(
+    M11_GameViewState* state, unsigned char* rgba, unsigned int capacity,
+    unsigned int* outWidth, unsigned int* outHeight)
+{
+    const M11_Dm1Media009ItemTransportReceipt* t =
+        &s_m11_dm1_media009_floor_item_projected.transport;
+    uint8_t palette[256][3];
+    unsigned int count, i;
+    if (!state || !rgba || !outWidth || !outHeight ||
+        s_m11_dm1_media009_floor_item_projected.owner != state ||
+        !t->valid || !t->afterComposeValid || !t->sourceThing ||
+        t->width < 1 || t->height < 1 || t->width > 224 || t->height > 136 ||
+        (unsigned int)t->width > capacity / ((unsigned int)t->height * 4u) ||
+        !M11_Render_CopyIndexedPaletteRgb8(palette)) return 0;
+    count = (unsigned int)t->width * (unsigned int)t->height;
+    for (i = 0; i < count; ++i) {
+        unsigned char index = s_m11_dm1_media009_floor_item_projected.pixels[i];
+        if (index == 10u) {
+            memset(rgba + i * 4u, 0, 4u);
+        } else {
+            unsigned int banked = 0x10u | (index & 15u);
+            rgba[i * 4u] = palette[banked][0];
+            rgba[i * 4u + 1u] = palette[banked][1];
+            rgba[i * 4u + 2u] = palette[banked][2];
+            rgba[i * 4u + 3u] = 255u;
+        }
+    }
+    *outWidth = (unsigned int)t->width;
+    *outHeight = (unsigned int)t->height;
+    return 1;
 }
 
 void M11_GameView_GetDm1AlcoveItemHostPresentationReceipt(

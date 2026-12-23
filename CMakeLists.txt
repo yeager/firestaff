@@ -15400,6 +15400,14 @@ if(BUILD_TESTING)
             SKIP_RETURN_CODE 77
             ENVIRONMENT "FIRESTAFF_DM1_DATA_DIR=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/dos_extract/Dungeon-Master_DOS_EN_Version-34/DATA;FIRESTAFF_DM1_SENSOR_RECEIPT_ONLY=1;FIRESTAFF_DM1_SENSOR_FINAL_THING=0x4c07;SDL_VIDEODRIVER=offscreen"
             LABELS "dm1;pc34;real-media;graphics;skip-safe")
+        add_test(
+            NAME m11_dm1_unguarded_floor_item_pc34
+            COMMAND test_m11_dm1_side_wall_ornament_host_presentation_receipt
+            WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}")
+        set_tests_properties(m11_dm1_unguarded_floor_item_pc34 PROPERTIES
+            SKIP_RETURN_CODE 77
+            ENVIRONMENT "FIRESTAFF_DM1_DATA_DIR=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/dos_extract/Dungeon-Master_DOS_EN_Version-34/DATA;FIRESTAFF_DM1_UNGUARDED_ITEM_ONLY=1;SDL_VIDEODRIVER=offscreen"
+            LABELS "dm1;pc34;real-media;graphics;skip-safe")
         set_tests_properties(m11_dm1_wall_sensor_draw_receipt_pc34 PROPERTIES
             SKIP_RETURN_CODE 77
             ENVIRONMENT "FIRESTAFF_DM1_DATA_DIR=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/dos_extract/Dungeon-Master_DOS_EN_Version-34/DATA;FIRESTAFF_DM1_SENSOR_RECEIPT_ONLY=1"
@@ -80387,6 +80395,18 @@ include(cmake/DM1ModernGl.cmake)
 add_library(firestaff_dm1_modern_hdri STATIC src/engine/dm1_modern_hdri.c)
 target_include_directories(firestaff_dm1_modern_hdri PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_link_libraries(firestaff_m11 PUBLIC firestaff_dm1_modern_hdri)
+
+# Read-only PC34 door-art snapshot; no Modern host or GPU registration.
+add_library(firestaff_dm1_modern_door_bitmap STATIC
+    src/engine/dm1_modern_door_bitmap.c)
+target_link_libraries(firestaff_m11 PRIVATE firestaff_dm1_modern_door_bitmap)
+if(BUILD_TESTING)
+    add_executable(test_dm1_modern_door_bitmap
+        tests/test_dm1_modern_door_bitmap.c)
+    target_link_libraries(test_dm1_modern_door_bitmap PRIVATE
+        firestaff_dm1_modern_door_bitmap firestaff_m11 firestaff_m12 firestaff_zip_extract)
+    add_test(NAME dm1_modern_door_bitmap COMMAND test_dm1_modern_door_bitmap)
+endif()
 add_executable(test_dm1_modern_hdri tests/test_dm1_modern_hdri.c)
 target_sources(test_dm1_modern_hdri PRIVATE src/engine/dm1_modern_scene.c)
 target_link_libraries(test_dm1_modern_hdri PRIVATE firestaff_dm1_modern_hdri)
