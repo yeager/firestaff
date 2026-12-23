@@ -1,6 +1,17 @@
 #include "dm2_v2_scene_mesh.h"
 #include <string.h>
 
+static int known_floor(const DM2_V2_SceneCells *cells, int forward, int right)
+{
+    int index;
+    const DM2_V2_SceneCell *cell;
+    if (forward < -1 || forward > 3 || right < -1 || right > 1) return 0;
+    /* dm2_v2_scene_capture_cells stores forward-major rows of three. */
+    index = (forward + 1) * 3 + right + 1;
+    cell = &cells->cells[index];
+    return cell->valid && cell->square_type == 1;
+}
+
 int dm2_v2_scene_build_mesh(const DM2_V2_SceneCells *cells,
                             DM2_V2_SceneMesh *out)
 {
@@ -35,10 +46,21 @@ int dm2_v2_scene_build_mesh(const DM2_V2_SceneCells *cells,
         if (instance->kind == DM2_V2_SCENE_MESH_WALL) {
             instance->center[1] = 0.0f;
             instance->size[1] = 1.0f;
+            /* Draw only faces toward a known floor. Unknown and special
+             * neighbors cannot establish an exposed surface. */
+            if (known_floor(cells, cell->forward, cell->right + 1))
+                instance->face_mask |= DM2_V2_SCENE_FACE_POS_X;
+            if (known_floor(cells, cell->forward, cell->right - 1))
+                instance->face_mask |= DM2_V2_SCENE_FACE_NEG_X;
+            if (known_floor(cells, cell->forward + 1, cell->right))
+                instance->face_mask |= DM2_V2_SCENE_FACE_POS_Z;
+            if (known_floor(cells, cell->forward - 1, cell->right))
+                instance->face_mask |= DM2_V2_SCENE_FACE_NEG_Z;
         } else {
             /* Top of the slab aligns with the base of a unit wall. */
             instance->center[1] = -0.525f;
             instance->size[1] = 0.05f;
+            instance->face_mask = DM2_V2_SCENE_FACE_POS_Y;
         }
     }
     return 1;

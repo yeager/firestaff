@@ -41,6 +41,17 @@ int main(int argc, char **argv)
     CHECK(mesh.count <= DM2_V2_SCENE_CELL_COUNT &&
           mesh.source_hash == cells.source_hash,
           "bounded mesh retains source identity");
+    /* The DOS New Game pose exposes two near wall fronts and one corner. */
+    CHECK(mesh.count == 15 &&
+          mesh.instances[1].source_x == 1 &&
+          mesh.instances[1].source_y == 9 &&
+          mesh.instances[1].face_mask == DM2_V2_SCENE_FACE_POS_Z &&
+          mesh.instances[8].source_x == 2 &&
+          mesh.instances[8].source_y == 7 &&
+          mesh.instances[8].face_mask ==
+              (DM2_V2_SCENE_FACE_NEG_X | DM2_V2_SCENE_FACE_POS_Z |
+               DM2_V2_SCENE_FACE_NEG_Z),
+          "authentic New Game walls expose source-adjacent faces");
     for (i = 0; i < DM2_V2_SCENE_CELL_COUNT; ++i) {
         const DM2_V2_SceneCell *cell = &cells.cells[i];
         int j, matched = 0;

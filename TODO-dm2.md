@@ -5915,3 +5915,8 @@ one large near-plane face from the New Game capture. Forward walls remain
 untextured cubes. Replace them with source-bound face geometry and materials,
 then compare matched poses against the original DOS executable before
 claiming a usable 3D dungeon.
+The optional mesh now emits wall faces only where the adjacent captured tile
+is a known floor, and emits the floor top only. The DOS New Game source pose
+pins one wall front and one corner's exposed-face mask. The GPU preview still
+shows large untextured surfaces over the original cave art; source panel
+projection, overlays, depth and matched original captures remain open.

@@ -4089,6 +4089,13 @@ nor the playable V2 viewport is established by this pass.
 
 ## DM2 V2 GPU depth composition prototype
 
+The optional V2 mesh now derives exposed wall faces from adjacent known floor
+tiles in the captured DOS New Game window and submits only those faces to the
+GPU; floors submit their top face. The authentic Dungeon.dat mesh gate pins
+15 source instances and two wall face masks. The GPU viewport, door-depth and
+live DOS CLI tests pass locally. This establishes bounded face selection and
+draw submission, not visual parity or a complete playable V2 dungeon.
+
 The opt-in scene shader now mixes its direct GGX result with distance
 extinction before tone mapping. An offscreen GPU readback confirms a pixel
 changes when density changes; the live DOS New Game GPU preview and software

@@ -3,6 +3,7 @@
 layout(set = 1, binding = 0) uniform Camera {
     mat4 view_projection;
     mat4 model;
+    ivec4 selected_face;
 } camera;
 layout(location = 0) out vec3 world_position;
 layout(location = 1) out vec3 world_normal;
@@ -17,7 +18,8 @@ void main() {
         vec3( 1, 0, 0), vec3( 1, 0, 0),
         vec3( 1, 0, 0), vec3(-1, 0, 0));
     const int corner[6] = int[6](0, 1, 2, 2, 1, 3);
-    int face = gl_VertexIndex / 6;
+    int face = camera.selected_face.x < 0 ?
+        gl_VertexIndex / 6 : camera.selected_face.x;
     int id = corner[gl_VertexIndex % 6];
     vec3 n = normal[face];
     vec3 t = tangent[face];

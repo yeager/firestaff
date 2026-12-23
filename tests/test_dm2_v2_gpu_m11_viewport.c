@@ -149,6 +149,7 @@ int main(int argc, char **argv)
     live_scene.mesh.source_hash = 1u;
     live_scene.mesh.count = 1u;
     live_scene.mesh.instances[0].kind = DM2_V2_SCENE_MESH_WALL;
+    live_scene.mesh.instances[0].face_mask = DM2_V2_SCENE_FACE_NEG_Z;
     live_scene.mesh.instances[0].center[2] = 0.0f;
     live_scene.mesh.instances[0].size[0] = 1.0f;
     live_scene.mesh.instances[0].size[1] = 1.0f;

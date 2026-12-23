@@ -85,19 +85,33 @@ static void dm2_v2_gpu_scene_push_cube(SDL_GPUCommandBuffer *commands,
     SDL_GPURenderPass *pass, const DM2_V2_GPUSceneFrame *frame,
     const DM2_V2_SceneMeshInstance *instance)
 {
-    float vertex_uniform[32] = {0};
-    memcpy(vertex_uniform, frame->view_projection,
+    struct {
+        float matrices[32];
+        int32_t selected_face[4];
+    } vertex_uniform = {{0}, {0}};
+    memcpy(vertex_uniform.matrices, frame->view_projection,
            sizeof(frame->view_projection));
-    vertex_uniform[16] = instance ? instance->size[0] : 1.0f;
-    vertex_uniform[21] = instance ? instance->size[1] : 1.0f;
-    vertex_uniform[26] = instance ? instance->size[2] : 1.0f;
-    vertex_uniform[28] = instance ? instance->center[0] : 0.0f;
-    vertex_uniform[29] = instance ? instance->center[1] : 0.0f;
-    vertex_uniform[30] = instance ? instance->center[2] : 0.0f;
-    vertex_uniform[31] = 1.0f;
-    SDL_PushGPUVertexUniformData(commands, 0, vertex_uniform,
-                                sizeof(vertex_uniform));
-    SDL_DrawGPUPrimitives(pass, 36, 1, 0, 0);
+    vertex_uniform.matrices[16] = instance ? instance->size[0] : 1.0f;
+    vertex_uniform.matrices[21] = instance ? instance->size[1] : 1.0f;
+    vertex_uniform.matrices[26] = instance ? instance->size[2] : 1.0f;
+    vertex_uniform.matrices[28] = instance ? instance->center[0] : 0.0f;
+    vertex_uniform.matrices[29] = instance ? instance->center[1] : 0.0f;
+    vertex_uniform.matrices[30] = instance ? instance->center[2] : 0.0f;
+    vertex_uniform.matrices[31] = 1.0f;
+    if (instance) {
+        for (unsigned face = 0u; face < 6u; ++face)
+            if (instance->face_mask & (1u << face)) {
+                vertex_uniform.selected_face[0] = (int32_t)face;
+                SDL_PushGPUVertexUniformData(commands, 0, &vertex_uniform,
+                                            sizeof(vertex_uniform));
+                SDL_DrawGPUPrimitives(pass, 6u, 1u, 0u, 0u);
+            }
+    } else {
+        vertex_uniform.selected_face[0] = -1;
+        SDL_PushGPUVertexUniformData(commands, 0, &vertex_uniform,
+                                    sizeof(vertex_uniform));
+        SDL_DrawGPUPrimitives(pass, 36u, 1u, 0u, 0u);
+    }
 }
 
 static int dm2_v2_gpu_scene_draw_internal(DM2_V2_GPUScene *scene,

@@ -132,14 +132,16 @@ int main(void)
         frame.albedo_metallic[2] = 0.7f;
     frame.roughness_exposure[0] = 0.5f;
     frame.roughness_exposure[1] = 1.0f;
-    frame.camera_position[2] = 2.0f;
-    frame.light_position_intensity[2] = 2.0f;
+    /* Illuminate the camera-facing -Z wall face used by this depth oracle. */
+    frame.camera_position[2] = 0.0f;
+    frame.light_position_intensity[2] = 0.0f;
     frame.light_position_intensity[3] = 10.0f;
     frame.light_color[0] = frame.light_color[1] =
         frame.light_color[2] = 1.0f;
     mesh.count = 1u;
     mesh.source_hash = 1u;
     mesh.instances[0].kind = DM2_V2_SCENE_MESH_WALL;
+    mesh.instances[0].face_mask = DM2_V2_SCENE_FACE_NEG_Z;
     mesh.instances[0].center[2] = 1.0f;
     mesh.instances[0].size[0] = mesh.instances[0].size[1] =
         mesh.instances[0].size[2] = 0.5f;
