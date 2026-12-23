@@ -8181,3 +8181,16 @@ original `0x100a` active-group member, observe 4,109 changed RGB pixels,
 clear the bit, and recover the exact front image. This checks the complete
 front/attack GPU path and cache restoration using original pixels. It does
 not exercise a source combat event.
+
+## V2.2 owned GL session adapter
+
+A CSB-only session now owns a hidden SDL3 GL 3.3 context and wraps the
+source-driven V2.2 viewport. It saves and restores the caller's current
+context, returns top-left RGBA only after a successful draw, and leaves
+the destination unchanged on a rejected frame. English and Japanese F31
+GPU probes compare its door frame byte-for-byte with the existing isolated
+viewport, both with a different context current and with no context
+current. The probes also check context restoration after open/draw/close
+and buffer preservation on an invalid palette. This establishes a bounded
+RGBA handoff suitable for a later SDL texture upload; it does not yet
+verify composition, input, mode switching, or frame pacing in M11.

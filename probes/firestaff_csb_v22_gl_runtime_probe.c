@@ -11,6 +11,7 @@
 #include "csb_v22_fmtowns_mummy_material.h"
 #include "csb_v22_gl_renderer.h"
 #include "csb_v22_gl_viewport.h"
+#include "csb_v22_gl_session.h"
 #include "csb_v22_live_material_f31.h"
 #include "csb_v22_live_scene_pc34.h"
 #include "csb_v22_source_environment.h"
@@ -101,6 +102,7 @@ int main(int argc, char **argv)
     CSB_V22_LiveMaterialF31 *recolored = NULL;
     CSB_V22_GLRenderer renderer = {0};
     CSB_V22_GLViewport viewport = {0};
+    CSB_V22_GLSession session = {0};
     CSB_V22_DrawPacket packet;
     CSB_V22_MummyMesh *mummy_mesh = NULL;
     CSB_V22_ActorPacket *actor_packet = NULL;
@@ -388,6 +390,45 @@ int main(int argc, char **argv)
                                   &viewport_quads) ||
         viewport_quads != 78 || memcmp(first, second, pixels) != 0)
         goto cleanup;
+    if (!csb_v22_gl_session_open(&session, WIDTH, HEIGHT, profile,
+                                  initial_palette) ||
+        SDL_GL_GetCurrentContext() != context ||
+        SDL_GL_GetCurrentWindow() != window ||
+        !csb_v22_gl_session_draw(
+            &session, profile, runtime, initial_palette, view_projection,
+            saved, pixels, WIDTH * 4, &viewport_quads) ||
+        viewport_quads != 78 || memcmp(saved, second, pixels) != 0 ||
+        SDL_GL_GetCurrentContext() != context ||
+        SDL_GL_GetCurrentWindow() != window)
+        goto cleanup;
+    memcpy(changed_palette, initial_palette, sizeof(changed_palette));
+    changed_palette[0][0] = 64;
+    if (csb_v22_gl_session_draw(
+            &session, profile, runtime, changed_palette, view_projection,
+            first, pixels, WIDTH * 4, &viewport_quads) ||
+        memcmp(first, second, pixels) != 0 ||
+        SDL_GL_GetCurrentContext() != context ||
+        SDL_GL_GetCurrentWindow() != window)
+        goto cleanup;
+    csb_v22_gl_session_close(&session);
+    if (SDL_GL_GetCurrentContext() != context ||
+        SDL_GL_GetCurrentWindow() != window) goto cleanup;
+    if (!SDL_GL_MakeCurrent(window, NULL)) goto cleanup;
+    {
+        int detached_ok =
+            csb_v22_gl_session_open(&session, WIDTH, HEIGHT, profile,
+                                    initial_palette) &&
+            SDL_GL_GetCurrentContext() == NULL &&
+            csb_v22_gl_session_draw(
+                &session, profile, runtime, initial_palette,
+                view_projection, saved, pixels, WIDTH * 4,
+                &viewport_quads) &&
+            memcmp(saved, second, pixels) == 0 &&
+            SDL_GL_GetCurrentContext() == NULL;
+        csb_v22_gl_session_close(&session);
+        if (!SDL_GL_MakeCurrent(window, context) || !detached_ok)
+            goto cleanup;
+    }
     runtime->party_x = 9;
     runtime->party_y = 0;
     runtime->party_dir = 2;
@@ -999,6 +1040,7 @@ cleanup:
     if (!ok) fprintf(stderr, "FAIL: reusable CSB V2.2 GL original-media probe: %s\n",
                      SDL_GetError());
     csb_v22_gl_renderer_destroy(&renderer);
+    csb_v22_gl_session_close(&session);
     csb_v22_gl_viewport_close(&viewport);
     if (context) SDL_GL_DestroyContext(context);
     if (window) SDL_DestroyWindow(window);

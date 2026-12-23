@@ -1,0 +1,31 @@
+#ifndef FIRESTAFF_CSB_V22_GL_SESSION_H
+#define FIRESTAFF_CSB_V22_GL_SESSION_H
+
+#include "csb_v22_gl_viewport.h"
+
+typedef struct CSB_V22_GLSession {
+    void *state;
+} CSB_V22_GLSession;
+
+/* SDL video must already be initialized on the render thread. This session
+ * owns a hidden GL 3.3 window/context and preserves the caller's current GL
+ * context. It owns no source game state or media. */
+int csb_v22_gl_session_open(
+    CSB_V22_GLSession *session, int width, int height,
+    const CSB_V1_BootProfile *profile,
+    const uint8_t active_palette_rgb6[16][3]);
+
+/* Publish top-left RGBA only after both source drawing and GL-context
+ * restoration succeed. A rejected frame leaves the caller's buffer intact. */
+int csb_v22_gl_session_draw(
+    CSB_V22_GLSession *session,
+    const CSB_V1_BootProfile *profile,
+    const CSB_V1_RuntimeProfile *runtime,
+    const uint8_t active_palette_rgb6[16][3],
+    const float view_projection[16],
+    uint8_t *output_rgba, size_t output_size, int output_stride,
+    int *out_quads);
+
+void csb_v22_gl_session_close(CSB_V22_GLSession *session);
+
+#endif

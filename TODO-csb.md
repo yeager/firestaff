@@ -3629,9 +3629,14 @@ then verify live camera motion and frame-time cost before admission.
 The isolated filmic exposure default was reviewed only on the F31 D1C door
 scene. Review it across authentic maps and light levels when live V2.2 runs.
 The CSB-only GL viewport session consumes current runtime pose and retained
-graphics but needs an M11-owned GL context, palette trigger and composition
-path. Verify movement, clicks and mode switches in actual gameplay before
-admitting it as the V2.2 renderer.
+graphics. Its owned-context adapter still needs an M11 palette trigger and
+composition path. Verify movement, clicks and mode switches in actual
+gameplay before admitting it as the V2.2 renderer.
+An owned hidden-context CSB adapter now returns an atomic RGBA frame and
+restores the caller's GL context. M11 still needs to call it only for V2.2,
+upload its frame into the appropriate viewport texture, preserve source
+input routing, and fall back safely for unsupported Things. Validate the
+extra context, readback and composition cost in real gameplay.
 The optional offscreen benchmark covers one static original F31 door view
 with synchronous readback. Measure moving scenes, palette updates, complete
 geometry/effects and M11 composition before assigning a real-time budget.

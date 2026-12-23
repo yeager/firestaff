@@ -18,7 +18,7 @@ int csb_v22_gl_viewport_open(
     const CSB_V1_BootProfile *profile,
     const uint8_t active_palette_rgb6[16][3]);
 
-/* Read the live PC/I34 dungeon pose and supported active mummy groups,
+/* Read the live PC/I34 dungeon pose and supported active creature groups,
  * refresh derived materials when the palette changes, and return a
  * top-left RGBA8 frame. No game state is advanced. Unsupported Things or
  * unresolved active owners reject the frame without changing output. */
