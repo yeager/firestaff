@@ -15,11 +15,12 @@ then downloads the GPU texture and compares every byte with the owned
 snapshot. The existing authentic and synthetic door upload tests, the live
 GPU preview, and full New Game regression pass locally. An opt-in wall-panel
 pass now uses integer texel fetch for the accepted crop, destination rectangle
-and mirror flags. A DOS New Game test renders one owned panel after freeing
-the V1 copy, downloads the 224x136 target and compares every pixel with the
+and mirror flags. A DOS New Game test renders all 11 accepted panels
+individually, downloads each 224x136 target and compares every pixel with the
 source crop/mirror formula, including transparent pixels and the clear region.
-This verifies screen-space sampling of one accepted live panel. Binding the
-material to a projected 3D wall face, multi-panel composition, depth,
+The first panel is also rendered after freeing its V1 copy. This verifies
+screen-space sampling of the accepted live panels. Binding the material to a
+projected 3D wall face, ordered multi-panel composition, depth,
 normal/roughness maps and matched original-executable frames remain open.
 The normal `FIRESTAFF_EXPERIMENTAL_DM2_GPU_SCENE=OFF` DM2 V2 library also
 builds locally with the packaged dependencies; the GPU uploader remains in

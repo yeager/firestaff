@@ -1212,6 +1212,7 @@ static int dos_new_game_v2_same_frame_wall_material_check(
     uint8_t rgb8[256][3];
     uint8_t first_pixel = 0u;
     unsigned copied = 0u;
+    int gpu_unavailable = 0;
 #ifndef FIRESTAFF_DM2_V2_GPU_DOOR_TEST
     (void)sample_gpu;
 #endif
@@ -1271,6 +1272,14 @@ static int dos_new_game_v2_same_frame_wall_material_check(
                     break;
                 }
             }
+#ifdef FIRESTAFF_DM2_V2_GPU_DOOR_TEST
+            if (matches && sample_gpu == 2 && copied != 0u) {
+                int gpu_result = dos_new_game_v2_wall_gpu_upload_check(
+                    snapshot, 1);
+                if (gpu_result == 77) gpu_unavailable = 1;
+                matches = gpu_result == 1;
+            }
+#endif
             dm2_v2_wall_material_snapshot_free(snapshot);
             if (!matches) goto fail;
         }
@@ -1323,7 +1332,7 @@ static int dos_new_game_v2_same_frame_wall_material_check(
 fail:
     dm2_v1_runtime_free_wall_panel_copy(copy);
     dm2_v1_runtime_free_wall_panel_copy(saved);
-    return 0;
+    return gpu_unavailable ? 77 : 0;
 }
 
 /* SKProject skevents.cpp::DM2_PUSH_PULL_RIGID_BODY (467-581) handles
