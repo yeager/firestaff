@@ -31,6 +31,10 @@ int dm1_modern_door_bitmap_capture(Dm1ModernDoorBitmap *out,
     const int localToGlobal[16], int ornamentCacheLoaded,
     unsigned int dungeonPaletteLevel);
 void dm1_modern_door_bitmap_clear(Dm1ModernDoorBitmap *snapshot);
+/* Exact original PC34 map0 (5,9) D1 source panel/palette admission.
+ * This is an integrity gate for one visual study, not a media review receipt. */
+int dm1_modern_door_bitmap_is_pc34_map0_d1(
+    const Dm1ModernDoorBitmap *snapshot, const Dm1ModernSourceDoor *source);
 /* Explicit fixture extension; ordinary captures do not require rare masks. */
 int dm1_modern_door_bitmap_capture_special_masks(
     Dm1ModernDoorBitmap *snapshot, M11_AssetLoader *loader);
@@ -39,8 +43,8 @@ int dm1_modern_door_bitmap_compose_indexed(const Dm1ModernDoorBitmap *snapshot,
     int depthIndex, int flipMask, int destroyed, int thievesEye,
     uint8_t *outIndexed, size_t capacity);
 
-/* Explicit one-door GL study only. The caller owns `rgba` through material
- * upload/render. No source pixels or scene state change on failure. */
+/* Explicit one-door GL binding. The caller owns `rgba` through synchronous
+ * render. No source pixels or scene state change on failure. */
 int dm1_modern_door_bitmap_bind_panel_preview(Dm1ModernScene *scene,
     int x, int z, int depthIndex, const Dm1ModernDoorBitmap *snapshot,
     uint8_t *rgba, size_t rgbaCapacity);
@@ -48,7 +52,7 @@ int dm1_modern_door_bitmap_bind_panel_preview_composed(Dm1ModernScene *scene,
     int x, int z, int depthIndex, int flipMask, int destroyed,
     int thievesEye, const Dm1ModernDoorBitmap *snapshot,
     uint8_t *rgba, size_t rgbaCapacity);
-/* Fixture-only PC34 C696/F0635 preview state; no live host calls this. */
+/* PC34 C696/F0635 panel state; live use is gated to one D1 original pose. */
 int dm1_modern_door_bitmap_set_pc34_zone_preview_state(Dm1ModernScene *scene,
     int x, int z, int doorState);
 
@@ -59,7 +63,7 @@ typedef struct Dm1ModernDoorZoneBlit {
 
 /* Authenticated PC34 English C696/F0635 D1C/D2C/D3C fixture geometry.
  * Returns 0 for fully open, 1 for vertical/closed, 2 for split movement,
- * or -1 on unsupported dimensions/state. No live host calls this yet. */
+ * or -1 on unsupported dimensions/state. */
 int dm1_modern_door_pc34_zone_blits(int depthIndex, int doorState,
     int vertical, int bitmapWidth, int bitmapHeight,
     Dm1ModernDoorZoneBlit out[2]);

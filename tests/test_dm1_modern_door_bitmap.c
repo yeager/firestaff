@@ -50,6 +50,30 @@ int main(void)
     localToGlobal[0] = 7;
     good &= check(dm1_modern_door_bitmap_capture(&snapshot, loader, &source,
                    localToGlobal, 1, 2), "original panel/ornament capture failed");
+    {
+        Dm1ModernDoorBitmap vertical = {0};
+        Dm1ModernSourceDoor original = {0};
+        original.present = original.thingPresent = original.vertical = 1;
+        original.rawSquare = 0x93;
+        original.frontGraphic[0] = 248;
+        original.frontGraphic[1] = 247;
+        original.frontGraphic[2] = 246;
+        good &= check(dm1_modern_door_bitmap_capture(&vertical, loader,
+                        &original, NULL, 0, 0), "vertical capture failed");
+        good &= check(dm1_modern_door_bitmap_is_pc34_map0_d1(
+                          &vertical, &original),
+                      "original PC34 D1 panel admission failed");
+        vertical.panel[0].pixels[0] ^= 1u;
+        good &= check(!dm1_modern_door_bitmap_is_pc34_map0_d1(
+                          &vertical, &original),
+                      "modified source panel was admitted");
+        vertical.panel[0].pixels[0] ^= 1u;
+        original.rawSquare = 0x94;
+        good &= check(!dm1_modern_door_bitmap_is_pc34_map0_d1(
+                          &vertical, &original),
+                      "nonpartial door state was admitted");
+        dm1_modern_door_bitmap_clear(&vertical);
+    }
     panel = M11_AssetLoader_Load(loader, 248);
     ornament = M11_AssetLoader_Load(loader, 448);
     if (good && panel && ornament) {

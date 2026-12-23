@@ -2260,6 +2260,8 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     int reviewedBound = 0;
     int previewBound = 0;
     int sourceItemBound = 0;
+    int liveD1Panel = 0;
+    int liveD1Requested = 0;
     int wasEligible = previousEligible;
     const char* enabled = getenv("FIRESTAFF_DM1_MODERN_3D");
     const char* sourceItemEnabled = getenv("FIRESTAFF_DM1_MODERN_SOURCE_ITEM");
@@ -2293,6 +2295,14 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
         map->width > DM1_MODERN_GRID_SIZE || map->height > DM1_MODERN_GRID_SIZE) return 0;
     if (view->world.party.mapX < 0 || view->world.party.mapX >= map->width ||
         view->world.party.mapY < 0 || view->world.party.mapY >= map->height) return 0;
+    liveD1Requested = mapIndex == 0 && map->width > 6 && map->height > 9 &&
+        view->world.party.mapX == 6 && view->world.party.mapY == 9 &&
+        (view->world.party.direction & 3) == 3 &&
+        tiles->squareData[5 * map->height + 9] == 0x93 &&
+        getenv("FIRESTAFF_DM1_MODERN_GPU_D1_PANEL") &&
+        strcmp(getenv("FIRESTAFF_DM1_MODERN_GPU_D1_PANEL"), "1") == 0 &&
+        getenv("FIRESTAFF_DM1_MODERN_GPU") &&
+        strcmp(getenv("FIRESTAFF_DM1_MODERN_GPU"), "1") == 0;
     {
         unsigned char partySquare = tiles->squareData[
             view->world.party.mapX * map->height + view->world.party.mapY];
@@ -2318,7 +2328,8 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
         square = tiles->squareData[x * map->height + z];
         element = (square & DUNGEON_SQUARE_MASK_TYPE) >> 5;
         if (element == DUNGEON_ELEMENT_DOOR && (square & 7) >= 1 &&
-            (square & 7) <= 3) return 0;
+            (square & 7) <= 3 &&
+            !(liveD1Requested && x == 5 && z == 9)) return 0;
         if ((square & DUNGEON_SQUARE_MASK_THING_LIST) && !view->world.things)
             return 0;
         if (element != DUNGEON_ELEMENT_WALL && element != DUNGEON_ELEMENT_CORRIDOR &&
@@ -2719,10 +2730,37 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
             if (forward > 0 && forward <= 5 && abs(side) <= forward + 1 &&
                 scene.sourceClass[z][x] == 4 &&
                 !m11_dm1_modern_source_cell_occluded(tiles, map,
-                    view->world.party.mapX, view->world.party.mapY, x, z))
-                gpuEligible = 0;
+                    view->world.party.mapX, view->world.party.mapY, x, z)) {
+                if (!(liveD1Requested && x == 5 && z == 9 &&
+                      scene.sourceDoor[z][x].rawSquare == 0x93))
+                    gpuEligible = 0;
+                else liveD1Panel = 1;
+            }
         }
-    if (gpuEligible)
+    if (liveD1Requested && (!gpuEligible || !liveD1Panel)) return 0;
+    if (gpuEligible && liveD1Panel) {
+        Dm1ModernDoorBitmap snapshot = {0};
+        uint8_t *panelRgba = (uint8_t *)malloc(96u * 88u * 4u);
+        const Dm1ModernSourceDoor *source = &scene.sourceDoor[9][5];
+        int paletteLevel = M11_GameView_GetDungeonPaletteIndex(view);
+        if (panelRgba && paletteLevel == 0 &&
+            dm1_modern_door_bitmap_capture(&snapshot,
+                (M11_AssetLoader *)&view->assetLoader, source, NULL, 0,
+                (unsigned)paletteLevel) &&
+            dm1_modern_door_bitmap_is_pc34_map0_d1(&snapshot, source) &&
+            dm1_modern_door_bitmap_bind_panel_preview(&scene, 5, 9, 0,
+                &snapshot, panelRgba, 96u * 88u * 4u) &&
+            dm1_modern_door_bitmap_set_pc34_zone_preview_state(&scene,
+                5, 9, 3))
+            usedGpu = dm1_modern_backend_render(&scene, &camera,
+                                                materialsRevision, &frame);
+        dm1_modern_door_bitmap_clear(&snapshot);
+        scene.materials[15].albedo = (Dm1ModernTexture){0};
+        free(panelRgba);
+        /* This source partial state is not represented by the CPU marcher.
+         * If GPU upload/render fails, restore the original presentation. */
+        if (!usedGpu) return 0;
+    } else if (gpuEligible)
         usedGpu = dm1_modern_backend_render(&scene, &camera,
                                            materialsRevision, &frame);
     if (!usedGpu && !dm1_modern_scene_render(&scene, &camera, &frame)) return 0;
