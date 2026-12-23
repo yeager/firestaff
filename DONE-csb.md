@@ -8414,3 +8414,25 @@ Thing chain changes 2,336 RGB pixels; removing it restores the prior
 frame byte for byte. The English capture was visually inspected. Wall
 alcove chests still reject the complete 3D frame, and this result does
 not establish live gameplay or same-state emulator parity.
+
+## V2.2 original F31 C05-C10 floor objects in the isolated 3D viewport
+
+ReDMCSB `DUNGEON.C` F0141 and `DUNVIEW.C` F0115 map the packed C05-C10
+Thing subtype through G0237/G0209 to a native floor bitmap. The V2.2
+viewport now accepts the six floor object families, extracts F31 subtypes
+from their original record layouts, applies G2028 D0/D3 visibility and
+the G0209 right-side flip for native images 498, 562 and 578, and caches
+each source bitmap and mesh by graphic identity. The source scroll also
+uses the F31 floor-object visibility gate. The original F31 item range
+needs widths up to 80 pixels; bounded decode and silhouette geometry now
+accept that width.
+
+English and Japanese original-media tests decode and build 3D meshes for
+all 180 C05-C10 subtype mappings. Both offscreen GPU probes pass original
+art from synthetic weapon, armour and junk Things in an original dungeon
+chain: respectively 1,069, 790 and 260 RGB pixels change, and each
+removal restores the prior frame byte for byte. Existing scroll, potion,
+chest, mummy and rockpile checks also pass. A 120-frame static source-actor
+sample measured 1.224 ms p95 on the local integrated GPU. These tests do
+not prove an actual gameplay object sequence, pile shifts, wall alcoves,
+projectiles or same-state emulator parity.

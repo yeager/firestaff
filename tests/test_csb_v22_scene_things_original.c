@@ -72,7 +72,7 @@ static int check_edition(const char *path)
         scroll.cell = 0;
         if (!csb_v22_scene_scroll_position_pc34(
                 &scroll, 0, &visible_scroll, &scroll_x, &scroll_z) ||
-            !visible_scroll) goto cleanup;
+            visible_scroll) goto cleanup;
         scroll.type = 8;
         scroll.object_subtype = 6;
         if (!csb_v22_scene_potion_position_pc34(
@@ -126,6 +126,17 @@ static int check_edition(const char *path)
             if (csb_v22_scene_chest_position_pc34(
                     &scroll, 0, &visible_scroll, &mirrored,
                     &scroll_x, &scroll_z)) goto cleanup;
+            scroll.type = 10;
+            scroll.object_subtype = 42;
+            scroll.view_square = 3;
+            scroll.cell = 1;
+            if (!csb_v22_scene_floor_object_position_pc34(
+                    &scroll, 0, 562, &visible_scroll, &mirrored,
+                    &scroll_x, &scroll_z) || !visible_scroll || !mirrored)
+                goto cleanup;
+            if (!csb_v22_scene_floor_object_position_pc34(
+                    &scroll, 0, 563, &visible_scroll, &mirrored,
+                    &scroll_x, &scroll_z) || mirrored) goto cleanup;
         }
     }
     {

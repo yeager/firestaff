@@ -917,6 +917,10 @@ int main(int argc, char **argv)
         double milliseconds[120];
         uint64_t frequency = SDL_GetPerformanceFrequency();
         int frame;
+        if (!csb_v22_gl_viewport_draw(
+                &viewport, profile, runtime, initial_palette,
+                view_projection, first, pixels, WIDTH * 4,
+                &viewport_quads)) goto cleanup;
         memcpy(saved, first, pixels);
         for (frame = -20; frame < 120; ++frame) {
             uint64_t start = SDL_GetPerformanceCounter();
@@ -1477,6 +1481,66 @@ int main(int argc, char **argv)
                 view_projection, second, pixels, WIDTH * 4,
                 &viewport_quads) ||
             memcmp(saved, second, pixels) != 0) goto cleanup;
+    }
+    {
+        static const int types[3] = {5, 6, 10};
+        static const int subtypes[3] = {23, 3, 25};
+        size_t changed_by_type[3] = {0, 0, 0};
+        int sample;
+        for (sample = 0; sample < 3; ++sample) {
+            uint8_t *expanded, *group_record;
+            int type = types[sample];
+            int old_size = dungeon.raw_size;
+            int old_base = dungeon.thing_data_bases[type];
+            int old_count = dungeon.thing_type_counts[type];
+            uint8_t old_next[2];
+            if (old_count != 0 || old_size < 1 || old_size > 16000000 ||
+                !csb_v22_gl_viewport_draw(
+                    &viewport, profile, runtime, initial_palette,
+                    view_projection, saved, pixels, WIDTH * 4,
+                    &viewport_quads) ||
+                !(expanded = (uint8_t *)realloc(
+                      dungeon.raw_data, (size_t)old_size + 8u))) goto cleanup;
+            dungeon.raw_data = expanded;
+            dungeon.raw_size = old_size + 8;
+            dungeon.thing_data_bases[type] = old_size;
+            dungeon.thing_type_counts[type] = 1;
+            group_record = (uint8_t *)csb_v1_dungeon_get_thing_record(
+                &dungeon, 0x1003u, NULL, NULL, NULL);
+            if (!group_record || group_record[0] != 0xfeu ||
+                group_record[1] != 0xffu) goto cleanup;
+            old_next[0] = group_record[0];
+            old_next[1] = group_record[1];
+            expanded[old_size] = 0xfeu;
+            expanded[old_size + 1] = 0xffu;
+            memset(expanded + old_size + 2, 0, 6u);
+            expanded[old_size + 2] = (uint8_t)subtypes[sample];
+            group_record[0] = 0x00u;
+            group_record[1] = (uint8_t)(type << 2);
+            if (!csb_v22_gl_viewport_draw(
+                    &viewport, profile, runtime, initial_palette,
+                    view_projection, second, pixels, WIDTH * 4,
+                    &viewport_quads)) goto cleanup;
+            for (i = 0; i < pixels; i += 4u)
+                changed_by_type[sample] +=
+                    memcmp(saved + i, second + i, 3u) != 0;
+            if (sample == 2 &&
+                !write_capture(getenv("FIRESTAFF_CSB_V22_JUNK_CAPTURE"),
+                               second)) goto cleanup;
+            group_record[0] = old_next[0];
+            group_record[1] = old_next[1];
+            dungeon.thing_type_counts[type] = old_count;
+            dungeon.thing_data_bases[type] = old_base;
+            if (changed_by_type[sample] < 20u ||
+                !csb_v22_gl_viewport_draw(
+                    &viewport, profile, runtime, initial_palette,
+                    view_projection, second, pixels, WIDTH * 4,
+                    &viewport_quads) ||
+                memcmp(saved, second, pixels) != 0) goto cleanup;
+        }
+        printf("CSB V2.2 floor object viewport: weapon=%zu armour=%zu junk=%zu restored=yes\n",
+               changed_by_type[0], changed_by_type[1],
+               changed_by_type[2]);
     }
     printf("CSB V2.2 reusable GL: door=%d entrance=%d active=%d actors=%d uploads=%llu changed=%zu transitions=%zu palette_changed=%zu atmosphere_changed=%zu bloom_changed=%zu contact_changed=%zu viewport_contact_changed=%zu reflection_changed=%zu diffuse_ibl_changed=%zu integrated_reflection_changed=%zu temporal_changed=%zu temporal_blend_changed=%zu camera_reprojection_changed=%zu motion_blur_changed=%zu actor_motion_blur_changed=%zu actor_reorder=exact/duplicate-rejected viewport_temporal_changed=%zu viewport_motion_changed=%zu exposure_changed=%zu actor_changed=%zu group_changed=%zu active_changed=%zu turn_changed=%zu rock_changed=%zu rock_attack_changed=%zu scroll_changed=%zu scroll_viewport_changed=%zu potion_viewport_changed=%zu chest_viewport_changed=%zu viewport=door/entrance/palette/invalid/unresolved-gate/active-mummy/rockpile restored=yes\n",
            quads, entrance_quads, active_quads, active_actor_count,

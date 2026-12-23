@@ -1,5 +1,6 @@
 #include "csb_v22_fmtowns_mummy_material.h"
 #include "csb_v22_fmtowns_material.h"
+#include "csb_v22_mummy_mesh.h"
 
 #include <stdint.h>
 #include <stdio.h>
@@ -87,6 +88,43 @@ static int check_edition(const char *graphics_path, const char *executable_path)
         transparent + opaque != (size_t)width * height) goto cleanup;
     printf("original F31 chest: %dx%d opaque=%zu transparent=%zu\n",
            width, height, opaque, transparent);
+    {
+        static const int family_count[11] = {
+            0, 0, 0, 0, 0, 46, 58, 1, 21, 1, 53
+        };
+        CSB_V22_MummyMesh *mesh = malloc(sizeof(*mesh));
+        int decoded = 0;
+        if (!mesh) goto cleanup;
+        for (int type = 5; type <= 10; ++type) {
+            for (int subtype = 0; subtype < family_count[type]; ++subtype) {
+                if (!csb_v22_fmtowns_floor_object_build(
+                        graphics, graphics_size, palette, type, subtype,
+                        rgba, sizeof(rgba), &width, &height)) {
+                    fprintf(stderr, "floor mapping failed type=%d subtype=%d\n",
+                            type, subtype);
+                    goto cleanup;
+                }
+                if (!csb_v22_mummy_mesh_build(
+                        rgba, (size_t)width * height * 4u,
+                        width, height, mesh)) {
+                    fprintf(stderr, "floor mesh failed type=%d subtype=%d\n",
+                            type, subtype);
+                    free(mesh);
+                    goto cleanup;
+                }
+                ++decoded;
+            }
+            if (csb_v22_fmtowns_floor_object_build(
+                    graphics, graphics_size, palette, type,
+                    family_count[type], rgba, sizeof(rgba),
+                    &width, &height)) {
+                free(mesh);
+                goto cleanup;
+            }
+        }
+        free(mesh);
+        printf("original F31 floor object mappings decoded=%d\n", decoded);
+    }
     ok = 1;
 cleanup:
     free(graphics);
@@ -98,7 +136,7 @@ int main(int argc, char **argv)
 {
     if (argc != 5 || !check_edition(argv[1], argv[2]) ||
         !check_edition(argv[3], argv[4])) {
-        fputs("FAIL: original F31 scroll aspect\n", stderr);
+        fputs("FAIL: original F31 floor object aspects\n", stderr);
         return 1;
     }
     return 0;

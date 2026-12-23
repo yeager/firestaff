@@ -3717,19 +3717,27 @@ The isolated V2.2 viewport now draws F31 scroll Things from original art.
 Its source-cell placement was tested by inserting a synthetic scroll into
 an original Thing chain because neither shipped F31 startup dungeon contains
 a scroll. Verify a real scroll in live gameplay or an original save, and
-compare its same-state framing with an emulator capture. Other object Thing
-classes remain unsupported and must still reject the complete 3D frame.
+compare its same-state framing with an emulator capture. Projectiles,
+explosions and unsupported creature aspects still reject the 3D frame.
 
 F31 potion floor Things now render in the isolated V2.2 viewport. The F31
 `G2028` source zone and D0/D3 cell gates are applied, but per-pile shifts
 and exact source coordinate projection are not yet reproduced in 3D.
 Verify an original save or live dungeon containing
 a potion against a same-state emulator capture, including item pickup and
-multiple objects in one source cell. Other floor object families and wall
-alcove objects remain unsupported.
+multiple objects in one source cell. Wall alcove objects remain unsupported.
 
 The F31 floor chest now draws in the isolated 3D viewport with its source
 right-side flip. Add the separate native alcove bitmap and source wall
 ornament admission before displaying chests embedded in walls. Verify
 pickup, container contents, pile shifts and source frame placement against
 an emulator capture once the V2.2 path is connected to live M11 gameplay.
+
+All six F31 C05-C10 floor-object families now have bounded original-art
+materials and isolated 3D viewport paths. Verify live pickup/drop and
+multiple objects per cell with source F0115 pile shifts. The viewport still
+admits at most eight visible actor draws; measure and extend that limit for
+real crowded scenes. Wall alcove objects, projectiles, explosions and most
+creature species remain unsupported. Measure cold first-use and moving
+object frames in the eventual M11 presentation, beyond the static local
+1.224 ms p95 sample.

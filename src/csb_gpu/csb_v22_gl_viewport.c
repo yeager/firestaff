@@ -10,11 +10,12 @@
 #include "csb_v22_mummy_aspect_pc34.h"
 #include "csb_v22_fmtowns_mummy_material.h"
 #include "csb_v22_mummy_mesh.h"
+#include "csb_v1_viewport_pc34_compat.h"
 
 #include <stdlib.h>
 #include <string.h>
 
-#define CSB_V22_VIEWPORT_CREATURE_ASPECTS 17
+#define CSB_V22_VIEWPORT_CREATURE_ASPECTS 99
 
 typedef struct CSB_V22_ViewportCreatureAspect {
     uint8_t rgba[CSB_V22_F31_MUMMY_MAX_RGBA_BYTES];
@@ -177,50 +178,35 @@ static int prepare_scene_actors(
     for (item = 0; item < resolved.count; ++item) {
         const CSB_V22_SceneThing *group = &resolved.items[item];
         int member;
-        if (group->type == 7 || group->type == 8 || group->type == 9) {
-            int slot = 10;
-            CSB_V22_ViewportCreatureAspect *cached =
-                &state->creature_aspects[slot];
+        if (group->type >= 5 && group->type <= 10) {
+            int native_graphic, slot;
+            CSB_V22_ViewportCreatureAspect *cached;
             float actor_x, actor_z;
             int visible, mirror = 0, width, height;
-            if (group->type == 8) {
-                /* ReDMCSB DUNGEON.C G0237 rows 2..22 share four
-                 * F31 native potion bitmaps by source subtype. */
-                if (group->object_subtype <= 5) slot = 11;
-                else if (group->object_subtype <= 15) slot = 12;
-                else if (group->object_subtype <= 19) slot = 13;
-                else if (group->object_subtype == 20) slot = 14;
-                else return -1;
-                cached = &state->creature_aspects[slot];
-                if (!csb_v22_scene_potion_position_pc34(
-                        group, runtime->party_dir, &visible,
-                        &actor_x, &actor_z)) return -1;
-            } else if (group->type == 9) {
-                if (!csb_v22_scene_chest_position_pc34(
-                        group, runtime->party_dir, &visible, &mirror,
-                        &actor_x, &actor_z)) return -1;
-                slot = 15 + mirror;
-                cached = &state->creature_aspects[slot];
-            } else if (!csb_v22_scene_scroll_position_pc34(
-                           group, runtime->party_dir, &visible,
-                           &actor_x, &actor_z)) return -1;
+            native_graphic =
+                csb_v1_viewport_f0115_first_object_native_graphic_pc34(
+                    group->type, group->object_subtype);
+            if (native_graphic < 498 || native_graphic > 583 ||
+                !csb_v22_scene_floor_object_position_pc34(
+                    group, runtime->party_dir, native_graphic,
+                    &visible, &mirror, &actor_x, &actor_z)) return -1;
             if (!visible) continue;
             if (count >= CSB_V22_GL_MAX_ACTORS) return -1;
+            slot = 10 + native_graphic - 498;
+            if (mirror) {
+                /* ReDMCSB DUNVIEW.C G0209:1424-1510 flags these
+                 * three source aspects for a right-side bitmap flip. */
+                slot = native_graphic == 498 ? 96 :
+                    native_graphic == 562 ? 97 : 98;
+            }
+            cached = &state->creature_aspects[slot];
             if (!cached->valid) {
                 int quad, vertex;
-                int built = group->type == 7
-                    ? csb_v22_fmtowns_scroll_build(
-                          graphics, graphics_size, palette, cached->rgba,
-                          sizeof(cached->rgba), &width, &height)
-                    : group->type == 8
-                    ? csb_v22_fmtowns_potion_build(
-                          graphics, graphics_size, palette,
-                          group->object_subtype, cached->rgba,
-                          sizeof(cached->rgba), &width, &height)
-                    : csb_v22_fmtowns_chest_build(
-                          graphics, graphics_size, palette, cached->rgba,
-                          sizeof(cached->rgba), &width, &height);
-                if (!built) return -1;
+                if (!csb_v22_fmtowns_floor_object_build(
+                        graphics, graphics_size, palette,
+                        group->type, group->object_subtype,
+                        cached->rgba, sizeof(cached->rgba),
+                        &width, &height)) return -1;
                 if (mirror)
                     for (int y = 0; y < height; ++y)
                         for (int x = 0; x < width / 2; ++x)

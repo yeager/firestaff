@@ -47,7 +47,7 @@ int csb_v22_mummy_mesh_build(
     float w, dx, dy;
     int x, y, opaque_count = 0;
     if (!rgba || !output || width < 1 || height < 1 ||
-        width > 64 || height > 96 ||
+        width > 80 || height > 96 ||
         rgba_size < (size_t)width * height * 4u) return 0;
     for (y = 0; y < height; ++y)
         for (x = 0; x < width; ++x) {

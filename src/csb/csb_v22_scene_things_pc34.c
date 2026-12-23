@@ -106,6 +106,17 @@ int csb_v22_scene_things_collect_pc34(
             item->type = (uint8_t)type;
             item->cell = (uint8_t)(thing >> 14);
             item->object_subtype = 0xffu;
+            if (type == 5 || type == 6 || type == 10) {
+                unsigned subtype, maximum;
+                /* ReDMCSB DEFS.H WEAPON/ARMOUR/JUNK:1381-1400,
+                 * 1417-1433,1499-1515 keeps F31 Type in the low
+                 * seven bits of the record word at +2. */
+                if (record_size < 4) return 0;
+                subtype = (unsigned)record[2] & 0x7fu;
+                maximum = type == 5 ? 45u : type == 6 ? 57u : 52u;
+                if (subtype > maximum) return 0;
+                item->object_subtype = (uint8_t)subtype;
+            }
             if (type == 7) item->object_subtype = 0;
             if (type == 8) {
                 unsigned subtype;
@@ -259,31 +270,17 @@ static int cell_in_f0115_order(int view_square, int view_cell)
     return 1;
 }
 
-static int floor_object_position(
+static int f31_floor_object_position(
     const CSB_V22_SceneThing *object, int party_direction,
-    int *out_visible, float *out_x, float *out_z)
-{
-    int view_cell;
-    if (!object || object->cell > 3 ||
-        object->view_square >= CSB_V22_SCENE_SNAPSHOT_CELLS ||
-        party_direction < 0 || party_direction > 3 || !out_visible ||
-        !out_x || !out_z) return 0;
-    /* ReDMCSB DUNVIEW.C F0115:4830-4854 advances source cell ordinals
-     * before drawing an object's native bitmap. D0/D1/D4 use the same
-     * cell order as quarter-square creatures. */
-    view_cell = ((int)object->cell - party_direction + 4) & 3;
-    *out_visible = cell_in_f0115_order(object->view_square, view_cell);
-    return position_for_cell(object, party_direction, object->cell,
-                             out_x, out_z);
-}
+    int *out_visible, float *out_x, float *out_z);
 
 int csb_v22_scene_scroll_position_pc34(
     const CSB_V22_SceneThing *scroll, int party_direction,
     int *out_visible, float *out_x, float *out_z)
 {
     return scroll && scroll->type == 7 &&
-        floor_object_position(scroll, party_direction, out_visible,
-                              out_x, out_z);
+        f31_floor_object_position(scroll, party_direction, out_visible,
+                                  out_x, out_z);
 }
 
 static int f31_floor_object_position(
@@ -325,21 +322,35 @@ int csb_v22_scene_chest_position_pc34(
     const CSB_V22_SceneThing *chest, int party_direction,
     int *out_visible, int *out_mirror, float *out_x, float *out_z)
 {
+    return chest && chest->type == 9 && chest->object_subtype == 0 &&
+        csb_v22_scene_floor_object_position_pc34(
+            chest, party_direction, 498, out_visible, out_mirror,
+            out_x, out_z);
+}
+
+int csb_v22_scene_floor_object_position_pc34(
+    const CSB_V22_SceneThing *object, int party_direction,
+    int native_graphic, int *out_visible, int *out_mirror,
+    float *out_x, float *out_z)
+{
     static const int8_t lane[19] = {
         0, -1, 1, 0, -1, 1, 0, -1, 1, -2, 2,
         0, -1, 1, -2, 2, 0, -1, 1
     };
     int view_cell;
-    if (!chest || chest->type != 9 || chest->object_subtype != 0 ||
+    if (!object || object->type < 5 || object->type > 10 ||
+        native_graphic < 498 || native_graphic > 583 ||
         !out_mirror || !f31_floor_object_position(
-            chest, party_direction, out_visible, out_x, out_z)) return 0;
-    /* ReDMCSB DUNVIEW.C G0209:1424 marks the chest FLIP_ON_RIGHT;
-     * G2026:371 and F0115:4995-4998 flip the F31 native bitmap on
-     * the right lane or the center lane's right cells. */
-    view_cell = ((int)chest->cell - party_direction + 4) & 3;
-    *out_mirror = lane[chest->view_square] >= 1 ||
-        (lane[chest->view_square] == 0 &&
-         (view_cell == 1 || view_cell == 2));
+            object, party_direction, out_visible, out_x, out_z)) return 0;
+    /* ReDMCSB DUNVIEW.C G0209:1424-1510 marks native items 498,
+     * 562 and 578 FLIP_ON_RIGHT. G2026:371 and F0115:4995-4998
+     * flip them on the right lane or center lane's right cells. */
+    view_cell = ((int)object->cell - party_direction + 4) & 3;
+    *out_mirror = (native_graphic == 498 || native_graphic == 562 ||
+                   native_graphic == 578) &&
+        (lane[object->view_square] >= 1 ||
+         (lane[object->view_square] == 0 &&
+          (view_cell == 1 || view_cell == 2)));
     return 1;
 }
 

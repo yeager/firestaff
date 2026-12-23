@@ -38,7 +38,7 @@ static int build_source_aspect(
             graphics, graphics_size, (uint16_t)item,
             indexed, sizeof(indexed), &receipt) ||
         receipt.width == 0 || receipt.height == 0 ||
-        receipt.width > 64 || receipt.height > 96 ||
+        receipt.width > 80 || receipt.height > 96 ||
         (required = receipt.pixel_count * 4u) > output_size ||
         !csb_v22_material_from_indexed(
             indexed, receipt.width, receipt.height, palette_rgb6,
@@ -97,9 +97,9 @@ int csb_v22_fmtowns_scroll_build(
     /* ReDMCSB DUNGEON.C F0141:1136-1162 maps C07 to scroll object info;
      * DUNVIEW.C F0115:4854-4874 selects native graphic 500 and blits
      * with color 10 transparent in F31 MEDIA720. */
-    return build_source_aspect(graphics, graphics_size, palette_rgb6,
-                               500u, 10u, output_rgba, output_size,
-                               out_width, out_height);
+    return csb_v22_fmtowns_floor_object_build(
+        graphics, graphics_size, palette_rgb6, 7, 0, output_rgba,
+        output_size, out_width, out_height);
 }
 
 int csb_v22_fmtowns_potion_build(
@@ -108,16 +108,12 @@ int csb_v22_fmtowns_potion_build(
     uint8_t *output_rgba, size_t output_size,
     int *out_width, int *out_height)
 {
-    int item;
     /* ReDMCSB DUNGEON.C F0141:1157-1159 selects potion object info;
      * DUNVIEW.C F0115:4927-4933 maps its G0209 aspect to the native
      * bitmap. The V1 F0115 mapper preserves those source table rows. */
-    item = csb_v1_viewport_f0115_first_object_native_graphic_pc34(
-        8, subtype);
-    if (item < 498 || item > 583) return 0;
-    return build_source_aspect(graphics, graphics_size, palette_rgb6,
-                               (unsigned)item, 10u, output_rgba,
-                               output_size, out_width, out_height);
+    return csb_v22_fmtowns_floor_object_build(
+        graphics, graphics_size, palette_rgb6, 8, subtype, output_rgba,
+        output_size, out_width, out_height);
 }
 
 int csb_v22_fmtowns_chest_build(
@@ -129,9 +125,29 @@ int csb_v22_fmtowns_chest_build(
     /* ReDMCSB DUNGEON.C F0141:1152-1154 selects C09 container info;
      * DUNVIEW.C G0209:1424 and F0115:4927-4935 use native item 498
      * for the floor chest, with color 10 transparent. */
+    return csb_v22_fmtowns_floor_object_build(
+        graphics, graphics_size, palette_rgb6, 9, 0, output_rgba,
+        output_size, out_width, out_height);
+}
+
+int csb_v22_fmtowns_floor_object_build(
+    const uint8_t *graphics, size_t graphics_size,
+    const uint8_t palette_rgb6[256][3], int thing_type, int subtype,
+    uint8_t *output_rgba, size_t output_size,
+    int *out_width, int *out_height)
+{
+    int item;
+    /* ReDMCSB DUNGEON.C F0141:1136-1168 maps C05..C10 subtype to
+     * G0237 object info; DUNVIEW.C F0115:4927-4935 then selects the
+     * G0209 native bitmap at M612=498. The V1 F0115 mapper preserves
+     * that source table for all floor object families. */
+    if (thing_type < 5 || thing_type > 10 || subtype < 0) return 0;
+    item = csb_v1_viewport_f0115_first_object_native_graphic_pc34(
+        thing_type, subtype);
+    if (item < 498 || item > 583) return 0;
     return build_source_aspect(graphics, graphics_size, palette_rgb6,
-                               498u, 10u, output_rgba, output_size,
-                               out_width, out_height);
+                               (unsigned)item, 10u, output_rgba,
+                               output_size, out_width, out_height);
 }
 
 int csb_v22_fmtowns_mummy_front_build(
