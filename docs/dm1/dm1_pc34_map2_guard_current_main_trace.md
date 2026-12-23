@@ -319,3 +319,19 @@ ReDMCSB `CLIKMENU.C` F0366 owns the public relative movement attempt;
 uses the corresponding Firestaff `F0702` source topology projection and
 ordinary pointer, rune, mouth, movement, and idle inputs. No creature,
 resource, tile, timer, or RNG state was installed by the replay.
+
+## Source-paid south edge after the handoff
+
+The normal-resource controller remained at the T30348 `(0,4,N)` frontier.
+Two public idle ticks retained HP30/37/48 and IAIDO stamina71, while live
+group37 moved from `(1,5)` to `(1,6)` at T30350; group36 remained `(0,2)`.
+Original map3 `(0,5)` then had square byte32 (corridor), no group occupant,
+nearest live group distance two, and no resident-contact safety rejection.
+`F0702` projected `MOVE_OK` to `(0,5)`. One public backward input moved there
+at T30351 with HP30/37/48 and stamina69; both resident groups retained their
+source owners. The bounded diagnostic intentionally stopped after this edge,
+so neither an onward route nor map4 is established. Its controller edit was
+not retained. Local original-media receipt:
+`.codex-scratch/map3-prisoner-south-replay/run-qudtp7r8/result.json`, exit 1,
+profile SHA-256 `2c8e4798351a76c2b6dc6f94dc1a8c240ab4308c92eae9776805d345bd9f005b`,
+log SHA-256 `1a76e789cd1e11acc9a1f1cde483739bb88f5e84fdead8799eeee094f9bb8f28`.
