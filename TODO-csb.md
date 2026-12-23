@@ -4059,3 +4059,9 @@ latency and GPU upload before closing the performance work.
 The source-light sRGB lookup likewise preserves the isolated image while
 reducing CPU material setup. Measure its effect in M11's actual palette
 changes after the V2.2 frame path is connected.
+
+For CSB, make `V2.2 Modern` admit only the authenticated F31 3D frame
+route. The current resolver and M12 menu still admit the old finished
+bitmap pack; update both gates together with the live M11 hook, and
+retain Original source graphics and V2.1 fallback. See the M11 handoff
+in `docs/design/CSB_V22_3D_PIPELINE.md`.

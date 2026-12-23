@@ -425,6 +425,15 @@ Original mode remains source-owned.
 
 ## M11 integration handoff
 
+For CSB, the requested `V2.2 Modern` presentation is the 3D mode.
+`Original` continues to use the source graphics. A finished bitmap art
+pack alone must not admit CSB V2.2 once the 3D route is connected;
+`csb_pm_modern_available()` currently accepts either that pack or the
+default-off 3D signal, and `M12_StartupMenu_GetLaunchGate()` checks the
+pack. Replace both admission decisions as one reviewed launch change
+after the live 3D frame hook and full run below are verified. Preserve
+V2.1 as the safe fallback for unsupported editions and frame failures.
+
 The Linux `firestaff_csb_v22_gpu` CMake target currently builds outside the
 default executable and is not linked into M11. Keep the GL bridge behind a
 build guard on platforms without the required SDL3/OpenGL 3.3 support.

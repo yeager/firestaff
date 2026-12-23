@@ -9205,3 +9205,12 @@ output hash. Complete English and Japanese original-media GPU probes
 pass; English source-scene and Mummy captures remain byte-for-byte
 identical. This measures only CPU environment construction, not a live
 palette switch or frame budget.
+
+## V2.2 Modern mode ownership decision
+
+The CSB 3D design and integration handoff now record the selected
+product behavior: `V2.2 Modern` is the 3D mode, and `Original` keeps the
+source graphics. The existing bitmap-pack admission still appears in
+the resolver and M12 menu, so the document explicitly requires both
+gates and the live frame hook to change together. No playable 3D
+launch is claimed by this documentation change.
