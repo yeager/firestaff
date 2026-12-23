@@ -3434,6 +3434,9 @@ int main(int argc, char **argv)
         int old_count = dungeon.thing_type_counts[14];
         uint8_t old_next[2];
         size_t low_energy_changed = 0;
+        size_t other_changed[3] = {0, 0, 0};
+        static const uint8_t other_slots[3] = {0x81u, 0x83u, 0x86u};
+        int sample;
         if (old_count != 0 || old_size < 1 || old_size > 16000000 ||
             !csb_v22_gl_viewport_draw(
                 &viewport, profile, runtime, initial_palette,
@@ -3460,7 +3463,7 @@ int main(int argc, char **argv)
         expanded[old_size + 6] = 0x34u;
         expanded[old_size + 7] = 0x12u;
         group_record[0] = 0x00u;
-        group_record[1] = 0x38u;
+        group_record[1] = 0x78u; /* C14 at cell 1, clear of the group */
         if (!csb_v22_gl_viewport_draw(
                 &viewport, profile, runtime, initial_palette,
                 view_projection, second, pixels, WIDTH * 4,
@@ -3479,7 +3482,18 @@ int main(int argc, char **argv)
         for (i = 0; i < pixels; i += 4u)
             low_energy_changed +=
                 memcmp(saved + i, second + i, 3u) != 0;
-        expanded[old_size + 2] = 0x81u;
+        for (sample = 0; sample < 3; ++sample) {
+            expanded[old_size + 2] = other_slots[sample];
+            expanded[old_size + 4] = 0xffu;
+            if (!csb_v22_gl_viewport_draw(
+                    &viewport, profile, runtime, initial_palette,
+                    view_projection, second, pixels, WIDTH * 4,
+                    &viewport_quads)) goto cleanup;
+            for (i = 0; i < pixels; i += 4u)
+                other_changed[sample] +=
+                    memcmp(saved + i, second + i, 3u) != 0;
+        }
+        expanded[old_size + 2] = 0x82u; /* rotating lightning needs direction */
         expanded[old_size + 4] = 0xffu;
         if (csb_v22_gl_viewport_draw(
                 &viewport, profile, runtime, initial_palette,
@@ -3491,13 +3505,16 @@ int main(int argc, char **argv)
         dungeon.thing_data_bases[14] = old_base;
         if (fireball_viewport_changed < 50u ||
             low_energy_changed >= fireball_viewport_changed ||
+            other_changed[0] < 20u || other_changed[1] < 20u ||
+            other_changed[2] < 20u ||
             !csb_v22_gl_viewport_draw(
                 &viewport, profile, runtime, initial_palette,
                 view_projection, second, pixels, WIDTH * 4,
                 &viewport_quads) ||
             memcmp(saved, second, pixels) != 0) goto cleanup;
-        printf("CSB V2.2 F31 source fireball projectile viewport: full=%zu low=%zu unsupported=rejected restored=yes\n",
-               fireball_viewport_changed, low_energy_changed);
+        printf("CSB V2.2 F31 source projectile viewport: fireball=%zu low=%zu slime=%zu default=%zu poison=%zu lightning=rejected restored=yes\n",
+               fireball_viewport_changed, low_energy_changed,
+               other_changed[0], other_changed[1], other_changed[2]);
     }
     {
         static const int types[4] = {5, 6, 10, 5};

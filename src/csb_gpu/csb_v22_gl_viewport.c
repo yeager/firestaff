@@ -16,7 +16,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define CSB_V22_VIEWPORT_CREATURE_ASPECTS 245
+#define CSB_V22_VIEWPORT_CREATURE_ASPECTS 248
 #define CSB_V22_VIEWPORT_MATERIAL_CACHE_SLOTS 4
 
 typedef struct CSB_V22_ViewportCreatureAspect {
@@ -368,24 +368,31 @@ static int prepare_scene_actors(
         if (group->type == 14) {
             CSB_V22_ViewportCreatureAspect *cached;
             float actor_x, actor_z;
-            int visible, width, height, quad, vertex;
-            if (group->projectile_slot != 0xff80u ||
+            int visible, width, height, quad, vertex, aspect_slot;
+            aspect_slot = group->projectile_slot == 0xff80u ? 244 :
+                group->projectile_slot == 0xff83u ||
+                group->projectile_slot == 0xff84u ? 245 :
+                group->projectile_slot == 0xff81u ? 246 :
+                group->projectile_slot == 0xff86u ||
+                group->projectile_slot == 0xff87u ? 247 : -1;
+            if (aspect_slot < 0 ||
                 !csb_v22_scene_projectile_position_pc34(
                     group, runtime->party_dir, &visible,
                     &actor_x, &actor_z)) return -1;
             if (!visible) continue;
             if (count >= CSB_V22_GL_MAX_ACTORS ||
-                !(cached = aspect_for_slot(state, 244))) return -1;
+                !(cached = aspect_for_slot(state, aspect_slot))) return -1;
             if (!cached->valid) {
-                if (!csb_v22_fmtowns_fireball_projectile_build(
+                if (!csb_v22_fmtowns_pseudo_projectile_build(
                         graphics, graphics_size, palette,
+                        group->projectile_slot,
                         cached->rgba, sizeof(cached->rgba),
                         &width, &height) ||
                     !csb_v22_mummy_mesh_build(
                         cached->rgba, (size_t)width * height * 4u,
                         width, height, &cached->mesh)) return -1;
-                /* ReDMCSB DUNGEON.C F0142:1165-1190 and DUNVIEW.C
-                 * G0210:1511-1527 select a single nonrotating image.
+                /* ReDMCSB DUNGEON.C F0142:1165-1218 and DUNVIEW.C
+                 * G0210:1511-1527 select nonrotating images.
                  * V2.2 positions its shallow mesh around eye height. */
                 for (quad = 0; quad < cached->mesh.quad_count; ++quad)
                     for (vertex = 0; vertex < 4; ++vertex) {

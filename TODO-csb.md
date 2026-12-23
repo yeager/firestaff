@@ -4080,7 +4080,9 @@ the isolated viewport draws controlled fire/spell/poison/smoke C15 effects.
 Verify natural effect timing and placement, and add C14 projectile GPU
 presentation before admitting their frames in V2.2. The `0xff80` fireball
 has a verified original F31 material, source-visible cell admission and
-isolated GPU silhouette; other C14 aspects, natural event timing, matched
+isolated GPU silhouette. Slime, default and poison pseudo-Thing materials
+and isolated silhouettes are also verified. Rotating lightning and object
+projectile aspects, natural event timing, matched
 emulator placement and live M11 presentation remain open. D0C's M636 pattern,
 rebirth and fluxcage still need their own source routes. The
 original startup dungeons contain no stored C14/C15 records; exercise a

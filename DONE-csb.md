@@ -9366,3 +9366,18 @@ C14 Slot is rejected, and removing the projectile restores the exact
 baseline. V2.2's eye-height shallow mesh and perspective scale are modelling
 choices. Natural projectile events, matched emulator framing, other C14
 aspects and M11 presentation remain unverified.
+
+## V2.2 F31 nonrotating pseudo-projectiles
+
+ReDMCSB `DUNGEON.C` F0142:1165-1218 maps fireball, slime, default
+harm/open-door and poison pseudo-Things to projectile aspects 10-13;
+`DUNVIEW.C` G0210:1511-1527 makes each image nonrotating at M613+28..31.
+The material decoder now exposes source items 344-347 for these exact
+Slots. English/Japanese original `GRAPHICS.DAT` checks match all four
+dimensions, indexed hashes and index-10 alpha masks. A controlled C14 in
+the original map-1 chain at a free quarter cell changes 896/19036/5264/845
+pixels for fireball/slime/default/poison on AMD in both editions, and
+891/19026/5274/864 on Mesa software GL. Lower fireball energy changes 250
+AMD pixels and 246 Mesa pixels; rotating lightning remains rejected, and
+removal restores the baseline exactly. These are isolated constructed
+scenes. Natural C14 events and matched emulator frames remain open.
