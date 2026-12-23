@@ -135,6 +135,7 @@ int main(void)
     free(graphics); graphics = NULL;
     door.present = door.thingPresent = 1;
     door.rawSquare = 0x94; /* Original map0 (5,9), without an ornament. */
+    door.vertical = 1;
     door.frontGraphic[0] = 248;
     door.frontGraphic[1] = 247;
     door.frontGraphic[2] = 246;
@@ -311,19 +312,20 @@ int main(void)
             !check_motion_states(&scene, &camera, &gl, &frame, &vertical,
                                  rgba, 2, 1)) goto done;
     }
-    /* Original map0 (5,9) Type0 split movement uses two source F0111
-     * slices at states 1..3 and the full panel at state 4. */
-    door.rawSquare = 0x94;
+    /* Original map0 (1,2) Type0 split movement has the black double-door
+     * ornament; inspect legacy-frame slices without changing live media. */
+    door.rawSquare = 0x9c;
     door.vertical = door.artType = door.mapDoorSet = 0;
+    door.ornamentOrdinal = 1;
     door.frontGraphic[0] = 248;
     door.frontGraphic[1] = 247;
     door.frontGraphic[2] = 246;
     if (!dm1_modern_scene_set_source_door(&scene, 5, 9, &door)) goto done;
-    camera.x = camera.previousX = 4.5f;
-    camera.z = camera.previousZ = 9.5f;
-    camera.yawRadians = camera.previousYawRadians = 0.0f;
+    camera.x = camera.previousX = 5.5f;
+    camera.z = camera.previousZ = 10.5f;
+    camera.yawRadians = camera.previousYawRadians = -1.570796327f;
     if (!dm1_modern_door_bitmap_bind_panel_preview(&scene, 5, 9, 0,
-            &snapshot, rgba, 262144u * 4u) ||
+            &ornamented, rgba, 262144u * 4u) ||
         !dm1_modern_gl_upload_materials(&gl, &scene)) goto done;
     {
         int previous = 0;
@@ -341,15 +343,15 @@ int main(void)
                 !dm1_modern_gl_render(&gl, &scene, &camera, &frame)) goto done;
             samples = panel_samples(&frame);
             save_previews(getenv("FIRESTAFF_DM1_DOOR_PANEL_PREVIEW_DIR"),
-                          20 + state, &snapshot.panel[0], rgba, &frame);
+                          20 + state, &ornamented.panel[0], rgba, &frame);
             printf("split state=%d panelSamples=%d\n", state, samples);
             if (samples <= previous) goto done;
             previous = samples;
         }
     }
-    if (!check_motion_states(&scene, &camera, &gl, &frame, &snapshot,
+    if (!check_motion_states(&scene, &camera, &gl, &frame, &ornamented,
                              rgba, 1, 0) ||
-        !check_motion_states(&scene, &camera, &gl, &frame, &snapshot,
+        !check_motion_states(&scene, &camera, &gl, &frame, &ornamented,
                              rgba, 2, 0)) goto done;
     if (mean[0] == mean[1] && mean[1] == mean[2]) goto done;
     printf("three panel upload+render: %.3f ms total\n", renderNs / 1e6);

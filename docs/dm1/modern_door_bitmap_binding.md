@@ -81,8 +81,11 @@ Those frame tables belong to ReDMCSB's MEDIA009 path. They are **not** the
 PC34 I34E source geometry. The legacy blit coordinates choose the visible
 world rectangle and UV crop. State 0 draws only the frame. In the 448×272
 hidden GL study, Type1 material coverage rises 19,205 → 38,647 → 58,089 →
-70,200 pixels from states 1–4; Type0 split coverage rises 8,417 → 18,164 →
-24,999 → 36,723. These are exploratory coverage checks, not PC34 raster
+70,200 pixels from states 1–4; the original ornamented Type0 split study
+at map0 (1,2) rises 17,476 → 34,438 → 51,914 → 70,200. The earlier
+ornament-free Type0 panel at map0 (5,9) is vertically moving and is only
+used for closed D1/D2/D3 image selection. These are exploratory coverage
+checks, not PC34 raster
 parity.
 
 D3 split states 1–3 fail closed: G0180 asks for a 40-pixel source slice,
