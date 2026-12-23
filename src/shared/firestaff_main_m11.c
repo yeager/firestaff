@@ -44,6 +44,16 @@ static int render_dm1_modern_gl(void *user,const Dm1ModernScene *scene,
     return dm1_modern_gl_adapter_render((Dm1ModernGlAdapter *)user,scene,camera,
                                          materialRevision,frame);
 }
+
+static int present_dm1_modern_gl(void *user,const Dm1ModernScene *scene,
+                                  const Dm1ModernCamera *camera,
+                                  uint8_t *rgba8,int strideBytes,float exposure,
+                                  const Dm1ModernPostFx *post,
+                                  float historyWeight,int cameraCut){
+    return dm1_modern_gl_adapter_present((Dm1ModernGlAdapter *)user,scene,camera,
+                                          rgba8,strideBytes,exposure,post,
+                                          historyWeight,cameraCut);
+}
 #endif
 
 static void usage(FILE* out, const char* prog, int developer) {
@@ -1527,9 +1537,11 @@ int main(int argc, char** argv) {
 
 #ifdef FIRESTAFF_DM1_MODERN_GL_AVAILABLE
     dm1_modern_backend_register(render_dm1_modern_gl,&dm1ModernGlAdapter);
+    dm1_modern_backend_register_present(present_dm1_modern_gl,&dm1ModernGlAdapter);
 #endif
     int rc = M11_PhaseA_Run(&opts);
 #ifdef FIRESTAFF_DM1_MODERN_GL_AVAILABLE
+    dm1_modern_backend_register_present(NULL,NULL);
     dm1_modern_backend_register(NULL,NULL);
     dm1_modern_gl_adapter_destroy(&dm1ModernGlAdapter);
 #endif

@@ -2221,6 +2221,8 @@ static M11_Dm1UnreadableInscriptionHostPresentationReceipt
     s_m11_dm1_unreadable_inscription_host_presentation_receipt;
 static M11_Dm1ViewportInscriptionDrawFrameReceipt
     s_m11_dm1_viewport_inscription_draw_frame_receipt;
+static M11_Dm1WallSensorDrawFrameReceipt
+    s_m11_dm1_wall_sensor_draw_frame_receipt;
 static M11_Dm1ViewportInscriptionIndexedMaterial
     s_m11_dm1_viewport_inscription_materials[M11_DM1_VIEWPORT_INSCRIPTION_DRAW_MAX];
 static M11_Dm1ViewportInscriptionIndexedMaterial
@@ -2243,6 +2245,28 @@ static void m11_dm1_invalidate_wall_inscription_material(void)
            sizeof(s_m11_dm1_unreadable_inscription_host_presentation_receipt));
     memset(&s_m11_dm1_viewport_inscription_draw_frame_receipt, 0,
            sizeof(s_m11_dm1_viewport_inscription_draw_frame_receipt));
+    memset(&s_m11_dm1_wall_sensor_draw_frame_receipt, 0,
+           sizeof(s_m11_dm1_wall_sensor_draw_frame_receipt));
+}
+
+static void m11_dm1_note_wall_sensor_draw(int mapX, int mapY,
+    unsigned short sensorThing, int viewWallIndex,
+    unsigned int changedPixelCount)
+{
+    M11_Dm1WallSensorDrawFrameReceipt* frame =
+        &s_m11_dm1_wall_sensor_draw_frame_receipt;
+    M11_Dm1WallSensorDrawEntry* entry;
+    if (sensorThing == THING_NONE || sensorThing == THING_ENDOFLIST) return;
+    if (frame->count >= M11_DM1_WALL_SENSOR_DRAW_MAX) {
+        frame->overflow = 1;
+        return;
+    }
+    entry = &frame->entries[frame->count++];
+    entry->mapX = mapX;
+    entry->mapY = mapY;
+    entry->sensorThing = sensorThing;
+    entry->viewWallIndex = viewWallIndex;
+    entry->changedPixelCount = changedPixelCount;
 }
 
 static void m11_dm1_note_viewport_inscription_frame(
@@ -61480,6 +61504,7 @@ typedef struct M11_ViewportCell {
     int floorItemCount; /* number of valid entries in floorItem arrays */
     /* Wall/door ornament ordinal from thing data (0-15, -1 if none) */
     int wallOrnamentOrdinal;
+    unsigned short wallOrnamentSensorThing; /* F0172 face-selected owner. */
     int championPortraitOrdinal; /* ReDMCSB G0289: 0-based portrait index, or -1 */
     /* Original C127 sensor cell accepted by F0172 for this visible wall. */
     int championPortraitWallCell;
@@ -63688,6 +63713,7 @@ static int m11_sample_viewport_cell_for_wall_face(
     { int fi; for (fi = 0; fi < M11_MAX_CELL_ITEMS; ++fi) { cell.floorItemTypes[fi] = -1; cell.floorItemSubtypes[fi] = -1; cell.floorItemCells[fi] = 0; cell.floorItemThings[fi] = THING_NONE; } }
     cell.floorItemCount = 0;
     cell.wallOrnamentOrdinal = -1;
+    cell.wallOrnamentSensorThing = THING_NONE;
     cell.inscriptionTextIndex = -1;
     cell.championPortraitOrdinal = -1;
     cell.championPortraitWallCell = -1;
@@ -64097,6 +64123,7 @@ static int m11_sample_viewport_cell_for_wall_face(
                      * remote ordinal for each sensor on this visible face,
                      * including zero. Later sensors replace earlier ones. */
                     cell.wallOrnamentOrdinal = (int)sensor->ornamentOrdinal;
+                    cell.wallOrnamentSensorThing = scanThing;
                 }
             }
             scanThing = m11_raw_next_thing(state->world.things, scanThing);
@@ -64187,6 +64214,7 @@ static int m11_sample_viewport_cell_for_wall_face(
                             if (localIdx != inscSlot) {
                                 cell.wallOrnamentOrdinal = inscSlot + 1;
                             }
+                            cell.wallOrnamentSensorThing = THING_NONE;
                             cell.inscriptionTextIndex = tsIdx;
                             break;
                         }
@@ -72028,6 +72056,10 @@ static void m11_draw_dm1_wall_ornaments(const M11_GameViewState* state,
             }
             if (m11_draw_dm1_wall_ornament_host_material_receipt(
                     state, framebuffer, fbW, fbH, &material)) {
+                m11_dm1_note_wall_sensor_draw(cell.mapX, cell.mapY,
+                    cell.wallOrnamentSensorThing, spec.viewWallIndex,
+                    s_m11_dm1_wall_ornament_host_presentation_receipt
+                        .destinationChangedPixelCount);
                 m11_debug_dm1_pc34_wall_ornament(
                     state, &cell, &spec, localOrdinal,
                     ornGlobalIdx, isInscription, hasMirrorProjection,
@@ -93513,6 +93545,15 @@ static void m11_draw_viewport(M11_GameViewState* state,
         m11_dm1_f0128_dispatch_live_view_plan(state, &dm1F0128Plan);
     s_m11_dm1_f0128_per_square_scheduler_receipt.sourcePlanDispatched =
         dm1F0128PlanDispatched ? 1 : 0;
+    if (dm1F0128PlanDispatched) {
+        M11_Dm1WallSensorDrawFrameReceipt* sensorFrame =
+            &s_m11_dm1_wall_sensor_draw_frame_receipt;
+        sensorFrame->valid = 1;
+        sensorFrame->mapIndex = state->world.party.mapIndex;
+        sensorFrame->partyX = state->world.party.mapX;
+        sensorFrame->partyY = state->world.party.mapY;
+        sensorFrame->direction = state->world.party.direction;
+    }
     s_m11_dm1_f0128_per_square_scheduler_receipt.sourcePlanExecutedStepCount =
         dm1F0128PlanDispatched ? dm1F0128Plan.stepCount : 0;
 
@@ -105473,6 +105514,19 @@ static void m11_draw_dm1_source_loss(M11_GameViewState *state,unsigned char *fra
     if(!m11_dm1_loss_material_bound(state,&end,&credits))return;
     if(state->endgameF0444PresentationPhase==3) {
         if(credits&&credits->loaded&&credits->pixels&&credits->width==320u&&credits->height==200u) {
+            /* I34E ENDGAME.C:653-657 selects G2098=6 after blacking the
+             * screen. VIDEODRV.C:41-80 G8147_CREDITS owns these VGA RGB6
+             * colors; G0019 is the separate Atari credits palette. F0444
+             * returns before the normal dungeon palette setup. */
+            static const uint8_t creditsRgb6[16][3] = {
+                {0,0,0}, {0,45,45}, {63,63,27}, {36,18,0},
+                {63,63,36}, {0,0,0}, {0,36,0}, {45,0,0},
+                {54,36,18}, {63,63,45}, {63,36,18}, {63,54,0},
+                {63,45,0}, {0,0,0}, {27,9,0}, {63,63,54}
+            };
+            uint8_t palette[256][3] = {{0}};
+            memcpy(palette, creditsRgb6, sizeof(creditsRgb6));
+            (void)M11_Render_SetIndexedPaletteRgb6(palette);
             M11_AssetLoader_Blit(credits,frame,width,height,0,0,-1);
             m11_enter_f0444_source_input_stage(state,M11_DM1_F0444_INPUT_CREDITS_WAIT);
         }
@@ -106541,6 +106595,12 @@ void M11_GameView_GetDm1ViewportInscriptionDrawFrameReceipt(
     if (outReceipt) {
         *outReceipt = s_m11_dm1_viewport_inscription_draw_frame_receipt;
     }
+}
+
+void M11_GameView_GetDm1WallSensorDrawFrameReceipt(
+    M11_Dm1WallSensorDrawFrameReceipt* outReceipt)
+{
+    if (outReceipt) *outReceipt = s_m11_dm1_wall_sensor_draw_frame_receipt;
 }
 
 int M11_GameView_CopyDm1ViewportInscriptionIndexedMaterial(

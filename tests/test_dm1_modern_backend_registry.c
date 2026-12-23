@@ -1,22 +1,29 @@
 #include "dm1_modern_backend_registry.h"
-#include <assert.h>
 
 static int render(void *user,const Dm1ModernScene *scene,
                   const Dm1ModernCamera *camera,uint64_t revision,
                   Dm1ModernFrame *frame){
-    assert(user==frame);
-    assert(scene&&camera&&revision==7);
-    return 1;
+    return user==frame&&scene&&camera&&revision==7;
 }
-
+static int present(void *user,const Dm1ModernScene *scene,
+                   const Dm1ModernCamera *camera,uint8_t *rgba8,
+                   int strideBytes,float exposure,const Dm1ModernPostFx *post,
+                   float historyWeight,int cameraCut){
+    return user==rgba8&&scene&&camera&&post&&strideBytes==16&&
+        exposure==1.25f&&historyWeight==0.0f&&cameraCut;
+}
 int main(void){
-    Dm1ModernScene scene={0};
-    Dm1ModernCamera camera={0};
-    Dm1ModernFrame frame={0};
-    assert(!dm1_modern_backend_render(&scene,&camera,7,&frame));
+    Dm1ModernScene scene={0};Dm1ModernCamera camera={0};
+    Dm1ModernFrame frame={0};Dm1ModernPostFx post={0};uint8_t rgba[16]={0};
+    if(dm1_modern_backend_render(&scene,&camera,7,&frame)||
+       dm1_modern_backend_present(&scene,&camera,rgba,16,1.25f,&post,0.0f,1))return 1;
     dm1_modern_backend_register(render,&frame);
-    assert(dm1_modern_backend_render(&scene,&camera,7,&frame));
+    dm1_modern_backend_register_present(present,rgba);
+    if(!dm1_modern_backend_render(&scene,&camera,7,&frame)||
+       !dm1_modern_backend_present(&scene,&camera,rgba,16,1.25f,&post,0.0f,1))return 2;
+    dm1_modern_backend_register_present(0,0);
     dm1_modern_backend_register(0,0);
-    assert(!dm1_modern_backend_render(&scene,&camera,7,&frame));
+    if(dm1_modern_backend_render(&scene,&camera,7,&frame)||
+       dm1_modern_backend_present(&scene,&camera,rgba,16,1.25f,&post,0.0f,1))return 3;
     return 0;
 }

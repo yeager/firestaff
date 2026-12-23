@@ -1641,6 +1641,25 @@ static int check_original_pc34_live_wall_ornament(const M11_GameLaunchSpec* spec
         goto done;
     }
     M11_GameView_Draw(state, actual, 320, 200);
+    {
+        M11_Dm1WallSensorDrawFrameReceipt sensorFrame;
+        int found = 0;
+        M11_GameView_GetDm1WallSensorDrawFrameReceipt(&sensorFrame);
+        if (!sensorFrame.valid || sensorFrame.mapIndex != 0 ||
+            sensorFrame.partyX != 4 || sensorFrame.partyY != 15 ||
+            sensorFrame.direction != 0 || sensorFrame.overflow) goto done;
+        for (int draw = 0; draw < sensorFrame.count; ++draw) {
+            const M11_Dm1WallSensorDrawEntry* entry = &sensorFrame.entries[draw];
+            if (entry->mapX == 3 && entry->mapY == 14 &&
+                entry->viewWallIndex == 10 && entry->sensorThing == 0x4c07u)
+                found = 1;
+        }
+        if (!found) goto done;
+    }
+    if (getenv("FIRESTAFF_DM1_SENSOR_RECEIPT_ONLY")) {
+        result = 1;
+        goto done;
+    }
     if (!M11_GameView_ProbeViewportCellClass(state, 1, -1,
             &mapX, &mapY, &rawSquare, &elementType, NULL, NULL, NULL) ||
         !M11_GameView_ProbeViewportRenderMetadata(state, 1, -1,
@@ -1755,6 +1774,22 @@ int main(void)
     M11_Dm1WallOrnamentHostPresentationReceipt receipt;
     unsigned char framebuffer[320 * 200];
 
+    if (getenv("FIRESTAFF_DM1_SENSOR_RECEIPT_ONLY")) {
+        M11_GameLaunchSpec spec = {0};
+        FILE* graphicsFile;
+        if (!graphicsPath) return 77;
+        graphicsFile = fopen(graphicsPath, "rb");
+        if (!graphicsFile) return 77;
+        fclose(graphicsFile);
+        if (!asset_file_matches_md5(graphicsPath,
+                "fa6b1aa29e191418713bf2cda93d962e")) return 1;
+        spec.title = "Dungeon Master";
+        spec.gameId = spec.sourceId = "dm1";
+        spec.dataDir = getenv("FIRESTAFF_DM1_DATA_DIR");
+        spec.verifiedAssetPath = graphicsPath;
+        spec.verifiedAssetMd5 = "fa6b1aa29e191418713bf2cda93d962e";
+        return check_original_pc34_live_wall_ornament(&spec) ? 0 : 1;
+    }
     if (!check_original_amiga_background()) return 1;
     if (!check_original_legacy_arrows("FIRESTAFF_DM1_AMIGA_DEMO_ARROWS_ARCHIVE",
             "amiga-demo-en", "491ca939f9abb33ceeb26619b841fe91", 0) ||
