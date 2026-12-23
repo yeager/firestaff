@@ -43,4 +43,11 @@ int dm2_v2_scene_capture_cells(const DM2_V1_DungeonData *dungeon,
 const DM2_V2_SceneCell *dm2_v2_scene_wall_cell_for_skproject(
     const DM2_V2_SceneCells *cells, unsigned skproject_cell);
 
+/* Query the full 23-cell SKProject source window directly from the mounted
+ * dungeon. Side cells can lie beyond the bounded 3x5 geometry capture. The
+ * output identifies an original wall tile, not face geometry or UVs. */
+int dm2_v2_scene_capture_skproject_wall_cell(
+    const DM2_V1_DungeonData *dungeon, int map, int party_x, int party_y,
+    int party_dir, unsigned skproject_cell, DM2_V2_SceneCell *out);
+
 #endif

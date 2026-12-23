@@ -5819,6 +5819,13 @@ The accepted DOS New Game wall batch has eleven panels: only six map to this
 3x5 capture, while SKProject cells 19, 17, 14, 15 and 9 are side cells outside
 it. Extend the capture from source coordinates before attempting complete
 wall material projection.
+The full SKProject offset lookup binds cells 15 and 17 to authentic wall tiles
+outside the capture. Cells 9, 14 and 19 lie beyond the map boundary at this
+pose, despite having source wall panels. Resolve the original boundary-wall
+rule separately before giving those panels synthetic geometry or UVs.
+SKProject `SKWINDOS/dm2byh.cpp:1826-1918` can return a virtual wall or an
+out-of-map sentinel depending on neighboring passage tiles; a coordinate
+outside the map is not sufficient evidence for either classification.
 The preview's analytic distance fog has an offscreen pixel-difference test,
 but its color and density are provisional. Derive and validate atmospheric
 parameters from source scene/weather state before treating them as parity.

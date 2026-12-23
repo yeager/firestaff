@@ -81,3 +81,45 @@ const DM2_V2_SceneCell *dm2_v2_scene_wall_cell_for_skproject(
     cell = &cells->cells[index];
     return cell->valid && cell->square_type == 0 ? cell : NULL;
 }
+
+int dm2_v2_scene_capture_skproject_wall_cell(
+    const DM2_V1_DungeonData *dungeon, int map, int party_x, int party_y,
+    int party_dir, unsigned skproject_cell, DM2_V2_SceneCell *out)
+{
+    /* SKWINDOS/src/dm2data.cpp:804-813 table1d6ad0, consumed by
+     * SKWINDOS/dm2byf.cpp:2934 for each view-cell source square. */
+    static const int8_t right[23] = {
+        0, -1, 1, 0, -1, 1, 0, -1, 1, -2, 2,
+        0, -1, 1, -2, 2, 0, -1, 1, -2, 2, -3, 3
+    };
+    static const int8_t forward[23] = {
+        0, 0, 0, 1, 1, 1, 2, 2, 2, 2, 2,
+        3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 4, 4
+    };
+    static const int8_t forward_x[4] = {0, 1, 0, -1};
+    static const int8_t forward_y[4] = {-1, 0, 1, 0};
+    int x, y, raw;
+    if (out) memset(out, 0, sizeof(*out));
+    if (!out || !dungeon || !dungeon->raw_data ||
+        map < 0 || map >= dungeon->level_count ||
+        party_dir < 0 || party_dir > 3 || skproject_cell >= 23u ||
+        party_x < 0 || party_x >= dungeon->level_widths[map] ||
+        party_y < 0 || party_y >= dungeon->level_heights[map] ||
+        dm2_v1_dungeon_get_tile_raw(dungeon, map, party_x, party_y) < 0)
+        return 0;
+    x = party_x + forward[skproject_cell] * forward_x[party_dir] -
+        right[skproject_cell] * forward_y[party_dir];
+    y = party_y + forward[skproject_cell] * forward_y[party_dir] +
+        right[skproject_cell] * forward_x[party_dir];
+    raw = dm2_v1_dungeon_get_tile_raw(dungeon, map, x, y);
+    if (raw < 0 || dm2_v1_dungeon_get_square_type(dungeon, map, x, y) != 0)
+        return 0;
+    out->map_x = (int16_t)x;
+    out->map_y = (int16_t)y;
+    out->right = right[skproject_cell];
+    out->forward = forward[skproject_cell];
+    out->raw_tile = (uint16_t)raw;
+    out->square_type = 0;
+    out->valid = 1u;
+    return 1;
+}

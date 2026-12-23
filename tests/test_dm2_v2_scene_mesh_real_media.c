@@ -63,6 +63,27 @@ int main(int argc, char **argv)
           !dm2_v2_scene_wall_cell_for_skproject(&cells, 9u) &&
           !dm2_v2_scene_wall_cell_for_skproject(&cells, 20u),
           "floor and uncaptured side cells cannot claim wall materials");
+    {
+        DM2_V2_SceneCell side;
+        CHECK(dm2_v2_scene_capture_skproject_wall_cell(
+                  &dungeon, 0, 1, 8, 0, 15u, &side) &&
+              side.right == 2 && side.forward == 3 &&
+              side.map_x == 3 && side.map_y == 5 &&
+              dm2_v2_scene_capture_skproject_wall_cell(
+                  &dungeon, 0, 1, 8, 0, 17u, &side) &&
+              side.right == -1 && side.forward == 4 &&
+              side.map_x == 0 && side.map_y == 4,
+              "two distant DOS side panels bind to original wall tiles");
+        CHECK(!dm2_v2_scene_capture_skproject_wall_cell(
+                  &dungeon, 0, 1, 8, 0, 9u, &side) &&
+              !dm2_v2_scene_capture_skproject_wall_cell(
+                  &dungeon, 0, 1, 8, 0, 14u, &side) &&
+              !dm2_v2_scene_capture_skproject_wall_cell(
+                  &dungeon, 0, 1, 8, 0, 19u, &side) &&
+              !dm2_v2_scene_capture_skproject_wall_cell(
+                  &dungeon, 0, 1, 8, 0, 23u, &side),
+              "out-of-map boundary panels cannot claim original wall tiles");
+    }
     for (i = 0; i < DM2_V2_SCENE_CELL_COUNT; ++i) {
         const DM2_V2_SceneCell *cell = &cells.cells[i];
         int j, matched = 0;

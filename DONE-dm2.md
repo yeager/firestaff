@@ -4102,6 +4102,10 @@ Projected panel pixels still lack a proven 3D face and UV mapping.
 The accepted New Game wall batch check also pins six panels to captured source
 tiles and five panels to explicit unresolved side cells; no wall panel silently
 claims a missing geometry tile.
+SKProject's full 23-cell coordinate table now supplies a bounded direct wall
+tile lookup outside the 3x5 capture. The DOS New Game dungeon test pins two
+additional side panels to real tiles and rejects three out-of-map boundary
+panels, keeping their source rendering separate from invented map geometry.
 
 The opt-in scene shader now mixes its direct GGX result with distance
 extinction before tone mapping. An offscreen GPU readback confirms a pixel
