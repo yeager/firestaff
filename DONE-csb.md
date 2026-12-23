@@ -9101,3 +9101,13 @@ In two sequential English 120-frame crowded-actor samples, local p95
 fell from 1.954/1.939 ms to 1.818/1.825 ms. These isolated samples
 include readback and are sensitive to host load; live M11 frame pacing
 and shadow placement still need review.
+
+## V2.2 host color and depth write masks
+
+The offscreen 3D draw now enables all color channels and depth writes
+for its own targets, then restores the caller's write masks on both
+success and actor-upload failure. English and Japanese original-media
+GPU probes compare exact frames under default and deliberately restricted
+host masks, and confirm the restricted masks are restored. This covers
+the isolated renderer only; M11 mode switching and UI composition still
+need a live GL-state check.

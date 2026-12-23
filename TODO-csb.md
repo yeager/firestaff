@@ -4032,3 +4032,6 @@ state.
 The isolated probe now covers nonzero host pixel pack/unpack buffer
 bindings too. Recheck this contract during actual M11 texture upload,
 readback and mode switching.
+The isolated renderer now forces its own color and depth write masks
+and restores the host masks. Check that behavior during live M11 mode
+switching and UI composition.

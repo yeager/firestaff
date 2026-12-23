@@ -370,6 +370,28 @@ int main(int argc, char **argv)
         printf("CSB V2.2 host depth/cull: frame=exact state=restored\n");
     }
     {
+        GLboolean prior_color[4], prior_depth, after_color[4], after_depth;
+        glGetBooleanv(GL_COLOR_WRITEMASK, prior_color);
+        glGetBooleanv(GL_DEPTH_WRITEMASK, &prior_depth);
+        glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+        glDepthMask(GL_TRUE);
+        if (!csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
+                                      first, pixels, WIDTH * 4)) goto cleanup;
+        glColorMask(GL_FALSE, GL_TRUE, GL_FALSE, GL_FALSE);
+        glDepthMask(GL_FALSE);
+        if (!csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
+                                      second, pixels, WIDTH * 4) ||
+            memcmp(first, second, pixels) != 0) goto cleanup;
+        glGetBooleanv(GL_COLOR_WRITEMASK, after_color);
+        glGetBooleanv(GL_DEPTH_WRITEMASK, &after_depth);
+        if (after_color[0] || !after_color[1] || after_color[2] ||
+            after_color[3] || after_depth) goto cleanup;
+        glColorMask(prior_color[0], prior_color[1], prior_color[2],
+                    prior_color[3]);
+        glDepthMask(prior_depth);
+        printf("CSB V2.2 host color/depth masks: frame=exact state=restored\n");
+    }
+    {
         GLuint host_fbo[2];
         GLint prior_viewport[4], prior_draw, prior_read;
         GLint viewport_after[4], draw_after, read_after;

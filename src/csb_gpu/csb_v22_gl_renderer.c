@@ -926,6 +926,7 @@ static int draw_internal(
     int temporal_index = 0;
     GLboolean framebuffer_srgb;
     GLboolean host_scissor, host_blend, host_depth, host_cull;
+    GLboolean host_color_mask[4], host_depth_mask;
     GLint host_viewport[4], host_draw_fbo, host_read_fbo;
     GLfloat host_clear_color[4];
     CSB_V22_GLHostBindings host_bindings;
@@ -1061,6 +1062,8 @@ static int draw_internal(
     host_blend = glIsEnabled(GL_BLEND);
     host_depth = glIsEnabled(GL_DEPTH_TEST);
     host_cull = glIsEnabled(GL_CULL_FACE);
+    glGetBooleanv(GL_COLOR_WRITEMASK, host_color_mask);
+    glGetBooleanv(GL_DEPTH_WRITEMASK, &host_depth_mask);
     glGetIntegerv(GL_VIEWPORT, host_viewport);
     glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &host_draw_fbo);
     glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &host_read_fbo);
@@ -1088,6 +1091,8 @@ static int draw_internal(
     glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
     glDisable(GL_SCISSOR_TEST);
     glDisable(GL_BLEND);
+    glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+    glDepthMask(GL_TRUE);
     glBindVertexArray(state->vao);
     glBindBuffer(GL_ARRAY_BUFFER, state->vbo);
     glBufferData(GL_ARRAY_BUFFER,
@@ -1174,6 +1179,9 @@ static int draw_internal(
                        host_viewport[2], host_viewport[3]);
             glClearColor(host_clear_color[0], host_clear_color[1],
                          host_clear_color[2], host_clear_color[3]);
+            glColorMask(host_color_mask[0], host_color_mask[1],
+                        host_color_mask[2], host_color_mask[3]);
+            glDepthMask(host_depth_mask);
             restore_host_bindings(&host_bindings);
             glPixelStorei(GL_PACK_ALIGNMENT, host_pack_alignment);
             glPixelStorei(GL_UNPACK_ALIGNMENT, host_unpack_alignment);
@@ -1298,6 +1306,9 @@ static int draw_internal(
                host_viewport[2], host_viewport[3]);
     glClearColor(host_clear_color[0], host_clear_color[1],
                  host_clear_color[2], host_clear_color[3]);
+    glColorMask(host_color_mask[0], host_color_mask[1],
+                host_color_mask[2], host_color_mask[3]);
+    glDepthMask(host_depth_mask);
     if (framebuffer_srgb) glEnable(GL_FRAMEBUFFER_SRGB);
     if (host_scissor) glEnable(GL_SCISSOR_TEST);
     if (host_blend) glEnable(GL_BLEND);
