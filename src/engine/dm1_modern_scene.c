@@ -956,6 +956,9 @@ int dm1_modern_contact_shadows(const Dm1ModernScene *s,
    float shift=fminf(0.6f,height*0.28f/ly);
    cx-=lx*shift;cz-=lz*shift;
   }
+  if(cx<0.0f||cz<0.0f||cx>=DM1_MODERN_GRID_SIZE||
+     cz>=DM1_MODERN_GRID_SIZE||
+     s->solid[(int)floorf(cz)][(int)floorf(cx)])continue;
   for(y=frame->height/2;y<frame->height;y++){
    float sy=(frame->height*0.5f-(y+0.5f-camera->jitterY))/focal;
    if(sy>=0.0f)continue;

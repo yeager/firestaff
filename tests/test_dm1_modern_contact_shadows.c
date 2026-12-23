@@ -170,6 +170,20 @@ int main(void){
    scene.primitiveContactShadowStrength=1.0f;
    if(!dm1_modern_gl_present_scene_rgba8(&gl,&scene,&camera,gpuLdr,W*4,1.0f,0.0f))return 28;
    if(memcmp(gpuPlain,gpuLdr,(size_t)N*4))return 29;
+   scene.primitives[0].x=7.0f;scene.primitives[0].previousX=7.0f;
+   if(!dm1_modern_scene_set_cell(&scene,7,5,1,0))return 35;
+   scene.primitiveContactShadowStrength=0.0f;
+   if(!dm1_modern_gl_render(&gl,&scene,&camera,&gpu)||
+      !dm1_modern_gl_present_scene_rgba8(&gl,&scene,&camera,gpuPlain,W*4,1.0f,0.0f))return 36;
+   scene.primitiveContactShadowStrength=1.0f;
+   if(!dm1_modern_gl_present_scene_rgba8(&gl,&scene,&camera,gpuLdr,W*4,1.0f,0.0f))return 37;
+   if(memcmp(gpuPlain,gpuLdr,(size_t)N*4))return 38;
+   if(!dm1_modern_scene_render(&scene,&camera,&cpu))return 39;
+   memcpy(cpuBase,cpu.hdrRgb,N*3*sizeof(float));
+   if(!dm1_modern_contact_shadows(&scene,&camera,&cpu))return 40;
+   if(memcmp(cpuBase,cpu.hdrRgb,N*3*sizeof(float)))return 41;
+   if(!dm1_modern_scene_set_cell(&scene,7,5,0,0))return 42;
+   scene.primitives[0].x=9.0f;scene.primitives[0].previousX=9.0f;
    if(!dm1_modern_gl_temporal_resolve(&gl,0.8f,1)||
       dm1_modern_gl_present_scene_rgba8(&gl,&scene,&camera,gpuLdr,W*4,1.0f,0.0f))return 30;
    dm1_modern_gl_temporal_reset(&gl);

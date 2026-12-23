@@ -399,6 +399,7 @@ static const char *present_fragment_shader=
  "   vec2 world=contactCameraXZ+ray*d;\n"
  "   for(int i=0;i<contactCount;i++){\n"
  "    vec4 object=contactPrimitives[i];\n"
+ "    if(object.z<=0.0)continue;\n"
  "    vec2 delta=(world-object.xy)/object.z;float dist2=dot(delta,delta);\n"
  "    if(dist2<1.0){float factor=1.0-object.w*0.38*pow(1.0-dist2,2.0);\n"
  "     hdr*=factor;}\n"
@@ -1638,6 +1639,13 @@ static void prepare_contact_uniforms(GlState *s,const Dm1ModernScene *scene,
   }
   if(ly>0.05f){float shift=fminf(0.6f,height*0.28f/ly);
    cx-=lx*shift;cz-=lz*shift;}
+  if(cx<0.0f||cz<0.0f||cx>=DM1_MODERN_GRID_SIZE||
+     cz>=DM1_MODERN_GRID_SIZE||
+     scene->solid[(int)floorf(cz)][(int)floorf(cx)]){
+   s->contactData[i*4]=cx;s->contactData[i*4+1]=cz;
+   s->contactData[i*4+2]=0.0f;s->contactData[i*4+3]=0.0f;
+   continue;
+  }
   s->contactData[i*4]=cx;s->contactData[i*4+1]=cz;
   s->contactData[i*4+2]=radius;s->contactData[i*4+3]=strength;
  }

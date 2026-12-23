@@ -1,5 +1,9 @@
 # Unreleased development notes
 
+- Modern DM1 floor contacts now skip a primitive whose projected shadow
+  center lies inside a solid cell, avoiding light leakage from occluded
+  objects across walls.
+
 - Decode the original F31 fireball projectile image for isolated CSB V2.2
   material use, retain source-visible cells and draw fireball, slime,
   default and poison pseudo-projectile silhouettes. English/Japanese

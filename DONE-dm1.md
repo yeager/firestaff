@@ -10818,3 +10818,12 @@ zero; GPU presentation skips bright-pass sampling when bloom is zero. Focused
 blur, GPU smoke, and HDRI tests pass. A warm 448x272 blur-only CPU fixture
 measured 1.938 ms/frame after the change versus 2.333 ms/frame with the old
 CPU source. Classic and gameplay presentation remain unchanged.
+
+## Modern contact shadow solid-cell gate (2026-12-23)
+
+CPU and GPU floor-contact paths now suppress a primitive whose projected
+shadow center lands inside a solid cell. An original scene fixture confirms
+the occluded object leaves both CPU HDR and GPU presentation unchanged;
+existing visible creature, item, and projectile contact checks still pass.
+The focused GPU test passes at 448x272. This remains an approximate floor
+contact model rather than full geometric shadowing.
