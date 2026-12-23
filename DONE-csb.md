@@ -9111,3 +9111,12 @@ GPU probes compare exact frames under default and deliberately restricted
 host masks, and confirm the restricted masks are restored. This covers
 the isolated renderer only; M11 mode switching and UI composition still
 need a live GL-state check.
+
+## V2.2 host depth and culling functions
+
+The offscreen 3D draw now uses `GL_LESS` depth testing, back-face
+culling and counterclockwise front faces regardless of the caller's
+settings, then restores all three settings on success and actor-upload
+failure. English and Japanese original-media GPU probes obtain the
+exact same frame with opposite host settings and confirm restoration.
+Live M11 mode switching and UI composition remain untested.

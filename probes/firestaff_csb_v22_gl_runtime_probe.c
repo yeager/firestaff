@@ -392,6 +392,33 @@ int main(int argc, char **argv)
         printf("CSB V2.2 host color/depth masks: frame=exact state=restored\n");
     }
     {
+        GLint prior_depth, prior_cull, prior_front;
+        GLint after_depth, after_cull, after_front;
+        glGetIntegerv(GL_DEPTH_FUNC, &prior_depth);
+        glGetIntegerv(GL_CULL_FACE_MODE, &prior_cull);
+        glGetIntegerv(GL_FRONT_FACE, &prior_front);
+        glDepthFunc(GL_LESS);
+        glCullFace(GL_BACK);
+        glFrontFace(GL_CCW);
+        if (!csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
+                                      first, pixels, WIDTH * 4)) goto cleanup;
+        glDepthFunc(GL_GREATER);
+        glCullFace(GL_FRONT);
+        glFrontFace(GL_CW);
+        if (!csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
+                                      second, pixels, WIDTH * 4) ||
+            memcmp(first, second, pixels) != 0) goto cleanup;
+        glGetIntegerv(GL_DEPTH_FUNC, &after_depth);
+        glGetIntegerv(GL_CULL_FACE_MODE, &after_cull);
+        glGetIntegerv(GL_FRONT_FACE, &after_front);
+        if (after_depth != GL_GREATER || after_cull != GL_FRONT ||
+            after_front != GL_CW) goto cleanup;
+        glDepthFunc((GLenum)prior_depth);
+        glCullFace((GLenum)prior_cull);
+        glFrontFace((GLenum)prior_front);
+        printf("CSB V2.2 host depth/cull functions: frame=exact state=restored\n");
+    }
+    {
         GLuint host_fbo[2];
         GLint prior_viewport[4], prior_draw, prior_read;
         GLint viewport_after[4], draw_after, read_after;
