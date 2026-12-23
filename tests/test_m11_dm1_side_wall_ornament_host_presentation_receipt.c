@@ -1800,7 +1800,8 @@ int main(void)
     if (getenv("FIRESTAFF_DM1_LIVE_ORNAMENT_ONLY")) {
         M11_GameLaunchSpec spec = {0};
         FILE* graphicsFile;
-        if (!graphicsPath) return 77;
+        const char* dataDir = getenv("FIRESTAFF_DM1_DATA_DIR");
+        if (!graphicsPath || !dataDir) return 77;
         graphicsFile = fopen(graphicsPath, "rb");
         if (!graphicsFile) return 77;
         fclose(graphicsFile);
@@ -1808,7 +1809,7 @@ int main(void)
                 "fa6b1aa29e191418713bf2cda93d962e")) return 1;
         spec.title = "Dungeon Master";
         spec.gameId = spec.sourceId = "dm1";
-        spec.dataDir = getenv("FIRESTAFF_DM1_DATA_DIR");
+        spec.dataDir = dataDir;
         spec.verifiedAssetPath = graphicsPath;
         spec.verifiedAssetMd5 = "fa6b1aa29e191418713bf2cda93d962e";
         return check_original_pc34_live_wall_ornament(&spec) ? 0 : 1;
