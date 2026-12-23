@@ -2275,6 +2275,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     static int reviewedAttempted, reviewedCount, previousReviewedBound;
     static Dm1ModernPbrAssets previewPbr;
     static Dm1ModernHdri previewHdri;
+    static Dm1ModernSpecularEnvironment previewSpecular;
     static char previewPbrManifest[FSP_PATH_MAX];
     static char previewHdriManifest[FSP_PATH_MAX];
     static int previewAttempted, previewLoaded, previousPreviewBound;
@@ -2444,6 +2445,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
         if (!previewAttempted ||
             strcmp(previewPbrManifest, pbrManifest) != 0 ||
             strcmp(previewHdriManifest, hdriManifest) != 0) {
+            dm1_modern_specular_environment_destroy(&previewSpecular);
             dm1_modern_hdri_destroy(&previewHdri);
             memset(&previewPbr, 0, sizeof(previewPbr));
             snprintf(previewPbrManifest, sizeof(previewPbrManifest), "%s",
@@ -2453,6 +2455,16 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
             previewAttempted = 1;
             previewLoaded = m11_dm1_modern_preview_bundle_load(
                 pbrManifest, hdriManifest, &previewPbr, &previewHdri);
+            if (previewLoaded) {
+                Dm1ModernScene candidate = scene;
+                previewLoaded = dm1_modern_hdri_bind(&candidate, &previewHdri) &&
+                    dm1_modern_specular_environment_build(&previewSpecular,
+                        &candidate.environment, candidate.environmentColor);
+                if (!previewLoaded) {
+                    dm1_modern_hdri_destroy(&previewHdri);
+                    memset(&previewPbr, 0, sizeof(previewPbr));
+                }
+            }
             ++materialsRevision;
         }
         if (previewLoaded) {
@@ -2464,6 +2476,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                 memcpy(scene.materials, candidate.materials,
                        sizeof(scene.materials[0]) * 3);
                 scene.environment = candidate.environment;
+                scene.specularEnvironment = &previewSpecular;
                 previewBound = 1;
             }
         }
