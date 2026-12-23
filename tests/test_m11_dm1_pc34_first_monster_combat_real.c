@@ -410,24 +410,59 @@ static int verify_hoc_plate_changes_indexed_view(M11_GameViewState* state,
     return 1;
 }
 
+/* Fixture-only source-color pass after the Modern tone mapper. */
+static unsigned int overlay_public_mummy_source_color(
+    unsigned char* viewport, const unsigned char* sprite)
+{
+    enum { W = 448, SW = 64, SH = 82 };
+    unsigned int written = 0;
+    int sx, sy, dx, dy;
+    for (sy = 0; sy < SH; ++sy) for (sx = 0; sx < SW; ++sx) {
+        const unsigned char* source = sprite + ((size_t)sy * SW + sx) * 4u;
+        if (!source[3]) continue;
+        for (dy = 0; dy < 2; ++dy) for (dx = 0; dx < 2; ++dx) {
+            unsigned char* target = viewport +
+                ((size_t)((62 - 33 + sy) * 2 + dy) * W +
+                 (size_t)((80 + sx) * 2 + dx)) * 4u;
+            memcpy(target, source, 3u);
+            target[3] = 255u;
+            ++written;
+        }
+    }
+    return written;
+}
+
 static int verify_public_mummy_modern_art_probe(M11_GameViewState* state)
 {
     enum { W = 448, H = 272, SW = 64, SH = 82 };
     unsigned char sourceFrame[320u * 200u];
     unsigned char sprite[SW * SH * 4u];
+    unsigned char buttonRgba[16u * 19u * 4u];
     uint8_t rgb[256][3];
     M11_Dm1CreatureHostPresentationReceipt receipt = {0};
     Dm1ModernTexture texture = {sprite, SW, SH, SW * 4};
     Dm1ModernCamera camera = {0};
     Dm1ModernPrimitive primitive = {0};
+    Dm1ModernPrimitive buttonPrimitive = {0};
+    Dm1ModernTexture buttonTexture = {buttonRgba, 16, 19, 16 * 4};
+    const M11_AssetSlot* buttonAsset = NULL;
     Dm1ModernScene* scene = NULL;
     Dm1ModernFrame modern = {0};
     unsigned int spriteW = 0, spriteH = 0, sourceOpaque = 0;
     unsigned int sourceSurviving = 0, modernOpaque = 0, maskMismatch = 0;
+    unsigned int buttonSourceOpaque = 0, buttonSourceSurviving = 0;
+    unsigned int buttonModernOpaque = 0, buttonMaskMismatch = 0;
+    unsigned int orderMismatch = 0;
     unsigned long long rgbError = 0;
     unsigned char* modernRgba = NULL;
+    unsigned char* beforeOverlay = NULL;
+    uint16_t* orderMask = NULL;
+    unsigned int overlayMismatch = 0, outsideChanged = 0, overlayWritten = 0;
+    double overlayMs = 0.0;
     clock_t start;
     int x, y, ok = 0;
+    const int compositeProbe = getenv("FIRESTAFF_DM1_T447_MODERN_COMPOSITE_PROBE") &&
+        strcmp(getenv("FIRESTAFF_DM1_T447_MODERN_COMPOSITE_PROBE"), "1") == 0;
 
     if (!state || state->world.gameTick != 447u ||
         state->world.party.mapIndex != 1 ||
@@ -435,6 +470,27 @@ static int verify_public_mummy_modern_art_probe(M11_GameViewState* state)
         state->world.party.direction != 2) return 0;
     memset(sourceFrame, 0, sizeof(sourceFrame));
     M11_GameView_Draw(state, sourceFrame, 320, 200);
+    if (compositeProbe) {
+        M11_Dm1FloorItemHostPresentationReceipt item = {0};
+        M11_Dm1DoorHostPresentationReceipt door = {0};
+        M11_Dm1WallSensorDrawFrameReceipt sensor = {0};
+        M11_GameView_GetDm1FloorItemHostPresentationReceipt(&item);
+        M11_GameView_GetDm1DoorHostPresentationReceipt(&door);
+        M11_GameView_GetDm1WallSensorDrawFrameReceipt(&sensor);
+        printf("T447 source guards item=%d graphic=%d changed=%d rect=%d,%d %dx%d "
+               "door=%d blits=%d panel=%d sensor=%d/%d\n",
+               item.valid, item.graphicsId, item.destinationPixelsChanged,
+               item.destinationX, item.destinationY,
+               item.destinationW, item.destinationH,
+               door.valid, door.blitCount, door.panelVisible,
+               sensor.valid, sensor.count);
+        if (!item.valid || item.graphicsId != 500 ||
+            item.destinationPixelsChanged != 1 ||
+            item.destinationX != 110 || item.destinationY != 99 ||
+            item.destinationW != 17 || item.destinationH != 3 ||
+            !door.valid || door.blitCount != 3 || door.panelVisible ||
+            !sensor.valid || sensor.count) goto done;
+    }
     M11_GameView_GetDm1CreatureHostPresentationReceipt(&receipt);
     if (!receipt.valid || receipt.groupThing != 0x10a9u ||
         receipt.sourceMapIndex != 1 || receipt.sourceMapX != 6 ||
@@ -454,6 +510,20 @@ static int verify_public_mummy_modern_art_probe(M11_GameViewState* state)
         if (!memcmp(sprite + at, rgb[sourceFrame[frameAt]], 3u))
             ++sourceSurviving;
     }
+    if (compositeProbe) {
+        M11_Dm1FloorItemHostPresentationReceipt item = {0};
+        int mummyCover = 0, itemZone = 0;
+        M11_GameView_GetDm1FloorItemHostPresentationReceipt(&item);
+        for (y = item.destinationY; y < item.destinationY + item.destinationH; ++y)
+            for (x = item.destinationX; x < item.destinationX + item.destinationW; ++x) {
+                int sx = x - receipt.destinationX, sy = y - receipt.destinationY;
+                if (sx < 0 || sx >= SW || sy < 0 || sy >= SH) continue;
+                ++itemZone;
+                mummyCover += sprite[((size_t)sy * SW + sx) * 4u + 3u] != 0;
+            }
+        printf("T447 item zone mummy cover=%d/%d\n", mummyCover, itemZone);
+        if (itemZone != 51 || mummyCover != 44) goto done;
+    }
     scene = calloc(1, sizeof(*scene));
     if (!scene) goto done;
     dm1_modern_scene_init(scene);
@@ -468,6 +538,42 @@ static int verify_public_mummy_modern_art_probe(M11_GameViewState* state)
             &camera, 1.0f, receipt.destinationX, receipt.destinationY,
             SW, SH, 10, &texture, &primitive) ||
         !dm1_modern_scene_add_primitive(scene, &primitive)) goto done;
+    if (compositeProbe) {
+        unsigned short doorThing = F0511_DUNGEON_GetSquareFirstThing_Compat(
+            state->world.dungeon, state->world.things, 1, 6, 1);
+        const struct DungeonDoor_Compat* door;
+        if (THING_GET_TYPE(doorThing) != THING_TYPE_DOOR ||
+            THING_GET_INDEX(doorThing) >= (unsigned)state->world.things->doorCount ||
+            state->world.dungeon->tiles[1].squareData[
+                6 * state->world.dungeon->maps[1].height + 1] != 0x98u)
+            goto done;
+        door = &state->world.things->doors[THING_GET_INDEX(doorThing)];
+        if (!door->button || !door->vertical || doorThing != 0x0014u)
+            goto done;
+        buttonAsset = M11_AssetLoader_Load(&state->assetLoader, 315);
+        if (!buttonAsset || buttonAsset->width != 16 ||
+            buttonAsset->height != 19) goto done;
+        for (y = 0; y < 19; ++y) for (x = 0; x < 16; ++x) {
+            unsigned index = buttonAsset->pixels[y * 16 + x] & 15u;
+            size_t at = ((size_t)y * 16u + (size_t)x) * 4u;
+            unsigned finalIndex = sourceFrame[(71 + y) * 320 + 163 + x];
+            memcpy(buttonRgba + at, rgb[16u + index], 3u);
+            buttonRgba[at + 3u] = index == 10u ? 0u : 255u;
+            if (index != 10u) {
+                ++buttonSourceOpaque;
+                buttonSourceSurviving += finalIndex == 16u + index;
+            }
+        }
+        if (!dm1_modern_source_creature_from_pc34_rect(&camera, 0.501f,
+                163, 71, 16, 19, 0, &buttonTexture, &buttonPrimitive)) goto done;
+        buttonPrimitive.kind = DM1_MODERN_ITEM;
+        buttonPrimitive.materialId = 14;
+        scene->materials[14].baseColor[0] = 1.0f;
+        scene->materials[14].baseColor[1] = 1.0f;
+        scene->materials[14].baseColor[2] = 1.0f;
+        scene->materials[14].roughness = 1.0f;
+        if (!dm1_modern_scene_add_primitive(scene, &buttonPrimitive)) goto done;
+    }
     modern.width = W;
     modern.height = H;
     modern.hdrRgb = calloc((size_t)W * H * 3u, sizeof(float));
@@ -500,24 +606,84 @@ static int verify_public_mummy_modern_art_probe(M11_GameViewState* state)
                     (int)sprite[sourceAt + (size_t)channel] -
                     (int)modernRgba[modernAt + (size_t)channel]);
         }
+        if (compositeProbe) {
+            int buttonX = x / 2 - 163;
+            int buttonY = y / 2 + 33 - 71;
+            int buttonExpected = buttonX >= 0 && buttonX < 16 &&
+                buttonY >= 0 && buttonY < 19 &&
+                buttonRgba[((size_t)buttonY * 16u + buttonX) * 4u + 3u] != 0;
+            int buttonActual = modern.materialId[(size_t)y * W + x] == 14;
+            buttonModernOpaque += buttonActual;
+            buttonMaskMismatch += buttonExpected != buttonActual;
+        }
+    }
+    if (compositeProbe) {
+        Dm1ModernPrimitive swap;
+        orderMask = malloc((size_t)W * H * sizeof(*orderMask));
+        if (!orderMask || scene->primitiveCount != 2) goto done;
+        memcpy(orderMask, modern.materialId, (size_t)W * H * sizeof(*orderMask));
+        swap = scene->primitives[0];
+        scene->primitives[0] = scene->primitives[1];
+        scene->primitives[1] = swap;
+        if (!dm1_modern_scene_render(scene, &camera, &modern)) goto done;
+        for (x = 0; x < W * H; ++x)
+            orderMismatch += orderMask[x] != modern.materialId[x];
+        swap = scene->primitives[0];
+        scene->primitives[0] = scene->primitives[1];
+        scene->primitives[1] = swap;
+    }
+    beforeOverlay = malloc((size_t)W * H * 4u);
+    if (!beforeOverlay) goto done;
+    memcpy(beforeOverlay, modernRgba, (size_t)W * H * 4u);
+    start = clock();
+    for (x = 0; x < 1000; ++x)
+        overlayWritten = overlay_public_mummy_source_color(modernRgba, sprite);
+    overlayMs = 1000.0 * (double)(clock() - start) /
+        (CLOCKS_PER_SEC * 1000.0);
+    for (y = 0; y < H; ++y) for (x = 0; x < W; ++x) {
+        int sourceX = x / 2 - receipt.destinationX;
+        int sourceY = y / 2 + 33 - receipt.destinationY;
+        int covered = sourceX >= 0 && sourceX < SW &&
+            sourceY >= 0 && sourceY < SH &&
+            sprite[((size_t)sourceY * SW + (size_t)sourceX) * 4u + 3u] != 0;
+        size_t at = ((size_t)y * W + (size_t)x) * 4u;
+        if (covered) {
+            size_t sourceAt = ((size_t)sourceY * SW + sourceX) * 4u;
+            if (memcmp(modernRgba + at, sprite + sourceAt, 3u) ||
+                modernRgba[at + 3u] != 255u) ++overlayMismatch;
+        } else if (memcmp(modernRgba + at, beforeOverlay + at, 4u))
+            ++outsideChanged;
     }
     start = clock();
     for (x = 0; x < 20; ++x)
         if (!dm1_modern_scene_render(scene, &camera, &modern)) goto done;
     printf("PUBLIC_MUMMY_MODERN_ART tick=%u source=%u/%u modern=%u expected=%u "
-           "mask_mismatch=%u sprite_rgb_mae=%.3f warm_cpu_ms=%.3f button_overlap=0\n",
+           "mask_mismatch=%u sprite_rgb_mae=%.3f "
+           "overlay_rgb_mismatch=%u outside_changed=%u overlay_written=%u "
+           "overlay_ms=%.4f warm_cpu_ms=%.3f button_source=%u/%u "
+           "button_modern=%u button_mask_mismatch=%u order_mismatch=%u "
+           "button_overlap=0\n",
            state->world.gameTick, sourceSurviving, sourceOpaque,
            modernOpaque, sourceOpaque * 4u, maskMismatch,
            modernOpaque ? (double)rgbError / (modernOpaque * 3u) : 0.0,
-           1000.0 * (double)(clock() - start) / (CLOCKS_PER_SEC * 20.0));
+           overlayMismatch, outsideChanged, overlayWritten, overlayMs,
+           1000.0 * (double)(clock() - start) / (CLOCKS_PER_SEC * 20.0),
+           buttonSourceSurviving, buttonSourceOpaque,
+           buttonModernOpaque, buttonMaskMismatch, orderMismatch);
     /* F0110 G315's final button region x163..170 is disjoint from the
      * source Mummy rectangle x80..143; layering still needs its own art. */
     ok = sourceOpaque == 1880u && sourceSurviving == sourceOpaque &&
          modernOpaque == sourceOpaque * 4u && maskMismatch == 0u &&
+         overlayWritten == modernOpaque && !overlayMismatch && !outsideChanged &&
+         (!compositeProbe || (buttonSourceOpaque == 60u &&
+             buttonSourceSurviving == buttonSourceOpaque &&
+             buttonModernOpaque == 240u && buttonMaskMismatch == 0u &&
+             orderMismatch == 0u)) &&
          receipt.destinationX + SW <= 163;
 done:
     free(modern.hdrRgb); free(modern.depth); free(modern.normalXyz);
-    free(modern.velocityXy); free(modern.materialId); free(modernRgba);
+    free(modern.velocityXy); free(modern.materialId);
+    free(modernRgba); free(beforeOverlay); free(orderMask);
     free(scene);
     return ok;
 }
