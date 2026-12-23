@@ -9128,3 +9128,12 @@ restores the host range afterward, including actor-upload failure.
 English and Japanese original-media GPU probes produce identical frames
 with the host depth range reversed and confirm that the reversed range
 is restored. Live M11 compositing remains open.
+
+## V2.2 host polygon offset
+
+The offscreen draw now disables a caller's polygon offset during its
+depth-tested scene and restores the enable flag afterward, including
+actor-upload failure. It leaves the host offset factor and units
+untouched. English and Japanese original-media GPU probes obtain exact
+frames under a large enabled offset and confirm the flag and parameters
+are preserved. Live M11 compositing remains open.

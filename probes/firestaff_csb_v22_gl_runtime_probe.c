@@ -434,6 +434,27 @@ int main(int argc, char **argv)
         printf("CSB V2.2 host depth range: frame=exact state=restored\n");
     }
     {
+        GLboolean prior = glIsEnabled(GL_POLYGON_OFFSET_FILL);
+        GLfloat prior_factor, prior_units, after_factor, after_units;
+        glGetFloatv(GL_POLYGON_OFFSET_FACTOR, &prior_factor);
+        glGetFloatv(GL_POLYGON_OFFSET_UNITS, &prior_units);
+        glDisable(GL_POLYGON_OFFSET_FILL);
+        if (!csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
+                                      first, pixels, WIDTH * 4)) goto cleanup;
+        glPolygonOffset(100.0f, 100.0f);
+        glEnable(GL_POLYGON_OFFSET_FILL);
+        if (!csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
+                                      second, pixels, WIDTH * 4) ||
+            memcmp(first, second, pixels) != 0 ||
+            !glIsEnabled(GL_POLYGON_OFFSET_FILL)) goto cleanup;
+        glGetFloatv(GL_POLYGON_OFFSET_FACTOR, &after_factor);
+        glGetFloatv(GL_POLYGON_OFFSET_UNITS, &after_units);
+        if (after_factor != 100.0f || after_units != 100.0f) goto cleanup;
+        glPolygonOffset(prior_factor, prior_units);
+        if (!prior) glDisable(GL_POLYGON_OFFSET_FILL);
+        printf("CSB V2.2 host polygon offset: frame=exact state=restored\n");
+    }
+    {
         GLuint host_fbo[2];
         GLint prior_viewport[4], prior_draw, prior_read;
         GLint viewport_after[4], draw_after, read_after;

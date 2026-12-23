@@ -4039,3 +4039,5 @@ It also isolates depth-test function, cull-face mode and front-face
 winding; verify these settings in the same live transition.
 The offscreen draw now isolates the depth range as well; confirm the
 range on the actual M11 display target.
+It also disables and restores host polygon offset while drawing; check
+the live GL state contract when connecting V2.2 to M11.
