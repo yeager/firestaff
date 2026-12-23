@@ -764,3 +764,33 @@ future controller issue and cannot solve the measured health loss.
 The trial was reverted without an Iron282E claim. Original profile and
 media hashes were unchanged; private log SHA-256:
 `ff8556810fccb38c24806470090af2db7e7e0bb974d1adfa8cdce5dc88b52239`.
+
+## Southern Eye formation and paid Vi trials
+
+Two reversible F0070/public-input formation trials used the original
+normal-resource profile and retained the 24 HP safety stop. Moving WUUF
+to the rear and CHANI to exposed relative cell0 shifted the Eye's heavy
+response from WUUF to CHANI. The native F0791 layout for button170's
+front wall `(18,20)` was viewport `(105,63)`, size `12x28`, ordinal13,
+global ornament7. Its public click produced the real first C06 AND bit,
+but CHANI fell to HP6 at T31709. Log SHA-256:
+`1078b3a35ab33d00f6899f04b156552d73b745a5af0ed450552929024173678e`.
+
+Putting the 88-HP IAIDO in exposed cell0 and both other champions behind
+him allowed both genuine wall buttons170 and169 to register C06 bits;
+button169 had the same F0791 layout zone at wall `(20,22)`. Their AND
+C07 opened the passage, but the public route toward Iron282E stopped at
+T31762 with HP `20/42/38`, CHANI below the 24 HP gate. Log SHA-256:
+`4227a49922b49ed5ed6969ec6fd5f90da3411598c675e433ff11bcfaddd6c603`.
+
+A third trial added an authentic IAIDO Vi preparation at the separated
+Door72 approach T31683. Although mana was 10, the helper's actual
+learned-spell gate selected Lo Vi power1, paying four mana to six and
+healing CHANI HP44 to55 at T31716. Original flask ownership and public
+rune/mouth inputs passed the helper's checks. Both AND buttons and C07
+again passed, but WUUF dropped to HP13 during the key approach at
+T31843; log SHA-256:
+`5a782eb204cd2bca2f4031c64153826e5d6129a3ca4f3b96593ce2b28c6cd46a`.
+The power3 healing hypothesis was disproved. All trial controller edits
+were reverted. The native button hitboxes are proven, but neither a safe
+third-key pickup nor a sustainable Eye bypass has been demonstrated.
