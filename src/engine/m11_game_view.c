@@ -2072,6 +2072,10 @@ static int m11_count_source_action_menu_rows(
 static const M11_GameViewState* g_drawState = NULL;
 static M11_Dm1FloorItemHostPresentationReceipt
     s_m11_dm1_floor_item_host_presentation_receipt;
+#define M11_DM1_FLOOR_ITEM_DRAW_MAX 64u
+static M11_Dm1FloorItemHostPresentationReceipt
+    s_m11_dm1_floor_item_draws[M11_DM1_FLOOR_ITEM_DRAW_MAX];
+static unsigned int s_m11_dm1_floor_item_draw_count;
 /* F0132 writes a MEDIA009-derived material with geometry and palette
  * distinct from PC34 F0129. Keep its last floor-item pixels for a bounded
  * read-only copy; the source draw remains authoritative. */
@@ -74915,6 +74919,10 @@ static int m11_draw_dm1_f0115_floor_item_sprite(
             item->sourceMapX = mapX;
             item->sourceMapY = mapY;
             item->sourceCell = (int)THING_GET_CELL(thing);
+            if (s_m11_dm1_floor_item_draw_count <
+                M11_DM1_FLOOR_ITEM_DRAW_MAX)
+                s_m11_dm1_floor_item_draws[
+                    s_m11_dm1_floor_item_draw_count++] = *item;
         }
         if (m11_is_dm1_media009(state) &&
             s_m11_dm1_media009_floor_item_projected.owner == state) {
@@ -103642,6 +103650,7 @@ static void m11_game_view_draw_source(M11_GameViewState* state,
         s_m11_csb_rendered_floor_target_count = 0;
         memset(&s_m11_dm1_floor_item_host_presentation_receipt, 0,
                sizeof(s_m11_dm1_floor_item_host_presentation_receipt));
+        s_m11_dm1_floor_item_draw_count = 0;
         s_m11_dm1_media009_floor_item_projected.owner = NULL;
         memset(&s_m11_dm1_alcove_item_host_presentation_receipt, 0,
                sizeof(s_m11_dm1_alcove_item_host_presentation_receipt));
@@ -103677,6 +103686,7 @@ static void m11_game_view_draw_source(M11_GameViewState* state,
      * blit. Do not let a prior frame authorize a later projectile-only view. */
     memset(&s_m11_dm1_floor_item_host_presentation_receipt, 0,
            sizeof(s_m11_dm1_floor_item_host_presentation_receipt));
+    s_m11_dm1_floor_item_draw_count = 0;
     s_m11_dm1_media009_floor_item_projected.owner = NULL;
     memset(s_m11_dm1_rendered_pile_targets, 0,
            sizeof(s_m11_dm1_rendered_pile_targets));
@@ -106722,13 +106732,12 @@ int M11_GameView_CopyDm1FloorItemSourceIndexed(
     return 1;
 }
 
-int M11_GameView_CopyDm1FloorItemProjectedIndexed(
+static int m11_copy_dm1_floor_item_projected_indexed_receipt(
+    const M11_Dm1FloorItemHostPresentationReceipt* receipt,
     M11_GameViewState* state, unsigned char* pixels, unsigned int capacity,
     unsigned int* outWidth, unsigned int* outHeight,
     int* outTransparentColor)
 {
-    const M11_Dm1FloorItemHostPresentationReceipt* receipt =
-        &s_m11_dm1_floor_item_host_presentation_receipt;
     const M11_AssetSlot* slot;
     const unsigned char* palette;
     unsigned int width, height;
@@ -106787,6 +106796,16 @@ int M11_GameView_CopyDm1FloorItemProjectedIndexed(
     return 1;
 }
 
+int M11_GameView_CopyDm1FloorItemProjectedIndexed(
+    M11_GameViewState* state, unsigned char* pixels, unsigned int capacity,
+    unsigned int* outWidth, unsigned int* outHeight,
+    int* outTransparentColor)
+{
+    return m11_copy_dm1_floor_item_projected_indexed_receipt(
+        &s_m11_dm1_floor_item_host_presentation_receipt, state, pixels,
+        capacity, outWidth, outHeight, outTransparentColor);
+}
+
 int M11_GameView_CopyDm1FloorItemProjectedRgba(
     M11_GameViewState* state, unsigned char* rgba, unsigned int capacity,
     unsigned int* outWidth, unsigned int* outHeight)
@@ -106818,6 +106837,50 @@ int M11_GameView_CopyDm1FloorItemProjectedRgba(
             rgba[i * 4u + 3u] = 255u;
         }
     }
+    *outWidth = width;
+    *outHeight = height;
+    return 1;
+}
+
+unsigned int M11_GameView_GetDm1FloorItemDrawCount(void)
+{
+    return s_m11_dm1_floor_item_draw_count;
+}
+
+int M11_GameView_CopyDm1FloorItemDrawProjectedRgba(
+    M11_GameViewState* state, unsigned int ordinal,
+    M11_Dm1FloorItemHostPresentationReceipt* outReceipt,
+    unsigned char* rgba, unsigned int capacity,
+    unsigned int* outWidth, unsigned int* outHeight)
+{
+    uint8_t indexed[224u * 136u], palette[256][3];
+    const M11_Dm1FloorItemHostPresentationReceipt* receipt;
+    unsigned int width = 0, height = 0, count, i;
+    int transparent = -1;
+    if (!state || !rgba || !outReceipt || !outWidth || !outHeight ||
+        ordinal >= s_m11_dm1_floor_item_draw_count ||
+        m11_is_dm1_media009(state)) return 0;
+    receipt = &s_m11_dm1_floor_item_draws[ordinal];
+    if (!receipt->sourceThing || !receipt->valid ||
+        !m11_copy_dm1_floor_item_projected_indexed_receipt(
+            receipt, state, indexed, sizeof(indexed), &width, &height,
+            &transparent) || width > capacity / (height * 4u) ||
+        transparent < 0 || transparent > 255 ||
+        !M11_Render_CopyIndexedPaletteRgb8(palette)) return 0;
+    count = width * height;
+    for (i = 0; i < count; ++i) {
+        unsigned char pixel = indexed[i];
+        if (pixel == (unsigned char)transparent) {
+            memset(rgba + i * 4u, 0, 4u);
+        } else {
+            unsigned int banked = 0x10u | (pixel & 15u);
+            rgba[i * 4u] = palette[banked][0];
+            rgba[i * 4u + 1u] = palette[banked][1];
+            rgba[i * 4u + 2u] = palette[banked][2];
+            rgba[i * 4u + 3u] = 255u;
+        }
+    }
+    *outReceipt = *receipt;
     *outWidth = width;
     *outHeight = height;
     return 1;

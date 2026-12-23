@@ -3840,6 +3840,15 @@ int M11_GameView_CopyDm1FloorItemProjectedRgba(
     M11_GameViewState* state, unsigned char* rgba, unsigned int capacity,
     unsigned int* outWidth, unsigned int* outHeight);
 
+/* Frame-local PC34 F0115 draws in source order. The copied bitmap is
+ * projected RGBA before later compositor passes; the caller owns it. */
+unsigned int M11_GameView_GetDm1FloorItemDrawCount(void);
+int M11_GameView_CopyDm1FloorItemDrawProjectedRgba(
+    M11_GameViewState* state, unsigned int ordinal,
+    M11_Dm1FloorItemHostPresentationReceipt* outReceipt,
+    unsigned char* rgba, unsigned int capacity,
+    unsigned int* outWidth, unsigned int* outHeight);
+
 /* Indexed same-value counts for the last MEDIA009 F0132 floor-item rectangle.
  * The final count compares VIDEODRV's banked 0x10|source-index values.
  * Matching values alone do not prove last-writer ownership. */
