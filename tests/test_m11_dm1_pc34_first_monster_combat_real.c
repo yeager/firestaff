@@ -24,6 +24,7 @@
 #endif
 
 #include <stdio.h>
+#include <math.h>
 #include <stdlib.h>
 #include <time.h>
 
@@ -441,14 +442,18 @@ static unsigned int overlay_public_mummy_source_color(
 
 #ifdef FIRESTAFF_T447_GL
 static int verify_t447_frame_gpu(const Dm1ModernScene *scene,
-    const Dm1ModernCamera *camera, const uint16_t *cpuMask)
+    const Dm1ModernCamera *camera, const Dm1ModernFrame *cpu, int strict)
 {
     enum { W = 448, H = 272, N = W * H };
     Dm1ModernGl gl = {0};
     Dm1ModernFrame frame = {0};
+    uint8_t *cpuLdr = NULL, *gpuLdr = NULL;
     SDL_Window *window = NULL;
     SDL_GLContext context = NULL;
     unsigned mismatches = 0, counts[4] = {0};
+    double hdrError = 0.0;
+    unsigned long long ldrError = 0;
+    unsigned nonfinite = 0;
     clock_t start;
     int ok = 0;
     if (!SDL_Init(SDL_INIT_VIDEO) ||
@@ -472,34 +477,114 @@ static int verify_t447_frame_gpu(const Dm1ModernScene *scene,
         !dm1_modern_gl_render(&gl, scene, camera, &frame)) goto done;
     for (int i = 0; i < N; ++i) {
         uint16_t id = frame.materialId[i];
+        uint16_t expected = cpu->materialId[i];
         if (id == 15) ++counts[0];
         if (id == 14) ++counts[1];
         if (id == 13) ++counts[2];
         if (id == 6) ++counts[3];
         if ((id == 15 || id == 14 || id == 13 || id == 6 ||
-             cpuMask[i] == 15 || cpuMask[i] == 14 ||
-             cpuMask[i] == 13 || cpuMask[i] == 6) && id != cpuMask[i])
+             expected == 15 || expected == 14 ||
+             expected == 13 || expected == 6) && id != expected)
             ++mismatches;
+        for (int channel = 0; channel < 3; ++channel) {
+            float gpu = frame.hdrRgb[i * 3 + channel];
+            float reference = cpu->hdrRgb[i * 3 + channel];
+            if (!isfinite(gpu) || !isfinite(reference)) ++nonfinite;
+            else hdrError += fabs((double)gpu - reference);
+        }
     }
+    cpuLdr = malloc((size_t)N * 4u);
+    gpuLdr = malloc((size_t)N * 4u);
+    if (!cpuLdr || !gpuLdr ||
+        !dm1_modern_tonemap_rgba8(cpu, cpuLdr, W * 4, 1.0f) ||
+        !dm1_modern_tonemap_rgba8(&frame, gpuLdr, W * 4, 1.0f)) goto done;
+    for (int i = 0; i < N; ++i)
+        for (int channel = 0; channel < 3; ++channel)
+            ldrError += (unsigned)abs((int)cpuLdr[i * 4 + channel] -
+                (int)gpuLdr[i * 4 + channel]);
     start = clock();
     for (int i = 0; i < 20; ++i)
         if (!dm1_modern_gl_render(&gl, scene, camera, &frame)) goto done;
-    printf("T447 source frame GL masks frame=%u button=%u item=%u "
-           "mummy=%u mismatch=%u warm_render_readback_ms=%.3f\n",
-           counts[0], counts[1], counts[2], counts[3], mismatches,
+    printf("T447 source frame GL %s masks frame=%u button=%u item=%u "
+           "mummy=%u mismatch=%u hdr_MAE=%.4f ldr_MAE=%.3f nonfinite=%u "
+           "warm_render_readback_ms=%.3f\n",
+           strict ? "isolated" : "full-grid", counts[0], counts[1],
+           counts[2], counts[3], mismatches, hdrError / (N * 3.0),
+           (double)ldrError / (N * 3.0), nonfinite,
            1000.0 * (double)(clock() - start) / (CLOCKS_PER_SEC * 20.0));
-    ok = counts[0] == 4916u * 4u && counts[1] == 240u &&
-        counts[2] == 16u && counts[3] == 1880u * 4u && !mismatches;
+    ok = !nonfinite && (!strict || (counts[0] == 4916u * 4u && counts[1] == 240u &&
+        counts[2] == 16u && counts[3] == 1880u * 4u && !mismatches));
 done:
     dm1_modern_gl_destroy(&gl);
     free(frame.hdrRgb); free(frame.depth); free(frame.normalXyz);
     free(frame.velocityXy); free(frame.materialId);
+    free(cpuLdr); free(gpuLdr);
     if (context) SDL_GL_DestroyContext(context);
     if (window) SDL_DestroyWindow(window);
     /* GameView still owns SDL audio; its shutdown must run before SDL_Quit. */
     return ok;
 }
 #endif
+
+static int measure_t447_full_grid(M11_GameViewState *state,
+    Dm1ModernScene *scene, const Dm1ModernCamera *camera,
+    Dm1ModernFrame *frame, uint8_t *modernRgba,
+    const uint8_t *sourceFrame, const uint8_t rgb[256][3],
+    const uint16_t *isolatedMask)
+{
+    enum { W = 448, H = 272 };
+    const struct DungeonMapDesc_Compat *map = &state->world.dungeon->maps[1];
+    const struct DungeonMapTiles_Compat *tiles = &state->world.dungeon->tiles[1];
+    unsigned long long ownerRgb = 0, staticRgb = 0;
+    unsigned ownerChannels = 0, staticChannels = 0, ownerMaskChanged = 0;
+    for (int z = 0; z < 32; ++z) for (int x = 0; x < 32; ++x) {
+        int solid = 1, sourceClass = 0;
+        if (x < map->width && z < map->height) {
+            unsigned char square = tiles->squareData[x * map->height + z];
+            unsigned element = (square & DUNGEON_SQUARE_MASK_TYPE) >> 5;
+            sourceClass = element == DUNGEON_ELEMENT_PIT ?
+                ((square & 0x08) ? 2 : 1) :
+                element == DUNGEON_ELEMENT_STAIRS ? 3 :
+                element == DUNGEON_ELEMENT_DOOR ?
+                (((square & 7) == 0 || (square & 7) == 5) ? 1 : 4) :
+                (element == DUNGEON_ELEMENT_CORRIDOR ||
+                 element == DUNGEON_ELEMENT_TELEPORTER) ? 1 : 0;
+            solid = sourceClass == 0 || sourceClass == 4;
+        }
+        if (!dm1_modern_scene_set_cell(scene, x, z, solid,
+                sourceClass == 4 ? 3u : 0u)) return 0;
+        scene->sourceClass[z][x] = (uint8_t)sourceClass;
+    }
+    if (!dm1_modern_scene_render(scene, camera, frame) ||
+        !dm1_modern_tonemap_rgba8(frame, modernRgba, W * 4, 1.0f)) return 0;
+    for (int y = 0; y < H; ++y) for (int x = 0; x < W; ++x) {
+        size_t at = (size_t)y * W + x;
+        int owner = isolatedMask[at] == 6 || isolatedMask[at] == 13 ||
+            isolatedMask[at] == 14 || isolatedMask[at] == 15;
+        const uint8_t *sourceRgb = rgb[sourceFrame[
+            ((y / 2) + 33) * 320 + x / 2]];
+        ownerMaskChanged += owner && frame->materialId[at] != isolatedMask[at];
+        for (int channel = 0; channel < 3; ++channel) {
+            int delta = abs((int)sourceRgb[channel] -
+                (int)modernRgba[at * 4u + (size_t)channel]);
+            if (owner) { ownerRgb += (unsigned)delta; ++ownerChannels; }
+            else { staticRgb += (unsigned)delta; ++staticChannels; }
+        }
+    }
+    printf("T447 test-only full-grid viewport_MAE=%.3f owner_MAE=%.3f "
+           "static_MAE=%.3f owner_mask_changed=%u "
+           "full640x400_MAE_with_copied_HUD=%.3f HUD_changed=0\n",
+           (double)(ownerRgb + staticRgb) /
+               (double)(ownerChannels + staticChannels),
+           (double)ownerRgb / ownerChannels,
+           (double)staticRgb / staticChannels, ownerMaskChanged,
+           (double)(ownerRgb + staticRgb) / (640.0 * 400.0 * 3.0));
+#ifdef FIRESTAFF_T447_GL
+    return verify_t447_frame_gpu(scene, camera, frame, 0);
+#else
+    return 1;
+#endif
+}
 
 static int verify_public_mummy_modern_art_probe(M11_GameViewState* state)
 {
@@ -809,7 +894,7 @@ static int verify_public_mummy_modern_art_probe(M11_GameViewState* state)
         scene->primitives[scene->primitiveCount - 1] = swap;
     }
 #ifdef FIRESTAFF_T447_GL
-    if (frameSceneProbe && !verify_t447_frame_gpu(scene, &camera, orderMask))
+    if (frameSceneProbe && !verify_t447_frame_gpu(scene, &camera, &modern, 1))
         goto done;
 #endif
     beforeOverlay = malloc((size_t)W * H * 4u);
@@ -868,6 +953,9 @@ static int verify_public_mummy_modern_art_probe(M11_GameViewState* state)
          (!frameSceneProbe || (frameModernOpaque == 4916u * 4u &&
              frameMaskMismatch == 0u)) &&
          receipt.destinationX + SW <= 163;
+    if (frameSceneProbe && ok && !measure_t447_full_grid(state, scene,
+            &camera, &modern, modernRgba, sourceFrame, rgb, orderMask))
+        ok = 0;
 done:
     free(frameOwned);
     free(modern.hdrRgb); free(modern.depth); free(modern.normalXyz);
