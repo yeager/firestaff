@@ -9485,3 +9485,19 @@ baseline. A local 120-frame AMD D0C mean was 2.544 ms after warmup; this
 is an isolated probe, not a live M11 performance claim. The generated GPU
 capture was reviewed locally. Matched FM Towns emulator pixels, natural
 event timing and multi-effect ordering remain open.
+
+## CSB original FM Towns emulator startup capture (2026-12-23)
+
+Tsugaru CUI booted the original CSB FM Towns CD with the local FM Towns
+machine ROMs and saved emulated framebuffer samples through its `SS`
+command. The private capture receipt records the CD, ROM, emulator, and
+three distinct frame hashes at 5, 15, and 30 host seconds. Visual review
+confirms the animated startup, CSB title, and Japanese start menu. These
+are original emulator frames, not a paired Firestaff comparison. The
+ROMs, disc image, and captures remain outside version control.
+
+Controlled menu clicks moved the guest pointer, confirmed by Tsugaru's
+mouse diagnostics, but did not change the menu. The later samples were
+identical and the capture script correctly rejected them as temporal
+evidence. Menu input calibration, a gameplay pose, and a matched D0C
+visual comparison remain open.

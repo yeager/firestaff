@@ -4098,3 +4098,7 @@ natural runtime event and a matched emulator capture before claiming parity.
   emulator frame, including F0133 random phase and Thing ordering. The
   deterministic tick-based visual phase preserves gameplay state but is not
   the original render RNG. Verify natural C15 events and live M11 admission.
+  The original CD now boots in Tsugaru and yields distinct private startup,
+  title, and menu framebuffer captures. Resolve menu input in the emulator
+  before using any gameplay frame for a same-state comparison. Pointer
+  diagnostics changed during the attempted clicks, but the menu did not.
