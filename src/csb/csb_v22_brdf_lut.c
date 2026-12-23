@@ -51,6 +51,7 @@ int csb_v22_brdf_lut_build(float *output, size_t output_count)
         for (x = 0; x < CSB_V22_BRDF_LUT_SIZE; ++x) {
             float nv = ((float)x + 0.5f) / CSB_V22_BRDF_LUT_SIZE;
             float vx = sqrtf(1.0f - nv * nv);
+            float g1v = smith_g1(nv, alpha2);
             float a = 0.0f, b = 0.0f;
             unsigned int sample;
             for (sample = 0; sample < CSB_V22_BRDF_SAMPLES; ++sample) {
@@ -62,7 +63,7 @@ int csb_v22_brdf_lut_build(float *output, size_t output_count)
                 float nl = 2.0f * vh * hz - nv;
                 float g, fc, weight;
                 if (nl <= 0.0f || vh <= 0.0f) continue;
-                g = smith_g1(nv, alpha2) * smith_g1(nl, alpha2);
+                g = g1v * smith_g1(nl, alpha2);
                 weight = g * vh / (nv * nh);
                 fc = powf(1.0f - vh, 5.0f);
                 a += (1.0f - fc) * weight;

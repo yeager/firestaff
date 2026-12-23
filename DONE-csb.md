@@ -9225,3 +9225,13 @@ captures are byte-for-byte identical. A local 20-build lookup benchmark
 fell from 138.5-139.3 ms to 59.9-60.2 ms with the same float-output hash.
 This reduces isolated session setup cost; live mode-switch latency and
 frame pacing remain open.
+
+## V2.2 BRDF view geometry reuse
+
+The GGX geometry factor for a fixed view cosine is now computed once
+per lookup texel instead of once per sample. The focused BRDF test and
+complete English and Japanese original-media GPU probes pass; English
+source-scene and Mummy captures remain byte-for-byte identical. The
+local 20-build lookup sample fell from 61.8-63.8 ms to 56.1-56.6 ms
+with the same float-output hash. This is a small additional setup
+optimization, not a measured live frame-time change.

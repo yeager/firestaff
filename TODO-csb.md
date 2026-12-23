@@ -4068,3 +4068,5 @@ in `docs/design/CSB_V22_3D_PIPELINE.md`.
 The BRDF lookup now reuses invariant GGX samples with identical isolated
 source-media images. Measure end-to-end live V2.2 session setup after
 M11 integration before choosing a loading or warmup policy.
+The BRDF lookup also reuses its view geometry factor; verify the total
+session-open cost in a live F31 launch after the frame bridge is wired.
