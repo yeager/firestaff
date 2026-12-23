@@ -1,0 +1,26 @@
+# PC34 Modern floor-item receipts
+
+`FIRESTAFF_DM1_MODERN_FLOOR_RECEIPTS=1` binds visible PC34 floor-item
+sprites from the same frame's F0115 draw receipts. Enable
+`FIRESTAFF_DM1_MODERN_SOURCE_OWNERSHIP=1` alongside it. The general static
+page can be enabled with `FIRESTAFF_DM1_MODERN_GENERAL_STATIC_OWNERSHIP=1`.
+The older named-pose floor trials must be disabled when using this path.
+
+The renderer checks each receipt against its live Thing and map coordinates,
+preserves the source rectangle and transparency, and rejects incomplete or
+overflowing lists. Source draws which cannot be matched to the scene retain
+the original presentation. The separately verified map 1 pile pose can use
+`FIRESTAFF_DM1_FLOOR_WEAPONS_SOURCE_PAGE=1` for its sensor and door handling.
+Other sensor-bearing or unsupported views still require source ownership.
+
+The local English DOS PC3.4 original-media pile test compares the general
+sprite ownership mask with the named-pose implementation and checks the
+general static page. It also exercises ordinary item pickup and inventory
+ownership. A hidden OpenGL context verifies the same floor-item mask on GPU
+with zero owner mismatches. The test restores its SDL context before the
+second GPU draw. This covers the tested pose and does not establish full
+dungeon or emulator parity.
+
+The map 1 floor color study also applies to the receipt path when
+`FIRESTAFF_DM1_MODERN_SOURCE_SURFACE=1` and
+`FIRESTAFF_DM1_MODERN_MAP1_FLOOR_CALIBRATION=1` are enabled.

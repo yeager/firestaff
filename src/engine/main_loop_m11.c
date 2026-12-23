@@ -2266,6 +2266,11 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     static uint8_t sourceProjectileRgba[54 * 13 * 4];
     static uint8_t sourceFloorArrowRgba[46 * 5 * 4];
     static uint8_t sourceFloorWeaponRgba[2][64 * 16 * 4];
+    /* Pack only the visible F0115 cutouts into a bounded per-frame arena.
+     * Textures remain valid through both the CPU and GL render calls. */
+    static uint8_t sourceFloorArena[224u * 136u * 4u * 8u];
+    static M11_Dm1FloorItemHostPresentationReceipt sourceFloorDraws[64];
+    static size_t sourceFloorOffsets[64];
     static uint8_t composed[OUT_W * OUT_H * 4];
     static Dm1ModernCamera previous;
     static int previousMap = -1;
@@ -2312,6 +2317,9 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     int sourceFloorArrowBound = 0;
     int liveFloorWeaponsTrial = 0;
     unsigned sourceFloorWeaponsBound = 0;
+    unsigned sourceFloorCount = 0;
+    uint64_t sourceFloorBound = 0;
+    int sourceFloorReceipts = 0, sourceFloorKnownSensorPose = 0;
     int sourceMummyBound = 0;
     int liveD1Panel = 0;
     int liveD1Requested = 0;
@@ -2514,6 +2522,55 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
         (view->world.gameTick == 447u || liveT448ProjectileTrial) &&
         M11_GameView_CopyDm1ModernStaticOwnership(
             view, sourceStaticOwnership, sizeof(sourceStaticOwnership));
+    /* ReDMCSB DUNVIEW.C F0115:4567-4577 orders the object pass before
+     * creature/projectile passes. General PC34 floor sprites use the source
+     * scheduler's per-draw receipts. Never infer a sprite when its F0115 draw did
+     * not occur. Require a same-frame ownership page and reject overflow. */
+    if (getenv("FIRESTAFF_DM1_MODERN_FLOOR_RECEIPTS") &&
+        strcmp(getenv("FIRESTAFF_DM1_MODERN_FLOOR_RECEIPTS"), "1") == 0) {
+        size_t used = 0;
+        if (!sourceOwnershipEnabled || strcmp(sourceOwnershipEnabled, "1") != 0 ||
+            sourceItemRequested || liveT447Trial || liveT448ProjectileTrial ||
+            liveArrowProjectileTrial || liveFloorArrowTrial ||
+            liveFloorWeaponsTrial ||
+            !M11_GameView_CopyDm1ModernStaticOwnership(
+                view, sourceStaticOwnership, sizeof(sourceStaticOwnership)))
+            return 0;
+        sourceFloorCount = M11_GameView_GetDm1FloorItemDrawCount();
+        /* The producer's bounded list may have truncated at capacity. */
+        if (sourceFloorCount >= 64u) return 0;
+        for (unsigned ordinal = 0; ordinal < sourceFloorCount; ++ordinal) {
+            unsigned width = 0, height = 0;
+            M11_Dm1FloorItemHostPresentationReceipt *item =
+                &sourceFloorDraws[ordinal];
+            if (!M11_GameView_CopyDm1FloorItemDrawProjectedRgba(
+                    (M11_GameViewState *)view, ordinal, item,
+                    sourceFloorArena + used,
+                    (unsigned)(sizeof(sourceFloorArena) - used),
+                    &width, &height) ||
+                !item->valid || !item->floorItemLane || !item->sourceThing ||
+                item->sourceMapIndex != mapIndex ||
+                item->destinationX < 0 || item->destinationX >= 224 ||
+                item->destinationY < 33 || item->destinationY >= 169 ||
+                width == 0 || height == 0 ||
+                width > 224u - (unsigned)item->destinationX ||
+                height > 169u - (unsigned)item->destinationY ||
+                item->destinationW != (int)width ||
+                item->destinationH != (int)height)
+                return 0;
+            sourceFloorOffsets[ordinal] = used;
+            used += (size_t)width * height * 4u;
+        }
+        sourceFloorReceipts = 1;
+        /* This existing authenticated pile pose has separately checked
+         * sensor and door presentation. Other sensor-bearing views still
+         * require their own source representation. */
+        sourceFloorKnownSensorPose = mapIndex == 1 &&
+            view->world.party.mapX == 7 && view->world.party.mapY == 5 &&
+            (view->world.party.direction & 3) == 1 &&
+            getenv("FIRESTAFF_DM1_FLOOR_WEAPONS_SOURCE_PAGE") &&
+            strcmp(getenv("FIRESTAFF_DM1_FLOOR_WEAPONS_SOURCE_PAGE"), "1") == 0;
+    }
     liveD1Requested = mapIndex == 0 && map->width > 6 && map->height > 9 &&
         view->world.party.mapX == 6 && view->world.party.mapY == 9 &&
         (view->world.party.direction & 3) == 3 &&
@@ -2566,17 +2623,17 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                 /* Some source sensors own visible floor or wall ornaments. */
                 if (type == THING_TYPE_SENSOR &&
                     !(liveT447Trial || liveArrowProjectileTrial ||
-                      liveFloorArrowTrial || liveFloorWeaponsTrial)) return 0;
+                      liveFloorArrowTrial || liveFloorWeaponsTrial || sourceFloorKnownSensorPose)) return 0;
                 if (type == THING_TYPE_DOOR && element == DUNGEON_ELEMENT_DOOR &&
                     (!view->world.things->doors ||
                      THING_GET_INDEX(thing) >= (unsigned)view->world.things->doorCount ||
                      (view->world.things->doors[THING_GET_INDEX(thing)].button &&
                       !(liveT447Trial || liveArrowProjectileTrial ||
-                        liveFloorArrowTrial || liveFloorWeaponsTrial)))) return 0;
+                        liveFloorArrowTrial || liveFloorWeaponsTrial || sourceFloorKnownSensorPose)))) return 0;
                 if (!(type == THING_TYPE_DOOR && element == DUNGEON_ELEMENT_DOOR) &&
                     !(type == THING_TYPE_SENSOR &&
                       (liveT447Trial || liveArrowProjectileTrial ||
-                       liveFloorArrowTrial || liveFloorWeaponsTrial)) &&
+                       liveFloorArrowTrial || liveFloorWeaponsTrial || sourceFloorKnownSensorPose)) &&
                     !(type == THING_TYPE_TELEPORTER &&
                       element == DUNGEON_ELEMENT_TELEPORTER && !(square & 0x08)) &&
                     type != THING_TYPE_GROUP && type != THING_TYPE_WEAPON &&
@@ -2587,7 +2644,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                 /* Wall alcove objects need a wall-facing source placement. */
                 if (element == DUNGEON_ELEMENT_WALL &&
                     !(liveT447Trial || liveArrowProjectileTrial ||
-                      liveFloorArrowTrial || liveFloorWeaponsTrial))
+                      liveFloorArrowTrial || liveFloorWeaponsTrial || sourceFloorKnownSensorPose))
                     return 0;
                 thing = F0512_DUNGEON_GetThingNext_Compat(view->world.things, thing);
             }
@@ -2705,7 +2762,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
          strcmp(getenv("FIRESTAFF_DM1_MODERN_T447_FLOOR_CALIBRATION"), "1") == 0) ||
         (mapIndex == 1 &&
          (liveT447Trial || liveArrowProjectileTrial ||
-          liveFloorArrowTrial || liveFloorWeaponsTrial) &&
+          liveFloorArrowTrial || liveFloorWeaponsTrial || sourceFloorReceipts) &&
          sourceSurfaceEnabled && strcmp(sourceSurfaceEnabled, "1") == 0 &&
          getenv("FIRESTAFF_DM1_MODERN_MAP1_FLOOR_CALIBRATION") &&
          strcmp(getenv("FIRESTAFF_DM1_MODERN_MAP1_FLOOR_CALIBRATION"), "1") == 0))
@@ -2856,6 +2913,56 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                 thing = F0512_DUNGEON_GetThingNext_Compat(things, thing);
                 continue;
             }
+            /* A floor receipt is authoritative only for a matching live
+             * Thing. Items not drawn by F0115 remain absent from Modern.
+             * Other kinds continue through their existing geometry paths. */
+            if (sourceFloorReceipts &&
+                (type == THING_TYPE_WEAPON || type == THING_TYPE_ARMOUR ||
+                 type == THING_TYPE_SCROLL || type == THING_TYPE_POTION ||
+                 type == THING_TYPE_CONTAINER || type == THING_TYPE_JUNK)) {
+                for (unsigned ordinal = 0; ordinal < sourceFloorCount; ++ordinal) {
+                    const M11_Dm1FloorItemHostPresentationReceipt *item =
+                        &sourceFloorDraws[ordinal];
+                    Dm1ModernCamera sourceCamera = {0};
+                    Dm1ModernPrimitive sprite;
+                    Dm1ModernTexture texture;
+                    float depth;
+                    if (item->sourceThing != thing || item->sourceMapX != x ||
+                        item->sourceMapY != z ||
+                        item->sourceCell != (int)THING_GET_CELL(thing))
+                        continue;
+                    if (sourceFloorBound & (UINT64_C(1) << ordinal)) return 0;
+                    sourceCamera.x = view->world.party.mapX + 0.5f;
+                    sourceCamera.z = view->world.party.mapY + 0.5f;
+                    sourceCamera.yawRadians = (d - 1) * 1.570796327f;
+                    sourceCamera.fieldOfViewRadians = 1.10f;
+                    /* Place the camera-facing source rectangle at its source
+                     * square's forward distance. A party-square item is
+                     * outside this world enumeration and fails the final
+                     * coverage check below. */
+                    depth = (x + 0.5f - sourceCamera.x) * stepX[d] +
+                            (z + 0.5f - sourceCamera.z) * stepZ[d];
+                    if (depth <= 0.05f) return 0;
+                    /* The later F0115 draw wins when pile sprites overlap. */
+                    depth -= (float)ordinal * 0.0001f;
+                    texture = (Dm1ModernTexture){
+                        sourceFloorArena + sourceFloorOffsets[ordinal],
+                        item->destinationW, item->destinationH,
+                        item->destinationW * 4};
+                    if (!dm1_modern_source_creature_from_pc34_rect(
+                            &sourceCamera, depth, item->destinationX,
+                            item->destinationY, item->destinationW,
+                            item->destinationH, 0, &texture, &sprite))
+                        return 0;
+                    sprite.kind = DM1_MODERN_ITEM;
+                    sprite.materialId = 13;
+                    if (!dm1_modern_scene_add_primitive(&scene, &sprite))
+                        return 0;
+                    sourceFloorBound |= (UINT64_C(1) << ordinal);
+                }
+                thing = F0512_DUNGEON_GetThingNext_Compat(things, thing);
+                continue;
+            }
             if (liveFloorArrowTrial && type == THING_TYPE_WEAPON &&
                 thing == 0x9415u && x == 8 && z == 5) {
                 sourceFloorArrowBound = 1;
@@ -3003,6 +3110,12 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
         if (link == 64) return 0;
     }
     direction = view->world.party.direction & 3;
+    if (sourceFloorReceipts) {
+        uint64_t expected = sourceFloorCount == 0u ? 0u :
+            (UINT64_C(1) << sourceFloorCount) - UINT64_C(1);
+        if (sourceFloorBound != expected) return 0;
+        for (int c = 0; c < 3; ++c) scene.materials[13].baseColor[c] = 1.0f;
+    }
     if (liveT447Trial && !sourceMummyBound) return 0;
     if (liveFloorArrowTrial && !sourceFloorArrowBound) return 0;
     if (liveFloorWeaponsTrial && sourceFloorWeaponsBound != 3u) return 0;
@@ -3138,7 +3251,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                 if (!(liveD1Requested && x == 5 && z == 9 &&
                       scene.sourceDoor[z][x].rawSquare == 0x93) &&
                     !liveArrowProjectileTrial && !liveFloorArrowTrial &&
-                    !liveFloorWeaponsTrial)
+                    !liveFloorWeaponsTrial && !sourceFloorKnownSensorPose)
                     gpuEligible = 0;
                 else if (liveD1Requested) liveD1Panel = 1;
             }

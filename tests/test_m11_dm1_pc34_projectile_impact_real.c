@@ -225,6 +225,45 @@ static int pick_arrow(M11_GameViewState *s)
             fprintf(stderr,"FLOOR_WEAPONS_HOST opaque=%u mismatch=%u outside=%u\n",
                 opaque,mismatch,outsideChanged);
             if(opaque!=728u||mismatch||outsideChanged)return 0;
+            if(getenv("FIRESTAFF_DM1_FLOOR_RECEIPTS_HOST_PROBE")) {
+                static uint16_t genericIds[448u*272u];
+                unsigned int genericMismatch=0;
+                if(unsetenv("FIRESTAFF_DM1_MODERN_FLOOR_WEAPONS")!=0||
+                   setenv("FIRESTAFF_DM1_MODERN_FLOOR_RECEIPTS","1",1)!=0)
+                    return 0;
+                s->presentationMode=M12_PRESENTATION_V22_MODERN;
+                int generic=M11_MainLoop_TestPresentDm1ModernScene(s,frame)&&
+                    M11_MainLoop_TestCopyDm1ModernMaterialIds(genericIds,448u*272u);
+                s->presentationMode=oldMode;
+                if(!generic)return 0;
+                for(size_t at=0;at<448u*272u;at++)
+                    genericMismatch+=(ids[at]==13u)!=(genericIds[at]==13u);
+                fprintf(stderr,"FLOOR_RECEIPTS_HOST_OWNER_MISMATCH=%u\n",
+                        genericMismatch);
+                if(genericMismatch)return 0;
+                /* The same receipts must work with the general static page,
+                 * which also supports maps outside the original pile pose. */
+                if(setenv("FIRESTAFF_DM1_MODERN_GENERAL_STATIC_OWNERSHIP","1",1)!=0)
+                    return 0;
+                M11_GameView_Draw(s,frame,320,200);
+                s->presentationMode=M12_PRESENTATION_V22_MODERN;
+                int general=M11_MainLoop_TestPresentDm1ModernScene(s,frame)&&
+                    M11_MainLoop_TestCopyDm1ModernMaterialIds(genericIds,448u*272u);
+                s->presentationMode=oldMode;
+                if(!general)return 0;
+                genericMismatch=0;
+                for(size_t at=0;at<448u*272u;at++)
+                    genericMismatch+=(ids[at]==13u)!=(genericIds[at]==13u);
+                fprintf(stderr,"FLOOR_RECEIPTS_GENERAL_OWNER_MISMATCH=%u\n",
+                        genericMismatch);
+                if(genericMismatch||
+                   unsetenv("FIRESTAFF_DM1_MODERN_GENERAL_STATIC_OWNERSHIP")!=0)
+                    return 0;
+                M11_GameView_Draw(s,frame,320,200);
+                if(unsetenv("FIRESTAFF_DM1_MODERN_FLOOR_RECEIPTS")!=0||
+                   setenv("FIRESTAFF_DM1_MODERN_FLOOR_WEAPONS","1",1)!=0)
+                    return 0;
+            }
 #ifdef FIRESTAFF_ARROW_GL
             if(getenv("FIRESTAFF_DM1_FLOOR_WEAPONS_GPU_PROBE")) {
                 static uint16_t gpuIds[448u*272u];
@@ -263,6 +302,31 @@ static int pick_arrow(M11_GameViewState *s)
                     gpuPresented,NULL);
                 fprintf(stderr,"FLOOR_WEAPONS_GPU_FLOOR_MAE=%.3f\n",floorPairError);
                 if(floorPairError<0.0||floorPairError>=8.0)return 0;
+                if(getenv("FIRESTAFF_DM1_FLOOR_RECEIPTS_HOST_PROBE")) {
+                    int calls=arrowGpuCalls,success=arrowGpuSuccess;
+                    /* Host presentation may switch SDL's current context. */
+                    if(!SDL_GL_MakeCurrent(window,context)||
+                       unsetenv("FIRESTAFF_DM1_MODERN_FLOOR_WEAPONS")!=0||
+                       setenv("FIRESTAFF_DM1_MODERN_FLOOR_RECEIPTS","1",1)!=0)
+                        return 0;
+                    s->presentationMode=M12_PRESENTATION_V22_MODERN;
+                    int generic=M11_MainLoop_TestPresentDm1ModernScene(s,frame)&&
+                        M11_MainLoop_TestCopyDm1ModernMaterialIds(gpuIds,448u*272u);
+                    s->presentationMode=oldMode;
+                    fprintf(stderr,"FLOOR_RECEIPTS_GPU admitted=%d calls=%d->%d success=%d->%d\n",
+                            generic,calls,arrowGpuCalls,success,arrowGpuSuccess);
+                    if(!generic||arrowGpuCalls!=calls+1||
+                       arrowGpuSuccess!=success+1)return 0;
+                    ownerMismatch=0;
+                    for(size_t at=0;at<448u*272u;at++)
+                        ownerMismatch+=(ids[at]==13u)!=(gpuIds[at]==13u);
+                    fprintf(stderr,"FLOOR_RECEIPTS_GPU_OWNER_MISMATCH=%u\n",
+                            ownerMismatch);
+                    if(ownerMismatch||
+                       unsetenv("FIRESTAFF_DM1_MODERN_FLOOR_RECEIPTS")!=0||
+                       setenv("FIRESTAFF_DM1_MODERN_FLOOR_WEAPONS","1",1)!=0)
+                        return 0;
+                }
                 dm1_modern_backend_register(NULL,NULL);
                 dm1_modern_gl_destroy(&arrowGl);
                 SDL_GL_DestroyContext(context);

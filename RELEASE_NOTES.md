@@ -1,5 +1,9 @@
 # Unreleased development notes
 
+- Bind opt-in Modern PC34 floor sprites to same-frame source draw receipts.
+  The original-media pile test verifies the CPU ownership mask and ordinary
+  pickup. Other views still require complete source ownership.
+
 - Admit PC34 Modern static wall, floor and ceiling source ownership beyond named poses under a separate opt-in flag; reject frames with unowned wall sensors or inscriptions.
 - Add an opt-in source-authenticated map1 floor color calibration across
   three live Modern DM1 poses. Original-media floor RGB error falls while
