@@ -5878,6 +5878,11 @@ The closed-door unit-cell adapter now derives its center from the live receipt,
 and the mounted DOS map-2 pose confirms that center. Derive width, height,
 orientation and opening motion from source evidence or matched captures before
 using this provisional quad as playable geometry.
+The map-2 test reaches `(19,11,N)` with an in-memory position override, not
+through a retail movement route. The existing fixed-cycle DOSBox-X scripts
+cover map 0 only, and the surveyed bundled DOS saves provide no documented
+pose at this door. Establish a legal route or a separate original-executable
+test fixture before treating a map-2 screenshot as a matched gameplay frame.
 
 ## Spell Reflector follow-up
 
