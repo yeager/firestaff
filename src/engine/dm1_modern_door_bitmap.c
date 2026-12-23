@@ -69,3 +69,43 @@ fail:
     dm1_modern_door_bitmap_clear(&next);
     return 0;
 }
+
+int dm1_modern_door_bitmap_bind_panel_preview(Dm1ModernScene *scene,
+    int x, int z, int depthIndex, const Dm1ModernDoorBitmap *snapshot,
+    uint8_t *rgba, size_t rgbaCapacity)
+{
+    const Dm1ModernIndexedBitmap *panel;
+    Dm1ModernSourceDoor *source;
+    Dm1ModernMaterial *material;
+    size_t count, i;
+    if (!scene || !snapshot || !rgba || x < 0 || z < 0 ||
+        x >= DM1_MODERN_GRID_SIZE || z >= DM1_MODERN_GRID_SIZE ||
+        depthIndex < 0 || depthIndex > 2) return 0;
+    source = &scene->sourceDoor[z][x];
+    panel = &snapshot->panel[depthIndex];
+    if (!source->present || !source->thingPresent ||
+        scene->sourceClass[z][x] != 4 ||
+        source->frontGraphic[depthIndex] != panel->graphicIndex ||
+        source->rawSquare != snapshot->rawSquare || !panel->pixels ||
+        !panel->width || !panel->height) return 0;
+    count = (size_t)panel->width * panel->height;
+    if (count > 262144u || rgbaCapacity < count * 4u) return 0;
+    for (i = 0; i < count; ++i) {
+        uint8_t index = panel->pixels[i];
+        if (index >= 16) return 0;
+    }
+    for (i = 0; i < count; ++i) {
+        uint8_t index = panel->pixels[i];
+        memcpy(&rgba[i * 4u], snapshot->paletteRgb[index], 3);
+        rgba[i * 4u + 3u] = 255;
+    }
+    /* Slot 15 is reserved for one study panel. No host path sets this flag. */
+    material = &scene->materials[15];
+    material->baseColor[0] = material->baseColor[1] = material->baseColor[2] = 1.0f;
+    material->roughness = 0.85f;
+    material->metallic = 0.0f;
+    material->albedo = (Dm1ModernTexture){rgba, panel->width, panel->height,
+                                         panel->width * 4};
+    source->panelPreviewMaterialId = 15;
+    return 1;
+}

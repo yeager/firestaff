@@ -1,0 +1,160 @@
+#include "dm1_modern_door_bitmap.h"
+#include "dm1_modern_gl.h"
+#include "firestaff_zip_extract.h"
+#include <SDL3/SDL.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <math.h>
+
+enum { W = 448, H = 272 };
+
+static void save_previews(const char *dir, int depth,
+                          const Dm1ModernIndexedBitmap *panel,
+                          const uint8_t *rgba, const Dm1ModernFrame *frame)
+{
+    char path[1024];
+    FILE *file;
+    size_t i;
+    if (!dir || !dir[0]) return;
+    snprintf(path, sizeof(path), "%s/source-d%d.ppm", dir, depth + 1);
+    file = fopen(path, "wb");
+    if (file) {
+        fprintf(file, "P6\n%d %d\n255\n", panel->width, panel->height);
+        for (i = 0; i < (size_t)panel->width * panel->height; ++i)
+            fwrite(rgba + i * 4u, 1, 3, file);
+        fclose(file);
+    }
+    snprintf(path, sizeof(path), "%s/gpu-d%d.ppm", dir, depth + 1);
+    file = fopen(path, "wb");
+    if (file) {
+        fprintf(file, "P6\n%d %d\n255\n", W, H);
+        for (i = 0; i < (size_t)W * H; ++i) {
+            uint8_t rgb[3];
+            for (int c = 0; c < 3; ++c) {
+                float v = frame->hdrRgb[i * 3u + (size_t)c];
+                v = fmaxf(0.0f, v);
+                v = (v * (2.51f * v + 0.03f)) /
+                    (v * (2.43f * v + 0.59f) + 0.14f);
+                rgb[c] = (uint8_t)(255.0f * powf(fminf(v, 1.0f),
+                                                 1.0f / 2.2f) + 0.5f);
+            }
+            fwrite(rgb, 1, 3, file);
+        }
+        fclose(file);
+    }
+}
+
+int main(void)
+{
+    const char *archive = getenv("FIRESTAFF_DM1_PC34_ARCHIVE");
+    uint8_t *graphics = NULL, *rgba = NULL;
+    size_t graphicsSize = 0;
+    M11_AssetLoader *loader = NULL;
+    Dm1ModernDoorBitmap snapshot = {0};
+    Dm1ModernSourceDoor door = {0};
+    Dm1ModernScene scene;
+    Dm1ModernCamera camera = {0};
+    Dm1ModernGl gl = {0};
+    Dm1ModernFrame frame = {0};
+    SDL_Window *window = NULL;
+    SDL_GLContext context = NULL;
+    uint64_t renderNs = 0;
+    double mean[3] = {0};
+    int depth, result = 1;
+
+    if (!archive || !archive[0]) { puts("SKIP: PC34 archive unset"); return 0; }
+    loader = (M11_AssetLoader *)calloc(1, sizeof(*loader));
+    if (!loader) goto done;
+    if (firestaff_zip_extract_by_suffix(archive, "DATA/GRAPHICS.DAT",
+                                        &graphics, &graphicsSize) != 0 ||
+        graphicsSize > 0x7fffffffu ||
+        !M11_AssetLoader_InitFromBuffer(loader, graphics, (long)graphicsSize))
+        goto done;
+    free(graphics); graphics = NULL;
+    door.present = door.thingPresent = 1;
+    door.rawSquare = 0x94; /* Original map0 (5,9), without an ornament. */
+    door.frontGraphic[0] = 248;
+    door.frontGraphic[1] = 247;
+    door.frontGraphic[2] = 246;
+    if (!dm1_modern_door_bitmap_capture(&snapshot, loader, &door,
+                                        NULL, 0, 0)) goto done;
+    M11_AssetLoader_Shutdown(loader); free(loader); loader = NULL;
+    dm1_modern_scene_init(&scene);
+    dm1_modern_scene_set_cell(&scene, 5, 9, 1, 3);
+    scene.sourceClass[9][5] = 4;
+    if (!dm1_modern_scene_set_source_door(&scene, 5, 9, &door)) goto done;
+    camera.x = camera.previousX = 4.5f;
+    camera.z = camera.previousZ = 9.5f;
+    camera.yawRadians = camera.previousYawRadians = 0.0f;
+    camera.fieldOfViewRadians = 1.1f;
+    rgba = (uint8_t *)malloc(262144u * 4u);
+    frame.width = W; frame.height = H;
+    frame.hdrRgb = (float *)calloc((size_t)W * H * 3u, sizeof(float));
+    frame.depth = (float *)calloc((size_t)W * H, sizeof(float));
+    frame.normalXyz = (float *)calloc((size_t)W * H * 3u, sizeof(float));
+    frame.velocityXy = (float *)calloc((size_t)W * H * 2u, sizeof(float));
+    frame.materialId = (uint16_t *)calloc((size_t)W * H, sizeof(uint16_t));
+    if (!rgba || !frame.hdrRgb || !frame.depth || !frame.normalXyz ||
+        !frame.velocityXy || !frame.materialId) goto done;
+    if (!SDL_Init(SDL_INIT_VIDEO) ||
+        !SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3) ||
+        !SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 3) ||
+        !SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK,
+                             SDL_GL_CONTEXT_PROFILE_CORE)) goto done;
+    window = SDL_CreateWindow("Source door panel fixture", W, H,
+                              SDL_WINDOW_OPENGL | SDL_WINDOW_HIDDEN);
+    if (!window || !(context = SDL_GL_CreateContext(window)) ||
+        !dm1_modern_gl_create(&gl, W, H)) goto done;
+    for (depth = 0; depth < 3; ++depth) {
+        const Dm1ModernIndexedBitmap *panel = &snapshot.panel[depth];
+        size_t count = (size_t)panel->width * panel->height;
+        uint64_t start;
+        int samples = 0;
+        double sum = 0;
+        if (!dm1_modern_door_bitmap_bind_panel_preview(&scene, 5, 9, depth,
+                &snapshot, rgba, 262144u * 4u) ||
+            memcmp(rgba, snapshot.paletteRgb[panel->pixels[0]], 3) != 0 ||
+            memcmp(rgba + (count - 1u) * 4u,
+                   snapshot.paletteRgb[panel->pixels[count - 1u]], 3) != 0)
+            goto done;
+        start = SDL_GetTicksNS();
+        if (!dm1_modern_gl_upload_materials(&gl, &scene) ||
+            !dm1_modern_gl_render(&gl, &scene, &camera, &frame)) goto done;
+        renderNs += SDL_GetTicksNS() - start;
+        for (size_t i = 0; i < (size_t)W * H; ++i)
+            if (frame.materialId[i] == 15u) {
+                sum += frame.hdrRgb[i * 3u] + frame.hdrRgb[i * 3u + 1u] +
+                       frame.hdrRgb[i * 3u + 2u];
+                ++samples;
+            }
+        if (samples < 100) goto done;
+        mean[depth] = sum / (samples * 3.0);
+        save_previews(getenv("FIRESTAFF_DM1_DOOR_PANEL_PREVIEW_DIR"), depth,
+                      panel, rgba, &frame);
+        printf("D%d graphic=%d pixels=%dx%d GPU panel samples=%d meanHDR=%.5f\n",
+               depth + 1, panel->graphicIndex, panel->width, panel->height,
+               samples, mean[depth]);
+    }
+    if (mean[0] == mean[1] && mean[1] == mean[2]) goto done;
+    printf("three panel upload+render: %.3f ms total\n", renderNs / 1e6);
+    {
+        uint64_t start = SDL_GetTicksNS();
+        for (int i = 0; i < 16; ++i)
+            if (!dm1_modern_gl_render(&gl, &scene, &camera, &frame)) goto done;
+        printf("warm D3 render: %.3f ms/frame\n",
+               (SDL_GetTicksNS() - start) / 16e6);
+    }
+    result = 0;
+done:
+    dm1_modern_gl_destroy(&gl);
+    if (context) SDL_GL_DestroyContext(context);
+    if (window) SDL_DestroyWindow(window);
+    SDL_Quit();
+    free(frame.hdrRgb); free(frame.depth); free(frame.normalXyz);
+    free(frame.velocityXy); free(frame.materialId); free(rgba); free(graphics);
+    dm1_modern_door_bitmap_clear(&snapshot);
+    if (loader) { M11_AssetLoader_Shutdown(loader); free(loader); }
+    return result;
+}

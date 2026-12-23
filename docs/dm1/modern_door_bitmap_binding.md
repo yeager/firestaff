@@ -33,6 +33,31 @@ matched the prior Modern CPU screenshot byte for byte after RGB decode. The
 flag is off by default. The logged digest covers raw indexed bitmap pixels;
 the palette level is logged separately.
 
+## Fixture-only GPU panel study
+
+`dm1_modern_door_bitmap_bind_panel_preview` converts one chosen D1/D2/D3
+indexed panel to caller-owned RGBA using the captured source palette. It binds
+the image to reserved material layer 15 for one explicit door cell. Only a
+fixture sets `panelPreviewMaterialId`; the host leaves it zero. The GPU maps
+the source image top row to the top of the door slab. The study skips the
+generic geometric bolt overlays because the original bitmap already carries
+them. It retains the frame and physical depth.
+
+The hidden OpenGL fixture uses original map0 door (5,9), an ornament-free
+Type0 panel: D1 graphic 248 (96×88), D2 247 (64×61), D3 246 (44×38).
+All three render into 70,200 material-15 pixels at 448×272 and have distinct
+HDR means. On the local hidden GL fixture, three uploads plus renders took
+66.3 ms total; 16 warm D3 renders averaged 1.41 ms each. Diagnostic images
+can be written under a caller-selected scratch
+directory with `FIRESTAFF_DM1_DOOR_PANEL_PREVIEW_DIR`. The original indexed
+pattern and vertical orientation are visible in the GPU panel. The physically
+lit result is darker than the palette-mapped source art, so this is not a
+classic appearance match. The current 64×64 material upload also downsamples
+the source panel and prefilters the environment at each upload. This path is
+not suitable for per-frame live binding. Ornament composition, palette
+remapping at distance, F0111 flips and masks still need source parity before
+the GPU closed-door gate can open.
+
 This module does not compose ornaments onto panels, apply F0111 flips,
 F0109 scaling, door masks, or two thing passes. It does not install source
 art into Modern CPU/GPU rendering. Closed source doors therefore remain on

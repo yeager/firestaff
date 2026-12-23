@@ -31,4 +31,10 @@ int dm1_modern_door_bitmap_capture(Dm1ModernDoorBitmap *out,
     unsigned int dungeonPaletteLevel);
 void dm1_modern_door_bitmap_clear(Dm1ModernDoorBitmap *snapshot);
 
+/* Explicit one-door GL study only. The caller owns `rgba` through material
+ * upload/render. No source pixels or scene state change on failure. */
+int dm1_modern_door_bitmap_bind_panel_preview(Dm1ModernScene *scene,
+    int x, int z, int depthIndex, const Dm1ModernDoorBitmap *snapshot,
+    uint8_t *rgba, size_t rgbaCapacity);
+
 #endif

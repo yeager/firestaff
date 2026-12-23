@@ -758,6 +758,12 @@ static int door_quad(VertexList *list,const Dm1ModernScene *scene,
  b=vertex(scene,material,x1,y0,z1,nx,0.0f,nz);
  c=vertex(scene,material,x1,y1,z1,nx,0.0f,nz);
  d=vertex(scene,material,x0,y1,z0,nx,0.0f,nz);
+ if(scene->sourceDoor[cellZ][cellX].panelPreviewMaterialId==material&&material){
+  /* The decoded IMG3 bitmap starts at its top-left. OpenGL row zero is
+   * texture v=0, so top geometry samples v=0 and bottom samples v=1. */
+  a.u=d.u=0.0f;b.u=c.u=1.0f;
+  a.v=b.v=1.0f;c.v=d.v=0.0f;
+ }
  a.tint=b.tint=c.tint=d.tint=tint;
  return quad(list,a,b,c,d);
 }
@@ -771,6 +777,7 @@ static int door_geometry(VertexList *list,const Dm1ModernScene *scene,
  float side=axis==0?camera->z-z:camera->x-x;
  float leftWing=fmaxf(0.0f,fminf(1.0f,side))*0.5f/entryDistance;
  float rightWing=fmaxf(0.0f,fminf(1.0f,1.0f-side))*0.5f/entryDistance;
+ unsigned panelMaterial=scene->sourceDoor[z][x].panelPreviewMaterialId;
 #define DQ(id,u0,u1,y0,y1,tint,advance) \
  if(!door_quad(list,scene,x,z,axis,sign,id,u0,u1,y0,y1,tint,advance))return 0
  /* Keep the stone frame on the slab plane. Moving it toward the camera
@@ -783,7 +790,9 @@ static int door_geometry(VertexList *list,const Dm1ModernScene *scene,
  DQ(0,1.0f,1.0f+rightWing,-0.5f,0.5f,1.0f,0.0f);
  DQ(0,0.13f,0.87f,0.34f,0.5f,1.0f,0.0f);
  DQ(0,0.13f,0.87f,-0.5f,-0.43f,1.0f,0.0f);
- DQ(2,0.13f,0.87f,-0.43f,0.34f,0.12f,0.0f);
+ DQ(panelMaterial?panelMaterial:2,0.13f,0.87f,-0.43f,0.34f,
+    panelMaterial?1.0f:0.12f,0.0f);
+ if(panelMaterial)return 1; /* Source panel carries its own decoration. */
  DQ(2,0.488f,0.512f,-0.43f,0.34f,0.035f,0.006f);
  DQ(2,0.13f,0.142f,-0.43f,0.34f,0.07f,0.006f);
  DQ(2,0.858f,0.87f,-0.43f,0.34f,0.07f,0.006f);
