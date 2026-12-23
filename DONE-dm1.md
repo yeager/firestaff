@@ -1,3 +1,11 @@
+## Opt-in Modern source surface class before shading (2026-12-23)
+
+The three authenticated PC34 owner pages now feed wall, floor, and ceiling
+classes to CPU and hidden GPU before PBR shading under an explicit opt-in.
+Fixture checks found zero class-ID mismatches and unchanged physical depth
+and established object masks. T447 source floor color is still uncalibrated;
+normal gameplay and DOSBox-X RGB parity remain open.
+
 ## Opt-in Modern T447 floor material study (2026-12-23)
 
 The authenticated first-Mummy fixture measures the floor as the largest

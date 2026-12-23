@@ -1,5 +1,9 @@
 # Unreleased development notes
 
+- Add an opt-in Modern DM1 source surface-class path before CPU and GPU
+  PBR shading at three authenticated PC34 poses. Depth and established
+  object masks remain intact; material color calibration is still open.
+
 - Match Modern DM1 CPU diffuse HDRI to the GPU irradiance map, and reuse
   filtered samples across pixels with the same normal. Focused CPU/GPU HDR
   error fell while warm CPU render cost remained near 15 ms at 448×272.

@@ -87,6 +87,30 @@ multi-pose code change should carry source wall/floor/ceiling as a separate
 surface-class buffer, then select the matching PBR material before shading
 while retaining the ray's physical depth for object occlusion. The
 three authenticated owner pages can verify that path on CPU and GPU.
-Until both backends can reshade against the same source class, changing
-`materialId` alone would give temporal and postprocessing code misleading
-surface identity without improving RGB parity.
+Changing `materialId` alone would give temporal and postprocessing code
+misleading surface identity without improving RGB parity. The separate
+opt-in path below supplies class before both backends shade.
+
+## Opt-in pre-shading source surface class
+
+`FIRESTAFF_DM1_MODERN_SOURCE_SURFACE=1`, together with the existing
+`FIRESTAFF_DM1_MODERN_SOURCE_OWNERSHIP=1` gate, now supplies the authenticated
+owner page to both renderers before shading. The CPU ray marcher selects
+wall material 0, floor material 1, or a separately identified ceiling
+material 7 before its PBR lighting call. The GL fragment shader samples
+the same 224×136 page before albedo, normal, and roughness lookup. Both
+retain the ray or raster depth and bypass source object pixels. This is
+restricted by the existing entrance and T447 source-page gates and is not
+enabled by default.
+
+Original PC34 fixture checks at bootstrap `(1,3,S)`, entrance `(1,3,W)`,
+and first-Mummy T447 `(6,0,S)` found zero CPU and hidden-GL source-class
+ID mismatches. CPU physical depth and the established object IDs were
+unchanged; T447 GL readback retained exact door-frame, button, Scroll,
+and Mummy masks. The T447 hidden-GL warm render/readback remained about
+0.6 ms in this local single-run check. The pre-shading path alone does
+not solve material color: in the live T447 fixture, floor RGB MAE rose
+from 87.520 to 114.155/255. Combining the separate one-pose floor-color
+calibration reduced it to 59.526/255 versus 62.582/255 with calibration
+alone. These are fixture diagnostics, not representative gameplay or
+DOSBox-X RGB parity. Broader material calibration is still required.

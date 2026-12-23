@@ -458,6 +458,7 @@ static int verify_t447_frame_gpu(const Dm1ModernScene *scene,
     double hdrError = 0.0;
     unsigned long long ldrError = 0;
     unsigned nonfinite = 0;
+    unsigned sourceClassMismatch = 0;
     clock_t start;
     int ok = 0;
     int stage = 0;
@@ -499,6 +500,15 @@ static int verify_t447_frame_gpu(const Dm1ModernScene *scene,
              expected == 15 || expected == 14 ||
              expected == 13 || expected == 6) && id != expected)
             ++mismatches;
+        if (scene->sourceSurfaceOwner) {
+            unsigned owner = scene->sourceSurfaceOwner[
+                (size_t)(i / W / 2) * scene->sourceSurfaceOwnerStride +
+                (size_t)(i % W / 2)];
+            if (owner && expected != 2u && expected != 6u &&
+                expected != 13u && expected != 14u && expected != 15u)
+                sourceClassMismatch += id != (owner == 1u ? 0u :
+                    owner == 2u ? 1u : 7u);
+        }
         for (int channel = 0; channel < 3; ++channel) {
             float gpu = frame.hdrRgb[i * 3 + channel];
             float reference = cpu->hdrRgb[i * 3 + channel];
@@ -522,6 +532,10 @@ static int verify_t447_frame_gpu(const Dm1ModernScene *scene,
                projectedMismatch);
         if (projectedMismatch) goto done;
     }
+    if (scene->sourceSurfaceOwner)
+        printf("Modern GL source class mismatch=%u\n",
+               sourceClassMismatch);
+    if (sourceClassMismatch) goto done;
     cpuLdr = malloc((size_t)N * 4u);
     gpuLdr = malloc((size_t)N * 4u);
     if (!cpuLdr || !gpuLdr ||
@@ -679,6 +693,46 @@ static int measure_wall_fov(const char *pose, Dm1ModernScene *scene,
            pose, fov, tp, fp, fn, (double)tp / (double)(tp + fp + fn));
     if (out) *out = (StaticWallSilhouette){tp, fp, fn};
     return 1;
+}
+
+static int verify_source_surface_shading(const char *pose,
+    Dm1ModernScene *scene, const Dm1ModernCamera *camera,
+    Dm1ModernFrame *frame, const uint8_t owner[224u * 136u])
+{
+    enum { W = 448, H = 272, N = W * H };
+    float *depth = malloc((size_t)N * sizeof(float));
+    uint16_t *ids = malloc((size_t)N * sizeof(uint16_t));
+    unsigned classMismatch = 0, depthChanged = 0, objectChanged = 0;
+    int ok = 0;
+    if (!depth || !ids || !owner) goto done;
+    memcpy(depth, frame->depth, (size_t)N * sizeof(float));
+    memcpy(ids, frame->materialId, (size_t)N * sizeof(uint16_t));
+    scene->sourceSurfaceOwner = owner;
+    scene->sourceSurfaceOwnerStride = 224u;
+    if (!dm1_modern_scene_render(scene, camera, frame)) goto done;
+    for (int y = 0; y < H; ++y) for (int x = 0; x < W; ++x) {
+        size_t at = (size_t)y * W + (size_t)x;
+        unsigned source = owner[(size_t)(y / 2) * 224u + (size_t)(x / 2)];
+        unsigned expected = source == 1u ? 0u : source == 2u ? 1u : 7u;
+        depthChanged += depth[at] != frame->depth[at];
+        if (ids[at] == 6u || ids[at] == 13u || ids[at] == 14u ||
+            ids[at] == 15u) objectChanged += ids[at] != frame->materialId[at];
+        else if (source && ids[at] <= 1u)
+            classMismatch += frame->materialId[at] != expected;
+    }
+    printf("SOURCE_SURFACE pose=%s class_mismatch=%u depth_changed=%u "
+           "object_changed=%u\n", pose, classMismatch, depthChanged,
+           objectChanged);
+    if (classMismatch || depthChanged || objectChanged) goto done;
+#ifdef FIRESTAFF_T447_GL
+    if (!verify_t447_frame_gpu(scene, camera, frame, 0, NULL)) goto done;
+#endif
+    ok = 1;
+done:
+    scene->sourceSurfaceOwner = NULL;
+    scene->sourceSurfaceOwnerStride = 0;
+    free(depth); free(ids);
+    return ok;
 }
 
 static int measure_t447_full_grid(M11_GameViewState *state,
@@ -980,6 +1034,10 @@ static int measure_t447_full_grid(M11_GameViewState *state,
                "projection_ms=%.3f\n",
                classified, mismatch, depthChanged, objectChanged,
                1000.0 * (double)(clock() - trialStart) / CLOCKS_PER_SEC);
+        if (sourceOwnerValid && !verify_source_surface_shading(
+                "T447", scene, camera, frame, sourceOwner)) {
+            free(wallMask); return 0;
+        }
         scene->primitiveCount = 0;
         fovOk = measure_wall_fov("T447", scene, camera, frame,
                     wallMask, isolatedMask, 1.10f, NULL) &&
@@ -1161,6 +1219,9 @@ static int measure_entrance_static_pose(const char *archive, int bootstrap)
                classified, mismatch, depthChanged, objectChanged,
                1000.0 * (double)(clock() - trialStart) / CLOCKS_PER_SEC);
     }
+    if (sourceOwnerValid && !verify_source_surface_shading(
+            bootstrap ? "bootstrap" : "entrance-west", scene, &camera,
+            &frame, sourceOwner)) goto done;
     ok = 1;
 done:
     free(scene); free(masks);

@@ -2298,6 +2298,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     int previewBound = 0;
     int sourceItemBound = 0;
     int sourceOwnershipBound = 0;
+    int sourceSurfaceBound = 0;
     int liveT447Trial = 0;
     int sourceMummyBound = 0;
     int liveD1Panel = 0;
@@ -2307,6 +2308,8 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     const char* sourceItemEnabled = getenv("FIRESTAFF_DM1_MODERN_SOURCE_ITEM");
     const char* sourceOwnershipEnabled =
         getenv("FIRESTAFF_DM1_MODERN_SOURCE_OWNERSHIP");
+    const char* sourceSurfaceEnabled =
+        getenv("FIRESTAFF_DM1_MODERN_SOURCE_SURFACE");
     const char* taaEnabled = getenv("FIRESTAFF_DM1_MODERN_TAA");
     const char* exposureEnabled = getenv("FIRESTAFF_DM1_MODERN_EXPOSURE");
     const char* gpuPresentEnabled = getenv("FIRESTAFF_DM1_MODERN_GPU_PRESENT");
@@ -2496,6 +2499,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     scene.materials[6].baseColor[1] = 1.0f;
     scene.materials[6].baseColor[2] = 1.0f;
     scene.materials[6].roughness = 0.85f;
+    scene.materials[7] = scene.materials[0];
     /* ReDMCSB DUNVIEW.C F0098:2962-3002 supplies the source floor G78.
      * This bounded T447 material study keeps the PBR normal/roughness maps. */
     if (liveT447Trial &&
@@ -2845,6 +2849,14 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
             }
         }
     if (liveD1Requested && (!gpuEligible || !liveD1Panel)) return 0;
+    if (sourceSurfaceEnabled && strcmp(sourceSurfaceEnabled, "1") == 0 &&
+        sourceOwnershipEnabled && strcmp(sourceOwnershipEnabled, "1") == 0 &&
+        M11_GameView_CopyDm1ModernStaticOwnership(
+            view, sourceStaticOwnership, sizeof(sourceStaticOwnership))) {
+        scene.sourceSurfaceOwner = sourceStaticOwnership;
+        scene.sourceSurfaceOwnerStride = 224u;
+        sourceSurfaceBound = 1;
+    }
     if (gpuEligible && liveD1Panel) {
         Dm1ModernDoorBitmap snapshot = {0};
         uint8_t *panelRgba = (uint8_t *)malloc(96u * 88u * 4u);
@@ -2871,7 +2883,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
         usedGpu = dm1_modern_backend_render(&scene, &camera,
                                            materialsRevision, &frame);
     if (!usedGpu && !dm1_modern_scene_render(&scene, &camera, &frame)) return 0;
-    if (sourceOwnershipEnabled &&
+    if (!sourceSurfaceBound && sourceOwnershipEnabled &&
         strcmp(sourceOwnershipEnabled, "1") == 0 &&
         M11_GameView_CopyDm1ModernStaticOwnership(
             view, sourceStaticOwnership, sizeof(sourceStaticOwnership)) &&
