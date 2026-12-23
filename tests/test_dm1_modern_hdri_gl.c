@@ -377,7 +377,7 @@ int main(int argc,char **argv){
   free(copy);free(scratch);free(cpuLdr);free(gpuLdr);free(plain);
  }
  {
-  float bands[8*4*3]={0};
+  static float bands[8*4*3]={0};
   double floorRed=0,floorBlue=0,ceilingRed=0,ceilingBlue=0;
   int floorCount=0,ceilingCount=0,pixel;
   for(pixel=0;pixel<8*4;pixel++){
@@ -431,6 +431,29 @@ int main(int argc,char **argv){
    if(sampleCounts[0]<N/20||sampleCounts[1]<N/20||
       floorColors[0][0]<floorColors[1][0]*2.0||
       floorColors[0][1]>=floorColors[1][1])return 22;
+  }
+ }
+ {
+  static uint8_t flat[64*64*4];int run,pixel,bad;
+  Dm1ModernTexture original=scene.materials[1].normal;
+  /* The synthetic band array above and the admitted PFM each retain storage
+     across every upload. Rebind the authored fixture for varied PBR cases. */
+  if(!dm1_modern_hdri_bind(&scene,&owner))return 50;
+  for(pixel=0;pixel<64*64;pixel++){
+   flat[pixel*4]=128;flat[pixel*4+1]=128;
+   flat[pixel*4+2]=255;flat[pixel*4+3]=255;
+  }
+  for(run=0;run<8;run++){
+   scene.materials[1].metallic=(run&4)?1.0f:0.0f;
+   scene.materials[1].roughness=(run&2)?0.9f:0.08f;
+   scene.materials[1].roughnessMap=(Dm1ModernTexture){0};
+   scene.materials[1].normal=(run&1)?original:
+       (Dm1ModernTexture){flat,64,64,64*4};
+   if(!dm1_modern_gl_upload_materials(&gl,&scene)||
+      !dm1_modern_gl_render(&gl,&scene,&camera,&gpu))return 50;
+   bad=0;
+   for(pixel=0;pixel<N*3;pixel++)bad+=!isfinite(gpu.hdrRgb[pixel]);
+   if(bad)return 51;
   }
  }
  free(baseline);deallocate(&cpu);deallocate(&gpu);dm1_modern_gl_destroy(&gl);
