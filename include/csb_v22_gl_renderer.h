@@ -17,6 +17,7 @@ typedef struct CSB_V22_GLActorDraw {
     const uint8_t *rgba;
     size_t rgba_size;
     int width, height;
+    uint32_t actor_key; /* source Thing type/index plus member; zero if unknown */
 } CSB_V22_GLActorDraw;
 
 #define CSB_V22_GL_MAX_ACTORS 8

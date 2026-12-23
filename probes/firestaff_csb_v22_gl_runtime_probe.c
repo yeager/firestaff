@@ -544,6 +544,7 @@ int main(int argc, char **argv)
             group_draws[member].rgba_size = sizeof(mummy_rgba);
             group_draws[member].width = CSB_V22_F31_MUMMY_FRONT_WIDTH;
             group_draws[member].height = CSB_V22_F31_MUMMY_FRONT_HEIGHT;
+            group_draws[member].actor_key = 0;
         }
     }
     if (!csb_v22_gl_renderer_draw_with_actors(
@@ -766,6 +767,9 @@ int main(int argc, char **argv)
                 (size_t)width * height * 4u;
             group_draws[active_actor_count].width = width;
             group_draws[active_actor_count].height = height;
+            group_draws[active_actor_count].actor_key =
+                (((uint32_t)group->handle & 0x3fffu) << 2) |
+                (uint32_t)(member + 1);
             ++active_actor_count;
         }
     }
@@ -1070,6 +1074,41 @@ int main(int argc, char **argv)
             !csb_v22_gl_renderer_set_temporal_aa(&renderer, 0))
             goto cleanup;
     }
+    {
+        CSB_V22_GLActorDraw reordered[CSB_V22_GL_MAX_ACTORS];
+        CSB_V22_GLActorDraw hold;
+        memcpy(reordered, group_draws,
+               (size_t)active_actor_count * sizeof(reordered[0]));
+        hold = reordered[0];
+        reordered[0] = reordered[1];
+        reordered[1] = hold;
+        if (!csb_v22_gl_renderer_set_temporal_aa(&renderer, 1) ||
+            !csb_v22_gl_renderer_set_temporal_weight(&renderer, 0.0f) ||
+            !csb_v22_gl_renderer_set_motion_blur(&renderer, 1.0f) ||
+            !csb_v22_gl_renderer_draw_with_actors(
+                &renderer, &packet, group_draws, active_actor_count,
+                view_projection, first, pixels, WIDTH * 4) ||
+            !csb_v22_gl_renderer_draw_with_actors(
+                &renderer, &packet, reordered, active_actor_count,
+                view_projection, saved, pixels, WIDTH * 4) ||
+            !csb_v22_gl_renderer_reset_temporal_aa(&renderer) ||
+            !csb_v22_gl_renderer_draw_with_actors(
+                &renderer, &packet, group_draws, active_actor_count,
+                view_projection, first, pixels, WIDTH * 4) ||
+            !csb_v22_gl_renderer_draw_with_actors(
+                &renderer, &packet, group_draws, active_actor_count,
+                view_projection, second, pixels, WIDTH * 4) ||
+            memcmp(saved, second, pixels) != 0)
+            goto cleanup;
+        reordered[1].actor_key = reordered[0].actor_key;
+        if (csb_v22_gl_renderer_draw_with_actors(
+                &renderer, &packet, reordered, active_actor_count,
+                view_projection, second, pixels, WIDTH * 4) ||
+            memcmp(saved, second, pixels) != 0 ||
+            !csb_v22_gl_renderer_set_motion_blur(&renderer, 0.0f) ||
+            !csb_v22_gl_renderer_set_temporal_aa(&renderer, 0))
+            goto cleanup;
+    }
     if (!csb_v22_gl_viewport_draw(&viewport, profile, runtime,
                                    initial_palette, view_projection,
                                    saved, pixels, WIDTH * 4,
@@ -1242,7 +1281,7 @@ int main(int argc, char **argv)
         printf("CSB V2.2 original F31 D4C GPU viewport delta=%zu\n",
                d4_delta_pixels);
     }
-    printf("CSB V2.2 reusable GL: door=%d entrance=%d active=%d actors=%d uploads=%llu changed=%zu transitions=%zu palette_changed=%zu atmosphere_changed=%zu bloom_changed=%zu contact_changed=%zu viewport_contact_changed=%zu reflection_changed=%zu diffuse_ibl_changed=%zu integrated_reflection_changed=%zu temporal_changed=%zu temporal_blend_changed=%zu camera_reprojection_changed=%zu motion_blur_changed=%zu actor_motion_blur_changed=%zu viewport_temporal_changed=%zu viewport_motion_changed=%zu exposure_changed=%zu actor_changed=%zu group_changed=%zu active_changed=%zu turn_changed=%zu rock_changed=%zu rock_attack_changed=%zu viewport=door/entrance/palette/invalid/unresolved-gate/active-mummy/rockpile restored=yes\n",
+    printf("CSB V2.2 reusable GL: door=%d entrance=%d active=%d actors=%d uploads=%llu changed=%zu transitions=%zu palette_changed=%zu atmosphere_changed=%zu bloom_changed=%zu contact_changed=%zu viewport_contact_changed=%zu reflection_changed=%zu diffuse_ibl_changed=%zu integrated_reflection_changed=%zu temporal_changed=%zu temporal_blend_changed=%zu camera_reprojection_changed=%zu motion_blur_changed=%zu actor_motion_blur_changed=%zu actor_reorder=exact/duplicate-rejected viewport_temporal_changed=%zu viewport_motion_changed=%zu exposure_changed=%zu actor_changed=%zu group_changed=%zu active_changed=%zu turn_changed=%zu rock_changed=%zu rock_attack_changed=%zu viewport=door/entrance/palette/invalid/unresolved-gate/active-mummy/rockpile restored=yes\n",
            quads, entrance_quads, active_quads, active_actor_count,
            (unsigned long long)cached_uploads,
            changed, transitions, palette_changed,

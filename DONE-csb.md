@@ -8342,4 +8342,20 @@ was visually inspected. An original-media static temporal run measured
 1.865 ms p95, and a moving-camera blur run 1.848 ms p95, each over 120
 offscreen frames on the local integrated GPU. This tests a synthetic move
 of an authentic actor aspect, not live creature movement or same-state
-emulator parity. Same-index tracking can misassociate reordering actors.
+emulator parity.
+
+## V2.2 source actor identity in motion history
+
+ReDMCSB `DEFS.H`:396-405 keeps a Thing's type/index in its low 14 bits
+when its cell changes. The isolated viewport now pairs those bits with the
+group member index as a stable actor key. The GPU history hashes keyed
+actors in identity order and retrieves prior positions by key, so swapping
+the draw order of two source actors does not exchange their motion vectors.
+Anonymous diagnostic draws retain ordered matching. Duplicate keyed actors
+reject the frame before modifying output.
+
+The English and Japanese original-media F31 GPU probes both pass an exact
+reset-repeat test after exchanging two active mummy draw entries, plus an
+unchanged-output duplicate-key rejection. The GPU target translation units
+compile through the local CMake configuration. This does not yet verify a
+live group reorder, source AI movement or same-state emulator capture.

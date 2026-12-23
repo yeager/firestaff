@@ -3708,7 +3708,7 @@ Thing classes and live palette/animation changes remain unsupported.
 The Linux CMake build now compiles the separate V2.2 GPU bridge; link it into
 M11 only with a tested V2.2 admission and frame lifetime route. Verify the
 final executable link and original-media gameplay on both F31 editions.
-The offscreen motion buffer now tracks bounded same-index actor translations.
-Bind live group/member identity before relying on temporal history when
-similarly shaped actors reorder, and verify an authentic moving-creature
-sequence against an emulator gameplay capture.
+The offscreen motion buffer now tracks bounded actor translations by source
+group/member identity, even when draw order changes. Verify an authentic
+moving-creature sequence against an emulator gameplay capture and test
+temporal history over real group membership changes.

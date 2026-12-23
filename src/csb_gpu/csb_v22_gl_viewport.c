@@ -264,6 +264,11 @@ static int prepare_creature_actors(
             draws[count].rgba_size = (size_t)width * height * 4u;
             draws[count].width = width;
             draws[count].height = height;
+            /* ReDMCSB DEFS.H:396-405: low 14 Thing bits identify the
+             * group while the high cell bits change with placement. */
+            draws[count].actor_key =
+                (((uint32_t)group->handle & 0x3fffu) << 2) |
+                (uint32_t)(member + 1);
             ++count;
         }
     }

@@ -38,6 +38,7 @@ typedef struct CSB_V22_GLState {
     float previous_view_projection[16], previous_jitter[2];
     float previous_actor_x[CSB_V22_GL_MAX_ACTORS];
     float previous_actor_z[CSB_V22_GL_MAX_ACTORS];
+    uint32_t previous_actor_key[CSB_V22_GL_MAX_ACTORS];
     uint64_t history_signature;
     GLuint scene_program, temporal_program, display_program;
     GLuint vao, vbo;
@@ -797,6 +798,18 @@ static uint64_t hash_actor_shape(uint64_t hash,
     return hash;
 }
 
+static int previous_actor_slot(const CSB_V22_GLState *state,
+                               const CSB_V22_GLActorDraw *actor,
+                               int current_slot, int keyed)
+{
+    int prior;
+    if (!keyed) return current_slot;
+    for (prior = 0; prior < CSB_V22_GL_MAX_ACTORS; ++prior)
+        if (state->previous_actor_key[prior] == actor->actor_key)
+            return prior;
+    return -1;
+}
+
 static float halton(unsigned int index, unsigned int base)
 {
     float result = 0.0f, fraction = 1.0f / base;
@@ -816,6 +829,8 @@ static int draw_internal(
 {
     CSB_V22_GLState *state;
     int row, i, actor_index;
+    int actor_order[CSB_V22_GL_MAX_ACTORS];
+    int keyed = actor_count > 0;
     uint64_t signature = UINT64_C(14695981039346656037);
     float jitter[2] = {0.0f, 0.0f};
     int temporal_index = 0;
@@ -842,7 +857,29 @@ static int draw_internal(
         for (i = 0; i < actor->packet->vertex_count *
                         CSB_V22_ACTOR_PACKET_VERTEX_FLOATS; ++i)
             if (!isfinite(actor->packet->vertices[i])) return 0;
+        actor_order[actor_index] = actor_index;
+        if (!actor->actor_key) keyed = 0;
     }
+    /* Source GROUP member identity is stable across a view-cell change:
+     * ReDMCSB DEFS.H:396-405 keeps type/index when cell bits change.
+     * Hash keyed draws in identity order so raster order can change
+     * without swapping motion histories between similar creatures. */
+    if (keyed)
+        for (actor_index = 1; actor_index < actor_count; ++actor_index) {
+            int current = actor_order[actor_index];
+            int prior = actor_index;
+            while (prior > 0 &&
+                   actors[actor_order[prior - 1]].actor_key >
+                       actors[current].actor_key) {
+                actor_order[prior] = actor_order[prior - 1];
+                --prior;
+            }
+            actor_order[prior] = current;
+        }
+    if (keyed)
+        for (actor_index = 1; actor_index < actor_count; ++actor_index)
+            if (actors[actor_order[actor_index - 1]].actor_key ==
+                actors[actor_order[actor_index]].actor_key) return 0;
     if (state->temporal_aa) {
         signature = hash_bytes(signature, &packet->vertex_count,
                                sizeof(packet->vertex_count));
@@ -852,7 +889,10 @@ static int draw_internal(
         signature = hash_bytes(signature, &actor_count,
                                sizeof(actor_count));
         for (actor_index = 0; actor_index < actor_count; ++actor_index) {
-            const CSB_V22_GLActorDraw *actor = &actors[actor_index];
+            const CSB_V22_GLActorDraw *actor =
+                &actors[actor_order[actor_index]];
+            signature = hash_bytes(signature, &actor->actor_key,
+                                   sizeof(actor->actor_key));
             signature = hash_bytes(signature, &actor->packet->vertex_count,
                                    sizeof(actor->packet->vertex_count));
             signature = hash_bytes(signature, &actor->width,
@@ -869,9 +909,17 @@ static int draw_internal(
         }
         if (state->history_valid)
             for (actor_index = 0; actor_index < actor_count; ++actor_index) {
-                float dx = state->previous_actor_x[actor_index] -
+                int prior = previous_actor_slot(
+                    state, &actors[actor_index], actor_index, keyed);
+                float dx, dz;
+                if (prior < 0) {
+                    state->history_valid = 0;
+                    state->jitter_index = 0;
+                    break;
+                }
+                dx = state->previous_actor_x[prior] -
                     actors[actor_index].packet->vertices[0];
-                float dz = state->previous_actor_z[actor_index] -
+                dz = state->previous_actor_z[prior] -
                     actors[actor_index].packet->vertices[2];
                 if (dx * dx + dz * dz > 1.21f) {
                     state->history_valid = 0;
@@ -959,15 +1007,19 @@ static int draw_internal(
         glBindTexture(GL_TEXTURE_2D, actor_texture);
         glActiveTexture(GL_TEXTURE1);
         glBindTexture(GL_TEXTURE_2D, actor_detail);
+        {
+        int prior = previous_actor_slot(
+            state, actor, actor_index, keyed);
         glUniform3f(glGetUniformLocation(state->scene_program,
                                         "previous_world_offset"),
-                    state->history_valid
-                        ? state->previous_actor_x[actor_index] -
+                    state->history_valid && prior >= 0
+                        ? state->previous_actor_x[prior] -
                           actor->packet->vertices[0] : 0.0f,
                     0.0f,
-                    state->history_valid
-                        ? state->previous_actor_z[actor_index] -
+                    state->history_valid && prior >= 0
+                        ? state->previous_actor_z[prior] -
                           actor->packet->vertices[2] : 0.0f);
+        }
         glBindBuffer(GL_ARRAY_BUFFER, state->vbo);
         glBufferData(GL_ARRAY_BUFFER,
                      (GLsizeiptr)actor->packet->vertex_count *
@@ -1074,6 +1126,8 @@ static int draw_internal(
                 actors[actor_index].packet->vertices[0];
             state->previous_actor_z[actor_index] =
                 actors[actor_index].packet->vertices[2];
+            state->previous_actor_key[actor_index] =
+                actors[actor_index].actor_key;
         }
         state->history_index = temporal_index;
         state->history_valid = 1;
@@ -1107,6 +1161,7 @@ int csb_v22_gl_renderer_draw_with_actor(
     draw.rgba_size = actor_rgba_size;
     draw.width = actor_width;
     draw.height = actor_height;
+    draw.actor_key = 0;
     return draw_internal(renderer, packet, &draw, 1,
                          view_projection, output_rgba, output_size,
                          output_stride);
