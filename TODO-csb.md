@@ -4053,3 +4053,6 @@ source-media frames. Profile whole-frame F0093 palette changes and
 first-use actor aspects in live M11 before setting a performance budget.
 The offscreen draw now isolates host rasterizer discard. Recheck that
 state across live M11 renderer/context changes.
+The GGX prefilter now reuses invariant per-level samples without changing
+the isolated original-media image. Measure live F0093 palette-change
+latency and GPU upload before closing the performance work.

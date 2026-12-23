@@ -9182,3 +9182,15 @@ restores it on success or actor-upload failure. English and Japanese
 original-media GPU probes produce the exact baseline frame with host
 rasterizer discard enabled and confirm the flag is restored. Check the
 same transition in a live M11 session after integration.
+
+## V2.2 GGX environment sampling reuse
+
+The source-image environment prefilter now computes its 128 GGX sample
+angles and half-vector terms once per mip level instead of once per
+output texel. The focused prefilter test and complete English and
+Japanese original-media GPU probes pass. English source scene and
+Mummy captures are byte-for-byte identical. A local 30-build
+deterministic environment benchmark fell from 91.9-92.0 ms to
+66.4-66.5 ms with the same float-output hash. This measures CPU
+prefiltering only; live palette-change latency and full frame pacing
+remain open.

@@ -5,6 +5,10 @@
 
 #define CSB_V22_PREFILTER_SAMPLES 128u
 
+typedef struct CSB_V22_PrefilterSample {
+    float cosine, sine, nh, sh;
+} CSB_V22_PrefilterSample;
+
 static float inverse_bits(unsigned int bits)
 {
     bits = (bits << 16) | (bits >> 16);
@@ -57,12 +61,28 @@ int csb_v22_source_environment_prefilter(
             return 0;
     memcpy(next, environment_rgb, CSB_V22_ENV_FLOATS * sizeof(float));
     for (level = 1; level < CSB_V22_ENV_PREFILTER_LEVELS; ++level) {
+        CSB_V22_PrefilterSample samples[CSB_V22_PREFILTER_SAMPLES];
         int width = CSB_V22_ENV_WIDTH >> level;
         int height = CSB_V22_ENV_HEIGHT >> level;
         float rough = (float)level /
                       (CSB_V22_ENV_PREFILTER_LEVELS - 1);
         float alpha = rough * rough;
         float alpha2 = alpha * alpha;
+        /* GGX sample directions depend on roughness and sample index,
+         * not on the output texel's tangent frame. */
+        for (unsigned int sample = 0; sample < CSB_V22_PREFILTER_SAMPLES;
+             ++sample) {
+            float u = ((float)sample + 0.5f) /
+                      CSB_V22_PREFILTER_SAMPLES;
+            float v = inverse_bits(sample);
+            float angle = 2.0f * pi * u;
+            samples[sample].cosine = cosf(angle);
+            samples[sample].sine = sinf(angle);
+            samples[sample].nh = sqrtf((1.0f - v) /
+                (1.0f + (alpha2 - 1.0f) * v));
+            samples[sample].sh = sqrtf(fmaxf(
+                0.0f, 1.0f - samples[sample].nh * samples[sample].nh));
+        }
         for (y = 0; y < height; ++y) {
             float theta = pi * ((float)y + 0.5f) / height;
             for (x = 0; x < width; ++x) {
@@ -84,16 +104,13 @@ int csb_v22_source_environment_prefilter(
                 bz = nx * ty - ny * tx;
                 for (sample = 0; sample < CSB_V22_PREFILTER_SAMPLES;
                      ++sample) {
-                    float u = ((float)sample + 0.5f) /
-                              CSB_V22_PREFILTER_SAMPLES;
-                    float v = inverse_bits(sample);
-                    float angle = 2.0f * pi * u;
-                    float nh = sqrtf((1.0f - v) /
-                        (1.0f + (alpha2 - 1.0f) * v));
-                    float sh = sqrtf(fmaxf(0.0f, 1.0f - nh * nh));
-                    float hx = (tx * cosf(angle) + bx * sinf(angle)) * sh + nx * nh;
-                    float hy = (ty * cosf(angle) + by * sinf(angle)) * sh + ny * nh;
-                    float hz = (tz * cosf(angle) + bz * sinf(angle)) * sh + nz * nh;
+                    float nh = samples[sample].nh;
+                    float sh = samples[sample].sh;
+                    float cosine = samples[sample].cosine;
+                    float sine = samples[sample].sine;
+                    float hx = (tx * cosine + bx * sine) * sh + nx * nh;
+                    float hy = (ty * cosine + by * sine) * sh + ny * nh;
+                    float hz = (tz * cosine + bz * sine) * sh + nz * nh;
                     float lx = 2.0f * nh * hx - nx;
                     float ly = 2.0f * nh * hy - ny;
                     float lz = 2.0f * nh * hz - nz;
