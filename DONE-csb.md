@@ -8985,3 +8985,14 @@ RGBA8 target. English and Japanese original-media GPU probes render
 the same frame byte for byte with framebuffer sRGB disabled and enabled,
 and verify the caller's state after each draw. M11 context integration
 remains untested.
+
+## V2.2 host scissor and blend isolation
+
+The offscreen 3D renderer now disables host scissor and blend state
+while drawing its HDR and display targets, then restores both enable
+flags on completion or an actor-texture failure. The original-media
+English and Japanese GPU probes render an exact frame when the host
+starts with a one-pixel scissor and additive blending enabled, and
+verify both enable flags remain set after the draw. This protects the
+isolated viewport from two common SDL/GL host states. The full M11 GL
+state contract and real gameplay integration remain open.

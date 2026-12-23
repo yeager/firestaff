@@ -3995,3 +3995,9 @@ framebuffer after 3D integration, including caller state restoration,
 monitor output and a matched original emulator capture. The isolated
 English/Japanese probes validate equal RGBA8 output with framebuffer
 sRGB enabled or disabled, not a calibrated display or Original-mode parity.
+
+Check M11's complete GL state contract when connecting V2.2. The
+isolated renderer now preserves framebuffer sRGB, scissor and blend
+enable flags and gives an exact image under deliberately restrictive
+host scissor/blend settings, but other host bindings and render state
+have not been audited in a live M11 frame.

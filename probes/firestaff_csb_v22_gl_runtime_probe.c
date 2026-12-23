@@ -319,6 +319,34 @@ int main(int argc, char **argv)
         if (!prior_framebuffer_srgb) glDisable(GL_FRAMEBUFFER_SRGB);
         printf("CSB V2.2 display framebuffer sRGB: frame=exact state=restored\n");
     }
+    {
+        GLboolean prior_scissor = glIsEnabled(GL_SCISSOR_TEST);
+        GLboolean prior_blend = glIsEnabled(GL_BLEND);
+        GLint box[4], src_rgb, dst_rgb;
+        glGetIntegerv(GL_SCISSOR_BOX, box);
+        glGetIntegerv(GL_BLEND_SRC_RGB, &src_rgb);
+        glGetIntegerv(GL_BLEND_DST_RGB, &dst_rgb);
+        glDisable(GL_SCISSOR_TEST);
+        glDisable(GL_BLEND);
+        if (!csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
+                                      first, pixels, WIDTH * 4) ||
+            glIsEnabled(GL_SCISSOR_TEST) || glIsEnabled(GL_BLEND))
+            goto cleanup;
+        glScissor(0, 0, 1, 1);
+        glEnable(GL_SCISSOR_TEST);
+        glBlendFunc(GL_ONE, GL_ONE);
+        glEnable(GL_BLEND);
+        if (!csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
+                                      second, pixels, WIDTH * 4) ||
+            memcmp(first, second, pixels) != 0 ||
+            !glIsEnabled(GL_SCISSOR_TEST) || !glIsEnabled(GL_BLEND))
+            goto cleanup;
+        glScissor(box[0], box[1], box[2], box[3]);
+        glBlendFunc(src_rgb, dst_rgb);
+        if (!prior_scissor) glDisable(GL_SCISSOR_TEST);
+        if (!prior_blend) glDisable(GL_BLEND);
+        printf("CSB V2.2 host scissor/blend: frame=exact state=restored\n");
+    }
     if (!csb_v22_gl_renderer_set_bloom(&renderer, 0.0f) ||
         !csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
                                   second, pixels, WIDTH * 4)) goto cleanup;

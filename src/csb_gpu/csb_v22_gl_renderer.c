@@ -867,6 +867,7 @@ static int draw_internal(
     float jitter[2] = {0.0f, 0.0f};
     int temporal_index = 0;
     GLboolean framebuffer_srgb;
+    GLboolean host_scissor, host_blend;
     if (!renderer || !(state = (CSB_V22_GLState *)renderer->state) ||
         !packet || packet->vertex_count < 1 ||
         packet->vertex_count > CSB_V22_DRAW_MAX_VERTICES ||
@@ -991,6 +992,10 @@ static int draw_internal(
         jitter[1] = 2.0f * (halton(state->jitter_index + 1u, 3u) - 0.5f) /
                     state->height;
     }
+    host_scissor = glIsEnabled(GL_SCISSOR_TEST);
+    host_blend = glIsEnabled(GL_BLEND);
+    glDisable(GL_SCISSOR_TEST);
+    glDisable(GL_BLEND);
     glBindVertexArray(state->vao);
     glBindBuffer(GL_ARRAY_BUFFER, state->vbo);
     glBufferData(GL_ARRAY_BUFFER,
@@ -1067,6 +1072,8 @@ static int draw_internal(
         if (!actor_texture) {
             state->history_valid = 0;
             state->jitter_index = 0;
+            if (host_scissor) glEnable(GL_SCISSOR_TEST);
+            if (host_blend) glEnable(GL_BLEND);
             return 0;
         }
         glBindTexture(GL_TEXTURE_2D, actor_texture);
@@ -1176,6 +1183,8 @@ static int draw_internal(
                  GL_UNSIGNED_BYTE, state->readback);
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
     if (framebuffer_srgb) glEnable(GL_FRAMEBUFFER_SRGB);
+    if (host_scissor) glEnable(GL_SCISSOR_TEST);
+    if (host_blend) glEnable(GL_BLEND);
     if (glGetError() != GL_NO_ERROR) {
         state->history_valid = 0;
         state->jitter_index = 0;
