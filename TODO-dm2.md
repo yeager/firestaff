@@ -5868,3 +5868,14 @@ GEN2-to-playback handoff; physical audio capture remains open.
 The DOS moneybox and push/pull fixtures currently stop before their sound
 paths because their saved record prerequisites are absent in the loaded
 fixture; repair those fixtures independently before using them as sound proof.
+
+## DM2 V2 viewport presentation
+
+Connect the optional GPU scene to the live M11 frame owner. The mounted DOS
+`RECT_7` receipt identifies a 224x136 destination at (0,40), and M11 now has
+a one-frame SDL texture presentation hook for that rectangle. The hook passes
+offscreen composition checks, but no production frame currently supplies a
+GPU dungeon texture. Determine texture ownership across resize and renderer
+recreation, then compare matched original DOS frames before enabling V2 for
+play. HDR lighting, PBR materials, shadows, tone mapping and post-processing
+remain unimplemented for the live dungeon.

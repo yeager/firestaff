@@ -61377,6 +61377,21 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_m11_pixel_grid_v2_gate.c")
         LABELS "renderer;v1;v2;pixel-grid;skip-safe")
 endif()
 
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_m11_next_viewport_texture.c")
+    add_executable(test_m11_next_viewport_texture
+        tests/test_m11_next_viewport_texture.c)
+    target_link_libraries(test_m11_next_viewport_texture PRIVATE firestaff_m11)
+    if(NOT MSVC)
+        target_compile_options(test_m11_next_viewport_texture PRIVATE
+            -Wall -Wextra -Werror)
+    endif()
+    add_test(NAME m11_next_viewport_texture
+        COMMAND test_m11_next_viewport_texture)
+    set_tests_properties(m11_next_viewport_texture PROPERTIES
+        ENVIRONMENT "SDL_VIDEODRIVER=offscreen;SDL_RENDER_DRIVER=software"
+        LABELS "dm2;renderer;viewport;offscreen;skip-safe")
+endif()
+
 # M12 save browser export/import: file-copy backup and restore path for
 # firestaff-*.sav entries without overwriting existing imported saves.
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_save_browser_export_import_m12.c"

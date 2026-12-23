@@ -129,3 +129,15 @@ the V1 command is released. The original-media plan test checks the copied
 receipt fields, and the offscreen upload test frees its decoded source image
 before transfer. A live frame identity and active M11 palette are captured
 for one DOS pose; broader scene and platform coverage remains open.
+
+## Viewport destination and SDL composition
+
+The mounted retail DOS `RECT_7` receipt supplies the dungeon destination at
+(0,40), 224x136. `DM2_V2_LiveScene` copies its rectangle and hashes when the
+M11 V1 runtime frame is accepted; it does not retain the borrowed RAW4 pointer.
+The M11 SDL renderer has a one-frame, same-renderer texture hook that draws
+over the scaled dungeon rectangle immediately before presentation. The
+indexed frame and HUD remain the V1 presentation source. An offscreen test
+covers both normal and resolution-targeted present paths, bounds and one-shot
+lifetime. A mounted DOS New Game check compares the scene metadata with the
+source receipt. No production frame owner supplies a GPU scene texture yet.

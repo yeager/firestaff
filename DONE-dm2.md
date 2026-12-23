@@ -1,3 +1,14 @@
+## DM2 V2 viewport destination and presentation hook
+
+The optional live scene captures the mounted `RECT_7` identity and hash without
+retaining its borrowed pixel pointer. A DOS New Game original-media check
+matches its 224x136 rectangle at (0,40) and the mounted receipt hashes. M11
+can present a same-renderer SDL texture over that rectangle for one frame;
+an offscreen test confirms viewport pixels, HUD exclusion, unchanged indexed
+framebuffer and one-shot consumption. The full DOS M11 New Game test and
+mounted DOS GPU door material/render tests pass locally. This establishes a
+composition boundary, not a playable V2 GPU dungeon.
+
 ## FM Towns sleeping-squad live frame verification
 
 The FM Towns M11 New Game original-media test passes its live sleep/wake

@@ -99,6 +99,7 @@ int dm2_v2_live_scene_capture(const DM2_V1_BootProfile *profile,
     const DM2_V1_GameState *game;
     const DM2_V1_DungeonData *dungeon;
     DM2_V2_LiveScene candidate;
+    DM2_V1_BootExpandedRectReceipt viewport;
     int map, x, y, dir;
     if (!profile || !out || !profile->dm2_state || !profile->dungeon_data ||
         !dm2_v1_runtime_get_party_pose(&map, &x, &y, &dir))
@@ -107,6 +108,13 @@ int dm2_v2_live_scene_capture(const DM2_V1_BootProfile *profile,
     dungeon = (const DM2_V1_DungeonData *)profile->dungeon_data;
     if (game->current_level != map || game->party_x != x ||
         game->party_y != y || game->party_dir != dir ||
+        !dm2_v1_boot_query_expanded_rect_receipt(profile, 7u, &viewport) ||
+        !viewport.valid || viewport.rect_id != 7u ||
+        !viewport.raw4_hash || !viewport.receipt_hash ||
+        viewport.rect.w != 224 || viewport.rect.h != 136 ||
+        viewport.rect.x < 0 || viewport.rect.y < 0 ||
+        viewport.rect.x + viewport.rect.w > 320 ||
+        viewport.rect.y + viewport.rect.h > 200 ||
         !dm2_v2_scene_capture_cells(dungeon, map, x, y, dir,
                                     &candidate.cells) ||
         !dm2_v2_scene_build_mesh(&candidate.cells, &candidate.mesh) ||
@@ -116,6 +124,9 @@ int dm2_v2_live_scene_capture(const DM2_V1_BootProfile *profile,
         return 0;
     dm2_v2_live_scene_bind_door_records(profile, dungeon, map,
                                         &candidate.doors);
+    candidate.viewport_rect = viewport.rect;
+    candidate.viewport_raw4_hash = viewport.raw4_hash;
+    candidate.viewport_receipt_hash = viewport.receipt_hash;
     *out = candidate;
     return 1;
 }

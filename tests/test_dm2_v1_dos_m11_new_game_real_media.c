@@ -543,7 +543,15 @@ static int dos_new_game_failed_lift_check(M11_GameViewState *view,
             live_scene.cells.cells[4].map_x != party_x ||
             live_scene.cells.cells[4].map_y != party_y ||
             live_scene.mesh.source_hash != live_scene.cells.source_hash ||
-            live_scene.doors.source_hash != live_scene.cells.source_hash)
+            live_scene.doors.source_hash != live_scene.cells.source_hash ||
+            live_scene.viewport_rect.x != scene.rect.x ||
+            live_scene.viewport_rect.y != scene.rect.y ||
+            live_scene.viewport_rect.w != scene.rect.w ||
+            live_scene.viewport_rect.h != scene.rect.h ||
+            live_scene.viewport_rect.x != 0 ||
+            live_scene.viewport_rect.y != 40 ||
+            live_scene.viewport_raw4_hash != scene.raw4_hash ||
+            live_scene.viewport_receipt_hash != scene.receipt_hash)
             return 0;
         view->dm2State.party_x = party_x;
         view->dm2State.party_y = party_y;

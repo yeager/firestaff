@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Record the authenticated DOS DM2 V2 dungeon rectangle and hashes in the
+  optional live scene. Add a one-frame SDL texture overlay for that rectangle
+  while preserving the indexed HUD. Live GPU scene composition remains open.
 - Add a bounded RGBA8 conversion for DM2 V2 door images that preserves the
   original local palette and transparency key, with an opt-in sRGB GPU upload
   and sampled camera-facing panel pass validated by synthetic and DOS

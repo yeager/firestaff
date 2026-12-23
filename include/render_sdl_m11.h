@@ -171,6 +171,13 @@ int  M11_Render_PresentIndexedToResolution(const unsigned char* framebuffer,
 int  M11_Render_PresentIndexed(const unsigned char* framebuffer,
                                int logicalWidth,
                                int logicalHeight);
+struct SDL_Texture;
+/* Borrow one same-renderer texture for the next successful indexed present.
+ * Coordinates are in the 320x200 source page; the caller owns the texture.
+ * DM2 supplies these coordinates from its mounted RECT_7 receipt. */
+int  M11_Render_SetNextViewportTexture(struct SDL_Texture *texture,
+                                       int x, int y, int width, int height);
+void M11_Render_ClearNextViewportTexture(void);
 /* Queue one source-local RGBA layer for the next indexed presentation.
  * Pixels use RGBA byte order; alpha zero leaves the game pixel unchanged. */
 /* Apply the pending pointer overlay to a native RGBA frame and consume it. */
