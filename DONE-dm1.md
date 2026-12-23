@@ -10961,7 +10961,7 @@ F0115 now records each source-anchored creature blit in draw order with its
 group Thing, creature ordinal, source cell, projected rectangle and indexed
 cutout. A bounded RGBA copy API rejects overflow and stale party poses. An
 original-media diagnostic view of map 1 `(0,19,E)` verifies five distinct
-draws from two live groups. Modern presenter binding remains separate.
+draws from two live groups.
 
 ## PC34 frame-local projectile draw list (2026-12-23)
 
@@ -10969,7 +10969,6 @@ F0115 C2900 now snapshots completed projectile cutouts in source draw order,
 with their C14 pool slot and source cell. The bounded RGBA copy rejects
 overflow, short buffers and stale party poses. The original-media Arrow
 flight checks the list entry against its existing G455 receipt and pixel hash.
-draws from two live groups.
 
 ## Opt-in Modern source creature draw binding (2026-12-24)
 
