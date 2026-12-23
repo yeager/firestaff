@@ -381,3 +381,21 @@ A separate diagnostic that allowed the generic fallback showed why the safe
 stop matters: it retreated to `(0,5)`, waited until group36 closed, spent a
 Katana attack with zero accepted damage, and eventually stopped at T30392
 `(1,6)` with IAIDO stamina31 and no affordable Vi. This was not retained.
+
+## Bounded next-edge census from `(0,6,N)`
+
+A separate original-media diagnostic reached the committed T30368 safe stop
+and projected all four relative movements through `F0702`. North to `(0,5)`
+was `MOVE_OK` with nearest resident distance two. East to `(1,6)` was
+`MOVE_OK` and unoccupied but adjacent to group37, so the existing
+source-profile contact guard rejected it with IAIDO HP37. South toward
+`(0,7)` returned `MOVE_BLOCKED_WALL`, and west returned the out-of-bounds
+code. Four public idle ticks through T30372 left HP30/37/48 unchanged;
+south remained blocked at each check. The diagnostic did not take the unsafe
+east edge and was reverted. There is no source-safe onward movement from
+this measured phase without changing group37 position or preserving more
+fighter HP. Local result:
+`.codex-scratch/map3-prisoner-next-south-replay/run-_vxbldgy/result.json`,
+exit 1, exact 20-key original profile plus one diagnostic flag, log SHA-256
+`f79dc19af1e788a7f424b67961d6fbe1e8d2c03674fb575e35cb6abfe52bdef2`.
+The original archive checksum was unchanged.
