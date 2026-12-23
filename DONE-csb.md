@@ -8272,3 +8272,19 @@ graphics, checking row 3 register 7 is unwritten and register 8 resolves
 to RGB6 (36,0,0), alongside the existing atlas, detail and environment
 checks. This fixes the helper's source-row representation; it does not
 claim an emulator same-state frame match.
+
+## V2.2 F0115 D0 and D4 ordinal correction
+
+ReDMCSB `DUNVIEW.C` F0125:8005, F0126:8115, F0127:8294 and
+F0128:8469-8477 pass cell-order nibbles to F0115. `COMPILE.H`
+`M001_ORDINAL_TO_INDEX` at line 1039 subtracts one: D0C's `0x0021`
+selects view cells 0 and 1, D0L's `0x0002` selects 1, D0R's `0x0001`
+selects 0, and all D4 calls select 0. V2.2 had interpreted the named
+back cells as indices 2/3 and thus chose the wrong group members.
+
+The original English and Japanese map-1 mummy group `0x1003` has packed
+cells `0x2c`. Facing west, the corrected D0C order chooses members 0/1,
+D0L chooses 0, D0R chooses 1, and its actual D4C pose from (5,10)
+chooses member 1. The original-media Thing test checks each selection;
+both complete F31 GPU probes still pass. This establishes source cell
+admission, not same-state emulator parity or all door occlusion.

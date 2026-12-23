@@ -256,9 +256,9 @@ static int check_edition(const char *path)
      * synthetic view slots to check every member of that source group. */
     {
         static const uint8_t expected[3][3] = {
-            {0, 0, 1}, /* D0C: back-left and back-right */
-            {0, 0, 0}, /* D0L: back-right */
-            {0, 0, 1}  /* D0R: back-left */
+            {1, 1, 0}, /* D0C: order nibbles 1,2 -> cells 0,1 */
+            {1, 0, 0}, /* D0L: nibble 2 -> cell 1 */
+            {0, 1, 0}  /* D0R: nibble 1 -> cell 0 */
         };
         int square_index, member;
         for (square_index = 0; square_index < 3; ++square_index) {
@@ -279,7 +279,7 @@ static int check_edition(const char *path)
             for (member = 0; member < 3; ++member) {
                 if (!csb_v22_scene_creature_in_f0115_order_pc34(
                         &resolved.items[0], 3, member, &visible) ||
-                    visible != (member == 2))
+                    visible != (member == 1))
                     goto cleanup;
             }
         }
@@ -295,8 +295,18 @@ static int check_edition(const char *path)
         int item, found = 0;
         for (item = 0; item < things.count; ++item)
             if (things.items[item].handle == 0x1003u &&
-                things.items[item].view_square == 16)
+                things.items[item].view_square == 16) {
+                CSB_V22_SceneThing group = things.items[item];
+                int member;
+                group.active_group_resolved = 1;
+                group.active_cells = group.group_cells;
+                for (member = 0; member < group.creature_count; ++member)
+                    if (!csb_v22_scene_creature_in_f0115_order_pc34(
+                            &group, 3, member, &visible) ||
+                        visible != (member == 1))
+                        goto cleanup;
                 found = 1;
+            }
         if (!found) goto cleanup;
     }
     /* Original map-1 Rockpile group 0x100a sits at D1C from (14,5)

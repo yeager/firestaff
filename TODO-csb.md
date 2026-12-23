@@ -3663,6 +3663,9 @@ the verified D1L F0115 cell order culls two in the current pose. D0's
 back-cell selection is also checked with original packed mummy cells.
 The D4 single back-left order is now checked against an original map-1
 group. Extend source cell orders and occlusion to D2-D3 and doors.
+The D0/D4 ordinal interpretation was corrected against `M001` and both
+original map-1 editions; compare the changed member selection with a
+same-state emulator capture when available, and review D2-D3 door passes.
 Bounded CPU and GPU aspect caches avoid repeated mesh building and uploads
 in a static F31 probe.
 Measure moving-scene performance. The source-tick C37 turn now changes the
