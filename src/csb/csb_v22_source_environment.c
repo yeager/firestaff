@@ -36,10 +36,14 @@ int csb_v22_source_environment_build(
                              CSB_V22_F31_FLOOR_SET0};
     float columns[3][CSB_V22_ENV_WIDTH][3] = {{{0}}};
     float next[CSB_V22_ENV_FLOATS];
+    float linear_lut[256];
     int family, x, y, channel;
     if (!albedo_rgba || !rects || !output_rgb ||
         albedo_size < CSB_V22_F31_ATLAS_RGBA_BYTES ||
         output_count < CSB_V22_ENV_FLOATS) return 0;
+    /* F31 material channels are 8-bit; decode once for all source columns. */
+    for (x = 0; x < 256; ++x)
+        linear_lut[x] = linear_from_srgb8((uint8_t)x);
     for (family = 0; family < 3; ++family) {
         const CSB_V22_AtlasRect *rect = &rects[families[family]];
         int x0, y0;
@@ -55,7 +59,7 @@ int csb_v22_source_environment_build(
                 ++opaque;
                 for (channel = 0; channel < 3; ++channel)
                     columns[family][x][channel] +=
-                        linear_from_srgb8(pixel[channel]);
+                        linear_lut[pixel[channel]];
             }
             if (!opaque) return 0;
             for (channel = 0; channel < 3; ++channel)

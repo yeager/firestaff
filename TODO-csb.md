@@ -4056,3 +4056,6 @@ state across live M11 renderer/context changes.
 The GGX prefilter now reuses invariant per-level samples without changing
 the isolated original-media image. Measure live F0093 palette-change
 latency and GPU upload before closing the performance work.
+The source-light sRGB lookup likewise preserves the isolated image while
+reducing CPU material setup. Measure its effect in M11's actual palette
+changes after the V2.2 frame path is connected.

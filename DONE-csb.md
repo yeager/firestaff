@@ -9194,3 +9194,14 @@ deterministic environment benchmark fell from 91.9-92.0 ms to
 66.4-66.5 ms with the same float-output hash. This measures CPU
 prefiltering only; live palette-change latency and full frame pacing
 remain open.
+
+## V2.2 source-light sRGB lookup
+
+The source-ceiling, wall and floor environment builder now decodes each
+8-bit sRGB channel once per build and reuses the linear value for all
+lighting columns. A local 80-build, source-sized deterministic input
+ran in 14.8-15.4 ms before and 2.6-2.8 ms after with the same float
+output hash. Complete English and Japanese original-media GPU probes
+pass; English source-scene and Mummy captures remain byte-for-byte
+identical. This measures only CPU environment construction, not a live
+palette switch or frame budget.
