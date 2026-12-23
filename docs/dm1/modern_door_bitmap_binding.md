@@ -193,3 +193,16 @@ question to things on adjacent visible squares and their source pass order;
 it does not establish a D3 split partial-door pixel receipt. The census
 used a temporary diagnostic in the original-media door test and its source
 file was restored.
+
+The map0 split door `(1,2)` has a specific public-input route constraint.
+Original sensor Thing `0x0e12` at party square `(1,3)` is floor type 8,
+data 27, effect SET, target `(1,2)`. ReDMCSB `MOVESENS.C F0276:1710–1714`
+triggers that sensor only when the party possesses object type 27; `DEFS.H`
+names type 27 as the Firestaff. The original door Thing `0x006b` is split,
+ornament ordinal 1, and has no button. The initial Hall route therefore
+cannot open it. A search of local original PC34 saves found none carrying a
+verified Firestaff near map0 start. The reachable split doors on maps 1–2
+also have no direct button and require separate source routes. The focused
+original-media door test now pins the map0 door and possession sensor
+metadata. A D3 split emulator capture remains open; no state or artwork is
+fabricated to satisfy it.
