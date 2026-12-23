@@ -35,6 +35,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 static int dos_squad_icons_match_source(
     DM2_V1_BootProfile *profile,
@@ -1399,6 +1400,57 @@ static uint32_t dos_v2_wall_rgba_hash(const uint8_t *bytes, size_t count)
         hash *= UINT32_C(16777619);
     }
     return hash;
+}
+
+static double dos_v2_wall_benchmark_milliseconds(
+    const struct timespec *start, const struct timespec *end)
+{
+    return (double)(end->tv_sec - start->tv_sec) * 1000.0 +
+        (double)(end->tv_nsec - start->tv_nsec) / 1000000.0;
+}
+
+static int dos_new_game_v2_wall_batch_benchmark(
+    M11_GameViewState *view, uint8_t *framebuffer)
+{
+    enum { SAMPLES = 200 };
+    DM2_V1_ViewportM11FrameReceipt frame = {0};
+    DM2_V1_RuntimeFrameOwnershipReceipt ownership = {0};
+    DM2_V2_LiveWallBatchCache cache = {0};
+    struct timespec start, end;
+    uint8_t rgb8[256][3];
+    double uncached_ms, cached_ms;
+    int reused = 0;
+    M11_GameView_Draw(view, framebuffer, M11_FB_WIDTH, M11_FB_HEIGHT);
+    if (!view->dm2LastRuntimeFrameAccepted ||
+        !dm2_v1_runtime_last_m11_frame_receipt(&frame) ||
+        !dm2_v1_runtime_last_frame_ownership(&ownership) ||
+        !M11_Render_CopyIndexedPaletteRgb8(rgb8) ||
+        !timespec_get(&start, TIME_UTC)) return 0;
+    for (unsigned i = 0u; i < SAMPLES; ++i) {
+        DM2_V2_LiveWallBatch batch = {0};
+        if (!dm2_v2_live_wall_batch_capture(
+                &frame, &ownership, rgb8, &batch)) return 0;
+        dm2_v2_live_wall_batch_destroy(&batch);
+    }
+    if (!timespec_get(&end, TIME_UTC)) return 0;
+    uncached_ms = dos_v2_wall_benchmark_milliseconds(&start, &end);
+    if (!dm2_v2_live_wall_batch_cache_capture(
+            &cache, &frame, &ownership, rgb8, &reused) || reused ||
+        !timespec_get(&start, TIME_UTC)) goto fail;
+    for (unsigned i = 0u; i < SAMPLES; ++i)
+        if (!dm2_v2_live_wall_batch_cache_capture(
+                &cache, &frame, &ownership, rgb8, &reused) || !reused)
+            goto fail;
+    if (!timespec_get(&end, TIME_UTC)) goto fail;
+    cached_ms = dos_v2_wall_benchmark_milliseconds(&start, &end);
+    printf("DM2 DOS wall batch %u repeats: uncached %.3f ms, cached %.3f ms; "
+           "CPU capture only, no GPU draw\n",
+           SAMPLES, uncached_ms, cached_ms);
+    dm2_v2_live_wall_batch_cache_destroy(&cache);
+    return 1;
+fail:
+    dm2_v2_live_wall_batch_cache_destroy(&cache);
+    return 0;
 }
 
 static int dos_new_game_v2_live_wall_batch_check(
@@ -7234,6 +7286,12 @@ int main(int argc, char **argv)
         int ok = dos_new_game_action_hand_click_check(&view, framebuffer);
         if (!ok) fputs("FAIL: DOS action-hand click did not redraw the right panel\n",
                        stderr);
+        M11_GameView_Shutdown(&view);
+        return ok ? 0 : 1;
+    }
+    if (argc == 2 &&
+        strcmp(argv[1], "--v2-live-wall-batch-bench-only") == 0) {
+        int ok = dos_new_game_v2_wall_batch_benchmark(&view, framebuffer);
         M11_GameView_Shutdown(&view);
         return ok ? 0 : 1;
     }

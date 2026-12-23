@@ -9,8 +9,13 @@ on the next accepted frame, and that RGB palette and color-key changes rebuild
 the batch while a stale frame is rejected. The default-off build and focused
 GPU CLI test pass, as does the full DM2 New Game original-media gate. The X11
 tick-100 New Game screenshot is byte-identical to the prior uncached capture
-(64,000/64,000 RGB pixels). Frame-time improvement
+(64,000/64,000 RGB pixels). Full frame-time improvement
 has not been measured, and the 11 GPU panel draw passes remain.
+The optional `--v2-live-wall-batch-bench-only` authentic-DOS diagnostic repeats
+the same accepted wall frame 200 times. Four local runs took 23.54–24.11 ms
+uncached and 7.11–7.13 ms with the owned CPU batch reused. This measures the
+CPU capture transaction
+only; it excludes GPU texture comparison, draw passes and full-frame timing.
 
 The offscreen GPU M11 viewport regression now recreates the SDL renderer
 after a presented preview frame, then queues and presents a new scene on the

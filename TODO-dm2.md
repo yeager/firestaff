@@ -5967,8 +5967,10 @@ renderer now also retains the owned CPU wall batch when a same-frame V1
 identity check confirms each selected panel, map/plan, RGB palette and color
 key. The authenticated DOS New Game test verifies reuse and invalidation; an
 X11 tick-100 capture matches the prior uncached capture pixel for pixel.
-Profile the remaining per-frame pixel-hash scans, GPU cache comparisons and
-11 panel draw passes before claiming a frame-time improvement. Six mounted DOS
+The optional DOS capture-only diagnostic measures 200 repeats at 23.54–24.11 ms
+uncached and 7.11–7.13 ms cached on this machine. Profile the remaining
+per-frame pixel-hash scans, GPU cache comparisons and 11 panel draw passes
+before claiming a full-frame improvement. Six mounted DOS
 New Game panels now bind to exposed mesh faces and their source crops supply
 provisional GPU UVs. These are preprojected and already palette-lit source
 images; a true unprojected wall albedo, normal and roughness maps, source-faithful floor,
