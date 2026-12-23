@@ -5,6 +5,10 @@
 
 #define CSB_V22_BRDF_SAMPLES 128u
 
+typedef struct CSB_V22_BRDFSample {
+    float cosine, nh, sh;
+} CSB_V22_BRDFSample;
+
 static float radical_inverse(unsigned int bits)
 {
     bits = (bits << 16) | (bits >> 16);
@@ -28,22 +32,31 @@ int csb_v22_brdf_lut_build(float *output, size_t output_count)
     int x, y;
     if (!output || output_count < CSB_V22_BRDF_LUT_FLOATS) return 0;
     for (y = 0; y < CSB_V22_BRDF_LUT_SIZE; ++y) {
+        CSB_V22_BRDFSample samples[CSB_V22_BRDF_SAMPLES];
         float rough = ((float)y + 0.5f) / CSB_V22_BRDF_LUT_SIZE;
         float alpha = rough * rough;
         float alpha2 = alpha * alpha;
+        /* GGX directions depend on roughness and sample index, not Nv. */
+        for (unsigned int sample = 0; sample < CSB_V22_BRDF_SAMPLES;
+             ++sample) {
+            float u = ((float)sample + 0.5f) / CSB_V22_BRDF_SAMPLES;
+            float v = radical_inverse(sample);
+            float phi = 2.0f * pi * u;
+            samples[sample].cosine = cosf(phi);
+            samples[sample].nh = sqrtf((1.0f - v) /
+                (1.0f + (alpha2 - 1.0f) * v));
+            samples[sample].sh = sqrtf(fmaxf(
+                0.0f, 1.0f - samples[sample].nh * samples[sample].nh));
+        }
         for (x = 0; x < CSB_V22_BRDF_LUT_SIZE; ++x) {
             float nv = ((float)x + 0.5f) / CSB_V22_BRDF_LUT_SIZE;
             float vx = sqrtf(1.0f - nv * nv);
             float a = 0.0f, b = 0.0f;
             unsigned int sample;
             for (sample = 0; sample < CSB_V22_BRDF_SAMPLES; ++sample) {
-                float u = ((float)sample + 0.5f) / CSB_V22_BRDF_SAMPLES;
-                float v = radical_inverse(sample);
-                float phi = 2.0f * pi * u;
-                float nh = sqrtf((1.0f - v) /
-                    (1.0f + (alpha2 - 1.0f) * v));
-                float sh = sqrtf(fmaxf(0.0f, 1.0f - nh * nh));
-                float hx = cosf(phi) * sh;
+                float nh = samples[sample].nh;
+                float sh = samples[sample].sh;
+                float hx = samples[sample].cosine * sh;
                 float hz = nh;
                 float vh = fmaxf(vx * hx + nv * hz, 0.0f);
                 float nl = 2.0f * vh * hz - nv;

@@ -4065,3 +4065,6 @@ route. The current resolver and M12 menu still admit the old finished
 bitmap pack; update both gates together with the live M11 hook, and
 retain Original source graphics and V2.1 fallback. See the M11 handoff
 in `docs/design/CSB_V22_3D_PIPELINE.md`.
+The BRDF lookup now reuses invariant GGX samples with identical isolated
+source-media images. Measure end-to-end live V2.2 session setup after
+M11 integration before choosing a loading or warmup policy.

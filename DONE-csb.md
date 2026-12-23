@@ -9214,3 +9214,14 @@ source graphics. The existing bitmap-pack admission still appears in
 the resolver and M12 menu, so the document explicitly requires both
 gates and the live frame hook to change together. No playable 3D
 launch is claimed by this documentation change.
+
+## V2.2 BRDF lookup sampling reuse
+
+The dielectric GGX BRDF lookup builder now computes the 128 sample
+angles and half-vector terms once per roughness row instead of once
+per view-angle texel. The focused BRDF test and complete English and
+Japanese original-media GPU probes pass. English source-scene and Mummy
+captures are byte-for-byte identical. A local 20-build lookup benchmark
+fell from 138.5-139.3 ms to 59.9-60.2 ms with the same float-output hash.
+This reduces isolated session setup cost; live mode-switch latency and
+frame pacing remain open.
