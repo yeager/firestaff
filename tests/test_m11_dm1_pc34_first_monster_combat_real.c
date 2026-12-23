@@ -887,12 +887,21 @@ static int probe_legal_mummy_retreat(M11_GameViewState* state,
              receipt.destinationY != 62 || receipt.destinationW != 64 ||
              receipt.destinationH != 82)) {
             unsigned char sprite[224u * 136u * 4u];
+            unsigned char postBlit[224u * 136u];
             uint8_t rgb[256][3];
             unsigned int width = 0, height = 0, opaque = 0, matching = 0;
+            unsigned int postWidth = 0, postHeight = 0;
+            unsigned int postMatch = 0, postFinalMatch = 0;
+            unsigned int mismatchBank16 = 0, mismatchOtherBank = 0;
+            int mismatchMinX = 320, mismatchMaxX = -1;
+            int mismatchMinY = 200, mismatchMaxY = -1;
             int x, y;
             if (!M11_GameView_CopyDm1CreatureProjectedRgba(
                     state, sprite, sizeof(sprite), &width, &height) ||
                 !M11_Render_CopyIndexedPaletteRgb8(rgb) ||
+                !M11_GameView_CopyDm1CreaturePostBlitIndexed(
+                    state, postBlit, sizeof(postBlit), &postWidth, &postHeight) ||
+                width != postWidth || height != postHeight ||
                 width != (unsigned int)receipt.destinationW ||
                 height != (unsigned int)receipt.destinationH) return 0;
             for (y = 0; y < (int)height; ++y) for (x = 0; x < (int)width; ++x) {
@@ -901,8 +910,28 @@ static int probe_legal_mummy_retreat(M11_GameViewState* state,
                     (size_t)(receipt.destinationX + x);
                 if (!sprite[source + 3u]) continue;
                 ++opaque;
+                if (!memcmp(sprite + source,
+                        rgb[0x10u | (postBlit[(size_t)y * width + x] & 15u)],
+                        3u)) ++postMatch;
+                if (!memcmp(rgb[0x10u | (postBlit[(size_t)y * width + x] & 15u)],
+                        rgb[frame[target]], 3u)) ++postFinalMatch;
                 if (!memcmp(sprite + source, rgb[frame[target]], 3u)) ++matching;
+                else {
+                    int px = receipt.destinationX + x;
+                    int py = receipt.destinationY + y;
+                    if (frame[target] & 0x10u) ++mismatchBank16;
+                    else ++mismatchOtherBank;
+                    if (px < mismatchMinX) mismatchMinX = px;
+                    if (px > mismatchMaxX) mismatchMaxX = px;
+                    if (py < mismatchMinY) mismatchMinY = py;
+                    if (py > mismatchMaxY) mismatchMaxY = py;
+                }
             }
+            printf("PUBLIC_MUMMY_RETREAT_POST_BLIT source_match=%u final_match=%u\n",
+                   postMatch, postFinalMatch);
+            printf("PUBLIC_MUMMY_RETREAT_MISMATCH bank16=%u other=%u bbox=(%d,%d)..(%d,%d)\n",
+                   mismatchBank16, mismatchOtherBank, mismatchMinX,
+                   mismatchMinY, mismatchMaxX, mismatchMaxY);
             printf("PUBLIC_MUMMY_RETREAT_PARITY tick=%u graphic=%d "
                    "rect=(%d,%d,%u,%u) mirror=%d palette=%08x "
                    "opaque=%u matching=%u\n", state->world.gameTick,
@@ -917,7 +946,11 @@ static int probe_legal_mummy_retreat(M11_GameViewState* state,
                 receipt.destinationX == 47 && receipt.destinationY == 62 &&
                 width == 64u && height == 82u && !receipt.mirrored &&
                 receipt.paletteChecksum == 0x91b980b6u &&
-                opaque == 1880u && matching == 970u;
+                opaque == 1880u && postMatch == opaque &&
+                postFinalMatch == 970u && matching == postFinalMatch &&
+                mismatchBank16 == 910u && mismatchOtherBank == 0u &&
+                mismatchMinX == 55 && mismatchMaxX == 103 &&
+                mismatchMinY == 63 && mismatchMaxY == 143;
         }
         if (state->partyDead || state->world.partyDead) break;
         audited_idle_tick(state, audit);

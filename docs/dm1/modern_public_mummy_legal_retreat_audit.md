@@ -10,12 +10,17 @@ audio assertions, as in the T447 art fixture.
 The source F0115 C04 owner remains group Thing `0x10a9` at map 1 `(6,1)`.
 The selected bitmap is still graphic 613, mirror 0, depth palette checksum
 `91b980b6`, but its projected rectangle changes from `(80,62) 64×82` to
-`(47,62) 64×82`. The projected RGBA copy has 1,880 opaque pixels. At the
-new final Classic frame, 970 of those pixels have identical RGB; 910 do not.
-Thus this is an authenticated new *projection* and a partial final visibility
-receipt, not evidence that a complete sprite overlay would reproduce the
-final viewport. The difference needs a draw-order or occlusion attribution
-before any Modern binding. The live Modern creature gate stays closed.
+`(47,62) 64×82`. The projected RGBA copy has 1,880 opaque pixels. A diagnostic indexed
+rectangle captured immediately after F0115 blits the creature matches all
+1,880 source opaque pixels. The final Classic frame retains 970 matching
+pixels; 910 are overwritten later in the same source frame. All 910 final
+indices remain in VGA bank 16, ruling out a bank-conversion mismatch. Their
+bounding box is x55–103, y63–143. The later draw owner is not yet isolated;
+the source F0128 door-frame pass follows F0115 and is a candidate.
+
+This is an authenticated new *projection* and a partial final visibility
+receipt. A full sprite overlay would incorrectly cover 910 source pixels.
+The live Modern creature gate stays closed.
 
 This pose has not been synchronized to a DOSBox-X capture. ReDMCSB
 `DUNVIEW.C` F0115 supplies the creature draw, G0221/G0222 the depth
