@@ -2145,7 +2145,12 @@ static int capture_t447_live_modern(M11_GameViewState *state,
          strcmp(getenv("FIRESTAFF_DM1_MODERN_CAMERA_KEY_LIGHT"), "1") != 0 ||
          (mummyChannels && staticChannels &&
           (double)mummyError / mummyChannels < 25.0 &&
-          (double)staticError / staticChannels < 80.0));
+          (double)staticError / staticChannels < 80.0)) &&
+        (!getenv("FIRESTAFF_DM1_MODERN_MAP1_FLOOR_CALIBRATION") ||
+         strcmp(getenv("FIRESTAFF_DM1_MODERN_MAP1_FLOOR_CALIBRATION"), "1") != 0 ||
+         !getenv("FIRESTAFF_DM1_MODERN_SOURCE_SURFACE") ||
+         strcmp(getenv("FIRESTAFF_DM1_MODERN_SOURCE_SURFACE"), "1") != 0 ||
+         (floorChannels && (double)floorError / floorChannels < 75.0));
 done:
     if (!ok) fprintf(stderr, "T447 live Modern capture stage=%d\n", stage);
     free(classic);

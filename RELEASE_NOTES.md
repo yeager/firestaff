@@ -1,6 +1,10 @@
 # Unreleased development notes
 
 - Admit PC34 Modern static wall, floor and ceiling source ownership beyond named poses under a separate opt-in flag; reject frames with unowned wall sensors or inscriptions.
+- Add an opt-in source-authenticated map1 floor color calibration across
+  three live Modern DM1 poses. Original-media floor RGB error falls while
+  CPU/GPU object ownership, Arrow gameplay, and the Classic HUD boundary
+  remain intact. Door geometry remains a visible gap.
 
 - Add an opt-in Modern DM1 camera key light that improves Mummy visibility with less static-surface brightening than the party point-light trial. Floor calibration remains open.
 

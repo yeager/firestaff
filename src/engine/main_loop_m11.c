@@ -2697,11 +2697,18 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
         scene.lightDirection[0] = -0.56f * forwardX + 0.35f * forwardZ;
         scene.lightDirection[2] = -0.56f * forwardZ - 0.35f * forwardX;
     }
-    /* ReDMCSB DUNVIEW.C F0098:2962-3002 supplies the source floor G78.
-     * This bounded T447 material study keeps the PBR normal/roughness maps. */
-    if (liveT447Trial &&
-        getenv("FIRESTAFF_DM1_MODERN_T447_FLOOR_CALIBRATION") &&
-        strcmp(getenv("FIRESTAFF_DM1_MODERN_T447_FLOOR_CALIBRATION"), "1") == 0)
+    /* ReDMCSB DUNVIEW.C F0098:2962-3002 supplies map 1's floor G78.
+     * The map-wide study uses authenticated source surface ownership before
+     * shading, then retains the floor's PBR normal and roughness maps. */
+    if ((liveT447Trial &&
+         getenv("FIRESTAFF_DM1_MODERN_T447_FLOOR_CALIBRATION") &&
+         strcmp(getenv("FIRESTAFF_DM1_MODERN_T447_FLOOR_CALIBRATION"), "1") == 0) ||
+        (mapIndex == 1 &&
+         (liveT447Trial || liveArrowProjectileTrial ||
+          liveFloorArrowTrial || liveFloorWeaponsTrial) &&
+         sourceSurfaceEnabled && strcmp(sourceSurfaceEnabled, "1") == 0 &&
+         getenv("FIRESTAFF_DM1_MODERN_MAP1_FLOOR_CALIBRATION") &&
+         strcmp(getenv("FIRESTAFF_DM1_MODERN_MAP1_FLOOR_CALIBRATION"), "1") == 0))
         for (int c = 0; c < 3; ++c)
             scene.materials[1].baseColor[c] *= 0.2f;
     for (z = 0; z < DM1_MODERN_GRID_SIZE; ++z) for (x = 0; x < DM1_MODERN_GRID_SIZE; ++x) {

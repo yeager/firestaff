@@ -8,6 +8,7 @@
 #include "dm1_v1_group_targeting_f0175_f0178_pc34_compat.h"
 #include "main_loop_m11.h"
 #include "render_sdl_m11.h"
+#include "dm1_v1_viewport_3d_pc34_compat.h"
 #ifdef FIRESTAFF_ARROW_GL
 #include "dm1_modern_gl.h"
 #include "dm1_modern_backend_registry.h"
@@ -19,6 +20,40 @@
 #include <sys/stat.h>
 static unsigned char frame[320 * 200];
 static int modernRendererInitialized;
+static int ensure_modern_renderer(M11_GameViewState *s)
+{
+    uint8_t palette6[256][3];
+    if(modernRendererInitialized)return 1;
+    if(!s||M11_Render_Init(640,400,M11_SCALE_2X)!=M11_RENDER_OK||
+       !dm1_viewport_3d_build_pc34_indexed_palette_for_map(
+            M11_GameView_GetDungeonPaletteIndex(s),
+            &s->world.dungeon->maps[s->world.party.mapIndex],palette6)||
+       M11_Render_SetIndexedPaletteRgb6(palette6)!=M11_RENDER_OK)return 0;
+    modernRendererInitialized=1;
+    return 1;
+}
+static double floor_rgb_mae(const uint8_t owner[224u*136u],
+    const uint8_t *classic,const uint8_t *modern,const uint16_t *ids)
+{
+    unsigned long long error=0;
+    unsigned channels=0;
+    unsigned floorMaterial=0,otherMaterial=0;
+    if(!owner||!classic||!modern)return -1.0;
+    for(int y=66;y<338;y++)for(int x=0;x<448;x++) {
+        if(owner[(size_t)((y-66)/2)*224u+(size_t)x/2u]!=2u)continue;
+        if(ids&&ids[(size_t)(y-66)*448u+(size_t)x]==1u)++floorMaterial;
+        else ++otherMaterial;
+        size_t at=((size_t)y*640u+(size_t)x)*4u;
+        for(int c=0;c<3;c++) {
+            error+=(unsigned)abs((int)classic[at+c]-(int)modern[at+c]);
+            ++channels;
+        }
+    }
+    if(ids&&getenv("FIRESTAFF_DM1_FLOOR_COLOR_PROBE"))
+        fprintf(stderr,"FLOOR_OWNER_MATERIAL floor=%u other=%u\n",
+            floorMaterial,otherMaterial);
+    return channels?(double)error/channels:-1.0;
+}
 #ifdef FIRESTAFF_ARROW_GL
 static Dm1ModernGl arrowGl;
 static int arrowGpuCalls;
@@ -143,10 +178,9 @@ static int pick_arrow(M11_GameViewState *s)
                    heights[ordinal]!=(unsigned)(ordinal?9:5)||
                    hash!=(ordinal?0xdab1f17fu:0xced5598cu))return 0;
             }
-            if(!M11_GameView_CopyDm1ModernStaticOwnership(s,owner,sizeof(owner))||
-               (!modernRendererInitialized&&
-                M11_Render_Init(640,400,M11_SCALE_2X)!=M11_RENDER_OK))return 0;
-            modernRendererInitialized=1;
+            int ownerOk=M11_GameView_CopyDm1ModernStaticOwnership(s,owner,sizeof(owner));
+            int rendererOk=ensure_modern_renderer(s);
+            if(!ownerOk||!rendererOk)return 0;
             if(!M11_Render_ExpandEpxIndexedRGBA(frame,320,200,
                     classicExpanded,640*4))return 0;
             int oldMode=s->presentationMode;
@@ -172,6 +206,16 @@ static int pick_arrow(M11_GameViewState *s)
             const uint8_t *presented=M11_Render_GetPresentedRGBA(
                 &presentedW,&presentedH);
             if(!presented||presentedW!=640||presentedH!=400)return 0;
+            if(getenv("FIRESTAFF_DM1_FLOOR_COLOR_PROBE")) {
+                double floorError=floor_rgb_mae(owner,classicExpanded,presented,ids);
+                fprintf(stderr,"FLOOR_COLOR pose=weapons floor_MAE=%.3f\n",
+                    floorError);
+                if(getenv("FIRESTAFF_DM1_MODERN_MAP1_FLOOR_CALIBRATION")&&
+                   strcmp(getenv("FIRESTAFF_DM1_MODERN_MAP1_FLOOR_CALIBRATION"),"1")==0&&
+                   getenv("FIRESTAFF_DM1_MODERN_SOURCE_SURFACE")&&
+                   strcmp(getenv("FIRESTAFF_DM1_MODERN_SOURCE_SURFACE"),"1")==0&&
+                   floorError>=55.0)return 0;
+            }
             for(int yy=0;yy<400;yy++)for(int xx=0;xx<640;xx++)
                 if(xx>=448||yy<66||yy>=338) {
                     size_t at=((size_t)yy*640u+xx)*4u;
@@ -184,8 +228,10 @@ static int pick_arrow(M11_GameViewState *s)
 #ifdef FIRESTAFF_ARROW_GL
             if(getenv("FIRESTAFF_DM1_FLOOR_WEAPONS_GPU_PROBE")) {
                 static uint16_t gpuIds[448u*272u];
+                static uint8_t cpuPresented[640u*400u*4u];
                 unsigned int ownerMismatch=0;
                 int callsBefore=arrowGpuCalls,successBefore=arrowGpuSuccess;
+                memcpy(cpuPresented,presented,sizeof(cpuPresented));
                 if(!SDL_Init(SDL_INIT_VIDEO)||
                    !SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION,3)||
                    !SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION,3)||
@@ -211,6 +257,12 @@ static int pick_arrow(M11_GameViewState *s)
                         ids[at]!=gpuIds[at])++ownerMismatch;
                 fprintf(stderr,"FLOOR_WEAPONS_GPU_OWNER_MISMATCH=%u\n",ownerMismatch);
                 if(ownerMismatch)return 0;
+                const uint8_t *gpuPresented=M11_Render_GetPresentedRGBA(
+                    &presentedW,&presentedH);
+                double floorPairError=floor_rgb_mae(owner,cpuPresented,
+                    gpuPresented,NULL);
+                fprintf(stderr,"FLOOR_WEAPONS_GPU_FLOOR_MAE=%.3f\n",floorPairError);
+                if(floorPairError<0.0||floorPairError>=8.0)return 0;
                 dm1_modern_backend_register(NULL,NULL);
                 dm1_modern_gl_destroy(&arrowGl);
                 SDL_GL_DestroyContext(context);
@@ -269,11 +321,9 @@ static int pick_arrow(M11_GameViewState *s)
                    !copied||w!=46u||h!=5u||hash!=0xced5598cu||
                    !M11_GameView_CopyDm1ModernStaticOwnership(s,owner,sizeof(owner)))
                     return 0;
-                if((!modernRendererInitialized&&
-                    M11_Render_Init(640,400,M11_SCALE_2X)!=M11_RENDER_OK)||
+                if(!ensure_modern_renderer(s)||
                    !M11_Render_ExpandEpxIndexedRGBA(frame,320,200,
                         classicExpanded,640*4))return 0;
-                modernRendererInitialized=1;
                 int oldMode=s->presentationMode;
                 s->presentationMode=M12_PRESENTATION_V22_MODERN;
                 int admitted=M11_MainLoop_TestPresentDm1ModernScene(s,frame)&&
@@ -525,16 +575,15 @@ int main(void)
             static uint16_t ids[448u*272u];
             static uint8_t classicExpanded[640u*400u*4u];
             unsigned int expected=0,actual=0,mismatch=0,outsideChanged=0;
-            int renderOk=modernRendererInitialized||
-                M11_Render_Init(640,400,M11_SCALE_2X)==M11_RENDER_OK;
+            int renderOk=ensure_modern_renderer(&s);
             REQUIRE(renderOk,"Arrow host renderer initialization");
-            modernRendererInitialized=1;
             REQUIRE(M11_Render_ExpandEpxIndexedRGBA(frame,320,200,
                     classicExpanded,640*4),"Arrow Classic HUD baseline");
             int oldMode=s.presentationMode;
             s.presentationMode=M12_PRESENTATION_V22_MODERN;
 #ifdef FIRESTAFF_ARROW_GL
             static uint16_t cpuIds[448u*272u];
+            static uint8_t cpuPresented[640u*400u*4u];
             SDL_Window *glWindow=NULL;
             SDL_GLContext glContext=NULL;
             int gpuProbe=getenv("FIRESTAFF_DM1_ARROW_PROJECTILE_GPU_PROBE")!=NULL;
@@ -542,9 +591,15 @@ int main(void)
             if(gpuProbe) {
                 REQUIRE(unsetenv("FIRESTAFF_DM1_MODERN_GPU")==0&&
                     M11_MainLoop_TestPresentDm1ModernScene(&s,frame)&&
-                    M11_MainLoop_TestCopyDm1ModernMaterialIds(cpuIds,448u*272u)&&
-                    setenv("FIRESTAFF_DM1_MODERN_GPU","1",1)==0,
+                    M11_MainLoop_TestCopyDm1ModernMaterialIds(cpuIds,448u*272u),
                     "Arrow CPU owner baseline before GPU");
+                int cpuW=0,cpuH=0;
+                const uint8_t *cpuRGBA=M11_Render_GetPresentedRGBA(&cpuW,&cpuH);
+                REQUIRE(cpuRGBA&&cpuW==640&&cpuH==400,
+                    "Arrow CPU presentation dimensions");
+                memcpy(cpuPresented,cpuRGBA,sizeof(cpuPresented));
+                REQUIRE(setenv("FIRESTAFF_DM1_MODERN_GPU","1",1)==0,
+                    "Arrow GPU opt-in");
                 REQUIRE(SDL_Init(SDL_INIT_VIDEO)&&
                     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION,3)&&
                     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION,3)&&
@@ -575,6 +630,16 @@ int main(void)
             const uint8_t *presented=M11_Render_GetPresentedRGBA(&presentedW,&presentedH);
             REQUIRE(presented&&presentedW==640&&presentedH==400,
                     "Arrow host presentation dimensions");
+            if(getenv("FIRESTAFF_DM1_FLOOR_COLOR_PROBE")) {
+                double floorError=floor_rgb_mae(owner,classicExpanded,presented,ids);
+                fprintf(stderr,"FLOOR_COLOR pose=projectile floor_MAE=%.3f\n",
+                    floorError);
+                if(getenv("FIRESTAFF_DM1_MODERN_MAP1_FLOOR_CALIBRATION")&&
+                   strcmp(getenv("FIRESTAFF_DM1_MODERN_MAP1_FLOOR_CALIBRATION"),"1")==0&&
+                   getenv("FIRESTAFF_DM1_MODERN_SOURCE_SURFACE")&&
+                   strcmp(getenv("FIRESTAFF_DM1_MODERN_SOURCE_SURFACE"),"1")==0)
+                    REQUIRE(floorError<100.0,"Arrow flight source floor color");
+            }
             for(int y=0;y<400;y++)for(int x=0;x<640;x++)
                 if(x>=448||y<66||y>=338) {
                     size_t at=((size_t)y*640u+x)*4u;
@@ -598,6 +663,10 @@ int main(void)
                         ++ownerMismatch;
                 fprintf(stderr,"ARROW_GPU_OWNER_MISMATCH=%u\n",ownerMismatch);
                 REQUIRE(!ownerMismatch,"Arrow CPU and GPU object owners");
+                double floorPairError=floor_rgb_mae(owner,cpuPresented,
+                    presented,NULL);
+                fprintf(stderr,"ARROW_GPU_FLOOR_MAE=%.3f\n",floorPairError);
+                REQUIRE(floorPairError<8.0,"Arrow CPU and GPU floor color");
                 dm1_modern_backend_register(NULL,NULL);
                 dm1_modern_gl_destroy(&arrowGl);
                 SDL_GL_DestroyContext(glContext);

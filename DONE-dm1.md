@@ -10932,3 +10932,11 @@ The camera-facing Mummy receives no direct light from the default direction. A b
 ## Opt-in Modern camera key light (2026-12-23)
 
 The camera-relative directional light reduces authenticated T447 Mummy RGB MAE from 32.299 to 22.646 while static MAE changes from 74.038 to 75.873. Floor error increases, so the trial remains opt-in. CPU and hidden GL object masks match across the tested poses. See `docs/dm1/modern_camera_key_light_trial.md`.
+
+## Opt-in Modern map1 floor color calibration (2026-12-23)
+
+The authenticated PC34 T447, two-weapon, and Arrow-flight views now share
+an opt-in map1 floor material calibration after source surface classification.
+Source floor RGB MAE falls to 52.919, 48.013, and 99.494 respectively.
+CPU/GPU object masks and HUD boundaries remain exact in the Arrow route;
+see `docs/dm1/modern_map1_floor_calibration.md`.
