@@ -30,4 +30,8 @@ and inside its source cell. The sprite-enabled and neutral Modern captures
 have zero changed pixels in the top HUD (`y<66`) and right HUD (`x>=448`).
 Only the viewport item/placeholder region changed. The capture uses real
 PC34 media and public pointer/key inputs, with an offscreen SDL presenter.
-Frame-time attribution for this isolated item binding remains unmeasured.
+With `--debug`, the final item-pose source outcome took 18.668 ms from draw
+start to present return on this offscreen host. The 59 route outcomes span
+classic fallbacks and other camera poses (0.580 ms median), so this is one
+item-pose sample, not a steady-state preview benchmark or a measured delta
+against the neutral placeholder.
