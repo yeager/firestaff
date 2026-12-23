@@ -234,6 +234,17 @@ int dm1_modern_scene_set_cell(Dm1ModernScene *s,int x,int z,int solid,unsigned m
  s->solid[z][x]=solid!=0;s->materialId[z][x]=(uint8_t)material;return 1;
 }
 
+int dm1_modern_scene_set_source_door(Dm1ModernScene *s,int x,int z,
+                                      const Dm1ModernSourceDoor *source){
+ if(!s||!source||x<0||z<0||x>=DM1_MODERN_GRID_SIZE||
+    z>=DM1_MODERN_GRID_SIZE||!source->present||
+    (source->rawSquare>>5)!=4||source->artType>1||
+    source->ornamentOrdinal>15||source->vertical>1||source->button>1||
+    source->thingPresent>1)return 0;
+ s->sourceDoor[z][x]=*source;
+ return 1;
+}
+
 int dm1_modern_scene_add_primitive(Dm1ModernScene *scene,
                                     const Dm1ModernPrimitive *primitive){
  if(!scene||!primitive||scene->primitiveCount>=DM1_MODERN_PRIMITIVE_CAPACITY||

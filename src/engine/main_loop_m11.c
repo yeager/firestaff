@@ -2419,6 +2419,38 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
             (void)dm1_modern_scene_set_cell(&scene, x, z, solid,
                                              sourceClass == 4 ? 3 : 0);
             scene.sourceClass[z][x] = (uint8_t)sourceClass;
+            if (element == DUNGEON_ELEMENT_DOOR) {
+                Dm1ModernSourceDoor sourceDoor = {0};
+                sourceDoor.present = 1;
+                sourceDoor.rawSquare = square;
+                if (view->world.things) {
+                    unsigned short doorThing = F0511_DUNGEON_GetSquareFirstThing_Compat(
+                        dungeon, view->world.things, mapIndex, x, z);
+                    int guard;
+                    for (guard = 0; guard < 64 && doorThing != THING_NONE &&
+                         doorThing != THING_ENDOFLIST; ++guard) {
+                        if (THING_GET_TYPE(doorThing) == THING_TYPE_DOOR) {
+                            unsigned doorIndex = THING_GET_INDEX(doorThing);
+                            const struct DungeonDoor_Compat* door;
+                            if (!view->world.things->doors ||
+                                doorIndex >= (unsigned)view->world.things->doorCount)
+                                return 0;
+                            door = &view->world.things->doors[doorIndex];
+                            sourceDoor.thingPresent = 1;
+                            sourceDoor.artType = door->type;
+                            sourceDoor.ornamentOrdinal = door->ornamentOrdinal;
+                            sourceDoor.vertical = door->vertical;
+                            sourceDoor.button = door->button;
+                            break;
+                        }
+                        doorThing = F0512_DUNGEON_GetThingNext_Compat(
+                            view->world.things, doorThing);
+                    }
+                    if (guard == 64) return 0;
+                }
+                if (!dm1_modern_scene_set_source_door(&scene, x, z,
+                                                      &sourceDoor)) return 0;
+            }
             continue;
         }
         (void)dm1_modern_scene_set_cell(&scene, x, z, solid, 0);

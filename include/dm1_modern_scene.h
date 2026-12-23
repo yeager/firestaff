@@ -72,10 +72,22 @@ typedef struct Dm1ModernPrimitive {
     Dm1ModernTexture sprite; /* Optional reviewed art; neutral fallback otherwise. */
 } Dm1ModernPrimitive;
 
+/* Source metadata only. Door renderers remain gated pending art validation. */
+typedef struct Dm1ModernSourceDoor {
+    uint8_t present;
+    uint8_t rawSquare;       /* State bits 0..2; NS orientation bit 3. */
+    uint8_t thingPresent;
+    uint8_t artType;         /* Decoded source door set 0 or 1. */
+    uint8_t ornamentOrdinal;
+    uint8_t vertical;
+    uint8_t button;
+} Dm1ModernSourceDoor;
+
 typedef struct Dm1ModernScene {
     uint8_t solid[DM1_MODERN_GRID_SIZE][DM1_MODERN_GRID_SIZE];
     uint8_t materialId[DM1_MODERN_GRID_SIZE][DM1_MODERN_GRID_SIZE];
     uint8_t sourceClass[DM1_MODERN_GRID_SIZE][DM1_MODERN_GRID_SIZE];
+    Dm1ModernSourceDoor sourceDoor[DM1_MODERN_GRID_SIZE][DM1_MODERN_GRID_SIZE];
     Dm1ModernMaterial materials[DM1_MODERN_MATERIAL_CAPACITY];
     float srgbToLinear[256];
     uint8_t proceduralAlbedo[3][DM1_MODERN_PROCEDURAL_TILE_SIZE *
@@ -152,6 +164,8 @@ typedef struct Dm1ModernTemporalHistory {
 void dm1_modern_scene_init(Dm1ModernScene *scene);
 int dm1_modern_scene_set_cell(Dm1ModernScene *scene, int x, int z,
                               int solid, unsigned materialId);
+int dm1_modern_scene_set_source_door(Dm1ModernScene *scene,int x,int z,
+                                      const Dm1ModernSourceDoor *source);
 int dm1_modern_scene_add_primitive(Dm1ModernScene *scene,
                                     const Dm1ModernPrimitive *primitive);
 int dm1_modern_contact_shadows(const Dm1ModernScene *scene,

@@ -78,3 +78,38 @@ CPU and 3.127 ms GPU including readback on local software GL. The test
 asserts the x=407 wall-depth match. The host still gates visible closed
 doors to CPU; admitting GPU doors requires broader door variants and source
 object state coverage.
+
+## Authenticated PC34 door variants
+
+A read-only census of the original PC34 `DUNGEON.DAT` through the loaded
+Firestaff world found 170 door squares on 14 maps: 160 in closed state 4
+(82 with orientation bit 3 clear, 78 set) and 10 in open state 0 (4 clear,
+6 set). The common authored adjacency is a passage flanked by side walls:
+74 closed orientation-0 squares have north/south walls and east/west
+corridors; 59 closed orientation-1 squares have east/west walls and
+north/south corridors. Other cells include pits, stairs, doors, or map
+boundaries next to the door. Map 0 contains closed raw `0x9c` at `(1,2)`
+and `(1,14)`, and raw `0x94` at `(5,9)`.
+
+Map 0's decoded door things demonstrate that square orientation alone is
+insufficient: `(1,2)` has art set 0, ornament 1, vertical 0, button 0;
+`(1,14)` has art set 1, ornament 0, vertical 1, button 1; `(5,9)` has
+art set 0, ornament 0, vertical 1, button 0. `Dm1ModernSourceDoor` now
+records the raw square and these decoded fields for each map door. The
+record is read-only; CPU/GPU renderers still use their generic prototype
+and the host continues rejecting visible button doors and routing all
+closed doors to CPU.
+
+Four 448×272 exact-grid fixtures approach a flanked closed door from both
+sides of each source orientation. Shared-material depth MAE is 0.0047 tile
+in each pose, but material-ID mismatches are 6,581–6,603 of 121,856
+pixels (about 5.4%). In the first pose all 6,591 mismatches are CPU floor
+versus GPU wall; none are door versus wall. This is a separate distant
+floor/wall visibility discrepancy, so the strong near-door map0 result
+does not justify opening the GPU door gate. The source orientation bit,
+vertical door mode, art set, ornament, and button also need validated
+view-dependent appearance before any broader door admission.
+
+The new source metadata bridge does not change rendering. An original-media
+map0 Modern CPU screenshot after the bridge has the same RGB SHA-256 as
+before it: `a839ae538b290a419c56ba17c5aba36917c5baee8f486a84f4bd44ce3a4b7275`.
