@@ -12,8 +12,8 @@
   lighting, preserving dielectric environment reflections on dark objects.
   The opt-in 3D view still needs broader source-art and emulator parity work.
 - Add an opt-in same-frame PC34 wall, floor, and ceiling ownership feed for
-  the Modern DM1 entrance view. Its source mask matches all 30,464 native
-  pixels; CPU and hidden GPU readback consume it without changing geometric
+  two Modern DM1 entrance views. Each source mask matches all 30,464 native
+  pixels; CPU and hidden GPU readback consume them without changing geometric
   depth or object IDs. Broader poses and source-color static art remain open.
 
 - Reuse authenticated DM2 V2 preview wall snapshots across unchanged frames;

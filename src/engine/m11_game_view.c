@@ -67760,7 +67760,9 @@ static void m11_draw_viewport_background(const M11_GameViewState* state,
         !state->assetLoader.legacyDm1 && !state->assetLoader.atariStDm1 &&
         !state->assetLoader.dm1Amiga36 && !state->assetLoader.dm1Fmtowns &&
         state->world.party.mapIndex == 0 && state->world.party.mapX == 1 &&
-        state->world.party.mapY == 3 && state->world.party.direction == 3) {
+        state->world.party.mapY == 3 &&
+        (state->world.party.direction == 2 ||
+         state->world.party.direction == 3)) {
         for (int y = 0; y < DM1_VIEWPORT_HEIGHT; ++y)
             memset(s_m11_dm1_modern_static_ownership.pixels +
                        (size_t)y * DM1_VIEWPORT_WIDTH,

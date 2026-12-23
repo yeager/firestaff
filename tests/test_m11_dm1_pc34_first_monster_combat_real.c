@@ -854,7 +854,7 @@ static int measure_t447_full_grid(M11_GameViewState *state,
     }
 }
 
-static int measure_entrance_static_pose(const char *archive)
+static int measure_entrance_static_pose(const char *archive, int bootstrap)
 {
     enum { W = 448, H = 272, N = W * H };
     static M11_GameViewState state;
@@ -873,8 +873,9 @@ static int measure_entrance_static_pose(const char *archive)
     if (!M11_GameView_StartDm1(&state, archive) ||
         state.world.party.mapIndex != 0 || state.world.party.mapX != 1 ||
         state.world.party.mapY != 3 || state.world.party.direction != 2 ||
-        M11_GameView_HandleInput(&state, M12_MENU_INPUT_TURN_RIGHT) ==
-            M11_GAME_INPUT_IGNORED || state.world.party.direction != 3)
+        (!bootstrap &&
+         (M11_GameView_HandleInput(&state, M12_MENU_INPUT_TURN_RIGHT) ==
+              M11_GAME_INPUT_IGNORED || state.world.party.direction != 3)))
         goto done;
     scene = calloc(1, sizeof(*scene));
     masks = malloc(320u * 200u * 3u);
@@ -937,20 +938,25 @@ static int measure_entrance_static_pose(const char *archive)
     }
     camera.x = camera.previousX = 1.5f;
     camera.z = camera.previousZ = 3.5f;
-    camera.yawRadians = camera.previousYawRadians = 3.141592654f;
-    printf("STATIC_ENTRANCE map0(1,3,W) source wall=%u floor=%u ceiling=%u\n",
+    camera.yawRadians = camera.previousYawRadians = bootstrap ?
+        1.570796327f : 3.141592654f;
+    printf("STATIC_ENTRANCE map0(1,3,%c) source wall=%u floor=%u ceiling=%u\n",
+           bootstrap ? 'S' : 'W',
            source.finalOwned, source.floorOwned, source.ceilingOwned);
     if (source.wallSet != 0 || source.floorSet != 0 ||
-        source.finalOwned != 24864u || source.floorOwned != 3584u ||
-        source.ceilingOwned != 2016u ||
+        (bootstrap && (source.finalOwned != 16311u ||
+         source.floorOwned != 9970u || source.ceilingOwned != 4183u)) ||
+        (!bootstrap && (source.finalOwned != 24864u ||
+         source.floorOwned != 3584u || source.ceilingOwned != 2016u)) ||
         source.finalOwned + source.floorOwned + source.ceilingOwned !=
             224u * 136u) goto done;
     if (!measure_wall_fov("entrance", scene, &camera, &frame, masks,
             NULL, 1.10f, &baseline) ||
         !measure_wall_fov("entrance", scene, &camera, &frame, masks,
             NULL, 1.35f, &wider) ||
-        baseline.tp != 99456u || baseline.fp != 22400u || baseline.fn ||
-        wider.tp != baseline.tp || wider.fp != baseline.fp || wider.fn)
+        (!bootstrap && (baseline.tp != 99456u ||
+         baseline.fp != 22400u || baseline.fn ||
+         wider.tp != baseline.tp || wider.fp != baseline.fp || wider.fn)))
         goto done;
     camera.fieldOfViewRadians = 1.35f;
 #ifdef FIRESTAFF_T447_GL
@@ -971,6 +977,36 @@ static int measure_entrance_static_pose(const char *archive)
         printf("Modern CPU same-frame source ownership normal mismatch=%u\n",
                normalMismatch);
         if (normalMismatch) goto done;
+    }
+    {
+        uint8_t indexed[320u * 200u];
+        uint8_t *sourceRgba = malloc(640u * 400u * 4u);
+        uint8_t *composed = malloc(640u * 400u * 4u);
+        uint8_t *modernRgba = malloc(448u * 272u * 4u);
+        unsigned hudChanged = 0;
+        if (!sourceRgba || !composed || !modernRgba) {
+            free(sourceRgba); free(composed); free(modernRgba);
+            goto done;
+        }
+        M11_GameView_Draw(&state, indexed, 320, 200);
+        if (!M11_Render_ExpandEpxIndexedRGBA(indexed, 320, 200,
+                sourceRgba, 640 * 4) ||
+            !dm1_modern_tonemap_rgba8(&frame, modernRgba, 448 * 4, 1.0f)) {
+            free(sourceRgba); free(composed); free(modernRgba);
+            goto done;
+        }
+        memcpy(composed, sourceRgba, 640u * 400u * 4u);
+        for (int y = 0; y < 272; ++y)
+            memcpy(composed + ((size_t)(66 + y) * 640u) * 4u,
+                   modernRgba + (size_t)y * 448u * 4u, 448u * 4u);
+        for (int y = 0; y < 400; ++y) for (int x = 0; x < 640; ++x) {
+            size_t at = ((size_t)y * 640u + (size_t)x) * 4u;
+            if (x < 448 && y >= 66 && y < 338) continue;
+            hudChanged += memcmp(composed + at, sourceRgba + at, 4u) != 0;
+        }
+        printf("ENTRANCE full-frame source HUD changed=%u\n", hudChanged);
+        free(sourceRgba); free(composed); free(modernRgba);
+        if (hudChanged) goto done;
     }
     {
         unsigned classified = 0, mismatch = 0, depthChanged = 0;
@@ -1869,7 +1905,10 @@ int main(void)
     }
     if (getenv("FIRESTAFF_DM1_STATIC_ENTRANCE_PROBE") &&
         strcmp(getenv("FIRESTAFF_DM1_STATIC_ENTRANCE_PROBE"), "1") == 0)
-        return measure_entrance_static_pose(archive) ? 0 : 1;
+        return measure_entrance_static_pose(archive, 0) ? 0 : 1;
+    if (getenv("FIRESTAFF_DM1_STATIC_BOOTSTRAP_PROBE") &&
+        strcmp(getenv("FIRESTAFF_DM1_STATIC_BOOTSTRAP_PROBE"), "1") == 0)
+        return measure_entrance_static_pose(archive, 1) ? 0 : 1;
     {
         FILE *media = fopen(archive, "rb");
         if (!media) {
