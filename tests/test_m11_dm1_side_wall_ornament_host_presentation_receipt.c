@@ -1724,26 +1724,30 @@ done:
     return result;
 }
 
-/* Original I34E map 2 (29,23) is a closed fake wall with bit 3 set.
- * F0172 passes that bit to every F0171 face, and F0170 selects ordinal 1
- * for the east-facing view. The open and unflagged controls are also native. */
+/* Original I34E DUNGEON.DAT (MD5 766450c940651fc021c92fe5d0d0b3a6)
+ * map 2 (29,25) is a closed fake wall with bit 3 set. ReDMCSB
+ * DUNGEON.C F0172 skips F0171 random ornaments on 3.x fake walls,
+ * regardless of that bit. These three source squares exercise that rule. */
 static int check_original_pc34_fake_wall_random_ornament(const M11_GameLaunchSpec* spec)
 {
     static const int dx[4] = {0, 1, 0, -1}, dy[4] = {-1, 0, 1, 0};
     static const struct { int map, x, y, square; } cases[] = {
-        {2, 29, 23, 0xc8}, {1, 14, 27, 0xc0}, {11, 24, 7, 0xc4}
+        {2, 29, 25, 0xc8}, {1, 14, 29, 0xc0}, {11, 24, 9, 0xc4}
     };
     M11_GameViewState* state = calloc(1, sizeof(*state));
     int ok = 0;
     if (!state) return 0;
     M11_GameView_Init(state);
-    if (!M11_GameView_Start(state, spec) || !state->world.dungeon) goto done;
+    if (!M11_GameView_Start(state, spec) || !state->world.dungeon ||
+        state->world.dungeon->header.mapCount <= 11) goto done;
     state->camera_offset_x = state->camera_offset_y = 0;
     for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); ++i) {
         const int map = cases[i].map;
         const struct DungeonMapDesc_Compat* desc = &state->world.dungeon->maps[map];
         const unsigned char* squares = state->world.dungeon->tiles[map].squareData;
-        if (!squares || squares[cases[i].x * desc->height + cases[i].y] != cases[i].square)
+        if (!squares || cases[i].x >= desc->width ||
+            cases[i].y >= desc->height ||
+            squares[cases[i].x * desc->height + cases[i].y] != cases[i].square)
             goto done;
         for (int dir = 0; dir < 4; ++dir) {
             int x = -1, y = -1, squareType = -1, ordinal = -1;
@@ -1754,7 +1758,7 @@ static int check_original_pc34_fake_wall_random_ornament(const M11_GameLaunchSpe
             if (!M11_GameView_ProbeViewportRenderMetadata(state, 1, 0, &x, &y,
                     &squareType, &ordinal, NULL, NULL, NULL) ||
                 x != cases[i].x || y != cases[i].y || squareType != 6 ||
-                (ordinal > 0 ? ordinal : 0) != (i == 0 && dir == 1 ? 1 : 0)) {
+                (ordinal > 0 ? ordinal : 0) != 0) {
                 fprintf(stderr, "PC34 fake wall map%d dir%d got ordinal%d\n", map, dir, ordinal);
                 goto done;
             }
@@ -1774,6 +1778,33 @@ int main(void)
     M11_Dm1WallOrnamentHostPresentationReceipt receipt;
     unsigned char framebuffer[320 * 200];
 
+    if (getenv("FIRESTAFF_DM1_FAKE_WALL_ONLY")) {
+        M11_GameLaunchSpec spec = {0};
+        FILE* graphicsFile;
+        char dungeonPath[2048];
+        int dungeonPathLength;
+        if (!graphicsPath) return 77;
+        graphicsFile = fopen(graphicsPath, "rb");
+        if (!graphicsFile) return 77;
+        fclose(graphicsFile);
+        if (!asset_file_matches_md5(graphicsPath,
+                "fa6b1aa29e191418713bf2cda93d962e")) return 1;
+        dungeonPathLength = snprintf(dungeonPath, sizeof(dungeonPath),
+            "%s/DUNGEON.DAT", getenv("FIRESTAFF_DM1_DATA_DIR"));
+        if (dungeonPathLength < 0 ||
+            (size_t)dungeonPathLength >= sizeof(dungeonPath)) return 1;
+        graphicsFile = fopen(dungeonPath, "rb");
+        if (!graphicsFile) return 77;
+        fclose(graphicsFile);
+        if (!asset_file_matches_md5(dungeonPath,
+                "766450c940651fc021c92fe5d0d0b3a6")) return 1;
+        spec.title = "Dungeon Master";
+        spec.gameId = spec.sourceId = "dm1";
+        spec.dataDir = getenv("FIRESTAFF_DM1_DATA_DIR");
+        spec.verifiedAssetPath = graphicsPath;
+        spec.verifiedAssetMd5 = "fa6b1aa29e191418713bf2cda93d962e";
+        return check_original_pc34_fake_wall_random_ornament(&spec) ? 0 : 1;
+    }
     if (getenv("FIRESTAFF_DM1_SENSOR_RECEIPT_ONLY")) {
         M11_GameLaunchSpec spec = {0};
         FILE* graphicsFile;
