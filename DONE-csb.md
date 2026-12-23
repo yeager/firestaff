@@ -8807,3 +8807,20 @@ attack/mirror; restoring type 7 restores the frame byte for byte.
 The English GPU capture was visually inspected. This verifies the
 isolated viewport path, not a live Swamp Slime encounter or matched
 emulator parity.
+
+## V2.2 original F31 Giggler in the isolated 3D viewport
+
+ReDMCSB `DUNVIEW.C` G0219:1629 maps creature type 2 to native
+front/side/back items 590-592. Packed color `0x0B` uses palette
+index 11 as transparent. `DUNGEON.C` G0243 MEDIA720:680 gives
+GraphicInfo `0x6198`, whose F0115 aspect selection has no attack
+bitmap. English and Japanese F31 media decode the three selected
+images as 47x48, 48x48 and 48x48 pixels; their bounded meshes use
+490, 628 and 482 quads.
+
+English and Japanese original-media material, source-aspect, mesh and
+complete GPU probes pass. A constructed type-2 group on an original
+Rockpile pose changes 21,758/21,550/21,645 RGB pixels for front/
+side/back; restoring type 7 restores the frame byte for byte. The
+English GPU capture was visually inspected. This verifies isolated
+rendering, not a live Giggler encounter or matched emulator parity.

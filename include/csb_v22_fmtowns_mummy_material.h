@@ -89,6 +89,21 @@ typedef enum CSB_V22_F31_SwampSlimeAspect {
     CSB_V22_F31_SWAMP_SLIME_ATTACK = 1
 } CSB_V22_F31_SwampSlimeAspect;
 
+typedef enum CSB_V22_F31_GigglerAspect {
+    CSB_V22_F31_GIGGLER_FRONT = 0,
+    CSB_V22_F31_GIGGLER_SIDE = 1,
+    CSB_V22_F31_GIGGLER_BACK = 2
+} CSB_V22_F31_GigglerAspect;
+
+/* ReDMCSB DUNVIEW.C G0219:1629 maps Giggler to M618+6;
+ * DUNGEON.C G0243 MEDIA720:680 has no attack aspect. */
+int csb_v22_fmtowns_giggler_aspect_build(
+    const uint8_t *graphics, size_t graphics_size,
+    const uint8_t palette_rgb6[256][3],
+    CSB_V22_F31_GigglerAspect aspect,
+    uint8_t *output_rgba, size_t output_size,
+    int *out_width, int *out_height);
+
 /* ReDMCSB DUNVIEW.C G0219:1628 maps Swamp Slime to M618+4. */
 int csb_v22_fmtowns_swamp_slime_aspect_build(
     const uint8_t *graphics, size_t graphics_size,

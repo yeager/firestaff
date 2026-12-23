@@ -3927,3 +3927,11 @@ The isolated 3D viewport draws original F31 Swamp Slime front/attack
 and mirror states. Verify a live encounter after M11 integration and
 compare a matching original emulator frame. The GPU probe constructs
 type 1 on an original Rockpile pose.
+
+## V2.2 live Giggler verification
+
+The isolated 3D viewport draws original F31 Giggler front/side/back
+images; source GraphicInfo `0x6198` does not select an attack bitmap.
+Verify a live encounter after M11 integration and compare a matching
+original emulator frame. The GPU probe constructs type 2 on a
+Rockpile pose.
