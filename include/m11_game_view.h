@@ -3818,6 +3818,14 @@ int M11_GameView_CopyDm1FloorItemSourceIndexed(
     unsigned int* outWidth, unsigned int* outHeight,
     int* outTransparentColor);
 
+/* Copy the F0115/F0129 scaled, palette-remapped and mirrored source item
+ * rectangle. Pixels equal to the returned key were skipped by F0791. The
+ * matching presentation receipt owns its 320x200 destination coordinates. */
+int M11_GameView_CopyDm1FloorItemProjectedIndexed(
+    M11_GameViewState* state, unsigned char* pixels, unsigned int capacity,
+    unsigned int* outWidth, unsigned int* outHeight,
+    int* outTransparentColor);
+
 /* F0115's F0121/F0124 alcove invocation is a separate wall lane.  It uses
  * the same original C10/F0791 object material but must never impersonate a
  * floor-object capture. */

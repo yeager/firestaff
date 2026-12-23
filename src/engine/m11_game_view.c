@@ -106436,6 +106436,57 @@ int M11_GameView_CopyDm1FloorItemSourceIndexed(
     return 1;
 }
 
+int M11_GameView_CopyDm1FloorItemProjectedIndexed(
+    M11_GameViewState* state, unsigned char* pixels, unsigned int capacity,
+    unsigned int* outWidth, unsigned int* outHeight,
+    int* outTransparentColor)
+{
+    const M11_Dm1FloorItemHostPresentationReceipt* receipt =
+        &s_m11_dm1_floor_item_host_presentation_receipt;
+    const M11_AssetSlot* slot;
+    const unsigned char* palette;
+    unsigned int width, height;
+    int y, x;
+    if (!state || !pixels || !outWidth || !outHeight ||
+        !outTransparentColor || !receipt->valid || !receipt->floorItemLane ||
+        receipt->graphicsId < 0 || !m11_is_dm1_source_kind(state->sourceKind) ||
+        receipt->transparentColor < 0 || receipt->transparentColor > 255 ||
+        receipt->destinationW < 1 || receipt->destinationH < 1 ||
+        receipt->destinationW > 1024 || receipt->destinationH > 1024)
+        return 0;
+    width = (unsigned int)receipt->destinationW;
+    height = (unsigned int)receipt->destinationH;
+    if (width > capacity / height) return 0;
+    slot = M11_AssetLoader_Load(&state->assetLoader,
+                                (unsigned int)receipt->graphicsId);
+    if (!slot || !slot->loaded || !slot->pixels ||
+        slot->width != (unsigned int)receipt->assetWidth ||
+        slot->height != (unsigned int)receipt->assetHeight) return 0;
+    memset(pixels, receipt->transparentColor, width * height);
+    palette = receipt->sourcePaletteIndex == 1 ? DM1_FloorOrnPalette_D2 :
+        receipt->sourcePaletteIndex == 2 ? DM1_FloorOrnPalette_D3 : NULL;
+    if (receipt->sourceScaleUnits != 32) {
+        if (!dm1_v1_f0129_blit_indexed_pc34(slot->pixels,
+                (int)slot->width, (int)slot->height, pixels,
+                (int)width, (int)height, 0, 0, (int)width, (int)height,
+                palette, receipt->sourceMirrored,
+                receipt->transparentColor)) return 0;
+    } else {
+        if (width > slot->width || height > slot->height) return 0;
+        for (y = 0; y < (int)height; ++y) for (x = 0; x < (int)width; ++x) {
+            unsigned int sourceX = receipt->sourceMirrored ?
+                slot->width - 1u - (unsigned int)x : (unsigned int)x;
+            unsigned char pixel = slot->pixels[(size_t)y * slot->width + sourceX];
+            if (pixel != (unsigned char)receipt->transparentColor)
+                pixels[(size_t)y * width + (unsigned int)x] = pixel;
+        }
+    }
+    *outWidth = width;
+    *outHeight = height;
+    *outTransparentColor = receipt->transparentColor;
+    return 1;
+}
+
 void M11_GameView_GetDm1AlcoveItemHostPresentationReceipt(
     M11_Dm1FloorItemHostPresentationReceipt* outReceipt)
 {

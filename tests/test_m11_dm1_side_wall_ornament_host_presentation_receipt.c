@@ -445,7 +445,9 @@ static int check_original_native_item_pose(const M11_GameLaunchSpec* spec, const
     M11_GameViewState* state=calloc(1,sizeof(*state));
     unsigned char framebuffer[64000];
     unsigned char sourcePixels[32u * 13u];
+    unsigned char projectedPixels[32u * 13u];
     unsigned int sourceWidth=0, sourceHeight=0;
+    unsigned int projectedWidth=0, projectedHeight=0;
     int transparentColor=-1;
     M11_Dm1FloorItemHostPresentationReceipt receipt={0};
     int ok=0;
@@ -479,6 +481,28 @@ static int check_original_native_item_pose(const M11_GameLaunchSpec* spec, const
         M11_GameView_CopyDm1FloorItemSourceIndexed(
             state, sourcePixels, sizeof(sourcePixels)-1, &sourceWidth,
             &sourceHeight, &transparentColor)) goto done;
+    if (!M11_GameView_CopyDm1FloorItemProjectedIndexed(
+            state, projectedPixels, sizeof(projectedPixels), &projectedWidth,
+            &projectedHeight, &transparentColor) || projectedWidth != 20u ||
+        projectedHeight != 8u || transparentColor != 10 ||
+        M11_GameView_CopyDm1FloorItemProjectedIndexed(
+            state, projectedPixels, projectedWidth * projectedHeight - 1u,
+            &projectedWidth, &projectedHeight, &transparentColor)) goto done;
+    {
+        int opaque=0;
+        unsigned int hash=2166136261u;
+        for (unsigned int y=0; y<projectedHeight; ++y)
+            for (unsigned int x=0; x<projectedWidth; ++x) {
+                unsigned char pixel=projectedPixels[y*projectedWidth+x];
+                hash ^= pixel;
+                hash *= 16777619u;
+                if (pixel == (unsigned char)transparentColor) continue;
+                ++opaque;
+            }
+        if (!opaque ||
+            (!strcmp(edition,"st12-en") &&
+             (opaque != 63 || hash != 0xc9056d5cu))) goto done;
+    }
     printf("PASS: original %s controlled map0 pose (1,11,E) renders unmodified Thing0x6892 at (2,11) through live F0115 graphic388, rect72,120 20x8; party pose only, no records synthesized\n",edition);
     ok=1;
 done:

@@ -15,3 +15,15 @@ the source dimensions/key, and rejection of an undersized destination buffer.
 It runs in the existing real-media presentation CTest. No gameplay or Modern
 admission path consumes the copy yet. A future bridge must match the Thing and
 final F0115 placement before attaching RGBA art to a Modern primitive.
+
+`M11_GameView_CopyDm1FloorItemProjectedIndexed` applies the recorded F0129
+scale, G2031 depth palette, F0130 mirror, and F0791 transparent key to a
+caller-owned rectangle. The same ST12 source item derives a 20×8 rectangle
+with 63 opaque indexed pixels and FNV-1a `c9056d5c`; the original-media test
+locks that result. The presentation receipt supplies its source destination
+`(72,120)`. This is the F0115 object pass material, not proof that those
+pixels survive every later F0128 layer. The controlled pose's completed
+framebuffer did not contain same-index pixels at those rectangle coordinates,
+so final object ownership and a Modern camera-space placement are still
+unresolved. Modern continues to use its neutral placeholder or classic
+fallback according to the existing guard.
