@@ -9323,3 +9323,14 @@ at D0C. The M614 sprite path rejects this square until its source route is
 implemented. Smoke uses F0114:4525-4542 and G0212:1533; the focused
 English/Japanese source-media test checks the remap and the identical
 poison/smoke pixels in these editions.
+
+## V2.2 F31 fireball projectile source material
+
+ReDMCSB `DUNGEON.C` F0142:1165-1190 maps C14 pseudo-Thing `0xff80` to
+projectile aspect 10; `DUNVIEW.C` G0210:1511-1527 gives relative native
+graphic 28 with no rotated variant, and `DEFS.H`:2317 sets M613 to 316.
+The V2.2 material decoder now exposes item 344 with source transparent
+index 10. A focused test using original English and Japanese `GRAPHICS.DAT`
+confirms a 90x12 decoded image, hash `6992168c`, and every alpha byte
+against the source index. This is a material receipt only: C14 GPU placement,
+direction, scale, live event timing and emulator parity remain open.

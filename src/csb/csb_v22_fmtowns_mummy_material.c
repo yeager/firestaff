@@ -562,6 +562,22 @@ int csb_v22_fmtowns_explosion_aspect_build(
         output_rgba, output_size, out_width, out_height);
 }
 
+int csb_v22_fmtowns_fireball_projectile_build(
+    const uint8_t *graphics, size_t graphics_size,
+    const uint8_t palette_rgb6[256][3],
+    uint8_t *output_rgba, size_t output_size,
+    int *out_width, int *out_height)
+{
+    /* ReDMCSB DUNGEON.C F0142:1165-1190 maps pseudo-Thing 0xff80
+     * to projectile aspect 10. DUNVIEW.C G0210:1511-1527 gives that
+     * aspect relative graphic 28 and GraphicInfo 0x0103 (no rotated
+     * image); DEFS.H:2317 sets M613 to 316. F0115:5691-5694 selects
+     * the native image and F0115:5879-5883 masks palette index 10. */
+    return build_source_aspect(graphics, graphics_size, palette_rgb6,
+                               344u, 10u, output_rgba, output_size,
+                               out_width, out_height);
+}
+
 int csb_v22_fmtowns_mummy_front_build(
     const uint8_t *graphics, size_t graphics_size,
     const uint8_t palette_rgb6[256][3],

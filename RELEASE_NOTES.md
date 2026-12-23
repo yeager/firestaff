@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Decode the original F31 fireball projectile image for isolated CSB V2.2
+  material use. English/Japanese media and transparency checks pass; C14
+  3D placement and runtime timing remain open.
 - Extend the isolated CSB V2.2 3D viewport with source-derived F31
   fire, spell, poison and smoke explosion effects. English/Japanese original-media
   GPU probes pass; live M11 presentation and matched emulator parity remain

@@ -4078,7 +4078,9 @@ remain open.
 The F31 C14/C15 Thing collector now retains the source record fields and
 the isolated viewport draws controlled fire/spell/poison/smoke C15 effects.
 Verify natural effect timing and placement, and add C14 projectile GPU
-presentation before admitting their frames in V2.2. D0C's M636 pattern,
+presentation before admitting their frames in V2.2. The `0xff80` fireball
+has a verified original F31 material, but still needs source placement,
+direction, scaling and live event timing. D0C's M636 pattern,
 rebirth and fluxcage still need their own source routes. The
 original startup dungeons contain no stored C14/C15 records; exercise a
 natural runtime event and a matched emulator capture before claiming parity.
