@@ -4070,3 +4070,7 @@ source-media images. Measure end-to-end live V2.2 session setup after
 M11 integration before choosing a loading or warmup policy.
 The BRDF lookup also reuses its view geometry factor; verify the total
 session-open cost in a live F31 launch after the frame bridge is wired.
+Investigate the nearly black forced Mesa software GL capture. It is
+byte-identical with renderer source from before the recent GL-state and
+material commits, while the AMD hardware path passes; identify the
+software-driver cause before claiming that backend is supported.

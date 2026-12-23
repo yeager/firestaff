@@ -9248,3 +9248,14 @@ UndefinedBehaviorSanitizer against both English and Japanese original
 `GRAPHICS.DAT` and executables. It checks the eight source material
 classes, the 61,634-pixel opaque atlas, derived detail and source-light
 environment, plus a palette change; it is still an isolated CPU test.
+
+## V2.2 forced software-renderer diagnostic
+
+With `LIBGL_ALWAYS_SOFTWARE=1`, the English original-media scene capture
+is nearly black and the full GPU probe stops at its entrance-image
+variation threshold. Rebuilding the renderer source from the earlier
+`b7508b9a1d` revision produces a byte-for-byte identical software
+capture, so the recent GL-state and material changes did not introduce
+this result. The AMD hardware GL path passes English and Japanese
+original-media probes. The software GL cause and supported-device policy
+remain open; no software visual parity is claimed.
