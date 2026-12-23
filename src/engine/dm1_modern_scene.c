@@ -514,6 +514,7 @@ void dm1_modern_scene_init(Dm1ModernScene *s){
  s->materials[2].baseColor[0]=0.34f;s->materials[2].baseColor[1]=0.32f;s->materials[2].baseColor[2]=0.29f;
  s->materials[2].roughness=0.60f;s->ceilingMaterialId=0;
  generate_procedural_maps(s);
+ s->materials[7]=s->materials[0]; /* Source ceiling: independent identity. */
  generate_object_placeholder_maps(s);
  s->environmentColor[0]=0.11f;s->environmentColor[1]=0.14f;s->environmentColor[2]=0.20f;
  s->atmosphere.color[0]=0.11f;s->atmosphere.color[1]=0.14f;
@@ -849,6 +850,13 @@ int dm1_modern_scene_render(const Dm1ModernScene *s,const Dm1ModernCamera *camer
     !frame->hdrRgb||!frame->depth||!frame->normalXyz||!frame->velocityXy||
     !frame->materialId||camera->fieldOfViewRadians<=0.1f||
     camera->fieldOfViewRadians>=3.0f)return 0;
+ if(s->sourceSurfaceOwner&&
+    (frame->width!=448||frame->height!=272||
+     s->sourceSurfaceOwnerStride<224u))return 0;
+ if(s->sourceSurfaceOwner)for(int row=0;row<136;row++)
+  for(int col=0;col<224;col++)
+   if(s->sourceSurfaceOwner[(size_t)row*s->sourceSurfaceOwnerStride+col]>3u)
+    return 0;
  fx=cosf(camera->yawRadians);fz=sinf(camera->yawRadians);
  if(s->pointLightRadius>0.0f&&s->pointLightIntensity>0.0f){
   point_shadow_build(s,pointShadow);pointShadowValues=pointShadow;
@@ -907,6 +915,24 @@ int dm1_modern_scene_render(const Dm1ModernScene *s,const Dm1ModernCamera *camer
      /* Stone jamb and lintel stand slightly proud of the inset leaves. */
      distance=fmaxf(0.01f,distance-0.035f);
     }else material=2;
+   }
+   if(s->sourceSurfaceOwner&&material<=1u){
+    unsigned owner=s->sourceSurfaceOwner[(size_t)(py/2)*
+        s->sourceSurfaceOwnerStride+(size_t)(px/2)];
+    if(owner==1u){
+     material=0;
+     if(fabsf(n[1])>0.5f){
+      n[0]=fabsf(dx)>fabsf(dz)?-copysignf(1.0f,dx):0.0f;
+      n[2]=n[0]==0.0f?-copysignf(1.0f,dz):0.0f;
+      u=n[0]!=0.0f?z:x;v=y+0.5f;
+     }
+     n[1]=0.0f;
+    }
+    else if(owner==2u||owner==3u){
+     material=owner==2u?1u:7u;
+     n[0]=n[2]=0.0f;n[1]=owner==2u?1.0f:-1.0f;
+     y=owner==2u?-0.5f:0.5f;u=x;v=z;
+    }else if(owner>3u)return 0;
    }
    {
     float position[3]={x,y,z};
