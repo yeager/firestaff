@@ -597,10 +597,47 @@ int main(void)
             }
             if (matched != 13356) goto done;
         }
+        {
+            uint64_t start = SDL_GetTicksNS();
+            for (int i = 0; i < 16; ++i)
+                if (!dm1_modern_gl_render(&gl, &scene, &camera, &frame))
+                    goto done;
+            printf("warm D1 source panel render/readback: %.3f ms/frame\n",
+                   (SDL_GetTicksNS() - start) / 16e6);
+        }
     }
     if (!getenv("FIRESTAFF_DM1_DOOR_PANEL_BOX_PREVIEW") &&
         !check_pc34_panel_masks(&scene, &camera, &gl, &frame,
                                 &snapshot, &ornamented, rgba)) goto done;
+    /* A live source palette is frame-owned. A second render must refresh the
+     * native panel texture even when material/environment revision is stable. */
+    door.rawSquare = 0x94;
+    door.vertical = 1;
+    door.ornamentOrdinal = 0;
+    camera.x = camera.previousX = 6.5f;
+    camera.z = camera.previousZ = 9.5f;
+    camera.yawRadians = camera.previousYawRadians = 3.141592654f;
+    if (!dm1_modern_scene_set_source_door(&scene, 5, 9, &door) ||
+        !dm1_modern_door_bitmap_bind_panel_preview(&scene, 5, 9, 0,
+            &snapshot, rgba, 262144u * 4u) ||
+        !dm1_modern_door_bitmap_set_pc34_zone_preview_state(&scene, 5, 9, 3))
+        goto done;
+    for (size_t i = 0; i < 96u * 88u; ++i) {
+        rgba[i * 4u] = 255; rgba[i * 4u + 1u] = 0;
+        rgba[i * 4u + 2u] = 0; rgba[i * 4u + 3u] = 255;
+    }
+    if (!dm1_modern_gl_render(&gl, &scene, &camera, &frame)) goto done;
+    {
+        size_t center = (size_t)80 * W + 224u;
+        float red = frame.hdrRgb[center * 3u];
+        for (size_t i = 0; i < 96u * 88u; ++i) {
+            rgba[i * 4u] = 0; rgba[i * 4u + 1u] = 255;
+        }
+        if (frame.materialId[center] != 15u ||
+            !dm1_modern_gl_render(&gl, &scene, &camera, &frame) ||
+            frame.materialId[center] != 15u ||
+            !(red > frame.hdrRgb[center * 3u] + 0.1f)) goto done;
+    }
     result = 0;
 done:
     dm1_modern_gl_destroy(&gl);

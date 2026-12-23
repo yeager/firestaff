@@ -92,6 +92,28 @@ if(BUILD_TESTING)
     set_tests_properties(dm1_modern_bloom_gaussian PROPERTIES
         LABELS "dm1;modern;render")
 
+    add_executable(test_dm1_modern_object_materials
+        tests/test_dm1_modern_object_materials.c
+        src/engine/dm1_modern_scene.c)
+    target_include_directories(test_dm1_modern_object_materials PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    target_link_libraries(test_dm1_modern_object_materials PRIVATE m)
+    add_test(NAME dm1_modern_object_materials
+        COMMAND test_dm1_modern_object_materials)
+    set_tests_properties(dm1_modern_object_materials PROPERTIES
+        LABELS "dm1;modern;render")
+
+    add_executable(test_dm1_modern_specular_environment
+        tests/test_dm1_modern_specular_environment.c
+        src/engine/dm1_modern_scene.c)
+    target_include_directories(test_dm1_modern_specular_environment PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    target_link_libraries(test_dm1_modern_specular_environment PRIVATE m)
+    add_test(NAME dm1_modern_specular_environment
+        COMMAND test_dm1_modern_specular_environment)
+    set_tests_properties(dm1_modern_specular_environment PROPERTIES
+        LABELS "dm1;modern;render")
+
     add_executable(test_dm1_modern_temporal_fast
         tests/test_dm1_modern_temporal_fast.c
         src/engine/dm1_modern_scene.c)
@@ -209,7 +231,17 @@ if(TARGET SDL3::SDL3 AND OpenGL_FOUND)
         add_test(NAME dm1_modern_hdri_gl COMMAND test_dm1_modern_hdri_gl
             ${CMAKE_CURRENT_SOURCE_DIR}/assets-v2/dm1/modern-hdri-preview/synthetic_atrium.pfm)
         set_tests_properties(dm1_modern_hdri_gl PROPERTIES
-            LABELS "dm1;modern;gpu" SKIP_RETURN_CODE 77)
+            LABELS "dm1;modern;gpu" SKIP_RETURN_CODE 77
+            RESOURCE_LOCK "dm1_modern_gl")
+        foreach(specular_case RANGE 0 7)
+            add_test(NAME dm1_modern_specular_gl_${specular_case}
+                COMMAND test_dm1_modern_hdri_gl
+                    ${CMAKE_CURRENT_SOURCE_DIR}/assets-v2/dm1/modern-hdri-preview/synthetic_atrium.pfm
+                    ${specular_case})
+            set_tests_properties(dm1_modern_specular_gl_${specular_case} PROPERTIES
+                LABELS "dm1;modern;gpu;specular" SKIP_RETURN_CODE 77
+                RESOURCE_LOCK "dm1_modern_gl")
+        endforeach()
         add_executable(test_dm1_modern_gl_adapter
             tests/test_dm1_modern_gl_adapter.c
             src/engine/dm1_modern_scene.c)

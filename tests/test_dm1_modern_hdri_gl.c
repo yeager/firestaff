@@ -32,7 +32,7 @@ int main(int argc,char **argv){
  Dm1ModernHdriAdmission admission={0};
  uint64_t start,uploadNs,renderNs=0,cpuNs=0;double sum=0,response=0;int samples=0,i;
  float *baseline;
- if(argc!=2)return 2;
+ if(argc!=2&&argc!=3)return 2;
  if(!SDL_Init(SDL_INIT_VIDEO)){
   SDL_Quit();SDL_SetHint(SDL_HINT_VIDEO_DRIVER,"offscreen");
   if(!SDL_Init(SDL_INIT_VIDEO))return 77;
@@ -55,6 +55,93 @@ int main(int argc,char **argv){
     !dm1_modern_hdri_bind(&scene,&owner)||!allocate(&cpu,W,H)||!allocate(&gpu,W,H)||
     !dm1_modern_gl_create(&gl,W,H))return 4;
  baseline=(float *)malloc((size_t)N*3*sizeof(float));if(!baseline)return 9;
+ if(argc==3){
+  typedef const unsigned char *(*GlGetStringProc)(unsigned int);
+  GlGetStringProc getString=(GlGetStringProc)SDL_GL_GetProcAddress("glGetString");
+  static uint8_t flatNormal[64*64*4];
+  Dm1ModernTexture normalMap=scene.materials[1].normal;
+  Dm1ModernSpecularEnvironment specular={0};
+  Dm1ModernFrame legacy={0};
+  int caseIndex=atoi(argv[2]),metal=(caseIndex>>2)&1;
+  int roughStep=(caseIndex>>1)&1,normalStep=caseIndex&1;
+  int badInput=0,badGpu=0,badWall=0,badDepth=0,badNormal=0,badVelocity=0;
+  int pixel,channel,samples=0;
+  double legacyError=0.0,filteredError=0.0;
+  if(caseIndex<0||caseIndex>7||!allocate(&legacy,W,H))return 60;
+  for(pixel=0;pixel<64*64;pixel++){
+   flatNormal[pixel*4]=128;flatNormal[pixel*4+1]=128;
+   flatNormal[pixel*4+2]=255;flatNormal[pixel*4+3]=255;
+  }
+  scene.materials[1].metallic=(float)metal;
+  scene.materials[1].roughness=roughStep?0.9f:0.08f;
+  scene.materials[1].roughnessMap=(Dm1ModernTexture){0};
+  scene.materials[1].normal=normalStep?normalMap:
+      (Dm1ModernTexture){flatNormal,64,64,64*4};
+  for(pixel=0;pixel<scene.environment.width*scene.environment.height*3;pixel++)
+   badInput+=!isfinite(scene.environment.linearRgb[pixel]);
+  for(pixel=0;pixel<DM1_MODERN_MATERIAL_CAPACITY;pixel++){
+   badInput+=!isfinite(scene.materials[pixel].roughness);
+   badInput+=!isfinite(scene.materials[pixel].metallic);
+   for(channel=0;channel<3;channel++)
+    badInput+=!isfinite(scene.materials[pixel].baseColor[channel]);
+  }
+  for(channel=0;channel<3;channel++){
+   badInput+=!isfinite(scene.environmentColor[channel]);
+   badInput+=!isfinite(scene.lightDirection[channel]);
+   badInput+=!isfinite(scene.lightColor[channel]);
+   badInput+=!isfinite(scene.pointLightPosition[channel]);
+   badInput+=!isfinite(scene.pointLightColor[channel]);
+  }
+  badInput+=!isfinite(scene.lightIntensity);
+  badInput+=!isfinite(scene.pointLightRadius);
+  badInput+=!isfinite(scene.pointLightIntensity);
+  badInput+=!isfinite(camera.x)||!isfinite(camera.z)||
+      !isfinite(camera.yawRadians)||!isfinite(camera.fieldOfViewRadians);
+  fprintf(stderr,"specular fresh case=%d GL vendor=%s renderer=%s version=%s backend-linked=1 inputNonfinite=%d upload-order=scene-init,hdri-bind,backend-create,materials-upload,render\n",
+      caseIndex,getString?(const char *)getString(0x1F00):"unavailable",
+      getString?(const char *)getString(0x1F01):"unavailable",
+      getString?(const char *)getString(0x1F02):"unavailable",badInput);
+  if(badInput||!dm1_modern_gl_upload_materials(&gl,&scene)||
+     !dm1_modern_gl_render(&gl,&scene,&camera,&gpu))return 61;
+  for(pixel=0;pixel<N;pixel++){
+   if(gpu.materialId[pixel]==1&&gpu.depth[pixel]<6.0f&&
+      !isfinite(gpu.hdrRgb[pixel*3]))badGpu++;
+   if(gpu.materialId[pixel]==0&&
+      !isfinite(gpu.hdrRgb[pixel*3]))badWall++;
+   badDepth+=!isfinite(gpu.depth[pixel]);
+   for(channel=0;channel<3;channel++)
+    badNormal+=!isfinite(gpu.normalXyz[pixel*3+channel]);
+   for(channel=0;channel<2;channel++)
+    badVelocity+=!isfinite(gpu.velocityXy[pixel*2+channel]);
+  }
+  fprintf(stderr,"specular fresh case=%d nonfinite GPU HDR floor/wall=%d/%d depth=%d normal=%d velocity=%d\n",
+      caseIndex,badGpu,badWall,badDepth,badNormal,badVelocity);
+  if(badGpu||badWall||badDepth||badNormal||badVelocity)return 62;
+  scene.specularEnvironment=NULL;
+  if(!dm1_modern_scene_render(&scene,&camera,&legacy)||
+     !dm1_modern_specular_environment_build(&specular,
+          &scene.environment,scene.environmentColor))return 63;
+  scene.specularEnvironment=&specular;
+  if(!dm1_modern_scene_render(&scene,&camera,&cpu))return 64;
+  for(pixel=0;pixel<N;pixel++)if(gpu.materialId[pixel]==1&&
+      cpu.materialId[pixel]==1&&gpu.depth[pixel]<6.0f){
+   for(channel=0;channel<3;channel++){
+    size_t index=(size_t)pixel*3+channel;
+    legacyError+=fabs((double)legacy.hdrRgb[index]-gpu.hdrRgb[index]);
+    filteredError+=fabs((double)cpu.hdrRgb[index]-gpu.hdrRgb[index]);
+   }
+   samples+=3;
+  }
+  if(samples<N/10||!isfinite(legacyError)||!isfinite(filteredError))return 65;
+  printf("Specular fresh case %d %s rough %.2f normal %d HDR MAE legacy %.5f filtered %.5f\n",
+      caseIndex,metal?"metal":"dielectric",scene.materials[1].roughness,
+      normalStep,legacyError/samples,filteredError/samples);
+  dm1_modern_specular_environment_destroy(&specular);
+  deallocate(&legacy);free(baseline);deallocate(&cpu);deallocate(&gpu);
+  dm1_modern_gl_destroy(&gl);dm1_modern_hdri_destroy(&owner);
+  SDL_GL_DestroyContext(context);SDL_DestroyWindow(window);SDL_Quit();
+  return filteredError<legacyError?0:66;
+ }
  /* Render with the fallback environment first, then admit the exact PFM. */
  scene.environment=(Dm1ModernEnvironment){0};
  if(!dm1_modern_gl_upload_materials(&gl,&scene)||

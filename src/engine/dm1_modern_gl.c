@@ -13,6 +13,7 @@
 typedef void (APIENTRY GlGenTexturesProc)(GLsizei,GLuint *);
 typedef void (APIENTRY GlBindTextureProc)(GLenum,GLuint);
 typedef void (APIENTRY GlTexImage2DProc)(GLenum,GLint,GLint,GLsizei,GLsizei,GLint,GLenum,GLenum,const void *);
+typedef void (APIENTRY GlTexSubImage2DProc)(GLenum,GLint,GLint,GLint,GLsizei,GLsizei,GLenum,GLenum,const void *);
 typedef void (APIENTRY GlTexParameteriProc)(GLenum,GLenum,GLint);
 typedef void (APIENTRY GlDeleteTexturesProc)(GLsizei,const GLuint *);
 typedef void (APIENTRY GlReadPixelsProc)(GLint,GLint,GLsizei,GLsizei,GLenum,GLenum,void *);
@@ -62,6 +63,7 @@ typedef struct GlApi {
  GlGenTexturesProc *GenTextures;
  GlBindTextureProc *BindTexture;
  GlTexImage2DProc *TexImage2D;
+ GlTexSubImage2DProc *TexSubImage2D;
  GlTexParameteriProc *TexParameteri;
  GlDeleteTexturesProc *DeleteTextures;
  PFNGLACTIVETEXTUREPROC ActiveTexture;
@@ -98,6 +100,8 @@ typedef struct GlState {
  int temporalIndex,temporalValid,temporalResolved;
  GLuint albedoArray,normalArray,roughnessArray,environment,diffuseEnvironment,brdfLut,pointShadow,spriteArray,meshDetail,panelPreview;
  int panelPreviewReady;
+ uint64_t panelPreviewHash;
+ int panelPreviewWidth,panelPreviewHeight;
  int environmentLevels;
  int width,height;
  SDL_GLContext ownerContext;
@@ -131,7 +135,7 @@ static int load_api(GlApi *g){
  LOAD(CheckFramebufferStatus,"glCheckFramebufferStatus");
  LOAD(DeleteFramebuffers,"glDeleteFramebuffers");
  LOAD(GenTextures,"glGenTextures");LOAD(BindTexture,"glBindTexture");
- LOAD(TexImage2D,"glTexImage2D");LOAD(TexParameteri,"glTexParameteri");
+ LOAD(TexImage2D,"glTexImage2D");LOAD(TexSubImage2D,"glTexSubImage2D");LOAD(TexParameteri,"glTexParameteri");
  LOAD(DeleteTextures,"glDeleteTextures");LOAD(ReadBuffer,"glReadBuffer");
  LOAD(ActiveTexture,"glActiveTexture");LOAD(TexImage3D,"glTexImage3D");
  LOAD(TexSubImage3D,"glTexSubImage3D");
@@ -722,26 +726,6 @@ int dm1_modern_gl_upload_materials(Dm1ModernGl *backend,
                     GL_RGBA,GL_UNSIGNED_BYTE,surface);
   }
  }
- state->panelPreviewReady=0;
- for(int z=0;z<DM1_MODERN_GRID_SIZE;z++)for(int x=0;x<DM1_MODERN_GRID_SIZE;x++){
-  unsigned panelId=scene->sourceDoor[z][x].panelPreviewMaterialId;
-  const Dm1ModernTexture *panel;
-  if(!panelId||panelId>=DM1_MODERN_MATERIAL_CAPACITY)continue;
-  if(state->panelPreviewReady)return 0; /* One authenticated panel per fixture. */
-  panel=&scene->materials[panelId].albedo;
-  if(!panel->rgba8||panel->width<1||panel->height<1||
-     panel->width>512||panel->height>512||
-     panel->strideBytes!=panel->width*4)return 0;
-  g->ActiveTexture(GL_TEXTURE9);
-  g->BindTexture(GL_TEXTURE_2D,state->panelPreview);
-  g->TexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,panel->width,panel->height,0,
-                GL_RGBA,GL_UNSIGNED_BYTE,panel->rgba8);
-  g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_NEAREST);
-  g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_NEAREST);
-  g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);
-  g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
-  state->panelPreviewReady=1;
- }
  {
   const Dm1ModernEnvironment *environment=&scene->environment;
   int width=128,height=64,level,levels=7,x,c;
@@ -862,8 +846,8 @@ static int door_quad(VertexList *list,const Dm1ModernScene *scene,
  return quad(list,a,b,c,d);
 }
 
-/* Authenticated PC34 C696/F0635 partial-door fixture. The Modern host never
- * sets panelPreviewMaterialId, so this cannot change live presentation. */
+/* Authenticated PC34 C696/F0635 panel slices. The live host binds this only
+ * for the verified map0 D1 vertical partial pose under a separate opt-in. */
 static int door_preview_slices(VertexList *list,const Dm1ModernScene *scene,
     int x,int z,int axis,float sign,unsigned material){
  const Dm1ModernSourceDoor *source=&scene->sourceDoor[z][x];
@@ -879,9 +863,9 @@ static int door_preview_slices(VertexList *list,const Dm1ModernScene *scene,
  if(count<0)return 0;
  for(i=0;i<count;i++){
   const Dm1ModernDoorZoneBlit *b=&blits[i],*c=&closed[0];
-  /* Fixture-only 2x projection of authenticated C696 D1/D2/D3 closed
-   * parents at one/two/three cells, 448x272 and FOV 1.1. F0635 slices
-   * use the same parent coordinates. Live host does not bind this panel. */
+  /* 2x projection of authenticated C696 D1/D2/D3 closed parents at
+   * one/two/three cells, 448x272 and FOV 1.1. F0635 slices use the same
+   * parent coordinates. Only D1 has a live opt-in gate. */
   static const float panelLeft[3]={0.2375f,0.1500f,0.1387f};
   static const float panelWidth[3]={0.5250f,0.7006f,0.7225f};
   static const float panelTop[3]={0.2845f,0.4822f,0.6246f};
@@ -945,7 +929,7 @@ static int door_geometry(VertexList *list,const Dm1ModernScene *scene,
   if(!door_preview_slices(list,scene,x,z,axis,sign,panelMaterial))return 0;
   /* F0118/F0111 blits D3C panel pixels after its indexed door frame.
    * Re-submit only the authenticated fixture slice after the geometric
-   * ceiling, writing its depth and material. Live host never binds it. */
+   * ceiling, writing its depth and material. Live host never binds D3. */
   if(scene->sourceDoor[z][x].panelPreviewDepthIndex==2){
    list->panelOverlayStart=start;
    list->panelOverlayCount=list->count-start;
@@ -1240,6 +1224,43 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
  if(readback&&(readback->width!=state->width||readback->height!=state->height||
     !readback->hdrRgb||!readback->depth||!readback->materialId))return 0;
  if(!state->materialsReady&&!dm1_modern_gl_upload_materials(backend,scene))return 0;
+ /* A live door may change state or palette between two scene revisions.
+  * Upload the caller-owned native panel while this context is current. */
+ state->panelPreviewReady=0;
+ for(int z=0;z<DM1_MODERN_GRID_SIZE;z++)for(int x=0;x<DM1_MODERN_GRID_SIZE;x++){
+  unsigned id=scene->sourceDoor[z][x].panelPreviewMaterialId;
+  const Dm1ModernTexture *panel;
+  if(!id)continue;
+  if(id>=DM1_MODERN_MATERIAL_CAPACITY||state->panelPreviewReady)return 0;
+  panel=&scene->materials[id].albedo;
+  if(!panel->rgba8||panel->width<1||panel->height<1||
+     panel->width>512||panel->height>512||
+     panel->strideBytes!=panel->width*4)return 0;
+  uint64_t hash=UINT64_C(1469598103934665603);
+  size_t bytes=(size_t)panel->width*panel->height*4;
+  for(size_t i=0;i<bytes;i++)
+   hash=(hash^panel->rgba8[i])*UINT64_C(1099511628211);
+  if(state->panelPreviewWidth!=panel->width||
+     state->panelPreviewHeight!=panel->height||
+     state->panelPreviewHash!=hash){
+   g->ActiveTexture(GL_TEXTURE9);
+   g->BindTexture(GL_TEXTURE_2D,state->panelPreview);
+   if(state->panelPreviewWidth!=panel->width||
+      state->panelPreviewHeight!=panel->height){
+    g->TexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,panel->width,panel->height,0,
+                  GL_RGBA,GL_UNSIGNED_BYTE,panel->rgba8);
+    g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_NEAREST);
+    g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_NEAREST);
+    g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);
+    g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
+   }else g->TexSubImage2D(GL_TEXTURE_2D,0,0,0,panel->width,panel->height,
+                         GL_RGBA,GL_UNSIGNED_BYTE,panel->rgba8);
+   state->panelPreviewWidth=panel->width;
+   state->panelPreviewHeight=panel->height;
+   state->panelPreviewHash=hash;
+  }
+  state->panelPreviewReady=1;
+ }
  list.capacity=65536;
  list.data=(GlVertex *)malloc((size_t)list.capacity*sizeof(GlVertex));
  if(!list.data)return 0;

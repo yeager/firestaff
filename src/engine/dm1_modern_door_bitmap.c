@@ -35,6 +35,46 @@ void dm1_modern_door_bitmap_clear(Dm1ModernDoorBitmap *snapshot)
     memset(snapshot, 0, sizeof(*snapshot));
 }
 
+static uint64_t door_bitmap_digest(const Dm1ModernDoorBitmap *snapshot)
+{
+    uint64_t hash = UINT64_C(1469598103934665603);
+    int depth;
+    size_t i;
+    for (depth = 0; depth < 3; ++depth) {
+        const Dm1ModernIndexedBitmap *panel = &snapshot->panel[depth];
+        size_t count = (size_t)panel->width * panel->height;
+        for (i = 0; i < count; ++i)
+            hash = (hash ^ panel->pixels[i]) * UINT64_C(1099511628211);
+    }
+    for (i = 0; i < sizeof(snapshot->paletteRgb); ++i)
+        hash = (hash ^ ((const uint8_t *)snapshot->paletteRgb)[i]) *
+            UINT64_C(1099511628211);
+    return hash;
+}
+
+int dm1_modern_door_bitmap_is_pc34_map0_d1(
+    const Dm1ModernDoorBitmap *snapshot, const Dm1ModernSourceDoor *source)
+{
+    if (!snapshot || !source || !source->present || !source->thingPresent ||
+        source->artType != 0 || !source->vertical || source->button ||
+        source->ornamentOrdinal ||
+        source->frontGraphic[0] != 248 || source->frontGraphic[1] != 247 ||
+        source->frontGraphic[2] != 246 ||
+        source->rawSquare != 0x93 || snapshot->rawSquare != 0x93 ||
+        snapshot->ornament.pixels || snapshot->ornamentOrdinal ||
+        snapshot->panel[0].graphicIndex != 248 ||
+        snapshot->panel[1].graphicIndex != 247 ||
+        snapshot->panel[2].graphicIndex != 246 ||
+        snapshot->panel[0].width != 96 || snapshot->panel[0].height != 88 ||
+        snapshot->panel[1].width != 64 || snapshot->panel[1].height != 61 ||
+        snapshot->panel[2].width != 44 || snapshot->panel[2].height != 38 ||
+        !snapshot->panel[0].pixels || !snapshot->panel[1].pixels ||
+        !snapshot->panel[2].pixels) return 0;
+    /* Decoded G248/G247/G246 plus LIGHT0 palette from the pinned English
+     * PC34 GRAPHICS.DAT. This accepts the copied source pixels, not a path. */
+    return door_bitmap_digest(snapshot) == UINT64_C(0x6410821d1c927f54);
+}
+
 int dm1_modern_door_bitmap_capture_special_masks(
     Dm1ModernDoorBitmap *snapshot, M11_AssetLoader *loader)
 {
@@ -199,7 +239,7 @@ int dm1_modern_door_bitmap_bind_panel_preview_composed(Dm1ModernScene *scene,
         rgba[i * 4u + 3u] = index == 10 ? 0 : 255;
     }
     free(indexed);
-    /* Slot 15 is reserved for one study panel. No host path sets this flag. */
+    /* Slot 15 is reserved for one explicitly gated source panel. */
     material = &scene->materials[15];
     material->baseColor[0] = material->baseColor[1] = material->baseColor[2] = 1.0f;
     material->roughness = 0.85f;
