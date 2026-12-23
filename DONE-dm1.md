@@ -10790,3 +10790,12 @@ again on the next frame. The 512/513-wide temporal reference, jitter, scene,
 GPU smoke, and HDRI tests pass. Warm 448x272 CPU resolves measured 1.166 ms
 with material history versus 1.135 ms without it in the focused fixture.
 Classic and gameplay routes are unchanged.
+
+## Modern same-material depth blur (2026-12-23)
+
+CPU and GPU three-tap velocity blur now replace taps whose depth differs by
+more than 0.1 plus 5% of the current pixel depth. An exact CPU fixture covers
+equal material IDs at 2- and 4-cell depths. The GPU test finds 31 such scene
+edges; CPU/GPU LDR error there is 1.559/255 versus 4.226/255 with the old
+GPU shader. Warm 96x64 GPU blur presentation measured 0.058–0.086 ms/frame
+across focused runs. This preserves existing Classic and gameplay rendering.

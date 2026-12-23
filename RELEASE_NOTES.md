@@ -13,6 +13,10 @@
 - Keep physical Escape from exiting a live DM2 dungeon; an explicit host
   Back command still returns to the launcher.
 
+- Modern DM1 velocity blur now rejects taps across a depth break even when
+  both surfaces share one material, preventing near and far stone or object
+  pixels from bleeding together.
+
 - Modern DM1 CPU temporal AA now records material IDs in the live history
   buffer and rejects prior color when a reprojected surface changes material.
   Callers without material buffers retain their prior behavior.

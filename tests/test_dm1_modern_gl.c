@@ -534,7 +534,8 @@ int main(void){
    {
     Dm1ModernPostFx post={0};
     uint8_t cpuLdr[N*4],gpuLdr[N*4];
-    double ldrError=0.0;
+    double ldrError=0.0,depthEdgeError=0.0;
+    int depthEdges=0;
     post.motionBlurStrength=0.8f;post.bloomThreshold=100.0f;
     assert(dm1_modern_scene_render(&scene,&camera,&reference));
     assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
@@ -544,9 +545,21 @@ int main(void){
                                                1.0f,0.0f,100.0f,0.8f));
     for(size_t channel=0;channel<N*4;channel++)
      ldrError+=abs((int)cpuLdr[channel]-(int)gpuLdr[channel]);
+    for(int y=1;y<H-1;y++)for(int x=1;x<W-1;x++){
+     size_t pixel=(size_t)y*W+x,neighbor=pixel+1;
+     if(frame.materialId[pixel]!=frame.materialId[neighbor]||
+        fabsf(frame.depth[pixel]-frame.depth[neighbor])<0.5f)continue;
+     depthEdges++;
+     for(int channel=0;channel<3;channel++)
+      depthEdgeError+=abs((int)cpuLdr[pixel*4+channel]-
+                          (int)gpuLdr[pixel*4+channel]);
+    }
     assert(ldrError/(N*4)<8.0);
+    assert(depthEdges>20&&depthEdgeError/(depthEdges*3)<3.0);
     printf("Modern moving sprite blur CPU/GPU LDR MAE %.3f/255\n",
            ldrError/(N*4));
+    printf("Modern same-material depth edges %d blur LDR MAE %.3f/255\n",
+           depthEdges,depthEdgeError/(depthEdges*3));
     start=SDL_GetTicksNS();
     for(i=0;i<30;i++)assert(dm1_modern_gl_present_effects_rgba8(
         &backend,gpuLdr,W*4,1.0f,0.0f,100.0f,0.8f));
