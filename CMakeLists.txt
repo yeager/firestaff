@@ -80676,6 +80676,12 @@ if(BUILD_TESTING)
 endif()
 
 if(BUILD_TESTING AND TARGET firestaff_dm1_modern_gl)
+    if(TARGET test_m11_dm1_pc34_projectile_impact_real)
+        target_link_libraries(test_m11_dm1_pc34_projectile_impact_real PRIVATE
+            firestaff_dm1_modern_gl SDL3::SDL3)
+        target_compile_definitions(test_m11_dm1_pc34_projectile_impact_real
+            PRIVATE FIRESTAFF_ARROW_GL=1)
+    endif()
     if(TARGET test_m11_dm1_pc34_first_monster_combat_real)
         target_link_libraries(test_m11_dm1_pc34_first_monster_combat_real PRIVATE
             firestaff_dm1_modern_gl SDL3::SDL3)
