@@ -830,14 +830,15 @@ SHA-256 is
 
 ## Southern exit topology
 
-A final bounded CALM diagnostic resolved the earlier behavior ambiguity.
-At T31696, the champion-facing front square `(19,22)` held Eye43 as its
-source group owner. IAIDO had Influence3, giving CALM a fright range of
-10. A cloned source RNG draw was 0; Eye43's fear resistance is 1, so
-ReDMCSB MENU.C F0401's `1 > 0` test resists the action. The public click
-was accepted, but behavior remained 7 (APPROACH), party HP was
-`44/88/48`, and no flee was claimed. This identifies the roll, rather
-than target ownership, as the cause in this exact-profile attempt. The
+A final bounded CALM diagnostic checked the target owner and subsequent
+behavior. At T31696, the champion-facing front square `(19,22)` held
+Eye43 as its source group owner. IAIDO had Influence3, giving CALM a fright
+range of 10. Its cloned pre-click RNG draw was 0, but that projection did
+not account for RNG consumed by the public action UI and cannot identify
+the native F0401 roll. The public click was accepted, but behavior
+remained 7 (APPROACH), party HP was `44/88/48`, and no flee was claimed.
+The later native F0401 instrumentation below established resistance 10,
+correcting the earlier projection's resistance 1. The
 diagnostic-only REST skip and trace code were reverted. Profile SHA-256
 `96416752be2ec49db607053a763b912f354d174987e9cf28433c7f4b0a041599`,
 unchanged original archive SHA-256
@@ -930,3 +931,6 @@ archive SHA-256
 `6d9ce72e827e066d5dd4a9294f0258801bbb32e7cdbe09a20e6b47308fd46a33`,
 log SHA-256
 `eb9d1df1981fb9e6a97c1db1965fe23bc6d61a5ce865c4287b814e6ae20d78f2`.
+With IAIDO's Influence3, CALM's F0401 range is exactly 10; its possible
+draws are 0 through 9. Native resistance 10 therefore makes this Teowand
+CALM action incapable of frightening Eye43 in the observed state.
