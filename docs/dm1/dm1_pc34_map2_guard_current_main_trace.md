@@ -830,6 +830,23 @@ SHA-256 is
 
 ## Southern exit topology
 
+An original-media Teowand CALM diagnostic used public inventory input to
+equip IAIDO's genuinely owned Thing143D and the exact normal-resource
+20-key profile. At T31696, party `(18,22,E)` and HP `44/88/48`, the
+adjacent Eye43 occupied `(19,22)` with 81 HP. The real action menu exposed
+G0489 action37 CALM. Its public click succeeded and set IAIDO's action
+cooldown to nine, but did not advance `gameTick`. Eight bounded native idle
+ticks through T31704 left Eye43 at `(19,22)` with 81 HP and party HP
+`44/88/48`; no flee or passage was observed. This diagnostic skipped the
+existing REST prerequisite and stopped before the first AND button, so it
+does not establish a safe campaign route. Trial code was reverted. Profile
+SHA-256 `96416752be2ec49db607053a763b912f354d174987e9cf28433c7f4b0a041599`,
+unchanged original archive SHA-256
+`6d9ce72e827e066d5dd4a9294f0258801bbb32e7cdbe09a20e6b47308fd46a33`,
+local log SHA-256
+`4dfb0d73c5ef96bb5ad49e0df8f108cdcc0fe26b9cc0905f437912b37802d0e7`.
+
+
 
 The original PC34 normal-resource profile's map5 checkpoint at T31603 was
 used for a read-only F0702 projection from the southern button alcove
