@@ -410,6 +410,28 @@ static int verify_hoc_plate_changes_indexed_view(M11_GameViewState* state,
     return 1;
 }
 
+/* Fixture-only source-color pass after the Modern tone mapper. */
+static unsigned int overlay_public_mummy_source_color(
+    unsigned char* viewport, const unsigned char* sprite)
+{
+    enum { W = 448, SW = 64, SH = 82 };
+    unsigned int written = 0;
+    int sx, sy, dx, dy;
+    for (sy = 0; sy < SH; ++sy) for (sx = 0; sx < SW; ++sx) {
+        const unsigned char* source = sprite + ((size_t)sy * SW + sx) * 4u;
+        if (!source[3]) continue;
+        for (dy = 0; dy < 2; ++dy) for (dx = 0; dx < 2; ++dx) {
+            unsigned char* target = viewport +
+                ((size_t)((62 - 33 + sy) * 2 + dy) * W +
+                 (size_t)((80 + sx) * 2 + dx)) * 4u;
+            memcpy(target, source, 3u);
+            target[3] = 255u;
+            ++written;
+        }
+    }
+    return written;
+}
+
 static int verify_public_mummy_modern_art_probe(M11_GameViewState* state)
 {
     enum { W = 448, H = 272, SW = 64, SH = 82 };
@@ -426,6 +448,9 @@ static int verify_public_mummy_modern_art_probe(M11_GameViewState* state)
     unsigned int sourceSurviving = 0, modernOpaque = 0, maskMismatch = 0;
     unsigned long long rgbError = 0;
     unsigned char* modernRgba = NULL;
+    unsigned char* beforeOverlay = NULL;
+    unsigned int overlayMismatch = 0, outsideChanged = 0, overlayWritten = 0;
+    double overlayMs = 0.0;
     clock_t start;
     int x, y, ok = 0;
 
@@ -501,23 +526,50 @@ static int verify_public_mummy_modern_art_probe(M11_GameViewState* state)
                     (int)modernRgba[modernAt + (size_t)channel]);
         }
     }
+    beforeOverlay = malloc((size_t)W * H * 4u);
+    if (!beforeOverlay) goto done;
+    memcpy(beforeOverlay, modernRgba, (size_t)W * H * 4u);
+    start = clock();
+    for (x = 0; x < 1000; ++x)
+        overlayWritten = overlay_public_mummy_source_color(modernRgba, sprite);
+    overlayMs = 1000.0 * (double)(clock() - start) /
+        (CLOCKS_PER_SEC * 1000.0);
+    for (y = 0; y < H; ++y) for (x = 0; x < W; ++x) {
+        int sourceX = x / 2 - receipt.destinationX;
+        int sourceY = y / 2 + 33 - receipt.destinationY;
+        int covered = sourceX >= 0 && sourceX < SW &&
+            sourceY >= 0 && sourceY < SH &&
+            sprite[((size_t)sourceY * SW + (size_t)sourceX) * 4u + 3u] != 0;
+        size_t at = ((size_t)y * W + (size_t)x) * 4u;
+        if (covered) {
+            size_t sourceAt = ((size_t)sourceY * SW + sourceX) * 4u;
+            if (memcmp(modernRgba + at, sprite + sourceAt, 3u) ||
+                modernRgba[at + 3u] != 255u) ++overlayMismatch;
+        } else if (memcmp(modernRgba + at, beforeOverlay + at, 4u))
+            ++outsideChanged;
+    }
     start = clock();
     for (x = 0; x < 20; ++x)
         if (!dm1_modern_scene_render(scene, &camera, &modern)) goto done;
     printf("PUBLIC_MUMMY_MODERN_ART tick=%u source=%u/%u modern=%u expected=%u "
-           "mask_mismatch=%u sprite_rgb_mae=%.3f warm_cpu_ms=%.3f button_overlap=0\n",
+           "mask_mismatch=%u sprite_rgb_mae=%.3f "
+           "overlay_rgb_mismatch=%u outside_changed=%u overlay_written=%u "
+           "overlay_ms=%.4f warm_cpu_ms=%.3f button_overlap=0\n",
            state->world.gameTick, sourceSurviving, sourceOpaque,
            modernOpaque, sourceOpaque * 4u, maskMismatch,
            modernOpaque ? (double)rgbError / (modernOpaque * 3u) : 0.0,
+           overlayMismatch, outsideChanged, overlayWritten, overlayMs,
            1000.0 * (double)(clock() - start) / (CLOCKS_PER_SEC * 20.0));
     /* F0110 G315's final button region x163..170 is disjoint from the
      * source Mummy rectangle x80..143; layering still needs its own art. */
     ok = sourceOpaque == 1880u && sourceSurviving == sourceOpaque &&
          modernOpaque == sourceOpaque * 4u && maskMismatch == 0u &&
+         overlayWritten == modernOpaque && !overlayMismatch && !outsideChanged &&
          receipt.destinationX + SW <= 163;
 done:
     free(modern.hdrRgb); free(modern.depth); free(modern.normalXyz);
-    free(modern.velocityXy); free(modern.materialId); free(modernRgba);
+    free(modern.velocityXy); free(modern.materialId);
+    free(modernRgba); free(beforeOverlay);
     free(scene);
     return ok;
 }

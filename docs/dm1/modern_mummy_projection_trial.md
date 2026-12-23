@@ -48,3 +48,20 @@ Twenty warm CPU scene renders averaged 11.046 ms in this focused test. This
 excludes full host composition, the real map's walls and doors, GPU work, and
 frame pacing. No Modern HUD frame or synchronized DOSBox-X pose was compared.
 The live host remains on Classic fallback at T447.
+
+## Post-tone source-color experiment
+
+A fixture-only pass copies the source Mummy's RGB to the 2× Modern viewport
+after tone mapping, using the authenticated RGBA alpha as its mask. At T447,
+all 7,520 doubled source pixels then match their source RGB exactly; no pixel
+outside that alpha mask changes, and the material/depth mask remains exact.
+Without this pass, the lit and tone-mapped sprite has RGB MAE 28.559/255
+against the source. One thousand warm overlay repetitions averaged 0.0049 ms
+per pass; the 20-frame CPU scene average was 11.142 ms in that run. These are
+focused CPU measurements without full host composition.
+
+The pass is deliberately test-only. It preserves source art colors while the
+rest of the scene remains PBR, so the creature itself no longer responds to
+scene lighting after tone mapping. That is a useful parity option, not an AAA
+material solution. The live host remains Classic until the open-door button
+and other source details are represented and the combined frame is reviewed.
