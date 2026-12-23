@@ -2312,6 +2312,15 @@ static struct {
     uint8_t pixels[224u * 136u]; /* 1 wall, 2 floor, 3 ceiling */
 } s_m11_dm1_modern_static_ownership;
 
+static int m11_dm1_modern_general_static_capture(const M11_GameViewState *state)
+{
+    const char *flag = getenv("FIRESTAFF_DM1_MODERN_GENERAL_STATIC_OWNERSHIP");
+    return state && flag && strcmp(flag, "1") == 0 &&
+        strcmp(state->sourceId, "dm1") == 0 &&
+        !state->assetLoader.legacyDm1 && !state->assetLoader.atariStDm1 &&
+        !state->assetLoader.dm1Amiga36 && !state->assetLoader.dm1Fmtowns;
+}
+
 static void m11_dm1_modern_static_wall_pixel(const M11_GameViewState *state,
     int x, int viewportY)
 {
@@ -2325,7 +2334,7 @@ static void m11_dm1_modern_static_object_pixel(const M11_GameViewState *state,
     int x, int viewportY)
 {
     if (s_m11_dm1_modern_static_ownership.owner == state &&
-        state->world.party.mapIndex == 1 && x >= 0 && x < 224 &&
+        x >= 0 && x < 224 &&
         viewportY >= 0 && viewportY < 136)
         s_m11_dm1_modern_static_ownership.pixels[
             (size_t)viewportY * 224u + (size_t)x] = 0u;
@@ -67764,7 +67773,8 @@ static void m11_draw_viewport_background(const M11_GameViewState* state,
                viewport + y * DM1_VIEWPORT_WIDTH,
                DM1_VIEWPORT_WIDTH);
     }
-    if (getenv("FIRESTAFF_DM1_MODERN_SOURCE_OWNERSHIP") &&
+    if (m11_dm1_modern_general_static_capture(state) ||
+        (getenv("FIRESTAFF_DM1_MODERN_SOURCE_OWNERSHIP") &&
         strcmp(getenv("FIRESTAFF_DM1_MODERN_SOURCE_OWNERSHIP"), "1") == 0 &&
         strcmp(state->sourceId, "dm1") == 0 &&
         !state->assetLoader.legacyDm1 && !state->assetLoader.atariStDm1 &&
@@ -67792,7 +67802,7 @@ static void m11_draw_viewport_background(const M11_GameViewState* state,
           ((getenv("FIRESTAFF_DM1_FLOOR_ARROW_SOURCE_PAGE") &&
             strcmp(getenv("FIRESTAFF_DM1_FLOOR_ARROW_SOURCE_PAGE"), "1") == 0) ||
            (getenv("FIRESTAFF_DM1_FLOOR_WEAPONS_SOURCE_PAGE") &&
-            strcmp(getenv("FIRESTAFF_DM1_FLOOR_WEAPONS_SOURCE_PAGE"), "1") == 0))))) {
+            strcmp(getenv("FIRESTAFF_DM1_FLOOR_WEAPONS_SOURCE_PAGE"), "1") == 0)))))) {
         for (int y = 0; y < DM1_VIEWPORT_HEIGHT; ++y)
             memset(s_m11_dm1_modern_static_ownership.pixels +
                        (size_t)y * DM1_VIEWPORT_WIDTH,
@@ -106957,8 +106967,15 @@ int M11_GameView_CopyDm1ModernStaticOwnership(
 {
     if (!state || !pixels || capacity < 224u * 136u ||
         s_m11_dm1_modern_static_ownership.owner != state) return 0;
+    /* General capture currently owns F0098 and the PC34 wall blits only.
+     * Inscription and wall-sensor raster passes need their own transparent
+     * pixel masks before this owner page may be used for those frames. */
+    if (m11_dm1_modern_general_static_capture(state) &&
+        (s_m11_dm1_viewport_inscription_draw_frame_receipt.count ||
+         s_m11_dm1_wall_sensor_draw_frame_receipt.count)) return 0;
     memcpy(pixels, s_m11_dm1_modern_static_ownership.pixels, 224u * 136u);
-    if (state->world.party.mapIndex == 1) {
+    if (m11_dm1_modern_general_static_capture(state) ||
+        state->world.party.mapIndex == 1) {
         uint8_t rgba[64u * 64u * 4u];
         unsigned int count = M11_GameView_GetDm1FloorItemDrawCount();
         if (count > M11_DM1_FLOOR_ITEM_DRAW_MAX) return 0;
@@ -106968,7 +106985,7 @@ int M11_GameView_CopyDm1ModernStaticOwnership(
             if (!M11_GameView_CopyDm1FloorItemDrawProjectedRgba(
                     (M11_GameViewState *)state, ordinal, &receipt,
                     rgba, sizeof(rgba), &width, &height) ||
-                receipt.sourceMapIndex != 1 ||
+                receipt.sourceMapIndex != state->world.party.mapIndex ||
                 receipt.destinationW != (int)width ||
                 receipt.destinationH != (int)height ||
                 width > 64u || height > 64u) return 0;

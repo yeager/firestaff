@@ -442,6 +442,46 @@ int main(void)
         puts("SKIP authentic PC34 archive missing");
         return 77;
     }
+    if (getenv("FIRESTAFF_TEST_DM1_GENERAL_STATIC_OWNER")) {
+        M11_GameViewState state;
+        unsigned char frame[320u * 200u];
+        uint8_t owner[224u * 136u], previous[224u * 136u];
+        unsigned changed = 0;
+        M11_GameView_Init(&state);
+        if (!M11_GameView_StartDm1(&state, archive)) return 1;
+        for (int pose = 0; pose < 3; ++pose) {
+            unsigned counts[4] = {0};
+            M11_GameView_Draw(&state, frame, 320, 200);
+            if (pose == 2) {
+                M11_Dm1WallSensorDrawFrameReceipt sensor;
+                M11_GameView_GetDm1WallSensorDrawFrameReceipt(&sensor);
+                if (!sensor.count || M11_GameView_CopyDm1ModernStaticOwnership(
+                        &state, owner, sizeof(owner))) return 1;
+                break;
+            }
+            if (!M11_GameView_CopyDm1ModernStaticOwnership(
+                    &state, owner, sizeof(owner))) {
+                return 1;
+            }
+            for (size_t pixel = 0; pixel < sizeof(owner); ++pixel) {
+                if (owner[pixel] > 3u) return 1;
+                ++counts[owner[pixel]];
+            }
+            if (!counts[1] || !counts[2] || !counts[3]) return 1;
+            if (pose) changed += memcmp(owner, previous, sizeof(owner)) != 0;
+            memcpy(previous, owner, sizeof(owner));
+            if (pose < 2) {
+                if (M11_GameView_HandleInput(&state, M12_MENU_INPUT_TURN_RIGHT) ==
+                        M11_GAME_INPUT_IGNORED) return 1;
+                for (int tick = 0; tick < 5; ++tick)
+                    (void)M11_GameView_AdvanceIdleTick(&state);
+            }
+        }
+        M11_GameView_Shutdown(&state);
+        if (!changed) return 1;
+        puts("PASS original PC34 static ownership across two turns and sensor rejection");
+        return 0;
+    }
     /* Independent original worlds prevent a wrong-object false positive
      * from consuming OnceOnly and masking the correct-object regression. */
     int wrongResult = run(archive, 1);
