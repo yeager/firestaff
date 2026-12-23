@@ -32,7 +32,7 @@ typedef struct CSB_V22_GLViewportState {
     const uint8_t *material_graphics, *previous_material_graphics;
     size_t material_graphics_size, previous_material_graphics_size;
     CSB_V22_ActorPacket *actor_packets;
-    CSB_V22_ViewportCreatureAspect *creature_aspects;
+    CSB_V22_ViewportCreatureAspect **creature_aspects;
     uint8_t actor_palette_rgb6[16][3];
     const uint8_t *actor_graphics;
     size_t actor_graphics_size;
@@ -43,12 +43,16 @@ typedef struct CSB_V22_GLViewportState {
 void csb_v22_gl_viewport_close(CSB_V22_GLViewport *viewport)
 {
     CSB_V22_GLViewportState *state;
+    int slot;
     if (!viewport || !(state = (CSB_V22_GLViewportState *)viewport->state))
         return;
     csb_v22_gl_renderer_destroy(&state->renderer);
     csb_v22_live_material_free_f31(state->material);
     csb_v22_live_material_free_f31(state->previous_material);
     free(state->actor_packets);
+    if (state->creature_aspects)
+        for (slot = 0; slot < CSB_V22_VIEWPORT_CREATURE_ASPECTS; ++slot)
+            free(state->creature_aspects[slot]);
     free(state->creature_aspects);
     free(state);
     viewport->state = NULL;
@@ -97,6 +101,24 @@ static int reject_frame(CSB_V22_GLViewportState *state)
     return 0;
 }
 
+static CSB_V22_ViewportCreatureAspect *aspect_for_slot(
+    CSB_V22_GLViewportState *state, int slot)
+{
+    CSB_V22_ViewportCreatureAspect *cached;
+    if (!state || !state->creature_aspects || slot < 0 ||
+        slot >= CSB_V22_VIEWPORT_CREATURE_ASPECTS)
+        return NULL;
+    cached = state->creature_aspects[slot];
+    if (!cached) {
+        /* Most source aspects never appear in one session. Keep only
+         * silhouettes that a frame actually requests. */
+        cached = (CSB_V22_ViewportCreatureAspect *)calloc(
+            1, sizeof(*cached));
+        if (cached) state->creature_aspects[slot] = cached;
+    }
+    return cached;
+}
+
 int csb_v22_gl_viewport_open(
     CSB_V22_GLViewport *viewport, int width, int height,
     const CSB_V1_BootProfile *profile,
@@ -111,7 +133,7 @@ int csb_v22_gl_viewport_open(
     viewport->state = state;
     state->actor_packets = (CSB_V22_ActorPacket *)calloc(
         CSB_V22_GL_MAX_ACTORS, sizeof(*state->actor_packets));
-    state->creature_aspects = (CSB_V22_ViewportCreatureAspect *)calloc(
+    state->creature_aspects = (CSB_V22_ViewportCreatureAspect **)calloc(
         CSB_V22_VIEWPORT_CREATURE_ASPECTS, sizeof(*state->creature_aspects));
     if (!state->actor_packets || !state->creature_aspects ||
         !csb_v22_live_material_build_f31(profile, active_palette_rgb6,
@@ -168,7 +190,8 @@ static int prepare_scene_actors(
                sizeof(state->actor_palette_rgb6)) != 0) {
         int slot;
         for (slot = 0; slot < CSB_V22_VIEWPORT_CREATURE_ASPECTS; ++slot)
-            state->creature_aspects[slot].valid = 0;
+            if (state->creature_aspects[slot])
+                state->creature_aspects[slot]->valid = 0;
         memcpy(state->actor_palette_rgb6, active_palette_rgb6,
                sizeof(state->actor_palette_rgb6));
         state->actor_graphics = graphics;
@@ -215,7 +238,8 @@ static int prepare_scene_actors(
                 slot = native_graphic == 498 ? 96 :
                     native_graphic == 562 ? 97 : 98;
             }
-            cached = &state->creature_aspects[slot];
+            cached = aspect_for_slot(state, slot);
+            if (!cached) return -1;
             if (!cached->valid) {
                 int quad, vertex;
                 if (!csb_v22_fmtowns_floor_object_build(
@@ -434,7 +458,8 @@ static int prepare_scene_actors(
                         &rat_aspect, &mirror)) return -1;
                 slot = 232 + (int)rat_aspect * 2 + !!mirror;
             }
-            cached = &state->creature_aspects[slot];
+            cached = aspect_for_slot(state, slot);
+            if (!cached) return -1;
             rgba = cached->rgba;
             if (!cached->valid) {
                 if (!(group->creature_type == 10

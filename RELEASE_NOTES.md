@@ -1,5 +1,9 @@
 # Unreleased development notes
 
+- Allocate CSB V2.2 creature and floor-object silhouette cache entries
+  when first used, instead of reserving every source aspect at startup.
+  English/Japanese original-media GPU probes still pass.
+
 - Extend the isolated CSB FM Towns V2.2 3D viewport with source-backed
   floor objects and Giant Scorpion, Swamp Slime, Giggler, Wizard Eye, Pain Rat,
   Screamer, Ghost,

@@ -8859,3 +8859,17 @@ front/side/back/attack; restoring type 7 restores the frame byte for
 byte. The English GPU capture was visually inspected. This verifies
 isolated rendering, not live encounter behavior, exact wall occlusion
 or matched emulator parity.
+
+## V2.2 on-demand source-aspect cache
+
+The isolated V2.2 viewport now allocates a source creature or floor
+object silhouette cache entry on first use. Opening a session reserves
+only the slot pointer table; previously it reserved all 240 full RGBA
+and mesh entries. Palette and graphics changes invalidate entries
+already used, and closing the viewport releases each allocated entry.
+
+English and Japanese original-media complete GPU probes pass after the
+change, including every currently supported creature, floor object,
+palette rebuild, frame rejection and exact restore checks. This tests
+rendering and cache invalidation for the probe scenes; live session
+memory use and frame time under natural gameplay remain unmeasured.

@@ -3950,3 +3950,10 @@ The isolated 3D viewport draws original F31 Pain Rat front/side/
 back/attack images. Verify a live encounter after M11 integration and
 compare a matching original emulator frame; the constructed Rockpile
 pose places its wide silhouette near a left wall.
+
+## V2.2 live cache performance
+
+Measure resident memory and whole-frame time in a live M11 V2.2
+session after integration. The isolated GPU probes pass with on-demand
+source-aspect entries, but do not measure natural gameplay allocation
+patterns or host frame pacing.
