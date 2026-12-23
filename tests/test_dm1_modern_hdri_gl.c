@@ -251,6 +251,37 @@ int main(int argc,char **argv){
   if(error/(N*3)>2.0||changed<10)return 34;
   free(copy);free(scratch);free(cpuLdr);free(gpuLdr);free(plain);
  }
+ {
+  float bands[8*4*3]={0};
+  double floorRed=0,floorBlue=0,ceilingRed=0,ceilingBlue=0;
+  int floorCount=0,ceilingCount=0,pixel;
+  for(pixel=0;pixel<8*4;pixel++){
+   bands[pixel*3+(pixel/8<2?0:2)]=2.0f;
+  }
+  scene.environment=(Dm1ModernEnvironment){bands,8,4,8*3};
+  scene.environmentColor[0]=scene.environmentColor[1]=
+      scene.environmentColor[2]=0.0f;
+  scene.lightIntensity=0.0f;scene.pointLightIntensity=0.0f;
+  scene.materials[0].metallic=scene.materials[1].metallic=0.0f;
+  scene.materials[0].roughness=scene.materials[1].roughness=1.0f;
+  if(!dm1_modern_gl_upload_materials(&gl,&scene)||
+     !dm1_modern_gl_render(&gl,&scene,&camera,&gpu))return 19;
+  for(pixel=0;pixel<N;pixel++)if(gpu.depth[pixel]<6.0f){
+   float ny=gpu.normalXyz[pixel*3+1];
+   if(ny>0.9f){
+    floorRed+=gpu.hdrRgb[pixel*3];floorBlue+=gpu.hdrRgb[pixel*3+2];
+    floorCount++;
+   }else if(ny< -0.9f){
+    ceilingRed+=gpu.hdrRgb[pixel*3];ceilingBlue+=gpu.hdrRgb[pixel*3+2];
+    ceilingCount++;
+   }
+  }
+  if(floorCount<N/20||ceilingCount<N/20||
+     floorRed<=floorBlue*1.5||ceilingBlue<=ceilingRed*1.5)return 20;
+  printf("GPU cosine HDRI diffuse floor R/B %.3f/%.3f; ceiling R/B %.3f/%.3f\n",
+         floorRed/floorCount,floorBlue/floorCount,
+         ceilingRed/ceilingCount,ceilingBlue/ceilingCount);
+ }
  free(baseline);deallocate(&cpu);deallocate(&gpu);dm1_modern_gl_destroy(&gl);
  {
   Dm1ModernGl lost={0};
