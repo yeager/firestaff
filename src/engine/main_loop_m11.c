@@ -2673,6 +2673,20 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     scene.materials[6].baseColor[2] = 1.0f;
     scene.materials[6].roughness = 0.85f;
     scene.materials[7] = scene.materials[0];
+    /* The camera-facing F0115 Mummy has a negative dot product with the
+     * default directional light. A party light restores a visible source
+     * silhouette through the ordinary PBR and shadow paths. */
+    if (liveT447Trial && getenv("FIRESTAFF_DM1_T447_PARTY_LIGHT") &&
+        strcmp(getenv("FIRESTAFF_DM1_T447_PARTY_LIGHT"), "1") == 0) {
+        scene.pointLightPosition[0] = 6.5f;
+        scene.pointLightPosition[1] = 0.15f;
+        scene.pointLightPosition[2] = 0.5f;
+        scene.pointLightColor[0] = 1.0f;
+        scene.pointLightColor[1] = 0.83f;
+        scene.pointLightColor[2] = 0.65f;
+        scene.pointLightRadius = 3.0f;
+        scene.pointLightIntensity = 5.0f;
+    }
     /* ReDMCSB DUNVIEW.C F0098:2962-3002 supplies the source floor G78.
      * This bounded T447 material study keeps the PBR normal/roughness maps. */
     if (liveT447Trial &&

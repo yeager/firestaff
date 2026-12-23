@@ -1343,6 +1343,17 @@ static int verify_public_mummy_modern_art_probe(M11_GameViewState* state)
     scene = calloc(1, sizeof(*scene));
     if (!scene) goto done;
     dm1_modern_scene_init(scene);
+    if (getenv("FIRESTAFF_DM1_T447_PARTY_LIGHT") &&
+        strcmp(getenv("FIRESTAFF_DM1_T447_PARTY_LIGHT"), "1") == 0) {
+        scene->pointLightPosition[0] = 6.5f;
+        scene->pointLightPosition[1] = 0.15f;
+        scene->pointLightPosition[2] = 0.5f;
+        scene->pointLightColor[0] = 1.0f;
+        scene->pointLightColor[1] = 0.83f;
+        scene->pointLightColor[2] = 0.65f;
+        scene->pointLightRadius = 3.0f;
+        scene->pointLightIntensity = 5.0f;
+    }
     scene->materials[6].baseColor[0] = 1.0f;
     scene->materials[6].baseColor[1] = 1.0f;
     scene->materials[6].baseColor[2] = 1.0f;
@@ -2119,7 +2130,10 @@ static int capture_t447_live_modern(M11_GameViewState *state,
            (double)objectError / objectChannels,
            (double)mummyError / mummyChannels, hudChanged,
            staticChannels, objectChannels);
-    ok = hudChanged == 0u;
+    ok = hudChanged == 0u &&
+        (!getenv("FIRESTAFF_DM1_T447_PARTY_LIGHT") ||
+         strcmp(getenv("FIRESTAFF_DM1_T447_PARTY_LIGHT"), "1") != 0 ||
+         (mummyChannels && (double)mummyError / mummyChannels < 25.0));
 done:
     if (!ok) fprintf(stderr, "T447 live Modern capture stage=%d\n", stage);
     free(classic);
