@@ -13,6 +13,10 @@
 - Keep physical Escape from exiting a live DM2 dungeon; an explicit host
   Back command still returns to the launcher.
 
+- Modern DM1 CPU temporal AA now records material IDs in the live history
+  buffer and rejects prior color when a reprojected surface changes material.
+  Callers without material buffers retain their prior behavior.
+
 - Modern DM1 GPU temporal AA now records material identity in its history and
   rejects prior color when a wall, door, or object replaces a surface at the
   same depth. A material-swap regression reproduces the former ghosting.

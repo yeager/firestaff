@@ -2253,8 +2253,9 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     static float velocity[W * H * 2], scratch[W * H * 3];
     static float historyHdr[W * H * 3], historyDepth[W * H];
     static float historyNormals[W * H * 3];
+    static uint16_t historyMaterials[W * H];
     static Dm1ModernTemporalHistory history = {
-        W, H, historyHdr, historyDepth, historyNormals, 0
+        W, H, historyHdr, historyDepth, historyNormals, 0, historyMaterials
     };
     static uint16_t ids[W * H];
     static uint8_t viewport[W * H * 4];

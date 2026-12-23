@@ -1206,7 +1206,9 @@ int dm1_modern_temporal_resolve(Dm1ModernFrame *frame,
        frame->normalXyz[i*3+1]*history->normalXyz[previous*3+1]+
        frame->normalXyz[i*3+2]*history->normalXyz[previous*3+2];
    depthDifference=fabsf(frame->depth[i]-history->depth[previous]);
-   if(normalAgreement>0.85f&&depthDifference<0.1f+frame->depth[i]*0.05f)
+   if(normalAgreement>0.85f&&depthDifference<0.1f+frame->depth[i]*0.05f&&
+      (!frame->materialId||!history->materialId||
+       frame->materialId[i]==history->materialId[previous]))
     blend=weight;
   }
   if(frame->width<=FAST_WIDTH){
@@ -1247,6 +1249,8 @@ int dm1_modern_temporal_resolve(Dm1ModernFrame *frame,
  memcpy(history->hdrRgb,scratch,pixels*3*sizeof(float));
  memcpy(history->depth,frame->depth,pixels*sizeof(float));
  memcpy(history->normalXyz,frame->normalXyz,pixels*3*sizeof(float));
+ if(frame->materialId&&history->materialId)
+  memcpy(history->materialId,frame->materialId,pixels*sizeof(uint16_t));
  history->valid=1;
  return 1;
 }

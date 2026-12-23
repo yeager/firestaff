@@ -10779,5 +10779,14 @@ rejects prior color when a reprojected pixel changes material. A focused wall
 material swap at unchanged geometry passes with byte-identical current-color
 presentation on changed pixels; the old GPU object fails that regression.
 Stable-material HDRI TAA still passes. Five-run median warm 448x272 resolve
-and present measured 0.438 ms versus 0.400 ms before this change. The CPU
-temporal history remains independent and has no material-ID rejection yet.
+and present measured 0.438 ms versus 0.400 ms before this change. CPU
+temporal history uses a separate caller-owned material buffer.
+
+## Modern CPU temporal material history (2026-12-23)
+
+The Modern host now supplies caller-owned material history to CPU TAA. A
+same-depth material swap rejects the old color, then stable pixels can blend
+again on the next frame. The 512/513-wide temporal reference, jitter, scene,
+GPU smoke, and HDRI tests pass. Warm 448x272 CPU resolves measured 1.166 ms
+with material history versus 1.135 ms without it in the focused fixture.
+Classic and gameplay routes are unchanged.
