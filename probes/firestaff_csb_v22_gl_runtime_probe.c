@@ -527,8 +527,22 @@ int main(int argc, char **argv)
                                   changed_palette, view_projection,
                                   second, pixels, WIDTH * 4,
                                   &viewport_quads) ||
-        viewport_quads != 78 || memcmp(first, second, pixels) == 0 ||
-        !csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+        viewport_quads != 78 || memcmp(first, second, pixels) == 0)
+        goto cleanup;
+    {
+        CSB_V22_GLViewport dynamic_viewport = {0};
+        int dynamic_ok = csb_v22_gl_viewport_open(
+                &dynamic_viewport, WIDTH, HEIGHT, profile,
+                changed_palette) &&
+            csb_v22_gl_viewport_draw(
+                &dynamic_viewport, profile, runtime, changed_palette,
+                view_projection, saved, pixels, WIDTH * 4,
+                &viewport_quads) &&
+            viewport_quads == 78 && memcmp(saved, second, pixels) == 0;
+        csb_v22_gl_viewport_close(&dynamic_viewport);
+        if (!dynamic_ok) goto cleanup;
+    }
+    if (!csb_v22_gl_viewport_draw(&viewport, profile, runtime,
                                   initial_palette, view_projection,
                                   second, pixels, WIDTH * 4,
                                   &viewport_quads) ||

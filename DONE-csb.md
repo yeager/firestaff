@@ -8936,5 +8936,8 @@ In the 120-frame four-row bridge sample, first draws of rows 1-3 fell
 from roughly 16-18 ms to 1.3-1.6 ms on the local GPU; warm p95 remained
 around 1.1-1.5 ms. Opening the bridge took 69-72 ms with prewarming.
 The fifth-register eviction test still restores row 1 and row 0 byte
-for byte. These isolated timings do not establish live M11 frame pacing,
+for byte. A fresh viewport opened on a changed RGB6 register palette
+also matches the existing dynamic-palette frame byte for byte in both
+editions; prewarming is skipped for this case. These isolated timings
+do not establish live M11 frame pacing,
 mode-switch latency on other hardware or emulator parity.
