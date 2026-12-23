@@ -2250,6 +2250,10 @@ static struct {
     unsigned int width, height;
     unsigned char indexed[DM1_VIEWPORT_W * DM1_VIEWPORT_H];
 } s_m11_dm1_creature_post_blit;
+static M11_Dm1CreatureOverdrawStage s_m11_dm1_creature_overdraw_stages[64];
+static unsigned int s_m11_dm1_creature_overdraw_stage_count;
+static unsigned int s_m11_dm1_creature_overdraw_last_changed;
+static int s_m11_dm1_creature_overdraw_audit_enabled;
 static M11_Dm1ProjectileHostPresentationReceipt
     s_m11_dm1_projectile_host_presentation_receipt;
 static M11_Dm1DoorHostPresentationReceipt
@@ -75629,6 +75633,8 @@ static int m11_draw_creature_sprite_source_anchored(
         s_m11_dm1_creature_post_blit.width = slot->width;
         s_m11_dm1_creature_post_blit.height = slot->height;
         s_m11_dm1_creature_post_blit.owner = state;
+        s_m11_dm1_creature_overdraw_stage_count = 0;
+        s_m11_dm1_creature_overdraw_last_changed = 0;
         s_m11_dm1_creature_host_presentation_receipt.valid = 1;
         s_m11_dm1_creature_host_presentation_receipt.creatureLane = 1;
         s_m11_dm1_creature_host_presentation_receipt.creatureType = creatureType;
@@ -93518,6 +93524,34 @@ static int m11_dm1_f0128_dispatch_raster_phase(
         rejectedStep != -1 || dispatch.executeCount != plan->stepCount) {
         return 0;
     }
+    if (s_m11_dm1_creature_overdraw_audit_enabled &&
+        s_m11_dm1_creature_post_blit.owner == state &&
+        s_m11_dm1_creature_host_presentation_receipt.valid &&
+        s_m11_dm1_creature_overdraw_stage_count < 64u) {
+        const M11_Dm1CreatureHostPresentationReceipt* creature =
+            &s_m11_dm1_creature_host_presentation_receipt;
+        unsigned int changed = 0;
+        unsigned int y, x;
+        const unsigned int width = s_m11_dm1_creature_post_blit.width;
+        const unsigned int height = s_m11_dm1_creature_post_blit.height;
+        for (y = 0; y < height; ++y) for (x = 0; x < width; ++x) {
+            size_t local = (size_t)y * width + x;
+            size_t target = (size_t)(creature->destinationY + (int)y) *
+                (size_t)framebufferWidth + (size_t)(creature->destinationX + (int)x);
+            if (s_m11_dm1_creature_projected.indexed[local] != 255u &&
+                framebuffer[target] != s_m11_dm1_creature_post_blit.indexed[local])
+                ++changed;
+        }
+        if (changed != s_m11_dm1_creature_overdraw_last_changed) {
+            M11_Dm1CreatureOverdrawStage* stage =
+                &s_m11_dm1_creature_overdraw_stages[
+                    s_m11_dm1_creature_overdraw_stage_count++];
+            stage->phase = executionPhase;
+            stage->square = targetSquare;
+            stage->changedOpaquePixels = changed;
+            s_m11_dm1_creature_overdraw_last_changed = changed;
+        }
+    }
     if (executionPhase == M11_DM1_F0128_EXECUTE_D0C_THINGS) {
         s_m11_dm1_f0128_per_square_scheduler_receipt
             .d0ThingCallbackStepCount += dispatch.rasterStepCount;
@@ -103606,6 +103640,8 @@ static void m11_game_view_draw_source(M11_GameViewState* state,
            sizeof(s_m11_dm1_creature_host_presentation_receipt));
     s_m11_dm1_creature_projected.owner = NULL;
     s_m11_dm1_creature_post_blit.owner = NULL;
+    s_m11_dm1_creature_overdraw_audit_enabled =
+        getenv("FIRESTAFF_DM1_CREATURE_OVERDRAW_AUDIT") != NULL;
     memset(&s_m11_dm1_projectile_host_presentation_receipt, 0,
            sizeof(s_m11_dm1_projectile_host_presentation_receipt));
     memset(&s_m11_dm1_door_host_presentation_receipt, 0,
@@ -106966,6 +107002,19 @@ void M11_GameView_GetDm1CreatureHostPresentationReceipt(
     if (outReceipt) {
         *outReceipt = s_m11_dm1_creature_host_presentation_receipt;
     }
+}
+
+unsigned int M11_GameView_CopyDm1CreatureOverdrawStages(
+    M11_GameViewState* state, M11_Dm1CreatureOverdrawStage* stages,
+    unsigned int capacity)
+{
+    unsigned int count = s_m11_dm1_creature_overdraw_stage_count;
+    if (!state || !stages ||
+        s_m11_dm1_creature_post_blit.owner != state || capacity < count)
+        return 0;
+    memcpy(stages, s_m11_dm1_creature_overdraw_stages,
+           count * sizeof(*stages));
+    return count;
 }
 
 int M11_GameView_CopyDm1CreaturePostBlitIndexed(

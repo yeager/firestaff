@@ -1027,6 +1027,8 @@ static int probe_legal_mummy_retreat(M11_GameViewState* state,
              receipt.destinationH != 82)) {
             unsigned char sprite[224u * 136u * 4u];
             unsigned char postBlit[224u * 136u];
+            M11_Dm1CreatureOverdrawStage stages[64];
+            unsigned int stageCount, stage;
             uint8_t rgb[256][3];
             unsigned int width = 0, height = 0, opaque = 0, matching = 0;
             unsigned int postWidth = 0, postHeight = 0;
@@ -1066,6 +1068,12 @@ static int probe_legal_mummy_retreat(M11_GameViewState* state,
                     if (py > mismatchMaxY) mismatchMaxY = py;
                 }
             }
+            stageCount = M11_GameView_CopyDm1CreatureOverdrawStages(
+                state, stages, 64u);
+            for (stage = 0; stage < stageCount; ++stage)
+                printf("PUBLIC_MUMMY_RETREAT_OVERDRAW phase=%d square=%d changed=%u\n",
+                       stages[stage].phase, stages[stage].square,
+                       stages[stage].changedOpaquePixels);
             printf("PUBLIC_MUMMY_RETREAT_POST_BLIT source_match=%u final_match=%u\n",
                    postMatch, postFinalMatch);
             printf("PUBLIC_MUMMY_RETREAT_MISMATCH bank16=%u other=%u bbox=(%d,%d)..(%d,%d)\n",
@@ -1089,7 +1097,10 @@ static int probe_legal_mummy_retreat(M11_GameViewState* state,
                 postFinalMatch == 970u && matching == postFinalMatch &&
                 mismatchBank16 == 910u && mismatchOtherBank == 0u &&
                 mismatchMinX == 55 && mismatchMaxX == 103 &&
-                mismatchMinY == 63 && mismatchMaxY == 143;
+                mismatchMinY == 63 && mismatchMaxY == 143 &&
+                stageCount == 1u && stages[0].phase == 4 &&
+                stages[0].square == 15 &&
+                stages[0].changedOpaquePixels == 1261u;
         }
         if (state->partyDead || state->world.partyDead) break;
         audited_idle_tick(state, audit);
