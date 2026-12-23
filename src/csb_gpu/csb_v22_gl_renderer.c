@@ -390,6 +390,10 @@ int csb_v22_gl_renderer_create(
     float irradiance[CSB_V22_ENV_FLOATS];
     float prefiltered[CSB_V22_ENV_PREFILTER_FLOATS];
     float brdf_lut[CSB_V22_BRDF_LUT_FLOATS];
+    CSB_V22_GLHostBindings host_bindings;
+    GLint host_draw_fbo, host_read_fbo;
+    GLint host_unpack_alignment, host_unpack_row_length;
+    GLint host_unpack_skip_rows, host_unpack_skip_pixels, host_unpack_buffer;
     const uint8_t empty_actor[4] = {0,0,0,0};
     const uint8_t flat_detail[4] = {128,128,255,230};
     if (!renderer || renderer->state || !glGetString(GL_VERSION) ||
@@ -407,6 +411,19 @@ int csb_v22_gl_renderer_create(
     state = (CSB_V22_GLState *)calloc(1, sizeof(*state));
     if (!state) return 0;
     renderer->state = state;
+    capture_host_bindings(&host_bindings);
+    glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &host_draw_fbo);
+    glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &host_read_fbo);
+    glGetIntegerv(GL_UNPACK_ALIGNMENT, &host_unpack_alignment);
+    glGetIntegerv(GL_UNPACK_ROW_LENGTH, &host_unpack_row_length);
+    glGetIntegerv(GL_UNPACK_SKIP_ROWS, &host_unpack_skip_rows);
+    glGetIntegerv(GL_UNPACK_SKIP_PIXELS, &host_unpack_skip_pixels);
+    glGetIntegerv(GL_PIXEL_UNPACK_BUFFER_BINDING, &host_unpack_buffer);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+    glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
+    glPixelStorei(GL_UNPACK_SKIP_ROWS, 0);
+    glPixelStorei(GL_UNPACK_SKIP_PIXELS, 0);
+    glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
     memcpy(state->environment_cache[0], environment_rgb,
            sizeof(state->environment_cache[0]));
     memcpy(state->irradiance_cache[0], irradiance,
@@ -550,12 +567,26 @@ int csb_v22_gl_renderer_create(
                            GL_TEXTURE_2D, state->display_color, 0);
     if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE)
         goto failed;
-    glBindFramebuffer(GL_FRAMEBUFFER, 0);
     if (glGetError() != GL_NO_ERROR) goto failed;
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, (GLuint)host_draw_fbo);
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, (GLuint)host_read_fbo);
+    restore_host_bindings(&host_bindings);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, host_unpack_alignment);
+    glPixelStorei(GL_UNPACK_ROW_LENGTH, host_unpack_row_length);
+    glPixelStorei(GL_UNPACK_SKIP_ROWS, host_unpack_skip_rows);
+    glPixelStorei(GL_UNPACK_SKIP_PIXELS, host_unpack_skip_pixels);
+    glBindBuffer(GL_PIXEL_UNPACK_BUFFER, (GLuint)host_unpack_buffer);
     return 1;
 failed:
-    glBindFramebuffer(GL_FRAMEBUFFER, 0);
     csb_v22_gl_renderer_destroy(renderer);
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, (GLuint)host_draw_fbo);
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, (GLuint)host_read_fbo);
+    restore_host_bindings(&host_bindings);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, host_unpack_alignment);
+    glPixelStorei(GL_UNPACK_ROW_LENGTH, host_unpack_row_length);
+    glPixelStorei(GL_UNPACK_SKIP_ROWS, host_unpack_skip_rows);
+    glPixelStorei(GL_UNPACK_SKIP_PIXELS, host_unpack_skip_pixels);
+    glBindBuffer(GL_PIXEL_UNPACK_BUFFER, (GLuint)host_unpack_buffer);
     return 0;
 }
 

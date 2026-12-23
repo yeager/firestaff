@@ -4041,3 +4041,6 @@ The offscreen draw now isolates the depth range as well; confirm the
 range on the actual M11 display target.
 It also disables and restores host polygon offset while drawing; check
 the live GL state contract when connecting V2.2 to M11.
+The renderer constructor now isolates its texture uploads from host
+unpack state and restores bindings. Validate a real M11 3D session open,
+close and context reset, including a failed constructor.

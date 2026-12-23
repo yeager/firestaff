@@ -543,6 +543,64 @@ int main(int argc, char **argv)
         printf("CSB V2.2 host program/VAO/VBO/textures: frame=exact state=restored\n");
     }
     {
+        CSB_V22_GLRenderer opened = {0};
+        GLuint host_fbo[2], host_pbo, host_texture;
+        GLint prior_draw, prior_read, prior_unpack, prior_pbo;
+        GLint prior_active, prior_texture, observed;
+        glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &prior_draw);
+        glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &prior_read);
+        glGetIntegerv(GL_UNPACK_ALIGNMENT, &prior_unpack);
+        glGetIntegerv(GL_PIXEL_UNPACK_BUFFER_BINDING, &prior_pbo);
+        glGetIntegerv(GL_ACTIVE_TEXTURE, &prior_active);
+        glActiveTexture(GL_TEXTURE0);
+        glGetIntegerv(GL_TEXTURE_BINDING_2D, &prior_texture);
+        glGenFramebuffers(2, host_fbo);
+        glGenBuffers(1, &host_pbo);
+        glGenTextures(1, &host_texture);
+        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, host_fbo[0]);
+        glBindFramebuffer(GL_READ_FRAMEBUFFER, host_fbo[1]);
+        glBindBuffer(GL_PIXEL_UNPACK_BUFFER, host_pbo);
+        glBufferData(GL_PIXEL_UNPACK_BUFFER, 4, NULL, GL_STATIC_DRAW);
+        glPixelStorei(GL_UNPACK_ALIGNMENT, 8);
+        glBindTexture(GL_TEXTURE_2D, host_texture);
+        glActiveTexture(GL_TEXTURE7);
+        if (!csb_v22_gl_renderer_create(
+                &opened, WIDTH, HEIGHT, material->albedo_rgba,
+                sizeof(material->albedo_rgba), material->detail_rgba,
+                sizeof(material->detail_rgba), environment,
+                CSB_V22_ENV_FLOATS)) goto cleanup;
+        glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &observed);
+        if (observed != (GLint)host_fbo[0]) goto cleanup;
+        glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &observed);
+        if (observed != (GLint)host_fbo[1]) goto cleanup;
+        glGetIntegerv(GL_UNPACK_ALIGNMENT, &observed);
+        if (observed != 8) goto cleanup;
+        glGetIntegerv(GL_PIXEL_UNPACK_BUFFER_BINDING, &observed);
+        if (observed != (GLint)host_pbo) goto cleanup;
+        glGetIntegerv(GL_ACTIVE_TEXTURE, &observed);
+        if (observed != GL_TEXTURE7) goto cleanup;
+        glActiveTexture(GL_TEXTURE0);
+        glGetIntegerv(GL_TEXTURE_BINDING_2D, &observed);
+        if (observed != (GLint)host_texture) goto cleanup;
+        glActiveTexture(GL_TEXTURE7);
+        if (!csb_v22_gl_renderer_set_exposure(&opened, 1.0f) ||
+            !csb_v22_gl_renderer_draw(&opened, &packet, view_projection,
+                                      second, pixels, WIDTH * 4) ||
+            memcmp(first, second, pixels) != 0) goto cleanup;
+        csb_v22_gl_renderer_destroy(&opened);
+        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, (GLuint)prior_draw);
+        glBindFramebuffer(GL_READ_FRAMEBUFFER, (GLuint)prior_read);
+        glPixelStorei(GL_UNPACK_ALIGNMENT, prior_unpack);
+        glBindBuffer(GL_PIXEL_UNPACK_BUFFER, (GLuint)prior_pbo);
+        glActiveTexture(GL_TEXTURE0);
+        glBindTexture(GL_TEXTURE_2D, (GLuint)prior_texture);
+        glActiveTexture(prior_active);
+        glDeleteFramebuffers(2, host_fbo);
+        glDeleteBuffers(1, &host_pbo);
+        glDeleteTextures(1, &host_texture);
+        printf("CSB V2.2 host constructor state: frame=exact state=restored\n");
+    }
+    {
         enum { ODD_WIDTH = 641, ODD_HEIGHT = 401 };
         const size_t odd_size = (size_t)ODD_WIDTH * ODD_HEIGHT * 4u;
         CSB_V22_GLRenderer odd_renderer = {0};

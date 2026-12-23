@@ -9137,3 +9137,15 @@ actor-upload failure. It leaves the host offset factor and units
 untouched. English and Japanese original-media GPU probes obtain exact
 frames under a large enabled offset and confirm the flag and parameters
 are preserved. Live M11 compositing remains open.
+
+## V2.2 constructor GL state isolation
+
+The offscreen renderer constructor now clears host unpack row/skip state
+and unbinds a host unpack buffer while uploading its source-derived
+textures. It restores the caller's framebuffer, program, vertex-array,
+buffer, texture-unit and unpack state on success or creation failure.
+English and Japanese original-media GPU probes create a fresh renderer
+with host framebuffers, a bound unpack buffer, alignment eight and an
+active texture on unit seven; the host state is restored and the new
+renderer produces the exact baseline frame. A live M11 context switch
+and failure injection remain open.
