@@ -562,6 +562,29 @@ int csb_v22_fmtowns_explosion_aspect_build(
         output_rgba, output_size, out_width, out_height);
 }
 
+int csb_v22_fmtowns_explosion_pattern_build(
+    const uint8_t *graphics, size_t graphics_size,
+    const uint8_t palette_rgb6[256][3], int aspect, int attack,
+    uint8_t *output_rgba, size_t output_size,
+    int *out_width, int *out_height)
+{
+    /* ReDMCSB DEFS.H:2390 M636=489; DUNVIEW.C F0115:6025-6054
+     * remaps smoke to poison, then selects one of three images by
+     * Attack>>5 (0, 1..3, 4..7). F0133 masks color 10. */
+    static const uint8_t smoke_palette_change[16] = {
+        0, 1, 2, 3, 4, 5, 12, 1, 8, 9, 10, 11, 12, 13, 14, 15
+    };
+    unsigned image;
+    if (aspect < 0 || aspect > 3 || attack < 0 || attack > 255) return 0;
+    image = 489u + (unsigned)(aspect < 3 ? aspect : 2) * 3u;
+    if (attack >= 32) ++image;
+    if (attack >= 128) ++image;
+    return build_source_aspect_with_palette_change(
+        graphics, graphics_size, palette_rgb6, image, 10u,
+        aspect == 3 ? smoke_palette_change : NULL,
+        output_rgba, output_size, out_width, out_height);
+}
+
 int csb_v22_fmtowns_fireball_projectile_build(
     const uint8_t *graphics, size_t graphics_size,
     const uint8_t palette_rgb6[256][3],

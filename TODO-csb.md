@@ -4097,3 +4097,8 @@ natural runtime event and a matched emulator capture before claiming parity.
 - Compare the corrected F31 M613 projectile images and orientations with a
   matched original emulator frame; the EN/JP GPU original-media probes verify
   source assets and controlled rendering, not emulator visual parity.
+
+- Use the verified F31 M636 pattern material selector in a D0C compositor
+  that reproduces `BLITMASK.C` F0133's repeated unit fill, random phase and
+  source zone placement. Keep GPU admission gated until an original-media
+  rendering test and emulator comparison support it.
