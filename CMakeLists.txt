@@ -20337,6 +20337,7 @@ if(BUILD_TESTING)
     # skips cleanly when the user's hash-verified DM2 GDAT/G1 files are absent.
     add_executable(test_dm2_v1_gdat_scene_plan_viewport_real_data
         tests/test_dm2_v1_gdat_scene_plan_viewport_real_data.c
+        src/dm2/dm2_v2_scene_material_rgba.c
     )
     target_include_directories(test_dm2_v1_gdat_scene_plan_viewport_real_data PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/include

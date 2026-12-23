@@ -5799,6 +5799,12 @@ The live scene frame owner is now available and passes an authentic DOS
 map-20 pose test. It still carries unresolved special tiles and all record
 overlays. Do not select the GPU path for normal play until those are modeled
 and the M11 viewport-only composition is validated against source captures.
+The V2 material snapshot can now expand both authenticated floor and ceiling
+commands into owned RGBA pixels. The canonical DOS archive test checks every
+pixel for all six G1 graphics styles. The GPU preview does not consume these
+textures yet: bind each source plane to the correct 3D surface and validate
+its sampling, lighting and visible result against an original capture before
+claiming viewport parity.
 The live scene now uses the real runtime query for type-4 door state, and an
 original-media DOS New Game check confirms that one mounted door reaches the
 V2 receipt with its source cell and state. The same mounted test now also
