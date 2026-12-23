@@ -688,6 +688,119 @@ done:
     return ok;
 }
 
+static int verify_next_public_mummy_source_frame(
+    M11_GameViewState* state, RuntimeEventAudit* audit)
+{
+    unsigned char frame[320u * 200u];
+    unsigned char sprite[224u * 136u * 4u];
+    unsigned char firstSprite[64u * 82u * 4u];
+    uint8_t rgb[256][3];
+    M11_Dm1CreatureHostPresentationReceipt first = {0}, current = {0};
+    unsigned int width = 0, height = 0, opaque = 0, matching = 0, banked = 0;
+    unsigned int firstW = 0, firstH = 0;
+    int step, x, y, t448Exact = 0;
+    if (!state || !audit || state->world.gameTick != 447u) return 0;
+    memset(frame, 0, sizeof(frame));
+    M11_GameView_Draw(state, frame, 320, 200);
+    M11_GameView_GetDm1CreatureHostPresentationReceipt(&first);
+    {
+        M11_Dm1FloorItemHostPresentationReceipt item = {0};
+        unsigned char itemRgba[224u * 136u * 4u];
+        unsigned int itemW = 0, itemH = 0;
+        int copied;
+        M11_GameView_GetDm1FloorItemHostPresentationReceipt(&item);
+        copied = M11_GameView_CopyDm1FloorItemProjectedRgba(
+            state, itemRgba, sizeof(itemRgba), &itemW, &itemH);
+        printf("PUBLIC_MUMMY_ITEM tick=%u valid=%d thing=0x%04x "
+               "map=%d cell=(%d,%d,%d) graphic=%d rect=(%d,%d,%d,%d) "
+               "copied=%d size=(%u,%u)\n",
+               state->world.gameTick, item.valid, item.sourceThing,
+               item.sourceMapIndex, item.sourceMapX, item.sourceMapY,
+               item.sourceCell, item.graphicsId, item.destinationX,
+               item.destinationY, item.destinationW, item.destinationH,
+               copied, itemW, itemH);
+    }
+    printf("PUBLIC_MUMMY_FIRST_FRAME tick=%u valid=%d owner=0x%04x graphic=%d "
+           "rect=(%d,%d,%d,%d) mirror=%d palette=%08x\n",
+           state->world.gameTick, first.valid, first.groupThing,
+           first.graphicsId, first.destinationX, first.destinationY,
+           first.destinationW, first.destinationH, first.mirrored,
+           first.paletteChecksum);
+    if (!first.valid || first.groupThing != 0x10a9u ||
+        first.graphicsId != 613 || first.destinationX != 80 ||
+        first.destinationY != 62 || first.destinationW != 64 ||
+        first.destinationH != 82 ||
+        !M11_GameView_CopyDm1CreatureProjectedRgba(
+            state, firstSprite, sizeof(firstSprite), &firstW, &firstH) ||
+        firstW != 64u || firstH != 82u) return 0;
+    for (step = 1; step <= 64; ++step) {
+        audited_idle_tick(state, audit);
+        if (state->partyDead || state->world.partyDead) break;
+        memset(frame, 0, sizeof(frame));
+        M11_GameView_Draw(state, frame, 320, 200);
+        M11_GameView_GetDm1CreatureHostPresentationReceipt(&current);
+        if (step <= 8 || step % 8 == 0)
+            printf("PUBLIC_MUMMY_STEP tick=%u step=%d valid=%d owner=0x%04x "
+                   "graphic=%d rect=(%d,%d,%d,%d) mirror=%d palette=%08x\n",
+                   state->world.gameTick, step, current.valid,
+                   current.groupThing, current.graphicsId,
+                   current.destinationX, current.destinationY,
+                   current.destinationW, current.destinationH,
+                   current.mirrored, current.paletteChecksum);
+        if (!current.valid || current.groupThing != 0x10a9u) continue;
+        if (step != 1 && current.graphicsId == first.graphicsId &&
+            current.destinationX == first.destinationX &&
+            current.destinationY == first.destinationY &&
+            current.destinationW == first.destinationW &&
+            current.destinationH == first.destinationH &&
+            current.mirrored == first.mirrored &&
+            current.paletteChecksum == first.paletteChecksum) continue;
+        if (current.destinationX < 0 || current.destinationY < 0 ||
+            current.destinationW < 1 || current.destinationH < 1 ||
+            current.destinationX + current.destinationW > 320 ||
+            current.destinationY + current.destinationH > 200 ||
+            !M11_GameView_CopyDm1CreatureProjectedRgba(
+                state, sprite, sizeof(sprite), &width, &height) ||
+            width != (unsigned int)current.destinationW ||
+            height != (unsigned int)current.destinationH ||
+            !M11_Render_CopyIndexedPaletteRgb8(rgb)) return 0;
+        for (y = 0; y < (int)height; ++y) for (x = 0; x < (int)width; ++x) {
+            size_t source = ((size_t)y * width + (size_t)x) * 4u;
+            size_t target =
+                (size_t)(current.destinationY + y) * 320u +
+                (size_t)(current.destinationX + x);
+            if (!sprite[source + 3u]) continue;
+            ++opaque;
+            if (!memcmp(sprite + source, rgb[frame[target]], 3u)) ++matching;
+            if ((frame[target] & 0x10u) != 0u) ++banked;
+        }
+        printf("PUBLIC_MUMMY_T448_OR_CHANGED tick=%u step=%d owner=0x%04x "
+               "graphic=%d rect=(%d,%d,%u,%u) mirror=%d palette=%08x "
+               "opaque=%u matching=%u bank16=%u\n",
+               state->world.gameTick, step, current.groupThing,
+               current.graphicsId, current.destinationX,
+               current.destinationY, width, height, current.mirrored,
+               current.paletteChecksum, opaque, matching, banked);
+        if (!opaque || matching != opaque || banked != opaque) return 0;
+        if (step == 1) {
+            t448Exact = state->world.gameTick == 448u &&
+                current.graphicsId == first.graphicsId &&
+                current.destinationX == first.destinationX &&
+                current.destinationY == first.destinationY &&
+                current.destinationW == first.destinationW &&
+                current.destinationH == first.destinationH &&
+                current.mirrored == first.mirrored &&
+                current.paletteChecksum == first.paletteChecksum &&
+                width == firstW && height == firstH &&
+                memcmp(sprite, firstSprite, width * height * 4u) == 0;
+            continue;
+        }
+        return 1;
+    }
+    puts("PUBLIC_MUMMY_IDLE_METADATA no change within 64 idle ticks");
+    return t448Exact;
+}
+
 int main(void)
 {
     const char *archive = getenv("FIRESTAFF_DM1_PC34_ARCHIVE");
@@ -695,6 +808,9 @@ int main(void)
     const char *shieldText = getenv("FIRESTAFF_TEST_PARTY_SHIELD");
     const int artProbe = getenv("FIRESTAFF_DM1_T447_MODERN_ART_PROBE") &&
         strcmp(getenv("FIRESTAFF_DM1_T447_MODERN_ART_PROBE"), "1") == 0;
+    const int nextFrameAudit = getenv("FIRESTAFF_DM1_NEXT_MUMMY_FRAME_AUDIT") &&
+        strcmp(getenv("FIRESTAFF_DM1_NEXT_MUMMY_FRAME_AUDIT"), "1") == 0;
+    const int diagnosticProbe = artProbe || nextFrameAudit;
     M11_GameViewState state;
     static const M12_MenuInput route_to_c127[] = {
         M12_MENU_INPUT_UP, M12_MENU_INPUT_UP, M12_MENU_INPUT_UP,
@@ -907,7 +1023,7 @@ int main(void)
             }
             for (tick = 0; tick < 5; ++tick)
                 audited_idle_tick(&state, &eventAudit);
-            if (!artProbe && !verify_hoc_plate_changes_indexed_view(&state, 1, 7, 396)) {
+            if (!diagnosticProbe && !verify_hoc_plate_changes_indexed_view(&state, 1, 7, 396)) {
                 fputs("FAIL: authentic PC34 HoC plate did not change indexed pixels at D1C\n",
                       stderr);
                 M11_GameView_Shutdown(&state);
@@ -922,7 +1038,7 @@ int main(void)
             }
             for (tick = 0; tick < 5; ++tick)
                 audited_idle_tick(&state, &eventAudit);
-            if (!artProbe && !verify_hoc_plate_changes_indexed_view(&state, 2, 8, 394)) {
+            if (!diagnosticProbe && !verify_hoc_plate_changes_indexed_view(&state, 2, 8, 394)) {
                 fputs("FAIL: authentic PC34 HoC plate did not change indexed pixels at D2C\n",
                       stderr);
                 M11_GameView_Shutdown(&state);
@@ -937,7 +1053,7 @@ int main(void)
             }
             for (tick = 0; tick < 5; ++tick)
                 audited_idle_tick(&state, &eventAudit);
-            if (!artProbe && !verify_hoc_plate_changes_indexed_view(&state, 3, 9, 392)) {
+            if (!diagnosticProbe && !verify_hoc_plate_changes_indexed_view(&state, 3, 9, 392)) {
                 fputs("FAIL: authentic PC34 HoC plate did not change indexed pixels at D3C\n",
                       stderr);
                 M11_GameView_Shutdown(&state);
@@ -1064,7 +1180,7 @@ int main(void)
              state.world.party.champions[0].hp.current >= initialChampionHp &&
              !state.partyDead && !state.world.partyDead; ++tick)
             audited_idle_tick(&state, &eventAudit);
-        if (!artProbe &&
+        if (!diagnosticProbe &&
             state.world.party.champions[0].hp.current < initialChampionHp &&
             (!eventAudit.championHurtC20Queued ||
              !eventAudit.championHurtC20Played ||
@@ -1098,6 +1214,11 @@ int main(void)
         ? (unsigned int)(initialChampionHp -
                          state.world.party.champions[0].hp.current)
         : 0u;
+    if (nextFrameAudit) {
+        int ok = verify_next_public_mummy_source_frame(&state, &eventAudit);
+        M11_GameView_Shutdown(&state);
+        return ok ? 0 : 1;
+    }
     if (artProbe) {
         int ok = verify_public_mummy_modern_art_probe(&state);
         M11_GameView_Shutdown(&state);
