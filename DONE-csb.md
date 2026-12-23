@@ -9090,3 +9090,14 @@ type-10 Mummies. Neither startup dungeon contains Ruster (5),
 Materializer (19) or Lord Order (25). This confirms the isolated
 startup-media probes cannot demonstrate those three species in natural
 gameplay. It does not inventory saves or later loaded dungeons.
+
+## V2.2 bounded actor-shadow culling
+
+The grounded-actor contact-shadow shader now skips its smooth falloff
+calculation outside each actor's bounded floor footprint. English
+original-media Mummy and scene captures are byte-for-byte identical to
+the previous shader; the complete English and Japanese GPU probes pass.
+In two sequential English 120-frame crowded-actor samples, local p95
+fell from 1.954/1.939 ms to 1.818/1.825 ms. These isolated samples
+include readback and are sensitive to host load; live M11 frame pacing
+and shadow placement still need review.
