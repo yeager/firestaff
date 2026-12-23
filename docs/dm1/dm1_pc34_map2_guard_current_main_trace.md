@@ -476,3 +476,24 @@ onward action. Local original-media results:
 (log SHA-256 `67f692c264ff67976424a3aaaad239a3016de1da33c5bb51bcbd654eccdc1c13`),
 `.codex-scratch/map3-prisoner-vi-prep-south-safe/run-xnxoxb1h/result.json`
 (log SHA-256 `34263582fcce47ece67f721fd65406b73113611ca5499a921991adeab45dfbf7`).
+
+## Ranged line and resource audit
+
+The observed separated T30336 square `(3,3,N)` is diagonal to group37
+`(1,5)`. At T30343 the party is `(1,3)` and group37 remains `(1,5)`, but
+the original `(1,4)` wall byte10 interrupts that straight line. The later
+safe stop `(0,6)` is diagonal to group37 `(1,5)` in the paid-Vi branch; the
+unprepared branch puts group37 `(2,6)` in the same row, but `(1,6)` is
+adjacent to that worm and the party has only IAIDO HP37. The replay has not
+established a source-open, separated straight projectile lane to group37.
+ReDMCSB `MENU.C` F0327 and `PROJEXPL.C` F0219 own projectile creation and
+advance; Firestaff's PC34 mirrors are
+`src/memory/memory_magic_pc34_compat.c` and
+`src/memory/memory_projectile_pc34_compat.c`. F0327's initial attack is
+bounded by `(power+2)*(4+2*skill)` before native impact and defense. This
+initial value is not a guaranteed worm HP loss, and no public-input
+projectile hit on group37 was measured. Group37 retains 142+143 active HP,
+while the paid Vi leaves IAIDO mana eight and changes its position to
+`(1,5)` at the safe stop. A ranged combat plan still needs a measured
+straight lane, exact caster skill/mana cost, hit receipt, and safe enemy
+reaction; there is no justified projectile trial from the current stop.
