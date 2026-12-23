@@ -8288,3 +8288,9 @@ D0L chooses 0, D0R chooses 1, and its actual D4C pose from (5,10)
 chooses member 1. The original-media Thing test checks each selection;
 both complete F31 GPU probes still pass. This establishes source cell
 admission, not same-state emulator parity or all door occlusion.
+The offscreen English and Japanese F31 GPU probes also render the original
+map-1 pose (5,10) facing west after active-group binding. Both complete
+without an unsupported-Thing fallback and differ from the scene-only
+render by 21,108 RGB pixels. Both original-media captures were visually
+inspected. This is a V2.2 rendering check, not an emulator comparison;
+the scene delta includes all source actors visible in that pose.

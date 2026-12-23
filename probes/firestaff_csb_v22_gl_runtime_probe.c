@@ -1160,6 +1160,32 @@ int main(int argc, char **argv)
             !csb_v22_gl_viewport_set_temporal_aa(&viewport, 0))
             goto cleanup;
     }
+    {
+        size_t d4_delta_pixels = 0;
+        int d4_quads;
+        runtime->current_level = 1;
+        runtime->party_x = 5;
+        runtime->party_y = 10;
+        runtime->party_dir = 3;
+        runtime->party_state.PartyMapX = 5;
+        runtime->party_state.PartyMapY = 10;
+        runtime->party_state.PartyDirection = 3;
+        if (!build_packet(runtime, material, &packet, &d4_quads) ||
+            !csb_v22_gl_renderer_draw(
+                &renderer, &packet, view_projection, first, pixels,
+                WIDTH * 4) ||
+            !csb_v22_gl_viewport_draw(
+                &viewport, profile, runtime, initial_palette,
+                view_projection, second, pixels, WIDTH * 4,
+                &viewport_quads)) goto cleanup;
+        for (i = 0; i < pixels; i += 4u)
+            d4_delta_pixels += memcmp(first + i, second + i, 3u) != 0;
+        if (d4_delta_pixels < 100u ||
+            !write_capture(getenv("FIRESTAFF_CSB_V22_D4_CAPTURE"), second))
+            goto cleanup;
+        printf("CSB V2.2 original F31 D4C GPU viewport delta=%zu\n",
+               d4_delta_pixels);
+    }
     printf("CSB V2.2 reusable GL: door=%d entrance=%d active=%d actors=%d uploads=%llu changed=%zu transitions=%zu palette_changed=%zu atmosphere_changed=%zu bloom_changed=%zu contact_changed=%zu viewport_contact_changed=%zu reflection_changed=%zu diffuse_ibl_changed=%zu integrated_reflection_changed=%zu temporal_changed=%zu temporal_blend_changed=%zu camera_reprojection_changed=%zu motion_blur_changed=%zu viewport_temporal_changed=%zu viewport_motion_changed=%zu exposure_changed=%zu actor_changed=%zu group_changed=%zu active_changed=%zu turn_changed=%zu rock_changed=%zu rock_attack_changed=%zu viewport=door/entrance/palette/invalid/unresolved-gate/active-mummy/rockpile restored=yes\n",
            quads, entrance_quads, active_quads, active_actor_count,
            (unsigned long long)cached_uploads,

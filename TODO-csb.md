@@ -3666,6 +3666,9 @@ group. Extend source cell orders and occlusion to D2-D3 and doors.
 The D0/D4 ordinal interpretation was corrected against `M001` and both
 original map-1 editions; compare the changed member selection with a
 same-state emulator capture when available, and review D2-D3 door passes.
+The corrected D4C pose now has an inspected original-media GPU capture
+in both editions. Acquire an emulator frame at the same map, coordinates,
+direction, active-group state and palette to assess visual parity.
 Bounded CPU and GPU aspect caches avoid repeated mesh building and uploads
 in a static F31 probe.
 Measure moving-scene performance. The source-tick C37 turn now changes the
