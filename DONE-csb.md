@@ -8658,3 +8658,18 @@ dungeon pose gives front/side/back/attack deltas of
 frame exactly. The English GPU capture was visually inspected and
 shows the creature above the floor. This verifies isolated presentation,
 not calibrated 3D height, live behavior or matched emulator parity.
+## V2.2 original F31 Animated Armour in the isolated 3D viewport
+
+ReDMCSB `DUNVIEW.C` G0219:1645 maps type 18 front/side/back/attack
+art to native items 643-646 with palette index 4 transparent;
+`DUNGEON.C` G0243:712 gives GraphicInfo `0xA3BD`. Both original
+F31 editions decode the images as 60x89, 63x88, 55x89 and 60x89.
+Their bounded meshes use 636/658/572/544 quads.
+
+English and Japanese original-media material, source-aspect, mesh and
+complete GPU probes pass. A constructed type-18 group in an original
+dungeon pose gives front/side/back/attack deltas of
+37,539/1,118/538/906 RGB pixels; restoring the source Rockpile type
+restores the frame exactly. The English GPU capture was visually
+inspected. This verifies isolated presentation, not live encounter
+behavior, exact wall occlusion or matched emulator parity.

@@ -437,6 +437,7 @@ static int check_edition(const char *path)
             CSB_V22_F31_MagentaWormAspect worm_aspect;
             CSB_V22_F31_TrolinAspect trolin_aspect;
             CSB_V22_F31_GiantWaspAspect wasp_aspect;
+            CSB_V22_F31_AnimatedArmourAspect armour_aspect;
             int mirrored;
             if (rock.handle != 0x100au) continue;
             if (rock.type != 4 || rock.creature_type != 7 ||
@@ -646,6 +647,29 @@ static int check_edition(const char *path)
             if (!csb_v22_giant_wasp_aspect_for_group_pc34(
                     &rock, 1, 0, &wasp_aspect, &mirrored) ||
                 wasp_aspect != CSB_V22_F31_GIANT_WASP_ATTACK)
+                goto cleanup;
+            rock.creature_type = 18;
+            rock.active_aspects[0] = 0;
+            rock.active_directions = 3u;
+            if (!csb_v22_animated_armour_aspect_for_group_pc34(
+                    &rock, 1, 0, &armour_aspect, &mirrored) ||
+                armour_aspect != CSB_V22_F31_ANIMATED_ARMOUR_FRONT)
+                goto cleanup;
+            rock.active_directions = 0u;
+            if (!csb_v22_animated_armour_aspect_for_group_pc34(
+                    &rock, 1, 0, &armour_aspect, &mirrored) ||
+                armour_aspect != CSB_V22_F31_ANIMATED_ARMOUR_SIDE)
+                goto cleanup;
+            rock.active_directions = 1u;
+            if (!csb_v22_animated_armour_aspect_for_group_pc34(
+                    &rock, 1, 0, &armour_aspect, &mirrored) ||
+                armour_aspect != CSB_V22_F31_ANIMATED_ARMOUR_BACK)
+                goto cleanup;
+            rock.active_directions = 3u;
+            rock.active_aspects[0] = 0x80u;
+            if (!csb_v22_animated_armour_aspect_for_group_pc34(
+                    &rock, 1, 0, &armour_aspect, &mirrored) ||
+                armour_aspect != CSB_V22_F31_ANIMATED_ARMOUR_ATTACK)
                 goto cleanup;
             found = 1;
         }

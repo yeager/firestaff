@@ -3842,3 +3842,11 @@ cells against matched original emulator frames. Verify live movement
 and attack after M11 integration. The current GPU probe constructs
 type 17 in an original Rockpile pose; F31 startup maps contain only
 Rockpile and Mummy groups.
+## V2.2 live Animated Armour verification
+
+The isolated 3D viewport draws original F31 Animated Armour front/
+side/back/attack aspects. Verify live movement and attacks after M11
+integration, then compare matching original emulator frames for scale
+and wall occlusion. The current GPU probe constructs type 18 in an
+original Rockpile pose; F31 startup maps contain only Rockpile and
+Mummy groups.
