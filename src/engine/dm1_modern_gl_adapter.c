@@ -137,22 +137,18 @@ int dm1_modern_gl_adapter_present(Dm1ModernGlAdapter *adapter,
  if(strideBytes<state->width*4)return 0;
  contacts=scene->primitiveContactShadowStrength>0.0f&&scene->primitiveCount>0;
  taa=historyWeight>0.0f;
- if(contacts&&(taa||post->bloomStrength>0.0f||
-               post->motionBlurStrength>0.0f))return 0;
  previous=previous_context();
  if(!SDL_GL_MakeCurrent(state->window,state->context)){
   adapter->unavailable=1;
   restore_context(previous);
   return 0;
  }
+ if(contacts&&!dm1_modern_gl_apply_contacts_hdr(&state->backend,scene,camera))
+  goto finish;
  if(!taa)dm1_modern_gl_temporal_reset(&state->backend);
  else if(!dm1_modern_gl_temporal_resolve(&state->backend,historyWeight,cameraCut))
   goto finish;
- if(contacts)
-  ok=dm1_modern_gl_present_scene_rgba8(&state->backend,scene,camera,rgba8,
-                       strideBytes,exposure,post->contactAoStrength);
- else
-  ok=dm1_modern_gl_present_full_rgba8(&state->backend,rgba8,strideBytes,
+ ok=dm1_modern_gl_present_full_rgba8(&state->backend,rgba8,strideBytes,
                        exposure,post->bloomStrength,post->bloomThreshold,
                        post->motionBlurStrength,post->contactAoStrength);
 finish:
