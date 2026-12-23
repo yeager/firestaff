@@ -3912,3 +3912,11 @@ The isolated 3D viewport draws the original F31 Grey Lord front image.
 Verify a live encounter after M11 integration and compare the same
 state with a matching original emulator frame. The GPU probe constructs
 type 26 on an original Rockpile pose.
+
+## V2.2 live Giant Scorpion verification
+
+The isolated 3D viewport draws original F31 Giant Scorpion front/
+side/back/attack images. Verify a live encounter after M11 integration
+and compare matching original emulator frames. Source G0219 uses
+coordinate set 1, whose exact 3D vertical position still needs a
+matched reference; the GPU probe constructs type 0 on a Rockpile pose.

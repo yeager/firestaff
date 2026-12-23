@@ -444,6 +444,7 @@ static int check_edition(const char *path)
             CSB_V22_F31_LordChaosAspect chaos_aspect;
             CSB_V22_F31_RedDragonAspect dragon_aspect;
             CSB_V22_F31_GreyLordAspect grey_aspect;
+            CSB_V22_F31_GiantScorpionAspect scorpion_aspect;
             int mirrored;
             if (rock.handle != 0x100au) continue;
             if (rock.type != 4 || rock.creature_type != 7 ||
@@ -774,6 +775,29 @@ static int check_edition(const char *path)
             if (!csb_v22_grey_lord_aspect_for_group_pc34(
                     &rock, 0, &grey_aspect, &mirrored) ||
                 grey_aspect != CSB_V22_F31_GREY_LORD_FRONT || mirrored)
+                goto cleanup;
+            rock.creature_type = 0;
+            rock.active_aspects[0] = 0;
+            rock.active_directions = 3u;
+            if (!csb_v22_giant_scorpion_aspect_for_group_pc34(
+                    &rock, 1, 0, &scorpion_aspect, &mirrored) ||
+                scorpion_aspect != CSB_V22_F31_GIANT_SCORPION_FRONT)
+                goto cleanup;
+            rock.active_directions = 0u;
+            if (!csb_v22_giant_scorpion_aspect_for_group_pc34(
+                    &rock, 1, 0, &scorpion_aspect, &mirrored) ||
+                scorpion_aspect != CSB_V22_F31_GIANT_SCORPION_SIDE)
+                goto cleanup;
+            rock.active_directions = 1u;
+            if (!csb_v22_giant_scorpion_aspect_for_group_pc34(
+                    &rock, 1, 0, &scorpion_aspect, &mirrored) ||
+                scorpion_aspect != CSB_V22_F31_GIANT_SCORPION_BACK)
+                goto cleanup;
+            rock.active_aspects[0] = 0x80u;
+            rock.active_directions = 3u;
+            if (!csb_v22_giant_scorpion_aspect_for_group_pc34(
+                    &rock, 1, 0, &scorpion_aspect, &mirrored) ||
+                scorpion_aspect != CSB_V22_F31_GIANT_SCORPION_ATTACK)
                 goto cleanup;
             found = 1;
         }

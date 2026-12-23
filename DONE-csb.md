@@ -8774,3 +8774,20 @@ Rockpile pose changes 39,832 RGB pixels; restoring type 7 restores
 the frame byte for byte. The English GPU capture was visually
 inspected. This verifies isolated presentation, not a live Grey Lord
 encounter or matched emulator parity.
+
+## V2.2 original F31 Giant Scorpion in the isolated 3D viewport
+
+ReDMCSB `DUNVIEW.C` G0219:1627 maps creature type 0 to native
+front/side/back/attack items 584-587. Packed color `0x1D` uses
+palette index 13 as transparent; `DUNGEON.C` G0243 MEDIA720:673
+gives GraphicInfo `0x623D`. English and Japanese F31 media decode
+the images as 100x84, 105x84, 104x70 and 110x83 pixels; their
+bounded meshes use 372, 472, 764 and 826 quads.
+
+English and Japanese original-media material, source-aspect, mesh and
+complete GPU probes pass. A constructed type-0 group on an original
+Rockpile pose changes 52,989/53,186/51,399/53,582 RGB pixels for
+front/side/back/attack; restoring type 7 restores the frame byte for
+byte. The English GPU capture was visually inspected. This verifies
+isolated rendering, not live encounter behavior, exact coordinate-set
+height or matched emulator parity.

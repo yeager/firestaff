@@ -1,7 +1,7 @@
 # Unreleased development notes
 
 - Extend the isolated CSB FM Towns V2.2 3D viewport with source-backed
-  floor objects and Screamer, Ghost, Skeleton, Stone Golem, Black Flame,
+  floor objects and Giant Scorpion, Screamer, Ghost, Skeleton, Stone Golem, Black Flame,
   Couatl, Vexirk, Magenta Worm, Trolin, Giant Wasp, Animated Armour,
   Water Elemental, Oitu, Demon, Lord Chaos, Red Dragon and Grey Lord art.
   English/Japanese
