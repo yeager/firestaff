@@ -1,5 +1,21 @@
 # Two-pose PC34 wall projection check
 
+## Third authenticated pose: bootstrap facing south
+
+The original PC34 bootstrap at map 0 `(1,3,S)` supplies a third
+public-input depth view without a fabricated pose. Its final F0104/F0098
+ownership has 16,311 wall, 9,970 floor, and 4,183 ceiling native pixels;
+the three classes partition the 224×136 viewport. With the same Modern
+physical scene, wall IoU is 0.7126 at FOV 1.10 (62,802 true positive,
+22,892 false positive, 2,442 false negative doubled pixels) and 0.7198
+at FOV 1.35 (63,019 / 22,309 / 2,225). The same wider FOV leaves the
+near-wall west entrance unchanged at 0.8162 and improves T447 only from
+0.6556 to 0.6654. Thus three authenticated poses still do not support
+a single camera correction. The near wall remains a full-height physical
+occluder where source F0104 preserves floor and ceiling bitmap margins;
+changing FOV cannot expose them. No live camera or mesh change follows
+from this diagnostic.
+
 Two public original-PC34 poses were compared with the same final-compositor
 graphic differential and the optional Modern 448×272 CPU/hidden-GL scene.
 The entrance pose is the original bootstrap map 0 `(1,3,S)`, turned once
