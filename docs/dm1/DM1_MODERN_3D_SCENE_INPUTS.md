@@ -51,3 +51,33 @@ palette, scaling, lighting, fog and overlays. `dm1_v22_shapes.c` explicitly
 defers texture loading, material instantiation and GPU rendering. A genuine
 geometric scene therefore needs a renderer and live-world instance bridge in
 addition to the current V2.2 shape catalog.
+
+## Original wall-face texture audit
+
+The original PC34 `GRAPHICS.DAT` wall faces 93–107 are projected views, not
+one repeatable surface tile. At the authenticated map0 `(6,9,W)` D1 door
+pose, the source renderer draws graphic 96 on the left and 95 on the right
+as 60×111 bitmaps at fixed viewport rectangles `(0,42)` and `(164,42)`.
+It draws D2 side graphic 100 as 78×74 (clipped to 75×71), and D3 side
+graphics 105/106 as 83×49. A read-only original-media asset probe found
+536 transparent-index-10 pixels in graphic 95, 535 in 96, 249 in 100,
+and 113 in each of 105/106. Their borders include transparent samples;
+these images cannot tile across a 3D wall quad without repeating their
+silhouette and baked viewpoint. Center wall graphics 97/102/107 are fully
+opaque but have three different projected sizes: 160×111, 106×74, 70×49.
+`m11_v22_shape_for_view_square()` maps these record IDs correctly, yet a
+record ID alone does not provide inverse projection or world-space UVs.
+
+These indexed images contain no normal or roughness channels. A palette
+conversion yields display RGB, not measured linear material reflectance.
+The nine authored synthetic preview maps under
+`assets-v2/dm1/modern-pbr-preview` provide opt-in albedo/normal/roughness
+with separate manifest admission; they are neither source-derived nor
+reviewed final art. The original faces can be used as source-screen
+composition references or projected overlays after a verified view-square
+mapping. They should not be assigned directly as repeating PBR wall maps.
+No renderer change followed this audit. The next source-backed gap is the
+Modern host's broad scene scan: it can reject far Sensor/TextString cells
+outside F0118's D1–D3 source view before the authenticated D1 panel is
+considered. A bounded source visibility contract and full surround
+comparison are needed before changing that gate.
