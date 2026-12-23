@@ -35,3 +35,20 @@ start to present return on this offscreen host. The 59 route outcomes span
 classic fallbacks and other camera poses (0.580 ms median), so this is one
 item-pose sample, not a steady-state preview benchmark or a measured delta
 against the neutral placeholder.
+
+A separate temporary read-only host timer sampled the last 50 Modern
+presentations after the same route settled at `(1,16,W)` (55-second run,
+offscreen SDL, CPU renderer, fixed exposure, no TAA/GPU/PBR preview). The
+neutral placeholder measured 16.200 ms median and 19.117 ms worst; the source
+sprite measured 15.616 ms median and 19.207 ms worst. This paired run does
+not establish a reliable speedup, but shows no material frame-time regression.
+The two final frames differ in 8,010 viewport pixels, all inside the old
+placeholder and new sprite region `(112,237)..(203,337)`; both HUD regions
+remain bit-identical. The timer was removed from production source after the
+measurement.
+
+At the adjacent source-visible pose `(2,17,W)`, the sprite flag does not
+admit the one-pose transform. Its original-media 640×400 presentation is
+pixel-identical to the same V2.2 host mode with the Modern flags unset
+(zero changed viewport or HUD pixels). The neighboring wall ornament and
+floor item therefore retain source ordering and occlusion at this pose.
