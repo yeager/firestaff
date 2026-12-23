@@ -2256,6 +2256,11 @@ static unsigned int s_m11_dm1_creature_overdraw_last_changed;
 static int s_m11_dm1_creature_overdraw_audit_enabled;
 static M11_Dm1ProjectileHostPresentationReceipt
     s_m11_dm1_projectile_host_presentation_receipt;
+static struct {
+    const M11_GameViewState* owner;
+    unsigned int width, height;
+    unsigned char indexed[DM1_VIEWPORT_W * DM1_VIEWPORT_H];
+} s_m11_dm1_projectile_projected;
 static M11_Dm1DoorHostPresentationReceipt
     s_m11_dm1_door_host_presentation_receipt;
 static M11_Dm1WallOrnamentHostPresentationReceipt
@@ -61653,6 +61658,7 @@ typedef struct M11_ViewportCell {
     int doorOrnamentOrdinal;
     /* First projectile graphic index (416-438) from GRAPHICS.DAT, or -1 */
     int firstProjectileGfxIndex;
+    int firstProjectileSlot;
     /* Set only after the live F0142/F0115 record has resolved its exact
      * PC34 material.  A live object Slot with unavailable thing data must
      * not inherit an older spell graphic or a procedural marker. */
@@ -61679,6 +61685,7 @@ typedef struct M11_ViewportCell {
     /* F0115 C2900 draws every admitted live C14 in effect-list order. */
     int renderableProjectileCount;
     int projectileGfxIndices[M11_MAX_CELL_PROJECTILES];
+    int projectileSlots[M11_MAX_CELL_PROJECTILES];
     int projectileSubtypes[M11_MAX_CELL_PROJECTILES];
     int projectileUsesObjectMaterial[M11_MAX_CELL_PROJECTILES];
     int projectileObjectAspectIndices[M11_MAX_CELL_PROJECTILES];
@@ -61772,6 +61779,7 @@ static int m11_viewport_cell_projectile_sample(
     *outSample = *cell;
     outSample->summary.projectiles = 1;
     outSample->firstProjectileGfxIndex = cell->projectileGfxIndices[index];
+    outSample->firstProjectileSlot = cell->projectileSlots[index];
     outSample->firstProjectileMaterialReady = 1;
     outSample->firstProjectileSubtype = cell->projectileSubtypes[index];
     outSample->firstProjectileUsesObjectMaterial =
@@ -62060,6 +62068,7 @@ static int m11_build_dm1_viewport_materialization_decision(
      * owns this projection; M11 only transfers it to the legacy blitters. */
     cell->renderableProjectileCount = 0;
     cell->firstProjectileGfxIndex = -1;
+    cell->firstProjectileSlot = -1;
     cell->firstProjectileMaterialReady = 0;
     cell->firstProjectileUsesObjectMaterial = 0;
     cell->firstProjectileObjectAspectIndex = -1;
@@ -62118,6 +62127,8 @@ static int m11_build_dm1_viewport_materialization_decision(
             }
             renderIndex = cell->renderableProjectileCount++;
             cell->projectileGfxIndices[renderIndex] = material.graphic_index;
+            cell->projectileSlots[renderIndex] =
+                outDecision->liveRenderableProjectileSlots[projectileIndex];
             cell->projectileSubtypes[renderIndex] =
                 outDecision->liveRenderableProjectileSubtypes[projectileIndex];
             cell->projectileUsesObjectMaterial[renderIndex] =
@@ -62151,6 +62162,7 @@ static int m11_build_dm1_viewport_materialization_decision(
             M11_ViewportCell firstProjectile;
             if (m11_viewport_cell_projectile_sample(cell, 0, &firstProjectile)) {
                 cell->firstProjectileGfxIndex = firstProjectile.firstProjectileGfxIndex;
+                cell->firstProjectileSlot = firstProjectile.firstProjectileSlot;
                 cell->firstProjectileMaterialReady = 1;
                 cell->firstProjectileSubtype = firstProjectile.firstProjectileSubtype;
                 cell->firstProjectileUsesObjectMaterial =
@@ -62316,6 +62328,32 @@ static int m11_draw_projectile_sprite(const M11_GameViewState* state,
                                         255);
 }
 
+static void m11_capture_projectile_projected_pc34(
+    const M11_GameViewState* state, const M11_AssetSlot* slot,
+    int width, int height, int flipFlags, int transparentColor)
+{
+    int x, y;
+    s_m11_dm1_projectile_projected.owner = NULL;
+    if (!state || !slot || !slot->pixels || !slot->width || !slot->height ||
+        width < 1 || height < 1 || width > M11_VIEWPORT_W ||
+        height > M11_VIEWPORT_H ||
+        !m11_is_dm1_source_kind(state->sourceKind)) return;
+    for (y = 0; y < height; ++y) for (x = 0; x < width; ++x) {
+        int sx = x * (int)slot->width / width;
+        int sy = y * (int)slot->height / height;
+        unsigned char pixel;
+        if (flipFlags & 1) sx = (int)slot->width - 1 - sx;
+        if (flipFlags & 2) sy = (int)slot->height - 1 - sy;
+        pixel = slot->pixels[sy * (int)slot->width + sx];
+        s_m11_dm1_projectile_projected.indexed[(size_t)y * width + x] =
+            transparentColor >= 0 && pixel == (unsigned char)transparentColor ?
+                255u : pixel;
+    }
+    s_m11_dm1_projectile_projected.width = (unsigned int)width;
+    s_m11_dm1_projectile_projected.height = (unsigned int)height;
+    s_m11_dm1_projectile_projected.owner = state;
+}
+
 static int m11_draw_projectile_sprite_ex(const M11_GameViewState* state,
                                          unsigned char* framebuffer,
                                          int framebufferWidth,
@@ -62405,6 +62443,8 @@ static int m11_draw_projectile_sprite_ex(const M11_GameViewState* state,
                                    plan.draw_w, plan.draw_h,
                                    effectiveTransparentColor);
     }
+    m11_capture_projectile_projected_pc34(state, slot, plan.draw_w,
+        plan.draw_h, plan.flip_flags, effectiveTransparentColor);
     /* ReDMCSB DUNVIEW.C F0115:5645-5683 materializes M613 projectile
      * bitmaps in the C2900 lane after its source-zone/flip plan resolves. */
     if (m11_is_dm1_source_kind(state->sourceKind)) {
@@ -62483,6 +62523,8 @@ static int m11_draw_thrown_object_projectile_sprite(
                                    plan.draw_w, plan.draw_h,
                                    plan.transparent_color);
     }
+    m11_capture_projectile_projected_pc34(state, slot, plan.draw_w,
+        plan.draw_h, plan.use_mirror ? 1 : 0, plan.transparent_color);
     if (m11_is_dm1_source_kind(state->sourceKind)) {
         s_m11_dm1_projectile_host_presentation_receipt.valid = 1;
         s_m11_dm1_projectile_host_presentation_receipt.projectileLane = 1;
@@ -62556,6 +62598,14 @@ static int m11_draw_viewport_projectile_sprite(
             -1, 0,
             cell->firstProjectileObjectAspectIndex,
             cell->firstProjectileKineticEnergy);
+    }
+    if (rendered && m11_is_dm1_source_kind(state->sourceKind)) {
+        s_m11_dm1_projectile_host_presentation_receipt.sourceMapIndex =
+            state->world.party.mapIndex;
+        s_m11_dm1_projectile_host_presentation_receipt.sourceMapX = cell->mapX;
+        s_m11_dm1_projectile_host_presentation_receipt.sourceMapY = cell->mapY;
+        s_m11_dm1_projectile_host_presentation_receipt.sourceProjectileSlot =
+            cell->firstProjectileSlot;
     }
     if (!rendered || capture->owner != state ||
         capture->runtimeTick != state->world.gameTick ||
@@ -103644,6 +103694,7 @@ static void m11_game_view_draw_source(M11_GameViewState* state,
         getenv("FIRESTAFF_DM1_CREATURE_OVERDRAW_AUDIT") != NULL;
     memset(&s_m11_dm1_projectile_host_presentation_receipt, 0,
            sizeof(s_m11_dm1_projectile_host_presentation_receipt));
+    s_m11_dm1_projectile_projected.owner = NULL;
     memset(&s_m11_dm1_door_host_presentation_receipt, 0,
            sizeof(s_m11_dm1_door_host_presentation_receipt));
     memset(&s_m11_dm1_wall_ornament_host_presentation_receipt, 0,
@@ -107085,6 +107136,37 @@ int M11_GameView_ProbeDrawDm1CreatureHostReceipt(
         M11_VIEWPORT_X + 48, M11_VIEWPORT_Y + 40, 96, 72,
         DM1_CREATURE_MUMMY, 1, 0, 0,
         dm1_creature_transparent_color(DM1_CREATURE_MUMMY), -1);
+}
+
+int M11_GameView_CopyDm1ProjectileProjectedRgba(
+    M11_GameViewState* state, unsigned char* rgba, unsigned int capacity,
+    unsigned int* outWidth, unsigned int* outHeight)
+{
+    const unsigned int width = s_m11_dm1_projectile_projected.width;
+    const unsigned int height = s_m11_dm1_projectile_projected.height;
+    uint8_t palette[256][3];
+    unsigned int i;
+    if (!state || !rgba || !outWidth || !outHeight ||
+        !s_m11_dm1_projectile_host_presentation_receipt.valid ||
+        s_m11_dm1_projectile_projected.owner != state || !width || !height ||
+        width != (unsigned int)s_m11_dm1_projectile_host_presentation_receipt.destinationW ||
+        height != (unsigned int)s_m11_dm1_projectile_host_presentation_receipt.destinationH ||
+        width > capacity / (height * 4u) ||
+        !M11_Render_CopyIndexedPaletteRgb8(palette)) return 0;
+    for (i = 0; i < width * height; ++i) {
+        unsigned char pixel = s_m11_dm1_projectile_projected.indexed[i];
+        if (pixel == 255u) memset(rgba + i * 4u, 0, 4u);
+        else {
+            const unsigned int presented = 0x10u | (pixel & 15u);
+            rgba[i * 4u] = palette[presented][0];
+            rgba[i * 4u + 1u] = palette[presented][1];
+            rgba[i * 4u + 2u] = palette[presented][2];
+            rgba[i * 4u + 3u] = 255u;
+        }
+    }
+    *outWidth = width;
+    *outHeight = height;
+    return 1;
 }
 
 void M11_GameView_GetDm1ProjectileHostPresentationReceipt(

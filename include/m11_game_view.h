@@ -4074,6 +4074,10 @@ typedef struct M11_Dm1ProjectileHostPresentationReceipt {
     int valid;
     int projectileLane;
     int objectMaterial;
+    int sourceMapIndex;
+    int sourceMapX;
+    int sourceMapY;
+    int sourceProjectileSlot; /* Original F0115 C14 pool slot. */
     int graphicsId;
     int objectAspectIndex;
     int transparentColor;
@@ -4092,6 +4096,9 @@ typedef struct M11_Dm1ProjectileHostPresentationReceipt {
 
 void M11_GameView_GetDm1ProjectileHostPresentationReceipt(
     M11_Dm1ProjectileHostPresentationReceipt* outReceipt);
+int M11_GameView_CopyDm1ProjectileProjectedRgba(
+    M11_GameViewState* state, unsigned char* rgba, unsigned int capacity,
+    unsigned int* outWidth, unsigned int* outHeight);
 
 /* Test-only entry to the production F0115 thrown-object projectile route.
  * The caller must provide a real initialized GRAPHICS.DAT asset loader. */
