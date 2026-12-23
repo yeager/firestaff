@@ -10910,3 +10910,15 @@ though its C14 is in the party square. The authenticated CPU host mask is
 projectile, button, item, and Mummy object masks. Outside-view pixels and
 the tested tick/C14 owner are unchanged. The trial fails closed without
 its flag. Broader projectile states and full visual parity remain open.
+
+## Second public projectile frame (2026-12-23)
+
+One native idle tick after the authenticated throw moves C14 Thing `0x9827`
+from map 1 `(6,0)` to `(6,1)` at T449. F0115 still draws G523 with the
+same 54x13 RGBA hash `8801222e`, now at `(49,68)`; all 438 opaque pixels
+match the final Classic frame. The static owner page remains byte-identical
+to T447. The opt-in live Modern host admits this second exact receipt, with
+CPU and hidden GL object masks matching all 1,752 doubled projectile pixels;
+outside-view pixels and C14 ownership remain unchanged. At T450 the C14
+receipt is retired and the host trial rejects the frame. The T448 trial
+flags cover both authenticated flight frames only.

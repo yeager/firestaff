@@ -8,6 +8,9 @@
   Modern DM1 host when its source identity and RGBA hash match. CPU host
   and hidden GPU object masks match the source. This trial fails closed
   when its authenticated receipt differs.
+- Extend that trial to the next public flight frame at T449, validating the
+  moved C14 owner and shifted source sprite; the retired T450 frame falls
+  back to Classic.
 
 - Expose the authenticated T448 public projectile frame's static source
   ownership behind an opt-in gate. Its viewport owner page matches T447
