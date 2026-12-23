@@ -354,6 +354,45 @@ int csb_v22_scene_floor_object_position_pc34(
     return 1;
 }
 
+int csb_v22_scene_floor_pile_shift_pc34(
+    int view_square, int absolute_cell, int party_direction,
+    int pile_ordinal, int *out_shift_x, int *out_shift_y)
+{
+    static const uint8_t indices[16][2] = {
+        {2,5}, {0,6}, {5,7}, {3,0},
+        {7,1}, {1,2}, {6,3}, {3,3},
+        {5,5}, {2,6}, {7,7}, {1,0},
+        {3,1}, {6,2}, {1,3}, {5,3}
+    };
+    static const int8_t shift_sets[3][8] = {
+        {0,1,2,3,0,-3,-2,-1},
+        {0,1,1,2,0,-2,-1,-1},
+        {0,1,1,1,0,-1,-1,-1}
+    };
+    static const int8_t object_zone_row[19] = {
+        11, -1, -1, 8, 9, 10, 5, 6, 7, -1, -1,
+        0, 1, 2, 3, 4, -1, -1, -1
+    };
+    int view_cell, depth, shift_set, index;
+    if (view_square < 0 || view_square >= CSB_V22_SCENE_SNAPSHOT_CELLS ||
+        object_zone_row[view_square] < 0 || absolute_cell < 0 ||
+        absolute_cell > 3 || party_direction < 0 || party_direction > 3 ||
+        pile_ordinal < 0 || pile_ordinal >= CSB_V22_SCENE_MAX_THINGS ||
+        !out_shift_x || !out_shift_y) return 0;
+    /* ReDMCSB DUNVIEW.C G0217:1573-1590/G0223:1825-1835 and
+     * F0115:4833-4835,5001-5030,5073-5088 advance a separate
+     * 16-entry shift cycle for each absolute floor cell. */
+    view_cell = (absolute_cell - party_direction + 4) & 3;
+    depth = view_square <= 2 ? 0 : view_square <= 5 ? 1 :
+        view_square <= 10 ? 2 : 3;
+    shift_set = depth == 0 || (depth == 1 && view_cell >= 2) ? 0 :
+        depth == 1 || (depth == 2 && view_cell >= 2) ? 1 : 2;
+    index = (((absolute_cell & 1) << 3) + pile_ordinal) & 15;
+    *out_shift_x = shift_sets[shift_set][indices[index][0]];
+    *out_shift_y = shift_sets[shift_set][indices[index][1]];
+    return 1;
+}
+
 int csb_v22_scene_creature_in_f0115_order_pc34(
     const CSB_V22_SceneThing *group, int party_direction,
     int creature_index, int *out_visible)

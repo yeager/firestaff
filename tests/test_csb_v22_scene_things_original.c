@@ -138,6 +138,26 @@ static int check_edition(const char *path)
                     &scroll, 0, 563, &visible_scroll, &mirrored,
                     &scroll_x, &scroll_z) || mirrored) goto cleanup;
         }
+        {
+            int shift_x, shift_y;
+            if (!csb_v22_scene_floor_pile_shift_pc34(
+                    3, 0, 0, 0, &shift_x, &shift_y) ||
+                shift_x != 1 || shift_y != -2 ||
+                !csb_v22_scene_floor_pile_shift_pc34(
+                    3, 0, 0, 1, &shift_x, &shift_y) ||
+                shift_x != 0 || shift_y != -1 ||
+                !csb_v22_scene_floor_pile_shift_pc34(
+                    3, 1, 0, 0, &shift_x, &shift_y) ||
+                shift_x != -2 || shift_y != -2 ||
+                !csb_v22_scene_floor_pile_shift_pc34(
+                    0, 0, 0, 0, &shift_x, &shift_y) ||
+                shift_x != 2 || shift_y != -3 ||
+                !csb_v22_scene_floor_pile_shift_pc34(
+                    3, 0, 0, 16, &shift_x, &shift_y) ||
+                shift_x != 1 || shift_y != -2 ||
+                csb_v22_scene_floor_pile_shift_pc34(
+                    16, 0, 0, 0, &shift_x, &shift_y)) goto cleanup;
+        }
     }
     {
         int view_square = things.items[0].view_square;

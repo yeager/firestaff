@@ -3741,3 +3741,11 @@ real crowded scenes. Wall alcove objects, projectiles, explosions and most
 creature species remain unsupported. Measure cold first-use and moving
 object frames in the eventual M11 presentation, beyond the static local
 1.224 ms p95 sample.
+## V2.2 crowded scene parity and integration
+
+The GPU path now bounds at 16 actors; a source Thing chain can be longer.
+The F31 floor-pile shift indices are exact, but the 3D spacing is estimated
+and distant objects still visually overlap. Obtain a matched original
+gameplay emulator capture for pile spacing and crowded actors, then check
+live V2.2 M11 integration and full-frame performance. The original-media
+GPU probes establish decoding and isolated rendering, not emulator parity.

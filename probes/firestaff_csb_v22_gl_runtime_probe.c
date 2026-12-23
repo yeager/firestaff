@@ -144,6 +144,7 @@ int main(int argc, char **argv)
     size_t exposure_changed = 0;
     size_t actor_changed = 0;
     size_t group_changed = 0;
+    size_t crowded_changed = 0;
     size_t active_changed = 0;
     size_t turn_changed = 0;
     size_t rock_changed = 0;
@@ -163,6 +164,8 @@ int main(int argc, char **argv)
     int bench = argc == 5 && strcmp(argv[4], "--bench") == 0;
     int bench_actors = argc == 5 &&
                        strcmp(argv[4], "--bench-actors") == 0;
+    int bench_crowded = argc == 5 &&
+                        strcmp(argv[4], "--bench-crowded") == 0;
     int bench_rock = argc == 5 &&
                      strcmp(argv[4], "--bench-rock") == 0;
     int bench_temporal = argc == 5 &&
@@ -175,7 +178,7 @@ int main(int argc, char **argv)
                         strcmp(argv[4], "--bench-palette") == 0;
     int ok = 0;
     if (argc < 4 || argc > 13) {
-        fputs("usage: probe original-DUNGEON.DAT original-GRAPHICS.DAT original-CHTW.EXP [reference.ppm [low-exposure.ppm [actor.ppm [active.ppm [turned.ppm [temporal.ppm [motion.ppm [actor-motion.ppm]]]]]]] | --bench | --bench-actors | --bench-temporal | --bench-motion | --bench-bridge | --bench-palette]\n",
+        fputs("usage: probe original-DUNGEON.DAT original-GRAPHICS.DAT original-CHTW.EXP [reference.ppm [low-exposure.ppm [actor.ppm [active.ppm [turned.ppm [temporal.ppm [motion.ppm [actor-motion.ppm]]]]]]] | --bench | --bench-actors | --bench-crowded | --bench-temporal | --bench-motion | --bench-bridge | --bench-palette]\n",
               stderr);
         return 2;
     }
@@ -243,6 +246,7 @@ int main(int argc, char **argv)
                                   second, pixels, WIDTH * 4) ||
         memcmp(first, second, pixels) != 0 ||
         !write_capture(argc >= 5 && !bench && !bench_actors &&
+                           !bench_crowded &&
                        !bench_temporal && !bench_motion && !bench_rock &&
                        !bench_bridge && !bench_palette
                            ? argv[4] : NULL, first))
@@ -568,6 +572,61 @@ int main(int argc, char **argv)
             view_projection,
             second, pixels, WIDTH * 4) ||
         memcmp(saved, second, pixels) != 0) goto cleanup;
+    {
+        int actor;
+        group_draws[2].rgba_size = sizeof(mummy_rgba);
+        for (actor = 0; actor < CSB_V22_GL_MAX_ACTORS; ++actor) {
+            float x = actor == CSB_V22_GL_MAX_ACTORS - 1
+                ? 0.0f : ((float)(actor % 4) - 1.5f) * 0.6f;
+            float z = actor == CSB_V22_GL_MAX_ACTORS - 1
+                ? -0.7f : -1.2f - (float)(actor / 4) * 0.6f;
+            if (!csb_v22_actor_packet_from_mummy(
+                    mummy_mesh, x, z, &group_packets[actor])) goto cleanup;
+            group_draws[actor].packet = &group_packets[actor];
+            group_draws[actor].rgba = mummy_rgba;
+            group_draws[actor].rgba_size = sizeof(mummy_rgba);
+            group_draws[actor].width = CSB_V22_F31_MUMMY_FRONT_WIDTH;
+            group_draws[actor].height = CSB_V22_F31_MUMMY_FRONT_HEIGHT;
+            group_draws[actor].actor_key = 0;
+        }
+        if (!csb_v22_gl_renderer_draw_with_actors(
+                &renderer, &packet, group_draws,
+                CSB_V22_GL_MAX_ACTORS - 1, view_projection,
+                first, pixels, WIDTH * 4) ||
+            !csb_v22_gl_renderer_draw_with_actors(
+                &renderer, &packet, group_draws,
+                CSB_V22_GL_MAX_ACTORS, view_projection,
+                second, pixels, WIDTH * 4)) goto cleanup;
+        for (i = 0; i < pixels; i += 4u)
+            crowded_changed +=
+                memcmp(first + i, second + i, 3u) != 0;
+        if (crowded_changed < 100u) goto cleanup;
+        printf("CSB V2.2 crowded original actors: count=%d added_changed=%zu\n",
+               CSB_V22_GL_MAX_ACTORS, crowded_changed);
+        if (bench_crowded) {
+            double milliseconds[120];
+            uint64_t frequency = SDL_GetPerformanceFrequency();
+            int frame;
+            memcpy(saved, second, pixels);
+            for (frame = -20; frame < 120; ++frame) {
+                uint64_t start = SDL_GetPerformanceCounter();
+                if (!csb_v22_gl_renderer_draw_with_actors(
+                        &renderer, &packet, group_draws,
+                        CSB_V22_GL_MAX_ACTORS, view_projection,
+                        second, pixels, WIDTH * 4)) goto cleanup;
+                if (frame >= 0)
+                    milliseconds[frame] =
+                        (double)(SDL_GetPerformanceCounter() - start) *
+                        1000.0 / (double)frequency;
+            }
+            if (memcmp(saved, second, pixels) != 0) goto cleanup;
+            qsort(milliseconds, 120, sizeof(milliseconds[0]),
+                  compare_milliseconds);
+            printf("CSB V2.2 crowded actor bench: frames=120 p50=%.3fms p95=%.3fms renderer=%s\n",
+                   milliseconds[60], milliseconds[114],
+                   (const char *)glGetString(GL_RENDERER));
+        }
+    }
     runtime->current_level = 1;
     runtime->party_x = 2;
     runtime->party_y = 10;
@@ -1541,6 +1600,74 @@ int main(int argc, char **argv)
         printf("CSB V2.2 floor object viewport: weapon=%zu armour=%zu junk=%zu restored=yes\n",
                changed_by_type[0], changed_by_type[1],
                changed_by_type[2]);
+    }
+    {
+        uint8_t *expanded, *group_record;
+        size_t crowded_viewport_changed = 0;
+        size_t pile_difference = 0;
+        int old_size = dungeon.raw_size;
+        int old_base = dungeon.thing_data_bases[8];
+        int old_count = dungeon.thing_type_counts[8];
+        uint8_t old_next[2];
+        int object;
+        if (old_count != 0 || old_size < 1 || old_size > 16000000 ||
+            !csb_v22_gl_viewport_draw(
+                &viewport, profile, runtime, initial_palette,
+                view_projection, saved, pixels, WIDTH * 4,
+                &viewport_quads) ||
+            !(expanded = (uint8_t *)realloc(
+                  dungeon.raw_data, (size_t)old_size + 36u))) goto cleanup;
+        dungeon.raw_data = expanded;
+        dungeon.raw_size = old_size + 36;
+        dungeon.thing_data_bases[8] = old_size;
+        dungeon.thing_type_counts[8] = 9;
+        group_record = (uint8_t *)csb_v1_dungeon_get_thing_record(
+            &dungeon, 0x1003u, NULL, NULL, NULL);
+        if (!group_record || group_record[0] != 0xfeu ||
+            group_record[1] != 0xffu) goto cleanup;
+        old_next[0] = group_record[0];
+        old_next[1] = group_record[1];
+        for (object = 0; object < 9; ++object) {
+            uint16_t next = object == 8 ? 0xfffeu :
+                (uint16_t)(0x2000u | (unsigned)(object + 1));
+            uint8_t *record = expanded + old_size + object * 4;
+            record[0] = (uint8_t)next;
+            record[1] = (uint8_t)(next >> 8);
+            record[2] = 0;
+            record[3] = 0; /* nine C08 subtype-0 floor potions */
+        }
+        group_record[0] = 0x00u;
+        group_record[1] = 0x20u;
+        if (!csb_v22_gl_viewport_draw(
+                &viewport, profile, runtime, initial_palette,
+                view_projection, second, pixels, WIDTH * 4,
+                &viewport_quads)) goto cleanup;
+        for (i = 0; i < pixels; i += 4u)
+            crowded_viewport_changed +=
+                memcmp(saved + i, second + i, 3u) != 0;
+        if (!write_capture(getenv("FIRESTAFF_CSB_V22_PILE_CAPTURE"),
+                           second)) goto cleanup;
+        expanded[old_size] = 0xfeu;
+        expanded[old_size + 1] = 0xffu;
+        if (!csb_v22_gl_viewport_draw(
+                &viewport, profile, runtime, initial_palette,
+                view_projection, first, pixels, WIDTH * 4,
+                &viewport_quads)) goto cleanup;
+        for (i = 0; i < pixels; i += 4u)
+            pile_difference +=
+                memcmp(first + i, second + i, 3u) != 0;
+        group_record[0] = old_next[0];
+        group_record[1] = old_next[1];
+        dungeon.thing_type_counts[8] = old_count;
+        dungeon.thing_data_bases[8] = old_base;
+        if (crowded_viewport_changed < 20u || pile_difference < 20u ||
+            !csb_v22_gl_viewport_draw(
+                &viewport, profile, runtime, initial_palette,
+                view_projection, second, pixels, WIDTH * 4,
+                &viewport_quads) ||
+            memcmp(saved, second, pixels) != 0) goto cleanup;
+        printf("CSB V2.2 crowded original viewport: nine potions changed=%zu pile_delta=%zu restored=yes\n",
+               crowded_viewport_changed, pile_difference);
     }
     printf("CSB V2.2 reusable GL: door=%d entrance=%d active=%d actors=%d uploads=%llu changed=%zu transitions=%zu palette_changed=%zu atmosphere_changed=%zu bloom_changed=%zu contact_changed=%zu viewport_contact_changed=%zu reflection_changed=%zu diffuse_ibl_changed=%zu integrated_reflection_changed=%zu temporal_changed=%zu temporal_blend_changed=%zu camera_reprojection_changed=%zu motion_blur_changed=%zu actor_motion_blur_changed=%zu actor_reorder=exact/duplicate-rejected viewport_temporal_changed=%zu viewport_motion_changed=%zu exposure_changed=%zu actor_changed=%zu group_changed=%zu active_changed=%zu turn_changed=%zu rock_changed=%zu rock_attack_changed=%zu scroll_changed=%zu scroll_viewport_changed=%zu potion_viewport_changed=%zu chest_viewport_changed=%zu viewport=door/entrance/palette/invalid/unresolved-gate/active-mummy/rockpile restored=yes\n",
            quads, entrance_quads, active_quads, active_actor_count,

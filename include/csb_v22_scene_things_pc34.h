@@ -86,6 +86,11 @@ int csb_v22_scene_floor_object_position_pc34(
     int native_graphic, int *out_visible, int *out_mirror,
     float *out_x, float *out_z);
 
+/* F31 F0115 pile shift in native source pixels for one floor-cell ordinal. */
+int csb_v22_scene_floor_pile_shift_pc34(
+    int view_square, int absolute_cell, int party_direction,
+    int pile_ordinal, int *out_shift_x, int *out_shift_y);
+
 /* Apply the source F0115 cell orders for D0, D1 sides and D4. Other view
  * squares currently retain their candidates for separate occlusion review. */
 int csb_v22_scene_creature_in_f0115_order_pc34(

@@ -8436,3 +8436,20 @@ chest, mummy and rockpile checks also pass. A 120-frame static source-actor
 sample measured 1.224 ms p95 on the local integrated GPU. These tests do
 not prove an actual gameplay object sequence, pile shifts, wall alcoves,
 projectiles or same-state emulator parity.
+## V2.2 crowded original actors and floor piles
+
+The isolated V2.2 GPU path now accepts 16 actor draws per frame, up from
+eight. ReDMCSB `DUNVIEW.C` F0115 traverses the visible Thing chain without
+an eight-actor limit. Floor objects use F0115's G0217/G0223 sixteen-step
+pile shifts per absolute cell; the shift table values are source exact,
+while their 3D world-space projection is an estimate.
+
+The focused scene test passed with both original F31 English and Japanese
+dungeons, including shift sequence and wrap samples. The GPU probe passed
+with both original dungeon, graphics and executable sets: adding a sixteenth
+original mummy actor changed 24,756 RGB pixels; a synthetic nine-potion
+Thing chain in an original dungeon scene changed 964 pixels from the base
+view and 963 from a single potion, then restored exactly when removed.
+The English nine-potion runtime capture was inspected. On this local AMD
+renderer the 16-actor 120-frame static probe measured p50 1.507 ms and p95
+1.615 ms. These are isolated pass costs, not whole-frame timings.

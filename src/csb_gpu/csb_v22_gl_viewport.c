@@ -151,6 +151,7 @@ static int prepare_scene_actors(
     uint8_t palette[256][3] = {{0}};
     const uint8_t *graphics;
     size_t graphics_size;
+    int pile_ordinals[CSB_V22_SCENE_SNAPSHOT_CELLS][4] = {{0}};
     int item, count = 0;
     if (!state || !profile || !runtime || !things || !draws ||
         !csb_v22_scene_things_resolve_active_groups_pc34(
@@ -192,6 +193,21 @@ static int prepare_scene_actors(
                     &visible, &mirror, &actor_x, &actor_z)) return -1;
             if (!visible) continue;
             if (count >= CSB_V22_GL_MAX_ACTORS) return -1;
+            {
+                int shift_x, shift_y;
+                int ordinal = pile_ordinals[group->view_square]
+                                           [group->cell]++;
+                float depth_scale = -actor_z > 0.5f ? -actor_z : 0.5f;
+                if (!csb_v22_scene_floor_pile_shift_pc34(
+                        group->view_square, group->cell,
+                        runtime->party_dir, ordinal,
+                        &shift_x, &shift_y)) return -1;
+                /* The F31 pixel shifts are exact source table values.
+                 * This bounded world-space projection keeps objects on
+                 * the floor while separating them in the 3D view. */
+                actor_x += (float)shift_x * depth_scale * 0.010f;
+                actor_z += (float)shift_y * 0.025f;
+            }
             slot = 10 + native_graphic - 498;
             if (mirror) {
                 /* ReDMCSB DUNVIEW.C G0209:1424-1510 flags these
