@@ -49,6 +49,31 @@ excludes full host composition, the real map's walls and doors, GPU work, and
 frame pacing. No Modern HUD frame or synchronized DOSBox-X pose was compared.
 The live host remains on Classic fallback at T447.
 
+## Test-only T447 Mummy and button composite
+
+The opt-in composite probe adds original G315 door-button pixels to the same
+public T447 Modern CPU scene as the Mummy. The authenticated map1 `(6,1)`
+DoorThing `0x0014` is open (`0x98`), vertical, and has `button=1`. F0110
+places G315's 16×19 C10-masked bitmap at native screen `(163,71)`; 60 source
+pixels are opaque and all 60 match their final Classic bank-16 indices.
+
+At 448×272, the combined scene has exactly **7,520** Mummy material pixels
+and **240** button material pixels, with zero mismatches against the doubled
+source alpha masks. Their rectangles do not overlap. Reversing primitive
+submission order changes zero material IDs. The source-color Mummy overlay
+still changes only its own 7,520 pixels. Twenty warm combined CPU scene
+renders averaged about **11.0 ms** in the local Release run; this is not a
+full host frame time. The button fixture validates alpha and source placement;
+its PBR color has not been compared to the final Classic button RGB.
+
+The same T447 source frame reports a floor-item blit, graphic 500, destination
+`(110,99)` 17×3, with one pixel changed at that draw step. The Mummy source
+alpha covers 44 of its 51 destination pixels, leaving seven potentially
+visible. The source door receipt has three frame blits and no panel; the
+wall-sensor receipt is valid with zero entries. These item and door-frame
+paths, plus full wall and HUD composition, remain unverified in the combined
+Modern scene. The live host eligibility guard remains closed.
+
 ## Post-tone source-color experiment
 
 A fixture-only pass copies the source Mummy's RGB to the 2× Modern viewport
