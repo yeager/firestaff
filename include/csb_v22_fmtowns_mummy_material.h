@@ -8,9 +8,25 @@
 #define CSB_V22_F31_MUMMY_FRONT_HEIGHT 81
 #define CSB_V22_F31_MUMMY_FRONT_RGBA_BYTES \
     (CSB_V22_F31_MUMMY_FRONT_WIDTH * CSB_V22_F31_MUMMY_FRONT_HEIGHT * 4)
-/* ReDMCSB DUNVIEW.C G0219:1640 uses a 111x93 Couatl side image;
+/* ReDMCSB DUNVIEW.C G0219:1642 uses a 112x43 Magenta Worm side image;
  * Stone Golem reaches 101 pixels high. Bound source actor images by both. */
-#define CSB_V22_F31_MUMMY_MAX_RGBA_BYTES (111 * 101 * 4)
+#define CSB_V22_F31_MUMMY_MAX_RGBA_BYTES (112 * 101 * 4)
+
+typedef enum CSB_V22_F31_MagentaWormAspect {
+    CSB_V22_F31_MAGENTA_WORM_FRONT = 0,
+    CSB_V22_F31_MAGENTA_WORM_SIDE = 1,
+    CSB_V22_F31_MAGENTA_WORM_BACK = 2,
+    CSB_V22_F31_MAGENTA_WORM_ATTACK = 3
+} CSB_V22_F31_MagentaWormAspect;
+
+/* ReDMCSB DUNVIEW.C G0219:1642 maps Magenta Worm to M618+47;
+ * packed color 0x14 uses transparent palette index 4. */
+int csb_v22_fmtowns_magenta_worm_aspect_build(
+    const uint8_t *graphics, size_t graphics_size,
+    const uint8_t palette_rgb6[256][3],
+    CSB_V22_F31_MagentaWormAspect aspect,
+    uint8_t *output_rgba, size_t output_size,
+    int *out_width, int *out_height);
 
 typedef enum CSB_V22_F31_CouatlAspect {
     CSB_V22_F31_COUATL_FRONT = 0,

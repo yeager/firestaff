@@ -8608,3 +8608,19 @@ dungeon pose gives front/side/back/attack deltas of
 type restores the frame exactly. The English GPU capture was visually
 inspected. This verifies isolated presentation, not live encounter
 behavior or matched emulator parity.
+## V2.2 original F31 Magenta Worm in the isolated 3D viewport
+
+ReDMCSB `DUNVIEW.C` G0219:1642 maps type 15 front/side/back/attack
+art to native items 631-634. Packed color `0x14` uses palette index
+4 as transparency; `DUNGEON.C` G0243:709 gives GraphicInfo `0x523D`.
+The original images measure 62x59, 112x43, 57x58 and 64x67 in both
+editions. The bounded material, detail, mesh and GPU paths now admit
+the 112-pixel side width; their meshes use 360/494/336/480 quads.
+
+English and Japanese original-media material, source-aspect, mesh and
+complete GPU probes pass. A constructed type-15 group in an original
+dungeon pose gives front/side/back/attack deltas of
+32,948/5,223/4,823/4,753 RGB pixels, and restoring type 7 restores
+the frame exactly. The English GPU capture was visually inspected.
+This verifies isolated rendering, not authentic encounter framing or
+matched emulator parity.

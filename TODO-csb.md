@@ -3818,3 +3818,11 @@ attack aspects. Verify a live moving and attacking encounter after M11
 integration, then compare matched original emulator frames. The probe
 constructs type 14 in an original Rockpile pose; F31 startup maps
 contain only Rockpile and Mummy groups.
+## V2.2 live Magenta Worm and corridor occlusion
+
+The isolated 3D viewport draws original F31 Magenta Worm front/side/
+back/attack art, including its 112-pixel side image. In the constructed
+original Rockpile pose, the front silhouette extends into the left wall
+area of the GPU capture. Verify a real Worm encounter, source cell
+placement and occlusion, then compare matched emulator frames after M11
+integration. The F31 startup maps contain only Rockpile and Mummy groups.

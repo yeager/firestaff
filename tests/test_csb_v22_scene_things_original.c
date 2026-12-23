@@ -434,6 +434,7 @@ static int check_edition(const char *path)
             CSB_V22_F31_BlackFlameAspect flame_aspect;
             CSB_V22_F31_CouatlAspect couatl_aspect;
             CSB_V22_F31_VexirkAspect vexirk_aspect;
+            CSB_V22_F31_MagentaWormAspect worm_aspect;
             int mirrored;
             if (rock.handle != 0x100au) continue;
             if (rock.type != 4 || rock.creature_type != 7 ||
@@ -575,6 +576,29 @@ static int check_edition(const char *path)
             if (!csb_v22_vexirk_aspect_for_group_pc34(
                     &rock, 1, 0, &vexirk_aspect, &mirrored) ||
                 vexirk_aspect != CSB_V22_F31_VEXIRK_ATTACK) goto cleanup;
+            rock.creature_type = 15;
+            rock.active_aspects[0] = 0;
+            rock.active_directions = 3u;
+            if (!csb_v22_magenta_worm_aspect_for_group_pc34(
+                    &rock, 1, 0, &worm_aspect, &mirrored) ||
+                worm_aspect != CSB_V22_F31_MAGENTA_WORM_FRONT)
+                goto cleanup;
+            rock.active_directions = 0u;
+            if (!csb_v22_magenta_worm_aspect_for_group_pc34(
+                    &rock, 1, 0, &worm_aspect, &mirrored) ||
+                worm_aspect != CSB_V22_F31_MAGENTA_WORM_SIDE)
+                goto cleanup;
+            rock.active_directions = 1u;
+            if (!csb_v22_magenta_worm_aspect_for_group_pc34(
+                    &rock, 1, 0, &worm_aspect, &mirrored) ||
+                worm_aspect != CSB_V22_F31_MAGENTA_WORM_BACK)
+                goto cleanup;
+            rock.active_directions = 3u;
+            rock.active_aspects[0] = 0x80u;
+            if (!csb_v22_magenta_worm_aspect_for_group_pc34(
+                    &rock, 1, 0, &worm_aspect, &mirrored) ||
+                worm_aspect != CSB_V22_F31_MAGENTA_WORM_ATTACK)
+                goto cleanup;
             found = 1;
         }
         if (!found) goto cleanup;

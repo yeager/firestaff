@@ -173,6 +173,10 @@ int main(int argc, char **argv)
     size_t vexirk_side_changed = 0;
     size_t vexirk_back_changed = 0;
     size_t vexirk_attack_changed = 0;
+    size_t worm_changed = 0;
+    size_t worm_side_changed = 0;
+    size_t worm_back_changed = 0;
+    size_t worm_attack_changed = 0;
     size_t scroll_changed = 0;
     size_t scroll_viewport_changed = 0;
     size_t potion_viewport_changed = 0;
@@ -923,7 +927,7 @@ int main(int argc, char **argv)
             &dungeon, 0x1003u, NULL, NULL, NULL);
         int rejected;
         if (!record || record[4] != 10u) goto cleanup;
-        record[4] = 15u; /* Magenta Worm remains outside this subset. */
+        record[4] = 16u; /* Trolin remains outside this subset. */
         rejected = !csb_v22_gl_viewport_draw(
             &viewport, profile, runtime, initial_palette,
             view_projection, first, pixels, WIDTH * 4,
@@ -1419,6 +1423,65 @@ int main(int argc, char **argv)
                vexirk_changed, vexirk_side_changed,
                vexirk_back_changed, vexirk_attack_changed);
     }
+    {
+        uint8_t *record = (uint8_t *)csb_v1_dungeon_get_thing_record(
+            &dungeon, 0x100au, NULL, NULL, NULL);
+        CSB_V1_RuntimeActiveGroupState *worm = NULL;
+        uint16_t old_directions;
+        int slot;
+        if (!record || record[4] != 7u) goto cleanup;
+        for (slot = 0; slot < runtime->active_group_state_count; ++slot)
+            if (runtime->active_group_state[slot].valid &&
+                (runtime->active_group_state[slot].group_thing & 0x3fffu) ==
+                    0x100au) worm = &runtime->active_group_state[slot];
+        if (!worm || worm->aspect[0] & 0x80u) goto cleanup;
+        old_directions = worm->directions;
+        worm->directions = (old_directions & ~3u) | 3u;
+        record[4] = 15u; /* Source creature #15 on original C07 pose. */
+        if (!csb_v22_gl_viewport_draw(
+                &viewport, profile, runtime, initial_palette,
+                view_projection, first, pixels, WIDTH * 4,
+                &viewport_quads) ||
+            !write_capture(getenv("FIRESTAFF_CSB_V22_WORM_CAPTURE"), first))
+            goto cleanup;
+        for (i = 0; i < pixels; i += 4u)
+            worm_changed += memcmp(first + i, second + i, 3u) != 0;
+        worm->directions = (old_directions & ~3u) | 0u;
+        if (!csb_v22_gl_viewport_draw(
+                &viewport, profile, runtime, initial_palette,
+                view_projection, saved, pixels, WIDTH * 4,
+                &viewport_quads)) goto cleanup;
+        for (i = 0; i < pixels; i += 4u)
+            worm_side_changed += memcmp(saved + i, first + i, 3u) != 0;
+        worm->directions = (old_directions & ~3u) | 1u;
+        if (!csb_v22_gl_viewport_draw(
+                &viewport, profile, runtime, initial_palette,
+                view_projection, saved, pixels, WIDTH * 4,
+                &viewport_quads)) goto cleanup;
+        for (i = 0; i < pixels; i += 4u)
+            worm_back_changed += memcmp(saved + i, first + i, 3u) != 0;
+        worm->directions = (old_directions & ~3u) | 3u;
+        worm->aspect[0] |= 0x80u;
+        if (!csb_v22_gl_viewport_draw(
+                &viewport, profile, runtime, initial_palette,
+                view_projection, saved, pixels, WIDTH * 4,
+                &viewport_quads)) goto cleanup;
+        for (i = 0; i < pixels; i += 4u)
+            worm_attack_changed += memcmp(saved + i, first + i, 3u) != 0;
+        worm->aspect[0] &= 0x7fu;
+        worm->directions = old_directions;
+        record[4] = 7u;
+        if (worm_changed < 100u || worm_side_changed < 100u ||
+            worm_back_changed < 100u || worm_attack_changed < 100u ||
+            !csb_v22_gl_viewport_draw(
+                &viewport, profile, runtime, initial_palette,
+                view_projection, first, pixels, WIDTH * 4,
+                &viewport_quads) ||
+            memcmp(first, second, pixels) != 0) goto cleanup;
+        printf("CSB V2.2 original Magenta Worm: front_delta=%zu side_delta=%zu back_delta=%zu attack_delta=%zu restored=yes\n",
+               worm_changed, worm_side_changed,
+               worm_back_changed, worm_attack_changed);
+    }
     if (bench_rock) {
         double milliseconds[120];
         uint64_t frequency = SDL_GetPerformanceFrequency();
@@ -1691,7 +1754,7 @@ int main(int argc, char **argv)
             &dungeon, 0x1003u, NULL, NULL, NULL);
         int rejected;
         if (!record || record[4] != 10u) goto cleanup;
-        record[4] = 15u;
+        record[4] = 16u;
         rejected = !csb_v22_gl_viewport_draw(
             &viewport, profile, runtime, initial_palette,
             view_projection, second, pixels, WIDTH * 4,
