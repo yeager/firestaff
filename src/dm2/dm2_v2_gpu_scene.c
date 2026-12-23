@@ -10,6 +10,10 @@ void dm2_v2_gpu_scene_destroy(DM2_V2_GPUScene *scene)
         SDL_ReleaseGPUSampler(scene->device, scene->material_sampler);
     if (scene->neutral_material)
         SDL_ReleaseGPUTexture(scene->device, scene->neutral_material);
+    if (scene->neutral_normal)
+        SDL_ReleaseGPUTexture(scene->device, scene->neutral_normal);
+    if (scene->neutral_roughness)
+        SDL_ReleaseGPUTexture(scene->device, scene->neutral_roughness);
     if (scene->depth) SDL_ReleaseGPUTexture(scene->device, scene->depth);
     memset(scene, 0, sizeof(*scene));
 }
@@ -25,6 +29,7 @@ int dm2_v2_gpu_scene_init(DM2_V2_GPUScene *scene, SDL_GPUDevice *device,
     SDL_GPUTextureCreateInfo depth;
     SDL_GPUSamplerCreateInfo sampler = {0};
     static const uint8_t white_rgba[4] = {255u, 255u, 255u, 255u};
+    static const uint8_t flat_normal[4] = {128u, 128u, 255u, 255u};
     if (!scene || !device || !shaders || !width || !height ||
         !shaders->vertex_code || !shaders->fragment_code ||
         !shaders->vertex_size || !shaders->fragment_size) return 0;
@@ -45,7 +50,7 @@ int dm2_v2_gpu_scene_init(DM2_V2_GPUScene *scene, SDL_GPUDevice *device,
     info.code = shaders->fragment_code;
     info.code_size = shaders->fragment_size;
     info.num_uniform_buffers = 1;
-    info.num_samplers = 1;
+    info.num_samplers = 3;
     fragment = SDL_CreateGPUShader(device, &info);
     if (!vertex || !fragment) goto fail;
     memset(&depth, 0, sizeof(depth));
@@ -62,6 +67,13 @@ int dm2_v2_gpu_scene_init(DM2_V2_GPUScene *scene, SDL_GPUDevice *device,
     scene->neutral_material = dm2_v2_gpu_rgba_material_upload(device,
         white_rgba, 1u, 1u, sizeof(white_rgba));
     if (!scene->neutral_material) goto fail;
+    scene->neutral_normal = dm2_v2_gpu_rgba_material_upload_format(device,
+        flat_normal, 1u, 1u, sizeof(flat_normal),
+        SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM);
+    scene->neutral_roughness = dm2_v2_gpu_rgba_material_upload_format(device,
+        white_rgba, 1u, 1u, sizeof(white_rgba),
+        SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM);
+    if (!scene->neutral_normal || !scene->neutral_roughness) goto fail;
     sampler.min_filter = SDL_GPU_FILTER_NEAREST;
     sampler.mag_filter = SDL_GPU_FILTER_NEAREST;
     sampler.mipmap_mode = SDL_GPU_SAMPLERMIPMAPMODE_NEAREST;
@@ -105,20 +117,28 @@ static void dm2_v2_gpu_scene_bind_face(DM2_V2_GPUScene *scene,
     const DM2_V2_GPUSceneFrame *frame,
     const DM2_V2_GPUSceneFaceMaterial *material)
 {
-    SDL_GPUTextureSamplerBinding binding = {0};
+    SDL_GPUTextureSamplerBinding bindings[3] = {{0}};
     DM2_V2_GPUSceneFrame draw_frame = *frame;
-    binding.texture = material && material->texture ? material->texture :
+    bindings[0].texture = material && material->texture ? material->texture :
         scene->neutral_material;
-    binding.sampler = scene->material_sampler;
-    SDL_BindGPUFragmentSamplers(pass, 0u, &binding, 1u);
+    bindings[1].texture = material && material->normal_texture ?
+        material->normal_texture : scene->neutral_normal;
+    bindings[2].texture = material && material->roughness_texture ?
+        material->roughness_texture : scene->neutral_roughness;
+    for (unsigned i = 0u; i < 3u; ++i)
+        bindings[i].sampler = scene->material_sampler;
+    SDL_BindGPUFragmentSamplers(pass, 0u, bindings, 3u);
     memset(draw_frame.material_uv_rect, 0,
            sizeof(draw_frame.material_uv_rect));
     memset(draw_frame.material_mode_flip, 0,
            sizeof(draw_frame.material_mode_flip));
+    draw_frame.material_mode_flip[2] =
+        scene->color_format == SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM_SRGB
+            ? 0 : 1;
     if (material && material->texture) {
         memcpy(draw_frame.material_uv_rect, material->uv_rect,
                sizeof(material->uv_rect));
-        draw_frame.material_mode_flip[0] = 1;
+        draw_frame.material_mode_flip[0] = material->mode;
         draw_frame.material_mode_flip[1] = material->mirror_flip;
     }
     SDL_PushGPUFragmentUniformData(commands, 0,
@@ -175,7 +195,8 @@ static int dm2_v2_gpu_scene_draw_internal(DM2_V2_GPUScene *scene,
     SDL_GPUDepthStencilTargetInfo depth;
     SDL_GPURenderPass *pass;
     if (!scene || !scene->pipeline || !scene->depth ||
-        !scene->neutral_material || !scene->material_sampler || !commands ||
+        !scene->neutral_material || !scene->neutral_normal ||
+        !scene->neutral_roughness || !scene->material_sampler || !commands ||
         !color || !frame) return 0;
     if (materials && !mesh) return 0;
     if (mesh && (mesh->count > DM2_V2_SCENE_CELL_COUNT ||
@@ -184,8 +205,16 @@ static int dm2_v2_gpu_scene_draw_internal(DM2_V2_GPUScene *scene,
         for (unsigned face = 0u; face < 6u; ++face) {
             const DM2_V2_GPUSceneFaceMaterial *m =
                 &materials->faces[i][face];
-            if (!m->texture) continue;
+            if (!m->texture) {
+                if (m->mode || m->normal_texture || m->roughness_texture)
+                    return 0;
+                continue;
+            }
             if (!(mesh->instances[i].face_mask & (1u << face)) ||
+                (m->mode != DM2_V2_GPU_SCENE_MATERIAL_SOURCE_DISPLAY &&
+                 m->mode != DM2_V2_GPU_SCENE_MATERIAL_PBR) ||
+                (m->mode == DM2_V2_GPU_SCENE_MATERIAL_SOURCE_DISPLAY &&
+                 (m->normal_texture || m->roughness_texture)) ||
                 m->mirror_flip > 3u ||
                 m->uv_rect[0] < 0.0f || m->uv_rect[1] < 0.0f ||
                 m->uv_rect[2] <= 0.0f || m->uv_rect[3] <= 0.0f ||

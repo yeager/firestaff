@@ -2,9 +2,10 @@
 #include <stdlib.h>
 #include <string.h>
 
-SDL_GPUTexture *dm2_v2_gpu_rgba_material_record_upload(
+SDL_GPUTexture *dm2_v2_gpu_rgba_material_record_upload_format(
     SDL_GPUDevice *device, SDL_GPUCommandBuffer *commands,
-    const uint8_t *rgba, uint16_t width, uint16_t height, size_t byte_count)
+    const uint8_t *rgba, uint16_t width, uint16_t height, size_t byte_count,
+    SDL_GPUTextureFormat format)
 {
     SDL_GPUTextureCreateInfo texture_info = {0};
     SDL_GPUTransferBufferCreateInfo transfer_info = {0};
@@ -14,11 +15,13 @@ SDL_GPUTexture *dm2_v2_gpu_rgba_material_record_upload(
     SDL_GPUTransferBuffer *transfer = NULL;
     SDL_GPUCopyPass *pass = NULL;
     void *mapped;
-    if (!device || !commands || !rgba || !width || !height ||
+    if ((format != SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM &&
+         format != SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM_SRGB) ||
+        !device || !commands || !rgba || !width || !height ||
         width > 1024u || height > 1024u ||
         byte_count != (size_t)width * height * 4u) return NULL;
     texture_info.type = SDL_GPU_TEXTURETYPE_2D;
-    texture_info.format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM_SRGB;
+    texture_info.format = format;
     texture_info.usage = SDL_GPU_TEXTUREUSAGE_SAMPLER;
     texture_info.width = width;
     texture_info.height = height;
@@ -56,9 +59,19 @@ fail:
     return NULL;
 }
 
-SDL_GPUTexture *dm2_v2_gpu_rgba_material_upload(
+SDL_GPUTexture *dm2_v2_gpu_rgba_material_record_upload(
+    SDL_GPUDevice *device, SDL_GPUCommandBuffer *commands,
+    const uint8_t *rgba, uint16_t width, uint16_t height, size_t byte_count)
+{
+    return dm2_v2_gpu_rgba_material_record_upload_format(device, commands,
+        rgba, width, height, byte_count,
+        SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM_SRGB);
+}
+
+SDL_GPUTexture *dm2_v2_gpu_rgba_material_upload_format(
     SDL_GPUDevice *device, const uint8_t *rgba,
-    uint16_t width, uint16_t height, size_t byte_count)
+    uint16_t width, uint16_t height, size_t byte_count,
+    SDL_GPUTextureFormat format)
 {
     SDL_GPUCommandBuffer *commands;
     SDL_GPUTexture *texture;
@@ -66,8 +79,8 @@ SDL_GPUTexture *dm2_v2_gpu_rgba_material_upload(
     if (!device) return NULL;
     commands = SDL_AcquireGPUCommandBuffer(device);
     if (!commands) return NULL;
-    texture = dm2_v2_gpu_rgba_material_record_upload(device, commands,
-        rgba, width, height, byte_count);
+    texture = dm2_v2_gpu_rgba_material_record_upload_format(device, commands,
+        rgba, width, height, byte_count, format);
     if (!texture) {
         SDL_CancelGPUCommandBuffer(commands);
         return NULL;
@@ -84,6 +97,15 @@ SDL_GPUTexture *dm2_v2_gpu_rgba_material_upload(
     }
     SDL_ReleaseGPUFence(device, fence);
     return texture;
+}
+
+SDL_GPUTexture *dm2_v2_gpu_rgba_material_upload(
+    SDL_GPUDevice *device, const uint8_t *rgba,
+    uint16_t width, uint16_t height, size_t byte_count)
+{
+    return dm2_v2_gpu_rgba_material_upload_format(device, rgba,
+        width, height, byte_count,
+        SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM_SRGB);
 }
 
 void dm2_v2_gpu_rgba_cache_init(DM2_V2_GPU_RgbaCache *cache,

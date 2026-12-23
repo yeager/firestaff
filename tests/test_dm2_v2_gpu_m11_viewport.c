@@ -1,4 +1,5 @@
 #include "dm2_v2_gpu_frame_owner.h"
+#include "dm2_v2_gpu_rgba_material.h"
 #include "dm2_v2_live_scene.h"
 #include "render_sdl_m11.h"
 
@@ -52,6 +53,30 @@ static int read_rgb(SDL_Renderer *renderer, int x, int y, uint8_t rgb[3])
     return ok;
 }
 
+static int draw_face_material(DM2_V2_GPUFrameOwner *owner,
+    const DM2_V2_GPUSceneFrame *frame, const DM2_V2_SceneMesh *mesh,
+    const DM2_V2_GPUSceneFaceMaterial *material, SDL_Texture *wrapped,
+    SDL_Renderer *renderer, const uint8_t *framebuffer, uint8_t rgb[3])
+{
+    DM2_V2_GPUSceneFaceMaterials materials = {0};
+    SDL_GPUCommandBuffer *commands;
+    if (!owner || !frame || !mesh || !material || !wrapped || !renderer ||
+        !framebuffer || !rgb) return 0;
+    materials.faces[0][5] = *material;
+    commands = SDL_AcquireGPUCommandBuffer(owner->device);
+    if (!commands) return 0;
+    if (!dm2_v2_gpu_scene_draw_mesh_materials(&owner->scene, commands,
+            owner->color, frame, mesh, &materials)) {
+        SDL_CancelGPUCommandBuffer(commands);
+        return 0;
+    }
+    return SDL_SubmitGPUCommandBuffer(commands) &&
+        M11_Render_SetNextViewportTexture(wrapped, 0, 40, 224, 136) ==
+            M11_RENDER_OK &&
+        M11_Render_PresentIndexed(framebuffer, 320, 200) == M11_RENDER_OK &&
+        read_rgb(renderer, 112, 108, rgb);
+}
+
 int main(int argc, char **argv)
 {
     static const float projection[16] = {
@@ -74,12 +99,18 @@ int main(int argc, char **argv)
     DM2_V2_LiveWallBatch walls = {0};
     DM2_V2_SceneCells wall_cells = {0};
     DM2_V2_WallMaterialSnapshot wall = {0};
+    SDL_GPUTexture *pbr_albedo = NULL, *pbr_normal = NULL;
+    SDL_GPUTexture *pbr_roughness = NULL;
+    DM2_V2_GPUSceneFaceMaterial pbr_face = {0};
+    static const uint8_t tilted_normal[4] = {255u, 128u, 128u, 255u};
+    static const uint8_t matte_roughness[4] = {64u, 64u, 64u, 255u};
     uint8_t wall_rgba[16] = {
         128, 64, 32, 255, 128, 64, 32, 255,
         128, 64, 32, 255, 128, 64, 32, 255
     };
     uint8_t unfogged[3], fogged[3];
     uint8_t flat_face[3], textured_face[3];
+    uint8_t pbr_flat[3], pbr_bumped[3], pbr_mapped[3];
     uint64_t cache_epoch_before = 0u;
     int result = 1;
 
@@ -318,6 +349,31 @@ int main(int argc, char **argv)
     frame.light_position_intensity[3] = 10.0f;
     frame.roughness_exposure[1] = 1.0f;
     frame.fog_color_density[3] = 0.0f;
+    pbr_albedo = dm2_v2_gpu_rgba_material_upload(owner.device,
+        wall_rgba, 2u, 2u, sizeof(wall_rgba));
+    pbr_normal = dm2_v2_gpu_rgba_material_upload_format(owner.device,
+        tilted_normal, 1u, 1u, sizeof(tilted_normal),
+        SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM);
+    pbr_roughness = dm2_v2_gpu_rgba_material_upload_format(owner.device,
+        matte_roughness, 1u, 1u, sizeof(matte_roughness),
+        SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM);
+    if (!pbr_albedo || !pbr_normal || !pbr_roughness) goto done;
+    pbr_face.texture = pbr_albedo;
+    pbr_face.mode = DM2_V2_GPU_SCENE_MATERIAL_PBR;
+    pbr_face.uv_rect[2] = pbr_face.uv_rect[3] = 1.0f;
+    frame.albedo_metallic[3] = 1.0f;
+    if (!draw_face_material(&owner, &frame, &live_scene.mesh, &pbr_face,
+            wrapped, renderer, framebuffer, pbr_flat)) goto done;
+    pbr_face.normal_texture = pbr_normal;
+    if (!draw_face_material(&owner, &frame, &live_scene.mesh, &pbr_face,
+            wrapped, renderer, framebuffer, pbr_bumped) ||
+        memcmp(pbr_flat, pbr_bumped, sizeof(pbr_flat)) == 0) goto done;
+    pbr_face.normal_texture = NULL;
+    pbr_face.roughness_texture = pbr_roughness;
+    if (!draw_face_material(&owner, &frame, &live_scene.mesh, &pbr_face,
+            wrapped, renderer, framebuffer, pbr_mapped) ||
+        memcmp(pbr_flat, pbr_mapped, sizeof(pbr_flat)) == 0) goto done;
+    frame.albedo_metallic[3] = 0.0f;
     /* A live accepted V1 plane is already under the alpha-composited scene.
      * Until it has a source-backed 3D projection, its flat slab must not
      * cover those pixels. Standalone mesh drawing retains its floor. */
@@ -353,6 +409,10 @@ int main(int argc, char **argv)
     result = 0;
 done:
     M11_Render_ClearNextViewportTexture();
+    if (owner.device) SDL_WaitForGPUIdle(owner.device);
+    if (pbr_albedo) SDL_ReleaseGPUTexture(owner.device, pbr_albedo);
+    if (pbr_normal) SDL_ReleaseGPUTexture(owner.device, pbr_normal);
+    if (pbr_roughness) SDL_ReleaseGPUTexture(owner.device, pbr_roughness);
     dm2_v2_gpu_frame_owner_destroy(&owner);
     M11_Render_Shutdown();
     free(vertex_code);

@@ -14,6 +14,16 @@ SDL_GPUTexture *dm2_v2_gpu_rgba_material_record_upload(
 SDL_GPUTexture *dm2_v2_gpu_rgba_material_upload(
     SDL_GPUDevice *device, const uint8_t *rgba,
     uint16_t width, uint16_t height, size_t byte_count);
+/* Linear UNORM is for data maps such as normals and roughness. The existing
+ * wrappers retain sRGB decoding for color images. */
+SDL_GPUTexture *dm2_v2_gpu_rgba_material_record_upload_format(
+    SDL_GPUDevice *device, SDL_GPUCommandBuffer *commands,
+    const uint8_t *rgba, uint16_t width, uint16_t height, size_t byte_count,
+    SDL_GPUTextureFormat format);
+SDL_GPUTexture *dm2_v2_gpu_rgba_material_upload_format(
+    SDL_GPUDevice *device, const uint8_t *rgba,
+    uint16_t width, uint16_t height, size_t byte_count,
+    SDL_GPUTextureFormat format);
 
 #define DM2_V2_GPU_RGBA_CACHE_CAPACITY 20u
 #define DM2_V2_GPU_RGBA_CACHE_MAX_BYTES (32u * 1024u * 1024u)

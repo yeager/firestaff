@@ -162,6 +162,7 @@ int dm2_v2_gpu_frame_owner_draw_with_walls(DM2_V2_GPUFrameOwner *owner,
                 m->uv_rect[2] = (float)s->source_width / s->width;
                 m->uv_rect[3] = (float)s->source_height / s->height;
                 m->mirror_flip = s->mirror_flip;
+                m->mode = DM2_V2_GPU_SCENE_MATERIAL_SOURCE_DISPLAY;
             }
     }
     if (bindings ? !dm2_v2_gpu_scene_draw_mesh_materials(&owner->scene,

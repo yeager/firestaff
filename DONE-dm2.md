@@ -4201,3 +4201,18 @@ floor slab changes a viewport pixel in standalone mesh rendering, while the
 accepted wall-material composition now preserves that source viewport pixel.
 This limits the opt-in preview's flat floor obstruction; it does not supply
 a 3D floor texture or establish original-executable pixel parity.
+
+## Optional DM2 V2 PBR map input
+
+The GPU scene now distinguishes already lit source-display wall panels from
+unlit PBR albedo. Its PBR path samples sRGB albedo plus separate linear UNORM
+normal and roughness maps with a face tangent basis; mirrored UVs also invert
+the corresponding tangent directions. Neutral one-pixel maps preserve the
+flat-material fallback. An offscreen GPU test changes the same face's RGB
+independently with a tilted normal and a roughness map, while the source wall
+midtone stays unchanged under zero light, exposure and dense fog. The shader
+encodes linear output for a UNORM target and leaves sRGB-target encoding to
+the GPU. Local SPIR-V compilation, GPU readback, door depth and live DOS
+launch pass. No authenticated unlit DM2 material maps are yet bound to the
+live scene, so this is renderer capability rather than a claim of AAA visual
+quality or original-executable parity.

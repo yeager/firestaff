@@ -5966,4 +5966,7 @@ accepted V1 floor plane remains visible. Reconstruct the source floor as real
 GDAT IMG3 floor/ceiling records are viewport planes, not proven tile textures.
 Accepted wall panels now retain their source display RGB on bound faces,
 avoiding a second lighting pass. The face UV projection is still provisional;
-true PBR normal/roughness maps, HDRI and matched DOS visual parity remain open.
+the optional GPU shader now accepts separate linear normal and roughness maps
+for unlit PBR materials, but no authenticated live DM2 surface supplies those
+maps. Source-backed 3D geometry, HDRI, contact shadows, cinematic post passes,
+and matched DOS visual parity remain open.

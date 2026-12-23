@@ -14,6 +14,8 @@ typedef struct DM2_V2_GPUScene {
     SDL_GPUGraphicsPipeline *pipeline;
     SDL_GPUTexture *depth;
     SDL_GPUTexture *neutral_material;
+    SDL_GPUTexture *neutral_normal;
+    SDL_GPUTexture *neutral_roughness;
     SDL_GPUSampler *material_sampler;
     SDL_GPUTextureFormat color_format;
     unsigned width;
@@ -40,18 +42,24 @@ typedef struct DM2_V2_GPUSceneFrame {
     float light_color[4];
     /* Linear RGB participating medium and extinction per world unit. */
     float fog_color_density[4];
-    /* Per-draw source image crop, followed by textured/flip flags. */
+    /* Per-draw image crop, followed by material mode, flip, and target transfer. */
     float material_uv_rect[4];
     int32_t material_mode_flip[4];
 } DM2_V2_GPUSceneFrame;
 
 typedef struct DM2_V2_GPUSceneFaceMaterial {
-    /* A cropped source panel on an admitted physical face. Current DOS wall
-     * panels are preprojected, so these UVs remain provisional. */
+    /* A source-display panel or unlit PBR material on an admitted face.
+     * Current DOS wall panel UVs remain provisional. */
     SDL_GPUTexture *texture;
+    SDL_GPUTexture *normal_texture;
+    SDL_GPUTexture *roughness_texture;
     float uv_rect[4];
     uint8_t mirror_flip;
+    uint8_t mode;
 } DM2_V2_GPUSceneFaceMaterial;
+
+#define DM2_V2_GPU_SCENE_MATERIAL_SOURCE_DISPLAY 1u
+#define DM2_V2_GPU_SCENE_MATERIAL_PBR 2u
 
 typedef struct DM2_V2_GPUSceneFaceMaterials {
     DM2_V2_GPUSceneFaceMaterial
