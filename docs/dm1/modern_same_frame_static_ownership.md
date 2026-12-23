@@ -63,3 +63,12 @@ also derives three small projected item masks; its warm cost is printed by
 the original-media fixture. These single-run timings are indicative, and
 static RGB error remains 73.931/255. Other poses still need source-owner
 coverage and live presentation captures before default promotion.
+
+The original-media full-grid probe now reports RGB error by the **source**
+owner, rather than only by the rendered material. At T447 it measures
+71.472/255 for walls, 87.314/255 for floor, 52.577/255 for ceiling, and
+8.937/255 for nonstatic pixels. The floor is the largest color gap even
+though its projected Modern silhouette has no false-positive pixels in
+this pose. These are isolated fixture measurements, not normal-runtime
+or DOSBox-X screenshots. They identify floor material and source lighting
+as the next calibration target without discarding geometric depth or PBR.

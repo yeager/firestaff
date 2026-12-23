@@ -1,3 +1,14 @@
+## Opt-in live Modern T447 first-Mummy capture (2026-12-23)
+
+The public original-PC34 T447 `(6,0,S)` frame now admits an exact
+same-frame ownership trial in the live Modern presenter. Its G613 Mummy
+uses the source-projected 64×82 cutout, replacing an oversized generic
+billboard. An offscreen Classic/Modern fixture capture verified the doubled
+7,520-pixel Mummy silhouette and unchanged bytes outside the dungeon view.
+Its source frame is incomplete outside that view. The fixture measured a
+28.396/255 Mummy RGB error and 74.038/255 static RGB error; these do not
+establish full gameplay color or DOSBox-X binary parity.
+
 ## Opt-in Modern same-frame ownership (2026-12-23)
 
 F0098/F0128 now records wall, floor, and ceiling owners during the same
@@ -10763,3 +10774,47 @@ camera turn and object move, creature/item/projectile/source-item samples have
 span across the sprite. Warm 96x64 renders measured 0.720 ms CPU and
 0.575 ms GPU including readback. This is a motion-buffer input improvement;
 full live source-art parity remains open.
+
+## Modern object-edge motion blur (2026-12-23)
+
+CPU and GPU velocity blur now replace taps that cross a material boundary
+with the current pixel. The exact CPU split-material fixture passes; the
+moving-source-sprite CPU/GPU 96x64 presentation differs by 1.829/255 mean
+absolute LDR channel value. Warm GPU blur presentation costs 0.060 ms/frame
+at that resolution. This fixes a postprocess bleed, not source-art parity.
+
+## Modern GPU temporal material history (2026-12-23)
+
+GPU TAA now stores material IDs beside its HDR and normal/depth history and
+rejects prior color when a reprojected pixel changes material. A focused wall
+material swap at unchanged geometry passes with byte-identical current-color
+presentation on changed pixels; the old GPU object fails that regression.
+Stable-material HDRI TAA still passes. Five-run median warm 448x272 resolve
+and present measured 0.438 ms versus 0.400 ms before this change. CPU
+temporal history uses a separate caller-owned material buffer.
+
+## Modern CPU temporal material history (2026-12-23)
+
+The Modern host now supplies caller-owned material history to CPU TAA. A
+same-depth material swap rejects the old color, then stable pixels can blend
+again on the next frame. The 512/513-wide temporal reference, jitter, scene,
+GPU smoke, and HDRI tests pass. Warm 448x272 CPU resolves measured 1.166 ms
+with material history versus 1.135 ms without it in the focused fixture.
+Classic and gameplay routes are unchanged.
+
+## Modern same-material depth blur (2026-12-23)
+
+CPU and GPU three-tap velocity blur now replace taps whose depth differs by
+more than 0.1 plus 5% of the current pixel depth. An exact CPU fixture covers
+equal material IDs at 2- and 4-cell depths. The GPU test finds 31 such scene
+edges; CPU/GPU LDR error there is 1.559/255 versus 4.226/255 with the old
+GPU shader. Warm 96x64 GPU blur presentation measured 0.058–0.086 ms/frame
+across focused runs. This preserves existing Classic and gameplay rendering.
+
+## Modern disabled-effect sampling (2026-12-23)
+
+CPU postprocess skips bloom and AO neighbor work when their strengths are
+zero; GPU presentation skips bright-pass sampling when bloom is zero. Focused
+blur, GPU smoke, and HDRI tests pass. A warm 448x272 blur-only CPU fixture
+measured 1.938 ms/frame after the change versus 2.333 ms/frame with the old
+CPU source. Classic and gameplay presentation remain unchanged.

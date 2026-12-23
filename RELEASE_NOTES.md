@@ -14,6 +14,26 @@
 - Keep physical Escape from exiting a live DM2 dungeon; an explicit host
   Back command still returns to the launcher.
 
+- Skip disabled bloom and contact AO sampling in Modern DM1 postprocessing.
+  The blur-only CPU path is faster while retaining exact output, and the GPU
+  presenter skips its bright-pass loop when bloom strength is zero.
+
+- Modern DM1 velocity blur now rejects taps across a depth break even when
+  both surfaces share one material, preventing near and far stone or object
+  pixels from bleeding together.
+
+- Modern DM1 CPU temporal AA now records material IDs in the live history
+  buffer and rejects prior color when a reprojected surface changes material.
+  Callers without material buffers retain their prior behavior.
+
+- Modern DM1 GPU temporal AA now records material identity in its history and
+  rejects prior color when a wall, door, or object replaces a surface at the
+  same depth. A material-swap regression reproduces the former ghosting.
+
+- Modern DM1 velocity blur now keeps each tap on the current material, so
+  moving item and creature silhouettes do not pull wall or floor color across
+  their edges. CPU and GPU presentation remain closely matched.
+
 - Modern DM1 creature, item, projectile, and source-item billboards now
   reproject each visible pixel from its previous camera-facing position.
   CPU and GPU velocity buffers agree during combined object motion and camera
@@ -34,6 +54,12 @@
 - Modern DM1 CPU and GPU sprite rendering now feeds source RGB into PBR
   lighting, preserving dielectric environment reflections on dark objects.
   The opt-in 3D view still needs broader source-art and emulator parity work.
+
+- The opt-in first-Mummy T447 pose uses its source-sized cutout in the live
+  Modern scene. A same-frame fixture capture verifies the creature silhouette;
+  static geometry, material color, and a representative gameplay capture
+  remain open.
+
 - Add an opt-in same-frame PC34 static and object ownership feed for two
   Modern DM1 entrance views and the first-Mummy pose. Each source mask
   matches all 30,464 native pixels; CPU and hidden GPU readback consume them

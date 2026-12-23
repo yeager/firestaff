@@ -9379,5 +9379,6 @@ the original map-1 chain at a free quarter cell changes 896/19036/5264/845
 pixels for fireball/slime/default/poison on AMD in both editions, and
 891/19026/5274/864 on Mesa software GL. Lower fireball energy changes 250
 AMD pixels and 246 Mesa pixels; rotating lightning remains rejected, and
-removal restores the baseline exactly. These are isolated constructed
+the default and poison aliases produce matching frame deltas. Removal
+restores the baseline exactly. These are isolated constructed
 scenes. Natural C14 events and matched emulator frames remain open.

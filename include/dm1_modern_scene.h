@@ -186,6 +186,7 @@ typedef struct Dm1ModernTemporalHistory {
     float *depth;     /* Caller-owned width * height floats. */
     float *normalXyz; /* Caller-owned width * height * 3 floats. */
     int valid;
+    uint16_t *materialId; /* Optional caller-owned width * height IDs. */
 } Dm1ModernTemporalHistory;
 
 void dm1_modern_scene_init(Dm1ModernScene *scene);
