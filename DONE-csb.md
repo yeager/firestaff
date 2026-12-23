@@ -9285,3 +9285,15 @@ attached controlled source-format records to that chain. Both editions
 returned the exact fields and rejected truncated C14/C15 records without
 changing the caller's prior output. This establishes bounded record intake,
 not an authentic live projectile encounter or a 3D image for those types.
+
+## V2.2 F31 explosion source materials
+
+The V2.2 material decoder now exposes F31 C15 fire, spell and poison
+explosion images from source M614 items 348-350 with transparent index 10.
+ReDMCSB `DEFS.H`:2318 and `DUNVIEW.C` F0115:5955-5964,6020,6193 own
+that selection and mask. A focused English/Japanese original `GRAPHICS.DAT`
+test checks the three decoded item hashes and dimensions (14x28, 16x19,
+14x28), then every output alpha byte against the decoded source index.
+Aspect 3 is rejected without touching output because smoke needs G0212's
+palette transform. This proves reusable source pixels, not C15 positioning,
+timing or a live 3D explosion frame.

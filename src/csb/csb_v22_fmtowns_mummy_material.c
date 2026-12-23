@@ -522,6 +522,23 @@ int csb_v22_fmtowns_floor_object_build(
                                output_size, out_width, out_height);
 }
 
+int csb_v22_fmtowns_explosion_aspect_build(
+    const uint8_t *graphics, size_t graphics_size,
+    const uint8_t palette_rgb6[256][3], int aspect,
+    uint8_t *output_rgba, size_t output_size,
+    int *out_width, int *out_height)
+{
+    /* ReDMCSB DEFS.H:2318 sets F31 M614 to 348; DUNVIEW.C
+     * F0115:5955-5964,6020 selects fire (0), spell (1) or poison (2).
+     * F0115:6193 uses transparent source index 10. Smoke's
+     * G0212 palette change is not admitted by this material path. */
+    if (aspect < 0 || aspect > 2) return 0;
+    return build_source_aspect(graphics, graphics_size, palette_rgb6,
+                               (unsigned)(348 + aspect), 10u,
+                               output_rgba, output_size,
+                               out_width, out_height);
+}
+
 int csb_v22_fmtowns_mummy_front_build(
     const uint8_t *graphics, size_t graphics_size,
     const uint8_t palette_rgb6[256][3],

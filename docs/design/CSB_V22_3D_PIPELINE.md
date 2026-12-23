@@ -442,6 +442,10 @@ dungeons have no stored C14/C15 records, so the focused check attaches
 source-format records to an authentic map-1 Thing chain. The 3D renderer
 still rejects those frames until their image, position and timing paths are
 verified.
+F31 C15 fire, spell and poison source images are also decoded from M614
+items 348-350 with the source transparent index 10. The isolated material
+test verifies both original editions; smoke's G0212 palette change and live
+GPU effect rendering remain outside this admission.
 
 For CSB, the requested `V2.2 Modern` presentation is the 3D mode.
 `Original` continues to use the source graphics. A finished bitmap art
