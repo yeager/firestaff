@@ -944,7 +944,12 @@ static int build_vertices(const Dm1ModernScene *scene,
    if(x==(int)floorf(camera->x)&&z==(int)floorf(camera->z))continue;
    if(scene->sourceClass[z][x]==4){
     unsigned floorId=scene->floorMaterialId,ceilingId=scene->ceilingMaterialId;
-    if(!door_geometry(list,scene,camera,x,z))return 0;
+    int westEast=fabsf(cosf(camera->yawRadians))>=fabsf(sinf(camera->yawRadians));
+    int side=scene->sourceDoor[z][x].present&&
+      (((scene->sourceDoor[z][x].rawSquare&0x08)!=0)==westEast);
+    /* ReDMCSB DUNGEON.C F0172 maps the matching orientation to DOOR_SIDE;
+     * DUNVIEW.C draws its corridor aspect without a front slab. */
+    if(!side&&!door_geometry(list,scene,camera,x,z))return 0;
     /* A recessed door leaves half a cell of visible floor and ceiling in
      * front of its slab. The CPU DDA floor hit can land inside that cell. */
     if(floorId>=DM1_MODERN_MATERIAL_CAPACITY)floorId=0;

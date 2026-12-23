@@ -130,3 +130,33 @@ PC34 map0 `(1,3,N)` GPU screenshot is byte-identical to the prior GPU
 capture; its closer pose does not expose the missing surface. The host
 closed-door GPU gate stays in place because orientation, vertical door
 mode, art set, ornament, and button presentation are not yet source-verified.
+
+## Source front and side aspect
+
+ReDMCSB `DUNGEON.C` F0172 (lines 2693–2707) compares the door square's
+orientation bit 3 with the party direction parity. Equal parity produces
+`DOOR_SIDE`; unequal parity produces `DOOR_FRONT`. Its `DUNVIEW.C`
+F0116–F0127 side path draws floor ornament and things like a corridor,
+while the front path draws the door frame and bitmap between two thing
+passes. Firestaff's source classifier in
+`src/dm1/dm1_v1_dungeon_square_structs_pc34_compat.c` implements that same
+rule. The previous optional Modern CPU/GPU renderers treated any solid
+sourceClass 4 square as a front slab, regardless of preserved raw bit 3.
+
+The renderers now use `Dm1ModernSourceDoor.rawSquare` when present. A side
+aspect traverses the door cell as corridor for the CPU ray and submits
+floor/ceiling without a slab on GPU. A front aspect retains the recessed
+slab. Four hidden 448×272 raw-square fixtures cover `0x94` and `0x9c`
+from front and side axes. Front center depth is 2.000 tile CPU and 1.994
+GPU; side center depth is 9.500 or 24.500 tile and agrees across renderers.
+The original PC34 map0 `(1,3,N)` front-door CPU screenshot remains byte
+identical after this rule, with RGB SHA-256
+`a839ae538b290a419c56ba17c5aba36917c5baee8f486a84f4bd44ce3a4b7275`.
+
+The next blocker is authored appearance. Source map0 door `(1,2)` already
+has ornament 1 and door thing vertical 0; `(1,14)` uses art set 1,
+vertical 1, and a button. The generic Modern slab consumes none of those
+fields. The source front path's bitmap and ornament composition has no
+validated Modern material binding or equivalent geometry yet. Keep the
+host's visible closed-door GPU fallback until that source appearance and
+both thing passes are checked in live original-media poses.

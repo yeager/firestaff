@@ -324,6 +324,7 @@ static void shade(const Dm1ModernScene *s,unsigned id,const float geometryN[3],
 }
 
 static float wall_hit(const Dm1ModernScene *s,float x,float z,float dx,float dz,
+                      int viewWestEast,
                       float *hitX,float *hitZ,float n[3],unsigned *material,
                       int *isDoor,float *doorLocal){
  int cx=(int)floorf(x),cz=(int)floorf(z),sx=dx<0?-1:1,sz=dz<0?-1:1,k;
@@ -337,6 +338,9 @@ static float wall_hit(const Dm1ModernScene *s,float x,float z,float dx,float dz,
   else{distance=edgeZ;edgeZ+=deltaZ;cz+=sz;side=1;}
   if(cx<0||cz<0||cx>=DM1_MODERN_GRID_SIZE||cz>=DM1_MODERN_GRID_SIZE)break;
   if(s->solid[cz][cx]){
+   if(s->sourceClass[cz][cx]==4&&s->sourceDoor[cz][cx].present&&
+      (((s->sourceDoor[cz][cx].rawSquare&0x08)!=0)==viewWestEast))
+    continue; /* ReDMCSB F0172: door side aspect renders as corridor. */
    *isDoor=s->sourceClass[cz][cx]==4;
    if(*isDoor){
     float center=distance+(side==0?0.5f*deltaX:0.5f*deltaZ);
@@ -449,7 +453,8 @@ int dm1_modern_scene_render(const Dm1ModernScene *s,const Dm1ModernCamera *camer
   unsigned wallMaterial=0;
   int wallIsDoor=0;
   float doorLocal=0.0f;
-  wallDistance=wall_hit(s,camera->x,camera->z,dx,dz,&hitX,&hitZ,wallN,
+  wallDistance=wall_hit(s,camera->x,camera->z,dx,dz,
+                        fabsf(fx)>=fabsf(fz),&hitX,&hitZ,wallN,
                         &wallMaterial,&wallIsDoor,&doorLocal);
   for(py=0;py<frame->height;py++){
    float sy=(frame->height*0.5f-(py+0.5f-camera->jitterY))/focal;

@@ -80,7 +80,7 @@ int main(void){
  if(fabsf(cpu.depth[136*W+407]-gpu.depth[136*W+407])>0.005f)return 7;
  /* The PC34 map census contains both closed orientations. These four
   * source-reachable approach geometries cover the door from either side;
-  * artwork/orientation bits are not represented in Dm1ModernScene yet. */
+  * these synthetic cases omit door thing artwork. */
  for(int pose=0;pose<4;pose++){
   int ns=pose<2,doorX=8,doorZ=8,sharedPose=0,mismatchPose=0;
   double depthPose=0.0;
@@ -115,6 +115,33 @@ int main(void){
       gpu.materialId[230*W+W/2]!=scene.floorMaterialId||
       gpu.depth[230*W+W/2]>3.0f))return 11;
   if(sharedPose<N*9/10||depthPose/sharedPose>0.04||mismatchPose>100)return 10;
+ }
+ /* Source F0172 uses square bit 3 and view parity to select DOOR_SIDE.
+  * A side aspect is corridor geometry, while the perpendicular view sees
+  * the recessed front slab. Test both raw orientations explicitly. */
+ for(int orientation=0;orientation<2;orientation++)for(int side=0;side<2;side++){
+  Dm1ModernSourceDoor source={1,(uint8_t)(orientation?0x9c:0x94),1,0,0,0,0};
+  size_t center=(size_t)(H/2)*W+W/2;
+  dm1_modern_scene_init(&scene);
+  if(!dm1_modern_scene_set_cell(&scene,8,8,1,3)||
+     !dm1_modern_scene_set_source_door(&scene,8,8,&source))return 13;
+  scene.sourceClass[8][8]=4;
+  if((orientation==1)==side){
+   camera.x=6.5f;camera.z=8.5f;camera.yawRadians=0.0f;
+  }else{
+   camera.x=8.5f;camera.z=10.5f;camera.yawRadians=-1.57079633f;
+  }
+  camera.previousX=camera.x;camera.previousZ=camera.z;
+  camera.previousYawRadians=camera.yawRadians;
+  if(!dm1_modern_scene_render(&scene,&camera,&cpu)||
+     !dm1_modern_gl_render(&gl,&scene,&camera,&gpu))return 14;
+  printf("orientation%d side%d center depth CPU%.3f GPU%.3f material CPU%u GPU%u\n",
+         orientation,side,cpu.depth[center],gpu.depth[center],
+         cpu.materialId[center],gpu.materialId[center]);
+  if(side){
+   if(cpu.depth[center]<5.0f||gpu.depth[center]<5.0f)return 15;
+  }else if(cpu.depth[center]>3.0f||gpu.depth[center]>3.0f||
+           cpu.materialId[center]!=2||gpu.materialId[center]!=2)return 16;
  }
  dm1_modern_gl_destroy(&gl);SDL_GL_DestroyContext(context);
  SDL_DestroyWindow(window);SDL_Quit();return 0;
