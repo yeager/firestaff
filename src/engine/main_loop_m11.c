@@ -2670,6 +2670,13 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     cameraCut = !wasEligible || previousMap != mapIndex ||
         previous.x != camera.x || previous.z != camera.z ||
         previous.yawRadians != camera.yawRadians;
+    if (cameraCut) {
+        /* Source movement is discrete. A cut has no intervening exposure
+         * interval, so its new view must not inherit screen-space motion. */
+        camera.previousX = camera.x;
+        camera.previousZ = camera.z;
+        camera.previousYawRadians = camera.yawRadians;
+    }
     camera.jitterX = camera.jitterY = 0.0f;
     camera.previousJitterX = camera.previousJitterY = 0.0f;
     if (taa) {
