@@ -97,9 +97,29 @@ C696 layout zone. `MEMORY.C F0616` copies the native bitmap's four-byte
 width/height header into the temporary surface. `DUNVIEW.C F0791` then
 passes the clipped zone and source offsets to `F0132_VIDEO_Blit`. Its source width/height come from the copied native
 bitmap, not a padded 40-pixel frame. No PC34 D3 split sample reaches row 40
-by the G0180 route. We do not yet have the exact C696 door-zone records and
-F0635 output bound to the Modern fixture, so all live partial doors stay on
-the classic renderer. The [prior pinned PCRECOMP probe](../reference/pcrecomp_dm1_pc34_original_probe.md)
+by the G0180 route. The read-only
+[`dm1_pc34_door_zone_receipt.py`](../../scripts/probes/dm1_pc34_door_zone_receipt.py)
+checks the SHA-256 of the installed original PC34 English GRAPHICS.DAT, parses
+item 696 at offset `0x47a6f`, and resolves the bounded D3C chain
+`3730..3739 → 132 → 126 → 4 → 3` against the native 44×38 panel. Parent
+zone 126 is 44×40, while the actual bitmap is 44×38. F0635 intersects those
+two bounds; it does not read or synthesize two more source rows. The original
+records for D3C are base `(type1,parent132,x0,y1)`, vertical states
+`(type4,parent132,x0,y10/20/30)`, first split half
+`(type2,parent132,x6/12/18,y0)`, and second split half
+`(type1,parent132,x42/36/30,y0)`. Parent 132 places the 44×40 zone at
+viewport `(90,29)`.
+
+For source state 1, the read-only F0635 derivation returns first-half
+destination `(90,29,7,38)` from source `(37,0)` and second-half destination
+`(132,29,2,38)` from source `(0,0)`. State 2 gives widths 13/8, and state 3
+gives 19/14. Vertical state 1 clips to destination `(90,29,44,11)` from
+source Y27; states 2/3 are 21/31 rows from source Y17/Y7. These are native
+224×136 viewport coordinates. The script asserts all source spans remain
+inside 44×38. This is a source-record/F0635 receipt, not a DOSBox image
+comparison. No original emulator partial-door pose has yet been independently
+captured with its source state/tick, so the GPU fixture and live door gate
+remain unchanged. The [prior pinned PCRECOMP probe](../reference/pcrecomp_dm1_pc34_original_probe.md)
 unpacked original PC34 `FIRES`, but did not identify F0111/F0635 machine-code addresses or a
 door-state trace. It cannot independently validate a clip coordinate yet.
 
