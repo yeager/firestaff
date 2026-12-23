@@ -14,6 +14,8 @@
 #include "asset_loader_m11.h"
 #include "menu_input_m12.h"
 #include "render_sdl_m11.h"
+#include "main_loop_m11.h"
+#include "screenshot_m11.h"
 #include "dm1_modern_scene.h"
 #include "dm1_modern_t447_item_probe.h"
 #include "dm1_modern_t447_door_probe.h"
@@ -1923,6 +1925,88 @@ done:
     return ok;
 }
 
+static int capture_t447_live_modern(M11_GameViewState *state,
+    const char *captureDir)
+{
+    enum { SW = 320, SH = 200, W = 640, H = 400 };
+    uint8_t indexed[SW * SH];
+    uint8_t owner[224u * 136u];
+    uint8_t mummyRgba[64u * 82u * 4u];
+    uint8_t *classic = NULL;
+    const uint8_t *modern;
+    unsigned long long staticError = 0, objectError = 0, mummyError = 0;
+    unsigned staticChannels = 0, objectChannels = 0, mummyChannels = 0;
+    unsigned hudChanged = 0;
+    unsigned int mummyW = 0, mummyH = 0;
+    int width = 0, height = 0, ok = 0, stage = 0;
+    int oldMode;
+    char imagePath[1024], classicPath[1024];
+    if (!state || !captureDir || state->world.gameTick != 447u ||
+        state->world.party.mapIndex != 1 || state->world.party.mapX != 6 ||
+        state->world.party.mapY != 0 || state->world.party.direction != 2)
+        return 0;
+    oldMode = state->presentationMode;
+    state->presentationMode = M12_PRESENTATION_V22_MODERN;
+    if (M11_Render_Init(W, H, M11_SCALE_2X) != M11_RENDER_OK) goto done;
+    M11_GameView_Draw(state, indexed, SW, SH);
+    stage = 1;
+    if (!M11_GameView_CopyDm1ModernStaticOwnership(
+            state, owner, sizeof(owner)) ||
+        !M11_GameView_CopyDm1CreatureProjectedRgba(state, mummyRgba,
+            sizeof(mummyRgba), &mummyW, &mummyH) ||
+        mummyW != 64u || mummyH != 82u) goto done;
+    stage = 2;
+    classic = malloc(W * H * 4u);
+    if (!classic || !M11_Render_ExpandEpxIndexedRGBA(
+            indexed, SW, SH, classic, W * 4) ||
+        M11_Render_PresentRGBA(classic, W, H) != M11_RENDER_OK ||
+        !M11_Screenshot_CapturePresentedRGBA(captureDir, classicPath,
+            (int)sizeof(classicPath)) ||
+        !M11_MainLoop_TestPresentDm1ModernScene(state, indexed)) goto done;
+    stage = 3;
+    modern = M11_Render_GetPresentedRGBA(&width, &height);
+    if (!modern || width != W || height != H) goto done;
+    stage = 4;
+    for (int y = 0; y < H; ++y) for (int x = 0; x < W; ++x) {
+        size_t at = ((size_t)y * W + (size_t)x) * 4u;
+        if (x >= 448 || y < 66 || y >= 338) {
+            hudChanged += memcmp(modern + at, classic + at, 4u) != 0;
+            continue;
+        }
+        uint8_t sourceOwner = owner[(size_t)((y - 66) / 2) * 224u +
+                                    (size_t)x / 2u];
+        int mummyX = x / 2 - 80;
+        int mummyY = y / 2 - 62;
+        int mummyOpaque = mummyX >= 0 && mummyX < 64 &&
+            mummyY >= 0 && mummyY < 82 &&
+            mummyRgba[((size_t)mummyY * 64u + (size_t)mummyX) * 4u + 3u];
+        for (int c = 0; c < 3; ++c) {
+            unsigned delta = (unsigned)abs((int)modern[at + (size_t)c] -
+                                           (int)classic[at + (size_t)c]);
+            if (sourceOwner) { staticError += delta; ++staticChannels; }
+            else { objectError += delta; ++objectChannels; }
+            if (mummyOpaque) { mummyError += delta; ++mummyChannels; }
+        }
+    }
+    if (!M11_Screenshot_CapturePresentedRGBA(captureDir, imagePath,
+            (int)sizeof(imagePath))) goto done;
+    stage = 5;
+    printf("T447 LIVE_MODERN classic=%s capture=%s "
+           "static_MAE=%.3f object_MAE=%.3f mummy_MAE=%.3f "
+           "HUD_changed=%u static_channels=%u object_channels=%u\n",
+           classicPath, imagePath, (double)staticError / staticChannels,
+           (double)objectError / objectChannels,
+           (double)mummyError / mummyChannels, hudChanged,
+           staticChannels, objectChannels);
+    ok = hudChanged == 0u;
+done:
+    if (!ok) fprintf(stderr, "T447 live Modern capture stage=%d\n", stage);
+    free(classic);
+    M11_Render_Shutdown();
+    state->presentationMode = oldMode;
+    return ok;
+}
+
 int main(void)
 {
     const char *archive = getenv("FIRESTAFF_DM1_PC34_ARCHIVE");
@@ -2520,6 +2604,14 @@ int main(void)
         return ok ? 0 : 1;
     }
     if (artProbe) {
+        const char *captureDir = getenv("FIRESTAFF_DM1_T447_LIVE_CAPTURE_DIR");
+        if (captureDir && captureDir[0] &&
+            !capture_t447_live_modern(&state, captureDir)) {
+            fputs("FAIL: public T447 live Modern capture was unavailable\n",
+                  stderr);
+            M11_GameView_Shutdown(&state);
+            return 1;
+        }
         int ok = verify_public_mummy_modern_art_probe(&state);
         M11_GameView_Shutdown(&state);
         return ok ? 0 : 1;

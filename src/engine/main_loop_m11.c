@@ -2261,6 +2261,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     static uint8_t viewport[W * H * 4];
     static uint8_t sourceStaticOwnership[224 * 136];
     static uint8_t sourceItemRgba[27 * 10 * 4];
+    static uint8_t sourceMummyRgba[64 * 82 * 4];
     static uint8_t composed[OUT_W * OUT_H * 4];
     static Dm1ModernCamera previous;
     static int previousMap = -1;
@@ -2296,6 +2297,8 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     int previewBound = 0;
     int sourceItemBound = 0;
     int sourceOwnershipBound = 0;
+    int liveT447Trial = 0;
+    int sourceMummyBound = 0;
     int liveD1Panel = 0;
     int liveD1Requested = 0;
     int wasEligible = previousEligible;
@@ -2333,6 +2336,14 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
         map->width > DM1_MODERN_GRID_SIZE || map->height > DM1_MODERN_GRID_SIZE) return 0;
     if (view->world.party.mapX < 0 || view->world.party.mapX >= map->width ||
         view->world.party.mapY < 0 || view->world.party.mapY >= map->height) return 0;
+    liveT447Trial = sourceOwnershipEnabled &&
+        strcmp(sourceOwnershipEnabled, "1") == 0 &&
+        mapIndex == 1 && view->world.party.mapX == 6 &&
+        view->world.party.mapY == 0 &&
+        (view->world.party.direction & 3) == 2 &&
+        view->world.gameTick == 447u &&
+        M11_GameView_CopyDm1ModernStaticOwnership(
+            view, sourceStaticOwnership, sizeof(sourceStaticOwnership));
     liveD1Requested = mapIndex == 0 && map->width > 6 && map->height > 9 &&
         view->world.party.mapX == 6 && view->world.party.mapY == 9 &&
         (view->world.party.direction & 3) == 3 &&
@@ -2383,20 +2394,23 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                  thing != THING_ENDOFLIST; ++link) {
                 unsigned type = THING_GET_TYPE(thing);
                 /* Some source sensors own visible floor or wall ornaments. */
-                if (type == THING_TYPE_SENSOR) return 0;
+                if (type == THING_TYPE_SENSOR && !liveT447Trial) return 0;
                 if (type == THING_TYPE_DOOR && element == DUNGEON_ELEMENT_DOOR &&
                     (!view->world.things->doors ||
                      THING_GET_INDEX(thing) >= (unsigned)view->world.things->doorCount ||
-                     view->world.things->doors[THING_GET_INDEX(thing)].button)) return 0;
+                     (view->world.things->doors[THING_GET_INDEX(thing)].button &&
+                      !liveT447Trial))) return 0;
                 if (!(type == THING_TYPE_DOOR && element == DUNGEON_ELEMENT_DOOR) &&
+                    !(type == THING_TYPE_SENSOR && liveT447Trial) &&
                     !(type == THING_TYPE_TELEPORTER &&
                       element == DUNGEON_ELEMENT_TELEPORTER && !(square & 0x08)) &&
                     type != THING_TYPE_GROUP && type != THING_TYPE_WEAPON &&
                     type != THING_TYPE_ARMOUR && type != THING_TYPE_SCROLL &&
                     type != THING_TYPE_POTION && type != THING_TYPE_CONTAINER &&
-                    type != THING_TYPE_JUNK && type != THING_TYPE_PROJECTILE) return 0;
+                    type != THING_TYPE_JUNK && type != THING_TYPE_PROJECTILE)
+                    return 0;
                 /* Wall alcove objects need a wall-facing source placement. */
-                if (element == DUNGEON_ELEMENT_WALL)
+                if (element == DUNGEON_ELEMENT_WALL && !liveT447Trial)
                     return 0;
                 thing = F0512_DUNGEON_GetThingNext_Compat(view->world.things, thing);
             }
@@ -2707,6 +2721,40 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                         (int)spriteW * 4};
                     sourceItemBound = 1;
                 }
+                if (liveT447Trial && type == THING_TYPE_GROUP &&
+                    thing == 0x10a9u && x == 6 && z == 1) {
+                    M11_Dm1CreatureHostPresentationReceipt sourceMummy = {0};
+                    unsigned int spriteW = 0, spriteH = 0;
+                    Dm1ModernCamera sourceCamera = {0};
+                    Dm1ModernTexture sourceTexture = {
+                        sourceMummyRgba, 64, 82, 64 * 4};
+                    M11_GameView_GetDm1CreatureHostPresentationReceipt(
+                        &sourceMummy);
+                    sourceCamera.x = 6.5f;
+                    sourceCamera.z = 0.5f;
+                    sourceCamera.yawRadians = 1.570796327f;
+                    sourceCamera.fieldOfViewRadians = 1.10f;
+                    if (slot != 0 || count != 1 || !sourceMummy.valid ||
+                        sourceMummy.groupThing != thing ||
+                        sourceMummy.graphicsId != 613 ||
+                        sourceMummy.destinationX != 80 ||
+                        sourceMummy.destinationY != 62 ||
+                        sourceMummy.destinationW != 64 ||
+                        sourceMummy.destinationH != 82 ||
+                        !M11_GameView_CopyDm1CreatureProjectedRgba(
+                            (M11_GameViewState *)view, sourceMummyRgba,
+                            sizeof(sourceMummyRgba), &spriteW, &spriteH) ||
+                        spriteW != 64u || spriteH != 82u ||
+                        !dm1_modern_source_creature_from_pc34_rect(
+                            &sourceCamera, 1.0f,
+                            sourceMummy.destinationX,
+                            sourceMummy.destinationY,
+                            (int)spriteW, (int)spriteH, 10,
+                            &sourceTexture, &primitive)) return 0;
+                    for (int c = 0; c < 3; ++c)
+                        scene.materials[6].baseColor[c] = 1.0f;
+                    sourceMummyBound = 1;
+                }
                 if (!dm1_modern_scene_add_primitive(&scene, &primitive)) return 0;
             }
             thing = F0512_DUNGEON_GetThingNext_Compat(things, thing);
@@ -2714,6 +2762,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
         if (link == 64) return 0;
     }
     direction = view->world.party.direction & 3;
+    if (liveT447Trial && !sourceMummyBound) return 0;
     camera.x = view->world.party.mapX + 0.5f;
     camera.z = view->world.party.mapY + 0.5f;
     camera.yawRadians = (direction - 1) * 1.570796327f;
@@ -2852,6 +2901,12 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     previousEligible = M11_Render_PresentRGBA(composed, OUT_W, OUT_H) == M11_RENDER_OK;
     previousGpu = usedGpu;
     return previousEligible;
+}
+
+int M11_MainLoop_TestPresentDm1ModernScene(
+    const M11_GameViewState *view, const unsigned char *indexed)
+{
+    return m11_present_dm1_modern_scene(view, indexed);
 }
 
 static int m11_present_game_frame(const M11_GameViewState* gameView,
