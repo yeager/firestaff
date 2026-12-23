@@ -10924,3 +10924,7 @@ receipt is retired and the host trial rejects the frame. The T448 trial
 flags cover both authenticated flight frames only.
 
 - DM1 V2 viewport light falloff ignores nonpositive radii and safely handles extreme center coordinates and radii. Focused viewport tests cover these bounds.
+
+## Opt-in T447 party light (2026-12-23)
+
+The camera-facing Mummy receives no direct light from the default direction. A bounded party-light trial reduces its original-media RGB mean absolute error from 32.299 to 19.697, preserving the 7,520-pixel mask and HUD. Nearby static surfaces brighten and their error rises from 74.038 to 98.118. The trial remains opt-in pending scene-wide lighting calibration.
