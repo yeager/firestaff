@@ -571,3 +571,25 @@ profile SHA-256 `96416752be2ec49db607053a763b912f354d174987e9cf28433c7f4b0a04159
 log SHA-256 `86c7d9aab9e74188a9a7f1e779fd3e368d7daf0eaa5d03a84e9330974f5bd709`.
 The original archive SHA-256 remained
 `6d9ce72e827e066d5dd4a9294f0258801bbb32e7cdbe09a20e6b47308fd46a33`.
+
+## Original map4 stair handoff
+
+The retained normal-resource controller follows the two source-open east
+edges after T30386: public strafe-right reaches `(5,6,N)` T30387 and
+`(6,6,N)` T30390, both unoccupied and at least four squares from a live
+group. An ordinary right turn reaches `(6,6,E)` T30391. The existing
+public route then walks to `(6,7,S)` and its F0702/F0705 source projections
+verify the original down stair. The actual forward command at T30396
+transitions to map4 `(1,8,W)` at T30397, HP30/61/48, mana27/8/4,
+poison zero. The map4 creature census found 12 native groups and all 24
+retained original item owners, including Gold, Ra, Teowand, flask and Stars,
+passed their assertions. The bounded entry-only diagnostic exited zero.
+Exact replay with the unmodified 20-key original profile also passed this
+map4 receipt; it stopped later in the map4 riddle prerequisites at T30399
+after a source-paid IAIDO Vi raised his HP61 to77. The map5 route remains
+unverified. Local final result:
+`.codex-scratch/map3-prisoner-map4-final/run-3qdjrz4j/result.json`, exit 1,
+profile SHA-256 `96416752be2ec49db607053a763b912f354d174987e9cf28433c7f4b0a041599`,
+log SHA-256 `9b8828d58c692bf33076d56041685a2da95b047a4713da2e7b9bf2dee6bc0bd7`.
+The original archive SHA-256 remained
+`6d9ce72e827e066d5dd4a9294f0258801bbb32e7cdbe09a20e6b47308fd46a33`.
