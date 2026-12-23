@@ -48,8 +48,20 @@ int dm1_modern_door_bitmap_bind_panel_preview_composed(Dm1ModernScene *scene,
     int x, int z, int depthIndex, int flipMask, int destroyed,
     int thievesEye, const Dm1ModernDoorBitmap *snapshot,
     uint8_t *rgba, size_t rgbaCapacity);
-/* Older G0180/G0183/G0186 frame study only. PC34 I34E uses C696 zones. */
-int dm1_modern_door_bitmap_set_legacy_frame_study_state(Dm1ModernScene *scene,
+/* Fixture-only PC34 C696/F0635 preview state; no live host calls this. */
+int dm1_modern_door_bitmap_set_pc34_zone_preview_state(Dm1ModernScene *scene,
     int x, int z, int doorState);
+
+typedef struct Dm1ModernDoorZoneBlit {
+    int dstX, dstY, width, height; /* Native 224x136 viewport. */
+    int srcX, srcY;                /* Native decoded panel bitmap. */
+} Dm1ModernDoorZoneBlit;
+
+/* Authenticated PC34 English C696/F0635 D1C/D2C/D3C fixture geometry.
+ * Returns 0 for fully open, 1 for vertical/closed, 2 for split movement,
+ * or -1 on unsupported dimensions/state. No live host calls this yet. */
+int dm1_modern_door_pc34_zone_blits(int depthIndex, int doorState,
+    int vertical, int bitmapWidth, int bitmapHeight,
+    Dm1ModernDoorZoneBlit out[2]);
 
 #endif

@@ -1,6 +1,5 @@
 #include "dm1_modern_door_bitmap.h"
 #include "dm1_modern_gl.h"
-#include "dm1_v1_center_door_render_pc34_compat.h"
 #include "firestaff_zip_extract.h"
 #include <SDL3/SDL.h>
 #include <stdint.h>
@@ -64,34 +63,28 @@ static int check_motion_states(Dm1ModernScene *scene,
     if (!dm1_modern_door_bitmap_bind_panel_preview(scene, 5, 9,
             depthIndex, snapshot, rgba, 262144u * 4u) ||
         !dm1_modern_gl_upload_materials(gl, scene) ||
-        !dm1_modern_door_bitmap_set_legacy_frame_study_state(scene, 5, 9, 0) ||
+        !dm1_modern_door_bitmap_set_pc34_zone_preview_state(scene, 5, 9, 0) ||
         !dm1_modern_gl_render(gl, scene, camera, frame) ||
         panel_samples(frame) != 0) return 0;
     for (int state = 1; state <= 4; ++state) {
-        DM1_CenterDoorBlitPc34 sourceBlits[2];
+        Dm1ModernDoorZoneBlit sourceBlits[2];
         int samples;
-        int invalid = 0;
         int expected = (vertical || state == 4) ? 1 : 2;
-        int sourceCount = dm1_v1_center_door_panel_blits_for_cell_pc34(
-                depthIndex, state, vertical, sourceBlits);
+        int sourceCount = dm1_modern_door_pc34_zone_blits(
+                depthIndex, state, vertical,
+                snapshot->panel[depthIndex].width,
+                snapshot->panel[depthIndex].height, sourceBlits);
         printf("D%d %s state=%d sourceSlices=%d\n", depthIndex + 1,
                vertical ? "vertical" : "split", state, sourceCount);
         if (sourceCount != expected ||
-            !dm1_modern_door_bitmap_set_legacy_frame_study_state(scene, 5, 9,
+            !dm1_modern_door_bitmap_set_pc34_zone_preview_state(scene, 5, 9,
                                                               state)) return 0;
-        for (int j = 0; j < sourceCount; ++j) {
+        for (int j = 0; j < sourceCount; ++j)
             if (sourceBlits[j].srcX < 0 || sourceBlits[j].srcY < 0 ||
                 sourceBlits[j].srcX + sourceBlits[j].width >
                     snapshot->panel[depthIndex].width ||
                 sourceBlits[j].srcY + sourceBlits[j].height >
-                    snapshot->panel[depthIndex].height) ++invalid;
-        }
-        if (invalid) {
-            if (dm1_modern_gl_render(gl, scene, camera, frame)) return 0;
-            printf("D%d %s state=%d rejected: source blit exceeds bitmap\n",
-                   depthIndex + 1, vertical ? "vertical" : "split", state);
-            continue;
-        }
+                    snapshot->panel[depthIndex].height) return 0;
         if (!dm1_modern_gl_render(gl, scene, camera, frame)) return 0;
         samples = panel_samples(frame);
         printf("D%d %s state=%d samples=%d\n", depthIndex + 1,
@@ -141,6 +134,31 @@ int main(void)
     door.frontGraphic[2] = 246;
     if (!dm1_modern_door_bitmap_capture(&snapshot, loader, &door,
                                         NULL, 0, 0)) goto done;
+    {
+        /* Independently derived from authenticated PC34 C696 item 696;
+         * see scripts/probes/dm1_pc34_door_zone_receipt.py. */
+        static const int expected[3][2][6] = {
+            {{90,29,7,38,37,0},{132,29,2,38,0,0}},
+            {{90,29,13,38,31,0},{126,29,8,38,0,0}},
+            {{90,29,19,38,25,0},{120,29,14,38,0,0}}
+        };
+        Dm1ModernDoorZoneBlit clipped[2];
+        for (int state = 1; state <= 3; ++state) {
+            if (dm1_modern_door_pc34_zone_blits(2, state, 0,
+                    snapshot.panel[2].width, snapshot.panel[2].height,
+                    clipped) != 2) goto done;
+            for (int half = 0; half < 2; ++half) {
+                const int *e = expected[state-1][half];
+                const Dm1ModernDoorZoneBlit *b = &clipped[half];
+                if (b->dstX != e[0] || b->dstY != e[1] ||
+                    b->width != e[2] || b->height != e[3] ||
+                    b->srcX != e[4] || b->srcY != e[5]) goto done;
+            }
+        }
+        if (dm1_modern_door_pc34_zone_blits(2, 1, 0, 44, 37, clipped) != 2 ||
+            dm1_modern_door_pc34_zone_blits(2, 1, 0, 45, 38, clipped) != -1)
+            goto done;
+    }
     M11_AssetLoader_Shutdown(loader); free(loader); loader = NULL;
     dm1_modern_scene_init(&scene);
     dm1_modern_scene_set_cell(&scene, 5, 9, 1, 3);
@@ -287,16 +305,17 @@ int main(void)
                vertical.panel[0].graphicIndex);
         {
             int previous = 0;
-            if (!dm1_modern_door_bitmap_set_legacy_frame_study_state(&scene, 5, 9,
+            if (!dm1_modern_door_bitmap_set_pc34_zone_preview_state(&scene, 5, 9,
                                                                   0) ||
                 !dm1_modern_gl_render(&gl, &scene, &camera, &frame) ||
                 panel_samples(&frame) != 0) goto done;
             for (int state = 1; state <= 4; ++state) {
-                DM1_CenterDoorBlitPc34 sourceBlits[2];
+                Dm1ModernDoorZoneBlit sourceBlits[2];
                 int samples;
-                if (dm1_v1_center_door_panel_blits_for_cell_pc34(
-                        0, state, 1, sourceBlits) != 1) goto done;
-                if (!dm1_modern_door_bitmap_set_legacy_frame_study_state(
+                if (dm1_modern_door_pc34_zone_blits(0, state, 1,
+                        vertical.panel[0].width, vertical.panel[0].height,
+                        sourceBlits) != 1) goto done;
+                if (!dm1_modern_door_bitmap_set_pc34_zone_preview_state(
                         &scene, 5, 9, state) ||
                     !dm1_modern_gl_render(&gl, &scene, &camera, &frame)) goto done;
                 samples = panel_samples(&frame);
@@ -313,7 +332,7 @@ int main(void)
                                  rgba, 2, 1)) goto done;
     }
     /* Original map0 (1,2) Type0 split movement has the black double-door
-     * ornament; inspect legacy-frame slices without changing live media. */
+     * ornament; inspect PC34 C696/F0635 slices without changing live media. */
     door.rawSquare = 0x9c;
     door.vertical = door.artType = door.mapDoorSet = 0;
     door.ornamentOrdinal = 1;
@@ -329,16 +348,17 @@ int main(void)
         !dm1_modern_gl_upload_materials(&gl, &scene)) goto done;
     {
         int previous = 0;
-        if (!dm1_modern_door_bitmap_set_legacy_frame_study_state(&scene, 5, 9,
+        if (!dm1_modern_door_bitmap_set_pc34_zone_preview_state(&scene, 5, 9,
                                                               0) ||
             !dm1_modern_gl_render(&gl, &scene, &camera, &frame) ||
             panel_samples(&frame) != 0) goto done;
         for (int state = 1; state <= 4; ++state) {
-            DM1_CenterDoorBlitPc34 sourceBlits[2];
+            Dm1ModernDoorZoneBlit sourceBlits[2];
             int samples;
-            if (dm1_v1_center_door_panel_blits_for_cell_pc34(
-                    0, state, 0, sourceBlits) != (state == 4 ? 1 : 2)) goto done;
-            if (!dm1_modern_door_bitmap_set_legacy_frame_study_state(&scene, 5, 9,
+            if (dm1_modern_door_pc34_zone_blits(0, state, 0,
+                    ornamented.panel[0].width, ornamented.panel[0].height,
+                    sourceBlits) != (state == 4 ? 1 : 2)) goto done;
+            if (!dm1_modern_door_bitmap_set_pc34_zone_preview_state(&scene, 5, 9,
                                                                  state) ||
                 !dm1_modern_gl_render(&gl, &scene, &camera, &frame)) goto done;
             samples = panel_samples(&frame);

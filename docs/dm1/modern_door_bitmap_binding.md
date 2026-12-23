@@ -74,21 +74,22 @@ pixels affected by the two special masks.
 
 The original map0 (1,14) Type1 panel uses graphics 251/250/249 and vertical
 travel. A fully closed panel renders with the Type1 source image in the
-hidden GL fixture. An explicitly named legacy-frame study maps the
-G0180/G0183/G0186 blits for states 1–3 onto the door plane: one vertically
-clipped strip for Type1 and two horizontally separated strips for Type0.
-Those frame tables belong to ReDMCSB's MEDIA009 path. They are **not** the
-PC34 I34E source geometry. The legacy blit coordinates choose the visible
-world rectangle and UV crop. State 0 draws only the frame. In the 448×272
-hidden GL study, Type1 material coverage rises 19,205 → 38,647 → 58,089 →
-70,200 pixels from states 1–4; the original ornamented Type0 split study
-at map0 (1,2) rises 17,476 → 34,438 → 51,914 → 70,200. The earlier
+hidden GL fixture. The fixture maps authenticated PC34 C696/F0635 clipped
+spans for states 1–3 onto the door plane: one vertical strip for Type1 and
+two horizontally separated strips for Type0. The native source coordinates
+choose the visible world rectangle and UV crop. State 0 draws only the frame.
+In the 448×272 hidden GL study, Type1 D1 material coverage rises 19,205 →
+38,647 → 58,089 → 70,200 pixels from states 1–4; the original ornamented
+Type0 D1 split study at map0 (1,2) rises 18,200 → 35,620 → 53,300 →
+70,200. The earlier
 ornament-free Type0 panel at map0 (5,9) is vertically moving and is only
-used for closed D1/D2/D3 image selection. These are exploratory coverage
-checks, not PC34 raster
-parity.
+used for closed D1/D2/D3 image selection. D3 split states now render source
+spans inside the 44×38 bitmap; states 1/2/3 cover
+14,300/33,540/52,780 material pixels. These are source-record geometry
+checks, not PC34 raster parity.
 
-D3 split states 1–3 fail closed: G0180 asks for a 40-pixel source slice,
+D3 split states 1–3 previously failed closed in the legacy fixture: G0180
+asks for a 40-pixel source slice,
 while original PC34 G246 decodes to 44×38. This mismatch exposed the
 platform mix rather than missing padding. ReDMCSB `DUNVIEW.C:4218–4337`
 uses G0180 only under `MEDIA009`; PC34 I34E selects `C3730` plus state and
@@ -118,8 +119,8 @@ source Y27; states 2/3 are 21/31 rows from source Y17/Y7. These are native
 224×136 viewport coordinates. The script asserts all source spans remain
 inside 44×38. This is a source-record/F0635 receipt, not a DOSBox image
 comparison. No original emulator partial-door pose has yet been independently
-captured with its source state/tick, so the GPU fixture and live door gate
-remain unchanged. The [prior pinned PCRECOMP probe](../reference/pcrecomp_dm1_pc34_original_probe.md)
+captured with its source state/tick, so the live GPU door gate remains closed.
+The [prior pinned PCRECOMP probe](../reference/pcrecomp_dm1_pc34_original_probe.md)
 unpacked original PC34 `FIRES`, but did not identify F0111/F0635 machine-code addresses or a
 door-state trace. It cannot independently validate a clip coordinate yet.
 

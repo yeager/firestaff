@@ -117,11 +117,7 @@ find_package(OpenGL QUIET)
 if(TARGET SDL3::SDL3 AND OpenGL_FOUND)
     add_library(firestaff_dm1_modern_gl STATIC
         src/engine/dm1_modern_gl.c
-        src/engine/dm1_modern_gl_adapter.c
-        src/dm1/dm1_v1_center_door_render_pc34_compat.c
-        src/dm1/dm1_v1_g0180_pc34_compat.c
-        src/dm1/dm1_v1_g0183_pc34_compat.c
-        src/dm1/dm1_v1_g0186_pc34_compat.c)
+        src/engine/dm1_modern_gl_adapter.c)
     target_include_directories(firestaff_dm1_modern_gl PUBLIC
         ${CMAKE_CURRENT_SOURCE_DIR}/include)
     target_link_libraries(firestaff_dm1_modern_gl PUBLIC SDL3::SDL3)

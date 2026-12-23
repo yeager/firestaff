@@ -102,6 +102,25 @@ def main():
         print("SKIP: FIRESTAFF_DM1_PC34_ARCHIVE is not set")
         return 0
     records = layout_records(graphics_dat(archive))
+    # These are the exact record families compiled into the bounded GL
+    # fixture. Reject an asset change before interpreting any geometry.
+    families = (
+        (3790, 138, (1, 138, 0, 1), (22, 44, 66), (12, 24, 36), (84, 72, 60),
+         (1, 128, 64, 15), (9, 4, 96, 87)),
+        (3760, 135, (1, 135, 0, 0), (16, 31, 46), (8, 16, 24), (56, 48, 40),
+         (1, 127, 80, 24), (9, 4, 64, 59)),
+        (3730, 132, (1, 132, 0, 1), (10, 20, 30), (6, 12, 18), (42, 36, 30),
+         (1, 126, 90, 29), (9, 4, 44, 40)),
+    )
+    for base, parent, closed, vertical_y, first_x, second_x, parent_record, size_record in families:
+        if records[base] != closed or records[parent] != parent_record or \
+           records[parent_record[1]] != size_record:
+            raise ValueError(f"C696 door family {base} parent changed")
+        for state in range(3):
+            if records[base + state + 1] != (4, parent, 0, vertical_y[state]) or \
+               records[base + state + 4] != (2, parent, first_x[state], 0) or \
+               records[base + state + 7] != (1, parent, second_x[state], 0):
+                raise ValueError(f"C696 door family {base} state {state + 1} changed")
     expected = {
         1: ((90, 29, 7, 38, 37, 0), (132, 29, 2, 38, 0, 0)),
         2: ((90, 29, 13, 38, 31, 0), (126, 29, 8, 38, 0, 0)),

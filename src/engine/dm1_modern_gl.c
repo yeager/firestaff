@@ -1,5 +1,5 @@
 #include "dm1_modern_gl.h"
-#include "dm1_v1_center_door_render_pc34_compat.h"
+#include "dm1_modern_door_bitmap.h"
 
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_opengl.h>
@@ -772,36 +772,35 @@ static int door_quad(VertexList *list,const Dm1ModernScene *scene,
  return quad(list,a,b,c,d);
 }
 
-/* Exploratory G0180/G0183/G0186 MEDIA009 frame study. PC34 I34E uses
- * C696/F0635 zones instead; no live host sets panelPreviewMaterialId. */
+/* Authenticated PC34 C696/F0635 partial-door fixture. The Modern host never
+ * sets panelPreviewMaterialId, so this cannot change live presentation. */
 static int door_preview_slices(VertexList *list,const Dm1ModernScene *scene,
     int x,int z,int axis,float sign,unsigned material){
  const Dm1ModernSourceDoor *source=&scene->sourceDoor[z][x];
- DM1_CenterDoorRenderPlanPc34 plan;
- DM1_CenterDoorBlitPc34 blits[2];
+ Dm1ModernDoorZoneBlit blits[2],closed[2];
  int count,i;
- if(!dm1_v1_center_door_render_plan_for_depth_pc34(
-        source->panelPreviewDepthIndex,&plan))return 0;
- count=dm1_v1_center_door_panel_blits_for_cell_pc34(
+ int panelW=scene->materials[material].albedo.width;
+ int panelH=scene->materials[material].albedo.height;
+ if(dm1_modern_door_pc34_zone_blits(source->panelPreviewDepthIndex,
+        4,source->vertical,panelW,panelH,closed)!=1)return 0;
+ count=dm1_modern_door_pc34_zone_blits(
         source->panelPreviewDepthIndex,source->panelPreviewDoorState,
-        source->vertical,blits);
- if(source->panelPreviewDoorState!=0&&count==0)return 0;
- if(scene->materials[material].albedo.width<=0||
-    scene->materials[material].albedo.height<=0)return 0;
+        source->vertical,panelW,panelH,blits);
+ if(count<0)return 0;
  for(i=0;i<count;i++){
-  const DM1_CenterDoorBlitPc34 *b=&blits[i];
-  const float left=0.13f+0.74f*(b->dstX-plan.closedPanel.dstX)/plan.closedPanel.width;
-  const float right=0.13f+0.74f*(b->dstX+b->width-plan.closedPanel.dstX)/plan.closedPanel.width;
-  const float top=0.34f-0.77f*(b->dstY-plan.closedPanel.dstY)/plan.closedPanel.height;
-  const float bottom=0.34f-0.77f*(b->dstY+b->height-plan.closedPanel.dstY)/plan.closedPanel.height;
-  const float u0=(float)b->srcX/scene->materials[material].albedo.width;
-  const float u1=(float)(b->srcX+b->width)/scene->materials[material].albedo.width;
-  const float v0=(float)b->srcY/scene->materials[material].albedo.height;
-  const float v1=(float)(b->srcY+b->height)/scene->materials[material].albedo.height;
+  const Dm1ModernDoorZoneBlit *b=&blits[i],*c=&closed[0];
+  const float left=0.13f+0.74f*(b->dstX-c->dstX)/(float)c->width;
+  const float right=0.13f+0.74f*(b->dstX+b->width-c->dstX)/(float)c->width;
+  const float top=0.34f-0.77f*(b->dstY-c->dstY)/(float)c->height;
+  const float bottom=0.34f-0.77f*(b->dstY+b->height-c->dstY)/(float)c->height;
+  const float u0=(float)b->srcX/panelW;
+  const float u1=(float)(b->srcX+b->width)/panelW;
+  const float v0=(float)b->srcY/panelH;
+  const float v1=(float)(b->srcY+b->height)/panelH;
   GlVertex *v;
   if(b->width<=0||b->height<=0||b->srcX<0||b->srcY<0||
-     b->srcX+b->width>scene->materials[material].albedo.width||
-     b->srcY+b->height>scene->materials[material].albedo.height)return 0;
+     b->srcX+b->width>panelW||
+     b->srcY+b->height>panelH)return 0;
   if(!door_quad(list,scene,x,z,axis,sign,material,left,right,bottom,top,
                 1.0f,0.0f))return 0;
   v=&list->data[list->count-6];
