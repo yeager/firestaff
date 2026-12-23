@@ -647,13 +647,16 @@ int dm1_modern_tonemap_rgba8(const Dm1ModernFrame *frame,uint8_t *rgba8,
                              int strideBytes,float exposure){
  int x,y,c;
  if(!frame||!frame->hdrRgb||!rgba8||frame->width<=0||frame->height<=0||
-    strideBytes<frame->width*4||exposure<=0.0f)return 0;
+    strideBytes<frame->width*4||!isfinite(exposure)||exposure<=0.0f)return 0;
  for(y=0;y<frame->height;y++){
   uint8_t *row=rgba8+(size_t)y*strideBytes;
   for(x=0;x<frame->width;x++){
    size_t i=(size_t)y*frame->width+x;
    for(c=0;c<3;c++){
     float v=fmaxf(0.0f,frame->hdrRgb[i*3+c]*exposure);
+    /* The ACES curve clips to white above 8. Saturate before its quadratic
+     * terms overflow on extreme HDR radiance or admitted exposure values. */
+    if(v>=8.0f){row[x*4+c]=255;continue;}
     float mapped=(v*(2.51f*v+0.03f))/(v*(2.43f*v+0.59f)+0.14f);
     row[x*4+c]=(uint8_t)(powf(limit(mapped,0.0f,1.0f),1.0f/2.2f)*255.0f+0.5f);
    }
