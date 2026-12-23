@@ -102,6 +102,8 @@ typedef struct GlState {
  int panelPreviewReady;
  uint64_t panelPreviewHash;
  int panelPreviewWidth,panelPreviewHeight;
+ uint64_t spriteUploadHash[DM1_MODERN_PRIMITIVE_CAPACITY];
+ uint8_t spriteUploadValid[DM1_MODERN_PRIMITIVE_CAPACITY];
  int environmentLevels;
  int width,height;
  SDL_GLContext ownerContext;
@@ -1055,8 +1057,14 @@ static void upload_sprites(GlState *state,const Dm1ModernScene *scene){
     for(c=0;c<4;c++)surface[(y*128+x)*4+c]=source[c];
    }
   }
+  uint64_t hash=UINT64_C(1469598103934665603);
+  for(size_t byte=0;byte<sizeof(surface);byte++)
+   hash=(hash^surface[byte])*UINT64_C(1099511628211);
+  if(state->spriteUploadValid[i]&&state->spriteUploadHash[i]==hash)continue;
   g->TexSubImage3D(GL_TEXTURE_2D_ARRAY,0,0,0,i,128,128,1,
                    GL_RGBA,GL_UNSIGNED_BYTE,surface);
+  state->spriteUploadHash[i]=hash;
+  state->spriteUploadValid[i]=1;
  }
 }
 

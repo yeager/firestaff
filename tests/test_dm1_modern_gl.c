@@ -360,6 +360,22 @@ int main(void){
   opaqueColor=frame.hdrRgb[center*3];
   opaqueVelocity=frame.velocityXy[center*2];
   assert(opaqueVelocity<0.0f&&reference.velocityXy[center*2]<0.0f);
+  {
+   uint8_t mutableSprite[4];
+   memcpy(mutableSprite,sprite,sizeof(mutableSprite));
+   scene.primitives[0].sprite=(Dm1ModernTexture){mutableSprite,1,1,4};
+   assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
+   assert(frame.materialId[center]==3);
+   assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
+   assert(frame.materialId[center]==3);
+   mutableSprite[3]=0;
+   assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
+   assert(frame.materialId[center]==2);
+   mutableSprite[3]=255;
+   assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
+   assert(frame.materialId[center]==3);
+   scene.primitives[0].sprite=(Dm1ModernTexture){sprite,1,1,4};
+  }
   scene.primitives[0].sourceCreatureType=1; /* ReDMCSB swamp slime. */
   {
    int meshPixels=0;
