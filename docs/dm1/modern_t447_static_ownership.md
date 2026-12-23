@@ -30,6 +30,18 @@ differential attributes one to G526 and six to G527. Thus a second tiny
 source item draw remains absent from the test-only Modern scene. The live
 guard remains closed.
 
+The PC34 F0115 draw list now retains each floor-item material receipt in
+source order for the current frame. The T447 original-media probe checks
+G526 Thing `0xa8d0` at `(102,96) 8×5` and G527 Thing `0xa8fa` at
+`(99,97) 12×4`, both from map 1 `(6,3)` cell 2. Callers can copy each
+projected RGBA rectangle by ordinal without replacing the existing final
+floor-item receipt. These rectangles precede later source compositor passes;
+their alpha does not by itself establish final ownership.
+The focused test renders each rectangle separately through the 448×272
+Modern CPU item path and checks every material-mask pixel against the doubled
+source alpha mask. Both masks match with zero placement errors. This is a
+test-only placement check, not a combined frame or live-scene admission.
+
 No scene geometry correction is admitted from one pose. Clipping Modern
 walls to the source final mask would discard physical depth, while changing
 the global camera projection could alter previously verified corridors and
