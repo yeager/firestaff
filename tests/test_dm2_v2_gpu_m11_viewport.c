@@ -100,10 +100,14 @@ int main(int argc, char **argv)
     DM2_V2_SceneCells wall_cells = {0};
     DM2_V2_WallMaterialSnapshot wall = {0};
     SDL_GPUTexture *pbr_albedo = NULL, *pbr_normal = NULL;
-    SDL_GPUTexture *pbr_roughness = NULL;
+    SDL_GPUTexture *pbr_roughness = NULL, *pbr_filter = NULL;
     DM2_V2_GPUSceneFaceMaterial pbr_face = {0};
     static const uint8_t tilted_normal[4] = {255u, 128u, 128u, 255u};
     static const uint8_t matte_roughness[4] = {64u, 64u, 64u, 255u};
+    static const uint8_t filter_rgba[16] = {
+        255u, 0u, 0u, 255u, 0u, 0u, 0u, 255u,
+        0u, 0u, 0u, 255u, 0u, 0u, 0u, 255u
+    };
     uint8_t wall_rgba[16] = {
         128, 64, 32, 255, 128, 64, 32, 255,
         128, 64, 32, 255, 128, 64, 32, 255
@@ -111,6 +115,7 @@ int main(int argc, char **argv)
     uint8_t unfogged[3], fogged[3];
     uint8_t flat_face[3], textured_face[3];
     uint8_t pbr_flat[3], pbr_bumped[3], pbr_mapped[3];
+    uint8_t pbr_nearest[3], pbr_linear[3];
     uint64_t cache_epoch_before = 0u;
     int result = 1;
 
@@ -373,6 +378,26 @@ int main(int argc, char **argv)
     if (!draw_face_material(&owner, &frame, &live_scene.mesh, &pbr_face,
             wrapped, renderer, framebuffer, pbr_mapped) ||
         memcmp(pbr_flat, pbr_mapped, sizeof(pbr_flat)) == 0) goto done;
+    pbr_filter = dm2_v2_gpu_rgba_material_upload(owner.device,
+        filter_rgba, 2u, 2u, sizeof(filter_rgba));
+    if (!pbr_filter) goto done;
+    pbr_face.roughness_texture = NULL;
+    pbr_face.texture = pbr_filter;
+    {
+        SDL_GPUSampler *linear = owner.scene.pbr_sampler;
+        owner.scene.pbr_sampler = owner.scene.material_sampler;
+        int nearest_ok = draw_face_material(&owner, &frame, &live_scene.mesh,
+            &pbr_face, wrapped, renderer, framebuffer, pbr_nearest);
+        owner.scene.pbr_sampler = linear;
+        if (!nearest_ok ||
+            !draw_face_material(&owner, &frame, &live_scene.mesh, &pbr_face,
+                wrapped, renderer, framebuffer, pbr_linear) ||
+            abs((int)pbr_linear[0] - (int)pbr_nearest[0]) < 3) {
+            fprintf(stderr, "PBR filtering: nearest=%u linear=%u\n",
+                pbr_nearest[0], pbr_linear[0]);
+            goto done;
+        }
+    }
     frame.albedo_metallic[3] = 0.0f;
     /* A live accepted V1 plane is already under the alpha-composited scene.
      * Until it has a source-backed 3D projection, its flat slab must not
@@ -413,6 +438,7 @@ done:
     if (pbr_albedo) SDL_ReleaseGPUTexture(owner.device, pbr_albedo);
     if (pbr_normal) SDL_ReleaseGPUTexture(owner.device, pbr_normal);
     if (pbr_roughness) SDL_ReleaseGPUTexture(owner.device, pbr_roughness);
+    if (pbr_filter) SDL_ReleaseGPUTexture(owner.device, pbr_filter);
     dm2_v2_gpu_frame_owner_destroy(&owner);
     M11_Render_Shutdown();
     free(vertex_code);

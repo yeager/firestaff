@@ -17,6 +17,7 @@ typedef struct DM2_V2_GPUScene {
     SDL_GPUTexture *neutral_normal;
     SDL_GPUTexture *neutral_roughness;
     SDL_GPUSampler *material_sampler;
+    SDL_GPUSampler *pbr_sampler;
     SDL_GPUTextureFormat color_format;
     unsigned width;
     unsigned height;

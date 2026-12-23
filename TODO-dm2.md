@@ -5970,3 +5970,6 @@ the optional GPU shader now accepts separate linear normal and roughness maps
 for unlit PBR materials, but no authenticated live DM2 surface supplies those
 maps. Source-backed 3D geometry, HDRI, contact shadows, cinematic post passes,
 and matched DOS visual parity remain open.
+Unlit PBR textures now use linear sampling while source-display panels retain
+nearest sampling. Mipmaps, anisotropic filtering and frame-time measurements
+remain open before this can be selected as a production material policy.

@@ -4216,3 +4216,13 @@ the GPU. Local SPIR-V compilation, GPU readback, door depth and live DOS
 launch pass. No authenticated unlit DM2 material maps are yet bound to the
 live scene, so this is renderer capability rather than a claim of AAA visual
 quality or original-executable parity.
+
+## Optional DM2 V2 PBR texture filtering
+
+The opt-in GPU scene now selects a linear sampler for unlit PBR albedo,
+normal and roughness textures while keeping source-display wall panels on
+nearest sampling. The offscreen viewport test compares the same two-by-two
+PBR texture through both samplers and observes a different pixel, while its
+source-display midtone check remains within one RGB level. The GPU viewport
+and door-depth tests pass. No authenticated unlit PBR map is bound to the live
+DOS scene, so this does not change current source artwork or prove parity.

@@ -8,6 +8,8 @@ void dm2_v2_gpu_scene_destroy(DM2_V2_GPUScene *scene)
     if (scene->pipeline) SDL_ReleaseGPUGraphicsPipeline(scene->device, scene->pipeline);
     if (scene->material_sampler)
         SDL_ReleaseGPUSampler(scene->device, scene->material_sampler);
+    if (scene->pbr_sampler)
+        SDL_ReleaseGPUSampler(scene->device, scene->pbr_sampler);
     if (scene->neutral_material)
         SDL_ReleaseGPUTexture(scene->device, scene->neutral_material);
     if (scene->neutral_normal)
@@ -82,6 +84,12 @@ int dm2_v2_gpu_scene_init(DM2_V2_GPUScene *scene, SDL_GPUDevice *device,
     sampler.address_mode_w = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE;
     scene->material_sampler = SDL_CreateGPUSampler(device, &sampler);
     if (!scene->material_sampler) goto fail;
+    /* Preserve source pixels, but interpolate unlit PBR data in linear
+     * texture space when a face projects across more than one texel. */
+    sampler.min_filter = SDL_GPU_FILTER_LINEAR;
+    sampler.mag_filter = SDL_GPU_FILTER_LINEAR;
+    scene->pbr_sampler = SDL_CreateGPUSampler(device, &sampler);
+    if (!scene->pbr_sampler) goto fail;
     memset(&pipeline, 0, sizeof(pipeline));
     memset(&color_desc, 0, sizeof(color_desc));
     color_desc.format = color_format;
@@ -126,7 +134,9 @@ static void dm2_v2_gpu_scene_bind_face(DM2_V2_GPUScene *scene,
     bindings[2].texture = material && material->roughness_texture ?
         material->roughness_texture : scene->neutral_roughness;
     for (unsigned i = 0u; i < 3u; ++i)
-        bindings[i].sampler = scene->material_sampler;
+        bindings[i].sampler = material &&
+            material->mode == DM2_V2_GPU_SCENE_MATERIAL_PBR ?
+            scene->pbr_sampler : scene->material_sampler;
     SDL_BindGPUFragmentSamplers(pass, 0u, bindings, 3u);
     memset(draw_frame.material_uv_rect, 0,
            sizeof(draw_frame.material_uv_rect));
@@ -196,7 +206,8 @@ static int dm2_v2_gpu_scene_draw_internal(DM2_V2_GPUScene *scene,
     SDL_GPURenderPass *pass;
     if (!scene || !scene->pipeline || !scene->depth ||
         !scene->neutral_material || !scene->neutral_normal ||
-        !scene->neutral_roughness || !scene->material_sampler || !commands ||
+        !scene->neutral_roughness || !scene->material_sampler ||
+        !scene->pbr_sampler || !commands ||
         !color || !frame) return 0;
     if (materials && !mesh) return 0;
     if (mesh && (mesh->count > DM2_V2_SCENE_CELL_COUNT ||
