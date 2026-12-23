@@ -17,6 +17,7 @@
 #include "dm1_modern_scene.h"
 #include "dm1_modern_t447_item_probe.h"
 #include "dm1_modern_t447_door_probe.h"
+#include "dm1_modern_t447_wall_probe.h"
 #include "dm1_v1_center_door_render_pc34_compat.h"
 #ifdef FIRESTAFF_T447_GL
 #include "dm1_modern_gl.h"
@@ -526,6 +527,53 @@ done:
 }
 #endif
 
+static int probe_t447_uncovered_item_graphics(M11_GameViewState *state,
+    const int *x, const int *y, unsigned count)
+{
+    uint8_t *variant[2] = {malloc(320u * 200u), malloc(320u * 200u)};
+    uint8_t *base = malloc(320u * 200u);
+    uint8_t *restored = malloc(320u * 200u);
+    static const unsigned graphics[2] = {526u, 527u};
+    int ok = 0;
+    if (!variant[0] || !variant[1] || !base || !restored || count != 7u)
+        goto done;
+    M11_GameView_Draw(state, base, 320, 200);
+    for (unsigned which = 0; which < 2; ++which) {
+        unsigned graphic = graphics[which];
+        const M11_AssetSlot *slot = M11_AssetLoader_Load(
+            &state->assetLoader, graphic);
+        uint8_t *original;
+        size_t bytes;
+        unsigned changed = 0;
+        if (!slot || !slot->pixels || !slot->width || !slot->height ||
+            slot->width > 1024u || slot->height > 1024u) goto done;
+        bytes = (size_t)slot->width * slot->height;
+        original = malloc(bytes);
+        if (!original) goto done;
+        memcpy(original, slot->pixels, bytes);
+        for (int pass = 0; pass < 2; ++pass) {
+            for (size_t i = 0; i < bytes; ++i)
+                slot->pixels[i] = original[i] == 10u ? 10u :
+                    (pass ? 15u : 0u);
+            M11_GameView_Draw(state, variant[pass], 320, 200);
+        }
+        for (unsigned i = 0; i < count; ++i)
+            changed += variant[0][y[i] * 320 + x[i]] !=
+                       variant[1][y[i] * 320 + x[i]];
+        memcpy(slot->pixels, original, bytes);
+        free(original);
+        printf("T447 uncovered item graphic G%u owns %u/%u\n",
+               graphic, changed, count);
+        if (changed != (which == 0 ? 1u : 6u)) goto done;
+    }
+    M11_GameView_Draw(state, restored, 320, 200);
+    ok = memcmp(base, restored, 320u * 200u) == 0;
+done:
+    free(variant[0]); free(variant[1]);
+    free(base); free(restored);
+    return ok;
+}
+
 static int measure_t447_full_grid(M11_GameViewState *state,
     Dm1ModernScene *scene, const Dm1ModernCamera *camera,
     Dm1ModernFrame *frame, uint8_t *modernRgba,
@@ -537,6 +585,21 @@ static int measure_t447_full_grid(M11_GameViewState *state,
     const struct DungeonMapTiles_Compat *tiles = &state->world.dungeon->tiles[1];
     unsigned long long ownerRgb = 0, staticRgb = 0;
     unsigned ownerChannels = 0, staticChannels = 0, ownerMaskChanged = 0;
+    Dm1ModernT447WallProbeResult wall = {0};
+    uint8_t *wallMask = malloc(320u * 200u * 3u);
+    uint8_t *floorMask = wallMask ? wallMask + 320u * 200u : NULL;
+    uint8_t *ceilingMask = floorMask ? floorMask + 320u * 200u : NULL;
+    unsigned wallTp = 0, wallFp = 0, wallFn = 0;
+    unsigned floorTp = 0, floorFp = 0, floorFn = 0;
+    unsigned ceilTp = 0, ceilFp = 0, ceilFn = 0;
+    unsigned fpBand[3][3] = {{0}}, fnBand[3][3] = {{0}};
+    unsigned sourceUncovered = 0, sourceOverlap = 0;
+    int uncoveredX[16] = {0}, uncoveredY[16] = {0};
+    int firstUncoveredX = -1, firstUncoveredY = -1;
+    if (!wallMask || !dm1_modern_t447_wall_probe(state, &wall,
+            wallMask, floorMask, ceilingMask, 320u * 200u)) {
+        free(wallMask); return 0;
+    }
     for (int z = 0; z < 32; ++z) for (int x = 0; x < 32; ++x) {
         int solid = 1, sourceClass = 0;
         if (x < map->width && z < map->height) {
@@ -552,18 +615,48 @@ static int measure_t447_full_grid(M11_GameViewState *state,
             solid = sourceClass == 0 || sourceClass == 4;
         }
         if (!dm1_modern_scene_set_cell(scene, x, z, solid,
-                sourceClass == 4 ? 3u : 0u)) return 0;
+                sourceClass == 4 ? 3u : 0u)) {
+            free(wallMask); return 0;
+        }
         scene->sourceClass[z][x] = (uint8_t)sourceClass;
     }
     if (!dm1_modern_scene_render(scene, camera, frame) ||
-        !dm1_modern_tonemap_rgba8(frame, modernRgba, W * 4, 1.0f)) return 0;
+        !dm1_modern_tonemap_rgba8(frame, modernRgba, W * 4, 1.0f)) {
+        free(wallMask); return 0;
+    }
     for (int y = 0; y < H; ++y) for (int x = 0; x < W; ++x) {
         size_t at = (size_t)y * W + x;
         int owner = isolatedMask[at] == 6 || isolatedMask[at] == 13 ||
             isolatedMask[at] == 14 || isolatedMask[at] == 15;
+        int sourceWall = wallMask[((y / 2) + 33) * 320 + x / 2] != 0;
+        int sourceFloor = floorMask[((y / 2) + 33) * 320 + x / 2] != 0;
+        int sourceCeil = ceilingMask[((y / 2) + 33) * 320 + x / 2] != 0;
+        int staticPixel = frame->materialId[at] != 6 &&
+            frame->materialId[at] != 13 && frame->materialId[at] != 14 &&
+            frame->materialId[at] != 15;
+        int modernWall = fabsf(frame->normalXyz[at * 3u + 1u]) < 0.5f &&
+            frame->depth[at] > 0.0f && staticPixel;
+        int modernFloor = frame->normalXyz[at * 3u + 1u] > 0.5f && staticPixel;
+        int modernCeil = frame->normalXyz[at * 3u + 1u] < -0.5f && staticPixel;
         const uint8_t *sourceRgb = rgb[sourceFrame[
             ((y / 2) + 33) * 320 + x / 2]];
         ownerMaskChanged += owner && frame->materialId[at] != isolatedMask[at];
+        if (sourceWall && modernWall) ++wallTp;
+        else if (modernWall) {
+            ++wallFp;
+            ++fpBand[y < 91 ? 0 : y < 181 ? 1 : 2]
+                    [x < 149 ? 0 : x < 299 ? 1 : 2];
+        } else if (sourceWall) {
+            ++wallFn;
+            ++fnBand[y < 91 ? 0 : y < 181 ? 1 : 2]
+                    [x < 149 ? 0 : x < 299 ? 1 : 2];
+        }
+        if (sourceFloor && modernFloor) ++floorTp;
+        else if (modernFloor) ++floorFp;
+        else if (sourceFloor) ++floorFn;
+        if (sourceCeil && modernCeil) ++ceilTp;
+        else if (modernCeil) ++ceilFp;
+        else if (sourceCeil) ++ceilFn;
         for (int channel = 0; channel < 3; ++channel) {
             int delta = abs((int)sourceRgb[channel] -
                 (int)modernRgba[at * 4u + (size_t)channel]);
@@ -579,6 +672,54 @@ static int measure_t447_full_grid(M11_GameViewState *state,
            (double)ownerRgb / ownerChannels,
            (double)staticRgb / staticChannels, ownerMaskChanged,
            (double)(ownerRgb + staticRgb) / (640.0 * 400.0 * 3.0));
+    printf("T447 source wall set=%d loaded=%u final=%u doubled="
+           "%u modern_tp=%u fp=%u fn=%u IoU=%.4f\n",
+           wall.wallSet, wall.loadedGraphics, wall.finalOwned,
+           wall.finalOwned * 4u, wallTp, wallFp, wallFn,
+           (double)wallTp / (double)(wallTp + wallFp + wallFn));
+    printf("T447 source floor set=%d floor=%u ceiling=%u "
+           "floor_tp=%u fp=%u fn=%u IoU=%.4f "
+           "ceiling_tp=%u fp=%u fn=%u IoU=%.4f\n",
+           wall.floorSet, wall.floorOwned, wall.ceilingOwned,
+           floorTp, floorFp, floorFn,
+           (double)floorTp / (double)(floorTp + floorFp + floorFn),
+           ceilTp, ceilFp, ceilFn,
+           (double)ceilTp / (double)(ceilTp + ceilFp + ceilFn));
+    for (int band = 0; band < 3; ++band)
+        printf("T447 wall band y%d fp=%u,%u,%u fn=%u,%u,%u\n",
+               band, fpBand[band][0], fpBand[band][1], fpBand[band][2],
+               fnBand[band][0], fnBand[band][1], fnBand[band][2]);
+    for (int sy = 33; sy < 169; ++sy) for (int sx = 0; sx < 224; ++sx) {
+        size_t sourceAt = (size_t)sy * 320u + sx;
+        uint16_t owner = isolatedMask[((sy - 33) * 2u) * W + sx * 2u];
+        unsigned categories = wallMask[sourceAt] + floorMask[sourceAt] +
+            ceilingMask[sourceAt] +
+            (owner == 6 || owner == 13 || owner == 14 || owner == 15);
+        if (!categories) {
+            ++sourceUncovered;
+            if (sourceUncovered <= 16u) {
+                uncoveredX[sourceUncovered - 1u] = sx;
+                uncoveredY[sourceUncovered - 1u] = sy;
+            }
+            if (sourceUncovered <= 12u)
+                printf("T447 uncovered source pixel (%d,%d) index=%u\n",
+                       sx, sy, sourceFrame[sourceAt]);
+            if (firstUncoveredX < 0) {
+                firstUncoveredX = sx; firstUncoveredY = sy;
+            }
+        } else if (categories > 1) ++sourceOverlap;
+    }
+    printf("T447 source static+objects uncovered=%u overlap=%u "
+           "first_uncovered=(%d,%d)\n", sourceUncovered, sourceOverlap,
+           firstUncoveredX, firstUncoveredY);
+    if (wall.wallSet != 0 || wall.floorSet != 0 ||
+        wall.finalOwned != 11497u || wall.floorOwned != 8257u ||
+        wall.ceilingOwned != 3843u || sourceUncovered != 7u ||
+        sourceOverlap != 0u || wallTp != 44488u || wallFp != 21868u ||
+        wallFn != 1500u) { free(wallMask); return 0; }
+    if (!probe_t447_uncovered_item_graphics(state, uncoveredX, uncoveredY,
+            sourceUncovered)) { free(wallMask); return 0; }
+    free(wallMask);
 #ifdef FIRESTAFF_T447_GL
     return verify_t447_frame_gpu(scene, camera, frame, 0);
 #else

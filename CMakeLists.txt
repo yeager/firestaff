@@ -15069,7 +15069,8 @@ if(BUILD_TESTING)
         add_executable(test_m11_dm1_pc34_first_monster_combat_real
             tests/test_m11_dm1_pc34_first_monster_combat_real.c
             tests/dm1_modern_t447_item_probe.c
-            tests/dm1_modern_t447_door_probe.c)
+            tests/dm1_modern_t447_door_probe.c
+            tests/dm1_modern_t447_wall_probe.c)
         target_link_libraries(test_m11_dm1_pc34_first_monster_combat_real PRIVATE firestaff_m11)
         if(NOT MSVC)
             target_compile_options(test_m11_dm1_pc34_first_monster_combat_real PRIVATE -Wall -Wextra -O2)
