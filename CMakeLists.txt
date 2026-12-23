@@ -9272,6 +9272,35 @@ endif()
 if(CSB_V2_SOURCES)
     target_link_libraries(firestaff_m11 PUBLIC firestaff_csb_v2)
 endif()
+if(CSB_V2_SOURCES AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    find_package(OpenGL QUIET)
+    if(OpenGL_FOUND)
+        # The F31 source scene stays isolated until M11 can admit the 3D
+        # presentation. Build the owned SDL/OpenGL bridge independently.
+        add_library(firestaff_csb_v22_gpu STATIC EXCLUDE_FROM_ALL
+            src/csb_gpu/csb_v22_gl_renderer.c
+            src/csb_gpu/csb_v22_gl_viewport.c
+            src/csb_gpu/csb_v22_gl_session.c
+            src/csb_gpu/csb_v22_gl_frame_bridge.c)
+        target_include_directories(firestaff_csb_v22_gpu PUBLIC
+            ${CMAKE_CURRENT_SOURCE_DIR}/include)
+        target_link_libraries(firestaff_csb_v22_gpu PUBLIC
+            firestaff_csb_v2 firestaff_m10 SDL3::SDL3 OpenGL::GL m)
+        target_compile_options(firestaff_csb_v22_gpu PRIVATE
+            -Wall -Wextra -O2)
+    endif()
+endif()
+if(CSB_V2_SOURCES AND EXISTS
+   "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_csb_v22_actor_detail.c")
+    add_executable(test_csb_v22_actor_detail
+        tests/test_csb_v22_actor_detail.c
+        src/csb/csb_v22_actor_detail.c)
+    target_include_directories(test_csb_v22_actor_detail PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    target_link_libraries(test_csb_v22_actor_detail PRIVATE m)
+    add_test(NAME csb_v22_actor_detail
+        COMMAND test_csb_v22_actor_detail)
+endif()
 if(DM2_V2_SOURCES)
     target_link_libraries(firestaff_m11 PUBLIC firestaff_dm2_v2)
 endif()

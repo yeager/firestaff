@@ -1,0 +1,150 @@
+#include "csb_v22_fmtowns_mummy_material.h"
+#include "csb_v22_fmtowns_material.h"
+#include "csb_v22_mummy_mesh.h"
+
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+
+static uint8_t *read_bounded(const char *path, size_t *size)
+{
+    FILE *file;
+    long length;
+    uint8_t *bytes;
+    if (!path || !size || !(file = fopen(path, "rb"))) return NULL;
+    if (fseek(file, 0, SEEK_END) != 0 ||
+        (length = ftell(file)) <= 0 || length > 16 * 1024 * 1024 ||
+        fseek(file, 0, SEEK_SET) != 0 ||
+        !(bytes = (uint8_t *)malloc((size_t)length))) {
+        fclose(file);
+        return NULL;
+    }
+    if (fread(bytes, 1, (size_t)length, file) != (size_t)length) {
+        free(bytes);
+        fclose(file);
+        return NULL;
+    }
+    fclose(file);
+    *size = (size_t)length;
+    return bytes;
+}
+
+static int check_edition(const char *graphics_path, const char *executable_path)
+{
+    uint8_t rgba[CSB_V22_F31_MUMMY_MAX_RGBA_BYTES];
+    uint8_t palette[256][3];
+    uint8_t *graphics = NULL, *executable = NULL;
+    size_t graphics_size = 0, executable_size = 0;
+    size_t transparent = 0, opaque = 0, i;
+    int width, height, ok = 0;
+    graphics = read_bounded(graphics_path, &graphics_size);
+    executable = read_bounded(executable_path, &executable_size);
+    if (!graphics || !executable ||
+        !csb_v22_fmtowns_base_palette_rgb6(
+            executable, executable_size, 0, palette) ||
+        !csb_v22_fmtowns_scroll_build(
+            graphics, graphics_size, palette, rgba, sizeof(rgba),
+            &width, &height) || width != 39 || height != 8)
+        goto cleanup;
+    for (i = 0; i < (size_t)width * height; ++i) {
+        if (rgba[i * 4u + 3u] == 0u) ++transparent;
+        else if (rgba[i * 4u + 3u] == 255u) ++opaque;
+        else goto cleanup;
+    }
+    if (!transparent || !opaque || transparent + opaque != 312u) goto cleanup;
+    printf("original F31 scroll: 39x8 opaque=%zu transparent=%zu\n",
+           opaque, transparent);
+    for (int subtype = 0; subtype <= 20; ++subtype) {
+        transparent = opaque = 0;
+        if (!csb_v22_fmtowns_potion_build(
+                graphics, graphics_size, palette, subtype, rgba,
+                sizeof(rgba), &width, &height) || width < 1 || height < 1)
+            goto cleanup;
+        for (i = 0; i < (size_t)width * height; ++i) {
+            if (rgba[i * 4u + 3u] == 0u) ++transparent;
+            else if (rgba[i * 4u + 3u] == 255u) ++opaque;
+            else goto cleanup;
+        }
+        if (!transparent || !opaque ||
+            transparent + opaque != (size_t)width * height) goto cleanup;
+        if (subtype == 0 || subtype == 6)
+            printf("potion subtype=%d size=%dx%d opaque=%zu transparent=%zu\n",
+                   subtype, width, height, opaque, transparent);
+    }
+    if (csb_v22_fmtowns_potion_build(
+            graphics, graphics_size, palette, 21, rgba,
+            sizeof(rgba), &width, &height)) goto cleanup;
+    puts("original F31 potion aspects: all 21 source subtypes decoded");
+    if (!csb_v22_fmtowns_chest_build(
+            graphics, graphics_size, palette, rgba, sizeof(rgba),
+            &width, &height)) goto cleanup;
+    transparent = opaque = 0;
+    for (i = 0; i < (size_t)width * height; ++i) {
+        if (rgba[i * 4u + 3u] == 0u) ++transparent;
+        else if (rgba[i * 4u + 3u] == 255u) ++opaque;
+        else goto cleanup;
+    }
+    if (!transparent || !opaque ||
+        transparent + opaque != (size_t)width * height) goto cleanup;
+    printf("original F31 chest: %dx%d opaque=%zu transparent=%zu\n",
+           width, height, opaque, transparent);
+    {
+        static const int family_count[11] = {
+            0, 0, 0, 0, 0, 46, 58, 1, 21, 1, 53
+        };
+        CSB_V22_MummyMesh *mesh = malloc(sizeof(*mesh));
+        int decoded = 0, widest = 0, widest_type = -1, widest_subtype = -1;
+        if (!mesh) goto cleanup;
+        for (int type = 5; type <= 10; ++type) {
+            for (int subtype = 0; subtype < family_count[type]; ++subtype) {
+                if (!csb_v22_fmtowns_floor_object_build(
+                        graphics, graphics_size, palette, type, subtype,
+                        rgba, sizeof(rgba), &width, &height)) {
+                    fprintf(stderr, "floor mapping failed type=%d subtype=%d\n",
+                            type, subtype);
+                    goto cleanup;
+                }
+                if (!csb_v22_mummy_mesh_build(
+                        rgba, (size_t)width * height * 4u,
+                        width, height, mesh)) {
+                    fprintf(stderr, "floor mesh failed type=%d subtype=%d\n",
+                            type, subtype);
+                    free(mesh);
+                    goto cleanup;
+                }
+                if (width > widest) {
+                    widest = width;
+                    widest_type = type;
+                    widest_subtype = subtype;
+                }
+                ++decoded;
+            }
+            if (csb_v22_fmtowns_floor_object_build(
+                    graphics, graphics_size, palette, type,
+                    family_count[type], rgba, sizeof(rgba),
+                    &width, &height)) {
+                free(mesh);
+                goto cleanup;
+            }
+        }
+        free(mesh);
+        if (widest <= 64) goto cleanup;
+        printf("original F31 floor object mappings decoded=%d widest=%d type=%d subtype=%d\n",
+               decoded, widest, widest_type, widest_subtype);
+    }
+    ok = 1;
+cleanup:
+    free(graphics);
+    free(executable);
+    return ok;
+}
+
+int main(int argc, char **argv)
+{
+    if (argc != 5 || !check_edition(argv[1], argv[2]) ||
+        !check_edition(argv[3], argv[4])) {
+        fputs("FAIL: original F31 floor object aspects\n", stderr);
+        return 1;
+    }
+    return 0;
+}

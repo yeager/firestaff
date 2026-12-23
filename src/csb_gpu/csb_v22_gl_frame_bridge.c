@@ -1,0 +1,101 @@
+#include "csb_v22_gl_frame_bridge.h"
+#include "csb_v22_viewport_composite.h"
+
+#include <stdlib.h>
+#include <string.h>
+
+void csb_v22_gl_frame_bridge_close(CSB_V22_GLFrameBridge *bridge)
+{
+    if (!bridge) return;
+    csb_v22_gl_session_close(&bridge->session);
+    free(bridge->viewport_rgba);
+    memset(bridge, 0, sizeof(*bridge));
+}
+
+int csb_v22_gl_frame_bridge_open(
+    CSB_V22_GLFrameBridge *bridge, int scale,
+    const CSB_V1_BootProfile *profile,
+    const uint8_t active_palette_rgb6[16][3])
+{
+    int width, height;
+    if (!bridge || bridge->session.state || bridge->viewport_rgba ||
+        scale < 1 || scale > 4 || !profile || !active_palette_rgb6)
+        return 0;
+    width = 224 * scale;
+    height = 136 * scale;
+    bridge->viewport_size = (size_t)width * height * 4u;
+    bridge->viewport_rgba = (uint8_t *)malloc(bridge->viewport_size);
+    if (!bridge->viewport_rgba ||
+        !csb_v22_gl_session_open(&bridge->session, width, height,
+                                 profile, active_palette_rgb6)) {
+        csb_v22_gl_frame_bridge_close(bridge);
+        return 0;
+    }
+    bridge->scale = scale;
+    return 1;
+}
+
+int csb_v22_gl_frame_bridge_draw(
+    CSB_V22_GLFrameBridge *bridge,
+    const CSB_V1_BootProfile *profile,
+    const CSB_V1_RuntimeProfile *runtime,
+    const uint8_t active_palette_rgb6[16][3],
+    const float view_projection[16],
+    uint8_t *frame_rgba, size_t frame_size, int frame_stride,
+    int *out_quads)
+{
+    int width, height, frame_width, frame_height, origin_x, origin_y, quads;
+    if (!bridge || !bridge->session.state || !bridge->viewport_rgba ||
+        !profile || !runtime || !active_palette_rgb6 || !view_projection ||
+        !frame_rgba || bridge->scale < 1 || bridge->scale > 4)
+        return 0;
+    width = 224 * bridge->scale;
+    height = 136 * bridge->scale;
+    frame_width = 320 * bridge->scale;
+    frame_height = 200 * bridge->scale;
+    /* ReDMCSB COORD.C F0635 C696 C007 is 224x136; F31E/F31J
+     * place it on the scaled 320x200 source page. Reject an invalid
+     * destination before drawing, so no temporal GPU frame is consumed. */
+    if ((profile->variant_id != CSB_V1_VARIANT_FMTOWNS_EN &&
+         profile->variant_id != CSB_V1_VARIANT_FMTOWNS_JA) ||
+        frame_stride < frame_width * 4 ||
+        frame_size < (size_t)(frame_height - 1) *
+                     (size_t)frame_stride + (size_t)frame_width * 4u)
+        return 0;
+    csb_v1_boot_viewport_origin_pc34(profile, &origin_x, &origin_y);
+    if (origin_x < 0 || origin_y < 0 ||
+        origin_x + 224 > 320 || origin_y + 136 > 200)
+        return 0;
+    if (!csb_v22_gl_session_draw(
+            &bridge->session, profile, runtime, active_palette_rgb6,
+            view_projection, bridge->viewport_rgba, bridge->viewport_size,
+            width * 4, &quads) ||
+        !csb_v22_viewport_composite_rgba(
+            profile, bridge->viewport_rgba, bridge->viewport_size,
+            width, height, width * 4, frame_rgba, frame_size,
+            frame_width, frame_height, frame_stride))
+        return 0;
+    if (out_quads) *out_quads = quads;
+    return 1;
+}
+
+int csb_v22_gl_frame_bridge_set_temporal_aa(
+    CSB_V22_GLFrameBridge *bridge, int enabled)
+{
+    return bridge && csb_v22_gl_session_set_temporal_aa(
+        &bridge->session, enabled);
+}
+
+int csb_v22_gl_frame_bridge_reset_temporal_aa(
+    CSB_V22_GLFrameBridge *bridge)
+{
+    return bridge && csb_v22_gl_session_reset_temporal_aa(
+        &bridge->session);
+}
+
+int csb_v22_gl_frame_bridge_set_motion_blur(
+    CSB_V22_GLFrameBridge *bridge, float strength)
+{
+    return bridge && csb_v22_gl_session_set_motion_blur(
+        &bridge->session, strength);
+}

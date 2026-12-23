@@ -1,0 +1,541 @@
+#include "csb_v22_fmtowns_mummy_material.h"
+
+#include "csb_v1_fmtowns_graphics_dat.h"
+#include "csb_v1_viewport_pc34_compat.h"
+#include "csb_v22_material.h"
+
+#include <math.h>
+#include <string.h>
+
+static uint8_t encode_srgb8(float linear)
+{
+    float srgb = linear <= 0.0031308f
+        ? 12.92f * linear
+        : 1.055f * powf(linear, 1.0f / 2.4f) - 0.055f;
+    if (srgb < 0.0f) srgb = 0.0f;
+    if (srgb > 1.0f) srgb = 1.0f;
+    return (uint8_t)(srgb * 255.0f + 0.5f);
+}
+
+static int build_source_aspect(
+    const uint8_t *graphics, size_t graphics_size,
+    const uint8_t palette_rgb6[256][3],
+    unsigned item, uint8_t transparent_index,
+    uint8_t *output_rgba, size_t output_size,
+    int *out_width, int *out_height)
+{
+    uint8_t indexed[CSB_V22_F31_MUMMY_MAX_RGBA_BYTES / 4];
+    uint8_t candidate[CSB_V22_F31_MUMMY_MAX_RGBA_BYTES];
+    CSB_V22_MaterialPixel pixels[CSB_V22_F31_MUMMY_MAX_RGBA_BYTES / 4];
+    CSB_V1_FmtownsItemDecodeReceipt receipt;
+    size_t i, required;
+    if (!graphics || !palette_rgb6 || !output_rgba || !out_width ||
+        !out_height) return 0;
+    for (i = 0; i < 256u; ++i)
+        if (palette_rgb6[i][0] > 63u || palette_rgb6[i][1] > 63u ||
+            palette_rgb6[i][2] > 63u) return 0;
+    if (!csb_v1_fmtowns_graphics_decode_item(
+            graphics, graphics_size, (uint16_t)item,
+            indexed, sizeof(indexed), &receipt) ||
+        receipt.width == 0 || receipt.height == 0 ||
+        receipt.width > 144 || receipt.height > 101 ||
+        (required = receipt.pixel_count * 4u) > output_size ||
+        !csb_v22_material_from_indexed(
+            indexed, receipt.width, receipt.height, palette_rgb6,
+            pixels, sizeof(pixels) / sizeof(pixels[0]))) return 0;
+    for (i = 0; i < receipt.pixel_count; ++i) {
+        candidate[i * 4u] = encode_srgb8(pixels[i].albedo_linear[0]);
+        candidate[i * 4u + 1u] = encode_srgb8(pixels[i].albedo_linear[1]);
+        candidate[i * 4u + 2u] = encode_srgb8(pixels[i].albedo_linear[2]);
+        candidate[i * 4u + 3u] =
+            indexed[i] == transparent_index ? 0u : 255u;
+    }
+    memcpy(output_rgba, candidate, required);
+    *out_width = receipt.width;
+    *out_height = receipt.height;
+    return 1;
+}
+
+int csb_v22_fmtowns_mummy_aspect_build(
+    const uint8_t *graphics, size_t graphics_size,
+    const uint8_t palette_rgb6[256][3],
+    CSB_V22_F31_MummyAspect aspect,
+    uint8_t *output_rgba, size_t output_size,
+    int *out_width, int *out_height)
+{
+    /* ReDMCSB DEFS.H MEDIA720 M618:2392 starts creatures at 584;
+     * DUNVIEW.C G0219:1665 gives mummy offset 29 and color 4. */
+    if (aspect < CSB_V22_F31_MUMMY_FRONT ||
+        aspect > CSB_V22_F31_MUMMY_ATTACK) return 0;
+    return build_source_aspect(graphics, graphics_size, palette_rgb6,
+                                 584u + 29u + (unsigned)aspect, 4u, output_rgba,
+                                 output_size, out_width, out_height);
+}
+
+int csb_v22_fmtowns_rockpile_aspect_build(
+    const uint8_t *graphics, size_t graphics_size,
+    const uint8_t palette_rgb6[256][3],
+    CSB_V22_F31_RockpileAspect aspect,
+    uint8_t *output_rgba, size_t output_size,
+    int *out_width, int *out_height)
+{
+    /* ReDMCSB DUNVIEW.C G0219:1634 gives Rockpile offset 21,
+     * front/attack image order and transparent color 4. */
+    if (aspect < CSB_V22_F31_ROCKPILE_FRONT ||
+        aspect > CSB_V22_F31_ROCKPILE_ATTACK) return 0;
+    return build_source_aspect(graphics, graphics_size, palette_rgb6,
+                                 584u + 21u + (unsigned)aspect, 4u, output_rgba,
+                                 output_size, out_width, out_height);
+}
+
+int csb_v22_fmtowns_screamer_aspect_build(
+    const uint8_t *graphics, size_t graphics_size,
+    const uint8_t palette_rgb6[256][3],
+    CSB_V22_F31_ScreamerAspect aspect,
+    uint8_t *output_rgba, size_t output_size,
+    int *out_width, int *out_height)
+{
+    /* ReDMCSB DUNVIEW.C G0219:1633, F0115:5319-5394 chooses
+     * Screamer's M618+19 front and attack images, color 13 transparent. */
+    if (aspect < CSB_V22_F31_SCREAMER_FRONT ||
+        aspect > CSB_V22_F31_SCREAMER_ATTACK) return 0;
+    return build_source_aspect(graphics, graphics_size,
+                               palette_rgb6, 584u + 19u + (unsigned)aspect,
+                               13u, output_rgba, output_size,
+                               out_width, out_height);
+}
+
+int csb_v22_fmtowns_ghost_aspect_build(
+    const uint8_t *graphics, size_t graphics_size,
+    const uint8_t palette_rgb6[256][3],
+    CSB_V22_F31_GhostAspect aspect,
+    uint8_t *output_rgba, size_t output_size,
+    int *out_width, int *out_height)
+{
+    /* ReDMCSB DUNVIEW.C G0219:1635, F0115:5319-5394 chooses
+     * Ghost's M618+23 front and attack images, color 4 transparent. */
+    if (aspect < CSB_V22_F31_GHOST_FRONT ||
+        aspect > CSB_V22_F31_GHOST_ATTACK) return 0;
+    return build_source_aspect(graphics, graphics_size,
+                               palette_rgb6, 584u + 23u + (unsigned)aspect,
+                               4u, output_rgba, output_size,
+                               out_width, out_height);
+}
+
+int csb_v22_fmtowns_skeleton_aspect_build(
+    const uint8_t *graphics, size_t graphics_size,
+    const uint8_t palette_rgb6[256][3],
+    CSB_V22_F31_SkeletonAspect aspect,
+    uint8_t *output_rgba, size_t output_size,
+    int *out_width, int *out_height)
+{
+    /* ReDMCSB DUNVIEW.C G0219:1639, F0115:5319-5394 chooses
+     * Skeleton's M618+35 front/side/back/attack, color 4 transparent. */
+    if (aspect < CSB_V22_F31_SKELETON_FRONT ||
+        aspect > CSB_V22_F31_SKELETON_ATTACK) return 0;
+    return build_source_aspect(graphics, graphics_size,
+                               palette_rgb6, 584u + 35u + (unsigned)aspect,
+                               4u, output_rgba, output_size,
+                               out_width, out_height);
+}
+
+int csb_v22_fmtowns_stone_golem_aspect_build(
+    const uint8_t *graphics, size_t graphics_size,
+    const uint8_t palette_rgb6[256][3],
+    CSB_V22_F31_StoneGolemAspect aspect,
+    uint8_t *output_rgba, size_t output_size,
+    int *out_width, int *out_height)
+{
+    /* ReDMCSB DUNVIEW.C G0219:1636, F0115:5319-5394 chooses
+     * Stone Golem's M618+25 images, G0219 packed color 0x14 uses
+     * low-nibble palette index 4 for transparency. */
+    if (aspect < CSB_V22_F31_STONE_GOLEM_FRONT ||
+        aspect > CSB_V22_F31_STONE_GOLEM_ATTACK) return 0;
+    return build_source_aspect(graphics, graphics_size,
+                               palette_rgb6, 584u + 25u + (unsigned)aspect,
+                               4u, output_rgba, output_size,
+                               out_width, out_height);
+}
+
+int csb_v22_fmtowns_black_flame_aspect_build(
+    const uint8_t *graphics, size_t graphics_size,
+    const uint8_t palette_rgb6[256][3],
+    CSB_V22_F31_BlackFlameAspect aspect,
+    uint8_t *output_rgba, size_t output_size,
+    int *out_width, int *out_height)
+{
+    /* ReDMCSB DUNVIEW.C G0219:1638 selects M618+33 front/attack;
+     * packed color 0x14 uses palette index 4 for transparency. */
+    if (aspect < CSB_V22_F31_BLACK_FLAME_FRONT ||
+        aspect > CSB_V22_F31_BLACK_FLAME_ATTACK) return 0;
+    return build_source_aspect(graphics, graphics_size,
+                               palette_rgb6, 584u + 33u + (unsigned)aspect,
+                               4u, output_rgba, output_size,
+                               out_width, out_height);
+}
+
+int csb_v22_fmtowns_couatl_aspect_build(
+    const uint8_t *graphics, size_t graphics_size,
+    const uint8_t palette_rgb6[256][3],
+    CSB_V22_F31_CouatlAspect aspect,
+    uint8_t *output_rgba, size_t output_size,
+    int *out_width, int *out_height)
+{
+    /* ReDMCSB DUNVIEW.C G0219:1640 selects M618+39 front/side/back/
+     * attack; packed color 0x1d uses low-nibble palette index 13. */
+    if (aspect < CSB_V22_F31_COUATL_FRONT ||
+        aspect > CSB_V22_F31_COUATL_ATTACK) return 0;
+    return build_source_aspect(graphics, graphics_size,
+                               palette_rgb6, 584u + 39u + (unsigned)aspect,
+                               13u, output_rgba, output_size,
+                               out_width, out_height);
+}
+
+int csb_v22_fmtowns_vexirk_aspect_build(
+    const uint8_t *graphics, size_t graphics_size,
+    const uint8_t palette_rgb6[256][3],
+    CSB_V22_F31_VexirkAspect aspect,
+    uint8_t *output_rgba, size_t output_size,
+    int *out_width, int *out_height)
+{
+    /* ReDMCSB DUNVIEW.C G0219:1641 selects M618+43 front/side/back/
+     * attack with palette index 4 transparent. */
+    if (aspect < CSB_V22_F31_VEXIRK_FRONT ||
+        aspect > CSB_V22_F31_VEXIRK_ATTACK) return 0;
+    return build_source_aspect(graphics, graphics_size,
+                               palette_rgb6, 584u + 43u + (unsigned)aspect,
+                               4u, output_rgba, output_size,
+                               out_width, out_height);
+}
+
+int csb_v22_fmtowns_magenta_worm_aspect_build(
+    const uint8_t *graphics, size_t graphics_size,
+    const uint8_t palette_rgb6[256][3],
+    CSB_V22_F31_MagentaWormAspect aspect,
+    uint8_t *output_rgba, size_t output_size,
+    int *out_width, int *out_height)
+{
+    /* ReDMCSB DUNVIEW.C G0219:1642 selects M618+47 front/side/back/
+     * attack; packed color 0x14 uses low-nibble palette index 4. */
+    if (aspect < CSB_V22_F31_MAGENTA_WORM_FRONT ||
+        aspect > CSB_V22_F31_MAGENTA_WORM_ATTACK) return 0;
+    return build_source_aspect(graphics, graphics_size,
+                               palette_rgb6, 584u + 47u + (unsigned)aspect,
+                               4u, output_rgba, output_size,
+                               out_width, out_height);
+}
+
+int csb_v22_fmtowns_trolin_aspect_build(
+    const uint8_t *graphics, size_t graphics_size,
+    const uint8_t palette_rgb6[256][3],
+    CSB_V22_F31_TrolinAspect aspect,
+    uint8_t *output_rgba, size_t output_size,
+    int *out_width, int *out_height)
+{
+    /* ReDMCSB DUNVIEW.C G0219:1643 selects M618+51 front/side/back/
+     * attack with palette index 4 transparent. */
+    if (aspect < CSB_V22_F31_TROLIN_FRONT ||
+        aspect > CSB_V22_F31_TROLIN_ATTACK) return 0;
+    return build_source_aspect(graphics, graphics_size,
+                               palette_rgb6, 584u + 51u + (unsigned)aspect,
+                               4u, output_rgba, output_size,
+                               out_width, out_height);
+}
+
+int csb_v22_fmtowns_giant_wasp_aspect_build(
+    const uint8_t *graphics, size_t graphics_size,
+    const uint8_t palette_rgb6[256][3],
+    CSB_V22_F31_GiantWaspAspect aspect,
+    uint8_t *output_rgba, size_t output_size,
+    int *out_width, int *out_height)
+{
+    /* ReDMCSB DUNVIEW.C G0219:1644 selects M618+55 front/side/back/
+     * attack; packed color 0x24 uses low-nibble palette index 4. */
+    if (aspect < CSB_V22_F31_GIANT_WASP_FRONT ||
+        aspect > CSB_V22_F31_GIANT_WASP_ATTACK) return 0;
+    return build_source_aspect(graphics, graphics_size,
+                               palette_rgb6, 584u + 55u + (unsigned)aspect,
+                               4u, output_rgba, output_size,
+                               out_width, out_height);
+}
+
+int csb_v22_fmtowns_animated_armour_aspect_build(
+    const uint8_t *graphics, size_t graphics_size,
+    const uint8_t palette_rgb6[256][3],
+    CSB_V22_F31_AnimatedArmourAspect aspect,
+    uint8_t *output_rgba, size_t output_size,
+    int *out_width, int *out_height)
+{
+    /* ReDMCSB DUNVIEW.C G0219:1645 selects M618+59 front/side/back/
+     * attack with palette index 4 transparent. */
+    if (aspect < CSB_V22_F31_ANIMATED_ARMOUR_FRONT ||
+        aspect > CSB_V22_F31_ANIMATED_ARMOUR_ATTACK) return 0;
+    return build_source_aspect(graphics, graphics_size,
+                               palette_rgb6, 584u + 59u + (unsigned)aspect,
+                               4u, output_rgba, output_size,
+                               out_width, out_height);
+}
+
+int csb_v22_fmtowns_water_elemental_aspect_build(
+    const uint8_t *graphics, size_t graphics_size,
+    const uint8_t palette_rgb6[256][3],
+    CSB_V22_F31_WaterElementalAspect aspect,
+    uint8_t *output_rgba, size_t output_size,
+    int *out_width, int *out_height)
+{
+    /* ReDMCSB DUNVIEW.C G0219:1647 selects M618+67 front/attack
+     * with palette index 4 transparent. */
+    if (aspect < CSB_V22_F31_WATER_ELEMENTAL_FRONT ||
+        aspect > CSB_V22_F31_WATER_ELEMENTAL_ATTACK) return 0;
+    return build_source_aspect(graphics, graphics_size,
+                               palette_rgb6, 584u + 67u + (unsigned)aspect,
+                               4u, output_rgba, output_size,
+                               out_width, out_height);
+}
+
+int csb_v22_fmtowns_oitu_aspect_build(
+    const uint8_t *graphics, size_t graphics_size,
+    const uint8_t palette_rgb6[256][3], CSB_V22_F31_OituAspect aspect,
+    uint8_t *output_rgba, size_t output_size,
+    int *out_width, int *out_height)
+{
+    /* ReDMCSB DUNVIEW.C G0219:1648 selects M618+69 front/side/back/
+     * attack with palette index 4 transparent. */
+    if (aspect < CSB_V22_F31_OITU_FRONT ||
+        aspect > CSB_V22_F31_OITU_ATTACK) return 0;
+    return build_source_aspect(graphics, graphics_size,
+                               palette_rgb6, 584u + 69u + (unsigned)aspect,
+                               4u, output_rgba, output_size,
+                               out_width, out_height);
+}
+
+int csb_v22_fmtowns_demon_aspect_build(
+    const uint8_t *graphics, size_t graphics_size,
+    const uint8_t palette_rgb6[256][3], CSB_V22_F31_DemonAspect aspect,
+    uint8_t *output_rgba, size_t output_size,
+    int *out_width, int *out_height)
+{
+    /* ReDMCSB DUNVIEW.C G0219:1649 selects M618+73 front/side/back/
+     * attack with palette index 4 transparent. */
+    if (aspect < CSB_V22_F31_DEMON_FRONT ||
+        aspect > CSB_V22_F31_DEMON_ATTACK) return 0;
+    return build_source_aspect(graphics, graphics_size,
+                               palette_rgb6, 584u + 73u + (unsigned)aspect,
+                               4u, output_rgba, output_size,
+                               out_width, out_height);
+}
+
+int csb_v22_fmtowns_lord_chaos_aspect_build(
+    const uint8_t *graphics, size_t graphics_size,
+    const uint8_t palette_rgb6[256][3],
+    CSB_V22_F31_LordChaosAspect aspect,
+    uint8_t *output_rgba, size_t output_size,
+    int *out_width, int *out_height)
+{
+    /* ReDMCSB DUNVIEW.C G0219:1650 selects M618+77 front/side/back/
+     * attack with palette index 4 transparent. */
+    if (aspect < CSB_V22_F31_LORD_CHAOS_FRONT ||
+        aspect > CSB_V22_F31_LORD_CHAOS_ATTACK) return 0;
+    return build_source_aspect(graphics, graphics_size,
+                               palette_rgb6, 584u + 77u + (unsigned)aspect,
+                               4u, output_rgba, output_size,
+                               out_width, out_height);
+}
+
+int csb_v22_fmtowns_red_dragon_aspect_build(
+    const uint8_t *graphics, size_t graphics_size,
+    const uint8_t palette_rgb6[256][3],
+    CSB_V22_F31_RedDragonAspect aspect,
+    uint8_t *output_rgba, size_t output_size,
+    int *out_width, int *out_height)
+{
+    /* ReDMCSB DUNVIEW.C G0219:1651 selects M618+81 front/side/back/
+     * attack with palette index 4 transparent. */
+    if (aspect < CSB_V22_F31_RED_DRAGON_FRONT ||
+        aspect > CSB_V22_F31_RED_DRAGON_ATTACK) return 0;
+    return build_source_aspect(graphics, graphics_size,
+                               palette_rgb6, 584u + 81u + (unsigned)aspect,
+                               4u, output_rgba, output_size,
+                               out_width, out_height);
+}
+
+int csb_v22_fmtowns_grey_lord_aspect_build(
+    const uint8_t *graphics, size_t graphics_size,
+    const uint8_t palette_rgb6[256][3],
+    CSB_V22_F31_GreyLordAspect aspect,
+    uint8_t *output_rgba, size_t output_size,
+    int *out_width, int *out_height)
+{
+    /* ReDMCSB DUNVIEW.C G0219:1653 selects M618+86 front only;
+     * palette index 4 is transparent. */
+    if (aspect != CSB_V22_F31_GREY_LORD_FRONT) return 0;
+    return build_source_aspect(graphics, graphics_size,
+                               palette_rgb6, 584u + 86u,
+                               4u, output_rgba, output_size,
+                               out_width, out_height);
+}
+
+int csb_v22_fmtowns_giant_scorpion_aspect_build(
+    const uint8_t *graphics, size_t graphics_size,
+    const uint8_t palette_rgb6[256][3],
+    CSB_V22_F31_GiantScorpionAspect aspect,
+    uint8_t *output_rgba, size_t output_size,
+    int *out_width, int *out_height)
+{
+    /* ReDMCSB DUNVIEW.C G0219:1627 selects M618+0 front/side/back/
+     * attack; packed 0x1D uses palette index 13 as transparent. */
+    if (aspect < CSB_V22_F31_GIANT_SCORPION_FRONT ||
+        aspect > CSB_V22_F31_GIANT_SCORPION_ATTACK) return 0;
+    return build_source_aspect(graphics, graphics_size,
+                               palette_rgb6, 584u + (unsigned)aspect,
+                               13u, output_rgba, output_size,
+                               out_width, out_height);
+}
+
+int csb_v22_fmtowns_swamp_slime_aspect_build(
+    const uint8_t *graphics, size_t graphics_size,
+    const uint8_t palette_rgb6[256][3],
+    CSB_V22_F31_SwampSlimeAspect aspect,
+    uint8_t *output_rgba, size_t output_size,
+    int *out_width, int *out_height)
+{
+    /* ReDMCSB DUNVIEW.C G0219:1628 selects M618+4 front/attack;
+     * packed 0x0B uses palette index 11 as transparent. */
+    if (aspect < CSB_V22_F31_SWAMP_SLIME_FRONT ||
+        aspect > CSB_V22_F31_SWAMP_SLIME_ATTACK) return 0;
+    return build_source_aspect(graphics, graphics_size,
+                               palette_rgb6, 584u + 4u + (unsigned)aspect,
+                               11u, output_rgba, output_size,
+                               out_width, out_height);
+}
+
+int csb_v22_fmtowns_giggler_aspect_build(
+    const uint8_t *graphics, size_t graphics_size,
+    const uint8_t palette_rgb6[256][3],
+    CSB_V22_F31_GigglerAspect aspect,
+    uint8_t *output_rgba, size_t output_size,
+    int *out_width, int *out_height)
+{
+    /* ReDMCSB DUNVIEW.C G0219:1629 selects M618+6 front/side/back;
+     * packed 0x0B uses palette index 11 as transparent. */
+    if (aspect < CSB_V22_F31_GIGGLER_FRONT ||
+        aspect > CSB_V22_F31_GIGGLER_BACK) return 0;
+    return build_source_aspect(graphics, graphics_size,
+                               palette_rgb6, 584u + 6u + (unsigned)aspect,
+                               11u, output_rgba, output_size,
+                               out_width, out_height);
+}
+
+int csb_v22_fmtowns_wizard_eye_aspect_build(
+    const uint8_t *graphics, size_t graphics_size,
+    const uint8_t palette_rgb6[256][3],
+    CSB_V22_F31_WizardEyeAspect aspect,
+    uint8_t *output_rgba, size_t output_size,
+    int *out_width, int *out_height)
+{
+    /* ReDMCSB DUNVIEW.C G0219:1630 selects M618+10 front/attack;
+     * packed 0x24 uses palette index 4 as transparent. */
+    if (aspect < CSB_V22_F31_WIZARD_EYE_FRONT ||
+        aspect > CSB_V22_F31_WIZARD_EYE_ATTACK) return 0;
+    return build_source_aspect(graphics, graphics_size,
+                               palette_rgb6, 584u + 10u + (unsigned)aspect,
+                               4u, output_rgba, output_size,
+                               out_width, out_height);
+}
+
+int csb_v22_fmtowns_pain_rat_aspect_build(
+    const uint8_t *graphics, size_t graphics_size,
+    const uint8_t palette_rgb6[256][3],
+    CSB_V22_F31_PainRatAspect aspect,
+    uint8_t *output_rgba, size_t output_size,
+    int *out_width, int *out_height)
+{
+    /* ReDMCSB DUNVIEW.C G0219:1631 selects M618+12 front/side/back/
+     * attack; packed 0x14 uses palette index 4 as transparent. */
+    if (aspect < CSB_V22_F31_PAIN_RAT_FRONT ||
+        aspect > CSB_V22_F31_PAIN_RAT_ATTACK) return 0;
+    return build_source_aspect(graphics, graphics_size,
+                               palette_rgb6, 584u + 12u + (unsigned)aspect,
+                               4u, output_rgba, output_size,
+                               out_width, out_height);
+}
+
+int csb_v22_fmtowns_scroll_build(
+    const uint8_t *graphics, size_t graphics_size,
+    const uint8_t palette_rgb6[256][3],
+    uint8_t *output_rgba, size_t output_size,
+    int *out_width, int *out_height)
+{
+    /* ReDMCSB DUNGEON.C F0141:1136-1162 maps C07 to scroll object info;
+     * DUNVIEW.C F0115:4854-4874 selects native graphic 500 and blits
+     * with color 10 transparent in F31 MEDIA720. */
+    return csb_v22_fmtowns_floor_object_build(
+        graphics, graphics_size, palette_rgb6, 7, 0, output_rgba,
+        output_size, out_width, out_height);
+}
+
+int csb_v22_fmtowns_potion_build(
+    const uint8_t *graphics, size_t graphics_size,
+    const uint8_t palette_rgb6[256][3], int subtype,
+    uint8_t *output_rgba, size_t output_size,
+    int *out_width, int *out_height)
+{
+    /* ReDMCSB DUNGEON.C F0141:1157-1159 selects potion object info;
+     * DUNVIEW.C F0115:4927-4933 maps its G0209 aspect to the native
+     * bitmap. The V1 F0115 mapper preserves those source table rows. */
+    return csb_v22_fmtowns_floor_object_build(
+        graphics, graphics_size, palette_rgb6, 8, subtype, output_rgba,
+        output_size, out_width, out_height);
+}
+
+int csb_v22_fmtowns_chest_build(
+    const uint8_t *graphics, size_t graphics_size,
+    const uint8_t palette_rgb6[256][3],
+    uint8_t *output_rgba, size_t output_size,
+    int *out_width, int *out_height)
+{
+    /* ReDMCSB DUNGEON.C F0141:1152-1154 selects C09 container info;
+     * DUNVIEW.C G0209:1424 and F0115:4927-4935 use native item 498
+     * for the floor chest, with color 10 transparent. */
+    return csb_v22_fmtowns_floor_object_build(
+        graphics, graphics_size, palette_rgb6, 9, 0, output_rgba,
+        output_size, out_width, out_height);
+}
+
+int csb_v22_fmtowns_floor_object_build(
+    const uint8_t *graphics, size_t graphics_size,
+    const uint8_t palette_rgb6[256][3], int thing_type, int subtype,
+    uint8_t *output_rgba, size_t output_size,
+    int *out_width, int *out_height)
+{
+    int item;
+    /* ReDMCSB DUNGEON.C F0141:1136-1168 maps C05..C10 subtype to
+     * G0237 object info; DUNVIEW.C F0115:4927-4935 then selects the
+     * G0209 native bitmap at M612=498. The V1 F0115 mapper preserves
+     * that source table for all floor object families. */
+    if (thing_type < 5 || thing_type > 10 || subtype < 0) return 0;
+    item = csb_v1_viewport_f0115_first_object_native_graphic_pc34(
+        thing_type, subtype);
+    if (item < 498 || item > 583) return 0;
+    return build_source_aspect(graphics, graphics_size, palette_rgb6,
+                               (unsigned)item, 10u, output_rgba,
+                               output_size, out_width, out_height);
+}
+
+int csb_v22_fmtowns_mummy_front_build(
+    const uint8_t *graphics, size_t graphics_size,
+    const uint8_t palette_rgb6[256][3],
+    uint8_t *output_rgba, size_t output_size)
+{
+    uint8_t candidate[CSB_V22_F31_MUMMY_FRONT_RGBA_BYTES];
+    int width, height;
+    if (!output_rgba || output_size < sizeof(candidate) ||
+        !csb_v22_fmtowns_mummy_aspect_build(
+            graphics, graphics_size, palette_rgb6,
+            CSB_V22_F31_MUMMY_FRONT, candidate, sizeof(candidate),
+            &width, &height) ||
+        width != CSB_V22_F31_MUMMY_FRONT_WIDTH ||
+        height != CSB_V22_F31_MUMMY_FRONT_HEIGHT) return 0;
+    memcpy(output_rgba, candidate, sizeof(candidate));
+    return 1;
+}

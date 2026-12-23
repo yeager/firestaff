@@ -1,5 +1,34 @@
 # Unreleased development notes
 
+- Prewarm the four source F31 dungeon-light materials and IBL maps when
+  a V2.2 3D session starts on the original first light row, avoiding
+  first-use stalls during later row changes.
+
+- Cache all four original CSB FM Towns dungeon-light rows in the V2.2
+  3D atlas and environment path. English/Japanese original-media cycles
+  return exactly to the first-row frame.
+
+- Spread CSB V2.2 HDR highlight bloom across near and wider radii while
+  keeping its low gain. English/Japanese original-media GPU probes pass.
+
+- Expose CSB V2.2 temporal AA history and motion-blur controls through
+  the isolated 3D frame bridge; English/Japanese original-media probes
+  verify the controls and exact return to the source-composed frame.
+
+- Allocate CSB V2.2 creature and floor-object silhouette cache entries
+  when first used, instead of reserving every source aspect at startup.
+  English/Japanese original-media GPU probes still pass.
+
+- Extend the isolated CSB FM Towns V2.2 3D viewport with source-backed
+  floor objects and Giant Scorpion, Swamp Slime, Giggler, Wizard Eye, Pain Rat,
+  Screamer, Ghost,
+  Skeleton, Stone Golem, Black Flame,
+  Couatl, Vexirk, Magenta Worm, Trolin, Giant Wasp, Animated Armour,
+  Water Elemental, Oitu, Demon, Lord Chaos, Red Dragon and Grey Lord art.
+  English/Japanese
+  original-media GPU probes pass; live M11 presentation and matched
+  emulator visual parity remain open.
+
 - Capture the actual presented SDL output for explicit DM2 GPU preview
   screenshots, including the dungeon texture overlay.
 - Add an experimental DM2 V2 GPU dungeon preview behind an explicit runtime

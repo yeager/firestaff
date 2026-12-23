@@ -2,6 +2,7 @@
 #define FIRESTAFF_CSB_V22_GL_RENDERER_H
 
 #include "csb_v22_draw_packet.h"
+#include "csb_v22_actor_packet.h"
 #include "csb_v22_source_environment.h"
 
 #include <stddef.h>
@@ -10,6 +11,18 @@
 typedef struct CSB_V22_GLRenderer {
     void *state;
 } CSB_V22_GLRenderer;
+
+typedef struct CSB_V22_GLActorDraw {
+    const CSB_V22_ActorPacket *packet;
+    const uint8_t *rgba;
+    size_t rgba_size;
+    int width, height;
+    uint32_t actor_key; /* source Thing type/index plus member; zero if unknown */
+} CSB_V22_GLActorDraw;
+
+/* ReDMCSB DUNVIEW.C F0115:4547-4579 traverses visible Thing chains
+ * without an eight-actor cap. Keep a bounded sixteen-draw V2.2 set. */
+#define CSB_V22_GL_MAX_ACTORS 16
 
 /* Requires a current OpenGL 3.3 core context. Owns only GPU resources and a
  * bounded readback buffer; the caller owns source media and game state. */
@@ -27,12 +40,83 @@ int csb_v22_gl_renderer_update_materials(
     const uint8_t *detail_rgba, size_t detail_size,
     const float *environment_rgb, size_t environment_count);
 
+/* Beer-Lambert distance attenuation in scene-linear light. Zero disables it;
+ * the scattered light color is sampled from the source-image environment. */
+int csb_v22_gl_renderer_set_atmosphere(
+    CSB_V22_GLRenderer *renderer, float density);
+
+/* Linear exposure multiplier before the filmic display curve. */
+int csb_v22_gl_renderer_set_exposure(
+    CSB_V22_GLRenderer *renderer, float exposure);
+
+/* Small-radius HDR highlight bloom shared by walls and actors. Zero
+ * disables it; the default is 0.04 and the accepted range is 0..0.25. */
+int csb_v22_gl_renderer_set_bloom(
+    CSB_V22_GLRenderer *renderer, float strength);
+
+/* Scale roughness-dependent environment reflection blur. One is the normal
+ * filtered path; zero samples the sharp source environment for diagnosis. */
+int csb_v22_gl_renderer_set_reflection_blur(
+    CSB_V22_GLRenderer *renderer, float strength);
+
+/* Scale cosine-convolved source-environment diffuse light. One is the
+ * default; zero disables this component for diagnostic comparison. */
+int csb_v22_gl_renderer_set_diffuse_ibl(
+    CSB_V22_GLRenderer *renderer, float strength);
+
+/* Interpolate between a direct Fresnel diagnostic and the default
+ * view/roughness-integrated GGX environment response. */
+int csb_v22_gl_renderer_set_integrated_reflection(
+    CSB_V22_GLRenderer *renderer, float strength);
+
+/* Optional subpixel-jittered temporal HDR resolve. The default is disabled
+ * until a live owner can manage mode switches and camera lifetime. */
+int csb_v22_gl_renderer_set_temporal_aa(
+    CSB_V22_GLRenderer *renderer, int enabled);
+int csb_v22_gl_renderer_set_temporal_weight(
+    CSB_V22_GLRenderer *renderer, float weight);
+int csb_v22_gl_renderer_reset_temporal_aa(CSB_V22_GLRenderer *renderer);
+
+/* Camera and source-actor translation blur of resolved HDR, with depth
+ * rejection and an eight-pixel maximum radius. Requires temporal history;
+ * shape changes and long jumps invalidate it. */
+int csb_v22_gl_renderer_set_motion_blur(
+    CSB_V22_GLRenderer *renderer, float strength);
+
+/* Small-radius screen-space contact occlusion from the shared scene depth.
+ * This is a local ambient darkening term, not a light-space shadow map. */
+int csb_v22_gl_renderer_set_contact_occlusion(
+    CSB_V22_GLRenderer *renderer, float strength);
+
 /* Draw a source packet to HDR, apply the display curve, and return a
  * top-left-origin RGBA8 image. No gameplay or source palette is modified. */
 int csb_v22_gl_renderer_draw(
     CSB_V22_GLRenderer *renderer, const CSB_V22_DrawPacket *packet,
     const float view_projection[16], uint8_t *output_rgba,
     size_t output_size, int output_stride);
+
+/* Composite one original-media actor packet into the same depth/HDR lighting
+ * pass as the source scene. The viewport path uses the multi-actor entry below. */
+int csb_v22_gl_renderer_draw_with_actor(
+    CSB_V22_GLRenderer *renderer, const CSB_V22_DrawPacket *packet,
+    const CSB_V22_ActorPacket *actor,
+    const uint8_t *actor_rgba, size_t actor_rgba_size,
+    int actor_width, int actor_height,
+    const float view_projection[16], uint8_t *output_rgba,
+    size_t output_size, int output_stride);
+
+/* Draw up to sixteen live source actors in one shared depth/HDR pass. The caller
+ * owns the original aspect images and source-positioned packets. */
+int csb_v22_gl_renderer_draw_with_actors(
+    CSB_V22_GLRenderer *renderer, const CSB_V22_DrawPacket *packet,
+    const CSB_V22_GLActorDraw *actors, int actor_count,
+    const float view_projection[16], uint8_t *output_rgba,
+    size_t output_size, int output_stride);
+
+/* Number of actor aspect uploads after creation; repeated source images use
+ * the renderer's bounded, exact-byte GPU texture cache. */
+uint64_t csb_v22_gl_renderer_actor_upload_count(
+    const CSB_V22_GLRenderer *renderer);
 
 void csb_v22_gl_renderer_destroy(CSB_V22_GLRenderer *renderer);
 

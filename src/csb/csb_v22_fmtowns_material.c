@@ -46,7 +46,13 @@ int csb_v22_fmtowns_base_palette_rgb6(const uint8_t *executable,
             const uint8_t *bytes = executable + offset + light * ROW_BYTES;
             memset(output, 0, 256u * 3u);
             for (color = 0; color < 16; ++color) {
-                memcpy(output[color], bytes + color * 4 + 1, 3u);
+                /* ReDMCSB VIDEODRV.C G8154_LIGHT3:342-343 writes
+                 * register 0x18 twice and omits 0x17. F0694 applies
+                 * entries in order, so the final 0x18 entry wins. This
+                 * standalone base row leaves unwritten registers zero;
+                 * the live M11 F0097 path retains their prior values. */
+                unsigned index = bytes[color * 4] - 0x10u;
+                memcpy(output[index], bytes + color * 4 + 1, 3u);
             }
             return 1;
         }

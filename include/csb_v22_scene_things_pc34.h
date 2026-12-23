@@ -1,0 +1,100 @@
+#ifndef FIRESTAFF_CSB_V22_SCENE_THINGS_PC34_H
+#define FIRESTAFF_CSB_V22_SCENE_THINGS_PC34_H
+
+#include "csb_v1_dungeon_loader_pc34_compat.h"
+#include "csb_v1_runtime_pc34_compat.h"
+#include "csb_v22_scene_snapshot.h"
+
+#include <stdint.h>
+
+#define CSB_V22_SCENE_MAX_THINGS 128
+
+typedef struct CSB_V22_SceneThing {
+    uint16_t handle;
+    uint8_t type;
+    uint8_t cell;
+    uint8_t object_subtype; /* F0141 C05..C10 subtype; 0xff otherwise */
+    uint8_t creature_type; /* GROUP.Type for type 4; 0xff otherwise */
+    uint8_t creature_count; /* GROUP.Count + 1 for inactive groups */
+    uint8_t group_cells; /* four packed two-bit source cells */
+    uint8_t group_direction; /* GROUP.Direction, 0..3 */
+    uint8_t active_group_resolved;
+    uint8_t active_cells;
+    uint16_t active_directions;
+    uint8_t active_aspects[4];
+    uint8_t view_square;
+    int map_x, map_y;
+    int depth, lateral;
+} CSB_V22_SceneThing;
+
+typedef struct CSB_V22_SceneThings {
+    int count;
+    CSB_V22_SceneThing items[CSB_V22_SCENE_MAX_THINGS];
+} CSB_V22_SceneThings;
+
+/* Collect source Thing-chain members in the nineteen sampled view squares.
+ * These are candidates, before F0115's occlusion/cell-order draw rules.
+ * Reject malformed or overflowing chains without changing output. */
+int csb_v22_scene_things_collect_pc34(
+    const CSB_V1_DungeonData *dungeon,
+    const CSB_V22_SceneSnapshot *snapshot,
+    CSB_V22_SceneThings *output);
+
+/* F0115 never draws C04 groups during its wall alcove object pass. Filter
+ * those candidates before checking the remaining frame's admission. */
+int csb_v22_scene_things_filter_wall_groups_pc34(
+    const CSB_V22_SceneSnapshot *snapshot,
+    const CSB_V22_SceneThings *input,
+    CSB_V22_SceneThings *output);
+
+/* A Thing on a wall needs the source alcove ornament decision before a
+ * complete 3D frame can be drawn. Reject that frame until it is available. */
+int csb_v22_scene_things_frame_supported_pc34(
+    const CSB_V22_SceneSnapshot *snapshot,
+    const CSB_V22_SceneThings *things);
+
+/* F0115 reads the current map's ActiveGroup rather than the raw GROUP.Cells
+ * byte. Resolve each C04 candidate against the live runtime owner. */
+int csb_v22_scene_things_resolve_active_groups_pc34(
+    const CSB_V1_RuntimeProfile *runtime,
+    const CSB_V22_SceneThings *input,
+    CSB_V22_SceneThings *output);
+
+/* Place one live creature within its source square in view-local world units. */
+int csb_v22_scene_creature_position_pc34(
+    const CSB_V22_SceneThing *group, int party_direction,
+    int creature_index, float *out_x, float *out_z);
+
+/* F0115 source cell admission and quarter-square placement for a scroll. */
+int csb_v22_scene_scroll_position_pc34(
+    const CSB_V22_SceneThing *scroll, int party_direction,
+    int *out_visible, float *out_x, float *out_z);
+
+/* F0115 source cell admission for a floor potion. */
+int csb_v22_scene_potion_position_pc34(
+    const CSB_V22_SceneThing *potion, int party_direction,
+    int *out_visible, float *out_x, float *out_z);
+
+/* F0115 source cell admission and right-side image mirror for a floor chest. */
+int csb_v22_scene_chest_position_pc34(
+    const CSB_V22_SceneThing *chest, int party_direction,
+    int *out_visible, int *out_mirror, float *out_x, float *out_z);
+
+/* F31 F0115 C05..C10 floor object zone, cell and native-image mirror. */
+int csb_v22_scene_floor_object_position_pc34(
+    const CSB_V22_SceneThing *object, int party_direction,
+    int native_graphic, int *out_visible, int *out_mirror,
+    float *out_x, float *out_z);
+
+/* F31 F0115 pile shift in native source pixels for one floor-cell ordinal. */
+int csb_v22_scene_floor_pile_shift_pc34(
+    int view_square, int absolute_cell, int party_direction,
+    int pile_ordinal, int *out_shift_x, int *out_shift_y);
+
+/* Apply the source F0115 cell orders for D0, D1 sides and D4. Other view
+ * squares currently retain their candidates for separate occlusion review. */
+int csb_v22_scene_creature_in_f0115_order_pc34(
+    const CSB_V22_SceneThing *group, int party_direction,
+    int creature_index, int *out_visible);
+
+#endif

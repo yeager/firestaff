@@ -1,0 +1,872 @@
+/* CSB-only read-only adapter for the source scene and the isolated GL view. */
+#include "csb_v22_gl_viewport.h"
+
+#include "csb_v22_draw_packet.h"
+#include "csb_v22_gl_renderer.h"
+#include "csb_v22_live_material_f31.h"
+#include "csb_v22_live_scene_pc34.h"
+#include "csb_v22_source_environment.h"
+#include "csb_v22_scene_things_pc34.h"
+#include "csb_v22_mummy_aspect_pc34.h"
+#include "csb_v22_fmtowns_mummy_material.h"
+#include "csb_v22_fmtowns_material.h"
+#include "csb_v22_mummy_mesh.h"
+#include "csb_v1_viewport_pc34_compat.h"
+
+#include <stdlib.h>
+#include <string.h>
+
+#define CSB_V22_VIEWPORT_CREATURE_ASPECTS 240
+#define CSB_V22_VIEWPORT_MATERIAL_CACHE_SLOTS 4
+
+typedef struct CSB_V22_ViewportCreatureAspect {
+    uint8_t rgba[CSB_V22_F31_MUMMY_MAX_RGBA_BYTES];
+    CSB_V22_MummyMesh mesh;
+    int width, height, valid;
+} CSB_V22_ViewportCreatureAspect;
+
+typedef struct CSB_V22_ViewportMaterialCacheEntry {
+    CSB_V22_LiveMaterialF31 *material;
+    uint8_t palette_rgb6[16][3];
+    const uint8_t *graphics;
+    size_t graphics_size;
+} CSB_V22_ViewportMaterialCacheEntry;
+
+typedef struct CSB_V22_GLViewportState {
+    CSB_V22_GLRenderer renderer;
+    CSB_V22_ViewportMaterialCacheEntry material_cache[
+        CSB_V22_VIEWPORT_MATERIAL_CACHE_SLOTS];
+    int material_cache_current;
+    CSB_V22_ActorPacket *actor_packets;
+    CSB_V22_ViewportCreatureAspect **creature_aspects;
+    uint8_t actor_palette_rgb6[16][3];
+    const uint8_t *actor_graphics;
+    size_t actor_graphics_size;
+    int actor_cache_valid;
+    int healthy;
+} CSB_V22_GLViewportState;
+
+void csb_v22_gl_viewport_close(CSB_V22_GLViewport *viewport)
+{
+    CSB_V22_GLViewportState *state;
+    int slot;
+    if (!viewport || !(state = (CSB_V22_GLViewportState *)viewport->state))
+        return;
+    csb_v22_gl_renderer_destroy(&state->renderer);
+    for (slot = 0; slot < CSB_V22_VIEWPORT_MATERIAL_CACHE_SLOTS; ++slot)
+        csb_v22_live_material_free_f31(
+            state->material_cache[slot].material);
+    free(state->actor_packets);
+    if (state->creature_aspects)
+        for (slot = 0; slot < CSB_V22_VIEWPORT_CREATURE_ASPECTS; ++slot)
+            free(state->creature_aspects[slot]);
+    free(state->creature_aspects);
+    free(state);
+    viewport->state = NULL;
+}
+
+int csb_v22_gl_viewport_set_temporal_aa(
+    CSB_V22_GLViewport *viewport, int enabled)
+{
+    CSB_V22_GLViewportState *state = viewport
+        ? (CSB_V22_GLViewportState *)viewport->state : NULL;
+    return state && state->healthy &&
+        csb_v22_gl_renderer_set_temporal_aa(&state->renderer, enabled);
+}
+
+int csb_v22_gl_viewport_reset_temporal_aa(CSB_V22_GLViewport *viewport)
+{
+    CSB_V22_GLViewportState *state = viewport
+        ? (CSB_V22_GLViewportState *)viewport->state : NULL;
+    return state && state->healthy &&
+        csb_v22_gl_renderer_reset_temporal_aa(&state->renderer);
+}
+
+int csb_v22_gl_viewport_set_motion_blur(
+    CSB_V22_GLViewport *viewport, float strength)
+{
+    CSB_V22_GLViewportState *state = viewport
+        ? (CSB_V22_GLViewportState *)viewport->state : NULL;
+    return state && state->healthy &&
+        csb_v22_gl_renderer_set_motion_blur(&state->renderer, strength);
+}
+
+int csb_v22_gl_viewport_set_contact_occlusion(
+    CSB_V22_GLViewport *viewport, float strength)
+{
+    CSB_V22_GLViewportState *state = viewport
+        ? (CSB_V22_GLViewportState *)viewport->state : NULL;
+    return state && state->healthy &&
+        csb_v22_gl_renderer_set_contact_occlusion(&state->renderer,
+                                                   strength);
+}
+
+static int reject_frame(CSB_V22_GLViewportState *state)
+{
+    if (state && state->renderer.state)
+        csb_v22_gl_renderer_reset_temporal_aa(&state->renderer);
+    return 0;
+}
+
+static CSB_V22_ViewportCreatureAspect *aspect_for_slot(
+    CSB_V22_GLViewportState *state, int slot)
+{
+    CSB_V22_ViewportCreatureAspect *cached;
+    if (!state || !state->creature_aspects || slot < 0 ||
+        slot >= CSB_V22_VIEWPORT_CREATURE_ASPECTS)
+        return NULL;
+    cached = state->creature_aspects[slot];
+    if (!cached) {
+        /* Most source aspects never appear in one session. Keep only
+         * silhouettes that a frame actually requests. */
+        cached = (CSB_V22_ViewportCreatureAspect *)calloc(
+            1, sizeof(*cached));
+        if (cached) state->creature_aspects[slot] = cached;
+    }
+    return cached;
+}
+
+static int prewarm_source_light_rows(
+    CSB_V22_GLViewportState *state, const CSB_V1_BootProfile *profile,
+    const uint8_t active_palette_rgb6[16][3])
+{
+    uint8_t palette[256][3];
+    float environment[CSB_V22_ENV_FLOATS];
+    int light;
+    if (!profile->fmtowns_executable_bytes ||
+        !profile->fmtowns_executable_size) return 1;
+    /* ReDMCSB VIDEODRV.C G8151..G8156 contains four original dungeon
+     * light rows. Prepare them before the first live frame only when
+     * the session begins on the exact source row zero. F0093 register
+     * replacements remain dynamic and use the ordinary cache path. */
+    if (!csb_v22_fmtowns_base_palette_rgb6(
+            profile->fmtowns_executable_bytes,
+            profile->fmtowns_executable_size, 0, palette)) return 0;
+    if (memcmp(palette, active_palette_rgb6,
+               sizeof(state->material_cache[0].palette_rgb6)) != 0)
+        return 1;
+    for (light = 1; light < CSB_V22_VIEWPORT_MATERIAL_CACHE_SLOTS;
+         ++light) {
+        CSB_V22_ViewportMaterialCacheEntry *entry =
+            &state->material_cache[light];
+        if (!csb_v22_fmtowns_base_palette_rgb6(
+                profile->fmtowns_executable_bytes,
+                profile->fmtowns_executable_size, light, palette) ||
+            !csb_v22_live_material_build_f31(profile,
+                (const uint8_t (*)[3])palette, &entry->material) ||
+            !csb_v22_source_environment_build(
+                entry->material->albedo_rgba,
+                sizeof(entry->material->albedo_rgba),
+                entry->material->rects, environment,
+                CSB_V22_ENV_FLOATS) ||
+            !csb_v22_gl_renderer_update_materials(
+                &state->renderer, entry->material->albedo_rgba,
+                sizeof(entry->material->albedo_rgba),
+                entry->material->detail_rgba,
+                sizeof(entry->material->detail_rgba),
+                environment, CSB_V22_ENV_FLOATS)) return 0;
+        memcpy(entry->palette_rgb6, palette,
+               sizeof(entry->palette_rgb6));
+        entry->graphics = state->material_cache[0].graphics;
+        entry->graphics_size = state->material_cache[0].graphics_size;
+    }
+    if (!csb_v22_source_environment_build(
+            state->material_cache[0].material->albedo_rgba,
+            sizeof(state->material_cache[0].material->albedo_rgba),
+            state->material_cache[0].material->rects, environment,
+            CSB_V22_ENV_FLOATS) ||
+        !csb_v22_gl_renderer_update_materials(
+            &state->renderer,
+            state->material_cache[0].material->albedo_rgba,
+            sizeof(state->material_cache[0].material->albedo_rgba),
+            state->material_cache[0].material->detail_rgba,
+            sizeof(state->material_cache[0].material->detail_rgba),
+            environment, CSB_V22_ENV_FLOATS)) return 0;
+    return 1;
+}
+
+int csb_v22_gl_viewport_open(
+    CSB_V22_GLViewport *viewport, int width, int height,
+    const CSB_V1_BootProfile *profile,
+    const uint8_t active_palette_rgb6[16][3])
+{
+    CSB_V22_GLViewportState *state;
+    float environment[CSB_V22_ENV_FLOATS];
+    if (!viewport || viewport->state || !profile || !active_palette_rgb6)
+        return 0;
+    state = (CSB_V22_GLViewportState *)calloc(1, sizeof(*state));
+    if (!state) return 0;
+    viewport->state = state;
+    state->actor_packets = (CSB_V22_ActorPacket *)calloc(
+        CSB_V22_GL_MAX_ACTORS, sizeof(*state->actor_packets));
+    state->creature_aspects = (CSB_V22_ViewportCreatureAspect **)calloc(
+        CSB_V22_VIEWPORT_CREATURE_ASPECTS, sizeof(*state->creature_aspects));
+    if (!state->actor_packets || !state->creature_aspects ||
+        !csb_v22_live_material_build_f31(profile, active_palette_rgb6,
+                                          &state->material_cache[0].material) ||
+        !csb_v22_source_environment_build(
+            state->material_cache[0].material->albedo_rgba,
+            sizeof(state->material_cache[0].material->albedo_rgba),
+            state->material_cache[0].material->rects,
+            environment, CSB_V22_ENV_FLOATS) ||
+        !csb_v22_gl_renderer_create(
+            &state->renderer, width, height,
+            state->material_cache[0].material->albedo_rgba,
+            sizeof(state->material_cache[0].material->albedo_rgba),
+            state->material_cache[0].material->detail_rgba,
+            sizeof(state->material_cache[0].material->detail_rgba),
+            environment, CSB_V22_ENV_FLOATS)) {
+        csb_v22_gl_viewport_close(viewport);
+        return 0;
+    }
+    memcpy(state->material_cache[0].palette_rgb6, active_palette_rgb6,
+           sizeof(state->material_cache[0].palette_rgb6));
+    state->material_cache[0].graphics = profile->fmtowns_graphics_bytes
+        ? profile->fmtowns_graphics_bytes : profile->media_graphics_bytes;
+    state->material_cache[0].graphics_size = profile->fmtowns_graphics_bytes
+        ? profile->fmtowns_graphics_size : profile->media_graphics_size;
+    if (!prewarm_source_light_rows(state, profile, active_palette_rgb6)) {
+        csb_v22_gl_viewport_close(viewport);
+        return 0;
+    }
+    state->healthy = 1;
+    return 1;
+}
+
+static int prepare_scene_actors(
+    CSB_V22_GLViewportState *state, const CSB_V1_BootProfile *profile,
+    const CSB_V1_RuntimeProfile *runtime,
+    const uint8_t active_palette_rgb6[16][3],
+    const CSB_V22_SceneThings *things,
+    CSB_V22_GLActorDraw draws[CSB_V22_GL_MAX_ACTORS])
+{
+    CSB_V22_SceneThings resolved;
+    uint8_t palette[256][3] = {{0}};
+    const uint8_t *graphics;
+    size_t graphics_size;
+    int pile_ordinals[CSB_V22_SCENE_SNAPSHOT_CELLS][4] = {{0}};
+    int item, count = 0;
+    if (!state || !profile || !runtime || !things || !draws ||
+        !csb_v22_scene_things_resolve_active_groups_pc34(
+            runtime, things, &resolved)) return -1;
+    graphics = profile->fmtowns_graphics_bytes
+        ? profile->fmtowns_graphics_bytes : profile->media_graphics_bytes;
+    graphics_size = profile->fmtowns_graphics_bytes
+        ? profile->fmtowns_graphics_size : profile->media_graphics_size;
+    if (!graphics) return -1;
+    if (!state->actor_cache_valid ||
+        state->actor_graphics != graphics ||
+        state->actor_graphics_size != graphics_size ||
+        memcmp(state->actor_palette_rgb6, active_palette_rgb6,
+               sizeof(state->actor_palette_rgb6)) != 0) {
+        int slot;
+        for (slot = 0; slot < CSB_V22_VIEWPORT_CREATURE_ASPECTS; ++slot)
+            if (state->creature_aspects[slot])
+                state->creature_aspects[slot]->valid = 0;
+        memcpy(state->actor_palette_rgb6, active_palette_rgb6,
+               sizeof(state->actor_palette_rgb6));
+        state->actor_graphics = graphics;
+        state->actor_graphics_size = graphics_size;
+        state->actor_cache_valid = 1;
+    }
+    memcpy(palette, active_palette_rgb6, sizeof(palette[0]) * 16u);
+    for (item = 0; item < resolved.count; ++item) {
+        const CSB_V22_SceneThing *group = &resolved.items[item];
+        int member;
+        if (group->type >= 5 && group->type <= 10) {
+            int native_graphic, slot;
+            CSB_V22_ViewportCreatureAspect *cached;
+            float actor_x, actor_z;
+            int visible, mirror = 0, width, height;
+            native_graphic =
+                csb_v1_viewport_f0115_first_object_native_graphic_pc34(
+                    group->type, group->object_subtype);
+            if (native_graphic < 498 || native_graphic > 583 ||
+                !csb_v22_scene_floor_object_position_pc34(
+                    group, runtime->party_dir, native_graphic,
+                    &visible, &mirror, &actor_x, &actor_z)) return -1;
+            if (!visible) continue;
+            if (count >= CSB_V22_GL_MAX_ACTORS) return -1;
+            {
+                int shift_x, shift_y;
+                int ordinal = pile_ordinals[group->view_square]
+                                           [group->cell]++;
+                float depth_scale = -actor_z > 0.5f ? -actor_z : 0.5f;
+                if (!csb_v22_scene_floor_pile_shift_pc34(
+                        group->view_square, group->cell,
+                        runtime->party_dir, ordinal,
+                        &shift_x, &shift_y)) return -1;
+                /* The F31 pixel shifts are exact source table values.
+                 * This bounded world-space projection keeps objects on
+                 * the floor while separating them in the 3D view. */
+                actor_x += (float)shift_x * depth_scale * 0.010f;
+                actor_z += (float)shift_y * 0.025f;
+            }
+            slot = 10 + native_graphic - 498;
+            if (mirror) {
+                /* ReDMCSB DUNVIEW.C G0209:1424-1510 flags these
+                 * three source aspects for a right-side bitmap flip. */
+                slot = native_graphic == 498 ? 96 :
+                    native_graphic == 562 ? 97 : 98;
+            }
+            cached = aspect_for_slot(state, slot);
+            if (!cached) return -1;
+            if (!cached->valid) {
+                int quad, vertex;
+                if (!csb_v22_fmtowns_floor_object_build(
+                        graphics, graphics_size, palette,
+                        group->type, group->object_subtype,
+                        cached->rgba, sizeof(cached->rgba),
+                        &width, &height)) return -1;
+                if (mirror)
+                    for (int y = 0; y < height; ++y)
+                        for (int x = 0; x < width / 2; ++x)
+                            for (int component = 0; component < 4;
+                                 ++component) {
+                                size_t left = ((size_t)y * width + x) * 4u +
+                                              component;
+                                size_t right = ((size_t)y * width +
+                                                width - 1 - x) * 4u +
+                                               component;
+                                uint8_t hold = cached->rgba[left];
+                                cached->rgba[left] = cached->rgba[right];
+                                cached->rgba[right] = hold;
+                            }
+                if (!csb_v22_mummy_mesh_build(
+                        cached->rgba, (size_t)width * height * 4u,
+                        width, height, &cached->mesh)) return -1;
+                /* ReDMCSB DUNVIEW.C F0115:4872-4890 uses the source
+                 * object's own bitmap size. Scale its shallow V2.2
+                 * silhouette relative to G0219's 82-pixel Mummy. */
+                for (quad = 0; quad < cached->mesh.quad_count; ++quad)
+                    for (vertex = 0; vertex < 4; ++vertex) {
+                        CSB_V22_MummyMeshVertex *point =
+                            &cached->mesh.quads[quad].vertices[vertex];
+                        float scale = (float)height / 82.0f;
+                        point->x *= scale;
+                        point->y *= scale;
+                        point->z *= scale;
+                    }
+                cached->width = width;
+                cached->height = height;
+                cached->valid = 1;
+            }
+            if (!csb_v22_actor_packet_from_mummy(
+                    &cached->mesh, actor_x, actor_z,
+                    &state->actor_packets[count])) return -1;
+            draws[count].packet = &state->actor_packets[count];
+            draws[count].rgba = cached->rgba;
+            draws[count].rgba_size =
+                (size_t)cached->width * cached->height * 4u;
+            draws[count].width = cached->width;
+            draws[count].height = cached->height;
+            draws[count].actor_key =
+                (((uint32_t)group->handle & 0x3fffu) << 2) | 1u;
+            ++count;
+            continue;
+        }
+        /* F0115 draws many Thing classes. Until each class has source
+         * geometry, refuse the complete frame instead of omitting it. */
+        if (group->type != 4 ||
+            (group->creature_type != 10 && group->creature_type != 7 &&
+             group->creature_type != 6 && group->creature_type != 8 &&
+             group->creature_type != 12 && group->creature_type != 9 &&
+             group->creature_type != 11 && group->creature_type != 13 &&
+             group->creature_type != 14 && group->creature_type != 15 &&
+             group->creature_type != 16 && group->creature_type != 17 &&
+             group->creature_type != 18 && group->creature_type != 20 &&
+             group->creature_type != 21 && group->creature_type != 22 &&
+             group->creature_type != 23 && group->creature_type != 24 &&
+             group->creature_type != 26 && group->creature_type != 0 &&
+             group->creature_type != 1 && group->creature_type != 2 &&
+             group->creature_type != 3 && group->creature_type != 4) ||
+            !group->active_group_resolved) return -1;
+        for (member = 0; member < group->creature_count; ++member) {
+            CSB_V22_F31_MummyAspect aspect;
+            CSB_V22_F31_RockpileAspect rock_aspect;
+            CSB_V22_F31_ScreamerAspect screamer_aspect;
+            CSB_V22_F31_GhostAspect ghost_aspect;
+            CSB_V22_F31_SkeletonAspect skeleton_aspect;
+            CSB_V22_F31_StoneGolemAspect golem_aspect;
+            CSB_V22_F31_BlackFlameAspect flame_aspect;
+            CSB_V22_F31_CouatlAspect couatl_aspect;
+            CSB_V22_F31_VexirkAspect vexirk_aspect;
+            CSB_V22_F31_MagentaWormAspect worm_aspect;
+            CSB_V22_F31_TrolinAspect trolin_aspect;
+            CSB_V22_F31_GiantWaspAspect wasp_aspect;
+            CSB_V22_F31_AnimatedArmourAspect armour_aspect;
+            CSB_V22_F31_WaterElementalAspect water_aspect;
+            CSB_V22_F31_OituAspect oitu_aspect;
+            CSB_V22_F31_DemonAspect demon_aspect;
+            CSB_V22_F31_LordChaosAspect chaos_aspect;
+            CSB_V22_F31_RedDragonAspect dragon_aspect;
+            CSB_V22_F31_GreyLordAspect grey_aspect;
+            CSB_V22_F31_GiantScorpionAspect scorpion_aspect;
+            CSB_V22_F31_SwampSlimeAspect slime_aspect;
+            CSB_V22_F31_GigglerAspect giggler_aspect;
+            CSB_V22_F31_WizardEyeAspect eye_aspect;
+            CSB_V22_F31_PainRatAspect rat_aspect;
+            int mirror = 0, slot, width, height, x, y, visible;
+            float actor_x, actor_z;
+            CSB_V22_ViewportCreatureAspect *cached;
+            uint8_t *rgba;
+            if (!csb_v22_scene_creature_in_f0115_order_pc34(
+                    group, runtime->party_dir, member, &visible)) return -1;
+            if (!visible) continue;
+            if (count >= CSB_V22_GL_MAX_ACTORS) return -1;
+            /* ReDMCSB DUNVIEW.C F0115:5220-5242 reads live C04 cells,
+             * directions and aspect; 5319-5394 chooses the source image. */
+            if (group->creature_type == 10) {
+                if (!csb_v22_mummy_aspect_for_group_pc34(
+                        group, runtime->party_dir, member, &aspect,
+                        &mirror)) return -1;
+                slot = (int)aspect * 2 + !!mirror;
+            } else if (group->creature_type == 7) {
+                if (!csb_v22_rockpile_aspect_for_group_pc34(
+                        group, member, &rock_aspect)) return -1;
+                slot = 8 + (int)rock_aspect;
+            } else if (group->creature_type == 6) {
+                if (!csb_v22_screamer_aspect_for_group_pc34(
+                        group, member, &screamer_aspect)) return -1;
+                slot = 99 + (int)screamer_aspect;
+            } else if (group->creature_type == 8) {
+                if (!csb_v22_ghost_aspect_for_group_pc34(
+                        group, member, &ghost_aspect, &mirror)) return -1;
+                slot = 101 + (int)ghost_aspect * 2 + !!mirror;
+            } else if (group->creature_type == 12) {
+                if (!csb_v22_skeleton_aspect_for_group_pc34(
+                        group, runtime->party_dir, member,
+                        &skeleton_aspect, &mirror)) return -1;
+                slot = 105 + (int)skeleton_aspect * 2 + !!mirror;
+            } else if (group->creature_type == 9) {
+                if (!csb_v22_stone_golem_aspect_for_group_pc34(
+                        group, runtime->party_dir, member,
+                        &golem_aspect, &mirror)) return -1;
+                slot = 113 + (int)golem_aspect * 2 + !!mirror;
+            } else if (group->creature_type == 11) {
+                if (!csb_v22_black_flame_aspect_for_group_pc34(
+                        group, member, &flame_aspect, &mirror)) return -1;
+                slot = 121 + (int)flame_aspect * 2 + !!mirror;
+            } else if (group->creature_type == 13) {
+                if (!csb_v22_couatl_aspect_for_group_pc34(
+                        group, runtime->party_dir, member,
+                        &couatl_aspect, &mirror)) return -1;
+                slot = 125 + (int)couatl_aspect * 2 + !!mirror;
+            } else if (group->creature_type == 14) {
+                if (!csb_v22_vexirk_aspect_for_group_pc34(
+                        group, runtime->party_dir, member,
+                        &vexirk_aspect, &mirror)) return -1;
+                slot = 133 + (int)vexirk_aspect * 2 + !!mirror;
+            } else if (group->creature_type == 15) {
+                if (!csb_v22_magenta_worm_aspect_for_group_pc34(
+                        group, runtime->party_dir, member,
+                        &worm_aspect, &mirror)) return -1;
+                slot = 141 + (int)worm_aspect * 2 + !!mirror;
+            } else if (group->creature_type == 16) {
+                if (!csb_v22_trolin_aspect_for_group_pc34(
+                        group, runtime->party_dir, member,
+                        &trolin_aspect, &mirror)) return -1;
+                slot = 149 + (int)trolin_aspect * 2 + !!mirror;
+            } else if (group->creature_type == 17) {
+                if (!csb_v22_giant_wasp_aspect_for_group_pc34(
+                        group, runtime->party_dir, member,
+                        &wasp_aspect, &mirror)) return -1;
+                slot = 157 + (int)wasp_aspect * 2 + !!mirror;
+            } else if (group->creature_type == 18) {
+                if (!csb_v22_animated_armour_aspect_for_group_pc34(
+                        group, runtime->party_dir, member,
+                        &armour_aspect, &mirror)) return -1;
+                slot = 165 + (int)armour_aspect * 2 + !!mirror;
+            } else if (group->creature_type == 20) {
+                if (!csb_v22_water_elemental_aspect_for_group_pc34(
+                        group, member, &water_aspect, &mirror)) return -1;
+                slot = 173 + (int)water_aspect * 2 + !!mirror;
+            } else if (group->creature_type == 21) {
+                if (!csb_v22_oitu_aspect_for_group_pc34(
+                        group, runtime->party_dir, member,
+                        &oitu_aspect, &mirror)) return -1;
+                slot = 177 + (int)oitu_aspect * 2 + !!mirror;
+            } else if (group->creature_type == 22) {
+                if (!csb_v22_demon_aspect_for_group_pc34(
+                        group, runtime->party_dir, member,
+                        &demon_aspect, &mirror)) return -1;
+                slot = 185 + (int)demon_aspect * 2 + !!mirror;
+            } else if (group->creature_type == 23) {
+                if (!csb_v22_lord_chaos_aspect_for_group_pc34(
+                        group, runtime->party_dir, member,
+                        &chaos_aspect, &mirror)) return -1;
+                slot = 193 + (int)chaos_aspect * 2 + !!mirror;
+            } else if (group->creature_type == 24) {
+                if (!csb_v22_red_dragon_aspect_for_group_pc34(
+                        group, runtime->party_dir, member,
+                        &dragon_aspect, &mirror)) return -1;
+                slot = 201 + (int)dragon_aspect * 2 + !!mirror;
+            } else if (group->creature_type == 26) {
+                if (!csb_v22_grey_lord_aspect_for_group_pc34(
+                        group, member, &grey_aspect, &mirror)) return -1;
+                slot = 209;
+            } else if (group->creature_type == 0) {
+                if (!csb_v22_giant_scorpion_aspect_for_group_pc34(
+                        group, runtime->party_dir, member,
+                        &scorpion_aspect, &mirror)) return -1;
+                slot = 210 + (int)scorpion_aspect * 2 + !!mirror;
+            } else if (group->creature_type == 1) {
+                if (!csb_v22_swamp_slime_aspect_for_group_pc34(
+                        group, member, &slime_aspect, &mirror)) return -1;
+                slot = 218 + (int)slime_aspect * 2 + !!mirror;
+            } else if (group->creature_type == 2) {
+                if (!csb_v22_giggler_aspect_for_group_pc34(
+                        group, runtime->party_dir, member,
+                        &giggler_aspect, &mirror)) return -1;
+                slot = 222 + (int)giggler_aspect * 2 + !!mirror;
+            } else if (group->creature_type == 3) {
+                if (!csb_v22_wizard_eye_aspect_for_group_pc34(
+                        group, member, &eye_aspect, &mirror)) return -1;
+                slot = 228 + (int)eye_aspect * 2 + !!mirror;
+            } else {
+                if (!csb_v22_pain_rat_aspect_for_group_pc34(
+                        group, runtime->party_dir, member,
+                        &rat_aspect, &mirror)) return -1;
+                slot = 232 + (int)rat_aspect * 2 + !!mirror;
+            }
+            cached = aspect_for_slot(state, slot);
+            if (!cached) return -1;
+            rgba = cached->rgba;
+            if (!cached->valid) {
+                if (!(group->creature_type == 10
+                    ? csb_v22_fmtowns_mummy_aspect_build(
+                          graphics, graphics_size, palette, aspect, rgba,
+                          sizeof(cached->rgba), &width, &height)
+                    : group->creature_type == 7
+                    ? csb_v22_fmtowns_rockpile_aspect_build(
+                          graphics, graphics_size, palette, rock_aspect,
+                          rgba, sizeof(cached->rgba), &width, &height)
+                    : group->creature_type == 6
+                    ? csb_v22_fmtowns_screamer_aspect_build(
+                          graphics, graphics_size, palette,
+                          screamer_aspect, rgba, sizeof(cached->rgba),
+                          &width, &height)
+                    : group->creature_type == 8
+                    ? csb_v22_fmtowns_ghost_aspect_build(
+                          graphics, graphics_size, palette,
+                          ghost_aspect, rgba, sizeof(cached->rgba),
+                          &width, &height)
+                    : group->creature_type == 12
+                    ? csb_v22_fmtowns_skeleton_aspect_build(
+                          graphics, graphics_size, palette,
+                          skeleton_aspect, rgba, sizeof(cached->rgba),
+                          &width, &height)
+                    : group->creature_type == 9
+                    ? csb_v22_fmtowns_stone_golem_aspect_build(
+                          graphics, graphics_size, palette,
+                          golem_aspect, rgba, sizeof(cached->rgba),
+                          &width, &height)
+                    : group->creature_type == 11
+                    ? csb_v22_fmtowns_black_flame_aspect_build(
+                          graphics, graphics_size, palette,
+                          flame_aspect, rgba, sizeof(cached->rgba),
+                          &width, &height)
+                    : group->creature_type == 13
+                    ? csb_v22_fmtowns_couatl_aspect_build(
+                          graphics, graphics_size, palette,
+                          couatl_aspect, rgba, sizeof(cached->rgba),
+                          &width, &height)
+                    : group->creature_type == 14
+                    ? csb_v22_fmtowns_vexirk_aspect_build(
+                          graphics, graphics_size, palette,
+                          vexirk_aspect, rgba, sizeof(cached->rgba),
+                          &width, &height)
+                    : group->creature_type == 15
+                    ? csb_v22_fmtowns_magenta_worm_aspect_build(
+                          graphics, graphics_size, palette,
+                          worm_aspect, rgba, sizeof(cached->rgba),
+                          &width, &height)
+                    : group->creature_type == 16
+                    ? csb_v22_fmtowns_trolin_aspect_build(
+                          graphics, graphics_size, palette,
+                          trolin_aspect, rgba, sizeof(cached->rgba),
+                          &width, &height)
+                    : group->creature_type == 17
+                    ? csb_v22_fmtowns_giant_wasp_aspect_build(
+                          graphics, graphics_size, palette,
+                          wasp_aspect, rgba, sizeof(cached->rgba),
+                          &width, &height)
+                    : group->creature_type == 18
+                    ? csb_v22_fmtowns_animated_armour_aspect_build(
+                          graphics, graphics_size, palette,
+                          armour_aspect, rgba, sizeof(cached->rgba),
+                          &width, &height)
+                    : group->creature_type == 20
+                    ? csb_v22_fmtowns_water_elemental_aspect_build(
+                          graphics, graphics_size, palette,
+                          water_aspect, rgba, sizeof(cached->rgba),
+                          &width, &height)
+                    : group->creature_type == 21
+                    ? csb_v22_fmtowns_oitu_aspect_build(
+                          graphics, graphics_size, palette,
+                          oitu_aspect, rgba, sizeof(cached->rgba),
+                          &width, &height)
+                    : group->creature_type == 22
+                    ? csb_v22_fmtowns_demon_aspect_build(
+                          graphics, graphics_size, palette,
+                          demon_aspect, rgba, sizeof(cached->rgba),
+                          &width, &height)
+                    : group->creature_type == 23
+                    ? csb_v22_fmtowns_lord_chaos_aspect_build(
+                          graphics, graphics_size, palette,
+                          chaos_aspect, rgba, sizeof(cached->rgba),
+                          &width, &height)
+                    : group->creature_type == 24
+                    ? csb_v22_fmtowns_red_dragon_aspect_build(
+                          graphics, graphics_size, palette,
+                          dragon_aspect, rgba, sizeof(cached->rgba),
+                          &width, &height)
+                    : group->creature_type == 26
+                    ? csb_v22_fmtowns_grey_lord_aspect_build(
+                          graphics, graphics_size, palette,
+                          grey_aspect, rgba, sizeof(cached->rgba),
+                          &width, &height)
+                    : group->creature_type == 0
+                    ? csb_v22_fmtowns_giant_scorpion_aspect_build(
+                          graphics, graphics_size, palette,
+                          scorpion_aspect, rgba, sizeof(cached->rgba),
+                          &width, &height)
+                    : group->creature_type == 1
+                    ? csb_v22_fmtowns_swamp_slime_aspect_build(
+                          graphics, graphics_size, palette,
+                          slime_aspect, rgba, sizeof(cached->rgba),
+                          &width, &height)
+                    : group->creature_type == 2
+                    ? csb_v22_fmtowns_giggler_aspect_build(
+                          graphics, graphics_size, palette,
+                          giggler_aspect, rgba, sizeof(cached->rgba),
+                          &width, &height)
+                    : group->creature_type == 3
+                    ? csb_v22_fmtowns_wizard_eye_aspect_build(
+                          graphics, graphics_size, palette,
+                          eye_aspect, rgba, sizeof(cached->rgba),
+                          &width, &height)
+                    : csb_v22_fmtowns_pain_rat_aspect_build(
+                          graphics, graphics_size, palette,
+                          rat_aspect, rgba, sizeof(cached->rgba),
+                          &width, &height)))
+                    return -1;
+                if (mirror)
+                    for (y = 0; y < height; ++y)
+                        for (x = 0; x < width / 2; ++x) {
+                            int component;
+                            for (component = 0; component < 4; ++component) {
+                                size_t left = ((size_t)y * width + x) * 4u +
+                                              component;
+                                size_t right = ((size_t)y * width +
+                                                width - 1 - x) * 4u +
+                                               component;
+                                uint8_t hold = rgba[left];
+                                rgba[left] = rgba[right];
+                                rgba[right] = hold;
+                            }
+                        }
+                if (!csb_v22_mummy_mesh_build(
+                        rgba, (size_t)width * height * 4u, width, height,
+                        &cached->mesh)) return -1;
+                if (group->creature_type == 7 ||
+                    group->creature_type == 6 ||
+                    group->creature_type == 8 ||
+                    group->creature_type == 12 ||
+                    group->creature_type == 9 ||
+                    group->creature_type == 11 ||
+                    group->creature_type == 13 ||
+                    group->creature_type == 14 ||
+                    group->creature_type == 15 ||
+                    group->creature_type == 16 ||
+                    group->creature_type == 17 ||
+                    group->creature_type == 18 ||
+                    group->creature_type == 20 ||
+                    group->creature_type == 21 ||
+                    group->creature_type == 22 ||
+                    group->creature_type == 23 ||
+                    group->creature_type == 24 ||
+                    group->creature_type == 26 ||
+                    group->creature_type == 0 ||
+                    group->creature_type == 1 ||
+                    group->creature_type == 2 ||
+                    group->creature_type == 3 ||
+                    group->creature_type == 4) {
+                    int quad, vertex;
+                    /* Preserve the decoded source image height relative
+                     * to the nominal 82-pixel Mummy base aspect. */
+                    float scale = (float)height / 82.0f;
+                    for (quad = 0; quad < cached->mesh.quad_count; ++quad)
+                        for (vertex = 0; vertex < 4; ++vertex) {
+                            CSB_V22_MummyMeshVertex *point =
+                                &cached->mesh.quads[quad].vertices[vertex];
+                            point->x *= scale;
+                            point->y *= scale;
+                            point->z *= scale;
+                            if (group->creature_type == 17 ||
+                                group->creature_type == 3) {
+                                /* ReDMCSB DUNVIEW.C G0219:1630,1644
+                                 * select coordinate set 2. G0224:1866 puts
+                                 * D1C cells 24 source pixels above set 0;
+                                 * 0.9 * 24/82 is a bounded 3D lift. */
+                                point->y += 0.26f;
+                            }
+                        }
+                }
+                cached->width = width;
+                cached->height = height;
+                cached->valid = 1;
+            }
+            width = cached->width;
+            height = cached->height;
+            if (!csb_v22_scene_creature_position_pc34(
+                    group, runtime->party_dir, member, &actor_x, &actor_z) ||
+                !csb_v22_actor_packet_from_mummy(
+                    &cached->mesh, actor_x, actor_z,
+                    &state->actor_packets[count])) return -1;
+            draws[count].packet = &state->actor_packets[count];
+            draws[count].rgba = rgba;
+            draws[count].rgba_size = (size_t)width * height * 4u;
+            draws[count].width = width;
+            draws[count].height = height;
+            /* ReDMCSB DEFS.H:396-405: low 14 Thing bits identify the
+             * group while the high cell bits change with placement. */
+            draws[count].actor_key =
+                (((uint32_t)group->handle & 0x3fffu) << 2) |
+                (uint32_t)(member + 1);
+            ++count;
+        }
+    }
+    return count;
+}
+
+int csb_v22_gl_viewport_draw(
+    CSB_V22_GLViewport *viewport,
+    const CSB_V1_BootProfile *profile,
+    const CSB_V1_RuntimeProfile *runtime,
+    const uint8_t active_palette_rgb6[16][3],
+    const float view_projection[16],
+    uint8_t *output_rgba, size_t output_size, int output_stride,
+    int *out_quads)
+{
+    CSB_V22_GLViewportState *state;
+    CSB_V22_SceneSnapshot snapshot;
+    CSB_V22_SceneMesh mesh;
+    CSB_V22_DrawPacket packet;
+    CSB_V22_SceneThings things;
+    CSB_V22_SceneThings drawable_things;
+    CSB_V22_GLActorDraw actor_draws[CSB_V22_GL_MAX_ACTORS];
+    CSB_V22_LiveMaterialF31 *next = NULL;
+    const CSB_V22_LiveMaterialF31 *material;
+    CSB_V22_ViewportMaterialCacheEntry *current;
+    const uint8_t *graphics;
+    size_t graphics_size;
+    float environment[CSB_V22_ENV_FLOATS];
+    int palette_changed;
+    int cache_slot = -1, new_material = 0;
+    int actor_count;
+    state = viewport ? (CSB_V22_GLViewportState *)viewport->state : NULL;
+    if (!state ||
+        !state->healthy || !profile || !runtime || !active_palette_rgb6 ||
+        !view_projection || !output_rgba || !out_quads ||
+        !csb_v22_live_scene_build_pc34(runtime, &snapshot, &mesh) ||
+        !csb_v22_scene_things_collect_pc34(runtime->dungeon_handle,
+                                            &snapshot, &things) ||
+        !csb_v22_scene_things_filter_wall_groups_pc34(
+            &snapshot, &things, &drawable_things) ||
+        !csb_v22_scene_things_frame_supported_pc34(
+            &snapshot, &drawable_things))
+        return reject_frame(state);
+    actor_count = drawable_things.count ? prepare_scene_actors(
+        state, profile, runtime, active_palette_rgb6, &drawable_things,
+        actor_draws) : 0;
+    if (actor_count < 0) return reject_frame(state);
+    /* ReDMCSB DUNVIEW.C F0093:1996-2020 changes active color registers;
+     * F0128:2750-2814 draws the current source square view. Do not retain
+     * a previous packet across either palette or party-pose changes. */
+    graphics = profile->fmtowns_graphics_bytes
+        ? profile->fmtowns_graphics_bytes : profile->media_graphics_bytes;
+    graphics_size = profile->fmtowns_graphics_bytes
+        ? profile->fmtowns_graphics_size : profile->media_graphics_size;
+    current = &state->material_cache[state->material_cache_current];
+    palette_changed = memcmp(current->palette_rgb6, active_palette_rgb6,
+                             sizeof(current->palette_rgb6)) != 0 ||
+        current->graphics != graphics ||
+        current->graphics_size != graphics_size;
+    if (palette_changed) {
+        /* ReDMCSB VIDEODRV.C G8151..G8156 selects a small set of source
+         * dungeon-light rows. Reuse an exact palette and graphics owner
+         * before decoding another original atlas. */
+        for (int slot = 0; slot < CSB_V22_VIEWPORT_MATERIAL_CACHE_SLOTS;
+             ++slot) {
+            const CSB_V22_ViewportMaterialCacheEntry *entry =
+                &state->material_cache[slot];
+            if (entry->material && entry->graphics == graphics &&
+                entry->graphics_size == graphics_size &&
+                memcmp(entry->palette_rgb6, active_palette_rgb6,
+                       sizeof(entry->palette_rgb6)) == 0) {
+                cache_slot = slot;
+                next = entry->material;
+                break;
+            }
+        }
+        if (cache_slot < 0) {
+            if (!csb_v22_live_material_build_f31(
+                    profile, active_palette_rgb6, &next))
+                return reject_frame(state);
+            new_material = 1;
+            for (int slot = 0; slot < CSB_V22_VIEWPORT_MATERIAL_CACHE_SLOTS;
+                 ++slot)
+                if (!state->material_cache[slot].material) {
+                    cache_slot = slot;
+                    break;
+                }
+            if (cache_slot < 0)
+                cache_slot = (state->material_cache_current + 1) %
+                    CSB_V22_VIEWPORT_MATERIAL_CACHE_SLOTS;
+        }
+    }
+    material = next ? next : current->material;
+    if (!csb_v22_draw_packet_build(&mesh, material->rects, &packet)) {
+        if (new_material)
+            csb_v22_live_material_free_f31(next);
+        return reject_frame(state);
+    }
+    if (next) {
+        if (!csb_v22_source_environment_build(
+                next->albedo_rgba, sizeof(next->albedo_rgba), next->rects,
+                environment, CSB_V22_ENV_FLOATS) ||
+            !csb_v22_gl_renderer_update_materials(
+                &state->renderer, next->albedo_rgba,
+                sizeof(next->albedo_rgba), next->detail_rgba,
+                sizeof(next->detail_rgba), environment,
+                CSB_V22_ENV_FLOATS)) {
+            if (new_material)
+                csb_v22_live_material_free_f31(next);
+            state->healthy = 0;
+            return reject_frame(state);
+        }
+        if (new_material) {
+            CSB_V22_ViewportMaterialCacheEntry *entry =
+                &state->material_cache[cache_slot];
+            csb_v22_live_material_free_f31(entry->material);
+            entry->material = next;
+            memcpy(entry->palette_rgb6, active_palette_rgb6,
+                   sizeof(entry->palette_rgb6));
+            entry->graphics = graphics;
+            entry->graphics_size = graphics_size;
+        }
+        state->material_cache_current = cache_slot;
+    }
+    if (!(actor_count ? csb_v22_gl_renderer_draw_with_actors(
+              &state->renderer, &packet, actor_draws, actor_count,
+              view_projection, output_rgba, output_size, output_stride)
+          : csb_v22_gl_renderer_draw(
+              &state->renderer, &packet, view_projection, output_rgba,
+              output_size, output_stride))) {
+        state->healthy = 0;
+        return reject_frame(state);
+    }
+    *out_quads = mesh.quad_count;
+    return 1;
+}

@@ -7701,3 +7701,1574 @@ under a synthetic valid inversion of all RGB6 registers, and restore the
 original frame exactly after uploading the base materials again. This proves
 the refresh path, not live palette timing, source-accurate transitions or
 frame-time performance.
+
+## V2.2 source-environment atmospheric depth diagnostic
+
+The isolated GL renderer can apply Beer-Lambert distance attenuation to each
+admitted surface in scene-linear light, mixing toward a directional sample of
+the source-image environment before filmic display. English and Japanese F31
+original-media door probes each change 224,763 of 256,000 pixels at synthetic
+density 0.2. A negative density is rejected with no frame change; zero
+restores the original frame exactly. The source images supply the color, but
+the density and single-sample scattering approximation are V2.2 choices.
+Physical calibration, moving camera verification, missing object/creature
+meshes and live M11 integration remain open.
+
+## V2.2 filmic exposure control
+
+The isolated renderer applies a bounded linear exposure before the existing
+filmic curve and defaults to 0.45. Its original-media probe uses 1.0 for the
+legacy pixel-identical reference, then tests 0.45 and restores 1.0. English
+and Japanese door frames each change all 256,000 pixels at 0.45 and return
+exactly to the reference at 1.0. English mean RGB falls from 195.0 to 151.0;
+pixels with mean RGB at least 240 fall from 5,423 to zero. The lower-exposure
+capture was inspected. Other maps, live light changes, perceptual review and
+frame-time cost remain open.
+
+## V2.2 source-scene GL viewport session
+
+The CSB-only `csb_v22_gl_viewport` owns a persistent renderer and derived
+materials while reading the caller's active runtime pose and retained F31
+graphics. ReDMCSB `DUNVIEW.C` F0093 and F0128 supply the palette and scene
+ownership boundary. English and Japanese original-media GPU runs match the
+lower-exposure standalone door image byte for byte, update from 78 door
+quads to 60 entrance quads on movement, refresh and restore a synthetic
+valid palette change, and reject an invalid palette without changing the
+output or quad count. This is a ready CSB-only GPU session API, not an M11
+presentation connection or a playable 3D mode.
+
+## V2.2 original-media viewport timing probe
+
+The viewport probe now has an optional `--bench` mode. After twenty warmup
+frames, it times 120 source-scene build, GL draw and synchronous 640x400
+readback frames on the authentic F31 closed-door view. Local Mesa radeonsi
+Raphael/Mendocino runs measured English p50/p95 0.882/1.057 ms and Japanese
+0.873/0.898 ms. This establishes only the steady diagnostic cost of that
+scene on this renderer, not complete-game frame time, M11 composition or a
+performance budget for missing geometry and effects.
+
+## V2.2 source Thing-chain scene candidates
+
+A bounded, read-only collector now follows ReDMCSB `DUNVIEW.C` F0115's
+square Thing traversal through the original F0162/F0159 accessors, retaining
+handle, cell, type, location and GROUP.Type for the nineteen sampled scene
+squares. English and Japanese F31 original-media tests find zero candidates
+in the entrance view and the same mummy group handle 0x1003 at map 1 (1,10)
+from pose (0,9) facing east. An in-memory cycle injected into the authentic
+group record is rejected atomically. This proves source-chain admission, not
+F0115 draw order, occlusion, creature graphics or visible 3D actors.
+
+## V2.2 unresolved-actor viewport gate
+
+The offscreen viewport now refuses to render a source scene containing
+unresolved Thing candidates, so its 3D image cannot silently omit a creature
+or object. English and Japanese original F31 map 1 mummy poses reject without
+changing output or quad count; the empty entrance and door scenes still
+render. This is an admission guard, not creature rendering. Short timing
+reruns after the guard varied from 0.752 to 1.338 ms p50 on the same local
+renderer, so the diagnostic timing does not establish a stable budget.
+
+## V2.2 original F31 mummy front material
+
+ReDMCSB `DEFS.H` MEDIA720 M618 and `DUNVIEW.C` G0219 identify original F31
+item 613 as the mummy front, with palette index 4 transparent. A bounded
+builder decodes its indexed image to active-palette sRGB8/alpha entirely in
+memory. English and Japanese source-media tests find the same 49x81 raster,
+1,880 opaque pixels, at least three opaque shades and byte-identical RGBA.
+An invalid RGB6 palette value is rejected without changing output. The
+original image was inspected locally. This verifies material identity and
+silhouette, not group placement, 3D geometry or live GPU delivery.
+
+## V2.2 original mummy group count and cells
+
+The source Thing collector now reads GROUP Count, packed Cells and Direction
+from ReDMCSB `DEFS.H` GROUP:1310-1336. English and Japanese F31 original
+map 1 tests agree that mummy handle 0x1003 contains three creatures, raw
+Cells 0x2c and direction 0. This verifies the inactive source record only;
+the active-map Cells field becomes an active-group index, so live movement
+placement and animation remain open.
+
+## V2.2 active-group scene ownership join
+
+A read-only resolver now joins a collected C04 Thing to the exact current-map
+active-group owner and copies live Cells, Directions and Aspects. ReDMCSB
+`DUNVIEW.C` F0115 reads that active owner before drawing creatures. English
+and Japanese original F31 mummy records paired with a synthetic live owner
+pass; a missing owner leaves output unchanged. This verifies the ownership
+boundary, not an actual moving mummy event or GPU actor rendering.
+
+## V2.2 original mummy aspect variants
+
+The source-palette mummy builder now decodes G0219 front, side, back and
+attack images from F31 GRAPHICS.DAT items 613-616 with color 4 transparent.
+Original English/Japanese tests find byte-identical front 49x81, side 44x79
+and back 36x80 materials. The attack image differs by edition: English 53x83
+with 2,072 opaque pixels, Japanese 54x82 with 2,076 opaque pixels. Both
+variants are admitted by their own decoded dimensions. This verifies source
+art identity and the edition split, not actor animation or GPU rendering.
+
+## V2.2 source mummy aspect selection
+
+The CSB-only selector now maps a resolved active mummy group to the original
+front, side, back or attack image using ReDMCSB `DUNGEON.C` G0243 GraphicInfo
+0x11B8, `DEFS.H` M050 direction packing and F0115 aspect selection. English
+and Japanese original mummy records paired with synthetic active Directions
+and Aspects pass front/side/back/attack, mirror and missing-owner tests. This
+proves source rule translation, not a live attack frame or rendered 3D actor.
+
+## V2.2 source-silhouette mummy volume
+
+The original F31 mummy alpha image now generates a thin 3D volume with
+textured front/back faces and side quads along each silhouette boundary.
+The 0.9 world-unit height and 0.12 thickness are V2.2 modelling choices.
+English front/side/back/attack images produce 434/460/310/502 quads;
+Japanese produces 434/460/310/504 because its attack raster differs.
+Original-media tests verify positive face-normal winding for every quad and
+atomic rejection of short input. This proves bounded source-derived geometry,
+not actual GPU actor rendering, live placement or full anatomical modelling.
+
+## V2.2 original mummy GPU actor preview
+
+The source-silhouette mesh now translates to the shared scene vertex format.
+The isolated GL renderer composites one original-media actor through the
+same depth, HDR, source-environment, dielectric lighting and filmic passes as
+the dungeon. English and Japanese F31 GPU probes draw the original front
+mummy at a synthetic position in front of the authentic D1C closed-door
+scene, changing 19,624 of 256,000 pixels in each edition. A short actor
+texture buffer is rejected without changing output, and the English frame
+was visually inspected. This proves diagnostic GPU delivery and shared pass
+use, not live map 1 placement, animation, emulator parity or actor upload
+performance.
+
+## V2.2 live creature cell placement
+
+The CSB source Thing candidate now maps each resolved ActiveGroup.Cells
+two-bit value to a view-local 3D position. ReDMCSB `DEFS.H` cells 0..3 mean
+NW, NE, SE and SW, and `GROUP.C` F0176 reads those values from the live
+active group. The original English and Japanese F31 map 1 mummy record has
+three creatures; paired with a synthetic active owner retaining its original
+packed cells, the focused test places them in distinct right-hand view cells.
+It also verifies the centered single-creature sentinel and unchanged output
+on unresolved or invalid requests. This proves coordinate translation for
+the original record, with runtime activation checked separately below.
+
+## V2.2 original active mummy group
+
+A focused local integration test loads each original F31 dungeon and invokes
+the CSB runtime's ReDMCSB F0195 map-1 activation. Both editions activate 12
+groups; the authentic mummy group `0x1003` owns live Cells `0x2c` and
+Directions `0`. The V2.2 resolver then produces three distinct positions
+from this live owner and selects the source side aspect for an east-facing
+party. The check links the existing local M10 runtime library and current
+V2.2 sources. It proves activation-to-placement data flow for this static
+original scene; it does not prove movement, animation or GPU occlusion.
+
+## V2.2 three-actor GPU pass
+
+The isolated V2.2 GL renderer now accepts up to eight source actor packets in
+one shared depth, HDR lighting and display pass. English and Japanese F31
+original-media GPU probes render three mummy volumes at diagnostic positions;
+the result differs from the one-actor frame at 48,488 of 256,000 pixels in
+both editions. The pre-existing one-actor, door, entrance, palette,
+atmosphere and exposure checks remain unchanged. A short texture for the
+third actor or an actor count above the configured limit is rejected before
+output changes.
+This verifies multiple GPU draw calls and bounded input, not actual map-1
+placement, F0115 ordering or frame-time performance.
+
+## V2.2 active mummy GPU diagnostic and map-edge Thing collection
+
+The initial F31 GPU probe activated map 1 through CSB runtime F0195, resolved
+both original mummy groups in the west-facing view from (2,10), and builds
+five source-cell-positioned candidate packets with individually selected and
+mirrored aspect images. The scene contains 68 mesh quads, and the five
+actors change 46,818 of 256,000 pixels versus the actor-free scene in both
+English and Japanese editions. The English GPU capture was visually
+inspected: mummy volumes from both groups appear in the corridor. This is
+diagnostic rendering and does not establish F0115 draw ordering, movement
+or coverage of other Thing types. A later source cell-order fix culls the
+two D1L candidates; see below.
+
+The same pose exposed a source parity bug: one of the 19 sampled squares is
+outside the map. The Thing collector now treats negative coordinates as an
+empty F0162 list, matching ReDMCSB `DUNGEON.C` F0162 and the existing CSB
+loader. Focused original-media tests confirm the near-edge view retains two
+real map-1 Thing candidates in both F31 editions: group `0x1003` has three
+mummies and group `0x1006` has two.
+
+## V2.2 bounded actor texture cache
+
+The isolated GL renderer now keeps eight source actor aspect textures in
+bounded GPU storage with exact-byte CPU copies for lookup. Repeated images
+reuse the existing texture; a changed palette or aspect byte gets a new
+upload. The initial English and Japanese F31 GPU probes rendered five candidate
+mummies with only two actor texture uploads (front and side across the probe)
+and verify that an identical second frame adds no uploads and has identical
+pixels. A one-byte change triggers exactly one upload; restoring the byte
+restores the original frame. This verifies cache identity and invalidation,
+not an end-to-end frame-time budget or moving-actor throughput.
+
+## V2.2 active mummy viewport path
+
+The reusable CSB-only GL viewport now resolves live F31 mummy groups, builds
+their source aspect images and thin volumes, and draws them with the same
+depth/HDR pipeline as the dungeon. English and Japanese F31 GPU probes
+activate the two map-1 groups and confirm the viewport's initial candidate
+frame is pixel-identical to the independently assembled GPU diagnostic. Changing the
+active RGB6 palette changes the frame, and restoring it restores exact
+pixels. An unresolved owner or an unsupported creature type still rejects
+the frame without changing output.
+This verifies the read-only viewport path, not M11 gameplay integration,
+source F0115 occlusion or moving-group parity.
+
+## V2.2 source-tick mummy turn
+
+The focused F31 GPU probe now advances the authentic CSB runtime twice after
+F0195 map-1 activation. ReDMCSB `GROUP1.C` F0195 schedules C37 at game time
+plus one, and F0002 processes the event heap before incrementing time. Both
+English and Japanese original-media runs change group `0x1003` packed
+Directions from `0x0000` to `0x0005`; the reusable V2.2 viewport reacts
+without any test-written actor transform. The initial frame changed 8,981
+of 256,000 pixels, and the English turned frame was visually inspected.
+This verifies a source-driven turn and aspect refresh, not square-to-square
+movement, attack animation or emulator image parity.
+
+## V2.2 shared HDR highlight bloom
+
+The CSB-only GL renderer now adds a bounded nine-sample, small-radius HDR
+highlight glow before its filmic display curve. The default strength is
+0.04, with a 0..0.25 control; zero disables bloom. Because the pass samples
+the composited HDR scene, it covers dungeon surfaces and supported actors
+consistently. English and Japanese F31 door probes change 20,129 of 256,000
+pixels when bloom is disabled, then restore exact output at the default;
+out-of-range strengths are rejected. The English capture was visually
+inspected. One local Mesa radeonsi run of 120 static original door frames,
+including synchronous readback, measured 0.905 ms p50 and 0.920 ms p95.
+This verifies the focused pass and one static performance sample, not a
+multi-scale cinematic bloom, moving-scene budget or M11 integration.
+
+## V2.2 cached source mummy aspects
+
+The reusable CSB GL viewport now caches the eight possible F31 mummy
+aspect/mirror images and their source-silhouette meshes in bounded CPU
+memory. A palette or original-graphics owner change invalidates the cache;
+individual actor packets still receive live source-cell transforms each
+frame. English and Japanese original-media GPU probes remain pixel-identical
+to the independent original-media diagnostic, including palette inversion,
+restore and a C37-driven group turn. The optional 120-frame static actor
+benchmark includes source-scene assembly, actor packets, bloom and
+synchronous readback. Sequential local Mesa radeonsi samples measured
+1.009 ms p50 / 1.113 ms p95 (English) and 1.001 ms p50 / 1.021 ms p95
+(Japanese), versus prior local samples around 1.53 ms p50 before the CPU
+aspect cache. These are limited local samples, not a moving-scene or M11
+frame-time guarantee.
+
+## V2.2 roughness-filtered environment reflections
+
+The CSB-only GL renderer now builds mip levels for its source-derived linear
+environment image and samples a roughness-scaled level for dielectric
+reflections. Palette updates regenerate the levels. A bounded diagnostic
+control can select the sharp level; English and Japanese F31 door probes
+change 119,283 of 256,000 pixels between sharp and filtered reflection
+sampling and restore exact output at the default. The English GPU capture
+was visually inspected. A local static five-actor sample with the filtered
+path measured 1.012 ms p50 / 1.135 ms p95 including synchronous readback.
+This verifies roughness-dependent filtering and palette refresh, not a
+calibrated HDRI, split-sum BRDF integration or physically accurate materials.
+
+## V2.2 F0115 D1 side-cell visibility
+
+ReDMCSB `DUNVIEW.C` F0115:4830 converts view cells to absolute cells;
+F0122:7536 admits only back-right/front-right cells in D1L, while
+F0123:7704 admits back-left/front-left in D1R. The F31 mummy is a
+quarter-square creature, so each active packed cell is tested directly.
+At the original map-1 pose (2,10) facing west, group `0x1003` remains in
+D1C with three drawable mummies; both members of group `0x1006` occupy
+the excluded D1L cells and are now culled. English and Japanese original
+Thing tests confirm the two exclusions and the corresponding D1R mapping.
+The reusable viewport and independent GPU diagnostic remain pixel-identical
+with three actor packets; both F31 GPU runs pass, and the English frame was
+visually inspected. This fixes one source-backed occlusion case, not all
+F0115 cell orders, doors or line-of-sight decisions.
+
+## V2.2 F0115 D0 back-cell visibility
+
+ReDMCSB `DUNVIEW.C` F0125:8005, F0126:8115 and F0127:8294 call F0115
+with only back-right in D0L, only back-left in D0R, and both back cells in
+D0C. The V2.2 mummy gate now applies those three PC/I34 view-square orders
+using the live packed cells and party direction. English and Japanese
+original-media Thing tests reuse group `0x1003` and check every member in
+synthetic D0 view slots; the unchanged F31 GPU pose is a regression test.
+This verifies cell selection, not the complete F0115 pass, wall occlusion
+or gameplay composition.
+
+## V2.2 cosine-convolved source environment diffuse lighting
+
+The CSB-only GL renderer now cosine-convolves its original floor, wall and
+ceiling-derived linear environment image into an irradiance texture. The
+shared wall/actor shader uses irradiance divided by pi for Lambertian
+diffuse light, while the existing roughness-filtered image handles specular
+reflection. A source palette update regenerates both images. A bounded
+diagnostic switch disables the diffuse term and restores the default
+exactly. A focused numerical test checks a constant environment, upper
+hemisphere lighting and invalid-input preservation. English and Japanese
+F31 GPU probes change 249,899 of 256,000 pixels when diffuse IBL is
+disabled and restore identical output; the English door frame was visually
+inspected. One local 120-frame static three-actor sample measured 0.909 ms
+p50 / 0.920 ms p95 including synchronous readback. This is a linear-light
+cosine integral over original LDR art, not measured HDRI illumination or
+a complete physically calibrated BRDF; live M11 use remains open.
+
+## V2.2 F0115 D4 cell selection
+
+ReDMCSB `DUNVIEW.C` F0128:8469-8477 passes only the back-left view cell
+to F0115 for D4L, D4R and D4C. The V2.2 quarter-square mummy gate now
+uses that cell order. English and Japanese original-media tests confirm
+group `0x1003` occupies D4C from the map-1 pose (5,10) facing west, then
+check each original packed member cell in all three D4 slots. The F31 GPU
+door/group probe passes unchanged in both editions. This verifies D4
+candidate selection, not full distant-sprite ordering, occlusion or
+an authenticated emulator image at that pose.
+
+## V2.2 integrated GGX reflection response
+
+The CSB-only renderer now builds a bounded 64x64 numerical GGX BRDF table
+over view angle and roughness. The shared wall/actor shader uses its two
+coefficients with the original-image environment reflection; the table
+does not depend on game art, and the environment still comes only from
+original floor, wall and ceiling pixels. A focused numerical test checks
+finite energy, mirror and rough limits, and short-buffer preservation.
+English and Japanese F31 GPU probes change 105,600 of 256,000 pixels
+against the earlier direct-Fresnel response and restore identical output.
+The English door frame was visually inspected. One local static 120-frame
+three-actor sample measured 0.944 ms p50 / 1.020 ms p95 with synchronous
+readback. This adds the view/roughness BRDF factor, but the environment
+uses ordinary mip filtering instead of GGX importance-prefiltering, and
+the source LDR image is not a measured HDRI. M11 integration and moving
+scene performance remain open.
+
+## V2.2 GGX-weighted source environment prefilter
+
+The CSB-only renderer now builds five GGX-weighted specular mip levels
+from its original floor/wall/ceiling-derived linear environment image.
+Level zero remains byte-for-byte identical to the input, and palette
+updates rebuild all levels. A focused numerical test checks constant
+light, exact level zero, a directional highlight, bounded rough levels
+and invalid-input preservation. English and Japanese F31 GPU probes pass
+the palette, reflection and actor regressions; the English door frame was
+visually inspected. A local comparison with the preceding ordinary-mip
+capture changed 31,358 of 256,000 RGB pixels. One static three-actor
+sample measured 0.927 ms p50 / 1.102 ms p95 with synchronous readback.
+The CPU prefilter alone averaged 2.965 ms over 50 local rebuilds. These
+samples do not establish moving-scene frame pacing or palette-cycle cost
+in M11. The source environment is still synthetic LDR lighting, and the
+split-sum approximation is not a measured HDRI reference.
+
+## V2.2 optional temporal HDR resolve
+
+The CSB-only GL renderer now has an optional, bounded eight-position
+subpixel jitter sequence and an HDR temporal resolve. Geometry writes a
+previous-frame projection and depth; the resolve reprojects prior color,
+rejects mismatched depth, clamps history to the current cross-neighborhood,
+and blends before bloom and filmic display. The source scene and supported
+actors share the path. Palette/material changes, geometry or actor-image
+changes, mode switches and rejected viewport frames reset the history;
+the option stays disabled by default until M11 owns camera and mode life.
+English and Japanese F31 GPU probes verify changed jitter frames,
+history-on versus zero-weight output, a changed view-projection matrix,
+exact reset, and the active mummy viewport's rejection/restore sequence.
+The original-media actor capture with TAA was visually inspected. One local
+static three-actor sample measured 1.545 ms p50 / 1.661 ms p95 with TAA,
+versus 1.017 ms p50 / 1.033 ms p95 without, each including synchronous
+readback. This does not prove moving-actor vector accuracy, disocclusion
+quality across gameplay, emulator image parity, or a live M11 frame budget.
+
+## V2.2 optional camera-velocity motion blur
+
+The CSB-only display pass can now sample the HDR image along a bounded
+previous-to-current screen velocity. It subtracts temporal jitter from the
+velocity, caps the radius at eight pixels, and rejects taps across a depth
+discontinuity. The option defaults off and requires valid temporal history.
+It applies to the shared source scene and supported mummy draw path for
+camera motion. English and Japanese F31 GPU probes verify a shifted
+projection with blur on/off, exact restoration, bounded setter input, and
+the active three-mummy viewport. The English actor and corridor captures
+were visually inspected. One local 120-frame static-actor, moving-camera
+sample measured 1.774 ms p50 / 3.197 ms p95 with TAA and blur, including
+synchronous readback. The projection motion is synthetic; actor translation
+vectors, real gameplay frame pacing and emulator parity remain unverified.
+
+## V2.2 bounded screen-space contact occlusion
+
+The CSB-only display pass now samples the shared scene depth at one- and
+two-pixel cardinal offsets and applies a bounded local darkening near
+nearby depth intersections. The default strength is 0.3; a diagnostic
+control can disable it. The derivative used to scale the depth comparison
+is evaluated before the per-pixel branch, so repeated frames are stable.
+English and Japanese F31 GPU probes change 104,874 RGB pixels in the door
+view and 93,927 in the active three-mummy viewport when the effect is
+disabled; restoring strength restores exact pixels in both paths. The
+English actor frame was visually inspected. One local static three-actor
+sample measured 1.134 ms p50 / 1.167 ms p95 with synchronous readback.
+This verifies near-depth screen-space occlusion, not a light-space contact
+shadow or physically accurate cast shadow. Live M11 integration and
+moving-scene validation remain open.
+
+## V2.2 wall Thing admission guard
+
+The offscreen GL viewport now rejects a frame when a collected Thing belongs
+to a wall square. ReDMCSB `DUNVIEW.C` `F0116` returns for an ordinary wall,
+but can call `F0115` for an alcove after `F0107` checks the front ornament;
+the current scene snapshot has only the square byte and cannot make that
+distinction. English and Japanese original `DUNGEON.DAT` tests admit the
+real map-1 mummy square and reject that same original Thing when its sampled
+square is changed to a wall. The English and Japanese F31 GPU probes still
+draw the door, entrance, and active three-mummy views and pass the existing
+palette, effect, temporal, actor, and rejection checks. This proves safe
+admission for these tested views; no original wall alcove actor image or live
+M11 fallback was verified.
+The same guard also handles a closed fake wall as a wall under `F0172` while
+allowing its open form. English and Japanese original-data tests exercise
+both source square encodings with the original mummy Thing.
+
+## V2.2 remote fake-wall Thing suppression
+
+The source Thing collector now applies `DUNGEON.C` `F0172`'s fake-wall
+`FIRST_THING = ENDOFLIST` rule when both party coordinates differ from a
+closed fake wall's coordinates. The original map-1 mummy Thing in English
+and Japanese `DUNGEON.DAT` is hidden by a synthetic closed fake-wall byte
+in the diagonal pose, retained when one party axis aligns, and retained
+when the fake wall is open. The ordinary original map pose and offscreen
+GPU views remain unchanged. Actual fake-wall alcove art and M11 presentation
+are still unverified.
+
+## V2.2 wall creature draw filtering
+
+The offscreen viewport now removes C04 creature candidates from wall and
+closed fake-wall squares before its Thing admission check. ReDMCSB
+`DUNVIEW.C` `F0115` ends the wall-alcove object pass before creature
+drawing, so no wall ornament decision is needed for C04 groups. English
+and Japanese original map-1 mummy Things are retained on their actual
+corridor, removed when that sampled square is changed to either wall type,
+and retained on an open fake wall. Other Thing classes on walls still
+reject the frame. The test exercises original Things with synthetic wall
+bytes; it does not prove a specific original wall-actor scene or live M11
+composition.
+
+## V2.2 original Rockpile creatures
+
+The offscreen V2.2 viewport now draws resolved F31 Rockpile (C07) groups
+with the same lighting, depth, contact occlusion and post processing as
+the source scene and Mummies. ReDMCSB `DUNGEON.C` `G0243` gives Rockpile
+GraphicInfo `0x0220` (front and attack), and `DUNVIEW.C` `G0219` gives
+native image offset 21, transparent color 4, and front/attack heights
+43/64. The retained original FM Towns graphics decode as items 605/606,
+64x43 and 64x64, with 1,790 and 1,998 opaque pixels in both English and
+Japanese editions. V2.2 scales the shallow silhouette volume by each
+source image height relative to Mummy's 82 pixels. Both Rockpile images
+build bounded, front-facing meshes of 282 and 460 quads in each edition.
+Original map-1 group
+`0x100a` at (15,5) has two Rockpiles and appears in a D1C east-facing
+GPU probe from (14,5): drawing it changes 22,456 RGB pixels over the
+scene-only view in both editions. The English offscreen capture was
+visually inspected. A local static 120-frame sample measured 1.174 ms
+p50 and 1.325 ms p95 with synchronous readback. The original source test
+checks the group and front/attack image selection; an actual source-driven
+Rockpile attack transition, same-state emulator capture and live M11
+composition remain open.
+
+The offscreen English and Japanese probes also set the attack bit on the
+original `0x100a` active-group member, observe 4,109 changed RGB pixels,
+clear the bit, and recover the exact front image. This checks the complete
+front/attack GPU path and cache restoration using original pixels. It does
+not exercise a source combat event.
+
+## V2.2 owned GL session adapter
+
+A CSB-only session now owns a hidden SDL3 GL 3.3 context and wraps the
+source-driven V2.2 viewport. It saves and restores the caller's current
+context, returns top-left RGBA only after a successful draw, and leaves
+the destination unchanged on a rejected frame. English and Japanese F31
+GPU probes compare its door frame byte-for-byte with the existing isolated
+viewport, both with a different context current and with no context
+current. The probes also check context restoration after open/draw/close
+and buffer preservation on an invalid palette. This establishes a bounded
+RGBA handoff suitable for a later SDL texture upload; it does not yet
+verify composition, input, mode switching, or frame pacing in M11.
+
+## V2.2 F31 viewport composition
+
+A CSB-only RGBA compositor now places an offscreen V2.2 image in the
+original 320x200 game's 224x136 dungeon viewport. It uses the retained
+F31E/F31J layout owner for the source origin: (0,33) in English and
+(0,31) in Japanese, matching ReDMCSB `COORD.C` `F0635`/`C696`/`C007`.
+It copies only that rectangle into an already scaled frame, preserving
+the surrounding source chrome and input areas. It validates dimensions,
+strides, buffer bounds and variant before writing.
+
+The focused local test checks the exact rectangle and unchanged exterior
+at 2x and 4x in both languages, plus unchanged output on invalid input.
+The English and Japanese original-media GPU probes render an F31 map-1
+view at 448x272 from each edition's original DUNGEON.DAT, GRAPHICS.DAT
+and executable, then verify every pixel of its placement in a 640x400
+frame and preservation of every exterior pixel. These checks do not yet
+establish live M11 presentation, input mapping, or emulator same-state
+visual parity.
+
+## V2.2 owned frame bridge
+
+A CSB-only frame bridge now owns the hidden GL session and its bounded
+224x136 viewport buffer at 1x to 4x scale. Its draw call accepts a scaled
+source RGBA page, renders the current source pose, and publishes only the
+source-coordinate dungeon rectangle. Rejected rendering or invalid frame
+bounds leave the caller's page unchanged. Both original F31 editions pass
+an offscreen GPU test comparing its complete 640x400 output byte-for-byte
+with the separately tested session plus compositor, then checking that an
+undersized destination cannot change any pixel. This verifies the frame
+handoff contract, not live M11 presentation or gameplay parity.
+The focused 120-frame original map-1 sample includes GL drawing, synchronous
+readback and composition at 448x272 into 640x400. On the local Mesa AMD
+renderer it measured English p50/p95 0.658/0.684 ms and Japanese
+0.656/0.769 ms. These are isolated steady-state measurements with one
+source pose, not a live game frame budget.
+
+## V2.2 original palette switch cache
+
+The offscreen V2.2 viewport retains the two most recent decoded F31
+material atlases, keyed by the exact 16 RGB6 registers and the retained
+graphics owner. Its GL renderer likewise retains two exact source-derived
+environment, irradiance and GGX prefilter sets. A palette return reuploads
+the corresponding pixels without redecoding the source archive or
+reconvolving an unchanged environment. The cache uses bounded memory and
+never writes original media to disk.
+
+The original English and Japanese F31 GPU probes alternate executable
+light rows 0 and 1 for 120 measured frames at the map-1 actor pose.
+Before caching, the isolated p95 was 17.591/17.755 ms; after caching,
+the local Mesa AMD p95 was 1.089/1.045 ms. The two rows produce different
+frames, and returning to row 0 restores the complete 640x400 composited
+frame byte-for-byte. Existing source palette, actor and GL probe checks
+also pass. This verifies repeated switching between these two original
+rows, not first use of every light row or full M11 frame pacing.
+
+## V2.2 source 3D mode admission contract
+
+The CSB presentation resolver now has a separate, default-off admission
+signal for the source-bound FM Towns 3D renderer. With that signal set,
+a V2.2 request remains V2.2 without the older bitmap art pack; removing
+the signal restores the V2.1 fallback. The bitmap pack field remains
+distinct. The focused headless mode probe passes 32/32 checks, including
+reset, pack removal, fallback and DM1 independence. No product caller sets
+the new signal yet, so this commit alone does not enable live CSB 3D.
+
+## F31 light-row 3 register order
+
+The original-media palette helper now applies each F31 executable color
+entry by its register index. ReDMCSB `VIDEODRV.C` `G8154_LIGHT3` has two
+successive entries for `0x18` and no entry for `0x17`; the later red
+entry wins. The standalone helper leaves the unwritten register at zero,
+while the live F0097 path retains the prior register value. Focused
+material tests pass with original English and Japanese executables and
+graphics, checking row 3 register 7 is unwritten and register 8 resolves
+to RGB6 (36,0,0), alongside the existing atlas, detail and environment
+checks. This fixes the helper's source-row representation; it does not
+claim an emulator same-state frame match.
+
+## V2.2 F0115 D0 and D4 ordinal correction
+
+ReDMCSB `DUNVIEW.C` F0125:8005, F0126:8115, F0127:8294 and
+F0128:8469-8477 pass cell-order nibbles to F0115. `COMPILE.H`
+`M001_ORDINAL_TO_INDEX` at line 1039 subtracts one: D0C's `0x0021`
+selects view cells 0 and 1, D0L's `0x0002` selects 1, D0R's `0x0001`
+selects 0, and all D4 calls select 0. V2.2 had interpreted the named
+back cells as indices 2/3 and thus chose the wrong group members.
+
+The original English and Japanese map-1 mummy group `0x1003` has packed
+cells `0x2c`. Facing west, the corrected D0C order chooses members 0/1,
+D0L chooses 0, D0R chooses 1, and its actual D4C pose from (5,10)
+chooses member 1. The original-media Thing test checks each selection;
+both complete F31 GPU probes still pass. This establishes source cell
+admission, not same-state emulator parity or all door occlusion.
+The offscreen English and Japanese F31 GPU probes also render the original
+map-1 pose (5,10) facing west after active-group binding. Both complete
+without an unsupported-Thing fallback and differ from the scene-only
+render by 21,108 RGB pixels. Both original-media captures were visually
+inspected. This is a V2.2 rendering check, not an emulator comparison;
+the scene delta includes all source actors visible in that pose.
+
+## V2.2 source actor normal and roughness estimates
+
+The offscreen V2.2 GL renderer now builds one bounded tangent-space detail
+texture per cached F31 creature aspect, using the same linear-luminance
+gradient estimate as its scene atlas. ReDMCSB `DUNVIEW.C` F0115:5319-5394
+selects the creature image; the original art has no authored normal or
+roughness maps. The cache keeps each detail texture with its exact RGBA
+source image and uploads the pair only when those bytes change.
+
+A focused C test passes gradient, transparent-pixel and output-bound checks.
+The complete offscreen GPU probe passes with both original F31 English and
+Japanese dungeon, graphics and executable files; its actor-upload receipt
+remains two unique aspects for the three-actor view. The English D4 capture
+was visually reviewed. Compared with the preceding flat-detail capture,
+12,591 RGB pixels change inside the actor region (x=116..324, y=99..348).
+The original Rockpile 120-frame offscreen run measured about 2.1 ms p95 on
+the local integrated GPU. These estimates are not authored PBR maps, a live
+M11 gameplay test, or a same-state emulator comparison.
+
+## V2.2 owned GPU build target
+
+The Linux CMake configuration now provides an opt-in
+`firestaff_csb_v22_gpu` static target containing the owned OpenGL renderer,
+viewport, SDL session and frame bridge. Its four translation units compile
+through the generated CMake build with the installed OpenGL and SDL3 headers.
+The focused actor-detail test is also registered in CTest and passes.
+The GPU target is excluded from the default build and is not linked into
+M11; the production 3D route and final link remain unverified.
+
+## V2.2 bounded actor translation motion
+
+The isolated GPU renderer now retains temporal history when a source actor
+packet translates without changing its shape or source aspect. ReDMCSB
+`DUNVIEW.C` F0115:5220-5257 reads the live group cells and F0115:5319-5394
+selects the aspect. The previous actor origin feeds the shared depth-aware
+motion buffer; altered meshes, source pixels and jumps beyond 1.1 world
+units still reset history. A subpixel velocity threshold suppresses
+blur from rasterization noise in static scene pixels.
+
+The original English and Japanese F31 GPU probes pass. A controlled 0.1-unit
+translation of an original mummy aspect changes 6,189 RGB pixels only in
+its screen region (x=337..420, y=133..283) when blur is enabled, after
+an exact reset-repeat comparison with blur disabled. The resulting capture
+was visually inspected. An original-media static temporal run measured
+1.865 ms p95, and a moving-camera blur run 1.848 ms p95, each over 120
+offscreen frames on the local integrated GPU. This tests a synthetic move
+of an authentic actor aspect, not live creature movement or same-state
+emulator parity.
+
+## V2.2 source actor identity in motion history
+
+ReDMCSB `DEFS.H`:396-405 keeps a Thing's type/index in its low 14 bits
+when its cell changes. The isolated viewport now pairs those bits with the
+group member index as a stable actor key. The GPU history hashes keyed
+actors in identity order and retrieves prior positions by key, so swapping
+the draw order of two source actors does not exchange their motion vectors.
+Anonymous diagnostic draws retain ordered matching. Duplicate keyed actors
+reject the frame before modifying output.
+
+The English and Japanese original-media F31 GPU probes both pass an exact
+reset-repeat test after exchanging two active mummy draw entries, plus an
+unchanged-output duplicate-key rejection. The GPU target translation units
+compile through the local CMake configuration. This does not yet verify a
+live group reorder, source AI movement or same-state emulator capture.
+
+## V2.2 original F31 scroll in the isolated 3D viewport
+
+ReDMCSB `DUNGEON.C` F0141 identifies Thing type 7 as a scroll, and
+`DUNVIEW.C` F0115 draws its native object bitmap with color 10 transparent.
+The V2.2 viewport now decodes F31 graphic 500 and places scroll Things in
+the source quarter-square cell order. English and Japanese original media
+both decode to 39 by 8 pixels, with 239 opaque and 73 transparent pixels.
+The original-media scene Things check passes for source cell position and
+visibility. The English and Japanese offscreen GL probes pass a synthetic
+scroll linked into an original dungeon Thing chain: adding it changes 148
+RGB pixels, and removing it restores the prior frame byte for byte. A
+separate original-art draw changes 961 RGB pixels and was visually inspected.
+The shipped F31 startup dungeons contain no scroll Thing, so the placement
+test establishes the viewport path but not live gameplay or emulator parity.
+
+## V2.2 original F31 potion floor objects in the isolated 3D viewport
+
+ReDMCSB `DEFS.H`:1454-1466 and `DUNGEON.C` F0141 bind the F31 potion
+subtype to an object aspect; `DUNVIEW.C` F0115 selects its native bitmap.
+The V2.2 viewport now decodes the four native potion bitmap families for
+all 21 source subtypes and places C08 floor Things by source cell. English
+and Japanese F31 original-media aspect tests decode every subtype with
+binary alpha. The local scene Things test passes source-cell placement and
+rejects an invalid subtype. The English and Japanese offscreen GL probes
+pass a subtype-0 potion inserted into an original Thing chain: 150 RGB
+pixels change and removing it restores the prior frame byte for byte.
+The English capture was visually inspected; the potion is partly occluded
+by an authentic mummy. This is a synthetic placement of authentic F31 art,
+not a live gameplay or same-state emulator comparison.
+
+## F31 potion floor-object visibility gate
+
+ReDMCSB `DUNVIEW.C` G2027/G2028 and F0115:4806-4812,4923 gate F31
+floor objects by source zone row, with rear cells only at D3 and front
+cells only at D0. The isolated V2.2 potion path now applies those gates
+before constructing an actor. A focused original-media scene Things check
+covers a missing zone, D3 near/far cells and D0 near/far cells in both F31
+editions. English and Japanese offscreen GL probes still pass the visible
+potion and exact removal/restore comparison. This verifies visibility
+selection, not the remaining per-pile shift or emulator image parity.
+
+## V2.2 original F31 floor chest in the isolated 3D viewport
+
+ReDMCSB `DUNGEON.C` F0141 selects the C09 container's subtype;
+`DUNVIEW.C` G0209/F0115 selects native floor bitmap 498 and mirrors it
+on the right lane or the center lane's right cells. The V2.2 viewport
+now decodes that F31 bitmap (47 by 27 pixels, 1,142 opaque and 127
+transparent in both editions), places subtype-0 floor chests, and applies
+the source F31 mirror predicate. The English and Japanese original-media
+scene Things and GL probes pass. A synthetic chest linked into an original
+Thing chain changes 2,336 RGB pixels; removing it restores the prior
+frame byte for byte. The English capture was visually inspected. Wall
+alcove chests still reject the complete 3D frame, and this result does
+not establish live gameplay or same-state emulator parity.
+
+## V2.2 original F31 C05-C10 floor objects in the isolated 3D viewport
+
+ReDMCSB `DUNGEON.C` F0141 and `DUNVIEW.C` F0115 map the packed C05-C10
+Thing subtype through G0237/G0209 to a native floor bitmap. The V2.2
+viewport now accepts the six floor object families, extracts F31 subtypes
+from their original record layouts, applies G2028 D0/D3 visibility and
+the G0209 right-side flip for native images 498, 562 and 578, and caches
+each source bitmap and mesh by graphic identity. The source scroll also
+uses the F31 floor-object visibility gate. The original F31 item range
+needs widths up to 80 pixels; bounded decode and silhouette geometry now
+accept that width.
+
+English and Japanese original-media tests decode and build 3D meshes for
+all 180 C05-C10 subtype mappings. Both offscreen GPU probes pass original
+art from synthetic weapon, armour and junk Things in an original dungeon
+chain: respectively 1,069, 790 and 260 RGB pixels change, and each
+removal restores the prior frame byte for byte. Existing scroll, potion,
+chest, mummy and rockpile checks also pass. A 120-frame static source-actor
+sample measured 1.224 ms p95 on the local integrated GPU. These tests do
+not prove an actual gameplay object sequence, pile shifts, wall alcoves,
+projectiles or same-state emulator parity.
+## V2.2 crowded original actors and floor piles
+
+The isolated V2.2 GPU path now accepts 16 actor draws per frame, up from
+eight. ReDMCSB `DUNVIEW.C` F0115 traverses the visible Thing chain without
+an eight-actor limit. Floor objects use F0115's G0217/G0223 sixteen-step
+pile shifts per absolute cell; the shift table values are source exact,
+while their 3D world-space projection is an estimate.
+
+The focused scene test passed with both original F31 English and Japanese
+dungeons, including shift sequence and wrap samples. The GPU probe passed
+with both original dungeon, graphics and executable sets: adding a sixteenth
+original mummy actor changed 24,756 RGB pixels; a synthetic nine-potion
+Thing chain in an original dungeon scene changed 964 pixels from the base
+view and 963 from a single potion, then restored exactly when removed.
+The English nine-potion runtime capture was inspected. On this local AMD
+renderer the 16-actor 120-frame static probe measured p50 1.507 ms and p95
+1.615 ms. These are isolated pass costs, not whole-frame timings.
+## V2.2 full-width F31 floor objects
+
+ReDMCSB `DUNVIEW.C` F0115 draws floor objects at their native bitmap
+dimensions. Both F31 original graphics sets have an 80-pixel-wide weapon
+at C05 subtype 16. The V2.2 actor material buffer, normal/roughness
+builder and GL validation now admit that width, matching the existing
+silhouette mesh limit. The focused detail test passes at width 80 and
+rejects 81. The English/Japanese original-media test decodes all 180
+floor mappings and identifies the same widest subtype. Both complete
+offscreen GPU probes draw that weapon (799 changed RGB pixels) and restore
+the previous frame byte for byte after removal. Live M11 presentation
+and same-state emulator comparison remain open.
+
+## V2.2 complete F31 floor-object GPU sweep
+
+The optional `--all-floor` original-media GPU probe inserts each of the
+180 C05-C10 subtypes into an original dungeon Thing chain and draws it
+through the full V2.2 viewport. English and Japanese F31 runs passed:
+every subtype changed at least 25 RGB pixels in the chosen visible cell,
+and each family restored the base frame byte for byte after removal.
+This verifies the entire mapped image range in one pose. It does not
+verify pickup/drop, other cells, wall alcoves or emulator image parity.
+## V2.2 original F31 Screamer in the isolated 3D viewport
+
+ReDMCSB `DUNVIEW.C` G0219 and `DUNGEON.C` G0243 select Screamer
+front/attack native images 603/604, transparent color 13, and GraphicInfo
+`0x0020`. The V2.2 scene now uses that source aspect rule, bounded
+original image decode, silhouette mesh and the shared PBR/postprocess
+path for C06 groups. Unsupported creature types still reject the frame.
+
+English and Japanese original-media tests passed for the 61x60 front
+and 60x60 attack images, source aspect choice, and mesh construction.
+The offscreen GPU probe changed a Rockpile group in an original dungeon
+pose to C06: front changed 27,415 RGB pixels from the Rockpile frame,
+attack changed 920 from front, and restoring C07 restored the frame
+byte for byte. The English Screamer GPU capture was visually inspected.
+This verifies source art rendering in a constructed pose, not a live
+Screamer encounter or matched emulator frame.
+## V2.2 original F31 Ghost and bounded silhouette sides
+
+ReDMCSB `DUNVIEW.C` G0219 and `DUNGEON.C` G0243 select Ghost C08
+front/attack native images 607/608, transparent color 4, and
+GraphicInfo `0x5225`. V2.2 now follows the front, attack and mirror
+choice and renders the original art through its existing PBR path.
+F31's decoded front is only 64x13 pixels (72 opaque); attack is 64x93
+(2,240 opaque). The English and Japanese files agree. The near-floor
+front appearance in the inspected GPU capture follows those decoded
+dimensions; matched emulator framing remains unverified.
+
+The attack image's transparency would require 2,854 per-pixel side
+segments, exceeding the fixed 1,024-quad mesh budget. The mesh builder
+keeps the original source alpha on front/back and selects the smallest
+bounded side-cell stride. The original Ghost attack uses 752 quads with
+this fallback; the earlier Mummy, Rockpile and Screamer mesh counts
+remain unchanged. English/Japanese original-media material, source
+aspect, mesh and full GPU probes pass. The GPU probe changed a Rockpile
+group in an original dungeon pose to Ghost: front/attack/mirror deltas
+were 20,068/13,922/1,779 RGB pixels, and restoring C07 restored the
+frame exactly. A 120-frame static Ghost attack sample measured p50
+1.203 ms and p95 1.220 ms locally. This is an isolated viewport cost,
+not live whole-frame timing or emulator parity.
+## V2.2 original F31 Skeleton in the isolated 3D viewport
+
+ReDMCSB `DUNVIEW.C` G0219 and `DUNGEON.C` G0243 select Skeleton
+creature type 12's front, side, back and attack at native images 619-622,
+transparent color 4, with GraphicInfo `0x6038`. V2.2 now follows that
+source aspect and side-mirror rule using the live group direction and
+aspect. The four images decode to 61x80, 60x80, 56x80 and 38x76 in both
+F31 editions. All four original-art meshes fit the fixed budget at
+972/780/310/650 quads; prior creature mesh counts remain unchanged.
+
+English and Japanese original-media material, source-aspect, mesh and
+complete GPU probes pass. The GPU probe changes an original Rockpile
+group pose to Skeleton: front/side/back/attack differ by
+33,618/6,253/5,856/5,240 RGB pixels, and restoring the original type
+restores the frame byte for byte. The English front image was visually
+inspected. A 120-frame static Skeleton front pass measured p50 1.244 ms
+and p95 1.266 ms locally. This is an isolated viewport cost. The probe
+tests a constructed group pose, not a live Skeleton
+encounter or same-state emulator parity.
+## V2.2 frame bridge destination preflight
+
+The CSB-owned bridge now validates the scaled F31E/F31J destination
+extent, stride and source viewport origin before starting its GPU draw.
+ReDMCSB `COORD.C` F0635 C696 C007 owns the 224x136 view on the
+320x200 page. Both English and Japanese original-media GPU probes pass:
+valid bridge output still matches separate source-page composition,
+short buffers and short row strides are rejected with the output
+unchanged, and the caller's GL context remains current. This proves
+the tested output and rejection contract; live M11 frame pacing and
+temporal history over mode switches remain open.
+## V2.2 original F31 Stone Golem in the isolated 3D viewport
+
+ReDMCSB `DUNVIEW.C` G0219 gives creature type 9 front, side, back and
+attack images at native items 609-612. The packed `0x14` aspect color
+uses low-nibble palette index 4 as transparency; `DUNGEON.C` G0243
+specifies GraphicInfo `0x71B8`. V2.2 now follows that source aspect,
+direction and mirror rule. The original images measure 61x101, 51x101,
+63x101 and 57x100; the bounded actor material, detail, mesh and GPU
+paths accept the 101-pixel height. EN and JP images decode identically.
+
+English and Japanese original-media material, source-aspect, mesh and
+complete GPU probes pass. The four meshes use 442/418/382/382 quads.
+In a constructed type-9 group on an original Rockpile dungeon pose,
+front/side/back/attack differ by 42,075/2,025/1,999/1,907 RGB pixels;
+restoring the type restores the original frame exactly. The English
+GPU capture was visually inspected. This verifies the isolated viewport
+path, not live encounter behavior or matched emulator parity.
+## V2.2 original F31 Black Flame in the isolated 3D viewport
+
+ReDMCSB `DUNVIEW.C` G0219:1638 maps type 11 front/attack art to native
+items 617-618. Packed color `0x14` uses palette index 4 for transparency.
+`DUNGEON.C` G0243 MEDIA720:699 gives GraphicInfo `0x0225`, including
+source mirror selection. Both original editions decode the aspects as
+53x80 and 64x99; their bounded meshes use 700 and 836 quads.
+
+English and Japanese original-media material, source-aspect, mesh and
+complete GPU probes pass. The GPU probe constructs type 11 on an
+original Rockpile group pose: front/attack/mirror differ by
+31,434/3,505/1,115 RGB pixels, and restoring type 7 restores the frame
+exactly. The English GPU capture was visually inspected. This verifies
+isolated rendering, not a live encounter or matched emulator parity.
+## V2.2 original F31 Couatl and wide actor image support
+
+ReDMCSB `DUNVIEW.C` G0219:1640 maps type 13 front/side/back/attack
+art to native items 623-626, with packed color `0x1d` using index 13
+as transparency. `DUNGEON.C` G0243 MEDIA720:706 gives GraphicInfo
+`0xB23D`. Both original editions decode these images as 64x96,
+111x93, 64x96 and 64x90. The bounded material, actor detail, mesh and
+GPU paths now accept the 111-pixel side width while retaining the
+101-pixel height cap. The four meshes use 800/518/768/702 quads.
+
+English and Japanese original-media material, source-aspect, mesh and
+complete GPU probes pass. A constructed type-13 group in an original
+dungeon pose gives front/side/back/attack deltas of
+51,105/8,308/6,584/6,151 RGB pixels; restoring the source Rockpile
+type restores the frame exactly. The English GPU capture was visually
+inspected. A 120-frame static front sample measured p50 1.277 ms and
+p95 1.331 ms locally. This is isolated viewport cost, not live
+whole-frame timing or same-state emulator parity.
+## V2.2 original F31 Vexirk in the isolated 3D viewport
+
+ReDMCSB `DUNVIEW.C` G0219:1641 maps type 14 front/side/back/attack
+art to native items 627-630, with palette index 4 transparent.
+`DUNGEON.C` G0243:708 gives GraphicInfo `0x1638`. English and
+Japanese original media decode these images as 30x49, 29x49, 30x49
+and 64x56; their bounded meshes use 182/178/182/798 quads.
+
+Original-media material, source-aspect, mesh and complete GPU probes
+pass in both editions. A constructed type-14 group in an original
+dungeon pose gives front/side/back/attack deltas of
+21,913/2,014/1,526/4,403 RGB pixels; restoring the source Rockpile
+type restores the frame exactly. The English GPU capture was visually
+inspected. This verifies isolated presentation, not live encounter
+behavior or matched emulator parity.
+
+## V2.2 original F31 Magenta Worm in the isolated 3D viewport
+
+ReDMCSB `DUNVIEW.C` G0219:1642 maps type 15 front/side/back/attack
+art to native items 631-634. Packed color `0x14` uses palette index
+4 as transparency; `DUNGEON.C` G0243:709 gives GraphicInfo `0x523D`.
+The original images measure 62x59, 112x43, 57x58 and 64x67 in both
+editions. The bounded material, detail, mesh and GPU paths now admit
+the 112-pixel side width; their meshes use 360/494/336/480 quads.
+
+English and Japanese original-media material, source-aspect, mesh and
+complete GPU probes pass. A constructed type-15 group in an original
+dungeon pose gives front/side/back/attack deltas of
+32,948/5,223/4,823/4,753 RGB pixels, and restoring type 7 restores
+the frame exactly. The English GPU capture was visually inspected.
+This verifies isolated rendering, not authentic encounter framing or
+matched emulator parity.
+## V2.2 original F31 Trolin in the isolated 3D viewport
+
+ReDMCSB `DUNVIEW.C` G0219:1643 maps type 16 front/side/back/attack
+art to native items 635-638 with palette index 4 transparent;
+`DUNGEON.C` G0243:710 gives GraphicInfo `0xA038`. Both F31 editions
+decode the images as 63x80, 56x74, 62x80 and 49x74. Their bounded
+meshes use 866/702/728/536 quads.
+
+English and Japanese original-media material, source-aspect, mesh and
+complete GPU probes pass. A constructed type-16 group in an original
+dungeon pose gives front/side/back/attack deltas of
+35,672/4,392/4,732/4,576 RGB pixels; restoring the source Rockpile
+type restores the frame exactly. The English GPU capture was visually
+inspected. This verifies isolated presentation, not live encounter
+behavior or matched emulator parity.
+## V2.2 original F31 Giant Wasp in the isolated 3D viewport
+
+ReDMCSB `DUNVIEW.C` G0219:1644 maps type 17 front/side/back/attack
+art to native items 639-642, with packed color `0x24` using palette
+index 4 as transparency. `DUNGEON.C` G0243:711 gives GraphicInfo
+`0xF23D`. The original images measure 46x34, 42x35, 41x35 and 48x48
+in both editions; their bounded meshes use 252/270/232/320 quads.
+G0219 selects creature coordinate set 2, whose D1C Y coordinates in
+`DUNVIEW.C` G0224:1866 are 24 pixels above set 0's first cell. The
+isolated 3D mesh uses a 0.26-world-unit lift derived from that source
+separation and its existing 0.9/82 world-to-image height scale.
+
+English and Japanese original-media material, source-aspect, mesh and
+complete GPU probes pass. A constructed type-17 group in an original
+dungeon pose gives front/side/back/attack deltas of
+25,065/602/526/1,671 RGB pixels, and restoring type 7 restores the
+frame exactly. The English GPU capture was visually inspected and
+shows the creature above the floor. This verifies isolated presentation,
+not calibrated 3D height, live behavior or matched emulator parity.
+## V2.2 original F31 Animated Armour in the isolated 3D viewport
+
+ReDMCSB `DUNVIEW.C` G0219:1645 maps type 18 front/side/back/attack
+art to native items 643-646 with palette index 4 transparent;
+`DUNGEON.C` G0243:712 gives GraphicInfo `0xA3BD`. Both original
+F31 editions decode the images as 60x89, 63x88, 55x89 and 60x89.
+Their bounded meshes use 636/658/572/544 quads.
+
+English and Japanese original-media material, source-aspect, mesh and
+complete GPU probes pass. A constructed type-18 group in an original
+dungeon pose gives front/side/back/attack deltas of
+37,539/1,118/538/906 RGB pixels; restoring the source Rockpile type
+restores the frame exactly. The English GPU capture was visually
+inspected. This verifies isolated presentation, not live encounter
+behavior, exact wall occlusion or matched emulator parity.
+## V2.2 original F31 Water Elemental in the isolated 3D viewport
+
+ReDMCSB `DUNVIEW.C` G0219:1647 maps type 20 front/attack art to native
+items 651-652 with palette index 4 transparent;
+`DUNGEON.C` G0243 MEDIA720:719 gives GraphicInfo `0x0225`. Both F31
+editions decode the images as 95x26 and 85x80, with bounded meshes
+of 340 and 678 quads. The short original front image produces a low
+silhouette in the isolated GPU capture.
+
+English and Japanese original-media material, source-aspect, mesh and
+complete GPU probes pass. A constructed type-20 group in an original
+dungeon pose gives front/attack/mirror deltas of
+23,556/14,182/4,202 RGB pixels; restoring the source Rockpile type
+restores the frame exactly. The English GPU capture was visually
+inspected. This verifies isolated presentation, not live encounter
+behavior or matched emulator parity.
+
+## V2.2 original F31 Oitu in the isolated 3D viewport
+
+ReDMCSB `DUNVIEW.C` G0219:1648 maps creature type 21 to front,
+side, back and attack at native items 653-656, with palette index 4
+transparent. `DUNGEON.C` G0243 MEDIA720:721 gives GraphicInfo
+`0xA3BD`. English and Japanese F31 media decode these images as
+103x77, 94x81, 105x77 and 106x77 pixels. Their bounded meshes use
+518, 426, 502 and 606 quads.
+
+English and Japanese original-media material, source-aspect, mesh and
+complete GPU probes pass. A constructed type-21 group in an original
+dungeon pose gives front/side/back/attack deltas of 44,318/42,774/
+44,323/45,685 RGB pixels from the original Rockpile frame; restoring
+type 7 restores the frame byte for byte. The English GPU capture was
+visually inspected. This verifies isolated rendering, not a live Oitu
+encounter, exact wall occlusion or matched emulator parity.
+
+## V2.2 original F31 Demon in the isolated 3D viewport
+
+ReDMCSB `DUNVIEW.C` G0219:1649 maps creature type 22 to native
+front/side/back/attack items 657-660, with palette index 4 transparent.
+`DUNGEON.C` G0243 MEDIA720:722 gives GraphicInfo `0x53BD`. Both F31
+editions decode the images as 64x87, 62x90, 64x87 and 64x88 pixels;
+their bounded meshes use 660, 572, 720 and 634 quads.
+
+English and Japanese original-media material, source-aspect, mesh and
+complete GPU probes pass. A constructed type-22 group on an original
+dungeon Rockpile pose changes 43,781/42,458/43,871/44,336 RGB pixels
+for front/side/back/attack; restoring type 7 restores the frame byte
+for byte. The English GPU capture was visually inspected. This verifies
+isolated rendering, not a live Demon encounter, exact wall occlusion
+or matched emulator parity.
+
+## V2.2 original F31 Lord Chaos in the isolated 3D viewport
+
+ReDMCSB `DUNVIEW.C` G0219:1650 maps creature type 23 to native
+front/side/back/attack items 661-664, with palette index 4 transparent.
+`DUNGEON.C` G0243 MEDIA720:730 gives GraphicInfo `0x0038`. English
+and Japanese F31 media decode the images as 54x97, 64x94, 64x96
+and 59x95 pixels; their bounded meshes use 556, 540, 334 and 606
+quads.
+
+English and Japanese original-media material, source-aspect, mesh and
+complete GPU probes pass. A constructed type-23 group on an original
+dungeon Rockpile pose changes 45,033/45,033/45,106/45,035 RGB pixels
+for front/side/back/attack; restoring type 7 restores the frame byte
+for byte. The English GPU capture was visually inspected. This verifies
+isolated rendering, not a live Lord Chaos encounter, exact wall
+occlusion or matched emulator parity.
+
+## V2.2 original F31 Red Dragon and wide actor support
+
+ReDMCSB `DUNVIEW.C` G0219:1651 maps creature type 24 to native
+front/side/back/attack items 665-668, with palette index 4 transparent.
+`DUNGEON.C` G0243 MEDIA720:731 gives GraphicInfo `0x97BD`. English
+and Japanese F31 media decode the images as 118x94, 144x94, 115x93
+and 120x94 pixels. The actor material, detail, silhouette mesh and GPU
+buffers now accept the 144-pixel source side width while retaining the
+101-pixel height cap. The four meshes use 766, 722, 872 and 716 quads.
+
+English and Japanese original-media material, source-aspect, mesh and
+complete GPU probes pass. The local actor-detail check admits width 144
+and rejects 145. A constructed type-24 group on an original Rockpile
+pose changes 87,178/87,179/87,179/87,179 RGB pixels for front/side/
+back/attack; restoring type 7 restores the frame byte for byte. The
+English GPU capture was visually inspected. This verifies the isolated
+render path, not a live Red Dragon encounter, exact size and occlusion
+or matched emulator parity.
+
+## V2.2 original F31 Grey Lord front in the isolated 3D viewport
+
+ReDMCSB `DUNVIEW.C` G0219:1653 maps creature type 26 to native
+front item 670 with palette index 4 transparent. `DUNGEON.C` G0243
+MEDIA720:733 gives GraphicInfo `0`, so F0115 selects only the front.
+Both English and Japanese F31 media decode a 64x90 image, producing
+a bounded 418-quad mesh.
+
+English and Japanese original-media material, source-aspect, mesh and
+complete GPU probes pass. A constructed type-26 group on an original
+Rockpile pose changes 39,832 RGB pixels; restoring type 7 restores
+the frame byte for byte. The English GPU capture was visually
+inspected. This verifies isolated presentation, not a live Grey Lord
+encounter or matched emulator parity.
+
+## V2.2 original F31 Giant Scorpion in the isolated 3D viewport
+
+ReDMCSB `DUNVIEW.C` G0219:1627 maps creature type 0 to native
+front/side/back/attack items 584-587. Packed color `0x1D` uses
+palette index 13 as transparent; `DUNGEON.C` G0243 MEDIA720:673
+gives GraphicInfo `0x623D`. English and Japanese F31 media decode
+the images as 100x84, 105x84, 104x70 and 110x83 pixels; their
+bounded meshes use 372, 472, 764 and 826 quads.
+
+English and Japanese original-media material, source-aspect, mesh and
+complete GPU probes pass. A constructed type-0 group on an original
+Rockpile pose changes 52,989/53,186/51,399/53,582 RGB pixels for
+front/side/back/attack; restoring type 7 restores the frame byte for
+byte. The English GPU capture was visually inspected. This verifies
+isolated rendering, not live encounter behavior, exact coordinate-set
+height or matched emulator parity.
+
+## V2.2 original F31 Swamp Slime in the isolated 3D viewport
+
+ReDMCSB `DUNVIEW.C` G0219:1628 maps creature type 1 to native
+front/attack items 588-589. Packed color `0x0B` uses palette index
+11 as transparent; `DUNGEON.C` G0243:675 gives GraphicInfo `0xA625`.
+English and Japanese F31 media decode the images as 53x64 and 64x67
+pixels; their bounded meshes use 316 and 404 quads.
+
+English and Japanese original-media material, source-aspect, mesh and
+complete GPU probes pass. A constructed type-1 group on an original
+Rockpile pose changes 30,145/31,192/30,530 RGB pixels for front/
+attack/mirror; restoring type 7 restores the frame byte for byte.
+The English GPU capture was visually inspected. This verifies the
+isolated viewport path, not a live Swamp Slime encounter or matched
+emulator parity.
+
+## V2.2 original F31 Giggler in the isolated 3D viewport
+
+ReDMCSB `DUNVIEW.C` G0219:1629 maps creature type 2 to native
+front/side/back items 590-592. Packed color `0x0B` uses palette
+index 11 as transparent. `DUNGEON.C` G0243 MEDIA720:680 gives
+GraphicInfo `0x6198`, whose F0115 aspect selection has no attack
+bitmap. English and Japanese F31 media decode the three selected
+images as 47x48, 48x48 and 48x48 pixels; their bounded meshes use
+490, 628 and 482 quads.
+
+English and Japanese original-media material, source-aspect, mesh and
+complete GPU probes pass. A constructed type-2 group on an original
+Rockpile pose changes 21,758/21,550/21,645 RGB pixels for front/
+side/back; restoring type 7 restores the frame byte for byte. The
+English GPU capture was visually inspected. This verifies isolated
+rendering, not a live Giggler encounter or matched emulator parity.
+
+## V2.2 original F31 Wizard Eye and flying height
+
+ReDMCSB `DUNVIEW.C` G0219:1630 maps creature type 3 to native
+front/attack items 594-595. Packed color `0x24` uses palette index
+4 as transparent and coordinate set 2; `DUNGEON.C` G0243:682 gives
+GraphicInfo `0xB225`. English and Japanese F31 media decode the images
+as 64x61 and 63x61 pixels; their bounded meshes use 642 and 692
+quads. The isolated 3D viewport now applies the same source-derived
+coordinate-set-2 lift as Giant Wasp.
+
+English and Japanese original-media material, source-aspect, mesh and
+complete GPU probes pass. A constructed type-3 group on an original
+Rockpile pose changes 38,031/37,507/38,061 RGB pixels for front/
+attack/mirror after the lift; restoring type 7 restores the frame byte
+for byte. The English GPU capture was visually inspected and shows the
+creature above the floor. This verifies the isolated viewport path,
+not exact flying height, a live encounter or matched emulator parity.
+
+## V2.2 original F31 Pain Rat in the isolated 3D viewport
+
+ReDMCSB `DUNVIEW.C` G0219:1631 maps creature type 4 to native
+front/side/back/attack items 596-599. Packed color `0x14` uses
+palette index 4 as transparent; `DUNGEON.C` G0243:683 gives
+GraphicInfo `0xA3B8`. English and Japanese F31 media decode the
+images as 62x64, 109x64, 64x64 and 64x64 pixels. Their bounded
+meshes use 566, 812, 736 and 766 quads.
+
+English and Japanese original-media material, source-aspect, mesh and
+complete GPU probes pass. A constructed type-4 group on an original
+Rockpile pose changes 48,437/48,281/48,411/48,389 RGB pixels for
+front/side/back/attack; restoring type 7 restores the frame byte for
+byte. The English GPU capture was visually inspected. This verifies
+isolated rendering, not live encounter behavior, exact wall occlusion
+or matched emulator parity.
+
+## V2.2 on-demand source-aspect cache
+
+The isolated V2.2 viewport now allocates a source creature or floor
+object silhouette cache entry on first use. Opening a session reserves
+only the slot pointer table; previously it reserved all 240 full RGBA
+and mesh entries. Palette and graphics changes invalidate entries
+already used, and closing the viewport releases each allocated entry.
+
+English and Japanese original-media complete GPU probes pass after the
+change, including every currently supported creature, floor object,
+palette rebuild, frame rejection and exact restore checks. This tests
+rendering and cache invalidation for the probe scenes; live session
+memory use and frame time under natural gameplay remain unmeasured.
+
+## V2.2 owned bridge temporal and motion controls
+
+The CSB-owned GL session and frame bridge now expose temporal AA enable,
+history reset and motion-blur strength to a future M11 V2.2 caller. These
+controls change only renderer history and postprocess state; ReDMCSB
+`DUNVIEW.C` F0128:2750-2814 remains the owner of the source dungeon frame.
+
+The complete original-media GPU probe passes with both F31 English and
+Japanese editions. It rejects invalid control values, enables and resets
+history, preserves the caller's GL context, and returns exactly to the
+source-composed frame after disabling the effects. Lower-level renderer
+probe deltas verify the effects themselves. This does not establish a
+live M11 enable/reset policy, moving-gameplay quality or emulator parity.
+
+## V2.2 two-radius HDR bloom
+
+The isolated CSB 3D display pass now spreads bright source-image highlights
+at near and wider pixel radii while keeping the summed bloom weights and
+low 0.04 gain. The HDR scene, source atlas and palette remain unchanged.
+
+Complete GPU probes pass with original F31 English and Japanese media,
+including the bloom on/off delta and exact restoration checks. An English
+original-media capture was visually inspected: the changed bloom remains
+subtle, with 47,937 RGB channel bytes changed and at most four 8-bit levels
+per channel versus the previous single-radius pass. On this local GPU, the
+120-frame static source-actor probe measured 1.368 ms p95 after the change
+and 1.342 ms before. This isolated sample does not establish M11 frame
+pacing, authentic highlight calibration or matched emulator parity.
+
+## V2.2 four-row source palette and environment cache
+
+ReDMCSB `VIDEODRV.C` G8151..G8156 provides four F31 executable
+light rows. The isolated 3D viewport now keeps four exact source
+palette, graphics-owner and decoded-atlas entries, while the GL
+renderer keeps four matching irradiance and reflection-prefilter
+entries. Cache replacement occurs only after a successful material
+upload; source game state is never changed.
+
+Complete GPU probes pass for original F31 English and Japanese media.
+A 120-frame bridge cycle through all four original executable rows
+measured 1.260/1.330 ms p95 on the local GPU, including readback and
+composition; returning to row zero restored the frame byte for byte.
+This verifies isolated cache reuse and image correctness for those
+rows. A fifth register palette also evicts one slot; rebuilding light
+row 1 and returning to row 0 restore complete frames byte for byte in
+both media editions. Cold first use, authentic source F0093 replacements,
+live M11 upload and
+moving gameplay frame times remain open.
+
+## V2.2 original F31 light-row prewarm
+
+ReDMCSB `VIDEODRV.C` G8151..G8156 provides four F31 dungeon-light
+rows. When an isolated 3D session begins on exact row zero and retains
+the authenticated original executable bytes, viewport opening builds
+rows 1-3 and their IBL prefilters before gameplay frames. A dynamic
+palette not matching row zero keeps the ordinary on-demand path.
+
+Complete original-media GPU probes pass for English and Japanese F31.
+In the 120-frame four-row bridge sample, first draws of rows 1-3 fell
+from roughly 16-18 ms to 1.3-1.6 ms on the local GPU; warm p95 remained
+around 1.1-1.5 ms. Opening the bridge took 69-72 ms with prewarming.
+The fifth-register eviction test still restores row 1 and row 0 byte
+for byte. A fresh viewport opened on a changed RGB6 register palette
+also matches the existing dynamic-palette frame byte for byte in both
+editions; prewarming is skipped for this case. These isolated timings
+do not establish live M11 frame pacing,
+mode-switch latency on other hardware or emulator parity.
+
+## V2.2 original-actor floor contact shadows
+
+ReDMCSB `DUNVIEW.C` F0115:5319-5394 places each source Thing in a view
+cell. The isolated 3D renderer now derives a bounded, soft floor
+contact shadow from each decoded actor mesh footprint. It applies the
+shadow only to upward floor surfaces and omits actors whose mesh is
+lifted above the floor, including the source coordinate-set-2 flying
+creatures. The shadow uses no additional game art or runtime media.
+
+The focused GPU probe passes with original English and Japanese F31
+Dungeon, Graphics and executable media. In an English original-map
+Mummy capture, comparison against the previous renderer changed 7,804
+floor pixels in a bounded region below the actor, with a maximum
+20/255 channel difference; the scene outside that region was unchanged.
+The 120-frame English source-actor sample measured 1.333 ms p95 on the
+local GPU, versus 1.390 ms in one previous-renderer sample. The
+16-actor crowded sample measured 2.970 ms p95 versus 2.772 ms in a
+previous-renderer sample. These short measurements vary with concurrent
+GPU work and establish no performance guarantee. Live placement,
+flying-creature isolation and matched emulator lighting remain open.
+
+## V2.2 display sRGB transfer
+
+The isolated 3D display pass now encodes its tone-mapped linear light
+with the piecewise sRGB transfer curve, matching the sRGB material
+decode used for the original F31 RGB6 palette. This replaces the
+single 1/2.2 power approximation; it does not change Original mode.
+
+Complete English and Japanese original-media GPU probes pass. The
+English reference frame changed 233,765 pixels, with a maximum
+7/255 channel difference and roughly 1.15/255 mean absolute channel
+difference. The capture was visually inspected. A 120-frame English
+source-actor sample measured 1.474-1.614 ms p95 on the local GPU in
+two runs, compared with 1.343 ms for the previous shader in one run.
+Live M11 display format, monitor calibration and emulator visual
+comparison remain open.
+
+The display pass also preserves the host's `GL_FRAMEBUFFER_SRGB` state
+while preventing a second automatic sRGB encode of its already encoded
+RGBA8 target. English and Japanese original-media GPU probes render
+the same frame byte for byte with framebuffer sRGB disabled and enabled,
+and verify the caller's state after each draw. M11 context integration
+remains untested.
+
+## V2.2 host scissor and blend isolation
+
+The offscreen 3D renderer now disables host scissor and blend state
+while drawing its HDR and display targets, then restores both enable
+flags on completion or an actor-texture failure. The original-media
+English and Japanese GPU probes render an exact frame when the host
+starts with a one-pixel scissor and additive blending enabled, and
+verify both enable flags remain set after the draw. This protects the
+isolated viewport from two common SDL/GL host states. The full M11 GL
+state contract and real gameplay integration remain open.
+
+The renderer also restores the caller's depth-test and face-culling
+enable flags after its scene and post passes. English and Japanese
+original-media GPU probes compare exact frames under both initial flag
+states and verify those states after each draw. Other M11 GL bindings
+and real gameplay remain open.
+
+## V2.2 host viewport and framebuffer restoration
+
+The offscreen draw now restores the host viewport, separate draw/read
+framebuffer bindings and clear color after readback and on an
+actor-texture failure. English and Japanese original-media GPU probes
+use two temporary host framebuffers, a small nondefault viewport and
+a distinct clear color; the output stays byte-for-byte identical and
+the host values are restored. An English 120-frame source-actor sample
+measured 1.527 ms p95 on the local GPU. Other GL bindings and live M11
+composition remain open.
+
+## V2.2 host draw-binding restoration
+
+The offscreen draw now restores the host program, vertex array,
+array-buffer binding, active texture unit and 2D bindings on texture
+units zero through four. English and Japanese original-media GPU probes
+bind temporary host objects and use texture unit seven before drawing;
+the scene remains byte-for-byte identical and all tested bindings are
+restored. An English 120-frame source-actor sample measured 1.359 ms
+p95 on the local GPU. Live M11 integration and other GL state remain
+open.
+
+## V2.2 palette-upload binding restoration
+
+ReDMCSB `DUNVIEW.C` F0093:1996-2020 can replace active dungeon color
+registers during a frame. The 3D material upload now restores the host
+program, vertex array, array buffer, active texture and 2D texture
+bindings after the palette-dependent albedo, detail and IBL updates.
+This closes the gap where a palette upload changed host bindings before
+the draw pass took its own state snapshot.
+
+English and Japanese original-media GPU probes switch palettes,
+perform an upload with temporary host textures on units zero through
+three and an active seventh unit, then confirm those bindings are
+restored. The complete palette and frame-restoration probes still pass.
+Live M11 palette cycling and host composition remain open.
+
+## V2.2 tightly packed GPU pixel transfers
+
+The 3D draw now uses one-byte row alignment for its RGBA readback and
+actor texture uploads, restoring the host pack/unpack settings after
+the frame. Palette-dependent material uploads likewise restore unpack
+alignment. This prevents a host alignment of eight from padding rows
+at an odd viewport width or shifting rows in an odd-width actor image.
+
+English and Japanese original-media GPU probes render a 641 by 401
+viewport with pack/unpack alignment one and eight, compare the complete
+RGBA outputs byte for byte and verify the host settings are restored.
+The palette-upload probe also verifies unpack alignment eight survives
+an F31 palette transition. A fresh-renderer test decodes the original
+111-pixel-wide Couatl side image and produces an identical actor frame
+with unpack alignment one or eight in both editions. Live M11 odd-size
+resizing and first-use actor uploads remain open.
+
+The dense transfer contract now also resets pack/unpack row length and
+skip rows/pixels to zero during readback and texture uploads, restoring
+all host values afterward. English and Japanese original-media probes
+set nonzero row lengths and skip offsets before the odd-size draw and
+palette upload; complete output remains byte-for-byte identical and
+the host settings are preserved. An English 120-frame source-actor
+sample measured 1.484 ms p95 on the local GPU. M11 frame pacing and
+other pixel-store modes remain open.
+
+## V2.2 host pixel-buffer isolation
+
+The offscreen draw and palette upload now unbind host pixel pack/unpack
+buffers while transferring CPU-owned image rows, then restore both
+buffer bindings. This prevents a host buffer binding from making
+`glReadPixels` treat the renderer's CPU pointer as a buffer offset.
+English and Japanese original-media probes bind temporary pack and
+unpack buffers, retain nondefault row/skip settings, and still obtain
+the exact odd-viewport frame and palette-upload state. The English
+120-frame source-actor sample measured 1.441 ms p95 in a quiet run;
+another concurrent-load run measured 7.134 ms p95. Live M11 GL state
+and frame pacing remain open.
+
+## V2.2 original F31 startup creature inventory
+
+ReDMCSB `DEFS.H`:394-402 encodes group type/index in Thing handles;
+`DUNGEON.C` F0156 indexes their records. A read-only count through the
+local CSB dungeon loader found 12 group records in each original F31
+English and Japanese `DUNGEON.DAT`: five type-7 Rockpiles and seven
+type-10 Mummies. Neither startup dungeon contains Ruster (5),
+Materializer (19) or Lord Order (25). This confirms the isolated
+startup-media probes cannot demonstrate those three species in natural
+gameplay. It does not inventory saves or later loaded dungeons.
+
+## V2.2 bounded actor-shadow culling
+
+The grounded-actor contact-shadow shader now skips its smooth falloff
+calculation outside each actor's bounded floor footprint. English
+original-media Mummy and scene captures are byte-for-byte identical to
+the previous shader; the complete English and Japanese GPU probes pass.
+In two sequential English 120-frame crowded-actor samples, local p95
+fell from 1.954/1.939 ms to 1.818/1.825 ms. These isolated samples
+include readback and are sensitive to host load; live M11 frame pacing
+and shadow placement still need review.
+
+## V2.2 host color and depth write masks
+
+The offscreen 3D draw now enables all color channels and depth writes
+for its own targets, then restores the caller's write masks on both
+success and actor-upload failure. English and Japanese original-media
+GPU probes compare exact frames under default and deliberately restricted
+host masks, and confirm the restricted masks are restored. This covers
+the isolated renderer only; M11 mode switching and UI composition still
+need a live GL-state check.
+
+## V2.2 host depth and culling functions
+
+The offscreen 3D draw now uses `GL_LESS` depth testing, back-face
+culling and counterclockwise front faces regardless of the caller's
+settings, then restores all three settings on success and actor-upload
+failure. English and Japanese original-media GPU probes obtain the
+exact same frame with opposite host settings and confirm restoration.
+Live M11 mode switching and UI composition remain untested.
+
+## V2.2 host depth range
+
+The offscreen 3D draw now uses the standard zero-to-one depth range and
+restores the host range afterward, including actor-upload failure.
+English and Japanese original-media GPU probes produce identical frames
+with the host depth range reversed and confirm that the reversed range
+is restored. Live M11 compositing remains open.
+
+## V2.2 host polygon offset
+
+The offscreen draw now disables a caller's polygon offset during its
+depth-tested scene and restores the enable flag afterward, including
+actor-upload failure. It leaves the host offset factor and units
+untouched. English and Japanese original-media GPU probes obtain exact
+frames under a large enabled offset and confirm the flag and parameters
+are preserved. Live M11 compositing remains open.
+
+## V2.2 constructor GL state isolation
+
+The offscreen renderer constructor now clears host unpack row/skip state
+and unbinds a host unpack buffer while uploading its source-derived
+textures. It restores the caller's framebuffer, program, vertex-array,
+buffer, texture-unit and unpack state on success or creation failure.
+English and Japanese original-media GPU probes create a fresh renderer
+with host framebuffers, a bound unpack buffer, alignment eight and an
+active texture on unit seven; the host state is restored and the new
+renderer produces the exact baseline frame. A live M11 context switch
+and failure injection remain open.
+
+## V2.2 transparent-edge material gradients
+
+ReDMCSB `DUNVIEW.C` F0115 and F0128 select source bitmaps whose masked
+pixels supply no visible surface color. The V2.2 normal and roughness
+estimators for both scene atlas and actors now substitute the visible
+center pixel when a gradient neighbor is transparent. A focused actor
+test uses a colored transparent neighbor and verifies a flat normal
+and roughness. Complete English and Japanese original-media GPU probes
+pass. In the English source Mummy capture, 7,595 of 256,000 pixels
+change, with a maximum channel difference of 36; the empty scene
+changes 4,630 pixels. Both captures were inspected. These are bounded
+material changes, not same-state emulator parity or calibrated PBR.
+
+## V2.2 material-gradient sRGB lookup
+
+Both source-atlas and actor detail builders now decode each possible
+8-bit sRGB channel once per build and reuse the exact linear value for
+all gradient samples. The focused actor test and complete English and
+Japanese original-media GPU probes pass. English source scene and Mummy
+captures are byte-for-byte identical to the pre-lookup implementation.
+A local 80-build, source-sized atlas benchmark with deterministic input
+ran in 308-315 ms before and 41 ms after, with the same output hash.
+That measures CPU detail generation only; live F0093 palette changes,
+GPU upload and whole-frame pacing remain to be measured in M11.
+
+## V2.2 host rasterizer discard
+
+The offscreen draw now disables a caller's rasterizer-discard flag and
+restores it on success or actor-upload failure. English and Japanese
+original-media GPU probes produce the exact baseline frame with host
+rasterizer discard enabled and confirm the flag is restored. Check the
+same transition in a live M11 session after integration.
+
+## V2.2 GGX environment sampling reuse
+
+The source-image environment prefilter now computes its 128 GGX sample
+angles and half-vector terms once per mip level instead of once per
+output texel. The focused prefilter test and complete English and
+Japanese original-media GPU probes pass. English source scene and
+Mummy captures are byte-for-byte identical. A local 30-build
+deterministic environment benchmark fell from 91.9-92.0 ms to
+66.4-66.5 ms with the same float-output hash. This measures CPU
+prefiltering only; live palette-change latency and full frame pacing
+remain open.
+
+## V2.2 source-light sRGB lookup
+
+The source-ceiling, wall and floor environment builder now decodes each
+8-bit sRGB channel once per build and reuses the linear value for all
+lighting columns. A local 80-build, source-sized deterministic input
+ran in 14.8-15.4 ms before and 2.6-2.8 ms after with the same float
+output hash. Complete English and Japanese original-media GPU probes
+pass; English source-scene and Mummy captures remain byte-for-byte
+identical. This measures only CPU environment construction, not a live
+palette switch or frame budget.
+
+## V2.2 Modern mode ownership decision
+
+The CSB 3D design and integration handoff now record the selected
+product behavior: `V2.2 Modern` is the 3D mode, and `Original` keeps the
+source graphics. The existing bitmap-pack admission still appears in
+the resolver and M12 menu, so the document explicitly requires both
+gates and the live frame hook to change together. No playable 3D
+launch is claimed by this documentation change.
+
+## V2.2 BRDF lookup sampling reuse
+
+The dielectric GGX BRDF lookup builder now computes the 128 sample
+angles and half-vector terms once per roughness row instead of once
+per view-angle texel. The focused BRDF test and complete English and
+Japanese original-media GPU probes pass. English source-scene and Mummy
+captures are byte-for-byte identical. A local 20-build lookup benchmark
+fell from 138.5-139.3 ms to 59.9-60.2 ms with the same float-output hash.
+This reduces isolated session setup cost; live mode-switch latency and
+frame pacing remain open.
+
+## V2.2 BRDF view geometry reuse
+
+The GGX geometry factor for a fixed view cosine is now computed once
+per lookup texel instead of once per sample. The focused BRDF test and
+complete English and Japanese original-media GPU probes pass; English
+source-scene and Mummy captures remain byte-for-byte identical. The
+local 20-build lookup sample fell from 61.8-63.8 ms to 56.1-56.6 ms
+with the same float-output hash. This is a small additional setup
+optimization, not a measured live frame-time change.
+
+## V2.2 focused sanitizer pass
+
+The actor-detail, GGX prefilter and BRDF lookup unit tests pass under
+AddressSanitizer and UndefinedBehaviorSanitizer after the material and
+sampling changes. This checks those bounded CPU cases for detected
+memory and undefined-behavior faults; it does not exercise the GL driver,
+M11 gameplay or every original-media state.
+The focused F31 material test also passes with AddressSanitizer and
+UndefinedBehaviorSanitizer against both English and Japanese original
+`GRAPHICS.DAT` and executables. It checks the eight source material
+classes, the 61,634-pixel opaque atlas, derived detail and source-light
+environment, plus a palette change; it is still an isolated CPU test.
+
+## V2.2 forced software-renderer diagnostic
+
+With `LIBGL_ALWAYS_SOFTWARE=1`, the English original-media scene capture
+is nearly black and the full GPU probe stops at its entrance-image
+variation threshold. Rebuilding the renderer source from the earlier
+`b7508b9a1d` revision produces a byte-for-byte identical software
+capture, so the recent GL-state and material changes did not introduce
+this result. The AMD hardware GL path passes English and Japanese
+original-media probes. The software GL cause and supported-device policy
+remain open; no software visual parity is claimed.
+
+## V2.2 Fresnel domain clamp
+
+The source-lit GGX shader now clamps `dot(view, half)` to the Schlick Fresnel
+domain [0, 1]. An isolated build using byte-identical committed renderer
+source passes the full English F31 original-media GPU probe under forced Mesa
+software GL; its previous scene-variation failure is gone. The same binary
+passes English and Japanese original-media probes on AMD hardware GL. The
+640x400 English scene captures average 201.7 RGB on both paths, with 30,397
+pixels differing and a 0.13 mean absolute channel difference. The committed
+source also passed a warning-clean C compilation. This verifies the isolated
+GPU path, not playable M11 integration, emulator parity, or a supported
+software backend.
