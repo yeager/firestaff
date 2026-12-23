@@ -9415,3 +9415,17 @@ the small green lightning silhouette beside the Mummy group. The shallow
 V2.2 mesh is a modelling choice;
 natural event timing, matched emulator framing and M11 presentation
 remain unverified.
+
+## CSB F31 explosion source image correction (2026-12-23)
+
+ReDMCSB `DEFS.H` F31 `M614_GRAPHIC_FIRST_EXPLOSION` is 486, while
+348 belongs to the earlier media family. `DUNVIEW.C` F0115 selects the
+three M614 fire, spell and poison images, and remaps poison's palette for
+smoke. V2.2 now decodes F31 `GRAPHICS.DAT` items 486–488 and admits their
+larger 147×111 maximum through the material, silhouette mesh, actor detail
+and GPU packet limits. Original EN/JP item hashes and dimensions, transparent
+index 10, and smoke's 6/7 palette remap pass the focused material test.
+The reusable GPU original-media probe passes for both editions, exercises all
+four explosion families, rejects fluxcage, and restores the baseline pixels.
+D0C remains gated: F0115 uses M636 pattern-fill graphics there, which this
+M614 image correction does not reproduce. Emulator visual parity is open.

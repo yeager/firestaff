@@ -10,7 +10,7 @@
     (CSB_V22_F31_MUMMY_FRONT_WIDTH * CSB_V22_F31_MUMMY_FRONT_HEIGHT * 4)
 /* ReDMCSB DUNVIEW.C G0219:1651 uses a 144-pixel Red Dragon side image;
  * Stone Golem reaches 101 pixels high. Bound source actor images by both. */
-#define CSB_V22_F31_MUMMY_MAX_RGBA_BYTES (144 * 101 * 4)
+#define CSB_V22_F31_MUMMY_MAX_RGBA_BYTES (160 * 112 * 4)
 
 typedef enum CSB_V22_F31_MagentaWormAspect {
     CSB_V22_F31_MAGENTA_WORM_FRONT = 0,
@@ -403,7 +403,7 @@ int csb_v22_fmtowns_floor_object_build(
     int *out_width, int *out_height);
 
 /* F31 F0115 C15 fire, spell, poison and remapped smoke materials from
- * native M614 graphics 348..350. */
+ * native M614 graphics 486..488. */
 int csb_v22_fmtowns_explosion_aspect_build(
     const uint8_t *graphics, size_t graphics_size,
     const uint8_t palette_rgb6[256][3], int aspect,

@@ -4089,3 +4089,7 @@ D0C's M636 pattern,
 rebirth and fluxcage still need their own source routes. The
 original startup dungeons contain no stored C14/C15 records; exercise a
 natural runtime event and a matched emulator capture before claiming parity.
+
+- F31 D0C C15 explosion: reproduce `DUNVIEW.C` F0115's M636 pattern-fill
+  route with source item selection and palette rules. The M614 image route is
+  verified only outside D0C; emulator visual parity remains open.
