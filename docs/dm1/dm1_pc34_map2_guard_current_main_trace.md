@@ -645,3 +645,26 @@ profile SHA-256 `96416752be2ec49db607053a763b912f354d174987e9cf28433c7f4b0a04159
 log SHA-256 `a7741f2bb49a009dd6d2e83898f8ecfb3efe1ebbfa1fbf0a5cd4990961d608d5`.
 The archive SHA-256 stayed
 `6d9ce72e827e066d5dd4a9294f0258801bbb32e7cdbe09a20e6b47308fd46a33`.
+
+## Map5 north grave crack and second Iron key
+
+The next source-owned click at T31580 was likewise aimed at the fixed
+Hall-mirror box by the test controller. At original map5 `(17,18,S)`, the
+front crack is map5 `(17,19)`, ornament ordinal 3, global ornament 11.
+Its PC34 F0791 layout zone is viewport `(101,92)`, size `22x28`.
+The authentic GoldCoin127 Thing282D, already carried from the map4 riddle,
+was submitted by public pointer input at that native zone. Original
+OnceOnly sensor164 consumed it, its C07 event opened fakewall `(20,16)`,
+and the party picked up and stowed the unique second Iron176 Thing282F.
+The unchanged source owner checks passed at T31603. This changes only
+controller pointer coordinates; no engine or record state is written.
+
+The completed exact 20-key original-media replay next stopped in the
+southern grave at T31677, map5 `(15,22,E)`, HP `44/88/48`: the existing
+ordinary REST prerequisite rejected its closed Door72 state. This is not
+a map6 claim. Private result:
+`.codex-scratch/map5-crack-native/run-pyps2juf/result.json`, exit 1,
+profile SHA-256 `96416752be2ec49db607053a763b912f354d174987e9cf28433c7f4b0a041599`,
+log SHA-256 `28955623b79322ff74c458e21f27d3f93ab35b0b9074281ab6179592ce7021b6`.
+The archive SHA-256 remained
+`6d9ce72e827e066d5dd4a9294f0258801bbb32e7cdbe09a20e6b47308fd46a33`.

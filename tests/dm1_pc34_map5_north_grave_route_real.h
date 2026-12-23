@@ -39,8 +39,26 @@ static int dm1_pc34_map5_north_grave_route_real(M11_GameViewState *s,unsigned ch
  dm1m4_frontier(s);
  MK_REQUIRE(chain_has(s,5,17,19,0x0ca4)&&dm1g3_sensor(s,164,0xfffe,0x3f84,0x30c4,0x8500)&&dm1gem_retrieve(s,fb,0x282d)&&M11_GameView_GetObjectIconIndexForThing(s,0x282d)==127,"genuine once-only GoldCoin127 crack164 receives the actual recovered riddle coin");
  unsigned char *lock=s->world.things->rawThingData[3]+164*8,*coin=s->world.things->rawThingData[10]+45*4;unsigned char coinPayload[2];memcpy(coinPayload,coin+2,2);
- M11_GameView_Draw(s,fb,320,200);int x,y,w,h;uint32_t t=s->world.gameTick;
- MK_REQUIRE(M11_GameView_GetD1CWallOrnamentZone(s,&x,&y,&w,&h)&&dm1heal_click(s,fb,x+w/2,33+y+h/2)&&s->world.gameTick==t+1&&DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)==THING_NONE,"the real crack consumes the actual coin and ends one source input phase");
+ M11_GameView_Draw(s,fb,320,200);uint32_t t=s->world.gameTick;
+ int mx=0,my=0,elem=0,ord=0,portrait=0,inscription=0,floorOrd=0;
+ DM1_WallOrnamentHostMaterialReceiptPc34 material;DM1_WallOrnamentZoneBlitPc34 zone;
+ MK_REQUIRE(M11_GameView_ProbeViewportRenderMetadata(s,1,0,&mx,&my,&elem,&ord,&portrait,&inscription,&floorOrd)&&
+  mx==17&&my==19&&elem==DUNGEON_ELEMENT_WALL&&ord>0&&ord<=16&&
+  s->ornamentCacheLoaded[5]&&s->dm1PcWallOrnamentLayoutStatus>0,
+  "original grave crack has a rendered front-wall ornament");
+ int global=s->wallOrnamentIndices[5][ord-1];
+ int set=dm1_v1_wall_ornament_coord_set_index_pc34(global);
+ MK_REQUIRE(set>=0&&set<=8&&dm1_v1_wall_ornament_native_material_pc34(global,12,&material),
+  "original crack ornament resolves to its PC34 F0791 graphic and coordinate set");
+ const M11_AssetSlot *slot=M11_AssetLoader_Load(&s->assetLoader,(unsigned)material.plan.graphicIndex);
+ MK_REQUIRE(slot&&slot->loaded&&dm1_v1_wall_ornament_layout_zone_pc34(
+  s->dm1PcWallOrnamentLayout[set*15+14],slot->width,slot->height,&zone),
+  "original crack material resolves to its native clickable rectangle");
+ fprintf(stderr,"North grave native crack front%d,%d ord%d global%d set%d zone%d,%d,%d,%d T%u\n",
+  mx,my,ord,global,set,zone.dstX,zone.dstY,zone.width,zone.height,t);
+ MK_REQUIRE(dm1heal_click(s,fb,zone.dstX+zone.width/2,33+zone.dstY+zone.height/2)&&
+  s->world.gameTick==t+1&&DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)==THING_NONE,
+  "the real crack consumes the actual coin and ends one source input phase");
  MK_REQUIRE(s->world.things->sensors[164].sensorType==0&&dm1topaz_word(lock+2)==0x3f80&&dm1cavern_owners(s,0x282d)==0&&s->world.things->junks[45].next==THING_NONE&&dm1topaz_word(coin)==THING_NONE&&memcmp(coinPayload,coin+2,2)==0,"native OnceOnly disables only the lock type and retires the unique real coin without changing its payload");
  int queued=0;for(int q=0;q<dm1wt_event_rows(s);q++){struct TimelineEvent_Compat e;if(dm1wt_event_at(s,q,&e))queued+=e.kind==TIMELINE_EVENT_SQUARE_STATE&&e.mapIndex==5&&e.mapX==20&&e.mapY==16&&e.aux0==DM1_EVENT_FAKEWALL&&e.aux1==0&&e.cell==0&&e.fireAtTick==t+1;}
  MK_REQUIRE(queued==1,"the actual spent coin owns one C07SET fakewall20,16 at sourceT+1");
