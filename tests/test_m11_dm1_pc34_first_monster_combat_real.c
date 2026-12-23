@@ -2577,7 +2577,15 @@ int main(void)
     }
     if (projectileProbe) {
         unsigned char projectileFrame[320u * 200u];
+        unsigned char staticBefore[224u * 136u];
+        unsigned char staticAfter[224u * 136u];
+        int compareStatic = getenv("FIRESTAFF_DM1_T448_PROJECTILE_SOURCE_PAGE") != NULL;
         int slot;
+        if (compareStatic) {
+            M11_GameView_Draw(&state, projectileFrame, 320, 200);
+            if (!M11_GameView_CopyDm1ModernStaticOwnership(
+                    &state, staticBefore, sizeof(staticBefore))) return 1;
+        }
         printf("PUBLIC_PROJECTILE_SETUP tick=%u party=(%d,%d,%d) leaderHand=%04x\n",
                state.world.gameTick, state.world.party.mapX,
                state.world.party.mapY, state.world.party.direction,
@@ -2633,6 +2641,16 @@ int main(void)
                            (unsigned short)state.world.projectiles.entries[index].reserved1);
             M11_GameView_Draw(&state, projectileFrame, 320, 200);
             M11_GameView_GetDm1ProjectileHostPresentationReceipt(&projectileReceipt);
+            if (compareStatic) {
+                if (!M11_GameView_CopyDm1ModernStaticOwnership(
+                        &state, staticAfter, sizeof(staticAfter))) return 1;
+                if (memcmp(staticBefore, staticAfter, sizeof(staticBefore)) != 0) {
+                    fputs("FAIL: T448 projectile changed source static ownership\n", stderr);
+                    M11_GameView_Shutdown(&state);
+                    return 1;
+                }
+                puts("PUBLIC_PROJECTILE_STATIC_CHANGED=0");
+            }
             printf("PUBLIC_PROJECTILE_RECEIPT tick=%u valid=%d gfx=%d rect=(%d,%d,%d,%d)\n",
                    state.world.gameTick, projectileReceipt.valid,
                    projectileReceipt.graphicsId, projectileReceipt.destinationX,
@@ -2643,10 +2661,13 @@ int main(void)
                 uint8_t palette[256][3];
                 unsigned int width = 0, height = 0, opaque = 0, matching = 0;
                 unsigned int checksum = 2166136261u;
+                unsigned int rgbaChecksum = 2166136261u;
                 int copied = M11_GameView_CopyDm1ProjectileProjectedRgba(
                     &state, rgba, sizeof(rgba), &width, &height);
                 int px, py, i;
                 if (copied && M11_Render_CopyIndexedPaletteRgb8(palette)) {
+                    for (i = 0; i < (int)(width * height * 4u); ++i)
+                        rgbaChecksum = (rgbaChecksum ^ rgba[i]) * 16777619u;
                     for (i = 16 * 3; i < 32 * 3; ++i)
                         checksum = (checksum ^ ((unsigned char*)palette)[i]) *
                             16777619u;
@@ -2685,10 +2706,10 @@ int main(void)
                     projectileReceipt.flipFlags == 0 && copied &&
                     width == 54u && height == 13u &&
                     opaque == 438u && matching == opaque &&
-                    checksum == 0xa74b609bu;
+                    checksum == 0xa74b609bu && rgbaChecksum == 0x8801222eu;
                 printf("PUBLIC_PROJECTILE_ART owner=%d:%d,%d slot=%d object=%d "
                        "flip=%d transparent=%d copied=%d size=(%u,%u) "
-                       "opaque=%u matching=%u palette16=%08x\n",
+                       "opaque=%u matching=%u palette16=%08x rgba=%08x\n",
                        projectileReceipt.sourceMapIndex,
                        projectileReceipt.sourceMapX,
                        projectileReceipt.sourceMapY,
@@ -2696,7 +2717,7 @@ int main(void)
                        projectileReceipt.objectMaterial,
                        projectileReceipt.flipFlags,
                        projectileReceipt.transparentColor,
-                       copied, width, height, opaque, matching, checksum);
+                       copied, width, height, opaque, matching, checksum, rgbaChecksum);
                 if (projectileOk &&
                     getenv("FIRESTAFF_DM1_PUBLIC_PROJECTILE_MODERN_PROBE"))
                     projectileOk = verify_public_projectile_modern_scene(

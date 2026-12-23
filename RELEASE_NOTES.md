@@ -6,6 +6,10 @@
   PBR shading at three authenticated PC34 poses. Depth and established
   object masks remain intact; material color calibration is still open.
 
+- Expose the authenticated T448 public projectile frame's static source
+  ownership behind an opt-in gate. Its viewport owner page matches T447
+  byte for byte; live Modern projectile presentation remains open.
+
 - Match Modern DM1 CPU diffuse HDRI to the GPU irradiance map, and reuse
   filtered samples across pixels with the same normal. Focused CPU/GPU HDR
   error fell while warm CPU render cost remained near 15 ms at 448×272.
