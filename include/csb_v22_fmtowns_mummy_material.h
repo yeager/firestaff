@@ -34,6 +34,22 @@ typedef enum CSB_V22_F31_GhostAspect {
     CSB_V22_F31_GHOST_ATTACK = 1
 } CSB_V22_F31_GhostAspect;
 
+typedef enum CSB_V22_F31_SkeletonAspect {
+    CSB_V22_F31_SKELETON_FRONT = 0,
+    CSB_V22_F31_SKELETON_SIDE = 1,
+    CSB_V22_F31_SKELETON_BACK = 2,
+    CSB_V22_F31_SKELETON_ATTACK = 3
+} CSB_V22_F31_SkeletonAspect;
+
+/* ReDMCSB DUNVIEW.C G0219:1639 lists Skeleton at M618+35 with
+ * transparent color 4; DUNGEON.C G0243:699 uses four aspects. */
+int csb_v22_fmtowns_skeleton_aspect_build(
+    const uint8_t *graphics, size_t graphics_size,
+    const uint8_t palette_rgb6[256][3],
+    CSB_V22_F31_SkeletonAspect aspect,
+    uint8_t *output_rgba, size_t output_size,
+    int *out_width, int *out_height);
+
 /* ReDMCSB DUNVIEW.C G0219:1635 lists Ghost at M618+23 with color 4
  * transparent; G0243 in DUNGEON.C:690 uses front/attack art. */
 int csb_v22_fmtowns_ghost_aspect_build(

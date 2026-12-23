@@ -1,5 +1,10 @@
 # Unreleased development notes
 
+- Extend the isolated CSB FM Towns V2.2 3D viewport with source-backed
+  floor objects and Screamer, Ghost and Skeleton art. English/Japanese
+  original-media GPU probes pass; live M11 presentation and matched
+  emulator visual parity remain open.
+
 - Identify DM2 V2 door panels through the mounted GDAT image entry and mark
   missing images unresolved in the live scene.
 - Carry the mounted DM2 map's door graphics slot into the V2 live scene so

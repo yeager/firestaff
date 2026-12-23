@@ -3774,3 +3774,11 @@ decoded front image against a matched original gameplay emulator frame,
 then verify live movement and attack after M11 integration. The probe
 uses a synthetic C08 record in an original C07 group pose; the shipped
 F31 startup dungeons contain only C07 and C10 groups.
+## V2.2 live Skeleton verification
+
+The isolated V2.2 viewport now draws original F31 Skeleton type 12
+front, side, back and attack aspects. Verify the four states in an
+authentic moving/attacking encounter after M11 integration and compare
+matched original emulator frames. The original F31 startup dungeons
+contain only Rockpile and Mummy groups, so the current GPU probe uses
+a constructed type-12 group in an original dungeon pose.

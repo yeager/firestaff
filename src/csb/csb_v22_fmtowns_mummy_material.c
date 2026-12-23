@@ -122,6 +122,23 @@ int csb_v22_fmtowns_ghost_aspect_build(
                                out_width, out_height);
 }
 
+int csb_v22_fmtowns_skeleton_aspect_build(
+    const uint8_t *graphics, size_t graphics_size,
+    const uint8_t palette_rgb6[256][3],
+    CSB_V22_F31_SkeletonAspect aspect,
+    uint8_t *output_rgba, size_t output_size,
+    int *out_width, int *out_height)
+{
+    /* ReDMCSB DUNVIEW.C G0219:1639, F0115:5319-5394 chooses
+     * Skeleton's M618+35 front/side/back/attack, color 4 transparent. */
+    if (aspect < CSB_V22_F31_SKELETON_FRONT ||
+        aspect > CSB_V22_F31_SKELETON_ATTACK) return 0;
+    return build_source_aspect(graphics, graphics_size,
+                               palette_rgb6, 584u + 35u + (unsigned)aspect,
+                               4u, output_rgba, output_size,
+                               out_width, out_height);
+}
+
 int csb_v22_fmtowns_scroll_build(
     const uint8_t *graphics, size_t graphics_size,
     const uint8_t palette_rgb6[256][3],

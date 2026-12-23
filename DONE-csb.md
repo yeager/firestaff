@@ -8514,3 +8514,22 @@ were 20,068/13,922/1,779 RGB pixels, and restoring C07 restored the
 frame exactly. A 120-frame static Ghost attack sample measured p50
 1.203 ms and p95 1.220 ms locally. This is an isolated viewport cost,
 not live whole-frame timing or emulator parity.
+## V2.2 original F31 Skeleton in the isolated 3D viewport
+
+ReDMCSB `DUNVIEW.C` G0219 and `DUNGEON.C` G0243 select Skeleton
+creature type 12's front, side, back and attack at native images 619-622,
+transparent color 4, with GraphicInfo `0x6038`. V2.2 now follows that
+source aspect and side-mirror rule using the live group direction and
+aspect. The four images decode to 61x80, 60x80, 56x80 and 38x76 in both
+F31 editions. All four original-art meshes fit the fixed budget at
+972/780/310/650 quads; prior creature mesh counts remain unchanged.
+
+English and Japanese original-media material, source-aspect, mesh and
+complete GPU probes pass. The GPU probe changes an original Rockpile
+group pose to Skeleton: front/side/back/attack differ by
+33,618/6,253/5,856/5,240 RGB pixels, and restoring the original type
+restores the frame byte for byte. The English front image was visually
+inspected. A 120-frame static Skeleton front pass measured p50 1.244 ms
+and p95 1.266 ms locally. This is an isolated viewport cost. The probe
+tests a constructed group pose, not a live Skeleton
+encounter or same-state emulator parity.

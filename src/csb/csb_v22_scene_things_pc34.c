@@ -400,7 +400,8 @@ int csb_v22_scene_creature_in_f0115_order_pc34(
     int cell, view_cell, visible = 1;
     if (!group || !out_visible || group->type != 4 ||
         (group->creature_type != 10 && group->creature_type != 7 &&
-         group->creature_type != 6 && group->creature_type != 8) ||
+         group->creature_type != 6 && group->creature_type != 8 &&
+         group->creature_type != 12) ||
         !group->active_group_resolved || group->creature_count < 1 ||
         group->creature_count > 4 || creature_index < 0 ||
         creature_index >= group->creature_count || party_direction < 0 ||
