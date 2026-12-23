@@ -480,6 +480,42 @@ int dm1_modern_scene_add_primitive(Dm1ModernScene *scene,
  return 1;
 }
 
+int dm1_modern_source_creature_from_pc34_rect(
+    const Dm1ModernCamera *camera, float sourceDepth,
+    int sourceX, int sourceY, int sourceW, int sourceH,
+    uint8_t creatureType, const Dm1ModernTexture *sprite,
+    Dm1ModernPrimitive *outPrimitive){
+ const float scale=2.0f,viewportWidth=224.0f*scale;
+ float focal,side,centerY,fx,fz;
+ if(!camera||!sprite||!outPrimitive||!sprite->rgba8||
+    !isfinite(sourceDepth)||sourceDepth<=0.01f||
+    !isfinite(camera->fieldOfViewRadians)||
+    camera->fieldOfViewRadians<=0.01f||
+    camera->fieldOfViewRadians>=3.0f||
+    sourceX<0||sourceY<33||sourceW<1||sourceH<1||
+    sourceX+sourceW>224||sourceY+sourceH>169||
+    sprite->width!=sourceW||sprite->height!=sourceH||
+    sprite->strideBytes<sourceW*4)return 0;
+ focal=viewportWidth/(2.0f*tanf(camera->fieldOfViewRadians*0.5f));
+ side=((sourceX+sourceW*0.5f)*scale-viewportWidth*0.5f)*sourceDepth/focal;
+ centerY=(sourceY-33+sourceH*0.5f)*scale;
+ fx=cosf(camera->yawRadians);fz=sinf(camera->yawRadians);
+ memset(outPrimitive,0,sizeof(*outPrimitive));
+ outPrimitive->kind=DM1_MODERN_CREATURE;
+ outPrimitive->materialId=6;
+ outPrimitive->sourceCreatureType=creatureType;
+ outPrimitive->x=camera->x+fx*sourceDepth-fz*side;
+ outPrimitive->z=camera->z+fz*sourceDepth+fx*side;
+ outPrimitive->y=-(centerY-136.0f)*sourceDepth/focal;
+ outPrimitive->width=sourceW*scale*sourceDepth/focal;
+ outPrimitive->height=sourceH*scale*sourceDepth/focal;
+ outPrimitive->previousX=outPrimitive->x;
+ outPrimitive->previousY=outPrimitive->y;
+ outPrimitive->previousZ=outPrimitive->z;
+ outPrimitive->sprite=*sprite;
+ return 1;
+}
+
 static void shade(const Dm1ModernScene *s,unsigned id,const float geometryN[3],
                   const float view[3],const float position[3],float u,float v,
                   float depth,const float *pointShadow,float out[3],float normal[3],
