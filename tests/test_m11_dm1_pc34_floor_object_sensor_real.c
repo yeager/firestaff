@@ -442,6 +442,58 @@ int main(void)
         puts("SKIP authentic PC34 archive missing");
         return 77;
     }
+    if (getenv("FIRESTAFF_TEST_DM1_CREATURE_DRAW_LIST")) {
+        M11_GameViewState state;
+        unsigned char rgba[M11_DM1_CREATURE_PROJECTED_MAX_W *
+                           M11_DM1_CREATURE_PROJECTED_MAX_H * 4u];
+        static const unsigned short things[5] = {
+            0x1008u, 0x1008u, 0x1008u, 0x1009u, 0x1009u};
+        static const int ordinals[5] = {0, 1, 2, 0, 1};
+        M11_GameView_Init(&state);
+        if (!M11_GameView_StartDm1(&state, archive)) return 1;
+        state.world.party.mapIndex = 1;
+        state.world.party.mapX = 7;
+        state.world.party.mapY = 5;
+        state.world.party.direction = 1;
+        state.world.newPartyMapIndex = 1;
+        if (M11_GameView_AdvanceIdleTick(&state) == M11_GAME_INPUT_IGNORED ||
+            state.world.partyMapIndex != 1) return 1;
+        /* Controlled camera only: F0003 has activated the real map1 groups.
+         * F0115 draws three members of 0x1008, then two of 0x1009. */
+        state.world.party.mapX = 0;
+        state.world.party.mapY = 19;
+        state.world.party.direction = 1;
+        M11_GameView_Draw(&state, frame, 320, 200);
+        if (M11_GameView_GetDm1CreatureDrawOverflow() ||
+            M11_GameView_GetDm1CreatureDrawCount() != 5u) return 1;
+        for (unsigned int i = 0; i < 5u; ++i) {
+            M11_Dm1CreatureHostPresentationReceipt receipt = {0};
+            unsigned int width = 0, height = 0, opaque = 0;
+            if (!M11_GameView_CopyDm1CreatureDrawProjectedRgba(
+                    &state, i, &receipt, rgba, sizeof(rgba), &width, &height) ||
+                !receipt.valid || receipt.groupThing != things[i] ||
+                receipt.creatureOrdinal != ordinals[i] ||
+                receipt.sourceMapIndex != 1 || !width || !height ||
+                width != (unsigned int)receipt.destinationW ||
+                height != (unsigned int)receipt.destinationH ||
+                M11_GameView_CopyDm1CreatureDrawProjectedRgba(
+                    &state, i, &receipt, rgba, 1u, &width, &height)) return 1;
+            for (unsigned int pixel = 0; pixel < width * height; ++pixel)
+                opaque += rgba[pixel * 4u + 3u] != 0u;
+            if (!opaque) return 1;
+        }
+        state.world.party.direction = 2;
+        {
+            M11_Dm1CreatureHostPresentationReceipt receipt = {0};
+            unsigned int width = 0, height = 0;
+            if (M11_GameView_CopyDm1CreatureDrawProjectedRgba(
+                    &state, 0, &receipt, rgba, sizeof(rgba), &width, &height))
+                return 1;
+        }
+        M11_GameView_Shutdown(&state);
+        puts("PASS original PC34 five-creature F0115 draw order and RGBA");
+        return 0;
+    }
     if (getenv("FIRESTAFF_TEST_DM1_GENERAL_STATIC_OWNER")) {
         M11_GameViewState state;
         unsigned char frame[320u * 200u];

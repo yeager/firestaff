@@ -4041,7 +4041,22 @@ typedef struct M11_Dm1CreatureHostPresentationReceipt {
     int assetWidth;
     int assetHeight;
     unsigned int paletteChecksum;
+    int creatureOrdinal; /* F0115 draw-plan duplicate index within group. */
 } M11_Dm1CreatureHostPresentationReceipt;
+
+#define M11_DM1_CREATURE_DRAW_MAX 64u
+#define M11_DM1_CREATURE_PROJECTED_MAX_W 224u
+#define M11_DM1_CREATURE_PROJECTED_MAX_H 136u
+
+/* F0115 source draw order for the most recent PC34 viewport. On overflow,
+ * callers must reject the whole list; no partial scene is authoritative. */
+unsigned int M11_GameView_GetDm1CreatureDrawCount(void);
+int M11_GameView_GetDm1CreatureDrawOverflow(void);
+int M11_GameView_CopyDm1CreatureDrawProjectedRgba(
+    M11_GameViewState* state, unsigned int ordinal,
+    M11_Dm1CreatureHostPresentationReceipt* outReceipt,
+    unsigned char* rgba, unsigned int capacity,
+    unsigned int* outWidth, unsigned int* outHeight);
 
 void M11_GameView_GetDm1CreatureHostPresentationReceipt(
     M11_Dm1CreatureHostPresentationReceipt* outReceipt);

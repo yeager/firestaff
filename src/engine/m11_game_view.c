@@ -1312,7 +1312,8 @@ static int m11_draw_creature_sprite_source_anchored(
     int creatureType,
     int creatureDir,
     unsigned short groupThing,
-    int sourceMapIndex, int sourceMapX, int sourceMapY);
+    int sourceMapIndex, int sourceMapX, int sourceMapY,
+    int creatureOrdinal);
 static int m11_dm1_media009_metadata(M11_GameViewState* state);
 static int m11_dm1_media009_square(int forward, int side);
 static int m11_dm1_graphics_is_amiga(const char *md5);
@@ -2249,6 +2250,22 @@ static struct {
     unsigned int width, height;
     unsigned char indexed[DM1_VIEWPORT_W * DM1_VIEWPORT_H];
 } s_m11_dm1_creature_projected;
+/* F0115 can draw more than one creature in a frame. Keep the projected
+ * indexed cutouts in source draw order, bounded independently of the last
+ * draw's diagnostic receipt. ReDMCSB DUNVIEW.C F0115:5442-5463. */
+#define M11_DM1_CREATURE_DRAW_ARENA_BYTES (512u * 1024u)
+static struct {
+    const M11_GameViewState* owner;
+    int mapIndex, partyX, partyY, direction;
+    unsigned int gameTick;
+    unsigned int count, used;
+    int overflow;
+    struct {
+        M11_Dm1CreatureHostPresentationReceipt receipt;
+        unsigned int offset, width, height;
+    } draws[M11_DM1_CREATURE_DRAW_MAX];
+    unsigned char indexed[M11_DM1_CREATURE_DRAW_ARENA_BYTES];
+} s_m11_dm1_creature_draws;
 static struct {
     const M11_GameViewState* owner;
     unsigned int width, height;
@@ -67256,7 +67273,8 @@ static void m11_draw_wall_contents(unsigned char* framebuffer,
                     framebufferHeight, placement, entry->creature_type,
                     entry->creature_direction,
                     cell->creatureGroupThings[entry->group_index],
-                    g_drawState->world.party.mapIndex, cell->mapX, cell->mapY);
+                    g_drawState->world.party.mapIndex, cell->mapX, cell->mapY,
+                            entry->duplicate_index);
             }
         }
     }
@@ -75525,6 +75543,43 @@ static void m11_capture_creature_projected_pc34(
     s_m11_dm1_creature_projected.owner = state;
 }
 
+static void m11_dm1_record_creature_draw(const M11_GameViewState* state)
+{
+    const unsigned int width = s_m11_dm1_creature_projected.width;
+    const unsigned int height = s_m11_dm1_creature_projected.height;
+    unsigned int bytes;
+    unsigned int ordinal;
+    if (s_m11_dm1_creature_draws.owner != state ||
+        s_m11_dm1_creature_draws.overflow) return;
+    if (s_m11_dm1_creature_projected.owner != state ||
+        !s_m11_dm1_creature_host_presentation_receipt.valid ||
+        !width || !height || width > M11_DM1_CREATURE_PROJECTED_MAX_W ||
+        height > M11_DM1_CREATURE_PROJECTED_MAX_H ||
+        width != (unsigned int)s_m11_dm1_creature_host_presentation_receipt.destinationW ||
+        height != (unsigned int)s_m11_dm1_creature_host_presentation_receipt.destinationH ||
+        width > UINT_MAX / height ||
+        s_m11_dm1_creature_draws.count >= M11_DM1_CREATURE_DRAW_MAX) {
+        s_m11_dm1_creature_draws.overflow = 1;
+        return;
+    }
+    bytes = width * height;
+    if (bytes > M11_DM1_CREATURE_DRAW_ARENA_BYTES -
+            s_m11_dm1_creature_draws.used) {
+        s_m11_dm1_creature_draws.overflow = 1;
+        return;
+    }
+    ordinal = s_m11_dm1_creature_draws.count++;
+    s_m11_dm1_creature_draws.draws[ordinal].receipt =
+        s_m11_dm1_creature_host_presentation_receipt;
+    s_m11_dm1_creature_draws.draws[ordinal].offset =
+        s_m11_dm1_creature_draws.used;
+    s_m11_dm1_creature_draws.draws[ordinal].width = width;
+    s_m11_dm1_creature_draws.draws[ordinal].height = height;
+    memcpy(s_m11_dm1_creature_draws.indexed + s_m11_dm1_creature_draws.used,
+           s_m11_dm1_creature_projected.indexed, bytes);
+    s_m11_dm1_creature_draws.used += bytes;
+}
+
 static void m11_blit_creature_pc34_palette(const M11_AssetSlot* slot,
                                            unsigned char* framebuffer,
                                            int fbW, int fbH,
@@ -75750,7 +75805,8 @@ static int m11_draw_creature_sprite_source_anchored(
     int creatureType,
     int creatureDir,
     unsigned short groupThing,
-    int sourceMapIndex, int sourceMapX, int sourceMapY)
+    int sourceMapIndex, int sourceMapX, int sourceMapY,
+    int creatureOrdinal)
 {
     unsigned int spriteIdx;
     const M11_AssetSlot* slot;
@@ -75866,6 +75922,9 @@ static int m11_draw_creature_sprite_source_anchored(
         s_m11_dm1_creature_host_presentation_receipt.assetHeight = (int)slot->height;
         s_m11_dm1_creature_host_presentation_receipt.paletteChecksum =
             m11_creature_palette_checksum_pc34(palette);
+        s_m11_dm1_creature_host_presentation_receipt.creatureOrdinal =
+            creatureOrdinal;
+        m11_dm1_record_creature_draw(state);
     }
     return 1;
 }
@@ -76101,7 +76160,8 @@ static void m11_draw_side_feature(unsigned char* framebuffer,
                             framebufferHeight, placement, entry->creature_type,
                             entry->creature_direction,
                             cell->creatureGroupThings[entry->group_index],
-                            g_drawState->world.party.mapIndex, cell->mapX, cell->mapY);
+                            g_drawState->world.party.mapIndex, cell->mapX, cell->mapY,
+                            entry->duplicate_index);
                     } else {
                         (void)m11_draw_creature_sprite_ex(
                             g_drawState, framebuffer, framebufferWidth,
@@ -76290,7 +76350,8 @@ static void m11_draw_dm1_side_contents_at_depth(
                             framebufferHeight, placement, entry->creature_type,
                             entry->creature_direction,
                             cell->creatureGroupThings[entry->group_index],
-                            g_drawState->world.party.mapIndex, cell->mapX, cell->mapY);
+                            g_drawState->world.party.mapIndex, cell->mapX, cell->mapY,
+                            entry->duplicate_index);
                     }
                 }
             }
@@ -76406,7 +76467,8 @@ static void m11_draw_dm1_d3_outer_f0115_objects(
                 &entry->placement, entry->creature_type,
                 entry->creature_direction,
                 cell.creatureGroupThings[entry->group_index],
-                state->world.party.mapIndex, cell.mapX, cell.mapY);
+                state->world.party.mapIndex, cell.mapX, cell.mapY,
+                entry->duplicate_index);
         }
     }
     if (cell.dm1MaterializationDecisionReady &&
@@ -76864,7 +76926,8 @@ static void m11_draw_dm1_d0_side_f0115_creatures(
             &entry->placement, entry->creature_type,
             entry->creature_direction,
             cell.creatureGroupThings[entry->group_index],
-            state->world.party.mapIndex, cell.mapX, cell.mapY);
+            state->world.party.mapIndex, cell.mapX, cell.mapY,
+            entry->duplicate_index);
     }
 }
 
@@ -103804,6 +103867,10 @@ static void m11_game_view_draw_source(M11_GameViewState* state,
         memset(&s_m11_dm1_floor_item_host_presentation_receipt, 0,
                sizeof(s_m11_dm1_floor_item_host_presentation_receipt));
         s_m11_dm1_floor_item_draw_count = 0;
+        s_m11_dm1_creature_draws.owner = NULL;
+        s_m11_dm1_creature_draws.count = 0;
+        s_m11_dm1_creature_draws.used = 0;
+        s_m11_dm1_creature_draws.overflow = 0;
         s_m11_dm1_media009_floor_item_projected.owner = NULL;
         memset(&s_m11_dm1_alcove_item_host_presentation_receipt, 0,
                sizeof(s_m11_dm1_alcove_item_host_presentation_receipt));
@@ -103851,6 +103918,15 @@ static void m11_game_view_draw_source(M11_GameViewState* state,
            sizeof(s_m11_dm1_alcove_item_host_presentation_receipt));
     memset(&s_m11_dm1_creature_host_presentation_receipt, 0,
            sizeof(s_m11_dm1_creature_host_presentation_receipt));
+    s_m11_dm1_creature_draws.owner = state;
+    s_m11_dm1_creature_draws.mapIndex = state->world.party.mapIndex;
+    s_m11_dm1_creature_draws.partyX = state->world.party.mapX;
+    s_m11_dm1_creature_draws.partyY = state->world.party.mapY;
+    s_m11_dm1_creature_draws.direction = state->world.party.direction;
+    s_m11_dm1_creature_draws.gameTick = state->world.gameTick;
+    s_m11_dm1_creature_draws.count = 0;
+    s_m11_dm1_creature_draws.used = 0;
+    s_m11_dm1_creature_draws.overflow = 0;
     s_m11_dm1_creature_projected.owner = NULL;
     s_m11_dm1_creature_post_blit.owner = NULL;
     s_m11_dm1_creature_overdraw_audit_enabled =
@@ -107348,6 +107424,61 @@ void M11_GameView_GetDm1CreatureHostPresentationReceipt(
     }
 }
 
+unsigned int M11_GameView_GetDm1CreatureDrawCount(void)
+{
+    return s_m11_dm1_creature_draws.count;
+}
+
+int M11_GameView_GetDm1CreatureDrawOverflow(void)
+{
+    return s_m11_dm1_creature_draws.overflow;
+}
+
+int M11_GameView_CopyDm1CreatureDrawProjectedRgba(
+    M11_GameViewState* state, unsigned int ordinal,
+    M11_Dm1CreatureHostPresentationReceipt* outReceipt,
+    unsigned char* rgba, unsigned int capacity,
+    unsigned int* outWidth, unsigned int* outHeight)
+{
+    const unsigned int count = s_m11_dm1_creature_draws.count;
+    uint8_t palette[256][3];
+    unsigned int width, height, offset;
+    if (!state || !outReceipt || !rgba || !outWidth || !outHeight ||
+        s_m11_dm1_creature_draws.owner != state ||
+        s_m11_dm1_creature_draws.overflow || ordinal >= count ||
+        s_m11_dm1_creature_draws.mapIndex != state->world.party.mapIndex ||
+        s_m11_dm1_creature_draws.partyX != state->world.party.mapX ||
+        s_m11_dm1_creature_draws.partyY != state->world.party.mapY ||
+        s_m11_dm1_creature_draws.direction != state->world.party.direction ||
+        s_m11_dm1_creature_draws.gameTick != state->world.gameTick) return 0;
+    width = s_m11_dm1_creature_draws.draws[ordinal].width;
+    height = s_m11_dm1_creature_draws.draws[ordinal].height;
+    offset = s_m11_dm1_creature_draws.draws[ordinal].offset;
+    if (!width || !height || width > M11_DM1_CREATURE_PROJECTED_MAX_W ||
+        height > M11_DM1_CREATURE_PROJECTED_MAX_H ||
+        width > capacity / (height * 4u) ||
+        width * height > s_m11_dm1_creature_draws.used - offset ||
+        !M11_Render_CopyIndexedPaletteRgb8(palette)) return 0;
+    for (unsigned int i = 0; i < width * height; ++i) {
+        const unsigned char pixel =
+            s_m11_dm1_creature_draws.indexed[offset + i];
+        if (pixel == 255u) memset(rgba + i * 4u, 0, 4u);
+        else {
+            /* ReDMCSB VIDEODRV.C F8161/F8151 presents C007 through VGA
+             * bank 16 after the F0115 depth palette has been applied. */
+            const unsigned int presented = 0x10u | (pixel & 15u);
+            rgba[i * 4u] = palette[presented][0];
+            rgba[i * 4u + 1u] = palette[presented][1];
+            rgba[i * 4u + 2u] = palette[presented][2];
+            rgba[i * 4u + 3u] = 255u;
+        }
+    }
+    *outReceipt = s_m11_dm1_creature_draws.draws[ordinal].receipt;
+    *outWidth = width;
+    *outHeight = height;
+    return 1;
+}
+
 unsigned int M11_GameView_CopyDm1CreatureOverdrawStages(
     M11_GameViewState* state, M11_Dm1CreatureOverdrawStage* stages,
     unsigned int capacity)
@@ -107420,6 +107551,10 @@ int M11_GameView_ProbeDrawDm1CreatureHostReceipt(
     if (!state) return 0;
     memset(&s_m11_dm1_creature_host_presentation_receipt, 0,
            sizeof(s_m11_dm1_creature_host_presentation_receipt));
+    s_m11_dm1_creature_draws.owner = NULL;
+    s_m11_dm1_creature_draws.count = 0;
+    s_m11_dm1_creature_draws.used = 0;
+    s_m11_dm1_creature_draws.overflow = 0;
     s_m11_dm1_creature_projected.owner = NULL;
     s_m11_dm1_creature_post_blit.owner = NULL;
     /* ReDMCSB DUNVIEW.C F0115:5442-5463: Mummy type 10 has a PC34 native

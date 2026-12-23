@@ -10955,3 +10955,10 @@ after a same-frame Thing, graphic, rectangle and RGBA hash check. Its doubled
 8,056-pixel silhouette matches exactly, and all 26,532 source floor pixels
 receive floor material. CPU/GPU owner masks and the original Arrow impact
 remain verified.
+## PC34 frame-local creature draw list (2026-12-23)
+
+F0115 now records each source-anchored creature blit in draw order with its
+group Thing, creature ordinal, source cell, projected rectangle and indexed
+cutout. A bounded RGBA copy API rejects overflow and stale party poses. An
+original-media diagnostic view of map 1 `(0,19,E)` verifies five distinct
+draws from two live groups. Modern presenter binding remains separate.
