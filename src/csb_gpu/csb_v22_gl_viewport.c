@@ -16,7 +16,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define CSB_V22_VIEWPORT_CREATURE_ASPECTS 248
+#define CSB_V22_VIEWPORT_CREATURE_ASPECTS 252
 #define CSB_V22_VIEWPORT_MATERIAL_CACHE_SLOTS 4
 
 typedef struct CSB_V22_ViewportCreatureAspect {
@@ -369,12 +369,19 @@ static int prepare_scene_actors(
             CSB_V22_ViewportCreatureAspect *cached;
             float actor_x, actor_z;
             int visible, width, height, quad, vertex, aspect_slot;
+            int image_delta = 0, flip_horizontal = 0;
             aspect_slot = group->projectile_slot == 0xff80u ? 244 :
                 group->projectile_slot == 0xff83u ||
                 group->projectile_slot == 0xff84u ? 245 :
                 group->projectile_slot == 0xff81u ? 246 :
                 group->projectile_slot == 0xff86u ||
                 group->projectile_slot == 0xff87u ? 247 : -1;
+            if (group->projectile_slot == 0xff82u) {
+                if (!csb_v22_scene_lightning_image_pc34(
+                        group, runtime, runtime->party_dir,
+                        &image_delta, &flip_horizontal)) return -1;
+                aspect_slot = 248 + image_delta * 2 + flip_horizontal;
+            }
             if (aspect_slot < 0 ||
                 !csb_v22_scene_projectile_position_pc34(
                     group, runtime->party_dir, &visible,
@@ -383,16 +390,35 @@ static int prepare_scene_actors(
             if (count >= CSB_V22_GL_MAX_ACTORS ||
                 !(cached = aspect_for_slot(state, aspect_slot))) return -1;
             if (!cached->valid) {
-                if (!csb_v22_fmtowns_pseudo_projectile_build(
-                        graphics, graphics_size, palette,
-                        group->projectile_slot,
-                        cached->rgba, sizeof(cached->rgba),
-                        &width, &height) ||
-                    !csb_v22_mummy_mesh_build(
+                if (!(group->projectile_slot == 0xff82u ?
+                      csb_v22_fmtowns_lightning_projectile_build(
+                          graphics, graphics_size, palette, image_delta,
+                          cached->rgba, sizeof(cached->rgba),
+                          &width, &height) :
+                      csb_v22_fmtowns_pseudo_projectile_build(
+                          graphics, graphics_size, palette,
+                          group->projectile_slot,
+                          cached->rgba, sizeof(cached->rgba),
+                          &width, &height))) return -1;
+                if (flip_horizontal)
+                    for (int y = 0; y < height; ++y)
+                        for (int x = 0; x < width / 2; ++x)
+                            for (int component = 0; component < 4;
+                                 ++component) {
+                                size_t left = ((size_t)y * width + x) * 4u +
+                                              component;
+                                size_t right = ((size_t)y * width +
+                                                width - 1 - x) * 4u +
+                                               component;
+                                uint8_t hold = cached->rgba[left];
+                                cached->rgba[left] = cached->rgba[right];
+                                cached->rgba[right] = hold;
+                            }
+                if (!csb_v22_mummy_mesh_build(
                         cached->rgba, (size_t)width * height * 4u,
                         width, height, &cached->mesh)) return -1;
                 /* ReDMCSB DUNGEON.C F0142:1165-1218 and DUNVIEW.C
-                 * G0210:1511-1527 select nonrotating images.
+                 * G0210:1511-1527 select source pseudo-Thing images.
                  * V2.2 positions its shallow mesh around eye height. */
                 for (quad = 0; quad < cached->mesh.quad_count; ++quad)
                     for (vertex = 0; vertex < 4; ++vertex) {
@@ -412,8 +438,9 @@ static int prepare_scene_actors(
                     &cached->mesh, actor_x, actor_z,
                     &state->actor_packets[count])) return -1;
             {
-                /* ReDMCSB DUNVIEW.C F0115:5691-5719 scales aspect 10
-                 * with max(96, KineticEnergy+1)/256. The 3D projection
+                /* ReDMCSB DUNVIEW.C F0115:5691-5719 scales these
+                 * 0x0100 aspects with max(96, KineticEnergy+1)/256.
+                 * The 3D projection
                  * supplies distance scale, so apply only this factor. */
                 float energy_scale =
                     (float)(group->projectile_kinetic_energy < 95u ?
