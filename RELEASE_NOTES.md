@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Add an opt-in Modern DM1 camera key light that improves Mummy visibility with less static-surface brightening than the party point-light trial. Floor calibration remains open.
+
 - Add an opt-in Modern DM1 T447 party light to improve the source Mummy silhouette lighting. Nearby surfaces brighten, so wider lighting calibration remains open.
 
 - Ignore invalid DM1 V2 viewport light radii and keep large-radius falloff arithmetic in range.

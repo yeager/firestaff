@@ -10928,3 +10928,7 @@ flags cover both authenticated flight frames only.
 ## Opt-in T447 party light (2026-12-23)
 
 The camera-facing Mummy receives no direct light from the default direction. A bounded party-light trial reduces its original-media RGB mean absolute error from 32.299 to 19.697, preserving the 7,520-pixel mask and HUD. Nearby static surfaces brighten and their error rises from 74.038 to 98.118. The trial remains opt-in pending scene-wide lighting calibration.
+
+## Opt-in Modern camera key light (2026-12-23)
+
+The camera-relative directional light reduces authenticated T447 Mummy RGB MAE from 32.299 to 22.646 while static MAE changes from 74.038 to 75.873. Floor error increases, so the trial remains opt-in. CPU and hidden GL object masks match across the tested poses. See `docs/dm1/modern_camera_key_light_trial.md`.
