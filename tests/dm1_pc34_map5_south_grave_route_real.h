@@ -172,8 +172,16 @@ static int dm1_pc34_map5_south_grave_route_real(M11_GameViewState *s,unsigned ch
   int actualCellOwner=0;unsigned short wallThing=F0511_DUNGEON_GetSquareFirstThing_Compat(s->world.dungeon,s->world.things,5,wx,wy);
   for(int guard=0;guard<32&&wallThing!=THING_NONE&&wallThing!=THING_ENDOFLIST;guard++,wallThing=F0512_DUNGEON_GetThingNext_Compat(s->world.things,wallThing))actualCellOwner|=wallThing==(unsigned short)((wallCell<<14)|(THING_TYPE_SENSOR<<10)|b[0]);
   SG_REQUIRE(actualCellOwner&&wallCell==(b[0]==170?1:2)&&dm1g3_sensor(s,b[0],0xfffe,0x0001,0xd0d0,b[0]==170?0xc540:0xc550),"the actual required wall Thing cell faces this precise source stand square; target cell is a separate field");
-  M11_GameView_Draw(s,fb,320,200);int x,y,w,h;uint32_t t=s->world.gameTick;
-  SG_REQUIRE(M11_GameView_GetD1CWallOrnamentZone(s,&x,&y,&w,&h)&&dm1heal_click(s,fb,x+w/2,33+y+h/2)&&s->world.gameTick==t+1,"actual wall GUI queues the real switch action");
+  M11_GameView_Draw(s,fb,320,200);uint32_t t=s->world.gameTick;
+  int mx=0,my=0,elem=0,ord=0,global=-1,set=-1;
+  DM1_WallOrnamentHostMaterialReceiptPc34 material;DM1_WallOrnamentZoneBlitPc34 zone;
+  SG_REQUIRE(M11_GameView_ProbeViewportRenderMetadata(s,1,0,&mx,&my,&elem,&ord,NULL,NULL,NULL)&&mx==wx&&my==wy&&elem==DUNGEON_ELEMENT_WALL&&ord>0&&ord<=16&&s->ornamentCacheLoaded[5]&&s->dm1PcWallOrnamentLayoutStatus>0,"button wall has its actual rendered front ornament");
+  global=s->wallOrnamentIndices[5][ord-1];set=dm1_v1_wall_ornament_coord_set_index_pc34(global);
+  SG_REQUIRE(set>=0&&set<=8&&dm1_v1_wall_ornament_native_material_pc34(global,12,&material),"original button ornament resolves to its source material");
+  const M11_AssetSlot *slot=M11_AssetLoader_Load(&s->assetLoader,(unsigned)material.plan.graphicIndex);
+  SG_REQUIRE(slot&&slot->loaded&&dm1_v1_wall_ornament_layout_zone_pc34(s->dm1PcWallOrnamentLayout[set*15+14],slot->width,slot->height,&zone),"button material resolves to its actual F0791 click rectangle");
+  fprintf(stderr,"South button%d native front%d,%d ord%d global%d set%d zone%d,%d,%d,%d T%u\n",b[0],mx,my,ord,global,set,zone.dstX,zone.dstY,zone.width,zone.height,t);
+  SG_REQUIRE(dm1heal_click(s,fb,zone.dstX+zone.width/2,33+zone.dstY+zone.height/2)&&s->world.gameTick==t+1,"actual rendered F0791 button click queues the source switch action");
   int queued=0;for(int q=0;q<dm1wt_event_rows(s);q++){struct TimelineEvent_Compat e;if(dm1wt_event_at(s,q,&e))queued+=e.kind==TIMELINE_EVENT_SQUARE_STATE&&e.mapIndex==5&&e.mapX==21&&e.mapY==24&&e.aux0==6&&e.aux1==2&&e.cell==bit&&e.fireAtTick==t+1;}
   mask^=1<<bit;
   SG_REQUIRE(queued==1&&M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED&&dm1wt_poison(s)&&s->world.things->sensors[166].sensorData==mask&&dm1topaz_word(s->world.things->rawThingData[3]+166*8+2)==((mask<<7)|5),"actual required C06TOGGLE changes precisely its own AND166 bit in both raw and typed state");

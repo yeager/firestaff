@@ -989,3 +989,18 @@ unmeasured. As before, only this diagnostic skipped the normal REST
 prerequisite. Trial code was reverted, and the original archive remained
 unchanged. Receipt `.codex-scratch/eye-shield/run-dbmrtxn2`, log SHA-256
 `a495ff79824fab4f20c49fa9dc1ca724040cbd7d611cfdd30f490c636dd25d4d`.
+
+The first-button failure was a route-controller click-box error. Its
+generic D1C mirror-ornament rectangle accepted input but queued no C06
+event: at T31709 sensor166 stayed 3, raw `0x0185`, with expected mask 2.
+Using the rendered original F0791 layout for wall170 selected viewport
+`(105,63)` size `12x28`, ordinal 13, global ornament 7. The public click
+then queued exactly one source C06 event, and the next native phase changed
+sensor166 from 3 to 2 with raw `0x0105`. This source-zone correction is
+retained in the test controller. In the paid SPELLSHIELD diagnostic, the
+party then continued toward button169 but stopped at T31809 with HP
+`21/0/27`; no second button or third Iron key was claimed. Eight shield
+defense points did not make that particular Eye route safe. The shield
+diagnostic and event trace were reverted, and the original archive remained
+unchanged. Receipt `.codex-scratch/eye-shield/run-um_qx5wc`, log SHA-256
+`a2b5020aa96cc20e8a43a73460732d265370ffff6e45498cc84b9b8781cd2f5e`.
