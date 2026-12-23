@@ -15,10 +15,11 @@
 - Modern DM1 CPU and GPU sprite rendering now feeds source RGB into PBR
   lighting, preserving dielectric environment reflections on dark objects.
   The opt-in 3D view still needs broader source-art and emulator parity work.
-- Add an opt-in same-frame PC34 wall, floor, and ceiling ownership feed for
-  two Modern DM1 entrance views. Each source mask matches all 30,464 native
-  pixels; CPU and hidden GPU readback consume them without changing geometric
-  depth or object IDs. Broader poses and source-color static art remain open.
+- Add an opt-in same-frame PC34 static and object ownership feed for two
+  Modern DM1 entrance views and the first-Mummy pose. Each source mask
+  matches all 30,464 native pixels; CPU and hidden GPU readback consume them
+  without changing geometric depth or object IDs. Broader poses and
+  source-color static art remain open.
 
 - Reuse authenticated DM2 V2 preview wall snapshots across unchanged frames;
   a DOS New Game regression checks palette and color-key invalidation, and a

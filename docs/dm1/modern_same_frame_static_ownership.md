@@ -1,4 +1,4 @@
-# Same-frame static ownership feed at two PC34 entrance poses
+# Same-frame static ownership feed at three PC34 poses
 
 An opt-in `FIRESTAFF_DM1_MODERN_SOURCE_OWNERSHIP=1` fixture now records the
 Classic PC34 viewport's wall, floor, and ceiling ownership while drawing the
@@ -32,7 +32,34 @@ consumes the corrected normals for either renderer backend.
 The full 640×400 composition check found zero changes outside the Modern
 448×272 viewport, including the source HUD, in both poses. This fixture
 still does not change static RGB: at T447 the measured static error remains
-73.931/255. The feed is restricted to the entrance because
-other poses can have object and ornament overdraw, source pits, stairs, and
-multiple wall zones. Extending it requires tagging every final owner in the
+73.931/255. The feed is restricted to the three authenticated poses because
+other poses can have different object and ornament overdraw, source pits,
+stairs, and multiple wall zones. Extending it requires tagging every final owner in the
 Classic scheduler before exposing it as a general Modern material input.
+
+## Public first-Mummy pose T447
+
+The same opt-in feed now accepts original PC34 map 1 `(6,0,S)` at tick 447.
+F0098 and F0128/F0104 tag the wall, floor, and ceiling during the source
+draw. Door-frame and button zone blits and the F0115 creature draw clear
+their opaque pixels at the draw stage. The F0115 ordinal floor-item receipts
+then supply projected alpha for G500 Scroll and the small G526/G527 items
+from the mounted assets in the same frame. No graphic is mutated and the
+full viewport is not redrawn.
+
+The independent original-media differential has 11,497 wall, 8,257 floor,
+3,843 ceiling, and 6,867 nonstatic native pixels. The latter includes 6,860
+pixels in the isolated door-frame, button, Scroll, and Mummy masks and seven
+exposed G526/G527 pixels. The same-frame feed differs at **zero of 30,464**
+native pixels. Both Modern CPU and hidden GL readback have zero projected
+static-normal mismatches while retaining geometric depth and object IDs.
+The existing exact object masks remain 19,664 door-frame, 240 button, 16
+Scroll, and 7,520 Mummy pixels at 2× scale. A 640×400 composition check
+finds zero changes outside the Modern viewport, including the source HUD.
+
+In separate local 20-frame warm runs, the T447 Classic source draw averaged
+0.334 ms with the feed off and 0.400 ms with it on. The source ownership copy
+also derives three small projected item masks; its warm cost is printed by
+the original-media fixture. These single-run timings are indicative, and
+static RGB error remains 73.931/255. Other poses still need source-owner
+coverage and live presentation captures before default promotion.

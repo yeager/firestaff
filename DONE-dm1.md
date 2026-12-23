@@ -1,7 +1,9 @@
-## Opt-in Modern entrance static ownership (2026-12-23)
+## Opt-in Modern same-frame ownership (2026-12-23)
 
 F0098/F0128 now records wall, floor, and ceiling owners during the same
-original-PC34 bootstrap and first-turn draws. The live opt-in Modern view consumes that page
+original-PC34 bootstrap, first-turn, and public T447 first-Mummy draws. The
+T447 page also excludes opaque door-frame, button, creature, Scroll, and
+G526/G527 floor-item pixels. The live opt-in Modern view consumes that page
 after CPU or GPU rendering while retaining geometric depth and object IDs.
 The focused original-media probes match independent final graphic
 differentials at all 30,464 native pixels in each pose, and CPU/GPU projected

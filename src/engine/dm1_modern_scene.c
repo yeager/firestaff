@@ -709,13 +709,13 @@ int dm1_modern_scene_apply_source_static_ownership(Dm1ModernFrame *frame,
     frame->width!=448||frame->height!=272||ownershipStride<224u)return 0;
  for(int y=0;y<136;y++)for(int x=0;x<224;x++){
   uint8_t owner=ownership[(size_t)y*ownershipStride+(size_t)x];
-  if(owner<1u||owner>3u)return 0;
+  if(owner>3u)return 0;
  }
  for(int y=0;y<272;y++)for(int x=0;x<448;x++){
   size_t at=(size_t)y*448u+(size_t)x;
   uint16_t material=frame->materialId[at];
   uint8_t owner=ownership[(size_t)(y/2)*ownershipStride+(size_t)(x/2)];
-  if(material==6u||material==13u||material==14u||material==15u)continue;
+  if(owner==0u||material==6u||material==13u||material==14u||material==15u)continue;
   if(owner!=1u){
    frame->normalXyz[at*3u]=0.0f;
    frame->normalXyz[at*3u+2u]=0.0f;

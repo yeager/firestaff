@@ -2320,6 +2320,16 @@ static void m11_dm1_modern_static_wall_pixel(const M11_GameViewState *state,
         s_m11_dm1_modern_static_ownership.pixels[
             (size_t)viewportY * 224u + (size_t)x] = 1u;
 }
+
+static void m11_dm1_modern_static_object_pixel(const M11_GameViewState *state,
+    int x, int viewportY)
+{
+    if (s_m11_dm1_modern_static_ownership.owner == state &&
+        state->world.party.mapIndex == 1 && x >= 0 && x < 224 &&
+        viewportY >= 0 && viewportY < 136)
+        s_m11_dm1_modern_static_ownership.pixels[
+            (size_t)viewportY * 224u + (size_t)x] = 0u;
+}
 static DM1_V1_HocPresentedFrameConsumerReceiptPc34
     s_m11_dm1_hoc_presented_frame_consumer_receipt;
 
@@ -67759,10 +67769,14 @@ static void m11_draw_viewport_background(const M11_GameViewState* state,
         strcmp(state->sourceId, "dm1") == 0 &&
         !state->assetLoader.legacyDm1 && !state->assetLoader.atariStDm1 &&
         !state->assetLoader.dm1Amiga36 && !state->assetLoader.dm1Fmtowns &&
-        state->world.party.mapIndex == 0 && state->world.party.mapX == 1 &&
-        state->world.party.mapY == 3 &&
-        (state->world.party.direction == 2 ||
-         state->world.party.direction == 3)) {
+        ((state->world.party.mapIndex == 0 &&
+          state->world.party.mapX == 1 && state->world.party.mapY == 3 &&
+          (state->world.party.direction == 2 ||
+           state->world.party.direction == 3)) ||
+         (state->world.party.mapIndex == 1 &&
+          state->world.party.mapX == 6 && state->world.party.mapY == 0 &&
+          state->world.party.direction == 2 &&
+          state->world.gameTick == 447u))) {
         for (int y = 0; y < DM1_VIEWPORT_HEIGHT; ++y)
             memset(s_m11_dm1_modern_static_ownership.pixels +
                        (size_t)y * DM1_VIEWPORT_WIDTH,
@@ -68753,6 +68767,17 @@ static int m11_draw_dm1_zone_blit(const M11_GameViewState* state,
                                M11_VIEWPORT_X + blit->dstX,
                                M11_VIEWPORT_Y + blit->dstY,
                                transparentColor);
+    if (s_m11_dm1_modern_static_ownership.owner == state)
+        for (int y = 0; y < blit->height; ++y)
+            for (int x = 0; x < blit->width; ++x) {
+                unsigned char pixel = slot->pixels[
+                    (size_t)(blit->srcY + y) * slot->width +
+                    (size_t)(blit->srcX + x)];
+                if (transparentColor < 0 ||
+                    pixel != (unsigned char)transparentColor)
+                    m11_dm1_modern_static_object_pixel(
+                        state, blit->dstX + x, blit->dstY + y);
+            }
     return 1;
 }
 
@@ -68815,6 +68840,8 @@ static int m11_draw_dm1_zone_blit_maybe_flip(const M11_GameViewState* state,
                 continue;
             }
             framebuffer[fbY * fbW + fbX] = pixel;
+            m11_dm1_modern_static_object_pixel(state, blit->dstX + x,
+                                                blit->dstY + y);
         }
     }
     return 1;
@@ -75729,6 +75756,17 @@ static int m11_draw_creature_sprite_source_anchored(
                                    drawX, drawY, (int)slot->width,
                                    (int)slot->height, transparentColor,
                                    useMirror, palette);
+    if (s_m11_dm1_modern_static_ownership.owner == state)
+        for (int sy = 0; sy < (int)slot->height; ++sy)
+            for (int sx = 0; sx < (int)slot->width; ++sx) {
+                int sourceX = useMirror ? (int)slot->width - 1 - sx : sx;
+                unsigned char pixel = slot->pixels[
+                    (size_t)sy * slot->width + (size_t)sourceX];
+                if (pixel != (unsigned char)transparentColor)
+                    m11_dm1_modern_static_object_pixel(state,
+                        drawX - M11_VIEWPORT_X + sx,
+                        drawY - M11_VIEWPORT_Y + sy);
+            }
     m11_capture_creature_projected_pc34(state, slot, (int)slot->width,
         (int)slot->height, useMirror, transparentColor, palette);
     if (m11_is_dm1_source_kind(state->sourceKind)) {
@@ -106904,6 +106942,30 @@ int M11_GameView_CopyDm1ModernStaticOwnership(
     if (!state || !pixels || capacity < 224u * 136u ||
         s_m11_dm1_modern_static_ownership.owner != state) return 0;
     memcpy(pixels, s_m11_dm1_modern_static_ownership.pixels, 224u * 136u);
+    if (state->world.party.mapIndex == 1) {
+        uint8_t rgba[64u * 64u * 4u];
+        unsigned int count = M11_GameView_GetDm1FloorItemDrawCount();
+        if (count > M11_DM1_FLOOR_ITEM_DRAW_MAX) return 0;
+        for (unsigned int ordinal = 0; ordinal < count; ++ordinal) {
+            M11_Dm1FloorItemHostPresentationReceipt receipt = {0};
+            unsigned int width = 0, height = 0;
+            if (!M11_GameView_CopyDm1FloorItemDrawProjectedRgba(
+                    (M11_GameViewState *)state, ordinal, &receipt,
+                    rgba, sizeof(rgba), &width, &height) ||
+                receipt.sourceMapIndex != 1 ||
+                receipt.destinationW != (int)width ||
+                receipt.destinationH != (int)height ||
+                width > 64u || height > 64u) return 0;
+            for (unsigned int y = 0; y < height; ++y)
+                for (unsigned int x = 0; x < width; ++x) {
+                    int dx = receipt.destinationX - M11_VIEWPORT_X + (int)x;
+                    int dy = receipt.destinationY - M11_VIEWPORT_Y + (int)y;
+                    if (rgba[((size_t)y * width + x) * 4u + 3u] &&
+                        dx >= 0 && dx < 224 && dy >= 0 && dy < 136)
+                        pixels[(size_t)dy * 224u + (size_t)dx] = 0u;
+                }
+        }
+    }
     return 1;
 }
 
