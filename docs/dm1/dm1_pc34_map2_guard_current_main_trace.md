@@ -521,3 +521,19 @@ The [Greatstone PC 3.4 map3 page](http://greatstone.free.fr/dm/db_data/dm_pc_34/
 provides map context, but its displayed coordinate basis has not been
 reconciled with the loaded original runtime. Neither page certifies an
 available rune, projectile hit, or safe retreat in this exact party state.
+
+## Bounded public exit from the adjacent worm square
+
+A second isolated original-media trial repeated the paid Vi and T30371
+`(1,6,N)` contact edge. Both group36 and group37 source reactions were queued
+for T30384. Two public idle ticks through T30373 left HP30/61/48, poison
+counts zero, group37 HP142/143, and the movement gate clear. `F0702`
+projected east `(2,6)` as `MOVE_OK`, unoccupied, and two squares from the
+nearest live group37 at `(1,5)`. One public strafe-right reached `(2,6,N)`
+at T30374 with HP30/61/48 and no poison. The diagnostic stopped there; it
+does not establish survival after the queued reactions or an onward stair
+route. The temporary trial controller was restored. Exact original-media
+result `.codex-scratch/map3-prisoner-contact-exit-replay/run-2xobij3y/result.json`,
+exit 1, exact 20-key original profile plus one diagnostic flag, log SHA-256
+`9bbe537a06e6e939716ac1e655b2dd7de24a11d1e7511c85504726faba8369e3`.
+The original archive checksum was unchanged.
