@@ -103,6 +103,30 @@ static int check_edition(const char *path)
         if (csb_v22_scene_potion_position_pc34(
                 &scroll, 0, &visible_scroll, &scroll_x, &scroll_z))
             goto cleanup;
+        {
+            int mirrored;
+            scroll.type = 9;
+            scroll.object_subtype = 0;
+            scroll.view_square = 3;
+            scroll.cell = 0;
+            if (!csb_v22_scene_chest_position_pc34(
+                    &scroll, 0, &visible_scroll, &mirrored,
+                    &scroll_x, &scroll_z) || !visible_scroll || mirrored)
+                goto cleanup;
+            scroll.cell = 1;
+            if (!csb_v22_scene_chest_position_pc34(
+                    &scroll, 0, &visible_scroll, &mirrored,
+                    &scroll_x, &scroll_z) || !visible_scroll || !mirrored)
+                goto cleanup;
+            scroll.view_square = 4; /* left lane never flips */
+            if (!csb_v22_scene_chest_position_pc34(
+                    &scroll, 0, &visible_scroll, &mirrored,
+                    &scroll_x, &scroll_z) || mirrored) goto cleanup;
+            scroll.object_subtype = 1;
+            if (csb_v22_scene_chest_position_pc34(
+                    &scroll, 0, &visible_scroll, &mirrored,
+                    &scroll_x, &scroll_z)) goto cleanup;
+        }
     }
     {
         int view_square = things.items[0].view_square;

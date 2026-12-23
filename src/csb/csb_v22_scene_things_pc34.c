@@ -117,6 +117,15 @@ int csb_v22_scene_things_collect_pc34(
                 if (subtype > 20u) return 0;
                 item->object_subtype = (uint8_t)subtype;
             }
+            if (type == 9) {
+                unsigned subtype;
+                /* ReDMCSB DEFS.H CONTAINER:1482-1497 stores Type
+                 * in bits 1..2 of word +4 for F31E/F31J. */
+                if (record_size < 8) return 0;
+                subtype = ((unsigned)record[4] >> 1) & 3u;
+                if (subtype != 0u) return 0;
+                item->object_subtype = 0;
+            }
             item->creature_type =
                 (uint8_t)(type == 4 && record_size >= 5 ? record[4] : 0xffu);
             if (type == 4) {
@@ -277,8 +286,8 @@ int csb_v22_scene_scroll_position_pc34(
                               out_x, out_z);
 }
 
-int csb_v22_scene_potion_position_pc34(
-    const CSB_V22_SceneThing *potion, int party_direction,
+static int f31_floor_object_position(
+    const CSB_V22_SceneThing *object, int party_direction,
     int *out_visible, float *out_x, float *out_z)
 {
     static const int8_t object_zone_row[19] = {
@@ -286,22 +295,52 @@ int csb_v22_scene_potion_position_pc34(
         0, 1, 2, 3, 4, -1, -1, -1
     };
     int view_cell, depth;
-    if (!potion || potion->type != 8 || potion->object_subtype > 20 ||
-        potion->view_square >= CSB_V22_SCENE_SNAPSHOT_CELLS ||
-        potion->cell > 3 || party_direction < 0 || party_direction > 3 ||
+    if (!object || object->view_square >= CSB_V22_SCENE_SNAPSHOT_CELLS ||
+        object->cell > 3 || party_direction < 0 || party_direction > 3 ||
         !out_visible || !out_x || !out_z) return 0;
     /* ReDMCSB DUNVIEW.C G2027/G2028:372-373, F0115:4806-4812 and
      * 4923: F31 floor objects need a source zone row, rear cells only
      * at D3, and front cells only at D0. */
-    view_cell = ((int)potion->cell - party_direction + 4) & 3;
-    depth = potion->view_square <= 2 ? 0 :
-        potion->view_square <= 5 ? 1 :
-        potion->view_square <= 10 ? 2 : 3;
-    *out_visible = object_zone_row[potion->view_square] >= 0 &&
+    view_cell = ((int)object->cell - party_direction + 4) & 3;
+    depth = object->view_square <= 2 ? 0 :
+        object->view_square <= 5 ? 1 :
+        object->view_square <= 10 ? 2 : 3;
+    *out_visible = object_zone_row[object->view_square] >= 0 &&
         (depth != 3 || view_cell > 1) &&
         (depth != 0 || view_cell < 2);
-    return position_for_cell(potion, party_direction, potion->cell,
+    return position_for_cell(object, party_direction, object->cell,
                              out_x, out_z);
+}
+
+int csb_v22_scene_potion_position_pc34(
+    const CSB_V22_SceneThing *potion, int party_direction,
+    int *out_visible, float *out_x, float *out_z)
+{
+    return potion && potion->type == 8 && potion->object_subtype <= 20 &&
+        f31_floor_object_position(potion, party_direction, out_visible,
+                                  out_x, out_z);
+}
+
+int csb_v22_scene_chest_position_pc34(
+    const CSB_V22_SceneThing *chest, int party_direction,
+    int *out_visible, int *out_mirror, float *out_x, float *out_z)
+{
+    static const int8_t lane[19] = {
+        0, -1, 1, 0, -1, 1, 0, -1, 1, -2, 2,
+        0, -1, 1, -2, 2, 0, -1, 1
+    };
+    int view_cell;
+    if (!chest || chest->type != 9 || chest->object_subtype != 0 ||
+        !out_mirror || !f31_floor_object_position(
+            chest, party_direction, out_visible, out_x, out_z)) return 0;
+    /* ReDMCSB DUNVIEW.C G0209:1424 marks the chest FLIP_ON_RIGHT;
+     * G2026:371 and F0115:4995-4998 flip the F31 native bitmap on
+     * the right lane or the center lane's right cells. */
+    view_cell = ((int)chest->cell - party_direction + 4) & 3;
+    *out_mirror = lane[chest->view_square] >= 1 ||
+        (lane[chest->view_square] == 0 &&
+         (view_cell == 1 || view_cell == 2));
+    return 1;
 }
 
 int csb_v22_scene_creature_in_f0115_order_pc34(

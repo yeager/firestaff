@@ -14,7 +14,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define CSB_V22_VIEWPORT_CREATURE_ASPECTS 15
+#define CSB_V22_VIEWPORT_CREATURE_ASPECTS 17
 
 typedef struct CSB_V22_ViewportCreatureAspect {
     uint8_t rgba[CSB_V22_F31_MUMMY_MAX_RGBA_BYTES];
@@ -177,12 +177,12 @@ static int prepare_scene_actors(
     for (item = 0; item < resolved.count; ++item) {
         const CSB_V22_SceneThing *group = &resolved.items[item];
         int member;
-        if (group->type == 7 || group->type == 8) {
+        if (group->type == 7 || group->type == 8 || group->type == 9) {
             int slot = 10;
             CSB_V22_ViewportCreatureAspect *cached =
                 &state->creature_aspects[slot];
             float actor_x, actor_z;
-            int visible, width, height;
+            int visible, mirror = 0, width, height;
             if (group->type == 8) {
                 /* ReDMCSB DUNGEON.C G0237 rows 2..22 share four
                  * F31 native potion bitmaps by source subtype. */
@@ -195,6 +195,12 @@ static int prepare_scene_actors(
                 if (!csb_v22_scene_potion_position_pc34(
                         group, runtime->party_dir, &visible,
                         &actor_x, &actor_z)) return -1;
+            } else if (group->type == 9) {
+                if (!csb_v22_scene_chest_position_pc34(
+                        group, runtime->party_dir, &visible, &mirror,
+                        &actor_x, &actor_z)) return -1;
+                slot = 15 + mirror;
+                cached = &state->creature_aspects[slot];
             } else if (!csb_v22_scene_scroll_position_pc34(
                            group, runtime->party_dir, &visible,
                            &actor_x, &actor_z)) return -1;
@@ -202,16 +208,34 @@ static int prepare_scene_actors(
             if (count >= CSB_V22_GL_MAX_ACTORS) return -1;
             if (!cached->valid) {
                 int quad, vertex;
-                if (!(group->type == 7
-                          ? csb_v22_fmtowns_scroll_build(
-                                graphics, graphics_size, palette,
-                                cached->rgba, sizeof(cached->rgba),
-                                &width, &height)
-                          : csb_v22_fmtowns_potion_build(
-                                graphics, graphics_size, palette,
-                                group->object_subtype, cached->rgba,
-                                sizeof(cached->rgba), &width, &height)) ||
-                    !csb_v22_mummy_mesh_build(
+                int built = group->type == 7
+                    ? csb_v22_fmtowns_scroll_build(
+                          graphics, graphics_size, palette, cached->rgba,
+                          sizeof(cached->rgba), &width, &height)
+                    : group->type == 8
+                    ? csb_v22_fmtowns_potion_build(
+                          graphics, graphics_size, palette,
+                          group->object_subtype, cached->rgba,
+                          sizeof(cached->rgba), &width, &height)
+                    : csb_v22_fmtowns_chest_build(
+                          graphics, graphics_size, palette, cached->rgba,
+                          sizeof(cached->rgba), &width, &height);
+                if (!built) return -1;
+                if (mirror)
+                    for (int y = 0; y < height; ++y)
+                        for (int x = 0; x < width / 2; ++x)
+                            for (int component = 0; component < 4;
+                                 ++component) {
+                                size_t left = ((size_t)y * width + x) * 4u +
+                                              component;
+                                size_t right = ((size_t)y * width +
+                                                width - 1 - x) * 4u +
+                                               component;
+                                uint8_t hold = cached->rgba[left];
+                                cached->rgba[left] = cached->rgba[right];
+                                cached->rgba[right] = hold;
+                            }
+                if (!csb_v22_mummy_mesh_build(
                         cached->rgba, (size_t)width * height * 4u,
                         width, height, &cached->mesh)) return -1;
                 /* ReDMCSB DUNVIEW.C F0115:4872-4890 uses the source

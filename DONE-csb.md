@@ -8400,3 +8400,17 @@ covers a missing zone, D3 near/far cells and D0 near/far cells in both F31
 editions. English and Japanese offscreen GL probes still pass the visible
 potion and exact removal/restore comparison. This verifies visibility
 selection, not the remaining per-pile shift or emulator image parity.
+
+## V2.2 original F31 floor chest in the isolated 3D viewport
+
+ReDMCSB `DUNGEON.C` F0141 selects the C09 container's subtype;
+`DUNVIEW.C` G0209/F0115 selects native floor bitmap 498 and mirrors it
+on the right lane or the center lane's right cells. The V2.2 viewport
+now decodes that F31 bitmap (47 by 27 pixels, 1,142 opaque and 127
+transparent in both editions), places subtype-0 floor chests, and applies
+the source F31 mirror predicate. The English and Japanese original-media
+scene Things and GL probes pass. A synthetic chest linked into an original
+Thing chain changes 2,336 RGB pixels; removing it restores the prior
+frame byte for byte. The English capture was visually inspected. Wall
+alcove chests still reject the complete 3D frame, and this result does
+not establish live gameplay or same-state emulator parity.

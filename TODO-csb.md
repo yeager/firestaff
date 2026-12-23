@@ -3727,3 +3727,9 @@ Verify an original save or live dungeon containing
 a potion against a same-state emulator capture, including item pickup and
 multiple objects in one source cell. Other floor object families and wall
 alcove objects remain unsupported.
+
+The F31 floor chest now draws in the isolated 3D viewport with its source
+right-side flip. Add the separate native alcove bitmap and source wall
+ornament admission before displaying chests embedded in walls. Verify
+pickup, container contents, pile shifts and source frame placement against
+an emulator capture once the V2.2 path is connected to live M11 gameplay.

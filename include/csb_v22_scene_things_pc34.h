@@ -13,7 +13,7 @@ typedef struct CSB_V22_SceneThing {
     uint16_t handle;
     uint8_t type;
     uint8_t cell;
-    uint8_t object_subtype; /* F0141 subtype for C07/C08; 0xff otherwise */
+    uint8_t object_subtype; /* F0141 subtype for C07/C08/C09; 0xff otherwise */
     uint8_t creature_type; /* GROUP.Type for type 4; 0xff otherwise */
     uint8_t creature_count; /* GROUP.Count + 1 for inactive groups */
     uint8_t group_cells; /* four packed two-bit source cells */
@@ -74,6 +74,11 @@ int csb_v22_scene_scroll_position_pc34(
 int csb_v22_scene_potion_position_pc34(
     const CSB_V22_SceneThing *potion, int party_direction,
     int *out_visible, float *out_x, float *out_z);
+
+/* F0115 source cell admission and right-side image mirror for a floor chest. */
+int csb_v22_scene_chest_position_pc34(
+    const CSB_V22_SceneThing *chest, int party_direction,
+    int *out_visible, int *out_mirror, float *out_x, float *out_z);
 
 /* Apply the source F0115 cell orders for D0, D1 sides and D4. Other view
  * squares currently retain their candidates for separate occlusion review. */

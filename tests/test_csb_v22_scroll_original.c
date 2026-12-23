@@ -74,6 +74,19 @@ static int check_edition(const char *graphics_path, const char *executable_path)
             graphics, graphics_size, palette, 21, rgba,
             sizeof(rgba), &width, &height)) goto cleanup;
     puts("original F31 potion aspects: all 21 source subtypes decoded");
+    if (!csb_v22_fmtowns_chest_build(
+            graphics, graphics_size, palette, rgba, sizeof(rgba),
+            &width, &height)) goto cleanup;
+    transparent = opaque = 0;
+    for (i = 0; i < (size_t)width * height; ++i) {
+        if (rgba[i * 4u + 3u] == 0u) ++transparent;
+        else if (rgba[i * 4u + 3u] == 255u) ++opaque;
+        else goto cleanup;
+    }
+    if (!transparent || !opaque ||
+        transparent + opaque != (size_t)width * height) goto cleanup;
+    printf("original F31 chest: %dx%d opaque=%zu transparent=%zu\n",
+           width, height, opaque, transparent);
     ok = 1;
 cleanup:
     free(graphics);
