@@ -3844,8 +3844,8 @@ int M11_GameView_CopyDm1FloorItemProjectedRgba(
  * projected RGBA before later compositor passes; the caller owns it. */
 unsigned int M11_GameView_GetDm1FloorItemDrawCount(void);
 
-/* Test-gated same-frame PC34 F0098/F0128 ownership at the authenticated
- * entrance pose. Values are 1 wall, 2 floor, 3 ceiling. */
+/* Test-gated same-frame PC34 F0098/F0128 ownership at authenticated poses.
+ * Values are 0 source object, 1 wall, 2 floor, 3 ceiling. */
 int M11_GameView_CopyDm1ModernStaticOwnership(
     const M11_GameViewState *state, uint8_t *pixels, size_t capacity);
 int M11_GameView_CopyDm1FloorItemDrawProjectedRgba(

@@ -463,6 +463,47 @@ int main(void){
            (double)(clock()-start)*1000.0/(CLOCKS_PER_SEC*30.0));
    }
   }
+  {
+   int matched=0;
+   double error=0.0,minimum=1e9,maximum=-1e9;
+   uint64_t start;
+   camera.previousYawRadians=0.12f;
+   scene.primitives[0].previousX=6.4f;
+   scene.primitives[0].previousZ=5.6f;
+   scene.primitives[0].sprite=(Dm1ModernTexture){sprite,1,1,4};
+   for(i=DM1_MODERN_CREATURE;i<=DM1_MODERN_PROJECTILE+1;i++){
+    int classMatched=0;
+    double classError=0.0;
+    int material=i+2;
+    scene.primitives[0].kind=i<=DM1_MODERN_PROJECTILE?
+        (Dm1ModernPrimitiveKind)i:DM1_MODERN_ITEM;
+    scene.primitives[0].materialId=(uint8_t)material;
+    assert(dm1_modern_scene_render(&scene,&camera,&reference));
+    assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
+    for(size_t pixel=0;pixel<N;pixel++)
+     if(frame.materialId[pixel]==material&&reference.materialId[pixel]==material){
+      float vx=reference.velocityXy[pixel*2];
+      double delta=fabsf(vx-frame.velocityXy[pixel*2])+
+          fabsf(reference.velocityXy[pixel*2+1]-frame.velocityXy[pixel*2+1]);
+      error+=delta;classError+=delta;
+      if(vx<minimum)minimum=vx;
+      if(vx>maximum)maximum=vx;
+      matched++;classMatched++;
+     }
+    assert(classMatched>20&&classError/(classMatched*2)<0.15);
+   }
+   assert(matched>60&&maximum-minimum>0.5&&error/(matched*2)<0.15);
+   printf("Modern turning sprite velocity CPU/GPU MAE %.4f px, span %.2f px over %d samples\n",
+          error/(matched*2),maximum-minimum,matched);
+   start=SDL_GetTicksNS();
+   for(i=0;i<30;i++)assert(dm1_modern_scene_render(&scene,&camera,&reference));
+   printf("Modern moving sprite CPU warm render %.3f ms/frame\n",
+          (SDL_GetTicksNS()-start)/30e6);
+   start=SDL_GetTicksNS();
+   for(i=0;i<30;i++)assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
+   printf("Modern moving sprite GPU warm render/readback %.3f ms/frame\n",
+          (SDL_GetTicksNS()-start)/30e6);
+  }
   free(reference.hdrRgb);free(reference.depth);free(reference.normalXyz);
   free(reference.velocityXy);free(reference.materialId);
  }

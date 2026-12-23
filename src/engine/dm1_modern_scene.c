@@ -659,7 +659,10 @@ static void draw_primitives(const Dm1ModernScene *scene,const Dm1ModernCamera *c
   float deltaX=p->x-camera->x,deltaZ=p->z-camera->z;
   float distance=deltaX*forwardX+deltaZ*forwardZ;
   float side=-deltaX*forwardZ+deltaZ*forwardX;
-  float centerX,centerY,previousX,previousY,halfWidth,halfHeight;
+  float centerX,centerY,halfWidth,halfHeight;
+  float previousForwardX=cosf(camera->previousYawRadians);
+  float previousForwardZ=sinf(camera->previousYawRadians);
+  float previousRightX=-previousForwardZ,previousRightZ=previousForwardX;
   int left,right,top,bottom,x,y;
   if(distance<=0.05f)continue;
   centerX=frame->width*0.5f+side*focal/distance+camera->jitterX;
@@ -667,8 +670,6 @@ static void draw_primitives(const Dm1ModernScene *scene,const Dm1ModernCamera *c
   halfWidth=p->width*focal/(2.0f*distance);
   halfHeight=p->height*focal/(2.0f*distance);
   if(halfWidth<0.5f||halfHeight<0.5f)continue;
-  previous_pixel(camera,p->previousX,p->previousY,p->previousZ,
-                 frame->width,frame->height,&previousX,&previousY);
   left=(int)floorf(centerX-halfWidth);right=(int)ceilf(centerX+halfWidth);
   top=(int)floorf(centerY-halfHeight);bottom=(int)ceilf(centerY+halfHeight);
   if(left<0)left=0;
@@ -682,6 +683,17 @@ static void draw_primitives(const Dm1ModernScene *scene,const Dm1ModernCamera *c
    float facing[3]={-forwardX,0.0f,-forwardZ};
    float color[3],normal[3],view[3]={-forwardX,0.0f,-forwardZ};
    const uint8_t *sprite=texel(&p->sprite,u,v);
+   float localX=(u-0.5f)*p->width;
+   float previousWorldX=p->previousX+previousRightX*localX;
+   float previousWorldY=p->previousY+(0.5f-v)*p->height;
+   float previousWorldZ=p->previousZ+previousRightZ*localX;
+   float previousDeltaX=previousWorldX-camera->previousX;
+   float previousDeltaZ=previousWorldZ-camera->previousZ;
+   float previousDistance=previousDeltaX*previousForwardX+
+                          previousDeltaZ*previousForwardZ;
+   float previousSide=-previousDeltaX*previousForwardZ+
+                       previousDeltaZ*previousForwardX;
+   float previousX,previousY;
    int c;
    if(distance>=frame->depth[index]||u<0.0f||u>=1.0f||v<0.0f||v>=1.0f||
       (sprite&&sprite[3]<128))continue;
@@ -695,8 +707,15 @@ static void draw_primitives(const Dm1ModernScene *scene,const Dm1ModernCamera *c
     frame->normalXyz[index*3+c]=normal[c];
    }
    frame->depth[index]=distance;
-   frame->velocityXy[index*2]=centerX-previousX;
-   frame->velocityXy[index*2+1]=centerY-previousY;
+   if(previousDistance<=0.01f){previousX=previousY=-100000.0f;}
+   else{
+    previousX=frame->width*0.5f+previousSide*focal/previousDistance+
+              camera->previousJitterX;
+    previousY=frame->height*0.5f-previousWorldY*focal/previousDistance+
+              camera->previousJitterY;
+   }
+   frame->velocityXy[index*2]=x+0.5f-previousX;
+   frame->velocityXy[index*2+1]=y+0.5f-previousY;
    frame->materialId[index]=p->materialId;
   }
  }
@@ -709,13 +728,13 @@ int dm1_modern_scene_apply_source_static_ownership(Dm1ModernFrame *frame,
     frame->width!=448||frame->height!=272||ownershipStride<224u)return 0;
  for(int y=0;y<136;y++)for(int x=0;x<224;x++){
   uint8_t owner=ownership[(size_t)y*ownershipStride+(size_t)x];
-  if(owner<1u||owner>3u)return 0;
+  if(owner>3u)return 0;
  }
  for(int y=0;y<272;y++)for(int x=0;x<448;x++){
   size_t at=(size_t)y*448u+(size_t)x;
   uint16_t material=frame->materialId[at];
   uint8_t owner=ownership[(size_t)(y/2)*ownershipStride+(size_t)(x/2)];
-  if(material==6u||material==13u||material==14u||material==15u)continue;
+  if(owner==0u||material==6u||material==13u||material==14u||material==15u)continue;
   if(owner!=1u){
    frame->normalXyz[at*3u]=0.0f;
    frame->normalXyz[at*3u+2u]=0.0f;

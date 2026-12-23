@@ -513,7 +513,8 @@ static int verify_t447_frame_gpu(const Dm1ModernScene *scene,
             uint8_t owner = sourceOwnership[(size_t)(y / 2) * 224u +
                                             (size_t)x / 2u];
             float expected = owner == 2 ? 1.0f : owner == 3 ? -1.0f : 0.0f;
-            projectedMismatch += frame.normalXyz[at * 3u + 1u] != expected;
+            if (owner)
+                projectedMismatch += frame.normalXyz[at * 3u + 1u] != expected;
         }
         printf("Modern GL same-frame source ownership normal mismatch=%u\n",
                projectedMismatch);
@@ -691,6 +692,8 @@ static int measure_t447_full_grid(M11_GameViewState *state,
     unsigned ownerChannels = 0, staticChannels = 0, ownerMaskChanged = 0;
     Dm1ModernT447WallProbeResult wall = {0};
     uint8_t *wallMask = malloc(320u * 200u * 3u);
+    uint8_t sourceOwner[224u * 136u];
+    int sourceOwnerValid = 0;
     uint8_t *floorMask = wallMask ? wallMask + 320u * 200u : NULL;
     uint8_t *ceilingMask = floorMask ? floorMask + 320u * 200u : NULL;
     unsigned wallTp = 0, wallFp = 0, wallFn = 0;
@@ -703,6 +706,53 @@ static int measure_t447_full_grid(M11_GameViewState *state,
     if (!wallMask || !dm1_modern_t447_wall_probe(state, &wall,
             wallMask, floorMask, ceilingMask, 320u * 200u)) {
         free(wallMask); return 0;
+    }
+    if (getenv("FIRESTAFF_DM1_MODERN_SOURCE_OWNERSHIP") &&
+        strcmp(getenv("FIRESTAFF_DM1_MODERN_SOURCE_OWNERSHIP"), "1") == 0) {
+        unsigned staticMismatch = 0, objectCoverage = 0;
+        if (!M11_GameView_CopyDm1ModernStaticOwnership(
+                state, sourceOwner, sizeof(sourceOwner))) {
+            free(wallMask); return 0;
+        }
+        sourceOwnerValid = 1;
+        for (int sy = 0; sy < 136; ++sy) for (int sx = 0; sx < 224; ++sx) {
+            size_t sourceAt = (size_t)(sy + 33) * 320u + (size_t)sx;
+            uint16_t object = isolatedMask[((size_t)sy * 2u) * W +
+                                           (size_t)sx * 2u];
+            uint8_t expected = wallMask[sourceAt] ? 1u :
+                floorMask[sourceAt] ? 2u :
+                ceilingMask[sourceAt] ? 3u : 0u;
+            staticMismatch += sourceOwner[(size_t)sy * 224u +
+                                           (size_t)sx] != expected;
+            objectCoverage += object == 6 || object == 13 ||
+                object == 14 || object == 15;
+        }
+        printf("T447 same-frame ownership raw_mismatch=%u "
+               "isolated_object_pixels=%u\n",
+               staticMismatch, objectCoverage);
+        if (staticMismatch || objectCoverage != 6860u) {
+            free(wallMask); return 0;
+        }
+        {
+            clock_t start = clock();
+            for (int repeat = 0; repeat < 50; ++repeat)
+                if (!M11_GameView_CopyDm1ModernStaticOwnership(
+                        state, sourceOwner, sizeof(sourceOwner))) {
+                    free(wallMask); return 0;
+                }
+            printf("T447 warm ownership copy ms=%.3f\n",
+                   1000.0 * (double)(clock() - start) /
+                       (CLOCKS_PER_SEC * 50.0));
+        }
+    }
+    {
+        uint8_t page[320u * 200u];
+        clock_t start = clock();
+        for (int repeat = 0; repeat < 20; ++repeat)
+            M11_GameView_Draw(state, page, 320, 200);
+        printf("T447 warm source draw ms=%.3f ownership=%d\n",
+               1000.0 * (double)(clock() - start) /
+                   (CLOCKS_PER_SEC * 20.0), sourceOwnerValid);
     }
     for (int z = 0; z < 32; ++z) for (int x = 0; x < 32; ++x) {
         int solid = 1, sourceClass = 0;
@@ -816,6 +866,28 @@ static int measure_t447_full_grid(M11_GameViewState *state,
     printf("T447 source static+objects uncovered=%u overlap=%u "
            "first_uncovered=(%d,%d)\n", sourceUncovered, sourceOverlap,
            firstUncoveredX, firstUncoveredY);
+    {
+        uint8_t *sourceRgba = malloc(640u * 400u * 4u);
+        uint8_t *composed = malloc(640u * 400u * 4u);
+        unsigned hudChanged = 0;
+        if (!sourceRgba || !composed ||
+            !M11_Render_ExpandEpxIndexedRGBA(sourceFrame, 320, 200,
+                sourceRgba, 640 * 4)) {
+            free(sourceRgba); free(composed); free(wallMask); return 0;
+        }
+        memcpy(composed, sourceRgba, 640u * 400u * 4u);
+        for (int y = 0; y < 272; ++y)
+            memcpy(composed + ((size_t)(66 + y) * 640u) * 4u,
+                   modernRgba + (size_t)y * 448u * 4u, 448u * 4u);
+        for (int y = 0; y < 400; ++y) for (int x = 0; x < 640; ++x) {
+            size_t at = ((size_t)y * 640u + (size_t)x) * 4u;
+            if (x < 448 && y >= 66 && y < 338) continue;
+            hudChanged += memcmp(composed + at, sourceRgba + at, 4u) != 0;
+        }
+        printf("T447 full-frame source HUD changed=%u\n", hudChanged);
+        free(sourceRgba); free(composed);
+        if (hudChanged) { free(wallMask); return 0; }
+    }
     if (wall.wallSet != 0 || wall.floorSet != 0 ||
         wall.finalOwned != 11497u || wall.floorOwned != 8257u ||
         wall.ceilingOwned != 3843u || sourceUncovered != 7u ||
@@ -830,8 +902,29 @@ static int measure_t447_full_grid(M11_GameViewState *state,
         unsigned objectChanged = 0;
         clock_t trialStart;
 #ifdef FIRESTAFF_T447_GL
-        gpuOk = verify_t447_frame_gpu(scene, camera, frame, 0, NULL);
+        gpuOk = verify_t447_frame_gpu(scene, camera, frame, 0,
+                    sourceOwnerValid ? sourceOwner : NULL);
 #endif
+        if (sourceOwnerValid) {
+            unsigned normalMismatch = 0;
+            if (!dm1_modern_scene_apply_source_static_ownership(
+                    frame, sourceOwner, 224u)) {
+                free(wallMask); return 0;
+            }
+            for (int y = 0; y < 272; ++y) for (int x = 0; x < 448; ++x) {
+                size_t at = (size_t)y * 448u + (size_t)x;
+                uint8_t owner = sourceOwner[(size_t)(y / 2) * 224u +
+                                            (size_t)x / 2u];
+                float expected = owner == 2 ? 1.0f :
+                    owner == 3 ? -1.0f : 0.0f;
+                if (owner)
+                    normalMismatch += frame->normalXyz[at * 3u + 1u] !=
+                        expected;
+            }
+            printf("T447 Modern CPU same-frame source ownership "
+                   "normal mismatch=%u\n", normalMismatch);
+            if (normalMismatch) { free(wallMask); return 0; }
+        }
         trialStart = clock();
         if (!trial_source_static_silhouette(frame, wallMask, floorMask,
                 ceilingMask, isolatedMask, &classified, &mismatch,

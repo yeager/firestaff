@@ -810,7 +810,26 @@ The power3 healing hypothesis was disproved. All trial controller edits
 were reverted. The native button hitboxes are proven, but neither a safe
 third-key pickup nor a sustainable Eye bypass has been demonstrated.
 
+## Early paid Des Ven trial
+
+An exact-profile early Des Ven trial withheld IAIDO's four-mana Lo Vi
+recovery, leaving 14 mana before the south door. At T31657 `(16,22,E)`,
+ordinary rune input paid 11 mana (14 to 3) against the aligned live
+Eye43. Source F0412 predicted and observed `Water1 accepted0 failure0`:
+the learned-spell gate rejected the cast, no C14 projectile was created,
+and Eye43 remained at 81 HP. The existing safety gate stopped the route
+at T31663 `(18,22,E)` with HP `24/54/0`. Thus IAIDO's extra mana cannot
+turn this low-skill Des Ven attempt into a safe attack. The exact
+unmodified 20-key profile SHA-256 was
+`96416752be2ec49db607053a763b912f354d174987e9cf28433c7f4b0a041599`;
+original archive SHA-256 remained
+`6d9ce72e827e066d5dd4a9294f0258801bbb32e7cdbe09a20e6b47308fd46a33`.
+The trial exited 1, all trial code was reverted, and the local log
+SHA-256 is
+`88a311b4f8ec6291042f21a179e46a4b7f0848e4cfce270914528728d505d023`.
+
 ## Southern exit topology
+
 
 The original PC34 normal-resource profile's map5 checkpoint at T31603 was
 used for a read-only F0702 projection from the southern button alcove

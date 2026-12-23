@@ -1,7 +1,9 @@
-## Opt-in Modern entrance static ownership (2026-12-23)
+## Opt-in Modern same-frame ownership (2026-12-23)
 
 F0098/F0128 now records wall, floor, and ceiling owners during the same
-original-PC34 bootstrap and first-turn draws. The live opt-in Modern view consumes that page
+original-PC34 bootstrap, first-turn, and public T447 first-Mummy draws. The
+T447 page also excludes opaque door-frame, button, creature, Scroll, and
+G526/G527 floor-item pixels. The live opt-in Modern view consumes that page
 after CPU or GPU rendering while retaining geometric depth and object IDs.
 The focused original-media probes match independent final graphic
 differentials at all 30,464 native pixels in each pose, and CPU/GPU projected
@@ -10751,3 +10753,13 @@ texture across material refreshes reduced focused warm upload median time
 from 18.048 to 10.098 ms over seven runs each. The GPU smoke test verifies
 unchanged HDR and material pixels after repeated uploads. This does not
 resolve source-art or live D1 full-frame HUD parity gaps.
+
+## Modern sprite motion vectors (2026-12-23)
+
+CPU billboards now compute previous-screen position for each rendered pixel, and
+GPU billboard corners use the previous camera-facing axis. In a combined
+camera turn and object move, creature/item/projectile/source-item samples have
+0.0005-pixel CPU/GPU mean absolute velocity error and a 4.07-pixel velocity
+span across the sprite. Warm 96x64 renders measured 0.720 ms CPU and
+0.575 ms GPU including readback. This is a motion-buffer input improvement;
+full live source-art parity remains open.

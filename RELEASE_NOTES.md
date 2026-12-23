@@ -7,6 +7,11 @@
   fire, spell, poison and smoke explosion effects. English/Japanese original-media
   GPU probes pass; live M11 presentation and matched emulator parity remain
   open. D0C patterns and fluxcage remain unimplemented.
+- Modern DM1 creature, item, projectile, and source-item billboards now
+  reproject each visible pixel from its previous camera-facing position.
+  CPU and GPU velocity buffers agree during combined object motion and camera
+  turns, improving the inputs to temporal AA and motion blur.
+
 - Reuse the scene-independent Modern DM1 GPU GGX BRDF lookup table across
   material refreshes in one GL context. Focused warm uploads fell from about
   18.0 to 10.1 ms without changing HDR or material pixels.
@@ -22,10 +27,15 @@
 - Modern DM1 CPU and GPU sprite rendering now feeds source RGB into PBR
   lighting, preserving dielectric environment reflections on dark objects.
   The opt-in 3D view still needs broader source-art and emulator parity work.
-- Add an opt-in same-frame PC34 wall, floor, and ceiling ownership feed for
-  two Modern DM1 entrance views. Each source mask matches all 30,464 native
-  pixels; CPU and hidden GPU readback consume them without changing geometric
-  depth or object IDs. Broader poses and source-color static art remain open.
+- Add an opt-in same-frame PC34 static and object ownership feed for two
+  Modern DM1 entrance views and the first-Mummy pose. Each source mask
+  matches all 30,464 native pixels; CPU and hidden GPU readback consume them
+  without changing geometric depth or object IDs. Broader poses and
+  source-color static art remain open.
+
+- Consume queued DM2 damage for an already defeated hero in the DOS source
+  order, so it cannot carry into a later revival. Full lethal defeat remains
+  open.
 
 - Reuse authenticated DM2 V2 preview wall snapshots across unchanged frames;
   a DOS New Game regression checks palette and color-key invalidation, and a

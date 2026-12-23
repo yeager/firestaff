@@ -1,3 +1,12 @@
+## DM2 DOS already defeated hero wound consumption
+
+The live pending-damage pass now clears a queued wound for a hero whose HP
+is already zero. This follows `SKWINDOS/dm2bya.cpp:3037-3041`, which clears
+`v1e0bb0` before reading the hero HP. The original-media startup damage gate
+passes after the change; it exercises surviving heroes, so a direct dead-hero
+runtime fixture remains open in TODO-dm2.md. Lethal defeat itself is still
+unimplemented.
+
 ## DM2 V2 viewport destination and presentation hook
 
 The opt-in live GPU renderer now retains one owned CPU wall batch across

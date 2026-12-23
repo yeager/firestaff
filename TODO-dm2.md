@@ -37,6 +37,12 @@ natural gameplay hit or an original-executable matched scene. Lethal wounds
 remain pending because `SKW_PLAYER_DEFEATED` also drops inventory, creates
 a death record and updates party selection (`SKWINDOS/dm2byh.cpp:727-805`).
 Implement that full defeat transaction before claiming lethal parity.
+The live pass now consumes a queued wound for an already defeated hero,
+matching the source's clear-before-HP-check order at
+`SKWINDOS/dm2bya.cpp:3037-3041`. This is a source-order correction only;
+the existing original-media poison fixture exercises surviving heroes,
+not an already defeated one. A direct defeated-hero runtime fixture and the
+complete defeat transaction remain open.
 The GAME_LOAD candidate's wound callbacks still use their earlier direct
 `damagesuffered` path; align them with the live owner separately.
 Delayed PROCESS_SOUND class order now follows the DOS source and the private
