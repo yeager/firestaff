@@ -240,7 +240,10 @@ int dm1_modern_scene_set_source_door(Dm1ModernScene *s,int x,int z,
     z>=DM1_MODERN_GRID_SIZE||!source->present||
     (source->rawSquare>>5)!=4||source->artType>1||
     source->ornamentOrdinal>15||source->vertical>1||source->button>1||
-    source->thingPresent>1)return 0;
+    source->thingPresent>1||source->mapDoorSet>3||
+    (source->thingPresent&&
+     (source->frontGraphic[0]<=0||source->frontGraphic[1]<=0||
+      source->frontGraphic[2]<=0)))return 0;
  s->sourceDoor[z][x]=*source;
  return 1;
 }

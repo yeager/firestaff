@@ -160,3 +160,32 @@ fields. The source front path's bitmap and ornament composition has no
 validated Modern material binding or equivalent geometry yet. Keep the
 host's visible closed-door GPU fallback until that source appearance and
 both thing passes are checked in live original-media poses.
+
+## Source panel IDs and appearance boundary
+
+ReDMCSB `DUNGEON.C` F0174 copies `Map.DoorSet0/1`, and `DUNVIEW.C`
+F0095/F0111 selects a panel by the door thing's one-bit Type, map door set,
+and D1/D2/D3 depth. Firestaff's
+`dm1_v1_door_panel_graphic_for_current_map_depth_pc34` is the established
+source selector. The read-only Modern source door record now carries the
+resolved map set and three graphic IDs. It does not load or redraw the
+private panel image, and renderers still use the neutral slab.
+
+An original PC34 map0 runtime receipt resolved `(1,2)` as Type 0,
+DoorSet 0, D1/D2/D3 graphics 248/247/246, ornament 1, vertical 0,
+button 0. `(1,14)` is Type 1, DoorSet 1, graphics 251/250/249,
+ornament 0, vertical 1, button 1. `(5,9)` is Type 0, DoorSet 0,
+graphics 248/247/246, ornament 0, vertical 1, button 0. The setter
+rejects an invalid or incomplete graphic triple atomically, and a focused
+test covers the three combinations. The original-media default Modern
+CPU front-door image remains byte-identical because this is metadata only.
+
+The next required slice is a source-owned, palette-correct panel/ornament
+image binding with lifetime ownership, followed by source F0110 button
+placement and F0115 rear/front object ordering. Current `Dm1ModernTexture`
+cannot select a distinct door panel per source square, and the GL material
+array is material-wide. The classic renderer owns source index/palette
+composition and transparent blits; copying its final viewport pixels into
+Modern would not provide a geometric material contract. Keep the host GPU
+closed-door gate until those per-door image and visibility paths have
+original-media comparisons.

@@ -44,6 +44,7 @@
 #include "csb_v2_texture_upscale_pc34.h"
 #include "m11_qol_runtime.h"
 #include "dm1_v1_minimap_pc34_compat.h"
+#include "dm1_v1_center_door_render_pc34_compat.h"
 #include "dm1_v1_automap_pc34_compat.h"
 #include "dm1_v1_combat_log_pc34_compat.h"
 #include "dm1_v1_input_command_queue_pc34_compat.h"
@@ -2441,6 +2442,19 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                             sourceDoor.ornamentOrdinal = door->ornamentOrdinal;
                             sourceDoor.vertical = door->vertical;
                             sourceDoor.button = door->button;
+                            sourceDoor.mapDoorSet = door->type ?
+                                map->doorSet1 : map->doorSet0;
+                            for (int depthIndex = 0; depthIndex < 3;
+                                 ++depthIndex) {
+                                int graphic =
+                                    dm1_v1_door_panel_graphic_for_current_map_depth_pc34(
+                                        dungeon, mapIndex, door->type,
+                                        depthIndex);
+                                if (graphic <= 0 || graphic > 32767)
+                                    return 0;
+                                sourceDoor.frontGraphic[depthIndex] =
+                                    (int16_t)graphic;
+                            }
                             break;
                         }
                         doorThing = F0512_DUNGEON_GetThingNext_Compat(

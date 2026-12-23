@@ -32,17 +32,25 @@ int main(void){
  context=SDL_GL_CreateContext(window);if(!context)return 77;
  dm1_modern_scene_init(&scene);
  {
-  Dm1ModernSourceDoor northSouth={1,0x9c,1,1,7,1,0};
-  Dm1ModernSourceDoor eastWest={1,0x94,1,0,2,0,1};
+  Dm1ModernSourceDoor northSouth={1,0x9c,1,1,7,1,0,1,{251,250,249}};
+  Dm1ModernSourceDoor eastWest={1,0x94,1,0,2,0,1,0,{248,247,246}};
+  Dm1ModernSourceDoor hallFront={1,0x9c,1,0,1,0,0,0,{248,247,246}};
   Dm1ModernSourceDoor invalid={1,0x00,1,0,0,0,0};
   if(!dm1_modern_scene_set_source_door(&scene,1,2,&northSouth)||
      !dm1_modern_scene_set_source_door(&scene,5,9,&eastWest)||
+     !dm1_modern_scene_set_source_door(&scene,1,3,&hallFront)||
      scene.sourceDoor[2][1].rawSquare!=0x9c||
      scene.sourceDoor[9][5].rawSquare!=0x94||
      scene.sourceDoor[2][1].artType!=1||
-     scene.sourceDoor[9][5].button!=1)return 11;
+     scene.sourceDoor[9][5].button!=1||
+     scene.sourceDoor[2][1].frontGraphic[0]!=251||
+     scene.sourceDoor[9][5].frontGraphic[2]!=246||
+     scene.sourceDoor[3][1].ornamentOrdinal!=1)return 11;
   if(dm1_modern_scene_set_source_door(&scene,1,2,&invalid)||
      scene.sourceDoor[2][1].rawSquare!=0x9c)return 12;
+  invalid=hallFront;invalid.frontGraphic[0]=0;
+  if(dm1_modern_scene_set_source_door(&scene,1,3,&invalid)||
+     scene.sourceDoor[3][1].frontGraphic[0]!=248)return 12;
  }
  dm1_modern_scene_init(&scene);
  /* Source PC34 map0 grid around party (1,3,N). The party square is an
@@ -120,7 +128,7 @@ int main(void){
   * A side aspect is corridor geometry, while the perpendicular view sees
   * the recessed front slab. Test both raw orientations explicitly. */
  for(int orientation=0;orientation<2;orientation++)for(int side=0;side<2;side++){
-  Dm1ModernSourceDoor source={1,(uint8_t)(orientation?0x9c:0x94),1,0,0,0,0};
+  Dm1ModernSourceDoor source={1,(uint8_t)(orientation?0x9c:0x94),0,0,0,0,0};
   size_t center=(size_t)(H/2)*W+W/2;
   dm1_modern_scene_init(&scene);
   if(!dm1_modern_scene_set_cell(&scene,8,8,1,3)||

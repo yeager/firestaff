@@ -81,6 +81,8 @@ typedef struct Dm1ModernSourceDoor {
     uint8_t ornamentOrdinal;
     uint8_t vertical;
     uint8_t button;
+    uint8_t mapDoorSet;     /* DoorThing.Type selects Map.DoorSet0 or 1. */
+    int16_t frontGraphic[3]; /* Source D1, D2, D3 panel graphic IDs. */
 } Dm1ModernSourceDoor;
 
 typedef struct Dm1ModernScene {
