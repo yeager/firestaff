@@ -647,13 +647,16 @@ int dm1_modern_tonemap_rgba8(const Dm1ModernFrame *frame,uint8_t *rgba8,
                              int strideBytes,float exposure){
  int x,y,c;
  if(!frame||!frame->hdrRgb||!rgba8||frame->width<=0||frame->height<=0||
-    strideBytes<frame->width*4||exposure<=0.0f)return 0;
+    strideBytes<frame->width*4||!isfinite(exposure)||exposure<=0.0f)return 0;
  for(y=0;y<frame->height;y++){
   uint8_t *row=rgba8+(size_t)y*strideBytes;
   for(x=0;x<frame->width;x++){
    size_t i=(size_t)y*frame->width+x;
    for(c=0;c<3;c++){
     float v=fmaxf(0.0f,frame->hdrRgb[i*3+c]*exposure);
+    /* The ACES curve clips to white above 8. Saturate before its quadratic
+     * terms overflow on extreme HDR radiance or admitted exposure values. */
+    if(v>=8.0f){row[x*4+c]=255;continue;}
     float mapped=(v*(2.51f*v+0.03f))/(v*(2.43f*v+0.59f)+0.14f);
     row[x*4+c]=(uint8_t)(powf(limit(mapped,0.0f,1.0f),1.0f/2.2f)*255.0f+0.5f);
    }
@@ -688,7 +691,7 @@ int dm1_modern_postprocess(Dm1ModernFrame *frame,float *scratch,
    ni=(size_t)ny*frame->width+nx;
    luminance=0.2126f*frame->hdrRgb[ni*3]+0.7152f*frame->hdrRgb[ni*3+1]+
              0.0722f*frame->hdrRgb[ni*3+2];
-   if(luminance>threshold)
+   if(!settings->gaussianBloom&&luminance>threshold)
     for(c=0;c<3;c++)bloom[c]+=frame->hdrRgb[ni*3+c]*0.25f;
    depthGap=frame->depth[i]-frame->depth[ni];
    normalAgreement=frame->normalXyz[i*3]*frame->normalXyz[ni*3]+
@@ -697,6 +700,22 @@ int dm1_modern_postprocess(Dm1ModernFrame *frame,float *scratch,
    if(depthGap>0.02f&&depthGap<0.7f)
     occlusion+=limit(depthGap*1.5f,0.0f,1.0f)*
         (0.25f+0.75f*limit(normalAgreement,0.0f,1.0f))*0.25f;
+  }
+  if(settings->gaussianBloom&&bloomStrength>0.0f){
+   static const float weight[3]={1.0f,2.0f,1.0f};
+   int ox,oy;
+   for(oy=-1;oy<=1;oy++)for(ox=-1;ox<=1;ox++){
+    int nx=x+ox,ny=y+oy;
+    size_t ni;
+    float luminance,scale;
+    if(nx<0||ny<0||nx>=frame->width||ny>=frame->height)continue;
+    ni=(size_t)ny*frame->width+nx;
+    luminance=0.2126f*frame->hdrRgb[ni*3]+0.7152f*frame->hdrRgb[ni*3+1]+
+              0.0722f*frame->hdrRgb[ni*3+2];
+    if(luminance<=threshold)continue;
+    scale=weight[ox+1]*weight[oy+1]/16.0f;
+    for(c=0;c<3;c++)bloom[c]+=frame->hdrRgb[ni*3+c]*scale;
+   }
   }
   if(blurStrength>0.0f){
    float vx=limit(frame->velocityXy[i*2]*blurStrength,-8.0f,8.0f);

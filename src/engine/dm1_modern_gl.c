@@ -96,7 +96,8 @@ typedef struct GlState {
  GLuint contactFbo,contactTexture;
  int contactApplied;
  int temporalIndex,temporalValid,temporalResolved;
- GLuint albedoArray,normalArray,roughnessArray,environment,diffuseEnvironment,brdfLut,pointShadow,spriteArray,meshDetail;
+ GLuint albedoArray,normalArray,roughnessArray,environment,diffuseEnvironment,brdfLut,pointShadow,spriteArray,meshDetail,panelPreview;
+ int panelPreviewReady;
  int environmentLevels;
  int width,height;
  SDL_GLContext ownerContext;
@@ -278,11 +279,14 @@ static const char fragment_shader[]=
  "uniform sampler2D brdfMap; uniform float environmentMaxLod;\n"
  "uniform sampler2D pointShadowMap;\n"
  "uniform sampler2DArray spriteMaps;\n"
+ "uniform sampler2D panelPreviewMap; uniform int panelPreviewReady;\n"
  "uniform sampler2D meshDetailMap; uniform float meshDetailStrength;\n"
  "uniform float pointShadowSoftness;\n"
  "void main(){ vec3 n=normalize(vNormal);\n"
  " vec3 v=normalize(vec3(cameraXZ.x-vWorldPosition.x,-vWorldPosition.y,cameraXZ.y-vWorldPosition.z));\n"
  " float layer=round(vProperties.z); vec4 albedoSample=texture(albedoMaps,vec3(vUv,layer));\n"
+ " if(vSpriteLayer< -1.1&&vSpriteLayer> -1.4&&panelPreviewReady==1)\n"
+ "   albedoSample=texture(panelPreviewMap,vUv);\n"
  " if(vSpriteLayer< -1.1&&vSpriteLayer> -1.4&&albedoSample.a<0.5)discard;\n"
  " vec3 albedo=pow(albedoSample.rgb,vec3(2.2));\n"
  " vec3 mapNormal=vSpriteLayer< -1.5?vec3(0,0,1):texture(normalMaps,vec3(vUv,layer)).rgb*2.0-1.0;\n"
@@ -351,7 +355,7 @@ static const char *present_vertex_shader=
 static const char *present_fragment_shader=
  "#version 330 core\n"
  "uniform sampler2D hdrMap; uniform sampler2D velocityMap; uniform sampler2D normalMap; uniform sampler2D depthMap; uniform usampler2D materialMap; uniform float exposure;\n"
- "uniform float bloomStrength; uniform float bloomThreshold; uniform float motionBlurStrength; uniform float contactAoStrength;\n"
+ "uniform float bloomStrength; uniform float bloomThreshold; uniform float motionBlurStrength; uniform float contactAoStrength; uniform int gaussianBloom;\n"
  "uniform int contactCount; uniform int contactFloorMaterial;\n"
  "uniform vec4 contactPrimitives[128]; uniform vec2 contactCameraXZ,contactForward;\n"
  "uniform float contactTanHalf,contactJitterX; uniform int linearOnly;\n"
@@ -360,10 +364,21 @@ static const char *present_fragment_shader=
  " ivec2 p=ivec2(gl_FragCoord.xy),size=textureSize(hdrMap,0);\n"
  " vec3 hdr=texelFetch(hdrMap,p,0).rgb,bloom=vec3(0);\n"
  " ivec2 d[4]=ivec2[4](ivec2(-1,0),ivec2(1,0),ivec2(0,-1),ivec2(0,1));\n"
- " for(int k=0;k<4;k++){ivec2 q=p+d[k];\n"
- "  if(all(greaterThanEqual(q,ivec2(0)))&&all(lessThan(q,size))){\n"
- "   vec3 v=texelFetch(hdrMap,q,0).rgb;\n"
- "   if(dot(v,vec3(0.2126,0.7152,0.0722))>bloomThreshold)bloom+=v*0.25;\n"
+ " if(gaussianBloom!=0&&bloomStrength>0.0){\n"
+ "  for(int oy=-1;oy<=1;oy++)for(int ox=-1;ox<=1;ox++){\n"
+ "   ivec2 q=p+ivec2(ox,oy);\n"
+ "   if(all(greaterThanEqual(q,ivec2(0)))&&all(lessThan(q,size))){\n"
+ "    vec3 v=texelFetch(hdrMap,q,0).rgb;\n"
+ "    if(dot(v,vec3(0.2126,0.7152,0.0722))>bloomThreshold)\n"
+ "     bloom+=v*(float((ox==0?2:1)*(oy==0?2:1))/16.0);\n"
+ "   }\n"
+ "  }\n"
+ " }else{\n"
+ "  for(int k=0;k<4;k++){ivec2 q=p+d[k];\n"
+ "   if(all(greaterThanEqual(q,ivec2(0)))&&all(lessThan(q,size))){\n"
+ "    vec3 v=texelFetch(hdrMap,q,0).rgb;\n"
+ "    if(dot(v,vec3(0.2126,0.7152,0.0722))>bloomThreshold)bloom+=v*0.25;\n"
+ "   }\n"
  "  }\n"
  " }\n"
  " if(contactCount>0&&p.y<size.y/2&&\n"
@@ -556,6 +571,7 @@ void dm1_modern_gl_destroy(Dm1ModernGl *backend){
   if(state->pointShadow)state->gl.DeleteTextures(1,&state->pointShadow);
   if(state->spriteArray)state->gl.DeleteTextures(1,&state->spriteArray);
   if(state->meshDetail)state->gl.DeleteTextures(1,&state->meshDetail);
+  if(state->panelPreview)state->gl.DeleteTextures(1,&state->panelPreview);
  }
  if(state->fbo)state->gl.DeleteFramebuffers(1,&state->fbo);
  if(state->presentFbo)state->gl.DeleteFramebuffers(1,&state->presentFbo);
@@ -636,9 +652,11 @@ int dm1_modern_gl_create(Dm1ModernGl *backend,int width,int height){
  s->gl.GenTextures(1,&s->diffuseEnvironment);
  s->gl.GenTextures(1,&s->brdfLut);
  s->gl.GenTextures(1,&s->pointShadow);
+ s->gl.GenTextures(1,&s->panelPreview);
  if(!s->vao||!s->vbo||!s->hdr||!s->presentTexture||!s->material||!s->normal||!s->velocity||!s->depth||
     !s->albedoArray||!s->normalArray||!s->roughnessArray||!s->spriteArray||!s->meshDetail||
-    !s->environment||!s->diffuseEnvironment||!s->brdfLut||!s->pointShadow)goto fail;
+    !s->environment||!s->diffuseEnvironment||!s->brdfLut||!s->pointShadow||
+    !s->panelPreview)goto fail;
  s->gl.GenFramebuffers(1,&s->fbo);
  s->gl.BindFramebuffer(GL_FRAMEBUFFER,s->fbo);
  s->gl.FramebufferTexture2D(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,GL_TEXTURE_2D,s->hdr,0);
@@ -703,6 +721,26 @@ int dm1_modern_gl_upload_materials(Dm1ModernGl *backend,
    g->TexSubImage3D(GL_TEXTURE_2D_ARRAY,0,0,0,id,64,64,1,
                     GL_RGBA,GL_UNSIGNED_BYTE,surface);
   }
+ }
+ state->panelPreviewReady=0;
+ for(int z=0;z<DM1_MODERN_GRID_SIZE;z++)for(int x=0;x<DM1_MODERN_GRID_SIZE;x++){
+  unsigned panelId=scene->sourceDoor[z][x].panelPreviewMaterialId;
+  const Dm1ModernTexture *panel;
+  if(!panelId||panelId>=DM1_MODERN_MATERIAL_CAPACITY)continue;
+  if(state->panelPreviewReady)return 0; /* One authenticated panel per fixture. */
+  panel=&scene->materials[panelId].albedo;
+  if(!panel->rgba8||panel->width<1||panel->height<1||
+     panel->width>512||panel->height>512||
+     panel->strideBytes!=panel->width*4)return 0;
+  g->ActiveTexture(GL_TEXTURE9);
+  g->BindTexture(GL_TEXTURE_2D,state->panelPreview);
+  g->TexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,panel->width,panel->height,0,
+                GL_RGBA,GL_UNSIGNED_BYTE,panel->rgba8);
+  g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_NEAREST);
+  g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_NEAREST);
+  g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);
+  g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
+  state->panelPreviewReady=1;
  }
  {
   const Dm1ModernEnvironment *environment=&scene->environment;
@@ -773,6 +811,7 @@ typedef struct VertexList {
  GlVertex *data;
  int count;
  int capacity;
+ int panelOverlayStart,panelOverlayCount;
 } VertexList;
 
 static GlVertex vertex(const Dm1ModernScene *scene,unsigned id,
@@ -840,12 +879,28 @@ static int door_preview_slices(VertexList *list,const Dm1ModernScene *scene,
  if(count<0)return 0;
  for(i=0;i<count;i++){
   const Dm1ModernDoorZoneBlit *b=&blits[i],*c=&closed[0];
-  const float left=0.13f+0.74f*(b->dstX-c->dstX)/(float)c->width;
-  const float right=0.13f+0.74f*(b->dstX+b->width-c->dstX)/(float)c->width;
-  const float top=0.34f-0.77f*(b->dstY-c->dstY)/(float)c->height;
-  const float bottom=0.34f-0.77f*(b->dstY+b->height-c->dstY)/(float)c->height;
+  /* Fixture-only 2x projection of authenticated C696 D1/D2/D3 closed
+   * parents at one/two/three cells, 448x272 and FOV 1.1. F0635 slices
+   * use the same parent coordinates. Live host does not bind this panel. */
+  static const float panelLeft[3]={0.2375f,0.1500f,0.1387f};
+  static const float panelWidth[3]={0.5250f,0.7006f,0.7225f};
+  static const float panelTop[3]={0.2845f,0.4822f,0.6246f};
+  static const float panelHeight[3]={0.4705f,0.6464f,0.6246f};
+  int depth=source->panelPreviewDepthIndex;
+  int flipU=(axis==0&&sign>0.0f)||(axis==1&&sign<0.0f);
+  if(depth<0||depth>2)return 0;
+  const float x0=(float)(b->dstX-c->dstX)/c->width;
+  const float x1=(float)(b->dstX+b->width-c->dstX)/c->width;
+  const float left=panelLeft[depth]+panelWidth[depth]*(flipU?1.0f-x1:x0);
+  const float right=panelLeft[depth]+panelWidth[depth]*(flipU?1.0f-x0:x1);
+  const float top=panelTop[depth]-panelHeight[depth]*(b->dstY-c->dstY)/(float)c->height;
+  const float bottom=panelTop[depth]-panelHeight[depth]*(b->dstY+b->height-c->dstY)/(float)c->height;
   const float u0=(float)b->srcX/panelW;
   const float u1=(float)(b->srcX+b->width)/panelW;
+  /* Match source left-to-right when the geometric u axis reverses in
+   * screen space: west-facing X slabs and south-facing Z slabs. */
+  const float screenU0=flipU?u1:u0;
+  const float screenU1=flipU?u0:u1;
   const float v0=(float)b->srcY/panelH;
   const float v1=(float)(b->srcY+b->height)/panelH;
   GlVertex *v;
@@ -853,10 +908,10 @@ static int door_preview_slices(VertexList *list,const Dm1ModernScene *scene,
      b->srcX+b->width>panelW||
      b->srcY+b->height>panelH)return 0;
   if(!door_quad(list,scene,x,z,axis,sign,material,left,right,bottom,top,
-                1.0f,0.0f))return 0;
+                1.0f,0.001f))return 0;
   v=&list->data[list->count-6];
-  v[0].u=v[3].u=v[5].u=u0;
-  v[1].u=v[2].u=v[4].u=u1;
+  v[0].u=v[3].u=v[5].u=screenU0;
+  v[1].u=v[2].u=v[4].u=screenU1;
   v[0].v=v[1].v=v[3].v=v1;
   v[2].v=v[4].v=v[5].v=v0;
  }
@@ -885,8 +940,18 @@ static int door_geometry(VertexList *list,const Dm1ModernScene *scene,
  DQ(0,1.0f,1.0f+rightWing,-0.5f,0.5f,1.0f,0.0f);
  DQ(0,0.13f,0.87f,0.34f,0.5f,1.0f,0.0f);
  DQ(0,0.13f,0.87f,-0.5f,-0.43f,1.0f,0.0f);
- if(panelMaterial)return door_preview_slices(list,scene,x,z,axis,sign,
-                                              panelMaterial);
+ if(panelMaterial){
+  int start=list->count;
+  if(!door_preview_slices(list,scene,x,z,axis,sign,panelMaterial))return 0;
+  /* F0118/F0111 blits D3C panel pixels after its indexed door frame.
+   * Re-submit only the authenticated fixture slice after the geometric
+   * ceiling, writing its depth and material. Live host never binds it. */
+  if(scene->sourceDoor[z][x].panelPreviewDepthIndex==2){
+   list->panelOverlayStart=start;
+   list->panelOverlayCount=list->count-start;
+  }
+  return 1;
+ }
  DQ(2,0.13f,0.87f,-0.43f,0.34f,0.12f,0.0f);
  DQ(2,0.488f,0.512f,-0.43f,0.34f,0.035f,0.006f);
  DQ(2,0.13f,0.142f,-0.43f,0.34f,0.07f,0.006f);
@@ -1225,6 +1290,8 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
  uniform_integer(g,state->program,"brdfMap",4);
  uniform_integer(g,state->program,"pointShadowMap",5);
  uniform_integer(g,state->program,"spriteMaps",6);
+ uniform_integer(g,state->program,"panelPreviewMap",9);
+ uniform_integer(g,state->program,"panelPreviewReady",state->panelPreviewReady);
  uniform_integer(g,state->program,"meshDetailMap",7);
  uniform1(g,state->program,"meshDetailStrength",
           fmaxf(0.0f,fminf(1.0f,scene->creatureMeshDetailStrength)));
@@ -1238,6 +1305,7 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
  g->ActiveTexture(GL_TEXTURE6);g->BindTexture(GL_TEXTURE_2D_ARRAY,state->spriteArray);
  g->ActiveTexture(GL_TEXTURE7);g->BindTexture(GL_TEXTURE_2D,state->meshDetail);
  g->ActiveTexture(GL_TEXTURE8);g->BindTexture(GL_TEXTURE_2D,state->diffuseEnvironment);
+ g->ActiveTexture(GL_TEXTURE9);g->BindTexture(GL_TEXTURE_2D,state->panelPreview);
  g->BindVertexArray(state->vao);g->BindBuffer(GL_ARRAY_BUFFER,state->vbo);
  g->BufferData(GL_ARRAY_BUFFER,(ptrdiff_t)list.count*sizeof(GlVertex),list.data,GL_STREAM_DRAW);
  g->EnableVertexAttribArray(0);g->VertexAttribPointer(0,3,GL_FLOAT,GL_FALSE,sizeof(GlVertex),(void *)0);
@@ -1249,6 +1317,11 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
  g->EnableVertexAttribArray(6);g->VertexAttribPointer(6,3,GL_FLOAT,GL_FALSE,sizeof(GlVertex),(void *)(16*sizeof(float)));
  g->EnableVertexAttribArray(7);g->VertexAttribPointer(7,3,GL_FLOAT,GL_FALSE,sizeof(GlVertex),(void *)(19*sizeof(float)));
  g->DrawArrays(GL_TRIANGLES,0,list.count);
+ if(list.panelOverlayCount>0){
+  g->DepthFunc(GL_ALWAYS);
+  g->DrawArrays(GL_TRIANGLES,list.panelOverlayStart,list.panelOverlayCount);
+  g->DepthFunc(GL_LESS);
+ }
  result=!readback||readback_frame(state,readback);
  if(result&&readback)result=dm1_modern_contact_shadows(scene,camera,readback);
  if(result)state->rendered=1;
@@ -1258,10 +1331,39 @@ finish:
  return result;
 }
 
-int dm1_modern_gl_present_full_rgba8(Dm1ModernGl *backend,uint8_t *rgba8,
+int dm1_modern_gl_upload_reference_hdr(Dm1ModernGl *backend,
+                                       const Dm1ModernFrame *frame){
+ GlState *s;GlApi *g;float *rgba;size_t count;int x,y;
+ if(!backend||!backend->state||!frame||!frame->hdrRgb||
+    !SDL_GL_GetCurrentContext())return 0;
+ s=(GlState *)backend->state;g=&s->gl;
+ if(SDL_GL_GetCurrentContext()!=s->ownerContext||
+    frame->width!=s->width||frame->height!=s->height||
+    s->width<=0||s->height<=0)return 0;
+ count=(size_t)s->width*s->height;
+ if(count>SIZE_MAX/(4*sizeof(float)))return 0;
+ rgba=(float *)malloc(count*4*sizeof(float));if(!rgba)return 0;
+ for(y=0;y<s->height;y++)for(x=0;x<s->width;x++){
+  size_t dst=((size_t)y*s->width+x)*4;
+  size_t src=((size_t)(s->height-1-y)*s->width+x)*3;
+  rgba[dst]=frame->hdrRgb[src];rgba[dst+1]=frame->hdrRgb[src+1];
+  rgba[dst+2]=frame->hdrRgb[src+2];rgba[dst+3]=1.0f;
+ }
+ g->BindTexture(GL_TEXTURE_2D,s->hdr);
+ g->PixelStorei(GL_UNPACK_ALIGNMENT,1);
+ g->TexImage2D(GL_TEXTURE_2D,0,GL_RGBA16F,s->width,s->height,0,
+               GL_RGBA,GL_FLOAT,rgba);
+ free(rgba);
+ s->rendered=1;s->contactApplied=0;s->temporalValid=0;
+ s->temporalResolved=0;s->contactCount=0;
+ return 1;
+}
+
+int dm1_modern_gl_present_bloom_rgba8(Dm1ModernGl *backend,uint8_t *rgba8,
                                  int strideBytes,float exposure,
                                  float bloomStrength,float bloomThreshold,
-                                 float motionBlurStrength,float contactAoStrength){
+                                 float motionBlurStrength,float contactAoStrength,
+                                 int gaussianBloom){
  GlState *s;GlApi *g;uint8_t *raw;int y;
  if(!backend||!backend->state||!rgba8||!SDL_GL_GetCurrentContext()||
     !isfinite(exposure)||exposure<=0.0f||!isfinite(bloomStrength)||
@@ -1295,6 +1397,7 @@ int dm1_modern_gl_present_full_rgba8(Dm1ModernGl *backend,uint8_t *rgba8,
  uniform1(g,s->presentProgram,"exposure",exposure);
  uniform1(g,s->presentProgram,"bloomStrength",fmaxf(0.0f,fminf(1.0f,bloomStrength)));
  uniform1(g,s->presentProgram,"bloomThreshold",fmaxf(0.0f,bloomThreshold));
+ uniform_integer(g,s->presentProgram,"gaussianBloom",gaussianBloom!=0);
  uniform1(g,s->presentProgram,"motionBlurStrength",fmaxf(0.0f,fminf(1.0f,motionBlurStrength)));
  uniform1(g,s->presentProgram,"contactAoStrength",fmaxf(0.0f,fminf(1.0f,contactAoStrength)));
  g->ActiveTexture(GL_TEXTURE0);g->BindTexture(GL_TEXTURE_2D,
@@ -1314,6 +1417,14 @@ int dm1_modern_gl_present_full_rgba8(Dm1ModernGl *backend,uint8_t *rgba8,
          raw+(size_t)(s->height-1-y)*s->width*4,(size_t)s->width*4);
  g->BindFramebuffer(GL_FRAMEBUFFER,0);
  free(raw);return 1;
+}
+
+int dm1_modern_gl_present_full_rgba8(Dm1ModernGl *backend,uint8_t *rgba8,
+                                 int strideBytes,float exposure,
+                                 float bloomStrength,float bloomThreshold,
+                                 float motionBlurStrength,float contactAoStrength){
+ return dm1_modern_gl_present_bloom_rgba8(backend,rgba8,strideBytes,exposure,
+     bloomStrength,bloomThreshold,motionBlurStrength,contactAoStrength,0);
 }
 
 int dm1_modern_gl_present_rgba8(Dm1ModernGl *backend,uint8_t *rgba8,

@@ -57,6 +57,18 @@ static void save_previews(const char *dir, int depth,
                    (size_t)W * 3u, file);
         fclose(file);
     }
+    if (depth == 43) {
+        snprintf(path, sizeof(path), "%s/gpu-d44-mask.pgm", dir);
+        file = fopen(path, "wb");
+        if (file) {
+            fprintf(file, "P5\n%d %d\n255\n", W, H);
+            for (i = 0; i < (size_t)W * H; ++i) {
+                uint8_t value = frame->materialId[i] == 15u ? 255u : 0u;
+                fwrite(&value, 1, 1, file);
+            }
+            fclose(file);
+        }
+    }
 }
 
 static int panel_samples(const Dm1ModernFrame *frame)
@@ -67,17 +79,66 @@ static int panel_samples(const Dm1ModernFrame *frame)
     return count;
 }
 
+/* Fixture-only filtered upload for an indexed source panel. The backend's
+ * shared material array remains 64x64 and its default upload is unchanged. */
+static int upload_panel_materials(Dm1ModernGl *gl, Dm1ModernScene *scene)
+{
+    const char *optIn = getenv("FIRESTAFF_DM1_DOOR_PANEL_BOX_PREVIEW");
+    Dm1ModernTexture *texture = &scene->materials[15].albedo;
+    Dm1ModernTexture saved = *texture;
+    uint8_t filtered[64u * 64u * 4u];
+    int ok;
+    if (!optIn || strcmp(optIn, "1") || !saved.rgba8 ||
+        saved.width <= 0 || saved.height <= 0 ||
+        saved.strideBytes < saved.width * 4)
+        return dm1_modern_gl_upload_materials(gl, scene);
+    for (int y = 0; y < 64; ++y) for (int x = 0; x < 64; ++x) {
+        double x0 = (double)x * saved.width / 64.0;
+        double x1 = (double)(x + 1) * saved.width / 64.0;
+        double y0 = (double)y * saved.height / 64.0;
+        double y1 = (double)(y + 1) * saved.height / 64.0;
+        double alpha = 0.0, rgb[3] = {0, 0, 0};
+        uint8_t *dst = filtered + (y * 64 + x) * 4;
+        for (int sy = (int)y0; sy < (int)ceil(y1); ++sy)
+            for (int sx = (int)x0; sx < (int)ceil(x1); ++sx) {
+                double weight = (fmin(x1, sx + 1.0) - fmax(x0, sx)) *
+                                (fmin(y1, sy + 1.0) - fmax(y0, sy));
+                const uint8_t *src = saved.rgba8 +
+                    (size_t)sy * saved.strideBytes + (size_t)sx * 4u;
+                if (weight <= 0.0) continue;
+                alpha += weight * src[3];
+                for (int c = 0; c < 3; ++c)
+                    rgb[c] += weight * src[3] * src[c];
+            }
+        /* Preserve the source's nearest alpha mask and door silhouette. */
+        dst[3] = saved.rgba8[(size_t)(y * saved.height / 64) *
+                             saved.strideBytes +
+                             (size_t)(x * saved.width / 64) * 4u + 3u];
+        for (int c = 0; c < 3; ++c)
+            dst[c] = alpha > 0.0 ? (uint8_t)(rgb[c] / alpha + 0.5) : 0;
+    }
+    *texture = (Dm1ModernTexture){filtered, 64, 64, 64 * 4};
+    ok = dm1_modern_gl_upload_materials(gl, scene);
+    *texture = saved;
+    return ok;
+}
+
 static int check_motion_states(Dm1ModernScene *scene,
     const Dm1ModernCamera *camera, Dm1ModernGl *gl, Dm1ModernFrame *frame,
     const Dm1ModernDoorBitmap *snapshot, uint8_t *rgba,
     int depthIndex, int vertical)
 {
     int previous = 0;
+    Dm1ModernCamera depthCamera = *camera;
+    depthCamera.x = depthCamera.previousX =
+        5.5f - cosf(camera->yawRadians) * (depthIndex + 1);
+    depthCamera.z = depthCamera.previousZ =
+        9.5f - sinf(camera->yawRadians) * (depthIndex + 1);
     if (!dm1_modern_door_bitmap_bind_panel_preview(scene, 5, 9,
             depthIndex, snapshot, rgba, 262144u * 4u) ||
-        !dm1_modern_gl_upload_materials(gl, scene) ||
+        !upload_panel_materials(gl, scene) ||
         !dm1_modern_door_bitmap_set_pc34_zone_preview_state(scene, 5, 9, 0) ||
-        !dm1_modern_gl_render(gl, scene, camera, frame) ||
+        !dm1_modern_gl_render(gl, scene, &depthCamera, frame) ||
         panel_samples(frame) != 0) return 0;
     for (int state = 1; state <= 4; ++state) {
         Dm1ModernDoorZoneBlit sourceBlits[2];
@@ -98,19 +159,99 @@ static int check_motion_states(Dm1ModernScene *scene,
                     snapshot->panel[depthIndex].width ||
                 sourceBlits[j].srcY + sourceBlits[j].height >
                     snapshot->panel[depthIndex].height) return 0;
-        if (!dm1_modern_gl_render(gl, scene, camera, frame)) return 0;
+        if (!dm1_modern_gl_render(gl, scene, &depthCamera, frame)) return 0;
         samples = panel_samples(frame);
         if (depthIndex == 0 && vertical && state == 3)
             save_previews(getenv("FIRESTAFF_DM1_DOOR_PANEL_PREVIEW_DIR"),
                           30 + state, &snapshot->panel[0], rgba, frame);
         printf("D%d %s state=%d samples=%d\n", depthIndex + 1,
                vertical ? "vertical" : "split", state, samples);
-        if (samples <= previous) return 0;
+        /* The far D3 state-1 slice can contain only transparent source art. */
+        if (state > 1 && samples <= previous) return 0;
         previous = samples;
     }
     printf("D%d %s states 0..4 source slices/GPU coverage agree\n",
            depthIndex + 1, vertical ? "vertical" : "split");
     return 1;
+}
+
+static int check_pc34_panel_masks(Dm1ModernScene *scene,
+    Dm1ModernCamera *camera, Dm1ModernGl *gl, Dm1ModernFrame *frame,
+    const Dm1ModernDoorBitmap *verticalSnapshot,
+    const Dm1ModernDoorBitmap *splitSnapshot, uint8_t *rgba)
+{
+    uint8_t *expected = (uint8_t *)calloc((size_t)W * H, 1);
+    Dm1ModernSourceDoor door = {0};
+    int ok = 0;
+    if (!expected) return 0;
+    door.present = door.thingPresent = 1;
+    door.frontGraphic[0] = 248;
+    door.frontGraphic[1] = 247;
+    door.frontGraphic[2] = 246;
+    for (int depth = 0; depth < 3; ++depth) {
+        for (int vertical = 0; vertical <= 1; ++vertical) {
+            const Dm1ModernDoorBitmap *snapshot = vertical ?
+                verticalSnapshot : splitSnapshot;
+            const Dm1ModernIndexedBitmap *panel = &snapshot->panel[depth];
+            door.rawSquare = snapshot->rawSquare;
+            door.vertical = vertical;
+            camera->x = camera->previousX = vertical ?
+                6.5f + depth : 5.5f;
+            camera->z = camera->previousZ = vertical ?
+                9.5f : 10.5f + depth;
+            camera->yawRadians = camera->previousYawRadians = vertical ?
+                3.141592654f : -1.570796327f;
+            if (!dm1_modern_scene_set_source_door(scene, 5, 9, &door) ||
+                !dm1_modern_door_bitmap_bind_panel_preview(scene, 5, 9,
+                    depth, snapshot, rgba, 262144u * 4u) ||
+                !upload_panel_materials(gl, scene)) goto done;
+            for (int state = 1; state <= 4; ++state) {
+                Dm1ModernDoorZoneBlit blits[2];
+                int count = dm1_modern_door_pc34_zone_blits(depth, state,
+                    vertical, panel->width, panel->height, blits);
+                int matched = 0;
+                if (count != (vertical || state == 4 ? 1 : 2) ||
+                    !dm1_modern_door_bitmap_set_pc34_zone_preview_state(scene,
+                        5, 9, state) ||
+                    !dm1_modern_gl_render(gl, scene, camera, frame)) goto done;
+                memset(expected, 0, (size_t)W * H);
+                for (int part = 0; part < count; ++part) {
+                    const Dm1ModernDoorZoneBlit *b = &blits[part];
+                    for (int y = 0; y < b->height; ++y)
+                        for (int x = 0; x < b->width; ++x) {
+                            int srcX = b->srcX + x, srcY = b->srcY + y;
+                            int dstX = (b->dstX + x) * 2;
+                            int dstY = (b->dstY + y) * 2;
+                            if (rgba[((size_t)srcY * panel->width + srcX) *
+                                     4u + 3u] < 128u) continue;
+                            for (int dy = 0; dy < 2; ++dy)
+                                for (int dx = 0; dx < 2; ++dx)
+                                    expected[(size_t)(dstY + dy) * W +
+                                             dstX + dx] = 1;
+                        }
+                }
+                int falsePositive = 0, falseNegative = 0;
+                for (size_t pixel = 0; pixel < (size_t)W * H; ++pixel) {
+                    int source = expected[pixel] != 0;
+                    int actual = frame->materialId[pixel] == 15u;
+                    falsePositive += actual && !source;
+                    falseNegative += source && !actual;
+                    if (depth == 2 && source && pixel / W < 75u &&
+                        (frame->depth[pixel] < 2.8f ||
+                         frame->depth[pixel] > 3.2f)) goto done;
+                    matched += source;
+                }
+                printf("D%d %s state=%d source mask %d pixels fp=%d fn=%d\n",
+                       depth + 1, vertical ? "vertical" : "split",
+                       state, matched, falsePositive, falseNegative);
+                if (falsePositive || falseNegative) goto done;
+            }
+        }
+    }
+    ok = 1;
+done:
+    free(expected);
+    return ok;
 }
 
 int main(void)
@@ -227,7 +368,7 @@ int main(void)
                    snapshot.paletteRgb[panel->pixels[count - 1u]], 3) != 0)
             goto done;
         start = SDL_GetTicksNS();
-        if (!dm1_modern_gl_upload_materials(&gl, &scene) ||
+        if (!upload_panel_materials(&gl, &scene) ||
             !dm1_modern_gl_render(&gl, &scene, &camera, &frame)) goto done;
         renderNs += SDL_GetTicksNS() - start;
         for (size_t i = 0; i < (size_t)W * H; ++i)
@@ -293,7 +434,7 @@ int main(void)
         if (changed < 20 || maskedChanged < 20 ||
             !dm1_modern_door_bitmap_bind_panel_preview_composed(&scene, 5, 9,
                 0, 0, 0, 0, &ornamented, rgba, 262144u * 4u) ||
-            !dm1_modern_gl_upload_materials(&gl, &scene) ||
+            !upload_panel_materials(&gl, &scene) ||
             !dm1_modern_gl_render(&gl, &scene, &camera, &frame)) goto done;
         if (panel_samples(&frame) < 100) goto done;
         save_previews(getenv("FIRESTAFF_DM1_DOOR_PANEL_PREVIEW_DIR"), 3,
@@ -326,7 +467,7 @@ int main(void)
         if (!dm1_modern_scene_set_source_door(&scene, 5, 9, &door) ||
             !dm1_modern_door_bitmap_bind_panel_preview(&scene, 5, 9, 0,
                 &vertical, rgba, 262144u * 4u) ||
-            !dm1_modern_gl_upload_materials(&gl, &scene) ||
+            !upload_panel_materials(&gl, &scene) ||
             !dm1_modern_gl_render(&gl, &scene, &camera, &frame)) goto done;
         if (panel_samples(&frame) < 100) goto done;
         save_previews(getenv("FIRESTAFF_DM1_DOOR_PANEL_PREVIEW_DIR"), 4,
@@ -375,7 +516,7 @@ int main(void)
     camera.yawRadians = camera.previousYawRadians = -1.570796327f;
     if (!dm1_modern_door_bitmap_bind_panel_preview(&scene, 5, 9, 0,
             &ornamented, rgba, 262144u * 4u) ||
-        !dm1_modern_gl_upload_materials(&gl, &scene)) goto done;
+        !upload_panel_materials(&gl, &scene)) goto done;
     {
         int previous = 0;
         if (!dm1_modern_door_bitmap_set_pc34_zone_preview_state(&scene, 5, 9,
@@ -412,6 +553,54 @@ int main(void)
         printf("warm D3 render: %.3f ms/frame\n",
                (SDL_GetTicksNS() - start) / 16e6);
     }
+    if (getenv("FIRESTAFF_DM1_DOOR_EMULATOR_POSE")) {
+        int minX = W, minY = H, maxX = -1, maxY = -1;
+        door.rawSquare = 0x94;
+        door.vertical = 1;
+        door.ornamentOrdinal = 0;
+        camera.x = camera.previousX = 6.5f;
+        camera.z = camera.previousZ = 9.5f;
+        camera.yawRadians = camera.previousYawRadians = 3.141592654f;
+        if (!dm1_modern_scene_set_source_door(&scene, 5, 9, &door) ||
+            !dm1_modern_door_bitmap_bind_panel_preview(&scene, 5, 9, 0,
+                &snapshot, rgba, 262144u * 4u) ||
+            !upload_panel_materials(&gl, &scene) ||
+            !dm1_modern_door_bitmap_set_pc34_zone_preview_state(&scene, 5, 9,
+                                                               3) ||
+            !dm1_modern_gl_render(&gl, &scene, &camera, &frame)) goto done;
+        for (int y = 0; y < H; ++y) for (int x = 0; x < W; ++x)
+            if (frame.materialId[(size_t)y * W + x] == 15u) {
+                if (x < minX) minX = x;
+                if (x > maxX) maxX = x;
+                if (y < minY) minY = y;
+                if (y > maxY) maxY = y;
+            }
+        save_previews(getenv("FIRESTAFF_DM1_DOOR_PANEL_PREVIEW_DIR"), 43,
+                      &snapshot.panel[0], rgba, &frame);
+        printf("emulator-side D1 state3 panel bbox=%d,%d..%d,%d samples=%d\n",
+               minX, minY, maxX, maxY, panel_samples(&frame));
+        if (minX != 128 || minY != 30 || maxX != 319 || maxY != 163)
+            goto done;
+        if (!getenv("FIRESTAFF_DM1_DOOR_PANEL_BOX_PREVIEW")) {
+            int matched = 0;
+            for (int y = 0; y < H; ++y) for (int x = 0; x < W; ++x) {
+                int expected = 0;
+                if (x >= 128 && x < 320 && y >= 30 && y < 164) {
+                    int sourceX = (x - 128) / 2;
+                    int sourceY = 21 + (y - 30) / 2;
+                    expected = rgba[((size_t)sourceY * 96u +
+                                     (size_t)sourceX) * 4u + 3u] >= 128u;
+                }
+                if ((frame.materialId[(size_t)y * W + x] == 15u) != expected)
+                    goto done;
+                matched += expected;
+            }
+            if (matched != 13356) goto done;
+        }
+    }
+    if (!getenv("FIRESTAFF_DM1_DOOR_PANEL_BOX_PREVIEW") &&
+        !check_pc34_panel_masks(&scene, &camera, &gl, &frame,
+                                &snapshot, &ornamented, rgba)) goto done;
     result = 0;
 done:
     dm1_modern_gl_destroy(&gl);

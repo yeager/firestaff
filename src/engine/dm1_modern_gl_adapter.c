@@ -148,9 +148,10 @@ int dm1_modern_gl_adapter_present(Dm1ModernGlAdapter *adapter,
  if(!taa)dm1_modern_gl_temporal_reset(&state->backend);
  else if(!dm1_modern_gl_temporal_resolve(&state->backend,historyWeight,cameraCut))
   goto finish;
- ok=dm1_modern_gl_present_full_rgba8(&state->backend,rgba8,strideBytes,
+ ok=dm1_modern_gl_present_bloom_rgba8(&state->backend,rgba8,strideBytes,
                        exposure,post->bloomStrength,post->bloomThreshold,
-                       post->motionBlurStrength,post->contactAoStrength);
+                       post->motionBlurStrength,post->contactAoStrength,
+                       post->gaussianBloom);
 finish:
  restore_context(previous);
  return ok;

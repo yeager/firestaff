@@ -33,9 +33,15 @@ static int dm1_pc34_map4_riddle_items_route_real(M11_GameViewState *s,unsigned c
    s->world.party.champions[2].mana.current,tick,s->world.gameTick);
   hp=s->world.party.champions[1].hp.current;
   unsigned iaidoMana=s->world.party.champions[1].mana.current;
+  int healingLevel=M11_GameView_GetSkillLevel(s,1,13),power=0,viCost=0;
+  static const int multiplier[6]={8,12,16,20,24,28};
+  for(int candidate=1;candidate<=6;candidate++){
+   int runeCost=(3*multiplier[candidate-1])>>3;
+   if(healingLevel>=candidate+1&&candidate+runeCost<=(int)iaidoMana){power=candidate;viCost=candidate+runeCost;}
+  }
   tick=s->world.gameTick;
-  M4_REQUIRE(iaidoMana>=4&&dm1prisoner_emergency_iaido_vi(s,fb,UINT32_MAX)&&
-   s->world.party.champions[1].mana.current==iaidoMana-4&&
+  M4_REQUIRE(power>0&&dm1prisoner_emergency_iaido_vi(s,fb,UINT32_MAX)&&
+   s->world.party.champions[1].mana.current==iaidoMana-viCost&&
    dm1cavern_drink_ready_vi(s,fb,1)&&
    s->world.party.champions[1].hp.current>hp&&
    s->world.things->potions[21].type==20&&

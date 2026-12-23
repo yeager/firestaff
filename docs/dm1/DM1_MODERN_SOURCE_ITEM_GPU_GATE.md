@@ -1,0 +1,7 @@
+# Authenticated source item GPU gate
+
+At the one admitted original-PC34 item pose, map 0 party `(1,16,W)`, Thing `0xe8f2` supplies a 27×10 source RGBA sprite through the F0115 receipt. The opt-in GPU scene displayed its colored silhouette but rendered the opening behind it as flat blue-gray, without the textured floor and ceiling present in the CPU Modern scene. On the same pose and tick, the CPU/GPU 448×272 viewport RGB mean absolute error was 25.283/255. The HUD pixels matched. This is a GPU geometry/scene-completeness gap; the item's source art is not the cause.
+
+When that exact source sprite is successfully bound, GPU eligibility now falls back to the CPU Modern scene. Other GPU poses and the classic/default paths are unchanged. The source receipt and existing one-pose guard still determine admission.
+
+An original-PC34 media replay used the public route to map 0 party `(1,16,W)`, one champion, game tick 205, in 640×400 offscreen presentation. With `FIRESTAFF_DM1_MODERN_3D=1`, `FIRESTAFF_DM1_MODERN_SOURCE_ITEM=1`, and `FIRESTAFF_DM1_MODERN_GPU=1`, the full presented frame matched the CPU Modern source-item frame exactly: zero changed pixels in the viewport and both HUD regions. This establishes fallback parity for the current scene; it does not establish a general GPU floor or source-item material fix. Local captures are in `.codex-scratch/live-source-item-gpu/` in the temporal-audit worktree and `.codex-scratch/gpu_fallback/` in this worktree.

@@ -457,3 +457,163 @@ Local results:
 (log SHA-256 `6d91a57895129ed4f3be47fe4c97e79fdadae1e675e66f0846679743c14d9673`),
 `.codex-scratch/map3-prisoner-vi-prep-handoff/run-dv3qwycs/result.json`
 (log SHA-256 `e6f270a091a599bb6efa2e33e82f9c45de4f330ab3454b61718408ffa006304c`).
+
+A bounded continuation with the paid IAIDO Vi kept an additional
+nearest-resident-distance-two gate for the second south step, regardless of
+fighter HP. The first version lacked that distance check: it reached
+`(0,6,N)` at T30355, HP30/61/48, but group37 still occupied `(1,6)` and
+nearest distance was one. That premature route was rejected. With the
+explicit distance gate, the public-input replay waited for the native
+reaction and reached `(0,6,N)` at T30368 with HP30/61/48, IAIDO mana eight,
+nearest distance two, group36 `(0,3)` and group37 `(1,5)` (two active worms,
+HP142+143). The stronger Vi altered the group phase from the unprepared
+T30368 receipt, where group37 was `(2,6)`. No HP was lost, but no east
+entry or map4 handoff was proven. Two live worms each have source attack45
+and poison-on-bite, so IAIDO HP61 alone does not certify contact survival.
+The paid-Vi and timing trial controller was reverted pending a proven safe
+onward action. Local original-media results:
+`.codex-scratch/map3-prisoner-vi-prep-south/run-b3t31oaz/result.json`
+(log SHA-256 `67f692c264ff67976424a3aaaad239a3016de1da33c5bb51bcbd654eccdc1c13`),
+`.codex-scratch/map3-prisoner-vi-prep-south-safe/run-xnxoxb1h/result.json`
+(log SHA-256 `34263582fcce47ece67f721fd65406b73113611ca5499a921991adeab45dfbf7`).
+
+## Ranged line and resource audit
+
+The observed separated T30336 square `(3,3,N)` is diagonal to group37
+`(1,5)`. At T30343 the party is `(1,3)` and group37 remains `(1,5)`, but
+the original `(1,4)` wall byte10 interrupts that straight line. The later
+safe stop `(0,6)` is diagonal to group37 `(1,5)` in the paid-Vi branch; the
+unprepared branch puts group37 `(2,6)` in the same row, but `(1,6)` is
+adjacent to that worm and the party has only IAIDO HP37. The replay has not
+established a source-open, separated straight projectile lane to group37.
+ReDMCSB `MENU.C` F0327 and `PROJEXPL.C` F0219 own projectile creation and
+advance; Firestaff's PC34 mirrors are
+`src/memory/memory_magic_pc34_compat.c` and
+`src/memory/memory_projectile_pc34_compat.c`. F0327's initial attack is
+bounded by `(power+2)*(4+2*skill)` before native impact and defense. This
+initial value is not a guaranteed worm HP loss, and no public-input
+projectile hit on group37 was measured. Group37 retains 142+143 active HP,
+while the paid Vi leaves IAIDO mana eight and changes its position to
+`(1,5)` at the safe stop. A ranged combat plan still needs a measured
+straight lane, exact caster skill/mana cost, hit receipt, and safe enemy
+reaction; there is no justified projectile trial from the current stop.
+
+## Bounded public adjacent-contact diagnostic
+
+An isolated original-media trial repeated the paid IAIDO power-three Vi at
+T30337 and the distance-gated south route to T30368 `(0,6,N)`, HP30/61/48.
+Group37 was at `(1,5)`, two active worms HP142/143, with no poison events.
+After two native ticks for the movement gate, one public strafe-right moved
+the party to source-open `(1,6,N)` at T30371, adjacent to group37. The next
+two public idle ticks through T30373 produced no attack, poison, HP loss, or
+group HP change; party HP remained 30/61/48 and group37 remained `(1,5)`.
+The diagnostic stopped there. It proves the public edge and the short
+attack-timing window, not sustained contact survival or a worm kill. Its
+temporary controller was restored. Exact original-media result:
+`.codex-scratch/map3-prisoner-contact-replay/run-v92de966/result.json`,
+exit 1, exact 20-key original profile plus one diagnostic flag, log SHA-256
+`c3b4331404f562b004782b6f4f9c1b694b4994825e399214caec9f4c619523a9`.
+The original archive checksum was unchanged.
+
+The secondary [DMWeb Ian Clark walkthrough](http://dmweb.free.fr/games/dungeon-master/solutions/walkthrough-ian-clark/)
+describes point-blank fireballs or poison spells after the prisoner release.
+The [Greatstone PC 3.4 map3 page](http://greatstone.free.fr/dm/db_data/dm_pc_34/dungeon.dat/map_3.html)
+provides map context, but its displayed coordinate basis has not been
+reconciled with the loaded original runtime. Neither page certifies an
+available rune, projectile hit, or safe retreat in this exact party state.
+
+## Bounded public exit from the adjacent worm square
+
+A second isolated original-media trial repeated the paid Vi and T30371
+`(1,6,N)` contact edge. Both group36 and group37 source reactions were queued
+for T30384. Two public idle ticks through T30373 left HP30/61/48, poison
+counts zero, group37 HP142/143, and the movement gate clear. `F0702`
+projected east `(2,6)` as `MOVE_OK`, unoccupied, and two squares from the
+nearest live group37 at `(1,5)`. One public strafe-right reached `(2,6,N)`
+at T30374 with HP30/61/48 and no poison. The diagnostic stopped there; it
+does not establish survival after the queued reactions or an onward stair
+route. The temporary trial controller was restored. Exact original-media
+result `.codex-scratch/map3-prisoner-contact-exit-replay/run-2xobij3y/result.json`,
+exit 1, exact 20-key original profile plus one diagnostic flag, log SHA-256
+`9bbe537a06e6e939716ac1e655b2dd7de24a11d1e7511c85504726faba8369e3`.
+The original archive checksum was unchanged.
+
+## Paid Vi corridor bypass survives the queued worm reaction
+
+The next bounded original-media trial used public IAIDO power-three Vi at
+T30337, then the distance-gated south lure to `(0,6,N)` T30368. Live
+`F0702` projections and occupancy checks admitted four public east strafes:
+`(1,6)` T30371 (one square from group37, HP61), `(2,6)` T30374 (nearest
+two), `(3,6)` T30377 (nearest three), and `(4,6)` T30380 (nearest four).
+Each destination was source-open and unoccupied. HP remained 30/61/48 and
+poison counts remained zero. The queued reactions processed by T30385:
+group36 moved `(0,3)` to `(0,4)`, group37 moved `(1,5)` to `(1,6)`, while
+the party stayed `(4,6,N)` with HP and poison unchanged through T30386.
+This verifies a short public-input bypass that survives the immediate worm
+reaction; it does not yet verify the stair or map4. The trial controller
+remains uncommitted pending replay of a narrow permanent route. Local
+original-media result:
+`.codex-scratch/map3-prisoner-two-edge-replay/run-e9kv_ab7/result.json`,
+exit 1, exact 20-key original profile plus one diagnostic flag, log SHA-256
+`9af9b015c297f0eabea2772b7423daa381e4494bb8b651b4eca4826e14dfde84`.
+The original archive checksum was unchanged.
+
+The retained normal-resource controller now pays the same original-flask
+IAIDO Vi at the separated T30336 checkpoint and follows only the verified
+south/east inputs, checking F0702, occupancy, HP, poison, movement cooldown,
+and live group distance before every step. It stops at `(4,6,N)` after the
+T30384 queued reaction rather than entering the unverified stair corridor.
+Exact replay with the unmodified 20-key original profile reached T30386,
+HP30/61/48, IAIDO mana eight, poison counts zero, group36 `(0,4)` and
+group37 `(1,6)`. The test exits 1 because the map4 handoff remains open.
+Local result `.codex-scratch/map3-prisoner-bypass-final/run-pgsau4ld/result.json`,
+profile SHA-256 `96416752be2ec49db607053a763b912f354d174987e9cf28433c7f4b0a041599`,
+log SHA-256 `86c7d9aab9e74188a9a7f1e779fd3e368d7daf0eaa5d03a84e9330974f5bd709`.
+The original archive SHA-256 remained
+`6d9ce72e827e066d5dd4a9294f0258801bbb32e7cdbe09a20e6b47308fd46a33`.
+
+## Original map4 stair handoff
+
+The retained normal-resource controller follows the two source-open east
+edges after T30386: public strafe-right reaches `(5,6,N)` T30387 and
+`(6,6,N)` T30390, both unoccupied and at least four squares from a live
+group. An ordinary right turn reaches `(6,6,E)` T30391. The existing
+public route then walks to `(6,7,S)` and its F0702/F0705 source projections
+verify the original down stair. The actual forward command at T30396
+transitions to map4 `(1,8,W)` at T30397, HP30/61/48, mana27/8/4,
+poison zero. The map4 creature census found 12 native groups and all 24
+retained original item owners, including Gold, Ra, Teowand, flask and Stars,
+passed their assertions. The bounded entry-only diagnostic exited zero.
+Exact replay with the unmodified 20-key original profile also passed this
+map4 receipt; it stopped later in the map4 riddle prerequisites at T30399
+after a source-paid IAIDO Vi raised his HP61 to77. The map5 route remains
+unverified. Local final result:
+`.codex-scratch/map3-prisoner-map4-final/run-3qdjrz4j/result.json`, exit 1,
+profile SHA-256 `96416752be2ec49db607053a763b912f354d174987e9cf28433c7f4b0a041599`,
+log SHA-256 `9b8828d58c692bf33076d56041685a2da95b047a4713da2e7b9bf2dee6bc0bd7`.
+The original archive SHA-256 remained
+`6d9ce72e827e066d5dd4a9294f0258801bbb32e7cdbe09a20e6b47308fd46a33`.
+
+## First normal-resource map4 riddle prerequisite
+
+The new map4 entry carries IAIDO mana eight. At T30398 the existing
+public WUUF Lo Vi pays mana four to zero and heals IAIDO HP61 to77.
+The next public IAIDO spell chooses power two under F0399's learned
+Healing and rune-cost gate, paying six mana (eight to two), and the
+original flask potion heals IAIDO HP77 to97 at T30399. The older map4
+test expected a fixed four-mana spend and stopped before the second
+drink. Its assertion now computes the source power and rune debit, with
+the flask ownership and HP checks unchanged. Exact unmodified 20-key
+original-media replay passes both potions and counts 25 carried item
+lifetimes. The next frontier is a source C07 T+1 shortcut assertion at
+T30432, party map3 `(6,12,N)`, HP30/97/48; Bow/Mirror and map5 remain
+unverified. Local result:
+`.codex-scratch/map4-riddle-first-retry/run-3ivyybg_/result.json`, exit 1,
+profile SHA-256 `96416752be2ec49db607053a763b912f354d174987e9cf28433c7f4b0a041599`,
+log SHA-256 `6f7884adf8d704ac70d4caa849784fec9b54b75b9a8b95128003aeb5929e3010`.
+The original archive checksum was unchanged. Plain-HTTP
+[DMWeb Level 5 context](http://dmweb.free.fr/games/dungeon-master/solutions/walkthrough-ian-clark/)
+mentions the stair button shortcut and subsequent Treasure Stores;
+[Greatstone PC 3.4 map4](http://greatstone.free.fr/dm/db_data/dm_pc_34/dungeon.dat/map_4.html)
+provides secondary map context. The live original source sensor and
+movement receipt remain authoritative for this failure.
