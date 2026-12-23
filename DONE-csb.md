@@ -8465,3 +8465,13 @@ floor mappings and identifies the same widest subtype. Both complete
 offscreen GPU probes draw that weapon (799 changed RGB pixels) and restore
 the previous frame byte for byte after removal. Live M11 presentation
 and same-state emulator comparison remain open.
+
+## V2.2 complete F31 floor-object GPU sweep
+
+The optional `--all-floor` original-media GPU probe inserts each of the
+180 C05-C10 subtypes into an original dungeon Thing chain and draws it
+through the full V2.2 viewport. English and Japanese F31 runs passed:
+every subtype changed at least 25 RGB pixels in the chosen visible cell,
+and each family restored the base frame byte for byte after removal.
+This verifies the entire mapped image range in one pose. It does not
+verify pickup/drop, other cells, wall alcoves or emulator image parity.

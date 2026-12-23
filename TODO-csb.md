@@ -3721,8 +3721,8 @@ compare its same-state framing with an emulator capture. Projectiles,
 explosions and unsupported creature aspects still reject the 3D frame.
 
 F31 potion floor Things now render in the isolated V2.2 viewport. The F31
-`G2028` source zone and D0/D3 cell gates are applied, but per-pile shifts
-and exact source coordinate projection are not yet reproduced in 3D.
+`G2028` source zone and D0/D3 cell gates are applied, but exact source
+coordinate projection is not yet reproduced in 3D.
 Verify an original save or live dungeon containing
 a potion against a same-state emulator capture, including item pickup and
 multiple objects in one source cell. Wall alcove objects remain unsupported.
@@ -3735,9 +3735,9 @@ an emulator capture once the V2.2 path is connected to live M11 gameplay.
 
 All six F31 C05-C10 floor-object families now have bounded original-art
 materials and isolated 3D viewport paths. Verify live pickup/drop and
-multiple objects per cell with source F0115 pile shifts. The viewport still
-admits at most eight visible actor draws; measure and extend that limit for
-real crowded scenes. Wall alcove objects, projectiles, explosions and most
+multiple objects per cell with source F0115 pile shifts. The viewport now
+admits 16 actor draws, with longer chains still unsupported. Wall alcove
+objects, projectiles, explosions and most
 creature species remain unsupported. Measure cold first-use and moving
 object frames in the eventual M11 presentation, beyond the static local
 1.224 ms p95 sample.
@@ -3756,3 +3756,6 @@ C05 subtype 16 and other large items in live pickup/drop scenes after
 M11 V2.2 integration. The English/Japanese original-media probes confirm
 decoding and isolated rendering but do not cover gameplay interaction or
 same-state emulator framing.
+The optional all-floor GPU probe now draws every mapped subtype in one
+synthetic original-dungeon pose. Verify other source cells and occlusion
+states in live gameplay.

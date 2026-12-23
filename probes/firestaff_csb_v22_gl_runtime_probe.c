@@ -166,6 +166,8 @@ int main(int argc, char **argv)
                        strcmp(argv[4], "--bench-actors") == 0;
     int bench_crowded = argc == 5 &&
                         strcmp(argv[4], "--bench-crowded") == 0;
+    int all_floor = argc == 5 &&
+                    strcmp(argv[4], "--all-floor") == 0;
     int bench_rock = argc == 5 &&
                      strcmp(argv[4], "--bench-rock") == 0;
     int bench_temporal = argc == 5 &&
@@ -178,7 +180,7 @@ int main(int argc, char **argv)
                         strcmp(argv[4], "--bench-palette") == 0;
     int ok = 0;
     if (argc < 4 || argc > 13) {
-        fputs("usage: probe original-DUNGEON.DAT original-GRAPHICS.DAT original-CHTW.EXP [reference.ppm [low-exposure.ppm [actor.ppm [active.ppm [turned.ppm [temporal.ppm [motion.ppm [actor-motion.ppm]]]]]]] | --bench | --bench-actors | --bench-crowded | --bench-temporal | --bench-motion | --bench-bridge | --bench-palette]\n",
+        fputs("usage: probe original-DUNGEON.DAT original-GRAPHICS.DAT original-CHTW.EXP [reference.ppm [low-exposure.ppm [actor.ppm [active.ppm [turned.ppm [temporal.ppm [motion.ppm [actor-motion.ppm]]]]]]] | --bench | --bench-actors | --bench-crowded | --all-floor | --bench-temporal | --bench-motion | --bench-bridge | --bench-palette]\n",
               stderr);
         return 2;
     }
@@ -246,7 +248,7 @@ int main(int argc, char **argv)
                                   second, pixels, WIDTH * 4) ||
         memcmp(first, second, pixels) != 0 ||
         !write_capture(argc >= 5 && !bench && !bench_actors &&
-                           !bench_crowded &&
+                           !bench_crowded && !all_floor &&
                        !bench_temporal && !bench_motion && !bench_rock &&
                        !bench_bridge && !bench_palette
                            ? argv[4] : NULL, first))
@@ -1600,6 +1602,74 @@ int main(int argc, char **argv)
         printf("CSB V2.2 floor object viewport: weapon=%zu armour=%zu junk=%zu wide_weapon=%zu restored=yes\n",
                changed_by_type[0], changed_by_type[1],
                changed_by_type[2], changed_by_type[3]);
+    }
+    if (all_floor) {
+        static const int family_count[11] = {
+            0, 0, 0, 0, 0, 46, 58, 1, 21, 1, 53
+        };
+        size_t minimum_changed = SIZE_MAX;
+        int decoded = 0, invisible = 0;
+        for (int type = 5; type <= 10; ++type) {
+            uint8_t *expanded, *group_record;
+            int old_size = dungeon.raw_size;
+            int old_base = dungeon.thing_data_bases[type];
+            int old_count = dungeon.thing_type_counts[type];
+            uint8_t old_next[2];
+            if (old_size < 1 || old_size > 16000000 ||
+                !csb_v22_gl_viewport_draw(
+                    &viewport, profile, runtime, initial_palette,
+                    view_projection, saved, pixels, WIDTH * 4,
+                    &viewport_quads) ||
+                !(expanded = (uint8_t *)realloc(
+                    dungeon.raw_data, (size_t)old_size + 8u))) goto cleanup;
+            dungeon.raw_data = expanded;
+            dungeon.raw_size = old_size + 8;
+            dungeon.thing_data_bases[type] = old_size;
+            dungeon.thing_type_counts[type] = 1;
+            group_record = (uint8_t *)csb_v1_dungeon_get_thing_record(
+                &dungeon, 0x1003u, NULL, NULL, NULL);
+            if (!group_record || group_record[0] != 0xfeu ||
+                group_record[1] != 0xffu) goto cleanup;
+            old_next[0] = group_record[0];
+            old_next[1] = group_record[1];
+            expanded[old_size] = 0xfeu;
+            expanded[old_size + 1] = 0xffu;
+            memset(expanded + old_size + 2, 0, 6u);
+            group_record[0] = 0x00u;
+            group_record[1] = (uint8_t)(type << 2);
+            for (int subtype = 0; subtype < family_count[type]; ++subtype) {
+                size_t changed = 0;
+                if (type == 8)
+                    expanded[old_size + 3] = (uint8_t)subtype;
+                else
+                    expanded[old_size + 2] = (uint8_t)subtype;
+                if (!csb_v22_gl_viewport_draw(
+                        &viewport, profile, runtime, initial_palette,
+                        view_projection, second, pixels, WIDTH * 4,
+                        &viewport_quads)) {
+                    fprintf(stderr, "floor GPU failed type=%d subtype=%d\n",
+                            type, subtype);
+                    goto cleanup;
+                }
+                for (i = 0; i < pixels; i += 4u)
+                    changed += memcmp(saved + i, second + i, 3u) != 0;
+                if (changed < minimum_changed) minimum_changed = changed;
+                invisible += changed == 0;
+                ++decoded;
+            }
+            group_record[0] = old_next[0];
+            group_record[1] = old_next[1];
+            dungeon.thing_type_counts[type] = old_count;
+            dungeon.thing_data_bases[type] = old_base;
+            if (!csb_v22_gl_viewport_draw(
+                    &viewport, profile, runtime, initial_palette,
+                    view_projection, second, pixels, WIDTH * 4,
+                    &viewport_quads) ||
+                memcmp(saved, second, pixels) != 0) goto cleanup;
+        }
+        if (decoded != 180 || invisible != 0) goto cleanup;
+        printf("CSB V2.2 all original floor objects: drawn=%d min_changed=%zu restored=yes\n",
+               decoded, minimum_changed);
     }
     {
         uint8_t *expanded, *group_record;
