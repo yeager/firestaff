@@ -4051,3 +4051,5 @@ probe does not establish a physically measured material response.
 The sRGB lookup reduces isolated detail-generation cost with identical
 source-media frames. Profile whole-frame F0093 palette changes and
 first-use actor aspects in live M11 before setting a performance budget.
+The offscreen draw now isolates host rasterizer discard. Recheck that
+state across live M11 renderer/context changes.

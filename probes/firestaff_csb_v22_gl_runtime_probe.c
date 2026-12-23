@@ -455,6 +455,19 @@ int main(int argc, char **argv)
         printf("CSB V2.2 host polygon offset: frame=exact state=restored\n");
     }
     {
+        GLboolean prior = glIsEnabled(GL_RASTERIZER_DISCARD);
+        glDisable(GL_RASTERIZER_DISCARD);
+        if (!csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
+                                      first, pixels, WIDTH * 4)) goto cleanup;
+        glEnable(GL_RASTERIZER_DISCARD);
+        if (!csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
+                                      second, pixels, WIDTH * 4) ||
+            memcmp(first, second, pixels) != 0 ||
+            !glIsEnabled(GL_RASTERIZER_DISCARD)) goto cleanup;
+        if (!prior) glDisable(GL_RASTERIZER_DISCARD);
+        printf("CSB V2.2 host rasterizer discard: frame=exact state=restored\n");
+    }
+    {
         GLuint host_fbo[2];
         GLint prior_viewport[4], prior_draw, prior_read;
         GLint viewport_after[4], draw_after, read_after;

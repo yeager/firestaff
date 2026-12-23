@@ -9174,3 +9174,11 @@ A local 80-build, source-sized atlas benchmark with deterministic input
 ran in 308-315 ms before and 41 ms after, with the same output hash.
 That measures CPU detail generation only; live F0093 palette changes,
 GPU upload and whole-frame pacing remain to be measured in M11.
+
+## V2.2 host rasterizer discard
+
+The offscreen draw now disables a caller's rasterizer-discard flag and
+restores it on success or actor-upload failure. English and Japanese
+original-media GPU probes produce the exact baseline frame with host
+rasterizer discard enabled and confirm the flag is restored. Check the
+same transition in a live M11 session after integration.

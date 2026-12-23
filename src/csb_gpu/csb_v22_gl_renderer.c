@@ -958,6 +958,7 @@ static int draw_internal(
     GLboolean framebuffer_srgb;
     GLboolean host_scissor, host_blend, host_depth, host_cull;
     GLboolean host_polygon_offset;
+    GLboolean host_rasterizer_discard;
     GLboolean host_color_mask[4], host_depth_mask;
     GLint host_depth_func, host_cull_face, host_front_face;
     GLdouble host_depth_range[2];
@@ -1097,6 +1098,7 @@ static int draw_internal(
     host_depth = glIsEnabled(GL_DEPTH_TEST);
     host_cull = glIsEnabled(GL_CULL_FACE);
     host_polygon_offset = glIsEnabled(GL_POLYGON_OFFSET_FILL);
+    host_rasterizer_discard = glIsEnabled(GL_RASTERIZER_DISCARD);
     glGetBooleanv(GL_COLOR_WRITEMASK, host_color_mask);
     glGetBooleanv(GL_DEPTH_WRITEMASK, &host_depth_mask);
     glGetIntegerv(GL_DEPTH_FUNC, &host_depth_func);
@@ -1131,6 +1133,7 @@ static int draw_internal(
     glDisable(GL_SCISSOR_TEST);
     glDisable(GL_BLEND);
     glDisable(GL_POLYGON_OFFSET_FILL);
+    glDisable(GL_RASTERIZER_DISCARD);
     glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
     glDepthMask(GL_TRUE);
     glDepthFunc(GL_LESS);
@@ -1218,6 +1221,7 @@ static int draw_internal(
             if (!host_depth) glDisable(GL_DEPTH_TEST);
             if (!host_cull) glDisable(GL_CULL_FACE);
             if (host_polygon_offset) glEnable(GL_POLYGON_OFFSET_FILL);
+            if (host_rasterizer_discard) glEnable(GL_RASTERIZER_DISCARD);
             glBindFramebuffer(GL_DRAW_FRAMEBUFFER, (GLuint)host_draw_fbo);
             glBindFramebuffer(GL_READ_FRAMEBUFFER, (GLuint)host_read_fbo);
             glViewport(host_viewport[0], host_viewport[1],
@@ -1368,6 +1372,7 @@ static int draw_internal(
     if (host_depth) glEnable(GL_DEPTH_TEST);
     if (host_cull) glEnable(GL_CULL_FACE);
     if (host_polygon_offset) glEnable(GL_POLYGON_OFFSET_FILL);
+    if (host_rasterizer_discard) glEnable(GL_RASTERIZER_DISCARD);
     restore_host_bindings(&host_bindings);
     glPixelStorei(GL_PACK_ALIGNMENT, host_pack_alignment);
     glPixelStorei(GL_UNPACK_ALIGNMENT, host_unpack_alignment);
