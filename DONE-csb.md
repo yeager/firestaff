@@ -9263,10 +9263,12 @@ remain open; no software visual parity is claimed.
 ## V2.2 Fresnel domain clamp
 
 The source-lit GGX shader now clamps `dot(view, half)` to the Schlick Fresnel
-domain [0, 1]. In an isolated build with only that line changed, the full
-English F31 original-media GPU probe passed under forced Mesa software GL;
-its previous scene-variation failure is gone. The captured 640x400 scene
-contains textured geometry, but appears brighter than the AMD hardware
-capture. The committed renderer source passed a focused warning-clean syntax
-check. This verifies the isolated GPU path, not playable M11 integration,
-emulator parity, or a supported software backend.
+domain [0, 1]. An isolated build using byte-identical committed renderer
+source passes the full English F31 original-media GPU probe under forced Mesa
+software GL; its previous scene-variation failure is gone. The same binary
+passes English and Japanese original-media probes on AMD hardware GL. The
+640x400 English scene captures average 201.7 RGB on both paths, with 30,397
+pixels differing and a 0.13 mean absolute channel difference. The committed
+source also passed a warning-clean C compilation. This verifies the isolated
+GPU path, not playable M11 integration, emulator parity, or a supported
+software backend.

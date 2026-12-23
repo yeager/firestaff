@@ -4070,8 +4070,8 @@ source-media images. Measure end-to-end live V2.2 session setup after
 M11 integration before choosing a loading or warmup policy.
 The BRDF lookup also reuses its view geometry factor; verify the total
 session-open cost in a live F31 launch after the frame bridge is wired.
-Compare the isolated CSB V2.2 scene across Mesa software GL and AMD hardware
-GL after the Fresnel clamp. The software probe now passes its original-media
-image checks, but the software capture remains much brighter; calibrate the
-lighting against an emulator state before claiming visual parity or a
-supported software backend.
+Calibrate the isolated CSB V2.2 scene against a matched emulator state before
+claiming visual parity. After the Fresnel clamp, forced Mesa software GL and
+AMD hardware GL both pass the original-media GPU probe and produce similar
+captures, but a playable M11 3D presentation and supported-device policy
+remain open.
