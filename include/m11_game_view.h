@@ -3810,6 +3810,14 @@ int M11_GameView_ProbeDrawDm1Media009Object(
 void M11_GameView_GetDm1FloorItemHostPresentationReceipt(
     M11_Dm1FloorItemHostPresentationReceipt* outReceipt);
 
+/* Copy the decoded GRAPHICS.DAT source bitmap selected by the latest real
+ * F0115 floor-item draw. Caller owns pixels; no asset pointer escapes. The
+ * bitmap remains indexed and requires the source palette/scale/blit plan. */
+int M11_GameView_CopyDm1FloorItemSourceIndexed(
+    M11_GameViewState* state, unsigned char* pixels, unsigned int capacity,
+    unsigned int* outWidth, unsigned int* outHeight,
+    int* outTransparentColor);
+
 /* F0115's F0121/F0124 alcove invocation is a separate wall lane.  It uses
  * the same original C10/F0791 object material but must never impersonate a
  * floor-object capture. */

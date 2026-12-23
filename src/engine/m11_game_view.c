@@ -106408,6 +106408,34 @@ void M11_GameView_GetDm1FloorItemHostPresentationReceipt(
     }
 }
 
+int M11_GameView_CopyDm1FloorItemSourceIndexed(
+    M11_GameViewState* state, unsigned char* pixels, unsigned int capacity,
+    unsigned int* outWidth, unsigned int* outHeight,
+    int* outTransparentColor)
+{
+    const M11_Dm1FloorItemHostPresentationReceipt* receipt =
+        &s_m11_dm1_floor_item_host_presentation_receipt;
+    const M11_AssetSlot* slot;
+    unsigned int count;
+    if (!state || !pixels || !outWidth || !outHeight ||
+        !outTransparentColor || !receipt->valid || !receipt->floorItemLane ||
+        receipt->graphicsId < 0 || !m11_is_dm1_source_kind(state->sourceKind))
+        return 0;
+    slot = M11_AssetLoader_Load(&state->assetLoader,
+                                (unsigned int)receipt->graphicsId);
+    if (!slot || !slot->loaded || !slot->pixels || !slot->width ||
+        !slot->height || slot->width != (unsigned int)receipt->assetWidth ||
+        slot->height != (unsigned int)receipt->assetHeight ||
+        slot->width > 1024u || slot->height > 1024u ||
+        slot->width > capacity / slot->height) return 0;
+    count = slot->width * slot->height;
+    memcpy(pixels, slot->pixels, count);
+    *outWidth = slot->width;
+    *outHeight = slot->height;
+    *outTransparentColor = receipt->transparentColor;
+    return 1;
+}
+
 void M11_GameView_GetDm1AlcoveItemHostPresentationReceipt(
     M11_Dm1FloorItemHostPresentationReceipt* outReceipt)
 {

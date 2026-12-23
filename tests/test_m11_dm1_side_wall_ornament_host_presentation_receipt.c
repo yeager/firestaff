@@ -444,6 +444,9 @@ static int check_original_native_item_pose(const M11_GameLaunchSpec* spec, const
 {
     M11_GameViewState* state=calloc(1,sizeof(*state));
     unsigned char framebuffer[64000];
+    unsigned char sourcePixels[32u * 13u];
+    unsigned int sourceWidth=0, sourceHeight=0;
+    int transparentColor=-1;
     M11_Dm1FloorItemHostPresentationReceipt receipt={0};
     int ok=0;
     if(!state)return 0;
@@ -468,6 +471,14 @@ static int check_original_native_item_pose(const M11_GameLaunchSpec* spec, const
        receipt.usesF0791Blit||!receipt.destinationPixelsChanged||
        receipt.destinationX!=72||receipt.destinationY!=120||
        receipt.destinationW!=20||receipt.destinationH!=8)goto done;
+    if (!M11_GameView_CopyDm1FloorItemSourceIndexed(
+            state, sourcePixels, sizeof(sourcePixels), &sourceWidth,
+            &sourceHeight, &transparentColor) || sourceWidth != 32u ||
+        sourceHeight != 13u || transparentColor != 10 ||
+        !memchr(sourcePixels, 10, sizeof(sourcePixels)) ||
+        M11_GameView_CopyDm1FloorItemSourceIndexed(
+            state, sourcePixels, sizeof(sourcePixels)-1, &sourceWidth,
+            &sourceHeight, &transparentColor)) goto done;
     printf("PASS: original %s controlled map0 pose (1,11,E) renders unmodified Thing0x6892 at (2,11) through live F0115 graphic388, rect72,120 20x8; party pose only, no records synthesized\n",edition);
     ok=1;
 done:
