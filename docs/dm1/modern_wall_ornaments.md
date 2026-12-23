@@ -29,3 +29,6 @@ The same test with `FIRESTAFF_DM1_WALL_INSCRIPTION_HOST_PROBE=1` checks
 native text on maps 3 and 6. Adding
 `FIRESTAFF_DM1_WALL_INSCRIPTION_GPU_PROBE=1` verifies both GPU masks.
 This is a bounded visual test and does not establish full dungeon parity.
+
+The static and ornament pages expire when the party pose or game tick changes.
+The original-media pose probe checks stale-page rejection before another draw.

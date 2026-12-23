@@ -2342,6 +2342,8 @@ static M11_Dm1F0128PerSquareSchedulerReceipt
  * This records the current draw, without mutating assets or redrawing it. */
 static struct {
     const M11_GameViewState *owner;
+    int mapIndex, partyX, partyY, direction;
+    unsigned int gameTick;
     uint8_t pixels[224u * 136u]; /* 1 wall, 2 floor, 3 ceiling */
 } s_m11_dm1_modern_static_ownership;
 
@@ -67911,6 +67913,11 @@ static void m11_draw_viewport_background(const M11_GameViewState* state,
                        (size_t)y * DM1_VIEWPORT_WIDTH,
                    y < ceiling_height ? 3 : 2, DM1_VIEWPORT_WIDTH);
         s_m11_dm1_modern_static_ownership.owner = state;
+        s_m11_dm1_modern_static_ownership.mapIndex = state->world.party.mapIndex;
+        s_m11_dm1_modern_static_ownership.partyX = state->world.party.mapX;
+        s_m11_dm1_modern_static_ownership.partyY = state->world.party.mapY;
+        s_m11_dm1_modern_static_ownership.direction = state->world.party.direction;
+        s_m11_dm1_modern_static_ownership.gameTick = state->world.gameTick;
         if (m11_dm1_modern_general_static_capture(state) &&
             getenv("FIRESTAFF_DM1_MODERN_WALL_ORNAMENTS") &&
             strcmp(getenv("FIRESTAFF_DM1_MODERN_WALL_ORNAMENTS"), "1") == 0) {
@@ -107200,6 +107207,18 @@ unsigned int M11_GameView_GetDm1FloorItemDrawCount(void)
     return s_m11_dm1_floor_item_draw_count;
 }
 
+/* A captured page belongs to one source view, even when it contains no
+ * dynamic draws. Never authorize a later pose with an empty stale list. */
+static int m11_dm1_modern_static_page_current(const M11_GameViewState *state)
+{
+    return state && s_m11_dm1_modern_static_ownership.owner == state &&
+        s_m11_dm1_modern_static_ownership.mapIndex == state->world.party.mapIndex &&
+        s_m11_dm1_modern_static_ownership.partyX == state->world.party.mapX &&
+        s_m11_dm1_modern_static_ownership.partyY == state->world.party.mapY &&
+        s_m11_dm1_modern_static_ownership.direction == state->world.party.direction &&
+        s_m11_dm1_modern_static_ownership.gameTick == state->world.gameTick;
+}
+
 int M11_GameView_CopyDm1ModernWallOrnamentsRgba(
     const M11_GameViewState *state, uint8_t *rgba, size_t capacity,
     unsigned int *outOpaqueCount)
@@ -107207,6 +107226,7 @@ int M11_GameView_CopyDm1ModernWallOrnamentsRgba(
     uint8_t palette[256][3];
     unsigned int count = 0;
     if (!state || !rgba || !outOpaqueCount || capacity < 224u * 136u * 4u ||
+        !m11_dm1_modern_static_page_current(state) ||
         s_m11_dm1_modern_wall_ornaments.owner != state ||
         s_m11_dm1_modern_wall_ornaments.invalid ||
         !M11_Render_CopyIndexedPaletteRgb8(palette)) return 0;
@@ -107228,7 +107248,7 @@ int M11_GameView_CopyDm1ModernStaticOwnership(
     const M11_GameViewState *state, uint8_t *pixels, size_t capacity)
 {
     if (!state || !pixels || capacity < 224u * 136u ||
-        s_m11_dm1_modern_static_ownership.owner != state) return 0;
+        !m11_dm1_modern_static_page_current(state)) return 0;
     /* F0107 ornaments and native M648 glyphs can share the captured wall
      * page. Translated glyphs, missing materials and overflow fail closed. */
     if (m11_dm1_modern_general_static_capture(state)) {

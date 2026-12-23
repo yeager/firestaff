@@ -641,6 +641,18 @@ static int probe_wall_ornaments(M11_GameViewState *s)
         if(!M11_GameView_CopyDm1ModernStaticOwnership(s,owner,sizeof(owner))||
            !M11_GameView_CopyDm1ModernWallOrnamentsRgba(s,rgba,sizeof(rgba),
                 &opaque))return 0;
+        if(pose==3) {
+            /* The source page must expire before another draw at a new pose. */
+            s->world.party.direction=(s->world.party.direction+1)&3;
+            int staleOwner=M11_GameView_CopyDm1ModernStaticOwnership(s,owner,sizeof(owner));
+            int staleWall=M11_GameView_CopyDm1ModernWallOrnamentsRgba(
+                s,rgba,sizeof(rgba),&opaque);
+            s->world.party.direction=(s->world.party.direction+3)&3;
+            ++s->world.gameTick;
+            int staleTick=M11_GameView_CopyDm1ModernStaticOwnership(s,owner,sizeof(owner));
+            --s->world.gameTick;
+            if(staleOwner||staleWall||staleTick)return 0;
+        }
         if(opaque) {
             if(!M11_Render_CopyIndexedPaletteRgb8(palette))return 0;
             for(int y=0;y<136;y++)for(int x=0;x<224;x++) {
