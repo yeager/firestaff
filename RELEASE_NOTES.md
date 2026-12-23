@@ -3,6 +3,10 @@
 - Verify an opt-in two-creature PC34 Modern view against both original
   F0115 cutouts on CPU and hidden OpenGL. A wider five-creature view remains
   Classic because a corridor sensor is unrepresented.
+- Add opt-in Modern projectile presentation from the bounded PC34 F0115
+  C14 draw list. Live slot identity and exact post-render source masks gate
+  the CPU and GPU path. Original fireball and Arrow flight frames pass;
+  unsupported visual states retain Classic fallback.
 
 - Extend the opt-in wall surface path to native PC34 inscriptions. Maps 3 and
   6 pass source-color and CPU/GPU ownership checks. Translated glyphs and

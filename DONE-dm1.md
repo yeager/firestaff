@@ -10987,3 +10987,11 @@ both members of C04 group `0x1009`. Opt-in Modern CPU and hidden OpenGL each
 match the complete doubled F0115 cutout union of 13,080 pixels. The wider
 five-creature view at `(0,19,E)` remains correctly guarded by an
 unrepresented corridor sensor.
+## Opt-in Modern source projectile draw binding (2026-12-24)
+
+The live presenter now validates bounded PC34 F0115 C14 draw receipts
+against active slots and exact post-render source masks. Original-media
+public fireball T448/T449 and Arrow T11/T12 frames retain their 1,752 and
+348-pixel projectile silhouettes. Arrow CPU/GPU host owner pages match,
+the public fireball isolated GPU mask matches, and the Arrow gameplay
+impact remains intact. See `docs/dm1/modern_source_projectile_draws.md`.

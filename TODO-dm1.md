@@ -763,6 +763,11 @@ Arrow frames with exact cutout masks. Extend Modern geometry and source
 object coverage to the five-creature map1 `(0,19,E)` view; its current host
 fallback is an existing visual-state guard.
 
+The source projectile draw-list presenter reuses authenticated C14 slots
+across Arrow and public fireball frames. Verify a live multi-projectile
+source frame and broaden visual-state admission only with matching object
+and static ownership checks.
+
 ## Latest unassisted route and native prerequisites (2026-12-11)
 
 An unpublished normal-resource replay verifies original zero-based map3
