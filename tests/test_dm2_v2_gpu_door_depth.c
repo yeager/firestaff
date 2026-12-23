@@ -101,8 +101,6 @@ int main(void)
     rgb8[9][2] = 20;
     snapshot = dm2_v2_door_material_snapshot_create(&source, rgb8);
     if (!snapshot) goto done;
-    material = dm2_v2_gpu_door_material_upload_snapshot(device, snapshot);
-    if (!material) goto done;
     shaders.vertex_code = scene_vert;
     shaders.vertex_size = scene_vert_size;
     shaders.fragment_code = scene_frag;
@@ -167,6 +165,9 @@ int main(void)
         const uint8_t *mapped;
         int submitted = 0;
         door.forward = case_index == 1 ? 2 : 0;
+        if (case_index == 1 && commands)
+            material = dm2_v2_gpu_door_material_record_upload(
+                device, commands, snapshot);
         if (!commands || !dm2_v2_scene_door_panel_pose(&door, &pose) ||
             !dm2_v2_gpu_scene_draw_mesh(&scene, commands,
                 color, &frame, &mesh)) goto case_fail;

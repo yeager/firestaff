@@ -20,4 +20,12 @@ SDL_GPUTexture *dm2_v2_gpu_door_material_upload_snapshot(
     SDL_GPUDevice *device,
     const DM2_V2_DoorMaterialSnapshot *snapshot);
 
+/* Record an upload in the caller's command buffer before its render pass.
+ * SDL retains the staging resource until pending GPU use completes. The
+ * caller owns and submits commands, and releases the returned texture after
+ * its last frame use. No fence or GPU idle wait occurs in this function. */
+SDL_GPUTexture *dm2_v2_gpu_door_material_record_upload(
+    SDL_GPUDevice *device, SDL_GPUCommandBuffer *commands,
+    const DM2_V2_DoorMaterialSnapshot *snapshot);
+
 #endif

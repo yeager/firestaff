@@ -2,8 +2,8 @@
 
 #include <string.h>
 
-SDL_GPUTexture *dm2_v2_gpu_door_material_upload_snapshot(
-    SDL_GPUDevice *device,
+SDL_GPUTexture *dm2_v2_gpu_door_material_record_upload(
+    SDL_GPUDevice *device, SDL_GPUCommandBuffer *commands,
     const DM2_V2_DoorMaterialSnapshot *snapshot)
 {
     SDL_GPUTextureCreateInfo texture_info = {0};
@@ -12,12 +12,10 @@ SDL_GPUTexture *dm2_v2_gpu_door_material_upload_snapshot(
     SDL_GPUTextureRegion destination = {0};
     SDL_GPUTexture *texture = NULL;
     SDL_GPUTransferBuffer *transfer = NULL;
-    SDL_GPUCommandBuffer *commands = NULL;
     SDL_GPUCopyPass *pass = NULL;
-    SDL_GPUFence *fence = NULL;
     void *mapped;
     size_t byte_count;
-    if (!device || !snapshot || !snapshot->rgba || !snapshot->width ||
+    if (!device || !commands || !snapshot || !snapshot->rgba || !snapshot->width ||
         !snapshot->height || snapshot->width > 1024u ||
         snapshot->height > 1024u) return NULL;
     byte_count = (size_t)snapshot->width * snapshot->height * 4u;
@@ -40,8 +38,6 @@ SDL_GPUTexture *dm2_v2_gpu_door_material_upload_snapshot(
     if (!mapped) goto fail;
     memcpy(mapped, snapshot->rgba, byte_count);
     SDL_UnmapGPUTransferBuffer(device, transfer);
-    commands = SDL_AcquireGPUCommandBuffer(device);
-    if (!commands) goto fail;
     pass = SDL_BeginGPUCopyPass(commands);
     if (!pass) goto fail;
     source.transfer_buffer = transfer;
@@ -54,21 +50,45 @@ SDL_GPUTexture *dm2_v2_gpu_door_material_upload_snapshot(
     SDL_UploadToGPUTexture(pass, &source, &destination, false);
     SDL_EndGPUCopyPass(pass);
     pass = NULL;
-    fence = SDL_SubmitGPUCommandBufferAndAcquireFence(commands);
-    commands = NULL;
-    if (!fence) goto fail;
-    if (!SDL_WaitForGPUFences(device, true, &fence, 1u)) goto fail;
-    SDL_ReleaseGPUFence(device, fence);
+    /* SDL defers destruction while the recorded upload still references
+     * staging memory; a following render pass in commands sees the copy. */
     SDL_ReleaseGPUTransferBuffer(device, transfer);
     return texture;
 fail:
     if (pass) SDL_EndGPUCopyPass(pass);
-    if (commands) SDL_CancelGPUCommandBuffer(commands);
-    else if (transfer) SDL_WaitForGPUIdle(device);
-    if (fence) SDL_ReleaseGPUFence(device, fence);
     if (transfer) SDL_ReleaseGPUTransferBuffer(device, transfer);
     if (texture) SDL_ReleaseGPUTexture(device, texture);
     return NULL;
+}
+
+SDL_GPUTexture *dm2_v2_gpu_door_material_upload_snapshot(
+    SDL_GPUDevice *device,
+    const DM2_V2_DoorMaterialSnapshot *snapshot)
+{
+    SDL_GPUCommandBuffer *commands;
+    SDL_GPUTexture *texture;
+    SDL_GPUFence *fence;
+    if (!device) return NULL;
+    commands = SDL_AcquireGPUCommandBuffer(device);
+    if (!commands) return NULL;
+    texture = dm2_v2_gpu_door_material_record_upload(device, commands,
+                                                      snapshot);
+    if (!texture) {
+        SDL_CancelGPUCommandBuffer(commands);
+        return NULL;
+    }
+    fence = SDL_SubmitGPUCommandBufferAndAcquireFence(commands);
+    if (!fence) {
+        SDL_ReleaseGPUTexture(device, texture);
+        return NULL;
+    }
+    if (!SDL_WaitForGPUFences(device, true, &fence, 1u)) {
+        SDL_ReleaseGPUFence(device, fence);
+        SDL_ReleaseGPUTexture(device, texture);
+        return NULL;
+    }
+    SDL_ReleaseGPUFence(device, fence);
+    return texture;
 }
 
 SDL_GPUTexture *dm2_v2_gpu_door_material_upload(

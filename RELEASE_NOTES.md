@@ -13,6 +13,9 @@
 - Map a fully sourced closed DM2 door to the optional V2 scene's unit-cell
   center, with a mounted DOS pose check. Panel dimensions and animation still
   need source matching before playable composition.
+- Allow the opt-in DM2 V2 door texture upload to be recorded in the same GPU
+  command buffer as scene rendering, removing its per-upload fence wait from
+  that path. A live texture cache and playable frame owner remain open.
 - Extend the DM2 V2 read-only dungeon window to three tiles ahead and select
   mounted distance-two and distance-three door image entries.
 - Extend the opt-in DM1 Modern viewport with source-owned doors, pits, stairs,

@@ -4017,3 +4017,14 @@ panel, while the mounted DOS New Game map-2 door at (19,10) from (19,11)
 confirms the live closed panel center (0,0,1). The unit width and height are
 provisional 3D geometry; original screen footprint, opening motion, other
 editions and playable viewport composition remain unverified.
+
+## DM2 V2 recorded door texture upload
+
+The optional GPU material module can now record its bounded sRGB door texture
+upload into a caller-owned command buffer without submitting or waiting for
+a fence. The offscreen depth test records upload, scene geometry and panel
+sampling in one submission and checks the resulting front, rear and keyed
+pixels. The existing load-time helper uses the same upload path and still
+passes synthetic and mounted DOS image readback. The mounted DOS live-frame
+GPU check and full New Game regression also pass locally. Active-frame
+integration still needs a source-identity texture cache and a frame owner.
