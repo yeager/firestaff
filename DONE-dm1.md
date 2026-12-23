@@ -10860,3 +10860,13 @@ scene, and destroys it on manifest change. The focused specular environment
 test and M11 build pass. A warm 448x272 CPU fixture measured 16.2 ms per
 frame with filtered reflections versus 13.2 ms before binding; this cost
 keeps broader real-time performance and visual parity open.
+
+## Modern filtered diffuse HDRI parity (2026-12-23)
+
+The CPU renderer now samples the same 16x8 cosine-weighted HDRI diffuse
+irradiance map as the GPU. Nine focused CPU/GPU fixtures passed; dielectric
+HDR mean error fell from about 0.007 to 0.0007–0.0014 across roughness and
+normal-map variants. Reusing the filtered sample for shared normals kept
+the HDR result unchanged and reduced a warm 448x272 CPU fixture from
+16.7 ms to 15.0 ms. This is component parity, not a complete live-frame
+or emulator visual match.

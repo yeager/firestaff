@@ -1,5 +1,9 @@
 # Unreleased development notes
 
+- Match Modern DM1 CPU diffuse HDRI to the GPU irradiance map, and reuse
+  filtered samples across pixels with the same normal. Focused CPU/GPU HDR
+  error fell while warm CPU render cost remained near 15 ms at 448×272.
+
 - The opt-in Modern DM1 HDRI preview now binds its filtered specular
   environment to live CPU materials and rebuilds it when the manifests
   change. This improves rough-surface reflections while retaining the
