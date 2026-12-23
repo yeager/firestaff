@@ -143,6 +143,44 @@ static void specular_prefilter(const Dm1ModernEnvironment *environmentImage,
  if(weight>0.0f)for(c=0;c<3;c++)out[c]/=weight;
 }
 
+static void environment_sample_image(const Dm1ModernEnvironment *env,
+ const float direction[3],float out[3]){
+ float u=atan2f(direction[2],direction[0])/6.2831853f+0.5f;
+ float v=acosf(limit(direction[1],-1.0f,1.0f))/3.14159265f;
+ int x=(int)floorf(u*env->width),y=(int)(v*env->height),c;
+ x=(x%env->width+env->width)%env->width;
+ if(y>=env->height)y=env->height-1;
+ for(c=0;c<3;c++)out[c]=fmaxf(0.0f,
+     env->linearRgb[(size_t)y*env->strideFloats+x*3+c]);
+}
+
+static void diffuse_irradiance_texel(const Dm1ModernEnvironment *env,
+ float u,float v,float out[3]){
+ float normal[3],tangent[3],bitangent[3],theta=v*3.14159265f;
+ int i,c;
+ normal[0]=cosf((u-0.5f)*6.2831853f)*sinf(theta);
+ normal[1]=cosf(theta);
+ normal[2]=sinf((u-0.5f)*6.2831853f)*sinf(theta);
+ tangent[0]=-normal[2];tangent[1]=0.0f;tangent[2]=normal[0];
+ {float length=sqrtf(tangent[0]*tangent[0]+tangent[2]*tangent[2]);
+  if(length<0.0001f){tangent[0]=1.0f;tangent[2]=0.0f;}
+  else{tangent[0]/=length;tangent[2]/=length;}}
+ bitangent[0]=normal[1]*tangent[2];
+ bitangent[1]=normal[2]*tangent[0]-normal[0]*tangent[2];
+ bitangent[2]=-normal[1]*tangent[0];
+ out[0]=out[1]=out[2]=0.0f;
+ for(i=0;i<32;i++){
+  float radius=sqrtf((i+0.5f)/32.0f);
+  float height=sqrtf(fmaxf(0.0f,1.0f-radius*radius));
+  float angle=6.2831853f*specular_radical_inverse((unsigned)i);
+  float direction[3],radiance[3];
+  for(c=0;c<3;c++)direction[c]=normal[c]*height+
+      radius*(tangent[c]*cosf(angle)+bitangent[c]*sinf(angle));
+  environment_sample_image(env,direction,radiance);
+  for(c=0;c<3;c++)out[c]+=radiance[c]/32.0f;
+ }
+}
+
 /* Split-sum BRDF integration matches the optional GPU's 64x64 lookup. */
 static void specular_integrate_brdf(float ndotv,float rough,float out[2]){
  float view[3]={sqrtf(fmaxf(0.0f,1.0f-ndotv*ndotv)),0.0f,ndotv};
@@ -183,6 +221,8 @@ int dm1_modern_specular_environment_build(Dm1ModernSpecularEnvironment *owned,
  if(!replacement.rgb)return 0;
  replacement.brdf=(float *)malloc(64u*64u*2u*sizeof(float));
  if(!replacement.brdf){free(replacement.rgb);return 0;}
+ replacement.diffuse=(float *)malloc(16u*8u*3u*sizeof(float));
+ if(!replacement.diffuse){free(replacement.brdf);free(replacement.rgb);return 0;}
  for(level=0;level<DM1_MODERN_SPECULAR_LEVELS;level++){
   int width=128>>level,height=64>>level;
   float rough=fmaxf(0.04f,(float)level/(DM1_MODERN_SPECULAR_LEVELS-1));
@@ -198,6 +238,9 @@ int dm1_modern_specular_environment_build(Dm1ModernSpecularEnvironment *owned,
   specular_integrate_brdf((x+0.5f)/64.0f,
       fmaxf(0.04f,(y+0.5f)/64.0f),
       &replacement.brdf[((size_t)y*64+x)*2]);
+ for(y=0;y<8;y++)for(x=0;x<16;x++)
+  diffuse_irradiance_texel(environmentImage,(x+0.5f)/16.0f,
+      (y+0.5f)/8.0f,&replacement.diffuse[((size_t)y*16+x)*3]);
  replacement.sourceRgb=environmentImage->linearRgb;
  replacement.sourceWidth=environmentImage->width;
  replacement.sourceHeight=environmentImage->height;
@@ -211,6 +254,7 @@ void dm1_modern_specular_environment_destroy(Dm1ModernSpecularEnvironment *owned
  if(!owned)return;
  free(owned->rgb);
  free(owned->brdf);
+ free(owned->diffuse);
  memset(owned,0,sizeof(*owned));
 }
 
@@ -284,6 +328,35 @@ static int specular_environment_sample(const Dm1ModernScene *scene,
  return 1;
 }
 
+static int diffuse_environment_sample(const Dm1ModernScene *scene,
+ const float direction[3],float out[3]){
+ const Dm1ModernSpecularEnvironment *cache=scene->specularEnvironment;
+ float u,v,px,py,tx,ty;
+ int x0,x1,y0,y1,c;
+ const float *a,*b,*d,*e;
+ if(!cache||!cache->diffuse||
+    cache->sourceRgb!=scene->environment.linearRgb||
+    cache->sourceWidth!=scene->environment.width||
+    cache->sourceHeight!=scene->environment.height||
+    cache->sourceStrideFloats!=scene->environment.strideFloats)return 0;
+ u=atan2f(direction[2],direction[0])/6.2831853f+0.5f;
+ v=acosf(limit(direction[1],-1.0f,1.0f))/3.14159265f;
+ px=u*16.0f-0.5f;py=v*8.0f-0.5f;
+ x0=(int)floorf(px);y0=(int)floorf(py);x1=x0+1;y1=y0+1;
+ tx=px-x0;ty=py-y0;
+ x0=(int)((unsigned)x0&15u);x1=(int)((unsigned)x1&15u);
+ if(y0<0)y0=0;if(y0>7)y0=7;
+ if(y1<0)y1=0;if(y1>7)y1=7;
+ a=cache->diffuse+((size_t)y0*16+x0)*3;
+ b=cache->diffuse+((size_t)y0*16+x1)*3;
+ d=cache->diffuse+((size_t)y1*16+x0)*3;
+ e=cache->diffuse+((size_t)y1*16+x1)*3;
+ for(c=0;c<3;c++)
+  out[c]=(a[c]+(b[c]-a[c])*tx)*(1.0f-ty)+
+      (d[c]+(e[c]-d[c])*tx)*ty;
+ return 1;
+}
+
 enum { ENV_DIFFUSE_CACHE_SIZE = 4096 };
 typedef struct EnvironmentDiffuseEntry {
  uint32_t bits[3];
@@ -307,7 +380,8 @@ static void environment_diffuse_cached(const Dm1ModernScene *s,
       (bits[2]*UINT32_C(0xc2b2ae3d));
  entry=&cache->entries[hash&(ENV_DIFFUSE_CACHE_SIZE-1)];
  if(!entry->valid||memcmp(entry->bits,bits,sizeof(bits))!=0){
-  environment(s,direction,entry->rgb);
+  if(!diffuse_environment_sample(s,direction,entry->rgb))
+   environment(s,direction,entry->rgb);
   memcpy(entry->bits,bits,sizeof(bits));
   entry->valid=1;
  }
@@ -528,6 +602,7 @@ static void shade(const Dm1ModernScene *s,unsigned id,const float geometryN[3],
  float rough=limit(r?r[0]/255.0f:m->roughness,0.04f,1.0f);
  float metal=limit(m->metallic,0.0f,1.0f),ndotl,ndotv,ndoth,vdoth,alpha2,d,g,fog;
  float point[3],pointDistance,pointFactor=0.0f;
+ float pointHalf[3]={0.0f,0.0f,0.0f};
  int c,filteredSpecular;
  for(c=0;c<3;c++){
   base[c]=limit(m->baseColor[c],0.0f,1.0f)*(a?s->srgbToLinear[a[c]]:1.0f)*
@@ -551,13 +626,18 @@ static void shade(const Dm1ModernScene *s,unsigned id,const float geometryN[3],
  unit(light);for(c=0;c<3;c++)halfway[c]=light[c]+view[c];unit(halfway);
  for(c=0;c<3;c++)point[c]=s->pointLightPosition[c]-position[c];
  pointDistance=sqrtf(dot(point,point));
- if(s->pointLightRadius>0.0f&&pointDistance>0.0001f&&
+ if(s->pointLightIntensity>0.0f&&s->pointLightRadius>0.0f&&
+    pointDistance>0.0001f&&
     pointDistance<s->pointLightRadius){
   float falloff=1.0f-pointDistance/s->pointLightRadius;
   unit(point);
   pointFactor=falloff*falloff*limit(dot(normal,point),0.0f,1.0f)*
       fmaxf(0.0f,s->pointLightIntensity)*
       (pointShadow?point_shadow_visibility(s,pointShadow,position):1.0f);
+  if(pointFactor>0.0f){
+  for(c=0;c<3;c++)pointHalf[c]=view[c]+point[c];
+  unit(pointHalf);
+  }
  }
  for(c=0;c<3;c++)reflection[c]=2.0f*dot(normal,view)*normal[c]-view[c];
  unit(reflection);environment_diffuse_cached(s,normal,envDiffuse,environmentCache);
@@ -583,7 +663,21 @@ static void shade(const Dm1ModernScene *s,unsigned id,const float geometryN[3],
           f0*environmentBrdf[0]+environmentBrdf[1]:
           fresnel*(1.0f-rough));
   float pointDirect=base[c]*(1.0f-metal)*s->pointLightColor[c]*pointFactor/3.14159265f;
-  out[c]=(direct+ambient+pointDirect)*(1.0f-fog)+s->environmentColor[c]*fog;
+  float pointSpecular=0.0f;
+  if(pointFactor>0.0f){
+  float pointNl=limit(dot(normal,point),0.0f,1.0f);
+  float pointNh=limit(dot(normal,pointHalf),0.0f,1.0f);
+  float pointVh=limit(dot(view,pointHalf),0.0f,1.0f);
+  float pointD=alpha2/(3.14159265f*powf(pointNh*pointNh*(alpha2-1.0f)+1.0f,2.0f));
+  float pointG=(2.0f*ndotv/(ndotv+sqrtf(alpha2+(1.0f-alpha2)*ndotv*ndotv)))*
+      (2.0f*pointNl/(pointNl+sqrtf(alpha2+(1.0f-alpha2)*pointNl*pointNl)+0.0001f));
+  float pointF=f0+(1.0f-f0)*powf(1.0f-pointVh,5.0f);
+  float pointSpecularFactor=pointD*pointG*pointF/
+      (4.0f*ndotv*pointNl+0.0001f);
+  pointSpecular=pointSpecularFactor*s->pointLightColor[c]*pointFactor;
+  }
+  out[c]=(direct+ambient+pointDirect+pointSpecular)*(1.0f-fog)+
+      s->environmentColor[c]*fog;
  }
  if(s->atmosphere.density>0.0f&&s->atmosphere.maxOpacity>0.0f){
   float density=limit(s->atmosphere.density,0.0f,0.25f);
@@ -956,6 +1050,9 @@ int dm1_modern_contact_shadows(const Dm1ModernScene *s,
    float shift=fminf(0.6f,height*0.28f/ly);
    cx-=lx*shift;cz-=lz*shift;
   }
+  if(cx<0.0f||cz<0.0f||cx>=DM1_MODERN_GRID_SIZE||
+     cz>=DM1_MODERN_GRID_SIZE||
+     s->solid[(int)floorf(cz)][(int)floorf(cx)])continue;
   for(y=frame->height/2;y<frame->height;y++){
    float sy=(frame->height*0.5f-(y+0.5f-camera->jitterY))/focal;
    if(sy>=0.0f)continue;

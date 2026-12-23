@@ -80,7 +80,7 @@ int main(void){
  assert(dm1_modern_specular_environment_build(&cache,&scene->environment,
                                                scene->environmentColor));
  buildMs=(double)(clock()-start)*1000.0/CLOCKS_PER_SEC;
- assert(cache.rgb&&cache.sourceRgb==environmentRgb);
+ assert(cache.rgb&&cache.diffuse&&cache.sourceRgb==environmentRgb);
  {
   Dm1ModernEnvironment invalid=scene->environment;
   float *original=cache.rgb;

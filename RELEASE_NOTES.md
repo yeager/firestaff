@@ -1,5 +1,25 @@
 # Unreleased development notes
 
+- Match Modern DM1 CPU diffuse HDRI to the GPU irradiance map, and reuse
+  filtered samples across pixels with the same normal. Focused CPU/GPU HDR
+  error fell while warm CPU render cost remained near 15 ms at 448×272.
+
+- The opt-in Modern DM1 HDRI preview now binds its filtered specular
+  environment to live CPU materials and rebuilds it when the manifests
+  change. This improves rough-surface reflections while retaining the
+  existing preview gate.
+
+- Skip Modern DM1 point-light GGX work when the light has zero intensity.
+  Focused dark-metal CPU/GPU checks retain the visible point-light response.
+
+- Modern DM1 optional point lights now contribute GGX specular highlights
+  across physically based materials, including metallic objects, with CPU and
+  GPU shading in close agreement.
+
+- Modern DM1 floor contacts now skip a primitive whose projected shadow
+  center lies inside a solid cell, avoiding light leakage from occluded
+  objects across walls.
+
 - Decode the original F31 fireball projectile image for isolated CSB V2.2
   material use, retain source-visible cells and draw fireball, slime,
   default, poison and event-directed lightning pseudo-projectile silhouettes.
@@ -18,6 +38,10 @@
 - Skip disabled bloom and contact AO sampling in Modern DM1 postprocessing.
   The blur-only CPU path is faster while retaining exact output, and the GPU
   presenter skips its bright-pass loop when bloom strength is zero.
+
+- Add an opt-in Modern DM1 T447 floor material calibration. An
+  original-media fixture reduces floor RGB error while preserving PBR
+  normal and roughness maps; broader pose validation remains open.
 
 - Modern DM1 velocity blur now rejects taps across a depth break even when
   both surfaces share one material, preventing near and far stone or object

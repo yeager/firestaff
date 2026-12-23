@@ -323,7 +323,7 @@ static const char fragment_shader[]=
  " vec2 brdf=texture(brdfMap,vec2(nv,rough)).rg;\n"
  " linear+=envDiffuse*base*(1.0-metal)*0.55+envSpec*(f0*brdf.x+brdf.y);\n"
  " vec3 pointVector=pointPosition-vWorldPosition; float pointDistance=length(pointVector);\n"
- " if(pointRadius>0.0&&pointDistance>0.0001&&pointDistance<pointRadius){\n"
+ " if(pointIntensity>0.0&&pointRadius>0.0&&pointDistance>0.0001&&pointDistance<pointRadius){\n"
  " float falloff=1.0-pointDistance/pointRadius;\n"
  " vec2 radial=vWorldPosition.xz-pointPosition.xz;\n"
  " float angle=atan(radial.y,radial.x)/6.2831853+0.5;\n"
@@ -334,8 +334,16 @@ static const char fragment_shader[]=
  " visibility+=radialDistance<=blocker+0.035?1.0:0.0;}visibility/=3.0;}\n"
  " else{float blocker=texture(pointShadowMap,vec2(angle,0.5)).r;\n"
  " visibility=radialDistance<=blocker+0.035?1.0:0.0;}\n"
- " linear+=base*(1.0-metal)*pointColor*pointIntensity*falloff*falloff*\n"
- " max(dot(n,pointVector/pointDistance),0.0)*visibility/3.14159265; }\n"
+ " vec3 pointDir=pointVector/pointDistance;vec3 pointHalf=normalize(v+pointDir);\n"
+ " float pNl=max(dot(n,pointDir),0.0),pNh=max(dot(n,pointHalf),0.0);\n"
+ " float pVh=max(dot(v,pointHalf),0.0);\n"
+ " float pD=a2/(3.14159265*pow(pNh*pNh*(a2-1.0)+1.0,2.0));\n"
+ " float pG=2.0*nv/(nv+sqrt(a2+(1.0-a2)*nv*nv))*\n"
+ " 2.0*pNl/(pNl+sqrt(a2+(1.0-a2)*pNl*pNl)+0.0001);\n"
+ " vec3 pF=f0+(1.0-f0)*pow(1.0-pVh,5.0);\n"
+ " vec3 pSpec=pD*pG*pF/(4.0*nv*pNl+0.0001);\n"
+ " linear+=(base*(1.0-metal)/3.14159265+pSpec)*pointColor*\n"
+ " pointIntensity*falloff*falloff*pNl*visibility; }\n"
  " float fog=1.0-exp(-vDepth*0.025); vec3 shaded=mix(linear,environmentColor,fog);\n"
  " if(atmosphereDensity>0.0&&atmosphereMaxOpacity>0.0){\n"
  " float height=clamp(vWorldPosition.y+0.5,0.0,1.5);\n"
@@ -399,6 +407,7 @@ static const char *present_fragment_shader=
  "   vec2 world=contactCameraXZ+ray*d;\n"
  "   for(int i=0;i<contactCount;i++){\n"
  "    vec4 object=contactPrimitives[i];\n"
+ "    if(object.z<=0.0)continue;\n"
  "    vec2 delta=(world-object.xy)/object.z;float dist2=dot(delta,delta);\n"
  "    if(dist2<1.0){float factor=1.0-object.w*0.38*pow(1.0-dist2,2.0);\n"
  "     hdr*=factor;}\n"
@@ -1638,6 +1647,13 @@ static void prepare_contact_uniforms(GlState *s,const Dm1ModernScene *scene,
   }
   if(ly>0.05f){float shift=fminf(0.6f,height*0.28f/ly);
    cx-=lx*shift;cz-=lz*shift;}
+  if(cx<0.0f||cz<0.0f||cx>=DM1_MODERN_GRID_SIZE||
+     cz>=DM1_MODERN_GRID_SIZE||
+     scene->solid[(int)floorf(cz)][(int)floorf(cx)]){
+   s->contactData[i*4]=cx;s->contactData[i*4+1]=cz;
+   s->contactData[i*4+2]=0.0f;s->contactData[i*4+3]=0.0f;
+   continue;
+  }
   s->contactData[i*4]=cx;s->contactData[i*4+1]=cz;
   s->contactData[i*4+2]=radius;s->contactData[i*4+3]=strength;
  }

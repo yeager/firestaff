@@ -1,5 +1,45 @@
 # Two-pose PC34 wall projection check
 
+## Third authenticated pose: bootstrap facing south
+
+The original PC34 bootstrap at map 0 `(1,3,S)` supplies a third
+public-input depth view without a fabricated pose. Its final F0104/F0098
+ownership has 16,311 wall, 9,970 floor, and 4,183 ceiling native pixels;
+the three classes partition the 224×136 viewport. With the same Modern
+physical scene, wall IoU is 0.7126 at FOV 1.10 (62,802 true positive,
+22,892 false positive, 2,442 false negative doubled pixels) and 0.7198
+at FOV 1.35 (63,019 / 22,309 / 2,225). The same wider FOV leaves the
+near-wall west entrance unchanged at 0.8162 and improves T447 only from
+0.6556 to 0.6654. Thus three authenticated poses still do not support
+a single camera correction. The near wall remains a full-height physical
+occluder where source F0104 preserves floor and ceiling bitmap margins;
+changing FOV cannot expose them. No live camera or mesh change follows
+from this diagnostic.
+
+## Source wall-zone depth contract
+
+ReDMCSB `DUNVIEW.C:581–594` defines the I34E wall frames: central D1C
+is y9–119 (111 pixels), D2C y20–90 (71), and D3C y25–75 (51).
+`DUNVIEW.C:7831–7840` draws the D1C bitmap through its fixed zone.
+At the Modern camera's 1.10-radian horizontal FOV, a 224-pixel source
+viewport gives focal length 182.676 pixels. A one-cell-high physical
+wall at the near faces of D1, D2, and D3 cells (0.5, 1.5, and 2.5
+cells away) would project to approximately 365, 122, and 73 pixels
+before viewport clipping. Fitting the three source heights separately
+would require physical heights 0.304, 0.583, and 0.698 cells. Thus a
+single wall-height adjustment cannot reproduce these three zone frames.
+The source graphics use a depth-dependent artist projection, with F0098
+floor/ceiling underneath and F0104/F0128 zone blits above it. The Modern
+ray marcher instead intersects the first full-height solid boundary.
+
+This calculation explains the authenticated near-wall overfill and the
+limited FOV gains at bootstrap and T447. It also narrows the next
+implementation: retain physical depth for object occlusion, while a
+separate source-zone silhouette controls which wall, floor, or ceiling
+surface is visible at each pixel. The existing same-frame ownership feed
+already supplies that silhouette for three poses; more public-input
+poses and RGB/material checks are needed before default promotion.
+
 Two public original-PC34 poses were compared with the same final-compositor
 graphic differential and the optional Modern 448×272 CPU/hidden-GL scene.
 The entrance pose is the original bootstrap map 0 `(1,3,S)`, turned once

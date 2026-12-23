@@ -38,13 +38,14 @@ typedef struct Dm1ModernEnvironment {
     int strideFloats;
 } Dm1ModernEnvironment;
 
-/* Optional caller-owned GGX environment mip chain. Zero-initialize before
+/* Optional caller-owned filtered environment lighting. Zero-initialize before
  * first build, rebuild when the HDR source changes, and bind explicitly;
  * a null binding preserves legacy CPU reflection bytes. The source image
  * must outlive the binding. */
 typedef struct Dm1ModernSpecularEnvironment {
     float *rgb;
     float *brdf;
+    float *diffuse; /* GPU-matched 16x8 irradiance map. */
     int levelOffset[DM1_MODERN_SPECULAR_LEVELS];
     const float *sourceRgb;
     int sourceWidth,sourceHeight,sourceStrideFloats;
