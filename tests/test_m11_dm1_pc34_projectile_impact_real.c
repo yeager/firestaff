@@ -38,11 +38,14 @@ static double floor_rgb_mae(const uint8_t owner[224u*136u],
     unsigned long long error=0;
     unsigned channels=0;
     unsigned floorMaterial=0,otherMaterial=0;
+    unsigned materialCounts[16]={0};
     if(!owner||!classic||!modern)return -1.0;
     for(int y=66;y<338;y++)for(int x=0;x<448;x++) {
         if(owner[(size_t)((y-66)/2)*224u+(size_t)x/2u]!=2u)continue;
         if(ids&&ids[(size_t)(y-66)*448u+(size_t)x]==1u)++floorMaterial;
         else ++otherMaterial;
+        if(ids&&ids[(size_t)(y-66)*448u+(size_t)x]<16u)
+            ++materialCounts[ids[(size_t)(y-66)*448u+(size_t)x]];
         size_t at=((size_t)y*640u+(size_t)x)*4u;
         for(int c=0;c<3;c++) {
             error+=(unsigned)abs((int)classic[at+c]-(int)modern[at+c]);
@@ -52,6 +55,9 @@ static double floor_rgb_mae(const uint8_t owner[224u*136u],
     if(ids&&getenv("FIRESTAFF_DM1_FLOOR_COLOR_PROBE"))
         fprintf(stderr,"FLOOR_OWNER_MATERIAL floor=%u other=%u\n",
             floorMaterial,otherMaterial);
+    if(ids&&getenv("FIRESTAFF_DM1_FLOOR_COLOR_PROBE"))
+        for(unsigned i=0;i<16u;i++)if(materialCounts[i])
+            fprintf(stderr,"FLOOR_OWNER_MATERIAL_ID id=%u count=%u\n",i,materialCounts[i]);
     return channels?(double)error/channels:-1.0;
 }
 #ifdef FIRESTAFF_ARROW_GL
@@ -751,6 +757,26 @@ int main(void)
                 r.destinationH==11&&copied&&w==22&&h==11&&hash==0x53944ed6u,
                 "original Arrow G455 projected presentation identity and pixels");
         if(getenv("FIRESTAFF_DM1_ARROW_PROJECTILE_HOST_PROBE")) {
+            static uint8_t creatureRgba[64u*60u*4u];
+            unsigned int creatureW=0,creatureH=0;
+            if(getenv("FIRESTAFF_DM1_ARROW_SCREAMER_HOST_PROBE")) {
+                M11_Dm1CreatureHostPresentationReceipt creature={0};
+                unsigned int checksum=2166136261u,opaque=0;
+                M11_GameView_GetDm1CreatureHostPresentationReceipt(&creature);
+                int copiedCreature=M11_GameView_CopyDm1CreatureProjectedRgba(
+                    &s,creatureRgba,sizeof(creatureRgba),&creatureW,&creatureH);
+                if(copiedCreature)for(unsigned int i=0;i<creatureW*creatureH*4u;i++)
+                    checksum=(checksum^creatureRgba[i])*16777619u;
+                if(copiedCreature)for(unsigned int i=0;i<creatureW*creatureH;i++)
+                    opaque+=creatureRgba[i*4u+3u]!=0;
+                REQUIRE(creature.valid&&creature.groupThing==0x1002u&&
+                    creature.graphicsId==603&&creature.destinationX==80&&
+                    creature.destinationY==84&&creature.destinationW==64&&
+                    creature.destinationH==60&&copiedCreature&&
+                    creatureW==64u&&creatureH==60u&&opaque==2014u&&
+                    checksum==0xdfcc51e3u,
+                    "Arrow Screamer original projected receipt");
+            }
             uint8_t owner[224u*136u];
             static uint16_t ids[448u*272u];
             static uint8_t classicExpanded[640u*400u*4u];
@@ -819,6 +845,11 @@ int main(void)
                    getenv("FIRESTAFF_DM1_MODERN_SOURCE_SURFACE")&&
                    strcmp(getenv("FIRESTAFF_DM1_MODERN_SOURCE_SURFACE"),"1")==0)
                     REQUIRE(floorError<100.0,"Arrow flight source floor color");
+                if(getenv("FIRESTAFF_DM1_ARROW_SCREAMER_HOST_PROBE")&&
+                   getenv("FIRESTAFF_DM1_MODERN_MAP1_FLOOR_CALIBRATION")&&
+                   getenv("FIRESTAFF_DM1_MODERN_SOURCE_SURFACE"))
+                    REQUIRE(floorError<60.0,
+                        "Arrow source Screamer restores calibrated floor color");
             }
             for(int y=0;y<400;y++)for(int x=0;x<640;x++)
                 if(x>=448||y<66||y>=338) {
@@ -829,6 +860,33 @@ int main(void)
                     expected,actual,mismatch,outsideChanged);
             REQUIRE(expected==348u&&expected==actual&&!mismatch&&!outsideChanged,
                     "Arrow host object mask and Classic HUD boundary");
+            if(getenv("FIRESTAFF_DM1_ARROW_SCREAMER_HOST_PROBE")) {
+                unsigned int spriteExpected=0,spriteActual=0,spriteMismatch=0;
+                for(int y=0;y<272;y++)for(int x=0;x<448;x++) {
+                    int sx=x/2-80,sy=y/2+33-84;
+                    int want=sx>=0&&sx<64&&sy>=0&&sy<60&&
+                        creatureRgba[((size_t)sy*64u+sx)*4u+3u]!=0;
+                    int have=ids[(size_t)y*448u+x]==6u;
+                    int arrow=ids[(size_t)y*448u+x]==15u;
+                    spriteExpected+=want&&!arrow;
+                    spriteActual+=have;
+                    spriteMismatch+=(want&&!arrow)!=have;
+                }
+                fprintf(stderr,"ARROW_SCREAMER expected=%u actual=%u mismatch=%u\n",
+                    spriteExpected,spriteActual,spriteMismatch);
+                REQUIRE(spriteExpected==spriteActual&&!spriteMismatch,
+                    "Arrow Screamer source cutout mask");
+                unsigned int floorExpected=0,floorActual=0;
+                for(int y=0;y<272;y++)for(int x=0;x<448;x++) {
+                    int sourceFloor=owner[(size_t)(y/2)*224u+(size_t)x/2u]==2u;
+                    floorExpected+=sourceFloor;
+                    floorActual+=sourceFloor&&ids[(size_t)y*448u+x]==1u;
+                }
+                fprintf(stderr,"ARROW_SOURCE_FLOOR expected=%u actual=%u\n",
+                    floorExpected,floorActual);
+                REQUIRE(floorExpected==26532u&&floorActual==floorExpected,
+                    "Arrow source floor material coverage");
+            }
 #ifdef FIRESTAFF_ARROW_GL
             if(gpuProbe) {
                 REQUIRE(arrowGpuCalls==callsBefore+1&&
@@ -836,9 +894,9 @@ int main(void)
                         "Arrow host used GPU backend");
                 unsigned int ownerMismatch=0;
                 for(size_t at=0;at<448u*272u;at++)
-                    if((cpuIds[at]==6u||cpuIds[at]==13u||
+                    if((cpuIds[at]==1u||cpuIds[at]==6u||cpuIds[at]==13u||
                         cpuIds[at]==14u||cpuIds[at]==15u||
-                        ids[at]==6u||ids[at]==13u||
+                        ids[at]==1u||ids[at]==6u||ids[at]==13u||
                         ids[at]==14u||ids[at]==15u)&&cpuIds[at]!=ids[at])
                         ++ownerMismatch;
                 fprintf(stderr,"ARROW_GPU_OWNER_MISMATCH=%u\n",ownerMismatch);

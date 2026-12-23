@@ -12,6 +12,10 @@
   pickup. Other views still require complete source ownership.
 
 - Admit PC34 Modern static wall, floor and ceiling source ownership beyond named poses under a separate opt-in flag; reject frames with unowned wall sensors or inscriptions.
+- Bind the authenticated Arrow-flight Screamer to its exact original PC34
+  projected cutout. Its 8,056 doubled object pixels match the source, all
+  26,532 source floor pixels regain floor material, and GPU masks match CPU.
+
 - Add an opt-in source-authenticated map1 floor color calibration across
   three live Modern DM1 poses. Original-media floor RGB error falls while
   CPU/GPU object ownership, Arrow gameplay, and the Classic HUD boundary

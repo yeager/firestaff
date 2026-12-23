@@ -10947,3 +10947,11 @@ The opt-in general static owner page clears opaque F0107/F0791 ornament
 pixels at their actual raster writes. An original-media three-pose regression
 now admits the wall-sensor view and checks exclusion within its live ornament
 rectangle. Readable inscriptions remain fail closed.
+## Opt-in Modern Arrow Screamer source cutout (2026-12-23)
+
+At the authenticated Arrow-flight pose, the generic Screamer obscured
+15,132 source floor pixels. The G603 source projected cutout now replaces it
+after a same-frame Thing, graphic, rectangle and RGBA hash check. Its doubled
+8,056-pixel silhouette matches exactly, and all 26,532 source floor pixels
+receive floor material. CPU/GPU owner masks and the original Arrow impact
+remain verified.

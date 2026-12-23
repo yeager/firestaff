@@ -19,10 +19,10 @@ in both columns.
 | Two floor weapons, (7,5,E) | 107.312 | 48.013 |
 | Arrow flight, (11,5,W) | 124.417 | 99.494 |
 
-The Arrow view still has a large door and floor geometry gap: only 11,400
-of 26,532 source floor pixels receive the floor material. The two-weapon
-view has 25,356 of 25,356. These numbers limit what a material color
-change can fix.
+The initial Arrow view had only 11,400 of 26,532 source floor pixels on
+the floor material. The missing 15,132 pixels were all generic Screamer
+material 4, not door geometry. The source cutout fix described below
+restores all 26,532 floor pixels; the two-weapon view has 25,356 of 25,356.
 
 The live original-media test preserves the two-weapon 728-pixel and Arrow
 348-pixel object masks, with zero CPU/GPU owner mismatches. HUD pixels
@@ -30,5 +30,12 @@ outside the dungeon viewport are unchanged. CPU/GPU presented floor RGB
 MAE is 4.099 in the weapon view and 2.161 in the Arrow view. The original
 Arrow throw still moves the source C14/C49 projectile and reduces the
 Screamer from 56 to 31 HP. The T447 capture keeps the Mummy MAE at 22.646
-and outside-view pixels unchanged. The calibration stays opt-in while the
-remaining source geometry gap and broader gameplay parity are investigated.
+and outside-view pixels unchanged. The calibration stays opt-in while
+broader gameplay parity is investigated.
+
+At the Arrow T11 frame, F0128 owns Thing `0x1002`, G603, destination
+`(80,84)` at 64×60. The projected RGBA FNV-1a hash is `dfcc51e3` with
+2,014 opaque source pixels. The bounded live Modern cutout produces the
+exact 8,056 doubled-pixel mask. With it, calibrated floor RGB MAE is
+48.427 on CPU and 51.834 on hidden GPU, compared with 99.494 before the
+cutout. CPU/GPU floor RGB MAE is 4.115; object owner mismatch remains zero.

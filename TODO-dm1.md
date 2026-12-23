@@ -754,8 +754,9 @@ campaign has not been verified. DM1 playability and parity remain first,
 then CSB and DM2.
 
 The opt-in map1 floor color calibration reduces source RGB error in three
-authenticated poses. Match the remaining Arrow-view door and floor geometry,
-then verify broader live gameplay and visual parity before default admission.
+authenticated poses. The authenticated Arrow Screamer cutout also restores
+the obscured floor; verify broader live gameplay and visual parity before
+default admission.
 
 ## Latest unassisted route and native prerequisites (2026-12-11)
 

@@ -2263,6 +2263,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     static uint8_t sourceStaticOwnership[224 * 136];
     static uint8_t sourceItemRgba[27 * 10 * 4];
     static uint8_t sourceMummyRgba[64 * 82 * 4];
+    static uint8_t sourceArrowScreamerRgba[64 * 60 * 4];
     static uint8_t sourceProjectileRgba[54 * 13 * 4];
     static uint8_t sourceFloorArrowRgba[46 * 5 * 4];
     static uint8_t sourceFloorWeaponRgba[2][64 * 16 * 4];
@@ -2322,6 +2323,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     uint64_t sourceFloorBound = 0;
     int sourceFloorReceipts = 0, sourceFloorKnownSensorPose = 0;
     int sourceMummyBound = 0;
+    int sourceArrowScreamerBound = 0;
     int liveD1Panel = 0;
     int liveD1Requested = 0;
     int wasEligible = previousEligible;
@@ -3104,6 +3106,48 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                         scene.materials[6].baseColor[c] = 1.0f;
                     sourceMummyBound = 1;
                 }
+                if (liveArrowProjectileTrial && !liveArrowNextFrame &&
+                    type == THING_TYPE_GROUP && thing == 0x1002u &&
+                    x == 10 && z == 5) {
+                    /* F0128's same-frame G603 cutout owns the Screamer mask;
+                     * the generic billboard covers source floor pixels. */
+                    M11_Dm1CreatureHostPresentationReceipt sourceScreamer = {0};
+                    unsigned int spriteW = 0, spriteH = 0;
+                    uint32_t checksum = 2166136261u;
+                    Dm1ModernCamera sourceCamera = {0};
+                    Dm1ModernTexture sourceTexture = {
+                        sourceArrowScreamerRgba, 64, 60, 64 * 4};
+                    M11_GameView_GetDm1CreatureHostPresentationReceipt(
+                        &sourceScreamer);
+                    sourceCamera.x = 11.5f;
+                    sourceCamera.z = 5.5f;
+                    sourceCamera.yawRadians = 3.141592654f;
+                    sourceCamera.fieldOfViewRadians = 1.10f;
+                    if (slot != 0 || count != 1 || !sourceScreamer.valid ||
+                        sourceScreamer.groupThing != thing ||
+                        sourceScreamer.graphicsId != 603 ||
+                        sourceScreamer.destinationX != 80 ||
+                        sourceScreamer.destinationY != 84 ||
+                        sourceScreamer.destinationW != 64 ||
+                        sourceScreamer.destinationH != 60 ||
+                        !M11_GameView_CopyDm1CreatureProjectedRgba(
+                            (M11_GameViewState *)view, sourceArrowScreamerRgba,
+                            sizeof(sourceArrowScreamerRgba), &spriteW, &spriteH) ||
+                        spriteW != 64u || spriteH != 60u) return 0;
+                    for (size_t i = 0; i < spriteW * spriteH * 4u; ++i)
+                        checksum = (checksum ^ sourceArrowScreamerRgba[i]) *
+                            16777619u;
+                    if (checksum != 0xdfcc51e3u ||
+                        !dm1_modern_source_creature_from_pc34_rect(
+                            &sourceCamera, 1.0f,
+                            sourceScreamer.destinationX,
+                            sourceScreamer.destinationY,
+                            (int)spriteW, (int)spriteH, 10,
+                            &sourceTexture, &primitive)) return 0;
+                    for (int c = 0; c < 3; ++c)
+                        scene.materials[6].baseColor[c] = 1.0f;
+                    sourceArrowScreamerBound = 1;
+                }
                 if (!dm1_modern_scene_add_primitive(&scene, &primitive)) return 0;
             }
             thing = F0512_DUNGEON_GetThingNext_Compat(things, thing);
@@ -3118,6 +3162,8 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
         for (int c = 0; c < 3; ++c) scene.materials[13].baseColor[c] = 1.0f;
     }
     if (liveT447Trial && !sourceMummyBound) return 0;
+    if (liveArrowProjectileTrial && !liveArrowNextFrame &&
+        !sourceArrowScreamerBound) return 0;
     if (liveFloorArrowTrial && !sourceFloorArrowBound) return 0;
     if (liveFloorWeaponsTrial && sourceFloorWeaponsBound != 3u) return 0;
     if (liveT448ProjectileTrial) {
