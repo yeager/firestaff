@@ -1057,8 +1057,7 @@ static int build_primitives(const Dm1ModernScene *scene,
   a.u=0.0f;a.v=1.0f;b.u=1.0f;b.v=1.0f;
   c.u=1.0f;c.v=0.0f;d.u=0.0f;d.v=0.0f;
   if(layer>=0.0f){
-   int native=p->sprite.width<=128&&p->sprite.height<=128&&
-              (p->sprite.width>64||p->sprite.height>64);
+   int native=p->sprite.width<=128&&p->sprite.height<=128;
    float u=native?p->sprite.width/128.0f:0.5f;
    float v=native?p->sprite.height/128.0f:0.5f;
    b.u=c.u=u;a.v=b.v=v;
@@ -1088,8 +1087,7 @@ static void upload_sprites(GlState *state,const Dm1ModernScene *scene){
   if(!sprite->rgba8||sprite->width<1||sprite->height<1||
      sprite->strideBytes<sprite->width*4)continue;
   memset(surface,0,sizeof(surface));
-  if(sprite->width<=128&&sprite->height<=128&&
-     (sprite->width>64||sprite->height>64)){
+  if(sprite->width<=128&&sprite->height<=128){
    for(y=0;y<sprite->height;y++)
     memcpy(surface+(size_t)y*128u*4u,
            sprite->rgba8+(size_t)y*sprite->strideBytes,

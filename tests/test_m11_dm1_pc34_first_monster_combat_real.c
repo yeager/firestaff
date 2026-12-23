@@ -557,7 +557,10 @@ static int verify_t447_frame_gpu(const Dm1ModernScene *scene,
            hdrError / (N * 3.0),
            (double)ldrError / (N * 3.0), nonfinite,
            1000.0 * (double)(clock() - start) / (CLOCKS_PER_SEC * 20.0));
-    ok = !nonfinite && (!strict || (counts[0] == 4916u * 4u && counts[1] == 240u &&
+    ok = !nonfinite && (strict != 2 || (counts[0] == 438u * 4u &&
+        counts[1] == 240u && counts[2] == 16u &&
+        counts[3] == 1880u * 4u && !mismatches)) &&
+        (strict != 1 || (counts[0] == 4916u * 4u && counts[1] == 240u &&
         counts[2] == 16u && counts[3] == 1880u * 4u && !mismatches));
 done:
     if (!ok) fprintf(stderr, "Modern GL diagnostic stage=%d: %s\n",
@@ -2021,6 +2024,10 @@ static int verify_public_projectile_modern_scene(
         modernOpaque == sourceOpaque && !maskMismatch && !creatureMismatch &&
         !postToneMismatch && buttonOpaque == 240u && !buttonMismatch &&
         itemOpaque == 16u && !itemMismatch;
+#ifdef FIRESTAFF_T447_GL
+    if (ok && getenv("FIRESTAFF_DM1_PUBLIC_PROJECTILE_GL_PROBE"))
+        ok = verify_t447_frame_gpu(scene, &camera, &modern, 2, NULL);
+#endif
 done:
     free(modern.hdrRgb); free(modern.depth); free(modern.normalXyz);
     free(modern.velocityXy); free(modern.materialId); free(tonemapped);
@@ -2723,6 +2730,60 @@ int main(void)
                     projectileOk = verify_public_projectile_modern_scene(
                         &state, projectileFrame, &projectileReceipt,
                         rgba, width, height);
+                if (projectileOk &&
+                    getenv("FIRESTAFF_DM1_PUBLIC_PROJECTILE_HOST_PROBE")) {
+                    static uint16_t hostIds[448u * 272u];
+                    static uint8_t classicExpanded[640u * 400u * 4u];
+                    uint8_t palette6[256][3];
+                    unsigned int hostOpaque = 0, hostMismatch = 0;
+                    unsigned int outsideChanged = 0;
+                    unsigned int tickBefore = state.world.gameTick;
+                    unsigned short thingBefore =
+                        (unsigned short)state.world.projectiles.entries[0].reserved1;
+                    int oldMode = state.presentationMode;
+                    int presentedW = 0, presentedH = 0;
+                    const uint8_t *presented = NULL;
+                    state.presentationMode = M12_PRESENTATION_V22_MODERN;
+                    projectileOk = M11_Render_Init(640, 400, M11_SCALE_2X) == M11_RENDER_OK &&
+                        dm1_viewport_3d_build_pc34_indexed_palette_for_map(
+                            M11_GameView_GetDungeonPaletteIndex(&state),
+                            &state.world.dungeon->maps[1], palette6) &&
+                        M11_Render_SetIndexedPaletteRgb6(palette6) == M11_RENDER_OK &&
+                        M11_Render_ExpandEpxIndexedRGBA(projectileFrame, 320, 200,
+                            classicExpanded, 640 * 4) &&
+                        M11_MainLoop_TestPresentDm1ModernScene(&state, projectileFrame) &&
+                        M11_MainLoop_TestCopyDm1ModernMaterialIds(hostIds,
+                            448u * 272u);
+                    presented = M11_Render_GetPresentedRGBA(&presentedW, &presentedH);
+                    projectileOk = projectileOk && presented &&
+                        presentedW == 640 && presentedH == 400 &&
+                        state.world.gameTick == tickBefore &&
+                        state.world.projectiles.entries[0].reserved3 &&
+                        (unsigned short)state.world.projectiles.entries[0].reserved1 == thingBefore;
+                    if (projectileOk) for (int yy = 0; yy < 272; ++yy)
+                        for (int xx = 0; xx < 448; ++xx) {
+                            int sx = xx / 2 - projectileReceipt.destinationX;
+                            int sy = yy / 2 + 33 - projectileReceipt.destinationY;
+                            int expected = sx >= 0 && sy >= 0 &&
+                                sx < 54 && sy < 13 &&
+                                rgba[((size_t)sy * 54u + (size_t)sx) * 4u + 3u] != 0;
+                            int actual = hostIds[(size_t)yy * 448u + (size_t)xx] == 15u;
+                            hostOpaque += actual;
+                            hostMismatch += actual != expected;
+                        }
+                    if (projectileOk) for (int yy = 0; yy < 400; ++yy)
+                        for (int xx = 0; xx < 640; ++xx)
+                            if (xx >= 448 || yy < 66 || yy >= 338) {
+                                size_t at = ((size_t)yy * 640u + (size_t)xx) * 4u;
+                                outsideChanged += memcmp(presented + at,
+                                    classicExpanded + at, 4u) != 0;
+                            }
+                    printf("PUBLIC_PROJECTILE_HOST modern=%u expected=%u mismatch=%u outside=%u\n",
+                           hostOpaque, 438u * 4u, hostMismatch, outsideChanged);
+                    projectileOk = projectileOk && hostOpaque == 438u * 4u &&
+                        !hostMismatch && !outsideChanged;
+                    state.presentationMode = oldMode;
+                }
                 if (!projectileOk) {
                     fputs("FAIL: public source projectile art receipt differs\n", stderr);
                     M11_GameView_Shutdown(&state);
