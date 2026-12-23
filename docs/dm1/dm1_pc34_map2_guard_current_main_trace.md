@@ -1020,3 +1020,21 @@ damage source within that gate was not isolated. Diagnostic trace and
 shield controller changes were reverted. Original archive unchanged.
 Receipt `.codex-scratch/eye-shield/run-xw2_49d0`, log SHA-256
 `3ac4c770704541f611b2676e712ba68edfa2a2bf6a9b458a053161413d7cb98c`.
+
+A genuinely different public-input lure advanced the original-media
+route. After wall170's verified C06 toggle, the party retreated to
+`(17,21,W)` while Eye43 occupied the southern `(19,23)/(20,23)` choke.
+By T31717 the Eye had moved to `(19,22)` with party HP still `44/88/48`.
+The fresh source route then reached the second stand `(20,23,W)` at
+T31732 with Eye43 at `(18,22)`. Wall169's rendered F0791 button click
+at T31735 registered its C06 bit, and AND166 opened the passage.
+The retained controller change applies this westward retreat only when
+the live Eye occupies the two southern choke squares after the first
+button. The subsequent ordinary route toward Iron282E still failed at
+T31783 with HP `22/48/0`. Two real Katana actions had damaged Eye43
+from 81 to 71 to 66 HP; no third key pickup is claimed. This trial also
+used the paid Teowand SPELLSHIELD diagnostic and skipped the existing
+REST prerequisite. Those temporary trial controls were reverted. The
+original archive remained unchanged. Receipt
+`.codex-scratch/eye-far-lure/run-4xf6r8sw`, log SHA-256
+`e188f7c7b5e56bfeac0029311cb2790738fa8a61ded1420e9a205a08fbd5d85c`.

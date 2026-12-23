@@ -185,6 +185,14 @@ static int dm1_pc34_map5_south_grave_route_real(M11_GameViewState *s,unsigned ch
   int queued=0;for(int q=0;q<dm1wt_event_rows(s);q++){struct TimelineEvent_Compat e;if(dm1wt_event_at(s,q,&e))queued+=e.kind==TIMELINE_EVENT_SQUARE_STATE&&e.mapIndex==5&&e.mapX==21&&e.mapY==24&&e.aux0==6&&e.aux1==2&&e.cell==bit&&e.fireAtTick==t+1;}
   mask^=1<<bit;
   SG_REQUIRE(queued==1&&M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED&&dm1wt_poison(s)&&s->world.things->sensors[166].sensorData==mask&&dm1topaz_word(s->world.things->rawThingData[3]+166*8+2)==((mask<<7)|5),"actual required C06TOGGLE changes precisely its own AND166 bit in both raw and typed state");
+  if(n==0){
+   int eyeX=-1,eyeY=-1;unsigned eyeCells=0;
+   if(locate_group(s,43,&eyeX,&eyeY,&eyeCells)==5&&eyeY==23&&(eyeX==19||eyeX==20)){
+    SG_REQUIRE(s->world.party.champions[0].hp.current>=24&&s->world.party.champions[1].hp.current>=40&&s->world.party.champions[2].hp.current>=24&&dm1sg_wait_route(s,fb,17,21,3)&&s->world.party.champions[0].hp.current>=24&&s->world.party.champions[1].hp.current>=40&&s->world.party.champions[2].hp.current>=24,"ordinary westward retreat draws the live Eye away from the southern button stand before a fresh route plan");
+    fprintf(stderr,"South Eye source lure from first button Eye%d,%d->",eyeX,eyeY);
+    locate_group(s,43,&eyeX,&eyeY,&eyeCells);fprintf(stderr,"%d,%d party%d,%d GT%u\n",eyeX,eyeY,s->world.party.mapX,s->world.party.mapY,s->world.gameTick);
+   }
+  }
   if(n){int out=0;for(int q=0;q<dm1wt_event_rows(s);q++){struct TimelineEvent_Compat e;if(dm1wt_event_at(s,q,&e))out+=e.kind==TIMELINE_EVENT_SQUARE_STATE&&e.mapIndex==5&&e.mapX==20&&e.mapY==21&&e.aux0==7&&e.aux1==0&&e.cell==0&&e.fireAtTick==t+2;}SG_REQUIRE(out==1,"the actual matching AND owns its own outgoing C07SET at dispatchT+Value");}
  }
  SG_REQUIRE(M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED&&dm1wt_poison(s)&&(s->world.dungeon->tiles[5].squareData[20*s->world.dungeon->maps[5].height+21]&4)&&dm1sg_wait_route(s,fb,21,21,0),"real matching AND output opens the key passage before fresh-C04 replanning reaches the actual key alcove");
