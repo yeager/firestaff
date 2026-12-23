@@ -164,9 +164,11 @@ int main(int argc, char **argv)
                          strcmp(argv[4], "--bench-temporal") == 0;
     int bench_motion = argc == 5 &&
                        strcmp(argv[4], "--bench-motion") == 0;
+    int bench_bridge = argc == 5 &&
+                       strcmp(argv[4], "--bench-bridge") == 0;
     int ok = 0;
     if (argc < 4 || argc > 13) {
-        fputs("usage: probe original-DUNGEON.DAT original-GRAPHICS.DAT original-CHTW.EXP [reference.ppm [low-exposure.ppm [actor.ppm [active.ppm [turned.ppm [temporal.ppm [motion.ppm [actor-motion.ppm]]]]]]] | --bench | --bench-actors | --bench-temporal | --bench-motion]\n",
+        fputs("usage: probe original-DUNGEON.DAT original-GRAPHICS.DAT original-CHTW.EXP [reference.ppm [low-exposure.ppm [actor.ppm [active.ppm [turned.ppm [temporal.ppm [motion.ppm [actor-motion.ppm]]]]]]] | --bench | --bench-actors | --bench-temporal | --bench-motion | --bench-bridge]\n",
               stderr);
         return 2;
     }
@@ -234,7 +236,8 @@ int main(int argc, char **argv)
                                   second, pixels, WIDTH * 4) ||
         memcmp(first, second, pixels) != 0 ||
         !write_capture(argc >= 5 && !bench && !bench_actors &&
-                       !bench_temporal && !bench_motion && !bench_rock
+                       !bench_temporal && !bench_motion && !bench_rock &&
+                       !bench_bridge
                            ? argv[4] : NULL, first))
         goto cleanup;
     if (!csb_v22_gl_renderer_set_bloom(&renderer, 0.0f) ||
@@ -633,6 +636,32 @@ int main(int argc, char **argv)
                     view_projection, bridged, frame_bytes - 1u,
                     FRAME_W * 4, &viewport_quads) &&
                     memcmp(bridged, frame, frame_bytes) == 0;
+            }
+            if (composed && bench_bridge) {
+                double milliseconds[120];
+                uint64_t frequency = SDL_GetPerformanceFrequency();
+                int sample;
+                for (sample = -20; sample < 120; ++sample) {
+                    uint64_t start = SDL_GetPerformanceCounter();
+                    if (!csb_v22_gl_frame_bridge_draw(
+                            &bridge, profile, runtime, initial_palette,
+                            view_projection, bridged, frame_bytes,
+                            FRAME_W * 4, &viewport_quads)) {
+                        composed = 0;
+                        break;
+                    }
+                    if (sample >= 0)
+                        milliseconds[sample] =
+                            (double)(SDL_GetPerformanceCounter() - start) *
+                            1000.0 / (double)frequency;
+                }
+                if (composed) {
+                    qsort(milliseconds, 120, sizeof(milliseconds[0]),
+                          compare_milliseconds);
+                    printf("CSB V2.2 original F31 bridge bench: frames=120 p50=%.3fms p95=%.3fms renderer=%s\n",
+                           milliseconds[60], milliseconds[114],
+                           (const char *)glGetString(GL_RENDERER));
+                }
             }
         }
         csb_v22_gl_frame_bridge_close(&bridge);

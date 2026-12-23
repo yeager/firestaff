@@ -1949,18 +1949,6 @@ archives were hash-checked. These dummy-driver routes verify the tested menu
 selection and CSB-only runtime path, not physical input, native display, or
 visual parity.
 
-## V2.2 owned frame bridge
-
-A CSB-only frame bridge now owns the hidden GL session and its bounded
-224x136 viewport buffer at 1x to 4x scale. Its draw call accepts a scaled
-source RGBA page, renders the current source pose, and publishes only the
-source-coordinate dungeon rectangle. Rejected rendering or invalid frame
-bounds leave the caller's page unchanged. Both original F31 editions pass
-an offscreen GPU test comparing its complete 640x400 output byte-for-byte
-with the separately tested session plus compositor, then checking that an
-undersized destination cannot change any pixel. This verifies the frame
-handoff contract, not live M11 presentation or gameplay parity.
-
 - 2026-12-02: Re-ran the mixed authentic-media M12 launcher matrix on current
   source. With FM Towns, Atari ST, and Amiga media installed, automatic
   selection chose the FM Towns campaign; platform cards selected the original
@@ -8225,3 +8213,20 @@ and executable, then verify every pixel of its placement in a 640x400
 frame and preservation of every exterior pixel. These checks do not yet
 establish live M11 presentation, input mapping, or emulator same-state
 visual parity.
+
+## V2.2 owned frame bridge
+
+A CSB-only frame bridge now owns the hidden GL session and its bounded
+224x136 viewport buffer at 1x to 4x scale. Its draw call accepts a scaled
+source RGBA page, renders the current source pose, and publishes only the
+source-coordinate dungeon rectangle. Rejected rendering or invalid frame
+bounds leave the caller's page unchanged. Both original F31 editions pass
+an offscreen GPU test comparing its complete 640x400 output byte-for-byte
+with the separately tested session plus compositor, then checking that an
+undersized destination cannot change any pixel. This verifies the frame
+handoff contract, not live M11 presentation or gameplay parity.
+The focused 120-frame original map-1 sample includes GL drawing, synchronous
+readback and composition at 448x272 into 640x400. On the local Mesa AMD
+renderer it measured English p50/p95 0.658/0.684 ms and Japanese
+0.656/0.769 ms. These are isolated steady-state measurements with one
+source pose, not a live game frame budget.

@@ -3681,3 +3681,7 @@ atomically for a scaled RGBA source page. Wire that bridge into M11's
 Modern presentation path when its shared files are free, and add its GPU
 sources to the relevant build target. The original-media probe covers its
 output and rejection contract, not on-screen frame timing.
+Its 120-frame original map-1 bridge sample is below 0.8 ms p95 on the
+local GPU, including readback and composition. Profile moving scenes,
+palette changes, unsupported Things and M11 texture upload before setting
+a gameplay budget.
