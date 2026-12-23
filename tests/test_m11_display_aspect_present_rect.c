@@ -70,6 +70,22 @@ static void check_fill_window_mapping(void) {
                                                       &fbX, &fbY) == 0);
 }
 
+static void check_ultrawide_startup_progress_fit(void) {
+    int x = -1, y = -1, w = -1, h = -1;
+    /* The intro (480x270) and modern scan (1920x1080) both have a 16:9
+     * source aspect. Their progress bars must not double in width at 32:9. */
+    CHECK(M11_Render_ComputeDrawablePresentationRect(
+        3840, 1080, 3840, 1080, 480, 270,
+        M11_SCALE_FIT, 0, M11_DISPLAY_ASPECT_CONTENT,
+        &x, &y, &w, &h) == M11_RENDER_OK);
+    CHECK(x == 960 && y == 0 && w == 1920 && h == 1080);
+    CHECK(M11_Render_ComputeDrawablePresentationRect(
+        3840, 1080, 3840, 1080, 1920, 1080,
+        M11_SCALE_FIT, 0, M11_DISPLAY_ASPECT_CONTENT,
+        &x, &y, &w, &h) == M11_RENDER_OK);
+    CHECK(x == 960 && y == 0 && w == 1920 && h == 1080);
+}
+
 static void check_map_edges(int windowW,
                             int windowH,
                             int scaleMode,
@@ -1836,6 +1852,7 @@ int main(void) {
     check_scaled_dm1_command(264, 126, 3, 70);
     check_scaled_letterbox_rejection();
     check_fill_window_mapping();
+    check_ultrawide_startup_progress_fit();
     /* Per-game 16:10 and ultrawide preferences fit inside the output rather
      * than deforming the 320x200 source frame. */
     check_rect(1920, 1080, M11_SCALE_FIT, 0, M11_DISPLAY_ASPECT_16_10,

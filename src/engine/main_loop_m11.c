@@ -766,11 +766,11 @@ static int m11_scan_progress_callback(const M12_AssetScanProgress* progress,
     if (ctx->debug) {
         m11_debug_log_scan_progress(progress, ctx->languageIndex);
     }
-    /* A game frame leaves presentation constrained to its viewport. The scan
-     * panel is launcher UI and must use the full window, including after a
-     * game returns to the menu. */
-    (void)M11_Render_SetPresentationFillWindow(1);
     if (ctx->useModern && ctx->modernRgba) {
+        /* The 16:9 scan surface must retain its proportions on ultrawide
+         * displays. The next launcher/game presentation selects its own
+         * mode, so saved game scale settings are left untouched. */
+        (void)M11_Render_SetPresentationFitWindow(1);
         M11_UIScale_SetPercent(ctx->uiScale);
         M12_ModernMenu_RenderScanProgressLocalized(
             progress, ctx->languageIndex, ctx->modernRgba,
@@ -782,6 +782,7 @@ static int m11_scan_progress_callback(const M12_AssetScanProgress* progress,
                                M11_LAUNCHER_MODERN_WIDTH,
                                M11_LAUNCHER_MODERN_HEIGHT);
     } else if (ctx->framebuffer) {
+        (void)M11_Render_SetPresentationFillWindow(1);
         M12_StartupMenu_DrawScanProgressLocalized(progress, ctx->languageIndex,
                                                   ctx->framebuffer,
                                                   ctx->width, ctx->height);
@@ -1492,7 +1493,7 @@ static int m11_play_firestaff_startup_intro(M12_StartupMenuState* menuState) {
     if (menuState) {
         M11_UIScale_SetPercent(menuState->settings.uiScale);
     }
-    (void)M11_Render_SetPresentationFillWindow(1);
+    (void)M11_Render_SetPresentationFitWindow(1);
     /* The generated dungeon composition is the preferred intro art. Keep
      * the established PPM as a compatible fallback for partial installs. */
     (void)M12_StartupIntro_LoadBackground(
@@ -13856,6 +13857,14 @@ static M12_MenuInput m11_physical_escape_input(const M11_GameViewState *gameView
     if(gameView && (gameView->graphicsPopupActive||gameView->dialogOverlayActive||
         gameView->gameWon||gameView->world.gameWon||gameView->partyDead||gameView->world.partyDead||
         gameView->dm1Pc34F0446Phase))return M12_MENU_INPUT_BACK;
+    /* A physical Escape key is not the host Return to Launcher command.
+     * The old BACK mapping exited a live DM2 session immediately. Retain
+     * BACK when a character sheet is open so Escape still closes it. */
+    if (gameView && gameView->sourceKind == M11_GAME_SOURCE_DM2_BOOT &&
+        !gameView->dm2State.startup_menu_active &&
+        !gameView->dm2State.startup_credits_active &&
+        !gameView->inventoryPanelActive)
+        return M12_MENU_INPUT_NONE;
     return gameView && (gameView->dm1IigsActive ||
         M11_GameView_UsesDm1SourceCommandQueue(gameView))
         ?M12_MENU_INPUT_FREEZE_TOGGLE:M12_MENU_INPUT_BACK;
@@ -14356,6 +14365,16 @@ static int m11_apply_boot_probe_event_token(M11_GameViewState* gameView,
             return 1;
         }
         if (input == M12_MENU_INPUT_NONE) {
+            /* A physical DM2 Escape is a valid no-op during gameplay.
+             * Keep the scripted key route in step with live SDL input. */
+            if (keycode == SDLK_ESCAPE && gameView &&
+                gameView->sourceKind == M11_GAME_SOURCE_DM2_BOOT &&
+                !gameView->dm2State.startup_menu_active &&
+                !gameView->dm2State.startup_credits_active &&
+                !gameView->inventoryPanelActive) {
+                if (outResult) *outResult = M11_GAME_INPUT_IGNORED;
+                return 1;
+            }
             return 0;
         }
         if (outResult) {

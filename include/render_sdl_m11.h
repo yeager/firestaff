@@ -290,6 +290,10 @@ int  M11_Render_CycleScaleMode(void);
  * the same state. */
 int  M11_Render_SetPresentationFillWindow(int enabled);
 int  M11_Render_GetPresentationFillWindow(void);
+/* Present startup progress at the content's native aspect, independent of
+ * the saved game scale and display-aspect settings. The next fill-window or
+ * normal presentation selection clears this temporary mode. */
+int  M11_Render_SetPresentationFitWindow(int enabled);
 int  M11_Render_ComputeFillWindowPresentationRect(int windowW,
                                                    int windowH,
                                                    int* outX,
