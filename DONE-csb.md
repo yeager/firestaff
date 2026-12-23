@@ -8082,3 +8082,18 @@ static three-actor sample measured 1.545 ms p50 / 1.661 ms p95 with TAA,
 versus 1.017 ms p50 / 1.033 ms p95 without, each including synchronous
 readback. This does not prove moving-actor vector accuracy, disocclusion
 quality across gameplay, emulator image parity, or a live M11 frame budget.
+
+## V2.2 optional camera-velocity motion blur
+
+The CSB-only display pass can now sample the HDR image along a bounded
+previous-to-current screen velocity. It subtracts temporal jitter from the
+velocity, caps the radius at eight pixels, and rejects taps across a depth
+discontinuity. The option defaults off and requires valid temporal history.
+It applies to the shared source scene and supported mummy draw path for
+camera motion. English and Japanese F31 GPU probes verify a shifted
+projection with blur on/off, exact restoration, bounded setter input, and
+the active three-mummy viewport. The English actor and corridor captures
+were visually inspected. One local 120-frame static-actor, moving-camera
+sample measured 1.774 ms p50 / 3.197 ms p95 with TAA and blur, including
+synchronous readback. The projection motion is synthetic; actor translation
+vectors, real gameplay frame pacing and emulator parity remain unverified.

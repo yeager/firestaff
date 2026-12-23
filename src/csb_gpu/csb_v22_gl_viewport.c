@@ -65,6 +65,15 @@ int csb_v22_gl_viewport_reset_temporal_aa(CSB_V22_GLViewport *viewport)
         csb_v22_gl_renderer_reset_temporal_aa(&state->renderer);
 }
 
+int csb_v22_gl_viewport_set_motion_blur(
+    CSB_V22_GLViewport *viewport, float strength)
+{
+    CSB_V22_GLViewportState *state = viewport
+        ? (CSB_V22_GLViewportState *)viewport->state : NULL;
+    return state && state->healthy &&
+        csb_v22_gl_renderer_set_motion_blur(&state->renderer, strength);
+}
+
 static int reject_frame(CSB_V22_GLViewportState *state)
 {
     if (state && state->renderer.state)

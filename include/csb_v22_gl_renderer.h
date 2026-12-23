@@ -74,6 +74,11 @@ int csb_v22_gl_renderer_set_temporal_weight(
     CSB_V22_GLRenderer *renderer, float weight);
 int csb_v22_gl_renderer_reset_temporal_aa(CSB_V22_GLRenderer *renderer);
 
+/* Camera-velocity blur of the resolved HDR image, with depth rejection and
+ * an eight-pixel maximum radius. Requires valid temporal history. */
+int csb_v22_gl_renderer_set_motion_blur(
+    CSB_V22_GLRenderer *renderer, float strength);
+
 /* Draw a source packet to HDR, apply the display curve, and return a
  * top-left-origin RGBA8 image. No gameplay or source palette is modified. */
 int csb_v22_gl_renderer_draw(

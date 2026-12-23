@@ -131,6 +131,8 @@ int main(int argc, char **argv)
     size_t temporal_changed = 0;
     size_t temporal_blend_changed = 0;
     size_t camera_reprojection_changed = 0;
+    size_t motion_blur_changed = 0;
+    size_t viewport_motion_changed = 0;
     size_t viewport_temporal_changed = 0;
     size_t exposure_changed = 0;
     size_t actor_changed = 0;
@@ -149,9 +151,11 @@ int main(int argc, char **argv)
                        strcmp(argv[4], "--bench-actors") == 0;
     int bench_temporal = argc == 5 &&
                          strcmp(argv[4], "--bench-temporal") == 0;
+    int bench_motion = argc == 5 &&
+                       strcmp(argv[4], "--bench-motion") == 0;
     int ok = 0;
-    if (argc < 4 || argc > 10) {
-        fputs("usage: probe original-DUNGEON.DAT original-GRAPHICS.DAT original-CHTW.EXP [reference.ppm [low-exposure.ppm [actor.ppm [active.ppm [turned.ppm [temporal.ppm]]]]] | --bench | --bench-actors | --bench-temporal]\n",
+    if (argc < 4 || argc > 12) {
+        fputs("usage: probe original-DUNGEON.DAT original-GRAPHICS.DAT original-CHTW.EXP [reference.ppm [low-exposure.ppm [actor.ppm [active.ppm [turned.ppm [temporal.ppm [motion.ppm [actor-motion.ppm]]]]]]] | --bench | --bench-actors | --bench-temporal | --bench-motion]\n",
               stderr);
         return 2;
     }
@@ -218,7 +222,8 @@ int main(int argc, char **argv)
         !csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
                                   second, pixels, WIDTH * 4) ||
         memcmp(first, second, pixels) != 0 ||
-        !write_capture(argc >= 5 && !bench && !bench_actors && !bench_temporal
+        !write_capture(argc >= 5 && !bench && !bench_actors &&
+                       !bench_temporal && !bench_motion
                            ? argv[4] : NULL, first))
         goto cleanup;
     if (!csb_v22_gl_renderer_set_bloom(&renderer, 0.0f) ||
@@ -715,6 +720,31 @@ int main(int argc, char **argv)
             camera_reprojection_changed +=
                 memcmp(saved + i, second + i, 3u) != 0;
         if (camera_reprojection_changed < 100u ||
+            !csb_v22_gl_renderer_set_temporal_weight(&renderer, 0.0f) ||
+            !csb_v22_gl_renderer_set_motion_blur(&renderer, 1.0f) ||
+            !csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
+                                      first, pixels, WIDTH * 4) ||
+            !csb_v22_gl_renderer_draw(&renderer, &packet,
+                                      moved_view_projection,
+                                      second, pixels, WIDTH * 4))
+            goto cleanup;
+        for (i = 0; i < pixels; i += 4)
+            motion_blur_changed +=
+                memcmp(saved + i, second + i, 3u) != 0;
+        if (!write_capture(argc == 11 ? argv[10] : NULL, second))
+            goto cleanup;
+        if (motion_blur_changed < 100u ||
+            csb_v22_gl_renderer_set_motion_blur(&renderer, -0.01f) ||
+            csb_v22_gl_renderer_set_motion_blur(&renderer, 1.01f) ||
+            !csb_v22_gl_renderer_set_motion_blur(&renderer, 0.0f) ||
+            !csb_v22_gl_renderer_reset_temporal_aa(&renderer) ||
+            !csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
+                                      first, pixels, WIDTH * 4) ||
+            !csb_v22_gl_renderer_draw(&renderer, &packet,
+                                      moved_view_projection,
+                                      second, pixels, WIDTH * 4) ||
+            memcmp(saved, second, pixels) != 0 ||
+            !csb_v22_gl_renderer_set_temporal_weight(&renderer, 0.85f) ||
             !csb_v22_gl_renderer_set_temporal_aa(&renderer, 0))
             goto cleanup;
     }
@@ -761,17 +791,72 @@ int main(int argc, char **argv)
                                    &viewport_quads) ||
         memcmp(saved, second, pixels) != 0)
         goto cleanup;
-    if (bench_temporal) {
+    {
+        float moved_view_projection[16];
+        memcpy(moved_view_projection, view_projection,
+               sizeof(moved_view_projection));
+        moved_view_projection[12] += 0.01f;
+        if (!csb_v22_gl_viewport_set_temporal_aa(&viewport, 1) ||
+            !csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+                                       initial_palette, view_projection,
+                                       first, pixels, WIDTH * 4,
+                                       &viewport_quads) ||
+            !csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+                                       initial_palette,
+                                       moved_view_projection,
+                                       saved, pixels, WIDTH * 4,
+                                       &viewport_quads) ||
+            !csb_v22_gl_viewport_set_motion_blur(&viewport, 1.0f) ||
+            !csb_v22_gl_viewport_reset_temporal_aa(&viewport) ||
+            !csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+                                       initial_palette, view_projection,
+                                       first, pixels, WIDTH * 4,
+                                       &viewport_quads) ||
+            !csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+                                       initial_palette,
+                                       moved_view_projection,
+                                       second, pixels, WIDTH * 4,
+                                       &viewport_quads) ||
+            !write_capture(argc == 12 ? argv[11] : NULL, second))
+            goto cleanup;
+        for (i = 0; i < pixels; i += 4)
+            viewport_motion_changed +=
+                memcmp(saved + i, second + i, 3u) != 0;
+        if (viewport_motion_changed < 100u ||
+            !csb_v22_gl_viewport_set_motion_blur(&viewport, 0.0f) ||
+            !csb_v22_gl_viewport_reset_temporal_aa(&viewport) ||
+            !csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+                                       initial_palette, view_projection,
+                                       first, pixels, WIDTH * 4,
+                                       &viewport_quads) ||
+            !csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+                                       initial_palette,
+                                       moved_view_projection,
+                                       second, pixels, WIDTH * 4,
+                                       &viewport_quads) ||
+            memcmp(saved, second, pixels) != 0 ||
+            !csb_v22_gl_viewport_set_temporal_aa(&viewport, 0))
+            goto cleanup;
+    }
+    if (bench_temporal || bench_motion) {
         double milliseconds[120];
         uint64_t frequency = SDL_GetPerformanceFrequency();
         int frame;
-        if (!csb_v22_gl_viewport_set_temporal_aa(&viewport, 1))
+        if (!csb_v22_gl_viewport_set_temporal_aa(&viewport, 1) ||
+            (bench_motion &&
+             !csb_v22_gl_viewport_set_motion_blur(&viewport, 1.0f)))
             goto cleanup;
         for (frame = -20; frame < 120; ++frame) {
+            float sampled_view_projection[16];
             uint64_t start = SDL_GetPerformanceCounter();
+            memcpy(sampled_view_projection, view_projection,
+                   sizeof(sampled_view_projection));
+            if (bench_motion)
+                sampled_view_projection[12] +=
+                    0.01f * sinf((float)frame * 0.1f);
             if (!csb_v22_gl_viewport_draw(
                     &viewport, profile, runtime, initial_palette,
-                    view_projection, first, pixels, WIDTH * 4,
+                    sampled_view_projection, first, pixels, WIDTH * 4,
                     &viewport_quads)) goto cleanup;
             if (frame >= 0)
                 milliseconds[frame] =
@@ -780,21 +865,24 @@ int main(int argc, char **argv)
         }
         qsort(milliseconds, 120, sizeof(milliseconds[0]),
               compare_milliseconds);
-        printf("CSB V2.2 temporal actor viewport bench: frames=120 p50=%.3fms p95=%.3fms renderer=%s\n",
+        printf("CSB V2.2 %s actor viewport bench: frames=120 p50=%.3fms p95=%.3fms renderer=%s\n",
+               bench_motion ? "moving-camera blur" : "temporal",
                milliseconds[60], milliseconds[114],
                (const char *)glGetString(GL_RENDERER));
-        if (!csb_v22_gl_viewport_set_temporal_aa(&viewport, 0))
+        if ((bench_motion &&
+             !csb_v22_gl_viewport_set_motion_blur(&viewport, 0.0f)) ||
+            !csb_v22_gl_viewport_set_temporal_aa(&viewport, 0))
             goto cleanup;
     }
-    printf("CSB V2.2 reusable GL: door=%d entrance=%d active=%d actors=%d uploads=%llu changed=%zu transitions=%zu palette_changed=%zu atmosphere_changed=%zu bloom_changed=%zu reflection_changed=%zu diffuse_ibl_changed=%zu integrated_reflection_changed=%zu temporal_changed=%zu temporal_blend_changed=%zu camera_reprojection_changed=%zu viewport_temporal_changed=%zu exposure_changed=%zu actor_changed=%zu group_changed=%zu active_changed=%zu turn_changed=%zu viewport=door/entrance/palette/invalid/unresolved-gate/active-mummy restored=yes\n",
+    printf("CSB V2.2 reusable GL: door=%d entrance=%d active=%d actors=%d uploads=%llu changed=%zu transitions=%zu palette_changed=%zu atmosphere_changed=%zu bloom_changed=%zu reflection_changed=%zu diffuse_ibl_changed=%zu integrated_reflection_changed=%zu temporal_changed=%zu temporal_blend_changed=%zu camera_reprojection_changed=%zu motion_blur_changed=%zu viewport_temporal_changed=%zu viewport_motion_changed=%zu exposure_changed=%zu actor_changed=%zu group_changed=%zu active_changed=%zu turn_changed=%zu viewport=door/entrance/palette/invalid/unresolved-gate/active-mummy restored=yes\n",
            quads, entrance_quads, active_quads, active_actor_count,
            (unsigned long long)cached_uploads,
            changed, transitions, palette_changed,
            atmosphere_changed, bloom_changed, reflection_changed,
            diffuse_ibl_changed, integrated_reflection_changed,
            temporal_changed, temporal_blend_changed,
-           camera_reprojection_changed,
-           viewport_temporal_changed,
+           camera_reprojection_changed, motion_blur_changed,
+           viewport_temporal_changed, viewport_motion_changed,
            exposure_changed, actor_changed,
            group_changed, active_changed, turn_changed);
     ok = 1;

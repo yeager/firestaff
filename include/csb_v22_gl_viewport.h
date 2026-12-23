@@ -36,6 +36,8 @@ int csb_v22_gl_viewport_draw(
 int csb_v22_gl_viewport_set_temporal_aa(
     CSB_V22_GLViewport *viewport, int enabled);
 int csb_v22_gl_viewport_reset_temporal_aa(CSB_V22_GLViewport *viewport);
+int csb_v22_gl_viewport_set_motion_blur(
+    CSB_V22_GLViewport *viewport, float strength);
 
 void csb_v22_gl_viewport_close(CSB_V22_GLViewport *viewport);
 

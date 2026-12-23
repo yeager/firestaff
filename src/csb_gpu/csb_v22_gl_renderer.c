@@ -30,6 +30,7 @@ typedef struct CSB_V22_GLState {
     float diffuse_ibl_strength;
     float integrated_reflection;
     float temporal_weight;
+    float motion_blur_strength;
     int temporal_aa, history_valid, history_index;
     unsigned int jitter_index;
     float previous_view_projection[16], previous_jitter[2];
@@ -145,11 +146,27 @@ static const char display_vertex_source[] =
 static const char display_fragment_source[] =
     "#version 330 core\n"
     "in vec2 uv; out vec4 result; uniform sampler2D hdr_scene;\n"
-    "uniform float exposure,bloom_strength;\n"
+    "uniform sampler2D motion_map,scene_depth;"
+    "uniform float exposure,bloom_strength,motion_blur_strength,history_ready;"
+    "uniform vec2 jitter_delta_uv;\n"
     "vec3 bright(vec2 p){vec3 c=texture(hdr_scene,p).rgb;"
     "float l=dot(c,vec3(0.2126,0.7152,0.0722));"
     "return c*max(l-1.0,0.0)/max(l,0.0001);}\n"
     "void main(){vec3 radiance=texture(hdr_scene,uv).rgb;\n"
+    "if(motion_blur_strength>0.0&&history_ready>0.5){"
+    "vec4 motion=texture(motion_map,uv);"
+    "if(motion.w>0.5){"
+    "vec2 px=1.0/vec2(textureSize(hdr_scene,0));"
+    "vec2 velocity=clamp((uv-motion.xy-jitter_delta_uv)*"
+    "motion_blur_strength,-8.0*px,8.0*px);"
+    "float center_depth=texture(scene_depth,uv).r;"
+    "vec3 total=radiance;float count=1.0;"
+    "for(int k=1;k<=4;k++){vec2 p=uv-velocity*(float(k)/4.0);"
+    "if(all(greaterThanEqual(p,vec2(0.0)))&&"
+    "all(lessThanEqual(p,vec2(1.0)))&&"
+    "abs(texture(scene_depth,p).r-center_depth)<0.0025){"
+    "total+=texture(hdr_scene,p).rgb;count+=1.0;}}"
+    "radiance=total/count;}}\n"
     "if(bloom_strength>0.0){\n"
     "vec2 px=1.0/vec2(textureSize(hdr_scene,0));\n"
     "vec3 glow=bright(uv)*0.20;\n"
@@ -605,6 +622,17 @@ int csb_v22_gl_renderer_set_temporal_weight(
     return 1;
 }
 
+int csb_v22_gl_renderer_set_motion_blur(
+    CSB_V22_GLRenderer *renderer, float strength)
+{
+    CSB_V22_GLState *state;
+    if (!renderer || !(state = (CSB_V22_GLState *)renderer->state) ||
+        !isfinite(strength) || strength < 0.0f || strength > 1.0f)
+        return 0;
+    state->motion_blur_strength = strength;
+    return 1;
+}
+
 static GLuint actor_texture_for_draw(CSB_V22_GLState *state,
                                       const CSB_V22_GLActorDraw *actor)
 {
@@ -856,7 +884,29 @@ static int draw_internal(
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, state->temporal_aa
         ? state->temporal_color[temporal_index] : state->hdr_color);
+    glActiveTexture(GL_TEXTURE1);
+    glBindTexture(GL_TEXTURE_2D, state->motion_color);
+    glActiveTexture(GL_TEXTURE2);
+    glBindTexture(GL_TEXTURE_2D, state->hdr_depth);
     glUniform1i(glGetUniformLocation(state->display_program, "hdr_scene"), 0);
+    glUniform1i(glGetUniformLocation(state->display_program, "motion_map"), 1);
+    glUniform1i(glGetUniformLocation(state->display_program, "scene_depth"), 2);
+    glUniform1f(glGetUniformLocation(state->display_program,
+                                    "motion_blur_strength"),
+                state->motion_blur_strength);
+    glUniform1f(glGetUniformLocation(state->display_program,
+                                    "history_ready"),
+                state->temporal_aa && state->history_valid ? 1.0f : 0.0f);
+    {
+        const float delta[2] = {
+            state->history_valid ?
+                (jitter[0] - state->previous_jitter[0]) * 0.5f : 0.0f,
+            state->history_valid ?
+                (jitter[1] - state->previous_jitter[1]) * 0.5f : 0.0f
+        };
+        glUniform2fv(glGetUniformLocation(state->display_program,
+                                          "jitter_delta_uv"), 1, delta);
+    }
     glUniform1f(glGetUniformLocation(state->display_program, "exposure"),
                 state->exposure);
     glUniform1f(glGetUniformLocation(state->display_program,
