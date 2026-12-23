@@ -2643,10 +2643,13 @@ int main(void)
                 uint8_t palette[256][3];
                 unsigned int width = 0, height = 0, opaque = 0, matching = 0;
                 unsigned int checksum = 2166136261u;
+                unsigned int rgbaChecksum = 2166136261u;
                 int copied = M11_GameView_CopyDm1ProjectileProjectedRgba(
                     &state, rgba, sizeof(rgba), &width, &height);
                 int px, py, i;
                 if (copied && M11_Render_CopyIndexedPaletteRgb8(palette)) {
+                    for (i = 0; i < (int)(width * height * 4u); ++i)
+                        rgbaChecksum = (rgbaChecksum ^ rgba[i]) * 16777619u;
                     for (i = 16 * 3; i < 32 * 3; ++i)
                         checksum = (checksum ^ ((unsigned char*)palette)[i]) *
                             16777619u;
@@ -2685,10 +2688,10 @@ int main(void)
                     projectileReceipt.flipFlags == 0 && copied &&
                     width == 54u && height == 13u &&
                     opaque == 438u && matching == opaque &&
-                    checksum == 0xa74b609bu;
+                    checksum == 0xa74b609bu && rgbaChecksum == 0x8801222eu;
                 printf("PUBLIC_PROJECTILE_ART owner=%d:%d,%d slot=%d object=%d "
                        "flip=%d transparent=%d copied=%d size=(%u,%u) "
-                       "opaque=%u matching=%u palette16=%08x\n",
+                       "opaque=%u matching=%u palette16=%08x rgba=%08x\n",
                        projectileReceipt.sourceMapIndex,
                        projectileReceipt.sourceMapX,
                        projectileReceipt.sourceMapY,
@@ -2696,7 +2699,7 @@ int main(void)
                        projectileReceipt.objectMaterial,
                        projectileReceipt.flipFlags,
                        projectileReceipt.transparentColor,
-                       copied, width, height, opaque, matching, checksum);
+                       copied, width, height, opaque, matching, checksum, rgbaChecksum);
                 if (projectileOk &&
                     getenv("FIRESTAFF_DM1_PUBLIC_PROJECTILE_MODERN_PROBE"))
                     projectileOk = verify_public_projectile_modern_scene(

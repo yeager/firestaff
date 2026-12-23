@@ -10878,3 +10878,14 @@ normal-map variants. Reusing the filtered sample for shared normals kept
 the HDR result unchanged and reduced a warm 448x272 CPU fixture from
 16.7 ms to 15.0 ms. This is component parity, not a complete live-frame
 or emulator visual match.
+
+## Public PC34 projectile image identity (2026-12-23)
+
+At the authenticated first-Mummy T448 public throw, map 1 party `(6,0,S)`
+owns projectile slot 0 with associated Thing `0x9827`. The source draw
+receipt identifies G523 at `(39,68)` with size 54x13 and 438 opaque pixels.
+The copied projected RGBA has FNV-1a `8801222e`; every opaque pixel matches
+the indexed Classic frame. The focused Modern CPU scene preserves the doubled
+1,752-pixel projectile material mask with zero mismatches. This is a bounded
+original-media identity and art gate, not a general live Modern projectile
+admission.
