@@ -8,7 +8,16 @@ consumed panels and rejected a tampered or stale frame receipt. Each panel
 can also expand into owned RGBA pixels using the current indexed RGB palette,
 local IMG3 palette and raw source color key. The same DOS test checks every
 expanded pixel. This proves the panel material handoff, not a 3D face
-projection or GPU upload.
+projection. The optional SDL GPU path now uploads an owned wall RGBA snapshot
+to an sRGB sampled texture through the same bounded transfer as door images.
+An accepted DOS New Game wall test frees its V1 command copy before upload,
+then downloads the GPU texture and compares every byte with the owned
+snapshot. The existing authentic and synthetic door upload tests, the live
+GPU preview, and full New Game regression pass locally. GPU wall sampling,
+UV projection and visual parity remain open.
+The normal `FIRESTAFF_EXPERIMENTAL_DM2_GPU_SCENE=OFF` DM2 V2 library also
+builds locally with the packaged dependencies; the GPU uploader remains in
+the opt-in library.
 
 An experimental M11 route now embeds the prototype scene shaders, captures
 the read-only live scene after an accepted DM2 V1 frame and submits its mesh

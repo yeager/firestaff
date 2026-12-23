@@ -22,7 +22,9 @@
 #include "dm2_v2_wall_material_rgba.h"
 #ifdef FIRESTAFF_DM2_V2_GPU_DOOR_TEST
 #include "dm2_v2_gpu_door_material.h"
+#include "dm2_v2_gpu_wall_material.h"
 #include "dm2_v2_gpu_panel_readback.h"
+#include <SDL3/SDL.h>
 #endif
 
 #include <stdio.h>
@@ -1035,8 +1037,66 @@ restore:
 /* A V2 wall texture must own only a panel actually consumed by this frame.
  * SKProject c_gui_vp.cpp::DM2_DRAW_WALL selects the parity image and the
  * source RECT_0x2be+cell crop before the destination blit. */
+#ifdef FIRESTAFF_DM2_V2_GPU_DOOR_TEST
+static int dos_new_game_v2_wall_gpu_upload_check(
+    const DM2_V2_WallMaterialSnapshot *snapshot)
+{
+    SDL_GPUDevice *device = NULL;
+    SDL_GPUTexture *texture = NULL;
+    SDL_GPUTransferBuffer *download = NULL;
+    SDL_GPUCommandBuffer *commands = NULL;
+    SDL_GPUCopyPass *pass = NULL;
+    SDL_GPUFence *fence = NULL;
+    SDL_GPUTransferBufferCreateInfo transfer_info = {0};
+    SDL_GPUTextureRegion region = {0};
+    SDL_GPUTextureTransferInfo destination = {0};
+    const void *mapped;
+    int result = 0;
+    if (!snapshot || !snapshot->rgba || !snapshot->rgba_size) return 0;
+    if (!SDL_Init(SDL_INIT_VIDEO)) return 77;
+    device = SDL_CreateGPUDevice(SDL_GPU_SHADERFORMAT_SPIRV, false, NULL);
+    if (!device) return 77;
+    texture = dm2_v2_gpu_wall_material_upload_snapshot(device, snapshot);
+    if (!texture) goto done;
+    transfer_info.usage = SDL_GPU_TRANSFERBUFFERUSAGE_DOWNLOAD;
+    transfer_info.size = (Uint32)snapshot->rgba_size;
+    download = SDL_CreateGPUTransferBuffer(device, &transfer_info);
+    if (!download) goto done;
+    commands = SDL_AcquireGPUCommandBuffer(device);
+    if (!commands) goto done;
+    pass = SDL_BeginGPUCopyPass(commands);
+    if (!pass) goto done;
+    region.texture = texture;
+    region.w = snapshot->width;
+    region.h = snapshot->height;
+    region.d = 1u;
+    destination.transfer_buffer = download;
+    destination.pixels_per_row = snapshot->width;
+    destination.rows_per_layer = snapshot->height;
+    SDL_DownloadFromGPUTexture(pass, &region, &destination);
+    SDL_EndGPUCopyPass(pass);
+    pass = NULL;
+    fence = SDL_SubmitGPUCommandBufferAndAcquireFence(commands);
+    commands = NULL;
+    if (!fence || !SDL_WaitForGPUFences(device, true, &fence, 1u)) goto done;
+    mapped = SDL_MapGPUTransferBuffer(device, download, false);
+    if (!mapped) goto done;
+    result = memcmp(mapped, snapshot->rgba, snapshot->rgba_size) == 0;
+    SDL_UnmapGPUTransferBuffer(device, download);
+done:
+    if (pass) SDL_EndGPUCopyPass(pass);
+    if (commands) SDL_CancelGPUCommandBuffer(commands);
+    SDL_WaitForGPUIdle(device);
+    if (fence) SDL_ReleaseGPUFence(device, fence);
+    if (download) SDL_ReleaseGPUTransferBuffer(device, download);
+    if (texture) SDL_ReleaseGPUTexture(device, texture);
+    SDL_DestroyGPUDevice(device);
+    return result;
+}
+#endif
+
 static int dos_new_game_v2_same_frame_wall_material_check(
-    M11_GameViewState *view, uint8_t *framebuffer)
+    M11_GameViewState *view, uint8_t *framebuffer, int sample_gpu)
 {
     DM2_V1_ViewportM11FrameReceipt frame = {0}, stale, next = {0};
     DM2_V1_RuntimeFrameOwnershipReceipt ownership = {0};
@@ -1044,6 +1104,9 @@ static int dos_new_game_v2_same_frame_wall_material_check(
     uint8_t rgb8[256][3];
     uint8_t first_pixel = 0u;
     unsigned copied = 0u;
+#ifndef FIRESTAFF_DM2_V2_GPU_DOOR_TEST
+    (void)sample_gpu;
+#endif
     M11_GameView_Draw(view, framebuffer, M11_FB_WIDTH, M11_FB_HEIGHT);
     if (!view->dm2LastRuntimeFrameAccepted ||
         !dm2_v1_runtime_last_m11_frame_receipt(&frame) ||
@@ -1129,9 +1192,23 @@ static int dos_new_game_v2_same_frame_wall_material_check(
             goto fail;
         }
     }
+#ifdef FIRESTAFF_DM2_V2_GPU_DOOR_TEST
+    if (sample_gpu) {
+        DM2_V2_WallMaterialSnapshot *snapshot =
+            dm2_v2_wall_material_snapshot_create(&copy->command,
+                (uint8_t)ownership.gdat_scene_colorkey, rgb8);
+        int gpu_result;
+        if (!snapshot) goto fail;
+        dm2_v1_runtime_free_wall_panel_copy(copy);
+        copy = NULL;
+        gpu_result = dos_new_game_v2_wall_gpu_upload_check(snapshot);
+        dm2_v2_wall_material_snapshot_free(snapshot);
+        if (gpu_result != 1) return gpu_result;
+    }
+#endif
     dm2_v1_runtime_free_wall_panel_copy(copy);
-    printf("PASS: %u accepted DOS wall panels copied into V2 ownership\n",
-           copied);
+    printf("PASS: %u accepted DOS wall panels reached V2 %s\n",
+           copied, sample_gpu ? "GPU byte readback" : "owned RGBA");
     return 1;
 fail:
     dm2_v1_runtime_free_wall_panel_copy(copy);
@@ -6745,13 +6822,21 @@ int main(int argc, char **argv)
         return ok ? 0 : 1;
     }
     if (argc == 2 &&
-        strcmp(argv[1], "--v2-live-wall-only") == 0) {
+        (strcmp(argv[1], "--v2-live-wall-only") == 0 ||
+         strcmp(argv[1], "--v2-live-wall-gpu-only") == 0)) {
+        int sample_gpu = strcmp(argv[1], "--v2-live-wall-gpu-only") == 0;
+#ifndef FIRESTAFF_DM2_V2_GPU_DOOR_TEST
+        if (sample_gpu) {
+            M11_GameView_Shutdown(&view);
+            return 77;
+        }
+#endif
         int ok = dos_new_game_v2_same_frame_wall_material_check(
-            &view, framebuffer);
+            &view, framebuffer, sample_gpu);
         if (!ok) fputs("FAIL: mounted DOS wall panel did not reach V2 ownership\n",
                        stderr);
         M11_GameView_Shutdown(&view);
-        return ok ? 0 : 1;
+        return ok == 77 ? 77 : (ok == 1 ? 0 : 1);
     }
     if (argc == 2 &&
         (strcmp(argv[1], "--v2-live-door-only") == 0 ||
