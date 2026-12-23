@@ -37,13 +37,33 @@ renders averaged 12.32 ms without the cache and 15.89 ms with it on this
 machine. This optional cost exceeds the current 16.7 ms full-frame target
 after postprocessing, so the host keeps the cache unbound.
 
-The hidden 448×272 GL comparison uses the authored synthetic HDRI and
-interior floor pixels with matching material and depth. Mean absolute HDR
-error for rough metal fell from 0.04576 to 0.00033 without a normal map and
-from 0.04603 to 0.00056 with one. Smooth metal fell from 0.11924 to 0.00045
-without a normal map; dielectric cases also improved, with remaining diffuse
-irradiance differences. The GPU fixture can produce nonfinite HDR values at
-the outermost clipped floor edge while material/depth still identify floor;
-the reflection oracle excludes eight border columns and does not establish
-full-frame GPU correctness. Both focused CTests pass in Release mode. These
-are synthetic scene checks, not original-media screenshots.
+Eight fresh-process hidden GL cases use the authored synthetic HDRI and
+the full visible floor, checking smooth/rough dielectric and metal with flat
+and procedural normal maps. The backend link and first material upload occur
+once in each process. The test checks finite HDR, depth, normal, and velocity
+outputs before comparing. Mean absolute HDR error for rough metal with a
+normal map fell from 0.02685 to 0.00068; smooth metal with a flat map fell
+from 0.03691 to 0.00014. Dielectric errors also improved: smooth/flat
+0.04393 to 0.00772 and rough/normal 0.00988 to 0.00683. The eight case
+tests passed in three repeated CTest runs. These are synthetic scene checks,
+not original-media screenshots.
+
+A prior monolithic test that changed and re-uploaded scene materials eight
+times intermittently yielded an entirely nonfinite GPU HDR scene: 93,632
+wall and 28,224 floor pixels, despite finite HDRI/material/camera inputs
+and valid material/depth targets. Repeat render, re-upload, and backend
+recreation did not recover within those bad processes. The fresh-process
+cases had zero nonfinite HDR/depth/normal/velocity values. The observed GL
+vendor was AMD, renderer `radeonsi` on Ryzen 9 9950X3D, Mesa 26.2.4. The
+re-upload fault is separate from the CPU cache and remains unresolved; the
+test no longer masks it with a border crop.
+
+## Warm sampler optimization
+
+The seven mip widths are powers of two. Replacing signed remainder with an
+unsigned wrap mask and hoisting the four bilinear texel addresses preserves
+the exact focused 448×272 HDR hash `059e7ab4b6fae523`. Eight alternating
+baseline/optimized runs measured median cached CPU scene times of 15.85 and
+15.47 ms, a 0.38 ms reduction. A nearest-neighbor BRDF lookup saved only
+about 0.3 ms and worsened smooth-metal GPU parity, so it was rejected.
+The null-cache branch and default Modern presentation are unchanged.

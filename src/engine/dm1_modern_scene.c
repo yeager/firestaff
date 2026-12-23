@@ -221,17 +221,22 @@ static void specular_sample_level(const Dm1ModernSpecularEnvironment *cache,
  int x0=(int)floorf(px),y0=(int)floorf(py),x1=x0+1,y1=y0+1,c;
  float tx=px-x0,ty=py-y0;
  const float *pixels=cache->rgb+cache->levelOffset[level];
- x0=(x0%width+width)%width;x1=(x1%width+width)%width;
+ const float *a,*b,*d,*e;
+ /* Each mip width is a power of two; unsigned masking wraps the seam
+  * exactly while avoiding signed remainder in every pixel sample. */
+ x0=(int)((unsigned)x0&(unsigned)(width-1));
+ x1=(int)((unsigned)x1&(unsigned)(width-1));
  if(y0<0)y0=0;
  if(y0>=height)y0=height-1;
  if(y1<0)y1=0;
  if(y1>=height)y1=height-1;
+ a=pixels+((size_t)y0*width+x0)*3;
+ b=pixels+((size_t)y0*width+x1)*3;
+ d=pixels+((size_t)y1*width+x0)*3;
+ e=pixels+((size_t)y1*width+x1)*3;
  for(c=0;c<3;c++){
-  float a=pixels[((size_t)y0*width+x0)*3+c];
-  float b=pixels[((size_t)y0*width+x1)*3+c];
-  float d=pixels[((size_t)y1*width+x0)*3+c];
-  float e=pixels[((size_t)y1*width+x1)*3+c];
-  out[c]=(a+(b-a)*tx)*(1.0f-ty)+(d+(e-d)*tx)*ty;
+  float va=a[c],vb=b[c],vd=d[c],ve=e[c];
+  out[c]=(va+(vb-va)*tx)*(1.0f-ty)+(vd+(ve-vd)*tx)*ty;
  }
 }
 
@@ -240,6 +245,7 @@ static void specular_sample_brdf(const Dm1ModernSpecularEnvironment *cache,
  float px=ndotv*64.0f-0.5f,py=rough*64.0f-0.5f;
  int x0=(int)floorf(px),y0=(int)floorf(py),x1=x0+1,y1=y0+1,c;
  float tx=px-x0,ty=py-y0;
+ const float *a,*b,*d,*e;
  if(x0<0)x0=0;
  if(x0>=64)x0=63;
  if(x1<0)x1=0;
@@ -248,12 +254,13 @@ static void specular_sample_brdf(const Dm1ModernSpecularEnvironment *cache,
  if(y0>=64)y0=63;
  if(y1<0)y1=0;
  if(y1>=64)y1=63;
+ a=cache->brdf+((size_t)y0*64+x0)*2;
+ b=cache->brdf+((size_t)y0*64+x1)*2;
+ d=cache->brdf+((size_t)y1*64+x0)*2;
+ e=cache->brdf+((size_t)y1*64+x1)*2;
  for(c=0;c<2;c++){
-  float a=cache->brdf[((size_t)y0*64+x0)*2+c];
-  float b=cache->brdf[((size_t)y0*64+x1)*2+c];
-  float d=cache->brdf[((size_t)y1*64+x0)*2+c];
-  float e=cache->brdf[((size_t)y1*64+x1)*2+c];
-  out[c]=(a+(b-a)*tx)*(1.0f-ty)+(d+(e-d)*tx)*ty;
+  float va=a[c],vb=b[c],vd=d[c],ve=e[c];
+  out[c]=(va+(vb-va)*tx)*(1.0f-ty)+(vd+(ve-vd)*tx)*ty;
  }
 }
 

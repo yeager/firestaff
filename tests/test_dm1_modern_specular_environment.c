@@ -61,6 +61,7 @@ int main(void){
  clock_t start;double buildMs,legacyMs,filteredMs;
  double metalLow,metalHigh,dielectricHigh,legacyVariance,filteredVariance;
  int x,y,metal,roughStep,normalStep;
+ uint64_t hash=UINT64_C(14695981039346656037);
  assert(scene&&environmentRgb&&allocate(&legacy)&&allocate(&filtered)&&
         allocate(&normalMapped));
  for(y=0;y<ENV_H;y++)for(x=0;x<ENV_W;x++){
@@ -137,9 +138,17 @@ int main(void){
   else legacyMs=(double)(clock()-start)*1000.0/
       (CLOCKS_PER_SEC*8.0);
  }
- printf("Specular mip build %.3f ms; metal low/high rough response %.5f/%.5f; dielectric high response %.5f; metal rough variance %.5f->%.5f; 448x272 render %.3f->%.3f ms\n",
+ {
+  const uint8_t *bytes=(const uint8_t *)filtered.hdrRgb;
+  size_t i;
+  for(i=0;i<(size_t)N*3*sizeof(float);i++){
+   hash^=bytes[i];hash*=UINT64_C(1099511628211);
+  }
+ }
+ printf("Specular mip build %.3f ms; metal low/high rough response %.5f/%.5f; dielectric high response %.5f; metal rough variance %.5f->%.5f; 448x272 render %.3f->%.3f ms; HDR hash %016llx\n",
      buildMs,metalLow,metalHigh,dielectricHigh,
-     legacyVariance,filteredVariance,legacyMs,filteredMs);
+     legacyVariance,filteredVariance,legacyMs,filteredMs,
+     (unsigned long long)hash);
  dm1_modern_specular_environment_destroy(&cache);
  release(&legacy);release(&filtered);release(&normalMapped);
  free(environmentRgb);free(scene);
