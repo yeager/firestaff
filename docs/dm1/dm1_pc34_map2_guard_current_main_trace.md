@@ -934,3 +934,17 @@ log SHA-256
 With IAIDO's Influence3, CALM's F0401 range is exactly 10; its possible
 draws are 0 through 9. Native resistance 10 therefore makes this Teowand
 CALM action incapable of frightening Eye43 in the observed state.
+
+A read-only original-media ownership scan at the verified northern grave
+checkpoint located the sole Staff of Claws (weapon subtype 4, index 83,
+base Thing `0x1453`) on the floor at map4 `(28,3)`, with exactly one
+owner. None of the three champions carried it. G0489 action set 8 is the
+only PC34 set exposing CONFUSE (action 22); G0237 maps that set to Staff
+of Claws. CONFUSE has a higher F0401 base range than CALM, but this scan
+does not establish a safe public route back to that map4 floor square or
+a successful native CONFUSE against Eye43. The diagnostic exited before
+the southern Eye route, and its temporary code was reverted. Original
+archive hash remained
+`6d9ce72e827e066d5dd4a9294f0258801bbb32e7cdbe09a20e6b47308fd46a33`.
+Receipt `.codex-scratch/claws-owner/run-skp2c3qi`, log SHA-256
+`c4fe0e03e27aa93eac95f6228c65153d3c3be9e34608e5af70340748047fc2c0`.
