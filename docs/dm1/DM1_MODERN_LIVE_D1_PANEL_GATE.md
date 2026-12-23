@@ -99,3 +99,31 @@ verified change to wall depth or camera projection. The C696 panel mask
 and the visible doorway bounds give no basis for moving the door or wall
 geometry. The live GPU door gate remains closed pending source-face
 binding and same-pose visibility evidence for the entire viewport.
+
+## Source wall-face mapping at the D1 pose
+
+The original PC34 source draw receipt at map0 party `(6,9,W)` selects the
+following projected wall faces before the door panel. Coordinates below
+are native 224×136 viewport coordinates, before the V2.2 2× scale.
+
+| Source relative square | Cell | Graphic | Decoded size | Destination |
+| --- | --- | ---: | --- | --- |
+| D3 left side | `(3,10)` | 106 | 83×49 | `(7,58)` |
+| D3 right side | `(3,8)` | 105 | 83×49 | `(134,58)` |
+| D3 center front | `(3,9)` | 107 | 70×49 | `(77,58)` |
+| D2 right side | `(4,8)` | 100 | 78×74, clipped to 75×71 | `(149,53)` |
+| D1 left side | `(5,10)` | 96 | 60×111 | `(0,42)` |
+| D1 right side | `(5,8)` | 95 | 60×111 | `(164,42)` |
+
+The source renderer's F0635 wall records place these images at fixed
+screen rectangles and use transparent index 10 for the side faces.
+`m11_v22_shape_for_view_square()` already preserves the graphic-number
+mapping, but `Dm1ModernScene` contains world cells and a shared stone
+material rather than source view-square image placement. The 60×111 D1
+side faces and 83×49 D3 faces contain baked perspective; uploading them
+as repeating albedo on 1×1 world quads would apply that perspective a
+second time. A source-correct optional 3D binding needs a measured
+unprojection into world surface coordinates, or a separately authored
+tileable wall material with explicit provenance. Neither is established by
+this receipt. No new mesh UV or wall-depth change was admitted, and the
+classic path and live GPU door gate remain unchanged.
