@@ -3694,10 +3694,12 @@ local GPU, including readback and composition. Profile moving scenes,
 palette changes, unsupported Things and M11 texture upload before setting
 a gameplay budget.
 Four-slot exact palette/material and environment caches cover all four
-original F31 executable light rows at 1.260/1.330 ms p95 for English/
-Japanese 120-frame isolated bridge cycles. Measure first use of each row,
-source F0093 replacement colors, moving actors and live M11 upload;
-a cold palette still requires the full source decode and GGX convolution.
+original F31 executable light rows. When the initial palette matches
+source row zero, the isolated 3D session prewarms rows 1-3 before the
+first frame. Measure the 69-72 ms local bridge-open cost and later row
+changes in a live M11 session, along with source F0093 replacement
+colors, moving actors and texture upload. A dynamic palette outside the
+four base rows still requires source decoding and GGX convolution.
 The V2.2 resolver now accepts a separate, default-off source-3D admission
 signal. Bind it only after the F31 GL renderer is built and its M11 frame
 path is available; gate other CSB editions and preserve V2.1 fallback.

@@ -8922,3 +8922,19 @@ row 1 and returning to row 0 restore complete frames byte for byte in
 both media editions. Cold first use, authentic source F0093 replacements,
 live M11 upload and
 moving gameplay frame times remain open.
+
+## V2.2 original F31 light-row prewarm
+
+ReDMCSB `VIDEODRV.C` G8151..G8156 provides four F31 dungeon-light
+rows. When an isolated 3D session begins on exact row zero and retains
+the authenticated original executable bytes, viewport opening builds
+rows 1-3 and their IBL prefilters before gameplay frames. A dynamic
+palette not matching row zero keeps the ordinary on-demand path.
+
+Complete original-media GPU probes pass for English and Japanese F31.
+In the 120-frame four-row bridge sample, first draws of rows 1-3 fell
+from roughly 16-18 ms to 1.3-1.6 ms on the local GPU; warm p95 remained
+around 1.1-1.5 ms. Opening the bridge took 69-72 ms with prewarming.
+The fifth-register eviction test still restores row 1 and row 0 byte
+for byte. These isolated timings do not establish live M11 frame pacing,
+mode-switch latency on other hardware or emulator parity.

@@ -9,6 +9,7 @@
 #include "csb_v22_scene_things_pc34.h"
 #include "csb_v22_mummy_aspect_pc34.h"
 #include "csb_v22_fmtowns_mummy_material.h"
+#include "csb_v22_fmtowns_material.h"
 #include "csb_v22_mummy_mesh.h"
 #include "csb_v1_viewport_pc34_compat.h"
 
@@ -125,6 +126,65 @@ static CSB_V22_ViewportCreatureAspect *aspect_for_slot(
     return cached;
 }
 
+static int prewarm_source_light_rows(
+    CSB_V22_GLViewportState *state, const CSB_V1_BootProfile *profile,
+    const uint8_t active_palette_rgb6[16][3])
+{
+    uint8_t palette[256][3];
+    float environment[CSB_V22_ENV_FLOATS];
+    int light;
+    if (!profile->fmtowns_executable_bytes ||
+        !profile->fmtowns_executable_size) return 1;
+    /* ReDMCSB VIDEODRV.C G8151..G8156 contains four original dungeon
+     * light rows. Prepare them before the first live frame only when
+     * the session begins on the exact source row zero. F0093 register
+     * replacements remain dynamic and use the ordinary cache path. */
+    if (!csb_v22_fmtowns_base_palette_rgb6(
+            profile->fmtowns_executable_bytes,
+            profile->fmtowns_executable_size, 0, palette)) return 0;
+    if (memcmp(palette, active_palette_rgb6,
+               sizeof(state->material_cache[0].palette_rgb6)) != 0)
+        return 1;
+    for (light = 1; light < CSB_V22_VIEWPORT_MATERIAL_CACHE_SLOTS;
+         ++light) {
+        CSB_V22_ViewportMaterialCacheEntry *entry =
+            &state->material_cache[light];
+        if (!csb_v22_fmtowns_base_palette_rgb6(
+                profile->fmtowns_executable_bytes,
+                profile->fmtowns_executable_size, light, palette) ||
+            !csb_v22_live_material_build_f31(profile,
+                (const uint8_t (*)[3])palette, &entry->material) ||
+            !csb_v22_source_environment_build(
+                entry->material->albedo_rgba,
+                sizeof(entry->material->albedo_rgba),
+                entry->material->rects, environment,
+                CSB_V22_ENV_FLOATS) ||
+            !csb_v22_gl_renderer_update_materials(
+                &state->renderer, entry->material->albedo_rgba,
+                sizeof(entry->material->albedo_rgba),
+                entry->material->detail_rgba,
+                sizeof(entry->material->detail_rgba),
+                environment, CSB_V22_ENV_FLOATS)) return 0;
+        memcpy(entry->palette_rgb6, palette,
+               sizeof(entry->palette_rgb6));
+        entry->graphics = state->material_cache[0].graphics;
+        entry->graphics_size = state->material_cache[0].graphics_size;
+    }
+    if (!csb_v22_source_environment_build(
+            state->material_cache[0].material->albedo_rgba,
+            sizeof(state->material_cache[0].material->albedo_rgba),
+            state->material_cache[0].material->rects, environment,
+            CSB_V22_ENV_FLOATS) ||
+        !csb_v22_gl_renderer_update_materials(
+            &state->renderer,
+            state->material_cache[0].material->albedo_rgba,
+            sizeof(state->material_cache[0].material->albedo_rgba),
+            state->material_cache[0].material->detail_rgba,
+            sizeof(state->material_cache[0].material->detail_rgba),
+            environment, CSB_V22_ENV_FLOATS)) return 0;
+    return 1;
+}
+
 int csb_v22_gl_viewport_open(
     CSB_V22_GLViewport *viewport, int width, int height,
     const CSB_V1_BootProfile *profile,
@@ -165,6 +225,10 @@ int csb_v22_gl_viewport_open(
         ? profile->fmtowns_graphics_bytes : profile->media_graphics_bytes;
     state->material_cache[0].graphics_size = profile->fmtowns_graphics_bytes
         ? profile->fmtowns_graphics_size : profile->media_graphics_size;
+    if (!prewarm_source_light_rows(state, profile, active_palette_rgb6)) {
+        csb_v22_gl_viewport_close(viewport);
+        return 0;
+    }
     state->healthy = 1;
     return 1;
 }

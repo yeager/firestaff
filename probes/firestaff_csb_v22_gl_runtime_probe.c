@@ -253,6 +253,8 @@ int main(int argc, char **argv)
             executable, executable_size, 0, palette)) goto cleanup;
     profile->fmtowns_graphics_bytes = graphics;
     profile->fmtowns_graphics_size = graphics_size;
+    profile->fmtowns_executable_bytes = executable;
+    profile->fmtowns_executable_size = executable_size;
     memcpy(initial_palette, palette, sizeof(initial_palette));
     csb_v1_runtime_init(runtime, NULL);
     runtime_initialized = 1;
@@ -739,10 +741,16 @@ int main(int argc, char **argv)
         }
         csb_v22_gl_session_close(&session);
         if (composed && bridged) {
+            uint64_t bridge_open_start = SDL_GetPerformanceCounter();
             memset(bridged, 0x5a, frame_bytes);
             composed = csb_v22_gl_frame_bridge_open(
-                &bridge, 2, profile, initial_palette) &&
-                csb_v22_gl_frame_bridge_draw(
+                &bridge, 2, profile, initial_palette);
+            if (composed && bench_palette)
+                printf("CSB V2.2 original F31 bridge open: %.3fms\n",
+                       (double)(SDL_GetPerformanceCounter() -
+                           bridge_open_start) * 1000.0 /
+                           (double)SDL_GetPerformanceFrequency());
+            composed = composed && csb_v22_gl_frame_bridge_draw(
                     &bridge, profile, runtime, initial_palette,
                     view_projection, bridged, frame_bytes, FRAME_W * 4,
                     &viewport_quads) &&
@@ -791,6 +799,7 @@ int main(int argc, char **argv)
             }
             if (composed && bench_palette) {
                 double milliseconds[120];
+                double cold_milliseconds[4] = {0};
                 uint8_t light_palettes[4][256][3];
                 uint64_t frequency = SDL_GetPerformanceFrequency();
                 int sample, light;
@@ -820,12 +829,18 @@ int main(int argc, char **argv)
                         milliseconds[sample] =
                             (double)(SDL_GetPerformanceCounter() - start) *
                             1000.0 / (double)frequency;
+                    else if (sample >= -20 && sample < -16)
+                        cold_milliseconds[sample + 20] =
+                            (double)(SDL_GetPerformanceCounter() - start) *
+                            1000.0 / (double)frequency;
                 }
                 if (composed) {
                     qsort(milliseconds, 120, sizeof(milliseconds[0]),
                           compare_milliseconds);
-                    printf("CSB V2.2 original F31 four-light-row palette bench: frames=120 p50=%.3fms p95=%.3fms renderer=%s\n",
+                    printf("CSB V2.2 original F31 four-light-row palette bench: frames=120 p50=%.3fms p95=%.3fms cold=%.3f/%.3f/%.3f/%.3fms renderer=%s\n",
                            milliseconds[60], milliseconds[114],
+                           cold_milliseconds[0], cold_milliseconds[1],
+                           cold_milliseconds[2], cold_milliseconds[3],
                            (const char *)glGetString(GL_RENDERER));
                     composed = memcmp(bridged, frame, frame_bytes) != 0 &&
                         csb_v22_gl_frame_bridge_draw(

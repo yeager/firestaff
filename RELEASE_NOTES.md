@@ -1,5 +1,9 @@
 # Unreleased development notes
 
+- Prewarm the four source F31 dungeon-light materials and IBL maps when
+  a V2.2 3D session starts on the original first light row, avoiding
+  first-use stalls during later row changes.
+
 - Cache all four original CSB FM Towns dungeon-light rows in the V2.2
   3D atlas and environment path. English/Japanese original-media cycles
   return exactly to the first-row frame.
