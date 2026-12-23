@@ -19,6 +19,7 @@
 #include "dm2_v1_gfx_main_pc34_compat.h"
 #include "dm2_v2_live_scene.h"
 #include "dm2_v2_door_material_rgba.h"
+#include "dm2_v2_wall_material_rgba.h"
 #ifdef FIRESTAFF_DM2_V2_GPU_DOOR_TEST
 #include "dm2_v2_gpu_door_material.h"
 #include "dm2_v2_gpu_panel_readback.h"
@@ -1040,6 +1041,7 @@ static int dos_new_game_v2_same_frame_wall_material_check(
     DM2_V1_ViewportM11FrameReceipt frame = {0}, stale, next = {0};
     DM2_V1_RuntimeFrameOwnershipReceipt ownership = {0};
     DM2_V1_RuntimeWallPanelCopy *copy = NULL, *saved = NULL;
+    uint8_t rgb8[256][3];
     uint8_t first_pixel = 0u;
     unsigned copied = 0u;
     M11_GameView_Draw(view, framebuffer, M11_FB_WIDTH, M11_FB_HEIGHT);
@@ -1049,6 +1051,8 @@ static int dos_new_game_v2_same_frame_wall_material_check(
         !frame.valid || ownership.is_outdoor ||
         !frame.wall_material_plan_hash ||
         !frame.gdat_wall_material_plan_consumed ||
+        ownership.gdat_scene_colorkey > 255u ||
+        !M11_Render_CopyIndexedPaletteRgb8(rgb8) ||
         !ownership.wall_source_cell_consumed_mask ||
         ownership.wall_source_cell_consumed_mask !=
             ownership.wall_source_cell_required_mask)
@@ -1073,6 +1077,32 @@ static int dos_new_game_v2_same_frame_wall_material_check(
             !copy->command.destination_width ||
             !copy->command.destination_height ||
             !copy->command.geometry_hash) goto fail;
+        {
+            DM2_V2_WallMaterialSnapshot *snapshot =
+                dm2_v2_wall_material_snapshot_create(&copy->command,
+                    (uint8_t)ownership.gdat_scene_colorkey, rgb8);
+            int matches = snapshot && snapshot->rgba_size ==
+                copy->pixel_count * 4u &&
+                snapshot->geometry_hash == copy->command.geometry_hash &&
+                snapshot->destination_x == copy->command.destination_x &&
+                snapshot->destination_y == copy->command.destination_y &&
+                snapshot->destination_width == copy->command.destination_width &&
+                snapshot->destination_height == copy->command.destination_height;
+            if (matches) for (size_t pixel = 0u; pixel < copy->pixel_count; ++pixel) {
+                uint8_t raw = copy->pixels[pixel];
+                uint8_t index = raw < 16u
+                    ? copy->command.palette16[raw] : raw;
+                if (memcmp(snapshot->rgba + pixel * 4u, rgb8[index], 3u) ||
+                    snapshot->rgba[pixel * 4u + 3u] !=
+                        (raw == (uint8_t)ownership.gdat_scene_colorkey
+                             ? 0u : 255u)) {
+                    matches = 0;
+                    break;
+                }
+            }
+            dm2_v2_wall_material_snapshot_free(snapshot);
+            if (!matches) goto fail;
+        }
         if (copied == 0u) {
             saved = copy;
             first_pixel = copy->pixels[0];

@@ -4,8 +4,11 @@ The accepted DOS New Game wall frame can now copy each consumed wall panel
 into a V2-owned buffer. The same-frame API checks frame generation, map token,
 palette, wall-plan identity, selected source cell, bounded decoded pixels and
 the source crop/destination receipt. An original-media test copied all 11
-consumed panels and rejected a tampered or stale frame receipt. This proves
-the panel material handoff, not a 3D face projection.
+consumed panels and rejected a tampered or stale frame receipt. Each panel
+can also expand into owned RGBA pixels using the current indexed RGB palette,
+local IMG3 palette and raw source color key. The same DOS test checks every
+expanded pixel. This proves the panel material handoff, not a 3D face
+projection or GPU upload.
 
 An experimental M11 route now embeds the prototype scene shaders, captures
 the read-only live scene after an accepted DM2 V1 frame and submits its mesh

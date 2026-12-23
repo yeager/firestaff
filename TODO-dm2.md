@@ -5806,9 +5806,10 @@ textures yet: bind each source plane to the correct 3D surface and validate
 its sampling, lighting and visible result against an original capture before
 claiming viewport parity.
 The accepted frame can now copy all 11 consumed DOS New Game wall panels into
-V2 ownership with crop and destination metadata. Bind these selected panels
-to verified 3D face projections; SKProject's source rectangles describe
-screen-space blits and do not by themselves prove cube-face UV coordinates.
+V2 ownership with crop and destination metadata and expand their indexed
+pixels into owned RGBA. Upload these selected panels and bind them to verified
+3D face projections; SKProject's source rectangles describe screen-space
+blits and do not by themselves prove cube-face UV coordinates.
 The preview's analytic distance fog has an offscreen pixel-difference test,
 but its color and density are provisional. Derive and validate atmospheric
 parameters from source scene/weather state before treating them as parity.
