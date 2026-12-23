@@ -58,4 +58,9 @@ int csb_v22_trolin_aspect_for_group_pc34(
     int creature_index, CSB_V22_F31_TrolinAspect *out_aspect,
     int *out_mirror);
 
+int csb_v22_giant_wasp_aspect_for_group_pc34(
+    const CSB_V22_SceneThing *group, int party_direction,
+    int creature_index, CSB_V22_F31_GiantWaspAspect *out_aspect,
+    int *out_mirror);
+
 #endif

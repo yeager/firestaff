@@ -3833,3 +3833,12 @@ attack aspects. Verify live movement and attacks after M11 integration,
 then compare matched original emulator frames. The current GPU probe
 constructs type 16 in an original Rockpile pose; F31 startup maps
 contain only Rockpile and Mummy groups.
+## V2.2 live Giant Wasp height and aspect verification
+
+The isolated 3D viewport draws original F31 Giant Wasp front/side/back/
+attack art and lifts it using the source's higher coordinate set 2.
+Calibrate the estimated 0.26 world-unit lift at D1-D3 and across source
+cells against matched original emulator frames. Verify live movement
+and attack after M11 integration. The current GPU probe constructs
+type 17 in an original Rockpile pose; F31 startup maps contain only
+Rockpile and Mummy groups.

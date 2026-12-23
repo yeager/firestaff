@@ -15,7 +15,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define CSB_V22_VIEWPORT_CREATURE_ASPECTS 157
+#define CSB_V22_VIEWPORT_CREATURE_ASPECTS 165
 
 typedef struct CSB_V22_ViewportCreatureAspect {
     uint8_t rgba[CSB_V22_F31_MUMMY_MAX_RGBA_BYTES];
@@ -278,7 +278,7 @@ static int prepare_scene_actors(
              group->creature_type != 12 && group->creature_type != 9 &&
              group->creature_type != 11 && group->creature_type != 13 &&
              group->creature_type != 14 && group->creature_type != 15 &&
-             group->creature_type != 16) ||
+             group->creature_type != 16 && group->creature_type != 17) ||
             !group->active_group_resolved) return -1;
         for (member = 0; member < group->creature_count; ++member) {
             CSB_V22_F31_MummyAspect aspect;
@@ -292,6 +292,7 @@ static int prepare_scene_actors(
             CSB_V22_F31_VexirkAspect vexirk_aspect;
             CSB_V22_F31_MagentaWormAspect worm_aspect;
             CSB_V22_F31_TrolinAspect trolin_aspect;
+            CSB_V22_F31_GiantWaspAspect wasp_aspect;
             int mirror = 0, slot, width, height, x, y, visible;
             float actor_x, actor_z;
             CSB_V22_ViewportCreatureAspect *cached;
@@ -348,11 +349,16 @@ static int prepare_scene_actors(
                         group, runtime->party_dir, member,
                         &worm_aspect, &mirror)) return -1;
                 slot = 141 + (int)worm_aspect * 2 + !!mirror;
-            } else {
+            } else if (group->creature_type == 16) {
                 if (!csb_v22_trolin_aspect_for_group_pc34(
                         group, runtime->party_dir, member,
                         &trolin_aspect, &mirror)) return -1;
                 slot = 149 + (int)trolin_aspect * 2 + !!mirror;
+            } else {
+                if (!csb_v22_giant_wasp_aspect_for_group_pc34(
+                        group, runtime->party_dir, member,
+                        &wasp_aspect, &mirror)) return -1;
+                slot = 157 + (int)wasp_aspect * 2 + !!mirror;
             }
             cached = &state->creature_aspects[slot];
             rgba = cached->rgba;
@@ -405,9 +411,14 @@ static int prepare_scene_actors(
                           graphics, graphics_size, palette,
                           worm_aspect, rgba, sizeof(cached->rgba),
                           &width, &height)
-                    : csb_v22_fmtowns_trolin_aspect_build(
+                    : group->creature_type == 16
+                    ? csb_v22_fmtowns_trolin_aspect_build(
                           graphics, graphics_size, palette,
                           trolin_aspect, rgba, sizeof(cached->rgba),
+                          &width, &height)
+                    : csb_v22_fmtowns_giant_wasp_aspect_build(
+                          graphics, graphics_size, palette,
+                          wasp_aspect, rgba, sizeof(cached->rgba),
                           &width, &height)))
                     return -1;
                 if (mirror)
@@ -437,7 +448,8 @@ static int prepare_scene_actors(
                     group->creature_type == 13 ||
                     group->creature_type == 14 ||
                     group->creature_type == 15 ||
-                    group->creature_type == 16) {
+                    group->creature_type == 16 ||
+                    group->creature_type == 17) {
                     int quad, vertex;
                     /* Preserve the decoded source image height relative
                      * to the nominal 82-pixel Mummy base aspect. */
@@ -449,6 +461,13 @@ static int prepare_scene_actors(
                             point->x *= scale;
                             point->y *= scale;
                             point->z *= scale;
+                            if (group->creature_type == 17) {
+                                /* ReDMCSB DUNVIEW.C G0219:1644 selects
+                                 * coordinate set 2. G0224:1866 puts
+                                 * D1C cells 24 source pixels above set 0;
+                                 * 0.9 * 24/82 is a bounded 3D lift. */
+                                point->y += 0.26f;
+                            }
                         }
                 }
                 cached->width = width;

@@ -26,6 +26,22 @@ typedef enum CSB_V22_F31_TrolinAspect {
     CSB_V22_F31_TROLIN_ATTACK = 3
 } CSB_V22_F31_TrolinAspect;
 
+typedef enum CSB_V22_F31_GiantWaspAspect {
+    CSB_V22_F31_GIANT_WASP_FRONT = 0,
+    CSB_V22_F31_GIANT_WASP_SIDE = 1,
+    CSB_V22_F31_GIANT_WASP_BACK = 2,
+    CSB_V22_F31_GIANT_WASP_ATTACK = 3
+} CSB_V22_F31_GiantWaspAspect;
+
+/* ReDMCSB DUNVIEW.C G0219:1644 maps Giant Wasp to M618+55;
+ * packed color 0x24 uses transparent palette index 4. */
+int csb_v22_fmtowns_giant_wasp_aspect_build(
+    const uint8_t *graphics, size_t graphics_size,
+    const uint8_t palette_rgb6[256][3],
+    CSB_V22_F31_GiantWaspAspect aspect,
+    uint8_t *output_rgba, size_t output_size,
+    int *out_width, int *out_height);
+
 /* ReDMCSB DUNVIEW.C G0219:1643 maps Trolin to M618+51 with
  * transparent palette index 4. */
 int csb_v22_fmtowns_trolin_aspect_build(

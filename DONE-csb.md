@@ -8639,3 +8639,22 @@ dungeon pose gives front/side/back/attack deltas of
 type restores the frame exactly. The English GPU capture was visually
 inspected. This verifies isolated presentation, not live encounter
 behavior or matched emulator parity.
+## V2.2 original F31 Giant Wasp in the isolated 3D viewport
+
+ReDMCSB `DUNVIEW.C` G0219:1644 maps type 17 front/side/back/attack
+art to native items 639-642, with packed color `0x24` using palette
+index 4 as transparency. `DUNGEON.C` G0243:711 gives GraphicInfo
+`0xF23D`. The original images measure 46x34, 42x35, 41x35 and 48x48
+in both editions; their bounded meshes use 252/270/232/320 quads.
+G0219 selects creature coordinate set 2, whose D1C Y coordinates in
+`DUNVIEW.C` G0224:1866 are 24 pixels above set 0's first cell. The
+isolated 3D mesh uses a 0.26-world-unit lift derived from that source
+separation and its existing 0.9/82 world-to-image height scale.
+
+English and Japanese original-media material, source-aspect, mesh and
+complete GPU probes pass. A constructed type-17 group in an original
+dungeon pose gives front/side/back/attack deltas of
+25,065/602/526/1,671 RGB pixels, and restoring type 7 restores the
+frame exactly. The English GPU capture was visually inspected and
+shows the creature above the floor. This verifies isolated presentation,
+not calibrated 3D height, live behavior or matched emulator parity.
