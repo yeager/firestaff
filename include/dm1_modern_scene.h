@@ -208,6 +208,13 @@ int dm1_modern_contact_shadows(const Dm1ModernScene *scene,
 int dm1_modern_scene_render(const Dm1ModernScene *scene,
                             const Dm1ModernCamera *camera,
                             const Dm1ModernFrame *frame);
+
+/* Apply a same-frame 224x136 PC34 static ownership page to a 2x Modern
+ * render. Geometric depth, colors, velocity and object material IDs remain
+ * intact. Values are 1 wall, 2 floor, 3 ceiling. */
+int dm1_modern_scene_apply_source_static_ownership(
+    Dm1ModernFrame *frame, const uint8_t *ownership,
+    unsigned int ownershipStride);
 int dm1_modern_tonemap_rgba8(const Dm1ModernFrame *frame,
                              uint8_t *rgba8, int strideBytes, float exposure);
 /* Optional shared HDR eye adaptation. Samples every other pixel in each axis,

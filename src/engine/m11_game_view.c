@@ -2302,6 +2302,24 @@ static M11_Dm1ViewportInscriptionIndexedMaterial
  * Frame-local evidence: republished by every DM1 dungeon-view pass. */
 static M11_Dm1F0128PerSquareSchedulerReceipt
     s_m11_dm1_f0128_per_square_scheduler_receipt;
+
+/* Test-gated PC34 source ownership for the public entrance pose. F0098
+ * seeds the two background materials and F0128/F0104 overwrites wall pixels
+ * in draw order (ReDMCSB DUNVIEW.C:2962-3000, 7831-7840, 8318-8561).
+ * This records the current draw, without mutating assets or redrawing it. */
+static struct {
+    const M11_GameViewState *owner;
+    uint8_t pixels[224u * 136u]; /* 1 wall, 2 floor, 3 ceiling */
+} s_m11_dm1_modern_static_ownership;
+
+static void m11_dm1_modern_static_wall_pixel(const M11_GameViewState *state,
+    int x, int viewportY)
+{
+    if (s_m11_dm1_modern_static_ownership.owner == state &&
+        x >= 0 && x < 224 && viewportY >= 0 && viewportY < 136)
+        s_m11_dm1_modern_static_ownership.pixels[
+            (size_t)viewportY * 224u + (size_t)x] = 1u;
+}
 static DM1_V1_HocPresentedFrameConsumerReceiptPc34
     s_m11_dm1_hoc_presented_frame_consumer_receipt;
 
@@ -67651,6 +67669,8 @@ static void m11_draw_viewport_background(const M11_GameViewState* state,
     int floor_height = DM1_PC34_VIEWPORT_FLOOR_H;
     int ceiling_height = DM1_PC34_VIEWPORT_CEILING_H;
 
+    s_m11_dm1_modern_static_ownership.owner = NULL;
+
     if (!state || !state->assetsAvailable || !framebuffer ||
         vpW != DM1_VIEWPORT_WIDTH || vpH != DM1_VIEWPORT_HEIGHT ||
         vpX < 0 || vpY < 0 || vpX + vpW > fbW || vpY + vpH > fbH) {
@@ -67733,6 +67753,19 @@ static void m11_draw_viewport_background(const M11_GameViewState* state,
         memcpy(framebuffer + (vpY + y) * fbW + vpX,
                viewport + y * DM1_VIEWPORT_WIDTH,
                DM1_VIEWPORT_WIDTH);
+    }
+    if (getenv("FIRESTAFF_DM1_MODERN_SOURCE_OWNERSHIP") &&
+        strcmp(getenv("FIRESTAFF_DM1_MODERN_SOURCE_OWNERSHIP"), "1") == 0 &&
+        strcmp(state->sourceId, "dm1") == 0 &&
+        !state->assetLoader.legacyDm1 && !state->assetLoader.atariStDm1 &&
+        !state->assetLoader.dm1Amiga36 && !state->assetLoader.dm1Fmtowns &&
+        state->world.party.mapIndex == 0 && state->world.party.mapX == 1 &&
+        state->world.party.mapY == 3 && state->world.party.direction == 3) {
+        for (int y = 0; y < DM1_VIEWPORT_HEIGHT; ++y)
+            memset(s_m11_dm1_modern_static_ownership.pixels +
+                       (size_t)y * DM1_VIEWPORT_WIDTH,
+                   y < ceiling_height ? 3 : 2, DM1_VIEWPORT_WIDTH);
+        s_m11_dm1_modern_static_ownership.owner = state;
     }
 }
 
@@ -68340,6 +68373,7 @@ static int m11_draw_dm1_wall_blit_flipped(const M11_GameViewState* state,
     DM1_ViewportWallHostMaterialReceiptPc34 material;
     int map_wall_set;
     int y;
+    int capture;
     if (!state || !state->assetsAvailable || !blit || !framebuffer) {
         return 0;
     }
@@ -68379,6 +68413,7 @@ static int m11_draw_dm1_wall_blit_flipped(const M11_GameViewState* state,
         slot->height != (unsigned int)material.expected_height) {
         return 0;
     }
+    capture = s_m11_dm1_modern_static_ownership.owner == state;
     for (y = 0; y < blit->height; ++y) {
         int x;
         int fbY = M11_VIEWPORT_Y + blit->dstY + y;
@@ -68395,6 +68430,8 @@ static int m11_draw_dm1_wall_blit_flipped(const M11_GameViewState* state,
                 continue;
             }
             framebuffer[fbY * fbW + fbX] = pixel;
+            if (capture) m11_dm1_modern_static_wall_pixel(
+                state, blit->dstX + x, blit->dstY + y);
         }
     }
     return 1;
@@ -68499,6 +68536,14 @@ static int m11_draw_dm1_wall_blit_with_transparency(const M11_GameViewState* sta
                                M11_VIEWPORT_X + blit->dstX,
                                M11_VIEWPORT_Y + blit->dstY,
                                transparentColor);
+    if (s_m11_dm1_modern_static_ownership.owner == state)
+        for (int y = 0; y < blit->height; ++y)
+            for (int x = 0; x < blit->width; ++x)
+                if (transparentColor < 0 || slot->pixels[
+                        (size_t)y * slot->width + (size_t)x] !=
+                        (unsigned char)transparentColor)
+                    m11_dm1_modern_static_wall_pixel(state, blit->dstX + x,
+                                                      blit->dstY + y);
     return 1;
 }
 
@@ -68517,6 +68562,7 @@ static int m11_draw_dm1_side_wall_host_receipt(
     int nativePc34;
     int source_backing_accepts_zone;
     int y;
+    int capture;
     if (!state || !state->assetsAvailable || !framebuffer || !receipt ||
         !receipt->handled || !receipt->draw_wall || !receipt->material.valid) {
         return 0;
@@ -68573,6 +68619,7 @@ static int m11_draw_dm1_side_wall_host_receipt(
            slot->width == 78 && slot->height == 74))) {
         return 0;
     }
+    capture = s_m11_dm1_modern_static_ownership.owner == state;
     for (y = 0; y < receipt->height; ++y) {
         int x;
         int fbY = M11_VIEWPORT_Y + receipt->dst_y + y;
@@ -68593,6 +68640,8 @@ static int m11_draw_dm1_side_wall_host_receipt(
                 continue;
             }
             framebuffer[fbY * fbW + fbX] = pixel;
+            if (capture) m11_dm1_modern_static_wall_pixel(
+                state, receipt->dst_x + x, receipt->dst_y + y);
         }
     }
     return 1;
@@ -106845,6 +106894,15 @@ int M11_GameView_CopyDm1FloorItemProjectedRgba(
 unsigned int M11_GameView_GetDm1FloorItemDrawCount(void)
 {
     return s_m11_dm1_floor_item_draw_count;
+}
+
+int M11_GameView_CopyDm1ModernStaticOwnership(
+    const M11_GameViewState *state, uint8_t *pixels, size_t capacity)
+{
+    if (!state || !pixels || capacity < 224u * 136u ||
+        s_m11_dm1_modern_static_ownership.owner != state) return 0;
+    memcpy(pixels, s_m11_dm1_modern_static_ownership.pixels, 224u * 136u);
+    return 1;
 }
 
 int M11_GameView_CopyDm1FloorItemDrawProjectedRgba(

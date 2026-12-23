@@ -1,3 +1,13 @@
+## Opt-in Modern entrance static ownership (2026-12-23)
+
+F0098/F0128 now records wall, floor, and ceiling owners during the same
+original-PC34 entrance draw. The live opt-in Modern view consumes that page
+after CPU or GPU rendering while retaining geometric depth and object IDs.
+The focused original-media probe matches the independent final graphic
+differential at all 30,464 native pixels, and CPU/GPU projected normal masks
+have zero mismatches. Other poses and static RGB parity remain open. See
+`docs/dm1/modern_same_frame_static_ownership.md`.
+
 ## PC34 Eye hold panel emulator parity (2026-12-22)
 
 A fresh DOSBox-X Chani Eye hold/release pair and a live native SDL pair show

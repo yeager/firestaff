@@ -443,7 +443,8 @@ static unsigned int overlay_public_mummy_source_color(
 
 #ifdef FIRESTAFF_T447_GL
 static int verify_t447_frame_gpu(const Dm1ModernScene *scene,
-    const Dm1ModernCamera *camera, const Dm1ModernFrame *cpu, int strict)
+    const Dm1ModernCamera *camera, const Dm1ModernFrame *cpu, int strict,
+    const uint8_t *sourceOwnership)
 {
     enum { W = 448, H = 272, N = W * H };
     Dm1ModernGl gl = {0};
@@ -502,6 +503,21 @@ static int verify_t447_frame_gpu(const Dm1ModernScene *scene,
             if (!isfinite(gpu) || !isfinite(reference)) ++nonfinite;
             else hdrError += fabs((double)gpu - reference);
         }
+    }
+    if (sourceOwnership) {
+        unsigned projectedMismatch = 0;
+        if (!dm1_modern_scene_apply_source_static_ownership(
+                &frame, sourceOwnership, 224u)) goto done;
+        for (int y = 0; y < H; ++y) for (int x = 0; x < W; ++x) {
+            size_t at = (size_t)y * W + (size_t)x;
+            uint8_t owner = sourceOwnership[(size_t)(y / 2) * 224u +
+                                            (size_t)x / 2u];
+            float expected = owner == 2 ? 1.0f : owner == 3 ? -1.0f : 0.0f;
+            projectedMismatch += frame.normalXyz[at * 3u + 1u] != expected;
+        }
+        printf("Modern GL same-frame source ownership normal mismatch=%u\n",
+               projectedMismatch);
+        if (projectedMismatch) goto done;
     }
     cpuLdr = malloc((size_t)N * 4u);
     gpuLdr = malloc((size_t)N * 4u);
@@ -814,7 +830,7 @@ static int measure_t447_full_grid(M11_GameViewState *state,
         unsigned objectChanged = 0;
         clock_t trialStart;
 #ifdef FIRESTAFF_T447_GL
-        gpuOk = verify_t447_frame_gpu(scene, camera, frame, 0);
+        gpuOk = verify_t447_frame_gpu(scene, camera, frame, 0, NULL);
 #endif
         trialStart = clock();
         if (!trial_source_static_silhouette(frame, wallMask, floorMask,
@@ -848,6 +864,8 @@ static int measure_entrance_static_pose(const char *archive)
     Dm1ModernT447WallProbeResult source = {0};
     StaticWallSilhouette baseline = {0}, wider = {0};
     uint8_t *masks = NULL;
+    uint8_t sourceOwner[224u * 136u];
+    int sourceOwnerValid = 0;
     const struct DungeonMapDesc_Compat *map;
     const struct DungeonMapTiles_Compat *tiles;
     int ok = 0;
@@ -893,6 +911,30 @@ static int measure_entrance_static_pose(const char *archive)
     if (!dm1_modern_t447_wall_probe(&state, &source, masks,
             masks + 320u * 200u, masks + 2u * 320u * 200u,
             320u * 200u)) goto done;
+    if (getenv("FIRESTAFF_DM1_MODERN_SOURCE_OWNERSHIP") &&
+        strcmp(getenv("FIRESTAFF_DM1_MODERN_SOURCE_OWNERSHIP"), "1") == 0) {
+        unsigned mismatch = 0;
+        if (!M11_GameView_CopyDm1ModernStaticOwnership(
+                &state, sourceOwner, sizeof(sourceOwner))) goto done;
+        sourceOwnerValid = 1;
+        for (int sy = 0; sy < 136; ++sy) for (int sx = 0; sx < 224; ++sx) {
+            size_t sourceAt = (size_t)(sy + 33) * 320u + (size_t)sx;
+            uint8_t expected = masks[sourceAt] ? 1u :
+                masks[320u * 200u + sourceAt] ? 2u : 3u;
+            mismatch += sourceOwner[(size_t)sy * 224u + (size_t)sx] != expected;
+        }
+        printf("ENTRANCE same-frame ownership mismatch=%u\n", mismatch);
+        if (mismatch) goto done;
+    }
+    {
+        uint8_t page[320u * 200u];
+        clock_t start = clock();
+        for (int repeat = 0; repeat < 50; ++repeat)
+            M11_GameView_Draw(&state, page, 320, 200);
+        printf("ENTRANCE warm source draw ms=%.3f ownership=%d\n",
+               1000.0 * (double)(clock() - start) /
+                   (CLOCKS_PER_SEC * 50.0), sourceOwnerValid);
+    }
     camera.x = camera.previousX = 1.5f;
     camera.z = camera.previousZ = 3.5f;
     camera.yawRadians = camera.previousYawRadians = 3.141592654f;
@@ -912,8 +954,24 @@ static int measure_entrance_static_pose(const char *archive)
         goto done;
     camera.fieldOfViewRadians = 1.35f;
 #ifdef FIRESTAFF_T447_GL
-    if (!verify_t447_frame_gpu(scene, &camera, &frame, 0)) goto done;
+    if (!verify_t447_frame_gpu(scene, &camera, &frame, 0,
+            sourceOwnerValid ? sourceOwner : NULL)) goto done;
 #endif
+    if (sourceOwnerValid) {
+        unsigned normalMismatch = 0;
+        if (!dm1_modern_scene_apply_source_static_ownership(
+                &frame, sourceOwner, 224u)) goto done;
+        for (int sy = 0; sy < H; ++sy) for (int sx = 0; sx < W; ++sx) {
+            size_t at = (size_t)sy * W + (size_t)sx;
+            uint8_t owner = sourceOwner[(size_t)(sy / 2) * 224u +
+                                        (size_t)sx / 2u];
+            float expected = owner == 2 ? 1.0f : owner == 3 ? -1.0f : 0.0f;
+            normalMismatch += frame.normalXyz[at * 3u + 1u] != expected;
+        }
+        printf("Modern CPU same-frame source ownership normal mismatch=%u\n",
+               normalMismatch);
+        if (normalMismatch) goto done;
+    }
     {
         unsigned classified = 0, mismatch = 0, depthChanged = 0;
         unsigned objectChanged = 0;
@@ -1247,7 +1305,8 @@ static int verify_public_mummy_modern_art_probe(M11_GameViewState* state)
         scene->primitives[scene->primitiveCount - 1] = swap;
     }
 #ifdef FIRESTAFF_T447_GL
-    if (frameSceneProbe && !verify_t447_frame_gpu(scene, &camera, &modern, 1))
+    if (frameSceneProbe && !verify_t447_frame_gpu(scene, &camera, &modern,
+            1, NULL))
         goto done;
 #endif
     beforeOverlay = malloc((size_t)W * H * 4u);

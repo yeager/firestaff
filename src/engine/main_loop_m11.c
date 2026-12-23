@@ -2257,6 +2257,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     };
     static uint16_t ids[W * H];
     static uint8_t viewport[W * H * 4];
+    static uint8_t sourceStaticOwnership[224 * 136];
     static uint8_t sourceItemRgba[27 * 10 * 4];
     static uint8_t composed[OUT_W * OUT_H * 4];
     static Dm1ModernCamera previous;
@@ -2292,11 +2293,14 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     int reviewedBound = 0;
     int previewBound = 0;
     int sourceItemBound = 0;
+    int sourceOwnershipBound = 0;
     int liveD1Panel = 0;
     int liveD1Requested = 0;
     int wasEligible = previousEligible;
     const char* enabled = getenv("FIRESTAFF_DM1_MODERN_3D");
     const char* sourceItemEnabled = getenv("FIRESTAFF_DM1_MODERN_SOURCE_ITEM");
+    const char* sourceOwnershipEnabled =
+        getenv("FIRESTAFF_DM1_MODERN_SOURCE_OWNERSHIP");
     const char* taaEnabled = getenv("FIRESTAFF_DM1_MODERN_TAA");
     const char* exposureEnabled = getenv("FIRESTAFF_DM1_MODERN_EXPOSURE");
     const char* gpuPresentEnabled = getenv("FIRESTAFF_DM1_MODERN_GPU_PRESENT");
@@ -2796,6 +2800,14 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
         usedGpu = dm1_modern_backend_render(&scene, &camera,
                                            materialsRevision, &frame);
     if (!usedGpu && !dm1_modern_scene_render(&scene, &camera, &frame)) return 0;
+    if (sourceOwnershipEnabled &&
+        strcmp(sourceOwnershipEnabled, "1") == 0 &&
+        M11_GameView_CopyDm1ModernStaticOwnership(
+            view, sourceStaticOwnership, sizeof(sourceStaticOwnership)) &&
+        dm1_modern_scene_apply_source_static_ownership(
+            &frame, sourceStaticOwnership, 224u)) {
+        sourceOwnershipBound = 1;
+    }
     if (taa && usedGpu != previousGpu) dm1_modern_temporal_reset(&history);
     if (taa && !dm1_modern_temporal_resolve(&frame, &history, scratch, 0.85f))
         return 0;
@@ -2819,7 +2831,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     /* Keep exposure and HUD composition on the existing host path. The GPU
      * presenter is a separate opt-in and only uses validated no-contact,
      * non-temporal combinations; any failure falls back to CPU postprocess. */
-    if (usedGpu && !taa &&
+    if (usedGpu && !sourceOwnershipBound && !taa &&
         scene.primitiveContactShadowStrength == 0.0f &&
         gpuPresentEnabled && strcmp(gpuPresentEnabled, "1") == 0)
         gpuPresented = dm1_modern_backend_present(&scene, &camera,
