@@ -399,3 +399,20 @@ fighter HP. Local result:
 exit 1, exact 20-key original profile plus one diagnostic flag, log SHA-256
 `f79dc19af1e788a7f424b67961d6fbe1e8d2c03674fb575e35cb6abfe52bdef2`.
 The original archive checksum was unchanged.
+
+## Queued east-lure reaction at the safe stop
+
+At T30368 `(0,6,N)`, the original source timeline had both group36 and
+37 reactions due T30383. The east tile `(1,6)` was `F0702 MOVE_OK` and
+unoccupied but adjacent to group37 `(2,6)`, so the fighter-HP contact
+check rejected entry. Fifteen bounded public idle ticks through T30383
+held HP30/37/48 and both group positions. On the next tick, group37 moved
+onto `(1,6)` itself and group36 moved from `(0,3)` to `(0,4)`. The party
+stayed at `(0,6)` with HP unchanged, but nearest distance became one; the
+trial stopped without entering the occupied east tile. Waiting for this
+queued reaction does not open the route. The temporary controller was
+reverted. Local original-media result:
+`.codex-scratch/map3-prisoner-east-wait-replay/run-rxfvou9i/result.json`,
+exit 1, exact 20-key original profile plus one diagnostic flag, log SHA-256
+`085732ff522269837ffff24422ce37a17372d236a05e8f097480ac01a6a62c9d`.
+The original archive checksum was unchanged.
