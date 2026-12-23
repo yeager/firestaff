@@ -15,7 +15,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define CSB_V22_VIEWPORT_CREATURE_ASPECTS 228
+#define CSB_V22_VIEWPORT_CREATURE_ASPECTS 232
 
 typedef struct CSB_V22_ViewportCreatureAspect {
     uint8_t rgba[CSB_V22_F31_MUMMY_MAX_RGBA_BYTES];
@@ -283,7 +283,8 @@ static int prepare_scene_actors(
              group->creature_type != 21 && group->creature_type != 22 &&
              group->creature_type != 23 && group->creature_type != 24 &&
              group->creature_type != 26 && group->creature_type != 0 &&
-             group->creature_type != 1 && group->creature_type != 2) ||
+             group->creature_type != 1 && group->creature_type != 2 &&
+             group->creature_type != 3) ||
             !group->active_group_resolved) return -1;
         for (member = 0; member < group->creature_count; ++member) {
             CSB_V22_F31_MummyAspect aspect;
@@ -308,6 +309,7 @@ static int prepare_scene_actors(
             CSB_V22_F31_GiantScorpionAspect scorpion_aspect;
             CSB_V22_F31_SwampSlimeAspect slime_aspect;
             CSB_V22_F31_GigglerAspect giggler_aspect;
+            CSB_V22_F31_WizardEyeAspect eye_aspect;
             int mirror = 0, slot, width, height, x, y, visible;
             float actor_x, actor_z;
             CSB_V22_ViewportCreatureAspect *cached;
@@ -416,11 +418,15 @@ static int prepare_scene_actors(
                 if (!csb_v22_swamp_slime_aspect_for_group_pc34(
                         group, member, &slime_aspect, &mirror)) return -1;
                 slot = 218 + (int)slime_aspect * 2 + !!mirror;
-            } else {
+            } else if (group->creature_type == 2) {
                 if (!csb_v22_giggler_aspect_for_group_pc34(
                         group, runtime->party_dir, member,
                         &giggler_aspect, &mirror)) return -1;
                 slot = 222 + (int)giggler_aspect * 2 + !!mirror;
+            } else {
+                if (!csb_v22_wizard_eye_aspect_for_group_pc34(
+                        group, member, &eye_aspect, &mirror)) return -1;
+                slot = 228 + (int)eye_aspect * 2 + !!mirror;
             }
             cached = &state->creature_aspects[slot];
             rgba = cached->rgba;
@@ -528,9 +534,14 @@ static int prepare_scene_actors(
                           graphics, graphics_size, palette,
                           slime_aspect, rgba, sizeof(cached->rgba),
                           &width, &height)
-                    : csb_v22_fmtowns_giggler_aspect_build(
+                    : group->creature_type == 2
+                    ? csb_v22_fmtowns_giggler_aspect_build(
                           graphics, graphics_size, palette,
                           giggler_aspect, rgba, sizeof(cached->rgba),
+                          &width, &height)
+                    : csb_v22_fmtowns_wizard_eye_aspect_build(
+                          graphics, graphics_size, palette,
+                          eye_aspect, rgba, sizeof(cached->rgba),
                           &width, &height)))
                     return -1;
                 if (mirror)
@@ -571,7 +582,8 @@ static int prepare_scene_actors(
                     group->creature_type == 26 ||
                     group->creature_type == 0 ||
                     group->creature_type == 1 ||
-                    group->creature_type == 2) {
+                    group->creature_type == 2 ||
+                    group->creature_type == 3) {
                     int quad, vertex;
                     /* Preserve the decoded source image height relative
                      * to the nominal 82-pixel Mummy base aspect. */
@@ -583,9 +595,10 @@ static int prepare_scene_actors(
                             point->x *= scale;
                             point->y *= scale;
                             point->z *= scale;
-                            if (group->creature_type == 17) {
-                                /* ReDMCSB DUNVIEW.C G0219:1644 selects
-                                 * coordinate set 2. G0224:1866 puts
+                            if (group->creature_type == 17 ||
+                                group->creature_type == 3) {
+                                /* ReDMCSB DUNVIEW.C G0219:1630,1644
+                                 * select coordinate set 2. G0224:1866 puts
                                  * D1C cells 24 source pixels above set 0;
                                  * 0.9 * 24/82 is a bounded 3D lift. */
                                 point->y += 0.26f;

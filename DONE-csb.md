@@ -8824,3 +8824,21 @@ Rockpile pose changes 21,758/21,550/21,645 RGB pixels for front/
 side/back; restoring type 7 restores the frame byte for byte. The
 English GPU capture was visually inspected. This verifies isolated
 rendering, not a live Giggler encounter or matched emulator parity.
+
+## V2.2 original F31 Wizard Eye and flying height
+
+ReDMCSB `DUNVIEW.C` G0219:1630 maps creature type 3 to native
+front/attack items 594-595. Packed color `0x24` uses palette index
+4 as transparent and coordinate set 2; `DUNGEON.C` G0243:682 gives
+GraphicInfo `0xB225`. English and Japanese F31 media decode the images
+as 64x61 and 63x61 pixels; their bounded meshes use 642 and 692
+quads. The isolated 3D viewport now applies the same source-derived
+coordinate-set-2 lift as Giant Wasp.
+
+English and Japanese original-media material, source-aspect, mesh and
+complete GPU probes pass. A constructed type-3 group on an original
+Rockpile pose changes 38,031/37,507/38,061 RGB pixels for front/
+attack/mirror after the lift; restoring type 7 restores the frame byte
+for byte. The English GPU capture was visually inspected and shows the
+creature above the floor. This verifies the isolated viewport path,
+not exact flying height, a live encounter or matched emulator parity.
