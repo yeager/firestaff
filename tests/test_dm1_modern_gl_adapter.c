@@ -1,0 +1,265 @@
+#include "dm1_modern_gl_adapter.h"
+
+#include <SDL3/SDL.h>
+#include <SDL3/SDL_opengl.h>
+#include <assert.h>
+#include <math.h>
+#include <stdlib.h>
+#include <stdio.h>
+
+int main(void){
+    enum { W=448,H=272,N=W*H };
+    Dm1ModernGlAdapter adapter={0};
+    Dm1ModernScene scene;
+    Dm1ModernCamera camera={0};
+    Dm1ModernFrame frame={0};
+    SDL_Window *window;
+    SDL_GLContext original;
+    float before;
+    void (APIENTRY *setViewport)(int,int,int,int);
+    void (APIENTRY *getInteger)(unsigned int,int *);
+    int viewport[4];
+    uint8_t *cpuLdr,*gpuLdr;
+    float *postScratch;
+    Dm1ModernTemporalHistory history={0};
+    Dm1ModernPostFx post={0};
+    int i;
+    static const uint8_t dark[4]={40,40,40,255};
+    dm1_modern_scene_init(&scene);
+    camera.x=5.5f;camera.z=5.5f;camera.fieldOfViewRadians=1.1f;
+    frame.width=W;frame.height=H;
+    frame.hdrRgb=(float *)calloc(N*3,sizeof(float));
+    frame.depth=(float *)calloc(N,sizeof(float));
+    frame.normalXyz=(float *)calloc(N*3,sizeof(float));
+    frame.velocityXy=(float *)calloc(N*2,sizeof(float));
+    frame.materialId=(uint16_t *)calloc(N,sizeof(uint16_t));
+    postScratch=(float *)calloc(N*3,sizeof(float));
+    history.width=W;history.height=H;
+    history.hdrRgb=(float *)calloc(N*3,sizeof(float));
+    history.depth=(float *)calloc(N,sizeof(float));
+    history.normalXyz=(float *)calloc(N*3,sizeof(float));
+    if(!frame.hdrRgb||!frame.depth||!frame.normalXyz||!frame.velocityXy||!frame.materialId||!postScratch||
+       !history.hdrRgb||!history.depth||!history.normalXyz)return 13;
+    if(dm1_modern_gl_adapter_render(&adapter,&scene,&camera,1,&frame))return 14;
+    if(!adapter.unavailable)return 15;
+    dm1_modern_gl_adapter_destroy(&adapter);
+    if(!SDL_Init(SDL_INIT_VIDEO)){
+        SDL_Quit();SDL_SetHint(SDL_HINT_VIDEO_DRIVER,"offscreen");
+        if(!SDL_Init(SDL_INIT_VIDEO))return 77;
+    }
+    if(!SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION,3)||
+       !SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION,3)||
+       !SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK,SDL_GL_CONTEXT_PROFILE_CORE))return 77;
+    window=SDL_CreateWindow("GL adapter caller",W,H,SDL_WINDOW_OPENGL|SDL_WINDOW_HIDDEN);
+    if(!window)return 77;
+    original=SDL_GL_CreateContext(window);
+    if(!original)return 77;
+    if(!SDL_GL_MakeCurrent(window,original))return 16;
+    setViewport=(void *)SDL_GL_GetProcAddress("glViewport");
+    getInteger=(void *)SDL_GL_GetProcAddress("glGetIntegerv");
+    if(!setViewport||!getInteger)return 4;
+    setViewport(7,9,16,24);
+    for(i=0;i<8;i++)if(!dm1_modern_scene_set_cell(&scene,8,i+3,1,0))return 17;
+    if(!dm1_modern_gl_adapter_render(&adapter,&scene,&camera,1,&frame))return 18;
+    if(SDL_GL_GetCurrentContext()!=original||SDL_GL_GetCurrentWindow()!=window)return 19;
+    getInteger(0x0BA2u,viewport);
+    if(viewport[0]!=7||viewport[1]!=9||viewport[2]!=16||viewport[3]!=24)return 5;
+    cpuLdr=(uint8_t *)malloc(N*4);
+    gpuLdr=(uint8_t *)malloc(N*4);
+    if(!cpuLdr||!gpuLdr||
+       !dm1_modern_tonemap_rgba8(&frame,cpuLdr,W*4,1.3f)||
+       !dm1_modern_gl_adapter_present(&adapter,&scene,&camera,gpuLdr,W*4,1.3f,
+                                      &post,0.0f,0))return 7;
+    {
+        double error=0;
+        int pixel,channel;
+        for(pixel=0;pixel<N;pixel++)for(channel=0;channel<3;channel++)
+            error+=abs((int)cpuLdr[pixel*4+channel]-(int)gpuLdr[pixel*4+channel]);
+        printf("adapter viewport CPU/GPU LDR MAE %.3f/255\n",error/(N*3));
+        if(error/(N*3)>2.0||SDL_GL_GetCurrentContext()!=original||
+           SDL_GL_GetCurrentWindow()!=window)return 8;
+    }
+    /* The viewport-only API cannot alter caller-owned HUD pixels. */
+    {
+        enum { OUT_W=W+32,OUT_H=H+32,OUT_N=OUT_W*OUT_H*4 };
+        uint8_t cpuHud[OUT_N],gpuHud[OUT_N];int x,y;
+        for(i=0;i<OUT_N;i++)cpuHud[i]=gpuHud[i]=(uint8_t)((i*17)%251);
+        for(y=0;y<H;y++)for(x=0;x<W;x++){
+            memcpy(cpuHud+((y+16)*OUT_W+x+16)*4,cpuLdr+(y*W+x)*4,4);
+            memcpy(gpuHud+((y+16)*OUT_W+x+16)*4,gpuLdr+(y*W+x)*4,4);
+        }
+        for(y=0;y<OUT_H;y++)for(x=0;x<OUT_W;x++)
+            if((x<16||x>=16+W||y<16||y>=16+H)&&
+               memcmp(cpuHud+(y*OUT_W+x)*4,gpuHud+(y*OUT_W+x)*4,4))return 9;
+    }
+    {
+        uint64_t cpuNs=0,gpuNs=0,renderNs=0;int run;
+        Dm1ModernExposure exposureState={0};
+        Dm1ModernExposureSettings exposureSettings={0.18f,0.2f,4.0f,2.0f};
+        for(run=0;run<30;run++){
+            uint64_t start=SDL_GetTicksNS();
+            if(!dm1_modern_gl_adapter_render(&adapter,&scene,&camera,1,&frame))return 24;
+            renderNs+=SDL_GetTicksNS()-start;
+            if(!dm1_modern_exposure_update(&frame,&exposureState,&exposureSettings,1.0f/60.0f))return 25;
+            start=SDL_GetTicksNS();
+            if(!dm1_modern_tonemap_rgba8(&frame,cpuLdr,W*4,1.3f))return 26;
+            cpuNs+=SDL_GetTicksNS()-start;
+            start=SDL_GetTicksNS();
+            if(!dm1_modern_gl_adapter_present(&adapter,&scene,&camera,gpuLdr,W*4,1.3f,
+                                               &post,0.0f,0))return 27;
+            gpuNs+=SDL_GetTicksNS()-start;
+        }
+        printf("adapter HDR render+readback %.3f ms; CPU tone %.3f ms; GPU present+LDR readback %.3f ms\n",
+            renderNs/30000000.0,cpuNs/30000000.0,gpuNs/30000000.0);
+        if(!exposureState.valid||
+           !dm1_modern_tonemap_rgba8(&frame,cpuLdr,W*4,exposureState.value)||
+           !dm1_modern_gl_adapter_present(&adapter,&scene,&camera,gpuLdr,W*4,
+                                            exposureState.value,&post,0.0f,0))return 29;
+        {
+            double error=0;int pixel,channel;
+            for(pixel=0;pixel<N;pixel++)for(channel=0;channel<3;channel++)
+                error+=abs((int)cpuLdr[pixel*4+channel]-(int)gpuLdr[pixel*4+channel]);
+            printf("adapted exposure %.3f, viewport LDR MAE %.3f/255\n",
+                   exposureState.value,error/(N*3));
+            if(error/(N*3)>2.0)return 30;
+        }
+    }
+    if(!dm1_modern_gl_adapter_render(&adapter,&scene,&camera,1,&frame)||
+       !dm1_modern_gl_adapter_present(&adapter,&scene,&camera,gpuLdr,W*4,1.3f,
+                                      &post,0.8f,1))return 28;
+    {
+        float *scratch=(float *)malloc(N*3*sizeof(float));
+        double error=0;int pixel,channel;
+        post.bloomStrength=0.12f;post.bloomThreshold=1.0f;
+        post.motionBlurStrength=0.20f;post.contactAoStrength=0.15f;
+        if(!scratch||!dm1_modern_gl_adapter_render(&adapter,&scene,&camera,1,&frame)||
+           !dm1_modern_postprocess(&frame,scratch,&post)||
+           !dm1_modern_tonemap_rgba8(&frame,cpuLdr,W*4,1.3f)||
+           !dm1_modern_gl_adapter_present(&adapter,&scene,&camera,gpuLdr,W*4,
+                                            1.3f,&post,0.0f,0))return 33;
+        for(pixel=0;pixel<N;pixel++)for(channel=0;channel<3;channel++)
+            error+=abs((int)cpuLdr[pixel*4+channel]-(int)gpuLdr[pixel*4+channel]);
+        printf("combined post CPU/GPU LDR MAE %.3f/255\n",error/(N*3));
+        if(error/(N*3)>2.0)return 34;
+        post=(Dm1ModernPostFx){0};
+        free(scratch);
+    }
+    if(!dm1_modern_gl_adapter_render(&adapter,&scene,&camera,1,&frame))return 35;
+    before=frame.hdrRgb[((H/2)*W+W/2)*3];
+    scene.materials[0].albedo=(Dm1ModernTexture){dark,1,1,4};
+    if(!dm1_modern_gl_adapter_render(&adapter,&scene,&camera,2,&frame))return 20;
+    if(fabsf(frame.hdrRgb[((H/2)*W+W/2)*3]-before)<=0.001f)return 21;
+    if(!dm1_modern_tonemap_rgba8(&frame,cpuLdr,W*4,1.3f)||
+       !dm1_modern_gl_adapter_present(&adapter,&scene,&camera,gpuLdr,W*4,
+                                      1.3f,&post,0.8f,0))return 31;
+    {
+        double error=0;int pixel,channel;
+        for(pixel=0;pixel<N;pixel++)for(channel=0;channel<3;channel++)
+            error+=abs((int)cpuLdr[pixel*4+channel]-(int)gpuLdr[pixel*4+channel]);
+        if(error/(N*3)>2.0)return 32;
+    }
+    for(i=0;i<20;i++)if(!dm1_modern_gl_adapter_render(&adapter,&scene,&camera,2,&frame))return 20;
+    if(SDL_GL_GetCurrentContext()!=original||SDL_GL_GetCurrentWindow()!=window)return 19;
+    {
+        Dm1ModernPrimitive object={0};
+        object.kind=DM1_MODERN_ITEM;object.x=7.0f;object.z=5.5f;
+        object.width=0.4f;object.height=0.4f;object.materialId=5;
+        if(!dm1_modern_scene_add_primitive(&scene,&object))return 10;
+        scene.primitiveContactShadowStrength=0.6f;
+        post.bloomStrength=0.2f;
+        post.bloomThreshold=0.7f;post.motionBlurStrength=0.3f;
+        post.contactAoStrength=0.2f;
+        if(!dm1_modern_gl_adapter_render(&adapter,&scene,&camera,2,&frame)||
+           !dm1_modern_gl_adapter_present(&adapter,&scene,&camera,gpuLdr,W*4,
+                                          1.3f,&post,0.8f,1))return 12;
+        if(!dm1_modern_temporal_resolve(&frame,&history,postScratch,0.8f)||
+           !dm1_modern_postprocess(&frame,postScratch,&post)||
+           !dm1_modern_tonemap_rgba8(&frame,cpuLdr,W*4,1.3f))return 33;
+        {double error=0;int pixel,channel;
+         for(pixel=0;pixel<N;pixel++)for(channel=0;channel<3;channel++)
+          error+=abs((int)cpuLdr[pixel*4+channel]-(int)gpuLdr[pixel*4+channel]);
+         printf("combined contacts/temporal/post MAE %.3f/255\n",error/(N*3));
+         if(error/(N*3)>2.0)return 34;
+        }
+        camera.previousX=camera.x;camera.x+=0.018f;
+        dm1_modern_camera_advance_jitter(&camera,1);
+        if(!dm1_modern_gl_adapter_render(&adapter,&scene,&camera,2,&frame)||
+           !dm1_modern_gl_adapter_present(&adapter,&scene,&camera,gpuLdr,W*4,
+                                          1.3f,&post,0.8f,0)||
+           !dm1_modern_temporal_resolve(&frame,&history,postScratch,0.8f)||
+           !dm1_modern_postprocess(&frame,postScratch,&post)||
+           !dm1_modern_tonemap_rgba8(&frame,cpuLdr,W*4,1.3f))return 35;
+        {double error=0;int pixel,channel;
+         for(pixel=0;pixel<N;pixel++)for(channel=0;channel<3;channel++)
+          error+=abs((int)cpuLdr[pixel*4+channel]-(int)gpuLdr[pixel*4+channel]);
+         printf("moving combined contacts/temporal/post MAE %.3f/255\n",error/(N*3));
+         if(error/(N*3)>3.0)return 36;
+        }
+        dm1_modern_temporal_reset(&history);
+        dm1_modern_camera_advance_jitter(&camera,2);
+        if(!dm1_modern_gl_adapter_render(&adapter,&scene,&camera,2,&frame)||
+           !dm1_modern_gl_adapter_present(&adapter,&scene,&camera,gpuLdr,W*4,
+                                          1.3f,&post,0.8f,1)||
+           !dm1_modern_temporal_resolve(&frame,&history,postScratch,0.8f)||
+           !dm1_modern_postprocess(&frame,postScratch,&post)||
+           !dm1_modern_tonemap_rgba8(&frame,cpuLdr,W*4,1.3f))return 37;
+        {double error=0;int pixel,channel;
+         for(pixel=0;pixel<N;pixel++)for(channel=0;channel<3;channel++)
+          error+=abs((int)cpuLdr[pixel*4+channel]-(int)gpuLdr[pixel*4+channel]);
+         printf("camera-cut combined MAE %.3f/255\n",error/(N*3));
+         if(error/(N*3)>2.0)return 38;
+        }
+        {uint64_t elapsed,start;int run;
+         start=SDL_GetTicksNS();
+         for(run=0;run<30;run++){
+          dm1_modern_camera_advance_jitter(&camera,(uint32_t)(run+3));
+          if(!dm1_modern_gl_adapter_render(&adapter,&scene,&camera,2,&frame)||
+             !dm1_modern_gl_adapter_present(&adapter,&scene,&camera,gpuLdr,W*4,
+                                            1.3f,&post,0.8f,0))return 39;
+         }
+         elapsed=SDL_GetTicksNS()-start;
+         printf("warm combined render/readback/contact/TAA/post/present %.3f ms\n",
+                elapsed/30000000.0);
+        }
+        scene.primitives[0].x=9.0f;scene.primitives[0].z=5.5f;
+        scene.primitives[0].previousX=9.0f;scene.primitives[0].previousZ=5.5f;
+        if(!dm1_modern_gl_adapter_render(&adapter,&scene,&camera,2,&frame)||
+           !dm1_modern_gl_adapter_present(&adapter,&scene,&camera,gpuLdr,W*4,
+                                          1.3f,&post,0.8f,1))return 40;
+        scene.primitiveContactShadowStrength=0.0f;
+        if(!dm1_modern_gl_adapter_render(&adapter,&scene,&camera,2,&frame)||
+           !dm1_modern_gl_adapter_present(&adapter,&scene,&camera,cpuLdr,W*4,
+                                          1.3f,&post,0.8f,1))return 41;
+        {double error=0;int pixel,channel;
+         for(pixel=0;pixel<N;pixel++)for(channel=0;channel<3;channel++)
+          error+=abs((int)cpuLdr[pixel*4+channel]-(int)gpuLdr[pixel*4+channel]);
+         printf("occluded primitive contact response %.3f/255\n",error/(N*3));
+         if(error/(N*3)>0.05)return 42;
+        }
+    }
+    {
+        enum { RW=W+16,RH=H+8,RN=RW*RH };
+        free(frame.hdrRgb);free(frame.depth);free(frame.normalXyz);
+        free(frame.velocityXy);free(frame.materialId);
+        frame.width=RW;frame.height=RH;
+        frame.hdrRgb=(float *)calloc(RN*3,sizeof(float));
+        frame.depth=(float *)calloc(RN,sizeof(float));
+        frame.normalXyz=(float *)calloc(RN*3,sizeof(float));
+        frame.velocityXy=(float *)calloc(RN*2,sizeof(float));
+        frame.materialId=(uint16_t *)calloc(RN,sizeof(uint16_t));
+        if(!frame.hdrRgb||!frame.depth||!frame.normalXyz||!frame.velocityXy||!frame.materialId||
+           !dm1_modern_gl_adapter_render(&adapter,&scene,&camera,2,&frame)||
+           SDL_GL_GetCurrentContext()!=original||SDL_GL_GetCurrentWindow()!=window)return 3;
+        getInteger(0x0BA2u,viewport);
+        if(viewport[0]!=7||viewport[1]!=9||viewport[2]!=16||viewport[3]!=24)return 6;
+    }
+    dm1_modern_gl_adapter_destroy(&adapter);
+    if(SDL_GL_GetCurrentContext()!=original||SDL_GL_GetCurrentWindow()!=window)return 19;
+    if(adapter.state!=NULL)return 23;
+    SDL_GL_DestroyContext(original);SDL_DestroyWindow(window);SDL_Quit();
+    free(cpuLdr);free(gpuLdr);free(postScratch);
+    free(history.hdrRgb);free(history.depth);free(history.normalXyz);
+    free(frame.hdrRgb);free(frame.depth);free(frame.normalXyz);
+    free(frame.velocityXy);free(frame.materialId);
+    return 0;
+}

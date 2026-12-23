@@ -34,7 +34,7 @@ typedef struct DM2_V2_SceneDoor {
 } DM2_V2_SceneDoor;
 
 typedef struct DM2_V2_SceneDoors {
-    DM2_V2_SceneDoor doors[9];
+    DM2_V2_SceneDoor doors[DM2_V2_SCENE_CELL_COUNT];
     uint8_t count;
     uint16_t unresolved_mask; /* type-4 tiles without a valid live state */
     uint16_t record_unresolved_mask; /* live door without a valid DB0 record */
@@ -42,6 +42,20 @@ typedef struct DM2_V2_SceneDoors {
     uint16_t panel_image_unresolved_mask; /* visible closed panel without GDAT image */
     uint32_t source_hash;
 } DM2_V2_SceneDoors;
+
+/* A closed panel in the scene's unit-cell coordinate system. The unit
+ * dimensions are a provisional 3D presentation convention; source image
+ * cropping and opening motion remain separate. */
+typedef struct DM2_V2_SceneDoorPanelPose {
+    float center[3];
+    float width;
+    float height;
+} DM2_V2_SceneDoorPanelPose;
+
+/* Derive only a closed, fully sourced panel's cell center. Moving/open
+ * doors and missing DB0/GDAT identities remain unresolved. */
+int dm2_v2_scene_door_panel_pose(const DM2_V2_SceneDoor *door,
+    DM2_V2_SceneDoorPanelPose *out);
 
 /* Only source type-4 cells with live states 0..5 become door receipts.
  * This does not resolve door geometry, assets, controls, or record overlays. */

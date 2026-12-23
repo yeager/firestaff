@@ -5184,6 +5184,12 @@ marked complete and now remain partial. Bind the real event and panel mode to
 the live runtime, implement the source panel branch with authenticated GDAT
 commands, and verify the input-to-redraw path against retail. Do not equate the
 receipt helper with a rendered panel.
+An authentic DOS New Game pointer click at `(239,50)` now has an end-to-end
+regression: PC event 116 selects Torham's action hand and changes the rendered
+right panel while leaving the dungeon viewport intact. The original DOS
+capture still differs in the first-frame upper-right panel; identify the
+source startup state and compare a matched post-click panel before changing
+its initial selection or declaring visual parity.
 
 2026-12-16 DM2 DOS map direction: the adjacent tile lookup now uses the same active saved-map owner as scout navigation. SKWIN/SkWinCore.cpp:41785 reads GET_TILE_VALUE from the current map. Edge behavior and same-pose retail rendering still need verification.
 
@@ -5776,7 +5782,7 @@ shadow passes, HDR postprocessing, temporal AA and motion vectors, UI
 composition, platform shader formats and GPU performance tiers described in
 `docs/design/DM2_V2_GPU_PIPELINE.md`. Preserve the source-bound 2D viewport
 and gameplay timing while qualifying each stage with actual render captures.
-The 3x3 raw-tile adapter is verified against the local DOS dungeon. The live
+The 3x5 raw-tile adapter is verified against the local DOS dungeon. The live
 pose receipt now supplies an authoritative map alongside x/y/direction and
 rejects disagreement between the runtime and game-state map owners. Bind the
 adapter to the live dungeon owner, then add dynamic door/pit/object state
@@ -5799,6 +5805,40 @@ The live scene frame owner is now available and passes an authentic DOS
 map-20 pose test. It still carries unresolved special tiles and all record
 overlays. Do not select the GPU path for normal play until those are modeled
 and the M11 viewport-only composition is validated against source captures.
+The V2 material snapshot can now expand both authenticated floor and ceiling
+commands into owned RGBA pixels. The canonical DOS archive test checks every
+pixel for all six G1 graphics styles. The GPU preview does not consume these
+textures yet: bind each source plane to the correct 3D surface and validate
+its sampling, lighting and visible result against an original capture before
+claiming viewport parity.
+The accepted frame can now copy all 11 consumed DOS New Game wall panels into
+V2 ownership with crop and destination metadata and expand their indexed
+pixels into owned RGBA. An accepted DOS panel has a GPU texture byte-readback
+test. Bind the uploaded selected panels to verified 3D face projections;
+SKProject's source rectangles describe screen-space blits and do not by
+themselves prove cube-face UV coordinates. Keep the upload cached across
+frames instead of waiting on a fence for every dungeon redraw.
+The twelve SKProject D0-D3 center/left/right wall cell identities can now be
+associated with the 3x5 source tile capture. Cells outside those rows remain
+unresolved; an owning tile still does not determine a physical face or UV.
+The accepted DOS New Game wall batch has eleven panels: only six map to this
+3x5 capture, while SKProject cells 19, 17, 14, 15 and 9 are side cells outside
+it. Extend the capture from source coordinates before attempting complete
+wall material projection.
+The full SKProject offset lookup binds cells 15 and 17 to authentic wall tiles
+outside the capture. Cells 9, 14 and 19 lie beyond the map boundary at this
+pose, despite having source wall panels. Resolve the original boundary-wall
+rule separately before giving those panels synthetic geometry or UVs.
+SKProject `SKWINDOS/dm2byh.cpp:1826-1918` can return a virtual wall or an
+out-of-map sentinel depending on neighboring passage tiles; a coordinate
+outside the map is not sufficient evidence for either classification.
+The DOS New Game boundary panels at cells 9, 14 and 19 now query as `0xe0`
+sentinels through the existing source boundary function and carry that
+explicit V2 identity. Other poses may return a virtual wall at an edge;
+verify those before adding boundary geometry. Neither kind establishes UVs.
+The preview's analytic distance fog has an offscreen pixel-difference test,
+but its color and density are provisional. Derive and validate atmospheric
+parameters from source scene/weather state before treating them as parity.
 The live scene now uses the real runtime query for type-4 door state, and an
 original-media DOS New Game check confirms that one mounted door reaches the
 V2 receipt with its source cell and state. The same mounted test now also
@@ -5807,16 +5847,37 @@ orientation, geometry and GDAT materials from that record and map controls;
 verify state changes across a live opening animation. Preserve the unresolved
 marker when a state or record is unavailable.
 The live receipt now selects the mounted map's door graphics slot with the
-DB0 type bit. Bind the GDAT panel image to source placement rectangles,
-then animate the source split/vertical paths before drawing a GPU
-panel. The original-media check covers one DOS New Game door; other maps,
-editions and a naturally opening door remain unverified.
+DB0 type bit. The optional GPU pass samples an owned panel image on a
+camera-facing quad. A mounted near-door test now takes the same-frame live
+material through GPU readback. Bind that path to source depth and
+placement rectangles, then animate the source split/vertical paths before
+compositing it in play. The original-media live-frame check covers one DOS
+New Game door; other maps, editions and a naturally opening door remain
+unverified.
 The live receipt now checks the selected mounted `DOORS/dtImage` entry and
 retains its field and source receipt hash, with an explicit missing-image
-mask. Decode and upload the image through a bounded GPU material intake;
-expand the scene window far enough to exercise distance 2/3 image selection
-and fallback. Match the panel placement and intermediate-state split/vertical
-motion to SKProject before using it in a playable viewport.
+mask. The expanded scene window now reaches distances 2 and 3, with mounted
+DOS doors directly selecting image fields 1 and 2. Verify the source
+field-zero fallback at those distances. The CPU RGBA8 intake preserves the
+source command's raw colorkey and local-to-scene palette mapping. One live
+DOS M11 frame now binds a copied door command to the active palette and frame
+generation. Synthetic, mounted-image and live-frame offscreen tests verify
+GPU upload and sampled quad pixels. Join the tested path to the production
+M11 compositor, add source-owned caching and avoid a fence wait during active
+frames;
+the recorded upload API now avoids its own submission/fence wait and passes a
+same-command scene/panel readback. Its bounded eight-entry cache compares full
+expanded pixels. Define cache eviction/map-palette lifetime and submit it
+through the eventual live frame owner before using it every frame;
+match the source crop, placement and intermediate-state split/vertical motion
+to SKProject before using it in a playable viewport. The opt-in GPU scene and
+door passes now retain and test a shared depth attachment in a synthetic
+offscreen cube/door fixture. Derive the panel's position and depth from the
+live source plan, then verify matched original-media poses and occlusion.
+The closed-door unit-cell adapter now derives its center from the live receipt,
+and the mounted DOS map-2 pose confirms that center. Derive width, height,
+orientation and opening motion from source evidence or matched captures before
+using this provisional quad as playable geometry.
 
 ## Spell Reflector follow-up
 
@@ -5847,3 +5908,68 @@ GEN2-to-playback handoff; physical audio capture remains open.
 The DOS moneybox and push/pull fixtures currently stop before their sound
 paths because their saved record prerequisites are absent in the loaded
 fixture; repair those fixtures independently before using them as sound proof.
+
+## DM2 V2 viewport presentation
+
+The opt-in development preview can now capture an accepted live DM2 frame
+and submit its source-derived mesh through the GPU frame owner, with embedded
+prototype shaders. Verify a walked original-media New Game view in a real
+window and compare against a matched retail capture. The opt-in CLI probe has
+reached the first DOS New Game frame and checks that the presented GPU capture
+differs materially from the V1 fallback; it does not compare against DOS.
+The preview omits special
+tiles, record overlays, GDAT materials and doors; keep it out of normal play
+until those are resolved. It currently requires a SPIR-V-capable SDL GPU
+renderer, the experimental CMake option, V2.1 mode and an explicit environment
+flag.
+The offscreen same-device GPU scene-to-M11 overlay test passes with a
+reusable optional frame owner. The mounted DOS `RECT_7` receipt identifies a
+224x136 destination at (0,40), and M11 has a one-frame SDL texture hook for
+that rectangle. The explicit preview now supplies a GPU texture after an
+accepted DM2 frame. Confirm resource lifetime across renderer recreation and
+compare matched original DOS frames before enabling V2 for normal play. HDRI
+lighting, PBR texture maps, shadows and multi-pass cinematic post-processing
+remain unimplemented for the live dungeon. Its optional direct-lit scene pass
+now uses an ACES-inspired display tone curve, without changing the V1 HUD.
+The GPU target now alpha-blends over the accepted V1 view, preserving source
+pixels wherever the provisional mesh does not draw. This removes the opaque
+clear-color void but does not fix wall shape, object placement, or source
+material mapping; compare those against a matched original DOS capture.
+The preview now skips solid cubes in the camera cell and behind it, removing
+one large near-plane face from the New Game capture. Forward walls remain
+untextured cubes. Replace them with source-bound face geometry and materials,
+then compare matched poses against the original DOS executable before
+claiming a usable 3D dungeon.
+The optional mesh now emits wall faces only where the adjacent captured tile
+is a known floor, and emits the floor top only. The DOS New Game source pose
+pins one wall front and one corner's exposed-face mask. The GPU preview still
+shows large untextured surfaces over the original cave art; source panel
+projection, overlays, depth and matched original captures remain open.
+The opt-in live GPU preview now captures the accepted V1 wall batch, uploads
+its original-media RGBA panels, and draws them in source pass order over the
+provisional mesh. A missing or stale batch leaves the V1 presentation in place.
+This restores source pixels on covered screen regions but does not map them
+to physical faces; the center of the DOS New Game capture still shows flat
+untextured geometry. A bounded exact-pixel GPU cache reuses unchanged panel
+textures across frames, but per-frame CPU snapshot expansion and 11 panel
+draw passes still need profiling and optimization. Six mounted DOS New Game
+panels now bind to exposed mesh faces and their source crops supply provisional
+GPU UVs. These are preprojected and already palette-lit source images; a true
+unprojected wall albedo, normal and roughness maps, source-faithful floor,
+shadows, HDRI, and matched original-executable visual comparison remain open.
+Frames with multiple accepted source panels for one physical face currently
+fail closed in the optional GPU preview; compose those passes before claiming
+coverage beyond the measured DOS New Game pose.
+The live wall-material pass now leaves flat floor slabs transparent so the
+accepted V1 floor plane remains visible. Reconstruct the source floor as real
+3D geometry only after establishing its projection and unlit material; the
+GDAT IMG3 floor/ceiling records are viewport planes, not proven tile textures.
+Accepted wall panels now retain their source display RGB on bound faces,
+avoiding a second lighting pass. The face UV projection is still provisional;
+the optional GPU shader now accepts separate linear normal and roughness maps
+for unlit PBR materials, but no authenticated live DM2 surface supplies those
+maps. Source-backed 3D geometry, HDRI, contact shadows, cinematic post passes,
+and matched DOS visual parity remain open.
+Unlit PBR textures now use linear sampling while source-display panels retain
+nearest sampling. Mipmaps, anisotropic filtering and frame-time measurements
+remain open before this can be selected as a production material policy.

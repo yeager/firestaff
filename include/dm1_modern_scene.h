@@ -11,6 +11,8 @@ extern "C" {
 #define DM1_MODERN_MATERIAL_CAPACITY 16
 #define DM1_MODERN_PRIMITIVE_CAPACITY 128
 #define DM1_MODERN_PROCEDURAL_TILE_SIZE 16
+#define DM1_MODERN_POINT_SHADOW_BINS 512
+#define DM1_MODERN_SPECULAR_LEVELS 7
 
 typedef enum Dm1ModernPrimitiveKind {
     DM1_MODERN_CREATURE = 1,
@@ -32,6 +34,18 @@ typedef struct Dm1ModernEnvironment {
     int strideFloats;
 } Dm1ModernEnvironment;
 
+/* Optional caller-owned GGX environment mip chain. Zero-initialize before
+ * first build, rebuild when the HDR source changes, and bind explicitly;
+ * a null binding preserves legacy CPU reflection bytes. The source image
+ * must outlive the binding. */
+typedef struct Dm1ModernSpecularEnvironment {
+    float *rgb;
+    float *brdf;
+    int levelOffset[DM1_MODERN_SPECULAR_LEVELS];
+    const float *sourceRgb;
+    int sourceWidth,sourceHeight,sourceStrideFloats;
+} Dm1ModernSpecularEnvironment;
+
 typedef struct Dm1ModernMaterial {
     /* ID matches the builtin m11_v22_material_get() material index. */
     float baseColor[3];
@@ -42,6 +56,13 @@ typedef struct Dm1ModernMaterial {
     Dm1ModernTexture roughnessMap;
 } Dm1ModernMaterial;
 
+typedef struct Dm1ModernAtmosphere {
+    float density;       /* Extra Beer-Lambert extinction per world unit; 0 disables. */
+    float heightFalloff; /* Extinction falls with height above the floor. */
+    float color[3];      /* Linear HDR in-scattering color. */
+    float maxOpacity;    /* Clamped to 0..0.35; clue materials cap at 0.15. */
+} Dm1ModernAtmosphere;
+
 typedef struct Dm1ModernCamera {
     float x;
     float z;
@@ -50,6 +71,8 @@ typedef struct Dm1ModernCamera {
     float previousZ;
     float previousYawRadians;
     float fieldOfViewRadians;
+    float jitterX,jitterY;                 /* Current pixel offset, right/down. */
+    float previousJitterX,previousJitterY; /* Previous frame's pixel offset. */
 } Dm1ModernCamera;
 
 typedef struct Dm1ModernPrimitive {
@@ -58,13 +81,31 @@ typedef struct Dm1ModernPrimitive {
     float previousX,previousY,previousZ;
     float width,height;
     uint8_t materialId;
+    uint8_t sourceCreatureType; /* ReDMCSB creature ID; used only when kind is creature. */
     Dm1ModernTexture sprite; /* Optional reviewed art; neutral fallback otherwise. */
 } Dm1ModernPrimitive;
+
+/* Source metadata only. Door renderers remain gated pending art validation. */
+typedef struct Dm1ModernSourceDoor {
+    uint8_t present;
+    uint8_t rawSquare;       /* State bits 0..2; NS orientation bit 3. */
+    uint8_t thingPresent;
+    uint8_t artType;         /* Decoded source door set 0 or 1. */
+    uint8_t ornamentOrdinal;
+    uint8_t vertical;
+    uint8_t button;
+    uint8_t mapDoorSet;     /* DoorThing.Type selects Map.DoorSet0 or 1. */
+    int16_t frontGraphic[3]; /* Source D1, D2, D3 panel graphic IDs. */
+    uint8_t panelPreviewMaterialId; /* Fixture-only GPU panel; 0 disables. */
+    uint8_t panelPreviewDepthIndex;  /* Fixture D1/D2/D3 panel. */
+    uint8_t panelPreviewDoorState;   /* Fixture C696 study 0..5; 4 is closed. */
+} Dm1ModernSourceDoor;
 
 typedef struct Dm1ModernScene {
     uint8_t solid[DM1_MODERN_GRID_SIZE][DM1_MODERN_GRID_SIZE];
     uint8_t materialId[DM1_MODERN_GRID_SIZE][DM1_MODERN_GRID_SIZE];
     uint8_t sourceClass[DM1_MODERN_GRID_SIZE][DM1_MODERN_GRID_SIZE];
+    Dm1ModernSourceDoor sourceDoor[DM1_MODERN_GRID_SIZE][DM1_MODERN_GRID_SIZE];
     Dm1ModernMaterial materials[DM1_MODERN_MATERIAL_CAPACITY];
     float srgbToLinear[256];
     uint8_t proceduralAlbedo[3][DM1_MODERN_PROCEDURAL_TILE_SIZE *
@@ -73,11 +114,23 @@ typedef struct Dm1ModernScene {
                                  DM1_MODERN_PROCEDURAL_TILE_SIZE * 4];
     uint8_t proceduralSurfaceRoughness[3][DM1_MODERN_PROCEDURAL_TILE_SIZE *
                                           DM1_MODERN_PROCEDURAL_TILE_SIZE * 4];
+    /* Neutral, class-specific placeholders for source primitives. */
+    uint8_t proceduralObjectAlbedo[3][DM1_MODERN_PROCEDURAL_TILE_SIZE *
+                                     DM1_MODERN_PROCEDURAL_TILE_SIZE * 4];
+    uint8_t proceduralObjectNormal[3][DM1_MODERN_PROCEDURAL_TILE_SIZE *
+                                     DM1_MODERN_PROCEDURAL_TILE_SIZE * 4];
+    uint8_t proceduralObjectRoughness[3][DM1_MODERN_PROCEDURAL_TILE_SIZE *
+                                        DM1_MODERN_PROCEDURAL_TILE_SIZE * 4];
+    /* Flat PBR inputs for the exact source-owned item sprite (material 6). */
+    uint8_t sourceItemNormal[4];
+    uint8_t sourceItemRoughness[4];
     uint8_t proceduralRoughness[DM1_MODERN_MATERIAL_CAPACITY][16];
     uint8_t floorMaterialId;
     uint8_t ceilingMaterialId;
     float environmentColor[3];
+    Dm1ModernAtmosphere atmosphere;
     Dm1ModernEnvironment environment;
+    const Dm1ModernSpecularEnvironment *specularEnvironment;
     float lightDirection[3];
     float lightColor[3];
     float lightIntensity;
@@ -85,6 +138,9 @@ typedef struct Dm1ModernScene {
     float pointLightColor[3];
     float pointLightIntensity;
     float pointLightRadius;
+    float pointShadowSoftnessRadians; /* Optional 3-tap angular penumbra approximation. */
+    float primitiveContactShadowStrength; /* Optional soft 2.5D floor shadow; 0 disables. */
+    float creatureMeshDetailStrength; /* Optional procedural mesh normal/roughness detail, 0 disables. */
     Dm1ModernPrimitive primitives[DM1_MODERN_PRIMITIVE_CAPACITY];
     int primitiveCount;
 } Dm1ModernScene;
@@ -104,7 +160,20 @@ typedef struct Dm1ModernPostFx {
     float bloomThreshold;     /* linear HDR threshold */
     float motionBlurStrength; /* 0..1, velocity sampling */
     float contactAoStrength;  /* 0..1, screen-space depth approximation */
+    int gaussianBloom;        /* Optional 3x3 bright-pass kernel. */
 } Dm1ModernPostFx;
+
+typedef struct Dm1ModernExposure {
+    float value;
+    int valid;
+} Dm1ModernExposure;
+
+typedef struct Dm1ModernExposureSettings {
+    float middleGray;      /* Linear scene luminance target, e.g. 0.18. */
+    float minimum;         /* Minimum output exposure. */
+    float maximum;         /* Maximum output exposure. */
+    float adaptationRate;  /* Exponential approach rate per second. */
+} Dm1ModernExposureSettings;
 
 typedef struct Dm1ModernTemporalHistory {
     int width;
@@ -118,16 +187,43 @@ typedef struct Dm1ModernTemporalHistory {
 void dm1_modern_scene_init(Dm1ModernScene *scene);
 int dm1_modern_scene_set_cell(Dm1ModernScene *scene, int x, int z,
                               int solid, unsigned materialId);
+int dm1_modern_scene_set_source_door(Dm1ModernScene *scene,int x,int z,
+                                      const Dm1ModernSourceDoor *source);
 int dm1_modern_scene_add_primitive(Dm1ModernScene *scene,
                                     const Dm1ModernPrimitive *primitive);
+/* Invert the 224x136 PC34 viewport projection for a reviewed creature
+ * bitmap. The caller must authenticate source owner, pose, and visibility. */
+int dm1_modern_source_creature_from_pc34_rect(
+    const Dm1ModernCamera *camera, float sourceDepth,
+    int sourceX, int sourceY, int sourceW, int sourceH,
+    uint8_t creatureType, const Dm1ModernTexture *sprite,
+    Dm1ModernPrimitive *outPrimitive);
+int dm1_modern_specular_environment_build(Dm1ModernSpecularEnvironment *owned,
+                                    const Dm1ModernEnvironment *environment,
+                                    const float fallbackRgb[3]);
+void dm1_modern_specular_environment_destroy(Dm1ModernSpecularEnvironment *owned);
+int dm1_modern_contact_shadows(const Dm1ModernScene *scene,
+                                 const Dm1ModernCamera *camera,
+                                 const Dm1ModernFrame *frame);
 int dm1_modern_scene_render(const Dm1ModernScene *scene,
                             const Dm1ModernCamera *camera,
                             const Dm1ModernFrame *frame);
 int dm1_modern_tonemap_rgba8(const Dm1ModernFrame *frame,
                              uint8_t *rgba8, int strideBytes, float exposure);
+/* Optional shared HDR eye adaptation. Samples every other pixel in each axis,
+ * trims the lowest/highest 5% of a 64-bin log-luminance histogram, and updates
+ * caller-owned exposure. Reset on camera cuts or when changing scenes. */
+void dm1_modern_exposure_reset(Dm1ModernExposure *state);
+int dm1_modern_exposure_update(const Dm1ModernFrame *frame,
+                                Dm1ModernExposure *state,
+                                const Dm1ModernExposureSettings *settings,
+                                float deltaSeconds);
 int dm1_modern_postprocess(Dm1ModernFrame *frame, float *scratchHdrRgb,
                             const Dm1ModernPostFx *settings);
 void dm1_modern_temporal_reset(Dm1ModernTemporalHistory *history);
+/* Eight-sample Halton sequence centered on the pixel. Index starts at zero. */
+void dm1_modern_halton_jitter(uint32_t frameIndex,float *x,float *y);
+void dm1_modern_camera_advance_jitter(Dm1ModernCamera *camera,uint32_t frameIndex);
 int dm1_modern_temporal_resolve(Dm1ModernFrame *frame,
                                  Dm1ModernTemporalHistory *history,
                                  float *scratchHdrRgb, float historyWeight);

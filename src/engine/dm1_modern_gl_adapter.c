@@ -1,0 +1,158 @@
+#include "dm1_modern_gl_adapter.h"
+#include "dm1_modern_gl.h"
+
+#include <SDL3/SDL.h>
+#include <stdlib.h>
+#include <math.h>
+
+typedef struct AdapterState {
+    SDL_Window *window;
+    SDL_GLContext context;
+    Dm1ModernGl backend;
+    const Dm1ModernScene *uploadedScene;
+    uint64_t uploadedRevision;
+    int width,height;
+} AdapterState;
+
+typedef struct PreviousContext {
+    SDL_Window *window;
+    SDL_GLContext context;
+} PreviousContext;
+
+static PreviousContext previous_context(void){
+    PreviousContext previous={SDL_GL_GetCurrentWindow(),SDL_GL_GetCurrentContext()};
+    return previous;
+}
+
+static void restore_context(PreviousContext previous){
+    SDL_GL_MakeCurrent(previous.window,previous.context);
+}
+
+static AdapterState *create_state(int width,int height){
+    AdapterState *state;
+    PreviousContext previous=previous_context();
+    int oldMajor=0,oldMinor=0,oldProfile=0;
+    if(!SDL_WasInit(SDL_INIT_VIDEO))return NULL;
+    state=(AdapterState *)calloc(1,sizeof(*state));
+    if(!state)return NULL;
+    SDL_GL_GetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION,&oldMajor);
+    SDL_GL_GetAttribute(SDL_GL_CONTEXT_MINOR_VERSION,&oldMinor);
+    SDL_GL_GetAttribute(SDL_GL_CONTEXT_PROFILE_MASK,&oldProfile);
+    if(!SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION,3)||
+       !SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION,3)||
+       !SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK,SDL_GL_CONTEXT_PROFILE_CORE))goto fail;
+    state->window=SDL_CreateWindow("Modern DM1 offscreen",width,height,
+                                   SDL_WINDOW_OPENGL|SDL_WINDOW_HIDDEN);
+    if(!state->window)goto fail;
+    state->context=SDL_GL_CreateContext(state->window);
+    if(!state->context||!SDL_GL_MakeCurrent(state->window,state->context))goto fail;
+    if(!dm1_modern_gl_create(&state->backend,width,height))goto fail;
+    state->width=width;state->height=height;
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION,oldMajor);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION,oldMinor);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK,oldProfile);
+    restore_context(previous);
+    return state;
+fail:
+    dm1_modern_gl_destroy(&state->backend);
+    restore_context(previous);
+    if(state->context)SDL_GL_DestroyContext(state->context);
+    if(state->window)SDL_DestroyWindow(state->window);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION,oldMajor);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION,oldMinor);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK,oldProfile);
+    free(state);
+    return NULL;
+}
+
+void dm1_modern_gl_adapter_destroy(Dm1ModernGlAdapter *adapter){
+    AdapterState *state;
+    PreviousContext previous;
+    if(!adapter)return;
+    state=(AdapterState *)adapter->state;
+    adapter->state=NULL;adapter->unavailable=0;
+    if(!state)return;
+    previous=previous_context();
+    if(state->context&&SDL_GL_MakeCurrent(state->window,state->context))
+        dm1_modern_gl_destroy(&state->backend);
+    else dm1_modern_gl_destroy(&state->backend);
+    if(previous.context==state->context){
+        previous.context=NULL;previous.window=NULL;
+    }
+    restore_context(previous);
+    if(state->context)SDL_GL_DestroyContext(state->context);
+    if(state->window)SDL_DestroyWindow(state->window);
+    free(state);
+}
+
+int dm1_modern_gl_adapter_render(Dm1ModernGlAdapter *adapter,
+                                 const Dm1ModernScene *scene,
+                                 const Dm1ModernCamera *camera,
+                                 uint64_t materialRevision,
+                                 Dm1ModernFrame *frame){
+    AdapterState *state;
+    PreviousContext previous;
+    int ok=0;
+    if(!adapter||!scene||!camera||!frame||frame->width<1||frame->height<1||
+       adapter->unavailable)return 0;
+    state=(AdapterState *)adapter->state;
+    if(state&&(state->width!=frame->width||state->height!=frame->height)){
+        dm1_modern_gl_adapter_destroy(adapter);
+        state=NULL;
+    }
+    if(!state){
+        state=create_state(frame->width,frame->height);
+        if(!state){adapter->unavailable=1;return 0;}
+        adapter->state=state;
+    }
+    previous=previous_context();
+    if(!SDL_GL_MakeCurrent(state->window,state->context))goto finish;
+    if(state->uploadedScene!=scene||state->uploadedRevision!=materialRevision){
+        dm1_modern_gl_temporal_reset(&state->backend);
+        if(!dm1_modern_gl_upload_materials(&state->backend,scene))goto finish;
+        state->uploadedScene=scene;state->uploadedRevision=materialRevision;
+    }
+    ok=dm1_modern_gl_render(&state->backend,scene,camera,frame);
+finish:
+    restore_context(previous);
+    if(!ok)adapter->unavailable=1;
+    return ok;
+}
+
+int dm1_modern_gl_adapter_present(Dm1ModernGlAdapter *adapter,
+                                  const Dm1ModernScene *scene,
+                                  const Dm1ModernCamera *camera,
+                                  uint8_t *rgba8,int strideBytes,float exposure,
+                                  const Dm1ModernPostFx *post,
+                                  float historyWeight,int cameraCut){
+ AdapterState *state;
+ PreviousContext previous;
+ int contacts,taa,ok=0;
+ if(!adapter||!adapter->state||adapter->unavailable||!scene||!camera||
+    !rgba8||!post||strideBytes<1||!isfinite(exposure)||exposure<=0.0f||
+    !isfinite(historyWeight)||!isfinite(post->bloomStrength)||
+    !isfinite(post->bloomThreshold)||!isfinite(post->motionBlurStrength)||
+    !isfinite(post->contactAoStrength))return 0;
+ state=(AdapterState *)adapter->state;
+ if(strideBytes<state->width*4)return 0;
+ contacts=scene->primitiveContactShadowStrength>0.0f&&scene->primitiveCount>0;
+ taa=historyWeight>0.0f;
+ previous=previous_context();
+ if(!SDL_GL_MakeCurrent(state->window,state->context)){
+  adapter->unavailable=1;
+  restore_context(previous);
+  return 0;
+ }
+ if(contacts&&!dm1_modern_gl_apply_contacts_hdr(&state->backend,scene,camera))
+  goto finish;
+ if(!taa)dm1_modern_gl_temporal_reset(&state->backend);
+ else if(!dm1_modern_gl_temporal_resolve(&state->backend,historyWeight,cameraCut))
+  goto finish;
+ ok=dm1_modern_gl_present_bloom_rgba8(&state->backend,rgba8,strideBytes,
+                       exposure,post->bloomStrength,post->bloomThreshold,
+                       post->motionBlurStrength,post->contactAoStrength,
+                       post->gaussianBloom);
+finish:
+ restore_context(previous);
+ return ok;
+}

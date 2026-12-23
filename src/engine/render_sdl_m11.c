@@ -31,6 +31,12 @@
 #include "vga_palette_pc34_compat.h"
 #include "dm1v2/dm1_v2_filters.h"
 #include "color_presets_m11.h"
+#if defined(FIRESTAFF_EXPERIMENTAL_DM2_GPU_SCENE)
+#include "dm2_v2_gpu_frame_owner.h"
+#include "dm2_v2_live_scene.h"
+#include "dm2_v2_scene_embedded.h"
+#include "dm2_v2_wall_panel_embedded.h"
+#endif
 
 /* When the logical resolution is larger than this, fall back to a
  * bounded line count for the pixel-grid overlay. */
@@ -71,6 +77,13 @@ typedef struct {
     SDL_Window*   window;
     SDL_Renderer* renderer;
     SDL_Texture*  texture;
+    SDL_Texture*  nextViewportTexture;
+    SDL_Rect      nextViewportRect;
+#if defined(FIRESTAFF_EXPERIMENTAL_DM2_GPU_SCENE)
+    DM2_V2_GPUFrameOwner dm2PreviewOwner;
+    int dm2PreviewOwnerTried;
+    int dm2PreviewReported;
+#endif
     SDL_Texture*  retiredTextures[8];
     int retiredTextureCount;
 
@@ -1442,6 +1455,10 @@ void M11_Render_Shutdown(void) {
     if (!g_state.initialised) {
         return;
     }
+    M11_Render_ClearNextViewportTexture();
+#if defined(FIRESTAFF_EXPERIMENTAL_DM2_GPU_SCENE)
+    dm2_v2_gpu_frame_owner_destroy(&g_state.dm2PreviewOwner);
+#endif
     m11_free_present_buffer();
     if (g_state.texture) {
         SDL_DestroyTexture(g_state.texture);
@@ -1628,6 +1645,145 @@ long M11_Render_ClearFramebuffer(unsigned char colorIndex) {
     return (long)M11_FB_BYTES;
 }
 
+int M11_Render_SetNextViewportTexture(SDL_Texture *texture,
+                                      int x, int y, int width, int height)
+{
+#if SDL_VERSION_ATLEAST(3, 0, 0)
+    float texture_width = 0.0f, texture_height = 0.0f;
+    if (!g_state.initialised) return M11_RENDER_ERR_NOT_INIT;
+    if (!texture || x < 0 || y < 0 || width <= 0 || height <= 0 ||
+        x + width > M11_FB_WIDTH || y + height > M11_FB_HEIGHT ||
+        SDL_GetRendererFromTexture(texture) != g_state.renderer ||
+        !SDL_GetTextureSize(texture, &texture_width, &texture_height) ||
+        texture_width != (float)width || texture_height != (float)height)
+        return M11_RENDER_ERR_INVALID_ARG;
+    g_state.nextViewportTexture = texture;
+    g_state.nextViewportRect = (SDL_Rect){x, y, width, height};
+    return M11_RENDER_OK;
+#else
+    (void)texture; (void)x; (void)y; (void)width; (void)height;
+    return M11_RENDER_ERR_INVALID_ARG;
+#endif
+}
+
+void M11_Render_ClearNextViewportTexture(void)
+{
+    g_state.nextViewportTexture = NULL;
+    memset(&g_state.nextViewportRect, 0, sizeof(g_state.nextViewportRect));
+}
+
+static int m11_render_queue_dm2_v2_gpu_scene(
+    const struct DM2_V2_LiveScene *scene,
+    const struct DM2_V2_LiveWallBatch *walls)
+{
+#if defined(FIRESTAFF_EXPERIMENTAL_DM2_GPU_SCENE)
+    DM2_V2_GPUSceneShaders shaders = {0};
+    DM2_V2_GPUSceneFrame frame = {0};
+    SDL_Texture *texture;
+    const float near_plane = 0.1f, far_plane = 6.0f;
+    const float aspect = 224.0f / 136.0f;
+    const float a = far_plane / (far_plane - near_plane);
+    const float b = -far_plane * near_plane / (far_plane - near_plane);
+    if (!g_state.initialised || !scene || !scene->mesh.source_hash ||
+        !scene->mesh.count || !scene->viewport_raw4_hash ||
+        !scene->viewport_receipt_hash || scene->viewport_rect.x != 0 ||
+        scene->viewport_rect.y != 40 || scene->viewport_rect.w != 224 ||
+        scene->viewport_rect.h != 136) return 0;
+    if (!g_state.dm2PreviewOwnerTried) {
+        g_state.dm2PreviewOwnerTried = 1;
+        shaders.vertex_code = dm2_v2_scene_vertex_spirv;
+        shaders.vertex_size = sizeof(dm2_v2_scene_vertex_spirv);
+        shaders.fragment_code = dm2_v2_scene_fragment_spirv;
+        shaders.fragment_size = sizeof(dm2_v2_scene_fragment_spirv);
+        shaders.format = SDL_GPU_SHADERFORMAT_SPIRV;
+        if (!dm2_v2_gpu_frame_owner_init(&g_state.dm2PreviewOwner,
+                g_state.renderer, 224u, 136u, &shaders)) return 0;
+    }
+    frame.view_projection[0] = 1.0f / aspect;
+    frame.view_projection[5] = 1.0f;
+    frame.view_projection[10] = a;
+    frame.view_projection[11] = 1.0f;
+    frame.view_projection[14] = a * 0.5f + b;
+    frame.view_projection[15] = 0.5f;
+    frame.albedo_metallic[0] = 0.55f;
+    frame.albedo_metallic[1] = 0.42f;
+    frame.albedo_metallic[2] = 0.26f;
+    frame.roughness_exposure[0] = 0.8f;
+    frame.roughness_exposure[1] = 1.0f;
+    frame.camera_position[2] = -0.5f;
+    frame.light_position_intensity[1] = 0.25f;
+    frame.light_position_intensity[2] = 0.5f;
+    frame.light_position_intensity[3] = 4.0f;
+    frame.light_color[0] = 1.0f;
+    frame.light_color[1] = 0.85f;
+    frame.light_color[2] = 0.7f;
+    frame.fog_color_density[0] = 0.11f;
+    frame.fog_color_density[1] = 0.085f;
+    frame.fog_color_density[2] = 0.06f;
+    frame.fog_color_density[3] = 0.16f;
+    if (walls) {
+        if (!dm2_v2_gpu_frame_owner_draw_with_walls(
+                &g_state.dm2PreviewOwner, &frame, &scene->mesh, walls,
+                &scene->cells,
+                dm2_v2_wall_panel_vertex_spirv,
+                sizeof(dm2_v2_wall_panel_vertex_spirv),
+                dm2_v2_wall_panel_fragment_spirv,
+                sizeof(dm2_v2_wall_panel_fragment_spirv))) return 0;
+    } else if (!dm2_v2_gpu_frame_owner_draw(&g_state.dm2PreviewOwner,
+                   &frame, &scene->mesh)) return 0;
+    texture = dm2_v2_gpu_frame_owner_texture(&g_state.dm2PreviewOwner,
+                                               g_state.renderer);
+    if (!texture || M11_Render_SetNextViewportTexture(texture,
+            scene->viewport_rect.x, scene->viewport_rect.y,
+            scene->viewport_rect.w, scene->viewport_rect.h) != M11_RENDER_OK)
+        return 0;
+    if (!g_state.dm2PreviewReported) {
+        fprintf(stderr, "firestaff: dm2-v2-gpu-preview active\n");
+        g_state.dm2PreviewReported = 1;
+    }
+    return 1;
+#else
+    (void)scene;
+    (void)walls;
+    return 0;
+#endif
+}
+
+int M11_Render_QueueDm2V2GpuScene(const struct DM2_V2_LiveScene *scene)
+{
+    return m11_render_queue_dm2_v2_gpu_scene(scene, NULL);
+}
+
+int M11_Render_QueueDm2V2GpuSceneWithWalls(
+    const struct DM2_V2_LiveScene *scene,
+    const struct DM2_V2_LiveWallBatch *walls)
+{
+    return walls ? m11_render_queue_dm2_v2_gpu_scene(scene, walls) : 0;
+}
+
+static int m11_draw_next_viewport_texture(int dest_x, int dest_y,
+                                          int dest_w, int dest_h)
+{
+#if SDL_VERSION_ATLEAST(3, 0, 0)
+    SDL_Texture *texture = g_state.nextViewportTexture;
+    SDL_Rect source_rect = g_state.nextViewportRect;
+    SDL_FRect destination;
+    M11_Render_ClearNextViewportTexture();
+    if (!texture) return 1;
+    if (dest_w <= 0 || dest_h <= 0) return 0;
+    destination.x = (float)dest_x + (float)source_rect.x * dest_w /
+                    M11_FB_WIDTH;
+    destination.y = (float)dest_y + (float)source_rect.y * dest_h /
+                    M11_FB_HEIGHT;
+    destination.w = (float)source_rect.w * dest_w / M11_FB_WIDTH;
+    destination.h = (float)source_rect.h * dest_h / M11_FB_HEIGHT;
+    return SDL_RenderTexture(g_state.renderer, texture, NULL, &destination);
+#else
+    (void)dest_x; (void)dest_y; (void)dest_w; (void)dest_h;
+    return 1;
+#endif
+}
+
 int M11_Render_Present(void) {
     return M11_Render_PresentIndexed(g_state.framebuffer, M11_FB_WIDTH, M11_FB_HEIGHT);
 }
@@ -1761,6 +1917,9 @@ int M11_Render_PresentScaledIndexed(const unsigned char* framebuffer,
     }
     m11_apply_pixel_grid_overlay(destX, destY, destW, destH,
                                  scaledWidth, scaledHeight);
+    if (!m11_draw_next_viewport_texture(destX, destY, destW, destH)) {
+        return M11_RENDER_ERR_RENDERER;
+    }
     if (!SDL_RenderPresent(g_state.renderer)) {
         return M11_RENDER_ERR_RENDERER;
     }
@@ -1925,6 +2084,9 @@ int M11_Render_PresentIndexedToResolution(const unsigned char* framebuffer,
     g_last_present_timing.rendererSubmitMs =
         m11_present_timing_elapsed_ms(stageStart);
     stageStart = m11_present_timing_now();
+    if (!m11_draw_next_viewport_texture(destX, destY, destW, destH)) {
+        return M11_RENDER_ERR_RENDERER;
+    }
     if (!SDL_RenderPresent(g_state.renderer)) {
         return M11_RENDER_ERR_RENDERER;
     }
@@ -2074,6 +2236,9 @@ int M11_Render_PresentIndexedToResolutionWithSpecialPalette(
     }
     m11_apply_pixel_grid_overlay(destX, destY, destW, destH,
                                  targetWidth, targetHeight);
+    if (!m11_draw_next_viewport_texture(destX, destY, destW, destH)) {
+        return M11_RENDER_ERR_RENDERER;
+    }
     if (!SDL_RenderPresent(g_state.renderer)) {
         return M11_RENDER_ERR_RENDERER;
     }
@@ -2240,6 +2405,9 @@ int M11_Render_PresentIndexed(const unsigned char* framebuffer,
     g_last_present_timing.rendererSubmitMs =
         m11_present_timing_elapsed_ms(stageStart);
     stageStart = m11_present_timing_now();
+    if (!m11_draw_next_viewport_texture(destX, destY, destW, destH)) {
+        return M11_RENDER_ERR_RENDERER;
+    }
     if (!SDL_RenderPresent(g_state.renderer)) {
         return M11_RENDER_ERR_RENDERER;
     }
@@ -2446,6 +2614,9 @@ int M11_Render_PresentIndexedWithSpecialPalette(const unsigned char* framebuffer
     }
     m11_apply_pixel_grid_overlay(destX, destY, destW, destH,
                                  logicalWidth, logicalHeight);
+    if (!m11_draw_next_viewport_texture(destX, destY, destW, destH)) {
+        return M11_RENDER_ERR_RENDERER;
+    }
     if (!SDL_RenderPresent(g_state.renderer)) {
         return M11_RENDER_ERR_RENDERER;
     }
@@ -2587,6 +2758,9 @@ int M11_Render_PresentRGBA(const unsigned char* rgba,
     }
     m11_apply_pixel_grid_overlay(destX, destY, destW, destH,
                                  logicalWidth, logicalHeight);
+    if (!m11_draw_next_viewport_texture(destX, destY, destW, destH)) {
+        return M11_RENDER_ERR_RENDERER;
+    }
     if (!SDL_RenderPresent(g_state.renderer)) {
         return M11_RENDER_ERR_RENDERER;
     }

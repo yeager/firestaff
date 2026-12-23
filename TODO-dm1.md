@@ -1,13 +1,28 @@
 DM1 PC34 I34E source uses `SELECTOR.C F8360` for the Entrance; both
 `ENTRANCE.C F0797` and its `F0097` post-door call are excluded from I34E.
 A local captured corridor raster equals Firestaff's isolated C255
-helper, but that does not verify the PC34 source path. Current loaded-map
-initial and right-turn captures differ from the new emulator screenshots;
-the original party tuple is still uninstrumented. See the first-turn audit.
+helper, but that does not verify the PC34 source path. The earlier direct
+loaded-map probe differed from newer emulator screenshots, but the actual
+startup route now matches the DOSBox-X viewport exactly at the first Hall
+frame and first right turn (0/30,464 differing pixels each). Remaining
+full-frame differences are confined to the original host cursor. The
+original binary party tuple, tick and command dispatch remain uninstrumented;
+see the first-turn audit.
 
 DM1 PC34 F0034 champion-bones naming now matches the ReDMCSB prefix
 order. A focused public setter/getter A/B check passed on trv2. Full
-original-media presentation remains unverified.
+original-media presentation remains unverified. The available DOSBox-X
+entrance/first-turn/mirror captures contain no held bones; the existing
+FMTOWNS pixel test explicitly converts a native junk record into a
+temporary bones fixture because the startup dungeon has none. A PC34
+visual oracle needs a real champion death, generated bones, ordinary
+pickup and a matched original/Firestaff frame. No such bounded local
+capture route has been verified.
+The authenticated-media Vi altar test does pick up generated bones through
+ordinary pointer input, but its death is invoked by a controlled test probe;
+it is not a source-paid DOSBox-X death/pickup oracle. The first-monster test
+uses a large party shield to avoid death, so it also provides no held-bones
+capture.
 
 ## Normal-resource PC34 map 3 after first Gold (2026-12-21)
 
@@ -25,6 +40,10 @@ passes the Axe input and map3 west-food checkpoint in two full original-media
 replays, with the original ration consumed and all three champions alive. The
 focused northwest profile now stops in the map3 prisoner east corridor at
 tick27420, `(3,3)`, HP32/40/32 after the source star-impact prisoner death.
+The longer normal-resource profile feeds the original prisoner ration to WUUF,
+passes its prior death point, and currently stops at tick30348, map3 `(0,4,N)`,
+HP30/37/48 when group36 closes the recovery exit. Shortening the native
+stamina wait or extending it by another pulse did not open a safe route.
 The older map8 six-plate receipts below remain historical route evidence, not
 a passing end-to-end regression on current main. Earlier map3 Teowand failures
 below were superseded by this current-main replay. See the
@@ -721,8 +740,14 @@ after the gameplay foundation: exploration/combat, inventory/containers and
 optional map/journal. The plan distinguishes the final detailed viewport from
 an initial UI prototype, source-owned rules from Custom variants, and actual
 rendering from inert V2 interfaces. The user approved the mockups as the visual
-target; no Modern implementation or full visual coverage is claimed.
-DM1 playability and parity remain first, then CSB and DM2.
+target. An opt-in geometric viewport now runs in V2.1/V2.2 with a classic
+fallback for unsupported source visuals. PBR/HDRI preview assets, CPU and
+GPU shading, temporal resolve, bloom, blur, contact approximations and
+exposure have focused component coverage; several GPU presentation effects
+are prototypes outside the live host. The preview has no complete source
+object artwork or full visual-state coverage, and the original-media Modern
+campaign has not been verified. DM1 playability and parity remain first,
+then CSB and DM2.
 
 ## Latest unassisted route and native prerequisites (2026-12-11)
 

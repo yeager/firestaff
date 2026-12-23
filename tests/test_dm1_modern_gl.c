@@ -1,9 +1,14 @@
 #include "dm1_modern_gl.h"
 
 #include <SDL3/SDL.h>
+#ifdef NDEBUG
+#undef NDEBUG
+#endif
 #include <assert.h>
 #include <math.h>
 #include <stdlib.h>
+#include <stdio.h>
+#include <string.h>
 
 int main(void){
  enum { W=96,H=64,N=W*H };
@@ -45,8 +50,60 @@ int main(void){
  frame.normalXyz=calloc(N*3,sizeof(float));frame.velocityXy=calloc(N*2,sizeof(float));
  frame.materialId=calloc(N,sizeof(unsigned short));
  assert(frame.hdrRgb&&frame.depth&&frame.normalXyz&&frame.velocityXy&&frame.materialId);
- assert(dm1_modern_gl_create(&backend,W,H));
+ if(!dm1_modern_gl_create(&backend,W,H))return 77;
  assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
+ {
+  Dm1ModernFrame reference={0};
+  int mismatch=0,compared=0;
+  float error=0.0f,colorError=0.0f;
+  reference.width=W;reference.height=H;
+  reference.hdrRgb=calloc(N*3,sizeof(float));reference.depth=calloc(N,sizeof(float));
+  reference.normalXyz=calloc(N*3,sizeof(float));
+  reference.velocityXy=calloc(N*2,sizeof(float));
+  reference.materialId=calloc(N,sizeof(uint16_t));
+  assert(reference.hdrRgb&&reference.depth&&reference.normalXyz&&
+         reference.velocityXy&&reference.materialId);
+  assert(dm1_modern_scene_render(&scene,&camera,&reference));
+  for(i=0;i<N;i++){
+   mismatch+=reference.materialId[i]!=frame.materialId[i];
+   if(reference.materialId[i]==frame.materialId[i]&&reference.depth[i]<30.0f){
+    error+=fabsf(reference.depth[i]-frame.depth[i]);compared++;
+    colorError+=fabsf(reference.hdrRgb[i*3]-frame.hdrRgb[i*3]);
+    colorError+=fabsf(reference.hdrRgb[i*3+1]-frame.hdrRgb[i*3+1]);
+    colorError+=fabsf(reference.hdrRgb[i*3+2]-frame.hdrRgb[i*3+2]);
+   }
+  }
+  assert(mismatch<N/100&&compared>N/2&&error/compared<0.03f);
+  assert(colorError/(compared*3)<0.012f);
+  free(reference.hdrRgb);free(reference.depth);free(reference.normalXyz);
+  free(reference.velocityXy);free(reference.materialId);
+ }
+ {
+  Dm1ModernFrame reference={0};
+  size_t center=(H/2)*W+W/2;
+  reference.width=W;reference.height=H;
+  reference.hdrRgb=calloc(N*3,sizeof(float));reference.depth=calloc(N,sizeof(float));
+  reference.normalXyz=calloc(N*3,sizeof(float));
+  reference.velocityXy=calloc(N*2,sizeof(float));
+  reference.materialId=calloc(N,sizeof(uint16_t));
+  assert(reference.hdrRgb&&reference.depth&&reference.normalXyz&&
+         reference.velocityXy&&reference.materialId);
+  assert(dm1_modern_scene_set_cell(&scene,1,3,1,0));
+  assert(dm1_modern_scene_set_cell(&scene,2,3,1,0));
+  camera.x=1.5f;camera.z=3.5f;
+  assert(dm1_modern_scene_render(&scene,&camera,&reference));
+  assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
+  assert(fabsf(reference.depth[center]-0.5f)<0.01f);
+  assert(fabsf(reference.depth[center]-frame.depth[center])<0.01f);
+  assert(fabsf(reference.hdrRgb[center*3]-frame.hdrRgb[center*3])<0.01f);
+  assert(reference.normalXyz[center*3]<-0.8f&&frame.normalXyz[center*3]<-0.8f);
+  assert(dm1_modern_scene_set_cell(&scene,1,3,0,0));
+  assert(dm1_modern_scene_set_cell(&scene,2,3,0,0));
+  camera.x=5.5f;camera.z=5.5f;
+  assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
+  free(reference.hdrRgb);free(reference.depth);free(reference.normalXyz);
+  free(reference.velocityXy);free(reference.materialId);
+ }
  for(i=0;i<N;i++){
   assert(isfinite(frame.hdrRgb[i*3])&&isfinite(frame.depth[i]));
   sawWall|=frame.materialId[i]==0&&frame.depth[i]<30.0f;
@@ -56,6 +113,41 @@ int main(void){
              fabsf(frame.normalXyz[i*3+2])>0.5f;
  }
  assert(sawWall&&sawFloor&&sawVelocity&&sawNormal);
+ {
+  Dm1ModernFrame reference={0};
+  float error=0.0f;
+  reference.width=W;reference.height=H;
+  reference.hdrRgb=calloc(N*3,sizeof(float));reference.depth=calloc(N,sizeof(float));
+  reference.normalXyz=calloc(N*3,sizeof(float));
+  reference.velocityXy=calloc(N*2,sizeof(float));
+  reference.materialId=calloc(N,sizeof(uint16_t));
+  assert(reference.hdrRgb&&reference.depth&&reference.normalXyz&&
+         reference.velocityXy&&reference.materialId);
+  scene.atmosphere.density=0.12f;
+  scene.atmosphere.heightFalloff=1.3f;
+  scene.atmosphere.maxOpacity=1.0f; /* Renderer caps to preserve clues. */
+  scene.atmosphere.color[0]=0.22f;
+  scene.atmosphere.color[1]=0.26f;
+  scene.atmosphere.color[2]=0.31f;
+  assert(dm1_modern_scene_render(&scene,&camera,&reference));
+  assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
+  for(i=0;i<N*3;i++)error+=fabsf(reference.hdrRgb[i]-frame.hdrRgb[i]);
+  assert(error/(N*3)<0.015f);
+  scene.atmosphere.density=0.0f;
+  assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
+  free(reference.hdrRgb);free(reference.depth);free(reference.normalXyz);
+  free(reference.velocityXy);free(reference.materialId);
+ }
+ {
+  Dm1ModernExposure exposure={0};
+  Dm1ModernExposureSettings exposureSettings={0.18f,0.25f,4.0f,4.0f};
+  unsigned char ldr[N*4];
+  assert(dm1_modern_exposure_update(&frame,&exposure,&exposureSettings,1.0f/60.0f));
+  assert(exposure.valid&&isfinite(exposure.value));
+  assert(dm1_modern_tonemap_rgba8(&frame,ldr,W*4,exposure.value));
+  dm1_modern_exposure_reset(&exposure);
+  assert(!exposure.valid);
+ }
  history.width=W;history.height=H;
  history.hdrRgb=calloc(N*3,sizeof(float));history.depth=calloc(N,sizeof(float));
  history.normalXyz=calloc(N*3,sizeof(float));scratch=calloc(N*3,sizeof(float));
@@ -125,10 +217,198 @@ int main(void){
    litGain+=fmaxf(0.0f,frame.hdrRgb[i*3]-shadowed[i]);
   assert(litGain>1.0f);
  }
+ camera.previousX=camera.x;camera.previousZ=camera.z;
+ camera.previousYawRadians=camera.yawRadians;
+ camera.jitterX=0.25f;camera.jitterY=-0.25f;
+ camera.previousJitterX=0.0f;camera.previousJitterY=0.0f;
+ assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
+ assert(fabsf(frame.velocityXy[((H/2)*W+W/2)*2]-0.25f)<0.06f);
+ assert(fabsf(frame.velocityXy[((H/2)*W+W/2)*2+1]+0.25f)<0.06f);
+ {
+  Dm1ModernPostFx post={0};
+  float *original=malloc((size_t)N*3*sizeof(float));
+  double cutVelocity=0.0,stillVelocity=0.0,cutBlur=0.0,stillBlur=0.0;
+  int pass,pixel;
+  assert(original);
+  post.motionBlurStrength=0.2f;
+  camera.jitterX=camera.jitterY=0.0f;
+  camera.previousJitterX=camera.previousJitterY=0.0f;
+  for(pass=0;pass<2;pass++){
+   camera.previousYawRadians=pass?camera.yawRadians:
+       camera.yawRadians+1.57079633f;
+   assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
+   memcpy(original,frame.hdrRgb,(size_t)N*3*sizeof(float));
+   for(pixel=0;pixel<N;pixel++)if(frame.depth[pixel]<6.0f){
+    double magnitude=fabs(frame.velocityXy[pixel*2])+fabs(frame.velocityXy[pixel*2+1]);
+    if(pass)stillVelocity=fmax(stillVelocity,magnitude);
+    else cutVelocity=fmax(cutVelocity,magnitude);
+   }
+   assert(dm1_modern_postprocess(&frame,scratch,&post));
+   for(pixel=0;pixel<N*3;pixel++){
+    double delta=fabs(frame.hdrRgb[pixel]-original[pixel]);
+    if(pass)stillBlur+=delta;
+    else cutBlur+=delta;
+   }
+  }
+  assert(cutVelocity>8.0&&stillVelocity<0.1&&
+         cutBlur>stillBlur+0.1);
+  free(original);
+ }
  {
   Dm1ModernPostFx post={0};
   post.contactAoStrength=0.5f;
   assert(dm1_modern_postprocess(&frame,scratch,&post));
+ }
+ {
+  Dm1ModernFrame reference={0};
+  Dm1ModernPrimitive p={0};
+  static const uint8_t sprite[4]={180,80,40,255};
+  static const uint8_t transparent[4]={180,80,40,0};
+  size_t center=(H/2)*W+W/2;
+  float opaqueColor,opaqueVelocity;
+  reference.width=W;reference.height=H;
+  reference.hdrRgb=calloc(N*3,sizeof(float));reference.depth=calloc(N,sizeof(float));
+  reference.normalXyz=calloc(N*3,sizeof(float));
+  reference.velocityXy=calloc(N*2,sizeof(float));
+  reference.materialId=calloc(N,sizeof(uint16_t));
+  assert(reference.hdrRgb&&reference.depth&&reference.normalXyz&&
+         reference.velocityXy&&reference.materialId);
+  dm1_modern_scene_init(&scene);
+  assert(dm1_modern_scene_set_cell(&scene,8,5,1,2));
+  scene.sourceClass[5][8]=4;
+  camera=(Dm1ModernCamera){0};camera.x=5.5f;camera.z=5.5f;
+  camera.previousX=5.5f;camera.previousZ=5.5f;
+  camera.fieldOfViewRadians=1.1f;
+  assert(dm1_modern_scene_render(&scene,&camera,&reference));
+  assert(dm1_modern_gl_upload_materials(&backend,&scene));
+  assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
+  assert(reference.materialId[center]==2&&frame.materialId[center]==2);
+  assert(fabsf(reference.depth[center]-frame.depth[center])<0.03f);
+  {
+   int mismatches=0,shared=0;
+   float depthError=0.0f;
+   for(i=0;i<N;i++){
+    mismatches+=reference.materialId[i]!=frame.materialId[i];
+    if(reference.materialId[i]==frame.materialId[i]&&reference.depth[i]<30.0f&&
+       frame.depth[i]<30.0f){
+     depthError+=fabsf(reference.depth[i]-frame.depth[i]);shared++;
+    }
+   }
+   assert(mismatches<N/50&&shared>N/2&&depthError/shared<0.03f);
+  }
+  dm1_modern_scene_init(&scene);
+  assert(dm1_modern_scene_set_cell(&scene,1,2,1,2));
+  scene.sourceClass[2][1]=4;
+  camera.x=1.5f;camera.z=3.5f;camera.yawRadians=-1.57079633f;
+  camera.previousX=camera.x;camera.previousZ=camera.z;
+  camera.previousYawRadians=camera.yawRadians;
+  assert(dm1_modern_scene_render(&scene,&camera,&reference));
+  assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
+  {
+   int mismatches=0,shared=0;
+   float depthError=0.0f;
+   for(i=0;i<N;i++){
+    mismatches+=reference.materialId[i]!=frame.materialId[i];
+    if(reference.materialId[i]==frame.materialId[i]&&reference.depth[i]<30.0f&&
+       frame.depth[i]<30.0f){
+     depthError+=fabsf(reference.depth[i]-frame.depth[i]);shared++;
+    }
+   }
+   assert(mismatches<N/100&&shared>N/2&&depthError/shared<0.03f);
+  }
+  /* PC34 map0 party (1,3,N): inactive teleporter under the party, door at
+   * (1,2), and adjacent solid side walls. Near wall depth must win over the
+   * door slab where the ray crosses the side cell before the door center. */
+  dm1_modern_scene_init(&scene);
+  for(int z=1;z<=4;z++)for(int x=0;x<=3;x++){
+   int open=x==1&&z>=3;
+   if(!dm1_modern_scene_set_cell(&scene,x,z,!open,
+                                 x==1&&z==2?3:0))return 52;
+   scene.sourceClass[z][x]=(uint8_t)(x==1&&z==2?4:open?1:0);
+  }
+  if(!dm1_modern_scene_render(&scene,&camera,&reference))return 53;
+  if(!dm1_modern_gl_render(&backend,&scene,&camera,&frame))return 55;
+  {
+   int mismatches=0,shared=0;double depthError=0.0;
+   for(i=0;i<N;i++){
+    mismatches+=reference.materialId[i]!=frame.materialId[i];
+    if(reference.materialId[i]==frame.materialId[i]&&reference.depth[i]<30.0f&&
+       frame.depth[i]<30.0f){
+     depthError+=fabsf(reference.depth[i]-frame.depth[i]);shared++;
+    }
+   }
+   printf("PC34 near door depth shared %d, mean %.4f, material mismatches %d/%d\n",
+          shared,shared?depthError/shared:0.0,mismatches,N);
+   if(shared<N/2||depthError/shared>0.04||mismatches>N/20)return 54;
+  }
+  dm1_modern_scene_init(&scene);
+  assert(dm1_modern_scene_set_cell(&scene,8,5,1,2));
+  scene.sourceClass[5][8]=4;
+  camera.x=5.5f;camera.z=5.5f;camera.yawRadians=0.0f;
+  camera.previousX=camera.x;camera.previousZ=camera.z;
+  camera.previousYawRadians=camera.yawRadians;
+  p.kind=DM1_MODERN_CREATURE;p.x=6.5f;p.z=5.5f;
+  p.previousX=6.5f;p.previousZ=5.6f;
+  p.width=0.5f;p.height=0.8f;p.materialId=3;
+  p.sprite=(Dm1ModernTexture){sprite,1,1,4};
+  assert(dm1_modern_scene_add_primitive(&scene,&p));
+  assert(dm1_modern_scene_render(&scene,&camera,&reference));
+  assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
+  assert(reference.materialId[center]==3&&frame.materialId[center]==3);
+  assert(fabsf(reference.depth[center]-frame.depth[center])<0.03f);
+  assert(frame.normalXyz[center*3]<-0.8f);
+  opaqueColor=frame.hdrRgb[center*3];
+  opaqueVelocity=frame.velocityXy[center*2];
+  assert(opaqueVelocity<0.0f&&reference.velocityXy[center*2]<0.0f);
+  scene.primitives[0].sourceCreatureType=1; /* ReDMCSB swamp slime. */
+  {
+   int meshPixels=0;
+   float nearest=30.0f,farthest=0.0f,lowNormal=1.0f,highNormal=-1.0f;
+   float normalBefore[N*3],hdrBefore[N*3],depthBefore[N];
+   uint16_t materialBefore[N];
+   float normalDelta=0.0f,hdrDelta=0.0f;
+   assert(scene.creatureMeshDetailStrength==0.0f);
+   assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
+   memcpy(normalBefore,frame.normalXyz,sizeof(normalBefore));
+   memcpy(hdrBefore,frame.hdrRgb,sizeof(hdrBefore));
+   memcpy(depthBefore,frame.depth,sizeof(depthBefore));
+   memcpy(materialBefore,frame.materialId,sizeof(materialBefore));
+   for(i=0;i<N;i++)if(frame.materialId[i]==3){
+    meshPixels++;
+    nearest=fminf(nearest,frame.depth[i]);farthest=fmaxf(farthest,frame.depth[i]);
+    lowNormal=fminf(lowNormal,frame.normalXyz[i*3]);
+    highNormal=fmaxf(highNormal,frame.normalXyz[i*3]);
+   }
+   assert(meshPixels>20&&nearest<1.0f&&farthest>nearest+0.01f);
+   assert(highNormal-lowNormal>0.1f);
+   scene.creatureMeshDetailStrength=0.8f;
+   assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
+   for(i=0;i<N;i++){
+    assert(materialBefore[i]==frame.materialId[i]);
+    assert(fabsf(depthBefore[i]-frame.depth[i])<0.0001f);
+    if(frame.materialId[i]==3){
+     normalDelta+=fabsf(normalBefore[i*3]-frame.normalXyz[i*3]);
+     hdrDelta+=fabsf(hdrBefore[i*3]-frame.hdrRgb[i*3]);
+    }
+   }
+   assert(normalDelta/meshPixels>0.001f&&hdrDelta/meshPixels>0.00001f);
+   scene.creatureMeshDetailStrength=0.0f;
+  }
+  scene.primitives[0].sourceCreatureType=0; /* Other types retain billboard fallback. */
+  scene.primitives[0].sprite=(Dm1ModernTexture){transparent,1,1,4};
+  assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
+  assert(frame.materialId[center]==2&&fabsf(frame.hdrRgb[center*3]-opaqueColor)>0.0001f);
+  for(i=DM1_MODERN_ITEM;i<=DM1_MODERN_PROJECTILE;i++){
+   scene.primitives[0].kind=(Dm1ModernPrimitiveKind)i;
+   scene.primitives[0].materialId=(uint8_t)(i+2);
+   scene.primitives[0].sprite=(Dm1ModernTexture){sprite,1,1,4};
+   assert(dm1_modern_scene_render(&scene,&camera,&reference));
+   assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
+   assert(reference.materialId[center]==i+2&&frame.materialId[center]==i+2);
+   assert(fabsf(reference.depth[center]-frame.depth[center])<0.03f);
+  }
+  free(reference.hdrRgb);free(reference.depth);free(reference.normalXyz);
+  free(reference.velocityXy);free(reference.materialId);
  }
  dm1_modern_gl_destroy(&backend);
  free(history.hdrRgb);free(history.depth);free(history.normalXyz);free(scratch);

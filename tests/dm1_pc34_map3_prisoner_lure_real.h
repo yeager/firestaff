@@ -145,8 +145,9 @@ static void dm1prisoner_vi_initial_diagnostic(M11_GameViewState *s,const char *w
 static int dm1prisoner_vi_checkpoint(M11_GameViewState *s)
 {
  dm1prisoner_vi_initial_diagnostic(s,"before onward checkpoint edges");
+ int safeViX=getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES")?2:3;
  if(!pose(s,3,0,3,1)||!dm1wt_poison(s)||!dm1prisoner_resident_lifetimes(s))return 0;
- for(int step=0;step<3;step++){
+ for(int step=0;step<safeViX;step++){
   uint64_t cursor=s->world.dm1RuntimeEventSequence;
   int gated=dm1cavern_wait_step_gate(s);
   int receipts=dm1prisoner_tail_events(s,cursor);
@@ -166,7 +167,7 @@ static int dm1prisoner_vi_checkpoint(M11_GameViewState *s)
   if(!receipts||moved==M11_GAME_INPUT_IGNORED||s->world.gameTick!=tick+1||
      !pose(s,3,x,3,1)||!dm1wt_poison(s)||!dm1prisoner_resident_lifetimes(s))return 0;
  }
- return pose(s,3,3,3,1);
+ return pose(s,3,safeViX,3,1);
 }
 static int dm1prisoner_vi_phase(M11_GameViewState *s,int accepted,uint64_t cursor)
 {
@@ -175,7 +176,7 @@ static int dm1prisoner_vi_phase(M11_GameViewState *s,int accepted,uint64_t curso
  fprintf(stderr,"PRISONER finite Vi actual phase result%d nearest%d cooldown%u HP%u/%u/%u T%u\n",
   accepted,nearest,s->actionDisabledTicks[1],s->world.party.champions[0].hp.current,
   s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current,s->world.gameTick);
- return accepted&&receipts&&pose(s,3,3,3,1)&&nearest>=4&&
+ return accepted&&receipts&&pose(s,3,getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES")?2:3,3,1)&&nearest>=4&&
   dm1cavern_owners(s,0x2015)==1&&dm1cavern_owners(s,dm1g3_original_katana)==1&&
   dm1wt_poison(s)&&dm1prisoner_resident_lifetimes(s);
 }
@@ -186,9 +187,10 @@ static int dm1prisoner_vi_phase(M11_GameViewState *s,int accepted,uint64_t curso
 static int dm1prisoner_brew_one_vi(M11_GameViewState *s,unsigned char *fb)
 {
     uint64_t phaseCursor;
-    dm1prisoner_vi_initial_diagnostic(s,"at chosen3,3,E before brew guard");
-    PRISONER_VI_REQUIRE(!dm1prisoner_vi_prepared&&!dm1prisoner_vi_drunk&&pose(s,3,3,3,1)&&
-        dm1wt_nearest(s,3,3)>=4&&dm1wt_poison(s)&&dm1prisoner_resident_lifetimes(s)&&
+    int safeViX=getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES")?2:3;
+    dm1prisoner_vi_initial_diagnostic(s,"before safe Vi brew guard");
+    PRISONER_VI_REQUIRE(!dm1prisoner_vi_prepared&&!dm1prisoner_vi_drunk&&pose(s,3,safeViX,3,1)&&
+        dm1wt_nearest(s,safeViX,3)>=4&&dm1wt_poison(s)&&dm1prisoner_resident_lifetimes(s)&&
         s->world.things->potions[21].type==20&&dm1cavern_owners(s,0x2015)==1&&
         DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)==THING_NONE&&
         (s->world.party.champions[1].inventory[CHAMPION_SLOT_ACTION_HAND]&0x3fff)==(dm1g3_original_katana&0x3fff)&&
@@ -1497,6 +1499,11 @@ static int dm1prisoner_east_corridor(M11_GameViewState *s,unsigned char *fb)
    (void)dm1prisoner_tail_events(s,cursor);return 0;
   }
   if(!dm1prisoner_fighter_formation(s,fb)||!dm1wt_poison(s)||!dm1prisoner_resident_lifetimes(s))return 0;
+  if(getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES")&&s->world.gameTick==30336&&pose(s,3,3,3,0)){
+   if(dm1wt_nearest(s,3,3)<4||s->world.things->potions[21].type!=20||dm1cavern_owners(s,0x6015)!=1||
+      !dm1prisoner_emergency_iaido_vi(s,fb,s->world.gameTick+1000)||
+      !dm1cavern_drink_ready_vi(s,fb,1)||s->world.party.champions[1].hp.current<=45)return 0;
+  }
   if(pose(s,3,6,6,1))return 1;
   if(dm1prisoner_escape_one(s,6,6,1,0)){
    int advanced=dm1prisoner_escape_one(s,6,6,1,1);
@@ -1524,6 +1531,98 @@ static int dm1prisoner_east_corridor(M11_GameViewState *s,unsigned char *fb)
   }
   int x=s->world.party.mapX,y=s->world.party.mapY;
   if(x<0||y<0||x>=32||y>=32)return 0;
+  if(getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES")&&x==0&&y==4&&s->world.gameTick==30349){
+   unsigned hp[3]={s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current};
+   for(int pulse=0;pulse<2;pulse++)
+    if(M11_GameView_AdvanceIdleTick(s)==M11_GAME_INPUT_IGNORED||!dm1iron_party_alive(s)||
+       s->world.party.champions[0].hp.current<hp[0]||s->world.party.champions[1].hp.current<hp[1]||
+       s->world.party.champions[2].hp.current<hp[2])return 0;
+   struct PartyState_Compat predicted=s->world.party;
+   struct MovementResult_Compat edge;
+   memset(&edge,0,sizeof(edge));
+   if(!F0702_MOVEMENT_TryMove_Compat(s->world.dungeon,&predicted,MOVE_BACKWARD,&edge)||edge.resultCode!=MOVE_OK||edge.newMapX!=0||edge.newMapY!=5||dm1m3_group(s,0,5)>=0||dm1prisoner_unsafe_resident_contact(s,0,5,NULL,NULL))return 0;
+   if(M11_GameView_HandleInput(s,M12_MENU_INPUT_DOWN)==M11_GAME_INPUT_IGNORED||!pose(s,3,0,5,0)||!dm1iron_party_alive(s))return 0;
+   int moved=0;
+   for(int pulse=0;pulse<20;pulse++){
+    struct PartyState_Compat next=s->world.party;
+    struct MovementResult_Compat nextEdge;
+    memset(&nextEdge,0,sizeof(nextEdge));
+    int projected=F0702_MOVEMENT_TryMove_Compat(s->world.dungeon,&next,MOVE_BACKWARD,&nextEdge);
+    int occupant=dm1m3_group(s,0,6),unsafe=dm1prisoner_unsafe_resident_contact(s,0,6,NULL,NULL);
+    if(projected&&nextEdge.resultCode==MOVE_OK&&nextEdge.newMapX==0&&nextEdge.newMapY==6&&occupant<0&&!unsafe&&dm1wt_nearest(s,0,6)>=2&&!s->dm1V1MovementPipeline.disabledMovementTicks){
+     moved=M11_GameView_HandleInput(s,M12_MENU_INPUT_DOWN)!=M11_GAME_INPUT_IGNORED&&pose(s,3,0,6,0)&&dm1iron_party_alive(s);
+     break;
+    }
+    if(dm1wt_nearest(s,0,5)<2||!dm1iron_party_alive(s))return 0;
+    if(M11_GameView_AdvanceIdleTick(s)==M11_GAME_INPUT_IGNORED||!dm1iron_party_alive(s)||!dm1prisoner_resident_lifetimes(s)||s->world.party.champions[0].hp.current<hp[0]||s->world.party.champions[1].hp.current<hp[1]||s->world.party.champions[2].hp.current<hp[2]){
+     return 0;
+    }
+   }
+   fprintf(stderr,"PRISONER normal south lure moved%d T%u pose%d,%d HP%u/%u/%u nearest%d\n",moved,s->world.gameTick,s->world.party.mapX,s->world.party.mapY,s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current,dm1wt_nearest(s,s->world.party.mapX,s->world.party.mapY));
+   if(!moved||s->world.party.champions[0].hp.current<hp[0]||s->world.party.champions[1].hp.current<hp[1]||s->world.party.champions[2].hp.current<hp[2])return 0;
+   {
+    for(int stage=0;stage<4;stage++){
+     for(int tick=0;tick<3&&s->dm1V1MovementPipeline.disabledMovementTicks;tick++)
+      if(M11_GameView_AdvanceIdleTick(s)==M11_GAME_INPUT_IGNORED||!dm1iron_party_alive(s)||s->world.party.champions[0].hp.current<hp[0]||s->world.party.champions[1].hp.current<hp[1]||s->world.party.champions[2].hp.current<hp[2]||s->world.lifecycle.champions[1].poisonEventCount)return 0;
+     if(s->dm1V1MovementPipeline.disabledMovementTicks)return 0;
+     static const int moves[1]={MOVE_RIGHT};
+     static const M12_MenuInput inputs[1]={M12_MENU_INPUT_STRAFE_RIGHT};
+     int chosen=-1;struct MovementResult_Compat selected;memset(&selected,0,sizeof(selected));
+     for(int k=0;k<1;k++){
+      struct PartyState_Compat predicted=s->world.party;
+      struct MovementResult_Compat edge;memset(&edge,0,sizeof(edge));
+      int ok=F0702_MOVEMENT_TryMove_Compat(s->world.dungeon,&predicted,moves[k],&edge);
+      int nx=edge.newMapX,ny=edge.newMapY;
+      int occupant=nx>=0&&ny>=0&&nx<32&&ny<32?dm1m3_group(s,nx,ny):-2;
+      int nearest=nx>=0&&ny>=0&&nx<32&&ny<32?dm1wt_nearest(s,nx,ny):-1;
+      fprintf(stderr,"PRISONER two-edge stage%d option%d T%u from%d,%d projected%d code%d dest%d,%d occupant%d nearest%d\n",stage,k,s->world.gameTick,s->world.party.mapX,s->world.party.mapY,ok,edge.resultCode,nx,ny,occupant,nearest);
+      int gx=-1,gy=-1;(void)locate_group(s,37,&gx,&gy,NULL);
+      int measuredContact=stage==0&&nx==1&&ny==6&&gx==1&&gy==5&&s->world.party.champions[1].hp.current>45;
+      if(chosen<0&&ok&&edge.resultCode==MOVE_OK&&edge.newMapIndex==3&&occupant<0&&(nearest>=2||measuredContact)&&!dm1prisoner_unsafe_resident_contact(s,nx,ny,NULL,NULL)){
+       chosen=k;selected=edge;
+      }
+     }
+     if(chosen<0)return 0;
+     int accepted=M11_GameView_HandleInput(s,inputs[chosen]);
+     fprintf(stderr,"PRISONER two-edge stage%d accepted%d T%u pose%d,%d HP%u/%u/%u poison%u/%u/%u\n",stage,accepted,s->world.gameTick,s->world.party.mapX,s->world.party.mapY,s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current,s->world.lifecycle.champions[0].poisonEventCount,s->world.lifecycle.champions[1].poisonEventCount,s->world.lifecycle.champions[2].poisonEventCount);
+     if(accepted==M11_GAME_INPUT_IGNORED||s->world.party.mapX!=selected.newMapX||s->world.party.mapY!=selected.newMapY||!dm1iron_party_alive(s)||s->world.party.champions[0].hp.current<hp[0]||s->world.party.champions[1].hp.current<hp[1]||s->world.party.champions[2].hp.current<hp[2]||s->world.lifecycle.champions[1].poisonEventCount)return 0;
+    }
+    while(s->world.gameTick<=30385){
+     int g36x=-1,g36y=-1,g37x=-1,g37y=-1;
+     (void)locate_group(s,36,&g36x,&g36y,NULL);(void)locate_group(s,37,&g37x,&g37y,NULL);
+     fprintf(stderr,"PRISONER two-edge reaction T%u pose%d,%d HP%u/%u/%u poison%u/%u/%u g36=%d,%d g37=%d,%d\n",s->world.gameTick,s->world.party.mapX,s->world.party.mapY,s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current,s->world.lifecycle.champions[0].poisonEventCount,s->world.lifecycle.champions[1].poisonEventCount,s->world.lifecycle.champions[2].poisonEventCount,g36x,g36y,g37x,g37y);
+     if(M11_GameView_AdvanceIdleTick(s)==M11_GAME_INPUT_IGNORED||!dm1iron_party_alive(s)||s->world.party.champions[0].hp.current<hp[0]||s->world.party.champions[1].hp.current<hp[1]||s->world.party.champions[2].hp.current<hp[2]||s->world.lifecycle.champions[1].poisonEventCount)break;
+    }
+    int g36x=-1,g36y=-1,g37x=-1,g37y=-1;
+    (void)locate_group(s,36,&g36x,&g36y,NULL);(void)locate_group(s,37,&g37x,&g37y,NULL);
+    if(s->world.gameTick!=30386||!pose(s,3,4,6,0)||g36x!=0||g36y!=4||g37x!=1||g37y!=6||
+       s->world.party.champions[0].hp.current<hp[0]||s->world.party.champions[1].hp.current<hp[1]||s->world.party.champions[2].hp.current<hp[2]||
+       s->world.lifecycle.champions[0].poisonEventCount||s->world.lifecycle.champions[1].poisonEventCount||s->world.lifecycle.champions[2].poisonEventCount)return 0;
+    {
+     for(int stage=0;stage<2;stage++){
+      for(int tick=0;tick<3&&s->dm1V1MovementPipeline.disabledMovementTicks;tick++)
+       if(M11_GameView_AdvanceIdleTick(s)==M11_GAME_INPUT_IGNORED||!dm1iron_party_alive(s)||s->world.party.champions[0].hp.current<hp[0]||s->world.party.champions[1].hp.current<hp[1]||s->world.party.champions[2].hp.current<hp[2]||s->world.lifecycle.champions[1].poisonEventCount)return 0;
+      struct PartyState_Compat predicted=s->world.party;
+      struct MovementResult_Compat edge;memset(&edge,0,sizeof(edge));
+      int projected=F0702_MOVEMENT_TryMove_Compat(s->world.dungeon,&predicted,MOVE_RIGHT,&edge);
+      int nx=edge.newMapX,ny=edge.newMapY;
+      int occupant=nx>=0&&ny>=0&&nx<32&&ny<32?dm1m3_group(s,nx,ny):-2;
+      int nearest=nx>=0&&ny>=0&&nx<32&&ny<32?dm1wt_nearest(s,nx,ny):-1;
+      fprintf(stderr,"PRISONER stair edge%d T%u from%d,%d projected%d code%d dest%d,%d occupant%d nearest%d gate%d HP%u/%u/%u\n",stage,s->world.gameTick,s->world.party.mapX,s->world.party.mapY,projected,edge.resultCode,nx,ny,occupant,nearest,s->dm1V1MovementPipeline.disabledMovementTicks,s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current);
+      if(!projected||edge.resultCode!=MOVE_OK||edge.newMapIndex!=3||nx!=5+stage||ny!=6||occupant>=0||nearest<2||dm1prisoner_unsafe_resident_contact(s,nx,ny,NULL,NULL)||s->dm1V1MovementPipeline.disabledMovementTicks)return 0;
+      int accepted=M11_GameView_HandleInput(s,M12_MENU_INPUT_STRAFE_RIGHT);
+      fprintf(stderr,"PRISONER stair step%d accepted%d T%u pose%d:%d,%d,d%d HP%u/%u/%u poison%u/%u/%u\n",stage,accepted,s->world.gameTick,s->world.party.mapIndex,s->world.party.mapX,s->world.party.mapY,s->world.party.direction,s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current,s->world.lifecycle.champions[0].poisonEventCount,s->world.lifecycle.champions[1].poisonEventCount,s->world.lifecycle.champions[2].poisonEventCount);
+      if(accepted==M11_GAME_INPUT_IGNORED||s->world.party.mapIndex!=3||s->world.party.mapX!=nx||s->world.party.mapY!=ny||s->world.party.champions[0].hp.current<hp[0]||s->world.party.champions[1].hp.current<hp[1]||s->world.party.champions[2].hp.current<hp[2]||s->world.lifecycle.champions[1].poisonEventCount)return 0;
+     }
+     int turned=M11_GameView_HandleInput(s,M12_MENU_INPUT_TURN_RIGHT);
+     fprintf(stderr,"PRISONER stair turn%d T%u pose%d:%d,%d,d%d HP%u/%u/%u\n",turned,s->world.gameTick,s->world.party.mapIndex,s->world.party.mapX,s->world.party.mapY,s->world.party.direction,s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current);
+     if(turned==M11_GAME_INPUT_IGNORED||!pose(s,3,6,6,1))return 0;
+     return 1;
+    }
+   }
+   dm1p_frontier(s,6,6,1);
+   return 0;
+  }
   if(tailVisits[x][y]<255)tailVisits[x][y]++;
   fprintf(stderr,"PRISONER south actual blocked stair decision%d attempt%d party%d,%d nearest%d HP%u/%u/%u T%u\n",
    decision,blockedAttempts+1,x,y,nearest,s->world.party.champions[0].hp.current,

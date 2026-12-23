@@ -7,10 +7,11 @@ int dm2_v2_scene_capture_doors(const DM2_V2_SceneCells *cells,
 {
     int i;
     if (out) memset(out, 0, sizeof(*out));
-    if (!cells || !out || !cells->source_hash || cells->valid_count > 9u)
+    if (!cells || !out || !cells->source_hash ||
+        cells->valid_count > DM2_V2_SCENE_CELL_COUNT)
         return 0;
     out->source_hash = cells->source_hash;
-    for (i = 0; i < 9; ++i) {
+    for (i = 0; i < DM2_V2_SCENE_CELL_COUNT; ++i) {
         const DM2_V2_SceneCell *cell = &cells->cells[i];
         DM2_V2_SceneDoor *door;
         int state;
@@ -32,5 +33,23 @@ int dm2_v2_scene_capture_doors(const DM2_V2_SceneCells *cells,
         door->open_pct = (uint8_t)dm2_v1_creature_door_open_pct_from_state(state);
         door->cell_index = (uint8_t)i;
     }
+    return 1;
+}
+
+int dm2_v2_scene_door_panel_pose(const DM2_V2_SceneDoor *door,
+    DM2_V2_SceneDoorPanelPose *out)
+{
+    if (out) memset(out, 0, sizeof(*out));
+    if (!door || !out || door->state != 4u || door->open_pct != 0u ||
+        !door->record_source_bound || !door->gfx_source_bound ||
+        !door->panel_image_source_bound || door->right < -1 ||
+        door->right > 1 || door->forward < 0 || door->forward > 3)
+        return 0;
+    /* scene_cells.c captures right/forward from the committed party pose;
+     * scene_mesh.c projects those values to X/Z unit-cell centers. */
+    out->center[0] = (float)door->right;
+    out->center[2] = (float)door->forward;
+    out->width = 1.0f;
+    out->height = 1.0f;
     return 1;
 }

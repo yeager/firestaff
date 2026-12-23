@@ -7,6 +7,7 @@
 #include "dm1_pc34_c73_c74_native_timeline.h"
 
 #include "dm1_v1_champion_needs_pc34_compat.h"
+#include "dm1_v22_real_art_runtime_gate_pc34.h"
 #include "dm1_v1_action_list_pc34_compat.h"
 #include "dm1_v1_hoc_presented_frame_consumer_pc34_compat.h"
 #include "dm1_v1_center_door_render_pc34_compat.h"
@@ -871,6 +872,7 @@ typedef struct M11_GameViewState {
     char bootAssetMd5[M11_BOOT_RECEIPT_MD5_CAPACITY];
     M11_GameSourceKind sourceKind;
     int presentationMode;
+    DM1_V22_RealArtRuntimeGate_PC34 dm1ModernRealArtGate;
     int presentationWidth;
     int presentationHeight;
     /* F10 runtime presentation panel. It changes only M11 presentation
@@ -2852,6 +2854,11 @@ int M11_GameView_GetLightLevel(const M11_GameViewState* state);
 int M11_GameView_GetNativeC71RedrawReceipt(const M11_GameViewState* state,
     DM1_PC34_C71RedrawReceipt* receipt);
 int M11_GameView_GetDungeonPaletteIndex(const M11_GameViewState* state);
+/* Copy the current map's authenticated F0173 door ornament ordinal table.
+ * Returns zero when source metadata is unavailable; never exposes cache
+ * pointers with a shorter lifetime than the game view. */
+int M11_GameView_CopyCurrentMapDoorOrnamentTable(M11_GameViewState* state,
+    int outLocalToGlobal[16]);
 
 /* ── Creature animation API ── */
 
@@ -3767,6 +3774,8 @@ void M11_GameView_ProbeGetD2R2WriteTrace(M11_D2R2WriteTrace* outTrace);
 typedef struct M11_Dm1FloorItemHostPresentationReceipt {
     int valid;
     int floorItemLane;
+    unsigned short sourceThing;
+    int sourceMapIndex, sourceMapX, sourceMapY, sourceCell;
     int graphicsId;
     int transparentColor;
     int usesF0791Blit;
@@ -3807,6 +3816,56 @@ int M11_GameView_ProbeDrawDm1Media009Object(
 
 void M11_GameView_GetDm1FloorItemHostPresentationReceipt(
     M11_Dm1FloorItemHostPresentationReceipt* outReceipt);
+
+/* Copy the decoded GRAPHICS.DAT source bitmap selected by the latest real
+ * F0115 floor-item draw. Caller owns pixels; no asset pointer escapes. The
+ * bitmap remains indexed and requires the source palette/scale/blit plan. */
+int M11_GameView_CopyDm1FloorItemSourceIndexed(
+    M11_GameViewState* state, unsigned char* pixels, unsigned int capacity,
+    unsigned int* outWidth, unsigned int* outHeight,
+    int* outTransparentColor);
+
+/* Copy the source-selected projected item rectangle: PC34 F0129/F0791 or
+ * MEDIA009 G0218/F0132. Pixels equal to the returned key were skipped.
+ * The matching presentation receipt owns its 320x200 destination coordinates.
+ * This does not claim that later viewport layers preserve these pixels. */
+int M11_GameView_CopyDm1FloorItemProjectedIndexed(
+    M11_GameViewState* state, unsigned char* pixels, unsigned int capacity,
+    unsigned int* outWidth, unsigned int* outHeight,
+    int* outTransparentColor);
+
+/* Copy the last source-owned F0115 floor-item rectangle with the active
+ * VIDEODRV viewport palette. Caller owns RGBA pixels; no Modern admission. */
+int M11_GameView_CopyDm1FloorItemProjectedRgba(
+    M11_GameViewState* state, unsigned char* rgba, unsigned int capacity,
+    unsigned int* outWidth, unsigned int* outHeight);
+
+/* Indexed same-value counts for the last MEDIA009 F0132 floor-item rectangle.
+ * The final count compares VIDEODRV's banked 0x10|source-index values.
+ * Matching values alone do not prove last-writer ownership. */
+typedef struct M11_Dm1Media009ItemTransportReceipt {
+    int valid;
+    int graphicsId;
+    unsigned short sourceThing;
+    int sourceMapIndex, sourceMapX, sourceMapY, sourceCell;
+    int destinationX, destinationY, width, height;
+    unsigned int opaqueCount;
+    unsigned int afterF0132SameCount;
+    unsigned int afterF0128SameCount;
+    unsigned int afterComposeSameCount;
+    int afterF0128Valid;
+    int afterComposeValid;
+} M11_Dm1Media009ItemTransportReceipt;
+void M11_GameView_GetDm1Media009ItemTransportReceipt(
+    const M11_GameViewState* state,
+    M11_Dm1Media009ItemTransportReceipt* outReceipt);
+
+/* Copy the last source-owned MEDIA009 floor-item rectangle as RGBA after
+ * VIDEODRV's 0x10 viewport bank and the active original RGB palette.
+ * Caller owns the pixels; this is presentation art, not a Modern permit. */
+int M11_GameView_CopyDm1Media009ItemProjectedRgba(
+    M11_GameViewState* state, unsigned char* rgba, unsigned int capacity,
+    unsigned int* outWidth, unsigned int* outHeight);
 
 /* F0115's F0121/F0124 alcove invocation is a separate wall lane.  It uses
  * the same original C10/F0791 object material but must never impersonate a
@@ -3948,6 +4007,10 @@ typedef struct M11_Dm1CreatureHostPresentationReceipt {
     int valid;
     int creatureLane;
     int creatureType;
+    unsigned short groupThing; /* Source F0115 C04 owner; zero for probe draws. */
+    int sourceMapIndex;
+    int sourceMapX;
+    int sourceMapY;
     int depthIndex;
     int graphicsId;
     int transparentColor;
@@ -3963,6 +4026,28 @@ typedef struct M11_Dm1CreatureHostPresentationReceipt {
 
 void M11_GameView_GetDm1CreatureHostPresentationReceipt(
     M11_Dm1CreatureHostPresentationReceipt* outReceipt);
+/* Copy the last completed F0115 creature blit's projected pixels. The alpha
+ * channel marks the source transparent index; later scene overdraw is not
+ * included. Capacity is in bytes. */
+typedef struct M11_Dm1CreatureOverdrawStage {
+    int phase;
+    int square;
+    unsigned int changedOpaquePixels;
+} M11_Dm1CreatureOverdrawStage;
+
+unsigned int M11_GameView_CopyDm1CreatureOverdrawStages(
+    M11_GameViewState* state, M11_Dm1CreatureOverdrawStage* stages,
+    unsigned int capacity);
+
+/* Diagnostic snapshot of the last F0115 creature rectangle immediately
+ * after its indexed blit, before later scene draws can replace pixels. */
+int M11_GameView_CopyDm1CreaturePostBlitIndexed(
+    M11_GameViewState* state, unsigned char* indexed, unsigned int capacity,
+    unsigned int* outWidth, unsigned int* outHeight);
+
+int M11_GameView_CopyDm1CreatureProjectedRgba(
+    M11_GameViewState* state, unsigned char* rgba, unsigned int capacity,
+    unsigned int* outWidth, unsigned int* outHeight);
 
 /* Test-only entry to the production F0115 creature material route.  The
  * caller must provide a real initialized GRAPHICS.DAT asset loader. */
@@ -3989,6 +4074,10 @@ typedef struct M11_Dm1ProjectileHostPresentationReceipt {
     int valid;
     int projectileLane;
     int objectMaterial;
+    int sourceMapIndex;
+    int sourceMapX;
+    int sourceMapY;
+    int sourceProjectileSlot; /* Original F0115 C14 pool slot. */
     int graphicsId;
     int objectAspectIndex;
     int transparentColor;
@@ -4007,6 +4096,9 @@ typedef struct M11_Dm1ProjectileHostPresentationReceipt {
 
 void M11_GameView_GetDm1ProjectileHostPresentationReceipt(
     M11_Dm1ProjectileHostPresentationReceipt* outReceipt);
+int M11_GameView_CopyDm1ProjectileProjectedRgba(
+    M11_GameViewState* state, unsigned char* rgba, unsigned int capacity,
+    unsigned int* outWidth, unsigned int* outHeight);
 
 /* Test-only entry to the production F0115 thrown-object projectile route.
  * The caller must provide a real initialized GRAPHICS.DAT asset loader. */
@@ -4148,6 +4240,87 @@ typedef struct M11_Dm1UnreadableInscriptionHostPresentationReceipt {
 
 void M11_GameView_GetDm1UnreadableInscriptionHostPresentationReceipt(
     M11_Dm1UnreadableInscriptionHostPresentationReceipt* outReceipt);
+
+/* F0107 inscription draws from the latest source viewport frame. This
+ * records actual draw calls in source order, not nearby TextString things. */
+#define M11_DM1_VIEWPORT_INSCRIPTION_DRAW_MAX 19
+#define M11_DM1_VIEWPORT_INSCRIPTION_PIXEL_SIDE 64
+typedef struct M11_Dm1ViewportInscriptionDrawReceipt {
+    int mapX;
+    int mapY;
+    int textStringIndex;
+    int viewWallIndex;
+    int materialAvailable;
+} M11_Dm1ViewportInscriptionDrawReceipt;
+
+/* F0791's post-depth-map indexed samples and C10 alpha mask. The source
+ * framebuffer palette is applied later; this buffer owns its pixels. */
+typedef struct M11_Dm1ViewportInscriptionIndexedMaterial {
+    int valid;
+    int graphicIndex;
+    int destinationX;
+    int destinationY;
+    int width;
+    int height;
+    int transparentColor;
+    int paletteMapValid;
+    unsigned char paletteMap[16];
+    unsigned char indexed[M11_DM1_VIEWPORT_INSCRIPTION_PIXEL_SIDE *
+                          M11_DM1_VIEWPORT_INSCRIPTION_PIXEL_SIDE];
+    unsigned char alpha[M11_DM1_VIEWPORT_INSCRIPTION_PIXEL_SIDE *
+                        M11_DM1_VIEWPORT_INSCRIPTION_PIXEL_SIDE];
+} M11_Dm1ViewportInscriptionIndexedMaterial;
+
+typedef struct M11_Dm1ViewportInscriptionDrawFrameReceipt {
+    int valid;
+    int mapIndex;
+    int partyX;
+    int partyY;
+    int direction;
+    int count;
+    int overflow;
+    M11_Dm1ViewportInscriptionDrawReceipt
+        entries[M11_DM1_VIEWPORT_INSCRIPTION_DRAW_MAX];
+} M11_Dm1ViewportInscriptionDrawFrameReceipt;
+
+void M11_GameView_GetDm1ViewportInscriptionDrawFrameReceipt(
+    M11_Dm1ViewportInscriptionDrawFrameReceipt* outReceipt);
+int M11_GameView_CopyDm1ViewportInscriptionIndexedMaterial(
+    int drawIndex, M11_Dm1ViewportInscriptionIndexedMaterial* outMaterial);
+
+/* F0172-selected sensor ornament F0107 blits in the latest F0128 source
+ * frame. changedPixelCount is populated by the source debug capture or
+ * the optional final comparison probe; otherwise it is zero. It measures
+ * this blit before later source overpaint;
+ * it does not prove a pixel survives in the final viewport. Absence is
+ * meaningful only with a matching tuple, no overflow, and a fully
+ * dispatched source plan. No Modern guard consumes this receipt. */
+#define M11_DM1_WALL_SENSOR_DRAW_MAX 32
+typedef struct M11_Dm1WallSensorDrawEntry {
+    int mapX;
+    int mapY;
+    unsigned short sensorThing;
+    int viewWallIndex;
+    unsigned int changedPixelCount;
+    /* Optional final F0128 comparison of pixels changed by this blit.
+     * Same-valued final pixels are candidates, not proven ownership: a
+     * later source draw may write the same index. */
+    int finalCompareValid;
+    unsigned int finalSameValueCount;
+    unsigned int finalDifferentValueCount;
+} M11_Dm1WallSensorDrawEntry;
+typedef struct M11_Dm1WallSensorDrawFrameReceipt {
+    int valid;
+    int mapIndex;
+    int partyX;
+    int partyY;
+    int direction;
+    int count;
+    int overflow;
+    M11_Dm1WallSensorDrawEntry entries[M11_DM1_WALL_SENSOR_DRAW_MAX];
+} M11_Dm1WallSensorDrawFrameReceipt;
+void M11_GameView_GetDm1WallSensorDrawFrameReceipt(
+    M11_Dm1WallSensorDrawFrameReceipt* outReceipt);
 
 /* DM1 V1 F0128 complete per-square source scheduler, live M11 bridge
  * receipt (ReDMCSB DUNVIEW.C F0128:8318-8561 visit order; per-square

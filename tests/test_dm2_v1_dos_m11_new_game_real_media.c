@@ -17,7 +17,20 @@
 #include "dm2_v1_actuator_event_pc34_compat.h"
 #include "dm2_v1_game.h"
 #include "dm2_v1_gfx_main_pc34_compat.h"
+#include "dm2_v1_viewport_renderer.h"
 #include "dm2_v2_live_scene.h"
+#include "dm2_v2_door_material_rgba.h"
+#include "dm2_v2_wall_material_rgba.h"
+#include "dm2_v2_live_wall_batch.h"
+#include "dm2_v2_scene_wall_bindings.h"
+#ifdef FIRESTAFF_DM2_V2_GPU_DOOR_TEST
+#include "dm2_v2_gpu_door_material.h"
+#include "dm2_v2_gpu_wall_material.h"
+#include "dm2_v2_gpu_wall_panel.h"
+#include "dm2_v2_gpu_panel_readback.h"
+#include "dm2_v2_gpu_wall_composite_check.h"
+#include <SDL3/SDL.h>
+#endif
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -538,7 +551,15 @@ static int dos_new_game_failed_lift_check(M11_GameViewState *view,
             live_scene.cells.cells[4].map_x != party_x ||
             live_scene.cells.cells[4].map_y != party_y ||
             live_scene.mesh.source_hash != live_scene.cells.source_hash ||
-            live_scene.doors.source_hash != live_scene.cells.source_hash)
+            live_scene.doors.source_hash != live_scene.cells.source_hash ||
+            live_scene.viewport_rect.x != scene.rect.x ||
+            live_scene.viewport_rect.y != scene.rect.y ||
+            live_scene.viewport_rect.w != scene.rect.w ||
+            live_scene.viewport_rect.h != scene.rect.h ||
+            live_scene.viewport_rect.x != 0 ||
+            live_scene.viewport_rect.y != 40 ||
+            live_scene.viewport_raw4_hash != scene.raw4_hash ||
+            live_scene.viewport_receipt_hash != scene.receipt_hash)
             return 0;
         view->dm2State.party_x = party_x;
         view->dm2State.party_y = party_y;
@@ -769,6 +790,776 @@ static int dos_new_game_v2_live_door_check(M11_GameViewState *view)
                 return 0;
             }
     return 0;
+}
+
+/* SKWINSPX/src/v4/skguidrw.cpp:5082-5096 selects image distance-1,
+ * retrying field zero when the mounted distance image is absent. */
+static int dos_new_game_v2_far_door_images_check(M11_GameViewState *view)
+{
+    static const int8_t forward_x[4] = { 0, 1, 0, -1 };
+    static const int8_t forward_y[4] = { -1, 0, 1, 0 };
+    DM2_V1_BootProfile *profile = (DM2_V1_BootProfile *)view->dm2BootProfile;
+    DM2_V1_DungeonData *dungeon = profile ?
+        (DM2_V1_DungeonData *)profile->dungeon_data : NULL;
+    DM2_V1_GameState *game = profile ?
+        (DM2_V1_GameState *)profile->dm2_state : NULL;
+    const DM2_V1_AssetLoader *loader = profile ?
+        dm2_v1_boot_asset_loader(profile) : NULL;
+    int saved_map, saved_x, saved_y, saved_dir;
+    int found[2] = { 0, 0 };
+    int selected_field[2] = { -1, -1 };
+    int used_fallback[2] = { 0, 0 };
+    if (!dungeon || !game || !loader ||
+        !dm2_v1_runtime_get_party_pose(&saved_map, &saved_x, &saved_y,
+                                       &saved_dir)) return 0;
+    for (int distance = 2; distance <= 3; ++distance) {
+        for (int map = 0; map < dungeon->level_count && !found[distance - 2];
+             ++map) {
+            for (int y = 0; y < dungeon->level_heights[map] &&
+                            !found[distance - 2]; ++y) {
+                for (int x = 0; x < dungeon->level_widths[map] &&
+                                !found[distance - 2]; ++x) {
+                    if (dm2_v1_dungeon_get_square_type(dungeon, map, x, y) != 4)
+                        continue;
+                    for (int dir = 0; dir < 4 && !found[distance - 2]; ++dir) {
+                        int party_x = x - distance * forward_x[dir];
+                        int party_y = y - distance * forward_y[dir];
+                        DM2_V2_LiveScene scene;
+                        if (dm2_v1_dungeon_get_square_type(dungeon, map,
+                                party_x, party_y) != 1) continue;
+                        dm2_v1_runtime_set_position(map, party_x, party_y, dir);
+                        game->current_level = map;
+                        view->dm2State.party_x = party_x;
+                        view->dm2State.party_y = party_y;
+                        view->dm2State.party_dir = dir;
+                        if (!dm2_v2_live_scene_capture(profile, &scene)) continue;
+                        for (int i = 0; i < scene.doors.count; ++i) {
+                            const DM2_V2_SceneDoor *door = &scene.doors.doors[i];
+                            DM2_V1_GdatEntryQueryReceipt image;
+                            int field = distance - 1;
+                            int fallback = 0;
+                            if (door->source_x != x || door->source_y != y ||
+                                door->forward != distance || door->state == 0u ||
+                                !door->record_source_bound ||
+                                !door->gfx_source_bound) continue;
+                            if (!dm2_v1_query_gdat_entry_if_loadable(loader,
+                                    DM2_GDAT_CATEGORY_DOORS,
+                                    door->door_gfx_index,
+                                    DM2_GDAT_ENTRY_TYPE_IMAGE, field,
+                                    &image)) {
+                                field = 0;
+                                fallback = 1;
+                                if (!dm2_v1_query_gdat_entry_if_loadable(
+                                        loader, DM2_GDAT_CATEGORY_DOORS,
+                                        door->door_gfx_index,
+                                        DM2_GDAT_ENTRY_TYPE_IMAGE, field,
+                                        &image)) continue;
+                            }
+                            if (!door->panel_image_source_bound ||
+                                door->panel_image_field != field ||
+                                door->panel_image_fallback != fallback ||
+                                door->panel_image_receipt_hash !=
+                                    image.receipt_hash ||
+                                (scene.doors.panel_image_unresolved_mask &
+                                 (1u << door->cell_index))) goto restore;
+                            selected_field[distance - 2] = field;
+                            used_fallback[distance - 2] = fallback;
+                            found[distance - 2] = 1;
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+    }
+restore:
+    dm2_v1_runtime_set_position(saved_map, saved_x, saved_y, saved_dir);
+    game->current_level = saved_map;
+    view->dm2State.party_x = saved_x;
+    view->dm2State.party_y = saved_y;
+    view->dm2State.party_dir = saved_dir;
+    if (found[0] && found[1])
+        printf("PASS: mounted distance-2 field %d fallback %d, "
+               "distance-3 field %d fallback %d\n",
+               selected_field[0], used_fallback[0],
+               selected_field[1], used_fallback[1]);
+    return found[0] && found[1];
+}
+
+/* A mounted map-2 closed door at (19,10) is one step north of the floor at
+ * (19,11). The V1 renderer consumes its four-command GDAT door plan in an
+ * accepted frame, so the V2 intake must copy panel pixels before V1 rebuilds
+ * that plan. SKProject SKWINDOS/dm2byh.cpp:3011-3139 DRAW_DOOR owns it. */
+static int dos_new_game_v2_same_frame_door_material_check(
+    M11_GameViewState *view, int sample_gpu)
+{
+    DM2_V1_BootProfile *profile = (DM2_V1_BootProfile *)view->dm2BootProfile;
+    DM2_V1_DungeonData *dungeon = profile ?
+        (DM2_V1_DungeonData *)profile->dungeon_data : NULL;
+    DM2_V1_GameState *game = profile ?
+        (DM2_V1_GameState *)profile->dm2_state : NULL;
+    DM2_V1_ViewportM11FrameReceipt receipt = {0}, stale;
+    DM2_V1_RuntimeDoorPanelCopy *copy = NULL;
+    DM2_V2_DoorMaterialSnapshot *snapshot = NULL;
+    DM2_V2_LiveScene scene;
+    const DM2_V2_SceneDoor *target = NULL;
+    DM2_V2_SceneDoorPanelPose panel_pose;
+    uint8_t rgb8[256][3], framebuffer[M11_FB_WIDTH * M11_FB_HEIGHT];
+    int saved_map, saved_x, saved_y, saved_dir, ok = 0;
+#ifndef FIRESTAFF_DM2_V2_GPU_DOOR_TEST
+    (void)sample_gpu;
+#endif
+    if (!dungeon || !game || dungeon->level_count <= 2 ||
+        dm2_v1_dungeon_get_square_type(dungeon, 2, 19, 10) != 4 ||
+        dm2_v1_dungeon_get_square_type(dungeon, 2, 19, 11) != 1 ||
+        !dm2_v1_runtime_get_party_pose(&saved_map, &saved_x, &saved_y,
+                                       &saved_dir)) return 0;
+    dm2_v1_runtime_set_position(2, 19, 11, 0);
+    game->current_level = 2;
+    view->dm2State.party_x = 19;
+    view->dm2State.party_y = 11;
+    view->dm2State.party_dir = 0;
+    if (!dm2_v2_live_scene_capture(profile, &scene)) goto restore;
+    for (int i = 0; i < scene.doors.count; ++i)
+        if (scene.doors.doors[i].source_x == 19 &&
+            scene.doors.doors[i].source_y == 10 &&
+            scene.doors.doors[i].right == 0 &&
+            scene.doors.doors[i].forward == 1)
+            target = &scene.doors.doors[i];
+    if (!target || !target->panel_image_source_bound ||
+        !dm2_v2_scene_door_panel_pose(target, &panel_pose) ||
+        panel_pose.center[0] != 0.0f || panel_pose.center[2] != 1.0f ||
+        panel_pose.width != 1.0f || panel_pose.height != 1.0f)
+        goto restore;
+    M11_GameView_Draw(view, framebuffer, M11_FB_WIDTH, M11_FB_HEIGHT);
+    if (!view->dm2LastRuntimeFrameAccepted ||
+        !dm2_v1_runtime_last_m11_frame_receipt(&receipt) ||
+        !receipt.valid || !receipt.door_material_plan_consumed ||
+        !receipt.door_material_plan_hash ||
+        receipt.door_material_plan_command_count <= 0 ||
+        !M11_Render_CopyIndexedPaletteRgb8(rgb8)) goto restore;
+    stale = receipt;
+    stale.door_material_plan_hash ^= 1u;
+    {
+        DM2_V1_RuntimeDoorPanelCopy *wrong =
+            dm2_v1_runtime_copy_last_door_panel_command(&stale, 0u);
+        if (wrong) {
+            dm2_v1_runtime_free_door_panel_copy(wrong);
+            goto restore;
+        }
+    }
+    for (unsigned i = 0u;
+         i < (unsigned)receipt.door_material_plan_command_count; ++i) {
+        copy = dm2_v1_runtime_copy_last_door_panel_command(&receipt, i);
+        if (copy) break;
+    }
+    if (!copy || copy->frame_door_plan_hash !=
+            receipt.door_material_plan_hash ||
+        copy->frame_map_load_token != receipt.map_load_token ||
+        copy->command.kind != DM2_V1_GDAT_DOOR_PANEL ||
+        copy->command.category != DM2_GDAT_CATEGORY_DOORS ||
+        copy->command.entry_index != target->door_gfx_index ||
+        copy->command.field != target->panel_image_field ||
+        copy->command.view_square != DM2_SQ_D1C ||
+        copy->command.door_state != target->state ||
+        copy->command.pixels != copy->pixels ||
+        copy->command.material_source_bytes != NULL ||
+        copy->pixel_count !=
+            (size_t)copy->command.width * copy->command.height)
+        goto restore;
+    snapshot = dm2_v2_door_material_snapshot_create(&copy->command, rgb8);
+    if (!snapshot || snapshot->decoded_hash != copy->command.decoded_hash ||
+        snapshot->palette_hash != copy->command.palette_hash ||
+        snapshot->source_x != copy->command.source_x ||
+        snapshot->source_y != copy->command.source_y ||
+        snapshot->source_width != copy->command.source_width ||
+        snapshot->source_height != copy->command.source_height ||
+        snapshot->rect_x != copy->command.rect_x ||
+        snapshot->rect_y != copy->command.rect_y ||
+        snapshot->rect_width != copy->command.rect_width ||
+        snapshot->rect_height != copy->command.rect_height)
+        goto restore;
+    /* A repeated pose can have the same plan and palette hashes. An old
+     * receipt must still be rejected after the next runtime frame. */
+    M11_GameView_Draw(view, framebuffer, M11_FB_WIDTH, M11_FB_HEIGHT);
+    {
+        DM2_V1_ViewportM11FrameReceipt next = {0};
+        DM2_V1_RuntimeDoorPanelCopy *wrong;
+        if (!view->dm2LastRuntimeFrameAccepted ||
+            !dm2_v1_runtime_last_m11_frame_receipt(&next) ||
+            next.frame_generation == receipt.frame_generation ||
+            next.door_material_plan_hash != receipt.door_material_plan_hash ||
+            next.palette_hash != receipt.palette_hash)
+            goto restore;
+        wrong = dm2_v1_runtime_copy_last_door_panel_command(&receipt, 0u);
+        if (wrong) {
+            dm2_v1_runtime_free_door_panel_copy(wrong);
+            goto restore;
+        }
+    }
+    ok = 1;
+restore:
+    dm2_v1_runtime_set_position(saved_map, saved_x, saved_y, saved_dir);
+    game->current_level = saved_map;
+    view->dm2State.party_x = saved_x;
+    view->dm2State.party_y = saved_y;
+    view->dm2State.party_dir = saved_dir;
+    M11_GameView_Draw(view, framebuffer, M11_FB_WIDTH, M11_FB_HEIGHT);
+    if (ok && (!copy || !snapshot || !snapshot->rgba ||
+               copy->command.pixels != copy->pixels ||
+               snapshot->rgba_size == 0u)) ok = 0;
+#ifdef FIRESTAFF_DM2_V2_GPU_DOOR_TEST
+    if (ok && sample_gpu) {
+        SDL_GPUDevice *device = NULL;
+        SDL_GPUTexture *material = NULL;
+        if (!SDL_Init(SDL_INIT_VIDEO)) {
+            ok = 77;
+        } else {
+            device = SDL_CreateGPUDevice(SDL_GPU_SHADERFORMAT_SPIRV,
+                false, NULL);
+            if (!device) {
+                ok = 77;
+            } else {
+                material = dm2_v2_gpu_door_material_upload_snapshot(
+                    device, snapshot);
+                if (!material || !render_panel_readback(device, material,
+                        snapshot, snapshot->rgba)) ok = 0;
+            }
+        }
+        if (device) SDL_WaitForGPUIdle(device);
+        if (material) SDL_ReleaseGPUTexture(device, material);
+        if (device) SDL_DestroyGPUDevice(device);
+    }
+#endif
+    dm2_v2_door_material_snapshot_free(snapshot);
+    dm2_v1_runtime_free_door_panel_copy(copy);
+    if (ok == 1) puts(sample_gpu ?
+        "PASS: accepted DOS door frame sampled through V2 GPU panel" :
+        "PASS: accepted DOS door frame copied into V2 material snapshot");
+    return ok;
+}
+
+/* A V2 wall texture must own only a panel actually consumed by this frame.
+ * SKProject c_gui_vp.cpp::DM2_DRAW_WALL selects the parity image and the
+ * source RECT_0x2be+cell crop before the destination blit. */
+#ifdef FIRESTAFF_DM2_V2_GPU_DOOR_TEST
+static int dos_new_game_v2_wall_gpu_upload_check(
+    const DM2_V2_WallMaterialSnapshot *snapshot, int sample_panel)
+{
+    SDL_GPUDevice *device = NULL;
+    SDL_GPUTexture *texture = NULL;
+    SDL_GPUTransferBuffer *download = NULL;
+    SDL_GPUCommandBuffer *commands = NULL;
+    SDL_GPUCopyPass *pass = NULL;
+    SDL_GPUFence *fence = NULL;
+    SDL_GPUTransferBufferCreateInfo transfer_info = {0};
+    SDL_GPUTextureRegion region = {0};
+    SDL_GPUTextureTransferInfo destination = {0};
+    const void *mapped;
+    int result = 0;
+    if (!snapshot || !snapshot->rgba || !snapshot->rgba_size) return 0;
+    if (!SDL_Init(SDL_INIT_VIDEO)) return 77;
+    device = SDL_CreateGPUDevice(SDL_GPU_SHADERFORMAT_SPIRV, false, NULL);
+    if (!device) {
+        SDL_QuitSubSystem(SDL_INIT_VIDEO);
+        return 77;
+    }
+    texture = dm2_v2_gpu_wall_material_upload_snapshot(device, snapshot);
+    if (!texture) goto done;
+    transfer_info.usage = SDL_GPU_TRANSFERBUFFERUSAGE_DOWNLOAD;
+    transfer_info.size = (Uint32)snapshot->rgba_size;
+    download = SDL_CreateGPUTransferBuffer(device, &transfer_info);
+    if (!download) goto done;
+    commands = SDL_AcquireGPUCommandBuffer(device);
+    if (!commands) goto done;
+    pass = SDL_BeginGPUCopyPass(commands);
+    if (!pass) goto done;
+    region.texture = texture;
+    region.w = snapshot->width;
+    region.h = snapshot->height;
+    region.d = 1u;
+    destination.transfer_buffer = download;
+    destination.pixels_per_row = snapshot->width;
+    destination.rows_per_layer = snapshot->height;
+    SDL_DownloadFromGPUTexture(pass, &region, &destination);
+    SDL_EndGPUCopyPass(pass);
+    pass = NULL;
+    fence = SDL_SubmitGPUCommandBufferAndAcquireFence(commands);
+    commands = NULL;
+    if (!fence || !SDL_WaitForGPUFences(device, true, &fence, 1u)) goto done;
+    mapped = SDL_MapGPUTransferBuffer(device, download, false);
+    if (!mapped) goto done;
+    result = memcmp(mapped, snapshot->rgba, snapshot->rgba_size) == 0;
+    SDL_UnmapGPUTransferBuffer(device, download);
+    if (result && sample_panel) {
+        const char *vert_path = getenv("FIRESTAFF_DM2_WALL_PANEL_VERT_SPV");
+        const char *frag_path = getenv("FIRESTAFF_DM2_WALL_PANEL_FRAG_SPV");
+        size_t vert_size = 0u, frag_size = 0u;
+        uint8_t *vert = read_shader(vert_path, &vert_size);
+        uint8_t *frag = read_shader(frag_path, &frag_size);
+        DM2_V2_GPUWallPanel panel = {0};
+        SDL_GPUTextureCreateInfo color_info = {0};
+        SDL_GPUTexture *color = NULL;
+        SDL_GPUTransferBuffer *pixels = NULL;
+        SDL_GPUTransferBufferCreateInfo pixels_info = {0};
+        SDL_GPUCommandBuffer *draw_commands = NULL;
+        SDL_GPUCopyPass *draw_copy = NULL;
+        SDL_GPUFence *draw_fence = NULL;
+        const uint8_t *rendered = NULL;
+        unsigned opaque_pixels = 0u;
+        if (!vert || !frag || !dm2_v2_gpu_wall_panel_init(&panel, device,
+                SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM_SRGB,
+                vert, vert_size, frag, frag_size)) result = 0;
+        color_info.type = SDL_GPU_TEXTURETYPE_2D;
+        color_info.format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM_SRGB;
+        color_info.usage = SDL_GPU_TEXTUREUSAGE_COLOR_TARGET;
+        color_info.width = 224u;
+        color_info.height = 136u;
+        color_info.layer_count_or_depth = 1u;
+        color_info.num_levels = 1u;
+        color_info.sample_count = SDL_GPU_SAMPLECOUNT_1;
+        pixels_info.usage = SDL_GPU_TRANSFERBUFFERUSAGE_DOWNLOAD;
+        pixels_info.size = 224u * 136u * 4u;
+        if (result) {
+            color = SDL_CreateGPUTexture(device, &color_info);
+            pixels = SDL_CreateGPUTransferBuffer(device, &pixels_info);
+            draw_commands = SDL_AcquireGPUCommandBuffer(device);
+            if (!color || !pixels || !draw_commands ||
+                !dm2_v2_gpu_wall_panel_draw(&panel, draw_commands, color,
+                    texture, snapshot, 224u, 136u, SDL_GPU_LOADOP_CLEAR))
+                result = 0;
+        }
+        if (result) {
+            SDL_GPUTextureRegion rendered_region = {0};
+            SDL_GPUTextureTransferInfo rendered_destination = {0};
+            draw_copy = SDL_BeginGPUCopyPass(draw_commands);
+            if (!draw_copy) result = 0;
+            rendered_region.texture = color;
+            rendered_region.w = 224u;
+            rendered_region.h = 136u;
+            rendered_region.d = 1u;
+            rendered_destination.transfer_buffer = pixels;
+            rendered_destination.pixels_per_row = 224u;
+            rendered_destination.rows_per_layer = 136u;
+            if (result) SDL_DownloadFromGPUTexture(draw_copy,
+                &rendered_region, &rendered_destination);
+            if (draw_copy) SDL_EndGPUCopyPass(draw_copy);
+            draw_copy = NULL;
+            draw_fence = SDL_SubmitGPUCommandBufferAndAcquireFence(draw_commands);
+            draw_commands = NULL;
+            if (!draw_fence || !SDL_WaitForGPUFences(device, true,
+                    &draw_fence, 1u) ||
+                !(rendered = SDL_MapGPUTransferBuffer(device, pixels, false)))
+                result = 0;
+        }
+        if (result) for (unsigned y = 0u; y < 136u && result; ++y)
+            for (unsigned x = 0u; x < 224u && result; ++x) {
+                unsigned dx = x - snapshot->destination_x;
+                unsigned dy = y - snapshot->destination_y;
+                int inside = x >= snapshot->destination_x &&
+                    y >= snapshot->destination_y &&
+                    dx < snapshot->destination_width &&
+                    dy < snapshot->destination_height;
+                unsigned sx = 0u, sy = 0u;
+                const uint8_t *expected = NULL;
+                const uint8_t *actual = rendered + ((size_t)y * 224u + x) * 4u;
+                if (inside) {
+                    sx = dx * snapshot->source_width / snapshot->destination_width;
+                    sy = dy * snapshot->source_height / snapshot->destination_height;
+                    if (snapshot->mirror_flip & 1u)
+                        sx = snapshot->source_width - 1u - sx;
+                    if (snapshot->mirror_flip & 2u)
+                        sy = snapshot->source_height - 1u - sy;
+                    expected = snapshot->rgba +
+                        ((size_t)(snapshot->source_y + sy) * snapshot->width +
+                         snapshot->source_x + sx) * 4u;
+                    if (expected[3]) ++opaque_pixels;
+                }
+                for (unsigned c = 0u; c < 3u; ++c) {
+                    int want = expected && expected[3] ? expected[c] : 0;
+                    if ((int)actual[c] < want - 1 ||
+                        (int)actual[c] > want + 1) result = 0;
+                }
+                if (actual[3] != 255u) result = 0;
+                if (!result) fprintf(stderr,
+                    "wall sample mismatch at %u,%u cell %u: %u,%u,%u,%u\n",
+                    x, y, snapshot->skproject_cell, actual[0], actual[1],
+                    actual[2], actual[3]);
+            }
+        if (result && !opaque_pixels) result = 0;
+        if (rendered) SDL_UnmapGPUTransferBuffer(device, pixels);
+        SDL_WaitForGPUIdle(device);
+        if (draw_fence) SDL_ReleaseGPUFence(device, draw_fence);
+        if (draw_copy) SDL_EndGPUCopyPass(draw_copy);
+        if (draw_commands) SDL_CancelGPUCommandBuffer(draw_commands);
+        if (pixels) SDL_ReleaseGPUTransferBuffer(device, pixels);
+        if (color) SDL_ReleaseGPUTexture(device, color);
+        dm2_v2_gpu_wall_panel_destroy(&panel);
+        free(vert);
+        free(frag);
+    }
+done:
+    if (pass) SDL_EndGPUCopyPass(pass);
+    if (commands) SDL_CancelGPUCommandBuffer(commands);
+    SDL_WaitForGPUIdle(device);
+    if (fence) SDL_ReleaseGPUFence(device, fence);
+    if (download) SDL_ReleaseGPUTransferBuffer(device, download);
+    if (texture) SDL_ReleaseGPUTexture(device, texture);
+    SDL_DestroyGPUDevice(device);
+    SDL_QuitSubSystem(SDL_INIT_VIDEO);
+    return result;
+}
+#endif
+
+static int dos_new_game_v2_same_frame_wall_material_check(
+    M11_GameViewState *view, uint8_t *framebuffer, int sample_gpu)
+{
+    DM2_V1_ViewportM11FrameReceipt frame = {0}, stale, next = {0};
+    DM2_V1_RuntimeFrameOwnershipReceipt ownership = {0};
+    DM2_V1_RuntimeWallPanelCopy *copy = NULL, *saved = NULL;
+    DM2_V2_WallMaterialSnapshot *composite_snapshots[32] = {0};
+    int composite_passes[32] = {0};
+    uint8_t rgb8[256][3];
+    uint8_t first_pixel = 0u;
+    unsigned copied = 0u;
+    unsigned composite_count = 0u;
+    int gpu_unavailable = 0;
+#ifndef FIRESTAFF_DM2_V2_GPU_DOOR_TEST
+    (void)sample_gpu;
+#endif
+    M11_GameView_Draw(view, framebuffer, M11_FB_WIDTH, M11_FB_HEIGHT);
+    if (!view->dm2LastRuntimeFrameAccepted ||
+        !dm2_v1_runtime_last_m11_frame_receipt(&frame) ||
+        !dm2_v1_runtime_last_frame_ownership(&ownership) ||
+        !frame.valid || ownership.is_outdoor ||
+        !frame.wall_material_plan_hash ||
+        !frame.gdat_wall_material_plan_consumed ||
+        ownership.gdat_scene_colorkey > 255u ||
+        !M11_Render_CopyIndexedPaletteRgb8(rgb8) ||
+        !ownership.wall_source_cell_consumed_mask ||
+        ownership.wall_source_cell_consumed_mask !=
+            ownership.wall_source_cell_required_mask)
+        return 0;
+    stale = frame;
+    stale.wall_material_plan_hash ^= 1u;
+    if ((copy = dm2_v1_runtime_copy_last_wall_panel_command(
+            &stale, 0u)) != NULL) goto fail;
+    for (unsigned cell = 0u; cell < 32u; ++cell) {
+        if (!(ownership.wall_source_cell_consumed_mask &
+              (UINT32_C(1) << cell))) continue;
+        copy = dm2_v1_runtime_copy_last_wall_panel_command(&frame, cell);
+        if (!copy || copy->frame_wall_plan_hash !=
+                frame.wall_material_plan_hash ||
+            copy->frame_map_load_token != frame.map_load_token ||
+            copy->command.skproject_cell != cell ||
+            copy->command.pixels != copy->pixels ||
+            copy->command.material_source_bytes != NULL ||
+            copy->pixel_count !=
+                (size_t)copy->command.width * copy->command.height ||
+            !copy->command.source_width || !copy->command.source_height ||
+            !copy->command.destination_width ||
+            !copy->command.destination_height ||
+            !copy->command.geometry_hash) goto fail;
+        {
+            DM2_V2_WallMaterialSnapshot *snapshot =
+                dm2_v2_wall_material_snapshot_create(&copy->command,
+                    (uint8_t)ownership.gdat_scene_colorkey, rgb8);
+            int matches = snapshot && snapshot->rgba_size ==
+                copy->pixel_count * 4u &&
+                snapshot->geometry_hash == copy->command.geometry_hash &&
+                snapshot->destination_x == copy->command.destination_x &&
+                snapshot->destination_y == copy->command.destination_y &&
+                snapshot->destination_width == copy->command.destination_width &&
+                snapshot->destination_height == copy->command.destination_height;
+            if (matches) for (size_t pixel = 0u; pixel < copy->pixel_count; ++pixel) {
+                uint8_t raw = copy->pixels[pixel];
+                uint8_t index = raw < 16u
+                    ? copy->command.palette16[raw] : raw;
+                if (memcmp(snapshot->rgba + pixel * 4u, rgb8[index], 3u) ||
+                    snapshot->rgba[pixel * 4u + 3u] !=
+                        (raw == (uint8_t)ownership.gdat_scene_colorkey
+                             ? 0u : 255u)) {
+                    matches = 0;
+                    break;
+                }
+            }
+#ifdef FIRESTAFF_DM2_V2_GPU_DOOR_TEST
+            if (matches && sample_gpu == 2 && copied != 0u) {
+                int gpu_result = dos_new_game_v2_wall_gpu_upload_check(
+                    snapshot, 1);
+                if (gpu_result == 77) gpu_unavailable = 1;
+                matches = gpu_result == 1;
+            }
+#endif
+            if (matches && sample_gpu == 3) {
+                int pass = dm2_v1_viewport_draw_dungeon_tiles_pass_for_cell(
+                    (int)cell);
+                unsigned position = composite_count;
+                if (pass < 0 || composite_count >= 32u) matches = 0;
+                else {
+                    while (position > 0u &&
+                           composite_passes[position - 1u] > pass) {
+                        composite_passes[position] = composite_passes[position - 1u];
+                        composite_snapshots[position] =
+                            composite_snapshots[position - 1u];
+                        --position;
+                    }
+                    composite_passes[position] = pass;
+                    composite_snapshots[position] = snapshot;
+                    ++composite_count;
+                }
+            }
+            if (sample_gpu != 3 || !matches)
+                dm2_v2_wall_material_snapshot_free(snapshot);
+            if (!matches) goto fail;
+        }
+        if (copied == 0u) {
+            saved = copy;
+            first_pixel = copy->pixels[0];
+        } else {
+            dm2_v1_runtime_free_wall_panel_copy(copy);
+            copy = NULL;
+        }
+        ++copied;
+    }
+    copy = saved;
+    saved = NULL;
+    if (!copied || !copy) goto fail;
+    M11_GameView_Draw(view, framebuffer, M11_FB_WIDTH, M11_FB_HEIGHT);
+    if (!view->dm2LastRuntimeFrameAccepted ||
+        !dm2_v1_runtime_last_m11_frame_receipt(&next) ||
+        next.frame_generation == frame.frame_generation ||
+        copy->pixels[0] != first_pixel) goto fail;
+    {
+        DM2_V1_RuntimeWallPanelCopy *old =
+            dm2_v1_runtime_copy_last_wall_panel_command(
+                &frame, copy->command.skproject_cell);
+        if (old) {
+            dm2_v1_runtime_free_wall_panel_copy(old);
+            goto fail;
+        }
+    }
+#ifdef FIRESTAFF_DM2_V2_GPU_DOOR_TEST
+    if (sample_gpu == 3) {
+        SDL_GPUDevice *device = NULL;
+        int gpu_result = 0;
+        dm2_v1_runtime_free_wall_panel_copy(copy);
+        copy = NULL;
+        if (composite_count != copied) goto fail;
+        if (!SDL_Init(SDL_INIT_VIDEO)) {
+            gpu_unavailable = 1;
+            goto fail;
+        }
+        device = SDL_CreateGPUDevice(SDL_GPU_SHADERFORMAT_SPIRV, false, NULL);
+        if (device) {
+            gpu_result = dm2_v2_gpu_wall_composite_check(device,
+                (const DM2_V2_WallMaterialSnapshot *const *)composite_snapshots,
+                composite_count);
+            SDL_WaitForGPUIdle(device);
+            SDL_DestroyGPUDevice(device);
+        } else gpu_unavailable = 1;
+        SDL_QuitSubSystem(SDL_INIT_VIDEO);
+        if (gpu_result != 1) goto fail;
+    }
+    if (sample_gpu && sample_gpu != 3) {
+        DM2_V2_WallMaterialSnapshot *snapshot =
+            dm2_v2_wall_material_snapshot_create(&copy->command,
+                (uint8_t)ownership.gdat_scene_colorkey, rgb8);
+        int gpu_result;
+        if (!snapshot) goto fail;
+        dm2_v1_runtime_free_wall_panel_copy(copy);
+        copy = NULL;
+        gpu_result = dos_new_game_v2_wall_gpu_upload_check(snapshot,
+            sample_gpu == 2);
+        dm2_v2_wall_material_snapshot_free(snapshot);
+        if (gpu_result != 1) return gpu_result;
+    }
+#endif
+    for (unsigned i = 0u; i < composite_count; ++i)
+        dm2_v2_wall_material_snapshot_free(composite_snapshots[i]);
+    dm2_v1_runtime_free_wall_panel_copy(copy);
+    printf("PASS: %u accepted DOS wall panels reached V2 %s\n",
+           copied, sample_gpu == 3 ? "GPU ordered composition" :
+               sample_gpu == 2 ? "GPU sampled readback" :
+               sample_gpu ? "GPU byte readback" : "owned RGBA");
+    return 1;
+fail:
+    dm2_v1_runtime_free_wall_panel_copy(copy);
+    dm2_v1_runtime_free_wall_panel_copy(saved);
+    for (unsigned i = 0u; i < composite_count; ++i)
+        dm2_v2_wall_material_snapshot_free(composite_snapshots[i]);
+    return gpu_unavailable ? 77 : 0;
+}
+
+static uint32_t dos_v2_wall_rgba_hash(const uint8_t *bytes, size_t count)
+{
+    uint32_t hash = UINT32_C(2166136261);
+    for (size_t i = 0u; i < count; ++i) {
+        hash ^= bytes[i];
+        hash *= UINT32_C(16777619);
+    }
+    return hash;
+}
+
+static int dos_new_game_v2_live_wall_batch_check(
+    M11_GameViewState *view, uint8_t *framebuffer, int sample_gpu)
+{
+    DM2_V2_LiveScene scene;
+    DM2_V1_ViewportM11FrameReceipt frame = {0}, next = {0}, stale;
+    DM2_V1_RuntimeFrameOwnershipReceipt ownership = {0};
+    DM2_V2_LiveWallBatch batch = {0}, rejected = {0};
+    DM2_V2_SceneWallBindings bindings = {0};
+    uint8_t rgb8[256][3];
+    uint32_t hashes[DM2_V2_LIVE_WALL_BATCH_MAX] = {0};
+    int last_pass = -1, mapped = 0, unresolved = 0, ok = 0;
+#ifndef FIRESTAFF_DM2_V2_GPU_DOOR_TEST
+    (void)sample_gpu;
+#endif
+    M11_GameView_Draw(view, framebuffer, M11_FB_WIDTH, M11_FB_HEIGHT);
+    if (!view->dm2LastRuntimeFrameAccepted ||
+        !dm2_v1_runtime_last_m11_frame_receipt(&frame) ||
+        !dm2_v1_runtime_last_frame_ownership(&ownership) ||
+        !M11_Render_CopyIndexedPaletteRgb8(rgb8) ||
+        !dm2_v2_live_wall_batch_capture(&frame, &ownership, rgb8, &batch) ||
+        batch.count != 11u ||
+        batch.mask != ownership.wall_source_cell_consumed_mask ||
+        batch.frame_generation != frame.frame_generation ||
+        batch.map_load_token != frame.map_load_token ||
+        batch.palette_hash != frame.palette_hash ||
+        batch.wall_plan_hash != frame.wall_material_plan_hash) goto done;
+    if (!dm2_v2_live_scene_capture(
+            (DM2_V1_BootProfile *)view->dm2BootProfile, &scene) ||
+        !batch.pose_valid || batch.map != scene.cells.map ||
+        batch.party_x != scene.cells.party_x ||
+        batch.party_y != scene.cells.party_y ||
+        batch.party_dir != scene.cells.party_dir ||
+        !dm2_v2_scene_bind_wall_panels(
+            &scene.cells, &scene.mesh, &batch, &bindings) ||
+        bindings.source_hash != scene.cells.source_hash ||
+        bindings.wall_plan_hash != batch.wall_plan_hash) goto done;
+    {
+        int bound = 0;
+        for (unsigned i = 0u; i < bindings.count; ++i)
+            for (unsigned face = 0u; face < 6u; ++face)
+                bound += bindings.panel_index[i][face] >= 0;
+        if (bound != 6) goto done;
+    }
+    ++batch.party_x;
+    if (dm2_v2_scene_bind_wall_panels(
+            &scene.cells, &scene.mesh, &batch, &bindings)) goto done;
+    --batch.party_x;
+    for (unsigned i = 0u; i < batch.count; ++i) {
+        const DM2_V2_WallMaterialSnapshot *panel = batch.panels[i];
+        int pass;
+        const DM2_V2_SceneCell *owner = panel ?
+            dm2_v2_scene_wall_cell_for_skproject(
+                &scene.cells, panel->skproject_cell) : NULL;
+        /* Six DOS panels belong to the captured 3x5 view; the other five
+         * use SKProject side cells beyond this geometry window. */
+        switch (panel ? panel->skproject_cell : 99u) {
+        case 12u: case 7u: case 4u: case 1u:
+            if (!owner || owner->map_x != 0) goto done;
+            ++mapped;
+            break;
+        case 13u: case 5u:
+            if (!owner || owner->map_x != 2) goto done;
+            ++mapped;
+            break;
+        case 19u: case 17u: case 14u: case 15u: case 9u:
+            if (owner) goto done;
+            ++unresolved;
+            break;
+        default:
+            goto done;
+        }
+        if (!panel || !panel->rgba || !panel->rgba_size ||
+            panel->rgb8_hash != batch.rgb8_hash ||
+            !(batch.mask & (UINT32_C(1) << panel->skproject_cell)))
+            goto done;
+        pass = dm2_v1_viewport_draw_dungeon_tiles_pass_for_cell(
+            panel->skproject_cell);
+        if (pass <= last_pass) goto done;
+        last_pass = pass;
+        hashes[i] = dos_v2_wall_rgba_hash(panel->rgba, panel->rgba_size);
+    }
+    if (mapped != 6 || unresolved != 5) goto done;
+    if (dm2_v2_live_wall_batch_capture(&frame, &ownership, rgb8, &batch) ||
+        batch.count != 11u) goto done;
+    stale = frame;
+    stale.wall_material_plan_hash ^= 1u;
+    if (dm2_v2_live_wall_batch_capture(&stale, &ownership, rgb8,
+            &rejected) || rejected.count) goto done;
+    M11_GameView_Draw(view, framebuffer, M11_FB_WIDTH, M11_FB_HEIGHT);
+    if (!view->dm2LastRuntimeFrameAccepted ||
+        !dm2_v1_runtime_last_m11_frame_receipt(&next) ||
+        next.frame_generation == frame.frame_generation ||
+        dm2_v2_live_wall_batch_capture(&frame, &ownership, rgb8,
+            &rejected) || rejected.count) goto done;
+    for (unsigned i = 0u; i < batch.count; ++i)
+        if (!batch.panels[i] ||
+            dos_v2_wall_rgba_hash(batch.panels[i]->rgba,
+                batch.panels[i]->rgba_size) != hashes[i]) goto done;
+#ifdef FIRESTAFF_DM2_V2_GPU_DOOR_TEST
+    if (sample_gpu) {
+        SDL_GPUDevice *device = NULL;
+        int gpu_ok = 0;
+        if (!SDL_Init(SDL_INIT_VIDEO)) {
+            ok = 77;
+            goto done;
+        }
+        device = SDL_CreateGPUDevice(SDL_GPU_SHADERFORMAT_SPIRV, false, NULL);
+        if (device) {
+            gpu_ok = dm2_v2_gpu_wall_composite_check(device,
+                (const DM2_V2_WallMaterialSnapshot *const *)batch.panels,
+                batch.count);
+            SDL_WaitForGPUIdle(device);
+            SDL_DestroyGPUDevice(device);
+        } else ok = 77;
+        SDL_QuitSubSystem(SDL_INIT_VIDEO);
+        if (!gpu_ok) goto done;
+    }
+#endif
+    ok = 1;
+done:
+    dm2_v2_live_wall_batch_destroy(&rejected);
+    dm2_v2_live_wall_batch_destroy(&batch);
+    if (ok == 1) puts(sample_gpu ?
+        "PASS: accepted DOS wall batch survives next frame and GPU composite" :
+        "PASS: accepted DOS wall batch survives next frame");
+    return ok;
+}
+
+static int dos_new_game_action_hand_click_check(
+    M11_GameViewState *view, uint8_t *framebuffer)
+{
+    DM2_V1_DungeonInputOwner owner;
+    DM2_V1_DungeonInputReceipt route;
+    DM2_V1_BootProfile *profile = (DM2_V1_BootProfile *)view->dm2BootProfile;
+    uint8_t before[M11_FB_WIDTH * M11_FB_HEIGHT];
+    int changed = 0;
+    if (!profile || !dm2_v1_dungeon_input_owner_init(
+            &owner, profile->graphics_md5) ||
+        !dm2_v1_dungeon_input_owner_route(&owner, 239, 50,
+            DM1_V1_MOUSE_MASK_LEFT_PC34, NULL, NULL, &route) ||
+        !route.accepted || route.event_index != 116u)
+        return 0;
+    M11_GameView_Draw(view, framebuffer, M11_FB_WIDTH, M11_FB_HEIGHT);
+    if (!view->dm2LastRuntimeFrameAccepted ||
+        dm2_v1_runtime_get_active_champion_index() >= 0) return 0;
+    memcpy(before, framebuffer, sizeof(before));
+    if (M11_GameView_HandlePointerButton(view, 239, 50,
+            DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW ||
+        dm2_v1_runtime_get_active_champion_index() != 0 ||
+        !dm2_v1_runtime_active_hand_panel_visible()) return 0;
+    M11_GameView_Draw(view, framebuffer, M11_FB_WIDTH, M11_FB_HEIGHT);
+    if (!view->dm2LastRuntimeFrameAccepted) return 0;
+    for (int y = 40; y < 106; ++y)
+        for (int x = 229; x < 320; ++x)
+            changed += before[y * M11_FB_WIDTH + x] !=
+                       framebuffer[y * M11_FB_WIDTH + x];
+    if (changed < 16 || memcmp(before + 40 * M11_FB_WIDTH,
+            framebuffer + 40 * M11_FB_WIDTH, 224u) != 0) return 0;
+    return 1;
 }
 
 /* SKProject skevents.cpp::DM2_PUSH_PULL_RIGID_BODY (467-581) handles
@@ -6376,13 +7167,72 @@ int main(int argc, char **argv)
         M11_GameView_Shutdown(&view);
         return ok ? 0 : 1;
     }
-    if (argc == 2 && strcmp(argv[1], "--v2-live-door-only") == 0) {
-        int ok = dos_new_game_v2_live_door_check(&view);
-        if (!ok) fputs("FAIL: mounted DOS door did not reach V2 live scene\n",
+    if (argc == 2 &&
+        strcmp(argv[1], "--new-game-action-hand-click-only") == 0) {
+        int ok = dos_new_game_action_hand_click_check(&view, framebuffer);
+        if (!ok) fputs("FAIL: DOS action-hand click did not redraw the right panel\n",
                        stderr);
-        else puts("PASS: authentic DOS door state reaches the V2 live scene");
         M11_GameView_Shutdown(&view);
         return ok ? 0 : 1;
+    }
+    if (argc == 2 &&
+        (strcmp(argv[1], "--v2-live-wall-batch-only") == 0 ||
+         strcmp(argv[1], "--v2-live-wall-batch-gpu-only") == 0)) {
+        int sample_gpu = strcmp(argv[1],
+            "--v2-live-wall-batch-gpu-only") == 0;
+#ifndef FIRESTAFF_DM2_V2_GPU_DOOR_TEST
+        if (sample_gpu) {
+            M11_GameView_Shutdown(&view);
+            return 77;
+        }
+#endif
+        int ok = dos_new_game_v2_live_wall_batch_check(
+            &view, framebuffer, sample_gpu);
+        if (!ok) fputs("FAIL: DOS live wall batch ownership\n", stderr);
+        M11_GameView_Shutdown(&view);
+        return ok == 77 ? 77 : (ok == 1 ? 0 : 1);
+    }
+    if (argc == 2 &&
+        (strcmp(argv[1], "--v2-live-wall-only") == 0 ||
+         strcmp(argv[1], "--v2-live-wall-gpu-only") == 0 ||
+         strcmp(argv[1], "--v2-live-wall-sampled-only") == 0 ||
+         strcmp(argv[1], "--v2-live-wall-composite-only") == 0)) {
+        int sample_gpu = strcmp(argv[1], "--v2-live-wall-composite-only") == 0
+            ? 3 : strcmp(argv[1], "--v2-live-wall-sampled-only") == 0
+                ? 2 : strcmp(argv[1], "--v2-live-wall-gpu-only") == 0;
+#ifndef FIRESTAFF_DM2_V2_GPU_DOOR_TEST
+        if (sample_gpu) {
+            M11_GameView_Shutdown(&view);
+            return 77;
+        }
+#endif
+        int ok = dos_new_game_v2_same_frame_wall_material_check(
+            &view, framebuffer, sample_gpu);
+        if (!ok) fputs("FAIL: mounted DOS wall panel did not reach V2 ownership\n",
+                       stderr);
+        M11_GameView_Shutdown(&view);
+        return ok == 77 ? 77 : (ok == 1 ? 0 : 1);
+    }
+    if (argc == 2 &&
+        (strcmp(argv[1], "--v2-live-door-only") == 0 ||
+         strcmp(argv[1], "--v2-live-door-gpu-only") == 0)) {
+        int sample_gpu = strcmp(argv[1], "--v2-live-door-gpu-only") == 0;
+#ifndef FIRESTAFF_DM2_V2_GPU_DOOR_TEST
+        if (sample_gpu) {
+            M11_GameView_Shutdown(&view);
+            return 77;
+        }
+#endif
+        int ok = dos_new_game_v2_live_door_check(&view) &&
+            dos_new_game_v2_far_door_images_check(&view);
+        if (ok) ok = dos_new_game_v2_same_frame_door_material_check(
+            &view, sample_gpu);
+        if (!ok) fputs("FAIL: mounted DOS door did not reach V2 live scene\n",
+                       stderr);
+        else if (ok == 1)
+            puts("PASS: authentic DOS door state reaches the V2 live scene");
+        M11_GameView_Shutdown(&view);
+        return ok == 77 ? 77 : (ok == 1 ? 0 : 1);
     }
     if (argc == 2 && strcmp(argv[1], "--new-game-command4-pull-only") == 0) {
         int ok = dos_new_game_command4_pull_check(&view, framebuffer);

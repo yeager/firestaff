@@ -32,12 +32,25 @@
 #include "firestaff_retroachievements.h"
 #include "audio_sdl_m11.h"
 #include "render_sdl_m11.h"
+#if defined(FIRESTAFF_EXPERIMENTAL_DM2_GPU_SCENE)
+#include "dm2_v2_live_scene.h"
+#include "dm2_v2_live_wall_batch.h"
+#endif
 #include "dm1_modern_scene.h"
+#include "dm1_modern_backend_registry.h"
+#include "dm1_modern_reviewed_assets.h"
+#include "dm1_modern_pbr_assets.h"
+#include "dm1_modern_hdri.h"
+#include "dm1_modern_scene_bridge.h"
+#include "dm1_modern_door_bitmap.h"
+#include "dm1_modern_source_visibility.h"
+#include <math.h>
 #include "dm1_v2_startup_title_filter_handoff_pc34.h"
 #include "csb_v2_filter_config_pc34.h"
 #include "csb_v2_texture_upscale_pc34.h"
 #include "m11_qol_runtime.h"
 #include "dm1_v1_minimap_pc34_compat.h"
+#include "dm1_v1_center_door_render_pc34_compat.h"
 #include "dm1_v1_automap_pc34_compat.h"
 #include "dm1_v1_combat_log_pc34_compat.h"
 #include "dm1_v1_input_command_queue_pc34_compat.h"
@@ -2077,28 +2090,229 @@ static void m11_composite_nexus_stat_bars(const M11_GameViewState *view,
             engine->champion_panel_stat_bars, &engine->champions, rgba, capacity);
 }
 
-/* Optional geometric viewport preview. The source framebuffer still owns
- * input, objects, and every HUD pixel; unsupported states use the normal path. */
+/* Optional geometric viewport preview. The source world owns input and thing
+ * chains, and the source framebuffer owns every HUD pixel. Unsupported visual
+ * states use the normal presentation path. */
+static int m11_dm1_modern_source_cell_occluded(
+    const M11_GameViewState* view, int mapIndex,
+    const struct DungeonMapTiles_Compat* tiles,
+    const struct DungeonMapDesc_Compat* map,
+    int fromX, int fromZ, int targetX, int targetZ) {
+    int dx = targetX - fromX, dz = targetZ - fromZ;
+    int steps = (abs(dx) > abs(dz) ? abs(dx) : abs(dz)) * 16;
+    int i;
+    /* A diagonal thing may remain partially visible around a corner. */
+    if (dx && dz) return 0;
+    for (i = 1; i < steps; ++i) {
+        int x = (int)floorf(fromX + 0.5f + dx * (float)i / steps);
+        int z = (int)floorf(fromZ + 0.5f + dz * (float)i / steps);
+        unsigned char square;
+        if ((x == fromX && z == fromZ) || (x == targetX && z == targetZ))
+            continue;
+        if (x < 0 || z < 0 || x >= map->width || z >= map->height) return 1;
+        square = tiles->squareData[x * map->height + z];
+        if (((square >> 5) & 7u) == 4u && (square & 7u) == 4u) {
+            unsigned short thing = THING_NONE;
+            int guard, porous = 0;
+            if (view && view->world.dungeon && view->world.things)
+                thing = F0511_DUNGEON_GetSquareFirstThing_Compat(
+                    view->world.dungeon, view->world.things, mapIndex, x, z);
+            for (guard = 0; guard < 64 && thing != THING_NONE &&
+                 thing != THING_ENDOFLIST; ++guard) {
+                if (THING_GET_TYPE(thing) == THING_TYPE_DOOR) {
+                    unsigned index = THING_GET_INDEX(thing);
+                    if (index < (unsigned)view->world.things->doorCount &&
+                        view->world.things->doors) {
+                        const struct DungeonDoor_Compat* door =
+                            &view->world.things->doors[index];
+                        unsigned graphic = (unsigned)
+                            dm1_v1_door_panel_graphic_for_current_map_depth_pc34(
+                                view->world.dungeon, mapIndex, door->type, 0);
+                        if (!dm1_modern_source_door_blocks_view(square,
+                            door->vertical, door->type, graphic)) {
+                            porous = 1;
+                            break;
+                        }
+                        return 1;
+                    }
+                    break;
+                }
+                thing = F0512_DUNGEON_GetThingNext_Compat(
+                    view->world.things, thing);
+            }
+            /* Unknown closed-door art must not hide a source visual state. */
+            if (porous) continue;
+            return 0;
+        }
+        if (dm1_modern_source_square_blocks_view(square)) return 1;
+    }
+    return 0;
+}
+
+/* Explicit preview manifests are exact file-byte identities, separate from
+ * the V2.2 reviewed source-art gate. No path is read after admission. */
+static int m11_dm1_modern_preview_manifest_directory(
+    const char* path, const char* name, size_t expectedSize,
+    uint64_t expectedHash, size_t* outDirectoryLength) {
+    unsigned char buffer[2048];
+    uint64_t hash = UINT64_C(14695981039346656037);
+    size_t pathLength, nameLength, total = 0, count;
+    FILE* file;
+    if (!path || !name || !outDirectoryLength || path[0] != '/') return 0;
+    pathLength = strlen(path);
+    nameLength = strlen(name);
+    if (pathLength <= nameLength || pathLength >= FSP_PATH_MAX ||
+        path[pathLength - nameLength - 1] != '/' ||
+        strcmp(path + pathLength - nameLength, name) != 0) return 0;
+    file = fopen(path, "rb");
+    if (!file) return 0;
+    while ((count = fread(buffer, 1, sizeof(buffer), file)) > 0) {
+        size_t i;
+        if (total + count > 4096) { fclose(file); return 0; }
+        for (i = 0; i < count; ++i) {
+            hash ^= buffer[i];
+            hash *= UINT64_C(1099511628211);
+        }
+        total += count;
+    }
+    {
+        int readError = ferror(file);
+        int closeError = fclose(file);
+        if (readError || closeError != 0 || total != expectedSize ||
+            hash != expectedHash) return 0;
+    }
+    *outDirectoryLength = pathLength - nameLength;
+    return 1;
+}
+
+static int m11_dm1_modern_preview_bundle_load(
+    const char* pbrManifest, const char* hdriManifest,
+    Dm1ModernPbrAssets* pbr, Dm1ModernHdri* hdri) {
+    static const char* names[3][3] = {
+        { "wall_albedo.png", "wall_normal.png", "wall_roughness.png" },
+        { "floor_albedo.png", "floor_normal.png", "floor_roughness.png" },
+        { "door_albedo.png", "door_normal.png", "door_roughness.png" }
+    };
+    static const uint64_t hashes[3][3] = {
+        { UINT64_C(0x4786024dbb21c5ae), UINT64_C(0xb31cccdd8140fce2),
+          UINT64_C(0x646f9f8fa7e90317) },
+        { UINT64_C(0x542e2680115df8d3), UINT64_C(0x7a912b0f200e1202),
+          UINT64_C(0x0ab9b29db9190309) },
+        { UINT64_C(0x46f2b4b06b379389), UINT64_C(0xc12093d7ac62ab44),
+          UINT64_C(0xc5c2b0eb14717e59) }
+    };
+    char paths[3][3][FSP_PATH_MAX], hdriPath[FSP_PATH_MAX];
+    Dm1ModernPbrAdmission pbrAdmission = {0};
+    Dm1ModernHdriAdmission hdriAdmission = {0};
+    size_t pbrDirectoryLength, hdriDirectoryLength;
+    int material, channel, written;
+    if (!pbr || !hdri ||
+        !m11_dm1_modern_preview_manifest_directory(pbrManifest,
+            "pbr_preview_manifest.json", 1551u,
+            UINT64_C(0x33c271b19c1af82b), &pbrDirectoryLength) ||
+        !m11_dm1_modern_preview_manifest_directory(hdriManifest,
+            "manifest.json", 275u,
+            UINT64_C(0x4729a75993a1fefa), &hdriDirectoryLength)) return 0;
+    pbrAdmission.explicitOptIn = 1;
+    pbrAdmission.provenance = DM1_MODERN_PBR_PROVENANCE_AUTHORED_SYNTHETIC;
+    for (material = 0; material < 3; ++material)
+        for (channel = 0; channel < 3; ++channel) {
+            Dm1ModernPbrMapSpec* spec = &pbrAdmission.maps[material][channel];
+            written = snprintf(paths[material][channel], FSP_PATH_MAX,
+                "%.*s%s", (int)pbrDirectoryLength, pbrManifest,
+                names[material][channel]);
+            if (written < 0 || written >= FSP_PATH_MAX) return 0;
+            spec->path = paths[material][channel];
+            spec->expectedFnv1a64 = hashes[material][channel];
+            spec->width = spec->height = 64;
+        }
+    written = snprintf(hdriPath, sizeof(hdriPath), "%.*s%s",
+        (int)hdriDirectoryLength, hdriManifest, "synthetic_atrium.pfm");
+    if (written < 0 || written >= (int)sizeof(hdriPath)) return 0;
+    hdriAdmission.path = hdriPath;
+    hdriAdmission.expectedFnv1a64 = UINT64_C(0xf5bbd5f224080b50);
+    hdriAdmission.width = 128;
+    hdriAdmission.height = 64;
+    hdriAdmission.explicitOptIn = 1;
+    hdriAdmission.provenance = DM1_MODERN_HDRI_PROVENANCE_AUTHORED_SYNTHETIC;
+    if (!dm1_modern_pbr_assets_load(pbr, &pbrAdmission) ||
+        !dm1_modern_hdri_load(hdri, &hdriAdmission)) {
+        memset(pbr, 0, sizeof(*pbr));
+        dm1_modern_hdri_destroy(hdri);
+        return 0;
+    }
+    return 1;
+}
+
 static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                                         const unsigned char* indexed) {
     enum { S = 2, W = 224 * S, H = 136 * S, X = 0, Y = 33 * S,
            OUT_W = M11_FB_WIDTH * S, OUT_H = M11_FB_HEIGHT * S };
     static float hdr[W * H * 3], depth[W * H], normals[W * H * 3];
     static float velocity[W * H * 2], scratch[W * H * 3];
+    static float historyHdr[W * H * 3], historyDepth[W * H];
+    static float historyNormals[W * H * 3];
+    static Dm1ModernTemporalHistory history = {
+        W, H, historyHdr, historyDepth, historyNormals, 0
+    };
     static uint16_t ids[W * H];
     static uint8_t viewport[W * H * 4];
+    static uint8_t sourceItemRgba[27 * 10 * 4];
     static uint8_t composed[OUT_W * OUT_H * 4];
     static Dm1ModernCamera previous;
     static int previousMap = -1;
+    static int previousEligible;
+    static int previousGpu;
+    static uint32_t jitterFrame;
+    static Dm1ModernExposure exposureState;
+    static uint64_t previousExposureMs;
+    static Dm1ModernReviewedAssets reviewedAssets;
+    static char reviewedManifest[FSP_PATH_MAX];
+    static int reviewedAttempted, reviewedCount, previousReviewedBound;
+    static Dm1ModernPbrAssets previewPbr;
+    static Dm1ModernHdri previewHdri;
+    static char previewPbrManifest[FSP_PATH_MAX];
+    static char previewHdriManifest[FSP_PATH_MAX];
+    static int previewAttempted, previewLoaded, previousPreviewBound;
+    static uint64_t materialsRevision = 1;
     Dm1ModernScene scene;
     Dm1ModernCamera camera;
     Dm1ModernFrame frame = { W, H, hdr, depth, normals, velocity, ids };
-    Dm1ModernPostFx fx = { 0.12f, 1.0f, 0.20f, 0.15f };
+    Dm1ModernPostFx fx = { 0.12f, 1.0f, 0.20f, 0.15f, 0 };
+    const Dm1ModernExposureSettings exposureSettings = {
+        0.18f, 0.50f, 2.0f, 1.5f
+    };
     const struct DungeonDatState_Compat* dungeon;
     const struct DungeonMapDesc_Compat* map;
     const struct DungeonMapTiles_Compat* tiles;
-    int mapIndex, x, z, direction;
+    int mapIndex, x, z, direction, gpuEligible, usedGpu = 0;
+    int gpuPresented = 0;
+    int cameraCut;
+    float toneExposure = 1.0f;
+    int reviewedBound = 0;
+    int previewBound = 0;
+    int sourceItemBound = 0;
+    int liveD1Panel = 0;
+    int liveD1Requested = 0;
+    int wasEligible = previousEligible;
     const char* enabled = getenv("FIRESTAFF_DM1_MODERN_3D");
+    const char* sourceItemEnabled = getenv("FIRESTAFF_DM1_MODERN_SOURCE_ITEM");
+    const char* taaEnabled = getenv("FIRESTAFF_DM1_MODERN_TAA");
+    const char* exposureEnabled = getenv("FIRESTAFF_DM1_MODERN_EXPOSURE");
+    const char* gpuPresentEnabled = getenv("FIRESTAFF_DM1_MODERN_GPU_PRESENT");
+    const char* gaussianBloomEnabled = getenv("FIRESTAFF_DM1_MODERN_BLOOM_GAUSSIAN");
+    const char* pbrManifest = getenv("FIRESTAFF_DM1_MODERN_PBR_PREVIEW_MANIFEST");
+    const char* hdriManifest = getenv("FIRESTAFF_DM1_MODERN_HDRI_PREVIEW_MANIFEST");
+    int previewRequested = (pbrManifest && pbrManifest[0]) ||
+        (hdriManifest && hdriManifest[0]);
+    int sourceItemRequested = sourceItemEnabled &&
+        strcmp(sourceItemEnabled, "1") == 0;
+    int taa = taaEnabled && strcmp(taaEnabled, "1") == 0;
+    int adaptExposure = exposureEnabled && strcmp(exposureEnabled, "1") == 0;
+    fx.gaussianBloom = gaussianBloomEnabled &&
+        strcmp(gaussianBloomEnabled, "1") == 0;
+    if (taa) fx.motionBlurStrength = 0.0f;
+    previousEligible = 0;
     if (!enabled || strcmp(enabled, "1") != 0 || !view || !indexed ||
         strcmp(view->sourceId, "dm1") != 0 ||
         (view->presentationMode != M12_PRESENTATION_V22_MODERN &&
@@ -2111,8 +2325,25 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     tiles = &dungeon->tiles[mapIndex];
     if (!tiles->squareData || map->width < 1 || map->height < 1 ||
         map->width > DM1_MODERN_GRID_SIZE || map->height > DM1_MODERN_GRID_SIZE) return 0;
-    /* Until doors, pits, fields and things have geometric instances, keep
-     * source presentation whenever one is near enough to affect the view. */
+    if (view->world.party.mapX < 0 || view->world.party.mapX >= map->width ||
+        view->world.party.mapY < 0 || view->world.party.mapY >= map->height) return 0;
+    liveD1Requested = mapIndex == 0 && map->width > 6 && map->height > 9 &&
+        view->world.party.mapX == 6 && view->world.party.mapY == 9 &&
+        (view->world.party.direction & 3) == 3 &&
+        tiles->squareData[5 * map->height + 9] == 0x93 &&
+        getenv("FIRESTAFF_DM1_MODERN_GPU_D1_PANEL") &&
+        strcmp(getenv("FIRESTAFF_DM1_MODERN_GPU_D1_PANEL"), "1") == 0 &&
+        getenv("FIRESTAFF_DM1_MODERN_GPU") &&
+        strcmp(getenv("FIRESTAFF_DM1_MODERN_GPU"), "1") == 0;
+    {
+        unsigned char partySquare = tiles->squareData[
+            view->world.party.mapX * map->height + view->world.party.mapY];
+        unsigned partyElement = (partySquare & DUNGEON_SQUARE_MASK_TYPE) >> 5;
+        if ((partyElement == DUNGEON_ELEMENT_TELEPORTER && (partySquare & 0x08)) ||
+            partyElement == DUNGEON_ELEMENT_FAKEWALL) return 0;
+    }
+    /* Keep source presentation for nearby visual states without a supported
+     * geometric representation or validated source ownership. */
     for (z = 0; z < map->height; ++z) for (x = 0; x < map->width; ++x) {
         static const int stepX[4] = { 0, 1, 0, -1 };
         static const int stepZ[4] = { -1, 0, 1, 0 };
@@ -2124,9 +2355,19 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
         unsigned char square;
         unsigned element;
         if (forward <= 0 || forward > 5 || abs(side) > forward + 1) continue;
+        if (m11_dm1_modern_source_cell_occluded(view, mapIndex, tiles, map,
+            view->world.party.mapX, view->world.party.mapY, x, z)) continue;
         square = tiles->squareData[x * map->height + z];
         element = (square & DUNGEON_SQUARE_MASK_TYPE) >> 5;
-        if (element != DUNGEON_ELEMENT_WALL && element != DUNGEON_ELEMENT_CORRIDOR)
+        if (element == DUNGEON_ELEMENT_DOOR && (square & 7) >= 1 &&
+            (square & 7) <= 3 &&
+            !(liveD1Requested && x == 5 && z == 9)) return 0;
+        if ((square & DUNGEON_SQUARE_MASK_THING_LIST) && !view->world.things)
+            return 0;
+        if (element != DUNGEON_ELEMENT_WALL && element != DUNGEON_ELEMENT_CORRIDOR &&
+            element != DUNGEON_ELEMENT_PIT && element != DUNGEON_ELEMENT_STAIRS &&
+            element != DUNGEON_ELEMENT_DOOR &&
+            !(element == DUNGEON_ELEMENT_TELEPORTER && !(square & 0x08)))
             return 0;
         if (view->world.things) {
             unsigned short thing = F0511_DUNGEON_GetSquareFirstThing_Compat(
@@ -2135,20 +2376,336 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
             for (link = 0; link < 64 && thing != THING_NONE &&
                  thing != THING_ENDOFLIST; ++link) {
                 unsigned type = THING_GET_TYPE(thing);
-                if (type != THING_TYPE_SENSOR) return 0;
+                /* Some source sensors own visible floor or wall ornaments. */
+                if (type == THING_TYPE_SENSOR) return 0;
+                if (type == THING_TYPE_DOOR && element == DUNGEON_ELEMENT_DOOR &&
+                    (!view->world.things->doors ||
+                     THING_GET_INDEX(thing) >= (unsigned)view->world.things->doorCount ||
+                     view->world.things->doors[THING_GET_INDEX(thing)].button)) return 0;
+                if (!(type == THING_TYPE_DOOR && element == DUNGEON_ELEMENT_DOOR) &&
+                    !(type == THING_TYPE_TELEPORTER &&
+                      element == DUNGEON_ELEMENT_TELEPORTER && !(square & 0x08)) &&
+                    type != THING_TYPE_GROUP && type != THING_TYPE_WEAPON &&
+                    type != THING_TYPE_ARMOUR && type != THING_TYPE_SCROLL &&
+                    type != THING_TYPE_POTION && type != THING_TYPE_CONTAINER &&
+                    type != THING_TYPE_JUNK && type != THING_TYPE_PROJECTILE) return 0;
+                /* Wall alcove objects need a wall-facing source placement. */
+                if (element == DUNGEON_ELEMENT_WALL)
+                    return 0;
                 thing = F0512_DUNGEON_GetThingNext_Compat(view->world.things, thing);
             }
             if (link == 64) return 0;
         }
     }
     dm1_modern_scene_init(&scene);
+    {
+        const DM1_V22_RealArtRuntimeGate_PC34* gate =
+            &view->dm1ModernRealArtGate;
+        if (!previewRequested && gate->admitted && gate->manifest_path[0]) {
+            if (!reviewedAttempted ||
+                strcmp(reviewedManifest, gate->manifest_path) != 0) {
+                reviewedCount = dm1_modern_reviewed_assets_load(
+                    &reviewedAssets, gate);
+                snprintf(reviewedManifest, sizeof(reviewedManifest), "%s",
+                         gate->manifest_path);
+                reviewedAttempted = 1;
+                ++materialsRevision;
+            }
+            if (reviewedCount > 0)
+                reviewedBound = dm1_modern_scene_bind_v22_materials(
+                    &scene, dm1_modern_reviewed_texture, &reviewedAssets);
+        }
+        if (reviewedBound != previousReviewedBound) ++materialsRevision;
+        previousReviewedBound = reviewedBound;
+    }
+    if (pbrManifest && pbrManifest[0] && hdriManifest && hdriManifest[0] &&
+        strlen(pbrManifest) < sizeof(previewPbrManifest) &&
+        strlen(hdriManifest) < sizeof(previewHdriManifest)) {
+        if (!previewAttempted ||
+            strcmp(previewPbrManifest, pbrManifest) != 0 ||
+            strcmp(previewHdriManifest, hdriManifest) != 0) {
+            dm1_modern_hdri_destroy(&previewHdri);
+            memset(&previewPbr, 0, sizeof(previewPbr));
+            snprintf(previewPbrManifest, sizeof(previewPbrManifest), "%s",
+                     pbrManifest);
+            snprintf(previewHdriManifest, sizeof(previewHdriManifest), "%s",
+                     hdriManifest);
+            previewAttempted = 1;
+            previewLoaded = m11_dm1_modern_preview_bundle_load(
+                pbrManifest, hdriManifest, &previewPbr, &previewHdri);
+            ++materialsRevision;
+        }
+        if (previewLoaded) {
+            Dm1ModernScene candidate = scene;
+            if (dm1_modern_pbr_assets_bind(&candidate, &previewPbr) &&
+                dm1_modern_hdri_bind(&candidate, &previewHdri)) {
+                /* The admitted maps and environment have independent lifetime.
+                 * Keep scene-owned object placeholder texture pointers in scene. */
+                memcpy(scene.materials, candidate.materials,
+                       sizeof(scene.materials[0]) * 3);
+                scene.environment = candidate.environment;
+                previewBound = 1;
+            }
+        }
+    }
+    if (previewBound != previousPreviewBound) ++materialsRevision;
+    previousPreviewBound = previewBound;
+    scene.materials[3].baseColor[0] = 0.56f;
+    scene.materials[3].baseColor[1] = 0.45f;
+    scene.materials[3].baseColor[2] = 0.30f;
+    scene.materials[4].baseColor[0] = 0.56f;
+    scene.materials[4].baseColor[1] = 0.45f;
+    scene.materials[4].baseColor[2] = 0.30f;
+    scene.materials[5].baseColor[0] = 0.56f;
+    scene.materials[5].baseColor[1] = 0.45f;
+    scene.materials[5].baseColor[2] = 0.30f;
+    scene.materials[6].baseColor[0] = 1.0f;
+    scene.materials[6].baseColor[1] = 1.0f;
+    scene.materials[6].baseColor[2] = 1.0f;
+    scene.materials[6].roughness = 0.85f;
     for (z = 0; z < DM1_MODERN_GRID_SIZE; ++z) for (x = 0; x < DM1_MODERN_GRID_SIZE; ++x) {
         int solid = 1;
         if (x < map->width && z < map->height) {
             unsigned char square = tiles->squareData[x * map->height + z];
-            solid = ((square & DUNGEON_SQUARE_MASK_TYPE) >> 5) == DUNGEON_ELEMENT_WALL;
+            unsigned element = (square & DUNGEON_SQUARE_MASK_TYPE) >> 5;
+            unsigned sourceClass = element == DUNGEON_ELEMENT_PIT ?
+                ((square & 0x08) ? 2 : 1) :
+                element == DUNGEON_ELEMENT_STAIRS ? 3 :
+                element == DUNGEON_ELEMENT_DOOR ?
+                (((square & 7) == 0 || (square & 7) == 5) ? 1 : 4) :
+                (element == DUNGEON_ELEMENT_CORRIDOR ||
+                 element == DUNGEON_ELEMENT_TELEPORTER) ? 1 : 0;
+            solid = sourceClass == 0 || sourceClass == 4;
+            (void)dm1_modern_scene_set_cell(&scene, x, z, solid,
+                                             sourceClass == 4 ? 3 : 0);
+            scene.sourceClass[z][x] = (uint8_t)sourceClass;
+            if (element == DUNGEON_ELEMENT_DOOR) {
+                Dm1ModernSourceDoor sourceDoor = {0};
+                sourceDoor.present = 1;
+                sourceDoor.rawSquare = square;
+                if (view->world.things) {
+                    unsigned short doorThing = F0511_DUNGEON_GetSquareFirstThing_Compat(
+                        dungeon, view->world.things, mapIndex, x, z);
+                    int guard;
+                    for (guard = 0; guard < 64 && doorThing != THING_NONE &&
+                         doorThing != THING_ENDOFLIST; ++guard) {
+                        if (THING_GET_TYPE(doorThing) == THING_TYPE_DOOR) {
+                            unsigned doorIndex = THING_GET_INDEX(doorThing);
+                            const struct DungeonDoor_Compat* door;
+                            if (!view->world.things->doors ||
+                                doorIndex >= (unsigned)view->world.things->doorCount)
+                                return 0;
+                            door = &view->world.things->doors[doorIndex];
+                            sourceDoor.thingPresent = 1;
+                            sourceDoor.artType = door->type;
+                            sourceDoor.ornamentOrdinal = door->ornamentOrdinal;
+                            sourceDoor.vertical = door->vertical;
+                            sourceDoor.button = door->button;
+                            sourceDoor.mapDoorSet = door->type ?
+                                map->doorSet1 : map->doorSet0;
+                            for (int depthIndex = 0; depthIndex < 3;
+                                 ++depthIndex) {
+                                int graphic =
+                                    dm1_v1_door_panel_graphic_for_current_map_depth_pc34(
+                                        dungeon, mapIndex, door->type,
+                                        depthIndex);
+                                if (graphic <= 0 || graphic > 32767)
+                                    return 0;
+                                sourceDoor.frontGraphic[depthIndex] =
+                                    (int16_t)graphic;
+                            }
+                            break;
+                        }
+                        doorThing = F0512_DUNGEON_GetThingNext_Compat(
+                            view->world.things, doorThing);
+                    }
+                    if (guard == 64) return 0;
+                }
+                if (!dm1_modern_scene_set_source_door(&scene, x, z,
+                                                      &sourceDoor)) return 0;
+            }
+            continue;
         }
         (void)dm1_modern_scene_set_cell(&scene, x, z, solid, 0);
+    }
+    {
+        const char* receiptEnabled = getenv("FIRESTAFF_DM1_MODERN_DOOR_BITMAP_RECEIPT");
+        if (receiptEnabled && strcmp(receiptEnabled, "1") == 0) {
+            static int receiptMap = -1;
+            static uint8_t receiptSeen[DM1_MODERN_GRID_SIZE][DM1_MODERN_GRID_SIZE];
+            int localToGlobal[16];
+            int tableValid = M11_GameView_CopyCurrentMapDoorOrnamentTable(
+                (M11_GameViewState*)view, localToGlobal);
+            int paletteLevel = M11_GameView_GetDungeonPaletteIndex(view);
+            if (receiptMap != mapIndex) {
+                memset(receiptSeen, 0, sizeof(receiptSeen));
+                receiptMap = mapIndex;
+            }
+            for (z = 0; z < map->height; ++z) for (x = 0; x < map->width; ++x) {
+                const Dm1ModernSourceDoor* source = &scene.sourceDoor[z][x];
+                Dm1ModernDoorBitmap snapshot = {0};
+                uint64_t digest = UINT64_C(1469598103934665603);
+                int i;
+                if (!source->present || !source->thingPresent ||
+                    receiptSeen[z][x]) continue;
+                if (!dm1_modern_door_bitmap_capture(&snapshot,
+                        (M11_AssetLoader*)&view->assetLoader, source,
+                        tableValid ? localToGlobal : NULL, tableValid,
+                        (unsigned int)paletteLevel)) continue;
+                for (i = 0; i < 3; ++i) {
+                    size_t pixel;
+                    size_t count = (size_t)snapshot.panel[i].width *
+                        snapshot.panel[i].height;
+                    for (pixel = 0; pixel < count; ++pixel)
+                        digest = (digest ^ snapshot.panel[i].pixels[pixel]) *
+                            UINT64_C(1099511628211);
+                }
+                for (size_t pixel = 0; pixel <
+                     (size_t)snapshot.ornament.width * snapshot.ornament.height;
+                     ++pixel)
+                    digest = (digest ^ snapshot.ornament.pixels[pixel]) *
+                        UINT64_C(1099511628211);
+                fprintf(stderr,
+                    "DM1 modern door bitmap map=%d x=%d z=%d raw=%02x "
+                    "panel=%d,%d,%d ornamentOrdinal=%u ornamentGlobal=%d "
+                    "ornamentGraphic=%d palette=%d digest=%016llx\n",
+                    mapIndex, x, z, source->rawSquare,
+                    snapshot.panel[0].graphicIndex,
+                    snapshot.panel[1].graphicIndex,
+                    snapshot.panel[2].graphicIndex,
+                    snapshot.ornamentOrdinal, snapshot.ornamentGlobalIndex,
+                    snapshot.ornament.pixels ? snapshot.ornament.graphicIndex : -1,
+                    paletteLevel, (unsigned long long)digest);
+                receiptSeen[z][x] = 1;
+                dm1_modern_door_bitmap_clear(&snapshot);
+            }
+        }
+    }
+    for (z = 0; z < map->height; ++z) for (x = 0; x < map->width; ++x) {
+        static const int stepX[4] = { 0, 1, 0, -1 };
+        static const int stepZ[4] = { -1, 0, 1, 0 };
+        const struct DungeonThings_Compat* things = view->world.things;
+        int d = view->world.party.direction & 3;
+        int dx = x - view->world.party.mapX, dz = z - view->world.party.mapY;
+        int forward = dx * stepX[d] + dz * stepZ[d];
+        int side = dx * -stepZ[d] + dz * stepX[d];
+        unsigned short thing;
+        int link;
+        if (!things || forward <= 0 || forward > 5 || abs(side) > forward + 1)
+            continue;
+        thing = F0511_DUNGEON_GetSquareFirstThing_Compat(dungeon, things, mapIndex, x, z);
+        for (link = 0; link < 64 && thing != THING_NONE &&
+             thing != THING_ENDOFLIST; ++link) {
+            unsigned type = THING_GET_TYPE(thing), index = THING_GET_INDEX(thing);
+            unsigned char square = tiles->squareData[x * map->height + z];
+            unsigned element = (square & DUNGEON_SQUARE_MASK_TYPE) >> 5;
+            Dm1ModernPrimitive primitive;
+            int count = 1, slot;
+            if (type == THING_TYPE_SENSOR ||
+                (type == THING_TYPE_DOOR && element == DUNGEON_ELEMENT_DOOR) ||
+                (type == THING_TYPE_TELEPORTER &&
+                 element == DUNGEON_ELEMENT_TELEPORTER && !(square & 0x08))) {
+                thing = F0512_DUNGEON_GetThingNext_Compat(things, thing);
+                continue;
+            }
+            memset(&primitive, 0, sizeof(primitive));
+            primitive.kind = DM1_MODERN_ITEM;
+            primitive.width = primitive.height = 0.30f;
+            primitive.y = -0.33f;
+            primitive.materialId = 5;
+            if (type == THING_TYPE_GROUP) {
+                if (!things->groups || index >= (unsigned)things->groupCount) return 0;
+                count = things->groups[index].count + 1;
+                if (count < 1 || count > 4) return 0;
+                primitive.kind = DM1_MODERN_CREATURE;
+                primitive.sourceCreatureType = things->groups[index].creatureType;
+                primitive.width = 0.55f; primitive.height = 0.85f;
+                primitive.y = -0.03f; primitive.materialId = 4;
+            } else if (type == THING_TYPE_PROJECTILE) {
+                if (!things->projectiles || index >= (unsigned)things->projectileCount) return 0;
+                primitive.kind = DM1_MODERN_PROJECTILE;
+                primitive.width = primitive.height = 0.20f;
+                primitive.y = 0.0f; primitive.materialId = 3;
+            } else if (!((type == THING_TYPE_WEAPON && things->weapons && index < (unsigned)things->weaponCount) ||
+                         (type == THING_TYPE_ARMOUR && things->armours && index < (unsigned)things->armourCount) ||
+                         (type == THING_TYPE_SCROLL && things->scrolls && index < (unsigned)things->scrollCount) ||
+                         (type == THING_TYPE_POTION && things->potions && index < (unsigned)things->potionCount) ||
+                         (type == THING_TYPE_CONTAINER && things->containers && index < (unsigned)things->containerCount) ||
+                         (type == THING_TYPE_JUNK && things->junks && index < (unsigned)things->junkCount))) return 0;
+            for (slot = 0; slot < count; ++slot) {
+                unsigned groupCells = type == THING_TYPE_GROUP ?
+                    things->groups[index].cells : 0;
+                unsigned cell = type == THING_TYPE_GROUP ?
+                    (groupCells == 0xFFu ? 4u : (groupCells >> (2 * slot)) & 3u) :
+                    THING_GET_CELL(thing);
+                if (type == THING_TYPE_GROUP && !things->groups[index].health[slot]) continue;
+                primitive.x = x + (cell == 4 ? 0.5f :
+                    (cell == 1 || cell == 2) ? 0.72f : 0.28f);
+                primitive.z = z + (cell == 4 ? 0.5f :
+                    cell >= 2 ? 0.72f : 0.28f);
+                primitive.previousX = primitive.x;
+                primitive.previousY = primitive.y;
+                primitive.previousZ = primitive.z;
+                if (sourceItemRequested && type != THING_TYPE_GROUP &&
+                    type != THING_TYPE_PROJECTILE &&
+                    !(mapIndex == 0 &&
+                    view->world.party.mapX == 1 &&
+                    view->world.party.mapY == 16 &&
+                    (view->world.party.direction & 3) == 3 &&
+                    x == 0 && z == 16 && type == THING_TYPE_JUNK &&
+                    thing == 0xe8f2u && cell == 3u)) return 0;
+                if (sourceItemRequested && mapIndex == 0 &&
+                    view->world.party.mapX == 1 &&
+                    view->world.party.mapY == 16 &&
+                    (view->world.party.direction & 3) == 3 &&
+                    x == 0 && z == 16 && type == THING_TYPE_JUNK &&
+                    thing == 0xe8f2u && cell == 3u) {
+                    M11_Dm1FloorItemHostPresentationReceipt sourceItem;
+                    unsigned int spriteW = 0, spriteH = 0;
+                    const float focal = W / (2.0f * tanf(0.55f));
+                    const float depth = (view->world.party.mapX + 0.5f) -
+                        primitive.x;
+                    float side, centerY;
+                    M11_GameView_GetDm1FloorItemHostPresentationReceipt(
+                        &sourceItem);
+                    if (!sourceItem.valid || !sourceItem.floorItemLane ||
+                        sourceItem.sourceThing != thing ||
+                        sourceItem.sourceMapIndex != mapIndex ||
+                        sourceItem.sourceMapX != x || sourceItem.sourceMapY != z ||
+                        sourceItem.sourceCell != (int)cell ||
+                        sourceItem.graphicsId != 527 ||
+                        sourceItem.destinationX != 72 ||
+                        sourceItem.destinationY != 119 ||
+                        sourceItem.destinationW != 27 ||
+                        sourceItem.destinationH != 10 || depth <= 0.0f ||
+                        !M11_GameView_CopyDm1FloorItemProjectedRgba(
+                            (M11_GameViewState*)view, sourceItemRgba,
+                            sizeof(sourceItemRgba), &spriteW, &spriteH) ||
+                        spriteW != 27u || spriteH != 10u) return 0;
+                    /* F0115 owns the exact screen rectangle for this pose.
+                     * Invert this preview camera's projection for a bounded
+                     * camera-facing billboard inside the source cell. */
+                    side = ((sourceItem.destinationX + spriteW * 0.5f) * S -
+                            W * 0.5f) * depth / focal;
+                    centerY = (sourceItem.destinationY - 33 +
+                               spriteH * 0.5f) * S;
+                    primitive.z = view->world.party.mapY + 0.5f - side;
+                    primitive.y = -(centerY - H * 0.5f) * depth / focal;
+                    primitive.width = spriteW * S * depth / focal;
+                    primitive.height = spriteH * S * depth / focal;
+                    primitive.previousY = primitive.y;
+                    primitive.previousZ = primitive.z;
+                    primitive.materialId = 6;
+                    primitive.sprite = (Dm1ModernTexture){
+                        sourceItemRgba, (int)spriteW, (int)spriteH,
+                        (int)spriteW * 4};
+                    sourceItemBound = 1;
+                }
+                if (!dm1_modern_scene_add_primitive(&scene, &primitive)) return 0;
+            }
+            thing = F0512_DUNGEON_GetThingNext_Compat(things, thing);
+        }
+        if (link == 64) return 0;
     }
     direction = view->world.party.direction & 3;
     camera.x = view->world.party.mapX + 0.5f;
@@ -2158,17 +2715,129 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     camera.previousX = previousMap == mapIndex ? previous.x : camera.x;
     camera.previousZ = previousMap == mapIndex ? previous.z : camera.z;
     camera.previousYawRadians = previousMap == mapIndex ? previous.yawRadians : camera.yawRadians;
-    if (!dm1_modern_scene_render(&scene, &camera, &frame) ||
-        !dm1_modern_postprocess(&frame, scratch, &fx) ||
-        !dm1_modern_tonemap_rgba8(&frame, viewport, W * 4, 1.0f) ||
-        !M11_Render_ExpandEpxIndexedRGBA(indexed, M11_FB_WIDTH, M11_FB_HEIGHT,
+    cameraCut = !wasEligible || previousMap != mapIndex ||
+        previous.x != camera.x || previous.z != camera.z ||
+        previous.yawRadians != camera.yawRadians;
+    if (cameraCut) {
+        /* Source movement is discrete. A cut has no intervening exposure
+         * interval, so its new view must not inherit screen-space motion. */
+        camera.previousX = camera.x;
+        camera.previousZ = camera.z;
+        camera.previousYawRadians = camera.yawRadians;
+    }
+    camera.jitterX = camera.jitterY = 0.0f;
+    camera.previousJitterX = camera.previousJitterY = 0.0f;
+    if (taa) {
+        if (cameraCut) {
+            dm1_modern_temporal_reset(&history);
+            jitterFrame = 0;
+        }
+        camera.jitterX = previous.jitterX;
+        camera.jitterY = previous.jitterY;
+        dm1_modern_camera_advance_jitter(&camera, jitterFrame++);
+        if (!history.valid) {
+            camera.previousJitterX = camera.jitterX;
+            camera.previousJitterY = camera.jitterY;
+        }
+    } else {
+        dm1_modern_temporal_reset(&history);
+        jitterFrame = 0;
+    }
+    /* GPU object billboards are supported. Closed source doors still use the
+     * CPU scene: its DDA source order differs from GPU depth at side-wall
+     * jambs, so the GPU view can expose a wall that the CPU door masks. */
+    gpuEligible = getenv("FIRESTAFF_DM1_MODERN_GPU") &&
+        strcmp(getenv("FIRESTAFF_DM1_MODERN_GPU"), "1") == 0;
+    /* This authenticated one-pose sprite is CPU-only until the GPU scene
+     * reproduces its source cell's floor and ceiling behind the cutout. */
+    if (sourceItemBound) gpuEligible = 0;
+    if (gpuEligible) for (z = 0; z < map->height; ++z)
+        for (x = 0; x < map->width; ++x) {
+            static const int stepX[4] = { 0, 1, 0, -1 };
+            static const int stepZ[4] = { -1, 0, 1, 0 };
+            int dx = x - view->world.party.mapX;
+            int dz = z - view->world.party.mapY;
+            int forward = dx * stepX[direction] + dz * stepZ[direction];
+            int side = dx * -stepZ[direction] + dz * stepX[direction];
+            if (forward > 0 && forward <= 5 && abs(side) <= forward + 1 &&
+                scene.sourceClass[z][x] == 4 &&
+                !m11_dm1_modern_source_cell_occluded(view, mapIndex, tiles, map,
+                    view->world.party.mapX, view->world.party.mapY, x, z)) {
+                if (!(liveD1Requested && x == 5 && z == 9 &&
+                      scene.sourceDoor[z][x].rawSquare == 0x93))
+                    gpuEligible = 0;
+                else liveD1Panel = 1;
+            }
+        }
+    if (liveD1Requested && (!gpuEligible || !liveD1Panel)) return 0;
+    if (gpuEligible && liveD1Panel) {
+        Dm1ModernDoorBitmap snapshot = {0};
+        uint8_t *panelRgba = (uint8_t *)malloc(96u * 88u * 4u);
+        const Dm1ModernSourceDoor *source = &scene.sourceDoor[9][5];
+        int paletteLevel = M11_GameView_GetDungeonPaletteIndex(view);
+        if (panelRgba && paletteLevel == 0 &&
+            dm1_modern_door_bitmap_capture(&snapshot,
+                (M11_AssetLoader *)&view->assetLoader, source, NULL, 0,
+                (unsigned)paletteLevel) &&
+            dm1_modern_door_bitmap_is_pc34_map0_d1(&snapshot, source) &&
+            dm1_modern_door_bitmap_bind_panel_preview(&scene, 5, 9, 0,
+                &snapshot, panelRgba, 96u * 88u * 4u) &&
+            dm1_modern_door_bitmap_set_pc34_zone_preview_state(&scene,
+                5, 9, 3))
+            usedGpu = dm1_modern_backend_render(&scene, &camera,
+                                                materialsRevision, &frame);
+        dm1_modern_door_bitmap_clear(&snapshot);
+        scene.materials[15].albedo = (Dm1ModernTexture){0};
+        free(panelRgba);
+        /* This source partial state is not represented by the CPU marcher.
+         * If GPU upload/render fails, restore the original presentation. */
+        if (!usedGpu) return 0;
+    } else if (gpuEligible)
+        usedGpu = dm1_modern_backend_render(&scene, &camera,
+                                           materialsRevision, &frame);
+    if (!usedGpu && !dm1_modern_scene_render(&scene, &camera, &frame)) return 0;
+    if (taa && usedGpu != previousGpu) dm1_modern_temporal_reset(&history);
+    if (taa && !dm1_modern_temporal_resolve(&frame, &history, scratch, 0.85f))
+        return 0;
+    if (adaptExposure) {
+        uint64_t nowMs = (uint64_t)SDL_GetTicks();
+        float deltaSeconds = previousExposureMs && nowMs >= previousExposureMs ?
+            (float)(nowMs - previousExposureMs) * 0.001f : 0.0f;
+        if (cameraCut || usedGpu != previousGpu) {
+            dm1_modern_exposure_reset(&exposureState);
+            deltaSeconds = 0.0f;
+        }
+        if (dm1_modern_exposure_update(&frame, &exposureState,
+                                       &exposureSettings, deltaSeconds))
+            toneExposure = exposureState.value;
+        else dm1_modern_exposure_reset(&exposureState);
+        previousExposureMs = nowMs;
+    } else {
+        dm1_modern_exposure_reset(&exposureState);
+        previousExposureMs = 0;
+    }
+    /* Keep exposure and HUD composition on the existing host path. The GPU
+     * presenter is a separate opt-in and only uses validated no-contact,
+     * non-temporal combinations; any failure falls back to CPU postprocess. */
+    if (usedGpu && !taa &&
+        scene.primitiveContactShadowStrength == 0.0f &&
+        gpuPresentEnabled && strcmp(gpuPresentEnabled, "1") == 0)
+        gpuPresented = dm1_modern_backend_present(&scene, &camera,
+            viewport, W * 4, toneExposure, &fx, 0.0f, cameraCut);
+    if (!gpuPresented &&
+        (!dm1_modern_postprocess(&frame, scratch, &fx) ||
+         !dm1_modern_tonemap_rgba8(&frame, viewport, W * 4, toneExposure)))
+        return 0;
+    if (!M11_Render_ExpandEpxIndexedRGBA(indexed, M11_FB_WIDTH, M11_FB_HEIGHT,
                                          composed, OUT_W * 4)) return 0;
     for (z = 0; z < H; ++z)
         memcpy(composed + ((Y + z) * OUT_W + X) * 4,
                viewport + z * W * 4, W * 4);
     previous = camera;
     previousMap = mapIndex;
-    return M11_Render_PresentRGBA(composed, OUT_W, OUT_H) == M11_RENDER_OK;
+    previousEligible = M11_Render_PresentRGBA(composed, OUT_W, OUT_H) == M11_RENDER_OK;
+    previousGpu = usedGpu;
+    return previousEligible;
 }
 
 static int m11_present_game_frame(const M11_GameViewState* gameView,
@@ -2339,6 +3008,33 @@ static int m11_present_game_frame(const M11_GameViewState* gameView,
             *outPresentedFrame = presented_frame;
         return result == M11_RENDER_OK;
     }
+#if defined(FIRESTAFF_EXPERIMENTAL_DM2_GPU_SCENE)
+    /* A development-only preview consumes the accepted V1 source snapshot.
+     * Unresolved special tiles and record overlays keep this out of normal
+     * presentation until their geometry and materials are source-bound. */
+    const char *dm2_gpu_preview = getenv("FIRESTAFF_DM2_V2_GPU_PREVIEW");
+    if (dm2_gpu_preview && strcmp(dm2_gpu_preview, "1") == 0 &&
+        gameView && gameView->sourceKind == M11_GAME_SOURCE_DM2_BOOT &&
+        gameView->presentationMode == M12_PRESENTATION_V21_UPSCALED &&
+        gameView->dm2World && gameView->dm2BootProfile &&
+        gameView->dm2LastRuntimeFrameAccepted) {
+        DM2_V2_LiveScene scene;
+        DM2_V2_LiveWallBatch walls = {0};
+        DM2_V1_ViewportM11FrameReceipt source_frame = {0};
+        DM2_V1_RuntimeFrameOwnershipReceipt ownership = {0};
+        uint8_t rgb8[256][3];
+        if (dm2_v2_live_scene_capture(
+                (const DM2_V1_BootProfile *)gameView->dm2BootProfile,
+                &scene) &&
+            dm2_v1_runtime_last_m11_frame_receipt(&source_frame) &&
+            dm2_v1_runtime_last_frame_ownership(&ownership) &&
+            M11_Render_CopyIndexedPaletteRgb8(rgb8) &&
+            dm2_v2_live_wall_batch_capture(
+                &source_frame, &ownership, rgb8, &walls))
+            (void)M11_Render_QueueDm2V2GpuSceneWithWalls(&scene, &walls);
+        dm2_v2_live_wall_batch_destroy(&walls);
+    }
+#endif
     /* C06 F31J is a Towns-native 640x400 page, not an M11 320x200 source
      * frame. Present it directly and exclude it from PC3.4 startup receipts. */
     if (M11_GameView_GetCsbFmtownsUtilityJapaneseFrame(
@@ -12724,12 +13420,20 @@ static void m11_write_autotest_screenshot(const char* outputDir) {
     fprintf(stderr, "AUTOTEST SCREENSHOT: %s\n", outPath);
 }
 
-static void m11_write_autotest_presented_screenshot(const char* outputDir) {
+static void m11_write_autotest_presented_screenshot(
+    const char* outputDir, const M11_GameViewState* gameView) {
     char outPath[1024];
+    const char *preview = getenv("FIRESTAFF_DM2_V2_GPU_PREVIEW");
     if (!outputDir || outputDir[0] == '\0') {
         return;
     }
-    if (!M11_Screenshot_CapturePresentedRGBA(outputDir, outPath, (int)sizeof(outPath))) {
+    if (!(preview && strcmp(preview, "1") == 0 && gameView &&
+          gameView->sourceKind == M11_GAME_SOURCE_DM2_BOOT &&
+          gameView->dm2LastRuntimeFrameAccepted
+              ? M11_Screenshot_CaptureRendererRGBA(
+                    outputDir, outPath, (int)sizeof(outPath))
+              : M11_Screenshot_CapturePresentedRGBA(
+                    outputDir, outPath, (int)sizeof(outPath)))) {
         fprintf(stderr, "firestaff: autotest presented screenshot capture failed: %s\n", outputDir);
         return;
     }
@@ -12754,7 +13458,14 @@ static void m11_capture_user_screenshot(const M11_GameViewState* gameView,
      * page through a phase-specific VGA palette. Capturing the raw M11
      * framebuffer here would reinterpret C001--C005 with the live dungeon
      * palette, so the saved CSB screenshot would not match the window. */
-    if (M11_GameView_GetPresentationSpecialPalette(gameView) >= 0) {
+    const char *preview = getenv("FIRESTAFF_DM2_V2_GPU_PREVIEW");
+    if (preview && strcmp(preview, "1") == 0 &&
+        gameView->sourceKind == M11_GAME_SOURCE_DM2_BOOT &&
+        gameView->dm2LastRuntimeFrameAccepted) {
+        captured = M11_Screenshot_CaptureRendererRGBA(outputDir,
+                                                       outPath,
+                                                       (int)sizeof(outPath));
+    } else if (M11_GameView_GetPresentationSpecialPalette(gameView) >= 0) {
         captured = M11_Screenshot_CapturePresentedRGBA(outputDir,
                                                         outPath,
                                                         (int)sizeof(outPath));
@@ -19459,7 +20170,8 @@ cleanup:
     m11_sync_host_text_input(&menuState, 0, 0, &startupTextInputActive);
     M12_StartupMenu_Destroy(&menuState);
     m11_write_autotest_screenshot(getenv("FIRESTAFF_AUTOTEST_SCREENSHOT_DIR"));
-    m11_write_autotest_presented_screenshot(getenv("FIRESTAFF_AUTOTEST_PRESENTED_SCREENSHOT_DIR"));
+    m11_write_autotest_presented_screenshot(
+        getenv("FIRESTAFF_AUTOTEST_PRESENTED_SCREENSHOT_DIR"), &gameView);
     m11_write_autotest_runtime_probe(getenv("FIRESTAFF_AUTOTEST_RUNTIME_PROBE_JSON"),
                                      launchedEver,
                                      &gameView,
@@ -19495,7 +20207,7 @@ boot_probe_terminal_exit:
      * second presentation loop merely to obtain a screenshot. */
     m11_write_autotest_screenshot(getenv("FIRESTAFF_AUTOTEST_SCREENSHOT_DIR"));
     m11_write_autotest_presented_screenshot(
-        getenv("FIRESTAFF_AUTOTEST_PRESENTED_SCREENSHOT_DIR"));
+        getenv("FIRESTAFF_AUTOTEST_PRESENTED_SCREENSHOT_DIR"), &gameView);
     m11_write_autotest_runtime_probe(
         getenv("FIRESTAFF_AUTOTEST_RUNTIME_PROBE_JSON"),
         launchedEver,

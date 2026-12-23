@@ -2302,6 +2302,7 @@ static int g_dm2_last_hud_party_valid;
 static DM2_V1_PerformMoveReceipt g_dm2_last_perform_move;
 static DM2_V1_RuntimeFrameOwnershipReceipt g_dm2_frame_ownership;
 static DM2_V1_ViewportM11FrameReceipt g_dm2_last_m11_frame;
+static uint64_t g_dm2_m11_frame_generation;
 static int g_dm2_last_render_failure_stage;
 
 typedef struct {
@@ -22203,6 +22204,9 @@ int dm2_v1_runtime_render_frame(int party_dir, int party_x, int party_y,
             rt->boot, rt->map_graphics_style, &rt->gdat_wall_material_plan);
     }
     memset(&g_dm2_last_m11_frame, 0, sizeof(g_dm2_last_m11_frame));
+    ++g_dm2_m11_frame_generation;
+    if (!g_dm2_m11_frame_generation) ++g_dm2_m11_frame_generation;
+    g_dm2_last_m11_frame.frame_generation = g_dm2_m11_frame_generation;
     g_dm2_last_m11_frame.source_materials_required =
         viewport.source_materials_required ? 1 : 0;
     g_dm2_last_m11_frame.map_load_token =
@@ -22525,6 +22529,155 @@ int dm2_v1_runtime_last_m11_frame_receipt(
     if (!out_receipt) return 0;
     *out_receipt = g_dm2_last_m11_frame;
     return out_receipt->valid;
+}
+
+DM2_V1_RuntimeDoorPanelCopy *
+dm2_v1_runtime_copy_last_door_panel_command(
+    const DM2_V1_ViewportM11FrameReceipt *expected_frame,
+    unsigned command_index)
+{
+    const DM2_V1_GdatDoorOverlayM11CommandPlan *plan =
+        &g_dm2_runtime.gdat_door_material_plan;
+    const DM2_V1_GdatDoorOverlayM11Command *command;
+    DM2_V1_RuntimeDoorPanelCopy *copy;
+    size_t pixel_count;
+    if (!expected_frame || !expected_frame->valid ||
+        !g_dm2_last_m11_frame.valid ||
+        !g_dm2_last_m11_frame.door_material_plan_consumed ||
+        !expected_frame->door_material_plan_consumed ||
+        !expected_frame->frame_generation ||
+        expected_frame->frame_generation !=
+            g_dm2_last_m11_frame.frame_generation ||
+        expected_frame->door_material_plan_hash == 0u ||
+        expected_frame->door_material_plan_hash !=
+            g_dm2_last_m11_frame.door_material_plan_hash ||
+        expected_frame->map_load_token !=
+            g_dm2_last_m11_frame.map_load_token ||
+        expected_frame->palette_hash != g_dm2_last_m11_frame.palette_hash ||
+        !plan->valid || plan->command_hash !=
+            expected_frame->door_material_plan_hash ||
+        plan->command_count !=
+            expected_frame->door_material_plan_command_count ||
+        command_index >= plan->command_count) return NULL;
+    command = &plan->commands[command_index];
+    if (command->kind != DM2_V1_GDAT_DOOR_PANEL || !command->pixels ||
+        !command->decoded_hash || !command->palette_hash ||
+        !command->width || !command->height || command->width > 1024u ||
+        command->height > 1024u || !command->source_width ||
+        !command->source_height ||
+        (unsigned)command->source_x + command->source_width > command->width ||
+        (unsigned)command->source_y + command->source_height > command->height)
+        return NULL;
+    pixel_count = (size_t)command->width * command->height;
+    if (dm2_runtime_viewport_evidence_hash_bytes(command->pixels,
+            pixel_count) != command->decoded_hash ||
+        dm2_runtime_viewport_evidence_hash_bytes(command->palette16,
+            16u) != command->palette_hash) return NULL;
+    copy = malloc(sizeof(*copy) + pixel_count);
+    if (!copy) return NULL;
+    copy->frame_door_plan_hash = expected_frame->door_material_plan_hash;
+    copy->frame_map_load_token = expected_frame->map_load_token;
+    copy->pixel_count = pixel_count;
+    copy->command = *command;
+    memcpy(copy->pixels, command->pixels, pixel_count);
+    copy->command.pixels = copy->pixels;
+    copy->command.material_source_bytes = NULL;
+    copy->command.material_source_byte_count = 0u;
+    return copy;
+}
+
+void dm2_v1_runtime_free_door_panel_copy(
+    DM2_V1_RuntimeDoorPanelCopy *copy)
+{
+    free(copy);
+}
+
+DM2_V1_RuntimeWallPanelCopy *
+dm2_v1_runtime_copy_last_wall_panel_command(
+    const DM2_V1_ViewportM11FrameReceipt *expected_frame,
+    unsigned skproject_cell)
+{
+    static const uint8_t mirror_cells[16] = {
+        0x00u, 0x02u, 0x01u, 0x03u, 0x05u, 0x04u, 0x06u, 0x08u,
+        0x07u, 0x0au, 0x09u, 0x0bu, 0x0du, 0x0cu, 0x0fu, 0x0eu
+    };
+    const DM2_V1_GdatWallM11CommandPlan *plan =
+        &g_dm2_runtime.gdat_wall_material_plan;
+    const DM2_V1_GdatWallM11Command *command = NULL;
+    DM2_V1_RuntimeWallPanelCopy *copy;
+    unsigned normal_field, preferred_field;
+    size_t pixel_count;
+    if (!expected_frame || !expected_frame->valid ||
+        !g_dm2_last_m11_frame.valid || !expected_frame->frame_generation ||
+        expected_frame->frame_generation !=
+            g_dm2_last_m11_frame.frame_generation ||
+        expected_frame->map_load_token !=
+            g_dm2_last_m11_frame.map_load_token ||
+        expected_frame->palette_hash != g_dm2_last_m11_frame.palette_hash ||
+        !expected_frame->gdat_wall_material_plan_consumed ||
+        !g_dm2_last_m11_frame.gdat_wall_material_plan_consumed ||
+        !expected_frame->wall_material_plan_hash ||
+        expected_frame->wall_material_plan_hash !=
+            g_dm2_last_m11_frame.wall_material_plan_hash ||
+        expected_frame->wall_material_plan_command_count <= 0 ||
+        expected_frame->wall_material_plan_command_count !=
+            g_dm2_last_m11_frame.wall_material_plan_command_count ||
+        skproject_cell >= 32u ||
+        (g_dm2_frame_ownership.wall_source_cell_consumed_mask &
+            (UINT32_C(1) << skproject_cell)) == 0u ||
+        g_dm2_frame_ownership.wall_source_cell_consumed_mask !=
+            g_dm2_frame_ownership.wall_source_cell_required_mask ||
+        !plan->valid ||
+        plan->command_hash != expected_frame->wall_material_plan_hash)
+        return NULL;
+    /* SKProject c_gui_vp.cpp::DM2_DRAW_WALL uses the position-flip image
+     * when present, then falls back to the normal field. Match the V1
+     * selection in dm2_v1_viewport_renderer.c before copying any pixels. */
+    normal_field = 0x22u + (skproject_cell < 16u
+        ? skproject_cell : 0x10u);
+    preferred_field = plan->graphics_flip_parity && skproject_cell < 16u
+        ? 0xb0u + mirror_cells[skproject_cell] : normal_field;
+    for (unsigned attempt = 0u; attempt < 2u && !command; ++attempt) {
+        unsigned field = attempt == 0u ? preferred_field : normal_field;
+        for (unsigned i = 0u; i < plan->command_count; ++i)
+            if (plan->commands[i].skproject_cell == skproject_cell &&
+                plan->commands[i].field == field) {
+                command = &plan->commands[i];
+                break;
+            }
+    }
+    if (!command || !command->pixels || !command->width ||
+        !command->height || command->width > 1024u ||
+        command->height > 1024u || !command->decoded_hash ||
+        !command->palette_hash || !command->geometry_hash ||
+        !command->source_width || !command->source_height ||
+        (unsigned)command->source_x + command->source_width > command->width ||
+        (unsigned)command->source_y + command->source_height > command->height ||
+        !command->destination_width || !command->destination_height)
+        return NULL;
+    pixel_count = (size_t)command->width * command->height;
+    if (dm2_runtime_viewport_evidence_hash_bytes(command->pixels,
+            pixel_count) != command->decoded_hash ||
+        dm2_runtime_viewport_evidence_hash_bytes(command->palette16,
+            16u) != command->palette_hash)
+        return NULL;
+    copy = malloc(sizeof(*copy) + pixel_count);
+    if (!copy) return NULL;
+    copy->frame_wall_plan_hash = expected_frame->wall_material_plan_hash;
+    copy->frame_map_load_token = expected_frame->map_load_token;
+    copy->pixel_count = pixel_count;
+    copy->command = *command;
+    memcpy(copy->pixels, command->pixels, pixel_count);
+    copy->command.pixels = copy->pixels;
+    copy->command.material_source_bytes = NULL;
+    copy->command.material_source_byte_count = 0u;
+    return copy;
+}
+
+void dm2_v1_runtime_free_wall_panel_copy(
+    DM2_V1_RuntimeWallPanelCopy *copy)
+{
+    free(copy);
 }
 
 int dm2_v1_runtime_current_c_light_receipt(

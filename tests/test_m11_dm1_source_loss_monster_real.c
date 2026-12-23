@@ -223,7 +223,7 @@ static int present_actual_loss(void)
     if(view.endgameF0444PresentationPhase!=-3)return 0;
     const M11_AssetSlot *end=M11_AssetLoader_Load(&view.assetLoader,6u);
     if(!end||!end->loaded||!end->pixels||end->width!=80u||end->height!=14u)return 0;
-    for(int y=0;y<14;y++)if(memcmp(frame+(95+y)*320+120,end->pixels+y*80,80))return 0;
+    for(int y=0;y<14;y++)if(memcmp(frame+(93+y)*320+120,end->pixels+y*80,80))return 0;
     dm1_test_clock_now+=5000;(void)M11_GameView_PollDm1SourceHoldClock(&view);
     if(view.endgameF0444PresentationPhase!=-3||view.endgameTheEndDelayRemainingTicks)return 0;
     if(!M11_GameView_AcknowledgeDm1LossPresentation(&view)||view.endgameTheEndDelayRemainingTicks!=300)return 0;

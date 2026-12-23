@@ -1,0 +1,50 @@
+#include "dm1_modern_scene.h"
+#include <math.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+int main(void){
+ enum {W=64,H=40,N=W*H};
+ Dm1ModernFrame f={0};Dm1ModernPostFx post={0};
+ float *input,*expected,*scratch;int x,y,c,k;
+ f.width=W;f.height=H;
+ f.hdrRgb=(float *)malloc(N*3*sizeof(float));
+ f.depth=(float *)calloc(N,sizeof(float));
+ f.normalXyz=(float *)calloc(N*3,sizeof(float));
+ f.velocityXy=(float *)calloc(N*2,sizeof(float));
+ input=(float *)malloc(N*3*sizeof(float));expected=(float *)malloc(N*3*sizeof(float));
+ scratch=(float *)malloc(N*3*sizeof(float));
+ if(!f.hdrRgb||!f.depth||!f.normalXyz||!f.velocityXy||
+    !input||!expected||!scratch)return 2;
+ post.motionBlurStrength=0.8f;post.bloomThreshold=100.0f;
+ for(y=0;y<H;y++)for(x=0;x<W;x++){
+  size_t i=(size_t)y*W+x;
+  for(c=0;c<3;c++)input[i*3+c]=(float)((x*31+y*17+c*7)%211)/37.0f;
+  f.velocityXy[i*2]=(x%4==0)?0.0f:(x%4==1?0.4f:(x%4==2?2.0f:-3.0f));
+  f.velocityXy[i*2+1]=(y%3==0)?0.0f:(y%3==1?0.8f:-1.6f);
+ }
+ memcpy(f.hdrRgb,input,N*3*sizeof(float));
+ for(y=0;y<H;y++)for(x=0;x<W;x++){
+  size_t i=(size_t)y*W+x;
+  float vx=fmaxf(-8.0f,fminf(8.0f,f.velocityXy[i*2]*0.8f));
+  float vy=fmaxf(-8.0f,fminf(8.0f,f.velocityXy[i*2+1]*0.8f));
+  float blur[3]={0};
+  for(k=-1;k<=1;k++){
+   int nx=(int)floorf(x+vx*k+0.5f),ny=(int)floorf(y+vy*k+0.5f);
+   size_t ni;
+   if(nx<0)nx=0;
+   if(nx>=W)nx=W-1;
+   if(ny<0)ny=0;
+   if(ny>=H)ny=H-1;
+   ni=(size_t)ny*W+nx;
+   for(c=0;c<3;c++)blur[c]+=input[ni*3+c]/3.0f;
+  }
+  for(c=0;c<3;c++)expected[i*3+c]=fmaxf(0.0f,blur[c]);
+ }
+ if(!dm1_modern_postprocess(&f,scratch,&post)||
+    memcmp(expected,f.hdrRgb,N*3*sizeof(float)))return 3;
+ free(f.hdrRgb);free(f.depth);free(f.normalXyz);free(f.velocityXy);
+ free(input);free(expected);free(scratch);return 0;
+}

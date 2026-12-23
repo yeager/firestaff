@@ -11,6 +11,11 @@ typedef struct DM2_V2_LiveScene {
     DM2_V2_SceneCells cells;
     DM2_V2_SceneMesh mesh;
     DM2_V2_SceneDoors doors;
+    /* Mounted INTERFACE_GENERAL/0/RAW4/0 RECT_7 destination. No borrowed
+     * pointer to the V1 graphics owner leaves this read-only snapshot. */
+    DM2_V1_InterfaceRect viewport_rect;
+    uint32_t viewport_raw4_hash;
+    uint32_t viewport_receipt_hash;
 } DM2_V2_LiveScene;
 
 /* Reads the committed V1 pose and the same boot owner's dungeon without

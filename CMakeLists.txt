@@ -112,6 +112,7 @@ if(BUILD_TESTING)
 endif()
 
 
+
 if(BUILD_TESTING)
     add_test(NAME nexus_host_route_callers
         COMMAND ${Python3_EXECUTABLE}
@@ -8606,6 +8607,12 @@ list(REMOVE_ITEM DM2_V2_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/src/dm2/dm2_v2_smooth_movement.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/dm2/dm2_v2_viewport_renderer.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/dm2/dm2_v2_gpu_scene.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/dm2/dm2_v2_gpu_frame_owner.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/dm2/dm2_v2_gpu_door_material.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/dm2/dm2_v2_gpu_rgba_material.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/dm2/dm2_v2_gpu_wall_material.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/dm2/dm2_v2_gpu_door_panel.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/dm2/dm2_v2_gpu_wall_panel.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/dm2/dm2_v22_finished_art_material_gate_pc34.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/dm2/dm2_v22_inplace_draw_pc34.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/dm2/dm2_v22_modern_assets_pc34.c"
@@ -8636,11 +8643,169 @@ endif()
 # not replace the source-bound indexed DM2 renderer or affect gameplay.
 option(FIRESTAFF_EXPERIMENTAL_DM2_GPU_SCENE "Build the DM2 V2 GPU scene prototype" OFF)
 if(FIRESTAFF_EXPERIMENTAL_DM2_GPU_SCENE)
-    add_library(firestaff_dm2_v2_gpu_scene STATIC src/dm2/dm2_v2_gpu_scene.c)
+    add_library(firestaff_dm2_v2_gpu_scene STATIC
+        src/dm2/dm2_v2_gpu_scene.c
+        src/dm2/dm2_v2_gpu_frame_owner.c
+        src/dm2/dm2_v2_gpu_door_material.c
+        src/dm2/dm2_v2_gpu_rgba_material.c
+        src/dm2/dm2_v2_gpu_wall_material.c
+        src/dm2/dm2_v2_gpu_door_panel.c
+        src/dm2/dm2_v2_gpu_wall_panel.c)
     target_include_directories(firestaff_dm2_v2_gpu_scene PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-    target_link_libraries(firestaff_dm2_v2_gpu_scene PUBLIC SDL3::SDL3)
+    target_link_libraries(firestaff_dm2_v2_gpu_scene PUBLIC SDL3::SDL3
+        PRIVATE firestaff_dm2_v2)
     if(NOT MSVC)
         target_compile_options(firestaff_dm2_v2_gpu_scene PRIVATE -Wall -Wextra -Werror)
+    endif()
+    add_executable(test_dm2_v2_gpu_door_material
+        tests/test_dm2_v2_gpu_door_material.c)
+    target_include_directories(test_dm2_v2_gpu_door_material PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    target_link_libraries(test_dm2_v2_gpu_door_material PRIVATE
+        firestaff_dm2_v2_gpu_scene firestaff_dm2_v2 firestaff_m10 SDL3::SDL3)
+    add_test(NAME dm2_v2_gpu_door_material
+        COMMAND test_dm2_v2_gpu_door_material)
+    add_test(NAME dm2_v2_gpu_door_material_dos_real_media
+        COMMAND test_dm2_v2_gpu_door_material --real-media)
+    set_tests_properties(dm2_v2_gpu_door_material PROPERTIES
+        SKIP_RETURN_CODE 77
+        ENVIRONMENT "SDL_VIDEODRIVER=offscreen"
+        LABELS "dm2;gpu;door;offscreen;skip-safe")
+    set_tests_properties(dm2_v2_gpu_door_material_dos_real_media PROPERTIES
+        SKIP_RETURN_CODE 77
+        ENVIRONMENT "SDL_VIDEODRIVER=offscreen;FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip"
+        LABELS "dm2;gpu;door;dos;offscreen;real-media;in-memory;skip-safe")
+    find_program(FIRESTAFF_GLSLANG_VALIDATOR NAMES glslangValidator)
+    if(FIRESTAFF_GLSLANG_VALIDATOR)
+        set(DM2_DOOR_VERT_SPV "${CMAKE_CURRENT_BINARY_DIR}/dm2_v2_door_panel.vert.spv")
+        set(DM2_DOOR_FRAG_SPV "${CMAKE_CURRENT_BINARY_DIR}/dm2_v2_door_panel.frag.spv")
+        set(DM2_SCENE_VERT_SPV "${CMAKE_CURRENT_BINARY_DIR}/dm2_v2_scene.vert.spv")
+        set(DM2_SCENE_FRAG_SPV "${CMAKE_CURRENT_BINARY_DIR}/dm2_v2_scene.frag.spv")
+        add_custom_command(OUTPUT "${DM2_DOOR_VERT_SPV}"
+            COMMAND "${FIRESTAFF_GLSLANG_VALIDATOR}" -V -S vert
+                    -o "${DM2_DOOR_VERT_SPV}"
+                    "${CMAKE_CURRENT_SOURCE_DIR}/shaders/dm2_v2_door_panel.vert.glsl"
+            DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/shaders/dm2_v2_door_panel.vert.glsl")
+        add_custom_command(OUTPUT "${DM2_DOOR_FRAG_SPV}"
+            COMMAND "${FIRESTAFF_GLSLANG_VALIDATOR}" -V -S frag
+                    -o "${DM2_DOOR_FRAG_SPV}"
+                    "${CMAKE_CURRENT_SOURCE_DIR}/shaders/dm2_v2_door_panel.frag.glsl"
+            DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/shaders/dm2_v2_door_panel.frag.glsl")
+        add_custom_target(dm2_v2_door_panel_shaders
+            DEPENDS "${DM2_DOOR_VERT_SPV}" "${DM2_DOOR_FRAG_SPV}")
+        set(DM2_WALL_VERT_SPV "${CMAKE_CURRENT_BINARY_DIR}/dm2_v2_wall_panel.vert.spv")
+        set(DM2_WALL_FRAG_SPV "${CMAKE_CURRENT_BINARY_DIR}/dm2_v2_wall_panel.frag.spv")
+        add_custom_command(OUTPUT "${DM2_WALL_VERT_SPV}"
+            COMMAND "${FIRESTAFF_GLSLANG_VALIDATOR}" -V -S vert
+                    -o "${DM2_WALL_VERT_SPV}"
+                    "${CMAKE_CURRENT_SOURCE_DIR}/shaders/dm2_v2_wall_panel.vert.glsl"
+            DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/shaders/dm2_v2_wall_panel.vert.glsl")
+        add_custom_command(OUTPUT "${DM2_WALL_FRAG_SPV}"
+            COMMAND "${FIRESTAFF_GLSLANG_VALIDATOR}" -V -S frag
+                    -o "${DM2_WALL_FRAG_SPV}"
+                    "${CMAKE_CURRENT_SOURCE_DIR}/shaders/dm2_v2_wall_panel.frag.glsl"
+            DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/shaders/dm2_v2_wall_panel.frag.glsl")
+        add_custom_target(dm2_v2_wall_panel_shaders
+            DEPENDS "${DM2_WALL_VERT_SPV}" "${DM2_WALL_FRAG_SPV}")
+        add_custom_command(OUTPUT "${DM2_SCENE_VERT_SPV}"
+            COMMAND "${FIRESTAFF_GLSLANG_VALIDATOR}" -V -S vert
+                    -o "${DM2_SCENE_VERT_SPV}"
+                    "${CMAKE_CURRENT_SOURCE_DIR}/shaders/dm2_v2_scene.vert.glsl"
+            DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/shaders/dm2_v2_scene.vert.glsl")
+        add_custom_command(OUTPUT "${DM2_SCENE_FRAG_SPV}"
+            COMMAND "${FIRESTAFF_GLSLANG_VALIDATOR}" -V -S frag
+                    -o "${DM2_SCENE_FRAG_SPV}"
+                    "${CMAKE_CURRENT_SOURCE_DIR}/shaders/dm2_v2_scene.frag.glsl"
+            DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/shaders/dm2_v2_scene.frag.glsl")
+        add_custom_target(dm2_v2_scene_shaders
+            DEPENDS "${DM2_SCENE_VERT_SPV}" "${DM2_SCENE_FRAG_SPV}")
+        set(DM2_SCENE_EMBEDDED_H
+            "${CMAKE_CURRENT_BINARY_DIR}/dm2_v2_scene_embedded.h")
+        add_custom_command(OUTPUT "${DM2_SCENE_EMBEDDED_H}"
+            COMMAND "${Python3_EXECUTABLE}"
+                    "${CMAKE_CURRENT_SOURCE_DIR}/tools/embed_dm2_scene_spirv.py"
+                    "${DM2_SCENE_EMBEDDED_H}"
+                    "${DM2_SCENE_VERT_SPV}" "${DM2_SCENE_FRAG_SPV}"
+            DEPENDS "${DM2_SCENE_VERT_SPV}" "${DM2_SCENE_FRAG_SPV}"
+                    "${CMAKE_CURRENT_SOURCE_DIR}/tools/embed_dm2_scene_spirv.py")
+        add_custom_target(dm2_v2_scene_embedded
+            DEPENDS "${DM2_SCENE_EMBEDDED_H}")
+        set(DM2_WALL_EMBEDDED_H
+            "${CMAKE_CURRENT_BINARY_DIR}/dm2_v2_wall_panel_embedded.h")
+        add_custom_command(OUTPUT "${DM2_WALL_EMBEDDED_H}"
+            COMMAND "${Python3_EXECUTABLE}"
+                    "${CMAKE_CURRENT_SOURCE_DIR}/tools/embed_dm2_scene_spirv.py"
+                    "${DM2_WALL_EMBEDDED_H}"
+                    "${DM2_WALL_VERT_SPV}" "${DM2_WALL_FRAG_SPV}"
+                    dm2_v2_wall_panel
+            DEPENDS "${DM2_WALL_VERT_SPV}" "${DM2_WALL_FRAG_SPV}"
+                    "${CMAKE_CURRENT_SOURCE_DIR}/tools/embed_dm2_scene_spirv.py")
+        add_custom_target(dm2_v2_wall_panel_embedded
+            DEPENDS "${DM2_WALL_EMBEDDED_H}")
+        add_executable(test_dm2_v2_gpu_m11_viewport
+            tests/test_dm2_v2_gpu_m11_viewport.c)
+        target_include_directories(test_dm2_v2_gpu_m11_viewport PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}/include)
+        target_link_libraries(test_dm2_v2_gpu_m11_viewport PRIVATE
+            firestaff_dm2_v2_gpu_scene firestaff_m11 SDL3::SDL3)
+        add_dependencies(test_dm2_v2_gpu_m11_viewport
+            dm2_v2_scene_shaders dm2_v2_wall_panel_shaders)
+        if(NOT MSVC)
+            target_compile_options(test_dm2_v2_gpu_m11_viewport PRIVATE
+                -Wall -Wextra -Werror)
+        endif()
+        add_test(NAME dm2_v2_gpu_m11_viewport
+            COMMAND test_dm2_v2_gpu_m11_viewport)
+        set_tests_properties(dm2_v2_gpu_m11_viewport PROPERTIES
+            SKIP_RETURN_CODE 77
+            ENVIRONMENT "SDL_VIDEODRIVER=offscreen;SDL_RENDER_DRIVER=gpu;FIRESTAFF_DM2_SCENE_VERT_SPV=${DM2_SCENE_VERT_SPV};FIRESTAFF_DM2_SCENE_FRAG_SPV=${DM2_SCENE_FRAG_SPV};FIRESTAFF_DM2_WALL_PANEL_VERT_SPV=${DM2_WALL_VERT_SPV};FIRESTAFF_DM2_WALL_PANEL_FRAG_SPV=${DM2_WALL_FRAG_SPV}"
+            LABELS "dm2;gpu;viewport;offscreen;skip-safe")
+        add_test(NAME dm2_v2_gpu_m11_software_fallback
+            COMMAND test_dm2_v2_gpu_m11_viewport --software-fallback)
+        set_tests_properties(dm2_v2_gpu_m11_software_fallback PROPERTIES
+            SKIP_RETURN_CODE 77
+            ENVIRONMENT "SDL_VIDEODRIVER=offscreen;SDL_RENDER_DRIVER=software;FIRESTAFF_DM2_SCENE_VERT_SPV=${DM2_SCENE_VERT_SPV};FIRESTAFF_DM2_SCENE_FRAG_SPV=${DM2_SCENE_FRAG_SPV};FIRESTAFF_DM2_WALL_PANEL_VERT_SPV=${DM2_WALL_VERT_SPV};FIRESTAFF_DM2_WALL_PANEL_FRAG_SPV=${DM2_WALL_FRAG_SPV}"
+            LABELS "dm2;gpu;viewport;software;offscreen;skip-safe")
+        add_test(NAME dm2_v2_gpu_live_dos_cli_real_media
+            COMMAND "${Python3_EXECUTABLE}"
+                "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_dm2_v2_gpu_live_cli.py"
+                "$<TARGET_FILE:firestaff>"
+                "$<TARGET_FILE:test_dm2_v2_gpu_m11_viewport>")
+        set_tests_properties(dm2_v2_gpu_live_dos_cli_real_media PROPERTIES
+            SKIP_RETURN_CODE 77
+            ENVIRONMENT "FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip;FIRESTAFF_DM2_SCENE_VERT_SPV=${DM2_SCENE_VERT_SPV};FIRESTAFF_DM2_SCENE_FRAG_SPV=${DM2_SCENE_FRAG_SPV};FIRESTAFF_DM2_WALL_PANEL_VERT_SPV=${DM2_WALL_VERT_SPV};FIRESTAFF_DM2_WALL_PANEL_FRAG_SPV=${DM2_WALL_FRAG_SPV}"
+            LABELS "dm2;gpu;viewport;dos;real-media;offscreen;skip-safe")
+        add_dependencies(test_dm2_v2_gpu_door_material dm2_v2_door_panel_shaders)
+        add_executable(test_dm2_v2_gpu_door_depth
+            tests/test_dm2_v2_gpu_door_depth.c)
+        target_include_directories(test_dm2_v2_gpu_door_depth PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}/include)
+        target_link_libraries(test_dm2_v2_gpu_door_depth PRIVATE
+            firestaff_dm2_v2_gpu_scene firestaff_dm2_v2 SDL3::SDL3)
+        add_dependencies(test_dm2_v2_gpu_door_depth
+            dm2_v2_door_panel_shaders dm2_v2_scene_shaders)
+        if(NOT MSVC)
+            target_compile_options(test_dm2_v2_gpu_door_depth PRIVATE
+                -Wall -Wextra -Werror)
+        endif()
+        add_test(NAME dm2_v2_gpu_door_depth
+            COMMAND test_dm2_v2_gpu_door_depth)
+        set_tests_properties(dm2_v2_gpu_door_depth PROPERTIES
+            SKIP_RETURN_CODE 77
+            ENVIRONMENT "SDL_VIDEODRIVER=offscreen;FIRESTAFF_DM2_SCENE_VERT_SPV=${DM2_SCENE_VERT_SPV};FIRESTAFF_DM2_SCENE_FRAG_SPV=${DM2_SCENE_FRAG_SPV};FIRESTAFF_DM2_DOOR_PANEL_VERT_SPV=${DM2_DOOR_VERT_SPV};FIRESTAFF_DM2_DOOR_PANEL_FRAG_SPV=${DM2_DOOR_FRAG_SPV}"
+            LABELS "dm2;gpu;door;depth;offscreen;skip-safe")
+        add_test(NAME dm2_v2_gpu_door_panel_render
+            COMMAND test_dm2_v2_gpu_door_material --render)
+        add_test(NAME dm2_v2_gpu_door_panel_render_dos_real_media
+            COMMAND test_dm2_v2_gpu_door_material --render-real-media)
+        set_tests_properties(dm2_v2_gpu_door_panel_render PROPERTIES
+            SKIP_RETURN_CODE 77
+            ENVIRONMENT "SDL_VIDEODRIVER=offscreen;FIRESTAFF_DM2_DOOR_PANEL_VERT_SPV=${DM2_DOOR_VERT_SPV};FIRESTAFF_DM2_DOOR_PANEL_FRAG_SPV=${DM2_DOOR_FRAG_SPV}"
+            LABELS "dm2;gpu;door;sampled;offscreen;skip-safe")
+        set_tests_properties(dm2_v2_gpu_door_panel_render_dos_real_media PROPERTIES
+            SKIP_RETURN_CODE 77
+            ENVIRONMENT "SDL_VIDEODRIVER=offscreen;FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip;FIRESTAFF_DM2_DOOR_PANEL_VERT_SPV=${DM2_DOOR_VERT_SPV};FIRESTAFF_DM2_DOOR_PANEL_FRAG_SPV=${DM2_DOOR_FRAG_SPV}"
+            LABELS "dm2;gpu;door;sampled;dos;offscreen;real-media;in-memory;skip-safe")
     endif()
 endif()
 
@@ -8757,6 +8922,7 @@ set(M11_SOURCES
     src/engine/colorblind_m11.c
     src/engine/input_remap_m11.c
     src/engine/screenshot_m11.c
+    src/engine/screenshot_renderer_m11.c
     src/engine/ui_scale_m11.c
     src/engine/m11_high_contrast_overlay_pc34_compat.c
     src/audio/soundtrack_selector_m11.c
@@ -9137,6 +9303,17 @@ if(CSB_V2_SOURCES AND EXISTS
 endif()
 if(DM2_V2_SOURCES)
     target_link_libraries(firestaff_m11 PUBLIC firestaff_dm2_v2)
+endif()
+if(TARGET dm2_v2_scene_embedded)
+    target_link_libraries(firestaff_m11 PUBLIC firestaff_dm2_v2_gpu_scene)
+    target_include_directories(firestaff_m11 PRIVATE
+        "${CMAKE_CURRENT_BINARY_DIR}")
+    target_compile_definitions(firestaff_m11 PRIVATE
+        FIRESTAFF_EXPERIMENTAL_DM2_GPU_SCENE=1)
+    add_dependencies(firestaff_m11 dm2_v2_scene_embedded)
+endif()
+if(TARGET dm2_v2_wall_panel_embedded)
+    add_dependencies(firestaff_m11 dm2_v2_wall_panel_embedded)
 endif()
 if(NOT MSVC)
     target_compile_options(firestaff_m11 PRIVATE -Wall -Wextra -O2)
@@ -14919,7 +15096,10 @@ if(BUILD_TESTING)
 
     if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_m11_dm1_pc34_first_monster_combat_real.c")
         add_executable(test_m11_dm1_pc34_first_monster_combat_real
-            tests/test_m11_dm1_pc34_first_monster_combat_real.c)
+            tests/test_m11_dm1_pc34_first_monster_combat_real.c
+            tests/dm1_modern_t447_item_probe.c
+            tests/dm1_modern_t447_door_probe.c
+            tests/dm1_modern_t447_wall_probe.c)
         target_link_libraries(test_m11_dm1_pc34_first_monster_combat_real PRIVATE firestaff_m11)
         if(NOT MSVC)
             target_compile_options(test_m11_dm1_pc34_first_monster_combat_real PRIVATE -Wall -Wextra -O2)
@@ -14932,6 +15112,72 @@ if(BUILD_TESTING)
             SKIP_RETURN_CODE 77
             ENVIRONMENT "FIRESTAFF_DM1_PC34_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_DOS_EN_Version-34.zip"
             LABELS "dm1;dos;pc34;real-media;combat;skip-safe")
+        add_test(NAME m11_dm1_pc34_first_monster_modern_art_probe
+            COMMAND test_m11_dm1_pc34_first_monster_combat_real)
+        set_tests_properties(m11_dm1_pc34_first_monster_modern_art_probe PROPERTIES
+            SKIP_RETURN_CODE 77
+            ENVIRONMENT "FIRESTAFF_DM1_PC34_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_DOS_EN_Version-34.zip;FIRESTAFF_DM1_T447_MODERN_ART_PROBE=1"
+            LABELS "dm1;dos;pc34;real-media;modern;render;skip-safe")
+        add_test(NAME m11_dm1_pc34_first_monster_modern_composite_probe
+            COMMAND test_m11_dm1_pc34_first_monster_combat_real)
+        set_tests_properties(m11_dm1_pc34_first_monster_modern_composite_probe PROPERTIES
+            SKIP_RETURN_CODE 77
+            ENVIRONMENT "FIRESTAFF_DM1_PC34_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_DOS_EN_Version-34.zip;FIRESTAFF_DM1_T447_MODERN_ART_PROBE=1;FIRESTAFF_DM1_T447_MODERN_COMPOSITE_PROBE=1"
+            LABELS "dm1;dos;pc34;real-media;modern;render;skip-safe")
+        add_test(NAME m11_dm1_pc34_t447_floor_item_probe
+            COMMAND test_m11_dm1_pc34_first_monster_combat_real)
+        add_test(NAME m11_dm1_pc34_t447_door_frame_probe
+            COMMAND test_m11_dm1_pc34_first_monster_combat_real)
+        set_tests_properties(m11_dm1_pc34_t447_door_frame_probe PROPERTIES
+            SKIP_RETURN_CODE 77
+            ENVIRONMENT "FIRESTAFF_DM1_PC34_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_DOS_EN_Version-34.zip;FIRESTAFF_DM1_T447_DOOR_FRAME_PROBE=1"
+            LABELS "dm1;dos;pc34;real-media;modern;render;skip-safe")
+        set_tests_properties(m11_dm1_pc34_t447_floor_item_probe PROPERTIES
+            SKIP_RETURN_CODE 77
+            ENVIRONMENT "FIRESTAFF_DM1_PC34_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_DOS_EN_Version-34.zip;FIRESTAFF_DM1_T447_ITEM_PROBE=1"
+            LABELS "dm1;dos;pc34;real-media;modern;render;skip-safe")
+        add_test(NAME m11_dm1_pc34_t447_item_scene_probe
+            COMMAND test_m11_dm1_pc34_first_monster_combat_real)
+        add_test(NAME m11_dm1_pc34_t447_frame_scene_probe
+            COMMAND test_m11_dm1_pc34_first_monster_combat_real)
+        add_test(NAME m11_dm1_pc34_static_entrance_probe
+            COMMAND test_m11_dm1_pc34_first_monster_combat_real)
+        set_tests_properties(m11_dm1_pc34_static_entrance_probe PROPERTIES
+            SKIP_RETURN_CODE 77
+            ENVIRONMENT "FIRESTAFF_DM1_PC34_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_DOS_EN_Version-34.zip;FIRESTAFF_DM1_STATIC_ENTRANCE_PROBE=1"
+            LABELS "dm1;dos;pc34;real-media;modern;render;skip-safe")
+        set_tests_properties(m11_dm1_pc34_t447_frame_scene_probe PROPERTIES
+            SKIP_RETURN_CODE 77
+            ENVIRONMENT "FIRESTAFF_DM1_PC34_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_DOS_EN_Version-34.zip;FIRESTAFF_DM1_T447_MODERN_ART_PROBE=1;FIRESTAFF_DM1_T447_FRAME_SCENE_PROBE=1"
+            LABELS "dm1;dos;pc34;real-media;modern;render;skip-safe")
+        set_tests_properties(m11_dm1_pc34_t447_item_scene_probe PROPERTIES
+            SKIP_RETURN_CODE 77
+            ENVIRONMENT "FIRESTAFF_DM1_PC34_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_DOS_EN_Version-34.zip;FIRESTAFF_DM1_T447_MODERN_ART_PROBE=1;FIRESTAFF_DM1_T447_ITEM_SCENE_PROBE=1"
+            LABELS "dm1;dos;pc34;real-media;modern;render;skip-safe")
+        add_test(NAME m11_dm1_pc34_public_projectile_modern_scene_probe
+            COMMAND test_m11_dm1_pc34_first_monster_combat_real)
+        set_tests_properties(m11_dm1_pc34_public_projectile_modern_scene_probe PROPERTIES
+            SKIP_RETURN_CODE 77
+            ENVIRONMENT "FIRESTAFF_DM1_PC34_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_DOS_EN_Version-34.zip;FIRESTAFF_DM1_PUBLIC_PROJECTILE_PROBE=1;FIRESTAFF_DM1_PUBLIC_PROJECTILE_MODERN_PROBE=1"
+            LABELS "dm1;dos;pc34;real-media;projectile;modern;render;skip-safe")
+        add_test(NAME m11_dm1_pc34_public_projectile_art_audit
+            COMMAND test_m11_dm1_pc34_first_monster_combat_real)
+        set_tests_properties(m11_dm1_pc34_public_projectile_art_audit PROPERTIES
+            SKIP_RETURN_CODE 77
+            ENVIRONMENT "FIRESTAFF_DM1_PC34_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_DOS_EN_Version-34.zip;FIRESTAFF_DM1_PUBLIC_PROJECTILE_PROBE=1"
+            LABELS "dm1;dos;pc34;real-media;projectile;render;skip-safe")
+        add_test(NAME m11_dm1_pc34_mummy_legal_retreat_audit
+            COMMAND test_m11_dm1_pc34_first_monster_combat_real)
+        set_tests_properties(m11_dm1_pc34_mummy_legal_retreat_audit PROPERTIES
+            SKIP_RETURN_CODE 77
+            ENVIRONMENT "FIRESTAFF_DM1_PC34_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_DOS_EN_Version-34.zip;FIRESTAFF_DM1_MUMMY_RETREAT_PROBE=1;FIRESTAFF_DM1_CREATURE_OVERDRAW_AUDIT=1"
+            LABELS "dm1;dos;pc34;real-media;creature;render;skip-safe")
+        add_test(NAME m11_dm1_pc34_next_mummy_frame_audit
+            COMMAND test_m11_dm1_pc34_first_monster_combat_real)
+        set_tests_properties(m11_dm1_pc34_next_mummy_frame_audit PROPERTIES
+            SKIP_RETURN_CODE 77
+            ENVIRONMENT "FIRESTAFF_DM1_PC34_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_DOS_EN_Version-34.zip;FIRESTAFF_DM1_NEXT_MUMMY_FRAME_AUDIT=1"
+            LABELS "dm1;dos;pc34;real-media;creature;render;skip-safe")
     endif()
 
     if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_m12_csb_fmtowns_scan_cache_real.c")
@@ -15287,11 +15533,74 @@ if(BUILD_TESTING)
             WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
         )
         set(_dm1_side_wall_test_environment
-            "FIRESTAFF_DM1_DATA_DIR=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/dos_extract/Dungeon-Master_DOS_EN_Version-34/DATA")
+            "FIRESTAFF_DM1_DATA_DIR=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/dos_extract/Dungeon-Master_DOS_EN_Version-34/DATA"
+            "SDL_VIDEODRIVER=offscreen")
         if(EXISTS "${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_Atari-ST_EN_Version-12.zip")
             list(APPEND _dm1_side_wall_test_environment
                 "FIRESTAFF_DM1_ATARI_ARROWS_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_Atari-ST_EN_Version-12.zip")
         endif()
+        add_test(
+            NAME m11_dm1_wall_sensor_draw_receipt_pc34
+            COMMAND test_m11_dm1_side_wall_ornament_host_presentation_receipt
+            WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+        )
+        add_test(
+            NAME m11_dm1_fake_wall_random_ornament_pc34
+            COMMAND test_m11_dm1_side_wall_ornament_host_presentation_receipt
+            WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+        )
+        add_test(
+            NAME m11_dm1_front_mirror_palette_pc34
+            COMMAND test_m11_dm1_side_wall_ornament_host_presentation_receipt
+            WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+        )
+        add_test(
+            NAME m11_dm1_live_wall_ornament_pc34
+            COMMAND test_m11_dm1_side_wall_ornament_host_presentation_receipt
+            WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+        )
+        add_test(
+            NAME m11_dm1_d0_walls_pc34
+            COMMAND test_m11_dm1_side_wall_ornament_host_presentation_receipt
+            WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+        )
+        set_tests_properties(m11_dm1_d0_walls_pc34 PROPERTIES
+            SKIP_RETURN_CODE 77
+            ENVIRONMENT "FIRESTAFF_DM1_DATA_DIR=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/dos_extract/Dungeon-Master_DOS_EN_Version-34/DATA;FIRESTAFF_DM1_D0_WALLS_ONLY=1"
+            LABELS "dm1;pc34;real-media;graphics;skip-safe")
+        set_tests_properties(m11_dm1_live_wall_ornament_pc34 PROPERTIES
+            SKIP_RETURN_CODE 77
+            ENVIRONMENT "FIRESTAFF_DM1_DATA_DIR=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/dos_extract/Dungeon-Master_DOS_EN_Version-34/DATA;FIRESTAFF_DM1_LIVE_ORNAMENT_ONLY=1"
+            LABELS "dm1;pc34;real-media;graphics;skip-safe")
+        set_tests_properties(m11_dm1_front_mirror_palette_pc34 PROPERTIES
+            SKIP_RETURN_CODE 77
+            ENVIRONMENT "FIRESTAFF_DM1_DATA_DIR=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/dos_extract/Dungeon-Master_DOS_EN_Version-34/DATA;FIRESTAFF_DM1_FRONT_MIRROR_ONLY=1;SDL_VIDEODRIVER=offscreen;SDL_AUDIODRIVER=dummy"
+            LABELS "dm1;pc34;real-media;graphics;skip-safe")
+        set_tests_properties(m11_dm1_fake_wall_random_ornament_pc34 PROPERTIES
+            SKIP_RETURN_CODE 77
+            ENVIRONMENT "FIRESTAFF_DM1_DATA_DIR=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/dos_extract/Dungeon-Master_DOS_EN_Version-34/DATA;FIRESTAFF_DM1_FAKE_WALL_ONLY=1"
+            LABELS "dm1;pc34;real-media;graphics;skip-safe")
+        add_test(
+            NAME m11_dm1_wall_sensor_final_compare_pc34
+            COMMAND test_m11_dm1_side_wall_ornament_host_presentation_receipt
+            WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+        )
+        set_tests_properties(m11_dm1_wall_sensor_final_compare_pc34 PROPERTIES
+            SKIP_RETURN_CODE 77
+            ENVIRONMENT "FIRESTAFF_DM1_DATA_DIR=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/dos_extract/Dungeon-Master_DOS_EN_Version-34/DATA;FIRESTAFF_DM1_SENSOR_RECEIPT_ONLY=1;FIRESTAFF_DM1_SENSOR_FINAL_THING=0x4c07;SDL_VIDEODRIVER=offscreen"
+            LABELS "dm1;pc34;real-media;graphics;skip-safe")
+        add_test(
+            NAME m11_dm1_unguarded_floor_item_pc34
+            COMMAND test_m11_dm1_side_wall_ornament_host_presentation_receipt
+            WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}")
+        set_tests_properties(m11_dm1_unguarded_floor_item_pc34 PROPERTIES
+            SKIP_RETURN_CODE 77
+            ENVIRONMENT "FIRESTAFF_DM1_DATA_DIR=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/dos_extract/Dungeon-Master_DOS_EN_Version-34/DATA;FIRESTAFF_DM1_UNGUARDED_ITEM_ONLY=1;SDL_VIDEODRIVER=offscreen"
+            LABELS "dm1;pc34;real-media;graphics;skip-safe")
+        set_tests_properties(m11_dm1_wall_sensor_draw_receipt_pc34 PROPERTIES
+            SKIP_RETURN_CODE 77
+            ENVIRONMENT "FIRESTAFF_DM1_DATA_DIR=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/dos_extract/Dungeon-Master_DOS_EN_Version-34/DATA;FIRESTAFF_DM1_SENSOR_RECEIPT_ONLY=1"
+            LABELS "dm1;pc34;real-media;graphics;skip-safe")
         set_tests_properties(m11_dm1_side_wall_ornament_host_presentation_receipt PROPERTIES
             SKIP_RETURN_CODE 77
             ENVIRONMENT "${_dm1_side_wall_test_environment}"
@@ -20161,6 +20470,7 @@ if(BUILD_TESTING)
     # skips cleanly when the user's hash-verified DM2 GDAT/G1 files are absent.
     add_executable(test_dm2_v1_gdat_scene_plan_viewport_real_data
         tests/test_dm2_v1_gdat_scene_plan_viewport_real_data.c
+        src/dm2/dm2_v2_scene_material_rgba.c
     )
     target_include_directories(test_dm2_v1_gdat_scene_plan_viewport_real_data PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/include
@@ -20218,6 +20528,7 @@ if(BUILD_TESTING)
 
     add_executable(test_dm2_v1_gdat_door_overlay_plan_real_data
         tests/test_dm2_v1_gdat_door_overlay_plan_real_data.c
+        src/dm2/dm2_v2_door_material_rgba.c
     )
     target_include_directories(test_dm2_v1_gdat_door_overlay_plan_real_data PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/include
@@ -20679,6 +20990,49 @@ if(BUILD_TESTING)
         firestaff_m12
         firestaff_m10
     )
+    if(FIRESTAFF_EXPERIMENTAL_DM2_GPU_SCENE AND FIRESTAFF_GLSLANG_VALIDATOR)
+        target_link_libraries(test_dm2_v1_dos_m11_new_game_real_media PRIVATE
+            firestaff_dm2_v2_gpu_scene SDL3::SDL3)
+        target_compile_definitions(test_dm2_v1_dos_m11_new_game_real_media
+            PRIVATE FIRESTAFF_DM2_V2_GPU_DOOR_TEST=1)
+        add_dependencies(test_dm2_v1_dos_m11_new_game_real_media
+            dm2_v2_door_panel_shaders dm2_v2_wall_panel_shaders)
+        add_test(NAME dm2_v2_live_gpu_door_dos_real_media
+            COMMAND test_dm2_v1_dos_m11_new_game_real_media
+                    --v2-live-door-gpu-only)
+        set_tests_properties(dm2_v2_live_gpu_door_dos_real_media PROPERTIES
+            SKIP_RETURN_CODE 77
+            ENVIRONMENT "SDL_VIDEODRIVER=offscreen;FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip;FIRESTAFF_DM2_DOOR_PANEL_VERT_SPV=${DM2_DOOR_VERT_SPV};FIRESTAFF_DM2_DOOR_PANEL_FRAG_SPV=${DM2_DOOR_FRAG_SPV}"
+            LABELS "dm2;gpu;door;sampled;live-frame;dos;offscreen;real-media;in-memory;skip-safe")
+        add_test(NAME dm2_v2_live_gpu_wall_sampled_dos_real_media
+            COMMAND test_dm2_v1_dos_m11_new_game_real_media
+                    --v2-live-wall-sampled-only)
+        set_tests_properties(dm2_v2_live_gpu_wall_sampled_dos_real_media PROPERTIES
+            SKIP_RETURN_CODE 77
+            ENVIRONMENT "SDL_VIDEODRIVER=offscreen;FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip;FIRESTAFF_DM2_WALL_PANEL_VERT_SPV=${DM2_WALL_VERT_SPV};FIRESTAFF_DM2_WALL_PANEL_FRAG_SPV=${DM2_WALL_FRAG_SPV}"
+            LABELS "dm2;gpu;wall;sampled;live-frame;dos;offscreen;real-media;in-memory;skip-safe")
+        add_test(NAME dm2_v2_live_gpu_wall_composite_dos_real_media
+            COMMAND test_dm2_v1_dos_m11_new_game_real_media
+                    --v2-live-wall-composite-only)
+        set_tests_properties(dm2_v2_live_gpu_wall_composite_dos_real_media PROPERTIES
+            SKIP_RETURN_CODE 77
+            ENVIRONMENT "SDL_VIDEODRIVER=offscreen;FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip;FIRESTAFF_DM2_WALL_PANEL_VERT_SPV=${DM2_WALL_VERT_SPV};FIRESTAFF_DM2_WALL_PANEL_FRAG_SPV=${DM2_WALL_FRAG_SPV}"
+            LABELS "dm2;gpu;wall;composite;live-frame;dos;offscreen;real-media;in-memory;skip-safe")
+        add_test(NAME dm2_v2_live_wall_batch_gpu_dos_real_media
+            COMMAND test_dm2_v1_dos_m11_new_game_real_media
+                    --v2-live-wall-batch-gpu-only)
+        set_tests_properties(dm2_v2_live_wall_batch_gpu_dos_real_media PROPERTIES
+            SKIP_RETURN_CODE 77
+            ENVIRONMENT "SDL_VIDEODRIVER=offscreen;FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip;FIRESTAFF_DM2_WALL_PANEL_VERT_SPV=${DM2_WALL_VERT_SPV};FIRESTAFF_DM2_WALL_PANEL_FRAG_SPV=${DM2_WALL_FRAG_SPV}"
+            LABELS "dm2;v2;gpu;wall;batch;composite;live-frame;dos;offscreen;real-media;in-memory;skip-safe")
+        add_test(NAME dm2_v2_live_gpu_wall_dos_real_media
+            COMMAND test_dm2_v1_dos_m11_new_game_real_media
+                    --v2-live-wall-gpu-only)
+        set_tests_properties(dm2_v2_live_gpu_wall_dos_real_media PROPERTIES
+            SKIP_RETURN_CODE 77
+            ENVIRONMENT "SDL_VIDEODRIVER=offscreen;FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip"
+            LABELS "dm2;gpu;wall;live-frame;dos;offscreen;real-media;in-memory;skip-safe")
+    endif()
     if(NOT MSVC)
         target_compile_options(test_dm2_v1_dos_m11_new_game_real_media PRIVATE
             -Wall -Wextra -Werror -O2
@@ -20699,6 +21053,42 @@ if(BUILD_TESTING)
         SKIP_RETURN_CODE 77
         ENVIRONMENT "FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip"
         LABELS "dm2;v2;dos;door;new-game;real-media;in-memory;skip-safe")
+    add_test(NAME dm2_v2_live_wall_dos_real_media
+        COMMAND test_dm2_v1_dos_m11_new_game_real_media --v2-live-wall-only)
+    set_tests_properties(dm2_v2_live_wall_dos_real_media PROPERTIES
+        SKIP_RETURN_CODE 77
+        ENVIRONMENT "FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip"
+        LABELS "dm2;v2;dos;wall;new-game;real-media;in-memory;skip-safe")
+    add_test(NAME dm2_v2_live_wall_batch_dos_real_media
+        COMMAND test_dm2_v1_dos_m11_new_game_real_media
+                --v2-live-wall-batch-only)
+    set_tests_properties(dm2_v2_live_wall_batch_dos_real_media PROPERTIES
+        SKIP_RETURN_CODE 77
+        ENVIRONMENT "FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip"
+        LABELS "dm2;v2;dos;wall;batch;new-game;real-media;in-memory;skip-safe")
+    add_test(NAME dm2_v1_dos_action_hand_click_real_media
+        COMMAND test_dm2_v1_dos_m11_new_game_real_media
+                --new-game-action-hand-click-only)
+    set_tests_properties(dm2_v1_dos_action_hand_click_real_media PROPERTIES
+        SKIP_RETURN_CODE 77
+        ENVIRONMENT "FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip"
+        LABELS "dm2;dos;action-hand;right-panel;new-game;real-media;in-memory;skip-safe")
+    add_executable(test_dm2_v2_scene_mesh_real_media
+        tests/test_dm2_v2_scene_mesh_real_media.c)
+    target_include_directories(test_dm2_v2_scene_mesh_real_media PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    target_link_libraries(test_dm2_v2_scene_mesh_real_media PRIVATE
+        firestaff_dm2_v2)
+    if(NOT MSVC)
+        target_compile_options(test_dm2_v2_scene_mesh_real_media PRIVATE
+            -Wall -Wextra -Werror -O2)
+    endif()
+    add_test(NAME dm2_v2_scene_mesh_dos_real_media
+        COMMAND test_dm2_v2_scene_mesh_real_media
+            "${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/data/dungeon.dat")
+    set_tests_properties(dm2_v2_scene_mesh_dos_real_media PROPERTIES
+        SKIP_RETURN_CODE 77
+        LABELS "dm2;v2;mesh;faces;dos;real-media;in-memory;skip-safe")
     add_test(NAME dm2_v1_dos_outdoor_map41_frame_real_media
         COMMAND test_dm2_v1_dos_m11_new_game_real_media --outdoor-map41-frame-only)
     set_tests_properties(dm2_v1_dos_outdoor_map41_frame_real_media PROPERTIES
@@ -61249,6 +61639,21 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_m11_pixel_grid_v2_gate.c")
         LABELS "renderer;v1;v2;pixel-grid;skip-safe")
 endif()
 
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_m11_next_viewport_texture.c")
+    add_executable(test_m11_next_viewport_texture
+        tests/test_m11_next_viewport_texture.c)
+    target_link_libraries(test_m11_next_viewport_texture PRIVATE firestaff_m11)
+    if(NOT MSVC)
+        target_compile_options(test_m11_next_viewport_texture PRIVATE
+            -Wall -Wextra -Werror)
+    endif()
+    add_test(NAME m11_next_viewport_texture
+        COMMAND test_m11_next_viewport_texture)
+    set_tests_properties(m11_next_viewport_texture PROPERTIES
+        ENVIRONMENT "SDL_VIDEODRIVER=offscreen;SDL_RENDER_DRIVER=software"
+        LABELS "dm2;renderer;viewport;offscreen;skip-safe")
+endif()
+
 # M12 save browser export/import: file-copy backup and restore path for
 # firestaff-*.sav entries without overwriting existing imported saves.
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_save_browser_export_import_m12.c"
@@ -80239,3 +80644,78 @@ endif()
 
 # Optional DM1 geometric GPU backend; kept outside classic M11 linkage.
 include(cmake/DM1ModernGl.cmake)
+
+# Optional synthetic Modern HDRI preview admission; independent of V2.2 media.
+add_library(firestaff_dm1_modern_hdri STATIC src/engine/dm1_modern_hdri.c)
+add_executable(test_dm1_modern_source_visibility tests/test_dm1_modern_source_visibility.c)
+target_include_directories(test_dm1_modern_source_visibility PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+add_test(NAME dm1_modern_source_visibility COMMAND test_dm1_modern_source_visibility)
+target_include_directories(firestaff_dm1_modern_hdri PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(firestaff_m11 PUBLIC firestaff_dm1_modern_hdri)
+
+# Read-only PC34 door-art snapshot; no Modern host or GPU registration.
+add_library(firestaff_dm1_modern_door_zone STATIC
+    src/engine/dm1_modern_door_zone.c)
+target_include_directories(firestaff_dm1_modern_door_zone PUBLIC
+    ${CMAKE_CURRENT_SOURCE_DIR}/include)
+add_library(firestaff_dm1_modern_door_bitmap STATIC
+    src/engine/dm1_modern_door_bitmap.c)
+target_link_libraries(firestaff_dm1_modern_door_bitmap PUBLIC
+    firestaff_dm1_modern_door_zone)
+if(TARGET firestaff_dm1_modern_gl)
+    target_link_libraries(firestaff_dm1_modern_gl PUBLIC
+        firestaff_dm1_modern_door_zone)
+endif()
+target_link_libraries(firestaff_m11 PRIVATE firestaff_dm1_modern_door_bitmap)
+if(BUILD_TESTING)
+    add_executable(test_dm1_modern_door_bitmap
+        tests/test_dm1_modern_door_bitmap.c)
+    target_link_libraries(test_dm1_modern_door_bitmap PRIVATE
+        firestaff_dm1_modern_door_bitmap firestaff_m11 firestaff_m12 firestaff_zip_extract)
+    add_test(NAME dm1_modern_door_bitmap COMMAND test_dm1_modern_door_bitmap)
+endif()
+
+if(BUILD_TESTING AND TARGET firestaff_dm1_modern_gl)
+    if(TARGET test_m11_dm1_pc34_first_monster_combat_real)
+        target_link_libraries(test_m11_dm1_pc34_first_monster_combat_real PRIVATE
+            firestaff_dm1_modern_gl SDL3::SDL3)
+        target_compile_definitions(test_m11_dm1_pc34_first_monster_combat_real
+            PRIVATE FIRESTAFF_T447_GL=1)
+    endif()
+    add_executable(test_dm1_modern_door_panel_gl
+        tests/test_dm1_modern_door_panel_gl.c)
+    target_link_libraries(test_dm1_modern_door_panel_gl PRIVATE
+        firestaff_dm1_modern_door_bitmap firestaff_dm1_modern_gl
+        firestaff_dm1_modern_hdri
+        firestaff_m11 firestaff_m12 firestaff_zip_extract SDL3::SDL3 m)
+    add_test(NAME dm1_modern_door_panel_gl COMMAND test_dm1_modern_door_panel_gl)
+    add_executable(test_dm1_modern_d3c_ornament_gl
+        tests/test_dm1_modern_d3c_ornament_gl.c)
+    target_link_libraries(test_dm1_modern_d3c_ornament_gl PRIVATE
+        firestaff_dm1_modern_door_bitmap firestaff_dm1_modern_gl
+        firestaff_m11 firestaff_m12 firestaff_zip_extract SDL3::SDL3 m)
+    add_test(NAME dm1_modern_d3c_ornament_gl
+        COMMAND test_dm1_modern_d3c_ornament_gl)
+    add_executable(test_dm1_modern_t447_button_gl
+        tests/test_dm1_modern_t447_button_gl.c)
+    target_link_libraries(test_dm1_modern_t447_button_gl PRIVATE
+        firestaff_dm1_modern_gl firestaff_m11 firestaff_m12
+        firestaff_zip_extract SDL3::SDL3 m)
+    add_test(NAME dm1_modern_t447_button_gl
+        COMMAND test_dm1_modern_t447_button_gl)
+    add_executable(test_dm1_modern_closed_grate_source
+        tests/test_dm1_modern_closed_grate_source.c)
+    target_link_libraries(test_dm1_modern_closed_grate_source PRIVATE
+        firestaff_m11 firestaff_m12 firestaff_zip_extract SDL3::SDL3 m)
+    add_test(NAME dm1_modern_closed_grate_source
+        COMMAND test_dm1_modern_closed_grate_source)
+endif()
+add_executable(test_dm1_modern_hdri tests/test_dm1_modern_hdri.c)
+target_sources(test_dm1_modern_hdri PRIVATE src/engine/dm1_modern_scene.c)
+target_link_libraries(test_dm1_modern_hdri PRIVATE firestaff_dm1_modern_hdri)
+if(UNIX)
+    target_link_libraries(test_dm1_modern_hdri PRIVATE m)
+endif()
+add_test(NAME dm1_modern_hdri COMMAND test_dm1_modern_hdri
+    ${CMAKE_CURRENT_SOURCE_DIR}/assets-v2/dm1/modern-hdri-preview/synthetic_atrium.pfm
+    ${CMAKE_CURRENT_BINARY_DIR})

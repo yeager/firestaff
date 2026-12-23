@@ -51,7 +51,7 @@ int main(int argc, char **argv)
           north.cells[4].raw_tile ==
               dm2_v1_dungeon_get_tile_raw(&dungeon, 0, 1, 8),
           "center retains the source raw tile");
-    for (i = 0; i < 9; ++i) {
+    for (i = 0; i < DM2_V2_SCENE_CELL_COUNT; ++i) {
         const DM2_V2_SceneCell *cell = &north.cells[i];
         int raw = dm2_v1_dungeon_get_tile_raw(&dungeon, 0,
                                               cell->map_x, cell->map_y);
@@ -60,7 +60,7 @@ int main(int argc, char **argv)
             CHECK(cell->raw_tile == raw && cell->square_type ==
                 dm2_v1_dungeon_get_square_type(&dungeon, 0,
                                                 cell->map_x, cell->map_y),
-                "all nine cells retain original tile identity");
+                "all cells retain original tile identity");
         }
     }
     CHECK(dm2_v2_scene_capture_cells(&dungeon, 0, 1, 8, 0, &repeat) &&
@@ -69,10 +69,14 @@ int main(int argc, char **argv)
     CHECK(dm2_v2_scene_capture_cells(&dungeon, 0, 1, 8, 1, &east) &&
           east.cells[1].map_x == 0 && east.cells[1].map_y == 8 &&
           east.cells[7].map_x == 2 && east.cells[7].map_y == 8 &&
+          east.cells[10].map_x == 3 && east.cells[10].map_y == 8 &&
+          east.cells[13].map_x == 4 && east.cells[13].map_y == 8 &&
+          north.cells[10].map_x == 1 && north.cells[10].map_y == 6 &&
+          north.cells[13].map_x == 1 && north.cells[13].map_y == 5 &&
           east.source_hash != north.source_hash,
-          "camera-relative forward axis rotates with the party");
+          "camera-relative depth-three axis rotates with the party");
     CHECK(dm2_v2_scene_capture_cells(&dungeon, 0, 0, 0, 0, &edge) &&
-          edge.valid_count < 9 && !edge.cells[0].valid,
+          edge.valid_count < DM2_V2_SCENE_CELL_COUNT && !edge.cells[0].valid,
           "map edge remains explicitly invalid");
     CHECK(!dm2_v2_scene_capture_cells(&dungeon, dungeon.level_count,
                                       1, 8, 0, &repeat) &&
@@ -80,6 +84,6 @@ int main(int argc, char **argv)
           "invalid map and direction fail closed");
     dm2_v1_dungeon_free(&dungeon);
     free(bytes);
-    puts("PASS: authentic DOS 3x3 source-cell snapshot");
+    puts("PASS: authentic DOS 3x5 source-cell snapshot");
     return 0;
 }

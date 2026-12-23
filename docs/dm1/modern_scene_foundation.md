@@ -14,21 +14,75 @@ GGX direct-light term, approximate environment diffuse and specular terms,
 distance haze, and an ACES-inspired output transform. Missing textures use
 material constants. The first corridor scene needs no private art assets.
 
+An optional `Dm1ModernAtmosphere` layer adds height-aware Beer-Lambert
+extinction and linear HDR in-scattering color after the existing mild distance
+haze. Density zero disables the new layer. Opacity is capped at 0.35 on walls
+and floors, and 0.15 on door/object/magic material IDs, preserving at least
+65% or 85% of the shaded clue respectively. CPU and GL use the same formula;
+this is single-scattering-inspired depth fog, not volumetric ray marching.
+In a bounded 448 × 272 corridor with density 0.12 and height falloff 1.3,
+CPU/GPU HDR MAE was 0.0021 across matching geometry. A close procedural door
+remained visible in a visual check. On the local machine, 30 CPU frames took
+0.31 seconds before and 0.35 seconds with atmosphere; 50 GPU 320 × 200
+frames with synchronous readback rounded to 0.09 seconds both ways. These
+measurements do not include live host presentation and do not establish a
+GPU cost ceiling. The live host leaves this layer disabled by default.
+
 An optional CPU postprocess consumes the produced buffers with explicit
 strengths for a local bright-pass bloom, velocity-sampled blur, and a
 depth/normal-based contact occlusion approximation. A caller-owned scratch
 buffer keeps it allocation-free. These are bounded screen-space effects, not
 physically accurate contact shadows or full temporal reconstruction.
 
+By default, the live GL host reads its HDR/depth/normal/velocity buffers back
+and uses the CPU postprocess. An optional GL presentation path can instead tone
+map and apply a local bright-pass bloom and three-sample velocity blur before
+LDR readback. The optional GPU presentation can also apply the CPU-reference
+four-neighbor depth/normal contact occlusion. A separate opt-in GPU temporal
+resolve reprojects HDR history using velocity, depth, normals, and a
+neighborhood clamp. A separate bounded GL presentation API can apply the
+source primitive floor shadow in linear HDR before temporal resolve and the
+other post effects. The live host can opt into GPU presentation for validated
+non-temporal, no-contact scenes with
+`FIRESTAFF_DM1_MODERN_GPU_PRESENT=1`; unsupported combinations retain CPU
+postprocessing. The combined GPU path still needs live original-media object
+visibility and full-frame parity checks.
+Both paths use bounded
+approximations rather than multiscale bloom, full scene-space ambient
+occlusion, or physically accurate motion integration.
+
+An optional `dm1_modern_exposure_update()` samples every other HDR pixel into
+a 64-bin log-luminance histogram, trims the darkest and brightest 5%, and
+adapts a caller-owned exposure toward a configurable middle gray. Pass its
+value to the existing tone mapper; reset it after camera cuts or scene changes.
+A 448 × 272 local benchmark measured
+14.3 ms for 100 updates (~0.14 ms/update), excluding rendering and readback.
+The live host can enable exposure explicitly with
+`FIRESTAFF_DM1_MODERN_EXPOSURE=1`; it remains off by default.
+
 A separate temporal resolve keeps caller-owned HDR, depth, and normal history.
 It reprojects by the current velocity buffer, rejects large depth or normal
 changes, clamps history to the current 3 × 3 color range, and exposes an
 explicit camera-cut reset. This is a temporal accumulation foundation; the
-host must add subpixel projection jitter and stable animated-object velocities
-before it can be called full temporal antialiasing.
+host must supply stable animated-object velocities before it can be called
+full temporal antialiasing. The camera carries current and previous subpixel
+jitter in pixel units. CPU rays, sprite projection, GPU clip positions, and
+both motion-vector paths use those values. `dm1_modern_camera_advance_jitter()`
+supplies a repeating eight-sample Halton sequence and shifts the prior
+offsets. The host must call it once per Modern frame and reset temporal
+history after camera cuts.
+The 3 × 3 temporal neighborhood clamp now scans RGB together once per pixel.
+On a bounded 448 × 272 synthetic frame, 30 resolves measured 86.4 ms before
+and 72.5 ms after on the local CPU; the final HDR byte hash was identical.
+This microbenchmark excludes scene rendering, postprocessing, and presentation.
+For widths up to 512 pixels, a separable horizontal/vertical clamp now uses
+three bounded scanline buffers (36 KiB stack) and preserves the direct 3 × 3
+fallback for wider frames. At 448 × 272 the same 30-resolve benchmark measured
+73.1 ms before and 59.3 ms after this pass, with the same final HDR byte hash.
+The focused test compares fast and direct paths exactly at widths 512/513.
 
-This foundation does not yet include tangent-space normal mapping, complete
-door/creature/item geometry, general 3D shadow maps, probe or screen-space reflections,
+This foundation does not yet include complete door/creature/item geometry,
+general 3D shadow maps, probe or screen-space reflections,
 or complete temporal antialiasing.
 The velocity buffer supplies camera-motion data for later
 postprocessing; moving objects need their own previous transforms. Dynamic
@@ -47,6 +101,12 @@ material ID, and optional reviewed sprite art; missing art uses neutral
 material color. These are provisional shapes, not source-authenticated object
 models or animations.
 
+Closed source-class doors in the CPU renderer have an inset dark double-leaf
+slab, stone jamb and lintel, center seam, iron bands, and paired handles.
+The slab uses the door material's procedural or reviewed texture slots and
+the frame uses stone. These are geometric/procedural placeholders, not the
+authenticated classic door artwork.
+
 `dm1_modern_scene_bridge` performs that mapping through
 `m11_v22_shape_for_cell()` and `m11_v22_material_get()`. The host supplies the
 live door/fake-wall blocking state; the bridge never decides gameplay
@@ -59,11 +119,22 @@ copying a scene struct. The bridge is a separate
 link unit because it depends on the V2.2 shape library; classic M11 users do
 not need that dependency.
 
+`dm1_modern_reviewed_assets` accepts only an admitted V2.2 runtime art gate
+whose manifest path matches the active finished-art gate. For the source-backed
+wall, floor, and door material IDs, it decodes only slots classified REAL by
+that gate, bounds source PNG dimensions to 2048 × 2048, and downsamples each
+to an owned 64 × 64 RGBA texture. `dm1_modern_reviewed_texture()` is the
+resolver passed to `dm1_modern_scene_bind_v22_materials()`. Missing,
+placeholder, or undecodable slots retain the procedural scene maps. The
+asset owner must outlive every scene bound to its pointers; reloading assets
+requires rebinding scene materials and uploading GPU materials again. This
+path reads admitted installed files only and never extracts game media.
+
 ## Optional OpenGL prototype
 
 `dm1_modern_gl` is a separate SDL OpenGL 3.3 core backend. It compiles small
 GLSL shaders at runtime, avoiding a mandatory external SPIR-V toolchain. It
-builds exposed wall faces plus floor and ceiling quads from the same scene
+builds bounded wall faces plus floor and ceiling quads from the same scene
 grid, shades base color/roughness/metallic with a GGX direct-light term, and
 draws to real GPU HDR RGBA16F, unsigned material-ID, and 32-bit depth
 attachments, plus floating world-normal and motion-vector attachments.
@@ -89,10 +160,104 @@ mapped by the bridge. This 2.5D map assumes the light is within corridor
 height; it does not shadow raised objects, ceilings, billboards, or lights
 above walls. A full cubemap would require six light-facing mesh passes and
 dedicated dynamic occluder geometry. Reflections are not
-physically accurate. The backend does not yet submit creatures, items,
-projectiles, or doors as distinct mesh assets. It requires a current SDL_GL
-3.3 context and remains a renderable foundation rather than a complete AAA
-pipeline.
+physically accurate. The GPU backend submits centered source-class doors as
+inset double slabs with stone frames. Creature, item, and projectile primitives
+use bounded camera-facing quads with depth, material ID, normal, and motion
+attachments. Optional reviewed RGBA sprites are sampled from a 64 × 64 layer
+per primitive, with alpha cutout; without them the material provides a neutral
+placeholder. Doors use a cardinal plane chosen from the camera side, and
+sprites do not supply authored 3D meshes or animation. Unsupported source
+states still require a classic or CPU fallback. The backend requires a current
+SDL_GL 3.3 context and remains a renderable foundation rather than a complete
+AAA pipeline.
+
+One static creature study is available to the optional GPU path: source
+creature type 1, the ReDMCSB swamp slime. The caller must set
+`Dm1ModernPrimitive.sourceCreatureType` from the source group record. A
+reproducible generator in `tools/dm1_modern_generate_study_mesh.py` bakes the
+repository's reviewed `swamp-slime.glb` into bounded positions, normals,
+vertex colours, triangle indices, and per-vertex roughness. The GPU scales it
+to the source primitive's placement and dimensions and writes the same depth,
+material ID, normal, and velocity attachments as other geometry. Other types
+still use the reviewed sprite or neutral billboard. The study is a static
+rest pose without animation, normal texture, or authored distance variants;
+its vertex normals and four GLB material roughness factors drive the PBR
+shader. It does not replace source gameplay or authenticated classic art.
+The GLB contains no UV coordinates, images, samplers, normal texture, or
+roughness texture. The Blender study instead uses object-coordinate Noise
+through a Bump node on selected surfaces; that graph is not in the GLB.
+`creatureMeshDetailStrength` defaults to zero. When explicitly enabled, the
+GPU samples a deterministic 64 × 64 procedural tile in three planes using
+mesh-local positions and blends subtle normal and roughness variation. This
+is a bounded visual approximation, not an exported or reviewed material map.
+Geometry, material ID, depth, and gameplay are unchanged by this option.
+
+For source-class doors, the GPU stone jamb extends beyond the tile by a
+camera-distance-dependent amount. This matches the CPU ray marcher, which
+advances an oblique door hit from the tile entry face to its center; it is a
+view-dependent parity measure rather than physical door geometry.
+In the original map-0 door at party `(1,3,N)`, the CPU marcher hits the door
+cell `(1,2)` at its entry edge, then advances the ray to the door center
+without checking the adjacent wall `(2,2)`. The GPU depth test correctly
+keeps that wall in front of the projected stone wing near the right viewport
+edge. Its west-facing normal also receives less direct light, so the two
+views visibly diverge. Closed source doors therefore remain on the CPU
+presentation path until source-faithful door visibility is resolved; the GPU
+door geometry is an opt-in prototype.
+
+The CPU reference now builds the same radial depth map when a point light is
+active, so wall contact occlusion can be compared on both paths. An optional
+`pointShadowSoftnessRadians` samples three angular directions around the
+receiver; zero keeps the original hard shadow. This is a bounded penumbra
+filter, not a physical area-light integration: it cannot resolve vertical
+occluder shape or dynamic object shadows. A focused hidden-GL test verifies
+that a wall blocks floor illumination and that CPU/GPU softness deltas agree.
+On the local 448 × 272 CPU corridor benchmark, 30 point-lit frames measured
+0.31 seconds before the CPU shadow and 0.35 seconds with 0.08-radian softness.
+The 320 × 200 offscreen GPU 50-frame timing rounded to 0.07 seconds both
+before and after; that coarse result does not establish a GPU cost ceiling.
+
+The GL projection uses the same horizontal field-of-view convention as the
+CPU reference. A same-scene 448 × 272 corridor check found zero material-ID
+mismatches across 121,856 pixels and negligible depth error. This verifies
+geometry/projection agreement for that bounded scene; lighting and full DM1
+art parity still require separate comparison.
+An adjacent-solid near-wall case exposed a mesh culling mismatch: the CPU
+marcher skips the camera's starting cell and hits the next solid boundary,
+while the GL mesh had omitted faces between solid cells. GL now submits every
+bounded solid-cell face but skips the camera's own solid cell. At camera
+(1.5, 3.5) facing east with both the party cell and east neighbor solid,
+CPU and GL center depth both read 0.5 tile and the same inward-facing normal;
+the 448 × 272 reference has zero material-ID mismatches and HDR MAE 0.0015.
+The CPU and GPU shaders now use the same tangent basis for normal maps. On the
+same 448 × 272 scene with identical materials, environment, and directional
+light, linear HDR RGB mean absolute error across 365,568 channel samples fell
+from 0.0061 to 0.0025; the 99th-percentile absolute error fell from 0.0392
+to 0.0077. Remaining differences include texture sampling and approximated
+environment specular lighting. This is a corridor reference, not a live art
+parity result.
+
+`dm1_modern_gl_adapter` owns a hidden SDL_GL 3.3 context and lazily creates or
+resizes the backend for a caller-owned `Dm1ModernFrame`. It restores the
+caller's prior GL context after each render and returns zero on failure for
+the host's CPU fallback. The host supplies a material revision number and
+increments it when texture pixels, environment, or material constants change;
+grid, camera, and light values are read each frame. Rendering currently reads
+HDR, depth, and material IDs synchronously from the GPU, plus normal and
+velocity when their frame buffers are present. This transfers several bytes
+per pixel and can stall the GPU; the hidden-window 96 × 64 adapter smoke took
+about 0.07 seconds for initialization and 22 frames on the local offscreen
+driver, which is not a production frame-time estimate. The adapter requires
+SDL video already initialized on the render thread and does not change the
+classic renderer's window or context.
+
+The host-facing `dm1_modern_backend_registry` contains only a callback and
+caller pointer. Core M11 code can request a Modern frame through it and use
+the CPU reference when it returns zero. The desktop application registers the
+offscreen GL adapter at startup only when the optional GL target is built,
+then unregisters and destroys it after M11 exits. M11 tests therefore have
+no GL link dependency. Registration and rendering occur on the application
+render thread; the registry is not a cross-thread dispatch queue.
 
 Local feasibility check: SDL3 3.4.14 created a hidden OpenGL core context on
 Mesa 4.6/GLSL 4.60. The hidden-window test rendered a 96 × 64 corridor into
@@ -104,3 +269,65 @@ the depth-aware temporal resolver. A local 50-frame 320 × 200 render and
 readback benchmark of all five attachments took 0.06 seconds with optimized
 code on this host. This excludes the full application and is not a gameplay
 frame rate.
+
+## Live Modern DM1 frame timing
+
+The original PC 3.4 DM1 media was launched in the 640 × 400 Modern presentation
+with `FIRESTAFF_DM1_MODERN_3D=1` and SDL's offscreen video driver. The Modern
+viewport was 448 × 272. A scripted series of actual HUD clicks alternated
+`click:610:270` (turn right to west) and `click:495:270` (turn left to south),
+with `wait:30` between clicks. The run used `--duration 11000`; eight of the
+eleven scripted turns completed. Source outcome serials 1, 3, 5, and 7 all
+reported `turned=1` at map 0, party (1,3), facing west. The intervening south
+frames used the classic fallback because nearby source visuals remain outside
+the geometric preview. The values below are `draw-to-present-return-ms` from
+those four west-facing source outcomes, including the Modern render and SDL
+present call; physical display scanout was not measured.
+
+| Mode | West frame times (ms) | Warm median (ms) | Warm worst (ms) |
+| --- | --- | ---: | ---: |
+| CPU preview | 16.233, 14.739, 15.615, 14.708 | 14.739 | 15.615 |
+| GPU preview, `FIRESTAFF_DM1_MODERN_GPU=1` | 56.914, 8.698, 9.632, 9.751 | 9.632 | 9.751 |
+| CPU temporal resolve, `FIRESTAFF_DM1_MODERN_TAA=1` | 17.631, 16.047, 16.213, 15.610 | 16.047 | 16.213 |
+
+Warm statistics exclude the first west frame. The first GPU frame paid a
+56.914 ms context/upload cost; subsequent west frames stayed below 10 ms in
+this small sample. Warm temporal resolve added about 1.3 ms to the CPU median.
+Each west frame followed a south-facing classic frame, so the host reset its
+temporal history before the next west frame. These values measure resolve and
+reset overhead, not stable multi-frame temporal accumulation. GPU and temporal
+resolve remain separate opt-in flags. A prior same-pose west capture had exact
+HUD pixels and CPU/GPU viewport RGB mean absolute error 2.02; this timing run
+did not capture screenshots.
+
+### Stable temporal-history replay
+
+To measure accumulation rather than repeated resets, a second original-media
+run made one actual `click:610:270` turn from the Hall start to map 0,
+party (1,3), facing west, then held that pose for `--duration 12000`. The
+640 × 400 offscreen presentation used the same 448 × 272 Modern viewport.
+`FIRESTAFF_DM1_MODERN_3D=1` was set in both runs; only the second added
+`FIRESTAFF_DM1_MODERN_TAA=1`. Temporary, uncommitted instrumentation timed
+each complete Modern host presentation with `SDL_GetPerformanceCounter` and
+recorded camera-cut, history-valid, and jitter counters. It was removed from
+the shared checkout after the test. The timer includes scene setup/render,
+postprocessing, tone mapping, HUD composition, and the SDL present return;
+it excludes source outcome/draw time and physical display scanout.
+
+Both runs presented 22 Modern frames at the fixed pose. Frame 1 was a camera
+cut. TAA reused valid history on all following 21 frames (`cut=0`) and
+advanced the Halton jitter counter to 22. Fixed exposure and CPU rendering
+were used in both runs; GPU and eye adaptation remained off.
+
+| Mode | First frame (ms) | Warm median (ms) | Warm worst (ms) |
+| --- | ---: | ---: | ---: |
+| CPU preview, TAA off | 17.149 | 15.640 | 18.171 |
+| CPU preview, TAA on | 18.012 | 17.125 | 18.331 |
+
+Warm statistics cover frames 2–22. TAA added 1.485 ms to the warm median
+and its 17.125 ms median exceeded the 16.7 ms frame target on this host.
+The final TAA viewport differed from the fixed-view screenshot by RGB mean
+absolute error 0.342, while every pixel outside the viewport, including the
+HUD, matched. Both runs reported the same source turn outcome (`turned=1`,
+`moved=0`). TAA remains opt-in; this receipt verifies history reuse and
+input/HUD isolation, not a sustained 60 FPS guarantee.

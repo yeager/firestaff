@@ -29,6 +29,55 @@
   original-media GPU probes pass; live M11 presentation and matched
   emulator visual parity remain open.
 
+- Capture the actual presented SDL output for explicit DM2 GPU preview
+  screenshots, including the dungeon texture overlay.
+- Add an experimental DM2 V2 GPU dungeon preview behind an explicit runtime
+  flag. It presents source-derived mesh geometry while retaining V1 gameplay
+  and HUD; incomplete materials and record geometry keep normal play on V1.
+- Verify an opt-in SDL GPU scene can share M11's GPU device and present through
+  the one-frame DM2 dungeon texture overlay without CPU readback.
+- Record the authenticated DOS DM2 V2 dungeon rectangle and hashes in the
+  optional live scene. Add a one-frame SDL texture overlay for that rectangle
+  while preserving the indexed HUD. Live GPU scene composition remains open.
+- Add a bounded RGBA8 conversion for DM2 V2 door images that preserves the
+  original local palette and transparency key, with an opt-in sRGB GPU upload
+  and sampled camera-facing panel pass validated by synthetic and DOS
+  original-media offscreen readback. Playable GPU viewport composition remains
+  open. A mounted DOS New Game frame also passes from its accepted V1 door
+  command and active palette to GPU sampled readback after V1 redraws. The
+  material snapshot survives release of V1 decoded door pixels.
+- Preserve depth between the opt-in DM2 V2 GPU scene and sampled door passes.
+  An offscreen cube/door fixture verifies front and rear occlusion; source
+  placement and playable viewport composition remain open.
+- Map a fully sourced closed DM2 door to the optional V2 scene's unit-cell
+  center, with a mounted DOS pose check. Panel dimensions and animation still
+  need source matching before playable composition.
+- Allow the opt-in DM2 V2 door texture upload to be recorded in the same GPU
+  command buffer as scene rendering, removing its per-upload fence wait from
+  that path. A bounded exact-pixel texture cache avoids repeated uploads;
+  playable frame ownership and cache eviction remain open.
+- Extend the DM2 V2 read-only dungeon window to three tiles ahead and select
+  mounted distance-two and distance-three door image entries.
+- Extend the opt-in DM1 Modern viewport with source-owned doors, pits, stairs,
+  nearby object billboards, reviewed texture binding, and an optional GPU
+  renderer. Add opt-in temporal filtering and HDR exposure controls. The
+  original-media west view agrees closely between CPU and GPU; complete scene
+  coverage, final artwork, and campaign verification remain open.
+- Add bounded depth atmosphere and static-cell contact shadow controls to the
+  Modern renderer, plus a static swamp-slime mesh study in the optional GPU
+  path. Other creatures still use billboards; the closed-door source view
+  remains on the CPU path until GPU visibility matches it.
+- Add an explicit opt-in admission path and reproducible synthetic preview
+  maps for Modern wall, floor, and door albedo, normal, and roughness. The
+  pack is disabled by default and creates no V2.2 review receipt. A separate
+  bounded HDRI preview supplies optional image-based lighting without claiming
+  dynamic scene reflections.
+- Capture the original PC 3.4 first-Mummy loss sequence through its natural
+  public-input route in DOSBox-X. A matching physical Firestaff loss frame
+  remains to be verified.
+- Advance the original-media DM1 PC34 normal-resource route by feeding the
+  existing prisoner ration to WUUF. The verified replay now reaches tick
+  30348; the later prisoner corridor remains blocked by a nearby group.
 - Identify DM2 V2 door panels through the mounted GDAT image entry and mark
   missing images unresolved in the live scene.
 - Carry the mounted DM2 map's door graphics slot into the V2 live scene so

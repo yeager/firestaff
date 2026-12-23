@@ -38,9 +38,69 @@ int main(int argc, char **argv)
     CHECK(dm2_v2_scene_capture_cells(&dungeon, 0, 1, 8, 0, &cells) &&
           dm2_v2_scene_build_mesh(&cells, &mesh),
           "New Game source pose builds bounded geometry");
-    CHECK(mesh.count <= 9 && mesh.source_hash == cells.source_hash,
+    CHECK(mesh.count <= DM2_V2_SCENE_CELL_COUNT &&
+          mesh.source_hash == cells.source_hash,
           "bounded mesh retains source identity");
-    for (i = 0; i < 9; ++i) {
+    /* The DOS New Game pose exposes two near wall fronts and one corner. */
+    CHECK(mesh.count == 15 &&
+          mesh.instances[1].source_x == 1 &&
+          mesh.instances[1].source_y == 9 &&
+          mesh.instances[1].face_mask == DM2_V2_SCENE_FACE_POS_Z &&
+          mesh.instances[8].source_x == 2 &&
+          mesh.instances[8].source_y == 7 &&
+          mesh.instances[8].face_mask ==
+              (DM2_V2_SCENE_FACE_NEG_X | DM2_V2_SCENE_FACE_POS_Z |
+               DM2_V2_SCENE_FACE_NEG_Z),
+          "authentic New Game walls expose source-adjacent faces");
+    CHECK(dm2_v2_scene_wall_cell_for_skproject(&cells, 1u) ==
+              &cells.cells[3] &&
+          cells.cells[3].map_x == 0 && cells.cells[3].map_y == 8 &&
+          dm2_v2_scene_wall_cell_for_skproject(&cells, 13u) ==
+              &cells.cells[14] &&
+          cells.cells[14].map_x == 2 && cells.cells[14].map_y == 5,
+          "DOS view-cell wall identities retain original map coordinates");
+    CHECK(!dm2_v2_scene_wall_cell_for_skproject(&cells, 0u) &&
+          !dm2_v2_scene_wall_cell_for_skproject(&cells, 9u) &&
+          !dm2_v2_scene_wall_cell_for_skproject(&cells, 20u),
+          "floor and uncaptured side cells cannot claim wall materials");
+    {
+        DM2_V2_SceneCell side;
+        CHECK(dm2_v1_dungeon_c_map_get_tile_value(&dungeon, 0, -1, 6) == 0xe0 &&
+              dm2_v1_dungeon_c_map_get_tile_value(&dungeon, 0, -1, 5) == 0xe0 &&
+              dm2_v1_dungeon_c_map_get_tile_value(&dungeon, 0, -1, 4) == 0xe0,
+              "three New Game boundary panels query as source sentinel tiles");
+        CHECK(dm2_v2_scene_capture_skproject_wall_cell(
+                  &dungeon, 0, 1, 8, 0, 15u, &side) &&
+              side.right == 2 && side.forward == 3 &&
+              side.map_x == 3 && side.map_y == 5 &&
+              dm2_v2_scene_capture_skproject_wall_cell(
+                  &dungeon, 0, 1, 8, 0, 17u, &side) &&
+              side.right == -1 && side.forward == 4 &&
+              side.map_x == 0 && side.map_y == 4,
+              "two distant DOS side panels bind to original wall tiles");
+        CHECK(!dm2_v2_scene_capture_skproject_wall_cell(
+                  &dungeon, 0, 1, 8, 0, 9u, &side) &&
+              !dm2_v2_scene_capture_skproject_wall_cell(
+                  &dungeon, 0, 1, 8, 0, 14u, &side) &&
+              !dm2_v2_scene_capture_skproject_wall_cell(
+                  &dungeon, 0, 1, 8, 0, 19u, &side) &&
+              !dm2_v2_scene_capture_skproject_wall_cell(
+                  &dungeon, 0, 1, 8, 0, 23u, &side),
+              "out-of-map boundary panels cannot claim original wall tiles");
+        CHECK(dm2_v2_scene_query_skproject_wall_cell(
+                  &dungeon, 0, 1, 8, 0, 9u, &side) ==
+                  DM2_V2_SCENE_WALL_CELL_BOUNDARY_SENTINEL &&
+              side.map_x == -1 && side.map_y == 6 &&
+              side.raw_tile == 0xe0u && !side.valid &&
+              dm2_v2_scene_query_skproject_wall_cell(
+                  &dungeon, 0, 1, 8, 0, 15u, &side) ==
+                  DM2_V2_SCENE_WALL_CELL_MAP && side.valid &&
+              dm2_v2_scene_query_skproject_wall_cell(
+                  &dungeon, 0, 1, 8, 0, 0u, &side) ==
+                  DM2_V2_SCENE_WALL_CELL_NONE,
+              "boundary, map wall and floor report separate source kinds");
+    }
+    for (i = 0; i < DM2_V2_SCENE_CELL_COUNT; ++i) {
         const DM2_V2_SceneCell *cell = &cells.cells[i];
         int j, matched = 0;
         if (!cell->valid) {

@@ -17,7 +17,10 @@ creature rules, timing, item drops or campaign state.
 | Giant Wasp | [giant-wasp.blend](giant-wasp-blender/giant-wasp.blend) | [giant-wasp.glb](giant-wasp-blender/giant-wasp.glb) | [front](giant-wasp-blender/giant-wasp-front.png), [three-quarter](giant-wasp-blender/giant-wasp-three-quarter.png), [profile](giant-wasp-blender/giant-wasp-profile.png) | [Greatstone frame sizes, DMWeb creature entry and ReDMCSB type 17](giant-wasp-blender/README.md) |
 | Animated Armour | [animated-armour.blend](animated-armour-blender/animated-armour.blend) | [animated-armour.glb](animated-armour-blender/animated-armour.glb) | [front](animated-armour-blender/animated-armour-front.png), [three-quarter](animated-armour-blender/animated-armour-three-quarter.png), [helmet](animated-armour-blender/animated-armour-helmet.png) | [Greatstone frame sizes and equipment in DMWeb and ReDMCSB](animated-armour-blender/README.md) |
 
-All models are static art studies. Rigging, animation with source-matched
-cycle lengths, distance variants, optimized runtime meshes, dungeon lighting,
-engine integration and original-media gameplay verification remain open.
+Most models are static art studies. Separate animated GLB pose studies exist
+for Giant Scorpion and Animated Armour; their clip timing is not mapped to
+source gameplay. The static Swamp Slime GLB has a bounded optional GPU mesh
+path. Source-matched animation, distance variants, broader runtime mesh
+coverage and original-media gameplay verification remain open. See the
+[runtime animation contract](../../../docs/dm1/modern_creature_animation_contract.md).
 The preview images are Blender renders, not Firestaff runtime captures.

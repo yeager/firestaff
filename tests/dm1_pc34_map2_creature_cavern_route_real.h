@@ -152,6 +152,10 @@ static int dm1cavern_brew_ready_vi(M11_GameViewState *s,unsigned char *fb)
         int cost=(3*multiplier[candidate-1])>>3;
         if(healingLevel>=candidate+1&&candidate+cost<=(int)mana){power=candidate;viCost=cost;}
     }
+    /* Preserve enough genuine mana for the next prisoner-corridor Vi.
+     * This Lo selection is ordinary rune input at the observed safe square. */
+    if(getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES")&&s->world.party.mapIndex==3&&
+       s->world.party.mapX==7&&s->world.party.mapY==3&&mana==9){power=1;viCost=3;}
     CAVERN_REQUIRE(healingLevel>=power+1&&s->spellBuffer.runeCount==0&&dm1heal_click(s,fb,236+(power-1)*14,52)&&
         s->world.party.champions[1].mana.current==mana-power&&dm1heal_click(s,fb,250,52)&&
         s->world.party.champions[1].mana.current==mana-power-viCost&&dm1heal_click(s,fb,250,68)&&
