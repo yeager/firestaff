@@ -10851,3 +10851,12 @@ the light intensity is zero. A focused dark-metal material check confirms
 that enabling the point light still raises CPU and GPU HDR at the test pixel;
 GPU smoke and point-shadow softness checks pass. This does not change source
 art, Classic presentation, or game logic.
+
+## Modern live HDRI specular preview (2026-12-23)
+
+The opt-in live Modern DM1 HDRI preview now builds and owns a filtered
+specular environment when its manifests are admitted, binds it to the CPU
+scene, and destroys it on manifest change. The focused specular environment
+test and M11 build pass. A warm 448x272 CPU fixture measured 16.2 ms per
+frame with filtered reflections versus 13.2 ms before binding; this cost
+keeps broader real-time performance and visual parity open.

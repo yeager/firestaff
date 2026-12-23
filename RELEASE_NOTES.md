@@ -1,5 +1,10 @@
 # Unreleased development notes
 
+- The opt-in Modern DM1 HDRI preview now binds its filtered specular
+  environment to live CPU materials and rebuilds it when the manifests
+  change. This improves rough-surface reflections while retaining the
+  existing preview gate.
+
 - Skip Modern DM1 point-light GGX work when the light has zero intensity.
   Focused dark-metal CPU/GPU checks retain the visible point-light response.
 
