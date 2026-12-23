@@ -10889,3 +10889,12 @@ the indexed Classic frame. The focused Modern CPU scene preserves the doubled
 1,752-pixel projectile material mask with zero mismatches. This is a bounded
 original-media identity and art gate, not a general live Modern projectile
 admission.
+
+## T448 projectile static ownership (2026-12-23)
+
+With `FIRESTAFF_DM1_T448_PROJECTILE_SOURCE_PAGE=1` and the existing Modern
+source ownership flag, the public T448 throw now publishes its same-frame
+static owner page. The authenticated T447 and T448 owner pages are byte
+identical across all 30,464 viewport pixels, while the T448 projectile
+receipt retains G523 and the pinned RGBA hash above. Default rendering and
+gameplay are unchanged. Live Modern projectile admission remains open.

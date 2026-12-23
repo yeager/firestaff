@@ -2577,7 +2577,15 @@ int main(void)
     }
     if (projectileProbe) {
         unsigned char projectileFrame[320u * 200u];
+        unsigned char staticBefore[224u * 136u];
+        unsigned char staticAfter[224u * 136u];
+        int compareStatic = getenv("FIRESTAFF_DM1_T448_PROJECTILE_SOURCE_PAGE") != NULL;
         int slot;
+        if (compareStatic) {
+            M11_GameView_Draw(&state, projectileFrame, 320, 200);
+            if (!M11_GameView_CopyDm1ModernStaticOwnership(
+                    &state, staticBefore, sizeof(staticBefore))) return 1;
+        }
         printf("PUBLIC_PROJECTILE_SETUP tick=%u party=(%d,%d,%d) leaderHand=%04x\n",
                state.world.gameTick, state.world.party.mapX,
                state.world.party.mapY, state.world.party.direction,
@@ -2633,6 +2641,16 @@ int main(void)
                            (unsigned short)state.world.projectiles.entries[index].reserved1);
             M11_GameView_Draw(&state, projectileFrame, 320, 200);
             M11_GameView_GetDm1ProjectileHostPresentationReceipt(&projectileReceipt);
+            if (compareStatic) {
+                if (!M11_GameView_CopyDm1ModernStaticOwnership(
+                        &state, staticAfter, sizeof(staticAfter))) return 1;
+                if (memcmp(staticBefore, staticAfter, sizeof(staticBefore)) != 0) {
+                    fputs("FAIL: T448 projectile changed source static ownership\n", stderr);
+                    M11_GameView_Shutdown(&state);
+                    return 1;
+                }
+                puts("PUBLIC_PROJECTILE_STATIC_CHANGED=0");
+            }
             printf("PUBLIC_PROJECTILE_RECEIPT tick=%u valid=%d gfx=%d rect=(%d,%d,%d,%d)\n",
                    state.world.gameTick, projectileReceipt.valid,
                    projectileReceipt.graphicsId, projectileReceipt.destinationX,
