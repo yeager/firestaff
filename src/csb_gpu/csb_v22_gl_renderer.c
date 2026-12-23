@@ -29,12 +29,18 @@ typedef struct CSB_V22_GLState {
     float reflection_blur;
     float diffuse_ibl_strength;
     float integrated_reflection;
-    GLuint scene_program, display_program;
+    float temporal_weight;
+    int temporal_aa, history_valid, history_index;
+    unsigned int jitter_index;
+    float previous_view_projection[16], previous_jitter[2];
+    uint64_t history_signature;
+    GLuint scene_program, temporal_program, display_program;
     GLuint vao, vbo;
     GLuint albedo, detail, environment, irradiance, brdf_lut, actor_detail;
     CSB_V22_GLActorTexture actor_textures[CSB_V22_GL_MAX_ACTORS];
     uint64_t actor_texture_epoch, actor_texture_uploads;
-    GLuint hdr_fbo, hdr_color, hdr_depth;
+    GLuint hdr_fbo, hdr_color, hdr_depth, motion_color;
+    GLuint temporal_fbo, temporal_color[2], history_depth;
     GLuint display_fbo, display_color;
     uint8_t *readback;
 } CSB_V22_GLState;
@@ -45,19 +51,23 @@ static const char scene_vertex_source[] =
     "layout(location=1) in vec2 texture_uv;\n"
     "layout(location=2) in vec3 surface_normal;\n"
     "out vec2 uv; out vec3 world_pos; out vec3 world_normal;\n"
-    "uniform mat4 view_projection;\n"
+    "uniform mat4 view_projection; uniform vec2 jitter_ndc;\n"
     "void main(){uv=texture_uv;world_pos=position;"
     "world_normal=surface_normal;"
-    "gl_Position=view_projection*vec4(position,1.0);}\n";
+    "gl_Position=view_projection*vec4(position,1.0);"
+    "gl_Position.xy+=jitter_ndc*gl_Position.w;}\n";
 static const char scene_fragment_source[] =
     "#version 330 core\n"
     "in vec2 uv; in vec3 world_pos; in vec3 world_normal;\n"
-    "out vec4 result; uniform sampler2D albedo_atlas;\n"
+    "layout(location=0) out vec4 result;"
+    "layout(location=1) out vec4 motion;"
+    "uniform sampler2D albedo_atlas;\n"
     "uniform sampler2D detail_atlas;\n"
     "uniform sampler2D environment_map;\n"
     "uniform sampler2D diffuse_irradiance;\n"
     "uniform sampler2D brdf_lut;\n"
     "uniform float atmosphere_density,reflection_blur,diffuse_ibl_strength,integrated_reflection;\n"
+    "uniform mat4 previous_view_projection; uniform vec2 previous_jitter;\n"
     "const float pi=3.14159265359;\n"
     "vec2 env_uv(vec3 d){d=normalize(d);return vec2(atan(d.z,d.x)/"
     "(2.0*pi)+0.5,acos(clamp(d.y,-1.0,1.0))/pi);}\n"
@@ -100,7 +110,33 @@ static const char scene_fragment_source[] =
     "float distance_to_eye=length(vec3(0.0,0.5,0.0)-world_pos);\n"
     "float transmission=exp(-atmosphere_density*distance_to_eye);\n"
     "vec3 fog_light=texture(environment_map,env_uv(vec3(0.0,0.0,-1.0))).rgb;\n"
-    "result=vec4(mix(fog_light,radiance,transmission),1.0);}\n";
+    "result=vec4(mix(fog_light,radiance,transmission),1.0);"
+    "vec4 old=previous_view_projection*vec4(world_pos,1.0);"
+    "vec3 ndc=old.xyz/max(old.w,0.00001);"
+    "motion=vec4((ndc.xy+previous_jitter)*0.5+0.5,"
+    "ndc.z*0.5+0.5,old.w>0.0?1.0:0.0);}\n";
+static const char temporal_fragment_source[] =
+    "#version 330 core\n"
+    "in vec2 uv; out vec4 result;"
+    "uniform sampler2D current_hdr,motion_map,history_hdr,history_depth;"
+    "uniform float history_weight;\n"
+    "void main(){vec3 current=texture(current_hdr,uv).rgb;"
+    "vec4 motion=texture(motion_map,uv);"
+    "vec2 old_uv=motion.xy;"
+    "bool valid=history_weight>0.0&&motion.w>0.5&&"
+    "all(greaterThanEqual(old_uv,vec2(0.0)))&&"
+    "all(lessThanEqual(old_uv,vec2(1.0)));"
+    "if(valid){float old_depth=texture(history_depth,old_uv).r;"
+    "valid=abs(old_depth-motion.z)<0.0025;}"
+    "if(!valid){result=vec4(current,1.0);return;}"
+    "vec2 px=1.0/vec2(textureSize(current_hdr,0));"
+    "vec3 lo=current,hi=current;"
+    "for(int k=0;k<4;k++){"
+    "vec2 o=k==0?vec2(px.x,0.0):k==1?vec2(-px.x,0.0):"
+    "k==2?vec2(0.0,px.y):vec2(0.0,-px.y);"
+    "vec3 c=texture(current_hdr,uv+o).rgb;lo=min(lo,c);hi=max(hi,c);}"
+    "vec3 prior=clamp(texture(history_hdr,old_uv).rgb,lo,hi);"
+    "result=vec4(mix(current,prior,history_weight),1.0);}\n";
 static const char display_vertex_source[] =
     "#version 330 core\n"
     "out vec2 uv;\n"
@@ -175,6 +211,7 @@ void csb_v22_gl_renderer_destroy(CSB_V22_GLRenderer *renderer)
     CSB_V22_GLState *state;
     if (!renderer || !(state = (CSB_V22_GLState *)renderer->state)) return;
     if (state->scene_program) glDeleteProgram(state->scene_program);
+    if (state->temporal_program) glDeleteProgram(state->temporal_program);
     if (state->display_program) glDeleteProgram(state->display_program);
     if (state->vbo) glDeleteBuffers(1, &state->vbo);
     if (state->vao) glDeleteVertexArrays(1, &state->vao);
@@ -188,9 +225,15 @@ void csb_v22_gl_renderer_destroy(CSB_V22_GLRenderer *renderer)
             glDeleteTextures(1, &state->actor_textures[i].id);
     if (state->actor_detail) glDeleteTextures(1, &state->actor_detail);
     if (state->hdr_color) glDeleteTextures(1, &state->hdr_color);
+    if (state->motion_color) glDeleteTextures(1, &state->motion_color);
+    if (state->hdr_depth) glDeleteTextures(1, &state->hdr_depth);
+    if (state->history_depth) glDeleteTextures(1, &state->history_depth);
+    for (int i = 0; i < 2; ++i)
+        if (state->temporal_color[i])
+            glDeleteTextures(1, &state->temporal_color[i]);
     if (state->display_color) glDeleteTextures(1, &state->display_color);
-    if (state->hdr_depth) glDeleteRenderbuffers(1, &state->hdr_depth);
     if (state->hdr_fbo) glDeleteFramebuffers(1, &state->hdr_fbo);
+    if (state->temporal_fbo) glDeleteFramebuffers(1, &state->temporal_fbo);
     if (state->display_fbo) glDeleteFramebuffers(1, &state->display_fbo);
     free(state->readback);
     free(state);
@@ -235,7 +278,9 @@ int csb_v22_gl_renderer_create(
     const float *environment_rgb, size_t environment_count)
 {
     CSB_V22_GLState *state;
-    GLuint textures[8 + CSB_V22_GL_MAX_ACTORS], framebuffers[2];
+    GLuint textures[13 + CSB_V22_GL_MAX_ACTORS], framebuffers[3];
+    const GLenum hdr_attachments[2] = {
+        GL_COLOR_ATTACHMENT0, GL_COLOR_ATTACHMENT1};
     float irradiance[CSB_V22_ENV_FLOATS];
     float prefiltered[CSB_V22_ENV_PREFILTER_FLOATS];
     float brdf_lut[CSB_V22_BRDF_LUT_FLOATS];
@@ -263,12 +308,16 @@ int csb_v22_gl_renderer_create(
     state->reflection_blur = 1.0f;
     state->diffuse_ibl_strength = 1.0f;
     state->integrated_reflection = 1.0f;
+    state->temporal_weight = 0.85f;
     state->readback = (uint8_t *)malloc((size_t)width * height * 4u);
     state->scene_program = link_program(scene_vertex_source,
                                         scene_fragment_source);
+    state->temporal_program = link_program(display_vertex_source,
+                                           temporal_fragment_source);
     state->display_program = link_program(display_vertex_source,
                                           display_fragment_source);
-    if (!state->readback || !state->scene_program || !state->display_program)
+    if (!state->readback || !state->scene_program ||
+        !state->temporal_program || !state->display_program)
         goto failed;
     glGenVertexArrays(1, &state->vao);
     glBindVertexArray(state->vao);
@@ -289,7 +338,7 @@ int csb_v22_gl_renderer_create(
                           CSB_V22_DRAW_VERTEX_FLOATS * sizeof(float),
                           (void *)(5 * sizeof(float)));
     glEnableVertexAttribArray(2);
-    glGenTextures(8 + CSB_V22_GL_MAX_ACTORS, textures);
+    glGenTextures(13 + CSB_V22_GL_MAX_ACTORS, textures);
     state->albedo = textures[0];
     state->detail = textures[1];
     state->environment = textures[2];
@@ -298,6 +347,11 @@ int csb_v22_gl_renderer_create(
     state->actor_detail = textures[5];
     state->irradiance = textures[6 + CSB_V22_GL_MAX_ACTORS];
     state->brdf_lut = textures[7 + CSB_V22_GL_MAX_ACTORS];
+    state->hdr_depth = textures[8 + CSB_V22_GL_MAX_ACTORS];
+    state->history_depth = textures[9 + CSB_V22_GL_MAX_ACTORS];
+    state->motion_color = textures[10 + CSB_V22_GL_MAX_ACTORS];
+    state->temporal_color[0] = textures[11 + CSB_V22_GL_MAX_ACTORS];
+    state->temporal_color[1] = textures[12 + CSB_V22_GL_MAX_ACTORS];
     for (int i = 0; i < CSB_V22_GL_MAX_ACTORS; ++i)
         state->actor_textures[i].id = textures[6 + i];
     glActiveTexture(GL_TEXTURE0);
@@ -335,6 +389,19 @@ int csb_v22_gl_renderer_create(
     upload_texture(state->display_color, GL_RGBA8, width, height,
                    GL_RGBA, GL_UNSIGNED_BYTE, NULL,
                    GL_NEAREST, GL_CLAMP_TO_EDGE);
+    upload_texture(state->motion_color, GL_RGBA16F, width, height,
+                   GL_RGBA, GL_FLOAT, NULL,
+                   GL_NEAREST, GL_CLAMP_TO_EDGE);
+    for (int i = 0; i < 2; ++i)
+        upload_texture(state->temporal_color[i], GL_RGBA16F, width, height,
+                       GL_RGBA, GL_FLOAT, NULL,
+                       GL_LINEAR, GL_CLAMP_TO_EDGE);
+    upload_texture(state->hdr_depth, GL_DEPTH_COMPONENT24, width, height,
+                   GL_DEPTH_COMPONENT, GL_UNSIGNED_INT, NULL,
+                   GL_NEAREST, GL_CLAMP_TO_EDGE);
+    upload_texture(state->history_depth, GL_DEPTH_COMPONENT24, width, height,
+                   GL_DEPTH_COMPONENT, GL_UNSIGNED_INT, NULL,
+                   GL_NEAREST, GL_CLAMP_TO_EDGE);
     for (int i = 0; i < CSB_V22_GL_MAX_ACTORS; ++i)
         upload_texture(state->actor_textures[i].id, GL_SRGB8_ALPHA8, 1, 1,
                        GL_RGBA, GL_UNSIGNED_BYTE, empty_actor,
@@ -343,18 +410,23 @@ int csb_v22_gl_renderer_create(
     upload_texture(state->actor_detail, GL_RGBA8, 1, 1,
                    GL_RGBA, GL_UNSIGNED_BYTE, flat_detail,
                    GL_NEAREST, GL_CLAMP_TO_EDGE);
-    glGenRenderbuffers(1, &state->hdr_depth);
-    glBindRenderbuffer(GL_RENDERBUFFER, state->hdr_depth);
-    glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT24,
-                          width, height);
-    glGenFramebuffers(2, framebuffers);
+    glGenFramebuffers(3, framebuffers);
     state->hdr_fbo = framebuffers[0];
     state->display_fbo = framebuffers[1];
+    state->temporal_fbo = framebuffers[2];
     glBindFramebuffer(GL_FRAMEBUFFER, state->hdr_fbo);
     glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
                            GL_TEXTURE_2D, state->hdr_color, 0);
-    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT,
-                              GL_RENDERBUFFER, state->hdr_depth);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT1,
+                           GL_TEXTURE_2D, state->motion_color, 0);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT,
+                           GL_TEXTURE_2D, state->hdr_depth, 0);
+    glDrawBuffers(2, hdr_attachments);
+    if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE)
+        goto failed;
+    glBindFramebuffer(GL_FRAMEBUFFER, state->temporal_fbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
+                           GL_TEXTURE_2D, state->temporal_color[0], 0);
     if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE)
         goto failed;
     glBindFramebuffer(GL_FRAMEBUFFER, state->display_fbo);
@@ -416,7 +488,10 @@ int csb_v22_gl_renderer_update_materials(
     glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0,
                     CSB_V22_ENV_WIDTH, CSB_V22_ENV_HEIGHT,
                     GL_RGB, GL_FLOAT, irradiance);
-    return glGetError() == GL_NO_ERROR;
+    if (glGetError() != GL_NO_ERROR) return 0;
+    state->history_valid = 0;
+    state->jitter_index = 0;
+    return 1;
 }
 
 int csb_v22_gl_renderer_set_atmosphere(
@@ -426,6 +501,8 @@ int csb_v22_gl_renderer_set_atmosphere(
     if (!renderer || !(state = (CSB_V22_GLState *)renderer->state) ||
         !isfinite(density) || density < 0.0f || density > 1.0f) return 0;
     state->atmosphere_density = density;
+    state->history_valid = 0;
+    state->jitter_index = 0;
     return 1;
 }
 
@@ -436,6 +513,8 @@ int csb_v22_gl_renderer_set_exposure(
     if (!renderer || !(state = (CSB_V22_GLState *)renderer->state) ||
         !isfinite(exposure) || exposure < 0.1f || exposure > 4.0f) return 0;
     state->exposure = exposure;
+    state->history_valid = 0;
+    state->jitter_index = 0;
     return 1;
 }
 
@@ -447,6 +526,8 @@ int csb_v22_gl_renderer_set_bloom(
         !isfinite(strength) || strength < 0.0f || strength > 0.25f)
         return 0;
     state->bloom_strength = strength;
+    state->history_valid = 0;
+    state->jitter_index = 0;
     return 1;
 }
 
@@ -458,6 +539,8 @@ int csb_v22_gl_renderer_set_reflection_blur(
         !isfinite(strength) || strength < 0.0f || strength > 1.0f)
         return 0;
     state->reflection_blur = strength;
+    state->history_valid = 0;
+    state->jitter_index = 0;
     return 1;
 }
 
@@ -469,6 +552,8 @@ int csb_v22_gl_renderer_set_diffuse_ibl(
         !isfinite(strength) || strength < 0.0f || strength > 1.0f)
         return 0;
     state->diffuse_ibl_strength = strength;
+    state->history_valid = 0;
+    state->jitter_index = 0;
     return 1;
 }
 
@@ -480,6 +565,43 @@ int csb_v22_gl_renderer_set_integrated_reflection(
         !isfinite(strength) || strength < 0.0f || strength > 1.0f)
         return 0;
     state->integrated_reflection = strength;
+    state->history_valid = 0;
+    state->jitter_index = 0;
+    return 1;
+}
+
+int csb_v22_gl_renderer_set_temporal_aa(
+    CSB_V22_GLRenderer *renderer, int enabled)
+{
+    CSB_V22_GLState *state;
+    if (!renderer || !(state = (CSB_V22_GLState *)renderer->state) ||
+        (enabled != 0 && enabled != 1)) return 0;
+    if (state->temporal_aa != enabled) {
+        state->temporal_aa = enabled;
+        state->history_valid = 0;
+        state->jitter_index = 0;
+    }
+    return 1;
+}
+
+int csb_v22_gl_renderer_reset_temporal_aa(CSB_V22_GLRenderer *renderer)
+{
+    CSB_V22_GLState *state;
+    if (!renderer || !(state = (CSB_V22_GLState *)renderer->state)) return 0;
+    state->history_valid = 0;
+    state->jitter_index = 0;
+    return 1;
+}
+
+int csb_v22_gl_renderer_set_temporal_weight(
+    CSB_V22_GLRenderer *renderer, float weight)
+{
+    CSB_V22_GLState *state;
+    if (!renderer || !(state = (CSB_V22_GLState *)renderer->state) ||
+        !isfinite(weight) || weight < 0.0f || weight > 0.95f) return 0;
+    state->temporal_weight = weight;
+    state->history_valid = 0;
+    state->jitter_index = 0;
     return 1;
 }
 
@@ -525,6 +647,26 @@ uint64_t csb_v22_gl_renderer_actor_upload_count(
     return state ? state->actor_texture_uploads : 0;
 }
 
+static uint64_t hash_bytes(uint64_t hash, const void *bytes, size_t count)
+{
+    const uint8_t *data = (const uint8_t *)bytes;
+    size_t i;
+    for (i = 0; i < count; ++i)
+        hash = (hash ^ data[i]) * UINT64_C(1099511628211);
+    return hash;
+}
+
+static float halton(unsigned int index, unsigned int base)
+{
+    float result = 0.0f, fraction = 1.0f / base;
+    while (index) {
+        result += fraction * (index % base);
+        index /= base;
+        fraction /= base;
+    }
+    return result;
+}
+
 static int draw_internal(
     CSB_V22_GLRenderer *renderer, const CSB_V22_DrawPacket *packet,
     const CSB_V22_GLActorDraw *actors, int actor_count,
@@ -533,6 +675,9 @@ static int draw_internal(
 {
     CSB_V22_GLState *state;
     int row, i, actor_index;
+    uint64_t signature = UINT64_C(14695981039346656037);
+    float jitter[2] = {0.0f, 0.0f};
+    int temporal_index = 0;
     if (!renderer || !(state = (CSB_V22_GLState *)renderer->state) ||
         !packet || packet->vertex_count < 1 ||
         packet->vertex_count > CSB_V22_DRAW_MAX_VERTICES ||
@@ -557,6 +702,37 @@ static int draw_internal(
                         CSB_V22_ACTOR_PACKET_VERTEX_FLOATS; ++i)
             if (!isfinite(actor->packet->vertices[i])) return 0;
     }
+    if (state->temporal_aa) {
+        signature = hash_bytes(signature, &packet->vertex_count,
+                               sizeof(packet->vertex_count));
+        signature = hash_bytes(signature, packet->vertices,
+            (size_t)packet->vertex_count * CSB_V22_DRAW_VERTEX_FLOATS *
+            sizeof(float));
+        signature = hash_bytes(signature, &actor_count,
+                               sizeof(actor_count));
+        for (actor_index = 0; actor_index < actor_count; ++actor_index) {
+            const CSB_V22_GLActorDraw *actor = &actors[actor_index];
+            signature = hash_bytes(signature, &actor->packet->vertex_count,
+                                   sizeof(actor->packet->vertex_count));
+            signature = hash_bytes(signature, &actor->width,
+                                   sizeof(actor->width));
+            signature = hash_bytes(signature, &actor->height,
+                                   sizeof(actor->height));
+            signature = hash_bytes(signature, actor->packet->vertices,
+                (size_t)actor->packet->vertex_count *
+                CSB_V22_ACTOR_PACKET_VERTEX_FLOATS * sizeof(float));
+            signature = hash_bytes(signature, actor->rgba,
+                (size_t)actor->width * actor->height * 4u);
+        }
+        if (state->history_valid && signature != state->history_signature) {
+            state->history_valid = 0;
+            state->jitter_index = 0;
+        }
+        jitter[0] = 2.0f * (halton(state->jitter_index + 1u, 2u) - 0.5f) /
+                    state->width;
+        jitter[1] = 2.0f * (halton(state->jitter_index + 1u, 3u) - 0.5f) /
+                    state->height;
+    }
     glBindVertexArray(state->vao);
     glBindBuffer(GL_ARRAY_BUFFER, state->vbo);
     glBufferData(GL_ARRAY_BUFFER,
@@ -569,6 +745,10 @@ static int draw_internal(
     glEnable(GL_CULL_FACE);
     glClearColor(0.02f, 0.03f, 0.05f, 1.0f);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    {
+        const GLfloat invalid_motion[4] = {0.0f, 0.0f, 1.0f, 0.0f};
+        glClearBufferfv(GL_COLOR, 1, invalid_motion);
+    }
     glUseProgram(state->scene_program);
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, state->albedo);
@@ -601,6 +781,15 @@ static int draw_internal(
     glUniformMatrix4fv(glGetUniformLocation(state->scene_program,
                                             "view_projection"),
                        1, GL_FALSE, view_projection);
+    glUniform2fv(glGetUniformLocation(state->scene_program, "jitter_ndc"),
+                 1, jitter);
+    glUniformMatrix4fv(glGetUniformLocation(state->scene_program,
+                                            "previous_view_projection"),
+                       1, GL_FALSE, state->history_valid
+                           ? state->previous_view_projection : view_projection);
+    glUniform2fv(glGetUniformLocation(state->scene_program,
+                                      "previous_jitter"), 1,
+                 state->history_valid ? state->previous_jitter : jitter);
     glDrawArrays(GL_TRIANGLES, 0, packet->vertex_count);
     for (actor_index = 0; actor_index < actor_count; ++actor_index) {
         const CSB_V22_GLActorDraw *actor = &actors[actor_index];
@@ -609,7 +798,11 @@ static int draw_internal(
          * aspect. Use the same scene BRDF, depth and HDR target as walls. */
         glActiveTexture(GL_TEXTURE0);
         actor_texture = actor_texture_for_draw(state, actor);
-        if (!actor_texture) return 0;
+        if (!actor_texture) {
+            state->history_valid = 0;
+            state->jitter_index = 0;
+            return 0;
+        }
         glBindTexture(GL_TEXTURE_2D, actor_texture);
         glActiveTexture(GL_TEXTURE1);
         glBindTexture(GL_TEXTURE_2D, state->actor_detail);
@@ -620,12 +813,49 @@ static int draw_internal(
                      actor->packet->vertices, GL_DYNAMIC_DRAW);
         glDrawArrays(GL_TRIANGLES, 0, actor->packet->vertex_count);
     }
+    if (state->temporal_aa) {
+        temporal_index = state->history_index ^ 1;
+        glBindFramebuffer(GL_FRAMEBUFFER, state->temporal_fbo);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
+                               GL_TEXTURE_2D,
+                               state->temporal_color[temporal_index], 0);
+        glDisable(GL_DEPTH_TEST);
+        glDisable(GL_CULL_FACE);
+        glUseProgram(state->temporal_program);
+        glActiveTexture(GL_TEXTURE0);
+        glBindTexture(GL_TEXTURE_2D, state->hdr_color);
+        glActiveTexture(GL_TEXTURE1);
+        glBindTexture(GL_TEXTURE_2D, state->motion_color);
+        glActiveTexture(GL_TEXTURE2);
+        glBindTexture(GL_TEXTURE_2D,
+                      state->temporal_color[state->history_index]);
+        glActiveTexture(GL_TEXTURE3);
+        glBindTexture(GL_TEXTURE_2D, state->history_depth);
+        glUniform1i(glGetUniformLocation(state->temporal_program,
+                                        "current_hdr"), 0);
+        glUniform1i(glGetUniformLocation(state->temporal_program,
+                                        "motion_map"), 1);
+        glUniform1i(glGetUniformLocation(state->temporal_program,
+                                        "history_hdr"), 2);
+        glUniform1i(glGetUniformLocation(state->temporal_program,
+                                        "history_depth"), 3);
+        glUniform1f(glGetUniformLocation(state->temporal_program,
+                                        "history_weight"),
+                    state->history_valid ? state->temporal_weight : 0.0f);
+        glDrawArrays(GL_TRIANGLES, 0, 3);
+        glBindFramebuffer(GL_READ_FRAMEBUFFER, state->hdr_fbo);
+        glActiveTexture(GL_TEXTURE3);
+        glBindTexture(GL_TEXTURE_2D, state->history_depth);
+        glCopyTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 0, 0,
+                            state->width, state->height);
+    }
     glBindFramebuffer(GL_FRAMEBUFFER, state->display_fbo);
     glDisable(GL_DEPTH_TEST);
     glDisable(GL_CULL_FACE);
     glUseProgram(state->display_program);
     glActiveTexture(GL_TEXTURE0);
-    glBindTexture(GL_TEXTURE_2D, state->hdr_color);
+    glBindTexture(GL_TEXTURE_2D, state->temporal_aa
+        ? state->temporal_color[temporal_index] : state->hdr_color);
     glUniform1i(glGetUniformLocation(state->display_program, "hdr_scene"), 0);
     glUniform1f(glGetUniformLocation(state->display_program, "exposure"),
                 state->exposure);
@@ -636,12 +866,25 @@ static int draw_internal(
     glReadPixels(0, 0, state->width, state->height, GL_RGBA,
                  GL_UNSIGNED_BYTE, state->readback);
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
-    if (glGetError() != GL_NO_ERROR) return 0;
+    if (glGetError() != GL_NO_ERROR) {
+        state->history_valid = 0;
+        state->jitter_index = 0;
+        return 0;
+    }
     for (row = 0; row < state->height; ++row) {
         memcpy(output_rgba + (size_t)row * output_stride,
                state->readback + (size_t)(state->height - 1 - row) *
                    state->width * 4u,
                (size_t)state->width * 4u);
+    }
+    if (state->temporal_aa) {
+        memcpy(state->previous_view_projection, view_projection,
+               sizeof(state->previous_view_projection));
+        memcpy(state->previous_jitter, jitter, sizeof(jitter));
+        state->history_signature = signature;
+        state->history_index = temporal_index;
+        state->history_valid = 1;
+        state->jitter_index = (state->jitter_index + 1u) & 7u;
     }
     return 1;
 }

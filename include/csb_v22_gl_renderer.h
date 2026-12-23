@@ -66,6 +66,14 @@ int csb_v22_gl_renderer_set_diffuse_ibl(
 int csb_v22_gl_renderer_set_integrated_reflection(
     CSB_V22_GLRenderer *renderer, float strength);
 
+/* Optional subpixel-jittered temporal HDR resolve. The default is disabled
+ * until a live owner can manage mode switches and camera lifetime. */
+int csb_v22_gl_renderer_set_temporal_aa(
+    CSB_V22_GLRenderer *renderer, int enabled);
+int csb_v22_gl_renderer_set_temporal_weight(
+    CSB_V22_GLRenderer *renderer, float weight);
+int csb_v22_gl_renderer_reset_temporal_aa(CSB_V22_GLRenderer *renderer);
+
 /* Draw a source packet to HDR, apply the display curve, and return a
  * top-left-origin RGBA8 image. No gameplay or source palette is modified. */
 int csb_v22_gl_renderer_draw(

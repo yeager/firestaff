@@ -48,6 +48,30 @@ void csb_v22_gl_viewport_close(CSB_V22_GLViewport *viewport)
     viewport->state = NULL;
 }
 
+int csb_v22_gl_viewport_set_temporal_aa(
+    CSB_V22_GLViewport *viewport, int enabled)
+{
+    CSB_V22_GLViewportState *state = viewport
+        ? (CSB_V22_GLViewportState *)viewport->state : NULL;
+    return state && state->healthy &&
+        csb_v22_gl_renderer_set_temporal_aa(&state->renderer, enabled);
+}
+
+int csb_v22_gl_viewport_reset_temporal_aa(CSB_V22_GLViewport *viewport)
+{
+    CSB_V22_GLViewportState *state = viewport
+        ? (CSB_V22_GLViewportState *)viewport->state : NULL;
+    return state && state->healthy &&
+        csb_v22_gl_renderer_reset_temporal_aa(&state->renderer);
+}
+
+static int reject_frame(CSB_V22_GLViewportState *state)
+{
+    if (state && state->renderer.state)
+        csb_v22_gl_renderer_reset_temporal_aa(&state->renderer);
+    return 0;
+}
+
 int csb_v22_gl_viewport_open(
     CSB_V22_GLViewport *viewport, int width, int height,
     const CSB_V1_BootProfile *profile,
@@ -210,16 +234,18 @@ int csb_v22_gl_viewport_draw(
     float environment[CSB_V22_ENV_FLOATS];
     int palette_changed;
     int actor_count;
-    if (!viewport || !(state = (CSB_V22_GLViewportState *)viewport->state) ||
+    state = viewport ? (CSB_V22_GLViewportState *)viewport->state : NULL;
+    if (!state ||
         !state->healthy || !profile || !runtime || !active_palette_rgb6 ||
         !view_projection || !output_rgba || !out_quads ||
         !csb_v22_live_scene_build_pc34(runtime, &snapshot, &mesh) ||
         !csb_v22_scene_things_collect_pc34(runtime->dungeon_handle,
-                                            &snapshot, &things)) return 0;
+                                            &snapshot, &things))
+        return reject_frame(state);
     actor_count = things.count ? prepare_mummy_actors(
         state, profile, runtime, active_palette_rgb6, &things,
         actor_draws) : 0;
-    if (actor_count < 0) return 0;
+    if (actor_count < 0) return reject_frame(state);
     /* ReDMCSB DUNVIEW.C F0093:1996-2020 changes active color registers;
      * F0128:2750-2814 draws the current source square view. Do not retain
      * a previous packet across either palette or party-pose changes. */
@@ -227,11 +253,11 @@ int csb_v22_gl_viewport_draw(
                              sizeof(state->palette_rgb6)) != 0;
     if (palette_changed &&
         !csb_v22_live_material_build_f31(profile, active_palette_rgb6,
-                                          &next)) return 0;
+                                          &next)) return reject_frame(state);
     material = next ? next : state->material;
     if (!csb_v22_draw_packet_build(&mesh, material->rects, &packet)) {
         csb_v22_live_material_free_f31(next);
-        return 0;
+        return reject_frame(state);
     }
     if (next) {
         if (!csb_v22_source_environment_build(
@@ -244,7 +270,7 @@ int csb_v22_gl_viewport_draw(
                 CSB_V22_ENV_FLOATS)) {
             csb_v22_live_material_free_f31(next);
             state->healthy = 0;
-            return 0;
+            return reject_frame(state);
         }
         csb_v22_live_material_free_f31(state->material);
         state->material = next;
@@ -258,7 +284,7 @@ int csb_v22_gl_viewport_draw(
               &state->renderer, &packet, view_projection, output_rgba,
               output_size, output_stride))) {
         state->healthy = 0;
-        return 0;
+        return reject_frame(state);
     }
     *out_quads = mesh.quad_count;
     return 1;

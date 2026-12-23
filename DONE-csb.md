@@ -8063,3 +8063,22 @@ The CPU prefilter alone averaged 2.965 ms over 50 local rebuilds. These
 samples do not establish moving-scene frame pacing or palette-cycle cost
 in M11. The source environment is still synthetic LDR lighting, and the
 split-sum approximation is not a measured HDRI reference.
+
+## V2.2 optional temporal HDR resolve
+
+The CSB-only GL renderer now has an optional, bounded eight-position
+subpixel jitter sequence and an HDR temporal resolve. Geometry writes a
+previous-frame projection and depth; the resolve reprojects prior color,
+rejects mismatched depth, clamps history to the current cross-neighborhood,
+and blends before bloom and filmic display. The source scene and supported
+actors share the path. Palette/material changes, geometry or actor-image
+changes, mode switches and rejected viewport frames reset the history;
+the option stays disabled by default until M11 owns camera and mode life.
+English and Japanese F31 GPU probes verify changed jitter frames,
+history-on versus zero-weight output, a changed view-projection matrix,
+exact reset, and the active mummy viewport's rejection/restore sequence.
+The original-media actor capture with TAA was visually inspected. One local
+static three-actor sample measured 1.545 ms p50 / 1.661 ms p95 with TAA,
+versus 1.017 ms p50 / 1.033 ms p95 without, each including synchronous
+readback. This does not prove moving-actor vector accuracy, disocclusion
+quality across gameplay, emulator image parity, or a live M11 frame budget.

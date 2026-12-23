@@ -128,6 +128,10 @@ int main(int argc, char **argv)
     size_t reflection_changed = 0;
     size_t diffuse_ibl_changed = 0;
     size_t integrated_reflection_changed = 0;
+    size_t temporal_changed = 0;
+    size_t temporal_blend_changed = 0;
+    size_t camera_reprojection_changed = 0;
+    size_t viewport_temporal_changed = 0;
     size_t exposure_changed = 0;
     size_t actor_changed = 0;
     size_t group_changed = 0;
@@ -143,9 +147,11 @@ int main(int argc, char **argv)
     int bench = argc == 5 && strcmp(argv[4], "--bench") == 0;
     int bench_actors = argc == 5 &&
                        strcmp(argv[4], "--bench-actors") == 0;
+    int bench_temporal = argc == 5 &&
+                         strcmp(argv[4], "--bench-temporal") == 0;
     int ok = 0;
-    if (argc < 4 || argc > 9) {
-        fputs("usage: probe original-DUNGEON.DAT original-GRAPHICS.DAT original-CHTW.EXP [reference.ppm [low-exposure.ppm [actor.ppm [active.ppm [turned.ppm]]]] | --bench | --bench-actors]\n",
+    if (argc < 4 || argc > 10) {
+        fputs("usage: probe original-DUNGEON.DAT original-GRAPHICS.DAT original-CHTW.EXP [reference.ppm [low-exposure.ppm [actor.ppm [active.ppm [turned.ppm [temporal.ppm]]]]] | --bench | --bench-actors | --bench-temporal]\n",
               stderr);
         return 2;
     }
@@ -212,7 +218,7 @@ int main(int argc, char **argv)
         !csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
                                   second, pixels, WIDTH * 4) ||
         memcmp(first, second, pixels) != 0 ||
-        !write_capture(argc >= 5 && !bench && !bench_actors
+        !write_capture(argc >= 5 && !bench && !bench_actors && !bench_temporal
                            ? argv[4] : NULL, first))
         goto cleanup;
     if (!csb_v22_gl_renderer_set_bloom(&renderer, 0.0f) ||
@@ -623,7 +629,7 @@ int main(int argc, char **argv)
             &viewport, profile, runtime, initial_palette,
             view_projection, first, pixels, WIDTH * 4,
             &viewport_quads) ||
-        !write_capture(argc == 9 ? argv[8] : NULL, first)) goto cleanup;
+        !write_capture(argc >= 9 ? argv[8] : NULL, first)) goto cleanup;
     for (i = 0; i < pixels; i += 4)
         turn_changed += memcmp(first + i, second + i, 3u) != 0;
     if (turn_changed < 100u) goto cleanup;
@@ -650,12 +656,145 @@ int main(int argc, char **argv)
                milliseconds[60], milliseconds[114],
                (const char *)glGetString(GL_RENDERER));
     }
-    printf("CSB V2.2 reusable GL: door=%d entrance=%d active=%d actors=%d uploads=%llu changed=%zu transitions=%zu palette_changed=%zu atmosphere_changed=%zu bloom_changed=%zu reflection_changed=%zu diffuse_ibl_changed=%zu integrated_reflection_changed=%zu exposure_changed=%zu actor_changed=%zu group_changed=%zu active_changed=%zu turn_changed=%zu viewport=door/entrance/palette/invalid/unresolved-gate/active-mummy restored=yes\n",
+    if (!csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
+                                  saved, pixels, WIDTH * 4) ||
+        !csb_v22_gl_renderer_set_temporal_aa(&renderer, 1) ||
+        !csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
+                                  first, pixels, WIDTH * 4) ||
+        !csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
+                                  second, pixels, WIDTH * 4)) goto cleanup;
+    for (i = 0; i < pixels; i += 4)
+        temporal_changed += memcmp(first + i, second + i, 3u) != 0;
+    if (temporal_changed < 100u ||
+        !csb_v22_gl_renderer_reset_temporal_aa(&renderer) ||
+        !csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
+                                  second, pixels, WIDTH * 4) ||
+        memcmp(first, second, pixels) != 0 ||
+        !csb_v22_gl_renderer_set_temporal_aa(&renderer, 0) ||
+        !csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
+                                  second, pixels, WIDTH * 4) ||
+        memcmp(saved, second, pixels) != 0 ||
+        csb_v22_gl_renderer_set_temporal_aa(&renderer, 2)) goto cleanup;
+    if (!csb_v22_gl_renderer_set_temporal_aa(&renderer, 1) ||
+        !csb_v22_gl_renderer_set_temporal_weight(&renderer, 0.0f) ||
+        !csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
+                                  first, pixels, WIDTH * 4) ||
+        !csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
+                                  saved, pixels, WIDTH * 4) ||
+        !csb_v22_gl_renderer_set_temporal_weight(&renderer, 0.85f) ||
+        !csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
+                                  first, pixels, WIDTH * 4) ||
+        !csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
+                                  second, pixels, WIDTH * 4)) goto cleanup;
+    for (i = 0; i < pixels; i += 4)
+        temporal_blend_changed +=
+            memcmp(saved + i, second + i, 3u) != 0;
+    if (temporal_blend_changed < 100u ||
+        csb_v22_gl_renderer_set_temporal_weight(&renderer, -0.01f) ||
+        csb_v22_gl_renderer_set_temporal_weight(&renderer, 0.96f))
+        goto cleanup;
+    {
+        float moved_view_projection[16];
+        memcpy(moved_view_projection, view_projection,
+               sizeof(moved_view_projection));
+        moved_view_projection[12] += 0.01f;
+        if (!csb_v22_gl_renderer_set_temporal_weight(&renderer, 0.0f) ||
+            !csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
+                                      first, pixels, WIDTH * 4) ||
+            !csb_v22_gl_renderer_draw(&renderer, &packet,
+                                      moved_view_projection,
+                                      saved, pixels, WIDTH * 4) ||
+            !csb_v22_gl_renderer_set_temporal_weight(&renderer, 0.85f) ||
+            !csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
+                                      first, pixels, WIDTH * 4) ||
+            !csb_v22_gl_renderer_draw(&renderer, &packet,
+                                      moved_view_projection,
+                                      second, pixels, WIDTH * 4))
+            goto cleanup;
+        for (i = 0; i < pixels; i += 4)
+            camera_reprojection_changed +=
+                memcmp(saved + i, second + i, 3u) != 0;
+        if (camera_reprojection_changed < 100u ||
+            !csb_v22_gl_renderer_set_temporal_aa(&renderer, 0))
+            goto cleanup;
+    }
+    if (!csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+                                   initial_palette, view_projection,
+                                   saved, pixels, WIDTH * 4,
+                                   &viewport_quads) ||
+        !csb_v22_gl_viewport_set_temporal_aa(&viewport, 1) ||
+        !csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+                                   initial_palette, view_projection,
+                                   first, pixels, WIDTH * 4,
+                                   &viewport_quads) ||
+        !csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+                                   initial_palette, view_projection,
+                                   second, pixels, WIDTH * 4,
+                                   &viewport_quads)) goto cleanup;
+    for (i = 0; i < pixels; i += 4)
+        viewport_temporal_changed +=
+            memcmp(first + i, second + i, 3u) != 0;
+    if (!write_capture(argc == 10 ? argv[9] : NULL, second)) goto cleanup;
+    {
+        uint8_t *record = (uint8_t *)csb_v1_dungeon_get_thing_record(
+            &dungeon, 0x1003u, NULL, NULL, NULL);
+        int rejected;
+        if (!record || record[4] != 10u) goto cleanup;
+        record[4] = 9u;
+        rejected = !csb_v22_gl_viewport_draw(
+            &viewport, profile, runtime, initial_palette,
+            view_projection, second, pixels, WIDTH * 4,
+            &viewport_quads);
+        record[4] = 10u;
+        if (!rejected) goto cleanup;
+    }
+    if (viewport_temporal_changed < 100u ||
+        !csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+                                   initial_palette, view_projection,
+                                   second, pixels, WIDTH * 4,
+                                   &viewport_quads) ||
+        memcmp(first, second, pixels) != 0 ||
+        !csb_v22_gl_viewport_set_temporal_aa(&viewport, 0) ||
+        !csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+                                   initial_palette, view_projection,
+                                   second, pixels, WIDTH * 4,
+                                   &viewport_quads) ||
+        memcmp(saved, second, pixels) != 0)
+        goto cleanup;
+    if (bench_temporal) {
+        double milliseconds[120];
+        uint64_t frequency = SDL_GetPerformanceFrequency();
+        int frame;
+        if (!csb_v22_gl_viewport_set_temporal_aa(&viewport, 1))
+            goto cleanup;
+        for (frame = -20; frame < 120; ++frame) {
+            uint64_t start = SDL_GetPerformanceCounter();
+            if (!csb_v22_gl_viewport_draw(
+                    &viewport, profile, runtime, initial_palette,
+                    view_projection, first, pixels, WIDTH * 4,
+                    &viewport_quads)) goto cleanup;
+            if (frame >= 0)
+                milliseconds[frame] =
+                    (double)(SDL_GetPerformanceCounter() - start) *
+                    1000.0 / (double)frequency;
+        }
+        qsort(milliseconds, 120, sizeof(milliseconds[0]),
+              compare_milliseconds);
+        printf("CSB V2.2 temporal actor viewport bench: frames=120 p50=%.3fms p95=%.3fms renderer=%s\n",
+               milliseconds[60], milliseconds[114],
+               (const char *)glGetString(GL_RENDERER));
+        if (!csb_v22_gl_viewport_set_temporal_aa(&viewport, 0))
+            goto cleanup;
+    }
+    printf("CSB V2.2 reusable GL: door=%d entrance=%d active=%d actors=%d uploads=%llu changed=%zu transitions=%zu palette_changed=%zu atmosphere_changed=%zu bloom_changed=%zu reflection_changed=%zu diffuse_ibl_changed=%zu integrated_reflection_changed=%zu temporal_changed=%zu temporal_blend_changed=%zu camera_reprojection_changed=%zu viewport_temporal_changed=%zu exposure_changed=%zu actor_changed=%zu group_changed=%zu active_changed=%zu turn_changed=%zu viewport=door/entrance/palette/invalid/unresolved-gate/active-mummy restored=yes\n",
            quads, entrance_quads, active_quads, active_actor_count,
            (unsigned long long)cached_uploads,
            changed, transitions, palette_changed,
            atmosphere_changed, bloom_changed, reflection_changed,
            diffuse_ibl_changed, integrated_reflection_changed,
+           temporal_changed, temporal_blend_changed,
+           camera_reprojection_changed,
+           viewport_temporal_changed,
            exposure_changed, actor_changed,
            group_changed, active_changed, turn_changed);
     ok = 1;

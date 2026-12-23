@@ -31,6 +31,12 @@ int csb_v22_gl_viewport_draw(
     uint8_t *output_rgba, size_t output_size, int output_stride,
     int *out_quads);
 
+/* Optional temporal resolve for the complete source scene and supported
+ * actors. Mode switches and rejected frames reset the history. */
+int csb_v22_gl_viewport_set_temporal_aa(
+    CSB_V22_GLViewport *viewport, int enabled);
+int csb_v22_gl_viewport_reset_temporal_aa(CSB_V22_GLViewport *viewport);
+
 void csb_v22_gl_viewport_close(CSB_V22_GLViewport *viewport);
 
 #endif

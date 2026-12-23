@@ -3605,6 +3605,12 @@ Its GGX BRDF table and weighted environment prefilter now provide a
 split-sum specular approximation. Review exposure and reflection energy
 against authenticated scenes. Measure full palette-cycle rebuild latency,
 including both CPU convolution and GPU texture uploads, in live M11.
+An optional TAA resolve is now verified in the isolated GPU viewport for
+static original actors and a shifted projection. Connect its enable/reset
+policy to V2.2 mode and live camera lifetime; measure moving actors,
+disocclusion, palette cycles and frame pacing. Actor geometry or aspect
+changes currently reset all history rather than providing per-actor motion
+vectors. Velocity-based motion blur remains unimplemented.
 The reusable GL renderer is currently an isolated offscreen module. Connect
 its context and output to M11 only after lifecycle, palette update and
 render-thread ownership are defined; then verify live movement and memory/
