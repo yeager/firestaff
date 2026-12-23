@@ -16,7 +16,11 @@ int csb_v22_scene_things_frame_supported_pc34(
         /* ReDMCSB DUNVIEW.C F0116:6426-6437 returns on an ordinary
          * wall; F0107 may instead admit an alcove and call F0115. The
          * square byte alone does not distinguish those cases. */
-        if (snapshot->cells[square].square_type == 0) return 0;
+        /* ReDMCSB DUNGEON.C F0172:2651-2670 also resolves a closed
+         * fake wall (type 6 without bit 2) to a wall. */
+        if (snapshot->cells[square].square_type == 0 ||
+            (snapshot->cells[square].square_type == 6 &&
+             !(snapshot->cells[square].raw_square & 4))) return 0;
     }
     return 1;
 }

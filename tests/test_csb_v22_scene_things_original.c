@@ -59,6 +59,14 @@ static int check_edition(const char *path)
         if (csb_v22_scene_things_frame_supported_pc34(&snapshot, &things))
             goto cleanup;
         snapshot.cells[view_square].square_type = original_type;
+        snapshot.cells[view_square].square_type = 6;
+        snapshot.cells[view_square].raw_square = 0xc0;
+        if (csb_v22_scene_things_frame_supported_pc34(&snapshot, &things))
+            goto cleanup;
+        snapshot.cells[view_square].raw_square = 0xc4;
+        if (!csb_v22_scene_things_frame_supported_pc34(&snapshot, &things))
+            goto cleanup;
+        snapshot.cells[view_square].square_type = original_type;
     }
     runtime = (CSB_V1_RuntimeProfile *)calloc(1, sizeof(*runtime));
     if (!runtime) goto cleanup;

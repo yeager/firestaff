@@ -8127,3 +8127,6 @@ draw the door, entrance, and active three-mummy views and pass the existing
 palette, effect, temporal, actor, and rejection checks. This proves safe
 admission for these tested views; no original wall alcove actor image or live
 M11 fallback was verified.
+The same guard also handles a closed fake wall as a wall under `F0172` while
+allowing its open form. English and Japanese original-data tests exercise
+both source square encodings with the original mummy Thing.
