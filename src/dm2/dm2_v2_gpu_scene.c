@@ -128,9 +128,14 @@ static int dm2_v2_gpu_scene_draw_internal(DM2_V2_GPUScene *scene,
     SDL_PushGPUFragmentUniformData(commands, 0,
         &frame->albedo_metallic, sizeof(*frame) - sizeof(frame->view_projection));
     if (mesh) {
-        for (unsigned i = 0u; i < mesh->count; ++i)
-            dm2_v2_gpu_scene_push_cube(commands, pass, frame,
-                                       &mesh->instances[i]);
+        for (unsigned i = 0u; i < mesh->count; ++i) {
+            const DM2_V2_SceneMeshInstance *instance = &mesh->instances[i];
+            /* The captured camera cell reaches the near plane and a solid
+             * cube there projects an unbounded face over the source view.
+             * Keep that source art until the camera cell has face geometry. */
+            if (instance->center[2] <= 0.0f) continue;
+            dm2_v2_gpu_scene_push_cube(commands, pass, frame, instance);
+        }
     } else {
         dm2_v2_gpu_scene_push_cube(commands, pass, frame, NULL);
     }

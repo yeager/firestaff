@@ -63,6 +63,14 @@ drawn. A subsequent DOS New Game paired capture retained 6,685 of 30,464
 viewport pixels exactly and changed 23,779; a local visual inspection shows
 source cave art around the provisional 3D cubes. This proves composition,
 not geometric or material parity.
+The optional mesh draw now omits the camera cell and cells behind it; the
+camera-cell cube had crossed the near plane and covered the left cave wall
+with a large flat face. A fresh same-command DOS New Game pair retained 14,947 of
+30,464 V1 viewport pixels exactly, up from 6,685 before the draw change;
+pixels outside RECT_7 were identical. The offscreen GPU test checks that a
+camera-cell cube leaves the indexed view visible while a forward cube still
+draws. This removes one provisional geometry artifact, not the remaining
+flat cubes or the user's later photographed dungeon fragments.
 
 An opt-in GPU-renderer test now draws the existing 3D scene on M11's own
 SDL GPU device, wraps its color target without CPU readback and presents it

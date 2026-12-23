@@ -5910,3 +5910,8 @@ The GPU target now alpha-blends over the accepted V1 view, preserving source
 pixels wherever the provisional mesh does not draw. This removes the opaque
 clear-color void but does not fix wall shape, object placement, or source
 material mapping; compare those against a matched original DOS capture.
+The preview now skips solid cubes in the camera cell and behind it, removing
+one large near-plane face from the New Game capture. Forward walls remain
+untextured cubes. Replace them with source-bound face geometry and materials,
+then compare matched poses against the original DOS executable before
+claiming a usable 3D dungeon.

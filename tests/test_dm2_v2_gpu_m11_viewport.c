@@ -149,6 +149,13 @@ int main(int argc, char **argv)
     live_scene.mesh.source_hash = 1u;
     live_scene.mesh.count = 1u;
     live_scene.mesh.instances[0].kind = DM2_V2_SCENE_MESH_WALL;
+    live_scene.mesh.instances[0].center[2] = 0.0f;
+    live_scene.mesh.instances[0].size[0] = 1.0f;
+    live_scene.mesh.instances[0].size[1] = 1.0f;
+    live_scene.mesh.instances[0].size[2] = 1.0f;
+    if (!M11_Render_QueueDm2V2GpuScene(&live_scene) ||
+        M11_Render_PresentIndexed(framebuffer, 320, 200) != M11_RENDER_OK ||
+        !pixel_is(renderer, 112, 108, 255, 255, 255)) goto done;
     live_scene.mesh.instances[0].center[2] = 1.0f;
     live_scene.mesh.instances[0].size[0] = 0.5f;
     live_scene.mesh.instances[0].size[1] = 0.5f;
