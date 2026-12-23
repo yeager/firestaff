@@ -10714,3 +10714,10 @@ the original mouse cursor at x=111–121, y=74–89. Every game pixel outside
 that cursor matches. The source archive, binary and capture hashes, route
 timing, and ReDMCSB leader call order are recorded in
 `parity-evidence/dm1_pc34_c040_current_upstream_emulator_parity_20261222.md`.
+
+## Modern sprite PBR input (2026-12-23)
+
+Modern CPU and GPU renderers now apply authenticated sprite RGB as material
+albedo before lighting. A black dielectric sprite retains its environment
+reflection in the focused GPU regression; transparent sprite discard remains
+unchanged. This is material behavior only, not a source-art parity receipt.

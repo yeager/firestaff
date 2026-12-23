@@ -518,7 +518,8 @@ int dm1_modern_source_creature_from_pc34_rect(
 
 static void shade(const Dm1ModernScene *s,unsigned id,const float geometryN[3],
                   const float view[3],const float position[3],float u,float v,
-                  float depth,const float *pointShadow,float out[3],float normal[3],
+                  float depth,const float *pointShadow,const uint8_t *sprite,
+                  float out[3],float normal[3],
                   EnvironmentDiffuseCache *environmentCache){
  const Dm1ModernMaterial *m=&s->materials[id];
  const uint8_t *a=texel(&m->albedo,u,v),*r=texel(&m->roughnessMap,u,v),*n=texel(&m->normal,u,v);
@@ -529,7 +530,8 @@ static void shade(const Dm1ModernScene *s,unsigned id,const float geometryN[3],
  float point[3],pointDistance,pointFactor=0.0f;
  int c,filteredSpecular;
  for(c=0;c<3;c++){
-  base[c]=limit(m->baseColor[c],0.0f,1.0f)*(a?s->srgbToLinear[a[c]]:1.0f);
+  base[c]=limit(m->baseColor[c],0.0f,1.0f)*(a?s->srgbToLinear[a[c]]:1.0f)*
+      (sprite?s->srgbToLinear[sprite[c]]:1.0f);
   normal[c]=geometryN[c];light[c]=s->lightDirection[c];
  }
  /* The scene-owned 1x1 source-item map represents a flat surface. Keep it
@@ -686,9 +688,8 @@ static void draw_primitives(const Dm1ModernScene *scene,const Dm1ModernCamera *c
    {
     float position[3]={p->x,p->y,p->z};
     shade(scene,p->materialId,facing,view,position,u,v,distance,
-          pointShadow,color,normal,environmentCache);
+          pointShadow,sprite,color,normal,environmentCache);
    }
-   if(sprite)for(c=0;c<3;c++)color[c]*=scene->srgbToLinear[sprite[c]];
    for(c=0;c<3;c++){
     frame->hdrRgb[index*3+c]=color[c];
     frame->normalXyz[index*3+c]=normal[c];
@@ -773,7 +774,7 @@ int dm1_modern_scene_render(const Dm1ModernScene *s,const Dm1ModernCamera *camer
    }
    {
     float position[3]={x,y,z};
-    shade(s,material,n,view,position,u,v,distance,pointShadowValues,color,n,&environmentCache);
+    shade(s,material,n,view,position,u,v,distance,pointShadowValues,NULL,color,n,&environmentCache);
    }
    if(wallIsDoor&&fabsf(wallDistance-distance)<0.04f&&material==2){
     float seam=fabsf(doorLocal-0.5f);

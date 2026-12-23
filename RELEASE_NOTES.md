@@ -1,5 +1,9 @@
 # Unreleased development notes
 
+- Modern DM1 CPU and GPU sprite rendering now feeds source RGB into PBR
+  lighting, preserving dielectric environment reflections on dark objects.
+  The opt-in 3D view still needs broader source-art and emulator parity work.
+
 - Reuse authenticated DM2 V2 preview wall snapshots across unchanged frames;
   a DOS New Game regression checks palette and color-key invalidation, and a
   matched local X11 frame remains pixel-identical. The preview stays opt-in.
