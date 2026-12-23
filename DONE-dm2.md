@@ -26,6 +26,12 @@ panels with different colors. This verifies screen-space wall sampling and
 wall-only composition. Binding the material to a projected 3D wall face,
 the interleaved object/nearer-wall redraw order, depth,
 normal/roughness maps and matched original-executable frames remain open.
+The V2 live wall-batch API can now capture all accepted panels into one owned,
+source-ordered transaction. A DOS New Game test verifies its 11-panel mask,
+frame identity, increasing SKProject draw passes, unchanged RGBA content after
+the next V1 frame, and rejection of a tampered or stale receipt. The batch is
+not yet consumed by the live preview renderer; it does not change gameplay
+or resolve the photographed dungeon artifacts.
 The normal `FIRESTAFF_EXPERIMENTAL_DM2_GPU_SCENE=OFF` DM2 V2 library also
 builds locally with the packaged dependencies; the GPU uploader remains in
 the opt-in library.

@@ -21,6 +21,7 @@
 #include "dm2_v2_live_scene.h"
 #include "dm2_v2_door_material_rgba.h"
 #include "dm2_v2_wall_material_rgba.h"
+#include "dm2_v2_live_wall_batch.h"
 #ifdef FIRESTAFF_DM2_V2_GPU_DOOR_TEST
 #include "dm2_v2_gpu_door_material.h"
 #include "dm2_v2_gpu_wall_material.h"
@@ -1387,6 +1388,74 @@ fail:
     for (unsigned i = 0u; i < composite_count; ++i)
         dm2_v2_wall_material_snapshot_free(composite_snapshots[i]);
     return gpu_unavailable ? 77 : 0;
+}
+
+static uint32_t dos_v2_wall_rgba_hash(const uint8_t *bytes, size_t count)
+{
+    uint32_t hash = UINT32_C(2166136261);
+    for (size_t i = 0u; i < count; ++i) {
+        hash ^= bytes[i];
+        hash *= UINT32_C(16777619);
+    }
+    return hash;
+}
+
+static int dos_new_game_v2_live_wall_batch_check(
+    M11_GameViewState *view, uint8_t *framebuffer)
+{
+    DM2_V1_ViewportM11FrameReceipt frame = {0}, next = {0}, stale;
+    DM2_V1_RuntimeFrameOwnershipReceipt ownership = {0};
+    DM2_V2_LiveWallBatch batch = {0}, rejected = {0};
+    uint8_t rgb8[256][3];
+    uint32_t hashes[DM2_V2_LIVE_WALL_BATCH_MAX] = {0};
+    int last_pass = -1, ok = 0;
+    M11_GameView_Draw(view, framebuffer, M11_FB_WIDTH, M11_FB_HEIGHT);
+    if (!view->dm2LastRuntimeFrameAccepted ||
+        !dm2_v1_runtime_last_m11_frame_receipt(&frame) ||
+        !dm2_v1_runtime_last_frame_ownership(&ownership) ||
+        !M11_Render_CopyIndexedPaletteRgb8(rgb8) ||
+        !dm2_v2_live_wall_batch_capture(&frame, &ownership, rgb8, &batch) ||
+        batch.count != 11u ||
+        batch.mask != ownership.wall_source_cell_consumed_mask ||
+        batch.frame_generation != frame.frame_generation ||
+        batch.map_load_token != frame.map_load_token ||
+        batch.palette_hash != frame.palette_hash ||
+        batch.wall_plan_hash != frame.wall_material_plan_hash) goto done;
+    for (unsigned i = 0u; i < batch.count; ++i) {
+        const DM2_V2_WallMaterialSnapshot *panel = batch.panels[i];
+        int pass;
+        if (!panel || !panel->rgba || !panel->rgba_size ||
+            panel->rgb8_hash != batch.rgb8_hash ||
+            !(batch.mask & (UINT32_C(1) << panel->skproject_cell)))
+            goto done;
+        pass = dm2_v1_viewport_draw_dungeon_tiles_pass_for_cell(
+            panel->skproject_cell);
+        if (pass <= last_pass) goto done;
+        last_pass = pass;
+        hashes[i] = dos_v2_wall_rgba_hash(panel->rgba, panel->rgba_size);
+    }
+    if (dm2_v2_live_wall_batch_capture(&frame, &ownership, rgb8, &batch) ||
+        batch.count != 11u) goto done;
+    stale = frame;
+    stale.wall_material_plan_hash ^= 1u;
+    if (dm2_v2_live_wall_batch_capture(&stale, &ownership, rgb8,
+            &rejected) || rejected.count) goto done;
+    M11_GameView_Draw(view, framebuffer, M11_FB_WIDTH, M11_FB_HEIGHT);
+    if (!view->dm2LastRuntimeFrameAccepted ||
+        !dm2_v1_runtime_last_m11_frame_receipt(&next) ||
+        next.frame_generation == frame.frame_generation ||
+        dm2_v2_live_wall_batch_capture(&frame, &ownership, rgb8,
+            &rejected) || rejected.count) goto done;
+    for (unsigned i = 0u; i < batch.count; ++i)
+        if (!batch.panels[i] ||
+            dos_v2_wall_rgba_hash(batch.panels[i]->rgba,
+                batch.panels[i]->rgba_size) != hashes[i]) goto done;
+    ok = 1;
+done:
+    dm2_v2_live_wall_batch_destroy(&rejected);
+    dm2_v2_live_wall_batch_destroy(&batch);
+    if (ok) puts("PASS: accepted DOS wall batch survives next frame");
+    return ok;
 }
 
 /* SKProject skevents.cpp::DM2_PUSH_PULL_RIGID_BODY (467-581) handles
@@ -6991,6 +7060,13 @@ int main(int argc, char **argv)
     if (argc == 2 &&
         strcmp(argv[1], "--new-game-push-pull-target-only") == 0) {
         int ok = dos_new_game_push_pull_target_check(&view, framebuffer);
+        M11_GameView_Shutdown(&view);
+        return ok ? 0 : 1;
+    }
+    if (argc == 2 &&
+        strcmp(argv[1], "--v2-live-wall-batch-only") == 0) {
+        int ok = dos_new_game_v2_live_wall_batch_check(&view, framebuffer);
+        if (!ok) fputs("FAIL: DOS live wall batch ownership\n", stderr);
         M11_GameView_Shutdown(&view);
         return ok ? 0 : 1;
     }
