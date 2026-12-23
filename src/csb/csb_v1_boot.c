@@ -10275,7 +10275,11 @@ int csb_v1_boot_probe_available(const char *data_dir)
 static uint32_t csb_v1_boot_atari_os_random_seed(void)
 {
     struct timespec now;
+#if defined(__ANDROID__)
+    if (clock_gettime(CLOCK_REALTIME, &now) == 0)
+#else
     if (timespec_get(&now, TIME_UTC) == TIME_UTC)
+#endif
         return (uint32_t)now.tv_sec ^ ((uint32_t)now.tv_nsec << 1);
     return (uint32_t)time(NULL);
 }
