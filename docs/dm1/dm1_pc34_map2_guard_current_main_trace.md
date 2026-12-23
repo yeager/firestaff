@@ -367,3 +367,17 @@ exit 1, exact 20-key original profile plus one diagnostic flag, log SHA-256
 `407eaa2f3f6cf94474b9d7b08cd45535f1b73f1254f036113426284f8230457a`.
 The original archive SHA-256 remained
 `6d9ce72e827e066d5dd4a9294f0258801bbb32e7cdbe09a20e6b47308fd46a33`.
+
+The retained normal-resource controller uses the same bounded idle and
+movement gates, then stops at `(0,6,N)` instead of handing the party to the
+older generic combat fallback. Exact unmodified 20-key profile replay
+reached T30368 with HP30/37/48 and nearest resident distance two; the
+original archive checksum was unchanged. This test still exits 1 because
+the authenticated map4 handoff is not reached. Local result:
+`.codex-scratch/map3-prisoner-group37-final/run-8mt8dn3o/result.json`,
+profile SHA-256 `96416752be2ec49db607053a763b912f354d174987e9cf28433c7f4b0a041599`,
+log SHA-256 `b339c8a27a413b6cc5fff62e941a14c44bbd5884b6c15545dfd569029e706494`.
+A separate diagnostic that allowed the generic fallback showed why the safe
+stop matters: it retreated to `(0,5)`, waited until group36 closed, spent a
+Katana attack with zero accepted damage, and eventually stopped at T30392
+`(1,6)` with IAIDO stamina31 and no affordable Vi. This was not retained.
