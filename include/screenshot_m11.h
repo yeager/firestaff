@@ -49,6 +49,10 @@ int M11_Screenshot_CaptureCurrent(const char* outputDir,
  * were uploaded by the last Present* call. */
 int M11_Screenshot_CapturePresentedRGBA(const char* outputDir,
                                         char* outPath, int outPathCap);
+/* Capture actual SDL output, including a GPU viewport overlay. Readback is
+ * performed only for this explicit screenshot request. */
+int M11_Screenshot_CaptureRendererRGBA(const char* outputDir,
+                                       char* outPath, int outPathCap);
 
 /* Capture a 24-bit BMP from a caller-supplied 32-bit RGBA buffer (0xAARRGGBG
  * layout, byte order R,G,B,A in memory).

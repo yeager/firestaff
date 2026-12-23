@@ -13324,12 +13324,20 @@ static void m11_write_autotest_screenshot(const char* outputDir) {
     fprintf(stderr, "AUTOTEST SCREENSHOT: %s\n", outPath);
 }
 
-static void m11_write_autotest_presented_screenshot(const char* outputDir) {
+static void m11_write_autotest_presented_screenshot(
+    const char* outputDir, const M11_GameViewState* gameView) {
     char outPath[1024];
+    const char *preview = getenv("FIRESTAFF_DM2_V2_GPU_PREVIEW");
     if (!outputDir || outputDir[0] == '\0') {
         return;
     }
-    if (!M11_Screenshot_CapturePresentedRGBA(outputDir, outPath, (int)sizeof(outPath))) {
+    if (!(preview && strcmp(preview, "1") == 0 && gameView &&
+          gameView->sourceKind == M11_GAME_SOURCE_DM2_BOOT &&
+          gameView->dm2LastRuntimeFrameAccepted
+              ? M11_Screenshot_CaptureRendererRGBA(
+                    outputDir, outPath, (int)sizeof(outPath))
+              : M11_Screenshot_CapturePresentedRGBA(
+                    outputDir, outPath, (int)sizeof(outPath)))) {
         fprintf(stderr, "firestaff: autotest presented screenshot capture failed: %s\n", outputDir);
         return;
     }
@@ -13354,7 +13362,14 @@ static void m11_capture_user_screenshot(const M11_GameViewState* gameView,
      * page through a phase-specific VGA palette. Capturing the raw M11
      * framebuffer here would reinterpret C001--C005 with the live dungeon
      * palette, so the saved CSB screenshot would not match the window. */
-    if (M11_GameView_GetPresentationSpecialPalette(gameView) >= 0) {
+    const char *preview = getenv("FIRESTAFF_DM2_V2_GPU_PREVIEW");
+    if (preview && strcmp(preview, "1") == 0 &&
+        gameView->sourceKind == M11_GAME_SOURCE_DM2_BOOT &&
+        gameView->dm2LastRuntimeFrameAccepted) {
+        captured = M11_Screenshot_CaptureRendererRGBA(outputDir,
+                                                       outPath,
+                                                       (int)sizeof(outPath));
+    } else if (M11_GameView_GetPresentationSpecialPalette(gameView) >= 0) {
         captured = M11_Screenshot_CapturePresentedRGBA(outputDir,
                                                         outPath,
                                                         (int)sizeof(outPath));
@@ -20059,7 +20074,8 @@ cleanup:
     m11_sync_host_text_input(&menuState, 0, 0, &startupTextInputActive);
     M12_StartupMenu_Destroy(&menuState);
     m11_write_autotest_screenshot(getenv("FIRESTAFF_AUTOTEST_SCREENSHOT_DIR"));
-    m11_write_autotest_presented_screenshot(getenv("FIRESTAFF_AUTOTEST_PRESENTED_SCREENSHOT_DIR"));
+    m11_write_autotest_presented_screenshot(
+        getenv("FIRESTAFF_AUTOTEST_PRESENTED_SCREENSHOT_DIR"), &gameView);
     m11_write_autotest_runtime_probe(getenv("FIRESTAFF_AUTOTEST_RUNTIME_PROBE_JSON"),
                                      launchedEver,
                                      &gameView,
@@ -20095,7 +20111,7 @@ boot_probe_terminal_exit:
      * second presentation loop merely to obtain a screenshot. */
     m11_write_autotest_screenshot(getenv("FIRESTAFF_AUTOTEST_SCREENSHOT_DIR"));
     m11_write_autotest_presented_screenshot(
-        getenv("FIRESTAFF_AUTOTEST_PRESENTED_SCREENSHOT_DIR"));
+        getenv("FIRESTAFF_AUTOTEST_PRESENTED_SCREENSHOT_DIR"), &gameView);
     m11_write_autotest_runtime_probe(
         getenv("FIRESTAFF_AUTOTEST_RUNTIME_PROBE_JSON"),
         launchedEver,

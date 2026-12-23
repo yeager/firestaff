@@ -12,7 +12,12 @@ build and viewport test also pass.
 An original-media DOS CLI probe now reaches the first accepted New Game runtime
 frame at map 0 (1,8,N) and confirms the GPU preview became active; the same
 probe on SDL software reaches runtime without activating it. A real-window
-capture and visual parity are not established.
+capture and visual parity are not established. The on-demand screenshot path
+now reads SDL's presented output for this preview. A local paired DOS New
+Game capture differed in 30,085 of 30,464 viewport pixels between GPU and
+software while retaining the source HUD, and the CLI regression requires at
+least 1,000 viewport pixel differences. This verifies the overlay reaches
+captured output, not that its geometry matches DOS.
 
 An opt-in GPU-renderer test now draws the existing 3D scene on M11's own
 SDL GPU device, wraps its color target without CPU readback and presents it

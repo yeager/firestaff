@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Capture the actual presented SDL output for explicit DM2 GPU preview
+  screenshots, including the dungeon texture overlay.
 - Add an experimental DM2 V2 GPU dungeon preview behind an explicit runtime
   flag. It presents source-derived mesh geometry while retaining V1 gameplay
   and HUD; incomplete materials and record geometry keep normal play on V1.

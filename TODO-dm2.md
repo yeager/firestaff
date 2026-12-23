@@ -5875,7 +5875,8 @@ The opt-in development preview can now capture an accepted live DM2 frame
 and submit its source-derived mesh through the GPU frame owner, with embedded
 prototype shaders. Verify a walked original-media New Game view in a real
 window and compare against a matched retail capture. The opt-in CLI probe has
-reached the first DOS New Game frame, but does not inspect its rendered pixels.
+reached the first DOS New Game frame and checks that the presented GPU capture
+differs materially from the V1 fallback; it does not compare against DOS.
 The preview omits special
 tiles, record overlays, GDAT materials and doors; keep it out of normal play
 until those are resolved. It currently requires a SPIR-V-capable SDL GPU

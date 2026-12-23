@@ -170,3 +170,8 @@ absence on SDL software, and checks accepted real-asset V1 frame receipts.
 It does not compare the visible GPU pixels to DOS. No walked real-window source
 comparison has validated the preview's geometry or appearance. Doors, record
 overlays, GDAT materials, IBL, shadows and post-processing remain pending.
+The explicit preview screenshot path reads the SDL renderer only when a
+screenshot is requested. Its local paired DOS New Game capture differs from
+the software fallback in 30,085 of 30,464 viewport pixels. The CLI test
+requires at least 1,000 differing viewport pixels, guarding against a CPU
+staging screenshot that silently omits the GPU overlay.

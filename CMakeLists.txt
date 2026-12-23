@@ -8890,6 +8890,7 @@ set(M11_SOURCES
     src/engine/colorblind_m11.c
     src/engine/input_remap_m11.c
     src/engine/screenshot_m11.c
+    src/engine/screenshot_renderer_m11.c
     src/engine/ui_scale_m11.c
     src/engine/m11_high_contrast_overlay_pc34_compat.c
     src/audio/soundtrack_selector_m11.c
