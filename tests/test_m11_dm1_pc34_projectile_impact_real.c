@@ -518,6 +518,121 @@ static int pick_arrow(M11_GameViewState *s)
     }
     return 0;
 }
+static int probe_wall_ornaments(M11_GameViewState *s)
+{
+    static uint8_t rgba[224u*136u*4u], owner[224u*136u];
+    static uint16_t ids[448u*272u];
+    uint8_t palette[256][3];
+    unsigned total=0;
+    if(M11_Render_Init(640,400,M11_SCALE_2X)!=M11_RENDER_OK||
+       setenv("FIRESTAFF_DM1_MODERN_3D","1",1)||
+       setenv("FIRESTAFF_DM1_MODERN_SOURCE_OWNERSHIP","1",1)||
+       setenv("FIRESTAFF_DM1_MODERN_GENERAL_STATIC_OWNERSHIP","1",1)||
+       setenv("FIRESTAFF_DM1_MODERN_SOURCE_SURFACE","1",1)||
+       setenv("FIRESTAFF_DM1_MODERN_WALL_ORNAMENTS","1",1))return 0;
+    for(int pose=0;pose<4;pose++) {
+        unsigned opaque=0,mismatch=0;
+        /* This controlled source pose has no closed door in the GPU view. */
+        if(pose==3) {
+            s->world.party.mapX=1;s->world.party.mapY=13;
+            s->world.party.direction=3;
+        }
+        M11_GameView_Draw(s,frame,320,200);
+        if(!M11_GameView_CopyDm1ModernStaticOwnership(s,owner,sizeof(owner))||
+           !M11_GameView_CopyDm1ModernWallOrnamentsRgba(s,rgba,sizeof(rgba),
+                &opaque))return 0;
+        if(opaque) {
+            if(!M11_Render_CopyIndexedPaletteRgb8(palette))return 0;
+            for(int y=0;y<136;y++)for(int x=0;x<224;x++) {
+                size_t at=(size_t)y*224u+x;
+                if(rgba[at*4u+3u]) {
+                    unsigned index=0x10u|(frame[(y+33)*320+x]&15u);
+                    if(memcmp(rgba+at*4u,palette[index],3u)) {
+                        fprintf(stderr,"WALL_SOURCE_COLOR mismatch=%d,%d source=%u frame=%u\n",
+                                x,y,rgba[at*4u],index);
+                        return 0;
+                    }
+                }
+            }
+            int mode=s->presentationMode;
+            s->presentationMode=M12_PRESENTATION_V22_MODERN;
+            int admitted=M11_MainLoop_TestPresentDm1ModernScene(s,frame)&&
+                M11_MainLoop_TestCopyDm1ModernMaterialIds(ids,448u*272u);
+            s->presentationMode=mode;
+            if(!admitted)return 0;
+            for(int y=0;y<272;y++)for(int x=0;x<448;x++) {
+                size_t at=(size_t)(y/2)*224u+(size_t)(x/2);
+                mismatch+=(ids[(size_t)y*448u+x]==12u)!=(rgba[at*4u+3u]!=0);
+            }
+            if(mismatch)return 0;
+#ifdef FIRESTAFF_ARROW_GL
+            if(pose==3&&getenv("FIRESTAFF_DM1_WALL_ORNAMENT_GPU_PROBE")) {
+                static uint8_t cpuPresented[640u*400u*4u];
+                SDL_Window *window;
+                SDL_GLContext context;
+                int presentedW=0,presentedH=0;
+                const uint8_t *presented=M11_Render_GetPresentedRGBA(
+                    &presentedW,&presentedH);
+                if(!presented||presentedW!=640||presentedH!=400)return 0;
+                memcpy(cpuPresented,presented,sizeof(cpuPresented));
+                int calls=arrowGpuCalls,success=arrowGpuSuccess;
+                if(!SDL_Init(SDL_INIT_VIDEO)||
+                   !SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION,3)||
+                   !SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION,3)||
+                   !SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK,
+                        SDL_GL_CONTEXT_PROFILE_CORE))return 0;
+                window=SDL_CreateWindow("Wall ornament source",448,272,
+                    SDL_WINDOW_OPENGL|SDL_WINDOW_HIDDEN);
+                if(!window||!(context=SDL_GL_CreateContext(window))||
+                   !dm1_modern_gl_create(&arrowGl,448,272)||
+                   !SDL_GL_MakeCurrent(window,context)||
+                   setenv("FIRESTAFF_DM1_MODERN_GPU","1",1))return 0;
+                dm1_modern_backend_register(arrow_gpu_render,NULL);
+                s->presentationMode=M12_PRESENTATION_V22_MODERN;
+                int gpu=M11_MainLoop_TestPresentDm1ModernScene(s,frame)&&
+                    M11_MainLoop_TestCopyDm1ModernMaterialIds(ids,448u*272u);
+                s->presentationMode=mode;
+                fprintf(stderr,"WALL_GPU admitted=%d calls=%d->%d success=%d->%d\n",
+                        gpu,calls,arrowGpuCalls,success,arrowGpuSuccess);
+                if(!gpu||arrowGpuCalls!=calls+1||arrowGpuSuccess!=success+1)
+                    return 0;
+                presented=M11_Render_GetPresentedRGBA(&presentedW,&presentedH);
+                if(!presented||presentedW!=640||presentedH!=400)return 0;
+                unsigned error=0,channels=0;
+                for(int y=0;y<272;y++)for(int x=0;x<448;x++) {
+                    size_t at=(size_t)(y/2)*224u+(size_t)(x/2);
+                    mismatch+=(ids[(size_t)y*448u+x]==12u)!=(rgba[at*4u+3u]!=0);
+                    if(rgba[at*4u+3u]) {
+                        size_t screen=((size_t)(y+66)*640u+(size_t)x)*4u;
+                        for(int c=0;c<3;c++) {
+                            int delta=(int)presented[screen+c]-cpuPresented[screen+c];
+                            error+=(unsigned)abs(delta);channels++;
+                        }
+                    }
+                }
+                fprintf(stderr,"WALL_GPU color_mae=%.3f mismatch=%u\n",
+                        channels?(double)error/channels:0.0,mismatch);
+                dm1_modern_backend_register(NULL,NULL);
+                dm1_modern_gl_destroy(&arrowGl);
+                SDL_GL_DestroyContext(context);
+                SDL_DestroyWindow(window);
+                if(mismatch||!channels||error>=channels*8u||
+                   unsetenv("FIRESTAFF_DM1_MODERN_GPU"))return 0;
+            }
+#endif
+            total+=opaque;
+        }
+        fprintf(stderr,"WALL_ORNAMENT pose=%d opaque=%u mismatch=%u\n",
+                pose,opaque,mismatch);
+        if(pose<2) {
+            if(M11_GameView_HandleInput(s,M12_MENU_INPUT_TURN_RIGHT)==
+                    M11_GAME_INPUT_IGNORED)return 0;
+            for(int tick=0;tick<5;tick++)(void)M11_GameView_AdvanceIdleTick(s);
+        }
+    }
+    return total!=0;
+}
+
 static int probe_floor_receipt_occlusion(M11_GameViewState *s)
 {
     static const int poses[3][3]={{1,16,3},{1,17,3},{2,17,3}};
@@ -671,6 +786,12 @@ int main(void)
     REQUIRE(!strcmp(s.sourceId,"dm1")&&s.sourceKind==M11_GAME_SOURCE_BUILTIN_CATALOG&&
             s.world.dungeon->loaded&&s.world.dungeon->tilesLoaded&&s.world.things->loaded,
             "registered DM1 source kind and genuinely admitted original dungeon banks");
+    if(getenv("FIRESTAFF_DM1_WALL_ORNAMENT_HOST_PROBE")) {
+        REQUIRE(probe_wall_ornaments(&s),"original PC34 wall ornament ownership");
+        puts("PASS original PC34 Modern wall ornament poses");
+        result=0;
+        goto done;
+    }
     REQUIRE(s.world.things->projectileCount>0&&s.world.things->projectiles&&
             s.world.things->rawThingData[THING_TYPE_PROJECTILE]&&
             s.world.things->rawThingData[THING_TYPE_GROUP],

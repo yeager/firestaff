@@ -2312,6 +2312,14 @@ static struct {
     uint8_t pixels[224u * 136u]; /* 1 wall, 2 floor, 3 ceiling */
 } s_m11_dm1_modern_static_ownership;
 
+/* Source palette indices of visible PC34 wall ornaments. Zero means no
+ * ornament; indices are stored plus one to retain source color zero. */
+static struct {
+    const M11_GameViewState *owner;
+    int invalid;
+    uint8_t pixels[224u * 136u];
+} s_m11_dm1_modern_wall_ornaments;
+
 static int m11_dm1_modern_general_static_capture(const M11_GameViewState *state)
 {
     const char *flag = getenv("FIRESTAFF_DM1_MODERN_GENERAL_STATIC_OWNERSHIP");
@@ -2325,9 +2333,13 @@ static void m11_dm1_modern_static_wall_pixel(const M11_GameViewState *state,
     int x, int viewportY)
 {
     if (s_m11_dm1_modern_static_ownership.owner == state &&
-        x >= 0 && x < 224 && viewportY >= 0 && viewportY < 136)
+        x >= 0 && x < 224 && viewportY >= 0 && viewportY < 136) {
         s_m11_dm1_modern_static_ownership.pixels[
             (size_t)viewportY * 224u + (size_t)x] = 1u;
+        if (s_m11_dm1_modern_wall_ornaments.owner == state)
+            s_m11_dm1_modern_wall_ornaments.pixels[
+                (size_t)viewportY * 224u + (size_t)x] = 0u;
+    }
 }
 
 static void m11_dm1_modern_static_object_pixel(const M11_GameViewState *state,
@@ -2335,9 +2347,13 @@ static void m11_dm1_modern_static_object_pixel(const M11_GameViewState *state,
 {
     if (s_m11_dm1_modern_static_ownership.owner == state &&
         x >= 0 && x < 224 &&
-        viewportY >= 0 && viewportY < 136)
+        viewportY >= 0 && viewportY < 136) {
         s_m11_dm1_modern_static_ownership.pixels[
             (size_t)viewportY * 224u + (size_t)x] = 0u;
+        if (s_m11_dm1_modern_wall_ornaments.owner == state)
+            s_m11_dm1_modern_wall_ornaments.pixels[
+                (size_t)viewportY * 224u + (size_t)x] = 0u;
+    }
 }
 static DM1_V1_HocPresentedFrameConsumerReceiptPc34
     s_m11_dm1_hoc_presented_frame_consumer_receipt;
@@ -67773,6 +67789,7 @@ static void m11_draw_viewport_background(const M11_GameViewState* state,
                viewport + y * DM1_VIEWPORT_WIDTH,
                DM1_VIEWPORT_WIDTH);
     }
+    s_m11_dm1_modern_wall_ornaments.owner = NULL;
     if (m11_dm1_modern_general_static_capture(state) ||
         (getenv("FIRESTAFF_DM1_MODERN_SOURCE_OWNERSHIP") &&
         strcmp(getenv("FIRESTAFF_DM1_MODERN_SOURCE_OWNERSHIP"), "1") == 0 &&
@@ -67808,6 +67825,14 @@ static void m11_draw_viewport_background(const M11_GameViewState* state,
                        (size_t)y * DM1_VIEWPORT_WIDTH,
                    y < ceiling_height ? 3 : 2, DM1_VIEWPORT_WIDTH);
         s_m11_dm1_modern_static_ownership.owner = state;
+        if (m11_dm1_modern_general_static_capture(state) &&
+            getenv("FIRESTAFF_DM1_MODERN_WALL_ORNAMENTS") &&
+            strcmp(getenv("FIRESTAFF_DM1_MODERN_WALL_ORNAMENTS"), "1") == 0) {
+            memset(s_m11_dm1_modern_wall_ornaments.pixels, 0,
+                   sizeof(s_m11_dm1_modern_wall_ornaments.pixels));
+            s_m11_dm1_modern_wall_ornaments.invalid = 0;
+            s_m11_dm1_modern_wall_ornaments.owner = state;
+        }
     }
 }
 
@@ -71780,6 +71805,14 @@ static void m11_pc_ornament_blit(void* user, const void* source, void* destinati
              * after source scaling, palette mapping, clipping and flip. */
             m11_dm1_modern_static_object_pixel(r->state, xyz[0] + x,
                                                 xyz[1] + y);
+            if (s_m11_dm1_modern_wall_ornaments.owner == r->state &&
+                xyz[0] + x >= 0 && xyz[0] + x < 224 &&
+                xyz[1] + y >= 0 && xyz[1] + y < 136) {
+                if (pixel >= 16u) s_m11_dm1_modern_wall_ornaments.invalid = 1;
+                else s_m11_dm1_modern_wall_ornaments.pixels[
+                        (size_t)(xyz[1] + y) * 224u + (size_t)(xyz[0] + x)] =
+                        (uint8_t)(pixel + 1u);
+            }
         }
     }
     memcpy(r->rect, xyz, sizeof(r->rect));
@@ -106108,6 +106141,8 @@ void M11_GameView_Draw(M11_GameViewState* state,
                        unsigned char* framebuffer,
                        int framebufferWidth,
                        int framebufferHeight) {
+    /* A non-dungeon draw must never reuse the preceding ornament page. */
+    s_m11_dm1_modern_wall_ornaments.owner = NULL;
     if(m11_dm1_loss_owner(state)) {
         m11_draw_dm1_source_loss(state,framebuffer,framebufferWidth,framebufferHeight);
         return;
@@ -106171,6 +106206,18 @@ void M11_GameView_Draw(M11_GameViewState* state,
     }
     m11_game_view_draw_source(state, framebuffer,
                               framebufferWidth, framebufferHeight);
+    if (state && framebuffer && framebufferWidth >= 320 && framebufferHeight >= 200 &&
+        s_m11_dm1_modern_wall_ornaments.owner == state) {
+        /* Later F0128 passes can overwrite ornament pixels. Keep only
+         * source colors still present in the completed viewport. */
+        for (int y = 0; y < 136; ++y) for (int x = 0; x < 224; ++x) {
+            size_t at = (size_t)y * 224u + (size_t)x;
+            uint8_t stored = s_m11_dm1_modern_wall_ornaments.pixels[at];
+            if (stored && (framebuffer[(y + 33) * framebufferWidth + x] & 15u) !=
+                          (unsigned)(stored - 1u))
+                s_m11_dm1_modern_wall_ornaments.pixels[at] = 0u;
+        }
+    }
     if (s_m11_dm1_media009_floor_item_projected.owner == state) {
         s_m11_dm1_media009_floor_item_projected.transport.afterComposeSameCount =
             m11_dm1_media009_item_same_count(
@@ -106965,6 +107012,30 @@ int M11_GameView_CopyDm1FloorItemProjectedRgba(
 unsigned int M11_GameView_GetDm1FloorItemDrawCount(void)
 {
     return s_m11_dm1_floor_item_draw_count;
+}
+
+int M11_GameView_CopyDm1ModernWallOrnamentsRgba(
+    const M11_GameViewState *state, uint8_t *rgba, size_t capacity,
+    unsigned int *outOpaqueCount)
+{
+    uint8_t palette[256][3];
+    unsigned int count = 0;
+    if (!state || !rgba || !outOpaqueCount || capacity < 224u * 136u * 4u ||
+        s_m11_dm1_modern_wall_ornaments.owner != state ||
+        s_m11_dm1_modern_wall_ornaments.invalid ||
+        !M11_Render_CopyIndexedPaletteRgb8(palette)) return 0;
+    for (size_t i = 0; i < 224u * 136u; ++i) {
+        unsigned int stored = s_m11_dm1_modern_wall_ornaments.pixels[i];
+        if (!stored) memset(rgba + i * 4u, 0, 4u);
+        else {
+            unsigned int index = 0x10u | (stored - 1u);
+            memcpy(rgba + i * 4u, palette[index], 3u);
+            rgba[i * 4u + 3u] = 255u;
+            ++count;
+        }
+    }
+    *outOpaqueCount = count;
+    return 1;
 }
 
 int M11_GameView_CopyDm1ModernStaticOwnership(

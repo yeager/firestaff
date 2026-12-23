@@ -1,5 +1,9 @@
 # Unreleased development notes
 
+- Add opt-in PC34 wall-ornament source colors to CPU and GPU Modern shading.
+  Original-media tests check visible pixels and backend color agreement.
+  Dynamic overlaps and readable inscriptions retain the original view.
+
 - Reject Modern floor-receipt frames when geometric occlusion changes the
   source cutout mask. Original PC34 map 0 probes cover both admitted and
   rejected views.

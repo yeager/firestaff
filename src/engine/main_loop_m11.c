@@ -2273,6 +2273,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     static M11_Dm1FloorItemHostPresentationReceipt sourceFloorDraws[64];
     static size_t sourceFloorOffsets[64];
     static uint8_t sourceFloorMask[224u * 136u];
+    static uint8_t sourceWallRgba[224u * 136u * 4u];
     static uint8_t composed[OUT_W * OUT_H * 4];
     static Dm1ModernCamera previous;
     static int previousMap = -1;
@@ -2322,6 +2323,8 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     unsigned sourceFloorCount = 0;
     uint64_t sourceFloorBound = 0;
     int sourceFloorReceipts = 0, sourceFloorKnownSensorPose = 0;
+    int sourceWallBound = 0;
+    M11_Dm1WallSensorDrawFrameReceipt sourceWallSensors = {0};
     int sourceMummyBound = 0;
     int sourceArrowScreamerBound = 0;
     int liveD1Panel = 0;
@@ -2574,6 +2577,28 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
             getenv("FIRESTAFF_DM1_FLOOR_WEAPONS_SOURCE_PAGE") &&
             strcmp(getenv("FIRESTAFF_DM1_FLOOR_WEAPONS_SOURCE_PAGE"), "1") == 0;
     }
+    if (getenv("FIRESTAFF_DM1_MODERN_WALL_ORNAMENTS") &&
+        strcmp(getenv("FIRESTAFF_DM1_MODERN_WALL_ORNAMENTS"), "1") == 0) {
+        unsigned int opaque = 0;
+        M11_Dm1CreatureHostPresentationReceipt creature = {0};
+        M11_Dm1ProjectileHostPresentationReceipt projectile = {0};
+        if (!sourceOwnershipEnabled || strcmp(sourceOwnershipEnabled, "1") ||
+            !sourceSurfaceEnabled || strcmp(sourceSurfaceEnabled, "1") ||
+            !M11_GameView_CopyDm1ModernStaticOwnership(
+                view, sourceStaticOwnership, sizeof(sourceStaticOwnership)) ||
+            !M11_GameView_CopyDm1ModernWallOrnamentsRgba(
+                view, sourceWallRgba, sizeof(sourceWallRgba), &opaque)) return 0;
+        if (opaque) {
+            M11_GameView_GetDm1CreatureHostPresentationReceipt(&creature);
+            M11_GameView_GetDm1ProjectileHostPresentationReceipt(&projectile);
+            /* Dynamic source cutouts need their own last-writer masks. */
+            if (M11_GameView_GetDm1FloorItemDrawCount() || creature.valid ||
+                projectile.valid || sourceItemRequested) return 0;
+            M11_GameView_GetDm1WallSensorDrawFrameReceipt(&sourceWallSensors);
+            if (!sourceWallSensors.valid || sourceWallSensors.overflow) return 0;
+            sourceWallBound = 1;
+        }
+    }
     liveD1Requested = mapIndex == 0 && map->width > 6 && map->height > 9 &&
         view->world.party.mapX == 6 && view->world.party.mapY == 9 &&
         (view->world.party.direction & 3) == 3 &&
@@ -2623,10 +2648,19 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
             for (link = 0; link < 64 && thing != THING_NONE &&
                  thing != THING_ENDOFLIST; ++link) {
                 unsigned type = THING_GET_TYPE(thing);
+                int wallSensorOwned = 0;
+                if (sourceWallBound && type == THING_TYPE_SENSOR &&
+                    element == DUNGEON_ELEMENT_WALL)
+                    for (int i = 0; i < sourceWallSensors.count; ++i)
+                        if (sourceWallSensors.entries[i].mapX == x &&
+                            sourceWallSensors.entries[i].mapY == z &&
+                            sourceWallSensors.entries[i].sensorThing == thing)
+                            wallSensorOwned = 1;
                 /* Some source sensors own visible floor or wall ornaments. */
                 if (type == THING_TYPE_SENSOR &&
                     !(liveT447Trial || liveArrowProjectileTrial ||
-                      liveFloorArrowTrial || liveFloorWeaponsTrial || sourceFloorKnownSensorPose)) return 0;
+                      liveFloorArrowTrial || liveFloorWeaponsTrial || sourceFloorKnownSensorPose ||
+                      wallSensorOwned)) return 0;
                 if (type == THING_TYPE_DOOR && element == DUNGEON_ELEMENT_DOOR &&
                     (!view->world.things->doors ||
                      THING_GET_INDEX(thing) >= (unsigned)view->world.things->doorCount ||
@@ -2636,7 +2670,8 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                 if (!(type == THING_TYPE_DOOR && element == DUNGEON_ELEMENT_DOOR) &&
                     !(type == THING_TYPE_SENSOR &&
                       (liveT447Trial || liveArrowProjectileTrial ||
-                       liveFloorArrowTrial || liveFloorWeaponsTrial || sourceFloorKnownSensorPose)) &&
+                       liveFloorArrowTrial || liveFloorWeaponsTrial ||
+                       sourceFloorKnownSensorPose || wallSensorOwned)) &&
                     !(type == THING_TYPE_TELEPORTER &&
                       element == DUNGEON_ELEMENT_TELEPORTER && !(square & 0x08)) &&
                     type != THING_TYPE_GROUP && type != THING_TYPE_WEAPON &&
@@ -2647,7 +2682,8 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                 /* Wall alcove objects need a wall-facing source placement. */
                 if (element == DUNGEON_ELEMENT_WALL &&
                     !(liveT447Trial || liveArrowProjectileTrial ||
-                      liveFloorArrowTrial || liveFloorWeaponsTrial || sourceFloorKnownSensorPose))
+                      liveFloorArrowTrial || liveFloorWeaponsTrial ||
+                      sourceFloorKnownSensorPose || wallSensorOwned))
                     return 0;
                 thing = F0512_DUNGEON_GetThingNext_Compat(view->world.things, thing);
             }
@@ -3310,6 +3346,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
             view, sourceStaticOwnership, sizeof(sourceStaticOwnership))) {
         scene.sourceSurfaceOwner = sourceStaticOwnership;
         scene.sourceSurfaceOwnerStride = 224u;
+        if (sourceWallBound) scene.sourceWallOrnamentsRgba = sourceWallRgba;
         sourceSurfaceBound = 1;
     }
     if (gpuEligible && liveD1Panel) {
@@ -3338,6 +3375,16 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
         usedGpu = dm1_modern_backend_render(&scene, &camera,
                                            materialsRevision, &frame);
     if (!usedGpu && !dm1_modern_scene_render(&scene, &camera, &frame)) return 0;
+    if (sourceWallBound) {
+        /* Source ornament pixels must survive later geometry and depth
+         * tests exactly. Reject unsupported overlaps on both backends. */
+        for (int row = 0; row < H; ++row)
+            for (int col = 0; col < W; ++col) {
+                size_t at = ((size_t)(row / 2) * 224u + col / 2) * 4u;
+                if ((frame.materialId[(size_t)row * W + col] == 12u) !=
+                    (sourceWallRgba[at + 3u] != 0)) return 0;
+            }
+    }
     if (sourceFloorReceipts) {
         /* Source F0115 cutouts can extend beyond the geometric visibility
          * of their cell. Admit Modern only when the rendered ownership

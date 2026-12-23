@@ -1,0 +1,25 @@
+# PC34 Modern wall ornaments
+
+The opt-in `FIRESTAFF_DM1_MODERN_WALL_ORNAMENTS=1` path requires
+`FIRESTAFF_DM1_MODERN_GENERAL_STATIC_OWNERSHIP=1`,
+`FIRESTAFF_DM1_MODERN_SOURCE_OWNERSHIP=1` and
+`FIRESTAFF_DM1_MODERN_SOURCE_SURFACE=1`.
+
+The PC34 F0107/F0791 raster records opaque source palette indices after
+scaling, clipping, mirroring and palette mapping. Later wall and object
+writes clear that ownership. A final indexed-frame comparison removes
+pixels whose colors were subsequently changed. Equal-valued later writes
+remain ambiguous. CPU and GPU shade the surviving source colors on the
+scene surface and check the resulting material mask before presentation.
+
+The current path admits a wall sensor only when its source draw receipt
+matches. Frames with visible floor items, creatures or projectiles retain
+the original presentation until their overlap ownership is integrated.
+Readable inscriptions remain unsupported.
+
+The focused original-media test uses
+`FIRESTAFF_DM1_WALL_ORNAMENT_HOST_PROBE=1`. Two public turns and a
+controlled map 0 pose verify source color and material ownership. With
+`FIRESTAFF_DM1_WALL_ORNAMENT_GPU_PROBE=1`, the controlled pose also
+checks the hidden GPU mask and CPU/GPU ornament color agreement.
+This is a bounded visual test and does not establish full dungeon parity.
