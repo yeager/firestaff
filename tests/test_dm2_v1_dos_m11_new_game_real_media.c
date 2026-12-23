@@ -17,6 +17,7 @@
 #include "dm2_v1_actuator_event_pc34_compat.h"
 #include "dm2_v1_game.h"
 #include "dm2_v1_gfx_main_pc34_compat.h"
+#include "dm2_v1_viewport_renderer.h"
 #include "dm2_v2_live_scene.h"
 #include "dm2_v2_door_material_rgba.h"
 #include "dm2_v2_wall_material_rgba.h"
@@ -25,6 +26,7 @@
 #include "dm2_v2_gpu_wall_material.h"
 #include "dm2_v2_gpu_wall_panel.h"
 #include "dm2_v2_gpu_panel_readback.h"
+#include "dm2_v2_gpu_wall_composite_check.h"
 #include <SDL3/SDL.h>
 #endif
 
@@ -1056,7 +1058,10 @@ static int dos_new_game_v2_wall_gpu_upload_check(
     if (!snapshot || !snapshot->rgba || !snapshot->rgba_size) return 0;
     if (!SDL_Init(SDL_INIT_VIDEO)) return 77;
     device = SDL_CreateGPUDevice(SDL_GPU_SHADERFORMAT_SPIRV, false, NULL);
-    if (!device) return 77;
+    if (!device) {
+        SDL_QuitSubSystem(SDL_INIT_VIDEO);
+        return 77;
+    }
     texture = dm2_v2_gpu_wall_material_upload_snapshot(device, snapshot);
     if (!texture) goto done;
     transfer_info.usage = SDL_GPU_TRANSFERBUFFERUSAGE_DOWNLOAD;
@@ -1199,6 +1204,7 @@ done:
     if (download) SDL_ReleaseGPUTransferBuffer(device, download);
     if (texture) SDL_ReleaseGPUTexture(device, texture);
     SDL_DestroyGPUDevice(device);
+    SDL_QuitSubSystem(SDL_INIT_VIDEO);
     return result;
 }
 #endif
@@ -1209,9 +1215,12 @@ static int dos_new_game_v2_same_frame_wall_material_check(
     DM2_V1_ViewportM11FrameReceipt frame = {0}, stale, next = {0};
     DM2_V1_RuntimeFrameOwnershipReceipt ownership = {0};
     DM2_V1_RuntimeWallPanelCopy *copy = NULL, *saved = NULL;
+    DM2_V2_WallMaterialSnapshot *composite_snapshots[32] = {0};
+    int composite_passes[32] = {0};
     uint8_t rgb8[256][3];
     uint8_t first_pixel = 0u;
     unsigned copied = 0u;
+    unsigned composite_count = 0u;
     int gpu_unavailable = 0;
 #ifndef FIRESTAFF_DM2_V2_GPU_DOOR_TEST
     (void)sample_gpu;
@@ -1280,7 +1289,26 @@ static int dos_new_game_v2_same_frame_wall_material_check(
                 matches = gpu_result == 1;
             }
 #endif
-            dm2_v2_wall_material_snapshot_free(snapshot);
+            if (matches && sample_gpu == 3) {
+                int pass = dm2_v1_viewport_draw_dungeon_tiles_pass_for_cell(
+                    (int)cell);
+                unsigned position = composite_count;
+                if (pass < 0 || composite_count >= 32u) matches = 0;
+                else {
+                    while (position > 0u &&
+                           composite_passes[position - 1u] > pass) {
+                        composite_passes[position] = composite_passes[position - 1u];
+                        composite_snapshots[position] =
+                            composite_snapshots[position - 1u];
+                        --position;
+                    }
+                    composite_passes[position] = pass;
+                    composite_snapshots[position] = snapshot;
+                    ++composite_count;
+                }
+            }
+            if (sample_gpu != 3 || !matches)
+                dm2_v2_wall_material_snapshot_free(snapshot);
             if (!matches) goto fail;
         }
         if (copied == 0u) {
@@ -1310,7 +1338,28 @@ static int dos_new_game_v2_same_frame_wall_material_check(
         }
     }
 #ifdef FIRESTAFF_DM2_V2_GPU_DOOR_TEST
-    if (sample_gpu) {
+    if (sample_gpu == 3) {
+        SDL_GPUDevice *device = NULL;
+        int gpu_result = 0;
+        dm2_v1_runtime_free_wall_panel_copy(copy);
+        copy = NULL;
+        if (composite_count != copied) goto fail;
+        if (!SDL_Init(SDL_INIT_VIDEO)) {
+            gpu_unavailable = 1;
+            goto fail;
+        }
+        device = SDL_CreateGPUDevice(SDL_GPU_SHADERFORMAT_SPIRV, false, NULL);
+        if (device) {
+            gpu_result = dm2_v2_gpu_wall_composite_check(device,
+                (const DM2_V2_WallMaterialSnapshot *const *)composite_snapshots,
+                composite_count);
+            SDL_WaitForGPUIdle(device);
+            SDL_DestroyGPUDevice(device);
+        } else gpu_unavailable = 1;
+        SDL_QuitSubSystem(SDL_INIT_VIDEO);
+        if (gpu_result != 1) goto fail;
+    }
+    if (sample_gpu && sample_gpu != 3) {
         DM2_V2_WallMaterialSnapshot *snapshot =
             dm2_v2_wall_material_snapshot_create(&copy->command,
                 (uint8_t)ownership.gdat_scene_colorkey, rgb8);
@@ -1324,14 +1373,19 @@ static int dos_new_game_v2_same_frame_wall_material_check(
         if (gpu_result != 1) return gpu_result;
     }
 #endif
+    for (unsigned i = 0u; i < composite_count; ++i)
+        dm2_v2_wall_material_snapshot_free(composite_snapshots[i]);
     dm2_v1_runtime_free_wall_panel_copy(copy);
     printf("PASS: %u accepted DOS wall panels reached V2 %s\n",
-           copied, sample_gpu == 2 ? "GPU sampled readback" :
+           copied, sample_gpu == 3 ? "GPU ordered composition" :
+               sample_gpu == 2 ? "GPU sampled readback" :
                sample_gpu ? "GPU byte readback" : "owned RGBA");
     return 1;
 fail:
     dm2_v1_runtime_free_wall_panel_copy(copy);
     dm2_v1_runtime_free_wall_panel_copy(saved);
+    for (unsigned i = 0u; i < composite_count; ++i)
+        dm2_v2_wall_material_snapshot_free(composite_snapshots[i]);
     return gpu_unavailable ? 77 : 0;
 }
 
@@ -6943,9 +6997,11 @@ int main(int argc, char **argv)
     if (argc == 2 &&
         (strcmp(argv[1], "--v2-live-wall-only") == 0 ||
          strcmp(argv[1], "--v2-live-wall-gpu-only") == 0 ||
-         strcmp(argv[1], "--v2-live-wall-sampled-only") == 0)) {
-        int sample_gpu = strcmp(argv[1], "--v2-live-wall-sampled-only") == 0
-            ? 2 : strcmp(argv[1], "--v2-live-wall-gpu-only") == 0;
+         strcmp(argv[1], "--v2-live-wall-sampled-only") == 0 ||
+         strcmp(argv[1], "--v2-live-wall-composite-only") == 0)) {
+        int sample_gpu = strcmp(argv[1], "--v2-live-wall-composite-only") == 0
+            ? 3 : strcmp(argv[1], "--v2-live-wall-sampled-only") == 0
+                ? 2 : strcmp(argv[1], "--v2-live-wall-gpu-only") == 0;
 #ifndef FIRESTAFF_DM2_V2_GPU_DOOR_TEST
         if (sample_gpu) {
             M11_GameView_Shutdown(&view);
