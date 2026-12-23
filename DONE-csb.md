@@ -9352,3 +9352,17 @@ program at edition-specific load-image offsets `0x248b0` (English) and
 single far call. This confirms a usable x86 reference decoder for these
 specific bytes; it does not locate C14 rendering code or establish emulator
 visual parity.
+
+## V2.2 isolated F31 C14 fireball GPU silhouette
+
+The isolated V2.2 viewport now draws pseudo-Thing `0xff80` from the
+verified F31 item 344 image, at a source-admitted quarter cell. ReDMCSB
+`DUNGEON.C` F0142:1165-1190 and `DUNVIEW.C` G0210:1511-1527 select its
+single nonrotating image; F0115:5691-5719 supplies the kinetic-energy
+factor. A controlled C14 attached to the original map-1 Mummy chain changes
+335 full-energy pixels and 58 low-energy pixels on AMD for both English and
+Japanese media; forced Mesa software GL changes 333 and 62. An unsupported
+C14 Slot is rejected, and removing the projectile restores the exact
+baseline. V2.2's eye-height shallow mesh and perspective scale are modelling
+choices. Natural projectile events, matched emulator framing, other C14
+aspects and M11 presentation remain unverified.

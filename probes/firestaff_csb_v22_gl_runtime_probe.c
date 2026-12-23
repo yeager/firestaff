@@ -199,6 +199,7 @@ int main(int argc, char **argv)
     size_t potion_viewport_changed = 0;
     size_t chest_viewport_changed = 0;
     size_t explosion_viewport_changed = 0;
+    size_t fireball_viewport_changed = 0;
     uint64_t cached_uploads = 0;
     float factor, near_plane = 0.05f, far_plane = 10.0f;
     int quads, entrance_quads;
@@ -3425,6 +3426,78 @@ int main(int argc, char **argv)
         printf("CSB V2.2 F31 source explosion viewport: fire=%zu spell=%zu poison=%zu smoke=%zu fluxcage=rejected restored=yes\n",
                explosion_viewport_changed, spell_changed, poison_changed,
                smoke_changed);
+    }
+    {
+        uint8_t *expanded, *group_record;
+        int old_size = dungeon.raw_size;
+        int old_base = dungeon.thing_data_bases[14];
+        int old_count = dungeon.thing_type_counts[14];
+        uint8_t old_next[2];
+        size_t low_energy_changed = 0;
+        if (old_count != 0 || old_size < 1 || old_size > 16000000 ||
+            !csb_v22_gl_viewport_draw(
+                &viewport, profile, runtime, initial_palette,
+                view_projection, saved, pixels, WIDTH * 4,
+                &viewport_quads) ||
+            !(expanded = (uint8_t *)realloc(
+                  dungeon.raw_data, (size_t)old_size + 8u))) goto cleanup;
+        dungeon.raw_data = expanded;
+        dungeon.raw_size = old_size + 8;
+        dungeon.thing_data_bases[14] = old_size;
+        dungeon.thing_type_counts[14] = 1;
+        group_record = (uint8_t *)csb_v1_dungeon_get_thing_record(
+            &dungeon, 0x1003u, NULL, NULL, NULL);
+        if (!group_record || group_record[0] != 0xfeu ||
+            group_record[1] != 0xffu) goto cleanup;
+        old_next[0] = group_record[0];
+        old_next[1] = group_record[1];
+        expanded[old_size] = 0xfeu;
+        expanded[old_size + 1] = 0xffu;
+        expanded[old_size + 2] = 0x80u;
+        expanded[old_size + 3] = 0xffu;
+        expanded[old_size + 4] = 0xffu;
+        expanded[old_size + 5] = 80u;
+        expanded[old_size + 6] = 0x34u;
+        expanded[old_size + 7] = 0x12u;
+        group_record[0] = 0x00u;
+        group_record[1] = 0x38u;
+        if (!csb_v22_gl_viewport_draw(
+                &viewport, profile, runtime, initial_palette,
+                view_projection, second, pixels, WIDTH * 4,
+                &viewport_quads)) goto cleanup;
+        for (i = 0; i < pixels; i += 4u)
+            fireball_viewport_changed +=
+                memcmp(saved + i, second + i, 3u) != 0;
+        if (!write_capture(
+                getenv("FIRESTAFF_CSB_V22_FIREBALL_CAPTURE"),
+                second)) goto cleanup;
+        expanded[old_size + 4] = 42u;
+        if (!csb_v22_gl_viewport_draw(
+                &viewport, profile, runtime, initial_palette,
+                view_projection, second, pixels, WIDTH * 4,
+                &viewport_quads)) goto cleanup;
+        for (i = 0; i < pixels; i += 4u)
+            low_energy_changed +=
+                memcmp(saved + i, second + i, 3u) != 0;
+        expanded[old_size + 2] = 0x81u;
+        expanded[old_size + 4] = 0xffu;
+        if (csb_v22_gl_viewport_draw(
+                &viewport, profile, runtime, initial_palette,
+                view_projection, second, pixels, WIDTH * 4,
+                &viewport_quads)) goto cleanup;
+        group_record[0] = old_next[0];
+        group_record[1] = old_next[1];
+        dungeon.thing_type_counts[14] = old_count;
+        dungeon.thing_data_bases[14] = old_base;
+        if (fireball_viewport_changed < 50u ||
+            low_energy_changed >= fireball_viewport_changed ||
+            !csb_v22_gl_viewport_draw(
+                &viewport, profile, runtime, initial_palette,
+                view_projection, second, pixels, WIDTH * 4,
+                &viewport_quads) ||
+            memcmp(saved, second, pixels) != 0) goto cleanup;
+        printf("CSB V2.2 F31 source fireball projectile viewport: full=%zu low=%zu unsupported=rejected restored=yes\n",
+               fireball_viewport_changed, low_energy_changed);
     }
     {
         static const int types[4] = {5, 6, 10, 5};

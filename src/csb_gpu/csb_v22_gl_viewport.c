@@ -16,7 +16,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define CSB_V22_VIEWPORT_CREATURE_ASPECTS 244
+#define CSB_V22_VIEWPORT_CREATURE_ASPECTS 245
 #define CSB_V22_VIEWPORT_MATERIAL_CACHE_SLOTS 4
 
 typedef struct CSB_V22_ViewportCreatureAspect {
@@ -354,6 +354,73 @@ static int prepare_scene_actors(
             if (!csb_v22_actor_packet_from_mummy(
                     &cached->mesh, actor_x, actor_z,
                     &state->actor_packets[count])) return -1;
+            draws[count].packet = &state->actor_packets[count];
+            draws[count].rgba = cached->rgba;
+            draws[count].rgba_size =
+                (size_t)cached->width * cached->height * 4u;
+            draws[count].width = cached->width;
+            draws[count].height = cached->height;
+            draws[count].actor_key =
+                (((uint32_t)group->handle & 0x3fffu) << 2) | 1u;
+            ++count;
+            continue;
+        }
+        if (group->type == 14) {
+            CSB_V22_ViewportCreatureAspect *cached;
+            float actor_x, actor_z;
+            int visible, width, height, quad, vertex;
+            if (group->projectile_slot != 0xff80u ||
+                !csb_v22_scene_projectile_position_pc34(
+                    group, runtime->party_dir, &visible,
+                    &actor_x, &actor_z)) return -1;
+            if (!visible) continue;
+            if (count >= CSB_V22_GL_MAX_ACTORS ||
+                !(cached = aspect_for_slot(state, 244))) return -1;
+            if (!cached->valid) {
+                if (!csb_v22_fmtowns_fireball_projectile_build(
+                        graphics, graphics_size, palette,
+                        cached->rgba, sizeof(cached->rgba),
+                        &width, &height) ||
+                    !csb_v22_mummy_mesh_build(
+                        cached->rgba, (size_t)width * height * 4u,
+                        width, height, &cached->mesh)) return -1;
+                /* ReDMCSB DUNGEON.C F0142:1165-1190 and DUNVIEW.C
+                 * G0210:1511-1527 select a single nonrotating image.
+                 * V2.2 positions its shallow mesh around eye height. */
+                for (quad = 0; quad < cached->mesh.quad_count; ++quad)
+                    for (vertex = 0; vertex < 4; ++vertex) {
+                        CSB_V22_MummyMeshVertex *point =
+                            &cached->mesh.quads[quad].vertices[vertex];
+                        float scale = (float)height / 82.0f;
+                        point->x *= scale;
+                        point->y = point->y * scale +
+                            0.5f - 0.45f * scale;
+                        point->z *= scale;
+                    }
+                cached->width = width;
+                cached->height = height;
+                cached->valid = 1;
+            }
+            if (!csb_v22_actor_packet_from_mummy(
+                    &cached->mesh, actor_x, actor_z,
+                    &state->actor_packets[count])) return -1;
+            {
+                /* ReDMCSB DUNVIEW.C F0115:5691-5719 scales aspect 10
+                 * with max(96, KineticEnergy+1)/256. The 3D projection
+                 * supplies distance scale, so apply only this factor. */
+                float energy_scale =
+                    (float)(group->projectile_kinetic_energy < 95u ?
+                            96u : (unsigned)group->projectile_kinetic_energy + 1u)
+                    / 256.0f;
+                CSB_V22_ActorPacket *packet = &state->actor_packets[count];
+                for (vertex = 0; vertex < packet->vertex_count; ++vertex) {
+                    float *point = packet->vertices +
+                        vertex * CSB_V22_ACTOR_PACKET_VERTEX_FLOATS;
+                    point[0] = actor_x + (point[0] - actor_x) * energy_scale;
+                    point[1] = 0.5f + (point[1] - 0.5f) * energy_scale;
+                    point[2] = actor_z + (point[2] - actor_z) * energy_scale;
+                }
+            }
             draws[count].packet = &state->actor_packets[count];
             draws[count].rgba = cached->rgba;
             draws[count].rgba_size =

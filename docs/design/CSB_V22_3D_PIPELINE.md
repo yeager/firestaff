@@ -460,9 +460,12 @@ The C14 pseudo-Thing `0xff80` fireball material decodes source item 344
 The English/Japanese original-media test verifies its 90x12 indexed image
 and index-10 alpha mask. F31 G2028 and F0115:5668-5686 also admit its
 source-visible view cells; a controlled C14 on the original map-1 chain
-checks quarter-square placement and near/far cell exclusions. C14 remains
-rejected by the viewport until source direction, scaling and live event
-timing can be validated.
+checks quarter-square placement and near/far cell exclusions. The isolated
+GPU path now draws only the nonrotating `0xff80` fireball with the F0115
+kinetic-energy factor. Controlled English/Japanese original-media probes
+confirm visible pixels, lower-energy scaling, unsupported-Slot rejection and
+exact restoration. Natural event timing, a matched emulator pose and M11
+admission remain unverified.
 
 For CSB, the requested `V2.2 Modern` presentation is the 3D mode.
 `Original` continues to use the source graphics. A finished bitmap art
