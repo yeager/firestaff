@@ -3,6 +3,72 @@
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
+#include <stdio.h>
+#include <time.h>
+#define REQUIRE(expr) do { if (!(expr)) { \
+    fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #expr); \
+    abort(); \
+} } while (0)
+static void check_pc34_mummy_projection(void){
+ enum { W=448,H=272,SW=64,SH=82 };
+ static unsigned char pixels[SW*SH*4];
+ const Dm1ModernTexture sprite={pixels,SW,SH,SW*4};
+ Dm1ModernCamera camera={0};
+ Dm1ModernPrimitive creature={0};
+ float focal,forward,right,screenX,screenY;
+ camera.x=6.5f;camera.z=0.5f;
+ camera.yawRadians=1.570796327f;
+ camera.fieldOfViewRadians=1.10f;
+ REQUIRE(dm1_modern_source_creature_from_pc34_rect(
+     &camera,1.0f,80,62,SW,SH,10,&sprite,&creature));
+ REQUIRE(creature.kind==DM1_MODERN_CREATURE&&creature.materialId==6);
+ REQUIRE(fabsf(creature.x-6.5f)<0.001f&&fabsf(creature.z-1.5f)<0.001f);
+ focal=W/(2.0f*tanf(camera.fieldOfViewRadians*0.5f));
+ forward=(creature.x-camera.x)*cosf(camera.yawRadians)+
+         (creature.z-camera.z)*sinf(camera.yawRadians);
+ right=-(creature.x-camera.x)*sinf(camera.yawRadians)+
+          (creature.z-camera.z)*cosf(camera.yawRadians);
+ screenX=W*0.5f+right*focal/forward;
+ screenY=H*0.5f-creature.y*focal/forward;
+ REQUIRE(fabsf(screenX-224.0f)<0.01f);
+ REQUIRE(fabsf(screenY-140.0f)<0.01f);
+ REQUIRE(fabsf(creature.width*focal/forward-128.0f)<0.01f);
+ REQUIRE(fabsf(creature.height*focal/forward-164.0f)<0.01f);
+ REQUIRE(!dm1_modern_source_creature_from_pc34_rect(
+     &camera,1.0f,80,62,SW,SH+1,10,&sprite,&creature));
+ {
+  Dm1ModernScene scene;
+  Dm1ModernFrame frame={0};
+  int x,y,left=W,right=-1,top=H,bottom=-1,count=0;
+  clock_t start;
+  memset(pixels,255,sizeof(pixels));
+  dm1_modern_scene_init(&scene);
+  REQUIRE(dm1_modern_scene_add_primitive(&scene,&creature));
+  frame.width=W;frame.height=H;
+  frame.hdrRgb=calloc(W*H*3,sizeof(float));
+  frame.depth=calloc(W*H,sizeof(float));
+  frame.normalXyz=calloc(W*H*3,sizeof(float));
+  frame.velocityXy=calloc(W*H*2,sizeof(float));
+  frame.materialId=calloc(W*H,sizeof(unsigned short));
+  REQUIRE(frame.hdrRgb&&frame.depth&&frame.normalXyz&&
+         frame.velocityXy&&frame.materialId);
+  REQUIRE(dm1_modern_scene_render(&scene,&camera,&frame));
+  for(y=0;y<H;y++)for(x=0;x<W;x++)if(frame.materialId[y*W+x]==6){
+   if(x<left)left=x;if(x>right)right=x;
+   if(y<top)top=y;if(y>bottom)bottom=y;
+   ++count;
+  }
+  REQUIRE(left==160&&right==287&&top==58&&bottom==221);
+  REQUIRE(count==128*164);
+  start=clock();
+  for(x=0;x<20;x++)REQUIRE(dm1_modern_scene_render(&scene,&camera,&frame));
+  printf("PC34_MUMMY_PROJECTION warm_cpu_ms=%.3f mask=%d bbox=(%d,%d)..(%d,%d)\n",
+         1000.0*(double)(clock()-start)/(CLOCKS_PER_SEC*20.0),
+         count,left,top,right,bottom);
+  free(frame.hdrRgb);free(frame.depth);free(frame.normalXyz);
+  free(frame.velocityXy);free(frame.materialId);
+ }
+}
 int main(void) {
  enum { W=64,H=48,N=W*H };
  Dm1ModernScene scene,second; Dm1ModernCamera camera={0}; Dm1ModernFrame frame={0};
@@ -10,6 +76,7 @@ int main(void) {
  Dm1ModernTemporalHistory history={0};
  unsigned char rgba[N*4]; int i, sawWall=0, sawFloor=0, sawVelocity=0, sawPrimitive=0;
  Dm1ModernPrimitive primitive={0};
+ check_pc34_mummy_projection();
  float plainDepth,pitDepth,stairDepth;
  dm1_modern_scene_init(&scene);
  dm1_modern_scene_init(&second);

@@ -191,6 +191,13 @@ int dm1_modern_scene_set_source_door(Dm1ModernScene *scene,int x,int z,
                                       const Dm1ModernSourceDoor *source);
 int dm1_modern_scene_add_primitive(Dm1ModernScene *scene,
                                     const Dm1ModernPrimitive *primitive);
+/* Invert the 224x136 PC34 viewport projection for a reviewed creature
+ * bitmap. The caller must authenticate source owner, pose, and visibility. */
+int dm1_modern_source_creature_from_pc34_rect(
+    const Dm1ModernCamera *camera, float sourceDepth,
+    int sourceX, int sourceY, int sourceW, int sourceH,
+    uint8_t creatureType, const Dm1ModernTexture *sprite,
+    Dm1ModernPrimitive *outPrimitive);
 int dm1_modern_specular_environment_build(Dm1ModernSpecularEnvironment *owned,
                                     const Dm1ModernEnvironment *environment,
                                     const float fallbackRgb[3]);

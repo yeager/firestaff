@@ -2094,6 +2094,7 @@ static void m11_composite_nexus_stat_bars(const M11_GameViewState *view,
  * chains, and the source framebuffer owns every HUD pixel. Unsupported visual
  * states use the normal presentation path. */
 static int m11_dm1_modern_source_cell_occluded(
+    const M11_GameViewState* view, int mapIndex,
     const struct DungeonMapTiles_Compat* tiles,
     const struct DungeonMapDesc_Compat* map,
     int fromX, int fromZ, int targetX, int targetZ) {
@@ -2110,6 +2111,39 @@ static int m11_dm1_modern_source_cell_occluded(
             continue;
         if (x < 0 || z < 0 || x >= map->width || z >= map->height) return 1;
         square = tiles->squareData[x * map->height + z];
+        if (((square >> 5) & 7u) == 4u && (square & 7u) == 4u) {
+            unsigned short thing = THING_NONE;
+            int guard, porous = 0;
+            if (view && view->world.dungeon && view->world.things)
+                thing = F0511_DUNGEON_GetSquareFirstThing_Compat(
+                    view->world.dungeon, view->world.things, mapIndex, x, z);
+            for (guard = 0; guard < 64 && thing != THING_NONE &&
+                 thing != THING_ENDOFLIST; ++guard) {
+                if (THING_GET_TYPE(thing) == THING_TYPE_DOOR) {
+                    unsigned index = THING_GET_INDEX(thing);
+                    if (index < (unsigned)view->world.things->doorCount &&
+                        view->world.things->doors) {
+                        const struct DungeonDoor_Compat* door =
+                            &view->world.things->doors[index];
+                        unsigned graphic = (unsigned)
+                            dm1_v1_door_panel_graphic_for_current_map_depth_pc34(
+                                view->world.dungeon, mapIndex, door->type, 0);
+                        if (!dm1_modern_source_door_blocks_view(square,
+                            door->vertical, door->type, graphic)) {
+                            porous = 1;
+                            break;
+                        }
+                        return 1;
+                    }
+                    break;
+                }
+                thing = F0512_DUNGEON_GetThingNext_Compat(
+                    view->world.things, thing);
+            }
+            /* Unknown closed-door art must not hide a source visual state. */
+            if (porous) continue;
+            return 0;
+        }
         if (dm1_modern_source_square_blocks_view(square)) return 1;
     }
     return 0;
@@ -2321,7 +2355,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
         unsigned char square;
         unsigned element;
         if (forward <= 0 || forward > 5 || abs(side) > forward + 1) continue;
-        if (m11_dm1_modern_source_cell_occluded(tiles, map,
+        if (m11_dm1_modern_source_cell_occluded(view, mapIndex, tiles, map,
             view->world.party.mapX, view->world.party.mapY, x, z)) continue;
         square = tiles->squareData[x * map->height + z];
         element = (square & DUNGEON_SQUARE_MASK_TYPE) >> 5;
@@ -2727,7 +2761,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
             int side = dx * -stepZ[direction] + dz * stepX[direction];
             if (forward > 0 && forward <= 5 && abs(side) <= forward + 1 &&
                 scene.sourceClass[z][x] == 4 &&
-                !m11_dm1_modern_source_cell_occluded(tiles, map,
+                !m11_dm1_modern_source_cell_occluded(view, mapIndex, tiles, map,
                     view->world.party.mapX, view->world.party.mapY, x, z)) {
                 if (!(liveD1Requested && x == 5 && z == 9 &&
                       scene.sourceDoor[z][x].rawSquare == 0x93))

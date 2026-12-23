@@ -15080,6 +15080,12 @@ if(BUILD_TESTING)
             SKIP_RETURN_CODE 77
             ENVIRONMENT "FIRESTAFF_DM1_PC34_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_DOS_EN_Version-34.zip"
             LABELS "dm1;dos;pc34;real-media;combat;skip-safe")
+        add_test(NAME m11_dm1_pc34_first_monster_modern_art_probe
+            COMMAND test_m11_dm1_pc34_first_monster_combat_real)
+        set_tests_properties(m11_dm1_pc34_first_monster_modern_art_probe PROPERTIES
+            SKIP_RETURN_CODE 77
+            ENVIRONMENT "FIRESTAFF_DM1_PC34_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_DOS_EN_Version-34.zip;FIRESTAFF_DM1_T447_MODERN_ART_PROBE=1"
+            LABELS "dm1;dos;pc34;real-media;modern;render;skip-safe")
     endif()
 
     if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_m12_csb_fmtowns_scan_cache_real.c")
@@ -80592,6 +80598,19 @@ if(BUILD_TESTING AND TARGET firestaff_dm1_modern_gl)
         firestaff_m11 firestaff_m12 firestaff_zip_extract SDL3::SDL3 m)
     add_test(NAME dm1_modern_d3c_ornament_gl
         COMMAND test_dm1_modern_d3c_ornament_gl)
+    add_executable(test_dm1_modern_t447_button_gl
+        tests/test_dm1_modern_t447_button_gl.c)
+    target_link_libraries(test_dm1_modern_t447_button_gl PRIVATE
+        firestaff_dm1_modern_gl firestaff_m11 firestaff_m12
+        firestaff_zip_extract SDL3::SDL3 m)
+    add_test(NAME dm1_modern_t447_button_gl
+        COMMAND test_dm1_modern_t447_button_gl)
+    add_executable(test_dm1_modern_closed_grate_source
+        tests/test_dm1_modern_closed_grate_source.c)
+    target_link_libraries(test_dm1_modern_closed_grate_source PRIVATE
+        firestaff_m11 firestaff_m12 firestaff_zip_extract SDL3::SDL3 m)
+    add_test(NAME dm1_modern_closed_grate_source
+        COMMAND test_dm1_modern_closed_grate_source)
 endif()
 add_executable(test_dm1_modern_hdri tests/test_dm1_modern_hdri.c)
 target_sources(test_dm1_modern_hdri PRIVATE src/engine/dm1_modern_scene.c)

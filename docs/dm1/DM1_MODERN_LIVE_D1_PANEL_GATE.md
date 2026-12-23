@@ -177,12 +177,21 @@ palette, and PBR color are not pixel-identical; 10 visible source pixels
 remain outside the GL mask. The private source and GPU masks are not
 committed. The live GPU door gate remains closed.
 
-The decoded full G248 panel itself has 3,974 transparent-index-10 pixels
-out of 8,448, including 1,241 in its central `(20,20)–(76,68)` region.
-F0111 uses color 10 as transparency, so a fully closed vertical grate may
-also expose source scene layers. The available original-media D1 capture
-is partial state 3; no independently captured same-pose closed vertical
-frame establishes which background pixels survive state 4. The generic
-Modern occlusion helper still treats fully closed doors as blockers until
-that source frame or an equivalent source-owned final compositor receipt
-proves a safe subtype rule.
+The decoded full G248 panel has 3,974 transparent-index-10 pixels out of
+8,448, including 1,241 in its central `(20,20)–(76,68)` region. A controlled
+original-PC34 source compositor test holds map0 door `(5,9)` at its original
+closed byte `0x94` and places the party at `(6,9,W)` without executing the
+pressure plate. The door Thing is vertical, set 0, and selects D1 G248. An
+open-door `0x90` render provides a background control. Within the D3C G332
+ornament rectangle, **438 of 498** G248 transparent pixels match that open
+background in the closed final indexed frame; **71** retain the ornament's
+dark-orange palette index. Thus the closed vertical G248 grate does expose
+source artwork. The test makes no claim that this closed party pose is
+reachable by ordinary public input; it is an authenticated source-renderer
+composition using the original dungeon and graphics.
+
+Modern's visibility scan now treats only a closed vertical set-0 door whose
+source D1 panel is G248 as porous. Missing or unknown door metadata also
+fails toward source presentation. Other closed doors keep their blocker
+classification. This may increase Classic fallback behind that grate; it
+does not enable the live GPU door gate or change source gameplay.

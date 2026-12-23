@@ -14,9 +14,11 @@
 #include "asset_loader_m11.h"
 #include "menu_input_m12.h"
 #include "render_sdl_m11.h"
+#include "dm1_modern_scene.h"
 
 #include <stdio.h>
 #include <stdlib.h>
+#include <time.h>
 
 static unsigned int group_health_total(const struct DungeonGroup_Compat *group)
 {
@@ -408,11 +410,125 @@ static int verify_hoc_plate_changes_indexed_view(M11_GameViewState* state,
     return 1;
 }
 
+static int verify_public_mummy_modern_art_probe(M11_GameViewState* state)
+{
+    enum { W = 448, H = 272, SW = 64, SH = 82 };
+    unsigned char sourceFrame[320u * 200u];
+    unsigned char sprite[SW * SH * 4u];
+    uint8_t rgb[256][3];
+    M11_Dm1CreatureHostPresentationReceipt receipt = {0};
+    Dm1ModernTexture texture = {sprite, SW, SH, SW * 4};
+    Dm1ModernCamera camera = {0};
+    Dm1ModernPrimitive primitive = {0};
+    Dm1ModernScene* scene = NULL;
+    Dm1ModernFrame modern = {0};
+    unsigned int spriteW = 0, spriteH = 0, sourceOpaque = 0;
+    unsigned int sourceSurviving = 0, modernOpaque = 0, maskMismatch = 0;
+    unsigned long long rgbError = 0;
+    unsigned char* modernRgba = NULL;
+    clock_t start;
+    int x, y, ok = 0;
+
+    if (!state || state->world.gameTick != 447u ||
+        state->world.party.mapIndex != 1 ||
+        state->world.party.mapX != 6 || state->world.party.mapY != 0 ||
+        state->world.party.direction != 2) return 0;
+    memset(sourceFrame, 0, sizeof(sourceFrame));
+    M11_GameView_Draw(state, sourceFrame, 320, 200);
+    M11_GameView_GetDm1CreatureHostPresentationReceipt(&receipt);
+    if (!receipt.valid || receipt.groupThing != 0x10a9u ||
+        receipt.sourceMapIndex != 1 || receipt.sourceMapX != 6 ||
+        receipt.sourceMapY != 1 || receipt.graphicsId != 613 ||
+        receipt.destinationX != 80 || receipt.destinationY != 62 ||
+        receipt.destinationW != SW || receipt.destinationH != SH ||
+        !M11_GameView_CopyDm1CreatureProjectedRgba(
+            state, sprite, sizeof(sprite), &spriteW, &spriteH) ||
+        spriteW != SW || spriteH != SH ||
+        !M11_Render_CopyIndexedPaletteRgb8(rgb)) goto done;
+    for (y = 0; y < SH; ++y) for (x = 0; x < SW; ++x) {
+        size_t at = ((size_t)y * SW + (size_t)x) * 4u;
+        size_t frameAt = (size_t)(receipt.destinationY + y) * 320u +
+            (size_t)(receipt.destinationX + x);
+        if (!sprite[at + 3u]) continue;
+        ++sourceOpaque;
+        if (!memcmp(sprite + at, rgb[sourceFrame[frameAt]], 3u))
+            ++sourceSurviving;
+    }
+    scene = calloc(1, sizeof(*scene));
+    if (!scene) goto done;
+    dm1_modern_scene_init(scene);
+    scene->materials[6].baseColor[0] = 1.0f;
+    scene->materials[6].baseColor[1] = 1.0f;
+    scene->materials[6].baseColor[2] = 1.0f;
+    camera.x = 6.5f;
+    camera.z = 0.5f;
+    camera.yawRadians = 1.570796327f;
+    camera.fieldOfViewRadians = 1.10f;
+    if (!dm1_modern_source_creature_from_pc34_rect(
+            &camera, 1.0f, receipt.destinationX, receipt.destinationY,
+            SW, SH, 10, &texture, &primitive) ||
+        !dm1_modern_scene_add_primitive(scene, &primitive)) goto done;
+    modern.width = W;
+    modern.height = H;
+    modern.hdrRgb = calloc((size_t)W * H * 3u, sizeof(float));
+    modern.depth = calloc((size_t)W * H, sizeof(float));
+    modern.normalXyz = calloc((size_t)W * H * 3u, sizeof(float));
+    modern.velocityXy = calloc((size_t)W * H * 2u, sizeof(float));
+    modern.materialId = calloc((size_t)W * H, sizeof(unsigned short));
+    if (!modern.hdrRgb || !modern.depth || !modern.normalXyz ||
+        !modern.velocityXy || !modern.materialId ||
+        !dm1_modern_scene_render(scene, &camera, &modern)) goto done;
+    modernRgba = malloc((size_t)W * H * 4u);
+    if (!modernRgba ||
+        !dm1_modern_tonemap_rgba8(&modern, modernRgba, W * 4, 1.0f))
+        goto done;
+    for (y = 0; y < H; ++y) for (x = 0; x < W; ++x) {
+        int sourceX = x / 2 - receipt.destinationX;
+        int sourceY = y / 2 + 33 - receipt.destinationY;
+        int expected = sourceX >= 0 && sourceX < SW &&
+            sourceY >= 0 && sourceY < SH &&
+            sprite[((size_t)sourceY * SW + (size_t)sourceX) * 4u + 3u] != 0;
+        int actual = modern.materialId[(size_t)y * W + (size_t)x] == 6;
+        if (actual) ++modernOpaque;
+        if (expected != actual) ++maskMismatch;
+        if (expected) {
+            size_t sourceAt = ((size_t)sourceY * SW + (size_t)sourceX) * 4u;
+            size_t modernAt = ((size_t)y * W + (size_t)x) * 4u;
+            int channel;
+            for (channel = 0; channel < 3; ++channel)
+                rgbError += (unsigned long long)abs(
+                    (int)sprite[sourceAt + (size_t)channel] -
+                    (int)modernRgba[modernAt + (size_t)channel]);
+        }
+    }
+    start = clock();
+    for (x = 0; x < 20; ++x)
+        if (!dm1_modern_scene_render(scene, &camera, &modern)) goto done;
+    printf("PUBLIC_MUMMY_MODERN_ART tick=%u source=%u/%u modern=%u expected=%u "
+           "mask_mismatch=%u sprite_rgb_mae=%.3f warm_cpu_ms=%.3f button_overlap=0\n",
+           state->world.gameTick, sourceSurviving, sourceOpaque,
+           modernOpaque, sourceOpaque * 4u, maskMismatch,
+           modernOpaque ? (double)rgbError / (modernOpaque * 3u) : 0.0,
+           1000.0 * (double)(clock() - start) / (CLOCKS_PER_SEC * 20.0));
+    /* F0110 G315's final button region x163..170 is disjoint from the
+     * source Mummy rectangle x80..143; layering still needs its own art. */
+    ok = sourceOpaque == 1880u && sourceSurviving == sourceOpaque &&
+         modernOpaque == sourceOpaque * 4u && maskMismatch == 0u &&
+         receipt.destinationX + SW <= 163;
+done:
+    free(modern.hdrRgb); free(modern.depth); free(modern.normalXyz);
+    free(modern.velocityXy); free(modern.materialId); free(modernRgba);
+    free(scene);
+    return ok;
+}
+
 int main(void)
 {
     const char *archive = getenv("FIRESTAFF_DM1_PC34_ARCHIVE");
     const char *originalSave = getenv("FIRESTAFF_DM1_PC34_ORIGINAL_SAVE");
     const char *shieldText = getenv("FIRESTAFF_TEST_PARTY_SHIELD");
+    const int artProbe = getenv("FIRESTAFF_DM1_T447_MODERN_ART_PROBE") &&
+        strcmp(getenv("FIRESTAFF_DM1_T447_MODERN_ART_PROBE"), "1") == 0;
     M11_GameViewState state;
     static const M12_MenuInput route_to_c127[] = {
         M12_MENU_INPUT_UP, M12_MENU_INPUT_UP, M12_MENU_INPUT_UP,
@@ -625,7 +741,7 @@ int main(void)
             }
             for (tick = 0; tick < 5; ++tick)
                 audited_idle_tick(&state, &eventAudit);
-            if (!verify_hoc_plate_changes_indexed_view(&state, 1, 7, 396)) {
+            if (!artProbe && !verify_hoc_plate_changes_indexed_view(&state, 1, 7, 396)) {
                 fputs("FAIL: authentic PC34 HoC plate did not change indexed pixels at D1C\n",
                       stderr);
                 M11_GameView_Shutdown(&state);
@@ -640,7 +756,7 @@ int main(void)
             }
             for (tick = 0; tick < 5; ++tick)
                 audited_idle_tick(&state, &eventAudit);
-            if (!verify_hoc_plate_changes_indexed_view(&state, 2, 8, 394)) {
+            if (!artProbe && !verify_hoc_plate_changes_indexed_view(&state, 2, 8, 394)) {
                 fputs("FAIL: authentic PC34 HoC plate did not change indexed pixels at D2C\n",
                       stderr);
                 M11_GameView_Shutdown(&state);
@@ -655,7 +771,7 @@ int main(void)
             }
             for (tick = 0; tick < 5; ++tick)
                 audited_idle_tick(&state, &eventAudit);
-            if (!verify_hoc_plate_changes_indexed_view(&state, 3, 9, 392)) {
+            if (!artProbe && !verify_hoc_plate_changes_indexed_view(&state, 3, 9, 392)) {
                 fputs("FAIL: authentic PC34 HoC plate did not change indexed pixels at D3C\n",
                       stderr);
                 M11_GameView_Shutdown(&state);
@@ -782,7 +898,8 @@ int main(void)
              state.world.party.champions[0].hp.current >= initialChampionHp &&
              !state.partyDead && !state.world.partyDead; ++tick)
             audited_idle_tick(&state, &eventAudit);
-        if (state.world.party.champions[0].hp.current < initialChampionHp &&
+        if (!artProbe &&
+            state.world.party.champions[0].hp.current < initialChampionHp &&
             (!eventAudit.championHurtC20Queued ||
              !eventAudit.championHurtC20Played ||
              eventAudit.championHurtC20Missing)) {
@@ -815,6 +932,11 @@ int main(void)
         ? (unsigned int)(initialChampionHp -
                          state.world.party.champions[0].hp.current)
         : 0u;
+    if (artProbe) {
+        int ok = verify_public_mummy_modern_art_probe(&state);
+        M11_GameView_Shutdown(&state);
+        return ok ? 0 : 1;
+    }
     /* Compare the authenticated baseline damage before shielding subsequent
      * retries, so a source miss cannot kill the party during PUNCH coverage. */
     state.world.magic.partyShieldDefense = 100u;
