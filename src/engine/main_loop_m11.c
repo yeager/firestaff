@@ -2259,6 +2259,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     float toneExposure = 1.0f;
     int reviewedBound = 0;
     int previewBound = 0;
+    int sourceItemBound = 0;
     int wasEligible = previousEligible;
     const char* enabled = getenv("FIRESTAFF_DM1_MODERN_3D");
     const char* sourceItemEnabled = getenv("FIRESTAFF_DM1_MODERN_SOURCE_ITEM");
@@ -2652,6 +2653,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                     primitive.sprite = (Dm1ModernTexture){
                         sourceItemRgba, (int)spriteW, (int)spriteH,
                         (int)spriteW * 4};
+                    sourceItemBound = 1;
                 }
                 if (!dm1_modern_scene_add_primitive(&scene, &primitive)) return 0;
             }
@@ -2700,6 +2702,9 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
      * jambs, so the GPU view can expose a wall that the CPU door masks. */
     gpuEligible = getenv("FIRESTAFF_DM1_MODERN_GPU") &&
         strcmp(getenv("FIRESTAFF_DM1_MODERN_GPU"), "1") == 0;
+    /* This authenticated one-pose sprite is CPU-only until the GPU scene
+     * reproduces its source cell's floor and ceiling behind the cutout. */
+    if (sourceItemBound) gpuEligible = 0;
     if (gpuEligible) for (z = 0; z < map->height; ++z)
         for (x = 0; x < map->width; ++x) {
             static const int stepX[4] = { 0, 1, 0, -1 };
