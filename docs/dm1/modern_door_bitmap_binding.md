@@ -218,6 +218,19 @@ at `(17,20)`, `(24,11)`, and `(30,8)`, also without captured routes. This
 census identifies candidates but does not establish a D3 split emulator
 pose. Temporary census instrumentation was removed after inspection.
 
+A read-only map1 topology check starts at the proven first-dungeon arrival
+`(6,0)` and targets the pressure plate `(19,17)`. Treating only corridor,
+stairs, doors, fake walls and teleporter cells as traversable leaves that
+plate disconnected; a purely geometric shortest path appears only when a
+pit is also allowed. That permissive path is 148 cell steps and crosses
+multiple door cells, a teleporter and the pit at `(24,5)`. It is not a
+valid gameplay route because the pit and teleporter have source behavior
+beyond grid adjacency. The other map1 split doors at `(18,20)`, `(25,11)`
+and `(31,8)` are likewise beyond this unresolved section; map2 `(31,25)`
+is deeper still. There is therefore no validated short original PC34
+public-input D3 split pose in maps 0–2. The D3 split emulator capture stays
+open, without interpreting a permissive grid path as a playable route.
+
 ## D1 vertical GPU material lighting boundary
 
 The optional hidden-GL source panel fixture is a physically lit material
@@ -233,9 +246,8 @@ recomputes them from the fixture's private source and GPU PPMs. The same
 fixture now exercises the authenticated D1 vertical partial states: state 3
 draws 30,615 material samples at 448×272. With `--state3`, source gray
 `(146,146,146)` maps to displayed median `(34,41,53)` across 2,147
-projected samples. The source
-panel contains transparent color 10; those pixels show
-the underlying geometric scene and were excluded. The shader converts
+projected samples. The source panel contains transparent color 10; those
+pixels show the underlying geometric scene and were excluded. The shader converts
 source sRGB to linear, applies its current directional/point/environment
 PBR lighting, then the fixture applies ACES-like tone mapping. That path
 does not preserve the indexed LIGHT0 output by design. A reviewed material
