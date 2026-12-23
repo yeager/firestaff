@@ -411,6 +411,14 @@ reference, not as an expected pixel match for the new 3D art direction.
 Record frame-time percentiles and GPU memory on a real-time run. Original mode
 pixel parity remains a separate gate.
 
-At present source-derived materials, a limited mesh scene and an offscreen
-GPU diagnostic are implemented. The playable V2.2 renderer, lighting,
-reflections, temporal effects and performance result remain open.
+At present an isolated, source-derived GPU viewport implements a 19-cell
+scene, admitted doors and pits, most creature and floor-object silhouette
+meshes, estimated normal/roughness maps, source-image GGX lighting,
+reflection prefiltering, atmosphere, grounded-actor contact shadows,
+filmic sRGB output and bounded bloom. Temporal AA and velocity blur are
+available through the frame bridge but remain off by default. English
+and Japanese original-media probes exercise these paths with short local
+frame-time samples. The playable M11 launch/frame route, remaining Thing
+classes, three guarded creature species, calibrated HDRI/reflections,
+same-state emulator comparison and live performance are still open.
+Original mode remains source-owned.
