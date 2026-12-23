@@ -10835,3 +10835,11 @@ the occluded object leaves both CPU HDR and GPU presentation unchanged;
 existing visible creature, item, and projectile contact checks still pass.
 The focused GPU test passes at 448x272. This remains an approximate floor
 contact model rather than full geometric shadowing.
+
+## Modern point-light specular (2026-12-23)
+
+Optional point lights now add GGX specular light as well as diffuse light to
+Modern PBR materials. A metallic wall fixture with the directional light off
+gains 0.0244 HDR in CPU shading and 0.0243 HDR in GPU shading at the tested
+pixel. GPU smoke and shadow-softness tests pass. Source art and Classic
+presentation are unchanged; this does not establish full scene parity.

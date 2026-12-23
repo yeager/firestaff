@@ -1,5 +1,9 @@
 # Unreleased development notes
 
+- Modern DM1 optional point lights now contribute GGX specular highlights
+  across physically based materials, including metallic objects, with CPU and
+  GPU shading in close agreement.
+
 - Modern DM1 floor contacts now skip a primitive whose projected shadow
   center lies inside a solid cell, avoiding light leakage from occluded
   objects across walls.

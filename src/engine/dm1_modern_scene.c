@@ -528,6 +528,7 @@ static void shade(const Dm1ModernScene *s,unsigned id,const float geometryN[3],
  float rough=limit(r?r[0]/255.0f:m->roughness,0.04f,1.0f);
  float metal=limit(m->metallic,0.0f,1.0f),ndotl,ndotv,ndoth,vdoth,alpha2,d,g,fog;
  float point[3],pointDistance,pointFactor=0.0f;
+ float pointHalf[3]={0.0f,0.0f,0.0f};
  int c,filteredSpecular;
  for(c=0;c<3;c++){
   base[c]=limit(m->baseColor[c],0.0f,1.0f)*(a?s->srgbToLinear[a[c]]:1.0f)*
@@ -558,6 +559,10 @@ static void shade(const Dm1ModernScene *s,unsigned id,const float geometryN[3],
   pointFactor=falloff*falloff*limit(dot(normal,point),0.0f,1.0f)*
       fmaxf(0.0f,s->pointLightIntensity)*
       (pointShadow?point_shadow_visibility(s,pointShadow,position):1.0f);
+  if(pointFactor>0.0f){
+  for(c=0;c<3;c++)pointHalf[c]=view[c]+point[c];
+  unit(pointHalf);
+  }
  }
  for(c=0;c<3;c++)reflection[c]=2.0f*dot(normal,view)*normal[c]-view[c];
  unit(reflection);environment_diffuse_cached(s,normal,envDiffuse,environmentCache);
@@ -583,7 +588,21 @@ static void shade(const Dm1ModernScene *s,unsigned id,const float geometryN[3],
           f0*environmentBrdf[0]+environmentBrdf[1]:
           fresnel*(1.0f-rough));
   float pointDirect=base[c]*(1.0f-metal)*s->pointLightColor[c]*pointFactor/3.14159265f;
-  out[c]=(direct+ambient+pointDirect)*(1.0f-fog)+s->environmentColor[c]*fog;
+  float pointSpecular=0.0f;
+  if(pointFactor>0.0f){
+  float pointNl=limit(dot(normal,point),0.0f,1.0f);
+  float pointNh=limit(dot(normal,pointHalf),0.0f,1.0f);
+  float pointVh=limit(dot(view,pointHalf),0.0f,1.0f);
+  float pointD=alpha2/(3.14159265f*powf(pointNh*pointNh*(alpha2-1.0f)+1.0f,2.0f));
+  float pointG=(2.0f*ndotv/(ndotv+sqrtf(alpha2+(1.0f-alpha2)*ndotv*ndotv)))*
+      (2.0f*pointNl/(pointNl+sqrtf(alpha2+(1.0f-alpha2)*pointNl*pointNl)+0.0001f));
+  float pointF=f0+(1.0f-f0)*powf(1.0f-pointVh,5.0f);
+  float pointSpecularFactor=pointD*pointG*pointF/
+      (4.0f*ndotv*pointNl+0.0001f);
+  pointSpecular=pointSpecularFactor*s->pointLightColor[c]*pointFactor;
+  }
+  out[c]=(direct+ambient+pointDirect+pointSpecular)*(1.0f-fog)+
+      s->environmentColor[c]*fog;
  }
  if(s->atmosphere.density>0.0f&&s->atmosphere.maxOpacity>0.0f){
   float density=limit(s->atmosphere.density,0.0f,0.25f);
