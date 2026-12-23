@@ -1,5 +1,10 @@
 # Unreleased development notes
 
+- Extend the isolated CSB V2.2 3D viewport with source-derived F31
+  fire, spell and poison explosion effects. English/Japanese original-media
+  GPU probes pass; live M11 presentation and matched emulator parity remain
+  open.
+
 - Reuse authenticated DM2 V2 preview wall snapshots across unchanged frames;
   a DOS New Game regression checks palette and color-key invalidation, and a
   matched local X11 frame remains pixel-identical. The preview stays opt-in.

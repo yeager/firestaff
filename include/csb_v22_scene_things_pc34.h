@@ -72,6 +72,11 @@ int csb_v22_scene_creature_position_pc34(
     const CSB_V22_SceneThing *group, int party_direction,
     int creature_index, float *out_x, float *out_z);
 
+/* F31 G2028 source-visible explosion cells and centered C15 placement. */
+int csb_v22_scene_explosion_position_pc34(
+    const CSB_V22_SceneThing *explosion, int party_direction,
+    int *out_visible, float *out_x, float *out_z);
+
 /* F0115 source cell admission and quarter-square placement for a scroll. */
 int csb_v22_scene_scroll_position_pc34(
     const CSB_V22_SceneThing *scroll, int party_direction,

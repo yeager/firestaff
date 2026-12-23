@@ -9297,3 +9297,20 @@ test checks the three decoded item hashes and dimensions (14x28, 16x19,
 Aspect 3 is rejected without touching output because smoke needs G0212's
 palette transform. This proves reusable source pixels, not C15 positioning,
 timing or a live 3D explosion frame.
+
+## V2.2 isolated F31 C15 GPU effects
+
+The isolated V2.2 viewport now draws source F31 C15 fire, spell and poison
+sprites as shallow 3D silhouettes at the Thing's quarter cell or centered
+position. ReDMCSB `DUNVIEW.C` G2028:373 limits source-visible squares;
+F0115:5955-5964,6020 selects the material and F0115:6099-6117 uses the
+Centered flag. The world-space height is a V2.2 modelling choice, not a
+reproduction of F31's pixel-coordinate table. The full English and Japanese
+original-media GPU probes each pass with controlled C15 records appended to
+the authentic map-1 Mummy chain: fire/spell/poison change 951/265/966
+pixels on AMD, smoke is rejected, and removing the effect restores the
+exact baseline image. Forced Mesa software GL also passes (959/277/965
+changed pixels). The English fire capture was inspected and shows a small
+sprite behind the group. These are isolated constructed states; natural
+runtime timing, other effect families, M11 admission and emulator parity
+remain unverified.

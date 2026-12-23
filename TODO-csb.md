@@ -4075,10 +4075,10 @@ claiming visual parity. After the Fresnel clamp, forced Mesa software GL and
 AMD hardware GL both pass the original-media GPU probe and produce similar
 captures, but a playable M11 3D presentation and supported-device policy
 remain open.
-The F31 C14/C15 Thing collector now retains the source record fields. Add
-live timing/position and GPU presentation for projectiles and explosions
-before admitting their frames in V2.2. Three source C15 materials are
-decoded; smoke palette changes, rebirth and fluxcage still need their own
-source routes. The
+The F31 C14/C15 Thing collector now retains the source record fields and
+the isolated viewport draws controlled fire/spell/poison C15 effects.
+Verify natural effect timing and placement, and add C14 projectile GPU
+presentation before admitting their frames in V2.2. Smoke palette changes,
+rebirth and fluxcage still need their own source routes. The
 original startup dungeons contain no stored C14/C15 records; exercise a
 natural runtime event and a matched emulator capture before claiming parity.

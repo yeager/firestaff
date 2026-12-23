@@ -445,7 +445,14 @@ verified.
 F31 C15 fire, spell and poison source images are also decoded from M614
 items 348-350 with the source transparent index 10. The isolated material
 test verifies both original editions; smoke's G0212 palette change and live
-GPU effect rendering remain outside this admission.
+GPU effect rendering remain outside launch admission. A constructed C15
+Thing on the authentic map-1 Mummy chain now reaches the isolated GPU
+viewport in English and Japanese: fire/spell/poison change 951/265/966
+pixels on AMD, smoke is rejected and source-frame removal restores the
+baseline exactly. The source G2028 table gates visible squares; centered
+and quarter-cell placements are retained, while world-space effect height
+is a V2.2 modelling choice. No natural encounter or emulator parity is
+claimed.
 
 For CSB, the requested `V2.2 Modern` presentation is the 3D mode.
 `Original` continues to use the source graphics. A finished bitmap art

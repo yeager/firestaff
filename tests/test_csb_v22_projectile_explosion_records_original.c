@@ -26,6 +26,8 @@ static int check_edition(const char *path)
     CSB_V22_SceneSnapshot snapshot;
     CSB_V22_SceneThings things, before;
     uint8_t *mummy, *extended;
+    float explosion_x, explosion_z;
+    int visible;
     int old_size, ok = 0;
     if (csb_v1_dungeon_load_from_file(&dungeon, path) != 0 ||
         !csb_v22_scene_snapshot_build(square, &dungeon, 1, 0, 9, 1,
@@ -79,6 +81,27 @@ static int check_edition(const char *path)
         things.items[2].explosion_centered != 1u ||
         things.items[2].explosion_attack != 0x55u)
         goto cleanup;
+    if (!csb_v22_scene_explosion_position_pc34(
+            &things.items[2], 1, &visible,
+            &explosion_x, &explosion_z) || !visible ||
+        explosion_x != (float)things.items[2].lateral ||
+        explosion_z != -(float)things.items[2].depth)
+        goto cleanup;
+    {
+        CSB_V22_SceneThing uncentered = things.items[2];
+        uncentered.explosion_centered = 0;
+        if (!csb_v22_scene_explosion_position_pc34(
+                &uncentered, 1, &visible,
+                &explosion_x, &explosion_z) || !visible ||
+            explosion_x != (float)uncentered.lateral - 0.25f ||
+            explosion_z != -(float)uncentered.depth + 0.25f)
+            goto cleanup;
+        uncentered.view_square = 16;
+        if (!csb_v22_scene_explosion_position_pc34(
+                &uncentered, 1, &visible,
+                &explosion_x, &explosion_z) || visible)
+            goto cleanup;
+    }
     before = things;
     dungeon.raw_size = old_size + 7;
     if (csb_v22_scene_things_collect_pc34(&dungeon, &snapshot, &things) ||

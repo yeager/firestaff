@@ -266,6 +266,27 @@ static int position_for_cell(const CSB_V22_SceneThing *thing,
     return 1;
 }
 
+int csb_v22_scene_explosion_position_pc34(
+    const CSB_V22_SceneThing *explosion, int party_direction,
+    int *out_visible, float *out_x, float *out_z)
+{
+    /* ReDMCSB DUNVIEW.C G2028:373 maps F31 view squares to the
+     * explosion zone rows used by F0115:6099-6117. An unlisted row
+     * has no C15 source image in that pass. */
+    static const int8_t zone_row[CSB_V22_SCENE_SNAPSHOT_CELLS] = {
+        11, -1, -1, 8, 9, 10, 5, 6, 7, -1, -1,
+        0, 1, 2, 3, 4, -1, -1, -1
+    };
+    if (!explosion || explosion->type != 15 || explosion->cell > 3 ||
+        explosion->explosion_centered > 1 ||
+        explosion->view_square >= CSB_V22_SCENE_SNAPSHOT_CELLS ||
+        !out_visible || !out_x || !out_z) return 0;
+    *out_visible = zone_row[explosion->view_square] >= 0;
+    return position_for_cell(explosion, party_direction,
+                             explosion->explosion_centered ? 4 :
+                             explosion->cell, out_x, out_z);
+}
+
 int csb_v22_scene_creature_position_pc34(
     const CSB_V22_SceneThing *group, int party_direction,
     int creature_index, float *out_x, float *out_z)
