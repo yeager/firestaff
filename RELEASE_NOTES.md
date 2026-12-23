@@ -3,6 +3,9 @@
 - Reject Modern floor-receipt frames when geometric occlusion changes the
   source cutout mask. Original PC34 map 0 probes cover both admitted and
   rejected views.
+- Record opaque PC34 wall-sensor ornament pixels in the opt-in Modern static
+  owner page. A three-pose original-media test covers the new sensor view;
+  readable inscriptions still fall back to Classic.
 
 - Bind opt-in Modern PC34 floor sprites to same-frame source draw receipts.
   The original-media pile test verifies the CPU ownership mask and ordinary

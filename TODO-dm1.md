@@ -221,6 +221,10 @@ source-paid route that keeps the party alive through the riddle and map 5.
 
 ## DM1 wall sensor visual verification
 
+The opt-in PC34 static owner page now excludes opaque F0107 wall-ornament
+pixels. Add the separate readable-inscription glyph mask before admitting
+those views; full multi-sensor viewport parity remains open.
+
 Compare multi-sensor wall ornaments against a matching original-media frame.
 The focused metadata regression verifies source ordering, including zero,
 without establishing full viewport pixel parity.

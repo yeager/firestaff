@@ -10940,3 +10940,10 @@ an opt-in map1 floor material calibration after source surface classification.
 Source floor RGB MAE falls to 52.919, 48.013, and 99.494 respectively.
 CPU/GPU object masks and HUD boundaries remain exact in the Arrow route;
 see `docs/dm1/modern_map1_floor_calibration.md`.
+
+## PC34 Modern wall-ornament static exclusion (2026-12-23)
+
+The opt-in general static owner page clears opaque F0107/F0791 ornament
+pixels at their actual raster writes. An original-media three-pose regression
+now admits the wall-sensor view and checks exclusion within its live ornament
+rectangle. Readable inscriptions remain fail closed.

@@ -454,9 +454,23 @@ int main(void)
             M11_GameView_Draw(&state, frame, 320, 200);
             if (pose == 2) {
                 M11_Dm1WallSensorDrawFrameReceipt sensor;
+                M11_Dm1WallOrnamentHostPresentationReceipt ornament;
+                unsigned excluded = 0;
                 M11_GameView_GetDm1WallSensorDrawFrameReceipt(&sensor);
-                if (!sensor.count || M11_GameView_CopyDm1ModernStaticOwnership(
+                M11_GameView_GetDm1WallOrnamentHostPresentationReceipt(&ornament);
+                if (!sensor.valid || !sensor.count || sensor.overflow ||
+                    !ornament.valid || !M11_GameView_CopyDm1ModernStaticOwnership(
                         &state, owner, sizeof(owner))) return 1;
+                for (int y = ornament.destinationY; y < ornament.destinationY + ornament.height; ++y)
+                    for (int x = ornament.destinationX; x < ornament.destinationX + ornament.width; ++x)
+                        if (x >= 0 && x < 224 && y >= 33 && y < 169 &&
+                            owner[(size_t)(y - 33) * 224u + (size_t)x] == 0u)
+                            ++excluded;
+                for (size_t pixel = 0; pixel < sizeof(owner); ++pixel) {
+                    if (owner[pixel] > 3u) return 1;
+                    ++counts[owner[pixel]];
+                }
+                if (!excluded || !counts[1] || !counts[2] || !counts[3]) return 1;
                 break;
             }
             if (!M11_GameView_CopyDm1ModernStaticOwnership(
@@ -479,7 +493,7 @@ int main(void)
         }
         M11_GameView_Shutdown(&state);
         if (!changed) return 1;
-        puts("PASS original PC34 static ownership across two turns and sensor rejection");
+        puts("PASS original PC34 static ownership across two turns and wall sensor raster");
         return 0;
     }
     /* Independent original worlds prevent a wrong-object false positive

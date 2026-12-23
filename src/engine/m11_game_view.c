@@ -71775,6 +71775,11 @@ static void m11_pc_ornament_blit(void* user, const void* source, void* destinati
             if (r->debugCapture && *destination != pixel)
                 ++r->destinationChangedPixelCount;
             *destination = pixel;
+            /* ReDMCSB DUNVIEW.C F0107:3608-3717 sends the selected wall
+             * ornament through F0791/F0132. Record its opaque raster writes
+             * after source scaling, palette mapping, clipping and flip. */
+            m11_dm1_modern_static_object_pixel(r->state, xyz[0] + x,
+                                                xyz[1] + y);
         }
     }
     memcpy(r->rect, xyz, sizeof(r->rect));
@@ -106967,12 +106972,11 @@ int M11_GameView_CopyDm1ModernStaticOwnership(
 {
     if (!state || !pixels || capacity < 224u * 136u ||
         s_m11_dm1_modern_static_ownership.owner != state) return 0;
-    /* General capture currently owns F0098 and the PC34 wall blits only.
-     * Inscription and wall-sensor raster passes need their own transparent
-     * pixel masks before this owner page may be used for those frames. */
+    /* F0107's ordinary wall ornaments are excluded at their opaque F0132
+     * writes. Readable inscriptions still require their own source mask. */
     if (m11_dm1_modern_general_static_capture(state) &&
         (s_m11_dm1_viewport_inscription_draw_frame_receipt.count ||
-         s_m11_dm1_wall_sensor_draw_frame_receipt.count)) return 0;
+         s_m11_dm1_wall_sensor_draw_frame_receipt.overflow)) return 0;
     memcpy(pixels, s_m11_dm1_modern_static_ownership.pixels, 224u * 136u);
     if (m11_dm1_modern_general_static_capture(state) ||
         state->world.party.mapIndex == 1) {
