@@ -31,6 +31,7 @@ typedef struct CSB_V22_GLState {
     float integrated_reflection;
     float temporal_weight;
     float motion_blur_strength;
+    float contact_occlusion_strength;
     int temporal_aa, history_valid, history_index;
     unsigned int jitter_index;
     float previous_view_projection[16], previous_jitter[2];
@@ -147,7 +148,7 @@ static const char display_fragment_source[] =
     "#version 330 core\n"
     "in vec2 uv; out vec4 result; uniform sampler2D hdr_scene;\n"
     "uniform sampler2D motion_map,scene_depth;"
-    "uniform float exposure,bloom_strength,motion_blur_strength,history_ready;"
+    "uniform float exposure,bloom_strength,motion_blur_strength,history_ready,contact_occlusion_strength;"
     "uniform vec2 jitter_delta_uv;\n"
     "vec3 bright(vec2 p){vec3 c=texture(hdr_scene,p).rgb;"
     "float l=dot(c,vec3(0.2126,0.7152,0.0722));"
@@ -167,6 +168,21 @@ static const char display_fragment_source[] =
     "abs(texture(scene_depth,p).r-center_depth)<0.0025){"
     "total+=texture(hdr_scene,p).rgb;count+=1.0;}}"
     "radiance=total/count;}}\n"
+    "if(contact_occlusion_strength>0.0){"
+    "float center=texture(scene_depth,uv).r;"
+    "float scale=max(fwidth(center),0.00005);"
+    "if(center<0.9999){vec2 px=1.0/vec2(textureSize(scene_depth,0));"
+    "float occlusion=0.0;"
+    "for(int k=0;k<8;k++){"
+    "vec2 direction=k%4==0?vec2(1.0,0.0):"
+    "k%4==1?vec2(-1.0,0.0):"
+    "k%4==2?vec2(0.0,1.0):vec2(0.0,-1.0);"
+    "vec2 p=uv+direction*px*(k<4?1.0:2.0);"
+    "float delta=center-texture(scene_depth,p).r;"
+    "occlusion+=smoothstep(0.4,3.0,delta/scale)*"
+    "(1.0-smoothstep(0.008,0.04,delta));}"
+    "radiance*=1.0-contact_occlusion_strength*"
+    "min(occlusion/8.0,1.0)*0.35;}}\n"
     "if(bloom_strength>0.0){\n"
     "vec2 px=1.0/vec2(textureSize(hdr_scene,0));\n"
     "vec3 glow=bright(uv)*0.20;\n"
@@ -326,6 +342,7 @@ int csb_v22_gl_renderer_create(
     state->diffuse_ibl_strength = 1.0f;
     state->integrated_reflection = 1.0f;
     state->temporal_weight = 0.85f;
+    state->contact_occlusion_strength = 0.3f;
     state->readback = (uint8_t *)malloc((size_t)width * height * 4u);
     state->scene_program = link_program(scene_vertex_source,
                                         scene_fragment_source);
@@ -633,6 +650,19 @@ int csb_v22_gl_renderer_set_motion_blur(
     return 1;
 }
 
+int csb_v22_gl_renderer_set_contact_occlusion(
+    CSB_V22_GLRenderer *renderer, float strength)
+{
+    CSB_V22_GLState *state;
+    if (!renderer || !(state = (CSB_V22_GLState *)renderer->state) ||
+        !isfinite(strength) || strength < 0.0f || strength > 1.0f)
+        return 0;
+    state->contact_occlusion_strength = strength;
+    state->history_valid = 0;
+    state->jitter_index = 0;
+    return 1;
+}
+
 static GLuint actor_texture_for_draw(CSB_V22_GLState *state,
                                       const CSB_V22_GLActorDraw *actor)
 {
@@ -894,6 +924,9 @@ static int draw_internal(
     glUniform1f(glGetUniformLocation(state->display_program,
                                     "motion_blur_strength"),
                 state->motion_blur_strength);
+    glUniform1f(glGetUniformLocation(state->display_program,
+                                    "contact_occlusion_strength"),
+                state->contact_occlusion_strength);
     glUniform1f(glGetUniformLocation(state->display_program,
                                     "history_ready"),
                 state->temporal_aa && state->history_valid ? 1.0f : 0.0f);

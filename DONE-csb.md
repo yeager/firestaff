@@ -8097,3 +8097,19 @@ were visually inspected. One local 120-frame static-actor, moving-camera
 sample measured 1.774 ms p50 / 3.197 ms p95 with TAA and blur, including
 synchronous readback. The projection motion is synthetic; actor translation
 vectors, real gameplay frame pacing and emulator parity remain unverified.
+
+## V2.2 bounded screen-space contact occlusion
+
+The CSB-only display pass now samples the shared scene depth at one- and
+two-pixel cardinal offsets and applies a bounded local darkening near
+nearby depth intersections. The default strength is 0.3; a diagnostic
+control can disable it. The derivative used to scale the depth comparison
+is evaluated before the per-pixel branch, so repeated frames are stable.
+English and Japanese F31 GPU probes change 104,874 RGB pixels in the door
+view and 93,927 in the active three-mummy viewport when the effect is
+disabled; restoring strength restores exact pixels in both paths. The
+English actor frame was visually inspected. One local static three-actor
+sample measured 1.134 ms p50 / 1.167 ms p95 with synchronous readback.
+This verifies near-depth screen-space occlusion, not a light-space contact
+shadow or physically accurate cast shadow. Live M11 integration and
+moving-scene validation remain open.

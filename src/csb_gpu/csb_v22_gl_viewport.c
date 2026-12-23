@@ -74,6 +74,16 @@ int csb_v22_gl_viewport_set_motion_blur(
         csb_v22_gl_renderer_set_motion_blur(&state->renderer, strength);
 }
 
+int csb_v22_gl_viewport_set_contact_occlusion(
+    CSB_V22_GLViewport *viewport, float strength)
+{
+    CSB_V22_GLViewportState *state = viewport
+        ? (CSB_V22_GLViewportState *)viewport->state : NULL;
+    return state && state->healthy &&
+        csb_v22_gl_renderer_set_contact_occlusion(&state->renderer,
+                                                   strength);
+}
+
 static int reject_frame(CSB_V22_GLViewportState *state)
 {
     if (state && state->renderer.state)

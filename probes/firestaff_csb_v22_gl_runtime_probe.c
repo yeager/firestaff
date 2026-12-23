@@ -125,6 +125,7 @@ int main(int argc, char **argv)
     size_t pixels, i, changed = 0, transitions = 0, palette_changed = 0;
     size_t atmosphere_changed = 0;
     size_t bloom_changed = 0;
+    size_t contact_changed = 0;
     size_t reflection_changed = 0;
     size_t diffuse_ibl_changed = 0;
     size_t integrated_reflection_changed = 0;
@@ -133,6 +134,7 @@ int main(int argc, char **argv)
     size_t camera_reprojection_changed = 0;
     size_t motion_blur_changed = 0;
     size_t viewport_motion_changed = 0;
+    size_t viewport_contact_changed = 0;
     size_t viewport_temporal_changed = 0;
     size_t exposure_changed = 0;
     size_t actor_changed = 0;
@@ -238,6 +240,19 @@ int main(int argc, char **argv)
         memcmp(first, second, pixels) != 0 ||
         csb_v22_gl_renderer_set_bloom(&renderer, -0.01f) ||
         csb_v22_gl_renderer_set_bloom(&renderer, 0.26f)) goto cleanup;
+    if (!csb_v22_gl_renderer_set_contact_occlusion(&renderer, 0.0f) ||
+        !csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
+                                  second, pixels, WIDTH * 4)) goto cleanup;
+    for (i = 0; i < pixels; i += 4)
+        contact_changed += memcmp(first + i, second + i, 3u) != 0;
+    if (contact_changed < 100u ||
+        !csb_v22_gl_renderer_set_contact_occlusion(&renderer, 0.3f) ||
+        !csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
+                                  second, pixels, WIDTH * 4) ||
+        memcmp(first, second, pixels) != 0 ||
+        csb_v22_gl_renderer_set_contact_occlusion(&renderer, -0.01f) ||
+        csb_v22_gl_renderer_set_contact_occlusion(&renderer, 1.01f))
+        goto cleanup;
     if (!csb_v22_gl_renderer_set_reflection_blur(&renderer, 0.0f) ||
         !csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
                                   second, pixels, WIDTH * 4)) goto cleanup;
@@ -752,6 +767,26 @@ int main(int argc, char **argv)
                                    initial_palette, view_projection,
                                    saved, pixels, WIDTH * 4,
                                    &viewport_quads) ||
+        !csb_v22_gl_viewport_set_contact_occlusion(&viewport, 0.0f) ||
+        !csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+                                   initial_palette, view_projection,
+                                   first, pixels, WIDTH * 4,
+                                   &viewport_quads)) goto cleanup;
+    for (i = 0; i < pixels; i += 4)
+        viewport_contact_changed +=
+            memcmp(saved + i, first + i, 3u) != 0;
+    if (viewport_contact_changed < 100u ||
+        !csb_v22_gl_viewport_set_contact_occlusion(&viewport, 0.3f) ||
+        !csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+                                   initial_palette, view_projection,
+                                   first, pixels, WIDTH * 4,
+                                   &viewport_quads) ||
+        memcmp(saved, first, pixels) != 0)
+        goto cleanup;
+    if (!csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+                                   initial_palette, view_projection,
+                                   saved, pixels, WIDTH * 4,
+                                   &viewport_quads) ||
         !csb_v22_gl_viewport_set_temporal_aa(&viewport, 1) ||
         !csb_v22_gl_viewport_draw(&viewport, profile, runtime,
                                    initial_palette, view_projection,
@@ -874,11 +909,13 @@ int main(int argc, char **argv)
             !csb_v22_gl_viewport_set_temporal_aa(&viewport, 0))
             goto cleanup;
     }
-    printf("CSB V2.2 reusable GL: door=%d entrance=%d active=%d actors=%d uploads=%llu changed=%zu transitions=%zu palette_changed=%zu atmosphere_changed=%zu bloom_changed=%zu reflection_changed=%zu diffuse_ibl_changed=%zu integrated_reflection_changed=%zu temporal_changed=%zu temporal_blend_changed=%zu camera_reprojection_changed=%zu motion_blur_changed=%zu viewport_temporal_changed=%zu viewport_motion_changed=%zu exposure_changed=%zu actor_changed=%zu group_changed=%zu active_changed=%zu turn_changed=%zu viewport=door/entrance/palette/invalid/unresolved-gate/active-mummy restored=yes\n",
+    printf("CSB V2.2 reusable GL: door=%d entrance=%d active=%d actors=%d uploads=%llu changed=%zu transitions=%zu palette_changed=%zu atmosphere_changed=%zu bloom_changed=%zu contact_changed=%zu viewport_contact_changed=%zu reflection_changed=%zu diffuse_ibl_changed=%zu integrated_reflection_changed=%zu temporal_changed=%zu temporal_blend_changed=%zu camera_reprojection_changed=%zu motion_blur_changed=%zu viewport_temporal_changed=%zu viewport_motion_changed=%zu exposure_changed=%zu actor_changed=%zu group_changed=%zu active_changed=%zu turn_changed=%zu viewport=door/entrance/palette/invalid/unresolved-gate/active-mummy restored=yes\n",
            quads, entrance_quads, active_quads, active_actor_count,
            (unsigned long long)cached_uploads,
            changed, transitions, palette_changed,
-           atmosphere_changed, bloom_changed, reflection_changed,
+           atmosphere_changed, bloom_changed, contact_changed,
+           viewport_contact_changed,
+           reflection_changed,
            diffuse_ibl_changed, integrated_reflection_changed,
            temporal_changed, temporal_blend_changed,
            camera_reprojection_changed, motion_blur_changed,

@@ -3613,6 +3613,10 @@ changes currently reset all history rather than providing per-actor motion
 vectors. A bounded camera-velocity blur is now verified in the isolated
 renderer, but source-driven actor translation vectors and live M11 motion
 blur policy remain open.
+The isolated V2.2 renderer now adds subtle near-depth contact occlusion
+to the shared scene/actor display. A real light-space shadow pass, light
+placement from source state, wall/door shadow behavior and authenticated
+scene review are still needed before claiming realistic contact shadows.
 The reusable GL renderer is currently an isolated offscreen module. Connect
 its context and output to M11 only after lifecycle, palette update and
 render-thread ownership are defined; then verify live movement and memory/
