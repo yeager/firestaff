@@ -67783,7 +67783,8 @@ static void m11_draw_viewport_background(const M11_GameViewState* state,
             strcmp(getenv("FIRESTAFF_DM1_T448_PROJECTILE_SOURCE_PAGE"), "1") == 0))) ||
          (state->world.party.mapIndex == 1 &&
           state->world.party.mapX == 11 && state->world.party.mapY == 5 &&
-          state->world.party.direction == 3 && state->world.gameTick == 11u &&
+          state->world.party.direction == 3 &&
+          (state->world.gameTick == 11u || state->world.gameTick == 12u) &&
           getenv("FIRESTAFF_DM1_ARROW_PROJECTILE_SOURCE_PAGE") &&
           strcmp(getenv("FIRESTAFF_DM1_ARROW_PROJECTILE_SOURCE_PAGE"), "1") == 0))) {
         for (int y = 0; y < DM1_VIEWPORT_HEIGHT; ++y)

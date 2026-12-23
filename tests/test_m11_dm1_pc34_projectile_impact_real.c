@@ -370,11 +370,97 @@ int main(void)
             "fresh authentic throw owns an actual raw/decoded C14 and exactly one C48/C49");
     for(int tick=0;tick<8&&g->health[0]==hp;tick++) {
         int dispatched=0;
-        for(int retry=0;retry<8&&!dispatched;retry++)
+        for(int retry=0;retry<8&&!dispatched;retry++) {
             dispatched=M11_GameView_AdvanceIdleTick(&s)!=M11_GAME_INPUT_IGNORED;
+            M11_Dm1ProjectileHostPresentationReceipt follow={0};
+            unsigned char followRgba[224u*136u*4u]; unsigned int fw=0,fh=0,fhsh=2166136261u;
+            M11_GameView_Draw(&s,frame,320,200);
+            M11_GameView_GetDm1ProjectileHostPresentationReceipt(&follow);
+            int copied=M11_GameView_CopyDm1ProjectileProjectedRgba(&s,followRgba,sizeof(followRgba),&fw,&fh);
+            if(copied)for(unsigned int ii=0;ii<fw*fh*4u;ii++)fhsh=(fhsh^followRgba[ii])*16777619u;
+            fprintf(stderr,"ARROW_FOLLOW tick=%u retry=%d dispatched=%d active=%d pose=%d:%d,%d cell=%d thing=%04x receipt=%d gfx=%d rect=%d,%d,%d,%d src=%d:%d,%d material=%d transparent=%d flip=%d hash=%08x\n",(unsigned)s.world.gameTick,retry,dispatched,s.world.projectiles.entries[index].reserved3,s.world.projectiles.entries[index].mapIndex,s.world.projectiles.entries[index].mapX,s.world.projectiles.entries[index].mapY,s.world.projectiles.entries[index].cell,(unsigned short)s.world.projectiles.entries[index].reserved1,follow.valid,follow.graphicsId,follow.destinationX,follow.destinationY,follow.destinationW,follow.destinationH,follow.sourceMapIndex,follow.sourceMapX,follow.sourceMapY,follow.objectMaterial,follow.transparentColor,follow.flipFlags,fhsh);
+            if(s.world.gameTick==12u&&getenv("FIRESTAFF_DM1_ARROW_PROJECTILE_HOST_PROBE")) {
+                static uint16_t followIds[448u*272u];
+                unsigned int opaque=0,mismatch=0;
+                REQUIRE(follow.valid&&follow.projectileLane&&follow.sourceMapIndex==1&&
+                    follow.sourceMapX==10&&follow.sourceMapY==5&&
+                    follow.sourceProjectileSlot==index&&follow.graphicsId==455&&
+                    follow.destinationX==65&&follow.destinationY==75&&
+                    follow.destinationW==22&&follow.destinationH==11&&
+                    follow.objectMaterial==0&&follow.transparentColor==10&&
+                    follow.flipFlags==1&&copied&&fw==22&&fh==11&&
+                    fhsh==0x53944ed6u,"original Arrow second flight frame");
+                int gpuWanted=getenv("FIRESTAFF_DM1_MODERN_GPU")!=NULL;
+                if(gpuWanted)REQUIRE(unsetenv("FIRESTAFF_DM1_MODERN_GPU")==0,
+                    "Arrow followup CPU selection");
+                int oldMode=s.presentationMode;
+                s.presentationMode=M12_PRESENTATION_V22_MODERN;
+                int admitted=M11_MainLoop_TestPresentDm1ModernScene(&s,frame)&&
+                    M11_MainLoop_TestCopyDm1ModernMaterialIds(followIds,448u*272u);
+                s.presentationMode=oldMode;
+                if(gpuWanted)REQUIRE(setenv("FIRESTAFF_DM1_MODERN_GPU","1",1)==0,
+                    "Arrow followup GPU restore");
+                REQUIRE(admitted,"Arrow second flight Modern host admission");
+                for(int yy=0;yy<272;yy++)for(int xx=0;xx<448;xx++) {
+                    int sx=xx/2-65,sy=yy/2+33-75;
+                    int want=sx>=0&&sx<22&&sy>=0&&sy<11&&
+                        followRgba[((size_t)sy*22u+sx)*4u+3u]!=0;
+                    int have=followIds[(size_t)yy*448u+xx]==15u;
+                    opaque+=have;mismatch+=want!=have;
+                }
+                fprintf(stderr,"ARROW_FOLLOW_HOST opaque=%u mismatch=%u\n",opaque,mismatch);
+                REQUIRE(opaque==348u&&!mismatch,"Arrow second flight CPU object mask");
+#ifdef FIRESTAFF_ARROW_GL
+                if(gpuWanted&&getenv("FIRESTAFF_DM1_ARROW_PROJECTILE_GPU_PROBE")) {
+                    static uint16_t gpuIds[448u*272u];
+                    unsigned int ownerMismatch=0;
+                    int callsBefore=arrowGpuCalls,successBefore=arrowGpuSuccess;
+                    SDL_Window *window=SDL_CreateWindow("Arrow flight frame",448,272,
+                        SDL_WINDOW_OPENGL|SDL_WINDOW_HIDDEN);
+                    REQUIRE(window,"Arrow followup GPU window");
+                    SDL_GLContext context=SDL_GL_CreateContext(window);
+                    REQUIRE(context&&dm1_modern_gl_create(&arrowGl,448,272),
+                        "Arrow followup GPU context");
+                    dm1_modern_backend_register(arrow_gpu_render,NULL);
+                    s.presentationMode=M12_PRESENTATION_V22_MODERN;
+                    int gpuAdmitted=M11_MainLoop_TestPresentDm1ModernScene(&s,frame)&&
+                        M11_MainLoop_TestCopyDm1ModernMaterialIds(gpuIds,448u*272u);
+                    s.presentationMode=oldMode;
+                    REQUIRE(gpuAdmitted&&arrowGpuCalls==callsBefore+1&&
+                        arrowGpuSuccess==successBefore+1,
+                        "Arrow second flight GPU host render");
+                    for(size_t at=0;at<448u*272u;at++)
+                        if((followIds[at]==6u||followIds[at]==13u||
+                            followIds[at]==14u||followIds[at]==15u||
+                            gpuIds[at]==6u||gpuIds[at]==13u||
+                            gpuIds[at]==14u||gpuIds[at]==15u)&&
+                            followIds[at]!=gpuIds[at])++ownerMismatch;
+                    fprintf(stderr,"ARROW_FOLLOW_GPU_OWNER_MISMATCH=%u\n",ownerMismatch);
+                    REQUIRE(!ownerMismatch,"Arrow second flight CPU/GPU object owners");
+                    dm1_modern_backend_register(NULL,NULL);
+                    dm1_modern_gl_destroy(&arrowGl);
+                    SDL_GL_DestroyContext(context);
+                    SDL_DestroyWindow(window);
+                }
+#endif
+            }
+        }
         REQUIRE(dispatched,"ordinary source projectile idle dispatch");
         fprintf(stderr,"projectile idle tick=%u targetHP=%u active=%d C49=%d\n",(unsigned)s.world.gameTick,
                 g->health[0],s.world.projectiles.entries[index].reserved3,move_events(&s,index));
+    }
+    if(getenv("FIRESTAFF_DM1_ARROW_PROJECTILE_HOST_PROBE")) {
+        static uint16_t retiredIds[448u*272u];
+        int oldMode=s.presentationMode;
+        s.presentationMode=M12_PRESENTATION_V22_MODERN;
+        int admitted=M11_MainLoop_TestPresentDm1ModernScene(&s,frame);
+        s.presentationMode=oldMode;
+        if(admitted) {
+            REQUIRE(M11_MainLoop_TestCopyDm1ModernMaterialIds(
+                retiredIds,448u*272u),"retired Arrow owner readback");
+            for(size_t at=0;at<448u*272u;at++)
+                REQUIRE(retiredIds[at]!=15u,"retired Arrow excludes projectile");
+        }
     }
     REQUIRE(g->health[0]<hp&&word(s.world.things->rawThingData[THING_TYPE_GROUP]+2*16+6)==g->health[0],
             "actual original projectile damage agrees in raw and decoded Screamer health");

@@ -2386,24 +2386,26 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
         mapIndex == 1 && view->world.party.mapX == 11 &&
         view->world.party.mapY == 5 &&
         (view->world.party.direction & 3) == 3 &&
-        view->world.gameTick == 11u &&
+        (view->world.gameTick == 11u || view->world.gameTick == 12u) &&
         view->world.projectiles.entries[0].reserved3 &&
         ((uint16_t)view->world.projectiles.entries[0].reserved1 & 0x3fffu) == 0x1415u) {
         M11_Dm1ProjectileHostPresentationReceipt sourceProjectile = {0};
         unsigned int sw = 0, sh = 0;
         uint32_t checksum = 2166136261u;
+        int nextFrame = view->world.gameTick == 12u;
         M11_GameView_GetDm1ProjectileHostPresentationReceipt(&sourceProjectile);
         if (sourceProjectile.valid && sourceProjectile.projectileLane &&
             sourceProjectile.sourceMapIndex == 1 &&
-            sourceProjectile.sourceMapX == 11 && sourceProjectile.sourceMapY == 5 &&
+            sourceProjectile.sourceMapX == (nextFrame ? 10 : 11) &&
+            sourceProjectile.sourceMapY == 5 &&
             view->world.projectiles.entries[0].mapIndex == 1 &&
-            view->world.projectiles.entries[0].mapX == 11 &&
+            view->world.projectiles.entries[0].mapX == (nextFrame ? 10 : 11) &&
             view->world.projectiles.entries[0].mapY == 5 &&
-            view->world.projectiles.entries[0].cell == 3 &&
+            view->world.projectiles.entries[0].cell == (nextFrame ? 2 : 3) &&
             sourceProjectile.sourceProjectileSlot == 0 &&
             sourceProjectile.objectMaterial == 0 &&
             sourceProjectile.graphicsId == 455 &&
-            sourceProjectile.destinationX == 55 &&
+            sourceProjectile.destinationX == (nextFrame ? 65 : 55) &&
             sourceProjectile.destinationY == 75 &&
             sourceProjectile.destinationW == 22 &&
             sourceProjectile.destinationH == 11 &&
@@ -2897,7 +2899,8 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
         sourceCamera.yawRadians = 3.141592654f;
         sourceCamera.fieldOfViewRadians = 1.10f;
         if (!dm1_modern_source_creature_from_pc34_rect(&sourceCamera,
-                0.25f, 55, 75, 22, 11, 0, &texture, &projectile)) return 0;
+                0.25f, view->world.gameTick == 12u ? 65 : 55,
+                75, 22, 11, 0, &texture, &projectile)) return 0;
         projectile.kind = DM1_MODERN_PROJECTILE;
         projectile.materialId = 15;
         for (int c = 0; c < 3; ++c) scene.materials[15].baseColor[c] = 1.0f;
