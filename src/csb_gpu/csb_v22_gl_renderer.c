@@ -866,6 +866,7 @@ static int draw_internal(
     uint64_t signature = UINT64_C(14695981039346656037);
     float jitter[2] = {0.0f, 0.0f};
     int temporal_index = 0;
+    GLboolean framebuffer_srgb;
     if (!renderer || !(state = (CSB_V22_GLState *)renderer->state) ||
         !packet || packet->vertex_count < 1 ||
         packet->vertex_count > CSB_V22_DRAW_MAX_VERTICES ||
@@ -1127,6 +1128,11 @@ static int draw_internal(
         glCopyTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 0, 0,
                             state->width, state->height);
     }
+    /* The display shader already applies the sRGB transfer to its RGBA8
+     * target. SDL's host context may have automatic framebuffer encoding
+     * enabled; preserve that state for the caller without encoding twice. */
+    framebuffer_srgb = glIsEnabled(GL_FRAMEBUFFER_SRGB);
+    glDisable(GL_FRAMEBUFFER_SRGB);
     glBindFramebuffer(GL_FRAMEBUFFER, state->display_fbo);
     glDisable(GL_DEPTH_TEST);
     glDisable(GL_CULL_FACE);
@@ -1169,6 +1175,7 @@ static int draw_internal(
     glReadPixels(0, 0, state->width, state->height, GL_RGBA,
                  GL_UNSIGNED_BYTE, state->readback);
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    if (framebuffer_srgb) glEnable(GL_FRAMEBUFFER_SRGB);
     if (glGetError() != GL_NO_ERROR) {
         state->history_valid = 0;
         state->jitter_index = 0;

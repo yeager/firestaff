@@ -3991,7 +3991,7 @@ it does not establish emulator parity or final 16-actor frame pacing.
 ## V2.2 live display color validation
 
 Verify the piecewise sRGB display transfer in M11's actual SDL/GL
-framebuffer after 3D integration, including framebuffer sRGB state,
+framebuffer after 3D integration, including caller state restoration,
 monitor output and a matched original emulator capture. The isolated
-English/Japanese probes validate shader execution and bounded image
-differences, not a calibrated display or Original-mode parity.
+English/Japanese probes validate equal RGBA8 output with framebuffer
+sRGB enabled or disabled, not a calibrated display or Original-mode parity.

@@ -8978,3 +8978,10 @@ source-actor sample measured 1.474-1.614 ms p95 on the local GPU in
 two runs, compared with 1.343 ms for the previous shader in one run.
 Live M11 display format, monitor calibration and emulator visual
 comparison remain open.
+
+The display pass also preserves the host's `GL_FRAMEBUFFER_SRGB` state
+while preventing a second automatic sRGB encode of its already encoded
+RGBA8 target. English and Japanese original-media GPU probes render
+the same frame byte for byte with framebuffer sRGB disabled and enabled,
+and verify the caller's state after each draw. M11 context integration
+remains untested.

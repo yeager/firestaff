@@ -305,6 +305,20 @@ int main(int argc, char **argv)
                        !bench_bridge && !bench_palette
                            ? argv[4] : NULL, first))
         goto cleanup;
+    {
+        GLboolean prior_framebuffer_srgb = glIsEnabled(GL_FRAMEBUFFER_SRGB);
+        glDisable(GL_FRAMEBUFFER_SRGB);
+        if (!csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
+                                      first, pixels, WIDTH * 4) ||
+            glIsEnabled(GL_FRAMEBUFFER_SRGB)) goto cleanup;
+        glEnable(GL_FRAMEBUFFER_SRGB);
+        if (!csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
+                                      second, pixels, WIDTH * 4) ||
+            memcmp(first, second, pixels) != 0 ||
+            !glIsEnabled(GL_FRAMEBUFFER_SRGB)) goto cleanup;
+        if (!prior_framebuffer_srgb) glDisable(GL_FRAMEBUFFER_SRGB);
+        printf("CSB V2.2 display framebuffer sRGB: frame=exact state=restored\n");
+    }
     if (!csb_v22_gl_renderer_set_bloom(&renderer, 0.0f) ||
         !csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
                                   second, pixels, WIDTH * 4)) goto cleanup;
