@@ -1403,12 +1403,13 @@ static uint32_t dos_v2_wall_rgba_hash(const uint8_t *bytes, size_t count)
 static int dos_new_game_v2_live_wall_batch_check(
     M11_GameViewState *view, uint8_t *framebuffer, int sample_gpu)
 {
+    DM2_V2_LiveScene scene;
     DM2_V1_ViewportM11FrameReceipt frame = {0}, next = {0}, stale;
     DM2_V1_RuntimeFrameOwnershipReceipt ownership = {0};
     DM2_V2_LiveWallBatch batch = {0}, rejected = {0};
     uint8_t rgb8[256][3];
     uint32_t hashes[DM2_V2_LIVE_WALL_BATCH_MAX] = {0};
-    int last_pass = -1, ok = 0;
+    int last_pass = -1, mapped = 0, unresolved = 0, ok = 0;
 #ifndef FIRESTAFF_DM2_V2_GPU_DOOR_TEST
     (void)sample_gpu;
 #endif
@@ -1424,9 +1425,32 @@ static int dos_new_game_v2_live_wall_batch_check(
         batch.map_load_token != frame.map_load_token ||
         batch.palette_hash != frame.palette_hash ||
         batch.wall_plan_hash != frame.wall_material_plan_hash) goto done;
+    if (!dm2_v2_live_scene_capture(
+            (DM2_V1_BootProfile *)view->dm2BootProfile, &scene)) goto done;
     for (unsigned i = 0u; i < batch.count; ++i) {
         const DM2_V2_WallMaterialSnapshot *panel = batch.panels[i];
         int pass;
+        const DM2_V2_SceneCell *owner = panel ?
+            dm2_v2_scene_wall_cell_for_skproject(
+                &scene.cells, panel->skproject_cell) : NULL;
+        /* Six DOS panels belong to the captured 3x5 view; the other five
+         * use SKProject side cells beyond this geometry window. */
+        switch (panel ? panel->skproject_cell : 99u) {
+        case 12u: case 7u: case 4u: case 1u:
+            if (!owner || owner->map_x != 0) goto done;
+            ++mapped;
+            break;
+        case 13u: case 5u:
+            if (!owner || owner->map_x != 2) goto done;
+            ++mapped;
+            break;
+        case 19u: case 17u: case 14u: case 15u: case 9u:
+            if (owner) goto done;
+            ++unresolved;
+            break;
+        default:
+            goto done;
+        }
         if (!panel || !panel->rgba || !panel->rgba_size ||
             panel->rgb8_hash != batch.rgb8_hash ||
             !(batch.mask & (UINT32_C(1) << panel->skproject_cell)))
@@ -1437,6 +1461,7 @@ static int dos_new_game_v2_live_wall_batch_check(
         last_pass = pass;
         hashes[i] = dos_v2_wall_rgba_hash(panel->rgba, panel->rgba_size);
     }
+    if (mapped != 6 || unresolved != 5) goto done;
     if (dm2_v2_live_wall_batch_capture(&frame, &ownership, rgb8, &batch) ||
         batch.count != 11u) goto done;
     stale = frame;

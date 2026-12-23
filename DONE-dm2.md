@@ -4095,6 +4095,13 @@ GPU; floors submit their top face. The authentic Dungeon.dat mesh gate pins
 15 source instances and two wall face masks. The GPU viewport, door-depth and
 live DOS CLI tests pass locally. This establishes bounded face selection and
 draw submission, not visual parity or a complete playable V2 dungeon.
+The V2 scene adapter now maps SKProject D0-D3 center/left/right wall panel
+identities to captured map tiles, rejecting floor tiles and uncaptured side
+cells. The authentic DOS New Game mesh gate pins two resulting map coordinates.
+Projected panel pixels still lack a proven 3D face and UV mapping.
+The accepted New Game wall batch check also pins six panels to captured source
+tiles and five panels to explicit unresolved side cells; no wall panel silently
+claims a missing geometry tile.
 
 The opt-in scene shader now mixes its direct GGX result with distance
 extinction before tone mapping. An offscreen GPU readback confirms a pixel

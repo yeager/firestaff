@@ -5812,6 +5812,13 @@ test. Bind the uploaded selected panels to verified 3D face projections;
 SKProject's source rectangles describe screen-space blits and do not by
 themselves prove cube-face UV coordinates. Keep the upload cached across
 frames instead of waiting on a fence for every dungeon redraw.
+The twelve SKProject D0-D3 center/left/right wall cell identities can now be
+associated with the 3x5 source tile capture. Cells outside those rows remain
+unresolved; an owning tile still does not determine a physical face or UV.
+The accepted DOS New Game wall batch has eleven panels: only six map to this
+3x5 capture, while SKProject cells 19, 17, 14, 15 and 9 are side cells outside
+it. Extend the capture from source coordinates before attempting complete
+wall material projection.
 The preview's analytic distance fog has an offscreen pixel-difference test,
 but its color and density are provisional. Derive and validate atmospheric
 parameters from source scene/weather state before treating them as parity.

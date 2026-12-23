@@ -59,3 +59,25 @@ int dm2_v2_scene_capture_cells(const DM2_V1_DungeonData *dungeon,
     out->source_hash = hash;
     return 1;
 }
+
+const DM2_V2_SceneCell *dm2_v2_scene_wall_cell_for_skproject(
+    const DM2_V2_SceneCells *cells, unsigned skproject_cell)
+{
+    /* Firestaff's s_dm2_square_to_skproject_cell mirrors SKProject
+     * c_map.cpp::table1d6ad0: D0=0/1/2, D1=3/4/5,
+     * D2=6/7/8 and D3=11/12/13, each center/left/right. */
+    static const int8_t forward[14] = {
+        0, 0, 0, 1, 1, 1, 2, 2, 2, -1, -1, 3, 3, 3
+    };
+    static const int8_t right[14] = {
+        0, -1, 1, 0, -1, 1, 0, -1, 1, 0, 0, 0, -1, 1
+    };
+    const DM2_V2_SceneCell *cell;
+    unsigned index;
+    if (!cells || !cells->source_hash || skproject_cell >= 14u ||
+        forward[skproject_cell] < 0) return NULL;
+    index = (unsigned)(forward[skproject_cell] + 1) * 3u +
+        (unsigned)(right[skproject_cell] + 1);
+    cell = &cells->cells[index];
+    return cell->valid && cell->square_type == 0 ? cell : NULL;
+}

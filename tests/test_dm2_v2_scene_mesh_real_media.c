@@ -52,6 +52,17 @@ int main(int argc, char **argv)
               (DM2_V2_SCENE_FACE_NEG_X | DM2_V2_SCENE_FACE_POS_Z |
                DM2_V2_SCENE_FACE_NEG_Z),
           "authentic New Game walls expose source-adjacent faces");
+    CHECK(dm2_v2_scene_wall_cell_for_skproject(&cells, 1u) ==
+              &cells.cells[3] &&
+          cells.cells[3].map_x == 0 && cells.cells[3].map_y == 8 &&
+          dm2_v2_scene_wall_cell_for_skproject(&cells, 13u) ==
+              &cells.cells[14] &&
+          cells.cells[14].map_x == 2 && cells.cells[14].map_y == 5,
+          "DOS view-cell wall identities retain original map coordinates");
+    CHECK(!dm2_v2_scene_wall_cell_for_skproject(&cells, 0u) &&
+          !dm2_v2_scene_wall_cell_for_skproject(&cells, 9u) &&
+          !dm2_v2_scene_wall_cell_for_skproject(&cells, 20u),
+          "floor and uncaptured side cells cannot claim wall materials");
     for (i = 0; i < DM2_V2_SCENE_CELL_COUNT; ++i) {
         const DM2_V2_SceneCell *cell = &cells.cells[i];
         int j, matched = 0;

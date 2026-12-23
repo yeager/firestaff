@@ -36,4 +36,11 @@ int dm2_v2_scene_capture_cells(const DM2_V1_DungeonData *dungeon,
     int map, int party_x, int party_y, int party_dir,
     DM2_V2_SceneCells *out);
 
+/* Relate a source wall panel's SKProject view-cell identity to the captured
+ * tile. This identifies the owning square only; projected panel pixels do
+ * not establish a physical face or texture UVs. Returns NULL for side cells
+ * outside the 3x5 capture or non-wall tiles. */
+const DM2_V2_SceneCell *dm2_v2_scene_wall_cell_for_skproject(
+    const DM2_V2_SceneCells *cells, unsigned skproject_cell);
+
 #endif
