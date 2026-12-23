@@ -80,3 +80,22 @@ group `0x10a9` at `(6,2)`, the first Mummy seen in the public route, but its
 nearby live view is still sensor-guarded. Other map 1/2 groups lack a
 controlled public-input, guard-eligible source-art pose in this bounded
 check. No creature sprite admission changed.
+
+## Wall depth at the two side views
+
+The original map has item corridor square `(0,16)` raw `0x38`, wall `(0,17)`
+raw `0x0c`, and corridor squares `(1,17)`/`(2,17)` raw `0x28`. A read-only
+448×272 CPU scene receipt, built from these original cells, found the wall
+ahead of the item in the source rectangle at both side poses:
+
+| Party pose | Preview item depth | Wall depth/material in item rectangle | Original item pixels surviving |
+| --- | ---: | --- | ---: |
+| `(2,17,W)` | 2.22 | 1.50 / wall material 0 at x330–342; floor begins x346 | 26/26 |
+| `(1,17,W)` | 1.22 | 0.50 / wall material 0 across x382–422 | 48/48 |
+
+The source F0115 viewport order leaves these item pixels visible after the
+wall draw, while the current Modern ray-depth test hides them. Moving the
+billboard in front of the wall would change its source cell depth; bypassing
+depth only for this item would place a sprite on a wall whose Modern shape
+already disagrees with the source view. Neither is admitted as a geometry
+fix. The one-pose binding and classic fallback remain unchanged.

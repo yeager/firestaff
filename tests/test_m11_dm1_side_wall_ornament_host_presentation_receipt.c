@@ -7,6 +7,7 @@
 #include "dm1_v1_atari_st_graphics_dat.h"
 #include "dm1_v1_legacy_graphics_dat.h"
 #include "dm1_v1_viewport_floor_ceiling_items_pc34_compat.h"
+#include "dm1_modern_scene.h"
 
 #include <stddef.h>
 #include <stdio.h>
@@ -1951,6 +1952,42 @@ static int check_original_pc34_unguarded_item(const M11_GameLaunchSpec* spec)
         !state->world.things)goto done;
     map=&state->world.dungeon->maps[0];
     tiles=&state->world.dungeon->tiles[0];
+    if(!map->height||!tiles->squareData||
+       tiles->squareData[0*map->height+16]!=0x38u||
+       tiles->squareData[0*map->height+17]!=0x0cu||
+       tiles->squareData[1*map->height+17]!=0x28u||
+       tiles->squareData[2*map->height+17]!=0x28u)goto done;
+    {
+        /* Read-only CPU depth/material receipt for the two source-visible
+         * rectangles. The wall at (0,17) wins depth over the F0115 Thing,
+         * although the original final indexed pixels still retain it. */
+        static Dm1ModernScene scene;
+        static float hdr[448*272*3],dep[448*272],nor[448*272*3],vel[448*272*2];
+        static unsigned short ids[448*272];
+        Dm1ModernFrame mf={448,272,hdr,dep,nor,vel,ids};
+        Dm1ModernCamera cam={0};
+        dm1_modern_scene_init(&scene);
+        for(int gx=0;gx<map->width;++gx)for(int gy=0;gy<map->height;++gy){
+            unsigned char raw=tiles->squareData[gx*map->height+gy];
+            int solid=(raw>>5)==0;
+            dm1_modern_scene_set_cell(&scene,gx,gy,solid,0);
+            scene.sourceClass[gy][gx]=solid?0:1;
+        }
+        for(int pose=0;pose<2;++pose){
+            cam.x=pose==0?2.5f:1.5f;cam.z=17.5f;
+            cam.previousX=cam.x;cam.previousZ=cam.z;
+            cam.yawRadians=cam.previousYawRadians=3.141592654f;
+            cam.fieldOfViewRadians=1.10f;
+            if(!dm1_modern_scene_render(&scene,&cam,&mf))goto done;
+            int y=pose==0?150:188;
+            for(int x=pose==0?330:382;x<=(pose==0?342:422);x+=4)
+                if(ids[y*448+x]!=0u||
+                   dep[y*448+x]>=(pose==0?2.22f:1.22f))goto done;
+            if(pose==0 && (ids[y*448+346]!=1u||
+                            dep[y*448+346]<=2.22f))goto done;
+        }
+        printf("PASS: original item pixels survive where Modern wall depth occludes them at two poses\n");
+    }
     if(!map->height||!tiles->squareData||
        F0511_DUNGEON_GetSquareFirstThing_Compat(
            state->world.dungeon,state->world.things,0,0,16)!=0xe8f2u)
