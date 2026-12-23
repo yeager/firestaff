@@ -201,15 +201,19 @@ void dm1_v2_vp_apply_fog(DM1_V2_ViewportState* vp, int depth) {
 }
 
 void dm1_v2_vp_apply_light(DM1_V2_ViewportState* vp, int cx, int cy, int radius, uint8_t intensity) {
-    if (!vp) return;
+    if (!vp || radius <= 0 || intensity == 0) return;
 
-    int r2 = radius * radius;
+    int64_t r2 = (int64_t)radius * radius;
 
     for (int y = 0; y < DM1_V2_VIEWPORT_H; y++) {
         for (int x = 0; x < DM1_V2_VIEWPORT_W; x++) {
-            int dx = x - cx;
-            int dy = y - cy;
-            int dist2 = dx * dx + dy * dy;
+            int64_t dx = (int64_t)x - cx;
+            int64_t dy = (int64_t)y - cy;
+            /* Compare each axis first: two squared extreme coordinates can
+             * overflow int64_t even though either axis is outside the light. */
+            if (dx <= -radius || dx >= radius ||
+                dy <= -radius || dy >= radius) continue;
+            int64_t dist2 = dx * dx + dy * dy;
 
             if (dist2 < r2) {
                 // Calculate distance factor: 1 - dist/radius
@@ -218,7 +222,7 @@ void dm1_v2_vp_apply_light(DM1_V2_ViewportState* vp, int cx, int cy, int radius,
                 int dist __attribute__((unused)) = 0;
                 // Approximate sqrt using integer math or just use dist2
                 // For simplicity, use dist2 based falloff
-                int factor = (r2 - dist2) * 255 / r2;
+                int factor = (int)(((long double)(r2 - dist2) * 255) / r2);
                 if (factor < 0) factor = 0;
                 if (factor > 255) factor = 255;
 

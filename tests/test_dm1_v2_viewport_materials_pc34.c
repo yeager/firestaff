@@ -1,6 +1,7 @@
 #include "dm1_v2_viewport_renderer_pc34.h"
 
 #include <stdio.h>
+#include <limits.h>
 #include <string.h>
 
 static int failures = 0;
@@ -129,7 +130,31 @@ static void test_flat_render_material_pixels(void) {
     CHECK(c.r == 73 && c.g == 73 && c.b == 73 && c.a == 255);
 }
 
+static void test_light_radius_bounds(void) {
+    DM1_V2_ViewportState vp;
+    dm1_v2_vp_init(&vp);
+    dm1_v2_vp_clear(&vp, 10, 20, 30);
+    dm1_v2_vp_apply_light(&vp, 4, 4, 0, 100);
+    CHECK(dm1_v2_vp_get_pixel(&vp, 4, 4).r == 10);
+    dm1_v2_vp_apply_light(&vp, 4, 4, -1, 100);
+    CHECK(dm1_v2_vp_get_pixel(&vp, 4, 4).r == 10);
+    dm1_v2_vp_apply_light(&vp, 4, 4, 1, 100);
+    CHECK(dm1_v2_vp_get_pixel(&vp, 4, 4).r == 110);
+    CHECK(dm1_v2_vp_get_pixel(&vp, 5, 4).r == 10);
+    dm1_v2_vp_apply_light(&vp, 4, 4, 50000, 1);
+    CHECK(dm1_v2_vp_get_pixel(&vp, 4, 4).r == 111);
+    dm1_v2_vp_apply_light(&vp, 4, 4, INT_MAX, 1);
+    CHECK(dm1_v2_vp_get_pixel(&vp, 4, 4).r == 112);
+    dm1_v2_vp_apply_light(&vp, INT_MIN, INT_MIN, INT_MAX, 100);
+    CHECK(dm1_v2_vp_get_pixel(&vp, 4, 4).r == 112);
+    dm1_v2_vp_apply_light(&vp, INT_MAX, INT_MAX, INT_MAX, 100);
+    CHECK(dm1_v2_vp_get_pixel(&vp, 4, 4).r == 112);
+    dm1_v2_vp_apply_light(&vp, INT_MIN, INT_MAX, INT_MAX, 100);
+    CHECK(dm1_v2_vp_get_pixel(&vp, 4, 4).r == 112);
+}
+
 int main(void) {
+    test_light_radius_bounds();
     test_source_locked_dimensions_and_square_types();
     test_draw_list_material_categories();
     test_flat_render_material_pixels();

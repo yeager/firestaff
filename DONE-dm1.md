@@ -10922,3 +10922,5 @@ CPU and hidden GL object masks matching all 1,752 doubled projectile pixels;
 outside-view pixels and C14 ownership remain unchanged. At T450 the C14
 receipt is retired and the host trial rejects the frame. The T448 trial
 flags cover both authenticated flight frames only.
+
+- DM1 V2 viewport light falloff ignores nonpositive radii and safely handles extreme center coordinates and radii. Focused viewport tests cover these bounds.

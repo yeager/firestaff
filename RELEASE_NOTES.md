@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Ignore invalid DM1 V2 viewport light radii and keep large-radius falloff arithmetic in range.
+
 - Add an opt-in Modern DM1 source surface-class path before CPU and GPU
   PBR shading at three authenticated PC34 poses. Depth and established
   object masks remain intact; material color calibration is still open.
