@@ -9382,3 +9382,16 @@ AMD pixels and 246 Mesa pixels; rotating lightning remains rejected, and
 the default and poison aliases produce matching frame deltas. Removal
 restores the baseline exactly. These are isolated constructed
 scenes. Natural C14 events and matched emulator frames remain open.
+
+## V2.2 F31 C14 event direction receipt
+
+ReDMCSB `DEFS.H` EVENT:880-920 overlays B.Slot and packs
+C.Projectile MapX, MapY, Direction and StepEnergy; `DUNVIEW.C`
+F0115:5741 reads Direction through C14.EventIndex. A read-only scene
+helper now exposes the two direction bits only when the referenced event
+is active in the runtime heap, is C48/C49, and names the exact C14 Thing,
+map and square. A focused English/Japanese original-dungeon test attaches
+the controlled C14 to the authentic map-1 chain, verifies direction 2
+for both event types, and rejects owner, queue, location and type drift
+without changing the output. This is a prerequisite for rotating source
+projectile images, not proof of lightning art or live timing.

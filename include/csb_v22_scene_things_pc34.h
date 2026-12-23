@@ -82,6 +82,11 @@ int csb_v22_scene_projectile_position_pc34(
     const CSB_V22_SceneThing *projectile, int party_direction,
     int *out_visible, float *out_x, float *out_z);
 
+/* Resolve F31 C14 direction from its exact active C48/C49 event owner. */
+int csb_v22_scene_projectile_direction_pc34(
+    const CSB_V22_SceneThing *projectile,
+    const CSB_V1_RuntimeProfile *runtime, int *out_direction);
+
 /* F0115 source cell admission and quarter-square placement for a scroll. */
 int csb_v22_scene_scroll_position_pc34(
     const CSB_V22_SceneThing *scroll, int party_direction,

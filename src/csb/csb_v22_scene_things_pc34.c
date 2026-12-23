@@ -312,6 +312,56 @@ int csb_v22_scene_projectile_position_pc34(
                              projectile->cell, out_x, out_z);
 }
 
+int csb_v22_scene_projectile_direction_pc34(
+    const CSB_V22_SceneThing *projectile,
+    const CSB_V1_RuntimeProfile *runtime, int *out_direction)
+{
+    const struct DM1_EventQueue_V1 *queue;
+    const struct DM1_Event_V1 *event;
+    unsigned index, queued;
+    unsigned event_slot, event_x, event_y, event_direction;
+    int found = 0;
+    if (!projectile || projectile->type != 14 || !runtime ||
+        !out_direction || projectile->projectile_event_index == 0xffffu ||
+        projectile->map_x < 0 || projectile->map_x > 31 ||
+        projectile->map_y < 0 || projectile->map_y > 31 ||
+        runtime->current_level < 0 || runtime->current_level > 255)
+        return 0;
+    queue = &runtime->timeline_queue;
+    index = projectile->projectile_event_index;
+    if (queue->eventCount < 1 || queue->eventCount > DM1_EVENT_MAX_COUNT ||
+        queue->firstUnusedIndex < 1 ||
+        queue->firstUnusedIndex > DM1_EVENT_MAX_COUNT ||
+        index >= (unsigned)queue->firstUnusedIndex) return 0;
+    for (queued = 0; queued < (unsigned)queue->eventCount; ++queued)
+        if (queue->timeline[queued] == index) {
+            if (found) return 0;
+            found = 1;
+        }
+    if (!found) return 0;
+    event = &queue->events[index];
+    /* ReDMCSB DEFS.H EVENT:880-920 overlays B.Location with B.Slot
+     * and packs C.Projectile as MapX:5, MapY:5, Direction:2,
+     * StepEnergy:4. DUNVIEW.C F0115:5741 reads the direction through
+     * C14.EventIndex. Require the exact queued C48/C49, source Slot,
+     * map and location before exposing the two direction bits. */
+    event_slot = (unsigned)event->b_mapX |
+        ((unsigned)event->b_mapY << 8);
+    event_x = event->c_cell & 31u;
+    event_y = ((unsigned)event->c_cell >> 5) |
+        (((unsigned)event->c_effect & 3u) << 3);
+    event_direction = ((unsigned)event->c_effect >> 2) & 3u;
+    if ((event->type != DM1_EVENT_MOVE_PROJECTILE_IGNORE_IMPACTS &&
+         event->type != DM1_EVENT_MOVE_PROJECTILE) ||
+        event_slot != projectile->handle ||
+        (event->map_time >> 24) != (unsigned)runtime->current_level ||
+        event_x != (unsigned)projectile->map_x ||
+        event_y != (unsigned)projectile->map_y)
+        return 0;
+    *out_direction = (int)event_direction;
+    return 1;
+}
+
 int csb_v22_scene_creature_position_pc34(
     const CSB_V22_SceneThing *group, int party_direction,
     int creature_index, float *out_x, float *out_z)

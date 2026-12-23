@@ -471,6 +471,11 @@ pseudo-Things: `0xff81` slime, `0xff83/0xff84` default and `0xff86/0xff87`
 poison. Original image items 345-347 match both F31 editions, and the GPU
 probe uses a free quarter cell to avoid occlusion by the test Mummy group.
 Rotating lightning and object projectiles still reject.
+The C14 event-direction helper admits only a matching active C48/C49
+owner: EVENT.B.Slot matches the full C14 Thing, C.Projectile location
+matches its source square, and the event map matches the live map.
+ReDMCSB `DEFS.H` EVENT:880-920 and `DUNVIEW.C` F0115:5741 own these
+fields. The isolated renderer does not yet select lightning rotations.
 
 For CSB, the requested `V2.2 Modern` presentation is the 3D mode.
 `Original` continues to use the source graphics. A finished bitmap art

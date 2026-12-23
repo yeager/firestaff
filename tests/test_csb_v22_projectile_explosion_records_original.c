@@ -25,6 +25,7 @@ static int check_edition(const char *path)
     CSB_V1_DungeonData dungeon = {0};
     CSB_V22_SceneSnapshot snapshot;
     CSB_V22_SceneThings things, before;
+    CSB_V1_RuntimeProfile *runtime = NULL;
     uint8_t *mummy, *extended;
     float explosion_x, explosion_z, projectile_x, projectile_z;
     int visible;
@@ -112,6 +113,59 @@ static int check_edition(const char *path)
             goto cleanup;
     }
     {
+        CSB_V22_SceneThing projectile = things.items[1];
+        struct DM1_Event_V1 *event;
+        int direction = -1;
+        runtime = (CSB_V1_RuntimeProfile *)calloc(1, sizeof(*runtime));
+        if (!runtime) goto cleanup;
+        runtime->current_level = snapshot.level;
+        runtime->timeline_queue.eventCount = 1;
+        runtime->timeline_queue.firstUnusedIndex = 4;
+        runtime->timeline_queue.timeline[0] = 3;
+        event = &runtime->timeline_queue.events[3];
+        event->map_time = (uint32_t)snapshot.level << 24;
+        event->type = DM1_EVENT_MOVE_PROJECTILE;
+        event->b_mapX = (uint8_t)projectile.handle;
+        event->b_mapY = (uint8_t)(projectile.handle >> 8);
+        event->c_cell = (uint8_t)((projectile.map_x & 31) |
+                                  ((projectile.map_y & 7) << 5));
+        event->c_effect = (uint8_t)(((projectile.map_y >> 3) & 3) |
+                                    (2u << 2));
+        projectile.projectile_event_index = 3;
+        if (!csb_v22_scene_projectile_direction_pc34(
+                &projectile, runtime, &direction) || direction != 2)
+            goto cleanup;
+        event->type = DM1_EVENT_MOVE_PROJECTILE_IGNORE_IMPACTS;
+        if (!csb_v22_scene_projectile_direction_pc34(
+                &projectile, runtime, &direction) || direction != 2)
+            goto cleanup;
+        event->b_mapX ^= 1u;
+        direction = 7;
+        if (csb_v22_scene_projectile_direction_pc34(
+                &projectile, runtime, &direction) || direction != 7)
+            goto cleanup;
+        event->b_mapX ^= 1u;
+        runtime->timeline_queue.timeline[0] = 2;
+        if (csb_v22_scene_projectile_direction_pc34(
+                &projectile, runtime, &direction) || direction != 7)
+            goto cleanup;
+        runtime->timeline_queue.timeline[0] = 3;
+        event->c_effect ^= 1u;
+        if (csb_v22_scene_projectile_direction_pc34(
+                &projectile, runtime, &direction) || direction != 7)
+            goto cleanup;
+        event->c_effect ^= 1u;
+        event->c_cell ^= 1u;
+        if (csb_v22_scene_projectile_direction_pc34(
+                &projectile, runtime, &direction) || direction != 7)
+            goto cleanup;
+        event->c_cell ^= 1u;
+        event->type = 25u;
+        if (csb_v22_scene_projectile_direction_pc34(
+                &projectile, runtime, &direction) || direction != 7)
+            goto cleanup;
+    }
+    {
         CSB_V22_SceneThing uncentered = things.items[2];
         uncentered.explosion_centered = 0;
         if (!csb_v22_scene_explosion_position_pc34(
@@ -137,6 +191,7 @@ static int check_edition(const char *path)
         goto cleanup;
     ok = 1;
 cleanup:
+    free(runtime);
     csb_v1_dungeon_free(&dungeon);
     return ok;
 }
