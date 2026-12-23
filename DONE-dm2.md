@@ -4106,6 +4106,10 @@ SKProject's full 23-cell coordinate table now supplies a bounded direct wall
 tile lookup outside the 3x5 capture. The DOS New Game dungeon test pins two
 additional side panels to real tiles and rejects three out-of-map boundary
 panels, keeping their source rendering separate from invented map geometry.
+The V2 lookup now distinguishes actual map walls, source `0xe0` boundary
+sentinels and non-wall tiles. The authentic DOS New Game test checks all three
+kinds and pins the three out-of-map panel coordinates to `0xe0`. No sentinel
+is promoted to solid map geometry.
 
 The opt-in scene shader now mixes its direct GGX result with distance
 extinction before tone mapping. An offscreen GPU readback confirms a pixel

@@ -5826,6 +5826,10 @@ rule separately before giving those panels synthetic geometry or UVs.
 SKProject `SKWINDOS/dm2byh.cpp:1826-1918` can return a virtual wall or an
 out-of-map sentinel depending on neighboring passage tiles; a coordinate
 outside the map is not sufficient evidence for either classification.
+The DOS New Game boundary panels at cells 9, 14 and 19 now query as `0xe0`
+sentinels through the existing source boundary function and carry that
+explicit V2 identity. Other poses may return a virtual wall at an edge;
+verify those before adding boundary geometry. Neither kind establishes UVs.
 The preview's analytic distance fog has an offscreen pixel-difference test,
 but its color and density are provisional. Derive and validate atmospheric
 parameters from source scene/weather state before treating them as parity.

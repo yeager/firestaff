@@ -65,6 +65,10 @@ int main(int argc, char **argv)
           "floor and uncaptured side cells cannot claim wall materials");
     {
         DM2_V2_SceneCell side;
+        CHECK(dm2_v1_dungeon_c_map_get_tile_value(&dungeon, 0, -1, 6) == 0xe0 &&
+              dm2_v1_dungeon_c_map_get_tile_value(&dungeon, 0, -1, 5) == 0xe0 &&
+              dm2_v1_dungeon_c_map_get_tile_value(&dungeon, 0, -1, 4) == 0xe0,
+              "three New Game boundary panels query as source sentinel tiles");
         CHECK(dm2_v2_scene_capture_skproject_wall_cell(
                   &dungeon, 0, 1, 8, 0, 15u, &side) &&
               side.right == 2 && side.forward == 3 &&
@@ -83,6 +87,18 @@ int main(int argc, char **argv)
               !dm2_v2_scene_capture_skproject_wall_cell(
                   &dungeon, 0, 1, 8, 0, 23u, &side),
               "out-of-map boundary panels cannot claim original wall tiles");
+        CHECK(dm2_v2_scene_query_skproject_wall_cell(
+                  &dungeon, 0, 1, 8, 0, 9u, &side) ==
+                  DM2_V2_SCENE_WALL_CELL_BOUNDARY_SENTINEL &&
+              side.map_x == -1 && side.map_y == 6 &&
+              side.raw_tile == 0xe0u && !side.valid &&
+              dm2_v2_scene_query_skproject_wall_cell(
+                  &dungeon, 0, 1, 8, 0, 15u, &side) ==
+                  DM2_V2_SCENE_WALL_CELL_MAP && side.valid &&
+              dm2_v2_scene_query_skproject_wall_cell(
+                  &dungeon, 0, 1, 8, 0, 0u, &side) ==
+                  DM2_V2_SCENE_WALL_CELL_NONE,
+              "boundary, map wall and floor report separate source kinds");
     }
     for (i = 0; i < DM2_V2_SCENE_CELL_COUNT; ++i) {
         const DM2_V2_SceneCell *cell = &cells.cells[i];

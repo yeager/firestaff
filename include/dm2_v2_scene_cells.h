@@ -50,4 +50,16 @@ int dm2_v2_scene_capture_skproject_wall_cell(
     const DM2_V1_DungeonData *dungeon, int map, int party_x, int party_y,
     int party_dir, unsigned skproject_cell, DM2_V2_SceneCell *out);
 
+typedef enum DM2_V2_SceneWallCellKind {
+    DM2_V2_SCENE_WALL_CELL_NONE = 0,
+    DM2_V2_SCENE_WALL_CELL_MAP = 1,
+    DM2_V2_SCENE_WALL_CELL_BOUNDARY_SENTINEL = 2
+} DM2_V2_SceneWallCellKind;
+
+/* Preserve the source distinction between an actual map wall and a 0xe0
+ * out-of-map view sentinel. A sentinel is not evidence of solid geometry. */
+DM2_V2_SceneWallCellKind dm2_v2_scene_query_skproject_wall_cell(
+    const DM2_V1_DungeonData *dungeon, int map, int party_x, int party_y,
+    int party_dir, unsigned skproject_cell, DM2_V2_SceneCell *out);
+
 #endif

@@ -82,7 +82,7 @@ const DM2_V2_SceneCell *dm2_v2_scene_wall_cell_for_skproject(
     return cell->valid && cell->square_type == 0 ? cell : NULL;
 }
 
-int dm2_v2_scene_capture_skproject_wall_cell(
+DM2_V2_SceneWallCellKind dm2_v2_scene_query_skproject_wall_cell(
     const DM2_V1_DungeonData *dungeon, int map, int party_x, int party_y,
     int party_dir, unsigned skproject_cell, DM2_V2_SceneCell *out)
 {
@@ -98,7 +98,7 @@ int dm2_v2_scene_capture_skproject_wall_cell(
     };
     static const int8_t forward_x[4] = {0, 1, 0, -1};
     static const int8_t forward_y[4] = {-1, 0, 1, 0};
-    int x, y, raw;
+    int x, y, raw, source_value;
     if (out) memset(out, 0, sizeof(*out));
     if (!out || !dungeon || !dungeon->raw_data ||
         map < 0 || map >= dungeon->level_count ||
@@ -106,20 +106,34 @@ int dm2_v2_scene_capture_skproject_wall_cell(
         party_x < 0 || party_x >= dungeon->level_widths[map] ||
         party_y < 0 || party_y >= dungeon->level_heights[map] ||
         dm2_v1_dungeon_get_tile_raw(dungeon, map, party_x, party_y) < 0)
-        return 0;
+        return DM2_V2_SCENE_WALL_CELL_NONE;
     x = party_x + forward[skproject_cell] * forward_x[party_dir] -
         right[skproject_cell] * forward_y[party_dir];
     y = party_y + forward[skproject_cell] * forward_y[party_dir] +
         right[skproject_cell] * forward_x[party_dir];
     raw = dm2_v1_dungeon_get_tile_raw(dungeon, map, x, y);
-    if (raw < 0 || dm2_v1_dungeon_get_square_type(dungeon, map, x, y) != 0)
-        return 0;
+    source_value = dm2_v1_dungeon_c_map_get_tile_value(dungeon, map, x, y);
+    if (raw < 0 && source_value != 0xe0)
+        return DM2_V2_SCENE_WALL_CELL_NONE;
+    if (raw >= 0 && dm2_v1_dungeon_get_square_type(
+            dungeon, map, x, y) != 0)
+        return DM2_V2_SCENE_WALL_CELL_NONE;
     out->map_x = (int16_t)x;
     out->map_y = (int16_t)y;
     out->right = right[skproject_cell];
     out->forward = forward[skproject_cell];
-    out->raw_tile = (uint16_t)raw;
-    out->square_type = 0;
-    out->valid = 1u;
-    return 1;
+    out->raw_tile = raw >= 0 ? (uint16_t)raw : 0xe0u;
+    out->square_type = raw >= 0 ? 0 : 7;
+    out->valid = raw >= 0 ? 1u : 0u;
+    return raw >= 0 ? DM2_V2_SCENE_WALL_CELL_MAP :
+        DM2_V2_SCENE_WALL_CELL_BOUNDARY_SENTINEL;
+}
+
+int dm2_v2_scene_capture_skproject_wall_cell(
+    const DM2_V1_DungeonData *dungeon, int map, int party_x, int party_y,
+    int party_dir, unsigned skproject_cell, DM2_V2_SceneCell *out)
+{
+    return dm2_v2_scene_query_skproject_wall_cell(dungeon, map,
+        party_x, party_y, party_dir, skproject_cell, out) ==
+        DM2_V2_SCENE_WALL_CELL_MAP;
 }
