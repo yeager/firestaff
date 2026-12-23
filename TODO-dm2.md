@@ -5896,6 +5896,10 @@ reusable optional frame owner. The mounted DOS `RECT_7` receipt identifies a
 224x136 destination at (0,40), and M11 has a one-frame SDL texture hook for
 that rectangle. The explicit preview now supplies a GPU texture after an
 accepted DM2 frame. Confirm resource lifetime across renderer recreation and
-compare matched original DOS frames before enabling V2 for normal play. HDR
-lighting, PBR texture maps, shadows, tone mapping and post-processing remain
-unimplemented for the live dungeon.
+compare matched original DOS frames before enabling V2 for normal play. HDRI
+lighting, PBR texture maps, shadows and cinematic post-processing remain
+unimplemented for the live dungeon; its current tone curve is exponential.
+The GPU target now alpha-blends over the accepted V1 view, preserving source
+pixels wherever the provisional mesh does not draw. This removes the opaque
+clear-color void but does not fix wall shape, object placement, or source
+material mapping; compare those against a matched original DOS capture.

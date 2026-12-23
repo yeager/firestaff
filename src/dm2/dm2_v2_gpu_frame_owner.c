@@ -45,7 +45,8 @@ int dm2_v2_gpu_frame_owner_init(DM2_V2_GPUFrameOwner *owner,
     if (!owner->color) goto fail;
     owner->wrapped = dm2_v2_gpu_scene_wrap_for_renderer(
         &owner->scene, renderer, owner->color);
-    if (!owner->wrapped) goto fail;
+    if (!owner->wrapped ||
+        !SDL_SetTextureBlendMode(owner->wrapped, SDL_BLENDMODE_BLEND)) goto fail;
     return 1;
 fail:
     dm2_v2_gpu_frame_owner_destroy(owner);

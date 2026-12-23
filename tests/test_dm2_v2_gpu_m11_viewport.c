@@ -139,6 +139,7 @@ int main(int argc, char **argv)
         M11_Render_PresentIndexed(framebuffer, 320, 200) != M11_RENDER_OK ||
         !pixel_is(renderer, 0, 39, 255, 255, 255) ||
         pixel_is(renderer, 112, 108, 255, 255, 255) ||
+        !pixel_is(renderer, 2, 42, 255, 255, 255) ||
         !pixel_is(renderer, 224, 108, 255, 255, 255)) goto done;
     if (M11_Render_PresentIndexed(framebuffer, 320, 200) != M11_RENDER_OK ||
         !pixel_is(renderer, 112, 108, 255, 255, 255)) goto done;
@@ -155,6 +156,7 @@ int main(int argc, char **argv)
     if (!M11_Render_QueueDm2V2GpuScene(&live_scene) ||
         M11_Render_PresentIndexed(framebuffer, 320, 200) != M11_RENDER_OK ||
         pixel_is(renderer, 112, 108, 255, 255, 255) ||
+        !pixel_is(renderer, 2, 42, 255, 255, 255) ||
         !pixel_is(renderer, 224, 108, 255, 255, 255) ||
         M11_Render_PresentIndexed(framebuffer, 320, 200) != M11_RENDER_OK ||
         !pixel_is(renderer, 112, 108, 255, 255, 255)) goto done;

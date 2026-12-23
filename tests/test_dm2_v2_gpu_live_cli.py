@@ -117,6 +117,12 @@ def main() -> int:
         if viewport_differences < 1000:
             print("FAIL: presented screenshot omitted the GPU viewport")
             return 1
+        viewport_matches = 224 * 136 - viewport_differences
+        if viewport_matches < 1000:
+            print("FAIL: uncovered GPU pixels did not preserve the V1 viewport")
+            return 1
+        print(f"GPU viewport: {viewport_differences} changed, "
+              f"{viewport_matches} preserved pixels")
     print("PASS: authentic DOS New Game reached the opt-in GPU preview")
     return 0
 

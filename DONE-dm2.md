@@ -18,6 +18,13 @@ Game capture differed in 30,085 of 30,464 viewport pixels between GPU and
 software while retaining the source HUD, and the CLI regression requires at
 least 1,000 viewport pixel differences. This verifies the overlay reaches
 captured output, not that its geometry matches DOS.
+The optional GPU scene now clears uncovered pixels to transparent and its
+same-device wrapper alpha-blends over the accepted indexed V1 frame. The
+offscreen test checks a retained V1 pixel inside RECT_7 while a 3D cube is
+drawn. A subsequent DOS New Game paired capture retained 6,685 of 30,464
+viewport pixels exactly and changed 23,779; a local visual inspection shows
+source cave art around the provisional 3D cubes. This proves composition,
+not geometric or material parity.
 
 An opt-in GPU-renderer test now draws the existing 3D scene on M11's own
 SDL GPU device, wraps its color target without CPU readback and presents it

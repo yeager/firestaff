@@ -115,7 +115,8 @@ static int dm2_v2_gpu_scene_draw_internal(DM2_V2_GPUScene *scene,
     target.texture = color;
     target.load_op = SDL_GPU_LOADOP_CLEAR;
     target.store_op = SDL_GPU_STOREOP_STORE;
-    target.clear_color = (SDL_FColor){0.025f, 0.035f, 0.05f, 1.0f};
+    /* Keep the accepted indexed V1 view below the optional 3D geometry. */
+    target.clear_color = (SDL_FColor){0.0f, 0.0f, 0.0f, 0.0f};
     memset(&depth, 0, sizeof(depth));
     depth.texture = scene->depth;
     depth.load_op = SDL_GPU_LOADOP_CLEAR;
