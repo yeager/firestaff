@@ -2225,6 +2225,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     };
     static uint16_t ids[W * H];
     static uint8_t viewport[W * H * 4];
+    static uint8_t sourceItemRgba[27 * 10 * 4];
     static uint8_t composed[OUT_W * OUT_H * 4];
     static Dm1ModernCamera previous;
     static int previousMap = -1;
@@ -2260,6 +2261,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     int previewBound = 0;
     int wasEligible = previousEligible;
     const char* enabled = getenv("FIRESTAFF_DM1_MODERN_3D");
+    const char* sourceItemEnabled = getenv("FIRESTAFF_DM1_MODERN_SOURCE_ITEM");
     const char* taaEnabled = getenv("FIRESTAFF_DM1_MODERN_TAA");
     const char* exposureEnabled = getenv("FIRESTAFF_DM1_MODERN_EXPOSURE");
     const char* gpuPresentEnabled = getenv("FIRESTAFF_DM1_MODERN_GPU_PRESENT");
@@ -2267,6 +2269,8 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     const char* hdriManifest = getenv("FIRESTAFF_DM1_MODERN_HDRI_PREVIEW_MANIFEST");
     int previewRequested = (pbrManifest && pbrManifest[0]) ||
         (hdriManifest && hdriManifest[0]);
+    int sourceItemRequested = sourceItemEnabled &&
+        strcmp(sourceItemEnabled, "1") == 0;
     int taa = taaEnabled && strcmp(taaEnabled, "1") == 0;
     int adaptExposure = exposureEnabled && strcmp(exposureEnabled, "1") == 0;
     if (taa) fx.motionBlurStrength = 0.0f;
@@ -2408,6 +2412,10 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     scene.materials[5].baseColor[0] = 0.56f;
     scene.materials[5].baseColor[1] = 0.45f;
     scene.materials[5].baseColor[2] = 0.30f;
+    scene.materials[6].baseColor[0] = 1.0f;
+    scene.materials[6].baseColor[1] = 1.0f;
+    scene.materials[6].baseColor[2] = 1.0f;
+    scene.materials[6].roughness = 0.85f;
     for (z = 0; z < DM1_MODERN_GRID_SIZE; ++z) for (x = 0; x < DM1_MODERN_GRID_SIZE; ++x) {
         int solid = 1;
         if (x < map->width && z < map->height) {
@@ -2591,6 +2599,60 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                 primitive.previousX = primitive.x;
                 primitive.previousY = primitive.y;
                 primitive.previousZ = primitive.z;
+                if (sourceItemRequested && type != THING_TYPE_GROUP &&
+                    type != THING_TYPE_PROJECTILE &&
+                    !(mapIndex == 0 &&
+                    view->world.party.mapX == 1 &&
+                    view->world.party.mapY == 16 &&
+                    (view->world.party.direction & 3) == 3 &&
+                    x == 0 && z == 16 && type == THING_TYPE_JUNK &&
+                    thing == 0xe8f2u && cell == 3u)) return 0;
+                if (sourceItemRequested && mapIndex == 0 &&
+                    view->world.party.mapX == 1 &&
+                    view->world.party.mapY == 16 &&
+                    (view->world.party.direction & 3) == 3 &&
+                    x == 0 && z == 16 && type == THING_TYPE_JUNK &&
+                    thing == 0xe8f2u && cell == 3u) {
+                    M11_Dm1FloorItemHostPresentationReceipt sourceItem;
+                    unsigned int spriteW = 0, spriteH = 0;
+                    const float focal = W / (2.0f * tanf(0.55f));
+                    const float depth = (view->world.party.mapX + 0.5f) -
+                        primitive.x;
+                    float side, centerY;
+                    M11_GameView_GetDm1FloorItemHostPresentationReceipt(
+                        &sourceItem);
+                    if (!sourceItem.valid || !sourceItem.floorItemLane ||
+                        sourceItem.sourceThing != thing ||
+                        sourceItem.sourceMapIndex != mapIndex ||
+                        sourceItem.sourceMapX != x || sourceItem.sourceMapY != z ||
+                        sourceItem.sourceCell != (int)cell ||
+                        sourceItem.graphicsId != 527 ||
+                        sourceItem.destinationX != 72 ||
+                        sourceItem.destinationY != 119 ||
+                        sourceItem.destinationW != 27 ||
+                        sourceItem.destinationH != 10 || depth <= 0.0f ||
+                        !M11_GameView_CopyDm1FloorItemProjectedRgba(
+                            (M11_GameViewState*)view, sourceItemRgba,
+                            sizeof(sourceItemRgba), &spriteW, &spriteH) ||
+                        spriteW != 27u || spriteH != 10u) return 0;
+                    /* F0115 owns the exact screen rectangle for this pose.
+                     * Invert this preview camera's projection for a bounded
+                     * camera-facing billboard inside the source cell. */
+                    side = ((sourceItem.destinationX + spriteW * 0.5f) * S -
+                            W * 0.5f) * depth / focal;
+                    centerY = (sourceItem.destinationY - 33 +
+                               spriteH * 0.5f) * S;
+                    primitive.z = view->world.party.mapY + 0.5f - side;
+                    primitive.y = -(centerY - H * 0.5f) * depth / focal;
+                    primitive.width = spriteW * S * depth / focal;
+                    primitive.height = spriteH * S * depth / focal;
+                    primitive.previousY = primitive.y;
+                    primitive.previousZ = primitive.z;
+                    primitive.materialId = 6;
+                    primitive.sprite = (Dm1ModernTexture){
+                        sourceItemRgba, (int)spriteW, (int)spriteH,
+                        (int)spriteW * 4};
+                }
                 if (!dm1_modern_scene_add_primitive(&scene, &primitive)) return 0;
             }
             thing = F0512_DUNGEON_GetThingNext_Compat(things, thing);

@@ -319,3 +319,65 @@ ReDMCSB `CLIKMENU.C` F0366 owns the public relative movement attempt;
 uses the corresponding Firestaff `F0702` source topology projection and
 ordinary pointer, rune, mouth, movement, and idle inputs. No creature,
 resource, tile, timer, or RNG state was installed by the replay.
+
+## Source-paid south edge after the handoff
+
+The normal-resource controller remained at the T30348 `(0,4,N)` frontier.
+Two public idle ticks retained HP30/37/48 and IAIDO stamina71, while live
+group37 moved from `(1,5)` to `(1,6)` at T30350; group36 remained `(0,2)`.
+Original map3 `(0,5)` then had square byte32 (corridor), no group occupant,
+nearest live group distance two, and no resident-contact safety rejection.
+`F0702` projected `MOVE_OK` to `(0,5)`. One public backward input moved there
+at T30351 with HP30/37/48 and stamina69; both resident groups retained their
+source owners. The bounded diagnostic intentionally stopped after this edge,
+so neither an onward route nor map4 is established. Its controller edit was
+not retained. Local original-media receipt:
+`.codex-scratch/map3-prisoner-south-replay/run-qudtp7r8/result.json`, exit 1,
+profile SHA-256 `2c8e4798351a76c2b6dc6f94dc1a8c240ab4308c92eae9776805d345bd9f005b`,
+log SHA-256 `1a76e789cd1e11acc9a1f1cde483739bb88f5e84fdead8799eeee094f9bb8f28`.
+
+## Bounded onward lure from `(0,5)`
+
+A second original-media diagnostic repeated the safe T30350 south edge and
+observed the next original tile `(0,6)` byte40, a corridor. `F0702` projected
+`MOVE_OK` and the tile was unoccupied, but live group37 at `(1,6)` made the
+next destination adjacent and the resident-contact check rejected it at
+IAIDO HP37. The controller spent twelve public idle ticks through T30363,
+stopping without the unsafe second step. Group37 remained `(1,6)` throughout;
+HP stayed 30/37/48 and no native owner was removed. At this observed state,
+north returns to `(0,4)`, west is out of bounds, and the south/east frontier
+remains adjacent to group37. A further route needs a source-paid lure or
+recovery that actually moves that group before either edge. No test route
+change was retained. Local result:
+`.codex-scratch/map3-prisoner-south-replay/run-3ma1yp0a/result.json`, exit 1,
+log SHA-256 `ee57526db0413bae2cad269e17d284200c8ce4a4252debf0684901180a62cf23`.
+
+## Group37 queued reaction opens the second south edge
+
+The original-media replay repeated the safe `(0,5,N)` step at T30351. Its
+source timeline had group36 reaction due T30364 and group37 reaction due
+T30366. Public idle ticks left HP30/37/48 and IAIDO stamina69 unchanged.
+At T30367 group37 moved from `(1,6)` to `(2,6)`, while group36 moved from
+`(0,2)` to `(0,3)`. Original `(0,6)` remained unoccupied; `F0702` projected
+`MOVE_OK` and the live resident-contact guard cleared. A public backward
+input reached `(0,6,N)` at T30368 with HP30/37/48. The diagnostic then
+stopped intentionally; the stair and map4 are not yet established. Local
+result `.codex-scratch/map3-prisoner-group37-replay/run-5r78pobb/result.json`,
+exit 1, exact 20-key original profile plus one diagnostic flag, log SHA-256
+`407eaa2f3f6cf94474b9d7b08cd45535f1b73f1254f036113426284f8230457a`.
+The original archive SHA-256 remained
+`6d9ce72e827e066d5dd4a9294f0258801bbb32e7cdbe09a20e6b47308fd46a33`.
+
+The retained normal-resource controller uses the same bounded idle and
+movement gates, then stops at `(0,6,N)` instead of handing the party to the
+older generic combat fallback. Exact unmodified 20-key profile replay
+reached T30368 with HP30/37/48 and nearest resident distance two; the
+original archive checksum was unchanged. This test still exits 1 because
+the authenticated map4 handoff is not reached. Local result:
+`.codex-scratch/map3-prisoner-group37-final/run-8mt8dn3o/result.json`,
+profile SHA-256 `96416752be2ec49db607053a763b912f354d174987e9cf28433c7f4b0a041599`,
+log SHA-256 `b339c8a27a413b6cc5fff62e941a14c44bbd5884b6c15545dfd569029e706494`.
+A separate diagnostic that allowed the generic fallback showed why the safe
+stop matters: it retreated to `(0,5)`, waited until group36 closed, spent a
+Katana attack with zero accepted damage, and eventually stopped at T30392
+`(1,6)` with IAIDO stamina31 and no affordable Vi. This was not retained.

@@ -1526,6 +1526,38 @@ static int dm1prisoner_east_corridor(M11_GameViewState *s,unsigned char *fb)
   }
   int x=s->world.party.mapX,y=s->world.party.mapY;
   if(x<0||y<0||x>=32||y>=32)return 0;
+  if(getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES")&&x==0&&y==4&&s->world.gameTick==30348){
+   unsigned hp[3]={s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current};
+   for(int pulse=0;pulse<2;pulse++)
+    if(M11_GameView_AdvanceIdleTick(s)==M11_GAME_INPUT_IGNORED||!dm1iron_party_alive(s)||
+       s->world.party.champions[0].hp.current<hp[0]||s->world.party.champions[1].hp.current<hp[1]||
+       s->world.party.champions[2].hp.current<hp[2])return 0;
+   struct PartyState_Compat predicted=s->world.party;
+   struct MovementResult_Compat edge;
+   memset(&edge,0,sizeof(edge));
+   if(!F0702_MOVEMENT_TryMove_Compat(s->world.dungeon,&predicted,MOVE_BACKWARD,&edge)||edge.resultCode!=MOVE_OK||edge.newMapX!=0||edge.newMapY!=5||dm1m3_group(s,0,5)>=0||dm1prisoner_unsafe_resident_contact(s,0,5,NULL,NULL))return 0;
+   if(M11_GameView_HandleInput(s,M12_MENU_INPUT_DOWN)==M11_GAME_INPUT_IGNORED||!pose(s,3,0,5,0)||!dm1iron_party_alive(s))return 0;
+   int moved=0;
+   for(int pulse=0;pulse<20;pulse++){
+    struct PartyState_Compat next=s->world.party;
+    struct MovementResult_Compat nextEdge;
+    memset(&nextEdge,0,sizeof(nextEdge));
+    int projected=F0702_MOVEMENT_TryMove_Compat(s->world.dungeon,&next,MOVE_BACKWARD,&nextEdge);
+    int occupant=dm1m3_group(s,0,6),unsafe=dm1prisoner_unsafe_resident_contact(s,0,6,NULL,NULL);
+    if(projected&&nextEdge.resultCode==MOVE_OK&&nextEdge.newMapX==0&&nextEdge.newMapY==6&&occupant<0&&!unsafe&&!s->dm1V1MovementPipeline.disabledMovementTicks){
+     moved=M11_GameView_HandleInput(s,M12_MENU_INPUT_DOWN)!=M11_GAME_INPUT_IGNORED&&pose(s,3,0,6,0)&&dm1iron_party_alive(s);
+     break;
+    }
+    if(dm1wt_nearest(s,0,5)<2||!dm1iron_party_alive(s))return 0;
+    if(M11_GameView_AdvanceIdleTick(s)==M11_GAME_INPUT_IGNORED||!dm1iron_party_alive(s)||!dm1prisoner_resident_lifetimes(s)||s->world.party.champions[0].hp.current<hp[0]||s->world.party.champions[1].hp.current<hp[1]||s->world.party.champions[2].hp.current<hp[2]){
+     return 0;
+    }
+   }
+   fprintf(stderr,"PRISONER normal south lure moved%d T%u pose%d,%d HP%u/%u/%u nearest%d\n",moved,s->world.gameTick,s->world.party.mapX,s->world.party.mapY,s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current,dm1wt_nearest(s,s->world.party.mapX,s->world.party.mapY));
+   if(!moved||s->world.party.champions[0].hp.current<hp[0]||s->world.party.champions[1].hp.current<hp[1]||s->world.party.champions[2].hp.current<hp[2])return 0;
+   dm1p_frontier(s,6,6,1);
+   return 0;
+  }
   if(tailVisits[x][y]<255)tailVisits[x][y]++;
   fprintf(stderr,"PRISONER south actual blocked stair decision%d attempt%d party%d,%d nearest%d HP%u/%u/%u T%u\n",
    decision,blockedAttempts+1,x,y,nearest,s->world.party.champions[0].hp.current,

@@ -112,6 +112,7 @@ if(BUILD_TESTING)
 endif()
 
 
+
 if(BUILD_TESTING)
     add_test(NAME nexus_host_route_callers
         COMMAND ${Python3_EXECUTABLE}
@@ -80453,6 +80454,10 @@ target_link_libraries(firestaff_m11 PUBLIC firestaff_dm1_modern_hdri)
 # Read-only PC34 door-art snapshot; no Modern host or GPU registration.
 add_library(firestaff_dm1_modern_door_bitmap STATIC
     src/engine/dm1_modern_door_bitmap.c)
+if(TARGET firestaff_dm1_modern_gl)
+    target_link_libraries(firestaff_dm1_modern_gl PUBLIC
+        firestaff_dm1_modern_door_bitmap)
+endif()
 target_link_libraries(firestaff_m11 PRIVATE firestaff_dm1_modern_door_bitmap)
 if(BUILD_TESTING)
     add_executable(test_dm1_modern_door_bitmap
@@ -80460,6 +80465,15 @@ if(BUILD_TESTING)
     target_link_libraries(test_dm1_modern_door_bitmap PRIVATE
         firestaff_dm1_modern_door_bitmap firestaff_m11 firestaff_m12 firestaff_zip_extract)
     add_test(NAME dm1_modern_door_bitmap COMMAND test_dm1_modern_door_bitmap)
+endif()
+
+if(BUILD_TESTING AND TARGET firestaff_dm1_modern_gl)
+    add_executable(test_dm1_modern_door_panel_gl
+        tests/test_dm1_modern_door_panel_gl.c)
+    target_link_libraries(test_dm1_modern_door_panel_gl PRIVATE
+        firestaff_dm1_modern_door_bitmap firestaff_dm1_modern_gl
+        firestaff_m11 firestaff_m12 firestaff_zip_extract SDL3::SDL3 m)
+    add_test(NAME dm1_modern_door_panel_gl COMMAND test_dm1_modern_door_panel_gl)
 endif()
 add_executable(test_dm1_modern_hdri tests/test_dm1_modern_hdri.c)
 target_sources(test_dm1_modern_hdri PRIVATE src/engine/dm1_modern_scene.c)

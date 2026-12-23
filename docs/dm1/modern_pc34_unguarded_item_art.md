@@ -13,11 +13,107 @@ bounded RGBA copy. It compares all 129 opaque source pixels with the final
 `0x10` viewport bank and active original RGB8 palette; all 129 match. The
 copy returns alpha zero for source index 10 and rejects an undersized buffer.
 
-This establishes an art and palette handoff for one guard-eligible source
-item, but it does not yet establish a matching Modern 3D billboard transform.
-At the current Modern camera `(1.5,16.5,W)` with horizontal FOV `1.10`, the
-generic source-cell position projects about 13 preview pixels left of the
-doubled source bitmap center. A tuned position and size could match this one
-view, while the original C2500/F0115 source uses discrete view-square sizes.
-Modern continues to use its neutral item material until a live opt-in
-preview can verify the same Thing, camera, occlusion, HUD, and input together.
+The host now admits this exact source sprite only when both
+`FIRESTAFF_DM1_MODERN_3D=1` and
+`FIRESTAFF_DM1_MODERN_SOURCE_ITEM=1` are set. It verifies the source Thing,
+cell, F0115 graphic and rectangle before copying the in-memory RGBA data.
+The camera-facing billboard inverts the current 448×272 preview projection
+for this source rectangle. Other visible item poses under this sprite flag
+return to classic presentation; the default Modern placeholder path remains
+unchanged. This is a one-pose binding, not a general F0115 placement model.
+
+A controlled original-media route ended at map 0 `(1,16,W)`, one champion,
+game tick 205 in the classic and both Modern captures. At 640×400, the
+sprite's colored silhouette and the classic source art have the same visible
+bounding box `(144,238)..(181,251)`; the item remains in front of the floor
+and inside its source cell. The sprite-enabled and neutral Modern captures
+have zero changed pixels in the top HUD (`y<66`) and right HUD (`x>=448`).
+Only the viewport item/placeholder region changed. The capture uses real
+PC34 media and public pointer/key inputs, with an offscreen SDL presenter.
+With `--debug`, the final item-pose source outcome took 18.668 ms from draw
+start to present return on this offscreen host. The 59 route outcomes span
+classic fallbacks and other camera poses (0.580 ms median), so this is one
+item-pose sample, not a steady-state preview benchmark or a measured delta
+against the neutral placeholder.
+
+A separate temporary read-only host timer sampled the last 50 Modern
+presentations after the same route settled at `(1,16,W)` (55-second run,
+offscreen SDL, CPU renderer, fixed exposure, no TAA/GPU/PBR preview). The
+neutral placeholder measured 16.200 ms median and 19.117 ms worst; the source
+sprite measured 15.616 ms median and 19.207 ms worst. This paired run does
+not establish a reliable speedup, but shows no material frame-time regression.
+The two final frames differ in 8,010 viewport pixels, all inside the old
+placeholder and new sprite region `(112,237)..(203,337)`; both HUD regions
+remain bit-identical. The timer was removed from production source after the
+measurement.
+
+At the adjacent source-visible pose `(2,17,W)`, the sprite flag does not
+admit the one-pose transform. Its original-media 640×400 presentation is
+pixel-identical to the same V2.2 host mode with the Modern flags unset
+(zero changed viewport or HUD pixels). The neighboring wall ornament and
+floor item therefore retain source ordering and occlusion at this pose.
+
+## Other source poses
+
+The focused original-PC34 test now verifies F0115 graphic 527, scale,
+palette, transparent index, RGBA copy, and every opaque pixel in the final
+source viewport at five controlled poses:
+
+| Party pose | Source rectangle | Scale index/units | Palette | Opaque pixels surviving |
+| --- | --- | --- | --- | --- |
+| `(0,16,S)` | `(147,153) 27×10` | `-1/32` | 0 | 129/129 |
+| `(0,16,W)` | `(55,153) 27×10` | `-1/32` | 0 | 129/129 |
+| `(1,16,W)` | `(72,119) 27×10` | `-1/32` | 0 | 129/129 |
+| `(1,17,W)` | `(192,124) 18×6` | `1/21` | 1 | 48/48 |
+| `(2,17,W)` | `(166,106) 12×4` | `3/14` | 2 | 26/26 |
+
+The production sprite remains admitted only at `(1,16,W)`. A live Modern
+attempt at `(2,17,W)` placed the sprite behind a large Modern wall; the wall
+cut off its left half although those source pixels survive in the original
+frame. At `(1,17,W)`, Modern geometry hid the item entirely. The same-cell
+poses `(0,16,S/W)` are omitted by the current Modern primitive extraction,
+which only visits cells ahead of the party. These are geometry and coverage
+limits; source ownership alone does not justify admitting those poses.
+
+A read-only initial-dungeon census found no group on map 0. Map 1 contains
+group `0x10a9` at `(6,2)`, the first Mummy seen in the public route, but its
+nearby live view is still sensor-guarded. Other map 1/2 groups lack a
+controlled public-input, guard-eligible source-art pose in this bounded
+check. No creature sprite admission changed.
+
+## Wall depth at the two side views
+
+The original map has item corridor square `(0,16)` raw `0x38`, wall `(0,17)`
+raw `0x0c`, and corridor squares `(1,17)`/`(2,17)` raw `0x28`. A read-only
+448×272 CPU scene receipt, built from these original cells, found the wall
+ahead of the item in the source rectangle at both side poses:
+
+| Party pose | Preview item depth | Wall depth/material in item rectangle | Original item pixels surviving |
+| --- | ---: | --- | ---: |
+| `(2,17,W)` | 2.22 | 1.50 / wall material 0 at x330–342; floor begins x346 | 26/26 |
+| `(1,17,W)` | 1.22 | 0.50 / wall material 0 across x382–422 | 48/48 |
+
+ReDMCSB `DUNVIEW.C` F0128 draws the right-side D2R square before the D2C
+center wall, and D1R before D1C (`F0120→F0121` and `F0123→F0124`). The
+PC34 D2C wall bitmap occupies source x59–164 (zone 709); its item rectangle
+starts x166. The D1C wall occupies x32–191 (zone 712); its item rectangle
+starts x192. The later center-wall draw therefore cannot overwrite those
+right-side item pixels. The focused test asserts these source wall specs and
+the final item pixels. The Modern ray wall extends to preview x345 at D2C
+and across the full item interval at D1C, exceeding the source bitmap's
+right edge.
+
+A single fixed-width wall segment cannot reproduce both source widths under
+the Modern camera. At the measured front-face distances 0.50 and 1.50,
+perspective would make the nearer wall three times as wide. The source D1C
+and D2C bitmaps are 160 and 106 pixels wide, a ratio of about 1.51. A safe
+hybrid would need a per-view-square source clip/visibility rule and a
+review of adjacent wall seams; changing only this item's depth or one wall
+segment would fail another pose.
+
+This is a mismatch in the projected center-wall boundary, rather than a
+case for changing the item's depth. Moving the
+billboard in front of the wall would change its source cell depth; bypassing
+depth only for this item would place a sprite on a wall whose Modern shape
+already disagrees with the source view. Neither is admitted as a geometry
+fix. The one-pose binding and classic fallback remain unchanged.

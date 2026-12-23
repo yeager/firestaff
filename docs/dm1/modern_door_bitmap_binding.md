@@ -33,9 +33,105 @@ matched the prior Modern CPU screenshot byte for byte after RGB decode. The
 flag is off by default. The logged digest covers raw indexed bitmap pixels;
 the palette level is logged separately.
 
-This module does not compose ornaments onto panels, apply F0111 flips,
-F0109 scaling, door masks, or two thing passes. It does not install source
-art into Modern CPU/GPU rendering. Closed source doors therefore remain on
-the existing CPU gate. ReDMCSB DUNVIEW.C F0111 and DUNGEON.C F0173/F0174
-own those source decisions; `src/engine/m11_game_view.c` uses the same helpers
-in `m11_dm1_door_panel_graphic` and `m11_dm1_door_ornament_info`.
+## Fixture-only GPU panel study
+
+`dm1_modern_door_bitmap_bind_panel_preview` converts one chosen D1/D2/D3
+indexed panel to caller-owned RGBA using the captured source palette. It binds
+the image to reserved material layer 15 for one explicit door cell. Only a
+fixture sets `panelPreviewMaterialId`; the host leaves it zero. The GPU maps
+the source image top row to the top of the door slab. The study skips the
+generic geometric bolt overlays because the original bitmap already carries
+them. It retains the frame and physical depth.
+
+The hidden OpenGL fixture uses original map0 door (5,9), an ornament-free
+Type0 panel: D1 graphic 248 (96×88), D2 247 (64×61), D3 246 (44×38).
+All three render into 70,200 material-15 pixels at 448×272 and have distinct
+HDR means. On the local hidden GL fixture, three uploads plus renders took
+66.3 ms total; 16 warm D3 renders averaged 1.41 ms each. Diagnostic images
+can be written under a caller-selected scratch
+directory with `FIRESTAFF_DM1_DOOR_PANEL_PREVIEW_DIR`. The original indexed
+pattern and vertical orientation are visible in the GPU panel. The physically
+lit result is darker than the palette-mapped source art, so this is not a
+classic appearance match. The current 64×64 material upload also downsamples
+the source panel and prefilters the environment at each upload. This path is
+not suitable for per-frame live binding.
+
+## Ornament and special mask fixture
+
+The original map0 (1,2) Type0 panel selects ornament ordinal 1, which F0173
+maps to global 7 / graphic 448. The fixture composites it using the same
+F0109/F0129 fixed-point sample phase, depth palette remap and transparent
+color 9 as the classic M11 renderer. It then applies the F0111 whole-bitmap
+horizontal/vertical flip, followed by optional original graphics 440
+(Thieves Eye) and 439 (destroyed) masks. Mask assets are captured explicitly
+and owned after the decoder shuts down; ordinary door captures do not require
+them. The real closed door has neither special mask active. Its unmasked
+composite is the black double door visible in the classic PC34 screenshot,
+and the hidden GL fixture presents the same panel motif in the geometric
+stone frame. The indexed fixture checks 8,284 source pixels changed by the
+ordinary ornament, all coordinates of a two-axis flip, and 5,532 additional
+pixels affected by the two special masks.
+
+The original map0 (1,14) Type1 panel uses graphics 251/250/249 and vertical
+travel. A fully closed panel renders with the Type1 source image in the
+hidden GL fixture. The fixture maps authenticated PC34 C696/F0635 clipped
+spans for states 1–3 onto the door plane: one vertical strip for Type1 and
+two horizontally separated strips for Type0. The native source coordinates
+choose the visible world rectangle and UV crop. State 0 draws only the frame.
+In the 448×272 hidden GL study, Type1 D1 material coverage rises 19,205 →
+38,647 → 58,089 → 70,200 pixels from states 1–4; the original ornamented
+Type0 D1 split study at map0 (1,2) rises 18,200 → 35,620 → 53,300 →
+70,200. The earlier
+ornament-free Type0 panel at map0 (5,9) is vertically moving and is only
+used for closed D1/D2/D3 image selection. D3 split states now render source
+spans inside the 44×38 bitmap; states 1/2/3 cover
+14,300/33,540/52,780 material pixels. These are source-record geometry
+checks, not PC34 raster parity.
+
+D3 split states 1–3 previously failed closed in the legacy fixture: G0180
+asks for a 40-pixel source slice,
+while original PC34 G246 decodes to 44×38. This mismatch exposed the
+platform mix rather than missing padding. ReDMCSB `DUNVIEW.C:4218–4337`
+uses G0180 only under `MEDIA009`; PC34 I34E selects `C3730` plus state and
+uses `COORD.C F0635` to clip the native bitmap against the authenticated
+C696 layout zone. `MEMORY.C F0616` copies the native bitmap's four-byte
+width/height header into the temporary surface. `DUNVIEW.C F0791` then
+passes the clipped zone and source offsets to `F0132_VIDEO_Blit`. Its source width/height come from the copied native
+bitmap, not a padded 40-pixel frame. No PC34 D3 split sample reaches row 40
+by the G0180 route. The read-only
+[`dm1_pc34_door_zone_receipt.py`](../../scripts/probes/dm1_pc34_door_zone_receipt.py)
+checks the SHA-256 of the installed original PC34 English GRAPHICS.DAT, parses
+item 696 at offset `0x47a6f`, and resolves the bounded D3C chain
+`3730..3739 → 132 → 126 → 4 → 3` against the native 44×38 panel. Parent
+zone 126 is 44×40, while the actual bitmap is 44×38. F0635 intersects those
+two bounds; it does not read or synthesize two more source rows. The original
+records for D3C are base `(type1,parent132,x0,y1)`, vertical states
+`(type4,parent132,x0,y10/20/30)`, first split half
+`(type2,parent132,x6/12/18,y0)`, and second split half
+`(type1,parent132,x42/36/30,y0)`. Parent 132 places the 44×40 zone at
+viewport `(90,29)`.
+
+For source state 1, the read-only F0635 derivation returns first-half
+destination `(90,29,7,38)` from source `(37,0)` and second-half destination
+`(132,29,2,38)` from source `(0,0)`. State 2 gives widths 13/8, and state 3
+gives 19/14. Vertical state 1 clips to destination `(90,29,44,11)` from
+source Y27; states 2/3 are 21/31 rows from source Y17/Y7. These are native
+224×136 viewport coordinates. The script asserts all source spans remain
+inside 44×38. This is a source-record/F0635 receipt, not a DOSBox image
+comparison. No original emulator partial-door pose has yet been independently
+captured with its source state/tick, so the live GPU door gate remains closed.
+The [prior pinned PCRECOMP probe](../reference/pcrecomp_dm1_pc34_original_probe.md)
+unpacked original PC34 `FIRES`, but did not identify F0111/F0635 machine-code addresses or a
+door-state trace. It cannot independently validate a clip coordinate yet.
+
+F0115 rear/front Thing ordering remains unimplemented. ReDMCSB DUNVIEW.C
+F0676/F0677 draws floor ornament, F0115 pass1 (`0x0128` rear cells), F0111
+door, then F0115 pass2 (`0x0349` front cells). Firestaff's classic scheduler
+keeps that order in `m11_dm1_f0128_dispatch_door_pass1_square` and the
+foreground phase. The geometric scene currently carries primitives without
+source pass or source clipping metadata; ordinary depth testing alone cannot
+reproduce the source order for all objects. The live GPU door gate remains
+closed. ReDMCSB DUNVIEW.C F0111 and DUNGEON.C
+F0173/F0174 own those source decisions; `src/engine/m11_game_view.c` uses
+the same helpers in `m11_dm1_door_panel_graphic` and
+`m11_dm1_door_ornament_info`.

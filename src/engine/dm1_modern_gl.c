@@ -1,4 +1,5 @@
 #include "dm1_modern_gl.h"
+#include "dm1_modern_door_bitmap.h"
 
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_opengl.h>
@@ -252,7 +253,9 @@ static const char fragment_shader[]=
  "uniform float pointShadowSoftness;\n"
  "void main(){ vec3 n=normalize(vNormal);\n"
  " vec3 v=normalize(vec3(cameraXZ.x-vWorldPosition.x,-vWorldPosition.y,cameraXZ.y-vWorldPosition.z));\n"
- " float layer=round(vProperties.z); vec3 albedo=pow(texture(albedoMaps,vec3(vUv,layer)).rgb,vec3(2.2));\n"
+ " float layer=round(vProperties.z); vec4 albedoSample=texture(albedoMaps,vec3(vUv,layer));\n"
+ " if(vSpriteLayer< -1.1&&vSpriteLayer> -1.4&&albedoSample.a<0.5)discard;\n"
+ " vec3 albedo=pow(albedoSample.rgb,vec3(2.2));\n"
  " vec3 mapNormal=vSpriteLayer< -1.5?vec3(0,0,1):texture(normalMaps,vec3(vUv,layer)).rgb*2.0-1.0;\n"
  " vec3 detail=vec3(0.5,0.5,0.5);\n"
  " if(vSpriteLayer< -1.5&&meshDetailStrength>0.0){\n"
@@ -758,8 +761,55 @@ static int door_quad(VertexList *list,const Dm1ModernScene *scene,
  b=vertex(scene,material,x1,y0,z1,nx,0.0f,nz);
  c=vertex(scene,material,x1,y1,z1,nx,0.0f,nz);
  d=vertex(scene,material,x0,y1,z0,nx,0.0f,nz);
+ if(scene->sourceDoor[cellZ][cellX].panelPreviewMaterialId==material&&material){
+  /* The decoded IMG3 bitmap starts at its top-left. OpenGL row zero is
+   * texture v=0, so top geometry samples v=0 and bottom samples v=1. */
+  a.u=d.u=0.0f;b.u=c.u=1.0f;
+  a.v=b.v=1.0f;c.v=d.v=0.0f;
+  a.spriteLayer=b.spriteLayer=c.spriteLayer=d.spriteLayer=-1.25f;
+ }
  a.tint=b.tint=c.tint=d.tint=tint;
  return quad(list,a,b,c,d);
+}
+
+/* Authenticated PC34 C696/F0635 partial-door fixture. The Modern host never
+ * sets panelPreviewMaterialId, so this cannot change live presentation. */
+static int door_preview_slices(VertexList *list,const Dm1ModernScene *scene,
+    int x,int z,int axis,float sign,unsigned material){
+ const Dm1ModernSourceDoor *source=&scene->sourceDoor[z][x];
+ Dm1ModernDoorZoneBlit blits[2],closed[2];
+ int count,i;
+ int panelW=scene->materials[material].albedo.width;
+ int panelH=scene->materials[material].albedo.height;
+ if(dm1_modern_door_pc34_zone_blits(source->panelPreviewDepthIndex,
+        4,source->vertical,panelW,panelH,closed)!=1)return 0;
+ count=dm1_modern_door_pc34_zone_blits(
+        source->panelPreviewDepthIndex,source->panelPreviewDoorState,
+        source->vertical,panelW,panelH,blits);
+ if(count<0)return 0;
+ for(i=0;i<count;i++){
+  const Dm1ModernDoorZoneBlit *b=&blits[i],*c=&closed[0];
+  const float left=0.13f+0.74f*(b->dstX-c->dstX)/(float)c->width;
+  const float right=0.13f+0.74f*(b->dstX+b->width-c->dstX)/(float)c->width;
+  const float top=0.34f-0.77f*(b->dstY-c->dstY)/(float)c->height;
+  const float bottom=0.34f-0.77f*(b->dstY+b->height-c->dstY)/(float)c->height;
+  const float u0=(float)b->srcX/panelW;
+  const float u1=(float)(b->srcX+b->width)/panelW;
+  const float v0=(float)b->srcY/panelH;
+  const float v1=(float)(b->srcY+b->height)/panelH;
+  GlVertex *v;
+  if(b->width<=0||b->height<=0||b->srcX<0||b->srcY<0||
+     b->srcX+b->width>panelW||
+     b->srcY+b->height>panelH)return 0;
+  if(!door_quad(list,scene,x,z,axis,sign,material,left,right,bottom,top,
+                1.0f,0.0f))return 0;
+  v=&list->data[list->count-6];
+  v[0].u=v[3].u=v[5].u=u0;
+  v[1].u=v[2].u=v[4].u=u1;
+  v[0].v=v[1].v=v[3].v=v1;
+  v[2].v=v[4].v=v[5].v=v0;
+ }
+ return 1;
 }
 
 static int door_geometry(VertexList *list,const Dm1ModernScene *scene,
@@ -771,6 +821,7 @@ static int door_geometry(VertexList *list,const Dm1ModernScene *scene,
  float side=axis==0?camera->z-z:camera->x-x;
  float leftWing=fmaxf(0.0f,fminf(1.0f,side))*0.5f/entryDistance;
  float rightWing=fmaxf(0.0f,fminf(1.0f,1.0f-side))*0.5f/entryDistance;
+ unsigned panelMaterial=scene->sourceDoor[z][x].panelPreviewMaterialId;
 #define DQ(id,u0,u1,y0,y1,tint,advance) \
  if(!door_quad(list,scene,x,z,axis,sign,id,u0,u1,y0,y1,tint,advance))return 0
  /* Keep the stone frame on the slab plane. Moving it toward the camera
@@ -783,6 +834,8 @@ static int door_geometry(VertexList *list,const Dm1ModernScene *scene,
  DQ(0,1.0f,1.0f+rightWing,-0.5f,0.5f,1.0f,0.0f);
  DQ(0,0.13f,0.87f,0.34f,0.5f,1.0f,0.0f);
  DQ(0,0.13f,0.87f,-0.5f,-0.43f,1.0f,0.0f);
+ if(panelMaterial)return door_preview_slices(list,scene,x,z,axis,sign,
+                                              panelMaterial);
  DQ(2,0.13f,0.87f,-0.43f,0.34f,0.12f,0.0f);
  DQ(2,0.488f,0.512f,-0.43f,0.34f,0.035f,0.006f);
  DQ(2,0.13f,0.142f,-0.43f,0.34f,0.07f,0.006f);
