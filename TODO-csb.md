@@ -3712,3 +3712,10 @@ The offscreen motion buffer now tracks bounded actor translations by source
 group/member identity, even when draw order changes. Verify an authentic
 moving-creature sequence against an emulator gameplay capture and test
 temporal history over real group membership changes.
+
+The isolated V2.2 viewport now draws F31 scroll Things from original art.
+Its source-cell placement was tested by inserting a synthetic scroll into
+an original Thing chain because neither shipped F31 startup dungeon contains
+a scroll. Verify a real scroll in live gameplay or an original save, and
+compare its same-state framing with an emulator capture. Other object Thing
+classes remain unsupported and must still reject the complete 3D frame.

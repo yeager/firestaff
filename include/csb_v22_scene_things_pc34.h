@@ -64,6 +64,11 @@ int csb_v22_scene_creature_position_pc34(
     const CSB_V22_SceneThing *group, int party_direction,
     int creature_index, float *out_x, float *out_z);
 
+/* F0115 source cell admission and quarter-square placement for a scroll. */
+int csb_v22_scene_scroll_position_pc34(
+    const CSB_V22_SceneThing *scroll, int party_direction,
+    int *out_visible, float *out_x, float *out_z);
+
 /* Apply the source F0115 cell orders for D0, D1 sides and D4. Other view
  * squares currently retain their candidates for separate occlusion review. */
 int csb_v22_scene_creature_in_f0115_order_pc34(

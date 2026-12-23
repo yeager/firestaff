@@ -182,39 +182,78 @@ int csb_v22_scene_things_resolve_active_groups_pc34(
     return 1;
 }
 
-int csb_v22_scene_creature_position_pc34(
-    const CSB_V22_SceneThing *group, int party_direction,
-    int creature_index, float *out_x, float *out_z)
+static int position_for_cell(const CSB_V22_SceneThing *thing,
+                             int party_direction, int cell,
+                             float *out_x, float *out_z)
 {
     static const float cell_dx[4] = {-0.25f, 0.25f, 0.25f, -0.25f};
     static const float cell_dy[4] = {-0.25f, -0.25f, 0.25f, 0.25f};
     static const int forward_x[4] = {0, 1, 0, -1};
     static const int forward_y[4] = {-1, 0, 1, 0};
-    int cell, right;
+    int right;
     float dx, dy;
-    if (!group || !out_x || !out_z || group->type != 4 ||
-        !group->active_group_resolved || group->creature_count < 1 ||
-        group->creature_count > 4 || creature_index < 0 ||
-        creature_index >= group->creature_count || party_direction < 0 ||
-        party_direction > 3) return 0;
+    if (!thing || !out_x || !out_z || cell < 0 || cell > 4 ||
+        party_direction < 0 || party_direction > 3) return 0;
     /* ReDMCSB DEFS.H:445-448 numbers NW, NE, SE, SW; M050:1369 packs
      * each creature's cell in two bits. GROUP.C F0176:69-105 reads live
      * ActiveGroup.Cells, with 0xff reserved for a centered singleton. */
-    if (group->active_cells == 0xffu) {
-        if (group->creature_count != 1) return 0;
+    if (cell == 4) {
         dx = dy = 0.0f;
     } else {
-        cell = (group->active_cells >> (creature_index * 2)) & 3;
         dx = cell_dx[cell];
         dy = cell_dy[cell];
     }
     right = (party_direction + 1) & 3;
-    *out_x = (float)group->lateral +
+    *out_x = (float)thing->lateral +
         dx * forward_x[right] + dy * forward_y[right];
-    *out_z = -(float)group->depth -
+    *out_z = -(float)thing->depth -
         dx * forward_x[party_direction] -
         dy * forward_y[party_direction];
     return 1;
+}
+
+int csb_v22_scene_creature_position_pc34(
+    const CSB_V22_SceneThing *group, int party_direction,
+    int creature_index, float *out_x, float *out_z)
+{
+    int cell;
+    if (!group || group->type != 4 || !group->active_group_resolved ||
+        group->creature_count < 1 || group->creature_count > 4 ||
+        creature_index < 0 || creature_index >= group->creature_count)
+        return 0;
+    cell = group->active_cells == 0xffu ? 4 :
+        (group->active_cells >> (creature_index * 2)) & 3;
+    if (cell == 4 && group->creature_count != 1) return 0;
+    return position_for_cell(group, party_direction, cell, out_x, out_z);
+}
+
+static int cell_in_f0115_order(int view_square, int view_cell)
+{
+    if (view_square == 0) return view_cell == 0 || view_cell == 1;
+    if (view_square == 1) return view_cell == 1;
+    if (view_square == 2) return view_cell == 0;
+    if (view_square == 4) return view_cell == 1 || view_cell == 2;
+    if (view_square == 5) return view_cell == 0 || view_cell == 3;
+    if (view_square >= 16 && view_square <= 18) return view_cell == 0;
+    return 1;
+}
+
+int csb_v22_scene_scroll_position_pc34(
+    const CSB_V22_SceneThing *scroll, int party_direction,
+    int *out_visible, float *out_x, float *out_z)
+{
+    int view_cell;
+    if (!scroll || scroll->type != 7 || scroll->cell > 3 ||
+        scroll->view_square >= CSB_V22_SCENE_SNAPSHOT_CELLS ||
+        party_direction < 0 || party_direction > 3 || !out_visible ||
+        !out_x || !out_z) return 0;
+    /* ReDMCSB DUNVIEW.C F0115:4830-4854 advances source cell ordinals
+     * before drawing an object's native bitmap. D0/D1/D4 use the same
+     * cell order as quarter-square creatures. */
+    view_cell = ((int)scroll->cell - party_direction + 4) & 3;
+    *out_visible = cell_in_f0115_order(scroll->view_square, view_cell);
+    return position_for_cell(scroll, party_direction, scroll->cell,
+                             out_x, out_z);
 }
 
 int csb_v22_scene_creature_in_f0115_order_pc34(
@@ -239,18 +278,7 @@ int csb_v22_scene_creature_in_f0115_order_pc34(
          * DUNGEON.C G0243 gives Mummy and Rockpile quarter-square size. */
         cell = (group->active_cells >> (creature_index * 2)) & 3;
         view_cell = (cell - party_direction + 4) & 3;
-        if (group->view_square == 0)
-            visible = view_cell == 0 || view_cell == 1;
-        else if (group->view_square == 1)
-            visible = view_cell == 1;
-        else if (group->view_square == 2)
-            visible = view_cell == 0;
-        else if (group->view_square == 4)
-            visible = view_cell == 1 || view_cell == 2;
-        else if (group->view_square == 5)
-            visible = view_cell == 0 || view_cell == 3;
-        else if (group->view_square >= 16 && group->view_square <= 18)
-            visible = view_cell == 0;
+        visible = cell_in_f0115_order(group->view_square, view_cell);
     }
     *out_visible = visible;
     return 1;

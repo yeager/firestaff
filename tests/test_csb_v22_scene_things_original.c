@@ -53,6 +53,28 @@ static int check_edition(const char *path)
     if (!csb_v22_scene_things_frame_supported_pc34(&snapshot, &things))
         goto cleanup;
     {
+        CSB_V22_SceneThing scroll = {0};
+        int visible_scroll;
+        float scroll_x, scroll_z;
+        scroll.type = 7;
+        scroll.cell = 0;
+        scroll.view_square = 3;
+        scroll.depth = 1;
+        if (!csb_v22_scene_scroll_position_pc34(
+                &scroll, 0, &visible_scroll, &scroll_x, &scroll_z) ||
+            !visible_scroll || scroll_x != -0.25f ||
+            scroll_z != -1.25f) goto cleanup;
+        scroll.view_square = 16;
+        scroll.cell = 1;
+        if (!csb_v22_scene_scroll_position_pc34(
+                &scroll, 0, &visible_scroll, &scroll_x, &scroll_z) ||
+            visible_scroll) goto cleanup;
+        scroll.cell = 0;
+        if (!csb_v22_scene_scroll_position_pc34(
+                &scroll, 0, &visible_scroll, &scroll_x, &scroll_z) ||
+            !visible_scroll) goto cleanup;
+    }
+    {
         int view_square = things.items[0].view_square;
         int original_type = snapshot.cells[view_square].square_type;
         snapshot.cells[view_square].square_type = 0;

@@ -16,10 +16,10 @@ static uint8_t encode_srgb8(float linear)
     return (uint8_t)(srgb * 255.0f + 0.5f);
 }
 
-static int build_creature_aspect(
+static int build_source_aspect(
     const uint8_t *graphics, size_t graphics_size,
     const uint8_t palette_rgb6[256][3],
-    unsigned item,
+    unsigned item, uint8_t transparent_index,
     uint8_t *output_rgba, size_t output_size,
     int *out_width, int *out_height)
 {
@@ -46,7 +46,8 @@ static int build_creature_aspect(
         candidate[i * 4u] = encode_srgb8(pixels[i].albedo_linear[0]);
         candidate[i * 4u + 1u] = encode_srgb8(pixels[i].albedo_linear[1]);
         candidate[i * 4u + 2u] = encode_srgb8(pixels[i].albedo_linear[2]);
-        candidate[i * 4u + 3u] = indexed[i] == 4u ? 0u : 255u;
+        candidate[i * 4u + 3u] =
+            indexed[i] == transparent_index ? 0u : 255u;
     }
     memcpy(output_rgba, candidate, required);
     *out_width = receipt.width;
@@ -65,8 +66,8 @@ int csb_v22_fmtowns_mummy_aspect_build(
      * DUNVIEW.C G0219:1665 gives mummy offset 29 and color 4. */
     if (aspect < CSB_V22_F31_MUMMY_FRONT ||
         aspect > CSB_V22_F31_MUMMY_ATTACK) return 0;
-    return build_creature_aspect(graphics, graphics_size, palette_rgb6,
-                                 584u + 29u + (unsigned)aspect, output_rgba,
+    return build_source_aspect(graphics, graphics_size, palette_rgb6,
+                                 584u + 29u + (unsigned)aspect, 4u, output_rgba,
                                  output_size, out_width, out_height);
 }
 
@@ -81,9 +82,23 @@ int csb_v22_fmtowns_rockpile_aspect_build(
      * front/attack image order and transparent color 4. */
     if (aspect < CSB_V22_F31_ROCKPILE_FRONT ||
         aspect > CSB_V22_F31_ROCKPILE_ATTACK) return 0;
-    return build_creature_aspect(graphics, graphics_size, palette_rgb6,
-                                 584u + 21u + (unsigned)aspect, output_rgba,
+    return build_source_aspect(graphics, graphics_size, palette_rgb6,
+                                 584u + 21u + (unsigned)aspect, 4u, output_rgba,
                                  output_size, out_width, out_height);
+}
+
+int csb_v22_fmtowns_scroll_build(
+    const uint8_t *graphics, size_t graphics_size,
+    const uint8_t palette_rgb6[256][3],
+    uint8_t *output_rgba, size_t output_size,
+    int *out_width, int *out_height)
+{
+    /* ReDMCSB DUNGEON.C F0141:1136-1162 maps C07 to scroll object info;
+     * DUNVIEW.C F0115:4854-4874 selects native graphic 500 and blits
+     * with color 10 transparent in F31 MEDIA720. */
+    return build_source_aspect(graphics, graphics_size, palette_rgb6,
+                               500u, 10u, output_rgba, output_size,
+                               out_width, out_height);
 }
 
 int csb_v22_fmtowns_mummy_front_build(

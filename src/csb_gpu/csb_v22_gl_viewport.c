@@ -14,7 +14,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define CSB_V22_VIEWPORT_CREATURE_ASPECTS 10
+#define CSB_V22_VIEWPORT_CREATURE_ASPECTS 11
 
 typedef struct CSB_V22_ViewportCreatureAspect {
     uint8_t rgba[CSB_V22_F31_MUMMY_MAX_RGBA_BYTES];
@@ -139,7 +139,7 @@ int csb_v22_gl_viewport_open(
     return 1;
 }
 
-static int prepare_creature_actors(
+static int prepare_scene_actors(
     CSB_V22_GLViewportState *state, const CSB_V1_BootProfile *profile,
     const CSB_V1_RuntimeProfile *runtime,
     const uint8_t active_palette_rgb6[16][3],
@@ -177,6 +177,54 @@ static int prepare_creature_actors(
     for (item = 0; item < resolved.count; ++item) {
         const CSB_V22_SceneThing *group = &resolved.items[item];
         int member;
+        if (group->type == 7) {
+            CSB_V22_ViewportCreatureAspect *cached =
+                &state->creature_aspects[10];
+            float actor_x, actor_z;
+            int visible, width, height;
+            if (!csb_v22_scene_scroll_position_pc34(
+                    group, runtime->party_dir, &visible,
+                    &actor_x, &actor_z)) return -1;
+            if (!visible) continue;
+            if (count >= CSB_V22_GL_MAX_ACTORS) return -1;
+            if (!cached->valid) {
+                int quad, vertex;
+                if (!csb_v22_fmtowns_scroll_build(
+                        graphics, graphics_size, palette, cached->rgba,
+                        sizeof(cached->rgba), &width, &height) ||
+                    !csb_v22_mummy_mesh_build(
+                        cached->rgba, (size_t)width * height * 4u,
+                        width, height, &cached->mesh)) return -1;
+                /* ReDMCSB DUNVIEW.C F0115:4872-4890 uses the source
+                 * object's own bitmap size. Scale its shallow V2.2
+                 * silhouette relative to G0219's 82-pixel Mummy. */
+                for (quad = 0; quad < cached->mesh.quad_count; ++quad)
+                    for (vertex = 0; vertex < 4; ++vertex) {
+                        CSB_V22_MummyMeshVertex *point =
+                            &cached->mesh.quads[quad].vertices[vertex];
+                        float scale = (float)height / 82.0f;
+                        point->x *= scale;
+                        point->y *= scale;
+                        point->z *= scale;
+                    }
+                cached->width = width;
+                cached->height = height;
+                cached->valid = 1;
+            }
+            if (!csb_v22_actor_packet_from_mummy(
+                    &cached->mesh, actor_x, actor_z,
+                    &state->actor_packets[count])) return -1;
+            draws[count].packet = &state->actor_packets[count];
+            draws[count].rgba = cached->rgba;
+            draws[count].rgba_size =
+                (size_t)cached->width * cached->height * 4u;
+            draws[count].width = cached->width;
+            draws[count].height = cached->height;
+            draws[count].actor_key =
+                (((uint32_t)group->handle & 0x3fffu) << 2) | 1u;
+            ++count;
+            continue;
+        }
         /* F0115 draws many Thing classes. Until each class has source
          * geometry, refuse the complete frame instead of omitting it. */
         if (group->type != 4 ||
@@ -310,7 +358,7 @@ int csb_v22_gl_viewport_draw(
         !csb_v22_scene_things_frame_supported_pc34(
             &snapshot, &drawable_things))
         return reject_frame(state);
-    actor_count = drawable_things.count ? prepare_creature_actors(
+    actor_count = drawable_things.count ? prepare_scene_actors(
         state, profile, runtime, active_palette_rgb6, &drawable_things,
         actor_draws) : 0;
     if (actor_count < 0) return reject_frame(state);

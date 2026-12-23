@@ -1,0 +1,71 @@
+#include "csb_v22_fmtowns_mummy_material.h"
+#include "csb_v22_fmtowns_material.h"
+
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+
+static uint8_t *read_bounded(const char *path, size_t *size)
+{
+    FILE *file;
+    long length;
+    uint8_t *bytes;
+    if (!path || !size || !(file = fopen(path, "rb"))) return NULL;
+    if (fseek(file, 0, SEEK_END) != 0 ||
+        (length = ftell(file)) <= 0 || length > 16 * 1024 * 1024 ||
+        fseek(file, 0, SEEK_SET) != 0 ||
+        !(bytes = (uint8_t *)malloc((size_t)length))) {
+        fclose(file);
+        return NULL;
+    }
+    if (fread(bytes, 1, (size_t)length, file) != (size_t)length) {
+        free(bytes);
+        fclose(file);
+        return NULL;
+    }
+    fclose(file);
+    *size = (size_t)length;
+    return bytes;
+}
+
+static int check_edition(const char *graphics_path, const char *executable_path)
+{
+    uint8_t rgba[CSB_V22_F31_MUMMY_MAX_RGBA_BYTES];
+    uint8_t palette[256][3];
+    uint8_t *graphics = NULL, *executable = NULL;
+    size_t graphics_size = 0, executable_size = 0;
+    size_t transparent = 0, opaque = 0, i;
+    int width, height, ok = 0;
+    graphics = read_bounded(graphics_path, &graphics_size);
+    executable = read_bounded(executable_path, &executable_size);
+    if (!graphics || !executable ||
+        !csb_v22_fmtowns_base_palette_rgb6(
+            executable, executable_size, 0, palette) ||
+        !csb_v22_fmtowns_scroll_build(
+            graphics, graphics_size, palette, rgba, sizeof(rgba),
+            &width, &height) || width != 39 || height != 8)
+        goto cleanup;
+    for (i = 0; i < (size_t)width * height; ++i) {
+        if (rgba[i * 4u + 3u] == 0u) ++transparent;
+        else if (rgba[i * 4u + 3u] == 255u) ++opaque;
+        else goto cleanup;
+    }
+    if (!transparent || !opaque || transparent + opaque != 312u) goto cleanup;
+    printf("original F31 scroll: 39x8 opaque=%zu transparent=%zu\n",
+           opaque, transparent);
+    ok = 1;
+cleanup:
+    free(graphics);
+    free(executable);
+    return ok;
+}
+
+int main(int argc, char **argv)
+{
+    if (argc != 5 || !check_edition(argv[1], argv[2]) ||
+        !check_edition(argv[3], argv[4])) {
+        fputs("FAIL: original F31 scroll aspect\n", stderr);
+        return 1;
+    }
+    return 0;
+}

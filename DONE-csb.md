@@ -8359,3 +8359,18 @@ reset-repeat test after exchanging two active mummy draw entries, plus an
 unchanged-output duplicate-key rejection. The GPU target translation units
 compile through the local CMake configuration. This does not yet verify a
 live group reorder, source AI movement or same-state emulator capture.
+
+## V2.2 original F31 scroll in the isolated 3D viewport
+
+ReDMCSB `DUNGEON.C` F0141 identifies Thing type 7 as a scroll, and
+`DUNVIEW.C` F0115 draws its native object bitmap with color 10 transparent.
+The V2.2 viewport now decodes F31 graphic 500 and places scroll Things in
+the source quarter-square cell order. English and Japanese original media
+both decode to 39 by 8 pixels, with 239 opaque and 73 transparent pixels.
+The original-media scene Things check passes for source cell position and
+visibility. The English and Japanese offscreen GL probes pass a synthetic
+scroll linked into an original dungeon Thing chain: adding it changes 148
+RGB pixels, and removing it restores the prior frame byte for byte. A
+separate original-art draw changes 961 RGB pixels and was visually inspected.
+The shipped F31 startup dungeons contain no scroll Thing, so the placement
+test establishes the viewport path but not live gameplay or emulator parity.

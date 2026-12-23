@@ -148,6 +148,8 @@ int main(int argc, char **argv)
     size_t turn_changed = 0;
     size_t rock_changed = 0;
     size_t rock_attack_changed = 0;
+    size_t scroll_changed = 0;
+    size_t scroll_viewport_changed = 0;
     uint64_t cached_uploads = 0;
     float factor, near_plane = 0.05f, far_plane = 10.0f;
     int quads, entrance_quads;
@@ -1281,7 +1283,97 @@ int main(int argc, char **argv)
         printf("CSB V2.2 original F31 D4C GPU viewport delta=%zu\n",
                d4_delta_pixels);
     }
-    printf("CSB V2.2 reusable GL: door=%d entrance=%d active=%d actors=%d uploads=%llu changed=%zu transitions=%zu palette_changed=%zu atmosphere_changed=%zu bloom_changed=%zu contact_changed=%zu viewport_contact_changed=%zu reflection_changed=%zu diffuse_ibl_changed=%zu integrated_reflection_changed=%zu temporal_changed=%zu temporal_blend_changed=%zu camera_reprojection_changed=%zu motion_blur_changed=%zu actor_motion_blur_changed=%zu actor_reorder=exact/duplicate-rejected viewport_temporal_changed=%zu viewport_motion_changed=%zu exposure_changed=%zu actor_changed=%zu group_changed=%zu active_changed=%zu turn_changed=%zu rock_changed=%zu rock_attack_changed=%zu viewport=door/entrance/palette/invalid/unresolved-gate/active-mummy/rockpile restored=yes\n",
+    {
+        uint8_t scroll_rgba[CSB_V22_F31_MUMMY_MAX_RGBA_BYTES];
+        CSB_V22_SceneThing scroll = {0};
+        int width, height, visible, quad, vertex;
+        float scroll_x, scroll_z;
+        scroll.type = 7;
+        scroll.cell = 3;
+        scroll.view_square = 3;
+        scroll.depth = 1;
+        if (!csb_v22_fmtowns_scroll_build(
+                graphics, graphics_size, palette, scroll_rgba,
+                sizeof(scroll_rgba), &width, &height) ||
+            width != 39 || height != 8 ||
+            !csb_v22_scene_scroll_position_pc34(
+                &scroll, 3, &visible, &scroll_x, &scroll_z) ||
+            !visible ||
+            !csb_v22_mummy_mesh_build(
+                scroll_rgba, (size_t)width * height * 4u,
+                width, height, mummy_mesh)) goto cleanup;
+        for (quad = 0; quad < mummy_mesh->quad_count; ++quad)
+            for (vertex = 0; vertex < 4; ++vertex) {
+                CSB_V22_MummyMeshVertex *point =
+                    &mummy_mesh->quads[quad].vertices[vertex];
+                float scale = (float)height / 82.0f;
+                point->x *= scale;
+                point->y *= scale;
+                point->z *= scale;
+            }
+        if (!csb_v22_actor_packet_from_mummy(
+                mummy_mesh, scroll_x, scroll_z, actor_packet) ||
+            !csb_v22_gl_renderer_draw_with_actor(
+                &renderer, &packet, actor_packet,
+                scroll_rgba, (size_t)width * height * 4u,
+                width, height, view_projection, second,
+                pixels, WIDTH * 4)) goto cleanup;
+        for (i = 0; i < pixels; i += 4u)
+            scroll_changed += memcmp(first + i, second + i, 3u) != 0;
+        if (scroll_changed < 50u ||
+            !write_capture(getenv("FIRESTAFF_CSB_V22_SCROLL_CAPTURE"),
+                           second)) goto cleanup;
+    }
+    {
+        uint8_t *expanded, *group_record;
+        int old_size = dungeon.raw_size;
+        int old_base = dungeon.thing_data_bases[7];
+        int old_count = dungeon.thing_type_counts[7];
+        uint8_t old_next[2];
+        runtime->party_x = runtime->party_state.PartyMapX = 2;
+        runtime->party_y = runtime->party_state.PartyMapY = 10;
+        runtime->party_dir = runtime->party_state.PartyDirection = 3;
+        if (old_count != 0 || old_size < 1 || old_size > 16000000 ||
+            !csb_v22_gl_viewport_draw(
+                &viewport, profile, runtime, initial_palette,
+                view_projection, saved, pixels, WIDTH * 4,
+                &viewport_quads) ||
+            !(expanded = (uint8_t *)realloc(
+                  dungeon.raw_data, (size_t)old_size + 8u))) goto cleanup;
+        dungeon.raw_data = expanded;
+        dungeon.raw_size = old_size + 8;
+        dungeon.thing_data_bases[7] = old_size;
+        dungeon.thing_type_counts[7] = 1;
+        group_record = (uint8_t *)csb_v1_dungeon_get_thing_record(
+            &dungeon, 0x1003u, NULL, NULL, NULL);
+        if (!group_record || group_record[0] != 0xfeu ||
+            group_record[1] != 0xffu) goto cleanup;
+        old_next[0] = group_record[0];
+        old_next[1] = group_record[1];
+        expanded[old_size] = 0xfeu;
+        expanded[old_size + 1] = 0xffu;
+        memset(expanded + old_size + 2, 0, 6u);
+        group_record[0] = 0x00u;
+        group_record[1] = 0xdcu; /* C07 scroll, cell 3, record index 0 */
+        if (!csb_v22_gl_viewport_draw(
+                &viewport, profile, runtime, initial_palette,
+                view_projection, second, pixels, WIDTH * 4,
+                &viewport_quads)) goto cleanup;
+        for (i = 0; i < pixels; i += 4u)
+            scroll_viewport_changed +=
+                memcmp(saved + i, second + i, 3u) != 0;
+        group_record[0] = old_next[0];
+        group_record[1] = old_next[1];
+        dungeon.thing_type_counts[7] = old_count;
+        dungeon.thing_data_bases[7] = old_base;
+        if (scroll_viewport_changed < 50u ||
+            !csb_v22_gl_viewport_draw(
+                &viewport, profile, runtime, initial_palette,
+                view_projection, second, pixels, WIDTH * 4,
+                &viewport_quads) ||
+            memcmp(saved, second, pixels) != 0) goto cleanup;
+    }
+    printf("CSB V2.2 reusable GL: door=%d entrance=%d active=%d actors=%d uploads=%llu changed=%zu transitions=%zu palette_changed=%zu atmosphere_changed=%zu bloom_changed=%zu contact_changed=%zu viewport_contact_changed=%zu reflection_changed=%zu diffuse_ibl_changed=%zu integrated_reflection_changed=%zu temporal_changed=%zu temporal_blend_changed=%zu camera_reprojection_changed=%zu motion_blur_changed=%zu actor_motion_blur_changed=%zu actor_reorder=exact/duplicate-rejected viewport_temporal_changed=%zu viewport_motion_changed=%zu exposure_changed=%zu actor_changed=%zu group_changed=%zu active_changed=%zu turn_changed=%zu rock_changed=%zu rock_attack_changed=%zu scroll_changed=%zu scroll_viewport_changed=%zu viewport=door/entrance/palette/invalid/unresolved-gate/active-mummy/rockpile restored=yes\n",
            quads, entrance_quads, active_quads, active_actor_count,
            (unsigned long long)cached_uploads,
            changed, transitions, palette_changed,
@@ -1295,7 +1387,7 @@ int main(int argc, char **argv)
            viewport_temporal_changed, viewport_motion_changed,
            exposure_changed, actor_changed,
            group_changed, active_changed, turn_changed, rock_changed,
-           rock_attack_changed);
+           rock_attack_changed, scroll_changed, scroll_viewport_changed);
     ok = 1;
 cleanup:
     if (!ok) fprintf(stderr, "FAIL: reusable CSB V2.2 GL original-media probe: %s\n",
