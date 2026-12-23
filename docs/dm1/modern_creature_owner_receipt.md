@@ -19,3 +19,20 @@ receipt passed `test_m11_dm1_creature_host_presentation_receipt` with the
 original-media directory. This change does not add a Modern creature sprite
 or claim DOSBox-X visual parity for a creature encounter. The public Mummy
 pose still needs an emulator capture and a source-visible mask comparison.
+
+## Projected source pixels
+
+`M11_GameView_CopyDm1CreatureProjectedRgba` now copies the last successful
+classic F0115 creature blit's projected pixels. The copy is made from the
+actual selected native or derived asset, selected depth palette, mirror flag,
+and transparent index at draw time; it does not sample the later composited
+viewport. The API requires the same game-view owner, a current valid receipt,
+and enough caller-owned storage. It returns zero after frame reset or an
+unsupported draw. RGB expansion uses the active PC34 indexed palette.
+
+The original-media Mummy material test checks the copy size, rejects an
+undersized buffer, and compares every opaque copied pixel against the classic
+indexed blit converted through the same active palette. This proves the
+projected sprite copy for that bounded test. It does not yet prove that the
+public Mummy at `0x10a9` survives later wall, sensor, or foreground drawing,
+or match its final mask against DOSBox-X. The Modern sensor gate remains.

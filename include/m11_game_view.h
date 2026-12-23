@@ -4026,6 +4026,12 @@ typedef struct M11_Dm1CreatureHostPresentationReceipt {
 
 void M11_GameView_GetDm1CreatureHostPresentationReceipt(
     M11_Dm1CreatureHostPresentationReceipt* outReceipt);
+/* Copy the last completed F0115 creature blit's projected pixels. The alpha
+ * channel marks the source transparent index; later scene overdraw is not
+ * included. Capacity is in bytes. */
+int M11_GameView_CopyDm1CreatureProjectedRgba(
+    M11_GameViewState* state, unsigned char* rgba, unsigned int capacity,
+    unsigned int* outWidth, unsigned int* outHeight);
 
 /* Test-only entry to the production F0115 creature material route.  The
  * caller must provide a real initialized GRAPHICS.DAT asset loader. */
