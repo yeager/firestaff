@@ -2264,6 +2264,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     static uint8_t sourceItemRgba[27 * 10 * 4];
     static uint8_t sourceMummyRgba[64 * 82 * 4];
     static uint8_t sourceProjectileRgba[54 * 13 * 4];
+    static uint8_t sourceFloorArrowRgba[46 * 5 * 4];
     static uint8_t composed[OUT_W * OUT_H * 4];
     static Dm1ModernCamera previous;
     static int previousMap = -1;
@@ -2306,6 +2307,8 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     int liveT448ProjectileTrial = 0;
     int liveArrowProjectileTrial = 0;
     int liveArrowNextFrame = 0;
+    int liveFloorArrowTrial = 0;
+    int sourceFloorArrowBound = 0;
     int sourceMummyBound = 0;
     int liveD1Panel = 0;
     int liveD1Requested = 0;
@@ -2426,6 +2429,36 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
             liveArrowNextFrame = nextFrame;
         }
     }
+    if (sourceOwnershipEnabled && strcmp(sourceOwnershipEnabled, "1") == 0 &&
+        getenv("FIRESTAFF_DM1_MODERN_FLOOR_ARROW") &&
+        strcmp(getenv("FIRESTAFF_DM1_MODERN_FLOOR_ARROW"), "1") == 0 &&
+        mapIndex == 1 && view->world.party.mapX == 7 &&
+        view->world.party.mapY == 5 &&
+        (view->world.party.direction & 3) == 1) {
+        M11_Dm1FloorItemHostPresentationReceipt floorArrow = {0};
+        unsigned int sw = 0, sh = 0;
+        uint32_t checksum = 2166136261u;
+        M11_GameView_GetDm1FloorItemHostPresentationReceipt(&floorArrow);
+        if (floorArrow.valid && floorArrow.floorItemLane &&
+            M11_GameView_GetDm1FloorItemDrawCount() == 1u &&
+            floorArrow.sourceThing == 0x9415u &&
+            floorArrow.sourceMapIndex == 1 &&
+            floorArrow.sourceMapX == 8 && floorArrow.sourceMapY == 5 &&
+            floorArrow.sourceCell == 2 &&
+            floorArrow.graphicsId == 515 &&
+            floorArrow.destinationX == 120 && floorArrow.destinationY == 124 &&
+            floorArrow.destinationW == 46 && floorArrow.destinationH == 5 &&
+            floorArrow.transparentColor == 10 && !floorArrow.sourceMirrored &&
+            M11_GameView_CopyDm1FloorItemProjectedRgba((M11_GameViewState *)view,
+                sourceFloorArrowRgba, sizeof(sourceFloorArrowRgba), &sw, &sh) &&
+            sw == 46u && sh == 5u &&
+            M11_GameView_CopyDm1ModernStaticOwnership(
+                view, sourceStaticOwnership, sizeof(sourceStaticOwnership))) {
+            for (size_t i = 0; i < sw * sh * 4u; ++i)
+                checksum = (checksum ^ sourceFloorArrowRgba[i]) * 16777619u;
+            liveFloorArrowTrial = checksum == 0xced5598cu;
+        }
+    }
     liveT447Trial = sourceOwnershipEnabled &&
         strcmp(sourceOwnershipEnabled, "1") == 0 &&
         mapIndex == 1 && view->world.party.mapX == 6 &&
@@ -2485,15 +2518,18 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                 unsigned type = THING_GET_TYPE(thing);
                 /* Some source sensors own visible floor or wall ornaments. */
                 if (type == THING_TYPE_SENSOR &&
-                    !(liveT447Trial || liveArrowProjectileTrial)) return 0;
+                    !(liveT447Trial || liveArrowProjectileTrial ||
+                      liveFloorArrowTrial)) return 0;
                 if (type == THING_TYPE_DOOR && element == DUNGEON_ELEMENT_DOOR &&
                     (!view->world.things->doors ||
                      THING_GET_INDEX(thing) >= (unsigned)view->world.things->doorCount ||
                      (view->world.things->doors[THING_GET_INDEX(thing)].button &&
-                      !(liveT447Trial || liveArrowProjectileTrial)))) return 0;
+                      !(liveT447Trial || liveArrowProjectileTrial ||
+                        liveFloorArrowTrial)))) return 0;
                 if (!(type == THING_TYPE_DOOR && element == DUNGEON_ELEMENT_DOOR) &&
                     !(type == THING_TYPE_SENSOR &&
-                      (liveT447Trial || liveArrowProjectileTrial)) &&
+                      (liveT447Trial || liveArrowProjectileTrial ||
+                       liveFloorArrowTrial)) &&
                     !(type == THING_TYPE_TELEPORTER &&
                       element == DUNGEON_ELEMENT_TELEPORTER && !(square & 0x08)) &&
                     type != THING_TYPE_GROUP && type != THING_TYPE_WEAPON &&
@@ -2503,7 +2539,8 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                     return 0;
                 /* Wall alcove objects need a wall-facing source placement. */
                 if (element == DUNGEON_ELEMENT_WALL &&
-                    !(liveT447Trial || liveArrowProjectileTrial))
+                    !(liveT447Trial || liveArrowProjectileTrial ||
+                      liveFloorArrowTrial))
                     return 0;
                 thing = F0512_DUNGEON_GetThingNext_Compat(view->world.things, thing);
             }
@@ -2741,6 +2778,12 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                 thing = F0512_DUNGEON_GetThingNext_Compat(things, thing);
                 continue;
             }
+            if (liveFloorArrowTrial && type == THING_TYPE_WEAPON &&
+                thing == 0x9415u && x == 8 && z == 5) {
+                sourceFloorArrowBound = 1;
+                thing = F0512_DUNGEON_GetThingNext_Compat(things, thing);
+                continue;
+            }
             memset(&primitive, 0, sizeof(primitive));
             primitive.kind = DM1_MODERN_ITEM;
             primitive.width = primitive.height = 0.30f;
@@ -2876,6 +2919,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     }
     direction = view->world.party.direction & 3;
     if (liveT447Trial && !sourceMummyBound) return 0;
+    if (liveFloorArrowTrial && !sourceFloorArrowBound) return 0;
     if (liveT448ProjectileTrial) {
         Dm1ModernPrimitive projectile;
         Dm1ModernTexture texture = { sourceProjectileRgba, 54, 13, 54 * 4 };
@@ -2910,6 +2954,21 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
         projectile.materialId = 15;
         for (int c = 0; c < 3; ++c) scene.materials[15].baseColor[c] = 1.0f;
         if (!dm1_modern_scene_add_primitive(&scene, &projectile)) return 0;
+    }
+    if (liveFloorArrowTrial) {
+        Dm1ModernPrimitive floorArrow;
+        Dm1ModernTexture texture = { sourceFloorArrowRgba, 46, 5, 46 * 4 };
+        Dm1ModernCamera sourceCamera = {0};
+        sourceCamera.x = 7.5f;
+        sourceCamera.z = 5.5f;
+        sourceCamera.yawRadians = 0.0f;
+        sourceCamera.fieldOfViewRadians = 1.10f;
+        if (!dm1_modern_source_creature_from_pc34_rect(&sourceCamera,
+                1.0f, 120, 124, 46, 5, 0, &texture, &floorArrow)) return 0;
+        floorArrow.kind = DM1_MODERN_ITEM;
+        floorArrow.materialId = 13;
+        for (int c = 0; c < 3; ++c) scene.materials[13].baseColor[c] = 1.0f;
+        if (!dm1_modern_scene_add_primitive(&scene, &floorArrow)) return 0;
     }
     camera.x = view->world.party.mapX + 0.5f;
     camera.z = view->world.party.mapY + 0.5f;
@@ -2968,7 +3027,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                     view->world.party.mapX, view->world.party.mapY, x, z)) {
                 if (!(liveD1Requested && x == 5 && z == 9 &&
                       scene.sourceDoor[z][x].rawSquare == 0x93) &&
-                    !liveArrowProjectileTrial)
+                    !liveArrowProjectileTrial && !liveFloorArrowTrial)
                     gpuEligible = 0;
                 else if (liveD1Requested) liveD1Panel = 1;
             }
