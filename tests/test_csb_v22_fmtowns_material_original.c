@@ -38,6 +38,7 @@ int main(int argc, char **argv)
     static const int expected_height[] = {97, 39, 111, 88, 24, 24, 32, 88};
     uint8_t *graphics, *executable;
     uint8_t palette[256][3];
+    uint8_t light3[256][3];
     CSB_V22_MaterialPixel *pixels;
     CSB_V22_AtlasRect rects[CSB_V22_F31_SURFACE_COUNT];
     uint8_t *atlas;
@@ -57,8 +58,13 @@ int main(int argc, char **argv)
     if (!graphics || !executable || !pixels || !atlas || !detail ||
         !csb_v22_fmtowns_base_palette_rgb6(
             executable, executable_size, 0, palette) ||
+        !csb_v22_fmtowns_base_palette_rgb6(
+            executable, executable_size, 3, light3) ||
         palette[1][0] != 27 || palette[1][1] != 27 ||
-        palette[1][2] != 27) {
+        palette[1][2] != 27 ||
+        light3[7][0] != 0 || light3[7][1] != 0 ||
+        light3[7][2] != 0 || light3[8][0] != 36 ||
+        light3[8][1] != 0 || light3[8][2] != 0) {
         fputs("FAIL: original source palette or media\n", stderr);
         free(graphics); free(executable); free(pixels); free(atlas); free(detail);
         return 1;

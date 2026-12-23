@@ -8259,3 +8259,16 @@ the signal restores the V2.1 fallback. The bitmap pack field remains
 distinct. The focused headless mode probe passes 32/32 checks, including
 reset, pack removal, fallback and DM1 independence. No product caller sets
 the new signal yet, so this commit alone does not enable live CSB 3D.
+
+## F31 light-row 3 register order
+
+The original-media palette helper now applies each F31 executable color
+entry by its register index. ReDMCSB `VIDEODRV.C` `G8154_LIGHT3` has two
+successive entries for `0x18` and no entry for `0x17`; the later red
+entry wins. The standalone helper leaves the unwritten register at zero,
+while the live F0097 path retains the prior register value. Focused
+material tests pass with original English and Japanese executables and
+graphics, checking row 3 register 7 is unwritten and register 8 resolves
+to RGB6 (36,0,0), alongside the existing atlas, detail and environment
+checks. This fixes the helper's source-row representation; it does not
+claim an emulator same-state frame match.
