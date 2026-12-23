@@ -14,6 +14,8 @@ inscription draws and overflowing wall-sensor receipts. The ordinary sensor
 ornament pass has a precise mask; readable inscription glyphs still need one.
 Creature, projectile and other dynamic material binding is a
 separate renderer responsibility; this page does not claim their source pixels.
+The live presenter still needs a source-colored wall-ornament binding before
+general sensor-bearing views can be shown in Modern mode.
 Missing PC34 assets or unsupported editions leave the page unavailable.
 
 A local original-media test boots the English DOS PC3.4 archive and uses two
