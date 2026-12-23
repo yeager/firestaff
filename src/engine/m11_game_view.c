@@ -103944,6 +103944,8 @@ static void m11_game_view_draw_source(M11_GameViewState* state,
     int avgFood = 0;
     int avgWater = 0;
     int retainDm2DosMveFrame = 0;
+    const char* creatureFinalIndexDiagnostic =
+        getenv("FIRESTAFF_DM1_CREATURE_FINAL_INDEX_DIAGNOSTIC");
     char champion[24];
     if (!framebuffer || framebufferWidth <= 0 || framebufferHeight <= 0) {
         return;
@@ -105182,7 +105184,9 @@ static void m11_game_view_draw_source(M11_GameViewState* state,
                   M11_VIEWPORT_X, M11_VIEWPORT_Y,
                   M11_VIEWPORT_W, M11_VIEWPORT_H, M11_COLOR_BLACK);
     m11_draw_viewport(state, framebuffer, framebufferWidth, framebufferHeight);
-    if (s_m11_dm1_creature_draws.owner == state &&
+    if (creatureFinalIndexDiagnostic &&
+        strcmp(creatureFinalIndexDiagnostic, "1") == 0 &&
+        s_m11_dm1_creature_draws.owner == state &&
         !s_m11_dm1_creature_draws.overflow && framebufferWidth >= DM1_VIEWPORT_W &&
         framebufferHeight >= M11_VIEWPORT_Y + DM1_VIEWPORT_H) {
         for (unsigned int row = 0; row < DM1_VIEWPORT_H; ++row)

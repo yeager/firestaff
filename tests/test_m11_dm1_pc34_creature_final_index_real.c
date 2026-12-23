@@ -29,6 +29,14 @@ int main(void)
     M11_GameView_Draw(&state, frame, 320, 200);
     if (M11_GameView_GetDm1CreatureDrawOverflow() ||
         M11_GameView_GetDm1CreatureDrawCount() != 5u) return 2;
+    if (getenv("FIRESTAFF_TEST_DM1_CREATURE_FINAL_INDEX_DISABLED")) {
+        unsigned int width = 0, height = 0;
+        int captured = M11_GameView_CopyDm1CreatureDrawFinalIndexStatus(
+            &state, 0, status, sizeof(status), &width, &height);
+        M11_GameView_Shutdown(&state);
+        M11_Render_Shutdown();
+        return captured ? 8 : 0;
+    }
     for (unsigned int draw = 0; draw < 5u; ++draw) {
         unsigned int width = 0, height = 0;
         if (!M11_GameView_CopyDm1CreatureDrawFinalIndexStatus(

@@ -4058,7 +4058,9 @@ int M11_GameView_CopyDm1CreatureDrawProjectedRgba(
     unsigned char* rgba, unsigned int capacity,
     unsigned int* outWidth, unsigned int* outHeight);
 
-/* Diagnostic final-index comparison for one F0115 cutout. Values are:
+/* Opt-in diagnostic final-index comparison for one F0115 cutout. Enable the
+ * viewport snapshot with FIRESTAFF_DM1_CREATURE_FINAL_INDEX_DIAGNOSTIC=1.
+ * Values are:
  * 0 transparent, 1 same final index (candidate visibility), 2 changed final
  * index, 3 covered by a later opaque creature draw. A same index does not
  * prove ownership: another source pass may write that same palette value.

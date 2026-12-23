@@ -14559,7 +14559,13 @@ if(BUILD_TESTING)
         COMMAND test_m11_dm1_pc34_creature_final_index_real)
     set_tests_properties(m11_dm1_pc34_creature_final_index_real PROPERTIES
         SKIP_RETURN_CODE 77 TIMEOUT 120
-        ENVIRONMENT "FIRESTAFF_DM1_PC34_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_DOS_EN_Version-34.zip"
+        ENVIRONMENT "FIRESTAFF_DM1_PC34_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_DOS_EN_Version-34.zip;FIRESTAFF_DM1_CREATURE_FINAL_INDEX_DIAGNOSTIC=1"
+        LABELS "dm1;dos;pc34;real-media;creatures;source-diagnostics;skip-safe")
+    add_test(NAME m11_dm1_pc34_creature_final_index_disabled_real
+        COMMAND test_m11_dm1_pc34_creature_final_index_real)
+    set_tests_properties(m11_dm1_pc34_creature_final_index_disabled_real PROPERTIES
+        SKIP_RETURN_CODE 77 TIMEOUT 120
+        ENVIRONMENT "FIRESTAFF_DM1_PC34_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_DOS_EN_Version-34.zip;FIRESTAFF_DM1_CREATURE_FINAL_INDEX_DIAGNOSTIC=0;FIRESTAFF_TEST_DM1_CREATURE_FINAL_INDEX_DISABLED=1"
         LABELS "dm1;dos;pc34;real-media;creatures;source-diagnostics;skip-safe")
     add_test(NAME m11_dm1_pc34_level9_cross_floor_gem_real
         COMMAND test_m11_dm1_pc34_floor_object_sensor_real)

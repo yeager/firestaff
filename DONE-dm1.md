@@ -10997,8 +10997,9 @@ impact remains intact. See `docs/dm1/modern_source_projectile_draws.md`.
 
 ## PC34 creature final-index diagnostics (2026-12-23)
 
-The ordered F0115 creature cutouts now retain the completed source viewport's
-indexed pixels for a separate, bounded per-draw comparison. The API reports
+With `FIRESTAFF_DM1_CREATURE_FINAL_INDEX_DIAGNOSTIC=1`, the ordered F0115
+creature cutouts retain the completed source viewport's indexed pixels for a
+separate, bounded per-draw comparison. The API reports
 transparent, same-index, changed-index, and later-creature-covered pixels;
 same-index pixels remain candidates rather than proven owners. The authentic
 map1 `(0,19,E)` five-creature frame has 3,683 same-index, 123 changed-index,
