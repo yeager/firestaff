@@ -135,7 +135,8 @@ int main(void)
                 (unsigned int)(receipt.destinationX + (int)x);
             if (!projected[source + 3u]) continue;
             ++opaque;
-            if (memcmp(projected + source, rgbPalette[framebuffer[target]], 3u)) {
+            if (memcmp(projected + source,
+                       rgbPalette[0x10u | (framebuffer[target] & 15u)], 3u)) {
                 fprintf(stderr, "creature projected pixel differs from classic blit\n");
                 M11_GameView_Shutdown(&state);
                 return 1;

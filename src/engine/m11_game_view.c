@@ -106971,9 +106971,13 @@ int M11_GameView_CopyDm1CreatureProjectedRgba(
         unsigned char pixel = s_m11_dm1_creature_projected.indexed[i];
         if (pixel == 255u) memset(rgba + i * 4u, 0, 4u);
         else {
-            rgba[i * 4u] = palette[pixel][0];
-            rgba[i * 4u + 1u] = palette[pixel][1];
-            rgba[i * 4u + 2u] = palette[pixel][2];
+            /* ReDMCSB VIDEODRV.C F8161/F8151 presents C007 through VGA
+             * bank 16. The captured sprite has already selected its D1/D2/D3
+             * source color, but remains in the raw F0128 4-bit buffer. */
+            const unsigned int presented = 0x10u | (pixel & 15u);
+            rgba[i * 4u] = palette[presented][0];
+            rgba[i * 4u + 1u] = palette[presented][1];
+            rgba[i * 4u + 2u] = palette[presented][2];
             rgba[i * 4u + 3u] = 255u;
         }
     }

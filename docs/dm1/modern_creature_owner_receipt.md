@@ -28,7 +28,9 @@ actual selected native or derived asset, selected depth palette, mirror flag,
 and transparent index at draw time; it does not sample the later composited
 viewport. The API requires the same game-view owner, a current valid receipt,
 and enough caller-owned storage. It returns zero after frame reset or an
-unsupported draw. RGB expansion uses the active PC34 indexed palette.
+unsupported draw. RGB expansion uses the active PC34 indexed palette at presented VGA bank 16,
+matching ReDMCSB `VIDEODRV.C` F8161/F8151. The raw F0128 blit uses bank 0
+before viewport presentation.
 
 The original-media Mummy material test checks the copy size, rejects an
 undersized buffer, and compares every opaque copied pixel against the classic

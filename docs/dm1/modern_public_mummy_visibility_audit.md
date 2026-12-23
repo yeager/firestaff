@@ -15,10 +15,11 @@ restored after capture; the original-media archive and route inputs did not
 change. At T447, the party was at map 1 `(6,0,S)`. The real C04 owner was
 `0x10a9` in `(6,1)`. The last classic creature receipt selected graphic 613
 at absolute framebuffer rectangle `(80,62) 64×82`. Its projected copy had
-1,880 opaque pixels, but only 189 RGB pixels matched the final classic frame
-at the same coordinates. Later source drawing therefore substantially changes
-or covers that particular blit. A Modern binding to the last receipt would
-not reproduce the visible creature.
+1,880 opaque pixels. The initial comparison matched only 189 because the
+projected RGBA helper used raw palette bank 0 while ReDMCSB `VIDEODRV.C`
+F8161/F8151 presents C007 through VGA bank 16. After correcting that helper,
+all 1,880 opaque pixels match the final classic frame at the same coordinates.
+No later source draw changes the creature pixels in this measured pose.
 
 The diagnostic Classic 224×136 viewport has private SHA-256
 `ca9ff177f3046dfc0013bf377ec14f96b703fce0c93953e0e298304435c8d17a`.
@@ -30,5 +31,6 @@ same-state parity measurement. The live Modern sensor gate remains in place.
 
 Next, capture both renderers at the same game tick and source Aspect, then
 identify the final creature draw after F0115 overdraw before admitting a
-Modern sprite. The current last-blit receipt is useful source evidence but
-is not a final visible-mask oracle for this encounter.
+Modern sprite. The corrected last-blit receipt is a final visible-mask oracle for this
+Firestaff Classic T447 pose. The unsynchronized DOSBox-X capture still does
+not establish original-binary parity for that pose.
