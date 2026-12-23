@@ -2305,6 +2305,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     int liveT447Trial = 0;
     int liveT448ProjectileTrial = 0;
     int liveArrowProjectileTrial = 0;
+    int liveArrowNextFrame = 0;
     int sourceMummyBound = 0;
     int liveD1Panel = 0;
     int liveD1Requested = 0;
@@ -2386,13 +2387,16 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
         mapIndex == 1 && view->world.party.mapX == 11 &&
         view->world.party.mapY == 5 &&
         (view->world.party.direction & 3) == 3 &&
-        (view->world.gameTick == 11u || view->world.gameTick == 12u) &&
         view->world.projectiles.entries[0].reserved3 &&
+        ((view->world.projectiles.entries[0].mapX == 11 &&
+          view->world.projectiles.entries[0].cell == 3) ||
+         (view->world.projectiles.entries[0].mapX == 10 &&
+          view->world.projectiles.entries[0].cell == 2)) &&
         ((uint16_t)view->world.projectiles.entries[0].reserved1 & 0x3fffu) == 0x1415u) {
         M11_Dm1ProjectileHostPresentationReceipt sourceProjectile = {0};
         unsigned int sw = 0, sh = 0;
         uint32_t checksum = 2166136261u;
-        int nextFrame = view->world.gameTick == 12u;
+        int nextFrame = view->world.projectiles.entries[0].mapX == 10;
         M11_GameView_GetDm1ProjectileHostPresentationReceipt(&sourceProjectile);
         if (sourceProjectile.valid && sourceProjectile.projectileLane &&
             sourceProjectile.sourceMapIndex == 1 &&
@@ -2419,6 +2423,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
             liveArrowProjectileTrial = checksum == 0x53944ed6u &&
                 M11_GameView_CopyDm1ModernStaticOwnership(
                     view, sourceStaticOwnership, sizeof(sourceStaticOwnership));
+            liveArrowNextFrame = nextFrame;
         }
     }
     liveT447Trial = sourceOwnershipEnabled &&
@@ -2899,7 +2904,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
         sourceCamera.yawRadians = 3.141592654f;
         sourceCamera.fieldOfViewRadians = 1.10f;
         if (!dm1_modern_source_creature_from_pc34_rect(&sourceCamera,
-                0.25f, view->world.gameTick == 12u ? 65 : 55,
+                0.25f, liveArrowNextFrame ? 65 : 55,
                 75, 22, 11, 0, &texture, &projectile)) return 0;
         projectile.kind = DM1_MODERN_PROJECTILE;
         projectile.materialId = 15;

@@ -216,6 +216,11 @@ int main(void)
     REQUIRE(hp>0&&g->count==0&&g->cells==0xff,"genuine live centered Screamer positive-hit precondition");
     fprintf(stderr,"controlled throw pose1:%d,%d,%d Screamer2=%d,%d cells=%02x HP=%u tick=%u\n",
             s.world.party.mapX,s.world.party.mapY,s.world.party.direction,gx,gy,g->cells,hp,(unsigned)s.world.gameTick);
+    if(getenv("FIRESTAFF_DM1_ARROW_DELAY_BEFORE_THROW")) {
+        (void)M11_GameView_AdvanceIdleTick(&s);
+        fprintf(stderr,"ARROW_DELAY tick=%u groupHP=%u groupPos=%d,%d\n",
+            (unsigned)s.world.gameTick,g->health[0],gx,gy);
+    }
     unsigned int rawC14Before=2166136261u;
     for(int k=0;k<s.world.things->projectileCount*8;k++)
         rawC14Before=(rawC14Before^s.world.things->rawThingData[THING_TYPE_PROJECTILE][k])*16777619u;
@@ -379,7 +384,10 @@ int main(void)
             int copied=M11_GameView_CopyDm1ProjectileProjectedRgba(&s,followRgba,sizeof(followRgba),&fw,&fh);
             if(copied)for(unsigned int ii=0;ii<fw*fh*4u;ii++)fhsh=(fhsh^followRgba[ii])*16777619u;
             fprintf(stderr,"ARROW_FOLLOW tick=%u retry=%d dispatched=%d active=%d pose=%d:%d,%d cell=%d thing=%04x receipt=%d gfx=%d rect=%d,%d,%d,%d src=%d:%d,%d material=%d transparent=%d flip=%d hash=%08x\n",(unsigned)s.world.gameTick,retry,dispatched,s.world.projectiles.entries[index].reserved3,s.world.projectiles.entries[index].mapIndex,s.world.projectiles.entries[index].mapX,s.world.projectiles.entries[index].mapY,s.world.projectiles.entries[index].cell,(unsigned short)s.world.projectiles.entries[index].reserved1,follow.valid,follow.graphicsId,follow.destinationX,follow.destinationY,follow.destinationW,follow.destinationH,follow.sourceMapIndex,follow.sourceMapX,follow.sourceMapY,follow.objectMaterial,follow.transparentColor,follow.flipFlags,fhsh);
-            if(s.world.gameTick==12u&&getenv("FIRESTAFF_DM1_ARROW_PROJECTILE_HOST_PROBE")) {
+            if(s.world.projectiles.entries[index].reserved3&&
+               s.world.projectiles.entries[index].mapX==10&&
+               s.world.projectiles.entries[index].cell==2&&
+               getenv("FIRESTAFF_DM1_ARROW_PROJECTILE_HOST_PROBE")) {
                 static uint16_t followIds[448u*272u];
                 unsigned int opaque=0,mismatch=0;
                 REQUIRE(follow.valid&&follow.projectileLane&&follow.sourceMapIndex==1&&
