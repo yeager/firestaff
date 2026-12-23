@@ -74834,6 +74834,16 @@ static int m11_draw_dm1_f0115_floor_item_sprite(
      * blit. Keep the exact final F0791 destination and its source THING so
      * C080 cannot pick an unseen neighbour from the compact chain. */
     if (drawn && thing != THING_NONE && thing != THING_ENDOFLIST) {
+        if (state && s_m11_dm1_floor_item_host_presentation_receipt.valid &&
+            s_m11_dm1_floor_item_host_presentation_receipt.floorItemLane) {
+            M11_Dm1FloorItemHostPresentationReceipt* item =
+                &s_m11_dm1_floor_item_host_presentation_receipt;
+            item->sourceThing = thing;
+            item->sourceMapIndex = state->world.party.mapIndex;
+            item->sourceMapX = mapX;
+            item->sourceMapY = mapY;
+            item->sourceCell = (int)THING_GET_CELL(thing);
+        }
         if (m11_is_dm1_media009(state) &&
             s_m11_dm1_media009_floor_item_projected.owner == state) {
             M11_Dm1Media009ItemTransportReceipt* transport =
@@ -106612,6 +106622,42 @@ int M11_GameView_CopyDm1FloorItemProjectedIndexed(
     *outWidth = width;
     *outHeight = height;
     *outTransparentColor = receipt->transparentColor;
+    return 1;
+}
+
+int M11_GameView_CopyDm1FloorItemProjectedRgba(
+    M11_GameViewState* state, unsigned char* rgba, unsigned int capacity,
+    unsigned int* outWidth, unsigned int* outHeight)
+{
+    const M11_Dm1FloorItemHostPresentationReceipt* receipt =
+        &s_m11_dm1_floor_item_host_presentation_receipt;
+    uint8_t indexed[224u * 136u], palette[256][3];
+    unsigned int width = 0, height = 0, count, i;
+    int transparent = -1;
+    if (!state || !rgba || !outWidth || !outHeight || !receipt->valid ||
+        !receipt->floorItemLane || !receipt->sourceThing ||
+        receipt->destinationW < 1 || receipt->destinationW > 224 ||
+        receipt->destinationH < 1 || receipt->destinationH > 136 ||
+        !M11_GameView_CopyDm1FloorItemProjectedIndexed(
+            state, indexed, sizeof(indexed), &width, &height, &transparent) ||
+        width > capacity / (height * 4u) || transparent < 0 ||
+        transparent > 255 || !M11_Render_CopyIndexedPaletteRgb8(palette))
+        return 0;
+    count = width * height;
+    for (i = 0; i < count; ++i) {
+        unsigned char pixel = indexed[i];
+        if (pixel == (unsigned char)transparent) {
+            memset(rgba + i * 4u, 0, 4u);
+        } else {
+            unsigned int banked = 0x10u | (pixel & 15u);
+            rgba[i * 4u] = palette[banked][0];
+            rgba[i * 4u + 1u] = palette[banked][1];
+            rgba[i * 4u + 2u] = palette[banked][2];
+            rgba[i * 4u + 3u] = 255u;
+        }
+    }
+    *outWidth = width;
+    *outHeight = height;
     return 1;
 }
 

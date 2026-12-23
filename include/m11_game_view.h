@@ -3774,6 +3774,8 @@ void M11_GameView_ProbeGetD2R2WriteTrace(M11_D2R2WriteTrace* outTrace);
 typedef struct M11_Dm1FloorItemHostPresentationReceipt {
     int valid;
     int floorItemLane;
+    unsigned short sourceThing;
+    int sourceMapIndex, sourceMapX, sourceMapY, sourceCell;
     int graphicsId;
     int transparentColor;
     int usesF0791Blit;
@@ -3831,6 +3833,12 @@ int M11_GameView_CopyDm1FloorItemProjectedIndexed(
     M11_GameViewState* state, unsigned char* pixels, unsigned int capacity,
     unsigned int* outWidth, unsigned int* outHeight,
     int* outTransparentColor);
+
+/* Copy the last source-owned F0115 floor-item rectangle with the active
+ * VIDEODRV viewport palette. Caller owns RGBA pixels; no Modern admission. */
+int M11_GameView_CopyDm1FloorItemProjectedRgba(
+    M11_GameViewState* state, unsigned char* rgba, unsigned int capacity,
+    unsigned int* outWidth, unsigned int* outHeight);
 
 /* Indexed same-value counts for the last MEDIA009 F0132 floor-item rectangle.
  * The final count compares VIDEODRV's banked 0x10|source-index values.
