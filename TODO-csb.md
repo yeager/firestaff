@@ -3709,6 +3709,13 @@ Thing classes and live palette/animation changes remain unsupported.
 The Linux CMake build now compiles the separate V2.2 GPU bridge; link it into
 M11 only with a tested V2.2 admission and frame lifetime route. Verify the
 final executable link and original-media gameplay on both F31 editions.
+The M11 launch menu currently resolves an unavailable CSB V2.2 request to
+V2.1 and rewrites the selected graphics setting before the F31 boot profile
+is loaded (`main_loop_m11.c`:11634-11663).
+An M11 frame hook alone therefore cannot make V2.2 selectable: integrate
+the source-3D admission signal with the F31-only launch decision and verify
+the requested mode survives through boot, runtime presentation and return
+to the launcher. Keep other CSB editions on their existing fallback.
 The offscreen motion buffer now tracks bounded actor translations by source
 group/member identity, even when draw order changes. Verify an authentic
 moving-creature sequence against an emulator gameplay capture and test
