@@ -3676,3 +3676,8 @@ verified with both original F31 media editions, but V2.2 remains outside
 the M11 gameplay loop. Connect its frame to the Modern mode texture and
 retain the original UI/input layout, then verify mode switching, pacing,
 resource lifetime and same-state emulator comparison in live gameplay.
+The CSB-owned frame bridge now combines the GL session and compositor
+atomically for a scaled RGBA source page. Wire that bridge into M11's
+Modern presentation path when its shared files are free, and add its GPU
+sources to the relevant build target. The original-media probe covers its
+output and rejection contract, not on-screen frame timing.

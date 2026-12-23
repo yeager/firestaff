@@ -1949,6 +1949,18 @@ archives were hash-checked. These dummy-driver routes verify the tested menu
 selection and CSB-only runtime path, not physical input, native display, or
 visual parity.
 
+## V2.2 owned frame bridge
+
+A CSB-only frame bridge now owns the hidden GL session and its bounded
+224x136 viewport buffer at 1x to 4x scale. Its draw call accepts a scaled
+source RGBA page, renders the current source pose, and publishes only the
+source-coordinate dungeon rectangle. Rejected rendering or invalid frame
+bounds leave the caller's page unchanged. Both original F31 editions pass
+an offscreen GPU test comparing its complete 640x400 output byte-for-byte
+with the separately tested session plus compositor, then checking that an
+undersized destination cannot change any pixel. This verifies the frame
+handoff contract, not live M11 presentation or gameplay parity.
+
 - 2026-12-02: Re-ran the mixed authentic-media M12 launcher matrix on current
   source. With FM Towns, Atari ST, and Amiga media installed, automatic
   selection chose the FM Towns campaign; platform cards selected the original

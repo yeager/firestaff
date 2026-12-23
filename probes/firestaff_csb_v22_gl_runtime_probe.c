@@ -12,6 +12,7 @@
 #include "csb_v22_gl_renderer.h"
 #include "csb_v22_gl_viewport.h"
 #include "csb_v22_gl_session.h"
+#include "csb_v22_gl_frame_bridge.h"
 #include "csb_v22_viewport_composite.h"
 #include "csb_v22_live_material_f31.h"
 #include "csb_v22_live_scene_pc34.h"
@@ -584,6 +585,8 @@ int main(int argc, char **argv)
         const size_t frame_bytes = (size_t)FRAME_W * FRAME_H * 4u;
         uint8_t *view = (uint8_t *)malloc(view_bytes);
         uint8_t *frame = (uint8_t *)malloc(frame_bytes);
+        uint8_t *bridged = (uint8_t *)malloc(frame_bytes);
+        CSB_V22_GLFrameBridge bridge = {0};
         int origin_y = runtime->variant_id == CSB_V1_VARIANT_FMTOWNS_JA
             ? 62 : 66;
         int x, y, composed = 0;
@@ -613,8 +616,29 @@ int main(int argc, char **argv)
                 }
         }
         csb_v22_gl_session_close(&session);
+        if (composed && bridged) {
+            memset(bridged, 0x5a, frame_bytes);
+            composed = csb_v22_gl_frame_bridge_open(
+                &bridge, 2, profile, initial_palette) &&
+                csb_v22_gl_frame_bridge_draw(
+                    &bridge, profile, runtime, initial_palette,
+                    view_projection, bridged, frame_bytes, FRAME_W * 4,
+                    &viewport_quads) &&
+                memcmp(bridged, frame, frame_bytes) == 0 &&
+                SDL_GL_GetCurrentContext() == context;
+            if (composed) {
+                memcpy(bridged, frame, frame_bytes);
+                composed = !csb_v22_gl_frame_bridge_draw(
+                    &bridge, profile, runtime, initial_palette,
+                    view_projection, bridged, frame_bytes - 1u,
+                    FRAME_W * 4, &viewport_quads) &&
+                    memcmp(bridged, frame, frame_bytes) == 0;
+            }
+        }
+        csb_v22_gl_frame_bridge_close(&bridge);
         free(view);
         free(frame);
+        free(bridged);
         if (!composed || SDL_GL_GetCurrentContext() != context)
             goto cleanup;
     }

@@ -1,0 +1,32 @@
+#ifndef FIRESTAFF_CSB_V22_GL_FRAME_BRIDGE_H
+#define FIRESTAFF_CSB_V22_GL_FRAME_BRIDGE_H
+
+#include "csb_v22_gl_session.h"
+
+typedef struct CSB_V22_GLFrameBridge {
+    CSB_V22_GLSession session;
+    uint8_t *viewport_rgba;
+    size_t viewport_size;
+    int scale;
+} CSB_V22_GLFrameBridge;
+
+/* SDL video must be initialized. Keep this object on the render thread.
+ * Frame is an already scaled source 320x200 RGBA page; only its original
+ * dungeon viewport is replaced. A rejected frame leaves it unchanged. */
+int csb_v22_gl_frame_bridge_open(
+    CSB_V22_GLFrameBridge *bridge, int scale,
+    const CSB_V1_BootProfile *profile,
+    const uint8_t active_palette_rgb6[16][3]);
+
+int csb_v22_gl_frame_bridge_draw(
+    CSB_V22_GLFrameBridge *bridge,
+    const CSB_V1_BootProfile *profile,
+    const CSB_V1_RuntimeProfile *runtime,
+    const uint8_t active_palette_rgb6[16][3],
+    const float view_projection[16],
+    uint8_t *frame_rgba, size_t frame_size, int frame_stride,
+    int *out_quads);
+
+void csb_v22_gl_frame_bridge_close(CSB_V22_GLFrameBridge *bridge);
+
+#endif
