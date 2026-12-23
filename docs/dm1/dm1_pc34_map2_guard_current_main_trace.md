@@ -907,3 +907,26 @@ has local log SHA-256
 `5d3117c5f3b6953bca1980c862ebc5645999cf823e1aa117c790de013cd1ab69`
 in `.codex-scratch/map5-eye-reverse-buttons-resumed`. Trial controller
 changes were reverted.
+
+## Second native CALM attempt at the southern Eye
+
+A bounded original-media replay equipped IAIDO's owned Teowand in the right
+hand through public inventory input at `(18,22,E)`. The trial skipped the
+normal REST prerequisite solely to observe the live adjacent Eye43 and used
+one extra diagnostic profile flag. Native F0401 logged the actual fear rolls:
+at T31694, draw 9 against resistance 10; after the native action cooldown,
+at T31704, draw 6 against resistance 10. Both public CALM clicks were
+accepted and each set cooldown to nine, but both rolls were resisted. Eye43
+remained at `(19,22)` with 81 HP. Its behavior changed from APPROACH (7) to
+ATTACK (6) by T31704, without a fleeing phase. At T31710 party HP reached
+`32/72/1`, breaching the `24/40/24` safety gate. No safe passage or third
+Iron key pickup resulted. The earlier cloned pre-click RNG draws did not
+represent the native F0401 rolls, so the actual rolls above govern this
+conclusion. All trial controller and read-only engine instrumentation was
+reverted. The run exited 1; the original archive remained unchanged. Local
+receipt: `.codex-scratch/map5-eye-second-calm/run-v72q5du4`, profile SHA-256
+`ac25a3937468dafc7c4d45899659f6f5a46803bd69c42433f124a19e2488b411`,
+archive SHA-256
+`6d9ce72e827e066d5dd4a9294f0258801bbb32e7cdbe09a20e6b47308fd46a33`,
+log SHA-256
+`eb9d1df1981fb9e6a97c1db1965fe23bc6d61a5ce865c4287b814e6ae20d78f2`.
