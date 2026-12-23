@@ -347,6 +347,26 @@ int main(int argc, char **argv)
         if (!prior_blend) glDisable(GL_BLEND);
         printf("CSB V2.2 host scissor/blend: frame=exact state=restored\n");
     }
+    {
+        GLboolean prior_depth = glIsEnabled(GL_DEPTH_TEST);
+        GLboolean prior_cull = glIsEnabled(GL_CULL_FACE);
+        glDisable(GL_DEPTH_TEST);
+        glDisable(GL_CULL_FACE);
+        if (!csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
+                                      first, pixels, WIDTH * 4) ||
+            glIsEnabled(GL_DEPTH_TEST) || glIsEnabled(GL_CULL_FACE))
+            goto cleanup;
+        glEnable(GL_DEPTH_TEST);
+        glEnable(GL_CULL_FACE);
+        if (!csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
+                                      second, pixels, WIDTH * 4) ||
+            memcmp(first, second, pixels) != 0 ||
+            !glIsEnabled(GL_DEPTH_TEST) || !glIsEnabled(GL_CULL_FACE))
+            goto cleanup;
+        if (!prior_depth) glDisable(GL_DEPTH_TEST);
+        if (!prior_cull) glDisable(GL_CULL_FACE);
+        printf("CSB V2.2 host depth/cull: frame=exact state=restored\n");
+    }
     if (!csb_v22_gl_renderer_set_bloom(&renderer, 0.0f) ||
         !csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
                                   second, pixels, WIDTH * 4)) goto cleanup;

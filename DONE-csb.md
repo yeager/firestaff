@@ -8996,3 +8996,9 @@ starts with a one-pixel scissor and additive blending enabled, and
 verify both enable flags remain set after the draw. This protects the
 isolated viewport from two common SDL/GL host states. The full M11 GL
 state contract and real gameplay integration remain open.
+
+The renderer also restores the caller's depth-test and face-culling
+enable flags after its scene and post passes. English and Japanese
+original-media GPU probes compare exact frames under both initial flag
+states and verify those states after each draw. Other M11 GL bindings
+and real gameplay remain open.
