@@ -9442,3 +9442,15 @@ The isolated GPU probe on EN/JP original DUNGEON/GRAPHICS/executable media
 passes for fireball, slime, default, poison and three event-directed
 lightning poses; missing-event rejection and baseline restoration pass.
 Original emulator pose parity remains open.
+
+## CSB F31 D0C explosion pattern source selection (2026-12-23)
+
+ReDMCSB `DEFS.H`:2390 defines F31 `M636=489`. `DUNVIEW.C`
+F0115:6025-6054 chooses three source pattern images for each fire,
+spell and poison aspect, with the size bucket from `Attack>>5`; smoke
+reuses poison's pattern with palette changes. The V2.2 material decoder
+now exposes this bounded selection without admitting the image as a D0C
+GPU effect. Original EN/JP `GRAPHICS.DAT` tests check all nine item
+hashes and dimensions, source index-10 alpha, and smoke's 6/7 remap.
+The F31 `F0133` repeated pattern fill, random phase, and matched
+emulator composition are still open; D0C remains gated in the renderer.

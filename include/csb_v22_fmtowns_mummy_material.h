@@ -410,6 +410,14 @@ int csb_v22_fmtowns_explosion_aspect_build(
     uint8_t *output_rgba, size_t output_size,
     int *out_width, int *out_height);
 
+/* F31 F0115 D0C M636 pattern source; aspect 0..3 includes smoke,
+ * and attack selects the small/medium/large source item. Material only. */
+int csb_v22_fmtowns_explosion_pattern_build(
+    const uint8_t *graphics, size_t graphics_size,
+    const uint8_t palette_rgb6[256][3], int aspect, int attack,
+    uint8_t *output_rgba, size_t output_size,
+    int *out_width, int *out_height);
+
 /* F31 F0115 C14 pseudo-Thing 0xff80 fireball; material only. */
 int csb_v22_fmtowns_fireball_projectile_build(
     const uint8_t *graphics, size_t graphics_size,
