@@ -23,3 +23,20 @@ The native bitmap is copied with the same nearest-neighbor and flip rules
 as `M11_AssetLoader_BlitScaled`/`BlitScaledMirror`; ReDMCSB `DUNVIEW.C`
 F0115:5635–5900 and F0142/G0209 own the material selection, and
 `VIDEODRV.C` F8161/F8151 presents the indexed result through VGA bank 16.
+
+## Test-only Modern scene placement
+
+The opt-in `m11_dm1_pc34_public_projectile_modern_scene_probe` places the
+copied G523 RGBA at its authenticated rectangle in a 448×272 CPU Modern
+scene. The same pose also includes source Mummy G613, button G315, and floor
+Scroll G500 sprites as separate scene primitives. The projectile has 1,752
+expected opaque output pixels after 2× scaling; all 1,752 match the Modern
+material mask, with zero mismatches. Mummy, button and final-visible Scroll
+masks also have zero mismatches (button 240 pixels, Scroll 16). The projectile
+and Mummy opaque masks do not overlap at this pose. All 1,752 projectile
+pixels correspond to the 438 source pixels that match final Classic RGB.
+The tone-mapped Modern projectile differs by 37.979/255 mean absolute RGB;
+a test-only source-color pass after tone mapping restores every projectile
+pixel to final Classic RGB. Warm four-primitive CPU render measured 11.212 ms
+at 448×272 in this fixture. This does not establish full-scene color parity,
+GPU timing, or other projectile poses. No live Modern binding was enabled.

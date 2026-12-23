@@ -1196,6 +1196,192 @@ static int probe_legal_mummy_retreat(M11_GameViewState* state,
     return 1;
 }
 
+static int verify_public_projectile_modern_scene(
+    M11_GameViewState* state, const unsigned char* classic,
+    const M11_Dm1ProjectileHostPresentationReceipt* projectile,
+    const unsigned char* projectileRgba, unsigned int projectileW,
+    unsigned int projectileH)
+{
+    enum { W = 448, H = 272, CW = 64, CH = 82 };
+    unsigned char creatureRgba[CW * CH * 4u];
+    unsigned char buttonRgba[16u * 19u * 4u];
+    unsigned char itemRgba[17u * 3u * 4u];
+    uint8_t rgb[256][3];
+    M11_Dm1CreatureHostPresentationReceipt creature = {0};
+    M11_Dm1FloorItemHostPresentationReceipt item = {0};
+    const M11_AssetSlot* buttonAsset = NULL;
+    Dm1ModernTexture projectileTexture = {
+        projectileRgba, (int)projectileW, (int)projectileH,
+        (int)projectileW * 4};
+    Dm1ModernTexture creatureTexture = {creatureRgba, CW, CH, CW * 4};
+    Dm1ModernTexture buttonTexture = {buttonRgba, 16, 19, 16 * 4};
+    Dm1ModernTexture itemTexture = {itemRgba, 17, 3, 17 * 4};
+    Dm1ModernCamera camera = {0};
+    Dm1ModernPrimitive projectilePrimitive = {0}, creaturePrimitive = {0};
+    Dm1ModernPrimitive buttonPrimitive = {0}, itemPrimitive = {0};
+    Dm1ModernScene* scene = NULL;
+    Dm1ModernFrame modern = {0};
+    unsigned char* tonemapped = NULL;
+    unsigned int cw = 0, ch = 0, iw = 0, ih = 0;
+    unsigned int sourceOpaque = 0, sourceMatching = 0;
+    unsigned int modernOpaque = 0, maskMismatch = 0, creatureMismatch = 0;
+    unsigned int postToneMismatch = 0, overlap = 0;
+    unsigned int buttonOpaque = 0, buttonMismatch = 0;
+    unsigned int itemOpaque = 0, itemMismatch = 0;
+    unsigned long long colorError = 0;
+    clock_t start;
+    int x, y, ok = 0;
+    if (!state || !classic || !projectile || !projectileRgba ||
+        projectileW != 54u || projectileH != 13u ||
+        !M11_Render_CopyIndexedPaletteRgb8(rgb)) return 0;
+    M11_GameView_GetDm1CreatureHostPresentationReceipt(&creature);
+    M11_GameView_GetDm1FloorItemHostPresentationReceipt(&item);
+    if (!creature.valid || creature.groupThing != 0x10a9u ||
+        creature.graphicsId != 613 || creature.destinationX != 80 ||
+        creature.destinationY != 62 || creature.destinationW != CW ||
+        creature.destinationH != CH ||
+        !M11_GameView_CopyDm1CreatureProjectedRgba(state, creatureRgba,
+            sizeof(creatureRgba), &cw, &ch) || cw != CW || ch != CH ||
+        !item.valid || item.sourceThing != 0xdc1du ||
+        item.graphicsId != 500 || item.destinationX != 110 ||
+        item.destinationY != 99 || item.destinationW != 17 ||
+        item.destinationH != 3 ||
+        !M11_GameView_CopyDm1FloorItemProjectedRgba(state, itemRgba,
+            sizeof(itemRgba), &iw, &ih) || iw != 17u || ih != 3u)
+        return 0;
+    buttonAsset = M11_AssetLoader_Load(&state->assetLoader, 315);
+    if (!buttonAsset || buttonAsset->width != 16 ||
+        buttonAsset->height != 19 || !buttonAsset->pixels) return 0;
+    for (y = 0; y < 19; ++y) for (x = 0; x < 16; ++x) {
+        unsigned index = buttonAsset->pixels[y * 16 + x] & 15u;
+        size_t at = ((size_t)y * 16u + x) * 4u;
+        memcpy(buttonRgba + at, rgb[16u + index], 3u);
+        buttonRgba[at + 3u] = index == 10u ? 0u : 255u;
+    }
+    scene = calloc(1, sizeof(*scene));
+    if (!scene) goto done;
+    dm1_modern_scene_init(scene);
+    scene->materials[6].baseColor[0] = 1.0f;
+    scene->materials[6].baseColor[1] = 1.0f;
+    scene->materials[6].baseColor[2] = 1.0f;
+    scene->materials[15].baseColor[0] = 1.0f;
+    scene->materials[15].baseColor[1] = 1.0f;
+    scene->materials[15].baseColor[2] = 1.0f;
+    for (x = 13; x <= 14; ++x) {
+        scene->materials[x].baseColor[0] = 1.0f;
+        scene->materials[x].baseColor[1] = 1.0f;
+        scene->materials[x].baseColor[2] = 1.0f;
+    }
+    camera.x = 6.5f;
+    camera.z = 0.5f;
+    camera.yawRadians = 1.570796327f;
+    camera.fieldOfViewRadians = 1.10f;
+    if (!dm1_modern_source_creature_from_pc34_rect(&camera, 1.0f,
+            creature.destinationX, creature.destinationY, CW, CH, 10,
+            &creatureTexture, &creaturePrimitive) ||
+        !dm1_modern_scene_add_primitive(scene, &creaturePrimitive) ||
+        !dm1_modern_source_creature_from_pc34_rect(&camera, 0.25f,
+            projectile->destinationX, projectile->destinationY,
+            (int)projectileW, (int)projectileH, 0,
+            &projectileTexture, &projectilePrimitive)) goto done;
+    projectilePrimitive.kind = DM1_MODERN_ITEM;
+    projectilePrimitive.materialId = 15;
+    if (!dm1_modern_scene_add_primitive(scene, &projectilePrimitive)) goto done;
+    if (!dm1_modern_source_creature_from_pc34_rect(&camera, 3.0f,
+            110, 99, 17, 3, 0, &itemTexture, &itemPrimitive)) goto done;
+    itemPrimitive.kind = DM1_MODERN_ITEM;
+    itemPrimitive.materialId = 13;
+    if (!dm1_modern_scene_add_primitive(scene, &itemPrimitive) ||
+        !dm1_modern_source_creature_from_pc34_rect(&camera, 0.501f,
+            163, 71, 16, 19, 0, &buttonTexture, &buttonPrimitive)) goto done;
+    buttonPrimitive.kind = DM1_MODERN_ITEM;
+    buttonPrimitive.materialId = 14;
+    if (!dm1_modern_scene_add_primitive(scene, &buttonPrimitive)) goto done;
+    modern.width = W;
+    modern.height = H;
+    modern.hdrRgb = calloc((size_t)W * H * 3u, sizeof(float));
+    modern.depth = calloc((size_t)W * H, sizeof(float));
+    modern.normalXyz = calloc((size_t)W * H * 3u, sizeof(float));
+    modern.velocityXy = calloc((size_t)W * H * 2u, sizeof(float));
+    modern.materialId = calloc((size_t)W * H, sizeof(uint16_t));
+    tonemapped = malloc((size_t)W * H * 4u);
+    if (!modern.hdrRgb || !modern.depth || !modern.normalXyz ||
+        !modern.velocityXy || !modern.materialId || !tonemapped ||
+        !dm1_modern_scene_render(scene, &camera, &modern) ||
+        !dm1_modern_tonemap_rgba8(&modern, tonemapped, W * 4, 1.0f)) goto done;
+    for (y = 0; y < H; ++y) for (x = 0; x < W; ++x) {
+        int px = x / 2 - projectile->destinationX;
+        int py = y / 2 + 33 - projectile->destinationY;
+        int cx = x / 2 - creature.destinationX;
+        int cy = y / 2 + 33 - creature.destinationY;
+        int projectileAlpha = px >= 0 && px < (int)projectileW &&
+            py >= 0 && py < (int)projectileH &&
+            projectileRgba[((size_t)py * projectileW + px) * 4u + 3u] != 0;
+        int creatureAlpha = cx >= 0 && cx < CW && cy >= 0 && cy < CH &&
+            creatureRgba[((size_t)cy * CW + cx) * 4u + 3u] != 0;
+        int actualProjectile = modern.materialId[(size_t)y * W + x] == 15;
+        int actualCreature = modern.materialId[(size_t)y * W + x] == 6;
+        modernOpaque += actualProjectile;
+        maskMismatch += projectileAlpha != actualProjectile;
+        creatureMismatch += (creatureAlpha && !projectileAlpha) != actualCreature;
+        overlap += projectileAlpha && creatureAlpha;
+        {
+            int bx = x / 2 - 163, by = y / 2 + 33 - 71;
+            int ix = x / 2 - 110, iy = y / 2 + 33 - 99;
+            int buttonAlpha = bx >= 0 && bx < 16 && by >= 0 && by < 19 &&
+                buttonRgba[((size_t)by * 16u + bx) * 4u + 3u] != 0;
+            int itemAlpha = ix >= 0 && ix < 17 && iy >= 0 && iy < 3 &&
+                itemRgba[((size_t)iy * 17u + ix) * 4u + 3u] != 0;
+            int expectedItem = itemAlpha && !creatureAlpha && !projectileAlpha;
+            buttonOpaque += modern.materialId[(size_t)y * W + x] == 14;
+            buttonMismatch += buttonAlpha !=
+                (modern.materialId[(size_t)y * W + x] == 14);
+            itemOpaque += modern.materialId[(size_t)y * W + x] == 13;
+            itemMismatch += expectedItem !=
+                (modern.materialId[(size_t)y * W + x] == 13);
+        }
+        if (projectileAlpha) {
+            size_t source = ((size_t)py * projectileW + px) * 4u;
+            size_t target = ((size_t)y * W + x) * 4u;
+            size_t classicAt = (size_t)(projectile->destinationY + py) * 320u +
+                (size_t)(projectile->destinationX + px);
+            int c;
+            ++sourceOpaque;
+            if (!memcmp(projectileRgba + source, rgb[classic[classicAt]], 3u))
+                ++sourceMatching;
+            for (c = 0; c < 3; ++c)
+                colorError += (unsigned long long)abs(
+                    (int)projectileRgba[source + (size_t)c] -
+                    (int)tonemapped[target + (size_t)c]);
+            memcpy(tonemapped + target, projectileRgba + source, 3u);
+            postToneMismatch += memcmp(tonemapped + target,
+                rgb[classic[classicAt]], 3u) != 0;
+        }
+    }
+    start = clock();
+    for (x = 0; x < 20; ++x)
+        if (!dm1_modern_scene_render(scene, &camera, &modern)) goto done;
+    printf("PUBLIC_PROJECTILE_MODERN source=%u/%u modern=%u expected=%u "
+           "mask_mismatch=%u creature_mismatch=%u overlap=%u "
+           "button=%u/%u item=%u/%u "
+           "tone_rgb_mae=%.3f post_tone_mismatch=%u warm_cpu_ms=%.3f\n",
+           sourceMatching, sourceOpaque, modernOpaque, sourceOpaque,
+           maskMismatch, creatureMismatch, overlap,
+           buttonOpaque, buttonMismatch, itemOpaque, itemMismatch,
+           sourceOpaque ? (double)colorError / (sourceOpaque * 3u) : 0.0,
+           postToneMismatch,
+           1000.0 * (double)(clock() - start) / (CLOCKS_PER_SEC * 20.0));
+    ok = sourceOpaque == 438u * 4u && sourceMatching == sourceOpaque &&
+        modernOpaque == sourceOpaque && !maskMismatch && !creatureMismatch &&
+        !postToneMismatch && buttonOpaque == 240u && !buttonMismatch &&
+        itemOpaque == 16u && !itemMismatch;
+done:
+    free(modern.hdrRgb); free(modern.depth); free(modern.normalXyz);
+    free(modern.velocityXy); free(modern.materialId); free(tonemapped);
+    free(scene);
+    return ok;
+}
+
 int main(void)
 {
     const char *archive = getenv("FIRESTAFF_DM1_PC34_ARCHIVE");
@@ -1766,6 +1952,11 @@ int main(void)
                        projectileReceipt.flipFlags,
                        projectileReceipt.transparentColor,
                        copied, width, height, opaque, matching, checksum);
+                if (projectileOk &&
+                    getenv("FIRESTAFF_DM1_PUBLIC_PROJECTILE_MODERN_PROBE"))
+                    projectileOk = verify_public_projectile_modern_scene(
+                        &state, projectileFrame, &projectileReceipt,
+                        rgba, width, height);
                 if (!projectileOk) {
                     fputs("FAIL: public source projectile art receipt differs\n", stderr);
                     M11_GameView_Shutdown(&state);
