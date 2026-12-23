@@ -446,6 +446,7 @@ static int check_original_native_item_pose(const M11_GameLaunchSpec* spec, const
     unsigned char framebuffer[64000];
     unsigned char sourcePixels[32u * 13u];
     unsigned char projectedPixels[32u * 13u];
+    unsigned char projectedRgba[20u * 8u * 4u];
     unsigned int sourceWidth=0, sourceHeight=0;
     unsigned int projectedWidth=0, projectedHeight=0;
     int transparentColor=-1;
@@ -503,6 +504,30 @@ static int check_original_native_item_pose(const M11_GameLaunchSpec* spec, const
         M11_GameView_CopyDm1FloorItemProjectedIndexed(
             state, projectedPixels, projectedWidth * projectedHeight - 1u,
             &projectedWidth, &projectedHeight, &transparentColor)) goto done;
+    if (!M11_GameView_CopyDm1Media009ItemProjectedRgba(
+            state,projectedRgba,sizeof(projectedRgba),&projectedWidth,
+            &projectedHeight) || projectedWidth!=20u || projectedHeight!=8u ||
+        M11_GameView_CopyDm1Media009ItemProjectedRgba(
+            state,projectedRgba,sizeof(projectedRgba)-1u,&projectedWidth,
+            &projectedHeight)) goto done;
+    {
+        unsigned char rgb8[256][3];
+        if (!M11_Render_CopyIndexedPaletteRgb8(rgb8)) goto done;
+        for (unsigned int i=0;i<20u*8u;++i) {
+            unsigned char index=projectedPixels[i];
+            const unsigned int pixel=(unsigned int)(receipt.destinationY+(int)(i/20u))*320u+
+                (unsigned int)(receipt.destinationX+(int)(i%20u));
+            if (index==10u) {
+                if (projectedRgba[i*4u+3u]!=0u) goto done;
+            } else {
+                unsigned char banked=(unsigned char)(0x10u | index);
+                if (framebuffer[pixel]!=banked || projectedRgba[i*4u]!=rgb8[banked][0] ||
+                    projectedRgba[i*4u+1u]!=rgb8[banked][1] ||
+                    projectedRgba[i*4u+2u]!=rgb8[banked][2] ||
+                    projectedRgba[i*4u+3u]!=255u) goto done;
+            }
+        }
+    }
     {
         int opaque=0, finalMatches=0;
         unsigned int hash=2166136261u;

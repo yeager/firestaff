@@ -3847,6 +3847,13 @@ void M11_GameView_GetDm1Media009ItemTransportReceipt(
     const M11_GameViewState* state,
     M11_Dm1Media009ItemTransportReceipt* outReceipt);
 
+/* Copy the last source-owned MEDIA009 floor-item rectangle as RGBA after
+ * VIDEODRV's 0x10 viewport bank and the active original RGB palette.
+ * Caller owns the pixels; this is presentation art, not a Modern permit. */
+int M11_GameView_CopyDm1Media009ItemProjectedRgba(
+    M11_GameViewState* state, unsigned char* rgba, unsigned int capacity,
+    unsigned int* outWidth, unsigned int* outHeight);
+
 /* F0115's F0121/F0124 alcove invocation is a separate wall lane.  It uses
  * the same original C10/F0791 object material but must never impersonate a
  * floor-object capture. */

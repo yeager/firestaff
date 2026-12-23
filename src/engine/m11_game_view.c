@@ -106608,6 +106608,38 @@ void M11_GameView_GetDm1Media009ItemTransportReceipt(
         *outReceipt = s_m11_dm1_media009_floor_item_projected.transport;
 }
 
+int M11_GameView_CopyDm1Media009ItemProjectedRgba(
+    M11_GameViewState* state, unsigned char* rgba, unsigned int capacity,
+    unsigned int* outWidth, unsigned int* outHeight)
+{
+    const M11_Dm1Media009ItemTransportReceipt* t =
+        &s_m11_dm1_media009_floor_item_projected.transport;
+    uint8_t palette[256][3];
+    unsigned int count, i;
+    if (!state || !rgba || !outWidth || !outHeight ||
+        s_m11_dm1_media009_floor_item_projected.owner != state ||
+        !t->valid || !t->afterComposeValid || !t->sourceThing ||
+        t->width < 1 || t->height < 1 || t->width > 224 || t->height > 136 ||
+        (unsigned int)t->width > capacity / ((unsigned int)t->height * 4u) ||
+        !M11_Render_CopyIndexedPaletteRgb8(palette)) return 0;
+    count = (unsigned int)t->width * (unsigned int)t->height;
+    for (i = 0; i < count; ++i) {
+        unsigned char index = s_m11_dm1_media009_floor_item_projected.pixels[i];
+        if (index == 10u) {
+            memset(rgba + i * 4u, 0, 4u);
+        } else {
+            unsigned int banked = 0x10u | (index & 15u);
+            rgba[i * 4u] = palette[banked][0];
+            rgba[i * 4u + 1u] = palette[banked][1];
+            rgba[i * 4u + 2u] = palette[banked][2];
+            rgba[i * 4u + 3u] = 255u;
+        }
+    }
+    *outWidth = (unsigned int)t->width;
+    *outHeight = (unsigned int)t->height;
+    return 1;
+}
+
 void M11_GameView_GetDm1AlcoveItemHostPresentationReceipt(
     M11_Dm1FloorItemHostPresentationReceipt* outReceipt)
 {

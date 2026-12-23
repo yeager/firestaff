@@ -44,7 +44,20 @@ final pixels at this controlled pose, even if a later draw could have written
 the original same index by coincidence. Gameplay records are untouched.
 
 The 2D F0132 rectangle and absolute cell are now source-owned, but they do
-not establish a matching Modern 3D billboard size, orientation, or palette
-conversion. The current Modern guard also rejects nearby source sensors in
-this kind of scene. No Modern art binding is enabled on this evidence alone;
-its neutral placeholder or classic fallback remains in place.
+not establish a matching Modern 3D billboard size or orientation.
+`M11_GameView_CopyDm1Media009ItemProjectedRgba` now copies the projected
+rectangle through the active original RGB8 palette's entries 16..31, with
+alpha zero at F0132's transparent index 10. The real-media test compares
+every opaque RGBA pixel against the completed banked framebuffer and checks
+buffer bounds. This is a caller-owned presentation copy; it does not change
+the indexed source page.
+
+At the controlled pose, the current Modern camera (`448×272`, horizontal
+FOV `1.10`) and generic item placement `(2.72,11.28)` project the item center
+about six preview pixels left of source F0132's doubled center. Matching this
+one source rectangle would require a view-specific width, height, vertical
+offset, and a slight in-cell position adjustment. Those values do not follow
+from an original 3D object transform and may fail at another depth or turn.
+The current Modern guard also rejects nearby source sensors in this kind of
+scene. No Modern art binding is enabled; the neutral placeholder or classic
+fallback remains in place.
