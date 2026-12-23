@@ -959,3 +959,16 @@ it does not rule out an earlier detour or a changed door state. Diagnostic
 code was reverted, and the original archive remained unchanged. Receipt
 `.codex-scratch/claws-route/run-bi1g5cjm`, log SHA-256
 `d66120cb2ce5e546ebb04ca3d6c2ba48117fe1a9b870db541cd89faea0aa643e`.
+
+Earlier read-only source F0702 projections also found no admitted path to
+the Staff of Claws floor `(28,3,N)` at four original-media map4 checkpoints:
+entry `(1,8,W)` T30397 HP `30/61/48`; after Bow/Mirror `(4,22,E)` T30722
+HP `30/65/48`; after Door44/Couatl `(4,22,E)` T31242 HP `44/71/48`;
+and after BlueGem `(3,27,N)` T31291 HP `44/71/48`. These checks include
+the live groups and current doors, and did not move the party. They do not
+prove the staff inaccessible through other maps or newly opened sensors.
+The normal replay proceeded to its existing southern REST stop at T31677;
+no CONFUSE attempt was made. Temporary probes were reverted; original
+archive hash remained unchanged. Receipt `.codex-scratch/claws-early/run-_bhhsdo6`,
+log SHA-256
+`6b01d0fb80aa48d1d9750effc77ac2a17b8a0bbea3c5dec42cebacdf0e8ca783`.
