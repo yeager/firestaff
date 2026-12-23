@@ -2245,6 +2245,11 @@ static struct {
     unsigned int width, height;
     unsigned char indexed[DM1_VIEWPORT_W * DM1_VIEWPORT_H];
 } s_m11_dm1_creature_projected;
+static struct {
+    const M11_GameViewState* owner;
+    unsigned int width, height;
+    unsigned char indexed[DM1_VIEWPORT_W * DM1_VIEWPORT_H];
+} s_m11_dm1_creature_post_blit;
 static M11_Dm1ProjectileHostPresentationReceipt
     s_m11_dm1_projectile_host_presentation_receipt;
 static M11_Dm1DoorHostPresentationReceipt
@@ -75614,6 +75619,16 @@ static int m11_draw_creature_sprite_source_anchored(
     m11_capture_creature_projected_pc34(state, slot, (int)slot->width,
         (int)slot->height, useMirror, transparentColor, palette);
     if (m11_is_dm1_source_kind(state->sourceKind)) {
+        int row;
+        s_m11_dm1_creature_post_blit.owner = NULL;
+        for (row = 0; row < (int)slot->height; ++row)
+            memcpy(s_m11_dm1_creature_post_blit.indexed +
+                    row * (int)slot->width,
+                   framebuffer + (drawY + row) * fbW + drawX,
+                   (size_t)slot->width);
+        s_m11_dm1_creature_post_blit.width = slot->width;
+        s_m11_dm1_creature_post_blit.height = slot->height;
+        s_m11_dm1_creature_post_blit.owner = state;
         s_m11_dm1_creature_host_presentation_receipt.valid = 1;
         s_m11_dm1_creature_host_presentation_receipt.creatureLane = 1;
         s_m11_dm1_creature_host_presentation_receipt.creatureType = creatureType;
@@ -103590,6 +103605,7 @@ static void m11_game_view_draw_source(M11_GameViewState* state,
     memset(&s_m11_dm1_creature_host_presentation_receipt, 0,
            sizeof(s_m11_dm1_creature_host_presentation_receipt));
     s_m11_dm1_creature_projected.owner = NULL;
+    s_m11_dm1_creature_post_blit.owner = NULL;
     memset(&s_m11_dm1_projectile_host_presentation_receipt, 0,
            sizeof(s_m11_dm1_projectile_host_presentation_receipt));
     memset(&s_m11_dm1_door_host_presentation_receipt, 0,
@@ -106952,6 +106968,22 @@ void M11_GameView_GetDm1CreatureHostPresentationReceipt(
     }
 }
 
+int M11_GameView_CopyDm1CreaturePostBlitIndexed(
+    M11_GameViewState* state, unsigned char* indexed, unsigned int capacity,
+    unsigned int* outWidth, unsigned int* outHeight)
+{
+    const unsigned int width = s_m11_dm1_creature_post_blit.width;
+    const unsigned int height = s_m11_dm1_creature_post_blit.height;
+    if (!state || !indexed || !outWidth || !outHeight ||
+        !s_m11_dm1_creature_host_presentation_receipt.valid ||
+        s_m11_dm1_creature_post_blit.owner != state || !width || !height ||
+        width > capacity / height) return 0;
+    memcpy(indexed, s_m11_dm1_creature_post_blit.indexed, width * height);
+    *outWidth = width;
+    *outHeight = height;
+    return 1;
+}
+
 int M11_GameView_CopyDm1CreatureProjectedRgba(
     M11_GameViewState* state, unsigned char* rgba, unsigned int capacity,
     unsigned int* outWidth, unsigned int* outHeight)
@@ -106996,6 +107028,7 @@ int M11_GameView_ProbeDrawDm1CreatureHostReceipt(
     memset(&s_m11_dm1_creature_host_presentation_receipt, 0,
            sizeof(s_m11_dm1_creature_host_presentation_receipt));
     s_m11_dm1_creature_projected.owner = NULL;
+    s_m11_dm1_creature_post_blit.owner = NULL;
     /* ReDMCSB DUNVIEW.C F0115:5442-5463: Mummy type 10 has a PC34 native
      * creature aspect and requires the D2 G0221 palette route. */
     return m11_draw_creature_sprite_ex_material(

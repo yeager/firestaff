@@ -16,6 +16,7 @@
 #include "render_sdl_m11.h"
 #include "dm1_modern_scene.h"
 #include "dm1_modern_t447_item_probe.h"
+#include "dm1_modern_t447_door_probe.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -850,6 +851,113 @@ static int verify_next_public_mummy_source_frame(
     return t448Exact;
 }
 
+static int probe_legal_mummy_retreat(M11_GameViewState* state,
+                                    RuntimeEventAudit* audit)
+{
+    static const M12_MenuInput moves[] = {
+        M12_MENU_INPUT_STRAFE_RIGHT
+    };
+    unsigned char frame[320u * 200u];
+    M11_Dm1CreatureHostPresentationReceipt receipt = {0};
+    int step, tick;
+    for (step = 0; step < 1; ++step) {
+        M11_GameInputResult result = audited_input(state, moves[step], audit);
+        printf("PUBLIC_MUMMY_RETREAT move=%d result=%d party=(%d,%d,%d) tick=%u hp=%u\n",
+               step, result, state->world.party.mapX, state->world.party.mapY,
+               state->world.party.direction, state->world.gameTick,
+               state->world.party.champions[0].hp.current);
+        if (state->partyDead || state->world.partyDead) return 1;
+    }
+    for (tick = 0; tick <= 80; ++tick) {
+        memset(frame, 0, sizeof(frame));
+        M11_GameView_Draw(state, frame, 320, 200);
+        M11_GameView_GetDm1CreatureHostPresentationReceipt(&receipt);
+        if (tick < 5 || tick % 8 == 0 ||
+            (receipt.valid && receipt.groupThing == 0x10a9u))
+            printf("PUBLIC_MUMMY_RETREAT tick=%u party=(%d,%d,%d) hp=%u "
+                   "valid=%d owner=0x%04x graphic=%d rect=(%d,%d,%d,%d)\n",
+                   state->world.gameTick, state->world.party.mapX,
+                   state->world.party.mapY, state->world.party.direction,
+                   state->world.party.champions[0].hp.current, receipt.valid,
+                   receipt.groupThing, receipt.graphicsId,
+                   receipt.destinationX, receipt.destinationY,
+                   receipt.destinationW, receipt.destinationH);
+        if (receipt.valid && receipt.groupThing == 0x10a9u &&
+            (receipt.graphicsId != 613 || receipt.destinationX != 80 ||
+             receipt.destinationY != 62 || receipt.destinationW != 64 ||
+             receipt.destinationH != 82)) {
+            unsigned char sprite[224u * 136u * 4u];
+            unsigned char postBlit[224u * 136u];
+            uint8_t rgb[256][3];
+            unsigned int width = 0, height = 0, opaque = 0, matching = 0;
+            unsigned int postWidth = 0, postHeight = 0;
+            unsigned int postMatch = 0, postFinalMatch = 0;
+            unsigned int mismatchBank16 = 0, mismatchOtherBank = 0;
+            int mismatchMinX = 320, mismatchMaxX = -1;
+            int mismatchMinY = 200, mismatchMaxY = -1;
+            int x, y;
+            if (!M11_GameView_CopyDm1CreatureProjectedRgba(
+                    state, sprite, sizeof(sprite), &width, &height) ||
+                !M11_Render_CopyIndexedPaletteRgb8(rgb) ||
+                !M11_GameView_CopyDm1CreaturePostBlitIndexed(
+                    state, postBlit, sizeof(postBlit), &postWidth, &postHeight) ||
+                width != postWidth || height != postHeight ||
+                width != (unsigned int)receipt.destinationW ||
+                height != (unsigned int)receipt.destinationH) return 0;
+            for (y = 0; y < (int)height; ++y) for (x = 0; x < (int)width; ++x) {
+                size_t source = ((size_t)y * width + (size_t)x) * 4u;
+                size_t target = (size_t)(receipt.destinationY + y) * 320u +
+                    (size_t)(receipt.destinationX + x);
+                if (!sprite[source + 3u]) continue;
+                ++opaque;
+                if (!memcmp(sprite + source,
+                        rgb[0x10u | (postBlit[(size_t)y * width + x] & 15u)],
+                        3u)) ++postMatch;
+                if (!memcmp(rgb[0x10u | (postBlit[(size_t)y * width + x] & 15u)],
+                        rgb[frame[target]], 3u)) ++postFinalMatch;
+                if (!memcmp(sprite + source, rgb[frame[target]], 3u)) ++matching;
+                else {
+                    int px = receipt.destinationX + x;
+                    int py = receipt.destinationY + y;
+                    if (frame[target] & 0x10u) ++mismatchBank16;
+                    else ++mismatchOtherBank;
+                    if (px < mismatchMinX) mismatchMinX = px;
+                    if (px > mismatchMaxX) mismatchMaxX = px;
+                    if (py < mismatchMinY) mismatchMinY = py;
+                    if (py > mismatchMaxY) mismatchMaxY = py;
+                }
+            }
+            printf("PUBLIC_MUMMY_RETREAT_POST_BLIT source_match=%u final_match=%u\n",
+                   postMatch, postFinalMatch);
+            printf("PUBLIC_MUMMY_RETREAT_MISMATCH bank16=%u other=%u bbox=(%d,%d)..(%d,%d)\n",
+                   mismatchBank16, mismatchOtherBank, mismatchMinX,
+                   mismatchMinY, mismatchMaxX, mismatchMaxY);
+            printf("PUBLIC_MUMMY_RETREAT_PARITY tick=%u graphic=%d "
+                   "rect=(%d,%d,%u,%u) mirror=%d palette=%08x "
+                   "opaque=%u matching=%u\n", state->world.gameTick,
+                   receipt.graphicsId, receipt.destinationX,
+                   receipt.destinationY, width, height, receipt.mirrored,
+                   receipt.paletteChecksum, opaque, matching);
+            return state->world.gameTick == 448u &&
+                state->world.party.mapX == 5 && state->world.party.mapY == 0 &&
+                state->world.party.direction == 2 &&
+                receipt.sourceMapIndex == 1 && receipt.sourceMapX == 6 &&
+                receipt.sourceMapY == 1 && receipt.graphicsId == 613 &&
+                receipt.destinationX == 47 && receipt.destinationY == 62 &&
+                width == 64u && height == 82u && !receipt.mirrored &&
+                receipt.paletteChecksum == 0x91b980b6u &&
+                opaque == 1880u && postMatch == opaque &&
+                postFinalMatch == 970u && matching == postFinalMatch &&
+                mismatchBank16 == 910u && mismatchOtherBank == 0u &&
+                mismatchMinX == 55 && mismatchMaxX == 103 &&
+                mismatchMinY == 63 && mismatchMaxY == 143;
+        }
+        if (state->partyDead || state->world.partyDead) break;
+        audited_idle_tick(state, audit);
+    }
+    return 1;
+}
+
 int main(void)
 {
     const char *archive = getenv("FIRESTAFF_DM1_PC34_ARCHIVE");
@@ -861,7 +969,11 @@ int main(void)
         strcmp(getenv("FIRESTAFF_DM1_NEXT_MUMMY_FRAME_AUDIT"), "1") == 0;
     const int itemProbe = getenv("FIRESTAFF_DM1_T447_ITEM_PROBE") &&
         strcmp(getenv("FIRESTAFF_DM1_T447_ITEM_PROBE"), "1") == 0;
-    const int diagnosticProbe = artProbe || nextFrameAudit || itemProbe;
+    const int doorProbe = getenv("FIRESTAFF_DM1_T447_DOOR_FRAME_PROBE") &&
+        strcmp(getenv("FIRESTAFF_DM1_T447_DOOR_FRAME_PROBE"), "1") == 0;
+    const int retreatProbe = getenv("FIRESTAFF_DM1_MUMMY_RETREAT_PROBE") &&
+        strcmp(getenv("FIRESTAFF_DM1_MUMMY_RETREAT_PROBE"), "1") == 0;
+    const int diagnosticProbe = artProbe || nextFrameAudit || itemProbe || doorProbe || retreatProbe;
     M11_GameViewState state;
     static const M12_MenuInput route_to_c127[] = {
         M12_MENU_INPUT_UP, M12_MENU_INPUT_UP, M12_MENU_INPUT_UP,
@@ -1265,6 +1377,18 @@ int main(void)
         ? (unsigned int)(initialChampionHp -
                          state.world.party.champions[0].hp.current)
         : 0u;
+    if (doorProbe) {
+        Dm1ModernT447DoorProbeResult door = {0};
+        int ok = dm1_modern_t447_door_probe(&state, &door);
+        printf("T447 source door frames valid=%d union-owned=%u\n",
+               ok, door.unionOwned);
+        for (int i = 0; i < 3; ++i)
+            printf("  G%d rect=%d,%d %dx%d final-owned=%u\n",
+                   door.graphic[i], door.x[i], door.y[i],
+                   door.width[i], door.height[i], door.finalOwned[i]);
+        M11_GameView_Shutdown(&state);
+        return ok ? 0 : 1;
+    }
     if (itemProbe) {
         Dm1ModernT447ItemProbeResult item = {0};
         int ok = dm1_modern_t447_item_probe(&state, &item);
@@ -1278,6 +1402,11 @@ int main(void)
     }
     if (nextFrameAudit) {
         int ok = verify_next_public_mummy_source_frame(&state, &eventAudit);
+        M11_GameView_Shutdown(&state);
+        return ok ? 0 : 1;
+    }
+    if (retreatProbe) {
+        int ok = probe_legal_mummy_retreat(&state, &eventAudit);
         M11_GameView_Shutdown(&state);
         return ok ? 0 : 1;
     }

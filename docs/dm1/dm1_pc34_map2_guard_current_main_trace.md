@@ -747,3 +747,20 @@ been demonstrated. All quoted replays used the exact 20-key normal
 profile, which does not set `FIRESTAFF_TEST_DM1_MANA_ASSIST` or any
 resource-assist flag. The helper is inert under this profile; no
 assisted current-mana write occurred.
+
+## Bounded unassisted southern Eye movement
+
+A reversible exact-profile trial settled the one pending source movement
+before Door72 and retained the already paid IAIDO Vi. At T31683 the
+party stood at map5 `(15,22,E)` with HP `44/88/48`, mana `9/10/3` and
+no caster able to pay Des Ven 11. The ordinary no-REST branch opened
+Door72 by T31687. Subsequent public, F0702/group-aware movement toward
+first wall button170 reached `(19,20,W)` at T31708, but live Eye and
+projectile phases reduced HP to `34/82/11`. WUUF fell below the trial's
+24 HP safety threshold before a sustainable button route could be
+established. The existing fixed Hall-mirror click at button170 also
+failed its C06 bit-event assertion; a native button hitbox is a separate
+future controller issue and cannot solve the measured health loss.
+The trial was reverted without an Iron282E claim. Original profile and
+media hashes were unchanged; private log SHA-256:
+`ff8556810fccb38c24806470090af2db7e7e0bb974d1adfa8cdce5dc88b52239`.

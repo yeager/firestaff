@@ -15068,7 +15068,8 @@ if(BUILD_TESTING)
     if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_m11_dm1_pc34_first_monster_combat_real.c")
         add_executable(test_m11_dm1_pc34_first_monster_combat_real
             tests/test_m11_dm1_pc34_first_monster_combat_real.c
-            tests/dm1_modern_t447_item_probe.c)
+            tests/dm1_modern_t447_item_probe.c
+            tests/dm1_modern_t447_door_probe.c)
         target_link_libraries(test_m11_dm1_pc34_first_monster_combat_real PRIVATE firestaff_m11)
         if(NOT MSVC)
             target_compile_options(test_m11_dm1_pc34_first_monster_combat_real PRIVATE -Wall -Wextra -O2)
@@ -15095,6 +15096,12 @@ if(BUILD_TESTING)
             LABELS "dm1;dos;pc34;real-media;modern;render;skip-safe")
         add_test(NAME m11_dm1_pc34_t447_floor_item_probe
             COMMAND test_m11_dm1_pc34_first_monster_combat_real)
+        add_test(NAME m11_dm1_pc34_t447_door_frame_probe
+            COMMAND test_m11_dm1_pc34_first_monster_combat_real)
+        set_tests_properties(m11_dm1_pc34_t447_door_frame_probe PROPERTIES
+            SKIP_RETURN_CODE 77
+            ENVIRONMENT "FIRESTAFF_DM1_PC34_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_DOS_EN_Version-34.zip;FIRESTAFF_DM1_T447_DOOR_FRAME_PROBE=1"
+            LABELS "dm1;dos;pc34;real-media;modern;render;skip-safe")
         set_tests_properties(m11_dm1_pc34_t447_floor_item_probe PROPERTIES
             SKIP_RETURN_CODE 77
             ENVIRONMENT "FIRESTAFF_DM1_PC34_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_DOS_EN_Version-34.zip;FIRESTAFF_DM1_T447_ITEM_PROBE=1"
@@ -15105,6 +15112,12 @@ if(BUILD_TESTING)
             SKIP_RETURN_CODE 77
             ENVIRONMENT "FIRESTAFF_DM1_PC34_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_DOS_EN_Version-34.zip;FIRESTAFF_DM1_T447_MODERN_ART_PROBE=1;FIRESTAFF_DM1_T447_ITEM_SCENE_PROBE=1"
             LABELS "dm1;dos;pc34;real-media;modern;render;skip-safe")
+        add_test(NAME m11_dm1_pc34_mummy_legal_retreat_audit
+            COMMAND test_m11_dm1_pc34_first_monster_combat_real)
+        set_tests_properties(m11_dm1_pc34_mummy_legal_retreat_audit PROPERTIES
+            SKIP_RETURN_CODE 77
+            ENVIRONMENT "FIRESTAFF_DM1_PC34_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_DOS_EN_Version-34.zip;FIRESTAFF_DM1_MUMMY_RETREAT_PROBE=1"
+            LABELS "dm1;dos;pc34;real-media;creature;render;skip-safe")
         add_test(NAME m11_dm1_pc34_next_mummy_frame_audit
             COMMAND test_m11_dm1_pc34_first_monster_combat_real)
         set_tests_properties(m11_dm1_pc34_next_mummy_frame_audit PROPERTIES
