@@ -9243,3 +9243,8 @@ AddressSanitizer and UndefinedBehaviorSanitizer after the material and
 sampling changes. This checks those bounded CPU cases for detected
 memory and undefined-behavior faults; it does not exercise the GL driver,
 M11 gameplay or every original-media state.
+The focused F31 material test also passes with AddressSanitizer and
+UndefinedBehaviorSanitizer against both English and Japanese original
+`GRAPHICS.DAT` and executables. It checks the eight source material
+classes, the 61,634-pixel opaque atlas, derived detail and source-light
+environment, plus a palette change; it is still an isolated CPU test.
