@@ -4154,3 +4154,11 @@ cache now reuses textures only for exactly matching expanded RGBA bytes and
 returns failure at capacity. The offscreen test exercises reuse, distinct
 palette pixels and the capacity boundary. Active-frame integration still
 needs a frame owner and a cache lifetime policy across map/palette changes.
+
+## Optional DM2 V2 scene tone mapping
+
+The opt-in SDL GPU dungeon scene shader now applies an ACES-inspired fitted
+display curve after direct-light shading and distance fog. The indexed V1 HUD
+is composited outside that pass. Local SPIR-V compilation and the offscreen GPU
+viewport and software-fallback tests pass. This does not establish HDRI,
+texture maps, shadows, bloom, temporal filtering, or visual parity.

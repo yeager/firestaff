@@ -14,6 +14,14 @@ layout(location = 1) in vec3 world_normal;
 layout(location = 0) out vec4 out_color;
 const float PI = 3.14159265359;
 
+// ACES-inspired fit for the optional HDR-lit scene. The V1 indexed HUD is
+// composited later and must not pass through this display transform.
+vec3 tone_map_scene(vec3 color) {
+    vec3 x = max(color, vec3(0.0));
+    return clamp((x * (2.51 * x + 0.03)) /
+                 (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
+}
+
 void main() {
     vec3 n = normalize(world_normal);
     vec3 v = normalize(scene.camera_position.xyz - world_position);
@@ -48,6 +56,6 @@ void main() {
     linear_color = mix(max(scene.fog_color_density.rgb, vec3(0.0)),
                        linear_color, transmittance);
     float exposure = max(scene.roughness_exposure.y, 0.0);
-    vec3 mapped = vec3(1.0) - exp(-linear_color * exposure);
+    vec3 mapped = tone_map_scene(linear_color * exposure);
     out_color = vec4(pow(mapped, vec3(1.0 / 2.2)), 1.0);
 }

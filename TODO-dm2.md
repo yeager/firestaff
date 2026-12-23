@@ -5928,8 +5928,9 @@ reusable optional frame owner. The mounted DOS `RECT_7` receipt identifies a
 that rectangle. The explicit preview now supplies a GPU texture after an
 accepted DM2 frame. Confirm resource lifetime across renderer recreation and
 compare matched original DOS frames before enabling V2 for normal play. HDRI
-lighting, PBR texture maps, shadows and cinematic post-processing remain
-unimplemented for the live dungeon; its current tone curve is exponential.
+lighting, PBR texture maps, shadows and multi-pass cinematic post-processing
+remain unimplemented for the live dungeon. Its optional direct-lit scene pass
+now uses an ACES-inspired display tone curve, without changing the V1 HUD.
 The GPU target now alpha-blends over the accepted V1 view, preserving source
 pixels wherever the provisional mesh does not draw. This removes the opaque
 clear-color void but does not fix wall shape, object placement, or source
