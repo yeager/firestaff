@@ -3693,11 +3693,11 @@ Its 120-frame original map-1 bridge sample is below 0.8 ms p95 on the
 local GPU, including readback and composition. Profile moving scenes,
 palette changes, unsupported Things and M11 texture upload before setting
 a gameplay budget.
-Two-slot exact palette/material and environment caches reduce repeated
-original F31 light-row 0/1 switching to about 1.1 ms p95 in the isolated
-bridge. Benchmark first use of the other original rows, source F0093
-replacement colors, moving actors and live M11 upload; a cold palette
-still requires the full source decode and GGX convolution.
+Four-slot exact palette/material and environment caches cover all four
+original F31 executable light rows at 1.260/1.330 ms p95 for English/
+Japanese 120-frame isolated bridge cycles. Measure first use of each row,
+source F0093 replacement colors, moving actors and live M11 upload;
+a cold palette still requires the full source decode and GGX convolution.
 The V2.2 resolver now accepts a separate, default-off source-3D admission
 signal. Bind it only after the F31 GL renderer is built and its M11 frame
 path is available; gate other CSB editions and preserve V2.1 fallback.

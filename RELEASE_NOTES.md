@@ -1,5 +1,9 @@
 # Unreleased development notes
 
+- Cache all four original CSB FM Towns dungeon-light rows in the V2.2
+  3D atlas and environment path. English/Japanese original-media cycles
+  return exactly to the first-row frame.
+
 - Spread CSB V2.2 HDR highlight bloom across near and wider radii while
   keeping its low gain. English/Japanese original-media GPU probes pass.
 

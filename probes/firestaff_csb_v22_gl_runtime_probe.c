@@ -791,19 +791,23 @@ int main(int argc, char **argv)
             }
             if (composed && bench_palette) {
                 double milliseconds[120];
-                uint8_t light1_palette[256][3];
+                uint8_t light_palettes[4][256][3];
                 uint64_t frequency = SDL_GetPerformanceFrequency();
-                int sample;
-                /* ReDMCSB VIDEODRV.C G8151..G8156: alternate two
+                int sample, light;
+                /* ReDMCSB VIDEODRV.C G8151..G8156: cycle all four
                  * original F31 executable light rows on every draw. */
-                composed = csb_v22_fmtowns_base_palette_rgb6(
-                    executable, executable_size, 1, light1_palette) &&
-                    memcmp(light1_palette, initial_palette,
+                for (light = 0; light < 4; ++light)
+                    if (!csb_v22_fmtowns_base_palette_rgb6(
+                            executable, executable_size, light,
+                            light_palettes[light])) composed = 0;
+                composed = composed &&
+                    memcmp(light_palettes[0], initial_palette,
+                           sizeof(initial_palette)) == 0 &&
+                    memcmp(light_palettes[1], initial_palette,
                            sizeof(initial_palette)) != 0;
                 for (sample = -20; composed && sample < 120; ++sample) {
-                    const uint8_t (*draw_palette)[3] = sample & 1
-                        ? (const uint8_t (*)[3])light1_palette
-                        : initial_palette;
+                    const uint8_t (*draw_palette)[3] =
+                        (const uint8_t (*)[3])light_palettes[(sample + 20) % 4];
                     uint64_t start = SDL_GetPerformanceCounter();
                     if (!csb_v22_gl_frame_bridge_draw(
                             &bridge, profile, runtime, draw_palette,
@@ -820,7 +824,7 @@ int main(int argc, char **argv)
                 if (composed) {
                     qsort(milliseconds, 120, sizeof(milliseconds[0]),
                           compare_milliseconds);
-                    printf("CSB V2.2 original F31 palette rebuild bench: frames=120 p50=%.3fms p95=%.3fms renderer=%s\n",
+                    printf("CSB V2.2 original F31 four-light-row palette bench: frames=120 p50=%.3fms p95=%.3fms renderer=%s\n",
                            milliseconds[60], milliseconds[114],
                            (const char *)glGetString(GL_RENDERER));
                     composed = memcmp(bridged, frame, frame_bytes) != 0 &&

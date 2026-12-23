@@ -8902,3 +8902,20 @@ per channel versus the previous single-radius pass. On this local GPU, the
 120-frame static source-actor probe measured 1.368 ms p95 after the change
 and 1.342 ms before. This isolated sample does not establish M11 frame
 pacing, authentic highlight calibration or matched emulator parity.
+
+## V2.2 four-row source palette and environment cache
+
+ReDMCSB `VIDEODRV.C` G8151..G8156 provides four F31 executable
+light rows. The isolated 3D viewport now keeps four exact source
+palette, graphics-owner and decoded-atlas entries, while the GL
+renderer keeps four matching irradiance and reflection-prefilter
+entries. Cache replacement occurs only after a successful material
+upload; source game state is never changed.
+
+Complete GPU probes pass for original F31 English and Japanese media.
+A 120-frame bridge cycle through all four original executable rows
+measured 1.260/1.330 ms p95 on the local GPU, including readback and
+composition; returning to row zero restored the frame byte for byte.
+This verifies isolated cache reuse and image correctness for those
+rows. Cold first use, source F0093 replacements, live M11 upload and
+moving gameplay frame times remain open.

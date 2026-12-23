@@ -13,6 +13,7 @@
 #include <string.h>
 
 #define CSB_V22_GL_ACTOR_MAX_RGBA_BYTES (144u * 101u * 4u)
+#define CSB_V22_ENV_CACHE_SLOTS 4
 
 typedef struct CSB_V22_GLActorTexture {
     GLuint id, detail_id;
@@ -49,10 +50,12 @@ typedef struct CSB_V22_GLState {
     GLuint temporal_fbo, temporal_color[2], history_depth;
     GLuint display_fbo, display_color;
     uint8_t *readback;
-    float environment_cache[2][CSB_V22_ENV_FLOATS];
-    float irradiance_cache[2][CSB_V22_ENV_FLOATS];
-    float prefiltered_cache[2][CSB_V22_ENV_PREFILTER_FLOATS];
-    int environment_cache_valid[2], environment_cache_current;
+    float environment_cache[CSB_V22_ENV_CACHE_SLOTS][CSB_V22_ENV_FLOATS];
+    float irradiance_cache[CSB_V22_ENV_CACHE_SLOTS][CSB_V22_ENV_FLOATS];
+    float prefiltered_cache[CSB_V22_ENV_CACHE_SLOTS]
+                           [CSB_V22_ENV_PREFILTER_FLOATS];
+    int environment_cache_valid[CSB_V22_ENV_CACHE_SLOTS];
+    int environment_cache_current;
 } CSB_V22_GLState;
 
 static const char scene_vertex_source[] =
@@ -527,7 +530,7 @@ int csb_v22_gl_renderer_update_materials(
     for (i = 0; i < CSB_V22_ENV_FLOATS; ++i)
         if (!isfinite(environment_rgb[i]) || environment_rgb[i] < 0.0f ||
             environment_rgb[i] > 1.0f) return 0;
-    for (slot = 0; slot < 2; ++slot)
+    for (slot = 0; slot < CSB_V22_ENV_CACHE_SLOTS; ++slot)
         if (state->environment_cache_valid[slot] &&
             memcmp(state->environment_cache[slot], environment_rgb,
                    sizeof(state->environment_cache[slot])) == 0) {
@@ -570,7 +573,12 @@ int csb_v22_gl_renderer_update_materials(
                     GL_RGB, GL_FLOAT, irradiance_data);
     if (glGetError() != GL_NO_ERROR) return 0;
     if (cache_slot < 0) {
-        cache_slot = 1 - state->environment_cache_current;
+        for (cache_slot = 0; cache_slot < CSB_V22_ENV_CACHE_SLOTS;
+             ++cache_slot)
+            if (!state->environment_cache_valid[cache_slot]) break;
+        if (cache_slot == CSB_V22_ENV_CACHE_SLOTS)
+            cache_slot = (state->environment_cache_current + 1) %
+                CSB_V22_ENV_CACHE_SLOTS;
         memcpy(state->environment_cache[cache_slot], environment_rgb,
                sizeof(state->environment_cache[cache_slot]));
         memcpy(state->irradiance_cache[cache_slot], irradiance,
