@@ -1,5 +1,6 @@
 #include "dm1_modern_door_bitmap.h"
 #include "dm1_modern_gl.h"
+#include "dm1_modern_hdri.h"
 #include "firestaff_zip_extract.h"
 #include <SDL3/SDL.h>
 #include <stdint.h>
@@ -42,6 +43,18 @@ static void save_previews(const char *dir, int depth,
             }
             fwrite(rgb, 1, 3, file);
         }
+        fclose(file);
+    }
+    /* Keep raw HDR capture bounded to the authenticated D1 state-3 probe. */
+    if (depth == 33) {
+        snprintf(path, sizeof(path), "%s/gpu-d%d.pfm", dir, depth + 1);
+        file = fopen(path, "wb");
+    } else file = NULL;
+    if (file) {
+        fprintf(file, "PF\n%d %d\n-1.0\n", W, H);
+        for (int y = H - 1; y >= 0; --y)
+            fwrite(frame->hdrRgb + (size_t)y * W * 3u, sizeof(float),
+                   (size_t)W * 3u, file);
         fclose(file);
     }
 }
@@ -113,6 +126,7 @@ int main(void)
     Dm1ModernScene scene;
     Dm1ModernCamera camera = {0};
     Dm1ModernGl gl = {0};
+    Dm1ModernHdri hdri = {0};
     Dm1ModernFrame frame = {0};
     SDL_Window *window = NULL;
     SDL_GLContext context = NULL;
@@ -164,6 +178,17 @@ int main(void)
     }
     M11_AssetLoader_Shutdown(loader); free(loader); loader = NULL;
     dm1_modern_scene_init(&scene);
+    {
+        const char *path = getenv("FIRESTAFF_DM1_SYNTHETIC_HDRI");
+        if (path && path[0]) {
+            const Dm1ModernHdriAdmission admission = {
+                path, UINT64_C(0xf5bbd5f224080b50), 128, 64, 1,
+                DM1_MODERN_HDRI_PROVENANCE_AUTHORED_SYNTHETIC
+            };
+            if (!dm1_modern_hdri_load(&hdri, &admission) ||
+                !dm1_modern_hdri_bind(&scene, &hdri)) goto done;
+        }
+    }
     dm1_modern_scene_set_cell(&scene, 5, 9, 1, 3);
     scene.sourceClass[9][5] = 4;
     if (!dm1_modern_scene_set_source_door(&scene, 5, 9, &door)) goto done;
@@ -393,6 +418,7 @@ done:
     if (context) SDL_GL_DestroyContext(context);
     if (window) SDL_DestroyWindow(window);
     SDL_Quit();
+    dm1_modern_hdri_destroy(&hdri);
     free(frame.hdrRgb); free(frame.depth); free(frame.normalXyz);
     free(frame.velocityXy); free(frame.materialId); free(rgba); free(graphics);
     dm1_modern_door_bitmap_clear(&snapshot);
