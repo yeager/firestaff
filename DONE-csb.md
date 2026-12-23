@@ -9235,3 +9235,11 @@ source-scene and Mummy captures remain byte-for-byte identical. The
 local 20-build lookup sample fell from 61.8-63.8 ms to 56.1-56.6 ms
 with the same float-output hash. This is a small additional setup
 optimization, not a measured live frame-time change.
+
+## V2.2 focused sanitizer pass
+
+The actor-detail, GGX prefilter and BRDF lookup unit tests pass under
+AddressSanitizer and UndefinedBehaviorSanitizer after the material and
+sampling changes. This checks those bounded CPU cases for detected
+memory and undefined-behavior faults; it does not exercise the GL driver,
+M11 gameplay or every original-media state.

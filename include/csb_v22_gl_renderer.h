@@ -96,7 +96,7 @@ int csb_v22_gl_renderer_draw(
     size_t output_size, int output_stride);
 
 /* Composite one original-media actor packet into the same depth/HDR lighting
- * pass as the source scene. Actor texture upload is diagnostic for now. */
+ * pass as the source scene. The viewport path uses the multi-actor entry below. */
 int csb_v22_gl_renderer_draw_with_actor(
     CSB_V22_GLRenderer *renderer, const CSB_V22_DrawPacket *packet,
     const CSB_V22_ActorPacket *actor,
