@@ -8962,3 +8962,19 @@ local GPU, versus 1.390 ms in one previous-renderer sample. The
 previous-renderer sample. These short measurements vary with concurrent
 GPU work and establish no performance guarantee. Live placement,
 flying-creature isolation and matched emulator lighting remain open.
+
+## V2.2 display sRGB transfer
+
+The isolated 3D display pass now encodes its tone-mapped linear light
+with the piecewise sRGB transfer curve, matching the sRGB material
+decode used for the original F31 RGB6 palette. This replaces the
+single 1/2.2 power approximation; it does not change Original mode.
+
+Complete English and Japanese original-media GPU probes pass. The
+English reference frame changed 233,765 pixels, with a maximum
+7/255 channel difference and roughly 1.15/255 mean absolute channel
+difference. The capture was visually inspected. A 120-frame English
+source-actor sample measured 1.474-1.614 ms p95 on the local GPU in
+two runs, compared with 1.343 ms for the previous shader in one run.
+Live M11 display format, monitor calibration and emulator visual
+comparison remain open.

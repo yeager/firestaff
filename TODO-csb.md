@@ -3987,3 +3987,11 @@ frame for actor placement and floor occlusion, including lifted Wizard
 Eye and Giant Wasp poses. The current GPU probe verifies a bounded
 English Mummy floor difference and English/Japanese render completion;
 it does not establish emulator parity or final 16-actor frame pacing.
+
+## V2.2 live display color validation
+
+Verify the piecewise sRGB display transfer in M11's actual SDL/GL
+framebuffer after 3D integration, including framebuffer sRGB state,
+monitor output and a matched original emulator capture. The isolated
+English/Japanese probes validate shader execution and bounded image
+differences, not a calibrated display or Original-mode parity.

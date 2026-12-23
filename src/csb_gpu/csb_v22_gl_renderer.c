@@ -228,7 +228,13 @@ static const char display_fragment_source[] =
     "radiance*=exposure;\n"
     "vec3 mapped=(radiance*(2.51*radiance+0.03))/"
     "(radiance*(2.43*radiance+0.59)+0.14);\n"
-    "result=vec4(pow(clamp(mapped,0.0,1.0),vec3(1.0/2.2)),1.0);}\n";
+    /* ReDMCSB VIDEODRV.C G8151..G8156 supplies RGB6 source colors. V2.2
+     * shades their decoded sRGB material in linear light and encodes the
+     * tone-mapped display value with the matching sRGB transfer curve. */
+    "mapped=clamp(mapped,0.0,1.0);"
+    "vec3 low=12.92*mapped;"
+    "vec3 high=1.055*pow(mapped,vec3(1.0/2.4))-0.055;"
+    "result=vec4(mix(high,low,lessThanEqual(mapped,vec3(0.0031308))),1.0);}\n";
 
 static GLuint compile_shader(GLenum kind, const char *source)
 {
