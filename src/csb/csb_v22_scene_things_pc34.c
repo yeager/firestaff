@@ -106,6 +106,8 @@ int csb_v22_scene_things_collect_pc34(
             item->type = (uint8_t)type;
             item->cell = (uint8_t)(thing >> 14);
             item->object_subtype = 0xffu;
+            item->projectile_slot = 0xffffu;
+            item->explosion_type = 0xffu;
             if (type == 5 || type == 6 || type == 10) {
                 unsigned subtype, maximum;
                 /* ReDMCSB DEFS.H WEAPON/ARMOUR/JUNK:1381-1400,
@@ -136,6 +138,26 @@ int csb_v22_scene_things_collect_pc34(
                 subtype = ((unsigned)record[4] >> 1) & 3u;
                 if (subtype != 0u) return 0;
                 item->object_subtype = 0;
+            }
+            if (type == 14) {
+                /* ReDMCSB DEFS.H PROJECTILE:1529-1535 keeps the raw
+                 * associated THING (including pseudo-explosion values),
+                 * energy, attack and event index in F31 record order. */
+                if (record_size < 8) return 0;
+                item->projectile_slot = (uint16_t)record[2] |
+                    ((uint16_t)record[3] << 8);
+                item->projectile_kinetic_energy = record[4];
+                item->projectile_attack = record[5];
+                item->projectile_event_index = (uint16_t)record[6] |
+                    ((uint16_t)record[7] << 8);
+            }
+            if (type == 15) {
+                /* ReDMCSB DEFS.H EXPLOSION:1537-1543 packs F31 Type
+                 * and Centered into the first byte after Next. */
+                if (record_size < 4) return 0;
+                item->explosion_type = record[2] & 0x7fu;
+                item->explosion_centered = record[2] >> 7;
+                item->explosion_attack = record[3];
             }
             item->creature_type =
                 (uint8_t)(type == 4 && record_size >= 5 ? record[4] : 0xffu);

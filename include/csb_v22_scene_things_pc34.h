@@ -14,6 +14,13 @@ typedef struct CSB_V22_SceneThing {
     uint8_t type;
     uint8_t cell;
     uint8_t object_subtype; /* F0141 C05..C10 subtype; 0xff otherwise */
+    uint16_t projectile_slot; /* C14 Slot THING, including pseudo-explosion handles */
+    uint16_t projectile_event_index;
+    uint8_t projectile_kinetic_energy;
+    uint8_t projectile_attack;
+    uint8_t explosion_type; /* C15 F31 Type; 0xff otherwise */
+    uint8_t explosion_centered;
+    uint8_t explosion_attack;
     uint8_t creature_type; /* GROUP.Type for type 4; 0xff otherwise */
     uint8_t creature_count; /* GROUP.Count + 1 for inactive groups */
     uint8_t group_cells; /* four packed two-bit source cells */

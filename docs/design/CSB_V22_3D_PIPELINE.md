@@ -435,6 +435,14 @@ budget, not measured resident GPU memory or a live M11 frame budget.
 
 ## M11 integration handoff
 
+The source Thing collector retains F31 C14 projectile Slot, energy, attack
+and event index and C15 explosion type, centered bit and attack, including
+special pseudo-explosion Slot handles. English and Japanese original startup
+dungeons have no stored C14/C15 records, so the focused check attaches
+source-format records to an authentic map-1 Thing chain. The 3D renderer
+still rejects those frames until their image, position and timing paths are
+verified.
+
 For CSB, the requested `V2.2 Modern` presentation is the 3D mode.
 `Original` continues to use the source graphics. A finished bitmap art
 pack alone must not admit CSB V2.2 once the 3D route is connected;

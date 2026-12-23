@@ -9272,3 +9272,16 @@ pixels differing and a 0.13 mean absolute channel difference. The committed
 source also passed a warning-clean C compilation. This verifies the isolated
 GPU path, not playable M11 integration, emulator parity, or a supported
 software backend.
+
+## V2.2 F31 projectile and explosion record intake
+
+The V2.2 Thing collector now retains the raw C14 projectile Slot, kinetic
+energy, attack and event index, plus the F31 C15 explosion type, centered bit
+and attack. These fields follow ReDMCSB `DEFS.H` PROJECTILE:1529-1535 and
+EXPLOSION:1537-1543; pseudo-explosion Slot handles remain intact. A focused
+test loaded both English and Japanese original `DUNGEON.DAT`, confirmed their
+authentic map-1 Mummy chain and the absence of stored C14/C15 records, then
+attached controlled source-format records to that chain. Both editions
+returned the exact fields and rejected truncated C14/C15 records without
+changing the caller's prior output. This establishes bounded record intake,
+not an authentic live projectile encounter or a 3D image for those types.

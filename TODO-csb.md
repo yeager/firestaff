@@ -4075,3 +4075,8 @@ claiming visual parity. After the Fresnel clamp, forced Mesa software GL and
 AMD hardware GL both pass the original-media GPU probe and produce similar
 captures, but a playable M11 3D presentation and supported-device policy
 remain open.
+The F31 C14/C15 Thing collector now retains the source record fields. Add
+source image selection, live timing/position and GPU presentation for
+projectiles and explosions before admitting their frames in V2.2. The
+original startup dungeons contain no stored C14/C15 records; exercise a
+natural runtime event and a matched emulator capture before claiming parity.
