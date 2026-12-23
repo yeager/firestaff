@@ -1,10 +1,15 @@
 #include "dm2_v2_gpu_scene.h"
+#include "dm2_v2_gpu_rgba_material.h"
 #include <string.h>
 
 void dm2_v2_gpu_scene_destroy(DM2_V2_GPUScene *scene)
 {
     if (!scene) return;
     if (scene->pipeline) SDL_ReleaseGPUGraphicsPipeline(scene->device, scene->pipeline);
+    if (scene->material_sampler)
+        SDL_ReleaseGPUSampler(scene->device, scene->material_sampler);
+    if (scene->neutral_material)
+        SDL_ReleaseGPUTexture(scene->device, scene->neutral_material);
     if (scene->depth) SDL_ReleaseGPUTexture(scene->device, scene->depth);
     memset(scene, 0, sizeof(*scene));
 }
@@ -18,6 +23,8 @@ int dm2_v2_gpu_scene_init(DM2_V2_GPUScene *scene, SDL_GPUDevice *device,
     SDL_GPUGraphicsPipelineCreateInfo pipeline;
     SDL_GPUColorTargetDescription color_desc;
     SDL_GPUTextureCreateInfo depth;
+    SDL_GPUSamplerCreateInfo sampler = {0};
+    static const uint8_t white_rgba[4] = {255u, 255u, 255u, 255u};
     if (!scene || !device || !shaders || !width || !height ||
         !shaders->vertex_code || !shaders->fragment_code ||
         !shaders->vertex_size || !shaders->fragment_size) return 0;
@@ -38,6 +45,7 @@ int dm2_v2_gpu_scene_init(DM2_V2_GPUScene *scene, SDL_GPUDevice *device,
     info.code = shaders->fragment_code;
     info.code_size = shaders->fragment_size;
     info.num_uniform_buffers = 1;
+    info.num_samplers = 1;
     fragment = SDL_CreateGPUShader(device, &info);
     if (!vertex || !fragment) goto fail;
     memset(&depth, 0, sizeof(depth));
@@ -51,6 +59,17 @@ int dm2_v2_gpu_scene_init(DM2_V2_GPUScene *scene, SDL_GPUDevice *device,
     depth.sample_count = SDL_GPU_SAMPLECOUNT_1;
     scene->depth = SDL_CreateGPUTexture(device, &depth);
     if (!scene->depth) goto fail;
+    scene->neutral_material = dm2_v2_gpu_rgba_material_upload(device,
+        white_rgba, 1u, 1u, sizeof(white_rgba));
+    if (!scene->neutral_material) goto fail;
+    sampler.min_filter = SDL_GPU_FILTER_NEAREST;
+    sampler.mag_filter = SDL_GPU_FILTER_NEAREST;
+    sampler.mipmap_mode = SDL_GPU_SAMPLERMIPMAPMODE_NEAREST;
+    sampler.address_mode_u = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE;
+    sampler.address_mode_v = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE;
+    sampler.address_mode_w = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE;
+    scene->material_sampler = SDL_CreateGPUSampler(device, &sampler);
+    if (!scene->material_sampler) goto fail;
     memset(&pipeline, 0, sizeof(pipeline));
     memset(&color_desc, 0, sizeof(color_desc));
     color_desc.format = color_format;
@@ -81,9 +100,37 @@ fail:
     return 0;
 }
 
-static void dm2_v2_gpu_scene_push_cube(SDL_GPUCommandBuffer *commands,
-    SDL_GPURenderPass *pass, const DM2_V2_GPUSceneFrame *frame,
-    const DM2_V2_SceneMeshInstance *instance)
+static void dm2_v2_gpu_scene_bind_face(DM2_V2_GPUScene *scene,
+    SDL_GPUCommandBuffer *commands, SDL_GPURenderPass *pass,
+    const DM2_V2_GPUSceneFrame *frame,
+    const DM2_V2_GPUSceneFaceMaterial *material)
+{
+    SDL_GPUTextureSamplerBinding binding = {0};
+    DM2_V2_GPUSceneFrame draw_frame = *frame;
+    binding.texture = material && material->texture ? material->texture :
+        scene->neutral_material;
+    binding.sampler = scene->material_sampler;
+    SDL_BindGPUFragmentSamplers(pass, 0u, &binding, 1u);
+    memset(draw_frame.material_uv_rect, 0,
+           sizeof(draw_frame.material_uv_rect));
+    memset(draw_frame.material_mode_flip, 0,
+           sizeof(draw_frame.material_mode_flip));
+    if (material && material->texture) {
+        memcpy(draw_frame.material_uv_rect, material->uv_rect,
+               sizeof(material->uv_rect));
+        draw_frame.material_mode_flip[0] = 1;
+        draw_frame.material_mode_flip[1] = material->mirror_flip;
+    }
+    SDL_PushGPUFragmentUniformData(commands, 0,
+        &draw_frame.albedo_metallic,
+        sizeof(draw_frame) - sizeof(draw_frame.view_projection));
+}
+
+static void dm2_v2_gpu_scene_push_cube(DM2_V2_GPUScene *scene,
+    SDL_GPUCommandBuffer *commands, SDL_GPURenderPass *pass,
+    const DM2_V2_GPUSceneFrame *frame,
+    const DM2_V2_SceneMeshInstance *instance,
+    const DM2_V2_GPUSceneFaceMaterials *materials, unsigned instance_index)
 {
     struct {
         float matrices[32];
@@ -101,13 +148,18 @@ static void dm2_v2_gpu_scene_push_cube(SDL_GPUCommandBuffer *commands,
     if (instance) {
         for (unsigned face = 0u; face < 6u; ++face)
             if (instance->face_mask & (1u << face)) {
+                const DM2_V2_GPUSceneFaceMaterial *material = materials ?
+                    &materials->faces[instance_index][face] : NULL;
                 vertex_uniform.selected_face[0] = (int32_t)face;
+                dm2_v2_gpu_scene_bind_face(scene, commands, pass,
+                    frame, material);
                 SDL_PushGPUVertexUniformData(commands, 0, &vertex_uniform,
                                             sizeof(vertex_uniform));
                 SDL_DrawGPUPrimitives(pass, 6u, 1u, 0u, 0u);
             }
     } else {
         vertex_uniform.selected_face[0] = -1;
+        dm2_v2_gpu_scene_bind_face(scene, commands, pass, frame, NULL);
         SDL_PushGPUVertexUniformData(commands, 0, &vertex_uniform,
                                     sizeof(vertex_uniform));
         SDL_DrawGPUPrimitives(pass, 36u, 1u, 0u, 0u);
@@ -116,15 +168,30 @@ static void dm2_v2_gpu_scene_push_cube(SDL_GPUCommandBuffer *commands,
 
 static int dm2_v2_gpu_scene_draw_internal(DM2_V2_GPUScene *scene,
     SDL_GPUCommandBuffer *commands, SDL_GPUTexture *color,
-    const DM2_V2_GPUSceneFrame *frame, const DM2_V2_SceneMesh *mesh)
+    const DM2_V2_GPUSceneFrame *frame, const DM2_V2_SceneMesh *mesh,
+    const DM2_V2_GPUSceneFaceMaterials *materials)
 {
     SDL_GPUColorTargetInfo target;
     SDL_GPUDepthStencilTargetInfo depth;
     SDL_GPURenderPass *pass;
-    if (!scene || !scene->pipeline || !scene->depth || !commands ||
+    if (!scene || !scene->pipeline || !scene->depth ||
+        !scene->neutral_material || !scene->material_sampler || !commands ||
         !color || !frame) return 0;
+    if (materials && !mesh) return 0;
     if (mesh && (mesh->count > DM2_V2_SCENE_CELL_COUNT ||
                  !mesh->source_hash)) return 0;
+    if (materials) for (unsigned i = 0u; i < mesh->count; ++i)
+        for (unsigned face = 0u; face < 6u; ++face) {
+            const DM2_V2_GPUSceneFaceMaterial *m =
+                &materials->faces[i][face];
+            if (!m->texture) continue;
+            if (!(mesh->instances[i].face_mask & (1u << face)) ||
+                m->mirror_flip > 3u ||
+                m->uv_rect[0] < 0.0f || m->uv_rect[1] < 0.0f ||
+                m->uv_rect[2] <= 0.0f || m->uv_rect[3] <= 0.0f ||
+                m->uv_rect[0] + m->uv_rect[2] > 1.0f ||
+                m->uv_rect[1] + m->uv_rect[3] > 1.0f) return 0;
+        }
     memset(&target, 0, sizeof(target));
     target.texture = color;
     target.load_op = SDL_GPU_LOADOP_CLEAR;
@@ -139,8 +206,6 @@ static int dm2_v2_gpu_scene_draw_internal(DM2_V2_GPUScene *scene,
     pass = SDL_BeginGPURenderPass(commands, &target, 1, &depth);
     if (!pass) return 0;
     SDL_BindGPUGraphicsPipeline(pass, scene->pipeline);
-    SDL_PushGPUFragmentUniformData(commands, 0,
-        &frame->albedo_metallic, sizeof(*frame) - sizeof(frame->view_projection));
     if (mesh) {
         for (unsigned i = 0u; i < mesh->count; ++i) {
             const DM2_V2_SceneMeshInstance *instance = &mesh->instances[i];
@@ -148,10 +213,12 @@ static int dm2_v2_gpu_scene_draw_internal(DM2_V2_GPUScene *scene,
              * cube there projects an unbounded face over the source view.
              * Keep that source art until the camera cell has face geometry. */
             if (instance->center[2] <= 0.0f) continue;
-            dm2_v2_gpu_scene_push_cube(commands, pass, frame, instance);
+            dm2_v2_gpu_scene_push_cube(scene, commands, pass, frame,
+                instance, materials, i);
         }
     } else {
-        dm2_v2_gpu_scene_push_cube(commands, pass, frame, NULL);
+        dm2_v2_gpu_scene_push_cube(scene, commands, pass, frame,
+            NULL, NULL, 0u);
     }
     SDL_EndGPURenderPass(pass);
     return 1;
@@ -161,7 +228,8 @@ int dm2_v2_gpu_scene_draw(DM2_V2_GPUScene *scene,
     SDL_GPUCommandBuffer *commands, SDL_GPUTexture *color,
     const DM2_V2_GPUSceneFrame *frame)
 {
-    return dm2_v2_gpu_scene_draw_internal(scene, commands, color, frame, NULL);
+    return dm2_v2_gpu_scene_draw_internal(scene, commands, color,
+        frame, NULL, NULL);
 }
 
 int dm2_v2_gpu_scene_draw_mesh(DM2_V2_GPUScene *scene,
@@ -169,7 +237,18 @@ int dm2_v2_gpu_scene_draw_mesh(DM2_V2_GPUScene *scene,
     const DM2_V2_GPUSceneFrame *frame, const DM2_V2_SceneMesh *mesh)
 {
     if (!mesh) return 0;
-    return dm2_v2_gpu_scene_draw_internal(scene, commands, color, frame, mesh);
+    return dm2_v2_gpu_scene_draw_internal(scene, commands, color,
+        frame, mesh, NULL);
+}
+
+int dm2_v2_gpu_scene_draw_mesh_materials(DM2_V2_GPUScene *scene,
+    SDL_GPUCommandBuffer *commands, SDL_GPUTexture *color,
+    const DM2_V2_GPUSceneFrame *frame, const DM2_V2_SceneMesh *mesh,
+    const DM2_V2_GPUSceneFaceMaterials *materials)
+{
+    if (!mesh || !materials) return 0;
+    return dm2_v2_gpu_scene_draw_internal(scene, commands, color,
+        frame, mesh, materials);
 }
 
 SDL_Texture *dm2_v2_gpu_scene_wrap_for_renderer(

@@ -111,10 +111,14 @@ int dm2_v2_gpu_frame_owner_draw(DM2_V2_GPUFrameOwner *owner,
 int dm2_v2_gpu_frame_owner_draw_with_walls(DM2_V2_GPUFrameOwner *owner,
     const DM2_V2_GPUSceneFrame *frame, const DM2_V2_SceneMesh *mesh,
     const DM2_V2_LiveWallBatch *walls,
+    const DM2_V2_SceneCells *cells,
     const void *wall_vertex, size_t wall_vertex_size,
     const void *wall_fragment, size_t wall_fragment_size)
 {
-    SDL_GPUTexture *materials[DM2_V2_LIVE_WALL_BATCH_MAX] = {0};
+    SDL_GPUTexture *panel_textures[DM2_V2_LIVE_WALL_BATCH_MAX] = {0};
+    DM2_V2_GPUSceneFaceMaterials face_materials = {0};
+    DM2_V2_SceneWallBindings binding_storage = {0};
+    const DM2_V2_SceneWallBindings *bindings = NULL;
     SDL_GPUCommandBuffer *commands;
     int recorded = 0, submitted = 0;
     uint64_t epoch;
@@ -122,6 +126,11 @@ int dm2_v2_gpu_frame_owner_draw_with_walls(DM2_V2_GPUFrameOwner *owner,
         !dm2_v2_gpu_frame_owner_wall_batch_valid(owner, walls) ||
         !wall_vertex || !wall_vertex_size || !wall_fragment ||
         !wall_fragment_size) return 0;
+    if (cells) {
+        if (!dm2_v2_scene_bind_wall_panels(cells, mesh, walls,
+                &binding_storage)) return 0;
+        bindings = &binding_storage;
+    }
     if (!owner->wall_panel.pipeline && !dm2_v2_gpu_wall_panel_init(
             &owner->wall_panel, owner->device, owner->scene.color_format,
             wall_vertex, wall_vertex_size,
@@ -132,16 +141,36 @@ int dm2_v2_gpu_frame_owner_draw_with_walls(DM2_V2_GPUFrameOwner *owner,
     if (!epoch) epoch = ++owner->wall_epoch;
     for (unsigned i = 0u; i < walls->count; ++i) {
         const DM2_V2_WallMaterialSnapshot *snapshot = walls->panels[i];
-        materials[i] = dm2_v2_gpu_rgba_cache_get_or_record(
+        panel_textures[i] = dm2_v2_gpu_rgba_cache_get_or_record(
             &owner->wall_cache, commands, snapshot->rgba,
             snapshot->width, snapshot->height, snapshot->rgba_size, epoch);
-        if (!materials[i]) goto done;
+        if (!panel_textures[i]) goto done;
     }
-    if (!dm2_v2_gpu_scene_draw_mesh(&owner->scene, commands,
+    if (bindings) {
+        for (unsigned i = 0u; i < mesh->count; ++i)
+            for (unsigned face = 0u; face < 6u; ++face) {
+                int p = bindings->panel_index[i][face];
+                DM2_V2_GPUSceneFaceMaterial *m;
+                const DM2_V2_WallMaterialSnapshot *s;
+                if (p < 0) continue;
+                if (p >= (int)walls->count) goto done;
+                s = walls->panels[p];
+                m = &face_materials.faces[i][face];
+                m->texture = panel_textures[p];
+                m->uv_rect[0] = (float)s->source_x / s->width;
+                m->uv_rect[1] = (float)s->source_y / s->height;
+                m->uv_rect[2] = (float)s->source_width / s->width;
+                m->uv_rect[3] = (float)s->source_height / s->height;
+                m->mirror_flip = s->mirror_flip;
+            }
+    }
+    if (bindings ? !dm2_v2_gpu_scene_draw_mesh_materials(&owner->scene,
+            commands, owner->color, frame, mesh, &face_materials) :
+        !dm2_v2_gpu_scene_draw_mesh(&owner->scene, commands,
             owner->color, frame, mesh)) goto done;
     for (unsigned i = 0u; i < walls->count; ++i)
         if (!dm2_v2_gpu_wall_panel_draw(&owner->wall_panel, commands,
-                owner->color, materials[i], walls->panels[i],
+                owner->color, panel_textures[i], walls->panels[i],
                 owner->scene.width, owner->scene.height,
                 SDL_GPU_LOADOP_LOAD)) goto done;
     recorded = 1;

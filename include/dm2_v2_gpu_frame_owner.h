@@ -5,6 +5,7 @@
 #include "dm2_v2_gpu_wall_panel.h"
 #include "dm2_v2_live_wall_batch.h"
 #include "dm2_v2_gpu_rgba_material.h"
+#include "dm2_v2_scene_wall_bindings.h"
 
 /* Optional GPU viewport resources. The SDL renderer owns the GPU device and
  * must outlive this owner. Initialize once per renderer, then draw per frame. */
@@ -33,6 +34,7 @@ int dm2_v2_gpu_frame_owner_draw(DM2_V2_GPUFrameOwner *owner,
 int dm2_v2_gpu_frame_owner_draw_with_walls(DM2_V2_GPUFrameOwner *owner,
     const DM2_V2_GPUSceneFrame *frame, const DM2_V2_SceneMesh *mesh,
     const DM2_V2_LiveWallBatch *walls,
+    const DM2_V2_SceneCells *cells,
     const void *wall_vertex, size_t wall_vertex_size,
     const void *wall_fragment, size_t wall_fragment_size);
 /* Borrowed until destroy; caller may queue it for one M11 present. */

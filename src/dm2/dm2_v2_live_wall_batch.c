@@ -18,14 +18,18 @@ int dm2_v2_live_wall_batch_capture(
 {
     DM2_V2_LiveWallBatch candidate = {0};
     int passes[DM2_V2_LIVE_WALL_BATCH_MAX] = {0};
+    int map, party_x, party_y, party_dir;
     size_t total_rgba = 0u;
     if (!out || out->count || out->mask || out->frame_generation ||
+        out->pose_valid ||
         !frame || !ownership || !rgb8 ||
         !frame->valid ||
         !frame->m11_consume_frame || !frame->frame_generation ||
         !frame->map_load_token || !frame->palette_hash ||
         !frame->wall_material_plan_hash ||
         !frame->gdat_wall_material_plan_consumed ||
+        !dm2_v1_runtime_get_party_pose(
+            &map, &party_x, &party_y, &party_dir) ||
         !ownership->valid || ownership->is_outdoor ||
         ownership->gdat_scene_colorkey > 255u ||
         !ownership->wall_source_cell_consumed_mask ||
@@ -81,6 +85,11 @@ int dm2_v2_live_wall_batch_capture(
     if (!candidate.count || candidate.mask !=
             ownership->wall_source_cell_required_mask) goto fail;
     candidate.frame_generation = frame->frame_generation;
+    candidate.map = (int16_t)map;
+    candidate.party_x = (int16_t)party_x;
+    candidate.party_y = (int16_t)party_y;
+    candidate.party_dir = (uint8_t)party_dir;
+    candidate.pose_valid = 1u;
     candidate.map_load_token = frame->map_load_token;
     candidate.palette_hash = frame->palette_hash;
     candidate.wall_plan_hash = frame->wall_material_plan_hash;

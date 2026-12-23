@@ -1724,6 +1724,7 @@ static int m11_render_queue_dm2_v2_gpu_scene(
     if (walls) {
         if (!dm2_v2_gpu_frame_owner_draw_with_walls(
                 &g_state.dm2PreviewOwner, &frame, &scene->mesh, walls,
+                &scene->cells,
                 dm2_v2_wall_panel_vertex_spirv,
                 sizeof(dm2_v2_wall_panel_vertex_spirv),
                 dm2_v2_wall_panel_fragment_spirv,

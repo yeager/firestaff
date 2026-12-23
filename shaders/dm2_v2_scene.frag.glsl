@@ -1,6 +1,7 @@
 #version 450
 // A direct-light GGX baseline with analytic distance extinction.
 // SDL GPU SPIR-V fragment uniforms use set 3, binding 0.
+layout(set = 2, binding = 0) uniform sampler2D face_image;
 layout(set = 3, binding = 0) uniform MaterialLight {
     vec4 albedo_metallic;
     vec4 roughness_exposure;
@@ -8,9 +9,12 @@ layout(set = 3, binding = 0) uniform MaterialLight {
     vec4 light_position_intensity;
     vec4 light_color;
     vec4 fog_color_density;
+    vec4 material_uv_rect;
+    ivec4 material_mode_flip;
 } scene;
 layout(location = 0) in vec3 world_position;
 layout(location = 1) in vec3 world_normal;
+layout(location = 2) in vec2 face_uv;
 layout(location = 0) out vec4 out_color;
 const float PI = 3.14159265359;
 
@@ -43,6 +47,15 @@ void main() {
     float g = nv / (nv * (1.0 - k) + k) *
               nl / (nl * (1.0 - k) + k);
     vec3 albedo = clamp(scene.albedo_metallic.rgb, 0.0, 1.0);
+    if (scene.material_mode_flip.x != 0) {
+        vec2 uv = face_uv;
+        if ((scene.material_mode_flip.y & 1) != 0) uv.x = 1.0 - uv.x;
+        if ((scene.material_mode_flip.y & 2) != 0) uv.y = 1.0 - uv.y;
+        vec4 source = texture(face_image,
+            scene.material_uv_rect.xy + uv * scene.material_uv_rect.zw);
+        if (source.a < 0.5) discard;
+        albedo = source.rgb;
+    }
     vec3 f0 = mix(vec3(0.04), albedo, metallic);
     vec3 f = f0 + (1.0 - f0) * pow(1.0 - vh, 5.0);
     vec3 specular = d * g * f / max(4.0 * nv * nl, 0.001);

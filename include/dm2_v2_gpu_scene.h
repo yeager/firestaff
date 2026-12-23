@@ -13,6 +13,8 @@ typedef struct DM2_V2_GPUScene {
     SDL_GPUDevice *device;
     SDL_GPUGraphicsPipeline *pipeline;
     SDL_GPUTexture *depth;
+    SDL_GPUTexture *neutral_material;
+    SDL_GPUSampler *material_sampler;
     SDL_GPUTextureFormat color_format;
     unsigned width;
     unsigned height;
@@ -38,7 +40,23 @@ typedef struct DM2_V2_GPUSceneFrame {
     float light_color[4];
     /* Linear RGB participating medium and extinction per world unit. */
     float fog_color_density[4];
+    /* Per-draw source image crop, followed by textured/flip flags. */
+    float material_uv_rect[4];
+    int32_t material_mode_flip[4];
 } DM2_V2_GPUSceneFrame;
+
+typedef struct DM2_V2_GPUSceneFaceMaterial {
+    /* A cropped source panel on an admitted physical face. Current DOS wall
+     * panels are preprojected, so these UVs remain provisional. */
+    SDL_GPUTexture *texture;
+    float uv_rect[4];
+    uint8_t mirror_flip;
+} DM2_V2_GPUSceneFaceMaterial;
+
+typedef struct DM2_V2_GPUSceneFaceMaterials {
+    DM2_V2_GPUSceneFaceMaterial
+        faces[DM2_V2_SCENE_CELL_COUNT][6];
+} DM2_V2_GPUSceneFaceMaterials;
 
 /* Returns zero on unsupported GPU format, missing shaders, or allocation
  * failure. Color format must match the target passed to draw. */
@@ -56,6 +74,10 @@ int dm2_v2_gpu_scene_draw(DM2_V2_GPUScene *scene,
 int dm2_v2_gpu_scene_draw_mesh(DM2_V2_GPUScene *scene,
     SDL_GPUCommandBuffer *commands, SDL_GPUTexture *color,
     const DM2_V2_GPUSceneFrame *frame, const DM2_V2_SceneMesh *mesh);
+int dm2_v2_gpu_scene_draw_mesh_materials(DM2_V2_GPUScene *scene,
+    SDL_GPUCommandBuffer *commands, SDL_GPUTexture *color,
+    const DM2_V2_GPUSceneFrame *frame, const DM2_V2_SceneMesh *mesh,
+    const DM2_V2_GPUSceneFaceMaterials *materials);
 /* Wrap an RGBA8 color target for SDL's GPU renderer without a readback.
  * The scene, renderer and color target must use the same GPU device. The
  * returned SDL_Texture is caller-owned; destroy it before releasing color. */

@@ -10,6 +10,8 @@ typedef struct DM2_V2_LiveWallBatch {
     uint64_t frame_generation;
     uint32_t map_load_token, palette_hash, wall_plan_hash, rgb8_hash;
     uint32_t mask;
+    int16_t map, party_x, party_y;
+    uint8_t party_dir, pose_valid;
     unsigned count;
     DM2_V2_WallMaterialSnapshot *panels[DM2_V2_LIVE_WALL_BATCH_MAX];
 } DM2_V2_LiveWallBatch;

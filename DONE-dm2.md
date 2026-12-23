@@ -4180,3 +4180,16 @@ entries with the renderer. The offscreen test confirms that a repeated frame
 reuses its texture without a second upload. It also checks that a rejected
 batch leaves the cache unchanged and a cancelled command removes its new
 texture and restores hit recency. Live frame timing remains unmeasured.
+
+## Optional DM2 V2 source wall face binding
+
+The accepted wall batch now records the runtime map and party pose. A bounded
+adapter relates its SKProject D0–D3 center/left/right wall cells to exposed
+front or inner side faces in the same captured 3D mesh, rejecting a different
+pose. The original DOS EN New Game batch resolves six faces; its test rejects
+a changed pose. The opt-in GPU scene samples each bound panel's source crop on
+that face under its existing direct GGX light and fog. A synthetic GPU readback
+distinguishes a textured face from the flat material; the DOS live GPU launch,
+door depth test, and default-off local build pass. Because the source image is
+already perspective-projected and palette-lit, this is a provisional material
+mapping and does not establish physical UVs or visual parity.

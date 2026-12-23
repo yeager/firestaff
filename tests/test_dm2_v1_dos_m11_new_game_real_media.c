@@ -22,6 +22,7 @@
 #include "dm2_v2_door_material_rgba.h"
 #include "dm2_v2_wall_material_rgba.h"
 #include "dm2_v2_live_wall_batch.h"
+#include "dm2_v2_scene_wall_bindings.h"
 #ifdef FIRESTAFF_DM2_V2_GPU_DOOR_TEST
 #include "dm2_v2_gpu_door_material.h"
 #include "dm2_v2_gpu_wall_material.h"
@@ -1407,6 +1408,7 @@ static int dos_new_game_v2_live_wall_batch_check(
     DM2_V1_ViewportM11FrameReceipt frame = {0}, next = {0}, stale;
     DM2_V1_RuntimeFrameOwnershipReceipt ownership = {0};
     DM2_V2_LiveWallBatch batch = {0}, rejected = {0};
+    DM2_V2_SceneWallBindings bindings = {0};
     uint8_t rgb8[256][3];
     uint32_t hashes[DM2_V2_LIVE_WALL_BATCH_MAX] = {0};
     int last_pass = -1, mapped = 0, unresolved = 0, ok = 0;
@@ -1426,7 +1428,26 @@ static int dos_new_game_v2_live_wall_batch_check(
         batch.palette_hash != frame.palette_hash ||
         batch.wall_plan_hash != frame.wall_material_plan_hash) goto done;
     if (!dm2_v2_live_scene_capture(
-            (DM2_V1_BootProfile *)view->dm2BootProfile, &scene)) goto done;
+            (DM2_V1_BootProfile *)view->dm2BootProfile, &scene) ||
+        !batch.pose_valid || batch.map != scene.cells.map ||
+        batch.party_x != scene.cells.party_x ||
+        batch.party_y != scene.cells.party_y ||
+        batch.party_dir != scene.cells.party_dir ||
+        !dm2_v2_scene_bind_wall_panels(
+            &scene.cells, &scene.mesh, &batch, &bindings) ||
+        bindings.source_hash != scene.cells.source_hash ||
+        bindings.wall_plan_hash != batch.wall_plan_hash) goto done;
+    {
+        int bound = 0;
+        for (unsigned i = 0u; i < bindings.count; ++i)
+            for (unsigned face = 0u; face < 6u; ++face)
+                bound += bindings.panel_index[i][face] >= 0;
+        if (bound != 6) goto done;
+    }
+    ++batch.party_x;
+    if (dm2_v2_scene_bind_wall_panels(
+            &scene.cells, &scene.mesh, &batch, &bindings)) goto done;
+    --batch.party_x;
     for (unsigned i = 0u; i < batch.count; ++i) {
         const DM2_V2_WallMaterialSnapshot *panel = batch.panels[i];
         int pass;

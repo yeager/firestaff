@@ -72,12 +72,14 @@ int main(int argc, char **argv)
     DM2_V2_GPUSceneFrame frame = {0};
     DM2_V2_LiveScene live_scene = {0};
     DM2_V2_LiveWallBatch walls = {0};
+    DM2_V2_SceneCells wall_cells = {0};
     DM2_V2_WallMaterialSnapshot wall = {0};
     uint8_t wall_rgba[16] = {
         128, 64, 32, 255, 128, 64, 32, 255,
         128, 64, 32, 255, 128, 64, 32, 255
     };
     uint8_t unfogged[3], fogged[3];
+    uint8_t flat_face[3], textured_face[3];
     uint64_t cache_epoch_before = 0u;
     int result = 1;
 
@@ -214,7 +216,7 @@ int main(int argc, char **argv)
     walls.rgb8_hash = 1u;
     live_scene.mesh.count = 0u;
     if (!dm2_v2_gpu_frame_owner_draw_with_walls(&owner, &frame,
-            &live_scene.mesh, &walls, wall_vertex, wall_vertex_size,
+            &live_scene.mesh, &walls, NULL, wall_vertex, wall_vertex_size,
             wall_fragment, wall_fragment_size) ||
         M11_Render_SetNextViewportTexture(wrapped, 0, 40, 224, 136) !=
             M11_RENDER_OK ||
@@ -224,7 +226,7 @@ int main(int argc, char **argv)
         !pixel_is(renderer, 8, 39, 255, 255, 255) ||
         owner.wall_cache.uploads != 1u) goto done;
     if (!dm2_v2_gpu_frame_owner_draw_with_walls(&owner, &frame,
-            &live_scene.mesh, &walls, wall_vertex, wall_vertex_size,
+            &live_scene.mesh, &walls, NULL, wall_vertex, wall_vertex_size,
             wall_fragment, wall_fragment_size) ||
         owner.wall_cache.uploads != 1u ||
         M11_Render_SetNextViewportTexture(wrapped, 0, 40, 224, 136) !=
@@ -235,26 +237,67 @@ int main(int argc, char **argv)
     wall_rgba[0] = 64u;
     walls.count = 2u;
     if (dm2_v2_gpu_frame_owner_draw_with_walls(&owner, &frame,
-            &live_scene.mesh, &walls, wall_vertex, wall_vertex_size,
+            &live_scene.mesh, &walls, NULL, wall_vertex, wall_vertex_size,
             wall_fragment, wall_fragment_size) ||
         owner.wall_cache.uploads != 1u || owner.wall_cache.count != 1u)
         goto done;
     walls.count = 1u;
     live_scene.mesh.source_hash = 0u;
     if (dm2_v2_gpu_frame_owner_draw_with_walls(&owner, &frame,
-            &live_scene.mesh, &walls, wall_vertex, wall_vertex_size,
+            &live_scene.mesh, &walls, NULL, wall_vertex, wall_vertex_size,
             wall_fragment, wall_fragment_size) ||
         owner.wall_cache.uploads != 1u || owner.wall_cache.count != 1u ||
         owner.wall_cache.entries[0].last_epoch != cache_epoch_before)
         goto done;
     wall_rgba[0] = 128u;
     if (dm2_v2_gpu_frame_owner_draw_with_walls(&owner, &frame,
-            &live_scene.mesh, &walls, wall_vertex, wall_vertex_size,
+            &live_scene.mesh, &walls, NULL, wall_vertex, wall_vertex_size,
             wall_fragment, wall_fragment_size) ||
         owner.wall_cache.uploads != 1u || owner.wall_cache.count != 1u ||
         owner.wall_cache.entries[0].last_epoch != cache_epoch_before)
         goto done;
     live_scene.mesh.source_hash = 1u;
+    live_scene.mesh.count = 1u;
+    live_scene.mesh.instances[0].center[2] = 1.0f;
+    live_scene.mesh.instances[0].size[0] = 0.5f;
+    live_scene.mesh.instances[0].size[1] = 0.5f;
+    live_scene.mesh.instances[0].size[2] = 0.5f;
+    live_scene.mesh.instances[0].face_mask = DM2_V2_SCENE_FACE_NEG_Z;
+    frame.camera_position[2] = -0.5f;
+    frame.light_position_intensity[2] = -0.5f;
+    frame.fog_color_density[3] = 0.0f;
+    if (!dm2_v2_gpu_frame_owner_draw_with_walls(&owner, &frame,
+            &live_scene.mesh, &walls, NULL, wall_vertex, wall_vertex_size,
+            wall_fragment, wall_fragment_size) ||
+        M11_Render_SetNextViewportTexture(wrapped, 0, 40, 224, 136) !=
+            M11_RENDER_OK ||
+        M11_Render_PresentIndexed(framebuffer, 320, 200) != M11_RENDER_OK ||
+        !read_rgb(renderer, 112, 108, flat_face)) goto done;
+    wall.skproject_cell = 3u;
+    wall_rgba[4] = 16u;
+    wall_rgba[5] = 200u;
+    wall_rgba[6] = 16u;
+    wall.source_x = 1u;
+    wall.source_width = wall.source_height = 1u;
+    walls.mask = UINT32_C(1) << 3;
+    walls.pose_valid = 1u;
+    wall_cells.source_hash = live_scene.mesh.source_hash;
+    wall_cells.valid_count = 1u;
+    wall_cells.cells[7].valid = 1u;
+    wall_cells.cells[7].square_type = 0;
+    wall_cells.cells[7].map_y = -1;
+    live_scene.mesh.instances[0].source_y = -1;
+    if (!dm2_v2_gpu_frame_owner_draw_with_walls(&owner, &frame,
+            &live_scene.mesh, &walls, &wall_cells,
+            wall_vertex, wall_vertex_size,
+            wall_fragment, wall_fragment_size) ||
+        M11_Render_SetNextViewportTexture(wrapped, 0, 40, 224, 136) !=
+            M11_RENDER_OK ||
+        M11_Render_PresentIndexed(framebuffer, 320, 200) != M11_RENDER_OK ||
+        !read_rgb(renderer, 112, 108, textured_face) ||
+        memcmp(flat_face, textured_face, sizeof(flat_face)) == 0 ||
+        textured_face[1] <= textured_face[0])
+        goto done;
     puts("PASS: same-device GPU scene is presented once inside DM2 RECT_7");
     result = 0;
 done:
