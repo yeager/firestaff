@@ -140,6 +140,7 @@ int main(int argc,char **argv){
   deallocate(&legacy);free(baseline);deallocate(&cpu);deallocate(&gpu);
   dm1_modern_gl_destroy(&gl);dm1_modern_hdri_destroy(&owner);
   SDL_GL_DestroyContext(context);SDL_DestroyWindow(window);SDL_Quit();
+  if(caseIndex<4&&filteredError/samples>=0.004)return 67;
   return filteredError<legacyError?0:66;
  }
  /* Render with the fallback environment first, then admit the exact PFM. */

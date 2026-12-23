@@ -835,6 +835,32 @@ static int measure_t447_full_grid(M11_GameViewState *state,
                (double)sourceClassRgb[2] / sourceClassChannels[2],
                (double)sourceClassRgb[3] / sourceClassChannels[3],
                (double)sourceClassRgb[0] / sourceClassChannels[0]);
+        for (int step = 0; step < 5; ++step) {
+            float scale = 0.2f + 0.2f * step;
+            unsigned long long error = 0;
+            for (int c = 0; c < 3; ++c)
+                scene->materials[1].baseColor[c] =
+                    (c == 0 ? 0.28f : c == 1 ? 0.25f : 0.22f) * scale;
+            if (!dm1_modern_scene_render(scene, camera, frame) ||
+                !dm1_modern_tonemap_rgba8(frame, modernRgba, W * 4, 1.0f)) {
+                free(wallMask); return 0;
+            }
+            for (int y = 0; y < H; ++y) for (int x = 0; x < W; ++x) {
+                if (sourceOwner[(size_t)(y / 2) * 224u + (size_t)(x / 2)] != 2u)
+                    continue;
+                size_t at = (size_t)y * W + (size_t)x;
+                const uint8_t *sourceRgb = rgb[sourceFrame[
+                    ((y / 2) + 33) * 320 + x / 2]];
+                for (int c = 0; c < 3; ++c)
+                    error += (unsigned)abs((int)sourceRgb[c] -
+                        (int)modernRgba[at * 4u + (size_t)c]);
+            }
+            printf("T447 floor material scale=%.2f RGB_MAE=%.3f\n",
+                   scale, (double)error / sourceClassChannels[2]);
+        }
+        scene->materials[1].baseColor[0] = 0.28f;
+        scene->materials[1].baseColor[1] = 0.25f;
+        scene->materials[1].baseColor[2] = 0.22f;
     }
     printf("T447 test-only full-grid viewport_MAE=%.3f owner_MAE=%.3f "
            "static_MAE=%.3f owner_mask_changed=%u "
@@ -1952,7 +1978,9 @@ static int capture_t447_live_modern(M11_GameViewState *state,
     uint8_t *classic = NULL;
     const uint8_t *modern;
     unsigned long long staticError = 0, objectError = 0, mummyError = 0;
+    unsigned long long floorError = 0;
     unsigned staticChannels = 0, objectChannels = 0, mummyChannels = 0;
+    unsigned floorChannels = 0;
     unsigned hudChanged = 0;
     unsigned int mummyW = 0, mummyH = 0;
     int width = 0, height = 0, ok = 0, stage = 0;
@@ -2008,6 +2036,7 @@ static int capture_t447_live_modern(M11_GameViewState *state,
                                            (int)classic[at + (size_t)c]);
             if (sourceOwner) { staticError += delta; ++staticChannels; }
             else { objectError += delta; ++objectChannels; }
+            if (sourceOwner == 2u) { floorError += delta; ++floorChannels; }
             if (mummyOpaque) { mummyError += delta; ++mummyChannels; }
         }
     }
@@ -2015,9 +2044,10 @@ static int capture_t447_live_modern(M11_GameViewState *state,
             (int)sizeof(imagePath))) goto done;
     stage = 5;
     printf("T447 LIVE_MODERN classic=%s capture=%s "
-           "static_MAE=%.3f object_MAE=%.3f mummy_MAE=%.3f "
+           "static_MAE=%.3f floor_MAE=%.3f object_MAE=%.3f mummy_MAE=%.3f "
            "outside_view_changed=%u static_channels=%u object_channels=%u\n",
            classicPath, imagePath, (double)staticError / staticChannels,
+           (double)floorError / floorChannels,
            (double)objectError / objectChannels,
            (double)mummyError / mummyChannels, hudChanged,
            staticChannels, objectChannels);

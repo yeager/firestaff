@@ -1,3 +1,11 @@
+## Opt-in Modern T447 floor material study (2026-12-23)
+
+The authenticated first-Mummy fixture measures the floor as the largest
+source RGB gap. A one-pose opt-in base-color calibration retains the PBR
+normal and roughness maps and lowers floor RGB error from 87.520 to
+62.582/255. The Mummy and outside-view pixels remain unchanged. This is
+fixture evidence; normal-runtime and DOSBox-X visual parity remain open.
+
 ## Opt-in live Modern T447 first-Mummy capture (2026-12-23)
 
 The public original-PC34 T447 `(6,0,S)` frame now admits an exact
@@ -10818,3 +10826,47 @@ zero; GPU presentation skips bright-pass sampling when bloom is zero. Focused
 blur, GPU smoke, and HDRI tests pass. A warm 448x272 blur-only CPU fixture
 measured 1.938 ms/frame after the change versus 2.333 ms/frame with the old
 CPU source. Classic and gameplay presentation remain unchanged.
+
+## Modern contact shadow solid-cell gate (2026-12-23)
+
+CPU and GPU floor-contact paths now suppress a primitive whose projected
+shadow center lands inside a solid cell. An original scene fixture confirms
+the occluded object leaves both CPU HDR and GPU presentation unchanged;
+existing visible creature, item, and projectile contact checks still pass.
+The focused GPU test passes at 448x272. This remains an approximate floor
+contact model rather than full geometric shadowing.
+
+## Modern point-light specular (2026-12-23)
+
+Optional point lights now add GGX specular light as well as diffuse light to
+Modern PBR materials. A metallic wall fixture with the directional light off
+gains 0.0244 HDR in CPU shading and 0.0243 HDR in GPU shading at the tested
+pixel. GPU smoke and shadow-softness tests pass. Source art and Classic
+presentation are unchanged; this does not establish full scene parity.
+
+## Modern disabled point-light shading (2026-12-23)
+
+CPU and GPU PBR shading now skip optional point-light GGX calculations when
+the light intensity is zero. A focused dark-metal material check confirms
+that enabling the point light still raises CPU and GPU HDR at the test pixel;
+GPU smoke and point-shadow softness checks pass. This does not change source
+art, Classic presentation, or game logic.
+
+## Modern live HDRI specular preview (2026-12-23)
+
+The opt-in live Modern DM1 HDRI preview now builds and owns a filtered
+specular environment when its manifests are admitted, binds it to the CPU
+scene, and destroys it on manifest change. The focused specular environment
+test and M11 build pass. A warm 448x272 CPU fixture measured 16.2 ms per
+frame with filtered reflections versus 13.2 ms before binding; this cost
+keeps broader real-time performance and visual parity open.
+
+## Modern filtered diffuse HDRI parity (2026-12-23)
+
+The CPU renderer now samples the same 16x8 cosine-weighted HDRI diffuse
+irradiance map as the GPU. Nine focused CPU/GPU fixtures passed; dielectric
+HDR mean error fell from about 0.007 to 0.0007–0.0014 across roughness and
+normal-map variants. Reusing the filtered sample for shared normals kept
+the HDR result unchanged and reduced a warm 448x272 CPU fixture from
+16.7 ms to 15.0 ms. This is component parity, not a complete live-frame
+or emulator visual match.

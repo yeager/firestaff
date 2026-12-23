@@ -242,6 +242,54 @@ int main(void){
  assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
  assert(frame.hdrRgb[((H/2)*W+W/2)*3]>beforePoint);
  {
+  Dm1ModernFrame reference={0};
+  float cpuBefore,gpuBefore,cpuAfter,gpuAfter;
+  size_t pixel=(H/2)*W+W/2;
+  reference.width=W;reference.height=H;
+  reference.hdrRgb=calloc(N*3,sizeof(float));
+  reference.depth=calloc(N,sizeof(float));
+  reference.normalXyz=calloc(N*3,sizeof(float));
+  reference.velocityXy=calloc(N*2,sizeof(float));
+  reference.materialId=calloc(N,sizeof(uint16_t));
+  assert(reference.hdrRgb&&reference.depth&&reference.normalXyz&&
+         reference.velocityXy&&reference.materialId);
+  scene.lightIntensity=0.0f;
+  scene.materials[0].metallic=1.0f;
+  assert(dm1_modern_scene_render(&scene,&camera,&reference));
+  assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
+  cpuAfter=reference.hdrRgb[pixel*3];gpuAfter=frame.hdrRgb[pixel*3];
+  scene.pointLightIntensity=0.0f;
+  assert(dm1_modern_scene_render(&scene,&camera,&reference));
+  assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
+  cpuBefore=reference.hdrRgb[pixel*3];gpuBefore=frame.hdrRgb[pixel*3];
+  assert(cpuAfter>cpuBefore+0.001f&&gpuAfter>gpuBefore+0.001f);
+  assert(fabsf((cpuAfter-cpuBefore)-(gpuAfter-gpuBefore))<0.03f);
+  printf("Modern metallic point specular CPU %.4f GPU %.4f HDR gain\n",
+         cpuAfter-cpuBefore,gpuAfter-gpuBefore);
+  {
+   static const uint8_t dark[4]={40,40,40,255};
+   scene.materials[0].albedo=(Dm1ModernTexture){dark,1,1,4};
+   assert(dm1_modern_gl_upload_materials(&backend,&scene));
+   scene.pointLightIntensity=20.0f;
+   assert(dm1_modern_scene_render(&scene,&camera,&reference));
+   assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
+   cpuAfter=reference.hdrRgb[pixel*3];gpuAfter=frame.hdrRgb[pixel*3];
+   scene.pointLightIntensity=0.0f;
+   assert(dm1_modern_scene_render(&scene,&camera,&reference));
+   assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
+   cpuBefore=reference.hdrRgb[pixel*3];gpuBefore=frame.hdrRgb[pixel*3];
+   assert(cpuAfter>cpuBefore+0.001f&&gpuAfter>gpuBefore+0.001f);
+   assert(fabsf((cpuAfter-cpuBefore)-(gpuAfter-gpuBefore))<0.03f);
+   scene.materials[0].albedo=(Dm1ModernTexture){albedo,1,1,4};
+   assert(dm1_modern_gl_upload_materials(&backend,&scene));
+  }
+  scene.materials[0].metallic=0.0f;
+  scene.lightIntensity=3.0f;
+  scene.pointLightIntensity=20.0f;
+  free(reference.hdrRgb);free(reference.depth);free(reference.normalXyz);
+  free(reference.velocityXy);free(reference.materialId);
+ }
+ {
   float shadowed[N],shadowDepth[N],litGain=0.0f;
   unsigned short shadowMaterial[N];
   scene.pointLightPosition[0]=8.5f;
