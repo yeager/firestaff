@@ -28,11 +28,17 @@ median D3 render time 1.497 ms before and 1.498 ms with the opt-in upload.
 The filter is a fixture study and does not change the default texture
 upload or shader.
 
-Matching the rectangle is insufficient for live door eligibility. The
-same-pose GL material mask covers 13,698 pixels against 13,356 pixels in
-the 2× source opaque mask; intersection over union is 0.8121 (1,574
-false positives, 1,232 false negatives). The shared 64×64 texture array,
-linear sampling, sparse fixture scene, and PBR lighting still differ from
-source indexed blits. The panel geometry is calibrated for this one-cell
-D1 pose, not every depth/orientation. The live GPU closed-door gate remains
-closed. No private frame or source media is committed.
+Matching the rectangle alone was insufficient: the first same-pose GL
+material mask covered 13,698 pixels against 13,356 pixels in the 2× source
+opaque mask, with intersection over union 0.8121. Reversing the west-side
+panel UV raised IoU to 0.8719. A fixture-only 96×88 nearest source panel
+texture then produced **13,356/13,356 exact mask pixels**, IoU 1.0, with
+no false positives or negatives. The focused original-media fixture now
+asserts this exact 448×272 mask when the comparison box filter is off.
+
+This verifies the D1 state-3 panel silhouette at one cell and facing. The
+sparse fixture scene, PBR lighting, stone surround, source draw order, and
+other depths/orientations are not proven against the emulator. The panel
+path is activated only by `panelPreviewMaterialId`, which the live host
+does not bind. The live GPU closed-door gate remains closed. No private
+frame or source media is committed.

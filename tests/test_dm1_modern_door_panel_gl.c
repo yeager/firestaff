@@ -496,6 +496,22 @@ int main(void)
                minX, minY, maxX, maxY, panel_samples(&frame));
         if (minX != 128 || minY != 30 || maxX != 319 || maxY != 163)
             goto done;
+        if (!getenv("FIRESTAFF_DM1_DOOR_PANEL_BOX_PREVIEW")) {
+            int matched = 0;
+            for (int y = 0; y < H; ++y) for (int x = 0; x < W; ++x) {
+                int expected = 0;
+                if (x >= 128 && x < 320 && y >= 30 && y < 164) {
+                    int sourceX = (x - 128) / 2;
+                    int sourceY = 21 + (y - 30) / 2;
+                    expected = rgba[((size_t)sourceY * 96u +
+                                     (size_t)sourceX) * 4u + 3u] >= 128u;
+                }
+                if ((frame.materialId[(size_t)y * W + x] == 15u) != expected)
+                    goto done;
+                matched += expected;
+            }
+            if (matched != 13356) goto done;
+        }
     }
     result = 0;
 done:

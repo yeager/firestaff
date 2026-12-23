@@ -96,7 +96,8 @@ typedef struct GlState {
  GLuint contactFbo,contactTexture;
  int contactApplied;
  int temporalIndex,temporalValid,temporalResolved;
- GLuint albedoArray,normalArray,roughnessArray,environment,diffuseEnvironment,brdfLut,pointShadow,spriteArray,meshDetail;
+ GLuint albedoArray,normalArray,roughnessArray,environment,diffuseEnvironment,brdfLut,pointShadow,spriteArray,meshDetail,panelPreview;
+ int panelPreviewReady;
  int environmentLevels;
  int width,height;
  SDL_GLContext ownerContext;
@@ -278,11 +279,14 @@ static const char fragment_shader[]=
  "uniform sampler2D brdfMap; uniform float environmentMaxLod;\n"
  "uniform sampler2D pointShadowMap;\n"
  "uniform sampler2DArray spriteMaps;\n"
+ "uniform sampler2D panelPreviewMap; uniform int panelPreviewReady;\n"
  "uniform sampler2D meshDetailMap; uniform float meshDetailStrength;\n"
  "uniform float pointShadowSoftness;\n"
  "void main(){ vec3 n=normalize(vNormal);\n"
  " vec3 v=normalize(vec3(cameraXZ.x-vWorldPosition.x,-vWorldPosition.y,cameraXZ.y-vWorldPosition.z));\n"
  " float layer=round(vProperties.z); vec4 albedoSample=texture(albedoMaps,vec3(vUv,layer));\n"
+ " if(vSpriteLayer< -1.1&&vSpriteLayer> -1.4&&panelPreviewReady==1)\n"
+ "   albedoSample=texture(panelPreviewMap,vUv);\n"
  " if(vSpriteLayer< -1.1&&vSpriteLayer> -1.4&&albedoSample.a<0.5)discard;\n"
  " vec3 albedo=pow(albedoSample.rgb,vec3(2.2));\n"
  " vec3 mapNormal=vSpriteLayer< -1.5?vec3(0,0,1):texture(normalMaps,vec3(vUv,layer)).rgb*2.0-1.0;\n"
@@ -556,6 +560,7 @@ void dm1_modern_gl_destroy(Dm1ModernGl *backend){
   if(state->pointShadow)state->gl.DeleteTextures(1,&state->pointShadow);
   if(state->spriteArray)state->gl.DeleteTextures(1,&state->spriteArray);
   if(state->meshDetail)state->gl.DeleteTextures(1,&state->meshDetail);
+  if(state->panelPreview)state->gl.DeleteTextures(1,&state->panelPreview);
  }
  if(state->fbo)state->gl.DeleteFramebuffers(1,&state->fbo);
  if(state->presentFbo)state->gl.DeleteFramebuffers(1,&state->presentFbo);
@@ -636,9 +641,11 @@ int dm1_modern_gl_create(Dm1ModernGl *backend,int width,int height){
  s->gl.GenTextures(1,&s->diffuseEnvironment);
  s->gl.GenTextures(1,&s->brdfLut);
  s->gl.GenTextures(1,&s->pointShadow);
+ s->gl.GenTextures(1,&s->panelPreview);
  if(!s->vao||!s->vbo||!s->hdr||!s->presentTexture||!s->material||!s->normal||!s->velocity||!s->depth||
     !s->albedoArray||!s->normalArray||!s->roughnessArray||!s->spriteArray||!s->meshDetail||
-    !s->environment||!s->diffuseEnvironment||!s->brdfLut||!s->pointShadow)goto fail;
+    !s->environment||!s->diffuseEnvironment||!s->brdfLut||!s->pointShadow||
+    !s->panelPreview)goto fail;
  s->gl.GenFramebuffers(1,&s->fbo);
  s->gl.BindFramebuffer(GL_FRAMEBUFFER,s->fbo);
  s->gl.FramebufferTexture2D(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,GL_TEXTURE_2D,s->hdr,0);
@@ -703,6 +710,26 @@ int dm1_modern_gl_upload_materials(Dm1ModernGl *backend,
    g->TexSubImage3D(GL_TEXTURE_2D_ARRAY,0,0,0,id,64,64,1,
                     GL_RGBA,GL_UNSIGNED_BYTE,surface);
   }
+ }
+ state->panelPreviewReady=0;
+ for(int z=0;z<DM1_MODERN_GRID_SIZE;z++)for(int x=0;x<DM1_MODERN_GRID_SIZE;x++){
+  unsigned panelId=scene->sourceDoor[z][x].panelPreviewMaterialId;
+  const Dm1ModernTexture *panel;
+  if(!panelId||panelId>=DM1_MODERN_MATERIAL_CAPACITY)continue;
+  if(state->panelPreviewReady)return 0; /* One authenticated panel per fixture. */
+  panel=&scene->materials[panelId].albedo;
+  if(!panel->rgba8||panel->width<1||panel->height<1||
+     panel->width>512||panel->height>512||
+     panel->strideBytes!=panel->width*4)return 0;
+  g->ActiveTexture(GL_TEXTURE9);
+  g->BindTexture(GL_TEXTURE_2D,state->panelPreview);
+  g->TexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,panel->width,panel->height,0,
+                GL_RGBA,GL_UNSIGNED_BYTE,panel->rgba8);
+  g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_NEAREST);
+  g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_NEAREST);
+  g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);
+  g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
+  state->panelPreviewReady=1;
  }
  {
   const Dm1ModernEnvironment *environment=&scene->environment;
@@ -855,6 +882,10 @@ static int door_preview_slices(VertexList *list,const Dm1ModernScene *scene,
   const float bottom=panelTop-panelHeight*(b->dstY+b->height-c->dstY)/(float)c->height;
   const float u0=(float)b->srcX/panelW;
   const float u1=(float)(b->srcX+b->width)/panelW;
+  /* The geometric u axis reverses in screen space on the positive side
+   * of the slab. Keep PC34 source bitmap left-to-right for that view. */
+  const float screenU0=sign>0.0f?u1:u0;
+  const float screenU1=sign>0.0f?u0:u1;
   const float v0=(float)b->srcY/panelH;
   const float v1=(float)(b->srcY+b->height)/panelH;
   GlVertex *v;
@@ -864,8 +895,8 @@ static int door_preview_slices(VertexList *list,const Dm1ModernScene *scene,
   if(!door_quad(list,scene,x,z,axis,sign,material,left,right,bottom,top,
                 1.0f,0.0f))return 0;
   v=&list->data[list->count-6];
-  v[0].u=v[3].u=v[5].u=u0;
-  v[1].u=v[2].u=v[4].u=u1;
+  v[0].u=v[3].u=v[5].u=screenU0;
+  v[1].u=v[2].u=v[4].u=screenU1;
   v[0].v=v[1].v=v[3].v=v1;
   v[2].v=v[4].v=v[5].v=v0;
  }
@@ -1234,6 +1265,8 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
  uniform_integer(g,state->program,"brdfMap",4);
  uniform_integer(g,state->program,"pointShadowMap",5);
  uniform_integer(g,state->program,"spriteMaps",6);
+ uniform_integer(g,state->program,"panelPreviewMap",9);
+ uniform_integer(g,state->program,"panelPreviewReady",state->panelPreviewReady);
  uniform_integer(g,state->program,"meshDetailMap",7);
  uniform1(g,state->program,"meshDetailStrength",
           fmaxf(0.0f,fminf(1.0f,scene->creatureMeshDetailStrength)));
@@ -1247,6 +1280,7 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
  g->ActiveTexture(GL_TEXTURE6);g->BindTexture(GL_TEXTURE_2D_ARRAY,state->spriteArray);
  g->ActiveTexture(GL_TEXTURE7);g->BindTexture(GL_TEXTURE_2D,state->meshDetail);
  g->ActiveTexture(GL_TEXTURE8);g->BindTexture(GL_TEXTURE_2D,state->diffuseEnvironment);
+ g->ActiveTexture(GL_TEXTURE9);g->BindTexture(GL_TEXTURE_2D,state->panelPreview);
  g->BindVertexArray(state->vao);g->BindBuffer(GL_ARRAY_BUFFER,state->vbo);
  g->BufferData(GL_ARRAY_BUFFER,(ptrdiff_t)list.count*sizeof(GlVertex),list.data,GL_STREAM_DRAW);
  g->EnableVertexAttribArray(0);g->VertexAttribPointer(0,3,GL_FLOAT,GL_FALSE,sizeof(GlVertex),(void *)0);
