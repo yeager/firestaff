@@ -37,6 +37,16 @@ natural gameplay hit or an original-executable matched scene. Lethal wounds
 remain pending because `SKW_PLAYER_DEFEATED` also drops inventory, creates
 a death record and updates party selection (`SKWINDOS/dm2byh.cpp:727-805`).
 Implement that full defeat transaction before claiming lethal parity.
+An authentic DOS New Game candidate with Torham set to one HP and a source
+poison timer reaches the lethal branch after one tick, but his HP and dead
+flag remain unchanged because the live pass retains the wound. This is a
+local in-memory diagnostic, not a committed passing regression. The New
+Game hero has no equipped items, so that fixture cannot verify item drops.
+`SKWINDOS/dm2byh.cpp:805-810` sets the all-dead flag; the loop exits in
+`dm2byf.cpp:6266-6269`, and `dm2byc.cpp:1359-1405` presents game over.
+Firestaff has no corresponding DM2 runtime receipt or M11 presentation
+owner. A full transaction and an original-media fixture with inventory
+and a surviving companion remain open.
 The live pass now consumes a queued wound for an already defeated hero,
 matching the source's clear-before-HP-check order at
 `SKWINDOS/dm2bya.cpp:3037-3041`. This is a source-order correction only;
