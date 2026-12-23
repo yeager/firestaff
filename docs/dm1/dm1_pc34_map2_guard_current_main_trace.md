@@ -457,3 +457,22 @@ Local results:
 (log SHA-256 `6d91a57895129ed4f3be47fe4c97e79fdadae1e675e66f0846679743c14d9673`),
 `.codex-scratch/map3-prisoner-vi-prep-handoff/run-dv3qwycs/result.json`
 (log SHA-256 `e6f270a091a599bb6efa2e33e82f9c45de4f330ab3454b61718408ffa006304c`).
+
+A bounded continuation with the paid IAIDO Vi kept an additional
+nearest-resident-distance-two gate for the second south step, regardless of
+fighter HP. The first version lacked that distance check: it reached
+`(0,6,N)` at T30355, HP30/61/48, but group37 still occupied `(1,6)` and
+nearest distance was one. That premature route was rejected. With the
+explicit distance gate, the public-input replay waited for the native
+reaction and reached `(0,6,N)` at T30368 with HP30/61/48, IAIDO mana eight,
+nearest distance two, group36 `(0,3)` and group37 `(1,5)` (two active worms,
+HP142+143). The stronger Vi altered the group phase from the unprepared
+T30368 receipt, where group37 was `(2,6)`. No HP was lost, but no east
+entry or map4 handoff was proven. Two live worms each have source attack45
+and poison-on-bite, so IAIDO HP61 alone does not certify contact survival.
+The paid-Vi and timing trial controller was reverted pending a proven safe
+onward action. Local original-media results:
+`.codex-scratch/map3-prisoner-vi-prep-south/run-b3t31oaz/result.json`
+(log SHA-256 `67f692c264ff67976424a3aaaad239a3016de1da33c5bb51bcbd654eccdc1c13`),
+`.codex-scratch/map3-prisoner-vi-prep-south-safe/run-xnxoxb1h/result.json`
+(log SHA-256 `34263582fcce47ece67f721fd65406b73113611ca5499a921991adeab45dfbf7`).
