@@ -1781,16 +1781,17 @@ int main(void)
     if (getenv("FIRESTAFF_DM1_FAKE_WALL_ONLY")) {
         M11_GameLaunchSpec spec = {0};
         FILE* graphicsFile;
+        const char* dataDir = getenv("FIRESTAFF_DM1_DATA_DIR");
         char dungeonPath[2048];
         int dungeonPathLength;
-        if (!graphicsPath) return 77;
+        if (!graphicsPath || !dataDir) return 77;
         graphicsFile = fopen(graphicsPath, "rb");
         if (!graphicsFile) return 77;
         fclose(graphicsFile);
         if (!asset_file_matches_md5(graphicsPath,
                 "fa6b1aa29e191418713bf2cda93d962e")) return 1;
         dungeonPathLength = snprintf(dungeonPath, sizeof(dungeonPath),
-            "%s/DUNGEON.DAT", getenv("FIRESTAFF_DM1_DATA_DIR"));
+            "%s/DUNGEON.DAT", dataDir);
         if (dungeonPathLength < 0 ||
             (size_t)dungeonPathLength >= sizeof(dungeonPath)) return 1;
         graphicsFile = fopen(dungeonPath, "rb");
@@ -1800,7 +1801,7 @@ int main(void)
                 "766450c940651fc021c92fe5d0d0b3a6")) return 1;
         spec.title = "Dungeon Master";
         spec.gameId = spec.sourceId = "dm1";
-        spec.dataDir = getenv("FIRESTAFF_DM1_DATA_DIR");
+        spec.dataDir = dataDir;
         spec.verifiedAssetPath = graphicsPath;
         spec.verifiedAssetMd5 = "fa6b1aa29e191418713bf2cda93d962e";
         return check_original_pc34_fake_wall_random_ornament(&spec) ? 0 : 1;
