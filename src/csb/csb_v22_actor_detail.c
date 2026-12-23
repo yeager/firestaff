@@ -1,0 +1,61 @@
+#include "csb_v22_actor_detail.h"
+
+#include <math.h>
+#include <string.h>
+
+static float linear_channel(uint8_t value)
+{
+    float c = (float)value / 255.0f;
+    return c <= 0.04045f ? c / 12.92f :
+        powf((c + 0.055f) / 1.055f, 2.4f);
+}
+
+static float luma(const uint8_t *rgba, int width, int x, int y)
+{
+    const uint8_t *pixel = rgba + ((size_t)y * width + x) * 4u;
+    return 0.2126f * linear_channel(pixel[0]) +
+           0.7152f * linear_channel(pixel[1]) +
+           0.0722f * linear_channel(pixel[2]);
+}
+
+int csb_v22_actor_detail_build(const uint8_t *albedo_rgba,
+                               size_t albedo_size, int width, int height,
+                               uint8_t *detail_rgba, size_t detail_size)
+{
+    size_t bytes;
+    int x, y;
+    if (!albedo_rgba || !detail_rgba || width < 1 || height < 1 ||
+        width > 64 || height > 96 || albedo_rgba == detail_rgba)
+        return 0;
+    bytes = (size_t)width * height * 4u;
+    if (albedo_size < bytes || detail_size < bytes) return 0;
+    memset(detail_rgba, 0, bytes);
+    /* ReDMCSB DUNVIEW.C F0115:5319-5394 chooses source creature aspects.
+     * Those F31 images contain no normal/roughness channels. Like the
+     * source-scene atlas, V2.2 estimates them from bounded image gradients. */
+    for (y = 0; y < height; ++y) {
+        for (x = 0; x < width; ++x) {
+            int left = x > 0 ? x - 1 : x;
+            int right = x + 1 < width ? x + 1 : x;
+            int below = y > 0 ? y - 1 : y;
+            int above = y + 1 < height ? y + 1 : y;
+            size_t i = ((size_t)y * width + x) * 4u;
+            float dx, dy, nx, ny, nz, inverse, variation;
+            if (!albedo_rgba[i + 3u]) continue;
+            dx = luma(albedo_rgba, width, right, y) -
+                 luma(albedo_rgba, width, left, y);
+            dy = luma(albedo_rgba, width, x, above) -
+                 luma(albedo_rgba, width, x, below);
+            nx = -2.0f * dx;
+            ny = -2.0f * dy;
+            nz = 1.0f;
+            inverse = 1.0f / sqrtf(nx * nx + ny * ny + nz * nz);
+            variation = fminf(1.0f, sqrtf(dx * dx + dy * dy));
+            detail_rgba[i] = (uint8_t)(127.5f * (nx * inverse + 1.0f) + 0.5f);
+            detail_rgba[i + 1u] = (uint8_t)(127.5f * (ny * inverse + 1.0f) + 0.5f);
+            detail_rgba[i + 2u] = (uint8_t)(127.5f * (nz * inverse + 1.0f) + 0.5f);
+            detail_rgba[i + 3u] = (uint8_t)((0.9f - 0.4f * variation) * 255.0f + 0.5f);
+        }
+    }
+    return 1;
+}

@@ -1,0 +1,35 @@
+#include "csb_v22_actor_detail.h"
+
+#include <assert.h>
+#include <stdio.h>
+#include <string.h>
+
+int main(void)
+{
+    uint8_t albedo[3 * 3 * 4] = {0};
+    uint8_t detail[sizeof(albedo)];
+    uint8_t before[sizeof(detail)];
+    int x, y;
+    for (y = 0; y < 3; ++y)
+        for (x = 0; x < 3; ++x) {
+            size_t i = ((size_t)y * 3u + (size_t)x) * 4u;
+            albedo[i] = albedo[i + 1u] = albedo[i + 2u] =
+                (uint8_t)(x * 100);
+            albedo[i + 3u] = 255;
+        }
+    albedo[3] = 0;
+    assert(csb_v22_actor_detail_build(
+        albedo, sizeof(albedo), 3, 3, detail, sizeof(detail)));
+    assert(detail[0] == 0 && detail[1] == 0 &&
+           detail[2] == 0 && detail[3] == 0);
+    assert(detail[(4u * 4u)] < 128u);
+    assert(detail[(4u * 4u) + 1u] == 128u);
+    assert(detail[(4u * 4u) + 2u] > 128u);
+    assert(detail[(4u * 4u) + 3u] < 230u);
+    memcpy(before, detail, sizeof(detail));
+    assert(!csb_v22_actor_detail_build(
+        albedo, sizeof(albedo), 3, 3, detail, sizeof(detail) - 1u));
+    assert(memcmp(before, detail, sizeof(detail)) == 0);
+    puts("CSB V2.2 actor detail: source gradient, transparency, bounds ok");
+    return 0;
+}

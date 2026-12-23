@@ -3702,3 +3702,7 @@ path is available; gate other CSB editions and preserve V2.1 fallback.
 F31 light-row 3 now follows the executable's ordered register writes in
 the standalone palette helper. Check live F0097 register retention through
 an authenticated palette cycle and emulator capture when V2.2 is presented.
+Source creature aspects now receive estimated normal and roughness textures
+through the isolated GL renderer. Calibrate these estimates against original
+gameplay and authored material references after V2.2 reaches M11; other
+Thing classes and live palette/animation changes remain unsupported.

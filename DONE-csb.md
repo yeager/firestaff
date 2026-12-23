@@ -8294,3 +8294,22 @@ without an unsupported-Thing fallback and differ from the scene-only
 render by 21,108 RGB pixels. Both original-media captures were visually
 inspected. This is a V2.2 rendering check, not an emulator comparison;
 the scene delta includes all source actors visible in that pose.
+
+## V2.2 source actor normal and roughness estimates
+
+The offscreen V2.2 GL renderer now builds one bounded tangent-space detail
+texture per cached F31 creature aspect, using the same linear-luminance
+gradient estimate as its scene atlas. ReDMCSB `DUNVIEW.C` F0115:5319-5394
+selects the creature image; the original art has no authored normal or
+roughness maps. The cache keeps each detail texture with its exact RGBA
+source image and uploads the pair only when those bytes change.
+
+A focused C test passes gradient, transparent-pixel and output-bound checks.
+The complete offscreen GPU probe passes with both original F31 English and
+Japanese dungeon, graphics and executable files; its actor-upload receipt
+remains two unique aspects for the three-actor view. The English D4 capture
+was visually reviewed. Compared with the preceding flat-detail capture,
+12,591 RGB pixels change inside the actor region (x=116..324, y=99..348).
+The original Rockpile 120-frame offscreen run measured about 2.1 ms p95 on
+the local integrated GPU. These estimates are not authored PBR maps, a live
+M11 gameplay test, or a same-state emulator comparison.

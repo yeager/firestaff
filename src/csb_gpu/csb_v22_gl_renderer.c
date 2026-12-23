@@ -5,6 +5,7 @@
 #include <GL/glext.h>
 
 #include "csb_v22_gl_renderer.h"
+#include "csb_v22_actor_detail.h"
 #include "csb_v22_brdf_lut.h"
 
 #include <math.h>
@@ -14,7 +15,7 @@
 #define CSB_V22_GL_ACTOR_MAX_RGBA_BYTES (64u * 96u * 4u)
 
 typedef struct CSB_V22_GLActorTexture {
-    GLuint id;
+    GLuint id, detail_id;
     uint8_t rgba[CSB_V22_GL_ACTOR_MAX_RGBA_BYTES];
     int width, height;
     uint64_t used_at;
@@ -38,7 +39,7 @@ typedef struct CSB_V22_GLState {
     uint64_t history_signature;
     GLuint scene_program, temporal_program, display_program;
     GLuint vao, vbo;
-    GLuint albedo, detail, environment, irradiance, brdf_lut, actor_detail;
+    GLuint albedo, detail, environment, irradiance, brdf_lut;
     CSB_V22_GLActorTexture actor_textures[CSB_V22_GL_MAX_ACTORS];
     uint64_t actor_texture_epoch, actor_texture_uploads;
     GLuint hdr_fbo, hdr_color, hdr_depth, motion_color;
@@ -257,10 +258,12 @@ void csb_v22_gl_renderer_destroy(CSB_V22_GLRenderer *renderer)
     if (state->environment) glDeleteTextures(1, &state->environment);
     if (state->irradiance) glDeleteTextures(1, &state->irradiance);
     if (state->brdf_lut) glDeleteTextures(1, &state->brdf_lut);
-    for (int i = 0; i < CSB_V22_GL_MAX_ACTORS; ++i)
+    for (int i = 0; i < CSB_V22_GL_MAX_ACTORS; ++i) {
         if (state->actor_textures[i].id)
             glDeleteTextures(1, &state->actor_textures[i].id);
-    if (state->actor_detail) glDeleteTextures(1, &state->actor_detail);
+        if (state->actor_textures[i].detail_id)
+            glDeleteTextures(1, &state->actor_textures[i].detail_id);
+    }
     if (state->hdr_color) glDeleteTextures(1, &state->hdr_color);
     if (state->motion_color) glDeleteTextures(1, &state->motion_color);
     if (state->hdr_depth) glDeleteTextures(1, &state->hdr_depth);
@@ -315,14 +318,14 @@ int csb_v22_gl_renderer_create(
     const float *environment_rgb, size_t environment_count)
 {
     CSB_V22_GLState *state;
-    GLuint textures[13 + CSB_V22_GL_MAX_ACTORS], framebuffers[3];
+    GLuint textures[12 + 2 * CSB_V22_GL_MAX_ACTORS], framebuffers[3];
     const GLenum hdr_attachments[2] = {
         GL_COLOR_ATTACHMENT0, GL_COLOR_ATTACHMENT1};
     float irradiance[CSB_V22_ENV_FLOATS];
     float prefiltered[CSB_V22_ENV_PREFILTER_FLOATS];
     float brdf_lut[CSB_V22_BRDF_LUT_FLOATS];
     const uint8_t empty_actor[4] = {0,0,0,0};
-    const uint8_t flat_detail[4] = {128,128,255,255};
+    const uint8_t flat_detail[4] = {128,128,255,230};
     if (!renderer || renderer->state || !glGetString(GL_VERSION) ||
         width < 1 || height < 1 || width > 2048 || height > 2048 ||
         !albedo_rgba || albedo_size < CSB_V22_F31_ATLAS_RGBA_BYTES ||
@@ -383,22 +386,24 @@ int csb_v22_gl_renderer_create(
                           CSB_V22_DRAW_VERTEX_FLOATS * sizeof(float),
                           (void *)(5 * sizeof(float)));
     glEnableVertexAttribArray(2);
-    glGenTextures(13 + CSB_V22_GL_MAX_ACTORS, textures);
+    glGenTextures(12 + 2 * CSB_V22_GL_MAX_ACTORS, textures);
     state->albedo = textures[0];
     state->detail = textures[1];
     state->environment = textures[2];
     state->hdr_color = textures[3];
     state->display_color = textures[4];
-    state->actor_detail = textures[5];
-    state->irradiance = textures[6 + CSB_V22_GL_MAX_ACTORS];
-    state->brdf_lut = textures[7 + CSB_V22_GL_MAX_ACTORS];
-    state->hdr_depth = textures[8 + CSB_V22_GL_MAX_ACTORS];
-    state->history_depth = textures[9 + CSB_V22_GL_MAX_ACTORS];
-    state->motion_color = textures[10 + CSB_V22_GL_MAX_ACTORS];
-    state->temporal_color[0] = textures[11 + CSB_V22_GL_MAX_ACTORS];
-    state->temporal_color[1] = textures[12 + CSB_V22_GL_MAX_ACTORS];
-    for (int i = 0; i < CSB_V22_GL_MAX_ACTORS; ++i)
-        state->actor_textures[i].id = textures[6 + i];
+    state->irradiance = textures[5 + 2 * CSB_V22_GL_MAX_ACTORS];
+    state->brdf_lut = textures[6 + 2 * CSB_V22_GL_MAX_ACTORS];
+    state->hdr_depth = textures[7 + 2 * CSB_V22_GL_MAX_ACTORS];
+    state->history_depth = textures[8 + 2 * CSB_V22_GL_MAX_ACTORS];
+    state->motion_color = textures[9 + 2 * CSB_V22_GL_MAX_ACTORS];
+    state->temporal_color[0] = textures[10 + 2 * CSB_V22_GL_MAX_ACTORS];
+    state->temporal_color[1] = textures[11 + 2 * CSB_V22_GL_MAX_ACTORS];
+    for (int i = 0; i < CSB_V22_GL_MAX_ACTORS; ++i) {
+        state->actor_textures[i].id = textures[5 + i];
+        state->actor_textures[i].detail_id =
+            textures[5 + CSB_V22_GL_MAX_ACTORS + i];
+    }
     glActiveTexture(GL_TEXTURE0);
     upload_texture(state->albedo, GL_SRGB8_ALPHA8,
                    CSB_V22_F31_ATLAS_WIDTH, CSB_V22_F31_ATLAS_HEIGHT,
@@ -447,14 +452,14 @@ int csb_v22_gl_renderer_create(
     upload_texture(state->history_depth, GL_DEPTH_COMPONENT24, width, height,
                    GL_DEPTH_COMPONENT, GL_UNSIGNED_INT, NULL,
                    GL_NEAREST, GL_CLAMP_TO_EDGE);
-    for (int i = 0; i < CSB_V22_GL_MAX_ACTORS; ++i)
+    for (int i = 0; i < CSB_V22_GL_MAX_ACTORS; ++i) {
         upload_texture(state->actor_textures[i].id, GL_SRGB8_ALPHA8, 1, 1,
                        GL_RGBA, GL_UNSIGNED_BYTE, empty_actor,
                        GL_NEAREST, GL_CLAMP_TO_EDGE);
-    glActiveTexture(GL_TEXTURE1);
-    upload_texture(state->actor_detail, GL_RGBA8, 1, 1,
-                   GL_RGBA, GL_UNSIGNED_BYTE, flat_detail,
-                   GL_NEAREST, GL_CLAMP_TO_EDGE);
+        upload_texture(state->actor_textures[i].detail_id, GL_RGBA8, 1, 1,
+                       GL_RGBA, GL_UNSIGNED_BYTE, flat_detail,
+                       GL_NEAREST, GL_CLAMP_TO_EDGE);
+    }
     glGenFramebuffers(3, framebuffers);
     state->hdr_fbo = framebuffers[0];
     state->display_fbo = framebuffers[1];
@@ -702,17 +707,21 @@ int csb_v22_gl_renderer_set_contact_occlusion(
 }
 
 static GLuint actor_texture_for_draw(CSB_V22_GLState *state,
-                                      const CSB_V22_GLActorDraw *actor)
+                                      const CSB_V22_GLActorDraw *actor,
+                                      GLuint *detail_id)
 {
     CSB_V22_GLActorTexture *chosen = NULL;
+    uint8_t detail[CSB_V22_GL_ACTOR_MAX_RGBA_BYTES];
     size_t bytes = (size_t)actor->width * actor->height * 4u;
     int slot;
+    if (!detail_id || bytes > sizeof(detail)) return 0;
     for (slot = 0; slot < CSB_V22_GL_MAX_ACTORS; ++slot) {
         CSB_V22_GLActorTexture *entry = &state->actor_textures[slot];
         if (entry->valid && entry->width == actor->width &&
             entry->height == actor->height &&
             memcmp(entry->rgba, actor->rgba, bytes) == 0) {
             entry->used_at = ++state->actor_texture_epoch;
+            *detail_id = entry->detail_id;
             return entry->id;
         }
         if (!chosen || (!entry->valid && chosen->valid) ||
@@ -721,10 +730,18 @@ static GLuint actor_texture_for_draw(CSB_V22_GLState *state,
     }
     if (!chosen) return 0;
     chosen->valid = 0;
+    if (!csb_v22_actor_detail_build(actor->rgba, actor->rgba_size,
+                                    actor->width, actor->height,
+                                    detail, sizeof(detail))) return 0;
     glBindTexture(GL_TEXTURE_2D, chosen->id);
     glTexImage2D(GL_TEXTURE_2D, 0, GL_SRGB8_ALPHA8,
                  actor->width, actor->height, 0, GL_RGBA,
                  GL_UNSIGNED_BYTE, actor->rgba);
+    if (glGetError() != GL_NO_ERROR) return 0;
+    glBindTexture(GL_TEXTURE_2D, chosen->detail_id);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8,
+                 actor->width, actor->height, 0, GL_RGBA,
+                 GL_UNSIGNED_BYTE, detail);
     if (glGetError() != GL_NO_ERROR) return 0;
     memcpy(chosen->rgba, actor->rgba, bytes);
     chosen->width = actor->width;
@@ -732,6 +749,7 @@ static GLuint actor_texture_for_draw(CSB_V22_GLState *state,
     chosen->used_at = ++state->actor_texture_epoch;
     chosen->valid = 1;
     ++state->actor_texture_uploads;
+    *detail_id = chosen->detail_id;
     return chosen->id;
 }
 
@@ -889,11 +907,11 @@ static int draw_internal(
     glDrawArrays(GL_TRIANGLES, 0, packet->vertex_count);
     for (actor_index = 0; actor_index < actor_count; ++actor_index) {
         const CSB_V22_GLActorDraw *actor = &actors[actor_index];
-        GLuint actor_texture;
+        GLuint actor_texture, actor_detail;
         /* ReDMCSB DUNVIEW.C F0115:5319-5394 chooses the source actor
          * aspect. Use the same scene BRDF, depth and HDR target as walls. */
         glActiveTexture(GL_TEXTURE0);
-        actor_texture = actor_texture_for_draw(state, actor);
+        actor_texture = actor_texture_for_draw(state, actor, &actor_detail);
         if (!actor_texture) {
             state->history_valid = 0;
             state->jitter_index = 0;
@@ -901,7 +919,7 @@ static int draw_internal(
         }
         glBindTexture(GL_TEXTURE_2D, actor_texture);
         glActiveTexture(GL_TEXTURE1);
-        glBindTexture(GL_TEXTURE_2D, state->actor_detail);
+        glBindTexture(GL_TEXTURE_2D, actor_detail);
         glBindBuffer(GL_ARRAY_BUFFER, state->vbo);
         glBufferData(GL_ARRAY_BUFFER,
                      (GLsizeiptr)actor->packet->vertex_count *
