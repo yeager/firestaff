@@ -1,5 +1,9 @@
 # Unreleased development notes
 
+- The opt-in DM1 source door-panel preview now binds neutral normal and
+  roughness maps for PBR lighting. Original panel RGB and alpha stay intact;
+  an original-media GPU check preserves all tested door-state masks.
+
 - Modern DM1 CPU and GPU sprite rendering now feeds source RGB into PBR
   lighting, preserving dielectric environment reflections on dark objects.
   The opt-in 3D view still needs broader source-art and emulator parity work.

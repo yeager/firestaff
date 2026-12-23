@@ -367,6 +367,16 @@ int main(void)
             memcmp(rgba + (count - 1u) * 4u,
                    snapshot.paletteRgb[panel->pixels[count - 1u]], 3) != 0)
             goto done;
+        {
+            const Dm1ModernMaterial *m = &scene.materials[15];
+            if (!m->normal.rgba8 || m->normal.width != 1 ||
+                m->normal.height != 1 || m->normal.rgba8[0] != 128 ||
+                m->normal.rgba8[1] != 128 || m->normal.rgba8[2] != 255 ||
+                !m->roughnessMap.rgba8 || m->roughnessMap.width != 1 ||
+                m->roughnessMap.height != 1 ||
+                m->roughnessMap.rgba8[0] != 217 || m->roughness != 0.85f ||
+                m->metallic != 0.0f) goto done;
+        }
         start = SDL_GetTicksNS();
         if (!upload_panel_materials(&gl, &scene) ||
             !dm1_modern_gl_render(&gl, &scene, &camera, &frame)) goto done;
@@ -379,6 +389,35 @@ int main(void)
             }
         if (samples < 100) goto done;
         mean[depth] = sum / (samples * 3.0);
+        if (depth == 0) {
+            static const uint8_t smooth[4] = {13, 13, 13, 255};
+            Dm1ModernTexture saved = scene.materials[15].roughnessMap;
+            float *baseline = (float *)malloc((size_t)W * H * sizeof(float));
+            uint16_t *mask = (uint16_t *)malloc((size_t)W * H * sizeof(uint16_t));
+            double response = 0.0;
+            if (!baseline || !mask) { free(baseline); free(mask); goto done; }
+            for (size_t i = 0; i < (size_t)W * H; ++i)
+                baseline[i] = frame.hdrRgb[i * 3u];
+            memcpy(mask, frame.materialId, (size_t)W * H * sizeof(uint16_t));
+            scene.materials[15].roughnessMap =
+                (Dm1ModernTexture){smooth, 1, 1, 4};
+            if (!upload_panel_materials(&gl, &scene) ||
+                !dm1_modern_gl_render(&gl, &scene, &camera, &frame)) {
+                free(baseline); free(mask); goto done;
+            }
+            for (size_t i = 0; i < (size_t)W * H; ++i) {
+                if (frame.materialId[i] != mask[i]) {
+                    free(baseline); free(mask); goto done;
+                }
+                if (mask[i] == 15u)
+                    response += fabsf(frame.hdrRgb[i * 3u] - baseline[i]);
+            }
+            free(baseline); free(mask);
+            scene.materials[15].roughnessMap = saved;
+            if (response <= 0.001 || !upload_panel_materials(&gl, &scene))
+                goto done;
+            printf("D1 neutral-to-smooth PBR HDR response %.5f\n", response);
+        }
         save_previews(getenv("FIRESTAFF_DM1_DOOR_PANEL_PREVIEW_DIR"), depth,
                       panel, rgba, &frame);
         printf("D%d graphic=%d pixels=%dx%d GPU panel samples=%d meanHDR=%.5f\n",

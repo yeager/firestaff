@@ -10721,3 +10721,12 @@ Modern CPU and GPU renderers now apply authenticated sprite RGB as material
 albedo before lighting. A black dielectric sprite retains its environment
 reflection in the focused GPU regression; transparent sprite discard remains
 unchanged. This is material behavior only, not a source-art parity receipt.
+
+## Modern source door-panel PBR inputs (2026-12-23)
+
+The authenticated PC34 panel-preview material now binds flat normal and matte
+roughness inputs. An original-media GPU check preserves the source alpha mask
+across D1–D3 split and vertical door states; a temporary smooth roughness map
+changes reflected HDR light without moving any masked pixel. The CPU marcher
+does not render this source-panel preview, so full CPU/GPU panel parity remains
+open.
