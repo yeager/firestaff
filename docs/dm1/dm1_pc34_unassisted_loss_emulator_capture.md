@@ -59,5 +59,19 @@ DOSBox-X and SDL captures remain under ignored `.codex-scratch` paths.
 After both PC34 blit paths used `(120,93)`, the same physical replay produced
 two consecutive C006 frames with **0/64,000 differing RGB pixels** against
 the DOSBox-X C006 page. The full black page and white graphic match. C005
-credits appear in both runs, but their shown color phases have not yet been
-matched; this C006 comparison does not certify credits palette parity.
+credits are checked separately below.
+
+## PC34 credits palette
+
+The original C005 320×200 page and Firestaff's phase-3 C005 page initially
+differed at 50,144 pixels. The indexed image matched in layout, but Firestaff
+kept its dungeon palette. Source `ENDGAME.C:653–657` sets the black palette
+then `G2098_i_CreditsPaletteIndex`, which is 6 for I34E (`DATA.C:860–862`).
+`VIDEODRV.C:41–80` defines index 6 as the 16-color VGA
+`G8147_CREDITS` RGB6 table. The separate Atari `G0019` table does not own
+this DOS frame. The dedicated loss renderer returns before the normal dungeon
+palette setup, so its C005 draw now selects the source RGB6 table.
+
+The repeated physical SDL replay showed two C005 frames with
+**0/64,000 differing RGB pixels** against the original DOSBox-X C005 page.
+Its C006 frames remained **0/64,000** different. Screenshots remain private.

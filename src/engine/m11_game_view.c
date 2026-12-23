@@ -105473,6 +105473,19 @@ static void m11_draw_dm1_source_loss(M11_GameViewState *state,unsigned char *fra
     if(!m11_dm1_loss_material_bound(state,&end,&credits))return;
     if(state->endgameF0444PresentationPhase==3) {
         if(credits&&credits->loaded&&credits->pixels&&credits->width==320u&&credits->height==200u) {
+            /* I34E ENDGAME.C:653-657 selects G2098=6 after blacking the
+             * screen. VIDEODRV.C:41-80 G8147_CREDITS owns these VGA RGB6
+             * colors; G0019 is the separate Atari credits palette. F0444
+             * returns before the normal dungeon palette setup. */
+            static const uint8_t creditsRgb6[16][3] = {
+                {0,0,0}, {0,45,45}, {63,63,27}, {36,18,0},
+                {63,63,36}, {0,0,0}, {0,36,0}, {45,0,0},
+                {54,36,18}, {63,63,45}, {63,36,18}, {63,54,0},
+                {63,45,0}, {0,0,0}, {27,9,0}, {63,63,54}
+            };
+            uint8_t palette[256][3] = {{0}};
+            memcpy(palette, creditsRgb6, sizeof(creditsRgb6));
+            (void)M11_Render_SetIndexedPaletteRgb6(palette);
             M11_AssetLoader_Blit(credits,frame,width,height,0,0,-1);
             m11_enter_f0444_source_input_stage(state,M11_DM1_F0444_INPUT_CREDITS_WAIT);
         }
