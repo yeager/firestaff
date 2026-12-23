@@ -27,3 +27,24 @@ Source ownership: ReDMCSB `DUNVIEW.C` F0115 selects the creature bitmap and
 G0221/G0222 depth palette; `VIDEODRV.C` F8161/F8151 presents the 4-bit
 viewport through VGA bank 16. The projection trial changes no source state,
 creature timing, gameplay, or live presentation.
+
+## Test-only original-media sprite trial
+
+`m11_dm1_pc34_first_monster_modern_art_probe` now follows the public route
+with the unchanged PC34 archive, then stops at T447. It bypasses two
+preexisting, unrelated HoC plate and hurt-audio assertions only in this
+explicit probe mode; the normal combat test path retains them. It draws the
+classic frame, validates C04 owner `0x10a9` and graphic 613, and copies the
+actual bank-16 projected RGBA. All 1,880 source opaque pixels match the final
+Classic frame. A separate 448×272 CPU Modern scene uses that same RGBA and
+the inverse source rectangle projection: its material-6 mask has exactly
+7,520 pixels, four per source opaque pixel, with zero mask mismatches. The
+Mummy rectangle x80..143 does not overlap the 46 final source button pixels
+at x163..170, but the Modern fixture does not yet draw that button.
+
+The Modern tone-mapped sprite has mean absolute RGB error 28.559/255 against
+the doubled Classic RGBA; physically based scene lighting changes its color.
+Twenty warm CPU scene renders averaged 11.046 ms in this focused test. This
+excludes full host composition, the real map's walls and doors, GPU work, and
+frame pacing. No Modern HUD frame or synchronized DOSBox-X pose was compared.
+The live host remains on Classic fallback at T447.
