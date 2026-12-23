@@ -1123,6 +1123,7 @@ int dm1_modern_postprocess(Dm1ModernFrame *frame,float *scratch,
      if(nx>=frame->width)nx=frame->width-1;
      if(ny>=frame->height)ny=frame->height-1;
      ni=(size_t)ny*frame->width+nx;
+     if(frame->materialId&&frame->materialId[ni]!=frame->materialId[i])ni=i;
      for(c=0;c<3;c++)blur[c]+=frame->hdrRgb[ni*3+c]/3.0f;
     }
    }

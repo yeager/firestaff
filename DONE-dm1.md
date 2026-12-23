@@ -10763,3 +10763,11 @@ camera turn and object move, creature/item/projectile/source-item samples have
 span across the sprite. Warm 96x64 renders measured 0.720 ms CPU and
 0.575 ms GPU including readback. This is a motion-buffer input improvement;
 full live source-art parity remains open.
+
+## Modern object-edge motion blur (2026-12-23)
+
+CPU and GPU velocity blur now replace taps that cross a material boundary
+with the current pixel. The exact CPU split-material fixture passes; the
+moving-source-sprite CPU/GPU 96x64 presentation differs by 1.829/255 mean
+absolute LDR channel value. Warm GPU blur presentation costs 0.060 ms/frame
+at that resolution. This fixes a postprocess bleed, not source-art parity.

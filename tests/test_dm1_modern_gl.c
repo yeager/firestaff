@@ -503,6 +503,28 @@ int main(void){
    for(i=0;i<30;i++)assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
    printf("Modern moving sprite GPU warm render/readback %.3f ms/frame\n",
           (SDL_GetTicksNS()-start)/30e6);
+   {
+    Dm1ModernPostFx post={0};
+    uint8_t cpuLdr[N*4],gpuLdr[N*4];
+    double ldrError=0.0;
+    post.motionBlurStrength=0.8f;post.bloomThreshold=100.0f;
+    assert(dm1_modern_scene_render(&scene,&camera,&reference));
+    assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
+    assert(dm1_modern_postprocess(&reference,scratch,&post));
+    assert(dm1_modern_tonemap_rgba8(&reference,cpuLdr,W*4,1.0f));
+    assert(dm1_modern_gl_present_effects_rgba8(&backend,gpuLdr,W*4,
+                                               1.0f,0.0f,100.0f,0.8f));
+    for(size_t channel=0;channel<N*4;channel++)
+     ldrError+=abs((int)cpuLdr[channel]-(int)gpuLdr[channel]);
+    assert(ldrError/(N*4)<8.0);
+    printf("Modern moving sprite blur CPU/GPU LDR MAE %.3f/255\n",
+           ldrError/(N*4));
+    start=SDL_GetTicksNS();
+    for(i=0;i<30;i++)assert(dm1_modern_gl_present_effects_rgba8(
+        &backend,gpuLdr,W*4,1.0f,0.0f,100.0f,0.8f));
+    printf("Modern moving sprite GPU blur warm %.3f ms/frame\n",
+           (SDL_GetTicksNS()-start)/30e6);
+   }
   }
   free(reference.hdrRgb);free(reference.depth);free(reference.normalXyz);
   free(reference.velocityXy);free(reference.materialId);

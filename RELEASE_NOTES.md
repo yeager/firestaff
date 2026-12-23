@@ -13,6 +13,10 @@
 - Keep physical Escape from exiting a live DM2 dungeon; an explicit host
   Back command still returns to the launcher.
 
+- Modern DM1 velocity blur now keeps each tap on the current material, so
+  moving item and creature silhouettes do not pull wall or floor color across
+  their edges. CPU and GPU presentation remain closely matched.
+
 - Modern DM1 creature, item, projectile, and source-item billboards now
   reproject each visible pixel from its previous camera-facing position.
   CPU and GPU velocity buffers agree during combined object motion and camera
