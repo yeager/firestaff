@@ -435,3 +435,25 @@ IAIDO Vi at a genuinely separated earlier square using the same single
 flask, public inventory/rune inputs, and source mana/Healing checks. Its
 casting time and resulting group position must be measured before it can
 replace the current route.
+
+## Earlier paid IAIDO Vi preparation trial
+
+At T30336 `(3,3,N)`, the original-media party had HP30/37/48,
+mana27/17/4, IAIDO Healing skill four, empty flask `0x6015` with one
+source owner, and nearest group distance four. The existing public
+inventory/rune/mouth helper paid nine IAIDO mana for a power-three Lo Vi.
+The original flask became a power-120 potion and returned to WUUF; drinking
+it raised IAIDO HP37 to61 at T30337 while the nearest group stayed four
+squares away. The cast cost one native tick and left IAIDO mana eight.
+A separate bounded continuation reached `(0,4,N)` at T30349, HP30/61/48,
+mana27/8/4, group36 `(0,2)` and group37 `(1,5)`. This is the same resident
+arrangement as the unprepared T30348 handoff, shifted one tick, with IAIDO
+above C15's source attack45. The trial stopped before contact. This local
+heal and handoff do not yet prove survival against two active worms or
+poison. Temporary trial code was not retained. Original archive SHA-256
+stayed `6d9ce72e827e066d5dd4a9294f0258801bbb32e7cdbe09a20e6b47308fd46a33`.
+Local results:
+`.codex-scratch/map3-prisoner-vi-prep-replay/run-7ywdg34x/result.json`
+(log SHA-256 `6d91a57895129ed4f3be47fe4c97e79fdadae1e675e66f0846679743c14d9673`),
+`.codex-scratch/map3-prisoner-vi-prep-handoff/run-dv3qwycs/result.json`
+(log SHA-256 `e6f270a091a599bb6efa2e33e82f9c45de4f330ab3454b61718408ffa006304c`).
