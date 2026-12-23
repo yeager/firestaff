@@ -1310,7 +1310,9 @@ static int m11_draw_creature_sprite_source_anchored(
     int fbW, int fbH,
     const DM1_CreatureDrawPlacement* placement,
     int creatureType,
-    int creatureDir);
+    int creatureDir,
+    unsigned short groupThing,
+    int sourceMapIndex, int sourceMapX, int sourceMapY);
 static int m11_dm1_media009_metadata(M11_GameViewState* state);
 static int m11_dm1_media009_square(int forward, int side);
 static int m11_dm1_graphics_is_amiga(const char *md5);
@@ -61617,6 +61619,7 @@ typedef struct M11_ViewportCell {
     int creatureCountsPerGroup[M11_MAX_CELL_CREATURES]; /* creature count per group (count+1) */
     int creatureDirections[M11_MAX_CELL_CREATURES]; /* DungeonGroup_Compat.direction per group */
     int creatureCells[M11_MAX_CELL_CREATURES]; /* F0115-relative cell 0..3 */
+    unsigned short creatureGroupThings[M11_MAX_CELL_CREATURES];
     int creatureGroupCount; /* number of valid entries in creatureTypes[] */
     /* First floor item info for sprite rendering (legacy single-item) */
     int firstItemThingType;    /* THING_TYPE_WEAPON..JUNK, or -1 if no item */
@@ -63831,7 +63834,7 @@ static int m11_sample_viewport_cell_for_wall_face(
     cell.doorState = -1;
     cell.doorType = 0;
     cell.creatureType = -1;
-    { int ci; for (ci = 0; ci < M11_MAX_CELL_CREATURES; ++ci) { cell.creatureTypes[ci] = -1; cell.creatureCountsPerGroup[ci] = 0; cell.creatureDirections[ci] = -1; cell.creatureCells[ci] = -1; } }
+    { int ci; for (ci = 0; ci < M11_MAX_CELL_CREATURES; ++ci) { cell.creatureTypes[ci] = -1; cell.creatureCountsPerGroup[ci] = 0; cell.creatureDirections[ci] = -1; cell.creatureCells[ci] = -1; cell.creatureGroupThings[ci] = THING_NONE; } }
     cell.creatureGroupCount = 0;
     cell.firstItemThingType = -1;
     cell.firstItemSubtype = -1;
@@ -64011,6 +64014,7 @@ static int m11_sample_viewport_cell_for_wall_face(
             cell.creatureCountsPerGroup[cell.creatureGroupCount] =
                 group->creatureCount;
             cell.creatureDirections[cell.creatureGroupCount] = group->direction;
+            cell.creatureGroupThings[cell.creatureGroupCount] = group->thing;
             cell.creatureCells[cell.creatureGroupCount] =
                 ((int)THING_GET_CELL(group->thing) -
                  state->world.party.direction) & 3;
@@ -67123,11 +67127,15 @@ static void m11_draw_wall_contents(unsigned char* framebuffer,
                      cell->creatureCells[entry->group_index]))) {
                 continue;
             }
-            if (g_drawState && g_drawState->assetsAvailable) {
+            if (g_drawState && g_drawState->assetsAvailable &&
+                entry->group_index >= 0 &&
+                entry->group_index < cell->creatureGroupCount) {
                 (void)m11_draw_creature_sprite_source_anchored(
                     g_drawState, framebuffer, framebufferWidth,
                     framebufferHeight, placement, entry->creature_type,
-                    entry->creature_direction);
+                    entry->creature_direction,
+                    cell->creatureGroupThings[entry->group_index],
+                    g_drawState->world.party.mapIndex, cell->mapX, cell->mapY);
             }
         }
     }
@@ -75499,7 +75507,9 @@ static int m11_draw_creature_sprite_source_anchored(
     int fbH,
     const DM1_CreatureDrawPlacement* placement,
     int creatureType,
-    int creatureDir)
+    int creatureDir,
+    unsigned short groupThing,
+    int sourceMapIndex, int sourceMapX, int sourceMapY)
 {
     unsigned int spriteIdx;
     const M11_AssetSlot* slot;
@@ -75573,6 +75583,10 @@ static int m11_draw_creature_sprite_source_anchored(
         s_m11_dm1_creature_host_presentation_receipt.valid = 1;
         s_m11_dm1_creature_host_presentation_receipt.creatureLane = 1;
         s_m11_dm1_creature_host_presentation_receipt.creatureType = creatureType;
+        s_m11_dm1_creature_host_presentation_receipt.groupThing = groupThing;
+        s_m11_dm1_creature_host_presentation_receipt.sourceMapIndex = sourceMapIndex;
+        s_m11_dm1_creature_host_presentation_receipt.sourceMapX = sourceMapX;
+        s_m11_dm1_creature_host_presentation_receipt.sourceMapY = sourceMapY;
         s_m11_dm1_creature_host_presentation_receipt.depthIndex =
             placement->source_depth_index;
         s_m11_dm1_creature_host_presentation_receipt.graphicsId = (int)spriteIdx;
@@ -75812,12 +75826,16 @@ static void m11_draw_side_feature(unsigned char* framebuffer,
             for (pi = 0; pi < plan.count; ++pi) {
                 const DM1_CreatureDrawPlanEntry *entry = &plan.entries[pi];
                 const DM1_CreatureDrawPlacement *placement = &entry->placement;
-                if (g_drawState && g_drawState->assetsAvailable) {
+                if (g_drawState && g_drawState->assetsAvailable &&
+                    entry->group_index >= 0 &&
+                    entry->group_index < cell->creatureGroupCount) {
                     if (placement->source_anchor_valid) {
                         (void)m11_draw_creature_sprite_source_anchored(
                             g_drawState, framebuffer, framebufferWidth,
                             framebufferHeight, placement, entry->creature_type,
-                            entry->creature_direction);
+                            entry->creature_direction,
+                            cell->creatureGroupThings[entry->group_index],
+                            g_drawState->world.party.mapIndex, cell->mapX, cell->mapY);
                     } else {
                         (void)m11_draw_creature_sprite_ex(
                             g_drawState, framebuffer, framebufferWidth,
@@ -75992,9 +76010,9 @@ static void m11_draw_dm1_side_contents_at_depth(
                 for (pi = 0; pi < plan.count; ++pi) {
                     const DM1_CreatureDrawPlanEntry *entry = &plan.entries[pi];
                     const DM1_CreatureDrawPlacement *placement = &entry->placement;
-                    if (sourceOrderedPass &&
-                        (entry->group_index < 0 ||
-                         entry->group_index >= cell->creatureGroupCount ||
+                    if (entry->group_index < 0 ||
+                        entry->group_index >= cell->creatureGroupCount ||
+                        (sourceOrderedPass &&
                          !m11_dm1_f0115_order_includes_cell(
                              f0115CellOrder,
                              cell->creatureCells[entry->group_index]))) {
@@ -76004,7 +76022,9 @@ static void m11_draw_dm1_side_contents_at_depth(
                         (void)m11_draw_creature_sprite_source_anchored(
                             g_drawState, framebuffer, framebufferWidth,
                             framebufferHeight, placement, entry->creature_type,
-                            entry->creature_direction);
+                            entry->creature_direction,
+                            cell->creatureGroupThings[entry->group_index],
+                            g_drawState->world.party.mapIndex, cell->mapX, cell->mapY);
                     }
                 }
             }
@@ -76118,7 +76138,9 @@ static void m11_draw_dm1_d3_outer_f0115_objects(
             (void)m11_draw_creature_sprite_source_anchored(
                 state, framebuffer, framebufferWidth, framebufferHeight,
                 &entry->placement, entry->creature_type,
-                entry->creature_direction);
+                entry->creature_direction,
+                cell.creatureGroupThings[entry->group_index],
+                state->world.party.mapIndex, cell.mapX, cell.mapY);
         }
     }
     if (cell.dm1MaterializationDecisionReady &&
@@ -76574,7 +76596,9 @@ static void m11_draw_dm1_d0_side_f0115_creatures(
         (void)m11_draw_creature_sprite_source_anchored(
             state, framebuffer, framebufferWidth, framebufferHeight,
             &entry->placement, entry->creature_type,
-            entry->creature_direction);
+            entry->creature_direction,
+            cell.creatureGroupThings[entry->group_index],
+            state->world.party.mapIndex, cell.mapX, cell.mapY);
     }
 }
 

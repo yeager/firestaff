@@ -4007,6 +4007,10 @@ typedef struct M11_Dm1CreatureHostPresentationReceipt {
     int valid;
     int creatureLane;
     int creatureType;
+    unsigned short groupThing; /* Source F0115 C04 owner; zero for probe draws. */
+    int sourceMapIndex;
+    int sourceMapX;
+    int sourceMapY;
     int depthIndex;
     int graphicsId;
     int transparentColor;
