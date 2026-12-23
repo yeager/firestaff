@@ -948,3 +948,14 @@ archive hash remained
 `6d9ce72e827e066d5dd4a9294f0258801bbb32e7cdbe09a20e6b47308fd46a33`.
 Receipt `.codex-scratch/claws-owner/run-skp2c3qi`, log SHA-256
 `c4fe0e03e27aa93eac95f6228c65153d3c3be9e34608e5af70340748047fc2c0`.
+
+A separate original-media route projection stopped at the map4 Door60 exit
+before descending to map5. From the actual party position `(3,25,E)` at
+T31428, the current source F0702 geometry and live group occupancy did not
+admit a route to Staff of Claws at `(28,3,N)`. Party HP was `44/72/48`.
+No movement toward the staff, pickup, or CONFUSE was attempted. This rules
+out a direct return through the currently open route at that checkpoint;
+it does not rule out an earlier detour or a changed door state. Diagnostic
+code was reverted, and the original archive remained unchanged. Receipt
+`.codex-scratch/claws-route/run-bi1g5cjm`, log SHA-256
+`d66120cb2ce5e546ebb04ca3d6c2ba48117fe1a9b870db541cd89faea0aa643e`.
