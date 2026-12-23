@@ -8673,3 +8673,19 @@ dungeon pose gives front/side/back/attack deltas of
 restores the frame exactly. The English GPU capture was visually
 inspected. This verifies isolated presentation, not live encounter
 behavior, exact wall occlusion or matched emulator parity.
+## V2.2 original F31 Water Elemental in the isolated 3D viewport
+
+ReDMCSB `DUNVIEW.C` G0219:1647 maps type 20 front/attack art to native
+items 651-652 with palette index 4 transparent;
+`DUNGEON.C` G0243 MEDIA720:719 gives GraphicInfo `0x0225`. Both F31
+editions decode the images as 95x26 and 85x80, with bounded meshes
+of 340 and 678 quads. The short original front image produces a low
+silhouette in the isolated GPU capture.
+
+English and Japanese original-media material, source-aspect, mesh and
+complete GPU probes pass. A constructed type-20 group in an original
+dungeon pose gives front/attack/mirror deltas of
+23,556/14,182/4,202 RGB pixels; restoring the source Rockpile type
+restores the frame exactly. The English GPU capture was visually
+inspected. This verifies isolated presentation, not live encounter
+behavior or matched emulator parity.

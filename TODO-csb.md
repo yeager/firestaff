@@ -3850,3 +3850,19 @@ integration, then compare matching original emulator frames for scale
 and wall occlusion. The current GPU probe constructs type 18 in an
 original Rockpile pose; F31 startup maps contain only Rockpile and
 Mummy groups.
+## V2.2 Materializer back-image discrepancy
+
+ReDMCSB `DUNVIEW.C` G0219:1646 lists type 19 front/side/back/attack,
+and `DUNGEON.C` G0243 MEDIA720:718 sets GraphicInfo `0xE23D`.
+The original F31 GRAPHICS.DAT item 649, the nominal back image, decodes
+to only 3x3 pixels while items 647/648/650 have normal dimensions.
+Resolve how F31 F0115 handles this source image before admitting type 19;
+do not treat the 3x3 image as a verified full back silhouette.
+## V2.2 live Water Elemental verification
+
+The isolated 3D viewport draws original F31 Water Elemental front/
+attack and mirror states. Verify a live moving and attacking encounter
+after M11 integration, then compare matching original emulator frames
+for its unusual short front aspect. The current GPU probe constructs
+type 20 in an original Rockpile pose; F31 startup maps contain only
+Rockpile and Mummy groups.

@@ -30,7 +30,7 @@ static uint8_t *read_bounded(const char *path, size_t *size)
 }
 
 static int check_edition(const char *graphics_path, const char *executable_path,
-                         int counts[44])
+                         int counts[46])
 {
     uint8_t *graphics = NULL, *executable = NULL;
     uint8_t palette[256][3];
@@ -46,7 +46,7 @@ static int check_edition(const char *graphics_path, const char *executable_path,
     if (!graphics || !executable || !mesh || !packet ||
         !csb_v22_fmtowns_base_palette_rgb6(
             executable, executable_size, 0, palette)) goto cleanup;
-    for (aspect = 0; aspect < 44; ++aspect) {
+    for (aspect = 0; aspect < 46; ++aspect) {
         if (!(aspect < 4 ? csb_v22_fmtowns_mummy_aspect_build(
                 graphics, graphics_size, palette,
                 (CSB_V22_F31_MummyAspect)aspect, rgba, sizeof(rgba),
@@ -95,9 +95,13 @@ static int check_edition(const char *graphics_path, const char *executable_path,
                 graphics, graphics_size, palette,
                 (CSB_V22_F31_GiantWaspAspect)(aspect - 36), rgba,
                 sizeof(rgba), &width, &height)
-              : csb_v22_fmtowns_animated_armour_aspect_build(
+              : aspect < 44 ? csb_v22_fmtowns_animated_armour_aspect_build(
                 graphics, graphics_size, palette,
                 (CSB_V22_F31_AnimatedArmourAspect)(aspect - 40), rgba,
+                sizeof(rgba), &width, &height)
+              : csb_v22_fmtowns_water_elemental_aspect_build(
+                graphics, graphics_size, palette,
+                (CSB_V22_F31_WaterElementalAspect)(aspect - 44), rgba,
                 sizeof(rgba), &width, &height)) ||
             !csb_v22_mummy_mesh_build(
                 rgba, (size_t)width * height * 4u, width, height, mesh) ||
@@ -142,7 +146,7 @@ cleanup:
 
 int main(int argc, char **argv)
 {
-    int english[44], japanese[44];
+    int english[46], japanese[46];
     if (argc != 5 || !check_edition(argv[1], argv[2], english) ||
         !check_edition(argv[3], argv[4], japanese) ||
         english[8] != 220 || english[9] != 752 ||
@@ -150,7 +154,7 @@ int main(int argc, char **argv)
         fputs("FAIL: CSB V2.2 original creature silhouette mesh\n", stderr);
         return 1;
     }
-    printf("CSB V2.2 creature mesh quads: Mummy EN=%d/%d/%d/%d JP=%d/%d/%d/%d Rockpile EN=%d/%d JP=%d/%d Screamer EN=%d/%d JP=%d/%d Ghost EN=%d/%d JP=%d/%d Skeleton EN=%d/%d/%d/%d JP=%d/%d/%d/%d Golem EN=%d/%d/%d/%d JP=%d/%d/%d/%d Flame EN=%d/%d JP=%d/%d Couatl EN=%d/%d/%d/%d JP=%d/%d/%d/%d Vexirk EN=%d/%d/%d/%d JP=%d/%d/%d/%d Worm EN=%d/%d/%d/%d JP=%d/%d/%d/%d Trolin EN=%d/%d/%d/%d JP=%d/%d/%d/%d Wasp EN=%d/%d/%d/%d JP=%d/%d/%d/%d Armour EN=%d/%d/%d/%d JP=%d/%d/%d/%d\n",
+    printf("CSB V2.2 creature mesh quads: Mummy EN=%d/%d/%d/%d JP=%d/%d/%d/%d Rockpile EN=%d/%d JP=%d/%d Screamer EN=%d/%d JP=%d/%d Ghost EN=%d/%d JP=%d/%d Skeleton EN=%d/%d/%d/%d JP=%d/%d/%d/%d Golem EN=%d/%d/%d/%d JP=%d/%d/%d/%d Flame EN=%d/%d JP=%d/%d Couatl EN=%d/%d/%d/%d JP=%d/%d/%d/%d Vexirk EN=%d/%d/%d/%d JP=%d/%d/%d/%d Worm EN=%d/%d/%d/%d JP=%d/%d/%d/%d Trolin EN=%d/%d/%d/%d JP=%d/%d/%d/%d Wasp EN=%d/%d/%d/%d JP=%d/%d/%d/%d Armour EN=%d/%d/%d/%d JP=%d/%d/%d/%d Water EN=%d/%d JP=%d/%d\n",
            english[0],english[1],english[2],english[3],
            japanese[0],japanese[1],japanese[2],japanese[3],
            english[4],english[5],japanese[4],japanese[5],
@@ -172,6 +176,7 @@ int main(int argc, char **argv)
            english[36],english[37],english[38],english[39],
            japanese[36],japanese[37],japanese[38],japanese[39],
            english[40],english[41],english[42],english[43],
-           japanese[40],japanese[41],japanese[42],japanese[43]);
+           japanese[40],japanese[41],japanese[42],japanese[43],
+           english[44],english[45],japanese[44],japanese[45]);
     return 0;
 }

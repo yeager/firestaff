@@ -40,6 +40,20 @@ typedef enum CSB_V22_F31_AnimatedArmourAspect {
     CSB_V22_F31_ANIMATED_ARMOUR_ATTACK = 3
 } CSB_V22_F31_AnimatedArmourAspect;
 
+typedef enum CSB_V22_F31_WaterElementalAspect {
+    CSB_V22_F31_WATER_ELEMENTAL_FRONT = 0,
+    CSB_V22_F31_WATER_ELEMENTAL_ATTACK = 1
+} CSB_V22_F31_WaterElementalAspect;
+
+/* ReDMCSB DUNVIEW.C G0219:1647 maps Water Elemental to M618+67
+ * front/attack with transparent palette index 4. */
+int csb_v22_fmtowns_water_elemental_aspect_build(
+    const uint8_t *graphics, size_t graphics_size,
+    const uint8_t palette_rgb6[256][3],
+    CSB_V22_F31_WaterElementalAspect aspect,
+    uint8_t *output_rgba, size_t output_size,
+    int *out_width, int *out_height);
+
 /* ReDMCSB DUNVIEW.C G0219:1645 maps Animated Armour to M618+59
  * with transparent palette index 4. */
 int csb_v22_fmtowns_animated_armour_aspect_build(
