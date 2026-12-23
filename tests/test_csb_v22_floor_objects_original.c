@@ -93,7 +93,7 @@ static int check_edition(const char *graphics_path, const char *executable_path)
             0, 0, 0, 0, 0, 46, 58, 1, 21, 1, 53
         };
         CSB_V22_MummyMesh *mesh = malloc(sizeof(*mesh));
-        int decoded = 0;
+        int decoded = 0, widest = 0, widest_type = -1, widest_subtype = -1;
         if (!mesh) goto cleanup;
         for (int type = 5; type <= 10; ++type) {
             for (int subtype = 0; subtype < family_count[type]; ++subtype) {
@@ -112,6 +112,11 @@ static int check_edition(const char *graphics_path, const char *executable_path)
                     free(mesh);
                     goto cleanup;
                 }
+                if (width > widest) {
+                    widest = width;
+                    widest_type = type;
+                    widest_subtype = subtype;
+                }
                 ++decoded;
             }
             if (csb_v22_fmtowns_floor_object_build(
@@ -123,7 +128,9 @@ static int check_edition(const char *graphics_path, const char *executable_path)
             }
         }
         free(mesh);
-        printf("original F31 floor object mappings decoded=%d\n", decoded);
+        if (widest <= 64) goto cleanup;
+        printf("original F31 floor object mappings decoded=%d widest=%d type=%d subtype=%d\n",
+               decoded, widest, widest_type, widest_subtype);
     }
     ok = 1;
 cleanup:

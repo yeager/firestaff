@@ -1542,11 +1542,11 @@ int main(int argc, char **argv)
             memcmp(saved, second, pixels) != 0) goto cleanup;
     }
     {
-        static const int types[3] = {5, 6, 10};
-        static const int subtypes[3] = {23, 3, 25};
-        size_t changed_by_type[3] = {0, 0, 0};
+        static const int types[4] = {5, 6, 10, 5};
+        static const int subtypes[4] = {23, 3, 25, 16};
+        size_t changed_by_type[4] = {0, 0, 0, 0};
         int sample;
-        for (sample = 0; sample < 3; ++sample) {
+        for (sample = 0; sample < 4; ++sample) {
             uint8_t *expanded, *group_record;
             int type = types[sample];
             int old_size = dungeon.raw_size;
@@ -1597,9 +1597,9 @@ int main(int argc, char **argv)
                     &viewport_quads) ||
                 memcmp(saved, second, pixels) != 0) goto cleanup;
         }
-        printf("CSB V2.2 floor object viewport: weapon=%zu armour=%zu junk=%zu restored=yes\n",
+        printf("CSB V2.2 floor object viewport: weapon=%zu armour=%zu junk=%zu wide_weapon=%zu restored=yes\n",
                changed_by_type[0], changed_by_type[1],
-               changed_by_type[2]);
+               changed_by_type[2], changed_by_type[3]);
     }
     {
         uint8_t *expanded, *group_record;

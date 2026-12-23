@@ -30,6 +30,20 @@ int main(void)
     assert(!csb_v22_actor_detail_build(
         albedo, sizeof(albedo), 3, 3, detail, sizeof(detail) - 1u));
     assert(memcmp(before, detail, sizeof(detail)) == 0);
+    {
+        uint8_t wide_albedo[80 * 2 * 4];
+        uint8_t wide_detail[sizeof(wide_albedo)];
+        memset(wide_albedo, 128, sizeof(wide_albedo));
+        for (x = 0; x < 80 * 2; ++x)
+            wide_albedo[(size_t)x * 4u + 3u] = 255u;
+        assert(csb_v22_actor_detail_build(
+            wide_albedo, sizeof(wide_albedo), 80, 2,
+            wide_detail, sizeof(wide_detail)));
+        assert(wide_detail[(79u * 4u) + 2u] > 128u);
+        assert(!csb_v22_actor_detail_build(
+            wide_albedo, sizeof(wide_albedo), 81, 2,
+            wide_detail, sizeof(wide_detail)));
+    }
     puts("CSB V2.2 actor detail: source gradient, transparency, bounds ok");
     return 0;
 }

@@ -12,7 +12,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define CSB_V22_GL_ACTOR_MAX_RGBA_BYTES (64u * 96u * 4u)
+#define CSB_V22_GL_ACTOR_MAX_RGBA_BYTES (80u * 96u * 4u)
 
 typedef struct CSB_V22_GLActorTexture {
     GLuint id, detail_id;
@@ -849,7 +849,7 @@ static int draw_internal(
     for (actor_index = 0; actor_index < actor_count; ++actor_index) {
         const CSB_V22_GLActorDraw *actor = &actors[actor_index];
         if (!actor->packet || !actor->rgba || actor->width < 1 ||
-            actor->width > 64 || actor->height < 1 || actor->height > 96 ||
+            actor->width > 80 || actor->height < 1 || actor->height > 96 ||
             actor->rgba_size < (size_t)actor->width * actor->height * 4u ||
             actor->packet->vertex_count < 1 ||
             actor->packet->vertex_count > CSB_V22_ACTOR_PACKET_MAX_VERTICES)

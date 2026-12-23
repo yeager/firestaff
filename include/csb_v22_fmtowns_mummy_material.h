@@ -8,7 +8,9 @@
 #define CSB_V22_F31_MUMMY_FRONT_HEIGHT 81
 #define CSB_V22_F31_MUMMY_FRONT_RGBA_BYTES \
     (CSB_V22_F31_MUMMY_FRONT_WIDTH * CSB_V22_F31_MUMMY_FRONT_HEIGHT * 4)
-#define CSB_V22_F31_MUMMY_MAX_RGBA_BYTES (64 * 96 * 4)
+/* ReDMCSB DUNVIEW.C F0115:4872-4890 uses native object bitmap dimensions;
+ * F31 floor images reach 80 pixels wide. */
+#define CSB_V22_F31_MUMMY_MAX_RGBA_BYTES (80 * 96 * 4)
 
 typedef enum CSB_V22_F31_MummyAspect {
     CSB_V22_F31_MUMMY_FRONT = 0,

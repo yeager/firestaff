@@ -3749,3 +3749,10 @@ and distant objects still visually overlap. Obtain a matched original
 gameplay emulator capture for pile spacing and crowded actors, then check
 live V2.2 M11 integration and full-frame performance. The original-media
 GPU probes establish decoding and isolated rendering, not emulator parity.
+## V2.2 wide source items in live gameplay
+
+The isolated GPU path now accepts 80-pixel F31 floor images. Verify
+C05 subtype 16 and other large items in live pickup/drop scenes after
+M11 V2.2 integration. The English/Japanese original-media probes confirm
+decoding and isolated rendering but do not cover gameplay interaction or
+same-state emulator framing.

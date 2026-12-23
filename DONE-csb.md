@@ -8453,3 +8453,15 @@ view and 963 from a single potion, then restored exactly when removed.
 The English nine-potion runtime capture was inspected. On this local AMD
 renderer the 16-actor 120-frame static probe measured p50 1.507 ms and p95
 1.615 ms. These are isolated pass costs, not whole-frame timings.
+## V2.2 full-width F31 floor objects
+
+ReDMCSB `DUNVIEW.C` F0115 draws floor objects at their native bitmap
+dimensions. Both F31 original graphics sets have an 80-pixel-wide weapon
+at C05 subtype 16. The V2.2 actor material buffer, normal/roughness
+builder and GL validation now admit that width, matching the existing
+silhouette mesh limit. The focused detail test passes at width 80 and
+rejects 81. The English/Japanese original-media test decodes all 180
+floor mappings and identifies the same widest subtype. Both complete
+offscreen GPU probes draw that weapon (799 changed RGB pixels) and restore
+the previous frame byte for byte after removal. Live M11 presentation
+and same-state emulator comparison remain open.
