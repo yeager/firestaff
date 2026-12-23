@@ -3566,17 +3566,22 @@ invisible pit bitmaps now decode and reach synthetic GPU probe poses. Obtain
 an authentic pit scene to compare their projection and interactions. Build
 stair landing continuity, live destroyed-door timing,
 teleporter animation and interaction, fake-wall ornaments,
-object and
-creature meshes and
-original-media textures; supply verified normal and
-roughness maps. The isolated GL viewport has estimated GGX materials,
-source-derived environment light, atmospheric depth, filmic tone mapping and
-a low-gain two-radius HDR highlight bloom. Calibrate HDRI lighting, add realistic
-contact shadows, calibrated reflection filtering and BRDF integration,
-review bloom across authentic light levels, temporal AA and
-velocity-based motion blur across the scene. Measure frame time and memory on
-supported hardware. Preserve Original mode and keep V2.2 unavailable until a
-complete playable 3D path can be verified with original media.
+wall-alcove objects, projectiles and explosions. The isolated GL
+viewport already uses original-media surface textures and bounded
+silhouette meshes for most source creature and floor-object aspects.
+Three creature species remain guarded because their F31 images are
+3x3 placeholders in at least one required aspect. The normal and
+roughness maps are estimates derived from source pixels, not verified
+physical measurements or fully modeled volumes. The isolated shader
+has GGX materials, source-derived image lighting, atmospheric depth,
+filmic tone mapping, low-gain two-radius bloom and bounded grounded-actor
+contact shadows. Its source-derived environment is not a measured HDRI;
+reflection and shadow calibration still need matched original gameplay.
+Temporal AA and velocity-based motion blur are available through the
+isolated bridge but remain off by default until M11 supplies live
+history reset and motion policy. Measure frame time and memory in M11
+on supported hardware. Preserve Original mode and keep V2.2 unavailable
+until a complete playable 3D path can be verified with original media.
 An offscreen GPU geometry diagnostic passes for the entrance, west door and
 synthetic visible/invisible pit poses
 with source-image textures from a bounded sRGB atlas;
