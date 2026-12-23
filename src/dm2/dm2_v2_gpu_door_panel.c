@@ -4,6 +4,7 @@
 
 int dm2_v2_gpu_door_panel_init(DM2_V2_GPUDoorPanel *panel,
     SDL_GPUDevice *device, SDL_GPUTextureFormat color_format,
+    SDL_GPUTextureFormat depth_format,
     const void *vertex_code, size_t vertex_size,
     const void *fragment_code, size_t fragment_size)
 {
@@ -17,6 +18,7 @@ int dm2_v2_gpu_door_panel_init(DM2_V2_GPUDoorPanel *panel,
     memset(panel, 0, sizeof(*panel));
     panel->device = device;
     panel->color_format = color_format;
+    panel->depth_format = depth_format;
     shader_info.entrypoint = "main";
     shader_info.format = SDL_GPU_SHADERFORMAT_SPIRV;
     shader_info.stage = SDL_GPU_SHADERSTAGE_VERTEX;
@@ -38,6 +40,13 @@ int dm2_v2_gpu_door_panel_init(DM2_V2_GPUDoorPanel *panel,
     pipeline_info.rasterizer_state.fill_mode = SDL_GPU_FILLMODE_FILL;
     pipeline_info.rasterizer_state.cull_mode = SDL_GPU_CULLMODE_NONE;
     pipeline_info.multisample_state.sample_count = SDL_GPU_SAMPLECOUNT_1;
+    if (depth_format != SDL_GPU_TEXTUREFORMAT_INVALID) {
+        pipeline_info.depth_stencil_state.enable_depth_test = true;
+        pipeline_info.depth_stencil_state.enable_depth_write = true;
+        pipeline_info.depth_stencil_state.compare_op = SDL_GPU_COMPAREOP_LESS;
+        pipeline_info.target_info.depth_stencil_format = depth_format;
+        pipeline_info.target_info.has_depth_stencil_target = true;
+    }
     pipeline_info.target_info.color_target_descriptions = &color_desc;
     pipeline_info.target_info.num_color_targets = 1u;
     panel->pipeline = SDL_CreateGPUGraphicsPipeline(device, &pipeline_info);
@@ -72,17 +81,21 @@ void dm2_v2_gpu_door_panel_destroy(DM2_V2_GPUDoorPanel *panel)
 
 int dm2_v2_gpu_door_panel_draw(DM2_V2_GPUDoorPanel *panel,
     SDL_GPUCommandBuffer *commands, SDL_GPUTexture *color,
+    SDL_GPUTexture *depth,
     SDL_GPUTexture *material, const DM2_V2_DoorMaterialSnapshot *snapshot,
     const float view_projection[16], const float center[3],
     float width, float height, SDL_GPULoadOp load_op)
 {
     SDL_GPUColorTargetInfo target = {0};
+    SDL_GPUDepthStencilTargetInfo depth_target = {0};
     SDL_GPUTextureSamplerBinding binding = {0};
     SDL_GPURenderPass *pass;
     float uniforms[28] = {0};
     if (!panel || !panel->pipeline || !panel->sampler || !commands ||
         !color || !material || !snapshot || !view_projection || !center ||
         !snapshot->rgba || !snapshot->width || !snapshot->height ||
+        ((panel->depth_format == SDL_GPU_TEXTUREFORMAT_INVALID) !=
+         (depth == NULL)) ||
         !snapshot->source_width || !snapshot->source_height ||
         (unsigned)snapshot->source_x + snapshot->source_width > snapshot->width ||
         (unsigned)snapshot->source_y + snapshot->source_height > snapshot->height ||
@@ -103,7 +116,15 @@ int dm2_v2_gpu_door_panel_draw(DM2_V2_GPUDoorPanel *panel,
     target.load_op = load_op;
     target.store_op = SDL_GPU_STOREOP_STORE;
     target.clear_color = (SDL_FColor){0, 0, 0, 1};
-    pass = SDL_BeginGPURenderPass(commands, &target, 1u, NULL);
+    if (depth) {
+        depth_target.texture = depth;
+        depth_target.load_op = SDL_GPU_LOADOP_LOAD;
+        depth_target.store_op = SDL_GPU_STOREOP_STORE;
+        depth_target.stencil_load_op = SDL_GPU_LOADOP_DONT_CARE;
+        depth_target.stencil_store_op = SDL_GPU_STOREOP_DONT_CARE;
+    }
+    pass = SDL_BeginGPURenderPass(commands, &target, 1u,
+                                 depth ? &depth_target : NULL);
     if (!pass) return 0;
     SDL_BindGPUGraphicsPipeline(pass, panel->pipeline);
     binding.texture = material;

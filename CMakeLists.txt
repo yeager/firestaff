@@ -8670,6 +8670,8 @@ if(FIRESTAFF_EXPERIMENTAL_DM2_GPU_SCENE)
     if(FIRESTAFF_GLSLANG_VALIDATOR)
         set(DM2_DOOR_VERT_SPV "${CMAKE_CURRENT_BINARY_DIR}/dm2_v2_door_panel.vert.spv")
         set(DM2_DOOR_FRAG_SPV "${CMAKE_CURRENT_BINARY_DIR}/dm2_v2_door_panel.frag.spv")
+        set(DM2_SCENE_VERT_SPV "${CMAKE_CURRENT_BINARY_DIR}/dm2_v2_scene.vert.spv")
+        set(DM2_SCENE_FRAG_SPV "${CMAKE_CURRENT_BINARY_DIR}/dm2_v2_scene.frag.spv")
         add_custom_command(OUTPUT "${DM2_DOOR_VERT_SPV}"
             COMMAND "${FIRESTAFF_GLSLANG_VALIDATOR}" -V -S vert
                     -o "${DM2_DOOR_VERT_SPV}"
@@ -8682,7 +8684,37 @@ if(FIRESTAFF_EXPERIMENTAL_DM2_GPU_SCENE)
             DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/shaders/dm2_v2_door_panel.frag.glsl")
         add_custom_target(dm2_v2_door_panel_shaders
             DEPENDS "${DM2_DOOR_VERT_SPV}" "${DM2_DOOR_FRAG_SPV}")
+        add_custom_command(OUTPUT "${DM2_SCENE_VERT_SPV}"
+            COMMAND "${FIRESTAFF_GLSLANG_VALIDATOR}" -V -S vert
+                    -o "${DM2_SCENE_VERT_SPV}"
+                    "${CMAKE_CURRENT_SOURCE_DIR}/shaders/dm2_v2_scene.vert.glsl"
+            DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/shaders/dm2_v2_scene.vert.glsl")
+        add_custom_command(OUTPUT "${DM2_SCENE_FRAG_SPV}"
+            COMMAND "${FIRESTAFF_GLSLANG_VALIDATOR}" -V -S frag
+                    -o "${DM2_SCENE_FRAG_SPV}"
+                    "${CMAKE_CURRENT_SOURCE_DIR}/shaders/dm2_v2_scene.frag.glsl"
+            DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/shaders/dm2_v2_scene.frag.glsl")
+        add_custom_target(dm2_v2_scene_shaders
+            DEPENDS "${DM2_SCENE_VERT_SPV}" "${DM2_SCENE_FRAG_SPV}")
         add_dependencies(test_dm2_v2_gpu_door_material dm2_v2_door_panel_shaders)
+        add_executable(test_dm2_v2_gpu_door_depth
+            tests/test_dm2_v2_gpu_door_depth.c)
+        target_include_directories(test_dm2_v2_gpu_door_depth PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}/include)
+        target_link_libraries(test_dm2_v2_gpu_door_depth PRIVATE
+            firestaff_dm2_v2_gpu_scene firestaff_dm2_v2 SDL3::SDL3)
+        add_dependencies(test_dm2_v2_gpu_door_depth
+            dm2_v2_door_panel_shaders dm2_v2_scene_shaders)
+        if(NOT MSVC)
+            target_compile_options(test_dm2_v2_gpu_door_depth PRIVATE
+                -Wall -Wextra -Werror)
+        endif()
+        add_test(NAME dm2_v2_gpu_door_depth
+            COMMAND test_dm2_v2_gpu_door_depth)
+        set_tests_properties(dm2_v2_gpu_door_depth PROPERTIES
+            SKIP_RETURN_CODE 77
+            ENVIRONMENT "SDL_VIDEODRIVER=offscreen;FIRESTAFF_DM2_SCENE_VERT_SPV=${DM2_SCENE_VERT_SPV};FIRESTAFF_DM2_SCENE_FRAG_SPV=${DM2_SCENE_FRAG_SPV};FIRESTAFF_DM2_DOOR_PANEL_VERT_SPV=${DM2_DOOR_VERT_SPV};FIRESTAFF_DM2_DOOR_PANEL_FRAG_SPV=${DM2_DOOR_FRAG_SPV}"
+            LABELS "dm2;gpu;door;depth;offscreen;skip-safe")
         add_test(NAME dm2_v2_gpu_door_panel_render
             COMMAND test_dm2_v2_gpu_door_material --render)
         add_test(NAME dm2_v2_gpu_door_panel_render_dos_real_media

@@ -7,16 +7,19 @@
 
 /* Optional sampled panel pass. The caller owns the GPU device, target,
  * uploaded snapshot texture, command buffer and source-derived placement.
- * The pass has no depth attachment; it is not a complete dungeon compositor. */
+ * A depth-enabled panel loads the scene pass's stored depth. This still does
+ * not supply source door geometry or a complete dungeon compositor. */
 typedef struct DM2_V2_GPUDoorPanel {
     SDL_GPUDevice *device;
     SDL_GPUGraphicsPipeline *pipeline;
     SDL_GPUSampler *sampler;
     SDL_GPUTextureFormat color_format;
+    SDL_GPUTextureFormat depth_format;
 } DM2_V2_GPUDoorPanel;
 
 int dm2_v2_gpu_door_panel_init(DM2_V2_GPUDoorPanel *panel,
     SDL_GPUDevice *device, SDL_GPUTextureFormat color_format,
+    SDL_GPUTextureFormat depth_format,
     const void *vertex_code, size_t vertex_size,
     const void *fragment_code, size_t fragment_size);
 void dm2_v2_gpu_door_panel_destroy(DM2_V2_GPUDoorPanel *panel);
@@ -26,6 +29,7 @@ void dm2_v2_gpu_door_panel_destroy(DM2_V2_GPUDoorPanel *panel);
  * for source comparison, not interpreted as arbitrary 3D geometry. */
 int dm2_v2_gpu_door_panel_draw(DM2_V2_GPUDoorPanel *panel,
     SDL_GPUCommandBuffer *commands, SDL_GPUTexture *color,
+    SDL_GPUTexture *depth,
     SDL_GPUTexture *material, const DM2_V2_DoorMaterialSnapshot *snapshot,
     const float view_projection[16], const float center[3],
     float width, float height, SDL_GPULoadOp load_op);

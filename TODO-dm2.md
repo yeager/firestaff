@@ -5826,7 +5826,10 @@ GPU upload and sampled quad pixels. Join the tested path to the production
 M11 compositor, add source-owned caching and avoid a fence wait during active
 frames;
 match the source crop, placement and intermediate-state split/vertical motion
-to SKProject before using it in a playable viewport.
+to SKProject before using it in a playable viewport. The opt-in GPU scene and
+door passes now retain and test a shared depth attachment in a synthetic
+offscreen cube/door fixture. Derive the panel's position and depth from the
+live source plan, then verify matched original-media poses and occlusion.
 
 ## Spell Reflector follow-up
 

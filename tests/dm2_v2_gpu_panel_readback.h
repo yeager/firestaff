@@ -60,6 +60,7 @@ static int render_panel_readback(SDL_GPUDevice *device,
     frag = read_shader(frag_path, &frag_size);
     if (!vert || !frag || !dm2_v2_gpu_door_panel_init(&panel, device,
             SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM_SRGB,
+            SDL_GPU_TEXTUREFORMAT_INVALID,
             vert, vert_size, frag, frag_size)) goto done;
     color_info.type = SDL_GPU_TEXTURETYPE_2D;
     color_info.format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM_SRGB;
@@ -75,7 +76,7 @@ static int render_panel_readback(SDL_GPUDevice *device,
     download = SDL_CreateGPUTransferBuffer(device, &transfer_info);
     commands = SDL_AcquireGPUCommandBuffer(device);
     if (!color || !download || !commands ||
-        !dm2_v2_gpu_door_panel_draw(&panel, commands, color, material,
+        !dm2_v2_gpu_door_panel_draw(&panel, commands, color, NULL, material,
             snapshot, identity, center, 2.0f, 2.0f, SDL_GPU_LOADOP_CLEAR))
         goto done;
     pass = SDL_BeginGPUCopyPass(commands);

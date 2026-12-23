@@ -3992,5 +3992,16 @@ panel and active M11 palette through the same GPU upload and sampled pass.
 It compares every rendered RGB pixel with the owned snapshot after V1 has
 advanced and released its source command. The full DOS New Game test and the
 separate original-media GPU image test pass locally.
-The door's RAW4 rectangle remains metadata; neither source-depth placement,
-scene occlusion nor the playable V2 viewport is established by this pass.
+The door's RAW4 rectangle remains metadata; neither source-depth placement
+nor the playable V2 viewport is established by this pass.
+
+## DM2 V2 GPU depth composition prototype
+
+The opt-in scene pipeline now declares its D32 depth target and stores the
+depth attachment for a later pass. The opt-in door panel can load that depth
+attachment and test and write depth while retaining its depth-free sampled
+image path. A synthetic offscreen GPU readback places the door behind and in
+front of a scene cube: the cube occludes the rear panel, and the front panel
+occludes the cube. This proves pass ordering and depth composition for this
+fixture. It does not establish source-derived door coordinates or integration
+with the playable DM2 V2 viewport.

@@ -67,6 +67,7 @@ int dm2_v2_gpu_scene_init(DM2_V2_GPUScene *scene, SDL_GPUDevice *device,
     pipeline.target_info.color_target_descriptions = &color_desc;
     pipeline.target_info.num_color_targets = 1;
     pipeline.target_info.depth_stencil_format = depth.format;
+    pipeline.target_info.has_depth_stencil_target = true;
     scene->pipeline = SDL_CreateGPUGraphicsPipeline(device, &pipeline);
     SDL_ReleaseGPUShader(device, vertex);
     SDL_ReleaseGPUShader(device, fragment);
@@ -118,7 +119,7 @@ static int dm2_v2_gpu_scene_draw_internal(DM2_V2_GPUScene *scene,
     memset(&depth, 0, sizeof(depth));
     depth.texture = scene->depth;
     depth.load_op = SDL_GPU_LOADOP_CLEAR;
-    depth.store_op = SDL_GPU_STOREOP_DONT_CARE;
+    depth.store_op = SDL_GPU_STOREOP_STORE;
     depth.clear_depth = 1.0f;
     pass = SDL_BeginGPURenderPass(commands, &target, 1, &depth);
     if (!pass) return 0;

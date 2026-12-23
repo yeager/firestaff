@@ -7,6 +7,9 @@
   open. A mounted DOS New Game frame also passes from its accepted V1 door
   command and active palette to GPU sampled readback after V1 redraws. The
   material snapshot survives release of V1 decoded door pixels.
+- Preserve depth between the opt-in DM2 V2 GPU scene and sampled door passes.
+  An offscreen cube/door fixture verifies front and rear occlusion; source
+  placement and playable viewport composition remain open.
 - Extend the DM2 V2 read-only dungeon window to three tiles ahead and select
   mounted distance-two and distance-three door image entries.
 - Extend the opt-in DM1 Modern viewport with source-owned doors, pits, stairs,
