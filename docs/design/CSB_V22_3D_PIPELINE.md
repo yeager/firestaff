@@ -435,6 +435,35 @@ budget, not measured resident GPU memory or a live M11 frame budget.
 
 ## M11 integration handoff
 
+The source Thing collector retains F31 C14 projectile Slot, energy, attack
+and event index and C15 explosion type, centered bit and attack, including
+special pseudo-explosion Slot handles. English and Japanese original startup
+dungeons have no stored C14/C15 records, so the focused check attaches
+source-format records to an authentic map-1 Thing chain. The 3D renderer
+still rejects those frames until their image, position and timing paths are
+verified in a live presentation.
+F31 C15 fire, spell, poison and smoke source images are decoded from M614
+items 348-350 with the source transparent index 10. Smoke applies the
+source G0212 remap to item 350; original F31 English/Japanese item 350 has
+no indices 6 or 7, so this produces the same RGBA pixels as poison. The
+isolated material test verifies both editions. A constructed C15
+Thing on the authentic map-1 Mummy chain now reaches the isolated GPU
+viewport in English and Japanese: fire/spell/poison/smoke change
+951/265/966/966 pixels on AMD, fluxcage is rejected and source-frame removal restores the
+baseline exactly. The source G2028 table gates visible squares; centered
+and quarter-cell placements are retained, while world-space effect height
+is a V2.2 modelling choice. No natural encounter or emulator parity is
+claimed. D0C C15 uses M636's pattern bitmap in ReDMCSB
+`DUNVIEW.C` F0115:6025-6054, so the M614 sprite route rejects that square.
+The C14 pseudo-Thing `0xff80` fireball material decodes source item 344
+(`DUNGEON.C` F0142:1165-1190; `DUNVIEW.C` G0210:1511-1527; `DEFS.H`:2317).
+The English/Japanese original-media test verifies its 90x12 indexed image
+and index-10 alpha mask. F31 G2028 and F0115:5668-5686 also admit its
+source-visible view cells; a controlled C14 on the original map-1 chain
+checks quarter-square placement and near/far cell exclusions. C14 remains
+rejected by the viewport until source direction, scaling and live event
+timing can be validated.
+
 For CSB, the requested `V2.2 Modern` presentation is the 3D mode.
 `Original` continues to use the source graphics. A finished bitmap art
 pack alone must not admit CSB V2.2 once the 3D route is connected;

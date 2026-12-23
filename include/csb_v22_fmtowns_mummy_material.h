@@ -402,4 +402,19 @@ int csb_v22_fmtowns_floor_object_build(
     uint8_t *output_rgba, size_t output_size,
     int *out_width, int *out_height);
 
+/* F31 F0115 C15 fire, spell, poison and remapped smoke materials from
+ * native M614 graphics 348..350. */
+int csb_v22_fmtowns_explosion_aspect_build(
+    const uint8_t *graphics, size_t graphics_size,
+    const uint8_t palette_rgb6[256][3], int aspect,
+    uint8_t *output_rgba, size_t output_size,
+    int *out_width, int *out_height);
+
+/* F31 F0115 C14 pseudo-Thing 0xff80 fireball; material only. */
+int csb_v22_fmtowns_fireball_projectile_build(
+    const uint8_t *graphics, size_t graphics_size,
+    const uint8_t palette_rgb6[256][3],
+    uint8_t *output_rgba, size_t output_size,
+    int *out_width, int *out_height);
+
 #endif

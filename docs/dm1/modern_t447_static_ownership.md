@@ -30,6 +30,25 @@ differential attributes one to G526 and six to G527. Thus a second tiny
 source item draw remains absent from the test-only Modern scene. The live
 guard remains closed.
 
+The opt-in live presenter can now admit the authenticated T447 `(6,0,S)`
+same-frame draw when both `FIRESTAFF_DM1_MODERN_3D=1` and
+`FIRESTAFF_DM1_MODERN_SOURCE_OWNERSHIP=1`. This one-pose trial requires
+G613 Mummy Thing `0x10a9` at `(80,62) 64×82` and uses its projected RGBA
+cutout at source depth 1.0. Changed receipts still fall back to Classic.
+
+A local offscreen **fixture** capture of this presenter measured a 7,520-pixel doubled
+Mummy mask, matching source alpha. The Mummy region's RGB mean absolute
+error was 28.396/255; source-owned static pixels measured 74.038/255, and
+other viewport pixels 61.005/255. The fixture's pixels outside the dungeon
+view are incomplete, so these RGB numbers are diagnostics for the fixture,
+not a representative full gameplay screenshot. The HUD bytes were unchanged
+between the two fixture frames. The source-sized
+cutout removes the previous oversized generic billboard, but lighting and
+static materials remain visibly different. The available DOSBox-X
+first-Mummy screenshot is not synchronized to this tick and cannot prove
+DOS binary RGB parity. Captures contain private game art and are not
+committed.
+
 The PC34 F0115 draw list now retains each floor-item material receipt in
 source order for the current frame. The T447 original-media probe checks
 G526 Thing `0xa8d0` at `(102,96) 8×5` and G527 Thing `0xa8fa` at

@@ -14,6 +14,13 @@ typedef struct CSB_V22_SceneThing {
     uint8_t type;
     uint8_t cell;
     uint8_t object_subtype; /* F0141 C05..C10 subtype; 0xff otherwise */
+    uint16_t projectile_slot; /* C14 Slot THING, including pseudo-explosion handles */
+    uint16_t projectile_event_index;
+    uint8_t projectile_kinetic_energy;
+    uint8_t projectile_attack;
+    uint8_t explosion_type; /* C15 F31 Type; 0xff otherwise */
+    uint8_t explosion_centered;
+    uint8_t explosion_attack;
     uint8_t creature_type; /* GROUP.Type for type 4; 0xff otherwise */
     uint8_t creature_count; /* GROUP.Count + 1 for inactive groups */
     uint8_t group_cells; /* four packed two-bit source cells */
@@ -64,6 +71,16 @@ int csb_v22_scene_things_resolve_active_groups_pc34(
 int csb_v22_scene_creature_position_pc34(
     const CSB_V22_SceneThing *group, int party_direction,
     int creature_index, float *out_x, float *out_z);
+
+/* F31 G2028 source-visible explosion cells and centered C15 placement. */
+int csb_v22_scene_explosion_position_pc34(
+    const CSB_V22_SceneThing *explosion, int party_direction,
+    int *out_visible, float *out_x, float *out_z);
+
+/* F31 F0115 source-visible C14 cells and quarter-square placement. */
+int csb_v22_scene_projectile_position_pc34(
+    const CSB_V22_SceneThing *projectile, int party_direction,
+    int *out_visible, float *out_x, float *out_z);
 
 /* F0115 source cell admission and quarter-square placement for a scroll. */
 int csb_v22_scene_scroll_position_pc34(

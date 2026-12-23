@@ -1069,27 +1069,31 @@ int dm1_modern_postprocess(Dm1ModernFrame *frame,float *scratch,
  blurStrength=limit(settings->motionBlurStrength,0.0f,1.0f);
  aoStrength=limit(settings->contactAoStrength,0.0f,1.0f);
  threshold=fmaxf(0.0f,settings->bloomThreshold);
+ if(bloomStrength==0.0f&&blurStrength==0.0f&&aoStrength==0.0f)return 1;
  for(y=0;y<frame->height;y++)for(x=0;x<frame->width;x++){
   size_t i=(size_t)y*frame->width+x;
   float occlusion=0.0f,bloom[3]={0.0f,0.0f,0.0f};
   float blur[3]={0.0f,0.0f,0.0f};
-  for(k=0;k<4;k++){
+  if(bloomStrength>0.0f||aoStrength>0.0f)for(k=0;k<4;k++){
    int nx=x+offsetX[k],ny=y+offsetY[k];
    size_t ni;
-   float luminance,normalAgreement,depthGap;
    if(nx<0||ny<0||nx>=frame->width||ny>=frame->height)continue;
    ni=(size_t)ny*frame->width+nx;
-   luminance=0.2126f*frame->hdrRgb[ni*3]+0.7152f*frame->hdrRgb[ni*3+1]+
-             0.0722f*frame->hdrRgb[ni*3+2];
-   if(!settings->gaussianBloom&&luminance>threshold)
-    for(c=0;c<3;c++)bloom[c]+=frame->hdrRgb[ni*3+c]*0.25f;
-   depthGap=frame->depth[i]-frame->depth[ni];
-   normalAgreement=frame->normalXyz[i*3]*frame->normalXyz[ni*3]+
-       frame->normalXyz[i*3+1]*frame->normalXyz[ni*3+1]+
-       frame->normalXyz[i*3+2]*frame->normalXyz[ni*3+2];
-   if(depthGap>0.02f&&depthGap<0.7f)
-    occlusion+=limit(depthGap*1.5f,0.0f,1.0f)*
-        (0.25f+0.75f*limit(normalAgreement,0.0f,1.0f))*0.25f;
+   if(bloomStrength>0.0f&&!settings->gaussianBloom){
+    float luminance=0.2126f*frame->hdrRgb[ni*3]+
+        0.7152f*frame->hdrRgb[ni*3+1]+0.0722f*frame->hdrRgb[ni*3+2];
+    if(luminance>threshold)
+     for(c=0;c<3;c++)bloom[c]+=frame->hdrRgb[ni*3+c]*0.25f;
+   }
+   if(aoStrength>0.0f){
+    float depthGap=frame->depth[i]-frame->depth[ni];
+    float normalAgreement=frame->normalXyz[i*3]*frame->normalXyz[ni*3]+
+        frame->normalXyz[i*3+1]*frame->normalXyz[ni*3+1]+
+        frame->normalXyz[i*3+2]*frame->normalXyz[ni*3+2];
+    if(depthGap>0.02f&&depthGap<0.7f)
+     occlusion+=limit(depthGap*1.5f,0.0f,1.0f)*
+         (0.25f+0.75f*limit(normalAgreement,0.0f,1.0f))*0.25f;
+   }
   }
   if(settings->gaussianBloom&&bloomStrength>0.0f){
    static const float weight[3]={1.0f,2.0f,1.0f};
@@ -1123,6 +1127,9 @@ int dm1_modern_postprocess(Dm1ModernFrame *frame,float *scratch,
      if(nx>=frame->width)nx=frame->width-1;
      if(ny>=frame->height)ny=frame->height-1;
      ni=(size_t)ny*frame->width+nx;
+     if(frame->materialId&&frame->materialId[ni]!=frame->materialId[i])ni=i;
+     if(fabsf(frame->depth[ni]-frame->depth[i])>
+        0.1f+frame->depth[i]*0.05f)ni=i;
      for(c=0;c<3;c++)blur[c]+=frame->hdrRgb[ni*3+c]/3.0f;
     }
    }
@@ -1205,7 +1212,9 @@ int dm1_modern_temporal_resolve(Dm1ModernFrame *frame,
        frame->normalXyz[i*3+1]*history->normalXyz[previous*3+1]+
        frame->normalXyz[i*3+2]*history->normalXyz[previous*3+2];
    depthDifference=fabsf(frame->depth[i]-history->depth[previous]);
-   if(normalAgreement>0.85f&&depthDifference<0.1f+frame->depth[i]*0.05f)
+   if(normalAgreement>0.85f&&depthDifference<0.1f+frame->depth[i]*0.05f&&
+      (!frame->materialId||!history->materialId||
+       frame->materialId[i]==history->materialId[previous]))
     blend=weight;
   }
   if(frame->width<=FAST_WIDTH){
@@ -1246,6 +1255,8 @@ int dm1_modern_temporal_resolve(Dm1ModernFrame *frame,
  memcpy(history->hdrRgb,scratch,pixels*3*sizeof(float));
  memcpy(history->depth,frame->depth,pixels*sizeof(float));
  memcpy(history->normalXyz,frame->normalXyz,pixels*3*sizeof(float));
+ if(frame->materialId&&history->materialId)
+  memcpy(history->materialId,frame->materialId,pixels*sizeof(uint16_t));
  history->valid=1;
  return 1;
 }

@@ -71,6 +71,34 @@ int main(void){
   free(beforeHdr);free(beforeMaterial);
  }
  {
+  uint8_t raw[N*4],resolved[N*4];
+  int changed=0,boundary=0;
+  camera.previousX=camera.x;camera.previousZ=camera.z;
+  camera.previousYawRadians=camera.yawRadians;
+  dm1_modern_gl_temporal_reset(&backend);
+  assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
+  assert(dm1_modern_gl_temporal_resolve(&backend,0.9f,1));
+  assert(dm1_modern_scene_set_cell(&scene,8,5,1,2));
+  assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
+  assert(dm1_modern_gl_present_rgba8(&backend,raw,W*4,1.0f,0.0f,1.0f));
+  assert(dm1_modern_gl_temporal_resolve(&backend,0.9f,0));
+  assert(dm1_modern_gl_present_rgba8(&backend,resolved,W*4,1.0f,0.0f,1.0f));
+  for(int y=1;y<H-1;y++)for(int x=1;x<W-1;x++){
+   size_t pixel=(size_t)y*W+x;
+   if(frame.materialId[pixel]!=2)continue;
+   changed++;
+   if(frame.materialId[pixel-1]==0||frame.materialId[pixel+1]==0)boundary++;
+   assert(!memcmp(raw+pixel*4,resolved+pixel*4,4));
+  }
+  assert(changed>100&&boundary>10);
+  printf("Modern TAA material swap %d current pixels, %d edge pixels: stale history rejected\n",
+         changed,boundary);
+  assert(dm1_modern_scene_set_cell(&scene,8,5,1,0));
+  dm1_modern_gl_temporal_reset(&backend);
+  camera.previousX=5.4f;
+  assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
+ }
+ {
   Dm1ModernFrame reference={0};
   int mismatch=0,compared=0;
   float error=0.0f,colorError=0.0f;
@@ -503,6 +531,41 @@ int main(void){
    for(i=0;i<30;i++)assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
    printf("Modern moving sprite GPU warm render/readback %.3f ms/frame\n",
           (SDL_GetTicksNS()-start)/30e6);
+   {
+    Dm1ModernPostFx post={0};
+    uint8_t cpuLdr[N*4],gpuLdr[N*4];
+    double ldrError=0.0,depthEdgeError=0.0;
+    int depthEdges=0;
+    post.motionBlurStrength=0.8f;post.bloomThreshold=100.0f;
+    assert(dm1_modern_scene_render(&scene,&camera,&reference));
+    assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
+    assert(dm1_modern_postprocess(&reference,scratch,&post));
+    assert(dm1_modern_tonemap_rgba8(&reference,cpuLdr,W*4,1.0f));
+    assert(dm1_modern_gl_present_effects_rgba8(&backend,gpuLdr,W*4,
+                                               1.0f,0.0f,100.0f,0.8f));
+    for(size_t channel=0;channel<N*4;channel++)
+     ldrError+=abs((int)cpuLdr[channel]-(int)gpuLdr[channel]);
+    for(int y=1;y<H-1;y++)for(int x=1;x<W-1;x++){
+     size_t pixel=(size_t)y*W+x,neighbor=pixel+1;
+     if(frame.materialId[pixel]!=frame.materialId[neighbor]||
+        fabsf(frame.depth[pixel]-frame.depth[neighbor])<0.5f)continue;
+     depthEdges++;
+     for(int channel=0;channel<3;channel++)
+      depthEdgeError+=abs((int)cpuLdr[pixel*4+channel]-
+                          (int)gpuLdr[pixel*4+channel]);
+    }
+    assert(ldrError/(N*4)<8.0);
+    assert(depthEdges>20&&depthEdgeError/(depthEdges*3)<3.0);
+    printf("Modern moving sprite blur CPU/GPU LDR MAE %.3f/255\n",
+           ldrError/(N*4));
+    printf("Modern same-material depth edges %d blur LDR MAE %.3f/255\n",
+           depthEdges,depthEdgeError/(depthEdges*3));
+    start=SDL_GetTicksNS();
+    for(i=0;i<30;i++)assert(dm1_modern_gl_present_effects_rgba8(
+        &backend,gpuLdr,W*4,1.0f,0.0f,100.0f,0.8f));
+    printf("Modern moving sprite GPU blur warm %.3f ms/frame\n",
+           (SDL_GetTicksNS()-start)/30e6);
+   }
   }
   free(reference.hdrRgb);free(reference.depth);free(reference.normalXyz);
   free(reference.velocityXy);free(reference.materialId);

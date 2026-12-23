@@ -9272,3 +9272,83 @@ pixels differing and a 0.13 mean absolute channel difference. The committed
 source also passed a warning-clean C compilation. This verifies the isolated
 GPU path, not playable M11 integration, emulator parity, or a supported
 software backend.
+
+## V2.2 F31 projectile and explosion record intake
+
+The V2.2 Thing collector now retains the raw C14 projectile Slot, kinetic
+energy, attack and event index, plus the F31 C15 explosion type, centered bit
+and attack. These fields follow ReDMCSB `DEFS.H` PROJECTILE:1529-1535 and
+EXPLOSION:1537-1543; pseudo-explosion Slot handles remain intact. A focused
+test loaded both English and Japanese original `DUNGEON.DAT`, confirmed their
+authentic map-1 Mummy chain and the absence of stored C14/C15 records, then
+attached controlled source-format records to that chain. Both editions
+returned the exact fields and rejected truncated C14/C15 records without
+changing the caller's prior output. This establishes bounded record intake,
+not an authentic live projectile encounter or a 3D image for those types.
+
+## V2.2 F31 explosion source materials
+
+The V2.2 material decoder now exposes F31 C15 fire, spell and poison
+explosion images from source M614 items 348-350 with transparent index 10.
+ReDMCSB `DEFS.H`:2318 and `DUNVIEW.C` F0115:5955-5964,6020,6193 own
+that selection and mask. A focused English/Japanese original `GRAPHICS.DAT`
+test checks the three decoded item hashes and dimensions (14x28, 16x19,
+14x28), then every output alpha byte against the decoded source index.
+The smoke aspect now applies F31 G0212's palette remap to item 350. Neither
+original edition uses source indices 6 or 7 in this item, so smoke and poison
+decode to identical RGBA pixels in the tested media. This proves reusable
+source pixels, not C15 positioning,
+timing or a live 3D explosion frame.
+
+## V2.2 isolated F31 C15 GPU effects
+
+The isolated V2.2 viewport now draws source F31 C15 fire, spell, poison and smoke
+sprites as shallow 3D silhouettes at the Thing's quarter cell or centered
+position. ReDMCSB `DUNVIEW.C` G2028:373 limits source-visible squares;
+F0115:5955-5964,6020 selects the material and F0115:6099-6117 uses the
+Centered flag. The world-space height is a V2.2 modelling choice, not a
+reproduction of F31's pixel-coordinate table. The full English and Japanese
+original-media GPU probes each pass with controlled C15 records appended to
+the authentic map-1 Mummy chain: fire/spell/poison/smoke change
+951/265/966/966 pixels on AMD respectively;
+fluxcage is rejected, and removing the effect restores the exact baseline
+image. Forced Mesa software GL also passes (959/277/965/965 changed pixels).
+The English fire capture was inspected and shows a small
+sprite behind the group. These are isolated constructed states; natural
+runtime timing, other effect families, M11 admission and emulator parity
+remain unverified.
+
+ReDMCSB `DUNVIEW.C` F0115:6025-6054 uses M636's pattern bitmap when C15 is
+at D0C. The M614 sprite path rejects this square until its source route is
+implemented. Smoke uses F0114:4525-4542 and G0212:1533; the focused
+English/Japanese source-media test checks the remap and the identical
+poison/smoke pixels in these editions.
+
+## V2.2 F31 fireball projectile source material
+
+ReDMCSB `DUNGEON.C` F0142:1165-1190 maps C14 pseudo-Thing `0xff80` to
+projectile aspect 10; `DUNVIEW.C` G0210:1511-1527 gives relative native
+graphic 28 with no rotated variant, and `DEFS.H`:2317 sets M613 to 316.
+The V2.2 material decoder now exposes item 344 with source transparent
+index 10. A focused test using original English and Japanese `GRAPHICS.DAT`
+confirms a 90x12 decoded image, hash `6992168c`, and every alpha byte
+against the source index. This is a material receipt only: C14 GPU placement,
+direction, scale, live event timing and emulator parity remain open.
+
+## V2.2 F31 projectile source cell admission
+
+ReDMCSB `DUNVIEW.C` G2028:373 and F0115:5668-5686 determine which F31
+view squares and front/back cells can show C14 projectiles. The scene helper
+now reports that admission and the V2.2 quarter-square position. The
+English/Japanese original `DUNGEON.DAT` test attaches a source-format C14
+record to an authentic map-1 chain and checks its visible position and
+depth-zero, depth-three and off-table exclusions. This establishes bounded
+source cell admission, not GPU pixels or natural projectile timing.
+
+For a separate original-program boundary check, pcrecomp's use32 decoder
+read the first Phar Lap `fs:[0x20]` TBIOS call from each original F31
+program at edition-specific load-image offsets `0x248b0` (English) and
+`0x24a5c` (Japanese), after the P3 `0x200` load header. Both decode as a
+single far call. This confirms a usable x86 reference decoder for these
+specific bytes; it does not locate C14 rendering code or establish emulator
+visual parity.

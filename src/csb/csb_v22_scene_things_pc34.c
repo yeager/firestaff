@@ -106,6 +106,8 @@ int csb_v22_scene_things_collect_pc34(
             item->type = (uint8_t)type;
             item->cell = (uint8_t)(thing >> 14);
             item->object_subtype = 0xffu;
+            item->projectile_slot = 0xffffu;
+            item->explosion_type = 0xffu;
             if (type == 5 || type == 6 || type == 10) {
                 unsigned subtype, maximum;
                 /* ReDMCSB DEFS.H WEAPON/ARMOUR/JUNK:1381-1400,
@@ -136,6 +138,26 @@ int csb_v22_scene_things_collect_pc34(
                 subtype = ((unsigned)record[4] >> 1) & 3u;
                 if (subtype != 0u) return 0;
                 item->object_subtype = 0;
+            }
+            if (type == 14) {
+                /* ReDMCSB DEFS.H PROJECTILE:1529-1535 keeps the raw
+                 * associated THING (including pseudo-explosion values),
+                 * energy, attack and event index in F31 record order. */
+                if (record_size < 8) return 0;
+                item->projectile_slot = (uint16_t)record[2] |
+                    ((uint16_t)record[3] << 8);
+                item->projectile_kinetic_energy = record[4];
+                item->projectile_attack = record[5];
+                item->projectile_event_index = (uint16_t)record[6] |
+                    ((uint16_t)record[7] << 8);
+            }
+            if (type == 15) {
+                /* ReDMCSB DEFS.H EXPLOSION:1537-1543 packs F31 Type
+                 * and Centered into the first byte after Next. */
+                if (record_size < 4) return 0;
+                item->explosion_type = record[2] & 0x7fu;
+                item->explosion_centered = record[2] >> 7;
+                item->explosion_attack = record[3];
             }
             item->creature_type =
                 (uint8_t)(type == 4 && record_size >= 5 ? record[4] : 0xffu);
@@ -242,6 +264,52 @@ static int position_for_cell(const CSB_V22_SceneThing *thing,
         dx * forward_x[party_direction] -
         dy * forward_y[party_direction];
     return 1;
+}
+
+int csb_v22_scene_explosion_position_pc34(
+    const CSB_V22_SceneThing *explosion, int party_direction,
+    int *out_visible, float *out_x, float *out_z)
+{
+    /* ReDMCSB DUNVIEW.C G2028:373 maps F31 view squares to the
+     * explosion zone rows used by F0115:6099-6117. An unlisted row
+     * has no C15 source image in that pass. */
+    static const int8_t zone_row[CSB_V22_SCENE_SNAPSHOT_CELLS] = {
+        11, -1, -1, 8, 9, 10, 5, 6, 7, -1, -1,
+        0, 1, 2, 3, 4, -1, -1, -1
+    };
+    if (!explosion || explosion->type != 15 || explosion->cell > 3 ||
+        explosion->explosion_centered > 1 ||
+        explosion->view_square >= CSB_V22_SCENE_SNAPSHOT_CELLS ||
+        !out_visible || !out_x || !out_z) return 0;
+    *out_visible = zone_row[explosion->view_square] >= 0;
+    return position_for_cell(explosion, party_direction,
+                             explosion->explosion_centered ? 4 :
+                             explosion->cell, out_x, out_z);
+}
+
+int csb_v22_scene_projectile_position_pc34(
+    const CSB_V22_SceneThing *projectile, int party_direction,
+    int *out_visible, float *out_x, float *out_z)
+{
+    /* ReDMCSB DUNVIEW.C G2028:373 marks F31's source-visible squares.
+     * F0115:5668-5686 excludes front cells at depth 3 and back cells
+     * at depth 0; F0115:4830 maps the source absolute cell to the view
+     * cell. The world position remains V2.2's quarter-square model. */
+    static const int8_t zone_row[CSB_V22_SCENE_SNAPSHOT_CELLS] = {
+        11, -1, -1, 8, 9, 10, 5, 6, 7, -1, -1,
+        0, 1, 2, 3, 4, -1, -1, -1
+    };
+    int view_cell;
+    if (!projectile || projectile->type != 14 || projectile->cell > 3 ||
+        projectile->view_square >= CSB_V22_SCENE_SNAPSHOT_CELLS ||
+        party_direction < 0 || party_direction > 3 ||
+        !out_visible || !out_x || !out_z) return 0;
+    view_cell = (projectile->cell - party_direction + 4) & 3;
+    *out_visible = zone_row[projectile->view_square] >= 0 &&
+        !(projectile->view_square == 0 && view_cell >= 2) &&
+        !(projectile->view_square >= 11 && view_cell <= 1);
+    return position_for_cell(projectile, party_direction,
+                             projectile->cell, out_x, out_z);
 }
 
 int csb_v22_scene_creature_position_pc34(

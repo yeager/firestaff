@@ -21,6 +21,12 @@
 extern "C" {
 #endif
 
+struct M11_GameViewState;
+
+/* Focused original-media probe for the production opt-in Modern presenter. */
+int M11_MainLoop_TestPresentDm1ModernScene(
+    const struct M11_GameViewState *view, const unsigned char *indexed);
+
 /* Emit host, CPU, display, and renderer diagnostics for --debug. */
 void M11_Debug_LogHardware(void);
 
