@@ -211,6 +211,23 @@ static void upload_texture(GLuint texture, GLenum format, int width,
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
 }
 
+static void upload_environment_levels(const float *pixels, int allocate)
+{
+    size_t offset = 0;
+    int level;
+    for (level = 0; level < CSB_V22_ENV_PREFILTER_LEVELS; ++level) {
+        int width = CSB_V22_ENV_WIDTH >> level;
+        int height = CSB_V22_ENV_HEIGHT >> level;
+        if (allocate)
+            glTexImage2D(GL_TEXTURE_2D, level, GL_RGB16F, width, height,
+                         0, GL_RGB, GL_FLOAT, pixels + offset);
+        else
+            glTexSubImage2D(GL_TEXTURE_2D, level, 0, 0, width, height,
+                            GL_RGB, GL_FLOAT, pixels + offset);
+        offset += (size_t)width * height * 3u;
+    }
+}
+
 int csb_v22_gl_renderer_create(
     CSB_V22_GLRenderer *renderer, int width, int height,
     const uint8_t *albedo_rgba, size_t albedo_size,
@@ -220,6 +237,7 @@ int csb_v22_gl_renderer_create(
     CSB_V22_GLState *state;
     GLuint textures[8 + CSB_V22_GL_MAX_ACTORS], framebuffers[2];
     float irradiance[CSB_V22_ENV_FLOATS];
+    float prefiltered[CSB_V22_ENV_PREFILTER_FLOATS];
     float brdf_lut[CSB_V22_BRDF_LUT_FLOATS];
     const uint8_t empty_actor[4] = {0,0,0,0};
     const uint8_t flat_detail[4] = {128,128,255,255};
@@ -231,6 +249,9 @@ int csb_v22_gl_renderer_create(
         !csb_v22_source_environment_irradiance(
             environment_rgb, environment_count, irradiance,
             CSB_V22_ENV_FLOATS) ||
+        !csb_v22_source_environment_prefilter(
+            environment_rgb, environment_count, prefiltered,
+            CSB_V22_ENV_PREFILTER_FLOATS) ||
         !csb_v22_brdf_lut_build(brdf_lut, CSB_V22_BRDF_LUT_FLOATS)) return 0;
     state = (CSB_V22_GLState *)calloc(1, sizeof(*state));
     if (!state) return 0;
@@ -290,14 +311,14 @@ int csb_v22_gl_renderer_create(
                    GL_RGBA, GL_UNSIGNED_BYTE, detail_rgba,
                    GL_NEAREST, GL_CLAMP_TO_EDGE);
     glActiveTexture(GL_TEXTURE2);
-    upload_texture(state->environment, GL_RGB16F,
-                   CSB_V22_ENV_WIDTH, CSB_V22_ENV_HEIGHT,
-                   GL_RGB, GL_FLOAT, environment_rgb,
-                   GL_LINEAR, GL_REPEAT);
+    glBindTexture(GL_TEXTURE_2D, state->environment);
+    upload_environment_levels(prefiltered, 1);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER,
                     GL_LINEAR_MIPMAP_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, 5);
-    glGenerateMipmap(GL_TEXTURE_2D);
     glActiveTexture(GL_TEXTURE3);
     upload_texture(state->irradiance, GL_RGB16F,
                    CSB_V22_ENV_WIDTH, CSB_V22_ENV_HEIGHT,
@@ -358,6 +379,7 @@ int csb_v22_gl_renderer_update_materials(
 {
     CSB_V22_GLState *state;
     float irradiance[CSB_V22_ENV_FLOATS];
+    float prefiltered[CSB_V22_ENV_PREFILTER_FLOATS];
     size_t i;
     if (!renderer || !(state = (CSB_V22_GLState *)renderer->state) ||
         !albedo_rgba || albedo_size < CSB_V22_F31_ATLAS_RGBA_BYTES ||
@@ -369,7 +391,10 @@ int csb_v22_gl_renderer_update_materials(
             environment_rgb[i] > 1.0f) return 0;
     if (!csb_v22_source_environment_irradiance(
             environment_rgb, environment_count, irradiance,
-            CSB_V22_ENV_FLOATS)) return 0;
+            CSB_V22_ENV_FLOATS) ||
+        !csb_v22_source_environment_prefilter(
+            environment_rgb, environment_count, prefiltered,
+            CSB_V22_ENV_PREFILTER_FLOATS)) return 0;
     /* ReDMCSB DUNVIEW.C F0093:1996-2020 and F0128:2805-2814 change the
      * active dungeon palette. The CPU builder regenerates source pixels;
      * keep the four GPU samplers in sync before the next scene draw. */
@@ -385,10 +410,7 @@ int csb_v22_gl_renderer_update_materials(
                     GL_RGBA, GL_UNSIGNED_BYTE, detail_rgba);
     glActiveTexture(GL_TEXTURE2);
     glBindTexture(GL_TEXTURE_2D, state->environment);
-    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0,
-                    CSB_V22_ENV_WIDTH, CSB_V22_ENV_HEIGHT,
-                    GL_RGB, GL_FLOAT, environment_rgb);
-    glGenerateMipmap(GL_TEXTURE_2D);
+    upload_environment_levels(prefiltered, 0);
     glActiveTexture(GL_TEXTURE3);
     glBindTexture(GL_TEXTURE_2D, state->irradiance);
     glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0,

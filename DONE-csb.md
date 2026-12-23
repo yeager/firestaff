@@ -8046,3 +8046,20 @@ readback. This adds the view/roughness BRDF factor, but the environment
 uses ordinary mip filtering instead of GGX importance-prefiltering, and
 the source LDR image is not a measured HDRI. M11 integration and moving
 scene performance remain open.
+
+## V2.2 GGX-weighted source environment prefilter
+
+The CSB-only renderer now builds five GGX-weighted specular mip levels
+from its original floor/wall/ceiling-derived linear environment image.
+Level zero remains byte-for-byte identical to the input, and palette
+updates rebuild all levels. A focused numerical test checks constant
+light, exact level zero, a directional highlight, bounded rough levels
+and invalid-input preservation. English and Japanese F31 GPU probes pass
+the palette, reflection and actor regressions; the English door frame was
+visually inspected. A local comparison with the preceding ordinary-mip
+capture changed 31,358 of 256,000 RGB pixels. One static three-actor
+sample measured 0.927 ms p50 / 1.102 ms p95 with synchronous readback.
+The CPU prefilter alone averaged 2.965 ms over 50 local rebuilds. These
+samples do not establish moving-scene frame pacing or palette-cycle cost
+in M11. The source environment is still synthetic LDR lighting, and the
+split-sum approximation is not a measured HDRI reference.

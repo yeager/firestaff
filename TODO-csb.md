@@ -3601,9 +3601,10 @@ The isolated renderer now cosine-convolves the original source environment
 for diffuse IBL and filters it for roughness-dependent reflections. Calibrate
 energy, exposure and source-image orientation across original scenes, then
 verify palette updates and moving-scene frame costs in live V2.2.
-Its GGX BRDF table now supplies the view/roughness reflection factor; replace
-ordinary environment mip filtering with a physically weighted prefilter
-before claiming accurate specular image-based lighting.
+Its GGX BRDF table and weighted environment prefilter now provide a
+split-sum specular approximation. Review exposure and reflection energy
+against authenticated scenes. Measure full palette-cycle rebuild latency,
+including both CPU convolution and GPU texture uploads, in live M11.
 The reusable GL renderer is currently an isolated offscreen module. Connect
 its context and output to M11 only after lifecycle, palette update and
 render-thread ownership are defined; then verify live movement and memory/
