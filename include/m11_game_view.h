@@ -3818,9 +3818,10 @@ int M11_GameView_CopyDm1FloorItemSourceIndexed(
     unsigned int* outWidth, unsigned int* outHeight,
     int* outTransparentColor);
 
-/* Copy the F0115/F0129 scaled, palette-remapped and mirrored source item
- * rectangle. Pixels equal to the returned key were skipped by F0791. The
- * matching presentation receipt owns its 320x200 destination coordinates. */
+/* Copy the source-selected projected item rectangle: PC34 F0129/F0791 or
+ * MEDIA009 G0218/F0132. Pixels equal to the returned key were skipped.
+ * The matching presentation receipt owns its 320x200 destination coordinates.
+ * This does not claim that later viewport layers preserve these pixels. */
 int M11_GameView_CopyDm1FloorItemProjectedIndexed(
     M11_GameViewState* state, unsigned char* pixels, unsigned int capacity,
     unsigned int* outWidth, unsigned int* outHeight,

@@ -489,7 +489,7 @@ static int check_original_native_item_pose(const M11_GameLaunchSpec* spec, const
             state, projectedPixels, projectedWidth * projectedHeight - 1u,
             &projectedWidth, &projectedHeight, &transparentColor)) goto done;
     {
-        int opaque=0;
+        int opaque=0, finalMatches=0;
         unsigned int hash=2166136261u;
         for (unsigned int y=0; y<projectedHeight; ++y)
             for (unsigned int x=0; x<projectedWidth; ++x) {
@@ -498,10 +498,13 @@ static int check_original_native_item_pose(const M11_GameLaunchSpec* spec, const
                 hash *= 16777619u;
                 if (pixel == (unsigned char)transparentColor) continue;
                 ++opaque;
+                finalMatches += framebuffer[(receipt.destinationY+(int)y)*320+
+                    receipt.destinationX+(int)x] == pixel;
             }
         if (!opaque ||
             (!strcmp(edition,"st12-en") &&
-             (opaque != 63 || hash != 0xc9056d5cu))) goto done;
+             (opaque != 66 || hash != 0x06454f1fu || finalMatches != 0)))
+            goto done;
     }
     printf("PASS: original %s controlled map0 pose (1,11,E) renders unmodified Thing0x6892 at (2,11) through live F0115 graphic388, rect72,120 20x8; party pose only, no records synthesized\n",edition);
     ok=1;

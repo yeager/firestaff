@@ -16,14 +16,19 @@ It runs in the existing real-media presentation CTest. No gameplay or Modern
 admission path consumes the copy yet. A future bridge must match the Thing and
 final F0115 placement before attaching RGBA art to a Modern primitive.
 
-`M11_GameView_CopyDm1FloorItemProjectedIndexed` applies the recorded F0129
-scale, G2031 depth palette, F0130 mirror, and F0791 transparent key to a
-caller-owned rectangle. The same ST12 source item derives a 20×8 rectangle
-with 63 opaque indexed pixels and FNV-1a `c9056d5c`; the original-media test
-locks that result. The presentation receipt supplies its source destination
-`(72,120)`. This is the F0115 object pass material, not proof that those
-pixels survive every later F0128 layer. The controlled pose's completed
-framebuffer did not contain same-index pixels at those rectangle coordinates,
-so final object ownership and a Modern camera-space placement are still
-unresolved. Modern continues to use its neutral placeholder or classic
-fallback according to the existing guard.
+`M11_GameView_CopyDm1FloorItemProjectedIndexed` copies the source-selected
+projected rectangle. PC34 uses F0129's Q6 scale, G2031 palette, F0130 mirror,
+and F0791 transparent key. The tested ST12 item instead uses MEDIA009 G0218
+coordinates, F0132's Q16 sampling, an edition-specific palette, and a
+full-width X origin of zero. It must not be reconstructed with PC34 F0129.
+The read-only bridge records the actual F0132 writes as they occur.
+
+ST12 Thing `0x6892` produces a 20×8 rectangle with 66 opaque indexed pixels
+and FNV-1a `06454f1f`; the original-media test locks that result. Its F0132
+presentation receipt gives destination `(72,120)`. After the complete host
+frame, zero of those 66 opaque pixels match the indexed framebuffer at that
+rectangle. This demonstrates that the F0132 material receipt alone does not
+prove final visibility; later source composition or coordinate transport
+replaces its apparent destination. A per-pixel final writer or exact copy
+chain is still needed before deriving a Modern camera-space placement.
+Modern retains its existing neutral placeholder or classic fallback.
