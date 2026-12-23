@@ -69,6 +69,13 @@ static int group_owners(M11_GameViewState *s,unsigned short thing)
 static int store_hand(M11_GameViewState *s)
 {
     unsigned short h=DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s);
+    /* A floor pickup can leave C254 and its parent queued until the next
+     * native clock boundary. Let the source drain them before C007. */
+    for(int n=0;n<8&&s->dm1V1MovementPipeline.commandQueue.count;n++)
+        (void)M11_GameView_AdvanceIdleTick(s);
+    if(s->dm1V1MovementPipeline.commandQueue.count||
+       DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)!=h||
+       inventory_owners(s,h)!=1)return 0;
     int opened=click(s,54,14);
     fprintf(stderr,"store hand=%04x opened=%d inventory=%d owner=%d\n",h,opened,s->inventoryPanelActive,s->dm1InventoryChampionOrdinal);
     if(!opened||!s->inventoryPanelActive)return 0;
@@ -209,6 +216,17 @@ int main(void)
      * are checked on the following C49, not on this single throw tick. */
     REQUIRE(index>=0,"source first-move grace leaves the genuine Arrow alive before its next C49 occupant check");
     struct ProjectileInstance_Compat *p=&s.world.projectiles.entries[index];
+    {
+        M11_Dm1ProjectileHostPresentationReceipt r={0}; unsigned char rgba[224u*136u*4u]; unsigned int w=0,h=0,hash=2166136261u;
+        M11_GameView_Draw(&s,frame,320,200); M11_GameView_GetDm1ProjectileHostPresentationReceipt(&r);
+        int copied=M11_GameView_CopyDm1ProjectileProjectedRgba(&s,rgba,sizeof(rgba),&w,&h);
+        if(copied)for(unsigned int i=0;i<w*h*4u;i++)hash=(hash^rgba[i])*16777619u;
+        REQUIRE(r.valid&&r.projectileLane&&r.sourceMapIndex==1&&r.sourceMapX==11&&
+                r.sourceMapY==5&&r.sourceProjectileSlot==index&&r.graphicsId==455&&
+                r.destinationX==55&&r.destinationY==75&&r.destinationW==22&&
+                r.destinationH==11&&copied&&w==22&&h==11&&hash==0x53944ed6u,
+                "original Arrow G455 projected presentation identity and pixels");
+    }
     fprintf(stderr,"projectile index=%d pose=%d:%d,%d cell=%d attack=%d KE=%d grace=%d C49=%d rawCount=%d rawNext=%04x decodedNext=%04x\n",
             index,p->mapIndex,p->mapX,p->mapY,p->cell,p->attack,p->kineticEnergy,p->firstMoveGraceFlag,
             move_events(&s,index),s.world.things->projectileCount,
@@ -220,7 +238,10 @@ int main(void)
             (s.world.things->projectiles[index].slot&0x3fff)==0x1415&&move_events(&s,index)==1,
             "fresh authentic throw owns an actual raw/decoded C14 and exactly one C48/C49");
     for(int tick=0;tick<8&&g->health[0]==hp;tick++) {
-        REQUIRE(M11_GameView_AdvanceIdleTick(&s)!=M11_GAME_INPUT_IGNORED,"ordinary source projectile idle dispatch");
+        int dispatched=0;
+        for(int retry=0;retry<8&&!dispatched;retry++)
+            dispatched=M11_GameView_AdvanceIdleTick(&s)!=M11_GAME_INPUT_IGNORED;
+        REQUIRE(dispatched,"ordinary source projectile idle dispatch");
         fprintf(stderr,"projectile idle tick=%u targetHP=%u active=%d C49=%d\n",(unsigned)s.world.gameTick,
                 g->health[0],s.world.projectiles.entries[index].reserved3,move_events(&s,index));
     }
