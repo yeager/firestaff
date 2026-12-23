@@ -1641,6 +1641,21 @@ static int check_original_pc34_live_wall_ornament(const M11_GameLaunchSpec* spec
         goto done;
     }
     M11_GameView_Draw(state, actual, 320, 200);
+    {
+        M11_Dm1WallSensorDrawFrameReceipt sensorFrame;
+        int found = 0;
+        M11_GameView_GetDm1WallSensorDrawFrameReceipt(&sensorFrame);
+        if (!sensorFrame.valid || sensorFrame.mapIndex != 0 ||
+            sensorFrame.partyX != 4 || sensorFrame.partyY != 15 ||
+            sensorFrame.direction != 0 || sensorFrame.overflow) goto done;
+        for (int draw = 0; draw < sensorFrame.count; ++draw) {
+            const M11_Dm1WallSensorDrawEntry* entry = &sensorFrame.entries[draw];
+            if (entry->mapX == 3 && entry->mapY == 14 &&
+                entry->viewWallIndex == 10 && entry->sensorThing == 0x4c07u)
+                found = 1;
+        }
+        if (!found) goto done;
+    }
     if (!M11_GameView_ProbeViewportCellClass(state, 1, -1,
             &mapX, &mapY, &rawSquare, &elementType, NULL, NULL, NULL) ||
         !M11_GameView_ProbeViewportRenderMetadata(state, 1, -1,

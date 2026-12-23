@@ -4198,6 +4198,32 @@ void M11_GameView_GetDm1ViewportInscriptionDrawFrameReceipt(
 int M11_GameView_CopyDm1ViewportInscriptionIndexedMaterial(
     int drawIndex, M11_Dm1ViewportInscriptionIndexedMaterial* outMaterial);
 
+/* F0172-selected sensor ornament F0107 blits in the latest F0128 source
+ * frame. changedPixelCount measures this blit, before later source overpaint;
+ * it does not prove a pixel survives in the final viewport. Absence is
+ * meaningful only with a matching tuple, no overflow, and a fully
+ * dispatched source plan. No Modern guard consumes this receipt. */
+#define M11_DM1_WALL_SENSOR_DRAW_MAX 32
+typedef struct M11_Dm1WallSensorDrawEntry {
+    int mapX;
+    int mapY;
+    unsigned short sensorThing;
+    int viewWallIndex;
+    unsigned int changedPixelCount;
+} M11_Dm1WallSensorDrawEntry;
+typedef struct M11_Dm1WallSensorDrawFrameReceipt {
+    int valid;
+    int mapIndex;
+    int partyX;
+    int partyY;
+    int direction;
+    int count;
+    int overflow;
+    M11_Dm1WallSensorDrawEntry entries[M11_DM1_WALL_SENSOR_DRAW_MAX];
+} M11_Dm1WallSensorDrawFrameReceipt;
+void M11_GameView_GetDm1WallSensorDrawFrameReceipt(
+    M11_Dm1WallSensorDrawFrameReceipt* outReceipt);
+
 /* DM1 V1 F0128 complete per-square source scheduler, live M11 bridge
  * receipt (ReDMCSB DUNVIEW.C F0128:8318-8561 visit order; per-square
  * functions F0676/F0677:6226-6360, F0678/F0679:6837-6899,
