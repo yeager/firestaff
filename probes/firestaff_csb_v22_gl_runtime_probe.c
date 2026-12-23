@@ -419,6 +419,21 @@ int main(int argc, char **argv)
         printf("CSB V2.2 host depth/cull functions: frame=exact state=restored\n");
     }
     {
+        GLdouble prior[2], after[2];
+        glGetDoublev(GL_DEPTH_RANGE, prior);
+        glDepthRange(0.0, 1.0);
+        if (!csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
+                                      first, pixels, WIDTH * 4)) goto cleanup;
+        glDepthRange(1.0, 0.0);
+        if (!csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
+                                      second, pixels, WIDTH * 4) ||
+            memcmp(first, second, pixels) != 0) goto cleanup;
+        glGetDoublev(GL_DEPTH_RANGE, after);
+        if (after[0] != 1.0 || after[1] != 0.0) goto cleanup;
+        glDepthRange(prior[0], prior[1]);
+        printf("CSB V2.2 host depth range: frame=exact state=restored\n");
+    }
+    {
         GLuint host_fbo[2];
         GLint prior_viewport[4], prior_draw, prior_read;
         GLint viewport_after[4], draw_after, read_after;

@@ -9120,3 +9120,11 @@ settings, then restores all three settings on success and actor-upload
 failure. English and Japanese original-media GPU probes obtain the
 exact same frame with opposite host settings and confirm restoration.
 Live M11 mode switching and UI composition remain untested.
+
+## V2.2 host depth range
+
+The offscreen 3D draw now uses the standard zero-to-one depth range and
+restores the host range afterward, including actor-upload failure.
+English and Japanese original-media GPU probes produce identical frames
+with the host depth range reversed and confirm that the reversed range
+is restored. Live M11 compositing remains open.

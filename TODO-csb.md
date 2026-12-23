@@ -4037,3 +4037,5 @@ and restores the host masks. Check that behavior during live M11 mode
 switching and UI composition.
 It also isolates depth-test function, cull-face mode and front-face
 winding; verify these settings in the same live transition.
+The offscreen draw now isolates the depth range as well; confirm the
+range on the actual M11 display target.
