@@ -5931,8 +5931,11 @@ The offscreen same-device GPU scene-to-M11 overlay test passes with a
 reusable optional frame owner. The mounted DOS `RECT_7` receipt identifies a
 224x136 destination at (0,40), and M11 has a one-frame SDL texture hook for
 that rectangle. The explicit preview now supplies a GPU texture after an
-accepted DM2 frame. Confirm resource lifetime across renderer recreation and
-compare matched original DOS frames before enabling V2 for normal play. HDRI
+accepted DM2 frame. An offscreen GPU regression now destroys the SDL renderer
+and preview owner, recreates the renderer, queues a fresh preview and checks
+the source viewport boundary and a drawn wall pixel. Confirm the same
+lifecycle in a live window and compare matched original DOS frames before
+enabling V2 for normal play. HDRI
 lighting, PBR texture maps, shadows and multi-pass cinematic post-processing
 remain unimplemented for the live dungeon. Its optional direct-lit scene pass
 now uses an ACES-inspired display tone curve, without changing the V1 HUD.

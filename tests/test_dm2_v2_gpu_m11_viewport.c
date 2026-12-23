@@ -456,7 +456,6 @@ int main(int argc, char **argv)
             M11_RENDER_OK ||
         M11_Render_PresentIndexed(framebuffer, 320, 200) != M11_RENDER_OK ||
         !pixel_is(renderer, 112, 132, 255, 255, 255)) goto done;
-    puts("PASS: same-device GPU scene is presented once inside DM2 RECT_7");
     result = 0;
 done:
     M11_Render_ClearNextViewportTexture();
@@ -467,6 +466,42 @@ done:
     if (pbr_filter) SDL_ReleaseGPUTexture(owner.device, pbr_filter);
     dm2_v2_gpu_frame_owner_destroy(&owner);
     M11_Render_Shutdown();
+    if (result == 0 && !(argc > 1 &&
+            strcmp(argv[1], "--software-fallback") == 0)) {
+        /* Recreate the SDL renderer after the preview owner has been used.
+         * The next queue must create a new same-device owner rather than
+         * retaining a wrapped texture from the destroyed renderer. */
+        live_scene.mesh.instances[0].kind = DM2_V2_SCENE_MESH_WALL;
+        live_scene.mesh.instances[0].face_mask = DM2_V2_SCENE_FACE_NEG_Z;
+        live_scene.mesh.instances[0].center[1] = 0.0f;
+        live_scene.mesh.instances[0].center[2] = 1.0f;
+        live_scene.mesh.instances[0].size[0] = 0.5f;
+        live_scene.mesh.instances[0].size[1] = 0.5f;
+        live_scene.mesh.instances[0].size[2] = 0.5f;
+        if (M11_Render_InitWithWindowMode(320, 200, M11_SCALE_STRETCH,
+                M11_WINDOW_MODE_WINDOWED) != M11_RENDER_OK) {
+            fputs("FAIL: DM2 GPU renderer reinitialization\n", stderr);
+            result = 1;
+        } else if (M11_Render_SetIndexedPaletteRgb8(palette) != M11_RENDER_OK ||
+                   !M11_Render_QueueDm2V2GpuScene(&live_scene) ||
+                   M11_Render_PresentIndexed(framebuffer, 320, 200) !=
+                       M11_RENDER_OK) {
+            fputs("FAIL: DM2 GPU preview queue after renderer recreation\n",
+                  stderr);
+            result = 1;
+        } else if (!pixel_is(M11_Render_GetRenderer(), 2, 42,
+                             255, 255, 255) ||
+                   pixel_is(M11_Render_GetRenderer(), 112, 108,
+                            255, 255, 255)) {
+            fputs("FAIL: DM2 GPU preview pixels after renderer recreation\n",
+                  stderr);
+            result = 1;
+        }
+        M11_Render_Shutdown();
+    }
+    if (result == 0 && !(argc > 1 &&
+            strcmp(argv[1], "--software-fallback") == 0))
+        puts("PASS: same-device GPU scene survives renderer recreation");
     free(vertex_code);
     free(fragment_code);
     free(wall_vertex);

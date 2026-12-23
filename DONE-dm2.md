@@ -1,5 +1,11 @@
 ## DM2 V2 viewport destination and presentation hook
 
+The offscreen GPU M11 viewport regression now recreates the SDL renderer
+after a presented preview frame, then queues and presents a new scene on the
+new renderer. It checks an unchanged pixel outside RECT_7 and a wall pixel
+inside it. This verifies preview resource reinitialization in that offscreen
+path; a live window recreation and gameplay parity remain open.
+
 The accepted DOS New Game wall frame can now copy each consumed wall panel
 into a V2-owned buffer. The same-frame API checks frame generation, map token,
 palette, wall-plan identity, selected source cell, bounded decoded pixels and
