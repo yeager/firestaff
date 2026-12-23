@@ -17,52 +17,52 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-#: src/engine/main_loop_m11.c:617
+#: src/engine/main_loop_m11.c:618
 msgid "NEXUS LOAD FAILED"
 msgstr "NEXUS LOAD FAILED"
 
-#: src/engine/main_loop_m11.c:619
+#: src/engine/main_loop_m11.c:620
 msgid "CHECK ISO/BIN OR EXTRACTED FILES"
 msgstr "CHECK ISO/BIN OR EXTRACTED FILES"
 
-#: src/engine/main_loop_m11.c:626
+#: src/engine/main_loop_m11.c:627
 msgid "THERON STARTUP FAILED"
 msgstr "THERON STARTUP FAILED"
 
-#: src/engine/main_loop_m11.c:628
+#: src/engine/main_loop_m11.c:629
 msgid "VERIFY CUE/BIN AND STARTUP DETAILS"
 msgstr "VERIFY CUE/BIN AND STARTUP DETAILS"
 
-#: src/engine/main_loop_m11.c:646
+#: src/engine/main_loop_m11.c:647
 msgid "CSB LOAD FAILED"
 msgstr "CSB LOAD FAILED"
 
-#: src/engine/main_loop_m11.c:648
+#: src/engine/main_loop_m11.c:649
 msgid "CHECK GRAPHICS/DUNGEON DATA"
 msgstr "CHECK GRAPHICS/DUNGEON DATA"
 
-#: src/engine/main_loop_m11.c:651
+#: src/engine/main_loop_m11.c:652
 msgid "DUNGEON LOAD FAILED"
 msgstr "DUNGEON LOAD FAILED"
 
-#: src/engine/main_loop_m11.c:653
+#: src/engine/main_loop_m11.c:654
 msgid "CHECK DUNGEON.DAT"
 msgstr "CHECK DUNGEON.DAT"
 
-#: src/engine/main_loop_m11.c:656 src/engine/main_loop_m11.c:11988
-#: src/engine/main_loop_m11.c:12011 src/ui/menu_startup_m12.c:1146
+#: src/engine/main_loop_m11.c:657 src/engine/main_loop_m11.c:12042
+#: src/engine/main_loop_m11.c:12065 src/ui/menu_startup_m12.c:1146
 msgid "ESC RETURNS TO MENU"
 msgstr "ESC ÅTERGÅR TILL MENYN"
 
-#: src/engine/main_loop_m11.c:11984 src/engine/main_loop_m11.c:12007
+#: src/engine/main_loop_m11.c:12038 src/engine/main_loop_m11.c:12061
 msgid "CSB UTILITY DISK NOT READY"
 msgstr "CSB UTILITY DISK NOT READY"
 
-#: src/engine/main_loop_m11.c:11986
+#: src/engine/main_loop_m11.c:12040
 msgid "VERIFIED FM TOWNS CSB MEDIA REQUIRED"
 msgstr "VERIFIED FM TOWNS CSB MEDIA REQUIRED"
 
-#: src/engine/main_loop_m11.c:12009
+#: src/engine/main_loop_m11.c:12063
 msgid "ATARI R1 HCSB.HTC, HCSB.DAT AND MINI.DAT REQUIRED"
 msgstr "ATARI R1 HCSB.HTC, HCSB.DAT AND MINI.DAT REQUIRED"
 
