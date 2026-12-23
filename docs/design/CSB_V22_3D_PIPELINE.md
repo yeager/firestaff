@@ -423,6 +423,16 @@ classes, three guarded creature species, calibrated HDRI/reflections,
 same-state emulator comparison and live performance are still open.
 Original mode remains source-owned.
 
+At the probe's 640x400 size, the declared texture formats imply about
+14 MB of raw GPU color/depth storage with all 16 actor texture slots at
+their 144x101 maximum: about 1.05 MB for the two 512x256 source atlases,
+10.75-11.26 MB for HDR color, motion, two temporal colors, display color
+and two 24-bit depth surfaces, up to 1.86 MB for actor albedo/detail, and
+about 45 KB for the environment, irradiance and BRDF lookup. The depth
+range reflects three or four storage bytes per texel; actual driver
+allocation, alignment and CPU caches are additional. This is a source
+budget, not measured resident GPU memory or a live M11 frame budget.
+
 ## M11 integration handoff
 
 For CSB, the requested `V2.2 Modern` presentation is the 3D mode.
