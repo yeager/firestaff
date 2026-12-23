@@ -97,6 +97,33 @@ static int check_edition(const char *path)
         snapshot.cells[view_square].square_type = original_type;
         snapshot.cells[view_square].raw_square = original_raw;
     }
+    {
+        CSB_V22_SceneThings filtered;
+        int view_square = things.items[0].view_square;
+        int original_type = snapshot.cells[view_square].square_type;
+        int original_raw = snapshot.cells[view_square].raw_square;
+        if (!csb_v22_scene_things_filter_wall_groups_pc34(
+                &snapshot, &things, &filtered) || filtered.count != 1)
+            goto cleanup;
+        snapshot.cells[view_square].square_type = 0;
+        snapshot.cells[view_square].raw_square = 0;
+        if (!csb_v22_scene_things_filter_wall_groups_pc34(
+                &snapshot, &things, &filtered) || filtered.count != 0 ||
+            !csb_v22_scene_things_frame_supported_pc34(
+                &snapshot, &filtered))
+            goto cleanup;
+        snapshot.cells[view_square].square_type = 6;
+        snapshot.cells[view_square].raw_square = 0xc0;
+        if (!csb_v22_scene_things_filter_wall_groups_pc34(
+                &snapshot, &things, &filtered) || filtered.count != 0)
+            goto cleanup;
+        snapshot.cells[view_square].raw_square = 0xc4;
+        if (!csb_v22_scene_things_filter_wall_groups_pc34(
+                &snapshot, &things, &filtered) || filtered.count != 1)
+            goto cleanup;
+        snapshot.cells[view_square].square_type = original_type;
+        snapshot.cells[view_square].raw_square = original_raw;
+    }
     runtime = (CSB_V1_RuntimeProfile *)calloc(1, sizeof(*runtime));
     if (!runtime) goto cleanup;
     runtime->current_level = 1;

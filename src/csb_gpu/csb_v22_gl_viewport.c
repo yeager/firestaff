@@ -247,6 +247,7 @@ int csb_v22_gl_viewport_draw(
     CSB_V22_SceneMesh mesh;
     CSB_V22_DrawPacket packet;
     CSB_V22_SceneThings things;
+    CSB_V22_SceneThings drawable_things;
     CSB_V22_GLActorDraw actor_draws[CSB_V22_GL_MAX_ACTORS];
     CSB_V22_LiveMaterialF31 *next = NULL;
     const CSB_V22_LiveMaterialF31 *material;
@@ -260,10 +261,13 @@ int csb_v22_gl_viewport_draw(
         !csb_v22_live_scene_build_pc34(runtime, &snapshot, &mesh) ||
         !csb_v22_scene_things_collect_pc34(runtime->dungeon_handle,
                                             &snapshot, &things) ||
-        !csb_v22_scene_things_frame_supported_pc34(&snapshot, &things))
+        !csb_v22_scene_things_filter_wall_groups_pc34(
+            &snapshot, &things, &drawable_things) ||
+        !csb_v22_scene_things_frame_supported_pc34(
+            &snapshot, &drawable_things))
         return reject_frame(state);
-    actor_count = things.count ? prepare_mummy_actors(
-        state, profile, runtime, active_palette_rgb6, &things,
+    actor_count = drawable_things.count ? prepare_mummy_actors(
+        state, profile, runtime, active_palette_rgb6, &drawable_things,
         actor_draws) : 0;
     if (actor_count < 0) return reject_frame(state);
     /* ReDMCSB DUNVIEW.C F0093:1996-2020 changes active color registers;

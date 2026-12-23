@@ -8141,3 +8141,16 @@ in the diagonal pose, retained when one party axis aligns, and retained
 when the fake wall is open. The ordinary original map pose and offscreen
 GPU views remain unchanged. Actual fake-wall alcove art and M11 presentation
 are still unverified.
+
+## V2.2 wall creature draw filtering
+
+The offscreen viewport now removes C04 creature candidates from wall and
+closed fake-wall squares before its Thing admission check. ReDMCSB
+`DUNVIEW.C` `F0115` ends the wall-alcove object pass before creature
+drawing, so no wall ornament decision is needed for C04 groups. English
+and Japanese original map-1 mummy Things are retained on their actual
+corridor, removed when that sampled square is changed to either wall type,
+and retained on an open fake wall. Other Thing classes on walls still
+reject the frame. The test exercises original Things with synthetic wall
+bytes; it does not prove a specific original wall-actor scene or live M11
+composition.

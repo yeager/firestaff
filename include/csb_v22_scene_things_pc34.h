@@ -39,6 +39,13 @@ int csb_v22_scene_things_collect_pc34(
     const CSB_V22_SceneSnapshot *snapshot,
     CSB_V22_SceneThings *output);
 
+/* F0115 never draws C04 groups during its wall alcove object pass. Filter
+ * those candidates before checking the remaining frame's admission. */
+int csb_v22_scene_things_filter_wall_groups_pc34(
+    const CSB_V22_SceneSnapshot *snapshot,
+    const CSB_V22_SceneThings *input,
+    CSB_V22_SceneThings *output);
+
 /* A Thing on a wall needs the source alcove ornament decision before a
  * complete 3D frame can be drawn. Reject that frame until it is available. */
 int csb_v22_scene_things_frame_supported_pc34(

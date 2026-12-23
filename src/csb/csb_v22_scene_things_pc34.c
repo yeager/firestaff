@@ -2,6 +2,35 @@
 
 #include <string.h>
 
+static int is_wall_square(const CSB_V22_SnapshotCell *cell)
+{
+    return cell->square_type == 0 ||
+        (cell->square_type == 6 && !(cell->raw_square & 4));
+}
+
+int csb_v22_scene_things_filter_wall_groups_pc34(
+    const CSB_V22_SceneSnapshot *snapshot,
+    const CSB_V22_SceneThings *input,
+    CSB_V22_SceneThings *output)
+{
+    CSB_V22_SceneThings candidate;
+    int item;
+    if (!snapshot || !input || !output || input->count < 0 ||
+        input->count > CSB_V22_SCENE_MAX_THINGS) return 0;
+    memset(&candidate, 0, sizeof(candidate));
+    for (item = 0; item < input->count; ++item) {
+        const CSB_V22_SceneThing *thing = &input->items[item];
+        if (thing->view_square >= CSB_V22_SCENE_SNAPSHOT_CELLS) return 0;
+        /* ReDMCSB DUNVIEW.C F0115:5190-5191 breaks after the wall
+         * alcove object pass, before creature drawing at 5204-5209. */
+        if (thing->type == 4 &&
+            is_wall_square(&snapshot->cells[thing->view_square])) continue;
+        candidate.items[candidate.count++] = *thing;
+    }
+    *output = candidate;
+    return 1;
+}
+
 int csb_v22_scene_things_frame_supported_pc34(
     const CSB_V22_SceneSnapshot *snapshot,
     const CSB_V22_SceneThings *things)
@@ -18,9 +47,7 @@ int csb_v22_scene_things_frame_supported_pc34(
          * square byte alone does not distinguish those cases. */
         /* ReDMCSB DUNGEON.C F0172:2651-2670 also resolves a closed
          * fake wall (type 6 without bit 2) to a wall. */
-        if (snapshot->cells[square].square_type == 0 ||
-            (snapshot->cells[square].square_type == 6 &&
-             !(snapshot->cells[square].raw_square & 4))) return 0;
+        if (is_wall_square(&snapshot->cells[square])) return 0;
     }
     return 1;
 }
