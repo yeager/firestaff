@@ -691,6 +691,8 @@ static int measure_t447_full_grid(M11_GameViewState *state,
     const struct DungeonMapDesc_Compat *map = &state->world.dungeon->maps[1];
     const struct DungeonMapTiles_Compat *tiles = &state->world.dungeon->tiles[1];
     unsigned long long ownerRgb = 0, staticRgb = 0;
+    unsigned long long sourceClassRgb[4] = {0};
+    unsigned sourceClassChannels[4] = {0};
     unsigned ownerChannels = 0, staticChannels = 0, ownerMaskChanged = 0;
     Dm1ModernT447WallProbeResult wall = {0};
     uint8_t *wallMask = malloc(320u * 200u * 3u);
@@ -818,7 +820,21 @@ static int measure_t447_full_grid(M11_GameViewState *state,
                 (int)modernRgba[at * 4u + (size_t)channel]);
             if (owner) { ownerRgb += (unsigned)delta; ++ownerChannels; }
             else { staticRgb += (unsigned)delta; ++staticChannels; }
+            if (sourceOwnerValid) {
+                unsigned sourceClass = sourceOwner[(size_t)(y / 2) * 224u +
+                                                   (size_t)(x / 2)];
+                sourceClassRgb[sourceClass] += (unsigned)delta;
+                ++sourceClassChannels[sourceClass];
+            }
         }
+    }
+    if (sourceOwnerValid) {
+        printf("T447 source-owner RGB MAE wall=%.3f floor=%.3f "
+               "ceiling=%.3f nonstatic=%.3f\n",
+               (double)sourceClassRgb[1] / sourceClassChannels[1],
+               (double)sourceClassRgb[2] / sourceClassChannels[2],
+               (double)sourceClassRgb[3] / sourceClassChannels[3],
+               (double)sourceClassRgb[0] / sourceClassChannels[0]);
     }
     printf("T447 test-only full-grid viewport_MAE=%.3f owner_MAE=%.3f "
            "static_MAE=%.3f owner_mask_changed=%u "
