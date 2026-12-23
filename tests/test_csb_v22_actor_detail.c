@@ -44,6 +44,19 @@ int main(void)
             wide_albedo, sizeof(wide_albedo), 81, 2,
             wide_detail, sizeof(wide_detail)));
     }
+    {
+        uint8_t tall_albedo[101 * 4];
+        uint8_t tall_detail[sizeof(tall_albedo)];
+        memset(tall_albedo, 128, sizeof(tall_albedo));
+        for (y = 0; y < 101; ++y)
+            tall_albedo[(size_t)y * 4u + 3u] = 255u;
+        assert(csb_v22_actor_detail_build(
+            tall_albedo, sizeof(tall_albedo), 1, 101,
+            tall_detail, sizeof(tall_detail)));
+        assert(!csb_v22_actor_detail_build(
+            tall_albedo, sizeof(tall_albedo), 1, 102,
+            tall_detail, sizeof(tall_detail)));
+    }
     puts("CSB V2.2 actor detail: source gradient, transparency, bounds ok");
     return 0;
 }

@@ -10,7 +10,7 @@
     (CSB_V22_F31_MUMMY_FRONT_WIDTH * CSB_V22_F31_MUMMY_FRONT_HEIGHT * 4)
 /* ReDMCSB DUNVIEW.C F0115:4872-4890 uses native object bitmap dimensions;
  * F31 floor images reach 80 pixels wide. */
-#define CSB_V22_F31_MUMMY_MAX_RGBA_BYTES (80 * 96 * 4)
+#define CSB_V22_F31_MUMMY_MAX_RGBA_BYTES (80 * 101 * 4)
 
 typedef enum CSB_V22_F31_MummyAspect {
     CSB_V22_F31_MUMMY_FRONT = 0,
@@ -40,6 +40,22 @@ typedef enum CSB_V22_F31_SkeletonAspect {
     CSB_V22_F31_SKELETON_BACK = 2,
     CSB_V22_F31_SKELETON_ATTACK = 3
 } CSB_V22_F31_SkeletonAspect;
+
+typedef enum CSB_V22_F31_StoneGolemAspect {
+    CSB_V22_F31_STONE_GOLEM_FRONT = 0,
+    CSB_V22_F31_STONE_GOLEM_SIDE = 1,
+    CSB_V22_F31_STONE_GOLEM_BACK = 2,
+    CSB_V22_F31_STONE_GOLEM_ATTACK = 3
+} CSB_V22_F31_StoneGolemAspect;
+
+/* ReDMCSB DUNVIEW.C G0219:1636 lists Stone Golem at M618+25 with
+ * transparent color 20; DUNGEON.C G0243:692 uses four aspects. */
+int csb_v22_fmtowns_stone_golem_aspect_build(
+    const uint8_t *graphics, size_t graphics_size,
+    const uint8_t palette_rgb6[256][3],
+    CSB_V22_F31_StoneGolemAspect aspect,
+    uint8_t *output_rgba, size_t output_size,
+    int *out_width, int *out_height);
 
 /* ReDMCSB DUNVIEW.C G0219:1639 lists Skeleton at M618+35 with
  * transparent color 4; DUNGEON.C G0243:699 uses four aspects. */

@@ -430,6 +430,7 @@ static int check_edition(const char *path)
             CSB_V22_F31_ScreamerAspect screamer_aspect;
             CSB_V22_F31_GhostAspect ghost_aspect;
             CSB_V22_F31_SkeletonAspect skeleton_aspect;
+            CSB_V22_F31_StoneGolemAspect golem_aspect;
             int mirrored;
             if (rock.handle != 0x100au) continue;
             if (rock.type != 4 || rock.creature_type != 7 ||
@@ -493,6 +494,29 @@ static int check_edition(const char *path)
             if (!csb_v22_skeleton_aspect_for_group_pc34(
                     &rock, 1, 0, &skeleton_aspect, &mirrored) ||
                 skeleton_aspect != CSB_V22_F31_SKELETON_ATTACK || mirrored)
+                goto cleanup;
+            rock.creature_type = 9;
+            rock.active_aspects[0] = 0;
+            rock.active_directions = 3u;
+            if (!csb_v22_stone_golem_aspect_for_group_pc34(
+                    &rock, 1, 0, &golem_aspect, &mirrored) ||
+                golem_aspect != CSB_V22_F31_STONE_GOLEM_FRONT || mirrored)
+                goto cleanup;
+            rock.active_directions = 0u;
+            if (!csb_v22_stone_golem_aspect_for_group_pc34(
+                    &rock, 1, 0, &golem_aspect, &mirrored) ||
+                golem_aspect != CSB_V22_F31_STONE_GOLEM_SIDE || !mirrored)
+                goto cleanup;
+            rock.active_directions = 1u;
+            if (!csb_v22_stone_golem_aspect_for_group_pc34(
+                    &rock, 1, 0, &golem_aspect, &mirrored) ||
+                golem_aspect != CSB_V22_F31_STONE_GOLEM_BACK || mirrored)
+                goto cleanup;
+            rock.active_directions = 3u;
+            rock.active_aspects[0] = 0x80u;
+            if (!csb_v22_stone_golem_aspect_for_group_pc34(
+                    &rock, 1, 0, &golem_aspect, &mirrored) ||
+                golem_aspect != CSB_V22_F31_STONE_GOLEM_ATTACK || mirrored)
                 goto cleanup;
             found = 1;
         }

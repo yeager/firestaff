@@ -3788,3 +3788,10 @@ The isolated bridge now rejects invalid frame buffers before a GPU draw.
 Once M11 can call it, verify SDL context ownership, presentation mode
 switches, temporal history reset, valid live palette changes and full
 frame pacing with English and Japanese original media.
+## V2.2 live Stone Golem verification
+
+The isolated 3D viewport draws original F31 Stone Golem type 9 in all
+four source aspects. Verify a live moving and attacking encounter after
+M11 integration and compare matched original emulator frames. The
+current probe constructs a type-9 group in an original dungeon pose;
+F31 startup maps contain only Rockpile and Mummy groups.

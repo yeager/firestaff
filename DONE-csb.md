@@ -8544,3 +8544,20 @@ short buffers and short row strides are rejected with the output
 unchanged, and the caller's GL context remains current. This proves
 the tested output and rejection contract; live M11 frame pacing and
 temporal history over mode switches remain open.
+## V2.2 original F31 Stone Golem in the isolated 3D viewport
+
+ReDMCSB `DUNVIEW.C` G0219 gives creature type 9 front, side, back and
+attack images at native items 609-612. The packed `0x14` aspect color
+uses low-nibble palette index 4 as transparency; `DUNGEON.C` G0243
+specifies GraphicInfo `0x71B8`. V2.2 now follows that source aspect,
+direction and mirror rule. The original images measure 61x101, 51x101,
+63x101 and 57x100; the bounded actor material, detail, mesh and GPU
+paths accept the 101-pixel height. EN and JP images decode identically.
+
+English and Japanese original-media material, source-aspect, mesh and
+complete GPU probes pass. The four meshes use 442/418/382/382 quads.
+In a constructed type-9 group on an original Rockpile dungeon pose,
+front/side/back/attack differ by 42,075/2,025/1,999/1,907 RGB pixels;
+restoring the type restores the original frame exactly. The English
+GPU capture was visually inspected. This verifies the isolated viewport
+path, not live encounter behavior or matched emulator parity.
