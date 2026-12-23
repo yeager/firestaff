@@ -1031,6 +1031,84 @@ restore:
     return ok;
 }
 
+/* A V2 wall texture must own only a panel actually consumed by this frame.
+ * SKProject c_gui_vp.cpp::DM2_DRAW_WALL selects the parity image and the
+ * source RECT_0x2be+cell crop before the destination blit. */
+static int dos_new_game_v2_same_frame_wall_material_check(
+    M11_GameViewState *view, uint8_t *framebuffer)
+{
+    DM2_V1_ViewportM11FrameReceipt frame = {0}, stale, next = {0};
+    DM2_V1_RuntimeFrameOwnershipReceipt ownership = {0};
+    DM2_V1_RuntimeWallPanelCopy *copy = NULL, *saved = NULL;
+    uint8_t first_pixel = 0u;
+    unsigned copied = 0u;
+    M11_GameView_Draw(view, framebuffer, M11_FB_WIDTH, M11_FB_HEIGHT);
+    if (!view->dm2LastRuntimeFrameAccepted ||
+        !dm2_v1_runtime_last_m11_frame_receipt(&frame) ||
+        !dm2_v1_runtime_last_frame_ownership(&ownership) ||
+        !frame.valid || ownership.is_outdoor ||
+        !frame.wall_material_plan_hash ||
+        !frame.gdat_wall_material_plan_consumed ||
+        !ownership.wall_source_cell_consumed_mask ||
+        ownership.wall_source_cell_consumed_mask !=
+            ownership.wall_source_cell_required_mask)
+        return 0;
+    stale = frame;
+    stale.wall_material_plan_hash ^= 1u;
+    if ((copy = dm2_v1_runtime_copy_last_wall_panel_command(
+            &stale, 0u)) != NULL) goto fail;
+    for (unsigned cell = 0u; cell < 32u; ++cell) {
+        if (!(ownership.wall_source_cell_consumed_mask &
+              (UINT32_C(1) << cell))) continue;
+        copy = dm2_v1_runtime_copy_last_wall_panel_command(&frame, cell);
+        if (!copy || copy->frame_wall_plan_hash !=
+                frame.wall_material_plan_hash ||
+            copy->frame_map_load_token != frame.map_load_token ||
+            copy->command.skproject_cell != cell ||
+            copy->command.pixels != copy->pixels ||
+            copy->command.material_source_bytes != NULL ||
+            copy->pixel_count !=
+                (size_t)copy->command.width * copy->command.height ||
+            !copy->command.source_width || !copy->command.source_height ||
+            !copy->command.destination_width ||
+            !copy->command.destination_height ||
+            !copy->command.geometry_hash) goto fail;
+        if (copied == 0u) {
+            saved = copy;
+            first_pixel = copy->pixels[0];
+        } else {
+            dm2_v1_runtime_free_wall_panel_copy(copy);
+            copy = NULL;
+        }
+        ++copied;
+    }
+    copy = saved;
+    saved = NULL;
+    if (!copied || !copy) goto fail;
+    M11_GameView_Draw(view, framebuffer, M11_FB_WIDTH, M11_FB_HEIGHT);
+    if (!view->dm2LastRuntimeFrameAccepted ||
+        !dm2_v1_runtime_last_m11_frame_receipt(&next) ||
+        next.frame_generation == frame.frame_generation ||
+        copy->pixels[0] != first_pixel) goto fail;
+    {
+        DM2_V1_RuntimeWallPanelCopy *old =
+            dm2_v1_runtime_copy_last_wall_panel_command(
+                &frame, copy->command.skproject_cell);
+        if (old) {
+            dm2_v1_runtime_free_wall_panel_copy(old);
+            goto fail;
+        }
+    }
+    dm2_v1_runtime_free_wall_panel_copy(copy);
+    printf("PASS: %u accepted DOS wall panels copied into V2 ownership\n",
+           copied);
+    return 1;
+fail:
+    dm2_v1_runtime_free_wall_panel_copy(copy);
+    dm2_v1_runtime_free_wall_panel_copy(saved);
+    return 0;
+}
+
 /* SKProject skevents.cpp::DM2_PUSH_PULL_RIGID_BODY (467-581) handles
  * command 4 after the arrow-2 click. The mounted DB4 and its tile chains
  * come from retail New Game data; only the party pose changes in memory. */
@@ -6633,6 +6711,15 @@ int main(int argc, char **argv)
     if (argc == 2 &&
         strcmp(argv[1], "--new-game-push-pull-target-only") == 0) {
         int ok = dos_new_game_push_pull_target_check(&view, framebuffer);
+        M11_GameView_Shutdown(&view);
+        return ok ? 0 : 1;
+    }
+    if (argc == 2 &&
+        strcmp(argv[1], "--v2-live-wall-only") == 0) {
+        int ok = dos_new_game_v2_same_frame_wall_material_check(
+            &view, framebuffer);
+        if (!ok) fputs("FAIL: mounted DOS wall panel did not reach V2 ownership\n",
+                       stderr);
         M11_GameView_Shutdown(&view);
         return ok ? 0 : 1;
     }

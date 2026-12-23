@@ -1,5 +1,12 @@
 ## DM2 V2 viewport destination and presentation hook
 
+The accepted DOS New Game wall frame can now copy each consumed wall panel
+into a V2-owned buffer. The same-frame API checks frame generation, map token,
+palette, wall-plan identity, selected source cell, bounded decoded pixels and
+the source crop/destination receipt. An original-media test copied all 11
+consumed panels and rejected a tampered or stale frame receipt. This proves
+the panel material handoff, not a 3D face projection.
+
 An experimental M11 route now embeds the prototype scene shaders, captures
 the read-only live scene after an accepted DM2 V1 frame and submits its mesh
 through the retained GPU owner before normal indexed presentation. An explicit

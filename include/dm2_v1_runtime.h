@@ -662,6 +662,23 @@ dm2_v1_runtime_copy_last_door_panel_command(
     unsigned command_index);
 void dm2_v1_runtime_free_door_panel_copy(
     DM2_V1_RuntimeDoorPanelCopy *copy);
+/* Copy a wall panel only when its cell was consumed by the expected accepted
+ * M11 frame. The copy owns its decoded pixels; source GDAT bytes are cleared.
+ * Source crop, destination rectangle and mirror state remain frame evidence,
+ * not a proven 3D UV mapping. */
+typedef struct DM2_V1_RuntimeWallPanelCopy {
+    uint32_t frame_wall_plan_hash;
+    uint32_t frame_map_load_token;
+    size_t pixel_count;
+    DM2_V1_GdatWallM11Command command;
+    uint8_t pixels[];
+} DM2_V1_RuntimeWallPanelCopy;
+DM2_V1_RuntimeWallPanelCopy *
+dm2_v1_runtime_copy_last_wall_panel_command(
+    const DM2_V1_ViewportM11FrameReceipt *expected_frame,
+    unsigned skproject_cell);
+void dm2_v1_runtime_free_wall_panel_copy(
+    DM2_V1_RuntimeWallPanelCopy *copy);
 /* Read the current source-derived c_light receipt before the next frame
  * refresh. Intended for transaction checks and debug evidence. */
 int dm2_v1_runtime_current_c_light_receipt(
