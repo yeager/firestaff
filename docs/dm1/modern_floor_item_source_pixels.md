@@ -57,7 +57,17 @@ FOV `1.10`) and generic item placement `(2.72,11.28)` project the item center
 about six preview pixels left of source F0132's doubled center. Matching this
 one source rectangle would require a view-specific width, height, vertical
 offset, and a slight in-cell position adjustment. Those values do not follow
-from an original 3D object transform and may fail at another depth or turn.
-The current Modern guard also rejects nearby source sensors in this kind of
-scene. No Modern art binding is enabled; the neutral placeholder or classic
-fallback remains in place.
+from an original 3D object transform. A second original-media corridor pose
+`(1,13,N)` draws the same Thing `0x6892` at source `(210,105)` with `14×6`
+pixels and 39 opaque samples, versus `(72,120)`, `20×8`, and 66 samples at
+`(1,11,E)`. The original source uses discrete G0218 view-square geometry;
+one continuous billboard size cannot reproduce both rectangles exactly.
+
+A bounded census of source corridor poses at `x=0..7`, `y=7..15`, in all four
+directions found only those two poses where F0132 selected Thing `0x6892`.
+Both have
+sensor Thing `0x4c3f` at `(3,9)` inside the Modern guard's diagonal view cone,
+where its current occlusion predicate intentionally returns visible. The
+focused original-media test locks the second pose and sensor record. No
+unguarded live pose was established for this item, so no Modern art binding
+is enabled; the neutral placeholder or classic fallback remains in place.

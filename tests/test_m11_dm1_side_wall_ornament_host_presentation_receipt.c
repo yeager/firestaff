@@ -581,6 +581,24 @@ static int check_original_native_item_pose(const M11_GameLaunchSpec* spec, const
             if (projectedPixels[i]!=10u && variants[0][i]==variants[1][i])
                 goto done;
         memcpy(slot->pixels,sourcePixels,sizeof(sourcePixels));
+        /* A second source-visible corridor pose still has a diagonal wall
+         * sensor in the Modern guard cone. Do not infer a 3D art permit from
+         * the valid F0132 item draw alone. */
+        state->world.party.mapX=1;
+        state->world.party.mapY=13;
+        state->world.party.direction=0;
+        M11_GameView_Draw(state,framebuffer,320,200);
+        M11_GameView_GetDm1Media009ItemTransportReceipt(state,&transport);
+        if (transport.sourceThing!=0x6892u ||
+            transport.destinationX!=210 || transport.destinationY!=105 ||
+            transport.width!=14 || transport.height!=6 ||
+            transport.opaqueCount!=39 ||
+            F0511_DUNGEON_GetSquareFirstThing_Compat(
+                state->world.dungeon,state->world.things,0,3,9)!=0x4c3fu)
+            goto done;
+        state->world.party.mapX=1;
+        state->world.party.mapY=11;
+        state->world.party.direction=1;
     }
     printf("PASS: original %s controlled map0 pose (1,11,E) renders unmodified Thing0x6892 at (2,11) through live F0115 graphic388, rect72,120 20x8; party pose only, no records synthesized\n",edition);
     ok=1;
