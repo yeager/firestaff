@@ -72,3 +72,21 @@ though its projected Modern silhouette has no false-positive pixels in
 this pose. These are isolated fixture measurements, not normal-runtime
 or DOSBox-X screenshots. They identify floor material and source lighting
 as the next calibration target without discarding geometric depth or PBR.
+
+## Material identity after source projection
+
+The ownership application currently changes projected normals after CPU or
+GPU shading; it intentionally retains depth, HDR color, velocity, and
+`materialId`. The rendered wall and ceiling share material 0
+(`dm1_modern_scene_init`), floor uses 1, and door uses 2. Thus source
+ceiling ownership cannot be represented by replacing `materialId` with 2:
+that would collide with the door material, and it would falsely imply that
+the retained HDR color had been shaded as a ceiling. The same issue occurs
+when a physical wall ray lies under a source floor pixel. The next
+multi-pose code change should carry source wall/floor/ceiling as a separate
+surface-class buffer, then select the matching PBR material before shading
+while retaining the ray's physical depth for object occlusion. The
+three authenticated owner pages can verify that path on CPU and GPU.
+Until both backends can reshade against the same source class, changing
+`materialId` alone would give temporal and postprocessing code misleading
+surface identity without improving RGB parity.
