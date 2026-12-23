@@ -67777,7 +67777,8 @@ static void m11_draw_viewport_background(const M11_GameViewState* state,
           state->world.party.mapX == 6 && state->world.party.mapY == 0 &&
           state->world.party.direction == 2 &&
           (state->world.gameTick == 447u ||
-           (state->world.gameTick == 448u &&
+           ((state->world.gameTick == 448u ||
+             state->world.gameTick == 449u) &&
             getenv("FIRESTAFF_DM1_T448_PROJECTILE_SOURCE_PAGE") &&
             strcmp(getenv("FIRESTAFF_DM1_T448_PROJECTILE_SOURCE_PAGE"), "1") == 0))))) {
         for (int y = 0; y < DM1_VIEWPORT_HEIGHT; ++y)

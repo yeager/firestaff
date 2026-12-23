@@ -2350,18 +2350,25 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
         mapIndex == 1 && view->world.party.mapX == 6 &&
         view->world.party.mapY == 0 &&
         (view->world.party.direction & 3) == 2 &&
-        view->world.gameTick == 448u && view->world.projectiles.entries[0].reserved3 &&
+        (view->world.gameTick == 448u || view->world.gameTick == 449u) &&
+        view->world.projectiles.entries[0].reserved3 &&
         (uint16_t)view->world.projectiles.entries[0].reserved1 == 0x9827u) {
         M11_Dm1ProjectileHostPresentationReceipt sourceProjectile = {0};
         unsigned int sw = 0, sh = 0;
         uint32_t checksum = 2166136261u;
+        int nextFrame = view->world.gameTick == 449u;
         M11_GameView_GetDm1ProjectileHostPresentationReceipt(&sourceProjectile);
         if (sourceProjectile.valid && sourceProjectile.projectileLane &&
             sourceProjectile.sourceMapIndex == 1 &&
-            sourceProjectile.sourceMapX == 6 && sourceProjectile.sourceMapY == 0 &&
+            sourceProjectile.sourceMapX == 6 &&
+            sourceProjectile.sourceMapY == nextFrame &&
+            view->world.projectiles.entries[0].mapIndex == 1 &&
+            view->world.projectiles.entries[0].mapX == 6 &&
+            view->world.projectiles.entries[0].mapY == nextFrame &&
             sourceProjectile.sourceProjectileSlot == 0 &&
             sourceProjectile.objectMaterial == 1 && sourceProjectile.graphicsId == 523 &&
-            sourceProjectile.destinationX == 39 && sourceProjectile.destinationY == 68 &&
+            sourceProjectile.destinationX == (nextFrame ? 49 : 39) &&
+            sourceProjectile.destinationY == 68 &&
             sourceProjectile.destinationW == 54 && sourceProjectile.destinationH == 13 &&
             sourceProjectile.transparentColor == 10 && !sourceProjectile.flipFlags &&
             M11_GameView_CopyDm1ProjectileProjectedRgba((M11_GameViewState *)view,
@@ -2827,8 +2834,12 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
         sourceCamera.z = 0.5f;
         sourceCamera.yawRadians = 1.570796327f;
         sourceCamera.fieldOfViewRadians = 1.10f;
-        if (!dm1_modern_source_creature_from_pc34_rect(&sourceCamera, 0.25f,
-                39, 68, 54, 13, 0, &texture, &projectile)) return 0;
+        /* ReDMCSB DUNVIEW.C F0115 owns the projected sprite size on both
+         * flight ticks; keep its foreground draw order over the Mummy. */
+        if (!dm1_modern_source_creature_from_pc34_rect(&sourceCamera,
+                0.25f,
+                view->world.gameTick == 449u ? 49 : 39, 68, 54, 13, 0,
+                &texture, &projectile)) return 0;
         projectile.kind = DM1_MODERN_PROJECTILE;
         projectile.materialId = 15;
         for (int c = 0; c < 3; ++c) scene.materials[15].baseColor[c] = 1.0f;

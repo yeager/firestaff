@@ -2789,6 +2789,147 @@ int main(void)
                     M11_GameView_Shutdown(&state);
                     return 1;
                 }
+                if (getenv("FIRESTAFF_DM1_PUBLIC_PROJECTILE_FOLLOWUP")) {
+                    for (int step = 0; step < 3; ++step) {
+                        M11_Dm1ProjectileHostPresentationReceipt next = {0};
+                        (void)M11_GameView_AdvanceIdleTick(&state);
+                        M11_GameView_Draw(&state, projectileFrame, 320, 200);
+                        M11_GameView_GetDm1ProjectileHostPresentationReceipt(&next);
+                        if (step == 1 &&
+                            getenv("FIRESTAFF_DM1_PUBLIC_PROJECTILE_HOST_PROBE")) {
+                            int oldMode = state.presentationMode;
+                            state.presentationMode = M12_PRESENTATION_V22_MODERN;
+                            int admitted = M11_MainLoop_TestPresentDm1ModernScene(
+                                &state, projectileFrame);
+                            state.presentationMode = oldMode;
+                            printf("PUBLIC_PROJECTILE_RETIRED_HOST admitted=%d\n", admitted);
+                            if (admitted) return 1;
+                        }
+                        if (step == 0) {
+                            M11_Dm1CreatureHostPresentationReceipt nextMummy = {0};
+                            M11_GameView_GetDm1CreatureHostPresentationReceipt(&nextMummy);
+                            printf("PUBLIC_PROJECTILE_NEXT_MUMMY valid=%d thing=%04x gfx=%d rect=(%d,%d,%d,%d)\n",
+                                nextMummy.valid, nextMummy.groupThing, nextMummy.graphicsId,
+                                nextMummy.destinationX, nextMummy.destinationY,
+                                nextMummy.destinationW, nextMummy.destinationH);
+                        }
+                        if (step == 0) {
+                            uint8_t owner449[224u * 136u];
+                            uint8_t rgba449[54u * 13u * 4u];
+                            unsigned int rw = 0, rh = 0, hash = 2166136261u;
+                            int page = M11_GameView_CopyDm1ModernStaticOwnership(
+                                &state, owner449, sizeof(owner449));
+                            int copy = M11_GameView_CopyDm1ProjectileProjectedRgba(
+                                &state, rgba449, sizeof(rgba449), &rw, &rh);
+                            unsigned int opaque449 = 0, final449 = 0;
+                            if (copy) for (unsigned int at = 0; at < rw * rh * 4u; ++at)
+                                hash = (hash ^ rgba449[at]) * 16777619u;
+                            if (copy) for (unsigned int yy = 0; yy < rh; ++yy)
+                                for (unsigned int xx = 0; xx < rw; ++xx) {
+                                    size_t source = ((size_t)yy * rw + xx) * 4u;
+                                    size_t target = (size_t)(next.destinationY + (int)yy) * 320u +
+                                        (size_t)(next.destinationX + (int)xx);
+                                    if (!rgba449[source + 3u]) continue;
+                                    ++opaque449;
+                                    if (!memcmp(rgba449 + source,
+                                            palette[projectileFrame[target]], 3u)) ++final449;
+                                }
+                            printf("PUBLIC_PROJECTILE_NEXT_SOURCE page=%d same=%d copy=%d size=%u,%u rgba=%08x final=%u/%u\n",
+                                page, page && memcmp(staticBefore, owner449,
+                                    sizeof(owner449)) == 0, copy, rw, rh, hash,
+                                final449, opaque449);
+                            printf("PUBLIC_PROJECTILE_NEXT_RECEIPT valid=%d lane=%d map=%d,%d,%d slot=%d object=%d gfx=%d rect=%d,%d,%d,%d transparent=%d flip=%d active=%d\n",
+                                next.valid, next.projectileLane, next.sourceMapIndex,
+                                next.sourceMapX, next.sourceMapY, next.sourceProjectileSlot,
+                                next.objectMaterial, next.graphicsId,
+                                next.destinationX, next.destinationY,
+                                next.destinationW, next.destinationH,
+                                next.transparentColor, next.flipFlags,
+                                state.world.projectiles.entries[0].reserved3);
+                            if (!page || memcmp(staticBefore, owner449,
+                                    sizeof(owner449)) != 0 || !copy ||
+                                rw != 54u || rh != 13u ||
+                                hash != 0x8801222eu || final449 != 438u ||
+                                opaque449 != 438u || !next.valid ||
+                                !next.projectileLane || next.sourceMapIndex != 1 ||
+                                next.sourceMapX != 6 || next.sourceMapY != 1 ||
+                                next.sourceProjectileSlot != 0 ||
+                                next.objectMaterial != 1 || next.graphicsId != 523 ||
+                                next.destinationX != 49 || next.destinationY != 68 ||
+                                next.destinationW != 54 || next.destinationH != 13 ||
+                                next.transparentColor != 10 || next.flipFlags ||
+                                !state.world.projectiles.entries[0].reserved3 ||
+                                (unsigned short)state.world.projectiles.entries[0].reserved1 != 0x9827u)
+                                return 1;
+                            if (getenv("FIRESTAFF_DM1_PUBLIC_PROJECTILE_MODERN_PROBE") &&
+                                !verify_public_projectile_modern_scene(&state,
+                                    projectileFrame, &next, rgba449, rw, rh)) return 1;
+                            printf("PUBLIC_PROJECTILE_NEXT_PARTY map=%d pose=%d,%d,%d tick=%u source=%s\n",
+                                state.world.party.mapIndex, state.world.party.mapX,
+                                state.world.party.mapY, state.world.party.direction,
+                                state.world.gameTick, state.sourceId);
+                            if (getenv("FIRESTAFF_DM1_PUBLIC_PROJECTILE_HOST_PROBE")) {
+                                static uint16_t ids449[448u * 272u];
+                                static uint8_t classic449[640u * 400u * 4u];
+                                uint8_t palette6[256][3];
+                                unsigned int count449 = 0, mismatch449 = 0, outside449 = 0;
+                                unsigned int tick449 = state.world.gameTick;
+                                int oldMode = state.presentationMode;
+                                int presentW = 0, presentH = 0;
+                                const uint8_t *presented449 = NULL;
+                                state.presentationMode = M12_PRESENTATION_V22_MODERN;
+                                int hostOk = dm1_viewport_3d_build_pc34_indexed_palette_for_map(
+                                        M11_GameView_GetDungeonPaletteIndex(&state),
+                                        &state.world.dungeon->maps[1], palette6) &&
+                                    M11_Render_SetIndexedPaletteRgb6(palette6) == M11_RENDER_OK &&
+                                    M11_Render_ExpandEpxIndexedRGBA(projectileFrame,
+                                        320, 200, classic449, 640 * 4) &&
+                                    M11_MainLoop_TestPresentDm1ModernScene(&state, projectileFrame) &&
+                                    M11_MainLoop_TestCopyDm1ModernMaterialIds(ids449,
+                                        448u * 272u);
+                                presented449 = M11_Render_GetPresentedRGBA(&presentW, &presentH);
+                                hostOk = hostOk && presented449 &&
+                                    presentW == 640 && presentH == 400 &&
+                                    state.world.gameTick == tick449 &&
+                                    state.world.projectiles.entries[0].reserved3 &&
+                                    (unsigned short)state.world.projectiles.entries[0].reserved1 == 0x9827u;
+                                if (hostOk) for (int yy = 0; yy < 272; ++yy)
+                                    for (int xx = 0; xx < 448; ++xx) {
+                                        int sx = xx / 2 - next.destinationX;
+                                        int sy = yy / 2 + 33 - next.destinationY;
+                                        int expected = sx >= 0 && sy >= 0 &&
+                                            sx < 54 && sy < 13 &&
+                                            rgba449[((size_t)sy * 54u + (size_t)sx) * 4u + 3u] != 0;
+                                        int actual = ids449[(size_t)yy * 448u + (size_t)xx] == 15u;
+                                        count449 += actual;
+                                        mismatch449 += expected != actual;
+                                    }
+                                if (hostOk) for (int yy = 0; yy < 400; ++yy)
+                                    for (int xx = 0; xx < 640; ++xx)
+                                        if (xx >= 448 || yy < 66 || yy >= 338) {
+                                            size_t at = ((size_t)yy * 640u + (size_t)xx) * 4u;
+                                            outside449 += memcmp(presented449 + at,
+                                                classic449 + at, 4u) != 0;
+                                        }
+                                printf("PUBLIC_PROJECTILE_NEXT_HOST valid=%d mask=%u mismatch=%u outside=%u\n",
+                                    hostOk, count449, mismatch449, outside449);
+                                state.presentationMode = oldMode;
+                                if (!hostOk || count449 != 438u * 4u ||
+                                    mismatch449 || outside449) return 1;
+                            }
+                        }
+                        printf("PUBLIC_PROJECTILE_NEXT step=%d tick=%u valid=%d owner=%d:%d,%d slot=%d gfx=%d rect=(%d,%d,%d,%d) c14=%d,%d,%d associated=%04x\n",
+                            step, state.world.gameTick, next.valid,
+                            next.sourceMapIndex, next.sourceMapX, next.sourceMapY,
+                            next.sourceProjectileSlot, next.graphicsId,
+                            next.destinationX, next.destinationY,
+                            next.destinationW, next.destinationH,
+                            state.world.projectiles.entries[0].mapIndex,
+                            state.world.projectiles.entries[0].mapX,
+                            state.world.projectiles.entries[0].mapY,
+                            (unsigned short)state.world.projectiles.entries[0].reserved1);
+                    }
+                }
             }
         }
         M11_GameView_Shutdown(&state);
