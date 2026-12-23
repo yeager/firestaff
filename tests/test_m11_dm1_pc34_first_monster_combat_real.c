@@ -591,6 +591,49 @@ typedef struct StaticWallSilhouette {
     unsigned tp, fp, fn;
 } StaticWallSilhouette;
 
+/* Test-only source silhouette: keep the ray depth and source Thing owners,
+ * but classify source-owned background pixels in image space. ReDMCSB
+ * DUNVIEW.C F0098/F0128 draws floor, ceiling, and fixed wall bitmaps in
+ * source order; this is a projection experiment, not a live asset path. */
+static int trial_source_static_silhouette(Dm1ModernFrame *frame,
+    const uint8_t *wall, const uint8_t *floor, const uint8_t *ceiling,
+    const uint16_t *objectOwners, unsigned *outClassified,
+    unsigned *outMismatch, unsigned *outDepthChanged,
+    unsigned *outObjectChanged)
+{
+    enum { W = 448, H = 272 };
+    unsigned classified = 0, mismatch = 0, depthChanged = 0, objectChanged = 0;
+    if (!frame || !wall || !floor || !ceiling || !outClassified ||
+        !outMismatch || !outDepthChanged || !outObjectChanged) return 0;
+    for (int y = 0; y < H; ++y) for (int x = 0; x < W; ++x) {
+        size_t at = (size_t)y * W + x;
+        size_t sourceAt = (size_t)(y / 2 + 33) * 320u + (size_t)x / 2u;
+        float depth = frame->depth[at];
+        uint16_t material = frame->materialId[at];
+        int owner = objectOwners && (objectOwners[at] == 6 ||
+            objectOwners[at] == 13 || objectOwners[at] == 14 ||
+            objectOwners[at] == 15);
+        int categories = !!wall[sourceAt] + !!floor[sourceAt] +
+            !!ceiling[sourceAt];
+        if (categories > 1) return 0;
+        if (!owner && categories == 1) {
+            float expected = floor[sourceAt] ? 1.0f :
+                ceiling[sourceAt] ? -1.0f : 0.0f;
+            frame->normalXyz[at * 3u + 1u] =
+                expected;
+            ++classified;
+            mismatch += frame->normalXyz[at * 3u + 1u] != expected;
+        }
+        depthChanged += frame->depth[at] != depth;
+        objectChanged += owner && frame->materialId[at] != material;
+    }
+    *outClassified = classified;
+    *outMismatch = mismatch;
+    *outDepthChanged = depthChanged;
+    *outObjectChanged = objectChanged;
+    return 1;
+}
+
 static int measure_wall_fov(const char *pose, Dm1ModernScene *scene,
     const Dm1ModernCamera *camera, Dm1ModernFrame *frame,
     const uint8_t *sourceWall, const uint16_t *ignoreOwners, float fov,
@@ -767,9 +810,23 @@ static int measure_t447_full_grid(M11_GameViewState *state,
     {
         int gpuOk = 1, fovOk;
         int primitiveCount = scene->primitiveCount;
+        unsigned classified = 0, mismatch = 0, depthChanged = 0;
+        unsigned objectChanged = 0;
+        clock_t trialStart;
 #ifdef FIRESTAFF_T447_GL
         gpuOk = verify_t447_frame_gpu(scene, camera, frame, 0);
 #endif
+        trialStart = clock();
+        if (!trial_source_static_silhouette(frame, wallMask, floorMask,
+                ceilingMask, isolatedMask, &classified, &mismatch,
+                &depthChanged, &objectChanged) || classified != 94388u ||
+            mismatch || depthChanged ||
+            objectChanged) { free(wallMask); return 0; }
+        printf("T447 test-only source silhouette classified=%u "
+               "mismatch=%u depth_changed=%u object_changed=%u "
+               "projection_ms=%.3f\n",
+               classified, mismatch, depthChanged, objectChanged,
+               1000.0 * (double)(clock() - trialStart) / CLOCKS_PER_SEC);
         scene->primitiveCount = 0;
         fovOk = measure_wall_fov("T447", scene, camera, frame,
                     wallMask, isolatedMask, 1.10f, NULL) &&
@@ -857,6 +914,22 @@ static int measure_entrance_static_pose(const char *archive)
 #ifdef FIRESTAFF_T447_GL
     if (!verify_t447_frame_gpu(scene, &camera, &frame, 0)) goto done;
 #endif
+    {
+        unsigned classified = 0, mismatch = 0, depthChanged = 0;
+        unsigned objectChanged = 0;
+        clock_t trialStart = clock();
+        if (!trial_source_static_silhouette(&frame, masks,
+                masks + 320u * 200u, masks + 2u * 320u * 200u,
+                NULL, &classified, &mismatch, &depthChanged,
+                &objectChanged) || classified != 448u * 272u || mismatch ||
+            depthChanged || objectChanged)
+            goto done;
+        printf("ENTRANCE test-only source silhouette classified=%u "
+               "mismatch=%u depth_changed=%u object_changed=%u "
+               "projection_ms=%.3f\n",
+               classified, mismatch, depthChanged, objectChanged,
+               1000.0 * (double)(clock() - trialStart) / CLOCKS_PER_SEC);
+    }
     ok = 1;
 done:
     free(scene); free(masks);
