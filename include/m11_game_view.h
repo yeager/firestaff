@@ -4058,6 +4058,16 @@ int M11_GameView_CopyDm1CreatureDrawProjectedRgba(
     unsigned char* rgba, unsigned int capacity,
     unsigned int* outWidth, unsigned int* outHeight);
 
+/* Diagnostic final-index comparison for one F0115 cutout. Values are:
+ * 0 transparent, 1 same final index (candidate visibility), 2 changed final
+ * index, 3 covered by a later opaque creature draw. A same index does not
+ * prove ownership: another source pass may write that same palette value.
+ * Renderers must not use this as an ownership mask. */
+int M11_GameView_CopyDm1CreatureDrawFinalIndexStatus(
+    const M11_GameViewState* state, unsigned int ordinal,
+    unsigned char* status, unsigned int capacity,
+    unsigned int* outWidth, unsigned int* outHeight);
+
 void M11_GameView_GetDm1CreatureHostPresentationReceipt(
     M11_Dm1CreatureHostPresentationReceipt* outReceipt);
 /* Copy the last completed F0115 creature blit's projected pixels. The alpha

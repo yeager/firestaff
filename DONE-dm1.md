@@ -10985,8 +10985,7 @@ Classic because the baseline Modern host rejects its visual state. See
 After the live F0003 map1 handoff, a controlled camera at `(2,19,W)` renders
 both members of C04 group `0x1009`. Opt-in Modern CPU and hidden OpenGL each
 match the complete doubled F0115 cutout union of 13,080 pixels. The wider
-five-creature view at `(0,19,E)` remains correctly guarded by an
-unrepresented corridor sensor.
+five-creature view at `(0,19,E)` remains guarded by source mask differences.
 ## Opt-in Modern source projectile draw binding (2026-12-24)
 
 The live presenter now validates bounded PC34 F0115 C14 draw receipts
@@ -10995,3 +10994,13 @@ public fireball T448/T449 and Arrow T11/T12 frames retain their 1,752 and
 348-pixel projectile silhouettes. Arrow CPU/GPU host owner pages match,
 the public fireball isolated GPU mask matches, and the Arrow gameplay
 impact remains intact. See `docs/dm1/modern_source_projectile_draws.md`.
+
+## PC34 creature final-index diagnostics (2026-12-23)
+
+The ordered F0115 creature cutouts now retain the completed source viewport's
+indexed pixels for a separate, bounded per-draw comparison. The API reports
+transparent, same-index, changed-index, and later-creature-covered pixels;
+same-index pixels remain candidates rather than proven owners. The authentic
+map1 `(0,19,E)` five-creature frame has 3,683 same-index, 123 changed-index,
+and 388 later-creature-covered cutout pixels. Stale-pose and short-buffer
+requests fail closed. No Modern rendering admission changes.

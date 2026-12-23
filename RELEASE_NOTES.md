@@ -2,11 +2,16 @@
 
 - Verify an opt-in two-creature PC34 Modern view against both original
   F0115 cutouts on CPU and hidden OpenGL. A wider five-creature view remains
-  Classic because a corridor sensor is unrepresented.
+  Classic because source-visible creature pixels conflict with ray-wall depth.
 - Add opt-in Modern projectile presentation from the bounded PC34 F0115
   C14 draw list. Live slot identity and exact post-render source masks gate
   the CPU and GPU path. Original fireball and Arrow flight frames pass;
   unsupported visual states retain Classic fallback.
+
+- Add PC34 creature final-index diagnostics for each ordered source draw.
+  The original five-creature frame distinguishes changed pixels and later
+  creature coverage; matching palette values remain candidate visibility,
+  and do not authorize Modern rendering.
 
 - Extend the opt-in wall surface path to native PC34 inscriptions. Maps 3 and
   6 pass source-color and CPU/GPU ownership checks. Translated glyphs and

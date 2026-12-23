@@ -2259,12 +2259,13 @@ static struct {
     int mapIndex, partyX, partyY, direction;
     unsigned int gameTick;
     unsigned int count, used;
-    int overflow;
+    int overflow, finalReady;
     struct {
         M11_Dm1CreatureHostPresentationReceipt receipt;
         unsigned int offset, width, height;
     } draws[M11_DM1_CREATURE_DRAW_MAX];
     unsigned char indexed[M11_DM1_CREATURE_DRAW_ARENA_BYTES];
+    unsigned char finalIndexed[DM1_VIEWPORT_W * DM1_VIEWPORT_H];
 } s_m11_dm1_creature_draws;
 static struct {
     const M11_GameViewState* owner;
@@ -104030,6 +104031,7 @@ static void m11_game_view_draw_source(M11_GameViewState* state,
     s_m11_dm1_creature_draws.count = 0;
     s_m11_dm1_creature_draws.used = 0;
     s_m11_dm1_creature_draws.overflow = 0;
+    s_m11_dm1_creature_draws.finalReady = 0;
     s_m11_dm1_creature_projected.owner = NULL;
     s_m11_dm1_creature_post_blit.owner = NULL;
     s_m11_dm1_creature_overdraw_audit_enabled =
@@ -105180,6 +105182,16 @@ static void m11_game_view_draw_source(M11_GameViewState* state,
                   M11_VIEWPORT_X, M11_VIEWPORT_Y,
                   M11_VIEWPORT_W, M11_VIEWPORT_H, M11_COLOR_BLACK);
     m11_draw_viewport(state, framebuffer, framebufferWidth, framebufferHeight);
+    if (s_m11_dm1_creature_draws.owner == state &&
+        !s_m11_dm1_creature_draws.overflow && framebufferWidth >= DM1_VIEWPORT_W &&
+        framebufferHeight >= M11_VIEWPORT_Y + DM1_VIEWPORT_H) {
+        for (unsigned int row = 0; row < DM1_VIEWPORT_H; ++row)
+            memcpy(s_m11_dm1_creature_draws.finalIndexed +
+                       row * DM1_VIEWPORT_W,
+                   framebuffer + (M11_VIEWPORT_Y + row) * framebufferWidth +
+                       M11_VIEWPORT_X, DM1_VIEWPORT_W);
+        s_m11_dm1_creature_draws.finalReady = 1;
+    }
     /* Consume only the completed F0115 floor-object material from this
      * non-HoC viewport pass. Missing or stale GRAPHICS.DAT never retains a
      * prior receipt and prevents final runtime capture for this frame. */
@@ -107614,6 +107626,81 @@ int M11_GameView_CopyDm1CreatureDrawProjectedRgba(
         }
     }
     *outReceipt = s_m11_dm1_creature_draws.draws[ordinal].receipt;
+    *outWidth = width;
+    *outHeight = height;
+    return 1;
+}
+
+int M11_GameView_CopyDm1CreatureDrawFinalIndexStatus(
+    const M11_GameViewState* state, unsigned int ordinal,
+    unsigned char* status, unsigned int capacity,
+    unsigned int* outWidth, unsigned int* outHeight)
+{
+    const unsigned int count = s_m11_dm1_creature_draws.count;
+    unsigned int width, height, offset;
+    const M11_Dm1CreatureHostPresentationReceipt* receipt;
+    if (!state || !status || !outWidth || !outHeight ||
+        s_m11_dm1_creature_draws.owner != state ||
+        s_m11_dm1_creature_draws.overflow ||
+        !s_m11_dm1_creature_draws.finalReady || ordinal >= count ||
+        s_m11_dm1_creature_draws.mapIndex != state->world.party.mapIndex ||
+        s_m11_dm1_creature_draws.partyX != state->world.party.mapX ||
+        s_m11_dm1_creature_draws.partyY != state->world.party.mapY ||
+        s_m11_dm1_creature_draws.direction != state->world.party.direction ||
+        s_m11_dm1_creature_draws.gameTick != state->world.gameTick) return 0;
+    width = s_m11_dm1_creature_draws.draws[ordinal].width;
+    height = s_m11_dm1_creature_draws.draws[ordinal].height;
+    offset = s_m11_dm1_creature_draws.draws[ordinal].offset;
+    receipt = &s_m11_dm1_creature_draws.draws[ordinal].receipt;
+    if (!width || !height || width > M11_DM1_CREATURE_PROJECTED_MAX_W ||
+        height > M11_DM1_CREATURE_PROJECTED_MAX_H ||
+        width > capacity / height ||
+        offset > s_m11_dm1_creature_draws.used ||
+        width * height > s_m11_dm1_creature_draws.used - offset ||
+        receipt->destinationX < M11_VIEWPORT_X ||
+        receipt->destinationY < M11_VIEWPORT_Y ||
+        receipt->destinationX + (int)width > M11_VIEWPORT_X + DM1_VIEWPORT_W ||
+        receipt->destinationY + (int)height > M11_VIEWPORT_Y + DM1_VIEWPORT_H)
+        return 0;
+    for (unsigned int row = 0; row < height; ++row)
+        for (unsigned int col = 0; col < width; ++col) {
+            unsigned int local = row * width + col;
+            unsigned char pixel =
+                s_m11_dm1_creature_draws.indexed[offset + local];
+            unsigned char value = 0;
+            if (pixel != 255u) {
+                unsigned int x = (unsigned int)(receipt->destinationX -
+                    M11_VIEWPORT_X) + col;
+                unsigned int y = (unsigned int)(receipt->destinationY -
+                    M11_VIEWPORT_Y) + row;
+                /* The PC34 viewport stores the source four-bit color in
+                 * VGA bank 16; the cutout arena stores its low nibble. */
+                value = s_m11_dm1_creature_draws.finalIndexed[
+                    y * DM1_VIEWPORT_W + x] == (unsigned char)(0x10u |
+                    (pixel & 15u)) ? 1u : 2u;
+                for (unsigned int later = ordinal + 1u;
+                     later < count; ++later) {
+                    const M11_Dm1CreatureHostPresentationReceipt* next =
+                        &s_m11_dm1_creature_draws.draws[later].receipt;
+                    int nextX = receipt->destinationX + (int)col -
+                        next->destinationX;
+                    int nextY = receipt->destinationY + (int)row -
+                        next->destinationY;
+                    if (nextX >= 0 && nextY >= 0 &&
+                        nextX < (int)s_m11_dm1_creature_draws.draws[later].width &&
+                        nextY < (int)s_m11_dm1_creature_draws.draws[later].height &&
+                        s_m11_dm1_creature_draws.indexed[
+                            s_m11_dm1_creature_draws.draws[later].offset +
+                            (unsigned int)nextY *
+                                s_m11_dm1_creature_draws.draws[later].width +
+                            (unsigned int)nextX] != 255u) {
+                        value = 3u;
+                        break;
+                    }
+                }
+            }
+            status[local] = value;
+        }
     *outWidth = width;
     *outHeight = height;
     return 1;
