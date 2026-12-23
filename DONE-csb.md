@@ -9162,3 +9162,15 @@ pass. In the English source Mummy capture, 7,595 of 256,000 pixels
 change, with a maximum channel difference of 36; the empty scene
 changes 4,630 pixels. Both captures were inspected. These are bounded
 material changes, not same-state emulator parity or calibrated PBR.
+
+## V2.2 material-gradient sRGB lookup
+
+Both source-atlas and actor detail builders now decode each possible
+8-bit sRGB channel once per build and reuse the exact linear value for
+all gradient samples. The focused actor test and complete English and
+Japanese original-media GPU probes pass. English source scene and Mummy
+captures are byte-for-byte identical to the pre-lookup implementation.
+A local 80-build, source-sized atlas benchmark with deterministic input
+ran in 308-315 ms before and 41 ms after, with the same output hash.
+That measures CPU detail generation only; live F0093 palette changes,
+GPU upload and whole-frame pacing remain to be measured in M11.

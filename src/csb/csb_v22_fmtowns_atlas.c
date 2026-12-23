@@ -24,22 +24,24 @@ static float decode_srgb8(uint8_t value)
         : powf((srgb + 0.055f) / 1.055f, 2.4f);
 }
 
-static float source_luma(const uint8_t *rgba, int x, int y)
+static float source_luma(const uint8_t *rgba, int x, int y,
+                         const float linear_lut[256])
 {
     const uint8_t *pixel = rgba +
         ((size_t)y * CSB_V22_F31_ATLAS_WIDTH + (size_t)x) * 4u;
-    return 0.2126f * decode_srgb8(pixel[0]) +
-           0.7152f * decode_srgb8(pixel[1]) +
-           0.0722f * decode_srgb8(pixel[2]);
+    return 0.2126f * linear_lut[pixel[0]] +
+           0.7152f * linear_lut[pixel[1]] +
+           0.0722f * linear_lut[pixel[2]];
 }
 
 static float visible_source_luma_or_center(const uint8_t *rgba,
-                                           int x, int y, float center)
+                                           int x, int y, float center,
+                                           const float linear_lut[256])
 {
     const uint8_t *pixel = rgba +
         ((size_t)y * CSB_V22_F31_ATLAS_WIDTH + (size_t)x) * 4u;
     /* Masked source color must not invent a surface slope at the edge. */
-    return pixel[3] ? source_luma(rgba, x, y) : center;
+    return pixel[3] ? source_luma(rgba, x, y, linear_lut) : center;
 }
 
 /* ReDMCSB DUNVIEW.C F0128:8318-8431 copies floor/ceiling source bitmaps;
@@ -51,6 +53,7 @@ int csb_v22_fmtowns_estimate_detail_atlas(
     uint8_t *output_rgba, size_t output_size)
 {
     uint8_t *next;
+    float linear_lut[256];
     int surface;
     if (!albedo_rgba || !rects || !output_rgba ||
         albedo_size < CSB_V22_F31_ATLAS_RGBA_BYTES ||
@@ -58,6 +61,9 @@ int csb_v22_fmtowns_estimate_detail_atlas(
         albedo_rgba == output_rgba) return 0;
     next = (uint8_t *)calloc(CSB_V22_F31_ATLAS_RGBA_BYTES, 1u);
     if (!next) return 0;
+    /* Reuse the exact sRGB decode for every 8-bit source channel. */
+    for (surface = 0; surface < 256; ++surface)
+        linear_lut[surface] = decode_srgb8((uint8_t)surface);
     for (surface = 0; surface < CSB_V22_F31_SURFACE_COUNT; ++surface) {
         int x0 = (int)lroundf(rects[surface].u0 *
                              CSB_V22_F31_ATLAS_WIDTH - 0.5f);
@@ -85,15 +91,19 @@ int csb_v22_fmtowns_estimate_detail_atlas(
                 size_t index = ((size_t)y * CSB_V22_F31_ATLAS_WIDTH +
                                 (size_t)x) * 4u;
                 if (!albedo_rgba[index + 3u]) continue;
-                center = source_luma(albedo_rgba, x, y);
+                center = source_luma(albedo_rgba, x, y, linear_lut);
                 dx = visible_source_luma_or_center(albedo_rgba,
-                                                   right, y, center) -
+                                                   right, y, center,
+                                                   linear_lut) -
                      visible_source_luma_or_center(albedo_rgba,
-                                                   left, y, center);
+                                                   left, y, center,
+                                                   linear_lut);
                 dy = visible_source_luma_or_center(albedo_rgba,
-                                                   x, above, center) -
+                                                   x, above, center,
+                                                   linear_lut) -
                      visible_source_luma_or_center(albedo_rgba,
-                                                   x, below, center);
+                                                   x, below, center,
+                                                   linear_lut);
                 nx = -2.0f * dx;
                 ny = -2.0f * dy;
                 inv_length = 1.0f / sqrtf(nx * nx + ny * ny + nz * nz);

@@ -4048,3 +4048,6 @@ The source-derived normal and roughness estimates now ignore hidden
 transparent neighbor colors. Compare those material edges in a live
 F31 3D run and tune them against matched source captures; the isolated
 probe does not establish a physically measured material response.
+The sRGB lookup reduces isolated detail-generation cost with identical
+source-media frames. Profile whole-frame F0093 palette changes and
+first-use actor aspects in live M11 before setting a performance budget.

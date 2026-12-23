@@ -10,20 +10,22 @@ static float linear_channel(uint8_t value)
         powf((c + 0.055f) / 1.055f, 2.4f);
 }
 
-static float luma(const uint8_t *rgba, int width, int x, int y)
+static float luma(const uint8_t *rgba, int width, int x, int y,
+                  const float linear_lut[256])
 {
     const uint8_t *pixel = rgba + ((size_t)y * width + x) * 4u;
-    return 0.2126f * linear_channel(pixel[0]) +
-           0.7152f * linear_channel(pixel[1]) +
-           0.0722f * linear_channel(pixel[2]);
+    return 0.2126f * linear_lut[pixel[0]] +
+           0.7152f * linear_lut[pixel[1]] +
+           0.0722f * linear_lut[pixel[2]];
 }
 
 static float visible_luma_or_center(const uint8_t *rgba, int width,
-                                    int x, int y, float center)
+                                    int x, int y, float center,
+                                    const float linear_lut[256])
 {
     const uint8_t *pixel = rgba + ((size_t)y * width + x) * 4u;
     /* A masked source pixel has no visible height cue. */
-    return pixel[3] ? luma(rgba, width, x, y) : center;
+    return pixel[3] ? luma(rgba, width, x, y, linear_lut) : center;
 }
 
 int csb_v22_actor_detail_build(const uint8_t *albedo_rgba,
@@ -31,12 +33,16 @@ int csb_v22_actor_detail_build(const uint8_t *albedo_rgba,
                                uint8_t *detail_rgba, size_t detail_size)
 {
     size_t bytes;
+    float linear_lut[256];
     int x, y;
     if (!albedo_rgba || !detail_rgba || width < 1 || height < 1 ||
         width > 144 || height > 101 || albedo_rgba == detail_rgba)
         return 0;
     bytes = (size_t)width * height * 4u;
     if (albedo_size < bytes || detail_size < bytes) return 0;
+    /* F31 source channels are 8-bit; decode each value once per aspect. */
+    for (x = 0; x < 256; ++x)
+        linear_lut[x] = linear_channel((uint8_t)x);
     memset(detail_rgba, 0, bytes);
     /* ReDMCSB DUNVIEW.C F0115:5319-5394 chooses source creature aspects.
      * Those F31 images contain no normal/roughness channels. Like the
@@ -50,15 +56,15 @@ int csb_v22_actor_detail_build(const uint8_t *albedo_rgba,
             size_t i = ((size_t)y * width + x) * 4u;
             float dx, dy, nx, ny, nz, inverse, variation, center;
             if (!albedo_rgba[i + 3u]) continue;
-            center = luma(albedo_rgba, width, x, y);
+            center = luma(albedo_rgba, width, x, y, linear_lut);
             dx = visible_luma_or_center(albedo_rgba, width, right, y,
-                                        center) -
+                                        center, linear_lut) -
                  visible_luma_or_center(albedo_rgba, width, left, y,
-                                        center);
+                                        center, linear_lut);
             dy = visible_luma_or_center(albedo_rgba, width, x, above,
-                                        center) -
+                                        center, linear_lut) -
                  visible_luma_or_center(albedo_rgba, width, x, below,
-                                        center);
+                                        center, linear_lut);
             nx = -2.0f * dx;
             ny = -2.0f * dy;
             nz = 1.0f;
