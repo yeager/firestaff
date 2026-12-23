@@ -748,6 +748,21 @@ profile, which does not set `FIRESTAFF_TEST_DM1_MANA_ASSIST` or any
 resource-assist flag. The helper is inert under this profile; no
 assisted current-mana write occurred.
 
+A bounded original-media route audit opened Door72 through its ordinary
+visible button, then stopped at T31687 with HP `44/88/48`. With
+live groups ignored, the source F0702/F0704 planner found no path from
+`(15,22,E)` to either the third Iron floor square `(21,21)` or the far
+side of Door99 `(25,12)` while the C07 gate at `(20,21)` remained closed
+(`c0`). This rules out a currently source-open terrain detour around the
+southern AND gate from that entry state; it does not prove a safe Eye
+fight or third-key acquisition. The audit-only controller branch was
+reverted. The exact normal-resource profile plus one audit selector
+(profile SHA-256 `aa1603aad5ce3a4c0d26bf38652a686254556d9707f3898ee7ed1eecc9c6768f`)
+exited 0, and the original archive SHA-256 remained
+`6d9ce72e827e066d5dd4a9294f0258801bbb32e7cdbe09a20e6b47308fd46a33`.
+Local log SHA-256:
+`8e1d212263d9aaad50d65148c9527e556c031f137a9483d6b716f26cbda10852`.
+
 ## Bounded unassisted southern Eye movement
 
 A reversible exact-profile trial settled the one pending source movement
