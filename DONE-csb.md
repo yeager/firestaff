@@ -8249,3 +8249,13 @@ frames, and returning to row 0 restores the complete 640x400 composited
 frame byte-for-byte. Existing source palette, actor and GL probe checks
 also pass. This verifies repeated switching between these two original
 rows, not first use of every light row or full M11 frame pacing.
+
+## V2.2 source 3D mode admission contract
+
+The CSB presentation resolver now has a separate, default-off admission
+signal for the source-bound FM Towns 3D renderer. With that signal set,
+a V2.2 request remains V2.2 without the older bitmap art pack; removing
+the signal restores the V2.1 fallback. The bitmap pack field remains
+distinct. The focused headless mode probe passes 32/32 checks, including
+reset, pack removal, fallback and DM1 independence. No product caller sets
+the new signal yet, so this commit alone does not enable live CSB 3D.

@@ -3690,3 +3690,6 @@ original F31 light-row 0/1 switching to about 1.1 ms p95 in the isolated
 bridge. Benchmark first use of the other original rows, source F0093
 replacement colors, moving actors and live M11 upload; a cold palette
 still requires the full source decode and GGX convolution.
+The V2.2 resolver now accepts a separate, default-off source-3D admission
+signal. Bind it only after the F31 GL renderer is built and its M11 frame
+path is available; gate other CSB editions and preserve V2.1 fallback.

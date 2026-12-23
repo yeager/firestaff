@@ -55,6 +55,26 @@ static void p_pack_turnoff(void) {
     csb_v2_presentation_mode_set_modern_pack_available(0);
     check(csb_v2_presentation_mode_get() == CSB_V2_PM_V21_UPSCALED, "CSB pack off V22->V21");
 }
+static void p_source_3d(void) {
+    csb_v2_presentation_mode_reset();
+    csb_v2_presentation_mode_set_modern_pack_available(0);
+    csb_v2_presentation_mode_set_modern_3d_available(1);
+    csb_v2_presentation_mode_set_m12(3);
+    check(csb_v2_presentation_mode_get() == CSB_V2_PM_V22_MODERN,
+          "CSB source 3D admits V22 without bitmap pack");
+    check(csb_v2_presentation_mode_state()->modern3dAvailable == 1 &&
+          csb_v2_presentation_mode_state()->modernPackAvailable == 0,
+          "CSB source 3D admission remains separate from pack");
+    csb_v2_presentation_mode_set_modern_pack_available(0);
+    check(csb_v2_presentation_mode_is_v22(),
+          "CSB pack removal keeps admitted source 3D");
+    csb_v2_presentation_mode_set_modern_3d_available(0);
+    check(csb_v2_presentation_mode_is_v21(),
+          "CSB source 3D removal falls back to V21");
+    csb_v2_presentation_mode_reset();
+    check(csb_v2_presentation_mode_state()->modern3dAvailable == 0,
+          "CSB source 3D reset is closed");
+}
 static void p_resolve(void) {
     check(csb_v2_presentation_mode_resolve(CSB_V2_PM_V1_FAITHFUL, 0) == CSB_V2_PM_V1_FAITHFUL, "CSB V1->V1");
     check(csb_v2_presentation_mode_resolve(CSB_V2_PM_V22_MODERN, 0) == CSB_V2_PM_V21_UPSCALED, "CSB V22 no pack V21");
@@ -86,7 +106,7 @@ static void p_independent(void) {
 int main(void) {
     printf("=== CSB V2 presentation-mode probe ===\n");
     p_default(); p_each_mode(); p_m12(); p_fallback();
-    p_pack_turnoff(); p_resolve(); p_evidence(); p_independent();
+    p_pack_turnoff(); p_source_3d(); p_resolve(); p_evidence(); p_independent();
     printf("--- %d / %d passed ---\n", g_total - g_failed, g_total);
     return g_failed == 0 ? 0 : 1;
 }
