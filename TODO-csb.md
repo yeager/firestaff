@@ -3706,3 +3706,6 @@ Source creature aspects now receive estimated normal and roughness textures
 through the isolated GL renderer. Calibrate these estimates against original
 gameplay and authored material references after V2.2 reaches M11; other
 Thing classes and live palette/animation changes remain unsupported.
+The Linux CMake build now compiles the separate V2.2 GPU bridge; link it into
+M11 only with a tested V2.2 admission and frame lifetime route. Verify the
+final executable link and original-media gameplay on both F31 editions.

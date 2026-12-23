@@ -8313,3 +8313,13 @@ was visually reviewed. Compared with the preceding flat-detail capture,
 The original Rockpile 120-frame offscreen run measured about 2.1 ms p95 on
 the local integrated GPU. These estimates are not authored PBR maps, a live
 M11 gameplay test, or a same-state emulator comparison.
+
+## V2.2 owned GPU build target
+
+The Linux CMake configuration now provides an opt-in
+`firestaff_csb_v22_gpu` static target containing the owned OpenGL renderer,
+viewport, SDL session and frame bridge. Its four translation units compile
+through the generated CMake build with the installed OpenGL and SDL3 headers.
+The focused actor-detail test is also registered in CTest and passes.
+The GPU target is excluded from the default build and is not linked into
+M11; the production 3D route and final link remain unverified.
