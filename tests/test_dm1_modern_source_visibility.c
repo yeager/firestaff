@@ -18,5 +18,11 @@ int main(void)
             fprintf(stderr, "partial door state %u hid source squares\n", i);
             return 1;
         }
+    if (dm1_modern_source_door_blocks_view(0x94u, 1, 0, 248) ||
+        !dm1_modern_source_door_blocks_view(0x94u, 0, 0, 248) ||
+        !dm1_modern_source_door_blocks_view(0x94u, 1, 1, 248) ||
+        !dm1_modern_source_door_blocks_view(0x94u, 1, 0, 249) ||
+        !dm1_modern_source_door_blocks_view(0x9cu, 0, 0, 248) ||
+        dm1_modern_source_door_blocks_view(0x90u, 1, 0, 248)) return 1;
     return 0;
 }

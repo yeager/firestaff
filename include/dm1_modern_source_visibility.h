@@ -11,4 +11,17 @@ static inline int dm1_modern_source_square_blocks_view(unsigned char square)
     return element == 0u || (element == 4u && (square & 7u) == 4u);
 }
 
+/* ReDMCSB DUNVIEW.C F0111 draws G248 with transparent index C10 even at
+ * travel state 4. A closed vertical, set-0 G248 grate therefore cannot hide
+ * unsupported source art behind it. Other closed panels remain conservative. */
+static inline int dm1_modern_source_door_blocks_view(
+    unsigned char square, unsigned vertical, unsigned artType,
+    unsigned frontGraphic)
+{
+    if (((square >> 5) & 7u) == 4u && (square & 7u) == 4u &&
+        vertical == 1u && artType == 0u && frontGraphic == 248u)
+        return 0;
+    return dm1_modern_source_square_blocks_view(square);
+}
+
 #endif
