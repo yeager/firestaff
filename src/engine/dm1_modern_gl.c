@@ -867,25 +867,28 @@ static int door_preview_slices(VertexList *list,const Dm1ModernScene *scene,
  if(count<0)return 0;
  for(i=0;i<count;i++){
   const Dm1ModernDoorZoneBlit *b=&blits[i],*c=&closed[0];
-  /* D1 fixture: C696 D1C panel is x64..159 in the 224x136 source
-   * viewport. At the authenticated one-cell pose and FOV 1.1 this maps
-   * to world u=.2375..7625. The 88-row closed parent maps to y=.2845..
-   * -.1875; F0635 then selects its state-specific destination span. This
-   * path is fixture-only: the live host never binds panelPreviewMaterialId. */
-  const float panelLeft=source->panelPreviewDepthIndex==0?0.2375f:0.13f;
-  const float panelWidth=source->panelPreviewDepthIndex==0?0.525f:0.74f;
-  const float panelTop=source->panelPreviewDepthIndex==0?0.2845f:0.34f;
-  const float panelHeight=source->panelPreviewDepthIndex==0?0.472f:0.77f;
-  const float left=panelLeft+panelWidth*(b->dstX-c->dstX)/(float)c->width;
-  const float right=panelLeft+panelWidth*(b->dstX+b->width-c->dstX)/(float)c->width;
-  const float top=panelTop-panelHeight*(b->dstY-c->dstY)/(float)c->height;
-  const float bottom=panelTop-panelHeight*(b->dstY+b->height-c->dstY)/(float)c->height;
+  /* Fixture-only 2x projection of authenticated C696 D1/D2/D3 closed
+   * parents at one/two/three cells, 448x272 and FOV 1.1. F0635 slices
+   * use the same parent coordinates. Live host does not bind this panel. */
+  static const float panelLeft[3]={0.2375f,0.1500f,0.1387f};
+  static const float panelWidth[3]={0.5250f,0.7006f,0.7225f};
+  static const float panelTop[3]={0.2845f,0.4822f,0.6246f};
+  static const float panelHeight[3]={0.4705f,0.6464f,0.6246f};
+  int depth=source->panelPreviewDepthIndex;
+  int flipU=(axis==0&&sign>0.0f)||(axis==1&&sign<0.0f);
+  if(depth<0||depth>2)return 0;
+  const float x0=(float)(b->dstX-c->dstX)/c->width;
+  const float x1=(float)(b->dstX+b->width-c->dstX)/c->width;
+  const float left=panelLeft[depth]+panelWidth[depth]*(flipU?1.0f-x1:x0);
+  const float right=panelLeft[depth]+panelWidth[depth]*(flipU?1.0f-x0:x1);
+  const float top=panelTop[depth]-panelHeight[depth]*(b->dstY-c->dstY)/(float)c->height;
+  const float bottom=panelTop[depth]-panelHeight[depth]*(b->dstY+b->height-c->dstY)/(float)c->height;
   const float u0=(float)b->srcX/panelW;
   const float u1=(float)(b->srcX+b->width)/panelW;
-  /* The geometric u axis reverses in screen space on the positive side
-   * of the slab. Keep PC34 source bitmap left-to-right for that view. */
-  const float screenU0=sign>0.0f?u1:u0;
-  const float screenU1=sign>0.0f?u0:u1;
+  /* Match source left-to-right when the geometric u axis reverses in
+   * screen space: west-facing X slabs and south-facing Z slabs. */
+  const float screenU0=flipU?u1:u0;
+  const float screenU1=flipU?u0:u1;
   const float v0=(float)b->srcY/panelH;
   const float v1=(float)(b->srcY+b->height)/panelH;
   GlVertex *v;
@@ -893,7 +896,7 @@ static int door_preview_slices(VertexList *list,const Dm1ModernScene *scene,
      b->srcX+b->width>panelW||
      b->srcY+b->height>panelH)return 0;
   if(!door_quad(list,scene,x,z,axis,sign,material,left,right,bottom,top,
-                1.0f,0.0f))return 0;
+                1.0f,0.001f))return 0;
   v=&list->data[list->count-6];
   v[0].u=v[3].u=v[5].u=screenU0;
   v[1].u=v[2].u=v[4].u=screenU1;
