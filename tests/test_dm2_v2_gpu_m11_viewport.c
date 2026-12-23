@@ -1,4 +1,4 @@
-#include "dm2_v2_gpu_scene.h"
+#include "dm2_v2_gpu_frame_owner.h"
 #include "render_sdl_m11.h"
 
 #include <SDL3/SDL.h>
@@ -52,12 +52,9 @@ int main(void)
     uint8_t *vertex_code = NULL, *fragment_code = NULL;
     size_t vertex_size = 0u, fragment_size = 0u;
     SDL_Renderer *renderer = NULL;
-    SDL_GPUDevice *device = NULL;
-    SDL_GPUTexture *color = NULL;
-    SDL_Texture *wrapped = NULL;
-    SDL_GPUCommandBuffer *commands = NULL;
-    SDL_GPUTextureCreateInfo color_info = {0};
-    DM2_V2_GPUScene scene = {0};
+    SDL_GPUDevice *device;
+    SDL_Texture *wrapped;
+    DM2_V2_GPUFrameOwner owner = {0};
     DM2_V2_GPUSceneShaders shaders = {0};
     DM2_V2_GPUSceneFrame frame = {0};
     int result = 1;
@@ -82,26 +79,19 @@ int main(void)
     }
     device = SDL_GetPointerProperty(SDL_GetRendererProperties(renderer),
                                     SDL_PROP_RENDERER_GPU_DEVICE_POINTER, NULL);
-    if (!device) goto done;
+    if (!device || !(SDL_GetGPUShaderFormats(device) &
+                     SDL_GPU_SHADERFORMAT_SPIRV)) {
+        result = 77;
+        goto done;
+    }
     shaders.vertex_code = vertex_code;
     shaders.vertex_size = vertex_size;
     shaders.fragment_code = fragment_code;
     shaders.fragment_size = fragment_size;
     shaders.format = SDL_GPU_SHADERFORMAT_SPIRV;
-    if (!dm2_v2_gpu_scene_init(&scene, device, 224u, 136u,
-            SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM, &shaders)) goto done;
-    color_info.type = SDL_GPU_TEXTURETYPE_2D;
-    color_info.format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
-    color_info.usage = SDL_GPU_TEXTUREUSAGE_COLOR_TARGET |
-                       SDL_GPU_TEXTUREUSAGE_SAMPLER;
-    color_info.width = 224u;
-    color_info.height = 136u;
-    color_info.layer_count_or_depth = 1u;
-    color_info.num_levels = 1u;
-    color_info.sample_count = SDL_GPU_SAMPLECOUNT_1;
-    color = SDL_CreateGPUTexture(device, &color_info);
-    if (!color) goto done;
-    wrapped = dm2_v2_gpu_scene_wrap_for_renderer(&scene, renderer, color);
+    if (!dm2_v2_gpu_frame_owner_init(&owner, renderer, 224u, 136u,
+            &shaders)) goto done;
+    wrapped = dm2_v2_gpu_frame_owner_texture(&owner, renderer);
     if (!wrapped) goto done;
     memcpy(frame.view_projection, projection, sizeof(projection));
     frame.albedo_metallic[0] = frame.albedo_metallic[1] =
@@ -112,10 +102,7 @@ int main(void)
     frame.light_position_intensity[2] = 2.0f;
     frame.light_position_intensity[3] = 10.0f;
     frame.light_color[0] = frame.light_color[1] = frame.light_color[2] = 1.0f;
-    commands = SDL_AcquireGPUCommandBuffer(device);
-    if (!commands || !dm2_v2_gpu_scene_draw(&scene, commands, color, &frame) ||
-        !SDL_SubmitGPUCommandBuffer(commands)) goto done;
-    commands = NULL;
+    if (!dm2_v2_gpu_frame_owner_draw(&owner, &frame, NULL)) goto done;
     if (M11_Render_SetIndexedPaletteRgb8(palette) != M11_RENDER_OK ||
         M11_Render_SetScaleFilter(M11_SCALE_FILTER_NEAREST) != M11_RENDER_OK ||
         M11_Render_SetNextViewportTexture(wrapped, 0, 40, 224, 136) !=
@@ -130,10 +117,7 @@ int main(void)
     result = 0;
 done:
     M11_Render_ClearNextViewportTexture();
-    if (commands) SDL_CancelGPUCommandBuffer(commands);
-    if (wrapped) SDL_DestroyTexture(wrapped);
-    if (color) SDL_ReleaseGPUTexture(device, color);
-    dm2_v2_gpu_scene_destroy(&scene);
+    dm2_v2_gpu_frame_owner_destroy(&owner);
     M11_Render_Shutdown();
     free(vertex_code);
     free(fragment_code);

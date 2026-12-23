@@ -146,4 +146,7 @@ draws the scene into a sampler-capable RGBA8 color target, wraps it as an
 SDL texture, and presents it through the one-frame hook. It checks dungeon
 versus HUD pixels and one-shot consumption. This test passes on the local
 GPU renderer. The production renderer still needs to own the target and
-wrapper across frames and queue only source-admitted V2 views.
+wrapper across frames and queue only source-admitted V2 views. The optional
+`DM2_V2_GPUFrameOwner` now encapsulates same-device scene, target and wrapper
+allocation, one-command-buffer frame submission and reverse-order release;
+the test exercises it, but M11 does not construct it in production yet.

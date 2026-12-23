@@ -8606,6 +8606,7 @@ list(REMOVE_ITEM DM2_V2_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/src/dm2/dm2_v2_smooth_movement.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/dm2/dm2_v2_viewport_renderer.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/dm2/dm2_v2_gpu_scene.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/dm2/dm2_v2_gpu_frame_owner.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/dm2/dm2_v2_gpu_door_material.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/dm2/dm2_v2_gpu_door_panel.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/dm2/dm2_v22_finished_art_material_gate_pc34.c"
@@ -8640,6 +8641,7 @@ option(FIRESTAFF_EXPERIMENTAL_DM2_GPU_SCENE "Build the DM2 V2 GPU scene prototyp
 if(FIRESTAFF_EXPERIMENTAL_DM2_GPU_SCENE)
     add_library(firestaff_dm2_v2_gpu_scene STATIC
         src/dm2/dm2_v2_gpu_scene.c
+        src/dm2/dm2_v2_gpu_frame_owner.c
         src/dm2/dm2_v2_gpu_door_material.c
         src/dm2/dm2_v2_gpu_door_panel.c)
     target_include_directories(firestaff_dm2_v2_gpu_scene PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)

@@ -4,7 +4,10 @@ An opt-in GPU-renderer test now draws the existing 3D scene on M11's own
 SDL GPU device, wraps its color target without CPU readback and presents it
 once through the dungeon rectangle. The offscreen run exercised the GPU
 renderer rather than taking its skip path; boundary, HUD and one-shot checks
-passed. This proves same-device texture interoperability in the test path.
+passed. The optional frame owner retains the scene, sampler-capable target
+and wrapper on that device and releases them before renderer shutdown. This
+proves same-device texture interoperability and resource ordering in the
+test path.
 
 The optional live scene captures the mounted `RECT_7` identity and hash without
 retaining its borrowed pixel pointer. A DOS New Game original-media check

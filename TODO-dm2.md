@@ -5871,9 +5871,10 @@ fixture; repair those fixtures independently before using them as sound proof.
 
 ## DM2 V2 viewport presentation
 
-The offscreen same-device GPU scene-to-M11 overlay test passes, but the live
-frame owner still needs to create and retain the scene, color target and
-wrapper across frames, and release them in reverse order on renderer changes.
+The offscreen same-device GPU scene-to-M11 overlay test passes with a
+reusable optional frame owner. The production M11 path still needs to create
+that owner after choosing an SDL GPU renderer and destroy it before renderer
+replacement, then submit only source-admitted V2 views.
 Connect the optional GPU scene to the live M11 frame owner. The mounted DOS
 `RECT_7` receipt identifies a 224x136 destination at (0,40), and M11 now has
 a one-frame SDL texture presentation hook for that rectangle. The hook passes
