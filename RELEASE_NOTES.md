@@ -1,5 +1,10 @@
 # Unreleased development notes
 
+- Modern DM1 creature, item, projectile, and source-item billboards now
+  reproject each visible pixel from its previous camera-facing position.
+  CPU and GPU velocity buffers agree during combined object motion and camera
+  turns, improving the inputs to temporal AA and motion blur.
+
 - Reuse the scene-independent Modern DM1 GPU GGX BRDF lookup table across
   material refreshes in one GL context. Focused warm uploads fell from about
   18.0 to 10.1 ms without changing HDR or material pixels.

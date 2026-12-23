@@ -10753,3 +10753,13 @@ texture across material refreshes reduced focused warm upload median time
 from 18.048 to 10.098 ms over seven runs each. The GPU smoke test verifies
 unchanged HDR and material pixels after repeated uploads. This does not
 resolve source-art or live D1 full-frame HUD parity gaps.
+
+## Modern sprite motion vectors (2026-12-23)
+
+CPU billboards now compute previous-screen position for each rendered pixel, and
+GPU billboard corners use the previous camera-facing axis. In a combined
+camera turn and object move, creature/item/projectile/source-item samples have
+0.0005-pixel CPU/GPU mean absolute velocity error and a 4.07-pixel velocity
+span across the sprite. Warm 96x64 renders measured 0.720 ms CPU and
+0.575 ms GPU including readback. This is a motion-buffer input improvement;
+full live source-art parity remains open.

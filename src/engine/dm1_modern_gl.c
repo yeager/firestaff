@@ -992,6 +992,8 @@ static int build_primitives(const Dm1ModernScene *scene,
                             const Dm1ModernCamera *camera,VertexList *list){
  float forwardX=cosf(camera->yawRadians),forwardZ=sinf(camera->yawRadians);
  float rightX=-forwardZ,rightZ=forwardX;
+ float previousRightX=-sinf(camera->previousYawRadians);
+ float previousRightZ=cosf(camera->previousYawRadians);
  int i;
  if(scene->primitiveCount<0||scene->primitiveCount>DM1_MODERN_PRIMITIVE_CAPACITY)return 0;
  for(i=0;i<scene->primitiveCount;i++){
@@ -1021,13 +1023,13 @@ static int build_primitives(const Dm1ModernScene *scene,
    b.u=c.u=u;a.v=b.v=v;
   }
   a.spriteLayer=b.spriteLayer=c.spriteLayer=d.spriteLayer=layer;
-  a.previousX=p->previousX-rightX*halfWidth;
-  b.previousX=c.previousX=p->previousX+rightX*halfWidth;
+  a.previousX=p->previousX-previousRightX*halfWidth;
+  b.previousX=c.previousX=p->previousX+previousRightX*halfWidth;
   d.previousX=a.previousX;
   a.previousY=b.previousY=p->previousY-halfHeight;
   c.previousY=d.previousY=p->previousY+halfHeight;
-  a.previousZ=p->previousZ-rightZ*halfWidth;
-  b.previousZ=c.previousZ=p->previousZ+rightZ*halfWidth;
+  a.previousZ=p->previousZ-previousRightZ*halfWidth;
+  b.previousZ=c.previousZ=p->previousZ+previousRightZ*halfWidth;
   d.previousZ=a.previousZ;
   if(!quad(list,a,b,c,d))return 0;
  }
