@@ -143,6 +143,7 @@ typedef struct Dm1ModernPostFx {
     float bloomThreshold;     /* linear HDR threshold */
     float motionBlurStrength; /* 0..1, velocity sampling */
     float contactAoStrength;  /* 0..1, screen-space depth approximation */
+    int gaussianBloom;        /* Optional 3x3 bright-pass kernel. */
 } Dm1ModernPostFx;
 
 typedef struct Dm1ModernExposure {

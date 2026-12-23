@@ -81,6 +81,17 @@ if(BUILD_TESTING)
     set_tests_properties(dm1_modern_tonemap_extreme PROPERTIES
         LABELS "dm1;modern;render")
 
+    add_executable(test_dm1_modern_bloom_gaussian
+        tests/test_dm1_modern_bloom_gaussian.c
+        src/engine/dm1_modern_scene.c)
+    target_include_directories(test_dm1_modern_bloom_gaussian PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    target_link_libraries(test_dm1_modern_bloom_gaussian PRIVATE m)
+    add_test(NAME dm1_modern_bloom_gaussian
+        COMMAND test_dm1_modern_bloom_gaussian)
+    set_tests_properties(dm1_modern_bloom_gaussian PROPERTIES
+        LABELS "dm1;modern;render")
+
     add_executable(test_dm1_modern_temporal_fast
         tests/test_dm1_modern_temporal_fast.c
         src/engine/dm1_modern_scene.c)

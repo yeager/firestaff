@@ -2246,7 +2246,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     Dm1ModernScene scene;
     Dm1ModernCamera camera;
     Dm1ModernFrame frame = { W, H, hdr, depth, normals, velocity, ids };
-    Dm1ModernPostFx fx = { 0.12f, 1.0f, 0.20f, 0.15f };
+    Dm1ModernPostFx fx = { 0.12f, 1.0f, 0.20f, 0.15f, 0 };
     const Dm1ModernExposureSettings exposureSettings = {
         0.18f, 0.50f, 2.0f, 1.5f
     };
@@ -2266,6 +2266,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     const char* taaEnabled = getenv("FIRESTAFF_DM1_MODERN_TAA");
     const char* exposureEnabled = getenv("FIRESTAFF_DM1_MODERN_EXPOSURE");
     const char* gpuPresentEnabled = getenv("FIRESTAFF_DM1_MODERN_GPU_PRESENT");
+    const char* gaussianBloomEnabled = getenv("FIRESTAFF_DM1_MODERN_BLOOM_GAUSSIAN");
     const char* pbrManifest = getenv("FIRESTAFF_DM1_MODERN_PBR_PREVIEW_MANIFEST");
     const char* hdriManifest = getenv("FIRESTAFF_DM1_MODERN_HDRI_PREVIEW_MANIFEST");
     int previewRequested = (pbrManifest && pbrManifest[0]) ||
@@ -2274,6 +2275,8 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
         strcmp(sourceItemEnabled, "1") == 0;
     int taa = taaEnabled && strcmp(taaEnabled, "1") == 0;
     int adaptExposure = exposureEnabled && strcmp(exposureEnabled, "1") == 0;
+    fx.gaussianBloom = gaussianBloomEnabled &&
+        strcmp(gaussianBloomEnabled, "1") == 0;
     if (taa) fx.motionBlurStrength = 0.0f;
     previousEligible = 0;
     if (!enabled || strcmp(enabled, "1") != 0 || !view || !indexed ||
@@ -2746,7 +2749,8 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     /* Keep exposure and HUD composition on the existing host path. The GPU
      * presenter is a separate opt-in and only uses validated no-contact,
      * non-temporal combinations; any failure falls back to CPU postprocess. */
-    if (usedGpu && !taa && scene.primitiveContactShadowStrength == 0.0f &&
+    if (usedGpu && !taa && !fx.gaussianBloom &&
+        scene.primitiveContactShadowStrength == 0.0f &&
         gpuPresentEnabled && strcmp(gpuPresentEnabled, "1") == 0)
         gpuPresented = dm1_modern_backend_present(&scene, &camera,
             viewport, W * 4, toneExposure, &fx, 0.0f, cameraCut);
