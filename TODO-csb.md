@@ -3826,3 +3826,10 @@ original Rockpile pose, the front silhouette extends into the left wall
 area of the GPU capture. Verify a real Worm encounter, source cell
 placement and occlusion, then compare matched emulator frames after M11
 integration. The F31 startup maps contain only Rockpile and Mummy groups.
+## V2.2 live Trolin verification
+
+The isolated 3D viewport draws original F31 Trolin front/side/back/
+attack aspects. Verify live movement and attacks after M11 integration,
+then compare matched original emulator frames. The current GPU probe
+constructs type 16 in an original Rockpile pose; F31 startup maps
+contain only Rockpile and Mummy groups.

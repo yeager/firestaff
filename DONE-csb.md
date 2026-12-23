@@ -8624,3 +8624,18 @@ dungeon pose gives front/side/back/attack deltas of
 the frame exactly. The English GPU capture was visually inspected.
 This verifies isolated rendering, not authentic encounter framing or
 matched emulator parity.
+## V2.2 original F31 Trolin in the isolated 3D viewport
+
+ReDMCSB `DUNVIEW.C` G0219:1643 maps type 16 front/side/back/attack
+art to native items 635-638 with palette index 4 transparent;
+`DUNGEON.C` G0243:710 gives GraphicInfo `0xA038`. Both F31 editions
+decode the images as 63x80, 56x74, 62x80 and 49x74. Their bounded
+meshes use 866/702/728/536 quads.
+
+English and Japanese original-media material, source-aspect, mesh and
+complete GPU probes pass. A constructed type-16 group in an original
+dungeon pose gives front/side/back/attack deltas of
+35,672/4,392/4,732/4,576 RGB pixels; restoring the source Rockpile
+type restores the frame exactly. The English GPU capture was visually
+inspected. This verifies isolated presentation, not live encounter
+behavior or matched emulator parity.

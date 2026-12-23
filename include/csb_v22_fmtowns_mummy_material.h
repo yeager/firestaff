@@ -19,6 +19,22 @@ typedef enum CSB_V22_F31_MagentaWormAspect {
     CSB_V22_F31_MAGENTA_WORM_ATTACK = 3
 } CSB_V22_F31_MagentaWormAspect;
 
+typedef enum CSB_V22_F31_TrolinAspect {
+    CSB_V22_F31_TROLIN_FRONT = 0,
+    CSB_V22_F31_TROLIN_SIDE = 1,
+    CSB_V22_F31_TROLIN_BACK = 2,
+    CSB_V22_F31_TROLIN_ATTACK = 3
+} CSB_V22_F31_TrolinAspect;
+
+/* ReDMCSB DUNVIEW.C G0219:1643 maps Trolin to M618+51 with
+ * transparent palette index 4. */
+int csb_v22_fmtowns_trolin_aspect_build(
+    const uint8_t *graphics, size_t graphics_size,
+    const uint8_t palette_rgb6[256][3],
+    CSB_V22_F31_TrolinAspect aspect,
+    uint8_t *output_rgba, size_t output_size,
+    int *out_width, int *out_height);
+
 /* ReDMCSB DUNVIEW.C G0219:1642 maps Magenta Worm to M618+47;
  * packed color 0x14 uses transparent palette index 4. */
 int csb_v22_fmtowns_magenta_worm_aspect_build(
