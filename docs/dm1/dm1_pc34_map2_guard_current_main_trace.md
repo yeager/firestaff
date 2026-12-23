@@ -668,3 +668,32 @@ profile SHA-256 `96416752be2ec49db607053a763b912f354d174987e9cf28433c7f4b0a04159
 log SHA-256 `28955623b79322ff74c458e21f27d3f93ab35b0b9074281ab6179592ce7021b6`.
 The archive SHA-256 remained
 `6d9ce72e827e066d5dd4a9294f0258801bbb32e7cdbe09a20e6b47308fd46a33`.
+
+## Southern grave REST resource frontier
+
+The exact normal-resource profile reaches map5 Door72's west approach
+`(15,22,E)` at T31677 with one ordinary movement command still queued.
+A direct REST command is therefore ignored. A reversible public-input
+trial settled that command and reached T31683 with HP `44/88/48`, mana
+`9/10/3` (22 total), nearest live group three tiles away, and no living
+caster able to pay the 11-mana Des Ven. The existing safety gate correctly
+stopped before REST or Eye contact. The completed trial log SHA-256 is
+`8276dfb662c577a034f33e4c87a43f99ecaa53fd12b7add9969b5d198443d35f`.
+
+A second reversible allocation trial omitted IAIDO's earlier public Vi
+at T31631, preserving his 14 mana and leaving HP72. The route bypassed
+REST, opened Door72, but reached the first AND button at T31675 with HP
+`30/56/3`; the fixed Hall-mirror click there did not produce its C06
+bit event. This resource allocation was unsafe and was reverted. Its log
+SHA-256 is
+`8aa45c5d7ab83f54433c7f2ebc7b916b1b01cd67a33ed9e26d2e19e086b9327e`.
+
+A third public-input trial tested the earlier separated square `(21,16)`
+at T31603, six tiles from Skeleton44. With genuine REST and original
+food `-859/-794/-644`, 16 native ticks restored only one total mana
+(`8/14/2` to `9/14/2`) while the Skeleton closed to four tiles. It did
+not fund a 42-mana recovery. The trial stopped at T31619 and was
+reverted; log SHA-256
+`16422480dec6c8a96c0807fc93a9df45099f976365a6fc6d03f4a4cec315ae72`.
+All three runs used the unmodified 20-key original profile and archive;
+none changed a source record or became a campaign controller path.
