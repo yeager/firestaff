@@ -4093,3 +4093,7 @@ natural runtime event and a matched emulator capture before claiming parity.
 - F31 D0C C15 explosion: reproduce `DUNVIEW.C` F0115's M636 pattern-fill
   route with source item selection and palette rules. The M614 image route is
   verified only outside D0C; emulator visual parity remains open.
+
+- Compare the corrected F31 M613 projectile images and orientations with a
+  matched original emulator frame; the EN/JP GPU original-media probes verify
+  source assets and controlled rendering, not emulator visual parity.

@@ -9429,3 +9429,16 @@ The reusable GPU original-media probe passes for both editions, exercises all
 four explosion families, rejects fluxcage, and restores the baseline pixels.
 D0C remains gated: F0115 uses M636 pattern-fill graphics there, which this
 M614 image correction does not reproduce. Emulator visual parity is open.
+
+## CSB F31 projectile graphic family correction (2026-12-23)
+
+The earlier V2.2 projectile entries above used the older media family's
+`M613=316` and its images 325/326 and 344–347. ReDMCSB `DEFS.H`:2388
+sets F31 `M613=454`; `DUNVIEW.C` G0210 offsets 9/10 and 28–31 select
+F31 lightning items 463/464 and pseudo-projectile items 482–485.
+The material decoder now uses those F31 items. Focused original EN/JP tests
+check all six decoded dimensions, pixel hashes and index-10 alpha masks.
+The isolated GPU probe on EN/JP original DUNGEON/GRAPHICS/executable media
+passes for fireball, slime, default, poison and three event-directed
+lightning poses; missing-event rejection and baseline restoration pass.
+Original emulator pose parity remains open.

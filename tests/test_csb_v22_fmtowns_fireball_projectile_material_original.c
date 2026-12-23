@@ -18,10 +18,10 @@ static int check_edition(const char *path)
     long length;
     size_t pixel;
     int item, width, height, ok = 0;
-    static const int widths[4] = {90, 16, 48, 16};
-    static const int heights[4] = {12, 35, 43, 19};
+    static const int widths[4] = {32, 16, 28, 28};
+    static const int heights[4] = {28, 8, 28, 24};
     static const uint32_t hashes[4] = {
-        0x6992168cu, 0xaed62872u, 0x85850df3u, 0xb3316185u
+        0x945b9e1du, 0xcaab84d9u, 0x741ddd00u, 0x94867ed2u
     };
     static const uint16_t slots[4] = {
         0xff80u, 0xff83u, 0xff81u, 0xff86u
@@ -38,7 +38,7 @@ static int check_edition(const char *path)
             palette[pixel][2] = (uint8_t)pixel;
     for (item = 0; item < 4; ++item) {
         if (!csb_v1_fmtowns_graphics_decode_item(
-                graphics, (size_t)length, (uint16_t)(344 + item),
+                graphics, (size_t)length, (uint16_t)(482 + item),
                 indexed, sizeof(indexed), &receipt) ||
             receipt.width != widths[item] ||
             receipt.height != heights[item] ||
@@ -56,27 +56,27 @@ static int check_edition(const char *path)
             (!csb_v22_fmtowns_fireball_projectile_build(
                 graphics, (size_t)length, palette,
                 fireball_rgba, sizeof(fireball_rgba), &width, &height) ||
-             width != 90 || height != 12 ||
+             width != 32 || height != 28 ||
              memcmp(fireball_rgba, rgba, receipt.pixel_count * 4u) != 0))
             goto cleanup;
     }
     if (!csb_v22_fmtowns_pseudo_projectile_build(
             graphics, (size_t)length, palette, 0xff84u,
             rgba, sizeof(rgba), &width, &height) ||
-        width != 16 || height != 35 ||
+        width != 16 || height != 8 ||
         !csb_v22_fmtowns_pseudo_projectile_build(
             graphics, (size_t)length, palette, 0xff87u,
             rgba, sizeof(rgba), &width, &height) ||
-        width != 16 || height != 19)
+        width != 28 || height != 24)
         goto cleanup;
     for (item = 0; item < 2; ++item) {
-        static const int lightning_widths[2] = {16, 22};
-        static const int lightning_heights[2] = {10, 16};
+        static const int lightning_widths[2] = {45, 60};
+        static const int lightning_heights[2] = {15, 15};
         static const uint32_t lightning_hashes[2] = {
-            0xf370bd35u, 0x2178cfebu
+            0xb7581f63u, 0xb0139e5cu
         };
         if (!csb_v1_fmtowns_graphics_decode_item(
-                graphics, (size_t)length, (uint16_t)(325 + item),
+                graphics, (size_t)length, (uint16_t)(463 + item),
                 indexed, sizeof(indexed), &receipt) ||
             receipt.width != lightning_widths[item] ||
             receipt.height != lightning_heights[item] ||

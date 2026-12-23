@@ -455,9 +455,9 @@ and quarter-cell placements are retained, while world-space effect height
 is a V2.2 modelling choice. No natural encounter or emulator parity is
 claimed. D0C C15 uses M636's pattern bitmap in ReDMCSB
 `DUNVIEW.C` F0115:6025-6054, so the M614 sprite route rejects that square.
-The C14 pseudo-Thing `0xff80` fireball material decodes source item 344
-(`DUNGEON.C` F0142:1165-1190; `DUNVIEW.C` G0210:1511-1527; `DEFS.H`:2317).
-The English/Japanese original-media test verifies its 90x12 indexed image
+The C14 pseudo-Thing `0xff80` fireball material decodes F31 source item 482
+(`DUNGEON.C` F0142:1165-1190; `DUNVIEW.C` G0210:1511-1527; `DEFS.H`:2388).
+The English/Japanese original-media test verifies its 32x28 indexed image
 and index-10 alpha mask. F31 G2028 and F0115:5668-5686 also admit its
 source-visible view cells; a controlled C14 on the original map-1 chain
 checks quarter-square placement and near/far cell exclusions. The isolated
@@ -468,14 +468,14 @@ exact restoration. Natural event timing, a matched emulator pose and M11
 admission remain unverified.
 The same isolated path now accepts source F0142's other nonrotating C15
 pseudo-Things: `0xff81` slime, `0xff83/0xff84` default and `0xff86/0xff87`
-poison. Original image items 345-347 match both F31 editions, and the GPU
+poison. Original F31 image items 483-485 match both F31 editions, and the GPU
 probe uses a free quarter cell to avoid occlusion by the test Mummy group.
 Object projectiles still reject.
 The C14 event-direction helper admits only a matching active C48/C49
 owner: EVENT.B.Slot matches the full C14 Thing, C.Projectile location
 matches its source square, and the event map matches the live map.
 ReDMCSB `DEFS.H` EVENT:880-920 and `DUNVIEW.C` F0115:5741 own these
-fields. The isolated renderer now selects source lightning images 325/326
+fields. The isolated renderer now selects F31 source lightning images 463/464
 and horizontal flips only from this receipt. Controlled English/Japanese
 original-media GPU probes show distinct along/across/mirrored frames and
 reject a missing event owner. Natural event timing and matched emulator
