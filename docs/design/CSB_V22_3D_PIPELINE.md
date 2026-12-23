@@ -458,8 +458,11 @@ claimed. D0C C15 uses M636's pattern bitmap in ReDMCSB
 The C14 pseudo-Thing `0xff80` fireball material decodes source item 344
 (`DUNGEON.C` F0142:1165-1190; `DUNVIEW.C` G0210:1511-1527; `DEFS.H`:2317).
 The English/Japanese original-media test verifies its 90x12 indexed image
-and index-10 alpha mask. C14 remains rejected by the viewport until source
-placement, direction, scaling and live event timing can be validated.
+and index-10 alpha mask. F31 G2028 and F0115:5668-5686 also admit its
+source-visible view cells; a controlled C14 on the original map-1 chain
+checks quarter-square placement and near/far cell exclusions. C14 remains
+rejected by the viewport until source direction, scaling and live event
+timing can be validated.
 
 For CSB, the requested `V2.2 Modern` presentation is the 3D mode.
 `Original` continues to use the source graphics. A finished bitmap art

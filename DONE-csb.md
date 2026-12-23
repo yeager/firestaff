@@ -9334,3 +9334,21 @@ index 10. A focused test using original English and Japanese `GRAPHICS.DAT`
 confirms a 90x12 decoded image, hash `6992168c`, and every alpha byte
 against the source index. This is a material receipt only: C14 GPU placement,
 direction, scale, live event timing and emulator parity remain open.
+
+## V2.2 F31 projectile source cell admission
+
+ReDMCSB `DUNVIEW.C` G2028:373 and F0115:5668-5686 determine which F31
+view squares and front/back cells can show C14 projectiles. The scene helper
+now reports that admission and the V2.2 quarter-square position. The
+English/Japanese original `DUNGEON.DAT` test attaches a source-format C14
+record to an authentic map-1 chain and checks its visible position and
+depth-zero, depth-three and off-table exclusions. This establishes bounded
+source cell admission, not GPU pixels or natural projectile timing.
+
+For a separate original-program boundary check, pcrecomp's use32 decoder
+read the first Phar Lap `fs:[0x20]` TBIOS call from each original F31
+program at edition-specific load-image offsets `0x248b0` (English) and
+`0x24a5c` (Japanese), after the P3 `0x200` load header. Both decode as a
+single far call. This confirms a usable x86 reference decoder for these
+specific bytes; it does not locate C14 rendering code or establish emulator
+visual parity.

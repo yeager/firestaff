@@ -77,6 +77,11 @@ int csb_v22_scene_explosion_position_pc34(
     const CSB_V22_SceneThing *explosion, int party_direction,
     int *out_visible, float *out_x, float *out_z);
 
+/* F31 F0115 source-visible C14 cells and quarter-square placement. */
+int csb_v22_scene_projectile_position_pc34(
+    const CSB_V22_SceneThing *projectile, int party_direction,
+    int *out_visible, float *out_x, float *out_z);
+
 /* F0115 source cell admission and quarter-square placement for a scroll. */
 int csb_v22_scene_scroll_position_pc34(
     const CSB_V22_SceneThing *scroll, int party_direction,

@@ -26,7 +26,7 @@ static int check_edition(const char *path)
     CSB_V22_SceneSnapshot snapshot;
     CSB_V22_SceneThings things, before;
     uint8_t *mummy, *extended;
-    float explosion_x, explosion_z;
+    float explosion_x, explosion_z, projectile_x, projectile_z;
     int visible;
     int old_size, ok = 0;
     if (csb_v1_dungeon_load_from_file(&dungeon, path) != 0 ||
@@ -87,6 +87,30 @@ static int check_edition(const char *path)
         explosion_x != (float)things.items[2].lateral ||
         explosion_z != -(float)things.items[2].depth)
         goto cleanup;
+    if (!csb_v22_scene_projectile_position_pc34(
+            &things.items[1], 1, &visible,
+            &projectile_x, &projectile_z) || !visible ||
+        projectile_x != (float)things.items[1].lateral - 0.25f ||
+        projectile_z != -(float)things.items[1].depth + 0.25f)
+        goto cleanup;
+    {
+        CSB_V22_SceneThing projectile = things.items[1];
+        projectile.view_square = 0;
+        if (!csb_v22_scene_projectile_position_pc34(
+                &projectile, 1, &visible,
+                &projectile_x, &projectile_z) || visible)
+            goto cleanup;
+        projectile.view_square = 11;
+        if (!csb_v22_scene_projectile_position_pc34(
+                &projectile, 1, &visible,
+                &projectile_x, &projectile_z) || !visible)
+            goto cleanup;
+        projectile.view_square = 16;
+        if (!csb_v22_scene_projectile_position_pc34(
+                &projectile, 1, &visible,
+                &projectile_x, &projectile_z) || visible)
+            goto cleanup;
+    }
     {
         CSB_V22_SceneThing uncentered = things.items[2];
         uncentered.explosion_centered = 0;
