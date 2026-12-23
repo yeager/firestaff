@@ -81,6 +81,7 @@ typedef struct {
 #if defined(FIRESTAFF_EXPERIMENTAL_DM2_GPU_SCENE)
     DM2_V2_GPUFrameOwner dm2PreviewOwner;
     int dm2PreviewOwnerTried;
+    int dm2PreviewReported;
 #endif
     SDL_Texture*  retiredTextures[8];
     int retiredTextureCount;
@@ -1717,9 +1718,15 @@ int M11_Render_QueueDm2V2GpuScene(const struct DM2_V2_LiveScene *scene)
             &frame, &scene->mesh)) return 0;
     texture = dm2_v2_gpu_frame_owner_texture(&g_state.dm2PreviewOwner,
                                                g_state.renderer);
-    return texture && M11_Render_SetNextViewportTexture(texture,
-        scene->viewport_rect.x, scene->viewport_rect.y,
-        scene->viewport_rect.w, scene->viewport_rect.h) == M11_RENDER_OK;
+    if (!texture || M11_Render_SetNextViewportTexture(texture,
+            scene->viewport_rect.x, scene->viewport_rect.y,
+            scene->viewport_rect.w, scene->viewport_rect.h) != M11_RENDER_OK)
+        return 0;
+    if (!g_state.dm2PreviewReported) {
+        fprintf(stderr, "firestaff: dm2-v2-gpu-preview active\n");
+        g_state.dm2PreviewReported = 1;
+    }
+    return 1;
 #else
     (void)scene;
     return 0;

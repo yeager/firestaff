@@ -9,7 +9,10 @@ back to it. The offscreen GPU test exercises the embedded shader queue and
 one-frame composition; the DOS New Game original-media regression still
 passes. A software-renderer fallback check and a separate experimental-option-off
 build and viewport test also pass.
-A real-window live preview and visual parity are not established.
+An original-media DOS CLI probe now reaches the first accepted New Game runtime
+frame at map 0 (1,8,N) and confirms the GPU preview became active; the same
+probe on SDL software reaches runtime without activating it. A real-window
+capture and visual parity are not established.
 
 An opt-in GPU-renderer test now draws the existing 3D scene on M11's own
 SDL GPU device, wraps its color target without CPU readback and presents it

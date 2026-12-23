@@ -8733,6 +8733,15 @@ if(FIRESTAFF_EXPERIMENTAL_DM2_GPU_SCENE)
             SKIP_RETURN_CODE 77
             ENVIRONMENT "SDL_VIDEODRIVER=offscreen;SDL_RENDER_DRIVER=software;FIRESTAFF_DM2_SCENE_VERT_SPV=${DM2_SCENE_VERT_SPV};FIRESTAFF_DM2_SCENE_FRAG_SPV=${DM2_SCENE_FRAG_SPV}"
             LABELS "dm2;gpu;viewport;software;offscreen;skip-safe")
+        add_test(NAME dm2_v2_gpu_live_dos_cli_real_media
+            COMMAND "${Python3_EXECUTABLE}"
+                "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_dm2_v2_gpu_live_cli.py"
+                "$<TARGET_FILE:firestaff>"
+                "$<TARGET_FILE:test_dm2_v2_gpu_m11_viewport>")
+        set_tests_properties(dm2_v2_gpu_live_dos_cli_real_media PROPERTIES
+            SKIP_RETURN_CODE 77
+            ENVIRONMENT "FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip;FIRESTAFF_DM2_SCENE_VERT_SPV=${DM2_SCENE_VERT_SPV};FIRESTAFF_DM2_SCENE_FRAG_SPV=${DM2_SCENE_FRAG_SPV}"
+            LABELS "dm2;gpu;viewport;dos;real-media;offscreen;skip-safe")
         add_dependencies(test_dm2_v2_gpu_door_material dm2_v2_door_panel_shaders)
         add_executable(test_dm2_v2_gpu_door_depth
             tests/test_dm2_v2_gpu_door_depth.c)

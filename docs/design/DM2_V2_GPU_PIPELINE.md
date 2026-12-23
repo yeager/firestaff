@@ -163,7 +163,10 @@ and queues the resulting texture for the authenticated 224x136 rectangle.
 M11 releases the owner before the renderer. Failed capture, missing GPU
 support or shader admission leaves the normal V1 view intact. The optional
 offscreen tests verify embedded-shader queueing, one-shot composition and
-the indexed fallback on SDL's software renderer;
-no walked real-window source comparison has validated the preview's geometry
-or appearance. Doors, record overlays, GDAT materials, IBL, shadows and
-post-processing remain pending.
+the indexed fallback on SDL's software renderer. A local original-media CLI
+regression reaches the DOS New Game
+runtime at map 0 (1,8,N), verifies the preview marker on SDL GPU and its
+absence on SDL software, and checks accepted real-asset V1 frame receipts.
+It does not compare the visible GPU pixels to DOS. No walked real-window source
+comparison has validated the preview's geometry or appearance. Doors, record
+overlays, GDAT materials, IBL, shadows and post-processing remain pending.

@@ -5874,7 +5874,9 @@ fixture; repair those fixtures independently before using them as sound proof.
 The opt-in development preview can now capture an accepted live DM2 frame
 and submit its source-derived mesh through the GPU frame owner, with embedded
 prototype shaders. Verify a walked original-media New Game view in a real
-window and compare against a matched retail capture. The preview omits special
+window and compare against a matched retail capture. The opt-in CLI probe has
+reached the first DOS New Game frame, but does not inspect its rendered pixels.
+The preview omits special
 tiles, record overlays, GDAT materials and doors; keep it out of normal play
 until those are resolved. It currently requires a SPIR-V-capable SDL GPU
 renderer, the experimental CMake option, V2.1 mode and an explicit environment
