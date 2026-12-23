@@ -28,6 +28,13 @@ int csb_v22_gl_frame_bridge_draw(
     uint8_t *frame_rgba, size_t frame_size, int frame_stride,
     int *out_quads);
 
+int csb_v22_gl_frame_bridge_set_temporal_aa(
+    CSB_V22_GLFrameBridge *bridge, int enabled);
+int csb_v22_gl_frame_bridge_reset_temporal_aa(
+    CSB_V22_GLFrameBridge *bridge);
+int csb_v22_gl_frame_bridge_set_motion_blur(
+    CSB_V22_GLFrameBridge *bridge, float strength);
+
 void csb_v22_gl_frame_bridge_close(CSB_V22_GLFrameBridge *bridge);
 
 #endif

@@ -831,6 +831,30 @@ int main(int argc, char **argv)
                         memcmp(bridged, frame, frame_bytes) == 0;
                 }
             }
+            if (composed) {
+                /* ReDMCSB DUNVIEW.C F0128 owns the source frame. Verify
+                 * V2.2-only history controls through the frame bridge,
+                 * including return to the exact source-composed frame. */
+                composed = !csb_v22_gl_frame_bridge_set_temporal_aa(
+                        &bridge, 2) &&
+                    !csb_v22_gl_frame_bridge_set_motion_blur(
+                        &bridge, -0.1f) &&
+                    csb_v22_gl_frame_bridge_set_temporal_aa(&bridge, 1) &&
+                    csb_v22_gl_frame_bridge_set_motion_blur(&bridge, 0.25f) &&
+                    csb_v22_gl_frame_bridge_draw(
+                        &bridge, profile, runtime, initial_palette,
+                        view_projection, bridged, frame_bytes, FRAME_W * 4,
+                        &viewport_quads) &&
+                    csb_v22_gl_frame_bridge_reset_temporal_aa(&bridge) &&
+                    csb_v22_gl_frame_bridge_set_motion_blur(&bridge, 0.0f) &&
+                    csb_v22_gl_frame_bridge_set_temporal_aa(&bridge, 0) &&
+                    csb_v22_gl_frame_bridge_draw(
+                        &bridge, profile, runtime, initial_palette,
+                        view_projection, bridged, frame_bytes, FRAME_W * 4,
+                        &viewport_quads) &&
+                    memcmp(bridged, frame, frame_bytes) == 0 &&
+                    SDL_GL_GetCurrentContext() == context;
+            }
         }
         csb_v22_gl_frame_bridge_close(&bridge);
         free(view);

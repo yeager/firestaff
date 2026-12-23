@@ -147,3 +147,28 @@ int csb_v22_gl_session_draw(
     *out_quads = quads;
     return 1;
 }
+
+int csb_v22_gl_session_set_temporal_aa(
+    CSB_V22_GLSession *session, int enabled)
+{
+    CSB_V22_GLSessionState *state = session
+        ? (CSB_V22_GLSessionState *)session->state : NULL;
+    return state && csb_v22_gl_viewport_set_temporal_aa(
+        &state->viewport, enabled);
+}
+
+int csb_v22_gl_session_reset_temporal_aa(CSB_V22_GLSession *session)
+{
+    CSB_V22_GLSessionState *state = session
+        ? (CSB_V22_GLSessionState *)session->state : NULL;
+    return state && csb_v22_gl_viewport_reset_temporal_aa(&state->viewport);
+}
+
+int csb_v22_gl_session_set_motion_blur(
+    CSB_V22_GLSession *session, float strength)
+{
+    CSB_V22_GLSessionState *state = session
+        ? (CSB_V22_GLSessionState *)session->state : NULL;
+    return state && csb_v22_gl_viewport_set_motion_blur(
+        &state->viewport, strength);
+}

@@ -78,3 +78,24 @@ int csb_v22_gl_frame_bridge_draw(
     if (out_quads) *out_quads = quads;
     return 1;
 }
+
+int csb_v22_gl_frame_bridge_set_temporal_aa(
+    CSB_V22_GLFrameBridge *bridge, int enabled)
+{
+    return bridge && csb_v22_gl_session_set_temporal_aa(
+        &bridge->session, enabled);
+}
+
+int csb_v22_gl_frame_bridge_reset_temporal_aa(
+    CSB_V22_GLFrameBridge *bridge)
+{
+    return bridge && csb_v22_gl_session_reset_temporal_aa(
+        &bridge->session);
+}
+
+int csb_v22_gl_frame_bridge_set_motion_blur(
+    CSB_V22_GLFrameBridge *bridge, float strength)
+{
+    return bridge && csb_v22_gl_session_set_motion_blur(
+        &bridge->session, strength);
+}

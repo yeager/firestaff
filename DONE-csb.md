@@ -8873,3 +8873,17 @@ change, including every currently supported creature, floor object,
 palette rebuild, frame rejection and exact restore checks. This tests
 rendering and cache invalidation for the probe scenes; live session
 memory use and frame time under natural gameplay remain unmeasured.
+
+## V2.2 owned bridge temporal and motion controls
+
+The CSB-owned GL session and frame bridge now expose temporal AA enable,
+history reset and motion-blur strength to a future M11 V2.2 caller. These
+controls change only renderer history and postprocess state; ReDMCSB
+`DUNVIEW.C` F0128:2750-2814 remains the owner of the source dungeon frame.
+
+The complete original-media GPU probe passes with both F31 English and
+Japanese editions. It rejects invalid control values, enables and resets
+history, preserves the caller's GL context, and returns exactly to the
+source-composed frame after disabling the effects. Lower-level renderer
+probe deltas verify the effects themselves. This does not establish a
+live M11 enable/reset policy, moving-gameplay quality or emulator parity.

@@ -3610,7 +3610,9 @@ static original actors and a shifted projection. Connect its enable/reset
 policy to V2.2 mode and live camera lifetime; measure moving actors,
 disocclusion, palette cycles and frame pacing. Actor geometry and aspect
 changes reset history; bounded translation now supplies actor motion in the
-isolated renderer. Live actor identity, actual source movement and M11
+isolated renderer. The owned frame bridge exposes enable/reset and motion
+blur strength to a future M11 caller; no live policy has been selected.
+Live actor identity, actual source movement and M11
 motion-blur policy remain open.
 The isolated V2.2 renderer now adds subtle near-depth contact occlusion
 to the shared scene/actor display. A real light-space shadow pass, light

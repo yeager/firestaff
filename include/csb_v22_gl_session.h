@@ -26,6 +26,14 @@ int csb_v22_gl_session_draw(
     uint8_t *output_rgba, size_t output_size, int output_stride,
     int *out_quads);
 
+/* Configure the 3D postprocess without advancing source game state.
+ * Reset temporal history on mode switches or discontinuous source frames. */
+int csb_v22_gl_session_set_temporal_aa(
+    CSB_V22_GLSession *session, int enabled);
+int csb_v22_gl_session_reset_temporal_aa(CSB_V22_GLSession *session);
+int csb_v22_gl_session_set_motion_blur(
+    CSB_V22_GLSession *session, float strength);
+
 void csb_v22_gl_session_close(CSB_V22_GLSession *session);
 
 #endif

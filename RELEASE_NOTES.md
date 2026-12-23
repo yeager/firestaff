@@ -1,5 +1,9 @@
 # Unreleased development notes
 
+- Expose CSB V2.2 temporal AA history and motion-blur controls through
+  the isolated 3D frame bridge; English/Japanese original-media probes
+  verify the controls and exact return to the source-composed frame.
+
 - Allocate CSB V2.2 creature and floor-object silhouette cache entries
   when first used, instead of reserving every source aspect at startup.
   English/Japanese original-media GPU probes still pass.
