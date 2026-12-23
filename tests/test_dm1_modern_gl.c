@@ -71,6 +71,34 @@ int main(void){
   free(beforeHdr);free(beforeMaterial);
  }
  {
+  uint8_t raw[N*4],resolved[N*4];
+  int changed=0,boundary=0;
+  camera.previousX=camera.x;camera.previousZ=camera.z;
+  camera.previousYawRadians=camera.yawRadians;
+  dm1_modern_gl_temporal_reset(&backend);
+  assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
+  assert(dm1_modern_gl_temporal_resolve(&backend,0.9f,1));
+  assert(dm1_modern_scene_set_cell(&scene,8,5,1,2));
+  assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
+  assert(dm1_modern_gl_present_rgba8(&backend,raw,W*4,1.0f,0.0f,1.0f));
+  assert(dm1_modern_gl_temporal_resolve(&backend,0.9f,0));
+  assert(dm1_modern_gl_present_rgba8(&backend,resolved,W*4,1.0f,0.0f,1.0f));
+  for(int y=1;y<H-1;y++)for(int x=1;x<W-1;x++){
+   size_t pixel=(size_t)y*W+x;
+   if(frame.materialId[pixel]!=2)continue;
+   changed++;
+   if(frame.materialId[pixel-1]==0||frame.materialId[pixel+1]==0)boundary++;
+   assert(!memcmp(raw+pixel*4,resolved+pixel*4,4));
+  }
+  assert(changed>100&&boundary>10);
+  printf("Modern TAA material swap %d current pixels, %d edge pixels: stale history rejected\n",
+         changed,boundary);
+  assert(dm1_modern_scene_set_cell(&scene,8,5,1,0));
+  dm1_modern_gl_temporal_reset(&backend);
+  camera.previousX=5.4f;
+  assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
+ }
+ {
   Dm1ModernFrame reference={0};
   int mismatch=0,compared=0;
   float error=0.0f,colorError=0.0f;

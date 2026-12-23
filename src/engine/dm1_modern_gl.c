@@ -94,7 +94,7 @@ typedef struct GlVertex {
 typedef struct GlState {
  GlApi gl;
  GLuint program,presentProgram,temporalProgram,vao,vbo,fbo,presentFbo,presentTexture,hdr,material,normal,velocity,depth;
- GLuint temporalFbo[2],temporalColor[2],temporalMeta[2];
+ GLuint temporalFbo[2],temporalColor[2],temporalMeta[2],temporalMaterial[2];
  GLuint contactFbo,contactTexture;
  int contactApplied;
  int temporalIndex,temporalValid,temporalResolved;
@@ -439,12 +439,15 @@ static const char *present_fragment_shader=
 static const char *temporal_fragment_shader=
  "#version 330 core\n"
  "uniform sampler2D hdrMap,velocityMap,normalMap,depthMap,historyColor,historyMeta;\n"
+ "uniform usampler2D materialMap,historyMaterial;\n"
  "uniform float historyWeight; uniform int historyValid;\n"
  "layout(location=0) out vec4 resolvedColor;\n"
  "layout(location=1) out vec4 resolvedMeta;\n"
+ "layout(location=2) out uint resolvedMaterial;\n"
  "void main(){\n"
  " ivec2 p=ivec2(gl_FragCoord.xy),size=textureSize(hdrMap,0);\n"
  " vec3 current=texelFetch(hdrMap,p,0).rgb;\n"
+ " uint material=texelFetch(materialMap,p,0).r;\n"
  " vec3 normal=texelFetch(normalMap,p,0).rgb;\n"
  " float depthSample=texelFetch(depthMap,p,0).r;\n"
  " float depth=3.2/(64.0-depthSample*63.95);\n"
@@ -453,7 +456,8 @@ static const char *temporal_fragment_shader=
  " float blend=0.0;vec3 prior=vec3(0);\n"
  " if(historyValid!=0&&all(greaterThanEqual(old,ivec2(0)))&&all(lessThan(old,size))){\n"
  "  vec4 meta=texelFetch(historyMeta,old,0);\n"
- "  if(dot(normal,meta.rgb)>0.85&&abs(depth-meta.a)<0.1+depth*0.05){\n"
+ "  if(texelFetch(historyMaterial,old,0).r==material&&\n"
+ "     dot(normal,meta.rgb)>0.85&&abs(depth-meta.a)<0.1+depth*0.05){\n"
  "   blend=historyWeight;prior=texelFetch(historyColor,old,0).rgb;\n"
  "  }\n"
  " }\n"
@@ -466,6 +470,7 @@ static const char *temporal_fragment_shader=
  " }\n"
  " resolvedColor=vec4(mix(current,clamp(prior,lo,hi),blend),1);\n"
  " resolvedMeta=vec4(normal,depth);\n"
+ " resolvedMaterial=material;\n"
  "}\n";
 
 static GLuint compile_shader(GlApi *g,GLenum kind,const char *text){
@@ -568,6 +573,8 @@ void dm1_modern_gl_destroy(Dm1ModernGl *backend){
   if(state->temporalColor[1])state->gl.DeleteTextures(1,&state->temporalColor[1]);
   if(state->temporalMeta[0])state->gl.DeleteTextures(1,&state->temporalMeta[0]);
   if(state->temporalMeta[1])state->gl.DeleteTextures(1,&state->temporalMeta[1]);
+  if(state->temporalMaterial[0])state->gl.DeleteTextures(1,&state->temporalMaterial[0]);
+  if(state->temporalMaterial[1])state->gl.DeleteTextures(1,&state->temporalMaterial[1]);
   if(state->material)state->gl.DeleteTextures(1,&state->material);
   if(state->normal)state->gl.DeleteTextures(1,&state->normal);
   if(state->velocity)state->gl.DeleteTextures(1,&state->velocity);
@@ -1509,13 +1516,20 @@ static int ensure_temporal_targets(GlState *s){
  }
  if(s->temporalFbo[0]&&s->temporalFbo[1])return 1;
  for(pass=0;pass<2;pass++){
-  GLenum attachments[2]={GL_COLOR_ATTACHMENT0,GL_COLOR_ATTACHMENT1};
+  GLenum attachments[3]={GL_COLOR_ATTACHMENT0,GL_COLOR_ATTACHMENT1,
+                         GL_COLOR_ATTACHMENT2};
   if(s->temporalFbo[pass])continue;
   if(!s->temporalColor[pass])
    s->temporalColor[pass]=make_texture(g,s->width,s->height,GL_RGBA16F,GL_RGBA,GL_FLOAT);
   if(!s->temporalMeta[pass])
    s->temporalMeta[pass]=make_texture(g,s->width,s->height,GL_RGBA16F,GL_RGBA,GL_FLOAT);
-  if(!s->temporalColor[pass]||!s->temporalMeta[pass])goto fail;
+  /* Normal XYZ and depth fill the float metadata target; keep exact material
+   * identity in a small integer target so same-depth swaps reject history. */
+  if(!s->temporalMaterial[pass])
+   s->temporalMaterial[pass]=make_texture(g,s->width,s->height,
+                                       GL_R16UI,GL_RED_INTEGER,GL_UNSIGNED_SHORT);
+  if(!s->temporalColor[pass]||!s->temporalMeta[pass]||
+     !s->temporalMaterial[pass])goto fail;
   g->GenFramebuffers(1,&s->temporalFbo[pass]);
   if(!s->temporalFbo[pass])goto fail;
   g->BindFramebuffer(GL_FRAMEBUFFER,s->temporalFbo[pass]);
@@ -1523,7 +1537,9 @@ static int ensure_temporal_targets(GlState *s){
                            s->temporalColor[pass],0);
   g->FramebufferTexture2D(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT1,GL_TEXTURE_2D,
                            s->temporalMeta[pass],0);
-  g->DrawBuffers(2,attachments);
+  g->FramebufferTexture2D(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT2,GL_TEXTURE_2D,
+                           s->temporalMaterial[pass],0);
+  g->DrawBuffers(3,attachments);
   if(g->CheckFramebufferStatus(GL_FRAMEBUFFER)!=GL_FRAMEBUFFER_COMPLETE){
    g->DeleteFramebuffers(1,&s->temporalFbo[pass]);
    s->temporalFbo[pass]=0;
@@ -1564,6 +1580,8 @@ int dm1_modern_gl_temporal_resolve(Dm1ModernGl *backend,float historyWeight,
  uniform_integer(g,s->temporalProgram,"depthMap",3);
  uniform_integer(g,s->temporalProgram,"historyColor",4);
  uniform_integer(g,s->temporalProgram,"historyMeta",5);
+ uniform_integer(g,s->temporalProgram,"materialMap",6);
+ uniform_integer(g,s->temporalProgram,"historyMaterial",7);
  uniform1(g,s->temporalProgram,"historyWeight",fmaxf(0.0f,fminf(0.98f,historyWeight)));
  uniform_integer(g,s->temporalProgram,"historyValid",s->temporalValid);
  g->ActiveTexture(GL_TEXTURE0);g->BindTexture(GL_TEXTURE_2D,
@@ -1573,6 +1591,8 @@ int dm1_modern_gl_temporal_resolve(Dm1ModernGl *backend,float historyWeight,
  g->ActiveTexture(GL_TEXTURE3);g->BindTexture(GL_TEXTURE_2D,s->depth);
  g->ActiveTexture(GL_TEXTURE4);g->BindTexture(GL_TEXTURE_2D,s->temporalColor[s->temporalIndex]);
  g->ActiveTexture(GL_TEXTURE5);g->BindTexture(GL_TEXTURE_2D,s->temporalMeta[s->temporalIndex]);
+ g->ActiveTexture(GL_TEXTURE6);g->BindTexture(GL_TEXTURE_2D,s->material);
+ g->ActiveTexture(GL_TEXTURE7);g->BindTexture(GL_TEXTURE_2D,s->temporalMaterial[s->temporalIndex]);
  g->BindVertexArray(s->vao);g->DrawArrays(GL_TRIANGLES,0,3);
  g->BindFramebuffer(GL_FRAMEBUFFER,0);
  s->temporalIndex=next;s->temporalValid=1;s->temporalResolved=1;

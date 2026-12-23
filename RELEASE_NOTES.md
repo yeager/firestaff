@@ -13,6 +13,10 @@
 - Keep physical Escape from exiting a live DM2 dungeon; an explicit host
   Back command still returns to the launcher.
 
+- Modern DM1 GPU temporal AA now records material identity in its history and
+  rejects prior color when a wall, door, or object replaces a surface at the
+  same depth. A material-swap regression reproduces the former ghosting.
+
 - Modern DM1 velocity blur now keeps each tap on the current material, so
   moving item and creature silhouettes do not pull wall or floor color across
   their edges. CPU and GPU presentation remain closely matched.

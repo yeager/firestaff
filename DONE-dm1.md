@@ -10771,3 +10771,13 @@ with the current pixel. The exact CPU split-material fixture passes; the
 moving-source-sprite CPU/GPU 96x64 presentation differs by 1.829/255 mean
 absolute LDR channel value. Warm GPU blur presentation costs 0.060 ms/frame
 at that resolution. This fixes a postprocess bleed, not source-art parity.
+
+## Modern GPU temporal material history (2026-12-23)
+
+GPU TAA now stores material IDs beside its HDR and normal/depth history and
+rejects prior color when a reprojected pixel changes material. A focused wall
+material swap at unchanged geometry passes with byte-identical current-color
+presentation on changed pixels; the old GPU object fails that regression.
+Stable-material HDRI TAA still passes. Five-run median warm 448x272 resolve
+and present measured 0.438 ms versus 0.400 ms before this change. The CPU
+temporal history remains independent and has no material-ID rejection yet.
