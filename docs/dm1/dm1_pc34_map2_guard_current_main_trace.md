@@ -807,3 +807,19 @@ the route must change the live Eye position or defeat it. This topology
 observation did not move the party or advance the campaign. The completed
 local receipt is `.codex-scratch/map5-exit-topology`, with the original
 20-key profile and unchanged original archive hash.
+
+## Reverse southern button order trial
+
+A reversible controller trial selected button169 before button170 with
+IAIDO in the exposed front cell and the same original 20-key resource
+profile. Door72 opened through public input. The first button's F0791
+rectangle was `(105,63)`, size `12x28`; its C06 bit registered at T31748.
+Two subsequent public Katana actions reduced Eye43 from 81 to 55 HP.
+At T31786 the party was still at `(20,23,W)` with HP `34/13/38`.
+The 24/40/24 safety gate stopped the route before button170 or the third
+Iron key. Reversing the button order therefore did not establish a safe
+Eye bypass. The run exited 1, preserved the original archive hash, and
+has local log SHA-256
+`5d3117c5f3b6953bca1980c862ebc5645999cf823e1aa117c790de013cd1ab69`
+in `.codex-scratch/map5-eye-reverse-buttons-resumed`. Trial controller
+changes were reverted.
