@@ -1211,7 +1211,8 @@ int main(void)
         strcmp(getenv("FIRESTAFF_DM1_T447_DOOR_FRAME_PROBE"), "1") == 0;
     const int retreatProbe = getenv("FIRESTAFF_DM1_MUMMY_RETREAT_PROBE") &&
         strcmp(getenv("FIRESTAFF_DM1_MUMMY_RETREAT_PROBE"), "1") == 0;
-    const int diagnosticProbe = artProbe || nextFrameAudit || itemProbe || doorProbe || retreatProbe;
+    const int projectileProbe = getenv("FIRESTAFF_DM1_PUBLIC_PROJECTILE_PROBE") != NULL;
+    const int diagnosticProbe = artProbe || nextFrameAudit || itemProbe || doorProbe || retreatProbe || projectileProbe;
     M11_GameViewState state;
     static const M12_MenuInput route_to_c127[] = {
         M12_MENU_INPUT_UP, M12_MENU_INPUT_UP, M12_MENU_INPUT_UP,
@@ -1642,6 +1643,138 @@ int main(void)
         int ok = verify_next_public_mummy_source_frame(&state, &eventAudit);
         M11_GameView_Shutdown(&state);
         return ok ? 0 : 1;
+    }
+    if (projectileProbe) {
+        unsigned char projectileFrame[320u * 200u];
+        int slot;
+        printf("PUBLIC_PROJECTILE_SETUP tick=%u party=(%d,%d,%d) leaderHand=%04x\n",
+               state.world.gameTick, state.world.party.mapX,
+               state.world.party.mapY, state.world.party.direction,
+               DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(&state));
+        for (slot = 0; slot < CHAMPION_SLOT_COUNT; ++slot)
+            if (state.world.party.champions[0].inventory[slot] != THING_NONE)
+                printf("PUBLIC_PROJECTILE_INVENTORY slot=%d thing=%04x\n",
+                       slot, state.world.party.champions[0].inventory[slot]);
+        {
+            int box = M11_GameView_GetV1InventorySourceSlotBoxForChampionSlot(2);
+            int x = 0, y = 0, w = 0, h = 0, index;
+            M11_Dm1ProjectileHostPresentationReceipt projectileReceipt = {0};
+            int projectileOk = 0;
+            M11_GameView_Draw(&state, projectileFrame, 320, 200);
+            (void)M11_GameView_HandlePointerButton(&state, 54, 14,
+                M11_DM1_MOUSE_MASK_LEFT);
+            (void)M11_GameView_HandlePointerButtonRelease(&state, 54, 14,
+                M11_DM1_MOUSE_MASK_LEFT);
+            printf("PUBLIC_PROJECTILE_INVENTORY_OPEN active=%d box=%d\n",
+                   state.inventoryPanelActive, box);
+            if (box >= 0 && M11_GameView_GetV1InventorySourceSlotBoxZone(
+                    box, &x, &y, &w, &h)) {
+                M11_GameView_Draw(&state, projectileFrame, 320, 200);
+                (void)M11_GameView_HandlePointerButton(&state, x + w / 2,
+                    33 + y + h / 2, M11_DM1_MOUSE_MASK_LEFT);
+                (void)M11_GameView_HandlePointerButtonRelease(&state,
+                    x + w / 2, 33 + y + h / 2, M11_DM1_MOUSE_MASK_LEFT);
+            }
+            printf("PUBLIC_PROJECTILE_PICK hand=%04x slot2=%04x\n",
+                   DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(&state),
+                   state.world.party.champions[0].inventory[2]);
+            M11_GameView_Draw(&state, projectileFrame, 320, 200);
+            (void)M11_GameView_HandlePointerButton(&state, 54, 14,
+                M11_DM1_MOUSE_MASK_LEFT);
+            (void)M11_GameView_HandlePointerButtonRelease(&state, 54, 14,
+                M11_DM1_MOUSE_MASK_LEFT);
+            M11_GameView_Draw(&state, projectileFrame, 320, 200);
+            (void)M11_GameView_HandlePointerButton(&state, 80, 60,
+                M11_DM1_MOUSE_MASK_LEFT);
+            (void)M11_GameView_HandlePointerButtonRelease(&state, 80, 60,
+                M11_DM1_MOUSE_MASK_LEFT);
+            printf("PUBLIC_PROJECTILE_THROW tick=%u hand=%04x active=%d\n",
+                   state.world.gameTick,
+                   DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(&state),
+                   state.world.projectiles.count);
+            for (index = 0; index < PROJECTILE_LIST_CAPACITY; ++index)
+                if (state.world.projectiles.entries[index].reserved3)
+                    printf("PUBLIC_PROJECTILE_LIVE slot=%d map=%d cell=(%d,%d,%d) associated=%04x\n",
+                           index, state.world.projectiles.entries[index].mapIndex,
+                           state.world.projectiles.entries[index].mapX,
+                           state.world.projectiles.entries[index].mapY,
+                           state.world.projectiles.entries[index].cell,
+                           (unsigned short)state.world.projectiles.entries[index].reserved1);
+            M11_GameView_Draw(&state, projectileFrame, 320, 200);
+            M11_GameView_GetDm1ProjectileHostPresentationReceipt(&projectileReceipt);
+            printf("PUBLIC_PROJECTILE_RECEIPT tick=%u valid=%d gfx=%d rect=(%d,%d,%d,%d)\n",
+                   state.world.gameTick, projectileReceipt.valid,
+                   projectileReceipt.graphicsId, projectileReceipt.destinationX,
+                   projectileReceipt.destinationY, projectileReceipt.destinationW,
+                   projectileReceipt.destinationH);
+            {
+                unsigned char rgba[224u * 136u * 4u];
+                uint8_t palette[256][3];
+                unsigned int width = 0, height = 0, opaque = 0, matching = 0;
+                unsigned int checksum = 2166136261u;
+                int copied = M11_GameView_CopyDm1ProjectileProjectedRgba(
+                    &state, rgba, sizeof(rgba), &width, &height);
+                int px, py, i;
+                if (copied && M11_Render_CopyIndexedPaletteRgb8(palette)) {
+                    for (i = 16 * 3; i < 32 * 3; ++i)
+                        checksum = (checksum ^ ((unsigned char*)palette)[i]) *
+                            16777619u;
+                    for (py = 0; py < (int)height; ++py)
+                        for (px = 0; px < (int)width; ++px) {
+                            size_t source = ((size_t)py * width + px) * 4u;
+                            size_t target = (size_t)(projectileReceipt.destinationY + py) *
+                                320u + (size_t)(projectileReceipt.destinationX + px);
+                            if (!rgba[source + 3u]) continue;
+                            ++opaque;
+                            if (!memcmp(rgba + source,
+                                    palette[projectileFrame[target]], 3u))
+                                ++matching;
+                        }
+                }
+                projectileOk = state.world.gameTick == 448u &&
+                    state.world.party.mapIndex == 1 &&
+                    state.world.party.mapX == 6 && state.world.party.mapY == 0 &&
+                    state.world.party.direction == 2 &&
+                    state.world.party.champions[0].inventory[2] == THING_NONE &&
+                    DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(&state) == THING_NONE &&
+                    state.world.projectiles.entries[0].reserved3 &&
+                    (unsigned short)state.world.projectiles.entries[0].reserved1 == 0x9827u &&
+                    projectileReceipt.valid && projectileReceipt.projectileLane &&
+                    projectileReceipt.sourceMapIndex == 1 &&
+                    projectileReceipt.sourceMapX == 6 &&
+                    projectileReceipt.sourceMapY == 0 &&
+                    projectileReceipt.sourceProjectileSlot == 0 &&
+                    projectileReceipt.objectMaterial == 1 &&
+                    projectileReceipt.graphicsId == 523 &&
+                    projectileReceipt.destinationX == 39 &&
+                    projectileReceipt.destinationY == 68 &&
+                    projectileReceipt.destinationW == 54 &&
+                    projectileReceipt.destinationH == 13 &&
+                    projectileReceipt.transparentColor == 10 &&
+                    projectileReceipt.flipFlags == 0 && copied &&
+                    width == 54u && height == 13u &&
+                    opaque == 438u && matching == opaque &&
+                    checksum == 0xa74b609bu;
+                printf("PUBLIC_PROJECTILE_ART owner=%d:%d,%d slot=%d object=%d "
+                       "flip=%d transparent=%d copied=%d size=(%u,%u) "
+                       "opaque=%u matching=%u palette16=%08x\n",
+                       projectileReceipt.sourceMapIndex,
+                       projectileReceipt.sourceMapX,
+                       projectileReceipt.sourceMapY,
+                       projectileReceipt.sourceProjectileSlot,
+                       projectileReceipt.objectMaterial,
+                       projectileReceipt.flipFlags,
+                       projectileReceipt.transparentColor,
+                       copied, width, height, opaque, matching, checksum);
+                if (!projectileOk) {
+                    fputs("FAIL: public source projectile art receipt differs\n", stderr);
+                    M11_GameView_Shutdown(&state);
+                    return 1;
+                }
+            }
+        }
+        M11_GameView_Shutdown(&state);
+        return 0;
     }
     if (retreatProbe) {
         int ok = probe_legal_mummy_retreat(&state, &eventAudit);
