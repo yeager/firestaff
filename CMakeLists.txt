@@ -15369,6 +15369,15 @@ if(BUILD_TESTING)
             COMMAND test_m11_dm1_side_wall_ornament_host_presentation_receipt
             WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
         )
+        add_test(
+            NAME m11_dm1_d0_walls_pc34
+            COMMAND test_m11_dm1_side_wall_ornament_host_presentation_receipt
+            WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+        )
+        set_tests_properties(m11_dm1_d0_walls_pc34 PROPERTIES
+            SKIP_RETURN_CODE 77
+            ENVIRONMENT "FIRESTAFF_DM1_DATA_DIR=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/dos_extract/Dungeon-Master_DOS_EN_Version-34/DATA;FIRESTAFF_DM1_D0_WALLS_ONLY=1"
+            LABELS "dm1;pc34;real-media;graphics;skip-safe")
         set_tests_properties(m11_dm1_live_wall_ornament_pc34 PROPERTIES
             SKIP_RETURN_CODE 77
             ENVIRONMENT "FIRESTAFF_DM1_DATA_DIR=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/dos_extract/Dungeon-Master_DOS_EN_Version-34/DATA;FIRESTAFF_DM1_LIVE_ORNAMENT_ONLY=1"
