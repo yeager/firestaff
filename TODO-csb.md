@@ -3879,6 +3879,12 @@ Resolve the F31 presentation path or locate authenticated full-size
 art before admitting Ruster into the 3D viewport. The isolated decoder
 check proves the shipped dimensions, not how the original game presents
 or omits this creature.
+
+The original English and Japanese F31 startup `DUNGEON.DAT` files each
+contain only 12 group records: five Rockpiles and seven Mummies. Their
+absence of Ruster, Materializer and Lord Order does not establish
+absence from saves or later dungeon data; obtain a matched emulator
+encounter before changing the three guarded 3D aspect paths.
 ## V2.2 live Water Elemental verification
 
 The isolated 3D viewport draws original F31 Water Elemental front/

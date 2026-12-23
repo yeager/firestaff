@@ -9079,3 +9079,14 @@ the exact odd-viewport frame and palette-upload state. The English
 120-frame source-actor sample measured 1.441 ms p95 in a quiet run;
 another concurrent-load run measured 7.134 ms p95. Live M11 GL state
 and frame pacing remain open.
+
+## V2.2 original F31 startup creature inventory
+
+ReDMCSB `DEFS.H`:394-402 encodes group type/index in Thing handles;
+`DUNGEON.C` F0156 indexes their records. A read-only count through the
+local CSB dungeon loader found 12 group records in each original F31
+English and Japanese `DUNGEON.DAT`: five type-7 Rockpiles and seven
+type-10 Mummies. Neither startup dungeon contains Ruster (5),
+Materializer (19) or Lord Order (25). This confirms the isolated
+startup-media probes cannot demonstrate those three species in natural
+gameplay. It does not inventory saves or later loaded dungeons.
