@@ -135,3 +135,50 @@ closed. ReDMCSB DUNVIEW.C F0111 and DUNGEON.C
 F0173/F0174 own those source decisions; `src/engine/m11_game_view.c` uses
 the same helpers in `m11_dm1_door_panel_graphic` and
 `m11_dm1_door_ornament_info`.
+
+## Original PC34 D1C partial-door pixel receipt
+
+A controlled original-media route recruited CHANI from the Hall mirror and
+stepped onto the Hall pressure plate. The Firestaff source runtime recorded
+map0 door `(5,9)` raw `0x93`, `0x92`, `0x91`, `0x90` at ticks 288–291, which
+are states 3, 2, 1, 0. Turning left during the first partial state produced
+party `(6,9,W)` at tick 288, raw `0x93`. This diagnostic used the original
+PC34 archive and public movement/click input. An unrelated D3 floor-plate
+visual assertion in the existing monster test was bypassed only for the
+temporary trace; its source file was restored. The normal test remains
+unchanged.
+
+The same input sequence ran in local DOSBox-X 2026.08.02. Its first
+partial-door frame showed the D1C vertical grate; the next distinct frame
+showed the shorter panel, then a fully open frame. The emulator's internal
+tick was not read, so state assignment comes from source-panel pixel matching
+and the controlled Firestaff raw-square receipt. Original D1 graphic 248
+(96×88), clipped through authenticated C696/F0635, matched **3,339/3,339**
+opaque source pixels in the first partial frame (state 3) and
+**1,015/1,015** in the shorter frame (state 1). The state-1 to open change
+occupied exactly screen rectangle `(64,48)–(159,70)`, the 96×23 C696 span.
+The local [pixel comparison probe](../../scripts/probes/dm1_pc34_partial_emulator_pixels.py)
+reproduces these counts from caller-provided private captures. It requires
+Pillow; no original frames or panel pixels are committed.
+
+At the same tick-288 `(6,9,W)` pose, the existing classic indexed frame,
+expanded with the original LIGHT0 VGA palette, differed from the DOSBox-X
+frame at **0/30,464 viewport pixels**. This D1C vertical partial case needs
+no classic renderer change. Full-frame differences were 219 pixels outside
+the viewport, so this is a viewport receipt. Private diagnostics remain
+under `.codex-scratch/pc34-partial-emulator2`, `pc34-partial-source`, and
+`classic-partial.pgm`; SHA-256 values for the three emulator frames are
+`25b354d2b1f8e5ef72057aa6507ffc01ef0796ba65224ce44e117d2cf4bcf755`,
+`3e542f1b30cbfe1525a86033e99ac400418fd658cbb57aca3187312e1f9ad46f`,
+and `eb4fb03798ebeaccf59b881aa005c16ac035c6277b34c05a885def9e33528ef5`.
+The DOSBox capture script's multi-frame health gate flagged the last open
+frame as a duplicate of its predecessor; those frames are intentionally
+treated as one stable open state. The first partial and shorter frames are
+distinct.
+
+The `(5,9)` door square has only Door Thing `0x0099` (type 0, cell 0).
+F0115 pass 1 and pass 2 therefore have no source object on that square to
+reorder. The scheduler did execute its pass-1, panel and foreground phases,
+but this pose does not validate rear/front Thing overlap. D3 split doors and
+doors with rear/front Things still require independent original-media
+receipts; the live GPU door gate remains closed.
