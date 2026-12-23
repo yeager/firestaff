@@ -26,6 +26,12 @@ vec3 tone_map_scene(vec3 color) {
                  (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
 }
 
+vec3 encode_srgb(vec3 linear_rgb) {
+    vec3 x = clamp(linear_rgb, 0.0, 1.0);
+    return mix(x * 12.92, 1.055 * pow(x, vec3(1.0 / 2.4)) - 0.055,
+               greaterThan(x, vec3(0.0031308)));
+}
+
 void main() {
     vec3 n = normalize(world_normal);
     vec3 v = normalize(scene.camera_position.xyz - world_position);
@@ -54,7 +60,11 @@ void main() {
         vec4 source = texture(face_image,
             scene.material_uv_rect.xy + uv * scene.material_uv_rect.zw);
         if (source.a < 0.5) discard;
-        albedo = source.rgb;
+        // Accepted IMG3 panels already carry source light and palette.
+        // The live target is UNORM, so restore display RGB without applying
+        // a second GGX light, fog, exposure, or tone curve to these pixels.
+        out_color = vec4(encode_srgb(source.rgb), source.a);
+        return;
     }
     vec3 f0 = mix(vec3(0.04), albedo, metallic);
     vec3 f = f0 + (1.0 - f0) * pow(1.0 - vh, 5.0);

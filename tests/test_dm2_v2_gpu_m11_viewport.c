@@ -274,9 +274,9 @@ int main(int argc, char **argv)
         M11_Render_PresentIndexed(framebuffer, 320, 200) != M11_RENDER_OK ||
         !read_rgb(renderer, 112, 108, flat_face)) goto done;
     wall.skproject_cell = 3u;
-    wall_rgba[4] = 16u;
-    wall_rgba[5] = 200u;
-    wall_rgba[6] = 16u;
+    wall_rgba[4] = 128u;
+    wall_rgba[5] = 64u;
+    wall_rgba[6] = 32u;
     wall.source_x = 1u;
     wall.source_width = wall.source_height = 1u;
     walls.mask = UINT32_C(1) << 3;
@@ -296,8 +296,28 @@ int main(int argc, char **argv)
         M11_Render_PresentIndexed(framebuffer, 320, 200) != M11_RENDER_OK ||
         !read_rgb(renderer, 112, 108, textured_face) ||
         memcmp(flat_face, textured_face, sizeof(flat_face)) == 0 ||
-        textured_face[1] <= textured_face[0])
+        abs((int)textured_face[0] - 128) > 1 ||
+        abs((int)textured_face[1] - 64) > 1 ||
+        abs((int)textured_face[2] - 32) > 1)
         goto done;
+    frame.light_position_intensity[3] = 0.0f;
+    frame.roughness_exposure[1] = 0.0f;
+    frame.fog_color_density[3] = 1.0f;
+    if (!dm2_v2_gpu_frame_owner_draw_with_walls(&owner, &frame,
+            &live_scene.mesh, &walls, &wall_cells,
+            wall_vertex, wall_vertex_size,
+            wall_fragment, wall_fragment_size) ||
+        M11_Render_SetNextViewportTexture(wrapped, 0, 40, 224, 136) !=
+            M11_RENDER_OK ||
+        M11_Render_PresentIndexed(framebuffer, 320, 200) != M11_RENDER_OK ||
+        !read_rgb(renderer, 112, 108, textured_face) ||
+        abs((int)textured_face[0] - 128) > 1 ||
+        abs((int)textured_face[1] - 64) > 1 ||
+        abs((int)textured_face[2] - 32) > 1)
+        goto done;
+    frame.light_position_intensity[3] = 10.0f;
+    frame.roughness_exposure[1] = 1.0f;
+    frame.fog_color_density[3] = 0.0f;
     /* A live accepted V1 plane is already under the alpha-composited scene.
      * Until it has a source-backed 3D projection, its flat slab must not
      * cover those pixels. Standalone mesh drawing retains its floor. */

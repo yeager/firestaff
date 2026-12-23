@@ -4188,8 +4188,11 @@ adapter relates its SKProject D0–D3 center/left/right wall cells to exposed
 front or inner side faces in the same captured 3D mesh, rejecting a different
 pose. The original DOS EN New Game batch resolves six faces; its test rejects
 a changed pose. The opt-in GPU scene samples each bound panel's source crop on
-that face under its existing direct GGX light and fog. A synthetic GPU readback
-distinguishes a textured face from the flat material; the DOS live GPU launch,
+that face. These already lit pixels use a source-display path that converts
+the sRGB sampler output back to display RGB in the UNORM preview target,
+without a second GGX light, fog, exposure, or tone curve. A synthetic GPU
+readback holds a 128/64/32 source texel within one level under zero light,
+zero exposure, and dense fog; the DOS live GPU launch,
 door depth test, and default-off local build pass. Because the source image is
 already perspective-projected and palette-lit, this is a provisional material
 mapping and does not establish physical UVs or visual parity.

@@ -5964,3 +5964,6 @@ The live wall-material pass now leaves flat floor slabs transparent so the
 accepted V1 floor plane remains visible. Reconstruct the source floor as real
 3D geometry only after establishing its projection and unlit material; the
 GDAT IMG3 floor/ceiling records are viewport planes, not proven tile textures.
+Accepted wall panels now retain their source display RGB on bound faces,
+avoiding a second lighting pass. The face UV projection is still provisional;
+true PBR normal/roughness maps, HDRI and matched DOS visual parity remain open.
