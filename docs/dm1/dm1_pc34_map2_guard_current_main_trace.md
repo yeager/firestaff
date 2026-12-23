@@ -794,3 +794,16 @@ T31843; log SHA-256:
 The power3 healing hypothesis was disproved. All trial controller edits
 were reverted. The native button hitboxes are proven, but neither a safe
 third-key pickup nor a sustainable Eye bypass has been demonstrated.
+
+## Southern exit topology
+
+The original PC34 normal-resource profile's map5 checkpoint at T31603 was
+used for a read-only F0702 projection from the southern button alcove
+`(20,23,W)`. Forward alone was admitted, to `(19,23,W)`. Right, backward,
+and left each returned the wall result. Source tile bytes are `20` at
+`(19,23)` and `(20,23)`, `10` at `(20,22)` and `(20,24)`, and `00` at
+`(21,23)`. Thus an Eye occupying `(19,23)` blocks the only ordinary exit;
+the route must change the live Eye position or defeat it. This topology
+observation did not move the party or advance the campaign. The completed
+local receipt is `.codex-scratch/map5-exit-topology`, with the original
+20-key profile and unchanged original archive hash.
