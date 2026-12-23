@@ -61,6 +61,7 @@ typedef struct {
     int scaleMode;
     int displayAspectMode;
     int presentationFillWindow;
+    int presentationFitWindow;
     int paletteLevel;
     int windowMode;
     int integerScaling;
@@ -716,6 +717,13 @@ static void m11_compute_present_rect(int* outX, int* outY, int* outW, int* outH)
         (void)M11_Render_ComputeFillWindowPresentationRect(rw, rh,
                                                             outX, outY,
                                                             outW, outH);
+        return;
+    }
+    if (g_state.presentationFitWindow) {
+        (void)M11_Render_ComputeDrawablePresentationRect(
+            windowW, windowH, rw, rh, contentW, contentH,
+            M11_SCALE_FIT, 0, M11_DISPLAY_ASPECT_CONTENT,
+            outX, outY, outW, outH);
         return;
     }
     (void)M11_Render_ComputeDrawablePresentationRect(
@@ -1428,6 +1436,7 @@ int M11_Render_InitWithWindowMode(int windowWidth, int windowHeight,
     g_state.scaleMode = scaleMode;
     g_state.displayAspectMode = M11_DISPLAY_ASPECT_CONTENT; /* content-native aspect */
     g_state.presentationFillWindow = 0;
+    g_state.presentationFitWindow = 0;
     g_state.paletteLevel = 0;
     g_state.windowMode = M11_WINDOW_MODE_WINDOWED;
     g_state.integerScaling = 0; /* non-integer scaling for full-window FIT */
@@ -3093,11 +3102,20 @@ int M11_Render_SetPresentationFillWindow(int enabled) {
         return M11_RENDER_ERR_INVALID_ARG;
     }
     g_state.presentationFillWindow = enabled;
+    g_state.presentationFitWindow = 0;
     return M11_RENDER_OK;
 }
 
 int M11_Render_GetPresentationFillWindow(void) {
     return g_state.presentationFillWindow;
+}
+
+int M11_Render_SetPresentationFitWindow(int enabled) {
+    if (!g_state.initialised) return M11_RENDER_ERR_NOT_INIT;
+    if (!m11_validate_binary_setting(enabled)) return M11_RENDER_ERR_INVALID_ARG;
+    g_state.presentationFitWindow = enabled;
+    if (enabled) g_state.presentationFillWindow = 0;
+    return M11_RENDER_OK;
 }
 
 int M11_Render_ComputeFillWindowPresentationRect(int windowW,
@@ -3247,14 +3265,20 @@ int M11_Render_MapWindowToFramebuffer(int windowX,
         windowX, windowY, mapWindowW, mapWindowH, mapDrawableW, mapDrawableH,
         g_state.contentW > 0 ? g_state.contentW : M11_FB_WIDTH,
         g_state.contentH > 0 ? g_state.contentH : M11_FB_HEIGHT,
-        g_state.scaleMode, g_state.integerScaling, g_state.displayAspectMode,
+        g_state.presentationFitWindow ? M11_SCALE_FIT : g_state.scaleMode,
+        g_state.presentationFitWindow ? 0 : g_state.integerScaling,
+        g_state.presentationFitWindow ? M11_DISPLAY_ASPECT_CONTENT :
+            g_state.displayAspectMode,
         outFbX, outFbY);
 #else
     return M11_Render_MapPointToFramebuffer(
         windowX, windowY, mapWindowW, mapWindowH,
         g_state.contentW > 0 ? g_state.contentW : M11_FB_WIDTH,
         g_state.contentH > 0 ? g_state.contentH : M11_FB_HEIGHT,
-        g_state.scaleMode, g_state.integerScaling, g_state.displayAspectMode,
+        g_state.presentationFitWindow ? M11_SCALE_FIT : g_state.scaleMode,
+        g_state.presentationFitWindow ? 0 : g_state.integerScaling,
+        g_state.presentationFitWindow ? M11_DISPLAY_ASPECT_CONTENT :
+            g_state.displayAspectMode,
         outFbX, outFbY);
 #endif
 }

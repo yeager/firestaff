@@ -8,6 +8,11 @@
   fire, spell, poison and smoke explosion effects. English/Japanese original-media
   GPU probes pass; live M11 presentation and matched emulator parity remain
   open. D0C patterns and fluxcage remain unimplemented.
+- Keep startup intro and scan progress at their native 16:9 aspect on
+  ultrawide displays, including 32:9, while preserving the full-window menu.
+- Keep physical Escape from exiting a live DM2 dungeon; an explicit host
+  Back command still returns to the launcher.
+
 - Modern DM1 creature, item, projectile, and source-item billboards now
   reproject each visible pixel from its previous camera-facing position.
   CPU and GPU velocity buffers agree during combined object motion and camera

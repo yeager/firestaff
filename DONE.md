@@ -1,5 +1,14 @@
 # Firestaff DONE — cross-game completed work
 
+## 2026-12-23 — Preserve startup progress aspect on ultrawide displays
+
+The 16:9 startup intro and modern scan progress surfaces now fit inside the
+window at their native aspect instead of stretching across a 32:9 display.
+The main launcher still uses its full-window presentation. The focused
+3840x1080 rectangle test expects a centered 1920x1080 surface, and the
+authentic-media startup intro capture test passes. A physical 32:9 display
+capture remains open.
+
 ## 2026-12-17 — CSB single rune input
 
 The F31 spell control accepts a single power rune through the native cast

@@ -1,3 +1,13 @@
+## DM2 DOS physical Escape stays in the dungeon
+
+The physical Escape key no longer invokes Firestaff's Return to Launcher
+action during active DM2 gameplay. An open character sheet still receives
+Back, and the explicit host Back command still returns to the launcher. An
+authentic DOS New Game CLI regression proves Escape followed by a forward
+step remains in the same live session; the DOS return-to-menu rescan passes
+with explicit Back. The DOS source's exact Escape event mapping and other
+platform routes remain unverified.
+
 ## DM2 DOS already defeated hero wound consumption
 
 The live pending-damage pass now clears a queued wound for a hero whose HP
