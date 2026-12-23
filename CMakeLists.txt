@@ -80453,11 +80453,17 @@ target_include_directories(firestaff_dm1_modern_hdri PUBLIC ${CMAKE_CURRENT_SOUR
 target_link_libraries(firestaff_m11 PUBLIC firestaff_dm1_modern_hdri)
 
 # Read-only PC34 door-art snapshot; no Modern host or GPU registration.
+add_library(firestaff_dm1_modern_door_zone STATIC
+    src/engine/dm1_modern_door_zone.c)
+target_include_directories(firestaff_dm1_modern_door_zone PUBLIC
+    ${CMAKE_CURRENT_SOURCE_DIR}/include)
 add_library(firestaff_dm1_modern_door_bitmap STATIC
     src/engine/dm1_modern_door_bitmap.c)
+target_link_libraries(firestaff_dm1_modern_door_bitmap PUBLIC
+    firestaff_dm1_modern_door_zone)
 if(TARGET firestaff_dm1_modern_gl)
     target_link_libraries(firestaff_dm1_modern_gl PUBLIC
-        firestaff_dm1_modern_door_bitmap)
+        firestaff_dm1_modern_door_zone)
 endif()
 target_link_libraries(firestaff_m11 PRIVATE firestaff_dm1_modern_door_bitmap)
 if(BUILD_TESTING)
