@@ -53,3 +53,28 @@ The remaining six-pixel right edge and different frame width are visible;
 GPU door replacement is not yet admitted. The GPU stone jamb's projection
 and depth need a source-aligned correction and another live comparison.
 The default closed-door CPU gate remains in place.
+
+## GPU stone-frame projection correction
+
+The remaining six-pixel edge came from the GPU frame vertices being advanced
+0.035 tile toward the camera. The CPU stone depth adjustment does not move
+its ray's x/z projection, so the GPU frame became wider and covered the
+near side wall until x=413. Keeping GPU stone vertices on the door center
+plane lets the adjacent wall win at x=407. A temporary live depth probe at
+row 136 measured x=407 as 0.9955 tile in CPU and GPU after correction;
+before correction GPU reported 0.9650 tile there. The diagnostic host probe
+was removed after capture.
+
+At the same original-media pose, viewport CPU/GPU RGB MAE improved from
+5.396 to 2.335/255 and the right region from 9.993 to 2.507/255. The
+right dark-wall mask starts at x=407 in both images and overlaps exactly
+in the sampled y=100–299 span. The center door region remains 1.821/255.
+The corrected GPU capture is local scratch evidence at
+`dm1-modern-door-live/.codex-scratch/door-live/gpu-flush.png`.
+The exact-grid 448×272 hidden GL fixture now reports 0.0089 tile depth MAE,
+0.0023 linear HDR RGB MAE on shared materials, and 536 material-ID
+mismatches of 121,856 pixels. Twelve warm iterations averaged 11.163 ms
+CPU and 3.127 ms GPU including readback on local software GL. The test
+asserts the x=407 wall-depth match. The host still gates visible closed
+doors to CPU; admitting GPU doors requires broader door variants and source
+object state coverage.
