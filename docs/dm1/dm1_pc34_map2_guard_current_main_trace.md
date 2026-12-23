@@ -697,3 +697,29 @@ reverted; log SHA-256
 `16422480dec6c8a96c0807fc93a9df45099f976365a6fc6d03f4a4cec315ae72`.
 All three runs used the unmodified 20-key original profile and archive;
 none changed a source record or became a campaign controller path.
+
+## Original floor-food census and blocked diversions
+
+A read-only original-media census at T31603, map5 `(21,16)`, found ten
+single-owner edible floor Things across map4 and map5. The nearest
+promising earlier rations were map5 `(13,12)` ThingE8F4, Drumstick
+icon174/nutrition990; map5 `(22,23)` ThingE842, Drumstick 990 near the
+southern Eye room; and map4 `(11,8)` ThingE880, Drumstick 990. The
+Greatstone plain-HTTP map5 food coordinates match runtime map4, one
+level above its page index, so live source coordinates are used here.
+The private census log SHA-256 is
+`3dae01b5a7263f3fe9be8e005ae31a8242b6abdb8b067791fcd7dd59351f6696`.
+
+Two reversible public-input diversions were rejected before moving.
+From map5 `(14,20,E)` at T31548, F0702/group-aware `dm1rr_one` found no
+route to E8F4 `(13,12)` before Door73; source item ownership/nutrition
+were confirmed. Log SHA-256:
+`4a997b5331d357b111d842ab845c21d4bed43bec4a25807ebc309f52a017feec`.
+From map4 `(12,12,S)` at T30637, the same source planner found no route
+to E880 `(11,8)` from the Treasure Stores corridor; the ration again
+had one original owner and nutrition990. Log SHA-256:
+`d5215ff4ff534b4f839912a83690c8a911ff736fe42ef31625eebdd7ff5d19c5`.
+No ration was picked up or fed in either trial, and both controller
+branches were reverted. The original archive and unmodified 20-key
+profile were used throughout. The southern grave resource frontier
+therefore remains open.
