@@ -593,3 +593,27 @@ profile SHA-256 `96416752be2ec49db607053a763b912f354d174987e9cf28433c7f4b0a04159
 log SHA-256 `9b8828d58c692bf33076d56041685a2da95b047a4713da2e7b9bf2dee6bc0bd7`.
 The original archive SHA-256 remained
 `6d9ce72e827e066d5dd4a9294f0258801bbb32e7cdbe09a20e6b47308fd46a33`.
+
+## First normal-resource map4 riddle prerequisite
+
+The new map4 entry carries IAIDO mana eight. At T30398 the existing
+public WUUF Lo Vi pays mana four to zero and heals IAIDO HP61 to77.
+The next public IAIDO spell chooses power two under F0399's learned
+Healing and rune-cost gate, paying six mana (eight to two), and the
+original flask potion heals IAIDO HP77 to97 at T30399. The older map4
+test expected a fixed four-mana spend and stopped before the second
+drink. Its assertion now computes the source power and rune debit, with
+the flask ownership and HP checks unchanged. Exact unmodified 20-key
+original-media replay passes both potions and counts 25 carried item
+lifetimes. The next frontier is a source C07 T+1 shortcut assertion at
+T30432, party map3 `(6,12,N)`, HP30/97/48; Bow/Mirror and map5 remain
+unverified. Local result:
+`.codex-scratch/map4-riddle-first-retry/run-3ivyybg_/result.json`, exit 1,
+profile SHA-256 `96416752be2ec49db607053a763b912f354d174987e9cf28433c7f4b0a041599`,
+log SHA-256 `6f7884adf8d704ac70d4caa849784fec9b54b75b9a8b95128003aeb5929e3010`.
+The original archive checksum was unchanged. Plain-HTTP
+[DMWeb Level 5 context](http://dmweb.free.fr/games/dungeon-master/solutions/walkthrough-ian-clark/)
+mentions the stair button shortcut and subsequent Treasure Stores;
+[Greatstone PC 3.4 map4](http://greatstone.free.fr/dm/db_data/dm_pc_34/dungeon.dat/map_4.html)
+provides secondary map context. The live original source sensor and
+movement receipt remain authoritative for this failure.
