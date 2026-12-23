@@ -972,3 +972,20 @@ no CONFUSE attempt was made. Temporary probes were reverted; original
 archive hash remained unchanged. Receipt `.codex-scratch/claws-early/run-_bhhsdo6`,
 log SHA-256
 `6b01d0fb80aa48d1d9750effc77ac2a17b8a0bbea3c5dec42cebacdf0e8ca783`.
+
+A corrected bounded replay waited for the existing source queue drain at
+Door72 before the inventory action. At `(15,22,E)` T31683, queue count was
+zero, IAIDO owned Teowand `0x543d` in slot 25, Katana `0x9406` in the
+action hand, mana 10, and Teowand charges 15. Public inventory input
+equipped the Teowand; its genuine G0489 action menu exposed SPELLSHIELD.
+The public action at T31684 paid four mana and one charge, adding eight
+native party spell-defense points. The Katana was restored through public
+inventory input. Party HP remained `44/88/48` through T31709. The route
+reached the first wall170 button, but its C06TOGGLE assertion failed at
+T31709 with Eye43 at `(19,23)`; no second button or third Iron key was
+claimed. This establishes that the shield is usable from the settled
+pre-door state, while its protective value against an Eye attack remains
+unmeasured. As before, only this diagnostic skipped the normal REST
+prerequisite. Trial code was reverted, and the original archive remained
+unchanged. Receipt `.codex-scratch/eye-shield/run-dbmrtxn2`, log SHA-256
+`a495ff79824fab4f20c49fa9dc1ca724040cbd7d611cfdd30f490c636dd25d4d`.
