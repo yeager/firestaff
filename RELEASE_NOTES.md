@@ -1,5 +1,9 @@
 # Unreleased development notes
 
+- Reuse authenticated DM2 V2 preview wall snapshots across unchanged frames;
+  a DOS New Game regression checks palette and color-key invalidation, and a
+  matched local X11 frame remains pixel-identical. The preview stays opt-in.
+
 - Prewarm the four source F31 dungeon-light materials and IBL maps when
   a V2.2 3D session starts on the original first light row, avoiding
   first-use stalls during later row changes.

@@ -5962,12 +5962,16 @@ its original-media RGBA panels, and draws them in source pass order over the
 provisional mesh. A missing or stale batch leaves the V1 presentation in place.
 This restores source pixels on covered screen regions but does not map them
 to physical faces; unresolved faces retain the accepted V1 view. A bounded
-exact-pixel GPU cache reuses unchanged panel
-textures across frames, but per-frame CPU snapshot expansion and 11 panel
-draw passes still need profiling and optimization. Six mounted DOS New Game
-panels now bind to exposed mesh faces and their source crops supply provisional
-GPU UVs. These are preprojected and already palette-lit source images; a true
-unprojected wall albedo, normal and roughness maps, source-faithful floor,
+exact-pixel GPU cache reuses unchanged panel textures across frames. The live
+renderer now also retains the owned CPU wall batch when a same-frame V1
+identity check confirms each selected panel, map/plan, RGB palette and color
+key. The authenticated DOS New Game test verifies reuse and invalidation; an
+X11 tick-100 capture matches the prior uncached capture pixel for pixel.
+Profile the remaining per-frame pixel-hash scans, GPU cache comparisons and
+11 panel draw passes before claiming a frame-time improvement. Six mounted DOS
+New Game panels now bind to exposed mesh faces and their source crops supply
+provisional GPU UVs. These are preprojected and already palette-lit source
+images; a true unprojected wall albedo, normal and roughness maps, source-faithful floor,
 shadows, HDRI, and matched original-executable visual comparison remain open.
 Frames with multiple accepted source panels for one physical face currently
 fail closed in the optional GPU preview; compose those passes before claiming

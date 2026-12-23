@@ -32,8 +32,10 @@
 #include "dm1v2/dm1_v2_filters.h"
 #include "color_presets_m11.h"
 #if defined(FIRESTAFF_EXPERIMENTAL_DM2_GPU_SCENE)
+#include "dm2_v2_gpu_live_preview.h"
 #include "dm2_v2_gpu_frame_owner.h"
 #include "dm2_v2_live_scene.h"
+#include "dm2_v2_live_wall_batch.h"
 #include "dm2_v2_scene_embedded.h"
 #include "dm2_v2_wall_panel_embedded.h"
 #endif
@@ -81,6 +83,7 @@ typedef struct {
     SDL_Rect      nextViewportRect;
 #if defined(FIRESTAFF_EXPERIMENTAL_DM2_GPU_SCENE)
     DM2_V2_GPUFrameOwner dm2PreviewOwner;
+    DM2_V2_LiveWallBatchCache dm2WallCache;
     int dm2PreviewOwnerTried;
     int dm2PreviewReported;
 #endif
@@ -1457,6 +1460,7 @@ void M11_Render_Shutdown(void) {
     }
     M11_Render_ClearNextViewportTexture();
 #if defined(FIRESTAFF_EXPERIMENTAL_DM2_GPU_SCENE)
+    dm2_v2_live_wall_batch_cache_destroy(&g_state.dm2WallCache);
     dm2_v2_gpu_frame_owner_destroy(&g_state.dm2PreviewOwner);
 #endif
     m11_free_present_buffer();
@@ -1760,6 +1764,30 @@ int M11_Render_QueueDm2V2GpuSceneWithWalls(
 {
     return walls ? m11_render_queue_dm2_v2_gpu_scene(scene, walls) : 0;
 }
+
+#if defined(FIRESTAFF_EXPERIMENTAL_DM2_GPU_SCENE)
+int M11_Render_QueueDm2V2GpuSceneWithLiveWalls(
+    const DM2_V2_LiveScene *scene,
+    const DM2_V1_ViewportM11FrameReceipt *frame,
+    const DM2_V1_RuntimeFrameOwnershipReceipt *ownership,
+    const uint8_t rgb8[256][3])
+{
+    if (!g_state.initialised || !scene ||
+        !dm2_v2_live_wall_batch_cache_capture(
+            &g_state.dm2WallCache, frame, ownership, rgb8, NULL)) return 0;
+    return m11_render_queue_dm2_v2_gpu_scene(
+        scene, &g_state.dm2WallCache.batch);
+}
+
+void M11_Render_ClearDm2V2LiveWallCache(void)
+{
+    if (g_state.dm2WallCache.batch.count ||
+        g_state.dm2WallCache.rgb8_valid ||
+        g_state.dm2WallCache.reuse_count ||
+        g_state.dm2WallCache.rebuild_count)
+        dm2_v2_live_wall_batch_cache_destroy(&g_state.dm2WallCache);
+}
+#endif
 
 static int m11_draw_next_viewport_texture(int dest_x, int dest_y,
                                           int dest_w, int dest_h)

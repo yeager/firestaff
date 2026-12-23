@@ -22592,10 +22592,10 @@ void dm2_v1_runtime_free_door_panel_copy(
     free(copy);
 }
 
-DM2_V1_RuntimeWallPanelCopy *
-dm2_v1_runtime_copy_last_wall_panel_command(
+static const DM2_V1_GdatWallM11Command *
+dm2_runtime_checked_last_wall_panel_command(
     const DM2_V1_ViewportM11FrameReceipt *expected_frame,
-    unsigned skproject_cell)
+    unsigned skproject_cell, size_t *out_pixel_count)
 {
     static const uint8_t mirror_cells[16] = {
         0x00u, 0x02u, 0x01u, 0x03u, 0x05u, 0x04u, 0x06u, 0x08u,
@@ -22604,10 +22604,9 @@ dm2_v1_runtime_copy_last_wall_panel_command(
     const DM2_V1_GdatWallM11CommandPlan *plan =
         &g_dm2_runtime.gdat_wall_material_plan;
     const DM2_V1_GdatWallM11Command *command = NULL;
-    DM2_V1_RuntimeWallPanelCopy *copy;
     unsigned normal_field, preferred_field;
     size_t pixel_count;
-    if (!expected_frame || !expected_frame->valid ||
+    if (!out_pixel_count || !expected_frame || !expected_frame->valid ||
         !g_dm2_last_m11_frame.valid || !expected_frame->frame_generation ||
         expected_frame->frame_generation !=
             g_dm2_last_m11_frame.frame_generation ||
@@ -22661,6 +22660,21 @@ dm2_v1_runtime_copy_last_wall_panel_command(
         dm2_runtime_viewport_evidence_hash_bytes(command->palette16,
             16u) != command->palette_hash)
         return NULL;
+    *out_pixel_count = pixel_count;
+    return command;
+}
+
+DM2_V1_RuntimeWallPanelCopy *
+dm2_v1_runtime_copy_last_wall_panel_command(
+    const DM2_V1_ViewportM11FrameReceipt *expected_frame,
+    unsigned skproject_cell)
+{
+    const DM2_V1_GdatWallM11Command *command;
+    DM2_V1_RuntimeWallPanelCopy *copy;
+    size_t pixel_count = 0u;
+    command = dm2_runtime_checked_last_wall_panel_command(
+        expected_frame, skproject_cell, &pixel_count);
+    if (!command) return NULL;
     copy = malloc(sizeof(*copy) + pixel_count);
     if (!copy) return NULL;
     copy->frame_wall_plan_hash = expected_frame->wall_material_plan_hash;
@@ -22672,6 +22686,29 @@ dm2_v1_runtime_copy_last_wall_panel_command(
     copy->command.material_source_bytes = NULL;
     copy->command.material_source_byte_count = 0u;
     return copy;
+}
+
+int dm2_v1_runtime_last_wall_panel_identity(
+    const DM2_V1_ViewportM11FrameReceipt *expected_frame,
+    unsigned skproject_cell, DM2_V1_RuntimeWallPanelIdentity *out)
+{
+    const DM2_V1_GdatWallM11Command *command;
+    size_t pixel_count = 0u;
+    if (!out) return 0;
+    command = dm2_runtime_checked_last_wall_panel_command(
+        expected_frame, skproject_cell, &pixel_count);
+    if (!command) return 0;
+    memset(out, 0, sizeof(*out));
+    out->frame_generation = expected_frame->frame_generation;
+    out->frame_wall_plan_hash = expected_frame->wall_material_plan_hash;
+    out->frame_map_load_token = expected_frame->map_load_token;
+    out->frame_palette_hash = expected_frame->palette_hash;
+    out->pixel_count = pixel_count;
+    out->command = *command;
+    out->command.pixels = NULL;
+    out->command.material_source_bytes = NULL;
+    out->command.material_source_byte_count = 0u;
+    return 1;
 }
 
 void dm2_v1_runtime_free_wall_panel_copy(

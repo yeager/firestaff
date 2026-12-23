@@ -33,8 +33,8 @@
 #include "audio_sdl_m11.h"
 #include "render_sdl_m11.h"
 #if defined(FIRESTAFF_EXPERIMENTAL_DM2_GPU_SCENE)
+#include "dm2_v2_gpu_live_preview.h"
 #include "dm2_v2_live_scene.h"
-#include "dm2_v2_live_wall_batch.h"
 #endif
 #include "dm1_modern_scene.h"
 #include "dm1_modern_backend_registry.h"
@@ -3019,20 +3019,20 @@ static int m11_present_game_frame(const M11_GameViewState* gameView,
         gameView->dm2World && gameView->dm2BootProfile &&
         gameView->dm2LastRuntimeFrameAccepted) {
         DM2_V2_LiveScene scene;
-        DM2_V2_LiveWallBatch walls = {0};
         DM2_V1_ViewportM11FrameReceipt source_frame = {0};
         DM2_V1_RuntimeFrameOwnershipReceipt ownership = {0};
         uint8_t rgb8[256][3];
-        if (dm2_v2_live_scene_capture(
+        int queued = dm2_v2_live_scene_capture(
                 (const DM2_V1_BootProfile *)gameView->dm2BootProfile,
                 &scene) &&
             dm2_v1_runtime_last_m11_frame_receipt(&source_frame) &&
             dm2_v1_runtime_last_frame_ownership(&ownership) &&
             M11_Render_CopyIndexedPaletteRgb8(rgb8) &&
-            dm2_v2_live_wall_batch_capture(
-                &source_frame, &ownership, rgb8, &walls))
-            (void)M11_Render_QueueDm2V2GpuSceneWithWalls(&scene, &walls);
-        dm2_v2_live_wall_batch_destroy(&walls);
+            M11_Render_QueueDm2V2GpuSceneWithLiveWalls(
+                &scene, &source_frame, &ownership, rgb8);
+        if (!queued) M11_Render_ClearDm2V2LiveWallCache();
+    } else {
+        M11_Render_ClearDm2V2LiveWallCache();
     }
 #endif
     /* C06 F31J is a Towns-native 640x400 page, not an M11 320x200 source

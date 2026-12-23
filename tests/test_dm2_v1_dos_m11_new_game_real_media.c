@@ -1408,10 +1408,15 @@ static int dos_new_game_v2_live_wall_batch_check(
     DM2_V1_ViewportM11FrameReceipt frame = {0}, next = {0}, stale;
     DM2_V1_RuntimeFrameOwnershipReceipt ownership = {0};
     DM2_V2_LiveWallBatch batch = {0}, rejected = {0};
+    DM2_V2_LiveWallBatchCache cache = {0};
+    const DM2_V2_WallMaterialSnapshot *cached_first = NULL;
+    const DM2_V2_WallMaterialSnapshot *cached_panels[
+        DM2_V2_LIVE_WALL_BATCH_MAX] = {0};
+    uint32_t cached_rgb8_hash = 0u;
     DM2_V2_SceneWallBindings bindings = {0};
     uint8_t rgb8[256][3];
     uint32_t hashes[DM2_V2_LIVE_WALL_BATCH_MAX] = {0};
-    int last_pass = -1, mapped = 0, unresolved = 0, ok = 0;
+    int last_pass = -1, mapped = 0, unresolved = 0, ok = 0, reused = -1;
 #ifndef FIRESTAFF_DM2_V2_GPU_DOOR_TEST
     (void)sample_gpu;
 #endif
@@ -1450,6 +1455,7 @@ static int dos_new_game_v2_live_wall_batch_check(
     --batch.party_x;
     for (unsigned i = 0u; i < batch.count; ++i) {
         const DM2_V2_WallMaterialSnapshot *panel = batch.panels[i];
+        DM2_V1_RuntimeWallPanelIdentity identity = {0};
         int pass;
         const DM2_V2_SceneCell *owner = panel ?
             dm2_v2_scene_wall_cell_for_skproject(
@@ -1476,6 +1482,19 @@ static int dos_new_game_v2_live_wall_batch_check(
             panel->rgb8_hash != batch.rgb8_hash ||
             !(batch.mask & (UINT32_C(1) << panel->skproject_cell)))
             goto done;
+        if (!dm2_v1_runtime_last_wall_panel_identity(
+                &frame, panel->skproject_cell, &identity) ||
+            identity.frame_generation != frame.frame_generation ||
+            identity.frame_wall_plan_hash != frame.wall_material_plan_hash ||
+            identity.frame_map_load_token != frame.map_load_token ||
+            identity.frame_palette_hash != frame.palette_hash ||
+            identity.pixel_count != (size_t)panel->width * panel->height ||
+            identity.command.pixels || identity.command.material_source_bytes ||
+            identity.command.decoded_hash != panel->decoded_hash ||
+            identity.command.palette_hash != panel->palette_hash ||
+            identity.command.geometry_hash != panel->geometry_hash ||
+            identity.command.field != panel->field ||
+            identity.command.mirror_flip != panel->mirror_flip) goto done;
         pass = dm2_v1_viewport_draw_dungeon_tiles_pass_for_cell(
             panel->skproject_cell);
         if (pass <= last_pass) goto done;
@@ -1483,18 +1502,60 @@ static int dos_new_game_v2_live_wall_batch_check(
         hashes[i] = dos_v2_wall_rgba_hash(panel->rgba, panel->rgba_size);
     }
     if (mapped != 6 || unresolved != 5) goto done;
+    if (!dm2_v2_live_wall_batch_cache_capture(
+            &cache, &frame, &ownership, rgb8, &reused) || reused ||
+        cache.rebuild_count != 1u || cache.reuse_count ||
+        cache.batch.count != batch.count ||
+        cache.batch.mask != batch.mask) goto done;
+    cached_first = cache.batch.panels[0];
+    cached_rgb8_hash = cache.batch.rgb8_hash;
+    for (unsigned i = 0u; i < cache.batch.count; ++i)
+        cached_panels[i] = cache.batch.panels[i];
+    if (!cached_first ||
+        dos_v2_wall_rgba_hash(cached_first->rgba,
+            cached_first->rgba_size) != hashes[0]) goto done;
     if (dm2_v2_live_wall_batch_capture(&frame, &ownership, rgb8, &batch) ||
         batch.count != 11u) goto done;
     stale = frame;
     stale.wall_material_plan_hash ^= 1u;
     if (dm2_v2_live_wall_batch_capture(&stale, &ownership, rgb8,
-            &rejected) || rejected.count) goto done;
+            &rejected) || rejected.count ||
+        dm2_v1_runtime_last_wall_panel_identity(
+            &stale, batch.panels[0]->skproject_cell,
+            &(DM2_V1_RuntimeWallPanelIdentity){0})) goto done;
     M11_GameView_Draw(view, framebuffer, M11_FB_WIDTH, M11_FB_HEIGHT);
     if (!view->dm2LastRuntimeFrameAccepted ||
         !dm2_v1_runtime_last_m11_frame_receipt(&next) ||
+        !dm2_v1_runtime_last_frame_ownership(&ownership) ||
         next.frame_generation == frame.frame_generation ||
         dm2_v2_live_wall_batch_capture(&frame, &ownership, rgb8,
-            &rejected) || rejected.count) goto done;
+            &rejected) || rejected.count ||
+        dm2_v1_runtime_last_wall_panel_identity(
+            &frame, batch.panels[0]->skproject_cell,
+            &(DM2_V1_RuntimeWallPanelIdentity){0})) goto done;
+    if (!dm2_v2_live_wall_batch_cache_capture(
+            &cache, &next, &ownership, rgb8, &reused) || !reused ||
+        cache.reuse_count != 1u || cache.rebuild_count != 1u ||
+        cache.batch.frame_generation != next.frame_generation ||
+        cache.batch.panels[0] != cached_first) goto done;
+    for (unsigned i = 0u; i < cache.batch.count; ++i)
+        if (cache.batch.panels[i] != cached_panels[i]) goto done;
+    rgb8[0][0] ^= 1u;
+    if (!dm2_v2_live_wall_batch_cache_capture(
+            &cache, &next, &ownership, rgb8, &reused) || reused ||
+        cache.rebuild_count != 2u || cache.batch.rgb8_hash ==
+            cached_rgb8_hash) goto done;
+    rgb8[0][0] ^= 1u;
+    ownership.gdat_scene_colorkey ^= 1u;
+    if (!dm2_v2_live_wall_batch_cache_capture(
+            &cache, &next, &ownership, rgb8, &reused) || reused ||
+        cache.rebuild_count != 3u ||
+        cache.batch.panels[0]->color_key !=
+            ownership.gdat_scene_colorkey) goto done;
+    ownership.gdat_scene_colorkey ^= 1u;
+    if (dm2_v2_live_wall_batch_cache_capture(
+            &cache, &frame, &ownership, rgb8, &reused) ||
+        cache.batch.count) goto done;
     for (unsigned i = 0u; i < batch.count; ++i)
         if (!batch.panels[i] ||
             dos_v2_wall_rgba_hash(batch.panels[i]->rgba,
@@ -1521,6 +1582,7 @@ static int dos_new_game_v2_live_wall_batch_check(
 #endif
     ok = 1;
 done:
+    dm2_v2_live_wall_batch_cache_destroy(&cache);
     dm2_v2_live_wall_batch_destroy(&rejected);
     dm2_v2_live_wall_batch_destroy(&batch);
     if (ok == 1) puts(sample_gpu ?

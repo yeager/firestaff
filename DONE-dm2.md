@@ -1,5 +1,17 @@
 ## DM2 V2 viewport destination and presentation hook
 
+The opt-in live GPU renderer now retains one owned CPU wall batch across
+accepted DM2 frames. A V1 same-frame identity query validates current panel
+pixels and local palettes without copying them; the cache also compares the
+map token, plan, selected crop/geometry, full RGB8 palette and color key.
+The DOS New Game fixture proves that 11 wall snapshot allocations are reused
+on the next accepted frame, and that RGB palette and color-key changes rebuild
+the batch while a stale frame is rejected. The default-off build and focused
+GPU CLI test pass, as does the full DM2 New Game original-media gate. The X11
+tick-100 New Game screenshot is byte-identical to the prior uncached capture
+(64,000/64,000 RGB pixels). Frame-time improvement
+has not been measured, and the 11 GPU panel draw passes remain.
+
 The offscreen GPU M11 viewport regression now recreates the SDL renderer
 after a presented preview frame, then queues and presents a new scene on the
 new renderer. It checks an unchanged pixel outside RECT_7 and a wall pixel

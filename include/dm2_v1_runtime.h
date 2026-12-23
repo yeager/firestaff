@@ -679,6 +679,18 @@ dm2_v1_runtime_copy_last_wall_panel_command(
     unsigned skproject_cell);
 void dm2_v1_runtime_free_wall_panel_copy(
     DM2_V1_RuntimeWallPanelCopy *copy);
+/* Validate the selected panel against the current accepted frame without
+ * allocating or returning borrowed source pixels. The command keeps its
+ * source metadata and local palette, with both data pointers cleared. */
+typedef struct DM2_V1_RuntimeWallPanelIdentity {
+    uint64_t frame_generation;
+    uint32_t frame_wall_plan_hash, frame_map_load_token, frame_palette_hash;
+    size_t pixel_count;
+    DM2_V1_GdatWallM11Command command;
+} DM2_V1_RuntimeWallPanelIdentity;
+int dm2_v1_runtime_last_wall_panel_identity(
+    const DM2_V1_ViewportM11FrameReceipt *expected_frame,
+    unsigned skproject_cell, DM2_V1_RuntimeWallPanelIdentity *out);
 /* Read the current source-derived c_light receipt before the next frame
  * refresh. Intended for transaction checks and debug evidence. */
 int dm2_v1_runtime_current_c_light_receipt(
