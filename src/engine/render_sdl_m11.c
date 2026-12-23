@@ -1714,6 +1714,10 @@ int M11_Render_QueueDm2V2GpuScene(const struct DM2_V2_LiveScene *scene)
     frame.light_color[0] = 1.0f;
     frame.light_color[1] = 0.85f;
     frame.light_color[2] = 0.7f;
+    frame.fog_color_density[0] = 0.11f;
+    frame.fog_color_density[1] = 0.085f;
+    frame.fog_color_density[2] = 0.06f;
+    frame.fog_color_density[3] = 0.16f;
     if (!dm2_v2_gpu_frame_owner_draw(&g_state.dm2PreviewOwner,
             &frame, &scene->mesh)) return 0;
     texture = dm2_v2_gpu_frame_owner_texture(&g_state.dm2PreviewOwner,

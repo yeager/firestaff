@@ -1,5 +1,5 @@
 #version 450
-// A single direct-light GGX baseline. No textures, HDRI, or shadow map yet.
+// A direct-light GGX baseline with analytic distance extinction.
 // SDL GPU SPIR-V fragment uniforms use set 3, binding 0.
 layout(set = 3, binding = 0) uniform MaterialLight {
     vec4 albedo_metallic;
@@ -7,6 +7,7 @@ layout(set = 3, binding = 0) uniform MaterialLight {
     vec4 camera_position;
     vec4 light_position_intensity;
     vec4 light_color;
+    vec4 fog_color_density;
 } scene;
 layout(location = 0) in vec3 world_position;
 layout(location = 1) in vec3 world_normal;
@@ -41,6 +42,11 @@ void main() {
     vec3 radiance = scene.light_color.rgb *
         (scene.light_position_intensity.w / distance2);
     vec3 linear_color = (diffuse + specular) * radiance * nl;
+    float distance_to_camera = length(scene.camera_position.xyz - world_position);
+    float transmittance = exp(-max(scene.fog_color_density.w, 0.0) *
+                              distance_to_camera);
+    linear_color = mix(max(scene.fog_color_density.rgb, vec3(0.0)),
+                       linear_color, transmittance);
     float exposure = max(scene.roughness_exposure.y, 0.0);
     vec3 mapped = vec3(1.0) - exp(-linear_color * exposure);
     out_color = vec4(pow(mapped, vec3(1.0 / 2.2)), 1.0);

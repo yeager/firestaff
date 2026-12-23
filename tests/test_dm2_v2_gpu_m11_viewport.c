@@ -42,6 +42,16 @@ static int pixel_is(SDL_Renderer *renderer, int x, int y,
     return ok;
 }
 
+static int read_rgb(SDL_Renderer *renderer, int x, int y, uint8_t rgb[3])
+{
+    SDL_Surface *surface = SDL_RenderReadPixels(renderer, NULL);
+    uint8_t alpha = 0u;
+    int ok = surface && SDL_ReadSurfacePixel(surface, x, y,
+        &rgb[0], &rgb[1], &rgb[2], &alpha) && alpha == 255u;
+    if (surface) SDL_DestroySurface(surface);
+    return ok;
+}
+
 int main(int argc, char **argv)
 {
     static const float projection[16] = {
@@ -59,6 +69,7 @@ int main(int argc, char **argv)
     DM2_V2_GPUSceneShaders shaders = {0};
     DM2_V2_GPUSceneFrame frame = {0};
     DM2_V2_LiveScene live_scene = {0};
+    uint8_t unfogged[3], fogged[3];
     int result = 1;
 
     vertex_code = read_shader(getenv("FIRESTAFF_DM2_SCENE_VERT_SPV"),
@@ -147,6 +158,21 @@ int main(int argc, char **argv)
         !pixel_is(renderer, 224, 108, 255, 255, 255) ||
         M11_Render_PresentIndexed(framebuffer, 320, 200) != M11_RENDER_OK ||
         !pixel_is(renderer, 112, 108, 255, 255, 255)) goto done;
+    if (!dm2_v2_gpu_frame_owner_draw(&owner, &frame, NULL) ||
+        M11_Render_SetNextViewportTexture(wrapped, 0, 40, 224, 136) !=
+            M11_RENDER_OK ||
+        M11_Render_PresentIndexed(framebuffer, 320, 200) != M11_RENDER_OK ||
+        !read_rgb(renderer, 112, 108, unfogged)) goto done;
+    frame.fog_color_density[0] = 0.1f;
+    frame.fog_color_density[1] = 0.08f;
+    frame.fog_color_density[2] = 0.06f;
+    frame.fog_color_density[3] = 0.5f;
+    if (!dm2_v2_gpu_frame_owner_draw(&owner, &frame, NULL) ||
+        M11_Render_SetNextViewportTexture(wrapped, 0, 40, 224, 136) !=
+            M11_RENDER_OK ||
+        M11_Render_PresentIndexed(framebuffer, 320, 200) != M11_RENDER_OK ||
+        !read_rgb(renderer, 112, 108, fogged) ||
+        memcmp(unfogged, fogged, sizeof(fogged)) == 0) goto done;
     puts("PASS: same-device GPU scene is presented once inside DM2 RECT_7");
     result = 0;
 done:

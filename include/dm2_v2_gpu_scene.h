@@ -36,6 +36,8 @@ typedef struct DM2_V2_GPUSceneFrame {
     float camera_position[4];
     float light_position_intensity[4];
     float light_color[4];
+    /* Linear RGB participating medium and extinction per world unit. */
+    float fog_color_density[4];
 } DM2_V2_GPUSceneFrame;
 
 /* Returns zero on unsupported GPU format, missing shaders, or allocation

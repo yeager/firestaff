@@ -4036,6 +4036,11 @@ nor the playable V2 viewport is established by this pass.
 
 ## DM2 V2 GPU depth composition prototype
 
+The opt-in scene shader now mixes its direct GGX result with distance
+extinction before tone mapping. An offscreen GPU readback confirms a pixel
+changes when density changes; the live DOS New Game GPU preview and software
+fallback tests pass. This is a presentation effect, not original visual parity.
+
 The opt-in scene pipeline now declares its D32 depth target and stores the
 depth attachment for a later pass. The opt-in door panel can load that depth
 attachment and test and write depth while retaining its depth-free sampled

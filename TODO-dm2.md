@@ -5805,6 +5805,9 @@ pixel for all six G1 graphics styles. The GPU preview does not consume these
 textures yet: bind each source plane to the correct 3D surface and validate
 its sampling, lighting and visible result against an original capture before
 claiming viewport parity.
+The preview's analytic distance fog has an offscreen pixel-difference test,
+but its color and density are provisional. Derive and validate atmospheric
+parameters from source scene/weather state before treating them as parity.
 The live scene now uses the real runtime query for type-4 door state, and an
 original-media DOS New Game check confirms that one mounted door reaches the
 V2 receipt with its source cell and state. The same mounted test now also
