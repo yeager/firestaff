@@ -9,13 +9,15 @@ pixel after source scaling, flip, palette mapping and transparent-color test.
 Authenticated floor-item draw receipts clear static ownership for opaque item
 pixels on any PC34 map. The original, narrower opt-in flag remains available.
 
-This owner page covers static surfaces only. The copy call rejects frames with
-inscription draws and overflowing wall-sensor receipts. The ordinary sensor
-ornament pass has a precise mask; readable inscription glyphs still need one.
+This owner page covers static surfaces only. The copy call rejects overflowing
+wall-sensor receipts and inscription draws without native inscription capture.
+The ordinary sensor ornament pass has a precise mask. Native M648 glyphs
+require the separate wall-inscription opt-in.
 Creature, projectile and other dynamic material binding is a
 separate renderer responsibility; this page does not claim their source pixels.
-The separate wall-ornament opt-in binds source colors for bounded sensor views
-without visible dynamic objects. See `modern_wall_ornaments.md` for its limits.
+The separate wall-ornament opt-in binds source colors for bounded sensor and
+inscription views without visible dynamic objects. See
+`modern_wall_ornaments.md` for its limits.
 Missing PC34 assets or unsupported editions leave the page unavailable.
 
 A local original-media test boots the English DOS PC3.4 archive and uses two

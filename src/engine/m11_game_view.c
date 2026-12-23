@@ -2334,8 +2334,19 @@ static struct {
 static struct {
     const M11_GameViewState *owner;
     int invalid;
+    int allowInscriptions;
     uint8_t pixels[224u * 136u];
 } s_m11_dm1_modern_wall_ornaments;
+
+static void m11_dm1_modern_wall_color_pixel(const M11_GameViewState *state,
+    int x, int y, uint8_t pixel)
+{
+    if (s_m11_dm1_modern_wall_ornaments.owner != state ||
+        x < 0 || x >= 224 || y < 0 || y >= 136) return;
+    if (pixel >= 16u) s_m11_dm1_modern_wall_ornaments.invalid = 1;
+    else s_m11_dm1_modern_wall_ornaments.pixels[(size_t)y * 224u + (size_t)x] =
+        (uint8_t)(pixel + 1u);
+}
 
 static int m11_dm1_modern_general_static_capture(const M11_GameViewState *state)
 {
@@ -67849,6 +67860,9 @@ static void m11_draw_viewport_background(const M11_GameViewState* state,
             memset(s_m11_dm1_modern_wall_ornaments.pixels, 0,
                    sizeof(s_m11_dm1_modern_wall_ornaments.pixels));
             s_m11_dm1_modern_wall_ornaments.invalid = 0;
+            s_m11_dm1_modern_wall_ornaments.allowInscriptions =
+                getenv("FIRESTAFF_DM1_MODERN_WALL_INSCRIPTIONS") &&
+                strcmp(getenv("FIRESTAFF_DM1_MODERN_WALL_INSCRIPTIONS"), "1") == 0;
             s_m11_dm1_modern_wall_ornaments.owner = state;
         }
     }
@@ -70640,6 +70654,7 @@ static const M11_AssetSlot* m11_dm1_inscription_font_slot_for_material(
 }
 
 static int m11_draw_dm1_inscription_glyph_line(
+                                               const M11_GameViewState* state,
                                                const M11_AssetSlot* fontSlot,
                                                const DM1_V1_InscriptionHostMaterialReceiptPc34* material,
                                                int lineIndex,
@@ -70682,6 +70697,18 @@ static int m11_draw_dm1_inscription_glyph_line(
                                    x + binding.destinationX,
                                    y + binding.destinationY,
                                    binding.transparentColor);
+        if (s_m11_dm1_modern_wall_ornaments.owner == state &&
+            s_m11_dm1_modern_wall_ornaments.allowInscriptions)
+            for (int sy = 0; sy < binding.sourceHeight; ++sy)
+                for (int sx = 0; sx < binding.sourceWidth; ++sx) {
+                    uint8_t pixel = fontSlot->pixels[
+                        (size_t)(binding.sourceY + sy) * fontSlot->width +
+                        (size_t)(binding.sourceX + sx)];
+                    if (pixel != binding.transparentColor)
+                        m11_dm1_modern_wall_color_pixel(state,
+                            binding.destinationX + sx,
+                            binding.destinationY + sy, pixel);
+                }
     }
     return 1;
 }
@@ -70985,9 +71012,11 @@ static int m11_restore_dm1_f0107_inscription_wall_patch(
         int x;
         for (x = 0; x < width; ++x) {
             const int sx = flipped ? 159 - (sourceX + x) : sourceX + x;
+            uint8_t pixel = wall->pixels[(sourceY + y) * (int)wall->width + sx];
             framebuffer[(M11_VIEWPORT_Y + dstY + y) * fbW +
-                        M11_VIEWPORT_X + dstX + x] =
-                wall->pixels[(sourceY + y) * (int)wall->width + sx];
+                        M11_VIEWPORT_X + dstX + x] = pixel;
+            if (s_m11_dm1_modern_wall_ornaments.allowInscriptions)
+                m11_dm1_modern_wall_color_pixel(state, dstX + x, dstY + y, pixel);
         }
     }
     return 1;
@@ -71029,6 +71058,8 @@ static void m11_draw_dm1_front_wall_inscription_material(
     if (presentationText && strcmp(presentationText, material.sourceText) != 0 &&
         m11_draw_dm1_translated_inscription(fontSlot, presentationText,
                                              framebuffer, fbW, fbH)) {
+        if (s_m11_dm1_modern_wall_ornaments.owner == state)
+            s_m11_dm1_modern_wall_ornaments.invalid = 1;
         /* The original receipt remains authoritative below. Translation is
          * a final presentation only and never rewrites F0168/M648 material. */
     } else for (line = 0; line < DM1_V1_INSCRIPTION_MAX_LINES; ++line) {
@@ -71036,7 +71067,7 @@ static void m11_draw_dm1_front_wall_inscription_material(
             &material.lines[line];
         if (drawPlan->glyphCount > 0) {
             if (!m11_draw_dm1_inscription_glyph_line(
-                    fontSlot, &material, line, framebuffer, fbW, fbH,
+                    state, fontSlot, &material, line, framebuffer, fbW, fbH,
                     M11_VIEWPORT_X, M11_VIEWPORT_Y)) {
                 return;
             }
@@ -92920,11 +92951,15 @@ static void m11_repaint_dm1_f0128_front_wall_inscription(
         m11_draw_dm1_front_wall_inscription_material(
             state, &viewportReceipt.frontMaterial, framebuffer,
             framebufferWidth, framebufferHeight);
-        if (s_m11_dm1_inscription_host_presentation_receipt.valid)
-            m11_dm1_note_viewport_inscription_draw(
+        if (s_m11_dm1_inscription_host_presentation_receipt.valid) {
+            int index = m11_dm1_note_viewport_inscription_draw(
                 state, frontCell.mapX, frontCell.mapY,
                 s_m11_dm1_inscription_host_presentation_receipt.textStringIndex,
                 12);
+            if (index >= 0)
+                s_m11_dm1_viewport_inscription_draw_frame_receipt
+                    .entries[index].materialAvailable = 1;
+        }
         if (trace && s_m11_dm1_inscription_host_presentation_receipt.valid) {
             unsigned int afterFNV1a = m11_framebuffer_rect_fnv1a(
                 framebuffer, framebufferWidth, framebufferHeight,
@@ -107119,11 +107154,21 @@ int M11_GameView_CopyDm1ModernStaticOwnership(
 {
     if (!state || !pixels || capacity < 224u * 136u ||
         s_m11_dm1_modern_static_ownership.owner != state) return 0;
-    /* F0107's ordinary wall ornaments are excluded at their opaque F0132
-     * writes. Readable inscriptions still require their own source mask. */
-    if (m11_dm1_modern_general_static_capture(state) &&
-        (s_m11_dm1_viewport_inscription_draw_frame_receipt.count ||
-         s_m11_dm1_wall_sensor_draw_frame_receipt.overflow)) return 0;
+    /* F0107 ornaments and native M648 glyphs can share the captured wall
+     * page. Translated glyphs, missing materials and overflow fail closed. */
+    if (m11_dm1_modern_general_static_capture(state)) {
+        const M11_Dm1ViewportInscriptionDrawFrameReceipt *inscriptions =
+            &s_m11_dm1_viewport_inscription_draw_frame_receipt;
+        if (s_m11_dm1_wall_sensor_draw_frame_receipt.overflow ||
+            inscriptions->overflow) return 0;
+        if (inscriptions->count) {
+            if (s_m11_dm1_modern_wall_ornaments.owner != state ||
+                !s_m11_dm1_modern_wall_ornaments.allowInscriptions ||
+                s_m11_dm1_modern_wall_ornaments.invalid) return 0;
+            for (int i = 0; i < inscriptions->count; ++i)
+                if (!inscriptions->entries[i].materialAvailable) return 0;
+        }
+    }
     memcpy(pixels, s_m11_dm1_modern_static_ownership.pixels, 224u * 136u);
     if (m11_dm1_modern_general_static_capture(state) ||
         state->world.party.mapIndex == 1) {

@@ -2247,6 +2247,20 @@ static int m11_dm1_modern_preview_bundle_load(
 
 static uint16_t s_dm1_modern_test_material_ids[448u * 272u];
 
+static int m11_dm1_modern_inscription_owned(
+    const M11_Dm1ViewportInscriptionDrawFrameReceipt *frame,
+    int x, int z, unsigned short thing)
+{
+    if (!frame || !frame->valid || frame->overflow ||
+        THING_GET_TYPE(thing) != THING_TYPE_TEXTSTRING) return 0;
+    for (int i = 0; i < frame->count; ++i)
+        if (frame->entries[i].materialAvailable &&
+            frame->entries[i].mapX == x && frame->entries[i].mapY == z &&
+            frame->entries[i].textStringIndex == (int)THING_GET_INDEX(thing))
+            return 1;
+    return 0;
+}
+
 static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                                         const unsigned char* indexed) {
     enum { S = 2, W = 224 * S, H = 136 * S, X = 0, Y = 33 * S,
@@ -2325,6 +2339,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     int sourceFloorReceipts = 0, sourceFloorKnownSensorPose = 0;
     int sourceWallBound = 0;
     M11_Dm1WallSensorDrawFrameReceipt sourceWallSensors = {0};
+    M11_Dm1ViewportInscriptionDrawFrameReceipt sourceWallInscriptions = {0};
     int sourceMummyBound = 0;
     int sourceArrowScreamerBound = 0;
     int liveD1Panel = 0;
@@ -2596,6 +2611,15 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                 projectile.valid || sourceItemRequested) return 0;
             M11_GameView_GetDm1WallSensorDrawFrameReceipt(&sourceWallSensors);
             if (!sourceWallSensors.valid || sourceWallSensors.overflow) return 0;
+            M11_GameView_GetDm1ViewportInscriptionDrawFrameReceipt(
+                &sourceWallInscriptions);
+            if (sourceWallInscriptions.overflow ||
+                (sourceWallInscriptions.count &&
+                 (sourceWallInscriptions.mapIndex != mapIndex ||
+                  sourceWallInscriptions.partyX != view->world.party.mapX ||
+                  sourceWallInscriptions.partyY != view->world.party.mapY ||
+                  sourceWallInscriptions.direction != view->world.party.direction)))
+                return 0;
             sourceWallBound = 1;
         }
     }
@@ -2649,6 +2673,9 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                  thing != THING_ENDOFLIST; ++link) {
                 unsigned type = THING_GET_TYPE(thing);
                 int wallSensorOwned = 0;
+                int inscriptionOwned = sourceWallBound &&
+                    m11_dm1_modern_inscription_owned(&sourceWallInscriptions,
+                                                     x, z, thing);
                 if (sourceWallBound && type == THING_TYPE_SENSOR &&
                     element == DUNGEON_ELEMENT_WALL)
                     for (int i = 0; i < sourceWallSensors.count; ++i)
@@ -2672,6 +2699,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                       (liveT447Trial || liveArrowProjectileTrial ||
                        liveFloorArrowTrial || liveFloorWeaponsTrial ||
                        sourceFloorKnownSensorPose || wallSensorOwned)) &&
+                    !inscriptionOwned &&
                     !(type == THING_TYPE_TELEPORTER &&
                       element == DUNGEON_ELEMENT_TELEPORTER && !(square & 0x08)) &&
                     type != THING_TYPE_GROUP && type != THING_TYPE_WEAPON &&
@@ -2683,7 +2711,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                 if (element == DUNGEON_ELEMENT_WALL &&
                     !(liveT447Trial || liveArrowProjectileTrial ||
                       liveFloorArrowTrial || liveFloorWeaponsTrial ||
-                      sourceFloorKnownSensorPose || wallSensorOwned))
+                      sourceFloorKnownSensorPose || wallSensorOwned || inscriptionOwned))
                     return 0;
                 thing = F0512_DUNGEON_GetThingNext_Compat(view->world.things, thing);
             }
@@ -2946,6 +2974,8 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
             Dm1ModernPrimitive primitive;
             int count = 1, slot;
             if (type == THING_TYPE_SENSOR ||
+                (sourceWallBound && m11_dm1_modern_inscription_owned(
+                    &sourceWallInscriptions, x, z, thing)) ||
                 (type == THING_TYPE_DOOR && element == DUNGEON_ELEMENT_DOOR) ||
                 (type == THING_TYPE_TELEPORTER &&
                  element == DUNGEON_ELEMENT_TELEPORTER && !(square & 0x08))) {

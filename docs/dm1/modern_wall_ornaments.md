@@ -15,11 +15,17 @@ scene surface and check the resulting material mask before presentation.
 The current path admits a wall sensor only when its source draw receipt
 matches. Frames with visible floor items, creatures or projectiles retain
 the original presentation until their overlap ownership is integrated.
-Readable inscriptions remain unsupported.
+Readable inscriptions require the additional
+`FIRESTAFF_DM1_MODERN_WALL_INSCRIPTIONS=1` opt-in. The native G202 wall
+patch and M648 glyph writes are captured with the ornament page. Translated
+host glyphs, missing material and overflow retain the original presentation.
 
 The focused original-media test uses
 `FIRESTAFF_DM1_WALL_ORNAMENT_HOST_PROBE=1`. Two public turns and a
 controlled map 0 pose verify source color and material ownership. With
 `FIRESTAFF_DM1_WALL_ORNAMENT_GPU_PROBE=1`, the controlled pose also
 checks the hidden GPU mask and CPU/GPU ornament color agreement.
+The same test with `FIRESTAFF_DM1_WALL_INSCRIPTION_HOST_PROBE=1` checks
+native text on maps 3 and 6. Adding
+`FIRESTAFF_DM1_WALL_INSCRIPTION_GPU_PROBE=1` verifies both GPU masks.
 This is a bounded visual test and does not establish full dungeon parity.

@@ -518,6 +518,106 @@ static int pick_arrow(M11_GameViewState *s)
     }
     return 0;
 }
+static int probe_wall_inscriptions(M11_GameViewState *s)
+{
+    static const int poses[2][5]={{3,30,30,0,51},{6,26,23,3,88}};
+    static uint8_t rgba[224u*136u*4u],owner[224u*136u];
+    static uint16_t ids[448u*272u];
+    uint8_t palette[256][3];
+#ifdef FIRESTAFF_ARROW_GL
+    SDL_Window *window=NULL;
+    SDL_GLContext context=NULL;
+    int gpuVerified=0;
+#endif
+    if(M11_Render_Init(640,400,M11_SCALE_2X)!=M11_RENDER_OK||
+       setenv("FIRESTAFF_DM1_MODERN_3D","1",1)||
+       setenv("FIRESTAFF_DM1_MODERN_SOURCE_OWNERSHIP","1",1)||
+       setenv("FIRESTAFF_DM1_MODERN_GENERAL_STATIC_OWNERSHIP","1",1)||
+       setenv("FIRESTAFF_DM1_MODERN_SOURCE_SURFACE","1",1)||
+       setenv("FIRESTAFF_DM1_MODERN_WALL_ORNAMENTS","1",1)||
+       setenv("FIRESTAFF_DM1_MODERN_WALL_INSCRIPTIONS","1",1))return 0;
+#ifdef FIRESTAFF_ARROW_GL
+    if(getenv("FIRESTAFF_DM1_WALL_INSCRIPTION_GPU_PROBE")) {
+        if(!SDL_Init(SDL_INIT_VIDEO)||
+           !SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION,3)||
+           !SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION,3)||
+           !SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK,
+                                SDL_GL_CONTEXT_PROFILE_CORE))return 0;
+        window=SDL_CreateWindow("Wall inscription source",448,272,
+                                SDL_WINDOW_OPENGL|SDL_WINDOW_HIDDEN);
+        if(!window||!(context=SDL_GL_CreateContext(window))||
+           !dm1_modern_gl_create(&arrowGl,448,272))return 0;
+        dm1_modern_backend_register(arrow_gpu_render,NULL);
+    }
+#endif
+    s->presentationMode=M12_PRESENTATION_V22_MODERN;
+    for(int p=0;p<2;p++) {
+        M11_Dm1ViewportInscriptionDrawFrameReceipt inscription={0};
+        unsigned opaque=0,mismatch=0;
+        s->world.party.mapIndex=poses[p][0];s->world.party.mapX=poses[p][1];
+        s->world.party.mapY=poses[p][2];s->world.party.direction=poses[p][3];
+        M11_GameView_Draw(s,frame,320,200);
+        M11_GameView_GetDm1ViewportInscriptionDrawFrameReceipt(&inscription);
+        if(!inscription.valid||inscription.overflow||inscription.count!=1||
+           !inscription.entries[0].materialAvailable||
+           inscription.entries[0].textStringIndex!=poses[p][4]||
+           !M11_GameView_CopyDm1ModernStaticOwnership(s,owner,sizeof(owner))||
+           !M11_GameView_CopyDm1ModernWallOrnamentsRgba(s,rgba,sizeof(rgba),&opaque)||
+           !opaque||!M11_Render_CopyIndexedPaletteRgb8(palette))return 0;
+        for(int y=0;y<136;y++)for(int x=0;x<224;x++) {
+            size_t at=(size_t)y*224u+(size_t)x;
+            if(rgba[at*4u+3u]&&memcmp(rgba+at*4u,
+                palette[0x10u|(frame[(y+33)*320+x]&15u)],3u))return 0;
+        }
+        if(!M11_MainLoop_TestPresentDm1ModernScene(s,frame)||
+           !M11_MainLoop_TestCopyDm1ModernMaterialIds(ids,448u*272u))return 0;
+        for(int y=0;y<272;y++)for(int x=0;x<448;x++) {
+            size_t at=(size_t)(y/2)*224u+(size_t)(x/2);
+            mismatch+=(ids[(size_t)y*448u+x]==12u)!=(rgba[at*4u+3u]!=0);
+        }
+        fprintf(stderr,"WALL_INSCRIPTION map=%d text=%d opaque=%u mismatch=%u\n",
+                poses[p][0],poses[p][4],opaque,mismatch);
+        if(mismatch)return 0;
+#ifdef FIRESTAFF_ARROW_GL
+        if(context) {
+            int calls=arrowGpuCalls,success=arrowGpuSuccess;
+            if(!SDL_GL_MakeCurrent(window,context)||
+               setenv("FIRESTAFF_DM1_MODERN_GPU","1",1)||
+               !M11_MainLoop_TestPresentDm1ModernScene(s,frame)||
+               !M11_MainLoop_TestCopyDm1ModernMaterialIds(ids,448u*272u)||
+               unsetenv("FIRESTAFF_DM1_MODERN_GPU"))return 0;
+            if(arrowGpuCalls!=calls) {
+                if(arrowGpuCalls!=calls+1||arrowGpuSuccess!=success+1)return 0;
+                mismatch=0;
+                for(int y=0;y<272;y++)for(int x=0;x<448;x++) {
+                    size_t at=(size_t)(y/2)*224u+(size_t)(x/2);
+                    mismatch+=(ids[(size_t)y*448u+x]==12u)!=(rgba[at*4u+3u]!=0);
+                }
+                if(mismatch)return 0;
+                gpuVerified++;
+            }
+        }
+#endif
+        /* Disabling native inscription capture must restore fail-closed
+         * ownership for a newly drawn frame. */
+        if(unsetenv("FIRESTAFF_DM1_MODERN_WALL_INSCRIPTIONS"))return 0;
+        M11_GameView_Draw(s,frame,320,200);
+        if(M11_GameView_CopyDm1ModernStaticOwnership(s,owner,sizeof(owner))||
+           setenv("FIRESTAFF_DM1_MODERN_WALL_INSCRIPTIONS","1",1))return 0;
+    }
+#ifdef FIRESTAFF_ARROW_GL
+    if(context) {
+        dm1_modern_backend_register(NULL,NULL);
+        dm1_modern_gl_destroy(&arrowGl);
+        SDL_GL_DestroyContext(context);
+        SDL_DestroyWindow(window);
+        fprintf(stderr,"WALL_INSCRIPTION_GPU verified=%d\n",gpuVerified);
+        if(!gpuVerified)return 0;
+    }
+#endif
+    return 1;
+}
+
 static int probe_wall_ornaments(M11_GameViewState *s)
 {
     static uint8_t rgba[224u*136u*4u], owner[224u*136u];
@@ -786,6 +886,12 @@ int main(void)
     REQUIRE(!strcmp(s.sourceId,"dm1")&&s.sourceKind==M11_GAME_SOURCE_BUILTIN_CATALOG&&
             s.world.dungeon->loaded&&s.world.dungeon->tilesLoaded&&s.world.things->loaded,
             "registered DM1 source kind and genuinely admitted original dungeon banks");
+    if(getenv("FIRESTAFF_DM1_WALL_INSCRIPTION_HOST_PROBE")) {
+        REQUIRE(probe_wall_inscriptions(&s),"original PC34 Modern wall inscriptions");
+        puts("PASS original PC34 Modern wall inscription poses");
+        result=0;
+        goto done;
+    }
     if(getenv("FIRESTAFF_DM1_WALL_ORNAMENT_HOST_PROBE")) {
         REQUIRE(probe_wall_ornaments(&s),"original PC34 wall ornament ownership");
         puts("PASS original PC34 Modern wall ornament poses");

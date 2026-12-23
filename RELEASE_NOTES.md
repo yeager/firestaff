@@ -1,5 +1,9 @@
 # Unreleased development notes
 
+- Extend the opt-in wall surface path to native PC34 inscriptions. Maps 3 and
+  6 pass source-color and CPU/GPU ownership checks. Translated glyphs and
+  unsupported overlaps retain the original presentation.
+
 - Add opt-in PC34 wall-ornament source colors to CPU and GPU Modern shading.
   Original-media tests check visible pixels and backend color agreement.
   Dynamic overlaps and readable inscriptions retain the original view.
