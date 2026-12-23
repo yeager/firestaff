@@ -5933,8 +5933,11 @@ reusable optional frame owner. The mounted DOS `RECT_7` receipt identifies a
 that rectangle. The explicit preview now supplies a GPU texture after an
 accepted DM2 frame. An offscreen GPU regression now destroys the SDL renderer
 and preview owner, recreates the renderer, queues a fresh preview and checks
-the source viewport boundary and a drawn wall pixel. Confirm the same
-lifecycle in a live window and compare matched original DOS frames before
+the source viewport boundary and a drawn wall pixel. The same synthetic
+recreation test also passes with the native X11 SDL GPU window. A separate
+X11 launch reached an accepted authentic DOS New Game GPU preview at tick 100;
+it did not recreate the renderer during gameplay. Confirm that live-game
+lifecycle and compare matched original DOS frames before
 enabling V2 for normal play. HDRI
 lighting, PBR texture maps, shadows and multi-pass cinematic post-processing
 remain unimplemented for the live dungeon. Its optional direct-lit scene pass

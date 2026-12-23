@@ -4,7 +4,12 @@ The offscreen GPU M11 viewport regression now recreates the SDL renderer
 after a presented preview frame, then queues and presents a new scene on the
 new renderer. It checks an unchanged pixel outside RECT_7 and a wall pixel
 inside it. This verifies preview resource reinitialization in that offscreen
-path; a live window recreation and gameplay parity remain open.
+path; a renderer restart during live gameplay and gameplay parity remain open.
+The same synthetic recreation test passed with `SDL_VIDEODRIVER=x11` and the
+GPU renderer. An authentic DOS New Game X11 launch reached map 0 `(1,8,N)`
+at tick 100, logged an active opt-in preview and wrote a 320x200 renderer
+capture; the existing real-media GPU CLI regression also passed. These checks
+do not include an in-game renderer recreation or matched DOS executable frame.
 
 The accepted DOS New Game wall frame can now copy each consumed wall panel
 into a V2-owned buffer. The same-frame API checks frame generation, map token,
