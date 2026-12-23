@@ -138,7 +138,7 @@ static const char scene_fragment_source[] =
     "vec3 l=v;\n"
     "vec3 h=normalize(l+v);\n"
     "float nl=max(dot(n,l),0.0),nv=max(dot(n,v),0.001);\n"
-    "float nh=max(dot(n,h),0.0),vh=max(dot(v,h),0.0);\n"
+    "float nh=max(dot(n,h),0.0),vh=clamp(dot(v,h),0.0,1.0);\n"
     "float a=rough*rough,a2=a*a;\n"
     "float denom=nh*nh*(a2-1.0)+1.0;\n"
     "float d=a2/(pi*denom*denom);\n"
