@@ -281,6 +281,32 @@ int main(int argc,char **argv){
   printf("GPU cosine HDRI diffuse floor R/B %.3f/%.3f; ceiling R/B %.3f/%.3f\n",
          floorRed/floorCount,floorBlue/floorCount,
          ceilingRed/ceilingCount,ceilingBlue/ceilingCount);
+  {
+   double floorColors[2][2]={{0}};
+   int sampleCounts[2]={0};
+   int roughStep;
+   scene.materials[0].metallic=scene.materials[1].metallic=1.0f;
+   scene.materials[0].roughnessMap=scene.materials[1].roughnessMap=
+       (Dm1ModernTexture){0};
+   for(roughStep=0;roughStep<2;roughStep++){
+    scene.materials[0].roughness=scene.materials[1].roughness=
+        roughStep?0.9f:0.08f;
+    if(!dm1_modern_gl_upload_materials(&gl,&scene)||
+       !dm1_modern_gl_render(&gl,&scene,&camera,&gpu))return 21;
+    for(pixel=0;pixel<N;pixel++)if(gpu.depth[pixel]<6.0f&&
+        gpu.normalXyz[pixel*3+1]>0.9f){
+     floorColors[roughStep][0]+=gpu.hdrRgb[pixel*3];
+     floorColors[roughStep][1]+=gpu.hdrRgb[pixel*3+2];
+     sampleCounts[roughStep]++;
+    }
+   }
+   printf("GPU HDRI metal floor rough .08 R/B %.3f/%.3f; rough .9 R/B %.3f/%.3f\n",
+          floorColors[0][0]/sampleCounts[0],floorColors[0][1]/sampleCounts[0],
+          floorColors[1][0]/sampleCounts[1],floorColors[1][1]/sampleCounts[1]);
+   if(sampleCounts[0]<N/20||sampleCounts[1]<N/20||
+      floorColors[0][0]<floorColors[1][0]*2.0||
+      floorColors[0][1]>=floorColors[1][1])return 22;
+  }
  }
  free(baseline);deallocate(&cpu);deallocate(&gpu);dm1_modern_gl_destroy(&gl);
  {
