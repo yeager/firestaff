@@ -716,6 +716,10 @@ int dm1_modern_scene_apply_source_static_ownership(Dm1ModernFrame *frame,
   uint16_t material=frame->materialId[at];
   uint8_t owner=ownership[(size_t)(y/2)*ownershipStride+(size_t)(x/2)];
   if(material==6u||material==13u||material==14u||material==15u)continue;
+  if(owner!=1u){
+   frame->normalXyz[at*3u]=0.0f;
+   frame->normalXyz[at*3u+2u]=0.0f;
+  }
   frame->normalXyz[at*3u+1u]=owner==2u?1.0f:owner==3u?-1.0f:0.0f;
  }
  return 1;
