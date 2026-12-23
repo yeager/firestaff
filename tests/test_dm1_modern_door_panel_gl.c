@@ -87,6 +87,9 @@ static int check_motion_states(Dm1ModernScene *scene,
                     snapshot->panel[depthIndex].height) return 0;
         if (!dm1_modern_gl_render(gl, scene, camera, frame)) return 0;
         samples = panel_samples(frame);
+        if (depthIndex == 0 && vertical && state == 3)
+            save_previews(getenv("FIRESTAFF_DM1_DOOR_PANEL_PREVIEW_DIR"),
+                          30 + state, &snapshot->panel[0], rgba, frame);
         printf("D%d %s state=%d samples=%d\n", depthIndex + 1,
                vertical ? "vertical" : "split", state, samples);
         if (samples <= previous) return 0;
@@ -216,6 +219,8 @@ int main(void)
                depth + 1, panel->graphicIndex, panel->width, panel->height,
                samples, mean[depth]);
     }
+    if (!check_motion_states(&scene, &camera, &gl, &frame, &snapshot,
+                             rgba, 0, 1)) goto done;
     {
         int table[16] = {7};
         size_t count;

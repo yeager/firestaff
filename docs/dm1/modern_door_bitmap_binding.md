@@ -206,3 +206,39 @@ also have no direct button and require separate source routes. The focused
 original-media door test now pins the map0 door and possession sensor
 metadata. A D3 split emulator capture remains open; no state or artwork is
 fabricated to satisfy it.
+
+A read-only census found 20 split doors in the original PC34 dungeon. Only
+four have a door button: map4 `(4,25)`, map8 `(7,12)`, and map10 `(10,27)`
+and `(20,27)`. None is on maps 0–2. The nearest alternate public-input
+candidate is map1 `(18,18)`, which has a floor-party sensor at `(19,17)`
+(Thing `0x0c34`, type 3, effect 1) and another sensor at `(20,18)`; no
+validated input route from the map1 entrance `(6,0)` to this pressure plate
+is currently available. The other map1 split doors use wall/object sensors
+at `(17,20)`, `(24,11)`, and `(30,8)`, also without captured routes. This
+census identifies candidates but does not establish a D3 split emulator
+pose. Temporary census instrumentation was removed after inspection.
+
+## D1 vertical GPU material lighting boundary
+
+The optional hidden-GL source panel fixture is a physically lit material
+preview, and its rendered door is visibly darker and cooler than the
+original LIGHT0 indexed palette. A local 448×272 closed Type0 G248 study
+sampled the geometry-projected source gray `(146,146,146)` texels; their
+displayed GPU median was approximately `(34,41,53)` across 2,449 in-frame
+samples. Source dark gray `(73,73,73)` yielded about `(24,28,36)` across
+862 samples. These are diagnostic correspondences through a downsampled
+64×64 upload and perspective projection, not a same-pose pixel parity
+metric. The local [lighting sample probe](../../scripts/probes/dm1_modern_door_lighting_sample.py)
+recomputes them from the fixture's private source and GPU PPMs. The same
+fixture now exercises the authenticated D1 vertical partial states: state 3
+draws 30,615 material samples at 448×272. With `--state3`, source gray
+`(146,146,146)` maps to displayed median `(34,41,53)` across 2,147
+projected samples. The source
+panel contains transparent color 10; those pixels show
+the underlying geometric scene and were excluded. The shader converts
+source sRGB to linear, applies its current directional/point/environment
+PBR lighting, then the fixture applies ACES-like tone mapping. That path
+does not preserve the indexed LIGHT0 output by design. A reviewed material
+lighting target and same-pose geometric projection check would be needed
+before changing exposure or claiming visual parity. The live GPU door gate
+remains closed.
