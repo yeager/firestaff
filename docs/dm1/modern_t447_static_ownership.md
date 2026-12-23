@@ -36,10 +36,13 @@ same-frame draw when both `FIRESTAFF_DM1_MODERN_3D=1` and
 G613 Mummy Thing `0x10a9` at `(80,62) 64×82` and uses its projected RGBA
 cutout at source depth 1.0. Changed receipts still fall back to Classic.
 
-A local offscreen capture of this presenter measured a 7,520-pixel doubled
+A local offscreen **fixture** capture of this presenter measured a 7,520-pixel doubled
 Mummy mask, matching source alpha. The Mummy region's RGB mean absolute
 error was 28.396/255; source-owned static pixels measured 74.038/255, and
-other viewport pixels 61.005/255. The HUD was unchanged. The source-sized
+other viewport pixels 61.005/255. The fixture's pixels outside the dungeon
+view are incomplete, so these RGB numbers are diagnostics for the fixture,
+not a representative full gameplay screenshot. The HUD bytes were unchanged
+between the two fixture frames. The source-sized
 cutout removes the previous oversized generic billboard, but lighting and
 static materials remain visibly different. The available DOSBox-X
 first-Mummy screenshot is not synchronized to this tick and cannot prove

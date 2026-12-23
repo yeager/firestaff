@@ -1930,6 +1930,7 @@ static int capture_t447_live_modern(M11_GameViewState *state,
 {
     enum { SW = 320, SH = 200, W = 640, H = 400 };
     uint8_t indexed[SW * SH];
+    uint8_t sourcePaletteRgb6[256][3];
     uint8_t owner[224u * 136u];
     uint8_t mummyRgba[64u * 82u * 4u];
     uint8_t *classic = NULL;
@@ -1948,6 +1949,12 @@ static int capture_t447_live_modern(M11_GameViewState *state,
     oldMode = state->presentationMode;
     state->presentationMode = M12_PRESENTATION_V22_MODERN;
     if (M11_Render_Init(W, H, M11_SCALE_2X) != M11_RENDER_OK) goto done;
+    if (!dm1_viewport_3d_build_pc34_indexed_palette_for_map(
+            M11_GameView_GetDungeonPaletteIndex(state),
+            &state->world.dungeon->maps[state->world.party.mapIndex],
+            sourcePaletteRgb6) ||
+        M11_Render_SetIndexedPaletteRgb6(sourcePaletteRgb6) != M11_RENDER_OK)
+        goto done;
     M11_GameView_Draw(state, indexed, SW, SH);
     stage = 1;
     if (!M11_GameView_CopyDm1ModernStaticOwnership(
@@ -1993,7 +2000,7 @@ static int capture_t447_live_modern(M11_GameViewState *state,
     stage = 5;
     printf("T447 LIVE_MODERN classic=%s capture=%s "
            "static_MAE=%.3f object_MAE=%.3f mummy_MAE=%.3f "
-           "HUD_changed=%u static_channels=%u object_channels=%u\n",
+           "outside_view_changed=%u static_channels=%u object_channels=%u\n",
            classicPath, imagePath, (double)staticError / staticChannels,
            (double)objectError / objectChannels,
            (double)mummyError / mummyChannels, hudChanged,

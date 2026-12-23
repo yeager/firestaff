@@ -3,10 +3,11 @@
 The public original-PC34 T447 `(6,0,S)` frame now admits an exact
 same-frame ownership trial in the live Modern presenter. Its G613 Mummy
 uses the source-projected 64×82 cutout, replacing an oversized generic
-billboard. An offscreen Classic/Modern capture verified the doubled
-7,520-pixel Mummy silhouette, unchanged HUD, and a 28.396/255 Mummy RGB
-mean absolute error. Static RGB error remains 74.038/255; this trial does
-not establish finished material or DOSBox-X binary parity.
+billboard. An offscreen Classic/Modern fixture capture verified the doubled
+7,520-pixel Mummy silhouette and unchanged bytes outside the dungeon view.
+Its source frame is incomplete outside that view. The fixture measured a
+28.396/255 Mummy RGB error and 74.038/255 static RGB error; these do not
+establish full gameplay color or DOSBox-X binary parity.
 
 ## Opt-in Modern same-frame ownership (2026-12-23)
 

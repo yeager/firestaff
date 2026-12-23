@@ -51,8 +51,9 @@
   The opt-in 3D view still needs broader source-art and emulator parity work.
 
 - The opt-in first-Mummy T447 pose uses its source-sized cutout in the live
-  Modern scene. A same-frame capture verifies the creature silhouette and
-  unchanged HUD; static geometry and material color remain open.
+  Modern scene. A same-frame fixture capture verifies the creature silhouette;
+  static geometry, material color, and a representative gameplay capture
+  remain open.
 
 - Add an opt-in same-frame PC34 static and object ownership feed for two
   Modern DM1 entrance views and the first-Mummy pose. Each source mask
