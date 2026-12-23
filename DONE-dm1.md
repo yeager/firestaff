@@ -10810,3 +10810,11 @@ equal material IDs at 2- and 4-cell depths. The GPU test finds 31 such scene
 edges; CPU/GPU LDR error there is 1.559/255 versus 4.226/255 with the old
 GPU shader. Warm 96x64 GPU blur presentation measured 0.058–0.086 ms/frame
 across focused runs. This preserves existing Classic and gameplay rendering.
+
+## Modern disabled-effect sampling (2026-12-23)
+
+CPU postprocess skips bloom and AO neighbor work when their strengths are
+zero; GPU presentation skips bright-pass sampling when bloom is zero. Focused
+blur, GPU smoke, and HDRI tests pass. A warm 448x272 blur-only CPU fixture
+measured 1.938 ms/frame after the change versus 2.333 ms/frame with the old
+CPU source. Classic and gameplay presentation remain unchanged.

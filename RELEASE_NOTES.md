@@ -13,6 +13,10 @@
 - Keep physical Escape from exiting a live DM2 dungeon; an explicit host
   Back command still returns to the launcher.
 
+- Skip disabled bloom and contact AO sampling in Modern DM1 postprocessing.
+  The blur-only CPU path is faster while retaining exact output, and the GPU
+  presenter skips its bright-pass loop when bloom strength is zero.
+
 - Modern DM1 velocity blur now rejects taps across a depth break even when
   both surfaces share one material, preventing near and far stone or object
   pixels from bleeding together.

@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 int main(void){
  enum {W=64,H=40,N=W*H};
@@ -94,6 +95,33 @@ int main(void){
  }
  if(!dm1_modern_postprocess(&f,scratch,&post)||
     memcmp(expected,f.hdrRgb,N*3*sizeof(float)))return 6;
+ {
+  enum {PW=448,PH=272,PN=PW*PH};
+  Dm1ModernFrame perf={0};
+  float *perfScratch=(float *)malloc(PN*3*sizeof(float));
+  clock_t start;
+  perf.width=PW;perf.height=PH;
+  perf.hdrRgb=(float *)calloc(PN*3,sizeof(float));
+  perf.depth=(float *)calloc(PN,sizeof(float));
+  perf.normalXyz=(float *)calloc(PN*3,sizeof(float));
+  perf.velocityXy=(float *)calloc(PN*2,sizeof(float));
+  perf.materialId=(uint16_t *)calloc(PN,sizeof(uint16_t));
+  if(!perfScratch||!perf.hdrRgb||!perf.depth||!perf.normalXyz||
+     !perf.velocityXy||!perf.materialId)return 7;
+  for(int pixel=0;pixel<PN;pixel++){
+   perf.hdrRgb[pixel*3]=(pixel%37)/37.0f;
+   perf.depth[pixel]=2.0f;
+   perf.normalXyz[pixel*3]=1.0f;
+   perf.velocityXy[pixel*2]=1.0f;
+  }
+  start=clock();
+  for(int run=0;run<30;run++)
+   if(!dm1_modern_postprocess(&perf,perfScratch,&post))return 8;
+  printf("CPU blur-only postprocess warm %.3f ms/frame\n",
+         (double)(clock()-start)*1000.0/(CLOCKS_PER_SEC*30.0));
+  free(perf.hdrRgb);free(perf.depth);free(perf.normalXyz);
+  free(perf.velocityXy);free(perf.materialId);free(perfScratch);
+ }
  free(f.hdrRgb);free(f.depth);free(f.normalXyz);free(f.velocityXy);
  free(f.materialId);free(input);free(expected);free(scratch);return 0;
 }
