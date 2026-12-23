@@ -16,4 +16,8 @@ int csb_v22_rockpile_aspect_for_group_pc34(
     const CSB_V22_SceneThing *group, int creature_index,
     CSB_V22_F31_RockpileAspect *out_aspect);
 
+int csb_v22_screamer_aspect_for_group_pc34(
+    const CSB_V22_SceneThing *group, int creature_index,
+    CSB_V22_F31_ScreamerAspect *out_aspect);
+
 #endif

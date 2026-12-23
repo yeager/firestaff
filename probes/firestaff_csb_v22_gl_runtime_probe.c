@@ -149,6 +149,8 @@ int main(int argc, char **argv)
     size_t turn_changed = 0;
     size_t rock_changed = 0;
     size_t rock_attack_changed = 0;
+    size_t screamer_changed = 0;
+    size_t screamer_attack_changed = 0;
     size_t scroll_changed = 0;
     size_t scroll_viewport_changed = 0;
     size_t potion_viewport_changed = 0;
@@ -947,6 +949,46 @@ int main(int argc, char **argv)
                 view_projection, first, pixels, WIDTH * 4,
                 &viewport_quads) ||
             memcmp(first, second, pixels) != 0) goto cleanup;
+    }
+    {
+        uint8_t *record = (uint8_t *)csb_v1_dungeon_get_thing_record(
+            &dungeon, 0x100au, NULL, NULL, NULL);
+        CSB_V1_RuntimeActiveGroupState *screamer = NULL;
+        int slot;
+        if (!record || record[4] != 7u) goto cleanup;
+        for (slot = 0; slot < runtime->active_group_state_count; ++slot)
+            if (runtime->active_group_state[slot].valid &&
+                (runtime->active_group_state[slot].group_thing & 0x3fffu) ==
+                    0x100au) screamer = &runtime->active_group_state[slot];
+        if (!screamer || screamer->aspect[0] & 0x80u) goto cleanup;
+        record[4] = 6u; /* Source C06 art on the original C07 group pose. */
+        if (!csb_v22_gl_viewport_draw(
+                &viewport, profile, runtime, initial_palette,
+                view_projection, first, pixels, WIDTH * 4,
+                &viewport_quads) ||
+            !write_capture(getenv("FIRESTAFF_CSB_V22_SCREAMER_CAPTURE"),
+                           first)) goto cleanup;
+        for (i = 0; i < pixels; i += 4u)
+            screamer_changed +=
+                memcmp(first + i, second + i, 3u) != 0;
+        screamer->aspect[0] |= 0x80u;
+        if (!csb_v22_gl_viewport_draw(
+                &viewport, profile, runtime, initial_palette,
+                view_projection, saved, pixels, WIDTH * 4,
+                &viewport_quads)) goto cleanup;
+        for (i = 0; i < pixels; i += 4u)
+            screamer_attack_changed +=
+                memcmp(saved + i, first + i, 3u) != 0;
+        screamer->aspect[0] &= 0x7fu;
+        record[4] = 7u;
+        if (screamer_changed < 100u || screamer_attack_changed < 100u ||
+            !csb_v22_gl_viewport_draw(
+                &viewport, profile, runtime, initial_palette,
+                view_projection, first, pixels, WIDTH * 4,
+                &viewport_quads) ||
+            memcmp(first, second, pixels) != 0) goto cleanup;
+        printf("CSB V2.2 original Screamer: front_delta=%zu attack_delta=%zu restored=yes\n",
+               screamer_changed, screamer_attack_changed);
     }
     if (bench_rock) {
         double milliseconds[120];

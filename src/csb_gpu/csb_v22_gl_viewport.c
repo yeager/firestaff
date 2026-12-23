@@ -15,7 +15,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define CSB_V22_VIEWPORT_CREATURE_ASPECTS 99
+#define CSB_V22_VIEWPORT_CREATURE_ASPECTS 101
 
 typedef struct CSB_V22_ViewportCreatureAspect {
     uint8_t rgba[CSB_V22_F31_MUMMY_MAX_RGBA_BYTES];
@@ -273,11 +273,13 @@ static int prepare_scene_actors(
         /* F0115 draws many Thing classes. Until each class has source
          * geometry, refuse the complete frame instead of omitting it. */
         if (group->type != 4 ||
-            (group->creature_type != 10 && group->creature_type != 7) ||
+            (group->creature_type != 10 && group->creature_type != 7 &&
+             group->creature_type != 6) ||
             !group->active_group_resolved) return -1;
         for (member = 0; member < group->creature_count; ++member) {
             CSB_V22_F31_MummyAspect aspect;
             CSB_V22_F31_RockpileAspect rock_aspect;
+            CSB_V22_F31_ScreamerAspect screamer_aspect;
             int mirror = 0, slot, width, height, x, y, visible;
             float actor_x, actor_z;
             CSB_V22_ViewportCreatureAspect *cached;
@@ -293,10 +295,14 @@ static int prepare_scene_actors(
                         group, runtime->party_dir, member, &aspect,
                         &mirror)) return -1;
                 slot = (int)aspect * 2 + !!mirror;
-            } else {
+            } else if (group->creature_type == 7) {
                 if (!csb_v22_rockpile_aspect_for_group_pc34(
                         group, member, &rock_aspect)) return -1;
                 slot = 8 + (int)rock_aspect;
+            } else {
+                if (!csb_v22_screamer_aspect_for_group_pc34(
+                        group, member, &screamer_aspect)) return -1;
+                slot = 99 + (int)screamer_aspect;
             }
             cached = &state->creature_aspects[slot];
             rgba = cached->rgba;
@@ -305,9 +311,14 @@ static int prepare_scene_actors(
                     ? csb_v22_fmtowns_mummy_aspect_build(
                           graphics, graphics_size, palette, aspect, rgba,
                           sizeof(cached->rgba), &width, &height)
-                    : csb_v22_fmtowns_rockpile_aspect_build(
+                    : group->creature_type == 7
+                    ? csb_v22_fmtowns_rockpile_aspect_build(
                           graphics, graphics_size, palette, rock_aspect,
-                          rgba, sizeof(cached->rgba), &width, &height)))
+                          rgba, sizeof(cached->rgba), &width, &height)
+                    : csb_v22_fmtowns_screamer_aspect_build(
+                          graphics, graphics_size, palette,
+                          screamer_aspect, rgba, sizeof(cached->rgba),
+                          &width, &height)))
                     return -1;
                 if (mirror)
                     for (y = 0; y < height; ++y)
@@ -327,10 +338,11 @@ static int prepare_scene_actors(
                 if (!csb_v22_mummy_mesh_build(
                         rgba, (size_t)width * height * 4u, width, height,
                         &cached->mesh)) return -1;
-                if (group->creature_type == 7) {
+                if (group->creature_type == 7 ||
+                    group->creature_type == 6) {
                     int quad, vertex;
-                    /* G0219 front heights: Mummy 82, Rockpile 43.
-                     * Preserve that source size ratio in V2.2 world units. */
+                    /* G0219 front heights: Mummy 82, Rockpile 43,
+                     * Screamer 60. Preserve source size ratios. */
                     float scale = (float)height / 82.0f;
                     for (quad = 0; quad < cached->mesh.quad_count; ++quad)
                         for (vertex = 0; vertex < 4; ++vertex) {

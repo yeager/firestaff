@@ -3759,3 +3759,10 @@ same-state emulator framing.
 The optional all-floor GPU probe now draws every mapped subtype in one
 synthetic original-dungeon pose. Verify other source cells and occlusion
 states in live gameplay.
+## V2.2 live Screamer verification
+
+The isolated V2.2 viewport now draws original F31 Screamer C06
+front/attack aspects. Verify an authentic moving/attacking Screamer
+encounter in live M11 and compare a matched original emulator capture.
+Side and back are intentionally absent in the source aspect table;
+other unsupported species remain gated.

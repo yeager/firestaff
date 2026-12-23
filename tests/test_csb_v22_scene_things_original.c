@@ -427,6 +427,7 @@ static int check_edition(const char *path)
         for (item = 0; item < things.count; ++item) {
             CSB_V22_SceneThing rock = things.items[item];
             CSB_V22_F31_RockpileAspect rock_aspect;
+            CSB_V22_F31_ScreamerAspect screamer_aspect;
             if (rock.handle != 0x100au) continue;
             if (rock.type != 4 || rock.creature_type != 7 ||
                 rock.creature_count != 2 || rock.view_square != 3)
@@ -443,6 +444,14 @@ static int check_edition(const char *path)
                 rock_aspect != CSB_V22_F31_ROCKPILE_ATTACK ||
                 !csb_v22_scene_creature_in_f0115_order_pc34(
                     &rock, 1, 0, &visible) || !visible)
+                goto cleanup;
+            rock.creature_type = 6;
+            if (!csb_v22_screamer_aspect_for_group_pc34(
+                    &rock, 0, &screamer_aspect) ||
+                screamer_aspect != CSB_V22_F31_SCREAMER_FRONT ||
+                !csb_v22_screamer_aspect_for_group_pc34(
+                    &rock, 1, &screamer_aspect) ||
+                screamer_aspect != CSB_V22_F31_SCREAMER_ATTACK)
                 goto cleanup;
             found = 1;
         }

@@ -8475,3 +8475,19 @@ every subtype changed at least 25 RGB pixels in the chosen visible cell,
 and each family restored the base frame byte for byte after removal.
 This verifies the entire mapped image range in one pose. It does not
 verify pickup/drop, other cells, wall alcoves or emulator image parity.
+## V2.2 original F31 Screamer in the isolated 3D viewport
+
+ReDMCSB `DUNVIEW.C` G0219 and `DUNGEON.C` G0243 select Screamer
+front/attack native images 603/604, transparent color 13, and GraphicInfo
+`0x0020`. The V2.2 scene now uses that source aspect rule, bounded
+original image decode, silhouette mesh and the shared PBR/postprocess
+path for C06 groups. Unsupported creature types still reject the frame.
+
+English and Japanese original-media tests passed for the 61x60 front
+and 60x60 attack images, source aspect choice, and mesh construction.
+The offscreen GPU probe changed a Rockpile group in an original dungeon
+pose to C06: front changed 27,415 RGB pixels from the Rockpile frame,
+attack changed 920 from front, and restoring C07 restored the frame
+byte for byte. The English Screamer GPU capture was visually inspected.
+This verifies source art rendering in a constructed pose, not a live
+Screamer encounter or matched emulator frame.

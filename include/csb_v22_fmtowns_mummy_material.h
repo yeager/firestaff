@@ -24,6 +24,20 @@ typedef enum CSB_V22_F31_RockpileAspect {
     CSB_V22_F31_ROCKPILE_ATTACK = 1
 } CSB_V22_F31_RockpileAspect;
 
+typedef enum CSB_V22_F31_ScreamerAspect {
+    CSB_V22_F31_SCREAMER_FRONT = 0,
+    CSB_V22_F31_SCREAMER_ATTACK = 1
+} CSB_V22_F31_ScreamerAspect;
+
+/* ReDMCSB DUNVIEW.C G0219:1633 lists Screamer at M618+19 with
+ * transparent color 13; G0243 in DUNGEON.C:685 uses front/attack art. */
+int csb_v22_fmtowns_screamer_aspect_build(
+    const uint8_t *graphics, size_t graphics_size,
+    const uint8_t palette_rgb6[256][3],
+    CSB_V22_F31_ScreamerAspect aspect,
+    uint8_t *output_rgba, size_t output_size,
+    int *out_width, int *out_height);
+
 /* ReDMCSB DUNVIEW.C G0219 row 7: F31 Rockpile uses native items 605-606
  * with transparent color 4. */
 int csb_v22_fmtowns_rockpile_aspect_build(
