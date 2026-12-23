@@ -141,3 +141,9 @@ indexed frame and HUD remain the V1 presentation source. An offscreen test
 covers both normal and resolution-targeted present paths, bounds and one-shot
 lifetime. A mounted DOS New Game check compares the scene metadata with the
 source receipt. No production frame owner supplies a GPU scene texture yet.
+An opt-in offscreen test now uses M11's actual SDL GPU renderer and device,
+draws the scene into a sampler-capable RGBA8 color target, wraps it as an
+SDL texture, and presents it through the one-frame hook. It checks dungeon
+versus HUD pixels and one-shot consumption. This test passes on the local
+GPU renderer. The production renderer still needs to own the target and
+wrapper across frames and queue only source-admitted V2 views.

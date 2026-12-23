@@ -8696,6 +8696,24 @@ if(FIRESTAFF_EXPERIMENTAL_DM2_GPU_SCENE)
             DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/shaders/dm2_v2_scene.frag.glsl")
         add_custom_target(dm2_v2_scene_shaders
             DEPENDS "${DM2_SCENE_VERT_SPV}" "${DM2_SCENE_FRAG_SPV}")
+        add_executable(test_dm2_v2_gpu_m11_viewport
+            tests/test_dm2_v2_gpu_m11_viewport.c)
+        target_include_directories(test_dm2_v2_gpu_m11_viewport PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}/include)
+        target_link_libraries(test_dm2_v2_gpu_m11_viewport PRIVATE
+            firestaff_dm2_v2_gpu_scene firestaff_m11 SDL3::SDL3)
+        add_dependencies(test_dm2_v2_gpu_m11_viewport
+            dm2_v2_scene_shaders)
+        if(NOT MSVC)
+            target_compile_options(test_dm2_v2_gpu_m11_viewport PRIVATE
+                -Wall -Wextra -Werror)
+        endif()
+        add_test(NAME dm2_v2_gpu_m11_viewport
+            COMMAND test_dm2_v2_gpu_m11_viewport)
+        set_tests_properties(dm2_v2_gpu_m11_viewport PROPERTIES
+            SKIP_RETURN_CODE 77
+            ENVIRONMENT "SDL_VIDEODRIVER=offscreen;SDL_RENDER_DRIVER=gpu;FIRESTAFF_DM2_SCENE_VERT_SPV=${DM2_SCENE_VERT_SPV};FIRESTAFF_DM2_SCENE_FRAG_SPV=${DM2_SCENE_FRAG_SPV}"
+            LABELS "dm2;gpu;viewport;offscreen;skip-safe")
         add_dependencies(test_dm2_v2_gpu_door_material dm2_v2_door_panel_shaders)
         add_executable(test_dm2_v2_gpu_door_depth
             tests/test_dm2_v2_gpu_door_depth.c)

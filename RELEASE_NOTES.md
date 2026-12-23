@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Verify an opt-in SDL GPU scene can share M11's GPU device and present through
+  the one-frame DM2 dungeon texture overlay without CPU readback.
 - Record the authenticated DOS DM2 V2 dungeon rectangle and hashes in the
   optional live scene. Add a one-frame SDL texture overlay for that rectangle
   while preserving the indexed HUD. Live GPU scene composition remains open.
