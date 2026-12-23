@@ -569,6 +569,7 @@ int csb_v22_gl_renderer_update_materials(
     const float *irradiance_data, *prefiltered_data;
     CSB_V22_GLHostBindings host_bindings;
     GLenum upload_error;
+    GLint host_unpack_alignment;
     int cache_slot = -1, slot;
     size_t i;
     if (!renderer || !(state = (CSB_V22_GLState *)renderer->state) ||
@@ -603,6 +604,8 @@ int csb_v22_gl_renderer_update_materials(
      * active dungeon palette. The CPU builder regenerates source pixels;
      * keep the four GPU samplers in sync before the next scene draw. */
     capture_host_bindings(&host_bindings);
+    glGetIntegerv(GL_UNPACK_ALIGNMENT, &host_unpack_alignment);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, state->albedo);
     glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0,
@@ -622,6 +625,7 @@ int csb_v22_gl_renderer_update_materials(
                     CSB_V22_ENV_WIDTH, CSB_V22_ENV_HEIGHT,
                     GL_RGB, GL_FLOAT, irradiance_data);
     upload_error = glGetError();
+    glPixelStorei(GL_UNPACK_ALIGNMENT, host_unpack_alignment);
     restore_host_bindings(&host_bindings);
     if (upload_error != GL_NO_ERROR || glGetError() != GL_NO_ERROR) return 0;
     if (cache_slot < 0) {
@@ -909,6 +913,7 @@ static int draw_internal(
     GLint host_viewport[4], host_draw_fbo, host_read_fbo;
     GLfloat host_clear_color[4];
     CSB_V22_GLHostBindings host_bindings;
+    GLint host_pack_alignment, host_unpack_alignment;
     if (!renderer || !(state = (CSB_V22_GLState *)renderer->state) ||
         !packet || packet->vertex_count < 1 ||
         packet->vertex_count > CSB_V22_DRAW_MAX_VERTICES ||
@@ -1042,6 +1047,10 @@ static int draw_internal(
     glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &host_read_fbo);
     glGetFloatv(GL_COLOR_CLEAR_VALUE, host_clear_color);
     capture_host_bindings(&host_bindings);
+    glGetIntegerv(GL_PACK_ALIGNMENT, &host_pack_alignment);
+    glGetIntegerv(GL_UNPACK_ALIGNMENT, &host_unpack_alignment);
+    glPixelStorei(GL_PACK_ALIGNMENT, 1);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
     glDisable(GL_SCISSOR_TEST);
     glDisable(GL_BLEND);
     glBindVertexArray(state->vao);
@@ -1131,6 +1140,8 @@ static int draw_internal(
             glClearColor(host_clear_color[0], host_clear_color[1],
                          host_clear_color[2], host_clear_color[3]);
             restore_host_bindings(&host_bindings);
+            glPixelStorei(GL_PACK_ALIGNMENT, host_pack_alignment);
+            glPixelStorei(GL_UNPACK_ALIGNMENT, host_unpack_alignment);
             return 0;
         }
         glBindTexture(GL_TEXTURE_2D, actor_texture);
@@ -1250,6 +1261,8 @@ static int draw_internal(
     if (host_depth) glEnable(GL_DEPTH_TEST);
     if (host_cull) glEnable(GL_CULL_FACE);
     restore_host_bindings(&host_bindings);
+    glPixelStorei(GL_PACK_ALIGNMENT, host_pack_alignment);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, host_unpack_alignment);
     if (glGetError() != GL_NO_ERROR) {
         state->history_valid = 0;
         state->jitter_index = 0;

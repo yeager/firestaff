@@ -457,6 +457,46 @@ int main(int argc, char **argv)
         glDeleteBuffers(1, &host_buffer);
         printf("CSB V2.2 host program/VAO/VBO/textures: frame=exact state=restored\n");
     }
+    {
+        enum { ODD_WIDTH = 641, ODD_HEIGHT = 401 };
+        const size_t odd_size = (size_t)ODD_WIDTH * ODD_HEIGHT * 4u;
+        CSB_V22_GLRenderer odd_renderer = {0};
+        uint8_t *odd_first = (uint8_t *)malloc(odd_size);
+        uint8_t *odd_second = (uint8_t *)malloc(odd_size);
+        GLint prior_pack, prior_unpack, observed_pack, observed_unpack;
+        int odd_ok = 0;
+        glGetIntegerv(GL_PACK_ALIGNMENT, &prior_pack);
+        glGetIntegerv(GL_UNPACK_ALIGNMENT, &prior_unpack);
+        glPixelStorei(GL_PACK_ALIGNMENT, 1);
+        glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+        if (odd_first && odd_second &&
+            csb_v22_gl_renderer_create(
+                &odd_renderer, ODD_WIDTH, ODD_HEIGHT,
+                material->albedo_rgba, sizeof(material->albedo_rgba),
+                material->detail_rgba, sizeof(material->detail_rgba),
+                environment, CSB_V22_ENV_FLOATS) &&
+            csb_v22_gl_renderer_draw(&odd_renderer, &packet,
+                                     view_projection, odd_first, odd_size,
+                                     ODD_WIDTH * 4)) {
+            glPixelStorei(GL_PACK_ALIGNMENT, 8);
+            glPixelStorei(GL_UNPACK_ALIGNMENT, 8);
+            odd_ok = csb_v22_gl_renderer_draw(
+                &odd_renderer, &packet, view_projection, odd_second,
+                odd_size, ODD_WIDTH * 4);
+            glGetIntegerv(GL_PACK_ALIGNMENT, &observed_pack);
+            glGetIntegerv(GL_UNPACK_ALIGNMENT, &observed_unpack);
+            odd_ok = odd_ok && observed_pack == 8 &&
+                observed_unpack == 8 &&
+                memcmp(odd_first, odd_second, odd_size) == 0;
+        }
+        csb_v22_gl_renderer_destroy(&odd_renderer);
+        glPixelStorei(GL_PACK_ALIGNMENT, prior_pack);
+        glPixelStorei(GL_UNPACK_ALIGNMENT, prior_unpack);
+        free(odd_first);
+        free(odd_second);
+        if (!odd_ok) goto cleanup;
+        printf("CSB V2.2 odd viewport pixel rows: frame=exact alignment=restored\n");
+    }
     if (!csb_v22_gl_renderer_set_bloom(&renderer, 0.0f) ||
         !csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
                                   second, pixels, WIDTH * 4)) goto cleanup;
@@ -565,9 +605,10 @@ int main(int argc, char **argv)
         palette_changed += memcmp(first + i, second + i, 3u) != 0;
     {
         GLuint host_textures[4];
-        GLint prior_textures[4], prior_active, observed;
+        GLint prior_textures[4], prior_active, prior_unpack, observed;
         int unit;
         glGetIntegerv(GL_ACTIVE_TEXTURE, &prior_active);
+        glGetIntegerv(GL_UNPACK_ALIGNMENT, &prior_unpack);
         for (unit = 0; unit < 4; ++unit) {
             glActiveTexture(GL_TEXTURE0 + unit);
             glGetIntegerv(GL_TEXTURE_BINDING_2D, &prior_textures[unit]);
@@ -578,6 +619,7 @@ int main(int argc, char **argv)
             glBindTexture(GL_TEXTURE_2D, host_textures[unit]);
         }
         glActiveTexture(GL_TEXTURE7);
+        glPixelStorei(GL_UNPACK_ALIGNMENT, 8);
         if (!csb_v22_gl_renderer_update_materials(
                 &renderer, material->albedo_rgba,
                 sizeof(material->albedo_rgba), material->detail_rgba,
@@ -585,6 +627,8 @@ int main(int argc, char **argv)
                 CSB_V22_ENV_FLOATS)) goto cleanup;
         glGetIntegerv(GL_ACTIVE_TEXTURE, &observed);
         if (observed != GL_TEXTURE7) goto cleanup;
+        glGetIntegerv(GL_UNPACK_ALIGNMENT, &observed);
+        if (observed != 8) goto cleanup;
         for (unit = 0; unit < 4; ++unit) {
             glActiveTexture(GL_TEXTURE0 + unit);
             glGetIntegerv(GL_TEXTURE_BINDING_2D, &observed);
@@ -592,6 +636,7 @@ int main(int argc, char **argv)
             glBindTexture(GL_TEXTURE_2D, (GLuint)prior_textures[unit]);
         }
         glActiveTexture(prior_active);
+        glPixelStorei(GL_UNPACK_ALIGNMENT, prior_unpack);
         glDeleteTextures(4, host_textures);
         printf("CSB V2.2 palette upload host textures: state=restored\n");
     }

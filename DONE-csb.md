@@ -9040,3 +9040,18 @@ perform an upload with temporary host textures on units zero through
 three and an active seventh unit, then confirm those bindings are
 restored. The complete palette and frame-restoration probes still pass.
 Live M11 palette cycling and host composition remain open.
+
+## V2.2 tightly packed GPU pixel transfers
+
+The 3D draw now uses one-byte row alignment for its RGBA readback and
+actor texture uploads, restoring the host pack/unpack settings after
+the frame. Palette-dependent material uploads likewise restore unpack
+alignment. This prevents a host alignment of eight from padding rows
+at an odd viewport width or shifting rows in an odd-width actor image.
+
+English and Japanese original-media GPU probes render a 641 by 401
+viewport with pack/unpack alignment one and eight, compare the complete
+RGBA outputs byte for byte and verify the host settings are restored.
+The palette-upload probe also verifies unpack alignment eight survives
+an F31 palette transition. Live M11 odd-size resizing and actor upload
+under a nondefault host alignment remain open.

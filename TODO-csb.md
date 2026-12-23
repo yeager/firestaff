@@ -4010,3 +4010,6 @@ SDL renderer and any host GL state outside this isolated probe.
 Palette-dependent material uploads now restore the same bindings;
 verify that contract during real F0093 register changes after M11
 integration.
+The isolated odd-width viewport probe validates dense readback with
+host pack/unpack alignment eight. Verify nondefault alignment during
+actual M11 resizing, actor texture first use and palette transitions.
