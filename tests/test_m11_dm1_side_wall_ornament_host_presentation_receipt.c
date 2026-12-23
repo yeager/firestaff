@@ -1675,8 +1675,14 @@ static int check_original_pc34_live_wall_ornament(const M11_GameLaunchSpec* spec
         for (int draw = 0; draw < sensorFrame.count; ++draw) {
             const M11_Dm1WallSensorDrawEntry* entry = &sensorFrame.entries[draw];
             if (entry->mapX == 3 && entry->mapY == 14 &&
-                entry->viewWallIndex == 10 && entry->sensorThing == 0x4c07u)
+                entry->viewWallIndex == 10 && entry->sensorThing == 0x4c07u) {
+                if (getenv("FIRESTAFF_DM1_SENSOR_FINAL_THING") &&
+                    (!entry->finalCompareValid ||
+                     entry->changedPixelCount != 526 ||
+                     entry->finalSameValueCount != 521 ||
+                     entry->finalDifferentValueCount != 5)) goto done;
                 found = 1;
+            }
         }
         if (!found) goto done;
     }

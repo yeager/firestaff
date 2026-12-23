@@ -4199,7 +4199,9 @@ int M11_GameView_CopyDm1ViewportInscriptionIndexedMaterial(
     int drawIndex, M11_Dm1ViewportInscriptionIndexedMaterial* outMaterial);
 
 /* F0172-selected sensor ornament F0107 blits in the latest F0128 source
- * frame. changedPixelCount measures this blit, before later source overpaint;
+ * frame. changedPixelCount is populated by the source debug capture or
+ * the optional final comparison probe; otherwise it is zero. It measures
+ * this blit before later source overpaint;
  * it does not prove a pixel survives in the final viewport. Absence is
  * meaningful only with a matching tuple, no overflow, and a fully
  * dispatched source plan. No Modern guard consumes this receipt. */
@@ -4210,6 +4212,12 @@ typedef struct M11_Dm1WallSensorDrawEntry {
     unsigned short sensorThing;
     int viewWallIndex;
     unsigned int changedPixelCount;
+    /* Optional final F0128 comparison of pixels changed by this blit.
+     * Same-valued final pixels are candidates, not proven ownership: a
+     * later source draw may write the same index. */
+    int finalCompareValid;
+    unsigned int finalSameValueCount;
+    unsigned int finalDifferentValueCount;
 } M11_Dm1WallSensorDrawEntry;
 typedef struct M11_Dm1WallSensorDrawFrameReceipt {
     int valid;

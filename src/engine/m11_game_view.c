@@ -2223,6 +2223,19 @@ static M11_Dm1ViewportInscriptionDrawFrameReceipt
     s_m11_dm1_viewport_inscription_draw_frame_receipt;
 static M11_Dm1WallSensorDrawFrameReceipt
     s_m11_dm1_wall_sensor_draw_frame_receipt;
+/* Read-only opt-in probe. The normal renderer never copies source pixels. */
+static struct {
+    int configured;
+    unsigned short thing;
+    int active;
+    int entryIndex;
+    int width;
+    int height;
+    unsigned int count;
+    unsigned char before[320 * 200];
+    unsigned short positions[320 * 200];
+    unsigned char after[320 * 200];
+} s_m11_dm1_wall_sensor_final_probe;
 static M11_Dm1ViewportInscriptionIndexedMaterial
     s_m11_dm1_viewport_inscription_materials[M11_DM1_VIEWPORT_INSCRIPTION_DRAW_MAX];
 static M11_Dm1ViewportInscriptionIndexedMaterial
@@ -2247,6 +2260,9 @@ static void m11_dm1_invalidate_wall_inscription_material(void)
            sizeof(s_m11_dm1_viewport_inscription_draw_frame_receipt));
     memset(&s_m11_dm1_wall_sensor_draw_frame_receipt, 0,
            sizeof(s_m11_dm1_wall_sensor_draw_frame_receipt));
+    s_m11_dm1_wall_sensor_final_probe.active = 0;
+    s_m11_dm1_wall_sensor_final_probe.entryIndex = -1;
+    s_m11_dm1_wall_sensor_final_probe.count = 0;
 }
 
 static void m11_dm1_note_wall_sensor_draw(int mapX, int mapY,
@@ -2280,6 +2296,82 @@ static void m11_dm1_note_viewport_inscription_frame(
     frame->partyX = state->world.party.mapX;
     frame->partyY = state->world.party.mapY;
     frame->direction = state->world.party.direction;
+}
+
+/* F0107/F0128 read-only visibility probe. A matching final index can
+ * still be a same-color later write, so this never authorizes Modern art. */
+static int m11_dm1_wall_sensor_final_probe_begin(unsigned short thing,
+    const unsigned char* framebuffer, int width, int height)
+{
+    const char* configuredThing;
+    unsigned long parsed;
+    char* end;
+    if (!s_m11_dm1_wall_sensor_final_probe.configured) {
+        configuredThing = getenv("FIRESTAFF_DM1_SENSOR_FINAL_THING");
+        s_m11_dm1_wall_sensor_final_probe.thing = THING_NONE;
+        if (configuredThing && configuredThing[0]) {
+            parsed = strtoul(configuredThing, &end, 0);
+            if (*end == '\0' && parsed <= 0xfffful)
+                s_m11_dm1_wall_sensor_final_probe.thing = (unsigned short)parsed;
+        }
+        s_m11_dm1_wall_sensor_final_probe.configured = 1;
+    }
+    if (!framebuffer || width != 320 || height != 200 ||
+        thing != s_m11_dm1_wall_sensor_final_probe.thing ||
+        thing == THING_NONE) return 0;
+    if (s_m11_dm1_wall_sensor_final_probe.entryIndex >= 0) {
+        s_m11_dm1_wall_sensor_final_probe.active = 2;
+        return 0;
+    }
+    memcpy(s_m11_dm1_wall_sensor_final_probe.before, framebuffer, 320u * 200u);
+    s_m11_dm1_wall_sensor_final_probe.width = width;
+    s_m11_dm1_wall_sensor_final_probe.height = height;
+    s_m11_dm1_wall_sensor_final_probe.active = 1;
+    return 1;
+}
+
+static void m11_dm1_wall_sensor_final_probe_after(
+    const unsigned char* framebuffer, int entryIndex)
+{
+    unsigned int count = 0;
+    int y, x;
+    if (s_m11_dm1_wall_sensor_final_probe.active != 1 ||
+        !framebuffer || entryIndex < 0 ||
+        entryIndex >= M11_DM1_WALL_SENSOR_DRAW_MAX) return;
+    for (y = 33; y < 169; ++y) for (x = 0; x < 224; ++x) {
+        const unsigned int pos = (unsigned int)y * 320u + (unsigned int)x;
+        if (framebuffer[pos] == s_m11_dm1_wall_sensor_final_probe.before[pos])
+            continue;
+        s_m11_dm1_wall_sensor_final_probe.positions[count] = (unsigned short)pos;
+        s_m11_dm1_wall_sensor_final_probe.after[count] = framebuffer[pos];
+        ++count;
+    }
+    s_m11_dm1_wall_sensor_final_probe.count = count;
+    s_m11_dm1_wall_sensor_draw_frame_receipt.entries[entryIndex]
+        .changedPixelCount = count;
+    s_m11_dm1_wall_sensor_final_probe.entryIndex = entryIndex;
+}
+
+static void m11_dm1_wall_sensor_final_probe_finish(
+    const unsigned char* framebuffer, int width, int height)
+{
+    M11_Dm1WallSensorDrawFrameReceipt* frame =
+        &s_m11_dm1_wall_sensor_draw_frame_receipt;
+    M11_Dm1WallSensorDrawEntry* entry;
+    unsigned int i, same = 0;
+    if (!framebuffer || width != 320 || height != 200 || !frame->valid ||
+        frame->overflow || s_m11_dm1_wall_sensor_final_probe.active != 1 ||
+        s_m11_dm1_wall_sensor_final_probe.entryIndex < 0 ||
+        s_m11_dm1_wall_sensor_final_probe.entryIndex >= frame->count) return;
+    entry = &frame->entries[s_m11_dm1_wall_sensor_final_probe.entryIndex];
+    for (i = 0; i < s_m11_dm1_wall_sensor_final_probe.count; ++i) {
+        const unsigned int pos = s_m11_dm1_wall_sensor_final_probe.positions[i];
+        same += framebuffer[pos] == s_m11_dm1_wall_sensor_final_probe.after[i];
+    }
+    entry->finalCompareValid = 1;
+    entry->finalSameValueCount = same;
+    entry->finalDifferentValueCount =
+        s_m11_dm1_wall_sensor_final_probe.count - same;
 }
 
 static int m11_dm1_note_viewport_inscription_draw(
@@ -72054,12 +72146,21 @@ static void m11_draw_dm1_wall_ornaments(const M11_GameViewState* state,
                  * ornament pass. */
                 continue;
             }
+            (void)m11_dm1_wall_sensor_final_probe_begin(
+                cell.wallOrnamentSensorThing, framebuffer, fbW, fbH);
             if (m11_draw_dm1_wall_ornament_host_material_receipt(
                     state, framebuffer, fbW, fbH, &material)) {
                 m11_dm1_note_wall_sensor_draw(cell.mapX, cell.mapY,
                     cell.wallOrnamentSensorThing, spec.viewWallIndex,
                     s_m11_dm1_wall_ornament_host_presentation_receipt
                         .destinationChangedPixelCount);
+                if (cell.wallOrnamentSensorThing ==
+                        s_m11_dm1_wall_sensor_final_probe.thing &&
+                    s_m11_dm1_wall_sensor_final_probe.active == 1 &&
+                    s_m11_dm1_wall_sensor_final_probe.entryIndex < 0) {
+                    m11_dm1_wall_sensor_final_probe_after(framebuffer,
+                        s_m11_dm1_wall_sensor_draw_frame_receipt.count - 1);
+                }
                 m11_debug_dm1_pc34_wall_ornament(
                     state, &cell, &spec, localOrdinal,
                     ornGlobalIdx, isInscription, hasMirrorProjection,
@@ -94127,6 +94228,11 @@ static void m11_draw_viewport(M11_GameViewState* state,
         }
     }
 skip_debug_legacy_texture_tiling:
+
+    /* Compare the completed source F0128 pixels before F0097 palette
+     * transport. Equal values are possible survivors, not ownership proof. */
+    m11_dm1_wall_sensor_final_probe_finish(
+        framebuffer, framebufferWidth, framebufferHeight);
 
     /* ReDMCSB source lock: F0337 selects one G0304 dungeon-view
      * palette index, and DRAWVIEW applies that palette to the whole
