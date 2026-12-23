@@ -23,6 +23,7 @@
 #ifdef FIRESTAFF_DM2_V2_GPU_DOOR_TEST
 #include "dm2_v2_gpu_door_material.h"
 #include "dm2_v2_gpu_wall_material.h"
+#include "dm2_v2_gpu_wall_panel.h"
 #include "dm2_v2_gpu_panel_readback.h"
 #include <SDL3/SDL.h>
 #endif
@@ -1039,7 +1040,7 @@ restore:
  * source RECT_0x2be+cell crop before the destination blit. */
 #ifdef FIRESTAFF_DM2_V2_GPU_DOOR_TEST
 static int dos_new_game_v2_wall_gpu_upload_check(
-    const DM2_V2_WallMaterialSnapshot *snapshot)
+    const DM2_V2_WallMaterialSnapshot *snapshot, int sample_panel)
 {
     SDL_GPUDevice *device = NULL;
     SDL_GPUTexture *texture = NULL;
@@ -1083,6 +1084,113 @@ static int dos_new_game_v2_wall_gpu_upload_check(
     if (!mapped) goto done;
     result = memcmp(mapped, snapshot->rgba, snapshot->rgba_size) == 0;
     SDL_UnmapGPUTransferBuffer(device, download);
+    if (result && sample_panel) {
+        const char *vert_path = getenv("FIRESTAFF_DM2_WALL_PANEL_VERT_SPV");
+        const char *frag_path = getenv("FIRESTAFF_DM2_WALL_PANEL_FRAG_SPV");
+        size_t vert_size = 0u, frag_size = 0u;
+        uint8_t *vert = read_shader(vert_path, &vert_size);
+        uint8_t *frag = read_shader(frag_path, &frag_size);
+        DM2_V2_GPUWallPanel panel = {0};
+        SDL_GPUTextureCreateInfo color_info = {0};
+        SDL_GPUTexture *color = NULL;
+        SDL_GPUTransferBuffer *pixels = NULL;
+        SDL_GPUTransferBufferCreateInfo pixels_info = {0};
+        SDL_GPUCommandBuffer *draw_commands = NULL;
+        SDL_GPUCopyPass *draw_copy = NULL;
+        SDL_GPUFence *draw_fence = NULL;
+        const uint8_t *rendered = NULL;
+        unsigned opaque_pixels = 0u;
+        if (!vert || !frag || !dm2_v2_gpu_wall_panel_init(&panel, device,
+                SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM_SRGB,
+                vert, vert_size, frag, frag_size)) result = 0;
+        color_info.type = SDL_GPU_TEXTURETYPE_2D;
+        color_info.format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM_SRGB;
+        color_info.usage = SDL_GPU_TEXTUREUSAGE_COLOR_TARGET;
+        color_info.width = 224u;
+        color_info.height = 136u;
+        color_info.layer_count_or_depth = 1u;
+        color_info.num_levels = 1u;
+        color_info.sample_count = SDL_GPU_SAMPLECOUNT_1;
+        pixels_info.usage = SDL_GPU_TRANSFERBUFFERUSAGE_DOWNLOAD;
+        pixels_info.size = 224u * 136u * 4u;
+        if (result) {
+            color = SDL_CreateGPUTexture(device, &color_info);
+            pixels = SDL_CreateGPUTransferBuffer(device, &pixels_info);
+            draw_commands = SDL_AcquireGPUCommandBuffer(device);
+            if (!color || !pixels || !draw_commands ||
+                !dm2_v2_gpu_wall_panel_draw(&panel, draw_commands, color,
+                    texture, snapshot, 224u, 136u, SDL_GPU_LOADOP_CLEAR))
+                result = 0;
+        }
+        if (result) {
+            SDL_GPUTextureRegion rendered_region = {0};
+            SDL_GPUTextureTransferInfo rendered_destination = {0};
+            draw_copy = SDL_BeginGPUCopyPass(draw_commands);
+            if (!draw_copy) result = 0;
+            rendered_region.texture = color;
+            rendered_region.w = 224u;
+            rendered_region.h = 136u;
+            rendered_region.d = 1u;
+            rendered_destination.transfer_buffer = pixels;
+            rendered_destination.pixels_per_row = 224u;
+            rendered_destination.rows_per_layer = 136u;
+            if (result) SDL_DownloadFromGPUTexture(draw_copy,
+                &rendered_region, &rendered_destination);
+            if (draw_copy) SDL_EndGPUCopyPass(draw_copy);
+            draw_copy = NULL;
+            draw_fence = SDL_SubmitGPUCommandBufferAndAcquireFence(draw_commands);
+            draw_commands = NULL;
+            if (!draw_fence || !SDL_WaitForGPUFences(device, true,
+                    &draw_fence, 1u) ||
+                !(rendered = SDL_MapGPUTransferBuffer(device, pixels, false)))
+                result = 0;
+        }
+        if (result) for (unsigned y = 0u; y < 136u && result; ++y)
+            for (unsigned x = 0u; x < 224u && result; ++x) {
+                unsigned dx = x - snapshot->destination_x;
+                unsigned dy = y - snapshot->destination_y;
+                int inside = x >= snapshot->destination_x &&
+                    y >= snapshot->destination_y &&
+                    dx < snapshot->destination_width &&
+                    dy < snapshot->destination_height;
+                unsigned sx = 0u, sy = 0u;
+                const uint8_t *expected = NULL;
+                const uint8_t *actual = rendered + ((size_t)y * 224u + x) * 4u;
+                if (inside) {
+                    sx = dx * snapshot->source_width / snapshot->destination_width;
+                    sy = dy * snapshot->source_height / snapshot->destination_height;
+                    if (snapshot->mirror_flip & 1u)
+                        sx = snapshot->source_width - 1u - sx;
+                    if (snapshot->mirror_flip & 2u)
+                        sy = snapshot->source_height - 1u - sy;
+                    expected = snapshot->rgba +
+                        ((size_t)(snapshot->source_y + sy) * snapshot->width +
+                         snapshot->source_x + sx) * 4u;
+                    if (expected[3]) ++opaque_pixels;
+                }
+                for (unsigned c = 0u; c < 3u; ++c) {
+                    int want = expected && expected[3] ? expected[c] : 0;
+                    if ((int)actual[c] < want - 1 ||
+                        (int)actual[c] > want + 1) result = 0;
+                }
+                if (actual[3] != 255u) result = 0;
+                if (!result) fprintf(stderr,
+                    "wall sample mismatch at %u,%u cell %u: %u,%u,%u,%u\n",
+                    x, y, snapshot->skproject_cell, actual[0], actual[1],
+                    actual[2], actual[3]);
+            }
+        if (result && !opaque_pixels) result = 0;
+        if (rendered) SDL_UnmapGPUTransferBuffer(device, pixels);
+        SDL_WaitForGPUIdle(device);
+        if (draw_fence) SDL_ReleaseGPUFence(device, draw_fence);
+        if (draw_copy) SDL_EndGPUCopyPass(draw_copy);
+        if (draw_commands) SDL_CancelGPUCommandBuffer(draw_commands);
+        if (pixels) SDL_ReleaseGPUTransferBuffer(device, pixels);
+        if (color) SDL_ReleaseGPUTexture(device, color);
+        dm2_v2_gpu_wall_panel_destroy(&panel);
+        free(vert);
+        free(frag);
+    }
 done:
     if (pass) SDL_EndGPUCopyPass(pass);
     if (commands) SDL_CancelGPUCommandBuffer(commands);
@@ -1201,14 +1309,16 @@ static int dos_new_game_v2_same_frame_wall_material_check(
         if (!snapshot) goto fail;
         dm2_v1_runtime_free_wall_panel_copy(copy);
         copy = NULL;
-        gpu_result = dos_new_game_v2_wall_gpu_upload_check(snapshot);
+        gpu_result = dos_new_game_v2_wall_gpu_upload_check(snapshot,
+            sample_gpu == 2);
         dm2_v2_wall_material_snapshot_free(snapshot);
         if (gpu_result != 1) return gpu_result;
     }
 #endif
     dm2_v1_runtime_free_wall_panel_copy(copy);
     printf("PASS: %u accepted DOS wall panels reached V2 %s\n",
-           copied, sample_gpu ? "GPU byte readback" : "owned RGBA");
+           copied, sample_gpu == 2 ? "GPU sampled readback" :
+               sample_gpu ? "GPU byte readback" : "owned RGBA");
     return 1;
 fail:
     dm2_v1_runtime_free_wall_panel_copy(copy);
@@ -6823,8 +6933,10 @@ int main(int argc, char **argv)
     }
     if (argc == 2 &&
         (strcmp(argv[1], "--v2-live-wall-only") == 0 ||
-         strcmp(argv[1], "--v2-live-wall-gpu-only") == 0)) {
-        int sample_gpu = strcmp(argv[1], "--v2-live-wall-gpu-only") == 0;
+         strcmp(argv[1], "--v2-live-wall-gpu-only") == 0 ||
+         strcmp(argv[1], "--v2-live-wall-sampled-only") == 0)) {
+        int sample_gpu = strcmp(argv[1], "--v2-live-wall-sampled-only") == 0
+            ? 2 : strcmp(argv[1], "--v2-live-wall-gpu-only") == 0;
 #ifndef FIRESTAFF_DM2_V2_GPU_DOOR_TEST
         if (sample_gpu) {
             M11_GameView_Shutdown(&view);
