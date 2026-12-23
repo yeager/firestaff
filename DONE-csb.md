@@ -8608,6 +8608,7 @@ dungeon pose gives front/side/back/attack deltas of
 type restores the frame exactly. The English GPU capture was visually
 inspected. This verifies isolated presentation, not live encounter
 behavior or matched emulator parity.
+
 ## V2.2 original F31 Magenta Worm in the isolated 3D viewport
 
 ReDMCSB `DUNVIEW.C` G0219:1642 maps type 15 front/side/back/attack
@@ -8689,3 +8690,20 @@ dungeon pose gives front/attack/mirror deltas of
 restores the frame exactly. The English GPU capture was visually
 inspected. This verifies isolated presentation, not live encounter
 behavior or matched emulator parity.
+
+## V2.2 original F31 Oitu in the isolated 3D viewport
+
+ReDMCSB `DUNVIEW.C` G0219:1648 maps creature type 21 to front,
+side, back and attack at native items 653-656, with palette index 4
+transparent. `DUNGEON.C` G0243 MEDIA720:721 gives GraphicInfo
+`0xA3BD`. English and Japanese F31 media decode these images as
+103x77, 94x81, 105x77 and 106x77 pixels. Their bounded meshes use
+518, 426, 502 and 606 quads.
+
+English and Japanese original-media material, source-aspect, mesh and
+complete GPU probes pass. A constructed type-21 group in an original
+dungeon pose gives front/side/back/attack deltas of 44,318/42,774/
+44,323/45,685 RGB pixels from the original Rockpile frame; restoring
+type 7 restores the frame byte for byte. The English GPU capture was
+visually inspected. This verifies isolated rendering, not a live Oitu
+encounter, exact wall occlusion or matched emulator parity.

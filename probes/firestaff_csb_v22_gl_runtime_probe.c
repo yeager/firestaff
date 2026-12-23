@@ -1720,6 +1720,49 @@ int main(int argc, char **argv)
         printf("CSB V2.2 original Water Elemental: front_delta=%zu attack_delta=%zu mirror_delta=%zu restored=yes\n",
                water_changed, water_attack_changed, water_mirror_changed);
     }
+    {
+        uint8_t *record = (uint8_t *)csb_v1_dungeon_get_thing_record(
+            &dungeon, 0x100au, NULL, NULL, NULL);
+        CSB_V1_RuntimeActiveGroupState *oitu = NULL;
+        size_t changed[4] = {0};
+        unsigned old_directions;
+        int slot, pose;
+        if (!record || record[4] != 7u) goto cleanup;
+        for (slot = 0; slot < runtime->active_group_state_count; ++slot)
+            if (runtime->active_group_state[slot].valid &&
+                (runtime->active_group_state[slot].group_thing & 0x3fffu) ==
+                    0x100au) oitu = &runtime->active_group_state[slot];
+        if (!oitu || oitu->aspect[0] & 0xc0u) goto cleanup;
+        old_directions = oitu->directions;
+        record[4] = 21u; /* ReDMCSB DUNVIEW.C G0219:1648 Oitu. */
+        for (pose = 0; pose < 4; ++pose) {
+            oitu->directions = (old_directions & ~3u) |
+                               (unsigned)(pose == 0 || pose == 3 ? 3 :
+                                          pose == 1 ? 0 : 1);
+            oitu->aspect[0] = pose == 3 ? 0x80u : 0u;
+            if (!csb_v22_gl_viewport_draw(
+                    &viewport, profile, runtime, initial_palette,
+                    view_projection, first, pixels, WIDTH * 4,
+                    &viewport_quads)) goto cleanup;
+            if (pose == 0 && !write_capture(
+                    getenv("FIRESTAFF_CSB_V22_OITU_CAPTURE"), first))
+                goto cleanup;
+            for (i = 0; i < pixels; i += 4u)
+                changed[pose] += memcmp(first + i, second + i, 3u) != 0;
+        }
+        oitu->aspect[0] = 0u;
+        oitu->directions = old_directions;
+        record[4] = 7u;
+        if (changed[0] < 100u || changed[1] < 100u ||
+            changed[2] < 100u || changed[3] < 100u ||
+            !csb_v22_gl_viewport_draw(
+                &viewport, profile, runtime, initial_palette,
+                view_projection, first, pixels, WIDTH * 4,
+                &viewport_quads) ||
+            memcmp(first, second, pixels) != 0) goto cleanup;
+        printf("CSB V2.2 original Oitu: front=%zu side=%zu back=%zu attack=%zu restored=yes\n",
+               changed[0], changed[1], changed[2], changed[3]);
+    }
     if (bench_rock) {
         double milliseconds[120];
         uint64_t frequency = SDL_GetPerformanceFrequency();

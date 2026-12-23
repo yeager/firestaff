@@ -45,6 +45,20 @@ typedef enum CSB_V22_F31_WaterElementalAspect {
     CSB_V22_F31_WATER_ELEMENTAL_ATTACK = 1
 } CSB_V22_F31_WaterElementalAspect;
 
+typedef enum CSB_V22_F31_OituAspect {
+    CSB_V22_F31_OITU_FRONT = 0,
+    CSB_V22_F31_OITU_SIDE = 1,
+    CSB_V22_F31_OITU_BACK = 2,
+    CSB_V22_F31_OITU_ATTACK = 3
+} CSB_V22_F31_OituAspect;
+
+/* ReDMCSB DUNVIEW.C G0219:1648 maps Oitu to M618+69, transparent 4. */
+int csb_v22_fmtowns_oitu_aspect_build(
+    const uint8_t *graphics, size_t graphics_size,
+    const uint8_t palette_rgb6[256][3], CSB_V22_F31_OituAspect aspect,
+    uint8_t *output_rgba, size_t output_size,
+    int *out_width, int *out_height);
+
 /* ReDMCSB DUNVIEW.C G0219:1647 maps Water Elemental to M618+67
  * front/attack with transparent palette index 4. */
 int csb_v22_fmtowns_water_elemental_aspect_build(

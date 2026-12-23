@@ -3866,3 +3866,11 @@ after M11 integration, then compare matching original emulator frames
 for its unusual short front aspect. The current GPU probe constructs
 type 20 in an original Rockpile pose; F31 startup maps contain only
 Rockpile and Mummy groups.
+
+## V2.2 live Oitu and wall occlusion verification
+
+The isolated 3D viewport draws original F31 Oitu front/side/back/attack
+images. Verify a live encounter after M11 integration and compare the
+same pose with an original emulator frame. The constructed Rockpile
+pose shows the wide Oitu near the left wall; wall occlusion and exact
+scale need a matched reference before claiming visual parity.

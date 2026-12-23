@@ -15,7 +15,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define CSB_V22_VIEWPORT_CREATURE_ASPECTS 177
+#define CSB_V22_VIEWPORT_CREATURE_ASPECTS 185
 
 typedef struct CSB_V22_ViewportCreatureAspect {
     uint8_t rgba[CSB_V22_F31_MUMMY_MAX_RGBA_BYTES];
@@ -279,7 +279,8 @@ static int prepare_scene_actors(
              group->creature_type != 11 && group->creature_type != 13 &&
              group->creature_type != 14 && group->creature_type != 15 &&
              group->creature_type != 16 && group->creature_type != 17 &&
-             group->creature_type != 18 && group->creature_type != 20) ||
+             group->creature_type != 18 && group->creature_type != 20 &&
+             group->creature_type != 21) ||
             !group->active_group_resolved) return -1;
         for (member = 0; member < group->creature_count; ++member) {
             CSB_V22_F31_MummyAspect aspect;
@@ -296,6 +297,7 @@ static int prepare_scene_actors(
             CSB_V22_F31_GiantWaspAspect wasp_aspect;
             CSB_V22_F31_AnimatedArmourAspect armour_aspect;
             CSB_V22_F31_WaterElementalAspect water_aspect;
+            CSB_V22_F31_OituAspect oitu_aspect;
             int mirror = 0, slot, width, height, x, y, visible;
             float actor_x, actor_z;
             CSB_V22_ViewportCreatureAspect *cached;
@@ -367,10 +369,15 @@ static int prepare_scene_actors(
                         group, runtime->party_dir, member,
                         &armour_aspect, &mirror)) return -1;
                 slot = 165 + (int)armour_aspect * 2 + !!mirror;
-            } else {
+            } else if (group->creature_type == 20) {
                 if (!csb_v22_water_elemental_aspect_for_group_pc34(
                         group, member, &water_aspect, &mirror)) return -1;
                 slot = 173 + (int)water_aspect * 2 + !!mirror;
+            } else {
+                if (!csb_v22_oitu_aspect_for_group_pc34(
+                        group, runtime->party_dir, member,
+                        &oitu_aspect, &mirror)) return -1;
+                slot = 177 + (int)oitu_aspect * 2 + !!mirror;
             }
             cached = &state->creature_aspects[slot];
             rgba = cached->rgba;
@@ -438,9 +445,14 @@ static int prepare_scene_actors(
                           graphics, graphics_size, palette,
                           armour_aspect, rgba, sizeof(cached->rgba),
                           &width, &height)
-                    : csb_v22_fmtowns_water_elemental_aspect_build(
+                    : group->creature_type == 20
+                    ? csb_v22_fmtowns_water_elemental_aspect_build(
                           graphics, graphics_size, palette,
                           water_aspect, rgba, sizeof(cached->rgba),
+                          &width, &height)
+                    : csb_v22_fmtowns_oitu_aspect_build(
+                          graphics, graphics_size, palette,
+                          oitu_aspect, rgba, sizeof(cached->rgba),
                           &width, &height)))
                     return -1;
                 if (mirror)
@@ -473,7 +485,8 @@ static int prepare_scene_actors(
                     group->creature_type == 16 ||
                     group->creature_type == 17 ||
                     group->creature_type == 18 ||
-                    group->creature_type == 20) {
+                    group->creature_type == 20 ||
+                    group->creature_type == 21) {
                     int quad, vertex;
                     /* Preserve the decoded source image height relative
                      * to the nominal 82-pixel Mummy base aspect. */

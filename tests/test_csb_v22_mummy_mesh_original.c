@@ -30,7 +30,7 @@ static uint8_t *read_bounded(const char *path, size_t *size)
 }
 
 static int check_edition(const char *graphics_path, const char *executable_path,
-                         int counts[46])
+                         int counts[50])
 {
     uint8_t *graphics = NULL, *executable = NULL;
     uint8_t palette[256][3];
@@ -46,7 +46,7 @@ static int check_edition(const char *graphics_path, const char *executable_path,
     if (!graphics || !executable || !mesh || !packet ||
         !csb_v22_fmtowns_base_palette_rgb6(
             executable, executable_size, 0, palette)) goto cleanup;
-    for (aspect = 0; aspect < 46; ++aspect) {
+    for (aspect = 0; aspect < 50; ++aspect) {
         if (!(aspect < 4 ? csb_v22_fmtowns_mummy_aspect_build(
                 graphics, graphics_size, palette,
                 (CSB_V22_F31_MummyAspect)aspect, rgba, sizeof(rgba),
@@ -99,9 +99,13 @@ static int check_edition(const char *graphics_path, const char *executable_path,
                 graphics, graphics_size, palette,
                 (CSB_V22_F31_AnimatedArmourAspect)(aspect - 40), rgba,
                 sizeof(rgba), &width, &height)
-              : csb_v22_fmtowns_water_elemental_aspect_build(
+              : aspect < 46 ? csb_v22_fmtowns_water_elemental_aspect_build(
                 graphics, graphics_size, palette,
                 (CSB_V22_F31_WaterElementalAspect)(aspect - 44), rgba,
+                sizeof(rgba), &width, &height)
+              : csb_v22_fmtowns_oitu_aspect_build(
+                graphics, graphics_size, palette,
+                (CSB_V22_F31_OituAspect)(aspect - 46), rgba,
                 sizeof(rgba), &width, &height)) ||
             !csb_v22_mummy_mesh_build(
                 rgba, (size_t)width * height * 4u, width, height, mesh) ||
@@ -146,7 +150,7 @@ cleanup:
 
 int main(int argc, char **argv)
 {
-    int english[46], japanese[46];
+    int english[50], japanese[50];
     if (argc != 5 || !check_edition(argv[1], argv[2], english) ||
         !check_edition(argv[3], argv[4], japanese) ||
         english[8] != 220 || english[9] != 752 ||
@@ -178,5 +182,8 @@ int main(int argc, char **argv)
            english[40],english[41],english[42],english[43],
            japanese[40],japanese[41],japanese[42],japanese[43],
            english[44],english[45],japanese[44],japanese[45]);
+    printf("CSB V2.2 Oitu mesh quads: EN=%d/%d/%d/%d JP=%d/%d/%d/%d\n",
+           english[46], english[47], english[48], english[49],
+           japanese[46], japanese[47], japanese[48], japanese[49]);
     return 0;
 }

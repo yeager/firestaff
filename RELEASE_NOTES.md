@@ -2,8 +2,8 @@
 
 - Extend the isolated CSB FM Towns V2.2 3D viewport with source-backed
   floor objects and Screamer, Ghost, Skeleton, Stone Golem, Black Flame,
-  Couatl, Vexirk, Magenta Worm, Trolin, Giant Wasp, Animated Armour
-  and Water Elemental art. English/Japanese
+  Couatl, Vexirk, Magenta Worm, Trolin, Giant Wasp, Animated Armour,
+  Water Elemental and Oitu art. English/Japanese
   original-media GPU probes pass; live M11 presentation and matched
   emulator visual parity remain open.
 
