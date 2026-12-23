@@ -41,8 +41,10 @@ LDR readback. The optional GPU presentation can also apply the CPU-reference
 four-neighbor depth/normal contact occlusion. A separate opt-in GPU temporal
 resolve reprojects HDR history using velocity, depth, normals, and a
 neighborhood clamp. A separate bounded GL presentation API can apply the
-source primitive floor shadow when temporal resolve is off. These prototypes
-are not wired into the live host or yet combined into one validated GPU path.
+source primitive floor shadow when temporal resolve is off. The live host can
+opt into GPU presentation for supported non-temporal, no-contact scenes with
+`FIRESTAFF_DM1_MODERN_GPU_PRESENT=1`; unsupported combinations retain CPU
+postprocessing. The effects are not yet combined into one validated GPU path.
 Both paths use bounded
 approximations rather than multiscale bloom, full scene-space ambient
 occlusion, or physically accurate motion integration.
