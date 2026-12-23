@@ -12,6 +12,7 @@ extern "C" {
 #define DM1_MODERN_PRIMITIVE_CAPACITY 128
 #define DM1_MODERN_PROCEDURAL_TILE_SIZE 16
 #define DM1_MODERN_POINT_SHADOW_BINS 512
+#define DM1_MODERN_SPECULAR_LEVELS 7
 
 typedef enum Dm1ModernPrimitiveKind {
     DM1_MODERN_CREATURE = 1,
@@ -32,6 +33,18 @@ typedef struct Dm1ModernEnvironment {
     int height;
     int strideFloats;
 } Dm1ModernEnvironment;
+
+/* Optional caller-owned GGX environment mip chain. Zero-initialize before
+ * first build, rebuild when the HDR source changes, and bind explicitly;
+ * a null binding preserves legacy CPU reflection bytes. The source image
+ * must outlive the binding. */
+typedef struct Dm1ModernSpecularEnvironment {
+    float *rgb;
+    float *brdf;
+    int levelOffset[DM1_MODERN_SPECULAR_LEVELS];
+    const float *sourceRgb;
+    int sourceWidth,sourceHeight,sourceStrideFloats;
+} Dm1ModernSpecularEnvironment;
 
 typedef struct Dm1ModernMaterial {
     /* ID matches the builtin m11_v22_material_get() material index. */
@@ -117,6 +130,7 @@ typedef struct Dm1ModernScene {
     float environmentColor[3];
     Dm1ModernAtmosphere atmosphere;
     Dm1ModernEnvironment environment;
+    const Dm1ModernSpecularEnvironment *specularEnvironment;
     float lightDirection[3];
     float lightColor[3];
     float lightIntensity;
@@ -177,6 +191,10 @@ int dm1_modern_scene_set_source_door(Dm1ModernScene *scene,int x,int z,
                                       const Dm1ModernSourceDoor *source);
 int dm1_modern_scene_add_primitive(Dm1ModernScene *scene,
                                     const Dm1ModernPrimitive *primitive);
+int dm1_modern_specular_environment_build(Dm1ModernSpecularEnvironment *owned,
+                                    const Dm1ModernEnvironment *environment,
+                                    const float fallbackRgb[3]);
+void dm1_modern_specular_environment_destroy(Dm1ModernSpecularEnvironment *owned);
 int dm1_modern_contact_shadows(const Dm1ModernScene *scene,
                                  const Dm1ModernCamera *camera,
                                  const Dm1ModernFrame *frame);

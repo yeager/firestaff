@@ -346,6 +346,59 @@ int main(int argc,char **argv){
       floorColors[0][1]>=floorColors[1][1])return 22;
   }
  }
+ {
+  Dm1ModernSpecularEnvironment specular={0};
+  Dm1ModernFrame legacy={0};
+  Dm1ModernTexture normalMap=scene.materials[1].normal;
+  static const uint8_t flatNormal[4]={128,128,255,255};
+  Dm1ModernTexture flatNormalMap={flatNormal,1,1,4};
+  int metal,roughStep,normalStep,pixel;
+  if(!allocate(&legacy,W,H)||
+     !dm1_modern_specular_environment_build(&specular,
+          &scene.environment,scene.environmentColor))return 46;
+  for(metal=0;metal<=1;metal++)for(roughStep=0;roughStep<2;roughStep++)
+   for(normalStep=0;normalStep<2;normalStep++){
+    double legacyError=0.0,filteredError=0.0;int samples=0;
+    scene.materials[1].metallic=(float)metal;
+    scene.materials[1].roughness=roughStep?0.9f:0.08f;
+    scene.materials[1].roughnessMap=(Dm1ModernTexture){0};
+    scene.materials[1].normal=normalStep?normalMap:flatNormalMap;
+    if(!dm1_modern_gl_upload_materials(&gl,&scene)||
+       !dm1_modern_gl_render(&gl,&scene,&camera,&gpu))return 47;
+    scene.specularEnvironment=NULL;
+    if(!dm1_modern_scene_render(&scene,&camera,&legacy))return 48;
+    scene.specularEnvironment=&specular;
+    if(!dm1_modern_scene_render(&scene,&camera,&cpu))return 49;
+    /* Compare interior floor samples. The GPU's outermost clipped triangles
+     * can retain undefined HDR texels although their material/depth targets
+     * identify floor; those border texels are not a reflection oracle. */
+    for(pixel=0;pixel<N;pixel++)if(pixel%W>=8&&pixel%W<W-8&&
+        gpu.materialId[pixel]==1&&
+        cpu.materialId[pixel]==1&&gpu.depth[pixel]<6.0f){
+     int channel;for(channel=0;channel<3;channel++){
+      size_t i=(size_t)pixel*3+channel;
+      if(!isfinite(cpu.hdrRgb[i])||!isfinite(legacy.hdrRgb[i])||
+         !isfinite(gpu.hdrRgb[i])){
+       fprintf(stderr,"specular nonfinite pixel %d channel %d C/L/G %g/%g/%g metal %d rough %d normal %d\n",
+           pixel,channel,cpu.hdrRgb[i],legacy.hdrRgb[i],gpu.hdrRgb[i],
+           metal,roughStep,normalStep);
+       return 51;
+      }
+      legacyError+=fabs((double)legacy.hdrRgb[i]-gpu.hdrRgb[i]);
+      filteredError+=fabs((double)cpu.hdrRgb[i]-gpu.hdrRgb[i]);
+     }
+     samples+=3;
+    }
+    if(samples<N/10)return 50;
+    if(filteredError>=legacyError)return 52;
+    printf("Specular CPU/GPU floor %s rough %.2f normal %d HDR MAE legacy %.5f filtered %.5f\n",
+        metal?"metal":"dielectric",scene.materials[1].roughness,
+        normalStep,legacyError/samples,filteredError/samples);
+   }
+  scene.specularEnvironment=NULL;
+  dm1_modern_specular_environment_destroy(&specular);
+  deallocate(&legacy);
+ }
  free(baseline);deallocate(&cpu);deallocate(&gpu);dm1_modern_gl_destroy(&gl);
  {
   enum {IW=7,IH=7,IN=IW*IH};
