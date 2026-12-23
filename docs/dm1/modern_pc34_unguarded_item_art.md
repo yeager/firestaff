@@ -93,8 +93,26 @@ ahead of the item in the source rectangle at both side poses:
 | `(2,17,W)` | 2.22 | 1.50 / wall material 0 at x330–342; floor begins x346 | 26/26 |
 | `(1,17,W)` | 1.22 | 0.50 / wall material 0 across x382–422 | 48/48 |
 
-The source F0115 viewport order leaves these item pixels visible after the
-wall draw, while the current Modern ray-depth test hides them. Moving the
+ReDMCSB `DUNVIEW.C` F0128 draws the right-side D2R square before the D2C
+center wall, and D1R before D1C (`F0120→F0121` and `F0123→F0124`). The
+PC34 D2C wall bitmap occupies source x59–164 (zone 709); its item rectangle
+starts x166. The D1C wall occupies x32–191 (zone 712); its item rectangle
+starts x192. The later center-wall draw therefore cannot overwrite those
+right-side item pixels. The focused test asserts these source wall specs and
+the final item pixels. The Modern ray wall extends to preview x345 at D2C
+and across the full item interval at D1C, exceeding the source bitmap's
+right edge.
+
+A single fixed-width wall segment cannot reproduce both source widths under
+the Modern camera. At the measured front-face distances 0.50 and 1.50,
+perspective would make the nearer wall three times as wide. The source D1C
+and D2C bitmaps are 160 and 106 pixels wide, a ratio of about 1.51. A safe
+hybrid would need a per-view-square source clip/visibility rule and a
+review of adjacent wall seams; changing only this item's depth or one wall
+segment would fail another pose.
+
+This is a mismatch in the projected center-wall boundary, rather than a
+case for changing the item's depth. Moving the
 billboard in front of the wall would change its source cell depth; bypassing
 depth only for this item would place a sprite on a wall whose Modern shape
 already disagrees with the source view. Neither is admitted as a geometry

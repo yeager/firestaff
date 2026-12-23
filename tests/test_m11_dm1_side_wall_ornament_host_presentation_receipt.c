@@ -8,6 +8,7 @@
 #include "dm1_v1_legacy_graphics_dat.h"
 #include "dm1_v1_viewport_floor_ceiling_items_pc34_compat.h"
 #include "dm1_modern_scene.h"
+#include "dm1_v1_viewport_3d_pc34_compat.h"
 
 #include <stddef.h>
 #include <stdio.h>
@@ -1957,6 +1958,20 @@ static int check_original_pc34_unguarded_item(const M11_GameLaunchSpec* spec)
        tiles->squareData[0*map->height+17]!=0x0cu||
        tiles->squareData[1*map->height+17]!=0x28u||
        tiles->squareData[2*map->height+17]!=0x28u)goto done;
+    {
+        const DM1_ViewportWallDrawSpec* d2c=
+            dm1_viewport_3d_get_wall_draw_spec_for_square(DM1_VIEW_SQUARE_D2C);
+        const DM1_ViewportWallDrawSpec* d1c=
+            dm1_viewport_3d_get_wall_draw_spec_for_square(DM1_VIEW_SQUARE_D1C);
+        /* F0128 draws each right-side square before its center wall. The
+         * bounded PC34 center wall stops immediately before this F0115
+         * item's right-side source rectangle at each depth. */
+        if(!d2c||!d1c||d2c->pc34_zone!=709u||d1c->pc34_zone!=712u||
+           d2c->runtime_dst_x!=59||d2c->runtime_width!=106||
+           d1c->runtime_dst_x!=32||d1c->runtime_width!=160||
+           d2c->runtime_dst_x+d2c->runtime_width>=166||
+           d1c->runtime_dst_x+d1c->runtime_width>192)goto done;
+    }
     {
         /* Read-only CPU depth/material receipt for the two source-visible
          * rectangles. The wall at (0,17) wins depth over the F0115 Thing,
