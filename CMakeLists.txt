@@ -20953,6 +20953,13 @@ if(BUILD_TESTING)
         SKIP_RETURN_CODE 77
         ENVIRONMENT "FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip"
         LABELS "dm2;v2;dos;wall;batch;new-game;real-media;in-memory;skip-safe")
+    add_test(NAME dm2_v1_dos_action_hand_click_real_media
+        COMMAND test_dm2_v1_dos_m11_new_game_real_media
+                --new-game-action-hand-click-only)
+    set_tests_properties(dm2_v1_dos_action_hand_click_real_media PROPERTIES
+        SKIP_RETURN_CODE 77
+        ENVIRONMENT "FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip"
+        LABELS "dm2;dos;action-hand;right-panel;new-game;real-media;in-memory;skip-safe")
     add_executable(test_dm2_v2_scene_mesh_real_media
         tests/test_dm2_v2_scene_mesh_real_media.c)
     target_include_directories(test_dm2_v2_scene_mesh_real_media PRIVATE

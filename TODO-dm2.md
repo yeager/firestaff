@@ -5184,6 +5184,12 @@ marked complete and now remain partial. Bind the real event and panel mode to
 the live runtime, implement the source panel branch with authenticated GDAT
 commands, and verify the input-to-redraw path against retail. Do not equate the
 receipt helper with a rendered panel.
+An authentic DOS New Game pointer click at `(239,50)` now has an end-to-end
+regression: PC event 116 selects Torham's action hand and changes the rendered
+right panel while leaving the dungeon viewport intact. The original DOS
+capture still differs in the first-frame upper-right panel; identify the
+source startup state and compare a matched post-click panel before changing
+its initial selection or declaring visual parity.
 
 2026-12-16 DM2 DOS map direction: the adjacent tile lookup now uses the same active saved-map owner as scout navigation. SKWIN/SkWinCore.cpp:41785 reads GET_TILE_VALUE from the current map. Edge behavior and same-pose retail rendering still need verification.
 

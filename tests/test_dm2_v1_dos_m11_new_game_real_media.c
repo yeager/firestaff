@@ -1508,6 +1508,39 @@ done:
     return ok;
 }
 
+static int dos_new_game_action_hand_click_check(
+    M11_GameViewState *view, uint8_t *framebuffer)
+{
+    DM2_V1_DungeonInputOwner owner;
+    DM2_V1_DungeonInputReceipt route;
+    DM2_V1_BootProfile *profile = (DM2_V1_BootProfile *)view->dm2BootProfile;
+    uint8_t before[M11_FB_WIDTH * M11_FB_HEIGHT];
+    int changed = 0;
+    if (!profile || !dm2_v1_dungeon_input_owner_init(
+            &owner, profile->graphics_md5) ||
+        !dm2_v1_dungeon_input_owner_route(&owner, 239, 50,
+            DM1_V1_MOUSE_MASK_LEFT_PC34, NULL, NULL, &route) ||
+        !route.accepted || route.event_index != 116u)
+        return 0;
+    M11_GameView_Draw(view, framebuffer, M11_FB_WIDTH, M11_FB_HEIGHT);
+    if (!view->dm2LastRuntimeFrameAccepted ||
+        dm2_v1_runtime_get_active_champion_index() >= 0) return 0;
+    memcpy(before, framebuffer, sizeof(before));
+    if (M11_GameView_HandlePointerButton(view, 239, 50,
+            DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW ||
+        dm2_v1_runtime_get_active_champion_index() != 0 ||
+        !dm2_v1_runtime_active_hand_panel_visible()) return 0;
+    M11_GameView_Draw(view, framebuffer, M11_FB_WIDTH, M11_FB_HEIGHT);
+    if (!view->dm2LastRuntimeFrameAccepted) return 0;
+    for (int y = 40; y < 106; ++y)
+        for (int x = 229; x < 320; ++x)
+            changed += before[y * M11_FB_WIDTH + x] !=
+                       framebuffer[y * M11_FB_WIDTH + x];
+    if (changed < 16 || memcmp(before + 40 * M11_FB_WIDTH,
+            framebuffer + 40 * M11_FB_WIDTH, 224u) != 0) return 0;
+    return 1;
+}
+
 /* SKProject skevents.cpp::DM2_PUSH_PULL_RIGID_BODY (467-581) handles
  * command 4 after the arrow-2 click. The mounted DB4 and its tile chains
  * come from retail New Game data; only the party pose changes in memory. */
@@ -7110,6 +7143,14 @@ int main(int argc, char **argv)
     if (argc == 2 &&
         strcmp(argv[1], "--new-game-push-pull-target-only") == 0) {
         int ok = dos_new_game_push_pull_target_check(&view, framebuffer);
+        M11_GameView_Shutdown(&view);
+        return ok ? 0 : 1;
+    }
+    if (argc == 2 &&
+        strcmp(argv[1], "--new-game-action-hand-click-only") == 0) {
+        int ok = dos_new_game_action_hand_click_check(&view, framebuffer);
+        if (!ok) fputs("FAIL: DOS action-hand click did not redraw the right panel\n",
+                       stderr);
         M11_GameView_Shutdown(&view);
         return ok ? 0 : 1;
     }

@@ -4110,6 +4110,10 @@ The V2 lookup now distinguishes actual map walls, source `0xe0` boundary
 sentinels and non-wall tiles. The authentic DOS New Game test checks all three
 kinds and pins the three out-of-map panel coordinates to `0xe0`. No sentinel
 is promoted to solid map geometry.
+An authentic DOS New Game M11 input test now routes the source PC action-hand
+rectangle `(239,50)` to event 116, activates Torham's hand, verifies a right
+panel redraw and checks that the dungeon viewport pixels remain unchanged.
+This establishes input-to-redraw behavior, not right-panel visual parity.
 
 The opt-in scene shader now mixes its direct GGX result with distance
 extinction before tone mapping. An offscreen GPU readback confirms a pixel
