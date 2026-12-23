@@ -182,3 +182,14 @@ reorder. The scheduler did execute its pass-1, panel and foreground phases,
 but this pose does not validate rear/front Thing overlap. D3 split doors and
 doors with rear/front Things still require independent original-media
 receipts; the live GPU door gate remains closed.
+
+A read-only census through `F0511_DUNGEON_GetSquareFirstThing_Compat` and
+the decoded Door `next` links found 170 door squares across the original
+PC34 dungeon, with no following Thing on a door square. Map0 has three
+doors: `(1,2)` raw `0x9c`, Type0 split, ornament ordinal 1, no button;
+`(5,9)` raw `0x94`, Type0 vertical, no button/ornament; and `(1,14)` raw
+`0x9c`, Type1 vertical, button 1. This census narrows the F0115 overlap
+question to things on adjacent visible squares and their source pass order;
+it does not establish a D3 split partial-door pixel receipt. The census
+used a temporary diagnostic in the original-media door test and its source
+file was restored.
