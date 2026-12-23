@@ -281,9 +281,27 @@ int csb_v22_scene_potion_position_pc34(
     const CSB_V22_SceneThing *potion, int party_direction,
     int *out_visible, float *out_x, float *out_z)
 {
-    return potion && potion->type == 8 && potion->object_subtype <= 20 &&
-        floor_object_position(potion, party_direction, out_visible,
-                              out_x, out_z);
+    static const int8_t object_zone_row[19] = {
+        11, -1, -1, 8, 9, 10, 5, 6, 7, -1, -1,
+        0, 1, 2, 3, 4, -1, -1, -1
+    };
+    int view_cell, depth;
+    if (!potion || potion->type != 8 || potion->object_subtype > 20 ||
+        potion->view_square >= CSB_V22_SCENE_SNAPSHOT_CELLS ||
+        potion->cell > 3 || party_direction < 0 || party_direction > 3 ||
+        !out_visible || !out_x || !out_z) return 0;
+    /* ReDMCSB DUNVIEW.C G2027/G2028:372-373, F0115:4806-4812 and
+     * 4923: F31 floor objects need a source zone row, rear cells only
+     * at D3, and front cells only at D0. */
+    view_cell = ((int)potion->cell - party_direction + 4) & 3;
+    depth = potion->view_square <= 2 ? 0 :
+        potion->view_square <= 5 ? 1 :
+        potion->view_square <= 10 ? 2 : 3;
+    *out_visible = object_zone_row[potion->view_square] >= 0 &&
+        (depth != 3 || view_cell > 1) &&
+        (depth != 0 || view_cell < 2);
+    return position_for_cell(potion, party_direction, potion->cell,
+                             out_x, out_z);
 }
 
 int csb_v22_scene_creature_in_f0115_order_pc34(

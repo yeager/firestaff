@@ -77,8 +77,28 @@ static int check_edition(const char *path)
         scroll.object_subtype = 6;
         if (!csb_v22_scene_potion_position_pc34(
                 &scroll, 0, &visible_scroll, &scroll_x, &scroll_z) ||
-            !visible_scroll || scroll_x != -0.25f ||
+            visible_scroll || scroll_x != -0.25f ||
             scroll_z != -1.25f) goto cleanup;
+        scroll.view_square = 3; /* D1, source floor object row 8 */
+        if (!csb_v22_scene_potion_position_pc34(
+                &scroll, 0, &visible_scroll, &scroll_x, &scroll_z) ||
+            !visible_scroll) goto cleanup;
+        scroll.view_square = 11; /* D3, only back cells */
+        if (!csb_v22_scene_potion_position_pc34(
+                &scroll, 0, &visible_scroll, &scroll_x, &scroll_z) ||
+            visible_scroll) goto cleanup;
+        scroll.cell = 2;
+        if (!csb_v22_scene_potion_position_pc34(
+                &scroll, 0, &visible_scroll, &scroll_x, &scroll_z) ||
+            !visible_scroll) goto cleanup;
+        scroll.view_square = 0; /* D0, only front cells */
+        if (!csb_v22_scene_potion_position_pc34(
+                &scroll, 0, &visible_scroll, &scroll_x, &scroll_z) ||
+            visible_scroll) goto cleanup;
+        scroll.cell = 0;
+        if (!csb_v22_scene_potion_position_pc34(
+                &scroll, 0, &visible_scroll, &scroll_x, &scroll_z) ||
+            !visible_scroll) goto cleanup;
         scroll.object_subtype = 21;
         if (csb_v22_scene_potion_position_pc34(
                 &scroll, 0, &visible_scroll, &scroll_x, &scroll_z))

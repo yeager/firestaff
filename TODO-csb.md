@@ -3720,9 +3720,10 @@ a scroll. Verify a real scroll in live gameplay or an original save, and
 compare its same-state framing with an emulator capture. Other object Thing
 classes remain unsupported and must still reject the complete 3D frame.
 
-F31 potion floor Things now render in the isolated V2.2 viewport, but the
-source F0115 `G0218` coordinate-set visibility and per-pile shifts are not
-yet reproduced in 3D. Verify an original save or live dungeon containing
+F31 potion floor Things now render in the isolated V2.2 viewport. The F31
+`G2028` source zone and D0/D3 cell gates are applied, but per-pile shifts
+and exact source coordinate projection are not yet reproduced in 3D.
+Verify an original save or live dungeon containing
 a potion against a same-state emulator capture, including item pickup and
 multiple objects in one source cell. Other floor object families and wall
 alcove objects remain unsupported.

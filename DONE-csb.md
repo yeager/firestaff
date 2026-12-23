@@ -8389,3 +8389,14 @@ pixels change and removing it restores the prior frame byte for byte.
 The English capture was visually inspected; the potion is partly occluded
 by an authentic mummy. This is a synthetic placement of authentic F31 art,
 not a live gameplay or same-state emulator comparison.
+
+## F31 potion floor-object visibility gate
+
+ReDMCSB `DUNVIEW.C` G2027/G2028 and F0115:4806-4812,4923 gate F31
+floor objects by source zone row, with rear cells only at D3 and front
+cells only at D0. The isolated V2.2 potion path now applies those gates
+before constructing an actor. A focused original-media scene Things check
+covers a missing zone, D3 near/far cells and D0 near/far cells in both F31
+editions. English and Japanese offscreen GL probes still pass the visible
+potion and exact removal/restore comparison. This verifies visibility
+selection, not the remaining per-pile shift or emulator image parity.
