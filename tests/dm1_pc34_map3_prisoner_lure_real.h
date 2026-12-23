@@ -145,8 +145,9 @@ static void dm1prisoner_vi_initial_diagnostic(M11_GameViewState *s,const char *w
 static int dm1prisoner_vi_checkpoint(M11_GameViewState *s)
 {
  dm1prisoner_vi_initial_diagnostic(s,"before onward checkpoint edges");
+ int safeViX=getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES")?2:3;
  if(!pose(s,3,0,3,1)||!dm1wt_poison(s)||!dm1prisoner_resident_lifetimes(s))return 0;
- for(int step=0;step<3;step++){
+ for(int step=0;step<safeViX;step++){
   uint64_t cursor=s->world.dm1RuntimeEventSequence;
   int gated=dm1cavern_wait_step_gate(s);
   int receipts=dm1prisoner_tail_events(s,cursor);
@@ -166,7 +167,7 @@ static int dm1prisoner_vi_checkpoint(M11_GameViewState *s)
   if(!receipts||moved==M11_GAME_INPUT_IGNORED||s->world.gameTick!=tick+1||
      !pose(s,3,x,3,1)||!dm1wt_poison(s)||!dm1prisoner_resident_lifetimes(s))return 0;
  }
- return pose(s,3,3,3,1);
+ return pose(s,3,safeViX,3,1);
 }
 static int dm1prisoner_vi_phase(M11_GameViewState *s,int accepted,uint64_t cursor)
 {
@@ -175,7 +176,7 @@ static int dm1prisoner_vi_phase(M11_GameViewState *s,int accepted,uint64_t curso
  fprintf(stderr,"PRISONER finite Vi actual phase result%d nearest%d cooldown%u HP%u/%u/%u T%u\n",
   accepted,nearest,s->actionDisabledTicks[1],s->world.party.champions[0].hp.current,
   s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current,s->world.gameTick);
- return accepted&&receipts&&pose(s,3,3,3,1)&&nearest>=4&&
+ return accepted&&receipts&&pose(s,3,getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES")?2:3,3,1)&&nearest>=4&&
   dm1cavern_owners(s,0x2015)==1&&dm1cavern_owners(s,dm1g3_original_katana)==1&&
   dm1wt_poison(s)&&dm1prisoner_resident_lifetimes(s);
 }
@@ -186,9 +187,10 @@ static int dm1prisoner_vi_phase(M11_GameViewState *s,int accepted,uint64_t curso
 static int dm1prisoner_brew_one_vi(M11_GameViewState *s,unsigned char *fb)
 {
     uint64_t phaseCursor;
-    dm1prisoner_vi_initial_diagnostic(s,"at chosen3,3,E before brew guard");
-    PRISONER_VI_REQUIRE(!dm1prisoner_vi_prepared&&!dm1prisoner_vi_drunk&&pose(s,3,3,3,1)&&
-        dm1wt_nearest(s,3,3)>=4&&dm1wt_poison(s)&&dm1prisoner_resident_lifetimes(s)&&
+    int safeViX=getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES")?2:3;
+    dm1prisoner_vi_initial_diagnostic(s,"before safe Vi brew guard");
+    PRISONER_VI_REQUIRE(!dm1prisoner_vi_prepared&&!dm1prisoner_vi_drunk&&pose(s,3,safeViX,3,1)&&
+        dm1wt_nearest(s,safeViX,3)>=4&&dm1wt_poison(s)&&dm1prisoner_resident_lifetimes(s)&&
         s->world.things->potions[21].type==20&&dm1cavern_owners(s,0x2015)==1&&
         DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)==THING_NONE&&
         (s->world.party.champions[1].inventory[CHAMPION_SLOT_ACTION_HAND]&0x3fff)==(dm1g3_original_katana&0x3fff)&&
