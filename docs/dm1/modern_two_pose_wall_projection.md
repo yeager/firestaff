@@ -39,3 +39,25 @@ while a global FOV change leaves the entrance mismatch intact. A future
 source-backed geometry study would need to model the near-wall trim/ceiling
 relationship across more depths and check object occlusion before changing
 the live renderer. The host gate remains closed.
+
+## Near-wall cause and geometry gate
+
+ReDMCSB `DUNVIEW.C` F0098 initializes the viewport ceiling and floor
+bitmaps, then F0128 draws the squares from distant to near. The D1C wall
+branch (around line 7831 in the 20210206 source) blits the wall-set bitmap
+into `C710_ZONE_WALL_D1C` or `C712_ZONE_WALL_D1C`. Thus the surviving
+entrance floor and ceiling are the uncovered margins of a fixed source
+bitmap, rather than evidence of a literal opening in that wall. The measured
+3,584 floor and 2,016 ceiling pixels equal 16 and 9 complete 224-pixel
+rows respectively; their row distribution still needs an explicit source
+mask check before either margin can be used as a projection constraint.
+
+Modern CPU `dm1_modern_scene.c:wall_hit` takes the first solid cell boundary.
+At this pose the wall is half a cell ahead, so its one-cell-high face spans
+more than the 272-pixel viewport at both tested FOVs. The GL backend builds
+the same full-height wall faces in `dm1_modern_gl.c:build_vertices`. This
+explains the identical overfill on CPU and GL. A shorter or recessed wall
+could reveal floor and ceiling, but the current two masks cannot establish a
+world-space height or recession that also preserves T447 and object depth.
+Keep such geometry trials test-only until a multi-depth source-mask and
+occlusion comparison passes on both backends.
