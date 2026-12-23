@@ -416,3 +416,22 @@ reverted. Local original-media result:
 exit 1, exact 20-key original profile plus one diagnostic flag, log SHA-256
 `085732ff522269837ffff24422ce37a17372d236a05e8f097480ac01a6a62c9d`.
 The original archive checksum was unchanged.
+
+## Finite combat preparation frontier
+
+The original PC34 creature table in `src/memory/memory_creature_ai_pc34_compat.c`
+identifies resident group37 as two C15 Magenta Worms. Its source attack is 45
+with poison-on-bite. The live T29898 group37 active HP was 142+143. The
+current fighter IAIDO reached T30368 at HP37/97, below the conservative
+one-hit source attack threshold. WUUF's only four mana at T29898 paid for a
+public Lo Vi using the original empty flask `0x6015`; it made potion power46,
+healed IAIDO HP21 to37, and left WUUF at zero mana. The later route held
+IAIDO HP37 but did not find another safe potion during the close pursuit.
+At the T30348 checkpoint the party had CHANI/IAIDO/WUUF mana27/17/4 and
+HP30/37/48. Mana alone does not establish a safe ranged kill against two
+worms with 285 active HP, and the previous authenticated Katana contact did
+not retire a worm. The promising untested preparation is a higher-power
+IAIDO Vi at a genuinely separated earlier square using the same single
+flask, public inventory/rune inputs, and source mana/Healing checks. Its
+casting time and resulting group position must be measured before it can
+replace the current route.
