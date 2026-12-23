@@ -4007,3 +4007,6 @@ mode transitions and UI composition.
 Program, vertex-array, array-buffer and the five used texture-unit
 bindings are now restored too. Verify their lifetime with M11's actual
 SDL renderer and any host GL state outside this isolated probe.
+Palette-dependent material uploads now restore the same bindings;
+verify that contract during real F0093 register changes after M11
+integration.

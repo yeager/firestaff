@@ -9025,3 +9025,18 @@ the scene remains byte-for-byte identical and all tested bindings are
 restored. An English 120-frame source-actor sample measured 1.359 ms
 p95 on the local GPU. Live M11 integration and other GL state remain
 open.
+
+## V2.2 palette-upload binding restoration
+
+ReDMCSB `DUNVIEW.C` F0093:1996-2020 can replace active dungeon color
+registers during a frame. The 3D material upload now restores the host
+program, vertex array, array buffer, active texture and 2D texture
+bindings after the palette-dependent albedo, detail and IBL updates.
+This closes the gap where a palette upload changed host bindings before
+the draw pass took its own state snapshot.
+
+English and Japanese original-media GPU probes switch palettes,
+perform an upload with temporary host textures on units zero through
+three and an active seventh unit, then confirm those bindings are
+restored. The complete palette and frame-restoration probes still pass.
+Live M11 palette cycling and host composition remain open.

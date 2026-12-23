@@ -563,6 +563,38 @@ int main(int argc, char **argv)
                                   second, pixels, WIDTH * 4)) goto cleanup;
     for (i = 0; i < pixels; i += 4)
         palette_changed += memcmp(first + i, second + i, 3u) != 0;
+    {
+        GLuint host_textures[4];
+        GLint prior_textures[4], prior_active, observed;
+        int unit;
+        glGetIntegerv(GL_ACTIVE_TEXTURE, &prior_active);
+        for (unit = 0; unit < 4; ++unit) {
+            glActiveTexture(GL_TEXTURE0 + unit);
+            glGetIntegerv(GL_TEXTURE_BINDING_2D, &prior_textures[unit]);
+        }
+        glGenTextures(4, host_textures);
+        for (unit = 0; unit < 4; ++unit) {
+            glActiveTexture(GL_TEXTURE0 + unit);
+            glBindTexture(GL_TEXTURE_2D, host_textures[unit]);
+        }
+        glActiveTexture(GL_TEXTURE7);
+        if (!csb_v22_gl_renderer_update_materials(
+                &renderer, material->albedo_rgba,
+                sizeof(material->albedo_rgba), material->detail_rgba,
+                sizeof(material->detail_rgba), environment,
+                CSB_V22_ENV_FLOATS)) goto cleanup;
+        glGetIntegerv(GL_ACTIVE_TEXTURE, &observed);
+        if (observed != GL_TEXTURE7) goto cleanup;
+        for (unit = 0; unit < 4; ++unit) {
+            glActiveTexture(GL_TEXTURE0 + unit);
+            glGetIntegerv(GL_TEXTURE_BINDING_2D, &observed);
+            if (observed != (GLint)host_textures[unit]) goto cleanup;
+            glBindTexture(GL_TEXTURE_2D, (GLuint)prior_textures[unit]);
+        }
+        glActiveTexture(prior_active);
+        glDeleteTextures(4, host_textures);
+        printf("CSB V2.2 palette upload host textures: state=restored\n");
+    }
     if (palette_changed < 1000u ||
         !csb_v22_gl_renderer_update_materials(
             &renderer, material->albedo_rgba,

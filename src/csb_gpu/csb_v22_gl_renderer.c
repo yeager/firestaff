@@ -567,6 +567,8 @@ int csb_v22_gl_renderer_update_materials(
     float irradiance[CSB_V22_ENV_FLOATS];
     float prefiltered[CSB_V22_ENV_PREFILTER_FLOATS];
     const float *irradiance_data, *prefiltered_data;
+    CSB_V22_GLHostBindings host_bindings;
+    GLenum upload_error;
     int cache_slot = -1, slot;
     size_t i;
     if (!renderer || !(state = (CSB_V22_GLState *)renderer->state) ||
@@ -600,6 +602,7 @@ int csb_v22_gl_renderer_update_materials(
     /* ReDMCSB DUNVIEW.C F0093:1996-2020 and F0128:2805-2814 change the
      * active dungeon palette. The CPU builder regenerates source pixels;
      * keep the four GPU samplers in sync before the next scene draw. */
+    capture_host_bindings(&host_bindings);
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, state->albedo);
     glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0,
@@ -618,7 +621,9 @@ int csb_v22_gl_renderer_update_materials(
     glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0,
                     CSB_V22_ENV_WIDTH, CSB_V22_ENV_HEIGHT,
                     GL_RGB, GL_FLOAT, irradiance_data);
-    if (glGetError() != GL_NO_ERROR) return 0;
+    upload_error = glGetError();
+    restore_host_bindings(&host_bindings);
+    if (upload_error != GL_NO_ERROR || glGetError() != GL_NO_ERROR) return 0;
     if (cache_slot < 0) {
         for (cache_slot = 0; cache_slot < CSB_V22_ENV_CACHE_SLOTS;
              ++cache_slot)
