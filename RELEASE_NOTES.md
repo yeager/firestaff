@@ -1,5 +1,9 @@
 # Unreleased development notes
 
+- A fixture-only Modern DM1 CPU door-panel overlay now matches the GPU source
+  material mask at 24 D1–D3 partial poses, with close HDR shading. It remains
+  outside the live and Classic rendering paths.
+
 - The opt-in DM1 source door-panel preview now binds neutral normal and
   roughness maps for PBR lighting. Original panel RGB and alpha stay intact;
   an original-media GPU check preserves all tested door-state masks.

@@ -10737,6 +10737,8 @@ unchanged. This is material behavior only, not a source-art parity receipt.
 The authenticated PC34 panel-preview material now binds flat normal and matte
 roughness inputs. An original-media GPU check preserves the source alpha mask
 across D1–D3 split and vertical door states; a temporary smooth roughness map
-changes reflected HDR light without moving any masked pixel. The CPU marcher
-does not render this source-panel preview, so full CPU/GPU panel parity remains
-open.
+changes reflected HDR light without moving any masked pixel. A fixture-only
+CPU overlay now matches all 24 tested GPU D1–D3 split and vertical material
+masks, with less than 0.01 mean absolute HDR error on panel pixels. It needs
+the authenticated 448x272 source pose and an explicit call; the live CPU
+renderer and Classic viewport never invoke it.
