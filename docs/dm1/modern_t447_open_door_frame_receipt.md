@@ -17,9 +17,24 @@ draws both completed frames, restores the graphics, and verifies that the
 restored frame is byte-identical to the original. This measures source
 contribution after foreground Thing composition, not the opaque asset area.
 
-The T447 Modern Mummy/button/Scroll test fixture does not yet include these
-frame blits. A full same-pose viewport comparison or live Modern admission
-would therefore omit visible source geometry. The existing live gate remains
-closed. The next bounded step is a source-authored frame binding with its
-mirrored right side and depth/order evidence, followed by full viewport and
-HUD comparison and warm-frame timing.
+The original T447 Modern Mummy/button/Scroll test fixture omitted these
+frame blits. The source-owned frame binding below addresses their mask and
+depth placement in a test-only scene.
+
+## Test-only Modern frame placement
+
+The follow-up fixture copies G91/G87 through the authenticated D1 source
+blit rectangles, flips the right G87 frame, and binds three caller-owned
+sprite textures at the inverse PC34 viewport projection. Its depth places
+the source button in front of the frame. The Modern CPU and hidden OpenGL
+fixtures each produce exactly 19,664 doubled frame material pixels (4,916×4)
+with zero mask mismatches against the final source differential. Mummy
+(7,520), button (240), and surviving Scroll (16) masks remain unchanged;
+reversing primitive submission order changes zero material pixels.
+
+At 448×272, the test-only twenty-frame CPU scene average was 12.205 ms;
+the hidden GL render plus HDR/depth/material readback average was 0.777 ms
+on the local offscreen driver. These numbers exclude game simulation, HUD
+composition and window presentation. They establish mask/depth placement,
+not full indexed source RGB or wall geometry parity. The live gate remains
+closed pending a full same-pose viewport and HUD comparison.

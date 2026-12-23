@@ -13,14 +13,16 @@ typedef struct SourceAsset {
 } SourceAsset;
 
 int dm1_modern_t447_door_probe(M11_GameViewState *state,
-    Dm1ModernT447DoorProbeResult *out)
+    Dm1ModernT447DoorProbeResult *out,
+    uint8_t *finalMask, size_t maskCapacity)
 {
     uint8_t *base = NULL, *variant[2] = {NULL, NULL}, *restored = NULL;
     uint8_t owned[PAGE] = {0};
     M11_Dm1DoorHostPresentationReceipt door = {0};
     SourceAsset assets[3] = {{0}};
     int assetCount = 0, ok = 0;
-    if (!state || !out || state->world.gameTick != 447u ||
+    if (!state || !out || (finalMask && maskCapacity < PAGE) ||
+        state->world.gameTick != 447u ||
         state->world.party.mapIndex != 1 ||
         state->world.party.mapX != 6 || state->world.party.mapY != 0 ||
         state->world.party.direction != 2) return 0;
@@ -86,6 +88,7 @@ int dm1_modern_t447_door_probe(M11_GameViewState *state,
          out->graphic[2] == 87 &&
          out->finalOwned[0] == 406u && out->finalOwned[1] == 2308u &&
          out->finalOwned[2] == 2248u && out->unionOwned == 4916u;
+    if (ok && finalMask) memcpy(finalMask, owned, PAGE);
 done:
     for (int j = 0; j < assetCount; ++j)
         if (assets[j].slot && assets[j].original)

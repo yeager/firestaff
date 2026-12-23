@@ -493,12 +493,12 @@ static GLuint make_texture(GlApi *g,int width,int height,GLint internal,
  return texture;
 }
 
-static GLuint make_texture_array(GlApi *g,int layers){
+static GLuint make_texture_array(GlApi *g,int layers,int side){
  GLuint texture=0;
  g->GenTextures(1,&texture);
  if(!texture)return 0;
  g->BindTexture(GL_TEXTURE_2D_ARRAY,texture);
- g->TexImage3D(GL_TEXTURE_2D_ARRAY,0,GL_RGBA8,64,64,
+ g->TexImage3D(GL_TEXTURE_2D_ARRAY,0,GL_RGBA8,side,side,
                layers,0,GL_RGBA,GL_UNSIGNED_BYTE,NULL);
  g->TexParameteri(GL_TEXTURE_2D_ARRAY,GL_TEXTURE_MIN_FILTER,GL_LINEAR);
  g->TexParameteri(GL_TEXTURE_2D_ARRAY,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
@@ -644,10 +644,10 @@ int dm1_modern_gl_create(Dm1ModernGl *backend,int width,int height){
  s->normal=make_texture(&s->gl,width,height,GL_RGBA16F,GL_RGBA,GL_FLOAT);
  s->velocity=make_texture(&s->gl,width,height,GL_RG16F,GL_RG,GL_FLOAT);
  s->depth=make_texture(&s->gl,width,height,GL_DEPTH_COMPONENT32F,GL_DEPTH_COMPONENT,GL_FLOAT);
- s->albedoArray=make_texture_array(&s->gl,DM1_MODERN_MATERIAL_CAPACITY);
- s->normalArray=make_texture_array(&s->gl,DM1_MODERN_MATERIAL_CAPACITY);
- s->roughnessArray=make_texture_array(&s->gl,DM1_MODERN_MATERIAL_CAPACITY);
- s->spriteArray=make_texture_array(&s->gl,DM1_MODERN_PRIMITIVE_CAPACITY);
+ s->albedoArray=make_texture_array(&s->gl,DM1_MODERN_MATERIAL_CAPACITY,64);
+ s->normalArray=make_texture_array(&s->gl,DM1_MODERN_MATERIAL_CAPACITY,64);
+ s->roughnessArray=make_texture_array(&s->gl,DM1_MODERN_MATERIAL_CAPACITY,64);
+ s->spriteArray=make_texture_array(&s->gl,DM1_MODERN_PRIMITIVE_CAPACITY,128);
  s->meshDetail=make_mesh_detail(&s->gl);
  s->gl.BindTexture(GL_TEXTURE_2D_ARRAY,s->spriteArray);
  s->gl.TexParameteri(GL_TEXTURE_2D_ARRAY,GL_TEXTURE_MIN_FILTER,GL_NEAREST);
@@ -1009,6 +1009,13 @@ static int build_primitives(const Dm1ModernScene *scene,
 #undef PV
   a.u=0.0f;a.v=1.0f;b.u=1.0f;b.v=1.0f;
   c.u=1.0f;c.v=0.0f;d.u=0.0f;d.v=0.0f;
+  if(layer>=0.0f){
+   int native=p->sprite.width<=128&&p->sprite.height<=128&&
+              (p->sprite.width>64||p->sprite.height>64);
+   float u=native?p->sprite.width/128.0f:0.5f;
+   float v=native?p->sprite.height/128.0f:0.5f;
+   b.u=c.u=u;a.v=b.v=v;
+  }
   a.spriteLayer=b.spriteLayer=c.spriteLayer=d.spriteLayer=layer;
   a.previousX=p->previousX-rightX*halfWidth;
   b.previousX=c.previousX=p->previousX+rightX*halfWidth;
@@ -1024,7 +1031,7 @@ static int build_primitives(const Dm1ModernScene *scene,
 }
 
 static void upload_sprites(GlState *state,const Dm1ModernScene *scene){
- uint8_t surface[64*64*4];
+ uint8_t surface[128*128*4];
  int i,x,y,c;
  GlApi *g=&state->gl;
  g->ActiveTexture(GL_TEXTURE6);g->BindTexture(GL_TEXTURE_2D_ARRAY,state->spriteArray);
@@ -1033,13 +1040,22 @@ static void upload_sprites(GlState *state,const Dm1ModernScene *scene){
   const Dm1ModernTexture *sprite=&scene->primitives[i].sprite;
   if(!sprite->rgba8||sprite->width<1||sprite->height<1||
      sprite->strideBytes<sprite->width*4)continue;
-  for(y=0;y<64;y++)for(x=0;x<64;x++){
-   const uint8_t *source=sprite->rgba8+
-       (size_t)(y*sprite->height/64)*sprite->strideBytes+
-       (x*sprite->width/64)*4;
-   for(c=0;c<4;c++)surface[(y*64+x)*4+c]=source[c];
+  memset(surface,0,sizeof(surface));
+  if(sprite->width<=128&&sprite->height<=128&&
+     (sprite->width>64||sprite->height>64)){
+   for(y=0;y<sprite->height;y++)
+    memcpy(surface+(size_t)y*128u*4u,
+           sprite->rgba8+(size_t)y*sprite->strideBytes,
+           (size_t)sprite->width*4u);
+  }else{
+   for(y=0;y<64;y++)for(x=0;x<64;x++){
+    const uint8_t *source=sprite->rgba8+
+        (size_t)(y*sprite->height/64)*sprite->strideBytes+
+        (x*sprite->width/64)*4;
+    for(c=0;c<4;c++)surface[(y*128+x)*4+c]=source[c];
+   }
   }
-  g->TexSubImage3D(GL_TEXTURE_2D_ARRAY,0,0,0,i,64,64,1,
+  g->TexSubImage3D(GL_TEXTURE_2D_ARRAY,0,0,0,i,128,128,1,
                    GL_RGBA,GL_UNSIGNED_BYTE,surface);
  }
 }

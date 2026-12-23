@@ -4029,6 +4029,16 @@ void M11_GameView_GetDm1CreatureHostPresentationReceipt(
 /* Copy the last completed F0115 creature blit's projected pixels. The alpha
  * channel marks the source transparent index; later scene overdraw is not
  * included. Capacity is in bytes. */
+typedef struct M11_Dm1CreatureOverdrawStage {
+    int phase;
+    int square;
+    unsigned int changedOpaquePixels;
+} M11_Dm1CreatureOverdrawStage;
+
+unsigned int M11_GameView_CopyDm1CreatureOverdrawStages(
+    M11_GameViewState* state, M11_Dm1CreatureOverdrawStage* stages,
+    unsigned int capacity);
+
 /* Diagnostic snapshot of the last F0115 creature rectangle immediately
  * after its indexed blit, before later scene draws can replace pixels. */
 int M11_GameView_CopyDm1CreaturePostBlitIndexed(
