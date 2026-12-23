@@ -151,3 +151,38 @@ state test covers original `0x94` closed, `0x93`/`0x92`/`0x91` partial,
 and `0x90` open. This only tightens fallback and does not change source
 gameplay. The live GPU D1 gate remains closed because the GPU scene does
 not render the D3C ornament or establish full F0118/F0115 ordering.
+
+## Fixture-only D3C wall ornament
+
+At the authenticated `(6,9,W)` partial pose, F0118/F0107 selects
+wall ornament G332 (92×52 indexed, source-pixel FNV-1a `cfe4327b`),
+scales it with G0198 D3 palette `00c3430639ab0102`, and places its
+40×22 result at native screen `(92,72)`. A hidden GL fixture loads only
+that original image and the already authenticated G248 door. It inverts
+the shared camera projection at the D3C wall front plane `x=4` to place
+one camera-facing decal at the exact doubled source rectangle, slightly
+toward the camera to pass the wall depth test. Ordinary scene primitives
+provide the depth, material ID, and velocity path; this is a single-pose
+fixture, not a live wall-ornament renderer.
+
+The fixture produces 865 visible ornament pixels. Against its nearest
+projection of source alpha it has 20 extra and 37 missing pixels, largely
+from the shared 64×64 sprite upload. The 13,356-pixel G248 partial panel
+mask is unchanged. Against the same-tick source EPX frame, the GL decal
+covers **271 of 281** distinctive dark-orange ornament pixels visible
+through the grate, with no ornament pixels over the opaque panel. Sixteen
+warm 448×272 hidden GL renders including HDR/depth/normal/material
+readback averaged 2.434 ms in this local run. The indexed F0107 scale,
+palette, and PBR color are not pixel-identical; 10 visible source pixels
+remain outside the GL mask. The private source and GPU masks are not
+committed. The live GPU door gate remains closed.
+
+The decoded full G248 panel itself has 3,974 transparent-index-10 pixels
+out of 8,448, including 1,241 in its central `(20,20)–(76,68)` region.
+F0111 uses color 10 as transparency, so a fully closed vertical grate may
+also expose source scene layers. The available original-media D1 capture
+is partial state 3; no independently captured same-pose closed vertical
+frame establishes which background pixels survive state 4. The generic
+Modern occlusion helper still treats fully closed doors as blockers until
+that source frame or an equivalent source-owned final compositor receipt
+proves a safe subtype rule.

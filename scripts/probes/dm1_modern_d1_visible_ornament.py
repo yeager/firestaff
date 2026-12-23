@@ -13,6 +13,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("source_frame")
     parser.add_argument("panel_mask")
+    parser.add_argument("--ornament-mask", help="optional hidden GL fixture mask")
     args = parser.parse_args()
     source = Image.open(args.source_frame).convert("RGB")
     mask = Image.open(args.panel_mask).convert("L")
@@ -30,6 +31,19 @@ def main():
     print(f"source D3C ornament pixels outside D1 panel mask: {visible}")
     if visible != 281:
         raise SystemExit("D1 visible ornament receipt changed")
+    if args.ornament_mask:
+        ornament = Image.open(args.ornament_mask).convert("L")
+        if ornament.size != mask.size:
+            raise SystemExit("unexpected ornament mask dimensions")
+        covered = sum(
+            source.getpixel((x, y)) == (109, 36, 0) and
+            mask.getpixel((x, y - 66)) == 0 and
+            ornament.getpixel((x, y - 66)) != 0
+            for y in range(144, 166) for x in range(184, 264)
+        )
+        print(f"source visible ornament pixels covered by GL: {covered}/{visible}")
+        if covered != 271:
+            raise SystemExit("D3C fixture ornament coverage changed")
 
 
 if __name__ == "__main__":
