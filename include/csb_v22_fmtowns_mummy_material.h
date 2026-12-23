@@ -19,6 +19,22 @@ typedef enum CSB_V22_F31_CouatlAspect {
     CSB_V22_F31_COUATL_ATTACK = 3
 } CSB_V22_F31_CouatlAspect;
 
+typedef enum CSB_V22_F31_VexirkAspect {
+    CSB_V22_F31_VEXIRK_FRONT = 0,
+    CSB_V22_F31_VEXIRK_SIDE = 1,
+    CSB_V22_F31_VEXIRK_BACK = 2,
+    CSB_V22_F31_VEXIRK_ATTACK = 3
+} CSB_V22_F31_VexirkAspect;
+
+/* ReDMCSB DUNVIEW.C G0219:1641 maps Vexirk to M618+43 and
+ * transparent palette index 4. */
+int csb_v22_fmtowns_vexirk_aspect_build(
+    const uint8_t *graphics, size_t graphics_size,
+    const uint8_t palette_rgb6[256][3],
+    CSB_V22_F31_VexirkAspect aspect,
+    uint8_t *output_rgba, size_t output_size,
+    int *out_width, int *out_height);
+
 /* ReDMCSB DUNVIEW.C G0219:1640 maps Couatl to M618+39 and
  * transparent palette index 13 (packed color 0x1d). */
 int csb_v22_fmtowns_couatl_aspect_build(

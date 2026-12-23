@@ -3643,9 +3643,10 @@ The source Thing collector finds two C04 mummy groups in the map-1 diagnostic
 view. Compare their 3D presentation against authenticated game frames;
 extend to all group, object, projectile and explosion classes before
 enabling V2.2 gameplay.
-The viewport admits resolved F31 Mummy and Rockpile groups but rejects other
-Things and unresolved owners. Add each source actor class only with verified
-geometry, material and interaction coverage. Rockpile front/attack source
+The viewport admits the source creature groups listed in the later V2.2
+entries but still rejects unimplemented Things and unresolved owners.
+Add each remaining source actor class with verified geometry, material and
+interaction coverage. Rockpile front/attack source
 pixels are verified, but a live attack transition and emulator same-state
 capture are still needed.
 Wall squares, including closed fake walls, with non-group Things still reject
@@ -3810,3 +3811,10 @@ moving and attacking encounters after M11 integration, inspect framing
 and occlusion in other source cells, and compare matched emulator frames.
 The current GPU probe constructs type 13 in an original Rockpile pose;
 F31 startup maps contain only Rockpile and Mummy groups.
+## V2.2 live Vexirk verification
+
+The isolated 3D viewport draws original F31 Vexirk front/side/back/
+attack aspects. Verify a live moving and attacking encounter after M11
+integration, then compare matched original emulator frames. The probe
+constructs type 14 in an original Rockpile pose; F31 startup maps
+contain only Rockpile and Mummy groups.

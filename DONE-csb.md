@@ -8593,3 +8593,18 @@ type restores the frame exactly. The English GPU capture was visually
 inspected. A 120-frame static front sample measured p50 1.277 ms and
 p95 1.331 ms locally. This is isolated viewport cost, not live
 whole-frame timing or same-state emulator parity.
+## V2.2 original F31 Vexirk in the isolated 3D viewport
+
+ReDMCSB `DUNVIEW.C` G0219:1641 maps type 14 front/side/back/attack
+art to native items 627-630, with palette index 4 transparent.
+`DUNGEON.C` G0243:708 gives GraphicInfo `0x1638`. English and
+Japanese original media decode these images as 30x49, 29x49, 30x49
+and 64x56; their bounded meshes use 182/178/182/798 quads.
+
+Original-media material, source-aspect, mesh and complete GPU probes
+pass in both editions. A constructed type-14 group in an original
+dungeon pose gives front/side/back/attack deltas of
+21,913/2,014/1,526/4,403 RGB pixels; restoring the source Rockpile
+type restores the frame exactly. The English GPU capture was visually
+inspected. This verifies isolated presentation, not live encounter
+behavior or matched emulator parity.
