@@ -537,3 +537,37 @@ result `.codex-scratch/map3-prisoner-contact-exit-replay/run-2xobij3y/result.jso
 exit 1, exact 20-key original profile plus one diagnostic flag, log SHA-256
 `9bbe537a06e6e939716ac1e655b2dd7de24a11d1e7511c85504726faba8369e3`.
 The original archive checksum was unchanged.
+
+## Paid Vi corridor bypass survives the queued worm reaction
+
+The next bounded original-media trial used public IAIDO power-three Vi at
+T30337, then the distance-gated south lure to `(0,6,N)` T30368. Live
+`F0702` projections and occupancy checks admitted four public east strafes:
+`(1,6)` T30371 (one square from group37, HP61), `(2,6)` T30374 (nearest
+two), `(3,6)` T30377 (nearest three), and `(4,6)` T30380 (nearest four).
+Each destination was source-open and unoccupied. HP remained 30/61/48 and
+poison counts remained zero. The queued reactions processed by T30385:
+group36 moved `(0,3)` to `(0,4)`, group37 moved `(1,5)` to `(1,6)`, while
+the party stayed `(4,6,N)` with HP and poison unchanged through T30386.
+This verifies a short public-input bypass that survives the immediate worm
+reaction; it does not yet verify the stair or map4. The trial controller
+remains uncommitted pending replay of a narrow permanent route. Local
+original-media result:
+`.codex-scratch/map3-prisoner-two-edge-replay/run-e9kv_ab7/result.json`,
+exit 1, exact 20-key original profile plus one diagnostic flag, log SHA-256
+`9af9b015c297f0eabea2772b7423daa381e4494bb8b651b4eca4826e14dfde84`.
+The original archive checksum was unchanged.
+
+The retained normal-resource controller now pays the same original-flask
+IAIDO Vi at the separated T30336 checkpoint and follows only the verified
+south/east inputs, checking F0702, occupancy, HP, poison, movement cooldown,
+and live group distance before every step. It stops at `(4,6,N)` after the
+T30384 queued reaction rather than entering the unverified stair corridor.
+Exact replay with the unmodified 20-key original profile reached T30386,
+HP30/61/48, IAIDO mana eight, poison counts zero, group36 `(0,4)` and
+group37 `(1,6)`. The test exits 1 because the map4 handoff remains open.
+Local result `.codex-scratch/map3-prisoner-bypass-final/run-pgsau4ld/result.json`,
+profile SHA-256 `96416752be2ec49db607053a763b912f354d174987e9cf28433c7f4b0a041599`,
+log SHA-256 `86c7d9aab9e74188a9a7f1e779fd3e368d7daf0eaa5d03a84e9330974f5bd709`.
+The original archive SHA-256 remained
+`6d9ce72e827e066d5dd4a9294f0258801bbb32e7cdbe09a20e6b47308fd46a33`.
