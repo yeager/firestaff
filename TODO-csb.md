@@ -3766,3 +3766,11 @@ front/attack aspects. Verify an authentic moving/attacking Screamer
 encounter in live M11 and compare a matched original emulator capture.
 Side and back are intentionally absent in the source aspect table;
 other unsupported species remain gated.
+## V2.2 live Ghost verification
+
+The isolated V2.2 viewport now draws original F31 Ghost C08
+front/attack and mirror states. Check the source's unusually short
+decoded front image against a matched original gameplay emulator frame,
+then verify live movement and attack after M11 integration. The probe
+uses a synthetic C08 record in an original C07 group pose; the shipped
+F31 startup dungeons contain only C07 and C10 groups.

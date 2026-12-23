@@ -151,6 +151,9 @@ int main(int argc, char **argv)
     size_t rock_attack_changed = 0;
     size_t screamer_changed = 0;
     size_t screamer_attack_changed = 0;
+    size_t ghost_changed = 0;
+    size_t ghost_attack_changed = 0;
+    size_t ghost_mirror_changed = 0;
     size_t scroll_changed = 0;
     size_t scroll_viewport_changed = 0;
     size_t potion_viewport_changed = 0;
@@ -168,6 +171,8 @@ int main(int argc, char **argv)
                        strcmp(argv[4], "--bench-actors") == 0;
     int bench_crowded = argc == 5 &&
                         strcmp(argv[4], "--bench-crowded") == 0;
+    int bench_ghost = argc == 5 &&
+                      strcmp(argv[4], "--bench-ghost") == 0;
     int all_floor = argc == 5 &&
                     strcmp(argv[4], "--all-floor") == 0;
     int bench_rock = argc == 5 &&
@@ -182,7 +187,7 @@ int main(int argc, char **argv)
                         strcmp(argv[4], "--bench-palette") == 0;
     int ok = 0;
     if (argc < 4 || argc > 13) {
-        fputs("usage: probe original-DUNGEON.DAT original-GRAPHICS.DAT original-CHTW.EXP [reference.ppm [low-exposure.ppm [actor.ppm [active.ppm [turned.ppm [temporal.ppm [motion.ppm [actor-motion.ppm]]]]]]] | --bench | --bench-actors | --bench-crowded | --all-floor | --bench-temporal | --bench-motion | --bench-bridge | --bench-palette]\n",
+        fputs("usage: probe original-DUNGEON.DAT original-GRAPHICS.DAT original-CHTW.EXP [reference.ppm [low-exposure.ppm [actor.ppm [active.ppm [turned.ppm [temporal.ppm [motion.ppm [actor-motion.ppm]]]]]]] | --bench | --bench-actors | --bench-crowded | --bench-ghost | --all-floor | --bench-temporal | --bench-motion | --bench-bridge | --bench-palette]\n",
               stderr);
         return 2;
     }
@@ -250,7 +255,7 @@ int main(int argc, char **argv)
                                   second, pixels, WIDTH * 4) ||
         memcmp(first, second, pixels) != 0 ||
         !write_capture(argc >= 5 && !bench && !bench_actors &&
-                           !bench_crowded && !all_floor &&
+                           !bench_crowded && !bench_ghost && !all_floor &&
                        !bench_temporal && !bench_motion && !bench_rock &&
                        !bench_bridge && !bench_palette
                            ? argv[4] : NULL, first))
@@ -989,6 +994,74 @@ int main(int argc, char **argv)
             memcmp(first, second, pixels) != 0) goto cleanup;
         printf("CSB V2.2 original Screamer: front_delta=%zu attack_delta=%zu restored=yes\n",
                screamer_changed, screamer_attack_changed);
+    }
+    {
+        uint8_t *record = (uint8_t *)csb_v1_dungeon_get_thing_record(
+            &dungeon, 0x100au, NULL, NULL, NULL);
+        CSB_V1_RuntimeActiveGroupState *ghost = NULL;
+        int slot;
+        if (!record || record[4] != 7u) goto cleanup;
+        for (slot = 0; slot < runtime->active_group_state_count; ++slot)
+            if (runtime->active_group_state[slot].valid &&
+                (runtime->active_group_state[slot].group_thing & 0x3fffu) ==
+                    0x100au) ghost = &runtime->active_group_state[slot];
+        if (!ghost || ghost->aspect[0] & 0xc0u) goto cleanup;
+        record[4] = 8u; /* Source C08 art on the original C07 group pose. */
+        if (!csb_v22_gl_viewport_draw(
+                &viewport, profile, runtime, initial_palette,
+                view_projection, first, pixels, WIDTH * 4,
+                &viewport_quads) ||
+            !write_capture(getenv("FIRESTAFF_CSB_V22_GHOST_CAPTURE"), first))
+            goto cleanup;
+        for (i = 0; i < pixels; i += 4u)
+            ghost_changed += memcmp(first + i, second + i, 3u) != 0;
+        ghost->aspect[0] |= 0x80u;
+        if (!csb_v22_gl_viewport_draw(
+                &viewport, profile, runtime, initial_palette,
+                view_projection, saved, pixels, WIDTH * 4,
+                &viewport_quads)) goto cleanup;
+        for (i = 0; i < pixels; i += 4u)
+            ghost_attack_changed += memcmp(saved + i, first + i, 3u) != 0;
+        if (bench_ghost) {
+            double milliseconds[120];
+            uint64_t frequency = SDL_GetPerformanceFrequency();
+            int frame;
+            for (frame = -20; frame < 120; ++frame) {
+                uint64_t start = SDL_GetPerformanceCounter();
+                if (!csb_v22_gl_viewport_draw(
+                        &viewport, profile, runtime, initial_palette,
+                        view_projection, saved, pixels, WIDTH * 4,
+                        &viewport_quads)) goto cleanup;
+                if (frame >= 0)
+                    milliseconds[frame] =
+                        (double)(SDL_GetPerformanceCounter() - start) *
+                        1000.0 / (double)frequency;
+            }
+            qsort(milliseconds, 120, sizeof(milliseconds[0]),
+                  compare_milliseconds);
+            printf("CSB V2.2 Ghost attack bench: frames=120 p50=%.3fms p95=%.3fms renderer=%s\n",
+                   milliseconds[60], milliseconds[114],
+                   (const char *)glGetString(GL_RENDERER));
+        }
+        ghost->aspect[0] &= 0x7fu;
+        ghost->aspect[0] |= 0x40u;
+        if (!csb_v22_gl_viewport_draw(
+                &viewport, profile, runtime, initial_palette,
+                view_projection, saved, pixels, WIDTH * 4,
+                &viewport_quads)) goto cleanup;
+        for (i = 0; i < pixels; i += 4u)
+            ghost_mirror_changed += memcmp(saved + i, first + i, 3u) != 0;
+        ghost->aspect[0] &= 0xbfu;
+        record[4] = 7u;
+        if (ghost_changed < 100u || ghost_attack_changed < 100u ||
+            ghost_mirror_changed < 100u ||
+            !csb_v22_gl_viewport_draw(
+                &viewport, profile, runtime, initial_palette,
+                view_projection, first, pixels, WIDTH * 4,
+                &viewport_quads) ||
+            memcmp(first, second, pixels) != 0) goto cleanup;
+        printf("CSB V2.2 original Ghost: front_delta=%zu attack_delta=%zu mirror_delta=%zu restored=yes\n",
+               ghost_changed, ghost_attack_changed, ghost_mirror_changed);
     }
     if (bench_rock) {
         double milliseconds[120];

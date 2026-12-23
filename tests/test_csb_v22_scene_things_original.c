@@ -428,6 +428,8 @@ static int check_edition(const char *path)
             CSB_V22_SceneThing rock = things.items[item];
             CSB_V22_F31_RockpileAspect rock_aspect;
             CSB_V22_F31_ScreamerAspect screamer_aspect;
+            CSB_V22_F31_GhostAspect ghost_aspect;
+            int mirrored;
             if (rock.handle != 0x100au) continue;
             if (rock.type != 4 || rock.creature_type != 7 ||
                 rock.creature_count != 2 || rock.view_square != 3)
@@ -452,6 +454,21 @@ static int check_edition(const char *path)
                 !csb_v22_screamer_aspect_for_group_pc34(
                     &rock, 1, &screamer_aspect) ||
                 screamer_aspect != CSB_V22_F31_SCREAMER_ATTACK)
+                goto cleanup;
+            rock.creature_type = 8;
+            rock.active_aspects[0] = 0;
+            rock.active_aspects[1] = 0x80u;
+            if (!csb_v22_ghost_aspect_for_group_pc34(
+                    &rock, 0, &ghost_aspect, &mirrored) ||
+                ghost_aspect != CSB_V22_F31_GHOST_FRONT || mirrored ||
+                !csb_v22_ghost_aspect_for_group_pc34(
+                    &rock, 1, &ghost_aspect, &mirrored) ||
+                ghost_aspect != CSB_V22_F31_GHOST_ATTACK || mirrored)
+                goto cleanup;
+            rock.active_aspects[0] = 0x40u;
+            if (!csb_v22_ghost_aspect_for_group_pc34(
+                    &rock, 0, &ghost_aspect, &mirrored) ||
+                ghost_aspect != CSB_V22_F31_GHOST_FRONT || !mirrored)
                 goto cleanup;
             found = 1;
         }

@@ -8,6 +8,17 @@ static int opaque(const uint8_t *rgba, int width, int height, int x, int y)
            rgba[((size_t)y * width + x) * 4u + 3u] == 255u;
 }
 
+static int tile_opaque(const uint8_t *rgba, int width, int height,
+                       int x, int y, int stride)
+{
+    int xx, yy;
+    if (x < 0 || y < 0 || x >= width || y >= height) return 0;
+    for (yy = y; yy < y + stride && yy < height; ++yy)
+        for (xx = x; xx < x + stride && xx < width; ++xx)
+            if (opaque(rgba, width, height, xx, yy)) return 1;
+    return 0;
+}
+
 static int add_quad(CSB_V22_MummyMesh *mesh,
                     const float positions[4][3],
                     const float uv[4][2], const float normal[3])
@@ -45,7 +56,7 @@ int csb_v22_mummy_mesh_build(
 {
     CSB_V22_MummyMesh candidate;
     float w, dx, dy;
-    int x, y, opaque_count = 0;
+    int x, y, stride, opaque_count = 0;
     if (!rgba || !output || width < 1 || height < 1 ||
         width > 80 || height > 96 ||
         rgba_size < (size_t)width * height * 4u) return 0;
@@ -79,34 +90,53 @@ int csb_v22_mummy_mesh_build(
         if (!add_quad(&candidate, front, front_uv, front_normal) ||
             !add_quad(&candidate, back, back_uv, back_normal)) return 0;
     }
-    for (y = 0; y < height; ++y) {
-        for (x = 0; x < width; ++x) {
-            float left, right, top, bottom, u, v;
-            const float n_left[3] = {-1,0,0};
-            const float n_right[3] = {1,0,0};
-            const float n_top[3] = {0,1,0};
-            const float n_bottom[3] = {0,-1,0};
-            if (!opaque(rgba, width, height, x, y)) continue;
-            left = -w * 0.5f + x * dx;
-            right = left + dx;
-            top = 0.9f - y * dy;
-            bottom = top - dy;
-            u = ((float)x + 0.5f) / width;
-            v = ((float)y + 0.5f) / height;
-            if (!opaque(rgba, width, height, x-1, y) &&
-                !add_edge(&candidate, left, bottom, left, top,
-                          u, v, n_left)) return 0;
-            if (!opaque(rgba, width, height, x+1, y) &&
-                !add_edge(&candidate, right, top, right, bottom,
-                          u, v, n_right)) return 0;
-            if (!opaque(rgba, width, height, x, y-1) &&
-                !add_edge(&candidate, left, top, right, top,
-                          u, v, n_top)) return 0;
-            if (!opaque(rgba, width, height, x, y+1) &&
-                !add_edge(&candidate, right, bottom, left, bottom,
-                          u, v, n_bottom)) return 0;
+    for (stride = 1; stride <= 8; stride *= 2) {
+        int bounded = 1;
+        candidate.quad_count = 2;
+        /* Dense transparency in original art can exceed the fixed side
+         * mesh budget. Keep the exact source alpha on front/back; merge
+         * only adjacent side cells, selecting the first bounded stride. */
+        for (y = 0; y < height && bounded; y += stride) {
+            for (x = 0; x < width; x += stride) {
+                float left, right, top, bottom, u, v;
+                int tile_w = width - x < stride ? width - x : stride;
+                int tile_h = height - y < stride ? height - y : stride;
+                const float n_left[3] = {-1,0,0};
+                const float n_right[3] = {1,0,0};
+                const float n_top[3] = {0,1,0};
+                const float n_bottom[3] = {0,-1,0};
+                if (!tile_opaque(rgba, width, height, x, y, stride)) continue;
+                left = -w * 0.5f + x * dx;
+                right = left + tile_w * dx;
+                top = 0.9f - y * dy;
+                bottom = top - tile_h * dy;
+                u = ((float)x + tile_w * 0.5f) / width;
+                v = ((float)y + tile_h * 0.5f) / height;
+                if ((!tile_opaque(rgba, width, height,
+                                  x - stride, y, stride) &&
+                     !add_edge(&candidate, left, bottom, left, top,
+                               u, v, n_left)) ||
+                    (!tile_opaque(rgba, width, height,
+                                  x + stride, y, stride) &&
+                     !add_edge(&candidate, right, top, right, bottom,
+                               u, v, n_right)) ||
+                    (!tile_opaque(rgba, width, height,
+                                  x, y - stride, stride) &&
+                     !add_edge(&candidate, left, top, right, top,
+                               u, v, n_top)) ||
+                    (!tile_opaque(rgba, width, height,
+                                  x, y + stride, stride) &&
+                     !add_edge(&candidate, right, bottom, left, bottom,
+                               u, v, n_bottom))) {
+                    bounded = 0;
+                    break;
+                }
+            }
+        }
+        if (bounded) {
+            *output = candidate;
+            return 1;
         }
     }
-    *output = candidate;
-    return 1;
+    return 0;
 }

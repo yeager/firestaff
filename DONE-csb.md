@@ -8491,3 +8491,26 @@ attack changed 920 from front, and restoring C07 restored the frame
 byte for byte. The English Screamer GPU capture was visually inspected.
 This verifies source art rendering in a constructed pose, not a live
 Screamer encounter or matched emulator frame.
+## V2.2 original F31 Ghost and bounded silhouette sides
+
+ReDMCSB `DUNVIEW.C` G0219 and `DUNGEON.C` G0243 select Ghost C08
+front/attack native images 607/608, transparent color 4, and
+GraphicInfo `0x5225`. V2.2 now follows the front, attack and mirror
+choice and renders the original art through its existing PBR path.
+F31's decoded front is only 64x13 pixels (72 opaque); attack is 64x93
+(2,240 opaque). The English and Japanese files agree. The near-floor
+front appearance in the inspected GPU capture follows those decoded
+dimensions; matched emulator framing remains unverified.
+
+The attack image's transparency would require 2,854 per-pixel side
+segments, exceeding the fixed 1,024-quad mesh budget. The mesh builder
+keeps the original source alpha on front/back and selects the smallest
+bounded side-cell stride. The original Ghost attack uses 752 quads with
+this fallback; the earlier Mummy, Rockpile and Screamer mesh counts
+remain unchanged. English/Japanese original-media material, source
+aspect, mesh and full GPU probes pass. The GPU probe changed a Rockpile
+group in an original dungeon pose to Ghost: front/attack/mirror deltas
+were 20,068/13,922/1,779 RGB pixels, and restoring C07 restored the
+frame exactly. A 120-frame static Ghost attack sample measured p50
+1.203 ms and p95 1.220 ms locally. This is an isolated viewport cost,
+not live whole-frame timing or emulator parity.
