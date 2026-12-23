@@ -22,6 +22,10 @@
   The blur-only CPU path is faster while retaining exact output, and the GPU
   presenter skips its bright-pass loop when bloom strength is zero.
 
+- Add an opt-in Modern DM1 T447 floor material calibration. An
+  original-media fixture reduces floor RGB error while preserving PBR
+  normal and roughness maps; broader pose validation remains open.
+
 - Modern DM1 velocity blur now rejects taps across a depth break even when
   both surfaces share one material, preventing near and far stone or object
   pixels from bleeding together.

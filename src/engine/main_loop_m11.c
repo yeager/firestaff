@@ -2483,6 +2483,13 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     scene.materials[6].baseColor[1] = 1.0f;
     scene.materials[6].baseColor[2] = 1.0f;
     scene.materials[6].roughness = 0.85f;
+    /* ReDMCSB DUNVIEW.C F0098:2962-3002 supplies the source floor G78.
+     * This bounded T447 material study keeps the PBR normal/roughness maps. */
+    if (liveT447Trial &&
+        getenv("FIRESTAFF_DM1_MODERN_T447_FLOOR_CALIBRATION") &&
+        strcmp(getenv("FIRESTAFF_DM1_MODERN_T447_FLOOR_CALIBRATION"), "1") == 0)
+        for (int c = 0; c < 3; ++c)
+            scene.materials[1].baseColor[c] *= 0.2f;
     for (z = 0; z < DM1_MODERN_GRID_SIZE; ++z) for (x = 0; x < DM1_MODERN_GRID_SIZE; ++x) {
         int solid = 1;
         if (x < map->width && z < map->height) {

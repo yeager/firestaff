@@ -1,3 +1,11 @@
+## Opt-in Modern T447 floor material study (2026-12-23)
+
+The authenticated first-Mummy fixture measures the floor as the largest
+source RGB gap. A one-pose opt-in base-color calibration retains the PBR
+normal and roughness maps and lowers floor RGB error from 87.520 to
+62.582/255. The Mummy and outside-view pixels remain unchanged. This is
+fixture evidence; normal-runtime and DOSBox-X visual parity remain open.
+
 ## Opt-in live Modern T447 first-Mummy capture (2026-12-23)
 
 The public original-PC34 T447 `(6,0,S)` frame now admits an exact

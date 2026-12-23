@@ -43,6 +43,15 @@ other viewport pixels 61.005/255. The fixture's pixels outside the dungeon
 view are incomplete, so these RGB numbers are diagnostics for the fixture,
 not a representative full gameplay screenshot. The HUD bytes were unchanged
 between the two fixture frames. The source-sized
+
+An additional opt-in `FIRESTAFF_DM1_MODERN_T447_FLOOR_CALIBRATION=1`
+study reduces the T447 floor material's PBR base color to 20% while
+retaining its normal and roughness maps. The same-frame original-media
+fixture's floor RGB error fell from 87.520 to 62.582/255, and combined
+static error from 74.038 to 65.312/255. Mummy RGB error and pixels outside
+the dungeon view were unchanged. This value is calibrated to one pose;
+broader source lighting and floor-material evidence is needed before
+using it as a default.
 cutout removes the previous oversized generic billboard, but lighting and
 static materials remain visibly different. The available DOSBox-X
 first-Mummy screenshot is not synchronized to this tick and cannot prove
