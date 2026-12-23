@@ -1892,6 +1892,29 @@ int main(int argc, char **argv)
         printf("CSB V2.2 original Red Dragon: front=%zu side=%zu back=%zu attack=%zu restored=yes\n",
                changed[0], changed[1], changed[2], changed[3]);
     }
+    {
+        uint8_t *record = (uint8_t *)csb_v1_dungeon_get_thing_record(
+            &dungeon, 0x100au, NULL, NULL, NULL);
+        size_t changed = 0;
+        if (!record || record[4] != 7u) goto cleanup;
+        record[4] = 26u; /* ReDMCSB DUNVIEW.C G0219:1653 Grey Lord. */
+        if (!csb_v22_gl_viewport_draw(
+                &viewport, profile, runtime, initial_palette,
+                view_projection, first, pixels, WIDTH * 4,
+                &viewport_quads) ||
+            !write_capture(getenv("FIRESTAFF_CSB_V22_GREY_CAPTURE"), first))
+            goto cleanup;
+        for (i = 0; i < pixels; i += 4u)
+            changed += memcmp(first + i, second + i, 3u) != 0;
+        record[4] = 7u;
+        if (changed < 100u || !csb_v22_gl_viewport_draw(
+                &viewport, profile, runtime, initial_palette,
+                view_projection, first, pixels, WIDTH * 4,
+                &viewport_quads) ||
+            memcmp(first, second, pixels) != 0) goto cleanup;
+        printf("CSB V2.2 original Grey Lord: front=%zu restored=yes\n",
+               changed);
+    }
     if (bench_rock) {
         double milliseconds[120];
         uint64_t frequency = SDL_GetPerformanceFrequency();

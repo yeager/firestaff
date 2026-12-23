@@ -3896,3 +3896,19 @@ back/attack images at native widths up to 144 pixels. Verify a live
 encounter after M11 integration and compare the same state in the
 original emulator. The constructed Rockpile pose places a large
 dragon against the left wall, so scale and occlusion remain unverified.
+
+## V2.2 Lord Order source-image discrepancy
+
+ReDMCSB `DUNVIEW.C` G0219:1652 gives creature type 25 a 32-byte-wide,
+93-pixel front aspect, and `DUNGEON.C` G0243 MEDIA720:732 gives
+GraphicInfo `0`. Original F31 GRAPHICS.DAT item 669 instead decodes
+to 3x3 pixels in both languages. Resolve this source image before
+admitting Lord Order into the 3D viewport; a 3x3 sprite would not
+prove the source presentation.
+
+## V2.2 live Grey Lord verification
+
+The isolated 3D viewport draws the original F31 Grey Lord front image.
+Verify a live encounter after M11 integration and compare the same
+state with a matching original emulator frame. The GPU probe constructs
+type 26 on an original Rockpile pose.

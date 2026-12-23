@@ -359,6 +359,22 @@ int csb_v22_fmtowns_red_dragon_aspect_build(
                                out_width, out_height);
 }
 
+int csb_v22_fmtowns_grey_lord_aspect_build(
+    const uint8_t *graphics, size_t graphics_size,
+    const uint8_t palette_rgb6[256][3],
+    CSB_V22_F31_GreyLordAspect aspect,
+    uint8_t *output_rgba, size_t output_size,
+    int *out_width, int *out_height)
+{
+    /* ReDMCSB DUNVIEW.C G0219:1653 selects M618+86 front only;
+     * palette index 4 is transparent. */
+    if (aspect != CSB_V22_F31_GREY_LORD_FRONT) return 0;
+    return build_source_aspect(graphics, graphics_size,
+                               palette_rgb6, 584u + 86u,
+                               4u, output_rgba, output_size,
+                               out_width, out_height);
+}
+
 int csb_v22_fmtowns_scroll_build(
     const uint8_t *graphics, size_t graphics_size,
     const uint8_t palette_rgb6[256][3],

@@ -8759,3 +8759,18 @@ back/attack; restoring type 7 restores the frame byte for byte. The
 English GPU capture was visually inspected. This verifies the isolated
 render path, not a live Red Dragon encounter, exact size and occlusion
 or matched emulator parity.
+
+## V2.2 original F31 Grey Lord front in the isolated 3D viewport
+
+ReDMCSB `DUNVIEW.C` G0219:1653 maps creature type 26 to native
+front item 670 with palette index 4 transparent. `DUNGEON.C` G0243
+MEDIA720:733 gives GraphicInfo `0`, so F0115 selects only the front.
+Both English and Japanese F31 media decode a 64x90 image, producing
+a bounded 418-quad mesh.
+
+English and Japanese original-media material, source-aspect, mesh and
+complete GPU probes pass. A constructed type-26 group on an original
+Rockpile pose changes 39,832 RGB pixels; restoring type 7 restores
+the frame byte for byte. The English GPU capture was visually
+inspected. This verifies isolated presentation, not a live Grey Lord
+encounter or matched emulator parity.

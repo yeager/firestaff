@@ -3,7 +3,7 @@
 - Extend the isolated CSB FM Towns V2.2 3D viewport with source-backed
   floor objects and Screamer, Ghost, Skeleton, Stone Golem, Black Flame,
   Couatl, Vexirk, Magenta Worm, Trolin, Giant Wasp, Animated Armour,
-  Water Elemental, Oitu, Demon, Lord Chaos and Red Dragon art.
+  Water Elemental, Oitu, Demon, Lord Chaos, Red Dragon and Grey Lord art.
   English/Japanese
   original-media GPU probes pass; live M11 presentation and matched
   emulator visual parity remain open.
