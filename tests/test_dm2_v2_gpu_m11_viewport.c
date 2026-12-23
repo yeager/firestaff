@@ -102,6 +102,7 @@ int main(int argc, char **argv)
     SDL_GPUTexture *pbr_albedo = NULL, *pbr_normal = NULL;
     SDL_GPUTexture *pbr_roughness = NULL, *pbr_filter = NULL;
     DM2_V2_GPUSceneFaceMaterial pbr_face = {0};
+    DM2_V2_GPUSceneFaceMaterials empty_faces = {0};
     static const uint8_t tilted_normal[4] = {255u, 128u, 128u, 255u};
     static const uint8_t matte_roughness[4] = {64u, 64u, 64u, 255u};
     static const uint8_t filter_rgba[16] = {
@@ -302,6 +303,20 @@ int main(int argc, char **argv)
     frame.camera_position[2] = -0.5f;
     frame.light_position_intensity[2] = -0.5f;
     frame.fog_color_density[3] = 0.0f;
+    {
+        SDL_GPUCommandBuffer *commands = SDL_AcquireGPUCommandBuffer(owner.device);
+        if (!commands) goto done;
+        if (!dm2_v2_gpu_scene_draw_mesh_materials(&owner.scene, commands,
+                owner.color, &frame, &live_scene.mesh, &empty_faces)) {
+            SDL_CancelGPUCommandBuffer(commands);
+            goto done;
+        }
+        if (!SDL_SubmitGPUCommandBuffer(commands) ||
+            M11_Render_SetNextViewportTexture(wrapped, 0, 40, 224, 136) !=
+                M11_RENDER_OK ||
+            M11_Render_PresentIndexed(framebuffer, 320, 200) != M11_RENDER_OK ||
+            !pixel_is(renderer, 112, 108, 255, 255, 255)) goto done;
+    }
     if (!dm2_v2_gpu_frame_owner_draw_with_walls(&owner, &frame,
             &live_scene.mesh, &walls, NULL, wall_vertex, wall_vertex_size,
             wall_fragment, wall_fragment_size) ||
@@ -309,6 +324,19 @@ int main(int argc, char **argv)
             M11_RENDER_OK ||
         M11_Render_PresentIndexed(framebuffer, 320, 200) != M11_RENDER_OK ||
         !read_rgb(renderer, 112, 108, flat_face)) goto done;
+    wall.skproject_cell = 19u;
+    walls.mask = UINT32_C(1) << 19;
+    walls.pose_valid = 1u;
+    wall_cells.source_hash = live_scene.mesh.source_hash;
+    if (!dm2_v2_gpu_frame_owner_draw_with_walls(&owner, &frame,
+            &live_scene.mesh, &walls, &wall_cells,
+            wall_vertex, wall_vertex_size,
+            wall_fragment, wall_fragment_size) ||
+        M11_Render_SetNextViewportTexture(wrapped, 0, 40, 224, 136) !=
+            M11_RENDER_OK ||
+        M11_Render_PresentIndexed(framebuffer, 320, 200) != M11_RENDER_OK ||
+        !pixel_is(renderer, 112, 108, 255, 255, 255) ||
+        !pixel_is(renderer, 8, 48, 128, 64, 32)) goto done;
     wall.skproject_cell = 3u;
     wall_rgba[4] = 128u;
     wall_rgba[5] = 64u;
@@ -316,8 +344,6 @@ int main(int argc, char **argv)
     wall.source_x = 1u;
     wall.source_width = wall.source_height = 1u;
     walls.mask = UINT32_C(1) << 3;
-    walls.pose_valid = 1u;
-    wall_cells.source_hash = live_scene.mesh.source_hash;
     wall_cells.valid_count = 1u;
     wall_cells.cells[7].valid = 1u;
     wall_cells.cells[7].square_type = 0;

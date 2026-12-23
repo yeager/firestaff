@@ -4226,3 +4226,14 @@ PBR texture through both samplers and observes a different pixel, while its
 source-display midtone check remains within one RGB level. The GPU viewport
 and door-depth tests pass. No authenticated unlit PBR map is bound to the live
 DOS scene, so this does not change current source artwork or prove parity.
+
+## Optional DM2 V2 unresolved wall fallback
+
+The live wall-material pass now omits mesh faces without an admitted source
+texture, leaving their accepted indexed V1 pixels visible under the alpha
+composite. The standalone mesh renderer still draws its flat geometry. An
+offscreen GPU readback checks an unbound wall face stays at the underlying
+white source pixel while an out-of-window accepted panel still draws in its
+source screen position; a bound face retains its source-color pixel check.
+This removes provisional flat coverage, not the need to reconstruct verified
+3D geometry, depth and original-executable matched pixels.

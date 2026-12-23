@@ -180,6 +180,9 @@ static void dm2_v2_gpu_scene_push_cube(DM2_V2_GPUScene *scene,
             if (instance->face_mask & (1u << face)) {
                 const DM2_V2_GPUSceneFaceMaterial *material = materials ?
                     &materials->faces[instance_index][face] : NULL;
+                /* The live material pass sits over an accepted source view.
+                 * An unresolved face must leave that source pixel visible. */
+                if (materials && !material->texture) continue;
                 vertex_uniform.selected_face[0] = (int32_t)face;
                 dm2_v2_gpu_scene_bind_face(scene, commands, pass,
                     frame, material);

@@ -5942,15 +5942,16 @@ then compare matched poses against the original DOS executable before
 claiming a usable 3D dungeon.
 The optional mesh now emits wall faces only where the adjacent captured tile
 is a known floor, and emits the floor top only. The DOS New Game source pose
-pins one wall front and one corner's exposed-face mask. The GPU preview still
-shows large untextured surfaces over the original cave art; source panel
-projection, overlays, depth and matched original captures remain open.
+pins one wall front and one corner's exposed-face mask. The standalone GPU
+mesh still shows untextured surfaces. The live material pass leaves unresolved
+faces transparent over the accepted source view; source panel projection,
+overlays, depth and matched original captures remain open.
 The opt-in live GPU preview now captures the accepted V1 wall batch, uploads
 its original-media RGBA panels, and draws them in source pass order over the
 provisional mesh. A missing or stale batch leaves the V1 presentation in place.
 This restores source pixels on covered screen regions but does not map them
-to physical faces; the center of the DOS New Game capture still shows flat
-untextured geometry. A bounded exact-pixel GPU cache reuses unchanged panel
+to physical faces; unresolved faces retain the accepted V1 view. A bounded
+exact-pixel GPU cache reuses unchanged panel
 textures across frames, but per-frame CPU snapshot expansion and 11 panel
 draw passes still need profiling and optimization. Six mounted DOS New Game
 panels now bind to exposed mesh faces and their source crops supply provisional
