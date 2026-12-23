@@ -422,3 +422,41 @@ frame-time samples. The playable M11 launch/frame route, remaining Thing
 classes, three guarded creature species, calibrated HDRI/reflections,
 same-state emulator comparison and live performance are still open.
 Original mode remains source-owned.
+
+## M11 integration handoff
+
+The Linux `firestaff_csb_v22_gpu` CMake target currently builds outside the
+default executable and is not linked into M11. Keep the GL bridge behind a
+build guard on platforms without the required SDL3/OpenGL 3.3 support.
+`csb_v2_presentation_mode_set_modern_3d_available()` is default-off. It
+must be set only for an authenticated English or Japanese F31 boot profile
+with an available GPU frame path, and cleared when leaving that session.
+The existing finished-art-pack admission remains a separate route.
+
+`M12_StartupMenu_GetLaunchGate()` currently resolves a CSB V2.2 request to
+V2.1 unless a finished art pack is admitted. The direct `--game` path in
+`main_loop_m11.c` also rewrites the selected graphics setting to V2.1
+before the boot profile is loaded. Both decisions must accept the F31-only
+3D route together; changing the frame hook alone cannot make V2.2
+selectable. `m11_csb_apply_boot_runtime_receipt()` and the in-game
+graphics popup in `m11_game_view.c` call the CSB presentation resolver,
+so admission must survive those later calls without admitting other CSB
+editions.
+
+At the M11 present boundary, retain the source 320x200 page and its HUD,
+then use `csb_v22_gl_frame_bridge_draw()` to replace only the 224x136
+source viewport at its authenticated F31 origin. Supply the live runtime,
+the active sixteen RGB6 registers and the current view matrix. Close or
+reset the owned bridge on game exit, mode switch, renderer reset and
+teleport or scene discontinuity; a rejected unsupported Thing frame must
+leave the source page usable. Source input, hit zones, timing and Original
+mode stay with M11 and ReDMCSB.
+
+Before enabling launch admission, verify a full M11 link and a playable
+English and Japanese F31 dungeon run: enter, move, turn, interact, fight,
+switch presentation and return to the launcher. Inspect palette changes,
+first-use actor uploads and frame-time percentiles with original media.
+Compare a synchronized source-mode emulator capture for object placement
+and interaction. The current offscreen probe and earlier Hatari Entrance
+capture do not satisfy that live gate; the F31 emulator ROM and executable
+location remain unresolved in this workspace.
