@@ -13,11 +13,21 @@ bounded RGBA copy. It compares all 129 opaque source pixels with the final
 `0x10` viewport bank and active original RGB8 palette; all 129 match. The
 copy returns alpha zero for source index 10 and rejects an undersized buffer.
 
-This establishes an art and palette handoff for one guard-eligible source
-item, but it does not yet establish a matching Modern 3D billboard transform.
-At the current Modern camera `(1.5,16.5,W)` with horizontal FOV `1.10`, the
-generic source-cell position projects about 13 preview pixels left of the
-doubled source bitmap center. A tuned position and size could match this one
-view, while the original C2500/F0115 source uses discrete view-square sizes.
-Modern continues to use its neutral item material until a live opt-in
-preview can verify the same Thing, camera, occlusion, HUD, and input together.
+The host now admits this exact source sprite only when both
+`FIRESTAFF_DM1_MODERN_3D=1` and
+`FIRESTAFF_DM1_MODERN_SOURCE_ITEM=1` are set. It verifies the source Thing,
+cell, F0115 graphic and rectangle before copying the in-memory RGBA data.
+The camera-facing billboard inverts the current 448×272 preview projection
+for this source rectangle. Other visible item poses under this sprite flag
+return to classic presentation; the default Modern placeholder path remains
+unchanged. This is a one-pose binding, not a general F0115 placement model.
+
+A controlled original-media route ended at map 0 `(1,16,W)`, one champion,
+game tick 205 in the classic and both Modern captures. At 640×400, the
+sprite's colored silhouette and the classic source art have the same visible
+bounding box `(144,238)..(181,251)`; the item remains in front of the floor
+and inside its source cell. The sprite-enabled and neutral Modern captures
+have zero changed pixels in the top HUD (`y<66`) and right HUD (`x>=448`).
+Only the viewport item/placeholder region changed. The capture uses real
+PC34 media and public pointer/key inputs, with an offscreen SDL presenter.
+Frame-time attribution for this isolated item binding remains unmeasured.
