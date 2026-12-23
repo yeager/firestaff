@@ -3642,6 +3642,9 @@ enabling V2.2 gameplay.
 The viewport admits resolved F31 mummy groups but rejects other Things and
 unresolved owners. Add each source actor class only with verified geometry,
 material and interaction coverage.
+Wall squares with Things now reject the whole offscreen frame. Decode the
+source front ornament and `F0107` alcove decision before drawing or excluding
+those Things, then test authentic alcove scenes in English and Japanese media.
 Map-1 F0195 activation provides five mummy candidates from two groups, but
 the verified D1L F0115 cell order culls two in the current pose. D0's
 back-cell selection is also checked with original packed mummy cells.

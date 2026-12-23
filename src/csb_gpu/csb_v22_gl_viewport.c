@@ -259,7 +259,8 @@ int csb_v22_gl_viewport_draw(
         !view_projection || !output_rgba || !out_quads ||
         !csb_v22_live_scene_build_pc34(runtime, &snapshot, &mesh) ||
         !csb_v22_scene_things_collect_pc34(runtime->dungeon_handle,
-                                            &snapshot, &things))
+                                            &snapshot, &things) ||
+        !csb_v22_scene_things_frame_supported_pc34(&snapshot, &things))
         return reject_frame(state);
     actor_count = things.count ? prepare_mummy_actors(
         state, profile, runtime, active_palette_rgb6, &things,

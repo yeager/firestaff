@@ -8113,3 +8113,17 @@ sample measured 1.134 ms p50 / 1.167 ms p95 with synchronous readback.
 This verifies near-depth screen-space occlusion, not a light-space contact
 shadow or physically accurate cast shadow. Live M11 integration and
 moving-scene validation remain open.
+
+## V2.2 wall Thing admission guard
+
+The offscreen GL viewport now rejects a frame when a collected Thing belongs
+to a wall square. ReDMCSB `DUNVIEW.C` `F0116` returns for an ordinary wall,
+but can call `F0115` for an alcove after `F0107` checks the front ornament;
+the current scene snapshot has only the square byte and cannot make that
+distinction. English and Japanese original `DUNGEON.DAT` tests admit the
+real map-1 mummy square and reject that same original Thing when its sampled
+square is changed to a wall. The English and Japanese F31 GPU probes still
+draw the door, entrance, and active three-mummy views and pass the existing
+palette, effect, temporal, actor, and rejection checks. This proves safe
+admission for these tested views; no original wall alcove actor image or live
+M11 fallback was verified.

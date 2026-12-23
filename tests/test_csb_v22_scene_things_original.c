@@ -50,6 +50,16 @@ static int check_edition(const char *path)
         things.items[0].group_direction != 0 ||
         things.items[0].map_x != 1 || things.items[0].map_y != 10)
         goto cleanup;
+    if (!csb_v22_scene_things_frame_supported_pc34(&snapshot, &things))
+        goto cleanup;
+    {
+        int view_square = things.items[0].view_square;
+        int original_type = snapshot.cells[view_square].square_type;
+        snapshot.cells[view_square].square_type = 0;
+        if (csb_v22_scene_things_frame_supported_pc34(&snapshot, &things))
+            goto cleanup;
+        snapshot.cells[view_square].square_type = original_type;
+    }
     runtime = (CSB_V1_RuntimeProfile *)calloc(1, sizeof(*runtime));
     if (!runtime) goto cleanup;
     runtime->current_level = 1;

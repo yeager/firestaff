@@ -2,6 +2,25 @@
 
 #include <string.h>
 
+int csb_v22_scene_things_frame_supported_pc34(
+    const CSB_V22_SceneSnapshot *snapshot,
+    const CSB_V22_SceneThings *things)
+{
+    int item;
+    if (!snapshot || !things || things->count < 0 ||
+        things->count > CSB_V22_SCENE_MAX_THINGS) return 0;
+    for (item = 0; item < things->count; ++item) {
+        int square = things->items[item].view_square;
+        if (square < 0 || square >= CSB_V22_SCENE_SNAPSHOT_CELLS)
+            return 0;
+        /* ReDMCSB DUNVIEW.C F0116:6426-6437 returns on an ordinary
+         * wall; F0107 may instead admit an alcove and call F0115. The
+         * square byte alone does not distinguish those cases. */
+        if (snapshot->cells[square].square_type == 0) return 0;
+    }
+    return 1;
+}
+
 int csb_v22_scene_things_collect_pc34(
     const CSB_V1_DungeonData *dungeon,
     const CSB_V22_SceneSnapshot *snapshot,

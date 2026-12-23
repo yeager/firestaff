@@ -39,6 +39,12 @@ int csb_v22_scene_things_collect_pc34(
     const CSB_V22_SceneSnapshot *snapshot,
     CSB_V22_SceneThings *output);
 
+/* A Thing on a wall needs the source alcove ornament decision before a
+ * complete 3D frame can be drawn. Reject that frame until it is available. */
+int csb_v22_scene_things_frame_supported_pc34(
+    const CSB_V22_SceneSnapshot *snapshot,
+    const CSB_V22_SceneThings *things);
+
 /* F0115 reads the current map's ActiveGroup rather than the raw GROUP.Cells
  * byte. Resolve each C04 candidate against the live runtime owner. */
 int csb_v22_scene_things_resolve_active_groups_pc34(
