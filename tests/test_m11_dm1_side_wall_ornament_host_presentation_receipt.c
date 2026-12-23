@@ -472,6 +472,9 @@ static int check_original_native_item_pose(const M11_GameLaunchSpec* spec, const
     M11_GameView_GetDm1Media009ItemTransportReceipt(state,&transport);
     if (!transport.valid || !transport.afterF0128Valid ||
         !transport.afterComposeValid || transport.graphicsId != 388 ||
+        transport.sourceThing != 0x6892u || transport.sourceMapIndex != 0 ||
+        transport.sourceMapX != 2 || transport.sourceMapY != 11 ||
+        transport.sourceCell != 1 ||
         transport.destinationX != 72 || transport.destinationY != 120 ||
         transport.width != 20 || transport.height != 8 ||
         !transport.opaqueCount ||
@@ -517,6 +520,42 @@ static int check_original_native_item_pose(const M11_GameLaunchSpec* spec, const
             (!strcmp(edition,"st12-en") &&
              (opaque != 66 || hash != 0x06454f1fu || finalMatches != 0)))
             goto done;
+    }
+    if (!strcmp(edition,"st12-en")) {
+        /* Differential source oracle: alter only this decoded bitmap in the
+         * test state, render the same Thing twice, and restore it before exit.
+         * A later same-color write cannot follow both distinct patterns. */
+        const M11_AssetSlot* slot=M11_AssetLoader_Load(&state->assetLoader,388);
+        unsigned char variants[2][20u*8u];
+        if (!slot || !slot->pixels || slot->width!=32 || slot->height!=13)
+            goto done;
+        for (int variant=0; variant<2; ++variant) {
+            unsigned char marker=variant ? 15u : 0u;
+            unsigned int w=0,h=0;
+            int key=-1;
+            M11_Dm1Media009ItemTransportReceipt t={0};
+            for (unsigned int i=0;i<32u*13u;++i)
+                slot->pixels[i]=sourcePixels[i]==10u ? 10u : marker;
+            M11_GameView_Draw(state,framebuffer,320,200);
+            M11_GameView_GetDm1Media009ItemTransportReceipt(state,&t);
+            if (!M11_GameView_CopyDm1FloorItemProjectedIndexed(state,
+                    variants[variant],sizeof(variants[variant]),&w,&h,&key) ||
+                w!=20u || h!=8u || key!=10 || !t.valid ||
+                t.sourceThing!=0x6892u || t.opaqueCount!=66u ||
+                t.afterComposeSameCount!=66u) goto done;
+            for (unsigned int i=0;i<20u*8u;++i) {
+                if (projectedPixels[i]==10u) continue;
+                if (variants[variant][i]==10u ||
+                    framebuffer[(receipt.destinationY+(int)(i/20u))*320+
+                        receipt.destinationX+(int)(i%20u)] !=
+                        (unsigned char)(0x10u | variants[variant][i]))
+                    goto done;
+            }
+        }
+        for (unsigned int i=0;i<20u*8u;++i)
+            if (projectedPixels[i]!=10u && variants[0][i]==variants[1][i])
+                goto done;
+        memcpy(slot->pixels,sourcePixels,sizeof(sourcePixels));
     }
     printf("PASS: original %s controlled map0 pose (1,11,E) renders unmodified Thing0x6892 at (2,11) through live F0115 graphic388, rect72,120 20x8; party pose only, no records synthesized\n",edition);
     ok=1;

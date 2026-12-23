@@ -3833,6 +3833,8 @@ int M11_GameView_CopyDm1FloorItemProjectedIndexed(
 typedef struct M11_Dm1Media009ItemTransportReceipt {
     int valid;
     int graphicsId;
+    unsigned short sourceThing;
+    int sourceMapIndex, sourceMapX, sourceMapY, sourceCell;
     int destinationX, destinationY, width, height;
     unsigned int opaqueCount;
     unsigned int afterF0132SameCount;

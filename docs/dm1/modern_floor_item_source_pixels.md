@@ -34,7 +34,17 @@ coordinates. The prior raw indexed comparison reported zero matches because
 it omitted this deliberate palette bank; it was not evidence of overpaint.
 The focused real-media test checks all three stages and the banked result.
 
-Same-valued final pixels still cannot prove last-writer identity inside
-F0128, and a 2D F0132 rectangle does not establish a matching Modern 3D
-primitive pose or sprite orientation. Modern retains its existing neutral
-placeholder or classic fallback until those source-owned facts are bound.
+The transport receipt also binds this draw to source Thing `0x6892`, map 0
+cell `(2,11)`, absolute cell 1, and graphic 388. A test-only differential
+oracle renders the same in-memory source world twice after changing only
+graphic 388's nontransparent decoded pixels to two distinct colors, then
+restores the original bitmap. All 66 final banked pixels follow both changed
+materials at the recorded destination. This proves the item write owns those
+final pixels at this controlled pose, even if a later draw could have written
+the original same index by coincidence. Gameplay records are untouched.
+
+The 2D F0132 rectangle and absolute cell are now source-owned, but they do
+not establish a matching Modern 3D billboard size, orientation, or palette
+conversion. The current Modern guard also rejects nearby source sensors in
+this kind of scene. No Modern art binding is enabled on this evidence alone;
+its neutral placeholder or classic fallback remains in place.

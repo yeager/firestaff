@@ -74834,6 +74834,16 @@ static int m11_draw_dm1_f0115_floor_item_sprite(
      * blit. Keep the exact final F0791 destination and its source THING so
      * C080 cannot pick an unseen neighbour from the compact chain. */
     if (drawn && thing != THING_NONE && thing != THING_ENDOFLIST) {
+        if (m11_is_dm1_media009(state) &&
+            s_m11_dm1_media009_floor_item_projected.owner == state) {
+            M11_Dm1Media009ItemTransportReceipt* transport =
+                &s_m11_dm1_media009_floor_item_projected.transport;
+            transport->sourceThing = thing;
+            transport->sourceMapIndex = state->world.party.mapIndex;
+            transport->sourceMapX = mapX;
+            transport->sourceMapY = mapY;
+            transport->sourceCell = (int)THING_GET_CELL(thing);
+        }
         const M11_Dm1FloorItemHostPresentationReceipt* presentation =
             &s_m11_dm1_floor_item_host_presentation_receipt;
         m11_debug_dm1_f0115_item_presentation(
