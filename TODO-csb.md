@@ -4102,3 +4102,8 @@ natural runtime event and a matched emulator capture before claiming parity.
   that reproduces `BLITMASK.C` F0133's repeated unit fill, random phase and
   source zone placement. Keep GPU admission gated until an original-media
   rendering test and emulator comparison support it.
+
+- Integrate the verified CPU F0133 pattern fill as a V2.2 D0C viewport
+  overlay with source ordering and an isolated GPU receipt; compare the
+  random phase and finished frame against the original emulator before
+  enabling it in live play.

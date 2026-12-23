@@ -9454,3 +9454,17 @@ GPU effect. Original EN/JP `GRAPHICS.DAT` tests check all nine item
 hashes and dimensions, source index-10 alpha, and smoke's 6/7 remap.
 The F31 `F0133` repeated pattern fill, random phase, and matched
 emulator composition are still open; D0C remains gated in the renderer.
+
+## CSB F31 D0C pattern unit fill (2026-12-23)
+
+ReDMCSB `BLITMASK.C` F0133:1114-1176 strips color 10 to zero,
+starts at `FirstUnitIndex*8` packed bytes and repeats the first
+`LastUnitIndex*8` bytes into the destination. `DUNVIEW.C` F0115:6065
+passes random ranges 0–63 and 87–90. V2.2 now has a bounded CPU
+constructor with those choices explicit, leaving zero/10 transparent.
+The focused EN/JP original-media test reads layout item 696 and verifies
+C004's parent is the 224×136 C003 viewport; it checks the full repeated
+pixel stream and wrap at a fixed phase, plus invalid-choice rejection.
+This verifies source data and deterministic reconstruction of the fill;
+it does not admit D0C to the GPU, establish original RNG phase, or prove
+matched emulator pixels.

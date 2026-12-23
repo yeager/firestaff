@@ -5,6 +5,9 @@
 #include <stdlib.h>
 #include <string.h>
 
+static unsigned word(const uint8_t *p)
+{ return (unsigned)p[0] | ((unsigned)p[1] << 8); }
+
 static int check(const char *path)
 {
     static const uint32_t hashes[9] = {
@@ -16,6 +19,8 @@ static int check(const char *path)
     uint8_t palette[256][3] = {{0}};
     uint8_t indexed[CSB_V22_F31_MUMMY_MAX_RGBA_BYTES / 4];
     uint8_t rgba[CSB_V22_F31_MUMMY_MAX_RGBA_BYTES];
+    uint8_t filled[224u * 136u * 4u];
+    uint8_t layout[10000];
     CSB_V1_FmtownsItemDecodeReceipt receipt;
     FILE *file = fopen(path, "rb");
     uint8_t *graphics = NULL;
@@ -28,6 +33,24 @@ static int check(const char *path)
         !(graphics = malloc((size_t)length)) ||
         fread(graphics, 1, (size_t)length, file) != (size_t)length)
         goto done;
+    /* F31 layout item 696: C004 is a point at (0,0) in the
+     * C003 224x136 viewport, in both original editions. */
+    if (!csb_v1_fmtowns_graphics_copy_raw_item(
+            graphics, (size_t)length, 696u, layout,
+            sizeof(layout), &receipt) ||
+        word(layout) != 0xfc0du || word(layout + 2u) != 23u ||
+        word(layout + 4u) != 1u || word(layout + 6u) != 17u)
+        goto done;
+    {
+        size_t records = 4u + 23u * 4u;
+        const uint8_t *viewport = layout + records + 2u * 8u;
+        const uint8_t *zone = layout + records + 3u * 8u;
+        if (word(viewport) != 9u || word(viewport + 2u) != 0u ||
+            word(viewport + 4u) != 224u || word(viewport + 6u) != 136u ||
+            word(zone) != 1u || word(zone + 2u) != 3u ||
+            word(zone + 4u) != 0u || word(zone + 6u) != 0u)
+            goto done;
+    }
     for (i = 0; i < 16; ++i)
         palette[i][0] = palette[i][1] = palette[i][2] = (uint8_t)i;
     for (i = 0; i < 9; ++i) {
@@ -63,6 +86,22 @@ static int check(const char *path)
             rgba[pixel * 4u] !=
                 (uint8_t)(((indexed[pixel] == 6u ? 12 : 1) * 255 + 31) / 63))
             goto done;
+    if (!csb_v22_fmtowns_explosion_pattern_fill(
+            graphics, (size_t)length, palette, 3, 128, 90, 63,
+            filled, sizeof(filled), &width, &height) ||
+        width != 224 || height != 136) goto done;
+    for (pixel = 0; pixel < 224u * 136u; ++pixel) {
+        size_t source = (63u * 16u + pixel) % (90u * 16u);
+        if (memcmp(filled + pixel * 4u, rgba + source * 4u, 3u) ||
+            filled[pixel * 4u + 3u] !=
+                (indexed[source] == 0u || indexed[source] == 10u ? 0u : 255u))
+            goto done;
+    }
+    memset(filled, 0x5a, sizeof(filled));
+    if (csb_v22_fmtowns_explosion_pattern_fill(
+            graphics, (size_t)length, palette, 0, 0, 91, 0,
+            filled, sizeof(filled), &width, &height) || filled[0] != 0x5a)
+        goto done;
     result = 1;
 done:
     free(graphics);
@@ -76,6 +115,6 @@ int main(int argc, char **argv)
         fputs("FAIL: F31 D0C pattern material\n", stderr);
         return 1;
     }
-    puts("F31 D0C nine source patterns: EN/JP dimensions, hashes, masks and selection match");
+    puts("F31 D0C patterns and full viewport fill: EN/JP source layout, masks and phase match");
     return 0;
 }
