@@ -8941,3 +8941,24 @@ also matches the existing dynamic-palette frame byte for byte in both
 editions; prewarming is skipped for this case. These isolated timings
 do not establish live M11 frame pacing,
 mode-switch latency on other hardware or emulator parity.
+
+## V2.2 original-actor floor contact shadows
+
+ReDMCSB `DUNVIEW.C` F0115:5319-5394 places each source Thing in a view
+cell. The isolated 3D renderer now derives a bounded, soft floor
+contact shadow from each decoded actor mesh footprint. It applies the
+shadow only to upward floor surfaces and omits actors whose mesh is
+lifted above the floor, including the source coordinate-set-2 flying
+creatures. The shadow uses no additional game art or runtime media.
+
+The focused GPU probe passes with original English and Japanese F31
+Dungeon, Graphics and executable media. In an English original-map
+Mummy capture, comparison against the previous renderer changed 7,804
+floor pixels in a bounded region below the actor, with a maximum
+20/255 channel difference; the scene outside that region was unchanged.
+The 120-frame English source-actor sample measured 1.333 ms p95 on the
+local GPU, versus 1.390 ms in one previous-renderer sample. The
+16-actor crowded sample measured 2.970 ms p95 versus 2.772 ms in a
+previous-renderer sample. These short measurements vary with concurrent
+GPU work and establish no performance guarantee. Live placement,
+flying-creature isolation and matched emulator lighting remain open.

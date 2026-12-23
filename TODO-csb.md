@@ -3978,3 +3978,12 @@ Measure resident memory and whole-frame time in a live M11 V2.2
 session after integration. The isolated GPU probes pass with on-demand
 source-aspect entries, but do not measure natural gameplay allocation
 patterns or host frame pacing.
+
+## V2.2 live contact-shadow calibration
+
+Check the isolated renderer's source-mesh floor shadows during live
+F31 gameplay after M11 integration. Compare a matched original emulator
+frame for actor placement and floor occlusion, including lifted Wizard
+Eye and Giant Wasp poses. The current GPU probe verifies a bounded
+English Mummy floor difference and English/Japanese render completion;
+it does not establish emulator parity or final 16-actor frame pacing.

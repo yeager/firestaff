@@ -82,6 +82,7 @@ static const char scene_fragment_source[] =
     "uniform float atmosphere_density,reflection_blur,diffuse_ibl_strength,integrated_reflection;\n"
     "uniform mat4 previous_view_projection; uniform vec2 previous_jitter;\n"
     "uniform vec3 previous_world_offset;\n"
+    "uniform int actor_contact_count; uniform vec4 actor_contacts[16];\n"
     "const float pi=3.14159265359;\n"
     "vec2 env_uv(vec3 d){d=normalize(d);return vec2(atan(d.z,d.x)/"
     "(2.0*pi)+0.5,acos(clamp(d.y,-1.0,1.0))/pi);}\n"
@@ -121,6 +122,13 @@ static const char scene_fragment_source[] =
     "vec3 env_f=mix(f,vec3(0.04)*brdf.x+brdf.y,integrated_reflection);\n"
     "radiance+=albedo*0.96*env_d*diffuse_ibl_strength+"
     "env_f*env_s;\n"
+    "if(actor_contact_count>0&&world_pos.y<0.015&&n0.y>0.85){"
+    "float shade=0.0;"
+    "for(int i=0;i<actor_contact_count;i++){"
+    "vec4 c=actor_contacts[i];"
+    "vec2 q=(world_pos.xz-c.xy)/c.zw;"
+    "shade=max(shade,1.0-smoothstep(0.35,1.0,dot(q,q)));}"
+    "radiance*=1.0-0.24*shade;}\n"
     "float distance_to_eye=length(vec3(0.0,0.5,0.0)-world_pos);\n"
     "float transmission=exp(-atmosphere_density*distance_to_eye);\n"
     "vec3 fog_light=texture(environment_map,env_uv(vec3(0.0,0.0,-1.0))).rgb;\n"
@@ -846,6 +854,8 @@ static int draw_internal(
     CSB_V22_GLState *state;
     int row, i, actor_index;
     int actor_order[CSB_V22_GL_MAX_ACTORS];
+    float actor_contacts[CSB_V22_GL_MAX_ACTORS * 4];
+    int contact_count = 0;
     int keyed = actor_count > 0;
     uint64_t signature = UINT64_C(14695981039346656037);
     float jitter[2] = {0.0f, 0.0f};
@@ -864,6 +874,7 @@ static int draw_internal(
         if (!isfinite(packet->vertices[i])) return 0;
     for (actor_index = 0; actor_index < actor_count; ++actor_index) {
         const CSB_V22_GLActorDraw *actor = &actors[actor_index];
+        float min_x, max_x, min_y, min_z, max_z;
         if (!actor->packet || !actor->rgba || actor->width < 1 ||
             actor->width > 144 || actor->height < 1 || actor->height > 101 ||
             actor->rgba_size < (size_t)actor->width * actor->height * 4u ||
@@ -873,6 +884,31 @@ static int draw_internal(
         for (i = 0; i < actor->packet->vertex_count *
                         CSB_V22_ACTOR_PACKET_VERTEX_FLOATS; ++i)
             if (!isfinite(actor->packet->vertices[i])) return 0;
+        min_x = max_x = actor->packet->vertices[0];
+        min_y = actor->packet->vertices[1];
+        min_z = max_z = actor->packet->vertices[2];
+        for (i = 1; i < actor->packet->vertex_count; ++i) {
+            const float *vertex = &actor->packet->vertices[
+                i * CSB_V22_ACTOR_PACKET_VERTEX_FLOATS];
+            if (vertex[0] < min_x) min_x = vertex[0];
+            if (vertex[0] > max_x) max_x = vertex[0];
+            if (vertex[1] < min_y) min_y = vertex[1];
+            if (vertex[2] < min_z) min_z = vertex[2];
+            if (vertex[2] > max_z) max_z = vertex[2];
+        }
+        /* ReDMCSB DUNVIEW.C F0115:5319-5394 places each source Thing in
+         * a view cell. Its decoded silhouette bounds give this 3D mode a
+         * conservative floor footprint without adding authored assets. */
+        if (min_y <= 0.08f) {
+            actor_contacts[contact_count * 4] = (min_x + max_x) * 0.5f;
+            actor_contacts[contact_count * 4 + 1] =
+                (min_z + max_z) * 0.5f;
+            actor_contacts[contact_count * 4 + 2] =
+                fminf(0.55f, fmaxf(0.16f, (max_x - min_x) * 0.7f));
+            actor_contacts[contact_count * 4 + 3] =
+                fminf(0.55f, fmaxf(0.16f, (max_z - min_z) * 0.7f));
+            ++contact_count;
+        }
         actor_order[actor_index] = actor_index;
         if (!actor->actor_key) keyed = 0;
     }
@@ -993,6 +1029,12 @@ static int draw_internal(
     glUniform1f(glGetUniformLocation(state->scene_program,
                                     "integrated_reflection"),
                 state->integrated_reflection);
+    glUniform1i(glGetUniformLocation(state->scene_program,
+                                    "actor_contact_count"), contact_count);
+    if (contact_count)
+        glUniform4fv(glGetUniformLocation(state->scene_program,
+                                         "actor_contacts"), contact_count,
+                     actor_contacts);
     glUniformMatrix4fv(glGetUniformLocation(state->scene_program,
                                             "view_projection"),
                        1, GL_FALSE, view_projection);
