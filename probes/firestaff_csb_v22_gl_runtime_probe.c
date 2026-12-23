@@ -546,10 +546,14 @@ int main(int argc, char **argv)
         CSB_V22_GLRenderer opened = {0};
         GLuint host_fbo[2], host_pbo, host_texture;
         GLint prior_draw, prior_read, prior_unpack, prior_pbo;
+        GLint prior_row_length, prior_skip_rows, prior_skip_pixels;
         GLint prior_active, prior_texture, observed;
         glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &prior_draw);
         glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &prior_read);
         glGetIntegerv(GL_UNPACK_ALIGNMENT, &prior_unpack);
+        glGetIntegerv(GL_UNPACK_ROW_LENGTH, &prior_row_length);
+        glGetIntegerv(GL_UNPACK_SKIP_ROWS, &prior_skip_rows);
+        glGetIntegerv(GL_UNPACK_SKIP_PIXELS, &prior_skip_pixels);
         glGetIntegerv(GL_PIXEL_UNPACK_BUFFER_BINDING, &prior_pbo);
         glGetIntegerv(GL_ACTIVE_TEXTURE, &prior_active);
         glActiveTexture(GL_TEXTURE0);
@@ -562,6 +566,9 @@ int main(int argc, char **argv)
         glBindBuffer(GL_PIXEL_UNPACK_BUFFER, host_pbo);
         glBufferData(GL_PIXEL_UNPACK_BUFFER, 4, NULL, GL_STATIC_DRAW);
         glPixelStorei(GL_UNPACK_ALIGNMENT, 8);
+        glPixelStorei(GL_UNPACK_ROW_LENGTH, WIDTH + 7);
+        glPixelStorei(GL_UNPACK_SKIP_ROWS, 1);
+        glPixelStorei(GL_UNPACK_SKIP_PIXELS, 2);
         glBindTexture(GL_TEXTURE_2D, host_texture);
         glActiveTexture(GL_TEXTURE7);
         if (!csb_v22_gl_renderer_create(
@@ -575,6 +582,12 @@ int main(int argc, char **argv)
         if (observed != (GLint)host_fbo[1]) goto cleanup;
         glGetIntegerv(GL_UNPACK_ALIGNMENT, &observed);
         if (observed != 8) goto cleanup;
+        glGetIntegerv(GL_UNPACK_ROW_LENGTH, &observed);
+        if (observed != WIDTH + 7) goto cleanup;
+        glGetIntegerv(GL_UNPACK_SKIP_ROWS, &observed);
+        if (observed != 1) goto cleanup;
+        glGetIntegerv(GL_UNPACK_SKIP_PIXELS, &observed);
+        if (observed != 2) goto cleanup;
         glGetIntegerv(GL_PIXEL_UNPACK_BUFFER_BINDING, &observed);
         if (observed != (GLint)host_pbo) goto cleanup;
         glGetIntegerv(GL_ACTIVE_TEXTURE, &observed);
@@ -591,6 +604,9 @@ int main(int argc, char **argv)
         glBindFramebuffer(GL_DRAW_FRAMEBUFFER, (GLuint)prior_draw);
         glBindFramebuffer(GL_READ_FRAMEBUFFER, (GLuint)prior_read);
         glPixelStorei(GL_UNPACK_ALIGNMENT, prior_unpack);
+        glPixelStorei(GL_UNPACK_ROW_LENGTH, prior_row_length);
+        glPixelStorei(GL_UNPACK_SKIP_ROWS, prior_skip_rows);
+        glPixelStorei(GL_UNPACK_SKIP_PIXELS, prior_skip_pixels);
         glBindBuffer(GL_PIXEL_UNPACK_BUFFER, (GLuint)prior_pbo);
         glActiveTexture(GL_TEXTURE0);
         glBindTexture(GL_TEXTURE_2D, (GLuint)prior_texture);
