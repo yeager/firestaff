@@ -617,3 +617,31 @@ mentions the stair button shortcut and subsequent Treasure Stores;
 [Greatstone PC 3.4 map4](http://greatstone.free.fr/dm/db_data/dm_pc_34/dungeon.dat/map_4.html)
 provides secondary map context. The live original source sensor and
 movement receipt remain authoritative for this failure.
+
+## Map4 button540 native ornament click
+
+The T30431 shortcut assertion was a test pointer-coordinate defect. The
+controller clicked the Hall mirror's fixed D1C box, global ornament 43,
+while the wall at map3 `(6,11)` has ordinal 11, global ornament 7. Original
+PC34 F0791 layout resolves that ornament to viewport `(105,63)`, size
+`12x28`. The public click uses its center plus the viewport Y offset 33.
+ReDMCSB DUNVIEW.C F0107/F0791 provides the material rectangle;
+CLIKVIEW.C F0377 uses its C05 hit bounds before F0372/F0275 process the
+empty-hand wall sensor. The first diagnostic click at the Hall-mirror
+center advanced T30431 to T30432 but queued no event. The native center
+click queued exactly one C07 square-state event for map3 `(5,12)`, cell 0,
+aux `7/0`, due T30432; the existing T+1 assertion then passed with the
+original sensor and fake-wall bytes unchanged.
+
+The corrected test-only pointer calculation passed an exact replay with
+the unmodified 20-key original-media profile. The campaign continued
+through the map4 Bow/Mirror and riddle route into map5. Its next frontier
+is the northern grave Coin127/second Iron176 step at T31580, map5
+`(17,18,S)`, HP `44/72/48`: that test also uses the fixed Hall-mirror
+box for a different ornament, and its click assertion fails. This is not
+a map6 receipt. The completed private result is
+`.codex-scratch/map4-button540-clean/run-fg_7pb0b/result.json`, exit 1,
+profile SHA-256 `96416752be2ec49db607053a763b912f354d174987e9cf28433c7f4b0a041599`,
+log SHA-256 `a7741f2bb49a009dd6d2e83898f8ecfb3efe1ebbfa1fbf0a5cd4990961d608d5`.
+The archive SHA-256 stayed
+`6d9ce72e827e066d5dd4a9294f0258801bbb32e7cdbe09a20e6b47308fd46a33`.
