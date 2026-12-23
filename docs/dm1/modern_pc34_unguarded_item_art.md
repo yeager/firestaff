@@ -111,9 +111,23 @@ hybrid would need a per-view-square source clip/visibility rule and a
 review of adjacent wall seams; changing only this item's depth or one wall
 segment would fail another pose.
 
+A bounded CPU prototype clipped only wall cell `(0,17)` to the source D1C
+and D2C horizontal zones, then let the ray continue to the next wall. At
+both live original-media poses the item silhouette became visible and its
+HUD remained unchanged (zero pixels changed outside the viewport versus
+paired V2.2 source captures). In both captures the green item pixels had
+the same bounding boxes as the source: `(402,250)..(417,259)` at D1R and
+`(344,212)..(355,219)` at D2R. The D1C result opened a horizon beside the wall.
+At D2C, the wall's right edge became a hard vertical break into open
+floor/sky, whereas the source shows adjoining side-wall art. Treating the
+map's west boundary as a wall replaced the horizon with a detached second
+panel; it did not match the source corridor seam. The prototype was
+removed. A correct hybrid needs the source side-square wall material and
+compositing order across the full seam, not only the center-wall clip.
+
 This is a mismatch in the projected center-wall boundary, rather than a
-case for changing the item's depth. Moving the
-billboard in front of the wall would change its source cell depth; bypassing
+case for changing the item's depth. Moving the billboard in front of the
+wall would change its source cell depth; bypassing
 depth only for this item would place a sprite on a wall whose Modern shape
 already disagrees with the source view. Neither is admitted as a geometry
 fix. The one-pose binding and classic fallback remain unchanged.
