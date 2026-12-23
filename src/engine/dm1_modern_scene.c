@@ -373,7 +373,6 @@ static void environment_diffuse_cached(const Dm1ModernScene *s,
  uint32_t bits[3];
  uint32_t hash;
  EnvironmentDiffuseEntry *entry;
- if(diffuse_environment_sample(s,direction,out))return;
  if(!s->environment.linearRgb){environment(s,direction,out);return;}
  memcpy(bits,direction,sizeof(bits));
  hash=(bits[0]*UINT32_C(0x9e3779b1))^
@@ -381,7 +380,8 @@ static void environment_diffuse_cached(const Dm1ModernScene *s,
       (bits[2]*UINT32_C(0xc2b2ae3d));
  entry=&cache->entries[hash&(ENV_DIFFUSE_CACHE_SIZE-1)];
  if(!entry->valid||memcmp(entry->bits,bits,sizeof(bits))!=0){
-  environment(s,direction,entry->rgb);
+  if(!diffuse_environment_sample(s,direction,entry->rgb))
+   environment(s,direction,entry->rgb);
   memcpy(entry->bits,bits,sizeof(bits));
   entry->valid=1;
  }
