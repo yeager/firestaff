@@ -4002,6 +4002,7 @@ depth attachment for a later pass. The opt-in door panel can load that depth
 attachment and test and write depth while retaining its depth-free sampled
 image path. A synthetic offscreen GPU readback places the door behind and in
 front of a scene cube: the cube occludes the rear panel, and the front panel
-occludes the cube. This proves pass ordering and depth composition for this
+occludes the cube. A keyed transparent corner keeps the cube visible in both
+placements. This proves pass ordering and alpha-cutout depth composition for this
 fixture. It does not establish source-derived door coordinates or integration
 with the playable DM2 V2 viewport.

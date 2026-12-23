@@ -108,8 +108,10 @@ One mounted near-door New Game pose also joins a consumed V1 plan to the
 active M11 palette and rejects stale frame generations. An opt-in test takes
 that owned live panel through GPU upload and sampled readback after V1's next
 draw, matching every RGB pixel within one sRGB value. The production M11
-renderer does not yet consume this GPU pass; it lacks depth occlusion,
-source-accurate placement and a playable viewport. Field-zero
+renderer does not yet consume this GPU pass; source-accurate placement and a
+playable viewport remain open. A synthetic GPU fixture now verifies shared
+depth occlusion between a scene cube and a door panel, including keyed
+transparent pixels. Field-zero
 fallback at distances 2 and 3 still needs source-frame validation.
 The material bridge now owns its expanded RGBA pixels and source crop after
 the V1 command is released. The original-media plan test checks the copied

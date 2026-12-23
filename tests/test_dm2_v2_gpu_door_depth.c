@@ -45,9 +45,10 @@ int main(void)
         1, 0, 0, 0, 0, 1, 0, 0,
         0, 0, 0.25f, 0, 0, 0, 0.25f, 1
     };
-    uint8_t source_pixels[4] = {1, 1, 1, 1};
+    uint8_t source_pixels[4] = {2, 1, 1, 1};
     uint8_t rgb8[256][3] = {{0}};
     uint8_t center_samples[3][4] = {{0}}, corner_samples[3][4] = {{0}};
+    uint8_t keyed_samples[3][4] = {{0}};
     DM2_V1_GdatDoorOverlayM11Command source = {0};
     DM2_V2_DoorMaterialSnapshot *snapshot = NULL;
     DM2_V2_GPUScene scene = {0};
@@ -166,7 +167,8 @@ int main(void)
             goto case_fail;
         memcpy(center_samples[case_index], mapped + ((H / 2) * W + W / 2) * 4,
                4);
-        memcpy(corner_samples[case_index], mapped + (4 * W + 4) * 4, 4);
+        memcpy(corner_samples[case_index], mapped + (4 * W + 60) * 4, 4);
+        memcpy(keyed_samples[case_index], mapped + (20 * W + 20) * 4, 4);
         SDL_UnmapGPUTransferBuffer(device, download);
         SDL_ReleaseGPUFence(device, fence);
         continue;
@@ -180,7 +182,9 @@ case_fail:
     if (memcmp(center_samples[0], corner_samples[0], 3) == 0 ||
         memcmp(center_samples[0], center_samples[1], 3) != 0 ||
         memcmp(corner_samples[0], corner_samples[1], 3) == 0 ||
-        memcmp(center_samples[0], center_samples[2], 3) == 0) {
+        memcmp(center_samples[0], center_samples[2], 3) == 0 ||
+        memcmp(keyed_samples[0], keyed_samples[1], 3) != 0 ||
+        memcmp(keyed_samples[0], keyed_samples[2], 3) != 0) {
         fprintf(stderr, "FAIL: depth samples base=%u,%u,%u behind=%u,%u,%u "
             "front=%u,%u,%u corner=%u,%u,%u\n",
             center_samples[0][0], center_samples[0][1], center_samples[0][2],
@@ -189,7 +193,8 @@ case_fail:
             corner_samples[1][0], corner_samples[1][1], corner_samples[1][2]);
         goto done;
     }
-    puts("PASS: scene depth occludes rear door and admits front door pixels");
+    puts("PASS: scene depth occludes rear door, admits front door, "
+         "and preserves scene through keyed pixels");
     result = 0;
 done:
     if (device) SDL_WaitForGPUIdle(device);
