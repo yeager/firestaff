@@ -9149,3 +9149,16 @@ with host framebuffers, a bound unpack buffer, alignment eight and an
 active texture on unit seven; the host state is restored and the new
 renderer produces the exact baseline frame. A live M11 context switch
 and failure injection remain open.
+
+## V2.2 transparent-edge material gradients
+
+ReDMCSB `DUNVIEW.C` F0115 and F0128 select source bitmaps whose masked
+pixels supply no visible surface color. The V2.2 normal and roughness
+estimators for both scene atlas and actors now substitute the visible
+center pixel when a gradient neighbor is transparent. A focused actor
+test uses a colored transparent neighbor and verifies a flat normal
+and roughness. Complete English and Japanese original-media GPU probes
+pass. In the English source Mummy capture, 7,595 of 256,000 pixels
+change, with a maximum channel difference of 36; the empty scene
+changes 4,630 pixels. Both captures were inspected. These are bounded
+material changes, not same-state emulator parity or calibrated PBR.

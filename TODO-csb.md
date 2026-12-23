@@ -4044,3 +4044,7 @@ the live GL state contract when connecting V2.2 to M11.
 The renderer constructor now isolates its texture uploads from host
 unpack state and restores bindings. Validate a real M11 3D session open,
 close and context reset, including a failed constructor.
+The source-derived normal and roughness estimates now ignore hidden
+transparent neighbor colors. Compare those material edges in a live
+F31 3D run and tune them against matched source captures; the isolated
+probe does not establish a physically measured material response.

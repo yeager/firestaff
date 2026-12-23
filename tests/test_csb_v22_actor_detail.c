@@ -26,6 +26,29 @@ int main(void)
     assert(detail[(4u * 4u) + 1u] == 128u);
     assert(detail[(4u * 4u) + 2u] > 128u);
     assert(detail[(4u * 4u) + 3u] < 230u);
+    {
+        uint8_t edge_albedo[3 * 3 * 4] = {0};
+        uint8_t edge_detail[sizeof(edge_albedo)];
+        size_t center = 4u * 4u;
+        size_t transparent_left = 3u * 4u;
+        for (x = 0; x < 9; ++x) {
+            edge_albedo[(size_t)x * 4u] = 128u;
+            edge_albedo[(size_t)x * 4u + 1u] = 128u;
+            edge_albedo[(size_t)x * 4u + 2u] = 128u;
+            edge_albedo[(size_t)x * 4u + 3u] = 255u;
+        }
+        edge_albedo[transparent_left] = 255u;
+        edge_albedo[transparent_left + 1u] = 0u;
+        edge_albedo[transparent_left + 2u] = 0u;
+        edge_albedo[transparent_left + 3u] = 0u;
+        assert(csb_v22_actor_detail_build(
+            edge_albedo, sizeof(edge_albedo), 3, 3,
+            edge_detail, sizeof(edge_detail)));
+        assert(edge_detail[center] == 128u &&
+               edge_detail[center + 1u] == 128u &&
+               edge_detail[center + 2u] == 255u &&
+               edge_detail[center + 3u] == 230u);
+    }
     memcpy(before, detail, sizeof(detail));
     assert(!csb_v22_actor_detail_build(
         albedo, sizeof(albedo), 3, 3, detail, sizeof(detail) - 1u));

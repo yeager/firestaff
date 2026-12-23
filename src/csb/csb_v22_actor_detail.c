@@ -18,6 +18,14 @@ static float luma(const uint8_t *rgba, int width, int x, int y)
            0.0722f * linear_channel(pixel[2]);
 }
 
+static float visible_luma_or_center(const uint8_t *rgba, int width,
+                                    int x, int y, float center)
+{
+    const uint8_t *pixel = rgba + ((size_t)y * width + x) * 4u;
+    /* A masked source pixel has no visible height cue. */
+    return pixel[3] ? luma(rgba, width, x, y) : center;
+}
+
 int csb_v22_actor_detail_build(const uint8_t *albedo_rgba,
                                size_t albedo_size, int width, int height,
                                uint8_t *detail_rgba, size_t detail_size)
@@ -40,12 +48,17 @@ int csb_v22_actor_detail_build(const uint8_t *albedo_rgba,
             int below = y > 0 ? y - 1 : y;
             int above = y + 1 < height ? y + 1 : y;
             size_t i = ((size_t)y * width + x) * 4u;
-            float dx, dy, nx, ny, nz, inverse, variation;
+            float dx, dy, nx, ny, nz, inverse, variation, center;
             if (!albedo_rgba[i + 3u]) continue;
-            dx = luma(albedo_rgba, width, right, y) -
-                 luma(albedo_rgba, width, left, y);
-            dy = luma(albedo_rgba, width, x, above) -
-                 luma(albedo_rgba, width, x, below);
+            center = luma(albedo_rgba, width, x, y);
+            dx = visible_luma_or_center(albedo_rgba, width, right, y,
+                                        center) -
+                 visible_luma_or_center(albedo_rgba, width, left, y,
+                                        center);
+            dy = visible_luma_or_center(albedo_rgba, width, x, above,
+                                        center) -
+                 visible_luma_or_center(albedo_rgba, width, x, below,
+                                        center);
             nx = -2.0f * dx;
             ny = -2.0f * dy;
             nz = 1.0f;

@@ -33,6 +33,15 @@ static float source_luma(const uint8_t *rgba, int x, int y)
            0.0722f * decode_srgb8(pixel[2]);
 }
 
+static float visible_source_luma_or_center(const uint8_t *rgba,
+                                           int x, int y, float center)
+{
+    const uint8_t *pixel = rgba +
+        ((size_t)y * CSB_V22_F31_ATLAS_WIDTH + (size_t)x) * 4u;
+    /* Masked source color must not invent a surface slope at the edge. */
+    return pixel[3] ? source_luma(rgba, x, y) : center;
+}
+
 /* ReDMCSB DUNVIEW.C F0128:8318-8431 copies floor/ceiling source bitmaps;
  * F0111 call at 7905-7908 supplies the D1C door image. Neither provides
  * physical normal or roughness data, so these gradients are V2.2 estimates. */
@@ -69,18 +78,26 @@ int csb_v22_fmtowns_estimate_detail_atlas(
                 int right = x + 1 < x0 + width ? x + 1 : x;
                 int below = y > y0 ? y - 1 : y;
                 int above = y + 1 < y0 + height ? y + 1 : y;
-                float dx = source_luma(albedo_rgba, right, y) -
-                           source_luma(albedo_rgba, left, y);
-                float dy = source_luma(albedo_rgba, x, above) -
-                           source_luma(albedo_rgba, x, below);
-                float nx = -2.0f * dx;
-                float ny = -2.0f * dy;
+                float center, dx, dy;
+                float nx, ny;
                 float nz = 1.0f;
-                float inv_length = 1.0f / sqrtf(nx * nx + ny * ny + nz * nz);
-                float variation = fminf(1.0f, sqrtf(dx * dx + dy * dy));
+                float inv_length, variation;
                 size_t index = ((size_t)y * CSB_V22_F31_ATLAS_WIDTH +
                                 (size_t)x) * 4u;
                 if (!albedo_rgba[index + 3u]) continue;
+                center = source_luma(albedo_rgba, x, y);
+                dx = visible_source_luma_or_center(albedo_rgba,
+                                                   right, y, center) -
+                     visible_source_luma_or_center(albedo_rgba,
+                                                   left, y, center);
+                dy = visible_source_luma_or_center(albedo_rgba,
+                                                   x, above, center) -
+                     visible_source_luma_or_center(albedo_rgba,
+                                                   x, below, center);
+                nx = -2.0f * dx;
+                ny = -2.0f * dy;
+                inv_length = 1.0f / sqrtf(nx * nx + ny * ny + nz * nz);
+                variation = fminf(1.0f, sqrtf(dx * dx + dy * dy));
                 next[index] = (uint8_t)(127.5f * (nx * inv_length + 1.0f) + 0.5f);
                 next[index + 1u] = (uint8_t)(127.5f * (ny * inv_length + 1.0f) + 0.5f);
                 next[index + 2u] = (uint8_t)(127.5f * (nz * inv_length + 1.0f) + 0.5f);
