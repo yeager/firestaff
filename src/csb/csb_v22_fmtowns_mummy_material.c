@@ -573,8 +573,34 @@ int csb_v22_fmtowns_fireball_projectile_build(
      * aspect relative graphic 28 and GraphicInfo 0x0103 (no rotated
      * image); DEFS.H:2317 sets M613 to 316. F0115:5691-5694 selects
      * the native image and F0115:5879-5883 masks palette index 10. */
+    return csb_v22_fmtowns_pseudo_projectile_build(
+        graphics, graphics_size, palette_rgb6, 0xff80u,
+        output_rgba, output_size, out_width, out_height);
+}
+
+int csb_v22_fmtowns_pseudo_projectile_build(
+    const uint8_t *graphics, size_t graphics_size,
+    const uint8_t palette_rgb6[256][3], uint16_t slot,
+    uint8_t *output_rgba, size_t output_size,
+    int *out_width, int *out_height)
+{
+    unsigned item;
+    /* ReDMCSB DUNGEON.C F0142:1165-1218 selects aspects 10..13
+     * for these pseudo-Things. DUNVIEW.C G0210:1511-1527 makes all
+     * four nonrotating (GraphicInfo 0x0103), relative images 28..31.
+     * DEFS.H:2317 sets M613=316. Lightning (0xff82) selects a
+     * rotating aspect 3 and requires a separate direction route. */
+    switch (slot) {
+    case 0xff80u: item = 344u; break;
+    case 0xff81u: item = 346u; break;
+    case 0xff83u:
+    case 0xff84u: item = 345u; break;
+    case 0xff86u:
+    case 0xff87u: item = 347u; break;
+    default: return 0;
+    }
     return build_source_aspect(graphics, graphics_size, palette_rgb6,
-                               344u, 10u, output_rgba, output_size,
+                               item, 10u, output_rgba, output_size,
                                out_width, out_height);
 }
 

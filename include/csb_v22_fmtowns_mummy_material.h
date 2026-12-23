@@ -417,4 +417,11 @@ int csb_v22_fmtowns_fireball_projectile_build(
     uint8_t *output_rgba, size_t output_size,
     int *out_width, int *out_height);
 
+/* F31 F0142 nonrotating C14 pseudo-explosion projectile image. */
+int csb_v22_fmtowns_pseudo_projectile_build(
+    const uint8_t *graphics, size_t graphics_size,
+    const uint8_t palette_rgb6[256][3], uint16_t slot,
+    uint8_t *output_rgba, size_t output_size,
+    int *out_width, int *out_height);
+
 #endif
