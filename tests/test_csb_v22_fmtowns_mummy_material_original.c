@@ -35,7 +35,8 @@ static int build_edition(const char *graphics_path, const char *executable_path,
                          uint8_t ghost[2][CSB_V22_F31_MUMMY_MAX_RGBA_BYTES],
                          uint8_t skeleton[4][CSB_V22_F31_MUMMY_MAX_RGBA_BYTES],
                          uint8_t golem[4][CSB_V22_F31_MUMMY_MAX_RGBA_BYTES],
-                         uint8_t flame[2][CSB_V22_F31_MUMMY_MAX_RGBA_BYTES])
+                         uint8_t flame[2][CSB_V22_F31_MUMMY_MAX_RGBA_BYTES],
+                         uint8_t couatl[4][CSB_V22_F31_MUMMY_MAX_RGBA_BYTES])
 {
     static const int widths[2][4] = {{49,44,36,53},{49,44,36,54}};
     static const int heights[2][4] = {{81,79,80,83},{81,79,80,82}};
@@ -151,6 +152,21 @@ static int build_edition(const char *graphics_path, const char *executable_path,
             opaque += flame[aspect][i + 3u] == 255u;
         if (opaque < 50u || opaque >= (size_t)width * height) goto cleanup;
     }
+    memset(couatl, 0, 4u * CSB_V22_F31_MUMMY_MAX_RGBA_BYTES);
+    for (aspect = 0; aspect < 4; ++aspect) {
+        static const int couatl_widths[4] = {64, 111, 64, 64};
+        static const int couatl_heights[4] = {96, 93, 96, 90};
+        opaque = 0;
+        if (!csb_v22_fmtowns_couatl_aspect_build(
+                graphics, graphics_size, palette,
+                (CSB_V22_F31_CouatlAspect)aspect, couatl[aspect],
+                CSB_V22_F31_MUMMY_MAX_RGBA_BYTES, &width, &height) ||
+            width != couatl_widths[aspect] ||
+            height != couatl_heights[aspect]) goto cleanup;
+        for (i = 0; i < (size_t)width * height * 4u; i += 4)
+            opaque += couatl[aspect][i + 3u] == 255u;
+        if (opaque < 100u || opaque >= (size_t)width * height) goto cleanup;
+    }
     if (!csb_v22_fmtowns_mummy_front_build(
             graphics, graphics_size, palette, front, sizeof(front)) ||
         memcmp(front, output[0], sizeof(front)) != 0) goto cleanup;
@@ -187,14 +203,17 @@ int main(int argc, char **argv)
     uint8_t japanese_golem[4][CSB_V22_F31_MUMMY_MAX_RGBA_BYTES];
     uint8_t english_flame[2][CSB_V22_F31_MUMMY_MAX_RGBA_BYTES];
     uint8_t japanese_flame[2][CSB_V22_F31_MUMMY_MAX_RGBA_BYTES];
+    uint8_t english_couatl[4][CSB_V22_F31_MUMMY_MAX_RGBA_BYTES];
+    uint8_t japanese_couatl[4][CSB_V22_F31_MUMMY_MAX_RGBA_BYTES];
     if (argc != 5 || !build_edition(argv[1], argv[2], 0, english,
                                     english_rock, english_screamer,
                                     english_ghost, english_skeleton,
-                                    english_golem, english_flame) ||
+                                    english_golem, english_flame,
+                                    english_couatl) ||
         !build_edition(argv[3], argv[4], 1, japanese, japanese_rock,
                        japanese_screamer, japanese_ghost,
                        japanese_skeleton, japanese_golem,
-                       japanese_flame) ||
+                       japanese_flame, japanese_couatl) ||
         memcmp(english, japanese,
                3u * CSB_V22_F31_MUMMY_MAX_RGBA_BYTES) != 0 ||
         memcmp(english_rock, japanese_rock, sizeof(english_rock)) != 0 ||
@@ -208,11 +227,13 @@ int main(int argc, char **argv)
                sizeof(english_golem)) != 0 ||
         memcmp(english_flame, japanese_flame,
                sizeof(english_flame)) != 0 ||
+        memcmp(english_couatl, japanese_couatl,
+               sizeof(english_couatl)) != 0 ||
         memcmp(english[3], japanese[3],
                CSB_V22_F31_MUMMY_MAX_RGBA_BYTES) == 0) {
         fputs("FAIL: CSB V2.2 original F31 mummy aspect materials\n", stderr);
         return 1;
     }
-    puts("CSB V2.2 original F31 creatures: mummy=613-616, rockpile=605-606, screamer=603-604, ghost=607-608, skeleton=619-622, golem=609-612, flame=617-618 (EN/JP identical)");
+    puts("CSB V2.2 original F31 creatures: mummy=613-616, rockpile=605-606, screamer=603-604, ghost=607-608, skeleton=619-622, golem=609-612, flame=617-618, couatl=623-626 (EN/JP identical)");
     return 0;
 }

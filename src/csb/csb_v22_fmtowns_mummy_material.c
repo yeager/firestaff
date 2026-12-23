@@ -38,7 +38,7 @@ static int build_source_aspect(
             graphics, graphics_size, (uint16_t)item,
             indexed, sizeof(indexed), &receipt) ||
         receipt.width == 0 || receipt.height == 0 ||
-        receipt.width > 80 || receipt.height > 101 ||
+        receipt.width > 111 || receipt.height > 101 ||
         (required = receipt.pixel_count * 4u) > output_size ||
         !csb_v22_material_from_indexed(
             indexed, receipt.width, receipt.height, palette_rgb6,
@@ -171,6 +171,23 @@ int csb_v22_fmtowns_black_flame_aspect_build(
     return build_source_aspect(graphics, graphics_size,
                                palette_rgb6, 584u + 33u + (unsigned)aspect,
                                4u, output_rgba, output_size,
+                               out_width, out_height);
+}
+
+int csb_v22_fmtowns_couatl_aspect_build(
+    const uint8_t *graphics, size_t graphics_size,
+    const uint8_t palette_rgb6[256][3],
+    CSB_V22_F31_CouatlAspect aspect,
+    uint8_t *output_rgba, size_t output_size,
+    int *out_width, int *out_height)
+{
+    /* ReDMCSB DUNVIEW.C G0219:1640 selects M618+39 front/side/back/
+     * attack; packed color 0x1d uses low-nibble palette index 13. */
+    if (aspect < CSB_V22_F31_COUATL_FRONT ||
+        aspect > CSB_V22_F31_COUATL_ATTACK) return 0;
+    return build_source_aspect(graphics, graphics_size,
+                               palette_rgb6, 584u + 39u + (unsigned)aspect,
+                               13u, output_rgba, output_size,
                                out_width, out_height);
 }
 

@@ -3802,3 +3802,11 @@ and source mirror states. Verify a live moving and attacking encounter
 after M11 integration and compare matched original emulator frames.
 The current GPU probe constructs type 11 in an original dungeon pose;
 F31 startup maps contain only Rockpile and Mummy groups.
+## V2.2 live Couatl verification
+
+The isolated 3D viewport draws original F31 Couatl front/side/back/
+attack aspects, including its 111-pixel side image. Verify authentic
+moving and attacking encounters after M11 integration, inspect framing
+and occlusion in other source cells, and compare matched emulator frames.
+The current GPU probe constructs type 13 in an original Rockpile pose;
+F31 startup maps contain only Rockpile and Mummy groups.

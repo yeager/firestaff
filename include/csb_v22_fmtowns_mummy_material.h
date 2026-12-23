@@ -8,9 +8,25 @@
 #define CSB_V22_F31_MUMMY_FRONT_HEIGHT 81
 #define CSB_V22_F31_MUMMY_FRONT_RGBA_BYTES \
     (CSB_V22_F31_MUMMY_FRONT_WIDTH * CSB_V22_F31_MUMMY_FRONT_HEIGHT * 4)
-/* ReDMCSB DUNVIEW.C F0115:4872-4890 uses native object bitmap dimensions;
- * F31 floor images reach 80 pixels wide. */
-#define CSB_V22_F31_MUMMY_MAX_RGBA_BYTES (80 * 101 * 4)
+/* ReDMCSB DUNVIEW.C G0219:1640 uses a 111x93 Couatl side image;
+ * Stone Golem reaches 101 pixels high. Bound source actor images by both. */
+#define CSB_V22_F31_MUMMY_MAX_RGBA_BYTES (111 * 101 * 4)
+
+typedef enum CSB_V22_F31_CouatlAspect {
+    CSB_V22_F31_COUATL_FRONT = 0,
+    CSB_V22_F31_COUATL_SIDE = 1,
+    CSB_V22_F31_COUATL_BACK = 2,
+    CSB_V22_F31_COUATL_ATTACK = 3
+} CSB_V22_F31_CouatlAspect;
+
+/* ReDMCSB DUNVIEW.C G0219:1640 maps Couatl to M618+39 and
+ * transparent palette index 13 (packed color 0x1d). */
+int csb_v22_fmtowns_couatl_aspect_build(
+    const uint8_t *graphics, size_t graphics_size,
+    const uint8_t palette_rgb6[256][3],
+    CSB_V22_F31_CouatlAspect aspect,
+    uint8_t *output_rgba, size_t output_size,
+    int *out_width, int *out_height);
 
 typedef enum CSB_V22_F31_MummyAspect {
     CSB_V22_F31_MUMMY_FRONT = 0,

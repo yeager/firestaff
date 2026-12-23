@@ -31,17 +31,17 @@ int main(void)
         albedo, sizeof(albedo), 3, 3, detail, sizeof(detail) - 1u));
     assert(memcmp(before, detail, sizeof(detail)) == 0);
     {
-        uint8_t wide_albedo[80 * 2 * 4];
+        uint8_t wide_albedo[111 * 2 * 4];
         uint8_t wide_detail[sizeof(wide_albedo)];
         memset(wide_albedo, 128, sizeof(wide_albedo));
-        for (x = 0; x < 80 * 2; ++x)
+        for (x = 0; x < 111 * 2; ++x)
             wide_albedo[(size_t)x * 4u + 3u] = 255u;
         assert(csb_v22_actor_detail_build(
-            wide_albedo, sizeof(wide_albedo), 80, 2,
+            wide_albedo, sizeof(wide_albedo), 111, 2,
             wide_detail, sizeof(wide_detail)));
-        assert(wide_detail[(79u * 4u) + 2u] > 128u);
+        assert(wide_detail[(110u * 4u) + 2u] > 128u);
         assert(!csb_v22_actor_detail_build(
-            wide_albedo, sizeof(wide_albedo), 81, 2,
+            wide_albedo, sizeof(wide_albedo), 112, 2,
             wide_detail, sizeof(wide_detail)));
     }
     {

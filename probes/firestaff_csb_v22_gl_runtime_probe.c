@@ -165,6 +165,10 @@ int main(int argc, char **argv)
     size_t flame_changed = 0;
     size_t flame_attack_changed = 0;
     size_t flame_mirror_changed = 0;
+    size_t couatl_changed = 0;
+    size_t couatl_side_changed = 0;
+    size_t couatl_back_changed = 0;
+    size_t couatl_attack_changed = 0;
     size_t scroll_changed = 0;
     size_t scroll_viewport_changed = 0;
     size_t potion_viewport_changed = 0;
@@ -186,6 +190,8 @@ int main(int argc, char **argv)
                       strcmp(argv[4], "--bench-ghost") == 0;
     int bench_skeleton = argc == 5 &&
                          strcmp(argv[4], "--bench-skeleton") == 0;
+    int bench_couatl = argc == 5 &&
+                       strcmp(argv[4], "--bench-couatl") == 0;
     int all_floor = argc == 5 &&
                     strcmp(argv[4], "--all-floor") == 0;
     int bench_rock = argc == 5 &&
@@ -269,7 +275,7 @@ int main(int argc, char **argv)
         memcmp(first, second, pixels) != 0 ||
         !write_capture(argc >= 5 && !bench && !bench_actors &&
                            !bench_crowded && !bench_ghost &&
-                           !bench_skeleton && !all_floor &&
+                           !bench_skeleton && !bench_couatl && !all_floor &&
                        !bench_temporal && !bench_motion && !bench_rock &&
                        !bench_bridge && !bench_palette
                            ? argv[4] : NULL, first))
@@ -913,7 +919,7 @@ int main(int argc, char **argv)
             &dungeon, 0x1003u, NULL, NULL, NULL);
         int rejected;
         if (!record || record[4] != 10u) goto cleanup;
-        record[4] = 13u; /* Couatl remains outside the isolated 3D subset. */
+        record[4] = 14u; /* Vexirk remains outside the isolated 3D subset. */
         rejected = !csb_v22_gl_viewport_draw(
             &viewport, profile, runtime, initial_palette,
             view_projection, first, pixels, WIDTH * 4,
@@ -1270,6 +1276,86 @@ int main(int argc, char **argv)
         printf("CSB V2.2 original Black Flame: front_delta=%zu attack_delta=%zu mirror_delta=%zu restored=yes\n",
                flame_changed, flame_attack_changed, flame_mirror_changed);
     }
+    {
+        uint8_t *record = (uint8_t *)csb_v1_dungeon_get_thing_record(
+            &dungeon, 0x100au, NULL, NULL, NULL);
+        CSB_V1_RuntimeActiveGroupState *couatl = NULL;
+        uint16_t old_directions;
+        int slot;
+        if (!record || record[4] != 7u) goto cleanup;
+        for (slot = 0; slot < runtime->active_group_state_count; ++slot)
+            if (runtime->active_group_state[slot].valid &&
+                (runtime->active_group_state[slot].group_thing & 0x3fffu) ==
+                    0x100au) couatl = &runtime->active_group_state[slot];
+        if (!couatl || couatl->aspect[0] & 0x80u) goto cleanup;
+        old_directions = couatl->directions;
+        couatl->directions = (old_directions & ~3u) | 3u;
+        record[4] = 13u; /* Source creature #13 on original C07 pose. */
+        if (!csb_v22_gl_viewport_draw(
+                &viewport, profile, runtime, initial_palette,
+                view_projection, first, pixels, WIDTH * 4,
+                &viewport_quads) ||
+            !write_capture(getenv("FIRESTAFF_CSB_V22_COUATL_CAPTURE"), first))
+            goto cleanup;
+        for (i = 0; i < pixels; i += 4u)
+            couatl_changed += memcmp(first + i, second + i, 3u) != 0;
+        if (bench_couatl) {
+            double milliseconds[120];
+            uint64_t frequency = SDL_GetPerformanceFrequency();
+            int frame;
+            for (frame = -20; frame < 120; ++frame) {
+                uint64_t start = SDL_GetPerformanceCounter();
+                if (!csb_v22_gl_viewport_draw(
+                        &viewport, profile, runtime, initial_palette,
+                        view_projection, first, pixels, WIDTH * 4,
+                        &viewport_quads)) goto cleanup;
+                if (frame >= 0)
+                    milliseconds[frame] =
+                        (double)(SDL_GetPerformanceCounter() - start) *
+                        1000.0 / (double)frequency;
+            }
+            qsort(milliseconds, 120, sizeof(milliseconds[0]),
+                  compare_milliseconds);
+            printf("CSB V2.2 Couatl front bench: frames=120 p50=%.3fms p95=%.3fms renderer=%s\n",
+                   milliseconds[60], milliseconds[114],
+                   (const char *)glGetString(GL_RENDERER));
+        }
+        couatl->directions = (old_directions & ~3u) | 0u;
+        if (!csb_v22_gl_viewport_draw(
+                &viewport, profile, runtime, initial_palette,
+                view_projection, saved, pixels, WIDTH * 4,
+                &viewport_quads)) goto cleanup;
+        for (i = 0; i < pixels; i += 4u)
+            couatl_side_changed += memcmp(saved + i, first + i, 3u) != 0;
+        couatl->directions = (old_directions & ~3u) | 1u;
+        if (!csb_v22_gl_viewport_draw(
+                &viewport, profile, runtime, initial_palette,
+                view_projection, saved, pixels, WIDTH * 4,
+                &viewport_quads)) goto cleanup;
+        for (i = 0; i < pixels; i += 4u)
+            couatl_back_changed += memcmp(saved + i, first + i, 3u) != 0;
+        couatl->directions = (old_directions & ~3u) | 3u;
+        couatl->aspect[0] |= 0x80u;
+        if (!csb_v22_gl_viewport_draw(
+                &viewport, profile, runtime, initial_palette,
+                view_projection, saved, pixels, WIDTH * 4,
+                &viewport_quads)) goto cleanup;
+        for (i = 0; i < pixels; i += 4u)
+            couatl_attack_changed += memcmp(saved + i, first + i, 3u) != 0;
+        couatl->aspect[0] &= 0x7fu;
+        couatl->directions = old_directions;
+        record[4] = 7u;
+        if (couatl_changed < 100u || couatl_side_changed < 100u ||
+            couatl_back_changed < 100u || couatl_attack_changed < 100u ||
+            !csb_v22_gl_viewport_draw(
+                &viewport, profile, runtime, initial_palette,
+                view_projection, first, pixels, WIDTH * 4,
+                &viewport_quads) ||
+            memcmp(first, second, pixels) != 0) goto cleanup;
+        printf("CSB V2.2 original Couatl: front_delta=%zu side_delta=%zu back_delta=%zu attack_delta=%zu restored=yes\n",
+               couatl_changed, couatl_side_changed,
+               couatl_back_changed, couatl_attack_changed);
+    }
     if (bench_rock) {
         double milliseconds[120];
         uint64_t frequency = SDL_GetPerformanceFrequency();
@@ -1542,7 +1628,7 @@ int main(int argc, char **argv)
             &dungeon, 0x1003u, NULL, NULL, NULL);
         int rejected;
         if (!record || record[4] != 10u) goto cleanup;
-        record[4] = 13u;
+        record[4] = 14u;
         rejected = !csb_v22_gl_viewport_draw(
             &viewport, profile, runtime, initial_palette,
             view_projection, second, pixels, WIDTH * 4,

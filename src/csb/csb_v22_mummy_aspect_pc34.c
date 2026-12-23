@@ -167,3 +167,27 @@ int csb_v22_black_flame_aspect_for_group_pc34(
     *out_mirror = plan.mirror != 0;
     return 1;
 }
+
+int csb_v22_couatl_aspect_for_group_pc34(
+    const CSB_V22_SceneThing *group, int party_direction,
+    int creature_index, CSB_V22_F31_CouatlAspect *out_aspect,
+    int *out_mirror)
+{
+    CSB_V1_FmtownsF0115AspectPlan plan;
+    int direction;
+    if (!group || !out_aspect || !out_mirror || group->type != 4 ||
+        group->creature_type != 13 || !group->active_group_resolved ||
+        group->creature_count < 1 || group->creature_count > 4 ||
+        creature_index < 0 || creature_index >= group->creature_count ||
+        party_direction < 0 || party_direction > 3) return 0;
+    direction = (group->active_directions >> (creature_index * 2)) & 3;
+    /* ReDMCSB DUNGEON.C G0243 MEDIA720:706 gives GraphicInfo 0xB23D;
+     * DUNVIEW.C F0115:5319-5394 chooses side/back/attack and mirror. */
+    plan = csb_v1_fmtowns_f0115_aspect_plan(
+        0xB23D, party_direction, direction,
+        group->active_aspects[creature_index]);
+    if (plan.bitmap_offset < 0 || plan.bitmap_offset > 3) return 0;
+    *out_aspect = (CSB_V22_F31_CouatlAspect)plan.bitmap_offset;
+    *out_mirror = plan.mirror != 0;
+    return 1;
+}

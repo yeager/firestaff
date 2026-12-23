@@ -8575,3 +8575,21 @@ original Rockpile group pose: front/attack/mirror differ by
 31,434/3,505/1,115 RGB pixels, and restoring type 7 restores the frame
 exactly. The English GPU capture was visually inspected. This verifies
 isolated rendering, not a live encounter or matched emulator parity.
+## V2.2 original F31 Couatl and wide actor image support
+
+ReDMCSB `DUNVIEW.C` G0219:1640 maps type 13 front/side/back/attack
+art to native items 623-626, with packed color `0x1d` using index 13
+as transparency. `DUNGEON.C` G0243 MEDIA720:706 gives GraphicInfo
+`0xB23D`. Both original editions decode these images as 64x96,
+111x93, 64x96 and 64x90. The bounded material, actor detail, mesh and
+GPU paths now accept the 111-pixel side width while retaining the
+101-pixel height cap. The four meshes use 800/518/768/702 quads.
+
+English and Japanese original-media material, source-aspect, mesh and
+complete GPU probes pass. A constructed type-13 group in an original
+dungeon pose gives front/side/back/attack deltas of
+51,105/8,308/6,584/6,151 RGB pixels; restoring the source Rockpile
+type restores the frame exactly. The English GPU capture was visually
+inspected. A 120-frame static front sample measured p50 1.277 ms and
+p95 1.331 ms locally. This is isolated viewport cost, not live
+whole-frame timing or same-state emulator parity.
