@@ -2271,6 +2271,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     static uint8_t sourceFloorArena[224u * 136u * 4u * 8u];
     static M11_Dm1FloorItemHostPresentationReceipt sourceFloorDraws[64];
     static size_t sourceFloorOffsets[64];
+    static uint8_t sourceFloorMask[224u * 136u];
     static uint8_t composed[OUT_W * OUT_H * 4];
     static Dm1ModernCamera previous;
     static int previousMap = -1;
@@ -3291,6 +3292,28 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
         usedGpu = dm1_modern_backend_render(&scene, &camera,
                                            materialsRevision, &frame);
     if (!usedGpu && !dm1_modern_scene_render(&scene, &camera, &frame)) return 0;
+    if (sourceFloorReceipts) {
+        /* Source F0115 cutouts can extend beyond the geometric visibility
+         * of their cell. Admit Modern only when the rendered ownership
+         * matches every source cutout pixel. Later source creature passes
+         * can also cover a cutout, so ambiguous overlaps stay original. */
+        memset(sourceFloorMask, 0, sizeof(sourceFloorMask));
+        for (unsigned ordinal = 0; ordinal < sourceFloorCount; ++ordinal) {
+            const M11_Dm1FloorItemHostPresentationReceipt *item =
+                &sourceFloorDraws[ordinal];
+            const uint8_t *rgba = sourceFloorArena + sourceFloorOffsets[ordinal];
+            for (int row = 0; row < item->destinationH; ++row)
+                for (int col = 0; col < item->destinationW; ++col)
+                    if (rgba[((size_t)row * item->destinationW + col) * 4u + 3u])
+                        sourceFloorMask[(size_t)(item->destinationY - 33 + row) *
+                            224u + (size_t)(item->destinationX + col)] = 1u;
+        }
+        for (int row = 0; row < H; ++row)
+            for (int col = 0; col < W; ++col)
+                if ((frame.materialId[(size_t)row * W + col] == 13u) !=
+                    (sourceFloorMask[(size_t)(row / 2) * 224u + col / 2] != 0))
+                    return 0;
+    }
     if (!sourceSurfaceBound && sourceOwnershipEnabled &&
         strcmp(sourceOwnershipEnabled, "1") == 0 &&
         M11_GameView_CopyDm1ModernStaticOwnership(

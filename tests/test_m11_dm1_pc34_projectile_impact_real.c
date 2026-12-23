@@ -512,6 +512,48 @@ static int pick_arrow(M11_GameViewState *s)
     }
     return 0;
 }
+static int probe_floor_receipt_occlusion(M11_GameViewState *s)
+{
+    static const int poses[3][3]={{1,16,3},{1,17,3},{2,17,3}};
+    static uint16_t ids[448u*272u];
+    int oldX=s->world.party.mapX,oldY=s->world.party.mapY;
+    int oldD=s->world.party.direction,oldMode=s->presentationMode;
+    if(s->world.party.mapIndex!=0)return 0;
+    if(!modernRendererInitialized&&
+       M11_Render_Init(640,400,M11_SCALE_2X)!=M11_RENDER_OK)return 0;
+    modernRendererInitialized=1;
+    if(setenv("FIRESTAFF_DM1_MODERN_3D","1",1)||
+       setenv("FIRESTAFF_DM1_MODERN_SOURCE_OWNERSHIP","1",1)||
+       setenv("FIRESTAFF_DM1_MODERN_GENERAL_STATIC_OWNERSHIP","1",1)||
+       setenv("FIRESTAFF_DM1_MODERN_FLOOR_RECEIPTS","1",1))return 0;
+    for(int p=0;p<3;p++) {
+        M11_Dm1FloorItemHostPresentationReceipt r;
+        s->world.party.mapX=poses[p][0];s->world.party.mapY=poses[p][1];
+        s->world.party.direction=poses[p][2];
+        M11_GameView_Draw(s,frame,320,200);
+        M11_GameView_GetDm1FloorItemHostPresentationReceipt(&r);
+        if(M11_GameView_GetDm1FloorItemDrawCount()!=1u||!r.valid||
+           r.sourceThing!=0xe8f2u||r.graphicsId!=527)return 0;
+        s->presentationMode=M12_PRESENTATION_V22_MODERN;
+        int admitted=M11_MainLoop_TestPresentDm1ModernScene(s,frame);
+        s->presentationMode=oldMode;
+        fprintf(stderr,"FLOOR_RECEIPTS_OCCLUSION %d,%d,%d admitted=%d\n",
+                poses[p][0],poses[p][1],poses[p][2],admitted);
+        if(admitted!=(p==0))return 0;
+        if(admitted) {
+            unsigned pixels=0;
+            if(!M11_MainLoop_TestCopyDm1ModernMaterialIds(ids,448u*272u))
+                return 0;
+            for(size_t at=0;at<448u*272u;at++)pixels+=ids[at]==13u;
+            if(pixels!=516u)return 0;
+        }
+    }
+    s->world.party.mapX=oldX;s->world.party.mapY=oldY;
+    s->world.party.direction=oldD;s->presentationMode=oldMode;
+    return !unsetenv("FIRESTAFF_DM1_MODERN_GENERAL_STATIC_OWNERSHIP")&&
+           !unsetenv("FIRESTAFF_DM1_MODERN_FLOOR_RECEIPTS");
+}
+
 static int probe_general_floor_receipts(M11_GameViewState *s)
 {
     /* Controlled camera poses only. All item identities, source blits and
@@ -639,6 +681,9 @@ int main(void)
     REQUIRE(M11_GameView_GetFrontMirrorOrdinal(&s)==14&&click(&s,112,83)&&
             s.candidateMirrorOrdinal==14&&click(&s,130,115)&&s.world.party.championCount==1&&
             !memcmp(s.world.party.champions[0].name,"IAIDO",5),"actual IAIDO C127/C040 recruitment");
+    if(getenv("FIRESTAFF_DM1_FLOOR_RECEIPTS_HOST_PROBE"))
+        REQUIRE(probe_floor_receipt_occlusion(&s),
+                "original PC34 floor cutouts reject geometric occlusion");
     /* Controlled map approach uses the real F0003 handoff on an ordinary
      * idle, rather than installing fake active-group/AI state. */
     s.world.party.mapIndex=1;s.world.party.mapX=7;s.world.party.mapY=5;s.world.party.direction=1;
