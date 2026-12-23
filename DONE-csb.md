@@ -8176,3 +8176,8 @@ p50 and 1.325 ms p95 with synchronous readback. The original source test
 checks the group and front/attack image selection; an actual source-driven
 Rockpile attack transition, same-state emulator capture and live M11
 composition remain open.
+The offscreen English and Japanese probes also set the attack bit on the
+original `0x100a` active-group member, observe 4,109 changed RGB pixels,
+clear the bit, and recover the exact front image. This checks the complete
+front/attack GPU path and cache restoration using original pixels. It does
+not exercise a source combat event.

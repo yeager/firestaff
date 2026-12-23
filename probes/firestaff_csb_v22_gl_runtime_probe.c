@@ -142,6 +142,7 @@ int main(int argc, char **argv)
     size_t active_changed = 0;
     size_t turn_changed = 0;
     size_t rock_changed = 0;
+    size_t rock_attack_changed = 0;
     uint64_t cached_uploads = 0;
     float factor, near_plane = 0.05f, far_plane = 10.0f;
     int quads, entrance_quads;
@@ -673,6 +674,30 @@ int main(int argc, char **argv)
     for (i = 0; i < pixels; i += 4)
         rock_changed += memcmp(first + i, second + i, 3u) != 0;
     if (rock_changed < 100u) goto cleanup;
+    {
+        CSB_V1_RuntimeActiveGroupState *rock = NULL;
+        int slot;
+        for (slot = 0; slot < runtime->active_group_state_count; ++slot)
+            if (runtime->active_group_state[slot].valid &&
+                (runtime->active_group_state[slot].group_thing & 0x3fffu) ==
+                    0x100au) rock = &runtime->active_group_state[slot];
+        if (!rock || rock->aspect[0] & 0x80u) goto cleanup;
+        rock->aspect[0] |= 0x80u;
+        if (!csb_v22_gl_viewport_draw(
+                &viewport, profile, runtime, initial_palette,
+                view_projection, first, pixels, WIDTH * 4,
+                &viewport_quads)) goto cleanup;
+        for (i = 0; i < pixels; i += 4)
+            rock_attack_changed +=
+                memcmp(first + i, second + i, 3u) != 0;
+        rock->aspect[0] &= 0x7fu;
+        if (rock_attack_changed < 100u ||
+            !csb_v22_gl_viewport_draw(
+                &viewport, profile, runtime, initial_palette,
+                view_projection, first, pixels, WIDTH * 4,
+                &viewport_quads) ||
+            memcmp(first, second, pixels) != 0) goto cleanup;
+    }
     if (bench_rock) {
         double milliseconds[120];
         uint64_t frequency = SDL_GetPerformanceFrequency();
@@ -955,7 +980,7 @@ int main(int argc, char **argv)
             !csb_v22_gl_viewport_set_temporal_aa(&viewport, 0))
             goto cleanup;
     }
-    printf("CSB V2.2 reusable GL: door=%d entrance=%d active=%d actors=%d uploads=%llu changed=%zu transitions=%zu palette_changed=%zu atmosphere_changed=%zu bloom_changed=%zu contact_changed=%zu viewport_contact_changed=%zu reflection_changed=%zu diffuse_ibl_changed=%zu integrated_reflection_changed=%zu temporal_changed=%zu temporal_blend_changed=%zu camera_reprojection_changed=%zu motion_blur_changed=%zu viewport_temporal_changed=%zu viewport_motion_changed=%zu exposure_changed=%zu actor_changed=%zu group_changed=%zu active_changed=%zu turn_changed=%zu rock_changed=%zu viewport=door/entrance/palette/invalid/unresolved-gate/active-mummy/rockpile restored=yes\n",
+    printf("CSB V2.2 reusable GL: door=%d entrance=%d active=%d actors=%d uploads=%llu changed=%zu transitions=%zu palette_changed=%zu atmosphere_changed=%zu bloom_changed=%zu contact_changed=%zu viewport_contact_changed=%zu reflection_changed=%zu diffuse_ibl_changed=%zu integrated_reflection_changed=%zu temporal_changed=%zu temporal_blend_changed=%zu camera_reprojection_changed=%zu motion_blur_changed=%zu viewport_temporal_changed=%zu viewport_motion_changed=%zu exposure_changed=%zu actor_changed=%zu group_changed=%zu active_changed=%zu turn_changed=%zu rock_changed=%zu rock_attack_changed=%zu viewport=door/entrance/palette/invalid/unresolved-gate/active-mummy/rockpile restored=yes\n",
            quads, entrance_quads, active_quads, active_actor_count,
            (unsigned long long)cached_uploads,
            changed, transitions, palette_changed,
@@ -967,7 +992,8 @@ int main(int argc, char **argv)
            camera_reprojection_changed, motion_blur_changed,
            viewport_temporal_changed, viewport_motion_changed,
            exposure_changed, actor_changed,
-           group_changed, active_changed, turn_changed, rock_changed);
+           group_changed, active_changed, turn_changed, rock_changed,
+           rock_attack_changed);
     ok = 1;
 cleanup:
     if (!ok) fprintf(stderr, "FAIL: reusable CSB V2.2 GL original-media probe: %s\n",
