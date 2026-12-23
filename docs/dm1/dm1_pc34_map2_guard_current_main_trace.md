@@ -335,3 +335,19 @@ not retained. Local original-media receipt:
 `.codex-scratch/map3-prisoner-south-replay/run-qudtp7r8/result.json`, exit 1,
 profile SHA-256 `2c8e4798351a76c2b6dc6f94dc1a8c240ab4308c92eae9776805d345bd9f005b`,
 log SHA-256 `1a76e789cd1e11acc9a1f1cde483739bb88f5e84fdead8799eeee094f9bb8f28`.
+
+## Bounded onward lure from `(0,5)`
+
+A second original-media diagnostic repeated the safe T30350 south edge and
+observed the next original tile `(0,6)` byte40, a corridor. `F0702` projected
+`MOVE_OK` and the tile was unoccupied, but live group37 at `(1,6)` made the
+next destination adjacent and the resident-contact check rejected it at
+IAIDO HP37. The controller spent twelve public idle ticks through T30363,
+stopping without the unsafe second step. Group37 remained `(1,6)` throughout;
+HP stayed 30/37/48 and no native owner was removed. At this observed state,
+north returns to `(0,4)`, west is out of bounds, and the south/east frontier
+remains adjacent to group37. A further route needs a source-paid lure or
+recovery that actually moves that group before either edge. No test route
+change was retained. Local result:
+`.codex-scratch/map3-prisoner-south-replay/run-3ma1yp0a/result.json`, exit 1,
+log SHA-256 `ee57526db0413bae2cad269e17d284200c8ce4a4252debf0684901180a62cf23`.
