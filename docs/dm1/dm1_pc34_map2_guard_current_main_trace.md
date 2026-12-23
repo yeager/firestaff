@@ -351,3 +351,19 @@ recovery that actually moves that group before either edge. No test route
 change was retained. Local result:
 `.codex-scratch/map3-prisoner-south-replay/run-3ma1yp0a/result.json`, exit 1,
 log SHA-256 `ee57526db0413bae2cad269e17d284200c8ce4a4252debf0684901180a62cf23`.
+
+## Group37 queued reaction opens the second south edge
+
+The original-media replay repeated the safe `(0,5,N)` step at T30351. Its
+source timeline had group36 reaction due T30364 and group37 reaction due
+T30366. Public idle ticks left HP30/37/48 and IAIDO stamina69 unchanged.
+At T30367 group37 moved from `(1,6)` to `(2,6)`, while group36 moved from
+`(0,2)` to `(0,3)`. Original `(0,6)` remained unoccupied; `F0702` projected
+`MOVE_OK` and the live resident-contact guard cleared. A public backward
+input reached `(0,6,N)` at T30368 with HP30/37/48. The diagnostic then
+stopped intentionally; the stair and map4 are not yet established. Local
+result `.codex-scratch/map3-prisoner-group37-replay/run-5r78pobb/result.json`,
+exit 1, exact 20-key original profile plus one diagnostic flag, log SHA-256
+`407eaa2f3f6cf94474b9d7b08cd45535f1b73f1254f036113426284f8230457a`.
+The original archive SHA-256 remained
+`6d9ce72e827e066d5dd4a9294f0258801bbb32e7cdbe09a20e6b47308fd46a33`.
