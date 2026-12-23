@@ -1,5 +1,9 @@
 # Unreleased development notes
 
+- Reuse the scene-independent Modern DM1 GPU GGX BRDF lookup table across
+  material refreshes in one GL context. Focused warm uploads fell from about
+  18.0 to 10.1 ms without changing HDR or material pixels.
+
 - A fixture-only Modern DM1 CPU door-panel overlay now matches the GPU source
   material mask at 24 D1–D3 partial poses, with close HDR shading. It remains
   outside the live and Classic rendering paths.

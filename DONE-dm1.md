@@ -10743,3 +10743,11 @@ CPU overlay now matches all 24 tested GPU D1–D3 split and vertical material
 masks, with less than 0.01 mean absolute HDR error on panel pixels. It needs
 the authenticated 448x272 source pose and an explicit call; the live CPU
 renderer and Classic viewport never invoke it.
+
+## Modern GPU BRDF lookup reuse (2026-12-23)
+
+The GGX BRDF integration table is constant for a GL context. Reusing its
+texture across material refreshes reduced focused warm upload median time
+from 18.048 to 10.098 ms over seven runs each. The GPU smoke test verifies
+unchanged HDR and material pixels after repeated uploads. This does not
+resolve source-art or live D1 full-frame HUD parity gaps.

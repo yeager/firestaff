@@ -54,6 +54,23 @@ int main(void){
  if(!dm1_modern_gl_create(&backend,W,H))return 77;
  assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
  {
+  float *beforeHdr=malloc(N*3*sizeof(float));
+  uint16_t *beforeMaterial=malloc(N*sizeof(uint16_t));
+  uint64_t start=SDL_GetTicksNS();
+  int repeat;
+  assert(beforeHdr&&beforeMaterial);
+  memcpy(beforeHdr,frame.hdrRgb,N*3*sizeof(float));
+  memcpy(beforeMaterial,frame.materialId,N*sizeof(uint16_t));
+  for(repeat=0;repeat<4;repeat++)
+   assert(dm1_modern_gl_upload_materials(&backend,&scene));
+  printf("Modern material upload warm %.3f ms/upload\n",
+         (SDL_GetTicksNS()-start)/4e6);
+  assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
+  assert(!memcmp(beforeHdr,frame.hdrRgb,N*3*sizeof(float)));
+  assert(!memcmp(beforeMaterial,frame.materialId,N*sizeof(uint16_t)));
+  free(beforeHdr);free(beforeMaterial);
+ }
+ {
   Dm1ModernFrame reference={0};
   int mismatch=0,compared=0;
   float error=0.0f,colorError=0.0f;

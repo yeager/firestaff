@@ -106,7 +106,7 @@ typedef struct GlState {
  int environmentLevels;
  int width,height;
  SDL_GLContext ownerContext;
- int materialsReady,rendered;
+ int materialsReady,brdfReady,rendered;
  int contactCount,contactFloorMaterial;
  float contactData[DM1_MODERN_PRIMITIVE_CAPACITY*4];
  float contactCameraX,contactCameraZ,contactForwardX,contactForwardZ;
@@ -775,7 +775,7 @@ int dm1_modern_gl_upload_materials(Dm1ModernGl *backend,
    g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
   }
   free(packed);
-  {
+  if(!state->brdfReady){
    enum { LUT=64 };
    float lut[LUT*LUT*2];
    for(y=0;y<LUT;y++)for(x=0;x<LUT;x++)
@@ -788,6 +788,7 @@ int dm1_modern_gl_upload_materials(Dm1ModernGl *backend,
    g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
    g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);
    g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
+   state->brdfReady=1;
   }
  }
  state->materialsReady=1;
