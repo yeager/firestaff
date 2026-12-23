@@ -16,6 +16,7 @@
 #include "render_sdl_m11.h"
 #include "dm1_modern_scene.h"
 #include "dm1_modern_t447_item_probe.h"
+#include "dm1_modern_t447_door_probe.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -861,7 +862,9 @@ int main(void)
         strcmp(getenv("FIRESTAFF_DM1_NEXT_MUMMY_FRAME_AUDIT"), "1") == 0;
     const int itemProbe = getenv("FIRESTAFF_DM1_T447_ITEM_PROBE") &&
         strcmp(getenv("FIRESTAFF_DM1_T447_ITEM_PROBE"), "1") == 0;
-    const int diagnosticProbe = artProbe || nextFrameAudit || itemProbe;
+    const int doorProbe = getenv("FIRESTAFF_DM1_T447_DOOR_FRAME_PROBE") &&
+        strcmp(getenv("FIRESTAFF_DM1_T447_DOOR_FRAME_PROBE"), "1") == 0;
+    const int diagnosticProbe = artProbe || nextFrameAudit || itemProbe || doorProbe;
     M11_GameViewState state;
     static const M12_MenuInput route_to_c127[] = {
         M12_MENU_INPUT_UP, M12_MENU_INPUT_UP, M12_MENU_INPUT_UP,
@@ -1265,6 +1268,18 @@ int main(void)
         ? (unsigned int)(initialChampionHp -
                          state.world.party.champions[0].hp.current)
         : 0u;
+    if (doorProbe) {
+        Dm1ModernT447DoorProbeResult door = {0};
+        int ok = dm1_modern_t447_door_probe(&state, &door);
+        printf("T447 source door frames valid=%d union-owned=%u\n",
+               ok, door.unionOwned);
+        for (int i = 0; i < 3; ++i)
+            printf("  G%d rect=%d,%d %dx%d final-owned=%u\n",
+                   door.graphic[i], door.x[i], door.y[i],
+                   door.width[i], door.height[i], door.finalOwned[i]);
+        M11_GameView_Shutdown(&state);
+        return ok ? 0 : 1;
+    }
     if (itemProbe) {
         Dm1ModernT447ItemProbeResult item = {0};
         int ok = dm1_modern_t447_item_probe(&state, &item);
