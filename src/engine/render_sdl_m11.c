@@ -35,6 +35,7 @@
 #include "dm2_v2_gpu_frame_owner.h"
 #include "dm2_v2_live_scene.h"
 #include "dm2_v2_scene_embedded.h"
+#include "dm2_v2_wall_panel_embedded.h"
 #endif
 
 /* When the logical resolution is larger than this, fall back to a
@@ -1671,7 +1672,9 @@ void M11_Render_ClearNextViewportTexture(void)
     memset(&g_state.nextViewportRect, 0, sizeof(g_state.nextViewportRect));
 }
 
-int M11_Render_QueueDm2V2GpuScene(const struct DM2_V2_LiveScene *scene)
+static int m11_render_queue_dm2_v2_gpu_scene(
+    const struct DM2_V2_LiveScene *scene,
+    const struct DM2_V2_LiveWallBatch *walls)
 {
 #if defined(FIRESTAFF_EXPERIMENTAL_DM2_GPU_SCENE)
     DM2_V2_GPUSceneShaders shaders = {0};
@@ -1718,8 +1721,15 @@ int M11_Render_QueueDm2V2GpuScene(const struct DM2_V2_LiveScene *scene)
     frame.fog_color_density[1] = 0.085f;
     frame.fog_color_density[2] = 0.06f;
     frame.fog_color_density[3] = 0.16f;
-    if (!dm2_v2_gpu_frame_owner_draw(&g_state.dm2PreviewOwner,
-            &frame, &scene->mesh)) return 0;
+    if (walls) {
+        if (!dm2_v2_gpu_frame_owner_draw_with_walls(
+                &g_state.dm2PreviewOwner, &frame, &scene->mesh, walls,
+                dm2_v2_wall_panel_vertex_spirv,
+                sizeof(dm2_v2_wall_panel_vertex_spirv),
+                dm2_v2_wall_panel_fragment_spirv,
+                sizeof(dm2_v2_wall_panel_fragment_spirv))) return 0;
+    } else if (!dm2_v2_gpu_frame_owner_draw(&g_state.dm2PreviewOwner,
+                   &frame, &scene->mesh)) return 0;
     texture = dm2_v2_gpu_frame_owner_texture(&g_state.dm2PreviewOwner,
                                                g_state.renderer);
     if (!texture || M11_Render_SetNextViewportTexture(texture,
@@ -1733,8 +1743,21 @@ int M11_Render_QueueDm2V2GpuScene(const struct DM2_V2_LiveScene *scene)
     return 1;
 #else
     (void)scene;
+    (void)walls;
     return 0;
 #endif
+}
+
+int M11_Render_QueueDm2V2GpuScene(const struct DM2_V2_LiveScene *scene)
+{
+    return m11_render_queue_dm2_v2_gpu_scene(scene, NULL);
+}
+
+int M11_Render_QueueDm2V2GpuSceneWithWalls(
+    const struct DM2_V2_LiveScene *scene,
+    const struct DM2_V2_LiveWallBatch *walls)
+{
+    return walls ? m11_render_queue_dm2_v2_gpu_scene(scene, walls) : 0;
 }
 
 static int m11_draw_next_viewport_texture(int dest_x, int dest_y,

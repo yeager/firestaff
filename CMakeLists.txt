@@ -8730,6 +8730,18 @@ if(FIRESTAFF_EXPERIMENTAL_DM2_GPU_SCENE)
                     "${CMAKE_CURRENT_SOURCE_DIR}/tools/embed_dm2_scene_spirv.py")
         add_custom_target(dm2_v2_scene_embedded
             DEPENDS "${DM2_SCENE_EMBEDDED_H}")
+        set(DM2_WALL_EMBEDDED_H
+            "${CMAKE_CURRENT_BINARY_DIR}/dm2_v2_wall_panel_embedded.h")
+        add_custom_command(OUTPUT "${DM2_WALL_EMBEDDED_H}"
+            COMMAND "${Python3_EXECUTABLE}"
+                    "${CMAKE_CURRENT_SOURCE_DIR}/tools/embed_dm2_scene_spirv.py"
+                    "${DM2_WALL_EMBEDDED_H}"
+                    "${DM2_WALL_VERT_SPV}" "${DM2_WALL_FRAG_SPV}"
+                    dm2_v2_wall_panel
+            DEPENDS "${DM2_WALL_VERT_SPV}" "${DM2_WALL_FRAG_SPV}"
+                    "${CMAKE_CURRENT_SOURCE_DIR}/tools/embed_dm2_scene_spirv.py")
+        add_custom_target(dm2_v2_wall_panel_embedded
+            DEPENDS "${DM2_WALL_EMBEDDED_H}")
         add_executable(test_dm2_v2_gpu_m11_viewport
             tests/test_dm2_v2_gpu_m11_viewport.c)
         target_include_directories(test_dm2_v2_gpu_m11_viewport PRIVATE
@@ -8737,7 +8749,7 @@ if(FIRESTAFF_EXPERIMENTAL_DM2_GPU_SCENE)
         target_link_libraries(test_dm2_v2_gpu_m11_viewport PRIVATE
             firestaff_dm2_v2_gpu_scene firestaff_m11 SDL3::SDL3)
         add_dependencies(test_dm2_v2_gpu_m11_viewport
-            dm2_v2_scene_shaders)
+            dm2_v2_scene_shaders dm2_v2_wall_panel_shaders)
         if(NOT MSVC)
             target_compile_options(test_dm2_v2_gpu_m11_viewport PRIVATE
                 -Wall -Wextra -Werror)
@@ -8746,13 +8758,13 @@ if(FIRESTAFF_EXPERIMENTAL_DM2_GPU_SCENE)
             COMMAND test_dm2_v2_gpu_m11_viewport)
         set_tests_properties(dm2_v2_gpu_m11_viewport PROPERTIES
             SKIP_RETURN_CODE 77
-            ENVIRONMENT "SDL_VIDEODRIVER=offscreen;SDL_RENDER_DRIVER=gpu;FIRESTAFF_DM2_SCENE_VERT_SPV=${DM2_SCENE_VERT_SPV};FIRESTAFF_DM2_SCENE_FRAG_SPV=${DM2_SCENE_FRAG_SPV}"
+            ENVIRONMENT "SDL_VIDEODRIVER=offscreen;SDL_RENDER_DRIVER=gpu;FIRESTAFF_DM2_SCENE_VERT_SPV=${DM2_SCENE_VERT_SPV};FIRESTAFF_DM2_SCENE_FRAG_SPV=${DM2_SCENE_FRAG_SPV};FIRESTAFF_DM2_WALL_PANEL_VERT_SPV=${DM2_WALL_VERT_SPV};FIRESTAFF_DM2_WALL_PANEL_FRAG_SPV=${DM2_WALL_FRAG_SPV}"
             LABELS "dm2;gpu;viewport;offscreen;skip-safe")
         add_test(NAME dm2_v2_gpu_m11_software_fallback
             COMMAND test_dm2_v2_gpu_m11_viewport --software-fallback)
         set_tests_properties(dm2_v2_gpu_m11_software_fallback PROPERTIES
             SKIP_RETURN_CODE 77
-            ENVIRONMENT "SDL_VIDEODRIVER=offscreen;SDL_RENDER_DRIVER=software;FIRESTAFF_DM2_SCENE_VERT_SPV=${DM2_SCENE_VERT_SPV};FIRESTAFF_DM2_SCENE_FRAG_SPV=${DM2_SCENE_FRAG_SPV}"
+            ENVIRONMENT "SDL_VIDEODRIVER=offscreen;SDL_RENDER_DRIVER=software;FIRESTAFF_DM2_SCENE_VERT_SPV=${DM2_SCENE_VERT_SPV};FIRESTAFF_DM2_SCENE_FRAG_SPV=${DM2_SCENE_FRAG_SPV};FIRESTAFF_DM2_WALL_PANEL_VERT_SPV=${DM2_WALL_VERT_SPV};FIRESTAFF_DM2_WALL_PANEL_FRAG_SPV=${DM2_WALL_FRAG_SPV}"
             LABELS "dm2;gpu;viewport;software;offscreen;skip-safe")
         add_test(NAME dm2_v2_gpu_live_dos_cli_real_media
             COMMAND "${Python3_EXECUTABLE}"
@@ -8761,7 +8773,7 @@ if(FIRESTAFF_EXPERIMENTAL_DM2_GPU_SCENE)
                 "$<TARGET_FILE:test_dm2_v2_gpu_m11_viewport>")
         set_tests_properties(dm2_v2_gpu_live_dos_cli_real_media PROPERTIES
             SKIP_RETURN_CODE 77
-            ENVIRONMENT "FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip;FIRESTAFF_DM2_SCENE_VERT_SPV=${DM2_SCENE_VERT_SPV};FIRESTAFF_DM2_SCENE_FRAG_SPV=${DM2_SCENE_FRAG_SPV}"
+            ENVIRONMENT "FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip;FIRESTAFF_DM2_SCENE_VERT_SPV=${DM2_SCENE_VERT_SPV};FIRESTAFF_DM2_SCENE_FRAG_SPV=${DM2_SCENE_FRAG_SPV};FIRESTAFF_DM2_WALL_PANEL_VERT_SPV=${DM2_WALL_VERT_SPV};FIRESTAFF_DM2_WALL_PANEL_FRAG_SPV=${DM2_WALL_FRAG_SPV}"
             LABELS "dm2;gpu;viewport;dos;real-media;offscreen;skip-safe")
         add_dependencies(test_dm2_v2_gpu_door_material dm2_v2_door_panel_shaders)
         add_executable(test_dm2_v2_gpu_door_depth
@@ -9270,6 +9282,9 @@ if(TARGET dm2_v2_scene_embedded)
     target_compile_definitions(firestaff_m11 PRIVATE
         FIRESTAFF_EXPERIMENTAL_DM2_GPU_SCENE=1)
     add_dependencies(firestaff_m11 dm2_v2_scene_embedded)
+endif()
+if(TARGET dm2_v2_wall_panel_embedded)
+    add_dependencies(firestaff_m11 dm2_v2_wall_panel_embedded)
 endif()
 if(NOT MSVC)
     target_compile_options(firestaff_m11 PRIVATE -Wall -Wextra -O2)

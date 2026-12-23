@@ -173,6 +173,7 @@ int  M11_Render_PresentIndexed(const unsigned char* framebuffer,
                                int logicalHeight);
 struct SDL_Texture;
 struct DM2_V2_LiveScene;
+struct DM2_V2_LiveWallBatch;
 /* Borrow one same-renderer texture for the next successful indexed present.
  * Coordinates are in the 320x200 source page; the caller owns the texture.
  * DM2 supplies these coordinates from its mounted RECT_7 receipt. */
@@ -183,6 +184,9 @@ void M11_Render_ClearNextViewportTexture(void);
  * GPU device, then queue it for one DM2 dungeon present. Returns zero when
  * the build or backend lacks the experimental GPU path. */
 int M11_Render_QueueDm2V2GpuScene(const struct DM2_V2_LiveScene *scene);
+int M11_Render_QueueDm2V2GpuSceneWithWalls(
+    const struct DM2_V2_LiveScene *scene,
+    const struct DM2_V2_LiveWallBatch *walls);
 /* Queue one source-local RGBA layer for the next indexed presentation.
  * Pixels use RGBA byte order; alpha zero leaves the game pixel unchanged. */
 /* Apply the pending pointer overlay to a native RGBA frame and consume it. */

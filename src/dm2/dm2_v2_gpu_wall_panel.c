@@ -16,6 +16,8 @@ int dm2_v2_gpu_wall_panel_init(DM2_V2_GPUWallPanel *panel,
         !fragment_code || !fragment_size) return 0;
     memset(panel, 0, sizeof(*panel));
     panel->device = device;
+    panel->encode_srgb_output =
+        color_format == SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
     shader.entrypoint = "main";
     shader.format = SDL_GPU_SHADERFORMAT_SPIRV;
     shader.stage = SDL_GPU_SHADERSTAGE_VERTEX;
@@ -104,6 +106,7 @@ int dm2_v2_gpu_wall_panel_draw(DM2_V2_GPUWallPanel *panel,
     fragment_uniform[6] = snapshot->destination_width;
     fragment_uniform[7] = snapshot->destination_height;
     fragment_uniform[8] = snapshot->mirror_flip;
+    fragment_uniform[9] = panel->encode_srgb_output;
     target.texture = color;
     target.load_op = load_op;
     target.store_op = SDL_GPU_STOREOP_STORE;

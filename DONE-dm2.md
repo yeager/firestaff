@@ -4162,3 +4162,21 @@ display curve after direct-light shading and distance fog. The indexed V1 HUD
 is composited outside that pass. Local SPIR-V compilation and the offscreen GPU
 viewport and software-fallback tests pass. This does not establish HDRI,
 texture maps, shadows, bloom, temporal filtering, or visual parity.
+
+## Optional DM2 V2 live wall panel composition
+
+The opt-in DOS New Game GPU preview now captures the accepted wall batch,
+uploads all source RGBA panels, and draws them in SKProject pass order over its
+provisional mesh. A failed batch capture leaves the indexed V1 presentation
+in place. The wall shader encodes sRGB samples when the live target is UNORM;
+its stand-alone sRGB-target path remains unchanged. Local shader compilation,
+an offscreen midtone pixel check, the source-panel GPU readback, the original
+DOS batch check, and the live DOS New Game GPU CLI check pass. This establishes
+the screen-space panel path, not physical wall UVs, PBR surface maps, or
+original-executable visual parity.
+An exact-pixel GPU material cache retains up to 20 panel textures and 32 MiB
+per renderer, evicts only images unused in the current draw, and releases all
+entries with the renderer. The offscreen test confirms that a repeated frame
+reuses its texture without a second upload. It also checks that a rejected
+batch leaves the cache unchanged and a cancelled command removes its new
+texture and restores hit recency. Live frame timing remains unmeasured.

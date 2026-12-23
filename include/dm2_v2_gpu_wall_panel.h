@@ -9,6 +9,7 @@ typedef struct DM2_V2_GPUWallPanel {
     SDL_GPUDevice *device;
     SDL_GPUGraphicsPipeline *pipeline;
     SDL_GPUSampler *sampler;
+    int encode_srgb_output;
 } DM2_V2_GPUWallPanel;
 
 int dm2_v2_gpu_wall_panel_init(DM2_V2_GPUWallPanel *panel,

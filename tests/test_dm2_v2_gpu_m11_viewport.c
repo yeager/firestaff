@@ -61,7 +61,9 @@ int main(int argc, char **argv)
     uint8_t framebuffer[M11_FB_BYTES];
     uint8_t palette[256][3] = {{0}};
     uint8_t *vertex_code = NULL, *fragment_code = NULL;
+    uint8_t *wall_vertex = NULL, *wall_fragment = NULL;
     size_t vertex_size = 0u, fragment_size = 0u;
+    size_t wall_vertex_size = 0u, wall_fragment_size = 0u;
     SDL_Renderer *renderer = NULL;
     SDL_GPUDevice *device;
     SDL_Texture *wrapped;
@@ -69,14 +71,26 @@ int main(int argc, char **argv)
     DM2_V2_GPUSceneShaders shaders = {0};
     DM2_V2_GPUSceneFrame frame = {0};
     DM2_V2_LiveScene live_scene = {0};
+    DM2_V2_LiveWallBatch walls = {0};
+    DM2_V2_WallMaterialSnapshot wall = {0};
+    uint8_t wall_rgba[16] = {
+        128, 64, 32, 255, 128, 64, 32, 255,
+        128, 64, 32, 255, 128, 64, 32, 255
+    };
     uint8_t unfogged[3], fogged[3];
+    uint64_t cache_epoch_before = 0u;
     int result = 1;
 
     vertex_code = read_shader(getenv("FIRESTAFF_DM2_SCENE_VERT_SPV"),
                               &vertex_size);
     fragment_code = read_shader(getenv("FIRESTAFF_DM2_SCENE_FRAG_SPV"),
                                 &fragment_size);
-    if (!vertex_code || !fragment_code) goto done;
+    wall_vertex = read_shader(getenv("FIRESTAFF_DM2_WALL_PANEL_VERT_SPV"),
+                              &wall_vertex_size);
+    wall_fragment = read_shader(getenv("FIRESTAFF_DM2_WALL_PANEL_FRAG_SPV"),
+                                &wall_fragment_size);
+    if (!vertex_code || !fragment_code || !wall_vertex ||
+        !wall_fragment) goto done;
     memset(framebuffer, 1, sizeof(framebuffer));
     palette[1][0] = palette[1][1] = palette[1][2] = 255u;
     if (M11_Render_InitWithWindowMode(320, 200, M11_SCALE_STRETCH,
@@ -183,6 +197,64 @@ int main(int argc, char **argv)
         M11_Render_PresentIndexed(framebuffer, 320, 200) != M11_RENDER_OK ||
         !read_rgb(renderer, 112, 108, fogged) ||
         memcmp(unfogged, fogged, sizeof(fogged)) == 0) goto done;
+    wall.rgba = wall_rgba;
+    wall.rgba_size = sizeof(wall_rgba);
+    wall.width = wall.height = 2u;
+    wall.source_width = wall.source_height = 2u;
+    wall.destination_x = wall.destination_y = 8u;
+    wall.destination_width = wall.destination_height = 2u;
+    wall.rgb8_hash = 1u;
+    walls.panels[0] = &wall;
+    walls.count = 1u;
+    walls.mask = 1u;
+    walls.frame_generation = 1u;
+    walls.map_load_token = 1u;
+    walls.palette_hash = 1u;
+    walls.wall_plan_hash = 1u;
+    walls.rgb8_hash = 1u;
+    live_scene.mesh.count = 0u;
+    if (!dm2_v2_gpu_frame_owner_draw_with_walls(&owner, &frame,
+            &live_scene.mesh, &walls, wall_vertex, wall_vertex_size,
+            wall_fragment, wall_fragment_size) ||
+        M11_Render_SetNextViewportTexture(wrapped, 0, 40, 224, 136) !=
+            M11_RENDER_OK ||
+        M11_Render_PresentIndexed(framebuffer, 320, 200) != M11_RENDER_OK ||
+        !pixel_is(renderer, 8, 48, 128, 64, 32) ||
+        !pixel_is(renderer, 12, 48, 255, 255, 255) ||
+        !pixel_is(renderer, 8, 39, 255, 255, 255) ||
+        owner.wall_cache.uploads != 1u) goto done;
+    if (!dm2_v2_gpu_frame_owner_draw_with_walls(&owner, &frame,
+            &live_scene.mesh, &walls, wall_vertex, wall_vertex_size,
+            wall_fragment, wall_fragment_size) ||
+        owner.wall_cache.uploads != 1u ||
+        M11_Render_SetNextViewportTexture(wrapped, 0, 40, 224, 136) !=
+            M11_RENDER_OK ||
+        M11_Render_PresentIndexed(framebuffer, 320, 200) != M11_RENDER_OK ||
+        !pixel_is(renderer, 8, 48, 128, 64, 32)) goto done;
+    cache_epoch_before = owner.wall_cache.entries[0].last_epoch;
+    wall_rgba[0] = 64u;
+    walls.count = 2u;
+    if (dm2_v2_gpu_frame_owner_draw_with_walls(&owner, &frame,
+            &live_scene.mesh, &walls, wall_vertex, wall_vertex_size,
+            wall_fragment, wall_fragment_size) ||
+        owner.wall_cache.uploads != 1u || owner.wall_cache.count != 1u)
+        goto done;
+    walls.count = 1u;
+    live_scene.mesh.source_hash = 0u;
+    if (dm2_v2_gpu_frame_owner_draw_with_walls(&owner, &frame,
+            &live_scene.mesh, &walls, wall_vertex, wall_vertex_size,
+            wall_fragment, wall_fragment_size) ||
+        owner.wall_cache.uploads != 1u || owner.wall_cache.count != 1u ||
+        owner.wall_cache.entries[0].last_epoch != cache_epoch_before)
+        goto done;
+    wall_rgba[0] = 128u;
+    if (dm2_v2_gpu_frame_owner_draw_with_walls(&owner, &frame,
+            &live_scene.mesh, &walls, wall_vertex, wall_vertex_size,
+            wall_fragment, wall_fragment_size) ||
+        owner.wall_cache.uploads != 1u || owner.wall_cache.count != 1u ||
+        owner.wall_cache.entries[0].last_epoch != cache_epoch_before)
+        goto done;
+    live_scene.mesh.source_hash = 1u;
     puts("PASS: same-device GPU scene is presented once inside DM2 RECT_7");
     result = 0;
 done:
@@ -191,5 +263,7 @@ done:
     M11_Render_Shutdown();
     free(vertex_code);
     free(fragment_code);
+    free(wall_vertex);
+    free(wall_fragment);
     return result;
 }
