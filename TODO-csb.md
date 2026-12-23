@@ -3608,11 +3608,10 @@ including both CPU convolution and GPU texture uploads, in live M11.
 An optional TAA resolve is now verified in the isolated GPU viewport for
 static original actors and a shifted projection. Connect its enable/reset
 policy to V2.2 mode and live camera lifetime; measure moving actors,
-disocclusion, palette cycles and frame pacing. Actor geometry or aspect
-changes currently reset all history rather than providing per-actor motion
-vectors. A bounded camera-velocity blur is now verified in the isolated
-renderer, but source-driven actor translation vectors and live M11 motion
-blur policy remain open.
+disocclusion, palette cycles and frame pacing. Actor geometry and aspect
+changes reset history; bounded translation now supplies actor motion in the
+isolated renderer. Live actor identity, actual source movement and M11
+motion-blur policy remain open.
 The isolated V2.2 renderer now adds subtle near-depth contact occlusion
 to the shared scene/actor display. A real light-space shadow pass, light
 placement from source state, wall/door shadow behavior and authenticated
@@ -3709,3 +3708,7 @@ Thing classes and live palette/animation changes remain unsupported.
 The Linux CMake build now compiles the separate V2.2 GPU bridge; link it into
 M11 only with a tested V2.2 admission and frame lifetime route. Verify the
 final executable link and original-media gameplay on both F31 editions.
+The offscreen motion buffer now tracks bounded same-index actor translations.
+Bind live group/member identity before relying on temporal history when
+similarly shaped actors reorder, and verify an authentic moving-creature
+sequence against an emulator gameplay capture.

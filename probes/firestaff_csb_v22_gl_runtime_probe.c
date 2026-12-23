@@ -137,6 +137,7 @@ int main(int argc, char **argv)
     size_t temporal_blend_changed = 0;
     size_t camera_reprojection_changed = 0;
     size_t motion_blur_changed = 0;
+    size_t actor_motion_blur_changed = 0;
     size_t viewport_motion_changed = 0;
     size_t viewport_contact_changed = 0;
     size_t viewport_temporal_changed = 0;
@@ -1014,6 +1015,61 @@ int main(int argc, char **argv)
             !csb_v22_gl_renderer_set_temporal_aa(&renderer, 0))
             goto cleanup;
     }
+    {
+        int vertex;
+        memcpy(actor_packet, group_packets, sizeof(*actor_packet));
+        group_draws[0].packet = actor_packet;
+        if (!csb_v22_gl_renderer_set_temporal_aa(&renderer, 1) ||
+            !csb_v22_gl_renderer_set_temporal_weight(&renderer, 0.0f) ||
+            !csb_v22_gl_renderer_draw_with_actors(
+                &renderer, &packet, group_draws, active_actor_count,
+                view_projection, first, pixels, WIDTH * 4)) goto cleanup;
+        for (vertex = 0; vertex < actor_packet->vertex_count; ++vertex)
+            actor_packet->vertices[
+                vertex * CSB_V22_ACTOR_PACKET_VERTEX_FLOATS] += 0.10f;
+        if (!csb_v22_gl_renderer_draw_with_actors(
+                &renderer, &packet, group_draws, active_actor_count,
+                view_projection, saved, pixels, WIDTH * 4)) goto cleanup;
+        for (vertex = 0; vertex < actor_packet->vertex_count; ++vertex)
+            actor_packet->vertices[
+                vertex * CSB_V22_ACTOR_PACKET_VERTEX_FLOATS] -= 0.10f;
+        if (!csb_v22_gl_renderer_reset_temporal_aa(&renderer) ||
+            !csb_v22_gl_renderer_draw_with_actors(
+                &renderer, &packet, group_draws, active_actor_count,
+                view_projection, first, pixels, WIDTH * 4)) goto cleanup;
+        for (vertex = 0; vertex < actor_packet->vertex_count; ++vertex)
+            actor_packet->vertices[
+                vertex * CSB_V22_ACTOR_PACKET_VERTEX_FLOATS] += 0.10f;
+        if (!csb_v22_gl_renderer_draw_with_actors(
+                &renderer, &packet, group_draws, active_actor_count,
+                view_projection, second, pixels, WIDTH * 4) ||
+            memcmp(saved, second, pixels) != 0) goto cleanup;
+        for (vertex = 0; vertex < actor_packet->vertex_count; ++vertex)
+            actor_packet->vertices[
+                vertex * CSB_V22_ACTOR_PACKET_VERTEX_FLOATS] -= 0.10f;
+        if (!csb_v22_gl_renderer_set_motion_blur(&renderer, 1.0f) ||
+            !csb_v22_gl_renderer_reset_temporal_aa(&renderer) ||
+            !csb_v22_gl_renderer_draw_with_actors(
+                &renderer, &packet, group_draws, active_actor_count,
+                view_projection, first, pixels, WIDTH * 4)) goto cleanup;
+        for (vertex = 0; vertex < actor_packet->vertex_count; ++vertex)
+            actor_packet->vertices[
+                vertex * CSB_V22_ACTOR_PACKET_VERTEX_FLOATS] += 0.10f;
+        if (!csb_v22_gl_renderer_draw_with_actors(
+                &renderer, &packet, group_draws, active_actor_count,
+                view_projection, second, pixels, WIDTH * 4)) goto cleanup;
+        if (!write_capture(getenv("FIRESTAFF_CSB_V22_ACTOR_MOTION_BASE"), saved) ||
+            !write_capture(getenv("FIRESTAFF_CSB_V22_ACTOR_MOTION_BLUR"), second))
+            goto cleanup;
+        for (i = 0; i < pixels; i += 4)
+            actor_motion_blur_changed +=
+                memcmp(saved + i, second + i, 3u) != 0;
+        group_draws[0].packet = &group_packets[0];
+        if (actor_motion_blur_changed < 100u ||
+            !csb_v22_gl_renderer_set_motion_blur(&renderer, 0.0f) ||
+            !csb_v22_gl_renderer_set_temporal_aa(&renderer, 0))
+            goto cleanup;
+    }
     if (!csb_v22_gl_viewport_draw(&viewport, profile, runtime,
                                    initial_palette, view_projection,
                                    saved, pixels, WIDTH * 4,
@@ -1186,7 +1242,7 @@ int main(int argc, char **argv)
         printf("CSB V2.2 original F31 D4C GPU viewport delta=%zu\n",
                d4_delta_pixels);
     }
-    printf("CSB V2.2 reusable GL: door=%d entrance=%d active=%d actors=%d uploads=%llu changed=%zu transitions=%zu palette_changed=%zu atmosphere_changed=%zu bloom_changed=%zu contact_changed=%zu viewport_contact_changed=%zu reflection_changed=%zu diffuse_ibl_changed=%zu integrated_reflection_changed=%zu temporal_changed=%zu temporal_blend_changed=%zu camera_reprojection_changed=%zu motion_blur_changed=%zu viewport_temporal_changed=%zu viewport_motion_changed=%zu exposure_changed=%zu actor_changed=%zu group_changed=%zu active_changed=%zu turn_changed=%zu rock_changed=%zu rock_attack_changed=%zu viewport=door/entrance/palette/invalid/unresolved-gate/active-mummy/rockpile restored=yes\n",
+    printf("CSB V2.2 reusable GL: door=%d entrance=%d active=%d actors=%d uploads=%llu changed=%zu transitions=%zu palette_changed=%zu atmosphere_changed=%zu bloom_changed=%zu contact_changed=%zu viewport_contact_changed=%zu reflection_changed=%zu diffuse_ibl_changed=%zu integrated_reflection_changed=%zu temporal_changed=%zu temporal_blend_changed=%zu camera_reprojection_changed=%zu motion_blur_changed=%zu actor_motion_blur_changed=%zu viewport_temporal_changed=%zu viewport_motion_changed=%zu exposure_changed=%zu actor_changed=%zu group_changed=%zu active_changed=%zu turn_changed=%zu rock_changed=%zu rock_attack_changed=%zu viewport=door/entrance/palette/invalid/unresolved-gate/active-mummy/rockpile restored=yes\n",
            quads, entrance_quads, active_quads, active_actor_count,
            (unsigned long long)cached_uploads,
            changed, transitions, palette_changed,
@@ -1196,6 +1252,7 @@ int main(int argc, char **argv)
            diffuse_ibl_changed, integrated_reflection_changed,
            temporal_changed, temporal_blend_changed,
            camera_reprojection_changed, motion_blur_changed,
+           actor_motion_blur_changed,
            viewport_temporal_changed, viewport_motion_changed,
            exposure_changed, actor_changed,
            group_changed, active_changed, turn_changed, rock_changed,

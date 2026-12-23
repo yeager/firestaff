@@ -74,8 +74,9 @@ int csb_v22_gl_renderer_set_temporal_weight(
     CSB_V22_GLRenderer *renderer, float weight);
 int csb_v22_gl_renderer_reset_temporal_aa(CSB_V22_GLRenderer *renderer);
 
-/* Camera-velocity blur of the resolved HDR image, with depth rejection and
- * an eight-pixel maximum radius. Requires valid temporal history. */
+/* Camera and source-actor translation blur of resolved HDR, with depth
+ * rejection and an eight-pixel maximum radius. Requires temporal history;
+ * shape changes and long jumps invalidate it. */
 int csb_v22_gl_renderer_set_motion_blur(
     CSB_V22_GLRenderer *renderer, float strength);
 

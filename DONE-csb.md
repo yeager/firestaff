@@ -8323,3 +8323,23 @@ through the generated CMake build with the installed OpenGL and SDL3 headers.
 The focused actor-detail test is also registered in CTest and passes.
 The GPU target is excluded from the default build and is not linked into
 M11; the production 3D route and final link remain unverified.
+
+## V2.2 bounded actor translation motion
+
+The isolated GPU renderer now retains temporal history when a source actor
+packet translates without changing its shape or source aspect. ReDMCSB
+`DUNVIEW.C` F0115:5220-5257 reads the live group cells and F0115:5319-5394
+selects the aspect. The previous actor origin feeds the shared depth-aware
+motion buffer; altered meshes, source pixels and jumps beyond 1.1 world
+units still reset history. A subpixel velocity threshold suppresses
+blur from rasterization noise in static scene pixels.
+
+The original English and Japanese F31 GPU probes pass. A controlled 0.1-unit
+translation of an original mummy aspect changes 6,189 RGB pixels only in
+its screen region (x=337..420, y=133..283) when blur is enabled, after
+an exact reset-repeat comparison with blur disabled. The resulting capture
+was visually inspected. An original-media static temporal run measured
+1.865 ms p95, and a moving-camera blur run 1.848 ms p95, each over 120
+offscreen frames on the local integrated GPU. This tests a synthetic move
+of an authentic actor aspect, not live creature movement or same-state
+emulator parity. Same-index tracking can misassociate reordering actors.

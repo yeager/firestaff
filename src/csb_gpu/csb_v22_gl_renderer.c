@@ -36,6 +36,8 @@ typedef struct CSB_V22_GLState {
     int temporal_aa, history_valid, history_index;
     unsigned int jitter_index;
     float previous_view_projection[16], previous_jitter[2];
+    float previous_actor_x[CSB_V22_GL_MAX_ACTORS];
+    float previous_actor_z[CSB_V22_GL_MAX_ACTORS];
     uint64_t history_signature;
     GLuint scene_program, temporal_program, display_program;
     GLuint vao, vbo;
@@ -75,6 +77,7 @@ static const char scene_fragment_source[] =
     "uniform sampler2D brdf_lut;\n"
     "uniform float atmosphere_density,reflection_blur,diffuse_ibl_strength,integrated_reflection;\n"
     "uniform mat4 previous_view_projection; uniform vec2 previous_jitter;\n"
+    "uniform vec3 previous_world_offset;\n"
     "const float pi=3.14159265359;\n"
     "vec2 env_uv(vec3 d){d=normalize(d);return vec2(atan(d.z,d.x)/"
     "(2.0*pi)+0.5,acos(clamp(d.y,-1.0,1.0))/pi);}\n"
@@ -118,7 +121,8 @@ static const char scene_fragment_source[] =
     "float transmission=exp(-atmosphere_density*distance_to_eye);\n"
     "vec3 fog_light=texture(environment_map,env_uv(vec3(0.0,0.0,-1.0))).rgb;\n"
     "result=vec4(mix(fog_light,radiance,transmission),1.0);"
-    "vec4 old=previous_view_projection*vec4(world_pos,1.0);"
+    "vec4 old=previous_view_projection*"
+    "vec4(world_pos+previous_world_offset,1.0);"
     "vec3 ndc=old.xyz/max(old.w,0.00001);"
     "motion=vec4((ndc.xy+previous_jitter)*0.5+0.5,"
     "ndc.z*0.5+0.5,old.w>0.0?1.0:0.0);}\n";
@@ -165,6 +169,7 @@ static const char display_fragment_source[] =
     "vec2 px=1.0/vec2(textureSize(hdr_scene,0));"
     "vec2 velocity=clamp((uv-motion.xy-jitter_delta_uv)*"
     "motion_blur_strength,-8.0*px,8.0*px);"
+    "if(length(velocity/px)>0.75){"
     "float center_depth=texture(scene_depth,uv).r;"
     "vec3 total=radiance;float count=1.0;"
     "for(int k=1;k<=4;k++){vec2 p=uv-velocity*(float(k)/4.0);"
@@ -172,7 +177,7 @@ static const char display_fragment_source[] =
     "all(lessThanEqual(p,vec2(1.0)))&&"
     "abs(texture(scene_depth,p).r-center_depth)<0.0025){"
     "total+=texture(hdr_scene,p).rgb;count+=1.0;}}"
-    "radiance=total/count;}}\n"
+    "radiance=total/count;}}}\n"
     "if(contact_occlusion_strength>0.0){"
     "float center=texture(scene_depth,uv).r;"
     "float scale=max(fwidth(center),0.00005);"
@@ -770,6 +775,28 @@ static uint64_t hash_bytes(uint64_t hash, const void *bytes, size_t count)
     return hash;
 }
 
+static uint64_t hash_actor_shape(uint64_t hash,
+                                 const CSB_V22_ActorPacket *packet)
+{
+    float origin_x = packet->vertices[0];
+    float origin_z = packet->vertices[2];
+    int vertex;
+    /* ReDMCSB DUNVIEW.C F0115:5220-5257 reads live group cells and
+     * 5319-5394 chooses the aspect. Keep temporal history across only a
+     * translated source actor; an aspect/mesh change invalidates it. */
+    for (vertex = 0; vertex < packet->vertex_count; ++vertex) {
+        const float *point = packet->vertices +
+            vertex * CSB_V22_ACTOR_PACKET_VERTEX_FLOATS;
+        int32_t x = (int32_t)lroundf((point[0] - origin_x) * 4096.0f);
+        int32_t z = (int32_t)lroundf((point[2] - origin_z) * 4096.0f);
+        hash = hash_bytes(hash, &x, sizeof(x));
+        hash = hash_bytes(hash, &z, sizeof(z));
+        hash = hash_bytes(hash, &point[1], sizeof(float));
+        hash = hash_bytes(hash, &point[3], 5u * sizeof(float));
+    }
+    return hash;
+}
+
 static float halton(unsigned int index, unsigned int base)
 {
     float result = 0.0f, fraction = 1.0f / base;
@@ -832,9 +859,7 @@ static int draw_internal(
                                    sizeof(actor->width));
             signature = hash_bytes(signature, &actor->height,
                                    sizeof(actor->height));
-            signature = hash_bytes(signature, actor->packet->vertices,
-                (size_t)actor->packet->vertex_count *
-                CSB_V22_ACTOR_PACKET_VERTEX_FLOATS * sizeof(float));
+            signature = hash_actor_shape(signature, actor->packet);
             signature = hash_bytes(signature, actor->rgba,
                 (size_t)actor->width * actor->height * 4u);
         }
@@ -842,6 +867,18 @@ static int draw_internal(
             state->history_valid = 0;
             state->jitter_index = 0;
         }
+        if (state->history_valid)
+            for (actor_index = 0; actor_index < actor_count; ++actor_index) {
+                float dx = state->previous_actor_x[actor_index] -
+                    actors[actor_index].packet->vertices[0];
+                float dz = state->previous_actor_z[actor_index] -
+                    actors[actor_index].packet->vertices[2];
+                if (dx * dx + dz * dz > 1.21f) {
+                    state->history_valid = 0;
+                    state->jitter_index = 0;
+                    break;
+                }
+            }
         jitter[0] = 2.0f * (halton(state->jitter_index + 1u, 2u) - 0.5f) /
                     state->width;
         jitter[1] = 2.0f * (halton(state->jitter_index + 1u, 3u) - 0.5f) /
@@ -904,6 +941,8 @@ static int draw_internal(
     glUniform2fv(glGetUniformLocation(state->scene_program,
                                       "previous_jitter"), 1,
                  state->history_valid ? state->previous_jitter : jitter);
+    glUniform3f(glGetUniformLocation(state->scene_program,
+                                    "previous_world_offset"), 0.0f, 0.0f, 0.0f);
     glDrawArrays(GL_TRIANGLES, 0, packet->vertex_count);
     for (actor_index = 0; actor_index < actor_count; ++actor_index) {
         const CSB_V22_GLActorDraw *actor = &actors[actor_index];
@@ -920,6 +959,15 @@ static int draw_internal(
         glBindTexture(GL_TEXTURE_2D, actor_texture);
         glActiveTexture(GL_TEXTURE1);
         glBindTexture(GL_TEXTURE_2D, actor_detail);
+        glUniform3f(glGetUniformLocation(state->scene_program,
+                                        "previous_world_offset"),
+                    state->history_valid
+                        ? state->previous_actor_x[actor_index] -
+                          actor->packet->vertices[0] : 0.0f,
+                    0.0f,
+                    state->history_valid
+                        ? state->previous_actor_z[actor_index] -
+                          actor->packet->vertices[2] : 0.0f);
         glBindBuffer(GL_ARRAY_BUFFER, state->vbo);
         glBufferData(GL_ARRAY_BUFFER,
                      (GLsizeiptr)actor->packet->vertex_count *
@@ -1021,6 +1069,12 @@ static int draw_internal(
                sizeof(state->previous_view_projection));
         memcpy(state->previous_jitter, jitter, sizeof(jitter));
         state->history_signature = signature;
+        for (actor_index = 0; actor_index < actor_count; ++actor_index) {
+            state->previous_actor_x[actor_index] =
+                actors[actor_index].packet->vertices[0];
+            state->previous_actor_z[actor_index] =
+                actors[actor_index].packet->vertices[2];
+        }
         state->history_index = temporal_index;
         state->history_valid = 1;
         state->jitter_index = (state->jitter_index + 1u) & 7u;
