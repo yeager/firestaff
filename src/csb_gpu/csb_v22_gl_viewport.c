@@ -497,7 +497,7 @@ static int prepare_scene_actors(
                     !csb_v22_mummy_mesh_build(
                         cached->rgba, (size_t)width * height * 4u,
                         width, height, &cached->mesh)) return -1;
-                /* The source image is a small C15 overlay. V2.2 lifts
+                /* The F31 source image is an M614 C15 overlay. V2.2 lifts
                  * its shallow silhouette around the eye line while
                  * scaling it relative to the 82-pixel Mummy source. */
                 for (quad = 0; quad < cached->mesh.quad_count; ++quad)

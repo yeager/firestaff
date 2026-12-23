@@ -28,12 +28,12 @@ static uint8_t *read_bounded(const char *path, size_t *size)
     return bytes;
 }
 
-static int check_edition(const char *path)
+static int check_edition(const char *path, int japanese)
 {
-    static const int widths[3] = {14, 16, 14};
-    static const int heights[3] = {28, 19, 28};
-    static const uint32_t hashes[3] = {
-        0xe1adb79bu, 0xbc0dc08au, 0x841e8fc5u
+    int widths[3] = {145, 112, 147};
+    static const int heights[3] = {111, 97, 91};
+    uint32_t hashes[3] = {
+        0xaaedd752u, 0xe7c7753fu, 0x76180a57u
     };
     uint8_t palette[256][3] = {{0}};
     uint8_t indexed[CSB_V22_F31_MUMMY_MAX_RGBA_BYTES / 4];
@@ -44,13 +44,14 @@ static int check_edition(const char *path)
     size_t graphics_size, pixel;
     int aspect, width, height, remapped = 0, ok = 0;
     graphics = read_bounded(path, &graphics_size);
+    if (japanese) { widths[0] = 146; hashes[0] = 0xa739c198u; }
     if (!graphics) return 0;
     for (aspect = 0; aspect < 64; ++aspect)
         palette[aspect][0] = palette[aspect][1] =
             palette[aspect][2] = (uint8_t)aspect;
     for (aspect = 0; aspect < 3; ++aspect) {
         if (!csb_v1_fmtowns_graphics_decode_item(
-                graphics, graphics_size, (uint16_t)(348 + aspect),
+                graphics, graphics_size, (uint16_t)(486 + aspect),
                 indexed, sizeof(indexed), &receipt) ||
             receipt.width != widths[aspect] ||
             receipt.height != heights[aspect] ||
@@ -69,7 +70,7 @@ static int check_edition(const char *path)
     if (!csb_v22_fmtowns_explosion_aspect_build(
             graphics, graphics_size, palette, 3,
             rgba, sizeof(rgba), &width, &height) ||
-        width != 14 || height != 28)
+        width != 147 || height != 91)
         goto cleanup;
     for (pixel = 0; pixel < receipt.pixel_count; ++pixel) {
         uint8_t source_index = indexed[pixel];
@@ -86,9 +87,8 @@ static int check_edition(const char *path)
                           poison + pixel * 4u, 4u) != 0)
             goto cleanup;
     }
-    /* F31 item 350 contains no source index 6 or 7 in either edition,
-     * so G0212's smoke remap is byte-identical to poison in this image. */
-    if (remapped != 0) goto cleanup;
+    /* F31 item 488 contains indices 6 and 7; smoke remaps them. */
+    if (remapped != 5801) goto cleanup;
     memset(rgba, 0x5au, sizeof(rgba));
     width = 17; height = 19;
     if (csb_v22_fmtowns_explosion_aspect_build(
@@ -104,8 +104,8 @@ cleanup:
 
 int main(int argc, char **argv)
 {
-    if (argc != 3 || !check_edition(argv[1]) ||
-        !check_edition(argv[2])) {
+    if (argc != 3 || !check_edition(argv[1], 0) ||
+        !check_edition(argv[2], 1)) {
         fputs("FAIL: CSB V2.2 F31 source explosion materials\n", stderr);
         return 1;
     }

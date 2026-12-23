@@ -39,7 +39,7 @@ static int build_source_aspect_with_palette_change(
             graphics, graphics_size, (uint16_t)item,
             indexed, sizeof(indexed), &receipt) ||
         receipt.width == 0 || receipt.height == 0 ||
-        receipt.width > 144 || receipt.height > 101 ||
+        receipt.width > 160 || receipt.height > 112 ||
         (required = receipt.pixel_count * 4u) > output_size)
         return 0;
     if (palette_change)
@@ -547,7 +547,7 @@ int csb_v22_fmtowns_explosion_aspect_build(
     uint8_t *output_rgba, size_t output_size,
     int *out_width, int *out_height)
 {
-    /* ReDMCSB DEFS.H:2318 sets F31 M614 to 348; DUNVIEW.C
+    /* ReDMCSB DEFS.H:2389 sets F31 M614 to 486; DUNVIEW.C
      * F0115:5955-5964,6020 selects fire/spell/poison/smoke. F0114:
      * 4525-4542 reuses poison's native pixels for smoke with G0212's
      * F31 palette remap at DUNVIEW.C:1533. F0115:6193 masks index 10. */
@@ -557,7 +557,7 @@ int csb_v22_fmtowns_explosion_aspect_build(
     if (aspect < 0 || aspect > 3) return 0;
     return build_source_aspect_with_palette_change(
         graphics, graphics_size, palette_rgb6,
-        (unsigned)(348 + (aspect < 3 ? aspect : 2)), 10u,
+        (unsigned)(486 + (aspect < 3 ? aspect : 2)), 10u,
         aspect == 3 ? smoke_palette_change : NULL,
         output_rgba, output_size, out_width, out_height);
 }
