@@ -1537,6 +1537,12 @@ static int check_original_pc34_front_mirror(const M11_GameLaunchSpec* spec)
     size_t originalSize = 0;
     const M11_AssetSlot *mirror, *portraits;
     const unsigned char *zone, *portraitZone;
+    /* ReDMCSB VIDEODRV.C G8175 set 8/set 12, row C00_LIGHT0.
+     * DUNVIEW.C F0093/F0097 installs these for colors 9/10 on a map
+     * with no allowed creature types (the original Hall map 0). */
+    static const unsigned char replacementRgb6[2][3] = {
+        {0x38, 0x28, 0x00}, {0x30, 0x20, 0x18}
+    };
     int result = 0, pixels = 0, portraitPixels = 0;
     if (!state) return 0;
     M11_GameView_Init(state);
@@ -1546,7 +1552,10 @@ static int check_original_pc34_front_mirror(const M11_GameLaunchSpec* spec)
     M11_GameView_Draw(state, frame, 320, 200);
     if (state->world.party.mapIndex != 0 || state->world.party.mapX != 14 ||
         state->world.party.mapY != 3 || state->world.party.direction != 0 ||
-        M11_GameView_GetFrontMirrorOrdinal(state) != 5) {
+        M11_GameView_GetFrontMirrorOrdinal(state) != 5 ||
+        !state->world.dungeon ||
+        state->world.dungeon->header.mapCount == 0 ||
+        state->world.dungeon->maps[0].creatureTypeCount != 0) {
         fprintf(stderr, "PC34 initial mirror pose (%d,%d,%d,%d) ordinal%d\n",
             state->world.party.mapIndex, state->world.party.mapX,
             state->world.party.mapY, state->world.party.direction,
@@ -1586,7 +1595,9 @@ static int check_original_pc34_front_mirror(const M11_GameLaunchSpec* spec)
                 const unsigned int level = M11_GameView_GetDungeonPaletteIndex(state);
                 unsigned int dac;
                 if (level > 5) goto done;
-                dac = G9010_auc_VgaPaletteAll_Compat[level][color][channel] >> 2;
+                dac = color == 9 || color == 10
+                    ? replacementRgb6[color - 9][channel]
+                    : G9010_auc_VgaPaletteAll_Compat[level][color][channel] >> 2;
                 if (rgb[16|color][channel] != (unsigned char)((dac<<2)|(dac>>4)))
                     goto done;
             }
@@ -1596,7 +1607,7 @@ static int check_original_pc34_front_mirror(const M11_GameLaunchSpec* spec)
     }
     if (!pixels || !portraitPixels ||
         !check_original_pc34_presented_rgba(state, frame)) goto done;
-    printf("PASS: original PC34 HoC(14,3,N) C127 ordinal5 native346 48x43@(88,29), C026 32x29@(96,35), %d source pixels (%d portrait), unremapped bank16 RGB\n", pixels, portraitPixels);
+    printf("PASS: original PC34 HoC(14,3,N) C127 ordinal5 native346 48x43@(88,29), C026 32x29@(96,35), %d source pixels (%d portrait), source replacement bank16 RGB\n", pixels, portraitPixels);
     result = 1;
 done:
     free(original);
@@ -1778,6 +1789,22 @@ int main(void)
     M11_Dm1WallOrnamentHostPresentationReceipt receipt;
     unsigned char framebuffer[320 * 200];
 
+    if (getenv("FIRESTAFF_DM1_FRONT_MIRROR_ONLY")) {
+        M11_GameLaunchSpec spec = {0};
+        FILE* graphicsFile;
+        if (!graphicsPath) return 77;
+        graphicsFile = fopen(graphicsPath, "rb");
+        if (!graphicsFile) return 77;
+        fclose(graphicsFile);
+        if (!asset_file_matches_md5(graphicsPath,
+                "fa6b1aa29e191418713bf2cda93d962e")) return 1;
+        spec.title = "Dungeon Master";
+        spec.gameId = spec.sourceId = "dm1";
+        spec.dataDir = getenv("FIRESTAFF_DM1_DATA_DIR");
+        spec.verifiedAssetPath = graphicsPath;
+        spec.verifiedAssetMd5 = "fa6b1aa29e191418713bf2cda93d962e";
+        return check_original_pc34_front_mirror(&spec) ? 0 : 1;
+    }
     if (getenv("FIRESTAFF_DM1_FAKE_WALL_ONLY")) {
         M11_GameLaunchSpec spec = {0};
         FILE* graphicsFile;
