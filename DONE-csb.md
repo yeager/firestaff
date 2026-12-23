@@ -8723,3 +8723,20 @@ for front/side/back/attack; restoring type 7 restores the frame byte
 for byte. The English GPU capture was visually inspected. This verifies
 isolated rendering, not a live Demon encounter, exact wall occlusion
 or matched emulator parity.
+
+## V2.2 original F31 Lord Chaos in the isolated 3D viewport
+
+ReDMCSB `DUNVIEW.C` G0219:1650 maps creature type 23 to native
+front/side/back/attack items 661-664, with palette index 4 transparent.
+`DUNGEON.C` G0243 MEDIA720:730 gives GraphicInfo `0x0038`. English
+and Japanese F31 media decode the images as 54x97, 64x94, 64x96
+and 59x95 pixels; their bounded meshes use 556, 540, 334 and 606
+quads.
+
+English and Japanese original-media material, source-aspect, mesh and
+complete GPU probes pass. A constructed type-23 group on an original
+dungeon Rockpile pose changes 45,033/45,033/45,106/45,035 RGB pixels
+for front/side/back/attack; restoring type 7 restores the frame byte
+for byte. The English GPU capture was visually inspected. This verifies
+isolated rendering, not a live Lord Chaos encounter, exact wall
+occlusion or matched emulator parity.

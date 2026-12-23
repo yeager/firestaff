@@ -3881,3 +3881,10 @@ The isolated 3D viewport draws original F31 Demon front/side/back/
 attack images. Verify a live moving and attacking encounter after M11
 integration, then compare matching original emulator frames. The GPU
 probe uses a constructed type-22 group on a Rockpile pose.
+
+## V2.2 live Lord Chaos verification
+
+The isolated 3D viewport draws original F31 Lord Chaos front/side/
+back/attack images. Verify a live encounter after M11 integration and
+compare a matching original emulator frame. The GPU probe constructs
+type 23 on an original Rockpile pose.

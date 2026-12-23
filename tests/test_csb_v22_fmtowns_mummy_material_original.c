@@ -297,6 +297,24 @@ static int build_edition(const char *graphics_path, const char *executable_path,
                 goto cleanup;
         }
     }
+    {
+        uint8_t chaos[CSB_V22_F31_MUMMY_MAX_RGBA_BYTES];
+        static const int chaos_widths[4] = {54, 64, 64, 59};
+        static const int chaos_heights[4] = {97, 94, 96, 95};
+        for (aspect = 0; aspect < 4; ++aspect) {
+            opaque = 0;
+            if (!csb_v22_fmtowns_lord_chaos_aspect_build(
+                    graphics, graphics_size, palette,
+                    (CSB_V22_F31_LordChaosAspect)aspect, chaos,
+                    sizeof(chaos), &width, &height) ||
+                width != chaos_widths[aspect] ||
+                height != chaos_heights[aspect]) goto cleanup;
+            for (i = 0; i < (size_t)width * height * 4u; i += 4)
+                opaque += chaos[i + 3u] == 255u;
+            if (opaque < 50u || opaque >= (size_t)width * height)
+                goto cleanup;
+        }
+    }
     if (!csb_v22_fmtowns_mummy_front_build(
             graphics, graphics_size, palette, front, sizeof(front)) ||
         memcmp(front, output[0], sizeof(front)) != 0) goto cleanup;
@@ -394,6 +412,6 @@ int main(int argc, char **argv)
         fputs("FAIL: CSB V2.2 original F31 mummy aspect materials\n", stderr);
         return 1;
     }
-    puts("CSB V2.2 original F31 creatures: mummy=613-616, rockpile=605-606, screamer=603-604, ghost=607-608, skeleton=619-622, golem=609-612, flame=617-618, couatl=623-626, vexirk=627-630, worm=631-634, trolin=635-638, wasp=639-642, armour=643-646, water=651-652, oitu=653-656, demon=657-660 (EN/JP identical)");
+    puts("CSB V2.2 original F31 creatures: mummy=613-616, rockpile=605-606, screamer=603-604, ghost=607-608, skeleton=619-622, golem=609-612, flame=617-618, couatl=623-626, vexirk=627-630, worm=631-634, trolin=635-638, wasp=639-642, armour=643-646, water=651-652, oitu=653-656, demon=657-660, chaos=661-664 (EN/JP identical)");
     return 0;
 }

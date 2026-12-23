@@ -59,6 +59,21 @@ typedef enum CSB_V22_F31_DemonAspect {
     CSB_V22_F31_DEMON_ATTACK = 3
 } CSB_V22_F31_DemonAspect;
 
+typedef enum CSB_V22_F31_LordChaosAspect {
+    CSB_V22_F31_LORD_CHAOS_FRONT = 0,
+    CSB_V22_F31_LORD_CHAOS_SIDE = 1,
+    CSB_V22_F31_LORD_CHAOS_BACK = 2,
+    CSB_V22_F31_LORD_CHAOS_ATTACK = 3
+} CSB_V22_F31_LordChaosAspect;
+
+/* ReDMCSB DUNVIEW.C G0219:1650 maps Lord Chaos to M618+77. */
+int csb_v22_fmtowns_lord_chaos_aspect_build(
+    const uint8_t *graphics, size_t graphics_size,
+    const uint8_t palette_rgb6[256][3],
+    CSB_V22_F31_LordChaosAspect aspect,
+    uint8_t *output_rgba, size_t output_size,
+    int *out_width, int *out_height);
+
 /* ReDMCSB DUNVIEW.C G0219:1649 maps Demon to M618+73, transparent 4. */
 int csb_v22_fmtowns_demon_aspect_build(
     const uint8_t *graphics, size_t graphics_size,
