@@ -9468,3 +9468,20 @@ pixel stream and wrap at a fixed phase, plus invalid-choice rejection.
 This verifies source data and deterministic reconstruction of the fill;
 it does not admit D0C to the GPU, establish original RNG phase, or prove
 matched emulator pixels.
+
+## CSB F31 D0C pattern viewport overlay (2026-12-23)
+
+The isolated V2.2 renderer now separates C15 D0C from the M614 world
+sprites and composites the F31 M636/F0133 pattern over the viewport after
+the scene draw. This preserves the source's full C004 layout zone and
+opaque/transparent blit while keeping the Original mode untouched. A
+bounded visual phase derived from the runtime tick avoids advancing the
+source gameplay RNG; it does not claim the original render's random phase.
+A controlled C15 on the original map-1 chain at D0C changes the EN frame
+by 123288/38437/89702/89614 RGB pixels for fire/spell/poison/smoke on AMD;
+JP matches. Mesa software GL gives the same first three counts and 89640
+for smoke. Fluxcage is rejected and removing the Thing restores the exact
+baseline. A local 120-frame AMD D0C mean was 2.544 ms after warmup; this
+is an isolated probe, not a live M11 performance claim. The generated GPU
+capture was reviewed locally. Matched FM Towns emulator pixels, natural
+event timing and multi-effect ordering remain open.

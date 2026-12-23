@@ -3430,6 +3430,77 @@ int main(int argc, char **argv)
     {
         uint8_t *expanded, *group_record;
         int old_size = dungeon.raw_size;
+        int old_base = dungeon.thing_data_bases[15];
+        int old_count = dungeon.thing_type_counts[15];
+        uint8_t old_next[2];
+        size_t d0c_changed = 0, d0c_other[3] = {0, 0, 0};
+        runtime->party_x = runtime->party_state.PartyMapX = 1;
+        if (old_count != 0 || old_size < 1 || old_size > 16000000 ||
+            !csb_v22_gl_viewport_draw(
+                &viewport, profile, runtime, initial_palette,
+                view_projection, saved, pixels, WIDTH * 4,
+                &viewport_quads) ||
+            !(expanded = (uint8_t *)realloc(
+                  dungeon.raw_data, (size_t)old_size + 4u))) goto cleanup;
+        dungeon.raw_data = expanded;
+        dungeon.raw_size = old_size + 4;
+        dungeon.thing_data_bases[15] = old_size;
+        dungeon.thing_type_counts[15] = 1;
+        group_record = (uint8_t *)csb_v1_dungeon_get_thing_record(
+            &dungeon, 0x1003u, NULL, NULL, NULL);
+        if (!group_record || group_record[0] != 0xfeu ||
+            group_record[1] != 0xffu) goto cleanup;
+        old_next[0] = group_record[0];
+        old_next[1] = group_record[1];
+        expanded[old_size] = 0xfeu;
+        expanded[old_size + 1] = 0xffu;
+        expanded[old_size + 2] = 0x80u; /* centered fire at D0C */
+        expanded[old_size + 3] = 80u;
+        group_record[0] = 0x00u;
+        group_record[1] = 0x3cu;
+        if (!csb_v22_gl_viewport_draw(
+                &viewport, profile, runtime, initial_palette,
+                view_projection, second, pixels, WIDTH * 4,
+                &viewport_quads)) goto cleanup;
+        for (i = 0; i < pixels; i += 4u)
+            d0c_changed += memcmp(saved + i, second + i, 3u) != 0;
+        if (d0c_changed < 50u ||
+            !write_capture(getenv("FIRESTAFF_CSB_V22_D0C_PATTERN_CAPTURE"),
+                           second)) goto cleanup;
+        {
+            static const uint8_t types[3] = {0x81u, 0x87u, 0xa8u};
+            for (int effect = 0; effect < 3; ++effect) {
+                expanded[old_size + 2] = types[effect];
+                if (!csb_v22_gl_viewport_draw(
+                        &viewport, profile, runtime, initial_palette,
+                        view_projection, second, pixels, WIDTH * 4,
+                        &viewport_quads)) goto cleanup;
+                for (i = 0; i < pixels; i += 4u)
+                    d0c_other[effect] +=
+                        memcmp(saved + i, second + i, 3u) != 0;
+                if (d0c_other[effect] < 50u) goto cleanup;
+            }
+        }
+        expanded[old_size + 2] = 0xb2u; /* source fluxcage stays gated */
+        if (csb_v22_gl_viewport_draw(
+                &viewport, profile, runtime, initial_palette,
+                view_projection, second, pixels, WIDTH * 4,
+                &viewport_quads)) goto cleanup;
+        group_record[0] = old_next[0];
+        group_record[1] = old_next[1];
+        dungeon.thing_type_counts[15] = old_count;
+        dungeon.thing_data_bases[15] = old_base;
+        if (!csb_v22_gl_viewport_draw(
+                &viewport, profile, runtime, initial_palette,
+                view_projection, second, pixels, WIDTH * 4,
+                &viewport_quads) || memcmp(saved, second, pixels)) goto cleanup;
+        runtime->party_x = runtime->party_state.PartyMapX = 2;
+        printf("CSB V2.2 F31 D0C pattern overlay: fire=%zu spell=%zu poison=%zu smoke=%zu fluxcage=rejected restored=yes\n",
+               d0c_changed, d0c_other[0], d0c_other[1], d0c_other[2]);
+    }
+    {
+        uint8_t *expanded, *group_record;
+        int old_size = dungeon.raw_size;
         int old_base = dungeon.thing_data_bases[14];
         int old_count = dungeon.thing_type_counts[14];
         uint8_t old_next[2];
