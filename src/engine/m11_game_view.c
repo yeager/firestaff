@@ -2240,6 +2240,11 @@ enum {
 };
 static M11_Dm1CreatureHostPresentationReceipt
     s_m11_dm1_creature_host_presentation_receipt;
+static struct {
+    const M11_GameViewState* owner;
+    unsigned int width, height;
+    unsigned char indexed[DM1_VIEWPORT_W * DM1_VIEWPORT_H];
+} s_m11_dm1_creature_projected;
 static M11_Dm1ProjectileHostPresentationReceipt
     s_m11_dm1_projectile_host_presentation_receipt;
 static M11_Dm1DoorHostPresentationReceipt
@@ -75286,6 +75291,31 @@ static int m11_draw_creature_sprite_ex(const M11_GameViewState* state,
 /* ReDMCSB: DUNVIEW.C F0115:5442-5463 derives D2/D3 creature surfaces from
  * native C584+ records through G0222/G0221, after F0093 has installed the
  * per-creature G2025 replacements for palette slots 9 and 10. */
+static void m11_capture_creature_projected_pc34(
+        const M11_GameViewState* state, const M11_AssetSlot* slot,
+        int width, int height, int mirror, int transparentColor,
+        const uint8_t palette[16]) {
+    int x, y;
+    s_m11_dm1_creature_projected.owner = NULL;
+    if (!state || !slot || !slot->pixels || !slot->width || !slot->height ||
+        !palette || width < 1 || height < 1 || width > M11_VIEWPORT_W ||
+        height > M11_VIEWPORT_H || !m11_is_dm1_source_kind(state->sourceKind))
+        return;
+    for (y = 0; y < height; ++y) for (x = 0; x < width; ++x) {
+        int sx = x * (int)slot->width / width;
+        int sy = y * (int)slot->height / height;
+        unsigned char pixel;
+        if (mirror) sx = (int)slot->width - 1 - sx;
+        pixel = slot->pixels[sy * (int)slot->width + sx];
+        s_m11_dm1_creature_projected.indexed[y * width + x] =
+            transparentColor >= 0 && pixel == (unsigned char)transparentColor ?
+                255u : palette[pixel & 15u];
+    }
+    s_m11_dm1_creature_projected.width = (unsigned int)width;
+    s_m11_dm1_creature_projected.height = (unsigned int)height;
+    s_m11_dm1_creature_projected.owner = state;
+}
+
 static void m11_blit_creature_pc34_palette(const M11_AssetSlot* slot,
                                            unsigned char* framebuffer,
                                            int fbW, int fbH,
@@ -75475,6 +75505,8 @@ static int m11_draw_creature_sprite_ex_material(const M11_GameViewState* state,
     /* ReDMCSB DUNVIEW.C F0115:5442-5463 materializes the native C584+
      * bitmap only after G0221/G0222 has selected the depth palette. Keep
      * that real host draw observable instead of inferring it from a plan. */
+    m11_capture_creature_projected_pc34(state, slot, drawW, drawH,
+        useMirror, transparentColor, palette);
     if (m11_is_dm1_source_kind(state->sourceKind)) {
         s_m11_dm1_creature_host_presentation_receipt.valid = 1;
         s_m11_dm1_creature_host_presentation_receipt.creatureLane = 1;
@@ -75579,6 +75611,8 @@ static int m11_draw_creature_sprite_source_anchored(
                                    drawX, drawY, (int)slot->width,
                                    (int)slot->height, transparentColor,
                                    useMirror, palette);
+    m11_capture_creature_projected_pc34(state, slot, (int)slot->width,
+        (int)slot->height, useMirror, transparentColor, palette);
     if (m11_is_dm1_source_kind(state->sourceKind)) {
         s_m11_dm1_creature_host_presentation_receipt.valid = 1;
         s_m11_dm1_creature_host_presentation_receipt.creatureLane = 1;
@@ -103555,6 +103589,7 @@ static void m11_game_view_draw_source(M11_GameViewState* state,
            sizeof(s_m11_dm1_alcove_item_host_presentation_receipt));
     memset(&s_m11_dm1_creature_host_presentation_receipt, 0,
            sizeof(s_m11_dm1_creature_host_presentation_receipt));
+    s_m11_dm1_creature_projected.owner = NULL;
     memset(&s_m11_dm1_projectile_host_presentation_receipt, 0,
            sizeof(s_m11_dm1_projectile_host_presentation_receipt));
     memset(&s_m11_dm1_door_host_presentation_receipt, 0,
@@ -106917,6 +106952,36 @@ void M11_GameView_GetDm1CreatureHostPresentationReceipt(
     }
 }
 
+int M11_GameView_CopyDm1CreatureProjectedRgba(
+    M11_GameViewState* state, unsigned char* rgba, unsigned int capacity,
+    unsigned int* outWidth, unsigned int* outHeight)
+{
+    const unsigned int width = s_m11_dm1_creature_projected.width;
+    const unsigned int height = s_m11_dm1_creature_projected.height;
+    uint8_t palette[256][3];
+    unsigned int i;
+    if (!state || !rgba || !outWidth || !outHeight ||
+        !s_m11_dm1_creature_host_presentation_receipt.valid ||
+        s_m11_dm1_creature_projected.owner != state || !width || !height ||
+        width != (unsigned int)s_m11_dm1_creature_host_presentation_receipt.destinationW ||
+        height != (unsigned int)s_m11_dm1_creature_host_presentation_receipt.destinationH ||
+        width > capacity / (height * 4u) ||
+        !M11_Render_CopyIndexedPaletteRgb8(palette)) return 0;
+    for (i = 0; i < width * height; ++i) {
+        unsigned char pixel = s_m11_dm1_creature_projected.indexed[i];
+        if (pixel == 255u) memset(rgba + i * 4u, 0, 4u);
+        else {
+            rgba[i * 4u] = palette[pixel][0];
+            rgba[i * 4u + 1u] = palette[pixel][1];
+            rgba[i * 4u + 2u] = palette[pixel][2];
+            rgba[i * 4u + 3u] = 255u;
+        }
+    }
+    *outWidth = width;
+    *outHeight = height;
+    return 1;
+}
+
 int M11_GameView_ProbeDrawDm1CreatureHostReceipt(
     M11_GameViewState* state,
     unsigned char* framebuffer,
@@ -106926,6 +106991,7 @@ int M11_GameView_ProbeDrawDm1CreatureHostReceipt(
     if (!state) return 0;
     memset(&s_m11_dm1_creature_host_presentation_receipt, 0,
            sizeof(s_m11_dm1_creature_host_presentation_receipt));
+    s_m11_dm1_creature_projected.owner = NULL;
     /* ReDMCSB DUNVIEW.C F0115:5442-5463: Mummy type 10 has a PC34 native
      * creature aspect and requires the D2 G0221 palette route. */
     return m11_draw_creature_sprite_ex_material(
