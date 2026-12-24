@@ -8078,3 +8078,14 @@ The F0107 opaque-store count confirms source ornament writes but cannot prove
 which pixels survive later same-index F0128 writes. Add complete last-writer
 instrumentation across wall, object, creature, projectile, floor item, and
 post-pass blits before relaxing the sensor guard at `(0,19,E)`.
+
+A public-input Firestaff replay of the same route reaches the matched Hall
+start, mirror and recruited checkpoints, with one champion. Fresh DOSBox-X
+bracket captures after route steps 77, 81 and 83 match the corresponding
+Firestaff viewport outside the original 16×16 mouse cursor box. After the
+step-85 `kp2` backward input, 1,694 pixels outside that box differ; a later
+700 ms original wait produces the same frame. Firestaff records a move from
+map0 `(9,7,N)` to `(9,8,N)` at that input. The original guest party tuple is
+not captured, so this bracket does not establish whether the original input
+was blocked/ignored or the original viewport differs at a shared pose. Obtain
+the original tuple and command result before changing movement or rendering.
