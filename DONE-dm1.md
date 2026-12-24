@@ -11028,3 +11028,12 @@ The original shot was labeled by its input route; an original runtime party
 tuple was not captured. This establishes that viewport image match only, not
 input timing, full-screen cursor, or later gameplay parity. The emulator,
 staged media, and screenshots remain in ignored local scratch.
+
+A second fresh DOSBox-X run captured the Hall start and then one `kp5` forward
+input. Both distinct raw frames passed the harness health gate. The second
+224×136 crop matches the original-media Firestaff map0 `(1,4,S)` view at all
+30,464 RGB pixels (pixel SHA-256
+`69d2e4a4e2248903bdb41cfc52ba8ff926e7f9d0dd24db787068afdc57982c46`).
+The two original crops differ at 13,068 pixels. The original guest party tuple
+was not captured, so the second pose identification remains a visual match
+to the input-labeled route rather than an independent state trace.
