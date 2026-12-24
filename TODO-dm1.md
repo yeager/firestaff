@@ -8051,12 +8051,12 @@ The source draw list and one-to-one C04 binding admit the original map1
 coverage before admitting sensor-bearing views such as `(0,19,E)`; keep the
 complete final creature mask check.
 
-## Modern multi-projectile presenter binding
+## Broader Modern multi-projectile coverage
 
-Bind the ordered PC34 C2900 projectile draw list to Modern source sprites,
-requiring complete C14 coverage and a matching final ownership mask. Verify
-a simultaneous multi-projectile original-media view before claiming broad
-parity.
+The original PC34 Arrow/Dagger two-projectile view now passes CPU and GPU
+ownership checks. Verify other simultaneous projectile types and poses before
+claiming broad parity.
+
 PC34 five-creature Modern ownership remains blocked. The source final-index
 diagnostic distinguishes changed cutout pixels and later creature coverage,
 but a matching palette index cannot prove that a later wall or object did not

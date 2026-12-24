@@ -11005,3 +11005,12 @@ same-index pixels remain candidates rather than proven owners. The authentic
 map1 `(0,19,E)` five-creature frame has 3,683 same-index, 123 changed-index,
 and 388 later-creature-covered cutout pixels. Stale-pose and short-buffer
 requests fail closed. No Modern rendering admission changes.
+
+## Original-media simultaneous projectiles (2026-12-24)
+
+Normal PC34 Arrow and Dagger pickup, inventory selection, and pointer throws
+at map1 `(7,5,E)` produce two active C14 slots and two ordered F0115 draws
+at tick13. Their exact combined source mask has 688 doubled pixels. Opt-in
+Modern CPU and hidden OpenGL reproduce the full mask with zero owner or
+outside-viewport differences; original gameplay and archive remain untouched.
+See `docs/dm1/modern_source_projectile_draws.md`.

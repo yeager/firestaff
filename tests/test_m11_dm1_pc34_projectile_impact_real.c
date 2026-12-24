@@ -878,6 +878,173 @@ static int approach(M11_GameViewState *s,int gx,int gy)
     }
     return 0;
 }
+static int probe_floor_route_multi_projectile(M11_GameViewState *s)
+{
+    int daggerSlot=-1;
+    for(int k=0;k<CHAMPION_SLOT_COUNT;k++)
+        if((s->world.party.champions[0].inventory[k]&0x3fffu)==0x1416u)
+            daggerSlot=k;
+    fprintf(stderr,"FLOOR_MULTI_PRE tick=%u party=%d:%d,%d,%d hand=%04x daggerSlot=%d\n",
+        (unsigned)s->world.gameTick,s->world.party.mapIndex,s->world.party.mapX,
+        s->world.party.mapY,s->world.party.direction,
+        DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s),daggerSlot);
+    if(s->world.gameTick!=10u||s->world.party.mapIndex!=1||
+       s->world.party.mapX!=7||s->world.party.mapY!=5||
+       s->world.party.direction!=1||daggerSlot!=14||
+       DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)!=0x9415u||
+       !click(s,80,60))return 0;
+    fprintf(stderr,"FLOOR_MULTI_FIRST tick=%u hand=%04x count=%d\n",
+        (unsigned)s->world.gameTick,
+        DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s),
+        s->world.projectiles.count);
+    int box=M11_GameView_GetV1InventorySourceSlotBoxForChampionSlot(daggerSlot);
+    int x=0,y=0,w=0,h=0;
+    if(box<0||!M11_GameView_GetV1InventorySourceSlotBoxZone(box,&x,&y,&w,&h)||
+       !click(s,54,14)||!click(s,x+w/2,33+y+h/2)||!click(s,54,14))
+        return 0;
+    fprintf(stderr,"FLOOR_MULTI_DAGGER tick=%u hand=%04x count=%d\n",
+        (unsigned)s->world.gameTick,
+        DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s),
+        s->world.projectiles.count);
+    (void)M11_GameView_AdvanceIdleTick(s);
+    int threw=click(s,80,60);
+    fprintf(stderr,"FLOOR_MULTI_SECOND tick=%u threw=%d hand=%04x count=%d\n",
+        (unsigned)s->world.gameTick,threw,
+        DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s),
+        s->world.projectiles.count);
+    for(int slot=0;slot<PROJECTILE_LIST_CAPACITY;slot++)
+        if(s->world.projectiles.entries[slot].reserved3)
+            fprintf(stderr,"FLOOR_MULTI_LIVE slot=%d pos=%d:%d,%d cell=%d thing=%04x\n",
+                slot,s->world.projectiles.entries[slot].mapIndex,
+                s->world.projectiles.entries[slot].mapX,
+                s->world.projectiles.entries[slot].mapY,
+                s->world.projectiles.entries[slot].cell,
+                (unsigned short)s->world.projectiles.entries[slot].reserved1);
+    M11_GameView_Draw(s,frame,320,200);
+    unsigned count=M11_GameView_GetDm1ProjectileDrawCount();
+    fprintf(stderr,"FLOOR_MULTI_SOURCE count=%u overflow=%d\n",count,
+        M11_GameView_GetDm1ProjectileDrawOverflow());
+    static uint8_t sourceMask[224u*136u];
+    memset(sourceMask,0,sizeof(sourceMask));
+    for(unsigned ordinal=0;ordinal<count;ordinal++) {
+        static uint8_t rgba[224u*136u*4u];
+        M11_Dm1ProjectileHostPresentationReceipt r={0};
+        unsigned width=0,height=0,hash=2166136261u,opaque=0;
+        int copied=M11_GameView_CopyDm1ProjectileDrawProjectedRgba(s,
+            ordinal,&r,rgba,sizeof(rgba),&width,&height);
+        if(copied)for(unsigned i=0;i<width*height*4u;i++)
+            hash=(hash^rgba[i])*16777619u;
+        if(copied)for(unsigned i=0;i<width*height;i++)
+            opaque+=rgba[i*4u+3u]!=0;
+        if(copied)for(unsigned yy=0;yy<height;yy++)for(unsigned xx=0;xx<width;xx++)
+            if(rgba[((size_t)yy*width+xx)*4u+3u]) {
+                int dx=r.destinationX+(int)xx;
+                int dy=r.destinationY-33+(int)yy;
+                if(dx>=0&&dx<224&&dy>=0&&dy<136)
+                    sourceMask[(size_t)dy*224u+(size_t)dx]=1u;
+            }
+        if(!copied||r.sourceProjectileSlot!=(int)ordinal||
+           r.sourceMapIndex!=1||r.sourceMapY!=5||
+           r.sourceMapX!=(ordinal==0u?8:7)||
+           r.graphicsId!=(ordinal==0u?455:458)||
+           r.destinationX!=(ordinal==0u?72:56)||r.destinationY!=75||
+           width!=(ordinal==0u?22u:20u)||height!=11u||
+           opaque!=(ordinal==0u?87u:85u)||
+           hash!=(ordinal==0u?0x53944ed6u:0x14346414u))return 0;
+        fprintf(stderr,"FLOOR_MULTI_DRAW ordinal=%u copied=%d slot=%d gfx=%d rect=%d,%d %dx%d source=%d:%d,%d opaque=%u hash=%08x\n",
+            ordinal,copied,r.sourceProjectileSlot,r.graphicsId,
+            r.destinationX,r.destinationY,r.destinationW,r.destinationH,
+            r.sourceMapIndex,r.sourceMapX,r.sourceMapY,opaque,hash);
+    }
+    if(count!=2u||M11_GameView_GetDm1ProjectileDrawOverflow()||
+       s->world.gameTick!=13u||s->world.projectiles.count!=2||
+       s->world.projectiles.entries[0].reserved1!=0x9415u||
+       s->world.projectiles.entries[1].reserved1!=0x9416u)return 0;
+    if(!getenv("FIRESTAFF_DM1_MULTIPROJECTILE_HOST_PROBE"))return 1;
+    static uint16_t ids[448u*272u];
+    static uint8_t classicExpanded[640u*400u*4u];
+    if(!ensure_modern_renderer(s)||
+       !M11_Render_ExpandEpxIndexedRGBA(frame,320,200,
+           classicExpanded,640*4))return 0;
+    int oldMode=s->presentationMode;
+    s->presentationMode=M12_PRESENTATION_V22_MODERN;
+    int admitted=M11_MainLoop_TestPresentDm1ModernScene(s,frame);
+    s->presentationMode=oldMode;
+    fprintf(stderr,"FLOOR_MULTI_HOST admitted=%d\n",admitted);
+    if(!admitted||!M11_MainLoop_TestCopyDm1ModernMaterialIds(ids,448u*272u))
+        return 0;
+    unsigned int sourceOpaque=0,modernOpaque=0,mismatch=0;
+    for(int yy=0;yy<272;yy++)for(int xx=0;xx<448;xx++) {
+        int want=sourceMask[(size_t)(yy/2)*224u+(size_t)(xx/2)]!=0;
+        int have=ids[(size_t)yy*448u+(size_t)xx]==15u;
+        sourceOpaque+=want;modernOpaque+=have;mismatch+=want!=have;
+    }
+    int width=0,height=0;
+    const uint8_t *presented=M11_Render_GetPresentedRGBA(&width,&height);
+    unsigned outside=0;
+    if(!presented||width!=640||height!=400)return 0;
+    for(int yy=0;yy<400;yy++)for(int xx=0;xx<640;xx++)
+        if(xx>=448||yy<66||yy>=338) {
+            size_t at=((size_t)yy*640u+xx)*4u;
+            outside+=memcmp(presented+at,classicExpanded+at,4u)!=0;
+        }
+    fprintf(stderr,"FLOOR_MULTI_MASK source=%u modern=%u mismatch=%u outside=%u\n",
+        sourceOpaque,modernOpaque,mismatch,outside);
+    if(sourceOpaque!=modernOpaque||mismatch||outside)return 0;
+#ifdef FIRESTAFF_ARROW_GL
+    if(getenv("FIRESTAFF_DM1_MULTIPROJECTILE_GPU_PROBE")) {
+        static uint16_t gpuIds[448u*272u];
+        unsigned int ownerMismatch=0,gpuOpaque=0,gpuMismatch=0,gpuOutside=0;
+        int callsBefore=arrowGpuCalls,successBefore=arrowGpuSuccess;
+        if(!SDL_Init(SDL_INIT_VIDEO)||
+           !SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION,3)||
+           !SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION,3)||
+           !SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK,
+                SDL_GL_CONTEXT_PROFILE_CORE))return 0;
+        SDL_Window *window=SDL_CreateWindow("Two projectiles",448,272,
+            SDL_WINDOW_OPENGL|SDL_WINDOW_HIDDEN);
+        if(!window)return 0;
+        SDL_GLContext context=SDL_GL_CreateContext(window);
+        if(!context||!dm1_modern_gl_create(&arrowGl,448,272))return 0;
+        dm1_modern_backend_register(arrow_gpu_render,NULL);
+        if(setenv("FIRESTAFF_DM1_MODERN_GPU","1",1)!=0)return 0;
+        s->presentationMode=M12_PRESENTATION_V22_MODERN;
+        int gpuAdmitted=M11_MainLoop_TestPresentDm1ModernScene(s,frame)&&
+            M11_MainLoop_TestCopyDm1ModernMaterialIds(gpuIds,448u*272u);
+        s->presentationMode=oldMode;
+        int gpuW=0,gpuH=0;
+        const uint8_t *gpuPresented=M11_Render_GetPresentedRGBA(&gpuW,&gpuH);
+        if(gpuAdmitted)for(int yy=0;yy<272;yy++)for(int xx=0;xx<448;xx++) {
+            size_t at=(size_t)yy*448u+(size_t)xx;
+            int want=sourceMask[(size_t)(yy/2)*224u+(size_t)(xx/2)]!=0;
+            int have=gpuIds[at]==15u;
+            gpuOpaque+=have;gpuMismatch+=want!=have;
+            if((ids[at]==15u||ids[at]==6u||ids[at]==13u||
+                gpuIds[at]==15u||gpuIds[at]==6u||gpuIds[at]==13u)&&
+                ids[at]!=gpuIds[at])++ownerMismatch;
+        }
+        if(gpuPresented&&gpuW==640&&gpuH==400)
+            for(int yy=0;yy<400;yy++)for(int xx=0;xx<640;xx++)
+                if(xx>=448||yy<66||yy>=338) {
+                    size_t at=((size_t)yy*640u+xx)*4u;
+                    gpuOutside+=memcmp(gpuPresented+at,
+                        classicExpanded+at,4u)!=0;
+                }
+        fprintf(stderr,"FLOOR_MULTI_GPU admitted=%d calls=%d success=%d source=%u modern=%u mismatch=%u owner_mismatch=%u outside=%u\n",
+            gpuAdmitted,arrowGpuCalls-callsBefore,arrowGpuSuccess-successBefore,
+            sourceOpaque,gpuOpaque,gpuMismatch,ownerMismatch,gpuOutside);
+        dm1_modern_backend_register(NULL,NULL);
+        dm1_modern_gl_destroy(&arrowGl);
+        SDL_GL_DestroyContext(context);
+        SDL_DestroyWindow(window);
+        if(unsetenv("FIRESTAFF_DM1_MODERN_GPU")!=0||!gpuAdmitted||
+           arrowGpuCalls!=callsBefore+1||arrowGpuSuccess!=successBefore+1||
+           gpuOpaque!=sourceOpaque||gpuMismatch||ownerMismatch||gpuOutside)
+            return 0;
+    }
+#endif
+    return 1;
+}
 static int move_events(M11_GameViewState *s,int index)
 {
     int n=0;
@@ -1048,6 +1215,10 @@ int main(void)
                 "general Modern floor ownership across four original PC34 poses");
     REQUIRE(pick_arrow(&s)&&inventory_owners(&s,0x1415)==1&&floor_owners(&s,0x1415)==0,
             "actual rendered original Arrow pickup and ordinary inventory handling");
+    if(getenv("FIRESTAFF_DM1_MULTIPROJECTILE_FLOOR_ROUTE")) {
+        result=probe_floor_route_multi_projectile(&s)?0:1;
+        goto done;
+    }
     REQUIRE(locate(&s,0x1002,&gx,&gy)&&approach(&s,gx,gy),"controlled free corridor approach to actual Screamer");
     struct DungeonGroup_Compat *g=&s.world.things->groups[2];
     unsigned short hp=g->health[0],actionHand=s.world.party.champions[0].inventory[CHAMPION_SLOT_ACTION_HAND];

@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Verify simultaneous original PC34 Arrow and Dagger flight in opt-in Modern: two ordered C14/F0115 draw receipts yield an exact 688-pixel source mask on CPU and hidden OpenGL, with unchanged Classic pixels outside the viewport.
+
 - Verify an opt-in two-creature PC34 Modern view against both original
   F0115 cutouts on CPU and hidden OpenGL. A wider five-creature view remains
   Classic because source-visible creature pixels conflict with ray-wall depth.
