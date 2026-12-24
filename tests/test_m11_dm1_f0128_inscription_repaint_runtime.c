@@ -167,6 +167,10 @@ int main(void)
     state.world.party.mapX = pose.partyX;
     state.world.party.mapY = pose.partyY;
     state.world.party.direction = pose.direction;
+    /* ReDMCSB DUNVIEW.C F0111:4265-4270 consumes RNG for animated
+     * door flips. Compare identical source RNG inputs when checking the
+     * entire viewport after a turn. Ordinary draws retain their RNG effects. */
+    struct RngState_Compat frontRng = state.world.masterRng;
     memset(front, 0, sizeof(front));
     M11_GameView_Draw(&state, front, kFramebufferWidth, kFramebufferHeight);
     M11_GameView_GetDm1InscriptionHostPresentationReceipt(&frontReceipt);
@@ -188,6 +192,7 @@ int main(void)
         return 1;
     }
     state.world.party.direction = pose.direction;
+    state.world.masterRng = frontRng;
     memset(returned, 0, sizeof(returned));
     M11_GameView_Draw(&state, returned, kFramebufferWidth, kFramebufferHeight);
     M11_GameView_GetDm1InscriptionHostPresentationReceipt(&returnedReceipt);
