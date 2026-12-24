@@ -11014,3 +11014,17 @@ at tick13. Their exact combined source mask has 688 doubled pixels. Opt-in
 Modern CPU and hidden OpenGL reproduce the full mask with zero owner or
 outside-viewport differences; original gameplay and archive remain untouched.
 See `docs/dm1/modern_source_projectile_draws.md`.
+
+## Original PC34 first-Hall viewport comparison (2026-12-24)
+
+A local DOSBox-X 2026.08.02 run of the installed PC 3.4 archive captured one
+post-Enter 320×200 VGA screenshot under an isolated X11 display. The capture
+harness passed its raw-frame health check and cropped the 224×136 dungeon
+viewport. A focused Firestaff `M11_GameView` probe built from the current
+source rendered the original-media map0 `(1,3,S)` viewport. The two RGB crops
+matched at all 30,464 pixels (pixel SHA-256
+`06cf0b8721e0abdc740b632b39e1fdea144a0f8fa12d02a32b359e1e6a1129b4`).
+The original shot was labeled by its input route; an original runtime party
+tuple was not captured. This establishes that viewport image match only, not
+input timing, full-screen cursor, or later gameplay parity. The emulator,
+staged media, and screenshots remain in ignored local scratch.
