@@ -11037,3 +11037,13 @@ input. Both distinct raw frames passed the harness health gate. The second
 The two original crops differ at 13,068 pixels. The original guest party tuple
 was not captured, so the second pose identification remains a visual match
 to the input-labeled route rather than an independent state trace.
+
+A third fresh run replayed the recorded 61-token public-input Hall route to
+its mirror shot. The original viewport shows a champion portrait wall ornament;
+its raw capture passed the health gate. The original-media Firestaff map0
+`(14,3,N)` viewport matched the 224×136 original crop at all 30,464 RGB pixels
+(pixel SHA-256
+`74b9529a62fabcaf88dada95fa8c8ea7af42c53e3c51f7d00b6abfe6b33136fc`).
+The route shot is visually identified, without an original guest party tuple
+or a demonstrated recruit/click transition. The media and crops remain only
+in ignored scratch.
