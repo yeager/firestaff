@@ -8063,3 +8063,11 @@ but a matching palette index cannot prove that a later wall or object did not
 write the same value. Capture write-level source provenance before using those
 pixels as a rendering mask; then verify CPU and hidden OpenGL admission against
 the original completed viewport. The current presenter stays fail closed.
+The recorded 97-token public-input DOSBox-X Hall route produced four healthy
+raw screenshots, but its final `d3_fast` label shows an open corridor and blue
+side mirror, not an independently identified first-door view. A bounded map0
+Firestaff pose scan, including the publicly recruited champion state, found
+no exact 224×136 RGB match; the nearest static pose differed at 1,565 of
+30,464 pixels. Capture the original guest pose and replay the intervening
+live source commands before claiming door or side-ornament visual parity.
+Only ignored local scratch contains the screenshots.
