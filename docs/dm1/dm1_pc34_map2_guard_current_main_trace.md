@@ -1038,3 +1038,29 @@ REST prerequisite. Those temporary trial controls were reverted. The
 original archive remained unchanged. Receipt
 `.codex-scratch/eye-far-lure/run-4xf6r8sw`, log SHA-256
 `e188f7c7b5e56bfeac0029311cb2790738fa8a61ded1420e9a205a08fbd5d85c`.
+
+Native receipt and C14 inspection identified the fatal post-AND attack.
+Eye43 launched a creature-owned Lightning Bolt (projectile subtype
+`0x82`, runtime C14 slot 0) west from `(19,21)` at T31780. It occupied
+`(19,21)` before T31781 and `(18,21)` before T31782 while the party
+stood `(18,21)`. The T31782 impact reduced party HP from `44/68/48` to
+`22/48/0` by T31783. WUUF's native damage receipt recorded 32 terminal
+damage from HP26 to 0; its generic damage receipt does not itself retain
+the projectile owner. The preceding C14 and Eye launch receipt identify
+that owner. This run stopped at the original HP floor. Receipt
+`.codex-scratch/eye-damage/run-3206c9xi`, log SHA-256
+`3b9ad16a608077907ebcfedacf9c9b607ca26a004586e03a3fd9b3ef0bed07cb`.
+
+A bounded public dodge trial used F0702 to strafe out of that westward
+lightning lane from `(18,21,E)` to `(18,22,E)` at T31781, preserving party
+HP `44/67/48` at T31782. A second Eye Lightning Bolt was launched south
+at T31805; the same source-projected perpendicular rule strafed from
+`(19,22,N)` to `(18,22,N)` at T31806 and again avoided its impact.
+Eye43 fell to 43 HP through genuine Katana actions, but IAIDO's HP later
+fell to 37 at T31837, below the 40 HP gate. No third Iron key was picked
+up. The retained controller change checks only a live Eye-owned Lightning
+Bolt already traveling toward the party, requires a free F0702-approved
+perpendicular square, and stops when the HP floor fails. Temporary shield
+and receipt instrumentation was reverted. Original archive unchanged.
+Receipt `.codex-scratch/eye-dodge/run-7kkwjatx`, log SHA-256
+`1273ad65f4addb8155f5eb888ceb4c95bc2ba0bed0639cf9b3b1ba07806a2f08`.

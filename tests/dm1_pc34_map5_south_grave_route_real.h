@@ -76,7 +76,22 @@ static int dm1sg_attack_adjacent_group(M11_GameViewState *s,unsigned char *fb,in
    SG_REQUIRE(g->health[0]<before||!g->health[0],"actual native Des Ven C14 collides with and damages the adjacent Wizard Eye");return 1;}
   SG_REQUIRE(dm1wt_poison(s),"a genuine failed cast leaves native creatures and status chains live before fallback");return 1;
  }
- if(s->actionDisabledTicks[1]){SG_REQUIRE(M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED&&dm1wt_poison(s),"ordinary native action cooldown expires before another Katana strike");return 1;}
+ if(gi==43)for(int pi=0;pi<PROJECTILE_LIST_CAPACITY;pi++){
+  const struct ProjectileInstance_Compat *p=&s->world.projectiles.entries[pi];int px=s->world.party.mapX,py=s->world.party.mapY;
+  if(!p->reserved3||p->mapIndex!=5||p->ownerKind!=PROJECTILE_OWNER_CREATURE||p->ownerIndex!=43||p->projectileSubtype!=PROJECTILE_SUBTYPE_LIGHTNING_BOLT)continue;
+  int incoming=(p->direction==0&&p->mapX==px&&py<p->mapY)||(p->direction==1&&p->mapY==py&&px>p->mapX)||(p->direction==2&&p->mapX==px&&py>p->mapY)||(p->direction==3&&p->mapY==py&&px<p->mapX);
+  if(!incoming||abs(px-p->mapX)+abs(py-p->mapY)>2)continue;
+  int sourceX=p->mapX,sourceY=p->mapY,sourceDirection=p->direction;
+  static const int moves[2]={MOVE_RIGHT,MOVE_LEFT};static const M12_MenuInput inputs[2]={M12_MENU_INPUT_STRAFE_RIGHT,M12_MENU_INPUT_STRAFE_LEFT};int escaped=0;
+  for(int side=0;side<2&&!escaped;side++){struct MovementResult_Compat edge;memset(&edge,0,sizeof(edge));
+   if(!F0702_MOVEMENT_TryMove_Compat(s->world.dungeon,&s->world.party,moves[side],&edge)||edge.newMapIndex!=5||dm1m4_group(s,5,edge.newMapX,edge.newMapY)>=0)continue;
+   if((p->direction&1)?edge.newMapY==p->mapY:edge.newMapX==p->mapX)continue;
+   escaped=M11_GameView_HandleInput(s,inputs[side])!=M11_GAME_INPUT_IGNORED&&pose(s,5,edge.newMapX,edge.newMapY,edge.newDirection)&&dm1wt_poison(s);
+  }
+  SG_REQUIRE(escaped&&s->world.party.champions[0].hp.current>=24&&s->world.party.champions[1].hp.current>=40&&s->world.party.champions[2].hp.current>=24,"an ordinary projected strafe avoids the live Eye lightning lane while preserving the original HP floor");
+  fprintf(stderr,"South Eye C14 lightning dodge slot%d from%d,%d dir%d party%d,%d GT%u HP%u/%u/%u\n",pi,sourceX,sourceY,sourceDirection,s->world.party.mapX,s->world.party.mapY,s->world.gameTick,s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current);return 1;
+ }
+ if(s->actionDisabledTicks[1]){SG_REQUIRE(M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED&&dm1wt_poison(s)&&s->world.party.champions[0].hp.current>=24&&s->world.party.champions[1].hp.current>=40&&s->world.party.champions[2].hp.current>=24,"ordinary native action cooldown preserves the original HP floor before another Katana strike");return 1;}
  SG_REQUIRE(dm1iron_actor_can_reach(s),"the actual IAIDO/Katana front cell can reach the adjacent Wizard Eye");
  int ix,iy,iw,ih;unsigned char actions[3];
  SG_REQUIRE(M11_GameView_GetV1ActionIconCellZone(1,&ix,&iy,&iw,&ih)&&dm1heal_click(s,fb,ix+iw/2,iy+ih/2)&&M11_GameView_GetActingChampionOrdinal(s)==2&&M11_GameView_GetActingActionIndices(s,actions),"ordinary Katana action icon opens IAIDO's actual attack rows");
