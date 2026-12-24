@@ -92,6 +92,9 @@ static int dm1sg_attack_adjacent_group(M11_GameViewState *s,unsigned char *fb,in
   fprintf(stderr,"South Eye C14 lightning dodge slot%d from%d,%d dir%d party%d,%d GT%u HP%u/%u/%u\n",pi,sourceX,sourceY,sourceDirection,s->world.party.mapX,s->world.party.mapY,s->world.gameTick,s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current);return 1;
  }
  if(s->actionDisabledTicks[1]){SG_REQUIRE(M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED&&dm1wt_poison(s)&&s->world.party.champions[0].hp.current>=24&&s->world.party.champions[1].hp.current>=40&&s->world.party.champions[2].hp.current>=24,"ordinary native action cooldown preserves the original HP floor before another Katana strike");return 1;}
+ if(gi==43&&s->world.party.champions[1].stamina.current<33){
+  SG_REQUIRE(M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED&&dm1wt_poison(s)&&s->world.party.champions[0].hp.current>=24&&s->world.party.champions[1].hp.current>=40&&s->world.party.champions[2].hp.current>=24,"ordinary native recovery preserves enough fighter stamina for a paid Katana action without crossing the original HP floor");return 1;
+ }
  SG_REQUIRE(dm1iron_actor_can_reach(s),"the actual IAIDO/Katana front cell can reach the adjacent Wizard Eye");
  int ix,iy,iw,ih;unsigned char actions[3];
  SG_REQUIRE(M11_GameView_GetV1ActionIconCellZone(1,&ix,&iy,&iw,&ih)&&dm1heal_click(s,fb,ix+iw/2,iy+ih/2)&&M11_GameView_GetActingChampionOrdinal(s)==2&&M11_GameView_GetActingActionIndices(s,actions),"ordinary Katana action icon opens IAIDO's actual attack rows");
@@ -107,7 +110,7 @@ static int dm1sg_wait_route(M11_GameViewState *s,unsigned char *fb,int gx,int gy
 {
  static const int moves[4]={MOVE_RIGHT,MOVE_FORWARD,MOVE_LEFT,MOVE_BACKWARD};
  static const M12_MenuInput inputs[4]={M12_MENU_INPUT_STRAFE_RIGHT,M12_MENU_INPUT_UP,M12_MENU_INPUT_STRAFE_LEFT,M12_MENU_INPUT_DOWN};
- for(int tick=0;tick<256;tick++){
+ for(int tick=0;tick<(gx==21&&gy==21?512:256);tick++){
   SG_REQUIRE(dm1cavern_wait_step_gate(s)&&dm1wt_poison(s),"the native movement cooldown settles before each fresh southern F0702 projection");
   if(pose(s,5,gx,gy,gd))return 1;
   if(dm1rr_one(s,gx,gy,gd,0)){if(dm1rr_walk(s,gx,gy,gd))return 1;SG_REQUIRE(dm1wt_poison(s),"a changed native obstruction leaves the campaign state live for a fresh route plan");continue;}

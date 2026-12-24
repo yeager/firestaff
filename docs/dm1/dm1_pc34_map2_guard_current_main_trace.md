@@ -1064,3 +1064,29 @@ perpendicular square, and stops when the HP floor fails. Temporary shield
 and receipt instrumentation was reverted. Original archive unchanged.
 Receipt `.codex-scratch/eye-dodge/run-7kkwjatx`, log SHA-256
 `1273ad65f4addb8155f5eb888ceb4c95bc2ba0bed0639cf9b3b1ba07806a2f08`.
+
+Read-only action snapshots identified IAIDO's later HP loss as source F0325
+stamina underflow on the Katana action, rather than a cooldown attack.
+Pre-southern-door stamina was only 57/812, with food at -802. In the paid
+shield replay, action25 at T31751 spent stamina 30→0 and HP84→83; at
+T31772 it began at stamina0 and HP83→68; at T31835 it began at stamina2
+and HP50→37. F0325 clamps stamina at zero and subtracts half the deficit
+from HP. The diagnostic confirmed each loss on its public action tick.
+Temporary tracing was reverted. Original archive unchanged. Receipt
+`.codex-scratch/eye-stamina/run-9eevie6v`, log SHA-256
+`a5ec3a7ab654749df56b13ff0a27f3bb6dce39e73a10407ca8fad4161b1910e3`.
+
+A bounded source-paid recovery trial waited through ordinary native ticks
+before further Eye43 Katana actions, while keeping live projectile dodges
+and the 24/40/24 HP floor. With the stamina gate at 32 and 512 bounded
+key-route decisions, subsequent Katana actions began at stamina 44, 36,
+36, 33 and 33 and caused no immediate self-damage. One genuine Des Ven
+reduced Eye43 from 70 to 39 HP; Katana strikes eventually reduced it to
+7 HP. IAIDO later fell to HP34 at T32123 and the route stopped before a
+third-key pickup. The cause of that later HP decline was not isolated by
+this trial. The retained controller waits for at least 33 stamina before
+an Eye Katana action and gives the post-AND key approach a 512-decision
+bound; it does not modify stamina or HP. Shield/REST diagnostic controls
+were reverted. Original archive unchanged. Receipt
+`.codex-scratch/eye-stamina-recover/run-lw3p96om`, log SHA-256
+`21b14c3c8a9e7f776c5b8740e6467952e1fe0284f54b2a0c25a60844a5e6eee6`.
