@@ -11,7 +11,7 @@ static unsigned char status[224u * 136u];
 int main(void)
 {
     const char* archive = getenv("FIRESTAFF_DM1_PC34_ARCHIVE");
-    M11_GameViewState state;
+    static M11_GameViewState state;
     unsigned int totals[4] = {0};
     if (!archive || !*archive) return 77;
     M11_GameView_Init(&state);
