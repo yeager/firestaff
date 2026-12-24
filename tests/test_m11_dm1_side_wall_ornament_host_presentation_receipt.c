@@ -1810,6 +1810,9 @@ static int check_original_pc34_live_wall_ornament(const M11_GameLaunchSpec* spec
             const M11_Dm1WallSensorDrawEntry* entry = &sensorFrame.entries[draw];
             if (entry->mapX == 3 && entry->mapY == 14 &&
                 entry->viewWallIndex == 10 && entry->sensorThing == 0x4c07u) {
+                if (!entry->opaqueWritePixelCount ||
+                    entry->opaqueWritePixelCount < entry->changedPixelCount)
+                    goto done;
                 if (getenv("FIRESTAFF_DM1_SENSOR_FINAL_THING") &&
                     (!entry->finalCompareValid ||
                      entry->changedPixelCount != 526 ||

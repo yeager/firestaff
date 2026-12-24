@@ -4362,6 +4362,8 @@ typedef struct M11_Dm1WallSensorDrawEntry {
     unsigned short sensorThing;
     int viewWallIndex;
     unsigned int changedPixelCount;
+    /* Opaque F0107 raster stores, including same-index writes. */
+    unsigned int opaqueWritePixelCount;
     /* Optional final F0128 comparison of pixels changed by this blit.
      * Same-valued final pixels are candidates, not proven ownership: a
      * later source draw may write the same index. */

@@ -1138,6 +1138,15 @@ static int probe_multicreature_modern(M11_GameViewState *s)
     s->world.party.mapX=0;s->world.party.mapY=19;
     s->world.party.direction=1;
     M11_GameView_Draw(s,frame,320,200);
+    M11_Dm1WallSensorDrawFrameReceipt sensors={0};
+    M11_GameView_GetDm1WallSensorDrawFrameReceipt(&sensors);
+    if(!sensors.valid||sensors.overflow||sensors.mapIndex!=1||
+       sensors.partyX!=0||sensors.partyY!=19||sensors.direction!=1)
+        return 0;
+    for(int i=0;i<sensors.count;i++)
+        if(sensors.entries[i].sensorThing==0x0c20u)return 0;
+    fprintf(stderr,"FIVE_CREATURE_SENSOR source_draws=%d guarded_thing_writes=0\n",
+            sensors.count);
     return M11_GameView_GetDm1CreatureDrawCount()==5u&&
         !M11_MainLoop_TestPresentDm1ModernScene(s,frame);
 }

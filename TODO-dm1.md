@@ -8071,3 +8071,10 @@ no exact 224×136 RGB match; the nearest static pose differed at 1,565 of
 30,464 pixels. Capture the original guest pose and replay the intervening
 live source commands before claiming door or side-ornament visual parity.
 Only ignored local scratch contains the screenshots.
+
+## Final source pixel writer identity
+
+The F0107 opaque-store count confirms source ornament writes but cannot prove
+which pixels survive later same-index F0128 writes. Add complete last-writer
+instrumentation across wall, object, creature, projectile, floor item, and
+post-pass blits before relaxing the sensor guard at `(0,19,E)`.

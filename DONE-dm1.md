@@ -11066,3 +11066,11 @@ creature view pass CPU checks. Hidden OpenGL passes the floor and creature
 checks, including a virtual boundary wall at the grid edge. Overlapping
 cutouts and missing source draw lists still fall back to Classic.
 See `docs/dm1/modern_wall_ornaments.md`.
+
+## F0107 source raster write diagnostic (2026-12-24)
+
+PC34 sensor ornament receipts now count actual opaque F0107 raster stores,
+including writes of the same palette index. The original sensor fixture
+checks the store count, and the five-creature map1 diagnostic confirms that
+sensor `0x0c20` has no F0107 draw in its complete source frame. This does not
+establish final pixel ownership; Modern admission remains fail-closed.
