@@ -11044,6 +11044,15 @@ its raw capture passed the health gate. The original-media Firestaff map0
 `(14,3,N)` viewport matched the 224×136 original crop at all 30,464 RGB pixels
 (pixel SHA-256
 `74b9529a62fabcaf88dada95fa8c8ea7af42c53e3c51f7d00b6abfe6b33136fc`).
-The route shot is visually identified, without an original guest party tuple
-or a demonstrated recruit/click transition. The media and crops remain only
-in ignored scratch.
+The route shot is visually identified without an original guest party tuple.
+The media and crops remain only in ignored scratch.
+
+A fourth fresh route continued from that mirror with two public pointer clicks.
+The DOSBox-X full frame visibly reports `CHANI RESURRECTED` and its viewport
+shows the blue emptied mirror. At the visually matched Firestaff map0
+`(14,3,N)` pose, the same clicks were accepted and the party gained one
+champion. The 224×136 RGB viewports differ at 113 of 30,464 pixels; every
+difference lies within the original mouse cursor's 16×16 viewport box
+`x=130..145, y=82..97`. The viewports match everywhere outside that box.
+This verifies the visible mirror transition under public input, with cursor
+and original guest-state capture still outside the comparison.
