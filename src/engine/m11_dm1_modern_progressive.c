@@ -6,6 +6,7 @@
 #include "menu_startup_m12.h"
 #include "render_sdl_m11.h"
 
+#include <math.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -116,6 +117,27 @@ int M11_Dm1ModernProgressiveCompose(const M11_GameViewState *view,
     camera.fieldOfViewRadians=1.10f;
     camera.previousX=camera.x; camera.previousZ=camera.z;
     camera.previousYawRadians=camera.yawRadians;
+    if(dm1_modern_source_feature_requested(view->presentationMode,
+            getenv("FIRESTAFF_DM1_MODERN_SOURCE_LOCAL_LIGHT"),
+            getenv("FIRESTAFF_DM1_MODERN_3D"))){
+        /* ReDMCSB PANEL.C F0337 combines torch and magical light.
+         * Use the same bounded presentation emitter as the full scene. */
+        int light=M11_GameView_GetLightLevel(view);
+        if(light>0){
+            float strength=fminf((float)light/100.0f,1.0f);
+            float fxDir=cosf(camera.yawRadians),fzDir=sinf(camera.yawRadians);
+            scene.pointLightPosition[0]=camera.x+0.12f*fxDir-0.10f*fzDir;
+            scene.pointLightPosition[1]=0.15f;
+            scene.pointLightPosition[2]=camera.z+0.12f*fzDir+0.10f*fxDir;
+            scene.pointLightColor[0]=1.0f;
+            scene.pointLightColor[1]=0.72f;
+            scene.pointLightColor[2]=0.42f;
+            scene.pointLightIntensity=0.15f*strength;
+            scene.pointLightRadius=3.0f+2.0f*strength;
+            scene.pointLightPhysical=1;
+            scene.pointShadowSoftnessRadians=0.035f;
+        }
+    }
     scene.sourceSurfaceOwner=owner; scene.sourceSurfaceOwnerStride=SOURCE_W;
     if(!dm1_modern_source_luminance_build(luminance,SOURCE_W,owner,SOURCE_W,
             indexed+VIEW_Y*320,320,palette)) return 0;
