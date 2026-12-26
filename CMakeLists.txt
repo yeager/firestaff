@@ -8165,6 +8165,19 @@ if(CSB_V2_SOURCES)
     if(NOT MSVC)
         target_compile_options(firestaff_csb_v2 PRIVATE -Wall -Wextra -O2)
     endif()
+    if(BUILD_TESTING)
+        add_executable(test_csb_v22_floor_objects_original
+            tests/test_csb_v22_floor_objects_original.c)
+        target_link_libraries(test_csb_v22_floor_objects_original PRIVATE
+            firestaff_csb_v2)
+        set(csb_f31_media "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso")
+        add_test(NAME csb_v22_floor_objects_original
+            COMMAND test_csb_v22_floor_objects_original
+                "${csb_f31_media}/CDATA/GRAPHICS.DAT" "${csb_f31_media}/UTILE.EXP"
+                "${csb_f31_media}/CJDATA/GRAPHICS.DAT" "${csb_f31_media}/UTILJ.EXP")
+        set_tests_properties(csb_v22_floor_objects_original PROPERTIES
+            SKIP_RETURN_CODE 77 TIMEOUT 120)
+    endif()
 endif()
 
 # ── DM2 V1 static library ──────────────────────────────────────────

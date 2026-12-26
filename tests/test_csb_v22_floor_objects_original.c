@@ -143,7 +143,13 @@ cleanup:
 
 int main(int argc, char **argv)
 {
-    if (argc != 5 || !check_edition(argv[1], argv[2]) ||
+    if (argc != 5) return 2;
+    for (int i = 1; i < argc; ++i) {
+        FILE *file = fopen(argv[i], "rb");
+        if (!file) return 77;
+        fclose(file);
+    }
+    if (!check_edition(argv[1], argv[2]) ||
         !check_edition(argv[3], argv[4])) {
         fputs("FAIL: original F31 floor object aspects\n", stderr);
         return 1;

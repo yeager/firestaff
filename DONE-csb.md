@@ -1,3 +1,12 @@
+## CSB original-media floor-object regression
+
+The F31 floor-object decoder test is now registered with CTest. It checks
+both original editions when the local media is present and reports a
+skip when a required file is absent. It verifies all 21 potion dimensions
+and decodes the 180 supported floor-object mappings, including their
+source silhouettes. The test passed with the local F31E/J media.
+It does not establish a visual match for the interpreted 3D geometry.
+
 ## CSB Modern round potions
 
 F31 G0209 native graphic 566 covers potion subtypes 0 through 5,
