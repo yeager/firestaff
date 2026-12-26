@@ -102574,10 +102574,10 @@ static void m11_draw_dm2_inventory_name(
 /* SKWINSPX v5 skguidr5.cpp:4460-4489 redraws the CHARSHEET option
  * pictures after the background. Opening the sheet invalidates all five
  * options. v1e0288 suppresses name, disk and sleep during recruitment.
- * The normal mouse modes v1d26a0/2 default to 7/5, clearing bit 0x10.
- * Other option bits are set by uiinput.cpp case 13; their modal owners
- * and v1d26a0/2 settings are not yet bound. Eye hold is v1e0228 and
- * does not set any of these bits. */
+ * The default modes v1d26a0/2 are 7/5; the runtime restores them from
+ * SKSAVE w_28 and derives bit 0x10 when both are zero. Other option bits
+ * are set by uiinput.cpp case 13 and remain unbound. Eye hold is v1e0228
+ * and does not set any of these bits. */
 static void m11_draw_dm2_inventory_options(
     const M11_GameViewState *state, const DM2_V1_BootProfile *profile,
     const DM2_V1_AssetLoader *loader, uint8_t *framebuffer, int width, int height)
@@ -102591,16 +102591,17 @@ static void m11_draw_dm2_inventory_options(
         {0x0bu, 0x236u, 0x02u}
     };
     int event_hero, next_champion;
+    uint16_t active;
     if (!state || !profile || !loader || !framebuffer ||
         (profile->platform != DM2_PLATFORM_PC_EN &&
          profile->platform != DM2_PLATFORM_PC_FR) ||
         dm2_v1_runtime_get_inventory_eye_champion_index() < 0 ||
         !dm2_v1_runtime_get_inventory_name_source_state(
-            &event_hero, &next_champion)) return;
+            &event_hero, &next_champion) ||
+        !dm2_v1_runtime_get_charsheet_option_mode_mask(&active)) return;
     (void)event_hero;
     for (size_t i = 0; i < sizeof(options) / sizeof(options[0]); ++i) {
         DM2_V1_SkprojectCharsheetOptionIconReceipt icon;
-        const uint16_t active = 0u;
         if (next_champion != 0 && i >= 1u && i <= 3u) continue;
         if (!dm2_v1_skproject_draw_charsheet_option_icon(
                 options[i].entry, options[i].rect, options[i].mask,

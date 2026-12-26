@@ -10693,6 +10693,8 @@ int dm2_v1_game_load_runtime_session_candidate_init(
     candidate.event_queue = source->source_event_queue;
     candidate.source_event_hero_index = source->source_event_hero_index;
     candidate.source_next_champion_number = source->source_next_champion_number;
+    candidate.source_option_mode_a = 7u;
+    candidate.source_option_mode_b = 5u;
     /* DM2__INIT_GAME enters DM2_1031_0541(5) before DM2_2f3f_0789 selects
      * the first champion. Clone that already-materialised empty-party state;
      * rebuilding it from candidate.party here would change predicate inputs
@@ -10905,6 +10907,15 @@ int dm2_v1_game_load_runtime_session_candidate_init_from_sksave(
     }
     candidate.source_event_hero_index = (int16_t)source->state.leader_index;
     candidate.source_next_champion_number = 0;
+    /* SKWINDOS c_savegame.cpp:859-860 unpacks ddat.v1d26a0/2 from
+     * s33_00.w_28 after SUPPRESS restores this authenticated buffer. */
+    {
+        uint16_t modes = dm2_v1_game_load_read_u16(
+            source->savegame_buffer + 0x28,
+            source->state.dungeon.words_big_endian);
+        candidate.source_option_mode_a = (uint8_t)(modes & 0x0fu);
+        candidate.source_option_mode_b = (uint8_t)((modes >> 4) & 0x0fu);
+    }
     candidate.source_party_map = (int)source->state.party_map;
     candidate.source_party_x = (uint8_t)source->state.party_x;
     candidate.source_party_y = (uint8_t)source->state.party_y;

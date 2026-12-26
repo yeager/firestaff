@@ -1,5 +1,9 @@
 # Unreleased development notes
 
+- Restore the two DM2 DOS character-sheet option modes from save data and
+  render the first option's pressed image when both modes are zero. Original
+  DOS media verifies the two icon states; live option events remain open.
+
 - Avoid repeated CSB GL context creation after a failed attempt while
   retaining the source presentation fallback.
 

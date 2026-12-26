@@ -252,6 +252,8 @@ struct DM2_V1_RuntimeState {
     /* c_startend.cpp/ddat.v1e0288: the one-based hero number excluded by
      * PROCESS_POISON.  This is transferred with the GAME_LOAD party owner. */
     int16_t source_next_champion_number;
+    uint8_t source_option_mode_a;
+    uint8_t source_option_mode_b;
     /* c_tim_proc.cpp 0x47 source globals: savegames1.b_02 and v1e0976. */
     uint8_t source_hero_ench_countdown;
     int16_t source_hero_ench_target;
@@ -7094,6 +7096,8 @@ int dm2_v1_runtime_commit_source_game_load(DM2_V1_BootProfile *boot_profile)
     }
     rt->source_party_valid = 1;
     rt->source_next_champion_number = candidate->source_next_champion_number;
+    rt->source_option_mode_a = candidate->source_option_mode_a;
+    rt->source_option_mode_b = candidate->source_option_mode_b;
     rt->source_last_champion_tick = candidate->source_last_champion_tick;
     rt->source_experience_window_tick =
         candidate->source_experience_window_tick;
@@ -30942,6 +30946,19 @@ int dm2_v1_runtime_get_inventory_name_source_state(
         !rt->session_snapshot_valid) return 0;
     *out_event_hero = rt->source_event_hero_index;
     *out_next_champion = rt->source_next_champion_number;
+    return 1;
+}
+
+int dm2_v1_runtime_get_charsheet_option_mode_mask(uint16_t *out_mask)
+{
+    const DM2_V1_RuntimeState *rt = &g_dm2_runtime;
+    if (!out_mask || !rt->source_party_valid || !rt->session_snapshot_valid)
+        return 0;
+    /* SKWINDOS/dm2bye.cpp:955-1015 derives bit 0x10 from both modes
+     * before drawing the option icons. Event-table opcode 13 owns the
+     * other four bits and is not yet a live runtime input. */
+    *out_mask = rt->source_option_mode_a == 0u &&
+        rt->source_option_mode_b == 0u ? 0x10u : 0u;
     return 1;
 }
 
