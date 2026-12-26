@@ -2,8 +2,8 @@
 
 Extend the guarded F31 field compositor to mixed inner and outer fields
 and nearer objects using the source draw order. Combined inner and paired
-outer D3 masks have clear-foreground checks. Exact source RNG cadence
-remains open.
+outer D3 masks and paired D2 side fields have clear-foreground checks.
+Exact source RNG cadence remains open.
 
 ## CSB F31 live 3D presentation
 

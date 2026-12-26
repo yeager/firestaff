@@ -4113,6 +4113,7 @@ int main(int argc, char **argv)
                 if (memcmp(second + d, expected, 3u)) ++mismatches;
             }
         if (mismatches) valid = 0;
+
         if (valid) {
             int old_size = dungeon.raw_size;
             int old_base = dungeon.thing_data_bases[15];
@@ -4175,6 +4176,7 @@ int main(int argc, char **argv)
                                     field[p + 3u] ? field + p : first + d;
                                 if (memcmp(second + d, expected, 3u)) valid = 0;
                             }
+
                         free(tele);
                     }
                     group[0] = 0xfeu;
@@ -4372,6 +4374,28 @@ int main(int argc, char **argv)
             }
         if (mismatches) valid = 0;
         if (valid) {
+            uint8_t *right = (uint8_t *)malloc(224u * 136u * 4u);
+            dungeon.raw_data[offsets[8]] = (uint8_t)(0xacu | (original[8] & 16u));
+            valid = right && csb_v22_fmtowns_d2_side_field_fill(
+                graphics, graphics_size, (const uint8_t (*)[3])palette, 0, 1,
+                (int)((runtime->tick_count >> 1) & 1u),
+                (int)((runtime->tick_count + 1u) & 31u), right, 224u * 136u * 4u) &&
+                csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+                    initial_palette, view_projection, second, pixels, WIDTH * 4,
+                    &viewport_quads);
+            if (valid) for (int y = 0; y < HEIGHT; ++y)
+                for (int x = 0; x < WIDTH; ++x) {
+                    size_t p = ((size_t)(y * 136 / HEIGHT) * 224u +
+                                (size_t)(x * 224 / WIDTH)) * 4u;
+                    size_t d = ((size_t)y * WIDTH + (size_t)x) * 4u;
+                    const uint8_t *expected = right[p + 3u] ? right + p :
+                        field[p + 3u] ? field + p : first + d;
+                    if (memcmp(second + d, expected, 3u)) valid = 0;
+                }
+            free(right);
+            dungeon.raw_data[offsets[8]] = (uint8_t)(0x20u | (original[8] & 16u));
+        }
+        if (valid) {
             int old_size = dungeon.raw_size;
             int old_base = dungeon.thing_data_bases[15];
             int old_count = dungeon.thing_type_counts[15];
@@ -4433,6 +4457,32 @@ int main(int argc, char **argv)
                                     field[p + 3u] ? field + p : first + d;
                                 if (memcmp(second + d, expected, 3u)) valid = 0;
                             }
+                        if (valid) {
+                            uint8_t *right = (uint8_t *)malloc(224u * 136u * 4u);
+                            dungeon.raw_data[offsets[8]] =
+                                (uint8_t)(0xacu | (original[8] & 16u));
+                            valid = right && csb_v22_fmtowns_d2_side_field_fill(
+                                graphics, graphics_size, (const uint8_t (*)[3])palette,
+                                0, 1, (int)((runtime->tick_count >> 1) & 1u),
+                                (int)((runtime->tick_count + 2u) & 31u),
+                                right, 224u * 136u * 4u) &&
+                                csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+                                    initial_palette, view_projection, second, pixels,
+                                    WIDTH * 4, &viewport_quads);
+                            if (valid) for (int y = 0; y < HEIGHT; ++y)
+                                for (int x = 0; x < WIDTH; ++x) {
+                                    size_t p = ((size_t)(y * 136 / HEIGHT) * 224u +
+                                                (size_t)(x * 224 / WIDTH)) * 4u;
+                                    size_t d = ((size_t)y * WIDTH + (size_t)x) * 4u;
+                                    const uint8_t *expected = right[p + 3u] ? right + p :
+                                        tele[p + 3u] ? tele + p :
+                                        field[p + 3u] ? field + p : first + d;
+                                    if (memcmp(second + d, expected, 3u)) valid = 0;
+                                }
+                            free(right);
+                            dungeon.raw_data[offsets[8]] =
+                                (uint8_t)(0x20u | (original[8] & 16u));
+                        }
                         free(tele);
                     }
                     group[0] = 0xfeu;
