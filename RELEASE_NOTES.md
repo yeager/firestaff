@@ -85,12 +85,9 @@
 
 - Animate the Modern DM1 Black Flame’s branching plumes, embers and
   rolling heat using the reviewed Tripo shell and Bob geometry.
-- Render CSB Modern swords, axes, clubs, bows and crossbows with cached
-- Render CSB Modern swords, axes, clubs, bows, crossbows and arrows with cached
-- Render CSB Modern swords, axes, clubs, bows, crossbows, arrows and Slayers with cached
-- Render CSB Modern swords, axes, clubs, bows, crossbows, arrows, Slayers and shared staves with cached
-- Render CSB Modern swords, axes, clubs, bows, crossbows, arrows, Slayers, shared staves and the Morningstar with cached
-  source-scaled geometry and palette-based materials.
+- Render CSB Modern swords, axes, clubs, bows, crossbows, arrows,
+  Slayers, shared staves and the Morningstar with source-scaled geometry
+  and palette-based materials.
 - Orient CSB Modern arrows and Slayers using the active projectile event.
 - Map CSB Modern weapon surfaces across their material bands for PBR detail.
 - Separate CSB Modern weapon metalness by material band.
