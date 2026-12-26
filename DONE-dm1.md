@@ -1,3 +1,10 @@
+## Modern D2 side floor ornaments
+
+PC34 CPU and GL probes preserve 374 native D2 side-ornament pixels
+on each side with the Black Flame. The G823 Mummy case preserves 208
+pixels. Demon profile views retain source art because their mesh facing
+disagrees with that art. Overlapping and unsupported views stay guarded.
+
 ## Native campaign resource handoff
 
 An original-media diagnostic replay used a paid Ya potion and the

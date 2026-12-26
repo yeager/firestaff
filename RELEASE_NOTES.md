@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Preserve verified D2 side floor ornaments with Modern DM1 creature meshes.
+
 - Reduce repeated work in the Modern DM1 OpenGL bloom and ambient
   occlusion filters.
 
