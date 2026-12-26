@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Record source-light receipts for the T447/T448 and torch-lit HoC
+  fixtures. Lit Modern host admission remains unverified.
+
 - Admit the exact T448 Modern side-wall trial behind explicit settings,
   with source-writer guards and byte-exact CPU fallback on GPU failure.
 - Avoid repeated CSB GL context creation after a failed attempt while
