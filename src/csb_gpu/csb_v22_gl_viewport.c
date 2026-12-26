@@ -821,7 +821,6 @@ static int prepare_scene_actors(
                         !csb_v22_waterskin_build(state->waterskin_template, capacity,
                                                  &state->waterskin_vertex_count)) {
                         free(state->waterskin_template);
-    free(state->amulet_template);
                         state->waterskin_template = NULL;
                         return -1;
                     }
@@ -1021,8 +1020,6 @@ static int prepare_scene_actors(
                         !csb_v22_key_build(state->key_template, capacity,
                                            &state->key_vertex_count)) {
                         free(state->key_template);
-    free(state->waterskin_template);
-    free(state->amulet_template);
                         state->key_template = NULL;
                         return -1;
                     }
@@ -1070,9 +1067,6 @@ static int prepare_scene_actors(
                         !csb_v22_coin_build(state->coin_template, capacity,
                                             &state->coin_vertex_count)) {
                         free(state->coin_template);
-    free(state->key_template);
-    free(state->waterskin_template);
-    free(state->amulet_template);
                         state->coin_template = NULL;
                         return -1;
                     }
@@ -1118,10 +1112,6 @@ static int prepare_scene_actors(
                         !csb_v22_shared_scroll_build(state->scroll_template, capacity,
                                                      &state->scroll_vertex_count)) {
                         free(state->scroll_template);
-    free(state->coin_template);
-    free(state->key_template);
-    free(state->waterskin_template);
-    free(state->amulet_template);
                         state->scroll_template = NULL;
                         return -1;
                     }

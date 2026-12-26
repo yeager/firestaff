@@ -10984,3 +10984,21 @@ uses the source projectile zone and fixed object aspect.
 The focused item test passed. F31E/J hardware and Mesa probes verified
 the source object mapping and visible output for both substituted weapons.
 Natural flight placement remains open.
+
+## CSB Modern model failure cleanup
+
+Four viewport model-build failure paths freed unrelated cached templates
+without clearing their pointers. A later viewport close could free those
+templates again. Each failure path now releases only its own allocation.
+
+The GNU linker wrappers in probes/csb_v22_template_failure_wrap.c inject
+key, coin, waterskin and scroll build failures into the GL probe. With
+AddressSanitizer enabled, the original key path reported a double-free.
+The corrected paths all returned the expected failure without an
+AddressSanitizer error on the local F31E media. The normal F31E floor
+sweep and focused item test also passed.
+
+The wrapper requires GNU ld's --wrap for each of the four build symbols.
+Run tools/test_csb_v22_template_failures.sh with the instrumented probe,
+the three original-media paths and a log directory. This fault-injection
+check is currently Linux-specific.
