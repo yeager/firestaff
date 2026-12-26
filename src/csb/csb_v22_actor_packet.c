@@ -63,16 +63,18 @@ int csb_v22_actor_packet_from_mummy(
                 !isfinite(point->z) || !isfinite(point->u) ||
                 !isfinite(point->v) || point->u < 0.0f || point->u > 1.0f ||
                 point->v < 0.0f || point->v > 1.0f) return 0;
+            const float *normal = mesh->smooth_normals
+                ? source->corner_normals[triangles[vertex]] : source->normal;
             for (component = 0; component < 3; ++component)
-                if (!isfinite(source->normal[component])) return 0;
+                if (!isfinite(normal[component])) return 0;
             target[0] = point->x + center_x;
             target[1] = point->y;
             target[2] = point->z + center_z;
             target[3] = point->u;
             target[4] = point->v;
-            target[5] = source->normal[0];
-            target[6] = source->normal[1];
-            target[7] = source->normal[2];
+            target[5] = normal[0];
+            target[6] = normal[1];
+            target[7] = normal[2];
             ++candidate.vertex_count;
         }
     }

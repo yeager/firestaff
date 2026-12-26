@@ -15,12 +15,13 @@ typedef struct CSB_BobModel {
     const CSB_BobVertex *vertices;
     const CSB_BobFace *faces;
     const unsigned char (*colors)[3];
-    size_t face_count, color_count;
+    size_t face_count, color_count, vertex_count;
 } CSB_BobModel;
 
 #define BOB_MODEL(name) {bob_##name##_vertices, bob_##name##_faces, \
     bob_##name##_colors, sizeof(bob_##name##_faces)/sizeof(bob_##name##_faces[0]), \
-    sizeof(bob_##name##_colors)/sizeof(bob_##name##_colors[0])}
+    sizeof(bob_##name##_colors)/sizeof(bob_##name##_colors[0]), \
+    sizeof(bob_##name##_vertices)/sizeof(bob_##name##_vertices[0])}
 
 static const CSB_BobModel models[] = {
     BOB_MODEL(ruster), BOB_MODEL(materializer), BOB_MODEL(lord_order),
@@ -43,6 +44,84 @@ static int nearest_color(const unsigned char color[3],
     return best;
 }
 
+static int projected_sample_valid(int type, const uint8_t *sample, int y, int h)
+{
+    return sample[3] && !(type == 10 && y > h / 4 &&
+                          sample[0] + sample[1] + sample[2] < 90);
+}
+
+/* Interpolate the source colors in the Modern atlas. Transparent pixels and
+ * the Mummy's detached black ribbons must not bleed onto the mesh. */
+static int projected_sample(int type, const uint8_t *source, int w, int h,
+                            int x, int y, uint8_t color[3])
+{
+    float sx = (float)x * (w - 1) / 71.0f;
+    float sy = (float)y * (h - 1) / 95.0f;
+    int ix = (int)sx, iy = (int)sy;
+    float fx = sx - ix, fy = sy - iy, sum = 0, rgb[3] = {0, 0, 0};
+    for (int dy = 0; dy < 2; ++dy) {
+        for (int dx = 0; dx < 2; ++dx) {
+            int xx = ix + dx, yy = iy + dy;
+            float weight = (dx ? fx : 1 - fx) * (dy ? fy : 1 - fy);
+            if (xx >= w || yy >= h || weight <= 0) continue;
+            const uint8_t *p = source + ((size_t)yy * w + xx) * 4;
+            if (!projected_sample_valid(type, p, yy, h)) continue;
+            sum += weight;
+            for (int c = 0; c < 3; ++c) rgb[c] += weight * p[c];
+        }
+    }
+    if (sum > 0) {
+        for (int c = 0; c < 3; ++c)
+            color[c] = (uint8_t)fminf(255, rgb[c] / sum + 0.5f);
+        return 1;
+    }
+    return 0;
+}
+
+static float mummy_cloth_phase(float u, float v, float bands)
+{
+    return 6.28318530718f * (bands*v + 1.3f*u +
+                            0.12f*sinf(8.0f*u + 3.0f*v));
+}
+
+static void mummy_projected_cloth(uint8_t color[3], int x, int y)
+{
+    float u = x / 71.0f, v = y / 95.0f;
+    float phase = mummy_cloth_phase(u, v, 13.0f);
+    float seam = powf(fmaxf(0, cosf(phase)), 12.0f);
+    float shade = 0.88f - 0.19f*seam +
+                  0.015f*sinf(100.0f*u + 12.0f*v);
+    for (int c = 0; c < 3; ++c)
+        color[c] = (uint8_t)(color[c]*shade + 0.5f);
+}
+
+int csb_v22_bob_mummy_detail(uint8_t *rgba, size_t capacity)
+{
+    const float tau = 6.28318530718f;
+    if (!rgba || capacity < CSB_V22_BOB_TEXTURE_BYTES) return 0;
+    for (int y = 0; y < CSB_V22_BOB_TEXTURE_HEIGHT; ++y) {
+        for (int x = 0; x < CSB_V22_BOB_TEXTURE_WIDTH; ++x) {
+            /* The front projects the F31 wrapping. The other tiles cover
+             * individual box-projected faces of the authored mesh. */
+            float u = x < 72 ? x / 71.0f : ((x - 72) % 36) / 35.0f;
+            float v = x < 72 ? y / 95.0f : (y % 48) / 47.0f;
+            float bands = x < 72 ? 13.0f : 5.0f;
+            float phase = mummy_cloth_phase(u, v, bands);
+            float fold = sinf(phase) + 0.30f*sinf(2.0f*phase);
+            float thread = sinf(tau*(u*16.0f + v*2.0f));
+            float nx = 0.09f*fold + 0.025f*thread;
+            float ny = 0.32f*fold;
+            float inv = 1.0f/sqrtf(nx*nx + ny*ny + 1.0f);
+            size_t i = ((size_t)y * CSB_V22_BOB_TEXTURE_WIDTH + x) * 4u;
+            rgba[i] = (uint8_t)(127.5f*(1.0f + nx*inv) + 0.5f);
+            rgba[i+1] = (uint8_t)(127.5f*(1.0f + ny*inv) + 0.5f);
+            rgba[i+2] = (uint8_t)(127.5f*(1.0f + inv) + 0.5f);
+            rgba[i+3] = (uint8_t)(255.0f*(0.90f - 0.035f*fabsf(fold)) + 0.5f);
+        }
+    }
+    return 1;
+}
+
 static void build_texture(int type, const int *indices, size_t count,
                           const uint8_t palette[16][3], uint8_t *pixels,
                           const uint8_t *source, int sw, int sh)
@@ -52,6 +131,12 @@ static void build_texture(int type, const int *indices, size_t count,
         for (int x = 0; x < width; ++x) {
             size_t dst = ((size_t)y * width + x) * 4u;
             if (x < 72) {
+                if (source && projected_sample(type, source, sw, sh, x, y,
+                                                pixels + dst)) {
+                    if (type == 10) mummy_projected_cloth(pixels + dst, x, y);
+                    pixels[dst+3] = 255;
+                    continue;
+                }
                 int sx = source ? x * sw / 72 : 0;
                 int sy = source ? y * sh / 96 : 0;
                 int best = 100, bx = -1, by = -1;
@@ -63,14 +148,13 @@ static void build_texture(int type, const int *indices, size_t count,
                             int xx = sx + dx, yy = sy + dy;
                             int d = dx*dx + dy*dy;
                             if (xx >= 0 && xx < sw && yy >= 0 && yy < sh &&
-                                source[((size_t)yy*sw+xx)*4+3] && d < best) {
+                                d < best) {
                                 const uint8_t *sample =
                                     source + ((size_t)yy*sw+xx)*4;
                                 /* The source Mummy has black trailing
                                  * ribbons outside its body. Do not project
                                  * those flat shadows onto the limbs. */
-                                if (type == 10 && yy > sh / 4 &&
-                                    sample[0] + sample[1] + sample[2] < 90)
+                                if (!projected_sample_valid(type, sample, yy, sh))
                                     continue;
                                 best = d; bx = xx; by = yy;
                             }
@@ -82,6 +166,7 @@ static void build_texture(int type, const int *indices, size_t count,
                     for (int c = 0; c < 3; ++c)
                         pixels[dst+c] = (uint8_t)(palette[indices[0]][c]*255/63);
                 }
+                if (type == 10) mummy_projected_cloth(pixels + dst, x, y);
                 pixels[dst+3] = 255;
                 continue;
             }
@@ -107,8 +192,8 @@ static void build_texture(int type, const int *indices, size_t count,
                 pattern = 0.035f*sinf(38.0f*v + 5.0f*u) -
                           (scratch < 0.075f ? 0.12f : 0.0f);
             } else if (type == 10) {
-                pattern = 0.075f * sinf(67.0f*v + 5.0f*sinf(9.0f*u)) +
-                          0.035f * sinf(111.0f*v - 8.0f*u);
+                float phase = mummy_cloth_phase(u, v, 5.0f);
+                pattern = -0.07f - 0.16f*powf(fmaxf(0, cosf(phase)), 12.0f);
             } else if (type == 19) {
                 pattern = 0.08f * sinf(23.0f * u + 13.0f * v) +
                           0.035f * sinf(51.0f * v - 19.0f * u);
@@ -146,6 +231,7 @@ int csb_v22_bob_creature_build(
     static const float cosine[4] = {-1, 0, 1, 0};
     static const float sine[4] = {0, 1, 0, -1};
     float cs, sn, spread;
+    float smooth[2048][3] = {{0}};
     if (!palette || !rgba || !mesh || rgba_capacity < sizeof(pixels) ||
         direction_delta < 0 || direction_delta > 3 ||
         (source_mirror != 0 && source_mirror != 1) ||
@@ -157,7 +243,7 @@ int csb_v22_bob_creature_build(
     if (index < 0) return 0;
     model = &models[index];
     if (model->face_count > CSB_V22_MUMMY_MESH_MAX_QUADS ||
-        model->color_count > 4) return 0;
+        model->color_count > 4 || model->vertex_count > 2048) return 0;
     for (int i = 0; i < 16; ++i) {
         for (int c = 0; c < 3; ++c) {
             if (palette[i][c] > 63) return 0;
@@ -187,6 +273,28 @@ int csb_v22_bob_creature_build(
             view_max = fmaxf(view_max, x);
         }
     memset(&candidate, 0, sizeof(candidate));
+    if (creature_type == 10) {
+        /* Accumulate area-weighted normals at shared Bob vertices. Separate
+         * objects keep their own indices, so band edges remain separate. */
+        for (size_t f = 0; f < model->face_count; ++f) {
+            const CSB_BobFace *face = &model->faces[f];
+            const CSB_BobVertex *p = &model->vertices[face->vertex[0]];
+            const CSB_BobVertex *q = &model->vertices[face->vertex[1]];
+            const CSB_BobVertex *r = &model->vertices[face->vertex[2]];
+            float a[3] = {q->x-p->x, q->y-p->y, q->z-p->z};
+            float b[3] = {r->x-p->x, r->y-p->y, r->z-p->z};
+            float n[3] = {a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2],
+                          a[0]*b[1]-a[1]*b[0]};
+            for (int k = 0; k < 4; ++k) {
+                int duplicate = 0;
+                for (int j = 0; j < k; ++j)
+                    duplicate |= face->vertex[j] == face->vertex[k];
+                if (!duplicate)
+                    for (int c = 0; c < 3; ++c)
+                        smooth[face->vertex[k]][c] += n[c];
+            }
+        }
+    }
     for (size_t f = 0; f < model->face_count; ++f) {
         const CSB_BobFace *face = &model->faces[f];
         CSB_V22_MummyMeshQuad q;
@@ -209,6 +317,27 @@ int csb_v22_bob_creature_build(
         length = sqrtf(n[0]*n[0]+n[1]*n[1]+n[2]*n[2]);
         if (length < 0.0000001f) continue;
         for (int c = 0; c < 3; ++c) q.normal[c] = n[c]/length;
+        if (creature_type == 10) {
+            candidate.smooth_normals = 1;
+            for (int k = 0; k < 4; ++k) {
+                const float *s = smooth[face->vertex[k]];
+                float nx = (cs*s[0] + sn*s[2])/spread;
+                float ny = s[1];
+                float nz = (-sn*s[0] + cs*s[2])/spread;
+                float magnitude = sqrtf(nx*nx + ny*ny + nz*nz);
+                float dot = magnitude > 1e-12f
+                    ? (nx*q.normal[0] + ny*q.normal[1] + nz*q.normal[2])/magnitude : 0;
+                for (int c = 0; c < 3; ++c)
+                    q.corner_normals[k][c] = q.normal[c];
+                if (dot > 0.35f) {
+                    q.corner_normals[k][0] = nx/magnitude;
+                    q.corner_normals[k][1] = ny/magnitude;
+                    q.corner_normals[k][2] = nz/magnitude;
+                }
+            }
+        } else {
+            memset(q.corner_normals, 0, sizeof(q.corner_normals));
+        }
         {
             /* Box projection in the model's unrotated coordinate system.
              * Keep samples inside each atlas tile to avoid color bleeding. */
@@ -225,7 +354,8 @@ int csb_v22_bob_creature_build(
                 float p[3] = {v->x, v->y, v->z};
                 float u = (p[u_axis]-low[u_axis])/(high[u_axis]-low[u_axis]);
                 float t = (high[v_axis]-p[v_axis])/(high[v_axis]-low[v_axis]);
-                if (source_rgba && (creature_type == 10
+                if (source_rgba && !(creature_type == 10 && face->color == 2) &&
+                    (creature_type == 10
                                       ? q.normal[2] > 0.55f
                                       : local_n[2] > 0.55f)) {
                     float front_u = creature_type == 10

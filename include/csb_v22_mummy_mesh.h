@@ -14,10 +14,12 @@ typedef struct CSB_V22_MummyMeshVertex {
 typedef struct CSB_V22_MummyMeshQuad {
     CSB_V22_MummyMeshVertex vertices[4];
     float normal[3];
+    float corner_normals[4][3];
 } CSB_V22_MummyMeshQuad;
 
 typedef struct CSB_V22_MummyMesh {
     int quad_count;
+    int smooth_normals;
     CSB_V22_MummyMeshQuad quads[CSB_V22_MUMMY_MESH_MAX_QUADS];
 } CSB_V22_MummyMesh;
 

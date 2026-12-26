@@ -18,4 +18,7 @@ int csb_v22_bob_creature_build(
     int source_mirror,
     CSB_V22_MummyMesh *mesh);
 
+/* Modern cloth normals in RGB and roughness in A for the Mummy atlas. */
+int csb_v22_bob_mummy_detail(uint8_t *rgba, size_t capacity);
+
 #endif

@@ -21,6 +21,7 @@ int main(void)
                 palette, rgba, sizeof(rgba), NULL, 0, 0, 0, mesh));
             assert(mesh->quad_count > 100 &&
                    mesh->quad_count <= CSB_V22_MUMMY_MESH_MAX_QUADS);
+            assert(mesh->smooth_normals == (types[t] == 10));
             for (int i = 0; i < CSB_V22_BOB_TEXTURE_WIDTH *
                                 CSB_V22_BOB_TEXTURE_HEIGHT; ++i)
                 assert(rgba[4*i+3] == 255);
@@ -37,6 +38,12 @@ int main(void)
                            face->vertices[k].u < 1 &&
                            face->vertices[k].v > 0 &&
                            face->vertices[k].v < 1);
+                if (mesh->smooth_normals) {
+                    for (int k = 0; k < 4; ++k) {
+                        const float *n = face->corner_normals[k];
+                        assert(fabsf(n[0]*n[0]+n[1]*n[1]+n[2]*n[2]-1) < 0.001f);
+                    }
+                }
             }
             if (direction == 1) {
                 assert(fabsf(mesh->quads[0].vertices[0].z -
@@ -78,6 +85,26 @@ int main(void)
         for (int q = 0; q < mesh->quad_count; ++q)
             if (mesh->quads[q].vertices[0].u < 0.5f) ++projected;
         assert(projected > 0 && rgba[0] == 120 && rgba[1] == 80);
+        /* The projected atlas interpolates source colors instead of copying
+         * native pixels into blocks. Masked samples do not darken it. */
+        assert(rgba[35*4] == 159 && rgba[35*4+1] == 129 &&
+               rgba[35*4+2] == 65);
+        assert(rgba[(95*144)*4] == 120 &&
+               rgba[(95*144)*4+1] == 80);
+    }
+    {
+        assert(!csb_v22_bob_mummy_detail(rgba, sizeof(rgba)-1));
+        assert(csb_v22_bob_mummy_detail(rgba, sizeof(rgba)));
+        int varied = 0;
+        for (int i = 0; i < CSB_V22_BOB_TEXTURE_WIDTH *
+                                CSB_V22_BOB_TEXTURE_HEIGHT; ++i) {
+            float nx = rgba[4*i]/127.5f-1, ny = rgba[4*i+1]/127.5f-1;
+            float nz = rgba[4*i+2]/127.5f-1;
+            assert(fabsf(nx*nx+ny*ny+nz*nz-1) < 0.02f);
+            assert(rgba[4*i+3] >= 215 && rgba[4*i+3] <= 230);
+            varied += rgba[4*i+1] != rgba[1];
+        }
+        assert(varied > 1000);
     }
     free(previous);
     free(mesh);

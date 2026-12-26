@@ -10919,3 +10919,19 @@ old p50 30.485/30.481 ms and new p50 23.109/24.720 ms on the AMD
 radeonsi renderer. The runs included viewport readback and were alternated.
 This is a short controlled measurement, not a sustained 4K game benchmark.
 Bloom appearance and very small highlights still need visual review.
+
+## CSB Modern Mummy surface and shading
+
+The Bob Mummy now interpolates projected F31 colors, with masked pixels and
+detached dark ribbons excluded. The cloth uses separate normal and roughness
+data aligned with its bandage creases. Shared Bob vertices provide
+area-weighted shading normals while separate objects retain the wrap edges.
+The authored eyes use their own dark material instead of the projected
+front image. The eye geometry was regenerated from mummy.pipe.
+
+Local tests cover interpolation, masked samples, unit corner normals and
+the cloth detail range. The focused build and mesh tests passed. F31E and
+F31J GPU probes passed on hardware GL and Mesa, including visible front
+and rotated Mummy geometry and restoration of the original scene.
+The bundled-material capture was inspected in a controlled scene.
+Close-up natural encounters and full 4K visual quality remain open.

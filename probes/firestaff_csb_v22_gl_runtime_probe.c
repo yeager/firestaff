@@ -195,6 +195,7 @@ int main(int argc, char **argv)
     uint8_t initial_palette[16][3];
     uint8_t changed_palette[16][3];
     uint8_t mummy_rgba[CSB_V22_F31_MUMMY_FRONT_RGBA_BYTES];
+    uint8_t mummy_detail[CSB_V22_BOB_TEXTURE_BYTES];
     uint8_t active_rgba[CSB_V22_GL_MAX_ACTORS]
                        [CSB_V22_F31_MUMMY_MAX_RGBA_BYTES];
     float environment[CSB_V22_ENV_FLOATS];
@@ -2106,6 +2107,8 @@ int main(int argc, char **argv)
         if (!composed || SDL_GL_GetCurrentContext() != context)
             goto cleanup;
     }
+    if (!csb_v22_bob_mummy_detail(mummy_detail, sizeof(mummy_detail)))
+        goto cleanup;
     for (i = 0; i < (size_t)active_resolved.count; ++i) {
         const CSB_V22_SceneThing *group = &active_resolved.items[i];
         int member;
@@ -2150,6 +2153,8 @@ int main(int argc, char **argv)
                 (size_t)width * height * 4u;
             group_draws[active_actor_count].width = width;
             group_draws[active_actor_count].height = height;
+            group_draws[active_actor_count].detail_rgba = mummy_detail;
+            group_draws[active_actor_count].detail_size = sizeof(mummy_detail);
             group_draws[active_actor_count].actor_key =
                 (((uint32_t)group->handle & 0x3fffu) << 2) |
                 (uint32_t)(member + 1);
@@ -2218,6 +2223,22 @@ int main(int argc, char **argv)
         memcmp(first, second, pixels) != 0 ||
         !write_capture(getenv("FIRESTAFF_CSB_MUMMY_CAPTURE"), first))
         goto cleanup;
+    if (getenv("FIRESTAFF_CSB_V22_MUMMY_BUNDLED_CAPTURE")) {
+        CSB_V22_GLViewport bundle = {0};
+        SDL_unsetenv_unsafe("FIRESTAFF_CSB_PBR_DIR");
+        SDL_unsetenv_unsafe("FIRESTAFF_CSB_HDRI");
+        int drawn = csb_v22_gl_viewport_open(&bundle, WIDTH, HEIGHT,
+                profile, initial_palette) &&
+            csb_v22_gl_viewport_draw(&bundle, profile, runtime,
+                initial_palette, view_projection, first, pixels,
+                WIDTH * 4, &viewport_quads);
+        csb_v22_gl_viewport_close(&bundle);
+        SDL_setenv_unsafe("FIRESTAFF_CSB_PBR_DIR", "", 1);
+        SDL_setenv_unsafe("FIRESTAFF_CSB_HDRI", "", 1);
+        if (!drawn || !write_capture(
+                getenv("FIRESTAFF_CSB_V22_MUMMY_BUNDLED_CAPTURE"), first))
+            goto cleanup;
+    }
     if (!csb_v22_gl_viewport_draw(
             &viewport, profile, runtime, changed_palette,
             view_projection, first, pixels, WIDTH * 4,
