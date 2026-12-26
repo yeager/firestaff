@@ -2585,11 +2585,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
         }
         liveFloorWeaponsTrial = valid;
     }
-    /* General floor and creature receipts supersede the single-pose
-     * diagnostic when the normal Modern profile is selected. */
-    liveT447Trial = (enabled || !dm1_modern_source_feature_requested(
-        view->presentationMode, getenv("FIRESTAFF_DM1_MODERN_FLOOR_RECEIPTS"),
-        enabled)) && sourceOwnershipEnabled &&
+    liveT447Trial = sourceOwnershipEnabled &&
         strcmp(sourceOwnershipEnabled, "1") == 0 &&
         mapIndex == 1 && view->world.party.mapX == 6 &&
         view->world.party.mapY == 0 &&
@@ -2605,7 +2601,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
             getenv("FIRESTAFF_DM1_MODERN_FLOOR_RECEIPTS"), enabled)) {
         size_t used = 0;
         if (!sourceOwnershipEnabled || strcmp(sourceOwnershipEnabled, "1") != 0 ||
-            sourceItemRequested || liveT447Trial || liveT448ProjectileTrial ||
+            sourceItemRequested || (liveT447Trial && enabled) || liveT448ProjectileTrial ||
             liveArrowProjectileTrial || liveFloorArrowTrial ||
             liveFloorWeaponsTrial ||
             !M11_GameView_CopyDm1ModernStaticOwnership(
