@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Articulate the Modern DM1 Rockpile’s stones and timber to reveal its
+  eye and lightning arcs during the attack.
+
 - Restore the Swamp Slime’s five curling siphons and distinct attack lash
   using the reviewed Tripo mantle and Bob geometry.
 
