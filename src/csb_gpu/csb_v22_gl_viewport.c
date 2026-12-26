@@ -318,6 +318,54 @@ static CSB_V22_ViewportCreatureAspect *aspect_for_slot(
     return cached;
 }
 
+static int prepare_flying_blade(CSB_V22_GLViewportState *state,
+    int graphic, int direction, float x, float z, const uint8_t palette[16][3],
+    CSB_V22_ActorPacket *packet, CSB_V22_GLActorDraw *draw)
+{
+    const size_t capacity = CSB_V22_ACTOR_PACKET_MAX_VERTICES * 8u;
+    float **model = graphic == 512 ? &state->axe_template :
+                    graphic == 516 ? &state->dagger_template : &state->sword_template;
+    int *count = graphic == 512 ? &state->axe_vertex_count :
+                 &state->sword_vertex_count;
+    if ((graphic != 511 && graphic != 512 && graphic != 516) ||
+        direction < 0 || direction > 3) return 0;
+    if (!*model) {
+        *model = malloc(capacity * sizeof(float));
+        if (!*model || !(graphic == 512 ? csb_v22_axe_build(*model, capacity, count)
+                    : graphic == 516 ? csb_v22_dagger_build(*model, capacity, count)
+                    : csb_v22_sword_build(*model, capacity, count))) {
+            free(*model);
+            *model = NULL;
+            return 0;
+        }
+    }
+    if (!state->sword_texture_valid) {
+        if (!csb_v22_sword_textures(palette, state->sword_color,
+                state->sword_detail, sizeof(state->sword_color)) ||
+            ++state->next_texture_id == 0) return 0;
+        state->sword_texture_id = state->next_texture_id;
+        state->sword_texture_valid = 1;
+    }
+    packet->vertex_count = *count;
+    packet->extended_vertices = NULL;
+    packet->extended_shape_id = graphic == 512 ? UINT32_C(0x41584520) :
+        graphic == 516 ? UINT32_C(0x44414752) : UINT32_C(0x53575244);
+    memcpy(packet->vertices, *model, (size_t)*count * 8u * sizeof(float));
+    if (!csb_v22_blade_flight_transform(packet->vertices, *count, graphic,
+                                         direction, x, z)) return 0;
+    draw->packet = packet;
+    draw->rgba = state->sword_color;
+    draw->rgba_size = sizeof(state->sword_color);
+    draw->detail_rgba = state->sword_detail;
+    draw->detail_size = sizeof(state->sword_detail);
+    draw->texture_id = state->sword_texture_id;
+    draw->width = CSB_V22_CHEST_TEXTURE_WIDTH;
+    draw->height = CSB_V22_CHEST_TEXTURE_HEIGHT;
+    draw->metallic = 0;
+    draw->metallic_bands = 7u;
+    return 1;
+}
+
 static int prepare_flying_arrow(
     CSB_V22_GLViewportState *state, CSB_V22_ActorPacket *packet,
     int slayer, int direction, float x, float z, const uint8_t palette[16][3],
@@ -1357,6 +1405,29 @@ static int prepare_scene_actors(
                 {
                     CSB_V1_RuntimeObjectOverlayInfo weapon;
                     int direction;
+                    if (csb_v1_runtime_object_overlay_info(
+                            runtime, group->projectile_slot, &weapon) &&
+                        weapon.thing_type == 5 &&
+                        csb_v22_scene_projectile_direction_pc34(
+                            group, runtime, &direction)) {
+                        int floor_graphic =
+                            csb_v1_viewport_f0115_first_object_native_graphic_pc34(
+                                weapon.thing_type, weapon.subtype_index);
+                        int matches = (floor_graphic == 511 && graphic >= 477 && graphic <= 479) ||
+                                      (floor_graphic == 516 && graphic >= 457 && graphic <= 459) ||
+                                      (floor_graphic == 512 && graphic >= 460 && graphic <= 462);
+                        if (matches) {
+                            packet = &state->actor_packets[count];
+                            if (!prepare_flying_blade(state, floor_graphic,
+                                    (direction - runtime->party_dir + 4) & 3,
+                                    actor_x, actor_z, active_palette_rgb6,
+                                    packet, &draws[count])) return -1;
+                            draws[count].actor_key =
+                                (((uint32_t)group->handle & 0x3fffu) << 2) | 1u;
+                            ++count;
+                            continue;
+                        }
+                    }
                     if (csb_v1_runtime_object_overlay_info(
                             runtime, group->projectile_slot, &weapon) &&
                         weapon.thing_type == 5 && (weapon.subtype_index == 27 || weapon.subtype_index == 28) &&

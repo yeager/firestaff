@@ -4275,3 +4275,6 @@ natural encounters.
 
 Review the quarter-resolution bloom on small emissive objects in live
 Modern scenes. Measure sustained 4K and 32:9 frame times on physical displays.
+
+Review flying swords, daggers and axes against matched original encounters,
+especially their apparent thickness in end-on views.

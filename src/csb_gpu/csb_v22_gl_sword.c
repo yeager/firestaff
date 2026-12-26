@@ -596,6 +596,27 @@ int csb_v22_arrow_flight_transform(float *vertices, int vertex_count,
     return 1;
 }
 
+int csb_v22_blade_flight_transform(float *vertices, int vertex_count,
+                                    int graphic, int direction, float x, float z)
+{
+    static const float dx[4] = {0, 1, 0, -1}, dz[4] = {-1, 0, 1, 0};
+    if (!vertices || vertex_count < 1 || direction < 0 || direction > 3 ||
+        (graphic != 511 && graphic != 512 && graphic != 516) ||
+        !isfinite(x) || !isfinite(z)) return 0;
+    for (int i = 0; i < vertex_count; ++i) {
+        float *v = vertices + i*8;
+        float px = v[0], pz = v[1] - (graphic == 516 ? 0.009f : 0.0132f);
+        float nx = v[5], ny = v[6], nz = v[7];
+        v[0] = x + dx[direction]*px + dz[direction]*pz;
+        v[1] = 0.5f - v[2];
+        v[2] = z + dz[direction]*px - dx[direction]*pz;
+        v[5] = dx[direction]*nx + dz[direction]*ny;
+        v[6] = -nz;
+        v[7] = dz[direction]*nx - dx[direction]*ny;
+    }
+    return 1;
+}
+
 int csb_v22_staff_build(float *vertices, size_t capacity, int *vertex_count)
 {
     /* F31 510 is a 64x4 shaft with a bright left cap. Multiple

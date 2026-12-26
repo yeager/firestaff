@@ -6411,6 +6411,34 @@ int main(int argc, char **argv)
                     printf("CSB V2.2 F31 flying projectile %d direction: changed=%zu\n",
                            subtype, turn);
                 }
+                {
+                    const int subtypes[] = {6, 8, 18};
+                    const int first_graphics[] = {477, 457, 460};
+                    for (int blade = 0; blade < 3; ++blade) {
+                        size_t visible = 0, turned = 0;
+                        expanded[old_size + 10] = (uint8_t)subtypes[blade];
+                        if (!csb_v22_scene_weapon_projectile_image_pc34(
+                                &things.items[found], runtime, runtime->party_dir,
+                                &graphic, &flags) ||
+                            graphic < first_graphics[blade] ||
+                            graphic > first_graphics[blade] + 2 ||
+                            !csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+                                initial_palette, view_projection, first, pixels,
+                                WIDTH * 4, &viewport_quads)) goto cleanup;
+                        for (i = 0; i < pixels; i += 4u)
+                            visible += memcmp(saved + i, first + i, 3u) != 0;
+                        event->c_effect ^= 8u;
+                        if (!csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+                                initial_palette, view_projection, second, pixels,
+                                WIDTH * 4, &viewport_quads)) goto cleanup;
+                        for (i = 0; i < pixels; i += 4u)
+                            turned += memcmp(first + i, second + i, 3u) != 0;
+                        event->c_effect ^= 8u;
+                        if (visible < 20u || turned < 20u) goto cleanup;
+                        printf("CSB Modern flying blade %d: visible=%zu turned=%zu\n",
+                               subtypes[blade], visible, turned);
+                    }
+                }
                 queue->events[index] = old_event;
                 queue->timeline[old_events] = old_timeline;
                 queue->eventCount = old_events;

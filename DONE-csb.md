@@ -10935,3 +10935,17 @@ F31J GPU probes passed on hardware GL and Mesa, including visible front
 and rotated Mummy geometry and restoration of the original scene.
 The bundled-material capture was inspected in a controlled scene.
 Close-up natural encounters and full 4K visual quality remain open.
+
+## CSB Modern flying blades
+
+C14 projectiles carrying a sword, dagger or axe now reuse the corresponding
+floor mesh when the selected F31 projectile graphic belongs to that weapon
+family. The authenticated movement event sets the direction. The mesh turns
+upright in the projectile zone. Other projectile families retain their
+existing path.
+
+Local tests check all four directions, unit normals and invalid inputs.
+F31E/J hardware and Mesa probes checked the source graphic ranges and
+visible changes after reversing the event direction for all three weapons.
+The probe substitutes projectiles in an original scene. Natural flight
+placement and the interpretation of the end-on views remain open.
