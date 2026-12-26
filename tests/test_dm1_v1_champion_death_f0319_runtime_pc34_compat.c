@@ -73,6 +73,7 @@ static void seed_world(M11_GameViewState* state,
     junks[1].next = THING_NONE;
 
     state->active = 1;
+    state->sourceKind = M11_GAME_SOURCE_DIRECT_DUNGEON;
     state->world.dungeon = dungeon;
     state->world.things = things;
     state->world.party.championCount = 2;
@@ -119,6 +120,13 @@ static void test_surviving_party_death_route(void)
     M11_GameView_Init(&state);
     seed_world(&state, &dungeon, &things, weapons, junks, maps,
                square_first_things, weapon_raw, junk_raw);
+    /* A different, living champion owns the open spell area. */
+    state.dm1SpellCasting.magicCasterIndex = 1;
+    state.dm1SpellCasting.input[1].symbols[0] = 96;
+    state.dm1SpellCasting.input[1].symbolStep = 1;
+    state.spellBuffer.runes[0] = 96;
+    state.spellBuffer.runeCount = 1;
+    state.spellRuneRow = 1;
     M11_GameView_ProbeCheckPartyDeath(&state);
 
     bones = thing_id(THING_TYPE_JUNK, 1, 2);
@@ -136,8 +144,14 @@ static void test_surviving_party_death_route(void)
     CHECK(state.world.party.champions[0].wounds == 0 &&
               state.world.party.champions[0].poisonDose == 0,
           "F0319 clears wounds and poison");
-    CHECK(state.inventoryPanelActive == 0 && state.spellPanelOpen == 0,
-          "F0319 clears dead champion UI ownership");
+    CHECK(state.inventoryPanelActive == 0,
+          "F0319 clears dead champion inventory ownership");
+    CHECK(state.spellPanelOpen == 1 &&
+              state.dm1SpellCasting.magicCasterIndex == 1 &&
+              state.spellBuffer.runeCount == 1 && state.spellBuffer.runes[0] == 96 &&
+              state.spellRuneRow == 1 &&
+              state.dm1SpellCasting.input[1].symbols[0] == 96,
+          "F0319 preserves the surviving caster's spell area and symbols");
     CHECK(state.world.party.activeChampionIndex == 1,
           "F0319 selects the first surviving champion as leader");
     CHECK(state.partyDead == 0 && state.world.partyDead == 0,
@@ -164,6 +178,8 @@ static void test_last_champion_sets_party_dead(void)
 
     CHECK(state.partyDead == 1 && state.world.partyDead == 1,
           "F0319 marks the party dead after the final champion falls");
+    CHECK(state.spellPanelOpen == 0,
+          "the spell area closes when no champion survives");
 }
 
 int main(void)

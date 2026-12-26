@@ -11171,3 +11171,9 @@ hands, feet, dark eyes and raised bandage geometry. The focused C11 test
 passes deterministic output, finite bounds/normals, outward winding and
 material coverage. Runtime host and OpenGL integration remain open; see
 `docs/dm1/modern_mummy_anatomy_mesh.md`.
+## Surviving spell area after champion death
+
+The DM1 F0319 runtime preserves an open spell area when another champion
+survives. The focused production-path regression checks the surviving caster's
+symbols and confirms that the area closes on a party wipe. This is a bounded
+source-contract test, not an original-media death capture.
