@@ -11132,9 +11132,14 @@ scene's existing source ownership and per-pose fallback checks still decide
 whether the Modern frame can be presented. The focused mode-policy test passes;
 this change does not establish full gameplay visual parity.
 
-Ordinary V2.2 selection with the 3D setting unset requests source ownership,
-source surface, general static ownership, wall
-ornament, floor receipt, creature draw and projectile draw flags now request
-their existing guarded paths. Explicit settings retain control. Three
-original PC34 poses pass exact wall and dynamic ownership checks with the
-default profile. Broader gameplay parity remains unverified.
+Ordinary V2.2 selection with the 3D setting unset requests guarded source
+ownership, surface, wall, floor, creature, and projectile paths. Explicit
+settings retain control. Three original PC34 poses pass exact wall and
+dynamic ownership checks. Broader gameplay parity remains unverified.
+
+Unset GPU render and present flags also request their eligible paths.
+Source masks, closed-door eligibility and CPU fallback still decide the
+actual backend. A controlled original-PC34 map1 pose invokes the GPU render
+and presentation callbacks. Separate injected failures verify CPU rendering
+and postprocessing fallback. This does not establish public-input campaign
+or broad GPU parity.

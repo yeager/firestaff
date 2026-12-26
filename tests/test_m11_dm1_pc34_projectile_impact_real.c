@@ -69,6 +69,7 @@ static int arrowGpuCorruptWall;
 static int arrowGpuCorruptions;
 static int arrowGpuFail;
 static int arrowPresentCalls, arrowPresentCuts, arrowPresentFail, arrowPresentContacts;
+static int arrowPresentSuccess;
 static int arrow_gpu_render(void *user,const Dm1ModernScene *scene,
     const Dm1ModernCamera *camera,uint64_t revision,Dm1ModernFrame *out)
 {
@@ -104,9 +105,11 @@ static int arrow_gpu_present(void *user,const Dm1ModernScene *scene,
     if(weight>0.0f) {
         if(!dm1_modern_gl_temporal_resolve(&arrowGl,weight,cut))return 0;
     } else dm1_modern_gl_temporal_reset(&arrowGl);
-    return dm1_modern_gl_present_bloom_rgba8(&arrowGl,rgba,stride,exposure,
+    int ok=dm1_modern_gl_present_bloom_rgba8(&arrowGl,rgba,stride,exposure,
         post->bloomStrength,post->bloomThreshold,post->motionBlurStrength,
         post->contactAoStrength,post->gaussianBloom);
+    arrowPresentSuccess+=ok;
+    return ok;
 }
 #endif
 #define REQUIRE(c,m) do { if (!(c)) { fprintf(stderr,"FAIL %s\n",m); goto done; } } while (0)
@@ -1366,7 +1369,12 @@ int main(void)
                 !getenv("FIRESTAFF_DM1_MODERN_GPU")&&
                 !getenv("FIRESTAFF_DM1_MODERN_GPU_PRESENT")&&
                 !getenv("FIRESTAFF_DM1_MODERN_SOURCE_OWNERSHIP")&&
-                !getenv("FIRESTAFF_DM1_MODERN_GENERAL_STATIC_OWNERSHIP"),
+                !getenv("FIRESTAFF_DM1_MODERN_SOURCE_SURFACE")&&
+                !getenv("FIRESTAFF_DM1_MODERN_GENERAL_STATIC_OWNERSHIP")&&
+                !getenv("FIRESTAFF_DM1_MODERN_WALL_ORNAMENTS")&&
+                !getenv("FIRESTAFF_DM1_MODERN_FLOOR_RECEIPTS")&&
+                !getenv("FIRESTAFF_DM1_MODERN_CREATURE_DRAWS")&&
+                !getenv("FIRESTAFF_DM1_MODERN_PROJECTILE_DRAWS"),
                 "default GPU probe starts with unset scene and source flags");
         REQUIRE(ensure_modern_renderer(&s)&&SDL_Init(SDL_INIT_VIDEO)&&
                 SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION,3)&&
@@ -1380,24 +1388,35 @@ int main(void)
         REQUIRE(context&&dm1_modern_gl_create(&arrowGl,448,272)&&
                 SDL_GL_MakeCurrent(window,context),"default GPU context");
         dm1_modern_backend_register(arrow_gpu_render,NULL);
+        dm1_modern_backend_register_present(arrow_gpu_present,NULL);
         s.world.party.mapIndex=1;s.world.party.mapX=1;s.world.party.mapY=2;
         s.world.party.direction=3;s.world.newPartyMapIndex=1;
         (void)M11_GameView_AdvanceIdleTick(&s);
         s.presentationMode=M12_PRESENTATION_V22_MODERN;
         M11_GameView_Draw(&s,frame,320,200);
         int calls=arrowGpuCalls,success=arrowGpuSuccess;
+        int presents=arrowPresentCalls,presentSuccess=arrowPresentSuccess;
+        int failPresent=!strcmp(getenv("FIRESTAFF_TEST_DM1_DEFAULT_GPU_PROBE"),
+                                 "present-fail");
+        arrowPresentFail=failPresent;
         int admitted=M11_MainLoop_TestPresentDm1ModernScene(&s,frame);
+        arrowPresentFail=0;
+        M11_GameView_Draw(&s,frame,320,200);
         arrowGpuFail=1;
         int fallback=M11_MainLoop_TestPresentDm1ModernScene(&s,frame);
         arrowGpuFail=0;
-        fprintf(stderr,"DEFAULT_GPU admitted=%d fallback=%d calls=%d->%d\n",
-            admitted,fallback,calls,arrowGpuCalls);
+        fprintf(stderr,"DEFAULT_GPU admitted=%d fallback=%d failedPresent=%d calls=%d->%d presents=%d->%d presentSuccess=%d->%d\n",
+            admitted,fallback,failPresent,calls,arrowGpuCalls,
+            presents,arrowPresentCalls,presentSuccess,arrowPresentSuccess);
+        dm1_modern_backend_register_present(NULL,NULL);
         dm1_modern_backend_register(NULL,NULL);
         dm1_modern_gl_destroy(&arrowGl);
         SDL_GL_DestroyContext(context);SDL_DestroyWindow(window);
-        REQUIRE(admitted&&fallback&&arrowGpuCalls==calls+2&&
-                arrowGpuSuccess==success+1,
-                "default GPU invokes callback and rejected render falls back to CPU");
+        REQUIRE(admitted&&fallback&&
+                arrowGpuCalls==calls+2&&arrowGpuSuccess==success+1&&
+                arrowPresentCalls==presents+1&&
+                arrowPresentSuccess==presentSuccess+(failPresent?0:1),
+                "default GPU render and present callbacks retain both CPU fallbacks");
         result=0;
         goto done;
 #else
