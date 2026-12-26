@@ -4345,3 +4345,15 @@ zero HP, cleared inventory, surviving leader selection, and rollback when
 DB10 allocation is unavailable. A separate all-dead fixture verifies the
 frozen runtime tick. The provisional host wait does not reproduce the DOS
 exit/restart handoff. Original media is read-only.
+
+## DM2 V2.2 offline cavern material study
+
+Three original generated source images provide ochre cave wall, ochre floor
+and blue-gray metal color studies under
+`assets-v2/environment/dm2-cavern-pbr-v1`. The tracked manifest verifies
+their 1254x1254 RGB dimensions and SHA-256 hashes. The local generator
+rebuilds 2048x2048 base-color, OpenGL normal, ORM and height maps outside
+Git. Checksums pass for all three materials; exact tiled-border checks pass
+for the repeating wall and floor maps.
+The 2K maps resample the source images and infer surface response from
+color. No DM2 runtime renderer consumes them yet.

@@ -5811,6 +5811,13 @@ remain open.
 
 ## DM2 V2 3D rendering
 
+The separate original generated cavern material study has verified source
+hashes and reproducible local PBR exports. It remains offline: bind it only
+after source-keyed wall, floor and door face ownership is established, behind
+an explicit V2.2 experimental selector with GDAT fallback. Test seams,
+lighting, scale and GPU frame performance in the target renderer. The
+derived 2K maps are local build artifacts, not tracked runtime resources.
+
 The optional SDL3 GPU scene prototype compiles and renders a direct-lit cube
 on the local Vulkan backend. It is not connected to the playable DM2 V2
 viewport. Complete the read-only authenticated geometry and object bridge,

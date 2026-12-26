@@ -1,5 +1,9 @@
 # Unreleased development notes
 
+- Add an offline DM2 V2.2 cavern material study with original generated
+  source images and reproducible local PBR exports. It is not wired to the
+  playable renderer.
+
 - Add an original shared DM1/CSB PBR art study with wall, floor, ceiling and
   iron-door maps, reproducible generation and a Blender material importer.
   The pack is available for art development and is not connected to runtime.
