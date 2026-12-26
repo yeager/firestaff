@@ -9380,6 +9380,7 @@ endif()
 
 # ── M12 static library ──────────────────────────────────────────────
 set(M12_SOURCES
+    src/ui/csb_f31_3d_launch_gate.c
     src/ui/menu_startup_m12.c
     src/ui/menu_startup_debug_scan_m12.c
     src/ui/menu_startup_a11y_m12.c
@@ -9446,6 +9447,9 @@ set(M12_SOURCES
 )
 
 add_library(firestaff_m12 STATIC ${M12_SOURCES})
+if(TARGET firestaff_csb_v22_gpu)
+    target_compile_definitions(firestaff_m12 PRIVATE FIRESTAFF_CSB_V22_GL=1)
+endif()
 target_include_directories(firestaff_m12 PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_include_directories(firestaff_m12 PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/third_party/lzma_sdk)
 target_compile_definitions(firestaff_m12 PRIVATE
@@ -80839,3 +80843,11 @@ endif()
 add_test(NAME dm1_modern_hdri COMMAND test_dm1_modern_hdri
     ${CMAKE_CURRENT_SOURCE_DIR}/assets-v2/dm1/modern-hdri-preview/synthetic_atrium.pfm
     ${CMAKE_CURRENT_BINARY_DIR})
+
+if(BUILD_TESTING)
+    add_executable(test_csb_f31_3d_launch_gate
+        tests/test_csb_f31_3d_launch_gate.c src/ui/csb_f31_3d_launch_gate.c)
+    target_include_directories(test_csb_f31_3d_launch_gate PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include ${CMAKE_CURRENT_SOURCE_DIR})
+    add_test(NAME csb_f31_3d_launch_gate COMMAND test_csb_f31_3d_launch_gate)
+endif()

@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Route CSB F31 V2.2 selection to the live OpenGL viewport when built.
+  Other editions retain V2.1. Interactive parity remains under verification.
+
 - Extend isolated CSB FM Towns 3D field composition to the outer D2/D3
   zones, with original-media and GPU checks. Live presentation and
   complex overlapping fields remain under verification.

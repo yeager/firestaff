@@ -1,3 +1,14 @@
+## CSB F31 3D launch selection
+
+The launcher admits V2.2 for matched F31 English and Japanese editions
+when the Linux OpenGL presenter is built. The authenticated boot receipt
+selects the live 3D route without requiring a bitmap art pack. Other
+editions resolve to V2.1. A focused selection test covers explicit and AUTO
+choices, missing media and architecture mismatches. The M11 hook probe
+passed with both original F31 editions on hardware and software OpenGL.
+The modified launcher and runtime translation units passed syntax checks.
+Full application launch and interactive visual parity remain unverified.
+
 ## Amiga object-description eye
 
 The object-description panel now draws native C019 at C503 after text.

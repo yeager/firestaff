@@ -451,109 +451,6 @@ static void m11_csb_play_atari_st_entrance_rattle(M11_GameViewState *state);
 static const char *m11_nexus_startup_render_blocker_message(
     const M11_GameViewState *state);
 
-/* Extract only the assets referenced by CSB's reviewed V2.2 route table.
- * The archive stays user-owned and immutable; its MD5 becomes the cache key.
- * This avoids trusting a filename or replacing original game data. */
-static int m11_csb_v22_materialize_artpack(const char *artpack_path,
-                                           char *out_manifest,
-                                           size_t out_manifest_size) {
-    static const char *const extra_door_ids[] = {
-        "door_set_1_d1", "door_set_1_d2", "door_set_1_d3",
-        "door_set_2_d1", "door_set_2_d2", "door_set_2_d3",
-        "door_set_3_d1", "door_set_3_d2", "door_set_3_d3"
-    };
-    char md5[33];
-    char user_data[FSP_PATH_MAX];
-    char cache_root[FSP_PATH_MAX];
-    char cache_dir[FSP_PATH_MAX];
-    char manifest[FSP_PATH_MAX];
-    int slot;
-    size_t i;
-
-    if (!artpack_path || !artpack_path[0] || !out_manifest ||
-        out_manifest_size == 0U ||
-        !asset_file_md5_hex(artpack_path, md5) ||
-        !FSP_GetUserDataDir(user_data, sizeof(user_data)) ||
-        !FSP_JoinPath(cache_root, sizeof(cache_root), user_data, "artpack-cache") ||
-        !FSP_JoinPath(cache_root, sizeof(cache_root), cache_root, "csb") ||
-        !FSP_JoinPath(cache_dir, sizeof(cache_dir), cache_root, md5) ||
-        !FSP_CreateDirectoryRecursive(cache_dir) ||
-        !FSP_JoinPath(manifest, sizeof(manifest), cache_dir,
-                      "modern_asset_manifest.json")) {
-        return 0;
-    }
-    {
-        char virtual_path[ASSET_PATH_MAX];
-        if (snprintf(virtual_path, sizeof(virtual_path), "%s::%s",
-                     artpack_path, "modern_asset_manifest.json") >=
-                (int)sizeof(virtual_path) ||
-            !asset_extract_virtual_path(virtual_path, manifest)) {
-            return 0;
-        }
-    }
-    /* Do not extract `v22_inplace_cache.bin`. It is a generated host-art
-     * cache, not original CSB material, and the CSB V2.2 renderer rejects it
-     * outright. The manifest may still be inspected by the provenance gate. */
-    csb_v22_set_manifest_file_path(manifest);
-    for (slot = 0; slot < CSB_V22_FAMG_MATERIAL_COUNT; ++slot) {
-        CSB_V22_FamgSlotInfo info;
-        char destination[FSP_PATH_MAX];
-        char virtual_path[ASSET_PATH_MAX];
-        if (!csb_v22_famg_get_slot_info((CSB_V22_FamgSlot)slot, &info) ||
-            !info.category[0] || !info.source_file[0] ||
-            strchr(info.source_file, '/') || strchr(info.source_file, '\\') ||
-            strstr(info.source_file, "..") ||
-            !FSP_JoinPath(destination, sizeof(destination), cache_dir,
-                          info.category) ||
-            !FSP_CreateDirectoryRecursive(destination) ||
-            !FSP_JoinPath(destination, sizeof(destination), destination,
-                          info.source_file) ||
-            snprintf(virtual_path, sizeof(virtual_path), "%s::%s/%s",
-                     artpack_path, info.category, info.source_file) >=
-                (int)sizeof(virtual_path) ||
-            !asset_extract_virtual_path(virtual_path, destination)) {
-            return 0;
-        }
-    }
-    for (i = 0U; i < sizeof(extra_door_ids) / sizeof(extra_door_ids[0]); ++i) {
-        char destination[FSP_PATH_MAX];
-        char virtual_path[ASSET_PATH_MAX];
-        size_t destination_length;
-        if (!FSP_JoinPath(destination, sizeof(destination), cache_dir,
-                          "door_shapes") ||
-            !FSP_CreateDirectoryRecursive(destination) ||
-            !FSP_JoinPath(destination, sizeof(destination), destination,
-                          extra_door_ids[i])) {
-            return 0;
-        }
-        destination_length = strlen(destination);
-        if (destination_length >= sizeof(destination) ||
-            snprintf(destination + destination_length,
-                     sizeof(destination) - destination_length,
-                     ".png") >=
-                (int)(sizeof(destination) - destination_length)) {
-            return 0;
-        }
-        if (snprintf(virtual_path, sizeof(virtual_path), "%s::door_shapes/%s.png",
-                     artpack_path, extra_door_ids[i]) >= (int)sizeof(virtual_path) ||
-            !asset_extract_virtual_path(virtual_path, destination)) {
-            /* DoorSet variants extend the reviewed core F0128 pack but are
-             * not part of its complete FAMG contract yet. Their absence may
-             * affect only that optional material, never reject a verified
-             * complete core package. */
-            continue;
-        }
-    }
-    /* The launcher scan runs before an optional user package is materialized.
-     * Publish the post-extraction admission result before the presentation
-     * mode resolver selects V2.2. The resolver independently rechecks FAMG
-     * against this exact manifest before admitting modern rendering. */
-    csb_v22_set_installed(csb_v22_famg_is_finished_real());
-    csb_v2_presentation_mode_set_modern_pack_available(
-        csb_v22_famg_is_finished_real());
-    snprintf(out_manifest, out_manifest_size, "%s", manifest);
-    return 1;
-}
 #include "firestaff_po_loader.h"
 #include "firestaff_cp932.h"
 #include "dm1_v1_legacy_graphics_dat.h"
@@ -25796,9 +25693,16 @@ static int m11_csb_apply_boot_runtime_receipt(
          identity_text && *identity_text; ++identity_text) {
         package_identity = (package_identity ^ (unsigned char)*identity_text) * 16777619u;
     }
-    /* Keep this in sync with the CSB V2.2 material admission decision. A
-     * requested V2.2 mode resolves to V2.1 until original-CSB material is
-     * decoded and pixel-verified; M11 must not restore the raw request. */
+    /* F31 C007 is owned by the live source pose (ReDMCSB DUNVIEW.C
+     * F0128:2750-2814). Admit its 3D presenter only after the actual
+     * edition has been authenticated, regardless of remembered art packs. */
+#ifdef FIRESTAFF_CSB_V22_GL
+    csb_v2_presentation_mode_set_modern_3d_available(
+        receipt->profile->variant_id == CSB_V1_VARIANT_FMTOWNS_EN ||
+        receipt->profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA);
+#else
+    csb_v2_presentation_mode_set_modern_3d_available(0);
+#endif
     csb_v2_presentation_mode_set_m12(spec->presentationMode);
     switch (csb_v2_presentation_mode_get()) {
         case CSB_V2_PM_V20_FILTERED:
@@ -26284,7 +26188,8 @@ static int m11_csb_apply_boot_runtime_receipt(
     (void)m11_csb_startup_apply_host_receipt(
         state,
         &receipt->receipts.launch_host_receipt);
-    if ((state->presentationMode == M12_PRESENTATION_V22_MODERN ||
+    if (!csb_v2_presentation_mode_state()->modern3dAvailable &&
+        (state->presentationMode == M12_PRESENTATION_V22_MODERN ||
          csb_v2_presentation_mode_has_partial_source_overlay()) &&
         !csb_v22_inplace_draw_init()) {
         /* The CSB-specific finished-pack gate admitted the manifest, but the
@@ -40415,25 +40320,12 @@ static int m11_start_with_menu_newgame_policy(
     if (spec->gameId && strcmp(spec->gameId, "dm1") == 0) {
         m11_apply_dm1_presentation_mode_resolution(state, spec, "initial");
     } else if (spec->gameId && strcmp(spec->gameId, "csb") == 0) {
-        char selected_manifest[FSP_PATH_MAX];
-        int selected_artpack_ready = 0;
-        /* A selected .fsart is V2.2 material, not a presentation-mode
-         * override.  Explicit V1/V2.0/V2.1 requests must keep their
-         * source page untouched even when the launcher remembers a pack. */
-        if (spec->presentationMode == M12_PRESENTATION_V22_MODERN &&
-            spec->artpackPath && spec->artpackPath[0]) {
-            selected_artpack_ready = m11_csb_v22_materialize_artpack(
-                spec->artpackPath, selected_manifest, sizeof(selected_manifest));
-        }
-        if (!selected_artpack_ready) {
-            csb_v22_set_manifest_path(spec->dataDir);
-            csb_v22_famg_set_manifest_path(spec->dataDir);
-        }
+        /* The authenticated boot receipt selects F31 3D below. Keep a
+         * previous session's admission from affecting this initial state. */
+        csb_v2_presentation_mode_set_modern_3d_available(0);
+        csb_v22_set_manifest_path(spec->dataDir);
+        csb_v22_famg_set_manifest_path(spec->dataDir);
         csb_v2_presentation_mode_set_m12(spec->presentationMode);
-        if (selected_artpack_ready && csb_v2_presentation_mode_get() ==
-            CSB_V2_PM_V22_MODERN) {
-            state->presentationMode = M12_PRESENTATION_V22_MODERN;
-        }
         if (csb_v2_presentation_mode_get() == CSB_V2_PM_V21_UPSCALED &&
             spec->presentationMode == M12_PRESENTATION_V22_MODERN) {
             state->presentationMode = M12_PRESENTATION_V21_UPSCALED;

@@ -1,3 +1,10 @@
+## CSB F31 live 3D presentation
+
+Verify the V2.2 launch and fallback through the full application on a
+matching F31 edition. Compare interactive frames against Tsugaru at matched
+source poses and verify complex overlapping scene elements. Other CSB
+platforms currently retain V2.1 when V2.2 is requested.
+
 The F31 startup resume dialog now uses the native screen-space hit boxes.
 A focused trv2 test passed and failed against the previous coordinates.
 Full interactive original-dialog comparison remains open.

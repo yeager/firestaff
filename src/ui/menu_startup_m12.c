@@ -23,6 +23,7 @@
 #include "csb_v1_save_load_pc34_compat.h"
 #include "csb_v1_boot.h"
 #include "csb_v1_fmtowns_game.h"
+#include "csb_f31_3d_launch_gate.h"
 #include "csb_v22_finished_art_material_gate_pc34.h"
 #include "csb_v22_modern_assets_pc34.h"
 #include "entrance_frontend_pc34_compat.h"
@@ -10994,12 +10995,13 @@ int M12_StartupMenu_GetLaunchGate(
                 dm1_v22_real_art_runtime_gate_refresh_pc34(
                     runtime_data_dir, &real_art_gate);
         } else if (entry->gameId && strcmp(entry->gameId, "csb") == 0) {
-            const char* runtime_data_dir = M12_AssetStatus_GetRuntimeDataDir(
-                &state->assetStatus, "csb");
-            csb_v22_set_manifest_path(runtime_data_dir);
-            csb_v22_famg_set_manifest_path(runtime_data_dir);
-            modernArtAdmitted = csb_v22_modern_assets_available() &&
-                csb_v22_famg_is_finished_real();
+#ifdef FIRESTAFF_CSB_V22_GL
+            modernArtAdmitted = csb_f31_3d_launch_available(
+                &state->assetStatus, state->gameOptions[gameIndex].versionIndex,
+                state->gameOptions[gameIndex].architectureIndex);
+#else
+            modernArtAdmitted = 0;
+#endif
         } else {
             /* DM2, Nexus and Theron's current V2.2 paths have no admitted
              * game-owned finished-real art pack. */

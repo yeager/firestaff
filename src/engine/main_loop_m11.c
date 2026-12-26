@@ -13575,18 +13575,14 @@ int M11_PrepareDirectLaunchForGame(M12_StartupMenuState* menuState,
                     presentationGate.presentationReady) {
                     resolveToV21 = 0;
                 }
-                if (strcmp(gameId, "csb") == 0) {
-                    const char* dataDir = M12_AssetStatus_GetRuntimeDataDir(
-                        &menuState->assetStatus, gameId);
-                    if (!resolveToV21) {
-                        csb_v22_set_manifest_path(dataDir);
-                        csb_v22_famg_set_manifest_path(dataDir);
-                        csb_v2_presentation_mode_set_m12(
-                            M12_PRESENTATION_V22_MODERN);
-                        resolveToV21 = csb_v2_presentation_mode_get() ==
-                            CSB_V2_PM_V21_UPSCALED;
-                    }
+                if (strcmp(gameId, "csb") == 0 &&
+                    presentationGate.resolvedPresentationMode !=
+                        M12_PRESENTATION_V22_MODERN) {
+                    resolveToV21 = 1;
                 }
+                /* The launch gate owns CSB F31 3D admission. Its runtime
+                 * binds the renderer after the authenticated boot profile
+                 * is available, so no bitmap manifest is required here. */
                 if (resolveToV21) {
                     menuState->settings.graphicsIndex =
                         M12_PRESENTATION_V21_UPSCALED;
