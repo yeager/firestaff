@@ -89,3 +89,17 @@ The fully lit original-media probe uses map 0 at (11, 6) facing east.
 It checks all 490 opaque samples, including 152 metal and 285 timber
 samples. Eight corners soften across 24 native samples at 4×. The
 same stale-page and competing-writer controls apply to both fittings.
+
+## Front wood-mounted ring
+
+The 28×26 native G272 image distinguishes the black loop from its
+grey shadow. The metal treatment includes the dark loop, bright
+bracket and screw heads. The plate uses native colors 3, 5 and 8,
+including its red mark. These material assignments interpret the
+PC34 palette. Only the exposed loop below row 18 receives inward
+corner filtering, with the same wall and material checks as the hook.
+
+The fully lit map 0 probe at (9, 12) facing east checks all 522 opaque
+samples, including 178 metal and 263 timber samples. At 4× the filter
+touches 39 native samples on 13 corners. The side graphic G271, the
+separate G280 iron ring and fallback rendering remain unchanged.

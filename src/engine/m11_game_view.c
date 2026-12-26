@@ -72112,7 +72112,8 @@ static int16_t m11_pc_ornament_height(void* user, const void* bitmap)
 static int m11_wall_fitting_supported(const M11_AssetSlot *slot)
 {
     return (slot->graphicIndex == 332u && slot->width == 92 && slot->height == 52) ||
-           (slot->graphicIndex == 268u && slot->width == 28 && slot->height == 28);
+           (slot->graphicIndex == 268u && slot->width == 28 && slot->height == 28) ||
+           (slot->graphicIndex == 272u && slot->width == 28 && slot->height == 26);
 }
 
 /* Read the native image before F0129 palette reduction. G332 uses
@@ -72126,6 +72127,14 @@ static int m11_wall_fitting_height(const M11_AssetSlot *slot, int x, int y)
     if (slot->graphicIndex == 268u) {
         if (x == 27 || (y == 19 && (x < 12 || x > 16))) return 0;
         if (c == 12u) return 1;
+    } else if (slot->graphicIndex == 272u) {
+        /* G272's black loop hangs over a timber plate. Its grey
+         * shadow continues below the loop. Raise C12 only within
+         * the four screw heads and leave the plate rim flat. */
+        if (c == 0u) return 1;
+        if (c == 2u && (y == 3 || y == 18)) return 0;
+        if (c == 12u) return (x == 3 || x == 4 || x == 24 || x == 25) &&
+                             (y == 5 || y == 6 || y == 15 || y == 16);
     }
     return c == 1u || c == 2u || c == 13u || c == 15u;
 }
@@ -72137,8 +72146,9 @@ static uint8_t m11_wall_fitting_bevel(const M11_AssetSlot *slot, int x, int y,
     if (!m11_wall_fitting_supported(slot)) return 255u;
     if (!m11_wall_fitting_height(slot, x, y)) {
         uint8_t c = slot->pixels[y * slot->width + x];
-        if (slot->graphicIndex == 268u)
-            return c == 3u || c == 5u ? 254u : 255u;
+        if (slot->graphicIndex == 268u || slot->graphicIndex == 272u)
+            return c == 3u || c == 5u || (slot->graphicIndex == 272u && c == 8u) ?
+                254u : 255u;
         return y >= 6 && y <= 16 && (c == 3u || c == 5u || c == 12u) ?
             254u : 255u;
     }
@@ -72214,12 +72224,13 @@ static void m11_pc_ornament_blit(void* user, const void* source, void* destinati
             if (captured) {
                 size_t at = (size_t)(xyz[1]+y)*224u + (size_t)(xyz[0]+x);
                 /* Save full-size writes directly over masonry before
-                 * F0132 replaces the previous writer. Keep G268's square
-                 * mounting plate crisp and round only its hanging hook. */
+                 * F0132 replaces the previous writer. Keep the square
+                 * mounts crisp above the G268 hook and G272 ring. */
                 s_m11_dm1_modern_wall_ornaments.fittingOnWall[at] =
                     m11_wall_fitting_supported(r->slot) &&
                     r->width == r->slot->width && r->height == r->slot->height &&
                     (r->slot->graphicIndex != 268u || iy >= 20u) &&
+                    (r->slot->graphicIndex != 272u || iy >= 19u) &&
                     s_m11_dm1_modern_static_ownership.pixels[at] == 1u;
             }
             m11_dm1_modern_static_object_pixel(r->state, xyz[0] + x,

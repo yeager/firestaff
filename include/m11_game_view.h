@@ -3893,7 +3893,7 @@ int M11_GameView_CopyDm1ModernWallOrnamentsRgba(
 void M11_GameView_ResolveDm1ModernWallFittingEdges(
     const M11_GameViewState *state, const uint8_t *owner,
     const uint16_t *material, uint8_t *rgba, int scale);
-/* Returns true only for a current source page with visible G268 or G332 relief. */
+/* Returns true only for a current source page with visible wall fitting relief. */
 int M11_GameView_CopyDm1ModernWallBevel(
     const M11_GameViewState *state, uint8_t *bevel, size_t capacity);
 int M11_GameView_CopyDm1FloorItemDrawProjectedRgba(

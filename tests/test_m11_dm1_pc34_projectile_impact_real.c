@@ -828,8 +828,20 @@ static int probe_wall_ornaments(M11_GameViewState *s)
        setenv("FIRESTAFF_DM1_MODERN_GENERAL_STATIC_OWNERSHIP","1",1)||
        setenv("FIRESTAFF_DM1_MODERN_SOURCE_SURFACE","1",1)||
        setenv("FIRESTAFF_DM1_MODERN_WALL_ORNAMENTS","1",1))return 0;
-    int poses=getenv("FIRESTAFF_DM1_WALL_LUMINANCE_PROBE")||
-        getenv("FIRESTAFF_DM1_WALL_TEMPORAL_PROBE")?4:6;
+    static const struct Fitting {
+        int map,x,y;
+        unsigned graphic,width,height;
+        int left,top;
+        unsigned opaque,metal,timber,edges;
+    } fittings[]={
+        {4,28,10,332,92,52,66,38,1618,414,721,444},
+        {0,11, 6,268,28,28,98,36, 490,152,285, 24},
+        {0, 9,12,272,28,26,98,37, 522,178,263, 39}
+    };
+    int poses=4;
+    if(!getenv("FIRESTAFF_DM1_WALL_LUMINANCE_PROBE")&&
+       !getenv("FIRESTAFF_DM1_WALL_TEMPORAL_PROBE"))
+        poses+=(int)(sizeof(fittings)/sizeof(fittings[0]));
     for(int pose=0;pose<poses;pose++) {
         unsigned opaque=0,mismatch=0;
         /* This controlled source pose has no closed door in the GPU view. */
@@ -837,15 +849,15 @@ static int probe_wall_ornaments(M11_GameViewState *s)
             s->world.party.mapX=1;s->world.party.mapY=13;
             s->world.party.direction=3;
         }
-        int hook=pose==5;
-        if(pose>=4) {
-            s->world.party.mapIndex=s->world.newPartyMapIndex=hook?0:4;
-            s->world.party.mapX=hook?11:28;
-            s->world.party.mapY=hook?6:10;
+        const struct Fitting *fit=pose>=4?&fittings[pose-4]:NULL;
+        if(fit) {
+            s->world.party.mapIndex=s->world.newPartyMapIndex=fit->map;
+            s->world.party.mapX=fit->x;
+            s->world.party.mapY=fit->y;
             s->world.party.direction=1;
         }
         M11_GameView_Draw(s,frame,320,200);
-        if(pose>=4) {
+        if(fit) {
             /* Use the original fully lit map palette for the material check. */
             uint8_t palette6[256][3];
             if(!dm1_viewport_3d_build_pc34_indexed_palette_for_map(0,
@@ -855,24 +867,29 @@ static int probe_wall_ornaments(M11_GameViewState *s)
         if(!M11_GameView_CopyDm1ModernStaticOwnership(s,owner,sizeof(owner))||
            !M11_GameView_CopyDm1ModernWallOrnamentsRgba(s,rgba,sizeof(rgba),
                 &opaque))return 0;
-        if(pose>=4) {
+        if(fit) {
             static uint8_t bevel[224u*136u];
-            unsigned graphic=hook?268u:332u;
+            unsigned graphic=fit->graphic;
             const M11_AssetSlot *slot=M11_AssetLoader_Load(&s->assetLoader,graphic);
-            if(!slot||slot->width!=(hook?28:92)||slot->height!=(hook?28:52)||
-               opaque!=(hook?490u:1618u)||
+            if(!slot||slot->width!=fit->width||slot->height!=fit->height||
+               opaque!=fit->opaque||
                !M11_GameView_CopyDm1ModernWallBevel(s,bevel,sizeof(bevel)))return 0;
             unsigned raised=0,sloped=0,timber=0;
             for(int y=0;y<136;++y)for(int x=0;x<224;++x){
                 int at=y*224+x;
-                int sx=x-(hook?98:66),sy=y-(hook?36:38);
+                int sx=x-fit->left,sy=y-fit->top;
                 int c=sx>=0&&sy>=0&&sx<slot->width&&sy<slot->height?
                     slot->pixels[sy*slot->width+sx]:10;
                 int metal=c==1||c==2||c==13||c==15;
                 int wood=sy>=6&&sy<=16&&(c==3||c==5||c==12);
-                if(hook){
+                if(graphic==268u){
                     wood=c==3||c==5;
                     metal=(metal||c==12)&&sx<27&&(sy!=19||(sx>=12&&sx<=16));
+                }else if(graphic==272u){
+                    int screw=(sx==3||sx==4||sx==24||sx==25)&&
+                        (sy==5||sy==6||sy==15||sy==16);
+                    wood=c==3||c==5||c==8;
+                    metal=c==0||(c==12&&screw)||(metal&&(c!=2||(sy!=3&&sy!=18)));
                 }
                 if((rgba[4*at+3]!=0)!=(c!=10)||
                    (bevel[at]<254u)!=metal||(bevel[at]==254u)!=wood)return 0;
@@ -883,8 +900,8 @@ static int probe_wall_ornaments(M11_GameViewState *s)
             ++s->world.gameTick;
             int stale=M11_GameView_CopyDm1ModernWallBevel(s,bevel,sizeof(bevel));
             --s->world.gameTick;
-            if(stale||raised!=(hook?152u:414u)||!sloped||timber!=(hook?285u:721u)||
-               !probe_fitting_edges(s,owner,rgba,hook?24u:444u))return 0;
+            if(stale||raised!=fit->metal||!sloped||timber!=fit->timber||
+               !probe_fitting_edges(s,owner,rgba,fit->edges))return 0;
             fprintf(stderr,"G%u raised=%u sloped=%u timber=%u\n",
                     graphic,raised,sloped,timber);
         }
@@ -995,7 +1012,7 @@ static int probe_wall_ornaments(M11_GameViewState *s)
                    setenv("FIRESTAFF_DM1_MODERN_GPU","1",1))return 0;
                 dm1_modern_backend_register(arrow_gpu_render,NULL);
                 s->presentationMode=M12_PRESENTATION_V22_MODERN;
-                expectedMetalSamples=hook?152u:pose==4?414u:0u;
+                expectedMetalSamples=fit?fit->metal:0u;
                 int gpu=M11_MainLoop_TestPresentDm1ModernScene(s,frame)&&
                     M11_MainLoop_TestCopyDm1ModernMaterialIds(ids,448u*272u);
                 expectedMetalSamples=0;

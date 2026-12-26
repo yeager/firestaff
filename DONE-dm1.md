@@ -1,3 +1,9 @@
+## Modern wood-mounted ring
+
+On map 0 at (9, 12) facing east, the PC34 G272 CPU and GL probes
+verified 522 opaque samples, the raised loop and separate timber
+mount. Runtime captures showed no differences outside the assembly.
+
 ## macOS creature rendering test budget
 
 The macOS OpenGL comparison now has a 120-second CTest timeout. Three

@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Shade the front ring and wooden mount separately in Modern DM1
+  and soften the exposed curve on supported PC34 views.
+
 - Brace the Modern DM1 Stone Golem’s legs during its strike and retain
   mineral detail on its moving stone surfaces.
 
