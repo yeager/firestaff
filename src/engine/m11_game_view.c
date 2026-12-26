@@ -48613,10 +48613,27 @@ static void m11_csb_play_atari_st_entrance_rattle(M11_GameViewState *state)
     csb_v1_audio_runtime_atari_st_sound_payload_free(&payload);
 }
 
+/* SKWINDOS/dm2byf.cpp:6266-6270 returns from the game loop on
+ * v1e0250. SKW_MAIN then calls SKW_END_GAME (dm2byb.cpp:360-365),
+ * whose fatal branch prepares exit before the static-picture wait
+ * (dm2byc.cpp:1388-1399). The host launcher owns the handoff until
+ * the DOS save-load/restart path is bound. */
+static int m11_dm2_dos_fatal_handoff(const M11_GameViewState *state)
+{
+    const DM2_V1_BootProfile *profile;
+    if (!state || state->sourceKind != M11_GAME_SOURCE_DM2_BOOT ||
+        !dm2_v1_runtime_all_heroes_defeated()) return 0;
+    profile = (const DM2_V1_BootProfile *)state->dm2BootProfile;
+    return profile && (profile->platform == DM2_PLATFORM_PC_EN ||
+                       profile->platform == DM2_PLATFORM_PC_FR);
+}
+
 /* A nested source callback can reject after public ingress. Preserve its
  * terminal native failure instead of translating a child FALSE to REDRAW. */
 M11_GameInputResult M11_GameView_AdvanceIdleTick(M11_GameViewState* state)
 {
+    if (m11_dm2_dos_fatal_handoff(state))
+        return M11_GAME_INPUT_RETURN_TO_MENU;
     if (state && state->csbFmtownsUtilityBound &&
         state->csbFmtownsUtilityLoadDialogActive >= 5 &&
         state->csbFmtownsUtilityLoadDialogActive <= 7) {
