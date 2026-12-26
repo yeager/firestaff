@@ -3008,8 +3008,8 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     /* ReDMCSB DUNVIEW.C F0098:2962-3002 supplies map 1's floor G78.
      * The map-wide study uses authenticated source surface ownership before
      * shading, then retains the floor's PBR normal and roughness maps. */
-    if ((!getenv("FIRESTAFF_DM1_MODERN_SOURCE_FLOOR_LUMA") ||
-         strcmp(getenv("FIRESTAFF_DM1_MODERN_SOURCE_FLOOR_LUMA"), "1") != 0) &&
+    if (!dm1_modern_source_feature_requested(view->presentationMode,
+            getenv("FIRESTAFF_DM1_MODERN_SOURCE_FLOOR_LUMA"), enabled) &&
         ((liveT447Trial &&
          getenv("FIRESTAFF_DM1_MODERN_T447_FLOOR_CALIBRATION") &&
          strcmp(getenv("FIRESTAFF_DM1_MODERN_T447_FLOOR_CALIBRATION"), "1") == 0) ||
@@ -3667,11 +3667,15 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
             int any = 0;
             const char *ceilingBounceEnabled =
                 getenv("FIRESTAFF_DM1_MODERN_SOURCE_CEILING_BOUNCE");
-            int ceilingBounce = ceilingBounceEnabled &&
-                strcmp(ceilingBounceEnabled, "1") == 0;
+            const char *ceilingLumaEnabled = getenv(names[3]);
+            int ceilingBounce = ceilingBounceEnabled ?
+                strcmp(ceilingBounceEnabled, "1") == 0 :
+                dm1_modern_source_feature_requested(view->presentationMode,
+                    ceilingLumaEnabled, enabled);
             for (int owner = 1; owner <= 3; ++owner) {
-                const char *enabled = getenv(names[owner]);
-                selected[owner] = enabled && strcmp(enabled, "1") == 0;
+                const char *lumaEnabled = getenv(names[owner]);
+                selected[owner] = dm1_modern_source_feature_requested(
+                    view->presentationMode, lumaEnabled, enabled);
                 if (owner == 3 && ceilingBounce) selected[owner] = 1;
                 any |= selected[owner];
             }
