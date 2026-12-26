@@ -48,6 +48,26 @@ components in the 2,814-vertex, 5,432-triangle mesh. The depth of the
 coil and motion between the four views are inferred. Some inner teeth
 are concealed by the outer row at game scale.
 
+## Red Dragon G665–G668
+
+[24-red-dragon.pipe](24-red-dragon.pipe) adapts the [DM1 Red Dragon study](../red-dragon-blender/README.md).
+The 128×94 front and rear views show the shoulders braced low, with
+a narrow tail loop above them. The 144×94 profile guides the forearm
+reach and depth. The Pipe omits the study's wings, long horns and crest.
+G668 turns the head forward, lifts the upper fangs and opens the jaw
+around a dark throat. Keep the 90-point tongue first for its separate
+finish. Bob verifies 84 closed components in the 2,888-vertex,
+5,440-triangle mesh at rest, attack and both gait extremes.
+
+The native bake translates the [study's Voronoi scale pattern](../red-dragon-blender/build_dragon.py)
+into a repeating 64×64 tile. Its neutral value is 128. Both renderers
+use the same tile to modulate hide color and roughness, fading it with
+distance and the creature detail setting. OpenGL uses the free alpha
+channel of the existing mesh detail texture. The oblique projection
+stays fixed in the rest pose and stretches on some side surfaces.
+The jaw arc, throat depth and tail motion are inferred. The profile
+retains a higher tail loop and a more turned head than G666.
+
 ## Rebuild or inspect
 
 Normal builds compile the checked-in C tables. To reproduce them from the

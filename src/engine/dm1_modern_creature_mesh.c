@@ -68,7 +68,7 @@ static const unsigned char colors[27][6]={
  {158,43,123,136,59,32},{107,109,55,157,122,60},{166,128,41,211,154,27},
  {137,142,148,169,154,124},{86,108,58,114,151,73},{65,117,144,115,172,184},
  {70,118,48,124,91,36},{133,49,32,167,90,55},{54,54,57,121,118,114},
- {150,46,27,203,86,35},{215,217,216,182,175,144},{148,143,134,221,213,183}
+ {151,39,30,232,224,201},{215,217,216,182,175,144},{148,143,134,221,213,183}
 };
 static float linear(unsigned char c){float x=(float)c/255;return x<=0.04045f?x/12.92f:powf((x+0.055f)/1.055f,2.4f);}
 int dm1_modern_creature_material(int t,int m,DM1ModernCreatureMaterial *out){
@@ -96,6 +96,10 @@ int dm1_modern_creature_material(int t,int m,DM1ModernCreatureMaterial *out){
   out->baseColor[0]=linear(240);out->baseColor[1]=linear(236);out->baseColor[2]=linear(221);
   memset(out->emissive,0,sizeof(out->emissive));
  }
+ if(m==3&&t==24){
+  out->baseColor[0]=1.0f;out->baseColor[1]=0.79f;out->baseColor[2]=0.04f;
+  out->emissive[0]=0.66f;out->emissive[1]=0.45f;out->emissive[2]=0.01f;
+ }
  if(m==3&&t==19){
   out->baseColor[0]=0.017f;out->baseColor[1]=0.37f;out->baseColor[2]=0.76f;
   out->emissive[0]=0.01f;out->emissive[1]=0.13f;out->emissive[2]=0.32f;
@@ -107,6 +111,7 @@ int dm1_modern_creature_material(int t,int m,DM1ModernCreatureMaterial *out){
  out->roughness=m==3?0.23f:m==2?0.62f:0.78f;
  out->metallic=(t==18&&m<2)?0.8f:(t==7||t==9)&&m<2?0.18f:0.0f;
  if(t==12&&m==3)out->roughness=0.75f;
+ if(t==24&&m<2)out->roughness=m?0.34f:0.54f;
  if(t==15)out->roughness=m==0?0.46f:m==1?0.68f:m==2?0.92f:0.33f;
  if(t==18&&m<2)out->roughness=0.32f;
  if((t==7||t==9||t==10)&&m<2)out->roughness=0.88f;
@@ -399,6 +404,12 @@ int dm1_modern_creature_mesh_build_pose(int t,float phase,float attack,
    const BobPoint *rest=bobPoints+model->point+i;
    p->u=0.5f+(0.53f*rest->x+0.27f*rest->z)/BOB_SCALE;
    p->v=0.11f+(0.48f*rest->y-0.17f*rest->z)/BOB_SCALE;
+  }else if(t==24&&p->material==0){
+   /* Oblique rest projection keeps the scales fixed on the jaw and
+    * tail throughout the roar, including the side of the muzzle. */
+   const BobPoint *rest=bobPoints+model->point+i;
+   p->u=0.5f+(0.21f*rest->x+0.097f*rest->z)/BOB_SCALE;
+   p->v=0.19f+(0.23f*rest->y-0.128f*rest->z)/BOB_SCALE;
   }else{
    p->u=0.5f+atan2f(p->x,p->z)/(2.0f*PI);
    p->v=p->y/1.8f;

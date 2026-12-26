@@ -352,9 +352,40 @@ int main(void){
    }
    CHECK(a.vertices[73*16].material==1);
    CHECK(coil>120&&tip>100&&raised>160&&teeth==810);
+  }else if(t==24){
+   /* G665 braces on spread talons. G668 lifts the muzzle as the
+    * lower tooth row drops and the tail sweeps out to the right. */
+   CHECK(!asset&&a.vertexCount==2888&&a.indexCount==16320);
+   unsigned upper=0,lower=0,claws=0,eyes=0,tail=0,advance=0;
+   for(unsigned i=0;i<a.vertexCount;i++){
+    const DM1ModernCreatureVertex *p=a.vertices+i,*q=b.vertices+i;
+    if(i<90)CHECK(p->material==2);
+    if(p->material==0){
+     CHECK(p->u==q->u&&p->v==q->v);
+     if(p->z<0&&q->x>p->x+0.8f)tail++;
+    }
+    if(p->material==1&&p->y>0.4f&&q->z>p->z+0.1f)advance++;
+    if(p->material==1&&fabsf(p->x)<0.66f&&p->y>0.4f){
+     if(q->y>p->y+0.28f)upper++;
+     if(q->y<p->y-0.06f)lower++;
+    }
+    if(p->material==1&&p->y<0.2f&&fabsf(p->x)>1.35f)claws++;
+    if(p->material==3&&q->y>p->y+0.1f)eyes++;
+   }
+   CHECK(a.vertices[90].material==0&&upper>80&&lower>75);
+   CHECK(claws>=60&&eyes>=60&&tail>=16&&advance>110);
+   unsigned seams=0,scales=0;
+   for(unsigned i=0;i<sizeof(dm1_modern_dragon_scales);i++){
+    unsigned value=dm1_modern_dragon_scales[i];
+    CHECK(value>=80&&value<=155);
+    seams+=value<110;
+    scales+=value>135;
+   }
+   CHECK(seams>600&&scales>1600);
   }else CHECK(b.vertices[b.vertexCount/2].y==a.vertices[a.vertexCount/2].y);
-  /* The Golem lunges with the club while its trailing leg recedes. */
-  if(t!=9)CHECK(b.vertices[b.vertexCount/2].z>a.vertices[a.vertexCount/2].z);
+  /* Check the Golem club and Dragon fangs above. The middle vertex
+   * can recede as the trailing leg bends or the muzzle turns. */
+  if(t!=9&&t!=24)CHECK(b.vertices[b.vertexCount/2].z>a.vertices[a.vertexCount/2].z);
   /* Baked contact deltas must preserve the indexed mesh and material slots
    * across gait extrema, including clamped and intermediate attacks. */
   for(int phase=-1;phase<=1;phase++){

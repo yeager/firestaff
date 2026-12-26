@@ -81,6 +81,11 @@ static unsigned render(int type, unsigned facing, float attack)
         p.height = 0.525f * ((facing & 1u) ? (attack ? 67.0f : 59.0f) : 43.0f) / 64.0f;
         p.y = -0.15f;
     }
+    if (type == 24) {
+        p.width = 1.05f * ((facing & 1u) ? 128.0f : 144.0f) / 128.0f;
+        p.height = 1.05f * 94.0f / 128.0f;
+        p.y = -0.022f;
+    }
     p.sourceMaskX = 0;
     p.sourceMaskY = 33;
     p.sprite = (Dm1ModernTexture){transparentSource ? transparentSprite : mask,
@@ -240,14 +245,14 @@ int main(void)
     if (shoulders < 110 || !render(9, 3, 1) || creature_span(material) < shoulders*9/10 ||
         !render(9, 2, 0) || !render(9, 1, 0)) return 1;
     /* Compare the G588-G599 atlas channels, G600-G602 shell and
-     * G605-G612 rubble, shroud and stone, G619-G622 bone and oak, and G631-G634 hide
-     * at front, profile, back and attack. */
+     * G605-G612 rubble, shroud and stone, G619-G622 bone and oak, G631-G634 hide
+     * and G665-G668 scales at front, profile, back and attack. */
     motionMode = 1;
-    const int detailed[] = {1, 2, 3, 4, 5, 7, 8, 9, 12, 15};
+    const int detailed[] = {1, 2, 3, 4, 5, 7, 8, 9, 12, 15, 24};
     for (unsigned model = 0; model < sizeof(detailed)/sizeof(*detailed); ++model)
     for (unsigned view = 0; view < 4; ++view) {
         int type = detailed[model];
-        scene.creatureMeshDetailStrength = (type == 5 || type == 7 || type == 9) ? 0.8f : 0.0f;
+        scene.creatureMeshDetailStrength = (type == 5 || type == 7 || type == 9 || type == 24) ? 0.8f : 0.0f;
         const unsigned facing[4] = {3, 2, 1, 3};
         if (!render(type, facing[view], view == 3)) return 1;
         if (type == 4 && view == 1) {

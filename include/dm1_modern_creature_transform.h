@@ -182,6 +182,15 @@ static inline DM1ModernCreatureMaterial dm1_creature_vertex_material(
         mat.baseColor[1] *= gain * (1.0f + 1.2f*belly);
         mat.baseColor[2] *= gain * (1.0f - 0.86f*belly);
     }
+    if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 24 &&
+        !p->sourceItemMesh && point->material == 2 && index < 90u) {
+        /* The first Bob part is the tongue exposed in G668. Leave
+         * the throat, sockets and nostrils in the dark slot. */
+        mat.baseColor[0] = 0.116f;
+        mat.baseColor[1] = 0.084f;
+        mat.baseColor[2] = 0.088f;
+        mat.roughness = 0.49f;
+    }
     if (finish && finish[index].value) {
         for (int c = 0; c < 3; ++c) mat.baseColor[c] *= finish[index].value / 128.0f;
         mat.roughness = finish[index].roughness / 255.0f;

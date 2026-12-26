@@ -1,15 +1,66 @@
-#strike deform(shear,axis=z,dir=-y,factor=0.18)
-# PC34 G665-G668 show a low, wingless crouch and broad forefeet.
-#lod omit 0 wing|sail|frill|shoulder spur|snout scale|tail
-#lod dark_maw 260 throat shadow|nostril|socket|slit
-#lod light_eye 136 eye|inner flame
-#lod accent_horn 800 horn|tooth|talon|spinal crest
-#lod body_head 960 skull|jaw|brow|neck|tongue
-#lod body_dragon 2010 .*
-def crouch(k) = k | scale(0.48,0.48,0.38)
-body_dragon = crouch(load("@body_dragon.obj"))
-body_head = crouch(load("@body_head.obj")) | deform(shear,axis=z,dir=-y,factor=0.072*hit)
-light_eye = crouch(load("@light_eye.obj"))
-dark_maw = crouch(load("@dark_maw.obj"))
-accent_horn = crouch(load("@accent_horn.obj"))
-body_tail = stem([(0,0.65,0.54),(-0.49,1.08,0.71),(-0.99,0.83,0.93),(-1.06,0.44,1.22),(-0.774,0.22,1.48),(-0.23,0.18,1.571),(0.37,0.06,1.368)],[0.23,0.176,0.123,0.082,0.057,0.033,0.007]) | subsurf(1) | rot(0,0,11*s,origin=(0,0.58,0))
+#strike move(0,-0.018,0)
+# G665-G668. Only the swept brows and cheek ridges break the head
+# outline. Reuse the study's skull, lower jaw, teeth and broad feet.
+#closed
+#lod omit 0 wing|sail|frill|great horn|shoulder spur|snout scale|tail|crown prong|chin spur|knuckle|spinal crest|inner flame|throat shield|vambrace|nostril rim|nasal ridge [456]|hindfoot talon|shoulder shield
+#lod dark_socket 158 eye socket|nostril
+#lod light_eye 124 eye
+#lod dark_left 36 left slit
+#lod dark_right 36 right slit
+#lod dark_throat 140 throat shadow
+#lod dark_tongue 176 tongue
+#lod accent_fang 316 upper tooth
+#lod accent_lower 262 lower tooth
+#lod body_jaw 256 lower jaw
+#lod body_skull 632 maxilla
+#lod body_brow 372 brow|cheekbone|nasal ridge
+#lod body_neck 214 bent neck
+#lod body_chest 386 haunches and rib cage
+#lod body_left_arm 308 left (upper arm|forearm)
+#lod body_right_arm 308 right (upper arm|forearm)
+#lod accent_left 128 left forefoot talon
+#lod accent_right 128 right forefoot talon
+#lod body_left_foot 188 left forefoot
+#lod body_right_foot 188 right forefoot
+#lod body_hind 696 .*
+
+def crouch(k) = k | scale(0.54,0.445,0.42)
+# Reopen the study's Skull and Jaw hinge pivots in local space.
+def local(k) = k | rot(0,0,-12.089,origin=(0,-1.564,2.27))
+def face(k) = crouch(k | scale(1.24,0.924,0.952) | rot(-6-16*hit,9-10*hit,15+2*s-15*hit,origin=(0,-1.564,2.27)) | move(0,-0.106-0.046*hit,-0.553+0.111*hit+0.022*s))
+def head(k) = face(local(k))
+def lower(k) = face(k | move(0,2.104,-1.984) | scale(1,1.02+0.17*hit,1.01) | rot(0.5+45.5*hit,0,0) | move(0,-2.104,1.984))
+def hinge(k) = lower(local(k))
+
+# Keep the tongue first for the native damp charcoal finish.
+dark_tongue = lower(local(load("@dark_tongue.obj")) | move(0,2.64,-1.72) | scale(1.1,1+0.24*hit,1.1) | rot(6*hit,0,0) | move(0,-2.58-0.088*hit,1.707+0.046*hit))
+body_chest = crouch(load("@body_chest.obj") | scale(1.13,1,1.065+0.026*s))
+body_hind = crouch(load("@body_hind.obj"))
+body_neck = crouch(load("@body_neck.obj") | scale(1.12,1,0.862+0.082*hit))
+
+body_skull = head(load("@body_skull.obj"))
+body_brow = head(load("@body_brow.obj"))
+dark_socket = head(load("@dark_socket.obj"))
+def iris(k) = face(k | scale(1.117,1,1.42) | move(0,-0.042,-1.035))
+light_eye = iris(local(load("@light_eye.obj")))
+def pupil(k,d) = iris(local(k) | move(-0.45*d,2.672,-2.411) | scale(2.4,2.8,1.25) | move(0.45*d,-2.669,2.411))
+dark_left = pupil(load("@dark_left.obj"),-1)
+dark_right = pupil(load("@dark_right.obj"),1)
+accent_fang = head(load("@accent_fang.obj"))
+body_jaw = hinge(load("@body_jaw.obj"))
+accent_lower = hinge(load("@accent_lower.obj") | move(0,0,-0.018))
+dark_throat = face(local(load("@dark_throat.obj")) | move(0,2.34,-1.87) | scale(1+0.09*hit,1.72-0.98*hit,0.762+2.078*hit) | rot(17-5*hit,0,0) | move(0,-2.669+0.491*hit,1.724-0.244*hit))
+
+# Brace the forefeet out to either side. Each talon follows its toe.
+def reach(k,d) = crouch(k | rot(0,-d*(7+4*hit),0,origin=(d*0.68,-0.753,1.75)) | scale(1.055,1,1.045) | move(0,0,-0.129))
+def foot(k,d) = crouch(k | move(-d*1.356,1.63,0) | scale(1.315,1.14,1.31) | rot(0,0,d*(13+5*hit)) | move(d*(1.576+0.133*hit),-1.63,0))
+body_left_arm = reach(load("@body_left_arm.obj"),-1)
+body_right_arm = reach(load("@body_right_arm.obj"),1)
+body_left_foot = foot(load("@body_left_foot.obj"),-1)
+body_right_foot = foot(load("@body_right_foot.obj"),1)
+accent_left = foot(load("@accent_left.obj"),-1)
+accent_right = foot(load("@accent_right.obj"),1)
+# The rear view loops the tail behind the shoulders, with a thin
+# free tip emerging to the right as the jaw opens in G668.
+tail = [(0,1.62,1.225),(-0.175,2.131,1.086),(-0.777,2.488,1.043),(-1.455,2.15,1.206),(-1.832,1.856,1.62),(-1.886,1.34,2.132),(-1.531+0.31*hit,1.108,2.555),(-0.93+0.622*hit,0.821,2.78),(-0.209+0.917*hit,0.587,2.85),(0.395+0.976*hit,0.536,2.84),(0.663+1.581*hit,0.071,2.392+0.539*hit)]
+body_tail = crouch(tube(spline(tail,n=2),r=[0.533,0.471,0.403,0.374,0.338,0.306,0.28,0.26,0.236,0.217,0.195,0.178,0.159,0.14,0.127,0.107,0.082,0.066,0.041,0.022,0.005],segs=10) | rot(0,0,6*s,origin=(0,1.62,1.225)))

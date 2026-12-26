@@ -1088,8 +1088,8 @@ static float creature_edge(const CreatureCpuVertex *a,const CreatureCpuVertex *b
 
 /* Texture-space surface contrast. Match GL's repeating bilinear filter,
  * preserving the independent corner UVs at each seam. */
-static float creature_contrast(const uint8_t *map,float u,float v){
- const int size=DM1_MODERN_CREATURE_ATLAS_SIZE,mask=size-1;
+static float creature_contrast(const uint8_t *map,int size,float u,float v){
+ const int mask=size-1;
  float x=(u-floorf(u))*size-0.5f,y=(v-floorf(v))*size-0.5f;
  int x0=(int)floorf(x),y0=(int)floorf(y);
  float tx=x-x0,ty=y-y0;
@@ -1216,6 +1216,8 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
   if(!asset&&fmaxf(au,fmaxf(bu,cu))-fminf(au,fminf(bu,cu))>0.5f){
    if(au<0.5f)au+=1.0f;if(bu<0.5f)bu+=1.0f;if(cu<0.5f)cu+=1.0f;
   }
+  int scales=p->kind==DM1_MODERN_CREATURE&&!p->sourceItemMesh&&p->sourceCreatureType==24&&
+             mesh->vertices[mesh->indices[i]].material==0;
   int mineral=stoneGrain&&dm1_creature_stone_surface(p,mesh->vertices[mesh->indices[i]].material);
   int mapped=contrast&&(p->sourceCreatureType==10||
      (mesh->vertices[mesh->indices[i]].material==0&&
@@ -1258,7 +1260,7 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
    float u=(wa*au+wb*bu+wc*cu)*8.0f;
    float v=(wa*a->v+wb*b->v+wc*c->v)*8.0f;
    if(mapped){
-    float factor=creature_contrast(contrast,u*0.125f,v*0.125f);
+    float factor=creature_contrast(contrast,DM1_MODERN_CREATURE_ATLAS_SIZE,u*0.125f,v*0.125f);
     for(int k=0;k<3;k++)mat.baseColor[k]=fminf(1.0f,mat.baseColor[k]*factor);
    }
    if(s->creatureMeshDetailStrength>0.0f){
@@ -1275,6 +1277,14 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
     }
     mat.normal=detail->normal;
     if(rough)mat.roughness*=1.0f+strength*(rough[0]/255.0f-0.82f)/0.82f;
+    if(scales&&distance<3.8f){
+     float fade=limit((distance-1.6f)/2.2f,0.0f,1.0f);
+     float sample=creature_contrast(dm1_modern_dragon_scales,DM1_MODERN_DRAGON_SCALE_SIZE,
+                                    u*1.5f,v*1.5f);
+     float gain=strength*(1.0f-fade*fade*(3.0f-2.0f*fade))*(sample-1.0f);
+     for(int k=0;k<3;k++)mat.baseColor[k]*=1.0f+gain;
+     mat.roughness=limit(mat.roughness-0.25f*gain,0.04f,1.0f);
+    }
    }
    shade(s,p->materialId,normal,view,position,u,v,distance,
          pointShadow,NULL,color,normal,cache,&mat,emissive);

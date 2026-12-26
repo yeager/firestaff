@@ -454,7 +454,12 @@ static const char fragment_shader[]=
  " float metal=clamp(vProperties.y,0.0,1.0);if(bevel<144.0){rough=0.52;metal=0.25;}\n"
  " else if(bevel<255.0){rough=bevel==253.0?0.26:0.82;metal=0.0;}\n"
  " vec3 base=(vSpriteLayer< -1.5||vTint< -1.5)?vColor:sourceColor*albedo;\n"
- " if(vTint< -6.5&&vSpriteLayer>=0.0){\n"
+ " if(vTint< -7.5&&vSpriteLayer>=0.0){\n"
+ "  if(meshDetailStrength>0.0&&vDepth<3.8){\n"
+ "   float scales=texture(meshDetailMap,vUv*12.0).a*(255.0/128.0);\n"
+ "   float gain=meshDetailStrength*(1.0-smoothstep(1.6,3.8,vDepth))*(scales-1.0);\n"
+ "   base*=1.0+gain;rough=clamp(rough-0.25*gain,0.04,1.0);}}\n"
+ " else if(vTint< -6.5&&vSpriteLayer>=0.0){\n"
  "  if((stoneGrainMask&1)!=0&&meshDetailStrength>0.0)\n"
  "   base*=1.0+meshDetailStrength*(texture(roughnessMaps,vec3(vUv,0.0)).a-0.5);}\n"
  " else if(vTint< -2.5&&vSpriteLayer>=0.0){\n"
@@ -778,6 +783,7 @@ static unsigned detail_hash(int x,int y){
 
 static GLuint make_mesh_detail(GlApi *g){
  enum { SIZE=64 };
+ _Static_assert(SIZE==DM1_MODERN_DRAGON_SCALE_SIZE,"Dragon detail texture mismatch");
  float height[SIZE*SIZE];
  uint8_t rgba[SIZE*SIZE*4];
  GLuint texture=0;
@@ -795,7 +801,7 @@ static GLuint make_mesh_detail(GlApi *g){
   rgba[index]=(uint8_t)fmaxf(0.0f,fminf(255.0f,128.0f-dx*100.0f));
   rgba[index+1]=(uint8_t)fmaxf(0.0f,fminf(255.0f,128.0f-dy*100.0f));
   rgba[index+2]=(uint8_t)fmaxf(0.0f,fminf(255.0f,128.0f+(height[y*SIZE+x]-0.5f)*180.0f));
-  rgba[index+3]=255;
+  rgba[index+3]=dm1_modern_dragon_scales[y*SIZE+x];
  }
  g->GenTextures(1,&texture);
  if(!texture)return 0;
@@ -1531,8 +1537,10 @@ static int append_creature_mesh(const Dm1ModernScene *scene,
   v.roughness=material.roughness;v.metallic=material.metallic;
   v.u=point->u;v.v=point->v;v.spriteLayer=layer;
   /* -2 uses mesh color, -3 through -6 select RGBA atlas contrast,
-   * -7 uses the stone grain stored in the built-in wall roughness map. */
+   * -7 uses stone grain in the built-in wall roughness map, and
+   * -8 reads the Dragon scales from the mesh detail texture alpha. */
   v.tint=p->sourceItemMesh?-2.0f:p->sourceCreatureType==10?-3.0f:
+         p->sourceCreatureType==24&&point->material==0?-8.0f:
          dm1_creature_stone_surface(p,point->material)?-7.0f:
          p->sourceCreatureType==2?-4.0f:
          p->sourceCreatureType==3&&point->material==0?-6.0f:

@@ -250,6 +250,26 @@ def strike_pose(script):
     return result
 
 
+def dragon_scales():
+    """Tile the Dragon study's jittered Voronoi shell across the native hide."""
+    import numpy as np
+
+    # Six cells per axis. Compare periodic distances so that borders wrap.
+    rng = np.random.default_rng(24)
+    cells = np.indices((6, 6)).reshape(2, -1).T
+    centers = cells + 0.5 + rng.uniform(-0.3695, 0.3695, cells.shape)
+    pixels = (np.indices((64, 64)).reshape(2, -1).T + 0.5) * (6 / 64)
+    delta = np.abs(pixels[:, None, :] - centers)
+    distance = np.linalg.norm(np.minimum(delta, 6 - delta), axis=2)
+    nearest = np.argmin(distance, axis=1)
+    first, second = np.partition(distance, 1, axis=1)[:, :2].T
+    # Approximate distance to the joint. Fade the narrow seam into a
+    # slightly brighter, smoother center with restrained cell variation.
+    t = np.clip((0.5 * (second - first) - 0.008) / 0.086, 0, 1)
+    height = 44 * t * t * (3 - 2 * t) + rng.uniform(-5, 5, len(cells))[nearest]
+    return np.rint(height - height.mean() + 128).astype(np.uint8).tolist()
+
+
 def bake(directory):
     sources = sorted(SCENES.glob("[0-9][0-9]-*.pipe"))
     if [int(p.name[:2]) for p in sources] != list(range(27)):
@@ -302,6 +322,11 @@ def bake(directory):
     lines += ["};"]
     lines += rows("BobPoint bobPoints", points)
     lines += rows("BobMotion bobMotions", list(motions), 4)
+    scales = dragon_scales()
+    lines += ["const uint8_t dm1_modern_dragon_scales[] = {"]
+    for i in range(0, len(scales), 32):
+        lines.append(" " + ",".join(map(str, scales[i:i + 32])) + ",")
+    lines += ["};"]
     return "\n".join(lines) + "\n"
 
 
@@ -311,7 +336,7 @@ def color_scene(script, creature):
     table = source.split("colors[27][6]={", 1)[1].split("};", 1)[0]
     rows = re.findall(r"\{([0-9,]+)\}", table)
     swatch = bytes(map(int, rows[creature].split(",")))
-    light = {8: "f42750", 9: "f5f5f5", 12: "893a14", 15: "f0ecdd", 19: "239fe2"}.get(creature, "f3b14f")
+    light = {8: "f42750", 9: "f5f5f5", 12: "893a14", 15: "f0ecdd", 19: "239fe2", 24: "ffe63c"}.get(creature, "f3b14f")
     palette = dict(body=swatch[:3].hex(), accent=swatch[3:].hex(),
                    dark="2589ca" if creature == 2 else "2c221d", light=light)
     if creature == 15:
@@ -325,6 +350,11 @@ def color_scene(script, creature):
             metal = 0.0
             if creature == 15:
                 rough = {"body": 0.46, "accent": 0.68, "dark": 0.92, "light": 0.33}[slot]
+            elif creature == 24 and line.startswith("dark_tongue "):
+                slot, rough = "tongue", 0.49
+                palette[slot] = "605254"
+            elif creature == 24 and slot in ("body", "accent"):
+                rough = 0.54 if slot == "body" else 0.34
             elif slot in ("body", "accent"):
                 metal = {7: 0.18, 9: 0.18, 18: 0.8}.get(creature, 0)
                 rough = 0.28 if creature in (1, 3, 20) else 0.78
