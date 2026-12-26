@@ -16,6 +16,7 @@
 #include "dm1_v1_c25_owner_receipt_pc34_compat.h"
 #include "csb_v1_amiga_english_programs.h"
 #include "m11_game_view.h"
+#include "dm1_modern_scene_default.h"
 #include "dm1_v1_f0361_keyboard_pc34_compat.h"
 #include "m11_dm1_cli_source_ui_wait.h"
 
@@ -2077,6 +2078,10 @@ static M11_Dm1FloorItemHostPresentationReceipt
 static M11_Dm1FloorItemHostPresentationReceipt
     s_m11_dm1_floor_item_draws[M11_DM1_FLOOR_ITEM_DRAW_MAX];
 static unsigned int s_m11_dm1_floor_item_draw_count;
+/* ReDMCSB DUNVIEW.C F0115:4567-4584 iterates each view cell with object,
+ * creature, then projectile blits. The same-frame counter records the actual
+ * completed cross-lane order, including interleaved cells. */
+static unsigned int s_m11_dm1_cross_lane_draw_sequence;
 /* F0132 writes a MEDIA009-derived material with geometry and palette
  * distinct from PC34 F0129. Keep its last floor-item pixels for a bounded
  * read-only copy; the source draw remains authoritative. */
@@ -2371,7 +2376,8 @@ static void m11_dm1_modern_wall_color_pixel(const M11_GameViewState *state,
 static int m11_dm1_modern_general_static_capture(const M11_GameViewState *state)
 {
     const char *flag = getenv("FIRESTAFF_DM1_MODERN_GENERAL_STATIC_OWNERSHIP");
-    return state && flag && strcmp(flag, "1") == 0 &&
+    return state && dm1_modern_source_feature_requested(
+        state->presentationMode, flag, getenv("FIRESTAFF_DM1_MODERN_3D")) &&
         strcmp(state->sourceId, "dm1") == 0 &&
         !state->assetLoader.legacyDm1 && !state->assetLoader.atariStDm1 &&
         !state->assetLoader.dm1Amiga36 && !state->assetLoader.dm1Fmtowns;
@@ -62506,6 +62512,8 @@ static void m11_dm1_record_projectile_draw(const M11_GameViewState* state)
         return;
     }
     ordinal = s_m11_dm1_projectile_draws.count++;
+    s_m11_dm1_projectile_host_presentation_receipt.drawSequence =
+        ++s_m11_dm1_cross_lane_draw_sequence;
     s_m11_dm1_projectile_draws.draws[ordinal].receipt =
         s_m11_dm1_projectile_host_presentation_receipt;
     s_m11_dm1_projectile_draws.draws[ordinal].offset =
@@ -67903,8 +67911,9 @@ static void m11_draw_viewport_background(const M11_GameViewState* state,
     }
     s_m11_dm1_modern_wall_ornaments.owner = NULL;
     if (m11_dm1_modern_general_static_capture(state) ||
-        (getenv("FIRESTAFF_DM1_MODERN_SOURCE_OWNERSHIP") &&
-        strcmp(getenv("FIRESTAFF_DM1_MODERN_SOURCE_OWNERSHIP"), "1") == 0 &&
+        (dm1_modern_source_feature_requested(state->presentationMode,
+        getenv("FIRESTAFF_DM1_MODERN_SOURCE_OWNERSHIP"),
+            getenv("FIRESTAFF_DM1_MODERN_3D")) &&
         strcmp(state->sourceId, "dm1") == 0 &&
         !state->assetLoader.legacyDm1 && !state->assetLoader.atariStDm1 &&
         !state->assetLoader.dm1Amiga36 && !state->assetLoader.dm1Fmtowns &&
@@ -67943,8 +67952,9 @@ static void m11_draw_viewport_background(const M11_GameViewState* state,
         s_m11_dm1_modern_static_ownership.direction = state->world.party.direction;
         s_m11_dm1_modern_static_ownership.gameTick = state->world.gameTick;
         if (m11_dm1_modern_general_static_capture(state) &&
-            getenv("FIRESTAFF_DM1_MODERN_WALL_ORNAMENTS") &&
-            strcmp(getenv("FIRESTAFF_DM1_MODERN_WALL_ORNAMENTS"), "1") == 0) {
+            dm1_modern_source_feature_requested(state->presentationMode,
+                getenv("FIRESTAFF_DM1_MODERN_WALL_ORNAMENTS"),
+                getenv("FIRESTAFF_DM1_MODERN_3D"))) {
             memset(s_m11_dm1_modern_wall_ornaments.pixels, 0,
                    sizeof(s_m11_dm1_modern_wall_ornaments.pixels));
             s_m11_dm1_modern_wall_ornaments.invalid = 0;
@@ -75204,6 +75214,7 @@ static int m11_draw_dm1_f0115_floor_item_sprite(
             item->sourceMapX = mapX;
             item->sourceMapY = mapY;
             item->sourceCell = (int)THING_GET_CELL(thing);
+            item->drawSequence = ++s_m11_dm1_cross_lane_draw_sequence;
             if (s_m11_dm1_floor_item_draw_count <
                 M11_DM1_FLOOR_ITEM_DRAW_MAX)
                 s_m11_dm1_floor_item_draws[
@@ -75694,6 +75705,8 @@ static void m11_dm1_record_creature_draw(const M11_GameViewState* state)
         return;
     }
     ordinal = s_m11_dm1_creature_draws.count++;
+    s_m11_dm1_creature_host_presentation_receipt.drawSequence =
+        ++s_m11_dm1_cross_lane_draw_sequence;
     s_m11_dm1_creature_draws.draws[ordinal].receipt =
         s_m11_dm1_creature_host_presentation_receipt;
     s_m11_dm1_creature_draws.draws[ordinal].offset =
@@ -104042,6 +104055,7 @@ static void m11_game_view_draw_source(M11_GameViewState* state,
     memset(&s_m11_dm1_floor_item_host_presentation_receipt, 0,
            sizeof(s_m11_dm1_floor_item_host_presentation_receipt));
     s_m11_dm1_floor_item_draw_count = 0;
+    s_m11_dm1_cross_lane_draw_sequence = 0;
     s_m11_dm1_media009_floor_item_projected.owner = NULL;
     memset(s_m11_dm1_rendered_pile_targets, 0,
            sizeof(s_m11_dm1_rendered_pile_targets));

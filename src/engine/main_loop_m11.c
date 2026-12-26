@@ -10,6 +10,7 @@
 #include "config_m12.h"
 
 #include "menu_startup_m12.h"
+#include "dm1_modern_scene_default.h"
 #include "menu_startup_render_modern_m12.h"
 #include "startup_intro_m12.h"
 #include "firestaff_version.h"
@@ -2300,18 +2301,19 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     static uint8_t sourceFloorArena[224u * 136u * 4u * 8u];
     static M11_Dm1FloorItemHostPresentationReceipt sourceFloorDraws[64];
     static size_t sourceFloorOffsets[64];
-    static uint8_t sourceFloorMask[224u * 136u];
+    static unsigned int sourceFinalDrawSequence[224u * 136u];
+    static uint8_t sourceFinalDrawLane[224u * 136u];
+    static unsigned int sourceUsedDrawSequences[64u +
+        M11_DM1_CREATURE_DRAW_MAX + M11_DM1_PROJECTILE_DRAW_MAX];
     static uint8_t sourceWallRgba[224u * 136u * 4u];
     static uint8_t sourceCreatureArena[224u * 136u * 4u * 8u];
     static M11_Dm1CreatureHostPresentationReceipt
         sourceCreatureDraws[M11_DM1_CREATURE_DRAW_MAX];
     static size_t sourceCreatureOffsets[M11_DM1_CREATURE_DRAW_MAX];
-    static uint8_t sourceCreatureMask[224u * 136u];
     static uint8_t sourceProjectileArena[224u * 136u * 4u * 8u];
     static M11_Dm1ProjectileHostPresentationReceipt
         sourceProjectileDraws[M11_DM1_PROJECTILE_DRAW_MAX];
     static size_t sourceProjectileOffsets[M11_DM1_PROJECTILE_DRAW_MAX];
-    static uint8_t sourceProjectileMask[224u * 136u];
     static uint8_t composed[OUT_W * OUT_H * 4];
     static Dm1ModernCamera previous;
     static int previousMap = -1;
@@ -2348,6 +2350,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     const struct DungeonMapTiles_Compat* tiles;
     int mapIndex, x, z, direction, gpuEligible, usedGpu = 0;
     int gpuPresented = 0;
+    int materialOnly = 0;
     int cameraCut;
     float toneExposure = 1.0f;
     int reviewedBound = 0;
@@ -2375,6 +2378,8 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     unsigned sourceProjectileCount = 0;
     int sourceProjectileReceipts = 0;
     int sourceMummyBound = 0;
+    int mummyMeshBound = 0;
+    unsigned sourceUsedDrawCount = 0;
     int sourceArrowScreamerBound = 0;
     int liveD1Panel = 0;
     int liveD1Requested = 0;
@@ -2389,6 +2394,16 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
         getenv("FIRESTAFF_DM1_MODERN_CREATURE_DRAWS");
     const char* sourceProjectileEnabled =
         getenv("FIRESTAFF_DM1_MODERN_PROJECTILE_DRAWS");
+    const char* mummyMeshEnabled = getenv("FIRESTAFF_DM1_MODERN_T447_MUMMY_MESH");
+    int mummyMeshRequested = mummyMeshEnabled &&
+        strcmp(mummyMeshEnabled, "1") == 0;
+    if (view && dm1_modern_source_feature_requested(
+            view->presentationMode, NULL, enabled)) {
+        if (!sourceOwnershipEnabled) sourceOwnershipEnabled = "1";
+        if (!sourceSurfaceEnabled) sourceSurfaceEnabled = "1";
+        if (!sourceCreatureEnabled) sourceCreatureEnabled = "1";
+        if (!sourceProjectileEnabled) sourceProjectileEnabled = "1";
+    }
     const char* taaEnabled = getenv("FIRESTAFF_DM1_MODERN_TAA");
     const char* exposureEnabled = getenv("FIRESTAFF_DM1_MODERN_EXPOSURE");
     const char* gpuPresentEnabled = getenv("FIRESTAFF_DM1_MODERN_GPU_PRESENT");
@@ -2399,12 +2414,17 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
         (hdriManifest && hdriManifest[0]);
     int sourceItemRequested = sourceItemEnabled &&
         strcmp(sourceItemEnabled, "1") == 0;
-    int taa = taaEnabled && strcmp(taaEnabled, "1") == 0;
+    int taa = taaEnabled ? strcmp(taaEnabled, "1") == 0 :
+        view && dm1_modern_source_feature_requested(view->presentationMode, NULL, enabled);
     int adaptExposure = exposureEnabled && strcmp(exposureEnabled, "1") == 0;
-    fx.gaussianBloom = gaussianBloomEnabled &&
-        strcmp(gaussianBloomEnabled, "1") == 0;
+    fx.gaussianBloom = view && dm1_modern_source_feature_requested(
+        view->presentationMode, gaussianBloomEnabled, enabled);
     previousEligible = 0;
-    if (!enabled || strcmp(enabled, "1") != 0 || !view || !indexed ||
+    /* V2.2 selects the established CPU Modern scene by default. An explicit
+     * setting still controls it, including V2.1's opt-in preview. Scene
+     * admission and source ownership checks below remain unchanged. */
+    if (!view || !indexed ||
+        !dm1_modern_scene_requested(view->presentationMode, enabled) ||
         strcmp(view->sourceId, "dm1") != 0 ||
         (view->presentationMode != M12_PRESENTATION_V22_MODERN &&
          view->presentationMode != M12_PRESENTATION_V21_UPSCALED)) return 0;
@@ -2584,11 +2604,11 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
      * creature/projectile passes. General PC34 floor sprites use the source
      * scheduler's per-draw receipts. Never infer a sprite when its F0115 draw did
      * not occur. Require a same-frame ownership page and reject overflow. */
-    if (getenv("FIRESTAFF_DM1_MODERN_FLOOR_RECEIPTS") &&
-        strcmp(getenv("FIRESTAFF_DM1_MODERN_FLOOR_RECEIPTS"), "1") == 0) {
+    if (dm1_modern_source_feature_requested(view->presentationMode,
+            getenv("FIRESTAFF_DM1_MODERN_FLOOR_RECEIPTS"), enabled)) {
         size_t used = 0;
         if (!sourceOwnershipEnabled || strcmp(sourceOwnershipEnabled, "1") != 0 ||
-            sourceItemRequested || liveT447Trial || liveT448ProjectileTrial ||
+            sourceItemRequested || (liveT447Trial && enabled) || liveT448ProjectileTrial ||
             liveArrowProjectileTrial || liveFloorArrowTrial ||
             liveFloorWeaponsTrial ||
             !M11_GameView_CopyDm1ModernStaticOwnership(
@@ -2629,8 +2649,8 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
             getenv("FIRESTAFF_DM1_FLOOR_WEAPONS_SOURCE_PAGE") &&
             strcmp(getenv("FIRESTAFF_DM1_FLOOR_WEAPONS_SOURCE_PAGE"), "1") == 0;
     }
-    if (getenv("FIRESTAFF_DM1_MODERN_WALL_ORNAMENTS") &&
-        strcmp(getenv("FIRESTAFF_DM1_MODERN_WALL_ORNAMENTS"), "1") == 0) {
+    if (dm1_modern_source_feature_requested(view->presentationMode,
+            getenv("FIRESTAFF_DM1_MODERN_WALL_ORNAMENTS"), enabled)) {
         unsigned int opaque = 0;
         if (!sourceOwnershipEnabled || strcmp(sourceOwnershipEnabled, "1") ||
             !sourceSurfaceEnabled || strcmp(sourceSurfaceEnabled, "1") ||
@@ -2783,8 +2803,8 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
         tiles->squareData[5 * map->height + 9] == 0x93 &&
         getenv("FIRESTAFF_DM1_MODERN_GPU_D1_PANEL") &&
         strcmp(getenv("FIRESTAFF_DM1_MODERN_GPU_D1_PANEL"), "1") == 0 &&
-        getenv("FIRESTAFF_DM1_MODERN_GPU") &&
-        strcmp(getenv("FIRESTAFF_DM1_MODERN_GPU"), "1") == 0;
+        dm1_modern_gpu_requested(view->presentationMode, enabled,
+            getenv("FIRESTAFF_DM1_MODERN_GPU"));
     {
         unsigned char partySquare = tiles->squareData[
             view->world.party.mapX * map->height + view->world.party.mapY];
@@ -2995,8 +3015,8 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     /* ReDMCSB DUNVIEW.C F0098:2962-3002 supplies map 1's floor G78.
      * The map-wide study uses authenticated source surface ownership before
      * shading, then retains the floor's PBR normal and roughness maps. */
-    if ((!getenv("FIRESTAFF_DM1_MODERN_SOURCE_FLOOR_LUMA") ||
-         strcmp(getenv("FIRESTAFF_DM1_MODERN_SOURCE_FLOOR_LUMA"), "1") != 0) &&
+    if (!dm1_modern_source_feature_requested(view->presentationMode,
+            getenv("FIRESTAFF_DM1_MODERN_SOURCE_FLOOR_LUMA"), enabled) &&
         ((liveT447Trial &&
          getenv("FIRESTAFF_DM1_MODERN_T447_FLOOR_CALIBRATION") &&
          strcmp(getenv("FIRESTAFF_DM1_MODERN_T447_FLOOR_CALIBRATION"), "1") == 0) ||
@@ -3356,6 +3376,14 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                             draw->destinationW, draw->destinationH,
                             (uint8_t)draw->creatureType, &sourceTexture,
                             &primitive)) return 0;
+                    if (mummyMeshRequested && liveT447Trial &&
+                        view->world.gameTick == 447u && thing == 0x10a9u &&
+                        draw->graphicsId == 613 &&
+                        draw->destinationX == 80 && draw->destinationY == 62 &&
+                        draw->destinationW == 64 && draw->destinationH == 82) {
+                        primitive.sourceMummyExtrusion = 1u;
+                        mummyMeshBound = 1;
+                    }
                     sourceCreatureBound |= UINT64_C(1) << match;
                     for (int c = 0; c < 3; ++c)
                         scene.materials[6].baseColor[c] = 1.0f;
@@ -3391,6 +3419,10 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                             sourceMummy.destinationY,
                             (int)spriteW, (int)spriteH, 10,
                             &sourceTexture, &primitive)) return 0;
+                    if (mummyMeshRequested && view->world.gameTick == 447u) {
+                        primitive.sourceMummyExtrusion = 1u;
+                        mummyMeshBound = 1;
+                    }
                     for (int c = 0; c < 3; ++c)
                         scene.materials[6].baseColor[c] = 1.0f;
                     sourceMummyBound = 1;
@@ -3571,6 +3603,26 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     camera.z = view->world.party.mapY + 0.5f;
     camera.yawRadians = (direction - 1) * 1.570796327f;
     camera.fieldOfViewRadians = 1.10f;
+    if (getenv("FIRESTAFF_DM1_MODERN_SOURCE_LOCAL_LIGHT") &&
+        strcmp(getenv("FIRESTAFF_DM1_MODERN_SOURCE_LOCAL_LIGHT"), "1") == 0) {
+        /* ReDMCSB PANEL.C F0337 owns the combined torch and magical light
+         * amount. The local emitter is a Modern presentation approximation. */
+        int light = M11_GameView_GetLightLevel(view);
+        if (light > 0) {
+            float strength = fminf((float)light / 100.0f, 1.0f);
+            float fx = cosf(camera.yawRadians), fz = sinf(camera.yawRadians);
+            scene.pointLightPosition[0] = camera.x + 0.12f * fx - 0.10f * fz;
+            scene.pointLightPosition[1] = 0.15f;
+            scene.pointLightPosition[2] = camera.z + 0.12f * fz + 0.10f * fx;
+            scene.pointLightColor[0] = 1.0f;
+            scene.pointLightColor[1] = 0.72f;
+            scene.pointLightColor[2] = 0.42f;
+            scene.pointLightIntensity = 0.15f * strength;
+            scene.pointLightRadius = 3.0f + 2.0f * strength;
+            scene.pointLightPhysical = 1;
+            scene.pointShadowSoftnessRadians = 0.035f;
+        }
+    }
     camera.previousX = previousMap == mapIndex ? previous.x : camera.x;
     camera.previousZ = previousMap == mapIndex ? previous.z : camera.z;
     camera.previousYawRadians = previousMap == mapIndex ? previous.yawRadians : camera.yawRadians;
@@ -3607,8 +3659,9 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     /* GPU object billboards are supported. Closed source doors still use the
      * CPU scene: its DDA source order differs from GPU depth at side-wall
      * jambs, so the GPU view can expose a wall that the CPU door masks. */
-    gpuEligible = getenv("FIRESTAFF_DM1_MODERN_GPU") &&
-        strcmp(getenv("FIRESTAFF_DM1_MODERN_GPU"), "1") == 0;
+    gpuEligible = dm1_modern_gpu_requested(view->presentationMode, enabled,
+        getenv("FIRESTAFF_DM1_MODERN_GPU"));
+    if (mummyMeshRequested && !mummyMeshBound) gpuEligible = 0;
     /* This authenticated one-pose sprite is CPU-only until the GPU scene
      * reproduces its source cell's floor and ceiling behind the cutout. */
     if (sourceItemBound) gpuEligible = 0;
@@ -3626,6 +3679,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                     view->world.party.mapX, view->world.party.mapY, x, z)) {
                 if (!(liveD1Requested && x == 5 && z == 9 &&
                       scene.sourceDoor[z][x].rawSquare == 0x93) &&
+                    !(mummyMeshBound && liveT447Trial) &&
                     !liveArrowProjectileTrial && !liveFloorArrowTrial &&
                     !liveFloorWeaponsTrial && !sourceFloorKnownSensorPose)
                     gpuEligible = 0;
@@ -3652,9 +3706,18 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
             unsigned count[4] = {0};
             int selected[4] = {0};
             int any = 0;
+            const char *ceilingBounceEnabled =
+                getenv("FIRESTAFF_DM1_MODERN_SOURCE_CEILING_BOUNCE");
+            const char *ceilingLumaEnabled = getenv(names[3]);
+            int ceilingBounce = ceilingBounceEnabled ?
+                strcmp(ceilingBounceEnabled, "1") == 0 :
+                (!enabled && view->presentationMode == M12_PRESENTATION_V22_MODERN &&
+                 (!ceilingLumaEnabled || strcmp(ceilingLumaEnabled, "1") == 0));
             for (int owner = 1; owner <= 3; ++owner) {
-                const char *enabled = getenv(names[owner]);
-                selected[owner] = enabled && strcmp(enabled, "1") == 0;
+                const char *lumaEnabled = getenv(names[owner]);
+                selected[owner] = dm1_modern_source_feature_requested(
+                    view->presentationMode, lumaEnabled, enabled);
+                if (owner == 3 && ceilingBounce) selected[owner] = 1;
                 any |= selected[owner];
             }
             if (any) {
@@ -3679,6 +3742,13 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                     if (scale > 1.5f) scale = 1.5f;
                     for (int channel = 0; channel < 3; ++channel)
                         scene.materials[material[owner]].baseColor[channel] *= scale;
+                }
+                if (ceilingBounce && count[3]) {
+                    float mean = (float)sum[3] / (float)count[3];
+                    float bounce = (mean - 100.0f) / 100.0f;
+                    if (bounce < 0.0f) bounce = 0.0f;
+                    if (bounce > 1.0f) bounce = 1.0f;
+                    scene.sourceCeilingBounce = bounce;
                 }
             }
         }
@@ -3705,30 +3775,56 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
         /* This source partial state is not represented by the CPU marcher.
          * If GPU upload/render fails, restore the original presentation. */
         if (!usedGpu) return 0;
-    } else if (gpuEligible)
-        usedGpu = dm1_modern_backend_render(&scene, &camera,
-                                           materialsRevision, &frame);
+    } else if (gpuEligible) {
+        /* Source ownership needs only material IDs when the GPU can also
+         * present. Keep the full readback for exposure and CPU postprocessing. */
+        if (sourceSurfaceBound && !adaptExposure &&
+            dm1_modern_gpu_requested(view->presentationMode, enabled,
+                gpuPresentEnabled) && dm1_modern_backend_can_present() &&
+            dm1_modern_backend_can_render_materials()) {
+            usedGpu = dm1_modern_backend_render_materials(
+                &scene, &camera, materialsRevision, &frame);
+            materialOnly = usedGpu;
+        } else {
+            usedGpu = dm1_modern_backend_render(&scene, &camera,
+                                               materialsRevision, &frame);
+        }
+    }
 render_cpu_scene:
     if (!usedGpu && !dm1_modern_scene_render(&scene, &camera, &frame)) return 0;
+    sourceUsedDrawCount = 0;
+    /* F0115 draws floor objects, creatures and projectiles per view cell.
+     * The final opaque writer, not a global lane priority, owns each pixel. */
+    memset(sourceFinalDrawSequence, 0, sizeof(sourceFinalDrawSequence));
+    memset(sourceFinalDrawLane, 0, sizeof(sourceFinalDrawLane));
     if (sourceProjectileReceipts) {
-        memset(sourceProjectileMask, 0, sizeof(sourceProjectileMask));
         for (unsigned ordinal = 0; ordinal < sourceProjectileCount; ++ordinal) {
             const M11_Dm1ProjectileHostPresentationReceipt *draw =
                 &sourceProjectileDraws[ordinal];
             const uint8_t *rgba =
                 sourceProjectileArena + sourceProjectileOffsets[ordinal];
+            if (!draw->drawSequence ||
+                (ordinal && draw->drawSequence <=
+                    sourceProjectileDraws[ordinal - 1].drawSequence))
+                goto ownership_mismatch;
+            for (unsigned earlier = 0; earlier < sourceUsedDrawCount; ++earlier)
+                if (sourceUsedDrawSequences[earlier] == draw->drawSequence)
+                    goto ownership_mismatch;
+            if (sourceUsedDrawCount >= sizeof(sourceUsedDrawSequences) /
+                    sizeof(sourceUsedDrawSequences[0])) goto ownership_mismatch;
+            sourceUsedDrawSequences[sourceUsedDrawCount++] = draw->drawSequence;
             for (int row = 0; row < draw->destinationH; ++row)
                 for (int col = 0; col < draw->destinationW; ++col)
-                    if (rgba[((size_t)row * draw->destinationW + col) * 4u + 3u])
-                        sourceProjectileMask[
-                            (size_t)(draw->destinationY - 33 + row) * 224u +
-                            (size_t)(draw->destinationX + col)] = 1u;
+                    if (rgba[((size_t)row * draw->destinationW + col) * 4u + 3u]) {
+                        size_t at = (size_t)(draw->destinationY - 33 + row) *
+                            224u + (size_t)(draw->destinationX + col);
+                        if (draw->drawSequence > sourceFinalDrawSequence[at]) {
+                            sourceFinalDrawSequence[at] = draw->drawSequence;
+                            sourceFinalDrawLane[at] = 3u;
+                        } else if (draw->drawSequence == sourceFinalDrawSequence[at])
+                            goto ownership_mismatch;
+                    }
         }
-        for (int row = 0; row < H; ++row)
-            for (int col = 0; col < W; ++col)
-                if ((frame.materialId[(size_t)row * W + col] == 15u) !=
-                    (sourceProjectileMask[(size_t)(row / 2) * 224u + col / 2] != 0))
-                    goto ownership_mismatch;
     }
     if (sourceWallBound) {
         /* Source ornament pixels must survive later geometry and depth
@@ -3743,53 +3839,83 @@ render_cpu_scene:
     if (sourceCreatureReceipts) {
         /* Source F0115 cutouts are the presentation oracle. Reject any
          * occlusion or projection disagreement on either render backend. */
-        memset(sourceCreatureMask, 0, sizeof(sourceCreatureMask));
         for (unsigned ordinal = 0; ordinal < sourceCreatureCount; ++ordinal) {
             const M11_Dm1CreatureHostPresentationReceipt *draw =
                 &sourceCreatureDraws[ordinal];
             const uint8_t *rgba =
                 sourceCreatureArena + sourceCreatureOffsets[ordinal];
+            if (!draw->drawSequence ||
+                (ordinal && draw->drawSequence <=
+                    sourceCreatureDraws[ordinal - 1].drawSequence))
+                goto ownership_mismatch;
+            for (unsigned earlier = 0; earlier < sourceUsedDrawCount; ++earlier)
+                if (sourceUsedDrawSequences[earlier] == draw->drawSequence)
+                    goto ownership_mismatch;
+            if (sourceUsedDrawCount >= sizeof(sourceUsedDrawSequences) /
+                    sizeof(sourceUsedDrawSequences[0])) goto ownership_mismatch;
+            sourceUsedDrawSequences[sourceUsedDrawCount++] = draw->drawSequence;
             for (int row = 0; row < draw->destinationH; ++row)
                 for (int col = 0; col < draw->destinationW; ++col)
-                    if (rgba[((size_t)row * draw->destinationW + col) * 4u + 3u])
-                        sourceCreatureMask[
-                            (size_t)(draw->destinationY - 33 + row) * 224u +
-                            (size_t)(draw->destinationX + col)] = 1u;
+                    if (rgba[((size_t)row * draw->destinationW + col) * 4u + 3u]) {
+                        size_t at = (size_t)(draw->destinationY - 33 + row) *
+                            224u + (size_t)(draw->destinationX + col);
+                        if (draw->drawSequence > sourceFinalDrawSequence[at]) {
+                            sourceFinalDrawSequence[at] = draw->drawSequence;
+                            sourceFinalDrawLane[at] = 2u;
+                        } else if (draw->drawSequence == sourceFinalDrawSequence[at])
+                            goto ownership_mismatch;
+                    }
         }
-        for (int row = 0; row < H; ++row)
-            for (int col = 0; col < W; ++col)
-                if ((frame.materialId[(size_t)row * W + col] == 6u) !=
-                    (sourceCreatureMask[(size_t)(row / 2) * 224u + col / 2] != 0))
-                    goto ownership_mismatch;
     }
     if (sourceFloorReceipts) {
-        /* Source F0115 cutouts can extend beyond the geometric visibility
-         * of their cell. Admit Modern only when the rendered ownership
-         * matches every source cutout pixel. Later source creature passes
-         * can also cover a cutout, so ambiguous overlaps stay original. */
-        memset(sourceFloorMask, 0, sizeof(sourceFloorMask));
+        /* Source F0115 floor cutouts precede creature and projectile
+         * passes. Compare the final visible ownership after those passes. */
         for (unsigned ordinal = 0; ordinal < sourceFloorCount; ++ordinal) {
             const M11_Dm1FloorItemHostPresentationReceipt *item =
                 &sourceFloorDraws[ordinal];
             const uint8_t *rgba = sourceFloorArena + sourceFloorOffsets[ordinal];
+            if (!item->drawSequence ||
+                (ordinal && item->drawSequence <=
+                    sourceFloorDraws[ordinal - 1].drawSequence))
+                goto ownership_mismatch;
+            for (unsigned earlier = 0; earlier < sourceUsedDrawCount; ++earlier)
+                if (sourceUsedDrawSequences[earlier] == item->drawSequence)
+                    goto ownership_mismatch;
+            if (sourceUsedDrawCount >= sizeof(sourceUsedDrawSequences) /
+                    sizeof(sourceUsedDrawSequences[0])) goto ownership_mismatch;
+            sourceUsedDrawSequences[sourceUsedDrawCount++] = item->drawSequence;
             for (int row = 0; row < item->destinationH; ++row)
                 for (int col = 0; col < item->destinationW; ++col)
-                    if (rgba[((size_t)row * item->destinationW + col) * 4u + 3u])
-                        sourceFloorMask[(size_t)(item->destinationY - 33 + row) *
-                            224u + (size_t)(item->destinationX + col)] = 1u;
+                    if (rgba[((size_t)row * item->destinationW + col) * 4u + 3u]) {
+                        size_t at = (size_t)(item->destinationY - 33 + row) *
+                            224u + (size_t)(item->destinationX + col);
+                        if (item->drawSequence > sourceFinalDrawSequence[at]) {
+                            sourceFinalDrawSequence[at] = item->drawSequence;
+                            sourceFinalDrawLane[at] = 1u;
+                        } else if (item->drawSequence == sourceFinalDrawSequence[at])
+                            goto ownership_mismatch;
+                    }
         }
-        for (int row = 0; row < H; ++row)
-            for (int col = 0; col < W; ++col)
-                if ((frame.materialId[(size_t)row * W + col] == 13u) !=
-                    (sourceFloorMask[(size_t)(row / 2) * 224u + col / 2] != 0))
-                    goto ownership_mismatch;
     }
+    if (sourceFloorReceipts || sourceCreatureReceipts ||
+        sourceProjectileReceipts)
+        for (int row = 0; row < H; ++row)
+            for (int col = 0; col < W; ++col) {
+                size_t at = (size_t)(row / 2) * 224u + col / 2;
+                uint8_t owner = sourceFinalDrawLane[at];
+                unsigned int material = frame.materialId[(size_t)row * W + col];
+                if ((sourceFloorReceipts && (material == 13u) != (owner == 1u)) ||
+                    (sourceCreatureReceipts && (material == 6u) != (owner == 2u)) ||
+                    (sourceProjectileReceipts && (material == 15u) != (owner == 3u)))
+                    goto ownership_mismatch;
+            }
     goto ownership_verified;
 ownership_mismatch:
     /* A GPU rasterization disagreement may still be resolved by the CPU
      * marcher. The live door panel has no equivalent CPU representation. */
     if (usedGpu && !liveD1Panel) {
         usedGpu = 0;
+        materialOnly = 0;
         goto render_cpu_scene;
     }
     return 0;
@@ -3806,11 +3932,19 @@ ownership_verified:
     /* The GPU resolves contact shadows before temporal history. Keep adaptive
      * exposure on the CPU path until its histogram can use the resolved HDR. */
     if (usedGpu && !sourceOwnershipBound && !adaptExposure &&
-        gpuPresentEnabled && strcmp(gpuPresentEnabled, "1") == 0) {
+        dm1_modern_gpu_requested(view->presentationMode, enabled,
+            gpuPresentEnabled)) {
         gpuPresented = dm1_modern_backend_present(&scene, &camera,
             viewport, W * 4, toneExposure, &fx, taa ? 0.85f : 0.0f,
             cameraCut || (taa && !previousGpuTemporal));
         if (gpuPresented) dm1_modern_temporal_reset(&history);
+    }
+    if (materialOnly && !gpuPresented) {
+        /* The partial readback contains no HDR data. Re-render and validate
+         * on the CPU before applying CPU postprocessing. */
+        usedGpu = 0;
+        materialOnly = 0;
+        goto render_cpu_scene;
     }
     /* The GPU renderer applies contacts to its CPU readback already.
      * The GPU presenter applies them independently to its HDR target. */

@@ -11123,3 +11123,42 @@ diffuse and specular prefilters. The generated image matches the authored
 PFM within 0.000001 radiance units. The focused OpenGL fixture measured
 CPU/GPU HDR mean absolute error of 0.0004 over 6,144 matching pixels.
 This fixture does not establish full dungeon lighting parity.
+
+# DM1 V2.2 Modern core selection
+
+Selecting V2.2 now requests the existing CPU Modern scene without an extra
+environment flag. Explicit overrides and the V2.1 opt-in path remain. The
+scene's existing source ownership and per-pose fallback checks still decide
+whether the Modern frame can be presented. The focused mode-policy test passes;
+this change does not establish full gameplay visual parity.
+
+Ordinary V2.2 selection with the 3D setting unset requests guarded source
+ownership, surface, wall, floor, creature, and projectile paths. Explicit
+settings retain control. Three original PC34 poses pass exact wall and
+dynamic ownership checks. Broader gameplay parity remains unverified.
+
+Unset GPU render and present flags also request their eligible paths.
+Source masks, closed-door eligibility and CPU fallback still decide the
+actual backend. A controlled original-PC34 map1 pose invokes the GPU render
+and presentation callbacks. Separate injected failures verify CPU rendering
+and postprocessing fallback. This does not establish public-input campaign
+or broad GPU parity.
+
+# Modern PC34 cross-lane draw order
+
+The F0115 floor, creature and projectile draw receipts now share a same-frame
+sequence and Modern validates final opaque ownership in that order. The
+original-media first-Mummy T447 frame passed with 77 floor/creature overlap
+pixels and unchanged static RGB error; the focused floor receipt and
+occlusion test passed. See `docs/dm1/modern_cross_lane_draw_order.md`.
+
+The two-projectile original-media route verifies increasing sequence values;
+three wall/dynamic poses retain exact CPU and hidden-GL ownership masks.
+
+# Procedural Modern Mummy anatomy
+
+A standalone V2.2 Mummy mesh now generates bounded head, torso, limbs,
+hands, feet, dark eyes and raised bandage geometry. The focused C11 test
+passes deterministic output, finite bounds/normals, outward winding and
+material coverage. Runtime host and OpenGL integration remain open; see
+`docs/dm1/modern_mummy_anatomy_mesh.md`.

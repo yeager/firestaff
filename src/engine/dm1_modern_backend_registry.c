@@ -4,6 +4,25 @@ static Dm1ModernBackendRender registeredRender;
 static void *registeredUser;
 static Dm1ModernBackendPresent registeredPresent;
 static void *registeredPresentUser;
+static Dm1ModernBackendRender registeredMaterials;
+static void *registeredMaterialsUser;
+
+void dm1_modern_backend_register_materials(Dm1ModernBackendRender callback,void *user){
+    registeredMaterials=callback;
+    registeredMaterialsUser=callback?user:0;
+}
+
+int dm1_modern_backend_can_render_materials(void){return registeredMaterials!=0;}
+int dm1_modern_backend_can_present(void){return registeredPresent!=0;}
+
+int dm1_modern_backend_render_materials(const Dm1ModernScene *scene,
+    const Dm1ModernCamera *camera,uint64_t revision,Dm1ModernFrame *frame){
+    Dm1ModernFrame partial;
+    if(!registeredMaterials||!scene||!camera||!frame||!frame->materialId)return 0;
+    partial=*frame;
+    partial.hdrRgb=0;partial.depth=0;partial.normalXyz=0;partial.velocityXy=0;
+    return registeredMaterials(registeredMaterialsUser,scene,camera,revision,&partial);
+}
 
 void dm1_modern_backend_register(Dm1ModernBackendRender callback,void *user){
     registeredRender=callback;

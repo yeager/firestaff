@@ -89,6 +89,25 @@ int main(void){
   CHECK(gpuGain>0.1f);
   free(shadowed);free(gpuShadowed);free(shadowDepth);free(shadowId);
  }
+ /* Compare the physical attenuation contribution independently of the
+  * existing environment and directional lighting. */
+ scene.pointLightIntensity=0.0f;
+ CHECK(dm1_modern_scene_render(&scene,&camera,&cpu));
+ CHECK(dm1_modern_gl_render(&gl,&scene,&camera,&gpu));
+ for(i=0;i<N;i++){cpuHard[i]=cpu.hdrRgb[i*3];gpuHard[i]=gpu.hdrRgb[i*3];}
+ scene.pointLightPosition[0]=6.5f;scene.pointLightPosition[1]=0.2f;
+ scene.pointLightPosition[2]=5.5f;scene.pointLightRadius=4.0f;
+ scene.pointLightIntensity=0.7f;scene.pointLightPhysical=1;
+ CHECK(dm1_modern_scene_render(&scene,&camera,&cpu));
+ CHECK(dm1_modern_gl_render(&gl,&scene,&camera,&gpu));
+ {
+  float gain=0.0f,error=0.0f;
+  for(i=0;i<N;i++)if(cpu.materialId[i]==gpu.materialId[i]&&cpu.depth[i]<10.0f){
+   float a=cpu.hdrRgb[i*3]-cpuHard[i],b=gpu.hdrRgb[i*3]-gpuHard[i];
+   gain+=fabsf(a);error+=fabsf(a-b);
+  }
+  CHECK(gain>1.0f&&error<gain*0.15f);
+ }
  dm1_modern_gl_destroy(&gl);
  SDL_GL_DestroyContext(context);SDL_DestroyWindow(window);SDL_Quit();
  free(cpu.hdrRgb);free(cpu.depth);free(cpu.materialId);

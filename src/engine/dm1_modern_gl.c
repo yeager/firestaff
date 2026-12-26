@@ -1,5 +1,6 @@
 #include "dm1_modern_gl.h"
 #include "dm1_modern_door_bitmap.h"
+#include "csb_v22_mummy_mesh.h"
 
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_opengl.h>
@@ -274,7 +275,7 @@ static const char fragment_shader[]=
  "layout(location=0) out vec4 hdrColor; layout(location=1) out uint materialId;\n"
  "layout(location=2) out vec4 worldNormal; layout(location=3) out vec2 motionVelocity;\n"
  "uniform vec3 lightDirection; uniform vec3 lightColor; uniform float lightIntensity;\n"
- "uniform vec3 pointPosition; uniform vec3 pointColor; uniform float pointIntensity; uniform float pointRadius;\n"
+ "uniform vec3 pointPosition; uniform vec3 pointColor; uniform float pointIntensity; uniform float pointRadius; uniform int pointPhysical;\n"
  "uniform vec3 environmentColor; uniform vec2 cameraXZ;\n"
  "uniform vec3 atmosphereColor; uniform float atmosphereDensity;\n"
  "uniform float atmosphereHeightFalloff; uniform float atmosphereMaxOpacity;\n"
@@ -291,6 +292,7 @@ static const char fragment_shader[]=
  "uniform sampler2D sourceSurfaceMap; uniform int sourceSurfaceActive;\n"
  "uniform sampler2D sourceOrnamentMap; uniform int sourceOrnamentActive;\n"
  "uniform vec3 sourceWallColor,sourceFloorColor,sourceCeilingColor;\n"
+ "uniform float sourceCeilingBounce;\n"
  "uniform float pointShadowSoftness;\n"
  "void main(){ vec3 n=normalize(vNormal);\n"
  " float sourceMaterial=round(vProperties.z); vec2 uv=vUv; vec3 sourceColor=vColor;\n"
@@ -318,7 +320,11 @@ static const char fragment_shader[]=
  "   albedoSample=texture(panelPreviewMap,vUv);\n"
  " if(vSpriteLayer< -1.1&&vSpriteLayer> -1.4&&albedoSample.a<0.5)discard;\n"
  " vec3 albedo=pow(albedoSample.rgb,vec3(2.2));\n"
- " if(vSpriteLayer>=0.0){vec4 sprite=texture(spriteMaps,vec3(vUv,vSpriteLayer));\n"
+ " if(vSpriteLayer>=0.0){vec4 sprite;\n"
+ " if(vTint<0.0){ivec2 pixel=ivec2(int(gl_FragCoord.x)/2,(271-int(gl_FragCoord.y))/2);\n"
+ " if(pixel.x<80||pixel.x>=144||pixel.y<29||pixel.y>=111)discard;\n"
+ " sprite=texelFetch(spriteMaps,ivec3(pixel.x-80,pixel.y-29,int(vSpriteLayer)),0);}\n"
+ " else sprite=texture(spriteMaps,vec3(vUv,vSpriteLayer));\n"
  " if(sprite.a<0.5)discard;albedo*=pow(sprite.rgb,vec3(2.2));}\n"
  " vec3 mapNormal=vSpriteLayer< -1.5?vec3(0,0,1):texture(normalMaps,vec3(uv,layer)).rgb*2.0-1.0;\n"
  " vec3 detail=vec3(0.5,0.5,0.5);\n"
@@ -346,9 +352,14 @@ static const char fragment_shader[]=
  " vec3 envDiffuse=texture(diffuseEnvironmentMap,diffuseUv).rgb;\n"
  " vec2 brdf=texture(brdfMap,vec2(nv,rough)).rg;\n"
  " linear+=envDiffuse*base*(1.0-metal)*0.55+envSpec*(f0*brdf.x+brdf.y);\n"
+ " if(sourceMaterial==7.0)linear+=base*max(sourceCeilingBounce,0.0);\n"
  " vec3 pointVector=pointPosition-vWorldPosition; float pointDistance=length(pointVector);\n"
  " if(pointIntensity>0.0&&pointRadius>0.0&&pointDistance>0.0001&&pointDistance<pointRadius){\n"
  " float falloff=1.0-pointDistance/pointRadius;\n"
+ " float attenuation=falloff*falloff;\n"
+ " if(pointPhysical!=0){float ratio=pointDistance/pointRadius;\n"
+ " float window=1.0-ratio*ratio*ratio*ratio;\n"
+ " attenuation=window*window/max(pointDistance*pointDistance,0.0625);}\n"
  " vec2 radial=vWorldPosition.xz-pointPosition.xz;\n"
  " float angle=atan(radial.y,radial.x)/6.2831853+0.5;\n"
  " float softness=clamp(pointShadowSoftness,0.0,0.12)/6.2831853;\n"
@@ -367,7 +378,7 @@ static const char fragment_shader[]=
  " vec3 pF=f0+(1.0-f0)*pow(1.0-pVh,5.0);\n"
  " vec3 pSpec=pD*pG*pF/(4.0*nv*pNl+0.0001);\n"
  " linear+=(base*(1.0-metal)/3.14159265+pSpec)*pointColor*\n"
- " pointIntensity*falloff*falloff*pNl*visibility; }\n"
+ " pointIntensity*attenuation*pNl*visibility; }\n"
  " float fog=1.0-exp(-vDepth*0.025); vec3 shaded=mix(linear,environmentColor,fog);\n"
  " if(atmosphereDensity>0.0&&atmosphereMaxOpacity>0.0){\n"
  " float height=clamp(vWorldPosition.y+0.5,0.0,1.5);\n"
@@ -376,7 +387,7 @@ static const char fragment_shader[]=
  " float cap=clamp(atmosphereMaxOpacity,0.0,vProperties.z>=1.5?0.15:0.35);\n"
  " float opacity=min(1.0-exp(-vDepth*density*exp(-falloff*height)),cap);\n"
  " shaded=mix(shaded,max(atmosphereColor,vec3(0.0)),opacity);}\n"
- " hdrColor=vec4(shaded*vTint,1.0);\n"
+ " hdrColor=vec4(shaded*abs(vTint),1.0);\n"
  " materialId=uint(sourceMaterial+0.5); worldNormal=vec4(n,1.0);\n"
  " vec2 prevD=vPreviousPosition.xz-previousCameraXZ; float prevF=dot(prevD,previousCameraForward);\n"
  " float prevR=dot(prevD,vec2(-previousCameraForward.y,previousCameraForward.x));\n"
@@ -779,6 +790,11 @@ int dm1_modern_gl_upload_materials(Dm1ModernGl *backend,
  if(!backend||!backend->state||!scene||!SDL_GL_GetCurrentContext())return 0;
  state=(GlState *)backend->state;g=&state->gl;
  if(SDL_GL_GetCurrentContext()!=state->ownerContext)return 0;
+ if(scene->primitiveCount<0||
+    scene->primitiveCount>DM1_MODERN_PRIMITIVE_CAPACITY)return 0;
+ for(int i=0;i<scene->primitiveCount;i++)
+  if(scene->primitives[i].sourceMummyExtrusion&&
+     (state->width!=448||state->height!=272))return 0;
  arrays[0]=state->albedoArray;arrays[1]=state->normalArray;
  arrays[2]=state->roughnessArray;
  g->PixelStorei(GL_UNPACK_ALIGNMENT,1);
@@ -1070,6 +1086,54 @@ static int append_swamp_slime(const Dm1ModernScene *scene,
  return 1;
 }
 
+/* F0115 G613 supplies the exact T447 front mask. CSB's reviewed silhouette
+ * extrusion adds shallow sides behind that plane; screen-space alpha keeps
+ * the authenticated front ownership even where side quads overlap gaps. */
+static int append_source_mummy_mesh(const Dm1ModernScene *scene,
+    const Dm1ModernCamera *camera, const Dm1ModernPrimitive *p,
+    float layer, VertexList *list){
+ CSB_V22_MummyMesh mesh;
+ /* The authenticated T447 Mummy faces the southbound party. Keep actor
+  * orientation fixed so a later camera turn can reveal its side depth. */
+ float forwardX=0.0f,forwardZ=1.0f;
+ float rightX=-1.0f,rightZ=0.0f;
+ float oldForwardX=forwardX,oldForwardZ=forwardZ;
+ float oldRightX=rightX,oldRightZ=rightZ;
+ float sourceWidth=0.9f*p->sprite.width/p->sprite.height;
+ float widthScale=p->width/sourceWidth,heightScale=p->height/0.9f;
+ float uScale=p->sprite.width/128.0f,vScale=p->sprite.height/128.0f;
+ if(!p->sprite.rgba8||p->sprite.width!=64||p->sprite.height!=82||
+    p->materialId!=6u||
+    p->sprite.strideBytes!=p->sprite.width*4||layer<0.0f||
+    !csb_v22_mummy_mesh_build(p->sprite.rgba8,
+        (size_t)p->sprite.width*p->sprite.height*4u,
+        p->sprite.width,p->sprite.height,&mesh))return 0;
+ for(int i=0;i<mesh.quad_count;i++){
+  const CSB_V22_MummyMeshQuad *source=&mesh.quads[i];
+  GlVertex v[4];
+  for(int j=0;j<4;j++){
+   const CSB_V22_MummyMeshVertex *point=&source->vertices[j];
+   float side=point->x*widthScale;
+   float depth=(0.06f-point->z)*widthScale;
+   float height=(point->y-0.45f)*heightScale;
+   float nx=rightX*source->normal[0]-forwardX*source->normal[2];
+   float nz=rightZ*source->normal[0]-forwardZ*source->normal[2];
+   v[j]=vertex(scene,p->materialId,
+       p->x+rightX*side+forwardX*depth,p->y+height,
+       p->z+rightZ*side+forwardZ*depth,
+       nx,source->normal[1],nz);
+   v[j].u=point->u*uScale;v[j].v=point->v*vScale;
+   v[j].spriteLayer=layer;
+   v[j].tint=-1.0f;
+   v[j].previousX=p->previousX+oldRightX*side+oldForwardX*depth;
+   v[j].previousY=p->previousY+height;
+   v[j].previousZ=p->previousZ+oldRightZ*side+oldForwardZ*depth;
+  }
+  if(!quad(list,v[0],v[1],v[2],v[3]))return 0;
+ }
+ return 1;
+}
+
 static int build_primitives(const Dm1ModernScene *scene,
                             const Dm1ModernCamera *camera,VertexList *list){
  float forwardX=cosf(camera->yawRadians),forwardZ=sinf(camera->yawRadians);
@@ -1089,6 +1153,11 @@ static int build_primitives(const Dm1ModernScene *scene,
    return 0;
   if(p->kind==DM1_MODERN_CREATURE&&p->sourceCreatureType==DM1_SOURCE_SWAMP_SLIME){
    if(!append_swamp_slime(scene,camera,p,list))return 0;
+   continue;
+  }
+  if(p->sourceMummyExtrusion){
+   if(p->kind!=DM1_MODERN_CREATURE||p->sourceCreatureType!=10u||
+      !append_source_mummy_mesh(scene,camera,p,layer,list))return 0;
    continue;
   }
 #define PV(side,height) vertex(scene,p->materialId,p->x+rightX*(side)*halfWidth, \
@@ -1293,6 +1362,19 @@ static void uniform3(GlApi *g,GLuint program,const char *name,const float v[3]){
 static int readback_frame(GlState *state,Dm1ModernFrame *frame){
  GlApi *g=&state->gl;
  size_t pixels=(size_t)state->width*state->height;
+ if(!frame->hdrRgb&&!frame->depth){
+  uint16_t *material=(uint16_t *)malloc(pixels*sizeof(uint16_t));
+  int x,y;
+  if(!material)return 0;
+  g->PixelStorei(GL_PACK_ALIGNMENT,1);
+  g->ReadBuffer(GL_COLOR_ATTACHMENT1);
+  g->ReadPixels(0,0,state->width,state->height,GL_RED_INTEGER,GL_UNSIGNED_SHORT,material);
+  for(y=0;y<state->height;y++)for(x=0;x<state->width;x++)
+   frame->materialId[(size_t)y*state->width+x]=
+       material[(size_t)(state->height-1-y)*state->width+x];
+  free(material);
+  return 1;
+ }
  float *hdr=(float *)malloc(pixels*4*sizeof(float));
  float *depth=(float *)malloc(pixels*sizeof(float));
  float *normal=frame->normalXyz?(float *)malloc(pixels*4*sizeof(float)):NULL;
@@ -1346,6 +1428,10 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
  if(!backend||!backend->state||!scene||!camera||
     camera->fieldOfViewRadians<=0.1f||camera->fieldOfViewRadians>=3.0f||
     !SDL_GL_GetCurrentContext())return 0;
+ state=(GlState *)backend->state;
+ for(int i=0;i<scene->primitiveCount&&i<DM1_MODERN_PRIMITIVE_CAPACITY;i++)
+  if(scene->primitives[i].sourceMummyExtrusion&&
+     (state->width!=448||state->height!=272))return 0;
  if(scene->sourceSurfaceOwner&&
     (scene->sourceSurfaceOwnerStride<224u||!readback||
      readback->width!=448||readback->height!=272))return 0;
@@ -1358,7 +1444,10 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
  if(SDL_GL_GetCurrentContext()!=state->ownerContext)return 0;
  state->rendered=0;state->temporalResolved=0;state->contactApplied=0;
  if(readback&&(readback->width!=state->width||readback->height!=state->height||
-    !readback->hdrRgb||!readback->depth||!readback->materialId))return 0;
+    !readback->materialId||
+    ((!readback->hdrRgb||!readback->depth)&&
+     (readback->hdrRgb||readback->depth||readback->normalXyz||readback->velocityXy))))
+  return 0;
  if(!state->materialsReady&&!dm1_modern_gl_upload_materials(backend,scene))return 0;
  /* A live door may change state or palette between two scene revisions.
   * Upload the caller-owned native panel while this context is current. */
@@ -1453,6 +1542,7 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
  uniform3(g,state->program,"pointPosition",scene->pointLightPosition);
  uniform3(g,state->program,"pointColor",scene->pointLightColor);
  uniform1(g,state->program,"pointIntensity",scene->pointLightIntensity);
+ uniform_integer(g,state->program,"pointPhysical",scene->pointLightPhysical!=0);
  uniform1(g,state->program,"pointRadius",scene->pointLightRadius);
  uniform1(g,state->program,"pointShadowSoftness",scene->pointShadowSoftnessRadians);
  uniform3(g,state->program,"environmentColor",scene->environmentColor);
@@ -1477,6 +1567,7 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
  uniform3(g,state->program,"sourceWallColor",scene->materials[0].baseColor);
  uniform3(g,state->program,"sourceFloorColor",scene->materials[1].baseColor);
  uniform3(g,state->program,"sourceCeilingColor",scene->materials[7].baseColor);
+ uniform1(g,state->program,"sourceCeilingBounce",scene->sourceCeilingBounce);
  uniform_integer(g,state->program,"meshDetailMap",7);
  uniform1(g,state->program,"meshDetailStrength",
           fmaxf(0.0f,fminf(1.0f,scene->creatureMeshDetailStrength)));
@@ -1510,7 +1601,8 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
   g->DepthFunc(GL_LESS);
  }
  result=!readback||readback_frame(state,readback);
- if(result&&readback)result=dm1_modern_contact_shadows(scene,camera,readback);
+ if(result&&readback&&readback->hdrRgb)
+  result=dm1_modern_contact_shadows(scene,camera,readback);
  if(result){
   state->motionJitterX=camera->jitterX-camera->previousJitterX;
   state->motionJitterY=-(camera->jitterY-camera->previousJitterY);

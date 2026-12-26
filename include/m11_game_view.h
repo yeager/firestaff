@@ -3774,6 +3774,7 @@ void M11_GameView_ProbeGetD2R2WriteTrace(M11_D2R2WriteTrace* outTrace);
 typedef struct M11_Dm1FloorItemHostPresentationReceipt {
     int valid;
     int floorItemLane;
+    unsigned int drawSequence; /* Same-frame F0115 order across sprite lanes. */
     unsigned short sourceThing;
     int sourceMapIndex, sourceMapX, sourceMapY, sourceCell;
     int graphicsId;
@@ -4025,6 +4026,7 @@ int M11_GameView_ProbeDrawDm1ProjectileForFloorItemReceipt(
 typedef struct M11_Dm1CreatureHostPresentationReceipt {
     int valid;
     int creatureLane;
+    unsigned int drawSequence;
     int creatureType;
     unsigned short groupThing; /* Source F0115 C04 owner; zero for probe draws. */
     int sourceMapIndex;
@@ -4119,6 +4121,7 @@ int M11_GameView_ProbeDm1F0115CreatureTickCandidate(
 typedef struct M11_Dm1ProjectileHostPresentationReceipt {
     int valid;
     int projectileLane;
+    unsigned int drawSequence;
     int objectMaterial;
     int sourceMapIndex;
     int sourceMapX;

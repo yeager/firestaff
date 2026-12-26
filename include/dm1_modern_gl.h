@@ -18,6 +18,8 @@ int dm1_modern_gl_create(Dm1ModernGl *backend, int width, int height);
  * render uploads automatically if this was not called yet. */
 int dm1_modern_gl_upload_materials(Dm1ModernGl *backend,
                                     const Dm1ModernScene *scene);
+/* A readback with only materialId populated transfers just ownership IDs.
+ * The HDR target remains available to the GPU presenter. */
 int dm1_modern_gl_render(Dm1ModernGl *backend, const Dm1ModernScene *scene,
                           const Dm1ModernCamera *camera, Dm1ModernFrame *readback);
 /* Upload a caller-owned HDR reference frame for presenter verification.

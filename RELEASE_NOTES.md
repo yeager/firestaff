@@ -3,6 +3,50 @@
 - Complete the live DM2 DOS lethal defeat transaction with ordered item drops,
   DB10 bones, leader selection, allocation rollback, and an all-dead wait.
   The original executable's final game-over image remains unverified.
+
+- Add opt-in source-driven local lighting with bounded physical attenuation and
+  soft shadows. An original-media torch probe verifies the controlled scene.
+
+- Add an opt-in GPU Mummy silhouette extrusion for the original PC34 T447
+  pose. Its source mask and CPU fallback are verified. Other poses retain
+  the existing presentation.
+
+- Reduce native Modern GPU readback to material IDs when GPU presentation
+  can finish the frame. Failed presentation rerenders and revalidates the
+  CPU scene. A controlled original-PC34 probe measures both paths.
+
+- Enable source-lit static materials and Gaussian bloom in ordinary V2.2
+  Modern selection. At the original PC34 T447 pose, static RGB error fell
+  from 95.172 to 49.181 levels. Explicit scene diagnostics retain their
+  previous defaults.
+- Add a standalone procedural DM1 Modern Mummy mesh with modeled limbs,
+  raised bandage geometry, normals, UVs and material roughness. Runtime
+  presentation is not connected yet.
+
+- Use actual PC34 F0115 draw sequence for overlapping Modern floor items,
+  creatures, and projectiles. A first-Mummy frame verifies 77 authentic
+  floor/creature overlap pixels while retaining exact source-mask guards.
+
+- Request eligible GPU rendering and presentation for ordinary V2.2 Modern
+  selection. Original PC34 checks verify GPU rendering and CPU fallback.
+  Final source ownership now accounts for later creature and projectile
+  passes covering floor items. GPU presentation remains guarded.
+
+- Add opt-in source-lit ceiling indirect illumination. Two PC34 poses show
+  lower ceiling color error while source geometry and object masks remain
+  unchanged. Full visual parity remains unverified.
+
+- Start the CPU Modern scene when DM1 V2.2 Modern is selected. Explicit
+  `FIRESTAFF_DM1_MODERN_3D=0` still disables it; V2.1 remains opt-in.
+  V2.2 also requests guarded PC34 source ownership and wall, floor, creature,
+  and projectile draw receipts when their settings and the 3D override are
+  unset. Explicit scene selection preserves diagnostic defaults.
+
+
+- Retry Modern source ownership on the CPU when GPU rasterization disagrees
+  with verified source masks. Unsupported CPU overlaps and GPU-only door
+  states retain the original presentation.
+
 - Allow velocity motion blur alongside Modern temporal resolve. Exclude
   camera jitter from blur on CPU and GPU to keep stationary views sharp.
 

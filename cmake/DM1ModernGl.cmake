@@ -164,7 +164,7 @@ if(TARGET SDL3::SDL3 AND OpenGL_FOUND)
         src/engine/dm1_modern_gl_adapter.c)
     target_include_directories(firestaff_dm1_modern_gl PUBLIC
         ${CMAKE_CURRENT_SOURCE_DIR}/include)
-    target_link_libraries(firestaff_dm1_modern_gl PUBLIC SDL3::SDL3)
+    target_link_libraries(firestaff_dm1_modern_gl PUBLIC SDL3::SDL3 firestaff_mummy_mesh)
     target_link_libraries(firestaff PRIVATE firestaff_dm1_modern_gl)
     target_compile_definitions(firestaff PRIVATE FIRESTAFF_DM1_MODERN_GL_AVAILABLE=1)
 
