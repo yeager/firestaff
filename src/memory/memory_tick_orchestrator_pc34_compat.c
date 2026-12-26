@@ -4175,9 +4175,10 @@ static int orch_resolve_champion_damage_f0321_source_compat(
             attack -= world->magic.fireShieldDefense;
         } else if (attackType == COMBAT_ATTACK_SELF) {
             defense >>= 1;
-            /* MEDIA720 includes PC34 and the later Amiga packages but
-             * excludes the separately bound Apple IIGS source profile. */
-            if (!world->iigsCreatureProfileBound)
+            /* CHAMPION.C F0321:1888-1892 gates Ninja on MEDIA720.
+             * Atari DM1 and Apple IIGS predate that addition. */
+            if (!world->iigsCreatureProfileBound &&
+                !world->pc34PreserveMegamaxF0307Bug)
                 defense += F0888_ORCH_GetChampionF0303SkillLevel_Compat(
                     world, championIndex, DM1_SKILL_IDX_NINJA);
         }

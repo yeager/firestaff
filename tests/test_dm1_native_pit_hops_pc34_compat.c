@@ -3,6 +3,7 @@
 
 #include "memory_movement_pc34_compat.h"
 #include "memory_tick_orchestrator_pc34_compat.h"
+#include "dm1_v1_skill_experience_pc34_compat.h"
 
 typedef struct PitProbe {
     int calls;
@@ -174,6 +175,33 @@ int main(void)
         ok &= check(world.party.champions[0].stamina.current == 0 &&
             world.pendingChampionCombat[0].damageApplied > 0,
             "rope stamina underflow stages normal damage");
+    }
+    {
+        static struct GameWorld_Compat early, late;
+        DM1PitHopSourceContext_Compat source = {0};
+        struct PostMoveResolution_Compat resolution = {0};
+        struct RngState_Compat probe;
+        int ninja, attack;
+        early.party.championCount = 1;
+        early.party.champions[0].present = 1;
+        early.party.champions[0].hp.current = 100;
+        early.lifecycle.champions[0].skills20[DM1_SKILL_IDX_NINJA].experience = 16000;
+        early.pc34PreserveMegamaxF0307Bug = 1;
+        late = early;
+        late.pc34PreserveMegamaxF0307Bug = 0;
+        ninja = F0888_ORCH_GetChampionF0303SkillLevel_Compat(&late, 0, DM1_SKILL_IDX_NINJA);
+        probe = early.masterRng;
+        attack = 17 + F0732_COMBAT_RngRandom_Compat(&probe, 6);
+        source.world = &early;
+        ok &= check(F0899_ORCH_ApplySourcePitHop_Compat(&source, &early.party,
+            1, 1, 1, 0, &resolution), "Atari pit damage resolves");
+        source.world = &late;
+        ok &= check(F0899_ORCH_ApplySourcePitHop_Compat(&source, &late.party,
+            1, 1, 1, 0, &resolution), "PC34 pit damage resolves");
+        ok &= check(ninja > 0 && early.pendingChampionCombat[0].damageApplied ==
+            ((attack * 130) >> 6) &&
+            late.pendingChampionCombat[0].damageApplied == ((attack * (130 - ninja)) >> 6),
+            "F0321 MEDIA720 applies Ninja only on later editions");
     }
     return ok ? 0 : 1;
 }

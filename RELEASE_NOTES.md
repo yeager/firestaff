@@ -2,6 +2,8 @@
 
 - Connect the DOS DM2 sound-settings dialog to source SFX and music output levels.
 
+- Respect the Atari DM1 F0321 self-damage Ninja defense policy.
+
 - Respect the source edition’s F0306 stamina evaluation order for DM1 throws.
 
 - Add guarded source projectile motion reprojection and a bounded Modern motion-blur strength setting.

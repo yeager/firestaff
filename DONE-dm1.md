@@ -1,3 +1,10 @@
+## DM1 F0321 self-damage edition policy
+
+Pit self-damage now excludes Ninja defense on Atari DM1, matching the
+MEDIA720 guard in CHAMPION.C F0321:1888-1892. The registered synthetic pit
+regression checks Atari and PC 3.4 damage with identical RNG and Ninja XP.
+No emulator capture was used for this change.
+
 ## DM1 F0312 throw strength and stamina
 
 The F0328 throw planner now applies the source edition's F0306 operand

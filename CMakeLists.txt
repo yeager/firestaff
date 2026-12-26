@@ -40470,6 +40470,16 @@ if(BUILD_TESTING AND NOT TARGET test_dm1_native_door_square_dispatch_pc34_compat
         TIMEOUT 30 LABELS "dm1;pc34;timeline;synthetic;source-runtime")
 endif()
 
+if(BUILD_TESTING AND NOT TARGET test_dm1_native_pit_hops_pc34_compat)
+    add_executable(test_dm1_native_pit_hops_pc34_compat
+        tests/test_dm1_native_pit_hops_pc34_compat.c)
+    target_link_libraries(test_dm1_native_pit_hops_pc34_compat PRIVATE firestaff_m10)
+    add_test(NAME dm1_native_pit_hops_pc34_compat
+        COMMAND test_dm1_native_pit_hops_pc34_compat)
+    set_tests_properties(dm1_native_pit_hops_pc34_compat PROPERTIES
+        TIMEOUT 30 LABELS "dm1;pc34;synthetic;source-runtime")
+endif()
+
 if(BUILD_TESTING AND NOT TARGET test_dm1_native_group_attack_fanout_pc34_compat)
     add_executable(test_dm1_native_group_attack_fanout_pc34_compat
         tests/test_dm1_native_group_attack_fanout_pc34_compat.c)
