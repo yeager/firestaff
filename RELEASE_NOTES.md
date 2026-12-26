@@ -499,6 +499,29 @@
 
 - Correct DM1 PC message wrapping at the available pixel width and center scrolls with double trailing newlines.
 
+# Firestaff v3.0.603
+
+## User-facing changes
+
+- `DM1 Modern`: enable guarded V2.2 scene presentation with source-lit walls, floors and ceilings, temporal resolve, contact shading and Gaussian bloom. Preserve Classic presentation when source ownership cannot be verified.
+- `DM1 Modern objects`: render source-owned floor items, ornaments, creatures and projectiles in their original draw order. Add bounded physical local-light and Mummy mesh experiments behind explicit settings.
+- `CSB Modern`: extend source F31 teleporter, fluxcage and explosion presentation, including side views and padded bitmap rows.
+- `DM2`: correct wall ornament frame selection.
+- `DM1 gameplay`: correct wall-button routing and add original-media checks for map access, sensor behavior and creature interactions.
+
+## Developer changes
+
+- `DM1 renderer`: add GPU HDR buffer retention for eligible presentation, use CPU ownership retry after disagreement, and validate original PC34 draw receipts and CPU fallback.
+- `DM1 rendering tests`: add hidden OpenGL and original-media checks for overlapping draw lanes, temporal rejection, physical attenuation and controlled Mummy presentation. The standalone anatomical mesh remains experimental until runtime integration is verified.
+- `CSB rendering tests`: add field-mask and original-emulator comparisons and cover source explosion scale and composition.
+- `DM2 and CSB runtime`: reject mismatched CSB runtime/media editions and preserve defeated-hero and source presentation behavior covered by focused tests.
+- `Release metadata`: update the project version, embedded changelog and reproducible SPDX source SBOM for v3.0.603.
+
+## Known limitations
+
+- Full DM1 Modern visual parity and continuous normal-resource campaign completion remain unverified. Controlled fixtures do not establish an uninterrupted campaign.
+- Experimental local lighting uses an approximate emitter position and spectrum. Source-masked Mummy geometry is currently limited to the verified pose.
+
 # Firestaff v3.0.602
 
 ## User-facing changes
