@@ -1,3 +1,11 @@
+## Native campaign resource handoff
+
+An original-media diagnostic replay used a paid Ya potion and the
+original flask to restore WUUF’s stamina from 0 to 131 at T32693. The
+route reached the map8 stair. Bounded native rest still failed at T32816.
+The replay used retained libraries and objects, so a coherent clean build
+and the full campaign remain unverified.
+
 ## Modern GL bloom and ambient occlusion
 
 The four-neighbor bloom and ambient occlusion filters now share their
