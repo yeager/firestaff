@@ -23,6 +23,7 @@ static float previousNormal[N * 3];
 static uint16_t material[N];
 static uint8_t mask[224 * 136 * 4];
 static int motionMode, transparentSource;
+static float flamePhase = 0.7f;
 static uint8_t transparentSprite[224 * 136 * 4];
 
 static unsigned render(int type, unsigned facing, float attack)
@@ -55,6 +56,7 @@ static unsigned render(int type, unsigned facing, float attack)
         p.height = p.width * (attack ? 93.0f : 83.0f) / 64.0f;
     }
     if (type == 11) {
+        p.creaturePhase = flamePhase;
         p.width = 0.584f;
         p.height = p.width * (attack ? 99.0f : 80.0f) / 64.0f;
     }
@@ -149,11 +151,11 @@ static unsigned flame_forks(const float *pixels, const uint16_t *ids)
     return count;
 }
 
-static unsigned creature_span(void)
+static unsigned creature_span(const uint16_t *ids)
 {
     int left = W, right = -1;
     for (int i = 0; i < N; ++i) {
-        if (material[i] != 6) continue;
+        if (ids[i] != 6) continue;
         if (i%W < left) left = i%W;
         if (i%W > right) right = i%W;
     }
@@ -192,10 +194,24 @@ int main(void)
     /* G600 and G602 show the full width of the leg pairs. G601
      * admits the Ruster's longer body without stretching its depth. */
     if (!render(5, 3, 0)) return 1;
-    unsigned frontSpan = creature_span();
-    if (frontSpan < 120 || !render(5, 1, 0) || creature_span() < 120 ||
-        !render(5, 2, 0) || creature_span() < frontSpan+40 ||
+    unsigned frontSpan = creature_span(material);
+    if (frontSpan < 120 || !render(5, 1, 0) || creature_span(material) < 120 ||
+        !render(5, 2, 0) || creature_span(material) < frontSpan+40 ||
         !render(5, 0, 0) || !render(5, 3, 1)) return 1;
+    /* G618 spreads past the G617 coal bed in every cached phase. */
+    for (int phase = 0; phase < 16; ++phase) {
+        flamePhase = (phase + 0.5f) * (6.28318530718f / 16);
+        if (!render(11, 3, 0)) return 1;
+        unsigned rest = creature_span(material);
+#ifdef DM1_CREATURE_RENDER_GL
+        unsigned gpuRest = creature_span(gpuMaterial);
+#endif
+        if (!render(11, 3, 1) || creature_span(material) <= rest) return 1;
+#ifdef DM1_CREATURE_RENDER_GL
+        if (creature_span(gpuMaterial) <= gpuRest) return 1;
+#endif
+    }
+    flamePhase = 0.7f;
     /* Check the Tripo Giggler front, rear and strike in both renderers. */
     if (!render(2, 3, 0) || !render(2, 1, 0) || !render(2, 3, 1)) return 1;
     if (!render(10, 3, 0)) return 1;

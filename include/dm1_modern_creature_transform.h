@@ -64,6 +64,13 @@ static inline float dm1_creature_horizontal_scale(
 static inline float dm1_creature_pose_horizontal_scale(
     const DM1ModernCreatureMesh *mesh, float width, float height, int type)
 {
+    /* G617 and G618 share a 53-pixel coal bed in a 64-pixel frame.
+     * Fit it once against the rest shape so the flaring tips cannot
+     * shrink the entire fire as they move. */
+    if (type == 11) {
+        const DM1ModernCreatureImport *fire = dm1_modern_creature_import(type);
+        if (fire) return dm1_creature_horizontal_scale(fire->rest, width * (53.0f/64.0f));
+    }
     /* Ruster front/rear frames are 48x49, while the profile is 80x49.
      * The common height preserves its longer body and tail in both. */
     if (type == 5 && dm1_modern_creature_import(type))

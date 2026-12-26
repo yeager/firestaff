@@ -13,7 +13,8 @@
 - Preserve source door ornaments and buttons alongside verified Modern DM1
   creature and item meshes.
 
-- Render the Modern DM1 Black Flame with volumetric fire and flaring attack forks.
+- Render the Modern DM1 Black Flame with volumetric fire and attack forks
+  that spread above a stable bed of coals.
 
 - Relight verified ornamented closed DM1 doors while preserving source overlays.
 

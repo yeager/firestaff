@@ -208,6 +208,13 @@ int dm1_modern_creature_mesh_build_pose(int t,float phase,float attack,
     p->x+=k*(d[0]+m->shearX*d[1]);
     p->y+=k*d[1];
     p->z+=k*(d[2]+m->shearZ*d[1]);
+    if(t==11){
+     /* Spread the raised G618 forks from the 53-pixel coal bed
+      * to the full 64-pixel frame. Leave the base anchored. */
+     float rise=fminf(1.0f,fmaxf(0.0f,(p->y-0.35f)/0.55f));
+     float spread=1.0f+attack*rise*(64.0f/53.0f-1.0f);
+     p->x*=spread;p->z*=spread;
+    }
     p->nx=p->ny=p->nz=0.0f;
    }
    posed_normals(m);

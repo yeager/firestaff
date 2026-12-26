@@ -3,6 +3,8 @@
 Bob-authored and adapted geometry now supplies all 27 source-visible creature
 types, with baked gait and strike poses. The focused mesh test verifies all
 types and their material roughness. CPU and GL share normal detail and emission.
+The Black Flame's attack now spreads beyond its resting silhouette in all
+16 cached phases in the focused CPU and GL tests.
 Full visual parity and articulated motion vectors remain unverified.
 
 ## Modern wall ornament temporal history
