@@ -5377,6 +5377,12 @@ searches below preceded this exact-pose reproduction. Verify additional
 reported artifact poses independently; this one fix does not establish full
 dungeon visual parity.
 
+The original-media regression also walks five normal forward inputs from
+New Game to `(1,3,N)` and samples four idle phases there. Its nine changed
+viewport RGB pixels match the direct-pose phase count, so ordinary movement
+does not restore the large cyan blink at this pose. The later photographed
+foreground fragments still need an identified pose and matched capture.
+
 A local DOSBox-X recapture of the authenticated New Game startup corridor
 reproduces the earlier original-executable first cave frame byte for byte.
 The current Firestaff walk has a closely overlapping nonblack cave silhouette

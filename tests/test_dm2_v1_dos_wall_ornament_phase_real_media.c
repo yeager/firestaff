@@ -42,8 +42,10 @@ int main(void)
     M11_GameLaunchSpec spec = {0};
     DM2_V1_StartupMenuPointerLayout menu;
     unsigned char frames[PHASE_COUNT][VIEW_WIDTH * VIEW_HEIGHT * 3];
+    unsigned char walked_frames[PHASE_COUNT][VIEW_WIDTH * VIEW_HEIGHT * 3];
     int result = 1;
     int changed_total = 0;
+    int walked_changed_total = 0;
 
     if (!archive || !*archive) return 77;
     spec.gameId = "dm2";
@@ -70,6 +72,46 @@ int main(void)
             menu.new_game.y + menu.new_game.h / 2,
             DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW)
         goto done;
+
+    /* Exercise the player's New Game route before the direct-pose check.
+     * A direct set_position bypasses movement and tile-event progression. */
+    for (int step = 0; step < 5; ++step) {
+        int map = -1, x = -1, y = -1, dir = -1;
+        int input_result = M11_GameView_HandleInput(&view, M12_MENU_INPUT_UP);
+        if (input_result != M11_GAME_INPUT_REDRAW ||
+            !dm2_v1_runtime_get_party_pose(&map, &x, &y, &dir) ||
+            map != 0 || x != 1 || y != 7 - step || dir != 0) {
+            fprintf(stderr,
+                    "FAIL: New Game walk step %d result %d pose %d,%d,%d,%d\n",
+                    step + 1, input_result, map, x, y, dir);
+            goto done;
+        }
+        if (!capture_view_rgb(&view, frames[0]) ||
+            !view.dm2LastRuntimeFrameAccepted) {
+            fprintf(stderr, "FAIL: New Game walk step %d frame rejected\n",
+                    step + 1);
+            goto done;
+        }
+        dm2_v1_runtime_tick();
+    }
+    for (int phase = 0; phase < PHASE_COUNT; ++phase) {
+        if (!capture_view_rgb(&view, walked_frames[phase])) goto done;
+        if (phase + 1 < PHASE_COUNT) dm2_v1_runtime_tick();
+    }
+    for (int phase = 1; phase < PHASE_COUNT; ++phase) {
+        int changed = 0;
+        for (size_t pixel = 0; pixel < VIEW_WIDTH * VIEW_HEIGHT; ++pixel)
+            if (memcmp(walked_frames[0] + pixel * 3,
+                       walked_frames[phase] + pixel * 3, 3) != 0)
+                ++changed;
+        if (changed > 16) {
+            fprintf(stderr,
+                    "FAIL: walked cave phase %d changed %d viewport pixels\n",
+                    phase, changed);
+            goto done;
+        }
+        walked_changed_total += changed;
+    }
 
     /* The user's blinking machine is reproducible at DOS map 0 (1,3,N).
      * The original DOS executable's same-pose idle captures changed only
@@ -101,8 +143,8 @@ int main(void)
         fputs("FAIL: wall ornament phases did not advance\n", stderr);
         goto done;
     }
-    printf("PASS: DOS cave wall ornament phases changed %d pixels total\n",
-           changed_total);
+    printf("PASS: DOS cave wall ornament walked/direct phases changed %d/%d pixels total\n",
+           walked_changed_total, changed_total);
     result = 0;
 done:
     M11_GameView_Shutdown(&view);

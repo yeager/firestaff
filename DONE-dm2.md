@@ -22,6 +22,13 @@ total across phases 1–3. The existing wall-ornament material gate and full
 DOS New Game gate pass. This verifies the reported pose and phase sequence,
 not every wall graphic or later dungeon scene.
 
+A follow-up original-media regression walks five normal forward inputs from
+New Game `(1,8,N)` to `(1,3,N)`, checks all five accepted viewport frames,
+then samples four idle phases. Both the walked and direct-pose paths change
+only nine viewport RGB pixels total across those phases. This closes the
+movement-route gap for this exact pose; it does not identify the later
+photographed foreground fragments or establish all-pose visual parity.
+
 ## DM2 physical Escape stays in the tested dungeons
 
 The physical Escape key no longer invokes Firestaff's Return to Launcher
