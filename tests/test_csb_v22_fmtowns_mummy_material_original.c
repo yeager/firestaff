@@ -40,7 +40,9 @@ static int check_field(const uint8_t *graphics, size_t graphics_size,
     for (int delta = 0; delta < 2; ++delta)
         for (int first = 0; first < 32; ++first) {
             size_t visible = 0;
-            if (!(d1c ? csb_v22_fmtowns_teleporter_d1c_fill(
+            if (!(d1c && graphic == 77 ? csb_v22_fmtowns_fluxcage_d1c_fill(
+                    graphics, graphics_size, palette, delta, first,
+                    overlay, sizeof(overlay)) : d1c ? csb_v22_fmtowns_teleporter_d1c_fill(
                     graphics, graphics_size, palette, delta, first,
                     overlay, sizeof(overlay)) : graphic == 77 ? csb_v22_fmtowns_fluxcage_fill(
                     graphics, graphics_size, palette, delta, first,
@@ -114,7 +116,8 @@ static int build_edition(const char *graphics_path, const char *executable_path,
             executable, executable_size, 0, palette) ||
         !check_field(graphics, graphics_size, palette, 77, 0) ||
         !check_field(graphics, graphics_size, palette, 76, 0) ||
-        !check_field(graphics, graphics_size, palette, 76, 1)) goto cleanup;
+        !check_field(graphics, graphics_size, palette, 76, 1) ||
+        !check_field(graphics, graphics_size, palette, 77, 1)) goto cleanup;
     memset(output, 0, 4u * CSB_V22_F31_MUMMY_MAX_RGBA_BYTES);
     for (aspect = 0; aspect < 4; ++aspect) {
         opaque = 0;

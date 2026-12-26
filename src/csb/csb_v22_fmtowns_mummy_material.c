@@ -709,6 +709,16 @@ int csb_v22_fmtowns_teleporter_d1c_fill(
         61, 32, 9, 160, 111, last_unit_delta, first_unit, output_rgba, output_size);
 }
 
+int csb_v22_fmtowns_fluxcage_d1c_fill(
+    const uint8_t *graphics, size_t graphics_size,
+    const uint8_t palette_rgb6[256][3], int last_unit_delta, int first_unit,
+    uint8_t *output_rgba, size_t output_size)
+{
+    /* F0115:6199-6219 increments the selected field graphic for fluxcage. */
+    return f31_field_fill(graphics, graphics_size, palette_rgb6, 77u,
+        61, 32, 9, 160, 111, last_unit_delta, first_unit, output_rgba, output_size);
+}
+
 int csb_v22_fmtowns_fireball_projectile_build(
     const uint8_t *graphics, size_t graphics_size,
     const uint8_t palette_rgb6[256][3],

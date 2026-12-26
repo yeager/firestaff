@@ -9699,3 +9699,12 @@ transparent area outside C712. EN/JP and Mesa GPU probes compare the
 complete composed frame and verify rejection when a foreground wall
 blocks the field. Natural timing, original render RNG and other
 field zones remain open.
+
+## CSB F31 D1C fluxcage field (2026-12-26)
+
+F0115:6199-6219 selects the adjacent fluxcage graphic for the D1C
+field aspect. The isolated compositor now draws it in C712 before
+the D1C teleporter field. It uses the same empty-foreground guard as
+the D1C teleporter. Original EN/JP material checks cover all phases,
+and hardware and Mesa GPU probes verify the field and overlapping
+teleporter order. Endgame suppression and other field zones remain open.
