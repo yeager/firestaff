@@ -246,6 +246,8 @@ struct DM2_V1_RuntimeState {
     /* SKWINDOS/dm2bya.cpp:3019-3060 v1e0bb0 is distinct from the
      * c_hero::damagesuffered value shown by the damage indicator. */
     int16_t source_pending_hero_damage[DM2_MAX_HEROES];
+    DM2_V1_RuntimeDefeatReceipt last_defeat;
+    int source_all_heroes_defeated;
     int source_weather_light_valid;
     /* c_startend.cpp/ddat.v1e0288: the one-based hero number excluded by
      * PROCESS_POISON.  This is transferred with the GAME_LOAD party owner. */
@@ -7080,6 +7082,8 @@ int dm2_v1_runtime_commit_source_game_load(DM2_V1_BootProfile *boot_profile)
     rt->source_party = candidate->party;
     memset(rt->source_pending_hero_damage, 0,
            sizeof(rt->source_pending_hero_damage));
+    memset(&rt->last_defeat, 0, sizeof(rt->last_defeat));
+    rt->source_all_heroes_defeated = 0;
     memset(rt->source_command_hand, 0, sizeof(rt->source_command_hand));
     for (int hero = 0; hero < DM2_MAX_HEROES; ++hero) {
         for (int hand = 0; hand < 2; ++hand) {
@@ -16275,6 +16279,203 @@ static void dm2_runtime_repeat_hand_commands(DM2_V1_RuntimeState *rt)
  */
 static void dm2_runtime_update_mana_tick(DM2_V1_RuntimeState *rt);
 static void dm2_runtime_tick_pending_push_pull(DM2_V1_RuntimeState *rt);
+static void dm2_runtime_cure_potion_poison(DM2_V1_RuntimeState *rt,
+                                           int hero_index, int16_t amount);
+
+/* SKWINDOS/dm2bya.cpp:3004-3017 and dm2byh.cpp:727-810. The source
+ * removes all thirty possession roots in table1d69b0 order, drops each at
+ * the party tile, then allocates DB10 bones. A failed host allocation or
+ * append must retain the pending wound and the complete original graph. */
+static int dm2_runtime_player_defeated(DM2_V1_RuntimeState *rt, int hero_index)
+{
+    static const uint8_t drop_order[30] = {
+        5, 4, 9, 8, 7, 12, 6, 11, 3, 13, 14, 15, 16, 17, 18, 19,
+        20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 10, 2, 0, 1
+    };
+    DM2_V1_DungeonData *dungeon;
+    const DM2_V1_AssetLoader *loader;
+    DM2_V1_RecordPoolSet pool_backup = {0};
+    DM2_V1_Party party_backup;
+    DM2_V1_SessionState snapshot_backup;
+    DM2_V1_GdatSceneLightM11Receipt scene_light_backup;
+    DM2_V1_CLightM11Receipt c_light_backup;
+    DM2_V1_RuntimeDefeatReceipt receipt = {0};
+    uint32_t inventory_backup[4][30];
+    uint8_t *raw_backup = NULL;
+    DM2_V1_Hero *hero;
+    int leader_backup, selected_backup, visual_backup, curact_backup;
+    int16_t light_backup, light_delta = 0;
+    int light_recalc_pending = 0;
+    int map, x, y, new_leader = -1;
+    int bones;
+    int ok = 0;
+
+    if (!rt || !rt->boot || !rt->source_party_valid ||
+        !rt->session_snapshot_valid || !rt->record_pools_valid ||
+        !rt->record_pools.valid || hero_index < 0 ||
+        (rt->boot->platform != DM2_PLATFORM_PC_EN &&
+         rt->boot->platform != DM2_PLATFORM_PC_FR &&
+         rt->boot->platform != DM2_PLATFORM_PC_JEWEL) ||
+        hero_index >= rt->source_party.heros_in_party ||
+        !(dungeon = (DM2_V1_DungeonData *)rt->boot->dungeon_data) ||
+        !dungeon->raw_data || dungeon->raw_size <= 0 ||
+        !(loader = dm2_v1_boot_asset_loader(rt->boot))) return 0;
+    map = rt->dungeon_level;
+    x = dm2_v1_runtime_get_party_x();
+    y = dm2_v1_runtime_get_party_y();
+    if (map < 0 || map >= dungeon->level_count || x < 0 || y < 0 ||
+        x >= dungeon->level_widths[map] ||
+        y >= dungeon->level_heights[map]) return 0;
+    if (!dm2_v1_record_pool_set_clone(&pool_backup, &rt->record_pools) ||
+        !(raw_backup = malloc((size_t)dungeon->raw_size))) goto done;
+    memcpy(raw_backup, dungeon->raw_data, (size_t)dungeon->raw_size);
+    party_backup = rt->source_party;
+    snapshot_backup = rt->session_snapshot;
+    scene_light_backup = rt->gdat_scene_light_receipt;
+    c_light_backup = rt->c_light_receipt;
+    light_backup = rt->source_light_level;
+    memcpy(inventory_backup, rt->champion_inventory_objects,
+           sizeof(inventory_backup));
+    leader_backup = rt->source_event_hero_index;
+    selected_backup = rt->source_v1e0976;
+    visual_backup = rt->source_curacthero;
+    curact_backup = rt->source_party.curacthero;
+    hero = &rt->source_party.hero[hero_index];
+    receipt.hero_index = (uint8_t)hero_index;
+    receipt.map = (int16_t)map;
+    receipt.x = (int16_t)x;
+    receipt.y = (int16_t)y;
+    receipt.leader_before = (int16_t)leader_backup;
+
+    for (int step = 0; step < 30; ++step) {
+        int slot = drop_order[step];
+        uint16_t item = (uint16_t)hero->item[slot];
+        DM2_V1_ProcessItemBonusReceipt bonus;
+        DM2_V1_MoveRecordToReceipt move;
+        if (item == 0xffffu) continue;
+        if (item == 0xfffeu || !dm2_v1_record_pool_address(
+                &rt->record_pools, (int16_t)item) ||
+            !dm2_v1_dungeon_get_thing_record(dungeon, item, NULL, NULL, NULL))
+            goto rollback;
+        hero->item[slot] = -1;
+        memset(&bonus, 0, sizeof(bonus));
+        if (!dm2_v1_process_source_item_bonus_for_timer_deferred_light(
+                hero, (int16_t)hero_index, item, (int16_t)slot, -1,
+                &rt->record_pools, loader, &bonus)) goto rollback;
+        light_delta = (int16_t)(light_delta + bonus.light_w00_delta);
+        if (bonus.light_bonus_recalc) light_recalc_pending = 1;
+        memset(&move, 0, sizeof(move));
+        if (!dm2_v1_move_record_to(&rt->record_pools, dungeon,
+                &rt->timer_queue, (int16_t)(item & 0x3fffu),
+                -1, 0, (int16_t)x, (int16_t)y, hero->partypos,
+                map, (uint32_t)rt->tick_count, &move) ||
+            !move.valid || move.fail_closed || !move.record_appended)
+            goto rollback;
+        rt->champion_inventory_objects[hero_index][slot] = 0u;
+        receipt.drop_slots[receipt.drop_count] = (uint8_t)slot;
+        receipt.drop_records[receipt.drop_count++] =
+            (uint16_t)((item & 0x3fffu) | ((hero->partypos & 3) << 14));
+    }
+    bones = dm2_v1_record_pool_alloc_new_record(&rt->record_pools, 0x800au);
+    if (bones == DM2_V1_RECORD_HANDLE_NULL) goto rollback;
+    {
+        uint8_t *pool_record = dm2_v1_record_pool_address_mut(
+            &rt->record_pools, (int16_t)bones);
+        int raw_size = 0;
+        uint8_t *raw_record = (uint8_t *)(uintptr_t)
+            dm2_v1_dungeon_get_thing_record(dungeon, (uint16_t)bones,
+                                            NULL, NULL, &raw_size);
+        DM2_V1_MoveRecordToReceipt move;
+        uint16_t word2;
+        if (!pool_record || !raw_record || raw_size < 4) goto rollback;
+        word2 = dm2_runtime_record_rd16(rt, pool_record + 2);
+        word2 = (uint16_t)((word2 & 0x3f80u) | 0x0080u |
+                           ((hero_index & 3) << 14));
+        dm2_runtime_record_wr16(rt, pool_record + 2, word2);
+        memcpy(raw_record, pool_record, 4u);
+        memset(&move, 0, sizeof(move));
+        if (!dm2_v1_move_record_to(&rt->record_pools, dungeon,
+                &rt->timer_queue, (int16_t)bones,
+                -1, 0, (int16_t)x, (int16_t)y, hero->partypos,
+                map, (uint32_t)rt->tick_count, &move) ||
+            !move.valid || move.fail_closed || !move.record_appended)
+            goto rollback;
+        receipt.death_record = (uint16_t)(bones |
+            ((hero->partypos & 3) << 14));
+    }
+
+    rt->source_light_level = (int16_t)(rt->source_light_level + light_delta);
+    if (light_recalc_pending && rt->c_light_map_descriptor.dynamic_light &&
+        !dm2_runtime_recalc_dynamic_light(
+            rt, rt->gdat_scene_source_word_mask, rt->gdat_scene_rain,
+            rt->gdat_scene_highest_light_level)) goto rollback;
+
+    hero->curHP = 0;
+    hero->handcooldown[0] = 0;
+    hero->handcooldown[1] = 0;
+    hero->handcooldown[2] = 0;
+    hero->heroflag = (int16_t)((uint16_t)hero->heroflag | 0x4000u);
+    hero->nrunes = 0;
+    hero->rune[0] = 0;
+    hero->b_29 = 0;
+    hero->absdir = (int8_t)(rt->view_dir & 3);
+    if (rt->source_drag_in_progress &&
+        rt->source_drag_position ==
+            (((hero->partypos + 4 - rt->view_dir) & 3) + 1))
+        (void)dm2_v1_runtime_recompute_player_pos();
+    if (rt->source_v1e0976 == hero_index + 1)
+        rt->source_v1e0976 = 0;
+    if (rt->source_curacthero == hero_index + 1)
+        rt->source_curacthero = 0;
+    if (rt->source_party.curacthero == hero_index + 1)
+        rt->source_party.curacthero = 0;
+    for (int i = 0; i < rt->source_party.heros_in_party; ++i) {
+        if (rt->source_party.hero[i].curHP > 0) {
+            new_leader = i;
+            break;
+        }
+    }
+    if (new_leader < 0) {
+        rt->source_all_heroes_defeated = 1;
+        rt->source_event_hero_index = -1;
+        rt->session_snapshot.leader_index = 0xffu;
+    } else if (leader_backup == hero_index) {
+        rt->source_event_hero_index = (int16_t)new_leader;
+        rt->session_snapshot.leader_index = (uint8_t)new_leader;
+    }
+    /* No fallible operation follows the source record transaction. */
+    if (hero->poisoned != 0)
+        dm2_runtime_cure_potion_poison(rt, hero_index, 0x2710);
+    dm2_runtime_copy_source_hero_to_snapshot(
+        &rt->session_snapshot, hero_index, hero);
+    receipt.leader_after = (int16_t)rt->source_event_hero_index;
+    receipt.all_dead = (uint8_t)rt->source_all_heroes_defeated;
+    receipt.valid = 1;
+    rt->last_defeat = receipt;
+    ok = 1;
+    goto done;
+
+rollback:
+    memcpy(dungeon->raw_data, raw_backup, (size_t)dungeon->raw_size);
+    dm2_v1_record_pool_set_free(&rt->record_pools);
+    rt->record_pools = pool_backup;
+    memset(&pool_backup, 0, sizeof(pool_backup));
+    rt->source_party = party_backup;
+    rt->session_snapshot = snapshot_backup;
+    rt->gdat_scene_light_receipt = scene_light_backup;
+    rt->c_light_receipt = c_light_backup;
+    rt->source_light_level = light_backup;
+    memcpy(rt->champion_inventory_objects, inventory_backup,
+           sizeof(inventory_backup));
+    rt->source_event_hero_index = (int16_t)leader_backup;
+    rt->source_v1e0976 = (int16_t)selected_backup;
+    rt->source_curacthero = (int16_t)visual_backup;
+    rt->source_party.curacthero = (int16_t)curact_backup;
+done:
+    dm2_v1_record_pool_set_free(&pool_backup);
+    free(raw_backup);
+    return ok;
+}
 
 /* SKWINDOS/dm2bya.cpp:3019-3060 consumes v1e0bb0 after the input and
  * sound passes in dm2byf.cpp:6250-6253. Keep the source timerarray slot
@@ -16303,10 +16504,11 @@ static void dm2_runtime_process_players_damage(DM2_V1_RuntimeState *rt)
             rt->source_pending_hero_damage[i] = 0;
             continue;
         }
-        /* SKW_PLAYER_DEFEATED also drops inventory, creates the death
-         * record and updates party selection (dm2byh.cpp:727-805).
-         * Preserve lethal pending damage until that owner is admitted. */
-        if (wound >= hero->curHP) continue;
+        if (wound >= hero->curHP) {
+            if (dm2_runtime_player_defeated(rt, i))
+                rt->source_pending_hero_damage[i] = 0;
+            continue;
+        }
         if (hero->timeridx == -1) {
             DM2_V1_SourceTimer timer;
             uint16_t source_slot = UINT16_MAX;
@@ -16354,7 +16556,8 @@ void dm2_v1_runtime_tick(void) {
      * followed by c_tim_proc.cpp::DM2_PROCEED_TIMERS). A boot-mounted
      * File_header world has none of those owners, so advancing even the local
      * tick counter would manufacture elapsed time for a non-session. */
-    if (!rt->boot || !rt->boot->source_game_load_session_ready) {
+    if (!rt->boot || !rt->boot->source_game_load_session_ready ||
+        rt->source_all_heroes_defeated) {
         return;
     }
     rt->tick_count++;
@@ -31049,6 +31252,19 @@ int dm2_v1_runtime_get_source_hero_state(
         out_state->hand_cooldown[hand] =
             (uint8_t)hero->handcooldown[hand];
     return 1;
+}
+
+int dm2_v1_runtime_last_defeat_receipt(DM2_V1_RuntimeDefeatReceipt *out_receipt)
+{
+    if (!out_receipt || !g_dm2_runtime.last_defeat.valid) return 0;
+    *out_receipt = g_dm2_runtime.last_defeat;
+    return 1;
+}
+
+int dm2_v1_runtime_all_heroes_defeated(void)
+{
+    return g_dm2_runtime.source_party_valid &&
+        g_dm2_runtime.source_all_heroes_defeated;
 }
 
 /* SKProject SKULLWIN/c_hero.cpp::DM2_ADJUST_SKILLS (1228-1237) writes

@@ -1,0 +1,267 @@
+/* Authentic DOS save: lethal poison must defeat an equipped party leader. */
+#include "dm2_v1_boot.h"
+#include "dm2_v1_game_load_world_owner.h"
+#include "dm2_v1_dungeon_loader.h"
+#include "dm2_v1_proceed_timers_pc34_compat.h"
+#include "dm2_v1_runtime.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+int main(void)
+{
+    static const uint8_t drop_order[30] = {
+        5, 4, 9, 8, 7, 12, 6, 11, 3, 13, 14, 15, 16, 17, 18, 19,
+        20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 10, 2, 0, 1
+    };
+    const char *archive = getenv("FIRESTAFF_DM2_DOS_ARCHIVE");
+    DM2_V1_BootStartupLaunch launch = {0};
+    DM2_V1_GameLoadRuntimeSessionCandidate *candidate;
+    DM2_V1_SourceTimer timer;
+    DM2_V1_RuntimeSourceHeroStateReceipt defeated, survivor, new_leader;
+    DM2_V1_RuntimeDefeatReceipt receipt;
+    const DM2_V1_DungeonData *dungeon;
+    uint8_t expected_slots[30];
+    uint16_t expected_records[30];
+    int expected_count = 0;
+    char save[1024];
+    int source_party_map;
+    int hero_position;
+    int surviving_hero = -1;
+    int leader_after;
+    int stage = 0;
+    int result = 1;
+
+    if (!archive || !*archive) return 77;
+    if (snprintf(save, sizeof(save), "%s::data/sksave2.bak", archive) >=
+            (int)sizeof(save) ||
+        !dm2_v1_boot_startup_launch_alloc(archive, &launch) ||
+        !launch.profile ||
+        !dm2_v1_boot_prepare_sksave_resume_path(&launch, save)) goto done;
+    stage = 1;
+    candidate = (DM2_V1_GameLoadRuntimeSessionCandidate *)
+        launch.profile->game_load_runtime_session_candidate;
+    if (!candidate || candidate->party.heros_in_party < 2 ||
+        candidate->party.hero[0].curHP <= 0 ||
+        (uint16_t)candidate->party.hero[0].item[0] != 0x2000u)
+        goto done;
+    for (int i = 1; i < candidate->party.heros_in_party; ++i) {
+        if (candidate->party.hero[i].curHP > 0) {
+            surviving_hero = i;
+            break;
+        }
+    }
+    if (surviving_hero < 0) goto done;
+    stage = 2;
+    hero_position = candidate->party.hero[0].partypos;
+    for (int step = 0; step < 30; ++step) {
+        int slot = drop_order[step];
+        uint16_t item = (uint16_t)candidate->party.hero[0].item[slot];
+        if (item == 0xffffu) continue;
+        expected_slots[expected_count] = (uint8_t)slot;
+        expected_records[expected_count++] = (uint16_t)(
+            (item & 0x3fffu) | ((hero_position & 3) << 14));
+    }
+    if (expected_count < 1) goto done;
+
+    /* Only the private in-memory save candidate changes. The equipped
+     * DB8 object and all other original-media records remain intact. */
+    candidate->party.hero[0].curHP = 1;
+    candidate->party.hero[0].poisoned = 1;
+    candidate->party.hero[0].poison = 64;
+    /* PROCESS_POISON excludes the one-based v1e0288 champion. Select a
+     * different authenticated party member for this private fixture. */
+    candidate->source_next_champion_number = (int16_t)(surviving_hero + 1);
+    source_party_map = candidate->source_party_map;
+    if (!dm2_v1_boot_commit_sksave_resume_session(launch.profile)) goto done;
+    stage = 3;
+    if (dm2_v1_runtime_get_source_leader_champion_index() != 0 &&
+        !dm2_v1_runtime_select_leader_at_position(
+            (hero_position - dm2_v1_runtime_get_party_dir()) & 3))
+        goto done;
+    if (dm2_v1_runtime_get_source_leader_champion_index() != 0 ||
+        dm2_v1_runtime_get_champion_inventory_object(0u, 0u) != 0x2000u ||
+        !dm2_v1_runtime_get_source_hero_state(0u, &defeated) ||
+        defeated.cur_hp != 1)
+        goto done;
+    stage = 4;
+    memset(&timer, 0, sizeof(timer));
+    timer.ticks_and_map = (uint32_t)(dm2_v1_runtime_get_tick_count() + 1) |
+        ((uint32_t)(uint8_t)source_party_map << 24);
+    timer.type = DM2_V1_TIMER_POISON;
+    timer.actor = 0u;
+    timer.value_a = 64;
+    if (dm2_v1_runtime_enqueue_source_timer(&timer, 9u) !=
+        DM2_V1_SOURCE_TIMER_OK) goto done;
+    stage = 5;
+    dm2_v1_runtime_tick();
+    if (!dm2_v1_runtime_get_source_hero_state(0u, &defeated) ||
+        !dm2_v1_runtime_get_source_hero_state((uint8_t)surviving_hero, &survivor))
+        goto done;
+    stage = 6;
+    leader_after = dm2_v1_runtime_get_source_leader_champion_index();
+    if (defeated.cur_hp != 0 ||
+        dm2_v1_runtime_get_champion_inventory_object(0u, 0u) != 0u ||
+        leader_after <= 0 ||
+        !dm2_v1_runtime_get_source_hero_state((uint8_t)leader_after, &new_leader) ||
+        new_leader.cur_hp <= 0 ||
+        survivor.cur_hp <= 0) {
+        fprintf(stderr,
+                "FAIL: lethal defeat left HP=%d item=0x%04x leader=%d survivor_HP=%d\n",
+                defeated.cur_hp,
+                (unsigned)dm2_v1_runtime_get_champion_inventory_object(0u, 0u),
+                leader_after,
+                survivor.cur_hp);
+        goto done;
+    }
+    stage = 7;
+    dungeon = (const DM2_V1_DungeonData *)launch.profile->dungeon_data;
+    if (!dungeon ||
+        !dm2_v1_runtime_last_defeat_receipt(&receipt) ||
+        !receipt.valid || receipt.hero_index != 0u ||
+        receipt.drop_count != expected_count ||
+        receipt.map != source_party_map ||
+        receipt.leader_before != 0 || receipt.leader_after != leader_after ||
+        receipt.all_dead ||
+        ((receipt.death_record >> 10) & 0x0fu) != 10u ||
+        ((receipt.death_record >> 14) & 3u) != (unsigned)hero_position ||
+        memcmp(receipt.drop_slots, expected_slots,
+               (size_t)expected_count) != 0 ||
+        memcmp(receipt.drop_records, expected_records,
+               (size_t)expected_count * sizeof(expected_records[0])) != 0)
+        goto done;
+    for (int i = 0; i < expected_count; ++i) {
+        const uint8_t *record = dm2_v1_dungeon_get_thing_record(
+            dungeon, expected_records[i], NULL, NULL, NULL);
+        uint16_t next = (uint16_t)(i + 1 < expected_count
+            ? expected_records[i + 1] : receipt.death_record);
+        if (!record || dm2_v1_dungeon_read_record_u16(dungeon, record) != next)
+            goto done;
+    }
+    {
+        const uint8_t *bones = dm2_v1_dungeon_get_thing_record(
+            dungeon, receipt.death_record, NULL, NULL, NULL);
+        if (!bones ||
+            dm2_v1_dungeon_read_record_u16(dungeon, bones) != 0xfffeu ||
+            (dm2_v1_dungeon_read_record_u16(dungeon, bones + 2) & 0xc080u) !=
+                0x0080u)
+            goto done;
+    }
+    dm2_v1_boot_startup_launch_cleanup(&launch);
+    memset(&launch, 0, sizeof(launch));
+    stage = 8;
+    if (!dm2_v1_boot_startup_launch_alloc(archive, &launch) ||
+        !launch.profile ||
+        !dm2_v1_boot_prepare_sksave_resume_path(&launch, save)) goto done;
+    candidate = (DM2_V1_GameLoadRuntimeSessionCandidate *)
+        launch.profile->game_load_runtime_session_candidate;
+    if (!candidate || candidate->party.heros_in_party < 2 ||
+        (uint16_t)candidate->party.hero[0].item[0] != 0x2000u)
+        goto done;
+    candidate->party.hero[0].curHP = 1;
+    candidate->party.hero[0].poisoned = 1;
+    candidate->party.hero[0].poison = 64;
+    candidate->source_next_champion_number = (int16_t)(surviving_hero + 1);
+    {
+        DM2_V1_RecordPool *pool = &candidate->record_pools.pools[10];
+        int exhausted = 0;
+        if (!pool->bytes || pool->record_size < 4) goto done;
+        for (int i = 0; i < pool->record_count; ++i) {
+            uint8_t *record = pool->bytes + (size_t)i * pool->record_size;
+            if (record[0] != 0xffu || record[1] != 0xffu) continue;
+            if (candidate->record_pools.source_words_big_endian) {
+                record[0] = 0xffu; record[1] = 0xfeu;
+            } else {
+                record[0] = 0xfeu; record[1] = 0xffu;
+            }
+            ++exhausted;
+        }
+        if (exhausted < 1) goto done;
+    }
+    if (!dm2_v1_boot_commit_sksave_resume_session(launch.profile)) goto done;
+    stage = 9;
+    if (dm2_v1_runtime_get_source_leader_champion_index() != 0 &&
+        !dm2_v1_runtime_select_leader_at_position(
+            (hero_position - dm2_v1_runtime_get_party_dir()) & 3))
+        goto done;
+    dungeon = (const DM2_V1_DungeonData *)launch.profile->dungeon_data;
+    if (!dungeon || !dungeon->raw_data || dungeon->raw_size <= 0) goto done;
+    {
+        uint8_t *raw_before = malloc((size_t)dungeon->raw_size);
+        if (!raw_before) goto done;
+        memcpy(raw_before, dungeon->raw_data, (size_t)dungeon->raw_size);
+        memset(&timer, 0, sizeof(timer));
+        timer.ticks_and_map = (uint32_t)(dm2_v1_runtime_get_tick_count() + 1) |
+            ((uint32_t)(uint8_t)source_party_map << 24);
+        timer.type = DM2_V1_TIMER_POISON;
+        timer.actor = 0u;
+        timer.value_a = 64;
+        if (dm2_v1_runtime_enqueue_source_timer(&timer, 9u) !=
+            DM2_V1_SOURCE_TIMER_OK) {
+            free(raw_before);
+            goto done;
+        }
+        dm2_v1_runtime_tick();
+        if (!dm2_v1_runtime_get_source_hero_state(0u, &defeated) ||
+            defeated.cur_hp != 1 ||
+            dm2_v1_runtime_get_champion_inventory_object(0u, 0u) != 0x2000u ||
+            dm2_v1_runtime_get_source_leader_champion_index() != 0 ||
+            dm2_v1_runtime_last_defeat_receipt(&receipt) ||
+            memcmp(raw_before, dungeon->raw_data,
+                   (size_t)dungeon->raw_size) != 0) {
+            free(raw_before);
+            goto done;
+        }
+        free(raw_before);
+    }
+    dm2_v1_boot_startup_launch_cleanup(&launch);
+    memset(&launch, 0, sizeof(launch));
+    stage = 10;
+    if (!dm2_v1_boot_startup_launch_alloc(archive, &launch) ||
+        !launch.profile ||
+        !dm2_v1_boot_prepare_sksave_resume_path(&launch, save)) goto done;
+    candidate = (DM2_V1_GameLoadRuntimeSessionCandidate *)
+        launch.profile->game_load_runtime_session_candidate;
+    if (!candidate || candidate->party.heros_in_party < 2 ||
+        (uint16_t)candidate->party.hero[0].item[0] != 0x2000u)
+        goto done;
+    candidate->party.hero[0].curHP = 1;
+    candidate->party.hero[0].poisoned = 1;
+    candidate->party.hero[0].poison = 64;
+    candidate->source_next_champion_number = (int16_t)(surviving_hero + 1);
+    for (int i = 1; i < candidate->party.heros_in_party; ++i)
+        candidate->party.hero[i].curHP = 0;
+    if (!dm2_v1_boot_commit_sksave_resume_session(launch.profile)) goto done;
+    stage = 11;
+    if (dm2_v1_runtime_get_source_leader_champion_index() != 0 &&
+        !dm2_v1_runtime_select_leader_at_position(
+            (hero_position - dm2_v1_runtime_get_party_dir()) & 3))
+        goto done;
+    memset(&timer, 0, sizeof(timer));
+    timer.ticks_and_map = (uint32_t)(dm2_v1_runtime_get_tick_count() + 1) |
+        ((uint32_t)(uint8_t)source_party_map << 24);
+    timer.type = DM2_V1_TIMER_POISON;
+    timer.actor = 0u;
+    timer.value_a = 64;
+    if (dm2_v1_runtime_enqueue_source_timer(&timer, 9u) !=
+        DM2_V1_SOURCE_TIMER_OK) goto done;
+    dm2_v1_runtime_tick();
+    if (!dm2_v1_runtime_all_heroes_defeated() ||
+        dm2_v1_runtime_get_source_leader_champion_index() != -1 ||
+        !dm2_v1_runtime_last_defeat_receipt(&receipt) ||
+        !receipt.all_dead || receipt.leader_after != -1 ||
+        !dm2_v1_runtime_get_source_hero_state(0u, &defeated) ||
+        defeated.cur_hp != 0) goto done;
+    {
+        int tick = dm2_v1_runtime_get_tick_count();
+        dm2_v1_runtime_tick();
+        if (dm2_v1_runtime_get_tick_count() != tick) goto done;
+    }
+    puts("PASS: authentic DOS defeat drop, bones, leader, all-dead, and rollback");
+    result = 0;
+done:
+    if (result != 0) fprintf(stderr, "FAIL: stage %d\n", stage);
+    dm2_v1_boot_startup_launch_cleanup(&launch);
+    return result;
+}

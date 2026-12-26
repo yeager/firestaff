@@ -1,3 +1,13 @@
+## DOS lethal defeat remaining parity
+
+The live transaction and equipped-save regression cover source-ordered drops,
+DB10 bones, leader selection, allocation rollback, and a frozen all-dead tick.
+SKProject `dm2byb.cpp:360-365` calls `SKW_END_GAME(true)` after all heroes die;
+`dm2byc.cpp:1388-1397` clears the page and prepares exit before the static
+picture and 0xEF wait used by the nonfatal path. Firestaff currently keeps a
+provisional black host wait. The DOS exit/restart handoff, natural lethal
+gameplay, other editions, and save/reload persistence need direct comparison.
+
 ## DOS character-sheet option state
 
 The normal option pictures are drawn, but source UI mode variables
@@ -33,26 +43,15 @@ displayed wound amount, and gets a new or refreshed type-0x0C timer due in
 five ticks. The original-media startup gate seeds an authenticated New Game
 party with two poison wounds and verifies HP loss, displayed damage, source
 slot identity, refresh and expiry. It is an in-memory fixture, not a
-natural gameplay hit or an original-executable matched scene. Lethal wounds
-remain pending because `SKW_PLAYER_DEFEATED` also drops inventory, creates
-a death record and updates party selection (`SKWINDOS/dm2byh.cpp:727-805`).
-Implement that full defeat transaction before claiming lethal parity.
-An authentic DOS New Game candidate with Torham set to one HP and a source
-poison timer reaches the lethal branch after one tick, but his HP and dead
-flag remain unchanged because the live pass retains the wound. This is a
-local in-memory diagnostic, not a committed passing regression. The New
-Game hero has no equipped items, so that fixture cannot verify item drops.
-`SKWINDOS/dm2byh.cpp:805-810` sets the all-dead flag; the loop exits in
-`dm2byf.cpp:6266-6269`, and `dm2byc.cpp:1359-1405` presents game over.
-Firestaff has no corresponding DM2 runtime receipt or M11 presentation
-owner. A full transaction and an original-media fixture with inventory
-and a surviving companion remain open.
+natural gameplay hit or an original-executable matched scene. The lethal
+transaction and equipped-save fixture are recorded in DONE-dm2.md. Natural
+lethal gameplay and the original DOS game-over presentation remain open.
 The live pass now consumes a queued wound for an already defeated hero,
 matching the source's clear-before-HP-check order at
 `SKWINDOS/dm2bya.cpp:3037-3041`. This is a source-order correction only;
 the existing original-media poison fixture exercises surviving heroes,
-not an already defeated one. A direct defeated-hero runtime fixture and the
-complete defeat transaction remain open.
+not an already defeated one. A direct defeated-hero runtime fixture remains
+open.
 The GAME_LOAD candidate's wound callbacks still use their earlier direct
 `damagesuffered` path; align them with the live owner separately.
 Delayed PROCESS_SOUND class order now follows the DOS source and the private
