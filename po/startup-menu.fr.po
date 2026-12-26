@@ -49,20 +49,20 @@ msgstr "DUNGEON LOAD FAILED"
 msgid "CHECK DUNGEON.DAT"
 msgstr "CHECK DUNGEON.DAT"
 
-#: src/engine/main_loop_m11.c:666 src/engine/main_loop_m11.c:13617
-#: src/engine/main_loop_m11.c:13640 src/ui/menu_startup_m12.c:1147
+#: src/engine/main_loop_m11.c:666 src/engine/main_loop_m11.c:13624
+#: src/engine/main_loop_m11.c:13647 src/ui/menu_startup_m12.c:1147
 msgid "ESC RETURNS TO MENU"
 msgstr "ÉCHAP RETOURNE AU MENU"
 
-#: src/engine/main_loop_m11.c:13613 src/engine/main_loop_m11.c:13636
+#: src/engine/main_loop_m11.c:13620 src/engine/main_loop_m11.c:13643
 msgid "CSB UTILITY DISK NOT READY"
 msgstr "CSB UTILITY DISK NOT READY"
 
-#: src/engine/main_loop_m11.c:13615
+#: src/engine/main_loop_m11.c:13622
 msgid "VERIFIED FM TOWNS CSB MEDIA REQUIRED"
 msgstr "VERIFIED FM TOWNS CSB MEDIA REQUIRED"
 
-#: src/engine/main_loop_m11.c:13638
+#: src/engine/main_loop_m11.c:13645
 msgid "ATARI R1 HCSB.HTC, HCSB.DAT AND MINI.DAT REQUIRED"
 msgstr "ATARI R1 HCSB.HTC, HCSB.DAT AND MINI.DAT REQUIRED"
 
