@@ -1,6 +1,7 @@
 #include "dm1_modern_gl.h"
 #include "dm1_modern_door_bitmap.h"
 #include "csb_v22_mummy_mesh.h"
+#include "dm1_modern_mummy_mesh.h"
 
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_opengl.h>
@@ -1130,6 +1131,40 @@ static int append_source_mummy_mesh(const Dm1ModernScene *scene,
    v[j].previousZ=p->previousZ+oldRightZ*side+oldForwardZ*depth;
   }
   if(!quad(list,v[0],v[1],v[2],v[3]))return 0;
+ }
+ /* The anatomical surface sits in front of the authenticated silhouette.
+  * Its fragments still use the same screen-space G613 alpha test, so the
+  * source cutout remains the final ownership boundary. */
+ {
+  const char *anatomy=getenv("FIRESTAFF_DM1_MODERN_T447_ANATOMY_MESH");
+  if(anatomy&&strcmp(anatomy,"1")==0){
+   DM1ModernMummyMesh *body=malloc(sizeof(*body));
+   if(!body)return 0;
+   if(!dm1_modern_mummy_mesh_build(body)||
+      body->indexCount>list->capacity-list->count){free(body);return 0;}
+   for(unsigned k=0;k<body->indexCount;k++){
+    const DM1ModernMummyVertex *point=&body->vertices[body->indices[k]];
+    float side=point->x*widthScale;
+    float depth=(0.08f-point->z)*widthScale;
+    float height=(point->y-0.9f)*heightScale;
+    float nx=rightX*point->nx-forwardX*point->nz;
+    float nz=rightZ*point->nx-forwardZ*point->nz;
+    GlVertex v=vertex(scene,p->materialId,
+        p->x+rightX*side+forwardX*depth,p->y+height,
+        p->z+rightZ*side+forwardZ*depth,nx,point->ny,nz);
+    float shade=point->material==DM1_MODERN_MUMMY_SHADOW?0.35f:
+        point->material==DM1_MODERN_MUMMY_BODY?0.78f:1.0f;
+    v.r*=shade;v.g*=shade;v.b*=shade;
+    v.roughness=point->roughness;v.metallic=0.0f;
+    v.u=point->u;v.v=point->v;
+    v.spriteLayer=layer;v.tint=-1.0f;
+    v.previousX=p->previousX+oldRightX*side+oldForwardX*depth;
+    v.previousY=p->previousY+height;
+    v.previousZ=p->previousZ+oldRightZ*side+oldForwardZ*depth;
+    list->data[list->count++]=v;
+   }
+   free(body);
+  }
  }
  return 1;
 }

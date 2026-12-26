@@ -80711,6 +80711,10 @@ add_library(firestaff_dm1_modern_mummy_mesh STATIC
     src/engine/dm1_modern_mummy_mesh.c)
 target_include_directories(firestaff_dm1_modern_mummy_mesh PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/include)
+if(TARGET firestaff_dm1_modern_gl)
+    target_link_libraries(firestaff_dm1_modern_gl PRIVATE
+        firestaff_dm1_modern_mummy_mesh)
+endif()
 add_executable(test_dm1_modern_mummy_mesh tests/test_dm1_modern_mummy_mesh.c)
 target_link_libraries(test_dm1_modern_mummy_mesh PRIVATE
     firestaff_dm1_modern_mummy_mesh)
