@@ -26,3 +26,26 @@ poses, a changed owner page after the first turn, and opaque ornament exclusion
 in the third pose when an original wall-sensor draw appears. The existing authentic chest,
 scroll and Green Gem test still passes with the new flag absent. This is
 incremental static coverage, not full Modern visual parity.
+
+## Source visibility and wall items
+
+The Modern host now accepts corridor TextStrings without creating geometry.
+ReDMCSB DUNGEON.C F0172/F0174 maps visible text to M648 on wall-like
+squares. Corridor text remains available to the source message handling.
+Wall inscriptions still require their source material receipt.
+
+With the general static page and a complete same-pose F0107 receipt,
+wall sensors absent from that receipt can be ignored by the geometric
+prefilter. Wall items are similarly absent only when the frame-local
+F0121/F0124 alcove material receipt is invalid. If an alcove item was
+drawn, the existing conservative wall-item guard remains in effect.
+The source renderer retains ownership of gameplay and the original frame.
+
+The original-PC34 `FIRESTAFF_DM1_STATIC_VISIBILITY_PROBE=1` check
+uses 25 controlled Hall poses with corridor text. The previous host admitted
+0 and the updated host admitted 18. It individually unlinks and restores
+289 wall items across the admitted poses, comparing all 64,000 indexed
+pixels each time. It also checks the corridor text and rejects the scene
+when source-surface ownership is disabled. Seven poses still fall back.
+This is source-renderer evidence for the selected poses, with CPU Modern
+presentation. General GPU coverage and public-route parity remain unverified.

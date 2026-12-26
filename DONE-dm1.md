@@ -11333,3 +11333,13 @@ through GL temporal presentation and indexed fallback. It verifies history
 cuts on re-entry, exact source HUD and fallback RGB preservation. Door
 event timing and enhanced viewport pixel parity remain unverified. See
 `docs/dm1/DM1_MODERN_LIVE_D1_PANEL_GATE.md`.
+
+## Modern source visibility beyond named poses
+
+Frame-bound wall sensor and alcove receipts now permit source-invisible
+wall Things to pass the geometric prefilter. Corridor TextStrings retain
+source message handling without becoming geometry. Original-PC34 controlled
+checks admitted 18 of 25 Hall poses versus zero previously, with unchanged
+source pixels after individually removing and restoring 289 wall items.
+Visible alcoves and unsupported wall inscriptions retain conservative
+fallback. See `docs/dm1/modern_general_static_ownership.md`.
