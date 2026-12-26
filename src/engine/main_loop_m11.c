@@ -3665,6 +3665,31 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                     scene.materials[1].baseColor[channel] *= scale;
             }
         }
+        if (getenv("FIRESTAFF_DM1_MODERN_SOURCE_WALL_LUMA") &&
+            strcmp(getenv("FIRESTAFF_DM1_MODERN_SOURCE_WALL_LUMA"), "1") == 0) {
+            uint8_t palette[256][3];
+            uint64_t sum = 0;
+            unsigned count = 0;
+            if (!M11_Render_CopyIndexedPaletteRgb8(palette)) return 0;
+            for (int row = 0; row < 136; ++row)
+                for (int col = 0; col < 224; ++col) {
+                    if (sourceStaticOwnership[row * 224 + col] != 1u)
+                        continue;
+                    const uint8_t *color = palette[indexed[(row + 33) *
+                        M11_FB_WIDTH + col]];
+                    sum += (unsigned)color[0] + color[1] + color[2];
+                    count += 3u;
+                }
+            if (count) {
+                /* F0104 wall art uses the displayed PC34 VGA light bank.
+                 * Preserve its brightness in the wall's PBR base color. */
+                float scale = (float)sum / (100.0f * count);
+                if (scale < 0.2f) scale = 0.2f;
+                if (scale > 1.5f) scale = 1.5f;
+                for (int channel = 0; channel < 3; ++channel)
+                    scene.materials[0].baseColor[channel] *= scale;
+            }
+        }
     }
     if (gpuEligible && liveD1Panel) {
         Dm1ModernDoorBitmap snapshot = {0};

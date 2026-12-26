@@ -3,6 +3,11 @@
 - Light Modern scenes with a built-in synthetic atrium HDRI and cached
   diffuse and specular prefilters. Explicit preview bundles can override it.
 
+- Add an opt-in PC34 source-lit wall PBR material for Modern DM1. Three
+  authenticated poses improve wall color while preserving physical depth
+  and established source object masks; broader visual parity remains open.
+
+
 - Allow eligible Modern GPU scenes to resolve contacts and temporal history
   before GPU presentation, with a CPU fallback and history reset on resumption.
 - Enable subtle primitive floor contacts in Modern presentation and bound

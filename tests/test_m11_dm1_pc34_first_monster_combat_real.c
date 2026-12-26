@@ -738,10 +738,11 @@ done:
     return ok;
 }
 
-static int measure_entrance_floor_color(const char *pose,
+static int measure_entrance_surface_color(const char *pose,
     M11_GameViewState *state, Dm1ModernScene *scene,
     Dm1ModernCamera *camera, Dm1ModernFrame *frame,
-    const uint8_t owner[224u * 136u])
+    const uint8_t owner[224u * 136u], unsigned sourceClass,
+    unsigned materialId, const char *label)
 {
     enum { W = 448, H = 272 };
     uint8_t indexed[320u * 200u], rgb[256][3];
@@ -749,13 +750,13 @@ static int measure_entrance_floor_color(const char *pose,
     float oldFov = camera->fieldOfViewRadians;
     float base[3];
     double sourceMean = 0.0;
-    unsigned floorChannels = 0;
+    unsigned surfaceChannels = 0;
     int ok = 0;
     if (!modern || !owner) goto done;
     M11_GameView_Draw(state, indexed, 320, 200);
     if (!M11_Render_CopyIndexedPaletteRgb8(rgb)) goto done;
     for (int c = 0; c < 3; ++c)
-        base[c] = scene->materials[1].baseColor[c];
+        base[c] = scene->materials[materialId].baseColor[c];
     camera->fieldOfViewRadians = 1.10f;
     scene->sourceSurfaceOwner = owner;
     scene->sourceSurfaceOwnerStride = 224u;
@@ -766,13 +767,13 @@ static int measure_entrance_floor_color(const char *pose,
         unsigned long long error = 0;
         unsigned long long sourceSum = 0, modernSum = 0;
         for (int c = 0; c < 3; ++c)
-            scene->materials[1].baseColor[c] = base[c] * scale;
+            scene->materials[materialId].baseColor[c] = base[c] * scale;
         if (!dm1_modern_scene_render(scene, camera, frame) ||
             !dm1_modern_tonemap_rgba8(frame, modern, W * 4, 1.0f))
             goto restore;
-        floorChannels = 0;
+        surfaceChannels = 0;
         for (int y = 0; y < H; ++y) for (int x = 0; x < W; ++x) {
-            if (owner[(size_t)(y / 2) * 224u + (size_t)(x / 2)] != 2u)
+            if (owner[(size_t)(y / 2) * 224u + (size_t)(x / 2)] != sourceClass)
                 continue;
             size_t at = (size_t)y * W + (size_t)x;
             const uint8_t *source = rgb[indexed[
@@ -782,27 +783,27 @@ static int measure_entrance_floor_color(const char *pose,
                     (int)modern[at * 4u + (size_t)c]);
                 sourceSum += source[c];
                 modernSum += modern[at * 4u + (size_t)c];
-                ++floorChannels;
+                ++surfaceChannels;
             }
         }
-        printf("ENTRANCE_FLOOR pose=%s light=%d scale=%.2f RGB_MAE=%.3f "
+        printf("ENTRANCE_SURFACE class=%s pose=%s light=%d scale=%.2f RGB_MAE=%.3f "
                "source_mean=%.2f modern_mean=%.2f\n",
-               pose, M11_GameView_GetDungeonPaletteIndex(state), scale,
-               (double)error / floorChannels,
-               (double)sourceSum / floorChannels,
-               (double)modernSum / floorChannels);
-        sourceMean = (double)sourceSum / floorChannels;
+               label, pose, M11_GameView_GetDungeonPaletteIndex(state), scale,
+               (double)error / surfaceChannels,
+               (double)sourceSum / surfaceChannels,
+               (double)modernSum / surfaceChannels);
+        sourceMean = (double)sourceSum / surfaceChannels;
 #ifdef FIRESTAFF_T447_GL
         if (step == 7 && !verify_t447_frame_gpu(scene, camera, frame, 0, NULL))
             goto restore;
 #endif
     }
-    ok = floorChannels != 0u;
+    ok = surfaceChannels != 0u;
 restore:
     scene->sourceSurfaceOwner = NULL;
     scene->sourceSurfaceOwnerStride = 0;
     for (int c = 0; c < 3; ++c)
-        scene->materials[1].baseColor[c] = base[c];
+        scene->materials[materialId].baseColor[c] = base[c];
     camera->fieldOfViewRadians = oldFov;
 done:
     free(modern);
@@ -980,6 +981,10 @@ static int measure_t447_full_grid(M11_GameViewState *state,
                 !dm1_modern_tonemap_rgba8(frame, modernRgba, W * 4, 1.0f)) {
                 free(wallMask); return 0;
             }
+#ifdef FIRESTAFF_T447_GL
+            if (step == 0 && !verify_t447_frame_gpu(scene, camera, frame,
+                    0, NULL)) { free(wallMask); return 0; }
+#endif
             for (int y = 0; y < H; ++y) for (int x = 0; x < W; ++x) {
                 if (sourceOwner[(size_t)(y / 2) * 224u + (size_t)(x / 2)] != 2u)
                     continue;
@@ -996,6 +1001,47 @@ static int measure_t447_full_grid(M11_GameViewState *state,
         scene->materials[1].baseColor[0] = 0.28f;
         scene->materials[1].baseColor[1] = 0.25f;
         scene->materials[1].baseColor[2] = 0.22f;
+        scene->sourceSurfaceOwner = sourceOwner;
+        scene->sourceSurfaceOwnerStride = 224u;
+        for (int step = 0; step < 8; ++step) {
+            float scale = step == 7 ? 1.5f : 0.2f + 0.2f * step;
+            unsigned long long error = 0, sourceSum = 0;
+            for (int c = 0; c < 3; ++c)
+                scene->materials[0].baseColor[c] =
+                    (c == 0 ? 0.46f : c == 1 ? 0.43f : 0.38f) * scale;
+            if (!dm1_modern_scene_render(scene, camera, frame) ||
+                !dm1_modern_tonemap_rgba8(frame, modernRgba, W * 4, 1.0f)) {
+                free(wallMask); return 0;
+            }
+#ifdef FIRESTAFF_T447_GL
+            if (step == 0 && !verify_t447_frame_gpu(scene, camera, frame,
+                    0, NULL)) { free(wallMask); return 0; }
+#endif
+            for (int y = 0; y < H; ++y) for (int x = 0; x < W; ++x) {
+                if (sourceOwner[(size_t)(y / 2) * 224u + (size_t)(x / 2)] != 1u)
+                    continue;
+                size_t at = (size_t)y * W + (size_t)x;
+                const uint8_t *sourceRgb = rgb[sourceFrame[
+                    ((y / 2) + 33) * 320 + x / 2]];
+                for (int c = 0; c < 3; ++c) {
+                    error += (unsigned)abs((int)sourceRgb[c] -
+                        (int)modernRgba[at * 4u + (size_t)c]);
+                    sourceSum += sourceRgb[c];
+                }
+            }
+            printf("T447 wall source_mean=%.2f scale=%.2f RGB_MAE=%.3f\n",
+                   (double)sourceSum / sourceClassChannels[1], scale,
+                   (double)error / sourceClassChannels[1]);
+        }
+        scene->sourceSurfaceOwner = NULL;
+        scene->sourceSurfaceOwnerStride = 0;
+        scene->materials[0].baseColor[0] = 0.46f;
+        scene->materials[0].baseColor[1] = 0.43f;
+        scene->materials[0].baseColor[2] = 0.38f;
+        if (!dm1_modern_scene_render(scene, camera, frame) ||
+            !dm1_modern_tonemap_rgba8(frame, modernRgba, W * 4, 1.0f)) {
+            free(wallMask); return 0;
+        }
     }
     printf("T447 test-only full-grid viewport_MAE=%.3f owner_MAE=%.3f "
            "static_MAE=%.3f owner_mask_changed=%u "
@@ -1303,9 +1349,12 @@ static int measure_entrance_static_pose(const char *archive, int bootstrap)
     if (sourceOwnerValid && !verify_source_surface_shading(
             bootstrap ? "bootstrap" : "entrance-west", scene, &camera,
             &frame, sourceOwner)) goto done;
-    if (sourceOwnerValid && !measure_entrance_floor_color(
+    if (sourceOwnerValid && (!measure_entrance_surface_color(
             bootstrap ? "bootstrap" : "entrance-west", &state, scene,
-            &camera, &frame, sourceOwner)) goto done;
+            &camera, &frame, sourceOwner, 2u, 1u, "floor") ||
+        !measure_entrance_surface_color(
+            bootstrap ? "bootstrap" : "entrance-west", &state, scene,
+            &camera, &frame, sourceOwner, 1u, 0u, "wall"))) goto done;
     ok = 1;
 done:
     free(scene); free(masks);
@@ -2145,8 +2194,10 @@ static int capture_t447_live_modern(M11_GameViewState *state,
     uint8_t *classic = NULL;
     const uint8_t *modern;
     unsigned long long staticError = 0, objectError = 0, mummyError = 0;
+    unsigned long long wallError = 0;
     unsigned long long floorError = 0;
     unsigned staticChannels = 0, objectChannels = 0, mummyChannels = 0;
+    unsigned wallChannels = 0;
     unsigned floorChannels = 0;
     unsigned hudChanged = 0;
     unsigned int mummyW = 0, mummyH = 0;
@@ -2203,6 +2254,7 @@ static int capture_t447_live_modern(M11_GameViewState *state,
                                            (int)classic[at + (size_t)c]);
             if (sourceOwner) { staticError += delta; ++staticChannels; }
             else { objectError += delta; ++objectChannels; }
+            if (sourceOwner == 1u) { wallError += delta; ++wallChannels; }
             if (sourceOwner == 2u) { floorError += delta; ++floorChannels; }
             if (mummyOpaque) { mummyError += delta; ++mummyChannels; }
         }
@@ -2211,9 +2263,11 @@ static int capture_t447_live_modern(M11_GameViewState *state,
             (int)sizeof(imagePath))) goto done;
     stage = 5;
     printf("T447 LIVE_MODERN classic=%s capture=%s "
-           "static_MAE=%.3f floor_MAE=%.3f object_MAE=%.3f mummy_MAE=%.3f "
+           "static_MAE=%.3f wall_MAE=%.3f floor_MAE=%.3f "
+           "object_MAE=%.3f mummy_MAE=%.3f "
            "outside_view_changed=%u static_channels=%u object_channels=%u\n",
            classicPath, imagePath, (double)staticError / staticChannels,
+           (double)wallError / wallChannels,
            (double)floorError / floorChannels,
            (double)objectError / objectChannels,
            (double)mummyError / mummyChannels, hudChanged,

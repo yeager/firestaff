@@ -1,3 +1,12 @@
+## Opt-in PC34 source-lit Modern wall (2026-12-26)
+
+The admitted same-frame wall owner and displayed VGA palette now drive a
+bounded PBR wall base-color scale under an explicit opt-in. Original-media
+fixtures improve wall RGB error at bootstrap, the west entrance turn, and
+T447 while retaining depth, PBR maps, and established object masks. The
+entrance wall still has substantial lighting/art error, and wider gameplay
+or DOSBox-X color parity remains open.
+
 ## Opt-in PC34 source-lit Modern floor (2026-12-26)
 
 The admitted same-frame floor owner and displayed VGA palette now drive a
