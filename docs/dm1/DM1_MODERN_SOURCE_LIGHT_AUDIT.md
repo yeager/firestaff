@@ -294,3 +294,24 @@ alongside the public projectile Modern and GL probes. Use
 projectile host and follow-up probes to measure the union mask. The
 sharp-source comparison uses `FIRESTAFF_DM1_MODERN_MOTION_BLUR=0`
 and `FIRESTAFF_DM1_MODERN_SOURCE_SPRITE_LUMINANCE=1`.
+
+## Optional wall ornament luminance
+
+`FIRESTAFF_DM1_MODERN_WALL_SOURCE_LUMINANCE=1` calibrates the shaded
+luminance of source-owned wall ornaments against their authenticated
+indexed-palette colors. It uses the same bounded HDR gain as the other
+source luminance paths. CPU and GL apply the correction only to opaque
+ornament pixels, preserving the existing material ownership and shading
+outside the mask. Adaptive exposure disables the calibration. Changing the
+option invalidates temporal history.
+
+With `FIRESTAFF_DM1_WALL_ORNAMENT_HOST_PROBE=1` and
+`FIRESTAFF_DM1_WALL_LUMINANCE_PROBE=1`, two original PC34 poses measured
+RGB MAE 26.917 to 19.219 (14,712 pixels) and 23.765 to 16.942
+(2,560 pixels). Adding `FIRESTAFF_DM1_WALL_ORNAMENT_GPU_PROBE=1` measured
+23.734 to 16.945 on GL for the latter pose. No ornament ownership changes
+were detected. The two other sampled poses contained no ornaments.
+
+These are selected static poses with TAA and adaptive exposure disabled.
+Broader dungeon coverage, temporal behavior and default enablement remain
+unverified.

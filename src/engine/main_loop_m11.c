@@ -2363,6 +2363,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     static int previousGpuTemporal;
     static int previousSourceDetail;
     static int previousMummyLuminance;
+    static int previousWallLuminance;
     static int previousSpriteLuminance;
     static int previousProjectileMotion;
     static int previousProjectileCount, previousProjectileMap;
@@ -3849,8 +3850,13 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
         getenv("FIRESTAFF_DM1_MODERN_MUMMY_SOURCE_LUMINANCE") &&
         strcmp(getenv("FIRESTAFF_DM1_MODERN_MUMMY_SOURCE_LUMINANCE"),"1")==0)
         scene.sourceMummyLuminance=1;
+    if (sourceWallBound && !adaptExposure &&
+        getenv("FIRESTAFF_DM1_MODERN_WALL_SOURCE_LUMINANCE") &&
+        strcmp(getenv("FIRESTAFF_DM1_MODERN_WALL_SOURCE_LUMINANCE"),"1")==0)
+        scene.sourceWallLuminance=1;
     cameraCut = !wasEligible || previousMap != mapIndex ||
         previousMummyLuminance != scene.sourceMummyLuminance ||
+        previousWallLuminance != scene.sourceWallLuminance ||
         previousSpriteLuminance != sourceSpriteLuminance ||
         previousProjectileMotion != sourceProjectileMotion ||
         previous.x != camera.x || previous.z != camera.z ||
@@ -4266,6 +4272,7 @@ ownership_verified:
     previousGpu = usedGpu;
     previousSourceDetail = scene.sourceSurfaceLuminance?2:scene.sourceSurfaceDetail!=NULL;
     previousMummyLuminance = scene.sourceMummyLuminance;
+    previousWallLuminance = scene.sourceWallLuminance;
     previousSpriteLuminance = sourceSpriteLuminance;
     previousProjectileMotion = sourceProjectileMotion;
     previousProjectileCount=0;

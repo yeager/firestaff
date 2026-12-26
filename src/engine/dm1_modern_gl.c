@@ -298,7 +298,7 @@ static const char fragment_shader[]=
  "uniform vec3 sourceWallColor,sourceFloorColor,sourceCeilingColor;\n"
  "uniform float sourceCeilingBounce;\n"
  "uniform float sourceStaticHdrScale;\n"
- "uniform int sourceMummyLuminance;\n"
+ "uniform int sourceMummyLuminance; uniform int sourceWallLuminance;\n"
  "uniform float pointShadowSoftness;\n"
  "void main(){ vec3 n=normalize(vNormal);\n"
  " float sourceMaterial=round(vProperties.z); vec2 uv=vUv; vec3 sourceColor=vColor;\n"
@@ -407,6 +407,13 @@ static const char fragment_shader[]=
  "   float target=(-b+sqrt(b*b+4.0*a*0.14*y))/(2.0*a);\n"
  "   float luma=dot(shaded,vec3(0.2126,0.7152,0.0722));\n"
  "   shaded*=clamp(0.5+0.5*target/max(luma,0.00001),0.6,1.6);}}\n"
+ " if(sourceWallLuminance!=0&&ornamentSample.a>0.5&&sourceMaterial==12.0){\n"
+ "  float displayY=floor(dot(ornamentSample.rgb,vec3(54,183,19))*255.0/256.0+0.5)/255.0;\n"
+ "  float y=pow(clamp(displayY,0.0,1.0),2.2);\n"
+ "  float a=2.51-2.43*y,b=0.03-0.59*y;\n"
+ "  float target=(-b+sqrt(b*b+4.0*a*0.14*y))/(2.0*a);\n"
+ "  float luma=dot(shaded,vec3(0.2126,0.7152,0.0722));\n"
+ "  shaded*=clamp(0.5+0.5*target/max(luma,0.00001),0.6,1.6); }\n"
  " if(((sourceMummyLuminance!=0&&vTint<0.0)||vTint>1.5)&&vSpriteLayer>=0.0){\n"
  "  float displayY=floor(dot(sprite.rgb,vec3(54,183,19))*255.0/256.0+0.5)/255.0;\n"
  "  float y=pow(clamp(displayY,0.0,1.0),2.2);\n"
@@ -1677,6 +1684,7 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
  uniform_integer(g,state->program,"sourceDetailActive",scene->sourceSurfaceDetail!=NULL);
  uniform_integer(g,state->program,"sourceLuminanceActive",scene->sourceSurfaceLuminance!=NULL);
  uniform_integer(g,state->program,"sourceMummyLuminance",scene->sourceMummyLuminance);
+ uniform_integer(g,state->program,"sourceWallLuminance",scene->sourceWallLuminance);
  uniform_integer(g,state->program,"sourceOrnamentMap",11);
  uniform_integer(g,state->program,"sourceOrnamentActive",scene->sourceWallOrnamentsRgba!=NULL);
  uniform3(g,state->program,"sourceWallColor",scene->materials[0].baseColor);

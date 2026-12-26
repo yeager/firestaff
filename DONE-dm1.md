@@ -14,6 +14,14 @@ when no damage is pending or the champion is dead, following CHAMPION.C
 F0320:1720-1727. The synthetic runtime regression checks that this produces
 no damage display or health change. No emulator capture was used.
 
+## Modern source wall ornament luminance
+
+CPU and GL now support opt-in bounded luminance calibration for opaque
+source-owned wall ornaments. Original PC34 static pose probes measured lower
+RGB error with unchanged ornament ownership masks. Temporal behavior and
+broader dungeon coverage remain unverified. See the source light audit for
+settings and measurements.
+
 ## DM1 F0324 party damage staging
 
 Native explosion and closing-door party damage now resolves each champion

@@ -937,6 +937,8 @@ int dm1_modern_scene_render(const Dm1ModernScene *s,const Dm1ModernCamera *camer
  int px,py;
  float fx,fz,plane,focal;
  float pointShadow[DM1_MODERN_POINT_SHADOW_BINS];
+ float wallTarget[256];
+ int wallTargetReady=0;
  EnvironmentDiffuseCache environmentCache={0};
  const float *pointShadowValues=NULL;
  if(!s||!camera||!frame||frame->width<=0||frame->height<=0||
@@ -1050,6 +1052,14 @@ int dm1_modern_scene_render(const Dm1ModernScene *s,const Dm1ModernCamera *camer
     float position[3]={x,y,z};
     shade(s,material,n,view,position,u,v,distance,pointShadowValues,
           ornament,color,n,&environmentCache);
+   }
+   if(s->sourceWallLuminance&&ornament&&material==12u){
+    if(!wallTargetReady){
+     for(unsigned i=0;i<256u;i++)wallTarget[i]=source_luminance_hdr(i);
+     wallTargetReady=1;
+    }
+    unsigned luma=(54u*ornament[0]+183u*ornament[1]+19u*ornament[2]+128u)>>8;
+    calibrate_source_luminance(color,wallTarget[luma]);
    }
    if(material==0u||material==1u||material==7u)
     for(int c=0;c<3;c++)color[c]*=sourceDetail;

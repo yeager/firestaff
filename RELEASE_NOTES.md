@@ -6,6 +6,8 @@
 
 - Apply native DM1 pending wounds independently of the damage total.
 
+- Add opt-in source luminance calibration for Modern wall ornaments.
+
 - Stage native DM1 explosion and door party damage through F0321/F0320.
 
 - Respect the Atari DM1 F0321 self-damage Ninja defense policy.

@@ -746,6 +746,50 @@ static int probe_wall_ornaments(M11_GameViewState *s)
                 mismatch+=(ids[(size_t)y*448u+x]==12u)!=(rgba[at*4u+3u]!=0);
             }
             if(mismatch)return 0;
+            if(getenv("FIRESTAFF_DM1_WALL_LUMINANCE_PROBE")){
+                static uint8_t classic[640u*400u*4u];
+                static uint16_t calibratedIds[448u*272u];
+                unsigned long long error[2]={0};
+                unsigned channels=0,changed=0;
+                int width=0,height=0;
+                if(unsetenv("FIRESTAFF_DM1_MODERN_WALL_SOURCE_LUMINANCE")||
+                   setenv("FIRESTAFF_DM1_MODERN_TAA","0",1)||
+                   setenv("FIRESTAFF_DM1_MODERN_EXPOSURE","0",1)||
+                   !M11_Render_ExpandEpxIndexedRGBA(frame,320,200,classic,640*4))return 0;
+                for(int pass=0;pass<2;pass++){
+                    const uint8_t *presented;
+                    if(pass){
+                        if(setenv("FIRESTAFF_DM1_MODERN_WALL_SOURCE_LUMINANCE","1",1))return 0;
+                        s->presentationMode=M12_PRESENTATION_V22_MODERN;
+                        int rendered=M11_MainLoop_TestPresentDm1ModernScene(s,frame)&&
+                            M11_MainLoop_TestCopyDm1ModernMaterialIds(calibratedIds,448u*272u);
+                        s->presentationMode=mode;
+                        if(!rendered)return 0;
+                    }
+                    presented=M11_Render_GetPresentedRGBA(&width,&height);
+                    if(!presented||width!=640||height!=400)return 0;
+                    for(int y=0;y<272;y++)for(int x=0;x<448;x++){
+                        size_t at=(size_t)y*448u+x;
+                        if(pass)changed+=(calibratedIds[at]==12u)!=(ids[at]==12u);
+                        if(ids[at]!=12u)continue;
+                        size_t pixel=((size_t)(y+66)*640u+x)*4u;
+                        for(int c=0;c<3;c++)
+                            error[pass]+=(unsigned)abs((int)presented[pixel+c]-classic[pixel+c]);
+                        if(!pass)channels+=3;
+                    }
+                }
+                fprintf(stderr,"WALL_LUMINANCE_HOST pose=%d baseline=%.3f calibrated=%.3f "
+                        "channels=%u mask_changes=%u\n",pose,
+                    channels?(double)error[0]/channels:0,
+                    channels?(double)error[1]/channels:0,channels,changed);
+                unsetenv("FIRESTAFF_DM1_MODERN_WALL_SOURCE_LUMINANCE");
+                if(!channels||changed||error[1]>=error[0])return 0;
+                s->presentationMode=M12_PRESENTATION_V22_MODERN;
+                int restored=M11_MainLoop_TestPresentDm1ModernScene(s,frame)&&
+                    M11_MainLoop_TestCopyDm1ModernMaterialIds(ids,448u*272u);
+                s->presentationMode=mode;
+                if(!restored)return 0;
+            }
 #ifdef FIRESTAFF_ARROW_GL
             if(pose==3&&getenv("FIRESTAFF_DM1_WALL_ORNAMENT_GPU_PROBE")) {
                 static uint8_t cpuPresented[640u*400u*4u];
@@ -793,6 +837,45 @@ static int probe_wall_ornaments(M11_GameViewState *s)
                 }
                 fprintf(stderr,"WALL_GPU color_mae=%.3f mismatch=%u\n",
                         channels?(double)error/channels:0.0,mismatch);
+                if(getenv("FIRESTAFF_DM1_WALL_LUMINANCE_PROBE")){
+                    static uint8_t classic[640u*400u*4u];
+                    unsigned long long gpuError[2]={0};
+                    unsigned gpuChannels=0,gpuChanged=0;
+                    if(!M11_Render_ExpandEpxIndexedRGBA(frame,320,200,classic,640*4))return 0;
+                    dm1_modern_backend_register_materials(arrow_gpu_render,NULL);
+                    dm1_modern_backend_register_present(arrow_gpu_present,NULL);
+                    if(setenv("FIRESTAFF_DM1_MODERN_GPU_PRESENT","1",1))return 0;
+                    for(int pass=0;pass<2;pass++){
+                        if(pass&&setenv("FIRESTAFF_DM1_MODERN_WALL_SOURCE_LUMINANCE","1",1))return 0;
+                        if(!SDL_GL_MakeCurrent(window,context))return 0;
+                        int successes=arrowGpuSuccess;
+                        s->presentationMode=M12_PRESENTATION_V22_MODERN;
+                        int rendered=M11_MainLoop_TestPresentDm1ModernScene(s,frame)&&
+                            M11_MainLoop_TestCopyDm1ModernMaterialIds(ids,448u*272u);
+                        s->presentationMode=mode;
+                        if(!rendered||arrowGpuSuccess!=successes+1)return 0;
+                        presented=M11_Render_GetPresentedRGBA(&presentedW,&presentedH);
+                        if(!presented||presentedW!=640||presentedH!=400)return 0;
+                        for(int y=0;y<272;y++)for(int x=0;x<448;x++){
+                            size_t at=(size_t)(y/2)*224u+(size_t)(x/2);
+                            size_t pixel=((size_t)(y+66)*640u+x)*4u;
+                            gpuChanged+=(ids[(size_t)y*448u+x]==12u)!=(rgba[at*4u+3u]!=0);
+                            if(!rgba[at*4u+3u])continue;
+                            for(int c=0;c<3;c++)
+                                gpuError[pass]+=(unsigned)abs((int)presented[pixel+c]-classic[pixel+c]);
+                            if(!pass)gpuChannels+=3;
+                        }
+                    }
+                    fprintf(stderr,"WALL_LUMINANCE_GPU baseline=%.3f calibrated=%.3f "
+                            "channels=%u mask_changes=%u\n",
+                        gpuChannels?(double)gpuError[0]/gpuChannels:0,
+                        gpuChannels?(double)gpuError[1]/gpuChannels:0,gpuChannels,gpuChanged);
+                    unsetenv("FIRESTAFF_DM1_MODERN_WALL_SOURCE_LUMINANCE");
+                    unsetenv("FIRESTAFF_DM1_MODERN_GPU_PRESENT");
+                    dm1_modern_backend_register_present(NULL,NULL);
+                    dm1_modern_backend_register_materials(NULL,NULL);
+                    if(!gpuChannels||gpuChanged||gpuError[1]>=gpuError[0])return 0;
+                }
                 dm1_modern_backend_register(NULL,NULL);
                 dm1_modern_gl_destroy(&arrowGl);
                 SDL_GL_DestroyContext(context);

@@ -168,6 +168,7 @@ typedef struct Dm1ModernScene {
     const uint8_t *sourceSurfaceLuminance;
     /* Calibrate the opt-in source Mummy's shaded luminance from its cutout. */
     int sourceMummyLuminance;
+    int sourceWallLuminance; /* Calibrate source-owned wall ornament shading. */
 } Dm1ModernScene;
 
 /* Build a bounded, per-owner luminance modulation page from the indexed
