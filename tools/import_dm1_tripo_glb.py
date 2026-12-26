@@ -839,7 +839,7 @@ def combine_ruster(data, indices, materials, seams):
         require(part == other, "unstable Ruster part order")
         kind = part.split("_")[0]
         x, y, z = block[:, :3].T
-        if kind in ("shell", "plate"):
+        if kind in ("shell", "plate", "scale"):
             # Wrap the source patch down the front and back of the dome.
             coords = np.column_stack((x*.691+z*.117, .81+.28*np.sin(4.65*z+1.32*y)))
             distances = np.sum((coords[:, None]-patch[None, :, :2])**2, axis=2)
@@ -853,13 +853,32 @@ def combine_ruster(data, indices, materials, seams):
             block[cyan, 10:13] = tone[cyan]*[.09, 1.48, 1.62] + [.001, .097, .128]
             if kind == "plate":
                 block[:, 10:13] = block[:, 10:13]*.61 + [.01, .111, .134]
+            if part.startswith("plate_tail") or part in ("plate_knees", "plate_spurs"):
+                block[:, 10:13] = block[:, 10:13]*.33 + [.002, .33, .397]
+            if part in ("plate_visor", "plate_haunch"):
+                block[:, 10:13] = block[:, 10:13]*.58 + [.013, .023, .039]
+            if kind == "scale":
+                # Wrap G600 silver highlights around the rounded plate above
+                # a cyan rim. The recessed cap remains visible between scales.
+                # Invert dome() from 05-ruster.pipe in native Y-up coordinates.
+                cap = np.array([0, .731, -.02])
+                t = np.radians(12)
+                r = np.array([[1, 0, 0], [0, np.cos(t), -np.sin(t)],
+                              [0, np.sin(t), np.cos(t)]])
+                dome = ((block[:, :3]-cap)@r)/[.675, .446, .924]
+                height = np.linalg.norm(dome, axis=1)
+                crest = np.clip((height-1.07)/.07, 0, 1)
+                silver = (.075+.85*tone)*[.72, .79, .90]
+                rim = (.071+.42*tone)*[.011, 1.14, 1.27]
+                block[:, 10:13] = rim+(silver-rim)*crest[:, None]
+                block[:, 10:13] *= np.clip(.76+.31*block[:, 4:5], .48, 1)
+                block[:, 8] = .21+.49*sample[:, 8]
+                block[:, 13] = .235+.21*sample[:, 13]
             if part == "shell_cap":
-                # Darken and recess the seams between the seven scutes.
-                groove = (.5 + .5*np.cos(31.3*z + 9*np.abs(x) + .46))**4
-                block[:, 10:13] *= 1 - .78*groove[:, None]
-                block[:, :3] -= .028*block[:, 3:6]*groove[:, None]
+                block[:, 10:13] = (.008+.083*tone)*[.25, .6, .89]
             block[:, 10:13] = np.clip(block[:, 10:13], 0, 1)
-            depth = {"shell_cap": .535, "plate_tail": .002}.get(part, .104)
+            depth = {"shell_cap": .085, "plate_tail": .002,
+                     "plate_tail_ridge": .002, "scale_rows": .13}.get(part, .071)
             block[:, :3] += block[:, 3:6]*(sample[:, 2:3]-.167)*depth
             block[:, 3:6] = area_normals(block[:, :3], triangles)
         else:
@@ -1570,7 +1589,7 @@ def generate(raw, creature, target=None, weld_seams=False, smooth=0, average_sea
         options.append("G596-G599 Pain Rat with partial relaxation, Bob bite and Tripo fur")
     if ruster:
         data, moving = combine_ruster(data, indices, materials, seams)
-        options.append("Ruster with Tripo carapace relief on animated Bob topology")
+        options.append("G600-G602 Ruster with Tripo relief on 90 overlapping Bob scales and jointed legs")
     if black_flame:
         data, moving = combine_black_flame(data, indices, materials, seams)
         options.append("Black Flame with Bob tongues, coals and sparks")

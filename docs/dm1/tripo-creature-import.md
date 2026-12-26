@@ -168,8 +168,12 @@ Its 4,490 triangles include a fused ground shadow and 18 open edges.
 The G601 profile shows a much longer body than the single-view study.
 The importer selects 403 raised carapace samples and transfers their depth,
 UVs, color, roughness and metallic values to the curved Bob shell and
-armor plates. The finished mesh uses Bob topology throughout. The importer
-and runtime recalculate normals on the plated surface as it moves.
+armor plates. Bob forms nine staggered rows of ten overlapping scales,
+a low brow over the eyes and a second ridge along the forked tail.
+The importer measures height from Bob's tilted shell to distinguish the
+silver crests from cyan rims and the darker seams below. The finished mesh
+uses Bob topology throughout. The importer and runtime recalculate normals
+on the plated surface as it moves.
 
 ```sh
 python3 tools/import_dm1_tripo_glb.py "$RUSTER_GLB" \
@@ -179,12 +183,12 @@ python3 tools/import_dm1_tripo_glb.py "$RUSTER_GLB" \
 
 Bob 1.3.1 evaluates `assets-v2/creatures/modern3d/bob/details/05-ruster.pipe`
 at rest and at both gait extremes. Each step raises three alternating
-feet, moving the claws with their legs and swaying the green feelers and
-blue fork. G600 repeats on attack, so the existing forward lunge remains.
+feet, moving both hooked claws on each foot with their legs and swaying
+the green feelers and blue fork. G600 repeats on attack, so the existing forward lunge remains.
 The front and rear frames measure 48 by 49 pixels and the profile 80 by
 49. Both renderers use their shared height to preserve the long body.
 
-Bob reports 75 closed components, 2,862 vertices and 5,424 triangles
+Bob reports 162 closed components, 3,048 vertices and 5,448 triangles
 at rest, at both stride extremes and on attack. The mottling on the
 sides and back reuses the frontal sample patch. Fine texture and the
 individual joints are interpretations of G600 through G602.
