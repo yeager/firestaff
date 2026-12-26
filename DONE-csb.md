@@ -1,3 +1,19 @@
+## CSB Modern floor chest
+
+The F31 C09 subtype-0 floor chest now uses the existing shared Tripo
+chest geometry. ReDMCSB G0209/F0115 selects native bitmap 498 and its
+mirror predicate. The 47 by 27 source dimensions set the scene scale.
+The adapter preserves imported normals, maps source color luminance to
+the active CSB palette, and uses the imported roughness for shading.
+Other floor objects retain their existing paths.
+
+The focused test checks the 9,000-vertex triangle stream, reflected
+winding, height, UV bounds and palette validation. The F31E/J GPU probes
+passed on hardware and Mesa, changing 4,552 and 4,562 pixels respectively
+when the chest was inserted into a source scene. Removing it restored
+the frame exactly. The controlled capture was visually inspected.
+Matched live placement and the palette interpretation remain open.
+
 ## CSB Modern actor texture reuse
 
 The viewport assigns a new texture identity when it generates a shared

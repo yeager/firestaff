@@ -15,6 +15,7 @@
 #include "csb_v22_tripo_skeleton.h"
 #include "csb_v22_tripo_golem.h"
 #include "csb_v22_shared_creature.h"
+#include "csb_v22_shared_chest.h"
 #include "csb_v1_viewport_pc34_compat.h"
 
 #include <stdlib.h>
@@ -99,6 +100,11 @@ typedef struct CSB_V22_GLViewportState {
     int shared_texture_valid[CSB_V22_SHARED_CREATURE_COUNT];
     uint64_t shared_texture_id[CSB_V22_SHARED_CREATURE_COUNT];
     uint64_t next_texture_id;
+    float *chest_templates[2];
+    int chest_vertex_count[2], chest_texture_valid;
+    uint64_t chest_texture_id;
+    uint8_t chest_color[CSB_V22_CHEST_TEXTURE_BYTES];
+    uint8_t chest_detail[CSB_V22_CHEST_TEXTURE_BYTES];
     float *tripo_world[CSB_V22_GL_MAX_ACTORS];
     int tripo_world_pose[CSB_V22_GL_MAX_ACTORS];
     float tripo_world_x[CSB_V22_GL_MAX_ACTORS], tripo_world_z[CSB_V22_GL_MAX_ACTORS];
@@ -151,6 +157,7 @@ void csb_v22_gl_viewport_close(CSB_V22_GLViewport *viewport)
         free(state->shared_templates[slot]);
     for (slot = 0; slot < CSB_V22_SHARED_CREATURE_COUNT; ++slot)
         free(state->shared_rgba[slot]);
+    for (slot = 0; slot < 2; ++slot) free(state->chest_templates[slot]);
     for (slot = 0; slot < CSB_V22_GL_MAX_ACTORS; ++slot)
         free(state->tripo_world[slot]);
     if (state->creature_aspects)
@@ -395,6 +402,7 @@ static int prepare_scene_actors(
         int slot;
         state->tripo_texture_valid = 0;
         state->tripo_golem_texture_valid = 0;
+        state->chest_texture_valid = 0;
         memset(state->shared_texture_valid, 0, sizeof(state->shared_texture_valid));
         for (slot = 0; slot < CSB_V22_VIEWPORT_CREATURE_ASPECTS; ++slot)
             if (state->creature_aspects[slot])
@@ -437,6 +445,63 @@ static int prepare_scene_actors(
                  * the floor while separating them in the 3D view. */
                 actor_x += (float)shift_x * depth_scale * 0.010f;
                 actor_z += (float)shift_y * 0.025f;
+            }
+            if (group->type == 9 && group->object_subtype == 0 &&
+                native_graphic == 498) {
+                const size_t capacity = CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES * 8u;
+                CSB_V22_ActorPacket *packet = &state->actor_packets[count];
+                int pose = !!mirror, world_pose = -1000 - pose;
+                if (!state->chest_templates[pose]) {
+                    state->chest_templates[pose] = malloc(capacity * sizeof(float));
+                    if (!state->chest_templates[pose] ||
+                        !csb_v22_shared_chest_build(pose, state->chest_templates[pose],
+                            capacity, &state->chest_vertex_count[pose])) {
+                        free(state->chest_templates[pose]);
+                        state->chest_templates[pose] = NULL;
+                        return -1;
+                    }
+                }
+                if (!state->chest_texture_valid) {
+                    if (!csb_v22_shared_chest_textures(active_palette_rgb6,
+                            state->chest_color, state->chest_detail,
+                            sizeof(state->chest_color)) ||
+                        ++state->next_texture_id == 0) return -1;
+                    state->chest_texture_id = state->next_texture_id;
+                    state->chest_texture_valid = 1;
+                }
+                if (!state->tripo_world[count])
+                    state->tripo_world[count] = malloc(capacity * sizeof(float));
+                if (!state->tripo_world[count]) return -1;
+                int vertices = state->chest_vertex_count[pose];
+                if (state->tripo_world_pose[count] != world_pose ||
+                    state->tripo_world_x[count] != actor_x ||
+                    state->tripo_world_z[count] != actor_z) {
+                    memcpy(state->tripo_world[count], state->chest_templates[pose],
+                           (size_t)vertices * 8u * sizeof(float));
+                    for (int vertex = 0; vertex < vertices; ++vertex) {
+                        state->tripo_world[count][vertex*8] += actor_x;
+                        state->tripo_world[count][vertex*8+2] += actor_z;
+                    }
+                    state->tripo_world_pose[count] = world_pose;
+                    state->tripo_world_x[count] = actor_x;
+                    state->tripo_world_z[count] = actor_z;
+                }
+                packet->vertex_count = vertices;
+                packet->extended_vertices = state->tripo_world[count];
+                packet->extended_shape_id = UINT32_C(0x43485300) + (uint32_t)pose;
+                draws[count].packet = packet;
+                draws[count].rgba = state->chest_color;
+                draws[count].rgba_size = sizeof(state->chest_color);
+                draws[count].detail_rgba = state->chest_detail;
+                draws[count].detail_size = sizeof(state->chest_detail);
+                draws[count].texture_id = state->chest_texture_id;
+                draws[count].width = CSB_V22_CHEST_TEXTURE_WIDTH;
+                draws[count].height = CSB_V22_CHEST_TEXTURE_HEIGHT;
+                draws[count].metallic = 0.25f;
+                draws[count].actor_key =
+                    (((uint32_t)group->handle & 0x3fffu) << 2) | 1u;
+                ++count;
+                continue;
             }
             slot = 10 + native_graphic - 498;
             if (mirror) {

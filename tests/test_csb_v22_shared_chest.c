@@ -1,0 +1,50 @@
+#include "csb_v22_shared_chest.h"
+#include "csb_v22_actor_packet.h"
+#include <assert.h>
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+
+int main(void)
+{
+    size_t capacity = CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES * 8u;
+    float *front = malloc(capacity * sizeof(float));
+    float *mirror = malloc(capacity * sizeof(float));
+    uint8_t *color = malloc(CSB_V22_CHEST_TEXTURE_BYTES);
+    uint8_t *detail = malloc(CSB_V22_CHEST_TEXTURE_BYTES);
+    uint8_t palette[16][3] = {{0}};
+    int n = 0, m = 0;
+    assert(front && mirror && color && detail);
+    assert(!csb_v22_shared_chest_build(0, front, 1, &n));
+    assert(!csb_v22_shared_chest_build(2, front, capacity, &n));
+    assert(csb_v22_shared_chest_build(0, front, capacity, &n));
+    assert(csb_v22_shared_chest_build(1, mirror, capacity, &m));
+    assert(n == 9000 && m == n);
+    float top = 0;
+    for (int i = 0; i < n; ++i) {
+        int j = i % 3 == 0 ? i : i % 3 == 1 ? i+1 : i-1;
+        const float *a = front + j*8, *b = mirror + i*8;
+        for (int c = 0; c < 8; ++c) assert(isfinite(b[c]));
+        assert(fabsf(a[0]+b[0]) < 0.00001f);
+        assert(fabsf(a[5]+b[5]) < 0.00001f);
+        for (int c = 1; c < 8; ++c)
+            if (c != 5) assert(fabsf(a[c]-b[c]) < 0.00001f);
+        assert(b[3] > 0 && b[3] < 1 && b[4] > 0 && b[4] < 1);
+        top = fmaxf(top, b[1]);
+    }
+    assert(fabsf(top - 0.9f*27.0f/82.0f) < 0.001f);
+    palette[11][0] = palette[11][1] = 63;
+    palette[15][0] = palette[15][1] = palette[15][2] = 63;
+    assert(!csb_v22_shared_chest_textures(palette, color, detail, 1));
+    assert(csb_v22_shared_chest_textures(palette, color, detail,
+                                         CSB_V22_CHEST_TEXTURE_BYTES));
+    for (size_t i = 3; i < CSB_V22_CHEST_TEXTURE_BYTES; i += 4)
+        assert(color[i] == 255);
+    assert(detail[3] == 0 && detail[CSB_V22_CHEST_TEXTURE_BYTES-1] == 255);
+    palette[0][0] = 64;
+    assert(!csb_v22_shared_chest_textures(palette, color, detail,
+                                          CSB_V22_CHEST_TEXTURE_BYTES));
+    free(front); free(mirror); free(color); free(detail);
+    puts("CSB shared chest geometry, mirror and palette passed");
+    return 0;
+}
