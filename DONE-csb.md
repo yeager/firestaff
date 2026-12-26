@@ -10042,3 +10042,20 @@ EN/JP original-media and Mesa GL probes passed. Private before/after
 captures show the reduced warm cast in the tested corridor. This is
 an artistic calibration, and matched emulator parity and other dungeon
 palettes still require review.
+
+## CSB modern actor texture filtering
+
+Actor color and derived normal/roughness textures now use linear sampling.
+The upload extends visible color and detail one pixel into transparent
+neighbors to avoid dark filtering fringes. Source alpha and cached source
+bytes remain unchanged.
+
+The local actor detail test covers border extension, unchanged alpha,
+bounded writes and invalid sizes. F31 English/Japanese and Mesa GL probes
+passed across the source actor poses and restoration checks. Close-up
+interactive silhouette review remains open.
+
+The shared material arrays now use up to 8× anisotropic filtering when
+the GL extension is available. The EN/JP and Mesa bundled GL probes
+passed with the change. Oblique texture quality and GPU cost still
+require review across supported devices.

@@ -402,6 +402,7 @@ int csb_v22_gl_renderer_load_shared_dungeon(
     GLuint maps[3] = {0};
     GLfloat bounds[5][4];
     GLint alignment, row_length, skip_rows, skip_pixels, unpack_buffer;
+    GLfloat anisotropy = 1.0f;
     int ok = 0;
     if (!renderer || !(state = (CSB_V22_GLState *)renderer->state) ||
         !directory || !directory[0] || !rects) return 0;
@@ -426,6 +427,12 @@ int csb_v22_gl_renderer_load_shared_dungeon(
     glPixelStorei(GL_UNPACK_SKIP_ROWS, 0);
     glPixelStorei(GL_UNPACK_SKIP_PIXELS, 0);
     glGenTextures(3, maps);
+    if (SDL_GL_ExtensionSupported("GL_EXT_texture_filter_anisotropic") ||
+        SDL_GL_ExtensionSupported("GL_ARB_texture_filter_anisotropic")) {
+        GLfloat maximum = 1.0f;
+        glGetFloatv(GL_MAX_TEXTURE_MAX_ANISOTROPY_EXT, &maximum);
+        if (maximum > 1.0f) anisotropy = maximum < 8.0f ? maximum : 8.0f;
+    }
     for (int channel = 0; channel < 3; ++channel) {
         glActiveTexture(GL_TEXTURE0 + 5 + channel);
         glBindTexture(GL_TEXTURE_2D_ARRAY, maps[channel]);
@@ -437,6 +444,9 @@ int csb_v22_gl_renderer_load_shared_dungeon(
         glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
         glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_S, GL_REPEAT);
         glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_T, GL_REPEAT);
+        if (anisotropy > 1.0f)
+            glTexParameterf(GL_TEXTURE_2D_ARRAY,
+                            GL_TEXTURE_MAX_ANISOTROPY_EXT, anisotropy);
         for (int layer = 0; layer < 4; ++layer) {
             SDL_Surface *image = shared_map_surface(directory, names[layer],
                                                      channels[channel]);
@@ -708,10 +718,10 @@ int csb_v22_gl_renderer_create(
     for (int i = 0; i < CSB_V22_GL_MAX_ACTORS; ++i) {
         upload_texture(state->actor_textures[i].id, GL_SRGB8_ALPHA8, 1, 1,
                        GL_RGBA, GL_UNSIGNED_BYTE, empty_actor,
-                       GL_NEAREST, GL_CLAMP_TO_EDGE);
+                       GL_LINEAR, GL_CLAMP_TO_EDGE);
         upload_texture(state->actor_textures[i].detail_id, GL_RGBA8, 1, 1,
                        GL_RGBA, GL_UNSIGNED_BYTE, flat_detail,
-                       GL_NEAREST, GL_CLAMP_TO_EDGE);
+                       GL_LINEAR, GL_CLAMP_TO_EDGE);
     }
     glGenFramebuffers(3, framebuffers);
     state->hdr_fbo = framebuffers[0];
@@ -1021,6 +1031,7 @@ static GLuint actor_texture_for_draw(CSB_V22_GLState *state,
 {
     CSB_V22_GLActorTexture *chosen = NULL;
     uint8_t detail[CSB_V22_GL_ACTOR_MAX_RGBA_BYTES];
+    uint8_t filtered[CSB_V22_GL_ACTOR_MAX_RGBA_BYTES];
     size_t bytes = (size_t)actor->width * actor->height * 4u;
     int slot;
     if (!detail_id || bytes > sizeof(detail)) return 0;
@@ -1042,10 +1053,14 @@ static GLuint actor_texture_for_draw(CSB_V22_GLState *state,
     if (!csb_v22_actor_detail_build(actor->rgba, actor->rgba_size,
                                     actor->width, actor->height,
                                     detail, sizeof(detail))) return 0;
+    memcpy(filtered, actor->rgba, bytes);
+    if (!csb_v22_actor_detail_extend_border(
+            filtered, bytes, actor->width, actor->height,
+            detail, sizeof(detail))) return 0;
     glBindTexture(GL_TEXTURE_2D, chosen->id);
     glTexImage2D(GL_TEXTURE_2D, 0, GL_SRGB8_ALPHA8,
                  actor->width, actor->height, 0, GL_RGBA,
-                 GL_UNSIGNED_BYTE, actor->rgba);
+                 GL_UNSIGNED_BYTE, filtered);
     if (glGetError() != GL_NO_ERROR) return 0;
     glBindTexture(GL_TEXTURE_2D, chosen->detail_id);
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8,

@@ -68,6 +68,19 @@ int main(void)
             wide_detail, sizeof(wide_detail)));
     }
     {
+        uint8_t color[5 * 4] = {0, 0, 0, 0, 10, 20, 30, 255,
+                                0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
+        uint8_t normal[sizeof(color)] = {0};
+        normal[4] = 128; normal[5] = 129; normal[6] = 255; normal[7] = 200;
+        assert(csb_v22_actor_detail_extend_border(
+            color, sizeof(color), 5, 1, normal, sizeof(normal)));
+        assert(color[0] == 10 && color[1] == 20 && color[2] == 30 && color[3] == 0);
+        assert(color[8] == 10 && color[11] == 0 && normal[11] == 200);
+        assert(color[12] == 0 && normal[15] == 0);
+        assert(!csb_v22_actor_detail_extend_border(
+            color, sizeof(color) - 1u, 5, 1, normal, sizeof(normal)));
+    }
+    {
         uint8_t tall_albedo[101 * 4];
         uint8_t tall_detail[sizeof(tall_albedo)];
         memset(tall_albedo, 128, sizeof(tall_albedo));

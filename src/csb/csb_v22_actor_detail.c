@@ -78,3 +78,35 @@ int csb_v22_actor_detail_build(const uint8_t *albedo_rgba,
     }
     return 1;
 }
+
+int csb_v22_actor_detail_extend_border(uint8_t *albedo_rgba,
+                                      size_t albedo_size, int width, int height,
+                                      uint8_t *detail_rgba, size_t detail_size)
+{
+    static const int offsets[8][2] = {
+        {-1, 0}, {1, 0}, {0, -1}, {0, 1},
+        {-1, -1}, {1, -1}, {-1, 1}, {1, 1}
+    };
+    size_t bytes;
+    if (!albedo_rgba || !detail_rgba || albedo_rgba == detail_rgba ||
+        width < 1 || height < 1 || width > 160 || height > 112) return 0;
+    bytes = (size_t)width * (size_t)height * 4u;
+    if (albedo_size < bytes || detail_size < bytes) return 0;
+    for (int y = 0; y < height; ++y) {
+        for (int x = 0; x < width; ++x) {
+            size_t dst = ((size_t)y * width + x) * 4u;
+            if (albedo_rgba[dst + 3u]) continue;
+            for (int n = 0; n < 8; ++n) {
+                int nx = x + offsets[n][0], ny = y + offsets[n][1];
+                size_t src;
+                if (nx < 0 || nx >= width || ny < 0 || ny >= height) continue;
+                src = ((size_t)ny * width + nx) * 4u;
+                if (!albedo_rgba[src + 3u]) continue;
+                memcpy(albedo_rgba + dst, albedo_rgba + src, 3u);
+                memcpy(detail_rgba + dst, detail_rgba + src, 4u);
+                break;
+            }
+        }
+    }
+    return 1;
+}

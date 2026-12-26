@@ -13,6 +13,8 @@ The renderer loads base color as sRGB and normal and ORM as linear data.
 It resamples the 2048px exports to 1024px mipmapped array layers to limit
 GPU memory use. Floor, ceiling, wall and door atlas regions select the
 corresponding material. Source alpha still controls holes and cutouts.
+Supported GPUs use up to 8× anisotropic filtering for the shared maps.
+Other devices retain trilinear mip filtering.
 Actors, pits and fields retain their source-derived materials.
 The floor, ceiling and wall colors are tinted toward the active source
 palette while retaining the shared maps' luminance detail. Iron doors
