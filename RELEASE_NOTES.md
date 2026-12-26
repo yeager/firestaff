@@ -11,6 +11,8 @@
 
 - Articulate the Modern DM1 Rockpile’s stones and timber to reveal its
   eye and lightning arcs during the attack.
+- Preserve distinct source timer slots for DM2 spell effects and missile
+  backlinks when multiple effects are active.
 
 - Restore the Swamp Slime’s five curling siphons and distinct attack lash
   using the reviewed Tripo mantle and Bob geometry.

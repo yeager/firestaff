@@ -55,6 +55,7 @@ int main(void)
             fireball.applied && fireball.cast.cast_success &&
             fireball.cast.spell_index == 16 &&
             dm2_v1_runtime_live_missile_timer_receipt(fireball.missile_record, &before) &&
+            before.timer_index != 0u &&
             dm2_v1_runtime_live_missile_selector_context(
                 &dungeon, &pools, &loader));
     {

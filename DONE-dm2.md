@@ -4555,3 +4555,9 @@ requeuing light and verifies distinct slots.
 The spell cast timer admission path now allocates free source slots as well.
 The source-lock fixture checks simultaneous casts and light continuation
 ownership. The test-only cast build passed 178 checks.
+
+Live spell missiles now store the allocated source slot in DB14::w6.
+The authentic DOS reflector regression verifies a Fireball with a nonzero
+slot while another spell timer is active, then checks the reflected path.
+The DOS saved-target Fireball damage regression also passed. Both tests
+use seeded poses and do not establish natural encounter parity.

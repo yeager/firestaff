@@ -5852,7 +5852,7 @@ static int dm2_runtime_spell_create_missile(
     uint8_t *record;
     int map, x, y, dir, timer_step, damage, kinetic_energy, effect;
     int mana_after, mp_bonus, accuracy;
-    uint16_t object;
+    uint16_t object, source_slot = UINT16_MAX;
 
     if (out_record) *out_record = -1;
     if (out_object) *out_object = 0u;
@@ -5960,15 +5960,15 @@ static int dm2_runtime_spell_create_missile(
     timer.value_a = record_handle;
     timer.value_b = (int16_t)((x & 0x1f) | ((y & 0x1f) << 5) |
                               ((dir & 3) << 10) | ((timer_step & 0xf) << 12));
-    *out_ticket = dm2_v1_source_timer_enqueue_ticketed(
-        &rt->timer_queue, &timer, 0u, &result);
+    result = dm2_v1_source_timer_enqueue_allocated(
+        &rt->timer_queue, &timer, &source_slot, out_ticket);
     if (result != DM2_V1_SOURCE_TIMER_OK || *out_ticket == 0u) {
         if (out_failure_stage) *out_failure_stage = 7;
         goto missile_cast_rollback;
     }
-    /* Newly-created runtime timers use source index zero, matching the
-     * queue's source-index contract and the STEP_MISSILE owner check. */
-    dm2_runtime_record_wr16(rt, record + 6, 0u);
+    /* DB14::w6 owns the source timer slot returned by QUEUE_TIMER.
+     * STEP_MISSILE checks this backlink when the timer is dispatched. */
+    dm2_runtime_record_wr16(rt, record + 6, source_slot);
     /* GAME_LOAD keeps a decoded pool beside the original c_map bytes.
      * Reusing a free DB14 slot changes the pool record, but the raw slot
      * still holds its saved payload. STEP_MISSILE checks both views of the
