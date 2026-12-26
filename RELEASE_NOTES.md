@@ -2,6 +2,9 @@
 
 - Fix DM2 poison damage with no champion being recruited and preserve
   the active hero damage timer when processing poison.
+- Keep the DM1 Stone Golem’s club attached to its grip during attacks and
+  apply source-derived mineral shading.
+
 - Parallelize Modern DM1 CPU fallback shading across up to eight workers.
   Set `FIRESTAFF_DM1_CPU_WORKERS` to 1–8 to tune the limit.
 
