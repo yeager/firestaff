@@ -10018,3 +10018,16 @@ fields. Each side preserves the F0115 fluxcage-before-teleporter order.
 The F31 English/Japanese original-media GL probes and Mesa passed,
 including full viewport comparisons of both sides and the center.
 Foreground objects and exact original RNG timing remain open.
+
+## CSB bundled modern materials
+
+The Linux V2.2 viewport now resolves the shared PBR maps and generated
+HDR environment from the installed resource directory or the developer
+source tree. Explicit overrides and empty values support diagnostics.
+Original mode remains independent and missing resources use source data.
+
+The F31 English/Japanese and Mesa GL probes verified automatic loading
+of each resource and their combined output. An executable staged under
+an isolated install prefix also loaded the resources with the source
+path unavailable. CMake configuration generated the expected install
+rules. Full application builds and interactive visual review remain open.

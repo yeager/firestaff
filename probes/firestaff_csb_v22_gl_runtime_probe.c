@@ -101,6 +101,9 @@ static int compare_milliseconds(const void *left, const void *right)
 
 int main(int argc, char **argv)
 {
+    /* Baseline comparisons use source materials even in a bundled build. */
+    SDL_setenv_unsafe("FIRESTAFF_CSB_PBR_DIR", "", 1);
+    SDL_setenv_unsafe("FIRESTAFF_CSB_HDRI", "", 1);
     CSB_V1_DungeonData dungeon;
     CSB_V1_RuntimeProfile *runtime = NULL;
     CSB_V1_BootProfile *profile = NULL;
@@ -1066,6 +1069,37 @@ int main(int argc, char **argv)
                                   &viewport_quads) ||
         viewport_quads != 78 || memcmp(first, second, pixels) != 0)
         goto cleanup;
+    if (getenv("FIRESTAFF_CSB_BUNDLED_TEST")) {
+        CSB_V22_GLViewport bundle = {0};
+        SDL_unsetenv_unsafe("FIRESTAFF_CSB_HDRI");
+        SDL_unsetenv_unsafe("FIRESTAFF_CSB_PBR_DIR");
+        int opened = csb_v22_gl_viewport_open(&bundle, WIDTH, HEIGHT,
+                                              profile, initial_palette);
+        int drawn = opened && csb_v22_gl_viewport_draw(
+            &bundle, profile, runtime, initial_palette, view_projection,
+            saved, pixels, WIDTH * 4, &viewport_quads);
+        csb_v22_gl_viewport_close(&bundle);
+        if (!drawn || memcmp(second, saved, pixels) == 0) goto cleanup;
+        SDL_setenv_unsafe("FIRESTAFF_CSB_HDRI", "", 1);
+        opened = csb_v22_gl_viewport_open(&bundle, WIDTH, HEIGHT,
+                                         profile, initial_palette);
+        drawn = opened && csb_v22_gl_viewport_draw(
+            &bundle, profile, runtime, initial_palette, view_projection,
+            saved, pixels, WIDTH * 4, &viewport_quads);
+        csb_v22_gl_viewport_close(&bundle);
+        if (!drawn || memcmp(second, saved, pixels) == 0) goto cleanup;
+        SDL_unsetenv_unsafe("FIRESTAFF_CSB_HDRI");
+        SDL_setenv_unsafe("FIRESTAFF_CSB_PBR_DIR", "", 1);
+        opened = csb_v22_gl_viewport_open(&bundle, WIDTH, HEIGHT,
+                                         profile, initial_palette);
+        drawn = opened && csb_v22_gl_viewport_draw(
+            &bundle, profile, runtime, initial_palette, view_projection,
+            saved, pixels, WIDTH * 4, &viewport_quads);
+        csb_v22_gl_viewport_close(&bundle);
+        if (!drawn || memcmp(second, saved, pixels) == 0) goto cleanup;
+        SDL_setenv_unsafe("FIRESTAFF_CSB_HDRI", "", 1);
+        puts("CSB bundled materials and HDR lighting: automatic loading verified.");
+    }
     {
         const char *hdr_path = getenv("FIRESTAFF_CSB_HDRI_TEST");
         if (hdr_path && hdr_path[0]) {
@@ -1073,7 +1107,7 @@ int main(int argc, char **argv)
             int opened = SDL_setenv_unsafe("FIRESTAFF_CSB_HDRI", hdr_path, 1) == 0 &&
                 csb_v22_gl_viewport_open(&hdr_viewport, WIDTH, HEIGHT,
                                          profile, initial_palette);
-            SDL_unsetenv_unsafe("FIRESTAFF_CSB_HDRI");
+            SDL_setenv_unsafe("FIRESTAFF_CSB_HDRI", "", 1);
             int drawn = opened && csb_v22_gl_viewport_draw(
                 &hdr_viewport, profile, runtime, initial_palette,
                 view_projection, saved, pixels, WIDTH * 4, &viewport_quads);
