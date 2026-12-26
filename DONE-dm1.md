@@ -11376,3 +11376,12 @@ Sixty original-PC34 controlled poses preserved source pixels when the
 door square was removed and restored. Thirteen presented on GL,
 including Hall (6,14,N). Near-door and missing-ownership controls
 remained guarded. See docs/dm1/DM1_MODERN_LIVE_D1_PANEL_GATE.md.
+
+## Modern procedural creature geometry
+
+The standalone Modern mesh builder covers all 27 PC34 C000–C026 creature
+IDs from DUNVIEW.C G0219. It provides indexed geometry, normals, UVs,
+material parameters and phase-driven poses in local coordinates. The
+anatomy and colors are original interpretations of the indexed sprites.
+The focused test checks all IDs, bounds, materials and animation phases.
+Runtime presentation and visual acceptance are tracked separately.

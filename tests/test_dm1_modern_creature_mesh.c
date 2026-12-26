@@ -1,0 +1,42 @@
+#include "dm1_modern_creature_mesh.h"
+#include <math.h>
+#include <stdio.h>
+#include <string.h>
+
+#define CHECK(x) do {if(!(x)){fprintf(stderr,"FAIL line %d: %s\n",__LINE__,#x);return 1;}}while(0)
+static DM1ModernCreatureMesh a,b;
+int main(void){
+ CHECK(!dm1_modern_creature_name(-1)&&!dm1_modern_creature_name(27));
+ CHECK(!dm1_modern_creature_mesh_build(-1,0,&a)&&!a.vertexCount&&!a.indexCount);
+ CHECK(!dm1_modern_creature_mesh_build(27,0,&a));
+ CHECK(!dm1_modern_creature_mesh_build(0,NAN,&a));
+ for(int t=0;t<27;t++){
+  CHECK(dm1_modern_creature_name(t));
+  CHECK(dm1_modern_creature_mesh_build(t,0.4f,&a));
+  CHECK(a.vertexCount>30&&a.vertexCount<=DM1_MODERN_CREATURE_MAX_VERTICES);
+  CHECK(a.indexCount>0&&a.indexCount<=DM1_MODERN_CREATURE_MAX_INDICES&&a.indexCount%3==0);
+  float low=100,high=-100;unsigned used=0;
+  for(unsigned i=0;i<a.vertexCount;i++){
+   const DM1ModernCreatureVertex *p=a.vertices+i;
+   CHECK(isfinite(p->x)&&isfinite(p->y)&&isfinite(p->z));
+   CHECK(fabsf(p->nx*p->nx+p->ny*p->ny+p->nz*p->nz-1)<0.001f);
+   CHECK(p->material<4);used|=1u<<p->material;
+   low=fminf(low,p->y);high=fmaxf(high,p->y);
+  }
+  CHECK(fabsf(low)<0.001f&&fabsf(high-1.8f)<0.001f);
+  CHECK(used&1u);
+  for(unsigned i=0;i<a.indexCount;i++)CHECK(a.indices[i]<a.vertexCount);
+  for(int m=0;m<4;m++){
+   DM1ModernCreatureMaterial mat;
+   CHECK(dm1_modern_creature_material(t,m,&mat));
+   for(int c=0;c<3;c++)CHECK(mat.baseColor[c]>=0&&mat.baseColor[c]<=1);
+   CHECK(mat.roughness>0&&mat.roughness<=1&&mat.metallic>=0&&mat.metallic<=1);
+  }
+  CHECK(dm1_modern_creature_mesh_build(t,2.2f,&b));
+  if(t!=7)CHECK(a.vertexCount!=b.vertexCount||
+     memcmp(a.vertices,b.vertices,a.vertexCount*sizeof(a.vertices[0]))!=0);
+ }
+ CHECK(!dm1_modern_creature_material(0,4,NULL));
+ puts("PASS all 27 DM1 creature meshes, materials and animation phases");
+ return 0;
+}

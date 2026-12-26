@@ -9844,3 +9844,6 @@ through $D1F6. Interactive native movement remains under verification.
 
 - DM1 PC34 FUSE now retains the native group identity across ending updates
   when changing its creature type.
+
+- Modern DM1 adds procedural 3D geometry and animated poses for the full
+  27-creature PC34 roster. Runtime visual verification remains in progress.
