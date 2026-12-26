@@ -2014,7 +2014,7 @@ int main(int argc, char **argv)
                             rgba[right] = hold;
                         }
                     }
-            if (!csb_v22_mummy_mesh_build(
+            if (!csb_v22_creature_volume_mesh_build(
                     rgba, (size_t)width * height * 4u, width, height,
                     mummy_mesh) ||
                 !csb_v22_scene_creature_position_pc34(
