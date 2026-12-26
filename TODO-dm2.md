@@ -5383,6 +5383,12 @@ viewport RGB pixels match the direct-pose phase count, so ordinary movement
 does not restore the large cyan blink at this pose. The later photographed
 foreground fragments still need an identified pose and matched capture.
 
+The separately mounted FM Towns archive now has a focused New Game walk and
+four-phase indexed viewport gate at the same pose: at most 113 of 30,464
+pixels change. Compare the FM Towns executable's same route, tick and RGB
+palette before claiming cross-edition visual parity. The later photographed
+foreground fragments remain unlocalized.
+
 A local DOSBox-X recapture of the authenticated New Game startup corridor
 reproduces the earlier original-executable first cave frame byte for byte.
 The current Firestaff walk has a closely overlapping nonblack cave silhouette
@@ -5804,6 +5810,13 @@ route, the Macintosh spell path, and a matched original-executable trace
 remain open.
 
 ## DM2 V2 3D rendering
+
+The separate original generated cavern material study has verified source
+hashes and reproducible local PBR exports. It remains offline: bind it only
+after source-keyed wall, floor and door face ownership is established, behind
+an explicit V2.2 experimental selector with GDAT fallback. Test seams,
+lighting, scale and GPU frame performance in the target renderer. The
+derived 2K maps are local build artifacts, not tracked runtime resources.
 
 The optional SDL3 GPU scene prototype compiles and renders a direct-lit cube
 on the local Vulkan backend. It is not connected to the playable DM2 V2

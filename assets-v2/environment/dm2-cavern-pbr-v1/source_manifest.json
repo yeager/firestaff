@@ -1,0 +1,10 @@
+{
+  "format": "firestaff-dm2-cavern-pbr-source-v1",
+  "scope": "DM2 V2.2 offline art study",
+  "source_dimensions": [1254, 1254],
+  "sources": {
+    "bluegray-metal.png": "ea836ce428df7d01eda0e6f4ae819d3c8bc1a9961258ff74acd05b55ab657c6c",
+    "floor.png": "db5c59470d66a9f167b168515a6cd223f9fdbe3b39b8a5fa07e37658450c1538",
+    "wall.png": "1c1fe8b6643554264e2119a3d7cc0ddcaef11adc01f009dd2cdbc5d1770a1b9c"
+  }
+}

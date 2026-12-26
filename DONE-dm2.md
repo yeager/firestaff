@@ -29,6 +29,13 @@ only nine viewport RGB pixels total across those phases. This closes the
 movement-route gap for this exact pose; it does not identify the later
 photographed foreground fragments or establish all-pose visual parity.
 
+The authenticated FM Towns New Game path also walks the five normal inputs
+from `(1,8,N)` to `(1,3,N)` and samples four indexed viewport phases. Its
+largest phase difference is 113 of 30,464 pixels, below the focused test's
+512-pixel large-flash gate. This covers the installed FM Towns edition's
+early corridor in Firestaff, not an aligned original-executable comparison
+or palette changes outside the indexed viewport.
+
 ## DM2 physical Escape stays in the tested dungeons
 
 The physical Escape key no longer invokes Firestaff's Return to Launcher
@@ -4338,3 +4345,15 @@ zero HP, cleared inventory, surviving leader selection, and rollback when
 DB10 allocation is unavailable. A separate all-dead fixture verifies the
 frozen runtime tick. The provisional host wait does not reproduce the DOS
 exit/restart handoff. Original media is read-only.
+
+## DM2 V2.2 offline cavern material study
+
+Three original generated source images provide ochre cave wall, ochre floor
+and blue-gray metal color studies under
+`assets-v2/environment/dm2-cavern-pbr-v1`. The tracked manifest verifies
+their 1254x1254 RGB dimensions and SHA-256 hashes. The local generator
+rebuilds 2048x2048 base-color, OpenGL normal, ORM and height maps outside
+Git. Checksums pass for all three materials; exact tiled-border checks pass
+for the repeating wall and floor maps.
+The 2K maps resample the source images and infer surface response from
+color. No DM2 runtime renderer consumes them yet.
