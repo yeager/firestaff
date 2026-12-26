@@ -136,6 +136,35 @@ turns the iris red in both renderers. The satellite eyes
 use the authored Bob arrangement, which differs from the original sprite.
 Surface normals approximate the narrowed and widened slit at its rest pose.
 
+## Rockpile (ID 7)
+
+The existing PC34-guided Tripo export of G605 has 4,500 triangles and
+SHA-256 `1df2fad58d4d6c01d55d9b5afba3e017255216e2209c8d171688832703536ae5`.
+Use the original private GLB directly. This fit also requires Bob 1.3.1 on
+`PATH` to evaluate `assets-v2/creatures/modern3d/bob/details/07-rockpile.pipe`
+at rest and on attack.
+
+```sh
+python3 tools/import_dm1_tripo_glb.py "$ROCKPILE_GLB" \
+  src/engine/dm1_modern_tripo_rockpile.inc --creature 7 --rockpile \
+  --weld-seams --average-seam-colors --smooth 10 --keep-largest \
+  --bake-normal-maps --check
+```
+
+The importer retains the 4,486-triangle connected shell, rounds the thin
+sides, and tints the stone and diagonal stake separately. Each welded vertex
+uses the averaged color, one UV and roughness/metallic sample, and a blend of
+the reshaped normal and the Tripo normal map. Bob adds twenty boulders and
+a concealed eye with wooden splinters and four red arcs. Keep the static
+stones first in the scene. The remaining vertices have per-vertex attack
+offsets. G606 grows to 64 rows from G605's 43, so the rubble is scaled by
+43/64 in the taller attack frame while the arcs extend above it.
+
+Bob reports 33 closed components for the combined 2,773-vertex,
+5,450-triangle model in both poses. The original resting views repeat
+G605. The side and rear are interpretations, and the added side stones
+remain angular at close range. The red arcs are emissive geometry.
+
 ## Mummy (ID 10) and Python setup
 
 The registered Mummy (ID 10) uses a static realistic Tripo mesh with

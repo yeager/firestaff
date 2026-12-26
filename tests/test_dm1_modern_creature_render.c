@@ -45,7 +45,7 @@ static unsigned render(int type, unsigned facing, float attack)
     p.x = p.previousX = 7.0f;
     p.z = p.previousZ = 6.5f;
     p.width = 0.85f;
-    p.height = 1.1f;
+    p.height = type == 7 ? p.width * (attack ? 1.0f : 43.0f/64.0f) : 1.1f;
     p.sourceMaskX = 0;
     p.sourceMaskY = 33;
     p.sprite = (Dm1ModernTexture){transparentSource ? transparentSprite : mask,
@@ -251,6 +251,20 @@ int main(void)
     memset(scene.environmentColor, 0, sizeof(scene.environmentColor));
 #ifdef DM1_CREATURE_RENDER_GL
     dm1_modern_gl_upload_materials(&gl, &scene);
+#endif
+    /* G605 conceals the red arcs from every side. G606 exposes them
+     * even in darkness. Request the GL color readback in both poses. */
+    motionMode = 3;
+    for (unsigned facing = 0; facing < 4; ++facing) {
+        if (!render(7, facing, 0) || red_pixels(hdr, material)) return 1;
+#ifdef DM1_CREATURE_RENDER_GL
+        if (red_pixels(gpuHdr, gpuMaterial)) return 1;
+#endif
+    }
+    if (!render(7, 3, 1) || red_pixels(hdr, material) < 60) return 1;
+    motionMode = 0;
+#ifdef DM1_CREATURE_RENDER_GL
+    if (red_pixels(gpuHdr, gpuMaterial) < 60) return 1;
     checkEmission = 1;
 #endif
     if (!render(3, 3, 0)) return 1;

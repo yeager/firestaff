@@ -228,6 +228,12 @@ class TripoGLB(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "reviewed realistic"):
             tripo.generate(pack(self.doc, self.blob), 2, weld_seams=True, realistic_giggler=True)
 
+    def test_rockpile_rejects_unreviewed_input(self):
+        with self.assertRaisesRegex(ValueError, "reviewed PC34 Rockpile"):
+            tripo.generate(pack(self.doc, self.blob), 7, weld_seams=True, smooth=10,
+                           average_seam_colors=True, keep_largest=True, bake_normals=True,
+                           rockpile=True)
+
     def test_swamp_slime_rejects_unreviewed_input(self):
         with self.assertRaisesRegex(ValueError, "reviewed realistic Swamp Slime"):
             tripo.generate(pack(self.doc, self.blob), 1, weld_seams=True,

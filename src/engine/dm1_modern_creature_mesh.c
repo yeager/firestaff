@@ -18,6 +18,7 @@ static V norm(V a){float n=sqrtf(dot(a,a));return n>1e-8f?scale(a,1/n):v(0,1,0);
 
 /* Only reviewed, generated mesh tables belong in this catalog. */
 #include "dm1_modern_tripo_swamp_slime.inc"
+#include "dm1_modern_tripo_rockpile.inc"
 #include "dm1_modern_tripo_giggler.inc"
 #include "dm1_modern_tripo_mummy.inc"
 #include "dm1_modern_tripo_pain_rat.inc"
@@ -27,6 +28,7 @@ static const DM1ModernCreatureImport *const imports[DM1_MODERN_CREATURE_TYPES]={
  [2]=&dm1_tripo_02_import,
  [3]=&dm1_tripo_03_import,
  [4]=&dm1_tripo_04_import,
+ [7]=&dm1_tripo_07_import,
  [10]=&dm1_tripo_10_import
 };
 
@@ -150,6 +152,24 @@ int dm1_modern_creature_mesh_build_pose(int t,float phase,float attack,
  const DM1ModernCreatureImport *asset=dm1_modern_creature_import(t);
  if(asset){
   if(!pose_import(asset,model,s,attack,m))return 0;
+  /* The taller G606 attack frame (64 vs 43 rows in G605) makes room
+   * for the arcs. Hold the rubble down while the eye and bolts emerge. */
+  if(t==7){
+   unsigned n=sizeof(dm1_tripo_07_motion)/sizeof(*dm1_tripo_07_motion);
+   if(n>m->vertexCount)goto fail;
+   float rise=1.0f-attack*(21.0f/64.0f);
+   for(unsigned j=0;j<m->vertexCount-n;j++){
+    DM1ModernCreatureVertex *p=m->vertices+j;
+    p->y*=rise;
+    V normal=norm(v(p->nx,p->ny/rise,p->nz));
+    p->nx=normal.x;p->ny=normal.y;p->nz=normal.z;
+   }
+   for(unsigned j=0;j<n;j++){
+    DM1ModernCreatureVertex *p=m->vertices+m->vertexCount-n+j;
+    const float *d=dm1_tripo_07_motion[j];
+    p->x+=attack*(d[0]+m->shearX*d[1]);p->y+=attack*d[1];p->z+=attack*(d[2]+m->shearZ*d[1]);
+   }
+  }
   /* The slime's siphons fan out as its mantle lunges forward. */
   if(t==1){
    unsigned start=model->point+bobParts[model->part].vertices;

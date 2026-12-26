@@ -533,6 +533,98 @@ def tint_realistic_mummy(data, indices, seams):
             sample[:] = adjusted
 
 
+def combine_rockpile(data, indices, materials, seams):
+    """Surround the G605 shell with rubble and add the concealed G606 eye."""
+    import subprocess
+    import tempfile
+    if __package__:
+        from .bake_dm1_bob_creatures import SCENES, ROOT, SCALE, evaluate
+    else:
+        from bake_dm1_bob_creatures import SCENES, ROOT, SCALE, evaluate
+
+    def area_normals(xyz, triangles):
+        faces = np.array(triangles).reshape(-1, 3)
+        a, b, c = xyz[faces].transpose(1, 0, 2)
+        normals = np.zeros_like(xyz)
+        cross = np.cross(b-a, c-a)
+        for column in faces.T:
+            np.add.at(normals, column, cross)
+        return normalized(normals)
+
+    require(len(materials) == 1 and len(indices) == 4486*3, "unexpected Rockpile hull")
+    # Round off the shelves on the single-view reconstruction. Its ridge is
+    # behind the centre of its bounding box. Keep the two timber tips proud.
+    x, y, z = data[:, :3].T.copy()
+    center_z = z + .15
+    radius = np.sqrt(np.clip(1 - .88*(x/1.38)**2 - .31*(y/1.8)**2, .09, 1))
+    z = 1.14*radius*np.tanh(center_z*3.1)
+    data[:, 2] = z
+    edge = center_z/.52
+    data[:, 0] = x * np.exp(-.44*edge**2) + .043*x * np.cos(13*z+5*y)
+    data[:, 1] = y * np.exp(-.41*edge**2) + .066*abs(x) * np.sin(12*z+3*y) * y
+    data[:, 1] -= data[:, 1].min()
+    data[:, 1] *= 1.8 / data[:, 1].max()
+    normals = area_normals(data[:, :3], indices)
+    data[:, 3:6] = normalized(.78*normals + .22*data[:, 3:6])
+
+    # The source palette separates the amber stake from the grey boulders.
+    rgb = data[:, 10:13]
+    timber = ((rgb[:, 0] > rgb[:, 1]*1.65) & (rgb[:, 0] > .028) &
+              (((x < -.25) & (y > .99)) | ((x > .02) & (x < .83) & (y < .56))))
+    luminance = rgb @ [.213, .715, .072]
+    grey = np.clip(.049 + .74*luminance, .08, .51)
+    rgb[:] = grey[:, None] * [.81, .89, 1]
+    rgb[timber] = np.clip(luminance[timber, None]*2.1 + .09, .08, .42)*[.84, .275, .04]
+    data[:, 8] = .54 + .45*data[:, 8]
+    data[:, 13] *= .35
+    # The welded, color-averaged mantle has one posed sample per vertex.
+    # Split corners still contain the original shell's normals and colors.
+    seams.clear()
+
+    try:
+        version = subprocess.check_output(["bob", "version"], text=True).splitlines()[0]
+        require(version == "bob 1.3.1", "Rockpile requires Bob 1.3.1")
+        with tempfile.TemporaryDirectory(dir=ROOT) as work:
+            script = Path(work) / "07-rockpile.pipe"
+            script.write_bytes((SCENES / "details" / script.name).read_bytes())
+            rest, strike = (evaluate(script, 0, hit) for hit in (0, 1))
+    except subprocess.CalledProcessError as error:
+        raise ValueError("Bob failed to evaluate the Rockpile") from error
+    require(rest.keys() == strike.keys(), "incomplete Rockpile attack")
+    materials["bark"] = (1, np.zeros(3))
+    materials["eye"] = (2, np.array([.58, .48, .32]))
+    materials["sparks"] = (3, np.array([1.3, .014, .003]))
+    styles = {
+        "stone": (0, [.22, .25, .29], .72), "wood": (1, [.31, .07, .009], .66),
+        "pupil": (1, [.004, .003, .008], .48), "iris": (2, [.87, .9, .82], .28),
+        "spark": (3, [.9, .05, .01], .18),
+    }
+    moving = []
+    for part, (points, triangles) in rest.items():
+        hit, alt = strike[part]
+        require(alt == triangles and len(points) == len(hit), "unstable pose for " + part)
+        require(all(0 <= y <= 1.8*SCALE for _, y, _ in points + hit),
+                "Rockpile part outside frame: " + part)
+        block = np.zeros((len(points), 14))
+        block[:, :3] = np.array(points)/SCALE
+        block[:, 3:6] = area_normals(block[:, :3], triangles)
+        block[:, 6] = .5 + np.arctan2(block[:, 0], block[:, 2])/(2*np.pi)
+        block[:, 7] = block[:, 1]/1.8
+        kind = part.split("_")[0]
+        block[:, 9], block[:, 10:13], block[:, 8] = styles[kind]
+        if kind == "stone":
+            require(not moving and points == hit, "static rubble must precede moving parts")
+            grain = np.sin(block[:, :1]*19 + block[:, 1:2]*5)
+            block[:, 10:13] *= np.clip(.81 + .55*grain, .37, 1.44)
+        else:
+            moving.extend((np.array(hit)-points)/SCALE)
+        indices.extend((np.array(triangles)+len(data)).tolist())
+        data = np.vstack((data, block))
+    require(moving and len(indices) <= MAX_FACES*3 and len(data) <= MAX_VERTICES,
+            "Rockpile exceeds native limits or has no strike")
+    return data, moving
+
+
 def combine_swamp_slime(data, indices, materials, seams):
     """Fit the Tripo mantle to Bob's flared base and keep the curled siphons."""
     # The reviewed LOD has one doubled, oppositely wound triangle sticking
@@ -766,7 +858,7 @@ def floats(values):
 def generate(raw, creature, target=None, weld_seams=False, smooth=0, average_seam_colors=False,
              keep_largest=False, fit_bob_depth=False, item=None, correct_four_view_giggler=False,
              bake_normals=False, realistic_giggler=False, realistic_mummy=False, wizard_eye=False,
-             swamp_slime=False):
+             swamp_slime=False, rockpile=False):
     if item is None:
         require(type(creature) is int and 0 <= creature < 27, "invalid PC34 ID")
     else:
@@ -775,6 +867,14 @@ def generate(raw, creature, target=None, weld_seams=False, smooth=0, average_sea
                 0 <= item[1] <= limits[item[0]], "invalid PC34 item identity")
         require(not fit_bob_depth, "Bob creature depth requires a creature ID")
     digest = hashlib.sha256(raw).hexdigest()
+    if rockpile:
+        require(item is None and creature == 7 and digest ==
+                "1df2fad58d4d6c01d55d9b5afba3e017255216e2209c8d171688832703536ae5",
+                "expected the reviewed PC34 Rockpile")
+        require(weld_seams and bake_normals and smooth == 10 and average_seam_colors and
+                keep_largest and not any((target, fit_bob_depth, correct_four_view_giggler,
+                realistic_giggler, realistic_mummy, wizard_eye, swamp_slime)),
+                "Rockpile requires the welded, averaged largest component with ten smoothing passes and normal baking")
     if swamp_slime:
         require(item is None and creature == 1 and digest ==
                 "b6ac2ca44cae88461f5c75f2f1875e581a28f0891a374177e82401416a127148",
@@ -814,6 +914,9 @@ def generate(raw, creature, target=None, weld_seams=False, smooth=0, average_sea
     data, indices, materials, total, seams = mesh_data(
         Glb(raw), target, weld_seams, smooth, average_seam_colors, keep_largest, bake_normals)
     options = []
+    if rockpile:
+        data, moving = combine_rockpile(data, indices, materials, seams)
+        options.append("Rockpile with Bob rubble, eye and lightning")
     if swamp_slime:
         data, filament_start, scale = combine_swamp_slime(data, indices, materials, seams)
         options.append("Swamp Slime with four-pass hull relaxation, Bob mantle fit, siphons and glands")
@@ -890,6 +993,10 @@ def generate(raw, creature, target=None, weld_seams=False, smooth=0, average_sea
         for vertex, dx in moving:
             lines.append(" {" + str(vertex) + "," + floats(dx) + "},")
         lines += ["};", ""]
+    if rockpile:
+        lines.append("static const float dm1_tripo_07_motion[][3] = {")
+        lines.extend(" {" + floats(row) + "}," for row in moving)
+        lines += ["};", ""]
     return "\n".join(lines)
 
 
@@ -918,6 +1025,8 @@ def main():
                         help="apply PC34 accents to the reviewed realistic Giggler")
     parser.add_argument("--realistic-mummy", action="store_true",
                         help="match pale PC34 bandages on the reviewed realistic Mummy")
+    parser.add_argument("--rockpile", action="store_true",
+                        help="combine the reviewed Rockpile with Bob's modeled rubble and lightning")
     parser.add_argument("--swamp-slime", action="store_true",
                         help="fit the reviewed Tripo slime to Bob's mantle and moving siphons")
     parser.add_argument("--wizard-eye", action="store_true",
@@ -936,7 +1045,7 @@ def main():
                           args.smooth, args.average_seam_colors, args.keep_largest,
                           args.fit_bob_depth, item, args.correct_four_view_giggler,
                           args.bake_normal_maps, args.realistic_giggler, args.realistic_mummy, args.wizard_eye,
-                          args.swamp_slime)
+                          args.swamp_slime, args.rockpile)
         if args.check:
             require(args.output.read_bytes() == output.encode("ascii"), "stale output")
         else:

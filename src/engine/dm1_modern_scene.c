@@ -1103,7 +1103,9 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
     if(index>=asset->surfaceCount)goto done;
     const DM1ModernCreatureSurface *surface=asset->surfaces+index;
     corners[k]=vertices[mesh->indices[i+k]];
-    dm1_creature_surface_normal(p,mesh,surface,scale,corners[k].normal);
+    /* Only independent corner samples can replace the posed normal. */
+    if(asset->corners!=asset->rest->indices)
+     dm1_creature_surface_normal(p,mesh,surface,scale,corners[k].normal);
     dm1_creature_surface_color(p,asset->rest->vertices+mesh->indices[i+k],surface,corners[k].color);
     corners[k].u=surface->u;corners[k].v=surface->v;
     corners[k].roughness=surface->roughness;corners[k].metallic=surface->metallic;
