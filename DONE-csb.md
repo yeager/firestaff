@@ -10298,3 +10298,19 @@ The same adapter now reuses the Bob Giant Scorpion. Its F31 M618+0
 front is 84 pixels tall and supplies the gold, brown, black and yellow
 palette. ReDMCSB G0219:1627 selects the source aspects. The local test
 and F31E/J hardware and Mesa probes cover both shared creatures.
+
+The shared adapter also admits Pain Rat, Trolin, Giant Wasp, Oitu,
+Demon and Lord Chaos. Each uses its F31 front height and active DAC
+colors. The Wasp retains the elevated D1C placement. The local geometry
+test covers all eight types and the F31E/J GPU probes exercise their
+direction and attack selections. These are controlled substitutions.
+Natural encounter scale, material selection and animation still require
+visual review against matched original frames.
+
+The shared adapter additionally covers Giggler, Screamer, Rockpile,
+Couatl, Vexirk, Magenta Worm and Grey Lord. Giggler and Grey Lord have no
+source attack aspect. The local test covers all fifteen shared types.
+The F31E/J GPU probes on hardware and Mesa check front, side, rear and
+attack changes, including the absence of an attack change for those two
+types. The Giggler uses the shared imported geometry with CSB palette
+materials. Fine texture and natural encounter comparisons remain open.

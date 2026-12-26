@@ -191,6 +191,11 @@
 - Preserve reviewed non-weapon floor meshes alongside source-owned creatures in supported partial Modern DM1 scenes.
 
 - Preserve verified volumetric DM1 creatures in supported partial Modern scenes, with source-writer occlusion and original-pixel fallback for unsupported scenes.
+- Extend shared Bob and imported geometry to seven more CSB Modern
+  creatures using source-selected poses and active-map colors.
+
+- Reuse shared Bob geometry for six more CSB Modern creatures, with
+  source-selected poses and active-map colors.
 
 - Bind DM2 creature attack dexterity, luck, armor skill, poison and wake
   callbacks in the live combat resolver.

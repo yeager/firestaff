@@ -9,9 +9,11 @@
 #define CSB_V22_SHARED_TEXTURE_HEIGHT 384
 #define CSB_V22_SHARED_TEXTURE_BYTES \
     (CSB_V22_SHARED_TEXTURE_WIDTH * CSB_V22_SHARED_TEXTURE_HEIGHT * 4)
+#define CSB_V22_SHARED_CREATURE_COUNT 15
 
 /* Reuse shared PC34 creature geometry. The output is a local triangle
  * stream in the CSB scene shader's position, UV and normal layout. */
+int csb_v22_shared_creature_index(int type);
 int csb_v22_shared_creature_build(int type, int delta, int attack,
                                   float *vertices, size_t float_capacity,
                                   int *vertex_count);

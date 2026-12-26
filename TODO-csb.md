@@ -4195,3 +4195,9 @@ Review the shared Bob Red Dragon in a natural CSB encounter. Compare the
 F31 silhouette, scale markings and attack with a matched emulator frame.
 Review the shared Giant Scorpion's claws, tail and attack in a natural
 encounter against the F31 source views.
+Review the shared Pain Rat, Trolin, Giant Wasp, Oitu, Demon and Lord
+Chaos in natural encounters. Check their active-map colors, scale and
+attack poses against matched source frames.
+Review the shared Giggler, Screamer, Rockpile, Couatl, Vexirk, Magenta
+Worm and Grey Lord against matched F31 frames, including close-up
+materials and source-specific placement.

@@ -4,6 +4,29 @@
 #include <math.h>
 #include <stdlib.h>
 
+/* F31 front heights and DAC indices for body, accent, dark and light.
+ * The models are shared, while these colors follow the active CSB map. */
+static const struct {
+    int type, height;
+    uint8_t colors[4];
+} shared_creatures[CSB_V22_SHARED_CREATURE_COUNT] = {
+    {0, 84, {9,3,0,11}}, {2, 48, {4,14,0,15}},
+    {4, 64, {1,2,0,15}}, {6, 60, {6,3,0,7}},
+    {7, 43, {1,12,0,13}}, {13, 96, {6,14,0,4}},
+    {14, 49, {1,12,0,11}}, {15, 59, {10,5,0,9}},
+    {16, 80, {9,10,0,14}}, {17, 34, {3,5,0,8}},
+    {21, 77, {10,9,0,2}}, {22, 87, {5,3,0,8}},
+    {23, 97, {12,1,0,9}}, {24, 94, {9,10,0,8}},
+    {26, 90, {13,2,0,15}}
+};
+
+int csb_v22_shared_creature_index(int type)
+{
+    for (int i = 0; i < CSB_V22_SHARED_CREATURE_COUNT; ++i)
+        if (shared_creatures[i].type == type) return i;
+    return -1;
+}
+
 int csb_v22_shared_creature_build(int type, int delta, int attack,
                                   float *vertices, size_t capacity,
                                   int *vertex_count)
@@ -12,8 +35,8 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
     static const float sine[4] = {0, 1, 0, -1};
     DM1ModernCreatureMesh *mesh;
     float cs, sn;
-    int source_height = type == 0 ? 84 : type == 24 ? 94 : 0;
-    if (!source_height || !vertices || !vertex_count || delta < 0 || delta > 3 ||
+    int asset = csb_v22_shared_creature_index(type);
+    if (asset < 0 || !vertices || !vertex_count || delta < 0 || delta > 3 ||
         (attack != 0 && attack != 1)) return 0;
     mesh = (DM1ModernCreatureMesh *)malloc(sizeof(*mesh));
     if (!mesh) return 0;
@@ -25,9 +48,8 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
     }
     cs = cosine[delta];
     sn = sine[delta];
-    /* F31 front heights are 84 for Scorpion and 94 for Dragon.
-     * The nominal Mummy reference is 82 pixels for 0.9 scene units. */
-    const float scale = (0.9f * source_height / 82.0f) / 1.8f;
+    /* The nominal Mummy reference is 82 pixels for 0.9 scene units. */
+    const float scale = (0.9f * shared_creatures[asset].height / 82.0f) / 1.8f;
     for (unsigned i = 0; i < mesh->indexCount; ++i) {
         const unsigned index = mesh->indices[i];
         if (index >= mesh->vertexCount) { free(mesh); return 0; }
@@ -55,15 +77,12 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
 int csb_v22_shared_creature_texture(int type, const uint8_t palette[16][3],
                                     uint8_t *rgba, size_t capacity)
 {
-    /* F31 M618+0 and M618+81 front colors, expressed as DAC indices.
-     * The active map palette supplies the colors at runtime. */
-    static const uint8_t colors[2][4] = {{9,3,0,11}, {9,10,0,8}};
-    if ((type != 0 && type != 24) || !palette || !rgba ||
+    int asset = csb_v22_shared_creature_index(type);
+    if (asset < 0 || !palette || !rgba ||
         capacity < CSB_V22_SHARED_TEXTURE_BYTES) return 0;
     for (int i = 0; i < 16; ++i)
         for (int c = 0; c < 3; ++c)
             if (palette[i][c] > 63) return 0;
-    int color_set = type == 24;
     for (int y = 0; y < 384; ++y) for (int x = 0; x < 576; ++x) {
         int material = x / 144;
         float u = (float)(x % 144) / 143.0f, v = (float)y / 383.0f;
@@ -89,7 +108,8 @@ int csb_v22_shared_creature_texture(int type, const uint8_t palette[16][3],
         }
         size_t dst = ((size_t)y * 576u + (size_t)x) * 4u;
         for (int c = 0; c < 3; ++c) {
-            float base = palette[colors[color_set][material]][c] * (255.0f/63.0f) * shade;
+            float base = palette[shared_creatures[asset].colors[material]][c] *
+                         (255.0f/63.0f) * shade;
             float red = palette[8][c] * (255.0f/63.0f);
             rgba[dst+c] = (uint8_t)(base*(1-fleck) + red*fleck);
         }

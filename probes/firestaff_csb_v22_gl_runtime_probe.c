@@ -2622,6 +2622,53 @@ int main(int argc, char **argv)
                changes[0], changes[1], changes[2], changes[3]);
     }
     {
+        static const uint8_t types[] = {2, 4, 6, 7, 13, 14, 15, 16, 17, 21, 22, 23, 26};
+        uint8_t *record = (uint8_t *)csb_v1_dungeon_get_thing_record(
+            &dungeon, 0x100au, NULL, NULL, NULL);
+        CSB_V1_RuntimeActiveGroupState *group = NULL;
+        if (!record || record[4] != 7u) goto cleanup;
+        for (int slot = 0; slot < runtime->active_group_state_count; ++slot)
+            if (runtime->active_group_state[slot].valid &&
+                (runtime->active_group_state[slot].group_thing & 0x3fffu) ==
+                    0x100au) group = &runtime->active_group_state[slot];
+        if (!group) goto cleanup;
+        uint16_t old_directions = group->directions;
+        uint8_t old_aspect = group->aspect[0];
+        for (size_t type = 0; type < sizeof(types); ++type) {
+            size_t changes[4] = {0};
+            record[4] = types[type];
+            for (int pose = 0; pose < 4; ++pose) {
+                int direction = (runtime->party_dir + 2 + (pose == 3 ? 0 : pose)) & 3;
+                group->directions = (old_directions & ~3u) | direction;
+                group->aspect[0] = (old_aspect & 0x7fu) | (pose == 3 ? 0x80u : 0);
+                if (!csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+                        initial_palette, view_projection, first, pixels,
+                        WIDTH * 4, &viewport_quads)) goto cleanup;
+                if (pose == 0) memcpy(saved, first, pixels);
+                for (i = 0; i < pixels; i += 4u)
+                    changes[pose] += memcmp(first + i,
+                        pose == 0 ? second + i : saved + i, 3u) != 0;
+            }
+            if (changes[0] < 100 || changes[1] < 100 ||
+                changes[2] < 100 ||
+                ((types[type] == 2 || types[type] == 26)
+                    ? changes[3] != 0 : changes[3] < 100)) {
+                fprintf(stderr, "Shared creature %u pose deltas: %zu/%zu/%zu/%zu\n",
+                        types[type], changes[0], changes[1], changes[2], changes[3]);
+                goto cleanup;
+            }
+            printf("CSB shared creature %u front/side/back/attack=%zu/%zu/%zu/%zu\n",
+                   types[type], changes[0], changes[1], changes[2], changes[3]);
+        }
+        group->directions = old_directions;
+        group->aspect[0] = old_aspect;
+        record[4] = 7u;
+        if (!csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+                initial_palette, view_projection, first, pixels, WIDTH * 4,
+                &viewport_quads) || memcmp(first, second, pixels) != 0)
+            goto cleanup;
+    }
+    {
         uint8_t *record = (uint8_t *)csb_v1_dungeon_get_thing_record(
             &dungeon, 0x100au, NULL, NULL, NULL);
         CSB_V1_RuntimeActiveGroupState *flame = NULL;

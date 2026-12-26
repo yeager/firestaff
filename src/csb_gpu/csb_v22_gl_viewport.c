@@ -93,10 +93,10 @@ typedef struct CSB_V22_GLViewportState {
     int material_cache_current;
     CSB_V22_ActorPacket *actor_packets;
     float *tripo_templates[16];
-    float *shared_templates[16];
-    int shared_vertex_count[16];
-    uint8_t shared_rgba[2][CSB_V22_SHARED_TEXTURE_BYTES];
-    int shared_texture_valid[2];
+    float *shared_templates[CSB_V22_SHARED_CREATURE_COUNT * 8];
+    int shared_vertex_count[CSB_V22_SHARED_CREATURE_COUNT * 8];
+    uint8_t *shared_rgba[CSB_V22_SHARED_CREATURE_COUNT];
+    int shared_texture_valid[CSB_V22_SHARED_CREATURE_COUNT];
     float *tripo_world[CSB_V22_GL_MAX_ACTORS];
     int tripo_world_pose[CSB_V22_GL_MAX_ACTORS];
     float tripo_world_x[CSB_V22_GL_MAX_ACTORS], tripo_world_z[CSB_V22_GL_MAX_ACTORS];
@@ -145,7 +145,10 @@ void csb_v22_gl_viewport_close(CSB_V22_GLViewport *viewport)
             state->material_cache[slot].material);
     free(state->actor_packets);
     for (slot = 0; slot < 16; ++slot) free(state->tripo_templates[slot]);
-    for (slot = 0; slot < 16; ++slot) free(state->shared_templates[slot]);
+    for (slot = 0; slot < CSB_V22_SHARED_CREATURE_COUNT * 8; ++slot)
+        free(state->shared_templates[slot]);
+    for (slot = 0; slot < CSB_V22_SHARED_CREATURE_COUNT; ++slot)
+        free(state->shared_rgba[slot]);
     for (slot = 0; slot < CSB_V22_GL_MAX_ACTORS; ++slot)
         free(state->tripo_world[slot]);
     if (state->creature_aspects)
@@ -390,7 +393,7 @@ static int prepare_scene_actors(
         int slot;
         state->tripo_texture_valid = 0;
         state->tripo_golem_texture_valid = 0;
-        state->shared_texture_valid[0] = state->shared_texture_valid[1] = 0;
+        memset(state->shared_texture_valid, 0, sizeof(state->shared_texture_valid));
         for (slot = 0; slot < CSB_V22_VIEWPORT_CREATURE_ASPECTS; ++slot)
             if (state->creature_aspects[slot])
                 state->creature_aspects[slot]->valid = 0;
@@ -725,24 +728,90 @@ static int prepare_scene_actors(
                     group, runtime->party_dir, member, &visible)) return -1;
             if (!visible) continue;
             if (count >= CSB_V22_GL_MAX_ACTORS) return -1;
-            if (group->creature_type == 0 || group->creature_type == 24) {
+            if (csb_v22_shared_creature_index(group->creature_type) >= 0) {
                 int direction = (group->active_directions >> (member * 2)) & 3;
                 int delta = (runtime->party_dir - direction + 4) & 3;
-                int asset = group->creature_type == 24;
+                int asset = csb_v22_shared_creature_index(group->creature_type);
                 int attack, pose, vertex_count;
                 size_t capacity = CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES *
                                   CSB_V22_ACTOR_PACKET_VERTEX_FLOATS;
                 CSB_V22_ActorPacket *packet = &state->actor_packets[count];
-                if (asset) {
-                    if (!csb_v22_red_dragon_aspect_for_group_pc34(group,
-                            runtime->party_dir, member, &dragon_aspect, &mirror))
-                        return -1;
-                    attack = dragon_aspect == CSB_V22_F31_RED_DRAGON_ATTACK;
-                } else {
+                switch (group->creature_type) {
+                case 0:
                     if (!csb_v22_giant_scorpion_aspect_for_group_pc34(group,
-                            runtime->party_dir, member, &scorpion_aspect, &mirror))
-                        return -1;
+                        runtime->party_dir, member, &scorpion_aspect, &mirror)) return -1;
                     attack = scorpion_aspect == CSB_V22_F31_GIANT_SCORPION_ATTACK;
+                    break;
+                case 2:
+                    if (!csb_v22_giggler_aspect_for_group_pc34(group,
+                        runtime->party_dir, member, &giggler_aspect, &mirror)) return -1;
+                    attack = 0;
+                    break;
+                case 4:
+                    if (!csb_v22_pain_rat_aspect_for_group_pc34(group,
+                        runtime->party_dir, member, &rat_aspect, &mirror)) return -1;
+                    attack = rat_aspect == CSB_V22_F31_PAIN_RAT_ATTACK;
+                    break;
+                case 6:
+                    if (!csb_v22_screamer_aspect_for_group_pc34(group,
+                        member, &screamer_aspect)) return -1;
+                    attack = screamer_aspect == CSB_V22_F31_SCREAMER_ATTACK;
+                    break;
+                case 7:
+                    if (!csb_v22_rockpile_aspect_for_group_pc34(group,
+                        member, &rock_aspect)) return -1;
+                    attack = rock_aspect == CSB_V22_F31_ROCKPILE_ATTACK;
+                    break;
+                case 13:
+                    if (!csb_v22_couatl_aspect_for_group_pc34(group,
+                        runtime->party_dir, member, &couatl_aspect, &mirror)) return -1;
+                    attack = couatl_aspect == CSB_V22_F31_COUATL_ATTACK;
+                    break;
+                case 14:
+                    if (!csb_v22_vexirk_aspect_for_group_pc34(group,
+                        runtime->party_dir, member, &vexirk_aspect, &mirror)) return -1;
+                    attack = vexirk_aspect == CSB_V22_F31_VEXIRK_ATTACK;
+                    break;
+                case 15:
+                    if (!csb_v22_magenta_worm_aspect_for_group_pc34(group,
+                        runtime->party_dir, member, &worm_aspect, &mirror)) return -1;
+                    attack = worm_aspect == CSB_V22_F31_MAGENTA_WORM_ATTACK;
+                    break;
+                case 16:
+                    if (!csb_v22_trolin_aspect_for_group_pc34(group,
+                        runtime->party_dir, member, &trolin_aspect, &mirror)) return -1;
+                    attack = trolin_aspect == CSB_V22_F31_TROLIN_ATTACK;
+                    break;
+                case 17:
+                    if (!csb_v22_giant_wasp_aspect_for_group_pc34(group,
+                        runtime->party_dir, member, &wasp_aspect, &mirror)) return -1;
+                    attack = wasp_aspect == CSB_V22_F31_GIANT_WASP_ATTACK;
+                    break;
+                case 21:
+                    if (!csb_v22_oitu_aspect_for_group_pc34(group,
+                        runtime->party_dir, member, &oitu_aspect, &mirror)) return -1;
+                    attack = oitu_aspect == CSB_V22_F31_OITU_ATTACK;
+                    break;
+                case 22:
+                    if (!csb_v22_demon_aspect_for_group_pc34(group,
+                        runtime->party_dir, member, &demon_aspect, &mirror)) return -1;
+                    attack = demon_aspect == CSB_V22_F31_DEMON_ATTACK;
+                    break;
+                case 23:
+                    if (!csb_v22_lord_chaos_aspect_for_group_pc34(group,
+                        runtime->party_dir, member, &chaos_aspect, &mirror)) return -1;
+                    attack = chaos_aspect == CSB_V22_F31_LORD_CHAOS_ATTACK;
+                    break;
+                case 26:
+                    if (!csb_v22_grey_lord_aspect_for_group_pc34(group,
+                        member, &grey_aspect, &mirror)) return -1;
+                    attack = 0;
+                    break;
+                default:
+                    if (!csb_v22_red_dragon_aspect_for_group_pc34(group,
+                        runtime->party_dir, member, &dragon_aspect, &mirror)) return -1;
+                    attack = dragon_aspect == CSB_V22_F31_RED_DRAGON_ATTACK;
+                    break;
                 }
                 pose = asset * 8 + delta * 2 + attack;
                 if (!state->shared_templates[pose]) {
@@ -758,10 +827,13 @@ static int prepare_scene_actors(
                     }
                 }
                 if (!state->shared_texture_valid[asset]) {
+                    if (!state->shared_rgba[asset])
+                        state->shared_rgba[asset] = malloc(CSB_V22_SHARED_TEXTURE_BYTES);
+                    if (!state->shared_rgba[asset]) return -1;
                     if (!csb_v22_shared_creature_texture(group->creature_type,
                             active_palette_rgb6,
                             state->shared_rgba[asset],
-                            sizeof(state->shared_rgba[asset]))) return -1;
+                            CSB_V22_SHARED_TEXTURE_BYTES)) return -1;
                     state->shared_texture_valid[asset] = 1;
                 }
                 if (!csb_v22_scene_creature_position_pc34(
@@ -780,17 +852,26 @@ static int prepare_scene_actors(
                     for (int vertex = 0; vertex < vertex_count; ++vertex) {
                         state->tripo_world[count][vertex*8] += actor_x;
                         state->tripo_world[count][vertex*8+2] += actor_z;
+                        if (group->creature_type == 17)
+                            /* D1C uses the elevated source coordinate set. */
+                            state->tripo_world[count][vertex*8+1] += 0.26f;
                     }
                     state->tripo_world_pose[count] = 17 + pose;
                     state->tripo_world_x[count] = actor_x;
                     state->tripo_world_z[count] = actor_z;
                 }
                 packet->vertex_count = vertex_count;
-                packet->extended_vertices = state->tripo_world[count];
+                if (vertex_count > CSB_V22_ACTOR_PACKET_MAX_VERTICES) {
+                    packet->extended_vertices = state->tripo_world[count];
+                } else {
+                    memcpy(packet->vertices, state->tripo_world[count],
+                           (size_t)vertex_count * 8u * sizeof(float));
+                    packet->extended_vertices = NULL;
+                }
                 packet->extended_shape_id = UINT32_C(0x53485200) + (uint32_t)pose;
                 draws[count].packet = packet;
                 draws[count].rgba = state->shared_rgba[asset];
-                draws[count].rgba_size = sizeof(state->shared_rgba[asset]);
+                draws[count].rgba_size = CSB_V22_SHARED_TEXTURE_BYTES;
                 draws[count].width = CSB_V22_SHARED_TEXTURE_WIDTH;
                 draws[count].height = CSB_V22_SHARED_TEXTURE_HEIGHT;
                 draws[count].actor_key =
