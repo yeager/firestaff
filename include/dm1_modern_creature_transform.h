@@ -47,11 +47,12 @@ static inline const DM1ModernCreatureMesh *dm1_creature_cached_mesh(int type,
 static inline float dm1_creature_horizontal_scale(
     const DM1ModernCreatureMesh *mesh, float width)
 {
-    float radius = 0.0f;
+    float radiusSquared = 0.0f;
     for (unsigned i = 0; i < mesh->vertexCount; ++i) {
         const DM1ModernCreatureVertex *v = &mesh->vertices[i];
-        radius = fmaxf(radius, hypotf(v->x, v->z));
+        radiusSquared = fmaxf(radiusSquared, v->x*v->x + v->z*v->z);
     }
+    float radius = sqrtf(radiusSquared);
     return radius > 0.0001f ? width / (2.0f * radius) : 0.0f;
 }
 

@@ -1,0 +1,13 @@
+#strike deform(shear,axis=z,dir=-y,factor=0.18)
+#lod light_eye 370 compound
+#lod dark_left 470 wing.L
+#lod dark_right 470 wing.R
+#lod dark_legs 1100 tibia|femur|mandible|antenna|sting
+#lod accent_abdomen 1240 abdomen
+#lod body_head 1360 .*
+body_head = load("@body_head.obj")
+accent_abdomen = load("@accent_abdomen.obj") | move(0,-0.214*hit,0)
+light_eye = load("@light_eye.obj")
+dark_legs = load("@dark_legs.obj")
+dark_left = load("@dark_left.obj") | rot(0,17*s,0,origin=(0.21,0,1.96))
+dark_right = load("@dark_right.obj") | rot(0,-17*s,0,origin=(-0.21,0,1.96))

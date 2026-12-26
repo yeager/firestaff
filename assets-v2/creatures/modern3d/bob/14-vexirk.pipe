@@ -1,0 +1,14 @@
+#strike deform(shear,axis=z,dir=-y,factor=0.23)
+# G627-G630. A squat hooded robe and deeply recessed face.
+width = 1.31
+hem = 0.473
+#include lords
+def sleeve(d) = stem([(d*0.209,0,1.322),(d*0.386,-0.039,1.19),(d*0.434,-0.102,0.901),(d*0.293,-0.278,0.744)],[0.217,0.196,0.159,0.135]) | rot(0,s*7,0,origin=(d*0.21,0,1.322))
+body_sleeve_l = sleeve(1) | move(0,-0.127*hit,0)
+body_sleeve_r = sleeve(-1) | move(0,-0.127*hit,0)
+body_cowl = face_ring(-0.191,1.56,0.194,0.235,0.298) | move(s*0.046,0,0)
+body_hood_back = egg(0,0.04,1.545,0.287,0.26,0.302) | move(s*0.046,0,0)
+def fist(d) = egg(d*0.278,-0.313,0.731,0.071,0.073,0.081) | rot(0,s*7,0,origin=(d*0.21,0,1.322))
+accent_fist_l = fist(1)
+accent_fist_r = fist(-1)
+dark_hem = hoop(0,0,0.067,0.61,0.38,0.053)

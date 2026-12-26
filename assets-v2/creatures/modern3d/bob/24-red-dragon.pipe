@@ -1,0 +1,15 @@
+#strike deform(shear,axis=z,dir=-y,factor=0.18)
+# PC34 G665-G668 show a low, wingless crouch and broad forefeet.
+#lod omit 0 wing|sail|frill|shoulder spur|snout scale|tail
+#lod dark_maw 260 throat shadow|nostril|socket|slit
+#lod light_eye 136 eye|inner flame
+#lod accent_horn 800 horn|tooth|talon|spinal crest
+#lod body_head 960 skull|jaw|brow|neck|tongue
+#lod body_dragon 2010 .*
+def crouch(k) = k | scale(0.48,0.48,0.38)
+body_dragon = crouch(load("@body_dragon.obj"))
+body_head = crouch(load("@body_head.obj")) | deform(shear,axis=z,dir=-y,factor=0.072*hit)
+light_eye = crouch(load("@light_eye.obj"))
+dark_maw = crouch(load("@dark_maw.obj"))
+accent_horn = crouch(load("@accent_horn.obj"))
+body_tail = stem([(0,0.65,0.54),(-0.49,1.08,0.71),(-0.99,0.83,0.93),(-1.06,0.44,1.22),(-0.774,0.22,1.48),(-0.23,0.18,1.571),(0.37,0.06,1.368)],[0.23,0.176,0.123,0.082,0.057,0.033,0.007]) | subsurf(1) | rot(0,0,11*s,origin=(0,0.58,0))

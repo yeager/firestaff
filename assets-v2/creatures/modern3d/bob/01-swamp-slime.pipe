@@ -1,0 +1,7 @@
+#strike deform(shear,axis=z,dir=-y,factor=0.16)
+#lod accent_filaments 1450 thread|siphon
+#lod light_glands 840 spore|dew
+#lod body_mantle 2640 .*
+body_mantle = load("@body_mantle.obj") | scale(1,1,1+s*0.044)
+accent_filaments = load("@accent_filaments.obj") | scale(1,1,1+s*0.044) | deform(shear,axis=z,dir=x,factor=s*0.037) | scale(1+hit*0.19,1,1)
+light_glands = load("@light_glands.obj") | scale(1,1,1+s*0.044)

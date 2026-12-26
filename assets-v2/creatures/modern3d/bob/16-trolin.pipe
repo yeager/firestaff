@@ -1,0 +1,23 @@
+#strike deform(shear,axis=z,dir=-y,factor=0.28)
+w = 1.31
+r = 0.144
+step = 13
+#include biped
+#include torso
+accent_muzzle = egg(0,-0.187,1.49,0.172,0.11,0.088)
+inst(cone(0.037,0.006,0.139,segs=8),at=[(d*0.119,-0.251,1.506) for d in sides],name="accent_tusk")
+dark_belt = hoop(0,0,0.948,0.29,0.166,0.24)
+accent_buckle = slab(0,-0.18,0.954,0.148,0.055,0.145)
+accent_cudgel = stem([(0.62,-0.131,0.55),(0.62,-0.223,0.939),(0.73,-0.24,1.21),(0.755,-0.24,1.4)],[0.036,0.052,0.123,0.077]) | rot(-s*step,0,0,origin=(0,0,1.34)) | deform(shear,axis=z,dir=-y,factor=0.42*hit)
+inst(stud(0.158,0.148,0.193),at=[(d*0.373,0,1.318) for d in sides],name="body_deltoid")
+inst(stud(0.192,0.093,0.117),at=[(d*0.163,-0.17,1.269) for d in sides],name="body_pectoral")
+inst(stud(0.106,0.073,0.061),at=[(d*0.099,-0.143,h) for d in sides for h in (1.051,1.142)],name="accent_ridge")
+inst(stud(0.092,0.042,0.037),at=[(d*0.084,-0.204,1.646) for d in sides],name="accent_brow")
+body_nose = egg(0,-0.242,1.552,0.066,0.063,0.057)
+dark_mouth = egg(0,-0.284,1.471,0.089,0.018,0.023)
+inst(stud(0.023,0.023,0.019),at=[(d*0.037,-0.291,1.552) for d in sides],name="dark_nostril")
+def ear(d) = stem([(d*0.132,-0.043,1.593),(d*0.231,-0.074,1.591),(d*0.299,-0.014,1.652)],[0.043,0.064,0.009])
+body_ear_l = ear(1)
+body_ear_r = ear(-1)
+dark_skirt = flare(0.673,0.942,0.326,0.264) | scale(1,0.782,1)
+accent_panel = slab(0,-0.234,0.779,0.129,0.044,0.336)

@@ -1,0 +1,10 @@
+#strike deform(shear,axis=z,dir=-y,factor=0.19)
+#lod dark_hook 1180 hook|sickle|orbit|pupil
+#lod accent_fang 930 row|keel
+#lod light_eye 100 iris
+#lod body_worm 2630 .*
+def writhe(k) = k | rot(0,0,7*s,origin=(0,-1.7,0)) | scale(1,1,0.81)
+body_worm = writhe(load("@body_worm.obj"))
+dark_hook = writhe(load("@dark_hook.obj")) | deform(shear,axis=z,dir=-y,factor=0.067*hit)
+accent_fang = writhe(load("@accent_fang.obj"))
+light_eye = writhe(load("@light_eye.obj"))

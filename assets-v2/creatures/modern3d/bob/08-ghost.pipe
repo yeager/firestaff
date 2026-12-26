@@ -1,0 +1,13 @@
+#strike deform(shear,axis=z,dir=-y,factor=0.29)
+# G607-G608. A featureless dark body with arcing rib-like tendrils.
+body_shadow = stem([(0.015,0.024,0.07),(0.174,0.082,0.351),(0.013,0,0.717),(0,0,1.13),(0,0,1.377),(0,0,1.565)],[0.012,0.101,0.221,0.307,0.332,0.171]) | scale(1,0.65,1) | deform(shear,axis=z,dir=x,factor=s*0.048)
+body_hood = egg(0,0,1.487,0.278,0.24,0.23) | move(s*0.071,0,0)
+inst(stud(0.049,0.047,0.057),at=[(d*0.104+s*0.071,-0.211,1.516) for d in sides],name="light_eye")
+def tendril(d) = stem([(d*0.133,0,1.515),(d*0.39,0,1.262),(d*0.529,0,0.976),(d*0.461,-0.026,0.656),(d*0.393,-0.062,0.498)],[0.124,0.084,0.057,0.024,0.005]) | deform(shear,axis=z,dir=x,factor=s*0.047)
+body_arc_l = tendril(1) | deform(shear,axis=z,dir=x,factor=0.24*hit)
+body_arc_r = tendril(-1) | deform(shear,axis=z,dir=-x,factor=0.24*hit)
+accent_arc_l = tendril(1) | scale(0.88,0.71,0.919)
+accent_arc_r = tendril(-1) | scale(0.88,0.71,0.919)
+body_rib_l = tendril(1) | scale(0.698,0.722,0.872)
+body_rib_r = tendril(-1) | scale(0.698,0.722,0.872)
+accent_tail = stem([(-0.11,0,0.842),(0.066,0,0.458),(0.035,0,0.245),(-0.156,0,0.031)],[0.068,0.053,0.026,0.003]) | deform(shear,axis=z,dir=x,factor=0.11*s)
