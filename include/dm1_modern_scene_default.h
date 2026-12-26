@@ -13,4 +13,13 @@ static inline int dm1_modern_scene_requested(int presentationMode,
         presentationMode == M12_PRESENTATION_V22_MODERN;
 }
 
+/* Explicit diagnostic flags retain their existing behavior in every mode;
+ * absent flags admit only V2.2. Callers still apply source/receipt guards. */
+static inline int dm1_modern_source_feature_requested(int presentationMode,
+                                                       const char *setting)
+{
+    return setting ? strcmp(setting, "1") == 0 :
+        presentationMode == M12_PRESENTATION_V22_MODERN;
+}
+
 #endif

@@ -16,6 +16,7 @@
 #include "dm1_v1_c25_owner_receipt_pc34_compat.h"
 #include "csb_v1_amiga_english_programs.h"
 #include "m11_game_view.h"
+#include "dm1_modern_scene_default.h"
 #include "dm1_v1_f0361_keyboard_pc34_compat.h"
 #include "m11_dm1_cli_source_ui_wait.h"
 
@@ -2371,7 +2372,8 @@ static void m11_dm1_modern_wall_color_pixel(const M11_GameViewState *state,
 static int m11_dm1_modern_general_static_capture(const M11_GameViewState *state)
 {
     const char *flag = getenv("FIRESTAFF_DM1_MODERN_GENERAL_STATIC_OWNERSHIP");
-    return state && flag && strcmp(flag, "1") == 0 &&
+    return state && dm1_modern_source_feature_requested(
+        state->presentationMode, flag) &&
         strcmp(state->sourceId, "dm1") == 0 &&
         !state->assetLoader.legacyDm1 && !state->assetLoader.atariStDm1 &&
         !state->assetLoader.dm1Amiga36 && !state->assetLoader.dm1Fmtowns;
@@ -67882,8 +67884,8 @@ static void m11_draw_viewport_background(const M11_GameViewState* state,
     }
     s_m11_dm1_modern_wall_ornaments.owner = NULL;
     if (m11_dm1_modern_general_static_capture(state) ||
-        (getenv("FIRESTAFF_DM1_MODERN_SOURCE_OWNERSHIP") &&
-        strcmp(getenv("FIRESTAFF_DM1_MODERN_SOURCE_OWNERSHIP"), "1") == 0 &&
+        (dm1_modern_source_feature_requested(state->presentationMode,
+        getenv("FIRESTAFF_DM1_MODERN_SOURCE_OWNERSHIP")) &&
         strcmp(state->sourceId, "dm1") == 0 &&
         !state->assetLoader.legacyDm1 && !state->assetLoader.atariStDm1 &&
         !state->assetLoader.dm1Amiga36 && !state->assetLoader.dm1Fmtowns &&
@@ -67922,8 +67924,8 @@ static void m11_draw_viewport_background(const M11_GameViewState* state,
         s_m11_dm1_modern_static_ownership.direction = state->world.party.direction;
         s_m11_dm1_modern_static_ownership.gameTick = state->world.gameTick;
         if (m11_dm1_modern_general_static_capture(state) &&
-            getenv("FIRESTAFF_DM1_MODERN_WALL_ORNAMENTS") &&
-            strcmp(getenv("FIRESTAFF_DM1_MODERN_WALL_ORNAMENTS"), "1") == 0) {
+            dm1_modern_source_feature_requested(state->presentationMode,
+                getenv("FIRESTAFF_DM1_MODERN_WALL_ORNAMENTS"))) {
             memset(s_m11_dm1_modern_wall_ornaments.pixels, 0,
                    sizeof(s_m11_dm1_modern_wall_ornaments.pixels));
             s_m11_dm1_modern_wall_ornaments.invalid = 0;

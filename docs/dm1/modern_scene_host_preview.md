@@ -2,8 +2,13 @@
 
 Selecting DM1 V2.2 Modern enables the geometric CPU scene by default.
 `FIRESTAFF_DM1_MODERN_3D=0` disables it; `=1` also enables the opt-in
-V2.1 preview. GPU presentation and source-owned dynamic layers keep their
-separate admission flags and per-pose guards.
+V2.1 preview. GPU presentation keeps its separate opt-in flag; source-owned
+draws retain their per-pose guards.
+
+For V2.2, unset source ownership, source surface, general static ownership,
+wall ornament, floor receipt, creature draw, and projectile draw flags now
+request their guarded PC34 paths. Explicit `0` or `1` settings retain control.
+Unsupported editions and unrepresented source draws fall back to Classic.
 
 `FIRESTAFF_DM1_MODERN_3D=1` enables the geometric scene in DM1 Modern
 presentation (`V2.1` or `V2.2`) when the live source viewport contains only

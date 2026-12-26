@@ -2390,6 +2390,12 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
         getenv("FIRESTAFF_DM1_MODERN_CREATURE_DRAWS");
     const char* sourceProjectileEnabled =
         getenv("FIRESTAFF_DM1_MODERN_PROJECTILE_DRAWS");
+    if (view && view->presentationMode == M12_PRESENTATION_V22_MODERN) {
+        if (!sourceOwnershipEnabled) sourceOwnershipEnabled = "1";
+        if (!sourceSurfaceEnabled) sourceSurfaceEnabled = "1";
+        if (!sourceCreatureEnabled) sourceCreatureEnabled = "1";
+        if (!sourceProjectileEnabled) sourceProjectileEnabled = "1";
+    }
     const char* taaEnabled = getenv("FIRESTAFF_DM1_MODERN_TAA");
     const char* exposureEnabled = getenv("FIRESTAFF_DM1_MODERN_EXPOSURE");
     const char* gpuPresentEnabled = getenv("FIRESTAFF_DM1_MODERN_GPU_PRESENT");
@@ -2589,8 +2595,8 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
      * creature/projectile passes. General PC34 floor sprites use the source
      * scheduler's per-draw receipts. Never infer a sprite when its F0115 draw did
      * not occur. Require a same-frame ownership page and reject overflow. */
-    if (getenv("FIRESTAFF_DM1_MODERN_FLOOR_RECEIPTS") &&
-        strcmp(getenv("FIRESTAFF_DM1_MODERN_FLOOR_RECEIPTS"), "1") == 0) {
+    if (dm1_modern_source_feature_requested(view->presentationMode,
+            getenv("FIRESTAFF_DM1_MODERN_FLOOR_RECEIPTS"))) {
         size_t used = 0;
         if (!sourceOwnershipEnabled || strcmp(sourceOwnershipEnabled, "1") != 0 ||
             sourceItemRequested || liveT447Trial || liveT448ProjectileTrial ||
@@ -2634,8 +2640,8 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
             getenv("FIRESTAFF_DM1_FLOOR_WEAPONS_SOURCE_PAGE") &&
             strcmp(getenv("FIRESTAFF_DM1_FLOOR_WEAPONS_SOURCE_PAGE"), "1") == 0;
     }
-    if (getenv("FIRESTAFF_DM1_MODERN_WALL_ORNAMENTS") &&
-        strcmp(getenv("FIRESTAFF_DM1_MODERN_WALL_ORNAMENTS"), "1") == 0) {
+    if (dm1_modern_source_feature_requested(view->presentationMode,
+            getenv("FIRESTAFF_DM1_MODERN_WALL_ORNAMENTS"))) {
         unsigned int opaque = 0;
         if (!sourceOwnershipEnabled || strcmp(sourceOwnershipEnabled, "1") ||
             !sourceSurfaceEnabled || strcmp(sourceSurfaceEnabled, "1") ||
