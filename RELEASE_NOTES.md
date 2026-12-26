@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Add finer stone relief, worn joints and restrained near-field mineral
+  detail to Modern DM1 materials.
+
 - Fix incorrect DM1 attack sprites for seven creatures with only front and
   attack images. Nearby attacks could display a different creature, and
   distant attacks could reuse another creature's cached image.

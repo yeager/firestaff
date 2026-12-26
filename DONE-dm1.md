@@ -11415,3 +11415,9 @@ uses higher tessellation and analytic surface normals, and distinguishes
 spectral, elemental and quadruped silhouettes. The optional pose builder
 accepts a source-driven strike amount. The full-roster diagnostic sheet
 was inspected locally. Final in-game visual acceptance remains pending.
+# Modern stone materials
+
+The built-in stone maps now use 256 × 256 tiles with worn joints and
+near-field mineral detail. CPU and OpenGL surface, ownership and material
+checks passed in controlled renderer scenes. The GPU material arrays use
+approximately 12 MiB more memory. Physical 4K performance remains unmeasured.
