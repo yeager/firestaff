@@ -1078,6 +1078,19 @@ int main(int argc, char **argv)
         int drawn = opened && csb_v22_gl_viewport_draw(
             &bundle, profile, runtime, initial_palette, view_projection,
             saved, pixels, WIDTH * 4, &viewport_quads);
+        if (drawn && getenv("FIRESTAFF_CSB_BUNDLED_BENCH")) {
+            uint64_t start = SDL_GetPerformanceCounter();
+            for (int frame = 0; frame < 60; ++frame)
+                if (!csb_v22_gl_viewport_draw(&bundle, profile, runtime,
+                        initial_palette, view_projection, saved, pixels,
+                        WIDTH * 4, &viewport_quads)) {
+                    drawn = 0;
+                    break;
+                }
+            printf("CSB bundled viewport: 60 frames %.3f ms/frame\n",
+                   1000.0 * (SDL_GetPerformanceCounter() - start) /
+                   SDL_GetPerformanceFrequency() / 60.0);
+        }
         csb_v22_gl_viewport_close(&bundle);
         if (!drawn || memcmp(second, saved, pixels) == 0 ||
             !write_capture(getenv("FIRESTAFF_CSB_BUNDLED_CAPTURE"), saved))
