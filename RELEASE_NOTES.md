@@ -6,6 +6,7 @@
 - Render the experimental DM2 GPU scene preview at 3× logical resolution.
 
 - Render the live Modern DM1 dungeon at 896 × 544 in a 1280 × 800 frame, with source-aware GPU and CPU paths, smoother material filtering and detailed stone PBR maps. Original mode remains unchanged.
+- Render Modern DM1 floor blue, orange and green gems as faceted polished PBR meshes.
 
 - Complete the Modern DM1 floor food family with screamer slice, worm round,
   drumstick and dragon steak meshes. Reserve GPU triangle capacity for repeated

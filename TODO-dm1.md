@@ -8207,3 +8207,11 @@ are G526, G527, G524, G525, G571, G570, G504 and G566 respectively. The
 existing live Thing and graphic checks gate admission, and other junk types
 retain their source sprite. Inventory and held-item presentation remain open. Regenerate the tables with
 `python3 tools/bake_dm1_food.py` and verify them with `--check`.
+
+## Modern gem floor meshes
+
+PC34 junk types 26–28 use a shared faceted gem cut with blue, orange and
+green materials, matching source graphics G502, G559 and G560. Live Thing
+and graphic checks gate mesh admission. Other identities retain their source
+sprites. Held and inventory presentation remain open. Regenerate with
+`python3 tools/bake_dm1_gems.py` and verify with `--check`.
