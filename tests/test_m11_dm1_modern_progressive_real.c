@@ -10,14 +10,57 @@
 #include <string.h>
 #include <sys/stat.h>
 
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+#include "dm1_modern_backend_registry.h"
+#include "dm1_modern_gl_adapter.h"
+
+static Dm1ModernGlAdapter adapter;
+static int renderCalls, presentCalls, presentSuccess, failPresent;
+static int render_gpu(void *user,const Dm1ModernScene *scene,
+    const Dm1ModernCamera *camera,uint64_t revision,Dm1ModernFrame *frame)
+{
+    ++renderCalls;
+    return dm1_modern_gl_adapter_render(user,scene,camera,revision,frame);
+}
+static int present_gpu(void *user,const Dm1ModernScene *scene,
+    const Dm1ModernCamera *camera,uint8_t *rgba,int stride,float exposure,
+    const Dm1ModernPostFx *post,float weight,int cut)
+{
+    ++presentCalls;
+    if(failPresent)return 0;
+    int ok=dm1_modern_gl_adapter_present(user,scene,camera,rgba,stride,
+                                          exposure,post,weight,cut);
+    presentSuccess+=ok!=0;
+    return ok;
+}
+#endif
+
+/* Independent quadrant form of constrained EPX. Non-source neighbors
+ * contribute the center index and cannot introduce another owner. */
+static uint8_t expected_source(const uint8_t *indexed,const uint8_t *owner,
+                               int x,int y,int qx,int qy)
+{
+    uint8_t e=indexed[(y+33)*320+x],n[4]={e,e,e,e};
+    int nx[4]={x-1,x+1,x,x},ny[4]={y,y,y-1,y+1};
+    for(int k=0;k<4;k++)
+        if(nx[k]>=0 && nx[k]<224 && ny[k]>=0 && ny[k]<136 &&
+           !owner[ny[k]*224+nx[k]])
+            n[k]=indexed[(ny[k]+33)*320+nx[k]];
+    int horizontal=qx?1:0,vertical=qy?3:2;
+    if(n[horizontal]==n[vertical] &&
+       n[horizontal]!=n[vertical^1] && n[vertical]!=n[horizontal^1])
+        return n[horizontal];
+    return e;
+}
+
 int main(void)
 {
     const char *archive=getenv("FIRESTAFF_DM1_PC34_ARCHIVE");
     struct stat st;
     static M11_GameViewState view;
-    static uint8_t indexed[320*200],rgba[640*400*4],owner[224*136];
+    static uint8_t indexed[320*200],rgba[M11_DM1_PROGRESSIVE_WIDTH*M11_DM1_PROGRESSIVE_HEIGHT*4],owner[224*136];
     uint8_t palette[256][3],palette6[256][3];
-    unsigned frames=0,sourcePixels=0,modernPixels=0;
+    unsigned frames=0,sourcePixels=0,modernPixels=0,substitutions=0;
     int result=1;
     if(!archive || stat(archive,&st)) return 77;
     M11_GameView_Init(&view);
@@ -29,6 +72,13 @@ int main(void)
             &view.world.dungeon->maps[view.world.party.mapIndex],palette6) ||
        M11_Render_SetIndexedPaletteRgb6(palette6)!=M11_RENDER_OK) goto done;
     view.presentationMode=M12_PRESENTATION_V22_MODERN;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+    int gpuTest=getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU")!=NULL;
+    if(gpuTest){
+        dm1_modern_backend_register_materials(render_gpu,&adapter);
+        dm1_modern_backend_register_present(present_gpu,&adapter);
+    }
+#endif
     for(int map=0;map<2;map++){
         const struct DungeonMapDesc_Compat *m=&view.world.dungeon->maps[map];
         for(int x=0;x<m->width;x+=4)for(int y=0;y<m->height;y+=4){
@@ -45,16 +95,43 @@ int main(void)
                    !M11_Dm1ModernProgressiveCompose(
                         &view,indexed,rgba,sizeof(rgba))) goto done;
                 for(int sy=0;sy<136;sy++)for(int sx=0;sx<224;sx++){
-                    const uint8_t *pixel=rgba+((sy+33)*2*640+sx*2)*4;
+                    const uint8_t *pixel=rgba+((sy+33)*4*M11_DM1_PROGRESSIVE_WIDTH+sx*4)*4;
                     unsigned ix=indexed[(sy+33)*320+sx];
                     int diff=memcmp(pixel,palette[ix],3)!=0;
                     if(!owner[sy*224+sx]){
                         sourcePixels++;
-                        if(diff || memcmp(pixel+4,palette[ix],3) ||
-                           memcmp(pixel+640*4,palette[ix],3) ||
-                           memcmp(pixel+640*4+4,palette[ix],3)) goto done;
+                        for(int yy=0;yy<4;yy++)for(int xx=0;xx<4;xx++){
+                            unsigned expected=expected_source(indexed,owner,
+                                sx,sy,xx/2,yy/2);
+                            substitutions+=expected!=ix;
+                            if(memcmp(pixel+(yy*M11_DM1_PROGRESSIVE_WIDTH+xx)*4,
+                                      palette[expected],3)) goto done;
+                        }
                     }else modernPixels+=diff!=0;
                 }
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+                if(gpuTest){
+                    if(renderCalls!=1 || presentCalls!=1 || presentSuccess!=1)
+                        goto done;
+                    /* A failed GPU present must rebuild the full CPU frame. */
+                    failPresent=1;
+                    if(!M11_Dm1ModernProgressiveCompose(
+                        &view,indexed,rgba,sizeof(rgba)) ||
+                       renderCalls!=2 || presentCalls!=2 || presentSuccess!=1)
+                        goto done;
+                    for(int sy=0;sy<136;sy++)for(int sx=0;sx<224;sx++)
+                        if(!owner[sy*224+sx]){
+                            const uint8_t *pixel=rgba+((sy+33)*4*
+                                M11_DM1_PROGRESSIVE_WIDTH+sx*4)*4;
+                            if(memcmp(pixel,palette[expected_source(indexed,owner,sx,sy,0,0)],3))
+                                goto done;
+                        }
+                    dm1_modern_backend_register_materials(NULL,NULL);
+                    dm1_modern_backend_register_present(NULL,NULL);
+                    dm1_modern_gl_adapter_destroy(&adapter);
+                    gpuTest=0;
+                }
+#endif
                 /* A changed pose cannot reuse the previous writer page. */
                 view.world.party.direction=(dir+1)&3;
                 if(M11_GameView_CopyDm1ModernProgressiveOwnership(
@@ -70,12 +147,17 @@ int main(void)
             }
         }
     }
-    if(frames && sourcePixels && modernPixels){
-        printf("PASS PC34 partial Modern frames=%u source=%u relit=%u\n",
-               frames,sourcePixels,modernPixels);
+    if(frames && sourcePixels && modernPixels && substitutions){
+        printf("PASS PC34 partial Modern frames=%u source=%u relit=%u EPX=%u\n",
+               frames,sourcePixels,modernPixels,substitutions);
         result=0;
     }
 done:
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+    dm1_modern_backend_register_materials(NULL,NULL);
+    dm1_modern_backend_register_present(NULL,NULL);
+    dm1_modern_gl_adapter_destroy(&adapter);
+#endif
     M11_Render_Shutdown();
     return result;
 }

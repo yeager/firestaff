@@ -80851,6 +80851,21 @@ endif()
 # Optional DM1 geometric GPU backend; kept outside classic M11 linkage.
 include(cmake/DM1ModernGl.cmake)
 
+if(BUILD_TESTING AND TARGET firestaff_dm1_modern_gl AND
+   TARGET test_m11_dm1_modern_progressive_real)
+    target_link_libraries(test_m11_dm1_modern_progressive_real PRIVATE
+        firestaff_dm1_modern_gl SDL3::SDL3)
+    target_compile_definitions(test_m11_dm1_modern_progressive_real PRIVATE
+        FIRESTAFF_PROGRESSIVE_GL_TEST=1)
+    add_test(NAME m11_dm1_modern_progressive_gpu_real
+        COMMAND test_m11_dm1_modern_progressive_real)
+    set_tests_properties(m11_dm1_modern_progressive_gpu_real PROPERTIES
+        SKIP_RETURN_CODE 77 TIMEOUT 240 RESOURCE_LOCK "dm1_modern_gl"
+        ENVIRONMENT "FIRESTAFF_DM1_PC34_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_DOS_EN_Version-34.zip;SDL_VIDEODRIVER=offscreen;FIRESTAFF_PROGRESSIVE_TEST_GPU=1;FIRESTAFF_DM1_MODERN_GPU=1"
+        LABELS "dm1;dos;pc34;real-media;modern;gpu;render;skip-safe")
+endif()
+
+
 # Procedural Modern creature geometry for all PC34 creature IDs.
 add_library(firestaff_dm1_modern_creature_mesh STATIC
     src/engine/dm1_modern_creature_mesh.c

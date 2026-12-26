@@ -5,9 +5,12 @@
 #include <stdint.h>
 #include "m11_game_view.h"
 
+enum { M11_DM1_PROGRESSIVE_WIDTH = 1280, M11_DM1_PROGRESSIVE_HEIGHT = 800 };
+
 /* Compose a partial Modern frame after full scene admission fails. The
  * caller supplies the same indexed frame drawn by the game. The output is
- * 640 x 400 RGBA. Unsupported source-owned pixels and the HUD remain intact.
+ * 1280 x 800 RGBA. Unsupported pixels use ownership-constrained EPX.
+ * The HUD retains its standard EPX presentation.
  * Returns zero without publishing when the source frame cannot be bound. */
 int M11_Dm1ModernProgressiveCompose(const M11_GameViewState *view,
     const uint8_t *indexed, uint8_t *rgba, size_t capacity);
