@@ -724,23 +724,27 @@ branches were reverted. The original archive and unmodified 20-key
 profile were used throughout. The southern grave resource frontier
 therefore remains open.
 
-A short authenticated PC34 native-boot topology probe (without campaign
-movement) checked the nearby E842 Drumstick square. The original map5
-tiles at `(21,22)`, `(21,23)`, and `(21,24)` are wall records `0x00`,
-`0x00`, and `0x10`; `(22,23)` is corridor `0x38`, followed by teleporter
-`0xc0` at `(23,23)`. A direct western approach from the Eye corridor
-cannot pick up this ration across the wall column. The probe does not
-establish whether an eastern route can reach it before the Eye fight.
-Its temporary harness branch was reverted after the read-only check.
-The same static floor graph allows the closed-door approach from
-`(15,22)` straight north to `(15,14)`. Existing original-media lock
-assertions identify sensor202 there as the first Iron-key lock for Door75
-at `(16,13)`; the second carried Iron key opens Door76 at `(18,13)` via
-sensor172. With only these two doors treated as open and all other
-initially closed doors left shut, the static floor graph reaches E842
-from the east through `(23,23)`. This suggests a legal pre-Eye food
-detour using the two already owned Iron keys. The live route, lock costs,
-teleporter behavior, return to Door72, and HP safety remain unverified.
+A focused authenticated PC34 native-boot regression now checks the nearby
+E842 Drumstick (icon174, nutrition990) without campaign movement. The
+original map5 tiles `(21,22)`, `(21,23)`, and `(21,24)` form a wall
+column, so the Eye corridor has no direct western approach. A northward
+static route reaches Iron lock sensor202 at `(15,14)`; the first two
+owned Iron keys can open buttonless Doors75 and 76 through sensors202
+and 172. The eastern food entrance at `(23,23)` is **fake wall** `0xc0`,
+closed under source CLIKMENU.C collision (OPEN and IMAGINARY bits
+are both clear). The earlier description of this tile as a teleporter
+and the resulting two-door food-route inference were incorrect.
+
+Static graph cases leave every other initial door and fake wall shut:
+none of the seven cases with Door75, Door76, or fake wall `(23,23)`
+closed reaches E842. Only the hypothetical case with all three open
+reaches the food. Original sensor196 at `(24,20)` has type2/HOLD and
+targets that fake wall; sensor376 on `(22,22)` also targets it. This
+regression proves the initial topology and actuator ownership, not a
+public-input method to open the wall, eat the food, return to Door72,
+or survive the Eye. The pre-Eye food detour remains unverified.
+Local original-media log SHA-256:
+`54acc6e71b7b93bfa6fc0a06b915c8bbd28e8b8985dc37f29f3c2f38c11f3319`.
 
 ## Earlier map3 food and mandatory Iron locks
 

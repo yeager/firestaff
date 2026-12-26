@@ -2082,6 +2082,96 @@ int main(void)
     M11_GameView_Init(&state);
     REQUIRE(dm1fd_start_probe_or_legacy(&state, archive), "startup");
     firstKeyStartTick = state.world.gameTick;
+    if (getenv("FIRESTAFF_TEST_DM1_MAP5_FOOD_TOPOLOGY_ONLY")) {
+        /* Static source-media graph only. ReDMCSB CLIKMENU.C:280-281
+         * blocks a fake wall unless OPEN or IMAGINARY; DUNGEON.C F0511
+         * owns each square's original Thing chain. */
+        const struct DungeonMapDesc_Compat *map = &state.world.dungeon->maps[5];
+        const int doorX[2] = {16, 18}, doorY = 13, doorIndex[2] = {75, 76};
+        const int lockIndex[2] = {202, 172};
+        int reachable[8] = {0};
+        REQUIRE(map->width * map->height <= 1024 &&
+                    chain_has(&state, 5, 22, 23, 0xe842u) &&
+                    key_owner_count(&state, 0x2842u) == 1 &&
+                    M11_GameView_GetObjectIconIndexForThing(&state, 0xe842u) == 174 &&
+                    dm1_inventory_food_amount_from_icon_pc34(174) == 990,
+                "original map5 food topology starts with one authentic Drumstick");
+        for (int d = 0; d < 2; ++d) {
+            unsigned short head = F0511_DUNGEON_GetSquareFirstThing_Compat(
+                state.world.dungeon, state.world.things, 5, doorX[d], doorY);
+            unsigned char tile = state.world.dungeon->tiles[5].squareData[
+                doorX[d] * map->height + doorY];
+            const struct DungeonSensor_Compat *lock =
+                &state.world.things->sensors[lockIndex[d]];
+            REQUIRE(THING_GET_TYPE(head) == THING_TYPE_DOOR &&
+                        THING_GET_INDEX(head) == doorIndex[d] &&
+                        (tile >> 5) == DUNGEON_ELEMENT_DOOR && (tile & 7) == 4 &&
+                        !state.world.things->doors[doorIndex[d]].button &&
+                        lock->sensorType == 4 && lock->sensorData == 176 &&
+                        lock->onceOnly && lock->targetMapX == doorX[d] &&
+                        lock->targetMapY == doorY,
+                    "two original Iron locks own closed buttonless Doors 75 and 76");
+        }
+        REQUIRE(state.world.dungeon->tiles[5].squareData[23 * map->height + 23] == 0xc0 &&
+                    chain_has(&state, 5, 24, 20, 0x0cc4u) &&
+                    state.world.things->sensors[196].sensorType == 2 &&
+                    state.world.things->sensors[196].effect == DM1_EFFECT_HOLD &&
+                    state.world.things->sensors[196].targetMapX == 23 &&
+                    state.world.things->sensors[196].targetMapY == 23 &&
+                    chain_has(&state, 5, 22, 22, 0x8d78u) &&
+                    state.world.things->sensors[376].sensorType == 1 &&
+                    state.world.things->sensors[376].targetMapX == 23 &&
+                    state.world.things->sensors[376].targetMapY == 23,
+                "the original food entrance is a closed fake wall with source-owned sensors");
+        for (int mask = 0; mask < 8; ++mask) {
+            unsigned char seen[1024] = {0};
+            int queue[1024], first = 0, count = 0;
+            int start = 15 * map->height + 22;
+            queue[count++] = start;
+            seen[start] = 1;
+            while (first < count) {
+                int cell = queue[first++], x = cell / map->height;
+                int y = cell % map->height;
+                static const int dx[4] = {1, -1, 0, 0};
+                static const int dy[4] = {0, 0, 1, -1};
+                for (int side = 0; side < 4; ++side) {
+                    int nx = x + dx[side], ny = y + dy[side];
+                    if (nx < 0 || ny < 0 || nx >= map->width || ny >= map->height)
+                        continue;
+                    int next = nx * map->height + ny;
+                    if (seen[next]) continue;
+                    unsigned char tile = state.world.dungeon->tiles[5].squareData[next];
+                    int type = tile >> 5, passable = type == DUNGEON_ELEMENT_CORRIDOR;
+                    if (type == DUNGEON_ELEMENT_TELEPORTER && !(tile & 8))
+                        passable = 1;
+                    if (type == DUNGEON_ELEMENT_FAKEWALL)
+                        passable = (tile & 5) != 0 ||
+                                   (nx == 23 && ny == 23 && (mask & 4));
+                    if (type == DUNGEON_ELEMENT_DOOR) {
+                        passable = (tile & 7) == 0;
+                        for (int d = 0; d < 2; ++d)
+                            if (nx == doorX[d] && ny == doorY && (mask & (1 << d)))
+                                passable = 1;
+                    }
+                    if (passable) {
+                        seen[next] = 1;
+                        queue[count++] = next;
+                    }
+                }
+            }
+            reachable[mask] = seen[22 * map->height + 23];
+            fprintf(stderr, "MAP5_FOOD_TOPOLOGY gates_mask%d reachable%d cells%d\n",
+                    mask, reachable[mask], count);
+        }
+        for (int mask = 0; mask < 7; ++mask)
+            REQUIRE(!reachable[mask],
+                    "static floor graph cannot reach food while an Iron door or fake wall is shut");
+        REQUIRE(reachable[7],
+                "static floor graph reaches food when both Iron doors and fake wall are open");
+        puts("PASS original PC34 map5 pre-Eye food static topology");
+        result = 0;
+        goto done;
+    }
     if (getenv("FIRESTAFF_TEST_DM1_NATIVE_STARTUP_ONLY")) {
         int startupOk = dm1fd_native_state_probe(&state, 0, 8);
         M11_GameView_Shutdown(&state);
