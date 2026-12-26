@@ -724,6 +724,24 @@ branches were reverted. The original archive and unmodified 20-key
 profile were used throughout. The southern grave resource frontier
 therefore remains open.
 
+A short authenticated PC34 native-boot topology probe (without campaign
+movement) checked the nearby E842 Drumstick square. The original map5
+tiles at `(21,22)`, `(21,23)`, and `(21,24)` are wall records `0x00`,
+`0x00`, and `0x10`; `(22,23)` is corridor `0x38`, followed by teleporter
+`0xc0` at `(23,23)`. A direct western approach from the Eye corridor
+cannot pick up this ration across the wall column. The probe does not
+establish whether an eastern route can reach it before the Eye fight.
+Its temporary harness branch was reverted after the read-only check.
+The same static floor graph allows the closed-door approach from
+`(15,22)` straight north to `(15,14)`. Existing original-media lock
+assertions identify sensor202 there as the first Iron-key lock for Door75
+at `(16,13)`; the second carried Iron key opens Door76 at `(18,13)` via
+sensor172. With only these two doors treated as open and all other
+initially closed doors left shut, the static floor graph reaches E842
+from the east through `(23,23)`. This suggests a legal pre-Eye food
+detour using the two already owned Iron keys. The live route, lock costs,
+teleporter behavior, return to Door72, and HP safety remain unverified.
+
 ## Earlier map3 food and mandatory Iron locks
 
 Greatstone's plain-HTTP map4 listing suggests a further Drumstick at
