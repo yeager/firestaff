@@ -1,3 +1,11 @@
+## DM1 F0317 scent strength ordering
+
+The F0317 adapter now follows the PC source's ascending SCENT pointer and
+descending strength index. This preserves the source's mirrored updates when
+scents match, including duplicate locations. The focused source fixture
+checks both changed and unchanged strength entries. It is a constructed
+regression without an emulator capture.
+
 ## DM1 F0331 stamina underflow staging
 
 M11 now stages starvation and mana-regeneration stamina underflow through

@@ -159,7 +159,7 @@ int DM1_V1_Needs_AddScentStrengthPc34Compat(
     int index;
     int cycleCountDefined = 0;
     int merge = 0;
-    uint8_t newStrength = 0;
+    uint16_t newStrength = 0;
 
     if (!scents) return 0;
     normalize_scent_count(scents);
@@ -169,27 +169,29 @@ int DM1_V1_Needs_AddScentStrengthPc34Compat(
         merge = 1;
         cycleCount &= (uint16_t)~DM1_V1_NEEDS_SCENT_MERGE_CYCLES_PC34;
     }
-    if (cycleCount > 255u) cycleCount = 255u;
-
-    for (index = 0; index < (int)scents->count; ++index) {
-        DM1_V1_NeedsScentPc34Compat* scent = &scents->entries[index];
+    /* CHAMPION.C F0317:1502-1523 advances the SCENT pointer
+     * forward while decrementing the separate strength index. Preserve
+     * this source ordering when matching and updating the two arrays. */
+    for (index = (int)scents->count - 1; index >= 0; --index) {
+        const DM1_V1_NeedsScentPc34Compat* scent =
+            &scents->entries[(int)scents->count - 1 - index];
         if (scent->mapX == mapX &&
             scent->mapY == mapY &&
             scent->mapIndex == currentMapIndex) {
             if (!cycleCountDefined) {
+                unsigned strength = scents->entries[index].strength;
                 cycleCountDefined = 1;
                 if (merge) {
-                    newStrength = (scent->strength > (uint8_t)cycleCount)
-                                      ? scent->strength
-                                      : (uint8_t)cycleCount;
+                    newStrength = strength > cycleCount ? (uint16_t)strength : cycleCount;
                 } else {
-                    unsigned int sum = (unsigned int)scent->strength + cycleCount;
-                    newStrength = (uint8_t)((sum > 80u) ? 80u : sum);
+                    unsigned sum = strength + cycleCount;
+                    newStrength = (uint16_t)(sum > 80u ? 80u : sum);
                 }
             }
-            scent->strength = newStrength;
+            scents->entries[index].strength = (uint8_t)newStrength;
         }
     }
+
     return cycleCountDefined;
 }
 

@@ -2,6 +2,8 @@
 
 - Connect the DOS DM2 sound-settings dialog to source SFX and music output levels.
 
+- Match DM1 F0317 scent-strength updates to the original array traversal.
+
 - Preserve queued DM2 hero wounds across GAME_LOAD ownership transfer,
   separately from the displayed damage indicator.
 
