@@ -1,5 +1,10 @@
 # Unreleased development notes
 
+- Refine the Modern DM1 Wizard Eye with ten articulated satellite eyes,
+  a folding crown and a detailed gray/red iris.
+
+- Avoid unused CPU buffers and material readback in Modern GPU presentation.
+
 - Articulate the Modern DM1 Pain Rat’s bite and refine its coat and
   directional proportions using the reviewed Tripo and Bob models.
 
