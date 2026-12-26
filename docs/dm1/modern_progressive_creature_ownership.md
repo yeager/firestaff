@@ -43,9 +43,14 @@ lane. The panel overlay uses the shared CPU PBR shader after either CPU or GPU
 scene presentation. This preserves the source frame and button while allowing
 the panel to receive material lighting.
 
-Animated door sets, partial/open/destroyed states, door ornaments, multiple
-nearby doors, mixed objects and unsupported overlays remain on the source
-fallback. The PC34 test exercises D1C at map 1 (6,2,N) and D3C at map 3
+Door ornaments are composited from the current map’s PC34 ornament table
+into the native panel before checking every final panel writer. An ornament
+whose bitmap or final source pixels disagree remains on the source fallback.
+The test also covers an ornamented panel at map 1 (5,13,E), ordinal 3.
+
+Animated door sets, partial/open/destroyed states, multiple nearby doors,
+mixed objects and unsupported overlays remain on the source fallback. The PC34
+test exercises D1C at map 1 (6,2,N) and D3C at map 3
 (0,1,S), including GPU presentation, forced CPU fallback and an unsupported
 overlay control. D2C uses the same source zone routine but lacks a separately
 verified live pose in this test.

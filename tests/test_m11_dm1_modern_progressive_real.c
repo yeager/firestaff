@@ -3,6 +3,7 @@
 #include "m11_dm1_modern_progressive.h"
 #include "dm1_v1_viewport_3d_pc34_compat.h"
 #include "menu_startup_m12.h"
+#include "memory_dungeon_dat_pc34_compat.h"
 #include "render_sdl_m11.h"
 
 #include <stdio.h>
@@ -325,13 +326,28 @@ int main(void)
     }
     /* Closed PC34 D1C and D3C panels, including a separately drawn
      * F0110 button. The original source remains authoritative outside them. */
-    static const int doorPoses[2][4]={{1,6,2,0},{3,0,1,2}};
-    for(unsigned pose=0;pose<2;pose++){
+    static const int doorPoses[3][4]={{1,6,2,0},{3,0,1,2},{1,5,13,1}};
+    for(unsigned pose=0;pose<3;pose++){
         view.world.party.mapIndex=doorPoses[pose][0];
         view.world.newPartyMapIndex=doorPoses[pose][0];
         view.world.party.mapX=doorPoses[pose][1];
         view.world.party.mapY=doorPoses[pose][2];
         view.world.party.direction=doorPoses[pose][3];
+        if(pose==2){
+            /* The east-facing source door carries ornament ordinal 3. */
+            unsigned ordinal=0;
+            for(int x=6;x<=8;x++){
+                unsigned short t=F0511_DUNGEON_GetSquareFirstThing_Compat(
+                    view.world.dungeon,view.world.things,1,x,13);
+                for(int guard=0;guard<64 && t!=THING_NONE && t!=THING_ENDOFLIST;guard++){
+                    if(THING_GET_TYPE(t)==THING_TYPE_DOOR &&
+                       THING_GET_INDEX(t)<view.world.things->doorCount)
+                        ordinal=view.world.things->doors[THING_GET_INDEX(t)].ornamentOrdinal;
+                    t=F0512_DUNGEON_GetThingNext_Compat(view.world.things,t);
+                }
+            }
+            if(ordinal!=3)goto done;
+        }
         M11_GameView_Draw(&view,indexed,320,200);
         static uint8_t cpuPanel[sizeof(rgba)];
         uint64_t creatures=0,items=0;

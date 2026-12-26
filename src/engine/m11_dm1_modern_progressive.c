@@ -54,7 +54,7 @@ static void progressive_source_epx(uint8_t *out,const uint8_t *owner,
 static int progressive_creature_scope(const M11_GameViewState *view,
     const struct DungeonDatState_Compat *dungeon,
     const struct DungeonMapDesc_Compat *map,
-    const struct DungeonMapTiles_Compat *tiles,int allowButtons)
+    const struct DungeonMapTiles_Compat *tiles,int allowDoorOverlays)
 {
     const struct DungeonThings_Compat *things=view->world.things;
     static const int dx[4]={0,1,0,-1},dy[4]={-1,0,1,0};
@@ -82,8 +82,8 @@ static int progressive_creature_scope(const M11_GameViewState *view,
             if(type==THING_TYPE_DOOR){
                 if(element!=DUNGEON_ELEMENT_DOOR || !things->doors ||
                    index>=(unsigned)things->doorCount ||
-                   (!allowButtons && things->doors[index].button) ||
-                   things->doors[index].ornamentOrdinal)
+                   (!allowDoorOverlays && (things->doors[index].button ||
+                                            things->doors[index].ornamentOrdinal)))
                     return 0;
             }else if(type!=THING_TYPE_GROUP &&
                 !(element==DUNGEON_ELEMENT_CORRIDOR &&
@@ -315,7 +315,7 @@ fail:
 
 /* Bind one centered, closed source panel. The existing C696/F0635
  * geometry is admitted only when every final panel writer agrees with the
- * selected native bitmap. Animated set 3, overlays and mixed scenes remain
+ * selected native bitmap. Animated set 3 and mixed scenes remain
  * on the source fallback. */
 static int progressive_prepare_door(const M11_GameViewState *view,
     const struct DungeonDatState_Compat *dungeon,
@@ -356,7 +356,8 @@ static int progressive_prepare_door(const M11_GameViewState *view,
                 if(source.thingPresent || !things->doors ||
                    index>=(unsigned)things->doorCount)return 0;
                 const struct DungeonDoor_Compat *door=&things->doors[index];
-                if(door->ornamentOrdinal || door->type>1)return 0;
+                if(door->ornamentOrdinal>15 || door->type>1)return 0;
+                source.ornamentOrdinal=door->ornamentOrdinal;
                 source.button=door->button;
                 source.thingPresent=1;source.artType=door->type;
                 source.vertical=door->vertical;source.mapDoorSet=door->type?
@@ -373,9 +374,13 @@ static int progressive_prepare_door(const M11_GameViewState *view,
         }
         if(guard==64 || !source.thingPresent)return 0;
     }
+    int localToGlobal[16],tableValid=0;
+    if(source.ornamentOrdinal)
+        tableValid=M11_GameView_CopyCurrentMapDoorOrnamentTable(
+            (M11_GameViewState *)view,localToGlobal);
     if(doorX<0 || level<0 ||
        !dm1_modern_door_bitmap_capture(&snapshot,(M11_AssetLoader *)&view->assetLoader,
-             &source,NULL,0,(unsigned)level))goto done;
+             &source,tableValid?localToGlobal:NULL,tableValid,(unsigned)level))goto done;
     const Dm1ModernIndexedBitmap *bitmap=&snapshot.panel[depth];
     if((size_t)bitmap->width*bitmap->height>sizeof(panel) ||
        !dm1_modern_door_bitmap_compose_indexed(&snapshot,depth,0,0,0,
