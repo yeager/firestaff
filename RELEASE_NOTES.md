@@ -2,6 +2,8 @@
 
 - Fix DM2 poison damage with no champion being recruited and preserve
   the active hero damage timer when processing poison.
+- Relight verified vertically moving DM1 door panels while retaining source
+  rendering for unsupported split panels.
 
 - Apply DOS body-part armor, resistance and deferred injuries to live DM2
   creature, cloud and door wounds.
