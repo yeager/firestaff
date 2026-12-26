@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Match CPU source-owned boundary rays to the GPU virtual wall plane.
+  A bounded geometry test checks depth and material agreement.
+
 - Admit the exact torch-lit HoC Modern pose on CPU under an explicit guard.
   GPU presentation remains disabled for this pose because door depth differs.
 
