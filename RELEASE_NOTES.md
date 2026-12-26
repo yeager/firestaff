@@ -1,5 +1,11 @@
 # Unreleased development notes
 
+- Add overlapping silver armor scales, a low visor and hooked claws to
+  the Modern DM1 Ruster.
+
+- Separate the Modern DM1 Rockpile’s moving stones and timber during
+  its lightning attack.
+
 - Articulate the Modern DM1 Rockpile’s stones and timber to reveal its
   eye and lightning arcs during the attack.
 
