@@ -93,7 +93,7 @@ int main(void)
     const char *archive=getenv("FIRESTAFF_DM1_PC34_ARCHIVE");
     struct stat st;
     static M11_GameViewState view;
-    static uint8_t indexed[320*200],rgba[M11_DM1_PROGRESSIVE_WIDTH*M11_DM1_PROGRESSIVE_HEIGHT*4],owner[224*136],writers[224*136],itemWriters[224*136];
+    static uint8_t indexed[320*200],rgba[M11_DM1_PROGRESSIVE_WIDTH*M11_DM1_PROGRESSIVE_HEIGHT*4],owner[224*136],writers[224*136],itemWriters[224*136],doorWriters[224*136];
     uint8_t palette[256][3],palette6[256][3];
     unsigned frames=0,sourcePixels=0,modernPixels=0,substitutions=0,meshFrames=0,meshPixels=0,multiFrames=0;
     int result=1;
@@ -121,6 +121,7 @@ int main(void)
                 !=DUNGEON_ELEMENT_CORRIDOR) continue;
             for(int dir=0;dir<4;dir++){
                 uint64_t drawMask=0,itemMask=0;
+                int panel=0;
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
                 int priorRenderCalls=renderCalls,priorPresentCalls=presentCalls;
                 int priorPresentSuccess=presentSuccess;
@@ -136,8 +137,10 @@ int main(void)
                         &view,writers,sizeof(writers)) ||
                    !M11_GameView_CopyDm1ModernProgressiveItemOwners(
                         &view,itemWriters,sizeof(itemWriters)) ||
-                   !M11_Dm1ModernProgressiveComposeWithObjects(
-                        &view,indexed,rgba,sizeof(rgba),&drawMask,&itemMask)) goto done;
+                   !M11_GameView_CopyDm1ModernProgressiveDoorOwners(
+                        &view,doorWriters,sizeof(doorWriters)) ||
+                   !M11_Dm1ModernProgressiveComposeWithPanels(
+                        &view,indexed,rgba,sizeof(rgba),&drawMask,&itemMask,&panel)) goto done;
                 meshFrames+=drawMask!=0;
                 for(int sy=0;sy<136;sy++)for(int sx=0;sx<224;sx++){
                     const uint8_t *pixel=rgba+((sy+33)*4*M11_DM1_PROGRESSIVE_WIDTH+sx*4)*4;
@@ -146,7 +149,8 @@ int main(void)
                     if(!owner[sy*224+sx]){
                         unsigned writer=writers[sy*224+sx];
                         unsigned itemWriter=itemWriters[sy*224+sx];
-                        if((writer && writer<=64 && (drawMask & (UINT64_C(1)<<(writer-1)))) ||
+                        if((panel && doorWriters[sy*224+sx]) ||
+                           (writer && writer<=64 && (drawMask & (UINT64_C(1)<<(writer-1)))) ||
                            (itemWriter && itemWriter<=64 && (itemMask & (UINT64_C(1)<<(itemWriter-1))))){
                             meshPixels++; continue;
                         }
@@ -318,6 +322,70 @@ int main(void)
             dm1_modern_gl_adapter_destroy(&adapter);
         }
 #endif
+    }
+    /* Closed PC34 D1C and D3C panels, including a separately drawn
+     * F0110 button. The original source remains authoritative outside them. */
+    static const int doorPoses[2][4]={{1,6,2,0},{3,0,1,2}};
+    for(unsigned pose=0;pose<2;pose++){
+        view.world.party.mapIndex=doorPoses[pose][0];
+        view.world.newPartyMapIndex=doorPoses[pose][0];
+        view.world.party.mapX=doorPoses[pose][1];
+        view.world.party.mapY=doorPoses[pose][2];
+        view.world.party.direction=doorPoses[pose][3];
+        M11_GameView_Draw(&view,indexed,320,200);
+        static uint8_t cpuPanel[sizeof(rgba)];
+        uint64_t creatures=0,items=0;
+        int panel=0;
+        unsigned panelPixels=0,changed=0;
+        if(!M11_Render_CopyIndexedPaletteRgb8(palette) ||
+           !M11_GameView_CopyDm1ModernProgressiveOwnership(&view,owner,sizeof(owner)) ||
+           !M11_GameView_CopyDm1ModernProgressiveDoorOwners(&view,doorWriters,sizeof(doorWriters)) ||
+           !M11_Dm1ModernProgressiveComposeWithPanels(&view,indexed,rgba,sizeof(rgba),
+                &creatures,&items,&panel) || !panel || creatures || items) goto done;
+        memcpy(cpuPanel,rgba,sizeof(rgba));
+        for(int sy=0;sy<136;sy++)for(int sx=0;sx<224;sx++){
+            const uint8_t *out=rgba+((sy+33)*4*M11_DM1_PROGRESSIVE_WIDTH+sx*4)*4;
+            if(doorWriters[sy*224+sx]){
+                panelPixels++;
+                changed+=memcmp(out,palette[indexed[(sy+33)*320+sx]],3)!=0;
+            }else if(!owner[sy*224+sx]){
+                for(int yy=0;yy<4;yy++)for(int xx=0;xx<4;xx++)
+                    if(memcmp(out+(yy*M11_DM1_PROGRESSIVE_WIDTH+xx)*4,
+                        palette[expected_source(indexed,owner,sx,sy,xx/2,yy/2)],3))
+                        goto done;
+            }
+        }
+        if(!panelPixels || !changed) goto done;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU")){
+            int beforeRender=renderCalls,beforePresent=presentSuccess;
+            dm1_modern_backend_register_materials(render_gpu,&adapter);
+            dm1_modern_backend_register_present(present_gpu,&adapter);
+            failPresent=0;
+            if(!M11_Dm1ModernProgressiveComposeWithPanels(&view,indexed,rgba,sizeof(rgba),
+                &creatures,&items,&panel) || !panel || renderCalls!=beforeRender+1 ||
+                presentSuccess!=beforePresent+1) goto done;
+            for(int sy=0;sy<136;sy++)for(int sx=0;sx<224;sx++)
+                if(doorWriters[sy*224+sx])for(int yy=0;yy<4;yy++)for(int xx=0;xx<4;xx++){
+                    size_t at=(((size_t)(sy+33)*4+yy)*M11_DM1_PROGRESSIVE_WIDTH+sx*4+xx)*4;
+                    if(memcmp(rgba+at,cpuPanel+at,4))goto done;
+                }
+            failPresent=1;
+            if(!M11_Dm1ModernProgressiveComposeWithPanels(&view,indexed,rgba,sizeof(rgba),
+                &creatures,&items,&panel) || !panel || renderCalls!=beforeRender+2 ||
+                presentSuccess!=beforePresent+1)goto done;
+            failPresent=0;
+            dm1_modern_backend_register_materials(NULL,NULL);
+            dm1_modern_backend_register_present(NULL,NULL);
+            dm1_modern_gl_adapter_destroy(&adapter);
+        }
+#endif
+        unsigned savedEye=view.world.lifecycle.status.thievesEyeCount;
+        view.world.lifecycle.status.thievesEyeCount=1;
+        panel=1;
+        if(!M11_Dm1ModernProgressiveComposeWithPanels(&view,indexed,rgba,sizeof(rgba),
+            &creatures,&items,&panel) || panel) goto done;
+        view.world.lifecycle.status.thievesEyeCount=savedEye;
     }
     /* Weapons remain source pixels even if their source identity is valid. */
     view.world.party.mapIndex=1;view.world.newPartyMapIndex=1;

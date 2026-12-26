@@ -33,3 +33,19 @@ The PC34 test also exercises a mixed four-creature and item scene at map 2
 (28,11), facing west. The GL variant checks that both material classes
 rasterize in the CPU renderer, then exercises GPU presentation and forced
 CPU fallback. A separate weapon pose verifies that no weapon mesh is admitted.
+
+## Closed door panels in partial scenes
+
+A single centered, closed D1C–D3C panel may use the existing PC34 C696/F0635
+panel bitmap and geometry when the source square, door Thing, graphic IDs and
+every final F0111 panel pixel agree. Button rectangles remain on the source
+lane. The panel overlay uses the shared CPU PBR shader after either CPU or GPU
+scene presentation. This preserves the source frame and button while allowing
+the panel to receive material lighting.
+
+Animated door sets, partial/open/destroyed states, door ornaments, multiple
+nearby doors, mixed objects and unsupported overlays remain on the source
+fallback. The PC34 test exercises D1C at map 1 (6,2,N) and D3C at map 3
+(0,1,S), including GPU presentation, forced CPU fallback and an unsupported
+overlay control. D2C uses the same source zone routine but lacks a separately
+verified live pose in this test.

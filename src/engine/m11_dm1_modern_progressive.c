@@ -2,6 +2,8 @@
 #include "dm1_modern_scene.h"
 #include "dm1_modern_creature_mesh.h"
 #include "dm1_modern_item_mesh.h"
+#include "dm1_modern_door_bitmap.h"
+#include "dm1_v1_center_door_render_pc34_compat.h"
 #include "dm1_v1_dungeon_thing_data_pc34_compat.h"
 #include "memory_dungeon_dat_pc34_compat.h"
 #include "dm1_modern_hdri.h"
@@ -52,7 +54,7 @@ static void progressive_source_epx(uint8_t *out,const uint8_t *owner,
 static int progressive_creature_scope(const M11_GameViewState *view,
     const struct DungeonDatState_Compat *dungeon,
     const struct DungeonMapDesc_Compat *map,
-    const struct DungeonMapTiles_Compat *tiles)
+    const struct DungeonMapTiles_Compat *tiles,int allowButtons)
 {
     const struct DungeonThings_Compat *things=view->world.things;
     static const int dx[4]={0,1,0,-1},dy[4]={-1,0,1,0};
@@ -80,7 +82,8 @@ static int progressive_creature_scope(const M11_GameViewState *view,
             if(type==THING_TYPE_DOOR){
                 if(element!=DUNGEON_ELEMENT_DOOR || !things->doors ||
                    index>=(unsigned)things->doorCount ||
-                   things->doors[index].button || things->doors[index].ornamentOrdinal)
+                   (!allowButtons && things->doors[index].button) ||
+                   things->doors[index].ornamentOrdinal)
                     return 0;
             }else if(type!=THING_TYPE_GROUP &&
                 !(element==DUNGEON_ELEMENT_CORRIDOR &&
@@ -113,7 +116,7 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
        M11_GameView_GetDm1CreatureDrawOverflow() ||
        !M11_GameView_CopyDm1ModernProgressiveCreatureOwners(view,writers,
                                                             SOURCE_W*SOURCE_H) ||
-       !progressive_creature_scope(view,dungeon,map,tiles))return 0;
+       !progressive_creature_scope(view,dungeon,map,tiles,0))return 0;
     if(view->world.creatureAICount<0 ||
        view->world.creatureAICount>GAMEWORLD_CREATURE_AI_CAPACITY)return 0;
     for(unsigned ordinal=0;ordinal<count;ordinal++){
@@ -310,12 +313,104 @@ fail:
     return 0;
 }
 
+/* Bind one centered, closed source panel. The existing C696/F0635
+ * geometry is admitted only when every final panel writer agrees with the
+ * selected native bitmap. Animated set 3, overlays and mixed scenes remain
+ * on the source fallback. */
+static int progressive_prepare_door(const M11_GameViewState *view,
+    const struct DungeonDatState_Compat *dungeon,
+    const struct DungeonMapDesc_Compat *map,
+    const struct DungeonMapTiles_Compat *tiles,Dm1ModernScene *scene,
+    const uint8_t *indexed,uint8_t *doorWriters,Dm1ModernPanelSlice slices[2])
+{
+    static uint8_t rgba[96u*88u*4u],panel[96u*88u];
+    static const int dx[4]={0,1,0,-1},dy[4]={-1,0,1,0};
+    Dm1ModernDoorBitmap snapshot={0};
+    Dm1ModernDoorZoneBlit blits[2];
+    const struct DungeonThings_Compat *things=view->world.things;
+    int direction=view->world.party.direction&3,doorX=-1,doorY=-1,depth=-1;
+    int count=0,level=M11_GameView_GetDungeonPaletteIndex(view),result=0;
+    Dm1ModernSourceDoor source={0};
+    if(!things || scene->primitiveCount || M11_GameView_GetDm1CreatureDrawCount() ||
+       M11_GameView_GetDm1FloorItemDrawCount() ||
+       !progressive_creature_scope(view,dungeon,map,tiles,1) ||
+       !M11_GameView_CopyDm1ModernProgressiveDoorOwners(view,doorWriters,
+                                                          SOURCE_W*SOURCE_H))
+        return 0;
+    for(int y=0;y<map->height;y++)for(int x=0;x<map->width;x++){
+        int vx=x-view->world.party.mapX,vy=y-view->world.party.mapY;
+        int f=vx*dx[direction]+vy*dy[direction];
+        int side=vx*dx[(direction+1)&3]+vy*dy[(direction+1)&3];
+        if(f<1 || f>5 || abs(side)>f+1)continue;
+        unsigned square=tiles->squareData[x*map->height+y];
+        if((square&DUNGEON_SQUARE_MASK_TYPE)>>5 != DUNGEON_ELEMENT_DOOR)continue;
+        if(doorX>=0 || side || f>3 || (square&7u)!=4u)return 0;
+        doorX=x;doorY=y;depth=f-1;
+        source.present=1;source.rawSquare=(uint8_t)square;
+        unsigned short thing=F0511_DUNGEON_GetSquareFirstThing_Compat(
+            dungeon,things,view->world.party.mapIndex,x,y);
+        int guard;
+        for(guard=0;guard<64 && thing!=THING_NONE && thing!=THING_ENDOFLIST;guard++){
+            if(THING_GET_TYPE(thing)==THING_TYPE_DOOR){
+                unsigned index=THING_GET_INDEX(thing);
+                if(source.thingPresent || !things->doors ||
+                   index>=(unsigned)things->doorCount)return 0;
+                const struct DungeonDoor_Compat *door=&things->doors[index];
+                if(door->ornamentOrdinal || door->type>1)return 0;
+                source.button=door->button;
+                source.thingPresent=1;source.artType=door->type;
+                source.vertical=door->vertical;source.mapDoorSet=door->type?
+                    map->doorSet1:map->doorSet0;
+                if(source.mapDoorSet==3)return 0;
+                for(int d=0;d<3;d++){
+                    int graphic=dm1_v1_door_panel_graphic_for_current_map_depth_pc34(
+                        dungeon,view->world.party.mapIndex,door->type,d);
+                    if(graphic<=0 || graphic>32767)return 0;
+                    source.frontGraphic[d]=(int16_t)graphic;
+                }
+            }else return 0;
+            thing=F0512_DUNGEON_GetThingNext_Compat(things,thing);
+        }
+        if(guard==64 || !source.thingPresent)return 0;
+    }
+    if(doorX<0 || level<0 ||
+       !dm1_modern_door_bitmap_capture(&snapshot,(M11_AssetLoader *)&view->assetLoader,
+             &source,NULL,0,(unsigned)level))goto done;
+    const Dm1ModernIndexedBitmap *bitmap=&snapshot.panel[depth];
+    if((size_t)bitmap->width*bitmap->height>sizeof(panel) ||
+       !dm1_modern_door_bitmap_compose_indexed(&snapshot,depth,0,0,0,
+                                                panel,sizeof(panel)))goto done;
+    int n=dm1_modern_door_pc34_zone_blits(depth,4,source.vertical,
+                                          bitmap->width,bitmap->height,blits);
+    if(n!=1)goto done;
+    for(int y=0;y<SOURCE_H;y++)for(int x=0;x<SOURCE_W;x++){
+        if(!doorWriters[y*SOURCE_W+x])continue;
+        const Dm1ModernDoorZoneBlit *b=&blits[0];
+        int sx=x-b->dstX+b->srcX,sy=y-b->dstY+b->srcY;
+        if(x<b->dstX || y<b->dstY || x>=b->dstX+b->width ||
+           y>=b->dstY+b->height || sx<0 || sy<0 ||
+           sx>=bitmap->width || sy>=bitmap->height)goto done;
+        uint8_t expected=panel[sy*bitmap->width+sx];
+        if(expected==10u || (indexed[(y+VIEW_Y)*320+x]&15u)!=expected)goto done;
+        count++;
+    }
+    if(!count || !dm1_modern_scene_set_source_door(scene,doorX,doorY,&source) ||
+       !dm1_modern_door_bitmap_bind_panel_preview(&*scene,doorX,doorY,depth,
+                                                   &snapshot,rgba,sizeof(rgba)))goto done;
+    slices[0]=(Dm1ModernPanelSlice){blits[0].dstX,blits[0].dstY,
+        blits[0].width,blits[0].height,blits[0].srcX,blits[0].srcY};
+    result=1;
+done:
+    dm1_modern_door_bitmap_clear(&snapshot);
+    return result;
+}
+
 /* This is deliberately separate from full scene admission. The source writer
  * page determines which pixels can be relit. All other pixels are copied
  * from the final source frame after postprocessing, in source draw order. */
-int M11_Dm1ModernProgressiveComposeWithObjects(const M11_GameViewState *view,
+int M11_Dm1ModernProgressiveComposeWithPanels(const M11_GameViewState *view,
     const uint8_t *indexed, uint8_t *rgba, size_t capacity,uint64_t *drawMask,
-    uint64_t *itemMask)
+    uint64_t *itemMask,int *panelBound)
 {
     static float hdr[W*H*3], depth[W*H], normals[W*H*3], velocity[W*H*2];
     static float scratch[W*H*3];
@@ -325,6 +420,7 @@ int M11_Dm1ModernProgressiveComposeWithObjects(const M11_GameViewState *view,
     static uint8_t sourceEpx[SOURCE_W*SOURCE_H*4];
     static uint8_t creatureWriters[SOURCE_W*SOURCE_H], creatureBound[M11_DM1_CREATURE_DRAW_MAX];
     static uint8_t itemWriters[SOURCE_W*SOURCE_H], itemBound[64];
+    static uint8_t doorWriters[SOURCE_W*SOURCE_H],doorViewport[W*H*4];
     Dm1ModernFrame frame = {W,H,hdr,depth,normals,velocity,ids};
     Dm1ModernPostFx fx = {0.12f,1.0f,0.20f,0.15f,0,0.0f,0.0f,1};
     static Dm1ModernScene scene;
@@ -340,6 +436,7 @@ int M11_Dm1ModernProgressiveComposeWithObjects(const M11_GameViewState *view,
     int mapIndex, direction, gpuPresented=0;
     if(drawMask)*drawMask=0;
     if(itemMask)*itemMask=0;
+    if(panelBound)*panelBound=0;
     if (!view || !indexed || !rgba || capacity < OUT_W*OUT_H*4u ||
         view->presentationMode != M12_PRESENTATION_V22_MODERN ||
         strcmp(view->sourceId,"dm1") || !(dungeon=view->world.dungeon) ||
@@ -429,7 +526,7 @@ int M11_Dm1ModernProgressiveComposeWithObjects(const M11_GameViewState *view,
     }
     memset(itemWriters,0,sizeof(itemWriters));
     memset(itemBound,0,sizeof(itemBound));
-    if(progressive_creature_scope(view,dungeon,map,tiles))
+    if(progressive_creature_scope(view,dungeon,map,tiles,0))
         progressive_bind_items(view,dungeon,map,&camera,&scene,indexed,palette,
                                itemWriters,itemBound);
     /* Bound meshes share the union of admitted source pixels. Restricting
@@ -460,6 +557,29 @@ int M11_Dm1ModernProgressiveComposeWithObjects(const M11_GameViewState *view,
        (!dm1_modern_scene_render(&scene,&camera,&frame) ||
         !dm1_modern_postprocess(&frame,scratch,&fx) ||
         !dm1_modern_tonemap_rgba8(&frame,viewport,W*4,1.0f))) return 0;
+    /* The source panel overlay is shaded through the same PBR scene
+     * function on both backends. Only final F0111 writer pixels are copied.
+     * GPU presentation stays available for the surrounding scene. */
+    int doorPresented=0;
+    Dm1ModernPanelSlice doorSlices[2];
+    if(progressive_prepare_door(view,dungeon,map,tiles,&scene,indexed,
+                                 doorWriters,doorSlices)){
+        memset(ids,0,sizeof(ids));
+        if(dm1_modern_scene_overlay_panel_preview(&scene,&camera,doorSlices,1,&frame)){
+            /* Tone-map only the panel bounds. The source writer and material
+             * IDs below prevent transparent or unrelated samples being used. */
+            const Dm1ModernPanelSlice *b=&doorSlices[0];
+            doorPresented=1;
+            for(int y=b->dstY*SCALE;y<(b->dstY+b->height)*SCALE;y++){
+                size_t at=(size_t)y*W+(unsigned)b->dstX*SCALE;
+                Dm1ModernFrame row=frame;
+                row.width=b->width*SCALE;row.height=1;row.hdrRgb=hdr+at*3u;
+                if(!dm1_modern_tonemap_rgba8(&row,doorViewport+at*4u,W*4,1.0f)){
+                    doorPresented=0;break;
+                }
+            }
+        }
+    }
     /* Preserve the source HUD's established EPX treatment at the same
      * native output scale as the full Modern presenter. */
     if(!M11_Render_ExpandEpxIndexedRGBA(indexed,320,200,base,BASE_W*4))
@@ -471,7 +591,9 @@ int M11_Dm1ModernProgressiveComposeWithObjects(const M11_GameViewState *view,
     for(int y=0;y<H;y++)for(int x=0;x<W;x++){
         size_t src=(size_t)(y/SCALE)*SOURCE_W+(unsigned)(x/SCALE);
         size_t dst=((size_t)(y+VIEW_Y*SCALE)*OUT_W+(unsigned)x)*4u;
-        if(owner[src] || (creatureWriters[src] &&
+        if(doorPresented && doorWriters[src] && ids[(size_t)y*W+x]==15u)
+            memcpy(rgba+dst,doorViewport+((size_t)y*W+(unsigned)x)*4u,4u);
+        else if(owner[src] || (creatureWriters[src] &&
            creatureBound[creatureWriters[src]-1u]) ||
            (itemWriters[src] && itemBound[itemWriters[src]-1u])) memcpy(rgba+dst,viewport+((size_t)y*W+(unsigned)x)*4u,4u);
         else {
@@ -484,7 +606,16 @@ int M11_Dm1ModernProgressiveComposeWithObjects(const M11_GameViewState *view,
         if(creatureBound[i])*drawMask|=UINT64_C(1)<<i;
     if(itemMask)for(unsigned i=0;i<64;i++)
         if(itemBound[i])*itemMask|=UINT64_C(1)<<i;
+    if(panelBound)*panelBound=doorPresented;
     return 1;
+}
+
+int M11_Dm1ModernProgressiveComposeWithObjects(const M11_GameViewState *view,
+    const uint8_t *indexed,uint8_t *rgba,size_t capacity,uint64_t *creatureMask,
+    uint64_t *itemMask)
+{
+    return M11_Dm1ModernProgressiveComposeWithPanels(
+        view,indexed,rgba,capacity,creatureMask,itemMask,NULL);
 }
 
 int M11_Dm1ModernProgressiveComposeWithCreatures(const M11_GameViewState *view,

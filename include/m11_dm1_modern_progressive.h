@@ -25,4 +25,9 @@ int M11_Dm1ModernProgressiveComposeWithObjects(const M11_GameViewState *view,
     const uint8_t *indexed,uint8_t *rgba,size_t capacity,uint64_t *creatureMask,
     uint64_t *itemMask);
 
+/* Diagnostic receipt for an admitted source panel. */
+int M11_Dm1ModernProgressiveComposeWithPanels(const M11_GameViewState *view,
+    const uint8_t *indexed,uint8_t *rgba,size_t capacity,uint64_t *creatureMask,
+    uint64_t *itemMask,int *panelBound);
+
 #endif

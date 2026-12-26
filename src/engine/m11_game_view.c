@@ -2272,6 +2272,7 @@ static uint8_t s_m11_dm1_progressive_door_pixels[224u * 136u];
  * F0115 creature draw ordinal, recorded only at an actual opaque write. */
 static uint8_t s_m11_dm1_progressive_creature_pixels[224u * 136u];
 static uint8_t s_m11_dm1_progressive_item_pixels[224u * 136u];
+static uint8_t s_m11_dm1_progressive_overlay_pixels[224u * 136u];
 static int s_m11_dm1_progressive_item_invalid;
 
 
@@ -2281,19 +2282,34 @@ static void m11_dm1_progressive_clear(const M11_GameViewState *state,int x,int y
        x>=0 && x<224 && y>=0 && y<136)
     {
         size_t at=(size_t)y*224u+(size_t)x;
+        s_m11_dm1_progressive_door_pixels[at]=0u;
+        s_m11_dm1_progressive_overlay_pixels[at]=0u;
         s_m11_dm1_progressive_creature_pixels[at]=0u;
         s_m11_dm1_progressive_item_pixels[at]=0u;
     }
 }
 
 
+/* Keep separately drawn F0110 buttons on the original source lane.
+ * The bounding rectangle is conservative, including transparent holes. */
+static void m11_dm1_progressive_button_rect(const M11_GameViewState *state,
+    int x,int y,int width,int height)
+{
+    if(s_m11_dm1_modern_static_ownership.owner!=state)return;
+    for(int py=y;py<y+height;py++)for(int px=x;px<x+width;px++){
+        if(px<0 || px>=224 || py<0 || py>=136)continue;
+        m11_dm1_progressive_clear(state,px,py);
+        s_m11_dm1_progressive_overlay_pixels[(size_t)py*224u+(unsigned)px]=1u;
+    }
+}
+
 static void m11_dm1_progressive_door_pixel(const M11_GameViewState *state,
     int x, int y)
 {
+    m11_dm1_progressive_clear(state,x,y);
     if (s_m11_dm1_modern_static_ownership.owner == state &&
         x >= 0 && x < 224 && y >= 0 && y < 136)
         s_m11_dm1_progressive_door_pixels[(size_t)y * 224u + (size_t)x] = 1u;
-    m11_dm1_progressive_clear(state,x,y);
 }
 
 static struct {
@@ -68119,6 +68135,8 @@ static void m11_draw_viewport_background(const M11_GameViewState* state,
                sizeof(s_m11_dm1_progressive_creature_pixels));
         memset(s_m11_dm1_progressive_item_pixels, 0,
                sizeof(s_m11_dm1_progressive_item_pixels));
+        memset(s_m11_dm1_progressive_overlay_pixels, 0,
+               sizeof(s_m11_dm1_progressive_overlay_pixels));
         s_m11_dm1_progressive_item_invalid=0;
         s_m11_dm1_modern_static_ownership.owner = state;
         s_m11_dm1_modern_static_ownership.mapIndex = state->world.party.mapIndex;
@@ -73859,6 +73877,8 @@ static void m11_draw_dm1_center_door_buttons(const M11_GameViewState* state,
                     M11_VIEWPORT_Y + frame->top_y,
                     dstW, dstH, 10, paletteMap);
             }
+            m11_dm1_progressive_button_rect(state,frame->left_x,frame->top_y,
+                                             dstW,dstH);
         }
     }
 }
@@ -107709,6 +107729,17 @@ int M11_GameView_CopyDm1ModernProgressiveCreatureOwners(
     return 1;
 }
 
+int M11_GameView_CopyDm1ModernProgressiveDoorOwners(
+    const M11_GameViewState *state,uint8_t *pixels,size_t capacity)
+{
+    if(!state || !pixels || capacity<224u*136u ||
+       !m11_dm1_modern_general_static_capture(state) ||
+       !m11_dm1_modern_static_page_current(state) ||
+       s_m11_dm1_progressive_item_invalid)return 0;
+    memcpy(pixels,s_m11_dm1_progressive_door_pixels,224u*136u);
+    return 1;
+}
+
 int M11_GameView_CopyDm1ModernProgressiveItemOwners(
     const M11_GameViewState *state,uint8_t *pixels,size_t capacity)
 {
@@ -107732,7 +107763,8 @@ int M11_GameView_CopyDm1ModernProgressiveOwnership(
     memcpy(pixels, s_m11_dm1_modern_static_ownership.pixels, 224u * 136u);
     for (size_t i = 0; i < 224u * 136u; ++i)
         if (s_m11_dm1_progressive_door_pixels[i] ||
-            s_m11_dm1_progressive_item_pixels[i]) pixels[i] = 0u;
+            s_m11_dm1_progressive_item_pixels[i] ||
+            s_m11_dm1_progressive_overlay_pixels[i]) pixels[i] = 0u;
     return 1;
 }
 

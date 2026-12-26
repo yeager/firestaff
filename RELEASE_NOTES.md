@@ -4,6 +4,7 @@
   and raised claws during its attack.
 
 - Resolve overlapping partial Modern DM1 meshes by depth across their shared admitted source pixels, avoiding cuts from old sprite silhouettes.
+- Relight verified closed PC34 door panels in supported partial Modern DM1 scenes while retaining source button overlays.
 
 - Preserve reviewed non-weapon floor meshes alongside source-owned creatures in supported partial Modern DM1 scenes.
 
