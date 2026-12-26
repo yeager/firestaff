@@ -76,6 +76,11 @@ static unsigned render(int type, unsigned facing, float attack)
         p.width = 0.66f;
         p.height = p.width * (attack ? 76.0f : 80.0f) / 64.0f;
     }
+    if (type == 15) {
+        p.width = 0.525f * ((facing & 1u) ? 64.0f : 112.0f) / 64.0f;
+        p.height = 0.525f * ((facing & 1u) ? (attack ? 67.0f : 59.0f) : 43.0f) / 64.0f;
+        p.y = -0.15f;
+    }
     p.sourceMaskX = 0;
     p.sourceMaskY = 33;
     p.sprite = (Dm1ModernTexture){transparentSource ? transparentSprite : mask,
@@ -235,10 +240,10 @@ int main(void)
     if (shoulders < 110 || !render(9, 3, 1) || creature_span(material) < shoulders*9/10 ||
         !render(9, 2, 0) || !render(9, 1, 0)) return 1;
     /* Compare the G588-G599 atlas channels, G600-G602 shell and
-     * G605-G612 rubble, shroud and stone, plus G619-G622 bone and oak
+     * G605-G612 rubble, shroud and stone, G619-G622 bone and oak, and G631-G634 hide
      * at front, profile, back and attack. */
     motionMode = 1;
-    const int detailed[] = {1, 2, 3, 4, 5, 7, 8, 9, 12};
+    const int detailed[] = {1, 2, 3, 4, 5, 7, 8, 9, 12, 15};
     for (unsigned model = 0; model < sizeof(detailed)/sizeof(*detailed); ++model)
     for (unsigned view = 0; view < 4; ++view) {
         int type = detailed[model];
@@ -370,6 +375,22 @@ int main(void)
                 float strike = dm1_creature_pose_horizontal_scale(current, previous.width,
                     previous.width * 76.0f/64.0f, type);
                 if (fabsf(scale - strike) > 0.0001f) return 1;
+            }
+            if (type == 15) {
+                /* G632 admits the full coil. G634 opens the actual
+                 * jaw without changing the displayed body length. */
+                float profile = dm1_creature_pose_horizontal_scale(prior,
+                    previous.width * 112.0f/64.0f, previous.width * 43.0f/64.0f, type);
+                float strike = dm1_creature_pose_horizontal_scale(current, previous.width,
+                    previous.width * 67.0f/64.0f, type);
+                if (fabsf(scale - profile) > 0.0001f) return 1;
+                float restWidth = 0.0f, openWidth = 0.0f;
+                for (unsigned j = 0; j < current->vertexCount; ++j) {
+                    if (current->vertices[j].material != 3) continue;
+                    restWidth = fmaxf(restWidth, fabsf(prior->vertices[j].x) * scale);
+                    openWidth = fmaxf(openWidth, fabsf(current->vertices[j].x) * strike);
+                }
+                if (!restWidth || openWidth < restWidth * 1.05f) return 1;
             }
             mismatched = *current;
             mismatched.indices[0] ^= 1u;

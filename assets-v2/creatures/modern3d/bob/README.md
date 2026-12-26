@@ -31,6 +31,23 @@ non-manifold edges on parts of the reduced anatomy. Thin ribs and fingers
 can disappear at distance. The four graphics guide the pose and colors.
 The joint angles and intermediate gait are inferred.
 
+## Magenta Worm G631–G634
+
+[15-magenta-worm.pipe](15-magenta-worm.pipe) adapts the [DM1 study](../magenta-worm-blender/README.md).
+Bob uses its annular lip, paired sickles and both tooth rows. The
+18-segment hide follows a low S curve, based on the original graphics
+and the ring profile in [build_worm.py](../magenta-worm-blender/build_worm.py).
+The mouth opens and rises in G634 while the tip curls inward. The side
+view G632 shows the full length at 112×43. The front and rear views
+are 64×59, and the attack is 64×67.
+
+Keep the hide first in the scene. The native material uses its 73 rings
+of 16 points to shade each crease and leading edge. The russet belly
+and magenta hide follow the study's palette. Bob verifies 49 closed
+components in the 2,814-vertex, 5,432-triangle mesh. The depth of the
+coil and motion between the four views are inferred. Some inner teeth
+are concealed by the outer row at game scale.
+
 ## Rebuild or inspect
 
 Normal builds compile the checked-in C tables. To reproduce them from the

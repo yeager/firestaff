@@ -311,9 +311,11 @@ def color_scene(script, creature):
     table = source.split("colors[27][6]={", 1)[1].split("};", 1)[0]
     rows = re.findall(r"\{([0-9,]+)\}", table)
     swatch = bytes(map(int, rows[creature].split(",")))
-    light = {8: "f42750", 9: "f5f5f5", 12: "893a14", 19: "239fe2"}.get(creature, "f3b14f")
+    light = {8: "f42750", 9: "f5f5f5", 12: "893a14", 15: "f0ecdd", 19: "239fe2"}.get(creature, "f3b14f")
     palette = dict(body=swatch[:3].hex(), accent=swatch[3:].hex(),
                    dark="2589ca" if creature == 2 else "2c221d", light=light)
+    if creature == 15:
+        palette["dark"] = "350713"
     lines = []
     for line in script.read_text().splitlines():
         instance = re.search(r'name="(body|accent|dark|light)_', line)
@@ -321,7 +323,9 @@ def color_scene(script, creature):
         if part:
             slot = part[1]
             metal = 0.0
-            if slot in ("body", "accent"):
+            if creature == 15:
+                rough = {"body": 0.46, "accent": 0.68, "dark": 0.92, "light": 0.33}[slot]
+            elif slot in ("body", "accent"):
                 metal = {7: 0.18, 9: 0.18, 18: 0.8}.get(creature, 0)
                 rough = 0.28 if creature in (1, 3, 20) else 0.78
             elif slot == "light" and creature == 12:

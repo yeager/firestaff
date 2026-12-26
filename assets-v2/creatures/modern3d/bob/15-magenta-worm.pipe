@@ -1,10 +1,39 @@
-#strike deform(shear,axis=z,dir=-y,factor=0.19)
-#lod dark_hook 1180 hook|sickle|orbit|pupil
-#lod accent_fang 930 row|keel
-#lod light_eye 100 iris
-#lod body_worm 2630 .*
-def writhe(k) = k | rot(0,0,7*s,origin=(0,-1.7,0)) | scale(1,1,0.81)
-body_worm = writhe(load("@body_worm.obj"))
-dark_hook = writhe(load("@dark_hook.obj")) | deform(shear,axis=z,dir=-y,factor=0.067*hit)
-accent_fang = writhe(load("@accent_fang.obj"))
-light_eye = writhe(load("@light_eye.obj"))
+#strike move(0,-0.018,0)
+# G631-G634. Keep the study's annular lip, both rows of teeth and
+# the pair of sickles. The PC34 worm has no exposed eyes or legs.
+#closed
+#lod body_lip 888 annular jaw
+#lod light_outer 960 tusk row
+#lod light_inner 530 palate row
+#lod accent_left 172 sickle jaw L
+#lod accent_right 172 sickle jaw R
+#lod omit 0 .*
+
+# Re-route the eighteen annuli from build_worm.py around a low S.
+# The first 73 rings of 16 vertices map to the native fold shading.
+tip = (1.09-0.112*s-0.536*hit,1.464-0.241*hit,1.78+0.249*hit)
+tail = [(1.161-0.075*s-0.441*hit,1.667,1.565+0.221*hit),(1.095-0.043*s-0.314*hit,1.897,1.279+0.188*hit),(0.884-0.143*hit,2.073,0.986+0.153*hit),(0.558+0.035*s,2.154,0.752+0.078*hit)]
+rear = [(0.136,2.12,0.594),(-0.253+0.048*s,1.987,0.459),(-0.627+0.042*s,1.748,0.395),(-0.835+0.05*s,1.422,0.41),(-0.831+0.04*s,1.045,0.426)]
+turn = [(-0.584+0.018*s,0.746,0.473),(-0.212,0.618,0.545),(0.201-0.044*s,0.564,0.576),(0.559-0.06*s,0.394,0.544),(0.785-0.055*s,0.077,0.485)]
+neck = [(0.765-0.042*s,-0.287,0.477),(0.526,-0.594,0.435+0.036*hit),(0.224+0.026*s,-0.726-0.082*hit,0.413+0.122*hit),(0.123+0.047*s-0.064*hit,-1.005-0.118*hit,0.416+0.245*hit)]
+path = spline([tip]+tail+rear+turn+neck,n=4)
+radii = [0.018,0.063,0.096,0.143,0.194,0.248,0.343,0.388,0.42,0.429,0.462,0.502,0.524,0.517,0.473,0.464,0.434,0.401,0.38]
+fold = [0.856,1.056,1.02,0.981]
+def profile(i) = fold[i%4]*(radii[i//4]+(radii[min(18,i//4+1)]-radii[i//4])*(i%4)/4)
+body_hide = tube(path,r=[profile(i) for i in range(len(path))],segs=16)
+accent_tail = stem([path[5],path[3],tip,(tip[0]-0.087,tip[1]-0.048,tip[2]+0.066)],[0.067,0.055,0.032,0.005])
+
+# The jaw rises and opens. Draw both rows back into the gums on attack
+# to expose the dark centre, while the paired hooks flare outwards.
+def jaw(k) = k | rot(-8+4*hit,0,-24+3*s+21*hit,origin=(0,0,0)) | move(0.045*s-0.058+0.058*hit,-1.469-0.154*hit,0.443+0.348*hit)
+def local(k) = k | move(-0.118,2.097,-1.94)
+body_lip = jaw(local(load("@body_lip.obj")) | scale(0.886+0.097*hit,1,0.842+0.215*hit))
+# Follow the study's recessed pharynx, with narrower inner folds.
+_gullet = revolve([(0,-0.20),(0.094,-0.184),(0.167,-0.126),(0.204,-0.138),(0.246,-0.073),(0.275,-0.09),(0.312,-0.037),(0.348,-0.052),(0.378,-0.023),(0.399,-0.055),(0,-0.265)],segs=20)
+dark_gullet = jaw(_gullet | rot(90,0,0) | scale(0.925+0.12*hit,1,0.823+0.248*hit) | move(0,0,-0.015))
+def teeth(k) = jaw(k | scale(0.913+0.143*hit,1,0.858+0.285*hit) | move(0,-0.014+0.009*hit,0))
+light_outer = teeth(local(load("@light_outer.obj")))
+light_inner = teeth(local(load("@light_inner.obj")) | scale(1.06,1,1.06) | move(0,-0.064,0))
+def hook(k,d) = jaw(local(k) | scale(0.934,1,0.682) | rot(-5+10*hit,d*(17-19*hit),d*28*hit,origin=(d*0.52,0.14,0)) | move(0,0.134,-0.151-0.145*hit))
+accent_left = hook(load("@accent_left.obj"),-1)
+accent_right = hook(load("@accent_right.obj"),1)

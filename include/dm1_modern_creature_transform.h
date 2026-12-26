@@ -78,6 +78,17 @@ static inline float dm1_creature_pose_horizontal_scale(
     /* G619-G622 are all 64 pixels wide. Use the 80-pixel standing
      * height to keep the skeleton proportional while its arms pivot. */
     if (type == 12) return width / (1.8f * 64.0f/80.0f);
+    /* G632 shows the full length of the worm in a 112x43 profile.
+     * G631, G633 and G634 keep a narrower 64-pixel frontal width. */
+    if (type == 15) {
+        float tail = 0.0f, jaw = 0.0f;
+        for (unsigned i = 0; i < mesh->vertexCount; ++i) {
+            tail = fminf(tail, mesh->vertices[i].z);
+            jaw = fmaxf(jaw, mesh->vertices[i].z);
+        }
+        float length = width > height * 2.0f ? width : width * 112.0f/64.0f;
+        return jaw - tail > 0.0001f ? length / (jaw - tail) : 0.0f;
+    }
     /* G596/G598/G599 are 64 square. G597 is 112 wide because the
      * long body turns sideways. Preserve its scale across all four. */
     if (type == 4 && dm1_modern_creature_import(type))
@@ -157,6 +168,19 @@ static inline DM1ModernCreatureMaterial dm1_creature_vertex_material(
             float strike = fminf(1.0f, fmaxf(0.0f, p->creatureAttack));
             mat.emissive[1] += 0.31f*strike*heat*(1.0f-heat);
         }
+    }
+    if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 15 &&
+        !p->sourceItemMesh && point->material == 0 && index < 73u*16u) {
+        /* The first Bob tube has 18 annuli, four rings each plus the
+         * end cap. Carry the study's dark seam and rose leading edge
+         * with each ring as the coil moves. The belly shades to russet. */
+        static const float fold[] = {0.38f, 1.18f, 1.0f, 0.79f};
+        float gain = fold[(index/16u)%4u];
+        float belly = fmaxf(0.0f, -point->ny);
+        belly *= belly;
+        mat.baseColor[0] *= gain;
+        mat.baseColor[1] *= gain * (1.0f + 1.2f*belly);
+        mat.baseColor[2] *= gain * (1.0f - 0.86f*belly);
     }
     if (finish && finish[index].value) {
         for (int c = 0; c < 3; ++c) mat.baseColor[c] *= finish[index].value / 128.0f;

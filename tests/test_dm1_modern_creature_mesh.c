@@ -332,6 +332,26 @@ int main(void){
     }
    }
    CHECK(spine>=12&&dome>=8&&shield>=200&&raised>=40&&heel>=10);
+  }else if(t==15){
+   /* G631 coils low, G634 lifts the throat and curls the tip inward.
+    * The annulated hide must stay first for the per-ring shading. */
+   CHECK(!asset&&a.vertexCount==2814&&a.indexCount==16296);
+   DM1ModernCreatureMaterial enamel;
+   CHECK(dm1_modern_creature_material(t,3,&enamel));
+   for(int c=0;c<3;c++)CHECK(enamel.emissive[c]==0&&enamel.baseColor[c]>0.7f);
+   unsigned coil=0,raised=0,teeth=0,tip=0;
+   for(unsigned i=0;i<a.vertexCount;i++){
+    const DM1ModernCreatureVertex *p=a.vertices+i,*q=b.vertices+i;
+    if(i<73*16){
+     CHECK(p->material==0);
+     if(fabsf(p->x)>0.84f&&p->y<0.92f)coil++;
+     if(p->x>0.85f&&p->y>1.3f&&q->x<p->x-0.31f)tip++;
+    }
+    if(p->material==2&&q->y>p->y+0.12f)raised++;
+    if(p->material==3)teeth++;
+   }
+   CHECK(a.vertices[73*16].material==1);
+   CHECK(coil>120&&tip>100&&raised>160&&teeth==810);
   }else CHECK(b.vertices[b.vertexCount/2].y==a.vertices[a.vertexCount/2].y);
   /* The Golem lunges with the club while its trailing leg recedes. */
   if(t!=9)CHECK(b.vertices[b.vertexCount/2].z>a.vertices[a.vertexCount/2].z);
