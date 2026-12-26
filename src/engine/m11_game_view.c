@@ -33235,7 +33235,10 @@ static void m11_kill_champion_f0319(M11_GameViewState* state, int championIndex)
         state->dm1IgnoreMouseMovements = 0;
         state->dm1SourcePointerHidden = 0;
     }
-    state->spellPanelOpen = 0;
+    /* F0319:1679-1680 redraws the spell area with F0393/F0394. A
+     * surviving caster keeps the area and their own symbols. Closing it
+     * on every death discards the live selection's input route. */
+    if (!m11_is_dm1_source_kind(state->sourceKind)) state->spellPanelOpen = 0;
 
     for (slot = 0; slot < dm1_v1_slot_drop_order_size_pc34(); ++slot) {
         /* DATA.C G0057 stores source C00..C29 slot ordinals, not M10
@@ -33337,6 +33340,7 @@ static void m11_kill_champion_f0319(M11_GameViewState* state, int championIndex)
             m11_dm1_spell_sync_caster_to_legacy(state);
         }
     }
+    if (aliveIndex < 0) state->spellPanelOpen = 0;
     m11_refresh_hash(state);
 }
 

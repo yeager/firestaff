@@ -1,3 +1,12 @@
+## Native audible deferred group move regression
+
+The physical F0267 teleporter path now has a focused C61 producer-to-landing
+regression on both compact and native queues. The native check verifies the
+physical EVENT fields before and after a blocked retry, then checks the
+group and ACTIVE owners after landing. A full-pool control checks the
+terminal publication failure and retained unrelated EVENT. The fixture is constructed, with
+retained runtime libraries. It does not establish original-binary parity.
+
 ## Opt-in PC34 source-lit Modern ceiling (2026-12-26)
 
 The final source G79 ceiling owner and displayed VGA palette now drive a
@@ -11162,3 +11171,17 @@ hands, feet, dark eyes and raised bandage geometry. The focused C11 test
 passes deterministic output, finite bounds/normals, outward winding and
 material coverage. Runtime host and OpenGL integration remain open; see
 `docs/dm1/modern_mummy_anatomy_mesh.md`.
+## Surviving spell area after champion death
+
+The DM1 F0319 runtime preserves an open spell area when another champion
+survives. The focused production-path regression checks the surviving caster's
+symbols and confirms that the area closes on a party wipe. This is a bounded
+source-contract test, not an original-media death capture.
+
+## Modern source luminance detail
+
+The opt-in CPU and GL paths now modulate static shading with bounded,
+per-owner source luminance. Original PC34 entrance, HoC and T447/T448
+probes show lower source RGB error with unchanged ownership masks.
+See [the measurements](docs/dm1/DM1_MODERN_SOURCE_LIGHT_AUDIT.md).
+Broader campaign validation remains open.

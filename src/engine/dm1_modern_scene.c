@@ -8,6 +8,32 @@ static float limit(float x,float a,float b){return x<a?a:(x>b?b:x);}
 static float dot(const float a[3],const float b[3]){return a[0]*b[0]+a[1]*b[1]+a[2]*b[2];}
 static void unit(float a[3]){float d=sqrtf(dot(a,a));if(d>0.00001f){a[0]/=d;a[1]/=d;a[2]/=d;}}
 
+int dm1_modern_source_detail_build(uint8_t *detail,unsigned detailStride,
+    const uint8_t *owner,unsigned ownerStride,const uint8_t *indexed,
+    unsigned indexedStride,const uint8_t palette[256][3]){
+ unsigned luma[256],sum[4]={0},count[4]={0};
+ if(!detail||!owner||!indexed||!palette||detailStride<224u||
+    ownerStride<224u||indexedStride<224u)return 0;
+ for(unsigned i=0;i<256u;i++)
+  luma[i]=(54u*palette[i][0]+183u*palette[i][1]+19u*palette[i][2]+128u)>>8;
+ for(unsigned y=0;y<136u;y++)for(unsigned x=0;x<224u;x++){
+  unsigned id=owner[(size_t)y*ownerStride+x];
+  if(id>3u)return 0;
+  if(id){sum[id]+=luma[indexed[(size_t)y*indexedStride+x]];count[id]++;}
+ }
+ for(unsigned y=0;y<136u;y++)for(unsigned x=0;x<224u;x++){
+  unsigned id=owner[(size_t)y*ownerStride+x],value=128u;
+  if(id&&sum[id]&&count[id]){
+   float ratio=(float)(luma[indexed[(size_t)y*indexedStride+x]]*count[id])/
+               (float)sum[id];
+   float scale=fminf(1.30f,fmaxf(0.70f,1.0f+0.35f*(ratio-1.0f)));
+   value=(unsigned)(scale*128.0f+0.5f);
+  }
+  detail[(size_t)y*detailStride+x]=(uint8_t)value;
+ }
+ return 1;
+}
+
 static const uint8_t *texel(const Dm1ModernTexture *t,float u,float v){
  int x,y;
  if(!t->rgba8||t->width<1||t->height<1||t->strideBytes<t->width*4)return NULL;
@@ -503,6 +529,7 @@ void dm1_modern_scene_init(Dm1ModernScene *s){
  int x,z;
  if(!s)return;
  memset(s,0,sizeof(*s));
+ s->sourceStaticHdrScale=1.0f;
  for(x=0;x<256;x++)s->srgbToLinear[x]=powf(x/255.0f,2.2f);
  for(z=0;z<DM1_MODERN_GRID_SIZE;z++)for(x=0;x<DM1_MODERN_GRID_SIZE;x++)
  {
@@ -879,7 +906,8 @@ int dm1_modern_scene_render(const Dm1ModernScene *s,const Dm1ModernCamera *camer
  if(s->sourceSurfaceOwner&&
     (frame->width!=448||frame->height!=272||
      s->sourceSurfaceOwnerStride<224u))return 0;
- if(s->sourceWallOrnamentsRgba&&!s->sourceSurfaceOwner)return 0;
+ if((s->sourceWallOrnamentsRgba||s->sourceSurfaceDetail)&&
+    !s->sourceSurfaceOwner)return 0;
  if(s->sourceSurfaceOwner)for(int row=0;row<136;row++)
   for(int col=0;col<224;col++)
    if(s->sourceSurfaceOwner[(size_t)row*s->sourceSurfaceOwnerStride+col]>3u)
@@ -903,6 +931,7 @@ int dm1_modern_scene_render(const Dm1ModernScene *s,const Dm1ModernCamera *camer
    float sy=(frame->height*0.5f-(py+0.5f-camera->jitterY))/focal;
    float distance=wallDistance,x,y,z,n[3],view[3],color[3],prevX,prevY,u,v;
    unsigned material=wallMaterial;
+   float sourceDetail=1.0f;
    const uint8_t *ornament=NULL;
    size_t index=(size_t)py*frame->width+px;
    if(fabsf(sy)>0.00001f&&fabsf(0.5f/sy)<wallDistance){
@@ -947,6 +976,9 @@ int dm1_modern_scene_render(const Dm1ModernScene *s,const Dm1ModernCamera *camer
    if(s->sourceSurfaceOwner&&material<=1u){
     unsigned owner=s->sourceSurfaceOwner[(size_t)(py/2)*
         s->sourceSurfaceOwnerStride+(size_t)(px/2)];
+    if(owner&&s->sourceSurfaceDetail)
+     sourceDetail=s->sourceSurfaceDetail[(size_t)(py/2)*
+         s->sourceSurfaceOwnerStride+(size_t)(px/2)]/128.0f;
     if(owner==1u){
      material=0;
      if(fabsf(n[1])>0.5f){
@@ -979,6 +1011,8 @@ int dm1_modern_scene_render(const Dm1ModernScene *s,const Dm1ModernCamera *camer
     shade(s,material,n,view,position,u,v,distance,pointShadowValues,
           ornament,color,n,&environmentCache);
    }
+   if(material==0u||material==1u||material==7u)
+    for(int c=0;c<3;c++)color[c]*=sourceDetail;
    if(wallIsDoor&&fabsf(wallDistance-distance)<0.04f&&material==2){
     float seam=fabsf(doorLocal-0.5f);
     float leafEdge=fminf(doorLocal-0.13f,0.87f-doorLocal);
@@ -1002,6 +1036,11 @@ int dm1_modern_scene_render(const Dm1ModernScene *s,const Dm1ModernCamera *camer
  }
  draw_primitives(s,camera,frame,fx,fz,focal,pointShadowValues,
                  &environmentCache);
+ if(s->sourceStaticHdrScale!=1.0f)
+  for(size_t i=0;i<(size_t)frame->width*frame->height;i++)
+   if(frame->materialId[i]==0u||frame->materialId[i]==1u||
+      frame->materialId[i]==7u)
+    for(int c=0;c<3;c++)frame->hdrRgb[i*3u+c]*=s->sourceStaticHdrScale;
  return dm1_modern_contact_shadows(s,camera,frame);
 }
 
