@@ -3997,15 +3997,21 @@ int F0322_ORCH_BuildDefenderSnapshot_Compat(
     }
     outChampion->preserveMegamaxF0307Bug =
         world->pc34PreserveMegamaxF0307Bug != 0;
-    /* CHAMPION.C F0308 reads the live Luck statistic. Atari and FM Towns
-     * use MEDIA029's unsigned-byte random range, unlike I34E MEDIA722. */
-    outChampion->statisticLuck = (int)world->lifecycle.champions[championIndex]
-        .statistics[LIFECYCLE_STAT_LUCK][LIFECYCLE_STAT_CURRENT];
-    outChampion->statisticLuckMin = (int)world->lifecycle.champions[championIndex]
-        .statistics[LIFECYCLE_STAT_LUCK][LIFECYCLE_STAT_MINIMUM];
-    outChampion->statisticLuckMax = (int)world->lifecycle.champions[championIndex]
-        .statistics[LIFECYCLE_STAT_LUCK][LIFECYCLE_STAT_MAXIMUM];
-    outChampion->useLegacyF0308LuckRange = world->pc34F0306FirstOperandFirst != 0;
+    /* CHAMPION.C F0308 MEDIA722 reads signed char CURRENT/MIN/MAX.
+     * MEDIA029 uses unsigned bytes. Decode at the snapshot boundary so
+     * every consumer sees the selected edition's statistic values. */
+    {
+        const uint8_t* luck = world->lifecycle.champions[championIndex]
+            .statistics[LIFECYCLE_STAT_LUCK];
+        int legacy = world->pc34F0306FirstOperandFirst != 0;
+        int current = luck[LIFECYCLE_STAT_CURRENT];
+        int minimum = luck[LIFECYCLE_STAT_MINIMUM];
+        int maximum = luck[LIFECYCLE_STAT_MAXIMUM];
+        outChampion->statisticLuck = !legacy && current >= 128 ? current - 256 : current;
+        outChampion->statisticLuckMin = !legacy && minimum >= 128 ? minimum - 256 : minimum;
+        outChampion->statisticLuckMax = !legacy && maximum >= 128 ? maximum - 256 : maximum;
+        outChampion->useLegacyF0308LuckRange = legacy;
+    }
     outChampion->wounds = champion->wounds;
     orch_fill_defender_wound_defense_baseline_compat(
         world, champion, attackType == COMBAT_ATTACK_SHARP, outChampion);

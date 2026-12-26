@@ -1078,15 +1078,20 @@ static int combat_f0308_i34e_counted(
             *outLucky=1;if(outCalls)*outCalls=calls;return 1;
         }
     }
-    current=champion->statisticLuck;lucky=0;
+    /* MEDIA722 reads signed char CURRENT/MIN/MAX. Snapshots can carry
+     * either sign-extended values or the raw lifecycle bytes. */
+    current=(int8_t)(uint8_t)champion->statisticLuck;lucky=0;
     if(current>0){
         ++calls;
         lucky=F0732_COMBAT_RngRandom_Compat(rng,((unsigned char)current)<<1)>percentage;
     }
     value=current+(lucky?-2:2);
     /* CHAMPION.C F0308:1153; BASE.C F0026:1661-1673 lower-FIRST. */
-    value=value<champion->statisticLuckMin?champion->statisticLuckMin:
-        value>champion->statisticLuckMax?champion->statisticLuckMax:value;
+    {
+        int minimum=(int8_t)(uint8_t)champion->statisticLuckMin;
+        int maximum=(int8_t)(uint8_t)champion->statisticLuckMax;
+        value=value<minimum?minimum:value>maximum?maximum:value;
+    }
     champion->statisticLuck=value;
     *outLucky=lucky;if(outCalls)*outCalls=calls;return 1;
 }

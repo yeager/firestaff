@@ -1,3 +1,12 @@
+## DM1 F0308 signed Luck snapshots
+
+The F0322 defender snapshot now decodes PC34 MEDIA722 Luck current,
+minimum and maximum as signed bytes, while preserving MEDIA029 unsigned
+values. The shared I34E F0308 resolver also accepts raw byte values and
+uses signed bounds without an extra random draw for negative Luck.
+Focused regressions cover both edition policies, byte decoding and RNG
+order. These are source-based constructed fixtures, not emulator captures.
+
 ## Native audible deferred group move regression
 
 The physical F0267 teleporter path now has a focused C61 producer-to-landing
