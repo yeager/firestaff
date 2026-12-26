@@ -1,3 +1,16 @@
+## CSB Modern liquid flasks
+
+F31 G0209 selects native graphics 501 and 567 for potion subtypes 6
+through 18. Both decode to 16 by 18 pixels. Modern reuses the shared
+volumetric flask and assigns the active F31 blue, grey and dark palette
+roles to its liquid, stopper and shaded surfaces. Bombs and the empty
+flask retain their existing paths.
+
+The shared item test checks the flask's geometry, height and palette.
+F31E/J GPU probes on hardware and Mesa exercise subtypes 6, 15, 16
+and 18 in an original scene and verify restoration. The interpreted
+material boundaries and natural encounter placement need visual review.
+
 ## CSB Modern floor food
 
 The eight F31 junk subtypes 29 through 36 now use the shared volumetric

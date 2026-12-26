@@ -1,6 +1,7 @@
 #include "csb_v22_shared_chest.h"
 #include "csb_v22_shared_gem.h"
 #include "csb_v22_shared_food.h"
+#include "csb_v22_shared_potion.h"
 #include "csb_v22_actor_packet.h"
 #include <assert.h>
 #include <math.h>
@@ -86,6 +87,17 @@ int main(void)
                                              CSB_V22_CHEST_TEXTURE_BYTES));
     }
     assert(!csb_v22_shared_food_build(37, front, capacity, &n));
+    assert(!csb_v22_shared_potion_build(front, 1, &n));
+    assert(csb_v22_shared_potion_build(front, capacity, &n) && n == 4224);
+    float potion_height = 0;
+    for (int i = 0; i < n; ++i) {
+        for (int c = 0; c < 8; ++c) assert(isfinite(front[i*8+c]));
+        potion_height = fmaxf(potion_height, front[i*8+1]);
+    }
+    assert(fabsf(potion_height - 0.9f*18.0f/82.0f) < 0.002f);
+    assert(csb_v22_shared_potion_textures(palette, color, detail,
+                                           CSB_V22_CHEST_TEXTURE_BYTES));
+    assert(color[0] == 0 && color[2] == 255);
     free(front); free(mirror); free(color); free(detail);
     puts("CSB shared item geometry, mirror and palette passed");
     return 0;
