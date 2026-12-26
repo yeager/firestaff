@@ -47,6 +47,10 @@ library, including the Giggler goblin and Wizard Eye, as the visual quality
 reference. Preserve the original game's silhouette and palette while adding
 modeled surface detail and physically based materials. Pixel relief and
 low-poly studies alone do not meet that visual target.
+Before generating an asset, check the other games' existing models for a
+matching creature or object. Reuse a suitable existing model when its source
+identity and appearance agree. Author and modify assets only for the game
+assigned to the current agent.
 Individual reference images may be uploaded to Tripo with the user’s
 authorization. Keep archives, BIOS files and credentials local. Runtime projection and rendering
 code may consume the authored geometry.
