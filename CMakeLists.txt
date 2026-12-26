@@ -9388,6 +9388,7 @@ if(CSB_V2_SOURCES AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
             src/csb_gpu/csb_v22_gl_gem.c
             src/csb_gpu/csb_v22_gl_food.c
             src/csb_gpu/csb_v22_gl_potion.c
+            src/csb_gpu/csb_v22_gl_scroll.c
             src/csb_gpu/csb_v22_gl_renderer.c
             src/csb_gpu/csb_v22_gl_viewport.c
             src/csb_gpu/csb_v22_gl_session.c
@@ -9407,11 +9408,15 @@ if(CSB_V2_SOURCES AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
                 src/csb_gpu/csb_v22_gl_chest.c
                 src/csb_gpu/csb_v22_gl_gem.c
                 src/csb_gpu/csb_v22_gl_food.c
-                src/csb_gpu/csb_v22_gl_potion.c)
+                src/csb_gpu/csb_v22_gl_potion.c
+                src/csb_gpu/csb_v22_gl_scroll.c)
             target_include_directories(test_csb_v22_shared_items PRIVATE
                 ${CMAKE_CURRENT_SOURCE_DIR}/include)
             target_link_libraries(test_csb_v22_shared_items PRIVATE
                 firestaff_dm1_modern_creature_mesh m)
+            if(NOT MSVC)
+                target_compile_options(test_csb_v22_shared_items PRIVATE -UNDEBUG)
+            endif()
             add_test(NAME csb_v22_shared_items COMMAND test_csb_v22_shared_items)
         endif()
         target_sources(firestaff_m11 PRIVATE src/engine/m11_csb_v22_present.c)

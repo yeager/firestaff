@@ -2,6 +2,7 @@
 #include "csb_v22_shared_gem.h"
 #include "csb_v22_shared_food.h"
 #include "csb_v22_shared_potion.h"
+#include "csb_v22_shared_scroll.h"
 #include "csb_v22_actor_packet.h"
 #include <assert.h>
 #include <math.h>
@@ -124,6 +125,21 @@ int main(void)
     }
     assert(fabsf(round_top - 0.9f*18.0f/82.0f) < 0.00001f);
     assert(fabsf(round_radius - 0.9f*6.0f/82.0f) < 0.00001f);
+    assert(!csb_v22_shared_scroll_build(front, 1, &n));
+    assert(csb_v22_shared_scroll_build(front, capacity, &n) && n == 2592);
+    float scroll_width = 0, scroll_top = 0;
+    for (int i = 0; i < n; ++i) {
+        const float *v = front + i*8;
+        for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
+        assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
+        scroll_width = fmaxf(scroll_width, fabsf(v[0]));
+        scroll_top = fmaxf(scroll_top, v[1]);
+    }
+    assert(fabsf(scroll_width - 0.9f*19.5f/82.0f) < 0.00001f);
+    assert(fabsf(scroll_top - 0.9f*6.4f/82.0f) < 0.00001f);
+    assert(!csb_v22_shared_scroll_textures(palette, color, detail, 1));
+    assert(csb_v22_shared_scroll_textures(palette, color, detail,
+                                          CSB_V22_CHEST_TEXTURE_BYTES));
     free(front); free(mirror); free(color); free(detail);
     puts("CSB shared item geometry, mirror and palette passed");
     return 0;

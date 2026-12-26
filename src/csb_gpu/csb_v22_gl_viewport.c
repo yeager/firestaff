@@ -19,6 +19,7 @@
 #include "csb_v22_shared_gem.h"
 #include "csb_v22_shared_food.h"
 #include "csb_v22_shared_potion.h"
+#include "csb_v22_shared_scroll.h"
 #include "csb_v1_viewport_pc34_compat.h"
 
 #include <stdlib.h>
@@ -118,7 +119,11 @@ typedef struct CSB_V22_GLViewportState {
     uint64_t food_texture_id[8];
     uint8_t food_color[8][CSB_V22_CHEST_TEXTURE_BYTES];
     uint8_t food_detail[8][CSB_V22_CHEST_TEXTURE_BYTES];
-    float *potion_template, *round_potion_template;
+    float *potion_template, *round_potion_template, *scroll_template;
+    int scroll_vertex_count, scroll_texture_valid;
+    uint64_t scroll_texture_id;
+    uint8_t scroll_color[CSB_V22_CHEST_TEXTURE_BYTES];
+    uint8_t scroll_detail[CSB_V22_CHEST_TEXTURE_BYTES];
     int potion_vertex_count, round_potion_vertex_count, potion_texture_valid[4];
     uint64_t potion_texture_id[4];
     uint8_t potion_color[4][CSB_V22_CHEST_TEXTURE_BYTES];
@@ -180,6 +185,7 @@ void csb_v22_gl_viewport_close(CSB_V22_GLViewport *viewport)
     for (slot = 0; slot < 8; ++slot) free(state->food_templates[slot]);
     free(state->potion_template);
     free(state->round_potion_template);
+    free(state->scroll_template);
     for (slot = 0; slot < CSB_V22_GL_MAX_ACTORS; ++slot)
         free(state->tripo_world[slot]);
     if (state->creature_aspects)
@@ -428,6 +434,7 @@ static int prepare_scene_actors(
         memset(state->gem_texture_valid, 0, sizeof(state->gem_texture_valid));
         memset(state->food_texture_valid, 0, sizeof(state->food_texture_valid));
         memset(state->potion_texture_valid, 0, sizeof(state->potion_texture_valid));
+        state->scroll_texture_valid = 0;
         memset(state->shared_texture_valid, 0, sizeof(state->shared_texture_valid));
         for (slot = 0; slot < CSB_V22_VIEWPORT_CREATURE_ASPECTS; ++slot)
             if (state->creature_aspects[slot])
@@ -470,6 +477,50 @@ static int prepare_scene_actors(
                  * the floor while separating them in the 3D view. */
                 actor_x += (float)shift_x * depth_scale * 0.010f;
                 actor_z += (float)shift_y * 0.025f;
+            }
+            if (group->type == 7 && group->object_subtype == 0 &&
+                native_graphic == 500) {
+                const size_t capacity = CSB_V22_ACTOR_PACKET_MAX_VERTICES * 8u;
+                CSB_V22_ActorPacket *packet = &state->actor_packets[count];
+                if (!state->scroll_template) {
+                    state->scroll_template = malloc(capacity * sizeof(float));
+                    if (!state->scroll_template ||
+                        !csb_v22_shared_scroll_build(state->scroll_template, capacity,
+                                                     &state->scroll_vertex_count)) {
+                        free(state->scroll_template);
+                        state->scroll_template = NULL;
+                        return -1;
+                    }
+                }
+                if (!state->scroll_texture_valid) {
+                    if (!csb_v22_shared_scroll_textures(active_palette_rgb6,
+                            state->scroll_color, state->scroll_detail,
+                            sizeof(state->scroll_color)) ||
+                        ++state->next_texture_id == 0) return -1;
+                    state->scroll_texture_id = state->next_texture_id;
+                    state->scroll_texture_valid = 1;
+                }
+                packet->vertex_count = state->scroll_vertex_count;
+                packet->extended_vertices = NULL;
+                packet->extended_shape_id = UINT32_C(0x5343524c);
+                memcpy(packet->vertices, state->scroll_template,
+                       (size_t)packet->vertex_count * 8u * sizeof(float));
+                for (int vertex = 0; vertex < packet->vertex_count; ++vertex) {
+                    packet->vertices[vertex*8] += actor_x;
+                    packet->vertices[vertex*8+2] += actor_z;
+                }
+                draws[count].packet = packet;
+                draws[count].rgba = state->scroll_color;
+                draws[count].rgba_size = sizeof(state->scroll_color);
+                draws[count].detail_rgba = state->scroll_detail;
+                draws[count].detail_size = sizeof(state->scroll_detail);
+                draws[count].texture_id = state->scroll_texture_id;
+                draws[count].width = CSB_V22_CHEST_TEXTURE_WIDTH;
+                draws[count].height = CSB_V22_CHEST_TEXTURE_HEIGHT;
+                draws[count].actor_key =
+                    (((uint32_t)group->handle & 0x3fffu) << 2) | 1u;
+                ++count;
+                continue;
             }
             if (group->type == 8 && group->object_subtype >= 0 &&
                 group->object_subtype <= 20 &&

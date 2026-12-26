@@ -1,3 +1,16 @@
+## CSB Modern rolled scrolls
+
+F31 G0209 native graphic 500 is the 39 by 8 scroll. Modern now renders
+a rounded parchment roll with a binding and layered ends. Its materials
+use the active source palette. The shape is an interpretation of the
+source silhouette and the binding visible in the bitmap.
+
+The local geometry test checks bounds, normals and palette generation.
+Its assertions are now enabled in release test builds. The F31E/J GPU
+probes on hardware and Mesa exercise the scroll in an original scene
+and verify restoration. Close-up comparison with a matched emulator
+frame remains open.
+
 ## CSB original-media floor-object regression
 
 The F31 floor-object decoder test is now registered with CTest. It checks
