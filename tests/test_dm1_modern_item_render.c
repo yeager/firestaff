@@ -55,6 +55,9 @@ static int render(int clipped,unsigned *coverage)
  /* Earlier or same-sequence writers cannot erase the current item. */
  dm1_modern_source_occlude(mask,10,9,0,33,112,136,occluder);
  p.sprite=(Dm1ModernTexture){mask,224,136,224*4};
+ p.sourceVisibility=(Dm1ModernTexture){mask,224,136,224*4};
+ static uint8_t transparent[224*136*4];
+ if(clipped==4)p.sprite=(Dm1ModernTexture){transparent,224,136,224*4};
  if(clipped==3){p.sourceItemMesh=0;p.sourceItemSubtype=6;}
  dm1_modern_scene_init(&scene);
  if(clipped==2&&!dm1_modern_scene_set_cell(&scene,6,6,1,0))return 0;
@@ -82,7 +85,7 @@ static int render(int clipped,unsigned *coverage)
 }
 int main(void)
 {
- unsigned full,clipped,wall,fallback;
+ unsigned full,clipped,wall,fallback,smooth;
 #ifdef DM1_ITEM_RENDER_GL
  SDL_Window *window;SDL_GLContext context;
  if(!SDL_Init(SDL_INIT_VIDEO)){
@@ -102,7 +105,8 @@ int main(void)
 #endif
     dm1_modern_item_import_valid(NULL)||
     dm1_modern_item_import(5,6)||!render(0,&full)||!render(1,&clipped)||
-    clipped>=full||!render(2,&wall)||wall||!render(3,&fallback))return 1;
+    clipped>=full||!render(2,&wall)||wall||!render(3,&fallback)||
+    !render(4,&smooth)||smooth!=full)return 1;
 #ifdef DM1_ITEM_RENDER_GL
  dm1_modern_gl_destroy(&gl);SDL_GL_DestroyContext(context);
  SDL_DestroyWindow(window);SDL_Quit();

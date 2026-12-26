@@ -22,7 +22,8 @@ static float hdr[N * 3], depth[N], normal[N * 3], velocity[N * 2];
 static float previousNormal[N * 3];
 static uint16_t material[N];
 static uint8_t mask[224 * 136 * 4];
-static int motionMode;
+static int motionMode, transparentSource;
+static uint8_t transparentSprite[224 * 136 * 4];
 
 static unsigned render(int type, unsigned facing, float attack)
 {
@@ -47,7 +48,9 @@ static unsigned render(int type, unsigned facing, float attack)
     p.height = 1.1f;
     p.sourceMaskX = 0;
     p.sourceMaskY = 33;
-    p.sprite = (Dm1ModernTexture){mask, 224, 136, 224 * 4};
+    p.sprite = (Dm1ModernTexture){transparentSource ? transparentSprite : mask,
+                                 224, 136, 224 * 4};
+    p.sourceVisibility = (Dm1ModernTexture){mask, 224, 136, 224 * 4};
     if (motionMode) {
         p.hasPreviousCreaturePose = 1;
         p.previousCreatureFacing = (uint8_t)facing;
@@ -241,6 +244,15 @@ int main(void)
 #endif
     scene.lightIntensity = 3.0f;
     unsigned full = render(10, 0, 0);
+    /* A completely transparent original cutout must leave authored
+     * geometry unchanged. Only the separate writer mask can clip it. */
+    transparentSource = 1;
+    unsigned smooth = render(10, 0, 0);
+    transparentSource = 0;
+    if (smooth != full) {
+        fprintf(stderr, "Original alpha clipped mesh (%u -> %u)\n", full, smooth);
+        return 1;
+    }
     for (int y = 0; y < 136; ++y)
         for (int x = 0; x < 112; ++x) mask[(y * 224 + x) * 4 + 3] = 0;
     unsigned half = render(10, 0, 0);

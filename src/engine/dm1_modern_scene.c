@@ -867,6 +867,9 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
  float scale;
  int result=0;
  if(frame->width!=448||frame->height!=272||!p->sprite.rgba8||
+    (p->sourceVisibility.rgba8&&
+     (p->sourceVisibility.width!=224||p->sourceVisibility.height!=136||
+      p->sourceVisibility.strideBytes<224*4))||
     p->sourceCreatureFacing>3u||p->sourceMaskX<0||p->sourceMaskY<33||
     p->sourceMaskX+p->sprite.width>224||p->sourceMaskY+p->sprite.height>169)
   return 0;
@@ -965,10 +968,10 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
    Dm1ModernMaterial mat={0};
    Dm1ModernScene const *s=scene;
    size_t at=(size_t)y*frame->width+x;
-   int sx=x/2-p->sourceMaskX,sy=y/2-(p->sourceMaskY-33);
-   if(wa<0.0f||wb<0.0f||wc<0.0f||sx<0||sy<0||
-      sx>=p->sprite.width||sy>=p->sprite.height||
-      p->sprite.rgba8[(size_t)sy*p->sprite.strideBytes+sx*4+3]<128u)continue;
+   if(wa<0.0f||wb<0.0f||wc<0.0f)continue;
+   if(p->sourceVisibility.rgba8&&
+      p->sourceVisibility.rgba8[(size_t)(y/2)*p->sourceVisibility.strideBytes+
+                                (x/2)*4+3]<128u)continue;
    inv=wa/a->depth+wb/b->depth+wc/c->depth;
    if(inv<=0.0f)continue;
    distance=1.0f/inv;

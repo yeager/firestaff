@@ -4376,9 +4376,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                 d->drawSequence, d->destinationX, d->destinationY,
                 d->destinationW, d->destinationH, sourceProjectileArena + sourceProjectileOffsets[j]);
         }
-        p->sprite = (Dm1ModernTexture){mask, 224, 136, 224 * 4};
-        p->sourceMaskX = 0;
-        p->sourceMaskY = 33;
+        p->sourceVisibility = (Dm1ModernTexture){mask, 224, 136, 224 * 4};
     }
     if (gpuEligible && liveD1Panel) {
         Dm1ModernDoorBitmap snapshot = {0};

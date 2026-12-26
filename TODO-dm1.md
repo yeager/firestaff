@@ -8170,3 +8170,13 @@ The chest is registered. Supply and review additional static item GLBs for
 other PC34 type/subtype identities. Verify actual models in Modern gameplay
 for overlapping items, walls and creatures. Inventory and held-item 3D
 presentation remain open.
+
+
+## Modern authored mesh visibility
+
+Authored creature and item meshes now use their geometry for silhouette
+coverage. Later F0115 source writers still mask earlier meshes using the
+full viewport visibility lane. CPU and offscreen GL tests cover transparent
+source cutouts, later writer occlusion, and depth testing. Unregistered
+items retain sprite rendering. Source-derived mummy volume experiments
+continue to use their authenticated cutouts.

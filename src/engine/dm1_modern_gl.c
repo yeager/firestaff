@@ -1272,8 +1272,8 @@ static int append_source_mummy_mesh(const Dm1ModernScene *scene,
  return 1;
 }
 
-/* Geometry uses the authenticated source cutout only as a screen-space
- * ownership boundary. Lighting and silhouette inside it come from the mesh. */
+/* Authored geometry owns the silhouette. The independent full-screen
+ * visibility mask only excludes later source writers. */
 static int append_creature_mesh(const Dm1ModernScene *scene,
     const Dm1ModernPrimitive *p, float layer, VertexList *list)
 {
@@ -1285,7 +1285,10 @@ static int append_creature_mesh(const Dm1ModernScene *scene,
  DM1ModernCreatureMaterial materials[DM1_MODERN_CREATURE_MATERIALS];
  float scale;
  int ok=0;
- if(layer<0.0f||!p->sprite.rgba8||p->sourceCreatureFacing>3u||
+ if(!p->sprite.rgba8||
+    (p->sourceVisibility.rgba8&&
+     (p->sourceVisibility.width!=224||p->sourceVisibility.height!=136||
+      p->sourceVisibility.strideBytes<224*4))||p->sourceCreatureFacing>3u||
     p->sourceMaskX<0||p->sourceMaskY<33||
     p->sourceMaskX+p->sprite.width>224||
     p->sourceMaskY+p->sprite.height>169||
@@ -1330,8 +1333,9 @@ static int append_creature_mesh(const Dm1ModernScene *scene,
   v.emissiveB=material->emissive[2];
   v.roughness=point->roughness;v.metallic=material->metallic;
   v.u=point->u;v.v=point->v;v.spriteLayer=layer;v.tint=-2.0f;
-  v.modelX=(float)p->sourceMaskX;v.modelY=(float)(p->sourceMaskY-33);
-  v.modelZ=(float)(p->sprite.width+256*p->sprite.height);
+  /* Meshes sample the full-screen writer mask, independently of the
+   * original sprite rectangle and alpha. */
+  v.modelX=0.0f;v.modelY=0.0f;v.modelZ=(float)(224+256*136);
   if(articulated){
    float oldPosition[3],ignored[3];
    dm1_creature_transform(&previous,&prior->vertices[i],previousScale,
@@ -1395,6 +1399,7 @@ static int build_primitives(const Dm1ModernScene *scene,
   if(p->materialId>=DM1_MODERN_MATERIAL_CAPACITY||p->width<=0.0f||p->height<=0.0f)
    return 0;
   if(p->sourceCreatureMesh||p->sourceItemMesh){
+   layer=p->sourceVisibility.rgba8?(float)i:-1.0f;
    if((p->sourceCreatureMesh&&p->kind!=DM1_MODERN_CREATURE)||
       !append_creature_mesh(scene,p,layer,list))return 0;
    continue;
@@ -1446,7 +1451,9 @@ static void upload_sprites(GlState *state,const Dm1ModernScene *scene){
  g->ActiveTexture(GL_TEXTURE6);g->BindTexture(GL_TEXTURE_2D_ARRAY,state->spriteArray);
  g->PixelStorei(GL_UNPACK_ALIGNMENT,1);
  for(i=0;i<scene->primitiveCount;i++){
-  const Dm1ModernTexture *sprite=&scene->primitives[i].sprite;
+  const Dm1ModernPrimitive *p=&scene->primitives[i];
+  const Dm1ModernTexture *sprite=
+      (p->sourceCreatureMesh||p->sourceItemMesh)?&p->sourceVisibility:&p->sprite;
   if(!sprite->rgba8||sprite->width<1||sprite->height<1||
      sprite->strideBytes<sprite->width*4)continue;
   uint64_t hash=UINT64_C(1469598103934665603);

@@ -5,6 +5,9 @@
 
 - Render the experimental DM2 GPU scene preview at 3× logical resolution.
 
+- Render Modern DM1 authored creature and item silhouettes without clipping to
+  the original sprite alpha, while retaining later source-writer occlusion.
+
 - DM2 DOS effects-level selection now requests the source confirmation sound
   when its sample is registered.
 
