@@ -6487,6 +6487,11 @@ int main(int argc, char **argv)
                 }
                 for (i = 0; i < pixels; i += 4u)
                     changed += memcmp(saved + i, second + i, 3u) != 0;
+                if (type == 5 && subtype == 8) {
+                    if (csb_v1_viewport_f0115_first_object_native_graphic_pc34(
+                            type, subtype) != 516 || changed < 20u) goto cleanup;
+                    printf("CSB V2.2 F31 dagger viewport: changed=%zu\n", changed);
+                }
                 if (changed < minimum_changed) minimum_changed = changed;
                 invisible += changed == 0;
                 ++decoded;

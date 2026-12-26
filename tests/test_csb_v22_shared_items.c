@@ -180,6 +180,18 @@ int main(void)
     assert(fabsf(sword_width - 0.9f*4/82) < 0.00001f);
     assert(sword_height > 0.9f*1.9f/82);
     assert(front[6] < 0); /* The first blade facet faces down. */
+    assert(!csb_v22_dagger_build(front, 1, &n));
+    assert(csb_v22_dagger_build(front, capacity, &n) && n == 684);
+    float dagger_left = 0, dagger_right = 0, dagger_min_z = 0, dagger_max_z = 0;
+    for (int i = 0; i < n; ++i) {
+        const float *v = front+i*8;
+        for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
+        assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
+        dagger_left = fminf(dagger_left, v[0]); dagger_right = fmaxf(dagger_right, v[0]);
+        dagger_min_z = fminf(dagger_min_z, v[2]); dagger_max_z = fmaxf(dagger_max_z, v[2]);
+    }
+    assert(dagger_right-dagger_left > 0.25f && dagger_right-dagger_left < 0.30f);
+    assert(dagger_max_z-dagger_min_z > 0.08f && dagger_max_z-dagger_min_z < 0.13f);
     assert(!csb_v22_sword_textures(palette, color, detail, 1));
     assert(csb_v22_sword_textures(palette, color, detail,
                                    CSB_V22_CHEST_TEXTURE_BYTES));

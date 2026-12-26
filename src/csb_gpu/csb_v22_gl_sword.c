@@ -107,6 +107,27 @@ int csb_v22_sword_build(float *vertices, size_t capacity, int *vertex_count)
     return n == COUNT;
 }
 
+int csb_v22_dagger_build(float *vertices, size_t capacity, int *vertex_count)
+{
+    /* F31 bitmap 516 is a 26 by 9 diagonal dagger. Reuse the sword's
+     * construction at the native length and rotate it on the floor.
+     * Transform normals by the inverse transpose of the scale. */
+    const float sx = 0.35f, sy = 0.65f, sz = 0.55f;
+    const float cosine = 0.9396926f, sine = -0.3420201f;
+    if (!csb_v22_sword_build(vertices, capacity, vertex_count)) return 0;
+    for (int i = 0; i < *vertex_count; ++i) {
+        float *v = vertices + i*8;
+        float x = v[0]*sx, z = v[2]*sz;
+        float nx = v[5]/sx, ny = v[6]/sy, nz = v[7]/sz;
+        float length = sqrtf(nx*nx+ny*ny+nz*nz);
+        v[0] = cosine*x-sine*z; v[1] *= sy; v[2] = sine*x+cosine*z;
+        v[5] = (cosine*nx-sine*nz)/length;
+        v[6] = ny/length;
+        v[7] = (sine*nx+cosine*nz)/length;
+    }
+    return 1;
+}
+
 int csb_v22_sword_textures(const uint8_t palette[16][3], uint8_t *color,
                            uint8_t *detail, size_t capacity)
 {

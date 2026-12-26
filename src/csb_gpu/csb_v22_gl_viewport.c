@@ -134,7 +134,7 @@ typedef struct CSB_V22_GLViewportState {
     uint64_t waterskin_texture_id;
     uint8_t waterskin_color[CSB_V22_CHEST_TEXTURE_BYTES];
     uint8_t waterskin_detail[CSB_V22_CHEST_TEXTURE_BYTES];
-    float *sword_template;
+    float *sword_template, *dagger_template;
     int sword_vertex_count, sword_texture_valid;
     uint64_t sword_texture_id;
     uint8_t sword_color[CSB_V22_CHEST_TEXTURE_BYTES];
@@ -216,6 +216,7 @@ void csb_v22_gl_viewport_close(CSB_V22_GLViewport *viewport)
     free(state->coin_template);
     free(state->key_template);
     free(state->sword_template);
+    free(state->dagger_template);
     free(state->waterskin_template);
     free(state->amulet_template);
     for (slot = 0; slot < CSB_V22_GL_MAX_ACTORS; ++slot)
@@ -661,16 +662,19 @@ static int prepare_scene_actors(
             }
             /* Several C05 weapon identities share the same F31 sword
              * bitmap. Reuse its mesh rather than authoring duplicates. */
-            if (group->type == 5 && native_graphic == 511) {
+            if (group->type == 5 &&
+                (native_graphic == 511 || native_graphic == 516)) {
                 const size_t capacity = CSB_V22_ACTOR_PACKET_MAX_VERTICES * 8u;
                 CSB_V22_ActorPacket *packet = &state->actor_packets[count];
-                if (!state->sword_template) {
-                    state->sword_template = malloc(capacity * sizeof(float));
-                    if (!state->sword_template ||
-                        !csb_v22_sword_build(state->sword_template, capacity,
-                                             &state->sword_vertex_count)) {
-                        free(state->sword_template);
-                        state->sword_template = NULL;
+                float **model = native_graphic == 516
+                    ? &state->dagger_template : &state->sword_template;
+                if (!*model) {
+                    *model = malloc(capacity * sizeof(float));
+                    if (!*model || !(native_graphic == 516
+                        ? csb_v22_dagger_build(*model, capacity, &state->sword_vertex_count)
+                        : csb_v22_sword_build(*model, capacity, &state->sword_vertex_count))) {
+                        free(*model);
+                        *model = NULL;
                         return -1;
                     }
                 }
@@ -684,8 +688,9 @@ static int prepare_scene_actors(
                 }
                 packet->vertex_count = state->sword_vertex_count;
                 packet->extended_vertices = NULL;
-                packet->extended_shape_id = UINT32_C(0x53575244);
-                memcpy(packet->vertices, state->sword_template,
+                packet->extended_shape_id = native_graphic == 516
+                    ? UINT32_C(0x44414752) : UINT32_C(0x53575244);
+                memcpy(packet->vertices, *model,
                        (size_t)packet->vertex_count * 8u * sizeof(float));
                 for (int vertex = 0; vertex < packet->vertex_count; ++vertex) {
                     packet->vertices[vertex*8] += actor_x;

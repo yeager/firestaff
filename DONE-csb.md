@@ -10710,3 +10710,11 @@ detached source shadow from the bottle. The shared-item test and F31E/J
 all-floor GL probes passed on hardware and Mesa after integration. The
 profile is an interpretation of the flat source image, and its appearance
 in a natural encounter remains open.
+
+## CSB Modern floor dagger
+
+The C08 dagger reuses the sword construction with a shorter diagonal
+profile based on F31 bitmap 516 (26 by 9 pixels). Its normals use the
+inverse transpose of the scale. The local test checks bounds and unit
+normals. Geometry is cached per shape. Natural placement and a close-up
+comparison remain open.
