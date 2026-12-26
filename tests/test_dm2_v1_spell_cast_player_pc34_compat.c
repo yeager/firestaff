@@ -758,6 +758,20 @@ static void test_spell_timer_light_requeue(void)
     expect_true((peek.ticks_and_map & DM2_V1_SOURCE_TIMER_TICK_MASK) ==
                     100u + DM2_V1_SPELL_TIMER_LIGHT_REQUEUE_DELAY,
                 "requeued light due in 8 ticks");
+
+    /* Keep an unrelated slot zero live across the light requeue. */
+    dm2_v1_source_timer_queue_init(&queue);
+    t = make_spell_timer(200u, 0, DM2_V1_TIMER_PROCESS_0C, 0, 0);
+    expect_true(dm2_v1_source_timer_enqueue(&queue, &t, 0) ==
+                    DM2_V1_SOURCE_TIMER_OK, "seed live damage timer");
+    t = make_spell_timer(100u, 0, DM2_V1_TIMER_LIGHT, 0, 3);
+    expect_true(dm2_v1_source_timer_enqueue(&queue, &t, 1) ==
+                    DM2_V1_SOURCE_TIMER_OK, "seed light timer");
+    expect_true(dm2_v1_proceed_timers(&queue, 100u, &dispatcher, &receipt),
+                "light requeue with live damage timer");
+    expect_true(queue.count == 2 &&
+                    queue.source_indices[0] != queue.source_indices[1],
+                "light continuation owns a distinct source slot");
 }
 
 static void test_spell_timer_hero_ench_flag(void)

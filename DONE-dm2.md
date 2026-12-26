@@ -4547,3 +4547,7 @@ For example, Tree Gorgon front standing is DOS 5429, Amiga 4482 and
 4736. Thorn Demon front standing is DOS 5345, Amiga 4452 and Mac 4652.
 The comparison uses catalogue labels only. Pixel identity, palettes and
 pose equivalence still require checks against locally available originals.
+
+The bounded spell timer handler also allocates a free slot for each light
+continuation. Its focused source-lock test keeps a damage timer live while
+requeuing light and verifies distinct slots.
