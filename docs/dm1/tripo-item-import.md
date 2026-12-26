@@ -33,12 +33,18 @@ The static importer samples the base color and metallic-roughness textures.
 The source normal map is not imported. The model has a dark rail behind the
 chest in top views. Source cutout masking limits its visible extent in Modern.
 
-## Red flask
+## Green and red flasks
+
+PC34 potion subtypes 0–5 use G566. Its first row is transparent and the
+remaining 16×17 outline matches G567 after palette substitution. The
+green finish shares the existing flask geometry and grey stopper. The
+source shadow is excluded. No second Tripo generation is required for
+this matching shape.
 
 PC34 bomb subtypes 16–19 in the potion table share graphic G567. Their Modern floor mesh is a
 smooth rotational interpretation of the colored flask and grey stopper.
 The black right and bottom pixels in G567 represent a cast shadow and are
-excluded from the bottle profile. Other potion graphics retain their sprites.
+excluded from the bottle profile. Unregistered potion graphics retain their sprites.
 
 The supplied Tripo study was rejected because its full-resolution geometry
 contained stepped pixel extrusions and the cast shadow. The deterministic

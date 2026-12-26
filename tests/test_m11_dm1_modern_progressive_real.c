@@ -325,6 +325,29 @@ static int inventory_check(M11_GameViewState *view,uint8_t *indexed,uint8_t *rgb
     view->world.gameTick++;
     if(M11_Dm1ModernProgressiveCompose(view,indexed,rgba,1280*800*4))return 0;
     view->world.gameTick--;
+    /* A real G566 potion uses the shared flask mesh with its green finish.
+     * Verify the live icon receipt and keep every changed pixel in the slot. */
+    unsigned short green=THING_NONE;
+    for(int i=0;i<view->world.things->potionCount;i++)
+        if(view->world.things->potions[i].type<=5){
+            green=(unsigned short)((THING_TYPE_POTION<<10)|i);break;
+        }
+    if(green==THING_NONE)return 0;
+    champ->inventory[slot]=green;
+    M11_GameView_Draw(view,indexed,320,200);
+    if(!M11_GameView_Dm1ModernInventoryIcon(view,indexed,slot,&x,&y,&type,&sub)||
+       type!=THING_TYPE_POTION||sub>5||
+       !M11_Render_ExpandEpxIndexedRGBA(indexed,320,200,base,640*4)||
+       !M11_Dm1ModernProgressiveCompose(view,indexed,rgba,1280*800*4))return 0;
+    int greenChanged=0;
+    for(int j=0;j<800;j++)for(int i=0;i<1280;i++){
+        const uint8_t *dst=rgba+(j*1280+i)*4;
+        if(!memcmp(dst,base+(j/2*640+i/2)*4,4))continue;
+        if(i/4<x||i/4>=x+16||j/4<y||j/4>=y+16||dst[3]!=255)return 0;
+        greenChanged++;
+    }
+    if(greenChanged<128)return 0;
+    champ->inventory[slot]=apple;
     /* The same apple in C507 uses its own hand rectangle. Weapons keep
      * source icons even when the inventory slot receipt is complete. */
     champ->inventory[slot]=THING_NONE;

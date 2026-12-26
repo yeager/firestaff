@@ -2,6 +2,7 @@
 
 - Bind the DM2 Modern scene snapshot to the accepted frame’s creature blits.
 - Expand DM2 Modern creature frames with their original local palettes.
+- Render the PC34 green potion flask with a polished green finish in Modern DM1.
 
 - Preserve verified D2 side floor ornaments with Modern DM1 creature meshes.
 

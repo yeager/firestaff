@@ -33,6 +33,16 @@ static Dm1ModernScene scene;
 static float hdr[N*3],depth[N],normal[N*3],velocity[N*2];
 static uint16_t material[N];
 static uint8_t mask[224*136*4],occluder[112*136*4];
+#ifdef DM1_ITEM_RED_POTION_TEST
+static unsigned potionSubtype=16;
+static int green_pixels(const uint16_t *ids)
+{
+ int count=0;
+ for(int i=0;i<N;i++)if(ids[i]==13 && hdr[3*i+1]>2*hdr[3*i] &&
+     hdr[3*i+1]>2*hdr[3*i+2] && hdr[3*i+1]>.01f)++count;
+ return count;
+}
+#endif
 #ifdef DM1_ITEM_RENDER_GL
 static Dm1ModernGl gl;
 static uint16_t gpuMaterial[N];
@@ -48,7 +58,7 @@ static int render(int clipped,unsigned *coverage)
 #ifdef DM1_ITEM_CHEST_TEST
  p.sourceItemType=THING_TYPE_CONTAINER;p.sourceItemSubtype=0;p.sourceItemFacing=3;
 #elif defined(DM1_ITEM_RED_POTION_TEST)
- p.sourceItemType=THING_TYPE_POTION;p.sourceItemSubtype=16;p.sourceItemFacing=3;
+ p.sourceItemType=THING_TYPE_POTION;p.sourceItemSubtype=potionSubtype;p.sourceItemFacing=3;
 #endif
  p.x=p.previousX=7.0f;p.z=p.previousZ=6.5f;p.width=0.8f;p.height=1.0f;
  p.sourceMaskX=0;p.sourceMaskY=33;
@@ -77,6 +87,9 @@ static int render(int clipped,unsigned *coverage)
 #endif
   ++*coverage;
  }
+#ifdef DM1_ITEM_RED_POTION_TEST
+ if(potionSubtype==0 && green_pixels(material)<20)return 0;
+#endif
 #ifdef DM1_ITEM_RENDER_GL
  Dm1ModernFrame gpu={W,H,hdr,depth,NULL,NULL,gpuMaterial};
  if(!dm1_modern_gl_render(&gl,&scene,&camera,&gpu))return 0;
@@ -88,6 +101,9 @@ static int render(int clipped,unsigned *coverage)
   difference+=(material[i]==13)!=(gpuMaterial[i]==13);
  }
  if(difference>*coverage/10+16)return 0;
+#ifdef DM1_ITEM_RED_POTION_TEST
+ if(potionSubtype==0 && green_pixels(gpuMaterial)<20)return 0;
+#endif
 #endif
  return clipped==2?*coverage==0:*coverage>20;
 }
@@ -120,6 +136,15 @@ int main(void)
   }
   if(used!=7u||potion->materials[0].baseColor[0]<
      10*potion->materials[0].baseColor[1])return 1;
+  const DM1ModernItemImport *green=dm1_modern_item_import(THING_TYPE_POTION,0);
+  if(!dm1_modern_item_import_valid(green)||green->rest!=potion->rest||
+     green->materials[0].baseColor[1]<10*green->materials[0].baseColor[0])return 1;
+  for(unsigned i=1;i<=5;i++)
+   if(dm1_modern_item_import(THING_TYPE_POTION,i)!=green)return 1;
+  potionSubtype=0;
+  unsigned greenCoverage;
+  if(!render(0,&greenCoverage))return 1;
+  potionSubtype=16;
  }
 #endif
 #if defined(DM1_ITEM_RED_POTION_TEST)

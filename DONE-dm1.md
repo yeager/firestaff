@@ -1,3 +1,11 @@
+## Modern green flask
+
+PC34 G566 has a transparent first row and the same remaining outline as
+G567 after palette substitution. Potion subtypes 0–5 reuse the existing
+flask geometry with a green PBR finish and grey stopper. CPU and OpenGL
+render checks and the original-media inventory receipt test passed. The
+opaque material approximates glass and liquid without refraction.
+
 ## Modern D2 side floor ornaments
 
 PC34 CPU and GL probes preserve 374 native D2 side-ornament pixels

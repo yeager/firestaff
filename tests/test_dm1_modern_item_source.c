@@ -31,7 +31,7 @@ int main(void)
   potions[0].type=i;
   if(dm1_item_sprite_index(THING_TYPE_POTION,(int)i)!=expected||
      !dm1_modern_item_identity(&things,potion,(int)expected,&type,&sub)||
-     sub!=i||!!dm1_modern_item_import(THING_TYPE_POTION,i)!=(expected==567u))
+     sub!=i||!!dm1_modern_item_import(THING_TYPE_POTION,i)!=(expected==566u||expected==567u))
    return 1;
  }
  puts("PC34 item identity requires a live matching Thing and graphic");
