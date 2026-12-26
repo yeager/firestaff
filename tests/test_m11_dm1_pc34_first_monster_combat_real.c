@@ -2819,6 +2819,9 @@ static int capture_t447_live_modern(M11_GameViewState *state,
     if (!M11_Screenshot_CapturePresentedRGBA(captureDir, imagePath,
             (int)sizeof(imagePath))) goto done;
     stage = 5;
+    printf("T447_SOURCE_LIGHT palette=%d amount=%d\n",
+           M11_GameView_GetDungeonPaletteIndex(state),
+           M11_GameView_GetLightLevel(state));
     printf("T447 LIVE_MODERN classic=%s capture=%s "
            "static_MAE=%.3f wall_MAE=%.3f floor_MAE=%.3f "
            "ceiling_MAE=%.3f "

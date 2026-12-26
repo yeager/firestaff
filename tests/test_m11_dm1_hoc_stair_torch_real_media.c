@@ -312,8 +312,9 @@ int main(void)
         goto done;
     }
 #endif
-    printf("ok: authentic HoC wall torch Thing %u picked up, equipped, and carried through stairs with level-one light\n",
-        (unsigned)torch);
+    printf("ok: authentic HoC wall torch Thing %u picked up, equipped, and carried through stairs with light=%d palette=%d\n",
+        (unsigned)torch, M11_GameView_GetLightLevel(&state),
+        M11_GameView_GetDungeonPaletteIndex(&state));
 #if defined(M11_DM1_TORCH_PC34)
     if (getenv("FIRESTAFF_TEST_DM1_SOURCE_LOCAL_LIGHT_PROBE")) {
         static unsigned char baseline[640u * 400u * 4u];
