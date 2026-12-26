@@ -2,6 +2,8 @@
 
 - Retain DM2 source creature blits for future Modern scene composition.
 - Articulate the Modern DM1 Scorpion’s tail and legs using its owned study.
+- Use a consistent environment lighting direction on horizontal
+  surfaces, including the flat facets of the Modern DM1 Skeleton.
 
 - Restore the Modern DM1 Giant Wasp’s veined wings, banded abdomen and
   articulated strike. Add relief to the supported PC34 front ghoul carving.

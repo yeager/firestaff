@@ -1,6 +1,7 @@
 #include "dm1_modern_item_mesh.h"
 #include "dm1_modern_scene.h"
 #include "dm1_modern_creature_transform.h"
+#include "dm1_modern_longitude.h"
 #include "dm1_modern_contact_footprint.h"
 #include <math.h>
 #include <stddef.h>
@@ -135,7 +136,7 @@ static float point_shadow_visibility(const Dm1ModernScene *s,const float *depth,
  float dx=position[0]-s->pointLightPosition[0];
  float dz=position[2]-s->pointLightPosition[2];
  float distance=sqrtf(dx*dx+dz*dz);
- float angle=atan2f(dz,dx)/6.2831853f+0.5f;
+ float angle=dm1_modern_longitude(dx,dz);
  float offset=fmaxf(0.0f,fminf(s->pointShadowSoftnessRadians,0.12f))/6.2831853f;
  int taps=offset>0.0f?3:1,k;
  float visibility=0.0f;
@@ -158,7 +159,7 @@ static void environment(const Dm1ModernScene *s,const float direction[3],float o
   for(c=0;c<3;c++)out[c]=s->environmentColor[c];
   return;
  }
- x=(int)((atan2f(direction[2],direction[0])/6.2831853f+0.5f)*e->width);
+ x=(int)(dm1_modern_longitude(direction[0],direction[2])*e->width);
  y=(int)((acosf(limit(direction[1],-1.0f,1.0f))/3.14159265f)*e->height);
  if(x<0)x=0;
  if(x>=e->width)x=e->width-1;
@@ -212,7 +213,7 @@ static void specular_prefilter(const Dm1ModernEnvironment *environmentImage,
   if(!environmentImage->linearRgb){
    memcpy(radiance,fallback,sizeof(radiance));
   }else{
-   float longitude=atan2f(direction[2],direction[0])/6.2831853f+0.5f;
+   float longitude=dm1_modern_longitude(direction[0],direction[2]);
    float latitude=acosf(limit(direction[1],-1.0f,1.0f))/3.14159265f;
    int x=(int)floorf(longitude*environmentImage->width);
    int y=(int)(latitude*environmentImage->height);
@@ -229,7 +230,7 @@ static void specular_prefilter(const Dm1ModernEnvironment *environmentImage,
 
 static void environment_sample_image(const Dm1ModernEnvironment *env,
  const float direction[3],float out[3]){
- float u=atan2f(direction[2],direction[0])/6.2831853f+0.5f;
+ float u=dm1_modern_longitude(direction[0],direction[2]);
  float v=acosf(limit(direction[1],-1.0f,1.0f))/3.14159265f;
  int x=(int)floorf(u*env->width),y=(int)(v*env->height),c;
  x=(x%env->width+env->width)%env->width;
@@ -401,7 +402,7 @@ static int specular_environment_sample(const Dm1ModernScene *scene,
     cache->sourceWidth!=scene->environment.width||
     cache->sourceHeight!=scene->environment.height||
     cache->sourceStrideFloats!=scene->environment.strideFloats)return 0;
- u=atan2f(reflection[2],reflection[0])/6.2831853f+0.5f;
+ u=dm1_modern_longitude(reflection[0],reflection[2]);
  v=acosf(limit(reflection[1],-1.0f,1.0f))/3.14159265f;
  lod=limit(rough,0.0f,1.0f)*(DM1_MODERN_SPECULAR_LEVELS-1);
  level=(int)floorf(lod);t=lod-level;
@@ -423,7 +424,7 @@ static int diffuse_environment_sample(const Dm1ModernScene *scene,
     cache->sourceWidth!=scene->environment.width||
     cache->sourceHeight!=scene->environment.height||
     cache->sourceStrideFloats!=scene->environment.strideFloats)return 0;
- u=atan2f(direction[2],direction[0])/6.2831853f+0.5f;
+ u=dm1_modern_longitude(direction[0],direction[2]);
  v=acosf(limit(direction[1],-1.0f,1.0f))/3.14159265f;
  px=u*16.0f-0.5f;py=v*8.0f-0.5f;
  x0=(int)floorf(px);y0=(int)floorf(py);x1=x0+1;y1=y0+1;

@@ -2,6 +2,7 @@
 #include "dm1_modern_creature_mesh.h"
 #include "dm1_modern_scene.h"
 #include "dm1_modern_creature_transform.h"
+#include "dm1_modern_longitude.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -121,8 +122,13 @@ static unsigned render(int type, unsigned facing, float attack)
         if (material[i] != 6) continue;
         float length = normal[i*3]*normal[i*3] +
             normal[i*3+1]*normal[i*3+1] + normal[i*3+2]*normal[i*3+2];
-        if (!isfinite(depth[i]) || !isfinite(hdr[i*3]) ||
+        if (!isfinite(depth[i]) || !isfinite(length) ||
             fabsf(length - 1.0f) > 0.01f) return 0;
+        for (int c = 0; c < 3; ++c) if (!isfinite(hdr[i*3+c])) {
+            fprintf(stderr, "Creature %d facing %u CPU HDR (%d,%d) channel %d = %g\n",
+                    type, facing, i%W, i/W, c, hdr[i*3+c]);
+            return 0;
+        }
         nearest = fminf(nearest, depth[i]);
         farthest = fmaxf(farthest, depth[i]);
         ++count;
@@ -134,8 +140,15 @@ static unsigned render(int type, unsigned facing, float attack)
             motionMode ? gpuVelocity : NULL, gpuMaterial};
         unsigned difference = 0;
         if (!dm1_modern_gl_render(&gl, &scene, &camera, &gpu)) return 0;
-        for (int i = 0; i < N; ++i)
+        for (int i = 0; i < N; ++i) {
             difference += (material[i] == 6) != (gpuMaterial[i] == 6);
+            if (!gpu.hdrRgb || gpuMaterial[i] != 6) continue;
+            for (int c = 0; c < 3; ++c) if (!isfinite(gpuHdr[i*3+c])) {
+                fprintf(stderr, "Creature %d facing %u GL HDR (%d,%d) channel %d = %g\n",
+                        type, facing, i%W, i/W, c, gpuHdr[i*3+c]);
+                return 0;
+            }
+        }
         if (difference > count / 10 + 16) {
             fprintf(stderr, "CPU/GPU coverage differs for %d by %u pixels\n",
                     type, difference);
@@ -217,6 +230,12 @@ int main(void)
     if (!window || !(context = SDL_GL_CreateContext(window)) ||
         !dm1_modern_gl_create(&gl, W, H)) return 77;
 #endif
+    /* Signed zero must not shift a vertical normal to the panorama seam.
+     * Keep the two nonvertical Z directions distinct. */
+    if (dm1_modern_longitude(-0.0f, 0.0f) != 0.5f ||
+        dm1_modern_longitude(-0.0f, -0.0f) != 0.5f ||
+        fabsf(dm1_modern_longitude(0, 1) - 0.75f) > 1e-6f ||
+        fabsf(dm1_modern_longitude(0, -1) - 0.25f) > 1e-6f) return 1;
     memset(mask, 255, sizeof(mask));
     dm1_modern_scene_init(&scene);
     for (int type = 0; type < DM1_MODERN_CREATURE_TYPES; ++type) {
@@ -268,6 +287,23 @@ int main(void)
         if (type == 0 && (view == 0 || view == 3)) {
             unsigned span = creature_span(material);
             if (span < 230 || span > 340) return 1;
+        }
+        if (type == 12 && view == 1) {
+            /* The G620 profile exercises the diffuse lookup at the north
+             * pole. Check that the finite HDR checks covered that facet. */
+            unsigned poles = 0;
+            for (int i = 0; i < N; ++i) {
+                if (material[i] != 6 || normal[i*3] != 0.0f ||
+                    normal[i*3+2] != 0.0f || normal[i*3+1] < 0.99f) continue;
+#ifdef DM1_CREATURE_RENDER_GL
+                if (gpuMaterial[i] != 6) continue;
+#endif
+                ++poles;
+            }
+            if (!poles) {
+                fprintf(stderr, "Skeleton profile missed the vertical normal probe\n");
+                return 1;
+            }
         }
         if (type == 17) {
             /* The red sting is visible from behind. Facing the player,

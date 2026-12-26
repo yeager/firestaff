@@ -4,6 +4,7 @@
 #include "csb_v22_mummy_mesh.h"
 #include "dm1_modern_mummy_mesh.h"
 #include "dm1_modern_creature_transform.h"
+#include "dm1_modern_longitude.h"
 #include "dm1_modern_contact_footprint.h"
 
 #include <SDL3/SDL.h>
@@ -188,7 +189,7 @@ static void sample_environment(const Dm1ModernEnvironment *env,const float fallb
  float u,v;
  if(!env->linearRgb||env->width<1||env->height<1||
     env->strideFloats<env->width*3){memcpy(out,fallback,3*sizeof(float));return;}
- u=atan2f(direction[2],direction[0])/6.2831853f+0.5f;
+ u=dm1_modern_longitude(direction[0],direction[2]);
  v=acosf(fmaxf(-1.0f,fminf(1.0f,direction[1])))/3.14159265f;
  x=(int)floorf(u*env->width);x=(x%env->width+env->width)%env->width;
  y=(int)(v*env->height);if(y>=env->height)y=env->height-1;
@@ -364,6 +365,10 @@ static const char fragment_shader[]=
  "  if(gap>=0.0){float t=i>0?clamp(-previousGap/(gap-previousGap+0.00001),0.0,1.0):0.0;\n"
  "   return uv-delta*(i>0?(float(i-1)+t)/8.0:0.0);}previousGap=gap;}\n"
  " return uv;}\n"
+ /* GLSL atan(0,0) is undefined. Choose the central longitude for
+  * vertical directions, including flat facets of the G620 Skeleton. */
+ "float longitude(vec2 d){if(all(equal(d,vec2(0))))return 0.5;\n"
+ " return atan(d.y,d.x)/6.2831853+0.5;}\n"
  "void main(){ vec3 n=normalize(vNormal);\n"
  " float sourceMaterial=round(vProperties.z); vec2 uv=vUv; vec3 sourceColor=vColor;\n"
  " float sourceDetail=1.0,sourceLuminance=-1.0;\n"
@@ -471,9 +476,9 @@ static const char fragment_shader[]=
  " vec3 f0=mix(vec3(0.04),base,metal); vec3 F=f0+(1.0-f0)*pow(1.0-vh,5.0);\n"
  " vec3 spec=D*G*F/(4.0*nv*nl+0.0001);\n"
  " vec3 linear=(base*(1.0-metal)/3.14159265+spec)*lightColor*lightIntensity*nl;\n"
- " vec3 reflectDir=reflect(-v,n); vec2 envUv=vec2(atan(reflectDir.z,reflectDir.x)/6.2831853+0.5,acos(clamp(reflectDir.y,-1.0,1.0))/3.14159265);\n"
+ " vec3 reflectDir=reflect(-v,n); vec2 envUv=vec2(longitude(reflectDir.xz),acos(clamp(reflectDir.y,-1.0,1.0))/3.14159265);\n"
  " vec3 envSpec=textureLod(environmentMap,envUv,rough*environmentMaxLod).rgb;\n"
- " vec2 diffuseUv=vec2(atan(n.z,n.x)/6.2831853+0.5,acos(clamp(n.y,-1.0,1.0))/3.14159265);\n"
+ " vec2 diffuseUv=vec2(longitude(n.xz),acos(clamp(n.y,-1.0,1.0))/3.14159265);\n"
  " vec3 envDiffuse=texture(diffuseEnvironmentMap,diffuseUv).rgb;\n"
  " vec2 brdf=texture(brdfMap,vec2(nv,rough)).rg;\n"
  " linear+=envDiffuse*base*(1.0-metal)*0.55+envSpec*(f0*brdf.x+brdf.y);\n"
@@ -486,7 +491,7 @@ static const char fragment_shader[]=
  " float window=1.0-ratio*ratio*ratio*ratio;\n"
  " attenuation=window*window/max(pointDistance*pointDistance,0.0625);}\n"
  " vec2 radial=vWorldPosition.xz-pointPosition.xz;\n"
- " float angle=atan(radial.y,radial.x)/6.2831853+0.5;\n"
+ " float angle=longitude(radial);\n"
  " float softness=clamp(pointShadowSoftness,0.0,0.12)/6.2831853;\n"
  " float visibility=0.0; float radialDistance=length(radial);\n"
  " if(softness>0.0){for(int tap=-1;tap<=1;tap++){\n"

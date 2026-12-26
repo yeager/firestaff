@@ -4,6 +4,13 @@ The owned DM1 study now has articulated tail plates and alternating legs.
 Bob verified 69 closed components across four poses. All 27 creature tests
 passed on CPU and OpenGL, and the other 26 creatures remained byte-identical
 in the nine-pose geometry comparison. The rear tail is higher than G586.
+## Modern environment lighting at vertical normals
+
+Four visible pixels in the PC34 G620 Skeleton profile had exactly
+vertical normals in a Linux OpenGL probe. The shader previously passed
+two zeros to GLSL atan at those pixels. CPU and GL now use the center
+longitude at either pole. The creature regression checks all three
+HDR channels and reports the failing pixel, channel and backend.
 
 ## Modern square alcove
 
