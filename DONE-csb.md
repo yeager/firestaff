@@ -9983,3 +9983,14 @@ Strict C syntax checks and the F31 English/Japanese and Mesa original-media
 GL probes passed. The probes check HDR loading, changed output, rotation,
 invalid input and source restoration. They do not measure physical light
 intensity or establish interactive visual parity.
+
+## CSB D2 side field combinations
+
+The F0119/F0120 field compositor now admits both D2 side squares and
+draws left before right. Each square draws its F0115 fluxcage before
+its teleporter. The existing foreground and mixed-depth guards remain.
+
+The F31 English/Japanese original-media GL probes and Mesa passed.
+Full viewport comparisons cover paired teleporters and a left fluxcage
+with both teleporters. The phase is still derived from runtime ticks.
+Matched emulator timing and complex foreground occlusion remain open.

@@ -1005,6 +1005,7 @@ int csb_v22_gl_viewport_draw(
     int d0_side_teleporter = 0, d0_side_fluxcage = 0;
     int d2c_teleporter, d2c_fluxcage = 0;
     int d2_side_teleporter = 0, d2_side_fluxcage = 0;
+    int d2_side_tele_mask = 0, d2_side_flux_mask = 0;
     int d3_teleporter = 0, d3_fluxcage = 0;
     int d3_outer_pair = 0, d3_inner_mask = 0, d3_inner_flux_mask = 0;
     int d2_outer_teleporters = 0; /* Bits 0 and 1 select D2L2 and D2R2. */
@@ -1066,9 +1067,8 @@ int csb_v22_gl_viewport_draw(
         }
         if (thing->type == 15 && thing->explosion_type == 50u &&
             (thing->view_square == 7 || thing->view_square == 8)) {
-            if (d2_side_fluxcage && d2_side_fluxcage != thing->view_square)
-                return reject_frame(state);
             d2_side_fluxcage = thing->view_square;
+            d2_side_flux_mask |= 1 << (thing->view_square - 7);
             memmove(thing, thing + 1,
                     (size_t)(drawable_things.count - item - 1) * sizeof(*thing));
             --drawable_things.count;
@@ -1228,22 +1228,25 @@ int csb_v22_gl_viewport_draw(
     for (int square = 7; square <= 8; ++square)
         if (snapshot.cells[square].square_type == 5 &&
             (snapshot.cells[square].raw_square & 12) == 12) {
-            if (d2_side_teleporter) return reject_frame(state);
             d2_side_teleporter = square;
+            d2_side_tele_mask |= 1 << (square - 7);
         }
     if (d2_side_teleporter || d2_side_fluxcage) {
-        int side_square = d2_side_teleporter ? d2_side_teleporter : d2_side_fluxcage;
-        if ((d2_side_fluxcage && d2_side_fluxcage != side_square) ||
-            (snapshot.cells[side_square].square_type != 1 &&
-             snapshot.cells[side_square].square_type != 5))
-            return reject_frame(state);
+        int side_mask = d2_side_tele_mask | d2_side_flux_mask;
+        for (int square = 7; square <= 8; ++square)
+            if ((side_mask & (1 << (square - 7))) &&
+                snapshot.cells[square].square_type != 1 &&
+                snapshot.cells[square].square_type != 5)
+                return reject_frame(state);
         /* F0122/F0123 precede D2C and all nearer squares. */
         for (int square = 0; square <= 8; ++square)
-            if (square != side_square && snapshot.cells[square].square_type != 1)
+            if (!(square >= 7 && (side_mask & (1 << (square - 7)))) &&
+                snapshot.cells[square].square_type != 1)
                 return reject_frame(state);
         for (int item = 0; item < drawable_things.count; ++item)
             if (drawable_things.items[item].view_square < 9 &&
-                drawable_things.items[item].view_square != side_square)
+                !(drawable_things.items[item].view_square >= 7 &&
+                  (side_mask & (1 << (drawable_things.items[item].view_square - 7)))))
                 return reject_frame(state);
         if (d0c_count || d0c_teleporter || d0_side_teleporter || d0_side_fluxcage ||
             d1c_teleporter || d1c_fluxcage || d1_side_teleporter ||
@@ -1339,7 +1342,8 @@ int csb_v22_gl_viewport_draw(
                  (d1_side_teleporter &&
                   current_quad->source_square == d1_side_teleporter) ||
                  (d2c_teleporter && current_quad->source_square == 6) ||
-                 (d2_side_teleporter && current_quad->source_square == d2_side_teleporter) ||
+                 (current_quad->source_square >= 7 && current_quad->source_square <= 8 &&
+                  (d2_side_tele_mask & (1 << (current_quad->source_square - 7)))) ||
                  (d3_teleporter && current_quad->source_square == d3_teleporter) ||
                  (d3_outer_pair && current_quad->source_square == 15) ||
                  (current_quad->source_square >= 11 && current_quad->source_square <= 13 &&
@@ -1440,21 +1444,19 @@ int csb_v22_gl_viewport_draw(
                         memcpy(state->d0c_overlay + pixel, state->d0c_pattern + pixel, 4u);
             }
         }
-        if (d2_side_fluxcage || d2_side_teleporter) {
-            int side = (d2_side_fluxcage ? d2_side_fluxcage : d2_side_teleporter) == 7 ? -1 : 1;
-            if (d2_side_fluxcage &&
-                !csb_v22_fmtowns_d2_side_field_fill(graphics, graphics_size,
-                    (const uint8_t (*)[3])palette, 1, side,
-                    (int)((runtime->tick_count >> 1) & 1u),
-                    (int)(runtime->tick_count & 31u), state->d0c_overlay, 224u * 136u * 4u))
-                return reject_frame(state);
-            if (d2_side_teleporter) {
+        /* F0119/F0120 draw D2L then D2R. F0115 draws each fluxcage
+         * before the square's teleporter field. */
+        for (int part = 0, phase = 0; part < 2; ++part) {
+            for (int flux = 1; flux >= 0; --flux) {
+                int mask = flux ? d2_side_flux_mask : d2_side_tele_mask;
+                if (!(mask & (1 << part))) continue;
                 if (!csb_v22_fmtowns_d2_side_field_fill(graphics, graphics_size,
-                        (const uint8_t (*)[3])palette, 0, side,
+                        (const uint8_t (*)[3])palette, flux, part ? 1 : -1,
                         (int)((runtime->tick_count >> 1) & 1u),
-                        (int)((runtime->tick_count + (unsigned)(d2_side_fluxcage != 0)) & 31u),
+                        (int)((runtime->tick_count + (unsigned)phase) & 31u),
                         state->d0c_pattern, 224u * 136u * 4u))
                     return reject_frame(state);
+                ++phase;
                 for (size_t pixel = 0; pixel < 224u * 136u * 4u; pixel += 4u)
                     if (state->d0c_pattern[pixel + 3u])
                         memcpy(state->d0c_overlay + pixel, state->d0c_pattern + pixel, 4u);
