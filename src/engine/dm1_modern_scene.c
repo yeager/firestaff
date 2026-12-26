@@ -861,6 +861,7 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
     p->sourceCreatureFacing>3u||p->sourceMaskX<0||p->sourceMaskY<33||
     p->sourceMaskX+p->sprite.width>224||p->sourceMaskY+p->sprite.height>169)
   return 0;
+ const DM1ModernCreatureImport *asset=dm1_modern_creature_import(p->sourceCreatureType);
  mesh=dm1_creature_cached_mesh(p->sourceCreatureType,p->creaturePhase,p->creatureAttack);
  if(!mesh)goto done;
  vertices=calloc(mesh->vertexCount,sizeof(*vertices));
@@ -907,8 +908,21 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
    goto done;
   a=&vertices[mesh->indices[i]];b=&vertices[mesh->indices[i+1]];
   c=&vertices[mesh->indices[i+2]];
+  CreatureCpuVertex corners[3];
+  if(asset){
+   for(unsigned k=0;k<3;k++){
+    unsigned index=asset->corners[i+k];
+    if(index>=asset->surfaceCount)goto done;
+    const DM1ModernCreatureSurface *surface=asset->surfaces+index;
+    corners[k]=vertices[mesh->indices[i+k]];
+    for(int channel=0;channel<3;channel++)corners[k].color[channel]=surface->baseColor[channel];
+    corners[k].u=surface->u;corners[k].v=surface->v;
+    corners[k].roughness=surface->roughness;corners[k].metallic=surface->metallic;
+   }
+   a=corners;b=corners+1;c=corners+2;
+  }
   float au=a->u,bu=b->u,cu=c->u;
-  if(fmaxf(au,fmaxf(bu,cu))-fminf(au,fminf(bu,cu))>0.5f){
+  if(!asset&&fmaxf(au,fmaxf(bu,cu))-fminf(au,fminf(bu,cu))>0.5f){
    if(au<0.5f)au+=1.0f;if(bu<0.5f)bu+=1.0f;if(cu<0.5f)cu+=1.0f;
   }
   area=creature_edge(a,b,c->x,c->y);

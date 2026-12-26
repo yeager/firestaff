@@ -16,6 +16,13 @@ static float dot(V a,V b){return a.x*b.x+a.y*b.y+a.z*b.z;}
 static V cross(V a,V b){return v(a.y*b.z-a.z*b.y,a.z*b.x-a.x*b.z,a.x*b.y-a.y*b.x);}
 static V norm(V a){float n=sqrtf(dot(a,a));return n>1e-8f?scale(a,1/n):v(0,1,0);}
 
+/* Only reviewed, generated mesh tables belong in this catalog. */
+static const DM1ModernCreatureImport *const imports[DM1_MODERN_CREATURE_TYPES]={NULL};
+
+const DM1ModernCreatureImport *dm1_modern_creature_import(int type){
+ return type>=0&&type<DM1_MODERN_CREATURE_TYPES?imports[type]:NULL;
+}
+
 static const char *const names[27]={
  "Giant Scorpion","Swamp Slime","Giggler","Wizard Eye","Pain Rat","Ruster",
  "Screamer","Rockpile","Ghost","Stone Golem","Mummy","Black Flame","Skeleton",
@@ -41,6 +48,8 @@ static const unsigned char colors[27][6]={
 static float linear(unsigned char c){float x=(float)c/255;return x<=0.04045f?x/12.92f:powf((x+0.055f)/1.055f,2.4f);}
 int dm1_modern_creature_material(int t,int m,DM1ModernCreatureMaterial *out){
  if(!out||t<0||t>=27||m<0||m>=4)return 0;
+ const DM1ModernCreatureImport *asset=dm1_modern_creature_import(t);
+ if(asset&&(unsigned)m<asset->materialCount){*out=asset->materials[m];return 1;}
  memset(out,0,sizeof(*out));
  if(m<2)for(int c=0;c<3;c++)out->baseColor[c]=linear(colors[t][3*m+c]);
  else if(m==2){out->baseColor[0]=0.025f;out->baseColor[1]=0.016f;out->baseColor[2]=0.012f;}
@@ -81,6 +90,42 @@ static void accumulate(DM1ModernCreatureVertex *p,V n){
  p->nx+=n.x;p->ny+=n.y;p->nz+=n.z;
 }
 
+/* Fit Bob's horizontal displacements to a ground-anchored affine motion.
+ * Imported rest meshes have different topology and no source-compatible rig.
+ * The least-squares fit transfers sway and lunge without remapping joints. */
+static int pose_import(const DM1ModernCreatureImport *asset,const BobModel *model,
+                       float s,float attack,DM1ModernCreatureMesh *m){
+ const DM1ModernCreatureMesh *rest=asset->rest;
+ unsigned count=0;
+ float low=INFINITY,xx=0.0f,xz=0.0f,yy=0.0f;
+ if(!rest->vertexCount||!rest->indexCount||
+    rest->vertexCount>DM1_MODERN_CREATURE_MAX_VERTICES||
+    rest->indexCount>DM1_MODERN_CREATURE_MAX_INDICES)return 0;
+ for(unsigned i=0;i<model->count;i++)count+=bobParts[model->part+i].vertices;
+ for(unsigned i=0;i<count;i++)low=fminf(low,(float)bobPoints[model->point+i].y);
+ for(unsigned i=0;i<count;i++){
+  const BobPoint *p=bobPoints+model->point+i;
+  const BobMotion *motion=bobMotions+p->motion;
+  float y=p->y-low;
+  xx+=y*(fabsf(s)*(s<0?motion->lx:motion->hx)+attack*motion->ax);
+  xz+=y*(fabsf(s)*(s<0?motion->lz:motion->hz)+attack*motion->az);
+  yy+=y*y;
+ }
+ if(!(yy>0))return 0;
+ float dx=xx/yy,dz=xz/yy;
+ m->vertexCount=rest->vertexCount;m->indexCount=rest->indexCount;
+ memcpy(m->indices,rest->indices,m->indexCount*sizeof(*m->indices));
+ memcpy(m->vertices,rest->vertices,m->vertexCount*sizeof(*m->vertices));
+ for(unsigned i=0;i<m->vertexCount;i++){
+  DM1ModernCreatureVertex *p=m->vertices+i;
+  p->x+=dx*p->y;p->z+=dz*p->y;
+  /* The inverse transpose of the shear preserves the authored normals. */
+  V n=norm(v(p->nx,p->ny-dx*p->nx-dz*p->nz,p->nz));
+  p->nx=n.x;p->ny=n.y;p->nz=n.z;
+ }
+ return 1;
+}
+
 int dm1_modern_creature_mesh_build_pose(int t,float phase,float attack,
     DM1ModernCreatureMesh *m){
  if(!m)return 0;
@@ -89,6 +134,8 @@ int dm1_modern_creature_mesh_build_pose(int t,float phase,float attack,
  attack=fminf(1.0f,fmaxf(0.0f,attack));
  const BobModel *model=bobModels+t;
  float s=sinf(phase),amount=fabsf(s),lo=INFINITY,hi=-INFINITY;
+ const DM1ModernCreatureImport *asset=dm1_modern_creature_import(t);
+ if(asset)return pose_import(asset,model,s,attack,m);
  for(unsigned i=0;i<model->count;i++){
   const BobPart *part=bobParts+model->part+i;
   DM1ModernCreatureMaterial material;

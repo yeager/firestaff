@@ -1,0 +1,213 @@
+"""Small synthetic static GLBs exercise the offline converter and native ABI."""
+
+import copy
+import hashlib
+import importlib.util
+import io
+import json
+from pathlib import Path
+import struct
+import subprocess
+import sys
+import tempfile
+import unittest
+
+import numpy as np
+from PIL import Image
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools"))
+import import_dm1_tripo_glb as tripo
+
+
+def pack(doc, binary):
+    header = json.dumps(doc).encode()
+    header += b" " * (-len(header) % 4)
+    binary += b"\0" * (-len(binary) % 4)
+    return (struct.pack("<4sIII4s", b"glTF", 2, 28 + len(header) + len(binary),
+                        len(header), b"JSON") +
+            header + struct.pack("<I4s", len(binary), b"BIN\0") + binary)
+
+
+def fixture():
+    # An interleaved triangle with U16 normalized UVs, colors and indexed faces.
+    vertices = b"".join(struct.pack("<3f2H4B", x, y, 0, u, v, 255, 128, 255, 255)
+                        for x, y, u, v in [(0, 0, 0, 0), (1, 0, 65535, 0), (0, 1, 0, 65535)])
+    image = Image.new("RGB", (2, 2))
+    image.putdata([(255, 0, 0), (0, 255, 0), (0, 0, 128), (0, 0, 0)])
+    out = io.BytesIO()
+    image.save(out, format="PNG")
+    blob = vertices + struct.pack("<III", 0, 1, 2) + out.getvalue()
+    doc = {
+        "asset": {"version": "2.0"},
+        "scene": 0, "scenes": [{"nodes": [0]}],
+        "nodes": [{"translation": [3, 5, 0], "children": [1]},
+                  {"scale": [-2, 1, 1], "mesh": 0}],
+        "buffers": [{"byteLength": len(blob)}],
+        "bufferViews": [
+            {"buffer": 0, "byteLength": 60, "byteStride": 20},
+            {"buffer": 0, "byteOffset": 60, "byteLength": 12},
+            {"buffer": 0, "byteOffset": 72, "byteLength": len(blob)-72}],
+        "accessors": [
+            {"bufferView": 0, "count": 3, "componentType": 5126, "type": "VEC3"},
+            {"bufferView": 0, "count": 3, "byteOffset": 12, "componentType": 5123,
+             "type": "VEC2", "normalized": True},
+            {"bufferView": 0, "count": 3, "byteOffset": 16, "componentType": 5121,
+             "type": "VEC4", "normalized": True},
+            {"bufferView": 1, "count": 3, "componentType": 5125, "type": "SCALAR"}],
+        "meshes": [{"primitives": [{"attributes": {"POSITION": 0, "TEXCOORD_0": 1,
+                                                    "COLOR_0": 2}, "indices": 3, "material": 0}]}],
+        "materials": [{"pbrMetallicRoughness": {"baseColorFactor": [0.4, 1, 1, 1],
+                         "baseColorTexture": {"index": 0}, "roughnessFactor": 0.6,
+                         "metallicFactor": 0.25}}],
+        "textures": [{"source": 0, "sampler": 0}],
+        "samplers": [{"wrapS": 33071, "wrapT": 33071}],
+        "images": [{"bufferView": 2, "mimeType": "image/png"}]}
+    return doc, blob
+
+
+class TripoGLB(unittest.TestCase):
+    def setUp(self):
+        self.doc, self.blob = fixture()
+
+    def test_texture_projection_and_mirrored_node(self):
+        points, indices, materials, count, _ = tripo.mesh_data(tripo.Glb(pack(self.doc, self.blob)))
+        self.assertEqual(indices, [0, 2, 1])
+        self.assertEqual(count, 1)
+        self.assertEqual(materials[0][0], 0)
+        np.testing.assert_allclose(points[:, [8, 13]], [[0.6, 0.25]]*3)
+        np.testing.assert_allclose(points[:, :3], [[1.8, 0, 0], [-1.8, 0, 0], [1.8, 1.8, 0]])
+        np.testing.assert_allclose(points[:, 3:6], [[0, 0, 1]]*3)
+        np.testing.assert_allclose(points[:, 6:8], [[0, 0], [1, 0], [0, 1]])
+        np.testing.assert_allclose(points[:, 10:13], [[0.4, 0, 0], [0, 128/255, 0],
+                                                    [0, 0, 0.2158605001]], rtol=1e-8)
+
+    def test_weld_preserves_corner_uv_and_linear_pbr(self):
+        # Split the first triangle's origin across an atlas seam.
+        quad = (self.blob[:60] + struct.pack("<3f2H4B", 0, 0, 0, 65535, 0, 255, 128, 255, 255)
+                + struct.pack("<6I", 0, 1, 2, 3, 1, 2) + self.blob[72:])
+        self.doc["buffers"][0]["byteLength"] = len(quad)
+        self.doc["bufferViews"][0]["byteLength"] = 80
+        self.doc["bufferViews"][1].update(byteOffset=80, byteLength=24)
+        self.doc["bufferViews"][2].update(byteOffset=104)
+        for a in self.doc["accessors"][:3]:
+            a["count"] = 4
+        self.doc["accessors"][3]["count"] = 6
+        self.doc["materials"][0]["pbrMetallicRoughness"]["metallicRoughnessTexture"] = {"index": 0}
+        raw = pack(self.doc, quad)
+        data, ids, _, count, seams = tripo.mesh_data(tripo.Glb(raw), weld_seams=True)
+        self.assertEqual((len(data), count), (3, 2))
+        self.assertEqual(ids[:3], ids[3:])
+        self.assertEqual(len(seams), 1)
+        self.assertEqual(seams[0][0], 3)
+        np.testing.assert_allclose(seams[0][1], [1, 0, 0.6, 0, 0, 128/255, 0])
+        self.assertAlmostEqual(data[ids[1], 13], 128/255*0.25)
+        self.assertIn("dm1_tripo_10_corners", tripo.generate(raw, 10, weld_seams=True))
+
+    def test_instances_and_materials(self):
+        self.doc["nodes"][0]["children"].append(2)
+        self.doc["nodes"].append({"mesh": 1, "translation": [0, 0, 2],
+                                  "rotation": [0, 1, 0, 0]})
+        mesh = copy.deepcopy(self.doc["meshes"][0])
+        del mesh["primitives"][0]["indices"]
+        mesh["primitives"][0]["material"] = 1
+        self.doc["meshes"].append(mesh)
+        self.doc["materials"].append({})
+        data, ids, mats, count, _ = tripo.mesh_data(tripo.Glb(pack(self.doc, self.blob)))
+        self.assertEqual((ids, count, len(mats)), ([0, 2, 1, 3, 4, 5], 2, 2))
+        np.testing.assert_allclose(data[:, 2], [-1.8]*3 + [1.8]*3)
+        np.testing.assert_allclose(data[:, 9], [0]*3 + [1]*3)
+
+    def test_reject_invalid_geometry_and_unsupported_data(self):
+        bad = [
+            lambda d: d["bufferViews"][0].update(byteLength=46),
+            lambda d: d["accessors"][0].update(count=9999),
+            lambda d: d["accessors"][1].update(count=2),
+            lambda d: d["nodes"][0].update(children=[0]),
+            lambda d: d["nodes"][1].update(scale=[0, 1, 1]),
+            lambda d: d["images"][0].update(uri="external.png"),
+            lambda d: d["buffers"][0].update(uri="external.bin"),
+            lambda d: d.update(animations=[{}]),
+            lambda d: d.update(extensionsRequired=["KHR_draco_mesh_compression"]),
+            lambda d: d["meshes"][0]["primitives"][0].update(mode=1)]
+        for change in bad:
+            doc = copy.deepcopy(self.doc)
+            change(doc)
+            with self.assertRaises(ValueError):
+                tripo.generate(pack(doc, self.blob), 1)
+        for blob in (self.blob[:60] + struct.pack("<I", 3) + self.blob[64:],
+                     struct.pack("<f", float("nan")) + self.blob[4:]):
+            with self.assertRaises(ValueError):
+                tripo.generate(pack(self.doc, blob), 1)
+        with self.assertRaises(ValueError):
+            tripo.generate(pack(self.doc, self.blob)[:-1], 1)
+        with self.assertRaises(ValueError):
+            tripo.generate(pack(self.doc, self.blob), 27)
+
+    def test_native_limits(self):
+        primitive = self.doc["meshes"][0]["primitives"][0]
+        self.doc["meshes"][0]["primitives"] = [primitive] * 5462
+        with self.assertRaisesRegex(ValueError, "too many triangles"):
+            tripo.generate(pack(self.doc, self.blob), 1)
+        self.doc["materials"] = [{}] * 5
+        self.doc["meshes"][0]["primitives"] = [dict(primitive, material=i) for i in range(5)]
+        with self.assertRaisesRegex(ValueError, "material slots"):
+            tripo.generate(pack(self.doc, self.blob), 1)
+
+    @unittest.skipUnless(importlib.util.find_spec("fast_simplification") and
+                         importlib.util.find_spec("scipy"), "optional reduction packages")
+    def test_reduce_oversized_grid(self):
+        n = 55
+        points = [(x, y, (x+y) % 3 / 10) for y in range(n) for x in range(n)]
+        faces = []
+        for y in range(n - 1):
+            for x in range(n - 1):
+                i = x + y*n
+                faces.extend((i, i+1, i+n, i+1, i+n+1, i+n))
+        xyz = np.asarray(points, dtype="<f4").tobytes()
+        ids = np.asarray(faces, dtype="<u2").tobytes()
+        self.doc["buffers"] = [{"byteLength": len(xyz) + len(ids)}]
+        self.doc["bufferViews"] = [{"buffer": 0, "byteLength": len(xyz)},
+                                   {"buffer": 0, "byteOffset": len(xyz), "byteLength": len(ids)}]
+        self.doc["accessors"] = [
+            {"bufferView": 0, "count": n*n, "componentType": 5126, "type": "VEC3"},
+            {"bufferView": 1, "count": len(faces), "componentType": 5123, "type": "SCALAR"}]
+        self.doc["meshes"] = [{"primitives": [{"attributes": {"POSITION": 0}, "indices": 1}]}]
+        for field in ("materials", "textures", "images", "samplers"):
+            del self.doc[field]
+        raw = pack(self.doc, xyz + ids)
+        with self.assertRaisesRegex(ValueError, "too many triangles"):
+            tripo.generate(raw, 0)
+        data, indices, _, source, _ = tripo.mesh_data(tripo.Glb(raw), 1200)
+        self.assertEqual(source, len(faces)//3)
+        self.assertLessEqual(len(indices), 3600)
+        self.assertLess(max(indices), len(data))
+        np.testing.assert_allclose(np.linalg.norm(data[:, 3:6], axis=1), 1)
+        self.assertEqual(tripo.generate(raw, 0, 1200), tripo.generate(raw, 0, 1200))
+
+    def test_compile_and_read_native_data(self):
+        raw = pack(self.doc, self.blob)
+        data = tripo.generate(raw, 10)
+        self.assertEqual(data, tripo.generate(raw, 10))
+        self.assertIn(hashlib.sha256(raw).hexdigest(), data)
+        with tempfile.TemporaryDirectory(dir=ROOT) as folder:
+            directory = Path(folder)
+            (directory / "mesh.inc").write_text(data)
+            (directory / "reader.c").write_text("""
+#include "mesh.inc"
+int main(void){
+ const DM1ModernCreatureMesh *m=&dm1_tripo_10_mesh;
+ return !(m->vertexCount==3 && m->indexCount==3 && m->indices[1]==2 &&
+          m->vertices[1].u==1 && m->vertices[1].nz==1 &&
+          dm1_tripo_10_import.surfaces[0].baseColor[0]==0.4f &&
+          dm1_tripo_10_import.surfaces[0].metallic==0.25f && dm1_tripo_10_materials[0].metallic==0.25f);
+}
+""")
+            subprocess.run(["cc", "-std=c11", "-Wall", "-Wextra", "-Werror",
+                            "-pedantic", "-I", ROOT / "include", "reader.c", "-o", "reader"],
+                           cwd=directory, check=True)
+            subprocess.run([directory / "reader"], check=True)
+
+
+if __name__ == "__main__":
+    unittest.main()

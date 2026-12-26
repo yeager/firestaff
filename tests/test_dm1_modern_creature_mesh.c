@@ -17,6 +17,7 @@ int main(void){
   CHECK(dm1_modern_creature_mesh_build(t,0.4f,&a));
   CHECK(a.vertexCount>30&&a.vertexCount<=DM1_MODERN_CREATURE_MAX_VERTICES);
   CHECK(a.indexCount>0&&a.indexCount<=DM1_MODERN_CREATURE_MAX_INDICES&&a.indexCount%3==0);
+  const DM1ModernCreatureImport *asset=dm1_modern_creature_import(t);
   float low=100,high=-100;unsigned used=0;
   for(unsigned i=0;i<a.vertexCount;i++){
    const DM1ModernCreatureVertex *p=a.vertices+i;
@@ -25,12 +26,24 @@ int main(void){
    CHECK(p->material<4);used|=1u<<p->material;
    DM1ModernCreatureMaterial material;
    CHECK(dm1_modern_creature_material(t,p->material,&material));
-   CHECK(fabsf(p->roughness-material.roughness)<0.00001f);
+   if(asset)CHECK(p->roughness>=0&&p->roughness<=1);
+   else CHECK(fabsf(p->roughness-material.roughness)<0.00001f);
    low=fminf(low,p->y);high=fmaxf(high,p->y);
   }
   CHECK(fabsf(low)<0.001f&&fabsf(high-1.8f)<0.001f);
   CHECK(used&1u);
   for(unsigned i=0;i<a.indexCount;i++)CHECK(a.indices[i]<a.vertexCount);
+  if(asset){
+   CHECK(asset->rest->vertexCount==a.vertexCount&&asset->rest->indexCount==a.indexCount);
+   for(unsigned i=0;i<a.indexCount;i++){
+    CHECK(asset->corners[i]<asset->surfaceCount);
+    const DM1ModernCreatureSurface *sample=asset->surfaces+asset->corners[i];
+    CHECK(isfinite(sample->u)&&isfinite(sample->v));
+    CHECK(sample->metallic>=0&&sample->metallic<=1);
+    CHECK(sample->roughness>=0&&sample->roughness<=1);
+    for(int k=0;k<3;k++)CHECK(sample->baseColor[k]>=0&&sample->baseColor[k]<=1);
+   }
+  }
   for(int m=0;m<4;m++){
    DM1ModernCreatureMaterial mat;
    CHECK(dm1_modern_creature_material(t,m,&mat));

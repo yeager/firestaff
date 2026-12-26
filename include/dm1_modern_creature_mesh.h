@@ -20,6 +20,20 @@ typedef struct DM1ModernCreatureMaterial {
     float baseColor[3],roughness,metallic,emissive[3];
 } DM1ModernCreatureMaterial;
 
+/* Static imported surfaces have independent corner indices. A UV seam
+ * can reuse a position and normal without mixing atlas coordinates. */
+typedef struct DM1ModernCreatureSurface {
+    float u,v,roughness,metallic,baseColor[3];
+} DM1ModernCreatureSurface;
+typedef struct DM1ModernCreatureImport {
+    const DM1ModernCreatureMesh *rest;
+    const DM1ModernCreatureMaterial *materials;
+    const DM1ModernCreatureSurface *surfaces;
+    const uint16_t *corners;
+    unsigned materialCount,surfaceCount;
+} DM1ModernCreatureImport;
+const DM1ModernCreatureImport *dm1_modern_creature_import(int type);
+
 /* PC34 creature IDs 0..26. Local coordinates are Y-up, +Z forward,
  * ground at Y=0, nominal height 1.8. Phase is in radians. All materials
  * contain linear RGB. A failed build leaves an empty mesh. */

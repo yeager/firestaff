@@ -1281,6 +1281,7 @@ static int append_creature_mesh(const Dm1ModernScene *scene,
     p->sourceMaskX+p->sprite.width>224||
     p->sourceMaskY+p->sprite.height>169||
     p->sprite.width>224||p->sprite.height>136)return 0;
+ const DM1ModernCreatureImport *asset=dm1_modern_creature_import(p->sourceCreatureType);
  mesh=dm1_creature_cached_mesh(p->sourceCreatureType,p->creaturePhase,p->creatureAttack);
  if(!mesh||mesh->indexCount>(unsigned)(list->capacity-list->count))return 0;
  scale=dm1_creature_horizontal_scale(mesh,p->width);
@@ -1327,10 +1328,19 @@ static int append_creature_mesh(const Dm1ModernScene *scene,
    unsigned index=mesh->indices[i+k];
    if(index>=mesh->vertexCount)goto done;
    triangle[k]=vertices[index];
+   if(asset){
+    unsigned sample=asset->corners[i+k];
+    if(sample>=asset->surfaceCount)goto done;
+    const DM1ModernCreatureSurface *surface=asset->surfaces+sample;
+    triangle[k].r=surface->baseColor[0];triangle[k].g=surface->baseColor[1];
+    triangle[k].b=surface->baseColor[2];
+    triangle[k].u=surface->u;triangle[k].v=surface->v;
+    triangle[k].roughness=surface->roughness;triangle[k].metallic=surface->metallic;
+   }
    lo=fminf(lo,triangle[k].u);hi=fmaxf(hi,triangle[k].u);
   }
   for(unsigned k=0;k<3;k++){
-   if(hi-lo>0.5f&&triangle[k].u<0.5f)triangle[k].u+=1.0f;
+   if(!asset&&hi-lo>0.5f&&triangle[k].u<0.5f)triangle[k].u+=1.0f;
    list->data[list->count++]=triangle[k];
   }
  }
