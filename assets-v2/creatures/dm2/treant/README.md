@@ -1,4 +1,4 @@
-# DM2 Treant
+# DM2 Tree Gorgon (Treant asset directory)
 
 [Textured model](model.glb) · [Blender Cycles preview](preview.png)
 
@@ -8,7 +8,10 @@ or animated. Original-mode graphics remain unchanged.
 ## Provenance
 
 The reference was the locally decoded DOS GRAPHICS.DAT image for creature
-type 18, field 0x12. The CREATURES word at field 5 selects AI row 29, Treant.
+type 18, field 0x12. The CREATURES word at field 5 selects AI row 29,
+Tree Gorgon. The directory retains its original authoring name. Greatstone
+labels the DOS front-standing image 5429 as TREE GORGON, and distinguishes
+it from TREE (type 20). See the [DOS catalogue](http://greatstone.free.fr/dm/db_data/dm2_pc10_en/graphics.dat/graphics.dat.html).
 The reference image and original game data are not included here.
 
 Tripo Studio task

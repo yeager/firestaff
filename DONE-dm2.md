@@ -4477,9 +4477,9 @@ Corrected the high-byte multiplier selector and multiplication order in the SKPr
 all 65,536 encoded words with scaling enabled and disabled. This proves
 the helper arithmetic only. Live body-part armor processing is recorded below.
 
-## DM2 Treant Modern art candidate
+## DM2 Tree Gorgon Modern art candidate
 
-The DOS creature type 18 / AI row 29 reference guided the local Treant
+The DOS creature type 18 / AI row 29 reference guided the local Tree Gorgon
 export. The reviewed static GLB and Cycles preview are in
 `assets-v2/creatures/dm2/treant`. GLB inspection verified 29,982 triangles,
 base-color and tangent-normal textures, and a roughness factor of 0.78.
@@ -4534,3 +4534,16 @@ creature processing. Other timer producers still require an ownership audit.
 The actuator event producers also allocate free slots for messages, releases
 and continuations. The actuator unit test now checks two simultaneous
 messages for distinct source slots.
+
+## Greatstone DM2 catalogue comparison
+
+The [HTTP game index](http://greatstone.free.fr/dm/g_dm2.html) links
+platform-specific GRAPHICS.DAT catalogues. Comparing the catalogue legends
+for [DOS](http://greatstone.free.fr/dm/db_data/dm2_pc10_en/graphics.dat/graphics.dat.html)
+and [Amiga](http://greatstone.free.fr/dm/db_data/dm2_amiga_10_enfrge/graphics.dat/graphics.dat.html)
+found 3,116 unique exact shared labels, of which 16 have the same index.
+For example, Tree Gorgon front standing is DOS 5429, Amiga 4482 and
+[Mac](http://greatstone.free.fr/dm/db_data/dm2_mac_en/graphics.dat/graphics.dat.html)
+4736. Thorn Demon front standing is DOS 5345, Amiga 4452 and Mac 4652.
+The comparison uses catalogue labels only. Pixel identity, palettes and
+pose equivalence still require checks against locally available originals.
