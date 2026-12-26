@@ -36,6 +36,14 @@ texture distortion or missing geometry. Lower the target when the result
 exceeds 4,096 welded positions. Geometry-only exports have no PBR maps or
 colors to recover. The downstream native shading limitations still apply.
 
+Static 4K Tripo exports can include two unused optional declarations,
+`KHR_materials_volume` and `FB_ngon_encoding`. The loader accepts these
+only when the file contains no corresponding payload or requirement.
+glTF Transform may log the missing optional extensions in this case.
+The prepass discards a malformed VEC3 tangent placeholder only if every
+component is zero or NaN. Nonempty malformed tangent streams are rejected.
+Input limits are 256 MiB, four million vertices and six million triangles.
+
 ## Four-view Giggler (ID 2)
 
 The registered Giggler uses a textured four-view Tripo export guided by

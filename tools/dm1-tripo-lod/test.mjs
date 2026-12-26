@@ -8,7 +8,7 @@ import {prepare} from './prepare.mjs';
 // A one-pixel synthetic RGB image, separate from any private texture.
 const image = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4nyICAAPdAXifYkJGAAAAAElFTkSuQmCC', 'base64');
 
-async function grid(compressed) {
+async function grid(compressed, tangent = null) {
     const doc = new Document(), buffer = doc.createBuffer();
     const attribute = (type, array) => doc.createAccessor().setBuffer(buffer).setType(type).setArray(array);
     const xyz = [], normals = [], uvs = [], indices = [];
@@ -30,6 +30,11 @@ async function grid(compressed) {
         .setAttribute('NORMAL', attribute('VEC3', new Int8Array(normals)).setNormalized(true))
         .setAttribute('TEXCOORD_0', attribute('VEC2', new Float32Array(uvs)))
         .setIndices(attribute('SCALAR', new Uint16Array(indices)));
+    if (tangent !== null) {
+        const values = new Float32Array(xyz.length);
+        values[0] = tangent;
+        primitive.setAttribute('TANGENT', attribute('VEC3', values));
+    }
     doc.createScene().addChild(doc.createNode().setMesh(doc.createMesh().addPrimitive(primitive)));
     const io = new NodeIO().registerExtensions([EXTMeshoptCompression, KHRMeshQuantization]);
     doc.createExtension(KHRMeshQuantization).setRequired(true);
@@ -69,4 +74,32 @@ test('reject invalid inputs and impossible budgets', async () => {
     const source = await grid(true);
     await assert.rejects(prepare(source, 0), /budget/);
     await assert.rejects(prepare(source, 5462), /budget/);
+});
+
+test('discard only empty malformed Tripo tangent placeholders', async () => {
+    const {output} = await prepare(await grid(false, NaN), 100);
+    const doc = await new NodeIO().readBinary(output);
+    assert.equal(doc.getRoot().listMeshes()[0].listPrimitives()[0].getAttribute('TANGENT'), null);
+    await assert.rejects(prepare(await grid(false, 1), 100), /tangent data/);
+});
+
+test('accept empty Tripo declarations but reject extension payloads', async () => {
+    const glb = Buffer.from(await grid(false));
+    const end = 20 + glb.readUInt32LE(12);
+    const json = JSON.parse(glb.subarray(20, end));
+    function modified() {
+        const data = Buffer.from(JSON.stringify(json));
+        const padded = Buffer.alloc(Math.ceil(data.length / 4) * 4, 32);
+        data.copy(padded);
+        const result = Buffer.concat([glb.subarray(0, 20), padded, glb.subarray(end)]);
+        result.writeUInt32LE(result.length, 8);
+        result.writeUInt32LE(padded.length, 12);
+        return result;
+    }
+    json.extensionsUsed.push('FB_ngon_encoding', 'KHR_materials_volume');
+    assert.ok((await prepare(modified(), 100)).report.triangles <= 100);
+    json.materials[0].extensions = {KHR_materials_volume: {thicknessFactor: 0.1}};
+    await assert.rejects(prepare(modified(), 100), /Unsupported extension/);
+    json.extensionsRequired.push('FB_ngon_encoding');
+    await assert.rejects(prepare(modified(), 100), /Unsupported required extension/);
 });

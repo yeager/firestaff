@@ -23,7 +23,19 @@ function preflight(bytes) {
     const jsonEnd = 20 + view.getUint32(12, true);
     requireValue(jsonEnd + 8 <= bytes.length, 'Invalid JSON length');
     const gltf = JSON.parse(new TextDecoder().decode(bytes.subarray(20, jsonEnd)));
-    for (const ext of [...gltf.extensionsRequired ?? [], ...gltf.extensionsUsed ?? []]) {
+    // Some 4K Tripo files declare these without actually using them.
+    // Accept only empty, optional declarations. Never drop extension payloads.
+    const empty = ['KHR_materials_volume', 'FB_ngon_encoding'];
+    function hasPayload(node, name) {
+        if (!node || typeof node !== 'object') return false;
+        if (node.extensions && Object.hasOwn(node.extensions, name)) return true;
+        return Object.values(node).some(value => hasPayload(value, name));
+    }
+    for (const ext of gltf.extensionsRequired ?? []) {
+        requireValue(supported.has(ext), 'Unsupported required extension ' + ext);
+    }
+    for (const ext of gltf.extensionsUsed ?? []) {
+        if (empty.includes(ext) && !hasPayload(gltf, ext)) continue;
         requireValue(supported.has(ext), 'Unsupported extension ' + ext);
     }
     const resources = [...gltf.buffers, ...gltf.images ?? []];
@@ -38,7 +50,7 @@ function preflight(bytes) {
     requireValue(!prim.targets?.length && (prim.mode ?? 4) === 4 && prim.indices !== undefined,
         'Expected indexed triangles without morph targets');
     requireValue(gltf.accessors[prim.attributes.POSITION].count <= 4000000 &&
-        gltf.accessors[prim.indices].count <= 12000000, 'Mesh exceeds offline conversion limits');
+        gltf.accessors[prim.indices].count <= 18000000, 'Mesh exceeds offline conversion limits');
 }
 
 function reduce(primitive, budget) {
@@ -83,6 +95,14 @@ export async function prepare(bytes, budget = 5000) {
     const document = await io.readBinary(bytes);
     document.disposeExtension('EXT_meshopt_compression');
     const primitive = document.getRoot().listMeshes()[0].listPrimitives()[0];
+    // A tangent must be VEC4. Some static Tripo exports supply a zero/NaN
+    // VEC3 placeholder instead. Drop that empty stream and retain valid data.
+    const tangents = primitive.getAttribute('TANGENT');
+    if (tangents && tangents.getType() !== 'VEC4') {
+        requireValue(tangents.getType() === 'VEC3' && tangents.getArray().every(v => v === 0 || Number.isNaN(v)),
+            'Unsupported tangent data');
+        primitive.setAttribute('TANGENT', null);
+    }
     const inputTriangles = primitive.getIndices().getCount() / 3;
     await document.transform(dequantize(), weld());
     reduce(primitive, budget);
