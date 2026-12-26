@@ -1,3 +1,10 @@
+## Modern Scorpion
+
+The owned DM1 study now has articulated tail plates and alternating legs.
+Bob verified 69 closed components across four poses. All 27 creature tests
+passed on CPU and OpenGL, and the other 26 creatures remained byte-identical
+in the nine-pose geometry comparison. The rear tail is higher than G586.
+
 ## Modern square alcove
 
 Verified the full-size G262 recess on PC34 map 4 (28, 18) facing east.
