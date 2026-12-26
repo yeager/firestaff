@@ -29,4 +29,11 @@ int dm2_v22_creature_volume_from_blit(DM2_V1_BootProfile *profile,
     const DM2_V1_CreatureAssetBlit *blit, CSB_V22_MummyMesh *mesh,
     DM2_V22_CreatureVolumeReceipt *receipt);
 
+/* Expand the selected source frame to tightly packed RGBA8. The local
+ * palette is applied after testing the raw transparent key. The output is
+ * already mirrored, matching the volume adapter's frame-local UVs. */
+int dm2_v22_creature_blit_rgba(DM2_V1_BootProfile *profile,
+    const DM2_V1_CreatureAssetBlit *blit, const uint8_t rgb8[256][3],
+    uint8_t *rgba, size_t rgba_size);
+
 #endif

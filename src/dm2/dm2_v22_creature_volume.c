@@ -63,3 +63,43 @@ int dm2_v22_creature_volume_from_blit(DM2_V1_BootProfile *profile,
         blit->frame_x, blit->frame_y, blit->frame_w, blit->frame_h,
         blit->flip_mirror, (uint8_t)blit->transparent_color, mesh, receipt);
 }
+
+int dm2_v22_creature_blit_rgba(DM2_V1_BootProfile *profile,
+    const DM2_V1_CreatureAssetBlit *blit, const uint8_t rgb8[256][3],
+    uint8_t *rgba, size_t rgba_size)
+{
+    const uint8_t *pixels = NULL;
+    uint8_t palette[16];
+    uint32_t palette_hash;
+    int width, height, stride;
+    DM2_V1_BootViewportAssetEvidence evidence;
+    if (!profile || !blit || !rgb8 || !rgba ||
+        blit->frame_x < 0 || blit->frame_y < 0 ||
+        blit->frame_w < 1 || blit->frame_w > 224 ||
+        blit->frame_h < 1 || blit->frame_h > 136 ||
+        (blit->flip_mirror & ~1) ||
+        blit->transparent_color < 0 || blit->transparent_color > 255 ||
+        rgba_size < (size_t)blit->frame_w * blit->frame_h * 4u ||
+        !dm2_v1_boot_viewport_asset_evidence(profile, blit->gdat_index,
+            &evidence) || evidence.category != DM2_GDAT_CATEGORY_CREATURES ||
+        !evidence.raw_hash || !evidence.decoded_hash ||
+        dm2_v1_boot_viewport_asset_fetch(profile, blit->gdat_index,
+            &pixels, &width, &height, &stride) != 0 ||
+        !pixels || stride < width || blit->src_stride != stride ||
+        blit->frame_x > width - blit->frame_w ||
+        blit->frame_y > height - blit->frame_h ||
+        dm2_v1_boot_viewport_asset_palette_fetch(profile, blit->gdat_index,
+            palette, &palette_hash) != 0 || !palette_hash) return 0;
+    for (int y = 0; y < blit->frame_h; ++y) {
+        for (int x = 0; x < blit->frame_w; ++x) {
+            int sx = blit->frame_x +
+                (blit->flip_mirror ? blit->frame_w - 1 - x : x);
+            uint8_t raw = pixels[(size_t)(blit->frame_y + y) * stride + sx];
+            uint8_t index = raw < 16u ? palette[raw] : raw;
+            size_t i = ((size_t)y * blit->frame_w + x) * 4u;
+            memcpy(rgba + i, rgb8[index], 3u);
+            rgba[i + 3u] = raw == (uint8_t)blit->transparent_color ? 0u : 255u;
+        }
+    }
+    return 1;
+}

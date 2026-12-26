@@ -4591,3 +4591,6 @@ scene snapshot matches the accepted frame. A live creature encounter and
 GPU composition still need verification.
 The optional GPU preview now retains V1 presentation when creatures are
 visible, until the GPU can compose them. The DOS batch test covers the guard.
+The creature adapter also expands source frames to RGBA with local palette,
+raw transparency and mirroring. Both orientations passed for 30 local
+creature images, including buffer-bound checks.
