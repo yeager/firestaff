@@ -6,6 +6,18 @@ int main(void) {
     DM2_V1_Hero hero;
     DM2_V1_Party party;
 
+    /* Armor scaling uses the high byte's low three bits as the shift
+     * increment. Check every encoded value, including ignored upper bits. */
+    for (unsigned high = 0; high < 256; ++high) {
+        for (unsigned low = 0; low < 256; ++low) {
+            int16_t encoded = (int16_t)((high << 8) | low);
+            int expected = (int)((low * 3u) >> (4u + (high & 7u)));
+            if (dm2_v1_hero_2c1d_132c(encoded, 1) != expected ||
+                dm2_v1_hero_2c1d_132c(encoded, 0) != (int)low)
+                return 1;
+        }
+    }
+
     /* Hero struct is 263 bytes (savegame layout) */
     assert(sizeof(DM2_V1_Hero) == 263);
 

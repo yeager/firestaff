@@ -172,9 +172,9 @@ int dm2_v1_hero_use_luck_raw(
 int16_t dm2_v1_hero_2c1d_132c(int16_t a, int16_t b) {
     int16_t result = (int16_t)(a & 0xFF);
     if (b != 0) {
-        uint8_t alo = (uint8_t)(a & 0xFF);
-        uint8_t xor_val = (uint8_t)((a ^ alo) & 0xFF);
-        int16_t hi = (int16_t)((xor_val >> 8) & 0x07);
+        /* SKULLWIN/c_hero.cpp:1383 keeps the high byte of RG2W
+         * when XORing only RG2Blo with RG1Blo. */
+        int16_t hi = (int16_t)(((uint16_t)a >> 8) & 0x07);
         int16_t shift = (int16_t)(((uint16_t)hi) + 4);
         result = (int16_t)dm2_atimesb_rshiftc(result, 3, shift);
     }
