@@ -16,11 +16,14 @@ trap 'rm -f "$probe"' EXIT HUP INT TERM
 # These keys enter through SDL_PushEvent and the ordinary live event pump.
 # The boot-probe key route is distinct and cannot prove that Escape leaves
 # the running dungeon active after the original DOS intro and New Game.
+# The source DOS portrait rectangle at (1,1) opens CHARSHEET. Its first
+# Escape closes that panel, then movement proves the close before the second
+# Escape exercises the dungeon path.
 FIRESTAFF_AUTOTEST_RUNTIME_PROBE_JSON="$probe" \
 SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy "$app" \
     --width 320 --height 200 --menu --game dm2 --platform pc \
     --data-dir "$archive" \
-    --script 'key:enter,key:enter,key:enter,wait:1800,key:enter,key:enter,wait20,key:escape,wait20,key:up' \
+    --script 'key:enter,key:enter,key:enter,wait:1800,key:enter,key:enter,wait20,click:1:1,wait20,key:escape,wait20,key:up,wait20,key:escape' \
     --duration 50000 >/dev/null 2>&1
 
 python3 - "$probe" <<'PY'
@@ -35,5 +38,5 @@ if (probe["launchedEver"], probe["active"], probe["sourceId"]) != (1, 1, "dm2"):
 if (party["mapIndex"], party["mapX"], party["mapY"],
         party["direction"], party["championCount"]) != (0, 1, 7, 0, 1):
     raise SystemExit(f"FAIL: forward step after Escape did not reach (1,7,N): {party}")
-print("PASS: live SDL Escape keeps DM2 DOS New Game active and forward movement works")
+print("PASS: live SDL Escape closes DOS CHARSHEET, stays in New Game, and forward movement works")
 PY
