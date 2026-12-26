@@ -1784,9 +1784,20 @@ static void upload_point_shadow(GlState *state,const Dm1ModernScene *scene){
 static int build_vertices(const Dm1ModernScene *scene,
                           const Dm1ModernCamera *camera,VertexList *list,
                           GlState *state){
- int x,z;
+ /* On a centered, cardinal PC34 view, traverse the grid near to far
+  * so the depth test can reject hidden stone before material shading.
+  * Keep the existing order for free cameras and all primitive draws. */
+ const float fx=cosf(camera->yawRadians),fz=sinf(camera->yawRadians);
+ const int axial=scene->sourceSurfaceOwner && camera->fieldOfViewRadians<=1.6f &&
+     fabsf(camera->jitterX)<=1.0f && fabsf(camera->jitterY)<=1.0f &&
+     camera->x==floorf(camera->x)+0.5f && camera->z==floorf(camera->z)+0.5f &&
+     (fabsf(fx)<0.00001f || fabsf(fz)<0.00001f);
+ const int alongX=axial && fabsf(fx)>0.5f;
+ const int reverse=axial && (alongX?fx:fz)<0.0f;
 #define V(id,x,y,z,nx,ny,nz) vertex(scene,id,x,y,z,nx,ny,nz)
- for(z=0;z<DM1_MODERN_GRID_SIZE;z++)for(x=0;x<DM1_MODERN_GRID_SIZE;x++){
+ for(int row=0;row<DM1_MODERN_GRID_SIZE;row++)for(int col=0;col<DM1_MODERN_GRID_SIZE;col++){
+  int depth=reverse?DM1_MODERN_GRID_SIZE-1-row:row;
+  int x=alongX?depth:col,z=alongX?col:depth;
   unsigned id=scene->materialId[z][x];
   float left=(float)x,right=x+1.0f,front=(float)z,back=z+1.0f;
   float bottom=-0.5f,top=0.5f;
@@ -1815,16 +1826,19 @@ static int build_vertices(const Dm1ModernScene *scene,
        V(ceilingId,left,top,front,0,-1,0)))return 0;
     continue;
    }
-   if(!quad(list,V(id,left,bottom,front,-1,0,0),
+   /* From a cell center the first wall face is beyond the near
+    * plane. A full-height solid hides its own far faces. Doors above
+    * have openings and retain their complete geometry. */
+   if((!axial || camera->x<left) && !quad(list,V(id,left,bottom,front,-1,0,0),
       V(id,left,bottom,back,-1,0,0),V(id,left,top,back,-1,0,0),
       V(id,left,top,front,-1,0,0)))return 0;
-   if(!quad(list,V(id,right,bottom,back,1,0,0),
+   if((!axial || camera->x>right) && !quad(list,V(id,right,bottom,back,1,0,0),
       V(id,right,bottom,front,1,0,0),V(id,right,top,front,1,0,0),
       V(id,right,top,back,1,0,0)))return 0;
-   if(!quad(list,V(id,right,bottom,front,0,0,-1),
+   if((!axial || camera->z<front) && !quad(list,V(id,right,bottom,front,0,0,-1),
       V(id,left,bottom,front,0,0,-1),V(id,left,top,front,0,0,-1),
       V(id,right,top,front,0,0,-1)))return 0;
-   if(!quad(list,V(id,left,bottom,back,0,0,1),
+   if((!axial || camera->z>back) && !quad(list,V(id,left,bottom,back,0,0,1),
       V(id,right,bottom,back,0,0,1),V(id,right,top,back,0,0,1),
       V(id,left,top,back,0,0,1)))return 0;
   }else{

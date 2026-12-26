@@ -3,6 +3,14 @@
 PC34 D1L and D1R Black Flame views now admit the creature mesh while
 preserving all 206 native floor-ornament writes in each view. CPU and GL
 regressions passed. Overlapping and unsupported views remain guarded.
+## Modern GL wall overdraw
+
+The PC34 mixed 12× encounter at map 2 (28,11,W) averaged 116.1 ms
+before and 61.4 ms after ordering the static grid near to far and
+skipping hidden wall faces. These are eight warm offscreen compositor
+frames on a Ryzen 9 9950X3D integrated Radeon. The complete 12× output
+and 164 PC34 4× canvases from maps 0 and 1 matched their earlier bytes.
+The GL adapter also compares all four directions in a closed room.
 
 ## Modern mixed encounter at 12×
 

@@ -418,3 +418,23 @@ absolute error 0.342, while every pixel outside the viewport, including the
 HUD, matched. Both runs reported the same source turn outcome (`turned=1`,
 `moved=0`). TAA remains opt-in; this receipt verifies history reuse and
 input/HUD isolation, not a sustained 60 FPS guarantee.
+
+## GL wall overdraw
+
+For a source-owned camera centered in a cell and facing a cardinal
+direction, GL submits static grid rows in increasing camera depth. A
+full-height solid wall hides its far faces because the camera is inside
+the vertical span of the wall and its first visible face lies beyond
+the near plane. The renderer keeps the complete geometry for doors and
+leaves primitive order unchanged. Wider fields of view above 1.6 radians,
+jitter above one pixel and non-centered cameras retain the all-face path.
+
+A temporary offscreen profile on the integrated Radeon of a Ryzen 9
+9950X3D isolated the PC34 mixed 12× encounter at map 2 (28,11,W).
+Synchronizing the original passes separately attributed roughly 90 ms
+to geometry and 16 ms to postprocessing. Readback took about 2 ms and
+the test visibility checks took under 0.1 ms. The timing comparison
+used eight warm compositor calls per build without those synchronization
+points. Mean time fell from 116.1 ms to 61.4 ms. This measurement excludes
+window presentation, input and simulation. The result varies with
+scene depth, hardware and driver.

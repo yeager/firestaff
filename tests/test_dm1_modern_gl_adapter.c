@@ -286,6 +286,26 @@ int main(void){
             if(i==2&&memcmp(rgba[2],rgba[1],sizeof(rgba[0])))return 47;
             if(i==3&&memcmp(rgba[2],rgba[0],sizeof(rgba[0])))return 48;
         }
+        /* A zero ownership page enables PC34 grid traversal without
+         * changing the material inputs. Compare with the all-face path
+         * in an enclosed room, with additional walls behind each face. */
+        static const uint8_t owner[224*136]={0};
+        for(int z=0;z<12;z++)for(int x=0;x<12;x++)
+            if((x<3 || x>7 || z<3 || z>7) &&
+               !dm1_modern_scene_set_cell(&scene,x,z,1,0))return 49;
+        scene.sourceSurfaceOwnerStride=224;
+        for(int dir=0;dir<4;dir++){
+            camera.yawRadians=(dir-1)*1.570796327f;
+            for(int pass=0;pass<2;pass++){
+                scene.sourceSurfaceOwner=pass?owner:NULL;
+                viewport.materialId=ids[pass];
+                if(!dm1_modern_gl_adapter_render(&adapter,&scene,&camera,3,&viewport) ||
+                   !dm1_modern_gl_adapter_present(&adapter,&scene,&camera,rgba[pass],
+                       VW*4,1.3f,&fx,0,1))return 50;
+            }
+            if(memcmp(ids[0],ids[1],sizeof(ids[0])) ||
+               memcmp(rgba[0],rgba[1],sizeof(rgba[0])))return 51;
+        }
     }
     dm1_modern_gl_adapter_destroy(&adapter);
     if(SDL_GL_GetCurrentContext()!=original||SDL_GL_GetCurrentWindow()!=window)return 19;
