@@ -98,6 +98,11 @@ typedef struct Dm1ModernPrimitive {
     float creaturePhase;
     float creatureAttack;
     unsigned int creatureDrawSequence;
+    /* Previous successfully presented pose of this same group member. */
+    uint8_t hasPreviousCreaturePose;
+    uint8_t previousCreatureFacing;
+    float previousCreaturePhase, previousCreatureAttack;
+    float previousCreatureWidth, previousCreatureHeight;
 
 } Dm1ModernPrimitive;
 

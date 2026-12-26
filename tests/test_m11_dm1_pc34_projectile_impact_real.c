@@ -1404,6 +1404,28 @@ static int probe_multicreature_modern(M11_GameViewState *s)
        (meshMode ? (!gpuCoverage||gpuMismatch>cpuCoverage/5u) : gpuMismatch!=0u))return 0;
     (void)unsetenv("FIRESTAFF_DM1_MODERN_GPU");
 #endif
+    if(meshMode) {
+        static float motion[448u*272u*2u];
+        float totalMotion=0.0f;
+        /* Two ticks cross at least one quantized gait phase boundary. The
+         * same C04 members remain visible at the unchanged camera pose. */
+        for(int tick=0;tick<2;tick++) {
+            ++s->world.gameTick;
+            M11_GameView_Draw(s,frame,320,200);
+            if(!M11_MainLoop_TestPresentDm1ModernScene(s,frame)||
+               !M11_MainLoop_TestCopyDm1ModernMaterialIds(ids,448u*272u)||
+               !M11_MainLoop_TestCopyDm1ModernVelocity(motion,448u*272u*2u))
+                return 0;
+            for(size_t i=0;i<448u*272u;i++)
+                if(ids[i]==6u) {
+                    if(!isfinite(motion[i*2u])||!isfinite(motion[i*2u+1u]))
+                        return 0;
+                    totalMotion+=hypotf(motion[i*2u],motion[i*2u+1u]);
+                }
+        }
+        fprintf(stderr,"MONSTER_MESH_SOURCE_MOTION total=%f\n",totalMotion);
+        if(totalMotion<20.0f)return 0;
+    }
     /* A farther five-creature view also sees a corridor sensor. Its missing
      * source ornament stays an explicit Classic fallback. */
     s->world.party.mapX=0;s->world.party.mapY=19;

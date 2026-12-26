@@ -2369,6 +2369,19 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     static M11_Dm1CreatureHostPresentationReceipt
         sourceCreatureDraws[M11_DM1_CREATURE_DRAW_MAX];
     static size_t sourceCreatureOffsets[M11_DM1_CREATURE_DRAW_MAX];
+    /* Only successfully presented poses become motion history. Identity uses
+     * the C04 group index and member ordinal, never the transient draw order. */
+    typedef struct CreaturePoseHistory {
+        unsigned groupIndex, member, type;
+        Dm1ModernPrimitive pose;
+    } CreaturePoseHistory;
+    static CreaturePoseHistory previousCreaturePoses[M11_DM1_CREATURE_DRAW_MAX];
+    static CreaturePoseHistory pendingCreaturePoses[M11_DM1_CREATURE_DRAW_MAX];
+    static unsigned previousCreaturePoseCount;
+    static int previousCreaturePoseMap = -1;
+    static uint32_t previousCreaturePoseTick;
+    unsigned pendingCreaturePoseCount = 0;
+
     static uint8_t sourceProjectileArena[224u * 136u * 4u * 8u];
     static M11_Dm1ProjectileHostPresentationReceipt
         sourceProjectileDraws[M11_DM1_PROJECTILE_DRAW_MAX];
@@ -3786,6 +3799,30 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                         primitive.creatureDrawSequence = draw->drawSequence;
                         primitive.creaturePhase = (float)(view->world.gameTick % 4096u) *
                             0.22f + (float)(thing & 15u) * 0.37f + (float)slot;
+                        if (wasEligible && previousCreaturePoseMap == mapIndex &&
+                            view->world.gameTick >= previousCreaturePoseTick &&
+                            view->world.gameTick - previousCreaturePoseTick <= 2u) {
+                            for (unsigned h = 0; h < previousCreaturePoseCount; ++h) {
+                                const CreaturePoseHistory *old = &previousCreaturePoses[h];
+                                if (old->groupIndex != index || old->member != (unsigned)slot ||
+                                    old->type != primitive.sourceCreatureType) continue;
+                                primitive.hasPreviousCreaturePose = 1u;
+                                primitive.previousX = old->pose.x;
+                                primitive.previousY = old->pose.y;
+                                primitive.previousZ = old->pose.z;
+                                primitive.previousCreatureFacing = old->pose.sourceCreatureFacing;
+                                primitive.previousCreaturePhase = old->pose.creaturePhase;
+                                primitive.previousCreatureAttack = old->pose.creatureAttack;
+                                primitive.previousCreatureWidth = old->pose.width;
+                                primitive.previousCreatureHeight = old->pose.height;
+                                break;
+                            }
+                        }
+                        if (pendingCreaturePoseCount >= M11_DM1_CREATURE_DRAW_MAX) return 0;
+                        pendingCreaturePoses[pendingCreaturePoseCount++] =
+                            (CreaturePoseHistory){ index, (unsigned)slot,
+                                primitive.sourceCreatureType, primitive };
+
                     }
                     sourceCreatureBound |= UINT64_C(1) << match;
                     for (int c = 0; c < 3; ++c)
@@ -4104,6 +4141,16 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
         camera.previousX = camera.x;
         camera.previousZ = camera.z;
         camera.previousYawRadians = camera.yawRadians;
+    }
+    if (cameraCut) {
+        /* Discrete camera cuts have no exposure interval. Discard pose
+         * deltas as well as camera deltas on that frame. */
+        for (int i = 0; i < scene.primitiveCount; ++i) {
+            Dm1ModernPrimitive *p = &scene.primitives[i];
+            if (!p->sourceCreatureMesh) continue;
+            p->hasPreviousCreaturePose = 0u;
+            p->previousX = p->x; p->previousY = p->y; p->previousZ = p->z;
+        }
     }
     camera.jitterX = camera.jitterY = 0.0f;
     camera.previousJitterX = camera.previousJitterY = 0.0f;
@@ -4605,6 +4652,14 @@ ownership_verified:
             previousProjectileThings[i]=(uint16_t)view->world.projectiles.entries[
                 sourceProjectileDraws[i].sourceProjectileSlot].reserved1;
         }
+    }
+    previousCreaturePoseCount = 0;
+    if (previousEligible && sourceCreatureReceipts) {
+        memcpy(previousCreaturePoses, pendingCreaturePoses,
+               pendingCreaturePoseCount * sizeof(pendingCreaturePoses[0]));
+        previousCreaturePoseCount = pendingCreaturePoseCount;
+        previousCreaturePoseMap = mapIndex;
+        previousCreaturePoseTick = view->world.gameTick;
     }
     previousGpuTemporal = previousEligible && gpuPresented && taa;
     return previousEligible;

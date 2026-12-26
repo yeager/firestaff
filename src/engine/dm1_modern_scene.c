@@ -835,7 +835,7 @@ static void previous_pixel(const Dm1ModernCamera *camera,float x,float y,float z
 }
 
 typedef struct CreatureCpuVertex {
- float x,y,depth,world[3],normal[3],color[3],emissive[3],roughness,metallic,u,v;
+ float x,y,depth,world[3],previousWorld[3],normal[3],color[3],emissive[3],roughness,metallic,u,v;
 } CreatureCpuVertex;
 
 static float creature_edge(const CreatureCpuVertex *a,const CreatureCpuVertex *b,
@@ -849,7 +849,10 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
     const Dm1ModernFrame *frame,float fx,float fz,float focal,
     const float *pointShadow,EnvironmentDiffuseCache *cache)
 {
- const DM1ModernCreatureMesh *mesh=NULL;
+ const DM1ModernCreatureMesh *mesh=NULL,*prior=NULL;
+ Dm1ModernPrimitive previous;
+ float previousScale=0.0f;
+ int articulated=0;
  DM1ModernCreatureMaterial materials[DM1_MODERN_CREATURE_MATERIALS];
  CreatureCpuVertex *vertices=NULL;
  float scale;
@@ -858,12 +861,14 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
     p->sourceCreatureFacing>3u||p->sourceMaskX<0||p->sourceMaskY<33||
     p->sourceMaskX+p->sprite.width>224||p->sourceMaskY+p->sprite.height>169)
   return 0;
+ const DM1ModernCreatureImport *asset=dm1_modern_creature_import(p->sourceCreatureType);
  mesh=dm1_creature_cached_mesh(p->sourceCreatureType,p->creaturePhase,p->creatureAttack);
  if(!mesh)goto done;
  vertices=calloc(mesh->vertexCount,sizeof(*vertices));
  if(!vertices)goto done;
  scale=dm1_creature_horizontal_scale(mesh,p->width);
  if(scale<=0.0f)goto done;
+ articulated=dm1_creature_previous_pose(p,mesh,&previous,&prior,&previousScale);
  for(unsigned i=0;i<DM1_MODERN_CREATURE_MATERIALS;i++)
   if(!dm1_modern_creature_material(p->sourceCreatureType,(int)i,&materials[i]))goto done;
  for(unsigned i=0;i<mesh->vertexCount;i++){
@@ -874,6 +879,15 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
   if(v->material>=DM1_MODERN_CREATURE_MATERIALS)goto done;
   mat=&materials[v->material];
   dm1_creature_transform(p,v,scale,out->world,out->normal);
+  if(articulated){
+   float ignored[3];
+   dm1_creature_transform(&previous,&prior->vertices[i],previousScale,
+                          out->previousWorld,ignored);
+  }else{
+   out->previousWorld[0]=out->world[0]+p->previousX-p->x;
+   out->previousWorld[1]=out->world[1]+p->previousY-p->y;
+   out->previousWorld[2]=out->world[2]+p->previousZ-p->z;
+  }
   dx=out->world[0]-camera->x;dz=out->world[2]-camera->z;
   out->depth=dx*fx+dz*fz;
   if(out->depth<=0.05f)goto done;
@@ -894,8 +908,21 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
    goto done;
   a=&vertices[mesh->indices[i]];b=&vertices[mesh->indices[i+1]];
   c=&vertices[mesh->indices[i+2]];
+  CreatureCpuVertex corners[3];
+  if(asset){
+   for(unsigned k=0;k<3;k++){
+    unsigned index=asset->corners[i+k];
+    if(index>=asset->surfaceCount)goto done;
+    const DM1ModernCreatureSurface *surface=asset->surfaces+index;
+    corners[k]=vertices[mesh->indices[i+k]];
+    for(int channel=0;channel<3;channel++)corners[k].color[channel]=surface->baseColor[channel];
+    corners[k].u=surface->u;corners[k].v=surface->v;
+    corners[k].roughness=surface->roughness;corners[k].metallic=surface->metallic;
+   }
+   a=corners;b=corners+1;c=corners+2;
+  }
   float au=a->u,bu=b->u,cu=c->u;
-  if(fmaxf(au,fmaxf(bu,cu))-fminf(au,fminf(bu,cu))>0.5f){
+  if(!asset&&fmaxf(au,fmaxf(bu,cu))-fminf(au,fminf(bu,cu))>0.5f){
    if(au<0.5f)au+=1.0f;if(bu<0.5f)bu+=1.0f;if(cu<0.5f)cu+=1.0f;
   }
   area=creature_edge(a,b,c->x,c->y);
@@ -949,8 +976,10 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
    }
    {
     float previousX,previousY;
-    previous_pixel(camera,position[0]+p->previousX-p->x,
-      position[1]+p->previousY-p->y,position[2]+p->previousZ-p->z,
+    float previousPosition[3];
+    for(int k=0;k<3;k++)
+     previousPosition[k]=wa*a->previousWorld[k]+wb*b->previousWorld[k]+wc*c->previousWorld[k];
+    previous_pixel(camera,previousPosition[0],previousPosition[1],previousPosition[2],
       frame->width,frame->height,&previousX,&previousY);
     frame->velocityXy[at*2]=x+0.5f-previousX;
     frame->velocityXy[at*2+1]=y+0.5f-previousY;

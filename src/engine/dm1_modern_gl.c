@@ -1268,7 +1268,10 @@ static int append_source_mummy_mesh(const Dm1ModernScene *scene,
 static int append_creature_mesh(const Dm1ModernScene *scene,
     const Dm1ModernPrimitive *p, float layer, VertexList *list)
 {
- const DM1ModernCreatureMesh *mesh;
+ const DM1ModernCreatureMesh *mesh,*prior=NULL;
+ Dm1ModernPrimitive previous;
+ float previousScale=0.0f;
+ int articulated=0;
  GlVertex *vertices=NULL;
  DM1ModernCreatureMaterial materials[DM1_MODERN_CREATURE_MATERIALS];
  float scale;
@@ -1278,10 +1281,12 @@ static int append_creature_mesh(const Dm1ModernScene *scene,
     p->sourceMaskX+p->sprite.width>224||
     p->sourceMaskY+p->sprite.height>169||
     p->sprite.width>224||p->sprite.height>136)return 0;
+ const DM1ModernCreatureImport *asset=dm1_modern_creature_import(p->sourceCreatureType);
  mesh=dm1_creature_cached_mesh(p->sourceCreatureType,p->creaturePhase,p->creatureAttack);
  if(!mesh||mesh->indexCount>(unsigned)(list->capacity-list->count))return 0;
  scale=dm1_creature_horizontal_scale(mesh,p->width);
  if(scale<=0.0f)goto done;
+ articulated=dm1_creature_previous_pose(p,mesh,&previous,&prior,&previousScale);
  for(unsigned i=0;i<DM1_MODERN_CREATURE_MATERIALS;i++)
   if(!dm1_modern_creature_material(p->sourceCreatureType,(int)i,&materials[i]))goto done;
  vertices=malloc((size_t)mesh->vertexCount*sizeof(*vertices));
@@ -1304,9 +1309,16 @@ static int append_creature_mesh(const Dm1ModernScene *scene,
   v.u=point->u;v.v=point->v;v.spriteLayer=layer;v.tint=-2.0f;
   v.modelX=(float)p->sourceMaskX;v.modelY=(float)(p->sourceMaskY-33);
   v.modelZ=(float)(p->sprite.width+256*p->sprite.height);
-  v.previousX=position[0]+p->previousX-p->x;
-  v.previousY=position[1]+p->previousY-p->y;
-  v.previousZ=position[2]+p->previousZ-p->z;
+  if(articulated){
+   float oldPosition[3],ignored[3];
+   dm1_creature_transform(&previous,&prior->vertices[i],previousScale,
+                          oldPosition,ignored);
+   v.previousX=oldPosition[0];v.previousY=oldPosition[1];v.previousZ=oldPosition[2];
+  }else{
+   v.previousX=position[0]+p->previousX-p->x;
+   v.previousY=position[1]+p->previousY-p->y;
+   v.previousZ=position[2]+p->previousZ-p->z;
+  }
   vertices[i]=v;
  }
  if(mesh->indexCount%3u)goto done;
@@ -1316,10 +1328,19 @@ static int append_creature_mesh(const Dm1ModernScene *scene,
    unsigned index=mesh->indices[i+k];
    if(index>=mesh->vertexCount)goto done;
    triangle[k]=vertices[index];
+   if(asset){
+    unsigned sample=asset->corners[i+k];
+    if(sample>=asset->surfaceCount)goto done;
+    const DM1ModernCreatureSurface *surface=asset->surfaces+sample;
+    triangle[k].r=surface->baseColor[0];triangle[k].g=surface->baseColor[1];
+    triangle[k].b=surface->baseColor[2];
+    triangle[k].u=surface->u;triangle[k].v=surface->v;
+    triangle[k].roughness=surface->roughness;triangle[k].metallic=surface->metallic;
+   }
    lo=fminf(lo,triangle[k].u);hi=fmaxf(hi,triangle[k].u);
   }
   for(unsigned k=0;k<3;k++){
-   if(hi-lo>0.5f&&triangle[k].u<0.5f)triangle[k].u+=1.0f;
+   if(!asset&&hi-lo>0.5f&&triangle[k].u<0.5f)triangle[k].u+=1.0f;
    list->data[list->count++]=triangle[k];
   }
  }

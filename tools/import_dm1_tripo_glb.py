@@ -1,0 +1,358 @@
+#!/usr/bin/env python3
+"""Offline GLB 2.0 to static DM1ModernCreatureMesh converter for Tripo exports."""
+
+import argparse
+import hashlib
+import io
+import json
+from pathlib import Path
+import struct
+
+import numpy as np
+
+
+MAX_VERTICES = 4096
+MAX_FACES = 16384 // 3
+MAX_INPUT = 256 * 1024 * 1024
+MAX_SAMPLES = 4_000_000
+
+
+def require(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+def uint(value):
+    require(type(value) is int and value >= 0, "expected a nonnegative integer")
+    return value
+
+
+def vector(values, size):
+    result = np.asarray(values, dtype=float)
+    require(result.shape == (size,) and np.isfinite(result).all(), "invalid vector")
+    return result
+
+
+def normalized(values):
+    lengths = np.linalg.norm(values, axis=1)
+    require(np.isfinite(lengths).all() and (lengths > 0).all(), "invalid normals")
+    return values / lengths[:, None]
+
+
+def transform(node):
+    if "matrix" in node:
+        require(not {"translation", "scale", "rotation"}.intersection(node), "mixed matrix and TRS")
+        matrix = vector(node["matrix"], 16).reshape(4, 4).T
+        require(np.array_equal(matrix[3], [0, 0, 0, 1]), "non-affine matrix")
+        return matrix
+    x, y, z, w = vector(node.get("rotation", [0, 0, 0, 1]), 4)
+    require(abs(x*x + y*y + z*z + w*w - 1) < 1e-5, "invalid quaternion")
+    matrix = np.eye(4)
+    matrix[:3, :3] = [
+        [1-2*(y*y+z*z), 2*(x*y-z*w), 2*(x*z+y*w)],
+        [2*(x*y+z*w), 1-2*(x*x+z*z), 2*(y*z-x*w)],
+        [2*(x*z-y*w), 2*(y*z+x*w), 1-2*(x*x+y*y)]]
+    matrix[:3, :3] *= vector(node.get("scale", [1, 1, 1]), 3)
+    matrix[:3, 3] = vector(node.get("translation", [0, 0, 0]), 3)
+    return matrix
+
+
+class Glb:
+    def __init__(self, raw):
+        require(28 <= len(raw) <= MAX_INPUT, "invalid GLB size")
+        require(struct.unpack_from("<4sII", raw) == (b"glTF", 2, len(raw)), "expected GLB 2.0")
+        n, kind = struct.unpack_from("<I4s", raw, 12)
+        require(kind == b"JSON" and n % 4 == 0 and n + 28 <= len(raw), "invalid JSON chunk")
+        m, kind = struct.unpack_from("<I4s", raw, n + 20)
+        require(kind == b"BIN\0" and m % 4 == 0 and n + m + 28 == len(raw), "invalid BIN chunk")
+        doc = self.doc = json.loads(raw[20:20+n])
+        require(doc["asset"]["version"] == "2.0", "expected glTF 2.0")
+        require(not doc.get("extensionsRequired"), "required GLB extensions are unsupported")
+        require(not doc.get("animations") and not doc.get("skins"), "use a static export")
+        require(len(doc["buffers"]) == 1 and "uri" not in doc["buffers"][0], "expected embedded BIN")
+        length = uint(doc["buffers"][0]["byteLength"])
+        require(0 <= m - length <= 3, "incorrect BIN length")
+        self.binary = memoryview(raw)[28+n:28+n+length]
+
+    def view(self, index):
+        view = self.doc["bufferViews"][uint(index)]
+        require(uint(view["buffer"]) == 0 and not view.get("extensions"), "unsupported buffer view")
+        start = uint(view.get("byteOffset", 0))
+        end = start + uint(view["byteLength"])
+        require(end <= len(self.binary), "buffer view exceeds BIN")
+        return self.binary[start:end], view.get("byteStride")
+
+    def read(self, index, shapes, components):
+        item = self.doc["accessors"][uint(index)]
+        kind = item["componentType"]
+        require("sparse" not in item and item["type"] in shapes and kind in components,
+                "unsupported accessor format")
+        dtype = np.dtype({5121: "u1", 5123: "<u2", 5125: "<u4", 5126: "<f4"}[kind])
+        width = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4}[item["type"]]
+        data, stride = self.view(item["bufferView"])
+        size = width * dtype.itemsize
+        stride = size if stride is None else uint(stride)
+        start = uint(item.get("byteOffset", 0))
+        count = uint(item["count"])
+        require(0 < count <= MAX_SAMPLES * 3 and size <= stride <= 252 and
+                stride % dtype.itemsize == 0 and start % dtype.itemsize == 0 and
+                start + (count - 1) * stride + size <= len(data), "accessor exceeds view or bad stride")
+        result = np.ndarray((count, width), dtype, data, start, (stride, dtype.itemsize))
+        require(np.isfinite(result).all(), "non-finite accessor")
+        if width == 1:
+            require(not item.get("normalized"), "normalized indices")
+            return result.ravel()
+        require(count <= MAX_SAMPLES, "too many vertices")
+        if kind != 5126:
+            require(item.get("normalized") is True, "integer attribute must be normalized")
+            return result / np.iinfo(dtype).max
+        return result.astype(float)
+
+    def instances(self):
+        scene = self.doc["scenes"][uint(self.doc.get("scene", 0))]
+        stack = [(index, np.eye(4)) for index in reversed(scene["nodes"])]
+        seen = set()
+        while stack:
+            index, parent = stack.pop()
+            node = self.doc["nodes"][uint(index)]
+            require(index not in seen, "repeated or cyclic node")
+            seen.add(index)
+            require("skin" not in node and "weights" not in node, "unsupported animated node")
+            world = parent @ transform(node)
+            require(np.isfinite(world).all(), "invalid world transform")
+            stack.extend((child, world) for child in reversed(node.get("children", [])))
+            if "mesh" in node:
+                mesh = self.doc["meshes"][uint(node["mesh"])]
+                for primitive in mesh["primitives"]:
+                    yield primitive, world
+
+    def sample(self, ref, uv, *, srgb=True):
+        from PIL import Image
+
+        texture = self.doc["textures"][uint(ref["index"])]
+        require(ref.get("texCoord", 0) == 0 and not ref.get("extensions"), "unsupported texture mapping")
+        image = self.doc["images"][uint(texture["source"])]
+        require(image["mimeType"] in ("image/png", "image/jpeg") and "uri" not in image,
+                "expected embedded PNG or JPEG")
+        data, _ = self.view(image["bufferView"])
+        sampler = self.doc["samplers"][uint(texture["sampler"])] if "sampler" in texture else {}
+        with Image.open(io.BytesIO(data), formats=["PNG", "JPEG"]) as pic:
+            require(pic.width * pic.height <= 4096**2, "texture exceeds 16 megapixels")
+            pixels = np.asarray(pic.convert("RGB"))
+        coords = []
+        for v, dim, prop in zip(uv.T, pic.size, ("wrapS", "wrapT")):
+            mode = sampler.get(prop, 10497)
+            if mode == 10497:
+                v = v % 1
+            elif mode == 33648:
+                v = 1 - abs(v % 2 - 1)
+            else:
+                require(mode == 33071, "unsupported texture wrapping")
+            coords.append(np.clip(v * dim, 0, dim - 1).astype(int))
+        rgb = pixels[coords[1], coords[0]] / 255.0
+        if not srgb:
+            return rgb
+        return np.where(rgb <= 0.04045, rgb / 12.92, ((rgb + 0.055) / 1.055)**2.4)
+
+
+def reduce_mesh(points, faces, budget):
+    import fast_simplification
+    from scipy.spatial import cKDTree
+
+    require(fast_simplification.__version__ == "0.2.0", "expected fast-simplification 0.2.0")
+    xyz, tri = fast_simplification.simplify(points, faces.astype(np.int32), target_count=budget)
+    a, b, c = xyz[tri].transpose(1, 0, 2)
+    tri = tri[np.any(np.cross(b - a, c - a), axis=1)]
+    require(len(tri) > 0, "reduction removed a primitive")
+    keep, local = np.unique(tri.ravel(), return_inverse=True)
+    xyz, tri = xyz[keep], local.reshape(-1, 3)
+    # Transfer only within this primitive. Separate materials cannot bleed.
+    _, ids = cKDTree(points).query(xyz, workers=1)
+    return xyz, tri, ids
+
+
+def mesh_data(glb, target=None, weld_seams=False):
+    if target is not None:
+        require(1 <= target <= MAX_FACES, "invalid triangle budget")
+    instances = list(glb.instances())
+    counts = []
+    for primitive, _ in instances:
+        require(primitive.get("mode", 4) == 4 and not primitive.get("targets") and
+                not primitive.get("extensions"), "expected ordinary triangle primitives")
+        index = primitive.get("indices", primitive["attributes"]["POSITION"])
+        count = uint(glb.doc["accessors"][uint(index)]["count"])
+        require(count > 0 and count % 3 == 0, "invalid triangle count")
+        counts.append(count // 3)
+    total = sum(counts)
+    require(0 < total <= MAX_SAMPLES, "empty or oversized scene")
+    budget = min(target or MAX_FACES, total)
+    require(target is not None or total <= MAX_FACES, "too many triangles, specify --triangles")
+    require(budget >= len(counts), "budget smaller than primitive count")
+    materials, vertices, indices, seams = {}, [], [], []
+    for (primitive, world), count in zip(instances, counts):
+        attrs = primitive["attributes"]
+        xyz = glb.read(attrs["POSITION"], ("VEC3",), (5126,))
+        size = len(xyz)
+        linear = world[:3, :3]
+        require(abs(np.linalg.det(linear)) > 1e-15, "singular transform")
+        xyz = xyz @ linear.T + world[:3, 3]
+        ids = (glb.read(primitive["indices"], ("SCALAR",), (5121, 5123, 5125))
+               if "indices" in primitive else np.arange(size))
+        require(ids.max() < size, "bad triangle index")
+        faces = ids.astype(np.int64).reshape(-1, 3)
+        if np.linalg.det(linear) < 0:
+            faces = faces[:, [0, 2, 1]]
+        used, local = np.unique(faces.ravel(), return_inverse=True)
+        xyz, faces = xyz[used], local.reshape(-1, 3)
+        limit = 1 + (budget - len(counts)) * count // total if budget < total else count
+        changed = limit < count
+        if changed:
+            xyz, faces, nearest = reduce_mesh(xyz, faces, limit)
+            used = used[nearest]
+        require(weld_seams or len(vertices) + len(xyz) <= MAX_VERTICES,
+                "too many vertices, try --weld-seams or lower --triangles")
+        require(len(indices) + faces.size <= 3 * budget, "reducer did not meet triangle budget")
+
+        def attr(name, shapes, components=(5126, 5121, 5123)):
+            values = glb.read(attrs[name], shapes, components)
+            require(len(values) == size, f"{name} count differs from POSITION")
+            return values[used]
+
+        a, b, c = xyz[faces].transpose(1, 0, 2)
+        cross = np.cross(b - a, c - a)
+        require(np.any(cross, axis=1).all(), "degenerate triangle")
+        if not changed and "NORMAL" in attrs:
+            normals = attr("NORMAL", ("VEC3",), (5126,)) @ np.linalg.inv(linear)
+        else:
+            normals = np.zeros_like(xyz)
+            for column in faces.T:
+                np.add.at(normals, column, cross)
+            # A thin two-sided sheet may have exactly cancelling face normals.
+            # Use its first incident triangle as a stable fallback.
+            flat, first = np.unique(faces.ravel(), return_index=True)
+            zero = np.all(normals[flat] == 0, axis=1)
+            normals[flat[zero]] = cross[first[zero] // 3]
+        normals = normalized(normals)
+        uv = attr("TEXCOORD_0", ("VEC2",)) if "TEXCOORD_0" in attrs else np.zeros((len(xyz), 2))
+        key = primitive.get("material")
+        mat = glb.doc["materials"][uint(key)] if key is not None else {}
+        require(mat.get("alphaMode", "OPAQUE") == "OPAQUE", "transparent material")
+        pbr = mat.get("pbrMetallicRoughness", {})
+        factor = vector(pbr.get("baseColorFactor", [1]*4), 4)[:3]
+        rough, metal = pbr.get("roughnessFactor", 1), pbr.get("metallicFactor", 1)
+        emissive = vector(mat.get("emissiveFactor", [0]*3), 3)
+        require(all(0 <= v <= 1 for v in [*factor, rough, metal, *emissive]), "invalid PBR factor")
+        rgb = np.tile(factor, (len(xyz), 1))
+        if "COLOR_0" in attrs:
+            rgb *= attr("COLOR_0", ("VEC3", "VEC4"))[:, :3]
+        if "baseColorTexture" in pbr:
+            require("TEXCOORD_0" in attrs, "texture missing UV")
+            rgb *= glb.sample(pbr["baseColorTexture"], uv)
+        require((rgb >= 0).all() and (rgb <= 1).all(), "invalid vertex colors")
+        surface = np.tile([rough, metal], (len(xyz), 1))
+        if "metallicRoughnessTexture" in pbr:
+            require("TEXCOORD_0" in attrs, "PBR texture missing UV")
+            # Metallic-roughness data is linear, green = roughness, blue = metallic.
+            surface = surface * glb.sample(pbr["metallicRoughnessTexture"], uv, srgb=False)[:, 1:3]
+        slot = materials.setdefault(key, (len(materials), emissive))[0]
+        require(slot < 4, "more than four material slots")
+        data = np.column_stack((xyz, normals, uv, surface[:, 0], np.full(len(xyz), slot),
+                                rgb, surface[:, 1]))
+        if weld_seams:
+            # Merge only exact position/normal pairs inside the same primitive.
+            # UV and surface values that differ remain available per corner.
+            _, keep, remap = np.unique(data[:, :6], axis=0, return_index=True, return_inverse=True)
+            remap = remap.ravel()
+            old_indices = faces.ravel()
+            for corner in np.flatnonzero(old_indices != keep[remap[old_indices]]):
+                row = data[old_indices[corner]]
+                seams.append((len(indices) + int(corner), row[[6, 7, 8, 13, 10, 11, 12]]))
+            faces = remap[faces]
+            data = data[keep]
+        require(len(vertices) + len(data) <= MAX_VERTICES, "too many vertices, lower --triangles")
+        indices.extend((faces.ravel() + len(vertices)).tolist())
+        vertices.extend(data)
+    data = np.asarray(vertices)
+    low, high = data[:, :3].min(axis=0), data[:, :3].max(axis=0)
+    require(high[1] > low[1] and np.isfinite(data).all(), "invalid mesh bounds")
+    data[:, :3] -= [(high[0]+low[0])/2, low[1], (high[2]+low[2])/2]
+    data[:, :3] *= 1.8 / (high[1] - low[1])
+    require(np.isfinite(data.astype(np.float32)).all(), "mesh exceeds native precision")
+    return data, indices, materials, total, seams
+
+
+def floats(values):
+    return ",".join(f"{float(value):.8e}f" for value in values)
+
+
+def generate(raw, creature, target=None, weld_seams=False):
+    require(type(creature) is int and 0 <= creature < 27, "invalid PC34 ID")
+    data, indices, materials, total, seams = mesh_data(Glb(raw), target, weld_seams)
+    name = f"dm1_tripo_{creature:02d}"
+    lines = ["/* Generated by tools/import_dm1_tripo_glb.py from a supplied GLB.",
+             f" * SHA256 {hashlib.sha256(raw).hexdigest()}",
+             f" * PC34 ID {creature}, input triangles {total}, target {target or 'unchanged'}, weld seams {weld_seams}. */",
+             '#include "dm1_modern_creature_mesh.h"',
+             f"static const DM1ModernCreatureMesh {name}_mesh = {{",
+             f" {len(data)}, {len(indices)}, {{"]
+    lines += ["  {" + floats(row[:9]) + f",{int(row[9])}}}," for row in data]
+    lines += [" }, {"]
+    for i in range(0, len(indices), 24):
+        lines.append("  " + ",".join(map(str, indices[i:i+24])) + ",")
+    surfaces = [row[[6, 7, 8, 13, 10, 11, 12]] for row in data]
+    corners = list(indices)
+    if seams:
+        extra = {}
+        for corner, sample in seams:
+            key = tuple(sample)
+            if key not in extra:
+                extra[key] = len(surfaces)
+                surfaces.append(sample)
+            corners[corner] = extra[key]
+    require(len(surfaces) <= 65535, "surface index overflow")
+    lines += [" }", "};", f"static const DM1ModernCreatureSurface {name}_surfaces[] = {{"]
+    lines += [" {" + floats(row[:4]) + ",{" + floats(row[4:]) + "}}," for row in surfaces]
+    mapping = f"{name}_mesh.indices"
+    if seams:
+        mapping = f"{name}_corners"
+        lines += ["};", f"static const uint16_t {mapping}[] = {{"]
+        for i in range(0, len(corners), 24):
+            lines.append(" " + ",".join(map(str, corners[i:i+24])) + ",")
+    lines += ["};", f"static const DM1ModernCreatureMaterial {name}_materials[4] = {{"]
+    for slot, emissive in materials.values():
+        values = data[data[:, 9] == slot]
+        rough, metal = values[:, [8, 13]].mean(axis=0)
+        mean = values[:, 10:13].mean(axis=0)
+        lines.append(" {{" + floats(mean) + "}," + floats((rough, metal)) +
+                     ",{" + floats(emissive) + "}},")
+    lines += ["};", f"static const DM1ModernCreatureImport {name}_import = {{",
+              f" &{name}_mesh,{name}_materials,{name}_surfaces,{mapping},",
+              f" {len(materials)},{len(surfaces)}", "};", ""]
+    return "\n".join(lines)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("source", type=Path)
+    parser.add_argument("output", type=Path)
+    parser.add_argument("--creature", required=True, type=int, help="PC34 ID 0..26")
+    parser.add_argument("--triangles", type=int, help="opt into lossy reduction")
+    parser.add_argument("--weld-seams", action="store_true",
+                        help="join identical positions and normals and preserve split corner values")
+    parser.add_argument("--check", action="store_true", help="compare with existing output")
+    args = parser.parse_args()
+    try:
+        require(args.source.resolve() != args.output.resolve(), "use a separate output file")
+        require(args.source.stat().st_size <= MAX_INPUT, "GLB exceeds 256 MiB")
+        output = generate(args.source.read_bytes(), args.creature, args.triangles, args.weld_seams)
+        if args.check:
+            require(args.output.read_bytes() == output.encode("ascii"), "stale output")
+        else:
+            args.output.write_bytes(output.encode("ascii"))
+    except (OSError, ValueError, IndexError, KeyError, TypeError, struct.error,
+            ImportError, np.linalg.LinAlgError) as error:
+        parser.error(str(error))
+
+
+if __name__ == "__main__":
+    main()
