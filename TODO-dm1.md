@@ -8089,3 +8089,7 @@ map0 `(9,7,N)` to `(9,8,N)` at that input. The original guest party tuple is
 not captured, so this bracket does not establish whether the original input
 was blocked/ignored or the original viewport differs at a shared pose. Obtain
 the original tuple and command result before changing movement or rendering.
+An isolated DOSBox debugger can pause retail PC34 DM.EXE. The previously
+recorded party addresses belong to a separately built ReDMCSB FIRES binary,
+so they cannot identify the retail state without an independently verified
+address mapping.
