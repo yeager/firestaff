@@ -99,6 +99,20 @@ def verify_tiled_edges(module, output):
     print("Verified tiled DM2 map edges")
 
 
+def verify_material_response(module, output):
+    np = module.np
+    for name in ("wall", "floor", "bluegray-metal"):
+        with Image.open(output / "maps" / f"{name}_orm.png") as image:
+            orm = np.asarray(image.convert("RGB"))
+        metallic = orm[..., 2]
+        if name == "bluegray-metal":
+            if float(np.mean(metallic)) < 128 or np.ptp(orm[..., 1]) == 0:
+                raise SystemExit("Metal response is missing")
+        elif np.any(metallic):
+            raise SystemExit(f"Unexpected metallic response: {name}")
+    print("Verified DM2 material responses")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--verify", action="store_true", help="verify generated maps")
@@ -115,6 +129,7 @@ def main():
             raise SystemExit("DM2 generated manifest identity mismatch")
         module.verify()
         verify_tiled_edges(module, output)
+        verify_material_response(module, output)
         return
     sources = output / "sources"
     sources.mkdir(parents=True, exist_ok=True)
@@ -138,6 +153,7 @@ def main():
     manifest_path.write_text(json.dumps(manifest, indent=2) + "\n")
     module.verify()
     verify_tiled_edges(module, output)
+    verify_material_response(module, output)
 
 
 if __name__ == "__main__":
