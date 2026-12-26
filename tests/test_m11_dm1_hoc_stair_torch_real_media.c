@@ -315,6 +315,7 @@ int main(void)
                 M11_GameView_GetDungeonPaletteIndex(&state),
                 &state.world.dungeon->maps[state.world.party.mapIndex],palette) ||
             M11_Render_SetIndexedPaletteRgb6(palette)!=M11_RENDER_OK ||
+            setenv("FIRESTAFF_DM1_MODERN_TAA","0",1) ||
             setenv("FIRESTAFF_DM1_MODERN_SOURCE_LOCAL_LIGHT","0",1)) {
             fputs("FAIL: local light renderer or palette initialization\n",stderr);
             goto done;
