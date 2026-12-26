@@ -27,3 +27,10 @@ source-opaque pixel locations and zero CPU/GPU object-mask mismatches. The
 fixture simplifies other map cell types and does not prove full-frame
 presentation, door behavior, or live renderer admission. The normal host
 presenter still declines this pose; the original-frame fallback stays active.
+
+A normal V2.2 host probe draws this pose in Modern mode before attempting
+presentation. The first rejection is the nearby button-door eligibility
+guard in `m11_present_dm1_modern_scene`. T447 has a separately authenticated
+button treatment, while T448 does not. The T448 host rejection probe checks
+that this unsupported door state continues to fall back. The bounded wall
+geometry result above is therefore insufficient to admit the full pose.

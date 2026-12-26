@@ -2083,6 +2083,17 @@ static int probe_legal_mummy_retreat(M11_GameViewState* state,
                state->world.party.champions[0].hp.current);
         if (state->partyDead || state->world.partyDead) return 1;
     }
+    if (getenv("FIRESTAFF_DM1_T448_HOST_REJECTION_PROBE")) {
+        uint8_t paletteRgb6[256][3];
+        state->presentationMode = M12_PRESENTATION_V22_MODERN;
+        if (M11_Render_Init(448, 272, M11_SCALE_2X) != M11_RENDER_OK ||
+            !dm1_viewport_3d_build_pc34_indexed_palette_for_map(
+                M11_GameView_GetDungeonPaletteIndex(state),
+                &state->world.dungeon->maps[state->world.party.mapIndex],
+                paletteRgb6) ||
+            M11_Render_SetIndexedPaletteRgb6(paletteRgb6) != M11_RENDER_OK)
+            return 0;
+    }
     for (tick = 0; tick <= 80; ++tick) {
         memset(frame, 0, sizeof(frame));
         M11_GameView_Draw(state, frame, 320, 200);
@@ -2161,6 +2172,12 @@ static int probe_legal_mummy_retreat(M11_GameViewState* state,
                    receipt.graphicsId, receipt.destinationX,
                    receipt.destinationY, width, height, receipt.mirrored,
                    receipt.paletteChecksum, opaque, matching);
+            if (getenv("FIRESTAFF_DM1_T448_HOST_REJECTION_PROBE")) {
+                int admitted;
+                admitted = M11_MainLoop_TestPresentDm1ModernScene(state, frame);
+                printf("T448_HOST_GUARD admitted=%d\n", admitted);
+                return !admitted && opaque == 1880u && matching == 970u;
+            }
             if (getenv("FIRESTAFF_DM1_T448_WALL_WRITER_PROBE")) {
                 unsigned char writers[224u * 136u];
                 unsigned wallDifferent = 0, wallSame = 0, creature = 0;
