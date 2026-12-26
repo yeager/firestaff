@@ -31,4 +31,9 @@ int csb_v22_actor_packet_from_mummy(
     const CSB_V22_MummyMesh *mesh, float center_x, float center_z,
     CSB_V22_ActorPacket *output);
 
+/* Find a conservative floor contact ellipse from the lowest vertices.
+ * Returns zero for airborne or invalid actors. Output is x, z, radius x, z. */
+int csb_v22_actor_contact_bounds(const CSB_V22_ActorPacket *packet,
+                                 float output[4]);
+
 #endif

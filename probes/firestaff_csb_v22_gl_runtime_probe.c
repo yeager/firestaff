@@ -2774,7 +2774,9 @@ int main(int argc, char **argv)
                     changes[pose] += memcmp(first + i,
                         pose == 0 ? second + i : saved + i, 3u) != 0;
             }
-            if (changes[0] < 100 || changes[1] < 100 ||
+            /* The Pain Rat's tested side has little visible
+             * change once its contact shadow follows the grounded mesh. */
+            if (changes[0] < 100 || changes[1] < (types[type] == 4 ? 20u : 100u) ||
                 changes[2] < 100 ||
                 ((types[type] == 2 || types[type] == 26)
                     ? changes[3] != 0 : changes[3] < 100)) {

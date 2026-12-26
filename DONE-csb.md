@@ -10657,3 +10657,17 @@ its horizontal flip for a directional weapon. F31E and F31J
 passed on hardware and Mesa. It also checks missing and pseudo-Thing slots.
 The controlled substitution does not establish natural throwing timing,
 orientation, matched emulator placement or live M11 presentation.
+
+## CSB grounded contact shadows
+
+The Modern renderer now derives its floor contact ellipse from the lowest
+vertices of each actor. Extended arms and weapons no longer enlarge the
+footprint, and small objects use a smaller penumbra. Airborne projectiles
+above the contact threshold do not receive a floor contact ellipse.
+
+The local contact test checks small footprints, extended limbs, airborne
+geometry and non-finite input. F31E/J GPU probes passed on hardware and
+Mesa, including the screen-space contact toggle. The Pain Rat side-view
+pixel threshold was reduced because its tested pose changes little once
+the old oversized contact shadow is removed. Natural encounter review
+and physically traced shadows remain open.

@@ -1241,7 +1241,6 @@ static int draw_internal(
         if (!isfinite(packet->vertices[i])) return 0;
     for (actor_index = 0; actor_index < actor_count; ++actor_index) {
         const CSB_V22_GLActorDraw *actor = &actors[actor_index];
-        float min_x, max_x, min_y, min_z, max_z;
         if (!actor->packet || !actor->rgba || !isfinite(actor->metallic) ||
             actor->metallic < 0 || actor->metallic > 1 ||
             (actor->detail_rgba && actor->detail_size < (size_t)actor->width * actor->height * 4u) ||
@@ -1254,31 +1253,10 @@ static int draw_internal(
         for (i = 0; i < actor->packet->vertex_count *
                         CSB_V22_ACTOR_PACKET_VERTEX_FLOATS; ++i)
             if (!isfinite(csb_v22_actor_packet_vertices(actor->packet)[i])) return 0;
-        min_x = max_x = csb_v22_actor_packet_vertices(actor->packet)[0];
-        min_y = csb_v22_actor_packet_vertices(actor->packet)[1];
-        min_z = max_z = csb_v22_actor_packet_vertices(actor->packet)[2];
-        for (i = 1; i < actor->packet->vertex_count; ++i) {
-            const float *vertex = &csb_v22_actor_packet_vertices(actor->packet)[
-                i * CSB_V22_ACTOR_PACKET_VERTEX_FLOATS];
-            if (vertex[0] < min_x) min_x = vertex[0];
-            if (vertex[0] > max_x) max_x = vertex[0];
-            if (vertex[1] < min_y) min_y = vertex[1];
-            if (vertex[2] < min_z) min_z = vertex[2];
-            if (vertex[2] > max_z) max_z = vertex[2];
-        }
-        /* ReDMCSB DUNVIEW.C F0115:5319-5394 places each source Thing in
-         * a view cell. Its decoded silhouette bounds give this 3D mode a
-         * conservative floor footprint without adding authored assets. */
-        if (min_y <= 0.08f) {
-            actor_contacts[contact_count * 4] = (min_x + max_x) * 0.5f;
-            actor_contacts[contact_count * 4 + 1] =
-                (min_z + max_z) * 0.5f;
-            actor_contacts[contact_count * 4 + 2] =
-                fminf(0.55f, fmaxf(0.16f, (max_x - min_x) * 0.7f));
-            actor_contacts[contact_count * 4 + 3] =
-                fminf(0.55f, fmaxf(0.16f, (max_z - min_z) * 0.7f));
-            ++contact_count;
-        }
+        /* Use the grounded portion of the mesh, so an extended weapon
+         * or arm does not enlarge the shadow under the feet. */
+        if (csb_v22_actor_contact_bounds(actor->packet,
+                &actor_contacts[contact_count * 4])) ++contact_count;
         actor_order[actor_index] = actor_index;
         if (!actor->actor_key) keyed = 0;
     }

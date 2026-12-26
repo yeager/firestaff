@@ -1,6 +1,43 @@
 #include "csb_v22_actor_packet.h"
 
 #include <math.h>
+
+int csb_v22_actor_contact_bounds(const CSB_V22_ActorPacket *packet,
+                                 float output[4])
+{
+    const float *vertices;
+    float bottom, min_x = 0, max_x = 0, min_z = 0, max_z = 0;
+    int found = 0;
+    if (!packet || !output || packet->vertex_count < 1 ||
+        packet->vertex_count > CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES ||
+        !(vertices = csb_v22_actor_packet_vertices(packet))) return 0;
+    bottom = vertices[1];
+    for (int i = 0; i < packet->vertex_count; ++i) {
+        const float *v = vertices + i * CSB_V22_ACTOR_PACKET_VERTEX_FLOATS;
+        if (!isfinite(v[0]) || !isfinite(v[1]) || !isfinite(v[2])) return 0;
+        if (v[1] < bottom) bottom = v[1];
+    }
+    if (bottom > 0.08f) return 0;
+    for (int i = 0; i < packet->vertex_count; ++i) {
+        const float *v = vertices + i * CSB_V22_ACTOR_PACKET_VERTEX_FLOATS;
+        if (v[1] > bottom + 0.035f) continue;
+        if (!found) {
+            min_x = max_x = v[0];
+            min_z = max_z = v[2];
+            found = 1;
+        } else {
+            min_x = fminf(min_x, v[0]); max_x = fmaxf(max_x, v[0]);
+            min_z = fminf(min_z, v[2]); max_z = fmaxf(max_z, v[2]);
+        }
+    }
+    if (!found) return 0;
+    output[0] = (min_x + max_x) * 0.5f;
+    output[1] = (min_z + max_z) * 0.5f;
+    /* A small penumbra also covers point-like feet and thin coins. */
+    output[2] = fminf(0.55f, fmaxf(0.025f, (max_x - min_x) * 0.65f + 0.015f));
+    output[3] = fminf(0.55f, fmaxf(0.025f, (max_z - min_z) * 0.65f + 0.015f));
+    return 1;
+}
 #include <string.h>
 
 int csb_v22_actor_packet_from_mummy(
