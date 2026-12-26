@@ -4090,15 +4090,21 @@ rebirth and fluxcage still need their own source routes. The
 original startup dungeons contain no stored C14/C15 records; exercise a
 natural runtime event and a matched emulator capture before claiming parity.
 
-- F31 D0C C15 explosion: reproduce `DUNVIEW.C` F0115's M636 pattern-fill
-  route with source item selection and palette rules. The M614 image route is
-  verified only outside D0C; emulator visual parity remains open.
-
 - Compare the corrected F31 M613 projectile images and orientations with a
   matched original emulator frame; the EN/JP GPU original-media probes verify
   source assets and controlled rendering, not emulator visual parity.
 
-- Use the verified F31 M636 pattern material selector in a D0C compositor
-  that reproduces `BLITMASK.C` F0133's repeated unit fill, random phase and
-  source zone placement. Keep GPU admission gated until an original-media
-  rendering test and emulator comparison support it.
+- Compare the isolated F31 D0C pattern overlay with a matched FM Towns
+  emulator frame, including F0133 random phase and Thing ordering. The
+  deterministic tick-based visual phase preserves gameplay state but is not
+  the original render RNG. Verify natural C15 events and live M11 admission.
+  The original CD now boots in Tsugaru and yields distinct private startup,
+  title, and menu framebuffer captures. Resolve menu input in the emulator
+  before using any gameplay frame for a same-state comparison. Pointer
+  diagnostics changed during the attempted clicks. One sample showed the
+  English menu, but subsequent attempts did not reproduce that transition.
+
+- Exercise C003 harm-non-material and C004 open-door explosions in natural
+  F31 gameplay and a matched emulator pose. Their isolated original-media
+  GPU frames now match the C001 spell aspect in world and D0C views;
+  event timing, ordering, and live M11 presentation remain open.

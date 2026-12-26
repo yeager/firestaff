@@ -454,7 +454,11 @@ baseline exactly. The source G2028 table gates visible squares; centered
 and quarter-cell placements are retained, while world-space effect height
 is a V2.2 modelling choice. No natural encounter or emulator parity is
 claimed. D0C C15 uses M636's pattern bitmap in ReDMCSB
-`DUNVIEW.C` F0115:6025-6054, so the M614 sprite route rejects that square.
+`DUNVIEW.C` F0115:6025-6054. The isolated renderer now uses the M636
+repeated pattern as a screen overlay at D0C, with source color-0/10
+transparency and a deterministic visual phase. EN/JP original-media GPU
+receipts cover fire, spell, poison and smoke; fluxcage remains gated. The
+source render RNG phase, natural events and emulator parity remain open.
 The C14 pseudo-Thing `0xff80` fireball material decodes F31 source item 482
 (`DUNGEON.C` F0142:1165-1190; `DUNVIEW.C` G0210:1511-1527; `DEFS.H`:2388).
 The English/Japanese original-media test verifies its 32x28 indexed image
