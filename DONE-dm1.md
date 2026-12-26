@@ -11531,3 +11531,9 @@ inferred from the original views. Dragon scale detail is limited to its hide.
 
 Modern source-surface luminance is interpolated only among neighboring samples
 with the same owner. Focused CPU/OpenGL and original-media checks passed.
+## Modern Giant Wasp
+
+The owned DM1 study now has pale wing veins, a banded abdomen and articulated
+poses. Bob verified 76 closed components across four poses. All 27 creature
+tests passed on CPU and OpenGL. The wings have open veins without a membrane,
+and fine feet and veins can disappear at distance.
