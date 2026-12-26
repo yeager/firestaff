@@ -67,6 +67,15 @@ static void calibrate_source_luminance(float rgb[3],float target){
  for(int c=0;c<3;c++)rgb[c]*=gain;
 }
 
+/* Source ownership and detail pages stay 224 by 136 at either output
+ * resolution. Each source pixel covers a square of native output samples. */
+static int source_pixel_scale(const Dm1ModernFrame *frame){
+ if(!frame)return 0;
+ if(frame->width==448&&frame->height==272)return 2;
+ if(frame->width==896&&frame->height==544)return 4;
+ return 0;
+}
+
 static const uint8_t *texel(const Dm1ModernTexture *t,float u,float v){
  int x,y;
  if(!t->rgba8||t->width<1||t->height<1||t->strideBytes<t->width*4)return NULL;
@@ -847,8 +856,8 @@ static void shade(const Dm1ModernScene *s,unsigned id,const float geometryN[3],
 /* Reconstruct color within the source owner's footprint. The nearest
  * texel still decides ownership, so filtering cannot move an outline. */
 static void source_surface_sample(const Dm1ModernScene *s,int px,int py,
-    unsigned owner,int ornament,uint8_t out[4]){
- float x=(px+0.5f)*0.5f-0.5f,y=(py+0.5f)*0.5f-0.5f;
+    int scale,unsigned owner,int ornament,uint8_t out[4]){
+ float x=(px+0.5f)/scale-0.5f,y=(py+0.5f)/scale-0.5f;
  int x0=(int)floorf(x),y0=(int)floorf(y);
  float tx=x-x0,ty=y-y0,sum=0.0f,value[4]={0};
  for(int j=0;j<2;j++)for(int i=0;i<2;i++){
@@ -961,8 +970,8 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
  DM1ModernCreatureMaterial materials[DM1_MODERN_CREATURE_MATERIALS];
  CreatureCpuVertex *vertices=NULL;
  float scale;
- int result=0;
- if(frame->width!=448||frame->height!=272||!p->sprite.rgba8||
+ int result=0,sourceScale=source_pixel_scale(frame);
+ if(!sourceScale||!p->sprite.rgba8||
     (p->sourceVisibility.rgba8&&
      (p->sourceVisibility.width!=224||p->sourceVisibility.height!=136||
       p->sourceVisibility.strideBytes<224*4))||
@@ -1066,8 +1075,8 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
    size_t at=(size_t)y*frame->width+x;
    if(wa<0.0f||wb<0.0f||wc<0.0f)continue;
    if(p->sourceVisibility.rgba8&&
-      p->sourceVisibility.rgba8[(size_t)(y/2)*p->sourceVisibility.strideBytes+
-                                (x/2)*4+3]<128u)continue;
+      p->sourceVisibility.rgba8[(size_t)(y/sourceScale)*p->sourceVisibility.strideBytes+
+                                (x/sourceScale)*4+3]<128u)continue;
    inv=wa/a->depth+wb/b->depth+wc/c->depth;
    if(inv<=0.0f)continue;
    distance=1.0f/inv;
@@ -1208,16 +1217,17 @@ static int draw_primitives(const Dm1ModernScene *scene,const Dm1ModernCamera *ca
 int dm1_modern_scene_apply_source_static_ownership(Dm1ModernFrame *frame,
     const uint8_t *ownership, unsigned int ownershipStride)
 {
- if(!frame||!frame->normalXyz||!frame->materialId||!ownership||
-    frame->width!=448||frame->height!=272||ownershipStride<224u)return 0;
+ int scale=source_pixel_scale(frame);
+ if(!scale||!frame->normalXyz||!frame->materialId||!ownership||
+    ownershipStride<224u)return 0;
  for(int y=0;y<136;y++)for(int x=0;x<224;x++){
   uint8_t owner=ownership[(size_t)y*ownershipStride+(size_t)x];
   if(owner>3u)return 0;
  }
- for(int y=0;y<272;y++)for(int x=0;x<448;x++){
-  size_t at=(size_t)y*448u+(size_t)x;
+ for(int y=0;y<frame->height;y++)for(int x=0;x<frame->width;x++){
+  size_t at=(size_t)y*frame->width+(size_t)x;
   uint16_t material=frame->materialId[at];
-  uint8_t owner=ownership[(size_t)(y/2)*ownershipStride+(size_t)(x/2)];
+  uint8_t owner=ownership[(size_t)(y/scale)*ownershipStride+(size_t)(x/scale)];
   if(owner==0u||material==6u||material==13u||material==14u||material==15u)continue;
   if(owner!=1u){
    frame->normalXyz[at*3u]=0.0f;
@@ -1241,9 +1251,9 @@ int dm1_modern_scene_render(const Dm1ModernScene *s,const Dm1ModernCamera *camer
     !frame->hdrRgb||!frame->depth||!frame->normalXyz||!frame->velocityXy||
     !frame->materialId||camera->fieldOfViewRadians<=0.1f||
     camera->fieldOfViewRadians>=3.0f)return 0;
+ int sourceScale=source_pixel_scale(frame);
  if(s->sourceSurfaceOwner&&
-    (frame->width!=448||frame->height!=272||
-     s->sourceSurfaceOwnerStride<224u))return 0;
+    (!sourceScale||s->sourceSurfaceOwnerStride<224u))return 0;
  if((s->sourceWallOrnamentsRgba||s->sourceSurfaceDetail||s->sourceSurfaceLuminance)&&
     !s->sourceSurfaceOwner)return 0;
  if(s->sourceSurfaceOwner)for(int row=0;row<136;row++)
@@ -1312,12 +1322,12 @@ int dm1_modern_scene_render(const Dm1ModernScene *s,const Dm1ModernCamera *camer
     }else material=2;
    }
    if(s->sourceSurfaceOwner&&material<=1u){
-    unsigned owner=s->sourceSurfaceOwner[(size_t)(py/2)*
-        s->sourceSurfaceOwnerStride+(size_t)(px/2)];
+    unsigned owner=s->sourceSurfaceOwner[(size_t)(py/sourceScale)*
+        s->sourceSurfaceOwnerStride+(size_t)(px/sourceScale)];
     if(owner&&s->sourceSurfaceDetail){
-     uint8_t detail[4]={s->sourceSurfaceDetail[(size_t)(py/2)*
-         s->sourceSurfaceOwnerStride+(size_t)(px/2)],0,0,0};
-     if(s->sourceSmoothSurfaces)source_surface_sample(s,px,py,owner,0,detail);
+     uint8_t detail[4]={s->sourceSurfaceDetail[(size_t)(py/sourceScale)*
+         s->sourceSurfaceOwnerStride+(size_t)(px/sourceScale)],0,0,0};
+     if(s->sourceSmoothSurfaces)source_surface_sample(s,px,py,sourceScale,owner,0,detail);
      sourceDetail=detail[0]/128.0f;
     }
     if(owner==1u){
@@ -1337,14 +1347,14 @@ int dm1_modern_scene_render(const Dm1ModernScene *s,const Dm1ModernCamera *camer
    }
    uint8_t filteredOrnament[4];
    if(s->sourceWallOrnamentsRgba) {
-    size_t at=((size_t)(py/2)*224u+(size_t)(px/2))*4u;
+    size_t at=((size_t)(py/sourceScale)*224u+(size_t)(px/sourceScale))*4u;
     ornament=s->sourceWallOrnamentsRgba+at;
     if(ornament[3]) {
      if(s->sourceSmoothSurfaces){
-      unsigned owner=s->sourceSurfaceOwner[(size_t)(py/2)*
-          s->sourceSurfaceOwnerStride+(size_t)(px/2)];
+      unsigned owner=s->sourceSurfaceOwner[(size_t)(py/sourceScale)*
+          s->sourceSurfaceOwnerStride+(size_t)(px/sourceScale)];
       memcpy(filteredOrnament,ornament,4);
-      source_surface_sample(s,px,py,owner,1,filteredOrnament);
+      source_surface_sample(s,px,py,sourceScale,owner,1,filteredOrnament);
       ornament=filteredOrnament;
      }
      material=12u;
@@ -1414,8 +1424,8 @@ int dm1_modern_scene_render(const Dm1ModernScene *s,const Dm1ModernCamera *camer
       frame->materialId[i]==7u){
     for(int c=0;c<3;c++)frame->hdrRgb[i*3u+c]*=s->sourceStaticHdrScale;
     if(s->sourceSurfaceLuminance){
-     size_t at=(i/(size_t)frame->width/2u)*s->sourceSurfaceOwnerStride+
-               (i%(size_t)frame->width/2u);
+     size_t at=(i/(size_t)frame->width/(unsigned)sourceScale)*s->sourceSurfaceOwnerStride+
+               (i%(size_t)frame->width/(unsigned)sourceScale);
      if(s->sourceSurfaceOwner[at]){
       calibrate_source_luminance(frame->hdrRgb+i*3u,
           target[s->sourceSurfaceLuminance[at]]);
@@ -1435,11 +1445,12 @@ int dm1_modern_scene_overlay_panel_preview(const Dm1ModernScene *s,
  float doorTarget[256];
  const float *pointShadowValues=NULL;
  float fx,fz,focal,plane,depth,normal[3]={0},position[3],view[3];
- int cellX=-1,cellZ=-1,axis,part,px,py,c;
+ int cellX=-1,cellZ=-1,axis,part,px,py,c,sourceScale;
  if(!s||!camera||!slices||sliceCount<0||sliceCount>2||!frame||
-    frame->width!=448||frame->height!=272||!frame->hdrRgb||!frame->depth||
+    !source_pixel_scale(frame)||!frame->hdrRgb||!frame->depth||
     !frame->normalXyz||!frame->velocityXy||!frame->materialId||
     camera->fieldOfViewRadians<=0.1f||camera->fieldOfViewRadians>=3.0f)return 0;
+ sourceScale=source_pixel_scale(frame);
  if(s->sourceDoorLuminance)
   for(unsigned i=0;i<256u;i++)doorTarget[i]=source_luminance_hdr(i);
  art=&s->materials[15].albedo;
@@ -1478,9 +1489,9 @@ int dm1_modern_scene_overlay_panel_preview(const Dm1ModernScene *s,
  }
  for(part=0;part<sliceCount;part++){
   const Dm1ModernPanelSlice *b=&slices[part];
-  for(py=0;py<b->height*2;py++)for(px=0;px<b->width*2;px++){
-   int x=(b->dstX*2)+px,y=(b->dstY*2)+py;
-   int sourceX=b->srcX+px/2,sourceY=b->srcY+py/2;
+  for(py=0;py<b->height*sourceScale;py++)for(px=0;px<b->width*sourceScale;px++){
+   int x=(b->dstX*sourceScale)+px,y=(b->dstY*sourceScale)+py;
+   int sourceX=b->srcX+px/sourceScale,sourceY=b->srcY+py/sourceScale;
    const uint8_t *pixel=art->rgba8+(size_t)sourceY*art->strideBytes+sourceX*4;
    size_t index=(size_t)y*frame->width+x;
    float color[3],mappedNormal[3],prevX,prevY;
@@ -1836,7 +1847,7 @@ static int temporal_resolve(Dm1ModernFrame *frame,
                             const uint8_t *detail,uint8_t *historyDetail,
                             int includeOrnaments){
  int x,y,c,nx,ny;
- enum { FAST_WIDTH=512 };
+ enum { FAST_WIDTH=1024 };
  float rowMinimum[3][FAST_WIDTH*3],rowMaximum[3][FAST_WIDTH*3];
  size_t pixels;
  float weight=limit(historyWeight,0.0f,0.98f);
@@ -1847,7 +1858,7 @@ static int temporal_resolve(Dm1ModernFrame *frame,
     scratch==frame->hdrRgb||scratch==history->hdrRgb||
     frame->hdrRgb==history->hdrRgb)return 0;
  if((detail||historyDetail)&&(!detail||!historyDetail||
-    frame->width!=448||frame->height!=272||!frame->materialId||
+    !source_pixel_scale(frame)||!frame->materialId||
     !history->materialId||detail==historyDetail))return 0;
  pixels=(size_t)frame->width*frame->height;
  if(frame->width<=FAST_WIDTH){
@@ -1882,8 +1893,9 @@ static int temporal_resolve(Dm1ModernFrame *frame,
      if(detail&&(frame->materialId[i]==0u||frame->materialId[i]==1u||
                  frame->materialId[i]==7u||
                  (includeOrnaments&&frame->materialId[i]==12u))){
-      size_t currentDetail=(size_t)(y/2)*224u+(unsigned)x/2u;
-      size_t priorDetail=(size_t)((baseY+dy)/2)*224u+(unsigned)(baseX+dx)/2u;
+      int scale=source_pixel_scale(frame);
+      size_t currentDetail=(size_t)(y/scale)*224u+(unsigned)x/(unsigned)scale;
+      size_t priorDetail=(size_t)((baseY+dy)/scale)*224u+(unsigned)(baseX+dx)/(unsigned)scale;
       if(abs((int)detail[currentDetail]-(int)historyDetail[priorDetail])>12)
        continue;
      }

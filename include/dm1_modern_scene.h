@@ -204,6 +204,9 @@ int dm1_modern_source_luminance_build(uint8_t *luminance, unsigned stride,
     const uint8_t *owner, unsigned ownerStride, const uint8_t *indexed,
     unsigned indexedStride, const uint8_t palette[256][3]);
 
+/* Source-aware rendering accepts 448x272 or 896x544. Source ownership,
+ * visibility and detail pages remain 224x136 at either resolution. All frame
+ * velocities and camera jitter are expressed in native output pixels. */
 typedef struct Dm1ModernFrame {
     int width;
     int height;

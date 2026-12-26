@@ -80879,6 +80879,11 @@ if(BUILD_TESTING)
     add_executable(test_dm1_modern_item_source tests/test_dm1_modern_item_source.c)
     target_link_libraries(test_dm1_modern_item_source PRIVATE firestaff_m11)
     add_test(NAME dm1_modern_item_source COMMAND test_dm1_modern_item_source)
+    add_executable(test_dm1_modern_native_hd
+        tests/test_dm1_modern_native_hd.c src/engine/dm1_modern_scene.c)
+    target_link_libraries(test_dm1_modern_native_hd PRIVATE
+        firestaff_dm1_modern_creature_mesh)
+    add_test(NAME dm1_modern_native_hd COMMAND test_dm1_modern_native_hd)
     add_executable(test_dm1_modern_smooth_surfaces
         tests/test_dm1_modern_smooth_surfaces.c src/engine/dm1_modern_scene.c)
     target_link_libraries(test_dm1_modern_smooth_surfaces PRIVATE

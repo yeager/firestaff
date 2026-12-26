@@ -53,12 +53,12 @@ static void release(Fixture *f){
 int main(void){
  Fixture fast={0},reference={0},swap={0},fractional={0},perf={0};
  int x,y,c;
- CHECK(init(&fast,512,3)&&init(&reference,513,3));
+ CHECK(init(&fast,1024,3)&&init(&reference,1025,3));
  CHECK(dm1_modern_temporal_resolve(&fast.frame,&fast.history,fast.scratch,0.83f));
  CHECK(dm1_modern_temporal_resolve(&reference.frame,&reference.history,reference.scratch,0.83f));
- for(y=0;y<3;y++)for(x=0;x<511;x++)for(c=0;c<3;c++){
-  float a=fast.frame.hdrRgb[((size_t)y*512+x)*3+c];
-  float b=reference.frame.hdrRgb[((size_t)y*513+x)*3+c];
+ for(y=0;y<3;y++)for(x=0;x<1023;x++)for(c=0;c<3;c++){
+  float a=fast.frame.hdrRgb[((size_t)y*1024+x)*3+c];
+  float b=reference.frame.hdrRgb[((size_t)y*1025+x)*3+c];
   CHECK(a==b);
  }
  CHECK(init(&swap,3,3));
