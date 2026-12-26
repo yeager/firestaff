@@ -18,8 +18,10 @@ action during active DM2 gameplay. An open character sheet still receives
 Back, and the explicit host Back command still returns to the launcher. An
 authentic DOS New Game CLI regression proves Escape followed by a forward
 step remains in the same live session; the DOS return-to-menu rescan passes
-with explicit Back. The DOS source's exact Escape event mapping and other
-platform routes remain unverified.
+with explicit Back. A separate normal SDL event-loop regression sends the
+same key sequence after the DOS intro and verifies the party reaches
+`(1,7,N)` while DM2 stays active. The DOS source's exact Escape event
+mapping and other platform routes remain unverified.
 
 ## DM2 DOS already defeated hero wound consumption
 
