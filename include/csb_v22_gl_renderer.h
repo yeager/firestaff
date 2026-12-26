@@ -32,6 +32,13 @@ int csb_v22_gl_renderer_create(
     const uint8_t *detail_rgba, size_t detail_size,
     const float *environment_rgb, size_t environment_count);
 
+/* Optional Modern art study. Loads the shared dungeon PBR pack from its
+ * maps directory. Failure leaves the existing source materials active. */
+int csb_v22_gl_renderer_load_shared_dungeon(
+    CSB_V22_GLRenderer *renderer, const char *maps_directory,
+    const CSB_V22_AtlasRect rects[CSB_V22_F31_SURFACE_COUNT]);
+void csb_v22_gl_renderer_unload_shared_dungeon(CSB_V22_GLRenderer *renderer);
+
 /* Re-upload a complete source-derived material set after the active dungeon
  * palette changes. Requires the same current context as create/draw. */
 int csb_v22_gl_renderer_update_materials(

@@ -310,6 +310,29 @@ int main(int argc, char **argv)
                            ? argv[4] : NULL, first))
         goto cleanup;
     {
+        const char *shared_dir = getenv("FIRESTAFF_CSB_PBR_TEST_DIR");
+        if (shared_dir && shared_dir[0]) {
+            if (!csb_v22_gl_renderer_load_shared_dungeon(
+                    &renderer, shared_dir, material->rects) ||
+                !csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
+                    second, pixels, WIDTH * 4) ||
+                memcmp(first, second, pixels) == 0 ||
+                !write_capture(getenv("FIRESTAFF_CSB_PBR_CAPTURE"), second))
+                goto cleanup;
+            memcpy(saved, second, pixels);
+            if (csb_v22_gl_renderer_load_shared_dungeon(
+                    &renderer, "missing-shared-pbr-directory", material->rects) ||
+                !csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
+                    second, pixels, WIDTH * 4) ||
+                memcmp(saved, second, pixels) != 0) goto cleanup;
+            csb_v22_gl_renderer_unload_shared_dungeon(&renderer);
+            if (!csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
+                    second, pixels, WIDTH * 4) ||
+                memcmp(first, second, pixels) != 0) goto cleanup;
+            puts("CSB shared PBR: changed, failed-load retained, source restored.");
+        }
+    }
+    {
         GLboolean prior_framebuffer_srgb = glIsEnabled(GL_FRAMEBUFFER_SRGB);
         glDisable(GL_FRAMEBUFFER_SRGB);
         if (!csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
