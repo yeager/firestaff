@@ -343,7 +343,7 @@ int main(int argc, char **argv)
     runtime->party_x = 8;
     runtime->party_y = 15;
     runtime->party_dir = 3;
-    if (!build_packet(runtime, material, &packet, &quads) || quads != 78)
+    if (!build_packet(runtime, material, &packet, &quads) || quads != 79)
         goto cleanup;
     if (!SDL_Init(SDL_INIT_VIDEO)) goto cleanup;
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
@@ -1137,7 +1137,7 @@ int main(int argc, char **argv)
                                   initial_palette, view_projection,
                                   second, pixels, WIDTH * 4,
                                   &viewport_quads) ||
-        viewport_quads != 78 || memcmp(first, second, pixels) != 0)
+        viewport_quads != 79 || memcmp(first, second, pixels) != 0)
         goto cleanup;
     if (getenv("FIRESTAFF_CSB_BUNDLED_TEST")) {
         CSB_V22_GLViewport bundle = {0};
@@ -1208,7 +1208,7 @@ int main(int argc, char **argv)
         !csb_v22_gl_session_draw(
             &session, profile, runtime, initial_palette, view_projection,
             saved, pixels, WIDTH * 4, &viewport_quads) ||
-        viewport_quads != 78 || memcmp(saved, second, pixels) != 0 ||
+        viewport_quads != 79 || memcmp(saved, second, pixels) != 0 ||
         SDL_GL_GetCurrentContext() != context ||
         SDL_GL_GetCurrentWindow() != window)
         goto cleanup;
@@ -1268,7 +1268,7 @@ int main(int argc, char **argv)
                                   changed_palette, view_projection,
                                   second, pixels, WIDTH * 4,
                                   &viewport_quads) ||
-        viewport_quads != 78 || memcmp(first, second, pixels) == 0)
+        viewport_quads != 79 || memcmp(first, second, pixels) == 0)
         goto cleanup;
     {
         CSB_V22_GLViewport dynamic_viewport = {0};
@@ -1279,7 +1279,7 @@ int main(int argc, char **argv)
                 &dynamic_viewport, profile, runtime, changed_palette,
                 view_projection, saved, pixels, WIDTH * 4,
                 &viewport_quads) &&
-            viewport_quads == 78 && memcmp(saved, second, pixels) == 0;
+            viewport_quads == 79 && memcmp(saved, second, pixels) == 0;
         csb_v22_gl_viewport_close(&dynamic_viewport);
         if (!dynamic_ok) goto cleanup;
     }
@@ -1296,7 +1296,7 @@ int main(int argc, char **argv)
     if (csb_v22_gl_viewport_draw(&viewport, profile, runtime,
                                  initial_palette, view_projection,
                                  second, pixels, WIDTH * 4,
-                                 &viewport_quads) || viewport_quads != 78 ||
+                                 &viewport_quads) || viewport_quads != 79 ||
         memcmp(saved, second, pixels) != 0) goto cleanup;
     runtime->current_level = 0;
     if (bench) {

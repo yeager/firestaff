@@ -1,6 +1,7 @@
 # Unreleased development notes
 
 - Correct CSB V2.2 normal-map orientation on mirrored UV surfaces.
+- Retain the ceiling above CSB V2.2 stair geometry.
 
 - Connect the DOS DM2 sound-settings dialog to source SFX and music output levels.
 

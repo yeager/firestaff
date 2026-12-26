@@ -10088,3 +10088,16 @@ zero maximum channel error on AMD GL and Mesa. The previous shader
 produced a maximum channel error of 19 on AMD GL. F31E and F31J
 original-media probes passed on both drivers. This checks orientation and
 runtime compatibility, with matched emulator visual review still open.
+
+## CSB Modern stair ceiling
+
+Stair cells now retain a downward-facing ceiling above the interpreted
+steps. ReDMCSB DUNVIEW.C F0098:2962-3017 draws the ceiling before the
+stair bitmap overlays. The V2.2 mesh is an interpretation of that
+background and does not establish original stair raster parity.
+
+The scene-mesh test checks ceiling position, normal, winding and source
+cell ownership alongside both stair orientations. F31E/J bundled GL
+probes passed with AMD and Mesa. The tested door pose now has 79 quads
+instead of 78 because it contains one stair cell. Interactive stair
+appearance and matched emulator captures remain open.
