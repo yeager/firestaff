@@ -1212,6 +1212,25 @@ int dm1_modern_tonemap_rgba8(const Dm1ModernFrame *frame,uint8_t *rgba8,
  return 1;
 }
 
+static void motion_sample(const Dm1ModernFrame *frame,size_t center,
+                          float x,float y,float color[3]){
+ int bx=(int)floorf(x),by=(int)floorf(y);
+ float fx=x-bx,fy=y-by;
+ for(int dy=0;dy<2;dy++)for(int dx=0;dx<2;dx++){
+  int sx=bx+dx,sy=by+dy;
+  float weight=(dx?fx:1.0f-fx)*(dy?fy:1.0f-fy);
+  if(sx<0)sx=0;
+  if(sx>=frame->width)sx=frame->width-1;
+  if(sy<0)sy=0;
+  if(sy>=frame->height)sy=frame->height-1;
+  size_t at=(size_t)sy*frame->width+sx;
+  if((frame->materialId&&frame->materialId[at]!=frame->materialId[center])||
+     fabsf(frame->depth[at]-frame->depth[center])>=
+       0.1f+frame->depth[center]*0.05f)at=center;
+  for(int c=0;c<3;c++)color[c]+=weight*frame->hdrRgb[at*3+c];
+ }
+}
+
 int dm1_modern_postprocess(Dm1ModernFrame *frame,float *scratch,
                             const Dm1ModernPostFx *settings){
  static const int offsetX[4]={-1,1,0,0};
@@ -1268,9 +1287,18 @@ int dm1_modern_postprocess(Dm1ModernFrame *frame,float *scratch,
    }
   }
   if(blurStrength>0.0f){
-   float vx=limit(frame->velocityXy[i*2]*blurStrength,-8.0f,8.0f);
-   float vy=limit(frame->velocityXy[i*2+1]*blurStrength,-8.0f,8.0f);
-   if(vx==0.0f&&vy==0.0f){
+   float vx=limit((frame->velocityXy[i*2]-settings->motionJitterX)*blurStrength,-8.0f,8.0f);
+   float vy=limit((frame->velocityXy[i*2+1]-settings->motionJitterY)*blurStrength,-8.0f,8.0f);
+   if(settings->motionBlurQuality&&fmaxf(fabsf(vx),fabsf(vy))>0.01f){
+    static const float weights[5]={0.125f,0.25f,0.25f,0.25f,0.125f};
+    for(k=-2;k<=2;k++){
+     float sample[3]={0.0f,0.0f,0.0f};
+     motion_sample(frame,i,x+vx*k*0.5f,y+vy*k*0.5f,sample);
+     for(c=0;c<3;c++)blur[c]+=sample[c]*weights[k+2];
+    }
+   }else if(settings->motionBlurQuality){
+    for(c=0;c<3;c++)blur[c]=frame->hdrRgb[i*3+c];
+   }else if(vx==0.0f&&vy==0.0f){
     /* Preserve the three rounded samples and their float summation order. */
     for(k=-1;k<=1;k++)
      for(c=0;c<3;c++)blur[c]+=frame->hdrRgb[i*3+c]/3.0f;

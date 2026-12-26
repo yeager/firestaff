@@ -11099,6 +11099,11 @@ tests cover fractional offsets and partial rejection. A moving-camera GPU
 fixture measured 0.040/255 LDR mean absolute error against the CPU resolve.
 Full animated-scene temporal parity remains unverified.
 
+Modern motion blur now runs with temporal resolve and excludes camera jitter
+from its velocity. A stationary OpenGL jitter fixture produced identical
+blurred and unblurred output across all 6,144 pixels. The original PC34 host
+probe checks the combined temporal and blur settings.
+
 Eligible GPU temporal presentation now runs contact processing before history
 resolve. The original PC34 wall/creature host probe covers consecutive frames,
 forced presenter failure and resumed GPU history. Adaptive exposure remains

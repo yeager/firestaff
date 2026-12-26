@@ -15,6 +15,7 @@
 #include <SDL3/SDL.h>
 #endif
 #include <stdio.h>
+#include <math.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
@@ -82,6 +83,10 @@ static int arrow_gpu_present(void *user,const Dm1ModernScene *scene,
     ++arrowPresentCalls;
     arrowPresentCuts+=cut!=0;
     arrowPresentContacts+=scene->primitiveContactShadowStrength>0.0f&&scene->primitiveCount>0;
+    if(weight>0.0f&&(post->motionBlurStrength<=0.0f||
+       fabsf(post->motionJitterX-(camera->jitterX-camera->previousJitterX))>0.0001f||
+       fabsf(post->motionJitterY-(camera->jitterY-camera->previousJitterY))>0.0001f))return 0;
+    dm1_modern_gl_set_motion_blur_quality(&arrowGl,post->motionBlurQuality);
     if(arrowPresentFail)return 0;
     if(!dm1_modern_gl_apply_contacts_hdr(&arrowGl,scene,camera))return 0;
     if(weight>0.0f) {

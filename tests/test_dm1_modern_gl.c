@@ -87,6 +87,28 @@ int main(void){
   assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
  }
  {
+  Dm1ModernCamera saved=camera;
+  uint8_t plain[N*4],blur[N*4];
+  int jitterPixels=0,maxError=0;
+  camera.previousX=camera.x;camera.previousZ=camera.z;
+  camera.previousYawRadians=camera.yawRadians;
+  camera.previousJitterX=camera.previousJitterY=0.0f;
+  camera.jitterX=2.0f;camera.jitterY=-1.0f;
+  assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
+  for(int pixel=0;pixel<N;pixel++)
+   jitterPixels+=fabsf(frame.velocityXy[pixel*2]-2.0f)<0.02f;
+  assert(dm1_modern_gl_present_rgba8(&backend,plain,W*4,1.0f,0.0f,1.0f));
+  assert(dm1_modern_gl_present_effects_rgba8(&backend,blur,W*4,1.0f,0.0f,1.0f,1.0f));
+  for(int i=0;i<N*4;i++){
+   int error=abs((int)plain[i]-(int)blur[i]);
+   if(error>maxError)maxError=error;
+  }
+  printf("Static camera jitter blur max error %d, jitter pixels %d\n",maxError,jitterPixels);
+  assert(jitterPixels>N/2&&maxError<=1);
+  camera=saved;
+  assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
+ }
+ {
   float *beforeHdr=malloc(N*3*sizeof(float));
   uint16_t *beforeMaterial=malloc(N*sizeof(uint16_t));
   uint64_t start=SDL_GetTicksNS();
@@ -680,6 +702,21 @@ int main(void){
            ldrError/(N*4));
     printf("Modern same-material depth edges %d blur LDR MAE %.3f/255\n",
            depthEdges,depthEdgeError/(depthEdges*3));
+    post.motionBlurQuality=1;
+    dm1_modern_gl_set_motion_blur_quality(&backend,1);
+    assert(dm1_modern_scene_render(&scene,&camera,&reference));
+    assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
+    assert(dm1_modern_postprocess(&reference,scratch,&post));
+    assert(dm1_modern_tonemap_rgba8(&reference,cpuLdr,W*4,1.0f));
+    assert(dm1_modern_gl_present_effects_rgba8(&backend,gpuLdr,W*4,
+                                               1.0f,0.0f,100.0f,0.8f));
+    ldrError=0.0;
+    for(size_t channel=0;channel<N*4;channel++)
+     ldrError+=abs((int)cpuLdr[channel]-(int)gpuLdr[channel]);
+    printf("Modern moving sprite subpixel blur CPU/GPU LDR MAE %.3f/255\n",
+           ldrError/(N*4));
+    assert(ldrError/(N*4)<8.0);
+    dm1_modern_gl_set_motion_blur_quality(&backend,0);
     start=SDL_GetTicksNS();
     for(i=0;i<30;i++)assert(dm1_modern_gl_present_effects_rgba8(
         &backend,gpuLdr,W*4,1.0f,0.0f,100.0f,0.8f));

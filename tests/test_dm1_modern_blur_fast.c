@@ -95,6 +95,40 @@ int main(void){
  }
  if(!dm1_modern_postprocess(&f,scratch,&post)||
     memcmp(expected,f.hdrRgb,N*3*sizeof(float)))return 6;
+ /* A stationary scene with only camera jitter must not acquire blur. */
+ post.motionJitterX=2.0f;post.motionJitterY=-1.0f;
+ for(int pixel=0;pixel<N;pixel++){
+  f.velocityXy[pixel*2]=post.motionJitterX;
+  f.velocityXy[pixel*2+1]=post.motionJitterY;
+  for(c=0;c<3;c++)
+   expected[pixel*3+c]=input[pixel*3+c]/3.0f+
+                       input[pixel*3+c]/3.0f+input[pixel*3+c]/3.0f;
+ }
+ memcpy(f.hdrRgb,input,N*3*sizeof(float));
+ if(!dm1_modern_postprocess(&f,scratch,&post)||
+    memcmp(expected,f.hdrRgb,N*3*sizeof(float)))return 9;
+ post.motionJitterX=post.motionJitterY=0.0f;
+ /* A one-pixel shutter span distributes an impulse over three pixels. */
+ post.motionBlurQuality=1;
+ memset(f.hdrRgb,0,N*3*sizeof(float));
+ for(int pixel=0;pixel<N;pixel++){
+  f.depth[pixel]=2.0f;f.materialId[pixel]=1;
+  f.velocityXy[pixel*2]=1.25f;f.velocityXy[pixel*2+1]=0.0f;
+ }
+ int center=(H/2)*W+W/2;
+ for(c=0;c<3;c++)f.hdrRgb[center*3+c]=1.0f;
+ if(!dm1_modern_postprocess(&f,scratch,&post))return 10;
+ for(c=0;c<3;c++)
+  if(fabsf(f.hdrRgb[center*3+c]-0.5f)>0.00001f||
+     fabsf(f.hdrRgb[(center-1)*3+c]-0.25f)>0.00001f||
+     fabsf(f.hdrRgb[(center+1)*3+c]-0.25f)>0.00001f)return 11;
+ memset(f.hdrRgb,0,N*3*sizeof(float));
+ f.materialId[center]=2;
+ for(c=0;c<3;c++)f.hdrRgb[center*3+c]=1.0f;
+ if(!dm1_modern_postprocess(&f,scratch,&post)||
+    fabsf(f.hdrRgb[center*3]-1.0f)>0.00001f||
+    f.hdrRgb[(center-1)*3]!=0.0f)return 12;
+ post.motionBlurQuality=0;
  {
   enum {PW=448,PH=272,PN=PW*PH};
   Dm1ModernFrame perf={0};

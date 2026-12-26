@@ -2339,7 +2339,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     Dm1ModernCamera camera;
     Dm1ModernFrame frame = { W, H, hdr, depth, normals, velocity,
         s_dm1_modern_test_material_ids };
-    Dm1ModernPostFx fx = { 0.12f, 1.0f, 0.20f, 0.15f, 0 };
+    Dm1ModernPostFx fx = { 0.12f, 1.0f, 0.20f, 0.15f, 0, 0.0f, 0.0f, 1 };
     const Dm1ModernExposureSettings exposureSettings = {
         0.18f, 0.50f, 2.0f, 1.5f
     };
@@ -2403,7 +2403,6 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     int adaptExposure = exposureEnabled && strcmp(exposureEnabled, "1") == 0;
     fx.gaussianBloom = gaussianBloomEnabled &&
         strcmp(gaussianBloomEnabled, "1") == 0;
-    if (taa) fx.motionBlurStrength = 0.0f;
     previousEligible = 0;
     if (!enabled || strcmp(enabled, "1") != 0 || !view || !indexed ||
         strcmp(view->sourceId, "dm1") != 0 ||
@@ -3603,6 +3602,8 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
         dm1_modern_temporal_reset(&history);
         jitterFrame = 0;
     }
+    fx.motionJitterX = camera.jitterX - camera.previousJitterX;
+    fx.motionJitterY = camera.jitterY - camera.previousJitterY;
     /* GPU object billboards are supported. Closed source doors still use the
      * CPU scene: its DDA source order differs from GPU depth at side-wall
      * jambs, so the GPU view can expose a wall that the CPU door masks. */
@@ -3809,10 +3810,8 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
             cameraCut || (taa && !previousGpuTemporal));
         if (gpuPresented) dm1_modern_temporal_reset(&history);
     }
-    /* GPU scene readback contains the unshadowed HDR. The CPU fallback
-     * must apply primitive contacts before resolving temporal history. */
-    if (usedGpu && !gpuPresented &&
-        !dm1_modern_contact_shadows(&scene, &camera, &frame)) return 0;
+    /* The GPU renderer applies contacts to its CPU readback already.
+     * The GPU presenter applies them independently to its HDR target. */
     if (taa && !gpuPresented &&
         !dm1_modern_temporal_resolve(&frame, &history, scratch, 0.85f))
         return 0;

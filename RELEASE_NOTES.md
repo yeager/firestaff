@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Allow velocity motion blur alongside Modern temporal resolve. Exclude
+  camera jitter from blur on CPU and GPU to keep stationary views sharp.
+
 - Light Modern scenes with a built-in synthetic atrium HDRI and cached
   diffuse and specular prefilters. Explicit preview bundles can override it.
 

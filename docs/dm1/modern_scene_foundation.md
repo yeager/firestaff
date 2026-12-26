@@ -73,6 +73,12 @@ both motion-vector paths use those values. `dm1_modern_camera_advance_jitter()`
 supplies a repeating eight-sample Halton sequence and shifts the prior
 offsets. The host must call it once per Modern frame and reset temporal
 history after camera cuts.
+Motion blur can run after temporal resolve. Its velocity excludes the
+current-minus-previous camera jitter, so a stationary jittered view remains
+sharp. CPU callers set the jitter delta in `Dm1ModernPostFx`. The OpenGL
+renderer derives it from the camera used for the rendered frame. Modern
+presentation uses five weighted subpixel taps with depth and material
+rejection. The legacy three-tap mode remains available to other callers.
 The 3 × 3 temporal neighborhood clamp now scans RGB together once per pixel.
 On a bounded 448 × 272 synthetic frame, 30 resolves measured 86.4 ms before
 and 72.5 ms after on the local CPU; the final HDR byte hash was identical.

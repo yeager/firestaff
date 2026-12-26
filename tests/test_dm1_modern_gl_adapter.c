@@ -169,6 +169,7 @@ int main(void){
         post.bloomStrength=0.2f;
         post.bloomThreshold=0.7f;post.motionBlurStrength=0.3f;
         post.contactAoStrength=0.2f;
+        post.motionBlurQuality=1;
         if(!dm1_modern_gl_adapter_render(&adapter,&scene,&camera,2,&frame)||
            !dm1_modern_gl_adapter_present(&adapter,&scene,&camera,gpuLdr,W*4,
                                           1.3f,&post,0.8f,1))return 12;
@@ -183,6 +184,8 @@ int main(void){
         }
         camera.previousX=camera.x;camera.x+=0.018f;
         dm1_modern_camera_advance_jitter(&camera,1);
+        post.motionJitterX=camera.jitterX-camera.previousJitterX;
+        post.motionJitterY=camera.jitterY-camera.previousJitterY;
         if(!dm1_modern_gl_adapter_render(&adapter,&scene,&camera,2,&frame)||
            !dm1_modern_gl_adapter_present(&adapter,&scene,&camera,gpuLdr,W*4,
                                           1.3f,&post,0.8f,0)||
@@ -197,6 +200,8 @@ int main(void){
         }
         dm1_modern_temporal_reset(&history);
         dm1_modern_camera_advance_jitter(&camera,2);
+        post.motionJitterX=camera.jitterX-camera.previousJitterX;
+        post.motionJitterY=camera.jitterY-camera.previousJitterY;
         if(!dm1_modern_gl_adapter_render(&adapter,&scene,&camera,2,&frame)||
            !dm1_modern_gl_adapter_present(&adapter,&scene,&camera,gpuLdr,W*4,
                                           1.3f,&post,0.8f,1)||
