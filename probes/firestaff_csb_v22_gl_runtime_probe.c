@@ -6340,8 +6340,8 @@ int main(int argc, char **argv)
             for (i = 0; i < pixels; i += 4u)
                 weapon_changed += memcmp(saved + i, second + i, 3u) != 0;
             {
-                const int subtypes[] = {4, 22}, graphics[] = {510, 532};
-                for (int fixed = 0; fixed < 2; ++fixed) {
+                const int subtypes[] = {4, 22, 25, 26}, graphics[] = {510, 532, 513, 544};
+                for (int fixed = 0; fixed < 4; ++fixed) {
                     size_t visible = 0;
                     expanded[old_size + 10] = (uint8_t)subtypes[fixed];
                     if (!csb_v22_scene_projectile_object_pc34(

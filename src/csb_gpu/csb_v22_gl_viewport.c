@@ -324,6 +324,7 @@ static int prepare_flying_weapon(CSB_V22_GLViewportState *state,
     CSB_V22_GLActorDraw *draw)
 {
     const int model = graphic == 542 ? 0 : graphic == 543 ? 1 :
+                      graphic == 513 ? 2 : graphic == 544 ? 3 :
                       graphic == 510 ? 6 : graphic == 532 ? 7 : -1;
     const size_t capacity = CSB_V22_ACTOR_PACKET_MAX_VERTICES * 8u;
     if (model < 0) return 0;
@@ -334,6 +335,8 @@ static int prepare_flying_weapon(CSB_V22_GLViewportState *state,
         if (!vertices ||
             !(model == 0 ? csb_v22_wood_club_build(vertices, capacity, count) :
               model == 1 ? csb_v22_stone_club_build(vertices, capacity, count) :
+              model == 2 ? csb_v22_bow_build(vertices, capacity, count) :
+              model == 3 ? csb_v22_crossbow_build(vertices, capacity, count) :
               model == 6 ? csb_v22_staff_build(vertices, capacity, count) :
                            csb_v22_morningstar_build(vertices, capacity, count))) {
             free(vertices);
@@ -345,6 +348,8 @@ static int prepare_flying_weapon(CSB_V22_GLViewportState *state,
         uint8_t *color = state->weapon_color[model], *detail = state->weapon_detail[model];
         size_t size = sizeof(state->weapon_color[model]);
         int built = model == 1 ? csb_v22_stone_club_textures(palette, color, detail, size) :
+                    model == 2 ? csb_v22_bow_textures(palette, color, detail, size) :
+                    model == 3 ? csb_v22_crossbow_textures(palette, color, detail, size) :
                     model == 7 ? csb_v22_morningstar_textures(palette, color, detail, size) :
                                  csb_v22_wood_club_textures(palette, color, detail, size);
         if (!built || ++state->next_texture_id == 0) return 0;
@@ -354,7 +359,8 @@ static int prepare_flying_weapon(CSB_V22_GLViewportState *state,
     packet->vertex_count = state->weapon_vertex_count[model];
     packet->extended_vertices = NULL;
     static const uint32_t ids[] = {UINT32_C(0x5744434c), UINT32_C(0x5354434c),
-                                  0, 0, 0, 0, UINT32_C(0x53544146), UINT32_C(0x4d535452)};
+        UINT32_C(0x424f5720), UINT32_C(0x58424f57), 0, 0,
+        UINT32_C(0x53544146), UINT32_C(0x4d535452)};
     packet->extended_shape_id = ids[model];
     if (model < 2)
         packet->extended_shape_id ^= (uint32_t)(1 + (projectile_graphic-468)*4 + flags)
@@ -371,7 +377,9 @@ static int prepare_flying_weapon(CSB_V22_GLViewportState *state,
             float y = v[1], nz = v[7], ny = v[6];
             v[0] += x;
             v[1] = 0.5f - v[2];
-            v[2] = z + y - (model == 7 ? 0.055f : 2.0f*0.9f/82.0f);
+            float depth = model == 7 ? 0.055f : model == 2 ? 0.020f :
+                          model == 3 ? 0.035f : 2.0f*0.9f/82.0f;
+            v[2] = z + y - depth;
             v[6] = -nz;
             v[7] = ny;
         }
@@ -385,7 +393,7 @@ static int prepare_flying_weapon(CSB_V22_GLViewportState *state,
     draw->width = CSB_V22_CHEST_TEXTURE_WIDTH;
     draw->height = CSB_V22_CHEST_TEXTURE_HEIGHT;
     draw->metallic = model == 1 ? 0.05f : 0;
-    draw->metallic_bands = model == 7 ? 6u : 0u;
+    draw->metallic_bands = model == 7 ? 6u : model == 3 ? 2u : 0u;
     return 1;
 }
 
@@ -1409,7 +1417,8 @@ static int prepare_scene_actors(
                 if (!visible) continue;
                 if (count >= CSB_V22_GL_MAX_ACTORS) return -1;
                 if (object.thing_type == 5 && (native_graphic == 510 ||
-                                                native_graphic == 532)) {
+                        native_graphic == 532 || native_graphic == 513 ||
+                        native_graphic == 544)) {
                     if (!prepare_flying_weapon(state, native_graphic, 0, 0,
                             actor_x, actor_z, active_palette_rgb6,
                             &state->actor_packets[count], &draws[count]))

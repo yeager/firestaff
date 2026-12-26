@@ -10974,3 +10974,13 @@ Local tests cover all six club graphics, four flip combinations, finite
 vertices and unit normals. F31E/J hardware and Mesa probes checked
 source-selected graphics and visible changes between movement directions.
 The controlled substitutions do not establish natural encounter parity.
+
+## CSB Modern fixed flying bows
+
+The fixed object-as-projectile path also reuses the bow and crossbow
+meshes, including the string, transverse prod and bolt. Their placement
+uses the source projectile zone and fixed object aspect.
+
+The focused item test passed. F31E/J hardware and Mesa probes verified
+the source object mapping and visible output for both substituted weapons.
+Natural flight placement remains open.
