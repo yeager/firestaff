@@ -42,3 +42,11 @@ history, and camera cuts reset history on either backend.
 The original PC34 wall/dynamic host probe accepts
 `FIRESTAFF_DM1_WALL_DYNAMIC_GPU_PROBE=temporal` to check two consecutive
 GPU frames, a forced presenter failure, and GPU resumption.
+
+When a GPU frame disagrees with a verified source wall, floor item, creature,
+or projectile ownership mask, the host retries the scene with the CPU marcher.
+The same masks must pass after the retry. GPU-only live door panels retain
+the original presentation on failure because the CPU cannot represent them.
+The original-media wall probe supports
+`FIRESTAFF_DM1_WALL_DYNAMIC_GPU_PROBE=retry` to inject a GPU ownership
+disagreement and verify the CPU retry.
