@@ -48,7 +48,13 @@ into the native panel before checking every final panel writer. An ornament
 whose bitmap or final source pixels disagree remains on the source fallback.
 The test also covers an ornamented panel at map 1 (5,13,E), ordinal 3.
 
-Animated door sets, partial/open/destroyed states, multiple nearby doors,
+Vertical door states 1–3 also use the verified F0635 zone placement and
+source writer comparison. The test changes only the live square state of
+original PC34 doors and verifies all three vertical positions on CPU and GPU.
+Split-panel states remain on the source lane because the live compositor
+comparison did not match in the tested pose.
+
+Animated door sets, open/destroyed states, multiple nearby doors,
 mixed objects and unsupported overlays remain on the source fallback. The PC34
 test exercises D1C at map 1 (6,2,N) and D3C at map 3
 (0,1,S), including GPU presentation, forced CPU fallback and an unsupported

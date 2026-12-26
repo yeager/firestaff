@@ -72,8 +72,7 @@ static int progressive_source_scope(const M11_GameViewState *view,
         if(element!=DUNGEON_ELEMENT_WALL &&
            element!=DUNGEON_ELEMENT_CORRIDOR &&
            element!=DUNGEON_ELEMENT_DOOR) return 0;
-        if(element==DUNGEON_ELEMENT_DOOR && (square&7u)!=0u &&
-           (square&7u)!=4u) return 0;
+        if(element==DUNGEON_ELEMENT_DOOR && (square&7u)>4u) return 0;
         unsigned short thing=F0511_DUNGEON_GetSquareFirstThing_Compat(
             dungeon,things,view->world.party.mapIndex,x,y);
         int guard;
@@ -315,7 +314,7 @@ fail:
     return 0;
 }
 
-/* Bind one centered, closed source panel. The existing C696/F0635
+/* Bind one centered source panel. The existing C696/F0635
  * geometry is admitted only when every final panel writer agrees with the
  * selected native bitmap. Animated set 3 and mixed scenes remain
  * on the source fallback. */
@@ -346,7 +345,8 @@ static int progressive_prepare_door(const M11_GameViewState *view,
         if(f<1 || f>5 || abs(side)>f+1)continue;
         unsigned square=tiles->squareData[x*map->height+y];
         if((square&DUNGEON_SQUARE_MASK_TYPE)>>5 != DUNGEON_ELEMENT_DOOR)continue;
-        if(doorX>=0 || side || f>3 || (square&7u)!=4u)return 0;
+        if(doorX>=0 || side || f>3 || (square&7u)<1u ||
+           (square&7u)>4u)return 0;
         doorX=x;doorY=y;depth=f-1;
         source.present=1;source.rawSquare=(uint8_t)square;
         unsigned short thing=F0511_DUNGEON_GetSquareFirstThing_Compat(
@@ -358,6 +358,9 @@ static int progressive_prepare_door(const M11_GameViewState *view,
                 if(source.thingPresent || !things->doors ||
                    index>=(unsigned)things->doorCount)return 0;
                 const struct DungeonDoor_Compat *door=&things->doors[index];
+                /* Split-panel orientation has not yet been verified against
+                 * the live source compositor. Preserve those source pixels. */
+                if((square&7u)<4u && !door->vertical)return 0;
                 if(door->ornamentOrdinal>15 || door->type>1)return 0;
                 source.ornamentOrdinal=door->ornamentOrdinal;
                 source.button=door->button;
@@ -387,26 +390,36 @@ static int progressive_prepare_door(const M11_GameViewState *view,
     if((size_t)bitmap->width*bitmap->height>sizeof(panel) ||
        !dm1_modern_door_bitmap_compose_indexed(&snapshot,depth,0,0,0,
                                                 panel,sizeof(panel)))goto done;
-    int n=dm1_modern_door_pc34_zone_blits(depth,4,source.vertical,
+    int state=source.rawSquare&7u;
+    int n=dm1_modern_door_pc34_zone_blits(depth,state,source.vertical,
                                           bitmap->width,bitmap->height,blits);
-    if(n!=1)goto done;
+    if(n<1 || n>2)goto done;
     for(int y=0;y<SOURCE_H;y++)for(int x=0;x<SOURCE_W;x++){
         if(!doorWriters[y*SOURCE_W+x])continue;
-        const Dm1ModernDoorZoneBlit *b=&blits[0];
-        int sx=x-b->dstX+b->srcX,sy=y-b->dstY+b->srcY;
-        if(x<b->dstX || y<b->dstY || x>=b->dstX+b->width ||
-           y>=b->dstY+b->height || sx<0 || sy<0 ||
-           sx>=bitmap->width || sy>=bitmap->height)goto done;
-        uint8_t expected=panel[sy*bitmap->width+sx];
-        if(expected==10u || (indexed[(y+VIEW_Y)*320+x]&15u)!=expected)goto done;
+        int expected=-1;
+        /* Split doors can overlap after clipping. Later F0635 blits win
+         * where their source pixel is opaque. */
+        for(int part=n-1;part>=0;part--){
+            const Dm1ModernDoorZoneBlit *b=&blits[part];
+            int sx=x-b->dstX+b->srcX,sy=y-b->dstY+b->srcY;
+            if(x<b->dstX || y<b->dstY || x>=b->dstX+b->width ||
+               y>=b->dstY+b->height || sx<0 || sy<0 ||
+               sx>=bitmap->width || sy>=bitmap->height)continue;
+            int pixel=panel[sy*bitmap->width+sx];
+            if(pixel!=10){expected=pixel;break;}
+        }
+        if(expected<0 || (indexed[(y+VIEW_Y)*320+x]&15u)!=expected)goto done;
         count++;
     }
     if(!count || !dm1_modern_scene_set_source_door(scene,doorX,doorY,&source) ||
        !dm1_modern_door_bitmap_bind_panel_preview(&*scene,doorX,doorY,depth,
-                                                   &snapshot,rgba,sizeof(rgba)))goto done;
-    slices[0]=(Dm1ModernPanelSlice){blits[0].dstX,blits[0].dstY,
-        blits[0].width,blits[0].height,blits[0].srcX,blits[0].srcY};
-    result=1;
+                                                   &snapshot,rgba,sizeof(rgba)) ||
+       !dm1_modern_door_bitmap_set_pc34_zone_preview_state(scene,doorX,doorY,state))
+        goto done;
+    for(int part=0;part<n;part++)
+        slices[part]=(Dm1ModernPanelSlice){blits[part].dstX,blits[part].dstY,
+            blits[part].width,blits[part].height,blits[part].srcX,blits[part].srcY};
+    result=n;
 done:
     dm1_modern_door_bitmap_clear(&snapshot);
     return result;
@@ -569,20 +582,23 @@ int M11_Dm1ModernProgressiveComposeWithPanels(const M11_GameViewState *view,
      * GPU presentation stays available for the surrounding scene. */
     int doorPresented=0;
     Dm1ModernPanelSlice doorSlices[2];
-    if(progressive_prepare_door(view,dungeon,map,tiles,&scene,indexed,
-                                 doorWriters,doorSlices)){
+    int doorSliceCount=progressive_prepare_door(view,dungeon,map,tiles,&scene,indexed,
+                                 doorWriters,doorSlices);
+    if(doorSliceCount){
         memset(ids,0,sizeof(ids));
-        if(dm1_modern_scene_overlay_panel_preview(&scene,&camera,doorSlices,1,&frame)){
+        if(dm1_modern_scene_overlay_panel_preview(&scene,&camera,doorSlices,doorSliceCount,&frame)){
             /* Tone-map only the panel bounds. The source writer and material
              * IDs below prevent transparent or unrelated samples being used. */
-            const Dm1ModernPanelSlice *b=&doorSlices[0];
             doorPresented=1;
-            for(int y=b->dstY*SCALE;y<(b->dstY+b->height)*SCALE;y++){
-                size_t at=(size_t)y*W+(unsigned)b->dstX*SCALE;
-                Dm1ModernFrame row=frame;
-                row.width=b->width*SCALE;row.height=1;row.hdrRgb=hdr+at*3u;
-                if(!dm1_modern_tonemap_rgba8(&row,doorViewport+at*4u,W*4,1.0f)){
-                    doorPresented=0;break;
+            for(int part=0;part<doorSliceCount && doorPresented;part++){
+                const Dm1ModernPanelSlice *b=&doorSlices[part];
+                for(int y=b->dstY*SCALE;y<(b->dstY+b->height)*SCALE;y++){
+                    size_t at=(size_t)y*W+(unsigned)b->dstX*SCALE;
+                    Dm1ModernFrame row=frame;
+                    row.width=b->width*SCALE;row.height=1;row.hdrRgb=hdr+at*3u;
+                    if(!dm1_modern_tonemap_rgba8(&row,doorViewport+at*4u,W*4,1.0f)){
+                        doorPresented=0;break;
+                    }
                 }
             }
         }

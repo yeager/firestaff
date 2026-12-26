@@ -403,6 +403,55 @@ int main(void)
             &creatures,&items,&panel) || panel) goto done;
         view.world.lifecycle.status.thievesEyeCount=savedEye;
     }
+    /* Exercise F0111's moving vertical panels and the unsupported split
+     * panel control using original door Things and graphics. Only the live
+     * square state is changed. */
+    for(unsigned pose=0;pose<2;pose++)for(unsigned state=1;state<=3;state++){
+        int map=doorPoses[pose][0],px=doorPoses[pose][1],py=doorPoses[pose][2];
+        int dir=doorPoses[pose][3],dx[4]={0,1,0,-1},dy[4]={-1,0,1,0};
+        unsigned char *square=NULL,saved=0;
+        for(int d=1;d<=3;d++){
+            int x=px+dx[dir]*d,y=py+dy[dir]*d;
+            const struct DungeonMapDesc_Compat *m=&view.world.dungeon->maps[map];
+            if(x<0||y<0||x>=m->width||y>=m->height)continue;
+            unsigned char *p=&view.world.dungeon->tiles[map].squareData[x*m->height+y];
+            if((*p>>5)==DUNGEON_ELEMENT_DOOR && (*p&7u)==4u){square=p;saved=*p;break;}
+        }
+        if(!square)goto done;
+        *square=(saved&~7u)|state;
+        view.world.party.mapIndex=map;view.world.newPartyMapIndex=map;
+        view.world.party.mapX=px;view.world.party.mapY=py;view.world.party.direction=dir;
+        M11_GameView_Draw(&view,indexed,320,200);
+        uint64_t creatures=0,items=0;
+        int panel=0,changed=0,count=0;
+        int ok=M11_GameView_CopyDm1ModernProgressiveDoorOwners(&view,doorWriters,sizeof(doorWriters)) &&
+            M11_Dm1ModernProgressiveComposeWithPanels(&view,indexed,rgba,sizeof(rgba),
+                &creatures,&items,&panel) && (pose==0 ? !!panel : !panel);
+        if(ok)for(int y=0;y<136;y++)for(int x=0;x<224;x++)if(doorWriters[y*224+x]){
+            count++;
+            const uint8_t *out=rgba+((y+33)*4*M11_DM1_PROGRESSIVE_WIDTH+x*4)*4;
+            changed+=memcmp(out,palette[indexed[(y+33)*320+x]],3)!=0;
+            if(pose==1)for(int yy=0;yy<4;yy++)for(int xx=0;xx<4;xx++)
+                if(memcmp(out+(yy*M11_DM1_PROGRESSIVE_WIDTH+xx)*4,
+                   palette[expected_source(indexed,owner,x,y,xx/2,yy/2)],3))ok=0;
+        }
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        if(ok && getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU")){
+            int beforeRender=renderCalls,beforePresent=presentSuccess;
+            dm1_modern_backend_register_materials(render_gpu,&adapter);
+            dm1_modern_backend_register_present(present_gpu,&adapter);
+            ok=M11_Dm1ModernProgressiveComposeWithPanels(&view,indexed,rgba,sizeof(rgba),
+                &creatures,&items,&panel) && (pose==0 ? !!panel : !panel) &&
+                renderCalls==beforeRender+1 &&
+                presentSuccess==beforePresent+1;
+            dm1_modern_backend_register_materials(NULL,NULL);
+            dm1_modern_backend_register_present(NULL,NULL);
+            dm1_modern_gl_adapter_destroy(&adapter);
+        }
+#endif
+        *square=saved;
+        if(!ok || !count || (pose==0 && !changed))goto done;
+    }
     /* An ornamented closed door elsewhere in the source cone must not
      * suppress a verified creature. Its final panel pixels stay on source. */
     view.world.party.mapIndex=5;view.world.newPartyMapIndex=5;
