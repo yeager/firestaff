@@ -2,6 +2,7 @@
 #include "dm2_v1_game.h"
 #include "dm2_v1_runtime.h"
 #include "dm2_v1_asset_loader.h"
+#include <string.h>
 
 /* SKWIN/DME.h Door::DoorType/OpeningDir/Button/ButtonState and
  * SKWINSPX/skguidr5.cpp:5040-5108 select the door panel through DB0, then
@@ -93,6 +94,15 @@ static int dm2_v2_live_door_query(void *context, int map, int x, int y)
     return dm2_v1_runtime_get_door_state(map, x, y);
 }
 
+int dm2_v2_live_scene_has_no_creatures(const DM2_V2_LiveScene *scene,
+    const DM2_V1_ViewportM11FrameReceipt *frame)
+{
+    return scene && frame && frame->valid && frame->frame_generation &&
+        scene->creature_blits.generation == frame->frame_generation &&
+        scene->creature_blits.count == 0 &&
+        !frame->creature_material_plan_required;
+}
+
 int dm2_v2_live_scene_capture(const DM2_V1_BootProfile *profile,
                               DM2_V2_LiveScene *out)
 {
@@ -101,6 +111,7 @@ int dm2_v2_live_scene_capture(const DM2_V1_BootProfile *profile,
     DM2_V2_LiveScene candidate;
     DM2_V1_BootExpandedRectReceipt viewport;
     int map, x, y, dir;
+    memset(&candidate, 0, sizeof(candidate));
     if (!profile || !out || !profile->dm2_state || !profile->dungeon_data ||
         !dm2_v1_runtime_get_party_pose(&map, &x, &y, &dir))
         return 0;
@@ -127,6 +138,11 @@ int dm2_v2_live_scene_capture(const DM2_V1_BootProfile *profile,
     candidate.viewport_rect = viewport.rect;
     candidate.viewport_raw4_hash = viewport.raw4_hash;
     candidate.viewport_receipt_hash = viewport.receipt_hash;
+    if (dm2_v1_runtime_last_creature_blits(&candidate.creature_blits) &&
+        (candidate.creature_blits.map != map ||
+         candidate.creature_blits.x != x || candidate.creature_blits.y != y ||
+         candidate.creature_blits.direction != dir))
+        memset(&candidate.creature_blits, 0, sizeof(candidate.creature_blits));
     *out = candidate;
     return 1;
 }

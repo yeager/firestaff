@@ -2,6 +2,7 @@
 #define FIRESTAFF_DM2_V2_LIVE_SCENE_H
 
 #include "dm2_v1_boot.h"
+#include "dm2_v1_runtime.h"
 #include "dm2_v2_scene_doors.h"
 #include "dm2_v2_scene_mesh.h"
 
@@ -16,11 +17,18 @@ typedef struct DM2_V2_LiveScene {
     DM2_V1_InterfaceRect viewport_rect;
     uint32_t viewport_raw4_hash;
     uint32_t viewport_receipt_hash;
+    /* Empty when no accepted render matches this pose. */
+    DM2_V1_RuntimeCreatureBlits creature_blits;
 } DM2_V2_LiveScene;
 
 /* Reads the committed V1 pose and the same boot owner's dungeon without
  * advancing a tick or mutating game state. Leaves out unchanged on failure. */
 int dm2_v2_live_scene_capture(const DM2_V1_BootProfile *profile,
                               DM2_V2_LiveScene *out);
+
+/* The current GPU preview has no creature composition pass. Reject frames
+ * with creatures or an unrelated snapshot rather than hiding live actors. */
+int dm2_v2_live_scene_has_no_creatures(const DM2_V2_LiveScene *scene,
+    const DM2_V1_ViewportM11FrameReceipt *frame);
 
 #endif

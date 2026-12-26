@@ -1488,6 +1488,13 @@ static int dos_new_game_v2_live_wall_batch_check(
     if (!dm2_v2_live_scene_capture(
             (DM2_V1_BootProfile *)view->dm2BootProfile, &scene) ||
         !batch.pose_valid || batch.map != scene.cells.map ||
+        scene.creature_blits.generation != frame.frame_generation ||
+        scene.creature_blits.count != ownership.creature_gdat_blits ||
+        scene.creature_blits.map != scene.cells.map ||
+        scene.creature_blits.x != scene.cells.party_x ||
+        scene.creature_blits.y != scene.cells.party_y ||
+        scene.creature_blits.direction != scene.cells.party_dir ||
+        !dm2_v2_live_scene_has_no_creatures(&scene, &frame) ||
         batch.party_x != scene.cells.party_x ||
         batch.party_y != scene.cells.party_y ||
         batch.party_dir != scene.cells.party_dir ||
@@ -1495,6 +1502,9 @@ static int dos_new_game_v2_live_wall_batch_check(
             &scene.cells, &scene.mesh, &batch, &bindings) ||
         bindings.source_hash != scene.cells.source_hash ||
         bindings.wall_plan_hash != batch.wall_plan_hash) goto done;
+    ++scene.creature_blits.count;
+    if (dm2_v2_live_scene_has_no_creatures(&scene, &frame)) goto done;
+    --scene.creature_blits.count;
     {
         int bound = 0;
         for (unsigned i = 0u; i < bindings.count; ++i)

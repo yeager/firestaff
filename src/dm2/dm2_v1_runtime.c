@@ -2310,6 +2310,7 @@ static int g_dm2_last_hud_party_valid;
 static DM2_V1_PerformMoveReceipt g_dm2_last_perform_move;
 static DM2_V1_RuntimeFrameOwnershipReceipt g_dm2_frame_ownership;
 static DM2_V1_ViewportM11FrameReceipt g_dm2_last_m11_frame;
+static DM2_V1_RuntimeCreatureBlits g_dm2_last_creature_blits;
 static uint64_t g_dm2_m11_frame_generation;
 static int g_dm2_last_render_failure_stage;
 
@@ -23161,6 +23162,22 @@ int dm2_v1_runtime_render_frame(int party_dir, int party_x, int party_y,
         }
     }
     rt->weather.weather_seed = viewport.random_seed;
+    memset(&g_dm2_last_creature_blits, 0, sizeof(g_dm2_last_creature_blits));
+    if (g_dm2_last_m11_frame.valid && g_dm2_frame_ownership.valid &&
+        !viewport.creature_material_blit_overflow &&
+        viewport.creature_material_drawn_count ==
+            g_dm2_frame_ownership.creature_gdat_blits) {
+        g_dm2_last_creature_blits.generation =
+            g_dm2_last_m11_frame.frame_generation;
+        g_dm2_last_creature_blits.map = rt->dungeon_level;
+        g_dm2_last_creature_blits.x = party_x;
+        g_dm2_last_creature_blits.y = party_y;
+        g_dm2_last_creature_blits.direction = party_dir;
+        g_dm2_last_creature_blits.count = viewport.creature_material_drawn_count;
+        memcpy(g_dm2_last_creature_blits.blits, viewport.creature_material_blits,
+            (size_t)viewport.creature_material_drawn_count *
+                sizeof(viewport.creature_material_blits[0]));
+    }
     dm2_runtime_draw_magic_map(rt, party_dir, party_x, party_y,
                                framebuffer, fb_stride, view_w, view_h);
 
@@ -23184,6 +23201,18 @@ int dm2_v1_runtime_last_frame_ownership(
     }
     *out_receipt = g_dm2_frame_ownership;
     return out_receipt->valid;
+}
+
+int dm2_v1_runtime_last_creature_blits(DM2_V1_RuntimeCreatureBlits *out)
+{
+    if (!out) return 0;
+    memset(out, 0, sizeof(*out));
+    if (!g_dm2_last_m11_frame.valid || !g_dm2_frame_ownership.valid ||
+        !g_dm2_last_creature_blits.generation ||
+        g_dm2_last_creature_blits.generation !=
+            g_dm2_last_m11_frame.frame_generation) return 0;
+    *out = g_dm2_last_creature_blits;
+    return 1;
 }
 
 int dm2_v1_runtime_last_m11_frame_receipt(

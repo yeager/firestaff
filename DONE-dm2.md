@@ -4584,3 +4584,10 @@ The viewport retains each accepted creature blit in material draw order,
 with an overflow flag. The Modern volume adapter accepts the selected
 frame and horizontal mirror directly. The canonical DB4 viewport test and
 30 local creature volume checks passed. GPU composition remains open.
+
+Accepted DM2 runtime frames now publish owned creature blit copies with
+pose and frame generation. The DOS New Game wall-batch test verifies the
+scene snapshot matches the accepted frame. A live creature encounter and
+GPU composition still need verification.
+The optional GPU preview now retains V1 presentation when creatures are
+visible, until the GPU can compose them. The DOS batch test covers the guard.

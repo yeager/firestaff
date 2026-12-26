@@ -662,6 +662,16 @@ void dm2_v1_runtime_note_startup_frame_consumption(
     int title_gdat_blits, int menu_gdat_blits);
 int dm2_v1_runtime_last_frame_ownership(
     DM2_V1_RuntimeFrameOwnershipReceipt *out_receipt);
+
+/* Owned copy of the successful creature blits for one accepted frame. */
+typedef struct {
+    uint64_t generation;
+    int count;
+    int map, x, y, direction;
+    DM2_V1_CreatureAssetBlit blits[DM2_MAX_CREATURES_PER_SQ];
+} DM2_V1_RuntimeCreatureBlits;
+
+int dm2_v1_runtime_last_creature_blits(DM2_V1_RuntimeCreatureBlits *out);
 int dm2_v1_runtime_last_m11_frame_receipt(
     DM2_V1_ViewportM11FrameReceipt *out_receipt);
 /* Copy one panel command from the last consumed M11 door plan. The caller
