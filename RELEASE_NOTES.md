@@ -1,5 +1,11 @@
 # Unreleased development notes
 
+- Render the Modern DM1 Mummy with softer linen detail and a raised-hand
+  strike pose. The legs retain a fixed split stance.
+
+- Render verified ultrawide Modern DM1 side bands at adaptive resolution
+  with an independent GPU pass and a cached CPU fallback.
+
 - Fix stretched floor and ceiling textures near walls in Modern DM1.
 
 - Add finer stone relief, worn joints and restrained near-field mineral
