@@ -3,6 +3,8 @@
 - Bind DM2 creature attack dexterity, luck, armor skill, poison and wake
   callbacks in the live combat resolver.
 
+- Enable a bounded, source-light-driven local emitter by default in Modern DM1 and add distance-faded stone height-field shading.
+
 - Render the experimental DM2 GPU scene preview at 3× logical resolution.
 
 - Render the live Modern DM1 dungeon at 896 × 544 in a 1280 × 800 frame, with source-aware GPU and CPU paths, smoother material filtering and detailed stone PBR maps. Original mode remains unchanged.

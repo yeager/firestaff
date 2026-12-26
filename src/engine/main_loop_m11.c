@@ -4097,8 +4097,8 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     camera.z = view->world.party.mapY + 0.5f;
     camera.yawRadians = (direction - 1) * 1.570796327f;
     camera.fieldOfViewRadians = 1.10f;
-    if (getenv("FIRESTAFF_DM1_MODERN_SOURCE_LOCAL_LIGHT") &&
-        strcmp(getenv("FIRESTAFF_DM1_MODERN_SOURCE_LOCAL_LIGHT"), "1") == 0) {
+    if (dm1_modern_source_feature_requested(view->presentationMode,
+            getenv("FIRESTAFF_DM1_MODERN_SOURCE_LOCAL_LIGHT"), enabled)) {
         /* ReDMCSB PANEL.C F0337 owns the combined torch and magical light
          * amount. The local emitter is a Modern presentation approximation. */
         int light = M11_GameView_GetLightLevel(view);
