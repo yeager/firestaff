@@ -2,6 +2,8 @@
 
 - Connect the DOS DM2 sound-settings dialog to source SFX and music output levels.
 
+- Protect the mirror candidate from timed DM1 door and explosion damage.
+
 - Apply native DM1 pending wounds independently of the damage total.
 
 - Stage native DM1 explosion and door party damage through F0321/F0320.

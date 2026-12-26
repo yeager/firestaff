@@ -237,6 +237,19 @@ int main(void)
         ok &= check(world.party.champions[1].hp.current == 100 &&
             world.pendingChampionCombat[1].damageApplied == ((expected * 130) >> 6),
             "F0324 uses live F0321 scaling and stages self damage");
+        {
+            DM1RuntimeContext_Compat context = {0};
+            memset(&world.pendingChampionCombat[1], 0, sizeof(world.pendingChampionCombat[1]));
+            context.candidateChampionOrdinal = 2;
+            action.attackTypeCode = COMBAT_ATTACK_NORMAL;
+            probe = world.masterRng;
+            (void)F0732_COMBAT_RngRandom_Compat(&probe, 6);
+            (void)F0732_COMBAT_RngRandom_Compat(&probe, 6);
+            ok &= check(!F0324_ORCH_DamagePartyWithContext_Compat(&world, &action, NULL, &context) &&
+                !world.pendingChampionCombat[1].damageApplied &&
+                world.masterRng.seed == probe.seed,
+                "F0324 rolls for the mirror candidate before F0321 rejects damage");
+        }
     }
     return ok ? 0 : 1;
 }

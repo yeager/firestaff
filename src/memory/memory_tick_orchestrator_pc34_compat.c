@@ -15209,6 +15209,9 @@ static int orch_apply_explosion_group_action_compat(
     const struct CombatAction_Compat* action,
     struct TickResult_Compat* result);
 
+int F0324_ORCH_DamagePartyWithContext_Compat(
+    struct GameWorld_Compat* world, const struct CombatAction_Compat* action,
+    struct TickResult_Compat* result, const DM1RuntimeContext_Compat* context);
 int F0324_ORCH_DamageParty_Compat(
     struct GameWorld_Compat* world,
     const struct CombatAction_Compat* action,
@@ -15262,7 +15265,7 @@ static int orch_apply_initial_explosion_burst_compat(
 static int orch_handle_explosion_advance_event_compat(
     struct GameWorld_Compat* world,
     const struct TimelineEvent_Compat* event,
-    struct TickResult_Compat* result)
+    struct TickResult_Compat* result, const DM1RuntimeContext_Compat* context)
 {
     struct ExplosionInstance_Compat* explosion;
     struct ExplosionInstance_Compat newState;
@@ -15336,8 +15339,8 @@ static int orch_handle_explosion_advance_event_compat(
     }
 
     if (tickResult.emittedCombatActionPartyCount > 0) {
-        (void)F0324_ORCH_DamageParty_Compat(
-            world, &tickResult.outActionParty, result);
+        (void)F0324_ORCH_DamagePartyWithContext_Compat(
+            world, &tickResult.outActionParty, result, context);
     }
     if (tickResult.emittedCombatActionGroupCount > 0) {
         (void)orch_apply_explosion_group_action_compat(
@@ -15386,10 +15389,10 @@ static int orch_handle_explosion_advance_event_compat(
     return 1;
 }
 
-int F0324_ORCH_DamageParty_Compat(
+int F0324_ORCH_DamagePartyWithContext_Compat(
     struct GameWorld_Compat* world,
     const struct CombatAction_Compat* action,
-    struct TickResult_Compat* result)
+    struct TickResult_Compat* result, const DM1RuntimeContext_Compat* context)
 {
     DM1_ExplosionPartyDamageFanoutPlanPc34 fanoutPlan;
     int i;
@@ -15432,11 +15435,19 @@ int F0324_ORCH_DamageParty_Compat(
              * death later. Use live F0313 equipment and RNG order. */
             if (!orch_resolve_champion_damage_f0321_source_compat(world, i,
                     championPlan.randomizedAttack, championPlan.allowedWounds,
-                    championPlan.attackTypeCode, 0, &world->masterRng,
+                    championPlan.attackTypeCode,
+                    context ? context->candidateChampionOrdinal : 0, &world->masterRng,
                     &damage)) return 0;
             if (damage.wakeFromRest) {
-                world->partyIsResting = 0;
-                world->lifecycle.rest.isResting = 0;
+                if (context && context->sourceInputRuntime) {
+                    /* F0321 sets G0410 before F0314, G0409 afterward. */
+                    world->pendingChampionCombat[i].woundMaskAdded |= damage.wounds;
+                    damage.wounds = 0;
+                    orch_source_wake_f0314_with_context_pc34(world, context);
+                } else {
+                    world->partyIsResting = 0;
+                    world->lifecycle.rest.isResting = 0;
+                }
             }
             if (damage.damage > 0) {
                 staged.outcome = COMBAT_OUTCOME_HIT_DAMAGE;
@@ -15472,6 +15483,12 @@ int F0324_ORCH_DamageParty_Compat(
         }
     }
     return applied > 0;
+}
+
+int F0324_ORCH_DamageParty_Compat(struct GameWorld_Compat* world,
+    const struct CombatAction_Compat* action, struct TickResult_Compat* result)
+{
+    return F0324_ORCH_DamagePartyWithContext_Compat(world, action, result, NULL);
 }
 
 static int orch_apply_explosion_group_action_compat(
@@ -15513,7 +15530,7 @@ static int orch_apply_door_party_damage_f0324_compat(
     struct GameWorld_Compat* world,
     int attack,
     int wounds,
-    struct TickResult_Compat* result)
+    struct TickResult_Compat* result, const DM1RuntimeContext_Compat* context)
 {
     struct CombatAction_Compat action;
     if (!world) return 0;
@@ -15522,7 +15539,7 @@ static int orch_apply_door_party_damage_f0324_compat(
     action.rawAttackValue = attack;
     action.allowedWounds = wounds;
     action.attackTypeCode = COMBAT_ATTACK_SELF;
-    return F0324_ORCH_DamageParty_Compat(world, &action, result);
+    return F0324_ORCH_DamagePartyWithContext_Compat(world, &action, result, context);
 }
 
 /* ReDMCSB TIMELINE.C F0241:783 calls GROUP.C F0191.  Its attack is
@@ -24973,7 +24990,7 @@ int F0887_ORCH_DispatchTimelineEventsWithContext_Compat(
                             if (world->party.championCount > 0)
                                 obstructionSound = orch_apply_door_party_damage_f0324_compat(
                                     world, obstruction.damageAmount,
-                                    obstruction.woundMask, result);
+                                    obstruction.woundMask, result, context);
                             if (!native || world->party.championCount > 0)
                                 emit(result, EMIT_DAMAGE_DEALT,
                                      obstruction.damageAmount, obstruction.woundMask,
@@ -25699,7 +25716,7 @@ int F0887_ORCH_DispatchTimelineEventsWithContext_Compat(
         case TIMELINE_EVENT_EXPLOSION_ADVANCE:
             /* ReDMCSB PROJEXPL.C F0220: event 25 advances or removes one
              * explosion and reschedules persistent clouds/smoke. */
-            handlerSucceeded = orch_handle_explosion_advance_event_compat(world, &ev, result);
+            handlerSucceeded = orch_handle_explosion_advance_event_compat(world, &ev, result, context);
             if (native && !handlerSucceeded) world->pc34NativeTimelineFault = 1;
             break;
         default:

@@ -1,3 +1,12 @@
+## DM1 timed F0324 candidate protection
+
+Timed explosion and door damage now pass the live runtime context to F0321,
+which rejects the mirror candidate after F0324's per-roster random draw.
+CHAMPION.C F0321:1826-1835 and F0324:2015-2020 define this ordering.
+The synthetic regression checks candidate protection and RNG advancement.
+Immediate explosion creation retains its context-free adapter. No emulator
+capture was used.
+
 ## DM1 F0320 wound-only pending state
 
 Native F0320 now applies and clears pending wounds for roster entries even
