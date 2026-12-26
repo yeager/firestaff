@@ -27,6 +27,7 @@
 #include "csb_v22_amulet.h"
 #include "csb_v22_wooden_shield.h"
 #include "csb_v22_iron_helmet.h"
+#include "csb_v22_boots.h"
 #include "csb_v1_viewport_pc34_compat.h"
 
 #include <math.h>
@@ -138,6 +139,11 @@ typedef struct CSB_V22_GLViewportState {
     uint64_t iron_helmet_texture_id;
     uint8_t iron_helmet_color[CSB_V22_CHEST_TEXTURE_BYTES];
     uint8_t iron_helmet_detail[CSB_V22_CHEST_TEXTURE_BYTES];
+    float *boots_template;
+    int boots_vertex_count, boots_texture_valid[2];
+    uint64_t boots_texture_id[2];
+    uint8_t boots_color[2][CSB_V22_CHEST_TEXTURE_BYTES];
+    uint8_t boots_detail[2][CSB_V22_CHEST_TEXTURE_BYTES];
     int amulet_vertex_count, amulet_texture_valid;
     uint64_t amulet_texture_id;
     uint8_t amulet_color[CSB_V22_CHEST_TEXTURE_BYTES];
@@ -234,6 +240,7 @@ void csb_v22_gl_viewport_close(CSB_V22_GLViewport *viewport)
     free(state->wooden_shield_template);
     free(state->round_shield_template);
     free(state->iron_helmet_template);
+    free(state->boots_template);
     free(state->sword_template);
     free(state->dagger_template);
     free(state->axe_template);
@@ -441,6 +448,43 @@ static int prepare_iron_helmet(CSB_V22_GLViewportState *state, int flying,
     draw->width = CSB_V22_CHEST_TEXTURE_WIDTH;
     draw->height = CSB_V22_CHEST_TEXTURE_HEIGHT;
     draw->metallic_bands = 3u;
+    return 1;
+}
+
+static int prepare_boots(CSB_V22_GLViewportState *state, int brown, int flying,
+    float x, float z, const uint8_t palette[16][3],
+    CSB_V22_ActorPacket *packet, CSB_V22_GLActorDraw *draw)
+{
+    const size_t capacity = CSB_V22_ACTOR_PACKET_MAX_VERTICES * 8u;
+    if (brown < 0 || brown > 1) return 0;
+    if (!state->boots_template) {
+        state->boots_template = malloc(capacity * sizeof(float));
+        if (!state->boots_template || !csb_v22_boots_build(state->boots_template,
+                capacity, &state->boots_vertex_count)) {
+            free(state->boots_template);
+            state->boots_template = NULL;
+            return 0;
+        }
+    }
+    if (!state->boots_texture_valid[brown]) {
+        if (!csb_v22_boots_textures(palette, brown, state->boots_color[brown],
+                state->boots_detail[brown], sizeof(state->boots_color[brown])) ||
+            ++state->next_texture_id == 0) return 0;
+        state->boots_texture_id[brown] = state->next_texture_id;
+        state->boots_texture_valid[brown] = 1;
+    }
+    place_small_object(packet, state->boots_template, state->boots_vertex_count,
+                       flying, x, z);
+    packet->extended_shape_id = UINT32_C(0x424f4f54) + (unsigned)!!flying;
+    draw->packet = packet;
+    draw->rgba = state->boots_color[brown];
+    draw->detail_rgba = state->boots_detail[brown];
+    draw->rgba_size = sizeof(state->boots_color[brown]);
+    draw->detail_size = sizeof(state->boots_detail[brown]);
+    draw->texture_id = state->boots_texture_id[brown];
+    draw->width = CSB_V22_CHEST_TEXTURE_WIDTH;
+    draw->height = CSB_V22_CHEST_TEXTURE_HEIGHT;
+    draw->metallic_bands = 4u;
     return 1;
 }
 
@@ -1103,6 +1147,7 @@ static int prepare_scene_actors(
         state->amulet_texture_valid = 0;
         state->wooden_shield_texture_valid = 0;
         state->iron_helmet_texture_valid = 0;
+        state->boots_texture_valid[0] = state->boots_texture_valid[1] = 0;
         memset(state->shared_texture_valid, 0, sizeof(state->shared_texture_valid));
         for (slot = 0; slot < CSB_V22_VIEWPORT_CREATURE_ASPECTS; ++slot)
             if (state->creature_aspects[slot])
@@ -1160,6 +1205,15 @@ static int prepare_scene_actors(
             if (group->type == 10 && group->object_subtype == 1 &&
                 native_graphic == 505) {
                 if (!prepare_amulet_or_skin(state, 1, 0, actor_x, actor_z,
+                        active_palette_rgb6, &state->actor_packets[count],
+                        &draws[count])) return -1;
+                draws[count].actor_key =
+                    (((uint32_t)group->handle & 0x3fffu) << 2) | 1u;
+                ++count;
+                continue;
+            }
+            if (group->type == 6 && (native_graphic == 507 || native_graphic == 528)) {
+                if (!prepare_boots(state, native_graphic == 528, 0, actor_x, actor_z,
                         active_palette_rgb6, &state->actor_packets[count],
                         &draws[count])) return -1;
                 draws[count].actor_key =
@@ -1556,6 +1610,15 @@ static int prepare_scene_actors(
                             object.thing_type == 10 && object.subtype_index >= 17,
                             1, actor_x, actor_z, active_palette_rgb6,
                             &state->actor_packets[count], &draws[count])) return -1;
+                    draws[count].actor_key =
+                        (((uint32_t)group->handle & 0x3fffu) << 2) | 1u;
+                    ++count;
+                    continue;
+                }
+                if (object.thing_type == 6 && (native_graphic == 507 || native_graphic == 528)) {
+                    if (!prepare_boots(state, native_graphic == 528, 1, actor_x, actor_z,
+                            active_palette_rgb6, &state->actor_packets[count],
+                            &draws[count])) return -1;
                     draws[count].actor_key =
                         (((uint32_t)group->handle & 0x3fffu) << 2) | 1u;
                     ++count;

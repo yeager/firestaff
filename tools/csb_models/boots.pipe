@@ -1,0 +1,21 @@
+# F31 G0209 G507/G528, C06 boot pairs, 74 by 24 native pixels.
+# The same shape has dark and brown leather variants in the source.
+def sole(s) = extrude2d(
+    [(-12,-2.0),(-11,-3.3),(-7,-3.8),(7,-3.4),(10,-2.4),
+     (10,2.4),(7,3.4),(-7,3.8),(-11,3.3),(-12,2.0)],0,1.5)
+    | move(s*7,s*5,0)
+def toe(s) = icosphere(1,1) | scale(10.5,3.4,3.2)
+    | move(s*7-1,s*5,3.2)
+def shaft(s) = cone(3.3,4.0,12,segs=12) | scale(1,0.84,1)
+    | move(s*7+6,s*5,9)
+leather = join([toe(s) for s in (-1,1)],[shaft(s) for s in (-1,1)])
+    | mat("leather",color="#67442f")
+soleparts = join([sole(s) for s in (-1,1)]) | mat("sole",color="#30251d")
+def cuff(s) = torus(3.8,0.55,segs=12,rings=6) | scale(1,0.84,1)
+    | move(s*7+6,s*5,15)
+def lace(s,i) = tube([(s*7-6+i*2,s*5-2.8,4.8+i*0.65),
+                       (s*7-5+i*2,s*5,6.0+i*0.65),
+                       (s*7-6+i*2,s*5+2.8,4.8+i*0.65)],0.35,segs=5)
+trim = join([cuff(s) for s in (-1,1)],
+            [lace(s,i) for s in (-1,1) for i in range(4)])
+    | mat("trim",color="#a28258",metallic=0.25)

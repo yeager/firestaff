@@ -6490,7 +6490,7 @@ int main(int argc, char **argv)
                 projectile.projectile_slot = 0x2800u;
                 static const int subtypes[] = {
                     6, 7, 8, 9, 17, 0, 26, 27, 28, 1, 2, 3,
-                    29, 30, 31, 32, 33, 34, 35, 36, 30, 28, 25
+                    29, 30, 31, 32, 33, 34, 35, 36, 30, 28, 25, 4, 18
                 };
                 for (int variant = 0; variant < (int)(sizeof(subtypes)/sizeof(subtypes[0])); ++variant) {
                     int subtype = subtypes[variant];
@@ -6677,6 +6677,11 @@ int main(int argc, char **argv)
                             type, subtype);
                     goto cleanup;
                 }
+                if (type == 6 && subtype == 4) memcpy(first, second, pixels);
+                if (type == 6 && subtype == 18 &&
+                    (csb_v1_viewport_f0115_first_object_native_graphic_pc34(type, 4) != 507 ||
+                     csb_v1_viewport_f0115_first_object_native_graphic_pc34(type, 18) != 528 ||
+                     memcmp(first, second, pixels) == 0)) goto cleanup;
                 if (type == 6 && subtype == 28) memcpy(first, second, pixels);
                 if (type == 6 && (subtype == 28 || subtype == 29 || subtype == 31)) {
                     if (csb_v1_viewport_f0115_first_object_native_graphic_pc34(
@@ -6717,6 +6722,13 @@ int main(int argc, char **argv)
                 }
                 for (i = 0; i < pixels; i += 4u)
                     changed += memcmp(saved + i, second + i, 3u) != 0;
+                if (type == 6 && (subtype == 4 || subtype == 18)) {
+                    if (changed < 20u || !write_capture(
+                            subtype == 4 ? getenv("FIRESTAFF_CSB_V22_BOOTS_CAPTURE") : NULL,
+                            second)) goto cleanup;
+                    printf("CSB V2.2 F31 boots %d viewport: changed=%zu\n",
+                           subtype, changed);
+                }
                 if (type == 6 && subtype == 36 &&
                     (csb_v1_viewport_f0115_first_object_native_graphic_pc34(
                         type, subtype) != 508 || changed < 20u)) goto cleanup;

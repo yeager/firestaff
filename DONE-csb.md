@@ -11140,3 +11140,20 @@ failure injection rejected shield and helmet construction failures
 cleanly, alongside the four earlier model paths. This corrected a
 duplicate free in the helmet failure path and an unrelated free in the
 shield failure path. Natural flight and close-up appearance remain open.
+
+## CSB Modern boots
+
+F31 G0209 C06 subtypes 4 and 18 select G507 and G528. Both native
+aspects are 74 by 24 pixels and depict paired boots with different
+leather colors. The Modern floor and flight paths share a Bob-authored
+pair with soles, shafts, cuffs and laces. Separate palette-derived
+textures distinguish the dark and brown variants.
+
+The geometry and texture tests passed, including finite normals,
+invalid arguments and distinct colors. The Bob export was byte-identical.
+F31E/J hardware and Mesa floor sweeps passed. The controlled viewport
+showed 1,307 and 1,312 changed hardware pixels for the two variants.
+The expanded AddressSanitizer failure probe rejected the boot build
+cleanly. The pcrecomp instruction comparisons also passed.
+The native aspect does not establish unseen geometry or natural flight
+appearance. Review both in an interactive encounter.

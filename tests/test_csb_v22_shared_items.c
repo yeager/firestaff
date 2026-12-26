@@ -10,6 +10,7 @@
 #include "csb_v22_amulet.h"
 #include "csb_v22_wooden_shield.h"
 #include "csb_v22_iron_helmet.h"
+#include "csb_v22_boots.h"
 #include "csb_v22_actor_packet.h"
 #include <assert.h>
 #include <math.h>
@@ -492,6 +493,25 @@ int main(void)
     assert(!csb_v22_iron_helmet_textures(palette, color, detail, 1));
     assert(csb_v22_iron_helmet_textures(palette, color, detail,
                                         CSB_V22_CHEST_TEXTURE_BYTES));
+    assert(!csb_v22_boots_build(front, 1, &n));
+    assert(csb_v22_boots_build(front, capacity, &n) && n == 2592);
+    unsigned boots_bands = 0;
+    for (int i = 0; i < n; ++i) {
+        const float *v = front + i*8;
+        for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
+        assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
+        assert(v[1] >= 0);
+        boots_bands |= 1u << (unsigned)(v[3]*4);
+    }
+    assert(boots_bands == 7u);
+    palette[12][0] = palette[12][1] = palette[12][2] = 18;
+    palette[5][0] = 36; palette[5][1] = 18;
+    palette[10][0] = 54; palette[10][1] = 36; palette[10][2] = 27;
+    assert(!csb_v22_boots_textures(palette, -1, color, detail, CSB_V22_CHEST_TEXTURE_BYTES));
+    assert(csb_v22_boots_textures(palette, 0, color, detail, CSB_V22_CHEST_TEXTURE_BYTES));
+    memcpy(mirror, color, CSB_V22_CHEST_TEXTURE_BYTES);
+    assert(csb_v22_boots_textures(palette, 1, color, detail, CSB_V22_CHEST_TEXTURE_BYTES));
+    assert(memcmp(mirror, color, CSB_V22_CHEST_TEXTURE_BYTES) != 0);
     free(front); free(mirror); free(color); free(detail);
     puts("CSB shared item geometry, mirror and palette passed");
     return 0;

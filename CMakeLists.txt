@@ -9399,6 +9399,7 @@ if(CSB_V2_SOURCES AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
             src/csb_gpu/csb_v22_gl_sword.c
             src/csb_gpu/csb_v22_gl_wooden_shield.c
             src/csb_gpu/csb_v22_gl_iron_helmet.c
+            src/csb_gpu/csb_v22_gl_boots.c
             src/csb_gpu/csb_v22_gl_gem.c
             src/csb_gpu/csb_v22_gl_food.c
             src/csb_gpu/csb_v22_gl_potion.c
@@ -9427,6 +9428,7 @@ if(CSB_V2_SOURCES AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
                 src/csb_gpu/csb_v22_gl_sword.c
                 src/csb_gpu/csb_v22_gl_wooden_shield.c
                 src/csb_gpu/csb_v22_gl_iron_helmet.c
+                src/csb_gpu/csb_v22_gl_boots.c
                 src/csb_gpu/csb_v22_gl_gem.c
                 src/csb_gpu/csb_v22_gl_food.c
                 src/csb_gpu/csb_v22_gl_potion.c
