@@ -11074,3 +11074,10 @@ including writes of the same palette index. The original sensor fixture
 checks the store count, and the five-creature map1 diagnostic confirms that
 sensor `0x0c20` has no F0107 draw in its complete source frame. This does not
 establish final pixel ownership; Modern admission remains fail-closed.
+## Modern subpixel temporal reprojection
+
+CPU and OpenGL temporal resolves now sample bilinear history taps and reject
+each tap independently at depth, normal and material boundaries. Focused
+tests cover fractional offsets and partial rejection. A moving-camera GPU
+fixture measured 0.040/255 LDR mean absolute error against the CPU resolve.
+Full animated-scene temporal parity remains unverified.

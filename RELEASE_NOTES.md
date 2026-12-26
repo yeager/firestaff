@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Reproject Modern temporal history with depth-, normal- and material-aware
+  bilinear sampling on CPU and GPU.
+
 - Admit opt-in Modern wall ornaments alongside disjoint source floor or
   creature cutouts. Original PC34 CPU and hidden OpenGL checks verify
   the masks, including a virtual grid-boundary wall. Overlaps remain guarded.

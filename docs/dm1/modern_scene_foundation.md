@@ -61,8 +61,10 @@ The live host can enable exposure explicitly with
 `FIRESTAFF_DM1_MODERN_EXPOSURE=1`; it remains off by default.
 
 A separate temporal resolve keeps caller-owned HDR, depth, and normal history.
-It reprojects by the current velocity buffer, rejects large depth or normal
-changes, clamps history to the current 3 × 3 color range, and exposes an
+It reprojects by the current velocity buffer using bilinear history taps.
+Each tap is checked against depth, normal and available material identity.
+Rejected taps reduce the history weight. The resolve clamps history to the
+current 3 × 3 color range and exposes an
 explicit camera-cut reset. This is a temporal accumulation foundation; the
 host must supply stable animated-object velocities before it can be called
 full temporal antialiasing. The camera carries current and previous subpixel
