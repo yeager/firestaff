@@ -1,3 +1,14 @@
+## CSB Modern empty flask
+
+F31 G0209 graphic 579 is the empty flask, subtype 20. Modern now
+reuses the volumetric flask with the source grey and dark palette roles.
+The opaque shaded material approximates the original glass appearance.
+The source bitmap is 16 by 18 pixels.
+
+The local palette test and F31E/J hardware and Mesa probes verify the
+new path and frame restoration. Physical glass transmission and a
+matched natural encounter comparison remain open.
+
 ## CSB Modern high-resolution output
 
 The Modern scene now selects an internal source-page multiplier from the

@@ -102,7 +102,11 @@ int main(void)
     assert(csb_v22_shared_potion_textures(1, palette, color, detail,
                                            CSB_V22_CHEST_TEXTURE_BYTES));
     assert(color[0] == 255 && color[2] == 0);
-    assert(!csb_v22_shared_potion_textures(2, palette, color, detail,
+    palette[13][1] = 63;
+    assert(csb_v22_shared_potion_textures(2, palette, color, detail,
+                                           CSB_V22_CHEST_TEXTURE_BYTES));
+    assert(color[0] == 0 && color[1] == 255);
+    assert(!csb_v22_shared_potion_textures(3, palette, color, detail,
                                             CSB_V22_CHEST_TEXTURE_BYTES));
     free(front); free(mirror); free(color); free(detail);
     puts("CSB shared item geometry, mirror and palette passed");

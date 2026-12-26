@@ -119,10 +119,10 @@ typedef struct CSB_V22_GLViewportState {
     uint8_t food_color[8][CSB_V22_CHEST_TEXTURE_BYTES];
     uint8_t food_detail[8][CSB_V22_CHEST_TEXTURE_BYTES];
     float *potion_template;
-    int potion_vertex_count, potion_texture_valid[2];
-    uint64_t potion_texture_id[2];
-    uint8_t potion_color[2][CSB_V22_CHEST_TEXTURE_BYTES];
-    uint8_t potion_detail[2][CSB_V22_CHEST_TEXTURE_BYTES];
+    int potion_vertex_count, potion_texture_valid[3];
+    uint64_t potion_texture_id[3];
+    uint8_t potion_color[3][CSB_V22_CHEST_TEXTURE_BYTES];
+    uint8_t potion_detail[3][CSB_V22_CHEST_TEXTURE_BYTES];
     float *tripo_world[CSB_V22_GL_MAX_ACTORS];
     int tripo_world_pose[CSB_V22_GL_MAX_ACTORS];
     float tripo_world_x[CSB_V22_GL_MAX_ACTORS], tripo_world_z[CSB_V22_GL_MAX_ACTORS];
@@ -471,9 +471,11 @@ static int prepare_scene_actors(
                 actor_z += (float)shift_y * 0.025f;
             }
             if (group->type == 8 && group->object_subtype >= 6 &&
-                group->object_subtype <= 19 &&
-                native_graphic == (group->object_subtype <= 15 ? 501 : 567)) {
-                int red = group->object_subtype >= 16;
+                group->object_subtype <= 20 &&
+                native_graphic == (group->object_subtype <= 15 ? 501 :
+                                   group->object_subtype <= 19 ? 567 : 579)) {
+                int variant = group->object_subtype <= 15 ? 0 :
+                              group->object_subtype <= 19 ? 1 : 2;
                 const size_t capacity = CSB_V22_ACTOR_PACKET_MAX_VERTICES * 8u;
                 CSB_V22_ActorPacket *packet = &state->actor_packets[count];
                 if (!state->potion_template) {
@@ -486,30 +488,30 @@ static int prepare_scene_actors(
                         return -1;
                     }
                 }
-                if (!state->potion_texture_valid[red]) {
-                    if (!csb_v22_shared_potion_textures(red, active_palette_rgb6,
-                            state->potion_color[red], state->potion_detail[red],
-                            sizeof(state->potion_color[red])) ||
+                if (!state->potion_texture_valid[variant]) {
+                    if (!csb_v22_shared_potion_textures(variant, active_palette_rgb6,
+                            state->potion_color[variant], state->potion_detail[variant],
+                            sizeof(state->potion_color[variant])) ||
                         ++state->next_texture_id == 0) return -1;
-                    state->potion_texture_id[red] = state->next_texture_id;
-                    state->potion_texture_valid[red] = 1;
+                    state->potion_texture_id[variant] = state->next_texture_id;
+                    state->potion_texture_valid[variant] = 1;
                 }
                 packet->vertex_count = state->potion_vertex_count;
                 packet->extended_vertices = NULL;
-                packet->extended_shape_id = UINT32_C(0x504f5400) + (uint32_t)red;
+                packet->extended_shape_id = UINT32_C(0x504f5400) + (uint32_t)variant;
                 memcpy(packet->vertices, state->potion_template,
                        (size_t)packet->vertex_count * 8u * sizeof(float));
                 for (int vertex = 0; vertex < packet->vertex_count; ++vertex) {
-                    if (red) packet->vertices[vertex*8+1] *= 17.0f / 18.0f;
+                    if (variant == 1) packet->vertices[vertex*8+1] *= 17.0f / 18.0f;
                     packet->vertices[vertex*8] += actor_x;
                     packet->vertices[vertex*8+2] += actor_z;
                 }
                 draws[count].packet = packet;
-                draws[count].rgba = state->potion_color[red];
-                draws[count].rgba_size = sizeof(state->potion_color[red]);
-                draws[count].detail_rgba = state->potion_detail[red];
-                draws[count].detail_size = sizeof(state->potion_detail[red]);
-                draws[count].texture_id = state->potion_texture_id[red];
+                draws[count].rgba = state->potion_color[variant];
+                draws[count].rgba_size = sizeof(state->potion_color[variant]);
+                draws[count].detail_rgba = state->potion_detail[variant];
+                draws[count].detail_size = sizeof(state->potion_detail[variant]);
+                draws[count].texture_id = state->potion_texture_id[variant];
                 draws[count].width = CSB_V22_CHEST_TEXTURE_WIDTH;
                 draws[count].height = CSB_V22_CHEST_TEXTURE_HEIGHT;
                 draws[count].actor_key =

@@ -4199,7 +4199,7 @@ int main(int argc, char **argv)
             potion_viewport_changed +=
                 memcmp(saved + i, second + i, 3u) != 0;
         {
-            const int subtypes[] = {6, 15, 16, 18, 19};
+            const int subtypes[] = {6, 15, 16, 18, 19, 20};
             for (unsigned test = 0; test < sizeof(subtypes)/sizeof(subtypes[0]); ++test) {
                 size_t changed = 0;
                 expanded[old_size + 3] = (uint8_t)subtypes[test];
@@ -4209,7 +4209,7 @@ int main(int argc, char **argv)
                 for (i = 0; i < pixels; i += 4u)
                     changed += memcmp(saved+i, second+i, 3u) != 0;
                 if (changed < 50u) goto cleanup;
-                printf("CSB Modern liquid flask %d: changed=%zu\n", subtypes[test], changed);
+                printf("CSB Modern flask %d: changed=%zu\n", subtypes[test], changed);
             }
             expanded[old_size + 3] = 0;
             if (!csb_v22_gl_viewport_draw(&viewport, profile, runtime,

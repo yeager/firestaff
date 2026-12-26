@@ -25,21 +25,23 @@ int csb_v22_shared_potion_build(float *vertices, size_t capacity,
     return 1;
 }
 
-int csb_v22_shared_potion_textures(int red, const uint8_t palette[16][3],
+int csb_v22_shared_potion_textures(int variant, const uint8_t palette[16][3],
                                    uint8_t *color, uint8_t *detail,
                                    size_t capacity)
 {
-    /* F31 native 501 uses blue and native 567 uses red.
-     * Both retain grey stopper and dark outline roles. */
-    static const int colors[2][4] = {{14, 13, 3, 0}, {8, 13, 11, 0}};
-    if (red < 0 || red > 1 || !palette || !color || !detail || capacity < CSB_V22_CHEST_TEXTURE_BYTES)
+    /* F31 native 501 uses blue, 567 uses red and 579 uses grey.
+     * Retain the source palette roles for body, stopper and outline. */
+    static const int colors[3][4] = {
+        {14, 13, 3, 0}, {8, 13, 11, 0}, {13, 15, 1, 0}
+    };
+    if (variant < 0 || variant > 2 || !palette || !color || !detail || capacity < CSB_V22_CHEST_TEXTURE_BYTES)
         return 0;
     for (int i = 0; i < 16; ++i)
         for (int c = 0; c < 3; ++c) if (palette[i][c] > 63) return 0;
     for (int y = 0; y < 64; ++y) for (int x = 0; x < 128; ++x) {
         size_t i = ((size_t)y*128u+x)*4u;
         for (int c = 0; c < 3; ++c)
-            color[i+c] = (uint8_t)(palette[colors[red][x/32]][c]*255.0f/63.0f + 0.5f);
+            color[i+c] = (uint8_t)(palette[colors[variant][x/32]][c]*255.0f/63.0f + 0.5f);
         color[i+3] = 255;
         detail[i] = detail[i+1] = 128; detail[i+2] = 255;
         detail[i+3] = (uint8_t)(y*255.0f/63.0f + 0.5f);
