@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Show supported non-weapon item models in the Modern DM1 champion
+  inventory, including backpack and hand slots.
+
 - Ground Modern DM1 mesh contact shadows beneath source-fitted soles,
   with floor masking and bounded projection.
 

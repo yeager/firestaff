@@ -588,6 +588,128 @@ done:
     return result;
 }
 
+/* Inventory and dungeon share the same EPX base and source coordinate map. */
+static int progressive_hud(const uint8_t *indexed,uint8_t *rgba,int scale)
+{
+    static uint8_t base[BASE_W*BASE_H*4];
+    if(!M11_Render_ExpandEpxIndexedRGBA(indexed,320,200,base,BASE_W*4))return 0;
+    const int repeat=scale/2,stride=320*scale*4;
+    for(int y=0;y<BASE_H;y++){
+        uint8_t *row=rgba+(size_t)y*repeat*stride;
+        const uint8_t *src=base+(size_t)y*BASE_W*4u;
+        for(int x=0;x<BASE_W;x++)
+            for(int k=0;k<repeat;k++)
+                memcpy(row+(x*repeat+k)*4u,src+x*4u,4u);
+        for(int k=1;k<repeat;k++)memcpy(row+(size_t)k*stride,row,stride);
+    }
+    return 1;
+}
+
+/* Static imports use the same material-13 rasterizer as floor items. Cache
+ * only the isolated mesh, independent of palette, champion and slot. */
+enum { ICON_SIDE=192 };
+typedef struct {
+    const DM1ModernItemImport *asset;
+    uint8_t rgba[ICON_SIDE*ICON_SIDE*4];
+} InventoryModel;
+
+static const InventoryModel *inventory_model(unsigned type,unsigned subtype,
+    Dm1ModernScene *scene,float *storage,uint16_t *ids,uint8_t *viewport)
+{
+    enum { W=448,H=272,N=W*H };
+    static InventoryModel cache[16];
+    static unsigned cursor;
+    const DM1ModernItemImport *asset=dm1_modern_item_import_checked(type,subtype);
+    if(!asset||type==THING_TYPE_WEAPON)return NULL;
+    for(unsigned i=0;i<16;i++)if(cache[i].asset==asset)return cache+i;
+    Dm1ModernFrame frame={W,H,storage,storage+3*N,storage+4*N,storage+7*N,ids};
+    Dm1ModernCamera camera={0};
+    Dm1ModernPrimitive p={0};
+    static const uint8_t clear[4]={0};
+    camera.x=camera.previousX=5.5f;camera.z=camera.previousZ=6.5f;
+    camera.fieldOfViewRadians=1.1f;
+    p.kind=DM1_MODERN_ITEM;p.materialId=13;p.sourceItemMesh=1;
+    p.sourceItemType=(uint8_t)type;p.sourceItemSubtype=(uint8_t)subtype;
+    p.sourceItemFacing=3;p.x=p.previousX=7.0f;p.z=p.previousZ=6.5f;
+    p.width=0.8f;p.height=0.75f;p.sourceMaskY=VIEW_Y;
+    p.sprite=(Dm1ModernTexture){clear,1,1,4};
+    dm1_modern_scene_init(scene);
+    /* Neutral light from above the camera keeps small icons legible. */
+    scene->lightDirection[0]=-0.75f;scene->lightDirection[1]=0.55f;
+    scene->lightDirection[2]=-0.35f;
+    for(int c=0;c<3;c++){
+        scene->lightColor[c]=1.0f;
+        scene->environmentColor[c]=0.24f;
+    }
+    if(!dm1_modern_scene_add_primitive(scene,&p)||
+       !dm1_modern_scene_render(scene,&camera,&frame)||
+       !dm1_modern_tonemap_rgba8(&frame,viewport,W*4,1.0f))return NULL;
+    int l=W,r=-1,t=H,b=-1;
+    for(int y=0;y<H;y++)for(int x=0;x<W;x++)if(ids[y*W+x]==13){
+        if(x<l)l=x;
+        if(x>r)r=x;
+        if(y<t)t=y;
+        if(y>b)b=y;
+    }
+    if(l>=r||t>=b||!l||!t||r==W-1||b==H-1)return NULL;
+    InventoryModel *entry=&cache[cursor++%16];
+    for(int y=0;y<ICON_SIDE;y++)for(int x=0;x<ICON_SIDE;x++){
+        int sx=l+(2*x+1)*(r-l+1)/(2*ICON_SIDE);
+        int sy=t+(2*y+1)*(b-t+1)/(2*ICON_SIDE);
+        int at=sy*W+sx;
+        memcpy(entry->rgba+4*(y*ICON_SIDE+x),ids[at]==13?viewport+4*at:clear,4);
+    }
+    entry->asset=asset;
+    return entry;
+}
+
+static int progressive_inventory(const M11_GameViewState *view,const uint8_t *indexed,
+    uint8_t *rgba,int scale,Dm1ModernScene *scene,float *storage,uint16_t *ids,uint8_t *viewport)
+{
+    uint8_t palette[256][3];
+    int drawn=0;
+    if(!M11_Render_CopyIndexedPaletteRgb8(palette))return 0;
+    for(int slot=0;slot<CHAMPION_SLOT_COUNT;slot++){
+        int left,top,l=16,r=-1,t=16,b=-1;
+        unsigned type,sub;
+        if(!M11_GameView_Dm1ModernInventoryIcon(view,indexed,slot,&left,&top,&type,&sub))continue;
+        /* F0038 writes opaque C12-backed icons. Use the actual atlas
+         * footprint for sizing, keeping the surrounding slot frame intact. */
+        for(int y=0;y<16;y++)for(int x=0;x<16;x++)
+            if(indexed[(top+y)*320+left+x]!=12){
+                if(x<l)l=x;
+                if(x>r)r=x;
+                if(y<t)t=y;
+                if(y>b)b=y;
+            }
+        if(l>=r||t>=b)continue;
+        const InventoryModel *model=inventory_model(type,sub,scene,storage,ids,viewport);
+        if(!model)continue;
+        if(!drawn&&!progressive_hud(indexed,rgba,scale))return 0;
+        drawn++;
+        int w=(r-l+1)*scale,h=(b-t+1)*scale;
+        for(int y=0;y<16*scale;y++)for(int x=0;x<16*scale;x++){
+            uint8_t *dst=rgba+4*((top*scale+y)*320*scale+left*scale+x);
+            int dx=x-l*scale,dy=y-t*scale;
+            memcpy(dst,palette[12],3);dst[3]=255;
+            if(dx<0||dy<0||dx>=w||dy>=h)continue;
+            int samples=scale<8?2:1,amount=0,sum[3]={0};
+            for(int v=0;v<samples;v++)for(int u=0;u<samples;u++){
+                int sx=((dx*samples+u)*2+1)*ICON_SIDE/(2*w*samples);
+                int sy=((dy*samples+v)*2+1)*ICON_SIDE/(2*h*samples);
+                const uint8_t *src=model->rgba+4*(sy*ICON_SIDE+sx);
+                if(src[3]){
+                    for(int c=0;c<3;c++)sum[c]+=src[c];
+                    amount++;
+                }
+            }
+            int n=samples*samples;
+            for(int c=0;c<3;c++)dst[c]=(uint8_t)((sum[c]+(n-amount)*dst[c])/n);
+        }
+    }
+    return drawn>0;
+}
+
 /* This is deliberately separate from full scene admission. The source writer
  * page determines which pixels can be relit. All other pixels are copied
  * from the final source frame after postprocessing, in source draw order. */
@@ -612,29 +734,37 @@ int M11_Dm1ModernProgressiveComposeAtScale(const M11_GameViewState *view,
     static uint16_t *ids;
     static uint8_t *viewport,*doorViewport;
     static size_t allocated;
-    static uint8_t base[BASE_W*BASE_H*4];
     static uint8_t owner[SOURCE_W*SOURCE_H], luminance[SOURCE_W*SOURCE_H];
     static uint8_t sourceEpx[SOURCE_W*SOURCE_H*4];
     static uint8_t creatureWriters[SOURCE_W*SOURCE_H], creatureBound[M11_DM1_CREATURE_DRAW_MAX];
     static uint8_t itemWriters[SOURCE_W*SOURCE_H], itemBound[64];
     static uint8_t doorWriters[SOURCE_W*SOURCE_H];
-    if(allocated<pixels){
-        float *newStorage=calloc(pixels*12u,sizeof(float));
-        uint16_t *newIds=malloc(pixels*sizeof(*ids));
-        uint8_t *newViewport=malloc(pixels*4u),*newDoor=malloc(pixels*4u);
+    if(drawMask)*drawMask=0;
+    if(itemMask)*itemMask=0;
+    if(panelBound)*panelBound=0;
+    if(capacity<(size_t)OUT_W*OUT_H*4u)return 0;
+    if(view->inventoryPanelActive&&!dm1_modern_scene_requested(
+           view->presentationMode,getenv("FIRESTAFF_DM1_MODERN_3D")))return 0;
+    size_t needed=view->inventoryPanelActive?448u*272u:pixels;
+    if(allocated<needed){
+        float *newStorage=calloc(needed*12u,sizeof(float));
+        uint16_t *newIds=malloc(needed*sizeof(*ids));
+        uint8_t *newViewport=malloc(needed*4u),*newDoor=malloc(needed*4u);
         if(!newStorage||!newIds||!newViewport||!newDoor){
             free(newStorage);free(newIds);free(newViewport);free(newDoor);
             return 0;
         }
         free(storage);free(ids);free(viewport);free(doorViewport);
         storage=newStorage;ids=newIds;viewport=newViewport;doorViewport=newDoor;
-        allocated=pixels;
+        allocated=needed;
     }
+    static Dm1ModernScene scene;
+    if(view->inventoryPanelActive)
+        return progressive_inventory(view,indexed,rgba,scale,&scene,storage,ids,viewport);
     float *hdr=storage,*depth=hdr+pixels*3u,*normals=depth+pixels;
     float *velocity=normals+pixels*3u,*scratch=velocity+pixels*2u;
     Dm1ModernFrame frame = {W,H,hdr,depth,normals,velocity,ids};
     Dm1ModernPostFx fx = {0.12f,1.0f,0.20f,0.15f,0,0.0f,0.0f,1};
-    static Dm1ModernScene scene;
     static float atriumPixels[DM1_MODERN_ATRIUM_FLOATS];
     static Dm1ModernEnvironment atrium;
     static Dm1ModernSpecularEnvironment specular;
@@ -645,13 +775,8 @@ int M11_Dm1ModernProgressiveComposeAtScale(const M11_GameViewState *view,
     const struct DungeonMapDesc_Compat *map;
     const struct DungeonMapTiles_Compat *tiles;
     int mapIndex, direction, gpuPresented=0;
-    if(drawMask)*drawMask=0;
-    if(itemMask)*itemMask=0;
-    if(panelBound)*panelBound=0;
-    if (!view || !indexed || !rgba || capacity < (size_t)OUT_W*OUT_H*4u ||
-        view->presentationMode != M12_PRESENTATION_V22_MODERN ||
-        strcmp(view->sourceId,"dm1") || !(dungeon=view->world.dungeon) ||
-        !dungeon->loaded || !dungeon->maps || !dungeon->tiles ||
+    dungeon=view->world.dungeon;
+    if (!dungeon->maps || !dungeon->tiles ||
         !M11_GameView_CopyDm1ModernProgressiveOwnership(view,owner,sizeof(owner)) ||
         !M11_Render_CopyIndexedPaletteRgb8(palette))
         return 0;
@@ -819,22 +944,8 @@ int M11_Dm1ModernProgressiveComposeAtScale(const M11_GameViewState *view,
             }
         }
     }
-    /* Preserve the source HUD's established EPX treatment at the same
-     * native output scale as the full Modern presenter. */
-    if(!M11_Render_ExpandEpxIndexedRGBA(indexed,320,200,base,BASE_W*4))
-        return 0;
-    /* Expand each HUD row once, then copy it to the remaining rows.
-     * This avoids per-pixel division on large drawables. */
-    const int repeat=SCALE/2;
-    for(int y=0;y<BASE_H;y++){
-        uint8_t *row=rgba+(size_t)y*repeat*OUT_W*4u;
-        const uint8_t *src=base+(size_t)y*BASE_W*4u;
-        for(int x=0;x<BASE_W;x++)
-            for(int k=0;k<repeat;k++)
-                memcpy(row+(x*repeat+k)*4u,src+x*4u,4u);
-        for(int k=1;k<repeat;k++)
-            memcpy(row+(size_t)k*OUT_W*4u,row,(size_t)OUT_W*4u);
-    }
+    if(!progressive_hud(indexed,rgba,scale))return 0;
+    const int repeat=scale/2;
     progressive_source_epx(sourceEpx,owner,indexed);
     for(int y=0;y<H;y++){
         size_t sourceRow=(size_t)(y/SCALE)*SOURCE_W;

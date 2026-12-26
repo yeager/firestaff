@@ -139,6 +139,96 @@ static uint8_t expected_source(const uint8_t *indexed,const uint8_t *owner,
     return e;
 }
 
+/* ReDMCSB F0355/F0291, layout-696 C520. Use a real apple record and
+ * the real F0038 atlas crop in a controlled champion inventory. */
+static int inventory_check(M11_GameViewState *view,uint8_t *indexed,uint8_t *rgba)
+{
+    static uint8_t base[640*400*4];
+    struct ChampionState_Compat *champ=&view->world.party.champions[0];
+    const int slot=CHAMPION_SLOT_BACKPACK_1;
+    int x,y,changed=0;
+    unsigned type,sub;
+    unsigned short apple=THING_NONE;
+    for(int i=0;i<view->world.things->junkCount;i++)
+        if(view->world.things->junks[i].type==29){
+            apple=(unsigned short)((THING_TYPE_JUNK<<10)|i);
+            break;
+        }
+    if(apple==THING_NONE)return 0;
+    F0600_CHAMPION_InitEmpty_Compat(champ);
+    champ->present=1;champ->hp.current=champ->hp.maximum=100;
+    champ->inventory[slot]=apple;
+    view->world.party.championCount=1;view->world.party.activeChampionIndex=0;
+    view->inventoryPanelActive=1;view->dm1InventoryChampionOrdinal=1;
+    view->pointerPositionKnown=0;
+    M11_GameView_Draw(view,indexed,320,200);
+    if(!M11_GameView_Dm1ModernInventoryIcon(view,indexed,slot,&x,&y,&type,&sub)||
+       x!=66||y!=66||type!=THING_TYPE_JUNK||sub!=29||
+       !M11_Render_ExpandEpxIndexedRGBA(indexed,320,200,base,640*4)||
+       !M11_Dm1ModernProgressiveCompose(view,indexed,rgba,1280*800*4))return 0;
+    for(int j=0;j<800;j++)for(int i=0;i<1280;i++){
+        const uint8_t *dst=rgba+(j*1280+i)*4;
+        if(!memcmp(dst,base+(j/2*640+i/2)*4,4))continue;
+        if(i/4<x||i/4>=x+16||j/4<y||j/4>=y+16||dst[3]!=255)return 0;
+        changed++;
+    }
+    if(changed<128)return 0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+    if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU")){
+        dm1_modern_backend_register_materials(render_gpu,&adapter);
+        dm1_modern_backend_register_present(present_gpu,&adapter);
+        for(int scale=6;scale<=12;scale+=6){
+            size_t bytes=(size_t)320*200*scale*scale*4;
+            uint8_t *large=malloc(bytes);
+            if(!large || M11_Dm1ModernProgressiveComposeAtScale(view,indexed,large,
+                 bytes-1,scale,NULL,NULL,NULL) ||
+               !M11_Dm1ModernProgressiveComposeAtScale(view,indexed,large,
+                 bytes,scale,NULL,NULL,NULL)){
+                free(large);return 0;
+            }
+            free(large);
+        }
+        dm1_modern_backend_register_materials(NULL,NULL);
+        dm1_modern_backend_register_present(NULL,NULL);
+    }
+#endif
+    /* A later indexed write, overlapping pointer, moved Thing or stale
+     * receipt must each preserve the source presentation. */
+    indexed[y*320+x]^=1;
+    if(M11_Dm1ModernProgressiveCompose(view,indexed,rgba,1280*800*4))return 0;
+    indexed[y*320+x]^=1;
+    view->pointerPositionKnown=1;view->pointerX=x;view->pointerY=y;
+    if(M11_Dm1ModernProgressiveCompose(view,indexed,rgba,1280*800*4))return 0;
+    view->pointerPositionKnown=0;
+    champ->inventory[slot]=THING_NONE;
+    if(M11_Dm1ModernProgressiveCompose(view,indexed,rgba,1280*800*4))return 0;
+    champ->inventory[slot]=apple;
+    view->world.gameTick++;
+    if(M11_Dm1ModernProgressiveCompose(view,indexed,rgba,1280*800*4))return 0;
+    view->world.gameTick--;
+    /* The same apple in C507 uses its own hand rectangle. Weapons keep
+     * source icons even when the inventory slot receipt is complete. */
+    champ->inventory[slot]=THING_NONE;
+    champ->inventory[CHAMPION_SLOT_HAND_LEFT]=apple;
+    M11_GameView_Draw(view,indexed,320,200);
+    if(!M11_GameView_Dm1ModernInventoryIcon(view,indexed,CHAMPION_SLOT_HAND_LEFT,
+          &x,&y,&type,&sub)||x!=6||y!=86||sub!=29||
+       !M11_Dm1ModernProgressiveCompose(view,indexed,rgba,1280*800*4))return 0;
+    champ->inventory[CHAMPION_SLOT_HAND_LEFT]=THING_TYPE_WEAPON<<10;
+    M11_GameView_Draw(view,indexed,320,200);
+    if(M11_Dm1ModernProgressiveCompose(view,indexed,rgba,1280*800*4))return 0;
+    champ->inventory[CHAMPION_SLOT_HAND_LEFT]=THING_NONE;
+    champ->inventory[slot]=apple;
+    view->presentationMode=M12_PRESENTATION_V1_ORIGINAL;
+    M11_GameView_Draw(view,indexed,320,200);
+    if(M11_GameView_Dm1ModernInventoryIcon(view,indexed,slot,&x,&y,&type,&sub)||
+       M11_Dm1ModernProgressiveCompose(view,indexed,rgba,1280*800*4))return 0;
+    view->presentationMode=M12_PRESENTATION_V22_MODERN;
+    if(M11_Dm1ModernProgressiveCompose(view,indexed,rgba,1280*800*4))return 0;
+    printf("PC34 C520 apple mesh changed %d samples inside slot only\n",changed);
+    return 1;
+}
+
 int main(void)
 {
     const char *archive=getenv("FIRESTAFF_DM1_PC34_ARCHIVE");
@@ -707,6 +797,7 @@ int main(void)
         if(!M11_Dm1ModernProgressiveComposeWithObjects(&view,indexed,rgba,sizeof(rgba),
              &creatures,&items) || items) goto done;
     }
+    if(!inventory_check(&view,indexed,rgba))goto done;
     if(frames && sourcePixels && modernPixels && substitutions && meshFrames && meshPixels && multiFrames){
         printf("PASS PC34 partial Modern frames=%u source=%u relit=%u EPX=%u meshFrames=%u meshPixels=%u multi=%u\n",
                frames,sourcePixels,modernPixels,substitutions,meshFrames,meshPixels,multiFrames);

@@ -3857,6 +3857,10 @@ int M11_GameView_CopyDm1ModernStaticOwnership(
 /* Final opaque F0111 panel writes in the current source viewport. */
 int M11_GameView_CopyDm1ModernProgressiveDoorOwners(
     const M11_GameViewState *state,uint8_t *pixels,size_t capacity);
+/* Current PC34 champion inventory slot with an intact 16x16 icon in the
+ * supplied 320x200 indexed frame. Coordinates are absolute source pixels. */
+int M11_GameView_Dm1ModernInventoryIcon(const M11_GameViewState *state,
+    const uint8_t *indexed,int slot,int *x,int *y,unsigned *type,unsigned *subtype);
 /* One-based F0115 item draw ordinal at each final opaque write. */
 int M11_GameView_CopyDm1ModernProgressiveItemOwners(
     const M11_GameViewState *state,uint8_t *pixels,size_t capacity);

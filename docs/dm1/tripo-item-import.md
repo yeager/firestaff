@@ -52,5 +52,22 @@ python3 tools/bake_dm1_red_potion.py --check
 The opaque renderer approximates red liquid and tinted glass with a polished
 red surface, a dark meniscus and a metallic grey stopper. It does not provide
 physical transmission or refraction. The regular live Thing, graphic, draw
-order and occlusion checks still own admission. Inventory and projectile
-presentation remain on their existing paths.
+order and occlusion checks still own admission. Projectile presentation retains its existing path.
+
+## Champion inventory
+
+In Modern mode the English PC 3.4 inventory can display the reviewed
+non-weapon models inside the champion's C507–C536 slots. A successful
+F0038 icon draw records the Thing, owner, slot, tick, icon and 16×16
+indexed crop. The compositor checks the live raw object and compares
+the entire crop with the final frame. A nearby pointer, a changed pixel,
+an open chest icon or a stale receipt leaves the source icon in place.
+The cursor, closed-panel status strip, chest contents and action menu
+use their existing presentations.
+
+The CPU item renderer isolates material 13 under fixed neutral lighting
+in a 448×272 view. The render thread caches up to 16 isolated models
+at 192×192 and fits each to the source icon's non-C12 bounds. Output
+slots span 64×64 at 4× and 192×192 at 12×. The 4× and 6× paths take
+four samples per output pixel. Larger scales use one cached sample.
+The source slot coordinates and mouse targets stay unchanged.

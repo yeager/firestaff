@@ -1,3 +1,11 @@
+## Modern champion inventory models
+
+Verified an original PC34 apple in backpack C520 and ready hand C507.
+At 4× the backpack changed 2,297 output pixels inside its 64×64 slot.
+Every pixel outside matched the EPX base. The original-media test also
+checks stale state, pointer overlap, later writes, weapon fallback,
+Original mode and bounded inventory composition at 6× and 12×.
+
 ## PC34 native floor item identities
 
 Corrected the last 20 G0209 native offsets for 32 G0237 object rows.

@@ -100036,6 +100036,47 @@ static void m11_draw_dm1_v1_inventory_state_overlay(
     }
 }
 
+/* F0355/F0291 draws the whole C507..C536 icon before the inventory
+ * overlays. Admit only complete, unmodified F0038 writes for this view. */
+static struct {
+    const M11_GameViewState *owner;
+    const struct ChampionState_Compat *champion;
+    unsigned short thing;
+    unsigned long tick;
+    int icon, subtype, x, y;
+    uint8_t pixels[16*16];
+} s_dm1InventoryIcons[CHAMPION_SLOT_COUNT];
+
+int M11_GameView_Dm1ModernInventoryIcon(const M11_GameViewState *state,
+    const uint8_t *indexed,int slot,int *x,int *y,unsigned *type,unsigned *subtype)
+{
+    if(!state||!indexed||!x||!y||!type||!subtype||slot<0||slot>=CHAMPION_SLOT_COUNT||
+       s_dm1InventoryIcons[slot].owner!=state||!state->inventoryPanelActive||
+       s_dm1InventoryIcons[slot].tick!=state->world.gameTick||
+       state->candidateMirrorPanelActive||state->showDebugHUD||
+       state->presentationMode!=M12_PRESENTATION_V22_MODERN||
+       !m11_dm1_english_input_identity(state)||!state->world.things)return 0;
+    int owner=m11_inventory_champion_index(state);
+    if(owner<0||owner>=CHAMPION_MAX_PARTY||owner>=state->world.party.championCount)return 0;
+    const struct ChampionState_Compat *champ=&state->world.party.champions[owner];
+    unsigned short thing=champ->inventory[slot];
+    if(thing==THING_NONE||thing==THING_ENDOFLIST||thing!=s_dm1InventoryIcons[slot].thing)return 0;
+    int sub=dm1_v1_dungeon_get_object_subtype_pc34(state->world.things,thing);
+    if(champ!=s_dm1InventoryIcons[slot].champion||!champ->present||!champ->hp.current||
+       sub<0||sub!=s_dm1InventoryIcons[slot].subtype||
+       s_dm1InventoryIcons[slot].icon!=m11_v1_inventory_slot_icon_index_for_thing(state,slot,thing)||
+       s_dm1InventoryIcons[slot].icon!=dm1_v1_dungeon_get_object_icon_index_pc34(
+           state->world.things,thing,state->world.party.direction))return 0;
+    int left=s_dm1InventoryIcons[slot].x,top=s_dm1InventoryIcons[slot].y;
+    /* Also protect an object pointer whose pixels happen to match the icon. */
+    if(state->pointerPositionKnown && state->pointerX>=left-16 && state->pointerX<left+32 &&
+       state->pointerY>=top-16 && state->pointerY<top+32)return 0;
+    for(int row=0;row<16;row++)
+        if(memcmp(indexed+(top+row)*320+left,s_dm1InventoryIcons[slot].pixels+row*16,16))return 0;
+    *x=left;*y=top;*type=THING_GET_TYPE(thing);*subtype=(unsigned)sub;
+    return 1;
+}
+
 static void m11_draw_inventory_panel(const M11_GameViewState* state,
                                     unsigned char* framebuffer,
                                     int framebufferWidth,
@@ -100274,12 +100315,27 @@ static void m11_draw_inventory_panel(const M11_GameViewState* state,
                      dm1_v1_inventory_source_slot_box_zone_pc34(
                          sourceSlotBox, &zone)) || f31_slot) {
                     if (!f31_slot) { zx = zone.x; zy = zone.y; }
-                    (void)m11_draw_dm_object_icon_index(
-                        state, framebuffer, framebufferWidth, framebufferHeight,
-                        iconIndex,
-                        M11_VIEWPORT_X + zx,
-                        M11_VIEWPORT_Y + zy,
-                        0);
+                    int x=M11_VIEWPORT_X+zx,y=M11_VIEWPORT_Y+zy;
+                    if(m11_draw_dm_object_icon_index(state,framebuffer,framebufferWidth,
+                           framebufferHeight,iconIndex,x,y,0) &&
+                       state->presentationMode==M12_PRESENTATION_V22_MODERN &&
+                       state->inventoryPanelActive && !state->candidateMirrorPanelActive &&
+                       m11_dm1_english_input_identity(state) && framebufferWidth==320 &&
+                       framebufferHeight==200 && x>=0 && x<=304 && y>=0 && y<=184 &&
+                       thingId!=THING_NONE && thingId!=THING_ENDOFLIST){
+                        s_dm1InventoryIcons[slotIdx].owner=state;
+                        s_dm1InventoryIcons[slotIdx].tick=state->world.gameTick;
+                        s_dm1InventoryIcons[slotIdx].champion=champ;
+                        s_dm1InventoryIcons[slotIdx].thing=thingId;
+                        s_dm1InventoryIcons[slotIdx].icon=iconIndex;
+                        s_dm1InventoryIcons[slotIdx].subtype=
+                            dm1_v1_dungeon_get_object_subtype_pc34(state->world.things,thingId);
+                        s_dm1InventoryIcons[slotIdx].x=x;
+                        s_dm1InventoryIcons[slotIdx].y=y;
+                        for(int row=0;row<16;row++)
+                            memcpy(s_dm1InventoryIcons[slotIdx].pixels+row*16,
+                                   framebuffer+(y+row)*320+x,16);
+                    }
                 }
             }
         }
@@ -106850,6 +106906,7 @@ void M11_GameView_Draw(M11_GameViewState* state,
                        unsigned char* framebuffer,
                        int framebufferWidth,
                        int framebufferHeight) {
+    memset(s_dm1InventoryIcons,0,sizeof(s_dm1InventoryIcons));
     /* A non-dungeon draw must never reuse the preceding ornament page. */
     s_m11_dm1_modern_wall_ornaments.owner = NULL;
     if(m11_dm1_loss_owner(state)) {
