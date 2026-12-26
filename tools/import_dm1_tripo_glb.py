@@ -1084,59 +1084,101 @@ def combine_black_flame(data, indices, materials, seams):
 
 
 def combine_rockpile(data, indices, materials, seams):
-    """Surround the G605 shell with rubble and add the concealed G606 eye."""
+    """Fit the Tripo shell behind the G605 boulders and turning G606 stake."""
+    from scipy.spatial import cKDTree
+
     require(len(materials) == 1 and len(indices) == 4486*3, "unexpected Rockpile hull")
-    # Round off the shelves on the single-view reconstruction. Its ridge is
-    # behind the centre of its bounding box. Keep the two timber tips proud.
-    x, y, z = data[:, :3].T.copy()
-    center_z = z + .15
-    radius = np.sqrt(np.clip(1 - .88*(x/1.38)**2 - .31*(y/1.8)**2, .09, 1))
-    z = 1.14*radius*np.tanh(center_z*3.1)
-    data[:, 2] = z
-    edge = center_z/.52
-    data[:, 0] = x * np.exp(-.44*edge**2) + .043*x * np.cos(13*z+5*y)
-    data[:, 1] = y * np.exp(-.41*edge**2) + .066*abs(x) * np.sin(12*z+3*y) * y
-    data[:, 1] -= data[:, 1].min()
-    data[:, 1] *= 1.8 / data[:, 1].max()
-    normals = area_normals(data[:, :3], indices)
-    data[:, 3:6] = normalized(.78*normals + .22*data[:, 3:6])
-
-    # The source palette separates the amber stake from the grey boulders.
-    rgb = data[:, 10:13]
-    timber = ((rgb[:, 0] > rgb[:, 1]*1.65) & (rgb[:, 0] > .028) &
-              (((x < -.25) & (y > .99)) | ((x > .02) & (x < .83) & (y < .56))))
-    luminance = rgb @ [.213, .715, .072]
-    grey = np.clip(.049 + .74*luminance, .08, .51)
-    rgb[:] = grey[:, None] * [.81, .89, 1]
-    rgb[timber] = np.clip(luminance[timber, None]*2.1 + .09, .08, .42)*[.84, .275, .04]
-    data[:, 8] = .54 + .45*data[:, 8]
-    data[:, 13] *= .35
-    # The welded, color-averaged mantle has one posed sample per vertex.
-    # Split corners still contain the original shell's normals and colors.
+    source = data
+    # Reserve room for separate stones without flattening the private
+    # single-view study. Keep only the welded, averaged corner samples.
+    xyz, faces, nearest = reduce_mesh(data[:, :3], np.array(indices).reshape(-1, 3), 2250)
+    data = source[nearest].copy()
+    data[:, :3] = xyz
+    indices[:] = faces.ravel().tolist()
     seams.clear()
+    data = repair_reduction(data, indices, seams, (2232, 2), (1114, 2224))
+    seams.clear()
+    # Pinch the squared-off rear of the single-view shell. The top and
+    # bottom ends of the old Tripo stake recede behind the moving one.
+    x, y, z = data[:, :3].T.copy()
+    radius = np.sqrt(np.clip(1-.76*(x/1.38)**2-.31*(y/1.8)**2, .09, 1))
+    data[:, 2] = .815*radius*np.tanh((z+.15)*3.1)
+    data[:, 0] = .888*x*np.exp(-.32*((z+.15)/.52)**2)
+    data[:, 1] = y*np.exp(-.38*((z+.15)/.52)**2)
+    data[:, 1] -= data[:, 1].min()
+    data[:, 1] *= 1.49/data[:, 1].max()
+    data[:, 3:6] = normalized(.82*area_normals(data[:, :3], indices)+.18*data[:, 3:6])
+    grey = np.clip(.027 + .38*(data[:, 10:13] @ [.213, .715, .072]), .037, .29)
+    data[:, 10:13] = grey[:, None]*[.83, .91, 1]
+    data[:, 8] = .54+.45*data[:, 8]
+    data[:, 13] *= .35
 
+    # Transfer patches from the source boulders onto the articulated
+    # courses. Exclude the amber stake from the gray stone finish.
+    rock = source[source[:, 10] < 1.65*source[:, 11]]
+    tree = cKDTree(rock[:, :3])
     materials["bark"] = (1, np.zeros(3))
     materials["eye"] = (2, np.array([.58, .48, .32]))
     materials["sparks"] = (3, np.array([1.3, .014, .003]))
     styles = {
-        "stone": (0, [.22, .25, .29], .72), "wood": (1, [.31, .07, .009], .66),
+        "stone": (0, [.22, .25, .29], .72), "wood": (1, [.32, .105, .021], .66),
         "pupil": (1, [.004, .003, .008], .48), "iris": (2, [.87, .9, .82], .28),
-        "spark": (3, [.9, .05, .01], .18),
+        "spark": (3, [.89, .004, .003], .18),
     }
     moving = []
-    for part, block, triangles, delta in bob_detail_parts("07-rockpile.pipe"):
+    parts = list(bob_detail_parts("07-rockpile.pipe"))
+    # Approximate each neighbor by its inscribed volume for static contact
+    # shading. The boulders part on attack, so keep the falloff short.
+    stones = {part: (block[:, :3].mean(axis=0), np.ptp(block[:, :3], axis=0)*.43)
+              for part, block, _, _ in parts if part.startswith("stone_")}
+    for part, block, triangles, delta in parts:
         kind = part.split("_")[0]
         block[:, 9], block[:, 10:13], block[:, 8] = styles[kind]
         if kind == "stone":
-            require(not moving and not delta.any(), "static rubble must precede moving parts")
-            grain = np.sin(block[:, :1]*19 + block[:, 1:2]*5)
-            block[:, 10:13] *= np.clip(.81 + .55*grain, .37, 1.44)
-        else:
-            moving.extend(delta)
+            query = block[:, :3]*[.96, 1, .53]
+            _, ids = tree.query(query, workers=1)
+            surface = rock[ids]
+            tone = surface[:, 10:13] @ [.213, .715, .072]
+            occlusion = np.zeros(len(block))
+            for name, (center, radii) in stones.items():
+                if part != name:
+                    offset = (center-block[:, :3])/radii
+                    d = np.linalg.norm(offset, axis=1)
+                    occlusion += np.clip(1.59-d, 0, 1)
+            up = block[:, 4]
+            light = (.109+.85*tone)*np.clip(.77+.51*up, .27, 1.12)
+            light *= np.clip(1-.93*occlusion, .16, 1)
+            block[:, 10:13] = light[:, None]*[.76, .86, 1]
+            # Orient the mineral grain per boulder in its rest frame.
+            center, _ = stones[part]
+            direction = center-[0, .35, 0]
+            direction[0] *= .58
+            direction[1] *= .19
+            direction[2] = np.copysign(max(.41, abs(direction[2])), direction[2])
+            tangent = np.cross([0, 1, 0], direction)
+            tangent /= np.linalg.norm(tangent)
+            bitangent = np.cross(direction, tangent)
+            bitangent /= np.linalg.norm(bitangent)
+            block[:, 6:8] = .5+.68*((block[:, :3]-center)@np.column_stack((tangent, bitangent)))
+            block[:, 8] = .54+.45*surface[:, 8]
+            block[:, 13] = .35*surface[:, 13]
+        elif kind == "wood":
+            x, y, z = block[:, :3].T
+            grain = .85+.37*np.sin(31*x+36*y+19*z)+.21*np.cos(49*y+25*z)
+            if part in ("wood_bark", "wood_fiber"):
+                grain *= .36
+            if part in ("wood_rind", "wood_shard"):
+                grain *= 1.35
+            block[:, 10:13] *= grain[:, None]
+        elif kind == "spark":
+            block[block[:, 1] > .625, 11] = .29
         indices.extend((triangles+len(data)).tolist())
+        normal = area_normals(block[:, :3]+delta, triangles)
+        motion = np.column_stack((delta, normal-block[:, 3:6]))
+        moving.extend(np.rint(motion*8192).astype(int))
         data = np.vstack((data, block))
-    require(moving and len(indices) <= MAX_FACES*3 and len(data) <= MAX_VERTICES,
-            "Rockpile exceeds native limits or has no strike")
+    require(len(indices) <= MAX_FACES*3 and len(data) <= MAX_VERTICES and
+            moving and np.max(np.abs(moving)) <= 32767, "Rockpile exceeds native limits or has no strike")
     return data, moving
 
 
@@ -1537,7 +1579,8 @@ def generate(raw, creature, target=None, weld_seams=False, smooth=0, average_sea
         options.append("Ghost with Bob shroud, raised claws and opening mouth")
     if rockpile:
         data, moving = combine_rockpile(data, indices, materials, seams)
-        options.append("Rockpile with Bob rubble, eye and lightning")
+        options.append("G605-G606 Rockpile with reduced 2224-triangle core, articulated Bob stones, "
+                       "turning timber, eye and lightning")
     if swamp_slime:
         data, moving = combine_swamp_slime(data, indices, materials, seams)
         options.append("G588-G589 Swamp Slime with four-pass hull relaxation, Bob hood and five curling siphons")
@@ -1617,8 +1660,8 @@ def generate(raw, creature, target=None, weld_seams=False, smooth=0, average_sea
             lines.append(" {" + str(vertex) + ",{" + ",".join(map(str, row)) + "}},")
         lines += ["};", ""]
     if rockpile:
-        lines.append("static const float dm1_tripo_07_motion[][3] = {")
-        lines.extend(" {" + floats(row) + "}," for row in moving)
+        lines.append("static const int16_t dm1_tripo_07_motion[][6] = {")
+        lines.extend(" {" + ",".join(map(str, row)) + "}," for row in moving)
         lines += ["};", ""]
     if ruster:
         lines.append("static const struct { uint16_t vertex; int16_t gait[6]; } dm1_tripo_05_motion[] = {")

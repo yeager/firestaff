@@ -1103,6 +1103,12 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
     const Dm1ModernFrame *frame,float fx,float fz,float focal,
     const float *pointShadow,EnvironmentDiffuseCache *cache)
 {
+ /* The Rockpile uses the built-in wall's mineral grain alone. Custom
+  * roughness maps have no such channel and must stay off the creature. */
+ int rockpile=p->kind==DM1_MODERN_CREATURE&&!p->sourceItemMesh&&p->sourceCreatureType==7&&
+    scene->creatureMeshDetailStrength>0.0f&&scene->materials[0].albedo.rgba8&&
+    scene->materials[0].albedo.rgba8==scene->proceduralAlbedo[0]&&
+    scene->materials[0].roughnessMap.rgba8==scene->proceduralSurfaceRoughness[0];
  const uint8_t *contrast=p->kind!=DM1_MODERN_CREATURE?NULL:
     p->sourceCreatureType==10?dm1_modern_mummy_cloth:
     p->sourceCreatureType==2?dm1_modern_giggler_detail:
@@ -1208,6 +1214,7 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
   if(!asset&&fmaxf(au,fmaxf(bu,cu))-fminf(au,fminf(bu,cu))>0.5f){
    if(au<0.5f)au+=1.0f;if(bu<0.5f)bu+=1.0f;if(cu<0.5f)cu+=1.0f;
   }
+  int mineral=rockpile&&mesh->vertices[mesh->indices[i]].material==0;
   int mapped=contrast&&(p->sourceCreatureType==10||
      (mesh->vertices[mesh->indices[i]].material==0&&
       dm1_creature_uv_continuous(p->sourceCreatureType,au,a->v,bu,b->v,cu,c->v)));
@@ -1256,6 +1263,14 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
     const Dm1ModernMaterial *detail=&s->materials[4];
     const uint8_t *rough=texel(&detail->roughnessMap,u,v);
     float strength=limit(s->creatureMeshDetailStrength,0.0f,1.0f);
+    if(mineral){
+     uint8_t sample[4];
+     const uint8_t *grain=texel_linear(&s->materials[0].roughnessMap,u*.125f,v*.125f,sample);
+     if(grain){
+      float brightness=1.0f+strength*(grain[3]/255.0f-0.5f);
+      for(int k=0;k<3;k++)mat.baseColor[k]*=brightness;
+     }
+    }
     mat.normal=detail->normal;
     if(rough)mat.roughness*=1.0f+strength*(rough[0]/255.0f-0.82f)/0.82f;
    }

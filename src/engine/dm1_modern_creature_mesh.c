@@ -275,9 +275,9 @@ int dm1_modern_creature_mesh_build_pose(int t,float phase,float attack,
     p->nx=normal.x;p->ny=normal.y;p->nz=normal.z;
    }
   }
-  /* The taller G606 attack frame (64 vs 43 rows in G605) makes room
-   * for the arcs. Hold the rubble down while the eye and bolts emerge. */
-  if(t==7){
+  /* G606 adds 21 rows above G605. Hold down the Tripo core. Bob
+   * parts already account for this as the front courses swing apart. */
+  if(t==7&&attack>0.0f){
    unsigned n=sizeof(dm1_tripo_07_motion)/sizeof(*dm1_tripo_07_motion);
    if(n>m->vertexCount)goto fail;
    float rise=1.0f-attack*(21.0f/64.0f);
@@ -287,11 +287,8 @@ int dm1_modern_creature_mesh_build_pose(int t,float phase,float attack,
     V normal=norm(v(p->nx,p->ny/rise,p->nz));
     p->nx=normal.x;p->ny=normal.y;p->nz=normal.z;
    }
-   for(unsigned j=0;j<n;j++){
-    DM1ModernCreatureVertex *p=m->vertices+m->vertexCount-n+j;
-    const float *d=dm1_tripo_07_motion[j];
-    p->x+=attack*(d[0]+m->shearX*d[1]);p->y+=attack*d[1];p->z+=attack*(d[2]+m->shearZ*d[1]);
-   }
+   for(unsigned j=0;j<n;j++)
+    apply_pose_delta(m,asset,m->vertexCount-n+j,dm1_tripo_07_motion[j],attack/BOB_SCALE);
   }
   /* G589 lashes the siphons upward. G595 swings the crown and opens
    * the slit. Both retain their independent lateral motion on attack. */

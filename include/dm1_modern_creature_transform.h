@@ -62,9 +62,9 @@ static inline float dm1_creature_horizontal_scale(
 static inline float dm1_creature_pose_horizontal_scale(
     const DM1ModernCreatureMesh *mesh, float width, float height, int type)
 {
-    /* Keep the same mantle width across G588/G589 and the same chest
-     * width in G613/G616 as the tentacles or hands reach forward. */
-    if (type == 1 || type == 10) {
+    /* G588/G589 siphons, G605/G606 arcs and G613/G616 hands extend
+     * beyond the resting volume. Keep the same scale on attack. */
+    if (type == 1 || type == 7 || type == 10) {
         const DM1ModernCreatureImport *asset = dm1_modern_creature_import(type);
         if (asset) return dm1_creature_horizontal_scale(asset->rest, width);
     }
@@ -165,6 +165,13 @@ static inline void dm1_creature_surface_color(
     const DM1ModernCreatureSurface *surface, float color[3])
 {
     memcpy(color, surface->baseColor, 3 * sizeof(float));
+    /* The stones go dark around the exposed G606 eye, with a bright rim. */
+    if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 7 &&
+        rest->material == 0) {
+        float flash = fminf(1.0f, fmaxf(0.0f, p->creatureAttack));
+        float rim = fmaxf(0.0f, rest->ny);
+        for (int k = 0; k < 3; k++) color[k] *= 1.0f - flash * (0.85f - 0.62f*rim*rim);
+    }
     if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 3 &&
         p->creatureAttack >= 0.5f && rest->material == 0 && rest->z > 0.3f) {
         float x = rest->x / 0.35f, y = (rest->y - 0.61f) / 0.264f;

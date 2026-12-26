@@ -43,7 +43,7 @@ int main(void){
   }
   if(t==7){
    CHECK(asset&&asset->materialCount==4&&asset->surfaceCount==a.vertexCount);
-   CHECK(a.vertexCount==2773&&a.indexCount==16350);
+   CHECK(a.vertexCount==2704&&a.indexCount==15600);
    CHECK(asset->corners==asset->rest->indices);
    CHECK(asset->materials[2].emissive[1]>0.4f);
    CHECK(asset->materials[3].emissive[0]>1.0f);
@@ -241,9 +241,17 @@ int main(void){
    CHECK(siphons==5*133&&raised[0]>=7&&raised[1]>=7&&forward>=7&&highTip>=7);
   }else if(t==7){
    float eyeRest=0,eyeStrike=0,arcRest=0,arcStrike=0;
+   unsigned upper=0,lower=0,parting=0;
    for(unsigned i=0;i<a.vertexCount;i++){
     const DM1ModernCreatureVertex *p=a.vertices+i,*q=b.vertices+i;
-    if(p->material==0)CHECK(fabsf(q->y-p->y*(43.0f/64.0f))<0.00001f);
+    if(p->material==0){
+     /* The Bob strike samples are quantized in 1/8192 units. */
+     CHECK(fabsf(q->y-p->y*(43.0f/64.0f))<1.0f/8192.0f);
+     if(fabsf(q->x-p->x)>0.12f)parting++;
+    }else if(p->material==1){
+     if(p->x<-.65f&&p->y>1.42f&&q->y<.47f)upper++;
+     if(p->x>.38f&&p->y<.4f&&q->y>.78f)lower++;
+    }
     if(p->material==2){
      eyeRest=fmaxf(eyeRest,p->z);eyeStrike=fmaxf(eyeStrike,q->z);
     }
@@ -251,6 +259,7 @@ int main(void){
      arcRest=fmaxf(arcRest,p->y);arcStrike=fmaxf(arcStrike,q->y);
     }
    }
+   CHECK(upper>=10&&lower>=10&&parting>=90);
    CHECK(eyeRest<0.4f&&eyeStrike>1.3f);
    CHECK(arcRest<0.7f&&arcStrike>1.78f);
   }else if(t==8){

@@ -230,11 +230,14 @@ int main(void)
     unsigned shoulders = creature_span(material);
     if (shoulders < 110 || !render(9, 3, 1) || creature_span(material) < shoulders*9/10 ||
         !render(9, 2, 0) || !render(9, 1, 0)) return 1;
-    /* G588-G599 include articulated stalks and independent atlas channels.
-     * Compare front, profile, back and attack, including the red iris. */
+    /* Compare G588-G599's independent atlas channels and G605-G606's
+     * mineral grain at front, profile, back and attack. */
     motionMode = 1;
-    for (int type = 1; type <= 4; ++type)
+    const int detailed[] = {1, 2, 3, 4, 7};
+    for (unsigned model = 0; model < sizeof(detailed)/sizeof(*detailed); ++model)
     for (unsigned view = 0; view < 4; ++view) {
+        int type = detailed[model];
+        scene.creatureMeshDetailStrength = type == 7 ? 0.8f : 0.0f;
         const unsigned facing[4] = {3, 2, 1, 3};
         if (!render(type, facing[view], view == 3)) return 1;
         if (type == 4 && view == 1) {
@@ -258,6 +261,7 @@ int main(void)
 #endif
     }
     motionMode = 0;
+    scene.creatureMeshDetailStrength = 0.0f;
     if (!render(10, 3, 0)) return 1;
     memcpy(previousNormal, normal, sizeof(normal));
     scene.creatureMeshDetailStrength = 0.8f;
@@ -340,10 +344,10 @@ int main(void)
             p.previousCreatureHeight = type == 4 ? 0.55f : 1.1f;
             if (!dm1_creature_previous_pose(&p, current, &previous, &prior, &scale) ||
                 !prior || scale <= 0 || previous.sourceCreatureFacing != 2) return 1;
-            if (type == 1) {
-                /* G589's extending siphons must not shrink the base. */
+            if (type == 1 || type == 7) {
+                /* G589 siphons and G606 lightning extend past the rest volume. */
                 float strike = dm1_creature_pose_horizontal_scale(current, previous.width,
-                    previous.height * 69.0f/66.0f, type);
+                    previous.height * (type == 1 ? 69.0f/66.0f : 64.0f/43.0f), type);
                 if (fabsf(scale - strike) > 0.0001f) return 1;
             }
             if (type == 4) {

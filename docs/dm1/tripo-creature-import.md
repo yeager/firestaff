@@ -204,19 +204,28 @@ python3 tools/import_dm1_tripo_glb.py "$ROCKPILE_GLB" \
   --bake-normal-maps --check
 ```
 
-The importer retains the 4,486-triangle connected shell, rounds the thin
-sides, and tints the stone and diagonal stake separately. Each welded vertex
-uses the averaged color, one UV and roughness/metallic sample, and a blend of
-the reshaped normal and the Tripo normal map. Bob adds twenty boulders and
-a concealed eye with wooden splinters and four red arcs. Keep the static
-stones first in the scene. The remaining vertices have per-vertex attack
-offsets. G606 grows to 64 rows from G605's 43, so the rubble is scaled by
-43/64 in the taller attack frame while the arcs extend above it.
+The importer welds and smooths the 4,486-triangle connected hull, reduces
+it to a target of 2,250 triangles and removes paired faces and pinches.
+This leaves a closed 2,224-triangle core. Install the pinned reduction
+dependencies below even though this preset takes no `--triangles` argument.
 
-Bob reports 33 closed components for the combined 2,773-vertex,
-5,450-triangle model in both poses. The original resting views repeat
-G605. The side and rear are interpretations, and the added side stones
-remain angular at close range. The red arcs are emissive geometry.
+Bob adds 29 individually shaped stones, a splintered timber, an eye under
+the wood and eight red arcs. The stones sample gray regions of the original
+Tripo surface for color, roughness and metallic values. Each stone has
+baked contact shading and its own grain orientation. When mesh detail is
+enabled, both renderers reuse the built-in wall material's mineral grain.
+They skip this step for a custom wall texture.
+
+During G606 the front stones part and darken, the timber turns to the
+opposite diagonal and the eye and bolts emerge. The position and normal
+deltas for the Bob parts use units of 1/8192. G606 grows to 64 rows from
+G605's 43. The rubble scales by 43/64 vertically and keeps the resting
+horizontal scale so the longer bolts have room above it.
+
+Bob reports 52 closed components for the combined 2,704-vertex,
+5,200-triangle model in both poses. The original resting views repeat
+G605, so side and rear anatomy are inferred. Some stone edges and bark
+splinters remain angular in close-up.
 
 ## Ghost (ID 8)
 
@@ -296,7 +305,7 @@ watertight rest and strike meshes. The comparison used controlled native
 renderer views, including a four-member overlap, outside the campaign.
 
 The tested environment uses Python 3.14 on Linux. SciPy and fast-simplification
-are needed only for triangle reduction.
+are needed for triangle reduction, including the Rockpile preset.
 
 ```sh
 python3 -m venv .codex-scratch/import-env

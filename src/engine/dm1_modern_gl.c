@@ -445,7 +445,10 @@ static const char fragment_shader[]=
  " float normalVariance=max(0.0,1.0-dot(mapNormal,mapNormal));\n"
  " rough=pow(clamp(pow(rough,4.0)+normalVariance*0.25,0.00000256,1.0),0.25);\n"
  " float metal=clamp(vProperties.y,0.0,1.0); vec3 base=(vSpriteLayer< -1.5||vTint< -1.5)?vColor:sourceColor*albedo;\n"
- " if(vTint< -2.5&&vSpriteLayer>=0.0){\n"
+ " if(vTint< -6.5&&vSpriteLayer>=0.0){\n"
+ "  if((stoneGrainMask&1)!=0&&meshDetailStrength>0.0)\n"
+ "   base*=1.0+meshDetailStrength*(texture(roughnessMaps,vec3(vUv,0.0)).a-0.5);}\n"
+ " else if(vTint< -2.5&&vSpriteLayer>=0.0){\n"
  "  vec4 factor=texture(albedoMaps,vec3(vUv,float(textureSize(albedoMaps,0).z-1)));\n"
  "  base=min(vec3(1),base*((vTint< -5.5?factor.a:vTint< -4.5?factor.b:vTint< -3.5?factor.g:factor.r)*255.0/128.0));}\n"
  " float nl=max(dot(n,l),0.0),nv=max(dot(n,v),0.001),nh=max(dot(n,h),0.0),vh=max(dot(v,h),0.0);\n"
@@ -1518,8 +1521,10 @@ static int append_creature_mesh(const Dm1ModernScene *scene,
   v.emissiveB=material.emissive[2];
   v.roughness=material.roughness;v.metallic=material.metallic;
   v.u=point->u;v.v=point->v;v.spriteLayer=layer;
-  /* -2 uses mesh color, -3 through -6 select RGBA atlas contrast. */
+  /* -2 uses mesh color, -3 through -6 select RGBA atlas contrast,
+   * -7 uses the stone grain stored in the built-in wall roughness map. */
   v.tint=p->sourceItemMesh?-2.0f:p->sourceCreatureType==10?-3.0f:
+         p->sourceCreatureType==7&&point->material==0?-7.0f:
          p->sourceCreatureType==2?-4.0f:
          p->sourceCreatureType==3&&point->material==0?-6.0f:
          p->sourceCreatureType==4&&point->material==0?-5.0f:-2.0f;
@@ -1562,7 +1567,8 @@ static int append_creature_mesh(const Dm1ModernScene *scene,
    }
    lo=fminf(lo,triangle[k].u);hi=fmaxf(hi,triangle[k].u);
   }
-  if(triangle[0].tint<=-4.0f&&!dm1_creature_uv_continuous(p->sourceCreatureType,
+  if(triangle[0].tint<=-4.0f&&triangle[0].tint>=-6.0f&&
+     !dm1_creature_uv_continuous(p->sourceCreatureType,
       triangle[0].u,triangle[0].v,triangle[1].u,triangle[1].v,triangle[2].u,triangle[2].v))
    for(unsigned k=0;k<3;k++)triangle[k].tint=-2.0f;
   for(unsigned k=0;k<3;k++){
