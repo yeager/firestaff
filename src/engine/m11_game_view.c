@@ -2271,6 +2271,8 @@ static uint8_t s_m11_dm1_progressive_door_pixels[224u * 136u];
 /* Zero denotes an unrepresented writer. Other values are the one-based
  * F0115 creature draw ordinal, recorded only at an actual opaque write. */
 static uint8_t s_m11_dm1_progressive_creature_pixels[224u * 136u];
+static uint8_t s_m11_dm1_creature_background_owner[224u * 136u];
+static uint8_t s_m11_dm1_creature_background_index[224u * 136u];
 static uint8_t s_m11_dm1_progressive_item_pixels[224u * 136u];
 static uint8_t s_m11_dm1_progressive_overlay_pixels[224u * 136u];
 static int s_m11_dm1_progressive_item_invalid;
@@ -76260,21 +76262,40 @@ static int m11_draw_creature_sprite_source_anchored(
         drawY + (int)slot->height > M11_VIEWPORT_Y + M11_VIEWPORT_H) {
         return 0;
     }
-    m11_blit_creature_pc34_palette(slot, framebuffer, fbW, fbH,
-                                   drawX, drawY, (int)slot->width,
-                                   (int)slot->height, transparentColor,
-                                   useMirror, palette);
     if (s_m11_dm1_modern_static_ownership.owner == state)
         for (int sy = 0; sy < (int)slot->height; ++sy)
             for (int sx = 0; sx < (int)slot->width; ++sx) {
                 int sourceX = useMirror ? (int)slot->width - 1 - sx : sx;
                 unsigned char pixel = slot->pixels[
                     (size_t)sy * slot->width + (size_t)sourceX];
-                if (pixel != (unsigned char)transparentColor)
+                if (pixel != (unsigned char)transparentColor) {
+                    /* ReDMCSB DUNVIEW.C F0115:5598-5627 draws the keyed
+                     * bitmap over the viewport. Retain the actual static
+                     * surface before its first opaque creature write.
+                     * Overlapping creatures share that original surface. */
+                    size_t at=(size_t)(drawY-M11_VIEWPORT_Y+sy)*224u+
+                              (unsigned)(drawX-M11_VIEWPORT_X+sx);
+                    if(!s_m11_dm1_progressive_creature_pixels[at]){
+                        s_m11_dm1_creature_background_owner[at]=0;
+                        if(drawX+sx<fbW && drawY+sy<fbH &&
+                           !s_m11_dm1_progressive_item_pixels[at] &&
+                           !s_m11_dm1_progressive_door_pixels[at] &&
+                           !s_m11_dm1_progressive_overlay_pixels[at]){
+                            s_m11_dm1_creature_background_owner[at]=
+                                s_m11_dm1_modern_static_ownership.pixels[at];
+                            s_m11_dm1_creature_background_index[at]=
+                                framebuffer[(size_t)(drawY+sy)*fbW+drawX+sx];
+                        }
+                    }
                     m11_dm1_modern_static_object_pixel(state,
                         drawX - M11_VIEWPORT_X + sx,
                         drawY - M11_VIEWPORT_Y + sy);
+                }
             }
+    m11_blit_creature_pc34_palette(slot, framebuffer, fbW, fbH,
+                                   drawX, drawY, (int)slot->width,
+                                   (int)slot->height, transparentColor,
+                                   useMirror, palette);
     m11_capture_creature_projected_pc34(state, slot, (int)slot->width,
         (int)slot->height, useMirror, transparentColor, palette);
     if (s_m11_dm1_creature_wall_writers.owner == state)
@@ -107711,21 +107732,44 @@ int M11_GameView_CopyDm1ModernWallOrnamentsRgba(
     return 1;
 }
 
+static int m11_dm1_progressive_creature_page_current(const M11_GameViewState *state)
+{
+    return state && m11_dm1_modern_general_static_capture(state) &&
+        m11_dm1_modern_static_page_current(state) &&
+        s_m11_dm1_creature_draws.owner==state &&
+        !s_m11_dm1_creature_draws.overflow &&
+        s_m11_dm1_creature_draws.count<=M11_DM1_CREATURE_DRAW_MAX &&
+        s_m11_dm1_creature_draws.mapIndex==state->world.party.mapIndex &&
+        s_m11_dm1_creature_draws.partyX==state->world.party.mapX &&
+        s_m11_dm1_creature_draws.partyY==state->world.party.mapY &&
+        s_m11_dm1_creature_draws.direction==state->world.party.direction &&
+        s_m11_dm1_creature_draws.gameTick==state->world.gameTick;
+}
+
 int M11_GameView_CopyDm1ModernProgressiveCreatureOwners(
     const M11_GameViewState *state,uint8_t *pixels,size_t capacity)
 {
-    if(!state || !pixels || capacity<224u*136u ||
-       !m11_dm1_modern_general_static_capture(state) ||
-       !m11_dm1_modern_static_page_current(state) ||
-       s_m11_dm1_creature_draws.owner!=state ||
-       s_m11_dm1_creature_draws.overflow ||
-       s_m11_dm1_creature_draws.count>=255u ||
-       s_m11_dm1_creature_draws.mapIndex!=state->world.party.mapIndex ||
-       s_m11_dm1_creature_draws.partyX!=state->world.party.mapX ||
-       s_m11_dm1_creature_draws.partyY!=state->world.party.mapY ||
-       s_m11_dm1_creature_draws.direction!=state->world.party.direction ||
-       s_m11_dm1_creature_draws.gameTick!=state->world.gameTick) return 0;
+    if(!pixels || capacity<224u*136u ||
+       !m11_dm1_progressive_creature_page_current(state))return 0;
     memcpy(pixels,s_m11_dm1_progressive_creature_pixels,224u*136u);
+    return 1;
+}
+
+int M11_GameView_RestoreDm1ModernCreatureBackground(
+    const M11_GameViewState *state,uint64_t admitted,
+    uint8_t *owners,uint8_t *indices,size_t capacity)
+{
+    if(!owners || !indices || capacity<224u*136u ||
+       !m11_dm1_progressive_creature_page_current(state))return 0;
+    for(size_t i=0;i<224u*136u;i++){
+        unsigned writer=s_m11_dm1_progressive_creature_pixels[i];
+        if(writer && writer<=64u && (admitted & (UINT64_C(1)<<(writer-1u))) &&
+           s_m11_dm1_creature_background_owner[i]){
+            owners[i]=s_m11_dm1_creature_background_owner[i];
+            /* The source blit precedes viewport palette banking. */
+            indices[i]=0x10u | (s_m11_dm1_creature_background_index[i] & 15u);
+        }
+    }
     return 1;
 }
 

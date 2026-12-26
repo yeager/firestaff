@@ -12,6 +12,9 @@
 - Scale the partial Modern DM1 GPU viewport up to 2688 × 1632 for 4K
   drawables, with a bounded fallback when high-resolution rendering fails.
 
+- Remove old sprite outlines from exposed walls and floors behind Modern
+  DM1 creature meshes in partially rendered scenes.
+
 - Keep the DM1 Stone Golem’s club attached to its grip during attacks and
   apply source-derived mineral shading.
 

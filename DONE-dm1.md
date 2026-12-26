@@ -1,3 +1,11 @@
+## Modern background behind overlapping creatures
+
+The partial presenter now restores PC34 wall, floor and ceiling lighting
+from the actual viewport before the first opaque creature draw. The
+original-media check at map 2 (28,11) west covers the wall and floor
+behind the second mummy and verifies that the final source owners stay
+unchanged. Door, item and unsupported overlay pixels remain excluded.
+
 ## PC34 attack bitmap selection
 
 F0115 now selects the second image and its matching D3/D2 cache pair

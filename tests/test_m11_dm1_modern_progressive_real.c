@@ -30,6 +30,9 @@ static int render_gpu(void *user,const Dm1ModernScene *scene,
         items+=scene->primitives[i].sourceItemMesh!=0;
     }
     if(checkUnion){
+        if(!scene->sourceSurfaceOwner || !scene->sourceSurfaceLuminance ||
+           scene->sourceSurfaceOwner[49*224+121]!=1u ||
+           scene->sourceSurfaceOwner[104*224+121]!=2u)return 0;
         for(int p=0;p<scene->primitiveCount;p++){
             const Dm1ModernTexture *mask=&scene->primitives[p].sourceVisibility;
             if(!mask->rgba8)return 0;
@@ -280,8 +283,22 @@ int main(void)
                 projected,sizeof(projected),&width,&height) ||
            !M11_Dm1ModernProgressiveComposeWithObjects(&view,indexed,rgba,sizeof(rgba),
                 &creatures,&items) || (creatures&15u)!=15u || !(items&1u)) goto done;
+        /* At (28,11,W) the second mummy covers both wall and floor.
+         * PC34 banked indices 0x12 and 0x1d lie beneath its 0x1f pixels.
+         * The final writer page must stay unchanged, even after restoration. */
+        static uint8_t underOwner[224*136],underIndex[224*136];
+        const unsigned wall=49*224+121,floor=104*224+121;
+        if(writers[wall]!=2 || writers[floor]!=2 || owner[wall] || owner[floor] ||
+           indexed[(49+33)*320+121]!=0x1f || indexed[(104+33)*320+121]!=0x1f ||
+           !M11_GameView_RestoreDm1ModernCreatureBackground(&view,2,
+               underOwner,underIndex,sizeof(underOwner)) ||
+           underOwner[wall]!=1 || underIndex[wall]!=0x12 ||
+           underOwner[floor]!=2 || underIndex[floor]!=0x1d ||
+           !M11_GameView_CopyDm1ModernProgressiveOwnership(&view,owner,sizeof(owner)) ||
+           owner[wall] || owner[floor])goto done;
         for(int sy=0;sy<136;sy++)for(int sx=0;sx<224;sx++){
             unsigned at=sy*224+sx;
+            if(writers[at]!=2 && (underOwner[at] || underIndex[at]))goto done;
             if(itemWriters[at]==1){
                 int x=sx-receipt.destinationX,y=sy+33-receipt.destinationY;
                 if(owner[at] || writers[at] || x<0 || y<0 ||
