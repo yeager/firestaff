@@ -446,6 +446,15 @@ static void test_apply_success_light(void)
     expect_true((t.ticks_and_map & DM2_V1_SOURCE_TIMER_TICK_MASK) ==
                     (uint32_t)(100 + r.timer_duration),
                 "Light timer due tick matches duration");
+
+    init_champion_for_apply(&champ);
+    a = dm2_v1_spell_cast_player_apply(&r, &champ, 0, NULL, &queue,
+                                       100u, 0, 15, 15, 2);
+    expect_true(a.applied && queue.count == 2,
+                "second Light cast preserves the first timer");
+    expect_true(queue.count == 2 &&
+                    queue.source_indices[0] != queue.source_indices[1],
+                "simultaneous spell timers own distinct source slots");
 }
 
 static void test_apply_fireball_remains_atomic_without_db14_owner(void)

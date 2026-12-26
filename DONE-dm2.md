@@ -4551,3 +4551,7 @@ pose equivalence still require checks against locally available originals.
 The bounded spell timer handler also allocates a free slot for each light
 continuation. Its focused source-lock test keeps a damage timer live while
 requeuing light and verifies distinct slots.
+
+The spell cast timer admission path now allocates free source slots as well.
+The source-lock fixture checks simultaneous casts and light continuation
+ownership. The test-only cast build passed 178 checks.
