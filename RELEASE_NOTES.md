@@ -3,6 +3,11 @@
 - Allow velocity motion blur alongside Modern temporal resolve. Exclude
   camera jitter from blur on CPU and GPU to keep stationary views sharp.
 
+- Add an opt-in PC34 source-lit ceiling PBR material for Modern DM1 and
+  scan all enabled source surface classes together. Three authenticated
+  poses improve ceiling color; lighting and art parity remain open.
+
+
 - Light Modern scenes with a built-in synthetic atrium HDRI and cached
   diffuse and specular prefilters. Explicit preview bundles can override it.
 

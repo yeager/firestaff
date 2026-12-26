@@ -3641,54 +3641,45 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
         scene.sourceSurfaceOwnerStride = 224u;
         if (sourceWallBound) scene.sourceWallOrnamentsRgba = sourceWallRgba;
         sourceSurfaceBound = 1;
-        if (getenv("FIRESTAFF_DM1_MODERN_SOURCE_FLOOR_LUMA") &&
-            strcmp(getenv("FIRESTAFF_DM1_MODERN_SOURCE_FLOOR_LUMA"), "1") == 0) {
-            uint8_t palette[256][3];
-            uint64_t sum = 0;
-            unsigned count = 0;
-            if (!M11_Render_CopyIndexedPaletteRgb8(palette)) return 0;
-            for (int row = 0; row < 136; ++row)
-                for (int col = 0; col < 224; ++col) {
-                    if (sourceStaticOwnership[row * 224 + col] != 2u)
-                        continue;
-                    const uint8_t *color = palette[indexed[(row + 33) *
-                        M11_FB_WIDTH + col]];
-                    sum += (unsigned)color[0] + color[1] + color[2];
-                    count += 3u;
-                }
-            if (count) {
-                /* F0098 floor G78 uses the active PC34 light bank. Preserve
-                 * its brightness as a bounded PBR base-color scale. */
-                float scale = (float)sum / (100.0f * count);
-                if (scale < 0.2f) scale = 0.2f;
-                if (scale > 1.5f) scale = 1.5f;
-                for (int channel = 0; channel < 3; ++channel)
-                    scene.materials[1].baseColor[channel] *= scale;
+        {
+            static const char *names[4] = {
+                NULL, "FIRESTAFF_DM1_MODERN_SOURCE_WALL_LUMA",
+                "FIRESTAFF_DM1_MODERN_SOURCE_FLOOR_LUMA",
+                "FIRESTAFF_DM1_MODERN_SOURCE_CEILING_LUMA"
+            };
+            static const unsigned material[4] = {0u, 0u, 1u, 7u};
+            uint64_t sum[4] = {0};
+            unsigned count[4] = {0};
+            int selected[4] = {0};
+            int any = 0;
+            for (int owner = 1; owner <= 3; ++owner) {
+                const char *enabled = getenv(names[owner]);
+                selected[owner] = enabled && strcmp(enabled, "1") == 0;
+                any |= selected[owner];
             }
-        }
-        if (getenv("FIRESTAFF_DM1_MODERN_SOURCE_WALL_LUMA") &&
-            strcmp(getenv("FIRESTAFF_DM1_MODERN_SOURCE_WALL_LUMA"), "1") == 0) {
-            uint8_t palette[256][3];
-            uint64_t sum = 0;
-            unsigned count = 0;
-            if (!M11_Render_CopyIndexedPaletteRgb8(palette)) return 0;
-            for (int row = 0; row < 136; ++row)
-                for (int col = 0; col < 224; ++col) {
-                    if (sourceStaticOwnership[row * 224 + col] != 1u)
-                        continue;
-                    const uint8_t *color = palette[indexed[(row + 33) *
-                        M11_FB_WIDTH + col]];
-                    sum += (unsigned)color[0] + color[1] + color[2];
-                    count += 3u;
+            if (any) {
+                uint8_t palette[256][3];
+                if (!M11_Render_CopyIndexedPaletteRgb8(palette)) return 0;
+                /* ReDMCSB DUNVIEW.C F0098/F0104 owns the final ceiling,
+                 * floor, and wall pixels under the active PC34 VGA bank. */
+                for (int row = 0; row < 136; ++row)
+                    for (int col = 0; col < 224; ++col) {
+                        unsigned owner = sourceStaticOwnership[row * 224 + col];
+                        if (owner < 1u || owner > 3u || !selected[owner])
+                            continue;
+                        const uint8_t *color = palette[indexed[(row + 33) *
+                            M11_FB_WIDTH + col]];
+                        sum[owner] += (unsigned)color[0] + color[1] + color[2];
+                        count[owner] += 3u;
+                    }
+                for (int owner = 1; owner <= 3; ++owner) {
+                    if (!count[owner]) continue;
+                    float scale = (float)sum[owner] / (100.0f * count[owner]);
+                    if (scale < 0.2f) scale = 0.2f;
+                    if (scale > 1.5f) scale = 1.5f;
+                    for (int channel = 0; channel < 3; ++channel)
+                        scene.materials[material[owner]].baseColor[channel] *= scale;
                 }
-            if (count) {
-                /* F0104 wall art uses the displayed PC34 VGA light bank.
-                 * Preserve its brightness in the wall's PBR base color. */
-                float scale = (float)sum / (100.0f * count);
-                if (scale < 0.2f) scale = 0.2f;
-                if (scale > 1.5f) scale = 1.5f;
-                for (int channel = 0; channel < 3; ++channel)
-                    scene.materials[0].baseColor[channel] *= scale;
             }
         }
     }

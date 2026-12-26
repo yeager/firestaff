@@ -1,3 +1,12 @@
+## Opt-in PC34 source-lit Modern ceiling (2026-12-26)
+
+The final source G79 ceiling owner and displayed VGA palette now drive a
+bounded PBR ceiling base-color scale under an explicit opt-in. The three
+source surface classes share one palette lookup and viewport scan. Original
+PC34 fixtures improve ceiling RGB error at bootstrap, entrance west, and
+T447 without changing depth or established object masks. Bright entrance
+ceiling lighting and broader visual parity remain open.
+
 ## Opt-in PC34 source-lit Modern wall (2026-12-26)
 
 The admitted same-frame wall owner and displayed VGA palette now drive a
