@@ -194,6 +194,8 @@
 
 - Bind DM2 creature attack dexterity, luck, armor skill, poison and wake
   callbacks in the live combat resolver.
+- Render the CSB Modern dungeon at a minimum of three times the source
+  resolution in the M11 presenter.
 
 - Enable a bounded, source-light-driven local emitter by default in Modern DM1 and add distance-faded stone height-field shading.
 

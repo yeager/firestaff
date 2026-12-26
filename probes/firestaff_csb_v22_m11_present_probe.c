@@ -12,7 +12,7 @@
 
 static uint8_t palette[256][3];
 static int presented, bad_dimensions;
-static int expected_width = 640, expected_height = 400;
+static int expected_width = 960, expected_height = 600;
 static uint32_t presented_hash;
 
 #ifndef FIRESTAFF_CSB_REAL_SDL_PROBE
@@ -108,8 +108,8 @@ int main(int argc, char **argv)
     view->csbFmtownsDungeonPalettesValid = 1;
     view->endgameDoNotDrawFluxcages = 1;
     if (!draw_view(view, page) || presented != 2) goto done;
-    view->presentationWidth = expected_width = 960;
-    view->presentationHeight = expected_height = 600;
+    view->presentationWidth = expected_width = 1280;
+    view->presentationHeight = expected_height = 800;
     if (!draw_view(view, page) || presented != 3 ||
         bad_dimensions) goto done;
     view->presentationMode = M12_PRESENTATION_V1_ORIGINAL;

@@ -6,7 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-static int attempts, allow_open, presents;
+static int attempts, allow_open, presents, last_scale, presented_width;
 
 int M11_Render_CopyIndexedPaletteRgb6(uint8_t out[256][3])
 {
@@ -19,7 +19,8 @@ void M11_Render_SetModernPresentationActive(int active) { (void)active; }
 
 int M11_Render_PresentRGBA(const unsigned char *rgba, int width, int height)
 {
-    (void)rgba; (void)width; (void)height;
+    (void)rgba; (void)height;
+    presented_width = width;
     ++presents;
     return M11_RENDER_OK;
 }
@@ -37,7 +38,8 @@ int csb_v22_gl_presenter_draw_with_endgame_flag(
     size_t page_size, int stride, uint8_t *rgba, size_t rgba_size,
     int rgba_stride, int *quads)
 {
-    (void)enabled; (void)scale; (void)discontinuity; (void)suppress;
+    (void)enabled; (void)discontinuity; (void)suppress;
+    last_scale = scale;
     (void)profile; (void)runtime; (void)page_palette; (void)viewport_palette;
     (void)page; (void)page_size; (void)stride; (void)rgba;
     (void)rgba_size; (void)rgba_stride; (void)quads;
@@ -64,21 +66,26 @@ int main(void)
     view->presentationMode = M12_PRESENTATION_V22_MODERN;
     view->csbBootProfile = profile;
     view->csbFmtownsDungeonPalettesValid = 1;
+    CHECK(!M11_CsbV22Present_Draw(view, page) && attempts == 1 && last_scale == 3);
     CHECK(!M11_CsbV22Present_Draw(view, page) && attempts == 1);
-    CHECK(!M11_CsbV22Present_Draw(view, page) && attempts == 1);
-    view->presentationWidth = 960;
-    view->presentationHeight = 600;
-    CHECK(!M11_CsbV22Present_Draw(view, page) && attempts == 2);
+    view->presentationWidth = 1280;
+    view->presentationHeight = 800;
+    CHECK(!M11_CsbV22Present_Draw(view, page) && attempts == 2 && last_scale == 4);
     allow_open = 2;
     M11_CsbV22Present_Close();
     CHECK(!M11_CsbV22Present_Draw(view, page) && attempts == 3);
     CHECK(!M11_CsbV22Present_Draw(view, page) && attempts == 4);
     allow_open = 1;
-    CHECK(M11_CsbV22Present_Draw(view, page) && attempts == 5 && presents == 1);
+    CHECK(M11_CsbV22Present_Draw(view, page) && attempts == 5 &&
+          presents == 1 && presented_width == 1280);
+    view->presentationWidth = 320;
+    view->presentationHeight = 200;
+    CHECK(M11_CsbV22Present_Draw(view, page) && attempts == 6 && last_scale == 3 &&
+          presented_width == 960);
     view->presentationMode = M12_PRESENTATION_V1_ORIGINAL;
     CHECK(!M11_CsbV22Present_Draw(view, page));
     view->presentationMode = M12_PRESENTATION_V22_MODERN;
-    CHECK(M11_CsbV22Present_Draw(view, page) && attempts == 6 && presents == 2);
+    CHECK(M11_CsbV22Present_Draw(view, page) && attempts == 7 && presents == 3);
     M11_CsbV22Present_Close();
     free(profile);
     free(view);

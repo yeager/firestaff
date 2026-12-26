@@ -10253,6 +10253,15 @@ The texture projection can be reproduced with
 the texture export hash. Projection can introduce seams or occlusion
 artifacts around the club and overlapping limbs.
 
+The M11 Modern presenter now renders the dungeon at a minimum of three
+times the logical source resolution, including when a 320 by 200 or
+640 by 400 presentation is selected. A 1280 by 800 selection uses four
+times the source resolution. The HUD remains source-owned. Original mode
+does not use this presenter. The local retry test checks the scale
+selection and fallback. F31E/J presentation probes check the 960 by 600
+and 1280 by 800 handoff on hardware and Mesa. This does not measure
+interactive frame rates or guarantee native resolution at every window size.
+
 ## Bob Modern Animated Armour
 
 The F31 M643-646 views show a skull helm, layered plate and two swords.

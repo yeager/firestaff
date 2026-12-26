@@ -25,7 +25,7 @@ int M11_CsbV22Present_Draw(const M11_GameViewState *view,
     uint8_t page_palette[256][3];
     const CSB_V1_BootProfile *profile;
     const CSB_V1_RuntimeProfile *runtime;
-    int discontinuity, quads, scale = 2;
+    int discontinuity, quads, scale = 3;
 
     /* F31 owns the source page and palette. Startup, utility and ending
      * pages keep their native presentation. The bridge replaces only C007. */
@@ -50,9 +50,9 @@ int M11_CsbV22Present_Draw(const M11_GameViewState *view,
         M11_CsbV22Present_Close();
         return 0;
     }
-    /* Preserve the selected integer source-page scale. An unspecified or
-     * nonintegral output size uses the normal two-times render target. */
-    for (int candidate = 1; candidate <= 4; ++candidate)
+    /* Modern renders the dungeon at least at three times the source
+     * resolution. Keep the four-times target for larger integer outputs. */
+    for (int candidate = 3; candidate <= 4; ++candidate)
         if (view->presentationWidth == 320 * candidate &&
             view->presentationHeight == 200 * candidate)
             scale = candidate;
