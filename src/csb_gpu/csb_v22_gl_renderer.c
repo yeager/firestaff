@@ -402,6 +402,7 @@ int csb_v22_gl_renderer_load_shared_dungeon(
     GLuint maps[3] = {0};
     GLfloat bounds[5][4];
     GLint alignment, row_length, skip_rows, skip_pixels, unpack_buffer;
+    GLfloat anisotropy = 1.0f;
     int ok = 0;
     if (!renderer || !(state = (CSB_V22_GLState *)renderer->state) ||
         !directory || !directory[0] || !rects) return 0;
@@ -426,6 +427,12 @@ int csb_v22_gl_renderer_load_shared_dungeon(
     glPixelStorei(GL_UNPACK_SKIP_ROWS, 0);
     glPixelStorei(GL_UNPACK_SKIP_PIXELS, 0);
     glGenTextures(3, maps);
+    if (SDL_GL_ExtensionSupported("GL_EXT_texture_filter_anisotropic") ||
+        SDL_GL_ExtensionSupported("GL_ARB_texture_filter_anisotropic")) {
+        GLfloat maximum = 1.0f;
+        glGetFloatv(GL_MAX_TEXTURE_MAX_ANISOTROPY_EXT, &maximum);
+        if (maximum > 1.0f) anisotropy = maximum < 8.0f ? maximum : 8.0f;
+    }
     for (int channel = 0; channel < 3; ++channel) {
         glActiveTexture(GL_TEXTURE0 + 5 + channel);
         glBindTexture(GL_TEXTURE_2D_ARRAY, maps[channel]);
@@ -437,6 +444,9 @@ int csb_v22_gl_renderer_load_shared_dungeon(
         glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
         glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_S, GL_REPEAT);
         glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_T, GL_REPEAT);
+        if (anisotropy > 1.0f)
+            glTexParameterf(GL_TEXTURE_2D_ARRAY,
+                            GL_TEXTURE_MAX_ANISOTROPY_EXT, anisotropy);
         for (int layer = 0; layer < 4; ++layer) {
             SDL_Surface *image = shared_map_surface(directory, names[layer],
                                                      channels[channel]);
