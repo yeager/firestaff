@@ -142,6 +142,8 @@ typedef struct Dm1ModernScene {
     /* Modern-only edge-aware reconstruction of source surface colors.
      * Ownership remains the original nearest source texel. */
     int sourceSmoothSurfaces;
+    /* Stop rays at the grid edge when an open source boundary is reached. */
+    int worldBoundaryWalls;
     Dm1ModernSourceDoor sourceDoor[DM1_MODERN_GRID_SIZE][DM1_MODERN_GRID_SIZE];
     Dm1ModernMaterial materials[DM1_MODERN_MATERIAL_CAPACITY];
     float srgbToLinear[256];
@@ -279,6 +281,20 @@ int dm1_modern_contact_shadows(const Dm1ModernScene *scene,
 int dm1_modern_scene_render(const Dm1ModernScene *scene,
                             const Dm1ModernCamera *camera,
                             const Dm1ModernFrame *frame);
+/* Render only the lateral world-surface bands around a centered source view.
+ * centerWidth is that view's pixel width at the same height and focal length.
+ * The frame's center is untouched. The caller supplies distinct reusable
+ * scene storage and composites the central source view and HUD separately.
+ * Screen-space source pages and primitives are excluded from the side pass.
+ * This API does not provide side-object ownership or GPU rendering. */
+int dm1_modern_scene_render_lateral(const Dm1ModernScene *scene,
+    const Dm1ModernCamera *camera,const Dm1ModernFrame *frame,
+    int centerWidth,Dm1ModernScene *workspace);
+/* As above, with an off-center source viewport. The source camera is
+ * projected at centerLeft + centerWidth/2 in the output frame. */
+int dm1_modern_scene_render_lateral_at(const Dm1ModernScene *scene,
+    const Dm1ModernCamera *camera,const Dm1ModernFrame *frame,
+    int centerLeft,int centerWidth,Dm1ModernScene *workspace);
 /* Apply a same-frame 224x136 PC34 static ownership page to a 2x Modern
  * render. Geometric depth, colors, velocity and object material IDs remain
  * intact. Values are 0 source object, 1 wall, 2 floor, 3 ceiling. */

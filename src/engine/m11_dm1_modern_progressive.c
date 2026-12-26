@@ -19,6 +19,114 @@
 enum { SOURCE_W = 224, SOURCE_H = 136, VIEW_Y = 33,
        BASE_W = 640, BASE_H = 400 };
 
+enum { LATERAL_W=712,LATERAL_H=200,LATERAL_CENTER_X=196,
+       LATERAL_VIEW_CENTER=308 };
+
+/* The source draw receipts cover only the central viewport. Walk every side
+ * ray through the original map and reject any potentially visible Thing,
+ * door or special terrain. This keeps unsupported objects from disappearing
+ * in an invented side view. Wall cells terminate the walk. */
+int M11_Dm1ModernLateralSourceVisible(const M11_GameViewState *view,
+                                     const Dm1ModernCamera *camera)
+{
+    if(!view||!camera)return 0;
+    const struct DungeonDatState_Compat *d=view->world.dungeon;
+    const struct DungeonThings_Compat *things=view->world.things;
+    if(!d||!d->loaded||!d->maps||!d->tiles||!things||
+       view->world.party.mapIndex<0||view->world.party.mapIndex>=d->header.mapCount||
+       M11_GameView_GetDm1ProjectileDrawCount()||M11_GameView_GetDm1ProjectileDrawOverflow())
+        return 0;
+    int mapIndex=view->world.party.mapIndex;
+    const struct DungeonMapDesc_Compat *map=&d->maps[mapIndex];
+    const unsigned char *tiles=d->tiles[mapIndex].squareData;
+    if(!tiles||map->width<1||map->height<1||!isfinite(camera->x)||!isfinite(camera->z)||
+       camera->x<0||camera->z<0||camera->x>=map->width||camera->z>=map->height||
+       !isfinite(camera->yawRadians)||!isfinite(camera->fieldOfViewRadians)||
+       camera->fieldOfViewRadians<=0.1f||camera->fieldOfViewRadians>=3.0f)return 0;
+    float fx=cosf(camera->yawRadians),fz=sinf(camera->yawRadians);
+    float focal=SOURCE_W/(2.0f*tanf(camera->fieldOfViewRadians*0.5f));
+    for(int px=0;px<LATERAL_W;px++){
+        if(px>=LATERAL_CENTER_X && px<LATERAL_CENTER_X+320)continue;
+        float slope=((float)px+0.5f-LATERAL_VIEW_CENTER)/focal;
+        float dx=fx-fz*slope,dz=fz+fx*slope;
+        int x=(int)floorf(camera->x),z=(int)floorf(camera->z);
+        int sx=dx<0?-1:1,sz=dz<0?-1:1;
+        float deltaX=fabsf(dx)>0.00001f?fabsf(1.0f/dx):1.0e30f;
+        float deltaZ=fabsf(dz)>0.00001f?fabsf(1.0f/dz):1.0e30f;
+        float edgeX=(sx>0?x+1.0f-camera->x:camera->x-x)*deltaX;
+        float edgeZ=(sz>0?z+1.0f-camera->z:camera->z-z)*deltaZ;
+        for(int step=0;step<2*DM1_MODERN_GRID_SIZE+2;step++){
+            if(x<0||z<0||x>=map->width||z>=map->height)break;
+            unsigned element=(tiles[x*map->height+z]&DUNGEON_SQUARE_MASK_TYPE)>>5;
+            if(element!=DUNGEON_ELEMENT_WALL&&element!=DUNGEON_ELEMENT_CORRIDOR)return 0;
+            unsigned short thing=F0511_DUNGEON_GetSquareFirstThing_Compat(d,things,mapIndex,x,z);
+            if(thing!=THING_NONE&&thing!=THING_ENDOFLIST)return 0;
+            if(element==DUNGEON_ELEMENT_WALL)break;
+            if(edgeX<edgeZ){x+=sx;edgeX+=deltaX;}
+            else {z+=sz;edgeZ+=deltaZ;}
+            if(step==2*DM1_MODERN_GRID_SIZE+1)return 0;
+        }
+    }
+    return 1;
+}
+
+static uint64_t lateral_hash(uint64_t hash,const void *data,size_t size)
+{
+    const uint8_t *p=(const uint8_t *)data;
+    while(size--){hash^=*p++;hash*=UINT64_C(1099511628211);}
+    return hash;
+}
+
+int M11_Dm1ModernQueueLateral(const M11_GameViewState *view,
+    const Dm1ModernScene *scene,const Dm1ModernCamera *camera,float exposure)
+{
+    static Dm1ModernScene workspace;
+    static float hdr[LATERAL_W*LATERAL_H*3],depth[LATERAL_W*LATERAL_H];
+    static float normal[LATERAL_W*LATERAL_H*3],velocity[LATERAL_W*LATERAL_H*2];
+    static uint16_t ids[LATERAL_W*LATERAL_H];
+    static uint8_t rgba[LATERAL_W*LATERAL_H*4];
+    static uint64_t cached;
+    static int valid;
+    Dm1ModernFrame frame={LATERAL_W,LATERAL_H,hdr,depth,normal,velocity,ids};
+    Dm1ModernCamera side;
+    if(!M11_Render_Dm1LateralRequested()||!view||!scene||!camera||
+       view->presentationMode!=M12_PRESENTATION_V22_MODERN||
+       strcmp(view->sourceId,"dm1")||!M11_Dm1ModernLateralSourceVisible(view,camera))return 0;
+    uint64_t hash=UINT64_C(1469598103934665603);
+#define HASH_FIELD(field) hash=lateral_hash(hash,&scene->field,sizeof(scene->field))
+    HASH_FIELD(solid);HASH_FIELD(materialId);HASH_FIELD(sourceClass);
+    HASH_FIELD(sourceSmoothSurfaces);
+    HASH_FIELD(materials);HASH_FIELD(lightDirection);HASH_FIELD(lightColor);
+    HASH_FIELD(lightIntensity);HASH_FIELD(sourceCeilingBounce);
+    HASH_FIELD(pointLightPosition);HASH_FIELD(pointLightColor);
+    HASH_FIELD(pointLightIntensity);HASH_FIELD(pointLightRadius);
+    HASH_FIELD(pointLightPhysical);HASH_FIELD(pointShadowSoftnessRadians);
+    HASH_FIELD(environment);HASH_FIELD(environmentColor);HASH_FIELD(atmosphere);
+    HASH_FIELD(floorMaterialId);HASH_FIELD(ceilingMaterialId);
+#undef HASH_FIELD
+    hash=lateral_hash(hash,&camera->x,sizeof(camera->x));
+    hash=lateral_hash(hash,&camera->z,sizeof(camera->z));
+    hash=lateral_hash(hash,&camera->yawRadians,sizeof(camera->yawRadians));
+    hash=lateral_hash(hash,&camera->fieldOfViewRadians,sizeof(camera->fieldOfViewRadians));
+    hash=lateral_hash(hash,&exposure,sizeof(exposure));
+    if(!valid||hash!=cached){
+        side=*camera;
+        side.previousX=side.x;side.previousZ=side.z;
+        side.previousYawRadians=side.yawRadians;
+        side.jitterX=side.previousJitterX=0.0f;
+        /* The 136-line source viewport begins at Y=33 on the 200-line
+         * canvas. Its optical center is therefore at canvas Y=101. */
+        side.jitterY=side.previousJitterY=1.0f;
+        valid=0;
+        if(!dm1_modern_scene_render_lateral_at(scene,&side,&frame,
+              LATERAL_CENTER_X,SOURCE_W,&workspace)||
+           !dm1_modern_tonemap_rgba8(&frame,rgba,LATERAL_W*4,exposure))return 0;
+        cached=hash;valid=1;
+    }
+    return M11_Render_QueueDm1LateralRGBA(rgba,LATERAL_W,LATERAL_H,
+                                         LATERAL_CENTER_X,320);
+}
+
 int M11_Dm1ModernProgressiveScaleForSize(int width,int height)
 {
     const int scales[]={4,6,8,10,12};
@@ -705,6 +813,7 @@ int M11_Dm1ModernProgressiveComposeAtScale(const M11_GameViewState *view,
     if(itemMask)for(unsigned i=0;i<64;i++)
         if(itemBound[i])*itemMask|=UINT64_C(1)<<i;
     if(panelBound)*panelBound=doorPresented;
+    (void)M11_Dm1ModernQueueLateral(view,&scene,&camera,1.0f);
     return 1;
 }
 

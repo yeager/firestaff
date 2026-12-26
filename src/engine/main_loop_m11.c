@@ -4671,6 +4671,7 @@ ownership_verified:
         int requestedFilter = M11_Render_GetScaleFilter();
         if (requestedFilter != M11_SCALE_FILTER_LINEAR)
             (void)M11_Render_SetScaleFilter(M11_SCALE_FILTER_LINEAR);
+        (void)M11_Dm1ModernQueueLateral(view,&scene,&camera,toneExposure);
         previousEligible = M11_Render_PresentRGBA(composed, OUT_W, OUT_H) == M11_RENDER_OK;
         if (requestedFilter != M11_SCALE_FILTER_LINEAR)
             (void)M11_Render_SetScaleFilter(requestedFilter);
@@ -4759,6 +4760,7 @@ static int m11_present_game_frame(const M11_GameViewState* gameView,
 
     /* DM1's authored Modern canvas retains its proportions on 32:9.
      * Other game renderers and original presentation keep their own policy. */
+    M11_Render_ClearDm1Lateral();
     M11_Render_SetDm1ModernCanvasFit(gameView &&
         gameView->presentationMode == M12_PRESENTATION_V22_MODERN &&
         (gameView->sourceKind == M11_GAME_SOURCE_BUILTIN_CATALOG ||

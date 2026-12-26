@@ -314,6 +314,11 @@ int  M11_Render_GetDisplayAspectMode(void);
  * preference. Modern retains the authored canvas proportions on ultrawide
  * displays until a wider scene composition is available. */
 void M11_Render_SetDm1ModernCanvasFit(int enabled);
+/* Optional world-only bands behind the fitted central DM1 canvas. */
+int M11_Render_Dm1LateralRequested(void);
+void M11_Render_ClearDm1Lateral(void);
+int M11_Render_QueueDm1LateralRGBA(const uint8_t *rgba,int width,int height,
+                                   int centerX,int centerWidth);
 void M11_Render_ResolvePresentationPolicy(int modern, int selectedAspect,
                                         int selectedScale, int integerScaling,
                                         int *aspect, int *scale, int *integer);

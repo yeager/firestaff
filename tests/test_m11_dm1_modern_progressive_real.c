@@ -114,6 +114,50 @@ int main(void)
             &view.world.dungeon->maps[view.world.party.mapIndex],palette6) ||
        M11_Render_SetIndexedPaletteRgb6(palette6)!=M11_RENDER_OK) goto done;
     view.presentationMode=M12_PRESENTATION_V22_MODERN;
+    /* The side pass may use only source-empty, ordinary wall/corridor rays.
+     * This original PC34 pose has no side Things. The central source canvas
+     * remains the only interactive region. */
+    {
+        static Dm1ModernScene scene;
+        Dm1ModernCamera camera={0};
+        view.world.party.mapIndex=0;view.world.newPartyMapIndex=0;
+        view.world.party.mapX=0;view.world.party.mapY=5;view.world.party.direction=2;
+        M11_GameView_Draw(&view,indexed,320,200);
+        camera.x=0.5f;camera.z=5.5f;camera.yawRadians=1.570796327f;
+        camera.previousX=camera.x;camera.previousZ=camera.z;
+        camera.previousYawRadians=camera.yawRadians;camera.fieldOfViewRadians=1.10f;
+        if(!M11_Dm1ModernLateralSourceVisible(&view,&camera))goto done;
+        unsigned char *tile=&view.world.dungeon->tiles[0].squareData[
+            view.world.party.mapX*view.world.dungeon->maps[0].height+view.world.party.mapY];
+        unsigned char saved=*tile;
+        *tile=(unsigned char)((saved&31u)|(DUNGEON_ELEMENT_PIT<<5));
+        int rejected=!M11_Dm1ModernLateralSourceVisible(&view,&camera);
+        *tile=saved;
+        if(!rejected)goto done;
+        M11_Render_Shutdown();
+        if(M11_Render_Init(1600,450,M11_SCALE_FIT)!=M11_RENDER_OK ||
+           M11_Render_SetDisplayAspectMode(M11_DISPLAY_ASPECT_32_9)!=M11_RENDER_OK)goto done;
+        M11_Render_SetDm1ModernCanvasFit(1);
+        dm1_modern_scene_init(&scene);
+        const struct DungeonMapDesc_Compat *map=&view.world.dungeon->maps[0];
+        for(int z=0;z<DM1_MODERN_GRID_SIZE;z++)for(int x=0;x<DM1_MODERN_GRID_SIZE;x++){
+            int solid=1;
+            if(x<map->width&&z<map->height){
+                unsigned element=view.world.dungeon->tiles[0].squareData[x*map->height+z]>>5;
+                solid=element!=DUNGEON_ELEMENT_CORRIDOR;
+            }
+            if(!dm1_modern_scene_set_cell(&scene,x,z,solid,0))goto done;
+        }
+        if(!M11_Dm1ModernQueueLateral(&view,&scene,&camera,1.0f) ||
+           M11_Render_PresentRGBA(rgba,1280,800)!=M11_RENDER_OK)goto done;
+        int fx,fy;
+        if(!M11_Render_MapWindowToFramebuffer(800,225,&fx,&fy) ||
+           fx<638||fx>641||fy<398||fy>401 ||
+           M11_Render_MapWindowToFramebuffer(10,225,&fx,&fy))goto done;
+        M11_Render_Shutdown();
+        if(M11_Render_Init(640,400,M11_SCALE_2X)!=M11_RENDER_OK)goto done;
+        if(M11_Render_SetIndexedPaletteRgb6(palette6)!=M11_RENDER_OK)goto done;
+    }
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
     int gpuTest=getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU")!=NULL;
     if(gpuTest){

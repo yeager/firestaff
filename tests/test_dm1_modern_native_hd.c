@@ -122,6 +122,117 @@ done:
  free(history.hdrRgb);free(history.depth);free(history.normalXyz);free(history.materialId);
  free(scratch);return result;
 }
+static Dm1ModernScene lateralScene,lateralWorkspace;
+static uint8_t invalidSourcePage[224*136];
+static float lateralHdr[160*45*3],lateralDepth[160*45],lateralNormal[160*45*3],
+             lateralVelocity[160*45*2];
+static uint16_t lateralId[160*45];
+static float referenceHdr[160*45*3],referenceDepth[160*45],referenceNormal[160*45*3],
+             referenceVelocity[160*45*2];
+static uint16_t referenceId[160*45];
+static float centerHdr[72*45*3],centerDepth[72*45],centerNormal[72*45*3],
+             centerVelocity[72*45*2];
+static uint16_t centerId[72*45];
+
+static int check_lateral_world(void)
+{
+ Dm1ModernCamera camera={5.5f,5.5f,0.0f,5.4f,5.5f,0.0f,1.1f,0.25f,0.0f,0.0f,0.0f};
+ Dm1ModernCamera wide=camera;
+ Dm1ModernFrame lateral={160,45,lateralHdr,lateralDepth,lateralNormal,lateralVelocity,lateralId};
+ Dm1ModernFrame reference={160,45,referenceHdr,referenceDepth,referenceNormal,referenceVelocity,referenceId};
+ Dm1ModernFrame center={72,45,centerHdr,centerDepth,centerNormal,centerVelocity,centerId};
+ dm1_modern_scene_init(&lateralScene);
+ for(int x=1;x<=10;x++){
+  CHECK(dm1_modern_scene_set_cell(&lateralScene,x,3,1,0));
+  CHECK(dm1_modern_scene_set_cell(&lateralScene,x,8,1,0));
+ }
+ for(int z=3;z<=8;z++)CHECK(dm1_modern_scene_set_cell(&lateralScene,7,z,1,0));
+ /* A bogus screen-space page and primitive must never be sampled in the
+  * lateral view. The center is prefilled to detect any accidental writes. */
+ memset(invalidSourcePage,255,sizeof(invalidSourcePage));
+ lateralScene.sourceSurfaceOwner=invalidSourcePage;
+ lateralScene.sourceSurfaceOwnerStride=224;
+ lateralScene.primitiveCount=1;
+ for(int i=0;i<160*45;i++){lateralDepth[i]=-123.0f;lateralId[i]=65535u;}
+ CHECK(dm1_modern_scene_render_lateral(&lateralScene,&camera,&lateral,72,&lateralWorkspace));
+ CHECK(lateralScene.sourceSurfaceOwner==invalidSourcePage && lateralScene.primitiveCount==1);
+ CHECK(!lateralWorkspace.sourceSurfaceOwner && !lateralWorkspace.primitiveCount);
+ wide.fieldOfViewRadians=2.0f*atanf(tanf(camera.fieldOfViewRadians*0.5f)*160.0f/72.0f);
+ CHECK(dm1_modern_scene_render(&lateralWorkspace,&wide,&reference));
+ CHECK(dm1_modern_scene_render(&lateralWorkspace,&camera,&center));
+ int sideSamples=0,nearSide=0;
+ for(int y=0;y<45;y++)for(int x=0;x<160;x++){
+  int i=y*160+x;
+  if(x>=44 && x<116){
+   int j=y*72+x-44;
+   CHECK(lateralDepth[i]==-123.0f && lateralId[i]==65535u);
+   CHECK(fabsf(referenceDepth[i]-centerDepth[j])<0.0002f);
+  }else{
+   CHECK(lateralId[i]==referenceId[i]);
+   CHECK(fabsf(lateralDepth[i]-referenceDepth[i])<0.0002f);
+   CHECK(lateralDepth[i]>0.0f && isfinite(lateralDepth[i]));
+   for(int c=0;c<3;c++)
+    CHECK(fabsf(lateralHdr[i*3+c]-referenceHdr[i*3+c])<0.0002f);
+   sideSamples++;
+   if(lateralDepth[i]<1.5f)nearSide++;
+  }
+ }
+ CHECK(sideSamples && nearSide);
+ /* The DM1 viewport sits left of the HUD in the central canvas. The
+  * shifted optical center must retain exactly the same source projection. */
+ for(int i=0;i<160*45;i++){lateralDepth[i]=-123.0f;lateralId[i]=65535u;}
+ CHECK(dm1_modern_scene_render_lateral_at(&lateralScene,&camera,&lateral,
+                                         21,72,&lateralWorkspace));
+ wide=camera;
+ wide.fieldOfViewRadians=2.0f*atanf(tanf(camera.fieldOfViewRadians*0.5f)*160.0f/72.0f);
+ wide.jitterX+=21.0f+36.0f-80.0f;
+ wide.previousJitterX+=21.0f+36.0f-80.0f;
+ CHECK(dm1_modern_scene_render(&lateralWorkspace,&wide,&reference));
+ for(int y=0;y<45;y++)for(int x=0;x<160;x++){
+  int i=y*160+x;
+  if(x>=21 && x<93){
+   CHECK(lateralDepth[i]==-123.0f && lateralId[i]==65535u);
+   CHECK(fabsf(referenceDepth[i]-centerDepth[y*72+x-21])<0.0002f);
+  }else CHECK(fabsf(lateralDepth[i]-referenceDepth[i])<0.0002f);
+ }
+ /* An open grid edge still has a finite virtual wall in the side pass. */
+ for(int z=1;z<DM1_MODERN_GRID_SIZE-1;z++)
+  CHECK(dm1_modern_scene_set_cell(&lateralScene,DM1_MODERN_GRID_SIZE-1,z,0,0));
+ camera.x=(float)DM1_MODERN_GRID_SIZE-1.5f;camera.z=5.5f;
+ camera.previousX=camera.x;camera.previousZ=camera.z;
+ CHECK(dm1_modern_scene_render_lateral(&lateralScene,&camera,&lateral,72,&lateralWorkspace));
+ CHECK(fabsf(lateralDepth[22*160+43]-1.5f)<0.0002f);
+ CHECK(!dm1_modern_scene_render_lateral(&lateralScene,&camera,&lateral,71,&lateralWorkspace));
+ CHECK(!dm1_modern_scene_render_lateral(&lateralScene,&camera,&lateral,72,&lateralScene));
+ return 0;
+}
+
+static int check_lateral_parallel(void)
+{
+ const int w=896,h=544,center=400;
+ size_t count=(size_t)w*h;
+ Dm1ModernCamera camera={5.5f,5.5f,0.0f,5.5f,5.5f,0.0f,1.1f,0,0,0,0};
+ Dm1ModernFrame frame={w,h,NULL,NULL,NULL,NULL,NULL};
+ int ok=0;
+ frame.hdrRgb=calloc(count*3,sizeof(float));frame.depth=calloc(count,sizeof(float));
+ frame.normalXyz=calloc(count*3,sizeof(float));frame.velocityXy=calloc(count*2,sizeof(float));
+ frame.materialId=calloc(count,sizeof(uint16_t));
+ if(!frame.hdrRgb||!frame.depth||!frame.normalXyz||!frame.velocityXy||!frame.materialId)goto done;
+ dm1_modern_scene_init(&lateralScene);
+ for(size_t i=0;i<count;i++)frame.depth[i]=-1.0f;
+ if(!dm1_modern_scene_render_lateral(&lateralScene,&camera,&frame,center,&lateralWorkspace))goto done;
+ for(int y=0;y<h;y++)for(int x=0;x<w;x++){
+  float d=frame.depth[(size_t)y*w+x];
+  if(x>=(w-center)/2 && x<(w+center)/2){if(d!=-1.0f)goto done;}
+  else if(!isfinite(d)||d<=0.0f)goto done;
+ }
+ ok=1;
+done:
+ free(frame.hdrRgb);free(frame.depth);free(frame.normalXyz);
+ free(frame.velocityXy);free(frame.materialId);
+ return ok?0:1;
+}
+
 int main(void)
 {
  /* Check the largest targets without allocating their history buffers. */
@@ -135,6 +246,8 @@ int main(void)
  CHECK(!dm1_modern_source_pixel_scale(INT_MAX,INT_MAX));
  CHECK(!dm1_modern_source_pixel_scale(2688,1360));
  CHECK(dm1_modern_source_pixel_scale(2688,1632)==12);
+ CHECK(!check_lateral_world());
+ CHECK(!check_lateral_parallel());
  CHECK(!run(448,272,2));CHECK(!run(896,544,4));CHECK(!run(1344,816,6));
  puts("PASS native 448, 896 and 1344 ownership, visibility, temporal detail and panel slices");
  return 0;

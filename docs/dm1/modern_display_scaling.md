@@ -2,25 +2,27 @@
 
 The Modern DM1 canvas retains its authored proportions when the 32:9
 preference is selected. Rendering and pointer mapping use the same fitted
-destination rectangle, including on high-density displays. The saved display
+central rectangle, including on high-density displays. The saved display
 preference remains unchanged. Original mode and other games retain their
 existing presentation policy.
 
-The 4K and 32:9 tests exercise drawable dimensions up to 7680 × 2160 and
-logical-to-drawable pointer mapping. The current scene and HUD remain a
-central 16:10 composition with pillarboxes on ultrawide displays. Filling
-the side bands with a genuine wider dungeon view requires independent
-world-space visibility and HUD composition.
+On a drawable at least 32:9, the presenter can fill the side bands with
+world-space wall, floor and ceiling shading. The central 320×200 source canvas
+and HUD retain their existing placement and input mapping. The side pass
+projects from the central viewport's optical center, which sits left of the
+HUD. It rejects a pose when a side ray encounters source Things, doors,
+special terrain or active projectiles. Rejected poses retain the fitted
+central canvas and pillarboxes.
 
-On larger fitted drawables, the partial Modern presenter selects a source
-scale of 6, 8, 10 or 12. The largest canvas is 3840 × 2400, with a
-2688 × 1632 dungeon viewport. A 3840 × 2160 drawable fits and downsamples
-that canvas. The high-resolution path requires the GPU; allocation or
-presentation failure restores the established presenter. The full-scene
-presenter retains its 896 × 544 viewport and can use GPU supersampling.
-The CPU fallback shades independent columns with up to eight SDL workers.
-Set `FIRESTAFF_DM1_CPU_WORKERS` to 1–8 to tune this limit.
+The side pass is CPU-rendered at a bounded 712×200 resolution, cached until
+the camera, lighting or relevant scene inputs change, and linearly scaled by
+SDL. It has no GPU implementation or side-object meshes yet. The central
+Modern scene keeps its independent native-scale CPU/GPU rendering. The
+side pass is an optional presentation enhancement and does not change
+gameplay coordinates or visibility rules.
 
-These are bounded render sizes. Actual frame rates depend on the GPU,
-readback and composition costs. Physical 4K performance has not yet been
-measured.
+The aspect tests cover 4K and 7680×2160 drawable dimensions, HiDPI mapping
+and the central input transform. The PC34 integration test exercises a
+source-empty side view at map 0 (0,5,S) and rejects a special-terrain control.
+The scene tests compare off-center projection and depth with an independently
+rendered wide reference.

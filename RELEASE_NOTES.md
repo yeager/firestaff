@@ -9,6 +9,8 @@
 
 - Fix DM2 poison damage with no champion being recruited and preserve
   the active hero damage timer when processing poison.
+- Fill verified empty 32:9 Modern DM1 side bands with cached world-surface shading, keeping the central HUD and pointer mapping intact.
+
 - Scale the partial Modern DM1 GPU viewport up to 2688 × 1632 for 4K
   drawables, with a bounded fallback when high-resolution rendering fails.
 

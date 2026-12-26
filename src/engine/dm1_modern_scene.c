@@ -1013,7 +1013,7 @@ static float wall_hit(const Dm1ModernScene *s,float x,float z,float dx,float dz,
  float deltaZ=fabsf(dz)>0.00001f?fabsf(1.0f/dz):1.0e30f;
  float edgeX=(sx>0?cx+1.0f-x:x-cx)*deltaX;
  float edgeZ=(sz>0?cz+1.0f-z:z-cz)*deltaZ;
- for(k=0;k<64;k++){
+ for(k=0;k<2*DM1_MODERN_GRID_SIZE+2;k++){
   float distance;int side;
   if(edgeX<edgeZ){distance=edgeX;edgeX+=deltaX;cx+=sx;side=0;}
   else{distance=edgeZ;edgeZ+=deltaZ;cz+=sz;side=1;}
@@ -1022,7 +1022,7 @@ static float wall_hit(const Dm1ModernScene *s,float x,float z,float dx,float dz,
    /* F0151 supplies a virtual wall beyond an open source boundary. The GL
     * mesh emits this face for source-owned views; the ray marcher must stop
     * at the same plane instead of shading floor outside the dungeon. */
-   if(s->sourceSurfaceOwner&&previousX>=0&&previousZ>=0&&
+   if((s->sourceSurfaceOwner||s->worldBoundaryWalls)&&previousX>=0&&previousZ>=0&&
       previousX<DM1_MODERN_GRID_SIZE&&previousZ<DM1_MODERN_GRID_SIZE&&
       !s->solid[previousZ][previousX]){
     *hitX=x+dx*distance;*hitZ=z+dz*distance;
@@ -1371,12 +1371,13 @@ int dm1_modern_scene_apply_source_static_ownership(Dm1ModernFrame *frame,
  * owns its shading cache; the source pages and shadow table are read-only. */
 static int render_columns(const Dm1ModernScene *s,const Dm1ModernCamera *camera,
     const Dm1ModernFrame *frame,int begin,int end,int sourceScale,
-    float fx,float fz,float focal,
+    int skipBegin,int skipEnd,float fx,float fz,float focal,
     const float *pointShadowValues,const float *wallTarget)
 {
  EnvironmentDiffuseCache environmentCache={0};
  float plane=tanf(camera->fieldOfViewRadians*0.5f);
  for(int px=begin;px<end;px++){
+  if(px>=skipBegin && px<skipEnd)continue;
   float sx=(2.0f*(px+0.5f-camera->jitterX)/frame->width-1.0f)*plane;
   float dx=fx-fz*sx,dz=fz+fx*sx;
   float hitX=0.0f,hitZ=0.0f,wallN[3]={0.0f,0.0f,0.0f},wallDistance;
@@ -1528,7 +1529,7 @@ typedef struct Dm1ColumnWork {
  const Dm1ModernScene *scene;
  const Dm1ModernCamera *camera;
  const Dm1ModernFrame *frame;
- int begin,end,sourceScale;
+ int begin,end,sourceScale,skipBegin,skipEnd;
  float fx,fz,focal;
  const float *pointShadow,*wallTarget;
  int result;
@@ -1537,13 +1538,14 @@ static int SDLCALL render_columns_worker(void *arg)
 {
  Dm1ColumnWork *w=(Dm1ColumnWork *)arg;
  w->result=render_columns(w->scene,w->camera,w->frame,w->begin,w->end,
-     w->sourceScale,w->fx,w->fz,w->focal,w->pointShadow,w->wallTarget);
+     w->sourceScale,w->skipBegin,w->skipEnd,w->fx,w->fz,w->focal,
+     w->pointShadow,w->wallTarget);
  return 0;
 }
 #endif
 
-int dm1_modern_scene_render(const Dm1ModernScene *s,const Dm1ModernCamera *camera,
-                            const Dm1ModernFrame *frame){
+static int scene_render_region(const Dm1ModernScene *s,const Dm1ModernCamera *camera,
+                            const Dm1ModernFrame *frame,int skipBegin,int skipEnd){
  float fx,fz,plane,focal;
  float pointShadow[DM1_MODERN_POINT_SHADOW_BINS];
  float wallTarget[256];
@@ -1582,13 +1584,14 @@ int dm1_modern_scene_render(const Dm1ModernScene *s,const Dm1ModernCamera *camer
  }
  if(workers>8)workers=8;
  if(workers>frame->width)workers=frame->width;
- if(workers>1 && (size_t)frame->width*frame->height>=896u*544u){
+ if(workers>1 && (size_t)frame->width*frame->height>=
+    (skipEnd>skipBegin?65536u:896u*544u)){
   Dm1ColumnWork work[8];
   SDL_Thread *threads[8]={0};
   int ok=1;
   for(int i=0;i<workers;i++){
    work[i]=(Dm1ColumnWork){s,camera,frame,i*frame->width/workers,
-       (i+1)*frame->width/workers,sourceScale,fx,fz,focal,
+       (i+1)*frame->width/workers,sourceScale,skipBegin,skipEnd,fx,fz,focal,
        pointShadowValues,wallTarget,0};
    if(i)threads[i]=SDL_CreateThread(render_columns_worker,"DM1 shading",&work[i]);
   }
@@ -1600,7 +1603,7 @@ int dm1_modern_scene_render(const Dm1ModernScene *s,const Dm1ModernCamera *camer
   if(!ok)return 0;
  }else
 #endif
- if(!render_columns(s,camera,frame,0,frame->width,sourceScale,
+ if(!render_columns(s,camera,frame,0,frame->width,sourceScale,skipBegin,skipEnd,
                     fx,fz,focal,pointShadowValues,wallTarget))return 0;
  if(!draw_primitives(s,camera,frame,fx,fz,focal,pointShadowValues,
                      &environmentCache))return 0;
@@ -1623,6 +1626,71 @@ int dm1_modern_scene_render(const Dm1ModernScene *s,const Dm1ModernCamera *camer
    }
  }
  return dm1_modern_contact_shadows(s,camera,frame);
+}
+
+int dm1_modern_scene_render(const Dm1ModernScene *s,const Dm1ModernCamera *camera,
+                            const Dm1ModernFrame *frame)
+{
+ return scene_render_region(s,camera,frame,0,0);
+}
+
+int dm1_modern_scene_render_lateral_at(const Dm1ModernScene *scene,
+    const Dm1ModernCamera *camera,const Dm1ModernFrame *frame,
+    int centerLeft,int centerWidth,Dm1ModernScene *workspace)
+{
+ Dm1ModernCamera wide;
+ float plane,shift;
+ if(!scene||!camera||!frame||!workspace||scene==workspace||
+    frame->width<=0||frame->height<=0||centerWidth<=0||
+    centerWidth>=frame->width||centerLeft<0||
+    centerLeft>frame->width-centerWidth||
+    !isfinite(camera->x)||!isfinite(camera->z)||
+    camera->x<0.0f||camera->z<0.0f||
+    camera->x>=DM1_MODERN_GRID_SIZE||camera->z>=DM1_MODERN_GRID_SIZE||
+    !isfinite(camera->yawRadians)||!isfinite(camera->previousX)||
+    !isfinite(camera->previousZ)||!isfinite(camera->previousYawRadians)||
+    !isfinite(camera->jitterX)||!isfinite(camera->jitterY)||
+    !isfinite(camera->previousJitterX)||!isfinite(camera->previousJitterY)||
+    !isfinite(camera->fieldOfViewRadians)||camera->fieldOfViewRadians<=0.1f||
+    camera->fieldOfViewRadians>=3.0f)return 0;
+ plane=tanf(camera->fieldOfViewRadians*0.5f)*
+       ((float)frame->width/(float)centerWidth);
+ wide=*camera;
+ shift=(float)centerLeft+0.5f*(float)centerWidth-0.5f*(float)frame->width;
+ wide.jitterX+=shift;
+ wide.previousJitterX+=shift;
+ wide.fieldOfViewRadians=2.0f*atanf(plane);
+ if(!isfinite(wide.fieldOfViewRadians)||wide.fieldOfViewRadians>=3.0f)return 0;
+ /* The PC34 pages and primitive masks are screen-space data for the
+  * central source view. They cannot establish visibility in lateral rays.
+  * The lateral pass therefore renders world surfaces only. */
+ *workspace=*scene;
+ workspace->worldBoundaryWalls=1;
+ workspace->sourceSurfaceOwner=NULL;
+ workspace->sourceSurfaceOwnerStride=0;
+ workspace->sourceWallOrnamentsRgba=NULL;
+ workspace->sourceSurfaceDetail=NULL;
+ workspace->sourceSurfaceLuminance=NULL;
+ workspace->sourceWallLuminance=0;
+ workspace->sourceWallTemporal=0;
+ workspace->sourceDoorLuminance=0;
+ workspace->sourceStaticHdrScale=1.0f;
+ workspace->primitiveCount=0;
+ workspace->primitiveContactShadowStrength=0.0f;
+ /* The widened focal length equals the central view's focal length in
+  * pixels. The center is never written, so its original composition and
+  * history can be retained by the caller. */
+ return scene_render_region(workspace,&wide,frame,centerLeft,centerLeft+centerWidth);
+}
+
+int dm1_modern_scene_render_lateral(const Dm1ModernScene *scene,
+    const Dm1ModernCamera *camera,const Dm1ModernFrame *frame,
+    int centerWidth,Dm1ModernScene *workspace)
+{
+ if(!frame||centerWidth<=0||centerWidth>=frame->width||
+    ((frame->width-centerWidth)&1))return 0;
+ return dm1_modern_scene_render_lateral_at(scene,camera,frame,
+     (frame->width-centerWidth)/2,centerWidth,workspace);
 }
 
 int dm1_modern_scene_overlay_panel_preview(const Dm1ModernScene *s,

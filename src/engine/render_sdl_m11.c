@@ -81,6 +81,11 @@ typedef struct {
     SDL_Renderer* renderer;
     SDL_Texture*  texture;
     SDL_Texture*  nextViewportTexture;
+    SDL_Texture*  dm1LateralTexture;
+    unsigned char *dm1LateralPixels;
+    size_t dm1LateralCapacity;
+    int dm1LateralW,dm1LateralH,dm1LateralCenterX,dm1LateralCenterW;
+    int dm1LateralPending;
     SDL_Rect      nextViewportRect;
 #if defined(FIRESTAFF_EXPERIMENTAL_DM2_GPU_SCENE)
     DM2_V2_GPUFrameOwner dm2PreviewOwner;
@@ -1494,6 +1499,14 @@ void M11_Render_Shutdown(void) {
         return;
     }
     M11_Render_ClearNextViewportTexture();
+    if (g_state.dm1LateralTexture) {
+        SDL_DestroyTexture(g_state.dm1LateralTexture);
+        g_state.dm1LateralTexture = NULL;
+    }
+    g_state.dm1LateralPending = 0;
+    free(g_state.dm1LateralPixels);
+    g_state.dm1LateralPixels=NULL;
+    g_state.dm1LateralCapacity=0;
 #if defined(FIRESTAFF_EXPERIMENTAL_DM2_GPU_SCENE)
     dm2_v2_live_wall_batch_cache_destroy(&g_state.dm2WallCache);
     dm2_v2_gpu_frame_owner_destroy(&g_state.dm2PreviewOwner);
@@ -1836,6 +1849,102 @@ void M11_Render_ClearDm2V2LiveWallCache(void)
         dm2_v2_live_wall_batch_cache_destroy(&g_state.dm2WallCache);
 }
 #endif
+
+int M11_Render_Dm1LateralRequested(void)
+{
+    int ww,wh,dw,dh;
+    if (!g_state.initialised || !g_state.dm1_modern_canvas_fit ||
+        g_state.displayAspectMode != M11_DISPLAY_ASPECT_32_9 ||
+        g_state.presentationFillWindow || g_state.presentationFitWindow ||
+        !M11_Render_GetWindowAndDrawableSize(&ww,&wh,&dw,&dh)) return 0;
+    return (int64_t)dw * 9 >= (int64_t)dh * 32;
+}
+
+void M11_Render_ClearDm1Lateral(void)
+{
+    g_state.dm1LateralPending = 0;
+}
+
+int M11_Render_QueueDm1LateralRGBA(const uint8_t *rgba,int width,int height,
+                                   int centerX,int centerWidth)
+{
+#if SDL_VERSION_ATLEAST(3, 0, 0)
+    if (!rgba || width <= 0 || width > 8192 || height <= 0 ||
+        height > 4096 || centerX <= 0 ||
+        centerWidth <= 0 || centerX > width - centerWidth ||
+        centerX + centerWidth >= width || !M11_Render_Dm1LateralRequested())
+        return 0;
+    g_state.dm1LateralPending = 0;
+    if (!g_state.dm1LateralTexture || g_state.dm1LateralW != width ||
+        g_state.dm1LateralH != height) {
+        SDL_Texture *next=SDL_CreateTexture(g_state.renderer,SDL_PIXELFORMAT_RGBA32,
+            SDL_TEXTUREACCESS_STREAMING,width,height);
+        if (!next) return 0;
+        (void)SDL_SetTextureScaleMode(next,SDL_SCALEMODE_LINEAR);
+        if (g_state.dm1LateralTexture) SDL_DestroyTexture(g_state.dm1LateralTexture);
+        g_state.dm1LateralTexture=next;
+        g_state.dm1LateralW=width;g_state.dm1LateralH=height;
+    }
+    if (g_state.globalBrightness != 100) {
+        size_t bytes=(size_t)width*(size_t)height*4u;
+        if(bytes>g_state.dm1LateralCapacity) {
+            unsigned char *p=realloc(g_state.dm1LateralPixels,bytes);
+            if(!p)return 0;
+            g_state.dm1LateralPixels=p;
+            g_state.dm1LateralCapacity=bytes;
+        }
+        for(size_t i=0;i<bytes;i+=4u) {
+            for(int c=0;c<3;c++) {
+                int value=(rgba[i+c]*g_state.globalBrightness)/100;
+                g_state.dm1LateralPixels[i+c]=(unsigned char)(value>255?255:value);
+            }
+            g_state.dm1LateralPixels[i+3u]=rgba[i+3u];
+        }
+        rgba=g_state.dm1LateralPixels;
+    }
+    if (!SDL_UpdateTexture(g_state.dm1LateralTexture,NULL,rgba,width*4)) return 0;
+    g_state.dm1LateralCenterX=centerX;
+    g_state.dm1LateralCenterW=centerWidth;
+    g_state.dm1LateralPending=1;
+    return 1;
+#else
+    (void)rgba;(void)width;(void)height;(void)centerX;(void)centerWidth;
+    return 0;
+#endif
+}
+
+static int m11_draw_dm1_lateral(int centerX,int centerY,int centerW,int centerH)
+{
+#if SDL_VERSION_ATLEAST(3, 0, 0)
+    int outerX,outerY,outerW,outerH,ww,wh,dw,dh;
+    SDL_FRect src,dst;
+    int left=g_state.dm1LateralCenterX;
+    int right=left+g_state.dm1LateralCenterW;
+    if (!g_state.dm1LateralPending) return 1;
+    g_state.dm1LateralPending=0;
+    if (!g_state.dm1LateralTexture || !M11_Render_Dm1LateralRequested()) return 1;
+    if (!M11_Render_GetWindowAndDrawableSize(&ww,&wh,&dw,&dh) ||
+        M11_Render_ComputeFillWindowPresentationRect(
+            dw,dh,&outerX,&outerY,&outerW,&outerH) != M11_RENDER_OK) return 1;
+    /* The central canvas is fitted to the same full-height 32:9 desktop.
+     * Its source coordinates and pointer transform remain unchanged. */
+    outerW=(int)(((int64_t)outerH*32)/9);
+    outerX=(dw-outerW)/2;
+    if (outerW > dw || centerY != outerY || centerH != outerH ||
+        centerX <= outerX || centerX+centerW >= outerX+outerW) return 1;
+    src=(SDL_FRect){0,0,(float)left,(float)g_state.dm1LateralH};
+    dst=(SDL_FRect){(float)outerX,(float)outerY,(float)(centerX-outerX),(float)outerH};
+    if (!SDL_RenderTexture(g_state.renderer,g_state.dm1LateralTexture,&src,&dst)) return 0;
+    src=(SDL_FRect){(float)right,0,(float)(g_state.dm1LateralW-right),
+                   (float)g_state.dm1LateralH};
+    dst=(SDL_FRect){(float)(centerX+centerW),(float)outerY,
+        (float)(outerX+outerW-centerX-centerW),(float)outerH};
+    if (!SDL_RenderTexture(g_state.renderer,g_state.dm1LateralTexture,&src,&dst)) return 0;
+#else
+    (void)centerX;(void)centerY;(void)centerW;(void)centerH;
+#endif
+    return 1;
+}
 
 static int m11_draw_next_viewport_texture(int dest_x, int dest_y,
                                           int dest_w, int dest_h)
@@ -2825,6 +2934,8 @@ int M11_Render_PresentRGBA(const unsigned char* rgba,
     if (!SDL_RenderClear(g_state.renderer)) {
         return M11_RENDER_ERR_RENDERER;
     }
+    if (!m11_draw_dm1_lateral(destX,destY,destW,destH))
+        return M11_RENDER_ERR_RENDERER;
     destRect.x = (float)destX;
     destRect.y = (float)destY;
     destRect.w = (float)destW;
