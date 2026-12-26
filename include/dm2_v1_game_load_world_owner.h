@@ -689,6 +689,9 @@ typedef struct {
      * the static dungeon but allocated by later source effects (DB14/DB15). */
     uint16_t record_capacities[DM2_V1_RECORD_POOL_COUNT];
     DM2_V1_Party party;
+    /* SKWINDOS/dm2bya.cpp:3019-3041 keeps v1e0bb0 separate from
+     * c_hero::damagesuffered until SKW_PROCESS_PLAYERS_DAMAGE. */
+    int16_t source_pending_hero_damage[DM2_MAX_HEROES];
     int16_t leader_hand_record;
     DM2_V1_GameLoadMovementState movement;
     DM2_V1_GameLoadMoverecState moverec;

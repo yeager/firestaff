@@ -4375,3 +4375,11 @@ reuses the selected numbered slot, restores the dungeon owner, and commits
 the original save in memory. The lethal fixture exercises quit and a restart
 from an authenticated backup with a seeded prior slot. The host menu box is
 provisional. Last-session save handling and matched DOS visuals remain open.
+## DM2 DOS pending wounds across GAME_LOAD ownership
+
+Private poison and cloud callbacks now accumulate source pending wounds
+separately from the displayed damage field, following SKWINDOS
+`dm2bya.cpp:3019-3041`. The pending values transfer to the live owner on
+commit and are restored on callback rollback. The DOS startup gate verifies
+both callback paths and the lethal-defeat regression verifies processing
+after a seeded pending-wound transfer. These are in-memory fixtures.

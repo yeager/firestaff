@@ -295,6 +295,30 @@ int main(void)
     if (dm2_v1_runtime_all_heroes_defeated() ||
         !dm2_v1_runtime_get_source_hero_state(0u, &defeated) ||
         defeated.cur_hp <= 0) goto done;
+    /* A wound accumulated by a private GAME_LOAD callback must survive
+     * the owner transfer and be processed on the next live tick. */
+    dm2_v1_boot_startup_launch_cleanup(&launch);
+    memset(&launch, 0, sizeof(launch));
+    stage = 13;
+    if (!dm2_v1_boot_startup_launch_alloc(archive, &launch) ||
+        !launch.profile ||
+        !dm2_v1_boot_prepare_sksave_resume_path(&launch, save)) goto done;
+    candidate = (DM2_V1_GameLoadRuntimeSessionCandidate *)
+        launch.profile->game_load_runtime_session_candidate;
+    if (!candidate || candidate->party.hero[0].curHP <= 2) goto done;
+    {
+        int hp = candidate->party.hero[0].curHP;
+        int displayed = candidate->party.hero[0].damagesuffered;
+        candidate->source_pending_hero_damage[0] = 2;
+        if (!dm2_v1_boot_commit_sksave_resume_session(launch.profile) ||
+            !dm2_v1_runtime_get_source_hero_state(0u, &defeated) ||
+            defeated.cur_hp != hp || defeated.damage_suffered != displayed)
+            goto done;
+        dm2_v1_runtime_tick();
+        if (!dm2_v1_runtime_get_source_hero_state(0u, &defeated) ||
+            defeated.cur_hp != hp - 2 || defeated.damage_suffered != 2)
+            goto done;
+    }
     puts("PASS: authentic DOS defeat drop, bones, leader, all-dead, and rollback");
     result = 0;
 done:

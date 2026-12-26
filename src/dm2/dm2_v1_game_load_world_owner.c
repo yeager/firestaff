@@ -7217,6 +7217,7 @@ int dm2_v1_game_load_runtime_session_candidate_proceed_poison_timer(
     DM2_V1_TimerEntry next_timer;
     DM2_V1_TimerQueue queue_backup;
     DM2_V1_Party party_backup;
+    int16_t pending_backup[DM2_MAX_HEROES];
     DM2_V1_TimerEntry *timer_backup = NULL;
     int16_t *index_backup = NULL;
     int16_t timer_slot;
@@ -7246,6 +7247,8 @@ int dm2_v1_game_load_runtime_session_candidate_proceed_poison_timer(
     old_map = candidate->current_map;
     queue_backup = candidate->timer_queue;
     party_backup = candidate->party;
+    memcpy(pending_backup, candidate->source_pending_hero_damage,
+           sizeof(pending_backup));
     timer_backup = (DM2_V1_TimerEntry *)malloc(
         (size_t)candidate->timer_capacity * sizeof(*timer_backup));
     index_backup = (int16_t *)malloc(
@@ -7321,9 +7324,9 @@ int dm2_v1_game_load_runtime_session_candidate_proceed_poison_timer(
     if (wound < 1) wound = 1;
     receipt.wound_amount = (int16_t)(wound > INT16_MAX ? INT16_MAX : wound);
     if (hero->curHP != 0) {
-        int32_t pending = (int32_t)hero->damagesuffered + wound;
+        int32_t pending = (int32_t)candidate->source_pending_hero_damage[actor] + wound;
         if (pending > INT16_MAX) pending = INT16_MAX;
-        hero->damagesuffered = (int16_t)pending;
+        candidate->source_pending_hero_damage[actor] = (int16_t)pending;
     }
     hero->heroflag = (int16_t)((uint16_t)hero->heroflag | 0x2800u);
     counters = (int16_t)(counters - 1);
@@ -7370,6 +7373,8 @@ poison_rollback:
                (size_t)candidate->timer_capacity * sizeof(*index_backup));
         candidate->timer_queue = queue_backup;
         candidate->party = party_backup;
+        memcpy(candidate->source_pending_hero_damage, pending_backup,
+               sizeof(pending_backup));
         if (candidate->current_map != old_map)
             (void)dm2_v1_game_load_runtime_candidate_change_current_map(
                 candidate, old_map, 0);
@@ -8865,10 +8870,10 @@ static int16_t dm2_game_load_candidate_cloud_wound_party(
     hero = &candidate->party.hero[hero_idx];
     if (hero->curHP == 0)
         return 0;
-    pending = (int32_t)hero->damagesuffered + damage;
+    pending = (int32_t)candidate->source_pending_hero_damage[hero_idx] + damage;
     if (pending > INT16_MAX)
         pending = INT16_MAX;
-    hero->damagesuffered = (int16_t)pending;
+    candidate->source_pending_hero_damage[hero_idx] = (int16_t)pending;
     hero->heroflag = (int16_t)((uint16_t)hero->heroflag |
                                DM2_V1_HERO_FLAG_0800);
     return damage;
@@ -8960,6 +8965,7 @@ int dm2_v1_game_load_runtime_session_candidate_proceed_cloud_timer(
     DM2_V1_RecordPoolSet pool_backup;
     DM2_V1_GameLoadSoundOwner sound_backup;
     DM2_V1_Party party_backup;
+    int16_t pending_backup[DM2_MAX_HEROES];
     DM2_V1_DropRng rng_backup;
     uint8_t *caii_backup = NULL;
     size_t caii_bytes = 0u;
@@ -8998,6 +9004,8 @@ int dm2_v1_game_load_runtime_session_candidate_proceed_cloud_timer(
     }
     old_map = candidate->current_map;
     party_backup = candidate->party;
+    memcpy(pending_backup, candidate->source_pending_hero_damage,
+           sizeof(pending_backup));
     rng_backup = candidate->caii_rng;
     party_backed_up = 1;
     rng_backed_up = candidate->caii_rng_initialized;
@@ -9382,8 +9390,11 @@ cloud_rollback:
         candidate->sound_owner = sound_backup;
         memset(&sound_backup, 0, sizeof(sound_backup));
     }
-    if (party_backed_up)
+    if (party_backed_up) {
         candidate->party = party_backup;
+        memcpy(candidate->source_pending_hero_damage, pending_backup,
+               sizeof(pending_backup));
+    }
     if (rng_backed_up)
         candidate->caii_rng = rng_backup;
     if (candidate->current_map != old_map)
