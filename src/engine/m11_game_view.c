@@ -2273,6 +2273,7 @@ static uint8_t s_m11_dm1_progressive_door_pixels[224u * 136u];
 static uint8_t s_m11_dm1_progressive_creature_pixels[224u * 136u];
 static uint8_t s_m11_dm1_creature_background_owner[224u * 136u];
 static uint8_t s_m11_dm1_creature_background_index[224u * 136u];
+static uint8_t s_m11_dm1_creature_background_item[224u * 136u];
 static uint8_t s_m11_dm1_progressive_item_pixels[224u * 136u];
 static uint8_t s_m11_dm1_progressive_overlay_pixels[224u * 136u];
 static int s_m11_dm1_progressive_item_invalid;
@@ -68137,6 +68138,8 @@ static void m11_draw_viewport_background(const M11_GameViewState* state,
                sizeof(s_m11_dm1_progressive_creature_pixels));
         memset(s_m11_dm1_progressive_item_pixels, 0,
                sizeof(s_m11_dm1_progressive_item_pixels));
+        memset(s_m11_dm1_creature_background_item, 0,
+               sizeof(s_m11_dm1_creature_background_item));
         memset(s_m11_dm1_progressive_overlay_pixels, 0,
                sizeof(s_m11_dm1_progressive_overlay_pixels));
         s_m11_dm1_progressive_item_invalid=0;
@@ -75242,6 +75245,27 @@ static int m11_draw_item_sprite_material(const M11_GameViewState* state,
             framebuffer, fbW, fbH, plan.draw_x, plan.draw_y,
             plan.draw_w, plan.draw_h);
         presentation->destinationBeforeFNV1a = destinationBeforeFNV1a;
+        /* ReDMCSB DUNVIEW.C F0115:5109 draws the keyed floor item before
+         * the creature at :5627. Save only bare static pixels. A transparent
+         * texel cannot qualify because the subsequent opaque writer page
+         * must independently identify this exact item ordinal. */
+        if(presentation->floorItemLane && s_m11_dm1_modern_static_ownership.owner==state &&
+           s_m11_dm1_floor_item_draw_count<M11_DM1_FLOOR_ITEM_DRAW_MAX &&
+           plan.draw_x>=0 && plan.draw_y>=33 && plan.draw_x+plan.draw_w<=224 &&
+           plan.draw_y+plan.draw_h<=169 && fbW>=224 && fbH>=169){
+            for(int y=plan.draw_y;y<plan.draw_y+plan.draw_h;y++)
+                for(int x=plan.draw_x;x<plan.draw_x+plan.draw_w;x++){
+                    size_t at=(size_t)(y-33)*224u+(unsigned)x;
+                    if(!s_m11_dm1_modern_static_ownership.pixels[at] ||
+                       s_m11_dm1_progressive_item_pixels[at] ||
+                       s_m11_dm1_progressive_creature_pixels[at] ||
+                       s_m11_dm1_progressive_door_pixels[at] ||
+                       s_m11_dm1_progressive_overlay_pixels[at])continue;
+                    s_m11_dm1_creature_background_item[at]=
+                        (uint8_t)(s_m11_dm1_floor_item_draw_count+1u);
+                    s_m11_dm1_creature_background_index[at]=framebuffer[(size_t)y*fbW+x];
+                }
+        }
     }
     {
         const unsigned char *palette = plan.palette_index == 1
@@ -76276,15 +76300,19 @@ static int m11_draw_creature_sprite_source_anchored(
                     size_t at=(size_t)(drawY-M11_VIEWPORT_Y+sy)*224u+
                               (unsigned)(drawX-M11_VIEWPORT_X+sx);
                     if(!s_m11_dm1_progressive_creature_pixels[at]){
+                        unsigned item=s_m11_dm1_progressive_item_pixels[at];
                         s_m11_dm1_creature_background_owner[at]=0;
                         if(drawX+sx<fbW && drawY+sy<fbH &&
-                           !s_m11_dm1_progressive_item_pixels[at] &&
+                           (!item || s_m11_dm1_creature_background_item[at]==item) &&
                            !s_m11_dm1_progressive_door_pixels[at] &&
                            !s_m11_dm1_progressive_overlay_pixels[at]){
                             s_m11_dm1_creature_background_owner[at]=
                                 s_m11_dm1_modern_static_ownership.pixels[at];
-                            s_m11_dm1_creature_background_index[at]=
-                                framebuffer[(size_t)(drawY+sy)*fbW+drawX+sx];
+                            if(!item){
+                                s_m11_dm1_creature_background_item[at]=0;
+                                s_m11_dm1_creature_background_index[at]=
+                                    framebuffer[(size_t)(drawY+sy)*fbW+drawX+sx];
+                            }
                         }
                     }
                     m11_dm1_modern_static_object_pixel(state,
@@ -107756,13 +107784,15 @@ int M11_GameView_CopyDm1ModernProgressiveCreatureOwners(
 }
 
 int M11_GameView_RestoreDm1ModernCreatureBackground(
-    const M11_GameViewState *state,uint64_t admitted,
+    const M11_GameViewState *state,uint64_t admitted,uint64_t admittedItems,
     uint8_t *owners,uint8_t *indices,size_t capacity)
 {
     if(!owners || !indices || capacity<224u*136u ||
        !m11_dm1_progressive_creature_page_current(state))return 0;
     for(size_t i=0;i<224u*136u;i++){
         unsigned writer=s_m11_dm1_progressive_creature_pixels[i];
+        unsigned item=s_m11_dm1_creature_background_item[i];
+        if(item && !(admittedItems & (UINT64_C(1)<<(item-1u))))continue;
         if(writer && writer<=64u && (admitted & (UINT64_C(1)<<(writer-1u))) &&
            s_m11_dm1_creature_background_owner[i]){
             owners[i]=s_m11_dm1_creature_background_owner[i];

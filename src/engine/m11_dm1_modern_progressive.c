@@ -681,19 +681,27 @@ int M11_Dm1ModernProgressiveComposeAtScale(const M11_GameViewState *view,
     unsigned stride=320;
     memset(creatureWriters,0,sizeof(creatureWriters));
     memset(creatureBound,0,sizeof(creatureBound));
-    if(progressive_bind_creatures(view,dungeon,map,tiles,&camera,&scene,
-                                  indexed,palette,creatureWriters,creatureBound)){
+    int creatures=progressive_bind_creatures(view,dungeon,map,tiles,&camera,&scene,
+                                              indexed,palette,creatureWriters,creatureBound);
+    memset(itemWriters,0,sizeof(itemWriters));
+    memset(itemBound,0,sizeof(itemBound));
+    if(progressive_source_scope(view,dungeon,map,tiles))
+        progressive_bind_items(view,dungeon,map,&camera,&scene,indexed,palette,
+                               itemWriters,itemBound);
+    if(creatures){
         /* Calibrate newly exposed surfaces from the pixels underneath the
          * original sprites. Never expand the final writer or EPX masks. */
         static uint8_t backdrop[SOURCE_W*SOURCE_H],indices[SOURCE_W*SOURCE_H];
-        uint64_t admitted=0;
+        uint64_t admitted=0,admittedItems=0;
+        for(unsigned i=0;i<64;i++)
+            if(itemBound[i])admittedItems|=UINT64_C(1)<<i;
         for(unsigned i=0;i<M11_DM1_CREATURE_DRAW_MAX;i++)
             if(creatureBound[i])admitted|=UINT64_C(1)<<i;
         memcpy(backdrop,owner,sizeof(backdrop));
         for(unsigned y=0;y<SOURCE_H;y++)
             memcpy(indices+y*SOURCE_W,surface+y*stride,SOURCE_W);
         if(!M11_GameView_RestoreDm1ModernCreatureBackground(
-            view,admitted,backdrop,indices,sizeof(backdrop)))return 0;
+            view,admitted,admittedItems,backdrop,indices,sizeof(backdrop)))return 0;
         scene.sourceSurfaceOwner=backdrop;
         surface=indices;stride=SOURCE_W;
         for(int c=0;c<3;c++)scene.materials[6].baseColor[c]=1.0f;
@@ -701,11 +709,6 @@ int M11_Dm1ModernProgressiveComposeAtScale(const M11_GameViewState *view,
     if(!dm1_modern_source_luminance_build(luminance,SOURCE_W,scene.sourceSurfaceOwner,
             SOURCE_W,surface,stride,palette))return 0;
     scene.sourceSurfaceLuminance=luminance;
-    memset(itemWriters,0,sizeof(itemWriters));
-    memset(itemBound,0,sizeof(itemBound));
-    if(progressive_source_scope(view,dungeon,map,tiles))
-        progressive_bind_items(view,dungeon,map,&camera,&scene,indexed,palette,
-                               itemWriters,itemBound);
     /* Bound meshes share the union of admitted source pixels. Restricting
      * each mesh to its own old sprite silhouette cuts overlapping new meshes
      * into strips. Unbound source pixels remain protected, and depth testing

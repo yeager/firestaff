@@ -15,7 +15,8 @@
   drawables, with a bounded fallback when high-resolution rendering fails.
 
 - Remove old sprite outlines from exposed walls and floors behind Modern
-  DM1 creature meshes in partially rendered scenes.
+  DM1 creature meshes in partially rendered scenes, including where a
+  creature covers a verified floor item.
 
 - Keep the DM1 Stone Golem’s club attached to its grip during attacks and
   apply source-derived mineral shading.

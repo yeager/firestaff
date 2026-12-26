@@ -4,7 +4,11 @@ The partial presenter now restores PC34 wall, floor and ceiling lighting
 from the actual viewport before the first opaque creature draw. The
 original-media check at map 2 (28,11) west covers the wall and floor
 behind the second mummy and verifies that the final source owners stay
-unchanged. Door, item and unsupported overlay pixels remain excluded.
+unchanged. When a verified creature covers a verified floor item, the
+presenter now uses the surface captured before the item draw. All 319
+covered samples at this pose matched the owner and luminance of an
+independent diagnostic draw with the item omitted. The 20 visible item
+pixels, door pixels and unsupported overlays retain their original owners.
 
 ## PC34 attack bitmap selection
 

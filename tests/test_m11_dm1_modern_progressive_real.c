@@ -33,6 +33,10 @@ static int render_gpu(void *user,const Dm1ModernScene *scene,
         if(!scene->sourceSurfaceOwner || !scene->sourceSurfaceLuminance ||
            scene->sourceSurfaceOwner[49*224+121]!=1u ||
            scene->sourceSurfaceOwner[104*224+121]!=2u)return 0;
+        for(unsigned i=0;i<224u*136u;i++){
+            if(unionCreature[i] && !scene->sourceSurfaceOwner[i])return 0;
+            if(unionItem[i] && scene->sourceSurfaceOwner[i])return 0;
+        }
         for(int p=0;p<scene->primitiveCount;p++){
             const Dm1ModernTexture *mask=&scene->primitives[p].sourceVisibility;
             if(!mask->rgba8)return 0;
@@ -334,7 +338,7 @@ int main(void)
         const unsigned wall=49*224+121,floor=104*224+121;
         if(writers[wall]!=2 || writers[floor]!=2 || owner[wall] || owner[floor] ||
            indexed[(49+33)*320+121]!=0x1f || indexed[(104+33)*320+121]!=0x1f ||
-           !M11_GameView_RestoreDm1ModernCreatureBackground(&view,2,
+           !M11_GameView_RestoreDm1ModernCreatureBackground(&view,2,0,
                underOwner,underIndex,sizeof(underOwner)) ||
            underOwner[wall]!=1 || underIndex[wall]!=0x12 ||
            underOwner[floor]!=2 || underIndex[floor]!=0x1d ||
@@ -362,6 +366,29 @@ int main(void)
             }
         }
         if(!owned || !changed) goto done;
+        /* The first floor item was drawn before the four mummies. Only
+         * its opaque pixels later covered by a creature may gain underlying
+         * wall/floor shading. An unrelated item bit cannot admit them. */
+        static uint8_t withoutItem[224*136],withoutIndex[224*136];
+        unsigned walls=0,floors=0;
+        if(!M11_GameView_RestoreDm1ModernCreatureBackground(&view,creatures,2,
+               withoutItem,withoutIndex,sizeof(withoutItem)) ||
+           !M11_GameView_RestoreDm1ModernCreatureBackground(&view,creatures,items,
+               underOwner,underIndex,sizeof(underOwner)))goto done;
+        for(unsigned i=0;i<224u*136u;i++){
+            if(underOwner[i]==withoutItem[i]){
+                if(underIndex[i]!=withoutIndex[i] || (itemWriters[i] && underOwner[i]))goto done;
+                continue;
+            }
+            int x=(int)(i%224)-receipt.destinationX;
+            int y=(int)(i/224)+33-receipt.destinationY;
+            if(!writers[i] || itemWriters[i] || owner[i] || withoutItem[i] ||
+               x<0 || y<0 || (unsigned)x>=width || (unsigned)y>=height ||
+               projected[((unsigned)y*width+(unsigned)x)*4+3]!=255u)goto done;
+            walls+=underOwner[i]==1;
+            floors+=underOwner[i]==2;
+        }
+        if(walls!=276 || floors!=43 || owned!=20)goto done;
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
         if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU")){
             int beforeRender=renderCalls,beforePresent=presentSuccess;

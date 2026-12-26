@@ -3865,9 +3865,10 @@ int M11_GameView_CopyDm1ModernProgressiveItemOwners(
 int M11_GameView_CopyDm1ModernProgressiveCreatureOwners(
     const M11_GameViewState *state,uint8_t *pixels,size_t capacity);
 /* Restore captured pre-blit surfaces only beneath admitted final creature
- * writers. Both in/out arrays are packed 224x136 working copies. */
+ * writers. A covered item must also be admitted. Both in/out arrays are
+ * packed 224x136 working copies. */
 int M11_GameView_RestoreDm1ModernCreatureBackground(
-    const M11_GameViewState *state,uint64_t admitted,
+    const M11_GameViewState *state,uint64_t admitted,uint64_t admittedItems,
     uint8_t *owners,uint8_t *indices,size_t capacity);
 /* Presentation-only partial fallback. Copies the frame-bound raw static
  * writer page without authorizing full scene admission. Zero pixels must be
