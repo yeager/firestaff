@@ -93,6 +93,7 @@
   source-scaled geometry and palette-based materials.
 - Orient CSB Modern arrows and Slayers using the active projectile event.
 - Map CSB Modern weapon surfaces across their material bands for PBR detail.
+- Separate CSB Modern weapon metalness by material band.
 
 - Refine the Modern DM1 Ghost’s hooked fingers, drifting wisps and
   rightward attack curl using the existing Tripo study and Bob geometry.

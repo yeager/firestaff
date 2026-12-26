@@ -10890,3 +10890,14 @@ The original-media CTest checks the bitmap and subtype mapping.
 F31E/J hardware and Mesa probes drew all 180 floor objects and confirmed
 visible Morningstar output. Link spacing and the head shape are
 interpretations. Natural placement and close-up review remain open.
+
+## CSB Modern weapon metalness
+
+Weapon material bands now distinguish metal from wood and feathers in
+the scene BRDF. Sword and dagger grips use the wood band. The Morningstar
+chain and head use metal bands independently of the haft.
+
+The GPU probe checks that different band masks change the rendered image
+and rejects masks outside the four supported bands. F31E/J hardware and
+Mesa runs passed this check and the 180-object floor sweep. The material
+assignments remain interpretations pending close-up review.

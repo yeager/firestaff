@@ -362,6 +362,7 @@ static int prepare_flying_arrow(
     draw->width = CSB_V22_CHEST_TEXTURE_WIDTH;
     draw->height = CSB_V22_CHEST_TEXTURE_HEIGHT;
     draw->metallic = 0.0f;
+    draw->metallic_bands = 2u;
     return 1;
 }
 
@@ -812,7 +813,9 @@ static int prepare_scene_actors(
                 draws[count].texture_id = state->weapon_texture_id[model];
                 draws[count].width = CSB_V22_CHEST_TEXTURE_WIDTH;
                 draws[count].height = CSB_V22_CHEST_TEXTURE_HEIGHT;
-                draws[count].metallic = morningstar ? 0.2f : (arrow || slayer) ? 0.0f : crossbow ? 0.15f : stone ? 0.05f : 0.0f;
+                draws[count].metallic = stone ? 0.05f : 0.0f;
+                draws[count].metallic_bands = morningstar ? 6u :
+                    (arrow || slayer || crossbow) ? 2u : 0u;
                 draws[count].actor_key = (((uint32_t)group->handle & 0x3fffu) << 2) | 1u;
                 ++count;
                 continue;
@@ -867,7 +870,8 @@ static int prepare_scene_actors(
                 draws[count].texture_id = state->sword_texture_id;
                 draws[count].width = CSB_V22_CHEST_TEXTURE_WIDTH;
                 draws[count].height = CSB_V22_CHEST_TEXTURE_HEIGHT;
-                draws[count].metallic = 0.75f;
+                draws[count].metallic = 0.0f;
+                draws[count].metallic_bands = 7u;
                 draws[count].actor_key =
                     (((uint32_t)group->handle & 0x3fffu) << 2) | 1u;
                 ++count;

@@ -4269,3 +4269,6 @@ encounter, especially material transitions and dominant-plane seams.
 
 Review the Modern Morningstar chain and spikes against F31 bitmap 532
 in a natural encounter.
+
+Review per-band weapon metalness under changing dungeon lighting in
+natural encounters.

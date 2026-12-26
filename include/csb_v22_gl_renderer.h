@@ -26,6 +26,9 @@ typedef struct CSB_V22_GLActorDraw {
      * keep identities unique within the renderer's lifetime. Zero uses
      * exact byte comparison. */
     uint64_t texture_id;
+    /* Optional four-band material mask for textures laid out in quarters.
+     * Zero keeps the uniform metallic value for the entire actor. */
+    unsigned metallic_bands;
 } CSB_V22_GLActorDraw;
 
 /* ReDMCSB DUNVIEW.C F0115:4547-4579 traverses visible Thing chains

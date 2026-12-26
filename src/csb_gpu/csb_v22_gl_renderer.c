@@ -135,7 +135,7 @@ static const char scene_fragment_source[] =
     "uniform sampler2D brdf_lut;\n"
     "uniform sampler2DArray shared_color,shared_normal,shared_orm;\n"
     "uniform vec4 shared_rects[11]; uniform int shared_enabled,source_mask;\n"
-    "uniform float material_metallic;\n"
+    "uniform float material_metallic; uniform int metallic_bands;\n"
     "uniform float atmosphere_density,reflection_blur,diffuse_ibl_strength,integrated_reflection;\n"
     "uniform float environment_turn;\n"
     "uniform int hdr_lighting;\n"
@@ -155,7 +155,10 @@ static const char scene_fragment_source[] =
     "if(coverage<0.5)discard;\n"
     "vec3 albedo=source.rgb;\n"
     "vec4 detail=texture(detail_atlas,uv);\n"
-    "float metal=material_metallic,ao=1.0;vec2 uv_dx=dFdx(uv),uv_dy=dFdy(uv);\n"
+    "float metal=material_metallic,ao=1.0;"
+    "if(metallic_bands!=0){int band=clamp(int(uv.x*4.0),0,3);"
+    "metal=(metallic_bands & (1<<band))!=0?0.9:0.0;}"
+    "vec2 uv_dx=dFdx(uv),uv_dy=dFdy(uv);\n"
     "if(shared_enabled!=0){for(int i=0;i<11;i++){vec4 r=shared_rects[i];"
     "if(all(greaterThanEqual(uv,r.xy))&&all(lessThanEqual(uv,r.zw))){"
     "vec2 extent=max(r.zw-r.xy,vec2(0.000001));vec2 p=(uv-r.xy)/extent;"
@@ -1242,7 +1245,7 @@ static int draw_internal(
     for (actor_index = 0; actor_index < actor_count; ++actor_index) {
         const CSB_V22_GLActorDraw *actor = &actors[actor_index];
         if (!actor->packet || !actor->rgba || !isfinite(actor->metallic) ||
-            actor->metallic < 0 || actor->metallic > 1 ||
+            actor->metallic < 0 || actor->metallic > 1 || actor->metallic_bands > 15u ||
             (actor->detail_rgba && actor->detail_size < (size_t)actor->width * actor->height * 4u) ||
             !csb_v22_actor_texture_size_valid(actor->width, actor->height) ||
             actor->rgba_size < (size_t)actor->width * actor->height * 4u ||
@@ -1301,6 +1304,8 @@ static int draw_internal(
                                    sizeof(actor->height));
             signature = hash_actor_shape(signature, actor->packet);
             signature = hash_bytes(signature, &actor->metallic, sizeof(actor->metallic));
+            signature = hash_bytes(signature, &actor->metallic_bands,
+                                   sizeof(actor->metallic_bands));
             signature = hash_bytes(signature, &actor->texture_id, sizeof(actor->texture_id));
             if (!actor->texture_id) {
                 size_t bytes = (size_t)actor->width * actor->height * 4u;
@@ -1429,6 +1434,7 @@ static int draw_internal(
                 state->shared_ready);
     glUniform1i(glGetUniformLocation(state->scene_program, "source_mask"), 1);
     glUniform1f(glGetUniformLocation(state->scene_program, "material_metallic"), 0);
+    glUniform1i(glGetUniformLocation(state->scene_program, "metallic_bands"), 0);
     if (state->shared_ready)
         glUniform4fv(glGetUniformLocation(state->scene_program, "shared_rects"),
                      11, &state->shared_rects[0][0]);
@@ -1477,6 +1483,8 @@ static int draw_internal(
         glUniform1i(glGetUniformLocation(state->scene_program, "source_mask"), 0);
         glUniform1f(glGetUniformLocation(state->scene_program, "material_metallic"),
                     actor->metallic);
+        glUniform1i(glGetUniformLocation(state->scene_program, "metallic_bands"),
+                    (GLint)actor->metallic_bands);
         /* ReDMCSB DUNVIEW.C F0115:5319-5394 chooses the source actor
          * aspect. Use the same scene BRDF, depth and HDR target as walls. */
         glActiveTexture(GL_TEXTURE0);
