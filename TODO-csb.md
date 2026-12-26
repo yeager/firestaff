@@ -4117,3 +4117,7 @@ natural runtime event and a matched emulator capture before claiming parity.
 - Connect the indexed F31 page handoff to the M11 present path. The isolated
   bridge verifies both DAC banks and preserves the source HUD. Verify live
   palette selection, session lifetime and presentation switching with EN/JP.
+
+- Compare additional FM Towns animation frames and timing with Tsugaru.
+  The final TITLE frame matches one capture after RGB8 palette expansion.
+  Dungeon and interactive menu parity remain open.

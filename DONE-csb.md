@@ -9552,3 +9552,19 @@ leaves the destination unchanged. M11 presentation and launch admission
 still need to call this handoff in a live session.
 The bridge rejects other CSB editions before allocating resources or
 changing the current GL context, as checked by the same probes.
+
+## CSB FM Towns title palette against Tsugaru (2026-12-23)
+
+ReDMCSB `ANIM.C:F8292` and the Towns palette driver send the source
+components in the high EGB bits. The host ANM conversion now expands each
+four-bit component across the RGB8 range. A synthetic test covers all
+component values and palette indices. The original-media ANM test passes
+for TITLE, STORY and ENDING.
+
+The final decoded TITLE frame was compared with the private Tsugaru
+15-second capture. Cropping the 640x480 capture to its 640x400 active
+area and nearest-neighbor reducing it to 320x200 gave zero differing
+RGB pixels out of 64,000. The capture SHA-256 is
+`1402f1b0a4d1077d5e85ff8c5874c9d76b07dfa1db94a2a154bc730e5a5b4947`.
+The original media and capture remain outside Git. This verifies one
+title frame, not animation timing or dungeon presentation.
