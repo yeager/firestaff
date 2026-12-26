@@ -846,7 +846,8 @@ static int probe_wall_ornaments(M11_GameViewState *s)
         {0, 9,12,272,28,26,98,37, 522,178,263, 39},
         {5,28,22,280,20,28,102,36,280,196,  0, 90},
         {1, 1,22,330,96,56,64,36,2323,2289,0,258},
-        {3,24,29,334,88,55,68,36,2861,2861,0,342}
+        {3,24,29,334,88,55,68,36,2861,2861,0,342},
+        {4,28,18,262,90,56,67,36,4984,4984,0,0}
     };
     int poses=4;
     if(!getenv("FIRESTAFF_DM1_WALL_LUMINANCE_PROBE")&&
@@ -910,7 +911,14 @@ static int probe_wall_ornaments(M11_GameViewState *s)
                 }
                 if((rgba[4*at+3]!=0)!=(c!=10))return 0;
                 unsigned b=bevel[at];
-                if(graphic==330u||graphic==334u){
+                if(graphic==262u||graphic==330u||graphic==334u){
+                    if(graphic==262u&&c!=10){
+                        unsigned right=(b-144u)%9u,up=(b-144u)/9u;
+                        if((sy==16&&sx==7&&right<=4u)||
+                           (sy==16&&sx==82&&right>=4u)||
+                           (sx==45&&sy==3&&up>=4u)||
+                           (sx==45&&sy==51&&up<=4u))return 0;
+                    }
                     int basin=graphic==330u&&(c==4||c==14);
                     int strip=graphic==330u&&sx>=90;
                     if((b==255u)!=(c==10||strip)||(b==253u)!=basin||
@@ -1122,6 +1130,33 @@ static int probe_wall_ornaments(M11_GameViewState *s)
                     M11_GAME_INPUT_IGNORED)return 0;
             for(int tick=0;tick<5;tick++)(void)M11_GameView_AdvanceIdleTick(s);
         }
+    }
+    if(poses>4){
+        /* Check G582 inside G262 against the separate F0115 alcove receipt. */
+        static uint8_t bevel[224u*136u];
+        unsigned opaque=0,covered=0;
+        s->world.party.mapIndex=s->world.newPartyMapIndex=2;
+        s->world.party.mapX=4;s->world.party.mapY=17;
+        s->world.party.direction=1;
+        M11_GameView_Draw(s,frame,320,200);
+        if(!M11_GameView_CopyDm1ModernWallOrnamentsRgba(s,rgba,sizeof(rgba),&opaque)||
+           !M11_GameView_CopyDm1ModernWallBevel(s,bevel,sizeof(bevel))||
+           opaque!=4956u)return 0;
+        M11_Dm1FloorItemHostPresentationReceipt r;
+        M11_GameView_GetDm1AlcoveItemHostPresentationReceipt(&r);
+        if(!r.valid||r.graphicsId!=582||r.transparentColor!=10||
+           r.sourceMirrored||r.destinationX!=111||r.destinationY!=89||
+           r.destinationW!=9||r.destinationH!=4)return 0;
+        const M11_AssetSlot *item=M11_AssetLoader_Load(&s->assetLoader,582);
+        if(!item||item->width!=9||item->height!=4)return 0;
+        for(int y=36;y<92;++y)for(int x=68;x<157;++x){
+            int at=y*224+x;
+            int ix=x-r.destinationX,iy=y+33-r.destinationY;
+            int on=ix>=0&&ix<9&&iy>=0&&iy<4&&item->pixels[9*iy+ix]!=10;
+            if((rgba[4*at+3]==0)!=on||(bevel[at]==255u)!=on)return 0;
+            covered+=on;
+        }
+        if(covered!=28u)return 0;
     }
     return total!=0;
 }

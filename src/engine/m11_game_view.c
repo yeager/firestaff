@@ -72111,7 +72111,8 @@ static int16_t m11_pc_ornament_height(void* user, const void* bitmap)
 
 static int m11_wall_fitting_supported(const M11_AssetSlot *slot)
 {
-    return (slot->graphicIndex == 332u && slot->width == 92 && slot->height == 52) ||
+    return (slot->graphicIndex == 262u && slot->width == 90 && slot->height == 56) ||
+           (slot->graphicIndex == 332u && slot->width == 92 && slot->height == 52) ||
            (slot->graphicIndex == 268u && slot->width == 28 && slot->height == 28) ||
            (slot->graphicIndex == 272u && slot->width == 28 && slot->height == 26) ||
            (slot->graphicIndex == 280u && slot->width == 20 && slot->height == 28) ||
@@ -72127,8 +72128,9 @@ static int m11_wall_fitting_height(const M11_AssetSlot *slot, int x, int y)
 {
     if ((unsigned)x >= slot->width || (unsigned)y >= slot->height) return 0;
     uint8_t c = slot->pixels[y * slot->width + x];
-    if (slot->graphicIndex == 330u || slot->graphicIndex == 334u) {
-        /* G330 and G334 share a grey ramp on the carved stone. Use
+    if (slot->graphicIndex == 262u || slot->graphicIndex == 330u ||
+        slot->graphicIndex == 334u) {
+        /* G262, G330 and G334 share a stone grey ramp. Use
          * its native luminance order as a shallow relief estimate. C10
          * is transparent. Keep the fountain lip near midtone stone. */
         static const uint8_t level[16] = {1,4,5,4,4,4,4,4,4,4,0,4,3,6,4,8};
@@ -72183,9 +72185,22 @@ static uint8_t m11_wall_fitting_bevel(const M11_AssetSlot *slot, int x, int y,
         up += weight * (m11_wall_fitting_height(slot, x+i, y+1) -
                         m11_wall_fitting_height(slot, x+i, y-1));
     }
+    if (slot->graphicIndex == 262u) {
+        /* G262 square alcove. The back is bounded by the dark seams
+         * at x=16,74 and y=5,48. Taper the inward-facing returns to
+         * the lip and keep a quarter of the native stone gradient. */
+        int side = x < 45 ? x - 3 : 87 - x;
+        int end = y < 28 ? y : 55 - y;
+        int depth = y < 28 ? 5 : 7;
+        if (side >= 0 && side < 13 && side * depth <= end * 13)
+            right = (x < 45 ? 24 : -24) + right / 4;
+        else if (side >= 0 && end < depth)
+            up = (y < 28 ? -24 : 24) + up / 4;
+    }
     if (flip & 1) right = -right;
     if (flip & 2) up = -up;
-    if (slot->graphicIndex == 330u || slot->graphicIndex == 334u) {
+    if (slot->graphicIndex == 262u || slot->graphicIndex == 330u ||
+        slot->graphicIndex == 334u) {
         /* Scale the 0..8 height gradient back to -4..4. The 9x9
          * stone codes start above the largest iron nibble pair (0x88). */
         right = (right + (right < 0 ? -4 : 4)) / 8;
@@ -72257,6 +72272,7 @@ static void m11_pc_ornament_blit(void* user, const void* source, void* destinati
                  * F0132 replaces the previous writer. Keep the square
                  * mounts crisp above the G268 hook and G272 ring. */
                 s_m11_dm1_modern_wall_ornaments.fittingOnWall[at] =
+                    r->slot->graphicIndex != 262u &&
                     m11_wall_fitting_supported(r->slot) &&
                     r->width == r->slot->width && r->height == r->slot->height &&
                     (r->slot->graphicIndex != 268u || iy >= 20u) &&
@@ -72273,6 +72289,8 @@ static void m11_pc_ornament_blit(void* user, const void* source, void* destinati
                     size_t at = (size_t)(xyz[1]+y)*224u + (size_t)(xyz[0]+x);
                     s_m11_dm1_modern_wall_ornaments.pixels[at] = (uint8_t)(pixel+1u);
                     s_m11_dm1_modern_wall_ornaments.bevel[at] =
+                        r->slot->graphicIndex == 262u &&
+                        (r->width != 90 || r->height != 56) ? 255u :
                         m11_wall_fitting_bevel(r->slot, (int)ix, (int)iy, flip);
                 }
             }
@@ -75419,6 +75437,12 @@ static int m11_draw_item_sprite_material(const M11_GameViewState* state,
                             pixel == (unsigned char)effectiveTransparentColor) {
                             continue;
                         }
+                        /* ReDMCSB DUNVIEW.C F0115 after F0107. An opaque
+                         * alcove item owns even a matching stone color. */
+                        if (publishFloorItemHostReceipt == M11_F0115_PRESENTATION_ALCOVE &&
+                            s_m11_dm1_modern_wall_ornaments.owner == state)
+                            m11_dm1_modern_static_object_pixel(state,
+                                fbX - M11_VIEWPORT_X, fbY - M11_VIEWPORT_Y);
                         framebuffer[fbY * fbW + fbX] = pixel;
                     }
                 }

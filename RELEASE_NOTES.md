@@ -3,6 +3,8 @@
 - Retain DM2 source creature blits for future Modern scene composition.
 - Restore the Modern DM1 Giant Wasp’s veined wings, banded abdomen and
   articulated strike. Add relief to the supported PC34 front ghoul carving.
+- Keep wall joints out of full-size square alcoves in Modern DM1 and
+  preserve item pixels that match the stone behind them.
 
 - Shade the front ghoul head as carved stone on supported Modern
   DM1 PC34 views and keep wall joints off its face.

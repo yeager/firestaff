@@ -144,3 +144,25 @@ through that gap. The side graphic G333 remains unchanged.
 The map 3 probe at (24, 29) facing east checks all 2,861 opaque samples.
 At 4× the inward filter covers 342 native samples on 114 convex corners.
 CPU and OpenGL retain the full original mask.
+
+## Front square alcove
+
+G262 is a 90×56 image with a transparent first column. At full size,
+the Modern renderer uses the same grey ramp as G330 and G334. It
+estimates inward-facing normals for the jambs, top and sill from the
+dark seams around the back of the recess. The square lip keeps its
+original outline. The shading leaves depth, interactions, side art
+and scaled views unchanged.
+
+On PC34 map 4 at (28, 18) facing east, the earlier lighting projected a
+wall joint across the back. A 1280×800 comparison showed 76,060 changed
+pixels inside the 4,984-sample mask and none outside. CPU and GL agreed
+on the entire mask.
+
+On map 2 at (4, 17) facing east, the native F0115 alcove pass writes
+G582 over G262. Five of its 28 opaque pixels share the palette index of
+the stone below. The native item blit clears ornament ownership on each
+opaque write, including these matches. The test checks the exact mask
+against G582 and verifies that the remaining 4,956 stone samples retain
+their relief. This checks source ownership without changing which views
+qualify for Modern presentation.

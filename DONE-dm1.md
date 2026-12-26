@@ -1,3 +1,10 @@
+## Modern square alcove
+
+Verified the full-size G262 recess on PC34 map 4 (28, 18) facing east.
+The CPU and GL probes agree on all 4,984 opaque samples. On map 2 at
+(4, 17) facing east, G582 keeps all 28 item pixels, including five
+whose palette index matches the stone behind them.
+
 ## Modern ghoul head
 
 Verified G334 on PC34 map 3 (24, 29) facing east. The stone relief
