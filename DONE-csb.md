@@ -9684,3 +9684,40 @@ EN/JP and Mesa confirm rejection so the caller can retain its fallback.
 Field overlay palette conversion now expands RGB6 directly to RGB8.
 The original EN/JP field tests require exact rounded channel values for
 all phases. Hardware and Mesa GPU probes still pass.
+
+## CSB F31 D1C teleporter field (2026-12-26)
+
+DUNVIEW.C F0124 draws the D1C field in C712 before the nearer
+F0125-F0127 squares. The isolated viewport now composites graphic 76
+in the source 32,9,160,111 zone, removing its provisional 3D plane
+so transparent pixels reveal the scene. The late overlay is admitted
+only with empty corridor squares at D0L, D0R and D0C. Other foreground
+layouts retain the fallback.
+
+Original EN/JP material checks cover all 64 source phases and the
+transparent area outside C712. EN/JP and Mesa GPU probes compare the
+complete composed frame and verify rejection when a foreground wall
+blocks the field. Natural timing, original render RNG and other
+field zones remain open.
+
+## CSB F31 D1C fluxcage field (2026-12-26)
+
+F0115:6199-6219 selects the adjacent fluxcage graphic for the D1C
+field aspect. The isolated compositor now draws it in C712 before
+the D1C teleporter field. It uses the same empty-foreground guard as
+the D1C teleporter. Original EN/JP material checks cover all phases,
+and hardware and Mesa GPU probes verify the field and overlapping
+teleporter order. Endgame suppression and other field zones remain open.
+
+## CSB F31 D1 side teleporter masks (2026-12-26)
+
+DUNVIEW.C F0122/F0123 select the D1L/D1R field aspects and C713/C714
+zones. G0188 selects mask graphic 74, mirrored on the right. The isolated
+viewport now applies that mask to graphic 76 and removes the provisional
+3D field plane. Admission requires a single side field and clear
+foreground corridors without other Things.
+
+Original EN/JP material checks verify both sides and all 64 phases against
+the decoded field and mask. Hardware and Mesa GPU probes compare the
+composited frames. Complex foreground occlusion and side fluxcages
+remain open.

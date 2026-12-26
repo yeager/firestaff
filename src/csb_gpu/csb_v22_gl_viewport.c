@@ -958,7 +958,8 @@ int csb_v22_gl_viewport_draw(
     CSB_V22_SceneThing d0c_effects[CSB_V22_SCENE_MAX_THINGS];
     int d0c_count = 0;
     int d0c_fluxcage = 0;
-    int d0c_teleporter;
+    int d0c_teleporter, d1c_teleporter, d1c_fluxcage = 0;
+    int d1_side_teleporter = 0;
     CSB_V22_GLActorDraw actor_draws[CSB_V22_GL_MAX_ACTORS];
     CSB_V22_LiveMaterialF31 *next = NULL;
     const CSB_V22_LiveMaterialF31 *material;
@@ -983,6 +984,15 @@ int csb_v22_gl_viewport_draw(
         return reject_frame(state);
     for (int item = 0; item < drawable_things.count; ++item) {
         CSB_V22_SceneThing *thing = &drawable_things.items[item];
+        if (thing->type == 15 && thing->explosion_type == 50u &&
+            thing->view_square == 3) {
+            d1c_fluxcage = 1;
+            memmove(thing, thing + 1,
+                    (size_t)(drawable_things.count - item - 1) * sizeof(*thing));
+            --drawable_things.count;
+            --item;
+            continue;
+        }
         /* F0115:6006-6013 admits fluxcage fields through depth 3
          * independently of the ordinary explosion-zone visibility table.
          * Only D0C has a field compositor here. Reject other field squares
@@ -1012,11 +1022,90 @@ int csb_v22_gl_viewport_draw(
      * F0115 and its fluxcage field. F0172 hides closed teleporters. */
     d0c_teleporter = snapshot.cells[0].square_type == 5 &&
         (snapshot.cells[0].raw_square & 12) == 12;
-    if (d0c_count || d0c_teleporter) {
+    d1c_teleporter = snapshot.cells[3].square_type == 5 &&
+        (snapshot.cells[3].raw_square & 12) == 12;
+    for (int square = 4; square <= 5; ++square)
+        if (snapshot.cells[square].square_type == 5 &&
+            (snapshot.cells[square].raw_square & 12) == 12) {
+            if (d1_side_teleporter) return reject_frame(state);
+            d1_side_teleporter = square;
+        }
+    if (d1_side_teleporter) {
+        /* Side fields precede D1C and D0 in source order. The late
+         * overlay requires empty corridors in those nearer squares. */
+        for (int square = 0; square <= 5; ++square)
+            if (square != d1_side_teleporter &&
+                snapshot.cells[square].square_type != 1)
+                return reject_frame(state);
+        for (int item = 0; item < drawable_things.count; ++item)
+            if (drawable_things.items[item].view_square < 6 &&
+                drawable_things.items[item].view_square != d1_side_teleporter)
+                return reject_frame(state);
+        if (d1c_fluxcage || d1c_teleporter || d0c_teleporter)
+            return reject_frame(state);
+    }
+    if (d1c_teleporter || d1c_fluxcage) {
+        /* F0124 draws D1C before F0125-F0127. A late screen overlay
+         * is safe only when those nearer squares are empty corridors. */
+        if (d1c_fluxcage && snapshot.cells[3].square_type != 1 &&
+            snapshot.cells[3].square_type != 5)
+            return reject_frame(state);
+        for (int square = 0; square < 3; ++square)
+            if (snapshot.cells[square].square_type != 1)
+                return reject_frame(state);
+        for (int item = 0; item < drawable_things.count; ++item)
+            if (drawable_things.items[item].view_square < 3)
+                return reject_frame(state);
+    }
+    /* These fields are composited from F0133 below. Remove the provisional
+     * 3D planes so transparent source pixels reveal the underlying scene. */
+    {
+        int kept = 0;
+        for (int quad = 0; quad < mesh.quad_count; ++quad) {
+            const CSB_V22_MeshQuad *current_quad = &mesh.quads[quad];
+            if (current_quad->surface == CSB_V22_MESH_TELEPORTER_FIELD &&
+                ((d0c_teleporter && current_quad->source_square == 0) ||
+                 (d1c_teleporter && current_quad->source_square == 3) ||
+                 (d1_side_teleporter &&
+                  current_quad->source_square == d1_side_teleporter)))
+                continue;
+            mesh.quads[kept++] = *current_quad;
+        }
+        mesh.quad_count = kept;
+    }
+    if (d0c_count || d0c_teleporter || d1c_teleporter || d1c_fluxcage ||
+        d1_side_teleporter) {
         uint8_t palette[256][3] = {{0}};
         memcpy(palette, active_palette_rgb6,
                sizeof(state->actor_palette_rgb6));
         memset(state->d0c_overlay, 0, 224u * 136u * 4u);
+        if (d1_side_teleporter &&
+            !csb_v22_fmtowns_teleporter_d1_side_fill(
+                graphics, graphics_size, (const uint8_t (*)[3])palette,
+                d1_side_teleporter == 4 ? -1 : 1,
+                (int)((runtime->tick_count >> 1) & 1u),
+                (int)(runtime->tick_count & 31u),
+                state->d0c_overlay, 224u * 136u * 4u))
+            return reject_frame(state);
+        if (d1c_fluxcage &&
+            !csb_v22_fmtowns_fluxcage_d1c_fill(
+                graphics, graphics_size, (const uint8_t (*)[3])palette,
+                (int)((runtime->tick_count >> 1) & 1u),
+                (int)(runtime->tick_count & 31u),
+                state->d0c_overlay, 224u * 136u * 4u))
+            return reject_frame(state);
+        if (d1c_teleporter) {
+            if (!csb_v22_fmtowns_teleporter_d1c_fill(
+                    graphics, graphics_size, (const uint8_t (*)[3])palette,
+                    (int)((runtime->tick_count >> 1) & 1u),
+                    (int)((runtime->tick_count + (unsigned)d1c_fluxcage) & 31u),
+                    state->d0c_pattern, 224u * 136u * 4u))
+                return reject_frame(state);
+            for (size_t pixel = 0; pixel < 224u * 136u * 4u; pixel += 4u)
+                if (state->d0c_pattern[pixel + 3u])
+                    memcpy(state->d0c_overlay + pixel,
+                           state->d0c_pattern + pixel, 4u);
+        }
         /* F0115 restarts the Thing list for explosions and blits each
          * pattern in list order. Build the combined layer before drawing
          * so an unsupported later effect cannot partially modify output. */
@@ -1147,7 +1236,8 @@ int csb_v22_gl_viewport_draw(
         state->healthy = 0;
         return reject_frame(state);
     }
-    if (d0c_count || d0c_teleporter) {
+    if (d0c_count || d0c_teleporter || d1c_teleporter || d1c_fluxcage ||
+        d1_side_teleporter) {
         /* F31 F0115 draws C004 across the viewport after the square's
          * other Things. This isolated post layer preserves the source
          * opaque/transparent blit; phase is deterministic per game tick

@@ -631,9 +631,10 @@ int csb_v22_fmtowns_explosion_pattern_fill(
     return 1;
 }
 
-static int f31_d0c_field_fill(
+static int f31_field_fill(
     const uint8_t *graphics, size_t graphics_size,
     const uint8_t palette_rgb6[256][3], unsigned graphic,
+    int last_unit_base, int left, int top, int width, int height,
     int last_unit_delta, int first_unit,
     uint8_t *output_rgba, size_t output_size)
 {
@@ -641,8 +642,8 @@ static int f31_d0c_field_fill(
     uint8_t indexed[FIELD_PIXELS], colors[16][4];
     CSB_V1_FmtownsItemDecodeReceipt receipt;
     int period, start;
-    /* ReDMCSB DUNVIEW.C G2035 and G0188 field aspect 13 select
-     * C076 or C077 for D0C, with no mask and transparent color 10.
+    /* ReDMCSB DUNVIEW.C G2035 and G0188 select the D0C and D1C
+     * field aspects without a mask, using transparent color 10.
      * F0113 chooses 0..1 and 0..31; BLITMASK.C F0133 repeats the
      * packed source stream at the last-unit boundary. F0132 also
      * leaves black transparent in the final viewport blit. */
@@ -666,11 +667,15 @@ static int f31_d0c_field_fill(
     }
     for (int pixel = 0; pixel < FIELD_PIXELS; ++pixel)
         if (indexed[pixel] >= 16u) return 0;
-    period = (59 + last_unit_delta) * 16;
+    period = (last_unit_base + last_unit_delta) * 16;
     start = first_unit * 16;
-    for (int pixel = 0; pixel < WIDTH * HEIGHT; ++pixel)
-        memcpy(output_rgba + (size_t)pixel * 4u,
-               colors[indexed[(start + pixel) % period]], 4u);
+    memset(output_rgba, 0, (size_t)WIDTH * HEIGHT * 4u);
+    for (int y = 0; y < height; ++y)
+        for (int x = 0; x < width; ++x) {
+            int source = (start + y * width + x) % period;
+            size_t destination = ((size_t)(top + y) * WIDTH + left + x) * 4u;
+            memcpy(output_rgba + destination, colors[indexed[source]], 4u);
+        }
     return 1;
 }
 
@@ -679,8 +684,8 @@ int csb_v22_fmtowns_fluxcage_fill(
     const uint8_t palette_rgb6[256][3], int last_unit_delta, int first_unit,
     uint8_t *output_rgba, size_t output_size)
 {
-    return f31_d0c_field_fill(graphics, graphics_size, palette_rgb6, 77u,
-        last_unit_delta, first_unit, output_rgba, output_size);
+    return f31_field_fill(graphics, graphics_size, palette_rgb6, 77u,
+        59, 0, 0, 224, 136, last_unit_delta, first_unit, output_rgba, output_size);
 }
 
 int csb_v22_fmtowns_teleporter_fill(
@@ -688,8 +693,61 @@ int csb_v22_fmtowns_teleporter_fill(
     const uint8_t palette_rgb6[256][3], int last_unit_delta, int first_unit,
     uint8_t *output_rgba, size_t output_size)
 {
-    return f31_d0c_field_fill(graphics, graphics_size, palette_rgb6, 76u,
-        last_unit_delta, first_unit, output_rgba, output_size);
+    return f31_field_fill(graphics, graphics_size, palette_rgb6, 76u,
+        59, 0, 0, 224, 136, last_unit_delta, first_unit, output_rgba, output_size);
+}
+
+int csb_v22_fmtowns_teleporter_d1c_fill(
+    const uint8_t *graphics, size_t graphics_size,
+    const uint8_t palette_rgb6[256][3], int last_unit_delta, int first_unit,
+    uint8_t *output_rgba, size_t output_size)
+{
+    /* DUNVIEW.C G2035 selects aspect 10 for D1C. G0188 gives
+     * 61 units without a mask. F0124 uses C712, the 32,9,160,111
+     * wall zone. F0133 packs the selected rectangle before blitting. */
+    return f31_field_fill(graphics, graphics_size, palette_rgb6, 76u,
+        61, 32, 9, 160, 111, last_unit_delta, first_unit, output_rgba, output_size);
+}
+
+int csb_v22_fmtowns_fluxcage_d1c_fill(
+    const uint8_t *graphics, size_t graphics_size,
+    const uint8_t palette_rgb6[256][3], int last_unit_delta, int first_unit,
+    uint8_t *output_rgba, size_t output_size)
+{
+    /* F0115:6199-6219 increments the selected field graphic for fluxcage. */
+    return f31_field_fill(graphics, graphics_size, palette_rgb6, 77u,
+        61, 32, 9, 160, 111, last_unit_delta, first_unit, output_rgba, output_size);
+}
+
+int csb_v22_fmtowns_teleporter_d1_side_fill(
+    const uint8_t *graphics, size_t graphics_size,
+    const uint8_t palette_rgb6[256][3], int side, int last_unit_delta,
+    int first_unit, uint8_t *output_rgba, size_t output_size)
+{
+    uint8_t mask[60 * 111];
+    CSB_V1_FmtownsItemDecodeReceipt receipt;
+    /* F0113 selects mask graphic 74 for D1L/D1R. The right aspect
+     * flips the mask. F0132 treats white as transparent and the final
+     * blit treats black as transparent. */
+    if ((side != -1 && side != 1) || !graphics ||
+        !csb_v1_fmtowns_graphics_decode_item(graphics, graphics_size,
+            74, mask, sizeof(mask), &receipt) ||
+        receipt.width != 60 || receipt.height != 111) return 0;
+    for (size_t p = 0; p < sizeof(mask); ++p)
+        if (mask[p] != 0 && mask[p] != 15) return 0;
+    if (!f31_field_fill(graphics, graphics_size, palette_rgb6, 76u,
+            63, side < 0 ? 0 : 164, 9, 60, 111, last_unit_delta,
+            first_unit, output_rgba, output_size)) return 0;
+    for (int y = 0; y < 111; ++y)
+        for (int x = 0; x < 60; ++x) {
+            int mask_x = side < 0 ? x : 59 - x;
+            if (mask[y * 60 + mask_x] == 0) {
+                size_t p = ((size_t)(y + 9) * 224u +
+                    (size_t)(x + (side < 0 ? 0 : 164))) * 4u;
+                output_rgba[p + 3u] = 0;
+            }
+        }
+    return 1;
 }
 
 int csb_v22_fmtowns_fireball_projectile_build(
