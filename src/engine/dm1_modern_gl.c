@@ -321,7 +321,7 @@ static const char fragment_shader[]=
  "  vec4 v=texelFetch(image,p,0);if(ornament&&v.a<0.5)continue;\n"
  "  sum+=w*v;wsum+=w;}\n"
  " return floor(clamp(sum/max(wsum,0.00001),0.0,1.0)*255.0+0.5)/255.0;}\n"
- "uniform vec2 viewportSize; uniform int samplePass; uniform sampler2D sampleColor;\n"
+ "uniform int samplePass; uniform sampler2D sampleColor;\n"
  "ivec2 sourcePixel(){ivec2 pixel=ivec2(gl_FragCoord.xy);\n"
  " pixel.y=int(viewportSize.y)-1-pixel.y;return pixel/max(1,int(viewportSize.x)/224);}\n"
  "void main(){ vec3 n=normalize(vNormal);\n"
@@ -1967,9 +1967,13 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
  uniform1(g,state->program,"meshDetailStrength",
           fmaxf(0.0f,fminf(1.0f,scene->creatureMeshDetailStrength)));
  uniform1(g,state->program,"environmentMaxLod",(float)(state->environmentLevels-1));
+ GLenum materialFilter=scene->sourceSmoothSurfaces?GL_LINEAR_MIPMAP_LINEAR:GL_LINEAR;
  g->ActiveTexture(GL_TEXTURE0);g->BindTexture(GL_TEXTURE_2D_ARRAY,state->albedoArray);
+ g->TexParameteri(GL_TEXTURE_2D_ARRAY,GL_TEXTURE_MIN_FILTER,materialFilter);
  g->ActiveTexture(GL_TEXTURE1);g->BindTexture(GL_TEXTURE_2D_ARRAY,state->normalArray);
+ g->TexParameteri(GL_TEXTURE_2D_ARRAY,GL_TEXTURE_MIN_FILTER,materialFilter);
  g->ActiveTexture(GL_TEXTURE2);g->BindTexture(GL_TEXTURE_2D_ARRAY,state->roughnessArray);
+ g->TexParameteri(GL_TEXTURE_2D_ARRAY,GL_TEXTURE_MIN_FILTER,materialFilter);
  g->ActiveTexture(GL_TEXTURE3);g->BindTexture(GL_TEXTURE_2D,state->environment);
  g->ActiveTexture(GL_TEXTURE4);g->BindTexture(GL_TEXTURE_2D,state->brdfLut);
  g->ActiveTexture(GL_TEXTURE5);g->BindTexture(GL_TEXTURE_2D,state->pointShadow);

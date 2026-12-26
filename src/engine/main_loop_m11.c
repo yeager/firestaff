@@ -2321,13 +2321,16 @@ static int m11_dm1_modern_single_creature_facing(
 
 static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                                         const unsigned char* indexed) {
-    enum { S = 2, W = 224 * S, H = 136 * S, X = 0, Y = 33 * S,
-           OUT_W = M11_FB_WIDTH * S, OUT_H = M11_FB_HEIGHT * S };
+    enum { S = 4, W = 224 * S, H = 136 * S, X = 0, Y = 33 * S,
+           OUT_W = M11_FB_WIDTH * S, OUT_H = M11_FB_HEIGHT * S,
+           BASE_W = M11_FB_WIDTH * 2, BASE_H = M11_FB_HEIGHT * 2 };
     static float hdr[W * H * 3], depth[W * H], normals[W * H * 3];
     static float scratch[W * H * 3];
     static float historyHdr[W * H * 3], historyDepth[W * H];
     static float historyNormals[W * H * 3];
     static uint16_t historyMaterials[W * H];
+    static uint16_t materialIds[W * H];
+    static float velocity[W * H * 2];
     static Dm1ModernTemporalHistory history = {
         W, H, historyHdr, historyDepth, historyNormals, 0, historyMaterials
     };
@@ -2378,6 +2381,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
         sourceProjectileDraws[M11_DM1_PROJECTILE_DRAW_MAX];
     static size_t sourceProjectileOffsets[M11_DM1_PROJECTILE_DRAW_MAX];
     static uint8_t composed[OUT_W * OUT_H * 4];
+    static uint8_t baseComposed[BASE_W * BASE_H * 4];
     static Dm1ModernCamera previous;
     static int previousMap = -1;
     static int previousEligible;
@@ -2413,10 +2417,9 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     static char previewHdriManifest[FSP_PATH_MAX];
     static int previewAttempted, previewLoaded, previousPreviewBound;
     static uint64_t materialsRevision = 1;
-    Dm1ModernScene scene;
+    static Dm1ModernScene scene;
     Dm1ModernCamera camera;
-    Dm1ModernFrame frame = { W, H, hdr, depth, normals, s_dm1_modern_test_velocity,
-        s_dm1_modern_test_material_ids };
+    Dm1ModernFrame frame = { W, H, hdr, depth, normals, velocity, materialIds };
     Dm1ModernPostFx fx = { 0.12f, 1.0f, 0.20f, 0.15f, 0, 0.0f, 0.0f, 1 };
     const Dm1ModernExposureSettings exposureSettings = {
         0.18f, 0.50f, 2.0f, 1.5f
@@ -4458,7 +4461,7 @@ render_cpu_scene:
          * tests exactly. Reject unsupported overlaps on both backends. */
         for (int row = 0; row < H; ++row)
             for (int col = 0; col < W; ++col) {
-                size_t at = ((size_t)(row / 2) * 224u + col / 2) * 4u;
+                size_t at = ((size_t)(row / S) * 224u + col / S) * 4u;
                 if ((frame.materialId[(size_t)row * W + col] == 12u) !=
                     (sourceWallRgba[at + 3u] != 0)) goto ownership_mismatch;
             }
@@ -4538,7 +4541,7 @@ render_cpu_scene:
         sourceProjectileReceipts)
         for (int row = 0; row < H; ++row)
             for (int col = 0; col < W; ++col) {
-                size_t at = (size_t)(row / 2) * 224u + col / 2;
+                size_t at = (size_t)(row / S) * 224u + col / S;
                 uint8_t owner = sourceFinalDrawLane[at];
                 unsigned int material = frame.materialId[(size_t)row * W + col];
                 int meshOwnership = creatureMeshRequested;
@@ -4644,10 +4647,26 @@ ownership_verified:
          !dm1_modern_tonemap_rgba8(&frame, viewport, W * 4, toneExposure)))
         return 0;
     if (!M11_Render_ExpandEpxIndexedRGBA(indexed, M11_FB_WIDTH, M11_FB_HEIGHT,
-                                         composed, OUT_W * 4)) return 0;
+                                         baseComposed, BASE_W * 4)) return 0;
+    /* The source-owned interface keeps its EPX presentation. The scene
+     * occupies its native 896 by 544 render target without image upscaling. */
+    for (int py = 0; py < OUT_H; ++py)
+        for (int px = 0; px < OUT_W; ++px)
+            memcpy(composed + ((size_t)py * OUT_W + px) * 4,
+                   baseComposed + ((size_t)(py / 2) * BASE_W + px / 2) * 4, 4);
     for (z = 0; z < H; ++z)
         memcpy(composed + ((Y + z) * OUT_W + X) * 4,
                viewport + z * W * 4, W * 4);
+    /* Diagnostic consumers retain the historical 448 by 272 grid and
+     * velocity units. Rendering and temporal history use native pixels. */
+    for (int py = 0; py < H / 2; ++py)
+        for (int px = 0; px < W / 2; ++px) {
+            size_t dst = (size_t)py * (W / 2) + px;
+            size_t src = (size_t)(py * 2 + 1) * W + px * 2 + 1;
+            s_dm1_modern_test_material_ids[dst] = materialIds[src];
+            s_dm1_modern_test_velocity[dst * 2] = velocity[src * 2] * 0.5f;
+            s_dm1_modern_test_velocity[dst * 2 + 1] = velocity[src * 2 + 1] * 0.5f;
+        }
     previous = camera;
     previousMap = mapIndex;
     /* Modern DM1 is a rendered scene, not a source pixel display. Let the

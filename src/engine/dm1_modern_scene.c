@@ -735,7 +735,7 @@ static void shade(const Dm1ModernScene *s,unsigned id,const float geometryN[3],
                   const Dm1ModernMaterial *override,const float *emissive){
  const Dm1ModernMaterial *m=override?override:&s->materials[id];
  uint8_t albedoSample[4],roughnessSample[4],normalSample[4];
- int smooth=s->sourceSmoothSurfaces&&(id==0u||id==1u||id==7u||id==12u);
+ int smooth=(id==0u||id==1u||id==7u||(s->sourceSmoothSurfaces&&id==12u));
  const uint8_t *a=smooth?texel_linear(&m->albedo,u,v,albedoSample):texel(&m->albedo,u,v);
  const uint8_t *r=smooth?texel_linear(&m->roughnessMap,u,v,roughnessSample):texel(&m->roughnessMap,u,v);
  const uint8_t *n=smooth?texel_linear(&m->normal,u,v,normalSample):texel(&m->normal,u,v);

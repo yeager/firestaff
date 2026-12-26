@@ -91,6 +91,7 @@ int main(void){
  creature.sourceCreatureType=10;creature.sourceCreatureMesh=1;
  creature.sourceCreatureFacing=3;creature.sourceMaskY=33;
  creature.sprite=(Dm1ModernTexture){mask,224,136,224*4};
+ creature.sourceVisibility=(Dm1ModernTexture){mask,224,136,224*4};
  creature.x=creature.previousX=7.0f;
  creature.z=creature.previousZ=5.5f;
  creature.width=0.85f;creature.height=1.1f;

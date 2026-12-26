@@ -1,3 +1,11 @@
+## Modern 3D presentation
+
+The live dungeon uses native 896 × 544 rendering on GPU and CPU. Source
+ownership still limits ornament outlines and unregistered objects retain
+source artwork. Verify full live visual parity and frame time on the target
+GPU, and continue authoring individual non-weapon item and ornament geometry.
+The source-owned interface remains reconstructed from the original grid.
+
 DM1 PC34 I34E source uses `SELECTOR.C F8360` for the Entrance; both
 `ENTRANCE.C F0797` and its `F0097` post-door call are excluded from I34E.
 A local captured corridor raster equals Firestaff's isolated C255

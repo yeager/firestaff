@@ -7,6 +7,15 @@ depth, world-normal, velocity, and material-ID buffers. A deterministic CPU
 reference casts wall, floor, and ceiling geometry into those buffers. The
 classic PC34 bitmap renderer and gameplay state are untouched.
 
+The live Modern DM1 view renders its dungeon at 896 × 544 and presents it
+in a 1280 × 800 frame. Geometry, lighting, temporal history and postprocessing
+use native viewport pixels. The interface retains the source presentation
+through EPX reconstruction. Original mode continues to use its source grid.
+The GPU and CPU paths share the source ownership page at 4 × 4 pixels per
+source pixel. Modern reconstructs ornament pigment within those boundaries and
+uses seamless 64 × 64 procedural stone maps, mipmapped on the GPU. Individual
+ornament geometry and unregistered items remain open.
+
 The DM1 GL adapter accepts 448 × 272 and 896 × 544 frames for PC34 source
 geometry. It maps the original 224 × 136 surface, ornament and cutout masks
 to 2 × 2 and 4 × 4 pixel blocks respectively. At 896 × 544 the GPU renders
