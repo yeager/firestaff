@@ -129,6 +129,22 @@ int main(void){
     fabsf(f.hdrRgb[center*3]-1.0f)>0.00001f||
     f.hdrRgb[(center-1)*3]!=0.0f)return 12;
  post.motionBlurQuality=0;
+ /* Previous-frame projection behind the camera writes a far-off sentinel.
+  * It must not turn a newly visible object into a capped blur streak. */
+ for(int quality=0;quality<=1;quality++){
+  post.motionBlurQuality=quality;
+  memset(f.hdrRgb,0,N*3*sizeof(float));
+  for(int pixel=0;pixel<N;pixel++){
+   f.depth[pixel]=2.0f;f.materialId[pixel]=1;
+   f.velocityXy[pixel*2]=100000.0f;
+   f.velocityXy[pixel*2+1]=-100000.0f;
+  }
+  for(c=0;c<3;c++)f.hdrRgb[center*3+c]=1.0f;
+  if(!dm1_modern_postprocess(&f,scratch,&post)||
+     fabsf(f.hdrRgb[center*3]-1.0f)>0.00001f||
+     f.hdrRgb[(center-1)*3]!=0.0f)return 13;
+ }
+ post.motionBlurQuality=0;
  {
   enum {PW=448,PH=272,PN=PW*PH};
   Dm1ModernFrame perf={0};
