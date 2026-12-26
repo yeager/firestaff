@@ -1,5 +1,9 @@
 # Unreleased development notes
 
+- Retry Modern source ownership on the CPU when GPU rasterization disagrees
+  with verified source masks. Unsupported CPU overlaps and GPU-only door
+  states retain the original presentation.
+
 - Allow velocity motion blur alongside Modern temporal resolve. Exclude
   camera jitter from blur on CPU and GPU to keep stationary views sharp.
 
