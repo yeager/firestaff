@@ -1261,6 +1261,9 @@ int main(int argc, char **argv)
         uint8_t *frame = (uint8_t *)malloc(frame_bytes);
         uint8_t *bridged = (uint8_t *)malloc(frame_bytes);
         CSB_V22_GLFrameBridge bridge = {0};
+        float aperture_projection[16];
+        if (!csb_v22_gl_frame_bridge_projection(
+                VIEW_W, VIEW_H, aperture_projection)) goto cleanup;
         int origin_y = runtime->variant_id == CSB_V1_VARIANT_FMTOWNS_JA
             ? 62 : 66;
         int x, y, composed = 0;
@@ -1269,7 +1272,7 @@ int main(int argc, char **argv)
                                     initial_palette) &&
             csb_v22_gl_session_draw(
                 &session, profile, runtime, initial_palette,
-                view_projection, view, view_bytes, VIEW_W * 4,
+                aperture_projection, view, view_bytes, VIEW_W * 4,
                 &viewport_quads)) {
             memset(frame, 0x5a, frame_bytes);
             composed = csb_v22_viewport_composite_rgba(
@@ -1309,7 +1312,7 @@ int main(int argc, char **argv)
                            (double)SDL_GetPerformanceFrequency());
             composed = composed && csb_v22_gl_frame_bridge_draw(
                     &bridge, profile, runtime, initial_palette,
-                    view_projection, bridged, frame_bytes, FRAME_W * 4,
+                    aperture_projection, bridged, frame_bytes, FRAME_W * 4,
                     &viewport_quads) &&
                 memcmp(bridged, frame, frame_bytes) == 0 &&
                 SDL_GL_GetCurrentContext() == context;
@@ -1317,13 +1320,13 @@ int main(int argc, char **argv)
                 memcpy(bridged, frame, frame_bytes);
                 composed = !csb_v22_gl_frame_bridge_draw(
                     &bridge, profile, runtime, initial_palette,
-                    view_projection, bridged, frame_bytes - 1u,
+                    aperture_projection, bridged, frame_bytes - 1u,
                     FRAME_W * 4, &viewport_quads) &&
                     memcmp(bridged, frame, frame_bytes) == 0;
                 if (composed)
                     composed = !csb_v22_gl_frame_bridge_draw(
                         &bridge, profile, runtime, initial_palette,
-                        view_projection, bridged, frame_bytes,
+                        aperture_projection, bridged, frame_bytes,
                         FRAME_W * 4 - 1, &viewport_quads) &&
                         memcmp(bridged, frame, frame_bytes) == 0 &&
                         SDL_GL_GetCurrentContext() == context;
@@ -1349,10 +1352,11 @@ int main(int argc, char **argv)
                                 pixel[3] = 255u;
                             }
                     }
-                composed = csb_v22_gl_frame_bridge_draw(
-                    &bridge, profile, runtime, initial_palette,
-                    view_projection, frame, frame_bytes, FRAME_W * 4,
-                    &viewport_quads) &&
+                composed = aperture_projection[0] == (float)VIEW_H / VIEW_W &&
+                    csb_v22_gl_frame_bridge_draw(
+                        &bridge, profile, runtime, initial_palette,
+                        aperture_projection, frame, frame_bytes, FRAME_W * 4,
+                        &viewport_quads) &&
                     csb_v22_gl_frame_bridge_draw_indexed(
                         &bridge, profile, runtime, palette, initial_palette,
                         page, sizeof(page), 320, bridged, frame_bytes,
@@ -1375,7 +1379,7 @@ int main(int argc, char **argv)
                     uint64_t start = SDL_GetPerformanceCounter();
                     if (!csb_v22_gl_frame_bridge_draw(
                             &bridge, profile, runtime, initial_palette,
-                            view_projection, bridged, frame_bytes,
+                            aperture_projection, bridged, frame_bytes,
                             FRAME_W * 4, &viewport_quads)) {
                         composed = 0;
                         break;
@@ -1416,7 +1420,7 @@ int main(int argc, char **argv)
                     uint64_t start = SDL_GetPerformanceCounter();
                     if (!csb_v22_gl_frame_bridge_draw(
                             &bridge, profile, runtime, draw_palette,
-                            view_projection, bridged, frame_bytes,
+                            aperture_projection, bridged, frame_bytes,
                             FRAME_W * 4, &viewport_quads)) {
                         composed = 0;
                         break;
@@ -1441,7 +1445,7 @@ int main(int argc, char **argv)
                     composed = memcmp(bridged, frame, frame_bytes) != 0 &&
                         csb_v22_gl_frame_bridge_draw(
                             &bridge, profile, runtime, initial_palette,
-                            view_projection, bridged, frame_bytes,
+                            aperture_projection, bridged, frame_bytes,
                             FRAME_W * 4, &viewport_quads) &&
                         memcmp(bridged, frame, frame_bytes) == 0;
                 }
@@ -1460,25 +1464,25 @@ int main(int argc, char **argv)
                         composed = csb_v22_gl_frame_bridge_draw(
                                 &bridge, profile, runtime,
                                 (const uint8_t (*)[3])light_palettes[1],
-                                view_projection, row1_frame, frame_bytes,
+                                aperture_projection, row1_frame, frame_bytes,
                                 FRAME_W * 4, &viewport_quads) &&
                             csb_v22_gl_frame_bridge_draw(
                                 &bridge, profile, runtime, initial_palette,
-                                view_projection, bridged, frame_bytes,
+                                aperture_projection, bridged, frame_bytes,
                                 FRAME_W * 4, &viewport_quads) &&
                             csb_v22_gl_frame_bridge_draw(
                                 &bridge, profile, runtime, evicted_palette,
-                                view_projection, bridged, frame_bytes,
+                                aperture_projection, bridged, frame_bytes,
                                 FRAME_W * 4, &viewport_quads) &&
                             csb_v22_gl_frame_bridge_draw(
                                 &bridge, profile, runtime,
                                 (const uint8_t (*)[3])light_palettes[1],
-                                view_projection, bridged, frame_bytes,
+                                aperture_projection, bridged, frame_bytes,
                                 FRAME_W * 4, &viewport_quads) &&
                             memcmp(bridged, row1_frame, frame_bytes) == 0 &&
                             csb_v22_gl_frame_bridge_draw(
                                 &bridge, profile, runtime, initial_palette,
-                                view_projection, bridged, frame_bytes,
+                                aperture_projection, bridged, frame_bytes,
                                 FRAME_W * 4, &viewport_quads) &&
                             memcmp(bridged, frame, frame_bytes) == 0;
                         free(row1_frame);
@@ -1499,14 +1503,14 @@ int main(int argc, char **argv)
                     csb_v22_gl_frame_bridge_set_motion_blur(&bridge, 0.25f) &&
                     csb_v22_gl_frame_bridge_draw(
                         &bridge, profile, runtime, initial_palette,
-                        view_projection, bridged, frame_bytes, FRAME_W * 4,
+                        aperture_projection, bridged, frame_bytes, FRAME_W * 4,
                         &viewport_quads) &&
                     csb_v22_gl_frame_bridge_reset_temporal_aa(&bridge) &&
                     csb_v22_gl_frame_bridge_set_motion_blur(&bridge, 0.0f) &&
                     csb_v22_gl_frame_bridge_set_temporal_aa(&bridge, 0) &&
                     csb_v22_gl_frame_bridge_draw(
                         &bridge, profile, runtime, initial_palette,
-                        view_projection, bridged, frame_bytes, FRAME_W * 4,
+                        aperture_projection, bridged, frame_bytes, FRAME_W * 4,
                         &viewport_quads) &&
                     memcmp(bridged, frame, frame_bytes) == 0 &&
                     SDL_GL_GetCurrentContext() == context;

@@ -4121,3 +4121,6 @@ natural runtime event and a matched emulator capture before claiming parity.
 - Compare additional FM Towns animation frames and timing with Tsugaru.
   The final TITLE frame matches one capture after RGB8 palette expansion.
   Dungeon and interactive menu parity remain open.
+
+- Calibrate the V2.2 camera field of view against a matched original frame.
+  The indexed bridge now uses the dungeon aperture aspect ratio.

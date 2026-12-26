@@ -96,7 +96,9 @@ int csb_v22_gl_frame_bridge_draw_indexed(
                            colors[index], 4u);
         }
     }
-    if (!csb_v22_gl_frame_bridge_projection(width, height, projection) ||
+    /* The camera fills the dungeon aperture, excluding the source HUD. */
+    if (!csb_v22_gl_frame_bridge_projection(224 * scale, 136 * scale,
+                                             projection) ||
         !csb_v22_gl_frame_bridge_draw(bridge, profile, runtime,
             viewport_palette_rgb6, projection, bridge->page_rgba,
             (size_t)width * height * 4u, width * 4, &quads)) return 0;

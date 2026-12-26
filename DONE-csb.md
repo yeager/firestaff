@@ -9568,3 +9568,12 @@ RGB pixels out of 64,000. The capture SHA-256 is
 `1402f1b0a4d1077d5e85ff8c5874c9d76b07dfa1db94a2a154bc730e5a5b4947`.
 The original media and capture remain outside Git. This verifies one
 title frame, not animation timing or dungeon presentation.
+
+## CSB V2.2 aperture projection (2026-12-23)
+
+The indexed frame bridge now derives its camera aspect ratio from the
+224x136 dungeon aperture. The 320x200 page includes the HUD and gives a
+different aspect ratio. The original-media GPU probe compares the indexed
+handoff against a direct draw using the aperture projection. EN, JP and
+forced Mesa EN pass. This establishes consistent bridge geometry and
+composition. The V2.2 field of view still requires matched emulator calibration.
