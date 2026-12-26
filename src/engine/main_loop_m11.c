@@ -3708,6 +3708,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     } else if (gpuEligible)
         usedGpu = dm1_modern_backend_render(&scene, &camera,
                                            materialsRevision, &frame);
+render_cpu_scene:
     if (!usedGpu && !dm1_modern_scene_render(&scene, &camera, &frame)) return 0;
     if (sourceProjectileReceipts) {
         memset(sourceProjectileMask, 0, sizeof(sourceProjectileMask));
@@ -3727,7 +3728,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
             for (int col = 0; col < W; ++col)
                 if ((frame.materialId[(size_t)row * W + col] == 15u) !=
                     (sourceProjectileMask[(size_t)(row / 2) * 224u + col / 2] != 0))
-                    return 0;
+                    goto ownership_mismatch;
     }
     if (sourceWallBound) {
         /* Source ornament pixels must survive later geometry and depth
@@ -3736,7 +3737,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
             for (int col = 0; col < W; ++col) {
                 size_t at = ((size_t)(row / 2) * 224u + col / 2) * 4u;
                 if ((frame.materialId[(size_t)row * W + col] == 12u) !=
-                    (sourceWallRgba[at + 3u] != 0)) return 0;
+                    (sourceWallRgba[at + 3u] != 0)) goto ownership_mismatch;
             }
     }
     if (sourceCreatureReceipts) {
@@ -3759,7 +3760,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
             for (int col = 0; col < W; ++col)
                 if ((frame.materialId[(size_t)row * W + col] == 6u) !=
                     (sourceCreatureMask[(size_t)(row / 2) * 224u + col / 2] != 0))
-                    return 0;
+                    goto ownership_mismatch;
     }
     if (sourceFloorReceipts) {
         /* Source F0115 cutouts can extend beyond the geometric visibility
@@ -3781,8 +3782,18 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
             for (int col = 0; col < W; ++col)
                 if ((frame.materialId[(size_t)row * W + col] == 13u) !=
                     (sourceFloorMask[(size_t)(row / 2) * 224u + col / 2] != 0))
-                    return 0;
+                    goto ownership_mismatch;
     }
+    goto ownership_verified;
+ownership_mismatch:
+    /* A GPU rasterization disagreement may still be resolved by the CPU
+     * marcher. The live door panel has no equivalent CPU representation. */
+    if (usedGpu && !liveD1Panel) {
+        usedGpu = 0;
+        goto render_cpu_scene;
+    }
+    return 0;
+ownership_verified:
     if (!sourceSurfaceBound && sourceOwnershipEnabled &&
         strcmp(sourceOwnershipEnabled, "1") == 0 &&
         M11_GameView_CopyDm1ModernStaticOwnership(
