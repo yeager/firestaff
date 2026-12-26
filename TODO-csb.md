@@ -4125,9 +4125,10 @@ natural runtime event and a matched emulator capture before claiming parity.
 - Calibrate the V2.2 camera field of view against a matched original frame.
   The indexed bridge now uses the dungeon aperture aspect ratio.
 
-- Wire the CSB render-thread presenter into M11 when the shared viewport
-  ownership window is available. The presenter covers bridge lifetime and
-  fallback, but the live launch and presentation switches remain unverified.
+- Verify the CSB M11 render-thread presenter in a complete application
+  and interactive EN/JP sessions. The focused hook probe covers resize and
+  source fallback. Replace the finished-art launch gate with F31-only 3D
+  admission after verifying the live mode switches and gameplay.
 
 - Investigate the single logical bottom-right pixel differing in the
   Japanese F31 switch capture and verify interactive language transitions.

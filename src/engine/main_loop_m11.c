@@ -105,6 +105,9 @@
 #include "csb_v22_finished_art_material_gate_pc34.h"
 #include "csb_v22_modern_assets_pc34.h"
 #include "csb_v1_boot.h"
+#if defined(FIRESTAFF_CSB_V22_GL)
+#include "m11_csb_v22_present.h"
+#endif
 #include "csb_native_rest_pointer.h"
 #include "m11_csb_amiga_credits_input.h"
 #include "m11_csb_atari_entrance_viewport.h"
@@ -4054,6 +4057,19 @@ int M11_MainLoop_TestCopyDm1ModernMaterialIds(uint16_t *ids, size_t capacity)
     return 1;
 }
 
+#if defined(FIRESTAFF_CSB_V22_GL)
+static void m11_shutdown_csb_v22_and_render(void)
+{
+    M11_CsbV22Present_Close();
+    M11_Render_Shutdown();
+}
+#else
+static void m11_shutdown_csb_v22_and_render(void)
+{
+    M11_Render_Shutdown();
+}
+#endif
+
 static int m11_present_game_frame(const M11_GameViewState* gameView,
                                   const unsigned char** outPresentedFrame) {
     static unsigned char dm2_mac_movie_rgba[M11_FB_WIDTH * M11_FB_HEIGHT * 4];
@@ -4087,6 +4103,13 @@ static int m11_present_game_frame(const M11_GameViewState* gameView,
     if (outPresentedFrame) {
         *outPresentedFrame = NULL;
     }
+#if defined(FIRESTAFF_CSB_V22_GL)
+    if (specialPalette >= 0) M11_CsbV22Present_Close();
+    else if (M11_CsbV22Present_Draw(gameView, presented_frame)) {
+        if (outPresentedFrame) *outPresentedFrame = presented_frame;
+        return 1;
+    }
+#endif
     if (m11_present_dm1_modern_scene(gameView, presented_frame)) {
         if (outPresentedFrame) *outPresentedFrame = presented_frame;
         return 1;
@@ -19201,7 +19224,7 @@ int M11_PhaseA_Run(const M11_PhaseA_Options* opts) {
         (size_t)M11_LAUNCHER_FB_WIDTH,
         (size_t)M11_LAUNCHER_FB_HEIGHT);
     if (!launcherFramebuffer) {
-        M11_Render_Shutdown();
+        m11_shutdown_csb_v22_and_render();
         return M11_RENDER_ERR_TEXTURE;
     }
     /* The startup renderer is always modern. Allocate its surface before the
@@ -19213,7 +19236,7 @@ int M11_PhaseA_Run(const M11_PhaseA_Options* opts) {
         4U);
     if (!modernRgba) {
         free(launcherFramebuffer);
-        M11_Render_Shutdown();
+        m11_shutdown_csb_v22_and_render();
         return M11_RENDER_ERR_TEXTURE;
     }
     useModern = 1;
@@ -19313,7 +19336,7 @@ int M11_PhaseA_Run(const M11_PhaseA_Options* opts) {
                         o->gameId ? o->gameId : "(null)");
                 free(launcherFramebuffer);
                 free(modernRgba);
-                M11_Render_Shutdown();
+                m11_shutdown_csb_v22_and_render();
                 return 2;
             }
             /* An interactive menu must still open when its initially
@@ -19348,7 +19371,7 @@ int M11_PhaseA_Run(const M11_PhaseA_Options* opts) {
             }
             free(launcherFramebuffer);
             free(modernRgba);
-            M11_Render_Shutdown();
+            m11_shutdown_csb_v22_and_render();
             return 2;
         }
     }
@@ -19359,7 +19382,7 @@ int M11_PhaseA_Run(const M11_PhaseA_Options* opts) {
                     "firestaff: --csb-fmtowns-ja requires matched CSB FM Towns Japanese media\n");
             free(launcherFramebuffer);
             free(modernRgba);
-            M11_Render_Shutdown();
+            m11_shutdown_csb_v22_and_render();
             return 2;
         }
     }
@@ -19370,7 +19393,7 @@ int M11_PhaseA_Run(const M11_PhaseA_Options* opts) {
                     "firestaff: --dm1-fmtowns-ja requires matched DM1 FM Towns Japanese media\n");
             free(launcherFramebuffer);
             free(modernRgba);
-            M11_Render_Shutdown();
+            m11_shutdown_csb_v22_and_render();
             return 2;
         }
     }
@@ -19443,7 +19466,7 @@ int M11_PhaseA_Run(const M11_PhaseA_Options* opts) {
              * mouse hit routing, which leaves the application visibly alive
              * but impossible to operate with a pointer. */
             free(launcherFramebuffer);
-            M11_Render_Shutdown();
+            m11_shutdown_csb_v22_and_render();
             return M11_RENDER_ERR_TEXTURE;
         }
     }
@@ -21420,7 +21443,7 @@ cleanup:
         free(modernRgba);
     }
     m11_sync_source_object_cursor(NULL);
-    M11_Render_Shutdown();
+    m11_shutdown_csb_v22_and_render();
     g_m11_phase_duration_ms = -1;
     g_m11_phase_duration_expired = 0;
     return runRc;
@@ -21451,7 +21474,7 @@ boot_probe_terminal_exit:
         lastInputRedrawAfterViewportDirty);
     M11_GameView_Shutdown(&gameView);
     m11_sync_source_object_cursor(NULL);
-    M11_Render_Shutdown();
+    m11_shutdown_csb_v22_and_render();
     free(launcherFramebuffer);
     if (modernRgba) {
         free(modernRgba);

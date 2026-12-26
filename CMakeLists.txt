@@ -9291,6 +9291,18 @@ if(CSB_V2_SOURCES AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
             firestaff_csb_v2 firestaff_m10 SDL3::SDL3 OpenGL::GL m)
         target_compile_options(firestaff_csb_v22_gpu PRIVATE
             -Wall -Wextra -O2)
+        target_sources(firestaff_m11 PRIVATE src/engine/m11_csb_v22_present.c)
+        target_link_libraries(firestaff_m11 PRIVATE firestaff_csb_v22_gpu)
+        target_compile_definitions(firestaff_m11 PRIVATE FIRESTAFF_CSB_V22_GL=1)
+        # Capture the M11 presentation boundary without opening a game window.
+        # The probe uses original F31 media supplied explicitly at runtime.
+        add_executable(firestaff_csb_v22_m11_present_probe EXCLUDE_FROM_ALL
+            probes/firestaff_csb_v22_m11_present_probe.c
+            src/engine/m11_csb_v22_present.c)
+        target_include_directories(firestaff_csb_v22_m11_present_probe PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/include)
+        target_link_libraries(firestaff_csb_v22_m11_present_probe PRIVATE
+            firestaff_csb_v22_gpu)
     endif()
 endif()
 if(CSB_V2_SOURCES AND EXISTS

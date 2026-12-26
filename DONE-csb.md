@@ -9841,3 +9841,19 @@ The EN/JP original-media GPU probe and Mesa compare a combined outer
 D3 teleporter and fluxcage with the flag set and cleared. The
 teleporter remains visible with the source phase used for a single
 field. The live M11 caller still needs to supply its endgame flag.
+
+## CSB M11 V2.2 GL presentation hook
+
+On Linux with OpenGL available, M11 now links the CSB GL presenter and
+offers it the source page before ordinary indexed presentation. The
+hook limits drawing to F31 English/Japanese runtime pages, preserves
+startup and Original presentation, forwards the endgame fluxcage flag,
+and closes the GL session before SDL shutdown. Pose and output-scale
+changes reset or recreate the presenter.
+
+The focused M11 boundary probe links the real hook and uses original
+F31 boot profiles with a controlled pose. EN, JP and Mesa passed
+presentation, resize and source-mode fallback checks. The SDL page
+presentation is captured by the probe. Full application linkage and
+interactive gameplay remain unverified. Launcher admission still
+depends on the existing finished-art gate.

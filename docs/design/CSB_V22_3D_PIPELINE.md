@@ -494,9 +494,10 @@ pack. Replace both admission decisions as one reviewed launch change
 after the live 3D frame hook and full run below are verified. Preserve
 V2.1 as the safe fallback for unsupported editions and frame failures.
 
-The Linux `firestaff_csb_v22_gpu` CMake target currently builds outside the
-default executable and is not linked into M11. Keep the GL bridge behind a
-build guard on platforms without the required SDL3/OpenGL 3.3 support.
+On Linux with OpenGL, M11 now links `firestaff_csb_v22_gpu` and the
+render-thread hook in `m11_csb_v22_present.c`. Platforms without that
+build support keep the indexed path. The focused original-media probe
+captures the hook's SDL presentation boundary.
 `csb_v2_presentation_mode_set_modern_3d_available()` is default-off. It
 must be set only for an authenticated English or Japanese F31 boot profile
 with an available GPU frame path, and cleared when leaving that session.
@@ -512,8 +513,8 @@ graphics popup in `m11_game_view.c` call the CSB presentation resolver,
 so admission must survive those later calls without admitting other CSB
 editions.
 
-At the M11 present boundary, retain the source 320x200 page and its HUD,
-then use `csb_v22_gl_frame_bridge_draw()` to replace only the 224x136
+The M11 present hook retains the source 320x200 page and its HUD,
+then uses `csb_v22_gl_frame_bridge_draw()` to replace only the 224x136
 source viewport at its authenticated F31 origin. Supply the live runtime,
 the active sixteen RGB6 registers and the current view matrix. Close or
 reset the owned bridge on game exit, mode switch, renderer reset and
@@ -526,6 +527,7 @@ English and Japanese F31 dungeon run: enter, move, turn, interact, fight,
 switch presentation and return to the launcher. Inspect palette changes,
 first-use actor uploads and frame-time percentiles with original media.
 Compare a synchronized source-mode emulator capture for object placement
-and interaction. The current offscreen probe and earlier Hatari Entrance
-capture do not satisfy that live gate; the F31 emulator ROM and executable
-location remain unresolved in this workspace.
+and interaction. The focused hook probe uses a controlled pose and a captured presentation
+boundary. It does not establish a complete playable application run.
+Tsugaru is available for original F31 comparisons using the locally
+provided ROM set. Interactive dungeon parity remains open.
