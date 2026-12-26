@@ -7,6 +7,21 @@ depth, world-normal, velocity, and material-ID buffers. A deterministic CPU
 reference casts wall, floor, and ceiling geometry into those buffers. The
 classic PC34 bitmap renderer and gameplay state are untouched.
 
+The DM1 GL adapter accepts 448 × 272 and 896 × 544 frames for PC34 source
+geometry. It maps the original 224 × 136 surface, ornament and cutout masks
+to 2 × 2 and 4 × 4 pixel blocks respectively. At 896 × 544 the GPU renders
+and presents at the requested size, including temporal history. The caller
+must supply a matching frame, output stride and scaled overlay coordinates.
+
+At 448 × 272 the adapter also draws geometry at 896 × 544 by default.
+It averages the four linear HDR samples that match the center material,
+using the center color if none match. This preserves the original 448 × 272
+silhouette, depth, normals and motion. It smooths shading within a material
+and keeps the base mask edges sharp. Set `FIRESTAFF_DM1_MODERN_SSAA=0`
+before adapter creation to skip the extra draw. An unavailable HD target
+also leaves the regular draw active. Direct GL backends use one sample
+unless `dm1_modern_gl_set_supersampling(backend, 2)` succeeds.
+
 The material contract includes base color, roughness, metallic, and optional
 albedo, normal, and roughness textures. An optional equirectangular linear HDR
 environment provides a directional lookup. The reference shader computes a

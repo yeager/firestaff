@@ -8,6 +8,7 @@
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_opengl.h>
 #include <SDL3/SDL_opengl_glext.h>
+#include <limits.h>
 #include <math.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -102,6 +103,8 @@ typedef struct GlState {
  GLuint program,presentProgram,temporalProgram,vao,vbo,fbo,presentFbo,presentTexture,hdr,material,normal,velocity,depth;
  GLuint temporalFbo[2],temporalColor[2],temporalMeta[2],temporalMaterial[2];
  GLuint contactFbo,contactTexture;
+ GLuint sampleFbo,sampleColor,sampleDepth;
+ int supersample;
  int contactApplied;
  int temporalIndex,temporalValid,temporalResolved;
  int sourceDetailEnabled,temporalDetailEnabled;
@@ -318,14 +321,17 @@ static const char fragment_shader[]=
  "  vec4 v=texelFetch(image,p,0);if(ornament&&v.a<0.5)continue;\n"
  "  sum+=w*v;wsum+=w;}\n"
  " return floor(clamp(sum/max(wsum,0.00001),0.0,1.0)*255.0+0.5)/255.0;}\n"
+ "uniform vec2 viewportSize; uniform int samplePass; uniform sampler2D sampleColor;\n"
+ "ivec2 sourcePixel(){ivec2 pixel=ivec2(gl_FragCoord.xy);\n"
+ " pixel.y=int(viewportSize.y)-1-pixel.y;return pixel/max(1,int(viewportSize.x)/224);}\n"
  "void main(){ vec3 n=normalize(vNormal);\n"
  " float sourceMaterial=round(vProperties.z); vec2 uv=vUv; vec3 sourceColor=vColor;\n"
  " float sourceDetail=1.0,sourceLuminance=-1.0;\n"
  " if(sourceSurfaceActive==1&&sourceMaterial<=1.0&&vSpriteLayer<0.0){\n"
- " ivec2 pixel=ivec2(int(gl_FragCoord.x)/2,(271-int(gl_FragCoord.y))/2);\n"
+ " ivec2 pixel=sourcePixel();\n"
  " vec4 surface=texelFetch(sourceSurfaceMap,pixel,0);\n"
  " int owner=int(surface.r*255.0+0.5);\n"
- " vec2 sourceAt=vec2(gl_FragCoord.x*0.5-0.5,(272.0-gl_FragCoord.y)*0.5-0.5);\n"
+ " vec2 sourceAt=vec2(gl_FragCoord.x,viewportSize.y-gl_FragCoord.y)*vec2(224.0,136.0)/viewportSize-vec2(0.5);\n"
  " if(owner!=0&&sourceDetailActive==1){\n"
  "  if(sourceSmoothSurfaces==1)surface.g=smoothSource(sourceSurfaceMap,sourceAt,owner,false).g;\n"
  "  sourceDetail=surface.g*(255.0/128.0);}\n"
@@ -339,11 +345,11 @@ static const char fragment_shader[]=
  " n=vec3(0,owner==2?1.0:-1.0,0);uv=vWorldPosition.xz;}}\n"
  " vec4 ornamentSample=vec4(0);\n"
  " if(sourceOrnamentActive==1&&vSpriteLayer<0.0&&(sourceMaterial<=2.0||sourceMaterial==7.0)){\n"
- " ivec2 pixel=ivec2(int(gl_FragCoord.x)/2,(271-int(gl_FragCoord.y))/2);\n"
+ " ivec2 pixel=sourcePixel();\n"
  " ornamentSample=texelFetch(sourceOrnamentMap,pixel,0);\n"
  " if(ornamentSample.a>0.5){\n"
  " if(sourceSmoothSurfaces==1){int owner=int(texelFetch(sourceSurfaceMap,pixel,0).r*255.0+0.5);\n"
- "  vec2 at=vec2(gl_FragCoord.x*0.5-0.5,(272.0-gl_FragCoord.y)*0.5-0.5);\n"
+ "  vec2 at=vec2(gl_FragCoord.x,viewportSize.y-gl_FragCoord.y)*vec2(224.0,136.0)/viewportSize-vec2(0.5);\n"
  "  ornamentSample=smoothSource(sourceOrnamentMap,at,owner,true); }\n"
  " sourceMaterial=12.0;sourceColor=vec3(1);\n"
  " if(abs(n.y)>0.5){vec2 d=cameraXZ-vWorldPosition.xz;\n"
@@ -358,7 +364,7 @@ static const char fragment_shader[]=
  " vec3 albedo=pow(albedoSample.rgb,vec3(2.2));\n"
  " vec4 sprite=vec4(1.0);\n"
  " if(vSpriteLayer>=0.0){\n"
- " if(vTint<0.0){ivec2 pixel=ivec2(int(gl_FragCoord.x)/2,(271-int(gl_FragCoord.y))/2);\n"
+ " if(vTint<0.0){ivec2 pixel=sourcePixel();\n"
  " int rectCode=int(vModelPosition.z+0.5);ivec2 size=ivec2(rectCode%256,rectCode/256);\n"
  " ivec2 source=pixel-ivec2(vModelPosition.xy+vec2(0.5));\n"
  " if(any(lessThan(source,ivec2(0)))||any(greaterThanEqual(source,size)))discard;\n"
@@ -467,6 +473,16 @@ static const char fragment_shader[]=
  " if(sourceWallTemporal!=0&&sourceMaterial==12.0&&ornamentSample.a>0.5)\n"
  "  detailMeta=floor(dot(ornamentSample.rgb,vec3(54,183,19))*255.0/256.0+0.5)/255.0;\n"
  " materialId=uint(sourceMaterial+0.5); worldNormal=vec4(n,detailMeta);\n"
+ /* The HD pass stores the small, exact material ID in half-float alpha.
+  * The base raster remains authoritative even along thin geometry or a
+  * projected source mask. Empty HD samples carry -1, distinct from walls. */
+ " if(samplePass==2)hdrColor.a=float(materialId);\n"
+ " if(samplePass==1){vec3 sum=vec3(0);float count=0.0;\n"
+ "  ivec2 origin=2*ivec2(gl_FragCoord.xy);\n"
+ "  for(int y=0;y<2;y++)for(int x=0;x<2;x++){\n"
+ "   vec4 tap=texelFetch(sampleColor,origin+ivec2(x,y),0);\n"
+ "   if(tap.a==float(materialId)){sum+=tap.rgb;count+=1.0;}}\n"
+ "  if(count>0.0)hdrColor.rgb=sum/count;}\n"
  " vec2 prevD=vPreviousPosition.xz-previousCameraXZ; float prevF=dot(prevD,previousCameraForward);\n"
  " float prevR=dot(prevD,vec2(-previousCameraForward.y,previousCameraForward.x));\n"
  " vec2 prevPixel=vec2(0.5+prevR/(2.0*max(prevF,0.001)*tanHalf),\n"
@@ -727,6 +743,8 @@ void dm1_modern_gl_destroy(Dm1ModernGl *backend){
   free(state);backend->state=NULL;return;
  }
  if(state->gl.DeleteTextures){
+  if(state->sampleColor)state->gl.DeleteTextures(1,&state->sampleColor);
+  if(state->sampleDepth)state->gl.DeleteTextures(1,&state->sampleDepth);
   if(state->hdr)state->gl.DeleteTextures(1,&state->hdr);
   if(state->presentTexture)state->gl.DeleteTextures(1,&state->presentTexture);
   if(state->contactTexture)state->gl.DeleteTextures(1,&state->contactTexture);
@@ -753,6 +771,7 @@ void dm1_modern_gl_destroy(Dm1ModernGl *backend){
  if(state->sourceSurface)state->gl.DeleteTextures(1,&state->sourceSurface);
  if(state->sourceOrnaments)state->gl.DeleteTextures(1,&state->sourceOrnaments);
  }
+ if(state->sampleFbo)state->gl.DeleteFramebuffers(1,&state->sampleFbo);
  if(state->fbo)state->gl.DeleteFramebuffers(1,&state->fbo);
  if(state->presentFbo)state->gl.DeleteFramebuffers(1,&state->presentFbo);
  if(state->contactFbo)state->gl.DeleteFramebuffers(1,&state->contactFbo);
@@ -862,6 +881,46 @@ fail:
  return 0;
 }
 
+int dm1_modern_gl_set_supersampling(Dm1ModernGl *backend,int factor){
+ GlState *s;
+ GlApi *g;
+ if(!backend||!backend->state||(factor!=1&&factor!=2))return 0;
+ s=(GlState *)backend->state;g=&s->gl;
+ if(SDL_GL_GetCurrentContext()!=s->ownerContext)return 0;
+ if(factor==2&&!s->sampleFbo){
+  GLuint fbo=0,color,depth;
+  GLenum attachment=GL_COLOR_ATTACHMENT0;
+  if(s->width>INT_MAX/2||s->height>INT_MAX/2)return 0;
+  color=make_texture(g,2*s->width,2*s->height,GL_RGBA16F,GL_RGBA,GL_FLOAT);
+  depth=make_texture(g,2*s->width,2*s->height,GL_DEPTH_COMPONENT32F,GL_DEPTH_COMPONENT,GL_FLOAT);
+  g->GenFramebuffers(1,&fbo);
+  if(fbo&&color&&depth){
+   g->BindFramebuffer(GL_FRAMEBUFFER,fbo);
+   g->FramebufferTexture2D(GL_FRAMEBUFFER,attachment,GL_TEXTURE_2D,color,0);
+   g->FramebufferTexture2D(GL_FRAMEBUFFER,GL_DEPTH_ATTACHMENT,GL_TEXTURE_2D,depth,0);
+   g->DrawBuffers(1,&attachment);
+   if(g->CheckFramebufferStatus(GL_FRAMEBUFFER)==GL_FRAMEBUFFER_COMPLETE){
+    s->sampleFbo=fbo;s->sampleColor=color;s->sampleDepth=depth;
+   }
+   g->BindFramebuffer(GL_FRAMEBUFFER,0);
+  }
+  if(!s->sampleFbo){
+   g->DeleteFramebuffers(1,&fbo);
+   g->DeleteTextures(1,&color);g->DeleteTextures(1,&depth);
+   return 0;
+  }
+ }
+ if(s->supersample!=(factor==2))dm1_modern_gl_temporal_reset(backend);
+ s->supersample=factor==2;
+ return 1;
+}
+
+/* PC34 viewport assets are 224x136. Both public scales map each source
+ * texel to an integer square. The optional HDR pass doubles that scale. */
+static int source_viewport(const GlState *s){
+ return (s->width==448&&s->height==272)||(s->width==896&&s->height==544);
+}
+
 int dm1_modern_gl_upload_materials(Dm1ModernGl *backend,
                                     const Dm1ModernScene *scene){
  GlState *state;
@@ -876,8 +935,9 @@ int dm1_modern_gl_upload_materials(Dm1ModernGl *backend,
     scene->primitiveCount>DM1_MODERN_PRIMITIVE_CAPACITY)return 0;
  for(int i=0;i<scene->primitiveCount;i++)
   if((scene->primitives[i].sourceMummyExtrusion||
-      scene->primitives[i].sourceCreatureVolume)&&
-     (state->width!=448||state->height!=272))return 0;
+      scene->primitives[i].sourceCreatureVolume||
+      scene->primitives[i].sourceCreatureMesh||
+      scene->primitives[i].sourceItemMesh)&&!source_viewport(state))return 0;
  arrays[0]=state->albedoArray;arrays[1]=state->normalArray;
  arrays[2]=state->roughnessArray;
  g->PixelStorei(GL_UNPACK_ALIGNMENT,1);
@@ -1698,6 +1758,15 @@ static int readback_frame(GlState *state,Dm1ModernFrame *frame){
  return 1;
 }
 
+static void draw_geometry(GlApi *g,const VertexList *list){
+ g->DrawArrays(GL_TRIANGLES,0,list->count);
+ if(list->panelOverlayCount>0){
+  g->DepthFunc(GL_ALWAYS);
+  g->DrawArrays(GL_TRIANGLES,list->panelOverlayStart,list->panelOverlayCount);
+  g->DepthFunc(GL_LESS);
+ }
+}
+
 int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
                           const Dm1ModernCamera *camera,Dm1ModernFrame *readback){
  GlState *state;
@@ -1713,11 +1782,11 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
  state=(GlState *)backend->state;
  for(int i=0;i<scene->primitiveCount&&i<DM1_MODERN_PRIMITIVE_CAPACITY;i++)
   if((scene->primitives[i].sourceMummyExtrusion||
-      scene->primitives[i].sourceCreatureVolume)&&
-     (state->width!=448||state->height!=272))return 0;
+      scene->primitives[i].sourceCreatureVolume||
+      scene->primitives[i].sourceCreatureMesh||
+      scene->primitives[i].sourceItemMesh)&&!source_viewport(state))return 0;
  if(scene->sourceSurfaceOwner&&
-    (scene->sourceSurfaceOwnerStride<224u||!readback||
-     readback->width!=448||readback->height!=272))return 0;
+    (scene->sourceSurfaceOwnerStride<224u||!readback||!source_viewport(state)))return 0;
  if((scene->sourceWallOrnamentsRgba||scene->sourceSurfaceDetail||scene->sourceSurfaceLuminance)&&
     !scene->sourceSurfaceOwner)return 0;
  if(scene->sourceSurfaceOwner)for(int row=0;row<136;row++)
@@ -1921,12 +1990,27 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
  g->EnableVertexAttribArray(6);g->VertexAttribPointer(6,3,GL_FLOAT,GL_FALSE,sizeof(GlVertex),(void *)(16*sizeof(float)));
  g->EnableVertexAttribArray(7);g->VertexAttribPointer(7,3,GL_FLOAT,GL_FALSE,sizeof(GlVertex),(void *)(19*sizeof(float)));
  g->EnableVertexAttribArray(8);g->VertexAttribPointer(8,3,GL_FLOAT,GL_FALSE,sizeof(GlVertex),(void *)(22*sizeof(float)));
- g->DrawArrays(GL_TRIANGLES,0,list.count);
- if(list.panelOverlayCount>0){
-  g->DepthFunc(GL_ALWAYS);
-  g->DrawArrays(GL_TRIANGLES,list.panelOverlayStart,list.panelOverlayCount);
-  g->DepthFunc(GL_LESS);
+ /* Reuse the camera (including jitter in clip space), VBO and overlay order.
+  * Only linear color is supersampled. The base draw produces all readback
+  * IDs, normals, depth and motion for contacts, temporal resolve and the HUD. */
+ uniform_integer(g,state->program,"sampleColor",12);
+ g->ActiveTexture(GL_TEXTURE0+12);g->BindTexture(GL_TEXTURE_2D,0);
+ if(state->supersample){
+  g->BindFramebuffer(GL_FRAMEBUFFER,state->sampleFbo);
+  g->Viewport(0,0,2*state->width,2*state->height);
+  clearColor[3]=-1.0f;
+  g->ClearBufferfv(GL_COLOR,0,clearColor);
+  g->ClearBufferfv(GL_DEPTH,0,&clearDepth);
+  uniform2(g,state->program,"viewportSize",2.0f*state->width,2.0f*state->height);
+  uniform_integer(g,state->program,"samplePass",2);
+  draw_geometry(g,&list);
+  g->BindFramebuffer(GL_FRAMEBUFFER,state->fbo);
+  g->Viewport(0,0,state->width,state->height);
+  uniform2(g,state->program,"viewportSize",(float)state->width,(float)state->height);
+  g->BindTexture(GL_TEXTURE_2D,state->sampleColor);
  }
+ uniform_integer(g,state->program,"samplePass",state->supersample);
+ draw_geometry(g,&list);
  result=!readback||readback_frame(state,readback);
  if(result&&readback&&readback->hdrRgb)
   result=dm1_modern_contact_shadows(scene,camera,readback);

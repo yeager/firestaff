@@ -47,6 +47,11 @@ static AdapterState *create_state(int width,int height){
     state->context=SDL_GL_CreateContext(state->window);
     if(!state->context||!SDL_GL_MakeCurrent(state->window,state->context))goto fail;
     if(!dm1_modern_gl_create(&state->backend,width,height))goto fail;
+    /* The Modern viewport keeps its public dimensions and ownership mask.
+     * Retain single sampling if the optional HD target cannot be allocated. */
+    if(width==448&&height==272&&
+       SDL_GetHintBoolean("FIRESTAFF_DM1_MODERN_SSAA",true))
+        (void)dm1_modern_gl_set_supersampling(&state->backend,2);
     state->width=width;state->height=height;
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION,oldMajor);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION,oldMinor);
