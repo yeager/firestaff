@@ -382,7 +382,7 @@ FIRESTAFF_AUTOTEST_RUNTIME_PROBE_JSON="$bare_cli_runtime_probe" \
 FIRESTAFF_DATA="$runtime_data_root" \
 SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy "$app" \
     --width 320 --height 200 --game dm2 --data-dir "$runtime_data_root" \
-    --debug --script 'wait-dm2-menu,click:dm2-new-game,wait-dm2-preselection,click:100:60' \
+    --debug --script 'wait-dm2-menu,click:dm2-new-game,wait-dm2-preselection,click:100:60,wait20,key:escape,wait20,key:up' \
     --duration 90000 >"$bare_cli_runtime_log" 2>&1 || {
         cat "$bare_cli_runtime_log" >&2
         exit 1
@@ -405,7 +405,7 @@ if (probe["launchedEver"] != 1 or probe["active"] != 1 or
         towns["titleFinished"] != 1 or towns["titleRejected"] != 0 or
         towns["frameIndex"] != 225 or
         (party["mapIndex"], party["mapX"], party["mapY"],
-         party["direction"], party["championCount"]) != (0, 1, 8, 0, 1) or
+         party["direction"], party["championCount"]) != (0, 1, 7, 0, 1) or
         probe["script"] != {"waitFramesRemaining": 0, "pending": 0} or
         probe["dm2RuntimeFrame"] != {"accepted": 1, "realAssets": 1,
                                      "noCoreFallbacks": 1,
@@ -414,8 +414,8 @@ if (probe["launchedEver"] != 1 or probe["active"] != 1 or
     raise SystemExit(
         "FAIL: bare DM2 CLI did not follow Towns title -> New Game -> first "
         f"champion through the normal loop: {probe}")
-print("PASS: bare --game dm2 reaches the authentic FM Towns first party "
-      "without M12 or boot-probe fast-forward")
+print("PASS: bare --game dm2 keeps the authentic FM Towns dungeon active "
+      "after Escape and a forward step")
 PY
 rm -f "$bare_cli_runtime_probe" "$bare_cli_runtime_log"
 FIRESTAFF_AUTOTEST_RUNTIME_PROBE_JSON="$runtime_probe" \
