@@ -6500,6 +6500,13 @@ int main(int argc, char **argv)
                     printf("CSB V2.2 F31 dagger viewport: changed=%zu\n", changed);
                 }
                 if (type == 5 && subtype == 18 && changed < 20u) goto cleanup;
+                if (type == 5 && subtype == 24) {
+                    if (csb_v1_viewport_f0115_first_object_native_graphic_pc34(
+                            type, subtype) != 543 || changed < 20u ||
+                        !write_capture(getenv("FIRESTAFF_CSB_V22_STONE_CLUB_CAPTURE"),
+                                       second)) goto cleanup;
+                    printf("CSB V2.2 F31 stone club viewport: changed=%zu\n", changed);
+                }
                 if (changed < minimum_changed) minimum_changed = changed;
                 invisible += changed == 0;
                 ++decoded;

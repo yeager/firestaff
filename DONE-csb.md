@@ -10767,3 +10767,15 @@ F31E/J hardware and Mesa probes drew all 180 floor objects and confirmed
 identical axe and Hardcleave output. The modeled cross sections and
 materials remain interpretations. Natural encounter placement and
 close-up review remain open.
+
+## CSB Modern stone club
+
+F31 bitmap 543 is the 63 by 19 stone club. Modern uses an irregular
+faceted head and a tapered handle aligned with its diagonal silhouette.
+The material uses the active source palette and a rough surface response.
+
+The local geometry test checks bounds, normals and texture capacity.
+The original-media CTest checks the bitmap and subtype mapping. F31E/J
+hardware and Mesa probes drew all 180 floor objects and confirmed visible
+stone-club output. The cross section and surface are interpreted from the
+flat image. Natural placement and close-up review remain open.

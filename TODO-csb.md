@@ -4241,3 +4241,6 @@ startup test also fails at GAME/Enter on the unchanged baseline here.
 
 Review the Modern double-bit axe and Hardcleave during natural CSB
 encounters. Compare the head silhouette and haft with F31 bitmap 512.
+
+Review the Modern stone club in a natural encounter against F31 bitmap
+543, especially the head width and placement of the sloping handle.

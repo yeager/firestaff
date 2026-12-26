@@ -206,6 +206,24 @@ int main(void)
     assert(fabsf(axe_left + 0.9f*32/82) < 0.00001f);
     assert(fabsf(axe_right - 0.9f*32/82) < 0.00001f);
     assert(fabsf(axe_width - 0.9f*8/82) < 0.00001f);
+    assert(!csb_v22_stone_club_build(front, 1, &n));
+    assert(csb_v22_stone_club_build(front, capacity, &n) && n == 720);
+    float club_left = 0, club_right = 0, club_width = 0;
+    for (int i = 0; i < n; ++i) {
+        const float *v = front+i*8;
+        for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
+        assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
+        club_left = fminf(club_left, v[0]);
+        club_right = fmaxf(club_right, v[0]);
+        club_width = fmaxf(club_width, fabsf(v[2]));
+    }
+    assert(fabsf(club_left + 0.9f*31/82) < 0.00001f);
+    assert(fabsf(club_right - 0.9f*31/82) < 0.00001f);
+    assert(club_width > 0.07f && club_width < 0.12f);
+    assert(!csb_v22_stone_club_textures(palette, color, detail, 1));
+    assert(csb_v22_stone_club_textures(palette, color, detail,
+                                        CSB_V22_CHEST_TEXTURE_BYTES));
+    assert(detail[3] >= 192);
     assert(!csb_v22_sword_textures(palette, color, detail, 1));
     assert(csb_v22_sword_textures(palette, color, detail,
                                    CSB_V22_CHEST_TEXTURE_BYTES));
