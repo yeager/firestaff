@@ -4,12 +4,18 @@
 
 static CSB_V22_GLPresenter s_csb_v22_presenter;
 static int s_csb_v22_last_pose_valid;
+/* A failed GL context creation must not allocate a hidden window every
+ * frame. Retry on a new profile, scale or presentation session. */
+static const CSB_V1_BootProfile *s_csb_v22_unavailable_profile;
+static int s_csb_v22_unavailable_scale;
 static int s_csb_v22_level, s_csb_v22_x, s_csb_v22_y, s_csb_v22_dir;
 
 void M11_CsbV22Present_Close(void)
 {
     csb_v22_gl_presenter_close(&s_csb_v22_presenter);
     s_csb_v22_last_pose_valid = 0;
+    s_csb_v22_unavailable_profile = NULL;
+    s_csb_v22_unavailable_scale = 0;
 }
 
 int M11_CsbV22Present_Draw(const M11_GameViewState *view,
@@ -40,14 +46,21 @@ int M11_CsbV22Present_Draw(const M11_GameViewState *view,
         return 0;
     }
     runtime = &profile->runtime;
-    if (!runtime->dungeon_handle || !M11_Render_CopyIndexedPaletteRgb6(page_palette))
+    if (!runtime->dungeon_handle || !M11_Render_CopyIndexedPaletteRgb6(page_palette)) {
+        M11_CsbV22Present_Close();
         return 0;
+    }
     /* Preserve the selected integer source-page scale. An unspecified or
      * nonintegral output size uses the normal two-times render target. */
     for (int candidate = 1; candidate <= 4; ++candidate)
         if (view->presentationWidth == 320 * candidate &&
             view->presentationHeight == 200 * candidate)
             scale = candidate;
+    if (s_csb_v22_unavailable_profile == profile &&
+        s_csb_v22_unavailable_scale == scale)
+        return 0;
+    s_csb_v22_unavailable_profile = NULL;
+    s_csb_v22_unavailable_scale = 0;
     discontinuity = !s_csb_v22_last_pose_valid ||
         s_csb_v22_level != runtime->current_level ||
         s_csb_v22_x != runtime->party_x || s_csb_v22_y != runtime->party_y ||
@@ -58,6 +71,12 @@ int M11_CsbV22Present_Draw(const M11_GameViewState *view,
             (const uint8_t (*)[3])page_palette, view->csbFmtownsDungeonRegistersRgb6,
             indexed, M11_FB_BYTES, M11_FB_WIDTH, rgba, sizeof(rgba), 320 * scale * 4,
             &quads)) {
+        /* A rejected scene with an open session can be retried on the next
+         * source frame. Only suppress repeated context creation failures. */
+        if (!s_csb_v22_presenter.bridge.session.state) {
+            s_csb_v22_unavailable_profile = profile;
+            s_csb_v22_unavailable_scale = scale;
+        }
         s_csb_v22_last_pose_valid = 0;
         return 0;
     }
