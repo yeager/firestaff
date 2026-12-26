@@ -37,6 +37,7 @@ unsigned char* G2160_puc_Bitmap_Destination;
 
 #ifdef FIRESTAFF_DM1_MODERN_GL_AVAILABLE
 static Dm1ModernGlAdapter dm1ModernGlAdapter;
+static Dm1ModernGlAdapter dm1LateralGlAdapter;
 
 static int render_dm1_modern_gl(void *user,const Dm1ModernScene *scene,
                                  const Dm1ModernCamera *camera,
@@ -1542,9 +1543,12 @@ int main(int argc, char** argv) {
     dm1_modern_backend_register(render_dm1_modern_gl,&dm1ModernGlAdapter);
     dm1_modern_backend_register_materials(render_dm1_modern_gl,&dm1ModernGlAdapter);
     dm1_modern_backend_register_present(present_dm1_modern_gl,&dm1ModernGlAdapter);
+    dm1_modern_backend_register_lateral(dm1_modern_gl_adapter_lateral,&dm1LateralGlAdapter);
 #endif
     int rc = M11_PhaseA_Run(&opts);
 #ifdef FIRESTAFF_DM1_MODERN_GL_AVAILABLE
+    dm1_modern_backend_register_lateral(NULL,NULL);
+    dm1_modern_gl_adapter_destroy(&dm1LateralGlAdapter);
     dm1_modern_backend_register_present(NULL,NULL);
     dm1_modern_backend_register_materials(NULL,NULL);
     dm1_modern_backend_register(NULL,NULL);

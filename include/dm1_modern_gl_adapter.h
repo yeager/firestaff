@@ -33,6 +33,11 @@ int dm1_modern_gl_adapter_present(Dm1ModernGlAdapter *adapter,
                                   uint8_t *rgba8,int strideBytes,float exposure,
                                   const Dm1ModernPostFx *post,
                                   float historyWeight,int cameraCut);
+/* Render a world-only lateral image with an independent adapter/context.
+ * Returns zero on failure so the caller can use the CPU reference. */
+int dm1_modern_gl_adapter_lateral(void *adapter,const Dm1ModernScene *scene,
+    const Dm1ModernCamera *camera,uint64_t revision,int width,int height,
+    uint8_t *rgba,float exposure);
 void dm1_modern_gl_adapter_destroy(Dm1ModernGlAdapter *adapter);
 
 #ifdef __cplusplus

@@ -51,3 +51,19 @@ int dm1_modern_backend_present(const Dm1ModernScene *scene,
         registeredPresent(registeredPresentUser,scene,camera,rgba8,strideBytes,
                           exposure,post,historyWeight,cameraCut):0;
 }
+
+static Dm1ModernBackendLateral registeredLateral;
+static void *registeredLateralUser;
+
+void dm1_modern_backend_register_lateral(Dm1ModernBackendLateral callback,void *user){
+    registeredLateral=callback;
+    registeredLateralUser=callback?user:0;
+}
+
+int dm1_modern_backend_lateral(const Dm1ModernScene *scene,
+    const Dm1ModernCamera *camera,uint64_t revision,int width,int height,
+    uint8_t *rgba,float exposure){
+    return registeredLateral&&scene&&camera&&rgba&&width>0&&height>0?
+        registeredLateral(registeredLateralUser,scene,camera,revision,width,height,
+                          rgba,exposure):0;
+}

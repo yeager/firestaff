@@ -20,14 +20,14 @@ enum { SOURCE_W = 224, SOURCE_H = 136, VIEW_Y = 33,
        BASE_W = 640, BASE_H = 400 };
 
 enum { LATERAL_W=712,LATERAL_H=200,LATERAL_CENTER_X=196,
-       LATERAL_VIEW_CENTER=308 };
+       LATERAL_VIEW_CENTER=308, LATERAL_MAX_SCALE=4 };
 
 /* The source draw receipts cover only the central viewport. Walk every side
  * ray through the original map and reject any potentially visible Thing,
  * door or special terrain. This keeps unsupported objects from disappearing
  * in an invented side view. Wall cells terminate the walk. */
-int M11_Dm1ModernLateralSourceVisible(const M11_GameViewState *view,
-                                     const Dm1ModernCamera *camera)
+static int lateral_source_visible_at(const M11_GameViewState *view,
+                                     const Dm1ModernCamera *camera,int scale)
 {
     if(!view||!camera)return 0;
     const struct DungeonDatState_Compat *d=view->world.dungeon;
@@ -45,9 +45,9 @@ int M11_Dm1ModernLateralSourceVisible(const M11_GameViewState *view,
        camera->fieldOfViewRadians<=0.1f||camera->fieldOfViewRadians>=3.0f)return 0;
     float fx=cosf(camera->yawRadians),fz=sinf(camera->yawRadians);
     float focal=SOURCE_W/(2.0f*tanf(camera->fieldOfViewRadians*0.5f));
-    for(int px=0;px<LATERAL_W;px++){
-        if(px>=LATERAL_CENTER_X && px<LATERAL_CENTER_X+320)continue;
-        float slope=((float)px+0.5f-LATERAL_VIEW_CENTER)/focal;
+    for(int px=0;px<LATERAL_W*scale;px++){
+        if(px>=LATERAL_CENTER_X*scale && px<(LATERAL_CENTER_X+320)*scale)continue;
+        float slope=(((float)px+0.5f)/(float)scale-LATERAL_VIEW_CENTER)/focal;
         float dx=fx-fz*slope,dz=fz+fx*slope;
         int x=(int)floorf(camera->x),z=(int)floorf(camera->z);
         int sx=dx<0?-1:1,sz=dz<0?-1:1;
@@ -70,6 +70,20 @@ int M11_Dm1ModernLateralSourceVisible(const M11_GameViewState *view,
     return 1;
 }
 
+int M11_Dm1ModernLateralSourceVisible(const M11_GameViewState *view,
+                                     const Dm1ModernCamera *camera)
+{
+    return lateral_source_visible_at(view,camera,1);
+}
+
+int M11_Dm1ModernLateralScaleForHeight(int height)
+{
+    if(height<=LATERAL_H)return 1;
+    if(height<=LATERAL_H*2)return 2;
+    if(height<=LATERAL_H*3)return 3;
+    return LATERAL_MAX_SCALE;
+}
+
 static uint64_t lateral_hash(uint64_t hash,const void *data,size_t size)
 {
     const uint8_t *p=(const uint8_t *)data;
@@ -81,17 +95,27 @@ int M11_Dm1ModernQueueLateral(const M11_GameViewState *view,
     const Dm1ModernScene *scene,const Dm1ModernCamera *camera,float exposure)
 {
     static Dm1ModernScene workspace;
-    static float hdr[LATERAL_W*LATERAL_H*3],depth[LATERAL_W*LATERAL_H];
-    static float normal[LATERAL_W*LATERAL_H*3],velocity[LATERAL_W*LATERAL_H*2];
-    static uint16_t ids[LATERAL_W*LATERAL_H];
-    static uint8_t rgba[LATERAL_W*LATERAL_H*4];
+    static float *storage;
+    static uint16_t *ids;
+    static uint8_t *rgba;
+    static size_t storagePixels,rgbaPixels;
     static uint64_t cached;
     static int valid;
-    Dm1ModernFrame frame={LATERAL_W,LATERAL_H,hdr,depth,normal,velocity,ids};
     Dm1ModernCamera side;
+    int ww,wh,dw,dh;
     if(!M11_Render_Dm1LateralRequested()||!view||!scene||!camera||
        view->presentationMode!=M12_PRESENTATION_V22_MODERN||
-       strcmp(view->sourceId,"dm1")||!M11_Dm1ModernLateralSourceVisible(view,camera))return 0;
+       strcmp(view->sourceId,"dm1")||
+       !M11_Render_GetWindowAndDrawableSize(&ww,&wh,&dw,&dh))return 0;
+    int scale=M11_Dm1ModernLateralScaleForHeight(dh);
+    if(!lateral_source_visible_at(view,camera,scale))return 0;
+    int width=LATERAL_W*scale,height=LATERAL_H*scale;
+    size_t pixels=(size_t)width*(size_t)height;
+    if(pixels>rgbaPixels){
+        uint8_t *next=(uint8_t *)realloc(rgba,pixels*4u);
+        if(!next)return 0;
+        rgba=next;rgbaPixels=pixels;valid=0;
+    }
     uint64_t hash=UINT64_C(1469598103934665603);
 #define HASH_FIELD(field) hash=lateral_hash(hash,&scene->field,sizeof(scene->field))
     HASH_FIELD(solid);HASH_FIELD(materialId);HASH_FIELD(sourceClass);
@@ -109,6 +133,10 @@ int M11_Dm1ModernQueueLateral(const M11_GameViewState *view,
     hash=lateral_hash(hash,&camera->yawRadians,sizeof(camera->yawRadians));
     hash=lateral_hash(hash,&camera->fieldOfViewRadians,sizeof(camera->fieldOfViewRadians));
     hash=lateral_hash(hash,&exposure,sizeof(exposure));
+    hash=lateral_hash(hash,&scale,sizeof(scale));
+    int gpuRequested=dm1_modern_gpu_requested(view->presentationMode,
+        getenv("FIRESTAFF_DM1_MODERN_3D"),getenv("FIRESTAFF_DM1_MODERN_GPU"));
+    hash=lateral_hash(hash,&gpuRequested,sizeof(gpuRequested));
     if(!valid||hash!=cached){
         side=*camera;
         side.previousX=side.x;side.previousZ=side.z;
@@ -116,15 +144,36 @@ int M11_Dm1ModernQueueLateral(const M11_GameViewState *view,
         side.jitterX=side.previousJitterX=0.0f;
         /* The 136-line source viewport begins at Y=33 on the 200-line
          * canvas. Its optical center is therefore at canvas Y=101. */
-        side.jitterY=side.previousJitterY=1.0f;
+        side.jitterY=side.previousJitterY=(float)scale;
         valid=0;
-        if(!dm1_modern_scene_render_lateral_at(scene,&side,&frame,
-              LATERAL_CENTER_X,SOURCE_W,&workspace)||
-           !dm1_modern_tonemap_rgba8(&frame,rgba,LATERAL_W*4,exposure))return 0;
+        Dm1ModernCamera wide;
+        if(!dm1_modern_scene_prepare_lateral(scene,&side,width,
+            LATERAL_CENTER_X*scale,SOURCE_W*scale,&workspace,&wide))return 0;
+        uint64_t revision=lateral_hash(UINT64_C(1469598103934665603),
+                                       scene->materials,sizeof(scene->materials));
+        revision=lateral_hash(revision,&scene->environment,sizeof(scene->environment));
+        int gpu=gpuRequested && dm1_modern_backend_lateral(&workspace,&wide,revision,width,height,rgba,exposure);
+        if(!gpu){
+            if(pixels>storagePixels){
+                float *next=(float *)malloc(pixels*9u*sizeof(float));
+                uint16_t *nextIds=(uint16_t *)malloc(pixels*sizeof(*ids));
+                if(!next||!nextIds){free(next);free(nextIds);return 0;}
+                free(storage);free(ids);storage=next;ids=nextIds;storagePixels=pixels;
+            }
+            float *hdr=storage,*depth=hdr+pixels*3,*normal=depth+pixels;
+            float *velocity=normal+pixels*3;
+            Dm1ModernFrame frame={width,height,hdr,depth,normal,velocity,ids};
+            /* Tonemapping also visits the unused center. Initialize its HDR
+             * samples before rendering only the side columns. */
+            memset(hdr,0,pixels*3u*sizeof(float));
+            if(!dm1_modern_scene_render_lateral_at(scene,&side,&frame,
+                  LATERAL_CENTER_X*scale,SOURCE_W*scale,&workspace)||
+               !dm1_modern_tonemap_rgba8(&frame,rgba,width*4,exposure))return 0;
+        }
         cached=hash;valid=1;
     }
-    return M11_Render_QueueDm1LateralRGBA(rgba,LATERAL_W,LATERAL_H,
-                                         LATERAL_CENTER_X,320);
+    return M11_Render_QueueDm1LateralRGBA(rgba,width,height,
+                                         LATERAL_CENTER_X*scale,320*scale,hash);
 }
 
 int M11_Dm1ModernProgressiveScaleForSize(int width,int height)

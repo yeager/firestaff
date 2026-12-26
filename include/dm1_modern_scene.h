@@ -292,6 +292,11 @@ int dm1_modern_scene_render_lateral(const Dm1ModernScene *scene,
     int centerWidth,Dm1ModernScene *workspace);
 /* As above, with an off-center source viewport. The source camera is
  * projected at centerLeft + centerWidth/2 in the output frame. */
+/* Prepare world-only geometry and a widened camera for either backend.
+ * Central screen-space source pages and primitives are excluded. */
+int dm1_modern_scene_prepare_lateral(const Dm1ModernScene *scene,
+    const Dm1ModernCamera *camera,int frameWidth,int centerLeft,int centerWidth,
+    Dm1ModernScene *workspace,Dm1ModernCamera *wide);
 int dm1_modern_scene_render_lateral_at(const Dm1ModernScene *scene,
     const Dm1ModernCamera *camera,const Dm1ModernFrame *frame,
     int centerLeft,int centerWidth,Dm1ModernScene *workspace);

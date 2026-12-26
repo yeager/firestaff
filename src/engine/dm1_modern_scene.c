@@ -1643,16 +1643,16 @@ int dm1_modern_scene_render(const Dm1ModernScene *s,const Dm1ModernCamera *camer
  return scene_render_region(s,camera,frame,0,0);
 }
 
-int dm1_modern_scene_render_lateral_at(const Dm1ModernScene *scene,
-    const Dm1ModernCamera *camera,const Dm1ModernFrame *frame,
-    int centerLeft,int centerWidth,Dm1ModernScene *workspace)
+int dm1_modern_scene_prepare_lateral(const Dm1ModernScene *scene,
+    const Dm1ModernCamera *camera,int frameWidth,
+    int centerLeft,int centerWidth,Dm1ModernScene *workspace,Dm1ModernCamera *wideOut)
 {
  Dm1ModernCamera wide;
  float plane,shift;
- if(!scene||!camera||!frame||!workspace||scene==workspace||
-    frame->width<=0||frame->height<=0||centerWidth<=0||
-    centerWidth>=frame->width||centerLeft<0||
-    centerLeft>frame->width-centerWidth||
+ if(!scene||!camera||!wideOut||!workspace||scene==workspace||
+    frameWidth<=0||centerWidth<=0||
+    centerWidth>=frameWidth||centerLeft<0||
+    centerLeft>frameWidth-centerWidth||
     !isfinite(camera->x)||!isfinite(camera->z)||
     camera->x<0.0f||camera->z<0.0f||
     camera->x>=DM1_MODERN_GRID_SIZE||camera->z>=DM1_MODERN_GRID_SIZE||
@@ -1663,9 +1663,9 @@ int dm1_modern_scene_render_lateral_at(const Dm1ModernScene *scene,
     !isfinite(camera->fieldOfViewRadians)||camera->fieldOfViewRadians<=0.1f||
     camera->fieldOfViewRadians>=3.0f)return 0;
  plane=tanf(camera->fieldOfViewRadians*0.5f)*
-       ((float)frame->width/(float)centerWidth);
+       ((float)frameWidth/(float)centerWidth);
  wide=*camera;
- shift=(float)centerLeft+0.5f*(float)centerWidth-0.5f*(float)frame->width;
+ shift=(float)centerLeft+0.5f*(float)centerWidth-0.5f*(float)frameWidth;
  wide.jitterX+=shift;
  wide.previousJitterX+=shift;
  wide.fieldOfViewRadians=2.0f*atanf(plane);
@@ -1683,12 +1683,23 @@ int dm1_modern_scene_render_lateral_at(const Dm1ModernScene *scene,
  workspace->sourceWallLuminance=0;
  workspace->sourceWallTemporal=0;
  workspace->sourceDoorLuminance=0;
+ memset(workspace->sourceDoor,0,sizeof(workspace->sourceDoor));
  workspace->sourceStaticHdrScale=1.0f;
  workspace->primitiveCount=0;
  workspace->primitiveContactShadowStrength=0.0f;
- /* The widened focal length equals the central view's focal length in
-  * pixels. The center is never written, so its original composition and
-  * history can be retained by the caller. */
+ *wideOut=wide;
+ return 1;
+}
+
+int dm1_modern_scene_render_lateral_at(const Dm1ModernScene *scene,
+    const Dm1ModernCamera *camera,const Dm1ModernFrame *frame,
+    int centerLeft,int centerWidth,Dm1ModernScene *workspace)
+{
+ Dm1ModernCamera wide;
+ if(!frame||frame->height<=0||
+    !dm1_modern_scene_prepare_lateral(scene,camera,frame->width,centerLeft,
+                                      centerWidth,workspace,&wide))return 0;
+ /* The central source viewport is never written. */
  return scene_render_region(workspace,&wide,frame,centerLeft,centerLeft+centerWidth);
 }
 

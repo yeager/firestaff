@@ -1780,7 +1780,7 @@ static int build_vertices(const Dm1ModernScene *scene,
   * adjacent boundary square is a corridor. The CPU source-page compositor
   * can shade that wall even when the ray leaves the grid. Supply the same
   * boundary to the GL depth pass for source-backed views. */
- if(scene->sourceSurfaceOwner)for(int edge=0;edge<DM1_MODERN_GRID_SIZE;edge++){
+ if(scene->sourceSurfaceOwner||scene->worldBoundaryWalls)for(int edge=0;edge<DM1_MODERN_GRID_SIZE;edge++){
   float end=edge+1.0f, begin=(float)edge, limit=(float)DM1_MODERN_GRID_SIZE;
   if(!scene->solid[edge][0]&&
      !quad(list,V(0,0,-0.5f,begin,1,0,0),V(0,0,-0.5f,end,1,0,0),

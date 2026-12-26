@@ -128,7 +128,10 @@ int dm1_modern_gl_adapter_render(Dm1ModernGlAdapter *adapter,
         if(!dm1_modern_gl_upload_materials(&state->backend,scene))goto finish;
         state->uploadedScene=scene;state->uploadedRevision=materialRevision;
     }
-    ok=dm1_modern_gl_render(&state->backend,scene,camera,frame);
+    /* World-only callers may request presentation without a redundant
+     * material-ID readback. Source-owned views still require a frame. */
+    ok=dm1_modern_gl_render(&state->backend,scene,camera,
+                           frame->materialId?frame:NULL);
 finish:
     restore_context(previous);
     if(!ok)adapter->unavailable=1;
@@ -171,5 +174,21 @@ int dm1_modern_gl_adapter_present(Dm1ModernGlAdapter *adapter,
                        post->gaussianBloom);
 finish:
  restore_context(previous);
+ return ok;
+}
+
+int dm1_modern_gl_adapter_lateral(void *user,const Dm1ModernScene *scene,
+    const Dm1ModernCamera *camera,uint64_t revision,int width,int height,
+    uint8_t *rgba,float exposure){
+ Dm1ModernGlAdapter *adapter=(Dm1ModernGlAdapter *)user;
+ Dm1ModernPostFx post={0};
+ Dm1ModernFrame frame={0};
+ int ok;
+ if(!adapter||!scene||!camera||!rgba||width<1||width>2848||
+    height<1||height>800)return 0;
+ frame.width=width;frame.height=height;
+ ok=dm1_modern_gl_adapter_render(adapter,scene,camera,revision,&frame)&&
+    dm1_modern_gl_adapter_present(adapter,scene,camera,rgba,width*4,
+                                   exposure,&post,0.0f,1);
  return ok;
 }

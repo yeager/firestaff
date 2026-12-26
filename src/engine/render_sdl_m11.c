@@ -86,6 +86,8 @@ typedef struct {
     size_t dm1LateralCapacity;
     int dm1LateralW,dm1LateralH,dm1LateralCenterX,dm1LateralCenterW;
     int dm1LateralPending;
+    int dm1LateralUploadValid,dm1LateralBrightness;
+    uint64_t dm1LateralRevision;
     SDL_Rect      nextViewportRect;
 #if defined(FIRESTAFF_EXPERIMENTAL_DM2_GPU_SCENE)
     DM2_V2_GPUFrameOwner dm2PreviewOwner;
@@ -1504,6 +1506,7 @@ void M11_Render_Shutdown(void) {
         g_state.dm1LateralTexture = NULL;
     }
     g_state.dm1LateralPending = 0;
+    g_state.dm1LateralUploadValid=0;
     free(g_state.dm1LateralPixels);
     g_state.dm1LateralPixels=NULL;
     g_state.dm1LateralCapacity=0;
@@ -1866,7 +1869,7 @@ void M11_Render_ClearDm1Lateral(void)
 }
 
 int M11_Render_QueueDm1LateralRGBA(const uint8_t *rgba,int width,int height,
-                                   int centerX,int centerWidth)
+                                   int centerX,int centerWidth,uint64_t revision)
 {
 #if SDL_VERSION_ATLEAST(3, 0, 0)
     if (!rgba || width <= 0 || width > 8192 || height <= 0 ||
@@ -1883,9 +1886,12 @@ int M11_Render_QueueDm1LateralRGBA(const uint8_t *rgba,int width,int height,
         (void)SDL_SetTextureScaleMode(next,SDL_SCALEMODE_LINEAR);
         if (g_state.dm1LateralTexture) SDL_DestroyTexture(g_state.dm1LateralTexture);
         g_state.dm1LateralTexture=next;
+        g_state.dm1LateralUploadValid=0;
         g_state.dm1LateralW=width;g_state.dm1LateralH=height;
     }
-    if (g_state.globalBrightness != 100) {
+    if (!g_state.dm1LateralUploadValid || g_state.dm1LateralRevision!=revision ||
+        g_state.dm1LateralBrightness!=g_state.globalBrightness) {
+      if (g_state.globalBrightness != 100) {
         size_t bytes=(size_t)width*(size_t)height*4u;
         if(bytes>g_state.dm1LateralCapacity) {
             unsigned char *p=realloc(g_state.dm1LateralPixels,bytes);
@@ -1901,14 +1907,21 @@ int M11_Render_QueueDm1LateralRGBA(const uint8_t *rgba,int width,int height,
             g_state.dm1LateralPixels[i+3u]=rgba[i+3u];
         }
         rgba=g_state.dm1LateralPixels;
+      }
+      if (!SDL_UpdateTexture(g_state.dm1LateralTexture,NULL,rgba,width*4)) {
+        g_state.dm1LateralUploadValid=0;
+        return 0;
+      }
+      g_state.dm1LateralUploadValid=1;
+      g_state.dm1LateralRevision=revision;
+      g_state.dm1LateralBrightness=g_state.globalBrightness;
     }
-    if (!SDL_UpdateTexture(g_state.dm1LateralTexture,NULL,rgba,width*4)) return 0;
     g_state.dm1LateralCenterX=centerX;
     g_state.dm1LateralCenterW=centerWidth;
     g_state.dm1LateralPending=1;
     return 1;
 #else
-    (void)rgba;(void)width;(void)height;(void)centerX;(void)centerWidth;
+    (void)rgba;(void)width;(void)height;(void)centerX;(void)centerWidth;(void)revision;
     return 0;
 #endif
 }

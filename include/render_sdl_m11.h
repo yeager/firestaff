@@ -318,7 +318,7 @@ void M11_Render_SetDm1ModernCanvasFit(int enabled);
 int M11_Render_Dm1LateralRequested(void);
 void M11_Render_ClearDm1Lateral(void);
 int M11_Render_QueueDm1LateralRGBA(const uint8_t *rgba,int width,int height,
-                                   int centerX,int centerWidth);
+                                   int centerX,int centerWidth,uint64_t revision);
 void M11_Render_ResolvePresentationPolicy(int modern, int selectedAspect,
                                         int selectedScale, int integerScaling,
                                         int *aspect, int *scale, int *integer);

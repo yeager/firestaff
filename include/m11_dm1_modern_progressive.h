@@ -10,6 +10,8 @@ enum { M11_DM1_PROGRESSIVE_WIDTH = 1280, M11_DM1_PROGRESSIVE_HEIGHT = 800 };
 
 /* Choose a bounded integer source scale for the fitted drawable canvas. */
 int M11_Dm1ModernProgressiveScaleForSize(int width,int height);
+/* Bound lateral shading to four samples per source axis. */
+int M11_Dm1ModernLateralScaleForHeight(int height);
 /* Queue optional 32:9 world-surface bands behind the central DM1 canvas.
  * Returns zero when source visibility cannot be established. */
 int M11_Dm1ModernLateralSourceVisible(const M11_GameViewState *view,

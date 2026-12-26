@@ -15,7 +15,50 @@
 #include "dm1_modern_backend_registry.h"
 #include "dm1_modern_gl_adapter.h"
 
-static Dm1ModernGlAdapter adapter;
+static Dm1ModernGlAdapter adapter,lateralAdapter;
+static int lateralCalls,lateralSuccess,lateralFail;
+static int lateral_gpu(void *user,const Dm1ModernScene *scene,
+    const Dm1ModernCamera *camera,uint64_t revision,int width,int height,
+    uint8_t *rgba,float exposure)
+{
+    ++lateralCalls;
+    if(scene->sourceSurfaceOwner || scene->primitiveCount || !scene->worldBoundaryWalls)
+        return 0;
+    if(lateralFail)return 0;
+    int ok=dm1_modern_gl_adapter_lateral(user,scene,camera,revision,width,height,
+                                         rgba,exposure);
+    lateralSuccess+=ok!=0;
+    if(ok){
+        /* Compare against a lower-resolution CPU reference. Sampling the
+         * center of each block also detects a flipped or shifted projection. */
+        const int scale=width/712,w=712,h=200;
+        size_t n=(size_t)w*h;
+        float *buf=calloc(n*9u,sizeof(*buf));
+        uint16_t *ids=malloc(n*sizeof(*ids));
+        uint8_t *cpu=malloc(n*4u);
+        if(scale<1 || height!=h*scale || !buf || !ids || !cpu)exit(1);
+        Dm1ModernCamera reference=*camera;
+        reference.jitterX/=scale;reference.jitterY/=scale;
+        reference.previousJitterX/=scale;reference.previousJitterY/=scale;
+        Dm1ModernFrame frame={w,h,buf,buf+n*3,buf+n*4,buf+n*7,ids};
+        if(!dm1_modern_scene_render(scene,&reference,&frame) ||
+           !dm1_modern_tonemap_rgba8(&frame,cpu,w*4,exposure))exit(1);
+        double direct=0,flipped=0;
+        size_t count=0;
+        for(int y=0;y<h;y++)for(int x=0;x<w;x++){
+            if(x>=196 && x<516)continue;
+            int pos=((y*scale+scale/2)*width+x*scale+scale/2)*4;
+            for(int c=0;c<3;c++){
+                direct+=abs((int)rgba[pos+c]-(int)cpu[(y*w+x)*4+c]);
+                flipped+=abs((int)rgba[pos+c]-(int)cpu[((h-1-y)*w+x)*4+c]);
+                count++;
+            }
+        }
+        free(buf);free(ids);free(cpu);
+        if(direct/count>15.0 || direct>=flipped)return 0;
+    }
+    return ok;
+}
 static int renderCalls, presentCalls, presentSuccess, failPresent, mixedGeometry;
 static int checkUnion,unionPass;
 static uint8_t unionOwner[224*136],unionCreature[224*136],unionItem[224*136];
@@ -99,7 +142,13 @@ static uint8_t expected_source(const uint8_t *indexed,const uint8_t *owner,
 int main(void)
 {
     const char *archive=getenv("FIRESTAFF_DM1_PC34_ARCHIVE");
-    if(M11_Dm1ModernProgressiveScaleForSize(1280,800)!=4 ||
+    if(M11_Dm1ModernLateralScaleForHeight(0)!=1 ||
+       M11_Dm1ModernLateralScaleForHeight(200)!=1 ||
+       M11_Dm1ModernLateralScaleForHeight(201)!=2 ||
+       M11_Dm1ModernLateralScaleForHeight(450)!=3 ||
+       M11_Dm1ModernLateralScaleForHeight(1080)!=4 ||
+       M11_Dm1ModernLateralScaleForHeight(2160)!=4 ||
+       M11_Dm1ModernProgressiveScaleForSize(1280,800)!=4 ||
        M11_Dm1ModernProgressiveScaleForSize(1920,1080)!=6 ||
        M11_Dm1ModernProgressiveScaleForSize(3456,2160)!=12)return 1;
     struct stat st;
@@ -142,6 +191,10 @@ int main(void)
         if(M11_Render_Init(1600,450,M11_SCALE_FIT)!=M11_RENDER_OK ||
            M11_Render_SetDisplayAspectMode(M11_DISPLAY_ASPECT_32_9)!=M11_RENDER_OK)goto done;
         M11_Render_SetDm1ModernCanvasFit(1);
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        int lateralTest=getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU")!=NULL;
+        if(lateralTest)dm1_modern_backend_register_lateral(lateral_gpu,&lateralAdapter);
+#endif
         dm1_modern_scene_init(&scene);
         const struct DungeonMapDesc_Compat *map=&view.world.dungeon->maps[0];
         for(int z=0;z<DM1_MODERN_GRID_SIZE;z++)for(int x=0;x<DM1_MODERN_GRID_SIZE;x++){
@@ -154,6 +207,19 @@ int main(void)
         }
         if(!M11_Dm1ModernQueueLateral(&view,&scene,&camera,1.0f) ||
            M11_Render_PresentRGBA(rgba,1280,800)!=M11_RENDER_OK)goto done;
+        /* An unchanged frame reuses the bounded side image. */
+        if(!M11_Dm1ModernQueueLateral(&view,&scene,&camera,1.0f))goto done;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        if(lateralTest){
+            if(lateralCalls!=1 || lateralSuccess!=1)goto done;
+            lateralFail=1;
+            /* A failed independent GPU pass must use the CPU reference. */
+            if(!M11_Dm1ModernQueueLateral(&view,&scene,&camera,1.1f) ||
+               lateralCalls!=2)goto done;
+            dm1_modern_backend_register_lateral(NULL,NULL);
+            dm1_modern_gl_adapter_destroy(&lateralAdapter);
+        }
+#endif
         int fx,fy;
         if(!M11_Render_MapWindowToFramebuffer(800,225,&fx,&fy) ||
            fx<638||fx>641||fy<398||fy>401 ||

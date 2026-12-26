@@ -21,6 +21,15 @@ typedef int (*Dm1ModernBackendPresent)(void *user,
                                       float exposure,const Dm1ModernPostFx *post,
                                       float historyWeight,int cameraCut);
 
+/* Independent backend state keeps lateral rendering out of central TAA history. */
+typedef int (*Dm1ModernBackendLateral)(void *user,const Dm1ModernScene *scene,
+    const Dm1ModernCamera *camera,uint64_t revision,int width,int height,
+    uint8_t *rgba,float exposure);
+void dm1_modern_backend_register_lateral(Dm1ModernBackendLateral callback,void *user);
+int dm1_modern_backend_lateral(const Dm1ModernScene *scene,
+    const Dm1ModernCamera *camera,uint64_t revision,int width,int height,
+    uint8_t *rgba,float exposure);
+
 /* A zero result means the host should use dm1_modern_scene_render(). */
 void dm1_modern_backend_register(Dm1ModernBackendRender callback,void *user);
 /* Optional renderer supporting material-ID-only readback. */
