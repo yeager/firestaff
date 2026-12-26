@@ -2390,7 +2390,8 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
         getenv("FIRESTAFF_DM1_MODERN_CREATURE_DRAWS");
     const char* sourceProjectileEnabled =
         getenv("FIRESTAFF_DM1_MODERN_PROJECTILE_DRAWS");
-    if (view && view->presentationMode == M12_PRESENTATION_V22_MODERN) {
+    if (view && dm1_modern_source_feature_requested(
+            view->presentationMode, NULL, enabled)) {
         if (!sourceOwnershipEnabled) sourceOwnershipEnabled = "1";
         if (!sourceSurfaceEnabled) sourceSurfaceEnabled = "1";
         if (!sourceCreatureEnabled) sourceCreatureEnabled = "1";
@@ -2407,7 +2408,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     int sourceItemRequested = sourceItemEnabled &&
         strcmp(sourceItemEnabled, "1") == 0;
     int taa = taaEnabled ? strcmp(taaEnabled, "1") == 0 :
-        view && view->presentationMode == M12_PRESENTATION_V22_MODERN;
+        view && dm1_modern_source_feature_requested(view->presentationMode, NULL, enabled);
     int adaptExposure = exposureEnabled && strcmp(exposureEnabled, "1") == 0;
     fx.gaussianBloom = gaussianBloomEnabled &&
         strcmp(gaussianBloomEnabled, "1") == 0;
@@ -2584,7 +2585,11 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
         }
         liveFloorWeaponsTrial = valid;
     }
-    liveT447Trial = sourceOwnershipEnabled &&
+    /* General floor and creature receipts supersede the single-pose
+     * diagnostic when the normal Modern profile is selected. */
+    liveT447Trial = (enabled || !dm1_modern_source_feature_requested(
+        view->presentationMode, getenv("FIRESTAFF_DM1_MODERN_FLOOR_RECEIPTS"),
+        enabled)) && sourceOwnershipEnabled &&
         strcmp(sourceOwnershipEnabled, "1") == 0 &&
         mapIndex == 1 && view->world.party.mapX == 6 &&
         view->world.party.mapY == 0 &&
@@ -2597,7 +2602,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
      * scheduler's per-draw receipts. Never infer a sprite when its F0115 draw did
      * not occur. Require a same-frame ownership page and reject overflow. */
     if (dm1_modern_source_feature_requested(view->presentationMode,
-            getenv("FIRESTAFF_DM1_MODERN_FLOOR_RECEIPTS"))) {
+            getenv("FIRESTAFF_DM1_MODERN_FLOOR_RECEIPTS"), enabled)) {
         size_t used = 0;
         if (!sourceOwnershipEnabled || strcmp(sourceOwnershipEnabled, "1") != 0 ||
             sourceItemRequested || liveT447Trial || liveT448ProjectileTrial ||
@@ -2642,7 +2647,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
             strcmp(getenv("FIRESTAFF_DM1_FLOOR_WEAPONS_SOURCE_PAGE"), "1") == 0;
     }
     if (dm1_modern_source_feature_requested(view->presentationMode,
-            getenv("FIRESTAFF_DM1_MODERN_WALL_ORNAMENTS"))) {
+            getenv("FIRESTAFF_DM1_MODERN_WALL_ORNAMENTS"), enabled)) {
         unsigned int opaque = 0;
         if (!sourceOwnershipEnabled || strcmp(sourceOwnershipEnabled, "1") ||
             !sourceSurfaceEnabled || strcmp(sourceSurfaceEnabled, "1") ||

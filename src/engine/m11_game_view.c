@@ -2373,7 +2373,7 @@ static int m11_dm1_modern_general_static_capture(const M11_GameViewState *state)
 {
     const char *flag = getenv("FIRESTAFF_DM1_MODERN_GENERAL_STATIC_OWNERSHIP");
     return state && dm1_modern_source_feature_requested(
-        state->presentationMode, flag) &&
+        state->presentationMode, flag, getenv("FIRESTAFF_DM1_MODERN_3D")) &&
         strcmp(state->sourceId, "dm1") == 0 &&
         !state->assetLoader.legacyDm1 && !state->assetLoader.atariStDm1 &&
         !state->assetLoader.dm1Amiga36 && !state->assetLoader.dm1Fmtowns;
@@ -67885,7 +67885,8 @@ static void m11_draw_viewport_background(const M11_GameViewState* state,
     s_m11_dm1_modern_wall_ornaments.owner = NULL;
     if (m11_dm1_modern_general_static_capture(state) ||
         (dm1_modern_source_feature_requested(state->presentationMode,
-        getenv("FIRESTAFF_DM1_MODERN_SOURCE_OWNERSHIP")) &&
+        getenv("FIRESTAFF_DM1_MODERN_SOURCE_OWNERSHIP"),
+            getenv("FIRESTAFF_DM1_MODERN_3D")) &&
         strcmp(state->sourceId, "dm1") == 0 &&
         !state->assetLoader.legacyDm1 && !state->assetLoader.atariStDm1 &&
         !state->assetLoader.dm1Amiga36 && !state->assetLoader.dm1Fmtowns &&
@@ -67925,7 +67926,8 @@ static void m11_draw_viewport_background(const M11_GameViewState* state,
         s_m11_dm1_modern_static_ownership.gameTick = state->world.gameTick;
         if (m11_dm1_modern_general_static_capture(state) &&
             dm1_modern_source_feature_requested(state->presentationMode,
-                getenv("FIRESTAFF_DM1_MODERN_WALL_ORNAMENTS"))) {
+                getenv("FIRESTAFF_DM1_MODERN_WALL_ORNAMENTS"),
+                getenv("FIRESTAFF_DM1_MODERN_3D"))) {
             memset(s_m11_dm1_modern_wall_ornaments.pixels, 0,
                    sizeof(s_m11_dm1_modern_wall_ornaments.pixels));
             s_m11_dm1_modern_wall_ornaments.invalid = 0;
