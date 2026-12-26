@@ -4,6 +4,7 @@
 #include "dm1_modern_scene.h"
 #include <math.h>
 #include <stdlib.h>
+#include <string.h>
 
 /* Render-thread cache. Quantized phases bound rebuild work and ensure the
  * CPU and GPU use identical poses. Pointers remain valid until cache eviction. */
@@ -20,7 +21,8 @@ static inline const DM1ModernCreatureMesh *dm1_creature_cached_mesh(int type,
     static Entry entries[SLOTS];
     static unsigned clock;
     int slot=0, q, strike;
-    if(type<0||type>=DM1_MODERN_CREATURE_TYPES||!isfinite(phase))return NULL;
+    if(type<0||type>=DM1_MODERN_CREATURE_TYPES||!isfinite(phase)||
+       !isfinite(attack))return NULL;
     q=(int)floorf(fmodf(fabsf(phase),6.28318530718f)*
                   (PHASES/6.28318530718f))%PHASES;
     strike=attack>=0.5f;
@@ -79,4 +81,39 @@ static inline void dm1_creature_transform(
             for (int i = 0; i < 3; ++i) normal[i] /= length;
     }
 }
+/* Resolve the corresponding prior mesh before transforming vertices. A
+ * changed topology must never be treated as articulated correspondence. */
+static inline int dm1_creature_previous_pose(
+    const Dm1ModernPrimitive *p, const DM1ModernCreatureMesh *current,
+    Dm1ModernPrimitive *previous, const DM1ModernCreatureMesh **mesh,
+    float *scale)
+{
+    const DM1ModernCreatureMesh *prior;
+    if (!p || !current || !previous || !mesh || !scale ||
+        !p->hasPreviousCreaturePose || p->previousCreatureFacing > 3u ||
+        !isfinite(p->previousX) || !isfinite(p->previousY) ||
+        !isfinite(p->previousZ) || !isfinite(p->previousCreatureWidth) ||
+        !isfinite(p->previousCreatureHeight) ||
+        p->previousCreatureWidth <= 0.0f || p->previousCreatureHeight <= 0.0f)
+        return 0;
+    prior = dm1_creature_cached_mesh(p->sourceCreatureType,
+        p->previousCreaturePhase, p->previousCreatureAttack);
+    if (!prior || prior->vertexCount != current->vertexCount ||
+        prior->indexCount != current->indexCount ||
+        memcmp(prior->indices, current->indices,
+               (size_t)current->indexCount * sizeof(current->indices[0])) != 0)
+        return 0;
+    *previous = *p;
+    previous->x = p->previousX;
+    previous->y = p->previousY;
+    previous->z = p->previousZ;
+    previous->width = p->previousCreatureWidth;
+    previous->height = p->previousCreatureHeight;
+    previous->sourceCreatureFacing = p->previousCreatureFacing;
+    *scale = dm1_creature_horizontal_scale(prior, previous->width);
+    if (!isfinite(*scale) || *scale <= 0.0f) return 0;
+    *mesh = prior;
+    return 1;
+}
+
 #endif

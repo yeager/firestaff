@@ -22,8 +22,10 @@ The 27 meshes use Bob-authored geometry or Bob-adapted existing models.
 The baked data includes gait and strike deformation. The renderer applies
 material-specific roughness and tiled normal detail. The models interpret the
 original creature families and still require visual review against PC34 art.
-Motion vectors cover camera and actor translation. Articulated pose motion
-remains unverified and is not included in the vectors.
+CPU and OpenGL motion vectors track corresponding vertices across the last
+successfully presented gait, strike, facing, scale and position. History is
+discarded on camera cuts, map changes and gaps greater than two game ticks.
+A topology mismatch falls back to translation-only reprojection.
 
 Tripo-generated replacements are not yet integrated. Tripo Studio MCP
 authentication is required before generating and exporting those assets.

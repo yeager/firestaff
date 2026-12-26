@@ -1,6 +1,7 @@
 /* Exercise the actual CPU rasterizer for every PC34 creature volume. */
 #include "dm1_modern_creature_mesh.h"
 #include "dm1_modern_scene.h"
+#include "dm1_modern_creature_transform.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -11,6 +12,7 @@
 static Dm1ModernGl gl;
 static uint16_t gpuMaterial[448 * 272];
 static float gpuHdr[448 * 272 * 3], gpuDepth[448 * 272];
+static float gpuVelocity[448 * 272 * 2];
 static int checkEmission;
 #endif
 
@@ -20,6 +22,7 @@ static float hdr[N * 3], depth[N], normal[N * 3], velocity[N * 2];
 static float previousNormal[N * 3];
 static uint16_t material[N];
 static uint8_t mask[224 * 136 * 4];
+static int motionMode;
 
 static unsigned render(int type, unsigned facing, float attack)
 {
@@ -45,6 +48,19 @@ static unsigned render(int type, unsigned facing, float attack)
     p.sourceMaskX = 0;
     p.sourceMaskY = 33;
     p.sprite = (Dm1ModernTexture){mask, 224, 136, 224 * 4};
+    if (motionMode) {
+        p.hasPreviousCreaturePose = 1;
+        p.previousCreatureFacing = (uint8_t)facing;
+        p.previousCreaturePhase = p.creaturePhase;
+        p.previousCreatureAttack = p.creatureAttack;
+        p.previousCreatureWidth = p.width;
+        p.previousCreatureHeight = p.height;
+        if (motionMode == 2) p.previousCreaturePhase = 0.0f;
+        if (motionMode == 3) p.previousCreatureAttack = 0.0f;
+        if (motionMode == 4) p.previousCreatureFacing = (uint8_t)((facing + 1u) & 3u);
+        if (motionMode == 5) p.previousZ -= 0.05f;
+        if (motionMode == 6) p.previousCreatureWidth *= 0.8f;
+    }
     scene.primitiveCount = 0;
     if (!dm1_modern_scene_add_primitive(&scene, &p) ||
         !dm1_modern_scene_render(&scene, &camera, &frame)) return 0;
@@ -60,8 +76,9 @@ static unsigned render(int type, unsigned facing, float attack)
     }
 #ifdef DM1_CREATURE_RENDER_GL
     {
-        Dm1ModernFrame gpu = {W, H, checkEmission ? gpuHdr : NULL,
-            checkEmission ? gpuDepth : NULL, NULL, NULL, gpuMaterial};
+        Dm1ModernFrame gpu = {W, H, (checkEmission || motionMode) ? gpuHdr : NULL,
+            (checkEmission || motionMode) ? gpuDepth : NULL, NULL,
+            motionMode ? gpuVelocity : NULL, gpuMaterial};
         unsigned difference = 0;
         if (!dm1_modern_gl_render(&gl, &scene, &camera, &gpu)) return 0;
         for (int i = 0; i < N; ++i)
@@ -123,6 +140,72 @@ int main(void)
         if (!changed) {
             fputs("Creature normal map was not applied\n", stderr);
             return 1;
+        }
+    }
+    /* The same source member must be stationary at an unchanged pose.
+     * Gait, strike and facing changes must contribute motion independently. */
+    for (motionMode = 1; motionMode <= 6; ++motionMode) {
+        float motion = 0.0f;
+#ifdef DM1_CREATURE_RENDER_GL
+        float gpuMotion = 0.0f, error = 0.0f;
+        unsigned common = 0;
+#endif
+        if (!render(10, 3, motionMode == 3 ? 1.0f : 0.0f)) return 1;
+        for (int i = 0; i < N; ++i) {
+            if (material[i] != 6) continue;
+            float m = hypotf(velocity[i*2], velocity[i*2+1]);
+            if (!isfinite(m)) return 1;
+            motion += m;
+#ifdef DM1_CREATURE_RENDER_GL
+            if (gpuMaterial[i] == 6) {
+                float gm = hypotf(gpuVelocity[i*2], gpuVelocity[i*2+1]);
+                if (!isfinite(gm)) return 1;
+                gpuMotion += gm;
+                error += hypotf(velocity[i*2] - gpuVelocity[i*2],
+                                velocity[i*2+1] - gpuVelocity[i*2+1]);
+                ++common;
+            }
+#endif
+        }
+        if ((motionMode == 1 && motion > 5.0f) ||
+            (motionMode != 1 && motion < 1.0f)) {
+            fprintf(stderr, "Invalid articulated motion mode %d: %f\n", motionMode, motion);
+            return 1;
+        }
+#ifdef DM1_CREATURE_RENDER_GL
+        if (!common || (motionMode == 1 && gpuMotion > common * 0.02f) ||
+            (motionMode != 1 && gpuMotion < 1.0f) || error > common * 0.15f) {
+            fprintf(stderr, "CPU/GPU motion mode %d: CPU %f GPU %f error %f/%u\n",
+                    motionMode, motion, gpuMotion, error, common);
+            return 1;
+        }
+#endif
+    }
+    motionMode = 0;
+    {
+        static DM1ModernCreatureMesh mismatched;
+        for (int type = 0; type < DM1_MODERN_CREATURE_TYPES; ++type) {
+            Dm1ModernPrimitive p = {0}, previous;
+            const DM1ModernCreatureMesh *prior = NULL;
+            const DM1ModernCreatureMesh *current =
+                dm1_creature_cached_mesh(type, 0.7f, 1.0f);
+            float scale;
+            if (!current) return 1;
+            p.sourceCreatureType = (uint8_t)type;
+            p.hasPreviousCreaturePose = 1;
+            p.previousCreatureFacing = 2;
+            p.previousCreaturePhase = 0;
+            p.previousCreatureWidth = 0.7f;
+            p.previousCreatureHeight = 1.1f;
+            if (!dm1_creature_previous_pose(&p, current, &previous, &prior, &scale) ||
+                !prior || scale <= 0 || previous.sourceCreatureFacing != 2) return 1;
+            mismatched = *current;
+            mismatched.indices[0] ^= 1u;
+            if (dm1_creature_previous_pose(&p, &mismatched, &previous, &prior, &scale))
+                return 1;
+            p.previousCreatureWidth = NAN;
+            if (dm1_creature_previous_pose(&p, current, &previous, &prior, &scale))
+                return 1;
         }
     }
     /* Emissive creature details remain visible without incident lighting. */
