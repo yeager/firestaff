@@ -70,6 +70,32 @@ class TripoGLB(unittest.TestCase):
     def setUp(self):
         self.doc, self.blob = fixture()
 
+    def test_normal_map_bake_tangent_and_mirrored_uv(self):
+        xyz = np.array([[0., 0., 0.], [1., 0., 0.], [0., 1., 0.]])
+        faces = np.array([[0, 1, 2]])
+        uv = xyz[:, :2].copy()
+        normals = np.tile([0., 0., 1.], (3, 1))
+        samples = np.tile([0.8, 0.5, 0.9], (3, 1))
+        result = tripo.bake_normal_map(xyz, faces, uv, normals, samples, 1)
+        np.testing.assert_allclose(result, np.tile([0.6, 0., 0.8], (3, 1)))
+        uv[:, 0] *= -1
+        result = tripo.bake_normal_map(xyz, faces, uv, normals, samples, 1)
+        np.testing.assert_allclose(result, np.tile([-0.6, 0., 0.8], (3, 1)))
+        uv[:] = 0
+        np.testing.assert_allclose(
+            tripo.bake_normal_map(xyz, faces, uv, normals, samples, 1), normals)
+        with self.assertRaises(ValueError):
+            tripo.bake_normal_map(xyz, faces, uv, normals, samples, -1)
+
+    def test_normal_map_baking_is_opt_in(self):
+        self.doc["materials"][0]["normalTexture"] = {"index": 0, "scale": 0.5}
+        glb = tripo.Glb(pack(self.doc, self.blob))
+        ordinary = tripo.mesh_data(glb)[0][:, 3:6]
+        baked = tripo.mesh_data(glb, bake_normals=True)[0][:, 3:6]
+        self.assertFalse(np.allclose(ordinary, baked))
+        self.assertTrue(np.isfinite(baked).all())
+        np.testing.assert_allclose(np.linalg.norm(baked, axis=1), 1)
+
     def test_texture_projection_and_mirrored_node(self):
         points, indices, materials, count, _ = tripo.mesh_data(tripo.Glb(pack(self.doc, self.blob)))
         self.assertEqual(indices, [0, 2, 1])

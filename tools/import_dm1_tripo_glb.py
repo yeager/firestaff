@@ -281,8 +281,43 @@ def smooth_geometry(points, faces, passes):
     return xyz[inverse], normalized(normals)[inverse]
 
 
+def bake_normal_map(xyz, faces, uv, normals, sampled, strength):
+    """Approximate tangent-space normal texels at native mesh vertices."""
+    require(np.isfinite(strength) and strength >= 0, "invalid normal scale")
+    a, b, c = xyz[faces].transpose(1, 0, 2)
+    ta, tb, tc = uv[faces].transpose(1, 0, 2)
+    e1, e2, d1, d2 = b-a, c-a, tb-ta, tc-ta
+    det = d1[:, 0]*d2[:, 1] - d1[:, 1]*d2[:, 0]
+    valid = np.abs(det) > 1e-12
+    tangent = np.zeros_like(xyz)
+    bitangent = np.zeros_like(xyz)
+    # Area weighting limits the influence of tiny UV triangles.
+    weight = np.linalg.norm(np.cross(e1, e2), axis=1)
+    scale = np.zeros_like(det)
+    scale[valid] = weight[valid] / det[valid]
+    t = (e1*d2[:, 1, None] - e2*d1[:, 1, None]) * scale[:, None]
+    b = (e2*d1[:, 0, None] - e1*d2[:, 0, None]) * scale[:, None]
+    for column in faces.T:
+        np.add.at(tangent, column, t)
+        np.add.at(bitangent, column, b)
+    tangent -= normals * np.sum(normals*tangent, axis=1)[:, None]
+    length = np.linalg.norm(tangent, axis=1)
+    valid = length > 1e-12
+    tangent[valid] /= length[valid, None]
+    handed = np.where(np.sum(np.cross(normals, tangent)*bitangent, axis=1) < 0, -1, 1)
+    bitangent = np.cross(normals, tangent) * handed[:, None]
+    mapped = sampled*2 - 1
+    mapped[:, :2] *= strength
+    result = (tangent*mapped[:, 0, None] + bitangent*mapped[:, 1, None] +
+              normals*mapped[:, 2, None])
+    valid &= np.linalg.norm(result, axis=1) > 1e-12
+    output = normals.copy()
+    output[valid] = normalized(result[valid]) if valid.any() else output[valid]
+    return output
+
+
 def mesh_data(glb, target=None, weld_seams=False, smooth=0, average_seam_colors=False,
-              keep_largest=False):
+              keep_largest=False, bake_normals=False):
     require(not average_seam_colors or weld_seams, "color averaging requires --weld-seams")
     require(type(smooth) is int and 0 <= smooth <= 12, "invalid smoothing passes")
     if target is not None:
@@ -356,6 +391,11 @@ def mesh_data(glb, target=None, weld_seams=False, smooth=0, average_seam_colors=
         mat = glb.doc["materials"][uint(key)] if key is not None else {}
         require(mat.get("alphaMode", "OPAQUE") == "OPAQUE", "transparent material")
         pbr = mat.get("pbrMetallicRoughness", {})
+        if bake_normals and "normalTexture" in mat:
+            require("TEXCOORD_0" in attrs, "normal texture missing UV")
+            ref = mat["normalTexture"]
+            normals = bake_normal_map(xyz, faces, uv, normals,
+                                      glb.sample(ref, uv, srgb=False), ref.get("scale", 1))
         factor = vector(pbr.get("baseColorFactor", [1]*4), 4)[:3]
         rough, metal = pbr.get("roughnessFactor", 1), pbr.get("metallicFactor", 1)
         emissive = vector(mat.get("emissiveFactor", [0]*3), 3)
@@ -443,7 +483,8 @@ def floats(values):
 
 
 def generate(raw, creature, target=None, weld_seams=False, smooth=0, average_seam_colors=False,
-             keep_largest=False, fit_bob_depth=False, item=None, correct_four_view_giggler=False):
+             keep_largest=False, fit_bob_depth=False, item=None, correct_four_view_giggler=False,
+             bake_normals=False):
     if item is None:
         require(type(creature) is int and 0 <= creature < 27, "invalid PC34 ID")
     else:
@@ -457,11 +498,13 @@ def generate(raw, creature, target=None, weld_seams=False, smooth=0, average_sea
                 "15c4a8286c980c4d0c666c0a797ab53b37667d07071a9440eee03ac32d9a1e1c",
                 "expected the reviewed four-view Giggler LOD")
         require(weld_seams and not any((target, smooth, average_seam_colors,
-                                        keep_largest, fit_bob_depth)),
+                                        keep_largest, fit_bob_depth, bake_normals)),
                 "Giggler correction requires --weld-seams alone")
     data, indices, materials, total, seams = mesh_data(
-        Glb(raw), target, weld_seams, smooth, average_seam_colors, keep_largest)
+        Glb(raw), target, weld_seams, smooth, average_seam_colors, keep_largest, bake_normals)
     options = []
+    if bake_normals:
+        options.append("sampled tangent-space normal maps")
     if correct_four_view_giggler:
         correct_giggler(data, indices, seams)
         options.append("four-view Giggler rear relief and PC34 accents")
@@ -540,6 +583,8 @@ def main():
                         help="fit depth to the corresponding Bob rest pose, preserving front shape")
     parser.add_argument("--correct-four-view-giggler", action="store_true",
                         help="correct the reviewed four-view Giggler rear and facial colors")
+    parser.add_argument("--bake-normal-maps", action="store_true",
+                        help="sample tangent-space normal maps into vertex and corner normals")
     parser.add_argument("--check", action="store_true", help="compare with existing output")
     args = parser.parse_args()
     try:
@@ -550,7 +595,8 @@ def main():
         item = None if args.item_type is None else (args.item_type, args.item_subtype)
         output = generate(args.source.read_bytes(), args.creature, args.triangles, args.weld_seams,
                           args.smooth, args.average_seam_colors, args.keep_largest,
-                          args.fit_bob_depth, item, args.correct_four_view_giggler)
+                          args.fit_bob_depth, item, args.correct_four_view_giggler,
+                          args.bake_normal_maps)
         if args.check:
             require(args.output.read_bytes() == output.encode("ascii"), "stale output")
         else:

@@ -144,6 +144,13 @@ does not establish PC34 visual fidelity.
 
 ## Scope and limitations
 
+The optional `--bake-normal-maps` samples the embedded tangent-space normal
+texture into the imported vertex and split-corner normals. The texture's scale
+is applied in a UV-derived tangent frame, including mirrored UVs. Vertices
+without a usable UV frame retain their geometric normals. This is a coarse
+approximation at the mesh resolution, and does not provide per-pixel normal
+sampling. Compare runtime lighting before enabling it for a model.
+
 - The active glTF scene supplies hierarchy, transforms and instances.
   Coordinates are Y-up, +Z forward. The importer centers horizontal bounds,
   grounds the lowest vertex and uniformly normalizes height to 1.8.
@@ -157,8 +164,9 @@ does not establish PC34 visual fidelity.
   to linear RGB and multiplies by the vertex and material colors. It reads
   roughness from green and metallic from blue as linear data. Nearest texels
   and interpolation across triangle corners approximate the original maps.
-  The source texture images are not shipped. The original normal, emissive
-  and occlusion maps are not imported. Vertex normals, constant emissive
+  The source texture images are not shipped. Normal maps are sampled only
+  with `--bake-normal-maps`. Emissive and occlusion maps are not imported.
+  Vertex normals, constant emissive
   factors and the engine's detail shading remain available.
 - Both renderers share the same sampled surface and geometry. Registered
   models use a ground-anchored affine fit to the existing Bob gait and
