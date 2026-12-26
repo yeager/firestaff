@@ -10910,3 +10910,149 @@ though its C14 is in the party square. The authenticated CPU host mask is
 projectile, button, item, and Mummy object masks. Outside-view pixels and
 the tested tick/C14 owner are unchanged. The trial fails closed without
 its flag. Broader projectile states and full visual parity remain open.
+
+## Second public projectile frame (2026-12-23)
+
+One native idle tick after the authenticated throw moves C14 Thing `0x9827`
+from map 1 `(6,0)` to `(6,1)` at T449. F0115 still draws G523 with the
+same 54x13 RGBA hash `8801222e`, now at `(49,68)`; all 438 opaque pixels
+match the final Classic frame. The static owner page remains byte-identical
+to T447. The opt-in live Modern host admits this second exact receipt, with
+CPU and hidden GL object masks matching all 1,752 doubled projectile pixels;
+outside-view pixels and C14 ownership remain unchanged. At T450 the C14
+receipt is retired and the host trial rejects the frame. The T448 trial
+flags cover both authenticated flight frames only.
+
+- DM1 V2 viewport light falloff ignores nonpositive radii and safely handles extreme center coordinates and radii. Focused viewport tests cover these bounds.
+
+## Opt-in T447 party light (2026-12-23)
+
+The camera-facing Mummy receives no direct light from the default direction. A bounded party-light trial reduces its original-media RGB mean absolute error from 32.299 to 19.697, preserving the 7,520-pixel mask and HUD. Nearby static surfaces brighten and their error rises from 74.038 to 98.118. The trial remains opt-in pending scene-wide lighting calibration.
+
+## Opt-in Modern camera key light (2026-12-23)
+
+The camera-relative directional light reduces authenticated T447 Mummy RGB MAE from 32.299 to 22.646 while static MAE changes from 74.038 to 75.873. Floor error increases, so the trial remains opt-in. CPU and hidden GL object masks match across the tested poses. See `docs/dm1/modern_camera_key_light_trial.md`.
+
+## Opt-in Modern map1 floor color calibration (2026-12-23)
+
+The authenticated PC34 T447, two-weapon, and Arrow-flight views now share
+an opt-in map1 floor material calibration after source surface classification.
+Source floor RGB MAE falls to 52.919, 48.013, and 99.494 respectively.
+CPU/GPU object masks and HUD boundaries remain exact in the Arrow route;
+see `docs/dm1/modern_map1_floor_calibration.md`.
+
+## PC34 Modern wall-ornament static exclusion (2026-12-23)
+
+The opt-in general static owner page clears opaque F0107/F0791 ornament
+pixels at their actual raster writes. An original-media three-pose regression
+now admits the wall-sensor view and checks exclusion within its live ornament
+rectangle. Readable inscriptions remain fail closed.
+## Opt-in Modern Arrow Screamer source cutout (2026-12-23)
+
+At the authenticated Arrow-flight pose, the generic Screamer obscured
+15,132 source floor pixels. The G603 source projected cutout now replaces it
+after a same-frame Thing, graphic, rectangle and RGBA hash check. Its doubled
+8,056-pixel silhouette matches exactly, and all 26,532 source floor pixels
+receive floor material. CPU/GPU owner masks and the original Arrow impact
+remain verified.
+## PC34 frame-local creature draw list (2026-12-23)
+
+F0115 now records each source-anchored creature blit in draw order with its
+group Thing, creature ordinal, source cell, projected rectangle and indexed
+cutout. A bounded RGBA copy API rejects overflow and stale party poses. An
+original-media diagnostic view of map 1 `(0,19,E)` verifies five distinct
+draws from two live groups.
+
+## PC34 frame-local projectile draw list (2026-12-23)
+
+F0115 C2900 now snapshots completed projectile cutouts in source draw order,
+with their C14 pool slot and source cell. The bounded RGBA copy rejects
+overflow, short buffers and stale party poses. The original-media Arrow
+flight checks the list entry against its existing G455 receipt and pixel hash.
+
+## Opt-in Modern source creature draw binding (2026-12-24)
+
+The live presenter now binds bounded same-frame PC34 F0115 creature receipts
+to C04 group Thing and ordinal identities, then rejects any rendered
+silhouette mismatch. Original-media T447 Mummy and Arrow T11/T12 frames
+retain exact 7,520 and 8,056 creature masks. Arrow CPU/GPU owner masks and
+gameplay impact pass. The authentic five-creature source pose remains on
+Classic because the baseline Modern host rejects its visual state. See
+`docs/dm1/modern_source_creature_draws.md`.
+
+## Original-media two-creature Modern owner proof (2026-12-24)
+
+After the live F0003 map1 handoff, a controlled camera at `(2,19,W)` renders
+both members of C04 group `0x1009`. Opt-in Modern CPU and hidden OpenGL each
+match the complete doubled F0115 cutout union of 13,080 pixels. The wider
+five-creature view at `(0,19,E)` remains guarded by source mask differences.
+## Opt-in Modern source projectile draw binding (2026-12-24)
+
+The live presenter now validates bounded PC34 F0115 C14 draw receipts
+against active slots and exact post-render source masks. Original-media
+public fireball T448/T449 and Arrow T11/T12 frames retain their 1,752 and
+348-pixel projectile silhouettes. Arrow CPU/GPU host owner pages match,
+the public fireball isolated GPU mask matches, and the Arrow gameplay
+impact remains intact. See `docs/dm1/modern_source_projectile_draws.md`.
+
+## PC34 creature final-index diagnostics (2026-12-23)
+
+With `FIRESTAFF_DM1_CREATURE_FINAL_INDEX_DIAGNOSTIC=1`, the ordered F0115
+creature cutouts retain the completed source viewport's indexed pixels for a
+separate, bounded per-draw comparison. The API reports
+transparent, same-index, changed-index, and later-creature-covered pixels;
+same-index pixels remain candidates rather than proven owners. The authentic
+map1 `(0,19,E)` five-creature frame has 3,683 same-index, 123 changed-index,
+and 388 later-creature-covered cutout pixels. Stale-pose and short-buffer
+requests fail closed. No Modern rendering admission changes.
+
+## Original-media simultaneous projectiles (2026-12-24)
+
+Normal PC34 Arrow and Dagger pickup, inventory selection, and pointer throws
+at map1 `(7,5,E)` produce two active C14 slots and two ordered F0115 draws
+at tick13. Their exact combined source mask has 688 doubled pixels. Opt-in
+Modern CPU and hidden OpenGL reproduce the full mask with zero owner or
+outside-viewport differences; original gameplay and archive remain untouched.
+See `docs/dm1/modern_source_projectile_draws.md`.
+
+## Original PC34 first-Hall viewport comparison (2026-12-24)
+
+A local DOSBox-X 2026.08.02 run of the installed PC 3.4 archive captured one
+post-Enter 320×200 VGA screenshot under an isolated X11 display. The capture
+harness passed its raw-frame health check and cropped the 224×136 dungeon
+viewport. A focused Firestaff `M11_GameView` probe built from the current
+source rendered the original-media map0 `(1,3,S)` viewport. The two RGB crops
+matched at all 30,464 pixels (pixel SHA-256
+`06cf0b8721e0abdc740b632b39e1fdea144a0f8fa12d02a32b359e1e6a1129b4`).
+The original shot was labeled by its input route; an original runtime party
+tuple was not captured. This establishes that viewport image match only, not
+input timing, full-screen cursor, or later gameplay parity. The emulator,
+staged media, and screenshots remain in ignored local scratch.
+
+A second fresh DOSBox-X run captured the Hall start and then one `kp5` forward
+input. Both distinct raw frames passed the harness health gate. The second
+224×136 crop matches the original-media Firestaff map0 `(1,4,S)` view at all
+30,464 RGB pixels (pixel SHA-256
+`69d2e4a4e2248903bdb41cfc52ba8ff926e7f9d0dd24db787068afdc57982c46`).
+The two original crops differ at 13,068 pixels. The original guest party tuple
+was not captured, so the second pose identification remains a visual match
+to the input-labeled route rather than an independent state trace.
+
+A third fresh run replayed the recorded 61-token public-input Hall route to
+its mirror shot. The original viewport shows a champion portrait wall ornament;
+its raw capture passed the health gate. The original-media Firestaff map0
+`(14,3,N)` viewport matched the 224×136 original crop at all 30,464 RGB pixels
+(pixel SHA-256
+`74b9529a62fabcaf88dada95fa8c8ea7af42c53e3c51f7d00b6abfe6b33136fc`).
+The route shot is visually identified without an original guest party tuple.
+The media and crops remain only in ignored scratch.
+
+A fourth fresh route continued from that mirror with two public pointer clicks.
+The DOSBox-X full frame visibly reports `CHANI RESURRECTED` and its viewport
+shows the blue emptied mirror. At the visually matched Firestaff map0
+`(14,3,N)` pose, the same clicks were accepted and the party gained one
+champion. The 224×136 RGB viewports differ at 113 of 30,464 pixels; every
+difference lies within the original mouse cursor's 16×16 viewport box
+`x=130..145, y=82..97`. The viewports match everywhere outside that box.
+This verifies the visible mirror transition under public input, with cursor
+and original guest-state capture still outside the comparison.

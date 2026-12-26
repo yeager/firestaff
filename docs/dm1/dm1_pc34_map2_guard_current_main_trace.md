@@ -830,14 +830,15 @@ SHA-256 is
 
 ## Southern exit topology
 
-A final bounded CALM diagnostic resolved the earlier behavior ambiguity.
-At T31696, the champion-facing front square `(19,22)` held Eye43 as its
-source group owner. IAIDO had Influence3, giving CALM a fright range of
-10. A cloned source RNG draw was 0; Eye43's fear resistance is 1, so
-ReDMCSB MENU.C F0401's `1 > 0` test resists the action. The public click
-was accepted, but behavior remained 7 (APPROACH), party HP was
-`44/88/48`, and no flee was claimed. This identifies the roll, rather
-than target ownership, as the cause in this exact-profile attempt. The
+A final bounded CALM diagnostic checked the target owner and subsequent
+behavior. At T31696, the champion-facing front square `(19,22)` held
+Eye43 as its source group owner. IAIDO had Influence3, giving CALM a fright
+range of 10. Its cloned pre-click RNG draw was 0, but that projection did
+not account for RNG consumed by the public action UI and cannot identify
+the native F0401 roll. The public click was accepted, but behavior
+remained 7 (APPROACH), party HP was `44/88/48`, and no flee was claimed.
+The later native F0401 instrumentation below established resistance 10,
+correcting the earlier projection's resistance 1. The
 diagnostic-only REST skip and trace code were reverted. Profile SHA-256
 `96416752be2ec49db607053a763b912f354d174987e9cf28433c7f4b0a041599`,
 unchanged original archive SHA-256
@@ -907,3 +908,159 @@ has local log SHA-256
 `5d3117c5f3b6953bca1980c862ebc5645999cf823e1aa117c790de013cd1ab69`
 in `.codex-scratch/map5-eye-reverse-buttons-resumed`. Trial controller
 changes were reverted.
+
+## Second native CALM attempt at the southern Eye
+
+A bounded original-media replay equipped IAIDO's owned Teowand in the right
+hand through public inventory input at `(18,22,E)`. The trial skipped the
+normal REST prerequisite solely to observe the live adjacent Eye43 and used
+one extra diagnostic profile flag. Native F0401 logged the actual fear rolls:
+at T31694, draw 9 against resistance 10; after the native action cooldown,
+at T31704, draw 6 against resistance 10. Both public CALM clicks were
+accepted and each set cooldown to nine, but both rolls were resisted. Eye43
+remained at `(19,22)` with 81 HP. Its behavior changed from APPROACH (7) to
+ATTACK (6) by T31704, without a fleeing phase. At T31710 party HP reached
+`32/72/1`, breaching the `24/40/24` safety gate. No safe passage or third
+Iron key pickup resulted. The earlier cloned pre-click RNG draws did not
+represent the native F0401 rolls, so the actual rolls above govern this
+conclusion. All trial controller and read-only engine instrumentation was
+reverted. The run exited 1; the original archive remained unchanged. Local
+receipt: `.codex-scratch/map5-eye-second-calm/run-v72q5du4`, profile SHA-256
+`ac25a3937468dafc7c4d45899659f6f5a46803bd69c42433f124a19e2488b411`,
+archive SHA-256
+`6d9ce72e827e066d5dd4a9294f0258801bbb32e7cdbe09a20e6b47308fd46a33`,
+log SHA-256
+`eb9d1df1981fb9e6a97c1db1965fe23bc6d61a5ce865c4287b814e6ae20d78f2`.
+With IAIDO's Influence3, CALM's F0401 range is exactly 10; its possible
+draws are 0 through 9. Native resistance 10 therefore makes this Teowand
+CALM action incapable of frightening Eye43 in the observed state.
+
+A read-only original-media ownership scan at the verified northern grave
+checkpoint located the sole Staff of Claws (weapon subtype 4, index 83,
+base Thing `0x1453`) on the floor at map4 `(28,3)`, with exactly one
+owner. None of the three champions carried it. G0489 action set 8 is the
+only PC34 set exposing CONFUSE (action 22); G0237 maps that set to Staff
+of Claws. CONFUSE has a higher F0401 base range than CALM, but this scan
+does not establish a safe public route back to that map4 floor square or
+a successful native CONFUSE against Eye43. The diagnostic exited before
+the southern Eye route, and its temporary code was reverted. Original
+archive hash remained
+`6d9ce72e827e066d5dd4a9294f0258801bbb32e7cdbe09a20e6b47308fd46a33`.
+Receipt `.codex-scratch/claws-owner/run-skp2c3qi`, log SHA-256
+`c4fe0e03e27aa93eac95f6228c65153d3c3be9e34608e5af70340748047fc2c0`.
+
+A separate original-media route projection stopped at the map4 Door60 exit
+before descending to map5. From the actual party position `(3,25,E)` at
+T31428, the current source F0702 geometry and live group occupancy did not
+admit a route to Staff of Claws at `(28,3,N)`. Party HP was `44/72/48`.
+No movement toward the staff, pickup, or CONFUSE was attempted. This rules
+out a direct return through the currently open route at that checkpoint;
+it does not rule out an earlier detour or a changed door state. Diagnostic
+code was reverted, and the original archive remained unchanged. Receipt
+`.codex-scratch/claws-route/run-bi1g5cjm`, log SHA-256
+`d66120cb2ce5e546ebb04ca3d6c2ba48117fe1a9b870db541cd89faea0aa643e`.
+
+Earlier read-only source F0702 projections also found no admitted path to
+the Staff of Claws floor `(28,3,N)` at four original-media map4 checkpoints:
+entry `(1,8,W)` T30397 HP `30/61/48`; after Bow/Mirror `(4,22,E)` T30722
+HP `30/65/48`; after Door44/Couatl `(4,22,E)` T31242 HP `44/71/48`;
+and after BlueGem `(3,27,N)` T31291 HP `44/71/48`. These checks include
+the live groups and current doors, and did not move the party. They do not
+prove the staff inaccessible through other maps or newly opened sensors.
+The normal replay proceeded to its existing southern REST stop at T31677;
+no CONFUSE attempt was made. Temporary probes were reverted; original
+archive hash remained unchanged. Receipt `.codex-scratch/claws-early/run-_bhhsdo6`,
+log SHA-256
+`6b01d0fb80aa48d1d9750effc77ac2a17b8a0bbea3c5dec42cebacdf0e8ca783`.
+
+A corrected bounded replay waited for the existing source queue drain at
+Door72 before the inventory action. At `(15,22,E)` T31683, queue count was
+zero, IAIDO owned Teowand `0x543d` in slot 25, Katana `0x9406` in the
+action hand, mana 10, and Teowand charges 15. Public inventory input
+equipped the Teowand; its genuine G0489 action menu exposed SPELLSHIELD.
+The public action at T31684 paid four mana and one charge, adding eight
+native party spell-defense points. The Katana was restored through public
+inventory input. Party HP remained `44/88/48` through T31709. The route
+reached the first wall170 button, but its C06TOGGLE assertion failed at
+T31709 with Eye43 at `(19,23)`; no second button or third Iron key was
+claimed. This establishes that the shield is usable from the settled
+pre-door state, while its protective value against an Eye attack remains
+unmeasured. As before, only this diagnostic skipped the normal REST
+prerequisite. Trial code was reverted, and the original archive remained
+unchanged. Receipt `.codex-scratch/eye-shield/run-dbmrtxn2`, log SHA-256
+`a495ff79824fab4f20c49fa9dc1ca724040cbd7d611cfdd30f490c636dd25d4d`.
+
+The first-button failure was a route-controller click-box error. Its
+generic D1C mirror-ornament rectangle accepted input but queued no C06
+event: at T31709 sensor166 stayed 3, raw `0x0185`, with expected mask 2.
+Using the rendered original F0791 layout for wall170 selected viewport
+`(105,63)` size `12x28`, ordinal 13, global ornament 7. The public click
+then queued exactly one source C06 event, and the next native phase changed
+sensor166 from 3 to 2 with raw `0x0105`. This source-zone correction is
+retained in the test controller. In the paid SPELLSHIELD diagnostic, the
+party then continued toward button169 but stopped at T31809 with HP
+`21/0/27`; no second button or third Iron key was claimed. Eight shield
+defense points did not make that particular Eye route safe. The shield
+diagnostic and event trace were reverted, and the original archive remained
+unchanged. Receipt `.codex-scratch/eye-shield/run-um_qx5wc`, log SHA-256
+`a2b5020aa96cc20e8a43a73460732d265370ffff6e45498cc84b9b8781cd2f5e`.
+
+A follow-up bounded replay traced the next native obstruction with the
+same paid SPELLSHIELD. After wall170 registered, the party sought the
+second button stand `(20,23,N)`. Eye43 alternated between `(19,23)` and
+the required `(20,23)` stand, while the route controller repeatedly walked
+its eight-square western lure ring. At T31783 the party was `(19,23,W)`,
+Eye43 held `(20,23)`, and HP was `43/81/48`. The next native movement-gate
+wait took party HP to `31/25/31` at T31785, below the `24/40/24` safety
+floor. The diagnostic stopped there, before the later death observed in
+the unbounded shield trial. No second button registered. This identifies
+nonprogress in the live Eye lure as the immediate route failure: circling
+west does not free the southern stand long enough to reach it. The exact
+damage source within that gate was not isolated. Diagnostic trace and
+shield controller changes were reverted. Original archive unchanged.
+Receipt `.codex-scratch/eye-shield/run-xw2_49d0`, log SHA-256
+`3ac4c770704541f611b2676e712ba68edfa2a2bf6a9b458a053161413d7cb98c`.
+
+A genuinely different public-input lure advanced the original-media
+route. After wall170's verified C06 toggle, the party retreated to
+`(17,21,W)` while Eye43 occupied the southern `(19,23)/(20,23)` choke.
+By T31717 the Eye had moved to `(19,22)` with party HP still `44/88/48`.
+The fresh source route then reached the second stand `(20,23,W)` at
+T31732 with Eye43 at `(18,22)`. Wall169's rendered F0791 button click
+at T31735 registered its C06 bit, and AND166 opened the passage.
+The retained controller change applies this westward retreat only when
+the live Eye occupies the two southern choke squares after the first
+button. The subsequent ordinary route toward Iron282E still failed at
+T31783 with HP `22/48/0`. Two real Katana actions had damaged Eye43
+from 81 to 71 to 66 HP; no third key pickup is claimed. This trial also
+used the paid Teowand SPELLSHIELD diagnostic and skipped the existing
+REST prerequisite. Those temporary trial controls were reverted. The
+original archive remained unchanged. Receipt
+`.codex-scratch/eye-far-lure/run-4xf6r8sw`, log SHA-256
+`e188f7c7b5e56bfeac0029311cb2790738fa8a61ded1420e9a205a08fbd5d85c`.
+
+Native receipt and C14 inspection identified the fatal post-AND attack.
+Eye43 launched a creature-owned Lightning Bolt (projectile subtype
+`0x82`, runtime C14 slot 0) west from `(19,21)` at T31780. It occupied
+`(19,21)` before T31781 and `(18,21)` before T31782 while the party
+stood `(18,21)`. The T31782 impact reduced party HP from `44/68/48` to
+`22/48/0` by T31783. WUUF's native damage receipt recorded 32 terminal
+damage from HP26 to 0; its generic damage receipt does not itself retain
+the projectile owner. The preceding C14 and Eye launch receipt identify
+that owner. This run stopped at the original HP floor. Receipt
+`.codex-scratch/eye-damage/run-3206c9xi`, log SHA-256
+`3b9ad16a608077907ebcfedacf9c9b607ca26a004586e03a3fd9b3ef0bed07cb`.
+
+A bounded public dodge trial used F0702 to strafe out of that westward
+lightning lane from `(18,21,E)` to `(18,22,E)` at T31781, preserving party
+HP `44/67/48` at T31782. A second Eye Lightning Bolt was launched south
+at T31805; the same source-projected perpendicular rule strafed from
+`(19,22,N)` to `(18,22,N)` at T31806 and again avoided its impact.
+Eye43 fell to 43 HP through genuine Katana actions, but IAIDO's HP later
+fell to 37 at T31837, below the 40 HP gate. No third Iron key was picked
+up. The retained controller change checks only a live Eye-owned Lightning
+Bolt already traveling toward the party, requires a free F0702-approved
+perpendicular square, and stops when the HP floor fails. Temporary shield
+and receipt instrumentation was reverted. Original archive unchanged.
+Receipt `.codex-scratch/eye-dodge/run-7kkwjatx`, log SHA-256
+`1273ad65f4addb8155f5eb888ceb4c95bc2ba0bed0639cf9b3b1ba07806a2f08`.

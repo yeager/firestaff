@@ -1,5 +1,13 @@
 # Public PC34 projectile art receipt
 
+The frame-local C2900 draw list now snapshots each completed PC34 projectile
+blit after its live C14 slot and source cell are assigned. It retains source
+draw order and the original single last-draw receipt. The per-draw RGBA copy
+rejects overflow, short buffers and a changed party tuple or tick. The
+original-media Arrow flight verifies the first list entry against the
+established G455 projected-pixel checksum. The 64-draw, 512 KiB limits are
+fail-closed; a simultaneous multi-projectile viewport has not been verified.
+
 The opt-in `m11_dm1_pc34_public_projectile_art_audit` follows the unchanged
 original-media Hall, CHANI, first-door, first-Mummy route to tick 447. It
 then opens the normal inventory panel, takes CHANI's original armour Thing

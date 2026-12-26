@@ -76,7 +76,22 @@ static int dm1sg_attack_adjacent_group(M11_GameViewState *s,unsigned char *fb,in
    SG_REQUIRE(g->health[0]<before||!g->health[0],"actual native Des Ven C14 collides with and damages the adjacent Wizard Eye");return 1;}
   SG_REQUIRE(dm1wt_poison(s),"a genuine failed cast leaves native creatures and status chains live before fallback");return 1;
  }
- if(s->actionDisabledTicks[1]){SG_REQUIRE(M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED&&dm1wt_poison(s),"ordinary native action cooldown expires before another Katana strike");return 1;}
+ if(gi==43)for(int pi=0;pi<PROJECTILE_LIST_CAPACITY;pi++){
+  const struct ProjectileInstance_Compat *p=&s->world.projectiles.entries[pi];int px=s->world.party.mapX,py=s->world.party.mapY;
+  if(!p->reserved3||p->mapIndex!=5||p->ownerKind!=PROJECTILE_OWNER_CREATURE||p->ownerIndex!=43||p->projectileSubtype!=PROJECTILE_SUBTYPE_LIGHTNING_BOLT)continue;
+  int incoming=(p->direction==0&&p->mapX==px&&py<p->mapY)||(p->direction==1&&p->mapY==py&&px>p->mapX)||(p->direction==2&&p->mapX==px&&py>p->mapY)||(p->direction==3&&p->mapY==py&&px<p->mapX);
+  if(!incoming||abs(px-p->mapX)+abs(py-p->mapY)>2)continue;
+  int sourceX=p->mapX,sourceY=p->mapY,sourceDirection=p->direction;
+  static const int moves[2]={MOVE_RIGHT,MOVE_LEFT};static const M12_MenuInput inputs[2]={M12_MENU_INPUT_STRAFE_RIGHT,M12_MENU_INPUT_STRAFE_LEFT};int escaped=0;
+  for(int side=0;side<2&&!escaped;side++){struct MovementResult_Compat edge;memset(&edge,0,sizeof(edge));
+   if(!F0702_MOVEMENT_TryMove_Compat(s->world.dungeon,&s->world.party,moves[side],&edge)||edge.newMapIndex!=5||dm1m4_group(s,5,edge.newMapX,edge.newMapY)>=0)continue;
+   if((p->direction&1)?edge.newMapY==p->mapY:edge.newMapX==p->mapX)continue;
+   escaped=M11_GameView_HandleInput(s,inputs[side])!=M11_GAME_INPUT_IGNORED&&pose(s,5,edge.newMapX,edge.newMapY,edge.newDirection)&&dm1wt_poison(s);
+  }
+  SG_REQUIRE(escaped&&s->world.party.champions[0].hp.current>=24&&s->world.party.champions[1].hp.current>=40&&s->world.party.champions[2].hp.current>=24,"an ordinary projected strafe avoids the live Eye lightning lane while preserving the original HP floor");
+  fprintf(stderr,"South Eye C14 lightning dodge slot%d from%d,%d dir%d party%d,%d GT%u HP%u/%u/%u\n",pi,sourceX,sourceY,sourceDirection,s->world.party.mapX,s->world.party.mapY,s->world.gameTick,s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current);return 1;
+ }
+ if(s->actionDisabledTicks[1]){SG_REQUIRE(M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED&&dm1wt_poison(s)&&s->world.party.champions[0].hp.current>=24&&s->world.party.champions[1].hp.current>=40&&s->world.party.champions[2].hp.current>=24,"ordinary native action cooldown preserves the original HP floor before another Katana strike");return 1;}
  SG_REQUIRE(dm1iron_actor_can_reach(s),"the actual IAIDO/Katana front cell can reach the adjacent Wizard Eye");
  int ix,iy,iw,ih;unsigned char actions[3];
  SG_REQUIRE(M11_GameView_GetV1ActionIconCellZone(1,&ix,&iy,&iw,&ih)&&dm1heal_click(s,fb,ix+iw/2,iy+ih/2)&&M11_GameView_GetActingChampionOrdinal(s)==2&&M11_GameView_GetActingActionIndices(s,actions),"ordinary Katana action icon opens IAIDO's actual attack rows");
@@ -172,11 +187,27 @@ static int dm1_pc34_map5_south_grave_route_real(M11_GameViewState *s,unsigned ch
   int actualCellOwner=0;unsigned short wallThing=F0511_DUNGEON_GetSquareFirstThing_Compat(s->world.dungeon,s->world.things,5,wx,wy);
   for(int guard=0;guard<32&&wallThing!=THING_NONE&&wallThing!=THING_ENDOFLIST;guard++,wallThing=F0512_DUNGEON_GetThingNext_Compat(s->world.things,wallThing))actualCellOwner|=wallThing==(unsigned short)((wallCell<<14)|(THING_TYPE_SENSOR<<10)|b[0]);
   SG_REQUIRE(actualCellOwner&&wallCell==(b[0]==170?1:2)&&dm1g3_sensor(s,b[0],0xfffe,0x0001,0xd0d0,b[0]==170?0xc540:0xc550),"the actual required wall Thing cell faces this precise source stand square; target cell is a separate field");
-  M11_GameView_Draw(s,fb,320,200);int x,y,w,h;uint32_t t=s->world.gameTick;
-  SG_REQUIRE(M11_GameView_GetD1CWallOrnamentZone(s,&x,&y,&w,&h)&&dm1heal_click(s,fb,x+w/2,33+y+h/2)&&s->world.gameTick==t+1,"actual wall GUI queues the real switch action");
+  M11_GameView_Draw(s,fb,320,200);uint32_t t=s->world.gameTick;
+  int mx=0,my=0,elem=0,ord=0,global=-1,set=-1;
+  DM1_WallOrnamentHostMaterialReceiptPc34 material;DM1_WallOrnamentZoneBlitPc34 zone;
+  SG_REQUIRE(M11_GameView_ProbeViewportRenderMetadata(s,1,0,&mx,&my,&elem,&ord,NULL,NULL,NULL)&&mx==wx&&my==wy&&elem==DUNGEON_ELEMENT_WALL&&ord>0&&ord<=16&&s->ornamentCacheLoaded[5]&&s->dm1PcWallOrnamentLayoutStatus>0,"button wall has its actual rendered front ornament");
+  global=s->wallOrnamentIndices[5][ord-1];set=dm1_v1_wall_ornament_coord_set_index_pc34(global);
+  SG_REQUIRE(set>=0&&set<=8&&dm1_v1_wall_ornament_native_material_pc34(global,12,&material),"original button ornament resolves to its source material");
+  const M11_AssetSlot *slot=M11_AssetLoader_Load(&s->assetLoader,(unsigned)material.plan.graphicIndex);
+  SG_REQUIRE(slot&&slot->loaded&&dm1_v1_wall_ornament_layout_zone_pc34(s->dm1PcWallOrnamentLayout[set*15+14],slot->width,slot->height,&zone),"button material resolves to its actual F0791 click rectangle");
+  fprintf(stderr,"South button%d native front%d,%d ord%d global%d set%d zone%d,%d,%d,%d T%u\n",b[0],mx,my,ord,global,set,zone.dstX,zone.dstY,zone.width,zone.height,t);
+  SG_REQUIRE(dm1heal_click(s,fb,zone.dstX+zone.width/2,33+zone.dstY+zone.height/2)&&s->world.gameTick==t+1,"actual rendered F0791 button click queues the source switch action");
   int queued=0;for(int q=0;q<dm1wt_event_rows(s);q++){struct TimelineEvent_Compat e;if(dm1wt_event_at(s,q,&e))queued+=e.kind==TIMELINE_EVENT_SQUARE_STATE&&e.mapIndex==5&&e.mapX==21&&e.mapY==24&&e.aux0==6&&e.aux1==2&&e.cell==bit&&e.fireAtTick==t+1;}
   mask^=1<<bit;
   SG_REQUIRE(queued==1&&M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED&&dm1wt_poison(s)&&s->world.things->sensors[166].sensorData==mask&&dm1topaz_word(s->world.things->rawThingData[3]+166*8+2)==((mask<<7)|5),"actual required C06TOGGLE changes precisely its own AND166 bit in both raw and typed state");
+  if(n==0){
+   int eyeX=-1,eyeY=-1;unsigned eyeCells=0;
+   if(locate_group(s,43,&eyeX,&eyeY,&eyeCells)==5&&eyeY==23&&(eyeX==19||eyeX==20)){
+    SG_REQUIRE(s->world.party.champions[0].hp.current>=24&&s->world.party.champions[1].hp.current>=40&&s->world.party.champions[2].hp.current>=24&&dm1sg_wait_route(s,fb,17,21,3)&&s->world.party.champions[0].hp.current>=24&&s->world.party.champions[1].hp.current>=40&&s->world.party.champions[2].hp.current>=24,"ordinary westward retreat draws the live Eye away from the southern button stand before a fresh route plan");
+    fprintf(stderr,"South Eye source lure from first button Eye%d,%d->",eyeX,eyeY);
+    locate_group(s,43,&eyeX,&eyeY,&eyeCells);fprintf(stderr,"%d,%d party%d,%d GT%u\n",eyeX,eyeY,s->world.party.mapX,s->world.party.mapY,s->world.gameTick);
+   }
+  }
   if(n){int out=0;for(int q=0;q<dm1wt_event_rows(s);q++){struct TimelineEvent_Compat e;if(dm1wt_event_at(s,q,&e))out+=e.kind==TIMELINE_EVENT_SQUARE_STATE&&e.mapIndex==5&&e.mapX==20&&e.mapY==21&&e.aux0==7&&e.aux1==0&&e.cell==0&&e.fireAtTick==t+2;}SG_REQUIRE(out==1,"the actual matching AND owns its own outgoing C07SET at dispatchT+Value");}
  }
  SG_REQUIRE(M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED&&dm1wt_poison(s)&&(s->world.dungeon->tiles[5].squareData[20*s->world.dungeon->maps[5].height+21]&4)&&dm1sg_wait_route(s,fb,21,21,0),"real matching AND output opens the key passage before fresh-C04 replanning reaches the actual key alcove");

@@ -40,6 +40,6 @@ The object maps are neutral placeholders. Most source creatures, items, and
 projectiles still lack authenticated art/placement. Environment specular is
 sampled for every material. The default CPU path scales a sharp sample by
 roughness; a separate caller-owned, opt-in prefiltered cache and BRDF lookup
-now provide a closer GPU reflection match. The live host does not bind that
-cache yet, and this document does not claim full source art or CPU/GPU
-reflection parity.
+now provide a closer GPU reflection match. The opt-in live HDRI preview builds
+and binds that cache when its manifests are admitted. This document does not
+claim full source art or CPU/GPU reflection parity.
