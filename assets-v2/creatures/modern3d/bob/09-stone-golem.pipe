@@ -2,33 +2,48 @@
 #closed
 # G609-G612. Keep the existing sculpt. The fists meet over the chest
 # and the stone held in the left hand pitches forward with its grip.
-#lod omit 0 crown|flake|fissure|strata|hand .*finger|temple facet|knuckle|shoulder .*peak|spur
+#lod omit 0 ^brow|^keystone|^temple|crown|flake|fissure|strata|hand .*finger|temple facet|knuckle|shoulder .*peak|spur
 #lod dark_socket 168 mouth|socket
 #lod light_eye 126 eye
-#lod body_head 552 brow|cheek|cranium|forehead|jaw|keystone|chin|lip|muzzle|nose|temple
+#lod body_head 460 cheek|jaw|chin|lip|muzzle|nose
+#lod body_cranium 250 cranium|forehead
 #lod accent_club 412 ^club
 #lod body_left_fist 217 ^hand .*(grip|palm$|thumb$|thumb base)
 #lod body_right_fist 217 ^hand
 #lod body_right_arm 316 ^(wrist|forearm.*)[.]001$
 #lod body_left_arm 316 ^wrist|^forearm
-#lod body_right_leg 625 ^(thigh|knee|shin|calf|toe|arch|heel).*[.]001$
-#lod body_left_leg 625 thigh|knee|shin|calf|toe|arch|heel
+#lod body_right_thigh 177 ^thigh.*[.]001$
+#lod body_left_thigh 177 ^thigh
+#lod body_right_shin 261 ^(knee|shin|calf).*[.]001$
+#lod body_left_shin 261 ^(knee|shin|calf)
+#lod body_right_foot 187 ^(toe|arch|heel).*[.]001$
+#lod body_left_foot 187 ^(toe|arch|heel)
 #lod accent_crest 310 crest|ledge|surface|shoulder .*facet|sternum|spine
 #lod body_rock 1560 .*
 def sway(k) = k | scale(0.36,0.36,0.36) | deform(shear,axis=z,dir=x,factor=0.028*s-0.034*hit)
-def upper(k) = sway(k | move(0,0,0.73))
-def face(k) = upper(k | scale(1.13,1.12,0.93) | move(0,-0.041,0.226) | rot(12*hit,0,0,origin=(0,-0.46,3.49)))
+def upper(k) = sway(k | rot(7*hit,-4*hit,-3*hit,origin=(0,0,1.8)) | move(0,0,0.73-0.104*hit))
+def face(k) = upper(k | scale(1.249,1.06,0.986) | move(0,-0.065,0.028) | rot(5*hit,-8*hit,5*hit,origin=(0,-0.46,3.58)))
 body_rock = upper(load("@body_rock.obj"))
 accent_crest = upper(load("@accent_crest.obj"))
-def leg(k,d) = sway(k | scale(1.263,1.151,1.44) | move(-0.177*d,0.12*d+0.078*d*s,0))
-body_left_leg = leg(load("@body_left_leg.obj"),-1)
-body_right_leg = leg(load("@body_right_leg.obj"),1)
+# The right leg leads the strike. Flex the thigh and shin toward the
+# same knee while keeping the foot braced and the rear heel lifted.
+def hip(k,d) = k | scale(1.263,1.151,1.44) | move(-0.177*d,0.12*d,0)
+def thigh(k,d) = sway(hip(k,d) | rot(-(8+11*d)*hit+7*d*s,-4*d*hit,0,origin=(0.583*d,-0.092*d,2.29)))
+def shin(k,d) = sway(hip(k,d) | rot((14+2*d)*hit,-5*d*hit,0,origin=(0.81*d,-0.13*d,0.358)) | move(0.104*d*hit,0.109*hit-0.204*d*hit+0.094*d*s,0.026*(1-d)*hit+0.035*max(0,d*s)))
+def foot(k,d) = sway(hip(k,d) | rot(0,0,d*(21+6*hit),origin=(0.882*d,-0.121*d,0)) | move(0.105*d*hit,0.109*hit-0.204*d*hit+0.143*d*s,0.064*(1-d)*hit+0.096*max(0,d*s)))
+body_left_thigh = thigh(load("@body_left_thigh.obj"),-1)
+body_right_thigh = thigh(load("@body_right_thigh.obj"),1)
+body_left_shin = shin(load("@body_left_shin.obj"),-1)
+body_right_shin = shin(load("@body_right_shin.obj"),1)
+body_left_foot = foot(load("@body_left_foot.obj"),-1)
+body_right_foot = foot(load("@body_right_foot.obj"),1)
 body_head = face(load("@body_head.obj"))
+body_cranium = face(load("@body_cranium.obj") | scale(1.132,1.036,1.026) | move(0,0.043,-0.082))
 dark_socket = face(load("@dark_socket.obj"))
-light_eye = face(load("@light_eye.obj"))
+light_eye = face(load("@light_eye.obj") | scale(0.973,1,0.614) | move(0,-0.025,1.397))
 body_left_arm = upper(load("@body_left_arm.obj") | move(1.65,0.12,-2.28) | rot(0,0,104.53) | rot(0,-13.6,0) | scale(1.761,0.942,0.909) | rot(0,-18+26*hit,0) | rot(0,0,-40-3*hit) | move(-1.65,-0.12,2.28))
 body_right_arm = upper(load("@body_right_arm.obj") | move(-1.66,0.31,-2.28) | rot(0,0,84.6) | rot(0,-38,0) | scale(1.803+0.078*hit,0.935,0.943) | rot(0,-18+26*hit,0) | rot(0,0,-141-hit) | move(1.66,-0.31,2.28))
-def grip(k) = upper(k | move(1.93,1.20,-2.01) | scale(0.852,0.852,0.852) | rot(0,-22+51*hit,0) | rot(26+56*hit,0,0) | move(-0.233-0.106*hit,-1.354-0.184*hit,2.83-0.79*hit))
+def grip(k) = upper(k | move(1.93,1.20,-2.01) | scale(0.872,0.872,0.872) | rot(0,-26+49*hit,0) | rot(26+56*hit,0,0) | move(-0.233-0.106*hit,-1.354-0.184*hit,2.83-0.658*hit))
 body_left_fist = grip(load("@body_left_fist.obj"))
-accent_club = grip(load("@accent_club.obj"))
+accent_club = grip(load("@accent_club.obj") | deform(noise,amount=0.081,scale=0.27,seed=11,octaves=3))
 body_right_fist = upper(load("@body_right_fist.obj") | move(-1.74,1.15,-1.62) | scale(0.842,0.86,0.872) | rot(0,20*hit,0) | move(0.235-0.055*hit,-1.439-0.031*hit,2.838-0.82*hit))

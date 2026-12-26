@@ -231,13 +231,13 @@ int main(void)
     if (shoulders < 110 || !render(9, 3, 1) || creature_span(material) < shoulders*9/10 ||
         !render(9, 2, 0) || !render(9, 1, 0)) return 1;
     /* Compare the G588-G599 atlas channels, G600-G602 shell and
-     * G605-G608 rubble and shroud at front, profile, back and attack. */
+     * G605-G612 rubble, shroud and stone at front, profile, back and attack. */
     motionMode = 1;
-    const int detailed[] = {1, 2, 3, 4, 5, 7, 8};
+    const int detailed[] = {1, 2, 3, 4, 5, 7, 8, 9};
     for (unsigned model = 0; model < sizeof(detailed)/sizeof(*detailed); ++model)
     for (unsigned view = 0; view < 4; ++view) {
         int type = detailed[model];
-        scene.creatureMeshDetailStrength = (type == 5 || type == 7) ? 0.8f : 0.0f;
+        scene.creatureMeshDetailStrength = (type == 5 || type == 7 || type == 9) ? 0.8f : 0.0f;
         const unsigned facing[4] = {3, 2, 1, 3};
         if (!render(type, facing[view], view == 3)) return 1;
         if (type == 4 && view == 1) {

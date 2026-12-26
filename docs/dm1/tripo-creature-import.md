@@ -269,6 +269,9 @@ provides the single geometry source. Bob 1.3.1 poses that sculpt in
 `assets-v2/creatures/modern3d/bob/09-stone-golem.pipe`. G609 holds the
 club in both hands across the chest. The forearms drop together in
 G612. The left fist and the club share a pivot through the strike.
+Bob poses the sculpt's thighs, shins and feet separately. The Golem
+shifts its weight onto a bent knee and turns the trailing foot outward.
+The reduced cranium leaves the small white eyes recessed in the brow.
 Both rasterizers use the Golem's lateral extent to keep the shoulders
 at a consistent scale as the club swings forward.
 
@@ -278,6 +281,8 @@ The study includes a fused floor shadow. The importer samples the visible
 stone above that shadow and stores three bytes of brightness, roughness
 and metallic data per Bob vertex. The sockets and white eyes retain their
 own material slots. The sides and back reuse the frontal stone texture.
+Both renderers overlay mineral grain from the built-in wall on the body
+and club. Rest coordinates keep the detail attached through the strike.
 
 ```sh
 python3 tools/bake_dm1_bob_creatures.py --check
@@ -288,9 +293,10 @@ python3 tools/import_dm1_tripo_glb.py "$STONE_GOLEM_GLB" \
 
 Regenerate in this order after changing the Pipe scene. The finish records
 a hash of the Golem rest coordinates because sample order follows the Bob
-bake. Bob verified 112 closed components across 2,859 vertices and 5,270
-triangles at rest and during the strike. The stylized brows and segmented
-armor remain features of the sculpt.
+bake. Bob verified 107 closed components across 2,929 vertices and 5,430
+triangles at rest, on attack and at both gait extremes. G609–G612
+constrain the silhouette. Joint depth and intermediate poses are inferred,
+and the sculpt retains angular stone plates.
 
 ## Mummy (ID 10) and Python setup
 

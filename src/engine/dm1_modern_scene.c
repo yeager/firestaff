@@ -1103,9 +1103,9 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
     const Dm1ModernFrame *frame,float fx,float fz,float focal,
     const float *pointShadow,EnvironmentDiffuseCache *cache)
 {
- /* The Rockpile uses the built-in wall's mineral grain alone. Custom
+ /* Stone creatures use the built-in wall's mineral grain alone. Custom
   * roughness maps have no such channel and must stay off the creature. */
- int rockpile=p->kind==DM1_MODERN_CREATURE&&!p->sourceItemMesh&&p->sourceCreatureType==7&&
+ int stoneGrain=dm1_creature_stone_surface(p,0)&&
     scene->creatureMeshDetailStrength>0.0f&&scene->materials[0].albedo.rgba8&&
     scene->materials[0].albedo.rgba8==scene->proceduralAlbedo[0]&&
     scene->materials[0].roughnessMap.rgba8==scene->proceduralSurfaceRoughness[0];
@@ -1214,7 +1214,7 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
   if(!asset&&fmaxf(au,fmaxf(bu,cu))-fminf(au,fminf(bu,cu))>0.5f){
    if(au<0.5f)au+=1.0f;if(bu<0.5f)bu+=1.0f;if(cu<0.5f)cu+=1.0f;
   }
-  int mineral=rockpile&&mesh->vertices[mesh->indices[i]].material==0;
+  int mineral=stoneGrain&&dm1_creature_stone_surface(p,mesh->vertices[mesh->indices[i]].material);
   int mapped=contrast&&(p->sourceCreatureType==10||
      (mesh->vertices[mesh->indices[i]].material==0&&
       dm1_creature_uv_continuous(p->sourceCreatureType,au,a->v,bu,b->v,cu,c->v)));

@@ -57,7 +57,7 @@ int main(void){
   }
   if(t==9){
    const DM1ModernCreatureFinish *finish=dm1_modern_creature_finish(t,a.vertexCount);
-   CHECK(!asset&&finish&&a.vertexCount==2859&&a.indexCount==15810);
+   CHECK(!asset&&finish&&a.vertexCount==2929&&a.indexCount==16290);
    CHECK(!dm1_modern_creature_finish(t,a.vertexCount-1));
    unsigned pale=0,dark=0,rough=0;
    for(unsigned i=0;i<a.vertexCount;i++){
@@ -297,17 +297,22 @@ int main(void){
    CHECK(sparks==6*12&&coals>220&&front-back>1.0f);
   }else if(t==9){
    /* G609 holds the club across the chest. In G612 the clasp drops
-    * toward the waist as the head of the club advances. */
-   unsigned dropped=0,advanced=0;
+    * toward the waist as the club advances and the right knee bends. */
+   unsigned dropped=0,advanced=0,knee=0,rear=0;
    for(unsigned i=0;i<a.vertexCount;i++){
     const DM1ModernCreatureVertex *p=a.vertices+i,*q=b.vertices+i;
     if(p->material==0&&p->y>1.15f&&fabsf(p->x)<0.2f&&p->z>0.36f&&q->y<p->y-0.18f)
      dropped++;
+    CHECK(p->u==q->u&&p->v==q->v);
     if(p->material==1&&q->z>p->z+0.17f)advanced++;
+    if(p->material==0&&p->x>0.13f&&p->y>0.36f&&p->y<0.6f&&q->z>p->z+0.1f)knee++;
+    if(p->x< -0.1f&&p->y<0.18f&&p->z>q->z+0.07f)rear++;
    }
    CHECK(dropped>200&&advanced>120);
+   CHECK(knee>=20&&rear>=20);
   }else CHECK(b.vertices[b.vertexCount/2].y==a.vertices[a.vertexCount/2].y);
-  CHECK(b.vertices[b.vertexCount/2].z>a.vertices[a.vertexCount/2].z);
+  /* The Golem lunges with the club while its trailing leg recedes. */
+  if(t!=9)CHECK(b.vertices[b.vertexCount/2].z>a.vertices[a.vertexCount/2].z);
   /* Baked contact deltas must preserve the indexed mesh and material slots
    * across gait extrema, including clamped and intermediate attacks. */
   for(int phase=-1;phase<=1;phase++){

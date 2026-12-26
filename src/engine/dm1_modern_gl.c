@@ -1529,7 +1529,7 @@ static int append_creature_mesh(const Dm1ModernScene *scene,
   /* -2 uses mesh color, -3 through -6 select RGBA atlas contrast,
    * -7 uses the stone grain stored in the built-in wall roughness map. */
   v.tint=p->sourceItemMesh?-2.0f:p->sourceCreatureType==10?-3.0f:
-         p->sourceCreatureType==7&&point->material==0?-7.0f:
+         dm1_creature_stone_surface(p,point->material)?-7.0f:
          p->sourceCreatureType==2?-4.0f:
          p->sourceCreatureType==3&&point->material==0?-6.0f:
          p->sourceCreatureType==4&&point->material==0?-5.0f:-2.0f;

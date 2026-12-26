@@ -163,6 +163,14 @@ static inline DM1ModernCreatureMaterial dm1_creature_vertex_material(
     return mat;
 }
 
+/* Only the Rockpile's stones and the Golem's basalt parts use mineral grain. */
+static inline int dm1_creature_stone_surface(const Dm1ModernPrimitive *p, unsigned slot)
+{
+    return p->kind == DM1_MODERN_CREATURE && !p->sourceItemMesh &&
+           ((p->sourceCreatureType == 7 && slot == 0) ||
+            (p->sourceCreatureType == 9 && slot < 2));
+}
+
 /* The Giggler and Pain Rat reductions occasionally span unrelated
  * atlas islands on some faces. Keep the baked corner shading there. */
 static inline int dm1_creature_uv_continuous(int type,float u0,float v0,float u1,float v1,

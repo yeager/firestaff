@@ -378,8 +378,16 @@ int dm1_modern_creature_mesh_build_pose(int t,float phase,float attack,
  for(unsigned i=0;i<m->vertexCount;i++){
   DM1ModernCreatureVertex *p=m->vertices+i;
   p->x*=factor;p->z*=factor;p->y=(p->y-lo)*factor;
-  p->u=0.5f+atan2f(p->x,p->z)/(2.0f*PI);
-  p->v=p->y/1.8f;
+  if(t==9){
+   /* Project stone grain once in the Golem's rest frame so the surface
+    * stays attached to the club, feet and hands throughout the strike. */
+   const BobPoint *rest=bobPoints+model->point+i;
+   p->u=0.5f+(0.53f*rest->x+0.27f*rest->z)/BOB_SCALE;
+   p->v=0.11f+(0.48f*rest->y-0.17f*rest->z)/BOB_SCALE;
+  }else{
+   p->u=0.5f+atan2f(p->x,p->z)/(2.0f*PI);
+   p->v=p->y/1.8f;
+  }
  }
  return 1;
 fail:
