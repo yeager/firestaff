@@ -49,12 +49,17 @@ Input limits are 256 MiB, four million vertices and six million triangles.
 The private realistic Tripo export contains a squat 4,830,664-triangle
 slime with SHA-256
 `710bca67be10a7792deeafdf0ad3f6132350ace29e62e1ee2d4a7f0472ee7522`.
-The original DM1 graphics G588 and G589 show a taller, pinched green body,
-curled cyan filaments and a wider attack. The single-view study was too flat
-for side views. The runtime import combines the detailed Tripo surface with
-the proportions and independently animated siphons in
-`assets-v2/creatures/modern3d/bob/01-swamp-slime.pipe`. Rebuild after
-changing that Bob bake.
+The [PC34 reference](greatstone_graphics_reference.md) identifies the
+64×66 G588 front and 64×69 G589 attack. Five cyan siphons hang beneath a
+green hood. During the attack, both outer tips curl upward and the middle
+strand reaches forward. The right tip extends into the three extra rows.
+The renderer fits both poses to the rest width, keeping the flared amber
+foot and hood at the same scale.
+
+Set `FULL_GLB` to the realistic study. Rebuild the import after changes to
+the mantle bake in `assets-v2/creatures/modern3d/bob/01-swamp-slime.pipe` or
+the articulated parts in `assets-v2/creatures/modern3d/bob/details/01-swamp-slime.pipe`.
+The importer evaluates the latter directly in Bob 1.3.1.
 
 ```sh
 node tools/dm1-tripo-lod/prepare.mjs "$FULL_GLB" .codex-scratch/slime.glb 3000
@@ -67,12 +72,13 @@ The reduced GLB has SHA-256
 `b6ac2ca44cae88461f5c75f2f1875e581a28f0891a374177e82401416a127148`.
 The hash-guarded fit drops an opposing pair of duplicate faces, relaxes the
 closed hull four times, and matches Bob's mantle in overlapping height bands.
-Green and blue tints retain texture variation. The fit transforms the sampled
-normal maps, softens specular peaks and seats the amber glands on the hull.
-Bob 1.3.1 measured 5,274 faces and 51 closed components at rest and on
-attack. The 2,739-vertex result has a fully modeled back. PC34 uses the
-same front image for all three resting views, so the profile and rear are
-interpretations. The material approximates wet opaque gel.
+The importer transforms the sampled Tripo normals and seats red spores on
+the foot and hood. Five Bob spline tubes carry separate attack positions
+and normals. Blue recesses, reflective drops and a scalloped lip join the
+siphons to the Tripo mantle. Bob measured 5,446 faces, 2,793 vertices and
+35 closed components at rest, on attack and at both gait extremes. The
+profile and rear are interpretations of the front and attack images. The
+material approximates wet opaque gel.
 
 ## Realistic Giggler (ID 2)
 

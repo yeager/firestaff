@@ -62,10 +62,11 @@ static inline float dm1_creature_horizontal_scale(
 static inline float dm1_creature_pose_horizontal_scale(
     const DM1ModernCreatureMesh *mesh, float width, float height, int type)
 {
-    /* Keep G613's chest width as the hands rise in G616. */
-    if (type == 10) {
-        const DM1ModernCreatureImport *mummy = dm1_modern_creature_import(type);
-        if (mummy) return dm1_creature_horizontal_scale(mummy->rest, width);
+    /* Keep the same mantle width across G588/G589 and the same chest
+     * width in G613/G616 as the tentacles or hands reach forward. */
+    if (type == 1 || type == 10) {
+        const DM1ModernCreatureImport *asset = dm1_modern_creature_import(type);
+        if (asset) return dm1_creature_horizontal_scale(asset->rest, width);
     }
     /* G617 and G618 share a 53-pixel coal bed in a 64-pixel frame.
      * Fit it once against the rest shape so the flaring tips cannot
@@ -180,11 +181,11 @@ static inline void dm1_creature_surface_normal(
 {
     DM1ModernCreatureVertex v = {0};
     float ignored[3];
-    /* Posed normals follow steps, eye stalks, a turning muzzle and raised arms.
+    /* Posed normals follow the animated limbs, siphons and eye stalks.
      * Their independent corner UVs and colors still come from the atlas. */
     if (p->kind == DM1_MODERN_CREATURE &&
-        (p->sourceCreatureType == 2 || p->sourceCreatureType == 3 ||
-         p->sourceCreatureType == 4 || p->sourceCreatureType == 10)) return;
+        ((p->sourceCreatureType >= 1 && p->sourceCreatureType <= 4) ||
+         p->sourceCreatureType == 10)) return;
     /* Older imported surfaces (including the chest) carry UV and color
      * only. Retain the caller's transformed vertex normal in that case. */
     if (surface->normal[0] == 0.0f && surface->normal[1] == 0.0f &&

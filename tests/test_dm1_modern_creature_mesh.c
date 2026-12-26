@@ -19,8 +19,8 @@ int main(void){
   CHECK(a.indexCount>0&&a.indexCount<=DM1_MODERN_CREATURE_MAX_INDICES&&a.indexCount%3==0);
   const DM1ModernCreatureImport *asset=dm1_modern_creature_import(t);
   if(t==1){
-   CHECK(asset&&asset->materialCount==3&&asset->surfaceCount>a.vertexCount);
-   CHECK(a.vertexCount==2739&&a.indexCount==15822);
+   CHECK(asset&&asset->materialCount==4&&asset->surfaceCount>a.vertexCount);
+   CHECK(a.vertexCount==2793&&a.indexCount==16338);
    CHECK(asset->materials[0].baseColor[1]>asset->materials[0].baseColor[0]*2);
    CHECK(asset->materials[1].baseColor[2]>0.4f);
    CHECK(asset->materials[2].emissive[0]>0.1f);
@@ -194,17 +194,6 @@ int main(void){
    }
    CHECK(shadow>5000&&highlight>5000);
   }
-  if(t==1){
-   float before=0,after=0;
-   unsigned siphons=0;
-   for(unsigned i=0;i<a.vertexCount;i++){
-    if(a.vertices[i].material!=1)continue;
-    before=fmaxf(before,fabsf(a.vertices[i].x));
-    after=fmaxf(after,fabsf(b.vertices[i].x));
-    siphons++;
-   }
-   CHECK(siphons==740&&after>before*1.1f);
-  }
   if(t==3){
    /* The attack opens the central slit. The smaller pupils track left
     * and right during gait, independently of the forward attack motion. */
@@ -234,7 +223,23 @@ int main(void){
    }
    CHECK(shadow>8000&&highlight>3000);
   }
-  if(t==7){
+  if(t==1){
+   /* G589 lashes both sides upward and the middle strand forward.
+    * Only the raised right tip reaches above G588's original hood. */
+   unsigned siphons=0,raised[2]={0},forward=0,highTip=0;
+   for(unsigned i=0;i<a.vertexCount;i++){
+    const DM1ModernCreatureVertex *p=a.vertices+i,*q=b.vertices+i;
+    if(p->material!=1){
+     CHECK(fabsf(q->y-p->y*(66.0f/69.0f))<0.00001f);
+     continue;
+    }
+    if(fabsf(q->x)>0.53f&&q->y>p->y+0.38f)++raised[q->x>0];
+    if(q->z>p->z+0.4f&&q->z>0.95f)++forward;
+    if(q->y>1.76f&&q->x>0.54f)++highTip;
+    ++siphons;
+   }
+   CHECK(siphons==5*133&&raised[0]>=7&&raised[1]>=7&&forward>=7&&highTip>=7);
+  }else if(t==7){
    float eyeRest=0,eyeStrike=0,arcRest=0,arcStrike=0;
    for(unsigned i=0;i<a.vertexCount;i++){
     const DM1ModernCreatureVertex *p=a.vertices+i,*q=b.vertices+i;

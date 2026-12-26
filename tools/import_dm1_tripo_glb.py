@@ -1200,9 +1200,9 @@ def combine_swamp_slime(data, indices, materials, seams):
         # sprite. Preserve luminance variation in the original Tripo atlas.
         light = rgb @ [.213, .715, .072]
         shade = np.clip((.09-light)/.055, 0, 1)
-        foot = np.clip((.12-y[ids])/.11, 0, 1)
-        rgb[:] = rgb*[.44, 2.40, 1.25] + shade[:, None]*[0, 0, .20]
-        rgb[:] += foot[:, None]*[.28, .09, 0]
+        foot = np.clip((.14-y[ids])/.085, 0, 1)
+        rgb[:] = rgb*[.37, 2.87, 1.31] + shade[:, None]*[0, 0, .28]
+        rgb[:] += foot[:, None]*([.99, .61, .069]-rgb)
         np.clip(rgb, 0, 1, out=rgb)
         rough[:] = np.clip(.292+rough, .32, .53)
 
@@ -1214,48 +1214,65 @@ def combine_swamp_slime(data, indices, materials, seams):
         for (_, sample), adjusted in zip(seams, samples):
             sample[:] = adjusted
 
-    # Keep Bob's independent filament motion and amber gland clusters.
-    # Seat each cluster on the fitted hull instead of leaving beads floating
-    # at their original coordinates. Glands are disconnected closed solids.
-    mantle = data[:, :3].copy()
-    styles = {1: (1, [.018, .41, .50], .29), 3: (2, [.8, .28, .03], .22)}
+    # G588 has five filaments and four dark recesses under a shared hood.
+    # G589 raises the far right tip above it, adding three source rows.
     materials["filaments"] = (1, np.zeros(3))
-    materials["glands"] = (2, np.array([.14, .045, .008]))
-    elements = table("bobElements", 1).ravel()
-    filament_start = len(data)
-    for part in (1, 2):
-        mat, size, offset, length = parts[part]
-        begin = parts[:part, 1].sum()
-        faces = elements[offset:offset+length].reshape(-1, 3)
-        block = np.zeros((size, 14))
-        block[:, :3] = bob[begin:begin+size]
-        if part == 2:
-            labels = np.arange(size)
-            while True:
-                previous = labels.copy()
-                for column in faces.T:
-                    np.minimum.at(labels, column, labels[faces].min(1))
-                labels = labels[labels]
-                if np.array_equal(previous, labels):
-                    break
-            for label in np.unique(labels):
-                group = labels == label
-                center = block[group, :3].mean(0)
-                anchor = np.argmin(np.sum((mantle-center)**2, axis=1))
-                block[group, :3] += mantle[anchor]-center
-        a, b, c = block[faces, :3].transpose(1, 0, 2)
-        normals = np.zeros((size, 3))
-        for column in faces.T:
-            np.add.at(normals, column, np.cross(b-a, c-a))
-        block[:, 3:6] = normalized(normals)
-        block[:, 6] = .5 + np.arctan2(block[:, 0], block[:, 2])/(2*np.pi)
-        block[:, 7] = block[:, 1]/1.8
-        block[:, 9], block[:, 10:13], block[:, 8] = styles[mat]
-        indices.extend((faces.ravel()+len(data)).tolist())
+    materials["glands"] = (2, np.array([.14, .034, .005]))
+    materials["recesses"] = (3, np.zeros(3))
+    styles = {"lash": (1, [.012, .54, .57], .32), "hood": (0, [.028, .52, .073], .35),
+              "pit": (3, [.002, .008, .041], .42), "glint": (2, [.89, .93, .95], .18),
+              "spore": (2, [.71, .041, .004], .26), "seed": (2, [.63, .028, .003], .24)}
+    source = "01-swamp-slime.pipe"
+    gait = {part: delta for part, _, _, delta in bob_detail_parts(source, (1, 0))}
+    moving = []
+    mantle = data[:, :3].copy()
+    hood = None
+    for part, block, tris, delta in bob_detail_parts(source):
+        kind = part.split("_")[0]
+        block[:, 9], block[:, 10:13], block[:, 8] = styles[kind]
+        if kind in ("spore", "seed"):
+            center = block[:, :3].mean(0)
+            hull = mantle if kind == "spore" else hood
+            anchor = np.argmin(np.sum((hull-center)**2, axis=1))
+            block[:, :3] += hull[anchor]-center
+        if kind == "lash":
+            # Broad roots share the mantle's green. The curling tips
+            # brighten toward cyan, with deep blue-green on the underside.
+            root = np.clip((block[:, 1]-1.29)/.17, 0, 1)
+            block[:, 10:13] += root[:, None]*([.031, .53, .063]-block[:, 10:13])
+            # Darken the folds with a cool cast beneath the cyan skin.
+            groove = np.sin(29*block[:, 1]+12*block[:, 2]+17*block[:, 0])
+            block[:, 11] *= .79+.23*block[:, 4]+.08*groove
+            block[:, 12] += .12*(1-root)+.035*groove
+            block[:, 8] -= .046*groove
+            if part == "lash_r":
+                # Author the extra height before the runtime's common
+                # 66/69 compression. Only the raised tip escapes the hood.
+                h = block[:, 1]+delta[:, 1]
+                delta[:, 1] += h*(3/66)*np.clip((h-1.49)/.29, 0, 1)
+        if kind == "hood":
+            hood = block[:, :3].copy()
+            ripple = np.sin(32*hood[:, 0]+17*hood[:, 1]+14*hood[:, 2])
+            block[:, 11] *= .81+.22*block[:, 4]+.19*ripple
+            block[:, 12] += .091*(1-block[:, 4])
+        indices.extend((tris+len(data)).tolist())
+        moving.extend(articulate_part(part, block, tris, gait[part], delta, len(data)))
         data = np.vstack((data, block))
     require(np.isfinite(data).all() and len(data) <= MAX_VERTICES and
             len(indices) <= MAX_FACES*3, "invalid Swamp Slime fit")
-    return data, filament_start, scale
+    return data, moving
+
+
+def articulate_part(name, block, triangles, gait, delta, start):
+    """Pack a Bob part's lateral sway and its strike position and normal."""
+    normals = area_normals(block[:, :3], triangles)
+    block[:, 3:6] = normals
+    hit = area_normals(block[:, :3]+delta, triangles)
+    require(not gait[:, 1:].any(), f"expected lateral gait for {name}")
+    offsets = np.column_stack((gait[:, 0], delta, hit-normals))
+    packed = np.rint(offsets*8192).astype(int)
+    require(np.max(np.abs(packed)) <= 32767, f"{name} motion overflow")
+    return [(start+i, row) for i, row in enumerate(packed) if row.any()]
 
 
 def wizard_iris_contrast():
@@ -1351,14 +1368,7 @@ def combine_wizard_eye(data, indices, materials, seams):
             depth = seat(block)
             delta[:, 2] = seat(block[:, :3]+delta)-depth
             block[:, 2] = depth
-        normals = area_normals(block[:, :3], tris)
-        block[:, 3:6] = normals
-        hit = area_normals(block[:, :3]+delta, tris)
-        require(not gait[part][:, 1:].any(), "expected lateral Wizard Eye gait")
-        offsets = np.column_stack((gait[part][:, 0], delta, hit-normals))
-        packed = np.rint(offsets*8192).astype(int)
-        require(np.max(np.abs(packed)) <= 32767, "Wizard Eye motion overflow")
-        moving.extend((len(data)+i, row) for i, row in enumerate(packed) if row.any())
+        moving.extend(articulate_part(part, block, tris, gait[part], delta, len(data)))
         indices.extend((tris+len(data)).tolist())
         data = np.vstack((data, block))
     require(moving and np.isfinite(data).all(), "invalid Wizard Eye bake")
@@ -1529,8 +1539,8 @@ def generate(raw, creature, target=None, weld_seams=False, smooth=0, average_sea
         data, moving = combine_rockpile(data, indices, materials, seams)
         options.append("Rockpile with Bob rubble, eye and lightning")
     if swamp_slime:
-        data, filament_start, scale = combine_swamp_slime(data, indices, materials, seams)
-        options.append("Swamp Slime with four-pass hull relaxation, Bob mantle fit, siphons and glands")
+        data, moving = combine_swamp_slime(data, indices, materials, seams)
+        options.append("G588-G589 Swamp Slime with four-pass hull relaxation, Bob hood and five curling siphons")
     if realistic_mummy:
         moving = pose_mummy(data, indices, seams)
         contrast = surface_contrast(Glb(raw), 138, 1.72)
@@ -1601,11 +1611,8 @@ def generate(raw, creature, target=None, weld_seams=False, smooth=0, average_sea
     lines += ["};", f"static const DM1ModernCreatureImport {name}_import = {{",
               f" &{name}_mesh,{name}_materials,{name}_surfaces,{mapping},",
               f" {len(materials)},{len(surfaces)}", "};", ""]
-    if swamp_slime:
-        lines += [f"enum {{ DM1_SLIME_FILAMENT_START = {filament_start} }};",
-                  f"static const float dm1_slime_motion_scale = {scale:.8e}f;", ""]
-    if wizard_eye:
-        lines.append("static const struct { uint16_t vertex; int16_t delta[7]; } dm1_tripo_03_motion[] = {")
+    if swamp_slime or wizard_eye:
+        lines.append("static const struct { uint16_t vertex; int16_t delta[7]; } " + name + "_motion[] = {")
         for vertex, row in moving:
             lines.append(" {" + str(vertex) + ",{" + ",".join(map(str, row)) + "}},")
         lines += ["};", ""]

@@ -196,9 +196,9 @@ int dm1_modern_creature_mesh_build_pose(int t,float phase,float attack,
  float s=sinf(phase),amount=fabsf(s),lo=INFINITY,hi=-INFINITY;
  const DM1ModernCreatureImport *asset=dm1_modern_creature_import(t);
  if(asset){
-  /* The G590 hands, G599 bite, G608 claws, G616 hands and G618 forks reach
-   * forward. Keep only a quarter of the old whole-body lunge. */
-  float lunge=(t==2||t==4||t==8||t==10||t==11)?0.25f*attack:attack;
+  /* These authored attacks already reach forward. Keep only a quarter
+   * of the old whole-body lunge. */
+  float lunge=(t==1||t==2||t==4||t==8||t==10||t==11)?0.25f*attack:attack;
   if(!pose_import(asset,model,t==5?0.0f:s,lunge,m))return 0;
   if(((t==4||t==10)&&attack>0.0f)||(t==2&&amount>0.0f)){
    /* Bob-authored position and normal offsets share the existing
@@ -293,28 +293,28 @@ int dm1_modern_creature_mesh_build_pose(int t,float phase,float attack,
     p->x+=attack*(d[0]+m->shearX*d[1]);p->y+=attack*d[1];p->z+=attack*(d[2]+m->shearZ*d[1]);
    }
   }
-  /* The slime's siphons fan out as its mantle lunges forward. */
-  if(t==1){
-   unsigned start=model->point+bobParts[model->part].vertices;
-   unsigned n=bobParts[model->part+1].vertices;
-   if(DM1_SLIME_FILAMENT_START+n>m->vertexCount)goto fail;
+  /* G589 lashes the siphons upward. G595 swings the crown and opens
+   * the slit. Both retain their independent lateral motion on attack. */
+  if(t==1||t==3){
+   unsigned n=t==1?sizeof(dm1_tripo_01_motion)/sizeof(*dm1_tripo_01_motion):
+                   sizeof(dm1_tripo_03_motion)/sizeof(*dm1_tripo_03_motion);
    for(unsigned j=0;j<n;j++){
-    unsigned i=DM1_SLIME_FILAMENT_START+j;
-    const BobMotion *motion=bobMotions+bobPoints[start+j].motion;
-    float dx=amount*(s<0?motion->lx:motion->hx)+attack*motion->ax;
-    m->vertices[i].x=asset->rest->vertices[i].x+dx*dm1_slime_motion_scale;
-   }
-  }
-  /* G595 swings the crown and opens the slit while the satellite
-   * pupils keep looking around during the forward lunge. */
-  if(t==3){
-   unsigned n=sizeof(dm1_tripo_03_motion)/sizeof(*dm1_tripo_03_motion);
-   for(unsigned j=0;j<n;j++){
-    unsigned i=dm1_tripo_03_motion[j].vertex;
-    const int16_t *d=dm1_tripo_03_motion[j].delta;
+    unsigned i=t==1?dm1_tripo_01_motion[j].vertex:dm1_tripo_03_motion[j].vertex;
+    const int16_t *d=t==1?dm1_tripo_01_motion[j].delta:dm1_tripo_03_motion[j].delta;
     if(i>=m->vertexCount)goto fail;
     m->vertices[i].x+=s*d[0]/BOB_SCALE;
     if(attack>0.0f)apply_pose_delta(m,asset,i,d+1,attack/BOB_SCALE);
+   }
+  }
+  if(t==1&&attack>0.0f){
+   /* G589 adds three rows above G588. Keep the mantle grounded at
+    * its original height as the uppermost siphon reaches into them. */
+   float height=66.0f/(66.0f+3.0f*attack);
+   for(unsigned i=0;i<m->vertexCount;i++){
+    DM1ModernCreatureVertex *p=m->vertices+i;
+    p->y*=height;
+    V normal=norm(v(p->nx,p->ny/height,p->nz));
+    p->nx=normal.x;p->ny=normal.y;p->nz=normal.z;
    }
   }
   return 1;

@@ -47,6 +47,10 @@ static unsigned render(int type, unsigned facing, float attack)
     p.z = p.previousZ = 6.5f;
     p.width = 0.85f;
     p.height = type == 7 ? p.width * (attack ? 1.0f : 43.0f/64.0f) : 1.1f;
+    if (type == 1) {
+        p.width = 0.69f;
+        p.height = p.width * (attack ? 69.0f : 66.0f) / 64.0f;
+    }
     if (type == 4) {
         p.width = (facing & 1u) ? 0.55f : 0.55f * 112.0f/64.0f;
         p.height = 0.55f;
@@ -226,10 +230,10 @@ int main(void)
     unsigned shoulders = creature_span(material);
     if (shoulders < 110 || !render(9, 3, 1) || creature_span(material) < shoulders*9/10 ||
         !render(9, 2, 0) || !render(9, 1, 0)) return 1;
-    /* G590, G594/G595 and G596-G599 have independent atlas channels.
+    /* G588-G599 include articulated stalks and independent atlas channels.
      * Compare front, profile, back and attack, including the red iris. */
     motionMode = 1;
-    for (int type = 2; type <= 4; ++type)
+    for (int type = 1; type <= 4; ++type)
     for (unsigned view = 0; view < 4; ++view) {
         const unsigned facing[4] = {3, 2, 1, 3};
         if (!render(type, facing[view], view == 3)) return 1;
@@ -336,6 +340,12 @@ int main(void)
             p.previousCreatureHeight = type == 4 ? 0.55f : 1.1f;
             if (!dm1_creature_previous_pose(&p, current, &previous, &prior, &scale) ||
                 !prior || scale <= 0 || previous.sourceCreatureFacing != 2) return 1;
+            if (type == 1) {
+                /* G589's extending siphons must not shrink the base. */
+                float strike = dm1_creature_pose_horizontal_scale(current, previous.width,
+                    previous.height * 69.0f/66.0f, type);
+                if (fabsf(scale - strike) > 0.0001f) return 1;
+            }
             if (type == 4) {
                 /* G597's wider profile and G599's turned muzzle must
                  * leave the torso at the G596 frontal scale. */
