@@ -10065,3 +10065,12 @@ The bundled GL probe now has an optional 60-frame timing loop. A static
 local AMD GL driver and 2.409 ms/frame with forced Mesa software GL.
 These are warmed isolated viewport measurements, excluding loading,
 input and the application presentation loop.
+
+## CSB Tsugaru capture preparation
+
+Added a lossless viewport crop and integer-scale removal step for the
+shared paired capture workflow. Two local tests cover exact reconstruction
+and rejection of invalid geometry and nonuniform blocks. A private Tsugaru
+prison screenshot produced a 224 × 136 viewport from the 2× capture and
+a source/normalized hash receipt. This establishes capture preparation
+only. A state-matched Firestaff comparison remains open.
