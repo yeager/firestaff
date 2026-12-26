@@ -1445,7 +1445,7 @@ static int append_creature_mesh(const Dm1ModernScene *scene,
   mesh=dm1_creature_cached_mesh(p->sourceCreatureType,p->creaturePhase,p->creatureAttack);
  }
  if(!mesh||mesh->indexCount>(unsigned)(list->capacity-list->count))return 0;
- scale=dm1_creature_pose_horizontal_scale(mesh,p->width,p->sourceCreatureType);
+ scale=dm1_creature_pose_horizontal_scale(mesh,p->width,p->height,p->sourceCreatureType);
  if(scale<=0.0f)goto done;
  articulated=dm1_creature_previous_pose(p,mesh,&previous,&prior,&previousScale);
  if(p->sourceItemMesh){

@@ -136,6 +136,35 @@ turns the iris red in both renderers. The satellite eyes
 use the authored Bob arrangement, which differs from the original sprite.
 Surface normals approximate the narrowed and widened slit at its rest pose.
 
+## Ruster (ID 5)
+
+The private G600-guided Tripo export has SHA-256
+`7cdc16529ad1a5f2c891860cb93de1b2b133b75ba40f1a09723da58a249a3cf7`.
+Its 4,490 triangles include a fused ground shadow and 18 open edges.
+The G601 profile shows a much longer body than the single-view study.
+The importer selects 403 raised carapace samples and transfers their depth,
+UVs, color, roughness and metallic values to the curved Bob shell and
+armor plates. The finished mesh uses Bob topology throughout. The importer
+and runtime recalculate normals on the plated surface as it moves.
+
+```sh
+python3 tools/import_dm1_tripo_glb.py "$RUSTER_GLB" \
+  src/engine/dm1_modern_tripo_ruster.inc --creature 5 --ruster \
+  --weld-seams --average-seam-colors --check
+```
+
+Bob 1.3.1 evaluates `assets-v2/creatures/modern3d/bob/details/05-ruster.pipe`
+at rest and at both gait extremes. Each step raises three alternating
+feet, moving the claws with their legs and swaying the green feelers and
+blue fork. G600 repeats on attack, so the existing forward lunge remains.
+The front and rear frames measure 48 by 49 pixels and the profile 80 by
+49. Both renderers use their shared height to preserve the long body.
+
+Bob reports 75 closed components, 2,862 vertices and 5,424 triangles
+at rest, at both stride extremes and on attack. The mottling on the
+sides and back reuses the frontal sample patch. Fine texture and the
+individual joints are interpretations of G600 through G602.
+
 ## Rockpile (ID 7)
 
 The existing PC34-guided Tripo export of G605 has 4,500 triangles and

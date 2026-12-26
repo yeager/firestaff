@@ -20,6 +20,7 @@ static V norm(V a){float n=sqrtf(dot(a,a));return n>1e-8f?scale(a,1/n):v(0,1,0);
 #include "dm1_modern_tripo_swamp_slime.inc"
 #include "dm1_modern_tripo_rockpile.inc"
 #include "dm1_modern_tripo_ghost.inc"
+#include "dm1_modern_tripo_ruster.inc"
 #include "dm1_modern_tripo_black_flame.inc"
 #include "dm1_modern_tripo_giggler.inc"
 #include "dm1_modern_tripo_mummy.inc"
@@ -30,6 +31,7 @@ static const DM1ModernCreatureImport *const imports[DM1_MODERN_CREATURE_TYPES]={
  [2]=&dm1_tripo_02_import,
  [3]=&dm1_tripo_03_import,
  [4]=&dm1_tripo_04_import,
+ [5]=&dm1_tripo_05_import,
  [7]=&dm1_tripo_07_import,
  [8]=&dm1_tripo_08_import,
  [10]=&dm1_tripo_10_import,
@@ -174,7 +176,27 @@ int dm1_modern_creature_mesh_build_pose(int t,float phase,float attack,
  if(asset){
   /* The G608 claws and G618 forks already reach forward, so keep
    * only a quarter of the old whole-body lunge on these models. */
-  if(!pose_import(asset,model,s,(t==8||t==11)?0.25f*attack:attack,m))return 0;
+  if(!pose_import(asset,model,t==5?0.0f:s,(t==8||t==11)?0.25f*attack:attack,m))return 0;
+  if(t==5&&s!=0.0f){
+   /* G600 repeats on attack. Keep the shared lunge and apply the two
+    * authored tripods independently of it, including claws and feelers. */
+   unsigned n=sizeof(dm1_tripo_05_motion)/sizeof(*dm1_tripo_05_motion);
+   float k=amount/BOB_SCALE;
+   for(unsigned j=0;j<n;j++){
+    unsigned i=dm1_tripo_05_motion[j].vertex;
+    if(i>=m->vertexCount)goto fail;
+    DM1ModernCreatureVertex *p=m->vertices+i;
+    const int16_t *d=dm1_tripo_05_motion[j].gait+(s<0?0:3);
+    p->x+=k*(d[0]+m->shearX*d[1]);
+    p->y+=k*d[1];
+    p->z+=k*(d[2]+m->shearZ*d[1]);
+   }
+   for(unsigned i=0;i<m->vertexCount;i++){
+    DM1ModernCreatureVertex *p=m->vertices+i;
+    p->nx=p->ny=p->nz=0.0f;
+   }
+   posed_normals(m);
+  }
   if((t==8||t==11)&&attack>0.0f){
    const int16_t (*motion)[3]=t==8?dm1_tripo_08_motion:dm1_tripo_11_motion;
    unsigned n=(t==8?sizeof(dm1_tripo_08_motion):sizeof(dm1_tripo_11_motion))/sizeof(*motion);

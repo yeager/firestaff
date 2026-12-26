@@ -34,6 +34,13 @@ int main(void){
    CHECK(a.vertexCount==2750&&a.indexCount==16212);
    CHECK(asset->materials[2].emissive[0]>0.1f);
   }
+  if(t==5){
+   CHECK(asset&&asset->materialCount==4&&asset->surfaceCount==a.vertexCount);
+   CHECK(a.vertexCount==2862&&a.indexCount==16272);
+   CHECK(asset->corners==asset->rest->indices);
+   CHECK(asset->materials[2].baseColor[1]>0.5f);
+   CHECK(asset->materials[3].baseColor[0]>0.7f);
+  }
   if(t==7){
    CHECK(asset&&asset->materialCount==4&&asset->surfaceCount==a.vertexCount);
    CHECK(a.vertexCount==2773&&a.indexCount==16350);
@@ -222,6 +229,24 @@ int main(void){
      CHECK(p->y>=0&&p->y<=1.801f);
     }
    }
+  }
+  if(t==5){
+   CHECK(dm1_modern_creature_mesh_build(t,-1.57079633f,&a));
+   CHECK(dm1_modern_creature_mesh_build(t,1.57079633f,&b));
+   unsigned left=0,right=0,feelers=0,fork=0;
+   float front=0,back=0;
+   for(unsigned i=0;i<a.vertexCount;i++){
+    const DM1ModernCreatureVertex *p=a.vertices+i,*q=b.vertices+i;
+    front=fmaxf(front,p->z);back=fminf(back,p->z);
+    if(p->material==3&&p->y<0.18f){
+     if(p->y>q->y+0.07f)left++;
+     if(q->y>p->y+0.07f)right++;
+    }
+    if(p->material==2&&fabsf(q->x-p->x)>0.08f)feelers++;
+    if(p->y>1.55f&&q->x-p->x>0.15f)fork++;
+   }
+   CHECK(left==72&&right==72&&feelers>=12&&fork>15);
+   CHECK(front-back>2.8f);
   }
   CHECK(dm1_modern_creature_mesh_build(t,0.4f,&a));
   CHECK(dm1_modern_creature_mesh_build(t,2.2f,&b));

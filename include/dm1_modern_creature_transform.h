@@ -62,8 +62,12 @@ static inline float dm1_creature_horizontal_scale(
  * draw width describes the frontal span, so fitting its radial extent would
  * shrink the torso and produce an unnaturally narrow frontal view. */
 static inline float dm1_creature_pose_horizontal_scale(
-    const DM1ModernCreatureMesh *mesh, float width, int type)
+    const DM1ModernCreatureMesh *mesh, float width, float height, int type)
 {
+    /* Ruster front/rear frames are 48x49, while the profile is 80x49.
+     * The common height preserves its longer body and tail in both. */
+    if (type == 5 && dm1_modern_creature_import(type))
+        return fminf(width / (1.8f * 48.0f/49.0f), height / 1.8f);
     if (type == 4 && dm1_modern_creature_import(type)) {
         float halfWidth = 0.0f;
         for (unsigned i = 0; i < mesh->vertexCount; ++i)
@@ -173,7 +177,7 @@ static inline int dm1_creature_previous_pose(
     previous->width = p->previousCreatureWidth;
     previous->height = p->previousCreatureHeight;
     previous->sourceCreatureFacing = p->previousCreatureFacing;
-    *scale = dm1_creature_pose_horizontal_scale(prior, previous->width, p->sourceCreatureType);
+    *scale = dm1_creature_pose_horizontal_scale(prior, previous->width, previous->height, p->sourceCreatureType);
     if (!isfinite(*scale) || *scale <= 0.0f) return 0;
     *mesh = prior;
     return 1;

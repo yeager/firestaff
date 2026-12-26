@@ -543,7 +543,7 @@ def area_normals(xyz, triangles):
     return normalized(normals)
 
 
-def bob_detail_parts(name):
+def bob_detail_parts(name, pose=(0, 1)):
     """Evaluate the same watertight Bob parts in two poses and emit native blocks."""
     import subprocess
     import tempfile
@@ -558,10 +558,10 @@ def bob_detail_parts(name):
         with tempfile.TemporaryDirectory(dir=ROOT) as work:
             script = Path(work) / name
             script.write_bytes((SCENES / "details" / name).read_bytes())
-            rest, strike = (evaluate(script, 0, hit) for hit in (0, 1))
+            rest, strike = evaluate(script, 0, 0), evaluate(script, *pose)
     except subprocess.CalledProcessError as error:
         raise ValueError(f"Bob failed to evaluate {name}") from error
-    require(rest.keys() == strike.keys(), f"incomplete attack in {name}")
+    require(rest.keys() == strike.keys(), f"incomplete pose in {name}")
     for part, (points, triangles) in rest.items():
         hit, alt = strike[part]
         require(alt == triangles and len(points) == len(hit), "unstable pose for " + part)
@@ -573,6 +573,75 @@ def bob_detail_parts(name):
         block[:, 6] = .5 + np.arctan2(block[:, 0], block[:, 2])/(2*np.pi)
         block[:, 7] = block[:, 1]/1.8
         yield part, block, np.array(triangles), (np.array(hit)-points)/SCALE
+
+
+def combine_ruster(data, indices, materials, seams):
+    """Retopologize the G600 shell over the volume visible in G601 and G602."""
+    # The Tripo study includes a fused floor shadow, an open silhouette
+    # and a flattened tail. Isolate the raised cyan/grey carapace samples
+    # and transfer their relief and atlas values onto the curved plates.
+    x, y, z = data[:, :3].T
+    patch = data[(abs(x) < .49) & (y > .52) & (y < 1.10) & (z > .094) &
+                 (data[:, 11] > .58*data[:, 10])]
+    require(len(patch) == 403 and len(indices) == 4490*3, "unexpected G600 carapace")
+    indices.clear()
+    seams.clear()
+    materials.clear()
+    materials.update({
+        "shell": (0, np.array([.001, .043, .054])), "rust": (1, np.zeros(3)),
+        "green": (2, np.array([.001, .136, .0005])), "gold": (3, np.array([.2, .113, .013])),
+    })
+    styles = {
+        "rust": (1, [.282, .061, .006], .58, .175), "green": (2, [.012, .532, .003], .33, .16),
+        "pearl": (3, [.924, .981, .936], .23, .04), "black": (1, [.002, .003, .008], .18, .01),
+        "gold": (3, [.88, .595, .014], .402, .48), "blue": (0, [.014, .088, .767], .3, .49),
+    }
+    # G600 repeats on attack. Bake the alternating tripods, tail and
+    # feelers at the two limits of the walk cycle instead.
+    data = np.zeros((0, 14))
+    motion = []
+    left = bob_detail_parts("05-ruster.pipe", (-1, 0))
+    right = bob_detail_parts("05-ruster.pipe", (1, 0))
+    for (part, block, triangles, low), (other, _, _, high) in zip(left, right, strict=True):
+        require(part == other, "unstable Ruster part order")
+        kind = part.split("_")[0]
+        x, y, z = block[:, :3].T
+        if kind in ("shell", "plate"):
+            # Wrap the source patch down the front and back of the dome.
+            coords = np.column_stack((x*.691+z*.117, .81+.28*np.sin(4.65*z+1.32*y)))
+            distances = np.sum((coords[:, None]-patch[None, :, :2])**2, axis=2)
+            sample = patch[np.argmin(distances, axis=1)]
+            block[:, 6:8] = sample[:, 6:8]
+            block[:, 8] = .267 + .729*sample[:, 8]
+            block[:, 13] = .113 + 1.025*sample[:, 13]
+            tone = np.clip((sample[:, 11:12]-.085)*1.523, .008, .599)
+            block[:, 10:13] = tone*[.87, .925, 1.08] + [.005, .009, .012]
+            cyan = sample[:, 11] > sample[:, 10]*3
+            block[cyan, 10:13] = tone[cyan]*[.09, 1.48, 1.62] + [.001, .097, .128]
+            if kind == "plate":
+                block[:, 10:13] = block[:, 10:13]*.61 + [.01, .111, .134]
+            if part == "shell_cap":
+                # Darken and recess the seams between the seven scutes.
+                groove = (.5 + .5*np.cos(31.3*z + 9*np.abs(x) + .46))**4
+                block[:, 10:13] *= 1 - .78*groove[:, None]
+                block[:, :3] -= .028*block[:, 3:6]*groove[:, None]
+            block[:, 10:13] = np.clip(block[:, 10:13], 0, 1)
+            depth = {"shell_cap": .535, "plate_tail": .002}.get(part, .104)
+            block[:, :3] += block[:, 3:6]*(sample[:, 2:3]-.167)*depth
+            block[:, 3:6] = area_normals(block[:, :3], triangles)
+        else:
+            block[:, 9], block[:, 10:13], block[:, 8], block[:, 13] = styles[kind]
+            if kind == "rust":
+                tint = .76 + .431*np.sin(24*y+7*x+16*z) + .14*np.cos(33*x-17*z)
+                block[:, 10:13] *= np.clip(tint, .26, 1.31)[:, None]
+        delta = np.rint(np.column_stack((low, high))*8192)
+        require(np.max(np.abs(delta)) <= 32767, "Ruster stride outside native range")
+        for i in np.flatnonzero(delta.any(axis=1)):
+            motion.append((len(data)+i, delta[i].astype(int)))
+        indices.extend((triangles+len(data)).tolist())
+        data = np.vstack((data, block))
+    require(len(indices) <= MAX_FACES*3 and len(data) <= MAX_VERTICES, "Ruster exceeds native limits")
+    return data, motion
 
 
 def combine_ghost(data, indices, materials, seams):
@@ -993,7 +1062,7 @@ def floats(values):
 def generate(raw, creature, target=None, weld_seams=False, smooth=0, average_seam_colors=False,
              keep_largest=False, fit_bob_depth=False, item=None, correct_four_view_giggler=False,
              bake_normals=False, realistic_giggler=False, realistic_mummy=False, wizard_eye=False,
-             swamp_slime=False, rockpile=False, ghost=False, black_flame=False):
+             swamp_slime=False, rockpile=False, ghost=False, black_flame=False, ruster=False):
     if item is None:
         require(type(creature) is int and 0 <= creature < 27, "invalid PC34 ID")
     else:
@@ -1002,6 +1071,15 @@ def generate(raw, creature, target=None, weld_seams=False, smooth=0, average_sea
                 0 <= item[1] <= limits[item[0]], "invalid PC34 item identity")
         require(not fit_bob_depth, "Bob creature depth requires a creature ID")
     digest = hashlib.sha256(raw).hexdigest()
+    if ruster:
+        require(item is None and creature == 5 and digest ==
+                "7cdc16529ad1a5f2c891860cb93de1b2b133b75ba40f1a09723da58a249a3cf7",
+                "expected the reviewed PC34 Ruster")
+        require(weld_seams and not bake_normals and average_seam_colors and
+                not any((target, smooth, keep_largest, fit_bob_depth, correct_four_view_giggler,
+                         realistic_giggler, realistic_mummy, wizard_eye, swamp_slime, rockpile,
+                         ghost, black_flame)),
+                "Ruster requires welded seams and averaged colors alone")
     if black_flame:
         require(item is None and creature == 11 and digest ==
                 "1d61f32973e8dc01058054579fc3c22f485f0354785149cf65991543e2b51229",
@@ -1065,6 +1143,9 @@ def generate(raw, creature, target=None, weld_seams=False, smooth=0, average_sea
     data, indices, materials, total, seams = mesh_data(
         Glb(raw), target, weld_seams, smooth, average_seam_colors, keep_largest, bake_normals)
     options = []
+    if ruster:
+        data, moving = combine_ruster(data, indices, materials, seams)
+        options.append("Ruster with Tripo carapace relief on animated Bob topology")
     if black_flame:
         data, moving = combine_black_flame(data, indices, materials, seams)
         options.append("Black Flame with Bob tongues, coals and sparks")
@@ -1154,6 +1235,11 @@ def generate(raw, creature, target=None, weld_seams=False, smooth=0, average_sea
         lines.append("static const float dm1_tripo_07_motion[][3] = {")
         lines.extend(" {" + floats(row) + "}," for row in moving)
         lines += ["};", ""]
+    if ruster:
+        lines.append("static const struct { uint16_t vertex; int16_t gait[6]; } dm1_tripo_05_motion[] = {")
+        for vertex, row in moving:
+            lines.append(" {" + str(vertex) + ",{" + ",".join(map(str, row)) + "}},")
+        lines += ["};", ""]
     if ghost or black_flame:
         lines.append(f"static const int16_t {name}_motion[][3] = {{")
         lines.extend(" {" + ",".join(map(str, row)) + "}," for row in moving)
@@ -1186,6 +1272,8 @@ def main():
                         help="apply PC34 accents to the reviewed realistic Giggler")
     parser.add_argument("--realistic-mummy", action="store_true",
                         help="match pale PC34 bandages on the reviewed realistic Mummy")
+    parser.add_argument("--ruster", action="store_true",
+                        help="transfer the reviewed Ruster shell to an animated Bob volume")
     parser.add_argument("--black-flame", action="store_true",
                         help="combine the reviewed Black Flame with Bob tongues and sparks")
     parser.add_argument("--ghost", action="store_true",
@@ -1210,7 +1298,7 @@ def main():
                           args.smooth, args.average_seam_colors, args.keep_largest,
                           args.fit_bob_depth, item, args.correct_four_view_giggler,
                           args.bake_normal_maps, args.realistic_giggler, args.realistic_mummy, args.wizard_eye,
-                          args.swamp_slime, args.rockpile, args.ghost, args.black_flame)
+                          args.swamp_slime, args.rockpile, args.ghost, args.black_flame, args.ruster)
         if args.check:
             require(args.output.read_bytes() == output.encode("ascii"), "stale output")
         else:

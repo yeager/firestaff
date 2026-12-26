@@ -46,6 +46,10 @@ static unsigned render(int type, unsigned facing, float attack)
     p.z = p.previousZ = 6.5f;
     p.width = 0.85f;
     p.height = type == 7 ? p.width * (attack ? 1.0f : 43.0f/64.0f) : 1.1f;
+    if (type == 5) {
+        p.width = (facing & 1u) ? 0.628f : 1.046f;
+        p.height = 0.641f;
+    }
     if (type == 8) {
         p.width = 0.676f;
         p.height = p.width * (attack ? 93.0f : 83.0f) / 64.0f;
@@ -145,6 +149,17 @@ static unsigned flame_forks(const float *pixels, const uint16_t *ids)
     return count;
 }
 
+static unsigned creature_span(void)
+{
+    int left = W, right = -1;
+    for (int i = 0; i < N; ++i) {
+        if (material[i] != 6) continue;
+        if (i%W < left) left = i%W;
+        if (i%W > right) right = i%W;
+    }
+    return right < left ? 0u : (unsigned)(right-left+1);
+}
+
 int main(void)
 {
 #ifdef DM1_CREATURE_RENDER_GL
@@ -174,6 +189,13 @@ int main(void)
             return 1;
         }
     }
+    /* G600 and G602 show the full width of the leg pairs. G601
+     * admits the Ruster's longer body without stretching its depth. */
+    if (!render(5, 3, 0)) return 1;
+    unsigned frontSpan = creature_span();
+    if (frontSpan < 120 || !render(5, 1, 0) || creature_span() < 120 ||
+        !render(5, 2, 0) || creature_span() < frontSpan+40 ||
+        !render(5, 0, 0) || !render(5, 3, 1)) return 1;
     /* Check the Tripo Giggler front, rear and strike in both renderers. */
     if (!render(2, 3, 0) || !render(2, 1, 0) || !render(2, 3, 1)) return 1;
     if (!render(10, 3, 0)) return 1;
