@@ -10423,7 +10423,8 @@ static int32_t dm2_runtime_ccm_proceed_walking(
     timer.actor = (uint8_t)dir;
     timer.value_a = (int16_t)((nx & 0xff) | ((ny & 0xff) << 8));
     timer.value_b = goal->record_handle;
-    enqueue_result = dm2_v1_source_timer_enqueue(&rt->timer_queue, &timer, 0);
+    enqueue_result = dm2_v1_source_timer_enqueue_allocated(
+        &rt->timer_queue, &timer, NULL, NULL);
     if (enqueue_result == DM2_V1_SOURCE_TIMER_OK) {
         ++rt->dynamic_move_queue_admissions;
         rt->dynamic_move_pending_source_map = goal->map;

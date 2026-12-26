@@ -6068,4 +6068,4 @@ executable. The source body-part armor and resistance path is now bound.
 Verify natural encounters with equipped heroes and matched DOS frames,
 including wake presentation and poison timing.
 
-Verify natural DOS poison acquisition and timing, including recruitment and simultaneous wound timers. Audit remaining source timer slot collisions.
+Verify natural DOS poison acquisition and timing, including recruitment and simultaneous wound timers. Audit remaining timer producers that still assign slot zero.

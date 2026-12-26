@@ -243,6 +243,11 @@ static void test_invoke_message_unit(void)
               rc.actor == 0,
           "sel 0xffff: actor 0 (RG3UW mapping)");
 
+    for (size_t i = 0; i < queue.count; ++i)
+        for (size_t j = i + 1; j < queue.count; ++j)
+            CHECK(queue.source_indices[i] != queue.source_indices[j],
+                  "message timers have distinct live source slots");
+
     /* distinct stable tickets */
     {
         DM2_V1_InvokeMessageReceipt first;

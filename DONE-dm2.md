@@ -4521,3 +4521,12 @@ The authentic DOS save regression seeds poison and verifies one HP of
 damage after timer dispatch while an equipped wound timer is active.
 This does not prove natural poison acquisition or full timer queue
 ownership parity.
+
+## DOS creature and message timer slots
+
+Creature scheduling, invocation messages and delayed creature movement now
+allocate free source timer slots rather than assigning slot zero. This follows
+the free-slot allocation in `SKWINDOS/dm2bya.cpp:4171-4189`. Focused tests
+check simultaneous creature and message timer identities. An authentic DOS
+save regression checks poison damage with an active wound timer and live
+creature processing. Other timer producers still require an ownership audit.

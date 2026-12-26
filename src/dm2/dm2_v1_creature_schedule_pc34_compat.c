@@ -75,8 +75,9 @@ int dm2_v1_creature_schedule_at(
   timer.value_a = (int16_t)((x & 0xff) | ((y & 0xff) << 8));  /* setxyA */
 
   enq = DM2_V1_SOURCE_TIMER_OK;
-  receipt->timer_ticket =
-      dm2_v1_source_timer_enqueue_ticketed(queue, &timer, 0u, &enq);
+  if (dm2_v1_source_timer_enqueue_allocated(queue, &timer, NULL,
+          &receipt->timer_ticket) != DM2_V1_SOURCE_TIMER_OK)
+    enq = DM2_V1_SOURCE_TIMER_DISPATCH_REJECTED;
   if (enq != DM2_V1_SOURCE_TIMER_OK || receipt->timer_ticket == 0u) {
     return 0;
   }
