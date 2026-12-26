@@ -28,6 +28,21 @@ also lists these creatures, but several have different dimensions. Verify
 each edition and pose before reusing a model. Prefer locally decoded game
 media for runtime source ownership and avoid committing extracted artwork.
 
+## Full creature and floor PNG comparison
+
+The optional `tools/compare_greatstone_dm1.py` check compares dimensions and
+decoded RGBA bytes directly from the HTTP indexes, keeping images in memory.
+It requires Pillow and makes a request for each image. Run it explicitly
+with `--group creatures` or `--group floor`.
+
+All 87 creature images, including every listed pose, matched between
+PC 3.4, Amiga 2.2 and Atari ST 1.2. All 86 floor images matched between
+Amiga and Atari ST. Against PC 3.4, 32 floor images matched exactly and
+54 differed in dimensions or RGBA. The latter include the platform's
+16-pixel width padding. This comparison does not establish that the
+underlying unpadded artwork differs. Continue to verify local source
+dimensions, palette and projection before sharing floor geometry.
+
 ## Index comparison beyond the seven front views
 
 The three linked HTML indexes give image numbers, labels and display
