@@ -9847,3 +9847,5 @@ through $D1F6. Interactive native movement remains under verification.
 
 - Modern DM1 adds procedural 3D geometry and animated poses for the full
   27-creature PC34 roster. Runtime visual verification remains in progress.
+- Modern DM1 creature geometry now has connected joints, more varied
+  silhouettes and an optional strike pose.

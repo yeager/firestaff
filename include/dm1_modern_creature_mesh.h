@@ -24,6 +24,10 @@ typedef struct DM1ModernCreatureMaterial {
  * ground at Y=0, nominal height 1.8. Phase is in radians. All materials
  * contain linear RGB. A failed build leaves an empty mesh. */
 int dm1_modern_creature_mesh_build(int type,float phase,DM1ModernCreatureMesh *out);
+/* Attack is a source-driven normalized strike amount, clamped to 0..1.
+ * Zero produces exactly the ordinary gait mesh. */
+int dm1_modern_creature_mesh_build_pose(int type,float phase,float attack,
+    DM1ModernCreatureMesh *out);
 int dm1_modern_creature_material(int type,int material,DM1ModernCreatureMaterial *out);
 const char *dm1_modern_creature_name(int type);
 #endif

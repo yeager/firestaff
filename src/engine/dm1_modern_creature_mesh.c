@@ -71,8 +71,10 @@ static int vert(DM1ModernCreatureMesh *m,V p,V n,float u,float w,int mat){
  * plane perpendicular to the axis. End radii control the taper. */
 static int form(DM1ModernCreatureMesh *m,V a,V b,float width,float depth,
                 float taper,int mat){
- enum {S=8,R=5};
- V axis=norm(sub(b,a)),u=norm(cross(fabsf(axis.z)<0.85f?v(0,0,1):v(1,0,0),axis)),w=cross(axis,u);
+ enum {S=12,R=8};
+ V delta=sub(b,a),axis=norm(delta),u=norm(cross(fabsf(axis.z)<0.85f?v(0,0,1):v(1,0,0),axis)),w=cross(axis,u);
+ float length=sqrtf(dot(delta,delta));
+ if(length<0.00001f||width<=0||depth<=0)return 0;
  unsigned first=m->vertexCount;
  if(!vert(m,a,scale(axis,-1),0.5f,0,mat))return 0;
  for(int r=1;r<R;r++){
@@ -80,7 +82,8 @@ static int form(DM1ModernCreatureMesh *m,V a,V b,float width,float depth,
   for(int s=0;s<S;s++){
    float q=2*PI*s/S,cs=cosf(q),sn=sinf(q);
    V p=add(add(a,scale(sub(b,a),t)),add(scale(u,width*radius*cs),scale(w,depth*radius*sn)));
-   V n=add(add(scale(u,cs/width),scale(w,sn/depth)),scale(axis,-cosf(PI*t)*2));
+   float derivative=PI*cosf(PI*t)*(1+(taper-1)*t)+sinf(PI*t)*(taper-1);
+   V n=add(add(scale(u,cs/width),scale(w,sn/depth)),scale(axis,-derivative/length));
    if(!vert(m,p,n,(float)s/S,t,mat))return 0;
   }
  }
@@ -101,28 +104,71 @@ static int oval(DM1ModernCreatureMesh *m,V c,float x,float y,float z,int mat){
  /* Vertical axis yields local width along X and depth along Z. */
  return form(m,add(c,v(0,-y,0)),add(c,v(0,y,0)),x,z,1,mat);
 }
+/* Rounded, overlapping joint volumes. Capsule ends extend beyond the
+ * joint centers so adjacent bones meet throughout the gait cycle. */
 static int limb(DM1ModernCreatureMesh *m,V a,V b,float r,int mat){
- return form(m,a,b,r,r,0.65f,mat);
+ enum {S=12,R=4};
+ V delta=sub(b,a),axis=norm(delta);
+ float length=sqrtf(dot(delta,delta));
+ if(length<0.00001f||r<=0)return 0;
+ V u=norm(cross(fabsf(axis.z)<0.85f?v(0,0,1):v(1,0,0),axis)),w=cross(axis,u);
+ float along[R]={0.0f,0.27f,0.73f,1.0f};
+ float radii[R]={0.86f,1.0f,0.82f,0.66f};
+ unsigned first=m->vertexCount;
+ if(!vert(m,sub(a,scale(axis,r*0.70f)),scale(axis,-1),0.5f,0,mat))return 0;
+ for(int row=0;row<R;row++)for(int side=0;side<S;side++){
+  float q=2*PI*side/S,cs=cosf(q),sn=sinf(q);
+  V radial=add(scale(u,cs),scale(w,sn));
+  V p=add(add(a,scale(delta,along[row])),scale(radial,r*radii[row]));
+  V n=add(radial,scale(axis,row==0?-0.42f:row==R-1?0.46f:0.03f));
+  if(!vert(m,p,n,(float)side/S,along[row],mat))return 0;
+ }
+ if(!vert(m,add(b,scale(axis,r*0.55f)),axis,0.5f,1,mat))return 0;
+ unsigned top=m->vertexCount-1;
+ for(unsigned side=0;side<S;side++){
+  unsigned x=first+1+side,y=first+1+(side+1)%S;
+  if(!tri(m,first,y,x))return 0;
+  for(unsigned row=0;row<R-1;row++){
+   unsigned i=x+row*S,j=y+row*S;
+   if(!tri(m,i,j,i+S)||!tri(m,j,j+S,i+S))return 0;
+  }
+  if(!tri(m,x+(R-1)*S,y+(R-1)*S,top))return 0;
+ }
+ return 1;
 }
 static int eyes(DM1ModernCreatureMesh *m,float y,float z,float spread,float r){
  return oval(m,v(-spread,y,z),r,r,r,3)&&oval(m,v(spread,y,z),r,r,r,3);
 }
 
 static int humanoid(DM1ModernCreatureMesh *m,int t,float s){
- float broad=t==9||t==16||t==22?1.38f:t==12?0.68f:1;
- float lean=t==16?0.18f:0;
- if(!(t==12 ? limb(m,v(0,0.86f,lean),v(0,1.43f,lean),0.065f,0) :
-       oval(m,v(0,1.05f,lean),0.29f*broad,0.43f,0.19f,0))||
-    !oval(m,v(0,1.57f,lean+0.03f),0.19f,0.23f,0.18f,0)||
-    !eyes(m,1.59f,lean+0.17f,0.085f,0.039f))return 0;
+ float broad=t==9?1.65f:t==16?1.42f:t==22?1.32f:t==12?0.68f:
+             t==2?0.83f:t==14?0.78f:t==25?1.12f:t==26?0.92f:1.0f;
+ float lean=t==16?0.18f:t==2?0.12f:t==9?-0.04f:0.0f;
+ float stride=t==9?0.09f:t==12?0.28f:t==2?0.30f:0.22f;
+ if(t==12){
+  if(!limb(m,v(0,0.86f,lean),v(0,1.43f,lean),0.065f,0))return 0;
+ } else {
+  /* Overlapping pelvis, rib cage and shoulder girdle join the limbs. */
+  if(!oval(m,v(0,0.88f,lean),0.23f*broad,0.18f,0.17f,0)||
+     !form(m,v(0,0.87f,lean),v(0,1.45f,lean),0.31f*broad,0.21f,1.25f,0)||
+     !limb(m,v(-0.25f*broad,1.31f,lean),v(0.25f*broad,1.31f,lean),0.13f,0))return 0;
+ }
+ if(!limb(m,v(0,1.37f,lean),v(0,1.51f,lean),0.09f,0)||
+    !oval(m,v(0,1.59f,lean+0.03f),0.19f,0.22f,0.18f,0)||
+    !oval(m,v(0,1.47f,lean+0.07f),0.13f,0.11f,0.13f,0)||
+    !eyes(m,1.61f,lean+0.17f,0.085f,0.039f))return 0;
  for(int side=-1;side<=1;side+=2){
-  float swing=s*side*0.22f;
+  float swing=s*side*stride;
   V hip=v(side*0.14f,0.89f,0),knee=v(side*0.17f,0.48f,swing),
     foot=v(side*0.18f,0.08f,-swing);
   V shoulder=v(side*0.29f*broad,1.33f,lean),
     elbow=v(side*0.43f*broad,1.01f,-swing+lean),
     hand=v(side*0.46f*broad,0.76f,-swing*1.5f+lean);
-  float r=t==12?0.066f:0.12f;
+  float r=t==12?0.066f:t==9?0.19f:t==18?0.15f:0.12f;
+  if(!limb(m,v(side*0.10f,0.88f,lean),hip,r*0.95f,0)||
+     !limb(m,v(side*0.18f*broad,1.31f,lean),shoulder,r*0.95f,0)||
+     !oval(m,knee,r*0.76f,r*0.79f,r*0.76f,0)||
+     !oval(m,elbow,r*0.77f,r*0.80f,r*0.77f,0))return 0;
   if(!limb(m,hip,knee,r,0)||!limb(m,knee,foot,r*0.8f,0)||
      !oval(m,add(foot,v(0,0,0.06f)),r,0.08f,0.17f,0)||
      !limb(m,shoulder,elbow,r,0)||!limb(m,elbow,hand,r*0.85f,0)||
@@ -163,6 +209,35 @@ static int humanoid(DM1ModernCreatureMesh *m,int t,float s){
  if(t==22)for(int d=-1;d<=1;d+=2)
   if(!form(m,v(d*0.16f,1.25f,-0.10f),v(d*0.87f,1.58f+s*0.12f,-0.52f),
            0.21f,0.06f,0.7f,1))return 0;
+ if(t==9){
+  /* Broad cut-stone blocks on shoulders and brow. */
+  for(int d=-1;d<=1;d+=2){
+   if(!oval(m,v(d*0.23f,1.35f,0.02f),0.18f,0.15f,0.23f,1)||
+      !oval(m,v(d*0.43f,0.98f,-s*d*0.16f),0.17f,0.20f,0.16f,1))return 0;
+  }
+  if(!oval(m,v(0,1.70f,0.10f),0.19f,0.07f,0.16f,1))return 0;
+ }
+ if(t==18){
+  for(int i=0;i<3;i++)
+   if(!oval(m,v(0,0.92f+i*0.13f,0.13f),0.25f,0.04f,0.08f,1))return 0;
+  if(!oval(m,v(0,1.52f,0.17f),0.17f,0.06f,0.06f,2))return 0;
+ }
+ if(t==23||t==25||t==26){
+  /* Chaos horns, Order's pointed crown and Grey Lord's ring of rays. */
+  if(t==23){
+   if(!form(m,v(0,1.48f,0.16f),v(0,1.77f,0.15f),0.11f,0.07f,0.6f,2))return 0;
+  } else if(t==25){
+   for(int i=-1;i<=1;i++)
+    if(!limb(m,v(i*0.11f,1.72f,0.03f),v(i*0.16f,1.95f,0.01f),0.045f,1))return 0;
+  } else {
+   for(int i=0;i<8;i++){
+    float q=2*PI*i/8;
+    if(!limb(m,v(0.19f*cosf(q),1.60f+0.19f*sinf(q),-0.09f),
+               v(0.34f*cosf(q),1.60f+0.34f*sinf(q),-0.09f),0.035f,1))return 0;
+   }
+  }
+  if(!oval(m,v(0,1.25f,0.19f),0.075f,0.11f,0.045f,3))return 0;
+ }
  if(t==10){
   for(int i=0;i<5;i++)
    if(!oval(m,v(0,0.88f+i*0.115f,lean+0.005f),0.30f*broad,0.032f,0.20f,1))return 0;
@@ -173,22 +248,55 @@ static int humanoid(DM1ModernCreatureMesh *m,int t,float s){
  return 1;
 }
 static int quadruped(DM1ModernCreatureMesh *m,int t,float s){
- float body=t==21?0.34f:t==5?0.24f:0.22f;
- if(!form(m,v(0,0.65f,-0.65f),v(0,0.75f,0.55f),body,body*1.1f,1,0)||
-    !oval(m,v(0,0.85f,0.57f),body,body,body,0)||
-    !eyes(m,0.91f,0.57f+body*0.7f,body*0.55f,0.055f))return 0;
- for(int side=-1;side<=1;side+=2)for(int j=0;j<2;j++){
-  float z=j?0.38f:-0.42f,step=s*side*(j?1:-1)*0.20f;
-  V a=v(side*body*0.68f,0.67f,z),b=v(side*body*0.82f,0.34f,z+step),
-    c=v(side*body,0.08f,z-step*0.6f);
-  if(!limb(m,a,b,body*0.46f,0)||!limb(m,b,c,body*0.32f,0)||
-     !oval(m,add(c,v(0,0,0.06f)),body*0.34f,0.07f,0.14f,1))return 0;
+ /* Rat has a long muzzle and tail, Ruster plated jaws, Oitu a
+  * low multi-legged body and feelers. Each has its own gait. */
+ if(t==21){
+  if(!form(m,v(0,0.51f,-0.77f),v(0,0.61f,0.58f),0.36f,0.31f,1,0)||
+     !oval(m,v(0,0.66f,0.58f),0.30f,0.25f,0.27f,0)||
+     !eyes(m,0.72f,0.77f,0.16f,0.07f))return 0;
+  for(int d=-1;d<=1;d+=2)for(int j=0;j<3;j++){
+   float z=0.36f-j*0.44f, k=s*d*((j&1)?-1:1);
+   V a=v(d*0.23f,0.53f,z),b=v(d*0.57f,0.64f+0.13f*k,z-0.13f),
+     c=v(d*0.69f,0.08f,z+0.10f*k);
+   if(!limb(m,a,b,0.12f,0)||!limb(m,b,c,0.075f,1))return 0;
+  }
+  for(int d=-1;d<=1;d+=2)
+   if(!limb(m,v(d*0.18f,0.73f,0.69f),v(d*0.42f,0.91f+0.12f*s,0.94f),0.07f,1))return 0;
+  return 1;
  }
- if(t==4||t==21){
-  if(!limb(m,v(0,0.66f,-0.56f),v(0,0.46f,-1.02f),0.075f,1))return 0;
+ if(t==5){
+  if(!form(m,v(0,0.55f,-0.76f),v(0,0.69f,0.56f),0.28f,0.27f,1,0)||
+     !oval(m,v(0,0.68f,0.59f),0.27f,0.19f,0.31f,0)||
+     !eyes(m,0.77f,0.71f,0.17f,0.057f))return 0;
+  for(int j=0;j<4;j++)
+   if(!oval(m,v(0,0.71f,-0.56f+j*0.24f),0.29f,0.13f,0.18f,1))return 0;
+  for(int d=-1;d<=1;d+=2)for(int j=0;j<3;j++){
+   float z=0.39f-j*0.48f,k=s*d*((j&1)?-1:1);
+   if(!limb(m,v(d*0.19f,0.52f,z),v(d*0.48f,0.10f,z+0.12f*k),0.075f,0))return 0;
+  }
+  for(int d=-1;d<=1;d+=2)
+   if(!limb(m,v(d*0.16f,0.65f,0.77f),v(d*0.32f,0.62f,1.02f+0.05f*s),0.085f,1))return 0;
+  return 1;
  }
- if(t==5||t==21)for(int d=-1;d<=1;d+=2)
-  if(!limb(m,v(d*body*0.55f,0.98f,0.54f),v(d*body,1.22f,0.46f),0.07f,1))return 0;
+ if(!form(m,v(0,0.53f,-0.62f),v(0,0.61f,0.43f),0.21f,0.22f,1,0)||
+    !form(m,v(0,0.63f,0.28f),v(0,0.58f,0.86f),0.17f,0.16f,0.65f,0)||
+    !eyes(m,0.68f,0.62f,0.13f,0.048f))return 0;
+ for(int d=-1;d<=1;d+=2){
+  if(!oval(m,v(d*0.13f,0.80f,0.36f),0.095f,0.16f,0.07f,1))return 0;
+  for(int j=0;j<2;j++){
+   float z=j?0.29f:-0.39f,k=s*d*(j?1:-1)*0.23f;
+   V a=v(d*0.14f,0.56f,z),b=v(d*0.19f,0.29f,z+k),c=v(d*0.20f,0.08f,z-k*0.6f);
+   if(!limb(m,a,b,j?0.075f:0.12f,0)||!limb(m,b,c,0.06f,0)||
+      !oval(m,add(c,v(0,0,0.05f)),0.07f,0.07f,0.13f,1))return 0;
+  }
+  if(!limb(m,v(d*0.05f,0.54f,0.72f),v(d*0.05f,0.41f,0.75f),0.035f,1))return 0;
+ }
+ V tail=v(0,0.51f,-0.54f);
+ for(int i=1;i<=4;i++){
+  float q=(float)i/4;V b=v(s*q*0.20f,0.49f-0.32f*q,-0.54f-0.67f*q);
+  if(!limb(m,tail,b,0.055f-0.025f*q,1))return 0;
+  tail=b;
+ }
  return 1;
 }
 static int arthropod(DM1ModernCreatureMesh *m,int t,float s){
@@ -250,21 +358,75 @@ static int elemental(DM1ModernCreatureMesh *m,int t,float s){
      !oval(m,v(0,0.97f,0.49f),0.14f,0.18f,0.09f+0.012f*s,3))return 0;
   return 1;
  }
- if(t==1||t==20){
-  if(!oval(m,v(0,0.29f,0),0.66f,0.29f,0.57f,0))return 0;
-  for(int i=0;i<5;i++){
-   float a=2*PI*i/5;
-   if(!oval(m,v(0.31f*cosf(a),0.50f+0.11f*s*sinf(a),0.29f*sinf(a)),
-            0.25f,0.35f+0.10f*sinf(a),0.26f,i%2))return 0;
+ if(t==1){
+  /* Low, spreading slime with uneven lobes and moving surface blisters. */
+  if(!oval(m,v(0,0.22f,0),0.72f,0.22f,0.65f,0))return 0;
+  for(int i=0;i<7;i++){
+   float q=2*PI*i/7;
+   if(!oval(m,v(0.52f*cosf(q),0.20f+0.035f*s*sinf(q),0.46f*sinf(q)),
+            0.22f,0.17f+0.07f*(i%3),0.24f,0))return 0;
   }
-  return eyes(m,0.62f,0.42f,0.16f,0.06f);
+  for(int i=0;i<4;i++){
+   float q=2*PI*i/4;
+   if(!oval(m,v(0.28f*cosf(q),0.39f+0.06f*s,0.28f*sinf(q)),
+            0.14f,0.18f+0.06f*(i%2),0.14f,1))return 0;
+  }
+  return eyes(m,0.35f,0.50f,0.14f,0.045f);
  }
- if(t==11||t==8||t==19){
-  if(!form(m,v(0,0.20f,0),v(0.13f*s,1.77f,0),0.43f,0.30f,0.70f,0))return 0;
-  for(int i=-1;i<=1;i++)
-   if(!form(m,v(i*0.18f,0.50f,0),v(i*0.37f+0.10f*s,1.39f,0),
-            0.14f,0.14f,0.5f,1))return 0;
-  return eyes(m,1.16f,0.26f,0.14f,0.055f);
+ if(t==20){
+  /* Upright wave crest and curling spray, with a narrow swirling base. */
+  if(!form(m,v(0,0.05f,0),v(-0.15f+0.13f*s,1.56f,0),0.49f,0.32f,0.65f,0))return 0;
+  for(int d=-1;d<=1;d+=2){
+   V a=v(d*0.22f,0.55f,0),b=v(d*0.62f,0.93f+0.12f*s*d,0.10f),
+     c=v(d*0.47f,1.17f+0.12f*s*d,0.23f);
+   if(!form(m,a,b,0.15f,0.14f,1,0)||!form(m,b,c,0.12f,0.11f,0.5f,1)||
+      !oval(m,add(c,v(0,0.12f,0)),0.055f,0.09f,0.055f,1))return 0;
+  }
+  return eyes(m,1.08f,0.25f,0.14f,0.05f);
+ }
+ if(t==11){
+  /* Black Flame is an upward licking, branching flame without limbs. */
+  if(!form(m,v(0,0.10f,0),v(0.22f*s,1.85f,0),0.40f,0.30f,0.45f,0))return 0;
+  for(int d=-1;d<=1;d+=2)for(int j=0;j<2;j++){
+   float z=j?0.12f:-0.12f;
+   V a=v(d*(0.10f+j*0.06f),0.44f,z),b=v(d*(0.42f+j*0.10f)+s*0.11f,
+       1.06f+j*0.30f,z);
+   if(!form(m,a,b,0.15f,0.13f,0.35f,0)||
+      !form(m,b,add(b,v(-d*0.10f+0.08f*s,0.26f,0)),0.07f,0.07f,0.2f,1))return 0;
+  }
+  return oval(m,v(0,0.70f,0.22f),0.11f,0.24f,0.065f,1);
+ }
+ if(t==8){
+  /* A hooded apparition trails into a wispy hem. Arms drift independently. */
+  if(!form(m,v(0.18f*s,0.06f,-0.10f),v(0,1.40f,0),0.36f,0.24f,1.4f,0)||
+     !oval(m,v(0,1.53f,0),0.23f,0.27f,0.22f,0)||
+     !oval(m,v(0,1.54f,0.17f),0.15f,0.19f,0.06f,2)||
+     !eyes(m,1.56f,0.22f,0.067f,0.035f))return 0;
+  for(int d=-1;d<=1;d+=2){
+   V a=v(d*0.24f,1.24f,0),b=v(d*0.46f,1.04f+0.13f*s*d,0.10f),
+     c=v(d*0.55f,1.14f+0.17f*s*d,0.28f);
+   if(!form(m,a,b,0.12f,0.12f,1,0)||!limb(m,b,c,0.09f,0)||
+      !oval(m,c,0.09f,0.10f,0.09f,1)||
+      !form(m,v(d*0.19f,0.54f,0),v(d*0.28f+0.12f*s,0.12f,0),0.09f,0.09f,0.3f,1))return 0;
+  }
+  return 1;
+ }
+ if(t==19){
+  /* Materializer has detached mask, chest and hovering claw segments. */
+  if(!oval(m,v(0,1.55f+0.06f*s,0),0.22f,0.23f,0.20f,1)||
+     !eyes(m,1.59f+0.06f*s,0.18f,0.09f,0.055f)||
+     !form(m,v(0,0.72f,0),v(0,1.28f,0),0.27f,0.19f,1.2f,0))return 0;
+  for(int d=-1;d<=1;d+=2){
+   V hand=v(d*0.49f,0.96f+0.15f*s*d,0.18f);
+   if(!oval(m,v(d*0.36f,1.24f,0),0.15f,0.12f,0.16f,1)||
+      !oval(m,hand,0.10f,0.12f,0.09f,0))return 0;
+   for(int j=-1;j<=1;j++)
+    if(!limb(m,add(hand,v(j*0.04f,-0.05f,0)),
+               add(hand,v(j*0.07f,-0.21f,0.08f)),0.035f,1))return 0;
+  }
+  for(int j=0;j<3;j++)
+   if(!oval(m,v(0,0.23f+j*0.16f,0),0.06f+j*0.035f,0.045f,0.06f+j*0.035f,1))return 0;
+  return 1;
  }
  return 0;
 }
@@ -338,6 +500,27 @@ int dm1_modern_creature_mesh_build(int t,float phase,DM1ModernCreatureMesh *m){
  for(unsigned i=0;i<m->vertexCount;i++){
   m->vertices[i].x*=factor;m->vertices[i].z*=factor;
   m->vertices[i].y=(m->vertices[i].y-lo)*factor;
+ }
+ return 1;
+}
+
+int dm1_modern_creature_mesh_build_pose(int type,float phase,float attack,
+    DM1ModernCreatureMesh *out){
+ if(!isfinite(attack)){
+  if(out)out->vertexCount=out->indexCount=0;
+  return 0;
+ }
+ if(!dm1_modern_creature_mesh_build(type,phase,out))return 0;
+ if(attack<=0)return 1;
+ /* Lean the upper body into the strike while keeping ground contact fixed.
+  * The inverse transpose of the shear also transforms the surface normals. */
+ float shear=fminf(attack,1.0f)*((type==0||type==17||type==4||type==5||
+                                  type==21||type==24)?0.18f:0.29f);
+ for(unsigned i=0;i<out->vertexCount;i++){
+  DM1ModernCreatureVertex *p=out->vertices+i;
+  p->z+=shear*p->y;
+  V n=norm(v(p->nx,p->ny-shear*p->nz,p->nz));
+  p->nx=n.x;p->ny=n.y;p->nz=n.z;
  }
  return 1;
 }

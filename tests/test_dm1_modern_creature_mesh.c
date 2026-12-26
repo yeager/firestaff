@@ -32,6 +32,12 @@ int main(void){
    for(int c=0;c<3;c++)CHECK(mat.baseColor[c]>=0&&mat.baseColor[c]<=1);
    CHECK(mat.roughness>0&&mat.roughness<=1&&mat.metallic>=0&&mat.metallic<=1);
   }
+  CHECK(dm1_modern_creature_mesh_build_pose(t,0.4f,0,&b));
+  CHECK(a.vertexCount==b.vertexCount&&a.indexCount==b.indexCount&&
+        !memcmp(a.vertices,b.vertices,a.vertexCount*sizeof(a.vertices[0])));
+  CHECK(dm1_modern_creature_mesh_build_pose(t,0.4f,1,&b));
+  CHECK(b.vertices[b.vertexCount/2].y==a.vertices[a.vertexCount/2].y);
+  CHECK(b.vertices[b.vertexCount/2].z>a.vertices[a.vertexCount/2].z);
   CHECK(dm1_modern_creature_mesh_build(t,2.2f,&b));
   if(t!=7)CHECK(a.vertexCount!=b.vertexCount||
      memcmp(a.vertices,b.vertices,a.vertexCount*sizeof(a.vertices[0]))!=0);

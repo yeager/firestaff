@@ -11385,3 +11385,9 @@ material parameters and phase-driven poses in local coordinates. The
 anatomy and colors are original interpretations of the indexed sprites.
 The focused test checks all IDs, bounds, materials and animation phases.
 Runtime presentation and visual acceptance are tracked separately.
+
+The Modern creature builder now joins limb volumes at rounded joints,
+uses higher tessellation and analytic surface normals, and distinguishes
+spectral, elemental and quadruped silhouettes. The optional pose builder
+accepts a source-driven strike amount. The full-roster diagnostic sheet
+was inspected locally. Final in-game visual acceptance remains pending.
