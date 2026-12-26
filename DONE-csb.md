@@ -1,3 +1,14 @@
+## CSB Modern flying food
+
+F31 C10 subtypes 29–36 now share the floor food meshes in the
+projectile pass. The world-space cache distinguishes flight from
+floor placement. The transform rotates both positions and normals.
+
+The local shared-item test and F31E/J hardware and Mesa probes passed.
+The probes confirm source admission and visible changes for each
+food subtype. The flight tilt and close-up materials remain
+interpretations requiring natural encounter review.
+
 ## CSB Modern flying waterskins and amulets
 
 F31 C10 subtypes 1–3 select graphics 505 and 514. The projectile

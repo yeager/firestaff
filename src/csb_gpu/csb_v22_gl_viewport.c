@@ -474,6 +474,69 @@ static int prepare_amulet_or_skin(CSB_V22_GLViewportState *state, int skin,
     return 1;
 }
 
+static int prepare_food_actor(CSB_V22_GLViewportState *state, int count,
+    int subtype, int flying, float x, float z, const uint8_t palette[16][3],
+    CSB_V22_ActorPacket *packet, CSB_V22_GLActorDraw *draw)
+{
+    const size_t capacity = CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES * 8u;
+    int food = subtype - 29;
+    int world_pose = (flying ? -3000 : -2000) - food;
+    if (food < 0 || food >= 8) return 0;
+    if (!state->food_templates[food]) {
+        state->food_templates[food] = malloc(capacity * sizeof(float));
+        if (!state->food_templates[food] ||
+            !csb_v22_shared_food_build(subtype, state->food_templates[food],
+                capacity, &state->food_vertex_count[food])) {
+            free(state->food_templates[food]);
+            state->food_templates[food] = NULL;
+            return 0;
+        }
+    }
+    if (!state->food_texture_valid[food]) {
+        if (!csb_v22_shared_food_textures(subtype, palette, state->food_color[food],
+                state->food_detail[food], sizeof(state->food_color[food])) ||
+            ++state->next_texture_id == 0) return 0;
+        state->food_texture_id[food] = state->next_texture_id;
+        state->food_texture_valid[food] = 1;
+    }
+    if (!state->tripo_world[count])
+        state->tripo_world[count] = malloc(capacity * sizeof(float));
+    if (!state->tripo_world[count]) return 0;
+    int vertices = state->food_vertex_count[food];
+    if (state->tripo_world_pose[count] != world_pose ||
+        state->tripo_world_x[count] != x || state->tripo_world_z[count] != z) {
+        float *world = state->tripo_world[count];
+        memcpy(world, state->food_templates[food], (size_t)vertices * 8u * sizeof(float));
+        for (int i = 0; i < vertices; ++i) {
+            float *v = world + i*8;
+            if (flying) {
+                float y = v[1], pz = v[2], ny = v[6], nz = v[7];
+                v[1] = 0.5f + 0.8191520f*y - 0.5735764f*pz;
+                v[2] = z + 0.5735764f*y + 0.8191520f*pz;
+                v[6] = 0.8191520f*ny - 0.5735764f*nz;
+                v[7] = 0.5735764f*ny + 0.8191520f*nz;
+            } else v[2] += z;
+            v[0] += x;
+        }
+        state->tripo_world_pose[count] = world_pose;
+        state->tripo_world_x[count] = x;
+        state->tripo_world_z[count] = z;
+    }
+    packet->vertex_count = vertices;
+    packet->extended_vertices = state->tripo_world[count];
+    packet->extended_shape_id = UINT32_C(0x464f4f00) + (unsigned)food +
+        (flying ? 8u : 0u);
+    draw->packet = packet;
+    draw->rgba = state->food_color[food];
+    draw->rgba_size = sizeof(state->food_color[food]);
+    draw->detail_rgba = state->food_detail[food];
+    draw->detail_size = sizeof(state->food_detail[food]);
+    draw->texture_id = state->food_texture_id[food];
+    draw->width = CSB_V22_CHEST_TEXTURE_WIDTH;
+    draw->height = CSB_V22_CHEST_TEXTURE_HEIGHT;
+    return 1;
+}
+
 static int prepare_coin_actor(CSB_V22_GLViewportState *state, int silver,
     int flying, float x, float z, const uint8_t palette[16][3],
     CSB_V22_ActorPacket *packet, CSB_V22_GLActorDraw *draw)
@@ -1199,56 +1262,9 @@ static int prepare_scene_actors(
                 static const int graphics[8] = {527,524,525,570,569,504,565,514};
                 int food = group->object_subtype - 29;
                 if (native_graphic == graphics[food]) {
-                    const size_t capacity = CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES * 8u;
-                    CSB_V22_ActorPacket *packet = &state->actor_packets[count];
-                    int world_pose = -2000 - food;
-                    if (!state->food_templates[food]) {
-                        state->food_templates[food] = malloc(capacity * sizeof(float));
-                        if (!state->food_templates[food] ||
-                            !csb_v22_shared_food_build(group->object_subtype,
-                                state->food_templates[food], capacity,
-                                &state->food_vertex_count[food])) {
-                            free(state->food_templates[food]);
-                            state->food_templates[food] = NULL;
-                            return -1;
-                        }
-                    }
-                    if (!state->food_texture_valid[food]) {
-                        if (!csb_v22_shared_food_textures(group->object_subtype,
-                                active_palette_rgb6, state->food_color[food],
-                                state->food_detail[food], sizeof(state->food_color[food])) ||
-                            ++state->next_texture_id == 0) return -1;
-                        state->food_texture_id[food] = state->next_texture_id;
-                        state->food_texture_valid[food] = 1;
-                    }
-                    if (!state->tripo_world[count])
-                        state->tripo_world[count] = malloc(capacity * sizeof(float));
-                    if (!state->tripo_world[count]) return -1;
-                    int vertices = state->food_vertex_count[food];
-                    if (state->tripo_world_pose[count] != world_pose ||
-                        state->tripo_world_x[count] != actor_x ||
-                        state->tripo_world_z[count] != actor_z) {
-                        memcpy(state->tripo_world[count], state->food_templates[food],
-                               (size_t)vertices * 8u * sizeof(float));
-                        for (int vertex = 0; vertex < vertices; ++vertex) {
-                            state->tripo_world[count][vertex*8] += actor_x;
-                            state->tripo_world[count][vertex*8+2] += actor_z;
-                        }
-                        state->tripo_world_pose[count] = world_pose;
-                        state->tripo_world_x[count] = actor_x;
-                        state->tripo_world_z[count] = actor_z;
-                    }
-                    packet->vertex_count = vertices;
-                    packet->extended_vertices = state->tripo_world[count];
-                    packet->extended_shape_id = UINT32_C(0x464f4f00) + (uint32_t)food;
-                    draws[count].packet = packet;
-                    draws[count].rgba = state->food_color[food];
-                    draws[count].rgba_size = sizeof(state->food_color[food]);
-                    draws[count].detail_rgba = state->food_detail[food];
-                    draws[count].detail_size = sizeof(state->food_detail[food]);
-                    draws[count].texture_id = state->food_texture_id[food];
-                    draws[count].width = CSB_V22_CHEST_TEXTURE_WIDTH;
-                    draws[count].height = CSB_V22_CHEST_TEXTURE_HEIGHT;
+                    if (!prepare_food_actor(state, count, group->object_subtype, 0,
+                            actor_x, actor_z, active_palette_rgb6,
+                            &state->actor_packets[count], &draws[count])) return -1;
                     draws[count].actor_key =
                         (((uint32_t)group->handle & 0x3fffu) << 2) | 1u;
                     ++count;
@@ -1416,6 +1432,19 @@ static int prepare_scene_actors(
                         (((uint32_t)group->handle & 0x3fffu) << 2) | 1u;
                     ++count;
                     continue;
+                }
+                if (object.thing_type == 10 && object.subtype_index >= 29 &&
+                    object.subtype_index <= 36) {
+                    static const int graphics[8] = {527,524,525,570,569,504,565,514};
+                    if (native_graphic == graphics[object.subtype_index - 29]) {
+                        if (!prepare_food_actor(state, count, object.subtype_index, 1,
+                                actor_x, actor_z, active_palette_rgb6,
+                                &state->actor_packets[count], &draws[count])) return -1;
+                        draws[count].actor_key =
+                            (((uint32_t)group->handle & 0x3fffu) << 2) | 1u;
+                        ++count;
+                        continue;
+                    }
                 }
                 if (object.thing_type == 10 &&
                     ((object.subtype_index == 1 && native_graphic == 505) ||
