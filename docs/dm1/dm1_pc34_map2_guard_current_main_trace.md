@@ -1090,3 +1090,20 @@ bound; it does not modify stamina or HP. Shield/REST diagnostic controls
 were reverted. Original archive unchanged. Receipt
 `.codex-scratch/eye-stamina-recover/run-lw3p96om`, log SHA-256
 `21b14c3c8a9e7f776c5b8740e6467952e1fe0284f54b2a0c25a60844a5e6eee6`.
+
+Later native combat receipts isolated the T32123 IAIDO loss: Eye43 moved
+from `(19,21)` to `(19,22)` and dealt 12 melee damage, taking IAIDO from
+HP46 to HP34. Thus the previous trial's final decline was a real Eye
+attack. Receipt `.codex-scratch/eye-late/run-mbkpz53x`, log SHA-256
+`98dffb935e7e5b908892585571f2e1e9ba112a064aa82f7ddce57f700a9bd027`.
+
+A separate diagnostic used ordinary movement to retreat west to `(17,23)`
+when Eye43 had 7 HP. IAIDO had zero stamina at T32095. Through 33 native
+idle ticks, the Eye moved from `(19,21)` to `(19,23)`, while IAIDO still
+had zero stamina and the party remained at HP44/44/48 through T32127.
+The next tick failed the live-party gate at T32128 with CHANI at HP0;
+the damage producer for that last tick was not isolated. The third key
+was not obtained. This does not establish a safe waiting route. The
+diagnostic controller changes were reverted. Original archive unchanged.
+Receipt `.codex-scratch/eye-retreat/run-cinwivy8`, log SHA-256
+`1ad094c38304a4138e5b0faa0274d851bf74ab19dc109a6a6910a52f2cb4c5f9`.
