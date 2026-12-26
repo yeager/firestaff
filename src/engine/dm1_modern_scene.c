@@ -1084,6 +1084,7 @@ int dm1_modern_contact_shadows(const Dm1ModernScene *s,
   float radius=fmaxf(0.10f,fminf(0.75f,object->width*0.65f));
   float height=fmaxf(0.0f,fminf(1.5f,object->height));
   float lx=s->lightDirection[0],lz=s->lightDirection[2],ly=s->lightDirection[1];
+  int firstX=0,lastX=frame->width;
   if(s->pointLightIntensity>0.0f&&s->pointLightRadius>0.0f){
    lx=s->pointLightPosition[0]-cx;
    lz=s->pointLightPosition[2]-cz;
@@ -1096,10 +1097,25 @@ int dm1_modern_contact_shadows(const Dm1ModernScene *s,
   if(cx<0.0f||cz<0.0f||cx>=DM1_MODERN_GRID_SIZE||
      cz>=DM1_MODERN_GRID_SIZE||
      s->solid[(int)floorf(cz)][(int)floorf(cx)])continue;
+  {
+   /* Project a conservative XZ bounding rectangle. Near the camera plane
+    * retain the full width because its projection can be unbounded. */
+   float dx=cx-camera->x,dz=cz-camera->z;
+   float forward=dx*fx+dz*fz,side=-dx*fz+dz*fx;
+   if(forward>radius+0.01f){
+    float nearD=forward-radius,farD=forward+radius;
+    float a=(side-radius)/nearD,b=(side-radius)/farD;
+    float d=(side+radius)/nearD,e=(side+radius)/farD;
+    float lo=frame->width*0.5f+camera->jitterX+fminf(a,b)*focal;
+    float hi=frame->width*0.5f+camera->jitterX+fmaxf(d,e)*focal;
+    firstX=(int)fmaxf(0.0f,fminf((float)frame->width,floorf(lo)-1.0f));
+    lastX=(int)fmaxf(0.0f,fminf((float)frame->width,ceilf(hi)+1.0f));
+   }
+  }
   for(y=frame->height/2;y<frame->height;y++){
    float sy=(frame->height*0.5f-(y+0.5f-camera->jitterY))/focal;
    if(sy>=0.0f)continue;
-   for(x=0;x<frame->width;x++){
+   for(x=firstX;x<lastX;x++){
     size_t i=(size_t)y*frame->width+x;
     float sx,dx,dz,wx,wz,dist2,weight;
     if(frame->materialId[i]!=s->floorMaterialId||

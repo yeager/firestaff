@@ -2,6 +2,8 @@
 
 - Allow eligible Modern GPU scenes to resolve contacts and temporal history
   before GPU presentation, with a CPU fallback and history reset on resumption.
+- Enable subtle primitive floor contacts in Modern presentation and bound
+  the CPU contact pass to each primitive's projected horizontal extent.
 
 - Reproject Modern temporal history with depth-, normal- and material-aware
   bilinear sampling on CPU and GPU.
