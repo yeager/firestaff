@@ -5,6 +5,8 @@
 - Preserve queued DM2 hero wounds across GAME_LOAD ownership transfer,
   separately from the displayed damage indicator.
 
+- Stage DM1 needs-related stamina underflow for the next pending-damage pass.
+
 - Correct signed PC34 DM1 Luck handling in defender snapshots and the F0308 combat resolver.
 
 - Add opt-in source luminance calibration for Modern static surfaces on CPU and GL.

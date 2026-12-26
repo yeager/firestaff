@@ -68,8 +68,18 @@ static void test_starvation_pending_damage_reaches_runtime_hp(void) {
 
     ASSERT_TRUE(state.world.party.champions[0].stamina.current == 0,
                 "starvation underflow clamps stamina to zero");
-    ASSERT_TRUE(state.world.party.champions[0].hp.current < 100,
-                "starvation pending HP damage is applied in M11 runtime");
+    ASSERT_TRUE(state.world.party.champions[0].hp.current == 100,
+                "F0331 leaves HP unchanged until the next F0320");
+    ASSERT_TRUE(state.world.pendingChampionCombat[0].damageApplied > 0,
+                "F0325 stages starvation damage for the next F0320");
+    {
+        struct TickResult_Compat result = {0};
+        F0889_ORCH_ApplyPendingDamage_Compat(&state.world, &result);
+        ASSERT_TRUE(state.world.party.champions[0].hp.current < 100,
+                    "the following F0320 applies the staged damage");
+        ASSERT_TRUE(state.world.pendingChampionCombat[0].damageApplied == 0,
+                    "F0320 clears the pending damage");
+    }
     ASSERT_TRUE(state.world.party.champions[0].food < -600,
                 "source starvation path continues food depletion");
     ASSERT_TRUE(state.world.party.champions[0].water < -600,
@@ -115,7 +125,7 @@ static void test_hoc_candidate_is_excluded_from_time_effects_until_confirmed(voi
     state.world.gameTick = 127;
     (void)M11_GameView_AdvanceIdleTick(&state);
 
-    ASSERT_TRUE(state.world.party.champions[0].hp.current < hp_before,
+    ASSERT_TRUE(state.world.pendingChampionCombat[0].damageApplied > 0,
                 "confirmed candidate re-enters normal F0331 time effects");
 }
 

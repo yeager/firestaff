@@ -1,3 +1,13 @@
+## DM1 F0331 stamina underflow staging
+
+M11 now stages starvation and mana-regeneration stamina underflow through
+the shared F0325 pending-damage path. CHAMPION.C F0325 calls F0321 and
+GAMELOOP.C runs F0331 after the current F0320, so HP and the damage
+presentation update at the following F0320. The runtime regression checks
+the intervening HP, pending total and subsequent application. Constructed
+fixtures passed with retained runtime libraries. No emulator capture was
+used for this change.
+
 ## DM1 F0308 signed Luck snapshots
 
 The F0322 defender snapshot now decodes PC34 MEDIA722 Luck current,

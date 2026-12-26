@@ -35727,6 +35727,7 @@ static void m11_apply_champion_time_effects_pass(
     int godMode;
     int infiniteMana;
     int infiniteStamina;
+    int pendingStaminaDamage[CHAMPION_MAX_PARTY] = {0};
     if (!state || !state->active) {
         return;
     }
@@ -35839,14 +35840,10 @@ static void m11_apply_champion_time_effects_pass(
             champ->hp.current = (unsigned short)health;
         }
 
-        /* F0325 underflow produces pending HP damage */
-        if (out.pending_health_damage > 0) {
-            if (!godMode) {
-                int hp = (int)champ->hp.current - (int)out.pending_health_damage;
-                champ->hp.current = (unsigned short)(hp > 0 ? hp : 0);
-                M11_GameView_NotifyDamageFlash(state, -1);
-            }
-        }
+        /* CHAMPION.C F0325 adds underflow damage through F0321.
+         * GAMELOOP.C calls F0331 after this frame's F0320, so HP
+         * remains unchanged until the next pending-damage application. */
+        if (!godMode) pendingStaminaDamage[i] = out.pending_health_damage;
         if (infiniteMana) champ->mana.current = champ->mana.maximum;
         if (infiniteStamina) champ->stamina.current = champ->stamina.maximum;
 
@@ -35890,6 +35887,10 @@ static void m11_apply_champion_time_effects_pass(
             state->world.party.direction, isResting, state->world.gameTick,
             state->world.lifecycle.lastCreatureAttackTime))
             m11_c71_refresh_icon(state,i);
+    }
+    if (!F0325G_WORLD_StageMovementStaminaDamage_Compat(
+            &state->world, pendingStaminaDamage)) {
+        state->world.pc34NativeTimelineFault = 1;
     }
 }
 
