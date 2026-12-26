@@ -6,6 +6,9 @@
 - Extend isolated CSB FM Towns 3D field composition to the outer D2/D3
   zones, with original-media and GPU checks. Live presentation and
   complex overlapping fields remain under verification.
+- Reuse suitable macOS runner CMake during future releases and suppress
+  upgrades of explicitly installed Homebrew dependencies where possible.
+
 - Cache the opt-in anatomical Mummy mesh per GPU backend and verify repeat
   rendering and CPU fallback with the original PC34 fixture.
 
