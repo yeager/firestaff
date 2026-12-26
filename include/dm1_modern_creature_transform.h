@@ -62,9 +62,9 @@ static inline float dm1_creature_horizontal_scale(
 static inline float dm1_creature_pose_horizontal_scale(
     const DM1ModernCreatureMesh *mesh, float width, float height, int type)
 {
-    /* G588/G589 siphons, G605/G606 arcs and G613/G616 hands extend
-     * beyond the resting volume. Keep the same scale on attack. */
-    if (type == 1 || type == 7 || type == 10) {
+    /* The Slime's siphons, Rockpile's arcs, Ghost's claws and Mummy's
+     * hands extend beyond the rest volume. Keep their scale on attack. */
+    if (type == 1 || type == 7 || type == 8 || type == 10) {
         const DM1ModernCreatureImport *asset = dm1_modern_creature_import(type);
         if (asset) return dm1_creature_horizontal_scale(asset->rest, width);
     }

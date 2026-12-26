@@ -236,10 +236,11 @@ splinters remain angular in close-up.
 The private G607-guided Tripo export has SHA-256
 `3cbc8ba36f25ce0a24283dca771de10130f6f052c1b3243d6f40452d4f78b9da`.
 The original sprite leaves the torso open between a dotted green outline
-and red eyes. The import keeps all 4,496 triangles of the disconnected
-Tripo trails and eyes. It bends the trails around an open shroud and
-uses the averaged atlas color and one PBR sample per welded vertex.
-The sightlines through the body come from gaps in the geometry.
+and red eyes. Seven disconnected hand fragments in the 4,496-triangle
+Tripo study flatten into loops when raised. The importer replaces those
+676 triangles with articulated fingers, retaining the eyes and the long
+trails around the open shroud. It uses averaged atlas color and one PBR
+sample per welded vertex. Gaps in the geometry keep the torso transparent.
 
 ```sh
 python3 tools/import_dm1_tripo_glb.py "$GHOST_GLB" \
@@ -248,16 +249,18 @@ python3 tools/import_dm1_tripo_glb.py "$GHOST_GLB" \
 ```
 
 Bob 1.3.1 evaluates `assets-v2/creatures/modern3d/bob/details/08-ghost.pipe`
-at rest and on attack. Its hood, curled tail, arms and mouth add 944
-triangles. G608 raises the claws above the hood, lowers the eyes and
-opens the green mouth. The runtime applies signed per-vertex offsets in
-Bob units and recalculates geometric normals during the strike. At rest
-the trails retain a blend of geometric and sampled normal-map detail.
+at rest and on attack. Its hood, wisps, arms, eight hooked fingers and
+tapered mouth add 1,624 triangles. G608 raises the hands above the hood,
+lowers the eyes, opens the green mouth and curls the tail to the right.
+The runtime applies signed offsets in Bob units and recalculates geometric
+normals during the strike. Both renderers keep the resting horizontal
+scale. The lower wisps drift as the creature moves. The displacement and
+its slope go to zero at the waist so the hood and eyes remain unaffected.
 
-Bob reports 37 closed components across 2,790 vertices and 5,440
-triangles in both poses. G607 repeats for all resting views. Side and
-back depth are interpretations, and the fine disconnected wisps can
-break into dots at a distance.
+Bob reports 40 closed components across 2,798 vertices and 5,444
+triangles at rest, on attack and at both gait extremes. G607 repeats for
+all resting views. Side and back depth are interpretations, and the fine
+disconnected wisps can break into dots at a distance.
 
 ## Stone Golem (ID 9)
 

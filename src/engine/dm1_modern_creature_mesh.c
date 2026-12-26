@@ -258,6 +258,25 @@ int dm1_modern_creature_mesh_build_pose(int t,float phase,float attack,
    }
    posed_normals(m);
   }
+  if(t==8){
+   /* G607/G608 taper into a floating tail. Let the lower wisps drift
+    * behind the hood, with zero displacement and slope at the waist.
+    * Transform normals by the inverse transpose of the local shear. */
+   float c=cosf(phase);
+   const float waist=0.93f;
+   for(unsigned j=0;j<m->vertexCount;j++){
+    DM1ModernCreatureVertex *p=m->vertices+j;
+    if(p->y>=waist)continue;
+    float u=1.0f-p->y/waist;
+    float dx=0.084f*s+0.18f*c*(1.0f-u);
+    float dz=0.051f*c-0.124f*s*(1.0f-u);
+    p->x+=u*u*dx;p->z+=u*u*dz;
+    float tx=u*(2.0f*dx-0.18f*c*u)/waist;
+    float tz=u*(2.0f*dz+0.124f*s*u)/waist;
+    V normal=norm(v(p->nx,p->ny+tx*p->nx+tz*p->nz,p->nz));
+    p->nx=normal.x;p->ny=normal.y;p->nz=normal.z;
+   }
+  }
   if(t==11){
    /* Twist opposing tongues with height, keeping the coals anchored.
     * Apply the inverse transpose after each axis displacement so the

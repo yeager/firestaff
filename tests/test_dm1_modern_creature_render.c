@@ -231,9 +231,9 @@ int main(void)
     if (shoulders < 110 || !render(9, 3, 1) || creature_span(material) < shoulders*9/10 ||
         !render(9, 2, 0) || !render(9, 1, 0)) return 1;
     /* Compare the G588-G599 atlas channels, G600-G602 shell and
-     * G605-G606 mineral grain at front, profile, back and attack. */
+     * G605-G608 rubble and shroud at front, profile, back and attack. */
     motionMode = 1;
-    const int detailed[] = {1, 2, 3, 4, 5, 7};
+    const int detailed[] = {1, 2, 3, 4, 5, 7, 8};
     for (unsigned model = 0; model < sizeof(detailed)/sizeof(*detailed); ++model)
     for (unsigned view = 0; view < 4; ++view) {
         int type = detailed[model];
@@ -344,10 +344,12 @@ int main(void)
             p.previousCreatureHeight = type == 4 ? 0.55f : 1.1f;
             if (!dm1_creature_previous_pose(&p, current, &previous, &prior, &scale) ||
                 !prior || scale <= 0 || previous.sourceCreatureFacing != 2) return 1;
-            if (type == 1 || type == 7) {
-                /* G589 siphons and G606 lightning extend past the rest volume. */
+            if (type == 1 || type == 7 || type == 8) {
+                /* G589 siphons, G606 lightning and G608 claws extend
+                 * past the rest volume without shrinking the body. */
+                float ratio = type == 1 ? 69.0f/66.0f : type == 7 ? 64.0f/43.0f : 93.0f/83.0f;
                 float strike = dm1_creature_pose_horizontal_scale(current, previous.width,
-                    previous.height * (type == 1 ? 69.0f/66.0f : 64.0f/43.0f), type);
+                    previous.height * ratio, type);
                 if (fabsf(scale - strike) > 0.0001f) return 1;
             }
             if (type == 4) {

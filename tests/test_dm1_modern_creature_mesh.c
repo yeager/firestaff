@@ -50,7 +50,7 @@ int main(void){
   }
   if(t==8){
    CHECK(asset&&asset->materialCount==4&&asset->surfaceCount==a.vertexCount);
-   CHECK(a.vertexCount==2790&&a.indexCount==16320);
+   CHECK(a.vertexCount==2798&&a.indexCount==16332);
    CHECK(asset->corners==asset->rest->indices);
    CHECK(asset->materials[1].emissive[0]>1.0f);
    CHECK(asset->materials[3].emissive[1]>0.5f);
@@ -263,7 +263,7 @@ int main(void){
    CHECK(eyeRest<0.4f&&eyeStrike>1.3f);
    CHECK(arcRest<0.7f&&arcStrike>1.78f);
   }else if(t==8){
-   unsigned left=0,right=0,mouth=0,eyes=0;
+   unsigned left=0,right=0,mouth=0,eyes=0,tail=0;
    float front=0,back=0;
    for(unsigned i=0;i<a.vertexCount;i++){
     const DM1ModernCreatureVertex *p=a.vertices+i,*q=b.vertices+i;
@@ -272,13 +272,15 @@ int main(void){
      CHECK(fabsf(q->y-p->y+0.19f)<0.001f);
      eyes++;
     }
-    if(p->material==3&&p->y>1.7f&&q->y<1.34f)mouth++;
+    if(p->material==3&&p->y>1.7f&&q->y<1.39f)mouth++;
+    if(p->y<0.05f&&q->x-p->x>0.28f)tail++;
     if(p->y<1.0f&&q->y>1.55f){
      if(q->x>0.35f)right++;
      if(q->x<-0.35f)left++;
     }
    }
-   CHECK(eyes>130&&mouth>50&&left>60&&right>60);
+   /* G608 raises four hooked fingers per hand and sweeps the tail right. */
+   CHECK(eyes>130&&mouth>100&&left>105&&right>105&&tail>=12);
    CHECK(front-back>0.6f);
   }else if(t==11){
    float front=0,back=0;
@@ -341,6 +343,16 @@ int main(void){
     if(q->y<.08f&&p->y>q->y+.18f&&q->z>p->z+.53f)++feet[1];
    }
    CHECK(hand>12&&elbow>4&&feet[0]>25&&feet[1]>25);
+  }
+  if(t==8){
+   CHECK(dm1_modern_creature_mesh_build(t,-1.57079633f,&a));
+   CHECK(dm1_modern_creature_mesh_build(t,1.57079633f,&b));
+   unsigned drift=0;
+   for(unsigned i=0;i<a.vertexCount;i++){
+    const DM1ModernCreatureVertex *p=a.vertices+i,*q=b.vertices+i;
+    if(p->y<0.05f&&q->x-p->x>0.14f)drift++;
+   }
+   CHECK(drift>=12);
   }
   if(t==5){
    CHECK(dm1_modern_creature_mesh_build(t,-1.57079633f,&a));
