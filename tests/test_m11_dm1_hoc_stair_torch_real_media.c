@@ -21,6 +21,7 @@
 #include "dm1_modern_gl.h"
 #include "dm1_modern_backend_registry.h"
 #include <SDL3/SDL.h>
+#include <math.h>
 #endif
 
 #include <stdio.h>
@@ -43,6 +44,9 @@ static int set_probe_environment(const char *name, const char *value)
 
 #ifdef FIRESTAFF_HOC_TORCH_GL
 static int hocGpuCalls, hocGpuSuccess, hocForceFailure;
+static unsigned hocDepthMismatch, hocReferenceMaterialMismatch;
+static float hocMaxDepthError;
+static int hocReferenceValid;
 
 static int hoc_gpu_render(void *user, const Dm1ModernScene *scene,
     const Dm1ModernCamera *camera, uint64_t revision, Dm1ModernFrame *frame)
@@ -51,8 +55,35 @@ static int hoc_gpu_render(void *user, const Dm1ModernScene *scene,
     (void)revision;
     ++hocGpuCalls;
     if (hocForceFailure) return 0;
-    int ok = dm1_modern_gl_upload_materials(gl, scene) &&
-        dm1_modern_gl_render(gl, scene, camera, frame);
+    int uploaded = dm1_modern_gl_upload_materials(gl, scene);
+    int ok = uploaded && dm1_modern_gl_render(gl, scene, camera, frame);
+    if (!ok) fprintf(stderr, "HoC GPU backend upload=%d SDL=%s\n",
+                     uploaded, SDL_GetError());
+    if (ok && hocGpuCalls == 1) {
+        size_t count = (size_t)frame->width * frame->height;
+        Dm1ModernFrame reference = {frame->width, frame->height,
+            calloc(count * 3u, sizeof(float)), calloc(count, sizeof(float)),
+            calloc(count * 3u, sizeof(float)), calloc(count * 2u, sizeof(float)),
+            calloc(count, sizeof(uint16_t))};
+        if (reference.hdrRgb && reference.depth && reference.normalXyz &&
+            reference.velocityXy && reference.materialId &&
+            dm1_modern_scene_render(scene, camera, &reference)) {
+            hocReferenceValid = 1;
+            for (size_t i = 0; i < count; ++i) {
+                float depthError = fabsf(reference.depth[i] - frame->depth[i]);
+                hocReferenceMaterialMismatch +=
+                    reference.materialId[i] != frame->materialId[i];
+                hocDepthMismatch += depthError > 0.02f;
+                if (depthError > hocMaxDepthError)
+                    hocMaxDepthError = depthError;
+            }
+        }
+        free(reference.hdrRgb);
+        free(reference.depth);
+        free(reference.normalXyz);
+        free(reference.velocityXy);
+        free(reference.materialId);
+    }
     hocGpuSuccess += ok;
     return ok;
 }
@@ -67,15 +98,19 @@ static int verify_pc34_hoc_modern_torch(M11_GameViewState *state,
     uint8_t rgb6[256][3];
     uint8_t *classic = calloc(W * H, 4u), *gpu = calloc(W * H, 4u);
     uint8_t *cpu = calloc(W * H, 4u), *failed = calloc(W * H, 4u);
+    uint8_t *baseline = calloc(W * H, 4u);
     uint16_t *gpuIds = calloc(VW * VH, sizeof(uint16_t));
     uint16_t *cpuIds = calloc(VW * VH, sizeof(uint16_t));
+    uint8_t sourceOwner[224u * 136u];
     const uint8_t *presented;
     unsigned hudMismatch = 0, idMismatch = 0, buttonPixels = 0;
-    unsigned long long gpuCpuError = 0, sourceError = 0;
+    unsigned ownerMismatch = 0, ownerCount[4] = {0};
+    unsigned long long gpuCpuError = 0, sourceError = 0, sourceGpuError = 0;
+    int wrongTickDenied = 0;
     int width = 0, height = 0, ok = 0, oldMode = state->presentationMode;
     const M11_AssetSlot *button;
     uint8_t savedButton[16u * 19u], changed[320u * 200u];
-    if (!classic || !gpu || !cpu || !failed || !gpuIds || !cpuIds ||
+    if (!classic || !gpu || !cpu || !failed || !baseline || !gpuIds || !cpuIds ||
         M11_Render_Init(W, H, M11_SCALE_2X) != M11_RENDER_OK ||
         !dm1_viewport_3d_build_pc34_indexed_palette_for_map(
             M11_GameView_GetDungeonPaletteIndex(state),
@@ -95,7 +130,9 @@ static int verify_pc34_hoc_modern_torch(M11_GameViewState *state,
         buttonPixels += changed[i] != indexed[i];
     M11_GameView_Draw(state, indexed, 320, 200);
     if (buttonPixels || !M11_Render_ExpandEpxIndexedRGBA(
-            indexed, 320, 200, classic, W * 4)) goto done;
+            indexed, 320, 200, classic, W * 4) ||
+        !M11_GameView_CopyDm1ModernStaticOwnership(state, sourceOwner,
+            sizeof(sourceOwner))) goto done;
     setenv("FIRESTAFF_DM1_MODERN_TAA", "0", 1);
     setenv("FIRESTAFF_DM1_MODERN_EXPOSURE", "0", 1);
     setenv("FIRESTAFF_DM1_MODERN_GPU_PRESENT", "0", 1);
@@ -114,6 +151,12 @@ static int verify_pc34_hoc_modern_torch(M11_GameViewState *state,
     dm1_modern_backend_register(hoc_gpu_render, &gl);
     if (!M11_MainLoop_TestPresentDm1ModernScene(state, indexed) ||
         !(presented = M11_Render_GetPresentedRGBA(&width, &height)) ||
+        width != W || height != H || hocGpuCalls) goto done;
+    memcpy(baseline, presented, W * H * 4u);
+    setenv("FIRESTAFF_DM1_MODERN_HOC_TORCH_GPU", "1", 1);
+    if (!SDL_GL_MakeCurrent(window, context)) goto done;
+    if (!M11_MainLoop_TestPresentDm1ModernScene(state, indexed) ||
+        !(presented = M11_Render_GetPresentedRGBA(&width, &height)) ||
         width != W || height != H ||
         !M11_MainLoop_TestCopyDm1ModernMaterialIds(gpuIds, VW * VH)) goto done;
     memcpy(gpu, presented, W * H * 4u);
@@ -129,6 +172,12 @@ static int verify_pc34_hoc_modern_torch(M11_GameViewState *state,
         !(presented = M11_Render_GetPresentedRGBA(&width, &height)) ||
         width != W || height != H) goto done;
     memcpy(failed, presented, W * H * 4u);
+    {
+        uint32_t tick = state->world.gameTick;
+        state->world.gameTick = tick + 1u;
+        wrongTickDenied = !M11_MainLoop_TestPresentDm1ModernScene(state, indexed);
+        state->world.gameTick = tick;
+    }
     for (int y = 0; y < H; ++y) for (int x = 0; x < W; ++x) {
         size_t at = ((size_t)y * W + x) * 4u;
         if (x >= VW || y < 66 || y >= 66 + VH) {
@@ -137,29 +186,55 @@ static int verify_pc34_hoc_modern_torch(M11_GameViewState *state,
         } else for (int c = 0; c < 3; ++c) {
             gpuCpuError += (unsigned)abs((int)gpu[at + c] - cpu[at + c]);
             sourceError += (unsigned)abs((int)cpu[at + c] - classic[at + c]);
+            sourceGpuError += (unsigned)abs((int)gpu[at + c] - classic[at + c]);
         }
     }
-    for (int i = 0; i < VW * VH; ++i) idMismatch += gpuIds[i] != cpuIds[i];
+    for (int y = 0; y < VH; ++y) for (int x = 0; x < VW; ++x) {
+        size_t at = (size_t)y * VW + x;
+        unsigned owner = sourceOwner[(size_t)(y / 2) * 224u + x / 2];
+        idMismatch += gpuIds[at] != cpuIds[at];
+        if (owner < 4u) {
+            ++ownerCount[owner];
+            if (owner) {
+                unsigned material = owner == 1u ? 0u : owner == 2u ? 1u : 7u;
+                ownerMismatch += gpuIds[at] != material ||
+                    cpuIds[at] != material;
+            }
+        } else goto done;
+    }
     printf("HOC_TORCH_MODERN light=%d palette=%d button_pixels=%u "
-           "gpu_callbacks=%d gpu_success=%d ids=%u hud=%u "
-           "cpu_fallback_MAE=%.3f source_cpu_MAE=%.3f "
-           "registered_backend_exact=%d\n", M11_GameView_GetLightLevel(state),
+           "gpu_callbacks=%d gpu_success=%d ids=%u depth=%u max_depth=%.5f "
+           "owners=%u,%u,%u,%u owner_mismatch=%u hud=%u "
+           "gpu_cpu_MAE=%.3f source_cpu_MAE=%.3f source_gpu_MAE=%.3f "
+           "fallback_exact=%d cpu_default_exact=%d wrong_tick_denied=%d\n",
+           M11_GameView_GetLightLevel(state),
            M11_GameView_GetDungeonPaletteIndex(state), buttonPixels,
-           hocGpuCalls, hocGpuSuccess, idMismatch, hudMismatch,
+           hocGpuCalls, hocGpuSuccess, idMismatch, hocDepthMismatch,
+           hocMaxDepthError, ownerCount[0], ownerCount[1], ownerCount[2],
+           ownerCount[3], ownerMismatch, hudMismatch,
            (double)gpuCpuError / (VW * VH * 3u),
            (double)sourceError / (VW * VH * 3u),
-           memcmp(failed, cpu, W * H * 4u) == 0);
-    ok = hocGpuSuccess == 0 && hocGpuCalls == 0 && !idMismatch &&
-        !hudMismatch && gpuCpuError < (unsigned long long)VW * VH * 3u &&
-        memcmp(failed, cpu, W * H * 4u) == 0;
+           (double)sourceGpuError / (VW * VH * 3u),
+           memcmp(failed, cpu, W * H * 4u) == 0,
+           memcmp(baseline, cpu, W * H * 4u) == 0,
+           wrongTickDenied);
+    ok = hocGpuSuccess == 1 && hocGpuCalls == 2 &&
+        hocReferenceValid && !hocReferenceMaterialMismatch &&
+        !hocDepthMismatch && !idMismatch && !ownerMismatch && !hudMismatch &&
+        ownerCount[1] && ownerCount[2] && ownerCount[3] &&
+        gpuCpuError < (unsigned long long)VW * VH * 6u &&
+        sourceGpuError <= sourceError + (unsigned long long)VW * VH * 3u / 10u &&
+        memcmp(failed, cpu, W * H * 4u) == 0 &&
+        memcmp(baseline, cpu, W * H * 4u) == 0 && wrongTickDenied;
 done:
     state->presentationMode = oldMode;
     dm1_modern_backend_register(NULL, NULL);
     unsetenv("FIRESTAFF_DM1_MODERN_HOC_TORCH_SIDE_DOOR");
+    unsetenv("FIRESTAFF_DM1_MODERN_HOC_TORCH_GPU");
     dm1_modern_gl_destroy(&gl);
     if (context) SDL_GL_DestroyContext(context);
     if (window) SDL_DestroyWindow(window);
-    free(classic); free(gpu); free(cpu); free(failed);
+    free(classic); free(gpu); free(cpu); free(failed); free(baseline);
     free(gpuIds); free(cpuIds);
     return ok;
 }
@@ -441,8 +516,8 @@ int main(void)
         goto done;
     }
 #endif
-    printf("ok: authentic HoC wall torch Thing %u picked up, equipped, and carried through stairs with light=%d palette=%d\n",
-        (unsigned)torch, M11_GameView_GetLightLevel(&state),
+    printf("ok: authentic HoC wall torch Thing %u picked up, equipped, and carried through stairs with tick=%u light=%d palette=%d\n",
+        (unsigned)torch, state.world.gameTick, M11_GameView_GetLightLevel(&state),
         M11_GameView_GetDungeonPaletteIndex(&state));
 #if defined(M11_DM1_TORCH_PC34)
     if (getenv("FIRESTAFF_TEST_DM1_SOURCE_LOCAL_LIGHT_PROBE")) {

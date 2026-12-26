@@ -2483,6 +2483,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
      * changes no final source pixels. Keep the exception opt-in and tied to
      * the authenticated light and door state. */
     liveHocTorchDoorTrial = mapIndex == 1 && map->width > 3 &&
+        view->world.gameTick == 4u &&
         view->world.party.mapX == 3 && view->world.party.mapY == 1 &&
         (view->world.party.direction & 3) == 0 &&
         M11_GameView_GetLightLevel(view) == 100 &&
@@ -3807,9 +3808,9 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     }
     fx.motionJitterX = camera.jitterX - camera.previousJitterX;
     fx.motionJitterY = camera.jitterY - camera.previousJitterY;
-    /* GPU object billboards are supported. Closed source doors still use the
-     * CPU scene: its DDA source order differs from GPU depth at side-wall
-     * jambs, so the GPU view can expose a wall that the CPU door masks. */
+    /* GPU object billboards are supported. Closed source doors use the CPU
+     * scene unless an exact source pose has matching CPU/GPU depth and
+     * ownership. Other side-wall jambs can expose a different wall on GL. */
     gpuEligible = dm1_modern_gpu_requested(view->presentationMode, enabled,
         getenv("FIRESTAFF_DM1_MODERN_GPU"));
     if (mummyMeshRequested && !mummyMeshBound) gpuEligible = 0;
@@ -3833,6 +3834,9 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                     !(mummyMeshBound && liveT447Trial) &&
                     !liveArrowProjectileTrial && !liveFloorArrowTrial &&
                     !liveFloorWeaponsTrial && !sourceFloorKnownSensorPose &&
+                    !(liveHocTorchDoorTrial && x == 1 && z == 0 &&
+                      getenv("FIRESTAFF_DM1_MODERN_HOC_TORCH_GPU") &&
+                      strcmp(getenv("FIRESTAFF_DM1_MODERN_HOC_TORCH_GPU"), "1") == 0) &&
                     !(liveT448SideWallTrial &&
                       ((x == 1 && z == 3) || (x == 4 && z == 5) ||
                        (x == 6 && z == 5))))
