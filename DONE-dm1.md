@@ -1,3 +1,10 @@
+## Modern wall ornament temporal history
+
+Opt-in source luminance history rejection now covers wall ornaments on CPU
+and GL. Controlled CPU temporal probes using original PC34 colors rejected
+stale history. Actual animated transitions and GL temporal output remain
+unverified. See the source light audit for the test settings.
+
 ## DM1 blocked-step injury
 
 Non-IIGS DM1 movement now resolves wall, closed-door and fake-wall bumps

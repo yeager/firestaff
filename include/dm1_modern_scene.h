@@ -169,6 +169,7 @@ typedef struct Dm1ModernScene {
     /* Calibrate the opt-in source Mummy's shaded luminance from its cutout. */
     int sourceMummyLuminance;
     int sourceWallLuminance; /* Calibrate source-owned wall ornament shading. */
+    int sourceWallTemporal; /* Reject changed source ornament luminance in history. */
     int sourceDoorLuminance; /* Calibrate authenticated panel preview shading. */
 } Dm1ModernScene;
 
@@ -282,6 +283,13 @@ int dm1_modern_temporal_resolve(Dm1ModernFrame *frame,
 int dm1_modern_temporal_resolve_source_detail(Dm1ModernFrame *frame,
     Dm1ModernTemporalHistory *history, float *scratchHdrRgb, float historyWeight,
     const uint8_t *detail, uint8_t *historyDetail);
+
+/* Merge opaque source ornament luminance into a 224x136 temporal detail page. */
+int dm1_modern_wall_temporal_detail(uint8_t *out,const uint8_t *staticLuminance,
+    const uint8_t *ornaments);
+int dm1_modern_temporal_resolve_source_ornaments(Dm1ModernFrame *frame,
+    Dm1ModernTemporalHistory *history,float *scratch,float historyWeight,
+    const uint8_t *detail,uint8_t *historyDetail);
 
 #ifdef __cplusplus
 }

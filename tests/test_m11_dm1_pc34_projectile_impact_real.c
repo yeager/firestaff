@@ -687,6 +687,63 @@ static int probe_wall_inscriptions(M11_GameViewState *s)
     return 1;
 }
 
+static int probe_wall_temporal_samples(const uint8_t *rgba)
+{
+    enum { W=448,H=272,N=W*H,P=224*136 };
+    static uint8_t changed[P*4],base[P],current[P],prior[P];
+    static float hdr[N*3],depth[N],normal[N*3],velocity[N*2],scratch[N*3];
+    static float oldHdr[N*3],oldDepth[N],oldNormal[N*3];
+    static uint16_t ids[N],oldIds[N];
+    size_t dark=P,bright=P;
+    unsigned low=256,high=0;
+    for(size_t i=0;i<P;i++)if(rgba[i*4+3]){
+        unsigned l=(54u*rgba[i*4]+183u*rgba[i*4+1]+19u*rgba[i*4+2]+128u)>>8;
+        if(l<low&&i%224u>0&&i%224u<223){low=l;dark=i;}
+        if(l>high){high=l;bright=i;}
+    }
+    if(dark==P||bright==P||high-low<=12u)return 0;
+    memcpy(changed,rgba,sizeof(changed));
+    memcpy(changed+dark*4u,rgba+bright*4u,3u);
+    memset(base,128,sizeof(base));
+    if(!dm1_modern_wall_temporal_detail(current,base,rgba)||
+       !dm1_modern_wall_temporal_detail(prior,base,changed)||
+       current[dark]!=low||prior[dark]!=high)return 0;
+    Dm1ModernFrame f={W,H,hdr,depth,normal,velocity,ids};
+    Dm1ModernTemporalHistory h={W,H,oldHdr,oldDepth,oldNormal,1,oldIds};
+    size_t at=(dark/224u)*2u*W+(dark%224u)*2u;
+    float result[2];
+    for(int pass=0;pass<2;pass++){
+        for(size_t i=0;i<N;i++){
+            depth[i]=oldDepth[i]=1.0f;
+            ids[i]=oldIds[i]=12u;
+            normal[i*3]=oldNormal[i*3]=1.0f;
+            normal[i*3+1]=normal[i*3+2]=0.0f;
+            oldNormal[i*3+1]=oldNormal[i*3+2]=0.0f;
+            velocity[i*2]=velocity[i*2+1]=0.0f;
+            for(int c=0;c<3;c++){
+                hdr[i*3+c]=(float)low/255.0f;
+                oldHdr[i*3+c]=(float)high/255.0f;
+            }
+        }
+        for(int c=0;c<3;c++){
+            hdr[(at-1)*3u+c]=0.0f;
+            hdr[(at+1)*3u+c]=1.0f;
+        }
+        h.valid=1;
+        if(pass){
+            if(!dm1_modern_temporal_resolve_source_ornaments(&f,&h,scratch,
+                    0.8f,current,prior))return 0;
+        }else if(!dm1_modern_temporal_resolve_source_detail(&f,&h,scratch,
+                    0.8f,current,prior))return 0;
+        result[pass]=fabsf(hdr[at*3u]-(float)low/255.0f);
+        /* Restore the preceding source page for the second comparison. */
+        if(!dm1_modern_wall_temporal_detail(prior,base,changed))return 0;
+    }
+    fprintf(stderr,"WALL_TEMPORAL_SOURCE luma=%u->%u history_error=%.6f->%.6f\n",
+            high,low,result[0],result[1]);
+    return result[0]>0.01f&&result[1]<0.0001f;
+}
+
 static int probe_wall_ornaments(M11_GameViewState *s)
 {
     static uint8_t rgba[224u*136u*4u], owner[224u*136u];
@@ -723,6 +780,8 @@ static int probe_wall_ornaments(M11_GameViewState *s)
             if(staleOwner||staleWall||staleTick)return 0;
         }
         if(opaque) {
+            if(getenv("FIRESTAFF_DM1_WALL_TEMPORAL_PROBE")&&
+               !probe_wall_temporal_samples(rgba))return 0;
             if(!M11_Render_CopyIndexedPaletteRgb8(palette))return 0;
             for(int y=0;y<136;y++)for(int x=0;x<224;x++) {
                 size_t at=(size_t)y*224u+x;

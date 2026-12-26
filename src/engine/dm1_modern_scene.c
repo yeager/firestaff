@@ -1500,10 +1500,22 @@ static void temporal_horizontal_extrema(const Dm1ModernFrame *frame,int y,
  }
 }
 
+int dm1_modern_wall_temporal_detail(uint8_t *out,const uint8_t *staticLuminance,
+                                    const uint8_t *ornaments){
+ if(!out||!staticLuminance||!ornaments||out==staticLuminance)return 0;
+ memcpy(out,staticLuminance,224u*136u);
+ for(size_t i=0;i<224u*136u;i++){
+  const uint8_t *p=ornaments+i*4u;
+  if(p[3])out[i]=(uint8_t)((54u*p[0]+183u*p[1]+19u*p[2]+128u)>>8);
+ }
+ return 1;
+}
+
 static int temporal_resolve(Dm1ModernFrame *frame,
                             Dm1ModernTemporalHistory *history,
                             float *scratch,float historyWeight,
-                            const uint8_t *detail,uint8_t *historyDetail){
+                            const uint8_t *detail,uint8_t *historyDetail,
+                            int includeOrnaments){
  int x,y,c,nx,ny;
  enum { FAST_WIDTH=512 };
  float rowMinimum[3][FAST_WIDTH*3],rowMaximum[3][FAST_WIDTH*3];
@@ -1549,7 +1561,8 @@ static int temporal_resolve(Dm1ModernFrame *frame,
         (frame->materialId&&history->materialId&&
          frame->materialId[i]!=history->materialId[previous]))continue;
      if(detail&&(frame->materialId[i]==0u||frame->materialId[i]==1u||
-                 frame->materialId[i]==7u)){
+                 frame->materialId[i]==7u||
+                 (includeOrnaments&&frame->materialId[i]==12u))){
       size_t currentDetail=(size_t)(y/2)*224u+(unsigned)x/2u;
       size_t priorDetail=(size_t)((baseY+dy)/2)*224u+(unsigned)(baseX+dx)/2u;
       if(abs((int)detail[currentDetail]-(int)historyDetail[priorDetail])>12)
@@ -1610,12 +1623,19 @@ static int temporal_resolve(Dm1ModernFrame *frame,
 
 int dm1_modern_temporal_resolve(Dm1ModernFrame *frame,
     Dm1ModernTemporalHistory *history,float *scratch,float historyWeight){
- return temporal_resolve(frame,history,scratch,historyWeight,NULL,NULL);
+ return temporal_resolve(frame,history,scratch,historyWeight,NULL,NULL,0);
 }
 
 int dm1_modern_temporal_resolve_source_detail(Dm1ModernFrame *frame,
     Dm1ModernTemporalHistory *history,float *scratch,float historyWeight,
     const uint8_t *detail,uint8_t *historyDetail){
  if(!detail||!historyDetail)return 0;
- return temporal_resolve(frame,history,scratch,historyWeight,detail,historyDetail);
+ return temporal_resolve(frame,history,scratch,historyWeight,detail,historyDetail,0);
+}
+
+int dm1_modern_temporal_resolve_source_ornaments(Dm1ModernFrame *frame,
+    Dm1ModernTemporalHistory *history,float *scratch,float historyWeight,
+    const uint8_t *detail,uint8_t *historyDetail){
+ if(!detail||!historyDetail)return 0;
+ return temporal_resolve(frame,history,scratch,historyWeight,detail,historyDetail,1);
 }

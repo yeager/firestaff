@@ -334,3 +334,22 @@ For D1 vertical state 3, CPU RGB MAE changed from 40.624 to 19.495 and GL
 from 39.411 to 18.774. These are fixture measurements with fixed exposure
 and no temporal accumulation. Live campaign coverage and HDRI environments
 remain unverified. The option remains opt-in.
+
+## Optional wall ornament temporal rejection
+
+`FIRESTAFF_DM1_MODERN_WALL_SOURCE_TEMPORAL=1` extends source-detail
+history rejection to opaque wall ornament pixels. It requires
+`FIRESTAFF_DM1_MODERN_SOURCE_LUMINANCE=1`, source wall ownership and
+fixed exposure. CPU merges ornament luminance into the temporal detail
+page. GL writes the same quantized luminance to its existing metadata
+attachment. Changes larger than 12 luminance levels reject individual
+history taps. Toggling the option invalidates history.
+
+With `FIRESTAFF_DM1_WALL_ORNAMENT_HOST_PROBE=1` and
+`FIRESTAFF_DM1_WALL_TEMPORAL_PROBE=1`, the projectile-impact test
+selects colors from two original PC34 ornament pages and constructs a
+controlled luminance change. The CPU history error in normalized HDR
+changed from 0.341961 to 0 and from 0.570980 to 0 for the two samples.
+The test uses synthetic temporal frames with original-media colors.
+Actual animated ornament transitions and GL temporal output remain
+unverified.

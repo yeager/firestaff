@@ -2,6 +2,8 @@
 
 - Connect the DOS DM2 sound-settings dialog to source SFX and music output levels.
 
+- Add opt-in temporal history rejection for changed source wall ornament luminance.
+
 - Resolve DM1 wall and door bump injuries through F0286/F0321 on non-IIGS editions.
 
 - Add opt-in source luminance calibration for authenticated Modern door panels.

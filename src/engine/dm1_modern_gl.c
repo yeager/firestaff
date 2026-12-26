@@ -298,7 +298,7 @@ static const char fragment_shader[]=
  "uniform vec3 sourceWallColor,sourceFloorColor,sourceCeilingColor;\n"
  "uniform float sourceCeilingBounce;\n"
  "uniform float sourceStaticHdrScale;\n"
- "uniform int sourceMummyLuminance; uniform int sourceWallLuminance; uniform int sourceDoorLuminance;\n"
+ "uniform int sourceMummyLuminance; uniform int sourceWallLuminance,sourceWallTemporal; uniform int sourceDoorLuminance;\n"
  "uniform float pointShadowSoftness;\n"
  "void main(){ vec3 n=normalize(vNormal);\n"
  " float sourceMaterial=round(vProperties.z); vec2 uv=vUv; vec3 sourceColor=vColor;\n"
@@ -430,6 +430,8 @@ static const char fragment_shader[]=
  "  shaded*=clamp(0.5+0.5*target/max(luma,0.00001),0.6,1.6);}\n"
  " hdrColor=vec4(shaded*(vTint>1.5&&vSpriteLayer>=0.0?1.0:abs(vTint)),1.0);\n"
  " float detailMeta=(sourceMaterial==0.0||sourceMaterial==1.0||sourceMaterial==7.0)?(sourceLuminance>=0.0?sourceLuminance:sourceDetail):1.0;\n"
+ " if(sourceWallTemporal!=0&&sourceMaterial==12.0&&ornamentSample.a>0.5)\n"
+ "  detailMeta=floor(dot(ornamentSample.rgb,vec3(54,183,19))*255.0/256.0+0.5)/255.0;\n"
  " materialId=uint(sourceMaterial+0.5); worldNormal=vec4(n,detailMeta);\n"
  " vec2 prevD=vPreviousPosition.xz-previousCameraXZ; float prevF=dot(prevD,previousCameraForward);\n"
  " float prevR=dot(prevD,vec2(-previousCameraForward.y,previousCameraForward.x));\n"
@@ -1544,7 +1546,8 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
  state=(GlState *)backend->state;g=&state->gl;
  if(SDL_GL_GetCurrentContext()!=state->ownerContext)return 0;
  state->rendered=0;state->temporalResolved=0;state->contactApplied=0;
- state->sourceDetailEnabled=scene->sourceSurfaceLuminance?2:scene->sourceSurfaceDetail!=NULL;
+ state->sourceDetailEnabled=scene->sourceWallTemporal&&scene->sourceWallOrnamentsRgba&&
+     scene->sourceSurfaceLuminance?3:scene->sourceSurfaceLuminance?2:scene->sourceSurfaceDetail!=NULL;
  if(readback&&(readback->width!=state->width||readback->height!=state->height||
     !readback->materialId||
     ((!readback->hdrRgb||!readback->depth)&&
@@ -1692,6 +1695,8 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
  uniform_integer(g,state->program,"sourceLuminanceActive",scene->sourceSurfaceLuminance!=NULL);
  uniform_integer(g,state->program,"sourceMummyLuminance",scene->sourceMummyLuminance);
  uniform_integer(g,state->program,"sourceWallLuminance",scene->sourceWallLuminance);
+ uniform_integer(g,state->program,"sourceWallTemporal",scene->sourceWallTemporal&&
+                 scene->sourceSurfaceLuminance!=NULL);
  uniform_integer(g,state->program,"sourceDoorLuminance",scene->sourceDoorLuminance);
  uniform_integer(g,state->program,"sourceOrnamentMap",11);
  uniform_integer(g,state->program,"sourceOrnamentActive",scene->sourceWallOrnamentsRgba!=NULL);
@@ -1949,7 +1954,7 @@ int dm1_modern_gl_temporal_resolve(Dm1ModernGl *backend,float historyWeight,
  uniform_integer(g,s->temporalProgram,"historyValid",
                  s->temporalValid&&s->sourceDetailEnabled==s->temporalDetailEnabled);
  uniform1(g,s->temporalProgram,"sourceDetailTolerance",
-          s->sourceDetailEnabled==2?12.0f/255.0f:12.0f/128.0f);
+          s->sourceDetailEnabled>=2?12.0f/255.0f:12.0f/128.0f);
  uniform_integer(g,s->temporalProgram,"rejectSourceDetail",
                  s->sourceDetailEnabled||s->temporalDetailEnabled);
  g->ActiveTexture(GL_TEXTURE0);g->BindTexture(GL_TEXTURE_2D,

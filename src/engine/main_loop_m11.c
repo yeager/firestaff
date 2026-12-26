@@ -2329,6 +2329,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     static uint8_t sourceStaticDetail[224 * 136];
     static uint8_t sourceStaticLuminance[224 * 136];
     static uint8_t historySourceDetail[224 * 136];
+    static uint8_t sourceTemporalLuminance[224 * 136];
     static uint8_t sourceItemRgba[27 * 10 * 4];
     static uint8_t sourceMummyRgba[64 * 82 * 4];
     static uint8_t sourceArrowScreamerRgba[64 * 60 * 4];
@@ -2364,6 +2365,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     static int previousSourceDetail;
     static int previousMummyLuminance;
     static int previousWallLuminance;
+    static int previousWallTemporal;
     static int previousDoorLuminance;
     static int previousSpriteLuminance;
     static int previousProjectileMotion;
@@ -3859,9 +3861,16 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
         getenv("FIRESTAFF_DM1_MODERN_DOOR_SOURCE_LUMINANCE") &&
         strcmp(getenv("FIRESTAFF_DM1_MODERN_DOOR_SOURCE_LUMINANCE"),"1")==0)
         scene.sourceDoorLuminance=1;
+    if(sourceWallBound&&!adaptExposure&&
+       getenv("FIRESTAFF_DM1_MODERN_WALL_SOURCE_TEMPORAL")&&
+       strcmp(getenv("FIRESTAFF_DM1_MODERN_WALL_SOURCE_TEMPORAL"),"1")==0&&
+       getenv("FIRESTAFF_DM1_MODERN_SOURCE_LUMINANCE")&&
+       strcmp(getenv("FIRESTAFF_DM1_MODERN_SOURCE_LUMINANCE"),"1")==0)
+        scene.sourceWallTemporal=1;
     cameraCut = !wasEligible || previousMap != mapIndex ||
         previousMummyLuminance != scene.sourceMummyLuminance ||
         previousWallLuminance != scene.sourceWallLuminance ||
+        previousWallTemporal != scene.sourceWallTemporal ||
         previousDoorLuminance != scene.sourceDoorLuminance ||
         previousSpriteLuminance != sourceSpriteLuminance ||
         previousProjectileMotion != sourceProjectileMotion ||
@@ -4233,10 +4242,17 @@ ownership_verified:
     /* The GPU renderer applies contacts to its CPU readback already.
      * The GPU presenter applies them independently to its HDR target. */
     if (taa && !gpuPresented) {
-        int detailMode=scene.sourceSurfaceLuminance?2:scene.sourceSurfaceDetail!=NULL;
+        int wallTemporal=scene.sourceWallTemporal&&scene.sourceWallOrnamentsRgba&&
+                         scene.sourceSurfaceLuminance;
+        int detailMode=wallTemporal?3:scene.sourceSurfaceLuminance?2:scene.sourceSurfaceDetail!=NULL;
         if (detailMode!=previousSourceDetail)
             dm1_modern_temporal_reset(&history);
-        if (detailMode) {
+        if(wallTemporal){
+            if(!dm1_modern_wall_temporal_detail(sourceTemporalLuminance,
+                  scene.sourceSurfaceLuminance,scene.sourceWallOrnamentsRgba)||
+               !dm1_modern_temporal_resolve_source_ornaments(&frame,&history,
+                  scratch,0.85f,sourceTemporalLuminance,historySourceDetail))return 0;
+        } else if (detailMode) {
             if (!dm1_modern_temporal_resolve_source_detail(&frame, &history,
                     scratch, 0.85f, scene.sourceSurfaceLuminance?scene.sourceSurfaceLuminance:
                     scene.sourceSurfaceDetail, historySourceDetail))
@@ -4276,9 +4292,11 @@ ownership_verified:
     previousMap = mapIndex;
     previousEligible = M11_Render_PresentRGBA(composed, OUT_W, OUT_H) == M11_RENDER_OK;
     previousGpu = usedGpu;
-    previousSourceDetail = scene.sourceSurfaceLuminance?2:scene.sourceSurfaceDetail!=NULL;
+    previousSourceDetail = scene.sourceWallTemporal&&scene.sourceWallOrnamentsRgba&&
+        scene.sourceSurfaceLuminance?3:scene.sourceSurfaceLuminance?2:scene.sourceSurfaceDetail!=NULL;
     previousMummyLuminance = scene.sourceMummyLuminance;
     previousWallLuminance = scene.sourceWallLuminance;
+    previousWallTemporal = scene.sourceWallTemporal;
     previousDoorLuminance = scene.sourceDoorLuminance;
     previousSpriteLuminance = sourceSpriteLuminance;
     previousProjectileMotion = sourceProjectileMotion;
