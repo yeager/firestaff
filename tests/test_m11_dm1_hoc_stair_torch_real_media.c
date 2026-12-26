@@ -25,6 +25,17 @@
 
 enum { kFrameW = 320, kFrameH = 200 };
 
+#if defined(M11_DM1_TORCH_PC34)
+static int set_probe_environment(const char *name, const char *value)
+{
+#ifdef _WIN32
+    return _putenv_s(name, value) == 0;
+#else
+    return setenv(name, value, 1) == 0;
+#endif
+}
+#endif
+
 /* Count direct live owners of this source record, ignoring packed cell bits.
  * This corpus torch is not inside a container or projectile. */
 static int torch_owner_count(const M11_GameViewState *state, unsigned short torch)
@@ -315,8 +326,8 @@ int main(void)
                 M11_GameView_GetDungeonPaletteIndex(&state),
                 &state.world.dungeon->maps[state.world.party.mapIndex],palette) ||
             M11_Render_SetIndexedPaletteRgb6(palette)!=M11_RENDER_OK ||
-            setenv("FIRESTAFF_DM1_MODERN_TAA","0",1) ||
-            setenv("FIRESTAFF_DM1_MODERN_SOURCE_LOCAL_LIGHT","0",1)) {
+            !set_probe_environment("FIRESTAFF_DM1_MODERN_TAA","0") ||
+            !set_probe_environment("FIRESTAFF_DM1_MODERN_SOURCE_LOCAL_LIGHT","0")) {
             fputs("FAIL: local light renderer or palette initialization\n",stderr);
             goto done;
         }
@@ -338,7 +349,7 @@ int main(void)
             goto done;
         }
         memcpy(baseline,presented,sizeof(baseline));
-        if (setenv("FIRESTAFF_DM1_MODERN_SOURCE_LOCAL_LIGHT","1",1) ||
+        if (!set_probe_environment("FIRESTAFF_DM1_MODERN_SOURCE_LOCAL_LIGHT","1") ||
             !M11_MainLoop_TestPresentDm1ModernScene(&state,frame) ||
             !(presented=M11_Render_GetPresentedRGBA(&width,&height))) {
             fputs("FAIL: local light presentation\n",stderr);
