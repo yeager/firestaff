@@ -1,5 +1,9 @@
 # Unreleased development notes
 
+- Add an original shared DM1/CSB PBR art study with wall, floor, ceiling and
+  iron-door maps, reproducible generation and a Blender material importer.
+  The pack is available for art development and is not connected to runtime.
+
 - Add an opt-in static HDR calibration for the verified zero-light T447/T448
   poses. It preserves object masks and leaves lit views unchanged.
 
