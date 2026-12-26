@@ -1079,7 +1079,9 @@ int main(int argc, char **argv)
             &bundle, profile, runtime, initial_palette, view_projection,
             saved, pixels, WIDTH * 4, &viewport_quads);
         csb_v22_gl_viewport_close(&bundle);
-        if (!drawn || memcmp(second, saved, pixels) == 0) goto cleanup;
+        if (!drawn || memcmp(second, saved, pixels) == 0 ||
+            !write_capture(getenv("FIRESTAFF_CSB_BUNDLED_CAPTURE"), saved))
+            goto cleanup;
         SDL_setenv_unsafe("FIRESTAFF_CSB_HDRI", "", 1);
         opened = csb_v22_gl_viewport_open(&bundle, WIDTH, HEIGHT,
                                          profile, initial_palette);

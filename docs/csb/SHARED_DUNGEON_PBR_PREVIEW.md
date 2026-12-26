@@ -14,6 +14,9 @@ It resamples the 2048px exports to 1024px mipmapped array layers to limit
 GPU memory use. Floor, ceiling, wall and door atlas regions select the
 corresponding material. Source alpha still controls holes and cutouts.
 Actors, pits and fields retain their source-derived materials.
+The floor, ceiling and wall colors are tinted toward the active source
+palette while retaining the shared maps' luminance detail. Iron doors
+retain more of the shared material color.
 
 The generated HDR lighting study loads from the same bundle. Set
 FIRESTAFF_CSB_HDRI to an absolute PFM path to override it, or use an empty
@@ -35,6 +38,8 @@ Visual review of seams, material scale and full interactive gameplay
 remains open. The study has no runtime dependency on Blender.
 
 Set FIRESTAFF_CSB_BUNDLED_TEST=1 to check automatic resource loading.
+Set FIRESTAFF_CSB_BUNDLED_CAPTURE to a private PPM path to inspect the
+bundled viewport.
 Set FIRESTAFF_CSB_HDRI_TEST to the PFM path for the focused GL probe to
 verify high radiance, rejection, lighting changes and source restoration.
 Set FIRESTAFF_CSB_PBR_TEST_DIR to exercise loading and restoration of the

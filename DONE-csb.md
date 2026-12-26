@@ -10031,3 +10031,14 @@ of each resource and their combined output. An executable staged under
 an isolated install prefix also loaded the resources with the source
 path unavailable. CMake configuration generated the expected install
 rules. Full application builds and interactive visual review remain open.
+
+## CSB modern palette calibration
+
+The shared floor, ceiling and wall albedos now use the active source
+palette's chromaticity while retaining the generated surface detail.
+Door materials retain more of their original shared color.
+
+EN/JP original-media and Mesa GL probes passed. Private before/after
+captures show the reduced warm cast in the tested corridor. This is
+an artistic calibration, and matched emulator parity and other dungeon
+palettes still require review.
