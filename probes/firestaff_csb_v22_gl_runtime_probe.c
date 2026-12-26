@@ -2720,7 +2720,7 @@ int main(int argc, char **argv)
                changes[0], changes[1], changes[2], changes[3]);
     }
     {
-        static const uint8_t types[] = {2, 4, 6, 7, 13, 14, 15, 16, 17, 21, 22, 23, 26};
+        static const uint8_t types[] = {2, 4, 6, 7, 11, 13, 14, 15, 16, 17, 20, 21, 22, 23, 26};
         uint8_t *record = (uint8_t *)csb_v1_dungeon_get_thing_record(
             &dungeon, 0x100au, NULL, NULL, NULL);
         CSB_V1_RuntimeActiveGroupState *group = NULL;
@@ -2763,8 +2763,10 @@ int main(int argc, char **argv)
         record[4] = 7u;
         if (!csb_v22_gl_viewport_draw(&viewport, profile, runtime,
                 initial_palette, view_projection, first, pixels, WIDTH * 4,
-                &viewport_quads) || memcmp(first, second, pixels) != 0)
+                &viewport_quads) || memcmp(first, second, pixels) != 0) {
+            fprintf(stderr, "Shared creature source restoration failed\n");
             goto cleanup;
+        }
     }
     {
         uint8_t *record = (uint8_t *)csb_v1_dungeon_get_thing_record(
@@ -2776,7 +2778,10 @@ int main(int argc, char **argv)
             if (runtime->active_group_state[slot].valid &&
                 (runtime->active_group_state[slot].group_thing & 0x3fffu) ==
                     0x100au) flame = &runtime->active_group_state[slot];
-        if (!flame || flame->aspect[0] & 0xc0u) goto cleanup;
+        if (!flame || flame->aspect[0] & 0xc0u) {
+            fprintf(stderr, "Black Flame source group unavailable\n");
+            goto cleanup;
+        }
         record[4] = 11u; /* Source creature #11 on original C07 pose. */
         if (!csb_v22_gl_viewport_draw(
                 &viewport, profile, runtime, initial_palette,
@@ -2808,8 +2813,12 @@ int main(int argc, char **argv)
                 &viewport, profile, runtime, initial_palette,
                 view_projection, first, pixels, WIDTH * 4,
                 &viewport_quads) ||
-            memcmp(first, second, pixels) != 0) goto cleanup;
-        printf("CSB V2.2 original Black Flame: front_delta=%zu attack_delta=%zu mirror_delta=%zu restored=yes\n",
+            memcmp(first, second, pixels) != 0) {
+            fprintf(stderr, "Black Flame deltas: %zu/%zu/%zu\n",
+                    flame_changed, flame_attack_changed, flame_mirror_changed);
+            goto cleanup;
+        }
+        printf("CSB V2.2 Modern Black Flame: front_delta=%zu attack_delta=%zu mirror_delta=%zu restored=yes\n",
                flame_changed, flame_attack_changed, flame_mirror_changed);
     }
     {
@@ -3230,7 +3239,7 @@ int main(int argc, char **argv)
                 view_projection, first, pixels, WIDTH * 4,
                 &viewport_quads) ||
             memcmp(first, second, pixels) != 0) goto cleanup;
-        printf("CSB V2.2 original Water Elemental: front_delta=%zu attack_delta=%zu mirror_delta=%zu restored=yes\n",
+        printf("CSB V2.2 Modern Water Elemental: front_delta=%zu attack_delta=%zu mirror_delta=%zu restored=yes\n",
                water_changed, water_attack_changed, water_mirror_changed);
     }
     {

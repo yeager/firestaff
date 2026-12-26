@@ -732,7 +732,7 @@ static int prepare_scene_actors(
                 int direction = (group->active_directions >> (member * 2)) & 3;
                 int delta = (runtime->party_dir - direction + 4) & 3;
                 int asset = csb_v22_shared_creature_index(group->creature_type);
-                int attack, pose, vertex_count;
+                int attack, pose, vertex_count, reflect, world_pose;
                 size_t capacity = CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES *
                                   CSB_V22_ACTOR_PACKET_VERTEX_FLOATS;
                 CSB_V22_ActorPacket *packet = &state->actor_packets[count];
@@ -762,6 +762,11 @@ static int prepare_scene_actors(
                         member, &rock_aspect)) return -1;
                     attack = rock_aspect == CSB_V22_F31_ROCKPILE_ATTACK;
                     break;
+                case 11:
+                    if (!csb_v22_black_flame_aspect_for_group_pc34(group,
+                        member, &flame_aspect, &mirror)) return -1;
+                    attack = flame_aspect == CSB_V22_F31_BLACK_FLAME_ATTACK;
+                    break;
                 case 13:
                     if (!csb_v22_couatl_aspect_for_group_pc34(group,
                         runtime->party_dir, member, &couatl_aspect, &mirror)) return -1;
@@ -786,6 +791,11 @@ static int prepare_scene_actors(
                     if (!csb_v22_giant_wasp_aspect_for_group_pc34(group,
                         runtime->party_dir, member, &wasp_aspect, &mirror)) return -1;
                     attack = wasp_aspect == CSB_V22_F31_GIANT_WASP_ATTACK;
+                    break;
+                case 20:
+                    if (!csb_v22_water_elemental_aspect_for_group_pc34(group,
+                        member, &water_aspect, &mirror)) return -1;
+                    attack = water_aspect == CSB_V22_F31_WATER_ELEMENTAL_ATTACK;
                     break;
                 case 21:
                     if (!csb_v22_oitu_aspect_for_group_pc34(group,
@@ -814,6 +824,11 @@ static int prepare_scene_actors(
                     break;
                 }
                 pose = asset * 8 + delta * 2 + attack;
+                /* These two source aspects have only front/attack images.
+                 * Preserve their explicit mirror bit in the 3D placement. */
+                reflect = !!mirror && (group->creature_type == 11 ||
+                                       group->creature_type == 20);
+                world_pose = reflect ? -(17 + pose) : 17 + pose;
                 if (!state->shared_templates[pose]) {
                     state->shared_templates[pose] = (float *)malloc(
                         capacity * sizeof(float));
@@ -844,19 +859,36 @@ static int prepare_scene_actors(
                     state->tripo_world[count] = (float *)malloc(
                         capacity * sizeof(float));
                 if (!state->tripo_world[count]) return -1;
-                if (state->tripo_world_pose[count] != 17 + pose ||
+                if (state->tripo_world_pose[count] != world_pose ||
                     state->tripo_world_x[count] != actor_x ||
                     state->tripo_world_z[count] != actor_z) {
                     memcpy(state->tripo_world[count], state->shared_templates[pose],
                            (size_t)vertex_count * 8u * sizeof(float));
+                    if (reflect) {
+                        /* Reverse each triangle after reflection to retain
+                         * front-face winding for the scene renderer. */
+                        for (int vertex = 0; vertex < vertex_count; vertex += 3) {
+                            float *a = state->tripo_world[count] + (vertex+1)*8;
+                            float *b = state->tripo_world[count] + (vertex+2)*8;
+                            for (int component = 0; component < 8; ++component) {
+                                float tmp = a[component];
+                                a[component] = b[component];
+                                b[component] = tmp;
+                            }
+                        }
+                    }
                     for (int vertex = 0; vertex < vertex_count; ++vertex) {
+                        if (reflect) {
+                            state->tripo_world[count][vertex*8] *= -1;
+                            state->tripo_world[count][vertex*8+5] *= -1;
+                        }
                         state->tripo_world[count][vertex*8] += actor_x;
                         state->tripo_world[count][vertex*8+2] += actor_z;
                         if (group->creature_type == 17)
                             /* D1C uses the elevated source coordinate set. */
                             state->tripo_world[count][vertex*8+1] += 0.26f;
                     }
-                    state->tripo_world_pose[count] = 17 + pose;
+                    state->tripo_world_pose[count] = world_pose;
                     state->tripo_world_x[count] = actor_x;
                     state->tripo_world_z[count] = actor_z;
                 }
@@ -868,7 +900,8 @@ static int prepare_scene_actors(
                            (size_t)vertex_count * 8u * sizeof(float));
                     packet->extended_vertices = NULL;
                 }
-                packet->extended_shape_id = UINT32_C(0x53485200) + (uint32_t)pose;
+                packet->extended_shape_id = UINT32_C(0x53485200) +
+                    (uint32_t)pose + (reflect ? UINT32_C(0x10000) : 0);
                 draws[count].packet = packet;
                 draws[count].rgba = state->shared_rgba[asset];
                 draws[count].rgba_size = CSB_V22_SHARED_TEXTURE_BYTES;

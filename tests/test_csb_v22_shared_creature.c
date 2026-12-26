@@ -13,7 +13,7 @@ int main(void)
     float *reference = malloc(capacity * sizeof(float));
     uint8_t *texture = malloc(CSB_V22_SHARED_TEXTURE_BYTES);
     uint8_t palette[16][3] = {{0}};
-    const int types[] = {0, 2, 4, 6, 7, 13, 14, 15, 16, 17, 21, 22, 23, 24, 26};
+    const int types[] = {0, 2, 4, 6, 7, 11, 13, 14, 15, 16, 17, 20, 21, 22, 23, 24, 26};
     assert(vertices && reference && texture);
     palette[3][0] = 27; palette[3][1] = 9;
     palette[8][0] = 63;
@@ -41,13 +41,25 @@ int main(void)
                 for (int i = 0; i < count; ++i) {
                     const float *v = vertices + i*8;
                     for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
-                    assert(v[1] >= -0.0001f && v[1] <= 1.08f);
+                    assert(v[1] >= -0.0001f && v[1] <= 1.10f);
                     assert(v[3] > 0 && v[3] < 1 && v[4] > 0 && v[4] < 1);
                     float length = v[5]*v[5]+v[6]*v[6]+v[7]*v[7];
                     assert(fabsf(length - 1) < 0.01f);
                 }
             }
         assert(!csb_v22_shared_creature_build(type, 4, 0, vertices, capacity, &count));
+        if (type == 11 || type == 20) {
+            float front_height = 0, attack_height = 0;
+            assert(csb_v22_shared_creature_build(type, 2, 0, reference, capacity, &count));
+            for (int i = 0; i < count; ++i)
+                front_height = fmaxf(front_height, reference[i*8+1]);
+            assert(csb_v22_shared_creature_build(type, 2, 1, vertices, capacity, &count));
+            for (int i = 0; i < count; ++i)
+                attack_height = fmaxf(attack_height, vertices[i*8+1]);
+            float ratio = attack_height / front_height;
+            float expected = type == 11 ? 99.0f/80.0f : 80.0f/26.0f;
+            assert(fabsf(ratio - expected) < 0.001f);
+        }
         assert(!csb_v22_shared_creature_build(type, 0, 0, vertices, 1, &count));
         assert(!csb_v22_shared_creature_texture(type, palette, texture, CSB_V22_SHARED_TEXTURE_BYTES-1));
         assert(csb_v22_shared_creature_texture(type, palette, texture, CSB_V22_SHARED_TEXTURE_BYTES));

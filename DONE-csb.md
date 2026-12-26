@@ -1,3 +1,18 @@
+## CSB Modern Black Flame and Water Elemental
+
+Modern now uses the shared volumetric models for Black Flame and Water
+Elemental. ReDMCSB G0219 selects M618+33/34 and M618+67/68. The F31
+front and attack images measure 53 by 80 and 64 by 99 for the flame,
+and 95 by 26 and 85 by 80 for water. The adapter applies the corresponding
+height changes and preserves the source mirror bit with corrected normals
+and triangle winding. The active palette supplies the material colors.
+
+The local geometry test checks the height ratios and unit normals. The
+F31E/J GPU probes passed on hardware and Mesa for front, side, rear,
+attack and mirror changes, with exact source-scene restoration. The
+models are shared interpretations of the original artwork. Matched
+interactive emulator comparisons and material review remain open.
+
 ## CSB PC-9801 extended pcrecomp comparison
 
 The local original 3.1 HDM yielded the same SHA-256-verified CSB.EXE

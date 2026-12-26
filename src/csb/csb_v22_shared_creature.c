@@ -12,9 +12,11 @@ static const struct {
 } shared_creatures[CSB_V22_SHARED_CREATURE_COUNT] = {
     {0, 84, {9,3,0,11}}, {2, 48, {4,14,0,15}},
     {4, 64, {1,2,0,15}}, {6, 60, {6,3,0,7}},
-    {7, 43, {1,12,0,13}}, {13, 96, {6,14,0,4}},
+    {7, 43, {1,12,0,13}}, {11, 80, {1,8,0,11}},
+    {13, 96, {6,14,0,4}},
     {14, 49, {1,12,0,11}}, {15, 59, {10,5,0,9}},
     {16, 80, {9,10,0,14}}, {17, 34, {3,5,0,8}},
+    {20, 80, {14,9,13,15}},
     {21, 77, {10,9,0,2}}, {22, 87, {5,3,0,8}},
     {23, 97, {12,1,0,9}}, {24, 94, {9,10,0,8}},
     {26, 90, {13,2,0,15}}
@@ -50,6 +52,10 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
     sn = sine[delta];
     /* The nominal Mummy reference is 82 pixels for 0.9 scene units. */
     const float scale = (0.9f * shared_creatures[asset].height / 82.0f) / 1.8f;
+    /* F31 M618+33/34 and +67/68 show the flame rising from 80 to
+     * 99 rows and the water elemental from 26 to 80 rows. */
+    const float rise = type == 11 ? (attack ? 99.0f/80.0f : 1.0f) :
+                       type == 20 ? (attack ? 1.0f : 26.0f/80.0f) : 1.0f;
     for (unsigned i = 0; i < mesh->indexCount; ++i) {
         const unsigned index = mesh->indices[i];
         if (index >= mesh->vertexCount) { free(mesh); return 0; }
@@ -60,14 +66,19 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
             return 0;
         }
         out[0] = scale * (cs*v->x + sn*v->z);
-        out[1] = scale * v->y;
+        out[1] = scale * v->y * rise;
         out[2] = scale * (-sn*v->x + cs*v->z);
         out[3] = (v->material*144.0f + 1.5f +
                   141.0f*fminf(1, fmaxf(0, v->u))) / 576.0f;
         out[4] = (1.5f + 381.0f*fminf(1, fmaxf(0, v->v))) / 384.0f;
-        out[5] = cs*v->nx + sn*v->nz;
-        out[6] = v->ny;
-        out[7] = -sn*v->nx + cs*v->nz;
+        float nx = cs*v->nx + sn*v->nz;
+        float ny = v->ny / rise;
+        float nz = -sn*v->nx + cs*v->nz;
+        float length = sqrtf(nx*nx + ny*ny + nz*nz);
+        if (!(length > 0) || !isfinite(length)) { free(mesh); return 0; }
+        out[5] = nx / length;
+        out[6] = ny / length;
+        out[7] = nz / length;
     }
     *vertex_count = (int)mesh->indexCount;
     free(mesh);
