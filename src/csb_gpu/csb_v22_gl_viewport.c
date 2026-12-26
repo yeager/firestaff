@@ -431,6 +431,49 @@ static int prepare_gem_actor(CSB_V22_GLViewportState *state, int subtype,
     return 1;
 }
 
+static int prepare_amulet_or_skin(CSB_V22_GLViewportState *state, int skin,
+    int flying, float x, float z, const uint8_t palette[16][3],
+    CSB_V22_ActorPacket *packet, CSB_V22_GLActorDraw *draw)
+{
+    const size_t capacity = CSB_V22_ACTOR_PACKET_MAX_VERTICES * 8u;
+    float **shape = skin ? &state->waterskin_template : &state->amulet_template;
+    int *vertices = skin ? &state->waterskin_vertex_count : &state->amulet_vertex_count;
+    int *valid = skin ? &state->waterskin_texture_valid : &state->amulet_texture_valid;
+    uint64_t *id = skin ? &state->waterskin_texture_id : &state->amulet_texture_id;
+    uint8_t *color = skin ? state->waterskin_color : state->amulet_color;
+    uint8_t *detail = skin ? state->waterskin_detail : state->amulet_detail;
+    if (!*shape) {
+        *shape = malloc(capacity * sizeof(float));
+        if (!*shape || !(skin ? csb_v22_waterskin_build(*shape, capacity, vertices)
+                             : csb_v22_amulet_build(*shape, capacity, vertices))) {
+            free(*shape);
+            *shape = NULL;
+            return 0;
+        }
+    }
+    if (!*valid) {
+        if (!(skin ? csb_v22_waterskin_textures(palette, color, detail,
+                         sizeof(state->waterskin_color))
+                   : csb_v22_amulet_textures(palette, color, detail,
+                         sizeof(state->amulet_color))) ||
+            ++state->next_texture_id == 0) return 0;
+        *id = state->next_texture_id;
+        *valid = 1;
+    }
+    place_small_object(packet, *shape, *vertices, flying, x, z);
+    packet->extended_shape_id = (skin ? UINT32_C(0x534b494e) :
+        UINT32_C(0x414d554c)) + (unsigned)!!flying;
+    draw->packet = packet;
+    draw->rgba = color;
+    draw->detail_rgba = detail;
+    draw->rgba_size = draw->detail_size = CSB_V22_CHEST_TEXTURE_BYTES;
+    draw->texture_id = *id;
+    draw->width = CSB_V22_CHEST_TEXTURE_WIDTH;
+    draw->height = CSB_V22_CHEST_TEXTURE_HEIGHT;
+    draw->metallic = skin ? 0.0f : 0.55f;
+    return 1;
+}
+
 static int prepare_coin_actor(CSB_V22_GLViewportState *state, int silver,
     int flying, float x, float z, const uint8_t palette[16][3],
     CSB_V22_ActorPacket *packet, CSB_V22_GLActorDraw *draw)
@@ -934,44 +977,9 @@ static int prepare_scene_actors(
             if (group->type == 10 &&
                 (group->object_subtype == 2 || group->object_subtype == 3) &&
                 native_graphic == 514) {
-                const size_t capacity = CSB_V22_ACTOR_PACKET_MAX_VERTICES * 8u;
-                CSB_V22_ActorPacket *packet = &state->actor_packets[count];
-                if (!state->amulet_template) {
-                    state->amulet_template = malloc(capacity * sizeof(float));
-                    if (!state->amulet_template ||
-                        !csb_v22_amulet_build(state->amulet_template, capacity,
-                                               &state->amulet_vertex_count)) {
-                        free(state->amulet_template);
-                        state->amulet_template = NULL;
-                        return -1;
-                    }
-                }
-                if (!state->amulet_texture_valid) {
-                    if (!csb_v22_amulet_textures(active_palette_rgb6,
-                            state->amulet_color, state->amulet_detail,
-                            sizeof(state->amulet_color)) ||
-                        ++state->next_texture_id == 0) return -1;
-                    state->amulet_texture_id = state->next_texture_id;
-                    state->amulet_texture_valid = 1;
-                }
-                packet->vertex_count = state->amulet_vertex_count;
-                packet->extended_vertices = NULL;
-                packet->extended_shape_id = UINT32_C(0x414d554c);
-                memcpy(packet->vertices, state->amulet_template,
-                       (size_t)packet->vertex_count * 8u * sizeof(float));
-                for (int vertex = 0; vertex < packet->vertex_count; ++vertex) {
-                    packet->vertices[vertex*8] += actor_x;
-                    packet->vertices[vertex*8+2] += actor_z;
-                }
-                draws[count].packet = packet;
-                draws[count].rgba = state->amulet_color;
-                draws[count].rgba_size = sizeof(state->amulet_color);
-                draws[count].detail_rgba = state->amulet_detail;
-                draws[count].detail_size = sizeof(state->amulet_detail);
-                draws[count].texture_id = state->amulet_texture_id;
-                draws[count].width = CSB_V22_CHEST_TEXTURE_WIDTH;
-                draws[count].height = CSB_V22_CHEST_TEXTURE_HEIGHT;
-                draws[count].metallic = 0.55f;
+                if (!prepare_amulet_or_skin(state, 0, 0, actor_x, actor_z,
+                        active_palette_rgb6, &state->actor_packets[count],
+                        &draws[count])) return -1;
                 draws[count].actor_key =
                     (((uint32_t)group->handle & 0x3fffu) << 2) | 1u;
                 ++count;
@@ -979,43 +987,9 @@ static int prepare_scene_actors(
             }
             if (group->type == 10 && group->object_subtype == 1 &&
                 native_graphic == 505) {
-                const size_t capacity = CSB_V22_ACTOR_PACKET_MAX_VERTICES * 8u;
-                CSB_V22_ActorPacket *packet = &state->actor_packets[count];
-                if (!state->waterskin_template) {
-                    state->waterskin_template = malloc(capacity * sizeof(float));
-                    if (!state->waterskin_template ||
-                        !csb_v22_waterskin_build(state->waterskin_template, capacity,
-                                                 &state->waterskin_vertex_count)) {
-                        free(state->waterskin_template);
-                        state->waterskin_template = NULL;
-                        return -1;
-                    }
-                }
-                if (!state->waterskin_texture_valid) {
-                    if (!csb_v22_waterskin_textures(active_palette_rgb6,
-                            state->waterskin_color, state->waterskin_detail,
-                            sizeof(state->waterskin_color)) ||
-                        ++state->next_texture_id == 0) return -1;
-                    state->waterskin_texture_id = state->next_texture_id;
-                    state->waterskin_texture_valid = 1;
-                }
-                packet->vertex_count = state->waterskin_vertex_count;
-                packet->extended_vertices = NULL;
-                packet->extended_shape_id = UINT32_C(0x534b494e);
-                memcpy(packet->vertices, state->waterskin_template,
-                       (size_t)packet->vertex_count * 8u * sizeof(float));
-                for (int vertex = 0; vertex < packet->vertex_count; ++vertex) {
-                    packet->vertices[vertex*8] += actor_x;
-                    packet->vertices[vertex*8+2] += actor_z;
-                }
-                draws[count].packet = packet;
-                draws[count].rgba = state->waterskin_color;
-                draws[count].rgba_size = sizeof(state->waterskin_color);
-                draws[count].detail_rgba = state->waterskin_detail;
-                draws[count].detail_size = sizeof(state->waterskin_detail);
-                draws[count].texture_id = state->waterskin_texture_id;
-                draws[count].width = CSB_V22_CHEST_TEXTURE_WIDTH;
-                draws[count].height = CSB_V22_CHEST_TEXTURE_HEIGHT;
+                if (!prepare_amulet_or_skin(state, 1, 0, actor_x, actor_z,
+                        active_palette_rgb6, &state->actor_packets[count],
+                        &draws[count])) return -1;
                 draws[count].actor_key =
                     (((uint32_t)group->handle & 0x3fffu) << 2) | 1u;
                 ++count;
@@ -1436,6 +1410,18 @@ static int prepare_scene_actors(
                      native_graphic == 500)) {
                     if (!prepare_key_or_scroll(state, object.thing_type == 7,
                             object.thing_type == 10 && object.subtype_index >= 17,
+                            1, actor_x, actor_z, active_palette_rgb6,
+                            &state->actor_packets[count], &draws[count])) return -1;
+                    draws[count].actor_key =
+                        (((uint32_t)group->handle & 0x3fffu) << 2) | 1u;
+                    ++count;
+                    continue;
+                }
+                if (object.thing_type == 10 &&
+                    ((object.subtype_index == 1 && native_graphic == 505) ||
+                     ((object.subtype_index == 2 || object.subtype_index == 3) &&
+                      native_graphic == 514))) {
+                    if (!prepare_amulet_or_skin(state, object.subtype_index == 1,
                             1, actor_x, actor_z, active_palette_rgb6,
                             &state->actor_packets[count], &draws[count])) return -1;
                     draws[count].actor_key =

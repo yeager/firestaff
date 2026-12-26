@@ -1,3 +1,14 @@
+## CSB Modern flying waterskins and amulets
+
+F31 C10 subtypes 1–3 select graphics 505 and 514. The projectile
+pass now uses the same leather body or chain and pendant as the floor
+pass, with a tilted transform and rotated normals.
+
+The local shared-item test and F31E/J hardware and Mesa probes passed.
+The probes confirm source admission and visible changes in a source
+cell for each subtype. Natural flight orientation and close-up
+materials remain unverified.
+
 ## CSB Modern flying gems
 
 F31 C10 subtypes 26–28 select graphics 559, 560 and 526. The
