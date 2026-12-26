@@ -6058,11 +6058,12 @@ Modern presentation. Higher target resolution alone cannot add source detail.
 The viewport now retains successful source creature blits in draw order and
 the volume adapter accepts their selected frames and expands their local
 palettes to RGBA. Accepted frames now carry
-pose- and generation-bound copies into the live scene snapshot. Bind these
-receipts to the Modern GPU viewport. The preview currently falls back to
-V1 when creatures are visible. Verify occlusion, animation, mirroring
-and performance against matched original poses for every admitted creature type. The volume adapter
-alone does not establish live rendering coverage.
+pose- and generation-bound copies into the live scene snapshot. The optional
+GPU preview now draws source-derived creature volumes for eligible frames.
+Verify occlusion, animation, mirroring and performance against matched
+original poses for every admitted creature type. Frames with unresolved
+overlays or nearer intersecting walls still fall back to V1. Extend ordered
+composition to these cases before claiming complete live coverage.
 
 ## Live creature attacks
 

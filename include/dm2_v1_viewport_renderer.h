@@ -1598,6 +1598,7 @@ typedef struct {
     int flip_mirror;
     int render_frame;
     int draw_order;
+    int source_pass; /* source dungeon traversal pass, or -1 if unproven */
 } DM2_V1_CreatureAssetBlit;
 
 typedef struct {

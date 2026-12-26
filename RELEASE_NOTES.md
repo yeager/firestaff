@@ -1,6 +1,9 @@
 # Unreleased development notes
 
 - Correct Modern DM1 Demon profile facing and reshape its coiled Bob model.
+- The experimental DM2 Modern GPU preview draws eligible source-derived
+  creature volumes with cached meshes and textures. Unsupported compositions
+  retain the V1 viewport.
 
 - Bind the DM2 Modern scene snapshot to the accepted frame’s creature blits.
 - Expand DM2 Modern creature frames with their original local palettes.

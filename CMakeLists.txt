@@ -8656,6 +8656,8 @@ list(REMOVE_ITEM DM2_V2_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/src/dm2/dm2_v2_smooth_movement.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/dm2/dm2_v2_viewport_renderer.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/dm2/dm2_v2_gpu_scene.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/dm2/dm2_v2_gpu_creature.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/dm2/dm2_v2_gpu_live_creatures.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/dm2/dm2_v2_gpu_frame_owner.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/dm2/dm2_v2_gpu_door_material.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/dm2/dm2_v2_gpu_rgba_material.c"
@@ -8694,6 +8696,8 @@ option(FIRESTAFF_EXPERIMENTAL_DM2_GPU_SCENE "Build the DM2 V2 GPU scene prototyp
 if(FIRESTAFF_EXPERIMENTAL_DM2_GPU_SCENE)
     add_library(firestaff_dm2_v2_gpu_scene STATIC
         src/dm2/dm2_v2_gpu_scene.c
+        src/dm2/dm2_v2_gpu_creature.c
+        src/dm2/dm2_v2_gpu_live_creatures.c
         src/dm2/dm2_v2_gpu_frame_owner.c
         src/dm2/dm2_v2_gpu_door_material.c
         src/dm2/dm2_v2_gpu_rgba_material.c
@@ -8730,6 +8734,26 @@ if(FIRESTAFF_EXPERIMENTAL_DM2_GPU_SCENE)
         set(DM2_DOOR_FRAG_SPV "${CMAKE_CURRENT_BINARY_DIR}/dm2_v2_door_panel.frag.spv")
         set(DM2_SCENE_VERT_SPV "${CMAKE_CURRENT_BINARY_DIR}/dm2_v2_scene.vert.spv")
         set(DM2_SCENE_FRAG_SPV "${CMAKE_CURRENT_BINARY_DIR}/dm2_v2_scene.frag.spv")
+        set(DM2_CREATURE_VERT_SPV "${CMAKE_CURRENT_BINARY_DIR}/dm2_v2_creature.vert.spv")
+        add_custom_command(OUTPUT "${DM2_CREATURE_VERT_SPV}"
+            COMMAND "${FIRESTAFF_GLSLANG_VALIDATOR}" -V -S vert
+                    -o "${DM2_CREATURE_VERT_SPV}"
+                    "${CMAKE_CURRENT_SOURCE_DIR}/shaders/dm2_v2_creature.vert.glsl"
+            DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/shaders/dm2_v2_creature.vert.glsl")
+        add_custom_target(dm2_v2_creature_shaders
+            DEPENDS "${DM2_CREATURE_VERT_SPV}")
+        set(DM2_CREATURE_EMBEDDED_H
+            "${CMAKE_CURRENT_BINARY_DIR}/dm2_v2_creature_embedded.h")
+        add_custom_command(OUTPUT "${DM2_CREATURE_EMBEDDED_H}"
+            COMMAND "${Python3_EXECUTABLE}"
+                    "${CMAKE_CURRENT_SOURCE_DIR}/tools/embed_dm2_scene_spirv.py"
+                    "${DM2_CREATURE_EMBEDDED_H}"
+                    "${DM2_CREATURE_VERT_SPV}" "${DM2_SCENE_FRAG_SPV}"
+                    dm2_v2_creature
+            DEPENDS "${DM2_CREATURE_VERT_SPV}" "${DM2_SCENE_FRAG_SPV}"
+                    "${CMAKE_CURRENT_SOURCE_DIR}/tools/embed_dm2_scene_spirv.py")
+        add_custom_target(dm2_v2_creature_embedded
+            DEPENDS "${DM2_CREATURE_EMBEDDED_H}")
         add_custom_command(OUTPUT "${DM2_DOOR_VERT_SPV}"
             COMMAND "${FIRESTAFF_GLSLANG_VALIDATOR}" -V -S vert
                     -o "${DM2_DOOR_VERT_SPV}"
@@ -8768,6 +8792,23 @@ if(FIRESTAFF_EXPERIMENTAL_DM2_GPU_SCENE)
             DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/shaders/dm2_v2_scene.frag.glsl")
         add_custom_target(dm2_v2_scene_shaders
             DEPENDS "${DM2_SCENE_VERT_SPV}" "${DM2_SCENE_FRAG_SPV}")
+        add_executable(test_dm2_v2_gpu_creature
+            tests/test_dm2_v2_gpu_creature.c)
+        target_link_libraries(test_dm2_v2_gpu_creature PRIVATE
+            firestaff_dm2_v2_gpu_scene SDL3::SDL3)
+        add_dependencies(test_dm2_v2_gpu_creature
+            dm2_v2_creature_shaders dm2_v2_scene_shaders)
+        add_test(NAME dm2_v2_gpu_creature COMMAND test_dm2_v2_gpu_creature)
+        set_tests_properties(dm2_v2_gpu_creature PROPERTIES
+            SKIP_RETURN_CODE 77
+            ENVIRONMENT "SDL_VIDEODRIVER=offscreen;FIRESTAFF_DM2_CREATURE_VERT_SPV=${DM2_CREATURE_VERT_SPV};FIRESTAFF_DM2_SCENE_VERT_SPV=${DM2_SCENE_VERT_SPV};FIRESTAFF_DM2_SCENE_FRAG_SPV=${DM2_SCENE_FRAG_SPV}"
+            LABELS "dm2;gpu;creature;offscreen;skip-safe")
+        add_test(NAME dm2_v2_gpu_creature_real_media
+            COMMAND test_dm2_v2_gpu_creature --real-media)
+        set_tests_properties(dm2_v2_gpu_creature_real_media PROPERTIES
+            SKIP_RETURN_CODE 77
+            ENVIRONMENT "SDL_VIDEODRIVER=offscreen;FIRESTAFF_DM2_CREATURE_VERT_SPV=${DM2_CREATURE_VERT_SPV};FIRESTAFF_DM2_SCENE_VERT_SPV=${DM2_SCENE_VERT_SPV};FIRESTAFF_DM2_SCENE_FRAG_SPV=${DM2_SCENE_FRAG_SPV};FIRESTAFF_DM2_DATA_DIR=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/data"
+            LABELS "dm2;gpu;creature;offscreen;real-media;skip-safe")
         set(DM2_SCENE_EMBEDDED_H
             "${CMAKE_CURRENT_BINARY_DIR}/dm2_v2_scene_embedded.h")
         add_custom_command(OUTPUT "${DM2_SCENE_EMBEDDED_H}"
@@ -9384,7 +9425,7 @@ if(TARGET dm2_v2_scene_embedded)
         "${CMAKE_CURRENT_BINARY_DIR}")
     target_compile_definitions(firestaff_m11 PRIVATE
         FIRESTAFF_EXPERIMENTAL_DM2_GPU_SCENE=1)
-    add_dependencies(firestaff_m11 dm2_v2_scene_embedded)
+    add_dependencies(firestaff_m11 dm2_v2_scene_embedded dm2_v2_creature_embedded)
 endif()
 if(TARGET dm2_v2_wall_panel_embedded)
     add_dependencies(firestaff_m11 dm2_v2_wall_panel_embedded)
@@ -21176,8 +21217,23 @@ if(BUILD_TESTING)
             firestaff_dm2_v2_gpu_scene SDL3::SDL3)
         target_compile_definitions(test_dm2_v1_dos_m11_new_game_real_media
             PRIVATE FIRESTAFF_DM2_V2_GPU_DOOR_TEST=1)
+        add_test(NAME dm2_v2_live_creature_scene_dos_real_media
+            COMMAND test_dm2_v1_dos_m11_new_game_real_media
+                    --v2-live-creature-scene-only)
+        set_tests_properties(dm2_v2_live_creature_scene_dos_real_media PROPERTIES
+            SKIP_RETURN_CODE 77
+            ENVIRONMENT "FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip"
+            LABELS "dm2;gpu;creature;live-frame;dos;real-media;skip-safe")
+        add_test(NAME dm2_v2_live_creature_gpu_dos_real_media
+            COMMAND test_dm2_v1_dos_m11_new_game_real_media
+                    --v2-live-creature-gpu-only)
+        set_tests_properties(dm2_v2_live_creature_gpu_dos_real_media PROPERTIES
+            SKIP_RETURN_CODE 77
+            ENVIRONMENT "SDL_VIDEODRIVER=offscreen;FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip;FIRESTAFF_DM2_CREATURE_VERT_SPV=${DM2_CREATURE_VERT_SPV};FIRESTAFF_DM2_SCENE_VERT_SPV=${DM2_SCENE_VERT_SPV};FIRESTAFF_DM2_SCENE_FRAG_SPV=${DM2_SCENE_FRAG_SPV}"
+            LABELS "dm2;gpu;creature;live-frame;dos;offscreen;real-media;skip-safe")
         add_dependencies(test_dm2_v1_dos_m11_new_game_real_media
-            dm2_v2_door_panel_shaders dm2_v2_wall_panel_shaders)
+            dm2_v2_door_panel_shaders dm2_v2_wall_panel_shaders
+            dm2_v2_creature_shaders dm2_v2_scene_shaders)
         add_test(NAME dm2_v2_live_gpu_door_dos_real_media
             COMMAND test_dm2_v1_dos_m11_new_game_real_media
                     --v2-live-door-gpu-only)

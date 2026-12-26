@@ -8,6 +8,7 @@
  * snapshots and clears them on shutdown or when the preview is disabled. */
 int M11_Render_QueueDm2V2GpuSceneWithLiveWalls(
     const DM2_V2_LiveScene *scene,
+    DM2_V1_BootProfile *profile,
     const DM2_V1_ViewportM11FrameReceipt *frame,
     const DM2_V1_RuntimeFrameOwnershipReceipt *ownership,
     const uint8_t rgb8[256][3]);

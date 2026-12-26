@@ -6545,6 +6545,7 @@ int dm2_v1_viewport_creature_asset_blit(
     blit.flip_mirror = render->rect14_applied ? render->rect14_flip_mirror : 0;
     blit.render_frame = render_frame;
     blit.draw_order = render->creature_index;
+    blit.source_pass = -1;
     *out_blit = blit;
     return frame_w > 0 && dst_w > 0 && dst_h > 0;
 }
@@ -10128,6 +10129,10 @@ static int dm2_v1_render_creature_row(DM2_V1_ViewportState *s,
                                                         src_stride,
                                                         s->party_dir,
                                                         &blit)) {
+                    int source_pass;
+                    if (dm2_v1_indoor_creature_draw_key(
+                            s, c, &source_pass, NULL))
+                        blit.source_pass = source_pass;
                     dm2_v1_blit_scaled_material_bitmap_region_ex(
                         s, vp,
                         stride,

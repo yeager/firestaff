@@ -26,6 +26,7 @@
 #include "dm2_v2_scene_wall_bindings.h"
 #ifdef FIRESTAFF_DM2_V2_GPU_DOOR_TEST
 #include "dm2_v2_gpu_door_material.h"
+#include "dm2_v2_gpu_live_creatures.h"
 #include "dm2_v2_gpu_wall_material.h"
 #include "dm2_v2_gpu_wall_panel.h"
 #include "dm2_v2_gpu_panel_readback.h"
@@ -1453,6 +1454,174 @@ fail:
     dm2_v2_live_wall_batch_cache_destroy(&cache);
     return 0;
 }
+
+#ifdef FIRESTAFF_DM2_V2_GPU_DOOR_TEST
+static int dos_live_creature_gpu_draw(DM2_V1_BootProfile *profile,
+    const DM2_V2_LiveScene *live, const uint8_t rgb8[256][3])
+{
+    SDL_GPUDevice *device = NULL;
+    SDL_GPUTexture *color = NULL;
+    SDL_GPUTransferBuffer *download = NULL;
+    SDL_GPUCommandBuffer *commands = NULL;
+    SDL_GPUFence *fence = NULL;
+    DM2_V2_GPULiveCreatures *cache = NULL;
+    DM2_V2_GPUFrameOwner owner = {0};
+    DM2_V2_GPUSceneShaders shaders = {0};
+    DM2_V2_GPUSceneFrame light = {0};
+    SDL_GPUTextureCreateInfo ti = {0};
+    SDL_GPUTransferBufferCreateInfo bi = {0};
+    SDL_GPUColorTargetInfo target = {0};
+    SDL_GPUTextureRegion region = {0};
+    SDL_GPUTextureTransferInfo dest = {0};
+    SDL_GPUCopyPass *copy;
+    SDL_GPURenderPass *pass;
+    size_t vs_size = 0, fs_size = 0, cube_size = 0;
+    uint8_t *vs = read_shader(getenv("FIRESTAFF_DM2_CREATURE_VERT_SPV"), &vs_size);
+    uint8_t *fs = read_shader(getenv("FIRESTAFF_DM2_SCENE_FRAG_SPV"), &fs_size);
+    uint8_t *cube = read_shader(getenv("FIRESTAFF_DM2_SCENE_VERT_SPV"), &cube_size);
+    int result = 0;
+    if (!vs || !fs || !cube) goto done;
+    if (!SDL_InitSubSystem(SDL_INIT_VIDEO) ||
+        !(device = SDL_CreateGPUDevice(SDL_GPU_SHADERFORMAT_SPIRV, false, NULL))) {
+        result = 77;
+        goto done;
+    }
+    shaders.vertex_code = cube;
+    shaders.vertex_size = cube_size;
+    shaders.fragment_code = fs;
+    shaders.fragment_size = fs_size;
+    shaders.format = SDL_GPU_SHADERFORMAT_SPIRV;
+    if (!dm2_v2_gpu_scene_init(&owner.scene, device, 224, 136,
+            SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM, &shaders)) goto done;
+    ti.type = SDL_GPU_TEXTURETYPE_2D;
+    ti.format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
+    ti.usage = SDL_GPU_TEXTUREUSAGE_COLOR_TARGET;
+    ti.width = 224;
+    ti.height = 136;
+    ti.layer_count_or_depth = ti.num_levels = 1;
+    ti.sample_count = SDL_GPU_SAMPLECOUNT_1;
+    color = SDL_CreateGPUTexture(device, &ti);
+    bi.usage = SDL_GPU_TRANSFERBUFFERUSAGE_DOWNLOAD;
+    bi.size = 224 * 136 * 4;
+    download = SDL_CreateGPUTransferBuffer(device, &bi);
+    commands = SDL_AcquireGPUCommandBuffer(device);
+    if (!color || !download || !commands) goto done;
+    target.texture = color;
+    target.load_op = SDL_GPU_LOADOP_CLEAR;
+    target.store_op = SDL_GPU_STOREOP_STORE;
+    pass = SDL_BeginGPURenderPass(commands, &target, 1, NULL);
+    if (!pass) goto done;
+    SDL_EndGPURenderPass(pass);
+    if (!SDL_SubmitGPUCommandBuffer(commands)) {
+        commands = NULL;
+        goto done;
+    }
+    commands = NULL;
+    owner.device = device;
+    owner.color = color;
+    owner.presentation_scale = 1;
+    light.light_color[0] = light.light_color[1] = light.light_color[2] = 1;
+    light.roughness_exposure[0] = .7f;
+    light.roughness_exposure[1] = 1;
+    if (!dm2_v2_gpu_live_creatures_draw(&cache, &owner, profile, live,
+            rgb8, &light, vs, vs_size, fs, fs_size)) goto done;
+    commands = SDL_AcquireGPUCommandBuffer(device);
+    if (!commands || !(copy = SDL_BeginGPUCopyPass(commands))) goto done;
+    region.texture = color;
+    region.w = 224;
+    region.h = 136;
+    region.d = 1;
+    dest.transfer_buffer = download;
+    dest.pixels_per_row = 224;
+    dest.rows_per_layer = 136;
+    SDL_DownloadFromGPUTexture(copy, &region, &dest);
+    SDL_EndGPUCopyPass(copy);
+    fence = SDL_SubmitGPUCommandBufferAndAcquireFence(commands);
+    commands = NULL;
+    if (!fence || !SDL_WaitForGPUFences(device, true, &fence, 1)) goto done;
+    {
+        const uint8_t *pixels = SDL_MapGPUTransferBuffer(device, download, false);
+        if (!pixels) goto done;
+        for (int i = 0; i < 224 * 136; ++i)
+            if (pixels[i * 4 + 3]) { result = 1; break; }
+        SDL_UnmapGPUTransferBuffer(device, download);
+    }
+done:
+    if (commands) SDL_CancelGPUCommandBuffer(commands);
+    if (device) SDL_WaitForGPUIdle(device);
+    dm2_v2_gpu_live_creatures_destroy(&cache);
+    dm2_v2_gpu_scene_destroy(&owner.scene);
+    if (fence) SDL_ReleaseGPUFence(device, fence);
+    if (download) SDL_ReleaseGPUTransferBuffer(device, download);
+    if (color) SDL_ReleaseGPUTexture(device, color);
+    if (device) SDL_DestroyGPUDevice(device);
+    SDL_QuitSubSystem(SDL_INIT_VIDEO);
+    free(vs);
+    free(fs);
+    free(cube);
+    return result;
+}
+
+static int dos_live_creature_scene_check(M11_GameViewState *view,
+                                          uint8_t *framebuffer, int gpu)
+{
+    static const int dx[4] = {0, 1, 0, -1}, dy[4] = {-1, 0, 1, 0};
+    DM2_V1_BootProfile *profile = view->dm2BootProfile;
+    DM2_V1_DungeonData *dungeon = profile ? profile->dungeon_data : NULL;
+    DM2_V1_GameState *game = profile ? profile->dm2_state : NULL;
+    int sm, sx, sy, sd, found = 0, attempts = 0;
+    if (!dungeon || !game ||
+        !dm2_v1_runtime_get_party_pose(&sm, &sx, &sy, &sd)) return 0;
+    for (int map = 0; map < dungeon->level_count && !found && attempts < 256; ++map)
+        for (int y = 0; y < dungeon->level_heights[map] && !found; ++y)
+            for (int x = 0; x < dungeon->level_widths[map] && !found; ++x) {
+                int first = dm2_v1_dungeon_get_first_thing(dungeon, map, x, y);
+                if (first < 0 || dm2_v1_dungeon_find_thing_of_type(
+                        dungeon, (uint16_t)first, 4, 1024) < 0) continue;
+                for (int dir = 0; dir < 4 && !found; ++dir)
+                    for (int distance = 1; distance <= 3 && !found; ++distance) {
+                        int px = x - dx[dir] * distance;
+                        int py = y - dy[dir] * distance;
+                        DM2_V2_LiveScene scene;
+                        DM2_V1_ViewportM11FrameReceipt frame = {0};
+                        DM2_V1_RuntimeFrameOwnershipReceipt ownership = {0};
+                        DM2_V2_LiveWallBatch walls = {0};
+                        uint8_t rgb8[256][3];
+                        if (dm2_v1_dungeon_get_square_type(dungeon, map, px, py) != 1)
+                            continue;
+                        ++attempts;
+                        dm2_v1_runtime_set_position(map, px, py, dir);
+                        game->current_level = map;
+                        view->dm2State.party_x = px;
+                        view->dm2State.party_y = py;
+                        view->dm2State.party_dir = dir;
+                        M11_GameView_Draw(view, framebuffer, M11_FB_WIDTH, M11_FB_HEIGHT);
+                        if (view->dm2LastRuntimeFrameAccepted &&
+                            dm2_v1_runtime_last_m11_frame_receipt(&frame) &&
+                            dm2_v1_runtime_last_frame_ownership(&ownership) &&
+                            ownership.creature_gdat_blits > 0 &&
+                            dm2_v2_live_scene_capture(profile, &scene) &&
+                            M11_Render_CopyIndexedPaletteRgb8(rgb8) &&
+                            dm2_v2_live_wall_batch_capture(&frame, &ownership,
+                                (const uint8_t (*)[3])rgb8, &walls))
+                            if (dm2_v2_gpu_live_creatures_eligible(
+                                    &scene, &frame, &ownership, &walls))
+                                found = gpu ? dos_live_creature_gpu_draw(
+                                    profile, &scene, (const uint8_t (*)[3])rgb8) : 1;
+                        dm2_v2_live_wall_batch_destroy(&walls);
+                    }
+            }
+    dm2_v1_runtime_set_position(sm, sx, sy, sd);
+    game->current_level = sm;
+    view->dm2State.party_x = sx;
+    view->dm2State.party_y = sy;
+    view->dm2State.party_dir = sd;
+    if (found == 77) puts("SKIP: SDL GPU unavailable");
+    else if (found) puts("PASS: authentic DM2 creature scene admitted for GPU composition");
+    else fprintf(stderr, "FAIL: no eligible creature scene in %d poses\n", attempts);
+    return found;
+}
+#endif
 
 static int dos_new_game_v2_live_wall_batch_check(
     M11_GameViewState *view, uint8_t *framebuffer, int sample_gpu)
@@ -7465,6 +7634,15 @@ int main(int argc, char **argv)
             M11_GameView_Shutdown(&view);
             return 1;
         }
+#ifdef FIRESTAFF_DM2_V2_GPU_DOOR_TEST
+    if (argc == 2 && (strcmp(argv[1], "--v2-live-creature-scene-only") == 0 ||
+                      strcmp(argv[1], "--v2-live-creature-gpu-only") == 0)) {
+        int ok = dos_live_creature_scene_check(&view, framebuffer,
+            strcmp(argv[1], "--v2-live-creature-gpu-only") == 0);
+        M11_GameView_Shutdown(&view);
+        return ok == 77 ? 77 : ok ? 0 : 1;
+    }
+#endif
     if (argc == 2 && strcmp(argv[1], "--outdoor-map41-frame-only") == 0) {
         int ok = dos_outdoor_map41_frame_check(&view, framebuffer);
         if (!ok) fputs("FAIL: DOS map-41 outdoor GDAT frame was rejected\n",

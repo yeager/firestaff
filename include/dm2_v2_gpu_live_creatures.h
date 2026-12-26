@@ -1,0 +1,24 @@
+#ifndef FIRESTAFF_DM2_V2_GPU_LIVE_CREATURES_H
+#define FIRESTAFF_DM2_V2_GPU_LIVE_CREATURES_H
+
+#include "dm2_v2_gpu_frame_owner.h"
+#include "dm2_v2_live_scene.h"
+
+/* Opaque renderer-owned cache. Clear before the GPU device is destroyed. */
+typedef struct DM2_V2_GPULiveCreatures DM2_V2_GPULiveCreatures;
+
+/* The current compositor admits only frames without intersecting wall panels
+ * or other unresolved overlays. It leaves unsupported frames to V1. */
+int dm2_v2_gpu_live_creatures_eligible(const DM2_V2_LiveScene *scene,
+    const DM2_V1_ViewportM11FrameReceipt *frame,
+    const DM2_V1_RuntimeFrameOwnershipReceipt *ownership,
+    const DM2_V2_LiveWallBatch *walls);
+int dm2_v2_gpu_live_creatures_draw(DM2_V2_GPULiveCreatures **cache,
+    DM2_V2_GPUFrameOwner *owner, DM2_V1_BootProfile *profile,
+    const DM2_V2_LiveScene *scene, const uint8_t rgb8[256][3],
+    const DM2_V2_GPUSceneFrame *lighting,
+    const void *vertex, size_t vertex_size,
+    const void *fragment, size_t fragment_size);
+void dm2_v2_gpu_live_creatures_destroy(DM2_V2_GPULiveCreatures **cache);
+
+#endif

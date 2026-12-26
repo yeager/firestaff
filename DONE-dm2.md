@@ -4594,3 +4594,15 @@ visible, until the GPU can compose them. The DOS batch test covers the guard.
 The creature adapter also expands source frames to RGBA with local palette,
 raw transparency and mirroring. Both orientations passed for 30 local
 creature images, including buffer-bound checks.
+## Experimental GPU creature composition
+
+The optional Modern GPU viewport draws eligible source-derived creature
+volumes after the wall pass. It binds the accepted frame's source rectangle,
+palette and mirror state and caches up to 32 frame meshes and textures.
+Overlapping walls are admitted only when source draw order places them
+behind the creature. Unsupported overlays retain the V1 presentation.
+
+The focused GPU test passed projection and depth readback and exercised
+the real-media cache. DOS New Game tests admitted an authentic creature
+frame and submitted it to the offscreen GPU. These checks do not establish
+matched DOS visual parity, full occlusion coverage or frame-time targets.
