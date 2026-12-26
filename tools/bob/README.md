@@ -1,14 +1,21 @@
 # Bob modeling sources
 
-Run Bob locally using its documented CLI. The DM2 creature volume study is an
-editable, synthetic proportion reference for Modern rendering. It is not a
-finished creature model or a runtime asset.
+Use Bob locally for authored models. Keep original game art and generated
+studies outside Git. GPT-6.3 Astra is the requested modeling agent.
+
+`creature_from_mask.py` creates an editable, source-shaped Bob relief study
+from a locally supplied RGBA PNG. The PNG must have the verified source palette
+and transparent background. This tool does not infer a color key. It retains
+holes and disconnected details and creates colored front surfaces. The study
+is a relief, with no inferred anatomy or animation. It is not a production
+creature mesh and is not loaded by the game.
 
 ```sh
-bob eval tools/bob/dm2_creature_volume.pipe --out /path/to/study.glb
+python3 tools/bob/creature_from_mask.py /local/source.png /local/study.pipe
+bob eval /local/study.pipe --out /local/study.glb
 ```
 
-The study uses Z-up coordinates. Firestaff's creature renderer uses Y-up
-coordinates and source-selected silhouettes. Convert coordinates and validate
-the silhouette and material before integrating an export. Keep generated
-previews and original game data outside Git.
+The script requires Pillow. Check Bob's solid diagnostics and compare the
+result with the source in multiple views before authoring an animated model.
+Bob uses Z-up coordinates. Convert to Firestaff's Y-up convention before
+integrating any production mesh.
