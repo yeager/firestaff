@@ -439,7 +439,8 @@ int M11_Dm1ModernProgressiveComposeAtScale(const M11_GameViewState *view,
     uint64_t *itemMask,int *panelBound)
 {
     if(scale!=4 && scale!=6 && scale!=8 && scale!=10 && scale!=12)return 0;
-    if(!view || !indexed || !rgba ||
+    if(!view || !indexed || !rgba || !view->world.dungeon ||
+       !view->world.dungeon->loaded ||
        view->presentationMode!=M12_PRESENTATION_V22_MODERN ||
        strcmp(view->sourceId,"dm1"))return 0;
     if(scale>4 &&
