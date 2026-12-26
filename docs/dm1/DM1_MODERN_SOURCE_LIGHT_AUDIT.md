@@ -210,3 +210,24 @@ flag described above. These measurements cover selected poses only.
 The source is screen-space and the gain can reduce independent lighting
 variation. Campaign coverage and motion quality remain unverified. The
 calibration stays opt-in.
+
+## Optional Mummy source luminance
+
+`FIRESTAFF_DM1_MODERN_MUMMY_SOURCE_LUMINANCE=1` calibrates the guarded
+source Mummy mesh and its CPU cutout using the original sprite's display
+luminance. It requires the source Mummy mesh admission and unit exposure.
+The same bounded ACES target correction used for static surfaces preserves
+the shaded RGB ratios. The GPU uses the authenticated screen-space cutout
+sample. The CPU uses the projected sprite sample. Switching the option
+invalidates temporal history.
+
+At original PC34 T447, Mummy RGB MAE changed from 28.349 to 19.655 on GL and
+28.270 to 19.683 on CPU. The HUD remained exact. The source cutout mask
+check passed. Enable `FIRESTAFF_DM1_MUMMY_SOURCE_LUMINANCE_PROBE=1` with
+the T447 art and Mummy host probes to compare these paths. The original
+T448 host check also passed with zero material and object mismatches and
+exact forced CPU fallback. Its whole-viewport metric did not resolve an
+additional improvement at three decimal places.
+
+This correction is opt-in. It can reduce independent shading variation,
+and animated poses and other creature types remain unverified.

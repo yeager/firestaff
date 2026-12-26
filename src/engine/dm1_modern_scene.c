@@ -58,6 +58,12 @@ static float source_luminance_hdr(unsigned value){
  return (-b+sqrtf(b*b+4.0f*a*0.14f*y))/(2.0f*a);
 }
 
+static void calibrate_source_luminance(float rgb[3],float target){
+ float luma=0.2126f*rgb[0]+0.7152f*rgb[1]+0.0722f*rgb[2];
+ float gain=limit(0.5f+0.5f*target/fmaxf(luma,0.00001f),0.6f,1.6f);
+ for(int c=0;c<3;c++)rgb[c]*=gain;
+}
+
 static const uint8_t *texel(const Dm1ModernTexture *t,float u,float v){
  int x,y;
  if(!t->rgba8||t->width<1||t->height<1||t->strideBytes<t->width*4)return NULL;
@@ -826,6 +832,9 @@ static void draw_primitives(const Dm1ModernScene *scene,const Dm1ModernCamera *c
                             float focal,const float *pointShadow,
                             EnvironmentDiffuseCache *environmentCache){
  int primitiveIndex;
+ float sourceTarget[256];
+ if(scene->sourceMummyLuminance)
+  for(unsigned i=0;i<256u;i++)sourceTarget[i]=source_luminance_hdr(i);
  for(primitiveIndex=0;primitiveIndex<scene->primitiveCount;primitiveIndex++){
   const Dm1ModernPrimitive *p=&scene->primitives[primitiveIndex];
   float deltaX=p->x-camera->x,deltaZ=p->z-camera->z;
@@ -873,6 +882,10 @@ static void draw_primitives(const Dm1ModernScene *scene,const Dm1ModernCamera *c
     float position[3]={p->x,p->y,p->z};
     shade(scene,p->materialId,facing,view,position,u,v,distance,
           pointShadow,sprite,color,normal,environmentCache);
+   }
+   if(scene->sourceMummyLuminance&&p->sourceMummyExtrusion&&sprite){
+    unsigned luma=(54u*sprite[0]+183u*sprite[1]+19u*sprite[2]+128u)>>8;
+    calibrate_source_luminance(color,sourceTarget[luma]);
    }
    for(c=0;c<3;c++){
     frame->hdrRgb[index*3+c]=color[c];
@@ -1072,11 +1085,8 @@ int dm1_modern_scene_render(const Dm1ModernScene *s,const Dm1ModernCamera *camer
      size_t at=(i/(size_t)frame->width/2u)*s->sourceSurfaceOwnerStride+
                (i%(size_t)frame->width/2u);
      if(s->sourceSurfaceOwner[at]){
-      float *rgb=frame->hdrRgb+i*3u;
-      float luma=0.2126f*rgb[0]+0.7152f*rgb[1]+0.0722f*rgb[2];
-      float gain=limit(0.5f+0.5f*target[s->sourceSurfaceLuminance[at]]/
-                       fmaxf(luma,0.00001f),0.6f,1.6f);
-      for(int c=0;c<3;c++)rgb[c]*=gain;
+      calibrate_source_luminance(frame->hdrRgb+i*3u,
+          target[s->sourceSurfaceLuminance[at]]);
      }
     }
    }

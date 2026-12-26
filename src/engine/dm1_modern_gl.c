@@ -298,6 +298,7 @@ static const char fragment_shader[]=
  "uniform vec3 sourceWallColor,sourceFloorColor,sourceCeilingColor;\n"
  "uniform float sourceCeilingBounce;\n"
  "uniform float sourceStaticHdrScale;\n"
+ "uniform int sourceMummyLuminance;\n"
  "uniform float pointShadowSoftness;\n"
  "void main(){ vec3 n=normalize(vNormal);\n"
  " float sourceMaterial=round(vProperties.z); vec2 uv=vUv; vec3 sourceColor=vColor;\n"
@@ -329,7 +330,8 @@ static const char fragment_shader[]=
  "   albedoSample=texture(panelPreviewMap,vUv);\n"
  " if(vSpriteLayer< -1.1&&vSpriteLayer> -1.4&&albedoSample.a<0.5)discard;\n"
  " vec3 albedo=pow(albedoSample.rgb,vec3(2.2));\n"
- " if(vSpriteLayer>=0.0){vec4 sprite;\n"
+ " vec4 sprite=vec4(1.0);\n"
+ " if(vSpriteLayer>=0.0){\n"
  " if(vTint<0.0){ivec2 pixel=ivec2(int(gl_FragCoord.x)/2,(271-int(gl_FragCoord.y))/2);\n"
  " int rectCode=int(vModelPosition.z+0.5);ivec2 size=ivec2(rectCode%256,rectCode/256);\n"
  " ivec2 source=pixel-ivec2(vModelPosition.xy+vec2(0.5));\n"
@@ -405,6 +407,13 @@ static const char fragment_shader[]=
  "   float target=(-b+sqrt(b*b+4.0*a*0.14*y))/(2.0*a);\n"
  "   float luma=dot(shaded,vec3(0.2126,0.7152,0.0722));\n"
  "   shaded*=clamp(0.5+0.5*target/max(luma,0.00001),0.6,1.6);}}\n"
+ " if(sourceMummyLuminance!=0&&vTint<0.0&&vSpriteLayer>=0.0){\n"
+ "  float displayY=floor(dot(sprite.rgb,vec3(54,183,19))*255.0/256.0+0.5)/255.0;\n"
+ "  float y=pow(clamp(displayY,0.0,1.0),2.2);\n"
+ "  float a=2.51-2.43*y,b=0.03-0.59*y;\n"
+ "  float target=(-b+sqrt(b*b+4.0*a*0.14*y))/(2.0*a);\n"
+ "  float luma=dot(shaded,vec3(0.2126,0.7152,0.0722));\n"
+ "  shaded*=clamp(0.5+0.5*target/max(luma,0.00001),0.6,1.6);}\n"
  " hdrColor=vec4(shaded*abs(vTint),1.0);\n"
  " float detailMeta=(sourceMaterial==0.0||sourceMaterial==1.0||sourceMaterial==7.0)?(sourceLuminance>=0.0?sourceLuminance:sourceDetail):1.0;\n"
  " materialId=uint(sourceMaterial+0.5); worldNormal=vec4(n,detailMeta);\n"
@@ -1663,6 +1672,7 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
  uniform_integer(g,state->program,"sourceSurfaceActive",scene->sourceSurfaceOwner!=NULL);
  uniform_integer(g,state->program,"sourceDetailActive",scene->sourceSurfaceDetail!=NULL);
  uniform_integer(g,state->program,"sourceLuminanceActive",scene->sourceSurfaceLuminance!=NULL);
+ uniform_integer(g,state->program,"sourceMummyLuminance",scene->sourceMummyLuminance);
  uniform_integer(g,state->program,"sourceOrnamentMap",11);
  uniform_integer(g,state->program,"sourceOrnamentActive",scene->sourceWallOrnamentsRgba!=NULL);
  uniform3(g,state->program,"sourceWallColor",scene->materials[0].baseColor);

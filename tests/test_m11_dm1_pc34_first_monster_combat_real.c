@@ -27,6 +27,7 @@
 #include <SDL3/SDL.h>
 #include <stdlib.h>
 static int mummyMeshGpuCalls, mummyMeshGpuSuccess, mummyMeshGpuScene;
+static int mummyLuminanceGpuCalls;
 static int mummyMeshGpuPresentCalls, mummyMeshGpuTemporalCalls;
 static int mummy_mesh_gpu_render(void *user, const Dm1ModernScene *scene,
     const Dm1ModernCamera *camera, uint64_t revision, Dm1ModernFrame *frame)
@@ -42,6 +43,7 @@ static int mummy_mesh_gpu_render(void *user, const Dm1ModernScene *scene,
     if (ok && getenv("FIRESTAFF_DM1_T447_MUMMY_MESH_REPEAT_GPU"))
         ok = dm1_modern_gl_render(gl, scene, camera, frame);
     mummyMeshGpuSuccess += ok;
+    if(ok&&scene->sourceMummyLuminance)++mummyLuminanceGpuCalls;
     return ok;
 }
 static int mummy_mesh_gpu_present(void *user, const Dm1ModernScene *scene,
@@ -2938,6 +2940,8 @@ static int capture_t447_live_modern(M11_GameViewState *state,
             dm1_modern_backend_register_present(mummy_mesh_gpu_present, &meshGl);
     }
 #endif
+    if(getenv("FIRESTAFF_DM1_MUMMY_SOURCE_LUMINANCE_PROBE"))
+        unsetenv("FIRESTAFF_DM1_MODERN_MUMMY_SOURCE_LUMINANCE");
     if (!M11_MainLoop_TestPresentDm1ModernScene(state, indexed)) goto done;
 #ifdef FIRESTAFF_T447_GL
     if (meshHostProbe) {
@@ -3032,6 +3036,49 @@ static int capture_t447_live_modern(M11_GameViewState *state,
             (double)staticError / staticChannels < 12.0 &&
             (double)mummyError / mummyChannels < 30.0;
 #ifdef FIRESTAFF_T447_GL
+    if(ok&&meshHostProbe&&
+       getenv("FIRESTAFF_DM1_MUMMY_SOURCE_LUMINANCE_PROBE")){
+        unsigned long long error[3]={0};
+        unsigned changed=0,channels=0;
+        mummyLuminanceGpuCalls=0;
+        setenv("FIRESTAFF_DM1_MODERN_MUMMY_SOURCE_LUMINANCE","1",1);
+        for(int pass=0;pass<3&&ok;pass++){
+            const uint8_t *rgba;
+            if(pass==1){
+                dm1_modern_backend_register_present(NULL,NULL);
+                dm1_modern_backend_register(NULL,NULL);
+                unsetenv("FIRESTAFF_DM1_MODERN_MUMMY_SOURCE_LUMINANCE");
+            }else if(pass==2)
+                setenv("FIRESTAFF_DM1_MODERN_MUMMY_SOURCE_LUMINANCE","1",1);
+            if(pass==0&&!SDL_GL_MakeCurrent(meshWindow,meshContext)){ok=0;break;}
+            if(!M11_MainLoop_TestPresentDm1ModernScene(state,indexed)||
+               !(rgba=M11_Render_GetPresentedRGBA(&width,&height))||
+               width!=W||height!=H){ok=0;break;}
+            for(int y=0;y<H;y++)for(int x=0;x<W;x++){
+                size_t at=((size_t)y*W+x)*4u;
+                int mx=x/2-80,my=y/2-62;
+                if(x>=448||y<66||y>=338){
+                    changed+=memcmp(rgba+at,classic+at,4u)!=0;
+                }else if(mx>=0&&mx<64&&my>=0&&my<82&&
+                    mummyRgba[((size_t)my*64u+(size_t)mx)*4u+3u]){
+                    for(int c=0;c<3;c++)
+                        error[pass]+=(unsigned)abs((int)rgba[at+c]-classic[at+c]);
+                    if(!pass)channels+=3;
+                }
+            }
+        }
+        printf("T447_MUMMY_LUMINANCE gpu_baseline=%.3f gpu_calibrated=%.3f "
+               "cpu_baseline=%.3f cpu_calibrated=%.3f hud=%u gpu_calls=%d\n",
+               channels?(double)mummyError/mummyChannels:0,
+               channels?(double)error[0]/channels:0,
+               channels?(double)error[1]/channels:0,
+               channels?(double)error[2]/channels:0,changed,mummyLuminanceGpuCalls);
+        ok=ok&&channels&&mummyChannels&&mummyLuminanceGpuCalls&&
+            error[0]<mummyError&&error[2]<error[1]&&!changed;
+        unsetenv("FIRESTAFF_DM1_MODERN_MUMMY_SOURCE_LUMINANCE");
+        dm1_modern_backend_register(mummy_mesh_gpu_render,&meshGl);
+        dm1_modern_backend_register_present(mummy_mesh_gpu_present,&meshGl);
+    }
     if (ok && meshHostProbe &&
         getenv("FIRESTAFF_DM1_SOURCE_DETAIL_TEMPORAL_HOST_PROBE")) {
         int gpuFrames=0,cpuFrames=0,changedHud=0;

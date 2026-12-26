@@ -2361,6 +2361,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     static uint32_t jitterFrame;
     static int previousGpuTemporal;
     static int previousSourceDetail;
+    static int previousMummyLuminance;
     static Dm1ModernExposure exposureState;
     static uint64_t previousExposureMs;
     static Dm1ModernReviewedAssets reviewedAssets;
@@ -3786,7 +3787,12 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     camera.previousX = previousMap == mapIndex ? previous.x : camera.x;
     camera.previousZ = previousMap == mapIndex ? previous.z : camera.z;
     camera.previousYawRadians = previousMap == mapIndex ? previous.yawRadians : camera.yawRadians;
+    if (mummyMeshBound && !adaptExposure &&
+        getenv("FIRESTAFF_DM1_MODERN_MUMMY_SOURCE_LUMINANCE") &&
+        strcmp(getenv("FIRESTAFF_DM1_MODERN_MUMMY_SOURCE_LUMINANCE"),"1")==0)
+        scene.sourceMummyLuminance=1;
     cameraCut = !wasEligible || previousMap != mapIndex ||
+        previousMummyLuminance != scene.sourceMummyLuminance ||
         previous.x != camera.x || previous.z != camera.z ||
         previous.yawRadians != camera.yawRadians;
     if (cameraCut) {
@@ -4199,6 +4205,7 @@ ownership_verified:
     previousEligible = M11_Render_PresentRGBA(composed, OUT_W, OUT_H) == M11_RENDER_OK;
     previousGpu = usedGpu;
     previousSourceDetail = scene.sourceSurfaceLuminance?2:scene.sourceSurfaceDetail!=NULL;
+    previousMummyLuminance = scene.sourceMummyLuminance;
     previousGpuTemporal = previousEligible && gpuPresented && taa;
     return previousEligible;
 }

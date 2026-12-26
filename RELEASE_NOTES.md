@@ -4,6 +4,8 @@
 
 - Match DM1 F0317 scent-strength updates to the original array traversal.
 
+- Add guarded source luminance calibration for the Modern Mummy mesh and CPU cutout.
+
 - Preserve queued DM2 hero wounds across GAME_LOAD ownership transfer,
   separately from the displayed damage indicator.
 

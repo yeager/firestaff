@@ -165,6 +165,8 @@ typedef struct Dm1ModernScene {
     const uint8_t *sourceSurfaceDetail;
     /* Optional source display luminance, with the owner page stride. */
     const uint8_t *sourceSurfaceLuminance;
+    /* Calibrate the opt-in source Mummy's shaded luminance from its cutout. */
+    int sourceMummyLuminance;
 } Dm1ModernScene;
 
 /* Build a bounded, per-owner luminance modulation page from the indexed
