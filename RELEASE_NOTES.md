@@ -4,6 +4,8 @@
 
 - Resolve DM1 wall and door bump injuries through F0286/F0321 on non-IIGS editions.
 
+- Add opt-in source luminance calibration for authenticated Modern door panels.
+
 - Connect the DOS DM2 sound-settings dialog to its two source mode values.
 
 - Protect the mirror candidate from timed DM1 door and explosion damage.

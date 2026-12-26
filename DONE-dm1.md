@@ -7,6 +7,13 @@ Damage remains pending until F0320. A synthetic regression checks a single
 champion is staged once. M11 syntax and the focused runtime test passed.
 No emulator capture was used.
 
+## Modern source door panel luminance
+
+Authenticated panel previews support opt-in CPU and GL luminance
+calibration. Twenty-four original PC34 panel fixtures reduced RGB error
+with unchanged ownership masks. Live campaign and temporal coverage remain
+unverified. See the source light audit for settings and measurements.
+
 ## DM1 timed F0324 candidate protection
 
 Timed explosion and door damage now pass the live runtime context to F0321,

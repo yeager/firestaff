@@ -315,3 +315,22 @@ were detected. The two other sampled poses contained no ornaments.
 These are selected static poses with TAA and adaptive exposure disabled.
 Broader dungeon coverage, temporal behavior and default enablement remain
 unverified.
+
+## Optional source door panel luminance
+
+`FIRESTAFF_DM1_MODERN_DOOR_SOURCE_LUMINANCE=1` calibrates the shaded
+luminance of the authenticated panel preview. The live option applies only
+when the existing D1 GPU panel gate is requested and adaptive exposure is
+off. It does not open additional door poses. Toggling it invalidates history.
+The CPU panel overlay and GL panel shader use bounded source-luminance gain
+while retaining their respective source alpha boundaries.
+
+Run `test_dm1_modern_door_panel_gl` with the original PC34 archive,
+`SDL_VIDEODRIVER=offscreen` and
+`FIRESTAFF_DM1_DOOR_LUMINANCE_PROBE=1`. Across 24 source panel fixtures
+covering three depths, two opening directions and four states, both paths
+reduced RGB error against the indexed source samples with unchanged masks.
+For D1 vertical state 3, CPU RGB MAE changed from 40.624 to 19.495 and GL
+from 39.411 to 18.774. These are fixture measurements with fixed exposure
+and no temporal accumulation. Live campaign coverage and HDRI environments
+remain unverified. The option remains opt-in.

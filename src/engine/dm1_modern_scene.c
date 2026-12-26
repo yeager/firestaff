@@ -1113,6 +1113,7 @@ int dm1_modern_scene_overlay_panel_preview(const Dm1ModernScene *s,
  const Dm1ModernTexture *art;
  EnvironmentDiffuseCache environmentCache={0};
  float pointShadow[DM1_MODERN_POINT_SHADOW_BINS];
+ float doorTarget[256];
  const float *pointShadowValues=NULL;
  float fx,fz,focal,plane,depth,normal[3]={0},position[3],view[3];
  int cellX=-1,cellZ=-1,axis,part,px,py,c;
@@ -1120,6 +1121,8 @@ int dm1_modern_scene_overlay_panel_preview(const Dm1ModernScene *s,
     frame->width!=448||frame->height!=272||!frame->hdrRgb||!frame->depth||
     !frame->normalXyz||!frame->velocityXy||!frame->materialId||
     camera->fieldOfViewRadians<=0.1f||camera->fieldOfViewRadians>=3.0f)return 0;
+ if(s->sourceDoorLuminance)
+  for(unsigned i=0;i<256u;i++)doorTarget[i]=source_luminance_hdr(i);
  art=&s->materials[15].albedo;
  if(!art->rgba8||art->width<=0||art->height<=0||
     art->strideBytes<art->width*4||!s->materials[15].normal.rgba8||
@@ -1173,6 +1176,10 @@ int dm1_modern_scene_overlay_panel_preview(const Dm1ModernScene *s,
    shade(s,15,normal,view,position,
          (sourceX+0.5f)/art->width,(sourceY+0.5f)/art->height,
          depth,pointShadowValues,NULL,color,mappedNormal,&environmentCache);
+   if(s->sourceDoorLuminance){
+    unsigned luma=(54u*pixel[0]+183u*pixel[1]+19u*pixel[2]+128u)>>8;
+    calibrate_source_luminance(color,doorTarget[luma]);
+   }
    previous_pixel(camera,position[0],position[1],position[2],
                   frame->width,frame->height,&prevX,&prevY);
    for(c=0;c<3;c++){

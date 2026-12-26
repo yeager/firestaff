@@ -71,6 +71,13 @@ static void save_previews(const char *dir, int depth,
     }
 }
 
+static int display_channel(float value)
+{
+    float v=fmaxf(value,0.0f);
+    v=(v*(2.51f*v+0.03f))/(v*(2.43f*v+0.59f)+0.14f);
+    return (int)(255.0f*powf(fminf(v,1.0f),1.0f/2.2f)+0.5f);
+}
+
 static int panel_samples(const Dm1ModernFrame *frame)
 {
     int count = 0;
@@ -277,6 +284,49 @@ static int check_pc34_panel_masks(Dm1ModernScene *scene,
                 if (falsePositive || falseNegative || cpuMismatch ||
                     !panelPixels || hdrError / (panelPixels * 3) > 0.01)
                     goto done;
+                if(getenv("FIRESTAFF_DM1_DOOR_LUMINANCE_PROBE")){
+                    static uint8_t reference[W*H*3];
+                    unsigned long long error[2][2]={{0}};
+                    unsigned channels=0;
+                    for(int part=0;part<count;part++){
+                        const Dm1ModernDoorZoneBlit *b=&blits[part];
+                        for(int y=0;y<b->height*2;y++)for(int x=0;x<b->width*2;x++){
+                            size_t at=(size_t)(b->dstY*2+y)*W+b->dstX*2+x;
+                            size_t src=((size_t)(b->srcY+y/2)*panel->width+
+                                         b->srcX+x/2)*4u;
+                            memcpy(reference+at*3u,rgba+src,3u);
+                        }
+                    }
+                    for(int pass=0;pass<2;pass++){
+                        scene->sourceDoorLuminance=pass;
+                        if(pass&&(!dm1_modern_gl_render(gl,scene,camera,frame)||
+                           !dm1_modern_scene_render(scene,camera,&cpu)||
+                           !dm1_modern_scene_overlay_panel_preview(scene,camera,
+                              slices,count,&cpu)))goto done;
+                        for(size_t at=0;at<(size_t)W*H;at++){
+                            if((frame->materialId[at]==15u)!=(expected[at]!=0)||
+                               (cpu.materialId[at]==15u)!=(expected[at]!=0))goto done;
+                            if(!expected[at])continue;
+                            for(int c=0;c<3;c++){
+                                error[pass][0]+=(unsigned)abs(display_channel(
+                                    cpu.hdrRgb[at*3u+c])-reference[at*3u+c]);
+                                error[pass][1]+=(unsigned)abs(display_channel(
+                                    frame->hdrRgb[at*3u+c])-reference[at*3u+c]);
+                                if(!pass)++channels;
+                            }
+                        }
+                    }
+                    scene->sourceDoorLuminance=0;
+                    if(!channels||error[1][0]>=error[0][0]||
+                       error[1][1]>=error[0][1])goto done;
+                    printf("DOOR_LUMINANCE D%d %s state=%d channels=%u "
+                        "cpu=%.3f->%.3f gl=%.3f->%.3f\n",depth+1,
+                        vertical?"vertical":"split",state,channels,
+                        channels?(double)error[0][0]/channels:0,
+                        channels?(double)error[1][0]/channels:0,
+                        channels?(double)error[0][1]/channels:0,
+                        channels?(double)error[1][1]/channels:0);
+                }
             }
         }
     }

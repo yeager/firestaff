@@ -2364,6 +2364,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     static int previousSourceDetail;
     static int previousMummyLuminance;
     static int previousWallLuminance;
+    static int previousDoorLuminance;
     static int previousSpriteLuminance;
     static int previousProjectileMotion;
     static int previousProjectileCount, previousProjectileMap;
@@ -3854,9 +3855,14 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
         getenv("FIRESTAFF_DM1_MODERN_WALL_SOURCE_LUMINANCE") &&
         strcmp(getenv("FIRESTAFF_DM1_MODERN_WALL_SOURCE_LUMINANCE"),"1")==0)
         scene.sourceWallLuminance=1;
+    if (liveD1Requested && !adaptExposure &&
+        getenv("FIRESTAFF_DM1_MODERN_DOOR_SOURCE_LUMINANCE") &&
+        strcmp(getenv("FIRESTAFF_DM1_MODERN_DOOR_SOURCE_LUMINANCE"),"1")==0)
+        scene.sourceDoorLuminance=1;
     cameraCut = !wasEligible || previousMap != mapIndex ||
         previousMummyLuminance != scene.sourceMummyLuminance ||
         previousWallLuminance != scene.sourceWallLuminance ||
+        previousDoorLuminance != scene.sourceDoorLuminance ||
         previousSpriteLuminance != sourceSpriteLuminance ||
         previousProjectileMotion != sourceProjectileMotion ||
         previous.x != camera.x || previous.z != camera.z ||
@@ -4273,6 +4279,7 @@ ownership_verified:
     previousSourceDetail = scene.sourceSurfaceLuminance?2:scene.sourceSurfaceDetail!=NULL;
     previousMummyLuminance = scene.sourceMummyLuminance;
     previousWallLuminance = scene.sourceWallLuminance;
+    previousDoorLuminance = scene.sourceDoorLuminance;
     previousSpriteLuminance = sourceSpriteLuminance;
     previousProjectileMotion = sourceProjectileMotion;
     previousProjectileCount=0;
