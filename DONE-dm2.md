@@ -4476,3 +4476,13 @@ Corrected the high-byte multiplier selector and multiplication order in the SKPr
 `DM2_hero_2c1d_132c` compatibility helper. The party regression checks
 all 65,536 encoded words with scaling enabled and disabled. This proves
 the helper arithmetic only. Live body-part armor processing remains open.
+
+## DM2 Treant Modern art candidate
+
+The DOS creature type 18 / AI row 29 reference guided the local Treant
+export. The reviewed static GLB and Cycles preview are in
+`assets-v2/creatures/dm2/treant`. GLB inspection verified 29,982 triangles,
+base-color and tangent-normal textures, and a roughness factor of 0.78.
+Bob reported three components and 47 non-manifold edges. This is offline
+art preparation only. Runtime binding, animation, occlusion and performance
+remain open.
