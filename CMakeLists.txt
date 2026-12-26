@@ -9287,6 +9287,8 @@ if(CSB_V2_SOURCES AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
             src/csb_gpu/csb_v22_gl_frame_bridge.c)
         target_include_directories(firestaff_csb_v22_gpu PUBLIC
             ${CMAKE_CURRENT_SOURCE_DIR}/include)
+        target_compile_definitions(firestaff_csb_v22_gpu PRIVATE
+            FIRESTAFF_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
         target_link_libraries(firestaff_csb_v22_gpu PUBLIC
             firestaff_csb_v2 firestaff_m10 SDL3::SDL3 OpenGL::GL m)
         target_compile_options(firestaff_csb_v22_gpu PRIVATE
@@ -40302,6 +40304,17 @@ else()
     install(TARGETS firestaff firestaff_artpack_studio RUNTIME DESTINATION bin)
 endif()
 install(FILES third_party/libxmp-lite/LICENSE DESTINATION share/firestaff/licenses)
+if(TARGET firestaff_csb_v22_gpu)
+    foreach(surface floor ceiling wall iron-door)
+        foreach(channel basecolor normal_opengl orm)
+            install(FILES
+                assets-v2/environment/shared-dungeon-pbr-v1/maps/${surface}_${channel}.png
+                DESTINATION share/firestaff/csb/shared-dungeon-pbr-v1/maps)
+        endforeach()
+    endforeach()
+    install(FILES assets-v2/environment/shared-dungeon-hdri-v1/dungeon-light.pfm
+        DESTINATION share/firestaff/csb/shared-dungeon-hdri-v1)
+endif()
 install(FILES scripts/firestaff_artpack_studio.py
               scripts/firestaff_studio_preferences.py
         DESTINATION share/firestaff/scripts)

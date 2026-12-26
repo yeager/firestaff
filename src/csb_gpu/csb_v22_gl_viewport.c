@@ -14,11 +14,48 @@
 #include "csb_v1_viewport_pc34_compat.h"
 
 #include <stdlib.h>
+#include <stdio.h>
 #include <string.h>
 #include <SDL3/SDL.h>
 
 #define CSB_V22_VIEWPORT_CREATURE_ASPECTS 252
 #define CSB_V22_VIEWPORT_MATERIAL_CACHE_SLOTS 4
+
+/* Find installed resources relative to the executable, then the source tree
+ * in developer builds. An explicit empty environment override disables
+ * the bundle for diagnostics. */
+static const char *csb_bundle_path(
+    const char *override_name, const char *relative, const char *sentinel,
+    char *path, size_t capacity)
+{
+    const char *override = getenv(override_name);
+    const char *base;
+    char file[2048];
+    int n;
+    FILE *stream;
+    if (override) return override[0] ? override : NULL;
+    base = SDL_GetBasePath();
+    if (base) {
+        n = snprintf(path, capacity, "%s../share/firestaff/csb/%s", base, relative);
+        if (n > 0 && (size_t)n < capacity &&
+            (n = snprintf(file, sizeof(file), "%s%s", path, sentinel)) > 0 &&
+            (size_t)n < sizeof(file) && (stream = fopen(file, "rb")) != NULL) {
+            fclose(stream);
+            return path;
+        }
+    }
+#ifdef FIRESTAFF_SOURCE_DIR
+    n = snprintf(path, capacity, "%s/assets-v2/environment/%s",
+                 FIRESTAFF_SOURCE_DIR, relative);
+    if (n > 0 && (size_t)n < capacity &&
+        (n = snprintf(file, sizeof(file), "%s%s", path, sentinel)) > 0 &&
+        (size_t)n < sizeof(file) && (stream = fopen(file, "rb")) != NULL) {
+        fclose(stream);
+        return path;
+    }
+#endif
+    return NULL;
+}
 
 static int f31_explosion_aspect(uint8_t type)
 {
@@ -239,7 +276,10 @@ int csb_v22_gl_viewport_open(
     if (!state) return 0;
     viewport->state = state;
     {
-        const char *path = getenv("FIRESTAFF_CSB_HDRI");
+        char resource[2048];
+        const char *path = csb_bundle_path("FIRESTAFF_CSB_HDRI",
+            "shared-dungeon-hdri-v1/dungeon-light.pfm", "", resource,
+            sizeof(resource));
         if (path && path[0]) {
             state->hdr_active = csb_v22_source_environment_load_pfm(
                 path, state->hdr_environment, CSB_V22_ENV_FLOATS);
@@ -272,10 +312,13 @@ int csb_v22_gl_viewport_open(
         csb_v22_gl_viewport_close(viewport);
         return 0;
     }
-    /* Explicit developer preview. Original mode and missing/incomplete packs
-     * keep the source-derived material path. */
+    /* Modern uses bundled materials when available. Original mode never
+     * enters this viewport. Missing or incomplete packs retain source maps. */
     {
-        const char *maps = getenv("FIRESTAFF_CSB_PBR_DIR");
+        char resource[2048];
+        const char *maps = csb_bundle_path("FIRESTAFF_CSB_PBR_DIR",
+            "shared-dungeon-pbr-v1/maps", "/floor_basecolor.png",
+            resource, sizeof(resource));
         if (maps && maps[0] &&
             !csb_v22_gl_renderer_load_shared_dungeon(
                 &state->renderer, maps,
