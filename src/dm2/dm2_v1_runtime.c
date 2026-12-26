@@ -5831,6 +5831,30 @@ static void dm2_runtime_record_wr16(const DM2_V1_RuntimeState *rt,
     }
 }
 
+/* Publish a DB14 missile timer and its source-slot backlink together.
+ * The caller owns rollback of the pool, dungeon and queue on failure. */
+static int dm2_runtime_publish_missile_timer(
+    DM2_V1_RuntimeState *rt, DM2_V1_DungeonData *dungeon,
+    uint8_t *record, uint16_t handle, const DM2_V1_SourceTimer *timer,
+    uint32_t *out_ticket)
+{
+    uint16_t source_slot = UINT16_MAX;
+    uint8_t *raw_record;
+    int raw_size = 0;
+    if (!rt || !dungeon || !record || !timer ||
+        dm2_v1_source_timer_enqueue_allocated(&rt->timer_queue, timer,
+            &source_slot, out_ticket) != DM2_V1_SOURCE_TIMER_OK)
+        return 0;
+    dm2_runtime_record_wr16(rt, record + 6, source_slot);
+    raw_record = (uint8_t *)(uintptr_t)
+        dm2_v1_dungeon_get_thing_record(dungeon, handle, NULL, NULL, &raw_size);
+    if (raw_record) {
+        if (raw_size < 8) return 0;
+        memcpy(raw_record, record, 8u);
+    }
+    return 1;
+}
+
 /* Source: SkWinCore.cpp:17301-17325 CAST/SHOOT_CHAMPION_MISSILE and
  * SKULLWIN/c_item.cpp:1043-1138 DM2_SHOOT_ITEM.  A spell missile is not a
  * timer-only effect: the source first owns a special missile object id and a
@@ -5846,13 +5870,12 @@ static int dm2_runtime_spell_create_missile(
     DM2_V1_SourceTimerQueue queue_before;
     uint8_t *raw_before = NULL;
     DM2_V1_SourceTimer timer;
-    DM2_V1_SourceTimerResult result;
     int16_t head, record_handle;
     int tile_raw;
     uint8_t *record;
     int map, x, y, dir, timer_step, damage, kinetic_energy, effect;
     int mana_after, mp_bonus, accuracy;
-    uint16_t object, source_slot = UINT16_MAX;
+    uint16_t object;
 
     if (out_record) *out_record = -1;
     if (out_object) *out_object = 0u;
@@ -5960,31 +5983,10 @@ static int dm2_runtime_spell_create_missile(
     timer.value_a = record_handle;
     timer.value_b = (int16_t)((x & 0x1f) | ((y & 0x1f) << 5) |
                               ((dir & 3) << 10) | ((timer_step & 0xf) << 12));
-    result = dm2_v1_source_timer_enqueue_allocated(
-        &rt->timer_queue, &timer, &source_slot, out_ticket);
-    if (result != DM2_V1_SOURCE_TIMER_OK || *out_ticket == 0u) {
+    if (!dm2_runtime_publish_missile_timer(rt, dungeon, record,
+            (uint16_t)record_handle, &timer, out_ticket)) {
         if (out_failure_stage) *out_failure_stage = 7;
         goto missile_cast_rollback;
-    }
-    /* DB14::w6 owns the source timer slot returned by QUEUE_TIMER.
-     * STEP_MISSILE checks this backlink when the timer is dispatched. */
-    dm2_runtime_record_wr16(rt, record + 6, source_slot);
-    /* GAME_LOAD keeps a decoded pool beside the original c_map bytes.
-     * Reusing a free DB14 slot changes the pool record, but the raw slot
-     * still holds its saved payload. STEP_MISSILE checks both views of the
-     * timer backlink, so publish the new DB14 payload to the raw slot too. */
-    {
-        int raw_size = 0;
-        uint8_t *raw_record = (uint8_t *)(uintptr_t)
-            dm2_v1_dungeon_get_thing_record(dungeon,
-                (uint16_t)record_handle, NULL, NULL, &raw_size);
-        if (raw_record) {
-            if (raw_size < 8) {
-                if (out_failure_stage) *out_failure_stage = 8;
-                goto missile_cast_rollback;
-            }
-            memcpy(raw_record, record, 8u);
-        }
     }
     if (out_record) *out_record = record_handle;
     if (out_object) *out_object = object;
@@ -14952,7 +14954,7 @@ static void dm2_runtime_tick_generator_invoke(void *ctx, uint8_t *record,
                                 ((uint16_t)dm2_actu_ycoord(record) << 8));
     message.value_b = (int16_t)((uint16_t)dm2_actu_direction(record) |
                                 (action << 8));
-    if (dm2_v1_source_timer_enqueue(&rt->timer_queue, &message, 0u) !=
+    if (dm2_v1_source_timer_enqueue_allocated(&rt->timer_queue, &message, NULL, NULL) !=
         DM2_V1_SOURCE_TIMER_OK)
         generator->callback_failed = 1;
     (void)param;
@@ -14980,7 +14982,7 @@ static void dm2_runtime_tick_generator_requeue(void *ctx, uint16_t delay_base,
         (tick & DM2_V1_SOURCE_TIMER_TICK_MASK);
     continuation.value_b = (int16_t)((uint16_t)multiplier |
         ((uint16_t)generator->timer_state->timer_b_bit8 << 8));
-    if (dm2_v1_source_timer_enqueue(&rt->timer_queue, &continuation, 0u) !=
+    if (dm2_v1_source_timer_enqueue_allocated(&rt->timer_queue, &continuation, NULL, NULL) !=
         DM2_V1_SOURCE_TIMER_OK)
         generator->callback_failed = 1;
 }
@@ -15355,7 +15357,7 @@ static int dm2_runtime_ornate_animator_timer(
     continuation.ticks_and_map = ((uint32_t)(map & 0xff) << 24) |
         ((((timer->ticks_and_map & DM2_V1_SOURCE_TIMER_TICK_MASK) + 1u)) &
          DM2_V1_SOURCE_TIMER_TICK_MASK);
-    if (dm2_v1_source_timer_enqueue(&rt->timer_queue, &continuation, 0u) !=
+    if (dm2_v1_source_timer_enqueue_allocated(&rt->timer_queue, &continuation, NULL, NULL) !=
         DM2_V1_SOURCE_TIMER_OK) {
         rt->timer_queue = queue_backup;
         memcpy(record, record_backup, rt->record_pools.pools[3].record_size);
@@ -29126,7 +29128,6 @@ static int dm2_runtime_ccm_creature_shoot(
     DM2_V1_SoundQueueState sound_before;
     DM2_V1_DropRng rng_before;
     DM2_V1_SourceTimer timer;
-    DM2_V1_SourceTimerResult enqueue_result;
     DM2_V1_SoundQueueEnv sound_env;
     DM2_V1_SoundQueueReceipt sound_receipt;
     uint8_t *raw_before = NULL;
@@ -29325,11 +29326,9 @@ static int dm2_runtime_ccm_creature_shoot(
     timer.value_b = (int16_t)((goal->x & 0x1f) |
         ((goal->y & 0x1f) << 5) | ((slot[0x1b] & 3u) << 10) |
         ((8u & 0x0fu) << 12));
-    enqueue_result = dm2_v1_source_timer_enqueue(
-        &rt->timer_queue, &timer, 0u);
-    if (enqueue_result != DM2_V1_SOURCE_TIMER_OK)
+    if (!dm2_runtime_publish_missile_timer(rt, dungeon, missile_record,
+            (uint16_t)missile_handle, &timer, NULL))
         goto creature_shoot_rollback;
-    dm2_runtime_record_wr16(rt, missile_record + 6, 0u);
     dm2_v1_record_pool_set_free(&pools_before);
     free(raw_before);
     return 0;

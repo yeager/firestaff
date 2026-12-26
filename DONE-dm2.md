@@ -4572,3 +4572,10 @@ Door and wall button release timers also allocate free source slots.
 The authentic DOS door/button and shop navigation regression passed with
 the updated runtime. Individual natural button sequences remain to be
 compared with the original executable.
+
+Creature-fired missiles now use the same source-slot and DB14 backlink
+publication as spell missiles, including the dungeon-record mirror.
+Tick-generator messages, continuations and ornate animation timers also
+allocate free slots. DOS Fireball and reflector tests exercise the shared
+missile publication path. A natural creature-fired projectile remains
+unverified.
