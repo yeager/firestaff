@@ -2287,6 +2287,36 @@ const uint8_t *dm1_v1_viewport_get_door_button_palette_remap_pc34(
  * Our implementation provides the structural framework; actual square
  * aspect queries depend on the dungeon data module.
  * ──────────────────────────────────────────────────────────────────────── */
+/* F31 F0128 interleaves the extra lateral squares with each depth.
+ * The ordinary wall pass otherwise precedes the extra-square pass. */
+static void draw_f31_extra_wall_pair(DM1_Viewport3DState *state,
+                                     int direction, int map_x, int map_y,
+                                     int depth)
+{
+    const DM1_ViewSquareIndex squares[2] = {
+        depth == 3 ? DM1_VIEW_SQUARE_D3L2 : DM1_VIEW_SQUARE_D2L2,
+        depth == 3 ? DM1_VIEW_SQUARE_D3R2 : DM1_VIEW_SQUARE_D2R2
+    };
+    if (!state->fmtowns_background_parity || !state->csb_native_wall_front_ornaments)
+        return;
+    for (int side = 0; side < 2; ++side) {
+        int16_t x = 0, y = 0;
+        int cell, element, lateral = side ? 2 : -2;
+        dm1_viewport_3d_resolve_relative_map_xy(direction, depth, lateral,
+                                               map_x, map_y, &x, &y);
+        cell = dm1_viewport_3d_get_dungeon_element(state, x, y);
+        element = state->dungeon_aspect_grid ? cell :
+            dm1_viewport_3d_classify_grid_cell(cell);
+        /* Only move walls. Other elements retain their existing handoff. */
+        if (element != DM1_VP_ELEMENT_WALL) continue;
+        dm1_viewport_3d_notify_pre_square_draw(state, squares[side], depth, lateral);
+        if (depth == 3)
+            dm1_viewport_3d_draw_csb_back_wall(state, squares[side], direction, x, y);
+        else
+            dm1_viewport_3d_draw_csb_near_wall(state, squares[side], direction, x, y);
+    }
+}
+
 void dm1_viewport_3d_draw_frame(DM1_Viewport3DState *state,
                                 int direction, int map_x, int map_y)
 {
@@ -2378,6 +2408,7 @@ void dm1_viewport_3d_draw_frame(DM1_Viewport3DState *state,
     const int BMP_STRIDE = DM1_VIEWPORT_BYTE_WIDTH; /* 224 bytes/row */
 
     /* -- Depth 3 door frames -- */
+    draw_f31_extra_wall_pair(state, direction, map_x, map_y, 3);
 
     /* F0116/F0117 own the complete D3L/D3R element switch.  In particular,
      * their door frames are only drawn by C17_ELEMENT_DOOR_FRONT, not before
@@ -2466,6 +2497,7 @@ void dm1_viewport_3d_draw_frame(DM1_Viewport3DState *state,
     }
 
     /* -- Depth 2 door frames -- */
+    draw_f31_extra_wall_pair(state, direction, map_x, map_y, 2);
 
     /* D2L -- side square at depth 2 left.
      * DUNVIEW.C:6954-6964 wall case draws wall + F0107 ornament and returns.
@@ -2908,6 +2940,20 @@ void dm1_viewport_3d_draw_frame(DM1_Viewport3DState *state,
 
     for (size_t i = 0; i < dm1_viewport_3d_draw_order_count(); ++i) {
         const DM1_ViewportDrawStep *step = &s_draw_order[i];
+
+        if (state->fmtowns_background_parity && state->csb_native_wall_front_ornaments &&
+            (step->square == DM1_VIEW_SQUARE_D3L2 || step->square == DM1_VIEW_SQUARE_D3R2 ||
+             step->square == DM1_VIEW_SQUARE_D2L2 || step->square == DM1_VIEW_SQUARE_D2R2)) {
+            int16_t x = 0, y = 0;
+            int cell, element;
+            dm1_viewport_3d_resolve_relative_map_xy(state->party_direction,
+                step->rel_depth, step->rel_lateral, state->party_map_x,
+                state->party_map_y, &x, &y);
+            cell = dm1_viewport_3d_get_dungeon_element(state, x, y);
+            element = state->dungeon_aspect_grid ? cell :
+                dm1_viewport_3d_classify_grid_cell(cell);
+            if (element == DM1_VP_ELEMENT_WALL) continue;
+        }
 
         /* Skip object-only positions */
         if (step->square == DM1_VIEW_SQUARE_D4L ||

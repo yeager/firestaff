@@ -133,7 +133,7 @@ const DM1_WallFrame *csb_v1_fmtowns_wall_frame_pc34(DM1_ViewSquareIndex square)
         {0,7,24,75,8,52,0,0},      /* D2L2, C707, M99 */
         {216,223,24,75,8,52,0,0}   /* D2R2, C708, M98 */
     };
-    switch (square) {
+    switch ((int)square) {
     case DM1_VIEW_SQUARE_D3C: return &frames[0];
     case DM1_VIEW_SQUARE_D3L: return &frames[1];
     case DM1_VIEW_SQUARE_D3R: return &frames[2];

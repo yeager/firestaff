@@ -10732,8 +10732,12 @@ independently decoded C696 records. Hardware and Mesa floor-object probes
 also passed for both editions.
 
 A controlled Tsugaru comparison at map 0, (9,0), direction 2 left
-376 of 30,464 viewport pixels different after a fitted grayscale mapping.
-This probe uses a source-state pose and a fitted palette, so it does not
-establish full color or live gameplay parity. The remaining difference
-occupies x180..190, y29..64. The broader packed startup test also fails
-at GAME/Enter on the unchanged baseline in this environment.
+376 of 30,464 viewport pixels different before correcting F31 wall draw
+order. F0128 interleaves the extra lateral walls with each depth. Drawing
+those walls in that order removed the difference. Five matched Tsugaru
+poses now have zero differing viewport pixels after a fitted grayscale
+mapping, including turns and a sideways step. These probes use source-state
+poses and a fitted palette. They do not establish full color or live
+gameplay parity. Non-wall extra squares retain their existing handoff.
+The broader packed startup test also fails at GAME/Enter on the unchanged
+baseline in this environment.

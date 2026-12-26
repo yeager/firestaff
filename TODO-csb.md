@@ -4233,8 +4233,8 @@ frames. Other weapons and airborne weapon models remain open.
 
 ## F31 wall parity follow-up
 
-Investigate the remaining right-wall difference at map 0, (9,0),
-direction 2 (viewport x180..190, y29..64). Verify the native palette and
-wall ornament routing against matched Tsugaru frames. The controlled
-comparison is not a full live gameplay parity test. The packed startup
-test also fails at GAME/Enter on the unchanged baseline here.
+Verify native palette and wall ornament routing against matched Tsugaru
+frames beyond the five controlled poses. Extra lateral non-wall squares
+still use the existing handoff and need a source-order review. The
+controlled comparison is not a full live gameplay parity test. The packed
+startup test also fails at GAME/Enter on the unchanged baseline here.
