@@ -28,6 +28,7 @@ typedef struct CSB_V22_MeshQuad {
     CSB_V22_MeshVertex vertices[4];
     float normal[3];
     int source_square;
+    int door_set; /* Map-selected source door set, 0 through 3. */
     CSB_V22_MeshSurface surface;
 } CSB_V22_MeshQuad;
 

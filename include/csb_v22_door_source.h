@@ -8,4 +8,8 @@
 int csb_v22_door_vertical_from_dungeon(void *context,
                                        int level, int x, int y);
 
+/* Return the active map's DoorSet selected by DOOR.Type, or -1. */
+int csb_v22_door_set_from_dungeon(const CSB_V1_DungeonData *dungeon,
+                                  int level, int x, int y);
+
 #endif

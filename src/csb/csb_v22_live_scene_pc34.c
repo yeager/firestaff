@@ -29,6 +29,17 @@ int csb_v22_live_scene_build_pc34(
         !csb_v22_scene_mesh_build(&next_snapshot, &next_mesh)) {
         return 0;
     }
+    for (int i = 0; i < next_mesh.quad_count; ++i) {
+        CSB_V22_MeshQuad *quad = &next_mesh.quads[i];
+        if (quad->surface == CSB_V22_MESH_DOOR ||
+            quad->surface == CSB_V22_MESH_DOOR_DESTROYED) {
+            const CSB_V22_SnapshotCell *cell =
+                &next_snapshot.cells[quad->source_square];
+            quad->door_set = csb_v22_door_set_from_dungeon(
+                runtime->dungeon_handle, next_snapshot.level, cell->map_x, cell->map_y);
+            if (quad->door_set < 0) return 0;
+        }
+    }
     *snapshot = next_snapshot;
     *mesh = next_mesh;
     return 1;

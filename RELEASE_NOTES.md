@@ -1,5 +1,9 @@
 # Unreleased development notes
 
+- Select CSB Modern door panels from the active map’s source door sets.
+
+- Preserve opaque source texels on coarse CSB V2.2 creature sides.
+
 - Correct CSB V2.2 normal-map orientation on mirrored UV surfaces.
 - Retain the ceiling above CSB V2.2 stair geometry.
 

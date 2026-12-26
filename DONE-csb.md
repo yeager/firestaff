@@ -10101,3 +10101,49 @@ cell ownership alongside both stair orientations. F31E/J bundled GL
 probes passed with AMD and Mesa. The tested door pose now has 79 quads
 instead of 78 because it contains one stair cell. Interactive stair
 appearance and matched emulator captures remain open.
+
+## CSB Modern creature edge texture sampling
+
+Coarse V2.2 silhouette extrusion now chooses the nearest opaque source
+texel within an occupied tile for side-face color. Previously a tile
+with a transparent center could lose its entire side to the alpha test.
+The front and back source masks remain unchanged.
+
+The registered CTest checkerboard regression fails with the previous
+code and passes with the correction. The original F31E/J test checks opaque side samples
+and winding across 78 aspects per edition. This verifies texture
+ownership for bounded meshes. Interactive close-up inspection remains
+open, and coarse extrusion is still an interpretation of the source art.
+
+## CSB Modern map-selected door materials
+
+The live 3D scene now reads the door type from the source DOOR record
+and selects DoorSet0 or DoorSet1 from the active map. D1 panels and
+destroyed panels use the corresponding F31 source item instead of
+always using set 0. ReDMCSB DUNVIEW.C F0096 loads each set from M633
+with a stride of C003, and F0111 selects the set by DOOR.Type.
+
+The local draw-packet test covers all four sets and rejects invalid
+selectors. F31E/J original-media tests compare each panel and destroyed
+mask alpha against decoded source pixels. The original dungeon test
+exercises both map selectors with all four values on an authentic door
+record. AMD and Mesa GL probes passed for both editions. In the same
+door pose, switching to sets 1, 2 and 3 changed over 32,000 RGB pixels
+per frame and restoring the map selectors reproduced the baseline.
+
+The shared finished iron-door material still applies only to set 0.
+Other sets retain their source-derived albedo and estimated detail.
+Interactive matched emulator review and distinct authored materials for
+the other sets remain open.
+
+## CSB Modern palette benchmark comparison
+
+The optional GL palette benchmark now preserves identical HUD bytes in
+both frames when comparing an evicted material cache entry. Non-indexed
+draws replace only the aperture. Previously the comparison included
+uninitialized-for-this-test HUD content from different capture paths.
+
+The F31E/J benchmark now passes on AMD GL and Mesa, including exact
+row-1 and row-0 restoration after eviction. This verifies the bounded
+palette cycle and cache restoration. It does not measure arbitrary
+palette churn or guarantee frame times on other hardware.
