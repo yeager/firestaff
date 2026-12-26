@@ -8117,3 +8117,14 @@ claimed. The comparison used the same retained libraries and individually
 rebuilt current game-view and receipt-gate objects, with only the test
 controller changed between runs. A full clean build remains necessary for
 independent ABI validation.
+
+## PC34 three-Iron passage
+
+Prepare a paid Vi in the original flask before opening Door72, then drink
+it through the inventory when the companion is critically wounded. The
+normal-resource PC34 replay reached the southern grave at T31707, consumed
+the three individually owned Iron keys at locks 202, 172 and 264, and crossed
+their actual doors to map5 (25,12,N) at T31806. The next timed clock and
+teleporter Solid-key route failed. Campaign completion remains unverified.
+This targeted comparison used the retained libraries and individually rebuilt
+current game-view and receipt-gate objects.

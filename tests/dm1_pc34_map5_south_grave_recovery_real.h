@@ -18,6 +18,67 @@ static int dm1sg_heal_space(M11_GameViewState *s,unsigned char *fb)
  fprintf(stderr,"South actual backpack transfer Thing%04x IAIDOslot%d->CHANIslot%d owner1 GT%u\n",item,source,destination,s->world.gameTick);return 1;
 }
 
+static int dm1sg_brew_vi(M11_GameViewState *s,unsigned char *fb)
+{
+    int flaskSlot=-1,weaponSlot=-1,storageChampion=-1,emptyBox=-1;unsigned short flask=THING_NONE;
+    for(int slot=0;slot<CHAMPION_SLOT_COUNT;slot++) {
+        unsigned short t=s->world.party.champions[2].inventory[slot];
+        if(t!=THING_NONE&&THING_GET_TYPE(t)==THING_TYPE_POTION&&
+            (s->world.things->potions[THING_GET_INDEX(t)].type==20||s->world.things->potions[THING_GET_INDEX(t)].type==14))
+            {flask=t;flaskSlot=slot;break;}
+    }
+    SG_REQUIRE(flaskSlot>=0,"the original WUUF flask remains actually carried before preparing a dose");
+    if(s->world.things->potions[THING_GET_INDEX(flask)].type==14)return 1;
+    SG_REQUIRE(s->world.party.champions[1].mana.current>=4,"actual IAIDO mana pays for the prepared Vi");
+    unsigned short katana=s->world.party.champions[1].inventory[CHAMPION_SLOT_ACTION_HAND];
+    static const int storageOrder[3]={1,0,2};
+    for(int owner=0;owner<3&&storageChampion<0;owner++)for(int box=21;box<38;box++){
+        int candidateChampion=storageOrder[owner];
+        int candidateSlot=M11_GameView_GetV1ChampionSlotForInventorySourceSlotBox(box);
+        if(candidateSlot>=0&&candidateSlot<CHAMPION_SLOT_COUNT&&
+           !(candidateChampion==2&&candidateSlot==flaskSlot)&&
+           s->world.party.champions[candidateChampion].inventory[candidateSlot]==THING_NONE){
+            storageChampion=candidateChampion;weaponSlot=candidateSlot;emptyBox=box;break;
+        }
+    }
+    SG_REQUIRE(storageChampion>=0&&weaponSlot>=0&&emptyBox>=0&&dm1heal_open_inventory(s,fb,2)&&dm1heal_click_slot(s,fb,flaskSlot)&&
+        DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)==flask&&dm1heal_open_inventory(s,fb,1)&&
+        dm1heal_click_slot(s,fb,CHAMPION_SLOT_ACTION_HAND)&&DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)==katana&&
+        dm1heal_open_inventory(s,fb,storageChampion)&&dm1heal_click_slot(s,fb,weaponSlot)&&
+        DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)==THING_NONE&&
+        s->world.party.champions[storageChampion].inventory[weaponSlot]==katana&&
+        s->world.party.champions[1].inventory[CHAMPION_SLOT_ACTION_HAND]==flask&&
+        dm1cavern_owners(s,flask)==1&&dm1heal_close_inventory(s,fb,storageChampion),
+        "ordinary inventory input equips the original empty flask and temporarily stows the genuine Katana");
+    if(!s->spellPanelOpen)SG_REQUIRE(dm1heal_click(s,fb,319,74),"open the real rune panel for a prepared healing dose");
+    if(s->dm1SpellCasting.magicCasterIndex!=1)SG_REQUIRE(dm1heal_click(s,fb,s->dm1SpellCasting.magicCasterIndex==0?281:248,43)&&
+        s->dm1SpellCasting.magicCasterIndex==1,"ordinary source caster tab selects actual IAIDO");
+    unsigned mana=s->world.party.champions[1].mana.current;
+    int healingLevel=M11_GameView_GetSkillLevel(s,1,13),power=1,viCost=3;
+    static const int multiplier[6]={8,12,16,20,24,28};
+    for(int candidate=1;candidate<=2;candidate++) {
+        int cost=(3*multiplier[candidate-1])>>3;
+        if(healingLevel>=candidate+1&&candidate+cost<=(int)mana){power=candidate;viCost=cost;}
+    }
+    /* Limit the dose to power two to retain mana for the live Eye. */
+    SG_REQUIRE(healingLevel>=power+1&&s->spellBuffer.runeCount==0&&dm1heal_click(s,fb,236+(power-1)*14,52)&&
+        s->world.party.champions[1].mana.current==mana-power&&dm1heal_click(s,fb,250,52)&&
+        s->world.party.champions[1].mana.current==mana-power-viCost&&dm1heal_click(s,fb,250,68)&&
+        s->world.things->potions[THING_GET_INDEX(flask)].type==14&&s->spellBuffer.runeCount==0&&
+        s->world.things->potions[THING_GET_INDEX(flask)].power>=power*40&&
+        s->world.things->potions[THING_GET_INDEX(flask)].power<=power*40+15,
+        "real Vi power is bounded by learned Healing skill and owned mana, pays exact F0399 rune costs and transforms only the original flask");
+    SG_REQUIRE(dm1heal_open_inventory(s,fb,1)&&dm1heal_click_slot(s,fb,CHAMPION_SLOT_ACTION_HAND)&&
+        DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)==flask&&dm1heal_open_inventory(s,fb,2)&&dm1heal_click_slot(s,fb,flaskSlot)&&
+        s->world.party.champions[2].inventory[flaskSlot]==flask&&dm1heal_open_inventory(s,fb,storageChampion)&&
+        dm1heal_click_slot(s,fb,weaponSlot)&&DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)==katana&&
+        dm1heal_open_inventory(s,fb,1)&&dm1heal_click_slot(s,fb,CHAMPION_SLOT_ACTION_HAND)&&
+        s->world.party.champions[1].inventory[CHAMPION_SLOT_ACTION_HAND]==katana&&dm1heal_close_inventory(s,fb,1)&&
+        key_owner_count(s,flask)==1&&key_owner_count(s,katana)==1,
+        "actual prepared potion returns to WUUF while the original Katana and empty cursor return to ordinary combat");
+    return 1;
+}
+
 static int dm1sg_recover(M11_GameViewState *s,unsigned char *fb)
 {
  SG_REQUIRE(dm1sg_heal_space(s,fb),"genuine inventory capacity is prepared before the unmodified public Vi helper");
@@ -54,7 +115,14 @@ static int dm1sg_rest_for_eye(M11_GameViewState *s)
  if(groupRange<=3){
   int casterReady=0;for(int h=0;h<3;h++)casterReady|=s->world.party.champions[h].hp.current>0&&s->world.party.champions[h].mana.current>=11;
   fprintf(stderr,"South actual REST deferred near native group range%d mana%u casterReady%d GT%u\n",groupRange,mana,casterReady,s->world.gameTick);
-  SG_REQUIRE(casterReady,"a genuine Des Ven caster is available when nearby native groups make REST unsafe");
+  int readyVi=0;
+  if(getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES"))
+   for(int slot=0;slot<CHAMPION_SLOT_COUNT;slot++){
+    unsigned short t=s->world.party.champions[2].inventory[slot];
+    if(t!=THING_NONE&&THING_GET_TYPE(t)==THING_TYPE_POTION&&
+       s->world.things->potions[THING_GET_INDEX(t)].type==14&&dm1cavern_owners(s,t)==1)readyVi=1;
+   }
+  SG_REQUIRE(casterReady||readyVi,"a genuine Des Ven caster or uniquely carried prepared Vi is available when nearby native groups make REST unsafe");
   return 1;
  }
  for(int session=0;session<2&&mana<42;session++){
