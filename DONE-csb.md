@@ -1,3 +1,18 @@
+## CSB Modern floor food
+
+The eight F31 junk subtypes 29 through 36 now use the shared volumetric
+food models. G0237 identifies apple, corn, bread, cheese, Screamer slice,
+worm round, drumstick and dragon steak. The adapter checks each G0209
+native graphic and scales the model to the decoded F31 image height.
+Material colors select the closest active CSB palette entries, while
+corner roughness controls the shader detail.
+
+The shared item test checks every model's bounds, finite vertices and
+texture generation. F31E/J GPU probes on hardware and Mesa inserted
+each item into an original scene and verified exact restoration.
+The controlled substitutions changed 94 or more pixels at the test
+viewpoint. Natural pile placement and close-up material review remain open.
+
 ## CSB Modern floor gems
 
 F31 G0237 identifies junk subtypes 26, 27 and 28 as blue, orange and

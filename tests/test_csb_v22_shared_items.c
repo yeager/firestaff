@@ -1,5 +1,6 @@
 #include "csb_v22_shared_chest.h"
 #include "csb_v22_shared_gem.h"
+#include "csb_v22_shared_food.h"
 #include "csb_v22_actor_packet.h"
 #include <assert.h>
 #include <math.h>
@@ -68,6 +69,23 @@ int main(void)
             assert(color[c] == (uint8_t)(palette[expected_index][c]*255.0f/63.0f + 0.5f));
     }
     assert(!csb_v22_shared_gem_build(25, front, capacity, &n));
+    const int food_heights[] = {10,16,15,24,23,11,10,9};
+    for (int subtype = 29; subtype <= 36; ++subtype) {
+        assert(!csb_v22_shared_food_build(subtype, front, 1, &n));
+        assert(csb_v22_shared_food_build(subtype, front, capacity, &n));
+        assert(n > CSB_V22_ACTOR_PACKET_MAX_VERTICES && n % 3 == 0);
+        float height = 0;
+        for (int i = 0; i < n; ++i) {
+            const float *v = front + i*8;
+            for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
+            assert(v[3] > 0 && v[3] < 1 && v[4] > 0 && v[4] < 1);
+            height = fmaxf(height, v[1]);
+        }
+        assert(fabsf(height - 0.9f*food_heights[subtype-29]/82.0f) < 0.00001f);
+        assert(csb_v22_shared_food_textures(subtype, palette, color, detail,
+                                             CSB_V22_CHEST_TEXTURE_BYTES));
+    }
+    assert(!csb_v22_shared_food_build(37, front, capacity, &n));
     free(front); free(mirror); free(color); free(detail);
     puts("CSB shared item geometry, mirror and palette passed");
     return 0;

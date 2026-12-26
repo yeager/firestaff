@@ -17,6 +17,7 @@
 #include "csb_v22_shared_creature.h"
 #include "csb_v22_shared_chest.h"
 #include "csb_v22_shared_gem.h"
+#include "csb_v22_shared_food.h"
 #include "csb_v1_viewport_pc34_compat.h"
 
 #include <stdlib.h>
@@ -111,6 +112,11 @@ typedef struct CSB_V22_GLViewportState {
     uint64_t gem_texture_id[3];
     uint8_t gem_color[3][CSB_V22_CHEST_TEXTURE_BYTES];
     uint8_t gem_detail[3][CSB_V22_CHEST_TEXTURE_BYTES];
+    float *food_templates[8];
+    int food_vertex_count[8], food_texture_valid[8];
+    uint64_t food_texture_id[8];
+    uint8_t food_color[8][CSB_V22_CHEST_TEXTURE_BYTES];
+    uint8_t food_detail[8][CSB_V22_CHEST_TEXTURE_BYTES];
     float *tripo_world[CSB_V22_GL_MAX_ACTORS];
     int tripo_world_pose[CSB_V22_GL_MAX_ACTORS];
     float tripo_world_x[CSB_V22_GL_MAX_ACTORS], tripo_world_z[CSB_V22_GL_MAX_ACTORS];
@@ -165,6 +171,7 @@ void csb_v22_gl_viewport_close(CSB_V22_GLViewport *viewport)
         free(state->shared_rgba[slot]);
     for (slot = 0; slot < 2; ++slot) free(state->chest_templates[slot]);
     for (slot = 0; slot < 3; ++slot) free(state->gem_templates[slot]);
+    for (slot = 0; slot < 8; ++slot) free(state->food_templates[slot]);
     for (slot = 0; slot < CSB_V22_GL_MAX_ACTORS; ++slot)
         free(state->tripo_world[slot]);
     if (state->creature_aspects)
@@ -411,6 +418,7 @@ static int prepare_scene_actors(
         state->tripo_golem_texture_valid = 0;
         state->chest_texture_valid = 0;
         memset(state->gem_texture_valid, 0, sizeof(state->gem_texture_valid));
+        memset(state->food_texture_valid, 0, sizeof(state->food_texture_valid));
         memset(state->shared_texture_valid, 0, sizeof(state->shared_texture_valid));
         for (slot = 0; slot < CSB_V22_VIEWPORT_CREATURE_ASPECTS; ++slot)
             if (state->creature_aspects[slot])
@@ -453,6 +461,67 @@ static int prepare_scene_actors(
                  * the floor while separating them in the 3D view. */
                 actor_x += (float)shift_x * depth_scale * 0.010f;
                 actor_z += (float)shift_y * 0.025f;
+            }
+            if (group->type == 10 && group->object_subtype >= 29 &&
+                group->object_subtype <= 36) {
+                static const int graphics[8] = {527,524,525,570,569,504,565,514};
+                int food = group->object_subtype - 29;
+                if (native_graphic == graphics[food]) {
+                    const size_t capacity = CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES * 8u;
+                    CSB_V22_ActorPacket *packet = &state->actor_packets[count];
+                    int world_pose = -2000 - food;
+                    if (!state->food_templates[food]) {
+                        state->food_templates[food] = malloc(capacity * sizeof(float));
+                        if (!state->food_templates[food] ||
+                            !csb_v22_shared_food_build(group->object_subtype,
+                                state->food_templates[food], capacity,
+                                &state->food_vertex_count[food])) {
+                            free(state->food_templates[food]);
+                            state->food_templates[food] = NULL;
+                            return -1;
+                        }
+                    }
+                    if (!state->food_texture_valid[food]) {
+                        if (!csb_v22_shared_food_textures(group->object_subtype,
+                                active_palette_rgb6, state->food_color[food],
+                                state->food_detail[food], sizeof(state->food_color[food])) ||
+                            ++state->next_texture_id == 0) return -1;
+                        state->food_texture_id[food] = state->next_texture_id;
+                        state->food_texture_valid[food] = 1;
+                    }
+                    if (!state->tripo_world[count])
+                        state->tripo_world[count] = malloc(capacity * sizeof(float));
+                    if (!state->tripo_world[count]) return -1;
+                    int vertices = state->food_vertex_count[food];
+                    if (state->tripo_world_pose[count] != world_pose ||
+                        state->tripo_world_x[count] != actor_x ||
+                        state->tripo_world_z[count] != actor_z) {
+                        memcpy(state->tripo_world[count], state->food_templates[food],
+                               (size_t)vertices * 8u * sizeof(float));
+                        for (int vertex = 0; vertex < vertices; ++vertex) {
+                            state->tripo_world[count][vertex*8] += actor_x;
+                            state->tripo_world[count][vertex*8+2] += actor_z;
+                        }
+                        state->tripo_world_pose[count] = world_pose;
+                        state->tripo_world_x[count] = actor_x;
+                        state->tripo_world_z[count] = actor_z;
+                    }
+                    packet->vertex_count = vertices;
+                    packet->extended_vertices = state->tripo_world[count];
+                    packet->extended_shape_id = UINT32_C(0x464f4f00) + (uint32_t)food;
+                    draws[count].packet = packet;
+                    draws[count].rgba = state->food_color[food];
+                    draws[count].rgba_size = sizeof(state->food_color[food]);
+                    draws[count].detail_rgba = state->food_detail[food];
+                    draws[count].detail_size = sizeof(state->food_detail[food]);
+                    draws[count].texture_id = state->food_texture_id[food];
+                    draws[count].width = CSB_V22_CHEST_TEXTURE_WIDTH;
+                    draws[count].height = CSB_V22_CHEST_TEXTURE_HEIGHT;
+                    draws[count].actor_key =
+                        (((uint32_t)group->handle & 0x3fffu) << 2) | 1u;
+                    ++count;
+                    continue;
+                }
             }
             if (group->type == 10 && group->object_subtype >= 26 &&
                 group->object_subtype <= 28 &&
