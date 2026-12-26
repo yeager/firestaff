@@ -9999,3 +9999,14 @@ The D2 side and center field combination now follows F0119, F0120,
 then F0121. The original-media EN/JP and Mesa probes compare the
 combined viewport with the three source field masks. Foreground
 objects and walls remain guarded.
+
+## CSB D1 side and center fields
+
+F0122/F0123 side fields now compose before F0124 center fields.
+Paired side fields are drawn left to right, with each fluxcage before
+its teleporter. Field masks are merged without clearing earlier fields.
+
+F31 English/Japanese original-media GL probes and Mesa passed.
+Full viewport comparisons cover both side teleporters and the center,
+including a left fluxcage. The phase uses runtime ticks. Nearer walls
+and complex foreground occlusion remain guarded.

@@ -5022,7 +5022,7 @@ int main(int argc, char **argv)
             base + 2 * height + 9, base + height + 10, base + height + 11,
             base + height + 9};
         uint8_t original[6], palette[256][3] = {{0}};
-        uint8_t *field = (uint8_t *)malloc(224u * 136u * 4u);
+        uint8_t *field = (uint8_t *)malloc(224u * 136u * 4u * 3u);
         const uint8_t *graphics = profile->fmtowns_graphics_bytes
             ? profile->fmtowns_graphics_bytes : profile->media_graphics_bytes;
         size_t graphics_size = profile->fmtowns_graphics_bytes
@@ -5060,6 +5060,37 @@ int main(int argc, char **argv)
                 }
             dungeon.raw_data[offsets[square]] = 0x20u;
         }
+        if (valid) {
+            const size_t layer = 224u * 136u * 4u;
+            dungeon.raw_data[offsets[3]] = 0xacu;
+            dungeon.raw_data[offsets[4]] = 0xacu;
+            dungeon.raw_data[offsets[5]] = 0xacu;
+            valid = csb_v22_fmtowns_teleporter_d1_side_fill(
+                graphics, graphics_size, (const uint8_t (*)[3])palette, -1,
+                (int)((runtime->tick_count >> 1) & 1u),
+                (int)(runtime->tick_count & 31u), field, layer) &&
+                csb_v22_fmtowns_teleporter_d1_side_fill(
+                graphics, graphics_size, (const uint8_t (*)[3])palette, 1,
+                (int)((runtime->tick_count >> 1) & 1u),
+                (int)((runtime->tick_count + 1u) & 31u), field + layer, layer) &&
+                csb_v22_fmtowns_teleporter_d1c_fill(
+                graphics, graphics_size, (const uint8_t (*)[3])palette,
+                (int)((runtime->tick_count >> 1) & 1u),
+                (int)(runtime->tick_count & 31u), field + 2u * layer, layer) &&
+                csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+                    initial_palette, view_projection, second, pixels, WIDTH * 4,
+                    &viewport_quads);
+            if (valid) for (int y = 0; y < HEIGHT; ++y)
+                for (int x = 0; x < WIDTH; ++x) {
+                    size_t p = ((size_t)(y * 136 / HEIGHT) * 224u +
+                                (size_t)(x * 224 / WIDTH)) * 4u;
+                    size_t d = ((size_t)y * WIDTH + (size_t)x) * 4u;
+                    const uint8_t *expected = field[2u * layer + p + 3u] ?
+                        field + 2u * layer + p : field[layer + p + 3u] ?
+                        field + layer + p : field[p + 3u] ? field + p : first + d;
+                    if (memcmp(second + d, expected, 3u)) valid = 0;
+                }
+        }
         for (int p = 0; p < 6; ++p) dungeon.raw_data[offsets[p]] = original[p];
         free(field);
         if (!valid) goto cleanup;
@@ -5072,7 +5103,7 @@ int main(int argc, char **argv)
             base + 2 * height + 8, base + height + 9, base + height + 10,
             base + height + 8};
         uint8_t original[6], palette[256][3] = {{0}};
-        uint8_t *field = (uint8_t *)malloc(224u * 136u * 8u);
+        uint8_t *field = (uint8_t *)malloc(224u * 136u * 4u * 4u);
         const uint8_t *graphics = profile->fmtowns_graphics_bytes
             ? profile->fmtowns_graphics_bytes : profile->media_graphics_bytes;
         size_t graphics_size = profile->fmtowns_graphics_bytes
@@ -5133,6 +5164,33 @@ int main(int argc, char **argv)
                             field[p + 3u] ? field + p : first + d;
                         if (memcmp(second + d, expected, 3u)) valid = 0;
                     }
+                if (valid) {
+                    const size_t layer = 224u * 136u * 4u;
+                    dungeon.raw_data[offsets[5]] = 0xacu;
+                    dungeon.raw_data[offsets[3]] = 0xacu;
+                    valid = csb_v22_fmtowns_teleporter_d1_side_fill(
+                        graphics, graphics_size, (const uint8_t (*)[3])palette, 1,
+                        (int)((runtime->tick_count >> 1) & 1u),
+                        (int)((runtime->tick_count + 2u) & 31u), field + 2u * layer, layer) &&
+                        csb_v22_fmtowns_teleporter_d1c_fill(
+                        graphics, graphics_size, (const uint8_t (*)[3])palette,
+                        (int)((runtime->tick_count >> 1) & 1u),
+                        (int)(runtime->tick_count & 31u), field + 3u * layer, layer) &&
+                        csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+                            initial_palette, view_projection, second, pixels, WIDTH * 4,
+                            &viewport_quads);
+                    if (valid) for (int y = 0; y < HEIGHT; ++y)
+                        for (int x = 0; x < WIDTH; ++x) {
+                            size_t p = ((size_t)(y * 136 / HEIGHT) * 224u +
+                                        (size_t)(x * 224 / WIDTH)) * 4u;
+                            size_t d = ((size_t)y * WIDTH + (size_t)x) * 4u;
+                            const uint8_t *expected = field[3u * layer + p + 3u] ?
+                                field + 3u * layer + p : field[2u * layer + p + 3u] ?
+                                field + 2u * layer + p : field[layer + p + 3u] ?
+                                field + layer + p : field[p + 3u] ? field + p : first + d;
+                            if (memcmp(second + d, expected, 3u)) valid = 0;
+                        }
+                }
                 group[0] = 0xfeu;
                 group[1] = 0xffu;
             }
