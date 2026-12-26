@@ -1,0 +1,81 @@
+#ifndef DM1_MODERN_CREATURE_TRANSFORM_H
+#define DM1_MODERN_CREATURE_TRANSFORM_H
+#include "dm1_modern_creature_mesh.h"
+#include "dm1_modern_scene.h"
+#include <math.h>
+#include <stdlib.h>
+
+/* Render-thread cache. Quantized phases bound rebuild work and ensure the
+ * CPU and GPU use identical poses. Pointers remain valid until cache eviction. */
+static inline const DM1ModernCreatureMesh *dm1_creature_cached_mesh(int type,
+                                                                    float phase,
+                                                                    float attack)
+{
+    enum { SLOTS=64, PHASES=16 };
+    typedef struct Entry {
+        int type, phase, attack;
+        unsigned age;
+        DM1ModernCreatureMesh *mesh;
+    } Entry;
+    static Entry entries[SLOTS];
+    static unsigned clock;
+    int slot=0, q, strike;
+    if(type<0||type>=DM1_MODERN_CREATURE_TYPES||!isfinite(phase))return NULL;
+    q=(int)floorf(fmodf(fabsf(phase),6.28318530718f)*
+                  (PHASES/6.28318530718f))%PHASES;
+    strike=attack>=0.5f;
+    ++clock;
+    for(int i=0;i<SLOTS;i++){
+        if(entries[i].mesh&&entries[i].type==type&&entries[i].phase==q&&entries[i].attack==strike){
+            entries[i].age=clock;
+            return entries[i].mesh;
+        }
+        if(!entries[i].mesh||entries[i].age<entries[slot].age)slot=i;
+    }
+    if(!entries[slot].mesh)entries[slot].mesh=malloc(sizeof(*entries[slot].mesh));
+    if(!entries[slot].mesh)return NULL;
+    if(!dm1_modern_creature_mesh_build_pose(type,q*(6.28318530718f/PHASES),
+                                             (float)strike,entries[slot].mesh)){
+        free(entries[slot].mesh);entries[slot].mesh=NULL;
+        return NULL;
+    }
+    entries[slot].type=type;entries[slot].phase=q;entries[slot].attack=strike;entries[slot].age=clock;
+    return entries[slot].mesh;
+}
+
+/* Fit a directional mesh to the source draw's projected bounds. */
+static inline float dm1_creature_horizontal_scale(
+    const DM1ModernCreatureMesh *mesh, float width)
+{
+    float radius = 0.0f;
+    for (unsigned i = 0; i < mesh->vertexCount; ++i) {
+        const DM1ModernCreatureVertex *v = &mesh->vertices[i];
+        radius = fmaxf(radius, hypotf(v->x, v->z));
+    }
+    return radius > 0.0001f ? width / (2.0f * radius) : 0.0f;
+}
+
+static inline void dm1_creature_transform(
+    const Dm1ModernPrimitive *p, const DM1ModernCreatureVertex *v,
+    float horizontalScale, float position[3], float normal[3])
+{
+    static const float fx[4] = {0, 1, 0, -1};
+    static const float fz[4] = {-1, 0, 1, 0};
+    unsigned facing = p->sourceCreatureFacing & 3u;
+    float forwardX = fx[facing], forwardZ = fz[facing];
+    float rightX = forwardZ, rightZ = -forwardX;
+    position[0] = p->x + horizontalScale * (rightX * v->x + forwardX * v->z);
+    position[1] = p->y + (v->y / 1.8f - 0.5f) * p->height;
+    position[2] = p->z + horizontalScale * (rightZ * v->x + forwardZ * v->z);
+    /* Normals use the inverse transpose of the nonuniform position scale. */
+    normal[0] = (rightX * v->nx + forwardX * v->nz) / horizontalScale;
+    normal[1] = v->ny * (1.8f / p->height);
+    normal[2] = (rightZ * v->nx + forwardZ * v->nz) / horizontalScale;
+    {
+        float length = sqrtf(normal[0]*normal[0] + normal[1]*normal[1] +
+                             normal[2]*normal[2]);
+        if (length > 0.00001f)
+            for (int i = 0; i < 3; ++i) normal[i] /= length;
+    }
+}
+#endif

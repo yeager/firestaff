@@ -80813,6 +80813,40 @@ endif()
 # Optional DM1 geometric GPU backend; kept outside classic M11 linkage.
 include(cmake/DM1ModernGl.cmake)
 
+# Procedural Modern creature geometry for all PC34 creature IDs.
+add_library(firestaff_dm1_modern_creature_mesh STATIC
+    src/engine/dm1_modern_creature_mesh.c)
+target_include_directories(firestaff_dm1_modern_creature_mesh PUBLIC
+    ${CMAKE_CURRENT_SOURCE_DIR}/include)
+if(UNIX)
+    target_link_libraries(firestaff_dm1_modern_creature_mesh PUBLIC m)
+endif()
+add_executable(test_dm1_modern_creature_mesh tests/test_dm1_modern_creature_mesh.c)
+target_link_libraries(test_dm1_modern_creature_mesh PRIVATE
+    firestaff_dm1_modern_creature_mesh)
+add_test(NAME dm1_modern_creature_mesh COMMAND test_dm1_modern_creature_mesh)
+add_executable(test_dm1_modern_creature_catalog tests/test_dm1_modern_creature_catalog.c)
+target_link_libraries(test_dm1_modern_creature_catalog PRIVATE
+    firestaff_dm1_modern_creature_mesh)
+add_test(NAME dm1_modern_creature_catalog COMMAND test_dm1_modern_creature_catalog)
+if(BUILD_TESTING)
+    add_executable(test_dm1_modern_creature_render
+        tests/test_dm1_modern_creature_render.c src/engine/dm1_modern_scene.c)
+    target_link_libraries(test_dm1_modern_creature_render PRIVATE
+        firestaff_dm1_modern_creature_mesh)
+    add_test(NAME dm1_modern_creature_render COMMAND test_dm1_modern_creature_render)
+    if(TARGET firestaff_dm1_modern_gl)
+        add_executable(test_dm1_modern_creature_render_gl
+            tests/test_dm1_modern_creature_render.c src/engine/dm1_modern_scene.c)
+        target_compile_definitions(test_dm1_modern_creature_render_gl PRIVATE
+            DM1_CREATURE_RENDER_GL=1)
+        target_link_libraries(test_dm1_modern_creature_render_gl PRIVATE
+            firestaff_dm1_modern_gl firestaff_dm1_modern_creature_mesh SDL3::SDL3)
+        add_test(NAME dm1_modern_creature_render_gl COMMAND test_dm1_modern_creature_render_gl)
+        set_tests_properties(dm1_modern_creature_render_gl PROPERTIES SKIP_RETURN_CODE 77)
+    endif()
+endif()
+
 # Optional synthetic Modern HDRI preview admission; independent of V2.2 media.
 add_library(firestaff_dm1_modern_mummy_mesh STATIC
     src/engine/dm1_modern_mummy_mesh.c)
@@ -80952,3 +80986,19 @@ if(BUILD_TESTING AND TARGET firestaff_dm2_v2)
     set_tests_properties(dm2_v22_creature_volume_real_data PROPERTIES
         LABELS "dm2;modern;original-media")
 endif()
+
+# Scene rendering uses the shared procedural creature geometry on both backends.
+target_link_libraries(firestaff_m11 PUBLIC firestaff_dm1_modern_creature_mesh)
+if(TARGET firestaff_dm1_modern_gl)
+    target_link_libraries(firestaff_dm1_modern_gl PUBLIC firestaff_dm1_modern_creature_mesh)
+endif()
+# Standalone renderer tests compile the scene implementation directly.
+get_property(dm1_scene_targets DIRECTORY PROPERTY BUILDSYSTEM_TARGETS)
+foreach(dm1_target IN LISTS dm1_scene_targets)
+    get_target_property(dm1_sources ${dm1_target} SOURCES)
+    if(dm1_sources AND "${dm1_sources}" MATCHES "(^|;)([^;]*/)?dm1_modern_scene\\.c(;|$)")
+        if(NOT dm1_target STREQUAL "firestaff_m11")
+            target_link_libraries(${dm1_target} PRIVATE firestaff_dm1_modern_creature_mesh)
+        endif()
+    endif()
+endforeach()

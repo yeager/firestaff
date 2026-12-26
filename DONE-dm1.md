@@ -11359,3 +11359,35 @@ The Modern source-draw path now builds rounded, source-silhouette volumes for
 admitted creature draws. The source rectangle remains the visibility boundary.
 The shared synthetic geometry test passes. These are inferred volumes from
 original sprites. Full per-type interactive visual verification remains open.
+
+## PC34 F0446 retained group identity
+
+ENDGAME.C F0446:820-825 retains the GROUP pointer across F0445 updates.
+The admitted DM1 path now retains the corresponding Thing handle and writes
+each morph to its raw, typed and active owners. The focused native FUSE test
+relocates the group between updates and verifies the Lord Order write still
+reaches it. This synthetic control does not establish a full ending replay.
+
+## Modern far closed-door source visibility
+
+Verified F0128 scheduling and frame-bound source ownership now allow
+source-invisible D4/D5 closed doors to be omitted from Modern geometry.
+Sixty original-PC34 controlled poses preserved source pixels when the
+door square was removed and restored. Thirteen presented on GL,
+including Hall (6,14,N). Near-door and missing-ownership controls
+remained guarded. See docs/dm1/DM1_MODERN_LIVE_D1_PANEL_GATE.md.
+
+## Modern procedural creature geometry
+
+The standalone Modern mesh builder covers all 27 PC34 C000–C026 creature
+IDs from DUNVIEW.C G0219. It provides indexed geometry, normals, UVs,
+material parameters and phase-driven poses in local coordinates. The
+anatomy and colors are original interpretations of the indexed sprites.
+The focused test checks all IDs, bounds, materials and animation phases.
+Runtime presentation and visual acceptance are tracked separately.
+
+The Modern creature builder now joins limb volumes at rounded joints,
+uses higher tessellation and analytic surface normals, and distinguishes
+spectral, elemental and quadruped silhouettes. The optional pose builder
+accepts a source-driven strike amount. The full-roster diagnostic sheet
+was inspected locally. Final in-game visual acceptance remains pending.
