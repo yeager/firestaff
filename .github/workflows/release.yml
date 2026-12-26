@@ -156,7 +156,22 @@ jobs:
         run: |
           set -euo pipefail
           export HOMEBREW_NO_AUTO_UPDATE=1
-          brew install cmake pkg-config sdl3
+          brew install pkg-config sdl3
+          # macOS runners already provide CMake. Avoid asking Homebrew to
+          # upgrade that formula when the available version meets this tree's
+          # cmake_minimum_required(VERSION 3.20).
+          cmake_version=""
+          if command -v cmake >/dev/null 2>&1; then
+            cmake_version="$(cmake --version | sed -n '1s/^cmake version \([0-9][0-9]*\)\.\([0-9][0-9]*\).*/\1 \2/p')"
+          fi
+          if [[ -z "$cmake_version" ]]; then
+            brew install cmake
+          else
+            read -r cmake_major cmake_minor <<< "$cmake_version"
+            if (( cmake_major < 3 || (cmake_major == 3 && cmake_minor < 20) )); then
+              brew install cmake
+            fi
+          fi
           if [[ "$FIRESTAFF_ARCH" == "x86_64" ]]; then
             # Intel Homebrew builds the SDL_ttf dependency tree from source.
             # Build the pinned upstream library with its vendored dependencies.
