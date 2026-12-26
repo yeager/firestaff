@@ -36,6 +36,7 @@ void csb_v22_gl_frame_bridge_close(CSB_V22_GLFrameBridge *bridge)
     csb_v22_gl_session_close(&bridge->session);
     free(bridge->viewport_rgba);
     free(bridge->page_rgba);
+    free(bridge->source_indices);
     memset(bridge, 0, sizeof(*bridge));
 }
 
@@ -45,7 +46,8 @@ int csb_v22_gl_frame_bridge_open(
     const uint8_t active_palette_rgb6[16][3])
 {
     int width, height;
-    if (!bridge || bridge->session.state || bridge->viewport_rgba || bridge->page_rgba ||
+    if (!bridge || bridge->session.state || bridge->viewport_rgba ||
+        bridge->page_rgba || bridge->source_indices ||
         scale < 1 || scale > 4 || !profile || !active_palette_rgb6 ||
         (profile->variant_id != CSB_V1_VARIANT_FMTOWNS_EN &&
          profile->variant_id != CSB_V1_VARIANT_FMTOWNS_JA))
@@ -55,7 +57,8 @@ int csb_v22_gl_frame_bridge_open(
     bridge->viewport_size = (size_t)width * height * 4u;
     bridge->viewport_rgba = (uint8_t *)malloc(bridge->viewport_size);
     bridge->page_rgba = (uint8_t *)malloc((size_t)320 * 200 * scale * scale * 4u);
-    if (!bridge->viewport_rgba || !bridge->page_rgba ||
+    bridge->source_indices = (uint8_t *)malloc(320u * 200u);
+    if (!bridge->viewport_rgba || !bridge->page_rgba || !bridge->source_indices ||
         !csb_v22_gl_session_open(&bridge->session, width, height,
                                  profile, active_palette_rgb6)) {
         csb_v22_gl_frame_bridge_close(bridge);
@@ -72,38 +75,73 @@ int csb_v22_gl_frame_bridge_draw_indexed(
     size_t source_size, int source_stride, uint8_t *output_rgba,
     size_t output_size, int output_stride, int *out_quads)
 {
-    uint8_t colors[256][4];
+    int palette_changed, origin_x, origin_y;
     float projection[16];
     int scale, width, height, quads;
-    if (!bridge || !bridge->page_rgba || !page_palette_rgb6 ||
+    if (!bridge || !bridge->page_rgba || !bridge->source_indices ||
+        !page_palette_rgb6 ||
         !viewport_palette_rgb6 || !source_page || !output_rgba ||
-        source_stride < 320 ||
-        source_size < (size_t)199 * (size_t)source_stride + 320u ||
+        !buffer_has_rows(source_size, source_stride, 200, 320u) ||
         bridge->scale < 1 || bridge->scale > 4) return 0;
     scale = bridge->scale;
     width = 320 * scale;
     height = 200 * scale;
-    if (!buffer_has_rows(output_size, output_stride, height,
+    if (!profile || !runtime ||
+        (profile->variant_id != CSB_V1_VARIANT_FMTOWNS_EN &&
+         profile->variant_id != CSB_V1_VARIANT_FMTOWNS_JA) ||
+        !buffer_has_rows(output_size, output_stride, height,
                          (size_t)width * 4u)) return 0;
-    for (int color = 0; color < 256; ++color) {
-        for (int channel = 0; channel < 3; ++channel) {
-            uint8_t value = page_palette_rgb6[color][channel];
-            if (value > 63u) return 0;
-            colors[color][channel] = (uint8_t)((value << 2) | (value >> 4));
+    csb_v1_boot_viewport_origin_pc34(profile, &origin_x, &origin_y);
+    if (origin_x < 0 || origin_y < 0 ||
+        origin_x + 224 > 320 || origin_y + 136 > 200) return 0;
+    palette_changed = !bridge->page_cache_valid ||
+        bridge->page_origin_x != origin_x || bridge->page_origin_y != origin_y ||
+        memcmp(bridge->page_palette_rgb6, page_palette_rgb6,
+               sizeof(bridge->page_palette_rgb6)) != 0;
+    if (palette_changed) {
+        /* Validate the complete DAC before publishing a new cache. */
+        for (int color = 0; color < 256; ++color)
+            for (int channel = 0; channel < 3; ++channel)
+                if (page_palette_rgb6[color][channel] > 63u) return 0;
+        for (int color = 0; color < 256; ++color) {
+            for (int channel = 0; channel < 3; ++channel) {
+                uint8_t value = page_palette_rgb6[color][channel];
+                bridge->page_colors_rgba[color][channel] =
+                    (uint8_t)((value << 2) | (value >> 4));
+            }
+            bridge->page_colors_rgba[color][3] = 255u;
         }
-        colors[color][3] = 255u;
+        memcpy(bridge->page_palette_rgb6, page_palette_rgb6,
+               sizeof(bridge->page_palette_rgb6));
     }
     for (int y = 0; y < 200; ++y) {
         uint8_t *row = bridge->page_rgba + (size_t)y * scale * width * 4u;
         const uint8_t *source = source_page + (size_t)y * source_stride;
-        for (int x = 0; x < 320; ++x)
-            for (int dx = 0; dx < scale; ++dx)
-                memcpy(row + (size_t)(x * scale + dx) * 4u,
-                       colors[source[x]], 4u);
-        /* Reuse the expanded row for vertical nearest-neighbor scaling. */
-        for (int dy = 1; dy < scale; ++dy)
-            memcpy(row + (size_t)dy * width * 4u, row, (size_t)width * 4u);
+        uint8_t *cached = bridge->source_indices + (size_t)y * 320u;
+        /* The 3D composite replaces the entire aperture. Only expand and
+         * compare the source-owned HUD spans, even while the source
+         * viewport changes during movement. */
+        int in_aperture = y >= origin_y && y < origin_y + 136;
+        int starts[2] = {0, in_aperture ? origin_x + 224 : 320};
+        int ends[2] = {in_aperture ? origin_x : 320, 320};
+        for (int span = 0; span < 2; ++span) {
+            int start = starts[span], end = ends[span];
+            size_t length = (size_t)(end - start);
+            if (!length || (!palette_changed &&
+                memcmp(source + start, cached + start, length) == 0)) continue;
+            for (int x = start; x < end; ++x)
+                for (int dx = 0; dx < scale; ++dx)
+                    memcpy(row + (size_t)(x * scale + dx) * 4u,
+                           bridge->page_colors_rgba[source[x]], 4u);
+            for (int dy = 1; dy < scale; ++dy)
+                memcpy(row + (size_t)dy * width * 4u + (size_t)start * scale * 4u,
+                       row + (size_t)start * scale * 4u, length * scale * 4u);
+            memcpy(cached + start, source + start, length);
+        }
     }
+    bridge->page_origin_x = origin_x;
+    bridge->page_origin_y = origin_y;
+    bridge->page_cache_valid = 1;
     /* The camera fills the dungeon aperture, excluding the source HUD. */
     if (!csb_v22_gl_frame_bridge_projection(224 * scale, 136 * scale,
                                              projection) ||

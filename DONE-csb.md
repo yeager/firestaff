@@ -1,3 +1,31 @@
+## CSB mixed inner D3 fields
+
+The F31 3D compositor now handles inner D3 fluxcages alongside
+teleporters in F0116/F0117/F0118 order. F0115 fluxcages precede the
+corresponding teleporter field. The original-media probe checks a left
+fluxcage with a right teleporter and a closed teleporter, in English,
+Japanese and Mesa. Objects in later field squares and nearer geometry
+remain guarded. Field phase offsets are a presentation approximation
+pending a matched source RNG trace.
+
+## CSB 3D aperture expansion avoidance
+
+The F31 bridge now compares and expands only source-owned HUD spans.
+The GPU composite replaces the entire dungeon aperture. The original-media
+probe mutates both HUD and aperture pixels and checks the full output,
+including DAC changes and restoration. English, Japanese and Mesa passed.
+A changed aperture origin invalidates the cached spans.
+
+## CSB indexed-page expansion cache
+
+The F31 bridge reuses unchanged source rows and the validated DAC
+conversion. A changed palette invalidates every row. The original-media
+GPU probe checks changed HUD pixels, aperture pixels, palette changes,
+restoration and invalid DAC rejection on English, Japanese and Mesa.
+An isolated CPU expansion benchmark measured 0.002–0.007 ms per cached
+frame against 0.082–0.127 ms for full expansion with one changed row every
+16 frames. End-to-end GPU timings varied and showed no established gain.
+
 ## CSB 3D context fallback
 
 A failed F31 GL context creation now retains the indexed fallback without
@@ -9899,3 +9927,14 @@ presentation, resize and source-mode fallback checks. The SDL page
 presentation is captured by the probe. Full application linkage and
 interactive gameplay remain unverified. Launcher admission still
 depends on the existing finished-art gate.
+## CSB V2.2 field overlay output scaling
+
+The GL viewport now visits each source field pixel once and writes only
+its covered output rectangle. Integer ceiling division inverts the
+previous nearest-neighbour mapping, including noninteger and downscaled
+output sizes. Transparent pixels leave the rendered scene untouched.
+
+The focused original-media GL probe passed with F31 English and Japanese
+data and with Mesa. Its field comparisons exercise the scaled output.
+This changes overlay traversal only. Matched emulator timing and full
+interactive parity remain open.

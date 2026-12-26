@@ -24,6 +24,7 @@
 #include "csb_v22_scene_things_pc34.h"
 #include "csb_v22_scene_cell.h"
 
+#include <limits.h>
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -1364,6 +1365,83 @@ int main(int argc, char **argv)
                         FRAME_W * 4, &viewport_quads) &&
                     memcmp(frame, bridged, frame_bytes) == 0;
                 if (composed) {
+                    /* A changed HUD row and a changed DAC must invalidate the
+                     * indexed-page cache. The aperture remains GPU-owned. */
+                    const int x = 300, y = 5, index = 200;
+                    int origin_x, origin_y;
+                    csb_v1_boot_viewport_origin_pc34(profile, &origin_x, &origin_y);
+                    uint8_t old_index = page[y * 320 + x];
+                    uint8_t old_color[3];
+                    memcpy(old_color, palette[index], sizeof(old_color));
+                    page[y * 320 + x] = index;
+                    page[80 * 320 + 50] ^= 0x7fu;
+                    palette[index][0] = 63u;
+                    palette[index][1] = 0u;
+                    palette[index][2] = 31u;
+                    for (int dy = 0; dy < 2; ++dy)
+                        for (int dx = 0; dx < 2; ++dx) {
+                            uint8_t *pixel = frame +
+                                ((y * 2 + dy) * FRAME_W + x * 2 + dx) * 4;
+                            pixel[0] = 255u;
+                            pixel[1] = 0u;
+                            pixel[2] = (uint8_t)((31u << 2) | (31u >> 4));
+                        }
+                    /* Other HUD pixels using this DAC entry also change. */
+                    for (int py = 0; py < 200; ++py)
+                        for (int px = 0; px < 320; ++px) {
+                            if (py >= origin_y && py < origin_y + 136 &&
+                                px >= origin_x && px < origin_x + 224) continue;
+                            if (page[py * 320 + px] != index) continue;
+                            for (int dy = 0; dy < 2; ++dy)
+                                for (int dx = 0; dx < 2; ++dx) {
+                                    uint8_t *pixel = frame +
+                                        ((py * 2 + dy) * FRAME_W + px * 2 + dx) * 4;
+                                    pixel[0] = 255u; pixel[1] = 0u;
+                                    pixel[2] = (uint8_t)((31u << 2) | (31u >> 4));
+                                }
+                        }
+                    composed = csb_v22_gl_frame_bridge_draw_indexed(
+                        &bridge, profile, runtime, palette, initial_palette,
+                        page, sizeof(page), 320, bridged, frame_bytes,
+                        FRAME_W * 4, &viewport_quads) &&
+                        memcmp(frame, bridged, frame_bytes) == 0;
+                    page[y * 320 + x] = old_index;
+                    page[80 * 320 + 50] ^= 0x7fu;
+                    memcpy(palette[index], old_color, sizeof(old_color));
+                    for (int py = 0; py < 200; ++py)
+                        for (int px = 0; px < 320; ++px) {
+                            if (py >= origin_y && py < origin_y + 136 &&
+                                px >= origin_x && px < origin_x + 224) continue;
+                            unsigned original_index = page[py * 320 + px];
+                            if (original_index != (unsigned)index && !(px == x && py == y)) continue;
+                            for (int dy = 0; dy < 2; ++dy)
+                                for (int dx = 0; dx < 2; ++dx) {
+                                    uint8_t *pixel = frame +
+                                        ((py * 2 + dy) * FRAME_W + px * 2 + dx) * 4;
+                                    for (int c = 0; c < 3; ++c) {
+                                        uint8_t v = palette[original_index][c];
+                                        pixel[c] = (uint8_t)((v << 2) | (v >> 4));
+                                    }
+                                }
+                        }
+                    composed = composed && csb_v22_gl_frame_bridge_draw_indexed(
+                        &bridge, profile, runtime, palette, initial_palette,
+                        page, sizeof(page), 320, bridged, frame_bytes,
+                        FRAME_W * 4, &viewport_quads) &&
+                        memcmp(frame, bridged, frame_bytes) == 0;
+                }
+                if (composed) {
+                    composed = !csb_v22_gl_frame_bridge_draw_indexed(
+                        &bridge, profile, runtime, palette, initial_palette,
+                        page, sizeof(page) - 1u, 320, bridged, frame_bytes,
+                        FRAME_W * 4, &viewport_quads) &&
+                        !csb_v22_gl_frame_bridge_draw_indexed(
+                            &bridge, profile, runtime, palette, initial_palette,
+                            page, sizeof(page), INT_MAX, bridged, frame_bytes,
+                            FRAME_W * 4, &viewport_quads) &&
+                        memcmp(frame, bridged, frame_bytes) == 0;
+                }
+                if (composed) {
                     palette[0][0] = 64u;
                     composed = !csb_v22_gl_frame_bridge_draw_indexed(
                         &bridge, profile, runtime, palette, initial_palette,
@@ -1581,6 +1659,9 @@ int main(int argc, char **argv)
                                (const char *)glGetString(GL_RENDERER));
                     }
                 }
+                /* Benchmark draws advance temporal history. The rejected
+                 * palette must preserve the most recent output frame. */
+                if (composed && bench_bridge) memcpy(frame, bridged, frame_bytes);
                 palette[0][0] = 64;
                 composed = composed && !csb_v22_gl_presenter_draw(
                     &presenter, 1, 2, 0, profile, runtime, palette,
@@ -4423,6 +4504,46 @@ int main(int argc, char **argv)
                                     field[p + 3u] ? field + p : first + d;
                                 if (memcmp(second + d, expected, 3u)) valid = 0;
                             }
+                        if (valid) {
+                            /* F0116 draws the left fluxcage before F0117
+                             * draws the right teleporter. */
+                            dungeon.raw_data[offsets[12]] =
+                                (uint8_t)(0x20u | (original[12] & 16u));
+                            dungeon.raw_data[offsets[13]] = 0xacu;
+                            valid = csb_v22_fmtowns_d3_field_fill(
+                                graphics, graphics_size, (const uint8_t (*)[3])palette,
+                                0, 1, (int)((runtime->tick_count >> 1) & 1u),
+                                (int)((runtime->tick_count + 1u) & 31u),
+                                tele, 224u * 136u * 4u) &&
+                                csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+                                    initial_palette, view_projection, second,
+                                    pixels, WIDTH * 4, &viewport_quads);
+                            if (valid) for (int y = 0; y < HEIGHT; ++y)
+                                for (int x = 0; x < WIDTH; ++x) {
+                                    size_t p = ((size_t)(y * 136 / HEIGHT) * 224u +
+                                        (size_t)(x * 224 / WIDTH)) * 4u;
+                                    size_t d = ((size_t)y * WIDTH + (size_t)x) * 4u;
+                                    const uint8_t *expected = tele[p + 3u] ? tele + p :
+                                        field[p + 3u] ? field + p : first + d;
+                                    if (memcmp(second + d, expected, 3u)) valid = 0;
+                                }
+                            dungeon.raw_data[offsets[13]] = 0x20u;
+                            dungeon.raw_data[offsets[12]] =
+                                (uint8_t)(0xa0u | (original[12] & 16u));
+                            valid = valid && csb_v22_gl_viewport_draw(
+                                &viewport, profile, runtime, initial_palette,
+                                view_projection, second, pixels, WIDTH * 4,
+                                &viewport_quads);
+                            if (valid) for (int y = 0; y < HEIGHT; ++y)
+                                for (int x = 0; x < WIDTH; ++x) {
+                                    size_t p = ((size_t)(y * 136 / HEIGHT) * 224u +
+                                        (size_t)(x * 224 / WIDTH)) * 4u;
+                                    size_t d = ((size_t)y * WIDTH + (size_t)x) * 4u;
+                                    const uint8_t *expected = field[p + 3u]
+                                        ? field + p : first + d;
+                                    if (memcmp(second + d, expected, 3u)) valid = 0;
+                                }
+                        }
                         free(tele);
                     }
                     group[0] = 0xfeu;
@@ -4676,7 +4797,7 @@ int main(int argc, char **argv)
             valid = csb_v22_fmtowns_outer_field_fill(graphics, graphics_size,
                 (const uint8_t (*)[3])palette, 3, 0, side ? 1 : -1,
                 (int)((runtime->tick_count >> 1) & 1u),
-                (int)(runtime->tick_count & 31u), field, 224u * 136u * 4u);
+                (int)((runtime->tick_count + (unsigned)side) & 31u), field, 224u * 136u * 4u);
             if (valid) for (int y = 0; y < HEIGHT; ++y)
                 for (int x = 0; x < WIDTH; ++x) {
                     size_t p = ((size_t)(y * 136 / HEIGHT) * 224u +
@@ -4708,7 +4829,7 @@ int main(int argc, char **argv)
             valid = csb_v22_fmtowns_d3_field_fill(graphics, graphics_size,
                 (const uint8_t (*)[3])palette, 0, side,
                 (int)((runtime->tick_count >> 1) & 1u),
-                (int)(runtime->tick_count & 31u), field, 224u * 136u * 4u);
+                (int)((runtime->tick_count + (unsigned)part) & 31u), field, 224u * 136u * 4u);
             if (valid) for (int y = 0; y < HEIGHT; ++y)
                 for (int x = 0; x < WIDTH; ++x) {
                     size_t p = ((size_t)(y * 136 / HEIGHT) * 224u +
