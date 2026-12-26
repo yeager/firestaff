@@ -21,7 +21,7 @@
 #include <string.h>
 #include <SDL3/SDL.h>
 
-#define CSB_V22_VIEWPORT_CREATURE_ASPECTS 276
+#define CSB_V22_VIEWPORT_CREATURE_ASPECTS 284
 #define CSB_V22_VIEWPORT_MATERIAL_CACHE_SLOTS 4
 
 /* Find installed resources relative to the executable, then the source tree
@@ -370,6 +370,7 @@ static int prepare_scene_actors(
     if (!state || !profile || !runtime || !things || !draws ||
         !csb_v22_scene_things_resolve_active_groups_pc34(
             runtime, things, &resolved)) return -1;
+    memset(draws, 0, CSB_V22_GL_MAX_ACTORS * sizeof(draws[0]));
     graphics = profile->fmtowns_graphics_bytes
         ? profile->fmtowns_graphics_bytes : profile->media_graphics_bytes;
     graphics_size = profile->fmtowns_graphics_bytes
@@ -806,14 +807,20 @@ static int prepare_scene_actors(
             }
             if (group->creature_type == 10 || group->creature_type == 5 ||
                 group->creature_type == 19 ||
-                group->creature_type == 25) {
+                group->creature_type == 25 || group->creature_type == 18) {
                 int model = group->creature_type == 5 ? 0 :
                             group->creature_type == 19 ? 1 : 2;
                 int direction = (group->active_directions >> (member * 2)) & 3;
                 int delta = (runtime->party_dir - direction + 4) & 3;
                 int attack = group->creature_type == 19 &&
                              (group->active_aspects[member] & 0x80) != 0;
-                if (group->creature_type == 10) {
+                if (group->creature_type == 18) {
+                    if (!csb_v22_animated_armour_aspect_for_group_pc34(group,
+                            runtime->party_dir, member, &armour_aspect, &mirror))
+                        return -1;
+                    attack = armour_aspect == CSB_V22_F31_ANIMATED_ARMOUR_ATTACK;
+                    slot = 276 + delta * 2 + attack;
+                } else if (group->creature_type == 10) {
                     if (!csb_v22_mummy_aspect_for_group_pc34(group,
                             runtime->party_dir, member, &aspect, &mirror))
                         return -1;
@@ -864,6 +871,7 @@ static int prepare_scene_actors(
                 draws[count].rgba_size = CSB_V22_BOB_TEXTURE_BYTES;
                 draws[count].width = cached->width;
                 draws[count].height = cached->height;
+                draws[count].metallic = group->creature_type == 18 ? 0.65f : 0.0f;
                 draws[count].actor_key =
                     (((uint32_t)group->handle & 0x3fffu) << 2) |
                     (uint32_t)(member + 1);

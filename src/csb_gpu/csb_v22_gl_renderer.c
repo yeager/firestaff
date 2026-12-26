@@ -133,6 +133,7 @@ static const char scene_fragment_source[] =
     "uniform sampler2D brdf_lut;\n"
     "uniform sampler2DArray shared_color,shared_normal,shared_orm;\n"
     "uniform vec4 shared_rects[5]; uniform int shared_enabled,source_mask;\n"
+    "uniform float material_metallic;\n"
     "uniform float atmosphere_density,reflection_blur,diffuse_ibl_strength,integrated_reflection;\n"
     "uniform float environment_turn;\n"
     "uniform int hdr_lighting;\n"
@@ -152,7 +153,7 @@ static const char scene_fragment_source[] =
     "if(coverage<0.5)discard;\n"
     "vec3 albedo=source.rgb;\n"
     "vec4 detail=texture(detail_atlas,uv);\n"
-    "float metal=0.0,ao=1.0;\n"
+    "float metal=material_metallic,ao=1.0;\n"
     "if(shared_enabled!=0){for(int i=0;i<5;i++){vec4 r=shared_rects[i];"
     "if(all(greaterThanEqual(uv,r.xy))&&all(lessThanEqual(uv,r.zw))){"
     "vec2 p=(uv-r.xy)/max(r.zw-r.xy,vec2(0.000001));"
@@ -184,7 +185,7 @@ static const char scene_fragment_source[] =
     "bitangent*=dot(bitangent,bitangent_ref)<0.0?-1.0:1.0;"
     "vec3 map_n=normalize(detail.rgb*2.0-1.0);"
     "n=normalize(mat3(tangent,bitangent,n0)*map_n);}}\n"
-    "float rough=clamp(detail.a,0.08,1.0);\n"
+    "float rough=clamp(mix(detail.a,0.32,metal),0.08,1.0);\n"
     "vec3 light_delta=vec3(0.0,0.5,0.0)-world_pos;\n"
     "vec3 v=normalize(light_delta);\n"
     "vec3 l=v;\n"
@@ -1222,7 +1223,9 @@ static int draw_internal(
     for (actor_index = 0; actor_index < actor_count; ++actor_index) {
         const CSB_V22_GLActorDraw *actor = &actors[actor_index];
         float min_x, max_x, min_y, min_z, max_z;
-        if (!actor->packet || !actor->rgba || !csb_v22_actor_texture_size_valid(actor->width, actor->height) ||
+        if (!actor->packet || !actor->rgba || !isfinite(actor->metallic) ||
+            actor->metallic < 0 || actor->metallic > 1 ||
+            !csb_v22_actor_texture_size_valid(actor->width, actor->height) ||
             actor->rgba_size < (size_t)actor->width * actor->height * 4u ||
             actor->packet->vertex_count < 1 ||
             actor->packet->vertex_count > CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES ||
@@ -1421,6 +1424,7 @@ static int draw_internal(
     glUniform1i(glGetUniformLocation(state->scene_program, "shared_enabled"),
                 state->shared_ready);
     glUniform1i(glGetUniformLocation(state->scene_program, "source_mask"), 1);
+    glUniform1f(glGetUniformLocation(state->scene_program, "material_metallic"), 0);
     if (state->shared_ready)
         glUniform4fv(glGetUniformLocation(state->scene_program, "shared_rects"),
                      5, &state->shared_rects[0][0]);
@@ -1467,6 +1471,8 @@ static int draw_internal(
         /* Actor UVs address their own source texture, never the atlas. */
         glUniform1i(glGetUniformLocation(state->scene_program, "shared_enabled"), 0);
         glUniform1i(glGetUniformLocation(state->scene_program, "source_mask"), 0);
+        glUniform1f(glGetUniformLocation(state->scene_program, "material_metallic"),
+                    actor->metallic);
         /* ReDMCSB DUNVIEW.C F0115:5319-5394 chooses the source actor
          * aspect. Use the same scene BRDF, depth and HDR target as walls. */
         glActiveTexture(GL_TEXTURE0);
@@ -1699,6 +1705,7 @@ int csb_v22_gl_renderer_draw_with_actor(
     draw.width = actor_width;
     draw.height = actor_height;
     draw.actor_key = 0;
+    draw.metallic = 0;
     return draw_internal(renderer, packet, &draw, 1,
                          view_projection, output_rgba, output_size,
                          output_stride);

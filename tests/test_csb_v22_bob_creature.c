@@ -8,14 +8,14 @@
 
 int main(void)
 {
-    static const int types[] = {5, 19, 25, 10};
+    static const int types[] = {5, 19, 25, 10, 18};
     uint8_t palette[16][3], rgba[CSB_V22_BOB_TEXTURE_BYTES];
     CSB_V22_MummyMesh *mesh = malloc(sizeof(*mesh));
     CSB_V22_MummyMesh *previous = malloc(sizeof(*previous));
     assert(mesh && previous);
     for (int i = 0; i < 16; ++i)
         for (int c = 0; c < 3; ++c) palette[i][c] = (uint8_t)(i * 4);
-    for (int t = 0; t < 4; ++t) {
+    for (int t = 0; t < (int)(sizeof(types) / sizeof(types[0])); ++t) {
         for (int direction = 0; direction < 4; ++direction) {
             assert(csb_v22_bob_creature_build(types[t], direction, 0,
                 palette, rgba, sizeof(rgba), NULL, 0, 0, 0, mesh));
@@ -50,6 +50,11 @@ int main(void)
     assert(csb_v22_bob_creature_build(19, 2, 0, palette, rgba,
                                       sizeof(rgba), NULL, 0, 0, 0, previous));
     assert(csb_v22_bob_creature_build(19, 2, 1, palette, rgba,
+                                      sizeof(rgba), NULL, 0, 0, 0, mesh));
+    assert(memcmp(mesh, previous, sizeof(*mesh)) != 0);
+    assert(csb_v22_bob_creature_build(18, 2, 0, palette, rgba,
+                                      sizeof(rgba), NULL, 0, 0, 0, previous));
+    assert(csb_v22_bob_creature_build(18, 2, 1, palette, rgba,
                                       sizeof(rgba), NULL, 0, 0, 0, mesh));
     assert(memcmp(mesh, previous, sizeof(*mesh)) != 0);
     *previous = *mesh;

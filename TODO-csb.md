@@ -4186,3 +4186,7 @@ Review the volumetric Golem during a natural encounter and compare its
 front, side, rear and attack poses with matched original frames. The
 original-media GL probe uses a synthetic group substitution. Refine the
 club swing and material detail if the encounter review exposes differences.
+
+Review the Bob-authored Animated Armour during a natural Modern encounter.
+Compare its helmet, paired swords and attack pose with matched original
+frames. The controlled original-media probe uses a substituted group.

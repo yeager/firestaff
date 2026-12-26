@@ -18,14 +18,20 @@ MODELS = {
         "cloth": "#a6a29a", "wraps": "#d0ccc1", "eyes": "#302824"}),
     "mummy_attack": (0.90, {
         "cloth": "#a6a29a", "wraps": "#d0ccc1", "eyes": "#302824"}),
+    "animated_armour": (0.90, {
+        "steel": "#77777b", "edges": "#a6a4a0", "weapons": "#c6c5c2",
+        "visor": "#29272a"}),
+    "animated_armour_attack": (0.90, {
+        "steel": "#77777b", "edges": "#a6a4a0", "weapons": "#c6c5c2",
+        "visor": "#29272a"}),
 }
 
 
 def export_model(name, height, colors, directory, bob):
-    source_name = "mummy" if name == "mummy_attack" else name
+    source_name = name.removesuffix("_attack")
     source = pathlib.Path(__file__).parent / (source_name + ".pipe")
     obj = directory / (name + ".obj")
-    options = ["--set", "attack=1"] if name == "mummy_attack" else []
+    options = ["--set", "attack=1"] if name.endswith("_attack") else []
     subprocess.run([bob, "eval", "-q", "--scene", *options, "--out",
                     str(obj), str(source)], check=True)
     vertices, faces = [], []
@@ -54,7 +60,9 @@ def export_model(name, height, colors, directory, bob):
                               indices[min(i + 2, len(indices) - 1)], part))
     if len(vertices) > 65535 or len(faces) > 1024:
         raise ValueError("Model exceeds the runtime mesh budget")
-    scale = height / max(v[2] for v in vertices)
+    # The raised blades must not shrink the body in the attack pose.
+    reference_height = 1.80 if source_name == "animated_armour" else max(v[2] for v in vertices)
+    scale = height / reference_height
     points = [(x * scale, z * scale, -y * scale) for x, y, z in vertices]
     return points, faces
 

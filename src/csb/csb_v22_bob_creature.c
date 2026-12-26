@@ -24,7 +24,8 @@ typedef struct CSB_BobModel {
 
 static const CSB_BobModel models[] = {
     BOB_MODEL(ruster), BOB_MODEL(materializer), BOB_MODEL(lord_order),
-    BOB_MODEL(mummy), BOB_MODEL(mummy_attack)
+    BOB_MODEL(mummy), BOB_MODEL(mummy_attack),
+    BOB_MODEL(animated_armour), BOB_MODEL(animated_armour_attack)
 };
 
 static int nearest_color(const unsigned char color[3],
@@ -100,6 +101,11 @@ static void build_texture(int type, const int *indices, size_t count,
                 float seam = fminf(fabsf(sinf(3.141593f * a)),
                                     fabsf(sinf(3.141593f * b)));
                 pattern = seam < 0.28f ? -0.15f : 0.025f * seam;
+            } else if (type == 18) {
+                /* Brushed plate and small scratches, with darker visor slots. */
+                float scratch = fabsf(sinf(93.0f*u + 3.0f*sinf(9.0f*v)));
+                pattern = 0.035f*sinf(38.0f*v + 5.0f*u) -
+                          (scratch < 0.075f ? 0.12f : 0.0f);
             } else if (type == 10) {
                 pattern = 0.075f * sinf(67.0f*v + 5.0f*sinf(9.0f*u)) +
                           0.035f * sinf(111.0f*v - 8.0f*u);
@@ -146,7 +152,8 @@ int csb_v22_bob_creature_build(
         (source_rgba && (source_width < 1 || source_width > 160 ||
                          source_height < 1 || source_height > 112))) return 0;
     index = creature_type == 5 ? 0 : creature_type == 19 ? 1 :
-            creature_type == 25 ? 2 : creature_type == 10 ? (attacking ? 4 : 3) : -1;
+            creature_type == 25 ? 2 : creature_type == 10 ? (attacking ? 4 : 3) :
+            creature_type == 18 ? (attacking ? 6 : 5) : -1;
     if (index < 0) return 0;
     model = &models[index];
     if (model->face_count > CSB_V22_MUMMY_MESH_MAX_QUADS ||

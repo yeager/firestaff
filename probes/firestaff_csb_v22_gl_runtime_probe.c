@@ -184,7 +184,7 @@ int main(int argc, char **argv)
     CSB_V22_MummyMesh *mummy_mesh = NULL;
     CSB_V22_ActorPacket *actor_packet = NULL;
     CSB_V22_ActorPacket *group_packets = NULL;
-    CSB_V22_GLActorDraw group_draws[CSB_V22_GL_MAX_ACTORS];
+    CSB_V22_GLActorDraw group_draws[CSB_V22_GL_MAX_ACTORS] = {0};
     CSB_V22_SceneSnapshot active_snapshot;
     CSB_V22_SceneThings active_things, active_resolved;
     SDL_Window *window = NULL;
@@ -2485,6 +2485,51 @@ int main(int argc, char **argv)
         printf("CSB V2.2 Tripo Stone Golem on original F31 scene: front_delta=%zu side_delta=%zu back_delta=%zu attack_delta=%zu restored=yes\n",
                golem_changed, golem_side_changed,
                golem_back_changed, golem_attack_changed);
+    }
+    {
+        uint8_t *record = (uint8_t *)csb_v1_dungeon_get_thing_record(
+            &dungeon, 0x100au, NULL, NULL, NULL);
+        CSB_V1_RuntimeActiveGroupState *armour = NULL;
+        uint16_t old_directions;
+        uint8_t old_aspect;
+        size_t changes[4] = {0}, pose_changes[4] = {0};
+        if (!record || record[4] != 7u) goto cleanup;
+        for (int slot = 0; slot < runtime->active_group_state_count; ++slot)
+            if (runtime->active_group_state[slot].valid &&
+                (runtime->active_group_state[slot].group_thing & 0x3fffu) ==
+                    0x100au) armour = &runtime->active_group_state[slot];
+        if (!armour) goto cleanup;
+        old_directions = armour->directions;
+        old_aspect = armour->aspect[0];
+        record[4] = 18u;
+        for (int pose = 0; pose < 4; ++pose) {
+            int direction = (runtime->party_dir + 2 + (pose == 3 ? 0 : pose)) & 3;
+            armour->directions = (old_directions & ~3u) | direction;
+            armour->aspect[0] = (old_aspect & 0x7fu) | (pose == 3 ? 0x80u : 0);
+            if (!csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+                    initial_palette, view_projection, first, pixels,
+                    WIDTH * 4, &viewport_quads)) goto cleanup;
+            for (i = 0; i < pixels; i += 4u)
+                changes[pose] += memcmp(first + i, second + i, 3u) != 0;
+            if (pose == 0) memcpy(saved, first, pixels);
+            else for (i = 0; i < pixels; i += 4u)
+                pose_changes[pose] += memcmp(first + i, saved + i, 3u) != 0;
+            if (pose == 3 && !write_capture(
+                    getenv("FIRESTAFF_CSB_V22_ARMOUR_ATTACK_CAPTURE"), first))
+                goto cleanup;
+        }
+        armour->directions = old_directions;
+        armour->aspect[0] = old_aspect;
+        record[4] = 7u;
+        if (changes[0] < 100 || changes[1] < 100 || changes[2] < 100 ||
+            changes[3] < 100 || pose_changes[1] < 100 ||
+            pose_changes[2] < 100 || pose_changes[3] < 100 ||
+            !csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+                initial_palette, view_projection, first, pixels, WIDTH * 4,
+                &viewport_quads) || memcmp(first, second, pixels) != 0)
+            goto cleanup;
+        printf("CSB V2.2 Bob Animated Armour on original F31 scene: front/side/back/attack=%zu/%zu/%zu/%zu restored=yes\n",
+               changes[0], changes[1], changes[2], changes[3]);
     }
     {
         uint8_t *record = (uint8_t *)csb_v1_dungeon_get_thing_record(

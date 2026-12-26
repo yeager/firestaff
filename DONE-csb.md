@@ -10252,3 +10252,18 @@ The texture projection can be reproduced with
 `encode_tripo_golem_texture.py` with NumPy, Pillow and SciPy. Both check
 the texture export hash. Projection can introduce seams or occlusion
 artifacts around the club and overlapping limbs.
+
+## Bob Modern Animated Armour
+
+The F31 M643-646 views show a skull helm, layered plate and two swords.
+ReDMCSB DUNVIEW.C G0219:1645 selects these images and F0115 selects the
+attack aspect. The Modern renderer now uses a Bob-authored volumetric
+model for creature type 18, with raised blades in the attack pose.
+The material uses a metalness value in the shared scene shader. Original
+mode continues to use the original graphics.
+
+The local Bob test checks all four directions and both poses. The F31E/J
+GPU probes substitute the creature into an original dungeon group and
+check direction and attack changes and restoration on hardware and Mesa.
+The geometry is an interpretation of the source views. Natural encounter
+review and matched emulator captures remain open.

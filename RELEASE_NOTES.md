@@ -218,6 +218,8 @@
 - Render Modern DM1 authored creature and item silhouettes without clipping to
   the original sprite alpha, while retaining later source-writer occlusion.
 - Prepare native HD partial Modern DM1 presentation with source-owned surfaces and ownership-constrained EPX for unsupported pixels.
+- Render CSB Modern Animated Armour with a Bob-authored plate model,
+  paired swords and a metallic material.
 
 - DM2 DOS effects-level selection now requests the source confirmation sound
   when its sample is registered.
