@@ -9783,3 +9783,19 @@ Hardware and Mesa GPU probes compare the full viewport with the source
 field composition and verify rejection when a foreground wall intervenes.
 Natural animation timing, endgame suppression and complex overlapping
 fields still need matched emulator evidence.
+
+## CSB F31 D2 side fields (2026-12-26)
+
+F0122/F0123 select C710/C711 for D2L/D2R. G0188 aspects
+8 and 9 use mask graphic 73 and a 63-unit source period.
+The isolated compositor now supports both sides, with the right
+mask reflected horizontally. It requires clear nearer corridors
+and rejects overlapping fields from other squares.
+
+Original EN/JP tests check both graphics, both masks, all 32 phases
+and both period variants. Hardware and Mesa probes verify D2 left
+teleporter and fluxcage composition and foreground-wall rejection.
+The probes also exposed a right-side phase increment error in D0.
+The increment now uses field presence rather than the square index,
+with an additional D0 right-side GPU comparison. Natural RNG timing
+and complex overlapping fields remain unverified.

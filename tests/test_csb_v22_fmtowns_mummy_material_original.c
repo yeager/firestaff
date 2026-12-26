@@ -87,19 +87,22 @@ static int check_field(const uint8_t *graphics, size_t graphics_size,
 static int check_side_field(const uint8_t *graphics, size_t graphics_size,
                             const uint8_t palette[256][3], int graphic, int depth)
 {
-    uint8_t field[32 * 32], mask[60 * 111], overlay[224 * 136 * 4];
+    uint8_t field[32 * 32], mask[78 * 74 + 60 * 111], overlay[224 * 136 * 4];
     CSB_V1_FmtownsItemDecodeReceipt receipt;
-    int width = depth ? 60 : 33, height = depth ? 111 : 136;
-    int top = depth ? 9 : 0;
+    int width = depth == 2 ? 78 : depth == 1 ? 60 : 33;
+    int height = depth == 2 ? 74 : depth == 1 ? 111 : 136;
+    int top = depth == 2 ? 19 : depth == 1 ? 9 : 0;
     if (!csb_v1_fmtowns_graphics_decode_item(graphics, graphics_size,
             (uint16_t)graphic, field, sizeof(field), &receipt) ||
         !csb_v1_fmtowns_graphics_decode_item(graphics, graphics_size,
-            (uint16_t)(depth ? 74 : 75), mask, sizeof(mask), &receipt) ||
+            (uint16_t)(depth == 2 ? 73 : depth == 1 ? 74 : 75), mask, sizeof(mask), &receipt) ||
         receipt.width != width || receipt.height != height) return 0;
     for (int side = -1; side <= 1; side += 2)
         for (int delta = 0; delta < 2; ++delta)
             for (int first = 0; first < 32; ++first) {
-                if (!(depth == 0 ? (graphic == 76 ?
+                if (!(depth == 2 ? csb_v22_fmtowns_d2_side_field_fill(
+                        graphics, graphics_size, palette, graphic == 77, side, delta, first,
+                        overlay, sizeof(overlay)) : depth == 0 ? (graphic == 76 ?
                         csb_v22_fmtowns_teleporter_d0_side_fill(
                             graphics, graphics_size, palette, side, delta, first,
                             overlay, sizeof(overlay)) :
@@ -177,7 +180,9 @@ static int build_edition(const char *graphics_path, const char *executable_path,
         !check_side_field(graphics, graphics_size, palette, 76, 1) ||
         !check_side_field(graphics, graphics_size, palette, 77, 1) ||
         !check_side_field(graphics, graphics_size, palette, 76, 0) ||
-        !check_side_field(graphics, graphics_size, palette, 77, 0)) goto cleanup;
+        !check_side_field(graphics, graphics_size, palette, 77, 0) ||
+        !check_side_field(graphics, graphics_size, palette, 76, 2) ||
+        !check_side_field(graphics, graphics_size, palette, 77, 2)) goto cleanup;
     memset(output, 0, 4u * CSB_V22_F31_MUMMY_MAX_RGBA_BYTES);
     for (aspect = 0; aspect < 4; ++aspect) {
         opaque = 0;

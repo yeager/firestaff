@@ -728,14 +728,16 @@ static int f31_side_field_fill(
 {
     uint8_t mask[60 * 111];
     CSB_V1_FmtownsItemDecodeReceipt receipt;
-    int width = depth ? 60 : 33, height = depth ? 111 : 136;
-    int left = side < 0 ? 0 : 224 - width, top = depth ? 9 : 0;
-    /* F0113 selects mask graphic 74 for D1L/D1R and 75 for D0L/D0R. The right aspect
+    int width = depth == 2 ? 78 : depth == 1 ? 60 : 33;
+    int height = depth == 2 ? 74 : depth == 1 ? 111 : 136;
+    int left = side < 0 ? 0 : 224 - width;
+    int top = depth == 2 ? 19 : depth == 1 ? 9 : 0;
+    /* F0113 selects mask graphic 73 for D2L/D2R, 74 for D1L/D1R and 75 for D0L/D0R. The right aspect
      * flips the mask. F0132 treats white as transparent and the final
      * blit treats black as transparent. */
     if ((side != -1 && side != 1) || !graphics ||
         !csb_v1_fmtowns_graphics_decode_item(graphics, graphics_size,
-            (uint16_t)(depth ? 74 : 75), mask, sizeof(mask), &receipt) ||
+            (uint16_t)(depth == 2 ? 73 : depth == 1 ? 74 : 75), mask, sizeof(mask), &receipt) ||
         receipt.width != width || receipt.height != height) return 0;
     for (int p = 0; p < width * height; ++p)
         if (mask[p] != 0 && mask[p] != 15) return 0;
@@ -788,6 +790,19 @@ int csb_v22_fmtowns_fluxcage_d0_side_fill(
 {
     return f31_side_field_fill(graphics, graphics_size, palette_rgb6,
         77u, 0, side, last_unit_delta, first_unit, output_rgba, output_size);
+}
+
+int csb_v22_fmtowns_d2_side_field_fill(
+    const uint8_t *graphics, size_t graphics_size,
+    const uint8_t palette_rgb6[256][3], int fluxcage, int side,
+    int last_unit_delta, int first_unit, uint8_t *output_rgba, size_t output_size)
+{
+    /* F0113 uses mask C073 for G0188 aspects 8 and 9.
+     * F0122/F0123 select the C710/C711 field zones. */
+    if (fluxcage != 0 && fluxcage != 1) return 0;
+    return f31_side_field_fill(graphics, graphics_size, palette_rgb6,
+        fluxcage ? 77u : 76u, 2, side, last_unit_delta, first_unit,
+        output_rgba, output_size);
 }
 
 int csb_v22_fmtowns_d2c_field_fill(

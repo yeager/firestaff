@@ -471,6 +471,11 @@ int csb_v22_fmtowns_fluxcage_d0_side_fill(
     const uint8_t palette_rgb6[256][3], int side, int last_unit_delta,
     int first_unit, uint8_t *output_rgba, size_t output_size);
 
+int csb_v22_fmtowns_d2_side_field_fill(
+    const uint8_t *graphics, size_t graphics_size,
+    const uint8_t palette_rgb6[256][3], int fluxcage, int side,
+    int last_unit_delta, int first_unit, uint8_t *output_rgba, size_t output_size);
+
 int csb_v22_fmtowns_d2c_field_fill(
     const uint8_t *graphics, size_t graphics_size,
     const uint8_t palette_rgb6[256][3], int fluxcage, int last_unit_delta,
