@@ -708,10 +708,10 @@ int csb_v22_gl_renderer_create(
     for (int i = 0; i < CSB_V22_GL_MAX_ACTORS; ++i) {
         upload_texture(state->actor_textures[i].id, GL_SRGB8_ALPHA8, 1, 1,
                        GL_RGBA, GL_UNSIGNED_BYTE, empty_actor,
-                       GL_NEAREST, GL_CLAMP_TO_EDGE);
+                       GL_LINEAR, GL_CLAMP_TO_EDGE);
         upload_texture(state->actor_textures[i].detail_id, GL_RGBA8, 1, 1,
                        GL_RGBA, GL_UNSIGNED_BYTE, flat_detail,
-                       GL_NEAREST, GL_CLAMP_TO_EDGE);
+                       GL_LINEAR, GL_CLAMP_TO_EDGE);
     }
     glGenFramebuffers(3, framebuffers);
     state->hdr_fbo = framebuffers[0];
@@ -1021,6 +1021,7 @@ static GLuint actor_texture_for_draw(CSB_V22_GLState *state,
 {
     CSB_V22_GLActorTexture *chosen = NULL;
     uint8_t detail[CSB_V22_GL_ACTOR_MAX_RGBA_BYTES];
+    uint8_t filtered[CSB_V22_GL_ACTOR_MAX_RGBA_BYTES];
     size_t bytes = (size_t)actor->width * actor->height * 4u;
     int slot;
     if (!detail_id || bytes > sizeof(detail)) return 0;
@@ -1042,10 +1043,14 @@ static GLuint actor_texture_for_draw(CSB_V22_GLState *state,
     if (!csb_v22_actor_detail_build(actor->rgba, actor->rgba_size,
                                     actor->width, actor->height,
                                     detail, sizeof(detail))) return 0;
+    memcpy(filtered, actor->rgba, bytes);
+    if (!csb_v22_actor_detail_extend_border(
+            filtered, bytes, actor->width, actor->height,
+            detail, sizeof(detail))) return 0;
     glBindTexture(GL_TEXTURE_2D, chosen->id);
     glTexImage2D(GL_TEXTURE_2D, 0, GL_SRGB8_ALPHA8,
                  actor->width, actor->height, 0, GL_RGBA,
-                 GL_UNSIGNED_BYTE, actor->rgba);
+                 GL_UNSIGNED_BYTE, filtered);
     if (glGetError() != GL_NO_ERROR) return 0;
     glBindTexture(GL_TEXTURE_2D, chosen->detail_id);
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8,
