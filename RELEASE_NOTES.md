@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Bind DM2 creature attack dexterity, luck, armor skill, poison and wake
+  callbacks in the live combat resolver.
+
 - Render the experimental DM2 GPU scene preview at 3× logical resolution.
 
 - DM2 DOS effects-level selection now requests the source confirmation sound

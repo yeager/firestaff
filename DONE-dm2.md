@@ -4439,6 +4439,17 @@ archive test verified 30 admitted dynamic creature images, including mirrored
 frames and out-of-bounds rejection. This verifies mesh preparation only.
 The live DM2 Modern viewport does not yet consume these meshes.
 
+## Creature attack callback handoff
+
+The live CCM attack resolver now binds source dexterity, luck, armor skill,
+poison, sound and wake callbacks. The attack's map difficulty comes from the
+authenticated map descriptor, and its defense modifier uses the derived light
+level. The focused resolver test exercises dodge, hit and wake paths with
+controlled callbacks. The DOS M11 original-media regression also passes.
+These checks do not prove an observed live creature hit. Body-part armor
+absorption, poison timing and full wake presentation still need matched
+original-executable combat evidence.
+
 ## DOS effects-level confirmation request
 
 The sound dialog now follows SKProject `SKWINDOS/dm2byc.cpp:186-199`:

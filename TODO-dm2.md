@@ -6059,3 +6059,10 @@ Bind source-selected creature frames and draw order to the live Modern GPU
 viewport. Verify occlusion, animation, mirroring and performance against
 matched original poses for every admitted creature type. The volume adapter
 alone does not establish live rendering coverage.
+
+## Live creature attacks
+
+Capture a natural DOS encounter and verify the live hit, HP, poison timers,
+armor absorption and wake presentation against SKProject and the original
+executable. The current wound handoff still accumulates damage without
+source body-part armor processing.

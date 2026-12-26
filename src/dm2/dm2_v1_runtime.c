@@ -9699,6 +9699,70 @@ static int16_t dm2_runtime_ccm_find_hero_at(void *context,
     return -1;
 }
 
+/* SKWINSPX/v5/skhero.cpp:1965-1998 — shared source dexterity input
+ * for both player and creature attack resolution. Preserve RNG order. */
+static int16_t dm2_runtime_use_dexterity(DM2_V1_RuntimeState *rt,
+    DM2_V1_Hero *hero, int hero_idx, const DM2_V1_AssetLoader *loader)
+{
+    if (!rt || !hero || !loader || hero->weight < 0) return -1;
+    int16_t rand16_ability = 0;
+    int16_t rand16_strength = 0;
+    int16_t rand7_1;
+    int16_t player_weight = hero->weight;
+    int16_t held_item_weight = 0;
+    int16_t max_load;
+    int16_t rand7_2;
+    int16_t rand7_3;
+    if (hero_idx == rt->source_event_hero_index &&
+        rt->leader_hand_object != 0u &&
+        rt->leader_hand_object != 0xffffu) {
+        DM2_V1_SourceItemWeightReceipt hand_weight;
+        if (rt->leader_hand_object > UINT16_MAX ||
+            !dm2_v1_query_source_item_weight(
+                (uint16_t)rt->leader_hand_object, &rt->record_pools,
+                loader, &hand_weight) || !hand_weight.valid ||
+            hand_weight.blocked || hand_weight.final_weight < 0 ||
+            hand_weight.final_weight > INT16_MAX - hero->weight)
+            return -1;
+        held_item_weight = (int16_t)hand_weight.final_weight;
+    }
+    player_weight = dm2_v1_hero_get_player_weight_raw(
+        hero, hero->weight,
+        hero_idx == rt->source_event_hero_index,
+        held_item_weight);
+    if (hero->ench_power != 0 && hero->ench_aura == 4) {
+        int16_t power = hero->ench_power > 100
+            ? 100 : hero->ench_power;
+        int32_t range =
+            ((int32_t)power *
+             hero->ability[DM2_ABILITY_DEXTERITY][DM2_CUR] >> 7) + 1;
+        if (range > 0 && range <= UINT16_MAX)
+            rand16_ability = (int16_t)dm2_v1_drops_rand16(
+                &rt->session_rng, (uint16_t)range);
+    }
+    rand7_1 = (int16_t)dm2_v1_drops_rand16(&rt->session_rng, 8u);
+    /* c_hero.cpp::DM2_USE_DEXTERITY_ATTRIBUTE calls get_max_load
+     * after the first low-three-bit roll. get_max_load calls adjusted
+     * strength and therefore consumes a bounded draw only for an active
+     * strength aura. */
+    if (hero->ench_power != 0 && hero->ench_aura == 3) {
+        int16_t power = hero->ench_power > 100
+            ? 100 : hero->ench_power;
+        int32_t range =
+            ((int32_t)power *
+             hero->ability[DM2_ABILITY_STRENGTH][DM2_CUR] >> 7) + 1;
+        if (range > 0 && range <= UINT16_MAX)
+            rand16_strength = (int16_t)dm2_v1_drops_rand16(
+                &rt->session_rng, (uint16_t)range);
+    }
+    max_load = dm2_v1_hero_get_max_load_raw(hero, rand16_strength);
+    rand7_2 = (int16_t)dm2_v1_drops_rand16(&rt->session_rng, 8u);
+    rand7_3 = (int16_t)dm2_v1_drops_rand16(&rt->session_rng, 8u);
+    return dm2_v1_hero_use_dexterity_attribute_raw(
+        hero, player_weight, max_load, rt->source_sleeping,
+        rand16_ability, rand7_1, rand7_2, rand7_3);
+}
+
 static int16_t dm2_runtime_ccm_wound_player(void *context, int16_t hero_idx,
     int16_t damage, int16_t wound_type, int16_t attack_type)
 {
@@ -9709,7 +9773,8 @@ static int16_t dm2_runtime_ccm_wound_player(void *context, int16_t hero_idx,
     (void)attack_type;
     if (!goal || !goal->runtime || !goal->runtime->source_party_valid ||
         hero_idx < 0 || hero_idx >= goal->runtime->source_party.heros_in_party ||
-        hero_idx >= DM2_MAX_HEROES || damage <= 0)
+        hero_idx >= DM2_MAX_HEROES || damage <= 0 ||
+        hero_idx + 1 == goal->runtime->source_next_champion_number)
         return 0;
     hero = &goal->runtime->source_party.hero[hero_idx];
     if (hero->curHP <= 0) return 0;
@@ -9719,6 +9784,147 @@ static int16_t dm2_runtime_ccm_wound_player(void *context, int16_t hero_idx,
     hero->heroflag = (int16_t)((uint16_t)hero->heroflag |
                                DM2_V1_HERO_FLAG_0800);
     return damage;
+}
+
+static DM2_V1_Hero *dm2_runtime_ccm_hero(void *context, int16_t index)
+{
+    DM2_RuntimeCcmGoalContext *goal = (DM2_RuntimeCcmGoalContext *)context;
+    if (!goal || !goal->runtime || !goal->runtime->source_party_valid ||
+        index < 0 || index >= DM2_MAX_HEROES ||
+        index >= goal->runtime->source_party.heros_in_party)
+        return NULL;
+    return &goal->runtime->source_party.hero[index];
+}
+
+static int16_t dm2_runtime_ccm_dexterity(void *context, int16_t index)
+{
+    DM2_RuntimeCcmGoalContext *goal = (DM2_RuntimeCcmGoalContext *)context;
+    DM2_V1_Hero *hero = dm2_runtime_ccm_hero(context, index);
+    if (!hero) return 0;
+    int16_t dex = dm2_runtime_use_dexterity(goal->runtime, hero, index,
+        dm2_v1_boot_asset_loader(goal->runtime->boot));
+    return dex < 0 ? 0 : dex;
+}
+
+static int16_t dm2_runtime_ccm_skill(void *context, int16_t index,
+    int16_t skill, int16_t mode)
+{
+    DM2_RuntimeCcmGoalContext *goal = (DM2_RuntimeCcmGoalContext *)context;
+    DM2_V1_Hero *hero = dm2_runtime_ccm_hero(context, index);
+    DM2_V1_HeroSkills skills;
+    if (!hero || skill < 0 || skill >= DM2_V1_SKILL_ARRAY_SIZE) return 0;
+    for (int major = 0; major < 5; ++major)
+        for (int minor = 0; minor < 4; ++minor) {
+            skills.skill[major * 4 + minor] = hero->skill[major][minor];
+            skills.sbonus[major * 4 + minor] = hero->sbonus[major][minor];
+        }
+    return dm2_v1_query_player_skill_lv(&skills, skill, mode,
+                                         goal->runtime->source_sleeping);
+}
+
+static int dm2_runtime_ccm_luck(void *context, int16_t index, int16_t input)
+{
+    DM2_RuntimeCcmGoalContext *goal = (DM2_RuntimeCcmGoalContext *)context;
+    DM2_V1_Hero *hero = dm2_runtime_ccm_hero(context, index);
+    DM2_V1_DropRng *rng;
+    int bit, shortcut = 0;
+    int16_t roll100 = 0;
+    uint32_t roll24 = 0;
+    if (!hero) return 0;
+    rng = &goal->runtime->session_rng;
+    bit = dm2_v1_drops_randbit(rng);
+    if (bit) {
+        roll100 = (int16_t)dm2_v1_drops_rand16(rng, 100u);
+        shortcut = roll100 > input;
+    }
+    if (!shortcut) {
+        /* Source aura IDs 3..6 map to abilities 1..4. Luck (0)
+         * cannot receive an aura adjustment. */
+        roll24 = dm2_v1_drops_rand24(rng);
+    }
+    return dm2_v1_hero_use_luck_raw(hero, input, bit, roll100, 0, roll24);
+}
+
+static int16_t dm2_runtime_ccm_adjust_ability(void *context, int16_t index,
+    int16_t ability, int16_t amount)
+{
+    DM2_RuntimeCcmGoalContext *goal = context;
+    DM2_V1_Hero *hero = dm2_runtime_ccm_hero(context, index);
+    int16_t roll = 0;
+    int32_t result;
+    if (!hero || ability < 0 || ability >= DM2_NUM_ABILITIES) return 0;
+    if (hero->ench_power != 0 && hero->ench_aura >= 3 &&
+        hero->ench_aura <= 6 && ability == hero->ench_aura - 2) {
+        int16_t power = hero->ench_power > 100 ? 100 : hero->ench_power;
+        int32_t range = ((int32_t)power * hero->ability[ability][DM2_CUR] >> 7) + 1;
+        if (range > 0 && range <= UINT16_MAX)
+            roll = (int16_t)dm2_v1_drops_rand16(
+                &goal->runtime->session_rng, (uint16_t)range);
+    }
+    result = dm2_v1_hero_get_adj_ability2_raw(hero, (DM2_Ability)ability,
+                                               amount, roll);
+    return result > INT16_MAX ? INT16_MAX : (int16_t)result;
+}
+
+static void dm2_runtime_ccm_poison(void *context, int16_t index, int16_t amount)
+{
+    DM2_RuntimeCcmGoalContext *goal = context;
+    DM2_V1_Hero *hero = dm2_runtime_ccm_hero(context, index);
+    DM2_V1_RuntimeState *rt;
+    DM2_V1_SourceTimer timer = {0};
+    int16_t counters;
+    int32_t wound;
+    if (!hero || amount <= 0 || hero->curHP <= 0 ||
+        index + 1 == goal->runtime->source_next_champion_number) return;
+    rt = goal->runtime;
+    /* SKULLWIN/c_hero.cpp:3397 applies the initial wound before
+     * scheduling the remaining poison ticks. */
+    wound = ((int32_t)amount + 0x1e) >> 6;
+    if (wound < 1) wound = 1;
+    (void)dm2_runtime_ccm_wound_player(context, index, (int16_t)wound, 0, 0);
+    hero->heroflag = (int16_t)((uint16_t)hero->heroflag | 0x2800u);
+    counters = (int16_t)(amount - 1);
+    if ((int32_t)hero->poison + counters > 0xc00)
+        counters = (int16_t)(0xc00 - hero->poison);
+    if (counters > 0) {
+        timer.ticks_and_map = ((uint32_t)(rt->dungeon_level & 0xff) << 24) |
+            (((uint32_t)rt->tick_count + 0x24u) & DM2_V1_SOURCE_TIMER_TICK_MASK);
+        timer.type = DM2_V1_TIMER_POISON;
+        timer.actor = (uint8_t)index;
+        timer.value_a = counters;
+        if (dm2_v1_source_timer_enqueue(&rt->timer_queue, &timer, 0u) !=
+            DM2_V1_SOURCE_TIMER_OK) return;
+        hero->poison = (int16_t)(hero->poison + counters);
+        hero->poisoned = (int8_t)(hero->poisoned + 1);
+    }
+}
+
+static void dm2_runtime_ccm_noise(void *context, int16_t index, uint8_t type,
+                                   int16_t x, int16_t y)
+{
+    DM2_RuntimeCcmGoalContext *goal = context;
+    DM2_V1_SoundQueueEnv env = {0};
+    DM2_V1_SoundQueueReceipt receipt = {0};
+    DM2_V1_RuntimeState *rt = goal->runtime;
+    (void)index;
+    if (!rt->sound_queue_ready) return;
+    env.current_map = (int16_t)rt->dungeon_level;
+    env.gate_map_a = rt->sound_env.gate_map_a;
+    env.gate_map_b = rt->sound_env.gate_map_b;
+    env.half_volume = rt->source_sleeping;
+    env.facing = (uint16_t)rt->view_dir;
+    env.party_x = x;
+    env.party_y = y;
+    env.gametick = (int32_t)rt->tick_count;
+    (void)dm2_v1_sound_queue_noise_gen2(&rt->sound_queue, 0x16, (int8_t)type,
+        (int8_t)0x82, (int8_t)0xfe, x, y, 2, 0x69, 0xc8, &env, &receipt);
+}
+
+static void dm2_runtime_ccm_resume(void *context)
+{
+    DM2_RuntimeCcmGoalContext *goal = (DM2_RuntimeCcmGoalContext *)context;
+    /* SKW_RESUME_FROM_WAKE clears the sleeping flag after an admitted attack. */
+    if (goal && goal->runtime) goal->runtime->source_sleeping = 0;
 }
 
 static const uint8_t *dm2_runtime_ccm_ai_spec(void *context,
@@ -9739,6 +9945,8 @@ static int16_t dm2_runtime_ccm_creature_attacks_player(void *context,
     DM2_V1_CreatureAttacksPlayerState state;
     DM2_V1_CreatureAttacksPlayerReceiptCallbacks callbacks;
     DM2_V1_CreatureAttacksPlayerReceipt receipt;
+    DM2_V1_CLightMapDescriptorReceipt map_descriptor;
+    uint8_t map_sizee[14] = {0};
     const uint8_t *record;
     if (!goal || !goal->runtime || !goal->runtime->source_party_valid ||
         !goal->runtime->boot || !goal->runtime->boot->dm2_state ||
@@ -9748,7 +9956,15 @@ static int16_t dm2_runtime_ccm_creature_attacks_player(void *context,
     game = (DM2_V1_GameState *)goal->runtime->boot->dm2_state;
     record = dm2_v1_record_pool_address(&goal->runtime->record_pools,
                                         (int16_t)creature_record);
-    if (!dungeon || !record) return 0;
+    if (!dungeon || !record ||
+        !dm2_v1_dungeon_c_light_map_descriptor_receipt(
+            dungeon, game->current_level, &map_descriptor) ||
+        !map_descriptor.valid) return 0;
+    /* SKULLWIN/c_map.cpp:342-344 selects v1e03c0 from the map
+     * descriptor array. c_creature.cpp:679 reads its word at 0x0c,
+     * whose high nibble is the map difficulty. The resolver only reads
+     * that nibble, so normalize it independently of the source byte order. */
+    map_sizee[13] = (uint8_t)(map_descriptor.difficulty << 4);
     /* SKW_1887_09ab updates longv1d26a4 before an admitted party attack. */
     goal->runtime->source_experience_window_tick =
         (uint32_t)goal->runtime->tick_count;
@@ -9758,10 +9974,14 @@ static int16_t dm2_runtime_ccm_creature_attacks_player(void *context,
     state.hero_cur_hp = goal->runtime->source_party.hero[hero_idx].curHP;
     state.hero_type = (uint8_t)goal->runtime->source_party.hero[hero_idx].herotype;
     state.creature_record = record;
-    state.creature_data = record;
+    state.creature_data = map_sizee;
     state.party_x = (int16_t)game->party_x;
     state.party_y = (int16_t)game->party_y;
     state.v1e0238 = (int16_t)goal->runtime->source_sleeping;
+    /* SKULLWIN/c_creature.cpp:689-697 uses the derived light level,
+     * not the accumulated savegame light value. */
+    state.v1e0286 = goal->runtime->c_light_receipt.valid
+        ? goal->runtime->c_light_receipt.light_level : 0;
     state.savegames1_b02 = goal->runtime->source_savegames1[2];
     memset(&callbacks, 0, sizeof(callbacks));
     callbacks.rand_fn = dm2_runtime_ccm_rand_full;
@@ -9770,7 +9990,14 @@ static int16_t dm2_runtime_ccm_creature_attacks_player(void *context,
     callbacks.randbit = dm2_runtime_ccm_randbit;
     callbacks.min_fn = dm2_runtime_ccm_min16;
     callbacks.query_ai_spec = dm2_runtime_ccm_ai_spec;
+    callbacks.use_dexterity_attribute = dm2_runtime_ccm_dexterity;
+    callbacks.use_luck = dm2_runtime_ccm_luck;
+    callbacks.query_player_skill_lv = dm2_runtime_ccm_skill;
     callbacks.wound_player = dm2_runtime_ccm_wound_player;
+    callbacks.get_adj_ability2 = dm2_runtime_ccm_adjust_ability;
+    callbacks.process_poison = dm2_runtime_ccm_poison;
+    callbacks.queue_noise_gen2 = dm2_runtime_ccm_noise;
+    callbacks.resume_from_wake = dm2_runtime_ccm_resume;
     memset(&receipt, 0, sizeof(receipt));
     (void)dm2_v1_creature_attacks_player_receipt(
         &state, &callbacks, goal, &receipt);
@@ -33471,63 +33698,9 @@ static int dm2_runtime_attack_creature_at(
      * advance ahead of the aura and dexterity-bound draws below. */
     if (hit_roll_allowed) {
         request.rand_hit = dm2_v1_drops_rand16(&rt->session_rng, 0x100u);
-        int16_t rand16_ability = 0;
-        int16_t rand16_strength = 0;
-        int16_t rand7_1;
-        int16_t player_weight = hero->weight;
-        int16_t held_item_weight = 0;
-        int16_t max_load;
-        int16_t rand7_2;
-        int16_t rand7_3;
-        if (hero->weight < 0) return 0;
-        if (request.hero_index == rt->source_event_hero_index &&
-            rt->leader_hand_object != 0u &&
-            rt->leader_hand_object != 0xffffu) {
-            DM2_V1_SourceItemWeightReceipt hand_weight;
-            if (rt->leader_hand_object > UINT16_MAX ||
-                !dm2_v1_query_source_item_weight(
-                    (uint16_t)rt->leader_hand_object, &rt->record_pools,
-                    loader, &hand_weight) || !hand_weight.valid ||
-                hand_weight.blocked || hand_weight.final_weight < 0 ||
-                hand_weight.final_weight > INT16_MAX - hero->weight)
-                return 0;
-            held_item_weight = (int16_t)hand_weight.final_weight;
-        }
-        player_weight = dm2_v1_hero_get_player_weight_raw(
-            hero, hero->weight,
-            request.hero_index == rt->source_event_hero_index,
-            held_item_weight);
-        if (hero->ench_power != 0 && hero->ench_aura == 4) {
-            int16_t power = hero->ench_power > 100
-                ? 100 : hero->ench_power;
-            int32_t range =
-                ((int32_t)power *
-                 hero->ability[DM2_ABILITY_DEXTERITY][DM2_CUR] >> 7) + 1;
-            if (range > 0 && range <= UINT16_MAX)
-                rand16_ability = (int16_t)dm2_v1_drops_rand16(
-                    &rt->session_rng, (uint16_t)range);
-        }
-        rand7_1 = (int16_t)dm2_v1_drops_rand16(&rt->session_rng, 8u);
-        /* c_hero.cpp::DM2_USE_DEXTERITY_ATTRIBUTE calls get_max_load
-         * after the first low-three-bit roll. get_max_load calls adjusted
-         * strength and therefore consumes a bounded draw only for an active
-         * strength aura. */
-        if (hero->ench_power != 0 && hero->ench_aura == 3) {
-            int16_t power = hero->ench_power > 100
-                ? 100 : hero->ench_power;
-            int32_t range =
-                ((int32_t)power *
-                 hero->ability[DM2_ABILITY_STRENGTH][DM2_CUR] >> 7) + 1;
-            if (range > 0 && range <= UINT16_MAX)
-                rand16_strength = (int16_t)dm2_v1_drops_rand16(
-                    &rt->session_rng, (uint16_t)range);
-        }
-        max_load = dm2_v1_hero_get_max_load_raw(hero, rand16_strength);
-        rand7_2 = (int16_t)dm2_v1_drops_rand16(&rt->session_rng, 8u);
-        rand7_3 = (int16_t)dm2_v1_drops_rand16(&rt->session_rng, 8u);
-        request.hero_dexterity = dm2_v1_hero_use_dexterity_attribute_raw(
-            hero, player_weight, max_load, rt->source_sleeping,
-            rand16_ability, rand7_1, rand7_2, rand7_3);
+        request.hero_dexterity =
+            dm2_runtime_use_dexterity(rt, hero, request.hero_index, loader);
+        if (request.hero_dexterity < 0) return 0;
     }
     request.hero_strength = hero->ability[DM2_ABILITY_STRENGTH][DM2_CUR];
     g_dm2_last_wield_attack.hero_dexterity = request.hero_dexterity;
