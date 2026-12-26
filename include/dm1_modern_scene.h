@@ -218,6 +218,20 @@ static inline int dm1_modern_source_pixel_scale(int width, int height)
     return height == scale * 136 ? scale : 0;
 }
 
+/* A side-band item is world geometry without a central sprite or mask.
+ * Keep the exception to the PC34 viewport rule confined to the separate
+ * lateral target. */
+static inline int dm1_modern_lateral_item(const Dm1ModernScene *scene,
+    const Dm1ModernPrimitive *p, int width, int height)
+{
+    return scene->worldBoundaryWalls && !scene->sourceSurfaceOwner &&
+        scene->primitiveCount==1 && p->kind==DM1_MODERN_ITEM &&
+        p->materialId==13 && p->sourceItemMesh && !p->sourceCreatureMesh &&
+        !p->sourceMummyExtrusion && !p->sourceCreatureVolume &&
+        !p->sprite.rgba8 && !p->sourceVisibility.rgba8 &&
+        height>=200 && height<=800 && height%200==0 && width==712*(height/200);
+}
+
 /* Frame velocities and camera jitter are expressed in native output pixels. */
 typedef struct Dm1ModernFrame {
     int width;

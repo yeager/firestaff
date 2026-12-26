@@ -1,6 +1,7 @@
 /* PC34 source-owned partial presentation. This checks source pixels and
  * frame binding, including poses rejected by the full Modern presenter. */
 #include "m11_dm1_modern_progressive.h"
+#include "dm1_v1_viewport_floor_ceiling_items_pc34_compat.h"
 #include "dm1_v1_viewport_3d_pc34_compat.h"
 #include "menu_startup_m12.h"
 #include "memory_dungeon_dat_pc34_compat.h"
@@ -17,12 +18,14 @@
 
 static Dm1ModernGlAdapter adapter,lateralAdapter;
 static int lateralCalls,lateralSuccess,lateralFail;
+static int lateralExpected,lateralVerified;
 static int lateral_gpu(void *user,const Dm1ModernScene *scene,
     const Dm1ModernCamera *camera,uint64_t revision,int width,int height,
     uint8_t *rgba,float exposure)
 {
     ++lateralCalls;
-    if(scene->sourceSurfaceOwner || scene->primitiveCount || !scene->worldBoundaryWalls)
+    if(scene->sourceSurfaceOwner || scene->primitiveCount!=(lateralExpected!=0) ||
+       !scene->worldBoundaryWalls)
         return 0;
     if(lateralFail)return 0;
     int ok=dm1_modern_gl_adapter_lateral(user,scene,camera,revision,width,height,
@@ -53,6 +56,30 @@ static int lateral_gpu(void *user,const Dm1ModernScene *scene,
                 flipped+=abs((int)rgba[pos+c]-(int)cpu[((h-1-y)*w+x)*4+c]);
                 count++;
             }
+        }
+        if(lateralExpected){
+            static Dm1ModernScene empty;
+            const Dm1ModernPrimitive *p=scene->primitives;
+            uint8_t *base=malloc((size_t)width*height*4u);
+            unsigned object=0,changed=0;
+            empty=*scene;empty.primitiveCount=0;
+            if(!base || !dm1_modern_lateral_item(scene,p,width,height) ||
+               dm1_item_sprite_index(p->sourceItemType,p->sourceItemSubtype)!=(unsigned)lateralExpected ||
+               !dm1_modern_gl_adapter_lateral(user,&empty,camera,revision,width,height,
+                                                base,exposure))exit(1);
+            for(int y=0;y<height;y++)for(int x=0;x<width;x++){
+                int at=y*width+x;
+                int delta=memcmp(rgba+4*at,base+4*at,3)!=0;
+                int item=ids[(y/scale)*w+x/scale]==13u;
+                if((item || delta) && (x>=196*scale && x<516*scale))exit(1);
+                object+=item;
+                changed+=item&&delta;
+            }
+            fprintf(stderr,"G%d side item CPU samples=%u GPU changes=%u\n",
+                    lateralExpected,object,changed);
+            free(base);
+            if(!object || changed<object/2u)exit(1);
+            ++lateralVerified;
         }
         free(buf);free(ids);free(cpu);
         if(direct/count>15.0 || direct>=flipped)return 0;
@@ -453,7 +480,7 @@ int main(void)
             &view.world.dungeon->maps[view.world.party.mapIndex],palette6) ||
        M11_Render_SetIndexedPaletteRgb6(palette6)!=M11_RENDER_OK) goto done;
     view.presentationMode=M12_PRESENTATION_V22_MODERN;
-    /* The side pass may use only source-empty, ordinary wall/corridor rays.
+    /* Check empty corridors and special terrain first.
      * This original PC34 pose has no side Things. The central source canvas
      * remains the only interactive region. */
     {
@@ -502,9 +529,75 @@ int main(void)
             /* A failed independent GPU pass must use the CPU reference. */
             if(!M11_Dm1ModernQueueLateral(&view,&scene,&camera,1.1f) ||
                lateralCalls!=2)goto done;
-            dm1_modern_backend_register_lateral(NULL,NULL);
-            dm1_modern_gl_adapter_destroy(&lateralAdapter);
+            lateralFail=0;
         }
+#endif
+        /* Side-only PC34 floor items. Neither their source maps nor
+         * their cell placement may leak into the central HUD. */
+        static const int poses[][7]={
+            {1,3,29,3,498,47,27},{2,11,20,1,504,32,11},
+            {2,26,18,2,525,29,15},{10,23,16,3,504,32,11}
+        };
+        for(unsigned n=0;n<sizeof(poses)/sizeof(poses[0]);n++){
+            const int *pose=poses[n];
+            view.world.party.mapIndex=view.world.newPartyMapIndex=pose[0];
+            view.world.party.mapX=pose[1];view.world.party.mapY=pose[2];
+            view.world.party.direction=pose[3];
+            M11_GameView_Draw(&view,indexed,320,200);
+            camera.x=pose[1]+0.5f;camera.z=pose[2]+0.5f;
+            camera.yawRadians=(pose[3]-1)*1.570796327f;
+            const M11_AssetSlot *slot=M11_AssetLoader_Load(&view.assetLoader,pose[4]);
+            if(!slot || slot->width!=pose[5] || slot->height!=pose[6] ||
+               M11_GameView_GetDm1FloorItemDrawCount() ||
+               !M11_Dm1ModernLateralSourceVisible(&view,&camera))goto done;
+            static uint8_t center[sizeof(rgba)];
+            M11_Render_SetDm1ModernCanvasFit(0);
+            if(!M11_Dm1ModernProgressiveCompose(&view,indexed,center,sizeof(center)))goto done;
+            M11_Render_SetDm1ModernCanvasFit(1);
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+            lateralExpected=pose[4];
+#endif
+            if(!M11_Dm1ModernProgressiveCompose(&view,indexed,rgba,sizeof(rgba)) ||
+               memcmp(center,rgba,sizeof(rgba)) ||
+               M11_Render_PresentRGBA(rgba,1280,800)!=M11_RENDER_OK)goto done;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+            if(lateralTest && lateralVerified!=(int)n+1)goto done;
+#endif
+            uint16_t oldEye=view.world.lifecycle.status.thievesEyeCount;
+            view.world.lifecycle.status.thievesEyeCount=1;
+            int blocked=!M11_Dm1ModernLateralSourceVisible(&view,&camera);
+            view.world.lifecycle.status.thievesEyeCount=oldEye;
+            view.world.party.direction=(pose[3]+1)&3;
+            int stale=M11_Dm1ModernLateralSourceVisible(&view,&camera);
+            view.world.party.direction=pose[3];
+            if(!blocked || stale)goto done;
+            if(n==3){
+                /* Change just the live side Thing. An unsupported subtype
+                 * rejects the pose. A supported change invalidates the cache. */
+                unsigned short thing=F0511_DUNGEON_GetSquareFirstThing_Compat(
+                    view.world.dungeon,view.world.things,10,22,14);
+                unsigned index=THING_GET_INDEX(thing);
+                if(THING_GET_TYPE(thing)!=THING_TYPE_JUNK ||
+                   index>=(unsigned)view.world.things->junkCount ||
+                   view.world.things->junks[index].type!=35)goto done;
+                view.world.things->junks[index].type=29;
+                int unsupported=M11_Dm1ModernLateralSourceVisible(&view,&camera);
+                view.world.things->junks[index].type=32;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+                lateralExpected=525;
+#endif
+                int refreshed=M11_Dm1ModernProgressiveCompose(&view,indexed,rgba,sizeof(rgba));
+                view.world.things->junks[index].type=35;
+                if(unsupported || !refreshed || memcmp(center,rgba,sizeof(rgba)))goto done;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+                if(lateralTest && lateralVerified!=5)goto done;
+#endif
+            }
+        }
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        lateralExpected=0;
+        dm1_modern_backend_register_lateral(NULL,NULL);
+        dm1_modern_gl_adapter_destroy(&lateralAdapter);
 #endif
         int fx,fy;
         if(!M11_Render_MapWindowToFramebuffer(800,225,&fx,&fy) ||

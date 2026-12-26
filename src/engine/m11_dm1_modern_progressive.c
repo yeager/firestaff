@@ -22,13 +22,62 @@ enum { SOURCE_W = 224, SOURCE_H = 136, VIEW_Y = 33,
 enum { LATERAL_W=712,LATERAL_H=200,LATERAL_CENTER_X=196,
        LATERAL_VIEW_CENTER=308, LATERAL_MAX_SCALE=4 };
 
-/* The source draw receipts cover only the central viewport. Walk every side
- * ray through the original map and reject any potentially visible Thing,
- * door or special terrain. This keeps unsupported objects from disappearing
- * in an invented side view. Wall cells terminate the walk. */
-static int lateral_source_visible_at(const M11_GameViewState *view,
-                                     const Dm1ModernCamera *camera,int scale)
+/* ReDMCSB DEFS.H numbers cells NW, NE, SE, SW. The side bands have
+ * no F0115 screen rectangles. Use the center of the original quarter
+ * square and size the reviewed mesh from its native PC34 graphic at
+ * one cell distance. Keep it entirely outside the central canvas. */
+static int lateral_item(const M11_GameViewState *view,const Dm1ModernCamera *camera,
+    unsigned short thing,int x,int z,float fx,float fz,float focal,Dm1ModernPrimitive *p)
 {
+    static const struct {int graphic,width,height;unsigned type,subtype;} assets[]={
+        {498,47,27,THING_TYPE_CONTAINER,0}, /* Chest */
+        {504,32,11,THING_TYPE_JUNK,35},     /* Drumstick */
+        {525,29,15,THING_TYPE_JUNK,32}      /* Cheese */
+    };
+    unsigned type,subtype;
+    float heading=((view->world.party.direction&3)-1)*1.570796327f;
+    if(strcmp(view->bootAssetMd5,"fa6b1aa29e191418713bf2cda93d962e") ||
+       M11_GameView_GetDm1FloorItemDrawCount() ||
+       view->world.lifecycle.status.thievesEyeCount ||
+       fabsf(fx-cosf(heading))>0.00001f || fabsf(fz-sinf(heading))>0.00001f ||
+       camera->x!=view->world.party.mapX+0.5f || camera->z!=view->world.party.mapY+0.5f ||
+       fabsf(camera->fieldOfViewRadians-1.10f)>0.00001f)return 0;
+    for(unsigned i=0;i<sizeof(assets)/sizeof(assets[0]);i++){
+        if(!dm1_modern_item_identity(view->world.things,thing,assets[i].graphic,
+                                      &type,&subtype))continue;
+        if(type!=assets[i].type || subtype!=assets[i].subtype ||
+           !dm1_modern_item_import_checked(type,subtype))return 0;
+        unsigned cell=THING_GET_CELL(thing);
+        p->x=p->previousX=x+((cell==1||cell==2)?0.75f:0.25f);
+        p->z=p->previousZ=z+(cell<2?0.25f:0.75f);
+        p->width=assets[i].width/focal;p->height=assets[i].height/focal;
+        p->y=p->previousY=-0.5f+p->height*0.5f;
+        float dx=p->x-camera->x,dz=p->z-camera->z;
+        float depth=dx*fx+dz*fz,radius=p->width*0.5f;
+        if(depth<1.0f)return 0;
+        float offset=focal*(dz*fx-dx*fz)/depth;
+        float center=LATERAL_VIEW_CENTER+offset;
+        /* dm1_creature_horizontal_scale fits the mesh in this circle. */
+        float extent=(focal+fabsf(offset))*radius/(depth-radius);
+        if(center+extent>=LATERAL_CENTER_X &&
+           center-extent<=LATERAL_CENTER_X+320)return 0;
+        p->kind=DM1_MODERN_ITEM;p->materialId=13;
+        p->sourceItemMesh=1;p->sourceItemType=(uint8_t)type;
+        p->sourceItemSubtype=(uint8_t)subtype;
+        p->sourceItemFacing=(uint8_t)((view->world.party.direction+2)&3);
+        return 1;
+    }
+    return 0;
+}
+
+/* Walk every side ray. Accept at most one independently reviewed item
+ * in an ordinary corridor. All other Things and special terrain block
+ * the pass, even if an earlier ray already found a supported item. */
+static int lateral_source_visible_at(const M11_GameViewState *view,
+    const Dm1ModernCamera *camera,int scale,Dm1ModernPrimitive *item)
+{
+    unsigned short found=THING_NONE;
+    int itemX=0,itemZ=0;
     if(!view||!camera)return 0;
     const struct DungeonDatState_Compat *d=view->world.dungeon;
     const struct DungeonThings_Compat *things=view->world.things;
@@ -60,7 +109,15 @@ static int lateral_source_visible_at(const M11_GameViewState *view,
             unsigned element=(tiles[x*map->height+z]&DUNGEON_SQUARE_MASK_TYPE)>>5;
             if(element!=DUNGEON_ELEMENT_WALL&&element!=DUNGEON_ELEMENT_CORRIDOR)return 0;
             unsigned short thing=F0511_DUNGEON_GetSquareFirstThing_Compat(d,things,mapIndex,x,z);
-            if(thing!=THING_NONE&&thing!=THING_ENDOFLIST)return 0;
+            if(thing!=THING_NONE&&thing!=THING_ENDOFLIST){
+                if(found==THING_NONE){
+                    if(element!=DUNGEON_ELEMENT_CORRIDOR ||
+                       !lateral_item(view,camera,thing,x,z,fx,fz,focal,item) ||
+                       F0512_DUNGEON_GetThingNext_Compat(things,thing)!=THING_ENDOFLIST)
+                        return 0;
+                    found=thing;itemX=x;itemZ=z;
+                }else if(found!=thing || itemX!=x || itemZ!=z)return 0;
+            }
             if(element==DUNGEON_ELEMENT_WALL)break;
             if(edgeX<edgeZ){x+=sx;edgeX+=deltaX;}
             else {z+=sz;edgeZ+=deltaZ;}
@@ -73,7 +130,8 @@ static int lateral_source_visible_at(const M11_GameViewState *view,
 int M11_Dm1ModernLateralSourceVisible(const M11_GameViewState *view,
                                      const Dm1ModernCamera *camera)
 {
-    return lateral_source_visible_at(view,camera,1);
+    Dm1ModernPrimitive item={0};
+    return lateral_source_visible_at(view,camera,1,&item);
 }
 
 int M11_Dm1ModernLateralScaleForHeight(int height)
@@ -108,7 +166,8 @@ int M11_Dm1ModernQueueLateral(const M11_GameViewState *view,
        strcmp(view->sourceId,"dm1")||
        !M11_Render_GetWindowAndDrawableSize(&ww,&wh,&dw,&dh))return 0;
     int scale=M11_Dm1ModernLateralScaleForHeight(dh);
-    if(!lateral_source_visible_at(view,camera,scale))return 0;
+    Dm1ModernPrimitive item={0};
+    if(!lateral_source_visible_at(view,camera,scale,&item))return 0;
     int width=LATERAL_W*scale,height=LATERAL_H*scale;
     size_t pixels=(size_t)width*(size_t)height;
     if(pixels>rgbaPixels){
@@ -134,6 +193,12 @@ int M11_Dm1ModernQueueLateral(const M11_GameViewState *view,
     hash=lateral_hash(hash,&camera->fieldOfViewRadians,sizeof(camera->fieldOfViewRadians));
     hash=lateral_hash(hash,&exposure,sizeof(exposure));
     hash=lateral_hash(hash,&scale,sizeof(scale));
+    if(item.sourceItemMesh){
+        hash=lateral_hash(hash,&item.x,sizeof(item.x));
+        hash=lateral_hash(hash,&item.z,sizeof(item.z));
+        hash=lateral_hash(hash,&item.sourceItemType,sizeof(item.sourceItemType));
+        hash=lateral_hash(hash,&item.sourceItemSubtype,sizeof(item.sourceItemSubtype));
+    }
     int gpuRequested=dm1_modern_gpu_requested(view->presentationMode,
         getenv("FIRESTAFF_DM1_MODERN_3D"),getenv("FIRESTAFF_DM1_MODERN_GPU"));
     hash=lateral_hash(hash,&gpuRequested,sizeof(gpuRequested));
@@ -149,6 +214,7 @@ int M11_Dm1ModernQueueLateral(const M11_GameViewState *view,
         Dm1ModernCamera wide;
         if(!dm1_modern_scene_prepare_lateral(scene,&side,width,
             LATERAL_CENTER_X*scale,SOURCE_W*scale,&workspace,&wide))return 0;
+        if(item.sourceItemMesh && !dm1_modern_scene_add_primitive(&workspace,&item))return 0;
         uint64_t revision=lateral_hash(UINT64_C(1469598103934665603),
                                        scene->materials,sizeof(scene->materials));
         revision=lateral_hash(revision,&scene->environment,sizeof(scene->environment));
@@ -166,8 +232,11 @@ int M11_Dm1ModernQueueLateral(const M11_GameViewState *view,
             /* Tonemapping also visits the unused center. Initialize its HDR
              * samples before rendering only the side columns. */
             memset(hdr,0,pixels*3u*sizeof(float));
-            if(!dm1_modern_scene_render_lateral_at(scene,&side,&frame,
-                  LATERAL_CENTER_X*scale,SOURCE_W*scale,&workspace)||
+            int rendered=item.sourceItemMesh?
+                dm1_modern_scene_render(&workspace,&wide,&frame):
+                dm1_modern_scene_render_lateral_at(scene,&side,&frame,
+                    LATERAL_CENTER_X*scale,SOURCE_W*scale,&workspace);
+            if(!rendered ||
                !dm1_modern_tonemap_rgba8(&frame,rgba,width*4,exposure))return 0;
         }
         cached=hash;valid=1;

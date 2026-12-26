@@ -1030,7 +1030,8 @@ int dm1_modern_gl_upload_materials(Dm1ModernGl *backend,
   if((scene->primitives[i].sourceMummyExtrusion||
       scene->primitives[i].sourceCreatureVolume||
       scene->primitives[i].sourceCreatureMesh||
-      scene->primitives[i].sourceItemMesh)&&!source_viewport(state))return 0;
+      scene->primitives[i].sourceItemMesh)&&!source_viewport(state)&&
+     !dm1_modern_lateral_item(scene,&scene->primitives[i],state->width,state->height))return 0;
  /* Keep the upload scratch tile off small application stacks. */
  surface=(uint8_t *)malloc(SIDE*SIDE*4);
  if(!surface)return 0;
@@ -1476,7 +1477,7 @@ static int append_source_mummy_mesh(const Dm1ModernScene *scene,
 /* Authored geometry owns the silhouette. The independent full-screen
  * visibility mask only excludes later source writers. */
 static int append_creature_mesh(const Dm1ModernScene *scene,
-    const Dm1ModernPrimitive *p, float layer, VertexList *list)
+    const Dm1ModernPrimitive *p, float layer, VertexList *list,const GlState *state)
 {
  const DM1ModernCreatureMesh *mesh,*prior=NULL;
  Dm1ModernPrimitive previous;
@@ -1486,14 +1487,15 @@ static int append_creature_mesh(const Dm1ModernScene *scene,
  DM1ModernCreatureMaterial materials[DM1_MODERN_CREATURE_MATERIALS];
  float scale;
  int ok=0;
- if(!p->sprite.rgba8||
+ if(!dm1_modern_lateral_item(scene,p,state->width,state->height) &&
+    (!p->sprite.rgba8||
     (p->sourceVisibility.rgba8&&
      (p->sourceVisibility.width!=224||p->sourceVisibility.height!=136||
       p->sourceVisibility.strideBytes<224*4))||p->sourceCreatureFacing>3u||
     p->sourceMaskX<0||p->sourceMaskY<33||
     p->sourceMaskX+p->sprite.width>224||
     p->sourceMaskY+p->sprite.height>169||
-    p->sprite.width>224||p->sprite.height>136)return 0;
+    p->sprite.width>224||p->sprite.height>136))return 0;
  Dm1ModernPrimitive itemPose;
  const DM1ModernCreatureImport *asset;
  if(p->sourceItemMesh){
@@ -1655,7 +1657,7 @@ static int build_primitives(const Dm1ModernScene *scene,
   if(p->sourceCreatureMesh||p->sourceItemMesh){
    layer=p->sourceVisibility.rgba8?(float)i:-1.0f;
    if((p->sourceCreatureMesh&&p->kind!=DM1_MODERN_CREATURE)||
-      !append_creature_mesh(scene,p,layer,list))return 0;
+      !append_creature_mesh(scene,p,layer,list,state))return 0;
    add_caster(state,scene,list,start);
    continue;
   }
@@ -2060,7 +2062,8 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
   if((scene->primitives[i].sourceMummyExtrusion||
       scene->primitives[i].sourceCreatureVolume||
       scene->primitives[i].sourceCreatureMesh||
-      scene->primitives[i].sourceItemMesh)&&!source_viewport(state))return 0;
+      scene->primitives[i].sourceItemMesh)&&!source_viewport(state)&&
+     !dm1_modern_lateral_item(scene,&scene->primitives[i],state->width,state->height))return 0;
  if(scene->sourceSurfaceOwner&&
     (scene->sourceSurfaceOwnerStride<224u||!readback||!source_viewport(state)))return 0;
  if((scene->sourceWallOrnamentsRgba||scene->sourceSurfaceDetail||scene->sourceSurfaceLuminance)&&

@@ -5,6 +5,12 @@ G567 after palette substitution. Potion subtypes 0–5 reuse the existing
 flask geometry with a green PBR finish and grey stopper. CPU and OpenGL
 render checks and the original-media inventory receipt test passed. The
 opaque material approximates glass and liquid without refraction.
+## Modern 32:9 side items
+
+PC34 side views now admit a single chest, drumstick or cheese under
+the [side visibility checks](docs/dm1/modern_display_scaling.md).
+The CPU and GL probes verified four original poses in both side bands.
+The central canvas stayed byte-identical with sides enabled and disabled.
 
 ## Modern D2 side floor ornaments
 
