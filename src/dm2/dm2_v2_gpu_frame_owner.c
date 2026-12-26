@@ -8,7 +8,7 @@ static int dm2_v2_gpu_frame_owner_wall_batch_valid(
 {
     uint32_t seen = 0u;
     size_t total = 0u;
-    if (!owner || !walls || !walls->count ||
+    if (!owner || !owner->presentation_scale || !walls || !walls->count ||
         walls->count > DM2_V2_LIVE_WALL_BATCH_MAX ||
         !walls->frame_generation || !walls->map_load_token ||
         !walls->palette_hash || !walls->wall_plan_hash ||
@@ -26,9 +26,10 @@ static int dm2_v2_gpu_frame_owner_wall_batch_valid(
             (unsigned)s->source_y + s->source_height > s->height ||
             !s->destination_width || !s->destination_height ||
             (unsigned)s->destination_x + s->destination_width >
-                owner->scene.width ||
+                owner->scene.width / owner->presentation_scale ||
             (unsigned)s->destination_y + s->destination_height >
-                owner->scene.height || s->mirror_flip > 3u) return 0;
+                owner->scene.height / owner->presentation_scale ||
+            s->mirror_flip > 3u) return 0;
         bit = UINT32_C(1) << s->skproject_cell;
         if (seen & bit) return 0;
         seen |= bit;
@@ -52,11 +53,21 @@ int dm2_v2_gpu_frame_owner_init(DM2_V2_GPUFrameOwner *owner,
     SDL_Renderer *renderer, unsigned width, unsigned height,
     const DM2_V2_GPUSceneShaders *shaders)
 {
+    return dm2_v2_gpu_frame_owner_init_scaled(owner, renderer, width, height,
+                                              1u, shaders);
+}
+
+int dm2_v2_gpu_frame_owner_init_scaled(DM2_V2_GPUFrameOwner *owner,
+    SDL_Renderer *renderer, unsigned width, unsigned height, unsigned scale,
+    const DM2_V2_GPUSceneShaders *shaders)
+{
     SDL_GPUTextureCreateInfo color_info = {0};
     SDL_PropertiesID properties;
     SDL_GPUDevice *device;
     const char *name;
-    if (!owner || !renderer || !shaders || !width || !height) return 0;
+    if (!owner || !renderer || !shaders || !width || !height ||
+        scale < 1u || scale > 3u || width > 65535u / scale ||
+        height > 65535u / scale) return 0;
     memset(owner, 0, sizeof(*owner));
     name = SDL_GetRendererName(renderer);
     if (!name || strcmp(name, SDL_GPU_RENDERER) != 0) return 0;
@@ -66,15 +77,16 @@ int dm2_v2_gpu_frame_owner_init(DM2_V2_GPUFrameOwner *owner,
     if (!device) return 0;
     owner->renderer = renderer;
     owner->device = device;
+    owner->presentation_scale = scale;
     dm2_v2_gpu_rgba_cache_init(&owner->wall_cache, device);
-    if (!dm2_v2_gpu_scene_init(&owner->scene, device, width, height,
+    if (!dm2_v2_gpu_scene_init(&owner->scene, device, width * scale, height * scale,
             SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM, shaders)) goto fail;
     color_info.type = SDL_GPU_TEXTURETYPE_2D;
     color_info.format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
     color_info.usage = SDL_GPU_TEXTUREUSAGE_COLOR_TARGET |
                        SDL_GPU_TEXTUREUSAGE_SAMPLER;
-    color_info.width = width;
-    color_info.height = height;
+    color_info.width = width * scale;
+    color_info.height = height * scale;
     color_info.layer_count_or_depth = 1u;
     color_info.num_levels = 1u;
     color_info.sample_count = SDL_GPU_SAMPLECOUNT_1;
@@ -169,11 +181,19 @@ int dm2_v2_gpu_frame_owner_draw_with_walls(DM2_V2_GPUFrameOwner *owner,
             commands, owner->color, frame, mesh, &face_materials) :
         !dm2_v2_gpu_scene_draw_mesh(&owner->scene, commands,
             owner->color, frame, mesh)) goto done;
-    for (unsigned i = 0u; i < walls->count; ++i)
+    for (unsigned i = 0u; i < walls->count; ++i) {
+        DM2_V2_WallMaterialSnapshot panel = *walls->panels[i];
+        /* Source rectangles remain in texture coordinates. Only the
+         * destination moves to the higher-resolution render target. */
+        panel.destination_x *= owner->presentation_scale;
+        panel.destination_y *= owner->presentation_scale;
+        panel.destination_width *= owner->presentation_scale;
+        panel.destination_height *= owner->presentation_scale;
         if (!dm2_v2_gpu_wall_panel_draw(&owner->wall_panel, commands,
-                owner->color, panel_textures[i], walls->panels[i],
+                owner->color, panel_textures[i], &panel,
                 owner->scene.width, owner->scene.height,
                 SDL_GPU_LOADOP_LOAD)) goto done;
+    }
     recorded = 1;
 done:
     if (recorded) submitted = SDL_SubmitGPUCommandBuffer(commands);

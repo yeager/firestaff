@@ -18,12 +18,18 @@ typedef struct DM2_V2_GPUFrameOwner {
     DM2_V2_GPUWallPanel wall_panel;
     DM2_V2_GPU_RgbaCache wall_cache;
     uint64_t wall_epoch;
+    unsigned presentation_scale;
 } DM2_V2_GPUFrameOwner;
 
 /* Accepts only SDL's GPU renderer. The color target is sampler-capable and
  * uses the renderer's device; no CPU readback or separate device is created. */
 int dm2_v2_gpu_frame_owner_init(DM2_V2_GPUFrameOwner *owner,
     SDL_Renderer *renderer, unsigned width, unsigned height,
+    const DM2_V2_GPUSceneShaders *shaders);
+/* Render geometry at a higher resolution while retaining source viewport
+ * coordinates for the wall-panel bridge. Supported scales are 1 through 3. */
+int dm2_v2_gpu_frame_owner_init_scaled(DM2_V2_GPUFrameOwner *owner,
+    SDL_Renderer *renderer, unsigned width, unsigned height, unsigned scale,
     const DM2_V2_GPUSceneShaders *shaders);
 /* Record and submit one scene frame. The GPU queue orders the draw before the
  * following SDL renderer sample on the same device. No fence wait occurs. */

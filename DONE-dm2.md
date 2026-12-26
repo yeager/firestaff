@@ -4448,3 +4448,13 @@ DOS regression verifies the level change and the source queue rejection for
 the restored map where that sample is not registered. This does not establish
 audible playback. The dialog currently uses the party location for the
 source interaction coordinates.
+
+## High-resolution GPU preview
+
+The opt-in DM2 GPU preview now renders scene geometry at 672×408 for the
+224×136 logical viewport. Wall panel destinations scale with the render
+target while source rectangles and gameplay coordinates remain unchanged.
+The offscreen Vulkan regression verifies target dimensions, wall submission
+and viewport composition. This does not establish a fully 3D Modern scene.
+Source-display panels still contain original-resolution artwork, and normal
+play does not yet select this experimental renderer.

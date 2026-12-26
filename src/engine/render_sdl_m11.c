@@ -1668,7 +1668,12 @@ int M11_Render_SetNextViewportTexture(SDL_Texture *texture,
         x + width > M11_FB_WIDTH || y + height > M11_FB_HEIGHT ||
         SDL_GetRendererFromTexture(texture) != g_state.renderer ||
         !SDL_GetTextureSize(texture, &texture_width, &texture_height) ||
-        texture_width != (float)width || texture_height != (float)height)
+        !((texture_width == (float)width &&
+           texture_height == (float)height) ||
+          (texture_width == (float)(width * 2) &&
+           texture_height == (float)(height * 2)) ||
+          (texture_width == (float)(width * 3) &&
+           texture_height == (float)(height * 3))))
         return M11_RENDER_ERR_INVALID_ARG;
     g_state.nextViewportTexture = texture;
     g_state.nextViewportRect = (SDL_Rect){x, y, width, height};
@@ -1709,8 +1714,16 @@ static int m11_render_queue_dm2_v2_gpu_scene(
         shaders.fragment_code = dm2_v2_scene_fragment_spirv;
         shaders.fragment_size = sizeof(dm2_v2_scene_fragment_spirv);
         shaders.format = SDL_GPU_SHADERFORMAT_SPIRV;
-        if (!dm2_v2_gpu_frame_owner_init(&g_state.dm2PreviewOwner,
-                g_state.renderer, 224u, 136u, &shaders)) return 0;
+        if (!dm2_v2_gpu_frame_owner_init_scaled(&g_state.dm2PreviewOwner,
+                g_state.renderer, 224u, 136u, 3u, &shaders)) return 0;
+        /* The scene is rendered at 672x408. Linear presentation avoids
+         * reintroducing large nearest-neighbor pixels on larger displays. */
+        texture = dm2_v2_gpu_frame_owner_texture(&g_state.dm2PreviewOwner,
+                                                  g_state.renderer);
+        if (!texture) return 0;
+        /* Some SDL renderer backends do not expose scale-mode changes for
+         * wrapped GPU textures. Keep the backend default in that case. */
+        (void)SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_LINEAR);
     }
     frame.view_projection[0] = 1.0f / aspect;
     frame.view_projection[5] = 1.0f;

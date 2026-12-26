@@ -456,14 +456,43 @@ int main(int argc, char **argv)
             M11_RENDER_OK ||
         M11_Render_PresentIndexed(framebuffer, 320, 200) != M11_RENDER_OK ||
         !pixel_is(renderer, 112, 132, 255, 255, 255)) goto done;
+    /* A higher-resolution target must accept the same logical wall batch. */
+    if (!SDL_WaitForGPUIdle(owner.device)) {
+        fputs("FAIL: GPU idle before scaled target test\n", stderr);
+        goto done;
+    }
+    dm2_v2_gpu_frame_owner_destroy(&owner);
+    if (!dm2_v2_gpu_frame_owner_init_scaled(&owner, renderer, 224u, 136u,
+            3u, &shaders)) {
+        fprintf(stderr, "FAIL: scaled target initialization: %s\n", SDL_GetError());
+        goto done;
+    }
+    {
+        float width = 0.0f, height = 0.0f;
+        wrapped = dm2_v2_gpu_frame_owner_texture(&owner, renderer);
+        if (!wrapped || !SDL_GetTextureSize(wrapped, &width, &height) ||
+            width != 672.0f || height != 408.0f ||
+            !dm2_v2_gpu_frame_owner_draw_with_walls(&owner, &frame,
+                &live_scene.mesh, &walls, &wall_cells,
+                wall_vertex, wall_vertex_size,
+                wall_fragment, wall_fragment_size) ||
+            M11_Render_SetNextViewportTexture(wrapped, 0, 40, 224, 136) !=
+                M11_RENDER_OK ||
+            M11_Render_PresentIndexed(framebuffer, 320, 200) != M11_RENDER_OK ||
+            !pixel_is(renderer, 8, 48, 128, 64, 32) ||
+            !pixel_is(renderer, 8, 39, 255, 255, 255)) {
+            fputs("FAIL: scaled target dimensions or wall draw\n", stderr);
+            goto done;
+        }
+    }
     result = 0;
 done:
     M11_Render_ClearNextViewportTexture();
     if (owner.device) SDL_WaitForGPUIdle(owner.device);
-    if (pbr_albedo) SDL_ReleaseGPUTexture(owner.device, pbr_albedo);
-    if (pbr_normal) SDL_ReleaseGPUTexture(owner.device, pbr_normal);
-    if (pbr_roughness) SDL_ReleaseGPUTexture(owner.device, pbr_roughness);
-    if (pbr_filter) SDL_ReleaseGPUTexture(owner.device, pbr_filter);
+    if (pbr_albedo) SDL_ReleaseGPUTexture(device, pbr_albedo);
+    if (pbr_normal) SDL_ReleaseGPUTexture(device, pbr_normal);
+    if (pbr_roughness) SDL_ReleaseGPUTexture(device, pbr_roughness);
+    if (pbr_filter) SDL_ReleaseGPUTexture(device, pbr_filter);
     dm2_v2_gpu_frame_owner_destroy(&owner);
     M11_Render_Shutdown();
     if (result == 0 && !(argc > 1 &&

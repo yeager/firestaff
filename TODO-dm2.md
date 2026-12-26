@@ -6048,6 +6048,10 @@ and matched DOS visual parity remain open.
 Unlit PBR textures now use linear sampling while source-display panels retain
 nearest sampling. Mipmaps, anisotropic filtering and frame-time measurements
 remain open before this can be selected as a production material policy.
+The optional GPU preview now renders geometry at 3× logical resolution.
+Replace source-display panels with authored DM2 meshes and unlit PBR materials,
+then verify lighting, shadows, temporal stability, performance and live
+Modern presentation. Higher target resolution alone cannot add source detail.
 
 ## Modern creature rendering
 

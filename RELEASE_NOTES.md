@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Render the experimental DM2 GPU scene preview at 3× logical resolution.
+
 - DM2 DOS effects-level selection now requests the source confirmation sound
   when its sample is registered.
 - Prepare authenticated Modern DM1 floor-item mesh imports with source occlusion and sprite fallback. The item catalog awaits reviewed models.
