@@ -6,6 +6,8 @@
 - Extend isolated CSB FM Towns 3D field composition to the outer D2/D3
   zones, with original-media and GPU checks. Live presentation and
   complex overlapping fields remain under verification.
+- Add an opt-in PC34 wall-writer diagnostic that distinguishes same-color
+  overdraw from visible creature pixels at T448.
 
 - Complete the live DM2 DOS lethal defeat transaction with ordered item drops,
   DB10 bones, leader selection, allocation rollback, and a frozen all-dead
@@ -28,7 +30,7 @@
   previous defaults.
 - Add a standalone procedural DM1 Modern Mummy mesh with modeled limbs,
   raised bandage geometry, normals, UVs and material roughness. Runtime
-  presentation is not connected yet.
+  presentation is available through the guarded opt-in GPU path.
 
 - Use actual PC34 F0115 draw sequence for overlapping Modern floor items,
   creatures, and projectiles. A first-Mummy frame verifies 77 authentic
