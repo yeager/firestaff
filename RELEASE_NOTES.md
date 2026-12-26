@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Fix stretched floor and ceiling textures near walls in Modern DM1.
+
 - Add finer stone relief, worn joints and restrained near-field mineral
   detail to Modern DM1 materials.
 

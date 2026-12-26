@@ -380,7 +380,11 @@ static const char fragment_shader[]=
  " uv=abs(n.x)>0.5?vec2(vWorldPosition.z,vWorldPosition.y+0.5):vec2(vWorldPosition.x,vWorldPosition.y+0.5);}}\n"
  " else if(owner==2||owner==3){sourceMaterial=owner==2?1.0:7.0;\n"
  " sourceColor=owner==2?sourceFloorColor:sourceCeilingColor;\n"
- " n=vec3(0,owner==2?1.0:-1.0,0);uv=vWorldPosition.xz;}}\n"
+ /* Match render_columns when the source plane covers a vertical face. */
+ " uv=vWorldPosition.xz;float rise=owner==2?-vWorldPosition.y:vWorldPosition.y;\n"
+ " if(sourceSmoothSurfaces==1&&abs(n.y)<0.5&&rise>=vDepth*(0.5/64.0))\n"
+ "  uv=cameraXZ+(uv-cameraXZ)*(0.5/rise);\n"
+ " n=vec3(0,owner==2?1.0:-1.0,0);}}\n"
  " vec4 ornamentSample=vec4(0);\n"
  " if(sourceOrnamentActive==1&&vSpriteLayer<0.0&&(sourceMaterial<=2.0||sourceMaterial==7.0)){\n"
  " ivec2 pixel=sourcePixel();\n"

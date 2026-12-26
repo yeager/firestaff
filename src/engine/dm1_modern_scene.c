@@ -1453,8 +1453,17 @@ static int render_columns(const Dm1ModernScene *s,const Dm1ModernCamera *camera,
     }
     else if(owner==2u||owner==3u){
      material=owner==2u?1u:7u;
+     /* DUNVIEW.C F0098 supplies projected floor and ceiling pixels.
+      * Over a vertical face, intersect the ray with their plane for UVs
+      * only. Keep the hit for visibility and reject beyond the far clip. */
+     u=x;v=z;
+     if(s->sourceSmoothSurfaces&&fabsf(n[1])<0.5f&&
+        (owner==2u?-sy:sy)>=0.5f/64.0f){
+      float planeDistance=0.5f/fabsf(sy);
+      u=camera->x+dx*planeDistance;v=camera->z+dz*planeDistance;
+     }
      n[0]=n[2]=0.0f;n[1]=owner==2u?1.0f:-1.0f;
-     y=owner==2u?-0.5f:0.5f;u=x;v=z;
+     y=owner==2u?-0.5f:0.5f;
     }else if(owner>3u)return 0;
    }
    uint8_t filteredOrnament[4];

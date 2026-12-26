@@ -1,3 +1,12 @@
+## Modern floor and ceiling projection
+
+When a PC34 floor or ceiling pixel covers a vertical face, the Modern
+CPU and GL paths now project the texture onto its horizontal plane.
+A two-band test checks both surfaces at known ray intersections and
+retains the original wall depth. Both paths passed 164 original-media
+frames. At map 2 (28,11) west, the 1920×1200 GL capture retained identical
+source owners, luminance, writer records and material IDs.
+
 ## Modern background behind overlapping creatures
 
 The partial presenter now restores PC34 wall, floor and ceiling lighting

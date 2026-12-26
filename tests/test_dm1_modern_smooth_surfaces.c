@@ -144,6 +144,38 @@ int main(void){
 #ifdef DM1_SMOOTH_SURFACES_GL
  if(!gpuChanged)return 9;
 #endif
+ /* A PC34 floor/ceiling mask can extend over a nearer vertical face.
+  * At the two sampled rows the camera ray reaches the horizontal plane
+  * at x=7.25 (red) and x=6.90 (green), despite hitting the wall at x=6. */
+ {
+  enum { S=DM1_MODERN_SURFACE_TILE_SIZE };
+  static uint8_t bands[S*S*4];
+  for(int i=0;i<S*S;i++){
+   bands[4*i+(i%S>=S/2)]=255;
+   bands[4*i+3]=255;
+  }
+  scene.sourceWallOrnamentsRgba=NULL;
+  scene.sourceSurfaceDetail=NULL;
+  scene.materials[0].albedo.rgba8=scene.materials[1].albedo.rgba8=bands;
+  scene.materials[7]=scene.materials[0];
+  memset(owner,3,sizeof(owner)/2);
+  memset(owner+sizeof(owner)/2,2,sizeof(owner)/2);
+  if(!dm1_modern_scene_render(&scene,&camera,&frame))return 24;
+#ifdef DM1_SMOOTH_SURFACES_GL
+  if(!dm1_modern_gl_upload_materials(&gl,&scene))return 28;
+  if(!dm1_modern_gl_render(&gl,&scene,&camera,&gpu))return 25;
+#endif
+  for(int side=0;side<2;side++)for(int band=0;band<2;band++){
+   int offset=band?130:104;
+   int i=(side?H/2+offset:H/2-1-offset)*W+W/2;
+   if(material[i]!=(side?1:7)||fabsf(depth[i]-0.5f)>0.001f||
+      hdr[i*3+band]<=hdr[i*3+1-band])return 26;
+#ifdef DM1_SMOOTH_SURFACES_GL
+   if(gpuMaterial[i]!=material[i]||fabsf(gpuDepth[i]-0.5f)>0.001f||
+      gpuHdr[i*3+band]<=gpuHdr[i*3+1-band])return 27;
+#endif
+  }
+ }
 #ifdef DM1_SMOOTH_SURFACES_GL
  dm1_modern_gl_destroy(&gl);SDL_GL_DestroyContext(context);
  SDL_DestroyWindow(window);SDL_Quit();
