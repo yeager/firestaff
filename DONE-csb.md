@@ -10010,3 +10010,11 @@ F31 English/Japanese original-media GL probes and Mesa passed.
 Full viewport comparisons cover both side teleporters and the center,
 including a left fluxcage. The phase uses runtime ticks. Nearer walls
 and complex foreground occlusion remain guarded.
+
+## CSB D0 side and center fields
+
+F0125/F0126 now compose paired side fields before F0127 center
+fields. Each side preserves the F0115 fluxcage-before-teleporter order.
+The F31 English/Japanese original-media GL probes and Mesa passed,
+including full viewport comparisons of both sides and the center.
+Foreground objects and exact original RNG timing remain open.

@@ -1004,6 +1004,7 @@ int csb_v22_gl_viewport_draw(
     int d1_side_teleporter = 0, d1_side_fluxcage = 0;
     int d1_side_tele_mask = 0, d1_side_flux_mask = 0;
     int d0_side_teleporter = 0, d0_side_fluxcage = 0;
+    int d0_side_tele_mask = 0, d0_side_flux_mask = 0;
     int d2c_teleporter, d2c_fluxcage = 0;
     int d2_side_teleporter = 0, d2_side_fluxcage = 0;
     int d2_side_tele_mask = 0, d2_side_flux_mask = 0;
@@ -1087,9 +1088,8 @@ int csb_v22_gl_viewport_draw(
         }
         if (thing->type == 15 && thing->explosion_type == 50u &&
             (thing->view_square == 1 || thing->view_square == 2)) {
-            if (d0_side_fluxcage && d0_side_fluxcage != thing->view_square)
-                return reject_frame(state);
             d0_side_fluxcage = thing->view_square;
+            d0_side_flux_mask |= 1 << (thing->view_square - 1);
             memmove(thing, thing + 1,
                     (size_t)(drawable_things.count - item - 1) * sizeof(*thing));
             --drawable_things.count;
@@ -1151,22 +1151,25 @@ int csb_v22_gl_viewport_draw(
     for (int square = 1; square <= 2; ++square)
         if (snapshot.cells[square].square_type == 5 &&
             (snapshot.cells[square].raw_square & 12) == 12) {
-            if (d0_side_teleporter) return reject_frame(state);
             d0_side_teleporter = square;
+            d0_side_tele_mask |= 1 << (square - 1);
         }
     if (d0_side_teleporter || d0_side_fluxcage) {
-        int side_square = d0_side_teleporter ? d0_side_teleporter : d0_side_fluxcage;
-        if (d0_side_fluxcage && d0_side_fluxcage != side_square)
-            return reject_frame(state);
-        if (snapshot.cells[side_square].square_type != 1 &&
-            snapshot.cells[side_square].square_type != 5)
-            return reject_frame(state);
+        int side_mask = d0_side_tele_mask | d0_side_flux_mask;
+        for (int square = 1; square <= 2; ++square)
+            if ((side_mask & (1 << (square - 1))) &&
+                snapshot.cells[square].square_type != 1 &&
+                snapshot.cells[square].square_type != 5)
+                return reject_frame(state);
         for (int square = 0; square < 3; ++square)
-            if (square != side_square && snapshot.cells[square].square_type != 1)
+            if (!(square >= 1 && (side_mask & (1 << (square - 1)))) &&
+                !(square == 0 && d0c_teleporter) &&
+                snapshot.cells[square].square_type != 1)
                 return reject_frame(state);
         for (int item = 0; item < drawable_things.count; ++item)
             if (drawable_things.items[item].view_square < 3 &&
-                drawable_things.items[item].view_square != side_square)
+                !(drawable_things.items[item].view_square >= 1 &&
+                  (side_mask & (1 << (drawable_things.items[item].view_square - 1)))))
                 return reject_frame(state);
     }
     for (int square = 4; square <= 5; ++square)
@@ -1339,8 +1342,8 @@ int csb_v22_gl_viewport_draw(
             const CSB_V22_MeshQuad *current_quad = &mesh.quads[quad];
             if (current_quad->surface == CSB_V22_MESH_TELEPORTER_FIELD &&
                 ((d0c_teleporter && current_quad->source_square == 0) ||
-                 (d0_side_teleporter &&
-                  current_quad->source_square == d0_side_teleporter) ||
+                 (current_quad->source_square >= 1 && current_quad->source_square <= 2 &&
+                  (d0_side_tele_mask & (1 << (current_quad->source_square - 1)))) ||
                  (d1c_teleporter && current_quad->source_square == 3) ||
                  (current_quad->source_square >= 4 && current_quad->source_square <= 5 &&
                   (d1_side_tele_mask & (1 << (current_quad->source_square - 4)))) ||
@@ -1519,26 +1522,28 @@ int csb_v22_gl_viewport_draw(
                 if (state->d0c_pattern[pixel + 3u])
                     memcpy(state->d0c_overlay + pixel, state->d0c_pattern + pixel, 4u);
         }
-        if (d0_side_fluxcage &&
-            !csb_v22_fmtowns_fluxcage_d0_side_fill(
-                graphics, graphics_size, (const uint8_t (*)[3])palette,
-                d0_side_fluxcage == 1 ? -1 : 1,
-                (int)((runtime->tick_count >> 1) & 1u),
-                (int)(runtime->tick_count & 31u),
-                state->d0c_overlay, 224u * 136u * 4u))
-            return reject_frame(state);
-        if (d0_side_teleporter) {
-            if (!csb_v22_fmtowns_teleporter_d0_side_fill(
+        /* F0125/F0126 draw D0L then D0R before F0127 draws D0C. */
+        for (int part = 0, phase = 0; part < 2; ++part) {
+            for (int flux = 1; flux >= 0; --flux) {
+                int mask = flux ? d0_side_flux_mask : d0_side_tele_mask;
+                int valid;
+                if (!(mask & (1 << part))) continue;
+                valid = flux ? csb_v22_fmtowns_fluxcage_d0_side_fill(
                     graphics, graphics_size, (const uint8_t (*)[3])palette,
-                    d0_side_teleporter == 1 ? -1 : 1,
-                    (int)((runtime->tick_count >> 1) & 1u),
-                    (int)((runtime->tick_count + (unsigned)(d0_side_fluxcage != 0)) & 31u),
-                    state->d0c_pattern, 224u * 136u * 4u))
-                return reject_frame(state);
-            for (size_t pixel = 0; pixel < 224u * 136u * 4u; pixel += 4u)
-                if (state->d0c_pattern[pixel + 3u])
-                    memcpy(state->d0c_overlay + pixel,
-                           state->d0c_pattern + pixel, 4u);
+                    part ? 1 : -1, (int)((runtime->tick_count >> 1) & 1u),
+                    (int)((runtime->tick_count + (unsigned)phase) & 31u),
+                    state->d0c_pattern, 224u * 136u * 4u)
+                    : csb_v22_fmtowns_teleporter_d0_side_fill(
+                    graphics, graphics_size, (const uint8_t (*)[3])palette,
+                    part ? 1 : -1, (int)((runtime->tick_count >> 1) & 1u),
+                    (int)((runtime->tick_count + (unsigned)phase) & 31u),
+                    state->d0c_pattern, 224u * 136u * 4u);
+                if (!valid) return reject_frame(state);
+                ++phase;
+                for (size_t pixel = 0; pixel < 224u * 136u * 4u; pixel += 4u)
+                    if (state->d0c_pattern[pixel + 3u])
+                        memcpy(state->d0c_overlay + pixel, state->d0c_pattern + pixel, 4u);
+            }
         }
         if (d1c_teleporter) {
             if (!csb_v22_fmtowns_teleporter_d1c_fill(
