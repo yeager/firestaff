@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Brace the Modern DM1 Stone Golem’s legs during its strike and retain
+  mineral detail on its moving stone surfaces.
+
 - Animate the Modern DM1 Black Flame’s branching plumes, embers and
   rolling heat using the reviewed Tripo shell and Bob geometry.
 
