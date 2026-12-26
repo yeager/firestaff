@@ -9515,3 +9515,16 @@ the Mesa EN probe also passes. The previous fire, poison, smoke,
 fluxcage-rejection, and baseline-restoration checks still pass. This is
 controlled rendering with original media, not a natural event or matched
 emulator frame.
+
+## CSB F31 overlapping D0C patterns (2026-12-23)
+
+ReDMCSB `DUNVIEW.C` F0115:5970-6065 restarts the square Thing list
+and draws each explosion in order. The isolated renderer now combines
+multiple D0C patterns in that order, preserving transparent pixels and
+rejecting unsupported effects before rendering. Each pattern receives a
+deterministic visual phase derived from the runtime tick and list position.
+EN/JP original-media GPU probes and the Mesa EN probe compare the complete
+scaled output against independently filled fire and poison patterns over
+the baseline, including pixels where their opaque areas overlap. A later
+fluxcage is rejected. Natural overlapping events and original RNG phase
+remain unverified in a matched emulator frame.

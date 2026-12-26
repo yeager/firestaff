@@ -58,6 +58,7 @@ typedef struct CSB_V22_GLViewportState {
     int healthy;
     int width, height;
     uint8_t *d0c_pattern;
+    uint8_t *d0c_overlay;
 } CSB_V22_GLViewportState;
 
 void csb_v22_gl_viewport_close(CSB_V22_GLViewport *viewport)
@@ -68,6 +69,7 @@ void csb_v22_gl_viewport_close(CSB_V22_GLViewport *viewport)
         return;
     csb_v22_gl_renderer_destroy(&state->renderer);
     free(state->d0c_pattern);
+    free(state->d0c_overlay);
     for (slot = 0; slot < CSB_V22_VIEWPORT_MATERIAL_CACHE_SLOTS; ++slot)
         csb_v22_live_material_free_f31(
             state->material_cache[slot].material);
@@ -215,11 +217,12 @@ int csb_v22_gl_viewport_open(
     state->width = width;
     state->height = height;
     state->d0c_pattern = (uint8_t *)malloc(224u * 136u * 4u);
+    state->d0c_overlay = (uint8_t *)malloc(224u * 136u * 4u);
     state->actor_packets = (CSB_V22_ActorPacket *)calloc(
         CSB_V22_GL_MAX_ACTORS, sizeof(*state->actor_packets));
     state->creature_aspects = (CSB_V22_ViewportCreatureAspect **)calloc(
         CSB_V22_VIEWPORT_CREATURE_ASPECTS, sizeof(*state->creature_aspects));
-    if (!state->d0c_pattern || !state->actor_packets ||
+    if (!state->d0c_pattern || !state->d0c_overlay || !state->actor_packets ||
         !state->creature_aspects ||
         !csb_v22_live_material_build_f31(profile, active_palette_rgb6,
                                           &state->material_cache[0].material) ||
@@ -932,8 +935,8 @@ int csb_v22_gl_viewport_draw(
     CSB_V22_DrawPacket packet;
     CSB_V22_SceneThings things;
     CSB_V22_SceneThings drawable_things;
-    CSB_V22_SceneThing d0c_effect;
-    int has_d0c_effect = 0;
+    CSB_V22_SceneThing d0c_effects[CSB_V22_SCENE_MAX_THINGS];
+    int d0c_count = 0;
     CSB_V22_GLActorDraw actor_draws[CSB_V22_GL_MAX_ACTORS];
     CSB_V22_LiveMaterialF31 *next = NULL;
     const CSB_V22_LiveMaterialF31 *material;
@@ -959,9 +962,7 @@ int csb_v22_gl_viewport_draw(
     for (int item = 0; item < drawable_things.count; ++item) {
         CSB_V22_SceneThing *thing = &drawable_things.items[item];
         if (thing->type != 15 || thing->view_square != 0) continue;
-        if (has_d0c_effect) return reject_frame(state);
-        d0c_effect = *thing;
-        has_d0c_effect = 1;
+        d0c_effects[d0c_count++] = *thing;
         memmove(thing, thing + 1,
                 (size_t)(drawable_things.count - item - 1) * sizeof(*thing));
         --drawable_things.count;
@@ -978,22 +979,31 @@ int csb_v22_gl_viewport_draw(
         ? profile->fmtowns_graphics_bytes : profile->media_graphics_bytes;
     graphics_size = profile->fmtowns_graphics_bytes
         ? profile->fmtowns_graphics_size : profile->media_graphics_size;
-    if (has_d0c_effect) {
+    if (d0c_count) {
         uint8_t palette[256][3] = {{0}};
-        int aspect = f31_explosion_aspect(d0c_effect.explosion_type);
-        int pattern_width, pattern_height;
         memcpy(palette, active_palette_rgb6,
                sizeof(state->actor_palette_rgb6));
-        if (aspect < 0 ||
-            !csb_v22_fmtowns_explosion_pattern_fill(
-                graphics, graphics_size, palette, aspect,
-                d0c_effect.explosion_attack,
-                87 + (int)((runtime->tick_count >> 6) & 3u),
-                (int)(runtime->tick_count & 63u),
-                state->d0c_pattern, 224u * 136u * 4u,
-                &pattern_width, &pattern_height) ||
-            pattern_width != 224 || pattern_height != 136)
-            return reject_frame(state);
+        memset(state->d0c_overlay, 0, 224u * 136u * 4u);
+        /* F0115 restarts the Thing list for explosions and blits each
+         * pattern in list order. Build the combined layer before drawing
+         * so an unsupported later effect cannot partially modify output. */
+        for (int effect = 0; effect < d0c_count; ++effect) {
+            int aspect = f31_explosion_aspect(d0c_effects[effect].explosion_type);
+            int pattern_width, pattern_height;
+            if (aspect < 0 || !csb_v22_fmtowns_explosion_pattern_fill(
+                    graphics, graphics_size, palette, aspect,
+                    d0c_effects[effect].explosion_attack,
+                    87 + (int)(((runtime->tick_count >> 6) + effect) & 3u),
+                    (int)((runtime->tick_count + effect * 17u) & 63u),
+                    state->d0c_pattern, 224u * 136u * 4u,
+                    &pattern_width, &pattern_height) ||
+                pattern_width != 224 || pattern_height != 136)
+                return reject_frame(state);
+            for (size_t pixel = 0; pixel < 224u * 136u * 4u; pixel += 4u)
+                if (state->d0c_pattern[pixel + 3u])
+                    memcpy(state->d0c_overlay + pixel,
+                           state->d0c_pattern + pixel, 4u);
+        }
     }
     current = &state->material_cache[state->material_cache_current];
     palette_changed = memcmp(current->palette_rgb6, active_palette_rgb6,
@@ -1074,7 +1084,7 @@ int csb_v22_gl_viewport_draw(
         state->healthy = 0;
         return reject_frame(state);
     }
-    if (has_d0c_effect) {
+    if (d0c_count) {
         /* F31 F0115 draws C004 across the viewport after the square's
          * other Things. This isolated post layer preserves the source
          * opaque/transparent blit; phase is deterministic per game tick
@@ -1083,7 +1093,7 @@ int csb_v22_gl_viewport_draw(
             int source_y = y * 136 / state->height;
             for (int x = 0; x < state->width; ++x) {
                 int source_x = x * 224 / state->width;
-                const uint8_t *source = state->d0c_pattern +
+                const uint8_t *source = state->d0c_overlay +
                     ((size_t)source_y * 224u + (size_t)source_x) * 4u;
                 uint8_t *destination = output_rgba +
                     (size_t)y * (size_t)output_stride + (size_t)x * 4u;

@@ -3451,9 +3451,9 @@ int main(int argc, char **argv)
                 view_projection, saved, pixels, WIDTH * 4,
                 &viewport_quads) ||
             !(expanded = (uint8_t *)realloc(
-                  dungeon.raw_data, (size_t)old_size + 4u))) goto cleanup;
+                  dungeon.raw_data, (size_t)old_size + 8u))) goto cleanup;
         dungeon.raw_data = expanded;
-        dungeon.raw_size = old_size + 4;
+        dungeon.raw_size = old_size + 8;
         dungeon.thing_data_bases[15] = old_size;
         dungeon.thing_type_counts[15] = 1;
         group_record = (uint8_t *)csb_v1_dungeon_get_thing_record(
@@ -3509,6 +3509,59 @@ int main(int argc, char **argv)
                 &viewport, profile, runtime, initial_palette,
                 view_projection, second, pixels, WIDTH * 4,
                 &viewport_quads)) goto cleanup;
+        {
+            enum { PATTERN_BYTES = 224 * 136 * 4 };
+            uint8_t palette[256][3] = {{0}};
+            uint8_t *patterns = (uint8_t *)malloc(PATTERN_BYTES * 2u);
+            const uint8_t *graphics = profile->fmtowns_graphics_bytes
+                ? profile->fmtowns_graphics_bytes : profile->media_graphics_bytes;
+            size_t graphics_size = profile->fmtowns_graphics_bytes
+                ? profile->fmtowns_graphics_size : profile->media_graphics_size;
+            int pw, ph, valid = 1;
+            size_t overlap = 0;
+            if (!patterns) goto cleanup;
+            memcpy(palette, initial_palette, 16u * 3u);
+            for (int effect = 0; effect < 2; ++effect)
+                if (!csb_v22_fmtowns_explosion_pattern_fill(
+                        graphics, graphics_size, palette, effect ? 2 : 0, 80,
+                        87 + (int)(((runtime->tick_count >> 6) + effect) & 3u),
+                        (int)((runtime->tick_count + effect * 17u) & 63u),
+                        patterns + effect * PATTERN_BYTES, PATTERN_BYTES,
+                        &pw, &ph) || pw != 224 || ph != 136) valid = 0;
+            expanded[old_size] = 0x01u; /* second C15 in source list */
+            expanded[old_size + 1] = 0x3cu;
+            expanded[old_size + 2] = 0x80u;
+            expanded[old_size + 4] = 0xfeu;
+            expanded[old_size + 5] = 0xffu;
+            expanded[old_size + 6] = 0x87u;
+            expanded[old_size + 7] = 80u;
+            dungeon.thing_type_counts[15] = 2;
+            if (!valid || !csb_v22_gl_viewport_draw(
+                    &viewport, profile, runtime, initial_palette,
+                    view_projection, second, pixels, WIDTH * 4,
+                    &viewport_quads)) valid = 0;
+            if (valid) for (int y = 0; y < HEIGHT; ++y) {
+                for (int x = 0; x < WIDTH; ++x) {
+                    size_t p = ((size_t)(y * 136 / HEIGHT) * 224u +
+                                (size_t)(x * 224 / WIDTH)) * 4u;
+                    const uint8_t *a = patterns + p;
+                    const uint8_t *b = patterns + PATTERN_BYTES + p;
+                    size_t dest = ((size_t)y * WIDTH + (size_t)x) * 4u;
+                    const uint8_t *expected = b[3] ? b : a[3] ? a : saved + dest;
+                    overlap += a[3] && b[3] && memcmp(a, b, 3u) != 0;
+                    if (memcmp(second + dest, expected, 3u)) valid = 0;
+                }
+            }
+            free(patterns);
+            if (!valid || !overlap) goto cleanup;
+            expanded[old_size + 6] = 0xb2u;
+            if (csb_v22_gl_viewport_draw(
+                    &viewport, profile, runtime, initial_palette,
+                    view_projection, second, pixels, WIDTH * 4,
+                    &viewport_quads)) goto cleanup;
+            printf("CSB V2.2 F31 D0C ordered overlapping patterns: overlap=%zu later-unsupported=rejected\n",
+                   overlap);
+        }
         group_record[0] = old_next[0];
         group_record[1] = old_next[1];
         dungeon.thing_type_counts[15] = old_count;
