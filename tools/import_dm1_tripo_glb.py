@@ -478,13 +478,47 @@ def correct_giggler(data, indices, seams):
             sample[:] = adjusted
 
 
+def tint_realistic_giggler(data, indices, seams):
+    """Match PC34 G590–592 accents without changing Tripo anatomy or PBR."""
+    x, y, z = data[:, :3].T
+
+    def smooth(low, high, value):
+        t = np.clip((value-low)/(high-low), 0, 1)
+        return t*t*(3-2*t)
+
+    # Smooth masks follow this particular crouched pose, in normalized units.
+    # Exclude the waistcloth and the large ears from the limb tint.
+    hand = smooth(.52, .63, abs(x)) * (1-smooth(.61, .74, y))
+    upper = smooth(.26, .41, abs(x)) * (1-smooth(.94, 1.28, y)) * smooth(.55, .79, y)
+    arms = 1 - (1-hand)*(1-upper)
+    legs = (1-smooth(.59, .82, y)) * smooth(.1, .24, abs(x)) * (1-arms) * smooth(-.56, -.27, z)
+
+    def paint(ids, colors):
+        # Modulate the accents with linear luminance to keep skin detail.
+        tone = np.clip(colors @ np.array([.2126, .7152, .0722]) / .055, .15, 3)[:, None]
+        for mask, color in [(arms, [.009, .12, .31]), (legs, [.027, .16, .012])]:
+            amount = .90 * mask[ids, None]
+            colors[:] = colors*(1-amount) + amount*np.array(color)*tone
+        eyes = ((z[ids] > .5) & (abs(x[ids]) < .25) & (abs(y[ids]-1.405) < .064) &
+                (colors[:, 1] > .17))
+        colors[eyes] = colors[eyes, 0:1] * np.array([2.0, 1.9, 1.65])
+        np.clip(colors, 0, 1, out=colors)
+
+    paint(np.arange(len(data)), data[:, 10:13])
+    if seams:
+        samples = np.stack([sample for _, sample in seams])
+        paint(np.array([indices[corner] for corner, _ in seams]), samples[:, 4:7])
+        for (_, sample), adjusted in zip(seams, samples):
+            sample[:] = adjusted
+
+
 def floats(values):
     return ",".join(f"{float(value):.8e}f" for value in values)
 
 
 def generate(raw, creature, target=None, weld_seams=False, smooth=0, average_seam_colors=False,
              keep_largest=False, fit_bob_depth=False, item=None, correct_four_view_giggler=False,
-             bake_normals=False):
+             bake_normals=False, realistic_giggler=False):
     if item is None:
         require(type(creature) is int and 0 <= creature < 27, "invalid PC34 ID")
     else:
@@ -493,6 +527,13 @@ def generate(raw, creature, target=None, weld_seams=False, smooth=0, average_sea
                 0 <= item[1] <= limits[item[0]], "invalid PC34 item identity")
         require(not fit_bob_depth, "Bob creature depth requires a creature ID")
     digest = hashlib.sha256(raw).hexdigest()
+    if realistic_giggler:
+        require(item is None and creature == 2 and digest ==
+                "5515f1f8f23db09e1fb8aac97c3c9796a9a424bcefe2c9fa165b5c56b98488e4",
+                "expected the reviewed realistic Giggler LOD")
+        require(weld_seams and not any((target, smooth, average_seam_colors,
+                                        keep_largest, fit_bob_depth, correct_four_view_giggler)),
+                "realistic Giggler requires seam welding without geometry changes")
     if correct_four_view_giggler:
         require(item is None and creature == 2 and digest ==
                 "15c4a8286c980c4d0c666c0a797ab53b37667d07071a9440eee03ac32d9a1e1c",
@@ -503,6 +544,9 @@ def generate(raw, creature, target=None, weld_seams=False, smooth=0, average_sea
     data, indices, materials, total, seams = mesh_data(
         Glb(raw), target, weld_seams, smooth, average_seam_colors, keep_largest, bake_normals)
     options = []
+    if realistic_giggler:
+        tint_realistic_giggler(data, indices, seams)
+        options.append("realistic Giggler with PC34 limb and eye accents")
     if bake_normals:
         options.append("sampled tangent-space normal maps")
     if correct_four_view_giggler:
@@ -583,6 +627,8 @@ def main():
                         help="fit depth to the corresponding Bob rest pose, preserving front shape")
     parser.add_argument("--correct-four-view-giggler", action="store_true",
                         help="correct the reviewed four-view Giggler rear and facial colors")
+    parser.add_argument("--realistic-giggler", action="store_true",
+                        help="apply PC34 accents to the reviewed realistic Giggler")
     parser.add_argument("--bake-normal-maps", action="store_true",
                         help="sample tangent-space normal maps into vertex and corner normals")
     parser.add_argument("--check", action="store_true", help="compare with existing output")
@@ -596,7 +642,7 @@ def main():
         output = generate(args.source.read_bytes(), args.creature, args.triangles, args.weld_seams,
                           args.smooth, args.average_seam_colors, args.keep_largest,
                           args.fit_bob_depth, item, args.correct_four_view_giggler,
-                          args.bake_normal_maps)
+                          args.bake_normal_maps, args.realistic_giggler)
         if args.check:
             require(args.output.read_bytes() == output.encode("ascii"), "stale output")
         else:

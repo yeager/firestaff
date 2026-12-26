@@ -44,33 +44,35 @@ The prepass discards a malformed VEC3 tangent placeholder only if every
 component is zero or NaN. Nonempty malformed tangent streams are rejected.
 Input limits are 256 MiB, four million vertices and six million triangles.
 
-## Four-view Giggler (ID 2)
+## Realistic Giggler (ID 2)
 
-The registered Giggler uses a textured four-view Tripo export guided by
-Bob rest-pose renders. The full source GLB has 1,999,802 triangles and
-SHA-256 `d351c2db847fb85db74850bb399a159e18162569c65a0b78fb543d5a7410fa18`.
-Set `FULL_GLB` to that private export. Use the Node dependencies above
-and the Python dependencies below. Run once with a fresh intermediate path.
+The DM1 Giggler uses a textured, text-guided Tripo export with 4K maps,
+4,876,418 original triangles and SHA-256
+`0a8bbe513af127ae19a628f931182429bfdf37cb42b0ff53dc90384b201f6a12`.
+Set `FULL_GLB` to that private export. Use the Node dependencies above and
+the Python dependencies below. Run once with a fresh intermediate path.
 
 ```sh
-node tools/dm1-tripo-lod/prepare.mjs "$FULL_GLB" .codex-scratch/giggler.glb 5000
+node tools/dm1-tripo-lod/prepare.mjs "$FULL_GLB" .codex-scratch/giggler.glb 5400
 python3 tools/import_dm1_tripo_glb.py .codex-scratch/giggler.glb \
   src/engine/dm1_modern_tripo_giggler.inc --creature 2 --weld-seams \
-  --correct-four-view-giggler --check
+  --realistic-giggler --bake-normal-maps --check
 ```
 
-The intermediate GLB keeps the three embedded JPEG images byte-for-byte.
-Seam collapses at this reduction can smear textures in a full UV renderer.
-The native table uses corner samples and 2,502 positions with 5,000 triangles.
-The four-view export placed a second face on the rear. The correction
-compresses the rear relief toward an ellipsoid, blends the rear normals and
-brown color, and restores pale eyes, dark mouth and red tongue based on
-PC34 G590 and G592. It preserves front XY coordinates, UVs and the sampled
-roughness and metallic values. The option only accepts this exact reduced
-GLB hash. A low ridge remains visible at some side angles. This is a
-visual correction on the original triangulation, so compressed folds remain
-in the rear geometry. The stance and proportions still follow the Bob pose
-and differ from the original running sprite. No joint rig is present.
+The intermediate GLB has 5,388 triangles and SHA-256
+`5515f1f8f23db09e1fb8aac97c3c9796a9a424bcefe2c9fa165b5c56b98488e4`.
+The native bake keeps all 5,388 triangles with 2,677 welded positions.
+The original brown creature has detailed hands, feet and leather but lacks
+the PC34 color contrast. The hash-guarded `--realistic-giggler` option adds
+blue arms, green legs and pale eye highlights inspired by G590–592. Smooth
+limb masks preserve the luminance detail of the underlying texture.
+Roughness, metallic and sampled normals remain independent of tint.
+The crouched pose, pointed ears and clothing differ from the PC34 sprite.
+The mesh has no skeletal rig.
+
+The earlier four-view and single-view Giggler studies are not registered.
+The earlier four-view conversion option is retained for reproducing that
+study against its original reduced GLB.
 
 ## Mummy (ID 10) and Python setup
 

@@ -225,6 +225,8 @@ class TripoGLB(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "reviewed four-view"):
             tripo.generate(pack(self.doc, self.blob), 2, weld_seams=True,
                            correct_four_view_giggler=True)
+        with self.assertRaisesRegex(ValueError, "reviewed realistic"):
+            tripo.generate(pack(self.doc, self.blob), 2, weld_seams=True, realistic_giggler=True)
 
     def test_instances_and_materials(self):
         self.doc["nodes"][0]["children"].append(2)
