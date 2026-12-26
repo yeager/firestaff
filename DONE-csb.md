@@ -10866,3 +10866,14 @@ checks the dimensions and all six mappings. F31E/J hardware and Mesa
 probes drew all 180 floor objects and confirmed visible output.
 The shared shape follows the native bitmap. Held and airborne views
 and natural placement remain open.
+
+## CSB Modern weapon surface coordinates
+
+Weapon triangles now project UVs onto their dominant face plane within
+the selected material band. The wood normal and roughness maps can vary
+across a surface instead of sampling one fixed texel per triangle.
+
+The local sword test checks nondegenerate UVs on over 95 percent of
+triangles and verifies that each triangle stays in one material band.
+F31E/J hardware and Mesa probes drew all 180 floor objects and checked
+arrow and Slayer direction changes. Close-up material review remains open.

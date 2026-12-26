@@ -4263,3 +4263,6 @@ Verify flight interpolation and extend modeled flight to other weapons.
 
 Review the shared F31 bitmap 510 staff in natural encounters and verify
 whether individual identities need distinct Modern geometry.
+
+Review weapon normal and roughness variation in a natural close-up
+encounter, especially material transitions and dominant-plane seams.

@@ -180,6 +180,18 @@ int main(void)
     assert(fabsf(sword_right - 0.9f*36/82) < 0.00001f);
     assert(fabsf(sword_width - 0.9f*4/82) < 0.00001f);
     assert(sword_height > 0.9f*1.9f/82);
+    int mapped_triangles = 0;
+    for (int i = 0; i < n; i += 3) {
+        const float *a = front+i*8, *b = a+8, *c = b+8;
+        assert(a[3] > 0 && a[3] < 1 && a[4] > 0 && a[4] < 1);
+        assert((int)(a[3]*4) == (int)(b[3]*4) &&
+               (int)(a[3]*4) == (int)(c[3]*4));
+        float determinant = (b[3]-a[3])*(c[4]-a[4]) -
+                            (b[4]-a[4])*(c[3]-a[3]);
+        mapped_triangles += fabsf(determinant) > 1e-9f;
+    }
+    assert(mapped_triangles > n/3*95/100);
+
     assert(front[6] < 0); /* The first blade facet faces down. */
     assert(!csb_v22_dagger_build(front, 1, &n));
     assert(csb_v22_dagger_build(front, capacity, &n) && n == 684);

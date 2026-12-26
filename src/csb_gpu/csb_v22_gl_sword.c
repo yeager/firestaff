@@ -21,8 +21,15 @@ static void sword_triangle(float *out, SwordPoint a, SwordPoint b,
         out[i*8] = points[i].x*unit;
         out[i*8+1] = points[i].y*unit;
         out[i*8+2] = points[i].z*unit;
-        out[i*8+3] = (32.0f*material+16.0f)/128.0f;
-        out[i*8+4] = (0.5f+62.0f*0.35f)/64.0f;
+        /* Project each face onto its dominant plane. Stay inside the
+         * material band so filtering cannot sample a neighboring material. */
+        float ax = fabsf(nx), ay = fabsf(ny), az = fabsf(nz);
+        float u = ax > ay && ax > az ? points[i].z : points[i].x;
+        float v = ay >= ax && ay >= az ? points[i].z : points[i].y - 5.0f;
+        u = fminf(1.0f, fmaxf(0.0f, (u+40.0f)/80.0f));
+        v = fminf(1.0f, fmaxf(0.0f, (v+12.0f)/24.0f));
+        out[i*8+3] = ((material & 3) + 0.08f + 0.84f*u)/4.0f;
+        out[i*8+4] = 0.02f + 0.96f*v;
         out[i*8+5] = nx; out[i*8+6] = ny; out[i*8+7] = nz;
     }
 }
