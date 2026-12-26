@@ -1,3 +1,9 @@
+## Modern side floor ornaments
+
+PC34 D1L and D1R Black Flame views now admit the creature mesh while
+preserving all 206 native floor-ornament writes in each view. CPU and GL
+regressions passed. Overlapping and unsupported views remain guarded.
+
 ## Modern mixed encounter at 12×
 
 On PC34 map 2 (28,11,W), the opt-in GL test matched all bytes of the

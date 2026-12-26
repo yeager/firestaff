@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Preserve verified side floor ornaments alongside Modern DM1 creature meshes.
+
 - Extend the optional Modern DM1 4K regression test to cover four
   mummies and a floor item together.
 
