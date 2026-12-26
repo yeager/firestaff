@@ -48460,6 +48460,12 @@ static M11_GameInputResult m11_advance_idle_tick_unchecked(M11_GameViewState* st
      * (reads from zero-initialised memory).
      * Source: dm2_v1_runtime.c dm2_v1_runtime_tick(), dm2_v1_boot.c. */
     if (state->sourceKind == M11_GAME_SOURCE_DM2_BOOT) {
+        if (dm2_v1_runtime_all_heroes_defeated()) {
+            /* SKWINDOS/dm2byc.cpp:1388-1397 clears the page and prepares
+             * exit on all-dead. This host wait is provisional; it does not
+             * establish the DOS exit/restart presentation sequence. */
+            return M11_GAME_INPUT_REDRAW;
+        }
         if (state->dm2State.startup_menu_active) {
             DM2_V1_StartupIdleReceipt receipt;
             DM2_V1_MusicScheduleReceipt music_schedule;
@@ -55892,6 +55898,9 @@ static M11_GameInputResult m11_handle_input_unchecked(M11_GameViewState* state,
  * terminal native failure instead of translating a child FALSE to REDRAW. */
 M11_GameInputResult M11_GameView_HandleInput(M11_GameViewState* state, M12_MenuInput input)
 {
+    if (state && state->sourceKind == M11_GAME_SOURCE_DM2_BOOT &&
+        dm2_v1_runtime_all_heroes_defeated())
+        return M11_GAME_INPUT_IGNORED;
     /* F0352 owns the source until its F0022 wait has completed. */
     if (state && state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
         state->dm1EyeDelayPending)
@@ -57068,6 +57077,9 @@ M11_GameInputResult M11_GameView_HandlePointer(M11_GameViewState* state,
                                                int x,
                                                int y,
                                                int primaryButton) {
+    if (state && state->sourceKind == M11_GAME_SOURCE_DM2_BOOT &&
+        dm2_v1_runtime_all_heroes_defeated())
+        return M11_GAME_INPUT_IGNORED;
     if (M11_GameView_UsesDm1SourceCommandQueue(state)
         ?m11_source_queue_boundary_unavailable(state):m11_native_input_blocked(state))
         return M11_GAME_INPUT_IGNORED;
@@ -57323,6 +57335,9 @@ static M11_GameInputResult m11_release_dm1_source_champion_icon(M11_GameViewStat
 M11_GameInputResult M11_GameView_HandlePointerMove(M11_GameViewState* state,
                                                    int x,
                                                    int y) {
+    if (state && state->sourceKind == M11_GAME_SOURCE_DM2_BOOT &&
+        dm2_v1_runtime_all_heroes_defeated())
+        return M11_GAME_INPUT_IGNORED;
     if (M11_GameView_UsesDm1SourceCommandQueue(state)
         ?m11_source_queue_boundary_unavailable(state):m11_native_input_blocked(state))
         return M11_GAME_INPUT_IGNORED;
@@ -57715,6 +57730,9 @@ static M11_GameInputResult m11_handle_pointer_release_unchecked(
 M11_GameInputResult M11_GameView_HandlePointerButtonRelease(M11_GameViewState* state, int x, int y, int buttonMask)
 {
     M11_GameInputResult result;
+    if (state && state->sourceKind == M11_GAME_SOURCE_DM2_BOOT &&
+        dm2_v1_runtime_all_heroes_defeated())
+        return M11_GAME_INPUT_IGNORED;
     if (M11_GameView_UsesDm1SourceCommandQueue(state)
         ?m11_source_queue_boundary_unavailable(state):m11_native_input_blocked(state))
         return M11_GAME_INPUT_IGNORED;
@@ -60778,6 +60796,9 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
 M11_GameInputResult M11_GameView_HandlePointerButton(M11_GameViewState* state, int x, int y, int buttonMask)
 {
     M11_GameInputResult result;
+    if (state && state->sourceKind == M11_GAME_SOURCE_DM2_BOOT &&
+        dm2_v1_runtime_all_heroes_defeated())
+        return M11_GAME_INPUT_IGNORED;
     if (M11_GameView_UsesDm1SourceCommandQueue(state)
         ?m11_source_queue_boundary_unavailable(state):m11_native_input_blocked(state))
         return M11_GAME_INPUT_IGNORED;
@@ -105005,6 +105026,19 @@ static void m11_game_view_draw_source(M11_GameViewState* state,
             (void)startup_menu_drawn;
             m11_draw_ra_overlay(state, framebuffer, framebufferWidth,
                                 framebufferHeight);
+            g_drawState = NULL;
+            g_activeOriginalFont = NULL;
+            g_m11_font_scale_override = 0;
+            return;
+        }
+
+        if (dm2_v1_runtime_all_heroes_defeated()) {
+            /* SKWINDOS/dm2byc.cpp:1388-1397 clears to black and prepares
+             * exit for all-dead before GDAT 0/1/6 or event 0xEF. This
+             * provisional host frame is not DOS end-game parity. */
+            m11_fill_rect(framebuffer, framebufferWidth, framebufferHeight,
+                          0, 0, framebufferWidth, framebufferHeight,
+                          M11_COLOR_BLACK);
             g_drawState = NULL;
             g_activeOriginalFont = NULL;
             g_m11_font_scale_override = 0;

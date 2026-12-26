@@ -18,8 +18,10 @@ action during active DM2 gameplay. An open character sheet still receives
 Back, and the explicit host Back command still returns to the launcher. An
 authentic DOS New Game CLI regression proves Escape followed by a forward
 step remains in the same live session; the DOS return-to-menu rescan passes
-with explicit Back. The DOS source's exact Escape event mapping and other
-platform routes remain unverified.
+with explicit Back. A separate normal SDL event-loop regression sends the
+same key sequence after the DOS intro and verifies the party reaches
+`(1,7,N)` while DM2 stays active. The DOS source's exact Escape event
+mapping and other platform routes remain unverified.
 
 ## DM2 DOS already defeated hero wound consumption
 
@@ -4297,3 +4299,12 @@ white source pixel while an out-of-window accepted panel still draws in its
 source screen position; a bound face retains its source-color pixel check.
 This removes provisional flat coverage, not the need to reconstruct verified
 3D geometry, depth and original-executable matched pixels.
+# DOS lethal defeat transaction
+
+The live pending-damage pass now consumes a lethal wound through the source
+defeat route. An authentic `sksave2.bak` in-memory fixture verifies the
+source-ordered equipment drops, linked floor records, DB10 death record,
+zero HP, cleared inventory, surviving leader selection, and rollback when
+DB10 allocation is unavailable. A separate all-dead fixture verifies the
+frozen runtime tick. The provisional host wait does not reproduce the DOS
+exit/restart handoff. Original media is read-only.

@@ -158,6 +158,23 @@ typedef struct {
     int16_t damage_suffered;
 } DM2_V1_RuntimeSourceHeroStateReceipt;
 
+/* Most recent committed SKW_PLAYER_DEFEATED transaction. Empty inventory
+ * slots are omitted while drop_slots preserves table1d69b0 order. */
+typedef struct {
+    int valid;
+    uint8_t hero_index;
+    uint8_t drop_count;
+    uint8_t drop_slots[30];
+    uint16_t drop_records[30];
+    uint16_t death_record;
+    int16_t map;
+    int16_t x;
+    int16_t y;
+    int16_t leader_before;
+    int16_t leader_after;
+    uint8_t all_dead;
+} DM2_V1_RuntimeDefeatReceipt;
+
 /* Read-only result of the most recent type-0x32 ornate sound request.
  * Queue admission and audio playback are distinct from source timer entry. */
 typedef struct {
@@ -2079,6 +2096,8 @@ int dm2_v1_runtime_get_enchant_timer(uint16_t ordinal,
                                      DM2_V1_SourceTimer *out_timer);
 int dm2_v1_runtime_get_source_hero_state(
     uint8_t champion, DM2_V1_RuntimeSourceHeroStateReceipt *out_state);
+int dm2_v1_runtime_last_defeat_receipt(DM2_V1_RuntimeDefeatReceipt *out_receipt);
+int dm2_v1_runtime_all_heroes_defeated(void);
 /* Read one live c_hero::skill entry for combat XP postconditions. Skill IDs
  * 0..19 map to source skill[5][4] without rounding to display levels. */
 int dm2_v1_runtime_get_source_hero_skill_exp(
