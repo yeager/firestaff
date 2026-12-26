@@ -19,6 +19,7 @@ static V norm(V a){float n=sqrtf(dot(a,a));return n>1e-8f?scale(a,1/n):v(0,1,0);
 /* Only reviewed, generated mesh tables belong in this catalog. */
 #include "dm1_modern_tripo_swamp_slime.inc"
 #include "dm1_modern_tripo_rockpile.inc"
+#include "dm1_modern_tripo_ghost.inc"
 #include "dm1_modern_tripo_giggler.inc"
 #include "dm1_modern_tripo_mummy.inc"
 #include "dm1_modern_tripo_pain_rat.inc"
@@ -29,6 +30,7 @@ static const DM1ModernCreatureImport *const imports[DM1_MODERN_CREATURE_TYPES]={
  [3]=&dm1_tripo_03_import,
  [4]=&dm1_tripo_04_import,
  [7]=&dm1_tripo_07_import,
+ [8]=&dm1_tripo_08_import,
  [10]=&dm1_tripo_10_import
 };
 
@@ -103,6 +105,23 @@ static void accumulate(DM1ModernCreatureVertex *p,V n){
  p->nx+=n.x;p->ny+=n.y;p->nz+=n.z;
 }
 
+/* Sum the posed face normals after non-rigid displacement. Each caller
+ * supplies vertices with cleared normals. */
+static void posed_normals(DM1ModernCreatureMesh *m){
+ for(unsigned i=0;i<m->indexCount;i+=3){
+  DM1ModernCreatureVertex *a=m->vertices+m->indices[i];
+  DM1ModernCreatureVertex *b=m->vertices+m->indices[i+1];
+  DM1ModernCreatureVertex *c=m->vertices+m->indices[i+2];
+  V n=cross(sub(position(b),position(a)),sub(position(c),position(a)));
+  accumulate(a,n);accumulate(b,n);accumulate(c,n);
+ }
+ for(unsigned i=0;i<m->vertexCount;i++){
+  DM1ModernCreatureVertex *p=m->vertices+i;
+  V n=norm(v(p->nx,p->ny,p->nz));
+  p->nx=n.x;p->ny=n.y;p->nz=n.z;
+ }
+}
+
 /* Fit Bob's horizontal displacements to a ground-anchored affine motion.
  * Imported rest meshes have different topology and no source-compatible rig.
  * The least-squares fit transfers sway and lunge without remapping joints. */
@@ -151,7 +170,23 @@ int dm1_modern_creature_mesh_build_pose(int t,float phase,float attack,
  float s=sinf(phase),amount=fabsf(s),lo=INFINITY,hi=-INFINITY;
  const DM1ModernCreatureImport *asset=dm1_modern_creature_import(t);
  if(asset){
-  if(!pose_import(asset,model,s,attack,m))return 0;
+  /* G608 already reaches forward with the raised claws. The Ghost
+   * inherits only a quarter of the old whole-body lunge. */
+  if(!pose_import(asset,model,s,t==8?0.25f*attack:attack,m))return 0;
+  if(t==8&&attack>0.0f){
+   unsigned n=sizeof(dm1_tripo_08_motion)/sizeof(*dm1_tripo_08_motion);
+   if(n!=m->vertexCount)goto fail;
+   const float k=attack/BOB_SCALE;
+   for(unsigned j=0;j<n;j++){
+    DM1ModernCreatureVertex *p=m->vertices+j;
+    const int16_t *d=dm1_tripo_08_motion[j];
+    p->x+=k*(d[0]+m->shearX*d[1]);
+    p->y+=k*d[1];
+    p->z+=k*(d[2]+m->shearZ*d[1]);
+    p->nx=p->ny=p->nz=0.0f;
+   }
+   posed_normals(m);
+  }
   /* The taller G606 attack frame (64 vs 43 rows in G605) makes room
    * for the arcs. Hold the rubble down while the eye and bolts emerge. */
   if(t==7){
@@ -221,18 +256,10 @@ int dm1_modern_creature_mesh_build_pose(int t,float phase,float attack,
  if(hi-lo<0.0001f)goto fail;
  /* Both the articulated strike and whole-body lunge are baked by Bob.
   * Normals follow the resulting gait/strike blend, including non-rigid poses. */
- for(unsigned i=0;i<m->indexCount;i+=3){
-  DM1ModernCreatureVertex *a=m->vertices+m->indices[i];
-  DM1ModernCreatureVertex *b=m->vertices+m->indices[i+1];
-  DM1ModernCreatureVertex *c=m->vertices+m->indices[i+2];
-  V n=cross(sub(position(b),position(a)),sub(position(c),position(a)));
-  accumulate(a,n);accumulate(b,n);accumulate(c,n);
- }
+ posed_normals(m);
  float factor=1.8f/(hi-lo);
  for(unsigned i=0;i<m->vertexCount;i++){
   DM1ModernCreatureVertex *p=m->vertices+i;
-  V n=norm(v(p->nx,p->ny,p->nz));
-  p->nx=n.x;p->ny=n.y;p->nz=n.z;
   p->x*=factor;p->z*=factor;p->y=(p->y-lo)*factor;
   p->u=0.5f+atan2f(p->x,p->z)/(2.0f*PI);
   p->v=p->y/1.8f;

@@ -41,6 +41,13 @@ int main(void){
    CHECK(asset->materials[2].emissive[1]>0.4f);
    CHECK(asset->materials[3].emissive[0]>1.0f);
   }
+  if(t==8){
+   CHECK(asset&&asset->materialCount==4&&asset->surfaceCount==a.vertexCount);
+   CHECK(a.vertexCount==2790&&a.indexCount==16320);
+   CHECK(asset->corners==asset->rest->indices);
+   CHECK(asset->materials[1].emissive[0]>1.0f);
+   CHECK(asset->materials[3].emissive[1]>0.5f);
+  }
   if(t==10){
    CHECK(asset&&asset->materialCount==1&&asset->surfaceCount>a.vertexCount);
    CHECK(a.vertexCount==2222&&a.indexCount==13452);
@@ -155,6 +162,24 @@ int main(void){
    }
    CHECK(eyeRest<0.4f&&eyeStrike>1.3f);
    CHECK(arcRest<0.7f&&arcStrike>1.78f);
+  }else if(t==8){
+   unsigned left=0,right=0,mouth=0,eyes=0;
+   float front=0,back=0;
+   for(unsigned i=0;i<a.vertexCount;i++){
+    const DM1ModernCreatureVertex *p=a.vertices+i,*q=b.vertices+i;
+    front=fmaxf(front,p->z);back=fminf(back,p->z);
+    if(p->material==1){
+     CHECK(fabsf(q->y-p->y+0.19f)<0.001f);
+     eyes++;
+    }
+    if(p->material==3&&p->y>1.7f&&q->y<1.34f)mouth++;
+    if(p->y<1.0f&&q->y>1.55f){
+     if(q->x>0.35f)right++;
+     if(q->x<-0.35f)left++;
+    }
+   }
+   CHECK(eyes>130&&mouth>50&&left>60&&right>60);
+   CHECK(front-back>0.6f);
   }else CHECK(b.vertices[b.vertexCount/2].y==a.vertices[a.vertexCount/2].y);
   CHECK(b.vertices[b.vertexCount/2].z>a.vertices[a.vertexCount/2].z);
   /* Baked contact deltas must preserve the indexed mesh and material slots

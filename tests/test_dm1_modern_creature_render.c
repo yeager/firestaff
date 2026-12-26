@@ -46,6 +46,10 @@ static unsigned render(int type, unsigned facing, float attack)
     p.z = p.previousZ = 6.5f;
     p.width = 0.85f;
     p.height = type == 7 ? p.width * (attack ? 1.0f : 43.0f/64.0f) : 1.1f;
+    if (type == 8) {
+        p.width = 0.676f;
+        p.height = p.width * (attack ? 93.0f : 83.0f) / 64.0f;
+    }
     p.sourceMaskX = 0;
     p.sourceMaskY = 33;
     p.sprite = (Dm1ModernTexture){transparentSource ? transparentSprite : mask,
@@ -110,6 +114,19 @@ static unsigned red_pixels(const float *pixels, const uint16_t *ids)
         if (ids[i] == 6 && c[0] > 0.02f && c[0] > c[1]*4 && c[0] > c[2]*4)
             ++count;
     }
+    return count;
+}
+
+/* G608 opens a bright green mouth between the strands below its red eyes. */
+static unsigned ghost_mouth(const float *pixels, const uint16_t *ids)
+{
+    unsigned count = 0;
+    for (int y = H/4; y < H/2; ++y)
+        for (int x = W/2-24; x < W/2+24; ++x) {
+            unsigned i = (unsigned)(y*W+x);
+            if (ids[i] == 6 && pixels[3*i+1] > 0.45f && pixels[3*i] < 0.10f)
+                ++count;
+        }
     return count;
 }
 
@@ -262,9 +279,19 @@ int main(void)
 #endif
     }
     if (!render(7, 3, 1) || red_pixels(hdr, material) < 60) return 1;
-    motionMode = 0;
 #ifdef DM1_CREATURE_RENDER_GL
     if (red_pixels(gpuHdr, gpuMaterial) < 60) return 1;
+#endif
+    for (int strike = 0; strike < 2; ++strike) {
+        if (!render(8, 3, (float)strike) || red_pixels(hdr, material) < 40 ||
+            (ghost_mouth(hdr, material) > 60) != strike) return 1;
+#ifdef DM1_CREATURE_RENDER_GL
+        if (red_pixels(gpuHdr, gpuMaterial) < 40 ||
+            (ghost_mouth(gpuHdr, gpuMaterial) > 60) != strike) return 1;
+#endif
+    }
+    motionMode = 0;
+#ifdef DM1_CREATURE_RENDER_GL
     checkEmission = 1;
 #endif
     if (!render(3, 3, 0)) return 1;

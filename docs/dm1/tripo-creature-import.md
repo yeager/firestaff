@@ -165,6 +165,34 @@ Bob reports 33 closed components for the combined 2,773-vertex,
 G605. The side and rear are interpretations, and the added side stones
 remain angular at close range. The red arcs are emissive geometry.
 
+## Ghost (ID 8)
+
+The private G607-guided Tripo export has SHA-256
+`3cbc8ba36f25ce0a24283dca771de10130f6f052c1b3243d6f40452d4f78b9da`.
+The original sprite leaves the torso open between a dotted green outline
+and red eyes. The import keeps all 4,496 triangles of the disconnected
+Tripo trails and eyes. It bends the trails around an open shroud and
+uses the averaged atlas color and one PBR sample per welded vertex.
+The sightlines through the body come from gaps in the geometry.
+
+```sh
+python3 tools/import_dm1_tripo_glb.py "$GHOST_GLB" \
+  src/engine/dm1_modern_tripo_ghost.inc --creature 8 --ghost \
+  --weld-seams --average-seam-colors --smooth 5 --bake-normal-maps --check
+```
+
+Bob 1.3.1 evaluates `assets-v2/creatures/modern3d/bob/details/08-ghost.pipe`
+at rest and on attack. Its hood, curled tail, arms and mouth add 944
+triangles. G608 raises the claws above the hood, lowers the eyes and
+opens the green mouth. The runtime applies signed per-vertex offsets in
+Bob units and recalculates geometric normals during the strike. At rest
+the trails retain a blend of geometric and sampled normal-map detail.
+
+Bob reports 37 closed components across 2,790 vertices and 5,440
+triangles in both poses. G607 repeats for all resting views. Side and
+back depth are interpretations, and the fine disconnected wisps can
+break into dots at a distance.
+
 ## Mummy (ID 10) and Python setup
 
 The registered Mummy (ID 10) uses a static realistic Tripo mesh with

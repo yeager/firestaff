@@ -533,8 +533,18 @@ def tint_realistic_mummy(data, indices, seams):
             sample[:] = adjusted
 
 
-def combine_rockpile(data, indices, materials, seams):
-    """Surround the G605 shell with rubble and add the concealed G606 eye."""
+def area_normals(xyz, triangles):
+    faces = np.array(triangles).reshape(-1, 3)
+    a, b, c = xyz[faces].transpose(1, 0, 2)
+    normals = np.zeros_like(xyz)
+    cross = np.cross(b-a, c-a)
+    for column in faces.T:
+        np.add.at(normals, column, cross)
+    return normalized(normals)
+
+
+def bob_detail_parts(name):
+    """Evaluate the same watertight Bob parts in two poses and emit native blocks."""
     import subprocess
     import tempfile
     if __package__:
@@ -542,15 +552,95 @@ def combine_rockpile(data, indices, materials, seams):
     else:
         from bake_dm1_bob_creatures import SCENES, ROOT, SCALE, evaluate
 
-    def area_normals(xyz, triangles):
-        faces = np.array(triangles).reshape(-1, 3)
-        a, b, c = xyz[faces].transpose(1, 0, 2)
-        normals = np.zeros_like(xyz)
-        cross = np.cross(b-a, c-a)
-        for column in faces.T:
-            np.add.at(normals, column, cross)
-        return normalized(normals)
+    try:
+        version = subprocess.check_output(["bob", "version"], text=True).splitlines()[0]
+        require(version == "bob 1.3.1", f"{name} requires Bob 1.3.1")
+        with tempfile.TemporaryDirectory(dir=ROOT) as work:
+            script = Path(work) / name
+            script.write_bytes((SCENES / "details" / name).read_bytes())
+            rest, strike = (evaluate(script, 0, hit) for hit in (0, 1))
+    except subprocess.CalledProcessError as error:
+        raise ValueError(f"Bob failed to evaluate {name}") from error
+    require(rest.keys() == strike.keys(), f"incomplete attack in {name}")
+    for part, (points, triangles) in rest.items():
+        hit, alt = strike[part]
+        require(alt == triangles and len(points) == len(hit), "unstable pose for " + part)
+        require(all(0 <= y <= 1.8*SCALE for _, y, _ in points + hit),
+                "Bob part outside frame: " + part)
+        block = np.zeros((len(points), 14))
+        block[:, :3] = np.array(points)/SCALE
+        block[:, 3:6] = area_normals(block[:, :3], triangles)
+        block[:, 6] = .5 + np.arctan2(block[:, 0], block[:, 2])/(2*np.pi)
+        block[:, 7] = block[:, 1]/1.8
+        yield part, block, np.array(triangles), (np.array(hit)-points)/SCALE
 
+
+def combine_ghost(data, indices, materials, seams):
+    """Give the G607 trails depth and sweep them around the raised G608 claws."""
+    def ramp(v, low, high):
+        t = np.clip((v-low)/(high-low), 0, 1)
+        return t*t*(3-2*t)
+
+    x, y, z = data[:, :3].T.copy()
+    eyes = (data[:, 10] > .3) & (y > 1.5) & (np.abs(x) < .255)
+    require(eyes.sum() == 193 and len(indices) == 4496*3 and list(materials) == [0],
+            "unexpected Ghost geometry")
+    materials[0] = (0, np.array([.011, .30, .009]))
+    materials["eyes"] = (1, np.array([1.51, .008, .001]))
+    materials["shroud"] = (2, np.array([.0004, .018, .002]))
+    materials["mouth"] = (3, np.array([.031, .57, .009]))
+    data[eyes, 9] = 1
+    data[eyes, 10:13] *= [1, .13, .8]
+    glint = eyes & (z > .044) & (y > 1.635) & (np.abs(x-.053) > .118)
+    data[glint, 9] = 3
+    data[glint, 10:13] = [1, .53, .27]
+    data[~eyes, 10:13] *= [.17, .61, .65]
+    data[:, 8] = .2 + .65*data[:, 8]
+    data[:, 13] *= .14
+    # Welded points carry the new poses' normals and averaged atlas color.
+    seams.clear()
+
+    # Bring the eyes forward and curl each trail around the open shroud.
+    head = ramp(y, 1.3, 1.745)
+    ext = ramp(abs(x), .22, .47)
+    data[:, 0] -= head*.051
+    data[:, 2] = z + .143*(1-ext) + .09*np.sin(4*y) - .133*np.cos(6*x+4*y)
+    data[eyes, :3] = np.column_stack((x[eyes]-.053, y[eyes]-.014, z[eyes]+.213))
+    data[:, 3:6] = normalized(.79*area_normals(data[:, :3], indices) + .21*data[:, 3:6])
+
+    # The outer fingers hook over the brow in G608. The eyes move rigidly
+    # with the hood while the lower wisps drift in the opposite direction.
+    strike = data[:, :3].copy()
+    arms = ramp(abs(x), .256, .48)*ramp(y, .4, .68)
+    strike[:, 1] -= .201*head
+    strike[eyes, 1] = data[eyes, 1] - .19
+    strike[:, 1] += arms*(.858*np.exp(-((y-.877)/.367)**2) - .311*ramp(y, 1.13, 1.47))
+    strike[:, 2] += arms*(.24 - .17*ramp(y, .866, 1.32))
+    strike[:, 0] -= (1-ramp(y, .1, .79))*.24
+    strike[:, 0] -= np.sign(x)*arms*.175*(1-ramp(y, .631, .95))
+    strike[:, 0] -= x*.102*arms*ramp(y, .898, 1.55)
+    motion = [strike - data[:, :3]]
+    for part, block, triangles, delta in bob_detail_parts("08-ghost.pipe"):
+        block[:, 8] = .25
+        block[:, 9] = 3 if part == "mouth" else 2
+        block[:, 10:13] = [.002, .117, .018]
+        if part.startswith("arc"):
+            block[block[:, 1] < .804, 9] = 0
+        elif part.startswith("tail"):
+            block[block[:, 1] < .175, 9] = 0
+        indices.extend((triangles+len(data)).tolist())
+        data = np.vstack((data, block))
+        motion.append(delta)
+    require(len(indices) <= MAX_FACES*3 and len(data) <= MAX_VERTICES, "Ghost exceeds native limits")
+    delta = np.rint(np.vstack(motion)*8192)
+    height = data[:, 1] + delta[:, 1]/8192
+    require(np.max(np.abs(delta)) <= 32767 and height.min() >= 0 and height.max() <= 1.8,
+            "Ghost attack outside frame")
+    return data, delta.astype(int)
+
+
+def combine_rockpile(data, indices, materials, seams):
+    """Surround the G605 shell with rubble and add the concealed G606 eye."""
     require(len(materials) == 1 and len(indices) == 4486*3, "unexpected Rockpile hull")
     # Round off the shelves on the single-view reconstruction. Its ridge is
     # behind the centre of its bounding box. Keep the two timber tips proud.
@@ -581,16 +671,6 @@ def combine_rockpile(data, indices, materials, seams):
     # Split corners still contain the original shell's normals and colors.
     seams.clear()
 
-    try:
-        version = subprocess.check_output(["bob", "version"], text=True).splitlines()[0]
-        require(version == "bob 1.3.1", "Rockpile requires Bob 1.3.1")
-        with tempfile.TemporaryDirectory(dir=ROOT) as work:
-            script = Path(work) / "07-rockpile.pipe"
-            script.write_bytes((SCENES / "details" / script.name).read_bytes())
-            rest, strike = (evaluate(script, 0, hit) for hit in (0, 1))
-    except subprocess.CalledProcessError as error:
-        raise ValueError("Bob failed to evaluate the Rockpile") from error
-    require(rest.keys() == strike.keys(), "incomplete Rockpile attack")
     materials["bark"] = (1, np.zeros(3))
     materials["eye"] = (2, np.array([.58, .48, .32]))
     materials["sparks"] = (3, np.array([1.3, .014, .003]))
@@ -600,25 +680,16 @@ def combine_rockpile(data, indices, materials, seams):
         "spark": (3, [.9, .05, .01], .18),
     }
     moving = []
-    for part, (points, triangles) in rest.items():
-        hit, alt = strike[part]
-        require(alt == triangles and len(points) == len(hit), "unstable pose for " + part)
-        require(all(0 <= y <= 1.8*SCALE for _, y, _ in points + hit),
-                "Rockpile part outside frame: " + part)
-        block = np.zeros((len(points), 14))
-        block[:, :3] = np.array(points)/SCALE
-        block[:, 3:6] = area_normals(block[:, :3], triangles)
-        block[:, 6] = .5 + np.arctan2(block[:, 0], block[:, 2])/(2*np.pi)
-        block[:, 7] = block[:, 1]/1.8
+    for part, block, triangles, delta in bob_detail_parts("07-rockpile.pipe"):
         kind = part.split("_")[0]
         block[:, 9], block[:, 10:13], block[:, 8] = styles[kind]
         if kind == "stone":
-            require(not moving and points == hit, "static rubble must precede moving parts")
+            require(not moving and not delta.any(), "static rubble must precede moving parts")
             grain = np.sin(block[:, :1]*19 + block[:, 1:2]*5)
             block[:, 10:13] *= np.clip(.81 + .55*grain, .37, 1.44)
         else:
-            moving.extend((np.array(hit)-points)/SCALE)
-        indices.extend((np.array(triangles)+len(data)).tolist())
+            moving.extend(delta)
+        indices.extend((triangles+len(data)).tolist())
         data = np.vstack((data, block))
     require(moving and len(indices) <= MAX_FACES*3 and len(data) <= MAX_VERTICES,
             "Rockpile exceeds native limits or has no strike")
@@ -858,7 +929,7 @@ def floats(values):
 def generate(raw, creature, target=None, weld_seams=False, smooth=0, average_seam_colors=False,
              keep_largest=False, fit_bob_depth=False, item=None, correct_four_view_giggler=False,
              bake_normals=False, realistic_giggler=False, realistic_mummy=False, wizard_eye=False,
-             swamp_slime=False, rockpile=False):
+             swamp_slime=False, rockpile=False, ghost=False):
     if item is None:
         require(type(creature) is int and 0 <= creature < 27, "invalid PC34 ID")
     else:
@@ -867,6 +938,14 @@ def generate(raw, creature, target=None, weld_seams=False, smooth=0, average_sea
                 0 <= item[1] <= limits[item[0]], "invalid PC34 item identity")
         require(not fit_bob_depth, "Bob creature depth requires a creature ID")
     digest = hashlib.sha256(raw).hexdigest()
+    if ghost:
+        require(item is None and creature == 8 and digest ==
+                "3cbc8ba36f25ce0a24283dca771de10130f6f052c1b3243d6f40452d4f78b9da",
+                "expected the reviewed PC34 Ghost")
+        require(weld_seams and bake_normals and smooth == 5 and average_seam_colors and
+                not any((target, keep_largest, fit_bob_depth, correct_four_view_giggler,
+                         realistic_giggler, realistic_mummy, wizard_eye, swamp_slime, rockpile)),
+                "Ghost requires all welded trails with averaged colors, five smoothing passes and normal baking")
     if rockpile:
         require(item is None and creature == 7 and digest ==
                 "1df2fad58d4d6c01d55d9b5afba3e017255216e2209c8d171688832703536ae5",
@@ -914,6 +993,9 @@ def generate(raw, creature, target=None, weld_seams=False, smooth=0, average_sea
     data, indices, materials, total, seams = mesh_data(
         Glb(raw), target, weld_seams, smooth, average_seam_colors, keep_largest, bake_normals)
     options = []
+    if ghost:
+        data, moving = combine_ghost(data, indices, materials, seams)
+        options.append("Ghost with Bob shroud, raised claws and opening mouth")
     if rockpile:
         data, moving = combine_rockpile(data, indices, materials, seams)
         options.append("Rockpile with Bob rubble, eye and lightning")
@@ -997,6 +1079,10 @@ def generate(raw, creature, target=None, weld_seams=False, smooth=0, average_sea
         lines.append("static const float dm1_tripo_07_motion[][3] = {")
         lines.extend(" {" + floats(row) + "}," for row in moving)
         lines += ["};", ""]
+    if ghost:
+        lines.append("static const int16_t dm1_tripo_08_motion[][3] = {")
+        lines.extend(" {" + ",".join(map(str, row)) + "}," for row in moving)
+        lines += ["};", ""]
     return "\n".join(lines)
 
 
@@ -1025,6 +1111,8 @@ def main():
                         help="apply PC34 accents to the reviewed realistic Giggler")
     parser.add_argument("--realistic-mummy", action="store_true",
                         help="match pale PC34 bandages on the reviewed realistic Mummy")
+    parser.add_argument("--ghost", action="store_true",
+                        help="fit the reviewed Ghost trails to the animated Bob shroud")
     parser.add_argument("--rockpile", action="store_true",
                         help="combine the reviewed Rockpile with Bob's modeled rubble and lightning")
     parser.add_argument("--swamp-slime", action="store_true",
@@ -1045,7 +1133,7 @@ def main():
                           args.smooth, args.average_seam_colors, args.keep_largest,
                           args.fit_bob_depth, item, args.correct_four_view_giggler,
                           args.bake_normal_maps, args.realistic_giggler, args.realistic_mummy, args.wizard_eye,
-                          args.swamp_slime, args.rockpile)
+                          args.swamp_slime, args.rockpile, args.ghost)
         if args.check:
             require(args.output.read_bytes() == output.encode("ascii"), "stale output")
         else:
