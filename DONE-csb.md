@@ -9613,3 +9613,9 @@ of 256,000 RGB pixels match. The remaining 2x2 corner pixel differs and
 its origin is unresolved. The capture SHA-256 is
 `6821d869f99314e1ceb74c98e4da3439dad064b8ff5f6d6c1a54239402ed6cfc`.
 This comparison does not verify interactive button transitions.
+
+The separate private 40-second English capture
+(`5fa243bceca058748f7cfb9e05d22ab6742d4db502488e600f29c64fd7159e01`)
+matches 255,756 of 256,000 active pixels. Its differences occupy an
+18x22 region at the lower edge, consistent with a pointer overlay.
+The screenshot does not establish a repeatable language-toggle sequence.
