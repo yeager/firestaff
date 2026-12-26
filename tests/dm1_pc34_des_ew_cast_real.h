@@ -198,15 +198,27 @@ static int dm1des_ew_cast_for_caster(M11_GameViewState *s,unsigned char *fb,int 
         magic==1&&s->world.gameTick==castBefore+1&&s->spellBuffer.runeCount==0&&
         memcmp(s->world.lifecycle.champions[caster].skills20,predictedLife.skills20,sizeof(predictedLife.skills20))==0,
         "accepted source-cloned F0412 cast advances one real tick, clears runes and publishes exactly one native FF83 projectile");
-    int c11=0;
-    for(int i=0;i<s->world.timeline.count;i++) {
-        const struct TimelineEvent_Compat* e=&s->world.timeline.events[i];
-        if(e->kind==TIMELINE_EVENT_ENABLE_CHAMPION_ACTION&&e->aux4==caster) {
-            DES_EW_REQUIRE(e->fireAtTick==castBefore+20&&e->aux0==DM1_EVENT_ENABLE_CHAMPION_ACTION&&
-                e->aux2==DM1_EVENT_ENABLE_CHAMPION_ACTION,"accepted Des Ew owns native C11 at commandT+20");++c11;
-        }
+    /* PC34 F0330 owns C11 in the native EVENT queue. Validate the raw
+     * event and its bound payload using the same physical-slot traversal
+     * as DM1_PC34_C11_Schedule, including the native source deadline.
+     * The full original-media campaign replay remains unverified. */
+    int c11=0, first=0, physical;
+    struct DM1_Event_V1 rawC11;
+    struct TimelineEvent_Compat payloadC11;
+    while(F0732_TIMELINE_NativeNextSlot_Compat(&s->world.timeline,first,
+            &physical,&rawC11,&payloadC11)) {
+        first=physical+1;
+        if(rawC11.type!=DM1_EVENT_ENABLE_CHAMPION_ACTION||rawC11.priority!=caster)continue;
+        DES_EW_REQUIRE(DM1_MAP_TIME_TIME(rawC11.map_time)==castBefore+20&&
+            rawC11.b_mapX==0&&payloadC11.kind==TIMELINE_EVENT_ENABLE_CHAMPION_ACTION&&
+            payloadC11.fireAtTick==castBefore+20&&
+            payloadC11.aux0==DM1_EVENT_ENABLE_CHAMPION_ACTION&&
+            payloadC11.aux2==DM1_EVENT_ENABLE_CHAMPION_ACTION&&payloadC11.aux4==caster,
+            "accepted Des Ew owns native C11 at commandT+20");
+        ++c11;
     }
-    DES_EW_REQUIRE(c11==1&&s->actionDisabledTicks[caster]==19,"public post-END projection preserves native20-tick deadline at T+1");
+    DES_EW_REQUIRE(c11==1&&s->actionDisabledTicks[caster]==19,
+        "public post-END projection preserves native20-tick deadline at T+1");
     dm1des_ew_last_cast_created=1;
     return 1;
 }
