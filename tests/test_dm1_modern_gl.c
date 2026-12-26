@@ -429,31 +429,30 @@ int main(void){
  {
   Dm1ModernPostFx post={0};
   float *original=malloc((size_t)N*3*sizeof(float));
-  double cutVelocity=0.0,stillVelocity=0.0,cutBlur=0.0,stillBlur=0.0;
+  enum { CUT,TURN,STILL };
+  double velocity[3]={0},blur[3]={0};
   int pass,pixel;
   assert(original);
   post.motionBlurStrength=0.2f;
   camera.jitterX=camera.jitterY=0.0f;
   camera.previousJitterX=camera.previousJitterY=0.0f;
-  for(pass=0;pass<2;pass++){
-   camera.previousYawRadians=pass?camera.yawRadians:
-       camera.yawRadians+1.57079633f;
+  for(pass=CUT;pass<=STILL;pass++){
+   camera.previousYawRadians=camera.yawRadians+
+       (pass==CUT?1.57079633f:pass==TURN?0.12f:0.0f);
    assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
    memcpy(original,frame.hdrRgb,(size_t)N*3*sizeof(float));
    for(pixel=0;pixel<N;pixel++)if(frame.depth[pixel]<6.0f){
     double magnitude=fabs(frame.velocityXy[pixel*2])+fabs(frame.velocityXy[pixel*2+1]);
-    if(pass)stillVelocity=fmax(stillVelocity,magnitude);
-    else cutVelocity=fmax(cutVelocity,magnitude);
+    velocity[pass]=fmax(velocity[pass],magnitude);
    }
    assert(dm1_modern_postprocess(&frame,scratch,&post));
-   for(pixel=0;pixel<N*3;pixel++){
-    double delta=fabs(frame.hdrRgb[pixel]-original[pixel]);
-    if(pass)stillBlur+=delta;
-    else cutBlur+=delta;
-   }
+   for(pixel=0;pixel<N*3;pixel++)
+    blur[pass]+=fabs(frame.hdrRgb[pixel]-original[pixel]);
   }
-  assert(cutVelocity>8.0&&stillVelocity<0.1&&
-         cutBlur>stillBlur+0.1);
+  /* A previous projection outside the view must not smear a camera cut.
+   * In-frustum movement still needs a visible shutter response. */
+  assert(velocity[CUT]>W&&velocity[STILL]<0.1&&velocity[TURN]>1.0);
+  assert(fabs(blur[CUT]-blur[STILL])<0.01&&blur[TURN]>blur[STILL]+0.1);
   free(original);
  }
  {
