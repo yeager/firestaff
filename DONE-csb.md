@@ -9745,3 +9745,26 @@ side zones. Earlier D1 side samples used the unpadded width. Original
 EN/JP checks cover both graphics, both masks and all source phases.
 Hardware and Mesa GPU probes verify the corrected composition and
 overlapping fluxcage/teleporter order on the left.
+
+## CSB FM Towns title animation capture comparison (2026-12-26)
+
+A private Tsugaru framebuffer timeline sampled the original CD at
+approximately 10 through 17 host seconds after RUN. Comparing the
+640x400 active area, cropped from the 640x480 captures, against nearest
+2x expansions of the 32 decoded TITLE.ANM frames gave these results.
+
+| Host sample | Zero-based source frame | Different RGB pixels |
+| --- | --- | --- |
+| 10 s | 6 | 0 / 256000 |
+| 11 s | 14 | 0 / 256000 |
+| 12 s | 24 | 0 / 256000 |
+| 13–17 s | 31 | 0 / 256000 |
+
+The first four private capture SHA-256 values are
+`00d842c31feee7430a778042b3ed222823500b62f4b29a7bdd9dccd680b42c02`,
+`f8b2e04c492fbfc91d58673fd7fb0540a6d26bbab5f9355951ceafec44045016`,
+`e1747f8f318552d6a93c4cb83300b853f513485c0edc741bc8b42a91e2354bea`,
+and `1402f1b0a4d1077d5e85ff8c5874c9d76b07dfa1db94a2a154bc730e5a5b4947`.
+The captures and original media remain outside Git. Host sampling
+establishes matching raster frames, including intermediate frames.
+It does not establish guest frame timing or interactive gameplay parity.
