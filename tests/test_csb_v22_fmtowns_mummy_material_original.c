@@ -40,7 +40,9 @@ static int check_field(const uint8_t *graphics, size_t graphics_size,
     for (int delta = 0; delta < 2; ++delta)
         for (int first = 0; first < 32; ++first) {
             size_t visible = 0;
-            if (!(d1c && graphic == 77 ? csb_v22_fmtowns_fluxcage_d1c_fill(
+            if (!(d1c == 2 ? csb_v22_fmtowns_d2c_field_fill(
+                    graphics, graphics_size, palette, graphic == 77, delta, first,
+                    overlay, sizeof(overlay)) : d1c && graphic == 77 ? csb_v22_fmtowns_fluxcage_d1c_fill(
                     graphics, graphics_size, palette, delta, first,
                     overlay, sizeof(overlay)) : d1c ? csb_v22_fmtowns_teleporter_d1c_fill(
                     graphics, graphics_size, palette, delta, first,
@@ -51,13 +53,16 @@ static int check_field(const uint8_t *graphics, size_t graphics_size,
                     overlay, sizeof(overlay)))) return 0;
             for (int p = 0; p < 224 * 136; ++p) {
                 int x = p % 224, y = p / 224;
-                if (d1c && (x < 32 || x >= 192 || y < 9 || y >= 120)) {
+                int left = d1c == 2 ? 59 : 32, top = d1c == 2 ? 19 : 9;
+                int width = d1c == 2 ? 106 : 160, height = d1c == 2 ? 74 : 111;
+                if (d1c && (x < left || x >= left + width ||
+                            y < top || y >= top + height)) {
                     if (overlay[p * 4 + 3] != 0) return 0;
                     continue;
                 }
-                int position = d1c ? (y - 9) * 160 + x - 32 : p;
+                int position = d1c ? (y - top) * ((width + 31) & ~31) + x - left : p;
                 unsigned index = field[(first * 16 + position) %
-                    (((d1c ? 61 : 59) + delta) * 16)];
+                    (((d1c == 2 ? 60 : d1c ? 61 : 59) + delta) * 16)];
                 unsigned alpha = index == 0 || index == 10 ? 0u : 255u;
                 if (index >= 16 || overlay[p * 4 + 3] != alpha) return 0;
                 for (int c = 0; c < 3; ++c) {
@@ -167,6 +172,8 @@ static int build_edition(const char *graphics_path, const char *executable_path,
         !check_field(graphics, graphics_size, palette, 76, 0) ||
         !check_field(graphics, graphics_size, palette, 76, 1) ||
         !check_field(graphics, graphics_size, palette, 77, 1) ||
+        !check_field(graphics, graphics_size, palette, 76, 2) ||
+        !check_field(graphics, graphics_size, palette, 77, 2) ||
         !check_side_field(graphics, graphics_size, palette, 76, 1) ||
         !check_side_field(graphics, graphics_size, palette, 77, 1) ||
         !check_side_field(graphics, graphics_size, palette, 76, 0) ||

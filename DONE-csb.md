@@ -9768,3 +9768,18 @@ and `1402f1b0a4d1077d5e85ff8c5874c9d76b07dfa1db94a2a154bc730e5a5b4947`.
 The captures and original media remain outside Git. Host sampling
 establishes matching raster frames, including intermediate frames.
 It does not establish guest frame timing or interactive gameplay parity.
+
+## CSB F31 D2C fields (2026-12-26)
+
+F0121 selects C709 for D2C and G0188 aspect 7 selects source
+unit 60. The Modern compositor now draws the unmasked teleporter
+and fluxcage fields in this zone. It removes the provisional
+teleporter plane and composites the fluxcage before the teleporter.
+The guarded path requires clear D1 and D0 corridors.
+
+Original EN/JP graphics tests check both fields over all 32 starting
+units and both length variants, including the 32-pixel padded stride.
+Hardware and Mesa GPU probes compare the full viewport with the source
+field composition and verify rejection when a foreground wall intervenes.
+Natural animation timing, endgame suppression and complex overlapping
+fields still need matched emulator evidence.

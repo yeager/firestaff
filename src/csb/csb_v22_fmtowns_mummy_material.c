@@ -790,6 +790,19 @@ int csb_v22_fmtowns_fluxcage_d0_side_fill(
         77u, 0, side, last_unit_delta, first_unit, output_rgba, output_size);
 }
 
+int csb_v22_fmtowns_d2c_field_fill(
+    const uint8_t *graphics, size_t graphics_size,
+    const uint8_t palette_rgb6[256][3], int fluxcage, int last_unit_delta,
+    int first_unit, uint8_t *output_rgba, size_t output_size)
+{
+    /* F0121 uses C709 for D2C. G0188 aspect 7 has no mask and
+     * selects 60 source units before the optional random increment. */
+    if (fluxcage != 0 && fluxcage != 1) return 0;
+    return f31_field_fill(graphics, graphics_size, palette_rgb6,
+        fluxcage ? 77u : 76u, 60, 59, 19, 106, 74,
+        last_unit_delta, first_unit, output_rgba, output_size);
+}
+
 int csb_v22_fmtowns_fireball_projectile_build(
     const uint8_t *graphics, size_t graphics_size,
     const uint8_t palette_rgb6[256][3],

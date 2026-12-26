@@ -4135,7 +4135,7 @@ natural runtime event and a matched emulator capture before claiming parity.
 - Compare natural C15 attack-dependent world effect sizes with a matched
   emulator frame. The isolated 3D path now applies the F31 source scale ratio.
 
-- Extend F31 fluxcage fields beyond D0C with source zone masks and
-  correct square ordering. Verify endgame suppression and original
-  render RNG phase against matched emulator frames. The isolated D0C
-  field and mixed overlay order now pass original-media GPU checks.
+- Extend F31 fields to remaining distance zones and complex occlusion.
+  D0/D1 and isolated D2C fields now pass original-media GPU checks.
+  Verify endgame suppression and original render RNG phase against
+  matched emulator frames.
