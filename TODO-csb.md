@@ -4278,3 +4278,6 @@ Modern scenes. Measure sustained 4K and 32:9 frame times on physical displays.
 
 Review flying swords, daggers and axes against matched original encounters,
 especially their apparent thickness in end-on views.
+
+Review flying wood and stone clubs in natural encounters against F31
+graphics 468–473, including their diagonal pose and reflected views.

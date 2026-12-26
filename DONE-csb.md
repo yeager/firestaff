@@ -10961,3 +10961,16 @@ The focused build and shared item tests passed. F31E/J hardware and Mesa
 probes checked the native object mapping and visible output for both
 substituted projectile records. Natural encounters and the apparent
 thickness of the camera-facing models remain open.
+
+## CSB Modern flying clubs
+
+The wood and stone clubs reuse their floor meshes in C14 projectiles.
+F31 projectile images 468–473 guide the diagonal head-to-grip axes.
+The F0115 graphic and flip flags select the pose and its reflection.
+Directional weapon shape IDs also change with the pose, so temporal
+history cannot treat a rotation as a translation.
+
+Local tests cover all six club graphics, four flip combinations, finite
+vertices and unit normals. F31E/J hardware and Mesa probes checked
+source-selected graphics and visible changes between movement directions.
+The controlled substitutions do not establish natural encounter parity.

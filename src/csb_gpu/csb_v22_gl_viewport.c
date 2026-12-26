@@ -318,50 +318,63 @@ static CSB_V22_ViewportCreatureAspect *aspect_for_slot(
     return cached;
 }
 
-static int prepare_flying_fixed_weapon(CSB_V22_GLViewportState *state,
-    int graphic, float x, float z, const uint8_t palette[16][3],
-    CSB_V22_ActorPacket *packet, CSB_V22_GLActorDraw *draw)
+static int prepare_flying_weapon(CSB_V22_GLViewportState *state,
+    int graphic, int projectile_graphic, int flags, float x, float z,
+    const uint8_t palette[16][3], CSB_V22_ActorPacket *packet,
+    CSB_V22_GLActorDraw *draw)
 {
-    const int morningstar = graphic == 532, model = morningstar ? 7 : 6;
+    const int model = graphic == 542 ? 0 : graphic == 543 ? 1 :
+                      graphic == 510 ? 6 : graphic == 532 ? 7 : -1;
     const size_t capacity = CSB_V22_ACTOR_PACKET_MAX_VERTICES * 8u;
-    if (graphic != 510 && graphic != 532) return 0;
+    if (model < 0) return 0;
     if (!state->weapon_template[model]) {
         state->weapon_template[model] = malloc(capacity * sizeof(float));
-        if (!state->weapon_template[model] ||
-            !(morningstar ? csb_v22_morningstar_build(state->weapon_template[model],
-                                capacity, &state->weapon_vertex_count[model])
-                          : csb_v22_staff_build(state->weapon_template[model],
-                                capacity, &state->weapon_vertex_count[model]))) {
-            free(state->weapon_template[model]);
+        float *vertices = state->weapon_template[model];
+        int *count = &state->weapon_vertex_count[model];
+        if (!vertices ||
+            !(model == 0 ? csb_v22_wood_club_build(vertices, capacity, count) :
+              model == 1 ? csb_v22_stone_club_build(vertices, capacity, count) :
+              model == 6 ? csb_v22_staff_build(vertices, capacity, count) :
+                           csb_v22_morningstar_build(vertices, capacity, count))) {
+            free(vertices);
             state->weapon_template[model] = NULL;
             return 0;
         }
     }
     if (!state->weapon_texture_valid[model]) {
-        if (!(morningstar ? csb_v22_morningstar_textures(palette,
-                              state->weapon_color[model], state->weapon_detail[model],
-                              sizeof(state->weapon_color[model]))
-                          : csb_v22_wood_club_textures(palette,
-                              state->weapon_color[model], state->weapon_detail[model],
-                              sizeof(state->weapon_color[model]))) ||
-            ++state->next_texture_id == 0) return 0;
+        uint8_t *color = state->weapon_color[model], *detail = state->weapon_detail[model];
+        size_t size = sizeof(state->weapon_color[model]);
+        int built = model == 1 ? csb_v22_stone_club_textures(palette, color, detail, size) :
+                    model == 7 ? csb_v22_morningstar_textures(palette, color, detail, size) :
+                                 csb_v22_wood_club_textures(palette, color, detail, size);
+        if (!built || ++state->next_texture_id == 0) return 0;
         state->weapon_texture_id[model] = state->next_texture_id;
         state->weapon_texture_valid[model] = 1;
     }
     packet->vertex_count = state->weapon_vertex_count[model];
     packet->extended_vertices = NULL;
-    packet->extended_shape_id = morningstar ? UINT32_C(0x4d535452) : UINT32_C(0x53544146);
-    for (int i = 0; i < packet->vertex_count; ++i) {
-        const float *src = state->weapon_template[model] + i*8;
-        float *v = packet->vertices + i*8;
-        memcpy(v, src, 8u * sizeof(float));
-        /* A zero-ordinal projectile uses the fixed object aspect. Present
-         * its native broad face upright in the source projectile zone. */
-        v[0] = x + src[0];
-        v[1] = 0.5f - src[2];
-        v[2] = z + src[1] - (morningstar ? 0.055f : 2.0f*0.9f/82.0f);
-        v[6] = -src[7];
-        v[7] = src[6];
+    static const uint32_t ids[] = {UINT32_C(0x5744434c), UINT32_C(0x5354434c),
+                                  0, 0, 0, 0, UINT32_C(0x53544146), UINT32_C(0x4d535452)};
+    packet->extended_shape_id = ids[model];
+    if (model < 2)
+        packet->extended_shape_id ^= (uint32_t)(1 + (projectile_graphic-468)*4 + flags)
+                                     * UINT32_C(0x9e3779b9);
+    memcpy(packet->vertices, state->weapon_template[model],
+           (size_t)packet->vertex_count * 8u * sizeof(float));
+    if (model < 2) {
+        if (!csb_v22_club_flight_transform(packet->vertices, packet->vertex_count,
+                graphic, projectile_graphic, flags, x, z)) return 0;
+    } else {
+        /* Zero-ordinal projectiles use a fixed source object aspect. */
+        for (int i = 0; i < packet->vertex_count; ++i) {
+            float *v = packet->vertices + i*8;
+            float y = v[1], nz = v[7], ny = v[6];
+            v[0] += x;
+            v[1] = 0.5f - v[2];
+            v[2] = z + y - (model == 7 ? 0.055f : 2.0f*0.9f/82.0f);
+            v[6] = -nz;
+            v[7] = ny;
+        }
     }
     draw->packet = packet;
     draw->rgba = state->weapon_color[model];
@@ -371,8 +384,8 @@ static int prepare_flying_fixed_weapon(CSB_V22_GLViewportState *state,
     draw->texture_id = state->weapon_texture_id[model];
     draw->width = CSB_V22_CHEST_TEXTURE_WIDTH;
     draw->height = CSB_V22_CHEST_TEXTURE_HEIGHT;
-    draw->metallic = 0;
-    draw->metallic_bands = morningstar ? 6u : 0u;
+    draw->metallic = model == 1 ? 0.05f : 0;
+    draw->metallic_bands = model == 7 ? 6u : 0u;
     return 1;
 }
 
@@ -408,6 +421,7 @@ static int prepare_flying_blade(CSB_V22_GLViewportState *state,
     packet->extended_vertices = NULL;
     packet->extended_shape_id = graphic == 512 ? UINT32_C(0x41584520) :
         graphic == 516 ? UINT32_C(0x44414752) : UINT32_C(0x53575244);
+    packet->extended_shape_id ^= (uint32_t)(direction + 1) * UINT32_C(0x9e3779b9);
     memcpy(packet->vertices, *model, (size_t)*count * 8u * sizeof(float));
     if (!csb_v22_blade_flight_transform(packet->vertices, *count, graphic,
                                          direction, x, z)) return 0;
@@ -454,6 +468,7 @@ static int prepare_flying_arrow(
     packet->vertex_count = state->weapon_vertex_count[model];
     packet->extended_vertices = NULL;
     packet->extended_shape_id = slayer ? UINT32_C(0x534c4159) : UINT32_C(0x41525257);
+    packet->extended_shape_id ^= (uint32_t)(direction + 1) * UINT32_C(0x9e3779b9);
     memcpy(packet->vertices, state->weapon_template[model],
            (size_t)packet->vertex_count * 8u * sizeof(float));
     if (!(slayer ? csb_v22_slayer_flight_transform(packet->vertices,
@@ -1395,7 +1410,7 @@ static int prepare_scene_actors(
                 if (count >= CSB_V22_GL_MAX_ACTORS) return -1;
                 if (object.thing_type == 5 && (native_graphic == 510 ||
                                                 native_graphic == 532)) {
-                    if (!prepare_flying_fixed_weapon(state, native_graphic,
+                    if (!prepare_flying_weapon(state, native_graphic, 0, 0,
                             actor_x, actor_z, active_palette_rgb6,
                             &state->actor_packets[count], &draws[count]))
                         return -1;
@@ -1482,6 +1497,17 @@ static int prepare_scene_actors(
                         int floor_graphic =
                             csb_v1_viewport_f0115_first_object_native_graphic_pc34(
                                 weapon.thing_type, weapon.subtype_index);
+                        if ((floor_graphic == 543 && graphic >= 468 && graphic <= 470) ||
+                            (floor_graphic == 542 && graphic >= 471 && graphic <= 473)) {
+                            packet = &state->actor_packets[count];
+                            if (!prepare_flying_weapon(state, floor_graphic, graphic,
+                                    flags, actor_x, actor_z, active_palette_rgb6,
+                                    packet, &draws[count])) return -1;
+                            draws[count].actor_key =
+                                (((uint32_t)group->handle & 0x3fffu) << 2) | 1u;
+                            ++count;
+                            continue;
+                        }
                         int matches = (floor_graphic == 511 && graphic >= 477 && graphic <= 479) ||
                                       (floor_graphic == 516 && graphic >= 457 && graphic <= 459) ||
                                       (floor_graphic == 512 && graphic >= 460 && graphic <= 462);

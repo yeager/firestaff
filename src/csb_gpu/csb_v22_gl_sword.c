@@ -617,6 +617,46 @@ int csb_v22_blade_flight_transform(float *vertices, int vertex_count,
     return 1;
 }
 
+int csb_v22_club_flight_transform(float *vertices, int vertex_count,
+                                   int object_graphic, int projectile_graphic,
+                                   int flags, float x, float z)
+{
+    /* F31 468..473 show the clubs diagonally. These directions follow the
+     * head-to-grip axes in those source images. F0115 supplies the flips. */
+    static const float head_x[6] = {0.62f,-0.55f,-0.72f,0.55f,-0.55f,-0.75f};
+    static const float head_y[6] = {0.7846f,0.8352f,0.6940f,0.8352f,0.8352f,0.6614f};
+    int index = projectile_graphic - 468;
+    if (!vertices || vertex_count < 3 || vertex_count % 3 || flags < 0 ||
+        flags > 3 || !isfinite(x) || !isfinite(z) ||
+        (object_graphic != 543 && object_graphic != 542) || index < 0 || index > 5 ||
+        (object_graphic == 543 ? index >= 3 : index < 3)) return 0;
+    float sign = object_graphic == 543 ? -1.0f : 1.0f;
+    float cx = sign*head_x[index], cy = sign*head_y[index];
+    float sx = flags & 1 ? -1.0f : 1.0f, sy = flags & 2 ? -1.0f : 1.0f;
+    float depth = object_graphic == 543 ? 0.060f : 0.050f;
+    for (int i = 0; i < vertex_count; ++i) {
+        float *v = vertices + i*8;
+        float px = v[0], py = v[2], pz = v[1] - depth;
+        float nx = v[5], ny = v[7], nz = v[6];
+        v[0] = x + sx*(cx*px + cy*py);
+        v[1] = 0.5f + sy*(cy*px - cx*py);
+        v[2] = z + pz;
+        v[5] = sx*(cx*nx + cy*ny);
+        v[6] = sy*(cy*nx - cx*ny);
+        v[7] = nz;
+    }
+    if (sx*sy < 0) {
+        /* Reflection reverses triangle winding. */
+        for (int i = 0; i < vertex_count; i += 3)
+            for (int c = 0; c < 8; ++c) {
+                float t = vertices[(i+1)*8+c];
+                vertices[(i+1)*8+c] = vertices[(i+2)*8+c];
+                vertices[(i+2)*8+c] = t;
+            }
+    }
+    return 1;
+}
+
 int csb_v22_staff_build(float *vertices, size_t capacity, int *vertex_count)
 {
     /* F31 510 is a 64x4 shaft with a bright left cap. Multiple

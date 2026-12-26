@@ -6369,7 +6369,7 @@ int main(int argc, char **argv)
                 int old_events = queue->eventCount;
                 uint16_t old_timeline;
                 struct DM1_Event_V1 old_event;
-                int graphic, flags;
+                int graphic = -1, flags = -1;
                 if (index < 0 || index >= DM1_EVENT_MAX_COUNT ||
                     old_events < 0 || old_events >= DM1_EVENT_MAX_COUNT ||
                     !csb_v22_scene_snapshot_build(square, &dungeon,
@@ -6431,30 +6431,44 @@ int main(int argc, char **argv)
                            subtype, turn);
                 }
                 {
-                    const int subtypes[] = {6, 8, 18};
-                    const int first_graphics[] = {477, 457, 460};
-                    for (int blade = 0; blade < 3; ++blade) {
+                    const int subtypes[] = {6, 8, 18, 23, 24};
+                    const int first_graphics[] = {477, 457, 460, 471, 468};
+                    for (int blade = 0; blade < 5; ++blade) {
                         size_t visible = 0, turned = 0;
                         expanded[old_size + 10] = (uint8_t)subtypes[blade];
                         if (!csb_v22_scene_weapon_projectile_image_pc34(
                                 &things.items[found], runtime, runtime->party_dir,
                                 &graphic, &flags) ||
                             graphic < first_graphics[blade] ||
-                            graphic > first_graphics[blade] + 2 ||
-                            !csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+                            graphic > first_graphics[blade] + 2) {
+                            fprintf(stderr, "Directional weapon %d source graphic=%d flags=%d\n",
+                                    subtypes[blade], graphic, flags);
+                            goto cleanup;
+                        }
+                        if (!csb_v22_gl_viewport_draw(&viewport, profile, runtime,
                                 initial_palette, view_projection, first, pixels,
-                                WIDTH * 4, &viewport_quads)) goto cleanup;
+                                WIDTH * 4, &viewport_quads)) {
+                            fprintf(stderr, "Directional weapon %d draw failed\n", subtypes[blade]);
+                            goto cleanup;
+                        }
                         for (i = 0; i < pixels; i += 4u)
                             visible += memcmp(saved + i, first + i, 3u) != 0;
-                        event->c_effect ^= 8u;
+                        uint8_t original_effect = event->c_effect;
+                        if (blade < 3) event->c_effect ^= 8u;
+                        else event->c_effect = (event->c_effect & ~0x0cu) |
+                                               ((runtime->party_dir & 3) << 2);
                         if (!csb_v22_gl_viewport_draw(&viewport, profile, runtime,
                                 initial_palette, view_projection, second, pixels,
                                 WIDTH * 4, &viewport_quads)) goto cleanup;
                         for (i = 0; i < pixels; i += 4u)
                             turned += memcmp(first + i, second + i, 3u) != 0;
-                        event->c_effect ^= 8u;
-                        if (visible < 20u || turned < 20u) goto cleanup;
-                        printf("CSB Modern flying blade %d: visible=%zu turned=%zu\n",
+                        event->c_effect = original_effect;
+                        if (visible < 20u || turned < 20u) {
+                            fprintf(stderr, "Directional weapon %d visible=%zu turned=%zu\n",
+                                    subtypes[blade], visible, turned);
+                            goto cleanup;
+                        }
+                        printf("CSB Modern directional weapon %d: visible=%zu turned=%zu\n",
                                subtypes[blade], visible, turned);
                     }
                 }

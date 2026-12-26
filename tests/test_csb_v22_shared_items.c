@@ -310,6 +310,28 @@ int main(void)
     }
     assert(!csb_v22_slayer_flight_transform(front, n, 4, 0, 0));
     {
+        for (int club = 0; club < 2; ++club) {
+            int object = club ? 543 : 542, first = club ? 468 : 471;
+            assert(club ? csb_v22_stone_club_build(front, capacity, &n)
+                        : csb_v22_wood_club_build(front, capacity, &n));
+            for (int graphic = first; graphic < first+3; ++graphic)
+                for (int flags = 0; flags < 4; ++flags) {
+                    memcpy(mirror, front, (size_t)n*8u*sizeof(float));
+                    assert(csb_v22_club_flight_transform(
+                        mirror, n, object, graphic, flags, 0.3f, -0.7f));
+                    for (int i = 0; i < n; ++i) {
+                        const float *v = mirror+i*8;
+                        for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
+                        assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
+                    }
+                }
+            memcpy(mirror, front, (size_t)n*8u*sizeof(float));
+            assert(!csb_v22_club_flight_transform(
+                mirror, n, object, club ? 471 : 468, 0, 0, 0));
+            assert(memcmp(mirror, front, (size_t)n*8u*sizeof(float)) == 0);
+        }
+    }
+    {
         const int graphics[] = {511, 516, 512};
         const float dx[] = {0, 1, 0, -1}, dz[] = {-1, 0, 1, 0};
         for (int model = 0; model < 3; ++model) {
