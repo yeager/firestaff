@@ -156,6 +156,8 @@ typedef struct {
     uint16_t heroflag;
     uint8_t hand_cooldown[3];
     int16_t damage_suffered;
+    /* Source v1e0bb0 is separate from the displayed wound. */
+    int16_t pending_damage;
 } DM2_V1_RuntimeSourceHeroStateReceipt;
 
 /* Most recent committed SKW_PLAYER_DEFEATED transaction. Empty inventory

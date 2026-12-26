@@ -1,3 +1,12 @@
+## Pending wounds on defeated heroes
+
+The read-only source hero receipt now exposes pending damage separately from
+the displayed wound. An in-memory DOS SKSAVE fixture seeds a defeated hero
+with a pending wound and a living companion. The next live tick clears the
+pending wound and preserves the displayed wound without a party wipe.
+This verifies the clear-before-HP-check order in SKWINDOS/dm2bya.cpp:3037-3041.
+Natural revival and matched executable timing remain unverified.
+
 ## HMP subtrack end boundary
 
 The HMP inspector now stops at each end-of-track meta event, ignoring

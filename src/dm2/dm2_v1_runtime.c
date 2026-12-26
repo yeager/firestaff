@@ -31298,6 +31298,7 @@ int dm2_v1_runtime_get_source_hero_state(
     out_state->first_item = hero->item[0];
     out_state->heroflag = (uint16_t)hero->heroflag;
     out_state->damage_suffered = hero->damagesuffered;
+    out_state->pending_damage = g_dm2_runtime.source_pending_hero_damage[champion];
     for (unsigned hand = 0u; hand < 3u; ++hand)
         out_state->hand_cooldown[hand] =
             (uint8_t)hero->handcooldown[hand];
