@@ -1,5 +1,9 @@
 # Unreleased development notes
 
+- Add opt-in source-lit ceiling indirect illumination. Two PC34 poses show
+  lower ceiling color error while source geometry and object masks remain
+  unchanged. Full visual parity remains unverified.
+
 - Retry Modern source ownership on the CPU when GPU rasterization disagrees
   with verified source masks. Unsupported CPU overlaps and GPU-only door
   states retain the original presentation.
