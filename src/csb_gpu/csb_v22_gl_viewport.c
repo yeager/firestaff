@@ -134,8 +134,8 @@ typedef struct CSB_V22_GLViewportState {
     uint64_t waterskin_texture_id;
     uint8_t waterskin_color[CSB_V22_CHEST_TEXTURE_BYTES];
     uint8_t waterskin_detail[CSB_V22_CHEST_TEXTURE_BYTES];
-    float *sword_template, *dagger_template;
-    int sword_vertex_count, sword_texture_valid;
+    float *sword_template, *dagger_template, *axe_template;
+    int sword_vertex_count, axe_vertex_count, sword_texture_valid;
     uint64_t sword_texture_id;
     uint8_t sword_color[CSB_V22_CHEST_TEXTURE_BYTES];
     uint8_t sword_detail[CSB_V22_CHEST_TEXTURE_BYTES];
@@ -217,6 +217,7 @@ void csb_v22_gl_viewport_close(CSB_V22_GLViewport *viewport)
     free(state->key_template);
     free(state->sword_template);
     free(state->dagger_template);
+    free(state->axe_template);
     free(state->waterskin_template);
     free(state->amulet_template);
     for (slot = 0; slot < CSB_V22_GL_MAX_ACTORS; ++slot)
@@ -660,19 +661,24 @@ static int prepare_scene_actors(
                 ++count;
                 continue;
             }
-            /* Several C05 weapon identities share the same F31 sword
-             * bitmap. Reuse its mesh rather than authoring duplicates. */
+            /* Several C05 weapon identities share the same F31 artwork. */
             if (group->type == 5 &&
-                (native_graphic == 511 || native_graphic == 516)) {
+                (native_graphic == 511 || native_graphic == 516 ||
+                 native_graphic == 512)) {
                 const size_t capacity = CSB_V22_ACTOR_PACKET_MAX_VERTICES * 8u;
                 CSB_V22_ActorPacket *packet = &state->actor_packets[count];
-                float **model = native_graphic == 516
+                float **model = native_graphic == 512 ? &state->axe_template :
+                    native_graphic == 516
                     ? &state->dagger_template : &state->sword_template;
+                int *vertex_count = native_graphic == 512
+                    ? &state->axe_vertex_count : &state->sword_vertex_count;
                 if (!*model) {
                     *model = malloc(capacity * sizeof(float));
-                    if (!*model || !(native_graphic == 516
-                        ? csb_v22_dagger_build(*model, capacity, &state->sword_vertex_count)
-                        : csb_v22_sword_build(*model, capacity, &state->sword_vertex_count))) {
+                    if (!*model || !(native_graphic == 512
+                        ? csb_v22_axe_build(*model, capacity, vertex_count)
+                        : native_graphic == 516
+                        ? csb_v22_dagger_build(*model, capacity, vertex_count)
+                        : csb_v22_sword_build(*model, capacity, vertex_count))) {
                         free(*model);
                         *model = NULL;
                         return -1;
@@ -686,9 +692,10 @@ static int prepare_scene_actors(
                     state->sword_texture_id = state->next_texture_id;
                     state->sword_texture_valid = 1;
                 }
-                packet->vertex_count = state->sword_vertex_count;
+                packet->vertex_count = *vertex_count;
                 packet->extended_vertices = NULL;
-                packet->extended_shape_id = native_graphic == 516
+                packet->extended_shape_id = native_graphic == 512 ? UINT32_C(0x41584520) :
+                    native_graphic == 516
                     ? UINT32_C(0x44414752) : UINT32_C(0x53575244);
                 memcpy(packet->vertices, *model,
                        (size_t)packet->vertex_count * 8u * sizeof(float));

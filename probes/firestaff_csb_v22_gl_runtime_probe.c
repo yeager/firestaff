@@ -6475,6 +6475,13 @@ int main(int argc, char **argv)
                 /* F31 sword and falchion share bitmap 511 and the
                  * volumetric model. Their controlled draws must match. */
                 if (type == 5 && subtype == 9) memcpy(first, second, pixels);
+                if (type == 5 && subtype == 18) memcpy(first, second, pixels);
+                if (type == 5 && subtype == 19) {
+                    if (csb_v1_viewport_f0115_first_object_native_graphic_pc34(
+                            type, subtype) != 512 || memcmp(first, second, pixels) != 0)
+                        goto cleanup;
+                    printf("CSB V2.2 F31 shared axe volume: difference=0\n");
+                }
                 if (type == 5 && subtype == 10) {
                     size_t model_changed = 0;
                     for (i = 0; i < pixels; i += 4u)
@@ -6492,6 +6499,7 @@ int main(int argc, char **argv)
                             type, subtype) != 516 || changed < 20u) goto cleanup;
                     printf("CSB V2.2 F31 dagger viewport: changed=%zu\n", changed);
                 }
+                if (type == 5 && subtype == 18 && changed < 20u) goto cleanup;
                 if (changed < minimum_changed) minimum_changed = changed;
                 invisible += changed == 0;
                 ++decoded;

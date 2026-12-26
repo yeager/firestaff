@@ -192,6 +192,20 @@ int main(void)
     }
     assert(dagger_right-dagger_left > 0.25f && dagger_right-dagger_left < 0.30f);
     assert(dagger_max_z-dagger_min_z > 0.08f && dagger_max_z-dagger_min_z < 0.13f);
+    assert(!csb_v22_axe_build(front, 1, &n));
+    assert(csb_v22_axe_build(front, capacity, &n) && n == 780);
+    float axe_left = 0, axe_right = 0, axe_width = 0;
+    for (int i = 0; i < n; ++i) {
+        const float *v = front+i*8;
+        for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
+        assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
+        axe_left = fminf(axe_left, v[0]);
+        axe_right = fmaxf(axe_right, v[0]);
+        axe_width = fmaxf(axe_width, fabsf(v[2]));
+    }
+    assert(fabsf(axe_left + 0.9f*32/82) < 0.00001f);
+    assert(fabsf(axe_right - 0.9f*32/82) < 0.00001f);
+    assert(fabsf(axe_width - 0.9f*8/82) < 0.00001f);
     assert(!csb_v22_sword_textures(palette, color, detail, 1));
     assert(csb_v22_sword_textures(palette, color, detail,
                                    CSB_V22_CHEST_TEXTURE_BYTES));

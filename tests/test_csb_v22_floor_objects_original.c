@@ -1,6 +1,7 @@
 #include "csb_v22_fmtowns_mummy_material.h"
 #include "csb_v22_fmtowns_material.h"
 #include "csb_v22_mummy_mesh.h"
+#include "csb_v1_viewport_pc34_compat.h"
 
 #include <stdint.h>
 #include <stdio.h>
@@ -117,6 +118,16 @@ static int check_edition(const char *graphics_path, const char *executable_path)
                 }
                 if (type == 10 && subtype >= 6 && subtype <= 8 &&
                     (width != (subtype == 7 ? 9 : 10) || height != 4)) {
+                    free(mesh);
+                    goto cleanup;
+                }
+                if (type == 5 && (subtype == 18 || subtype == 19) &&
+                    (width != 64 || height != 17 ||
+                     csb_v1_viewport_f0115_first_object_native_graphic_pc34(
+                         type, subtype) != 512)) {
+                    fprintf(stderr, "FAIL: F31 axe subtype=%d size=%dx%d graphic=%d\n",
+                            subtype, width, height,
+                            csb_v1_viewport_f0115_first_object_native_graphic_pc34(type, subtype));
                     free(mesh);
                     goto cleanup;
                 }

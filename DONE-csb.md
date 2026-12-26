@@ -10741,3 +10741,17 @@ poses and a fitted palette. They do not establish full color or live
 gameplay parity. Non-wall extra squares retain their existing handoff.
 The broader packed startup test also fails at GAME/Enter on the unchanged
 baseline in this environment.
+
+## CSB Modern double-bit axe
+
+F31 bitmap 512 is 64 by 17 pixels and is shared by weapon subtypes 18
+and 19. Modern now builds a beveled double-bit head and turned haft from
+its outline. Both identities reuse one cached mesh and the source-palette
+metal and wood material bands.
+
+The local geometry test checks bounds, finite unit normals and capacity.
+The original-media CTest checks the bitmap dimensions and both mappings.
+F31E/J hardware and Mesa probes drew all 180 floor objects and confirmed
+identical axe and Hardcleave output. The modeled cross sections and
+materials remain interpretations. Natural encounter placement and
+close-up review remain open.

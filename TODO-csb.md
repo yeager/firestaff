@@ -4238,3 +4238,6 @@ frames beyond the five controlled poses. Extra lateral non-wall squares
 still use the existing handoff and need a source-order review. The
 controlled comparison is not a full live gameplay parity test. The packed
 startup test also fails at GAME/Enter on the unchanged baseline here.
+
+Review the Modern double-bit axe and Hardcleave during natural CSB
+encounters. Compare the head silhouette and haft with F31 bitmap 512.

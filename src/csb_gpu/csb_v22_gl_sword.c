@@ -10,12 +10,12 @@ typedef struct { float x, y, z; } SwordPoint;
 static void sword_triangle(float *out, SwordPoint a, SwordPoint b,
                            SwordPoint c, int material)
 {
+    const float unit = 0.9f/82.0f;
     float ux = b.x-a.x, uy = b.y-a.y, uz = b.z-a.z;
     float vx = c.x-a.x, vy = c.y-a.y, vz = c.z-a.z;
     float nx = uy*vz-uz*vy, ny = uz*vx-ux*vz, nz = ux*vy-uy*vx;
     float length = sqrtf(nx*nx+ny*ny+nz*nz);
     const SwordPoint points[3] = {a,b,c};
-    const float unit = 0.9f/82.0f;
     nx /= length; ny /= length; nz /= length;
     for (int i = 0; i < 3; ++i) {
         out[i*8] = points[i].x*unit;
@@ -146,4 +146,69 @@ int csb_v22_sword_textures(const uint8_t palette[16][3], uint8_t *color,
         detail[i+3] = (uint8_t)(y*255.0f/63.0f+0.5f);
     }
     return 1;
+}
+
+int csb_v22_axe_build(float *vertices, size_t capacity, int *vertex_count)
+{
+    /* F31 bitmap 512 is a 64x17 double-bit axe. The head follows its
+     * crescent outline and the turned haft extends to the right. */
+    enum { SECTIONS = 9, SIDES = 12, RINGS = 8,
+           COUNT = (SECTIONS-1)*4*6 + 2*2*3 +
+                   (RINGS-1)*SIDES*6 + 2*SIDES*3 };
+    static const float z[SECTIONS] = {-8,-7,-5,-3,0,3,5,7,8};
+    static const float edge[SECTIONS] = {-18,-24,-29,-31,-32,-32,-31,-28,-23};
+    static const float inner[SECTIONS] = {-16,-13,-12,-14,-13,-14,-15,-19,-22};
+    static const float hx[RINGS] = {-26,-24,-21,-17,-10,8,27,32};
+    static const float radius[RINGS] = {1.5f,1.8f,1.8f,1.3f,1.1f,1.0f,1.1f,1.35f};
+    SwordPoint sections[SECTIONS][4];
+    int n = 0;
+    if (!vertices || !vertex_count || capacity < (size_t)COUNT*8u) return 0;
+    for (int r = 0; r < SECTIONS; ++r) {
+        float middle = edge[r] + (inner[r]-edge[r])*0.58f;
+        float thickness = 0.35f + 0.65f*(1.0f-fabsf(z[r])/10.0f);
+        sections[r][0] = (SwordPoint){edge[r],1.5f,z[r]};
+        sections[r][1] = (SwordPoint){middle,1.5f+thickness,z[r]};
+        sections[r][2] = (SwordPoint){inner[r],1.5f,z[r]};
+        sections[r][3] = (SwordPoint){middle,1.5f-thickness,z[r]};
+    }
+    for (int r = 0; r < SECTIONS-1; ++r) for (int s = 0; s < 4; ++s) {
+        int j = (s+1)%4;
+        sword_quad(vertices+n*8, sections[r][s], sections[r][j],
+                   sections[r+1][j], sections[r+1][s], s == 0 || s == 3 ? 0 : 1);
+        n += 6;
+    }
+    for (int end = 0; end < 2; ++end) {
+        SwordPoint *p = sections[end ? SECTIONS-1 : 0];
+        if (end) {
+            sword_triangle(vertices+n*8,p[0],p[1],p[2],1); n += 3;
+            sword_triangle(vertices+n*8,p[0],p[2],p[3],1); n += 3;
+        } else {
+            sword_triangle(vertices+n*8,p[2],p[1],p[0],1); n += 3;
+            sword_triangle(vertices+n*8,p[3],p[2],p[0],1); n += 3;
+        }
+    }
+    for (int r = 0; r < RINGS-1; ++r) for (int s = 0; s < SIDES; ++s) {
+        SwordPoint p[4];
+        for (int k = 0; k < 4; ++k) {
+            int ring = r+(k >= 2), side = s+(k == 1 || k == 2);
+            float a = 6.28318530718f*side/SIDES;
+            p[k] = (SwordPoint){hx[ring],1.5f+radius[ring]*cosf(a),
+                                 radius[ring]*sinf(a)};
+        }
+        sword_quad(vertices+n*8,p[0],p[1],p[2],p[3],r < 3 || r == 6 ? 2 : 3);
+        n += 6;
+    }
+    for (int end = 0; end < 2; ++end) for (int s = 0; s < SIDES; ++s) {
+        int r = end ? RINGS-1 : 0;
+        SwordPoint p[2];
+        for (int k = 0; k < 2; ++k) {
+            float a = 6.28318530718f*(s+k)/SIDES;
+            p[k] = (SwordPoint){hx[r],1.5f+radius[r]*cosf(a),radius[r]*sinf(a)};
+        }
+        sword_triangle(vertices+n*8,(SwordPoint){hx[r],1.5f,0},
+                       p[end ? 0 : 1],p[end ? 1 : 0],2);
+        n += 3;
+    }
+    *vertex_count = n;
+    return n == COUNT;
 }
