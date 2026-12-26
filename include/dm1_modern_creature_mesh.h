@@ -67,5 +67,9 @@ int dm1_modern_creature_mesh_build(int type,float phase,DM1ModernCreatureMesh *o
 int dm1_modern_creature_mesh_build_pose(int type,float phase,float attack,
     DM1ModernCreatureMesh *out);
 int dm1_modern_creature_material(int type,int material,DM1ModernCreatureMaterial *out);
+/* Presentation only. Return a mesh heading, or -1 on a conflicting
+ * source profile. The F0147 group direction is never rewritten. */
+int dm1_modern_creature_draw_facing(int type,int facing,int partyFacing,
+    int depthIndex,int graphicsId,int mirrored);
 const char *dm1_modern_creature_name(int type);
 #endif

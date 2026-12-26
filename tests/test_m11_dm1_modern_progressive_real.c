@@ -3,6 +3,8 @@
 #include "m11_dm1_modern_progressive.h"
 #include "dm1_v1_viewport_floor_ceiling_items_pc34_compat.h"
 #include "dm1_v1_viewport_3d_pc34_compat.h"
+#include "dm1_modern_creature_mesh.h"
+#include "dm1_v1_dungeon_thing_data_pc34_compat.h"
 #include "menu_startup_m12.h"
 #include "memory_dungeon_dat_pc34_compat.h"
 #include "render_sdl_m11.h"
@@ -157,6 +159,8 @@ static int render_gpu(void *user,const Dm1ModernScene *scene,
             for(int p=0;p<creatures;p++){
                 const uint8_t *mask=scene->primitives[p].sourceVisibility.rgba8;
                 if(!mask)return 0;
+                if(scene->primitives[p].sourceCreatureType==22 &&
+                   scene->primitives[p].sourceCreatureFacing!=2)return 0;
                 for(int at=0;at<224*136;at++){
                     if(checkOrnament[at] && scene->sourceSurfaceOwner[at]!=2)return 0;
                     if(scene->sourceSurfaceOwner[at]==2 &&
@@ -758,7 +762,7 @@ int main(void)
         if((seen & 15u)!=15u)goto done;
         multiFrames++;
     }
-    /* G617/G827 Black Flame and four rear G823 Mummies. Suppress only
+    /* G617/G827 Black Flame, G658/G909 Demons and G823 Mummies. Suppress only
      * the visual ordinal to count the equal-color writes F0108 still owns. */
     static const struct {
         int map,x,y,dir,depth,side,graphic,members;
@@ -768,6 +772,8 @@ int main(void)
         {12,17,15,2,1,-1,617,1,0x0dcf,1,206,179,2023},
         {12,16,2,3,2,-1,827,1,0x0dd0,1,374,294,899},
         {12,16,4,3,2,1,827,1,0x0dd0,1,374,265,899},
+        {12,18,5,1,1,-1,658,2,0x0d5d,1,206,179,6266},
+        {12,17,5,1,2,-1,909,2,0x0d5d,1,374,294,2712},
         {7,1,27,0,1,1,823,4,0x0ce0,5,208,128,1884}
     };
     for(unsigned pose=0;pose<sizeof(floorPoses)/sizeof(floorPoses[0]);pose++){
@@ -831,6 +837,23 @@ int main(void)
             dm1_modern_gl_adapter_destroy(&adapter);
         }
 #endif
+        if(draw.graphicsId==909){
+            /* The remote D3R4 sensor falls beyond F0128's draw plan.
+             * Removing its ornament must have no effect on any pixel. */
+            unsigned extra=F0511_DUNGEON_GetSquareFirstThing_Compat(
+                view.world.dungeon,view.world.things,map,20,9);
+            if(extra!=0x0dfb || THING_GET_INDEX(extra)>=(unsigned)view.world.things->sensorCount)
+                goto done;
+            struct DungeonSensor_Compat *remote=&view.world.things->sensors[THING_GET_INDEX(extra)];
+            if(remote->ornamentOrdinal!=1)goto done;
+            remote->ornamentOrdinal=0;
+            M11_GameView_Draw(&view,plain,320,200);
+            remote->ornamentOrdinal=1;
+            if(memcmp(indexed,plain,320*200) ||
+               !M11_GameView_CopyDm1ModernProgressiveOwnership(&view,after,sizeof(after)) ||
+               memcmp(owner,after,sizeof(owner)))goto done;
+            M11_GameView_Draw(&view,indexed,320,200);
+        }
         /* A later untracked pixel, stale pose or central ornament must
          * keep the creature on its original presentation path. */
         indexed[first]^=1;
@@ -846,18 +869,27 @@ int main(void)
         printf("PC34 G%d verified %u D%d%c floor writes including %u same-color pixels\n",
                draw.graphicsId,marked,depth,side>0?'R':'L',marked-changed);
     }
-    /* D1L G658 and D2L G909 have an unresolved profile direction.
-     * The D2L view also contains a second, remote floor sensor. */
-    for(int depth=1;depth<=2;depth++){
-        uint64_t creatures=UINT64_MAX;
+    /* Both northbound groups render the right-facing profile from the
+     * eastward camera and its mirror from the westward camera. */
+    for(int mirror=0;mirror<2;mirror++)for(int depth=0;depth<3;depth++){
+        static const int profile[3]={658,909,908};
+        int dir=mirror?3:1;
+        unsigned directions=0xff;
         view.world.party.mapIndex=view.world.newPartyMapIndex=12;
-        view.world.party.mapX=19-depth;view.world.party.mapY=5;view.world.party.direction=1;
+        view.world.party.mapX=mirror?18+depth:18-depth;
+        view.world.party.mapY=mirror?8:5;
+        view.world.party.direction=dir;
         M11_GameView_Draw(&view,indexed,320,200);
         M11_Dm1CreatureHostPresentationReceipt draw={0};
         M11_GameView_GetDm1CreatureHostPresentationReceipt(&draw);
-        if(!draw.valid || draw.graphicsId!=(depth==1?658:909) ||
-           !M11_Dm1ModernProgressiveComposeWithCreatures(&view,indexed,rgba,sizeof(rgba),
-               &creatures) || creatures)goto done;
+        if(!draw.valid || draw.creatureType!=22 || draw.graphicsId!=profile[depth] ||
+           draw.groupThing!=(mirror?0x105b:0x105c) || draw.depthIndex!=depth ||
+           draw.mirrored!=mirror ||
+           !dm1_v1_dungeon_get_group_directions_f0147_pc34(view.world.things,view.world.creatureAI,
+              view.world.creatureAICount,view.world.partyMapIndex,12,THING_GET_INDEX(draw.groupThing),
+              &directions) || directions ||
+           dm1_modern_creature_draw_facing(22,0,dir,depth,draw.graphicsId,draw.mirrored)!=2)
+            goto done;
     }
     /* Original PC34 map 2 has a non-weapon item alongside a four-member
      * group. Check actual final writer ownership and both presentation paths. */

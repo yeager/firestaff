@@ -3782,7 +3782,11 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                                 view->world.partyMapIndex, mapIndex, index,
                                 &directions)) return 0;
                         primitive.sourceCreatureMesh = 1u;
-                        primitive.sourceCreatureFacing = (directions >> (slot * 2)) & 3u;
+                        int meshFacing = dm1_modern_creature_draw_facing(
+                            draw->creatureType, (directions >> (slot * 2)) & 3u, facing,
+                            draw->depthIndex, draw->graphicsId, draw->mirrored);
+                        if (meshFacing < 0) return 0;
+                        primitive.sourceCreatureFacing = (uint8_t)meshFacing;
                         primitive.sourceMaskX = (int16_t)draw->destinationX;
                         primitive.sourceMaskY = (int16_t)draw->destinationY;
                         /* F0179/F0209 latch the attacking aspect per member.

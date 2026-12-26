@@ -1,3 +1,11 @@
+## Modern Demon profile
+
+The Bob Demon mesh and profile projection now follow PC34 G658 facing.
+All six distance and mirror combinations passed native source checks.
+CPU and OpenGL map 12 probes preserved 206 D1 and 374 D2 side-floor
+pixels. The other 26 creature meshes remained unchanged. The gait is
+inferred and the arm tips are thicker than the source silhouette.
+
 ## Modern green flask
 
 PC34 G566 has a transparent first row and the same remaining outline as
@@ -16,8 +24,8 @@ The central canvas stayed byte-identical with sides enabled and disabled.
 
 PC34 CPU and GL probes preserve 374 native D2 side-ornament pixels
 on each side with the Black Flame. The G823 Mummy case preserves 208
-pixels. Demon profile views retain source art because their mesh facing
-disagrees with that art. Overlapping and unsupported views stay guarded.
+pixels. Demon profile views now match PC34 G658 at three distances and both
+mirror states. Overlapping and unsupported views stay guarded.
 
 ## Native campaign resource handoff
 

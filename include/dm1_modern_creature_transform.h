@@ -78,6 +78,9 @@ static inline float dm1_creature_pose_horizontal_scale(
         const DM1ModernCreatureImport *fire = dm1_modern_creature_import(type);
         if (fire) return dm1_creature_horizontal_scale(fire->rest, width * (53.0f/64.0f));
     }
+    /* G657-G660 are 64 wide and 87-89 high. Keep the span as the Demon
+     * uncurls both arms and leans forward in the attack pose. */
+    if (type == 22) return width / (1.8f * 64.0f/89.0f);
     /* G619-G622 are all 64 pixels wide. Use the 80-pixel standing
      * height to keep the skeleton proportional while its arms pivot. */
     if (type == 12) return width / (1.8f * 64.0f/80.0f);

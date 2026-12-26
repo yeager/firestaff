@@ -12,6 +12,25 @@ int main(void){
  CHECK(!dm1_modern_creature_mesh_build(0,NAN,&a));
  CHECK(!dm1_modern_creature_mesh_build_pose(0,0,NAN,&a));
  CHECK(!a.vertexCount&&!a.indexCount);
+ /* Only the Demon uses the right-facing unmirrored G658 profile. */
+ for(int camera=0;camera<4;camera++)for(int dir=0;dir<4;dir++){
+  int relative=(dir+4-camera)&3;
+  for(int t=0;t<27;t++)if(t!=22)
+   CHECK(dm1_modern_creature_draw_facing(t,dir,camera,0,658,0)==dir);
+  if(relative&1){
+   static const int ids[3]={658,909,908};
+   int mirror=relative==1;
+   for(int depth=0;depth<3;depth++){
+    CHECK(dm1_modern_creature_draw_facing(22,dir,camera,depth,ids[depth],mirror)==((dir+2)&3));
+    CHECK(dm1_modern_creature_draw_facing(22,dir,camera,depth,ids[depth],!mirror)<0);
+    CHECK(dm1_modern_creature_draw_facing(22,dir,camera,depth,ids[(depth+1)%3],mirror)<0);
+   }
+  }else{
+   CHECK(dm1_modern_creature_draw_facing(22,dir,camera,0,relative?657:659,0)==dir);
+   CHECK(dm1_modern_creature_draw_facing(22,dir,camera,0,658,0)<0);
+  }
+ }
+ CHECK(dm1_modern_creature_draw_facing(22,3,1,0,660,0)==3);
  for(int t=0;t<27;t++){
   CHECK(dm1_modern_creature_name(t));
   CHECK(dm1_modern_creature_mesh_build(t,0.4f,&a));
@@ -418,6 +437,22 @@ int main(void){
     }
    }
    CHECK(swords==380&&visor==136&&lean>=125&&grip>=90&&front-back>0.72f);
+  }else if(t==22){
+   /* G660 uncurls the G657 cobalt forearms and lunges. */
+   CHECK(!asset&&a.vertexCount==2787&&a.indexCount==16086);
+   DM1ModernCreatureMaterial coils,gold;
+   CHECK(dm1_modern_creature_material(t,1,&coils)&&dm1_modern_creature_material(t,3,&gold));
+   CHECK(coils.baseColor[2]>coils.baseColor[0]*5&&gold.emissive[1]>0.4f);
+   unsigned wrists=0,extended=0,eyes=0;
+   for(unsigned i=0;i<a.vertexCount;i++){
+    const DM1ModernCreatureVertex *p=a.vertices+i,*q=b.vertices+i;
+    if(p->material==1&&p->y>0.85f&&p->z>0.45f){
+     wrists++;
+     if(q->z>p->z+0.25f)extended++;
+    }
+    if(p->material==3&&p->y>1.3f)eyes++;
+   }
+   CHECK(wrists>60&&extended>30&&eyes>24);
   }else if(t==24){
    /* G665 braces on spread talons. G668 lifts the muzzle as the
     * lower tooth row drops and the tail sweeps out to the right. */

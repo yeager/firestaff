@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Correct Modern DM1 Demon profile facing and reshape its coiled Bob model.
+
 - Bind the DM2 Modern scene snapshot to the accepted frame’s creature blits.
 - Expand DM2 Modern creature frames with their original local palettes.
 - Render the PC34 green potion flask with a polished green finish in Modern DM1.

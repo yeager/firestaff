@@ -101,6 +101,24 @@ The leg motion and joint angles are inferred. Bob verifies 137 closed
 components in the 2,983-vertex, 5,418-triangle mesh at rest, strike
 and both gait extremes.
 
+## Demon G657–G660
+
+[22-demon.pipe](22-demon.pipe) revises the existing DM1 Bob study.
+The 64×87 front and rear and 64×89 profile and attack guide the
+arched back, horned brow, gold eyes, coiled arms and split toes.
+G660 uncurls the arms, opens the jaw and tips the torso forward.
+Bob verifies 53 closed components in the 2,787-vertex, 5,362-triangle
+mesh at rest, strike and both gait extremes. The gait and reach are
+inferred. The coils are thicker than the narrow tips in the original.
+The brown and cobalt materials approximate the lit palette.
+
+The unmirrored G658 profile faces screen right. Its two derived images
+G909 and G908 retain this orientation. Both Modern presenters check the
+depth, graphic and F0115 mirror flag against the F0147 group direction
+before orienting a side view. Conflicting receipts keep the original
+presentation. The correction affects only the rendered profile and
+leaves group directions and attack decisions unchanged.
+
 ## Red Dragon G665–G668
 
 [24-red-dragon.pipe](24-red-dragon.pipe) adapts the [DM1 Red Dragon study](../red-dragon-blender/README.md).

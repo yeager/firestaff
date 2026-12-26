@@ -57,6 +57,23 @@ static const char *const names[27]={
 };
 const char *dm1_modern_creature_name(int t){return t>=0&&t<27?names[t]:0;}
 
+int dm1_modern_creature_draw_facing(int type,int facing,int partyFacing,
+ int depthIndex,int graphicsId,int mirrored){
+ /* ReDMCSB DUNVIEW.C F0115:5314-5379 and STARTUP2.C F0460:907-926.
+  * The unmirrored G658 Demon looks right. Its two derived side images
+  * retain that orientation. Require both the correct source bitmap and
+  * the F0115 mirror flag before mapping a profile to screen space. */
+ static const int profile[3]={658,909,908};
+ if(facing<0||facing>3||partyFacing<0||partyFacing>3)return -1;
+ if(type!=22)return facing;
+ int relative=(facing+4-partyFacing)&3;
+ if(!(relative&1))
+  return graphicsId==658||graphicsId==909||graphicsId==908?-1:facing;
+ if(depthIndex<0||depthIndex>2||graphicsId!=profile[depthIndex]||
+    mirrored!=(relative==1))return -1;
+ return (partyFacing+(mirrored?3:1))&3;
+}
+
 /* sRGB body and accent swatches follow each original sprite's dominant hues.
  * Dark and luminous detail are shared physical materials. */
 static const unsigned char colors[27][6]={
@@ -67,7 +84,7 @@ static const unsigned char colors[27][6]={
  {221,219,207,149,140,115},{46,111,58,68,147,178},{136,67,30,106,51,26},
  {158,43,123,136,59,32},{107,109,55,157,122,60},{215,148,33,255,223,46},
  {207,211,217,169,154,124},{86,108,58,114,151,73},{65,117,144,115,172,184},
- {70,118,48,124,91,36},{133,49,32,167,90,55},{54,54,57,121,118,114},
+ {70,118,48,124,91,36},{146,69,32,48,62,151},{54,54,57,121,118,114},
  {151,39,30,232,224,201},{215,217,216,182,175,144},{148,143,134,221,213,183}
 };
 static float linear(unsigned char c){float x=(float)c/255;return x<=0.04045f?x/12.92f:powf((x+0.055f)/1.055f,2.4f);}
@@ -109,6 +126,13 @@ int dm1_modern_creature_material(int t,int m,DM1ModernCreatureMaterial *out){
   out->baseColor[0]=0.79f;out->baseColor[1]=0.87f;out->baseColor[2]=0.91f;
   memset(out->emissive,0,sizeof(out->emissive));
  }
+ if(m==2&&t==22){
+  out->baseColor[0]=linear(38);out->baseColor[1]=linear(33);out->baseColor[2]=linear(52);
+ }
+ if(m==3&&t==22){
+  out->baseColor[0]=1.0f;out->baseColor[1]=0.79f;out->baseColor[2]=0.03f;
+  out->emissive[0]=0.68f;out->emissive[1]=0.47f;out->emissive[2]=0.005f;
+ }
  if(m==3&&t==24){
   out->baseColor[0]=1.0f;out->baseColor[1]=0.79f;out->baseColor[2]=0.04f;
   out->emissive[0]=0.66f;out->emissive[1]=0.45f;out->emissive[2]=0.01f;
@@ -126,6 +150,7 @@ int dm1_modern_creature_material(int t,int m,DM1ModernCreatureMaterial *out){
  if(t==0)out->roughness=m<2?0.41f:m==2?0.28f:0.35f;
  if(t==12&&m==3)out->roughness=0.75f;
  if(t==17)out->roughness=m==2?0.235f:m==3?0.35f:0.46f;
+ if(t==22)out->roughness=m==0?0.57f:m==1?0.43f:m==2?0.34f:0.23f;
  if(t==24&&m<2)out->roughness=m?0.34f:0.54f;
  if(t==15)out->roughness=m==0?0.46f:m==1?0.68f:m==2?0.92f:0.33f;
  if(t==18&&m<2){

@@ -280,7 +280,7 @@ static void progressive_source_epx(uint8_t *out,const uint8_t *owner,
 }
 
 typedef struct ProgressiveFloorSensor {
-    int forward,side;
+    int forward,side,outside;
 } ProgressiveFloorSensor;
 
 /* A partial frame may contain unsupported source objects. Only admit meshes
@@ -319,16 +319,29 @@ static int progressive_source_scope(const M11_GameViewState *view,
                  * DUNVIEW.C F0108:3989-3998 uses the native side zones.
                  * Only the creature pass can protect the ornament.
                  * Leave mixed items and extra visible sensors guarded. */
-                if(!floorSensor || floorSensor->side || forward>2 || abs(side)!=1 ||
-                   element!=DUNGEON_ELEMENT_CORRIDOR || !things->sensors ||
+                if(!floorSensor || element!=DUNGEON_ELEMENT_CORRIDOR || !things->sensors ||
                    things->sensorCount<=0 || index>=(unsigned)things->sensorCount ||
                    things->thingCounts[type]<=0 || index>=(unsigned)things->thingCounts[type] ||
                    M11_GameView_GetDm1FloorItemDrawCount())return 0;
                 unsigned ordinal=things->sensors[index].ornamentOrdinal;
-                if(!ordinal || ordinal>map->floorOrnamentCount ||
-                   (int)ordinal!=M11_GameView_GetFloorOrnamentOrdinal(view,forward,side))return 0;
-                floorSensor->forward=forward;
-                floorSensor->side=side;
+                if(!ordinal || ordinal>map->floorOrnamentCount)return 0;
+                if(forward==3 && abs(side)==4){
+                    /* ReDMCSB DUNVIEW.C F0128:8491-8542 reaches only
+                     * D3L2..R2. The G909 profile has one remote sensor
+                     * beyond these slots. Require an active source plan. */
+                    M11_Dm1F0128PerSquareSchedulerReceipt schedule={0};
+                    M11_GameView_GetDm1F0128PerSquareSchedulerReceipt(&schedule);
+                    if(floorSensor->outside || !schedule.valid || !schedule.planReady ||
+                       !schedule.sourcePlanDispatched || !schedule.planDrivenContentLoop ||
+                       M11_GameView_GetF0115ViewSquareIndex(forward,side)>=0)return 0;
+                    floorSensor->outside=1;
+                }else{
+                    if(floorSensor->side || forward>2 || abs(side)!=1 ||
+                       (int)ordinal!=M11_GameView_GetFloorOrnamentOrdinal(view,forward,side))
+                        return 0;
+                    floorSensor->forward=forward;
+                    floorSensor->side=side;
+                }
             }else if(type==THING_TYPE_DOOR){
                 /* Door pixels and separately drawn button rectangles are
                  * excluded from the final source-surface ownership page.
@@ -344,7 +357,7 @@ static int progressive_source_scope(const M11_GameViewState *view,
         }
         if(guard==64)return 0;
     }
-    return 1;
+    return !floorSensor || !floorSensor->outside || floorSensor->forward==2;
 }
 
 /* Source receipts identify the group/member. The writer page restricts
@@ -398,6 +411,7 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
               (M11_GameViewState *)view,ordinal,&draw,arena+used,
               (unsigned)(sizeof(arena)-used),&width,&height) ||
            !draw.valid || !draw.creatureLane || !draw.groupThing ||
+           (floorSensor->outside && (draw.creatureType!=22 || draw.graphicsId!=909)) ||
            draw.sourceMapIndex!=view->world.party.mapIndex ||
            draw.sourceMapX<0 || draw.sourceMapX>=map->width ||
            draw.sourceMapY<0 || draw.sourceMapY>=map->height ||
@@ -452,12 +466,11 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
                 draw.destinationX,draw.destinationY,(int)width,(int)height,
                 (uint8_t)draw.creatureType,&texture,&primitive))goto fail;
         primitive.sourceCreatureMesh=1u;
-        primitive.sourceCreatureFacing=(directions>>(draw.creatureOrdinal*2))&3u;
-        /* The native G658 and derived G909 Demon profiles face opposite
-         * the F0147 world direction in the map 12 side-ornament views.
-         * Keep F0115's image until that mapping is reconciled. */
-        if(floorSide && draw.creatureType==22 &&
-           ((primitive.sourceCreatureFacing^direction)&1u))goto fail;
+        int meshFacing=dm1_modern_creature_draw_facing(draw.creatureType,
+            (directions>>(draw.creatureOrdinal*2))&3u,direction,
+            draw.depthIndex,draw.graphicsId,draw.mirrored);
+        if(meshFacing<0)goto fail;
+        primitive.sourceCreatureFacing=(uint8_t)meshFacing;
         primitive.sourceMaskX=(int16_t)draw.destinationX;
         primitive.sourceMaskY=(int16_t)draw.destinationY;
         primitive.creatureDrawSequence=draw.drawSequence;
