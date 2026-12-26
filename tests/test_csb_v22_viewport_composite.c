@@ -1,4 +1,5 @@
 #include "csb_v22_viewport_composite.h"
+#include "csb_v22_resolution.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -55,13 +56,20 @@ done:
 
 int main(void)
 {
-    if (!check(CSB_V1_VARIANT_FMTOWNS_EN, 33, 2) ||
+    if (csb_v22_modern_scale_for_output(1280, 800) != 4 ||
+        csb_v22_modern_scale_for_output(3840, 2160) != 11 ||
+        csb_v22_modern_scale_for_output(7680, 2160) != 11 ||
+        csb_v22_modern_scale_for_output(100000, 100000) != CSB_V22_MAX_PAGE_SCALE ||
+        csb_v22_modern_scale_for_output(0, 0) != 3 ||
+        !check(CSB_V1_VARIANT_FMTOWNS_EN, 33, 11) ||
+        !check(CSB_V1_VARIANT_FMTOWNS_JA, 31, 12) ||
+        !check(CSB_V1_VARIANT_FMTOWNS_EN, 33, 2) ||
         !check(CSB_V1_VARIANT_FMTOWNS_JA, 31, 2) ||
         !check(CSB_V1_VARIANT_FMTOWNS_EN, 33, 4) ||
         !check(CSB_V1_VARIANT_FMTOWNS_JA, 31, 4)) {
         fputs("FAIL: CSB V2.2 viewport RGBA composition\n", stderr);
         return 1;
     }
-    puts("CSB V2.2 F31E/F31J viewport composition: scale=2/4, source chrome intact, invalid frame unchanged");
+    puts("CSB V2.2 F31E/F31J viewport composition: scale=2/4/11/12, source chrome intact, invalid frame unchanged");
     return 0;
 }

@@ -112,8 +112,18 @@ int main(int argc, char **argv)
     view->presentationHeight = expected_height = 800;
     if (!draw_view(view, page) || presented != 3 ||
         bad_dimensions) goto done;
+    if (getenv("FIRESTAFF_CSB_TEST_LARGE_OUTPUT")) {
+        view->presentationWidth = 3840;
+        view->presentationHeight = 2160;
+        expected_width = 3520;
+        expected_height = 2200;
+        if (!draw_view(view, page) || presented != 4 || bad_dimensions) goto done;
+        view->presentationWidth = 7680;
+        if (!draw_view(view, page) || presented != 5 || bad_dimensions) goto done;
+    }
     view->presentationMode = M12_PRESENTATION_V1_ORIGINAL;
-    if (draw_view(view, page) || presented != 3) goto done;
+    if (draw_view(view, page) ||
+        presented != (getenv("FIRESTAFF_CSB_TEST_LARGE_OUTPUT") ? 5 : 3)) goto done;
     printf("CSB M11 hook: F31 %s scene, resize, startup and Original checked\n",
            argv[2]);
     ok = 1;

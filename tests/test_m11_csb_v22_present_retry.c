@@ -46,6 +46,8 @@ int csb_v22_gl_presenter_draw_with_endgame_flag(
     ++attempts;
     if (!allow_open) return 0;
     presenter->bridge.session.state = presenter;
+    static uint8_t page_pixel[4];
+    presenter->bridge.page_rgba = page_pixel;
     return allow_open == 1;
 }
 

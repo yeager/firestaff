@@ -1,4 +1,5 @@
 #include "csb_v22_viewport_composite.h"
+#include "csb_v22_resolution.h"
 
 #include <string.h>
 
@@ -14,7 +15,7 @@ int csb_v22_viewport_composite_rgba(
     if (!profile || !viewport_rgba || !frame_rgba ||
         (profile->variant_id != CSB_V1_VARIANT_FMTOWNS_EN &&
          profile->variant_id != CSB_V1_VARIANT_FMTOWNS_JA) ||
-        frame_width < 320 || frame_width > 1280 ||
+        frame_width < 320 || frame_width > 320 * CSB_V22_MAX_PAGE_SCALE ||
         frame_width % 320 || frame_height < 200 ||
         frame_height != frame_width / 320 * 200)
         return 0;

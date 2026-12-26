@@ -2,6 +2,7 @@
 #include "csb_v22_gl_frame_bridge.h"
 #include "render_sdl_m11.h"
 
+
 static CSB_V22_GLPresenter s_csb_v22_presenter;
 static int s_csb_v22_last_pose_valid;
 /* A failed GL context creation must not allocate a hidden window every
@@ -21,11 +22,10 @@ void M11_CsbV22Present_Close(void)
 int M11_CsbV22Present_Draw(const M11_GameViewState *view,
                            const unsigned char *indexed)
 {
-    static uint8_t rgba[320 * 4 * 200 * 4 * 4];
     uint8_t page_palette[256][3];
     const CSB_V1_BootProfile *profile;
     const CSB_V1_RuntimeProfile *runtime;
-    int discontinuity, quads, scale = 3;
+    int discontinuity, quads, scale;
 
     /* F31 owns the source page and palette. Startup, utility and ending
      * pages keep their native presentation. The bridge replaces only C007. */
@@ -50,12 +50,11 @@ int M11_CsbV22Present_Draw(const M11_GameViewState *view,
         M11_CsbV22Present_Close();
         return 0;
     }
-    /* Modern renders the dungeon at least at three times the source
-     * resolution. Keep the four-times target for larger integer outputs. */
-    for (int candidate = 3; candidate <= 4; ++candidate)
-        if (view->presentationWidth == 320 * candidate &&
-            view->presentationHeight == 200 * candidate)
-            scale = candidate;
+    /* Select the scene resolution from the configured output size.
+     * The bounded multiplier retains the original HUD and camera framing
+     * on ultrawide displays. */
+    scale = csb_v22_modern_scale_for_output(view->presentationWidth,
+                                            view->presentationHeight);
     if (s_csb_v22_unavailable_profile == profile &&
         s_csb_v22_unavailable_scale == scale)
         return 0;
@@ -69,7 +68,7 @@ int M11_CsbV22Present_Draw(const M11_GameViewState *view,
             &s_csb_v22_presenter, 1, scale, discontinuity,
             view->endgameDoNotDrawFluxcages, profile, runtime,
             (const uint8_t (*)[3])page_palette, view->csbFmtownsDungeonRegistersRgb6,
-            indexed, M11_FB_BYTES, M11_FB_WIDTH, rgba, sizeof(rgba), 320 * scale * 4,
+            indexed, M11_FB_BYTES, M11_FB_WIDTH, NULL, 0, 0,
             &quads)) {
         /* A rejected scene with an open session can be retried on the next
          * source frame. Only suppress repeated context creation failures. */
@@ -82,7 +81,7 @@ int M11_CsbV22Present_Draw(const M11_GameViewState *view,
     }
     M11_Render_SetV2PresentationActive(0);
     M11_Render_SetModernPresentationActive(0);
-    if (M11_Render_PresentRGBA(rgba, 320 * scale, 200 * scale) != M11_RENDER_OK) {
+    if (M11_Render_PresentRGBA(s_csb_v22_presenter.bridge.page_rgba, 320 * scale, 200 * scale) != M11_RENDER_OK) {
         s_csb_v22_last_pose_valid = 0;
         return 0;
     }

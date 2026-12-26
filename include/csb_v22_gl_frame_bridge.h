@@ -2,6 +2,7 @@
 #define FIRESTAFF_CSB_V22_GL_FRAME_BRIDGE_H
 
 #include "csb_v22_gl_session.h"
+#include "csb_v22_resolution.h"
 
 typedef struct CSB_V22_GLFrameBridge {
     CSB_V22_GLSession session;
@@ -61,7 +62,9 @@ void csb_v22_gl_frame_bridge_close(CSB_V22_GLFrameBridge *bridge);
 
 /* Render-thread owner for the live presentation. Zero-initialize before use.
  * The caller closes it before destroying SDL video or replacing source media.
- * A disabled or rejected frame leaves the caller's output untouched. */
+ * A disabled or rejected frame leaves the caller's output untouched.
+ * Passing NULL with zero size and stride selects the bridge's owned page.
+ * Its pixels remain valid until the next draw, resize or close. */
 typedef struct CSB_V22_GLPresenter {
     CSB_V22_GLFrameBridge bridge;
     const CSB_V1_BootProfile *profile;

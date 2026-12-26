@@ -9408,14 +9408,16 @@ if(CSB_V2_SOURCES AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
         # The probe uses original F31 media supplied explicitly at runtime.
         add_executable(firestaff_csb_v22_m11_present_probe EXCLUDE_FROM_ALL
             probes/firestaff_csb_v22_m11_present_probe.c
-            src/engine/m11_csb_v22_present.c)
+            src/engine/m11_csb_v22_present.c
+            src/csb/csb_v1_boot.c)
         target_include_directories(firestaff_csb_v22_m11_present_probe PRIVATE
             ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/include)
         target_link_libraries(firestaff_csb_v22_m11_present_probe PRIVATE
-            firestaff_csb_v22_gpu)
+            firestaff_m11 firestaff_csb_v22_gpu)
         # Exercise the actual SDL texture presentation and context restoration.
         add_executable(firestaff_csb_v22_m11_sdl_present_probe EXCLUDE_FROM_ALL
-            probes/firestaff_csb_v22_m11_present_probe.c)
+            probes/firestaff_csb_v22_m11_present_probe.c
+            src/csb/csb_v1_boot.c)
         target_compile_definitions(firestaff_csb_v22_m11_sdl_present_probe PRIVATE
             FIRESTAFF_CSB_REAL_SDL_PROBE=1)
         target_include_directories(firestaff_csb_v22_m11_sdl_present_probe PRIVATE

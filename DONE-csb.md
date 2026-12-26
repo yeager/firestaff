@@ -1,3 +1,20 @@
+## CSB Modern high-resolution output
+
+The Modern scene now selects an internal source-page multiplier from the
+configured output size, bounded to 12. A 3840x2160 or 7680x2160 target
+selects 11, producing a 3520x2200 page with a 2464x1496 3D aperture.
+The source HUD and camera framing are retained on wide displays.
+Original presentation is unchanged. The live presenter borrows the
+bridge's page buffer, removing one full-page copy and allocation.
+
+Local composition tests cover scales 2, 4, 11 and 12, including both
+F31 layouts and rejected short buffers. F31E/J presentation probes
+exercise the 4K and 32:9 size requests on hardware and Mesa. The SDL
+presentation probe also passes on hardware. These are size requests,
+not measurements on a physical 32:9 display. GPU readback and SDL upload
+remain per-frame costs. Sustained frame pacing and full-width ultrawide
+3D composition remain open.
+
 ## CSB Modern flask palette and proportions
 
 F31 G0209 native graphic 567 covers potion subtypes 16 through 19.

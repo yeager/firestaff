@@ -48,7 +48,7 @@ int csb_v22_gl_frame_bridge_open(
     int width, height;
     if (!bridge || bridge->session.state || bridge->viewport_rgba ||
         bridge->page_rgba || bridge->source_indices ||
-        scale < 1 || scale > 4 || !profile || !active_palette_rgb6 ||
+        scale < 1 || scale > CSB_V22_MAX_PAGE_SCALE || !profile || !active_palette_rgb6 ||
         (profile->variant_id != CSB_V1_VARIANT_FMTOWNS_EN &&
          profile->variant_id != CSB_V1_VARIANT_FMTOWNS_JA))
         return 0;
@@ -82,7 +82,7 @@ int csb_v22_gl_frame_bridge_draw_indexed(
         !page_palette_rgb6 ||
         !viewport_palette_rgb6 || !source_page || !output_rgba ||
         !buffer_has_rows(source_size, source_stride, 200, 320u) ||
-        bridge->scale < 1 || bridge->scale > 4) return 0;
+        bridge->scale < 1 || bridge->scale > CSB_V22_MAX_PAGE_SCALE) return 0;
     scale = bridge->scale;
     width = 320 * scale;
     height = 200 * scale;
@@ -148,9 +148,11 @@ int csb_v22_gl_frame_bridge_draw_indexed(
         !csb_v22_gl_frame_bridge_draw(bridge, profile, runtime,
             viewport_palette_rgb6, projection, bridge->page_rgba,
             (size_t)width * height * 4u, width * 4, &quads)) return 0;
-    for (int y = 0; y < height; ++y)
-        memcpy(output_rgba + (size_t)y * output_stride,
-               bridge->page_rgba + (size_t)y * width * 4u, (size_t)width * 4u);
+    if (output_rgba != bridge->page_rgba || output_stride != width * 4) {
+        for (int y = 0; y < height; ++y)
+            memcpy(output_rgba + (size_t)y * output_stride,
+                   bridge->page_rgba + (size_t)y * width * 4u, (size_t)width * 4u);
+    }
     if (out_quads) *out_quads = quads;
     return 1;
 }
@@ -167,7 +169,7 @@ int csb_v22_gl_frame_bridge_draw(
     int width, height, frame_width, frame_height, origin_x, origin_y, quads;
     if (!bridge || !bridge->session.state || !bridge->viewport_rgba ||
         !profile || !runtime || !active_palette_rgb6 || !view_projection ||
-        !frame_rgba || bridge->scale < 1 || bridge->scale > 4)
+        !frame_rgba || bridge->scale < 1 || bridge->scale > CSB_V22_MAX_PAGE_SCALE)
         return 0;
     width = 224 * bridge->scale;
     height = 136 * bridge->scale;
@@ -238,7 +240,7 @@ int csb_v22_gl_presenter_draw_with_endgame_flag(
     if (!presenter) return 0;
     /* The F31 source page remains the caller's fallback for Original mode,
      * unsupported editions and rejected source scenes. */
-    if (!modern_enabled || !profile || !runtime || scale < 1 || scale > 4 ||
+    if (!modern_enabled || !profile || !runtime || scale < 1 || scale > CSB_V22_MAX_PAGE_SCALE ||
         runtime->variant_id != profile->variant_id ||
         (profile->variant_id != CSB_V1_VARIANT_FMTOWNS_EN &&
          profile->variant_id != CSB_V1_VARIANT_FMTOWNS_JA)) {
@@ -277,6 +279,13 @@ int csb_v22_gl_presenter_draw_with_endgame_flag(
             &presenter->bridge.session, suppress_fluxcages)) {
         csb_v22_gl_presenter_close(presenter);
         return 0;
+    }
+    /* A null destination with zero bounds requests the owned page.
+     * This avoids a full-page copy at high output resolutions. */
+    if (!output_rgba && output_size == 0 && output_stride == 0) {
+        output_rgba = presenter->bridge.page_rgba;
+        output_stride = 320 * scale * 4;
+        output_size = (size_t)output_stride * 200 * scale;
     }
     if (!csb_v22_gl_frame_bridge_draw_indexed(
             &presenter->bridge, profile, runtime, page_palette_rgb6,

@@ -596,7 +596,7 @@ int csb_v22_gl_renderer_create(
     const uint8_t empty_actor[4] = {0,0,0,0};
     const uint8_t flat_detail[4] = {128,128,255,230};
     if (!renderer || renderer->state || !glGetString(GL_VERSION) ||
-        width < 1 || height < 1 || width > 2048 || height > 2048 ||
+        width < 1 || height < 1 || width > 4096 || height > 4096 ||
         !albedo_rgba || albedo_size < CSB_V22_F31_ATLAS_RGBA_BYTES ||
         !detail_rgba || detail_size < CSB_V22_F31_ATLAS_RGBA_BYTES ||
         !environment_rgb || environment_count < CSB_V22_ENV_FLOATS ||

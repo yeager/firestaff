@@ -1,3 +1,10 @@
+## CSB Modern large displays
+
+Measure sustained frame times on a physical 4K and 32:9 display.
+Investigate GPU-to-GPU presentation to remove the remaining readback
+and upload. Evaluate a wider 3D aperture while preserving the original
+HUD and gameplay coordinates. The current path retains source framing.
+
 ## CSB PC-9801 runtime verification
 
 The pcrecomp comparison now covers additional load-module windows.
