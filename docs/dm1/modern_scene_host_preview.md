@@ -1,5 +1,18 @@
 # Optional DM1 Modern geometric viewport
 
+Selecting DM1 V2.2 Modern enables the geometric CPU scene by default.
+`FIRESTAFF_DM1_MODERN_3D=0` disables it; `=1` also enables the opt-in
+V2.1 preview. Ordinary V2.2 selection also requests eligible GPU rendering
+and presentation. Explicit GPU settings retain control. Source-owned draws
+retain their per-pose guards and CPU fallback.
+
+For ordinary V2.2 selection with `FIRESTAFF_DM1_MODERN_3D` unset,
+unset source ownership, source surface, general static ownership,
+wall ornament, floor receipt, creature draw, and projectile draw flags now
+request their guarded PC34 paths. Explicit scene selection preserves the
+previous diagnostic defaults. Explicit feature settings retain control.
+Unsupported editions and unrepresented source draws fall back to Classic.
+
 `FIRESTAFF_DM1_MODERN_3D=1` enables the geometric scene in DM1 Modern
 presentation (`V2.1` or `V2.2`) when the live source viewport contains only
 supported bare wall/corridor geometry. The source framebuffer continues to
@@ -48,3 +61,13 @@ nearby guard: wall TextString `0xc86b` at `(5,17)` on raw wall square `0x11`.
 That wall may supply visible inscription art. The skip was not retained, and
 the Hall scroll stays on the classic path until wall TextString ownership is
 validated.
+The PC34 wall/dynamic probe can exercise V2.2 defaults with
+`FIRESTAFF_DM1_WALL_DYNAMIC_PROBE=1` and
+`FIRESTAFF_DM1_WALL_DYNAMIC_DEFAULT_PROBE=1`. Leave the Modern source
+and 3D overrides unset. The probe checks exact wall and dynamic ownership
+at three original-media poses.
+
+The original-media `FIRESTAFF_TEST_DM1_DEFAULT_GPU_PROBE=1` check verifies
+that default GPU rendering invokes the callback and that a rejected callback
+falls back to the CPU. GPU presentation still requires a separately eligible
+frame.

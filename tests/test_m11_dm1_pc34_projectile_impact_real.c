@@ -67,12 +67,17 @@ static int arrowGpuCalls;
 static int arrowGpuSuccess;
 static int arrowGpuCorruptWall;
 static int arrowGpuCorruptions;
+static int arrowGpuFail;
+static int arrowGpuMaterialOnlyCalls;
 static int arrowPresentCalls, arrowPresentCuts, arrowPresentFail, arrowPresentContacts;
+static int arrowPresentSuccess;
 static int arrow_gpu_render(void *user,const Dm1ModernScene *scene,
     const Dm1ModernCamera *camera,uint64_t revision,Dm1ModernFrame *out)
 {
     (void)user;(void)revision;
     ++arrowGpuCalls;
+    if(!out->hdrRgb&&!out->depth)++arrowGpuMaterialOnlyCalls;
+    if(arrowGpuFail)return 0;
     int ok=dm1_modern_gl_render(&arrowGl,scene,camera,out);
     if(ok && arrowGpuCorruptWall) {
         for(size_t i=0;i<(size_t)out->width*out->height;i++)
@@ -102,9 +107,40 @@ static int arrow_gpu_present(void *user,const Dm1ModernScene *scene,
     if(weight>0.0f) {
         if(!dm1_modern_gl_temporal_resolve(&arrowGl,weight,cut))return 0;
     } else dm1_modern_gl_temporal_reset(&arrowGl);
-    return dm1_modern_gl_present_bloom_rgba8(&arrowGl,rgba,stride,exposure,
+    int ok=dm1_modern_gl_present_bloom_rgba8(&arrowGl,rgba,stride,exposure,
         post->bloomStrength,post->bloomThreshold,post->motionBlurStrength,
         post->contactAoStrength,post->gaussianBloom);
+    arrowPresentSuccess+=ok;
+    return ok;
+}
+/* Measures host scene presentation only, with a fixed original-media pose.
+ * The first four frames warm shader and texture caches. */
+static int probe_default_gpu_benchmark(M11_GameViewState *state,
+    SDL_Window *window, SDL_GLContext context)
+{
+    int valid=1;
+    for(int mode=0;mode<3;mode++) {
+        uint64_t start=0,end,frequency=SDL_GetPerformanceFrequency();
+        int calls=arrowGpuCalls,partial=arrowGpuMaterialOnlyCalls;
+        if(mode==0)dm1_modern_backend_register_materials(arrow_gpu_render,NULL);
+        else dm1_modern_backend_register_materials(NULL,NULL);
+        if(mode==2) {
+            if(setenv("FIRESTAFF_DM1_MODERN_GPU","0",1))return 0;
+        } else if(unsetenv("FIRESTAFF_DM1_MODERN_GPU"))return 0;
+        for(int n=0;n<16;n++) {
+            if(!SDL_GL_MakeCurrent(window,context))return 0;
+            if(n==4)start=SDL_GetPerformanceCounter();
+            if(!M11_MainLoop_TestPresentDm1ModernScene(state,frame))valid=0;
+        }
+        end=SDL_GetPerformanceCounter();
+        valid&=arrowGpuCalls-calls==(mode==2?0:16);
+        valid&=arrowGpuMaterialOnlyCalls-partial==(mode==0?16:0);
+        fprintf(stderr,"DEFAULT_BENCH mode=%d mean_ms=%.3f\n",mode,
+            1000.0*(double)(end-start)/(double)frequency/12.0);
+    }
+    if(unsetenv("FIRESTAFF_DM1_MODERN_GPU"))return 0;
+    dm1_modern_backend_register_materials(arrow_gpu_render,NULL);
+    return valid;
 }
 #endif
 #define REQUIRE(c,m) do { if (!(c)) { fprintf(stderr,"FAIL %s\n",m); goto done; } } while (0)
@@ -955,6 +991,7 @@ static int probe_floor_route_multi_projectile(M11_GameViewState *s)
                 (unsigned short)s->world.projectiles.entries[slot].reserved1);
     M11_GameView_Draw(s,frame,320,200);
     unsigned count=M11_GameView_GetDm1ProjectileDrawCount();
+    unsigned lastDrawSequence=0;
     fprintf(stderr,"FLOOR_MULTI_SOURCE count=%u overflow=%d\n",count,
         M11_GameView_GetDm1ProjectileDrawOverflow());
     static uint8_t sourceMask[224u*136u];
@@ -977,6 +1014,7 @@ static int probe_floor_route_multi_projectile(M11_GameViewState *s)
                     sourceMask[(size_t)dy*224u+(size_t)dx]=1u;
             }
         if(!copied||r.sourceProjectileSlot!=(int)ordinal||
+           !r.drawSequence||r.drawSequence<=lastDrawSequence||
            r.sourceMapIndex!=1||r.sourceMapY!=5||
            r.sourceMapX!=(ordinal==0u?8:7)||
            r.graphicsId!=(ordinal==0u?455:458)||
@@ -984,6 +1022,7 @@ static int probe_floor_route_multi_projectile(M11_GameViewState *s)
            width!=(ordinal==0u?22u:20u)||height!=11u||
            opaque!=(ordinal==0u?87u:85u)||
            hash!=(ordinal==0u?0x53944ed6u:0x14346414u))return 0;
+        lastDrawSequence=r.drawSequence;
         fprintf(stderr,"FLOOR_MULTI_DRAW ordinal=%u copied=%d slot=%d gfx=%d rect=%d,%d %dx%d source=%d:%d,%d opaque=%u hash=%08x\n",
             ordinal,copied,r.sourceProjectileSlot,r.graphicsId,
             r.destinationX,r.destinationY,r.destinationW,r.destinationH,
@@ -1201,7 +1240,8 @@ static int probe_wall_dynamic(M11_GameViewState *s)
         unsigned wallCount=0, dynamicCount=0;
         s->world.party.mapX=poses[index][0];s->world.party.mapY=poses[index][1];
         s->world.party.direction=poses[index][2];
-        s->presentationMode=M12_PRESENTATION_V1_ORIGINAL;
+        s->presentationMode=getenv("FIRESTAFF_DM1_WALL_DYNAMIC_DEFAULT_PROBE") ?
+            M12_PRESENTATION_V22_MODERN : M12_PRESENTATION_V1_ORIGINAL;
         M11_GameView_Draw(s,frame,320,200);
         if(!M11_GameView_CopyDm1ModernWallOrnamentsRgba(s,wall,sizeof(wall),&wallCount)||
            !wallCount)return 0;
@@ -1357,6 +1397,74 @@ int main(void)
     REQUIRE(!strcmp(s.sourceId,"dm1")&&s.sourceKind==M11_GAME_SOURCE_BUILTIN_CATALOG&&
             s.world.dungeon->loaded&&s.world.dungeon->tilesLoaded&&s.world.things->loaded,
             "registered DM1 source kind and genuinely admitted original dungeon banks");
+    if(getenv("FIRESTAFF_TEST_DM1_DEFAULT_GPU_PROBE")) {
+#ifdef FIRESTAFF_ARROW_GL
+        REQUIRE(!getenv("FIRESTAFF_DM1_MODERN_3D")&&
+                !getenv("FIRESTAFF_DM1_MODERN_GPU")&&
+                !getenv("FIRESTAFF_DM1_MODERN_GPU_PRESENT")&&
+                !getenv("FIRESTAFF_DM1_MODERN_SOURCE_OWNERSHIP")&&
+                !getenv("FIRESTAFF_DM1_MODERN_SOURCE_SURFACE")&&
+                !getenv("FIRESTAFF_DM1_MODERN_GENERAL_STATIC_OWNERSHIP")&&
+                !getenv("FIRESTAFF_DM1_MODERN_WALL_ORNAMENTS")&&
+                !getenv("FIRESTAFF_DM1_MODERN_FLOOR_RECEIPTS")&&
+                !getenv("FIRESTAFF_DM1_MODERN_CREATURE_DRAWS")&&
+                !getenv("FIRESTAFF_DM1_MODERN_PROJECTILE_DRAWS"),
+                "default GPU probe starts with unset scene and source flags");
+        REQUIRE(ensure_modern_renderer(&s)&&SDL_Init(SDL_INIT_VIDEO)&&
+                SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION,3)&&
+                SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION,3)&&
+                SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK,SDL_GL_CONTEXT_PROFILE_CORE),
+                "default GPU probe creates renderer context");
+        SDL_Window *window=SDL_CreateWindow("Default Modern",448,272,
+            SDL_WINDOW_OPENGL|SDL_WINDOW_HIDDEN);
+        REQUIRE(window,"default GPU window");
+        SDL_GLContext context=SDL_GL_CreateContext(window);
+        REQUIRE(context&&dm1_modern_gl_create(&arrowGl,448,272)&&
+                SDL_GL_MakeCurrent(window,context),"default GPU context");
+        dm1_modern_backend_register(arrow_gpu_render,NULL);
+        dm1_modern_backend_register_materials(arrow_gpu_render,NULL);
+        dm1_modern_backend_register_present(arrow_gpu_present,NULL);
+        s.world.party.mapIndex=1;s.world.party.mapX=1;s.world.party.mapY=2;
+        s.world.party.direction=3;s.world.newPartyMapIndex=1;
+        (void)M11_GameView_AdvanceIdleTick(&s);
+        s.presentationMode=M12_PRESENTATION_V22_MODERN;
+        M11_GameView_Draw(&s,frame,320,200);
+        int calls=arrowGpuCalls,success=arrowGpuSuccess;
+        int materialCalls=arrowGpuMaterialOnlyCalls;
+        int presents=arrowPresentCalls,presentSuccess=arrowPresentSuccess;
+        int failPresent=!strcmp(getenv("FIRESTAFF_TEST_DM1_DEFAULT_GPU_PROBE"),
+                                 "present-fail");
+        arrowPresentFail=failPresent;
+        int admitted=M11_MainLoop_TestPresentDm1ModernScene(&s,frame);
+        arrowPresentFail=0;
+        M11_GameView_Draw(&s,frame,320,200);
+        arrowGpuFail=1;
+        int fallback=M11_MainLoop_TestPresentDm1ModernScene(&s,frame);
+        arrowGpuFail=0;
+        fprintf(stderr,"DEFAULT_GPU admitted=%d fallback=%d failedPresent=%d calls=%d->%d presents=%d->%d presentSuccess=%d->%d\n",
+            admitted,fallback,failPresent,calls,arrowGpuCalls,
+            presents,arrowPresentCalls,presentSuccess,arrowPresentSuccess);
+        int gpuVerified=admitted&&fallback&&
+            arrowGpuCalls==calls+2&&arrowGpuSuccess==success+1&&
+            arrowGpuMaterialOnlyCalls==materialCalls+2&&
+            arrowPresentCalls==presents+1&&
+            arrowPresentSuccess==presentSuccess+(failPresent?0:1);
+        int benchmarkVerified=1;
+        if(getenv("FIRESTAFF_TEST_DM1_DEFAULT_GPU_BENCH"))
+            benchmarkVerified=probe_default_gpu_benchmark(&s,window,context);
+        dm1_modern_backend_register_present(NULL,NULL);
+        dm1_modern_backend_register_materials(NULL,NULL);
+        dm1_modern_backend_register(NULL,NULL);
+        dm1_modern_gl_destroy(&arrowGl);
+        SDL_GL_DestroyContext(context);SDL_DestroyWindow(window);
+        REQUIRE(gpuVerified&&benchmarkVerified,
+                "default GPU render and present callbacks retain both CPU fallbacks");
+        result=0;
+        goto done;
+#else
+        puts("SKIP GPU backend unavailable");result=77;goto done;
+#endif
+    }
     if(getenv("FIRESTAFF_DM1_WALL_DYNAMIC_PROBE")) {
         s.world.party.mapIndex=1;s.world.party.mapX=7;s.world.party.mapY=5;
         s.world.party.direction=1;s.world.newPartyMapIndex=1;

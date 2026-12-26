@@ -87,6 +87,7 @@ typedef struct Dm1ModernPrimitive {
     float width,height;
     uint8_t materialId;
     uint8_t sourceCreatureType; /* ReDMCSB creature ID; used only when kind is creature. */
+    uint8_t sourceMummyExtrusion; /* Opt-in GPU silhouette mesh; CPU keeps the cutout. */
     Dm1ModernTexture sprite; /* Optional reviewed art; neutral fallback otherwise. */
 } Dm1ModernPrimitive;
 
@@ -145,10 +146,12 @@ typedef struct Dm1ModernScene {
     float lightDirection[3];
     float lightColor[3];
     float lightIntensity;
+    float sourceCeilingBounce; /* Optional source-lit indirect irradiance. */
     float pointLightPosition[3];
     float pointLightColor[3];
     float pointLightIntensity;
     float pointLightRadius;
+    int pointLightPhysical; /* Inverse-square attenuation with a smooth radius cutoff. */
     float pointShadowSoftnessRadians; /* Optional 3-tap angular penumbra approximation. */
     float primitiveContactShadowStrength; /* Optional soft 2.5D floor shadow; 0 disables. */
     float creatureMeshDetailStrength; /* Optional procedural mesh normal/roughness detail, 0 disables. */

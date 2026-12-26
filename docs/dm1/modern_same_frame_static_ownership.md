@@ -178,3 +178,42 @@ all three source-lit surface flags, T447 combined static error was
 door-frame, button, Scroll, and Mummy masks. The large bright-entrance
 error shows that ceiling lighting and source art are still incomplete;
 this opt-in is not normal gameplay or DOSBox-X RGB parity.
+
+## Source-lit ceiling indirect term
+
+`FIRESTAFF_DM1_MODERN_SOURCE_CEILING_BOUNCE=1` also enables the ceiling
+base-color scale and derives an indirect irradiance term from the final
+F0098 ceiling pixels in the active PC34 palette. It adds `baseColor *
+clamp((meanRGB - 100) / 100, 0, 1)` before tone mapping in both CPU and GL
+shaders. This changes neither source ownership nor physical ray depth.
+It is a per-pose source lighting estimate; spatially varying ceiling
+irradiance remains open.
+
+In the isolated 448×272 PBR fixture, authenticated bootstrap ceiling
+RGB MAE fell from 95.805 to 51.915/255, and entrance-west fell from
+138.286 to 21.509/255 at the respective source-derived base scales.
+The dark T447 ceiling yields zero added irradiance. The original-media
+fixture checks that the rule improves both entrance views, and the GL
+fixture checks the resulting frame. This opt-in remains separate from
+normal gameplay and does not establish synchronized DOSBox-X parity.
+
+## V2.2 source-lit defaults
+
+The guarded V2.2 Modern scene requests wall, floor, and ceiling source
+RGB base-color scales and ceiling indirect light when no explicit scene
+setting is present. `FIRESTAFF_DM1_MODERN_3D=1` retains the diagnostic
+feature defaults. Each source-lit flag accepts `0` to disable its feature;
+`FIRESTAFF_DM1_MODERN_SOURCE_CEILING_LUMA=0` also disables implicit ceiling
+bounce, while an explicit bounce `1` enables both. The existing source
+surface gate and original presentation fallback still apply.
+
+With original PC34 T447 media and the general F0115 draw-receipt path,
+normal V2.2 source-lit presentation reduced static viewport RGB MAE from
+95.172 to 49.181/255. Wall, floor, and ceiling errors fell from 87.655,
+129.416, and 44.083 to 42.293, 68.007, and 29.342/255. The Mummy
+error stayed 28.270/255 and the HUD stayed unchanged. Explicit `0`
+overrides restored the old static error; the explicit scene diagnostic
+kept its prior defaults. At authenticated bootstrap and entrance-west
+poses, the isolated source-class fixture verified lower error for each
+surface and the hidden GL mask and color checks. These bounded captures
+do not establish full gameplay or synchronized DOSBox-X visual parity.

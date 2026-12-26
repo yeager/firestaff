@@ -724,23 +724,98 @@ branches were reverted. The original archive and unmodified 20-key
 profile were used throughout. The southern grave resource frontier
 therefore remains open.
 
-A short authenticated PC34 native-boot topology probe (without campaign
-movement) checked the nearby E842 Drumstick square. The original map5
-tiles at `(21,22)`, `(21,23)`, and `(21,24)` are wall records `0x00`,
-`0x00`, and `0x10`; `(22,23)` is corridor `0x38`, followed by teleporter
-`0xc0` at `(23,23)`. A direct western approach from the Eye corridor
-cannot pick up this ration across the wall column. The probe does not
-establish whether an eastern route can reach it before the Eye fight.
-Its temporary harness branch was reverted after the read-only check.
-The same static floor graph allows the closed-door approach from
-`(15,22)` straight north to `(15,14)`. Existing original-media lock
-assertions identify sensor202 there as the first Iron-key lock for Door75
-at `(16,13)`; the second carried Iron key opens Door76 at `(18,13)` via
-sensor172. With only these two doors treated as open and all other
-initially closed doors left shut, the static floor graph reaches E842
-from the east through `(23,23)`. This suggests a legal pre-Eye food
-detour using the two already owned Iron keys. The live route, lock costs,
-teleporter behavior, return to Door72, and HP safety remain unverified.
+A focused authenticated PC34 native-boot regression now checks the nearby
+E842 Drumstick (icon174, nutrition990) without campaign movement. The
+original map5 tiles `(21,22)`, `(21,23)`, and `(21,24)` form a wall
+column, so the Eye corridor has no direct western approach. A northward
+static route reaches Iron lock sensor202 at `(15,14)`; the first two
+owned Iron keys can open buttonless Doors75 and 76 through sensors202
+and 172. The eastern food entrance at `(23,23)` is **fake wall** `0xc0`,
+closed under source CLIKMENU.C collision (OPEN and IMAGINARY bits
+are both clear). The earlier description of this tile as a teleporter
+and the resulting two-door food-route inference were incorrect.
+
+Static graph cases leave every other initial door and fake wall shut:
+none of the seven cases with Door75, Door76, or fake wall `(23,23)`
+closed reaches E842. Only the hypothetical case with all three open
+reaches the food. Original sensor196 at `(24,20)` has type2/HOLD and
+targets that fake wall; sensor376 on `(22,22)` also targets it. This
+regression proves the initial topology and actuator ownership, not a
+public-input method to open the wall, eat the food, return to Door72,
+or survive the Eye. The pre-Eye food detour remains unverified.
+Local original-media log SHA-256:
+`54acc6e71b7b93bfa6fc0a06b915c8bbd28e8b8985dc37f29f3c2f38c11f3319`.
+
+A separate short original-media fixture recruited one original Hall
+champion, then placed a test-only party approach at `(24,21)`. Ordinary
+UP onto sensor196 `(24,20)` changed fake wall `(23,23)` from `0xc0` to
+`0xc4`; ordinary DOWN off the sensor returned it to `0xc0`. The loaded
+sensor's source F0276 C002 rule ignores an added object or projectile,
+so dropping or throwing a weight cannot hold it. The same rule accepts
+a creature entering and clears on departure. From a second test-only
+pose **inside** the food chamber `(22,23)`, an ordinary rendered click
+on wall sensor376 changed the wall `0xc0→0xc4`; ordinary eastward
+movement crossed it and left it open. Sensor376 is a SET exit reachable
+from the chamber side. These fixture poses do not establish a legal
+campaign ingress, creature lure, food pickup, or Eye survival.
+Fixture log SHA-256:
+`c83f84de685a1389432d19c4a1a7121f29b35d203504cfbfec9792a49cdcc30b`.
+
+A read-only native-boot group census located live Eye43 at `(18,22)`
+and Skeleton44 at `(18,17)`; no group began in the eastern pad corridor.
+On the initial map5 tile graph, Skeleton44 can connect to pad `(24,20)`
+only with Doors73, 75, and 76 open; Eye43 needs Doors72, 75, and 76.
+These are geometric possibilities, not observed full AI paths. ReDMCSB
+MOVESENS.C F0276 C002 permits a creature to hold sensor196, so a native
+creature lure is the remaining plausible public-input ingress. Its
+full traversal, combat cost, and timing have not been verified. Sensor376's
+Thing handle `0x8d78` places the clickable ornament on the south face
+of wall `(22,22)`, accessible from the food square inside the chamber.
+It is a wall-click SET actuator, not a throwable or persistent weight
+trigger. Census log SHA-256:
+`e93ea8f2f51fa0d60f5aacb4c0d2dbbb2b8172b55924335219963bca28d7e3c1`.
+The bounded pinned-PCRECOMP original FIRES decode of the map-backed
+F0275 wall-click candidate and its type-1 HOLD rejection is recorded in
+`docs/reference/pcrecomp_dm1_pc34_original_probe.md`; it does not bind
+F0276 or demonstrate a live creature lure.
+
+A bounded original-media Skeleton44 fixture now verifies two separate
+native AI effects. It recruits one original Hall champion, places the
+party at a test-only map4 stair approach, then uses ordinary stair input
+to enter map5 and initialize active creature AI. After a second
+test-only local approach pose, ordinary movement and the visible Door73
+button opened that door; Skeleton44 moved from its original chamber
+onto the door square `(16,17)` at T216 with the champion at HP47. For a
+sensor-specific check, the fixture explicitly relocates the **same
+original** C04 group to `(24,21)` through test-only F0267 and restarts
+its AI through F0180. An ordinary party step to `(24,19)` then led its
+native AI onto sensor196 `(24,20)` at T226; the due source tick T227
+opened fake wall `(23,23)` from `0xc0` to `0xc4`. This proves the live
+creature sensor path and a short public lure to the chamber door threshold.
+The long traversal between these positions was **not** played, and no
+Iron keys, food, HP, or RNG were installed. A continuous source-paid
+route and safe food pickup remain unverified. Fixture log SHA-256:
+`cd1c67ebfe346d07bc345f82b24ff24cfb21db59248f90e847908e2ef09f8b9e`.
+
+A stricter fixture used only one test-only starting pose at the map4
+stair `(5,25,E)`. Public input descended to map5 `(6,20,E)` and walked
+east to `(12,20,E)`. Original Door68 at `(13,20)` remained closed,
+buttonless, and nondestructible; an ordinary forward input could not
+cross it. The party remained at HP47 at T219. Source counter135 needs
+the recovered Riddle Room items before it can SET this door, so this
+short one-champion setup cannot reach Door73 or Skeleton44 without
+playing that prerequisite. This is a route prerequisite, not a proof
+that the full campaign cannot lure the Skeleton. Log SHA-256:
+`7386c5d01af23f315c307ba2fb014d02b3579b4e4cb28bc226f5e1f338d5a4dc`.
+
+In a separate Door73 fixture with a second test-only local pose,
+Skeleton44 entered the door square `(16,17)` at T216. The party then
+used an ordinary immediate north sidestep from `(15,17)` to `(15,16)`;
+over the next 64 native ticks, Skeleton44 returned inside the room and
+never occupied western corridor `(15,17)`. This bounds that specific
+lure timing and direction only. Its temporary assertion was removed;
+diagnostic log SHA-256:
+`20bc119641dc1f5737bf706371a5fb119e5b2de37b1477bb3f23acbaff2257b3`.
 
 ## Earlier map3 food and mandatory Iron locks
 

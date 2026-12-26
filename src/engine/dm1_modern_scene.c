@@ -633,8 +633,14 @@ static void shade(const Dm1ModernScene *s,unsigned id,const float geometryN[3],
     pointDistance>0.0001f&&
     pointDistance<s->pointLightRadius){
   float falloff=1.0f-pointDistance/s->pointLightRadius;
+  float attenuation=falloff*falloff;
+  if(s->pointLightPhysical){
+   float ratio=pointDistance/s->pointLightRadius;
+   float window=1.0f-ratio*ratio*ratio*ratio;
+   attenuation=window*window/fmaxf(pointDistance*pointDistance,0.0625f);
+  }
   unit(point);
-  pointFactor=falloff*falloff*limit(dot(normal,point),0.0f,1.0f)*
+  pointFactor=attenuation*limit(dot(normal,point),0.0f,1.0f)*
       fmaxf(0.0f,s->pointLightIntensity)*
       (pointShadow?point_shadow_visibility(s,pointShadow,position):1.0f);
   if(pointFactor>0.0f){
@@ -679,7 +685,9 @@ static void shade(const Dm1ModernScene *s,unsigned id,const float geometryN[3],
       (4.0f*ndotv*pointNl+0.0001f);
   pointSpecular=pointSpecularFactor*s->pointLightColor[c]*pointFactor;
   }
-  out[c]=(direct+ambient+pointDirect+pointSpecular)*(1.0f-fog)+
+  float ceilingBounce=id==7u?
+      base[c]*fmaxf(0.0f,s->sourceCeilingBounce):0.0f;
+  out[c]=(direct+ambient+pointDirect+pointSpecular+ceilingBounce)*(1.0f-fog)+
       s->environmentColor[c]*fog;
  }
  if(s->atmosphere.density>0.0f&&s->atmosphere.maxOpacity>0.0f){

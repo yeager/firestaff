@@ -2,7 +2,11 @@
 
 The existing CPU bright-pass adds a highlight only to its four cardinal neighbors. A one-pixel highlight therefore produces a detached plus-shaped halo: the source and diagonal pixels receive no bloom. The new `Dm1ModernPostFx.gaussianBloom` mode uses a normalized 3×3 `[1,2,1] × [1,2,1] / 16` kernel. It includes the source pixel and diagonals while preserving total bright-pass energy. The existing threshold, bloom strength, contact AO, motion blur, and tone mapping remain the same.
 
-The mode is exposed only when `FIRESTAFF_DM1_MODERN_BLOOM_GAUSSIAN=1` is set along with the Modern 3D preview. It defaults off. The optional GPU presenter uses the same Gaussian bright-pass when both its own opt-in flag and Gaussian bloom are set. Without Gaussian bloom, both presenters retain the legacy four-neighbor kernel. The source scene, HUD, gameplay, classic rendering, and unsupported-art guards are unchanged.
+Ordinary V2.2 Modern selection uses Gaussian bloom by default. Set
+`FIRESTAFF_DM1_MODERN_BLOOM_GAUSSIAN=0` to retain the four-neighbor kernel.
+Explicit scene diagnostics retain the previous opt-in behavior. CPU and GPU
+presentation use the same setting. Source ownership, HUD and gameplay remain
+unchanged.
 
 The 7×7 HDR impulse test checks the legacy cardinal output and the new footprint. With source HDR 4 and strength 0.12, the new center receives 4.12, each cardinal neighbor 0.06, and each diagonal 0.03; total added radiance is 0.48. A local 448×272, 60-pass CPU benchmark with one bright pixel per 97 pixels, contact AO 0.15, and motion blur 0.20 measured 1.273 ms/frame for the legacy postprocess and 1.971 ms/frame for Gaussian mode. This ~0.70 ms optional cost is a reason to keep the new mode gated until live frame budget and GPU parity are assessed. The benchmark excludes scene render and presentation.
 

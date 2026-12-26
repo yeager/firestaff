@@ -23,7 +23,24 @@
 #include "dm1_v1_center_door_render_pc34_compat.h"
 #ifdef FIRESTAFF_T447_GL
 #include "dm1_modern_gl.h"
+#include "dm1_modern_backend_registry.h"
 #include <SDL3/SDL.h>
+#include <stdlib.h>
+static int mummyMeshGpuCalls, mummyMeshGpuSuccess, mummyMeshGpuScene;
+static int mummy_mesh_gpu_render(void *user, const Dm1ModernScene *scene,
+    const Dm1ModernCamera *camera, uint64_t revision, Dm1ModernFrame *frame)
+{
+    Dm1ModernGl *gl = (Dm1ModernGl *)user;
+    (void)revision;
+    ++mummyMeshGpuCalls;
+    for (int i = 0; i < scene->primitiveCount; ++i)
+        mummyMeshGpuScene += scene->primitives[i].sourceMummyExtrusion != 0;
+    if (getenv("FIRESTAFF_DM1_T447_MUMMY_MESH_FORCE_GPU_FAIL")) return 0;
+    int ok = dm1_modern_gl_upload_materials(gl, scene) &&
+        dm1_modern_gl_render(gl, scene, camera, frame);
+    mummyMeshGpuSuccess += ok;
+    return ok;
+}
 #endif
 
 #include <stdio.h>
@@ -459,6 +476,7 @@ static int verify_t447_frame_gpu(const Dm1ModernScene *scene,
     unsigned long long ldrError = 0;
     unsigned nonfinite = 0;
     unsigned sourceClassMismatch = 0;
+    unsigned meshDepthChanged = 0, meshNormalChanged = 0;
     clock_t start;
     int ok = 0;
     int stage = 0;
@@ -496,6 +514,14 @@ static int verify_t447_frame_gpu(const Dm1ModernScene *scene,
         if (id == 14) ++counts[1];
         if (id == 13) ++counts[2];
         if (id == 6) ++counts[3];
+        if (scene->primitiveCount > 0 &&
+            scene->primitives[0].sourceMummyExtrusion && id == 6) {
+            meshDepthChanged += fabsf(frame.depth[i] - cpu->depth[i]) > 0.001f;
+            meshNormalChanged += fabsf(frame.normalXyz[i * 3] -
+                cpu->normalXyz[i * 3]) > 0.05f ||
+                fabsf(frame.normalXyz[i * 3 + 2] -
+                    cpu->normalXyz[i * 3 + 2]) > 0.05f;
+        }
         if ((id == 15 || id == 14 || id == 13 || id == 6 ||
              expected == 15 || expected == 14 ||
              expected == 13 || expected == 6) && id != expected)
@@ -557,11 +583,18 @@ static int verify_t447_frame_gpu(const Dm1ModernScene *scene,
            hdrError / (N * 3.0),
            (double)ldrError / (N * 3.0), nonfinite,
            1000.0 * (double)(clock() - start) / (CLOCKS_PER_SEC * 20.0));
+    if (scene->primitiveCount > 0 &&
+        scene->primitives[0].sourceMummyExtrusion)
+        printf("T447 Mummy mesh depth_changed=%u normal_changed=%u\n",
+               meshDepthChanged, meshNormalChanged);
     ok = !nonfinite && (strict != 2 || (counts[0] == 438u * 4u &&
         counts[1] == 240u && counts[2] == 16u &&
         counts[3] == 1880u * 4u && !mismatches)) &&
         (strict != 1 || (counts[0] == 4916u * 4u && counts[1] == 240u &&
-        counts[2] == 16u && counts[3] == 1880u * 4u && !mismatches));
+        counts[2] == 16u && counts[3] == 1880u * 4u && !mismatches)) &&
+        (!scene->primitiveCount || !scene->primitives[0].sourceMummyExtrusion ||
+         fabsf(camera->yawRadians - 1.570796327f) < 0.1f ||
+         (meshDepthChanged && meshNormalChanged));
 done:
     if (!ok) fprintf(stderr, "Modern GL diagnostic stage=%d: %s\n",
                      stage, SDL_GetError());
@@ -751,6 +784,7 @@ static int measure_entrance_surface_color(const char *pose,
     float base[3];
     double sourceMean = 0.0;
     unsigned surfaceChannels = 0;
+    double ceilingBaselineMae = 0.0;
     int ok = 0;
     if (!modern || !owner) goto done;
     M11_GameView_Draw(state, indexed, 320, 200);
@@ -760,10 +794,13 @@ static int measure_entrance_surface_color(const char *pose,
     camera->fieldOfViewRadians = 1.10f;
     scene->sourceSurfaceOwner = owner;
     scene->sourceSurfaceOwnerStride = 224u;
-    for (int step = 0; step < 8; ++step) {
-        float scale = step == 7 ?
+    for (int step = 0; step < (sourceClass == 3u ? 13 : 8); ++step) {
+        float scale = step >= 7 ?
             fminf(1.5f, fmaxf(0.2f, (float)sourceMean / 100.0f)) :
             0.2f + 0.2f * step;
+        scene->sourceCeilingBounce = step == 12 ?
+            fminf(1.0f, fmaxf(0.0f, ((float)sourceMean - 100.0f) / 100.0f)) :
+            step >= 8 ? (step - 7) * 0.3f : 0.0f;
         unsigned long long error = 0;
         unsigned long long sourceSum = 0, modernSum = 0;
         for (int c = 0; c < 3; ++c)
@@ -786,20 +823,29 @@ static int measure_entrance_surface_color(const char *pose,
                 ++surfaceChannels;
             }
         }
-        printf("ENTRANCE_SURFACE class=%s pose=%s light=%d scale=%.2f RGB_MAE=%.3f "
+        sourceMean = (double)sourceSum / surfaceChannels;
+        if (sourceClass == 3u && step == 7)
+            ceilingBaselineMae = (double)error / surfaceChannels;
+        if (sourceClass == 3u && step == 12 &&
+            (double)error / surfaceChannels >= ceilingBaselineMae)
+            goto restore;
+        printf("ENTRANCE_SURFACE class=%s pose=%s light=%d scale=%.2f "
+               "bounce=%.2f RGB_MAE=%.3f "
                "source_mean=%.2f modern_mean=%.2f\n",
                label, pose, M11_GameView_GetDungeonPaletteIndex(state), scale,
+               scene->sourceCeilingBounce,
                (double)error / surfaceChannels,
-               (double)sourceSum / surfaceChannels,
+               sourceMean,
                (double)modernSum / surfaceChannels);
-        sourceMean = (double)sourceSum / surfaceChannels;
 #ifdef FIRESTAFF_T447_GL
-        if (step == 7 && !verify_t447_frame_gpu(scene, camera, frame, 0, NULL))
+        if ((step == 7 || step == 10 || step == 12) &&
+            !verify_t447_frame_gpu(scene, camera, frame, 0, NULL))
             goto restore;
 #endif
     }
     ok = surfaceChannels != 0u;
 restore:
+    scene->sourceCeilingBounce = 0.0f;
     scene->sourceSurfaceOwner = NULL;
     scene->sourceSurfaceOwnerStride = 0;
     for (int c = 0; c < 3; ++c)
@@ -1541,6 +1587,8 @@ static int verify_public_mummy_modern_art_probe(M11_GameViewState* state)
             &camera, 1.0f, receipt.destinationX, receipt.destinationY,
             SW, SH, 10, &texture, &primitive) ||
         !dm1_modern_scene_add_primitive(scene, &primitive)) goto done;
+    if (getenv("FIRESTAFF_DM1_T447_MUMMY_MESH_PROBE"))
+        scene->primitives[0].sourceMummyExtrusion = 1u;
     if (compositeProbe) {
         unsigned short doorThing = F0511_DUNGEON_GetSquareFirstThing_Compat(
             state->world.dungeon, state->world.things, 1, 6, 1);
@@ -1732,6 +1780,14 @@ static int verify_public_mummy_modern_art_probe(M11_GameViewState* state)
     if (frameSceneProbe && !verify_t447_frame_gpu(scene, &camera, &modern,
             1, NULL))
         goto done;
+    if (frameSceneProbe && scene->primitives[0].sourceMummyExtrusion) {
+        Dm1ModernCamera sideCamera = camera;
+        sideCamera.yawRadians -= 0.25f;
+        sideCamera.previousYawRadians = sideCamera.yawRadians;
+        if (!dm1_modern_scene_render(scene, &sideCamera, &modern) ||
+            !verify_t447_frame_gpu(scene, &sideCamera, &modern, 0, NULL) ||
+            !dm1_modern_scene_render(scene, &camera, &modern)) goto done;
+    }
 #endif
     beforeOverlay = malloc((size_t)W * H * 4u);
     if (!beforeOverlay) goto done;
@@ -2242,6 +2298,12 @@ static int capture_t447_live_modern(M11_GameViewState *state,
     unsigned floorChannels = 0;
     unsigned hudChanged = 0;
     unsigned int mummyW = 0, mummyH = 0;
+#ifdef FIRESTAFF_T447_GL
+    Dm1ModernGl meshGl = {0};
+    SDL_Window *meshWindow = NULL;
+    SDL_GLContext meshContext = NULL;
+    int meshHostProbe = getenv("FIRESTAFF_DM1_T447_MUMMY_MESH_HOST_PROBE") != NULL;
+#endif
     int width = 0, height = 0, ok = 0, stage = 0;
     int oldMode;
     char imagePath[1024], classicPath[1024];
@@ -2259,6 +2321,48 @@ static int capture_t447_live_modern(M11_GameViewState *state,
         M11_Render_SetIndexedPaletteRgb6(sourcePaletteRgb6) != M11_RENDER_OK)
         goto done;
     M11_GameView_Draw(state, indexed, SW, SH);
+    if (getenv("FIRESTAFF_DM1_CROSS_LANE_PROBE")) {
+        static unsigned char floorMask[224u*136u],creatureMask[224u*136u];
+        memset(floorMask,0,sizeof(floorMask));memset(creatureMask,0,sizeof(creatureMask));
+        unsigned floorCount=M11_GameView_GetDm1FloorItemDrawCount();
+        unsigned creatureCount=M11_GameView_GetDm1CreatureDrawCount();
+        unsigned projectileCount=M11_GameView_GetDm1ProjectileDrawCount();
+        unsigned floorLastSequence=0,creatureSequence=0;
+        fprintf(stderr,"CROSS_LANE_T447 counts floor=%u creature=%u projectile=%u\n",
+            floorCount,creatureCount,projectileCount);
+        for(unsigned n=0;n<floorCount;n++) {
+            M11_Dm1FloorItemHostPresentationReceipt r={0};
+            static unsigned char pixels[224u*136u*4u];unsigned w=0,h=0;
+            if(!M11_GameView_CopyDm1FloorItemDrawProjectedRgba(state,n,&r,pixels,
+                sizeof(pixels),&w,&h))goto done;
+            {
+                if(r.drawSequence<=floorLastSequence)goto done;
+                floorLastSequence=r.drawSequence;
+                fprintf(stderr,"CROSS_LANE_T447 floor%u seq%u thing%04x rect%d,%d %ux%u\n",
+                    n,r.drawSequence,r.sourceThing,r.destinationX,r.destinationY,w,h);
+                for(unsigned y=0;y<h;y++)for(unsigned x=0;x<w;x++)if(pixels[(y*w+x)*4u+3u])
+                    floorMask[(size_t)(r.destinationY-33+(int)y)*224u+r.destinationX+x]=1u;
+            }
+        }
+        for(unsigned n=0;n<creatureCount;n++) {
+            M11_Dm1CreatureHostPresentationReceipt r={0};
+            static unsigned char pixels[224u*136u*4u];unsigned w=0,h=0;
+            if(!M11_GameView_CopyDm1CreatureDrawProjectedRgba(state,n,&r,pixels,
+                sizeof(pixels),&w,&h))goto done;
+            {
+                creatureSequence=r.drawSequence;
+                fprintf(stderr,"CROSS_LANE_T447 creature%u seq%u group%04x rect%d,%d %ux%u\n",
+                    n,r.drawSequence,r.groupThing,r.destinationX,r.destinationY,w,h);
+                for(unsigned y=0;y<h;y++)for(unsigned x=0;x<w;x++)if(pixels[(y*w+x)*4u+3u])
+                    creatureMask[(size_t)(r.destinationY-33+(int)y)*224u+r.destinationX+x]=1u;
+            }
+        }
+        unsigned overlap=0;for(size_t at=0;at<sizeof(floorMask);at++)overlap+=floorMask[at]&&creatureMask[at];
+        fprintf(stderr,"CROSS_LANE_T447 overlap=%u\n",overlap);
+        if(floorCount!=4u||creatureCount!=1u||projectileCount||
+           floorLastSequence!=4u||creatureSequence!=5u||overlap!=77u)
+            goto done;
+    }
     stage = 1;
     if (!M11_GameView_CopyDm1ModernStaticOwnership(
             state, owner, sizeof(owner)) ||
@@ -2271,8 +2375,47 @@ static int capture_t447_live_modern(M11_GameViewState *state,
             indexed, SW, SH, classic, W * 4) ||
         M11_Render_PresentRGBA(classic, W, H) != M11_RENDER_OK ||
         !M11_Screenshot_CapturePresentedRGBA(captureDir, classicPath,
-            (int)sizeof(classicPath)) ||
-        !M11_MainLoop_TestPresentDm1ModernScene(state, indexed)) goto done;
+            (int)sizeof(classicPath))) goto done;
+#ifdef FIRESTAFF_T447_GL
+    if (meshHostProbe) {
+        if (!SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3) ||
+            !SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 3) ||
+            !SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK,
+                SDL_GL_CONTEXT_PROFILE_CORE)) goto done;
+        meshWindow = SDL_CreateWindow("T447 Mummy mesh host", 448, 272,
+            SDL_WINDOW_OPENGL | SDL_WINDOW_HIDDEN);
+        if (!meshWindow || !(meshContext = SDL_GL_CreateContext(meshWindow)) ||
+            !dm1_modern_gl_create(&meshGl, 448, 272)) goto done;
+        mummyMeshGpuCalls = mummyMeshGpuSuccess = mummyMeshGpuScene = 0;
+        dm1_modern_backend_register(mummy_mesh_gpu_render, &meshGl);
+    }
+#endif
+    if (!M11_MainLoop_TestPresentDm1ModernScene(state, indexed)) goto done;
+#ifdef FIRESTAFF_T447_GL
+    if (meshHostProbe) {
+        uint16_t *ids = malloc(448u * 272u * sizeof(*ids));
+        unsigned maskMismatch = 0;
+        int forceFail = getenv("FIRESTAFF_DM1_T447_MUMMY_MESH_FORCE_GPU_FAIL") != NULL;
+        printf("T447 Mummy mesh host GPU calls=%d success=%d mesh=%d\n",
+               mummyMeshGpuCalls, mummyMeshGpuSuccess, mummyMeshGpuScene);
+        if (!ids || !mummyMeshGpuCalls || !mummyMeshGpuScene ||
+            (!forceFail && !mummyMeshGpuSuccess) ||
+            (forceFail && mummyMeshGpuSuccess) ||
+            !M11_MainLoop_TestCopyDm1ModernMaterialIds(ids, 448u * 272u)) {
+            free(ids); goto done;
+        }
+        for (int y = 0; y < 272; ++y) for (int x = 0; x < 448; ++x) {
+            int sx = x / 2 - 80, sy = y / 2 - 29;
+            int source = sx >= 0 && sx < 64 && sy >= 0 && sy < 82 &&
+                mummyRgba[((size_t)sy * 64u + (size_t)sx) * 4u + 3u] != 0;
+            maskMismatch += (ids[(size_t)y * 448u + (size_t)x] == 6u) != source;
+        }
+        printf("T447 Mummy mesh host mask_mismatch=%u forced_fallback=%d\n",
+               maskMismatch, forceFail);
+        free(ids);
+        if (maskMismatch) goto done;
+    }
+#endif
     stage = 3;
     modern = M11_Render_GetPresentedRGBA(&width, &height);
     if (!modern || width != W || height != H) goto done;
@@ -2332,6 +2475,14 @@ static int capture_t447_live_modern(M11_GameViewState *state,
          (floorChannels && (double)floorError / floorChannels < 75.0));
 done:
     if (!ok) fprintf(stderr, "T447 live Modern capture stage=%d\n", stage);
+#ifdef FIRESTAFF_T447_GL
+    if (meshHostProbe) {
+        dm1_modern_backend_register(NULL, NULL);
+        dm1_modern_gl_destroy(&meshGl);
+        if (meshContext) SDL_GL_DestroyContext(meshContext);
+        if (meshWindow) SDL_DestroyWindow(meshWindow);
+    }
+#endif
     free(classic);
     M11_Render_Shutdown();
     state->presentationMode = oldMode;
