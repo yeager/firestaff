@@ -714,7 +714,23 @@ static float wall_hit(const Dm1ModernScene *s,float x,float z,float dx,float dz,
   float distance;int side;
   if(edgeX<edgeZ){distance=edgeX;edgeX+=deltaX;cx+=sx;side=0;}
   else{distance=edgeZ;edgeZ+=deltaZ;cz+=sz;side=1;}
-  if(cx<0||cz<0||cx>=DM1_MODERN_GRID_SIZE||cz>=DM1_MODERN_GRID_SIZE)break;
+  if(cx<0||cz<0||cx>=DM1_MODERN_GRID_SIZE||cz>=DM1_MODERN_GRID_SIZE){
+   int previousX=cx-(side==0?sx:0),previousZ=cz-(side==1?sz:0);
+   /* F0151 supplies a virtual wall beyond an open source boundary. The GL
+    * mesh emits this face for source-owned views; the ray marcher must stop
+    * at the same plane instead of shading floor outside the dungeon. */
+   if(s->sourceSurfaceOwner&&previousX>=0&&previousZ>=0&&
+      previousX<DM1_MODERN_GRID_SIZE&&previousZ<DM1_MODERN_GRID_SIZE&&
+      !s->solid[previousZ][previousX]){
+    *hitX=x+dx*distance;*hitZ=z+dz*distance;
+    n[0]=side==0?-(float)sx:0.0f;n[1]=0.0f;
+    n[2]=side==1?-(float)sz:0.0f;
+    *material=0;*isDoor=0;
+    *doorLocal=side==0?*hitZ-previousZ:*hitX-previousX;
+    return distance;
+   }
+   break;
+  }
   if(s->solid[cz][cx]){
    if(s->sourceClass[cz][cx]==4&&s->sourceDoor[cz][cx].present&&
       (((s->sourceDoor[cz][cx].rawSquare&0x08)!=0)==viewWestEast))

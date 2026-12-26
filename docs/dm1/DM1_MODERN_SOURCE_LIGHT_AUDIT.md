@@ -9,7 +9,7 @@ both dark and torch-lit source views before it can become a default.
 | --- | ---: | ---: | --- | --- |
 | Mummy T447, map 1 `(6,0,S)` | 0 | 5 | Yes | Static MAE 49.181/255; floor 68.007 |
 | Mummy T448, map 1 `(5,0,S)` | 0 | 5 | Guarded opt-in | Viewport MAE 40.410/255; floor 67.116 |
-| HoC stair descent with the original equipped torch, map 1 `(3,1,N)` | 100 | 0 | Guarded CPU opt-in | Viewport MAE 32.740/255 |
+| HoC stair descent with the original equipped torch, map 1 `(3,1,N)` | 100 | 0 | Guarded CPU opt-in | Viewport MAE 34.372/255 after boundary geometry fix |
 
 T448 has 91,496 wall pixels at MAE 35.928, 20,584 floor pixels at
 MAE 67.116, and 9,776 ceiling pixels at MAE 26.125. CPU and GPU Modern
@@ -36,12 +36,39 @@ exempts only this door at party `(3,1,N)` with original light 100 and palette
 0. With the flag unset, the host still declines the pose.
 
 The guarded view keeps the GPU door-depth fallback. In a private GPU trial,
-allowing this closed side door produced 5,376 CPU/GPU material-ID mismatches
-and viewport RGB MAE 12.393 between backends. The production guard therefore
-admits CPU presentation only. The original-media test requests GPU, registers
-a backend, verifies that it is not called, and checks exact CPU output with
-and without the registered backend. HUD pixels and material IDs remain
-exact in that fallback, and source-to-CPU viewport MAE is 32.740.
+allowing this closed side door initially produced 5,376 CPU/GPU material-ID
+mismatches and viewport RGB MAE 12.393 between backends. The production guard
+still admits CPU presentation only. The original-media test requests GPU,
+registers a backend, verifies that it is not called, and checks exact CPU
+output with and without the registered backend. HUD pixels and material IDs
+remain exact in that fallback.
+
+The initial private GPU trial localized all 5,376 mismatches to CPU floor material 1
+versus GPU wall material 0, in two symmetric outer bands at viewport
+`x=0..447, y=136..203`. They contain source palette indices `0x10`,
+`0x12`, `0x13`, `0x15`, `0x1c`, `0x1d`, and `0x1f`. None of these pixels
+changes when the original floor graphic G78 is perturbed and the source view
+is redrawn, although G78 changes 7,100 pixels elsewhere. The same-frame
+static ownership feed classifies all mismatch pixels as unassigned. On this
+region alone, source-to-CPU RGB MAE is 95.341/255 and source-to-GPU MAE is
+102.451/255. The mismatch was an oblique wall/floor depth-order difference.
+
+An independent bounded scene with the HoC camera `(3.5,1.5,N)`, open north
+edge, flanking walls, source ownership, and a stair cell showed the geometric
+cause. The outer ray crosses the north boundary at depth 1.5 while its floor
+intersection lies at depth 5.295. GL already emits ReDMCSB F0151's virtual
+boundary wall; the CPU marcher had returned an infinite wall distance when
+it left the grid. Before the fix, the synthetic screen band had 30,464
+CPU/GPU material mismatches. The CPU now stops at the same virtual wall only
+when source ownership is present. The synthetic band has zero mismatches,
+with both backends reporting wall material 0 and depth 1.5. Without source
+ownership, CPU still reports floor in this synthetic view.
+
+The private original-media GPU trial now has zero CPU/GPU material-ID
+mismatches; viewport RGB MAE between backends is 1.415. CPU source RGB MAE
+for the full viewport rises from 32.740 to 34.372, so this geometry correction
+is not a color calibration. GPU side-door admission remains blocked pending
+complete source writer and shading parity. The CPU fallback stays in place.
 
 Reproduce the dark-view comparison with the original PC34 archive using
 `FIRESTAFF_DM1_T447_MODERN_ART_PROBE=1` plus

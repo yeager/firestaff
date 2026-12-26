@@ -193,6 +193,16 @@ if(TARGET SDL3::SDL3 AND OpenGL_FOUND)
         add_test(NAME dm1_modern_gl_smoke COMMAND test_dm1_modern_gl)
         set_tests_properties(dm1_modern_gl_smoke PROPERTIES
             LABELS "dm1;modern;gpu" SKIP_RETURN_CODE 77)
+        add_executable(test_dm1_modern_virtual_boundary_gl
+            tests/test_dm1_modern_virtual_boundary_gl.c
+            src/engine/dm1_modern_scene.c)
+        target_link_libraries(test_dm1_modern_virtual_boundary_gl PRIVATE
+            firestaff_dm1_modern_gl SDL3::SDL3 m)
+        add_test(NAME dm1_modern_virtual_boundary_gl
+            COMMAND test_dm1_modern_virtual_boundary_gl)
+        set_tests_properties(dm1_modern_virtual_boundary_gl PROPERTIES
+            LABELS "dm1;modern;gpu;geometry" SKIP_RETURN_CODE 77
+            ENVIRONMENT "SDL_VIDEODRIVER=offscreen")
         add_executable(test_dm1_modern_door_occlusion
             tests/test_dm1_modern_door_occlusion.c
             src/engine/dm1_modern_scene.c)
