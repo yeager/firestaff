@@ -35,6 +35,7 @@ static uint16_t g_dm2_music_ticks_per_quarter = 96u;
 static int g_dm2_music_volume_0_128 = 128;
 static int g_dm2_host_music_volume = 128;
 static int g_dm2_source_music_level = 7;
+static unsigned g_dm2_source_sfx_level = 7u;
 /* The source MIDI player consumes each event once as its playhead crosses
  * the event tick.  Keep this clock separate from the host's frame clock so
  * repeated M11 idle calls cannot resend the already-consumed prefix. */
@@ -197,6 +198,20 @@ void dm2_v1_sound_set_source_music_level(unsigned level)
 int dm2_v1_sound_get_music_output_volume(void)
 {
     return g_dm2_music_volume_0_128;
+}
+
+void dm2_v1_sound_set_source_sfx_level(unsigned level)
+{
+    g_dm2_source_sfx_level = level > 7u ? 7u : level;
+}
+
+uint8_t dm2_v1_sound_scale_source_sfx(uint8_t attenuation, unsigned level)
+{
+    /* SKULLWIN/c_sfx.cpp:68 uses 255 - 36 * (7 - vol) for its
+     * master gain. Spatial attenuation is already applied by R_928. */
+    if (level > 7u) level = 7u;
+    if (level == 0u) return 0u;
+    return (uint8_t)(((unsigned)attenuation * (3u + 36u * level) + 127u) / 255u);
 }
 
 static int dm2_inspect_smf_track(const uint8_t *data,
@@ -1497,7 +1512,9 @@ int dm2_v1_sound_play_gdat_entry_positional(
                                           (unsigned)slot,
                                           g_dm2_sound_voices[slot].pcm,
                                           pcm_receipt.sample_count,
-                                          receipt.attenuation)) {
+                                          dm2_v1_sound_scale_source_sfx(
+                                              receipt.attenuation,
+                                              g_dm2_source_sfx_level))) {
         free(g_dm2_sound_voices[slot].pcm);
         memset(&g_dm2_sound_voices[slot], 0, sizeof(g_dm2_sound_voices[slot]));
         receipt.rejected_backend_not_ready = 1u;

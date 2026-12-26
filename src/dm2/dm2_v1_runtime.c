@@ -7100,6 +7100,7 @@ int dm2_v1_runtime_commit_source_game_load(DM2_V1_BootProfile *boot_profile)
     rt->source_option_mode_b = candidate->source_option_mode_b;
     rt->sound_queue.master_sfx_volume =
         rt->source_option_mode_a > 7u ? 7 : rt->source_option_mode_a;
+    dm2_v1_sound_set_source_sfx_level(rt->sound_queue.master_sfx_volume);
     dm2_v1_sound_set_source_music_level(rt->source_option_mode_b);
     rt->source_last_champion_tick = candidate->source_last_champion_tick;
     rt->source_experience_window_tick =
@@ -30983,8 +30984,10 @@ int dm2_v1_runtime_set_sound_mode(unsigned int bank, unsigned int value)
     /* SKWINDOS/dm2byc.cpp:186-199 and dm2byh.cpp:4702-4717. */
     if (bank == 0u) {
         rt->source_option_mode_a = (uint8_t)value;
-        if (rt->sound_queue.sound_enabled)
+        if (rt->sound_queue.sound_enabled) {
             rt->sound_queue.master_sfx_volume = (int)value;
+            dm2_v1_sound_set_source_sfx_level(value);
+        }
     } else {
         rt->source_option_mode_b = (uint8_t)value;
         dm2_v1_sound_set_source_music_level(value);

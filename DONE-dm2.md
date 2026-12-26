@@ -4,8 +4,9 @@ SKWINDOS R_5BFB and SKULLWIN DM2_SOUND3 assign separate SFX and music levels.
 Restoring a session and changing the DOS dialog now update the runtime SFX
 queue level and the music backend gain. Host music volume remains independent.
 The authentic DOS M11 regression clicks both controls and checks composed
-music gain at two host volumes. SFX attenuation and source music stop/restart
-behavior remain unverified.
+music gain at two host volumes. The SFX backend now applies the source level using SKULLWIN/c_sfx.cpp's
+gain formula after spatial attenuation. The regression checks gain arithmetic.
+Audible output and source music stop/restart behavior remain unverified.
 
 ## DM2 DOS restored character-sheet mode icon
 

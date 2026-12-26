@@ -4875,6 +4875,13 @@ static int dos_resume_option_mode_fixture(
                     goto done;
                 }
             }
+            if (!dm2_v1_runtime_get_sound_modes(&a, &b) ||
+                dm2_v1_sound_scale_source_sfx(127u, a) != 55u ||
+                dm2_v1_sound_scale_source_sfx(127u, 0u) != 0u ||
+                dm2_v1_sound_scale_source_sfx(127u, 7u) != 127u) {
+                fputs("sound dialog SFX gain scaling failed\n", stderr);
+                goto done;
+            }
             dm2_v1_sound_set_music_volume(64);
             if (dm2_v1_sound_get_music_output_volume() != 18) {
                 fputs("sound dialog music output level failed\n", stderr);
