@@ -55,7 +55,6 @@ int csb_v22_gl_session_open(
     SDL_Window *previous_window;
     SDL_GLContext previous_context;
     int major, minor, profile_mask;
-    size_t bytes;
     int opened;
     if (!session || session->state || !profile || !active_palette_rgb6 ||
         width < 1 || height < 1 || width > 4096 || height > 4096 ||
@@ -64,11 +63,8 @@ int csb_v22_gl_session_open(
         !SDL_GL_GetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, &minor) ||
         !SDL_GL_GetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, &profile_mask))
         return 0;
-    bytes = (size_t)width * (size_t)height * 4u;
     state = (CSB_V22_GLSessionState *)calloc(1, sizeof(*state));
     if (!state) return 0;
-    state->rgba = (uint8_t *)malloc(bytes);
-    if (!state->rgba) { free(state); return 0; }
     state->width = width;
     state->height = height;
     previous_window = SDL_GL_GetCurrentWindow();
@@ -109,14 +105,14 @@ int csb_v22_gl_session_open(
     return 1;
 }
 
-int csb_v22_gl_session_draw(
+static int session_draw(
     CSB_V22_GLSession *session,
     const CSB_V1_BootProfile *profile,
     const CSB_V1_RuntimeProfile *runtime,
     const uint8_t active_palette_rgb6[16][3],
     const float view_projection[16],
     uint8_t *output_rgba, size_t output_size, int output_stride,
-    int *out_quads)
+    int *out_quads, int transient)
 {
     CSB_V22_GLSessionState *state = session
         ? (CSB_V22_GLSessionState *)session->state : NULL;
@@ -130,22 +126,49 @@ int csb_v22_gl_session_draw(
     row_bytes = (size_t)state->width * 4u;
     if (output_size < (size_t)(state->height - 1) *
                       (size_t)output_stride + row_bytes) return 0;
+    if (!transient && !state->rgba) {
+        state->rgba = (uint8_t *)malloc(row_bytes * (size_t)state->height);
+        if (!state->rgba) return 0;
+    }
     previous_window = SDL_GL_GetCurrentWindow();
     previous_context = SDL_GL_GetCurrentContext();
     if ((previous_context && !previous_window) ||
         !SDL_GL_MakeCurrent(state->window, state->context)) return 0;
     drawn = csb_v22_gl_viewport_draw(
         &state->viewport, profile, runtime, active_palette_rgb6,
-        view_projection, state->rgba,
-        (size_t)state->width * state->height * 4u,
-        state->width * 4, &quads);
+        view_projection, transient ? output_rgba : state->rgba,
+        transient ? output_size : row_bytes * (size_t)state->height,
+        transient ? output_stride : state->width * 4, &quads);
     if (!restore_context(previous_window, previous_context, state->window) ||
         !drawn) return 0;
-    for (row = 0; row < state->height; ++row)
-        memcpy(output_rgba + (size_t)row * output_stride,
-               state->rgba + (size_t)row * row_bytes, row_bytes);
+    if (!transient)
+        for (row = 0; row < state->height; ++row)
+            memcpy(output_rgba + (size_t)row * output_stride,
+                   state->rgba + (size_t)row * row_bytes, row_bytes);
     *out_quads = quads;
     return 1;
+}
+
+int csb_v22_gl_session_draw(
+    CSB_V22_GLSession *session, const CSB_V1_BootProfile *profile,
+    const CSB_V1_RuntimeProfile *runtime,
+    const uint8_t active_palette_rgb6[16][3], const float view_projection[16],
+    uint8_t *output_rgba, size_t output_size, int output_stride, int *out_quads)
+{
+    return session_draw(session, profile, runtime, active_palette_rgb6,
+                        view_projection, output_rgba, output_size,
+                        output_stride, out_quads, 0);
+}
+
+int csb_v22_gl_session_draw_transient(
+    CSB_V22_GLSession *session, const CSB_V1_BootProfile *profile,
+    const CSB_V1_RuntimeProfile *runtime,
+    const uint8_t active_palette_rgb6[16][3], const float view_projection[16],
+    uint8_t *output_rgba, size_t output_size, int output_stride, int *out_quads)
+{
+    return session_draw(session, profile, runtime, active_palette_rgb6,
+                        view_projection, output_rgba, output_size,
+                        output_stride, out_quads, 1);
 }
 
 int csb_v22_gl_session_set_temporal_aa(

@@ -187,7 +187,7 @@ int csb_v22_gl_frame_bridge_draw(
     if (origin_x < 0 || origin_y < 0 ||
         origin_x + 224 > 320 || origin_y + 136 > 200)
         return 0;
-    if (!csb_v22_gl_session_draw(
+    if (!csb_v22_gl_session_draw_transient(
             &bridge->session, profile, runtime, active_palette_rgb6,
             view_projection, bridge->viewport_rgba, bridge->viewport_size,
             width * 4, &quads) ||

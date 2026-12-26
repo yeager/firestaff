@@ -1,3 +1,16 @@
+## CSB Modern scratch-buffer presentation
+
+The frame bridge now draws into its own transient viewport buffer.
+The GL session allocates its separate publication buffer only for callers
+that require the original failure-atomic API. The bridge still publishes
+the composed page only after a successful draw and context restoration.
+This removes one viewport allocation and one viewport copy per frame.
+
+F31E/J hardware and Mesa probes exercised both session paths and drew
+all 180 floor objects with exact scene restoration. Large-output
+presentation probes also passed. The local 4K timing varied under
+concurrent CPU load, so a frame-time improvement remains unproven.
+
 ## CSB Modern 4K timing probe
 
 Set FIRESTAFF_CSB_BENCH_LARGE_OUTPUT=1 on the M11 presentation probe

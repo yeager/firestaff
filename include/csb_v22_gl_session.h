@@ -26,6 +26,17 @@ int csb_v22_gl_session_draw(
     uint8_t *output_rgba, size_t output_size, int output_stride,
     int *out_quads);
 
+/* Draw into a caller-owned scratch buffer. Its contents are undefined on
+ * failure. Used by the frame bridge before it publishes a composed page. */
+int csb_v22_gl_session_draw_transient(
+    CSB_V22_GLSession *session,
+    const CSB_V1_BootProfile *profile,
+    const CSB_V1_RuntimeProfile *runtime,
+    const uint8_t active_palette_rgb6[16][3],
+    const float view_projection[16],
+    uint8_t *output_rgba, size_t output_size, int output_stride,
+    int *out_quads);
+
 /* Configure the 3D postprocess without advancing source game state.
  * Reset temporal history on mode switches or discontinuous source frames. */
 int csb_v22_gl_session_set_temporal_aa(
