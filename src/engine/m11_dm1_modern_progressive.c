@@ -576,13 +576,7 @@ static int progressive_bind_items(const M11_GameViewState *view,
             goto fail;
         primitive.kind=DM1_MODERN_ITEM;
         primitive.materialId=13;
-        primitive.sourceItemMesh=1u;
-        primitive.sourceItemType=(uint8_t)type;
-        primitive.sourceItemSubtype=(uint8_t)subtype;
-        primitive.sourceItemFacing=(uint8_t)((direction+2)&3);
-        primitive.creatureDrawSequence=item.drawSequence;
-        primitive.sourceMaskX=(int16_t)item.destinationX;
-        primitive.sourceMaskY=(int16_t)item.destinationY;
+        dm1_modern_bind_floor_mesh(&primitive,&item,type,subtype,direction);
         for(unsigned i=0;i<SOURCE_W*SOURCE_H;i++){
             masks[ordinal][i*4u+0u]=255u;masks[ordinal][i*4u+1u]=255u;
             masks[ordinal][i*4u+2u]=255u;

@@ -618,6 +618,54 @@ int main(void)
         dm1_modern_backend_register_present(present_gpu,&adapter);
     }
 #endif
+    /* Both PC34 flasks have a 12-pixel bottle and a right-hand cast
+     * shadow. Verify the projected colored mesh against the native atlas. */
+    for(int green=0;green<2;green++){
+        view.world.party.mapIndex=view.world.newPartyMapIndex=green?11:7;
+        view.world.party.mapX=green?27:30;view.world.party.mapY=green?11:20;
+        view.world.party.direction=2;
+        M11_GameView_Draw(&view,indexed,320,200);
+        uint64_t creatures=0,items=0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        int before=renderCalls;
+#endif
+        if(!M11_Dm1ModernProgressiveComposeWithObjects(&view,indexed,rgba,sizeof(rgba),
+           &creatures,&items)||items!=(green?1u:3u))goto done;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        if(gpuTest && renderCalls!=before+1)goto done;
+#endif
+        for(unsigned j=0;j<(green?1u:2u);j++){
+            M11_Dm1FloorItemHostPresentationReceipt r;
+            uint8_t p[16*18*4];
+            unsigned w,h;
+            if(!M11_GameView_CopyDm1FloorItemDrawProjectedRgba(&view,j,&r,p,sizeof(p),&w,&h)||
+               r.graphicsId!=(green?566:567)||w!=16||h!=(green?18u:17u)||r.sourceMirrored)goto done;
+            const M11_AssetSlot *asset=M11_AssetLoader_Load(&view.assetLoader,r.graphicsId);
+            if(!asset||!asset->pixels||asset->width!=w||asset->height!=h)goto done;
+            int left=16,right=-1,top=18,bottom=-1;
+            for(int y=0;y<(int)h;y++)for(int x=0;x<16;x++){
+                int c=asset->pixels[y*16+x];
+                if(!c||c==r.transparentColor)continue;
+                if(x<left)left=x;
+                if(x>right)right=x;
+                if(y<top)top=y;
+                if(y>bottom)bottom=y;
+            }
+            if(left!=0||right!=11||top!=green||bottom!=green+15)goto done;
+            int lo=64,hi=-1,pixels=0;
+            for(int y=0;y<(int)h*4;y++)for(int x=0;x<64;x++){
+                const uint8_t *rgb=rgba+((r.destinationY*4+y)*M11_DM1_PROGRESSIVE_WIDTH+r.destinationX*4+x)*4;
+                if(rgb[green]>2*rgb[!green]&&rgb[green]>2*rgb[2]){
+                    if(x<lo)lo=x;
+                    if(x>hi)hi=x;
+                    pixels++;
+                }
+            }
+            /* Allow one source pixel for lighting and rasterization. */
+            if(pixels<1000||lo>4||hi<43||hi>51)goto done;
+            printf("G%d %d..%d %d pixels\n",r.graphicsId,lo,hi,pixels);
+        }
+    }
     for(int map=0;map<2;map++){
         const struct DungeonMapDesc_Compat *m=&view.world.dungeon->maps[map];
         for(int x=0;x<m->width;x+=4)for(int y=0;y<m->height;y+=4){

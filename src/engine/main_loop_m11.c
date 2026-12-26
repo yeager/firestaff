@@ -3588,13 +3588,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                     if (dm1_modern_item_identity(things, thing, item->graphicsId,
                             &itemType, &itemSubtype) &&
                         dm1_modern_item_import_checked(itemType, itemSubtype)) {
-                        sprite.sourceItemMesh = 1u;
-                        sprite.sourceItemType = (uint8_t)itemType;
-                        sprite.sourceItemSubtype = (uint8_t)itemSubtype;
-                        /* F0115 draws the same front graphic for each cell.
-                         * Face the static mesh toward the source camera. */
-                        sprite.sourceItemFacing = (uint8_t)((d + 2) & 3);
-                        sprite.creatureDrawSequence = item->drawSequence;
+                        dm1_modern_bind_floor_mesh(&sprite, item, itemType, itemSubtype, d);
                         sourceItemMeshBound |= UINT64_C(1) << ordinal;
                     }
                     if (!dm1_modern_scene_add_primitive(&scene, &sprite))

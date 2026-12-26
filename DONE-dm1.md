@@ -6,6 +6,14 @@ CPU and OpenGL map 12 probes preserved 206 D1 and 374 D2 side-floor
 pixels. The other 26 creature meshes remained unchanged. The gait is
 inferred and the arm tips are thicker than the source silhouette.
 
+## Modern floor flask alignment
+
+The floor mesh now fits the colored G566 and G567 bounds. Both floor
+presenters retain the full source mask coordinates and F0115 draw order.
+Three original PC34 bottles measured 48 colored pixels across at 4×
+on both CPU and OpenGL. The item binding test covers all four directions
+and both mirror states.
+
 ## Modern green flask
 
 PC34 G566 has a transparent first row and the same remaining outline as

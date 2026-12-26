@@ -11,4 +11,10 @@ const DM1ModernItemImport *dm1_modern_item_import_checked(unsigned type,unsigned
 /* Caller must also match the F0115 receipt's map, square and cell to this Thing. */
 int dm1_modern_item_identity(const struct DungeonThings_Compat *things,
     unsigned short thing,int graphic,unsigned *type,unsigned *subtype);
+struct Dm1ModernPrimitive;
+struct M11_Dm1FloorItemHostPresentationReceipt;
+/* Bind only after verifying the live Thing, graphic and mesh catalog entry. */
+void dm1_modern_bind_floor_mesh(struct Dm1ModernPrimitive *p,
+    const struct M11_Dm1FloorItemHostPresentationReceipt *item,
+    unsigned type,unsigned subtype,int direction);
 #endif

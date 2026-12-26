@@ -46,6 +46,13 @@ smooth rotational interpretation of the colored flask and grey stopper.
 The black right and bottom pixels in G567 represent a cast shadow and are
 excluded from the bottle profile. Unregistered potion graphics retain their sprites.
 
+The floor renderer fits the mesh to the 12×16 colored bounds at (0, 1)
+for G566 and (0, 0) for G567. It scales that offset with the projected
+sprite and reverses the horizontal offset when F0129 mirrors the image.
+The full F0115 rectangle still determines source visibility and draw order.
+The original-media regression looks south on map 7 at (30, 20) for two
+red bottles and map 11 at (27, 11) for one green bottle.
+
 The supplied Tripo study was rejected because its full-resolution geometry
 contained stepped pixel extrusions and the cast shadow. The deterministic
 profile is generated with the following command.
