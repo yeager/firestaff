@@ -10127,7 +10127,9 @@ The local draw-packet test covers all four sets and rejects invalid
 selectors. F31E/J original-media tests compare each panel and destroyed
 mask alpha against decoded source pixels. The original dungeon test
 exercises both map selectors with all four values on an authentic door
-record. AMD and Mesa GL probes passed for both editions.
+record. AMD and Mesa GL probes passed for both editions. In the same
+door pose, switching to sets 1, 2 and 3 changed over 32,000 RGB pixels
+per frame and restoring the map selectors reproduced the baseline.
 
 The shared finished iron-door material still applies only to set 0.
 Other sets retain their source-derived albedo and estimated detail.

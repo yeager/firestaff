@@ -383,6 +383,31 @@ int main(int argc, char **argv)
                            ? argv[4] : NULL, first))
         goto cleanup;
     {
+        /* Keep the same original pose and change only MAP.D's door sets.
+         * The rendered source panels must differ and restoration must be exact. */
+        int old0 = dungeon.map_door_set0[0], old1 = dungeon.map_door_set1[0];
+        size_t differences[4] = {0};
+        for (int set = 0; set < 4; ++set) {
+            dungeon.map_door_set0[0] = dungeon.map_door_set1[0] = set;
+            if (!build_packet(runtime, material, &packet, &quads) ||
+                quads != 79 ||
+                !csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
+                                           second, pixels, WIDTH * 4)) goto cleanup;
+            if (set == 0) memcpy(saved, second, pixels);
+            for (i = 0; i < pixels; i += 4)
+                differences[set] += memcmp(saved + i, second + i, 3u) != 0;
+            if (set && differences[set] < 100u) goto cleanup;
+        }
+        dungeon.map_door_set0[0] = old0;
+        dungeon.map_door_set1[0] = old1;
+        if (!build_packet(runtime, material, &packet, &quads) ||
+            !csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
+                                       second, pixels, WIDTH * 4) ||
+            memcmp(first, second, pixels) != 0) goto cleanup;
+        printf("CSB source door sets: changed=%zu/%zu/%zu restored=yes\n",
+               differences[1], differences[2], differences[3]);
+    }
+    {
         const char *hdr_path = getenv("FIRESTAFF_CSB_HDRI_TEST");
         if (hdr_path && hdr_path[0]) {
             float hdr[CSB_V22_ENV_FLOATS], invalid[CSB_V22_ENV_FLOATS];
