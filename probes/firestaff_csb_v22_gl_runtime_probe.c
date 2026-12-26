@@ -6677,6 +6677,13 @@ int main(int argc, char **argv)
                             type, subtype);
                     goto cleanup;
                 }
+                if (type == 6 && subtype == 25) memcpy(first, second, pixels);
+                if (type == 6 && (subtype == 25 || subtype == 26 ||
+                                  subtype == 27 || subtype == 36)) {
+                    if (csb_v1_viewport_f0115_first_object_native_graphic_pc34(
+                            type, subtype) != 508 ||
+                        memcmp(first, second, pixels) != 0) goto cleanup;
+                }
                 /* F31 sword and falchion share bitmap 511 and the
                  * volumetric model. Their controlled draws must match. */
                 if (type == 5 && subtype == 9) memcpy(first, second, pixels);
@@ -6699,6 +6706,12 @@ int main(int argc, char **argv)
                 }
                 for (i = 0; i < pixels; i += 4u)
                     changed += memcmp(saved + i, second + i, 3u) != 0;
+                if (type == 6 && subtype == 25) {
+                    if (changed < 20u ||
+                        !write_capture(getenv("FIRESTAFF_CSB_V22_HELMET_CAPTURE"),
+                                       second)) goto cleanup;
+                    printf("CSB V2.2 F31 iron helmet viewport: changed=%zu\n", changed);
+                }
                 if (type == 5 && subtype == 8) {
                     if (csb_v1_viewport_f0115_first_object_native_graphic_pc34(
                             type, subtype) != 516 || changed < 20u) goto cleanup;

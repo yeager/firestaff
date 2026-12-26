@@ -26,6 +26,7 @@
 #include "csb_v22_waterskin.h"
 #include "csb_v22_amulet.h"
 #include "csb_v22_wooden_shield.h"
+#include "csb_v22_iron_helmet.h"
 #include "csb_v1_viewport_pc34_compat.h"
 
 #include <stdlib.h>
@@ -127,11 +128,15 @@ typedef struct CSB_V22_GLViewportState {
     uint8_t food_color[8][CSB_V22_CHEST_TEXTURE_BYTES];
     uint8_t food_detail[8][CSB_V22_CHEST_TEXTURE_BYTES];
     float *potion_template, *round_potion_template, *scroll_template, *coin_template;
-    float *key_template, *waterskin_template, *amulet_template, *wooden_shield_template;
+    float *key_template, *waterskin_template, *amulet_template, *wooden_shield_template, *iron_helmet_template;
     int wooden_shield_vertex_count, wooden_shield_texture_valid;
     uint64_t wooden_shield_texture_id;
     uint8_t wooden_shield_color[CSB_V22_CHEST_TEXTURE_BYTES];
     uint8_t wooden_shield_detail[CSB_V22_CHEST_TEXTURE_BYTES];
+    int iron_helmet_vertex_count, iron_helmet_texture_valid;
+    uint64_t iron_helmet_texture_id;
+    uint8_t iron_helmet_color[CSB_V22_CHEST_TEXTURE_BYTES];
+    uint8_t iron_helmet_detail[CSB_V22_CHEST_TEXTURE_BYTES];
     int amulet_vertex_count, amulet_texture_valid;
     uint64_t amulet_texture_id;
     uint8_t amulet_color[CSB_V22_CHEST_TEXTURE_BYTES];
@@ -226,6 +231,7 @@ void csb_v22_gl_viewport_close(CSB_V22_GLViewport *viewport)
     free(state->coin_template);
     free(state->key_template);
     free(state->wooden_shield_template);
+    free(state->iron_helmet_template);
     free(state->sword_template);
     free(state->dagger_template);
     free(state->axe_template);
@@ -354,6 +360,7 @@ static int prepare_wooden_shield(CSB_V22_GLViewportState *state, int flying,
             !csb_v22_wooden_shield_build(state->wooden_shield_template, capacity,
                 &state->wooden_shield_vertex_count)) {
             free(state->wooden_shield_template);
+    free(state->iron_helmet_template);
             state->wooden_shield_template = NULL;
             return 0;
         }
@@ -377,6 +384,44 @@ static int prepare_wooden_shield(CSB_V22_GLViewportState *state, int flying,
     draw->width = CSB_V22_CHEST_TEXTURE_WIDTH;
     draw->height = CSB_V22_CHEST_TEXTURE_HEIGHT;
     draw->metallic_bands = 6u;
+    return 1;
+}
+
+static int prepare_iron_helmet(CSB_V22_GLViewportState *state, int flying,
+    float x, float z, const uint8_t palette[16][3],
+    CSB_V22_ActorPacket *packet, CSB_V22_GLActorDraw *draw)
+{
+    const size_t capacity = CSB_V22_ACTOR_PACKET_MAX_VERTICES * 8u;
+    if (!state->iron_helmet_template) {
+        state->iron_helmet_template = malloc(capacity * sizeof(float));
+        if (!state->iron_helmet_template ||
+            !csb_v22_iron_helmet_build(state->iron_helmet_template, capacity,
+                &state->iron_helmet_vertex_count)) {
+            free(state->iron_helmet_template);
+    free(state->iron_helmet_template);
+            state->iron_helmet_template = NULL;
+            return 0;
+        }
+    }
+    if (!state->iron_helmet_texture_valid) {
+        if (!csb_v22_iron_helmet_textures(palette, state->iron_helmet_color,
+                state->iron_helmet_detail, sizeof(state->iron_helmet_color)) ||
+            ++state->next_texture_id == 0) return 0;
+        state->iron_helmet_texture_id = state->next_texture_id;
+        state->iron_helmet_texture_valid = 1;
+    }
+    place_small_object(packet, state->iron_helmet_template,
+        state->iron_helmet_vertex_count, flying, x, z);
+    packet->extended_shape_id = UINT32_C(0x49484c4d) + (unsigned)!!flying;
+    draw->packet = packet;
+    draw->rgba = state->iron_helmet_color;
+    draw->detail_rgba = state->iron_helmet_detail;
+    draw->rgba_size = sizeof(state->iron_helmet_color);
+    draw->detail_size = sizeof(state->iron_helmet_detail);
+    draw->texture_id = state->iron_helmet_texture_id;
+    draw->width = CSB_V22_CHEST_TEXTURE_WIDTH;
+    draw->height = CSB_V22_CHEST_TEXTURE_HEIGHT;
+    draw->metallic_bands = 3u;
     return 1;
 }
 
@@ -1038,6 +1083,7 @@ static int prepare_scene_actors(
         state->waterskin_texture_valid = 0;
         state->amulet_texture_valid = 0;
         state->wooden_shield_texture_valid = 0;
+        state->iron_helmet_texture_valid = 0;
         memset(state->shared_texture_valid, 0, sizeof(state->shared_texture_valid));
         for (slot = 0; slot < CSB_V22_VIEWPORT_CREATURE_ASPECTS; ++slot)
             if (state->creature_aspects[slot])
@@ -1095,6 +1141,17 @@ static int prepare_scene_actors(
             if (group->type == 10 && group->object_subtype == 1 &&
                 native_graphic == 505) {
                 if (!prepare_amulet_or_skin(state, 1, 0, actor_x, actor_z,
+                        active_palette_rgb6, &state->actor_packets[count],
+                        &draws[count])) return -1;
+                draws[count].actor_key =
+                    (((uint32_t)group->handle & 0x3fffu) << 2) | 1u;
+                ++count;
+                continue;
+            }
+            if (group->type == 6 && native_graphic == 508 &&
+                (group->object_subtype == 25 || group->object_subtype == 26 ||
+                 group->object_subtype == 27 || group->object_subtype == 36)) {
+                if (!prepare_iron_helmet(state, 0, actor_x, actor_z,
                         active_palette_rgb6, &state->actor_packets[count],
                         &draws[count])) return -1;
                 draws[count].actor_key =
@@ -1481,6 +1538,17 @@ static int prepare_scene_actors(
                             object.thing_type == 10 && object.subtype_index >= 17,
                             1, actor_x, actor_z, active_palette_rgb6,
                             &state->actor_packets[count], &draws[count])) return -1;
+                    draws[count].actor_key =
+                        (((uint32_t)group->handle & 0x3fffu) << 2) | 1u;
+                    ++count;
+                    continue;
+                }
+                if (object.thing_type == 6 && native_graphic == 508 &&
+                    (object.subtype_index == 25 || object.subtype_index == 26 ||
+                     object.subtype_index == 27 || object.subtype_index == 36)) {
+                    if (!prepare_iron_helmet(state, 1, actor_x, actor_z,
+                            active_palette_rgb6, &state->actor_packets[count],
+                            &draws[count])) return -1;
                     draws[count].actor_key =
                         (((uint32_t)group->handle & 0x3fffu) << 2) | 1u;
                     ++count;

@@ -11108,3 +11108,20 @@ matched the source-backed viewport at 0/30,464 differing pixels each.
 The wrong-layout control differed at 11,543 pixels. The two capture-origin
 unit tests passed. These frames cover a short corridor route only.
 HUD, overlays, complex scenes and full interactive parity remain open.
+
+## CSB Modern iron helmet
+
+F31 G0209 maps C06 subtypes 25, 26, 27 and 36 to graphic 508,
+a 32 by 20 pixel aspect. The Modern floor and projectile paths now
+share a Bob-authored steel cap, raised trim and leather straps.
+The active palette supplies the material colors. Steel and leather use
+separate roughness and metallic bands.
+
+The focused geometry test checks bounds, finite unit normals, material
+bands and invalid capacity. A second Bob export was byte-identical.
+The F31E/J original-media floor sweep passed on hardware and Mesa.
+The controlled viewport test confirms all four subtypes map to 508
+and render identically. The helmet changed 878 hardware pixels and
+884 Mesa pixels in the fixture. The aspect establishes the silhouette,
+not the unseen surfaces. Natural encounters and flight appearance
+remain open for visual review.

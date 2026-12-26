@@ -9,6 +9,7 @@
 #include "csb_v22_waterskin.h"
 #include "csb_v22_amulet.h"
 #include "csb_v22_wooden_shield.h"
+#include "csb_v22_iron_helmet.h"
 #include "csb_v22_actor_packet.h"
 #include <assert.h>
 #include <math.h>
@@ -475,6 +476,22 @@ int main(void)
     assert(!csb_v22_wooden_shield_textures(palette, color, detail, 1));
     assert(csb_v22_wooden_shield_textures(palette, color, detail,
                                          CSB_V22_CHEST_TEXTURE_BYTES));
+    assert(!csb_v22_iron_helmet_build(front, 1, &n));
+    assert(csb_v22_iron_helmet_build(front, capacity, &n) && n == 2844);
+    unsigned helmet_bands = 0;
+    float helmet_height = 0;
+    for (int i = 0; i < n; ++i) {
+        const float *v = front + i*8;
+        for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
+        assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
+        assert(v[3] > 0 && v[3] < 1 && v[4] > 0 && v[4] < 1);
+        helmet_bands |= 1u << (unsigned)(v[3]*4);
+        helmet_height = fmaxf(helmet_height, v[1]);
+    }
+    assert(helmet_bands == 7u && helmet_height > 0.21f && helmet_height < 0.25f);
+    assert(!csb_v22_iron_helmet_textures(palette, color, detail, 1));
+    assert(csb_v22_iron_helmet_textures(palette, color, detail,
+                                        CSB_V22_CHEST_TEXTURE_BYTES));
     free(front); free(mirror); free(color); free(detail);
     puts("CSB shared item geometry, mirror and palette passed");
     return 0;

@@ -1,0 +1,14 @@
+# F31 G0209 graphic 508, C06 helmet family, 32 by 20 native pixels.
+# The pointed iron cap, lower rim and leather cheek straps follow the aspect.
+_cap0 = cone(12.5,10.8,5,segs=24) | scale(1,0.82,1) | move(0,0,9)
+_cap1 = cone(10.8,6.8,5,segs=24) | scale(1,0.82,1) | move(0,0,14)
+_cap2 = cone(6.8,0.65,4,segs=24) | scale(1,0.82,1) | move(0,0,18.5)
+shell = join(_cap0,_cap1,_cap2) | mat("shell",color="#88888a",metallic=0.8)
+_rim = torus(12.4,0.65,segs=24,rings=6) | scale(1,0.82,1) | move(0,0,6.5)
+def rivet(i) = icosphere(0.7,0) | move(12.3*cos(2*pi*i/12),10.1*sin(2*pi*i/12),7.3)
+trim = join(_rim,[rivet(i) for i in range(12)],
+    tube([(0,-10,7),(0,-8.8,14),(0,0,20.4),(0,8.8,14),(0,10,7)],0.55,segs=6))
+    | mat("trim",color="#a5a5a8",metallic=0.85)
+def strap(s) = tube([(s*10.8,-3,7),(s*11.3,-4,3.8),(s*9,-4,1),
+                      (s*5,-3,0.9)], [1.0,1.15,1.0,0.7],segs=6)
+leather = join([strap(s) for s in (-1,1)]) | mat("leather",color="#684832")
