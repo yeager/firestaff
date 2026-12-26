@@ -4,6 +4,10 @@
   lower ceiling color error while source geometry and object masks remain
   unchanged. Full visual parity remains unverified.
 
+- Start the CPU Modern scene when DM1 V2.2 Modern is selected. Explicit
+  `FIRESTAFF_DM1_MODERN_3D=0` still disables it; V2.1 remains opt-in.
+
+
 - Retry Modern source ownership on the CPU when GPU rasterization disagrees
   with verified source masks. Unsupported CPU overlaps and GPU-only door
   states retain the original presentation.

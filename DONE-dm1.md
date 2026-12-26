@@ -11123,3 +11123,11 @@ diffuse and specular prefilters. The generated image matches the authored
 PFM within 0.000001 radiance units. The focused OpenGL fixture measured
 CPU/GPU HDR mean absolute error of 0.0004 over 6,144 matching pixels.
 This fixture does not establish full dungeon lighting parity.
+
+# DM1 V2.2 Modern core selection
+
+Selecting V2.2 now requests the existing CPU Modern scene without an extra
+environment flag. Explicit overrides and the V2.1 opt-in path remain. The
+scene's existing source ownership and per-pose fallback checks still decide
+whether the Modern frame can be presented. The focused mode-policy test passes;
+this change does not establish full gameplay visual parity.

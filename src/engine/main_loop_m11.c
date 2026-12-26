@@ -10,6 +10,7 @@
 #include "config_m12.h"
 
 #include "menu_startup_m12.h"
+#include "dm1_modern_scene_default.h"
 #include "menu_startup_render_modern_m12.h"
 #include "startup_intro_m12.h"
 #include "firestaff_version.h"
@@ -2404,7 +2405,11 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     fx.gaussianBloom = gaussianBloomEnabled &&
         strcmp(gaussianBloomEnabled, "1") == 0;
     previousEligible = 0;
-    if (!enabled || strcmp(enabled, "1") != 0 || !view || !indexed ||
+    /* V2.2 selects the established CPU Modern scene by default. An explicit
+     * setting still controls it, including V2.1's opt-in preview. Scene
+     * admission and source ownership checks below remain unchanged. */
+    if (!view || !indexed ||
+        !dm1_modern_scene_requested(view->presentationMode, enabled) ||
         strcmp(view->sourceId, "dm1") != 0 ||
         (view->presentationMode != M12_PRESENTATION_V22_MODERN &&
          view->presentationMode != M12_PRESENTATION_V21_UPSCALED)) return 0;

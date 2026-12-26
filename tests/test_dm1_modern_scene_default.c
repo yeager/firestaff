@@ -1,0 +1,13 @@
+#include "dm1_modern_scene_default.h"
+
+int main(void)
+{
+    if (!dm1_modern_scene_requested(M12_PRESENTATION_V22_MODERN, 0)) return 1;
+    if (dm1_modern_scene_requested(M12_PRESENTATION_V22_MODERN, "0")) return 2;
+    if (!dm1_modern_scene_requested(M12_PRESENTATION_V22_MODERN, "1")) return 3;
+    if (dm1_modern_scene_requested(M12_PRESENTATION_V21_UPSCALED, 0)) return 4;
+    if (!dm1_modern_scene_requested(M12_PRESENTATION_V21_UPSCALED, "1")) return 5;
+    if (dm1_modern_scene_requested(M12_PRESENTATION_V1_ORIGINAL, "1")) return 6;
+    if (dm1_modern_scene_requested(M12_PRESENTATION_V20_FILTERED, "1")) return 7;
+    return 0;
+}

@@ -1,5 +1,10 @@
 # Optional DM1 Modern geometric viewport
 
+Selecting DM1 V2.2 Modern enables the geometric CPU scene by default.
+`FIRESTAFF_DM1_MODERN_3D=0` disables it; `=1` also enables the opt-in
+V2.1 preview. GPU presentation and source-owned dynamic layers keep their
+separate admission flags and per-pose guards.
+
 `FIRESTAFF_DM1_MODERN_3D=1` enables the geometric scene in DM1 Modern
 presentation (`V2.1` or `V2.2`) when the live source viewport contains only
 supported bare wall/corridor geometry. The source framebuffer continues to
