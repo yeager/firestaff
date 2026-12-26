@@ -18,8 +18,7 @@ export with SHA-256
 The original text-only study is a different file.
 
 The tested environment uses Python 3.14 on Linux. SciPy and fast-simplification
-are needed only
-for triangle reduction.
+are needed only for triangle reduction.
 
 ```sh
 python3 -m venv .codex-scratch/import-env
@@ -53,8 +52,26 @@ The Mummy uses two optional adjustments, disabled by default.
   roughness and metallic samples remain independent. This can blur intended
   color boundaries on other assets.
 
-For larger sources, use a smaller
-retopologized Tripo export or explicitly request a lossy triangle target,
+Two additional switches support evaluating problematic static exports.
+
+- `--keep-largest` keeps the connected group with the most triangles per
+  primitive before reduction. Exact positions connect across atlas seams.
+  The earliest source face breaks ties. Separate props, eyes and other
+  intentional details can disappear. A cast shadow attached to the main
+  body remains connected and requires a different source export.
+- `--fit-bob-depth` reads `src/engine/dm1_modern_creature_bob.inc` for the
+  matching rest-pose depth-to-height ratio. It rescales only the Z coordinate,
+  adjusting vertex and corner normals by the inverse transpose. The front
+  orthographic silhouette is unchanged. Check side and back views carefully.
+  Scaling cannot reconstruct missing anatomy or recover a flat extrusion.
+
+Neither switch is used in the registered Mummy. The filter removed 16
+detached triangles from that sample with little visible change. A separate
+Giggler study still had a solid shadow attached to the leg and a poor side
+profile after both operations, so it remains outside the catalog.
+
+For larger sources, use a smaller retopologized Tripo export or explicitly
+request a lossy triangle target,
 for example `--triangles 4000`. Reduction operates per primitive, regenerates
 normals and transfers UVs and colors from the nearest original vertex.
 Check the silhouette and texture seams after reduction. Lower the budget if

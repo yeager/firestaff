@@ -6,6 +6,7 @@ import hashlib
 import io
 import json
 from pathlib import Path
+import re
 import struct
 
 import numpy as np
@@ -171,6 +172,66 @@ def reduce_mesh(points, faces, budget):
     return xyz, tri, ids
 
 
+def largest_component(points, faces):
+    """Keep the most triangles connected by exactly coincident positions."""
+    xyz, inverse = np.unique(points, axis=0, return_inverse=True)
+    triangles = inverse.ravel()[faces]
+    parent = list(range(len(xyz)))
+
+    def root(index):
+        while parent[index] != index:
+            parent[index] = parent[parent[index]]
+            index = parent[index]
+        return index
+
+    for a, b, c in triangles.tolist():
+        first = root(a)
+        parent[root(b)] = first
+        parent[root(c)] = first
+    labels = [root(index) for index in triangles[:, 0]]
+    _, first, counts = np.unique(labels, return_index=True, return_counts=True)
+    # Resolve exact ties by the original face order.
+    largest = np.min(first[counts == counts.max()])
+    return faces[np.asarray(labels) == labels[largest]]
+
+
+def bob_depth_ratio(creature):
+    """Read the rest-pose Z/Y extent from the checked-in Bob bake."""
+    path = Path(__file__).resolve().parents[1] / "src/engine/dm1_modern_creature_bob.inc"
+    source = path.read_text(encoding="ascii")
+
+    def table(name, width):
+        match = re.search(r"\b" + name + r"\[\]\s*=\s*\{(.*?)\};", source, re.S)
+        require(match, f"missing Bob table {name}")
+        values = np.fromstring(re.sub(r"[{}\s]", "", match[1]).rstrip(","), dtype=np.int64, sep=",")
+        return values.reshape(-1, width)
+
+    models = table("bobModels", 3)
+    points = table("bobPoints", 4)
+    require(0 <= creature < len(models), "missing Bob creature")
+    start = models[creature, 0]
+    end = models[creature + 1, 0] if creature + 1 < len(models) else len(points)
+    require(0 <= start < end <= len(points), "invalid Bob point range")
+    height, depth = np.ptp(points[start:end, 1:3], axis=0)
+    require(height > 0 and depth > 0, "missing Bob body extent")
+    return float(depth) / float(height)
+
+
+def fit_depth(data, seams, ratio):
+    """Scale Z only, transforming both vertex and split corner normals."""
+    depth = np.ptp(data[:, 2])
+    require(np.isfinite(ratio) and ratio > 0 and depth > 0, "invalid target or zero depth")
+    factor = np.ptp(data[:, 1]) * ratio / depth
+    data[:, 2] *= factor
+    data[:, 5] /= factor
+    data[:, 3:6] = normalized(data[:, 3:6])
+    if seams:
+        normals = np.array([sample[7:10] for _, sample in seams])
+        normals[:, 2] /= factor
+        for (_, sample), normal in zip(seams, normalized(normals)):
+            sample[7:10] = normal
+
+
 def smooth_geometry(points, faces, passes):
     """Relax coincident positions together and cap drift at 3% of mesh height."""
     xyz, inverse = np.unique(points, axis=0, return_inverse=True)
@@ -220,7 +281,8 @@ def smooth_geometry(points, faces, passes):
     return xyz[inverse], normalized(normals)[inverse]
 
 
-def mesh_data(glb, target=None, weld_seams=False, smooth=0, average_seam_colors=False):
+def mesh_data(glb, target=None, weld_seams=False, smooth=0, average_seam_colors=False,
+              keep_largest=False):
     require(not average_seam_colors or weld_seams, "color averaging requires --weld-seams")
     require(type(smooth) is int and 0 <= smooth <= 12, "invalid smoothing passes")
     if target is not None:
@@ -237,7 +299,7 @@ def mesh_data(glb, target=None, weld_seams=False, smooth=0, average_seam_colors=
     total = sum(counts)
     require(0 < total <= MAX_SAMPLES, "empty or oversized scene")
     budget = min(target or MAX_FACES, total)
-    require(target is not None or total <= MAX_FACES, "too many triangles, specify --triangles")
+    require(keep_largest or target is not None or total <= MAX_FACES, "too many triangles, specify --triangles")
     require(budget >= len(counts), "budget smaller than primitive count")
     materials, vertices, indices, seams = {}, [], [], []
     for (primitive, world), count in zip(instances, counts):
@@ -253,10 +315,13 @@ def mesh_data(glb, target=None, weld_seams=False, smooth=0, average_seam_colors=
         faces = ids.astype(np.int64).reshape(-1, 3)
         if np.linalg.det(linear) < 0:
             faces = faces[:, [0, 2, 1]]
+        if keep_largest:
+            # Work before UV welding and reduction, inside a single material.
+            faces = largest_component(xyz, faces)
         used, local = np.unique(faces.ravel(), return_inverse=True)
         xyz, faces = xyz[used], local.reshape(-1, 3)
         limit = 1 + (budget - len(counts)) * count // total if budget < total else count
-        changed = limit < count
+        changed = target is not None and limit < len(faces)
         if changed:
             xyz, faces, nearest = reduce_mesh(xyz, faces, limit)
             used = used[nearest]
@@ -344,10 +409,18 @@ def floats(values):
     return ",".join(f"{float(value):.8e}f" for value in values)
 
 
-def generate(raw, creature, target=None, weld_seams=False, smooth=0, average_seam_colors=False):
+def generate(raw, creature, target=None, weld_seams=False, smooth=0, average_seam_colors=False,
+             keep_largest=False, fit_bob_depth=False):
     require(type(creature) is int and 0 <= creature < 27, "invalid PC34 ID")
     data, indices, materials, total, seams = mesh_data(
-        Glb(raw), target, weld_seams, smooth, average_seam_colors)
+        Glb(raw), target, weld_seams, smooth, average_seam_colors, keep_largest)
+    options = []
+    if keep_largest:
+        options.append("largest component per primitive")
+    if fit_bob_depth:
+        ratio = bob_depth_ratio(creature)
+        fit_depth(data, seams, ratio)
+        options.append(f"Bob depth/height {ratio:.9g}")
     name = f"dm1_tripo_{creature:02d}"
     lines = ["/* Generated by tools/import_dm1_tripo_glb.py from a supplied GLB.",
              f" * SHA256 {hashlib.sha256(raw).hexdigest()}",
@@ -356,6 +429,8 @@ def generate(raw, creature, target=None, weld_seams=False, smooth=0, average_sea
              '#include "dm1_modern_creature_mesh.h"',
              f"static const DM1ModernCreatureMesh {name}_mesh = {{",
              f" {len(data)}, {len(indices)}, {{"]
+    if options:
+        lines.insert(4, "/* " + ", ".join(options) + ". */")
     lines += ["  {" + floats(row[:9]) + f",{int(row[9])}}}," for row in data]
     lines += [" }, {"]
     for i in range(0, len(indices), 24):
@@ -404,13 +479,17 @@ def main():
                         help="average linear RGB samples at welded positions")
     parser.add_argument("--smooth", type=int, default=0,
                         help="Laplacian passes on a closed mesh (0..12, default 0)")
+    parser.add_argument("--keep-largest", action="store_true",
+                        help="keep the largest connected triangle group of each primitive")
+    parser.add_argument("--fit-bob-depth", action="store_true",
+                        help="fit depth to the corresponding Bob rest pose, preserving front shape")
     parser.add_argument("--check", action="store_true", help="compare with existing output")
     args = parser.parse_args()
     try:
         require(args.source.resolve() != args.output.resolve(), "use a separate output file")
         require(args.source.stat().st_size <= MAX_INPUT, "GLB exceeds 256 MiB")
         output = generate(args.source.read_bytes(), args.creature, args.triangles, args.weld_seams,
-                          args.smooth, args.average_seam_colors)
+                          args.smooth, args.average_seam_colors, args.keep_largest, args.fit_bob_depth)
         if args.check:
             require(args.output.read_bytes() == output.encode("ascii"), "stale output")
         else:
