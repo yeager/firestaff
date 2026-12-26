@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Correct CSB V2.2 normal-map orientation on mirrored UV surfaces.
+
 - Connect the DOS DM2 sound-settings dialog to source SFX and music output levels.
 
 - Preserve queued DM2 hero wounds across GAME_LOAD ownership transfer,

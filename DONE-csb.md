@@ -10074,3 +10074,17 @@ and rejection of invalid geometry and nonuniform blocks. A private Tsugaru
 prison screenshot produced a 224 × 136 viewport from the 2× capture and
 a source/normalized hash receipt. This establishes capture preparation
 only. A state-matched Firestaff comparison remains open.
+
+## CSB Modern normal-map orientation
+
+The GL scene shader now inverts the UV Jacobian and determines tangent
+handedness from the world-space derivatives. This applies to the source
+scene quads and actor surfaces used by the shared shader. Degenerate UVs
+retain the geometric normal.
+
+A focused GL probe renders a planar surface with a tangent-space normal
+and its equivalent mirrored-U version. The corrected shader produced
+zero maximum channel error on AMD GL and Mesa. The previous shader
+produced a maximum channel error of 19 on AMD GL. F31E and F31J
+original-media probes passed on both drivers. This checks orientation and
+runtime compatibility, with matched emulator visual review still open.

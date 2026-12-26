@@ -92,6 +92,73 @@ static int write_capture(const char *path, const uint8_t *rgba)
     return fclose(file) == 0;
 }
 
+/* A mirrored U coordinate and mirrored tangent-space X describe the
+ * same world-space normal. Exercise the actual scene shader in both cases. */
+static int check_mirrored_normal(
+    CSB_V22_GLRenderer *renderer, const CSB_V22_LiveMaterialF31 *material,
+    const float projection[16], const float *environment,
+    uint8_t *first, uint8_t *second, size_t output_size)
+{
+    static const float corners[6][5] = {
+        {-0.6f, 0.0f, -2.0f, 0.1f, 0.9f},
+        { 0.6f, 0.0f, -2.0f, 0.9f, 0.9f},
+        { 0.6f, 1.0f, -2.0f, 0.9f, 0.1f},
+        {-0.6f, 0.0f, -2.0f, 0.1f, 0.9f},
+        { 0.6f, 1.0f, -2.0f, 0.9f, 0.1f},
+        {-0.6f, 1.0f, -2.0f, 0.1f, 0.1f}
+    };
+    CSB_V22_DrawPacket *packet = calloc(1, sizeof(*packet));
+    uint8_t *albedo = malloc(CSB_V22_F31_ATLAS_RGBA_BYTES);
+    uint8_t *detail = malloc(CSB_V22_F31_ATLAS_RGBA_BYTES);
+    size_t i;
+    int pass, vertex, ok = 0, max_error = 0;
+    if (!packet || !albedo || !detail) goto done;
+    packet->vertex_count = 6;
+    for (vertex = 0; vertex < 6; ++vertex) {
+        float *out = packet->vertices + vertex * CSB_V22_DRAW_VERTEX_FLOATS;
+        memcpy(out, corners[vertex], 5 * sizeof(float));
+        out[7] = 1.0f;
+    }
+    memset(albedo, 160, CSB_V22_F31_ATLAS_RGBA_BYTES);
+    for (i = 3; i < CSB_V22_F31_ATLAS_RGBA_BYTES; i += 4) albedo[i] = 255;
+    for (pass = 0; pass < 2; ++pass) {
+        for (i = 0; i < CSB_V22_F31_ATLAS_RGBA_BYTES; i += 4) {
+            detail[i] = pass ? 35 : 220;
+            detail[i + 1] = 128;
+            detail[i + 2] = 220;
+            detail[i + 3] = 128;
+        }
+        if (pass)
+            for (vertex = 0; vertex < 6; ++vertex) {
+                float *out = packet->vertices +
+                    vertex * CSB_V22_DRAW_VERTEX_FLOATS;
+                out[3] = 1.0f - out[3];
+            }
+        if (!csb_v22_gl_renderer_update_materials(
+                renderer, albedo, CSB_V22_F31_ATLAS_RGBA_BYTES,
+                detail, CSB_V22_F31_ATLAS_RGBA_BYTES,
+                environment, CSB_V22_ENV_FLOATS) ||
+            !csb_v22_gl_renderer_draw(renderer, packet, projection,
+                pass ? second : first, output_size, WIDTH * 4)) goto restore;
+    }
+    for (i = 0; i < output_size; ++i) {
+        int error = abs((int)first[i] - (int)second[i]);
+        if (error > max_error) max_error = error;
+    }
+    ok = max_error <= 2;
+    printf("CSB mirrored tangent normal: max channel error=%d\n", max_error);
+restore:
+    if (!csb_v22_gl_renderer_update_materials(
+            renderer, material->albedo_rgba, sizeof(material->albedo_rgba),
+            material->detail_rgba, sizeof(material->detail_rgba),
+            environment, CSB_V22_ENV_FLOATS)) ok = 0;
+done:
+    free(detail);
+    free(albedo);
+    free(packet);
+    return ok;
+}
+
 static int compare_milliseconds(const void *left, const void *right)
 {
     double a = *(const double *)left;
@@ -300,6 +367,9 @@ int main(int argc, char **argv)
         csb_v22_gl_frame_bridge_projection(0, HEIGHT, view_projection) ||
         csb_v22_gl_frame_bridge_projection(WIDTH, 0, view_projection) ||
         csb_v22_gl_frame_bridge_projection(WIDTH, HEIGHT, NULL)) goto cleanup;
+    if (!check_mirrored_normal(&renderer, material, view_projection,
+                               environment, first, second, pixels))
+        goto cleanup;
     if (!csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
                                   first, pixels, WIDTH * 4) ||
         !csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
