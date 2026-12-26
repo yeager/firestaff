@@ -156,7 +156,7 @@ jobs:
         run: |
           set -euo pipefail
           export HOMEBREW_NO_AUTO_UPDATE=1
-          brew install pkg-config sdl3
+          HOMEBREW_NO_INSTALL_UPGRADE=1 brew install pkg-config sdl3
           # macOS runners already provide CMake. Avoid asking Homebrew to
           # upgrade that formula when the available version meets this tree's
           # cmake_minimum_required(VERSION 3.20).
