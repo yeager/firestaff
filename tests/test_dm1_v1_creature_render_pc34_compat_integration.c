@@ -167,7 +167,7 @@ static void test_pose_selection(void) {
     ASSERT_EQ(dm1_creature_pose_from_delta(2, 1, vexirkGI),
               DM1_CREATURE_POSE_ATTACK, "facing attack = attack");
 
-    /* delta=0 (back), attacking → still back (attack requires delta != 0) */
+    /* A real back image takes priority over attack at delta zero. */
     ASSERT_EQ(dm1_creature_pose_from_delta(0, 1, vexirkGI),
               DM1_CREATURE_POSE_BACK, "back overrides attack");
 
@@ -311,6 +311,40 @@ static void test_m11_cross_check(void) {
      * FRONT = 584+73 = 657 */
     ASSERT_EQ(dm1_creature_native_bitmap_index(22, DM1_CREATURE_POSE_FRONT),
               657, "Demon front = 657");
+}
+
+/* PC34 GRAPHICS.DAT has seven two-image creature runs. F0115 selects
+ * their second record for every attacking direction. The D3/D2 pair
+ * must remain inside that same creature's four derived slots. */
+static void test_compact_attack_slots(void) {
+    static const struct { int type; unsigned attack, d3; } pairs[] = {
+        {1,589,772}, {3,595,782}, {6,604,800}, {7,606,804},
+        {8,608,808}, {11,618,828}, {20,652,896}
+    };
+    for (size_t i = 0; i < sizeof(pairs)/sizeof(pairs[0]); ++i) {
+        int type = pairs[i].type;
+        for (int dir = 0; dir < 4; ++dir) {
+            ASSERT_EQ(dm1_creature_native_sprite_for_view(type,dir,0,1),
+                      pairs[i].attack, "compact native attack source");
+            ASSERT_EQ(dm1_creature_sprite_for_view(type,0,dir,0,1,NULL),
+                      pairs[i].attack, "compact D1 attack");
+            ASSERT_EQ(dm1_creature_sprite_for_view(type,1,dir,0,1,NULL),
+                      pairs[i].d3+1, "compact D2 attack");
+            ASSERT_EQ(dm1_creature_sprite_for_view(type,2,dir,0,1,NULL),
+                      pairs[i].d3, "compact D3 attack");
+            ASSERT_EQ(dm1_creature_sprite_for_view(type,0,dir,0,0,NULL),
+                      pairs[i].attack-1, "compact idle front");
+        }
+    }
+    /* The atlas lists G593, but G0243 Giggler 0x6198 lacks MASK_ATTACK. */
+    ASSERT_EQ(dm1_creature_sprite_for_view(2,0,2,0,1,NULL),590u,
+              "Giggler uses front while stealing");
+    ASSERT_EQ(dm1_creature_sprite_for_view(5,0,2,0,1,NULL),600u,
+              "Ruster has no attack record");
+    ASSERT_EQ(dm1_creature_sprite_for_view(14,0,1,0,1,NULL),628u,
+              "an existing side image takes precedence");
+    ASSERT_EQ(dm1_creature_sprite_for_view(14,0,0,0,1,NULL),629u,
+              "an existing back image takes precedence");
 }
 
 /* Test 11: M11 creature query delegation surface. */
@@ -461,6 +495,7 @@ int main(void) {
     test_type_names();
     test_legacy_api();
     test_m11_cross_check();
+    test_compact_attack_slots();
     test_m11_query_surface();
     test_draw_placement_surface();
     test_aspect_frame_cycling();

@@ -1,5 +1,9 @@
 # Unreleased development notes
 
+- Fix incorrect DM1 attack sprites for seven creatures with only front and
+  attack images. Nearby attacks could display a different creature, and
+  distant attacks could reuse another creature's cached image.
+
 - Fix DM2 poison damage with no champion being recruited and preserve
   the active hero damage timer when processing poison.
 - Scale the partial Modern DM1 GPU viewport up to 2688 × 1632 for 4K

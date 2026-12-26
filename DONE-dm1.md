@@ -1,3 +1,11 @@
+## PC34 attack bitmap selection
+
+F0115 now selects the second image and its matching D3/D2 cache pair
+for Swamp Slime, Wizard Eye, Screamer, Rockpile, Ghost, Black Flame and
+Water Elemental. The selector test covers all four directions. The PC34
+archive dimensions agree with the Greatstone index for all 542 IMG3 entries,
+including the 87 creature images. Live attack playback remains unverified.
+
 ## Modern high-resolution GPU shading
 
 The GL adapter uses a 1792 × 1088 shading pass on large drawables. The
