@@ -27,8 +27,8 @@ successfully presented gait, strike, facing, scale and position. History is
 discarded on camera cuts, map changes and gaps greater than two game ticks.
 A topology mismatch falls back to translation-only reprojection.
 
-Tripo-generated replacements are not yet integrated. Tripo Studio MCP
-authentication is required before generating and exporting those assets.
+Tripo-generated replacements are not yet integrated. PC34-guided generation
+and export are being evaluated separately from the active Bob catalog.
 
 For original-media coverage, run the GL-enabled
 `test_m11_dm1_pc34_projectile_impact_real` with

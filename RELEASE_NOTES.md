@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Reproject articulated Modern DM1 creature poses for temporal antialiasing
+  and motion blur on CPU and GPU.
+
 - Add Bob-authored and adapted Modern DM1 creature meshes with gait and strike
   poses, material-specific roughness, normal detail and emission.
 
