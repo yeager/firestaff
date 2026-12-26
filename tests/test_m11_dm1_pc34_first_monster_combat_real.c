@@ -38,6 +38,8 @@ static int mummy_mesh_gpu_render(void *user, const Dm1ModernScene *scene,
     if (getenv("FIRESTAFF_DM1_T447_MUMMY_MESH_FORCE_GPU_FAIL")) return 0;
     int ok = dm1_modern_gl_upload_materials(gl, scene) &&
         dm1_modern_gl_render(gl, scene, camera, frame);
+    if (ok && getenv("FIRESTAFF_DM1_T447_MUMMY_MESH_REPEAT_GPU"))
+        ok = dm1_modern_gl_render(gl, scene, camera, frame);
     mummyMeshGpuSuccess += ok;
     return ok;
 }

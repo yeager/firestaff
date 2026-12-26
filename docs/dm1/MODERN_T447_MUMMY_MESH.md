@@ -36,3 +36,11 @@ zero Mummy mask mismatches and no HUD changes. The anatomy opt-in changed
 callback failure made one call, then used the CPU renderer with zero mask
 mismatches and no HUD changes. Captures used private local media and are not
 stored in Git.
+
+The GL backend now caches this deterministic anatomy once per backend and
+frees it on backend destruction, including context-loss cleanup. The
+allocation is bounded by the fixed mesh type (about 192 KiB), and build or
+allocation failure rejects GPU rendering. A local 1,000-build benchmark
+measured 0.048 ms per build. A repeated original PC34 T447 GPU render on the
+same backend preserved the exact source mask; forced GPU failure still used
+the CPU fallback with zero mask mismatches.
