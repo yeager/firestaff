@@ -1,4 +1,5 @@
 #include "csb_v22_shared_chest.h"
+#include "csb_v22_shared_gem.h"
 #include "csb_v22_actor_packet.h"
 #include <assert.h>
 #include <math.h>
@@ -44,7 +45,30 @@ int main(void)
     palette[0][0] = 64;
     assert(!csb_v22_shared_chest_textures(palette, color, detail,
                                           CSB_V22_CHEST_TEXTURE_BYTES));
+    palette[0][0] = 0;
+    palette[14][2] = 63;
+    palette[9][0] = 63; palette[9][1] = 45;
+    palette[7][1] = 54;
+    for (int subtype = 26; subtype <= 28; ++subtype) {
+        assert(!csb_v22_shared_gem_build(subtype, front, 1, &n));
+        assert(csb_v22_shared_gem_build(subtype, front, capacity, &n));
+        assert(n == 912);
+        float height = 0;
+        for (int i = 0; i < n; ++i) {
+            height = fmaxf(height, front[i*8+1]);
+            assert(front[i*8+3] == 0.5f);
+        }
+        float expected = 0.9f*(subtype == 28 ? 13 : 8)/82.0f;
+        assert(fabsf(height-expected) < 0.00001f);
+        assert(csb_v22_shared_gem_textures(subtype, palette, color, detail,
+                                           CSB_V22_CHEST_TEXTURE_BYTES));
+        assert(color[3] == 255 && detail[2] == 255);
+        int expected_index = subtype == 26 ? 14 : subtype == 27 ? 9 : 7;
+        for (int c = 0; c < 3; ++c)
+            assert(color[c] == (uint8_t)(palette[expected_index][c]*255.0f/63.0f + 0.5f));
+    }
+    assert(!csb_v22_shared_gem_build(25, front, capacity, &n));
     free(front); free(mirror); free(color); free(detail);
-    puts("CSB shared chest geometry, mirror and palette passed");
+    puts("CSB shared item geometry, mirror and palette passed");
     return 0;
 }

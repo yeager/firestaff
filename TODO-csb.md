@@ -4192,8 +4192,9 @@ overlap and occlusion.
   matched encounters.
 
 - Review the shared Tripo floor chest during a natural encounter and
-  compare its placement and palette with F31. Other floor objects still
-  use the source silhouette path.
+  compare its placement and palette with F31. Review the three shared
+  faceted gems at close range. Remaining floor objects still use the
+  source silhouette path.
 
 ## CSB Modern Stone Golem encounter review
 

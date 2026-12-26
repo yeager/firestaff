@@ -4212,6 +4212,56 @@ int main(int argc, char **argv)
             memcmp(saved, second, pixels) != 0) goto cleanup;
     }
     {
+        uint8_t *expanded, *group_record, *gem_record;
+        int old_size = dungeon.raw_size;
+        int old_base = dungeon.thing_data_bases[10];
+        int old_count = dungeon.thing_type_counts[10];
+        uint8_t old_next[2];
+        size_t bytes = ((size_t)old_count + 1u) * 4u;
+        if (old_count < 0 || old_count >= 1023 || old_size < 1 ||
+            old_size > 16000000 || old_base < 0 ||
+            old_base + (size_t)old_count * 4u > (size_t)old_size ||
+            !csb_v22_gl_viewport_draw(&viewport, profile, runtime, initial_palette,
+                view_projection, saved, pixels, WIDTH * 4, &viewport_quads) ||
+            !(expanded = realloc(dungeon.raw_data, (size_t)old_size + bytes)))
+            goto cleanup;
+        dungeon.raw_data = expanded;
+        dungeon.raw_size = old_size + (int)bytes;
+        memcpy(expanded + old_size, expanded + old_base, (size_t)old_count * 4u);
+        dungeon.thing_data_bases[10] = old_size;
+        dungeon.thing_type_counts[10] = old_count + 1;
+        gem_record = expanded + old_size + (size_t)old_count * 4u;
+        gem_record[0] = 0xfeu; gem_record[1] = 0xffu;
+        gem_record[3] = 0;
+        group_record = (uint8_t *)csb_v1_dungeon_get_thing_record(
+            &dungeon, 0x1003u, NULL, NULL, NULL);
+        if (!group_record || group_record[0] != 0xfeu || group_record[1] != 0xffu)
+            goto cleanup;
+        old_next[0] = group_record[0]; old_next[1] = group_record[1];
+        group_record[0] = (uint8_t)old_count;
+        group_record[1] = 0x28u | ((unsigned)old_count >> 8);
+        for (int subtype = 26; subtype <= 28; ++subtype) {
+            size_t changed = 0;
+            gem_record[2] = (uint8_t)subtype;
+            if (!csb_v22_gl_viewport_draw(&viewport, profile, runtime, initial_palette,
+                    view_projection, second, pixels, WIDTH * 4, &viewport_quads))
+                goto cleanup;
+            for (i = 0; i < pixels; i += 4u)
+                changed += memcmp(saved+i, second+i, 3u) != 0;
+            if (changed < 10u) {
+                fprintf(stderr, "Gem probe %d changed only %zu pixels\n", subtype, changed);
+                goto cleanup;
+            }
+            printf("CSB Modern floor gem %d: changed=%zu\n", subtype, changed);
+        }
+        group_record[0] = old_next[0]; group_record[1] = old_next[1];
+        dungeon.thing_data_bases[10] = old_base;
+        dungeon.thing_type_counts[10] = old_count;
+        if (!csb_v22_gl_viewport_draw(&viewport, profile, runtime, initial_palette,
+                view_projection, second, pixels, WIDTH * 4, &viewport_quads) ||
+            memcmp(saved, second, pixels) != 0) goto cleanup;
+    }
+    {
         uint8_t *expanded, *group_record;
         int old_size = dungeon.raw_size;
         int old_base = dungeon.thing_data_bases[9];

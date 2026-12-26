@@ -1,3 +1,17 @@
+## CSB Modern floor gems
+
+F31 G0237 identifies junk subtypes 26, 27 and 28 as blue, orange and
+green gems. Their G0209 native graphics are 559, 560 and 526. Modern
+uses the existing shared faceted meshes, scaled to the decoded F31
+heights of 8, 8 and 13 rows. The adapter selects the closest active
+palette color to the shared material and retains its roughness.
+
+The shared item test checks geometry height and palette selection.
+F31E/J GPU probes on hardware and Mesa inserted each gem into an
+original scene and checked restoration. They changed 84 to 202 pixels
+at the test viewpoint. Natural placement and close-up visual comparison
+remain open.
+
 ## CSB Modern floor chest
 
 The F31 C09 subtype-0 floor chest now uses the existing shared Tripo

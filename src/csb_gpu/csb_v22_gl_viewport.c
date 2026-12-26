@@ -16,6 +16,7 @@
 #include "csb_v22_tripo_golem.h"
 #include "csb_v22_shared_creature.h"
 #include "csb_v22_shared_chest.h"
+#include "csb_v22_shared_gem.h"
 #include "csb_v1_viewport_pc34_compat.h"
 
 #include <stdlib.h>
@@ -105,6 +106,11 @@ typedef struct CSB_V22_GLViewportState {
     uint64_t chest_texture_id;
     uint8_t chest_color[CSB_V22_CHEST_TEXTURE_BYTES];
     uint8_t chest_detail[CSB_V22_CHEST_TEXTURE_BYTES];
+    float *gem_templates[3];
+    int gem_vertex_count[3], gem_texture_valid[3];
+    uint64_t gem_texture_id[3];
+    uint8_t gem_color[3][CSB_V22_CHEST_TEXTURE_BYTES];
+    uint8_t gem_detail[3][CSB_V22_CHEST_TEXTURE_BYTES];
     float *tripo_world[CSB_V22_GL_MAX_ACTORS];
     int tripo_world_pose[CSB_V22_GL_MAX_ACTORS];
     float tripo_world_x[CSB_V22_GL_MAX_ACTORS], tripo_world_z[CSB_V22_GL_MAX_ACTORS];
@@ -158,6 +164,7 @@ void csb_v22_gl_viewport_close(CSB_V22_GLViewport *viewport)
     for (slot = 0; slot < CSB_V22_SHARED_CREATURE_COUNT; ++slot)
         free(state->shared_rgba[slot]);
     for (slot = 0; slot < 2; ++slot) free(state->chest_templates[slot]);
+    for (slot = 0; slot < 3; ++slot) free(state->gem_templates[slot]);
     for (slot = 0; slot < CSB_V22_GL_MAX_ACTORS; ++slot)
         free(state->tripo_world[slot]);
     if (state->creature_aspects)
@@ -403,6 +410,7 @@ static int prepare_scene_actors(
         state->tripo_texture_valid = 0;
         state->tripo_golem_texture_valid = 0;
         state->chest_texture_valid = 0;
+        memset(state->gem_texture_valid, 0, sizeof(state->gem_texture_valid));
         memset(state->shared_texture_valid, 0, sizeof(state->shared_texture_valid));
         for (slot = 0; slot < CSB_V22_VIEWPORT_CREATURE_ASPECTS; ++slot)
             if (state->creature_aspects[slot])
@@ -445,6 +453,55 @@ static int prepare_scene_actors(
                  * the floor while separating them in the 3D view. */
                 actor_x += (float)shift_x * depth_scale * 0.010f;
                 actor_z += (float)shift_y * 0.025f;
+            }
+            if (group->type == 10 && group->object_subtype >= 26 &&
+                group->object_subtype <= 28 &&
+                native_graphic == (group->object_subtype == 26 ? 559 :
+                                   group->object_subtype == 27 ? 560 : 526)) {
+                int gem = group->object_subtype - 26;
+                const size_t capacity = CSB_V22_ACTOR_PACKET_MAX_VERTICES * 8u;
+                CSB_V22_ActorPacket *packet = &state->actor_packets[count];
+                if (!state->gem_templates[gem]) {
+                    state->gem_templates[gem] = malloc(capacity * sizeof(float));
+                    if (!state->gem_templates[gem] ||
+                        !csb_v22_shared_gem_build(group->object_subtype,
+                            state->gem_templates[gem], capacity,
+                            &state->gem_vertex_count[gem])) {
+                        free(state->gem_templates[gem]);
+                        state->gem_templates[gem] = NULL;
+                        return -1;
+                    }
+                }
+                if (!state->gem_texture_valid[gem]) {
+                    if (!csb_v22_shared_gem_textures(group->object_subtype,
+                            active_palette_rgb6, state->gem_color[gem],
+                            state->gem_detail[gem], sizeof(state->gem_color[gem])) ||
+                        ++state->next_texture_id == 0) return -1;
+                    state->gem_texture_id[gem] = state->next_texture_id;
+                    state->gem_texture_valid[gem] = 1;
+                }
+                packet->vertex_count = state->gem_vertex_count[gem];
+                packet->extended_vertices = NULL;
+                packet->extended_shape_id = UINT32_C(0x47454d00) + (uint32_t)gem;
+                memcpy(packet->vertices, state->gem_templates[gem],
+                       (size_t)packet->vertex_count * 8u * sizeof(float));
+                for (int vertex = 0; vertex < packet->vertex_count; ++vertex) {
+                    packet->vertices[vertex*8] += actor_x;
+                    packet->vertices[vertex*8+2] += actor_z;
+                }
+                draws[count].packet = packet;
+                draws[count].rgba = state->gem_color[gem];
+                draws[count].rgba_size = sizeof(state->gem_color[gem]);
+                draws[count].detail_rgba = state->gem_detail[gem];
+                draws[count].detail_size = sizeof(state->gem_detail[gem]);
+                draws[count].texture_id = state->gem_texture_id[gem];
+                draws[count].width = CSB_V22_CHEST_TEXTURE_WIDTH;
+                draws[count].height = CSB_V22_CHEST_TEXTURE_HEIGHT;
+                draws[count].metallic = 0.05f;
+                draws[count].actor_key =
+                    (((uint32_t)group->handle & 0x3fffu) << 2) | 1u;
+                ++count;
+                continue;
             }
             if (group->type == 9 && group->object_subtype == 0 &&
                 native_graphic == 498) {
