@@ -11,12 +11,8 @@ static int run_dead_roster_case(int hasSurvivor)
     static unsigned char rawC15[4];
     struct ExplosionCreateInput_Compat input = {0};
     struct RngState_Compat expected;
-    struct CombatantChampionSnapshot_Compat defender;
-    struct ChampionState_Compat survivor;
     DM1_ExplosionPartyDamageFanoutPlanPc34 fanout;
-    DM1_ExplosionPartyChampionDamagePlanPc34 plan;
-    DM1_ExplosionPartyChampionApplyPlanPc34 applied;
-    int attack, roll = 0;
+    int attack;
 
     CHECK(init_fixture(8, 1));
     memset(&c15, 0, sizeof(c15));
@@ -53,23 +49,20 @@ static int run_dead_roster_case(int hasSurvivor)
     CHECK(dm1_v1_explosion_party_damage_fanout_plan_pc34(
         attack, COMBAT_ATTACK_FIRE, 0x003f, &fanout));
     for (int i = 0; i < 3; ++i)
-        roll = F0732_COMBAT_RngRandom_Compat(&expected, fanout.rngModulus);
-    if (hasSurvivor) {
-        CHECK(dm1_v1_explosion_party_champion_damage_plan_pc34(
-            &fanout, 2, 1, 500, roll, &plan));
-        CHECK(F0322_ORCH_BuildDefenderSnapshot_Compat(&f.world, 2,
-            COMBAT_ATTACK_FIRE, &defender));
-        survivor = f.world.party.champions[2];
-        CHECK(dm1_v1_explosion_party_champion_apply_pc34(
-            &plan, &defender, &expected, &survivor, &applied));
-    }
+        (void)F0732_COMBAT_RngRandom_Compat(&expected, fanout.rngModulus);
     CHECK(F0887_ORCH_CreateSourceExplosion_Compat(&f.world, &input, 0));
-    CHECK(f.world.masterRng.seed == expected.seed);
     CHECK(f.world.party.champions[0].hp.current == 0 &&
           f.world.party.champions[1].hp.current == 0 &&
-          f.world.party.champions[2].hp.current ==
-              (hasSurvivor ? survivor.hp.current : 0) &&
-          (!hasSurvivor || survivor.hp.current < 500));
+          f.world.party.champions[2].hp.current == (hasSurvivor ? 500 : 0));
+    /* Native F0321 stages damage. F0320 applies it after the timeline pass. */
+    int damage = f.world.pendingChampionCombat[2].damageApplied;
+    if (hasSurvivor) {
+        CHECK(damage > 0 && damage < 500);
+    } else {
+        CHECK(damage == 0 && f.world.masterRng.seed == expected.seed);
+    }
+    /* The focused fixture checks F0324/F0321 staging. F0320 application
+     * is covered by the native damage-hide regression with a C12 owner. */
     F0883_WORLD_Free_Compat(&f.world);
     return 0;
 }

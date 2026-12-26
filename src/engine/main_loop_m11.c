@@ -2966,6 +2966,27 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
         if ((partyElement == DUNGEON_ELEMENT_TELEPORTER && (partySquare & 0x08)) ||
             partyElement == DUNGEON_ELEMENT_FAKEWALL) return 0;
     }
+    /* The source static page is frame-bound. It is required for the
+     * corridor TextString exemption below. */
+    int sourceStaticPageReady = sourceOwnershipEnabled && sourceSurfaceEnabled &&
+        strcmp(sourceOwnershipEnabled, "1") == 0 &&
+        strcmp(sourceSurfaceEnabled, "1") == 0 &&
+        M11_GameView_CopyDm1ModernStaticOwnership(
+            view, sourceStaticOwnership, sizeof(sourceStaticOwnership));
+    int sourceWallReceiptReady = 0;
+    if (sourceStaticPageReady && dm1_modern_source_feature_requested(
+            view->presentationMode, getenv("FIRESTAFF_DM1_MODERN_WALL_ORNAMENTS"),
+            enabled)) {
+        M11_GameView_GetDm1WallSensorDrawFrameReceipt(&sourceWallSensors);
+        sourceWallReceiptReady = sourceWallSensors.valid && !sourceWallSensors.overflow &&
+            sourceWallSensors.mapIndex == mapIndex &&
+            sourceWallSensors.partyX == view->world.party.mapX &&
+            sourceWallSensors.partyY == view->world.party.mapY &&
+            sourceWallSensors.direction == view->world.party.direction;
+    }
+    M11_Dm1FloorItemHostPresentationReceipt sourceAlcove = {0};
+    if (sourceWallReceiptReady)
+        M11_GameView_GetDm1AlcoveItemHostPresentationReceipt(&sourceAlcove);
     /* Keep source presentation for nearby visual states without a supported
      * geometric representation or validated source ownership. */
     for (z = 0; z < map->height; ++z) for (x = 0; x < map->width; ++x) {
@@ -3068,6 +3089,24 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                         record, sizeof(record)) == 0;
                     if (d1AbsentDoorButton) d1AbsentDoor = 1;
                 }
+                /* F0172/F0174 map visible TextStrings to M648 only on
+                 * wall-like squares. Corridor text is a party-entry message;
+                 * it has no viewport geometry. Keep wall text guarded. */
+                int corridorText = sourceStaticPageReady &&
+                    element == DUNGEON_ELEMENT_CORRIDOR &&
+                    type == THING_TYPE_TEXTSTRING &&
+                    view->world.things->textStrings &&
+                    THING_GET_INDEX(thing) <
+                        (unsigned)view->world.things->textStringCount &&
+                    THING_GET_INDEX(thing) <
+                        (unsigned)view->world.things->thingCounts[THING_TYPE_TEXTSTRING];
+                /* F0121/F0124 invoke the alcove F0115 item lane only
+                 * after a visible alcove F0107. The source receipt is reset
+                 * each frame and published only on a successful material
+                 * blit. With no such blit, wall items have no source pixels. */
+                int wallItemsAbsent = sourceWallReceiptReady && !sourceAlcove.valid &&
+                    element == DUNGEON_ELEMENT_WALL &&
+                    type >= THING_TYPE_WEAPON && type <= THING_TYPE_JUNK;
                 int wallSensorOwned = 0;
                 int t448AbsentSensor = liveT448SideWallTrial &&
                     ((x == 3 && z == 4 && thing == 0x8c03u) ||
@@ -3076,6 +3115,17 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                       (thing == 0x0e6eu || thing == 0x0e6du)));
                 int t448AbsentWeapon = liveT448SideWallTrial &&
                     x == 6 && z == 4 && thing == 0x144cu;
+                /* A complete F0107 receipt also proves absence: sensors
+                 * outside its entries did not submit a wall ornament this
+                 * frame. F0172 still owns their gameplay state. */
+                int wallSensorAbsent = sourceWallReceiptReady &&
+                    type == THING_TYPE_SENSOR && element == DUNGEON_ELEMENT_WALL;
+                if (wallSensorAbsent)
+                    for (int i = 0; i < sourceWallSensors.count; ++i)
+                        if (sourceWallSensors.entries[i].mapX == x &&
+                            sourceWallSensors.entries[i].mapY == z &&
+                            sourceWallSensors.entries[i].sensorThing == thing)
+                            wallSensorAbsent = 0;
                 int inscriptionOwned = sourceWallBound &&
                     m11_dm1_modern_inscription_owned(&sourceWallInscriptions,
                                                      x, z, thing);
@@ -3090,7 +3140,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                 if (type == THING_TYPE_SENSOR &&
                     !(liveT447Trial || liveArrowProjectileTrial ||
                       liveFloorArrowTrial || liveFloorWeaponsTrial || sourceFloorKnownSensorPose ||
-                      wallSensorOwned || t448AbsentSensor || d1AbsentSensor)) return 0;
+                      wallSensorOwned || wallSensorAbsent || t448AbsentSensor || d1AbsentSensor)) return 0;
                 if (type == THING_TYPE_DOOR && element == DUNGEON_ELEMENT_DOOR &&
                     (!view->world.things->doors ||
                      THING_GET_INDEX(thing) >= (unsigned)view->world.things->doorCount ||
@@ -3109,8 +3159,8 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                       (liveT447Trial || liveArrowProjectileTrial ||
                        liveFloorArrowTrial || liveFloorWeaponsTrial ||
                        sourceFloorKnownSensorPose || wallSensorOwned ||
-                       t448AbsentSensor || d1AbsentSensor)) &&
-                    !inscriptionOwned && !d1AbsentText &&
+                       t448AbsentSensor || d1AbsentSensor || wallSensorAbsent)) &&
+                    !inscriptionOwned && !d1AbsentText && !corridorText && !wallItemsAbsent &&
                     !(type == THING_TYPE_TELEPORTER &&
                       element == DUNGEON_ELEMENT_TELEPORTER && !(square & 0x08)) &&
                     type != THING_TYPE_GROUP && type != THING_TYPE_WEAPON &&
@@ -3123,7 +3173,8 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                     !(liveT447Trial || liveArrowProjectileTrial ||
                       liveFloorArrowTrial || liveFloorWeaponsTrial ||
                       sourceFloorKnownSensorPose || wallSensorOwned ||
-                      inscriptionOwned || t448AbsentSensor || t448AbsentWeapon || d1AbsentSensor))
+                      inscriptionOwned || t448AbsentSensor || t448AbsentWeapon || d1AbsentSensor ||
+                      wallSensorAbsent || wallItemsAbsent))
                     return 0;
                 thing = F0512_DUNGEON_GetThingNext_Compat(view->world.things, thing);
             }
@@ -3405,6 +3456,13 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
             Dm1ModernPrimitive primitive;
             int count = 1, slot;
             if (type == THING_TYPE_SENSOR ||
+                (sourceStaticPageReady && element == DUNGEON_ELEMENT_CORRIDOR &&
+                 type == THING_TYPE_TEXTSTRING && things->textStrings &&
+                 index < (unsigned)things->textStringCount &&
+                 index < (unsigned)things->thingCounts[THING_TYPE_TEXTSTRING]) ||
+                (sourceWallReceiptReady && !sourceAlcove.valid &&
+                 element == DUNGEON_ELEMENT_WALL &&
+                 type >= THING_TYPE_WEAPON && type <= THING_TYPE_JUNK) ||
                 (liveD1Requested && sourceWallBound && x == 1 && z == 4 &&
                  square == 0x30u && thing == 0x081fu &&
                  things->rawThingData[THING_TYPE_TEXTSTRING] &&

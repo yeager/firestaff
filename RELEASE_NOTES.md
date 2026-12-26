@@ -1174,9 +1174,11 @@ Full changelog: https://github.com/yeager/firestaff/compare/v3.0.428...v3.0.429
   its second Iron key through the real lock and door route. The southern
   grave then verifies genuine inventory space/recovery, both wall buttons,
   the AND-controlled passage and a third distinct Iron key, with all three
-  champions alive. It now consumes all three Iron keys at their real locks,
-  solves the timed Solid-key puzzle, stops its clock and recovers finite
-  Corn nutrition. The map6 approach, later levels and ending remain open.
+  champions alive in the targeted replay. The controller also exercises
+  the three Iron locks, timed Solid and Corn, and the map6 stair. These later
+  observations used mixed retained libraries and need a coherent clean build
+  before they can establish current-source parity. Later levels and the
+  ending remain open.
 
 - `DM1 native rebirth effects`: keep the source object and its displayed
   phase synchronized, use the one-tick final phase, request its explosion

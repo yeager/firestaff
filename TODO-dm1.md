@@ -8105,6 +8105,16 @@ Bind the standalone procedural Modern Mummy anatomy mesh through a guarded
 runtime host path, then compare actual original-PC34 Mummy poses and
 animation. The current module has no presenter integration or parity claim.
 
+## PC34 campaign replay build coherence
+
+The checkpoint observations below came from retained libraries mixed with
+individually rebuilt objects. Subsequent inspection found incompatible M11
+and M10 layouts across those revisions. Treat the southern-grave, three-Iron,
+timed Solid/Corn and map6 handoff results as provisional. Repeat the route
+with all linked components built from one revision on the dedicated build host
+before claiming current-source campaign parity. The route controllers remain
+available for that verification.
+
 ## PC34 southern grave resource checkpoint
 
 The normal-resource controller reserves 11 native mana for Des Ven before
