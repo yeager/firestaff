@@ -4472,7 +4472,7 @@ play does not yet select this experimental renderer.
 
 ## Armor scaling arithmetic
 
-Corrected the high-byte shift selector in the SKProject
+Corrected the high-byte multiplier selector and multiplication order in the SKProject
 `DM2_hero_2c1d_132c` compatibility helper. The party regression checks
 all 65,536 encoded words with scaling enabled and disabled. This proves
 the helper arithmetic only. Live body-part armor processing remains open.

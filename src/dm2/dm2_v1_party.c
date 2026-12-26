@@ -175,8 +175,8 @@ int16_t dm2_v1_hero_2c1d_132c(int16_t a, int16_t b) {
         /* SKULLWIN/c_hero.cpp:1383 keeps the high byte of RG2W
          * when XORing only RG2Blo with RG1Blo. */
         int16_t hi = (int16_t)(((uint16_t)a >> 8) & 0x07);
-        int16_t shift = (int16_t)(((uint16_t)hi) + 4);
-        result = (int16_t)dm2_atimesb_rshiftc(result, 3, shift);
+        int16_t multiplier = (int16_t)(hi + 4);
+        result = (int16_t)dm2_atimesb_rshiftc(result, multiplier, 3);
     }
     return result;
 }
