@@ -10,6 +10,11 @@ typedef struct CSB_V22_GLFrameBridge {
     int scale;
 } CSB_V22_GLFrameBridge;
 
+/* Column-major projection for the party-relative scene mesh. The camera
+ * looks along negative Z from half the source square's height. */
+int csb_v22_gl_frame_bridge_projection(int width, int height,
+                                       float out_projection[16]);
+
 /* SDL video must be initialized. Keep this object on the render thread.
  * Frame is an already scaled source 320x200 RGBA page; only its original
  * dungeon viewport is replaced. Invalid destination geometry is rejected

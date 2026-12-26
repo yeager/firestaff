@@ -9528,3 +9528,13 @@ scaled output against independently filled fire and poison patterns over
 the baseline, including pixels where their opaque areas overlap. A later
 fluxcage is rejected. Natural overlapping events and original RNG phase
 remain unverified in a matched emulator frame.
+
+## CSB V2.2 party camera projection (2026-12-23)
+
+The GL frame bridge now supplies the projection used by the isolated
+viewport. It uses the party-relative mesh's negative Z direction, a half
+square eye height and the existing V2.2 90 degree field of view. The GPU
+probe uses this helper and checks its aspect ratio, horizon, clipping signs
+and invalid dimensions. EN/JP original-media GPU probes and the Mesa EN
+probe pass. The field of view remains a V2.2 modelling choice pending a
+matched original frame.

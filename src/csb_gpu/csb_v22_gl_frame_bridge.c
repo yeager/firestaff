@@ -4,6 +4,24 @@
 #include <stdlib.h>
 #include <string.h>
 
+int csb_v22_gl_frame_bridge_projection(int width, int height,
+                                       float out_projection[16])
+{
+    const float near_plane = 0.05f, far_plane = 10.0f;
+    if (!out_projection || width < 1 || height < 1) return 0;
+    /* V2.2 uses a 90 degree vertical field of view. The mesh is already
+     * rotated into party space by the source view-square mapping. */
+    memset(out_projection, 0, 16u * sizeof(*out_projection));
+    out_projection[0] = (float)height / (float)width;
+    out_projection[5] = 1.0f;
+    out_projection[10] = (far_plane + near_plane) / (near_plane - far_plane);
+    out_projection[11] = -1.0f;
+    out_projection[13] = -0.5f;
+    out_projection[14] = 2.0f * far_plane * near_plane /
+                         (near_plane - far_plane);
+    return 1;
+}
+
 void csb_v22_gl_frame_bridge_close(CSB_V22_GLFrameBridge *bridge)
 {
     if (!bridge) return;

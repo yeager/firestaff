@@ -201,7 +201,6 @@ int main(int argc, char **argv)
     size_t explosion_viewport_changed = 0;
     size_t fireball_viewport_changed = 0;
     uint64_t cached_uploads = 0;
-    float factor, near_plane = 0.05f, far_plane = 10.0f;
     int quads, entrance_quads;
     int viewport_quads = -1;
     int active_quads = 0;
@@ -288,15 +287,14 @@ int main(int argc, char **argv)
             sizeof(material->detail_rgba), environment,
             CSB_V22_ENV_FLOATS) ||
         !csb_v22_gl_renderer_set_exposure(&renderer, 1.0f)) goto cleanup;
-    factor = 1.0f / tanf(1.57079632679f * 0.5f);
-    view_projection[0] = factor * HEIGHT / WIDTH;
-    view_projection[5] = factor;
-    view_projection[10] = (far_plane + near_plane) /
-                          (near_plane - far_plane);
-    view_projection[11] = -1.0f;
-    view_projection[13] = -0.5f * factor;
-    view_projection[14] = 2.0f * far_plane * near_plane /
-                          (near_plane - far_plane);
+    if (!csb_v22_gl_frame_bridge_projection(WIDTH, HEIGHT, view_projection) ||
+        view_projection[0] != (float)HEIGHT / WIDTH ||
+        view_projection[5] != 1.0f || view_projection[11] != -1.0f ||
+        0.5f * view_projection[5] + view_projection[13] != 0.0f ||
+        view_projection[10] >= -1.0f || view_projection[14] >= 0.0f ||
+        csb_v22_gl_frame_bridge_projection(0, HEIGHT, view_projection) ||
+        csb_v22_gl_frame_bridge_projection(WIDTH, 0, view_projection) ||
+        csb_v22_gl_frame_bridge_projection(WIDTH, HEIGHT, NULL)) goto cleanup;
     if (!csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
                                   first, pixels, WIDTH * 4) ||
         !csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
