@@ -11191,3 +11191,10 @@ Broader campaign validation remains open.
 Modern source-detail temporal resolve now rejects stale static luminance
 history on CPU and GL. Synthetic tests and original PC34 T447 host frames
 cover the bounded change. See [the audit](docs/dm1/DM1_MODERN_SOURCE_LIGHT_AUDIT.md).
+
+## F0324 dead roster RNG
+
+Native fireball/door fanout now rolls once per party roster entry before
+rejecting dead champions, as CHAMPION.C F0324:2015-2020 does. The focused
+synthetic C15/C25 regression checks mixed and dead rosters and fails on the
+previous implementation. Original-media combat traces remain unverified.

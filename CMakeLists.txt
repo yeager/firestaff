@@ -71967,6 +71967,11 @@ if(BUILD_TESTING)
 endif()
 
 if(BUILD_TESTING)
+    add_executable(test_dm1_f0324_dead_roster_rng_pc34_compat
+        tests/test_dm1_f0324_dead_roster_rng_pc34_compat.c)
+    target_link_libraries(test_dm1_f0324_dead_roster_rng_pc34_compat PRIVATE firestaff_m10)
+    add_test(NAME dm1_f0324_dead_roster_rng_pc34_compat
+        COMMAND test_dm1_f0324_dead_roster_rng_pc34_compat)
     add_executable(test_dm1_native_f0190_sensor_fatal_pc34_compat
         tests/test_dm1_native_f0190_sensor_fatal_pc34_compat.c)
     target_link_libraries(test_dm1_native_f0190_sensor_fatal_pc34_compat PRIVATE firestaff_m10)

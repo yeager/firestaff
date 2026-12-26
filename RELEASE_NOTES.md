@@ -10,6 +10,9 @@
   remains provisional.
 
 
+- Preserve DM1 F0324 explosion and door damage RNG order for dead
+  champions and limit fanout to actual party roster entries.
+
 - Add an optional generated dungeon HDR lighting study to CSB V2.2.
   The source-derived lighting remains available as a fallback.
 - Reject stale source luminance history per tap in opt-in Modern CPU and GL temporal resolve.

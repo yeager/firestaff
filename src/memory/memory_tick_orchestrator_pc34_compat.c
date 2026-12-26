@@ -15403,19 +15403,22 @@ static int orch_apply_explosion_party_action_compat(
      * CHAMPION.C:F0324.  F0324 randomizes attack per champion by +/- 1/8
      * and then calls F0321.  DM1 owns the F0324 fanout plan; M10 applies
      * the live F0321 shield/defense/wound mutation. */
-    for (i = 0; i < CHAMPION_MAX_PARTY; ++i) {
+    for (i = 0; i < world->party.championCount && i < CHAMPION_MAX_PARTY; ++i) {
         DM1_ExplosionPartyChampionDamagePlanPc34 championPlan;
         DM1_ExplosionPartyChampionApplyPlanPc34 applyPlan;
         struct CombatantChampionSnapshot_Compat defender;
         struct ChampionState_Compat* champion = &world->party.champions[i];
 
+        /* CHAMPION.C F0324:2015-2020 rolls before F0321 rejects a dead
+         * champion. Even a dead roster entry advances the source RNG. */
+        int roll = F0732_COMBAT_RngRandom_Compat(&world->masterRng,
+                                               fanoutPlan.rngModulus);
         if (!champion->present || champion->hp.current == 0) {
             continue;
         }
         if (!dm1_v1_explosion_party_champion_damage_plan_pc34(
                 &fanoutPlan, i, champion->present, champion->hp.current,
-                F0732_COMBAT_RngRandom_Compat(&world->masterRng,
-                                              fanoutPlan.rngModulus),
+                roll,
                 &championPlan)) {
             return 0;
         }
