@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Animate the Modern DM1 Black Flame’s branching plumes, embers and
+  rolling heat using the reviewed Tripo shell and Bob geometry.
+
 - Refine the Modern DM1 Ghost’s hooked fingers, drifting wisps and
   rightward attack curl using the existing Tripo study and Bob geometry.
 
