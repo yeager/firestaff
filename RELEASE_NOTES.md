@@ -86,6 +86,7 @@
 - Animate the Modern DM1 Black Flame’s branching plumes, embers and
   rolling heat using the reviewed Tripo shell and Bob geometry.
 - Render CSB Modern swords, axes, clubs, bows and crossbows with cached
+- Render CSB Modern swords, axes, clubs, bows, crossbows and arrows with cached
   source-scaled geometry and palette-based materials.
 
 - Refine the Modern DM1 Ghost’s hooked fingers, drifting wisps and

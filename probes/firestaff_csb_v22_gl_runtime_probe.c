@@ -6522,6 +6522,11 @@ int main(int argc, char **argv)
                             type, subtype) != 544 || changed < 20u) goto cleanup;
                     printf("CSB V2.2 F31 crossbow viewport: changed=%zu\n", changed);
                 }
+                if (type == 5 && subtype == 28) {
+                    if (csb_v1_viewport_f0115_first_object_native_graphic_pc34(
+                            type, subtype) != 545 || changed < 20u) goto cleanup;
+                    printf("CSB V2.2 F31 arrow viewport: changed=%zu\n", changed);
+                }
                 if (changed < minimum_changed) minimum_changed = changed;
                 invisible += changed == 0;
                 ++decoded;

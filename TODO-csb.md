@@ -4253,3 +4253,6 @@ including the string attachment and stave curvature.
 
 Review the Modern crossbow in a natural encounter against F31 bitmap 544,
 including the prod, bolt rail and stock proportions.
+
+Review floor arrows in natural encounters against F31 bitmap 545.
+Implement and verify the separate airborne projectile presentation.

@@ -134,11 +134,11 @@ typedef struct CSB_V22_GLViewportState {
     uint64_t waterskin_texture_id;
     uint8_t waterskin_color[CSB_V22_CHEST_TEXTURE_BYTES];
     uint8_t waterskin_detail[CSB_V22_CHEST_TEXTURE_BYTES];
-    float *sword_template, *dagger_template, *axe_template, *weapon_template[4];
-    int weapon_vertex_count[4], weapon_texture_valid[4];
-    uint64_t weapon_texture_id[4];
-    uint8_t weapon_color[4][CSB_V22_CHEST_TEXTURE_BYTES];
-    uint8_t weapon_detail[4][CSB_V22_CHEST_TEXTURE_BYTES];
+    float *sword_template, *dagger_template, *axe_template, *weapon_template[5];
+    int weapon_vertex_count[5], weapon_texture_valid[5];
+    uint64_t weapon_texture_id[5];
+    uint8_t weapon_color[5][CSB_V22_CHEST_TEXTURE_BYTES];
+    uint8_t weapon_detail[5][CSB_V22_CHEST_TEXTURE_BYTES];
     int sword_vertex_count, axe_vertex_count, sword_texture_valid;
     uint64_t sword_texture_id;
     uint8_t sword_color[CSB_V22_CHEST_TEXTURE_BYTES];
@@ -226,6 +226,7 @@ void csb_v22_gl_viewport_close(CSB_V22_GLViewport *viewport)
     free(state->weapon_template[1]);
     free(state->weapon_template[2]);
     free(state->weapon_template[3]);
+    free(state->weapon_template[4]);
     free(state->waterskin_template);
     free(state->amulet_template);
     for (slot = 0; slot < CSB_V22_GL_MAX_ACTORS; ++slot)
@@ -533,7 +534,7 @@ static int prepare_scene_actors(
         memset(state->coin_texture_valid, 0, sizeof(state->coin_texture_valid));
         state->sword_texture_valid = 0;
         state->weapon_texture_valid[0] = state->weapon_texture_valid[1] =
-            state->weapon_texture_valid[2] = state->weapon_texture_valid[3] = 0;
+            state->weapon_texture_valid[2] = state->weapon_texture_valid[3] = state->weapon_texture_valid[4] = 0;
         memset(state->key_texture_valid, 0, sizeof(state->key_texture_valid));
         state->waterskin_texture_valid = 0;
         state->amulet_texture_valid = 0;
@@ -672,17 +673,21 @@ static int prepare_scene_actors(
                 continue;
             }
             if (group->type == 5 && (native_graphic == 542 || native_graphic == 543 ||
-                                      native_graphic == 513 || native_graphic == 544)) {
+                                      native_graphic == 513 || native_graphic == 544 ||
+                                      native_graphic == 545)) {
                 const int stone = native_graphic == 543;
                 const int bow = native_graphic == 513;
                 const int crossbow = native_graphic == 544;
-                const int model = crossbow ? 3 : bow ? 2 : stone;
+                const int arrow = native_graphic == 545;
+                const int model = arrow ? 4 : crossbow ? 3 : bow ? 2 : stone;
                 const size_t capacity = CSB_V22_ACTOR_PACKET_MAX_VERTICES * 8u;
                 CSB_V22_ActorPacket *packet = &state->actor_packets[count];
                 if (!state->weapon_template[model]) {
                     state->weapon_template[model] = malloc(capacity * sizeof(float));
                     if (!state->weapon_template[model] ||
-                        !(crossbow ? csb_v22_crossbow_build(state->weapon_template[model],
+                        !(arrow ? csb_v22_arrow_build(state->weapon_template[model],
+                                  capacity, &state->weapon_vertex_count[model])
+                            : crossbow ? csb_v22_crossbow_build(state->weapon_template[model],
                                   capacity, &state->weapon_vertex_count[model])
                             : bow ? csb_v22_bow_build(state->weapon_template[model],
                                   capacity, &state->weapon_vertex_count[model])
@@ -696,7 +701,11 @@ static int prepare_scene_actors(
                     }
                 }
                 if (!state->weapon_texture_valid[model]) {
-                    int built = crossbow
+                    int built = arrow
+                        ? csb_v22_arrow_textures(active_palette_rgb6,
+                            state->weapon_color[model], state->weapon_detail[model],
+                            sizeof(state->weapon_color[model]))
+                        : crossbow
                         ? csb_v22_crossbow_textures(active_palette_rgb6,
                             state->weapon_color[model], state->weapon_detail[model],
                             sizeof(state->weapon_color[model]))
@@ -716,7 +725,7 @@ static int prepare_scene_actors(
                 }
                 packet->vertex_count = state->weapon_vertex_count[model];
                 packet->extended_vertices = NULL;
-                packet->extended_shape_id = crossbow ? UINT32_C(0x58424f57) : bow ? UINT32_C(0x424f5720) :
+                packet->extended_shape_id = arrow ? UINT32_C(0x41525257) : crossbow ? UINT32_C(0x58424f57) : bow ? UINT32_C(0x424f5720) :
                     stone ? UINT32_C(0x5354434c) : UINT32_C(0x5744434c);
                 memcpy(packet->vertices, state->weapon_template[model],
                        (size_t)packet->vertex_count * 8u * sizeof(float));
@@ -732,7 +741,7 @@ static int prepare_scene_actors(
                 draws[count].texture_id = state->weapon_texture_id[model];
                 draws[count].width = CSB_V22_CHEST_TEXTURE_WIDTH;
                 draws[count].height = CSB_V22_CHEST_TEXTURE_HEIGHT;
-                draws[count].metallic = crossbow ? 0.15f : stone ? 0.05f : 0.0f;
+                draws[count].metallic = arrow ? 0.0f : crossbow ? 0.15f : stone ? 0.05f : 0.0f;
                 draws[count].actor_key = (((uint32_t)group->handle & 0x3fffu) << 2) | 1u;
                 ++count;
                 continue;

@@ -472,3 +472,68 @@ int csb_v22_crossbow_textures(const uint8_t palette[16][3], uint8_t *color,
     }
     return 1;
 }
+
+int csb_v22_arrow_build(float *vertices, size_t capacity, int *vertex_count)
+{
+    /* F31 545 is a 47x7 arrow with a left-facing head and right fletching.
+     * The shaft is turned wood and the head has four metal facets. */
+    enum { SIDES = 8, SHAFT = SIDES*6 + 2*SIDES*3,
+           HEAD = 4*6, FLETCH = 4*6, COUNT = SHAFT+HEAD+FLETCH };
+    SwordPoint rings[2][SIDES];
+    int n = 0;
+    if (!vertices || !vertex_count || capacity < (size_t)COUNT*8u) return 0;
+    for (int r = 0; r < 2; ++r) for (int s = 0; s < SIDES; ++s) {
+        float a = 6.28318530718f*s/SIDES;
+        rings[r][s] = (SwordPoint){r ? 22.0f : -17.0f,
+                                   0.85f+0.38f*cosf(a),0.38f*sinf(a)};
+    }
+    for (int s = 0; s < SIDES; ++s) {
+        int j = (s+1)%SIDES;
+        sword_quad(vertices+n*8,rings[0][s],rings[0][j],
+                   rings[1][j],rings[1][s],0);
+        n += 6;
+    }
+    for (int r = 0; r < 2; ++r) for (int s = 0; s < SIDES; ++s) {
+        int j = (s+1)%SIDES;
+        sword_triangle(vertices+n*8,(SwordPoint){r ? 22.0f : -17.0f,0.85f,0},
+                       rings[r][r ? s : j],rings[r][r ? j : s],0);
+        n += 3;
+    }
+    for (int s = 0; s < 4; ++s) {
+        float a = 1.57079632679f*s, b = 1.57079632679f*(s+1);
+        SwordPoint p = {-17.5f,1.1f+0.65f*cosf(a),2.6f*sinf(a)};
+        SwordPoint q = {-17.5f,1.1f+0.65f*cosf(b),2.6f*sinf(b)};
+        sword_triangle(vertices+n*8,(SwordPoint){-23.0f,1.1f,0},q,p,1);
+        n += 3;
+        sword_triangle(vertices+n*8,(SwordPoint){-15.5f,0.85f,0},p,q,1);
+        n += 3;
+    }
+    /* Thin paired vanes meet at the shaft. */
+    for (int s = 0; s < 4; ++s) {
+        float a = 1.57079632679f*s;
+        float dy = 0.65f*cosf(a), dz = 2.4f*sinf(a);
+        SwordPoint root = {14,0.85f,0}, end = {22,0.85f,0};
+        SwordPoint outer = {21.5f,0.85f+dy,dz};
+        SwordPoint lead = {17.5f,0.85f+dy*0.75f,dz*0.75f};
+        sword_quad(vertices+n*8,root,lead,outer,end,2);
+        n += 6;
+    }
+    *vertex_count = n;
+    return n == COUNT;
+}
+
+int csb_v22_arrow_textures(const uint8_t palette[16][3], uint8_t *color,
+                           uint8_t *detail, size_t capacity)
+{
+    static const int indices[4] = {5,12,15,2};
+    if (!csb_v22_wood_club_textures(palette, color, detail, capacity)) return 0;
+    for (int y = 0; y < 64; ++y) for (int x = 0; x < 128; ++x) {
+        size_t i = ((size_t)y*128u+x)*4u;
+        int material = indices[x/32];
+        for (int c = 0; c < 3; ++c)
+            color[i+c] = (uint8_t)(palette[material][c]*255.0f/63.0f+0.5f);
+        if (x >= 32 && x < 64) detail[i+3] = 85;
+        if (x >= 64 && x < 96) detail[i+3] = 215;
+    }
+    return 1;
+}

@@ -270,6 +270,20 @@ int main(void)
     assert(csb_v22_crossbow_textures(palette, color, detail,
                                       CSB_V22_CHEST_TEXTURE_BYTES));
     assert(detail[32*4+3] == 85);
+    assert(!csb_v22_arrow_build(front, 1, &n));
+    assert(csb_v22_arrow_build(front, capacity, &n) && n == 144);
+    float arrow_left = 0, arrow_right = 0;
+    for (int i = 0; i < n; ++i) {
+        const float *v = front+i*8;
+        for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
+        assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
+        arrow_left = fminf(arrow_left, v[0]); arrow_right = fmaxf(arrow_right, v[0]);
+    }
+    assert(fabsf(arrow_left + 0.9f*23/82) < 0.00001f);
+    assert(fabsf(arrow_right - 0.9f*22/82) < 0.00001f);
+    assert(!csb_v22_arrow_textures(palette, color, detail, 1));
+    assert(csb_v22_arrow_textures(palette, color, detail, CSB_V22_CHEST_TEXTURE_BYTES));
+    assert(detail[32*4+3] == 85 && detail[64*4+3] == 215);
     assert(!csb_v22_sword_textures(palette, color, detail, 1));
     assert(csb_v22_sword_textures(palette, color, detail,
                                    CSB_V22_CHEST_TEXTURE_BYTES));

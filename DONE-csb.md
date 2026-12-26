@@ -10817,3 +10817,15 @@ both mappings. F31E/J hardware and Mesa probes drew all 180 floor
 objects and confirmed visible crossbow output for both identities.
 The cross sections and materials are interpretations. Natural placement
 and close-up review remain open.
+
+## CSB Modern floor arrows
+
+F31 bitmap 545 is a 47 by 7 arrow with a left-facing head and right
+fletching. Modern builds a turned shaft, faceted head and four vanes.
+The material bands use the active palette.
+
+The local geometry test checks bounds, finite unit normals and texture
+capacity. The original-media CTest checks the bitmap and subtype mapping.
+F31E/J hardware and Mesa probes drew all 180 floor objects and confirmed
+visible arrow output. The cross sections and materials are interpretations.
+Airborne arrows and natural encounter placement remain open.
