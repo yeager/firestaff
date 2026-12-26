@@ -30,3 +30,19 @@ Original PC34 public-input captures produced complete, non-overflowed source fra
 | Mummy, map 1 `(6,1,S)` | `0x0e6d` at `(6,4)` | 23 | 5 | 18 | `0x8c03` absent |
 
 The Hall count does not establish that the sensor owns 644 final pixels. The Mummy count proves that at least 18 of its 23 changed pixels were overwritten by later source drawing. Neither result proves the final source viewport omits the far guarded sensor's visual contribution, because F0107 absence only covers sensor ornament blits, and matching indexed pixels lack last-writer identity. Both poses retain classic fallback. The focused `m11_dm1_wall_sensor_final_compare_pc34` CTest checks the probe with original PC34 media at `(4,15,N)`: 526 changed pixels, 521 same-index candidates, 5 definitely replaced pixels.
+
+## Opaque F0107 store count
+
+`opaqueWritePixelCount` records every store made by the PC34 F0107 ornament
+raster after scaling, clipping, palette mapping, and transparent-color testing.
+Unlike `changedPixelCount`, it includes stores that write the existing palette
+index. It is source write evidence for that ornament draw, not final-pixel
+ownership: later F0128 operations can still replace those pixels, even with
+the same index. The test for sensor `0x4c07` checks that the count is nonzero
+and at least the changed-pixel count.
+
+The authentic map1 `(0,19,E)` five-creature diagnostic has a complete,
+non-overflowed sensor draw frame. Sensor `0x0c20` at `(3,15)` has no F0107 draw
+entry, so it makes no F0107 ornament raster stores in that frame. This does
+not prove all possible sensor-related or later visual writes absent; the
+Modern guard remains closed at this pose.

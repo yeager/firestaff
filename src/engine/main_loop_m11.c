@@ -2247,6 +2247,20 @@ static int m11_dm1_modern_preview_bundle_load(
 
 static uint16_t s_dm1_modern_test_material_ids[448u * 272u];
 
+/* Both source pages have already been validated against the 224x136
+ * viewport. Reject even equal-color overlaps because the final palette index
+ * alone cannot establish which draw owned the pixel. */
+static int m11_dm1_modern_cutout_overlaps_wall(
+    const uint8_t *wall, const uint8_t *sprite, int x, int y, int width, int height)
+{
+    for (int row = 0; row < height; ++row)
+        for (int col = 0; col < width; ++col)
+            if (sprite[((size_t)row * width + col) * 4u + 3u] &&
+                wall[((size_t)(y - 33 + row) * 224u + x + col) * 4u + 3u])
+                return 1;
+    return 0;
+}
+
 static int m11_dm1_modern_inscription_owned(
     const M11_Dm1ViewportInscriptionDrawFrameReceipt *frame,
     int x, int z, unsigned short thing)
@@ -2614,8 +2628,6 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     if (getenv("FIRESTAFF_DM1_MODERN_WALL_ORNAMENTS") &&
         strcmp(getenv("FIRESTAFF_DM1_MODERN_WALL_ORNAMENTS"), "1") == 0) {
         unsigned int opaque = 0;
-        M11_Dm1CreatureHostPresentationReceipt creature = {0};
-        M11_Dm1ProjectileHostPresentationReceipt projectile = {0};
         if (!sourceOwnershipEnabled || strcmp(sourceOwnershipEnabled, "1") ||
             !sourceSurfaceEnabled || strcmp(sourceSurfaceEnabled, "1") ||
             !M11_GameView_CopyDm1ModernStaticOwnership(
@@ -2623,11 +2635,9 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
             !M11_GameView_CopyDm1ModernWallOrnamentsRgba(
                 view, sourceWallRgba, sizeof(sourceWallRgba), &opaque)) return 0;
         if (opaque) {
-            M11_GameView_GetDm1CreatureHostPresentationReceipt(&creature);
-            M11_GameView_GetDm1ProjectileHostPresentationReceipt(&projectile);
-            /* Dynamic source cutouts need their own last-writer masks. */
-            if (M11_GameView_GetDm1FloorItemDrawCount() || creature.valid ||
-                projectile.valid || sourceItemRequested) return 0;
+            /* Legacy single-item bindings do not provide a complete
+             * source draw list. General draw lists are checked below. */
+            if (sourceItemRequested) return 0;
             M11_GameView_GetDm1WallSensorDrawFrameReceipt(&sourceWallSensors);
             if (!sourceWallSensors.valid || sourceWallSensors.overflow) return 0;
             M11_GameView_GetDm1ViewportInscriptionDrawFrameReceipt(
@@ -2728,6 +2738,40 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
             used += (size_t)width * height * 4u;
         }
         sourceProjectileReceipts = 1;
+    }
+    if (sourceWallBound) {
+        M11_Dm1CreatureHostPresentationReceipt creature = {0};
+        M11_Dm1ProjectileHostPresentationReceipt projectile = {0};
+        M11_GameView_GetDm1CreatureHostPresentationReceipt(&creature);
+        M11_GameView_GetDm1ProjectileHostPresentationReceipt(&projectile);
+        if ((!sourceFloorReceipts && M11_GameView_GetDm1FloorItemDrawCount()) ||
+            (!sourceCreatureReceipts && (creature.valid ||
+                M11_GameView_GetDm1CreatureDrawCount() ||
+                M11_GameView_GetDm1CreatureDrawOverflow())) ||
+            (!sourceProjectileReceipts && (projectile.valid ||
+                M11_GameView_GetDm1ProjectileDrawCount() ||
+                M11_GameView_GetDm1ProjectileDrawOverflow()))) return 0;
+        for (unsigned i = 0; i < sourceFloorCount; ++i) {
+            const M11_Dm1FloorItemHostPresentationReceipt *draw = &sourceFloorDraws[i];
+            if (m11_dm1_modern_cutout_overlaps_wall(sourceWallRgba,
+                    sourceFloorArena + sourceFloorOffsets[i],
+                    draw->destinationX, draw->destinationY,
+                    draw->destinationW, draw->destinationH)) return 0;
+        }
+        for (unsigned i = 0; i < sourceCreatureCount; ++i) {
+            const M11_Dm1CreatureHostPresentationReceipt *draw = &sourceCreatureDraws[i];
+            if (m11_dm1_modern_cutout_overlaps_wall(sourceWallRgba,
+                    sourceCreatureArena + sourceCreatureOffsets[i],
+                    draw->destinationX, draw->destinationY,
+                    draw->destinationW, draw->destinationH)) return 0;
+        }
+        for (unsigned i = 0; i < sourceProjectileCount; ++i) {
+            const M11_Dm1ProjectileHostPresentationReceipt *draw = &sourceProjectileDraws[i];
+            if (m11_dm1_modern_cutout_overlaps_wall(sourceWallRgba,
+                    sourceProjectileArena + sourceProjectileOffsets[i],
+                    draw->destinationX, draw->destinationY,
+                    draw->destinationW, draw->destinationH)) return 0;
+        }
     }
     liveD1Requested = mapIndex == 0 && map->width > 6 && map->height > 9 &&
         view->world.party.mapX == 6 && view->world.party.mapY == 9 &&

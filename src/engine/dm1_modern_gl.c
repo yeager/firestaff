@@ -1220,6 +1220,25 @@ static int build_vertices(const Dm1ModernScene *scene,
       V(ceilingId,left,top,front,0,-1,0)))return 0;
   }
  }
+ /* F0151 returns a virtual wall outside the source dungeon when an
+  * adjacent boundary square is a corridor. The CPU source-page compositor
+  * can shade that wall even when the ray leaves the grid. Supply the same
+  * boundary to the GL depth pass for source-backed views. */
+ if(scene->sourceSurfaceOwner)for(int edge=0;edge<DM1_MODERN_GRID_SIZE;edge++){
+  float end=edge+1.0f, begin=(float)edge, limit=(float)DM1_MODERN_GRID_SIZE;
+  if(!scene->solid[edge][0]&&
+     !quad(list,V(0,0,-0.5f,begin,1,0,0),V(0,0,-0.5f,end,1,0,0),
+       V(0,0,0.5f,end,1,0,0),V(0,0,0.5f,begin,1,0,0)))return 0;
+  if(!scene->solid[edge][DM1_MODERN_GRID_SIZE-1]&&
+     !quad(list,V(0,limit,-0.5f,end,-1,0,0),V(0,limit,-0.5f,begin,-1,0,0),
+       V(0,limit,0.5f,begin,-1,0,0),V(0,limit,0.5f,end,-1,0,0)))return 0;
+  if(!scene->solid[0][edge]&&
+     !quad(list,V(0,end,-0.5f,0,0,0,1),V(0,begin,-0.5f,0,0,0,1),
+       V(0,begin,0.5f,0,0,0,1),V(0,end,0.5f,0,0,0,1)))return 0;
+  if(!scene->solid[DM1_MODERN_GRID_SIZE-1][edge]&&
+     !quad(list,V(0,begin,-0.5f,limit,0,0,-1),V(0,end,-0.5f,limit,0,0,-1),
+       V(0,end,0.5f,limit,0,0,-1),V(0,begin,0.5f,limit,0,0,-1)))return 0;
+ }
 #undef V
  return build_primitives(scene,camera,list);
 }

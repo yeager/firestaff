@@ -2,6 +2,12 @@
 
 - Stop a blinking cyan machine from covering the DM2 DOS New Game cave at
   map 0 `(1,3,N)` by selecting the source wall-image quartet for each phase.
+- Admit opt-in Modern wall ornaments alongside disjoint source floor or
+  creature cutouts. Original PC34 CPU and hidden OpenGL checks verify
+  the masks, including a virtual grid-boundary wall. Overlaps remain guarded.
+
+- Record opaque PC34 F0107 sensor ornament raster stores, including same-index writes. The guarded five-creature map1 pose has no draw from sensor `0x0c20`; Modern admission remains closed pending complete last-writer provenance.
+
 - Verify simultaneous original PC34 Arrow and Dagger flight in opt-in Modern: two ordered C14/F0115 draw receipts yield an exact 688-pixel source mask on CPU and hidden OpenGL, with unchanged Classic pixels outside the viewport.
 
 - Verify an opt-in two-creature PC34 Modern view against both original
