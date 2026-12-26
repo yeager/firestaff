@@ -1,3 +1,11 @@
+## Modern open chest contents
+
+Verified C537–C544 against the first PC34 chest. Five food slots use
+the reviewed models. All pixels outside those slots match the EPX base.
+A later write protects that slot while the other four keep their models.
+Tests also cover a pickup gap, pointer overlap, eye inspection, stale
+chest ownership and closure.
+
 ## Modern champion inventory models
 
 Verified an original PC34 apple in backpack C520 and ready hand C507.

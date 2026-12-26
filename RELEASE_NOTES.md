@@ -4,7 +4,7 @@
   directional proportions using the reviewed Tripo and Bob models.
 
 - Show supported non-weapon item models in the Modern DM1 champion
-  inventory, including backpack and hand slots.
+  inventory, including backpack slots, hand slots and open chest contents.
 
 - Ground Modern DM1 mesh contact shadows beneath source-fitted soles,
   with floor masking and bounded projection.

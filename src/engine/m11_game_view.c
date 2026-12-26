@@ -100036,45 +100036,94 @@ static void m11_draw_dm1_v1_inventory_state_overlay(
     }
 }
 
-/* F0355/F0291 draws the whole C507..C536 icon before the inventory
- * overlays. Admit only complete, unmodified F0038 writes for this view. */
-static struct {
+/* F0291 and CHEST.C F0333 draw complete F0038 icons before overlays.
+ * Champion slots and chest contents use absolute screen coordinates. */
+typedef struct {
     const M11_GameViewState *owner;
     const struct ChampionState_Compat *champion;
-    unsigned short thing;
+    unsigned short thing,chest;
     unsigned long tick;
     int icon, subtype, x, y;
     uint8_t pixels[16*16];
-} s_dm1InventoryIcons[CHAMPION_SLOT_COUNT];
+} M11Dm1SlotWrite;
+static M11Dm1SlotWrite s_dm1InventoryIcons[DM1_V1_SLOT_BOX_PC34_COMPAT_COUNT];
 
-int M11_GameView_Dm1ModernInventoryIcon(const M11_GameViewState *state,
-    const uint8_t *indexed,int slot,int *x,int *y,unsigned *type,unsigned *subtype)
+static void m11_draw_slot_icon(const M11_GameViewState *state,uint8_t *framebuffer,
+    int width,int height,int icon,int x,int y,int box,
+    const struct ChampionState_Compat *champion,unsigned short thing)
 {
-    if(!state||!indexed||!x||!y||!type||!subtype||slot<0||slot>=CHAMPION_SLOT_COUNT||
-       s_dm1InventoryIcons[slot].owner!=state||!state->inventoryPanelActive||
-       s_dm1InventoryIcons[slot].tick!=state->world.gameTick||
+    if(!m11_draw_dm_object_icon_index(state,framebuffer,width,height,icon,x,y,0)||
+       state->presentationMode!=M12_PRESENTATION_V22_MODERN||!state->inventoryPanelActive||
+       !m11_dm1_english_input_identity(state)||state->candidateMirrorPanelActive||
+       width!=320||height!=200||x<0||x>304||y<0||y>184||
+       box<8||box>=DM1_V1_SLOT_BOX_PC34_COMPAT_COUNT||
+       thing==THING_NONE||thing==THING_ENDOFLIST)return;
+    M11Dm1SlotWrite *draw=&s_dm1InventoryIcons[box];
+    draw->owner=state;
+    draw->tick=state->world.gameTick;
+    draw->champion=champion;
+    draw->thing=thing;
+    draw->chest=state->v1OpenChestThing;
+    draw->icon=icon;
+    draw->subtype=dm1_v1_dungeon_get_object_subtype_pc34(state->world.things,thing);
+    draw->x=x;
+    draw->y=y;
+    for(int row=0;row<16;row++)
+        memcpy(draw->pixels+row*16,framebuffer+(y+row)*320+x,16);
+}
+
+int M11_GameView_Dm1ModernSlotBoxIcon(const M11_GameViewState *state,
+    const uint8_t *indexed,int box,int *x,int *y,unsigned *type,unsigned *subtype)
+{
+    if(!state||!indexed||!x||!y||!type||!subtype||
+       box<8||box>=DM1_V1_SLOT_BOX_PC34_COMPAT_COUNT||
        state->candidateMirrorPanelActive||state->showDebugHUD||
        state->presentationMode!=M12_PRESENTATION_V22_MODERN||
        !m11_dm1_english_input_identity(state)||!state->world.things)return 0;
+    const M11Dm1SlotWrite *draw=&s_dm1InventoryIcons[box];
+    if(draw->owner!=state||draw->tick!=state->world.gameTick||
+       !state->inventoryPanelActive)return 0;
     int owner=m11_inventory_champion_index(state);
     if(owner<0||owner>=CHAMPION_MAX_PARTY||owner>=state->world.party.championCount)return 0;
     const struct ChampionState_Compat *champ=&state->world.party.champions[owner];
-    unsigned short thing=champ->inventory[slot];
-    if(thing==THING_NONE||thing==THING_ENDOFLIST||thing!=s_dm1InventoryIcons[slot].thing)return 0;
+    if(champ!=draw->champion||!champ->present||!champ->hp.current)return 0;
+    unsigned short thing;
+    if(box<38){
+        int slot=dm1_v1_inventory_champion_slot_for_source_slot_box_pc34(box);
+        if(slot<0||slot>=CHAMPION_SLOT_COUNT)return 0;
+        thing=champ->inventory[slot];
+        if(draw->icon!=m11_v1_inventory_slot_icon_index_for_thing(state,slot,thing))return 0;
+    }else{
+        /* F0333's visible G0425 array preserves holes until F0334.
+         * Accept only the normal action-hand chest, never pressing-eye. */
+        if(!state->v1OpenChestSlotsValid||state->v1OpenChestOpenedByEye||
+           state->dm1VisiblePanel!=M11_DM1_PANEL_CHEST||
+           draw->chest!=state->v1OpenChestSlotsOwner||
+           draw->chest!=champ->inventory[CHAMPION_SLOT_ACTION_HAND]||
+           draw->chest!=DM1_V1_M11Runtime_GetOpenChestThingPc34Compat(state)||
+           !m11_v1_open_chest_valid(state))return 0;
+        thing=state->v1OpenChestSlots[box-38];
+    }
+    if(thing==THING_NONE||thing==THING_ENDOFLIST||thing!=draw->thing)return 0;
     int sub=dm1_v1_dungeon_get_object_subtype_pc34(state->world.things,thing);
-    if(champ!=s_dm1InventoryIcons[slot].champion||!champ->present||!champ->hp.current||
-       sub<0||sub!=s_dm1InventoryIcons[slot].subtype||
-       s_dm1InventoryIcons[slot].icon!=m11_v1_inventory_slot_icon_index_for_thing(state,slot,thing)||
-       s_dm1InventoryIcons[slot].icon!=dm1_v1_dungeon_get_object_icon_index_pc34(
+    if(sub<0||sub!=draw->subtype||
+       draw->icon!=dm1_v1_dungeon_get_object_icon_index_pc34(
            state->world.things,thing,state->world.party.direction))return 0;
-    int left=s_dm1InventoryIcons[slot].x,top=s_dm1InventoryIcons[slot].y;
+    int left=draw->x,top=draw->y;
     /* Also protect an object pointer whose pixels happen to match the icon. */
     if(state->pointerPositionKnown && state->pointerX>=left-16 && state->pointerX<left+32 &&
        state->pointerY>=top-16 && state->pointerY<top+32)return 0;
     for(int row=0;row<16;row++)
-        if(memcmp(indexed+(top+row)*320+left,s_dm1InventoryIcons[slot].pixels+row*16,16))return 0;
+        if(memcmp(indexed+(top+row)*320+left,draw->pixels+row*16,16))return 0;
     *x=left;*y=top;*type=THING_GET_TYPE(thing);*subtype=(unsigned)sub;
     return 1;
+}
+
+int M11_GameView_Dm1ModernInventoryIcon(const M11_GameViewState *state,
+    const uint8_t *indexed,int slot,int *x,int *y,unsigned *type,unsigned *subtype)
+{
+    int box=dm1_v1_inventory_source_slot_box_for_champion_slot_pc34(slot);
+    return box>=8&&M11_GameView_Dm1ModernSlotBoxIcon(state,indexed,box,x,y,type,subtype);
 }
 
 static void m11_draw_inventory_panel(const M11_GameViewState* state,
@@ -100316,26 +100365,8 @@ static void m11_draw_inventory_panel(const M11_GameViewState* state,
                          sourceSlotBox, &zone)) || f31_slot) {
                     if (!f31_slot) { zx = zone.x; zy = zone.y; }
                     int x=M11_VIEWPORT_X+zx,y=M11_VIEWPORT_Y+zy;
-                    if(m11_draw_dm_object_icon_index(state,framebuffer,framebufferWidth,
-                           framebufferHeight,iconIndex,x,y,0) &&
-                       state->presentationMode==M12_PRESENTATION_V22_MODERN &&
-                       state->inventoryPanelActive && !state->candidateMirrorPanelActive &&
-                       m11_dm1_english_input_identity(state) && framebufferWidth==320 &&
-                       framebufferHeight==200 && x>=0 && x<=304 && y>=0 && y<=184 &&
-                       thingId!=THING_NONE && thingId!=THING_ENDOFLIST){
-                        s_dm1InventoryIcons[slotIdx].owner=state;
-                        s_dm1InventoryIcons[slotIdx].tick=state->world.gameTick;
-                        s_dm1InventoryIcons[slotIdx].champion=champ;
-                        s_dm1InventoryIcons[slotIdx].thing=thingId;
-                        s_dm1InventoryIcons[slotIdx].icon=iconIndex;
-                        s_dm1InventoryIcons[slotIdx].subtype=
-                            dm1_v1_dungeon_get_object_subtype_pc34(state->world.things,thingId);
-                        s_dm1InventoryIcons[slotIdx].x=x;
-                        s_dm1InventoryIcons[slotIdx].y=y;
-                        for(int row=0;row<16;row++)
-                            memcpy(s_dm1InventoryIcons[slotIdx].pixels+row*16,
-                                   framebuffer+(y+row)*320+x,16);
-                    }
+                    m11_draw_slot_icon(state,framebuffer,framebufferWidth,
+                        framebufferHeight,iconIndex,x,y,sourceSlotBox,champ,thingId);
                 }
             }
         }
@@ -100452,11 +100483,12 @@ static void m11_draw_inventory_panel(const M11_GameViewState* state,
                      state->world.things)) {
                     int iconIndex = m11_object_icon_index_for_thing(
                         state, state->world.things, chestSlots[chestOrdinal]);
-                    (void)m11_draw_dm_object_icon_index(
+                    m11_draw_slot_icon(
                         state, framebuffer, framebufferWidth, framebufferHeight,
                         m11_dm1_get_slot_box_icon_index(
                             state, 38 + chestOrdinal, iconIndex),
-                        M11_VIEWPORT_X + zx, M11_VIEWPORT_Y + zy, 0);
+                        M11_VIEWPORT_X + zx, M11_VIEWPORT_Y + zy,
+                        38+chestOrdinal,champ,chestSlots[chestOrdinal]);
                 }
             }
             (void)m11_draw_v1_inventory_panel_arrow_or_eye(

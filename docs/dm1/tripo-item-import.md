@@ -62,8 +62,14 @@ F0038 icon draw records the Thing, owner, slot, tick, icon and 16×16
 indexed crop. The compositor checks the live raw object and compares
 the entire crop with the final frame. A nearby pointer, a changed pixel,
 an open chest icon or a stale receipt leaves the source icon in place.
-The cursor, closed-panel status strip, chest contents and action menu
-use their existing presentations.
+
+A chest opened in the action hand uses C537–C544 and the current G0425
+slot array. F0333 keeps gaps visible after pickup until F0334 relinks
+the contents. Each thumbnail requires the recorded chest to still own
+the action hand, visible panel and slot array. Eye inspection keeps
+the source presentation. The cursor and action menu are unchanged.
+The Modern status strip uses a separate layout that omits the original
+F0291 hand frames, so it has no source hand icon to replace.
 
 The CPU item renderer isolates material 13 under fixed neutral lighting
 in a 448×272 view. The render thread caches up to 16 isolated models

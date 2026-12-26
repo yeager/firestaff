@@ -669,10 +669,11 @@ static int progressive_inventory(const M11_GameViewState *view,const uint8_t *in
     uint8_t palette[256][3];
     int drawn=0;
     if(!M11_Render_CopyIndexedPaletteRgb8(palette))return 0;
-    for(int slot=0;slot<CHAMPION_SLOT_COUNT;slot++){
+    /* CHAMDRAW.C F0291 champion slots and CHEST.C F0333 contents. */
+    for(int box=8;box<46;box++){
         int left,top,l=16,r=-1,t=16,b=-1;
         unsigned type,sub;
-        if(!M11_GameView_Dm1ModernInventoryIcon(view,indexed,slot,&left,&top,&type,&sub))continue;
+        if(!M11_GameView_Dm1ModernSlotBoxIcon(view,indexed,box,&left,&top,&type,&sub))continue;
         /* F0038 writes opaque C12-backed icons. Use the actual atlas
          * footprint for sizing, keeping the surrounding slot frame intact. */
         for(int y=0;y<16;y++)for(int x=0;x<16;x++)

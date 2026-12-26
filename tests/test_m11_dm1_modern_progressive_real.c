@@ -229,6 +229,60 @@ static int inventory_check(M11_GameViewState *view,uint8_t *indexed,uint8_t *rgb
     return 1;
 }
 
+/* The first PC34 chest holds a drumstick, corn, cheese, two loaves,
+ * a magical box, a scroll and a flask. Only the food has reviewed meshes. */
+static int chest_check(M11_GameViewState *view,uint8_t *indexed,uint8_t *rgba)
+{
+    static uint8_t base[640*400*4];
+    struct ChampionState_Compat *champ=&view->world.party.champions[0];
+    const unsigned short chest=THING_TYPE_CONTAINER<<10;
+    const unsigned food[5]={35,30,32,31,31};
+    int left[5],top[5],x,y,w,h;
+    unsigned type,sub;
+    champ->inventory[CHAMPION_SLOT_BACKPACK_1]=THING_NONE;
+    champ->inventory[CHAMPION_SLOT_ACTION_HAND]=chest;
+    if(!DM1_V1_M11Runtime_OpenActionHandChestPc34Compat(view))return 0;
+    M11_GameView_Draw(view,indexed,320,200);
+    for(int i=0;i<5;i++){
+        if(!M11_GameView_GetV1ChestSlotBoxZone(i,&x,&y,&w,&h)||w!=16||h!=16||
+           !M11_GameView_Dm1ModernSlotBoxIcon(view,indexed,38+i,&left[i],&top[i],&type,&sub)||
+           left[i]!=x||top[i]!=33+y||type!=THING_TYPE_JUNK||sub!=food[i])return 0;
+    }
+    for(int overlay=0;overlay<2;overlay++){
+        unsigned mask=0;
+        if(overlay)indexed[top[0]*320+left[0]]^=1;
+        if(!M11_Render_ExpandEpxIndexedRGBA(indexed,320,200,base,640*4)||
+           !M11_Dm1ModernProgressiveCompose(view,indexed,rgba,1280*800*4))return 0;
+        for(int j=0;j<800;j++)for(int i=0;i<1280;i++){
+            if(!memcmp(rgba+(j*1280+i)*4,base+(j/2*640+i/2)*4,4))continue;
+            int k=0;
+            while(k<5&&(i/4<left[k]||i/4>=left[k]+16||j/4<top[k]||j/4>=top[k]+16))k++;
+            if(k==5)return 0;
+            mask|=1u<<k;
+        }
+        if(mask!=(overlay?30u:31u))return 0;
+    }
+    indexed[top[0]*320+left[0]]^=1;
+    view->pointerPositionKnown=1;view->pointerX=left[0];view->pointerY=top[0];
+    if(M11_GameView_Dm1ModernSlotBoxIcon(view,indexed,38,&x,&y,&type,&sub))return 0;
+    view->pointerPositionKnown=0;
+    unsigned short saved=view->v1OpenChestSlots[0];
+    view->v1OpenChestSlots[0]=THING_NONE;
+    if(M11_GameView_Dm1ModernSlotBoxIcon(view,indexed,38,&x,&y,&type,&sub)||
+       !M11_GameView_Dm1ModernSlotBoxIcon(view,indexed,39,&x,&y,&type,&sub))return 0;
+    view->v1OpenChestSlots[0]=saved;
+    view->v1OpenChestOpenedByEye=1;
+    if(M11_GameView_Dm1ModernSlotBoxIcon(view,indexed,38,&x,&y,&type,&sub))return 0;
+    view->v1OpenChestOpenedByEye=0;
+    view->v1OpenChestSlotsOwner=THING_NONE;
+    if(M11_GameView_Dm1ModernSlotBoxIcon(view,indexed,38,&x,&y,&type,&sub))return 0;
+    view->v1OpenChestSlotsOwner=chest;
+    DM1_V1_M11Runtime_CloseOpenChestPc34Compat(view);
+    if(M11_GameView_Dm1ModernSlotBoxIcon(view,indexed,38,&x,&y,&type,&sub))return 0;
+    puts("PC34 C537-C544 verified five food meshes, holes and overlay exclusions");
+    return 1;
+}
+
 int main(void)
 {
     const char *archive=getenv("FIRESTAFF_DM1_PC34_ARCHIVE");
@@ -797,7 +851,7 @@ int main(void)
         if(!M11_Dm1ModernProgressiveComposeWithObjects(&view,indexed,rgba,sizeof(rgba),
              &creatures,&items) || items) goto done;
     }
-    if(!inventory_check(&view,indexed,rgba))goto done;
+    if(!inventory_check(&view,indexed,rgba)||!chest_check(&view,indexed,rgba))goto done;
     if(frames && sourcePixels && modernPixels && substitutions && meshFrames && meshPixels && multiFrames){
         printf("PASS PC34 partial Modern frames=%u source=%u relit=%u EPX=%u meshFrames=%u meshPixels=%u multi=%u\n",
                frames,sourcePixels,modernPixels,substitutions,meshFrames,meshPixels,multiFrames);
