@@ -7,7 +7,8 @@
 - Start the CPU Modern scene when DM1 V2.2 Modern is selected. Explicit
   `FIRESTAFF_DM1_MODERN_3D=0` still disables it; V2.1 remains opt-in.
   V2.2 also requests guarded PC34 source ownership and wall, floor, creature,
-  and projectile draw receipts when their settings are unset.
+  and projectile draw receipts when their settings and the 3D override are
+  unset. Explicit scene selection preserves diagnostic defaults.
 
 
 - Retry Modern source ownership on the CPU when GPU rasterization disagrees

@@ -4,8 +4,8 @@ The adapter now exposes a viewport-only `dm1_modern_gl_adapter_present` call aft
 
 The adapter can now apply primitive floor contacts in linear HDR before optional GPU temporal resolve, bloom, velocity blur and contact AO. The caller supplies camera-cut state. The adapter resets temporal history on scene pointer or material revision changes, and recreation on resize resets it as well. The live host remains limited to validated non-temporal scenes without primitive contacts; source-owned object visibility and final original-media HUD parity for the combined path still need live validation before that host gate can expand.
 
-V2.2 Modern now enables the existing temporal resolver by default when its
-scene presenter is active. `FIRESTAFF_DM1_MODERN_TAA=0` disables it, and
+Ordinary V2.2 Modern selection enables the existing temporal resolver when
+`FIRESTAFF_DM1_MODERN_3D` is unset. `FIRESTAFF_DM1_MODERN_TAA=0` disables it, and
 V2.1 Upscaled retains its previous opt-in behavior. A normal original-PC34
 T447 capture with default TAA and the same capture with the explicit off
 override changed 4,446 viewport pixels at 640×400, with full-frame RGB

@@ -11132,7 +11132,9 @@ scene's existing source ownership and per-pose fallback checks still decide
 whether the Modern frame can be presented. The focused mode-policy test passes;
 this change does not establish full gameplay visual parity.
 
-Unset V2.2 source ownership, source surface, general static ownership, wall
+Ordinary V2.2 selection with the 3D setting unset requests source ownership,
+source surface, general static ownership, wall
 ornament, floor receipt, creature draw and projectile draw flags now request
-their existing guarded paths. Explicit settings retain control. The original
-PC34 runtime default path still requires a focused media replay.
+their existing guarded paths. Explicit settings retain control. Three
+original PC34 poses pass exact wall and dynamic ownership checks with the
+default profile. Broader gameplay parity remains unverified.
