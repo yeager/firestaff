@@ -15,4 +15,9 @@ enum { M11_DM1_PROGRESSIVE_WIDTH = 1280, M11_DM1_PROGRESSIVE_HEIGHT = 800 };
 int M11_Dm1ModernProgressiveCompose(const M11_GameViewState *view,
     const uint8_t *indexed, uint8_t *rgba, size_t capacity);
 
+/* Optional receipt mask for diagnostics. Bit N identifies the source draw
+ * whose verified volumetric mesh was included in this partial frame. */
+int M11_Dm1ModernProgressiveComposeWithCreatures(const M11_GameViewState *view,
+    const uint8_t *indexed,uint8_t *rgba,size_t capacity,uint64_t *drawMask);
+
 #endif
