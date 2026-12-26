@@ -791,11 +791,31 @@ original** C04 group to `(24,21)` through test-only F0267 and restarts
 its AI through F0180. An ordinary party step to `(24,19)` then led its
 native AI onto sensor196 `(24,20)` at T226; the due source tick T227
 opened fake wall `(23,23)` from `0xc0` to `0xc4`. This proves the live
-creature sensor path and a short public lure out of the initial chamber.
+creature sensor path and a short public lure to the chamber door threshold.
 The long traversal between these positions was **not** played, and no
 Iron keys, food, HP, or RNG were installed. A continuous source-paid
 route and safe food pickup remain unverified. Fixture log SHA-256:
 `cd1c67ebfe346d07bc345f82b24ff24cfb21db59248f90e847908e2ef09f8b9e`.
+
+A stricter fixture used only one test-only starting pose at the map4
+stair `(5,25,E)`. Public input descended to map5 `(6,20,E)` and walked
+east to `(12,20,E)`. Original Door68 at `(13,20)` remained closed,
+buttonless, and nondestructible; an ordinary forward input could not
+cross it. The party remained at HP47 at T219. Source counter135 needs
+the recovered Riddle Room items before it can SET this door, so this
+short one-champion setup cannot reach Door73 or Skeleton44 without
+playing that prerequisite. This is a route prerequisite, not a proof
+that the full campaign cannot lure the Skeleton. Log SHA-256:
+`7386c5d01af23f315c307ba2fb014d02b3579b4e4cb28bc226f5e1f338d5a4dc`.
+
+In a separate Door73 fixture with a second test-only local pose,
+Skeleton44 entered the door square `(16,17)` at T216. The party then
+used an ordinary immediate north sidestep from `(15,17)` to `(15,16)`;
+over the next 64 native ticks, Skeleton44 returned inside the room and
+never occupied western corridor `(15,17)`. This bounds that specific
+lure timing and direction only. Its temporary assertion was removed;
+diagnostic log SHA-256:
+`20bc119641dc1f5737bf706371a5fb119e5b2de37b1477bb3f23acbaff2257b3`.
 
 ## Earlier map3 food and mandatory Iron locks
 

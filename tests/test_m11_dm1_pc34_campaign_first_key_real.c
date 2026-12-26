@@ -5127,6 +5127,37 @@ int main(void)
         REQUIRE(input(&state, route_to_c127[i]), "HoC input");
     REQUIRE(click(&state, 112, 83) && state.candidateMirrorOrdinal == 5, "original C127 candidate");
     REQUIRE(click(&state, 130, 115) && state.world.party.championCount == 1, "C040 recruit");
+    if (getenv("FIRESTAFF_TEST_DM1_MAP5_SKELETON44_STRICT_GATE")) {
+        /* One test-only starting pose. Every later move is public input;
+         * Riddle Room inventory and its C10 output are not installed. */
+        unsigned char *door = &state.world.dungeon->tiles[5].squareData[
+            13 * state.world.dungeon->maps[5].height + 20];
+        state.world.party.mapIndex = state.world.partyMapIndex = 4;
+        state.world.party.mapX = 5;
+        state.world.party.mapY = 25;
+        state.world.party.direction = 1;
+        REQUIRE(input(&state, M12_MENU_INPUT_UP) && pose(&state, 5, 6, 20, 1),
+                "public stair input enters authentic map5 from the sole test-only pose");
+        for (int x = 7; x <= 12; ++x)
+            REQUIRE(input(&state, M12_MENU_INPUT_UP) && pose(&state, 5, x, 20, 1),
+                    "ordinary input reaches the original Door68 approach");
+        REQUIRE((*door & 7) == 4 &&
+                    chain_has(&state, 5, 13, 20, 0x0044u) &&
+                    !state.world.things->doors[68].button &&
+                    !state.world.things->doors[68].meleeDestructible &&
+                    !state.world.things->doors[68].magicDestructible,
+                "unpaid original Door68 remains closed and nondestructible");
+        (void)M11_GameView_HandleInput(&state, M12_MENU_INPUT_UP);
+        idle(&state, 5);
+        REQUIRE(pose(&state, 5, 12, 20, 1) && (*door & 7) == 4,
+                "ordinary movement cannot cross unpaid Door68 toward Skeleton44");
+        fprintf(stderr, "MAP5_SKELETON44_STRICT_GATE door68state%d party%d,%d HP%u T%u\n",
+                *door & 7, state.world.party.mapX, state.world.party.mapY,
+                state.world.party.champions[0].hp.current, state.world.gameTick);
+        puts("PASS original PC34 strict stair-to-Skeleton44 Door68 blocker");
+        result = 0;
+        goto done;
+    }
     if (getenv("FIRESTAFF_TEST_DM1_MAP5_SKELETON44_LURE_FIXTURE")) {
         /* Controlled original-media fixture: original C040 champion and
          * Skeleton44, test-only party approaches, public stair/door inputs,
