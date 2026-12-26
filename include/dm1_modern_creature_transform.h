@@ -67,8 +67,15 @@ static inline void dm1_creature_transform(
     position[0] = p->x + horizontalScale * (rightX * v->x + forwardX * v->z);
     position[1] = p->y + (v->y / 1.8f - 0.5f) * p->height;
     position[2] = p->z + horizontalScale * (rightZ * v->x + forwardZ * v->z);
-    normal[0] = rightX * v->nx + forwardX * v->nz;
-    normal[1] = v->ny;
-    normal[2] = rightZ * v->nx + forwardZ * v->nz;
+    /* Normals use the inverse transpose of the nonuniform position scale. */
+    normal[0] = (rightX * v->nx + forwardX * v->nz) / horizontalScale;
+    normal[1] = v->ny * (1.8f / p->height);
+    normal[2] = (rightZ * v->nx + forwardZ * v->nz) / horizontalScale;
+    {
+        float length = sqrtf(normal[0]*normal[0] + normal[1]*normal[1] +
+                             normal[2]*normal[2]);
+        if (length > 0.00001f)
+            for (int i = 0; i < 3; ++i) normal[i] /= length;
+    }
 }
 #endif

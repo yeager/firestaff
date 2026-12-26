@@ -1,6 +1,7 @@
 /* Every PC34 creature ID needs an identifiable volume, not a shared billboard.
  * IDs follow ReDMCSB CHAMPION.H C000..C026. */
 #include "dm1_modern_creature_mesh.h"
+#include "dm1_modern_creature_transform.h"
 #include "dm1_v1_creature_render_pc34_compat.h"
 
 #include <math.h>
@@ -53,6 +54,25 @@ static int same_geometry(const DM1ModernCreatureMesh *a,
 
 int main(void)
 {
+    /* A transformed normal must remain perpendicular to the transformed
+     * tangent even when the source rectangle has unequal axis scales. */
+    for (unsigned facing = 0; facing < 4; ++facing) {
+        Dm1ModernPrimitive p = {0};
+        DM1ModernCreatureVertex a = {0}, b = {0};
+        float pa[3], pb[3], normal[3], ignored[3], dot = 0;
+        p.height = 0.3f;
+        p.sourceCreatureFacing = facing;
+        a.nx = a.ny = 0.70710678f;
+        b.x = 1.0f;
+        b.y = -1.0f;
+        dm1_creature_transform(&p, &a, 0.8f, pa, normal);
+        dm1_creature_transform(&p, &b, 0.8f, pb, ignored);
+        for (int c = 0; c < 3; ++c) dot += (pb[c] - pa[c]) * normal[c];
+        if (fabsf(dot) > 0.0001f) {
+            fprintf(stderr, "Invalid transformed normal for facing %u\n", facing);
+            return 1;
+        }
+    }
     _Static_assert(DM1_CREATURE_TYPE_COUNT == DM1_MODERN_CREATURE_TYPES,
                    "Modern must cover every source creature");
     _Static_assert(sizeof(catalog)/sizeof(catalog[0]) == DM1_CREATURE_TYPE_COUNT,
