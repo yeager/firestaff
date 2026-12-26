@@ -21562,6 +21562,28 @@ endif()
     add_test(NAME dm2_v1_weather_runtime_slot_gate
              COMMAND test_dm2_v1_weather_runtime_slot_gate)
 
+    add_executable(test_dm2_v1_wound_real_media
+        tests/test_dm2_v1_wound_real_media.c
+        $<TARGET_OBJECTS:firestaff_dm2_runtime_weather_fixture>)
+    target_include_directories(test_dm2_v1_wound_real_media PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    target_compile_definitions(test_dm2_v1_wound_real_media PRIVATE
+        FIRESTAFF_DM2_RUNTIME_TESTING=1)
+    target_link_libraries(test_dm2_v1_wound_real_media PRIVATE firestaff_dm2 firestaff_m10 m)
+    add_test(NAME dm2_v1_wound_real_media COMMAND test_dm2_v1_wound_real_media)
+    set_tests_properties(dm2_v1_wound_real_media PROPERTIES SKIP_RETURN_CODE 77
+        ENVIRONMENT "FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip")
+
+    add_executable(test_dm2_v1_wound_runtime
+        tests/test_dm2_v1_wound_runtime.c
+        $<TARGET_OBJECTS:firestaff_dm2_runtime_weather_fixture>)
+    target_include_directories(test_dm2_v1_wound_runtime PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    target_compile_definitions(test_dm2_v1_wound_runtime PRIVATE
+        FIRESTAFF_DM2_RUNTIME_TESTING=1)
+    target_link_libraries(test_dm2_v1_wound_runtime PRIVATE firestaff_dm2 firestaff_m10 m)
+    add_test(NAME dm2_v1_wound_runtime COMMAND test_dm2_v1_wound_runtime)
+
     add_executable(test_dm2_v1_runtime_weather_frame_slot
         tests/test_dm2_v1_runtime_weather_frame_slot.c
         $<TARGET_OBJECTS:firestaff_dm2_runtime_weather_fixture>
@@ -27343,6 +27365,13 @@ endif()
         NAME dm2_v1_savegame_pc34_compat
         COMMAND test_dm2_v1_savegame_pc34_compat
     )
+
+    add_executable(test_dm2_v1_wound_source
+        tests/test_dm2_v1_wound_source.c
+        src/dm2/dm2_v1_wound_source.c)
+    target_include_directories(test_dm2_v1_wound_source PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    add_test(NAME dm2_v1_wound_source COMMAND test_dm2_v1_wound_source)
 
     # ── DM2: combat damage pipeline ──
     add_executable(test_dm2_v1_combat_damage_pc34_compat

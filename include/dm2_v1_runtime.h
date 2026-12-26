@@ -1617,6 +1617,14 @@ int dm2_v1_runtime_update_weather_frame(
  * intentionally absent from production builds; the fixture runtime variant is
  * linked only by test_dm2_v1_runtime_weather_frame_slot. */
 #if defined(FIRESTAFF_DM2_RUNTIME_TESTING)
+typedef struct {
+    int resolved, pending, injury, hp_before, hp_after, body_before, body_after;
+    int sleeping_after, timer_after, pending_after, injury_after, armor_word;
+} DM2_V1_WoundRuntimeTestReceipt;
+int dm2_v1_runtime_test_live_wound(int hero_index, int16_t damage,
+    uint16_t body_mask, int16_t damage_type, DM2_V1_WoundRuntimeTestReceipt *out);
+int dm2_v1_runtime_test_wound(int16_t damage, uint16_t body_mask,
+    int16_t damage_type, int sleeping, DM2_V1_WoundRuntimeTestReceipt *out);
 struct DM2_V1_UpdateWeatherState;
 int dm2_v1_runtime_set_weather_chain_state_for_test(
     const struct DM2_V1_UpdateWeatherState *state);

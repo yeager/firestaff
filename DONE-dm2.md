@@ -4475,7 +4475,7 @@ play does not yet select this experimental renderer.
 Corrected the high-byte multiplier selector and multiplication order in the SKProject
 `DM2_hero_2c1d_132c` compatibility helper. The party regression checks
 all 65,536 encoded words with scaling enabled and disabled. This proves
-the helper arithmetic only. Live body-part armor processing remains open.
+the helper arithmetic only. Live body-part armor processing is recorded below.
 
 ## DM2 Treant Modern art candidate
 
@@ -4486,3 +4486,26 @@ base-color and tangent-normal textures, and a roughness factor of 0.78.
 Bob reported three components and 47 non-manifold edges. This is offline
 art preparation only. Runtime binding, animation, occlusion and performance
 remain open.
+
+## DOS source wound resolution
+
+Creature, cloud and door wounds now share the source body-part defense,
+resistance, hand-defense and injury calculation from
+`SKWINDOS/dm2byf.cpp:880-1024`. The runtime supplies equipment and skill
+queries, source RNG and the per-slot defense calculation from
+`SKWINDOS/dm2bya.cpp:2961-3004`. Injury bits are deferred until
+`PROCESS_PLAYERS_DAMAGE`; door and cloud rollback preserve them.
+
+The focused unit and runtime fixtures verify damage, injury deferral,
+waking, and the type-zero bypass. A locally compiled oracle extracts
+`SKW_WOUND_PLAYER` from the supplied SKProject tree and compares 20,000
+cases, including RNG state. Run it with
+`python3 tools/check_dm2_wound_source_oracle.py --skproject /path/to/skproject --build-dir .codex-scratch/wound-oracle`.
+The oracle substitutes controlled defense, ability and skill callbacks.
+The runtime fixture also checks deferred HP and injury state, waking, and
+timer creation. An authentic DOS save regression resolves a wound against
+an equipped slot with a nonzero GDAT armor word and checks the live HP and
+injury handoff. The authentic DOS lethal-defeat regression passed with the
+modified runtime linked against existing local build libraries. It seeds
+pending damage and does not prove a natural encounter or matched equipped
+DOS frames.

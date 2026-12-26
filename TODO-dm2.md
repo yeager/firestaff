@@ -6064,5 +6064,6 @@ alone does not establish live rendering coverage.
 
 Capture a natural DOS encounter and verify the live hit, HP, poison timers,
 armor absorption and wake presentation against SKProject and the original
-executable. The current wound handoff still accumulates damage without
-source body-part armor processing.
+executable. The source body-part armor and resistance path is now bound.
+Verify natural encounters with equipped heroes and matched DOS frames,
+including wake presentation and poison timing.

@@ -28,6 +28,7 @@
 #include "dm2_v1_dungeon_loader.h"
 #include "dm2_v1_perform_move.h"
 #include "dm2_v1_party.h"
+#include "dm2_v1_wound_source.h"
 #include "dm2_v1_pressure_plate.h"
 #include "dm2_v1_push_pull_pending.h"
 #include "dm2_v1_shop_price.h"
@@ -246,6 +247,7 @@ struct DM2_V1_RuntimeState {
     /* SKWINDOS/dm2bya.cpp:3019-3060 v1e0bb0 is distinct from the
      * c_hero::damagesuffered value shown by the damage indicator. */
     int16_t source_pending_hero_damage[DM2_MAX_HEROES];
+    uint8_t source_pending_hero_injury[DM2_MAX_HEROES];
     DM2_V1_RuntimeDefeatReceipt last_defeat;
     int source_all_heroes_defeated;
     int source_weather_light_valid;
@@ -7086,6 +7088,7 @@ int dm2_v1_runtime_commit_source_game_load(DM2_V1_BootProfile *boot_profile)
     rt->source_party = candidate->party;
     memcpy(rt->source_pending_hero_damage, candidate->source_pending_hero_damage,
            sizeof(rt->source_pending_hero_damage));
+    memset(rt->source_pending_hero_injury, 0, sizeof(rt->source_pending_hero_injury));
     memset(&rt->last_defeat, 0, sizeof(rt->last_defeat));
     rt->source_all_heroes_defeated = 0;
     memset(rt->source_command_hand, 0, sizeof(rt->source_command_hand));
@@ -9763,27 +9766,172 @@ static int16_t dm2_runtime_use_dexterity(DM2_V1_RuntimeState *rt,
         rand16_ability, rand7_1, rand7_2, rand7_3);
 }
 
-static int16_t dm2_runtime_ccm_wound_player(void *context, int16_t hero_idx,
-    int16_t damage, int16_t wound_type, int16_t attack_type)
+static int16_t dm2_runtime_ccm_skill(void *context, int16_t index,
+    int16_t skill, int16_t mode);
+
+/* SKWINDOS/dm2bya.cpp:2961-3004 and dm2byf.cpp:6518-6565. */
+typedef struct {
+    DM2_V1_RuntimeState *rt;
+    DM2_V1_Hero *hero;
+    int index;
+} DM2_RuntimeWoundContext;
+
+static int16_t dm2_runtime_wound_ability(void *context, DM2_Ability ability)
 {
-    DM2_RuntimeCcmGoalContext *goal = (DM2_RuntimeCcmGoalContext *)context;
+    DM2_RuntimeWoundContext *w = context;
+    DM2_V1_Hero *hero = w->hero;
+    int16_t roll = 0, value;
+    int aura = hero->ench_aura;
+    if (hero->ench_power && aura == (int)ability + 2 && aura >= 3 && aura <= 6) {
+        int power = hero->ench_power > 100 ? 100 : hero->ench_power;
+        int range = ((power * hero->ability[ability][DM2_CUR]) >> 7) + 1;
+        if (range > 0) roll = (int16_t)dm2_v1_drops_rand16(&w->rt->session_rng, (uint16_t)range);
+    }
+    value = dm2_v1_hero_get_adj_ability1_raw(hero, ability, DM2_CUR, roll);
+    /* SKW_GET_PLAYER_ABILITY decrements b102 even on an aura mismatch. */
+    if (hero->ench_power && aura >= 3 && aura <= 6) hero->ench_aura = (int8_t)(aura - 2);
+    return value;
+}
+
+static int16_t dm2_runtime_wound_skill(void *context, int skill)
+{
+    DM2_RuntimeWoundContext *w = context;
+    DM2_RuntimeCcmGoalContext goal = {0};
+    goal.runtime = w->rt;
+    return dm2_runtime_ccm_skill(&goal, (int16_t)w->index, (int16_t)skill, 1);
+}
+
+static uint32_t dm2_runtime_wound_random(void *context)
+{
+    DM2_RuntimeWoundContext *w = context;
+    return dm2_v1_drops_rand24(&w->rt->session_rng);
+}
+
+static uint16_t dm2_runtime_wound_random16(void *context, uint16_t range)
+{
+    DM2_RuntimeWoundContext *w = context;
+    return dm2_v1_drops_rand16(&w->rt->session_rng, range);
+}
+
+static int dm2_runtime_wound_random_dir(void *context)
+{
+    DM2_RuntimeWoundContext *w = context;
+    return dm2_v1_drops_randdir(&w->rt->session_rng);
+}
+
+static int dm2_runtime_wound_word(DM2_RuntimeWoundContext *w, int slot, int word)
+{
+    uint16_t item = (uint16_t)w->hero->item[slot];
+    if (item == 0xffffu || item == 0u) return 0;
+    return dm2_runtime_projectile_query_word(item, word, w->rt);
+}
+
+static int dm2_runtime_wound_shield_strength(DM2_RuntimeWoundContext *w, int hand)
+{
+    DM2_V1_Hero *hero = w->hero;
+    int strength = (int)(dm2_runtime_wound_random(w) & 15u);
+    int ability = dm2_runtime_wound_ability(w, DM2_ABILITY_STRENGTH);
+    int weight = 0;
+    DM2_V1_SourceItemWeightReceipt item_weight;
+    const DM2_V1_AssetLoader *loader = dm2_v1_boot_asset_loader(w->rt->boot);
+    uint16_t item = (uint16_t)hero->item[hand];
+    int16_t roll = 0;
+    if (loader && item != 0xffffu &&
+        dm2_v1_query_source_item_weight(item, &w->rt->record_pools, loader, &item_weight) &&
+        item_weight.valid && !item_weight.blocked &&
+        item_weight.final_weight >= 0 && item_weight.final_weight <= INT16_MAX)
+        weight = (int)item_weight.final_weight;
+    if (hero->ench_power && hero->ench_aura == 3) {
+        int power = hero->ench_power > 100 ? 100 : hero->ench_power;
+        int range = ((power * hero->ability[DM2_ABILITY_STRENGTH][DM2_CUR]) >> 7) + 1;
+        if (range > 0) roll = (int16_t)dm2_runtime_wound_random16(w, (uint16_t)range);
+    }
+    int load = dm2_v1_hero_get_max_load_dos_raw(hero, roll) >> 4;
+    strength += ability + weight - 12;
+    if ((uint16_t)weight > (uint16_t)load) {
+        strength -= (weight - load) >> 1;
+        int threshold = (load - 12) / 2 + load;
+        if ((uint16_t)weight > (uint16_t)threshold)
+            strength -= 2 * (weight - threshold);
+    }
+    strength += 2 * dm2_runtime_wound_skill(w, 7);
+    strength += dm2_runtime_wound_word(w, hand, 8);
+    if (strength > INT16_MAX) strength = INT16_MAX;
+    if (strength < INT16_MIN) strength = INT16_MIN;
+    strength = dm2_v1_hero_get_stamina_adj_raw(hero, (int16_t)strength);
+    if ((hand + 1) & (uint16_t)hero->bodyflag) strength >>= 1;
+    strength /= 2;
+    return strength < 0 ? 0 : strength > 100 ? 100 : strength;
+}
+
+static int16_t dm2_runtime_wound_defense(void *context, int slot, int used)
+{
+    static const int weights[6] = {5, 5, 4, 6, 3, 1};
+    DM2_RuntimeWoundContext *w = context;
+    DM2_V1_Hero *hero = w->hero;
+    int shield = 0;
+    for (int hand = 0; hand < 2; ++hand) {
+        uint16_t word = (uint16_t)dm2_runtime_wound_word(w, hand, 11);
+        if (word & 0x8000u) {
+            int strength = dm2_runtime_wound_shield_strength(w, hand);
+            int armor = dm2_v1_hero_2c1d_132c((int16_t)word, used);
+            shield += ((armor + strength) * weights[slot]) >> ((hand != slot ? 1 : 0) + 4);
+        }
+    }
+    int dex = dm2_runtime_wound_ability(w, DM2_ABILITY_DEXTERITY);
+    int defense = dm2_runtime_wound_random16(w, (uint16_t)(dex / 8 + 1));
+    if (used) defense >>= 1;
+    if (hero->ench_aura == 2) defense += hero->ench_power;
+    defense += hero->handdefenseclass[0] + hero->handdefenseclass[1] + shield;
+    if (slot > 1)
+        defense += dm2_v1_hero_2c1d_132c((int16_t)dm2_runtime_wound_word(w, slot, 11), used);
+    if ((uint16_t)hero->bodyflag & (1u << slot))
+        defense -= dm2_runtime_wound_random_dir(w) + 8;
+    if (w->rt->source_sleeping) defense >>= 1;
+    defense /= 2;
+    return (int16_t)(defense < 0 ? 0 : defense > 100 ? 100 : defense);
+}
+
+static int16_t dm2_runtime_apply_source_wound(DM2_V1_RuntimeState *rt,
+    int index, int16_t damage, uint16_t body_mask, int16_t damage_type)
+{
+    DM2_RuntimeWoundContext context;
+    DM2_V1_WoundSourceOps ops;
+    DM2_V1_WoundSourceResult result;
     DM2_V1_Hero *hero;
     int32_t pending;
-    (void)wound_type;
-    (void)attack_type;
-    if (!goal || !goal->runtime || !goal->runtime->source_party_valid ||
-        hero_idx < 0 || hero_idx >= goal->runtime->source_party.heros_in_party ||
-        hero_idx >= DM2_MAX_HEROES || damage <= 0 ||
-        hero_idx + 1 == goal->runtime->source_next_champion_number)
-        return 0;
-    hero = &goal->runtime->source_party.hero[hero_idx];
+    if (!rt || !rt->source_party_valid || index < 0 || index >= DM2_MAX_HEROES ||
+        index >= rt->source_party.heros_in_party ||
+        index + 1 == rt->source_next_champion_number || damage <= 0) return 0;
+    hero = &rt->source_party.hero[index];
     if (hero->curHP <= 0) return 0;
-    pending = (int32_t)goal->runtime->source_pending_hero_damage[hero_idx] + damage;
+    context.rt = rt;
+    context.hero = hero;
+    context.index = index;
+    ops.context = &context;
+    ops.defense = dm2_runtime_wound_defense;
+    ops.skill = dm2_runtime_wound_skill;
+    ops.ability = dm2_runtime_wound_ability;
+    ops.random = dm2_runtime_wound_random;
+    ops.random16 = dm2_runtime_wound_random16;
+    ops.random_dir = dm2_runtime_wound_random_dir;
+    if (!dm2_v1_wound_source_resolve(hero, damage, body_mask, damage_type,
+                                     rt->source_sleeping, &ops, &result) ||
+        result.damage <= 0) return 0;
+    rt->source_pending_hero_injury[index] |= result.injury_mask;
+    if (result.wake) rt->source_sleeping = 0;
+    pending = (int32_t)rt->source_pending_hero_damage[index] + result.damage;
     if (pending > INT16_MAX) pending = INT16_MAX;
-    goal->runtime->source_pending_hero_damage[hero_idx] = (int16_t)pending;
-    hero->heroflag = (int16_t)((uint16_t)hero->heroflag |
-                               DM2_V1_HERO_FLAG_0800);
-    return damage;
+    rt->source_pending_hero_damage[index] = (int16_t)pending;
+    return result.damage;
+}
+
+static int16_t dm2_runtime_ccm_wound_player(void *context, int16_t hero_idx,
+    int16_t damage, int16_t body_mask, int16_t damage_type)
+{
+    DM2_RuntimeCcmGoalContext *goal = context;
+    return goal ? dm2_runtime_apply_source_wound(goal->runtime, hero_idx,
+        damage, (uint16_t)body_mask, damage_type) : 0;
 }
 
 static DM2_V1_Hero *dm2_runtime_ccm_hero(void *context, int16_t index)
@@ -12091,6 +12239,7 @@ static int dm2_runtime_door_step_timer(void *user,
         DM2_V1_DropRng rng_before;
         DM2_V1_Party party_before;
         int16_t pending_damage_before[DM2_MAX_HEROES];
+        uint8_t pending_injury_before[DM2_MAX_HEROES];
         DM2_V1_SoundQueueState sound_before;
         DM2_V1_SoundSsoundEntry *sound_entries_before = NULL;
         size_t sound_entries_before_size = 0u;
@@ -12121,6 +12270,8 @@ static int dm2_runtime_door_step_timer(void *user,
         party_before = rt->source_party;
         memcpy(pending_damage_before, rt->source_pending_hero_damage,
                sizeof(pending_damage_before));
+        memcpy(pending_injury_before, rt->source_pending_hero_injury,
+               sizeof(pending_injury_before));
         rng_before = rt->session_rng;
         sound_before = rt->sound_queue;
         queue_before = rt->timer_queue;
@@ -12167,6 +12318,8 @@ static int dm2_runtime_door_step_timer(void *user,
                 rt->source_party = party_before;
                 memcpy(rt->source_pending_hero_damage,
                        pending_damage_before, sizeof(pending_damage_before));
+                memcpy(rt->source_pending_hero_injury,
+                       pending_injury_before, sizeof(pending_injury_before));
                 rt->session_rng = rng_before;
                 rt->sound_queue = sound_before;
                 if (sound_entries_before && sound_before.ssound_entries)
@@ -12194,6 +12347,8 @@ static int dm2_runtime_door_step_timer(void *user,
             rt->source_party = party_before;
             memcpy(rt->source_pending_hero_damage,
                    pending_damage_before, sizeof(pending_damage_before));
+            memcpy(rt->source_pending_hero_injury,
+                   pending_injury_before, sizeof(pending_injury_before));
             rt->session_rng = rng_before;
             rt->sound_queue = sound_before;
             if (sound_entries_before && sound_before.ssound_entries)
@@ -14225,28 +14380,8 @@ static int16_t dm2_runtime_cloud_wound_party(
     void *ctx, int hero_idx, int16_t damage, int body_parts,
     int damage_type)
 {
-    DM2_V1_RuntimeState *rt = (DM2_V1_RuntimeState *)ctx;
-    DM2_V1_Hero *hero;
-    int32_t pending;
-
-    (void)body_parts;
-    (void)damage_type;
-    if (!rt || !rt->source_party_valid ||
-        rt->source_party.heros_in_party < 0 ||
-        rt->source_party.heros_in_party > DM2_MAX_HEROES ||
-        hero_idx < 0 || hero_idx >= rt->source_party.heros_in_party ||
-        damage <= 0)
-        return 0;
-    hero = &rt->source_party.hero[hero_idx];
-    if (hero->curHP == 0)
-        return 0;
-    pending = (int32_t)rt->source_pending_hero_damage[hero_idx] + damage;
-    if (pending > INT16_MAX)
-        pending = INT16_MAX;
-    rt->source_pending_hero_damage[hero_idx] = (int16_t)pending;
-    hero->heroflag = (int16_t)((uint16_t)hero->heroflag |
-                               DM2_V1_HERO_FLAG_0800);
-    return damage;
+    return dm2_runtime_apply_source_wound(ctx, hero_idx, damage,
+                                          (uint16_t)body_parts, (int16_t)damage_type);
 }
 
 /* DM2_PROCESS_CLOUD (0x19): advance an authenticated DB15 cloud.
@@ -14285,6 +14420,7 @@ static int dm2_runtime_process_cloud_timer(
     DM2_V1_Party party_backup;
     int party_backed_up = 0;
     int16_t pending_damage_backup[DM2_MAX_HEROES];
+    uint8_t pending_injury_backup[DM2_MAX_HEROES];
     DM2_V1_SourceTimerQueue timer_queue_backup;
     uint8_t *caii_backup = NULL;
     size_t caii_backup_bytes = 0u;
@@ -14365,6 +14501,8 @@ static int dm2_runtime_process_cloud_timer(
     party_backup = rt->source_party;
     memcpy(pending_damage_backup, rt->source_pending_hero_damage,
            sizeof(pending_damage_backup));
+    memcpy(pending_injury_backup, rt->source_pending_hero_injury,
+           sizeof(pending_injury_backup));
     party_backed_up = rt->source_party_valid;
     if (!dungeon->raw_data || dungeon->raw_size <= 0) goto cloud_runtime_rollback;
     raw_backup = (uint8_t *)malloc((size_t)dungeon->raw_size);
@@ -14701,6 +14839,8 @@ cloud_runtime_rollback:
         rt->source_party = party_backup;
         memcpy(rt->source_pending_hero_damage, pending_damage_backup,
                sizeof(pending_damage_backup));
+        memcpy(rt->source_pending_hero_injury, pending_injury_backup,
+               sizeof(pending_injury_backup));
     }
     if (timer_queue_backed_up) rt->timer_queue = timer_queue_backup;
     if (caii_backed_up && caii_backup && rt->caii.slots)
@@ -16735,6 +16875,9 @@ static void dm2_runtime_process_players_damage(DM2_V1_RuntimeState *rt)
     for (int i = 0; i < rt->source_party.heros_in_party; ++i) {
         DM2_V1_Hero *hero = &rt->source_party.hero[i];
         int16_t wound = rt->source_pending_hero_damage[i];
+        hero->bodyflag = (int16_t)((uint16_t)hero->bodyflag |
+                                  rt->source_pending_hero_injury[i]);
+        rt->source_pending_hero_injury[i] = 0;
         if (wound <= 0) continue;
         /* SKWINDOS/dm2bya.cpp:3037-3041 consumes v1e0bb0 before
          * checking w36. A later wound on an already defeated hero must
@@ -17324,6 +17467,70 @@ static int dm2_runtime_build_weather_slot_raw(
  *
  * Source: skproject/SKULLWIN/c_weather.cpp v1e14xx globals. */
 #if defined(FIRESTAFF_DM2_RUNTIME_TESTING)
+int dm2_v1_runtime_test_live_wound(int index, int16_t damage,
+    uint16_t body_mask, int16_t damage_type, DM2_V1_WoundRuntimeTestReceipt *out)
+{
+    DM2_V1_RuntimeState *rt = &g_dm2_runtime;
+    DM2_V1_Hero *hero;
+    if (!out || !rt->source_party_valid || index < 0 ||
+        index >= rt->source_party.heros_in_party || index >= DM2_MAX_HEROES)
+        return 0;
+    hero = &rt->source_party.hero[index];
+    memset(out, 0, sizeof(*out));
+    out->hp_before = hero->curHP;
+    out->body_before = hero->bodyflag;
+    for (int slot = 2; slot < 6; ++slot)
+        if (body_mask == (uint16_t)(1u << slot))
+            out->armor_word = dm2_runtime_projectile_query_word(
+                (uint16_t)hero->item[slot], 11, rt);
+    out->resolved = dm2_runtime_apply_source_wound(rt, index, damage, body_mask, damage_type);
+    out->pending = rt->source_pending_hero_damage[index];
+    out->injury = rt->source_pending_hero_injury[index];
+    out->sleeping_after = rt->source_sleeping;
+    dm2_runtime_process_players_damage(rt);
+    out->hp_after = hero->curHP;
+    out->body_after = hero->bodyflag;
+    out->timer_after = hero->timeridx;
+    out->pending_after = rt->source_pending_hero_damage[index];
+    out->injury_after = rt->source_pending_hero_injury[index];
+    return 1;
+}
+
+int dm2_v1_runtime_test_wound(int16_t damage, uint16_t body_mask,
+    int16_t damage_type, int sleeping, DM2_V1_WoundRuntimeTestReceipt *out)
+{
+    DM2_V1_RuntimeState *rt;
+    DM2_V1_Hero *hero;
+    if (!out || damage <= 0 || damage > 300) return 0;
+    rt = calloc(1, sizeof(*rt));
+    if (!rt) return 0;
+    rt->source_party_valid = 1;
+    rt->source_party.heros_in_party = 1;
+    rt->source_sleeping = sleeping != 0;
+    hero = &rt->source_party.hero[0];
+    hero->curHP = hero->maxHP = 1000;
+    hero->curStamina = hero->maxStamina = 100;
+    hero->timeridx = -1;
+    for (int i = 0; i < DM2_NUM_ITEMS; ++i) hero->item[i] = -1;
+    for (int i = 0; i < DM2_NUM_ABILITIES; ++i) hero->ability[i][DM2_CUR] = 50;
+    dm2_v1_source_timer_queue_init(&rt->timer_queue);
+    memset(out, 0, sizeof(*out));
+    out->resolved = dm2_runtime_apply_source_wound(rt, 0, damage, body_mask, damage_type);
+    out->pending = rt->source_pending_hero_damage[0];
+    out->injury = rt->source_pending_hero_injury[0];
+    out->hp_before = hero->curHP;
+    out->body_before = hero->bodyflag;
+    out->sleeping_after = rt->source_sleeping;
+    dm2_runtime_process_players_damage(rt);
+    out->hp_after = hero->curHP;
+    out->body_after = hero->bodyflag;
+    out->timer_after = hero->timeridx;
+    out->pending_after = rt->source_pending_hero_damage[0];
+    out->injury_after = rt->source_pending_hero_injury[0];
+    free(rt);
+    return 1;
+}
+
 int dm2_v1_runtime_set_weather_chain_state_for_test(
     const DM2_V1_UpdateWeatherState *state)
 {
@@ -31403,6 +31610,8 @@ void dm2_v1_runtime_clear_new_game_party_state(void) {
            sizeof(g_dm2_runtime.source_skill_level_up_flash));
     memset(&g_dm2_runtime.source_party, 0,
            sizeof(g_dm2_runtime.source_party));
+    memset(g_dm2_runtime.source_pending_hero_injury, 0,
+           sizeof(g_dm2_runtime.source_pending_hero_injury));
     g_dm2_runtime.source_party_valid = 0;
     g_dm2_runtime.creature_movement_sequence = 0;
     memset(&g_dm2_runtime.last_creature_movement, 0,
