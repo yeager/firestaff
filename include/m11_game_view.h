@@ -3848,6 +3848,11 @@ unsigned int M11_GameView_GetDm1FloorItemDrawCount(void);
  * Values are 0 source object, 1 wall, 2 floor, 3 ceiling. */
 int M11_GameView_CopyDm1ModernStaticOwnership(
     const M11_GameViewState *state, uint8_t *pixels, size_t capacity);
+/* Visible PC34 F0107/F0791 ornament pixels, in native viewport coordinates.
+ * Transparent pixels have zero alpha. Requires general static capture. */
+int M11_GameView_CopyDm1ModernWallOrnamentsRgba(
+    const M11_GameViewState *state, uint8_t *rgba, size_t capacity,
+    unsigned int *outOpaqueCount);
 int M11_GameView_CopyDm1FloorItemDrawProjectedRgba(
     M11_GameViewState* state, unsigned int ordinal,
     M11_Dm1FloorItemHostPresentationReceipt* outReceipt,
@@ -4036,7 +4041,34 @@ typedef struct M11_Dm1CreatureHostPresentationReceipt {
     int assetWidth;
     int assetHeight;
     unsigned int paletteChecksum;
+    int creatureOrdinal; /* F0115 draw-plan duplicate index within group. */
 } M11_Dm1CreatureHostPresentationReceipt;
+
+#define M11_DM1_CREATURE_DRAW_MAX 64u
+#define M11_DM1_CREATURE_PROJECTED_MAX_W 224u
+#define M11_DM1_CREATURE_PROJECTED_MAX_H 136u
+
+/* F0115 source draw order for the most recent PC34 viewport. On overflow,
+ * callers must reject the whole list; no partial scene is authoritative. */
+unsigned int M11_GameView_GetDm1CreatureDrawCount(void);
+int M11_GameView_GetDm1CreatureDrawOverflow(void);
+int M11_GameView_CopyDm1CreatureDrawProjectedRgba(
+    M11_GameViewState* state, unsigned int ordinal,
+    M11_Dm1CreatureHostPresentationReceipt* outReceipt,
+    unsigned char* rgba, unsigned int capacity,
+    unsigned int* outWidth, unsigned int* outHeight);
+
+/* Opt-in diagnostic final-index comparison for one F0115 cutout. Enable the
+ * viewport snapshot with FIRESTAFF_DM1_CREATURE_FINAL_INDEX_DIAGNOSTIC=1.
+ * Values are:
+ * 0 transparent, 1 same final index (candidate visibility), 2 changed final
+ * index, 3 covered by a later opaque creature draw. A same index does not
+ * prove ownership: another source pass may write that same palette value.
+ * Renderers must not use this as an ownership mask. */
+int M11_GameView_CopyDm1CreatureDrawFinalIndexStatus(
+    const M11_GameViewState* state, unsigned int ordinal,
+    unsigned char* status, unsigned int capacity,
+    unsigned int* outWidth, unsigned int* outHeight);
 
 void M11_GameView_GetDm1CreatureHostPresentationReceipt(
     M11_Dm1CreatureHostPresentationReceipt* outReceipt);
@@ -4107,6 +4139,20 @@ typedef struct M11_Dm1ProjectileHostPresentationReceipt {
     int kineticEnergy;
     int scaleUnits;
 } M11_Dm1ProjectileHostPresentationReceipt;
+
+#define M11_DM1_PROJECTILE_DRAW_MAX 64u
+#define M11_DM1_PROJECTILE_PROJECTED_MAX_W 224u
+#define M11_DM1_PROJECTILE_PROJECTED_MAX_H 136u
+
+/* Most recent PC34 F0115 C2900 viewport draw order. Overflow or an
+ * incomplete source material makes every per-draw copy unavailable. */
+unsigned int M11_GameView_GetDm1ProjectileDrawCount(void);
+int M11_GameView_GetDm1ProjectileDrawOverflow(void);
+int M11_GameView_CopyDm1ProjectileDrawProjectedRgba(
+    M11_GameViewState* state, unsigned int ordinal,
+    M11_Dm1ProjectileHostPresentationReceipt* outReceipt,
+    unsigned char* rgba, unsigned int capacity,
+    unsigned int* outWidth, unsigned int* outHeight);
 
 void M11_GameView_GetDm1ProjectileHostPresentationReceipt(
     M11_Dm1ProjectileHostPresentationReceipt* outReceipt);

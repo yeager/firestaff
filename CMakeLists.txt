@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(Firestaff VERSION 3.0.601 LANGUAGES C)
+project(Firestaff VERSION 3.0.602 LANGUAGES C)
 
 find_package(Python3 COMPONENTS Interpreter REQUIRED)
 
@@ -14486,6 +14486,24 @@ if(BUILD_TESTING)
         SKIP_RETURN_CODE 77 TIMEOUT 120
         ENVIRONMENT "FIRESTAFF_DM1_PC34_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_DOS_EN_Version-34.zip"
         LABELS "dm1;dos;pc34;real-media;projectile;controlled-approach;skip-safe")
+    add_test(NAME m11_dm1_pc34_source_projectile_host
+        COMMAND test_m11_dm1_pc34_projectile_impact_real)
+    set_tests_properties(m11_dm1_pc34_source_projectile_host PROPERTIES
+        SKIP_RETURN_CODE 77 TIMEOUT 120
+        ENVIRONMENT "FIRESTAFF_DM1_PC34_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_DOS_EN_Version-34.zip;SDL_VIDEODRIVER=offscreen;FIRESTAFF_DM1_MODERN_3D=1;FIRESTAFF_DM1_MODERN_SOURCE_OWNERSHIP=1;FIRESTAFF_DM1_MODERN_SOURCE_SURFACE=1;FIRESTAFF_DM1_MODERN_MAP1_FLOOR_CALIBRATION=1;FIRESTAFF_DM1_MODERN_CREATURE_DRAWS=1;FIRESTAFF_DM1_MODERN_PROJECTILE_DRAWS=1;FIRESTAFF_DM1_MODERN_ARROW_PROJECTILE=1;FIRESTAFF_DM1_ARROW_PROJECTILE_SOURCE_PAGE=1;FIRESTAFF_DM1_ARROW_PROJECTILE_HOST_PROBE=1;FIRESTAFF_DM1_ARROW_SCREAMER_HOST_PROBE=1"
+        LABELS "dm1;dos;pc34;real-media;modern;projectile;render;skip-safe")
+    add_test(NAME m11_dm1_pc34_multi_projectile_host
+        COMMAND test_m11_dm1_pc34_projectile_impact_real)
+    set_tests_properties(m11_dm1_pc34_multi_projectile_host PROPERTIES
+        SKIP_RETURN_CODE 77 TIMEOUT 120
+        ENVIRONMENT "FIRESTAFF_DM1_PC34_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_DOS_EN_Version-34.zip;SDL_VIDEODRIVER=offscreen;FIRESTAFF_DM1_MODERN_3D=1;FIRESTAFF_DM1_MODERN_SOURCE_OWNERSHIP=1;FIRESTAFF_DM1_MODERN_GENERAL_STATIC_OWNERSHIP=1;FIRESTAFF_DM1_MODERN_SOURCE_SURFACE=1;FIRESTAFF_DM1_MODERN_CREATURE_DRAWS=1;FIRESTAFF_DM1_MODERN_PROJECTILE_DRAWS=1;FIRESTAFF_DM1_MODERN_FLOOR_RECEIPTS=1;FIRESTAFF_DM1_FLOOR_WEAPONS_SOURCE_PAGE=1;FIRESTAFF_DM1_MULTIPROJECTILE_FLOOR_ROUTE=1;FIRESTAFF_DM1_MULTIPROJECTILE_HOST_PROBE=1"
+        LABELS "dm1;dos;pc34;real-media;modern;multi-projectile;render;skip-safe")
+    add_test(NAME m11_dm1_pc34_source_creature_host
+        COMMAND test_m11_dm1_pc34_projectile_impact_real)
+    set_tests_properties(m11_dm1_pc34_source_creature_host PROPERTIES
+        SKIP_RETURN_CODE 77 TIMEOUT 120
+        ENVIRONMENT "FIRESTAFF_DM1_PC34_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_DOS_EN_Version-34.zip;SDL_VIDEODRIVER=offscreen;FIRESTAFF_DM1_MODERN_3D=1;FIRESTAFF_DM1_MODERN_SOURCE_OWNERSHIP=1;FIRESTAFF_DM1_MODERN_SOURCE_SURFACE=1;FIRESTAFF_DM1_MODERN_MAP1_FLOOR_CALIBRATION=1;FIRESTAFF_DM1_MODERN_CREATURE_DRAWS=1;FIRESTAFF_DM1_MODERN_ARROW_PROJECTILE=1;FIRESTAFF_DM1_ARROW_PROJECTILE_SOURCE_PAGE=1;FIRESTAFF_DM1_ARROW_PROJECTILE_HOST_PROBE=1;FIRESTAFF_DM1_ARROW_SCREAMER_HOST_PROBE=1"
+        LABELS "dm1;dos;pc34;real-media;modern;creature;render;skip-safe")
 
     add_executable(test_m11_dm1_pc34_action_magic_projectile_real
         tests/test_m11_dm1_pc34_action_magic_projectile_real.c)
@@ -14540,6 +14558,21 @@ if(BUILD_TESTING)
         SKIP_RETURN_CODE 77 TIMEOUT 120
         ENVIRONMENT "FIRESTAFF_DM1_PC34_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_DOS_EN_Version-34.zip"
         LABELS "dm1;dos;pc34;real-media;sensor;objects;chest;skip-safe")
+    add_executable(test_m11_dm1_pc34_creature_final_index_real
+        tests/test_m11_dm1_pc34_creature_final_index_real.c)
+    target_link_libraries(test_m11_dm1_pc34_creature_final_index_real PRIVATE firestaff_m11)
+    add_test(NAME m11_dm1_pc34_creature_final_index_real
+        COMMAND test_m11_dm1_pc34_creature_final_index_real)
+    set_tests_properties(m11_dm1_pc34_creature_final_index_real PROPERTIES
+        SKIP_RETURN_CODE 77 TIMEOUT 120
+        ENVIRONMENT "FIRESTAFF_DM1_PC34_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_DOS_EN_Version-34.zip;FIRESTAFF_DM1_CREATURE_FINAL_INDEX_DIAGNOSTIC=1"
+        LABELS "dm1;dos;pc34;real-media;creatures;source-diagnostics;skip-safe")
+    add_test(NAME m11_dm1_pc34_creature_final_index_disabled_real
+        COMMAND test_m11_dm1_pc34_creature_final_index_real)
+    set_tests_properties(m11_dm1_pc34_creature_final_index_disabled_real PROPERTIES
+        SKIP_RETURN_CODE 77 TIMEOUT 120
+        ENVIRONMENT "FIRESTAFF_DM1_PC34_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_DOS_EN_Version-34.zip;FIRESTAFF_DM1_CREATURE_FINAL_INDEX_DIAGNOSTIC=0;FIRESTAFF_TEST_DM1_CREATURE_FINAL_INDEX_DISABLED=1"
+        LABELS "dm1;dos;pc34;real-media;creatures;source-diagnostics;skip-safe")
     add_test(NAME m11_dm1_pc34_level9_cross_floor_gem_real
         COMMAND test_m11_dm1_pc34_floor_object_sensor_real)
     set_tests_properties(m11_dm1_pc34_level9_cross_floor_gem_real PROPERTIES
@@ -15160,6 +15193,12 @@ if(BUILD_TESTING)
             SKIP_RETURN_CODE 77
             ENVIRONMENT "FIRESTAFF_DM1_PC34_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_DOS_EN_Version-34.zip;FIRESTAFF_DM1_PUBLIC_PROJECTILE_PROBE=1;FIRESTAFF_DM1_PUBLIC_PROJECTILE_MODERN_PROBE=1"
             LABELS "dm1;dos;pc34;real-media;projectile;modern;render;skip-safe")
+        add_test(NAME m11_dm1_pc34_source_fireball_host
+            COMMAND test_m11_dm1_pc34_first_monster_combat_real)
+        set_tests_properties(m11_dm1_pc34_source_fireball_host PROPERTIES
+            SKIP_RETURN_CODE 77 TIMEOUT 120
+            ENVIRONMENT "FIRESTAFF_DM1_PC34_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_DOS_EN_Version-34.zip;SDL_VIDEODRIVER=offscreen;FIRESTAFF_DM1_MODERN_3D=1;FIRESTAFF_DM1_MODERN_SOURCE_OWNERSHIP=1;FIRESTAFF_DM1_T448_PROJECTILE_SOURCE_PAGE=1;FIRESTAFF_DM1_MODERN_T448_PROJECTILE=1;FIRESTAFF_DM1_MODERN_PROJECTILE_DRAWS=1;FIRESTAFF_DM1_PUBLIC_PROJECTILE_PROBE=1;FIRESTAFF_DM1_PUBLIC_PROJECTILE_MODERN_PROBE=1;FIRESTAFF_DM1_PUBLIC_PROJECTILE_HOST_PROBE=1;FIRESTAFF_DM1_PUBLIC_PROJECTILE_FOLLOWUP=1"
+            LABELS "dm1;dos;pc34;real-media;modern;projectile;render;skip-safe")
         add_test(NAME m11_dm1_pc34_public_projectile_art_audit
             COMMAND test_m11_dm1_pc34_first_monster_combat_real)
         set_tests_properties(m11_dm1_pc34_public_projectile_art_audit PROPERTIES
@@ -80676,6 +80715,12 @@ if(BUILD_TESTING)
 endif()
 
 if(BUILD_TESTING AND TARGET firestaff_dm1_modern_gl)
+    if(TARGET test_m11_dm1_pc34_projectile_impact_real)
+        target_link_libraries(test_m11_dm1_pc34_projectile_impact_real PRIVATE
+            firestaff_dm1_modern_gl SDL3::SDL3)
+        target_compile_definitions(test_m11_dm1_pc34_projectile_impact_real
+            PRIVATE FIRESTAFF_ARROW_GL=1)
+    endif()
     if(TARGET test_m11_dm1_pc34_first_monster_combat_real)
         target_link_libraries(test_m11_dm1_pc34_first_monster_combat_real PRIVATE
             firestaff_dm1_modern_gl SDL3::SDL3)

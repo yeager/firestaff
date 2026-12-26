@@ -221,6 +221,10 @@ source-paid route that keeps the party alive through the riddle and map 5.
 
 ## DM1 wall sensor visual verification
 
+The opt-in PC34 static owner page now excludes opaque F0107 wall-ornament
+pixels. Add the separate readable-inscription glyph mask before admitting
+those views; full multi-sensor viewport parity remains open.
+
 Compare multi-sensor wall ornaments against a matching original-media frame.
 The focused metadata regression verifies source ordering, including zero,
 without establishing full viewport pixel parity.
@@ -748,6 +752,21 @@ are prototypes outside the live host. The preview has no complete source
 object artwork or full visual-state coverage, and the original-media Modern
 campaign has not been verified. DM1 playability and parity remain first,
 then CSB and DM2.
+
+The opt-in map1 floor color calibration reduces source RGB error in three
+authenticated poses. The authenticated Arrow Screamer cutout also restores
+the obscured floor; verify broader live gameplay and visual parity before
+default admission.
+
+The source creature draw-list presenter now admits authenticated T447 and
+Arrow frames with exact cutout masks. Extend Modern geometry and source
+object coverage to the five-creature map1 `(0,19,E)` view; its current host
+fallback is an existing visual-state guard.
+
+The source projectile draw-list presenter reuses authenticated C14 slots
+across Arrow and public fireball frames. Verify a live multi-projectile
+source frame and broaden visual-state admission only with matching object
+and static ownership checks.
 
 ## Latest unassisted route and native prerequisites (2026-12-11)
 
@@ -8025,3 +8044,30 @@ Teowand or map8 northwest assertions. A prior worktree replay recorded the
 map8 `(6,0,W)` tick34813 checkpoint with the same flag chain, but that is
 not a passing current-main result. Stabilize the actual map2 continuation
 before using the later route receipt as an end-to-end regression.
+## Broader Modern multi-creature admission
+
+The source draw list and one-to-one C04 binding admit the original map1
+`(2,19,W)` two-creature view. Extend authenticated static and ornament
+coverage before admitting sensor-bearing views such as `(0,19,E)`; keep the
+complete final creature mask check.
+
+## Broader Modern multi-projectile coverage
+
+The original PC34 Arrow/Dagger two-projectile view now passes CPU and GPU
+ownership checks. Verify other simultaneous projectile types and poses before
+claiming broad parity.
+
+PC34 five-creature Modern ownership remains blocked. The source final-index
+diagnostic distinguishes changed cutout pixels and later creature coverage,
+but a matching palette index cannot prove that a later wall or object did not
+write the same value. Capture write-level source provenance before using those
+pixels as a rendering mask; then verify CPU and hidden OpenGL admission against
+the original completed viewport. The current presenter stays fail closed.
+The recorded 97-token public-input DOSBox-X Hall route produced four healthy
+raw screenshots, but its final `d3_fast` label shows an open corridor and blue
+side mirror, not an independently identified first-door view. A bounded map0
+Firestaff pose scan, including the publicly recruited champion state, found
+no exact 224×136 RGB match; the nearest static pose differed at 1,565 of
+30,464 pixels. Capture the original guest pose and replay the intervening
+live source commands before claiming door or side-ornament visual parity.
+Only ignored local scratch contains the screenshots.

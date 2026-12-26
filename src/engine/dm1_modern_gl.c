@@ -98,7 +98,7 @@ typedef struct GlState {
  GLuint contactFbo,contactTexture;
  int contactApplied;
  int temporalIndex,temporalValid,temporalResolved;
- GLuint albedoArray,normalArray,roughnessArray,environment,diffuseEnvironment,brdfLut,pointShadow,spriteArray,meshDetail,panelPreview,sourceSurface;
+ GLuint albedoArray,normalArray,roughnessArray,environment,diffuseEnvironment,brdfLut,pointShadow,spriteArray,meshDetail,panelPreview,sourceSurface,sourceOrnaments;
  int panelPreviewReady;
  uint64_t panelPreviewHash;
  int panelPreviewWidth,panelPreviewHeight;
@@ -287,6 +287,7 @@ static const char fragment_shader[]=
  "uniform sampler2D panelPreviewMap; uniform int panelPreviewReady;\n"
  "uniform sampler2D meshDetailMap; uniform float meshDetailStrength;\n"
  "uniform sampler2D sourceSurfaceMap; uniform int sourceSurfaceActive;\n"
+ "uniform sampler2D sourceOrnamentMap; uniform int sourceOrnamentActive;\n"
  "uniform vec3 sourceWallColor,sourceFloorColor,sourceCeilingColor;\n"
  "uniform float pointShadowSoftness;\n"
  "void main(){ vec3 n=normalize(vNormal);\n"
@@ -301,8 +302,16 @@ static const char fragment_shader[]=
  " else if(owner==2||owner==3){sourceMaterial=owner==2?1.0:7.0;\n"
  " sourceColor=owner==2?sourceFloorColor:sourceCeilingColor;\n"
  " n=vec3(0,owner==2?1.0:-1.0,0);uv=vWorldPosition.xz;}}\n"
+ " vec4 ornamentSample=vec4(0);\n"
+ " if(sourceOrnamentActive==1&&vSpriteLayer<0.0&&(sourceMaterial<=2.0||sourceMaterial==7.0)){\n"
+ " ivec2 pixel=ivec2(int(gl_FragCoord.x)/2,(271-int(gl_FragCoord.y))/2);\n"
+ " ornamentSample=texelFetch(sourceOrnamentMap,pixel,0);\n"
+ " if(ornamentSample.a>0.5){sourceMaterial=12.0;sourceColor=vec3(1);\n"
+ " if(abs(n.y)>0.5){vec2 d=cameraXZ-vWorldPosition.xz;\n"
+ " n=abs(d.x)>abs(d.y)?vec3(sign(d.x),0,0):vec3(0,0,sign(d.y));}}}\n"
  " vec3 v=normalize(vec3(cameraXZ.x-vWorldPosition.x,-vWorldPosition.y,cameraXZ.y-vWorldPosition.z));\n"
  " float layer=sourceMaterial==7.0?0.0:sourceMaterial; vec4 albedoSample=texture(albedoMaps,vec3(uv,layer));\n"
+ " if(ornamentSample.a>0.5)albedoSample=ornamentSample;\n"
  " if(vSpriteLayer< -1.1&&vSpriteLayer> -1.4&&panelPreviewReady==1)\n"
  "   albedoSample=texture(panelPreviewMap,vUv);\n"
  " if(vSpriteLayer< -1.1&&vSpriteLayer> -1.4&&albedoSample.a<0.5)discard;\n"
@@ -619,6 +628,7 @@ void dm1_modern_gl_destroy(Dm1ModernGl *backend){
   if(state->meshDetail)state->gl.DeleteTextures(1,&state->meshDetail);
   if(state->panelPreview)state->gl.DeleteTextures(1,&state->panelPreview);
  if(state->sourceSurface)state->gl.DeleteTextures(1,&state->sourceSurface);
+ if(state->sourceOrnaments)state->gl.DeleteTextures(1,&state->sourceOrnaments);
  }
  if(state->fbo)state->gl.DeleteFramebuffers(1,&state->fbo);
  if(state->presentFbo)state->gl.DeleteFramebuffers(1,&state->presentFbo);
@@ -701,10 +711,11 @@ int dm1_modern_gl_create(Dm1ModernGl *backend,int width,int height){
  s->gl.GenTextures(1,&s->pointShadow);
  s->gl.GenTextures(1,&s->panelPreview);
  s->gl.GenTextures(1,&s->sourceSurface);
+ s->gl.GenTextures(1,&s->sourceOrnaments);
  if(!s->vao||!s->vbo||!s->hdr||!s->presentTexture||!s->material||!s->normal||!s->velocity||!s->depth||
     !s->albedoArray||!s->normalArray||!s->roughnessArray||!s->spriteArray||!s->meshDetail||
     !s->environment||!s->diffuseEnvironment||!s->brdfLut||!s->pointShadow||
-    !s->panelPreview||!s->sourceSurface)goto fail;
+    !s->panelPreview||!s->sourceSurface||!s->sourceOrnaments)goto fail;
  s->gl.GenFramebuffers(1,&s->fbo);
  s->gl.BindFramebuffer(GL_FRAMEBUFFER,s->fbo);
  s->gl.FramebufferTexture2D(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,GL_TEXTURE_2D,s->hdr,0);
@@ -1289,6 +1300,7 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
  if(scene->sourceSurfaceOwner&&
     (scene->sourceSurfaceOwnerStride<224u||!readback||
      readback->width!=448||readback->height!=272))return 0;
+ if(scene->sourceWallOrnamentsRgba&&!scene->sourceSurfaceOwner)return 0;
  if(scene->sourceSurfaceOwner)for(int row=0;row<136;row++)
   for(int col=0;col<224;col++)
    if(scene->sourceSurfaceOwner[(size_t)row*
@@ -1353,6 +1365,15 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
   g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_NEAREST);
   g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_NEAREST);
  }
+ if(scene->sourceWallOrnamentsRgba){
+  g->ActiveTexture(GL_TEXTURE0+11);
+  g->BindTexture(GL_TEXTURE_2D,state->sourceOrnaments);
+  g->PixelStorei(GL_UNPACK_ALIGNMENT,1);
+  g->TexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,224,136,0,GL_RGBA,
+                GL_UNSIGNED_BYTE,scene->sourceWallOrnamentsRgba);
+  g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_NEAREST);
+  g->TexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_NEAREST);
+ }
  if(scene->pointLightRadius>0.0f&&scene->pointLightIntensity>0.0f)
   upload_point_shadow(state,scene);
  clearColor[0]=scene->environmentColor[0];clearColor[1]=scene->environmentColor[1];
@@ -1402,6 +1423,8 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
  uniform_integer(g,state->program,"panelPreviewReady",state->panelPreviewReady);
  uniform_integer(g,state->program,"sourceSurfaceMap",10);
  uniform_integer(g,state->program,"sourceSurfaceActive",scene->sourceSurfaceOwner!=NULL);
+ uniform_integer(g,state->program,"sourceOrnamentMap",11);
+ uniform_integer(g,state->program,"sourceOrnamentActive",scene->sourceWallOrnamentsRgba!=NULL);
  uniform3(g,state->program,"sourceWallColor",scene->materials[0].baseColor);
  uniform3(g,state->program,"sourceFloorColor",scene->materials[1].baseColor);
  uniform3(g,state->program,"sourceCeilingColor",scene->materials[7].baseColor);
@@ -1420,6 +1443,7 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
  g->ActiveTexture(GL_TEXTURE8);g->BindTexture(GL_TEXTURE_2D,state->diffuseEnvironment);
  g->ActiveTexture(GL_TEXTURE9);g->BindTexture(GL_TEXTURE_2D,state->panelPreview);
  g->ActiveTexture(GL_TEXTURE0+10);g->BindTexture(GL_TEXTURE_2D,state->sourceSurface);
+ g->ActiveTexture(GL_TEXTURE0+11);g->BindTexture(GL_TEXTURE_2D,state->sourceOrnaments);
  g->BindVertexArray(state->vao);g->BindBuffer(GL_ARRAY_BUFFER,state->vbo);
  g->BufferData(GL_ARRAY_BUFFER,(ptrdiff_t)list.count*sizeof(GlVertex),list.data,GL_STREAM_DRAW);
  g->EnableVertexAttribArray(0);g->VertexAttribPointer(0,3,GL_FLOAT,GL_FALSE,sizeof(GlVertex),(void *)0);

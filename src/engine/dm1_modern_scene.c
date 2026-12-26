@@ -495,6 +495,8 @@ static void generate_object_placeholder_maps(Dm1ModernScene *scene){
     scene->sourceItemNormal,1,1,4};
  scene->materials[6].roughnessMap=(Dm1ModernTexture){
     scene->sourceItemRoughness,1,1,4};
+ /* Source wall ornaments are flat, source-colored surface details. */
+ scene->materials[12]=scene->materials[6];
 }
 
 void dm1_modern_scene_init(Dm1ModernScene *s){
@@ -853,6 +855,7 @@ int dm1_modern_scene_render(const Dm1ModernScene *s,const Dm1ModernCamera *camer
  if(s->sourceSurfaceOwner&&
     (frame->width!=448||frame->height!=272||
      s->sourceSurfaceOwnerStride<224u))return 0;
+ if(s->sourceWallOrnamentsRgba&&!s->sourceSurfaceOwner)return 0;
  if(s->sourceSurfaceOwner)for(int row=0;row<136;row++)
   for(int col=0;col<224;col++)
    if(s->sourceSurfaceOwner[(size_t)row*s->sourceSurfaceOwnerStride+col]>3u)
@@ -876,6 +879,7 @@ int dm1_modern_scene_render(const Dm1ModernScene *s,const Dm1ModernCamera *camer
    float sy=(frame->height*0.5f-(py+0.5f-camera->jitterY))/focal;
    float distance=wallDistance,x,y,z,n[3],view[3],color[3],prevX,prevY,u,v;
    unsigned material=wallMaterial;
+   const uint8_t *ornament=NULL;
    size_t index=(size_t)py*frame->width+px;
    if(fabsf(sy)>0.00001f&&fabsf(0.5f/sy)<wallDistance){
     int cellX,cellZ;
@@ -934,9 +938,22 @@ int dm1_modern_scene_render(const Dm1ModernScene *s,const Dm1ModernCamera *camer
      y=owner==2u?-0.5f:0.5f;u=x;v=z;
     }else if(owner>3u)return 0;
    }
+   if(s->sourceWallOrnamentsRgba) {
+    size_t at=((size_t)(py/2)*224u+(size_t)(px/2))*4u;
+    ornament=s->sourceWallOrnamentsRgba+at;
+    if(ornament[3]) {
+     material=12u;
+     if(fabsf(n[1])>0.5f) {
+      n[0]=fabsf(dx)>fabsf(dz)?-copysignf(1.0f,dx):0.0f;
+      n[2]=n[0]==0.0f?-copysignf(1.0f,dz):0.0f;
+      n[1]=0.0f;
+     }
+    } else ornament=NULL;
+   }
    {
     float position[3]={x,y,z};
-    shade(s,material,n,view,position,u,v,distance,pointShadowValues,NULL,color,n,&environmentCache);
+    shade(s,material,n,view,position,u,v,distance,pointShadowValues,
+          ornament,color,n,&environmentCache);
    }
    if(wallIsDoor&&fabsf(wallDistance-distance)<0.04f&&material==2){
     float seam=fabsf(doorLocal-0.5f);

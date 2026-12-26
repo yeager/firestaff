@@ -1,5 +1,66 @@
 # Unreleased development notes
 
+- Verify simultaneous original PC34 Arrow and Dagger flight in opt-in Modern: two ordered C14/F0115 draw receipts yield an exact 688-pixel source mask on CPU and hidden OpenGL, with unchanged Classic pixels outside the viewport.
+
+- Verify an opt-in two-creature PC34 Modern view against both original
+  F0115 cutouts on CPU and hidden OpenGL. A wider five-creature view remains
+  Classic because source-visible creature pixels conflict with ray-wall depth.
+- Add opt-in Modern projectile presentation from the bounded PC34 F0115
+  C14 draw list. Live slot identity and exact post-render source masks gate
+  the CPU and GPU path. Original fireball and Arrow flight frames pass;
+  unsupported visual states retain Classic fallback.
+
+- Add PC34 creature final-index diagnostics for each ordered source draw.
+  The original five-creature frame distinguishes changed pixels and later
+  creature coverage; matching palette values remain candidate visibility,
+  and do not authorize Modern rendering.
+
+- Extend the opt-in wall surface path to native PC34 inscriptions. Maps 3 and
+  6 pass source-color and CPU/GPU ownership checks. Translated glyphs and
+  unsupported overlaps retain the original presentation.
+- Capture ordered PC34 C2900 projectile cutouts for Modern scene binding.
+  The original-media Arrow flight test verifies C14 identity, pixels and
+  stale-pose rejection; multiple simultaneous projectiles remain unverified.
+
+- Add opt-in PC34 wall-ornament source colors to CPU and GPU Modern shading.
+  Original-media tests check visible pixels and backend color agreement.
+  Unsupported dynamic overlaps retain the original view.
+- Add opt-in live Modern creature binding from the bounded PC34 F0115 draw
+  list. The presenter validates group identity and exact source masks before
+  display. T447 Mummy and two Arrow flight frames pass original-media checks;
+  unsupported multi-creature views keep Classic fallback.
+
+- Capture ordered PC34 creature draw cutouts for multi-creature Modern views.
+  The original-media five-creature probe verifies source identity and RGBA;
+  scene binding still needs a matching final ownership mask.
+
+- Reject Modern floor-receipt frames when geometric occlusion changes the
+  source cutout mask. Original PC34 map 0 probes cover both admitted and
+  rejected views.
+- Record opaque PC34 wall-sensor ornament pixels in the opt-in Modern static
+  owner page. A three-pose original-media test covers the new sensor view;
+  readable inscriptions still fall back to Classic.
+
+- Bind opt-in Modern PC34 floor sprites to same-frame source draw receipts.
+  The original-media pile test verifies the CPU ownership mask and ordinary
+  pickup. Other views still require complete source ownership.
+
+- Admit PC34 Modern static wall, floor and ceiling source ownership beyond named poses under a separate opt-in flag; reject frames with unowned wall sensors or inscriptions.
+- Bind the authenticated Arrow-flight Screamer to its exact original PC34
+  projected cutout. Its 8,056 doubled object pixels match the source, all
+  26,532 source floor pixels regain floor material, and GPU masks match CPU.
+
+- Add an opt-in source-authenticated map1 floor color calibration across
+  three live Modern DM1 poses. Original-media floor RGB error falls while
+  CPU/GPU object ownership, Arrow gameplay, and the Classic HUD boundary
+  remain intact. Door geometry remains a visible gap.
+
+- Add an opt-in Modern DM1 camera key light that improves Mummy visibility with less static-surface brightening than the party point-light trial. Floor calibration remains open.
+
+- Add an opt-in Modern DM1 T447 party light to improve the source Mummy silhouette lighting. Nearby surfaces brighten, so wider lighting calibration remains open.
+
+- Ignore invalid DM1 V2 viewport light radii and keep large-radius falloff arithmetic in range.
+
 - Add an opt-in Modern DM1 source surface-class path before CPU and GPU
   PBR shading at three authenticated PC34 poses. Depth and established
   object masks remain intact; material color calibration is still open.
@@ -356,6 +417,37 @@
 - Preserve the next CSB FM Towns English message when the previous one ends at the right edge.
 
 - Correct DM1 PC message wrapping at the available pixel width and center scrolls with double trailing newlines.
+
+# Firestaff v3.0.602
+
+## User-facing changes
+
+- `Modern Graphics camera light`: add an opt-in camera-relative light that improves Mummy visibility, with floor color calibration still open.
+- `Modern Graphics`: extend source-backed material handling for walls, floors, ceilings, doors, objects, creatures and projectiles in bounded previews. Add filtered HDRI lighting, point-light specular highlights and material-aware temporal effects. Several bindings remain opt-in or limited to authenticated capture poses; full visual parity is open.
+- `Modern Graphics floor items`: render authenticated Arrow and two-weapon floor piles in their source-backed positions, and add an independently authenticated Arrow flight frame.
+- `Modern Graphics motion`: prevent sprite motion blur and CPU/GPU temporal history from crossing object material and depth boundaries. Suppress floor contacts inside solid cells.
+
+- `DOS hero damage`: apply queued lethal wounds to the defeated hero and keep defeat presentation and Escape handling in the correct context.
+- `V2 viewport`: reuse validated wall snapshots across frames, while leaving unresolved source wall images visible through the existing presentation path.
+
+- `FM Towns V2 viewport`: use source-backed F31 fireball, lightning, smoke and explosion materials in the isolated viewport, using active projectile and explosion direction and ownership.
+
+## Developer changes
+
+- `Modern Graphics rendering`: bind same-frame source static ownership, source door panels and surface-class materials; add authenticated T447/T448 projectile and wall-projection probes, pixel-cache reuse, filtered HDRI sampling caches and GPU BRDF lookup reuse.
+- `Modern Graphics T447 lighting`: add an opt-in party light that improves Mummy visibility while increasing brightness on nearby walls.
+- `Modern Graphics viewport light`: reject nonpositive light radii and keep extreme center and radius arithmetic in range.
+- `PC34 original-media tests`: add first-Mummy and projectile-impact evidence, including public Arrow pickup and independently authenticated flight frames. Eye/CALM and Staff of Claws route investigations remain incomplete.
+- `Localization`: update DM1 catalogs for added Modern item, projectile and startup labels.
+
+- `V2 wall batches`: cache validated wall snapshots after renderer recreation and retain the source view for unresolved walls; add live-scene and original-media checks for the DOS wound lifecycle.
+
+- `F31 V2 materials`: add projectile and explosion records, source image patterns and smoke palette remaps; add focused original-media material probes.
+
+- `Startup and menu`: restore startup progress and DM2 Escape handling in their intended contexts; refresh startup-menu catalogs.
+- `Display presentation`: add aspect-ratio presentation-rectangle coverage.
+
+- `Release scope`: document that original game media is not included and that DM1 unassisted normal-resource completion and full Modern visual parity remain unverified.
 
 # Firestaff v3.0.601
 

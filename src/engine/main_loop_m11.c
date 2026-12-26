@@ -2247,6 +2247,20 @@ static int m11_dm1_modern_preview_bundle_load(
 
 static uint16_t s_dm1_modern_test_material_ids[448u * 272u];
 
+static int m11_dm1_modern_inscription_owned(
+    const M11_Dm1ViewportInscriptionDrawFrameReceipt *frame,
+    int x, int z, unsigned short thing)
+{
+    if (!frame || !frame->valid || frame->overflow ||
+        THING_GET_TYPE(thing) != THING_TYPE_TEXTSTRING) return 0;
+    for (int i = 0; i < frame->count; ++i)
+        if (frame->entries[i].materialAvailable &&
+            frame->entries[i].mapX == x && frame->entries[i].mapY == z &&
+            frame->entries[i].textStringIndex == (int)THING_GET_INDEX(thing))
+            return 1;
+    return 0;
+}
+
 static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                                         const unsigned char* indexed) {
     enum { S = 2, W = 224 * S, H = 136 * S, X = 0, Y = 33 * S,
@@ -2263,7 +2277,27 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     static uint8_t sourceStaticOwnership[224 * 136];
     static uint8_t sourceItemRgba[27 * 10 * 4];
     static uint8_t sourceMummyRgba[64 * 82 * 4];
+    static uint8_t sourceArrowScreamerRgba[64 * 60 * 4];
     static uint8_t sourceProjectileRgba[54 * 13 * 4];
+    static uint8_t sourceFloorArrowRgba[46 * 5 * 4];
+    static uint8_t sourceFloorWeaponRgba[2][64 * 16 * 4];
+    /* Pack only the visible F0115 cutouts into a bounded per-frame arena.
+     * Textures remain valid through both the CPU and GL render calls. */
+    static uint8_t sourceFloorArena[224u * 136u * 4u * 8u];
+    static M11_Dm1FloorItemHostPresentationReceipt sourceFloorDraws[64];
+    static size_t sourceFloorOffsets[64];
+    static uint8_t sourceFloorMask[224u * 136u];
+    static uint8_t sourceWallRgba[224u * 136u * 4u];
+    static uint8_t sourceCreatureArena[224u * 136u * 4u * 8u];
+    static M11_Dm1CreatureHostPresentationReceipt
+        sourceCreatureDraws[M11_DM1_CREATURE_DRAW_MAX];
+    static size_t sourceCreatureOffsets[M11_DM1_CREATURE_DRAW_MAX];
+    static uint8_t sourceCreatureMask[224u * 136u];
+    static uint8_t sourceProjectileArena[224u * 136u * 4u * 8u];
+    static M11_Dm1ProjectileHostPresentationReceipt
+        sourceProjectileDraws[M11_DM1_PROJECTILE_DRAW_MAX];
+    static size_t sourceProjectileOffsets[M11_DM1_PROJECTILE_DRAW_MAX];
+    static uint8_t sourceProjectileMask[224u * 136u];
     static uint8_t composed[OUT_W * OUT_H * 4];
     static Dm1ModernCamera previous;
     static int previousMap = -1;
@@ -2304,7 +2338,25 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     int sourceSurfaceBound = 0;
     int liveT447Trial = 0;
     int liveT448ProjectileTrial = 0;
+    int liveArrowProjectileTrial = 0;
+    int liveArrowNextFrame = 0;
+    int liveFloorArrowTrial = 0;
+    int sourceFloorArrowBound = 0;
+    int liveFloorWeaponsTrial = 0;
+    unsigned sourceFloorWeaponsBound = 0;
+    unsigned sourceFloorCount = 0;
+    uint64_t sourceFloorBound = 0;
+    int sourceFloorReceipts = 0, sourceFloorKnownSensorPose = 0;
+    int sourceWallBound = 0;
+    M11_Dm1WallSensorDrawFrameReceipt sourceWallSensors = {0};
+    M11_Dm1ViewportInscriptionDrawFrameReceipt sourceWallInscriptions = {0};
+    unsigned sourceCreatureCount = 0;
+    uint64_t sourceCreatureBound = 0;
+    int sourceCreatureReceipts = 0;
+    unsigned sourceProjectileCount = 0;
+    int sourceProjectileReceipts = 0;
     int sourceMummyBound = 0;
+    int sourceArrowScreamerBound = 0;
     int liveD1Panel = 0;
     int liveD1Requested = 0;
     int wasEligible = previousEligible;
@@ -2314,6 +2366,10 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
         getenv("FIRESTAFF_DM1_MODERN_SOURCE_OWNERSHIP");
     const char* sourceSurfaceEnabled =
         getenv("FIRESTAFF_DM1_MODERN_SOURCE_SURFACE");
+    const char* sourceCreatureEnabled =
+        getenv("FIRESTAFF_DM1_MODERN_CREATURE_DRAWS");
+    const char* sourceProjectileEnabled =
+        getenv("FIRESTAFF_DM1_MODERN_PROJECTILE_DRAWS");
     const char* taaEnabled = getenv("FIRESTAFF_DM1_MODERN_TAA");
     const char* exposureEnabled = getenv("FIRESTAFF_DM1_MODERN_EXPOSURE");
     const char* gpuPresentEnabled = getenv("FIRESTAFF_DM1_MODERN_GPU_PRESENT");
@@ -2379,6 +2435,125 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
             liveT448ProjectileTrial = checksum == 0x8801222eu;
         }
     }
+    if (sourceOwnershipEnabled && strcmp(sourceOwnershipEnabled, "1") == 0 &&
+        getenv("FIRESTAFF_DM1_MODERN_ARROW_PROJECTILE") &&
+        strcmp(getenv("FIRESTAFF_DM1_MODERN_ARROW_PROJECTILE"), "1") == 0 &&
+        mapIndex == 1 && view->world.party.mapX == 11 &&
+        view->world.party.mapY == 5 &&
+        (view->world.party.direction & 3) == 3 &&
+        view->world.projectiles.entries[0].reserved3 &&
+        ((view->world.projectiles.entries[0].mapX == 11 &&
+          view->world.projectiles.entries[0].cell == 3) ||
+         (view->world.projectiles.entries[0].mapX == 10 &&
+          view->world.projectiles.entries[0].cell == 2)) &&
+        ((uint16_t)view->world.projectiles.entries[0].reserved1 & 0x3fffu) == 0x1415u) {
+        M11_Dm1ProjectileHostPresentationReceipt sourceProjectile = {0};
+        unsigned int sw = 0, sh = 0;
+        uint32_t checksum = 2166136261u;
+        int nextFrame = view->world.projectiles.entries[0].mapX == 10;
+        M11_GameView_GetDm1ProjectileHostPresentationReceipt(&sourceProjectile);
+        if (sourceProjectile.valid && sourceProjectile.projectileLane &&
+            sourceProjectile.sourceMapIndex == 1 &&
+            sourceProjectile.sourceMapX == (nextFrame ? 10 : 11) &&
+            sourceProjectile.sourceMapY == 5 &&
+            view->world.projectiles.entries[0].mapIndex == 1 &&
+            view->world.projectiles.entries[0].mapX == (nextFrame ? 10 : 11) &&
+            view->world.projectiles.entries[0].mapY == 5 &&
+            view->world.projectiles.entries[0].cell == (nextFrame ? 2 : 3) &&
+            sourceProjectile.sourceProjectileSlot == 0 &&
+            sourceProjectile.objectMaterial == 0 &&
+            sourceProjectile.graphicsId == 455 &&
+            sourceProjectile.destinationX == (nextFrame ? 65 : 55) &&
+            sourceProjectile.destinationY == 75 &&
+            sourceProjectile.destinationW == 22 &&
+            sourceProjectile.destinationH == 11 &&
+            sourceProjectile.transparentColor == 10 &&
+            sourceProjectile.flipFlags == 1 &&
+            M11_GameView_CopyDm1ProjectileProjectedRgba((M11_GameViewState *)view,
+                sourceProjectileRgba, sizeof(sourceProjectileRgba), &sw, &sh) &&
+            sw == 22u && sh == 11u) {
+            for (size_t i = 0; i < sw * sh * 4u; ++i)
+                checksum = (checksum ^ sourceProjectileRgba[i]) * 16777619u;
+            liveArrowProjectileTrial = checksum == 0x53944ed6u &&
+                M11_GameView_CopyDm1ModernStaticOwnership(
+                    view, sourceStaticOwnership, sizeof(sourceStaticOwnership));
+            liveArrowNextFrame = nextFrame;
+        }
+    }
+    if (sourceOwnershipEnabled && strcmp(sourceOwnershipEnabled, "1") == 0 &&
+        getenv("FIRESTAFF_DM1_MODERN_FLOOR_ARROW") &&
+        strcmp(getenv("FIRESTAFF_DM1_MODERN_FLOOR_ARROW"), "1") == 0 &&
+        mapIndex == 1 && view->world.party.mapX == 7 &&
+        view->world.party.mapY == 5 &&
+        (view->world.party.direction & 3) == 1) {
+        M11_Dm1FloorItemHostPresentationReceipt floorArrow = {0};
+        unsigned int sw = 0, sh = 0;
+        uint32_t checksum = 2166136261u;
+        M11_GameView_GetDm1FloorItemHostPresentationReceipt(&floorArrow);
+        if (floorArrow.valid && floorArrow.floorItemLane &&
+            M11_GameView_GetDm1FloorItemDrawCount() == 1u &&
+            floorArrow.sourceThing == 0x9415u &&
+            floorArrow.sourceMapIndex == 1 &&
+            floorArrow.sourceMapX == 8 && floorArrow.sourceMapY == 5 &&
+            floorArrow.sourceCell == 2 &&
+            floorArrow.graphicsId == 515 &&
+            floorArrow.destinationX == 120 && floorArrow.destinationY == 124 &&
+            floorArrow.destinationW == 46 && floorArrow.destinationH == 5 &&
+            floorArrow.transparentColor == 10 && !floorArrow.sourceMirrored &&
+            M11_GameView_CopyDm1FloorItemProjectedRgba((M11_GameViewState *)view,
+                sourceFloorArrowRgba, sizeof(sourceFloorArrowRgba), &sw, &sh) &&
+            sw == 46u && sh == 5u &&
+            M11_GameView_CopyDm1ModernStaticOwnership(
+                view, sourceStaticOwnership, sizeof(sourceStaticOwnership))) {
+            for (size_t i = 0; i < sw * sh * 4u; ++i)
+                checksum = (checksum ^ sourceFloorArrowRgba[i]) * 16777619u;
+            liveFloorArrowTrial = checksum == 0xced5598cu;
+        }
+    }
+    if (sourceOwnershipEnabled && strcmp(sourceOwnershipEnabled, "1") == 0 &&
+        getenv("FIRESTAFF_DM1_MODERN_FLOOR_WEAPONS") &&
+        strcmp(getenv("FIRESTAFF_DM1_MODERN_FLOOR_WEAPONS"), "1") == 0 &&
+        mapIndex == 1 && view->world.party.mapX == 7 &&
+        view->world.party.mapY == 5 &&
+        (view->world.party.direction & 3) == 1 &&
+        M11_GameView_GetDm1FloorItemDrawCount() == 2u &&
+        M11_GameView_CopyDm1ModernStaticOwnership(
+            view, sourceStaticOwnership, sizeof(sourceStaticOwnership))) {
+        static const uint16_t things[2] = {0x9415u, 0x9416u};
+        static const int graphics[2] = {515, 516};
+        static const int rects[2][4] = {{120, 124, 46, 5},
+                                         {128, 121, 26, 9}};
+        static const uint32_t hashes[2] = {0xced5598cu, 0xdab1f17fu};
+        int valid = 1;
+        for (unsigned ordinal = 0; ordinal < 2u && valid; ++ordinal) {
+            M11_Dm1FloorItemHostPresentationReceipt item = {0};
+            unsigned int sw = 0, sh = 0;
+            uint32_t checksum = 2166136261u;
+            valid = M11_GameView_CopyDm1FloorItemDrawProjectedRgba(
+                (M11_GameViewState *)view, ordinal, &item,
+                sourceFloorWeaponRgba[ordinal],
+                sizeof(sourceFloorWeaponRgba[ordinal]), &sw, &sh) &&
+                item.valid && item.floorItemLane &&
+                item.sourceThing == things[ordinal] &&
+                item.sourceMapIndex == 1 && item.sourceMapX == 8 &&
+                item.sourceMapY == 5 && item.sourceCell == 2 &&
+                item.graphicsId == graphics[ordinal] &&
+                item.destinationX == rects[ordinal][0] &&
+                item.destinationY == rects[ordinal][1] &&
+                item.destinationW == rects[ordinal][2] &&
+                item.destinationH == rects[ordinal][3] &&
+                item.transparentColor == 10 && !item.sourceMirrored &&
+                sw == (unsigned)rects[ordinal][2] &&
+                sh == (unsigned)rects[ordinal][3];
+            if (valid) {
+                for (size_t i = 0; i < sw * sh * 4u; ++i)
+                    checksum = (checksum ^ sourceFloorWeaponRgba[ordinal][i]) *
+                        16777619u;
+                valid = checksum == hashes[ordinal];
+            }
+        }
+        liveFloorWeaponsTrial = valid;
+    }
     liveT447Trial = sourceOwnershipEnabled &&
         strcmp(sourceOwnershipEnabled, "1") == 0 &&
         mapIndex == 1 && view->world.party.mapX == 6 &&
@@ -2387,6 +2562,173 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
         (view->world.gameTick == 447u || liveT448ProjectileTrial) &&
         M11_GameView_CopyDm1ModernStaticOwnership(
             view, sourceStaticOwnership, sizeof(sourceStaticOwnership));
+    /* ReDMCSB DUNVIEW.C F0115:4567-4577 orders the object pass before
+     * creature/projectile passes. General PC34 floor sprites use the source
+     * scheduler's per-draw receipts. Never infer a sprite when its F0115 draw did
+     * not occur. Require a same-frame ownership page and reject overflow. */
+    if (getenv("FIRESTAFF_DM1_MODERN_FLOOR_RECEIPTS") &&
+        strcmp(getenv("FIRESTAFF_DM1_MODERN_FLOOR_RECEIPTS"), "1") == 0) {
+        size_t used = 0;
+        if (!sourceOwnershipEnabled || strcmp(sourceOwnershipEnabled, "1") != 0 ||
+            sourceItemRequested || liveT447Trial || liveT448ProjectileTrial ||
+            liveArrowProjectileTrial || liveFloorArrowTrial ||
+            liveFloorWeaponsTrial ||
+            !M11_GameView_CopyDm1ModernStaticOwnership(
+                view, sourceStaticOwnership, sizeof(sourceStaticOwnership)))
+            return 0;
+        sourceFloorCount = M11_GameView_GetDm1FloorItemDrawCount();
+        /* The producer's bounded list may have truncated at capacity. */
+        if (sourceFloorCount >= 64u) return 0;
+        for (unsigned ordinal = 0; ordinal < sourceFloorCount; ++ordinal) {
+            unsigned width = 0, height = 0;
+            M11_Dm1FloorItemHostPresentationReceipt *item =
+                &sourceFloorDraws[ordinal];
+            if (!M11_GameView_CopyDm1FloorItemDrawProjectedRgba(
+                    (M11_GameViewState *)view, ordinal, item,
+                    sourceFloorArena + used,
+                    (unsigned)(sizeof(sourceFloorArena) - used),
+                    &width, &height) ||
+                !item->valid || !item->floorItemLane || !item->sourceThing ||
+                item->sourceMapIndex != mapIndex ||
+                item->destinationX < 0 || item->destinationX >= 224 ||
+                item->destinationY < 33 || item->destinationY >= 169 ||
+                width == 0 || height == 0 ||
+                width > 224u - (unsigned)item->destinationX ||
+                height > 169u - (unsigned)item->destinationY ||
+                item->destinationW != (int)width ||
+                item->destinationH != (int)height)
+                return 0;
+            sourceFloorOffsets[ordinal] = used;
+            used += (size_t)width * height * 4u;
+        }
+        sourceFloorReceipts = 1;
+        /* This existing authenticated pile pose has separately checked
+         * sensor and door presentation. Other sensor-bearing views still
+         * require their own source representation. */
+        sourceFloorKnownSensorPose = mapIndex == 1 &&
+            view->world.party.mapX == 7 && view->world.party.mapY == 5 &&
+            (view->world.party.direction & 3) == 1 &&
+            getenv("FIRESTAFF_DM1_FLOOR_WEAPONS_SOURCE_PAGE") &&
+            strcmp(getenv("FIRESTAFF_DM1_FLOOR_WEAPONS_SOURCE_PAGE"), "1") == 0;
+    }
+    if (getenv("FIRESTAFF_DM1_MODERN_WALL_ORNAMENTS") &&
+        strcmp(getenv("FIRESTAFF_DM1_MODERN_WALL_ORNAMENTS"), "1") == 0) {
+        unsigned int opaque = 0;
+        M11_Dm1CreatureHostPresentationReceipt creature = {0};
+        M11_Dm1ProjectileHostPresentationReceipt projectile = {0};
+        if (!sourceOwnershipEnabled || strcmp(sourceOwnershipEnabled, "1") ||
+            !sourceSurfaceEnabled || strcmp(sourceSurfaceEnabled, "1") ||
+            !M11_GameView_CopyDm1ModernStaticOwnership(
+                view, sourceStaticOwnership, sizeof(sourceStaticOwnership)) ||
+            !M11_GameView_CopyDm1ModernWallOrnamentsRgba(
+                view, sourceWallRgba, sizeof(sourceWallRgba), &opaque)) return 0;
+        if (opaque) {
+            M11_GameView_GetDm1CreatureHostPresentationReceipt(&creature);
+            M11_GameView_GetDm1ProjectileHostPresentationReceipt(&projectile);
+            /* Dynamic source cutouts need their own last-writer masks. */
+            if (M11_GameView_GetDm1FloorItemDrawCount() || creature.valid ||
+                projectile.valid || sourceItemRequested) return 0;
+            M11_GameView_GetDm1WallSensorDrawFrameReceipt(&sourceWallSensors);
+            if (!sourceWallSensors.valid || sourceWallSensors.overflow) return 0;
+            M11_GameView_GetDm1ViewportInscriptionDrawFrameReceipt(
+                &sourceWallInscriptions);
+            if (sourceWallInscriptions.overflow ||
+                (sourceWallInscriptions.count &&
+                 (sourceWallInscriptions.mapIndex != mapIndex ||
+                  sourceWallInscriptions.partyX != view->world.party.mapX ||
+                  sourceWallInscriptions.partyY != view->world.party.mapY ||
+                  sourceWallInscriptions.direction != view->world.party.direction)))
+                return 0;
+            sourceWallBound = 1;
+        }
+    }
+    if (sourceCreatureEnabled && strcmp(sourceCreatureEnabled, "1") == 0 &&
+        sourceOwnershipEnabled && strcmp(sourceOwnershipEnabled, "1") == 0 &&
+        M11_GameView_CopyDm1ModernStaticOwnership(
+            view, sourceStaticOwnership, sizeof(sourceStaticOwnership))) {
+        size_t used = 0;
+        if (M11_GameView_GetDm1CreatureDrawOverflow()) return 0;
+        sourceCreatureCount = M11_GameView_GetDm1CreatureDrawCount();
+        if (sourceCreatureCount > M11_DM1_CREATURE_DRAW_MAX) return 0;
+        for (unsigned ordinal = 0; ordinal < sourceCreatureCount; ++ordinal) {
+            M11_Dm1CreatureHostPresentationReceipt *draw =
+                &sourceCreatureDraws[ordinal];
+            unsigned width = 0, height = 0;
+            int copied = used < sizeof(sourceCreatureArena) &&
+                M11_GameView_CopyDm1CreatureDrawProjectedRgba(
+                    (M11_GameViewState *)view, ordinal, draw,
+                    sourceCreatureArena + used,
+                    (unsigned)(sizeof(sourceCreatureArena) - used),
+                    &width, &height);
+            if (!copied || !draw->valid || !draw->creatureLane ||
+                !draw->groupThing ||
+                draw->sourceMapIndex != mapIndex ||
+                draw->sourceMapX < 0 || draw->sourceMapX >= map->width ||
+                draw->sourceMapY < 0 || draw->sourceMapY >= map->height ||
+                draw->creatureOrdinal < 0 || draw->creatureOrdinal >= 4 ||
+                draw->graphicsId <= 0 || draw->transparentColor < 0 ||
+                draw->transparentColor > 15 ||
+                draw->destinationX < 0 || draw->destinationX >= 224 ||
+                draw->destinationY < 33 || draw->destinationY >= 169 ||
+                width == 0 || height == 0 ||
+                width > 224u - (unsigned)draw->destinationX ||
+                height > 169u - (unsigned)draw->destinationY ||
+                draw->destinationW != (int)width ||
+                draw->destinationH != (int)height) return 0;
+            sourceCreatureOffsets[ordinal] = used;
+            used += (size_t)width * height * 4u;
+        }
+        sourceCreatureReceipts = 1;
+    }
+    if (sourceProjectileEnabled && strcmp(sourceProjectileEnabled, "1") == 0) {
+        size_t used = 0;
+        if (!sourceOwnershipEnabled ||
+            strcmp(sourceOwnershipEnabled, "1") != 0 ||
+            !M11_GameView_CopyDm1ModernStaticOwnership(
+                view, sourceStaticOwnership, sizeof(sourceStaticOwnership)))
+            return 0;
+        if (M11_GameView_GetDm1ProjectileDrawOverflow()) return 0;
+        sourceProjectileCount = M11_GameView_GetDm1ProjectileDrawCount();
+        if (sourceProjectileCount > M11_DM1_PROJECTILE_DRAW_MAX ||
+            ((liveT448ProjectileTrial || liveArrowProjectileTrial) &&
+             sourceProjectileCount == 0u)) return 0;
+        for (unsigned ordinal = 0; ordinal < sourceProjectileCount; ++ordinal) {
+            M11_Dm1ProjectileHostPresentationReceipt *draw =
+                &sourceProjectileDraws[ordinal];
+            unsigned width = 0, height = 0;
+            int copied = used < sizeof(sourceProjectileArena) &&
+                M11_GameView_CopyDm1ProjectileDrawProjectedRgba(
+                    (M11_GameViewState *)view, ordinal, draw,
+                    sourceProjectileArena + used,
+                    (unsigned)(sizeof(sourceProjectileArena) - used),
+                    &width, &height);
+            if (!copied || !draw->valid || !draw->projectileLane ||
+                draw->sourceMapIndex != mapIndex ||
+                draw->sourceProjectileSlot < 0 ||
+                draw->sourceProjectileSlot >= PROJECTILE_LIST_CAPACITY ||
+                !view->world.projectiles.entries[
+                    draw->sourceProjectileSlot].reserved3 ||
+                view->world.projectiles.entries[
+                    draw->sourceProjectileSlot].mapIndex != mapIndex ||
+                view->world.projectiles.entries[
+                    draw->sourceProjectileSlot].mapX != draw->sourceMapX ||
+                view->world.projectiles.entries[
+                    draw->sourceProjectileSlot].mapY != draw->sourceMapY ||
+                draw->objectMaterial < 0 || draw->objectMaterial > 1 ||
+                draw->graphicsId <= 0 || draw->transparentColor < 0 ||
+                draw->transparentColor > 15 ||
+                draw->destinationX < 0 || draw->destinationX >= 224 ||
+                draw->destinationY < 33 || draw->destinationY >= 169 ||
+                width == 0 || height == 0 ||
+                width > 224u - (unsigned)draw->destinationX ||
+                height > 169u - (unsigned)draw->destinationY ||
+                draw->destinationW != (int)width ||
+                draw->destinationH != (int)height) return 0;
+            sourceProjectileOffsets[ordinal] = used;
+            used += (size_t)width * height * 4u;
+        }
+        sourceProjectileReceipts = 1;
+    }
     liveD1Requested = mapIndex == 0 && map->width > 6 && map->height > 9 &&
         view->world.party.mapX == 6 && view->world.party.mapY == 9 &&
         (view->world.party.direction & 3) == 3 &&
@@ -2436,15 +2778,34 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
             for (link = 0; link < 64 && thing != THING_NONE &&
                  thing != THING_ENDOFLIST; ++link) {
                 unsigned type = THING_GET_TYPE(thing);
+                int wallSensorOwned = 0;
+                int inscriptionOwned = sourceWallBound &&
+                    m11_dm1_modern_inscription_owned(&sourceWallInscriptions,
+                                                     x, z, thing);
+                if (sourceWallBound && type == THING_TYPE_SENSOR &&
+                    element == DUNGEON_ELEMENT_WALL)
+                    for (int i = 0; i < sourceWallSensors.count; ++i)
+                        if (sourceWallSensors.entries[i].mapX == x &&
+                            sourceWallSensors.entries[i].mapY == z &&
+                            sourceWallSensors.entries[i].sensorThing == thing)
+                            wallSensorOwned = 1;
                 /* Some source sensors own visible floor or wall ornaments. */
-                if (type == THING_TYPE_SENSOR && !liveT447Trial) return 0;
+                if (type == THING_TYPE_SENSOR &&
+                    !(liveT447Trial || liveArrowProjectileTrial ||
+                      liveFloorArrowTrial || liveFloorWeaponsTrial || sourceFloorKnownSensorPose ||
+                      wallSensorOwned)) return 0;
                 if (type == THING_TYPE_DOOR && element == DUNGEON_ELEMENT_DOOR &&
                     (!view->world.things->doors ||
                      THING_GET_INDEX(thing) >= (unsigned)view->world.things->doorCount ||
                      (view->world.things->doors[THING_GET_INDEX(thing)].button &&
-                      !liveT447Trial))) return 0;
+                      !(liveT447Trial || liveArrowProjectileTrial ||
+                        liveFloorArrowTrial || liveFloorWeaponsTrial || sourceFloorKnownSensorPose)))) return 0;
                 if (!(type == THING_TYPE_DOOR && element == DUNGEON_ELEMENT_DOOR) &&
-                    !(type == THING_TYPE_SENSOR && liveT447Trial) &&
+                    !(type == THING_TYPE_SENSOR &&
+                      (liveT447Trial || liveArrowProjectileTrial ||
+                       liveFloorArrowTrial || liveFloorWeaponsTrial ||
+                       sourceFloorKnownSensorPose || wallSensorOwned)) &&
+                    !inscriptionOwned &&
                     !(type == THING_TYPE_TELEPORTER &&
                       element == DUNGEON_ELEMENT_TELEPORTER && !(square & 0x08)) &&
                     type != THING_TYPE_GROUP && type != THING_TYPE_WEAPON &&
@@ -2453,7 +2814,10 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                     type != THING_TYPE_JUNK && type != THING_TYPE_PROJECTILE)
                     return 0;
                 /* Wall alcove objects need a wall-facing source placement. */
-                if (element == DUNGEON_ELEMENT_WALL && !liveT447Trial)
+                if (element == DUNGEON_ELEMENT_WALL &&
+                    !(liveT447Trial || liveArrowProjectileTrial ||
+                      liveFloorArrowTrial || liveFloorWeaponsTrial ||
+                      sourceFloorKnownSensorPose || wallSensorOwned || inscriptionOwned))
                     return 0;
                 thing = F0512_DUNGEON_GetThingNext_Compat(view->world.things, thing);
             }
@@ -2539,11 +2903,42 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     scene.materials[6].baseColor[2] = 1.0f;
     scene.materials[6].roughness = 0.85f;
     scene.materials[7] = scene.materials[0];
-    /* ReDMCSB DUNVIEW.C F0098:2962-3002 supplies the source floor G78.
-     * This bounded T447 material study keeps the PBR normal/roughness maps. */
-    if (liveT447Trial &&
-        getenv("FIRESTAFF_DM1_MODERN_T447_FLOOR_CALIBRATION") &&
-        strcmp(getenv("FIRESTAFF_DM1_MODERN_T447_FLOOR_CALIBRATION"), "1") == 0)
+    /* The camera-facing F0115 Mummy has a negative dot product with the
+     * default directional light. A party light restores a visible source
+     * silhouette through the ordinary PBR and shadow paths. */
+    if (liveT447Trial && getenv("FIRESTAFF_DM1_T447_PARTY_LIGHT") &&
+        strcmp(getenv("FIRESTAFF_DM1_T447_PARTY_LIGHT"), "1") == 0) {
+        scene.pointLightPosition[0] = 6.5f;
+        scene.pointLightPosition[1] = 0.15f;
+        scene.pointLightPosition[2] = 0.5f;
+        scene.pointLightColor[0] = 1.0f;
+        scene.pointLightColor[1] = 0.83f;
+        scene.pointLightColor[2] = 0.65f;
+        scene.pointLightRadius = 3.0f;
+        scene.pointLightIntensity = 5.0f;
+    }
+    if (getenv("FIRESTAFF_DM1_MODERN_CAMERA_KEY_LIGHT") &&
+        strcmp(getenv("FIRESTAFF_DM1_MODERN_CAMERA_KEY_LIGHT"), "1") == 0) {
+        float yaw = ((view->world.party.direction & 3) - 1) * 1.570796327f;
+        float forwardX = cosf(yaw), forwardZ = sinf(yaw);
+        /* A camera-relative key approximates a carried light at distance.
+         * Its fixed vertical angle keeps the PBR material response while
+         * facing source sprites in every direction. */
+        scene.lightDirection[0] = -0.56f * forwardX + 0.35f * forwardZ;
+        scene.lightDirection[2] = -0.56f * forwardZ - 0.35f * forwardX;
+    }
+    /* ReDMCSB DUNVIEW.C F0098:2962-3002 supplies map 1's floor G78.
+     * The map-wide study uses authenticated source surface ownership before
+     * shading, then retains the floor's PBR normal and roughness maps. */
+    if ((liveT447Trial &&
+         getenv("FIRESTAFF_DM1_MODERN_T447_FLOOR_CALIBRATION") &&
+         strcmp(getenv("FIRESTAFF_DM1_MODERN_T447_FLOOR_CALIBRATION"), "1") == 0) ||
+        (mapIndex == 1 &&
+         (liveT447Trial || liveArrowProjectileTrial ||
+          liveFloorArrowTrial || liveFloorWeaponsTrial || sourceFloorReceipts) &&
+         sourceSurfaceEnabled && strcmp(sourceSurfaceEnabled, "1") == 0 &&
+         getenv("FIRESTAFF_DM1_MODERN_MAP1_FLOOR_CALIBRATION") &&
+         strcmp(getenv("FIRESTAFF_DM1_MODERN_MAP1_FLOOR_CALIBRATION"), "1") == 0))
         for (int c = 0; c < 3; ++c)
             scene.materials[1].baseColor[c] *= 0.2f;
     for (z = 0; z < DM1_MODERN_GRID_SIZE; ++z) for (x = 0; x < DM1_MODERN_GRID_SIZE; ++x) {
@@ -2685,9 +3080,78 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
             Dm1ModernPrimitive primitive;
             int count = 1, slot;
             if (type == THING_TYPE_SENSOR ||
+                (sourceWallBound && m11_dm1_modern_inscription_owned(
+                    &sourceWallInscriptions, x, z, thing)) ||
                 (type == THING_TYPE_DOOR && element == DUNGEON_ELEMENT_DOOR) ||
                 (type == THING_TYPE_TELEPORTER &&
                  element == DUNGEON_ELEMENT_TELEPORTER && !(square & 0x08))) {
+                thing = F0512_DUNGEON_GetThingNext_Compat(things, thing);
+                continue;
+            }
+            /* A floor receipt is authoritative only for a matching live
+             * Thing. Items not drawn by F0115 remain absent from Modern.
+             * Other kinds continue through their existing geometry paths. */
+            if (sourceProjectileReceipts && type == THING_TYPE_PROJECTILE) {
+                thing = F0512_DUNGEON_GetThingNext_Compat(things, thing);
+                continue;
+            }
+            if (sourceFloorReceipts &&
+                (type == THING_TYPE_WEAPON || type == THING_TYPE_ARMOUR ||
+                 type == THING_TYPE_SCROLL || type == THING_TYPE_POTION ||
+                 type == THING_TYPE_CONTAINER || type == THING_TYPE_JUNK)) {
+                for (unsigned ordinal = 0; ordinal < sourceFloorCount; ++ordinal) {
+                    const M11_Dm1FloorItemHostPresentationReceipt *item =
+                        &sourceFloorDraws[ordinal];
+                    Dm1ModernCamera sourceCamera = {0};
+                    Dm1ModernPrimitive sprite;
+                    Dm1ModernTexture texture;
+                    float depth;
+                    if (item->sourceThing != thing || item->sourceMapX != x ||
+                        item->sourceMapY != z ||
+                        item->sourceCell != (int)THING_GET_CELL(thing))
+                        continue;
+                    if (sourceFloorBound & (UINT64_C(1) << ordinal)) return 0;
+                    sourceCamera.x = view->world.party.mapX + 0.5f;
+                    sourceCamera.z = view->world.party.mapY + 0.5f;
+                    sourceCamera.yawRadians = (d - 1) * 1.570796327f;
+                    sourceCamera.fieldOfViewRadians = 1.10f;
+                    /* Place the camera-facing source rectangle at its source
+                     * square's forward distance. A party-square item is
+                     * outside this world enumeration and fails the final
+                     * coverage check below. */
+                    depth = (x + 0.5f - sourceCamera.x) * stepX[d] +
+                            (z + 0.5f - sourceCamera.z) * stepZ[d];
+                    if (depth <= 0.05f) return 0;
+                    /* The later F0115 draw wins when pile sprites overlap. */
+                    depth -= (float)ordinal * 0.0001f;
+                    texture = (Dm1ModernTexture){
+                        sourceFloorArena + sourceFloorOffsets[ordinal],
+                        item->destinationW, item->destinationH,
+                        item->destinationW * 4};
+                    if (!dm1_modern_source_creature_from_pc34_rect(
+                            &sourceCamera, depth, item->destinationX,
+                            item->destinationY, item->destinationW,
+                            item->destinationH, 0, &texture, &sprite))
+                        return 0;
+                    sprite.kind = DM1_MODERN_ITEM;
+                    sprite.materialId = 13;
+                    if (!dm1_modern_scene_add_primitive(&scene, &sprite))
+                        return 0;
+                    sourceFloorBound |= (UINT64_C(1) << ordinal);
+                }
+                thing = F0512_DUNGEON_GetThingNext_Compat(things, thing);
+                continue;
+            }
+            if (liveFloorArrowTrial && type == THING_TYPE_WEAPON &&
+                thing == 0x9415u && x == 8 && z == 5) {
+                sourceFloorArrowBound = 1;
+                thing = F0512_DUNGEON_GetThingNext_Compat(things, thing);
+                continue;
+            }
+            if (liveFloorWeaponsTrial && type == THING_TYPE_WEAPON &&
+                x == 8 && z == 5 &&
+                (thing == 0x9415u || thing == 0x9416u)) {
+                sourceFloorWeaponsBound |= thing == 0x9415u ? 1u : 2u;
                 thing = F0512_DUNGEON_GetThingNext_Compat(things, thing);
                 continue;
             }
@@ -2784,7 +3248,53 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                         (int)spriteW * 4};
                     sourceItemBound = 1;
                 }
-                if (liveT447Trial && type == THING_TYPE_GROUP &&
+                if (sourceCreatureReceipts && type == THING_TYPE_GROUP) {
+                    int match = -1;
+                    for (unsigned ordinal = 0;
+                         ordinal < sourceCreatureCount; ++ordinal) {
+                        const M11_Dm1CreatureHostPresentationReceipt *draw =
+                            &sourceCreatureDraws[ordinal];
+                        if (draw->groupThing == thing &&
+                            draw->creatureOrdinal == slot) {
+                            if (match >= 0 ||
+                                (sourceCreatureBound &
+                                 (UINT64_C(1) << ordinal))) return 0;
+                            match = (int)ordinal;
+                        }
+                    }
+                    if (match < 0) continue;
+                    const M11_Dm1CreatureHostPresentationReceipt *draw =
+                        &sourceCreatureDraws[match];
+                    static const int stepX[4] = {0, 1, 0, -1};
+                    static const int stepZ[4] = {-1, 0, 1, 0};
+                    int facing = view->world.party.direction & 3;
+                    float sourceDepth =
+                        (float)((x - view->world.party.mapX) * stepX[facing] +
+                                (z - view->world.party.mapY) * stepZ[facing]);
+                    Dm1ModernCamera sourceCamera = {0};
+                    Dm1ModernTexture sourceTexture = {
+                        sourceCreatureArena + sourceCreatureOffsets[match],
+                        draw->destinationW, draw->destinationH,
+                        draw->destinationW * 4};
+                    sourceCamera.x = view->world.party.mapX + 0.5f;
+                    sourceCamera.z = view->world.party.mapY + 0.5f;
+                    sourceCamera.yawRadians = (facing - 1) * 1.570796327f;
+                    sourceCamera.fieldOfViewRadians = 1.10f;
+                    if (draw->sourceMapX != x || draw->sourceMapY != z ||
+                        draw->creatureType != primitive.sourceCreatureType ||
+                        sourceDepth < 0.5f || sourceDepth > 5.0f ||
+                        !dm1_modern_source_creature_from_pc34_rect(
+                            &sourceCamera, sourceDepth,
+                            draw->destinationX, draw->destinationY,
+                            draw->destinationW, draw->destinationH,
+                            (uint8_t)draw->creatureType, &sourceTexture,
+                            &primitive)) return 0;
+                    sourceCreatureBound |= UINT64_C(1) << match;
+                    for (int c = 0; c < 3; ++c)
+                        scene.materials[6].baseColor[c] = 1.0f;
+                }
+                if (!sourceCreatureReceipts && liveT447Trial &&
+                    type == THING_TYPE_GROUP &&
                     thing == 0x10a9u && x == 6 && z == 1) {
                     M11_Dm1CreatureHostPresentationReceipt sourceMummy = {0};
                     unsigned int spriteW = 0, spriteH = 0;
@@ -2818,6 +3328,49 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                         scene.materials[6].baseColor[c] = 1.0f;
                     sourceMummyBound = 1;
                 }
+                if (!sourceCreatureReceipts && liveArrowProjectileTrial &&
+                    !liveArrowNextFrame &&
+                    type == THING_TYPE_GROUP && thing == 0x1002u &&
+                    x == 10 && z == 5) {
+                    /* F0128's same-frame G603 cutout owns the Screamer mask;
+                     * the generic billboard covers source floor pixels. */
+                    M11_Dm1CreatureHostPresentationReceipt sourceScreamer = {0};
+                    unsigned int spriteW = 0, spriteH = 0;
+                    uint32_t checksum = 2166136261u;
+                    Dm1ModernCamera sourceCamera = {0};
+                    Dm1ModernTexture sourceTexture = {
+                        sourceArrowScreamerRgba, 64, 60, 64 * 4};
+                    M11_GameView_GetDm1CreatureHostPresentationReceipt(
+                        &sourceScreamer);
+                    sourceCamera.x = 11.5f;
+                    sourceCamera.z = 5.5f;
+                    sourceCamera.yawRadians = 3.141592654f;
+                    sourceCamera.fieldOfViewRadians = 1.10f;
+                    if (slot != 0 || count != 1 || !sourceScreamer.valid ||
+                        sourceScreamer.groupThing != thing ||
+                        sourceScreamer.graphicsId != 603 ||
+                        sourceScreamer.destinationX != 80 ||
+                        sourceScreamer.destinationY != 84 ||
+                        sourceScreamer.destinationW != 64 ||
+                        sourceScreamer.destinationH != 60 ||
+                        !M11_GameView_CopyDm1CreatureProjectedRgba(
+                            (M11_GameViewState *)view, sourceArrowScreamerRgba,
+                            sizeof(sourceArrowScreamerRgba), &spriteW, &spriteH) ||
+                        spriteW != 64u || spriteH != 60u) return 0;
+                    for (size_t i = 0; i < spriteW * spriteH * 4u; ++i)
+                        checksum = (checksum ^ sourceArrowScreamerRgba[i]) *
+                            16777619u;
+                    if (checksum != 0xdfcc51e3u ||
+                        !dm1_modern_source_creature_from_pc34_rect(
+                            &sourceCamera, 1.0f,
+                            sourceScreamer.destinationX,
+                            sourceScreamer.destinationY,
+                            (int)spriteW, (int)spriteH, 10,
+                            &sourceTexture, &primitive)) return 0;
+                    for (int c = 0; c < 3; ++c)
+                        scene.materials[6].baseColor[c] = 1.0f;
+                    sourceArrowScreamerBound = 1;
+                }
                 if (!dm1_modern_scene_add_primitive(&scene, &primitive)) return 0;
             }
             thing = F0512_DUNGEON_GetThingNext_Compat(things, thing);
@@ -2825,8 +3378,55 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
         if (link == 64) return 0;
     }
     direction = view->world.party.direction & 3;
-    if (liveT447Trial && !sourceMummyBound) return 0;
-    if (liveT448ProjectileTrial) {
+    if (sourceCreatureReceipts) {
+        uint64_t expected = sourceCreatureCount == 64u ? UINT64_MAX :
+            sourceCreatureCount == 0u ? 0u :
+            (UINT64_C(1) << sourceCreatureCount) - UINT64_C(1);
+        if (sourceCreatureBound != expected) return 0;
+    }
+    if (sourceFloorReceipts) {
+        uint64_t expected = sourceFloorCount == 0u ? 0u :
+            (UINT64_C(1) << sourceFloorCount) - UINT64_C(1);
+        if (sourceFloorBound != expected) return 0;
+        for (int c = 0; c < 3; ++c) scene.materials[13].baseColor[c] = 1.0f;
+    }
+    if (!sourceCreatureReceipts && liveT447Trial && !sourceMummyBound) return 0;
+    if (!sourceCreatureReceipts && liveArrowProjectileTrial && !liveArrowNextFrame &&
+        !sourceArrowScreamerBound) return 0;
+    if (liveFloorArrowTrial && !sourceFloorArrowBound) return 0;
+    if (liveFloorWeaponsTrial && sourceFloorWeaponsBound != 3u) return 0;
+    if (sourceProjectileReceipts) {
+        Dm1ModernCamera sourceCamera = {0};
+        sourceCamera.x = view->world.party.mapX + 0.5f;
+        sourceCamera.z = view->world.party.mapY + 0.5f;
+        sourceCamera.yawRadians = (direction - 1) * 1.570796327f;
+        sourceCamera.fieldOfViewRadians = 1.10f;
+        for (unsigned ordinal = 0; ordinal < sourceProjectileCount; ++ordinal) {
+            const M11_Dm1ProjectileHostPresentationReceipt *draw =
+                &sourceProjectileDraws[ordinal];
+            Dm1ModernTexture texture = {
+                sourceProjectileArena + sourceProjectileOffsets[ordinal],
+                draw->destinationW, draw->destinationH,
+                draw->destinationW * 4};
+            Dm1ModernPrimitive projectile;
+            for (unsigned earlier = 0; earlier < ordinal; ++earlier)
+                if (sourceProjectileDraws[earlier].sourceProjectileSlot ==
+                    draw->sourceProjectileSlot) return 0;
+            /* The completed F0115 C2900 projected bitmap is a foreground
+             * presentation cutout. Later source draws win overlaps. */
+            if (!dm1_modern_source_creature_from_pc34_rect(&sourceCamera,
+                    0.25f - (float)ordinal * 0.0001f,
+                    draw->destinationX, draw->destinationY,
+                    draw->destinationW, draw->destinationH, 0,
+                    &texture, &projectile)) return 0;
+            projectile.kind = DM1_MODERN_PROJECTILE;
+            projectile.materialId = 15;
+            if (!dm1_modern_scene_add_primitive(&scene, &projectile)) return 0;
+        }
+        for (int c = 0; c < 3; ++c)
+            scene.materials[15].baseColor[c] = 1.0f;
+    }
+    if (!sourceProjectileReceipts && liveT448ProjectileTrial) {
         Dm1ModernPrimitive projectile;
         Dm1ModernTexture texture = { sourceProjectileRgba, 54, 13, 54 * 4 };
         Dm1ModernCamera sourceCamera = {0};
@@ -2844,6 +3444,61 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
         projectile.materialId = 15;
         for (int c = 0; c < 3; ++c) scene.materials[15].baseColor[c] = 1.0f;
         if (!dm1_modern_scene_add_primitive(&scene, &projectile)) return 0;
+    }
+    if (!sourceProjectileReceipts && liveArrowProjectileTrial) {
+        Dm1ModernPrimitive projectile;
+        Dm1ModernTexture texture = { sourceProjectileRgba, 22, 11, 22 * 4 };
+        Dm1ModernCamera sourceCamera = {0};
+        sourceCamera.x = 11.5f;
+        sourceCamera.z = 5.5f;
+        sourceCamera.yawRadians = 3.141592654f;
+        sourceCamera.fieldOfViewRadians = 1.10f;
+        if (!dm1_modern_source_creature_from_pc34_rect(&sourceCamera,
+                0.25f, liveArrowNextFrame ? 65 : 55,
+                75, 22, 11, 0, &texture, &projectile)) return 0;
+        projectile.kind = DM1_MODERN_PROJECTILE;
+        projectile.materialId = 15;
+        for (int c = 0; c < 3; ++c) scene.materials[15].baseColor[c] = 1.0f;
+        if (!dm1_modern_scene_add_primitive(&scene, &projectile)) return 0;
+    }
+    if (liveFloorArrowTrial) {
+        Dm1ModernPrimitive floorArrow;
+        Dm1ModernTexture texture = { sourceFloorArrowRgba, 46, 5, 46 * 4 };
+        Dm1ModernCamera sourceCamera = {0};
+        sourceCamera.x = 7.5f;
+        sourceCamera.z = 5.5f;
+        sourceCamera.yawRadians = 0.0f;
+        sourceCamera.fieldOfViewRadians = 1.10f;
+        if (!dm1_modern_source_creature_from_pc34_rect(&sourceCamera,
+                1.0f, 120, 124, 46, 5, 0, &texture, &floorArrow)) return 0;
+        floorArrow.kind = DM1_MODERN_ITEM;
+        floorArrow.materialId = 13;
+        for (int c = 0; c < 3; ++c) scene.materials[13].baseColor[c] = 1.0f;
+        if (!dm1_modern_scene_add_primitive(&scene, &floorArrow)) return 0;
+    }
+    if (liveFloorWeaponsTrial) {
+        static const int rects[2][4] = {{120, 124, 46, 5},
+                                         {128, 121, 26, 9}};
+        Dm1ModernCamera sourceCamera = {0};
+        sourceCamera.x = 7.5f;
+        sourceCamera.z = 5.5f;
+        sourceCamera.yawRadians = 0.0f;
+        sourceCamera.fieldOfViewRadians = 1.10f;
+        for (int ordinal = 0; ordinal < 2; ++ordinal) {
+            Dm1ModernPrimitive weapon;
+            Dm1ModernTexture texture = {
+                sourceFloorWeaponRgba[ordinal], rects[ordinal][2],
+                rects[ordinal][3], rects[ordinal][2] * 4};
+            if (!dm1_modern_source_creature_from_pc34_rect(&sourceCamera,
+                    ordinal ? 0.25f : 0.5f,
+                    rects[ordinal][0], rects[ordinal][1],
+                    rects[ordinal][2], rects[ordinal][3], 0,
+                    &texture, &weapon)) return 0;
+            weapon.kind = DM1_MODERN_ITEM;
+            weapon.materialId = 13;
+            if (!dm1_modern_scene_add_primitive(&scene, &weapon)) return 0;
+        }
+        for (int c = 0; c < 3; ++c) scene.materials[13].baseColor[c] = 1.0f;
     }
     camera.x = view->world.party.mapX + 0.5f;
     camera.z = view->world.party.mapY + 0.5f;
@@ -2901,9 +3556,11 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                 !m11_dm1_modern_source_cell_occluded(view, mapIndex, tiles, map,
                     view->world.party.mapX, view->world.party.mapY, x, z)) {
                 if (!(liveD1Requested && x == 5 && z == 9 &&
-                      scene.sourceDoor[z][x].rawSquare == 0x93))
+                      scene.sourceDoor[z][x].rawSquare == 0x93) &&
+                    !liveArrowProjectileTrial && !liveFloorArrowTrial &&
+                    !liveFloorWeaponsTrial && !sourceFloorKnownSensorPose)
                     gpuEligible = 0;
-                else liveD1Panel = 1;
+                else if (liveD1Requested) liveD1Panel = 1;
             }
         }
     if (liveD1Requested && (!gpuEligible || !liveD1Panel)) return 0;
@@ -2913,6 +3570,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
             view, sourceStaticOwnership, sizeof(sourceStaticOwnership))) {
         scene.sourceSurfaceOwner = sourceStaticOwnership;
         scene.sourceSurfaceOwnerStride = 224u;
+        if (sourceWallBound) scene.sourceWallOrnamentsRgba = sourceWallRgba;
         sourceSurfaceBound = 1;
     }
     if (gpuEligible && liveD1Panel) {
@@ -2941,6 +3599,80 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
         usedGpu = dm1_modern_backend_render(&scene, &camera,
                                            materialsRevision, &frame);
     if (!usedGpu && !dm1_modern_scene_render(&scene, &camera, &frame)) return 0;
+    if (sourceProjectileReceipts) {
+        memset(sourceProjectileMask, 0, sizeof(sourceProjectileMask));
+        for (unsigned ordinal = 0; ordinal < sourceProjectileCount; ++ordinal) {
+            const M11_Dm1ProjectileHostPresentationReceipt *draw =
+                &sourceProjectileDraws[ordinal];
+            const uint8_t *rgba =
+                sourceProjectileArena + sourceProjectileOffsets[ordinal];
+            for (int row = 0; row < draw->destinationH; ++row)
+                for (int col = 0; col < draw->destinationW; ++col)
+                    if (rgba[((size_t)row * draw->destinationW + col) * 4u + 3u])
+                        sourceProjectileMask[
+                            (size_t)(draw->destinationY - 33 + row) * 224u +
+                            (size_t)(draw->destinationX + col)] = 1u;
+        }
+        for (int row = 0; row < H; ++row)
+            for (int col = 0; col < W; ++col)
+                if ((frame.materialId[(size_t)row * W + col] == 15u) !=
+                    (sourceProjectileMask[(size_t)(row / 2) * 224u + col / 2] != 0))
+                    return 0;
+    }
+    if (sourceWallBound) {
+        /* Source ornament pixels must survive later geometry and depth
+         * tests exactly. Reject unsupported overlaps on both backends. */
+        for (int row = 0; row < H; ++row)
+            for (int col = 0; col < W; ++col) {
+                size_t at = ((size_t)(row / 2) * 224u + col / 2) * 4u;
+                if ((frame.materialId[(size_t)row * W + col] == 12u) !=
+                    (sourceWallRgba[at + 3u] != 0)) return 0;
+            }
+    }
+    if (sourceCreatureReceipts) {
+        /* Source F0115 cutouts are the presentation oracle. Reject any
+         * occlusion or projection disagreement on either render backend. */
+        memset(sourceCreatureMask, 0, sizeof(sourceCreatureMask));
+        for (unsigned ordinal = 0; ordinal < sourceCreatureCount; ++ordinal) {
+            const M11_Dm1CreatureHostPresentationReceipt *draw =
+                &sourceCreatureDraws[ordinal];
+            const uint8_t *rgba =
+                sourceCreatureArena + sourceCreatureOffsets[ordinal];
+            for (int row = 0; row < draw->destinationH; ++row)
+                for (int col = 0; col < draw->destinationW; ++col)
+                    if (rgba[((size_t)row * draw->destinationW + col) * 4u + 3u])
+                        sourceCreatureMask[
+                            (size_t)(draw->destinationY - 33 + row) * 224u +
+                            (size_t)(draw->destinationX + col)] = 1u;
+        }
+        for (int row = 0; row < H; ++row)
+            for (int col = 0; col < W; ++col)
+                if ((frame.materialId[(size_t)row * W + col] == 6u) !=
+                    (sourceCreatureMask[(size_t)(row / 2) * 224u + col / 2] != 0))
+                    return 0;
+    }
+    if (sourceFloorReceipts) {
+        /* Source F0115 cutouts can extend beyond the geometric visibility
+         * of their cell. Admit Modern only when the rendered ownership
+         * matches every source cutout pixel. Later source creature passes
+         * can also cover a cutout, so ambiguous overlaps stay original. */
+        memset(sourceFloorMask, 0, sizeof(sourceFloorMask));
+        for (unsigned ordinal = 0; ordinal < sourceFloorCount; ++ordinal) {
+            const M11_Dm1FloorItemHostPresentationReceipt *item =
+                &sourceFloorDraws[ordinal];
+            const uint8_t *rgba = sourceFloorArena + sourceFloorOffsets[ordinal];
+            for (int row = 0; row < item->destinationH; ++row)
+                for (int col = 0; col < item->destinationW; ++col)
+                    if (rgba[((size_t)row * item->destinationW + col) * 4u + 3u])
+                        sourceFloorMask[(size_t)(item->destinationY - 33 + row) *
+                            224u + (size_t)(item->destinationX + col)] = 1u;
+        }
+        for (int row = 0; row < H; ++row)
+            for (int col = 0; col < W; ++col)
+                if ((frame.materialId[(size_t)row * W + col] == 13u) !=
+                    (sourceFloorMask[(size_t)(row / 2) * 224u + col / 2] != 0))
+                    return 0;
+    }
     if (!sourceSurfaceBound && sourceOwnershipEnabled &&
         strcmp(sourceOwnershipEnabled, "1") == 0 &&
         M11_GameView_CopyDm1ModernStaticOwnership(
