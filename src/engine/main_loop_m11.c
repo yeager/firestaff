@@ -2440,6 +2440,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     int sourceArrowScreamerBound = 0;
     int liveD1Panel = 0;
     int liveD1Requested = 0;
+    int d1AbsentDoor = 0;
     int wasEligible = previousEligible;
     const char* enabled = getenv("FIRESTAFF_DM1_MODERN_3D");
     const char* sourceItemEnabled = getenv("FIRESTAFF_DM1_MODERN_SOURCE_ITEM");
@@ -2999,6 +3000,74 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
             for (link = 0; link < 64 && thing != THING_NONE &&
                  thing != THING_ENDOFLIST; ++link) {
                 unsigned type = THING_GET_TYPE(thing);
+                /* At the authenticated D1 pose these three source sensors
+                 * contribute no pixels, individually or together. Require
+                 * their exact records and square state before bypassing the
+                 * conservative nearby-sensor guard. */
+                int d1AbsentSensor = 0;
+                if (liveD1Requested && sourceWallBound &&
+                    type == THING_TYPE_SENSOR && x == 1 &&
+                    ((z == 3 && square == 0xb0u &&
+                      (thing == 0x0e14u || thing == 0x0e12u)) ||
+                     (z == 4 && square == 0x30u && thing == 0x0c40u))) {
+                    static const unsigned char records[3][8] = {
+                        {0x12,0x0e,0x88,0x0d,0x04,0x04,0x40,0x18},
+                        {0xfe,0xff,0x88,0x0d,0x04,0x01,0x40,0x10},
+                        {0x1f,0x08,0x88,0x0d,0x84,0x00,0x40,0x20}
+                    };
+                    unsigned index = THING_GET_INDEX(thing);
+                    int record = thing == 0x0e14u ? 0 : thing == 0x0e12u ? 1 : 2;
+                    if (view->world.things->rawThingData[THING_TYPE_SENSOR] &&
+                        view->world.things->sensors &&
+                        index < (unsigned)view->world.things->sensorCount &&
+                        index < (unsigned)view->world.things->thingCounts[THING_TYPE_SENSOR] &&
+                        view->world.things->sensors[index].sensorType == 8u &&
+                        view->world.things->sensors[index].sensorData == 27u &&
+                        view->world.things->sensors[index].ornamentOrdinal == 0u &&
+                        memcmp(view->world.things->rawThingData[THING_TYPE_SENSOR] +
+                            (size_t)index * s_thingDataByteCount[THING_TYPE_SENSOR],
+                            records[record], 8u) == 0)
+                        d1AbsentSensor = 1;
+                }
+                /* The D1 corridor also contains an invisible source text
+                 * record. Removing it with the three sensors leaves F0128
+                 * unchanged in the reviewed state. */
+                int d1AbsentText = 0;
+                if (liveD1Requested && sourceWallBound && x == 1 && z == 4 &&
+                    square == 0x30u && thing == 0x081fu &&
+                    view->world.things->rawThingData[THING_TYPE_TEXTSTRING] &&
+                    view->world.things->textStrings &&
+                    THING_GET_INDEX(thing) < view->world.things->textStringCount &&
+                    !view->world.things->textStrings[THING_GET_INDEX(thing)].visible &&
+                    THING_GET_INDEX(thing) <
+                        view->world.things->thingCounts[THING_TYPE_TEXTSTRING]) {
+                    static const unsigned char record[4] = {0xfe,0xff,0xd8,0x10};
+                    d1AbsentText = memcmp(view->world.things->rawThingData[
+                        THING_TYPE_TEXTSTRING] + THING_GET_INDEX(thing) *
+                        s_thingDataByteCount[THING_TYPE_TEXTSTRING],
+                        record, sizeof(record)) == 0;
+                }
+                /* The far D1-cone door button has no F0110 output in the
+                 * reviewed state. Keep its exact source record guarded. */
+                int d1AbsentDoorButton = 0;
+                if (liveD1Requested && sourceWallBound && x == 1 && z == 14 &&
+                    square == 0x9cu && thing == 0x00a6u &&
+                    view->world.things->rawThingData[THING_TYPE_DOOR] &&
+                    view->world.things->doors &&
+                    THING_GET_INDEX(thing) < view->world.things->doorCount &&
+                    view->world.things->doors[THING_GET_INDEX(thing)].type == 1u &&
+                    view->world.things->doors[THING_GET_INDEX(thing)].vertical == 1u &&
+                    view->world.things->doors[THING_GET_INDEX(thing)].button == 1u &&
+                    view->world.things->doors[THING_GET_INDEX(thing)].ornamentOrdinal == 0u &&
+                    THING_GET_INDEX(thing) <
+                        view->world.things->thingCounts[THING_TYPE_DOOR]) {
+                    static const unsigned char record[4] = {0xfe,0xff,0x61,0x00};
+                    d1AbsentDoorButton = memcmp(view->world.things->rawThingData[
+                        THING_TYPE_DOOR] + THING_GET_INDEX(thing) *
+                        s_thingDataByteCount[THING_TYPE_DOOR],
+                        record, sizeof(record)) == 0;
+                    if (d1AbsentDoorButton) d1AbsentDoor = 1;
+                }
                 int wallSensorOwned = 0;
                 int t448AbsentSensor = liveT448SideWallTrial &&
                     ((x == 3 && z == 4 && thing == 0x8c03u) ||
@@ -3021,12 +3090,12 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                 if (type == THING_TYPE_SENSOR &&
                     !(liveT447Trial || liveArrowProjectileTrial ||
                       liveFloorArrowTrial || liveFloorWeaponsTrial || sourceFloorKnownSensorPose ||
-                      wallSensorOwned || t448AbsentSensor)) return 0;
+                      wallSensorOwned || t448AbsentSensor || d1AbsentSensor)) return 0;
                 if (type == THING_TYPE_DOOR && element == DUNGEON_ELEMENT_DOOR &&
                     (!view->world.things->doors ||
                      THING_GET_INDEX(thing) >= (unsigned)view->world.things->doorCount ||
                      (view->world.things->doors[THING_GET_INDEX(thing)].button &&
-                      !(liveT447Trial || liveArrowProjectileTrial ||
+                      !(d1AbsentDoorButton || liveT447Trial || liveArrowProjectileTrial ||
                         liveFloorArrowTrial || liveFloorWeaponsTrial || sourceFloorKnownSensorPose ||
                         (liveT448SideWallTrial && x == 6 && z == 1 &&
                          thing == 0x0014u) ||
@@ -3040,8 +3109,8 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                       (liveT447Trial || liveArrowProjectileTrial ||
                        liveFloorArrowTrial || liveFloorWeaponsTrial ||
                        sourceFloorKnownSensorPose || wallSensorOwned ||
-                       t448AbsentSensor)) &&
-                    !inscriptionOwned &&
+                       t448AbsentSensor || d1AbsentSensor)) &&
+                    !inscriptionOwned && !d1AbsentText &&
                     !(type == THING_TYPE_TELEPORTER &&
                       element == DUNGEON_ELEMENT_TELEPORTER && !(square & 0x08)) &&
                     type != THING_TYPE_GROUP && type != THING_TYPE_WEAPON &&
@@ -3054,7 +3123,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                     !(liveT447Trial || liveArrowProjectileTrial ||
                       liveFloorArrowTrial || liveFloorWeaponsTrial ||
                       sourceFloorKnownSensorPose || wallSensorOwned ||
-                      inscriptionOwned || t448AbsentSensor || t448AbsentWeapon))
+                      inscriptionOwned || t448AbsentSensor || t448AbsentWeapon || d1AbsentSensor))
                     return 0;
                 thing = F0512_DUNGEON_GetThingNext_Compat(view->world.things, thing);
             }
@@ -3336,6 +3405,15 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
             Dm1ModernPrimitive primitive;
             int count = 1, slot;
             if (type == THING_TYPE_SENSOR ||
+                (liveD1Requested && sourceWallBound && x == 1 && z == 4 &&
+                 square == 0x30u && thing == 0x081fu &&
+                 things->rawThingData[THING_TYPE_TEXTSTRING] &&
+                 things->textStrings && index < (unsigned)things->textStringCount &&
+                 !things->textStrings[index].visible &&
+                 index < (unsigned)things->thingCounts[THING_TYPE_TEXTSTRING] &&
+                 memcmp(things->rawThingData[THING_TYPE_TEXTSTRING] +
+                     index * s_thingDataByteCount[THING_TYPE_TEXTSTRING],
+                     "\xfe\xff\xd8\x10", 4u) == 0) ||
                 (sourceWallBound && m11_dm1_modern_inscription_owned(
                     &sourceWallInscriptions, x, z, thing)) ||
                 (type == THING_TYPE_DOOR && element == DUNGEON_ELEMENT_DOOR) ||
@@ -3903,6 +3981,13 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     }
     fx.motionJitterX = camera.jitterX - camera.previousJitterX;
     fx.motionJitterY = camera.jitterY - camera.previousJitterY;
+    /* The reviewed far D1 door changes no source viewport pixels when
+     * replaced with its corridor. Exclude its unsupported GPU geometry. */
+    if (liveD1Requested && d1AbsentDoor && scene.sourceClass[14][1] == 4) {
+        (void)dm1_modern_scene_set_cell(&scene, 1, 14, 0, 0);
+        scene.sourceClass[14][1] = 1;
+        memset(&scene.sourceDoor[14][1], 0, sizeof(scene.sourceDoor[14][1]));
+    }
     /* GPU object billboards are supported. Closed source doors use the CPU
      * scene unless an exact source pose has matching CPU/GPU depth and
      * ownership. Other side-wall jambs can expose a different wall on GL. */
@@ -3939,7 +4024,8 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                 else if (liveD1Requested) liveD1Panel = 1;
             }
         }
-    if (liveD1Requested && (!gpuEligible || !liveD1Panel)) return 0;
+    if (liveD1Requested && (!gpuEligible || !liveD1Panel ||
+        (sourceProjectileReceipts && sourceProjectileCount))) return 0;
     if (sourceSurfaceEnabled && strcmp(sourceSurfaceEnabled, "1") == 0 &&
         sourceOwnershipEnabled && strcmp(sourceOwnershipEnabled, "1") == 0 &&
         M11_GameView_CopyDm1ModernStaticOwnership(
@@ -4199,7 +4285,7 @@ render_cpu_scene:
                 unsigned int material = frame.materialId[(size_t)row * W + col];
                 if ((sourceFloorReceipts && (material == 13u) != (owner == 1u)) ||
                     (sourceCreatureReceipts && (material == 6u) != (owner == 2u)) ||
-                    (sourceProjectileReceipts && (material == 15u) != (owner == 3u)))
+                    (sourceProjectileReceipts && (material == 15u && !liveD1Panel) != (owner == 3u)))
                     goto ownership_mismatch;
             }
     goto ownership_verified;

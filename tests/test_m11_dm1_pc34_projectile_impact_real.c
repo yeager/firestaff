@@ -1578,6 +1578,210 @@ int main(void)
     REQUIRE(!strcmp(s.sourceId,"dm1")&&s.sourceKind==M11_GAME_SOURCE_BUILTIN_CATALOG&&
             s.world.dungeon->loaded&&s.world.dungeon->tilesLoaded&&s.world.things->loaded,
             "registered DM1 source kind and genuinely admitted original dungeon banks");
+    if(getenv("FIRESTAFF_DM1_D1_SENSOR_VISIBILITY_PROBE")){
+        static unsigned char baseline[320u*200u],without[320u*200u],restored[320u*200u];
+        struct DungeonDatState_Compat *d=s.world.dungeon;
+        struct DungeonThings_Compat *t=s.world.things;
+        s.world.party.mapIndex=0;s.world.party.mapX=6;s.world.party.mapY=9;
+        s.world.party.direction=3;s.world.newPartyMapIndex=0;
+        (void)M11_GameView_AdvanceIdleTick(&s);
+        /* F0110 D1 state 3 is the reviewed partially open panel. */
+        s.world.dungeon->tiles[0].squareData[5*s.world.dungeon->maps[0].height+9]=0x93u;
+        M11_GameView_Draw(&s,baseline,320,200);
+        M11_Dm1WallSensorDrawFrameReceipt r={0};
+        M11_GameView_GetDm1WallSensorDrawFrameReceipt(&r);
+        REQUIRE(r.valid&&!r.overflow,"D1 sensor receipt complete");
+        const struct DungeonMapDesc_Compat *m=&d->maps[0];
+        unsigned tested=0;
+        for(int x=1;x<6;x++)for(int z=2;z<17&&z<m->height;z++){
+            int forward=6-x,side=z-9;
+            if(abs(side)>forward+1)continue;
+            unsigned char square=d->tiles[0].squareData[x*m->height+z];
+            unsigned short thing=F0511_DUNGEON_GetSquareFirstThing_Compat(d,t,0,x,z);
+            unsigned short previous=THING_NONE;
+            for(int link=0;link<64&&thing!=THING_NONE&&thing!=THING_ENDOFLIST;link++){
+                unsigned short next=F0512_DUNGEON_GetThingNext_Compat(t,thing);
+                int owned=0;
+                for(int k=0;k<r.count;k++)owned|=r.entries[k].mapX==x&&
+                    r.entries[k].mapY==z&&r.entries[k].sensorThing==thing;
+                if(THING_GET_TYPE(thing)==THING_TYPE_SENSOR&&!owned){
+                    unsigned char *ptr;
+                    if(previous==THING_NONE){
+                        int idx=F0510_DUNGEON_GetSquareFirstThingIndex_Compat(d,0,x,z);
+                        REQUIRE(idx>=0&&idx<t->squareFirstThingCount,"D1 square list index");
+                        t->squareFirstThings[idx]=next;
+                        M11_GameView_Draw(&s,without,320,200);
+                        t->squareFirstThings[idx]=thing;
+                    }else{
+                        int type=THING_GET_TYPE(previous),index=THING_GET_INDEX(previous);
+                        REQUIRE(type>=0&&type<DUNGEON_THING_TYPE_COUNT&&
+                            index<t->thingCounts[type]&&t->rawThingData[type],
+                            "D1 previous source record");
+                        ptr=t->rawThingData[type]+index*s_thingDataByteCount[type];
+                        unsigned char a=ptr[0],b=ptr[1];
+                        ptr[0]=(unsigned char)next;ptr[1]=(unsigned char)(next>>8);
+                        M11_GameView_Draw(&s,without,320,200);
+                        ptr[0]=a;ptr[1]=b;
+                    }
+                    M11_GameView_Draw(&s,restored,320,200);
+                    unsigned diff=0,restoreDiff=0;
+                    for(unsigned i=0;i<sizeof(baseline);i++){
+                        diff+=baseline[i]!=without[i];restoreDiff+=baseline[i]!=restored[i];
+                    }
+                    fprintf(stderr,"D1_SENSOR x=%d z=%d thing=%04x prev=%04x next=%04x removed_diff=%u restored_diff=%u\n",
+                        x,z,thing,previous,next,diff,restoreDiff);
+                    REQUIRE(!diff&&!restoreDiff,"D1 source sensor has no final pixels");
+                    ++tested;
+                }
+                previous=thing;thing=next;
+            }
+        }
+        /* Remove the three unowned sensors together, preserving the
+         * original source chain and restoring it before checking results. */
+        int idx=F0510_DUNGEON_GetSquareFirstThingIndex_Compat(d,0,1,4);
+        unsigned short head=F0511_DUNGEON_GetSquareFirstThing_Compat(d,t,0,1,3);
+        unsigned short a=F0512_DUNGEON_GetThingNext_Compat(t,head);
+        unsigned short b=F0512_DUNGEON_GetThingNext_Compat(t,a);
+        unsigned short tail=F0512_DUNGEON_GetThingNext_Compat(t,b);
+        for(int k=0;k<3;k++){unsigned short thing=(unsigned short[]){0x0e14u,0x0e12u,0x0c40u}[k]; int type=THING_GET_TYPE(thing); const unsigned char *p=t->rawThingData[type]+THING_GET_INDEX(thing)*s_thingDataByteCount[type]; fprintf(stderr,"D1_RAW %04x",thing);for(int j=0;j<s_thingDataByteCount[type];j++)fprintf(stderr," %02x",p[j]);fprintf(stderr,"\n");}
+        REQUIRE(head==0x0441u&&a==0x0e14u&&b==0x0e12u&&
+            idx>=0&&idx<t->squareFirstThingCount&&t->squareFirstThings[idx]==0x0c40u,
+            "D1 combined source chain matches");
+        unsigned char *raw=t->rawThingData[THING_GET_TYPE(head)]+
+            THING_GET_INDEX(head)*s_thingDataByteCount[THING_GET_TYPE(head)];
+        unsigned char saved[2]={raw[0],raw[1]};
+        raw[0]=(unsigned char)tail;raw[1]=(unsigned char)(tail>>8);
+        unsigned short other=t->squareFirstThings[idx];
+        unsigned short text=F0512_DUNGEON_GetThingNext_Compat(t,other);
+        REQUIRE(text==0x081fu,"D1 source corridor text identity");
+        unsigned char *textRaw=t->rawThingData[THING_GET_TYPE(text)]+
+            THING_GET_INDEX(text)*s_thingDataByteCount[THING_GET_TYPE(text)];
+        fprintf(stderr,"D1_TEXT raw=%02x,%02x,%02x,%02x next=%04x\n",
+            textRaw[0],textRaw[1],textRaw[2],textRaw[3],
+            F0512_DUNGEON_GetThingNext_Compat(t,text));
+        t->squareFirstThings[idx]=F0512_DUNGEON_GetThingNext_Compat(t,text);
+        unsigned char *jointDoor=&d->tiles[0].squareData[1*m->height+14];
+        unsigned char jointSquare=*jointDoor;
+        *jointDoor=0x30u;
+        M11_GameView_Draw(&s,without,320,200);
+        *jointDoor=jointSquare;
+        raw[0]=saved[0];raw[1]=saved[1];t->squareFirstThings[idx]=other;
+        M11_GameView_Draw(&s,restored,320,200);
+        unsigned combined=0,restoredDiff=0;
+        for(unsigned i=0;i<sizeof(baseline);i++){
+            combined+=baseline[i]!=without[i];restoredDiff+=baseline[i]!=restored[i];
+        }
+        fprintf(stderr,"D1_SENSOR combined=%u restored=%u squares=%02x,%02x,%02x\n",
+            combined,restoredDiff,d->tiles[0].squareData[1*m->height+3],
+            d->tiles[0].squareData[1*m->height+4],d->tiles[0].squareData[1*m->height+3]);
+        REQUIRE(!combined&&!restoredDiff,"D1 combined sensor removal leaves source unchanged");
+        REQUIRE(tested==3,"D1 three unowned source sensors tested");
+        unsigned short door=F0511_DUNGEON_GetSquareFirstThing_Compat(d,t,0,1,14);
+        REQUIRE(door==0x00a6u&&THING_GET_INDEX(door)<t->doorCount,
+            "D1 distant door identity");
+        const unsigned char *doorRaw=t->rawThingData[THING_TYPE_DOOR]+THING_GET_INDEX(door)*s_thingDataByteCount[THING_TYPE_DOOR];fprintf(stderr,"D1_DOOR_RAW %02x %02x %02x %02x\n",doorRaw[0],doorRaw[1],doorRaw[2],doorRaw[3]);
+        struct DungeonDoor_Compat *entry=&t->doors[THING_GET_INDEX(door)];
+        unsigned char button=entry->button;
+        entry->button=0;
+        M11_GameView_Draw(&s,without,320,200);
+        entry->button=button;
+        M11_GameView_Draw(&s,restored,320,200);
+        unsigned buttonDiff=0,buttonRestore=0;
+        for(unsigned i=0;i<sizeof(baseline);i++){
+            buttonDiff+=baseline[i]!=without[i];
+            buttonRestore+=baseline[i]!=restored[i];
+        }
+        fprintf(stderr,"D1_DOOR button=%u removed=%u restored=%u\n",
+            button,buttonDiff,buttonRestore);
+        REQUIRE(button&&!buttonDiff&&!buttonRestore,"D1 distant door button has no source pixels");
+        unsigned char *doorSquare=&d->tiles[0].squareData[1*m->height+14];
+        unsigned char savedSquare=*doorSquare;
+        *doorSquare=0x30u;
+        M11_GameView_Draw(&s,without,320,200);
+        *doorSquare=savedSquare;
+        M11_GameView_Draw(&s,restored,320,200);
+        unsigned doorDiff=0,doorRestore=0;
+        for(unsigned k=0;k<sizeof(baseline);k++){
+            doorDiff+=baseline[k]!=without[k];
+            doorRestore+=baseline[k]!=restored[k];
+        }
+        fprintf(stderr,"D1_DOOR square_removed=%u restored=%u\n",doorDiff,doorRestore);
+        REQUIRE(!doorDiff&&!doorRestore,"D1 far door has no source pixels");
+        result=0;goto done;
+    }
+#ifdef FIRESTAFF_ARROW_GL
+    if(getenv("FIRESTAFF_DM1_D1_PROJECTILE_OWNERSHIP_PROBE")){
+        REQUIRE(ensure_modern_renderer(&s)&&SDL_Init(SDL_INIT_VIDEO)&&
+            SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION,3)&&
+            SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION,3)&&
+            SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK,SDL_GL_CONTEXT_PROFILE_CORE),
+            "D1 ownership probe initializes");
+        SDL_Window *window=SDL_CreateWindow("D1 ownership",448,272,
+            SDL_WINDOW_OPENGL|SDL_WINDOW_HIDDEN);
+        REQUIRE(window,"D1 ownership window");
+        SDL_GLContext context=SDL_GL_CreateContext(window);
+        REQUIRE(context&&dm1_modern_gl_create(&arrowGl,448,272)&&
+            SDL_GL_MakeCurrent(window,context),"D1 ownership GL context");
+        dm1_modern_backend_register(arrow_gpu_render,NULL);
+        dm1_modern_backend_register_materials(arrow_gpu_render,NULL);
+        dm1_modern_backend_register_present(arrow_gpu_present,NULL);
+        REQUIRE(setenv("FIRESTAFF_DM1_MODERN_3D","1",1)==0&&
+            setenv("FIRESTAFF_DM1_MODERN_GPU","1",1)==0&&
+            setenv("FIRESTAFF_DM1_MODERN_GPU_PRESENT","1",1)==0&&
+            setenv("FIRESTAFF_DM1_MODERN_SOURCE_OWNERSHIP","1",1)==0&&
+            setenv("FIRESTAFF_DM1_MODERN_SOURCE_SURFACE","1",1)==0&&
+            setenv("FIRESTAFF_DM1_MODERN_GENERAL_STATIC_OWNERSHIP","1",1)==0&&
+            setenv("FIRESTAFF_DM1_MODERN_PROJECTILE_DRAWS","1",1)==0&&
+            setenv("FIRESTAFF_DM1_MODERN_WALL_ORNAMENTS","1",1)==0&&
+            setenv("FIRESTAFF_DM1_MODERN_GPU_D1_PANEL","1",1)==0,
+            "D1 ownership probe enables source lanes");
+        s.world.party.mapIndex=0;s.world.party.mapX=6;s.world.party.mapY=9;
+        s.world.party.direction=3;s.world.newPartyMapIndex=0;
+        (void)M11_GameView_AdvanceIdleTick(&s);
+        s.world.dungeon->tiles[0].squareData[5*s.world.dungeon->maps[0].height+9]=0x93u;
+        s.presentationMode=M12_PRESENTATION_V22_MODERN;
+        M11_GameView_Draw(&s,frame,320,200);
+        REQUIRE(SDL_GL_MakeCurrent(window,context),"D1 ownership context current");
+        int calls=arrowGpuCalls,success=arrowGpuSuccess,presents=arrowPresentSuccess;
+        int admitted=M11_MainLoop_TestPresentDm1ModernScene(&s,frame);
+        static uint16_t ids[448u*272u];
+        unsigned panel=0;
+        if(admitted&&M11_MainLoop_TestCopyDm1ModernMaterialIds(ids,448u*272u))
+            for(size_t i=0;i<448u*272u;i++)panel+=ids[i]==15u;
+        fprintf(stderr,"D1_PROJECTILE_OWNERSHIP admitted=%d gpu=%d presents=%d panel=%u\n",
+            admitted,arrowGpuSuccess-success,arrowPresentSuccess-presents,panel);
+        REQUIRE(admitted&&arrowGpuCalls==calls+1&&arrowGpuSuccess==success+1&&
+            arrowPresentSuccess==presents+1&&panel==13356u,
+            "D1 panel remains distinct from projectile ownership");
+        /* A changed source sensor must close the narrow admission gate. */
+        unsigned char *sensorRaw=s.world.things->rawThingData[THING_TYPE_SENSOR]+
+            THING_GET_INDEX(0x0e14u)*s_thingDataByteCount[THING_TYPE_SENSOR];
+        unsigned char savedSensor=sensorRaw[4];
+        sensorRaw[4]^=1u;
+        M11_GameView_Draw(&s,frame,320,200);
+        REQUIRE(SDL_GL_MakeCurrent(window,context),"D1 rejection context current");
+        int rejected=M11_MainLoop_TestPresentDm1ModernScene(&s,frame);
+        sensorRaw[4]=savedSensor;
+        REQUIRE(!rejected&&arrowGpuCalls==calls+1,
+            "D1 changed sensor fails closed before GPU");
+        struct DungeonSensor_Compat *sensor=&s.world.things->sensors[
+            THING_GET_INDEX(0x0e14u)];
+        unsigned char savedOrdinal=sensor->ornamentOrdinal;
+        sensor->ornamentOrdinal=1u;
+        M11_GameView_Draw(&s,frame,320,200);
+        REQUIRE(SDL_GL_MakeCurrent(window,context),"D1 decoded rejection context current");
+        rejected=M11_MainLoop_TestPresentDm1ModernScene(&s,frame);
+        sensor->ornamentOrdinal=savedOrdinal;
+        REQUIRE(!rejected&&arrowGpuCalls==calls+1,
+            "D1 changed decoded sensor fails closed before GPU");
+        dm1_modern_backend_register_present(NULL,NULL);
+        dm1_modern_backend_register_materials(NULL,NULL);
+        dm1_modern_backend_register(NULL,NULL);
+        dm1_modern_gl_destroy(&arrowGl);
+        SDL_GL_DestroyContext(context);SDL_DestroyWindow(window);
+        result=0;goto done;
+    }
+#endif
     if(getenv("FIRESTAFF_TEST_DM1_DEFAULT_GPU_PROBE")) {
 #ifdef FIRESTAFF_ARROW_GL
         REQUIRE(!getenv("FIRESTAFF_DM1_MODERN_3D")&&

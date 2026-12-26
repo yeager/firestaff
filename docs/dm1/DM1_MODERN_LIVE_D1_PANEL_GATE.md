@@ -195,3 +195,25 @@ source D1 panel is G248 as porous. Missing or unknown door metadata also
 fails toward source presentation. Other closed doors keep their blocker
 classification. This may increase Classic fallback behind that grate; it
 does not enable the live GPU door gate or change source gameplay.
+
+## D1 source visibility and material ownership
+
+The opt-in D1 panel path now admits three precisely identified PC34 sensors,
+one invisible text record and the far door at (1,14). The original compositor
+was compared at the same tick and (6,9,W) pose with each sensor removed and
+restored, then with all three sensors, text and far door removed together.
+All 64,000 indexed pixels matched in each comparison. The far door button
+and square were also tested independently. Exact raw records, coordinates,
+square states and decoded fields guard the exemptions. Other records retain
+the conservative fallback.
+
+The G248 panel shares material ID 15 with projectiles. The D1 path now
+rejects scenes containing projectile receipts before exempting that material
+from the projectile ownership comparison. The focused hidden GL test observed
+13,356 panel pixels and one presentation. A changed source record closes the
+gate. The door's partially open state 3 is a controlled test input, and
+these checks do not establish full live campaign or visual parity.
+
+Set `FIRESTAFF_DM1_D1_SENSOR_VISIBILITY_PROBE=1` or
+`FIRESTAFF_DM1_D1_PROJECTILE_OWNERSHIP_PROBE=1` when running
+`test_m11_dm1_pc34_projectile_impact_real` with the original PC34 archive.
