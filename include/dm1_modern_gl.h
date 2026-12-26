@@ -18,6 +18,9 @@ int dm1_modern_gl_create(Dm1ModernGl *backend, int width, int height);
  * within the base material owner. Factor 1 (default) restores single sampling.
  * Requires the owner context. Allocation failure leaves the base path usable. */
 int dm1_modern_gl_set_supersampling(Dm1ModernGl *backend,int factor);
+/* Let posed mesh triangles cast point-light shadows onto static surfaces.
+ * Off for standalone backends. Grid and contact shadows remain independent. */
+void dm1_modern_gl_set_mesh_shadows(Dm1ModernGl *backend,int enabled);
 /* Call after reviewed scene textures or HDR environment change. The first
  * render uploads automatically if this was not called yet. */
 int dm1_modern_gl_upload_materials(Dm1ModernGl *backend,

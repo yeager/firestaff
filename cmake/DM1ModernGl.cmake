@@ -169,6 +169,19 @@ if(TARGET SDL3::SDL3 AND OpenGL_FOUND)
     target_compile_definitions(firestaff PRIVATE FIRESTAFF_DM1_MODERN_GL_AVAILABLE=1)
 
     if(BUILD_TESTING)
+        add_executable(test_dm1_modern_mesh_shadows
+            tests/test_dm1_modern_mesh_shadows.c
+            src/engine/dm1_modern_scene.c)
+        target_link_libraries(test_dm1_modern_mesh_shadows PRIVATE
+            firestaff_dm1_modern_gl SDL3::SDL3)
+        if(NOT MSVC)
+            target_link_libraries(test_dm1_modern_mesh_shadows PRIVATE m)
+        endif()
+        add_test(NAME dm1_modern_mesh_shadows COMMAND test_dm1_modern_mesh_shadows)
+        set_tests_properties(dm1_modern_mesh_shadows PROPERTIES
+            LABELS "dm1;modern;gpu;geometry" SKIP_RETURN_CODE 77
+            ENVIRONMENT "SDL_VIDEODRIVER=offscreen")
+
         add_executable(test_dm1_modern_shadow_softness
             tests/test_dm1_modern_shadow_softness.c
             src/engine/dm1_modern_scene.c)

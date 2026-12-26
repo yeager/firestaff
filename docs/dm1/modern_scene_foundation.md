@@ -38,6 +38,24 @@ GGX direct-light term, approximate environment diffuse and specular terms,
 distance haze, and an ACES-inspired output transform. Missing textures use
 material constants. The first corridor scene needs no private art assets.
 
+When a point light is active, the GL adapter renders in-range creature and
+floor-item meshes into a 256 × 256 depth cubemap per face. Each face uses
+the current posed triangles, with conservative bounds to skip unrelated
+faces. Filtered radial-depth comparisons attenuate the point light on
+walls, floors, ceilings, doors and wall ornaments. The separate grid map
+still handles wall blockers and the floor contact pass remains available.
+Billboards cast no rectangular shadows. Mesh self-shadowing and shadows
+from the directional light are outside this pass. Camera visibility masks
+still govern on-screen ownership, while the light sees complete triangles.
+
+Set `FIRESTAFF_DM1_MODERN_MESH_SHADOWS=0` before adapter creation to skip
+the cubemap. Direct GL callers can opt in with
+`dm1_modern_gl_set_mesh_shadows(backend, 1)`. The adapter skips the pass
+when no caster reaches the light or the depth target is unavailable.
+The CPU path retains grid and floor contact shadows.
+`dm1_modern_mesh_shadows` exercises the moving light and caster, the
+imported chest, supersampling, disabled lights and billboard exclusion.
+
 An optional `Dm1ModernAtmosphere` layer adds height-aware Beer-Lambert
 extinction and linear HDR in-scattering color after the existing mild distance
 haze. Density zero disables the new layer. Opacity is capped at 0.35 on walls

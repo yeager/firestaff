@@ -104,6 +104,8 @@ typedef struct GlState {
  GLuint temporalFbo[2],temporalColor[2],temporalMeta[2],temporalMaterial[2];
  GLuint contactFbo,contactTexture;
  GLuint sampleFbo,sampleColor,sampleDepth;
+ GLuint shadowFbo,shadowCube,shadowProgram;
+ int meshShadows,shadowUnavailable;
  int supersample;
  int contactApplied;
  int temporalIndex,temporalValid,temporalResolved;
@@ -282,6 +284,21 @@ static const char vertex_shader[]=
  " vProperties=properties; vWorldPosition=position; vUv=uv; vDepth=f;\n"
  " vPreviousPosition=previousPosition;vModelPosition=modelPosition;vEmission=emission;vTint=appearance.x;vSpriteLayer=appearance.y; }\n";
 
+/* The six projections use the OpenGL cube lookup orientation. Store
+ * linear radial distance so filtered comparisons work across face seams. */
+static const char shadow_vertex_shader[]=
+ "#version 330 core\n"
+ "layout(location=0) in vec3 position; uniform vec3 light; uniform int face;\n"
+ "out vec3 relative;\n"
+ "void main(){vec3 p=position-light;relative=p;\n"
+ " vec3 q=face==0?vec3(-p.z,-p.y,p.x):face==1?vec3(p.z,-p.y,-p.x):\n"
+ "  face==2?vec3(p.x,p.z,p.y):face==3?vec3(p.x,-p.z,-p.y):\n"
+ "  face==4?vec3(p.x,-p.y,p.z):vec3(-p.x,-p.y,-p.z);\n"
+ " gl_Position=vec4(q.xy,1.001564*q.z-0.100078,q.z);}\n";
+static const char shadow_fragment_shader[]=
+ "#version 330 core\n"
+ "in vec3 relative;void main(){gl_FragDepth=length(relative)/64.0;}\n";
+
 static const char fragment_shader[]=
  "#version 330 core\n"
  "in vec3 vNormal; in vec3 vColor; in vec3 vProperties; in vec3 vWorldPosition; in vec2 vUv; in float vDepth;\n"
@@ -300,6 +317,7 @@ static const char fragment_shader[]=
  "uniform sampler2D environmentMap; uniform sampler2D diffuseEnvironmentMap;\n"
  "uniform sampler2D brdfMap; uniform float environmentMaxLod;\n"
  "uniform sampler2D pointShadowMap;\n"
+ "uniform samplerCubeShadow meshDepth; uniform int meshShadows;\n"
  "uniform sampler2DArray spriteMaps;\n"
  "uniform sampler2D panelPreviewMap; uniform int panelPreviewReady;\n"
  "uniform sampler2D meshDetailMap; uniform float meshDetailStrength;\n"
@@ -311,6 +329,16 @@ static const char fragment_shader[]=
  "uniform float sourceStaticHdrScale;\n"
  "uniform int sourceMummyLuminance; uniform int sourceWallLuminance,sourceWallTemporal; uniform int sourceDoorLuminance;\n"
  "uniform float pointShadowSoftness;\n"
+ /* Weighted comparison filtering around the light-to-receiver direction. */
+ "float meshVisibility(vec3 d,float distanceToLight){\n"
+ " float ref=(distanceToLight-0.003-0.002*distanceToLight)/64.0;\n"
+ " float center=texture(meshDepth,vec4(d,ref));\n"
+ " float radius=clamp(pointShadowSoftness*0.35,0.0,0.02);\n"
+ " if(radius==0.0)return center;\n"
+ " vec3 u=normalize(cross(d,abs(d.y)<0.95?vec3(0,1,0):vec3(1,0,0)))*radius;\n"
+ " vec3 w=cross(d,u);\n"
+ " return (center*2.0+texture(meshDepth,vec4(d+u,ref))+texture(meshDepth,vec4(d-u,ref))\n"
+ "  +texture(meshDepth,vec4(d+w,ref))+texture(meshDepth,vec4(d-w,ref)))/6.0;}\n"
  /* Keep nearest ownership while reconstructing pigment within that owner. */
  "vec4 smoothSource(sampler2D image,vec2 at,int owner,bool ornament){\n"
  " ivec2 base=ivec2(floor(at));vec2 f=fract(at);vec4 sum=vec4(0);float wsum=0;\n"
@@ -438,6 +466,12 @@ static const char fragment_shader[]=
  " visibility=radialDistance<=blocker+0.035?1.0:0.0;}\n"
  " vec3 pointDir=pointVector/pointDistance;vec3 pointHalf=normalize(v+pointDir);\n"
  " float pNl=max(dot(n,pointDir),0.0),pNh=max(dot(n,pointHalf),0.0);\n"
+ /* Only static receivers, including doors and wall ornaments. A mesh
+  * cannot darken its own face or an emissive sprite in the source layer. */
+ " if(meshShadows!=0&&visibility>0.0&&pNl>0.0&&pointDistance<64.0&&\n"
+ "    vSpriteLayer<0.0&&(sourceMaterial<=2.0||sourceMaterial==7.0||\n"
+ "    sourceMaterial==12.0||sourceMaterial==15.0))\n"
+ "  visibility*=meshVisibility(-pointDir,pointDistance);\n"
  " float pVh=max(dot(v,pointHalf),0.0);\n"
  " float pD=a2/(3.14159265*pow(pNh*pNh*(a2-1.0)+1.0,2.0));\n"
  " float pG=2.0*nv/(nv+sqrt(a2+(1.0-a2)*nv*nv))*\n"
@@ -757,6 +791,7 @@ void dm1_modern_gl_destroy(Dm1ModernGl *backend){
   free(state);backend->state=NULL;return;
  }
  if(state->gl.DeleteTextures){
+  if(state->shadowCube)state->gl.DeleteTextures(1,&state->shadowCube);
   if(state->sampleColor)state->gl.DeleteTextures(1,&state->sampleColor);
   if(state->sampleDepth)state->gl.DeleteTextures(1,&state->sampleDepth);
   if(state->hdr)state->gl.DeleteTextures(1,&state->hdr);
@@ -785,6 +820,8 @@ void dm1_modern_gl_destroy(Dm1ModernGl *backend){
  if(state->sourceSurface)state->gl.DeleteTextures(1,&state->sourceSurface);
  if(state->sourceOrnaments)state->gl.DeleteTextures(1,&state->sourceOrnaments);
  }
+ if(state->shadowFbo)state->gl.DeleteFramebuffers(1,&state->shadowFbo);
+ if(state->shadowProgram)state->gl.DeleteProgram(state->shadowProgram);
  if(state->sampleFbo)state->gl.DeleteFramebuffers(1,&state->sampleFbo);
  if(state->fbo)state->gl.DeleteFramebuffers(1,&state->fbo);
  if(state->presentFbo)state->gl.DeleteFramebuffers(1,&state->presentFbo);
@@ -1056,11 +1093,18 @@ int dm1_modern_gl_upload_materials(Dm1ModernGl *backend,
  return 1;
 }
 
+typedef struct MeshCaster {
+ int start,count;
+ unsigned faces;
+} MeshCaster;
+
 typedef struct VertexList {
  GlVertex *data;
  int count;
  int capacity;
  int panelOverlayStart,panelOverlayCount;
+ MeshCaster casters[DM1_MODERN_PRIMITIVE_CAPACITY];
+ int casterCount;
 } VertexList;
 
 static GlVertex vertex(const Dm1ModernScene *scene,unsigned id,
@@ -1475,6 +1519,38 @@ done:
  return ok;
 }
 
+/* A face may only contain a point if its signed major axis reaches at
+ * least the nearest absolute coordinate on both other axes. Bound the
+ * actual posed triangles so wings, weapons and strike poses remain valid. */
+static void add_caster(const GlState *s,const Dm1ModernScene *scene,
+                       VertexList *list,int start){
+ float lo[3]={64,64,64},hi[3]={-64,-64,-64};
+ float nearAxis=0.05f,distance2=0;
+ unsigned faces=0;
+ if(!s->meshShadows||s->shadowUnavailable||start>=list->count||
+    !(scene->pointLightIntensity>0)||!(scene->pointLightRadius>0))return;
+ for(int i=start;i<list->count;i++){
+  const GlVertex *v=&list->data[i];
+  const float p[3]={v->x,v->y,v->z};
+  for(int axis=0;axis<3;axis++){
+   float d=p[axis]-scene->pointLightPosition[axis];
+   if(d<lo[axis])lo[axis]=d;
+   if(d>hi[axis])hi[axis]=d;
+  }
+ }
+ for(int axis=0;axis<3;axis++){
+  float nearest=fmaxf(0,fmaxf(lo[axis],-hi[axis]));
+  distance2+=nearest*nearest;
+  nearAxis=fmaxf(nearAxis,nearest);
+ }
+ if(distance2>=scene->pointLightRadius*scene->pointLightRadius)return;
+ for(int axis=0;axis<3;axis++){
+  if(hi[axis]>=nearAxis)faces|=1u<<(2*axis);
+  if(-lo[axis]>=nearAxis)faces|=2u<<(2*axis);
+ }
+ if(faces)list->casters[list->casterCount++]=(MeshCaster){start,list->count-start,faces};
+}
+
 static int build_primitives(const Dm1ModernScene *scene,
                             const Dm1ModernCamera *camera,VertexList *list,
                             GlState *state){
@@ -1486,6 +1562,7 @@ static int build_primitives(const Dm1ModernScene *scene,
  if(scene->primitiveCount<0||scene->primitiveCount>DM1_MODERN_PRIMITIVE_CAPACITY)return 0;
  for(i=0;i<scene->primitiveCount;i++){
   const Dm1ModernPrimitive *p=&scene->primitives[i];
+  int start=list->count;
   float halfWidth=p->width*0.5f,halfHeight=p->height*0.5f;
   float nx=-forwardX,nz=-forwardZ;
   GlVertex a,b,c,d;
@@ -1497,16 +1574,19 @@ static int build_primitives(const Dm1ModernScene *scene,
    layer=p->sourceVisibility.rgba8?(float)i:-1.0f;
    if((p->sourceCreatureMesh&&p->kind!=DM1_MODERN_CREATURE)||
       !append_creature_mesh(scene,p,layer,list))return 0;
+   add_caster(state,scene,list,start);
    continue;
   }
   if(p->kind==DM1_MODERN_CREATURE&&p->sourceCreatureType==DM1_SOURCE_SWAMP_SLIME){
    if(!append_swamp_slime(scene,camera,p,list))return 0;
+   add_caster(state,scene,list,start);
    continue;
   }
   if(p->sourceMummyExtrusion||p->sourceCreatureVolume){
    if(p->kind!=DM1_MODERN_CREATURE||
       (!p->sourceCreatureVolume&&p->sourceCreatureType!=10u)||
       !append_source_mummy_mesh(scene,camera,p,layer,list,state))return 0;
+   add_caster(state,scene,list,start);
    continue;
   }
 #define PV(side,height) vertex(scene,p->materialId,p->x+rightX*(side)*halfWidth, \
@@ -1773,6 +1853,91 @@ static int readback_frame(GlState *state,Dm1ModernFrame *frame){
  return 1;
 }
 
+void dm1_modern_gl_set_mesh_shadows(Dm1ModernGl *backend,int enabled){
+ if(backend&&backend->state){
+  GlState *s=(GlState *)backend->state;
+  if(s->meshShadows!=(enabled!=0))dm1_modern_gl_temporal_reset(backend);
+  s->meshShadows=enabled!=0;
+ }
+}
+
+enum { MESH_SHADOW_SIDE=256 };
+static int ensure_shadow_cube(GlState *s){
+ GlApi *g=&s->gl;
+ GLint linked=0;
+ GLuint vs,fs;
+ if(s->shadowUnavailable)return 0;
+ if(s->shadowFbo)return 1;
+ vs=compile_shader(g,GL_VERTEX_SHADER,shadow_vertex_shader);
+ fs=compile_shader(g,GL_FRAGMENT_SHADER,shadow_fragment_shader);
+ if(vs&&fs){
+  s->shadowProgram=g->CreateProgram();
+  g->AttachShader(s->shadowProgram,vs);g->AttachShader(s->shadowProgram,fs);
+  g->LinkProgram(s->shadowProgram);
+  g->GetProgramiv(s->shadowProgram,GL_LINK_STATUS,&linked);
+ }
+ if(vs)g->DeleteShader(vs);
+ if(fs)g->DeleteShader(fs);
+ if(!linked)return 0;
+ g->GenTextures(1,&s->shadowCube);
+ g->GenFramebuffers(1,&s->shadowFbo);
+ if(!s->shadowCube||!s->shadowFbo)return 0;
+ g->BindTexture(GL_TEXTURE_CUBE_MAP,s->shadowCube);
+ for(int face=0;face<6;face++)
+  g->TexImage2D(GL_TEXTURE_CUBE_MAP_POSITIVE_X+face,0,GL_DEPTH_COMPONENT24,
+                MESH_SHADOW_SIDE,MESH_SHADOW_SIDE,0,GL_DEPTH_COMPONENT,GL_UNSIGNED_INT,NULL);
+ g->TexParameteri(GL_TEXTURE_CUBE_MAP,GL_TEXTURE_MIN_FILTER,GL_LINEAR);
+ g->TexParameteri(GL_TEXTURE_CUBE_MAP,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
+ g->TexParameteri(GL_TEXTURE_CUBE_MAP,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);
+ g->TexParameteri(GL_TEXTURE_CUBE_MAP,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
+ g->TexParameteri(GL_TEXTURE_CUBE_MAP,GL_TEXTURE_WRAP_R,GL_CLAMP_TO_EDGE);
+ g->TexParameteri(GL_TEXTURE_CUBE_MAP,GL_TEXTURE_COMPARE_MODE,GL_COMPARE_REF_TO_TEXTURE);
+ g->TexParameteri(GL_TEXTURE_CUBE_MAP,GL_TEXTURE_COMPARE_FUNC,GL_LEQUAL);
+ g->BindFramebuffer(GL_FRAMEBUFFER,s->shadowFbo);
+ g->DrawBuffers(0,NULL);g->ReadBuffer(GL_NONE);
+ for(int face=0;face<6;face++){
+  g->FramebufferTexture2D(GL_FRAMEBUFFER,GL_DEPTH_ATTACHMENT,
+                           GL_TEXTURE_CUBE_MAP_POSITIVE_X+face,s->shadowCube,0);
+  if(g->CheckFramebufferStatus(GL_FRAMEBUFFER)!=GL_FRAMEBUFFER_COMPLETE)return 0;
+ }
+ return 1;
+}
+
+/* The caster pass reuses the already uploaded, posed vertex buffer. Grid
+ * blockers remain in the radial shadow map. Exclude billboard rectangles. */
+static void render_mesh_shadows(GlState *s,const VertexList *list,
+                                const Dm1ModernScene *scene){
+ GlApi *g=&s->gl;
+ int active=0;
+ g->ActiveTexture(GL_TEXTURE0+13);
+ if(list->casterCount){
+  if(ensure_shadow_cube(s)){
+   float clear=1;
+   g->BindFramebuffer(GL_FRAMEBUFFER,s->shadowFbo);
+   g->Viewport(0,0,MESH_SHADOW_SIDE,MESH_SHADOW_SIDE);
+   g->UseProgram(s->shadowProgram);
+   uniform3(g,s->shadowProgram,"light",scene->pointLightPosition);
+   for(int face=0;face<6;face++){
+    g->FramebufferTexture2D(GL_FRAMEBUFFER,GL_DEPTH_ATTACHMENT,
+                             GL_TEXTURE_CUBE_MAP_POSITIVE_X+face,s->shadowCube,0);
+    g->ClearBufferfv(GL_DEPTH,0,&clear);
+    uniform_integer(g,s->shadowProgram,"face",face);
+    for(int i=0;i<list->casterCount;i++){
+     const MeshCaster *caster=&list->casters[i];
+     if(caster->faces&(1u<<face))g->DrawArrays(GL_TRIANGLES,caster->start,caster->count);
+    }
+   }
+   active=1;
+  }else s->shadowUnavailable=1;
+  g->BindFramebuffer(GL_FRAMEBUFFER,s->fbo);
+  g->Viewport(0,0,s->width,s->height);
+  g->UseProgram(s->program);
+ }
+ g->BindTexture(GL_TEXTURE_CUBE_MAP,active?s->shadowCube:0);
+ uniform_integer(g,s->program,"meshDepth",13);
+ uniform_integer(g,s->program,"meshShadows",active);
+}
+
 static void draw_geometry(GlApi *g,const VertexList *list){
  g->DrawArrays(GL_TRIANGLES,0,list->count);
  if(list->panelOverlayCount>0){
@@ -2024,6 +2189,7 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
  g->EnableVertexAttribArray(6);g->VertexAttribPointer(6,3,GL_FLOAT,GL_FALSE,sizeof(GlVertex),(void *)(16*sizeof(float)));
  g->EnableVertexAttribArray(7);g->VertexAttribPointer(7,3,GL_FLOAT,GL_FALSE,sizeof(GlVertex),(void *)(19*sizeof(float)));
  g->EnableVertexAttribArray(8);g->VertexAttribPointer(8,3,GL_FLOAT,GL_FALSE,sizeof(GlVertex),(void *)(22*sizeof(float)));
+ render_mesh_shadows(state,&list,scene);
  /* Reuse the camera (including jitter in clip space), VBO and overlay order.
   * Only linear color is supersampled. The base draw produces all readback
   * IDs, normals, depth and motion for contacts, temporal resolve and the HUD. */

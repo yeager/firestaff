@@ -52,6 +52,8 @@ static AdapterState *create_state(int width,int height){
     if(width==448&&height==272&&
        SDL_GetHintBoolean("FIRESTAFF_DM1_MODERN_SSAA",true))
         (void)dm1_modern_gl_set_supersampling(&state->backend,2);
+    dm1_modern_gl_set_mesh_shadows(&state->backend,
+        SDL_GetHintBoolean("FIRESTAFF_DM1_MODERN_MESH_SHADOWS",true));
     state->width=width;state->height=height;
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION,oldMajor);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION,oldMinor);
