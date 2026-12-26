@@ -39,6 +39,7 @@ The original-media `m11_dm1_pc34_wall_dynamic_host` regression checks two
 wall/floor views and one wall/creature view. Set
 `FIRESTAFF_DM1_WALL_DYNAMIC_GPU_PROBE=1` for the hidden OpenGL creature
 check or `floor` for the floor check. Both compare exact material masks.
+Set it to `all` to check all three poses on the hidden OpenGL backend.
 The GL source-surface path also supplies the virtual boundary wall when a
 corridor meets the edge of the renderer grid, matching ReDMCSB DUNGEON.C
 F0151. Overlapping source cutouts remain guarded.

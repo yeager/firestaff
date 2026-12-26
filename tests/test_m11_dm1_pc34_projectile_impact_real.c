@@ -1215,7 +1215,8 @@ static int probe_wall_dynamic(M11_GameViewState *s)
             pose,wallCount,dynamicCount,mismatch);
         if(mismatch)return 0;
 #ifdef FIRESTAFF_ARROW_GL
-        if(pose==2&&getenv("FIRESTAFF_DM1_WALL_DYNAMIC_GPU_PROBE")) {
+        const char *gpuProbe=getenv("FIRESTAFF_DM1_WALL_DYNAMIC_GPU_PROBE");
+        if(gpuProbe&&(pose==2||strcmp(gpuProbe,"all")==0)) {
             SDL_Window *window;SDL_GLContext context;
             if(!SDL_Init(SDL_INIT_VIDEO)||
                !SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION,3)||
