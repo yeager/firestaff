@@ -1238,9 +1238,10 @@ int csb_v22_gl_viewport_draw(
                 snapshot.cells[square].square_type != 1 &&
                 snapshot.cells[square].square_type != 5)
                 return reject_frame(state);
-        /* F0122/F0123 precede D2C and all nearer squares. */
+        /* F0119/F0120 precede F0121 and all nearer squares. */
         for (int square = 0; square <= 8; ++square)
             if (!(square >= 7 && (side_mask & (1 << (square - 7)))) &&
+                !(square == 6 && (d2c_teleporter || d2c_fluxcage)) &&
                 snapshot.cells[square].square_type != 1)
                 return reject_frame(state);
         for (int item = 0; item < drawable_things.count; ++item)
@@ -1250,7 +1251,7 @@ int csb_v22_gl_viewport_draw(
                 return reject_frame(state);
         if (d0c_count || d0c_teleporter || d0_side_teleporter || d0_side_fluxcage ||
             d1c_teleporter || d1c_fluxcage || d1_side_teleporter ||
-            d1_side_fluxcage || d2c_teleporter || d2c_fluxcage)
+            d1_side_fluxcage)
             return reject_frame(state);
     }
     for (int square = 9; square <= 10; ++square)
