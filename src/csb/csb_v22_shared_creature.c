@@ -89,6 +89,29 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
     return 1;
 }
 
+static float slime_noise(int x, int y, int period)
+{
+    unsigned h = (unsigned)(x % period) * 73856093u ^
+                 (unsigned)(y % period) * 19349663u;
+    h ^= h >> 13;
+    h *= 1274126177u;
+    return (float)(h & 65535u) / 65535.0f;
+}
+
+static float slime_field(float u, float v, int period)
+{
+    float x = u * period, y = v * period;
+    int ix = (int)floorf(x), iy = (int)floorf(y);
+    float a = x - floorf(x), b = y - floorf(y);
+    a = a*a*(3.0f-2.0f*a);
+    b = b*b*(3.0f-2.0f*b);
+    float top = slime_noise(ix, iy, period)*(1-a) +
+                slime_noise(ix+1, iy, period)*a;
+    float bottom = slime_noise(ix, iy+1, period)*(1-a) +
+                   slime_noise(ix+1, iy+1, period)*a;
+    return top*(1-b) + bottom*b;
+}
+
 int csb_v22_shared_creature_texture(int type, const uint8_t palette[16][3],
                                     uint8_t *rgba, size_t capacity)
 {
@@ -101,11 +124,21 @@ int csb_v22_shared_creature_texture(int type, const uint8_t palette[16][3],
     for (int y = 0; y < 384; ++y) for (int x = 0; x < 576; ++x) {
         int material = x / 144;
         float u = (float)(x % 144) / 143.0f, v = (float)y / 383.0f;
-        float row = floorf(v*34.0f);
-        float a = fabsf(sinf(3.14159265f * (u*23.0f + fmodf(row, 2.0f)*0.5f)));
-        float b = fabsf(sinf(3.14159265f * v*34.0f));
-        float seam = fminf(a, b);
-        float shade = material < 2 ? 0.88f + 0.12f*fminf(1, seam*3.0f) : 1;
+        float shade;
+        if (type == 1) {
+            /* F31 C01 is a soft, mottled mass. Keep its active DAC
+             * colors while varying the surface without masonry seams. */
+            float field = 0.55f*slime_field(u,v,4) +
+                          0.30f*slime_field(u,v,8) +
+                          0.15f*slime_field(u,v,24);
+            shade = 0.78f + 0.24f*field;
+        } else {
+            float row = floorf(v*34.0f);
+            float a = fabsf(sinf(3.14159265f * (u*23.0f + fmodf(row, 2.0f)*0.5f)));
+            float b = fabsf(sinf(3.14159265f * v*34.0f));
+            float seam = fminf(a, b);
+            shade = material < 2 ? 0.88f + 0.12f*fminf(1, seam*3.0f) : 1;
+        }
         float fleck = 0;
         if (material == 0 && type == 24) {
             /* The F31 front has scattered red markings on the gold body.

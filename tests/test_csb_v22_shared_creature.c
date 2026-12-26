@@ -79,6 +79,15 @@ int main(void)
         assert(!csb_v22_shared_creature_build(type, 0, 0, vertices, 1, &count));
         assert(!csb_v22_shared_creature_texture(type, palette, texture, CSB_V22_SHARED_TEXTURE_BYTES-1));
         assert(csb_v22_shared_creature_texture(type, palette, texture, CSB_V22_SHARED_TEXTURE_BYTES));
+        if (type == 1) {
+            unsigned char low = 255, high = 0;
+            for (int y = 0; y < 384; ++y) for (int x = 0; x < 144; ++x) {
+                unsigned char value = texture[((size_t)y * 576u + x) * 4u];
+                if (value < low) low = value;
+                if (value > high) high = value;
+            }
+            assert(high > low + 10);
+        }
         if (type == 0 || type == 24)
             assert(texture[0] > 200 && texture[1] > 100 && texture[2] == 0);
         int red_marks = 0;

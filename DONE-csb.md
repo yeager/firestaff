@@ -10675,3 +10675,12 @@ and physically traced shadows remain open.
 The shared-creature scale regression now measures the underlying model's
 neutral and attack heights before checking CSB's source height factors.
 This keeps the check valid when a shared model's attack pose deforms it.
+
+## CSB Swamp Slime surface
+
+The shared Slime geometry now uses a smooth, deterministic multiscale
+surface field in its active F31 palette. This removes the masonry-like
+seams previously used on every shared creature. The local test checks
+color variation and the F31E/J hardware and Mesa probes check the
+directional and attack draws. The surface pattern is an interpretation
+of the source silhouette and colors. Natural encounter review remains open.
