@@ -8189,3 +8189,13 @@ within the original owner boundaries. Wall-space normal and roughness maps
 shade ornament surfaces. Source silhouettes and Original mode retain their
 existing ownership. Further authored geometry for individual ornaments and
 doors remains open.
+
+
+## Modern food floor meshes
+
+PC34 junk types 29–32 use authored apple, corn, bread and cheese meshes.
+Their source graphics are G526, G527, G524 and G525 respectively. The
+existing live Thing and graphic checks gate admission, and other junk types
+retain their source sprite. The remaining food types and inventory and
+held-item presentation are still open. Regenerate the tables with
+`python3 tools/bake_dm1_food.py` and verify them with `--check`.

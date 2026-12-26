@@ -5,6 +5,9 @@
 
 - Render the experimental DM2 GPU scene preview at 3× logical resolution.
 
+- Render Modern DM1 floor apples, corn, bread and cheese as authored
+  volumetric PBR models with source identity and occlusion checks.
+
 - Smooth Modern DM1 source wall pigment and static surface detail within
   source-owned boundaries, with wall-space normal and roughness shading.
 
