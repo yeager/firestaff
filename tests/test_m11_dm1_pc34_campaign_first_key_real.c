@@ -6,6 +6,7 @@
  * MOVESENS.C F0275:1527-1531 consumes C004/C011/C017 with Next=NONE. */
 #include "dm1_v1_dungeon_thing_data_pc34_compat.h"
 #include "dm1_v1_sensor_trigger_pc34_compat.h"
+#include "dm1_v1_f0267_group_physical_pc34_compat.h"
 #include "m11_game_view.h"
 #include "asset_find_by_hash.h"
 #include "dm1_pc34_physical_group_census_real.h"
@@ -5126,6 +5127,146 @@ int main(void)
         REQUIRE(input(&state, route_to_c127[i]), "HoC input");
     REQUIRE(click(&state, 112, 83) && state.candidateMirrorOrdinal == 5, "original C127 candidate");
     REQUIRE(click(&state, 130, 115) && state.world.party.championCount == 1, "C040 recruit");
+    if (getenv("FIRESTAFF_TEST_DM1_MAP5_SKELETON44_LURE_FIXTURE")) {
+        /* Controlled original-media fixture: original C040 champion and
+         * Skeleton44, test-only party approaches, public stair/door inputs,
+         * then native AI. ReDMCSB MOVESENS.C F0267 owns C04 relocation;
+         * GROUP.C F0180 schedules the deliberately relocated pad setup.
+         * Neither test-only pose nor group relocation is a campaign route. */
+        unsigned char *door = &state.world.dungeon->tiles[5].squareData[
+            16 * state.world.dungeon->maps[5].height + 17];
+        state.world.party.mapIndex = state.world.partyMapIndex = 4;
+        state.world.party.mapX = 5;
+        state.world.party.mapY = 25;
+        state.world.party.direction = 1;
+        int stairInput = input(&state, M12_MENU_INPUT_UP);
+        REQUIRE(stairInput && pose(&state, 5, 6, 20, 1),
+                "public original stair entry initializes live map5 creature AI");
+        fprintf(stderr, "SKELETON44_LURE stair%d map%d pose%d,%d GT%u\n",
+                stairInput, state.world.party.mapIndex, state.world.party.mapX,
+                state.world.party.mapY, state.world.gameTick);
+        state.world.party.mapX = 15;
+        state.world.party.mapY = 18;
+        state.world.party.direction = 0;
+        int publicStep = input(&state, M12_MENU_INPUT_UP);
+        int publicTurn = input(&state, M12_MENU_INPUT_TURN_RIGHT);
+        REQUIRE(publicStep && publicTurn && pose(&state, 5, 15, 17, 1),
+                "ordinary movement reaches the real Door73 button after the test-only pose");
+        fprintf(stderr, "SKELETON44_LURE publicApproach step%d turn%d map%d pose%d,%d,d%d GT%u\n",
+                publicStep, publicTurn, state.world.party.mapIndex,
+                state.world.party.mapX, state.world.party.mapY,
+                state.world.party.direction, state.world.gameTick);
+        int gx = -1, gy = -1;
+        unsigned cells = 0;
+        int groupMap = locate_group(&state, 44, &gx, &gy, &cells);
+        fprintf(stderr, "SKELETON44_LURE beforeButton groupMap%d pose%d,%d door%d AI%d T%u\n",
+                groupMap, gx, gy, *door & 7, state.world.creatureAICount,
+                state.world.gameTick);
+        REQUIRE(groupMap == 5 && gx >= 17 && gx <= 19 && gy >= 16 && gy <= 18 &&
+                    (*door & 7) == 4 &&
+                    state.world.things->doors[73].button,
+                "the original living Skeleton44 remains inside closed Door73");
+        M11_GameView_Draw(&state, frame, 320, 200);
+        int clicked = dm1heal_click(&state, frame, 167, 81);
+        fprintf(stderr, "SKELETON44_LURE click%d door%d T%u\n",
+                clicked, *door & 7, state.world.gameTick);
+        for (int i = 0; i < 64 && (*door & 7); ++i)
+            (void)M11_GameView_AdvanceIdleTick(&state);
+        REQUIRE(clicked && (*door & 7) == 0 &&
+                    state.world.party.champions[0].hp.current >= 40,
+                "ordinary button opens Door73 with the original champion alive");
+        fprintf(stderr, "SKELETON44_LURE openedDoor%d T%u HP%u\n",
+                *door & 7, state.world.gameTick,
+                state.world.party.champions[0].hp.current);
+        for (int i = 0; i < 128 && state.world.party.champions[0].hp.current >= 40; ++i) {
+            locate_group(&state, 44, &gx, &gy, &cells);
+            int active44 = 0;
+            for (int ai = 0; ai < state.world.creatureAICount; ++ai)
+                active44 += state.world.creatureAI[ai].reserved0 == 44 &&
+                            state.world.creatureAI[ai].groupMapIndex == 5;
+            if (i % 8 == 0 || gx <= 16)
+                fprintf(stderr, "SKELETON44_LURE phase%d group%d,%d active%d door%d party%d,%d HP%u T%u\n",
+                        i, gx, gy, active44, *door & 7, state.world.party.mapX,
+                        state.world.party.mapY,
+                        state.world.party.champions[0].hp.current, state.world.gameTick);
+            if (gx <= 16) break;
+            (void)M11_GameView_AdvanceIdleTick(&state);
+        }
+        REQUIRE(gx == 16 && gy == 17 &&
+                    state.world.party.champions[0].hp.current >= 40,
+                "original Skeleton44 AI enters the opened door from its initial chamber");
+        if (gx == 16 && gy == 17) {
+            DM1_F0267GroupPhysicalRequestPc34 move;
+            struct TickResult_Compat tickResult;
+            int sourceReturn = -1;
+            memset(&move, 0, sizeof(move));
+            memset(&tickResult, 0, sizeof(tickResult));
+            move.groupThing = 0x102cu;
+            move.sourceMapIndex = 5;
+            move.sourceMapX = gx;
+            move.sourceMapY = gy;
+            move.destinationMapX = 24;
+            move.destinationMapY = 21;
+            int relocated = F0267_DM1_GROUP_MovePhysicalWithContext_Compat(
+                &state.world, &move, &tickResult, NULL, &sourceReturn);
+            REQUIRE(relocated && sourceReturn == 0 &&
+                        locate_group(&state, 44, &gx, &gy, &cells) == 5 &&
+                        gx == 24 && gy == 21,
+                    "test-only original C04 relocation stages Skeleton44 next to sensor196");
+            fprintf(stderr, "SKELETON44_PAD setupMove%d sourceReturn%d groupMap%d,%d wall%02x T%u\n",
+                    relocated, sourceReturn, gx, gy,
+                    state.world.dungeon->tiles[5].squareData[
+                        23 * state.world.dungeon->maps[5].height + 23],
+                    state.world.gameTick);
+            if (relocated && sourceReturn == 0) {
+                int wandering = F0180_DM1_GROUP_StartWanderingOnLoadedChain_Compat(
+                    &state.world, 0x102cu, 5, 24, 21);
+                REQUIRE(wandering,
+                        "test-only original C04 relocation receives a native AI event");
+                fprintf(stderr, "SKELETON44_PAD restartWandering%d T%u\n",
+                        wandering, state.world.gameTick);
+                state.world.party.mapX = 24;
+                state.world.party.mapY = 18;
+                state.world.party.direction = 2;
+                int step = input(&state, M12_MENU_INPUT_UP);
+                REQUIRE(step && pose(&state, 5, 24, 19, 2),
+                        "public movement draws the native group toward the actual HOLD pad");
+                fprintf(stderr, "SKELETON44_PAD publicApproach%d party%d,%d group%d,%d T%u\n",
+                        step, state.world.party.mapX, state.world.party.mapY,
+                        gx, gy, state.world.gameTick);
+                for (int phase = 0; phase < 96 && state.world.party.champions[0].hp.current >= 40; ++phase) {
+                    locate_group(&state, 44, &gx, &gy, &cells);
+                    unsigned char wall = state.world.dungeon->tiles[5].squareData[
+                        23 * state.world.dungeon->maps[5].height + 23];
+                    if (phase % 8 == 0 || (gx == 24 && gy == 20))
+                        fprintf(stderr, "SKELETON44_PAD phase%d group%d,%d wall%02x HP%u T%u\n",
+                                phase, gx, gy, wall,
+                                state.world.party.champions[0].hp.current,
+                                state.world.gameTick);
+                    if (gx == 24 && gy == 20) break;
+                    (void)M11_GameView_AdvanceIdleTick(&state);
+                }
+                REQUIRE(gx == 24 && gy == 20 &&
+                            state.world.party.champions[0].hp.current >= 40,
+                        "native Skeleton44 AI enters the original sensor196 square");
+                if (gx == 24 && gy == 20) {
+                    int advanced = M11_GameView_AdvanceIdleTick(&state);
+                    REQUIRE(advanced != M11_GAME_INPUT_IGNORED &&
+                                state.world.dungeon->tiles[5].squareData[
+                                    23 * state.world.dungeon->maps[5].height + 23] == 0xc4,
+                            "native C002 creature entry opens the authentic food fake wall on its due tick");
+                    fprintf(stderr, "SKELETON44_PAD dueTick%d wall%02x group%d,%d T%u\n",
+                            advanced,
+                            state.world.dungeon->tiles[5].squareData[
+                                23 * state.world.dungeon->maps[5].height + 23],
+                            gx, gy, state.world.gameTick);
+                }
+            }
+        }
+        puts("PASS original PC34 Skeleton44 chamber lure and controlled sensor196 AI fixture");
+        result = 0;
+        goto done;
+    }
     if (getenv("FIRESTAFF_TEST_DM1_MAP5_FOOD_SENSOR_PROBE")) {
         /* Focused fixture: original C040 champion, test-only approach pose,
          * then only ordinary movement and native source ticks. ReDMCSB

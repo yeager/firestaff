@@ -765,10 +765,10 @@ A read-only native-boot group census located live Eye43 at `(18,22)`
 and Skeleton44 at `(18,17)`; no group began in the eastern pad corridor.
 On the initial map5 tile graph, Skeleton44 can connect to pad `(24,20)`
 only with Doors73, 75, and 76 open; Eye43 needs Doors72, 75, and 76.
-These are geometric possibilities, not observed AI paths. ReDMCSB
+These are geometric possibilities, not observed full AI paths. ReDMCSB
 MOVESENS.C F0276 C002 permits a creature to hold sensor196, so a native
 creature lure is the remaining plausible public-input ingress. Its
-behavior, combat cost, and timing have not been verified. Sensor376's
+full traversal, combat cost, and timing have not been verified. Sensor376's
 Thing handle `0x8d78` places the clickable ornament on the south face
 of wall `(22,22)`, accessible from the food square inside the chamber.
 It is a wall-click SET actuator, not a throwable or persistent weight
@@ -778,6 +778,24 @@ The bounded pinned-PCRECOMP original FIRES decode of the map-backed
 F0275 wall-click candidate and its type-1 HOLD rejection is recorded in
 `docs/reference/pcrecomp_dm1_pc34_original_probe.md`; it does not bind
 F0276 or demonstrate a live creature lure.
+
+A bounded original-media Skeleton44 fixture now verifies two separate
+native AI effects. It recruits one original Hall champion, places the
+party at a test-only map4 stair approach, then uses ordinary stair input
+to enter map5 and initialize active creature AI. After a second
+test-only local approach pose, ordinary movement and the visible Door73
+button opened that door; Skeleton44 moved from its original chamber
+onto the door square `(16,17)` at T216 with the champion at HP47. For a
+sensor-specific check, the fixture explicitly relocates the **same
+original** C04 group to `(24,21)` through test-only F0267 and restarts
+its AI through F0180. An ordinary party step to `(24,19)` then led its
+native AI onto sensor196 `(24,20)` at T226; the due source tick T227
+opened fake wall `(23,23)` from `0xc0` to `0xc4`. This proves the live
+creature sensor path and a short public lure out of the initial chamber.
+The long traversal between these positions was **not** played, and no
+Iron keys, food, HP, or RNG were installed. A continuous source-paid
+route and safe food pickup remain unverified. Fixture log SHA-256:
+`cd1c67ebfe346d07bc345f82b24ff24cfb21db59248f90e847908e2ef09f8b9e`.
 
 ## Earlier map3 food and mandatory Iron locks
 
