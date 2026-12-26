@@ -52,6 +52,10 @@ to skip the extra draw or set it to 1 to request it at either size. An unavailab
 also leaves the regular draw active. Direct GL backends use one sample
 unless `dm1_modern_gl_set_supersampling(backend, 2)` succeeds.
 
+Modern source-surface smoothing also interpolates authored luminance between
+neighboring samples with the same surface owner. It retains the original
+ownership mask and leaves Original mode unchanged.
+
 The material contract includes base color, roughness, metallic, and optional
 albedo, normal, and roughness textures. An optional equirectangular linear HDR
 environment provides a directional lookup. The reference shader computes a
