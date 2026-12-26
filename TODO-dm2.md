@@ -10,10 +10,11 @@ gameplay, other editions, and save/reload persistence need direct comparison.
 
 ## DOS character-sheet option state
 
-The normal option pictures are drawn, but source UI mode variables
-v1d26a0/2 and option flags v1e100c are not yet owned by the runtime.
-Bind the event-table case 13 transitions and redraw tracking before
-claiming pressed-state and modal parity for the five options.
+The first option now derives its pressed state from restored source UI
+modes v1d26a0/2. The remaining v1e100c option bits and v1e101c redraw
+tracking are not yet owned by the runtime. Bind event-table case 13
+transitions before claiming pressed-state and modal parity for all five
+options; verify live mode changes as well as restore.
 The DOS New Game character-sheet Sleep and dungeon Wake pointer route now
 passes a linked original-media regression. Disk operations, the other
 option modes, pressed pictures and a matched DOS executable trace remain

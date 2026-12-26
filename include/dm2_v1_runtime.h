@@ -1990,6 +1990,9 @@ int dm2_v1_runtime_get_source_leader_champion_index(void);
  * inventory name. The event index is independent of dirty hero flags. */
 int dm2_v1_runtime_get_inventory_name_source_state(
     int *out_event_hero, int *out_next_champion);
+/* Return the source mode-derived CHARSHEET bit 0x10. The event-script bits
+ * remain separate until opcode 13 has a live runtime owner. */
+int dm2_v1_runtime_get_charsheet_option_mode_mask(uint16_t *out_mask);
 /* Select the living champion at a source-relative formation position as leader. */
 int dm2_v1_runtime_select_leader_at_position(int relative_position);
 /* SKProject DRAW_PLAYER status selection. A negative index closes the

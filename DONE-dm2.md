@@ -1,3 +1,14 @@
+## DM2 DOS restored character-sheet mode icon
+
+SKProject `c_savegame.cpp:859-860` unpacks `w_28` into option modes
+`v1d26a0/2`; `dm2bye.cpp:955-1015` presses the first CHARSHEET option when
+both modes are zero. Firestaff now carries those two modes through the
+GAME_LOAD candidate and runtime and selects GDAT image `0x12` or `0x11`
+accordingly. An authentic DOS SKSAVE1 in-memory fixture verifies the saved
+mode decode and compares normal and pressed retail icon pixels after separate
+candidate commits. It does not prove a natural mode change, opcode-13 option
+flags, or a matched original-executable frame.
+
 ## DM2 DOS New Game wall-ornament phase parity at map 0 (1,3,N)
 
 The DOS WALL_GFX selector now advances four image fields per animation frame,

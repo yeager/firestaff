@@ -3,11 +3,14 @@
 - Match CPU source-owned boundary rays to the GPU virtual wall plane.
   A bounded geometry test checks depth and material agreement.
 
+- Restore the two DM2 DOS character-sheet option modes from save data and
+  render the first option's pressed image when both modes are zero. Original
+  DOS media verifies the two icon states; live option events remain open.
 - Admit the exact torch-lit HoC Modern pose on CPU under an explicit guard.
-  GPU presentation remains disabled for this pose because door depth differs.
+  A separate opt-in admits GPU presentation after source depth checks.
 
 - Record source-light receipts for the T447/T448 and torch-lit HoC
-  fixtures. Lit Modern host admission remains unverified.
+  fixtures.
 
 - Admit the exact T448 Modern side-wall trial behind explicit settings,
   with source-writer guards and byte-exact CPU fallback on GPU failure.

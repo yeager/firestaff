@@ -4594,11 +4594,13 @@ done:
 
 static int dos_inventory_option_pixels(
     DM2_V1_BootProfile *profile, const DM2_V1_InterfaceRect *name_rect,
-    size_t name_length, int next_champion, const uint8_t *framebuffer)
+    size_t name_length, int next_champion, uint16_t active_mask,
+    const uint8_t *framebuffer)
 {
-    static const struct { uint8_t entry; uint16_t rect; } options[] = {
-        {0x11u, 0x238u}, {0x13u, 0x267u}, {0x0fu, 0x232u},
-        {0x0du, 0x234u}, {0x0bu, 0x236u}
+    static const struct { uint8_t entry; uint16_t rect, mask; } options[] = {
+        {0x11u, 0x238u, 0x10u}, {0x13u, 0x267u, 0x01u},
+        {0x0fu, 0x232u, 0x08u}, {0x0du, 0x234u, 0x04u},
+        {0x0bu, 0x236u, 0x02u}
     };
     const DM2_V1_AssetLoader *loader = dm2_v1_boot_asset_loader(profile);
     if (!loader) return 0;
@@ -4606,7 +4608,9 @@ static int dos_inventory_option_pixels(
         DM2_V1_QueryGdatSummaryImageReceipt summary;
         DM2_V1_GdatRaw4BlitPlacement placement;
         DM2_ImageFormat format = DM2_IMG_FMT_UNKNOWN;
-        int width = 0, height = 0, checked = 0, entry = options[i].entry;
+        int width = 0, height = 0, checked = 0;
+        int entry = options[i].entry +
+            ((active_mask & options[i].mask) != 0u ? 1 : 0);
         uint8_t *pixels;
         if (next_champion != 0 && i >= 1u && i <= 3u) continue;
         memset(&summary, 0, sizeof(summary));
@@ -4651,7 +4655,8 @@ static int dos_inventory_option_pixels(
 }
 
 static int dos_inventory_name_pixels(
-    M11_GameViewState *view, DM2_V1_BootProfile *profile, uint8_t *framebuffer)
+    M11_GameViewState *view, DM2_V1_BootProfile *profile,
+    uint8_t *framebuffer, uint16_t expected_active_mask)
 {
     DM2_V1_RuntimeSourceHeroStateReceipt hero;
     DM2_V1_InterfacePalette palette;
@@ -4695,6 +4700,7 @@ static int dos_inventory_name_pixels(
                             pass < 2 ? 1u : 2u;
     M11_GameView_Draw(view, framebuffer, M11_FB_WIDTH, M11_FB_HEIGHT);
     if (!dos_inventory_option_pixels(profile, &rect, n, next_champion,
+                                      expected_active_mask,
                                       framebuffer)) return 0;
     if (next_champion != 0) {
         for (int y = -1; y < 6; ++y)
@@ -4726,11 +4732,96 @@ static int dos_inventory_name_pixels(
     M11_GameView_Draw(view, framebuffer, M11_FB_WIDTH, M11_FB_HEIGHT);
     {
         int ok = dos_inventory_option_pixels(profile, &rect, n,
-                                              next_champion, framebuffer);
+                                              next_champion,
+                                              expected_active_mask, framebuffer);
         view->dm2State.inventoryEyeHeld = 0;
         M11_GameView_Draw(view, framebuffer, M11_FB_WIDTH, M11_FB_HEIGHT);
         return ok;
     }
+}
+
+static int dos_resume_option_mode_fixture(
+    const char *archive, uint8_t *framebuffer)
+{
+    M11_GameViewState *view = NULL;
+    M11_GameLaunchSpec spec;
+    DM2_V1_BootProfile *profile = NULL;
+    DM2_V1_BootStartupLaunch launch;
+    char save_path[1024];
+    int ok = 0;
+    if (!archive || !framebuffer ||
+        snprintf(save_path, sizeof(save_path), "%s::data/sksave1.dat",
+                 archive) >= (int)sizeof(save_path)) return 0;
+    view = calloc(1u, sizeof(*view));
+    if (!view) return 0;
+    memset(&spec, 0, sizeof(spec));
+    spec.gameId = "dm2";
+    spec.sourceId = "dm2";
+    spec.title = "DUNGEON MASTER II";
+    spec.dataDir = archive;
+    spec.launcherOptionsBound = 1;
+    spec.presentationWidth = M11_FB_WIDTH;
+    spec.presentationHeight = M11_FB_HEIGHT;
+    spec.sourceKind = M11_GAME_SOURCE_BUILTIN_CATALOG;
+    for (int pressed = 0; pressed <= 1; ++pressed) {
+        DM2_V1_GameLoadRuntimeSessionCandidate *candidate;
+        const DM2_V1_SksaveGameLoadOwner *source;
+        uint8_t saved_mode_byte;
+        uint16_t active_mask = 0xffffu;
+        M11_GameView_Init(view);
+        if (!M11_GameView_Start(view, &spec) ||
+            !(profile = (DM2_V1_BootProfile *)view->dm2BootProfile)) goto done;
+        memset(&launch, 0, sizeof(launch));
+        launch.profile = profile;
+        if (!dm2_v1_boot_prepare_sksave_resume_path(&launch, save_path) ||
+            !(candidate = (DM2_V1_GameLoadRuntimeSessionCandidate *)
+                profile->game_load_runtime_session_candidate) ||
+            candidate->party.heros_in_party < 1 ||
+            !(source = (const DM2_V1_SksaveGameLoadOwner *)
+                profile->sksave_game_load_source)) {
+            fprintf(stderr, "option fixture prepare failed pressed=%d\n", pressed);
+            goto done;
+        }
+        saved_mode_byte = source->savegame_buffer[
+            source->state.dungeon.words_big_endian ? 0x29 : 0x28];
+        if (candidate->source_option_mode_a != (saved_mode_byte & 0x0fu) ||
+            candidate->source_option_mode_b !=
+                ((saved_mode_byte >> 4) & 0x0fu)) {
+            fprintf(stderr, "option fixture saved word decode failed pressed=%d\n",
+                    pressed);
+            goto done;
+        }
+        /* Keep the retail SKSAVE immutable. Its authenticated candidate
+         * supplies the whole scene; only w_28's two decoded nibbles are
+         * selected for this source-state comparison. */
+        candidate->source_option_mode_a = pressed ? 0u : 7u;
+        candidate->source_option_mode_b = pressed ? 0u : 5u;
+        if (!dm2_v1_boot_commit_sksave_resume_session(profile) ||
+            !dm2_v1_runtime_get_charsheet_option_mode_mask(&active_mask) ||
+            active_mask != (pressed ? 0x10u : 0u) ||
+            !dm2_v1_runtime_select_status_champion(0)) {
+            fprintf(stderr, "option fixture commit/select failed pressed=%d mask=%x\n",
+                    pressed, active_mask);
+            goto done;
+        }
+        view->dm2State.startup_menu_active = 0;
+        view->dm2State.level_loaded = 1;
+        view->inventoryPanelActive = 1;
+        view->inventorySelectedSlot = 0;
+        memset(framebuffer, 0, M11_FB_WIDTH * M11_FB_HEIGHT);
+        if (!dos_inventory_name_pixels(view, profile, framebuffer,
+                                       pressed ? 0x10u : 0u)) {
+            fprintf(stderr, "option fixture raster failed pressed=%d\n", pressed);
+            goto done;
+        }
+        M11_GameView_Shutdown(view);
+    }
+    puts("PASS: DM2 DOS saved option modes select normal and pressed retail CHARSHEET pixels");
+    ok = 1;
+done:
+    if (!ok) M11_GameView_Shutdown(view);
+    free(view);
+    return ok;
 }
 
 static int dos_inventory_item_click_roundtrip(
@@ -4755,7 +4846,7 @@ static int dos_inventory_item_click_roundtrip(
               stderr);
         return 0;
     }
-    if (!dos_inventory_name_pixels(view, profile, framebuffer)) {
+    if (!dos_inventory_name_pixels(view, profile, framebuffer, 0u)) {
         fputs("FAIL: DM2 DOS selected champion full-name raster\n", stderr);
         return 0;
     }
@@ -8301,6 +8392,11 @@ int main(int argc, char **argv)
             return 1;
         }
         M11_GameView_Shutdown(&view);
+        if (!dos_resume_option_mode_fixture(archive, framebuffer)) {
+            fputs("FAIL: DM2 DOS saved option modes did not select source CHARSHEET pixels\n",
+                  stderr);
+            return 1;
+        }
         puts("PASS: DM2 DOS title RESUME pages slots and restores authentic SKSAVE3.DAT");
     }
     for (int slot = 1; slot <= 2; ++slot) {

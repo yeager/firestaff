@@ -700,6 +700,10 @@ typedef struct {
     /* Private source owner for ddat.v1e0288.  PROCESS_POISON excludes the
      * hero whose one-based index equals this value. */
     int16_t source_next_champion_number;
+    /* SKWINDOS c_savegame.cpp:859-860 restores these from w_28; the
+     * fresh-game ddat defaults are 7 and 5 (src/dm2data.cpp:1446-1447). */
+    uint8_t source_option_mode_a;
+    uint8_t source_option_mode_b;
     /* Deep copy of the source's pre-champion DM2_1031_0541(5) state. It
      * owns copies of the mutable UI tables and remains unpublished until the
      * following LOAD_NEWMAP/CAII transaction is source-complete. */
