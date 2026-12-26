@@ -91,14 +91,27 @@ python3 tools/import_dm1_tripo_glb.py .codex-scratch/giggler.glb \
 
 The intermediate GLB has 5,388 triangles and SHA-256
 `5515f1f8f23db09e1fb8aac97c3c9796a9a424bcefe2c9fa165b5c56b98488e4`.
-The native bake keeps all 5,388 triangles with 2,677 welded positions.
-The original brown creature has detailed hands, feet and leather but lacks
-the PC34 color contrast. The hash-guarded `--realistic-giggler` option adds
-blue arms, green legs and pale eye highlights inspired by G590–592. Smooth
-limb masks preserve the luminance detail of the underlying texture.
-Roughness, metallic and sampled normals remain independent of tint.
-The crouched pose, pointed ears and clothing differ from the PC34 sprite.
-The mesh has no skeletal rig.
+The reduced study contains 5,388 triangles and 2,677 welded positions.
+The importer removes 13 pairs of reversed duplicate faces and collapses
+four pinched edges. The resulting mesh has 5,346 triangles and 2,667
+positions. Bob 1.3.1 found it watertight at rest, at both stride limits
+and on attack.
+
+The [Greatstone PC 3.4 comparison](greatstone_graphics_reference.md)
+identifies the front as G590. Locally decoded G590–G592 show a raised
+blue hand, opposite high elbow, green running legs and a brown body.
+Bob 1.3.1 on PATH is required to evaluate
+`assets-v2/creatures/modern3d/bob/details/02-giggler.pipe` during import.
+The guides fit the Tripo arms and alternate the feet with the existing
+gait. G590 repeats on attack, with a reduced forward motion in Modern.
+The detailed face, ears and clothing remain features of the Tripo
+interpretation. The arms hold their asymmetrical pose during the stride.
+
+The 256×256 contrast map uses the original Tripo atlas. It occupies the
+green channel of the same GL layer as the Mummy's linen. Long UV edges
+cross unrelated atlas islands after simplification. Both renderers retain
+the baked corner colors alone on those faces. The roughness, metallic and
+limb color samples remain independent of this multiplier.
 
 The earlier four-view and single-view Giggler studies are not registered.
 The earlier four-view conversion option is retained for reproducing that

@@ -80,8 +80,9 @@ static inline float dm1_creature_pose_horizontal_scale(
      * The common height preserves its longer body and tail in both. */
     if (type == 5 && dm1_modern_creature_import(type))
         return fminf(width / (1.8f * 48.0f/49.0f), height / 1.8f);
-    /* Keep the shoulders at the same scale as the grip moves forward. */
-    if (type == 9 || (type == 4 && dm1_modern_creature_import(type))) {
+    /* Keep the shoulders at the same scale as the G590 hand and G612
+     * grip move forward. The raised hand fills the front frame. */
+    if (type == 2 || type == 9 || (type == 4 && dm1_modern_creature_import(type))) {
         float halfWidth = 0.0f;
         for (unsigned i = 0; i < mesh->vertexCount; ++i)
             halfWidth = fmaxf(halfWidth, fabsf(mesh->vertices[i].x));
@@ -142,6 +143,16 @@ static inline DM1ModernCreatureMaterial dm1_creature_vertex_material(
     return mat;
 }
 
+/* The permissive 4.9M-triangle Giggler reduction spans unrelated
+ * atlas islands on some faces. Keep the baked corner shading there. */
+static inline int dm1_giggler_uv_continuous(float u0,float v0,float u1,float v1,
+                                             float u2,float v2)
+{
+    float du=fmaxf(u0,fmaxf(u1,u2))-fminf(u0,fminf(u1,u2));
+    float dv=fmaxf(v0,fmaxf(v1,v2))-fminf(v0,fminf(v1,v2));
+    return du<0.065f && dv<0.065f;
+}
+
 /* PC34 G594 has a gray iris. G595 turns it red during the attack.
  * Use the rest position so that the color follows the moving eye. */
 static inline void dm1_creature_surface_color(
@@ -165,9 +176,10 @@ static inline void dm1_creature_surface_normal(
 {
     DM1ModernCreatureVertex v = {0};
     float ignored[3];
-    /* The Mummy has a shared normal across each atlas split. Its posed
-     * vertex normal follows the arm articulation, unlike the rest corner. */
-    if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 10) return;
+    /* Posed normals follow the Giggler's steps and Mummy's raised arms.
+     * Their independent corner UVs and colors still come from the atlas. */
+    if (p->kind == DM1_MODERN_CREATURE &&
+        (p->sourceCreatureType == 2 || p->sourceCreatureType == 10)) return;
     /* Older imported surfaces (including the chest) carry UV and color
      * only. Retain the caller's transformed vertex normal in that case. */
     if (surface->normal[0] == 0.0f && surface->normal[1] == 0.0f &&

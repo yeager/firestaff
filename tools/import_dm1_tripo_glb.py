@@ -575,8 +575,144 @@ def bob_detail_parts(name, pose=(0, 1)):
         yield part, block, np.array(triangles), (np.array(hit)-points)/SCALE
 
 
-def mummy_cloth(glb):
-    """Bake a single-channel linen multiplier, independent of the scene palette."""
+def connected_vertices(faces, seeds, allowed):
+    """Grow a selection along mesh edges without crossing an anatomical cutoff."""
+    selected = seeds.copy()
+    while True:
+        reach = np.unique(faces[selected[faces].any(1)])
+        old = selected.sum()
+        selected[reach[allowed[reach]]] = True
+        if selected.sum() == old:
+            return selected
+
+
+def repair_giggler(data, indices, seams):
+    """Clean the known high-resolution reduction before posing the fingers."""
+    faces = np.array(indices).reshape(-1, 3)
+    _, inverse, count = np.unique(np.sort(faces, axis=1), axis=0, return_inverse=True,
+                                  return_counts=True)
+    # Thirteen zero-thickness face pairs interfere with the knuckle normals.
+    keep = np.flatnonzero(count[inverse.ravel()] == 1)
+    tris = faces[keep]
+    edges = np.vstack([tris[:, [i, (i+1) % 3]] for i in range(3)])
+    edges, degree = np.unique(np.sort(edges, axis=1), axis=0, return_counts=True)
+    pinches = edges[degree == 4]
+    require(len(keep) == 5362 and len(pinches) == 4, "unexpected Giggler topology")
+    for a, b in pinches:
+        data[a, :3] = (data[a, :3]+data[b, :3])*.5
+        tris[tris == b] = a
+    valid = (tris != np.roll(tris, 1, 1)).all(axis=1)
+    used, remap = np.unique(tris[valid], return_inverse=True)
+    # Keep the old corner mapping, including UVs of the merged positions.
+    old = dict(seams)
+    live = (keep[valid, None]*3 + np.arange(3)).ravel()
+    seams.clear()
+    for i, corner in enumerate(live):
+        vertex = indices[corner]
+        if corner in old:
+            seams.append((i, old[corner]))
+        elif vertex != used[remap.ravel()[i]]:
+            seams.append((i, data[vertex, [6, 7, 8, 13, 10, 11, 12, 3, 4, 5]]))
+    indices[:] = remap.ravel().tolist()
+    require(len(used) == 2667 and len(indices) == 5346*3, "unexpected Giggler repair")
+    return data[used]
+
+
+def pose_giggler(data, indices, seams):
+    """Adapt the reviewed Tripo hands and gait to Bob's G590-G592 guides."""
+    xyz = data[:, :3].copy()
+    x, y, z = xyz.T
+    faces = np.array(indices).reshape(-1, 3)
+    # The hands hang very close to the knees in the supplied crouch.
+    # Trace the connected arm surface from the fingers to the shoulders.
+    arms = (abs(x) > .61) & (y < 1.01)
+    viable = (abs(x) > .30) & (y < 1.285)
+    arms = connected_vertices(faces, arms, viable)
+    legs = (abs(x) > .15) & (y < .615) & (z > -.5) & ~arms
+
+    def ramp(a, b, t):
+        u = np.clip((t-a)/(b-a), 0, 1)
+        return u*u*(3-2*u)
+
+    guides = {}
+    feet = []
+    for phase in (-1, 1):
+        steps = {}
+        for name, part, _, motion in bob_detail_parts("02-giggler.pipe", (phase, 0)):
+            guides[name] = part[:, :3].mean(axis=0)
+            if name.endswith("_toe"):
+                steps[name] = motion.mean(axis=0)
+        feet.append(steps)
+
+    def lift(side, prefix):
+        mirror = np.array([side, 1, 1])
+        p = xyz*mirror
+        shoulder, elbow, wrist, hand = (guides[k] for k in
+                                          ("shoulder", "bind_elbow", "bind_wrist", "bind_hand"))
+        q, w, h = (guides[prefix+k]*mirror for k in ("elbow", "wrist", "hand"))
+
+        def bone(a, b, c, d):
+            # Rotate about the shortest arc. Scale only the length along
+            # the guide, preserving the local cross-section of each limb.
+            u, v = (b-a)/np.linalg.norm(b-a), (d-c)/np.linalg.norm(d-c)
+            i, j, k = np.cross(u, v)
+            skew = np.array([[0, -k, j], [k, 0, -i], [-j, i, 0]])
+            rotation = (np.eye(3) + skew + skew@skew/(1+np.dot(u, v))).T
+            t = np.clip((p-a)@(b-a)/np.dot(b-a, b-a), 0, 1)
+            return c + (p-a)@rotation + t[:, None]*(d-c-(b-a)@rotation)
+
+        upper = bone(shoulder, elbow, shoulder, q)
+        forearm = bone(elbow, wrist, q, w)
+        palm = bone(wrist, hand, w, h)
+        f = ramp(.955, .788, y)[:, None]
+        g = ramp(.62, .44, y)[:, None]
+        limb = upper*(1-f) + forearm*f*(1-g) + palm*g
+        weight = (arms*ramp(.28, .513, p[:, 0]))[:, None]
+        return (p + weight*(limb-p))*mirror
+
+    rest = np.where((x > 0)[:, None], lift(1, "right_"), lift(-1, "left_"))
+    rest[:, 1] -= .16*ramp(1.09, 1.78, y)*~arms
+    rest[:, 1] *= 1.8/rest[:, 1].max()
+    # Relax the repaired knuckles and elbow transitions without softening
+    # the face, clothing, or tips of the ears.
+    relaxed, _ = smooth_geometry(rest, faces, 2)
+    rest[arms] = .55*rest[arms] + .45*relaxed[arms]
+    rest[:, 1] *= 1.8/rest[:, 1].max()
+    # Ground both feet before interpolating between the two strides.
+    # The supplied left and right toe heights differ slightly.
+    for side in (-1, 1):
+        foot = legs & (side*x > 0)
+        rest[foot, 1] -= ramp(.35, .08, y[foot])*rest[foot, 1].min()
+    data[:, :3] = rest
+    normal = area_normals(rest, faces)
+    motion = []
+    for step in feet:
+        offset = np.where((x > 0)[:, None], step["right_toe"], step["left_toe"])
+        offset *= (legs*ramp(.57, .094, y))[:, None]
+        delta = np.rint(offset*8192).astype(int)
+        require(delta[:, 1].min() == 0, "Giggler stride below floor")
+        posed = area_normals(rest + delta/8192, faces)
+        motion.extend((delta, np.rint((posed-normal)*8192).astype(int)))
+    deltas = np.column_stack(motion)
+    require(np.max(np.abs(deltas)) <= 32767, "Giggler gait delta overflow")
+
+    def paint(ids, colors, normals):
+        gain = 1 + arms[ids, None]*[0, .62, .68] + legs[ids, None]*[.18, .77, .1]
+        colors[:] = np.minimum(colors*gain, 1)
+        weight = np.where((arms | legs)[ids, None], 1, .52)
+        normals[:] = normalized(weight*normal[ids] + (1-weight)*normals)
+
+    paint(np.arange(len(data)), data[:, 10:13], data[:, 3:6])
+    samples = np.stack([sample for _, sample in seams])
+    corners = np.array([indices[c] for c, _ in seams])
+    paint(corners, samples[:, 4:7], samples[:, 7:10])
+    for (_, sample), adjusted in zip(seams, samples):
+        sample[:] = adjusted
+    return [(i, row) for i, row in enumerate(deltas) if row.any()]
+
+
+def surface_contrast(glb, median, exponent):
+    """Bake a single-channel luminance multiplier, independent of the scene palette."""
     from PIL import Image
 
     ref = glb.doc["materials"][0]["pbrMetallicRoughness"]["baseColorTexture"]
@@ -584,9 +720,8 @@ def mummy_cloth(glb):
     raw, _ = glb.view(glb.doc["images"][source]["bufferView"])
     with Image.open(io.BytesIO(raw)) as image:
         luma = image.convert("L").resize((256, 256), Image.Resampling.LANCZOS)
-    # Median 138 on the reviewed Tripo atlas. Cap contrast on seams and in
-    # the sockets to retain the source's pale bandages under point lights.
-    value = np.clip((np.asarray(luma, dtype=float)/138)**1.72, .28, 1.68)
+    # Cap contrast on seams and in the eye sockets under point lights.
+    value = np.clip((np.asarray(luma, dtype=float)/median)**exponent, .28, 1.68)
     return np.rint(value*128).astype(np.uint8)
 
 
@@ -603,12 +738,7 @@ def pose_mummy(data, indices, seams):
     # alone also picks up the adjacent hip and the tips of the wraps.
     valid = (y > .67) & (y < 1.26)
     arms = (abs(x) > .278) & (y > .75) & (y < 1.09)
-    while True:
-        reach = np.unique(faces[arms[faces].any(1)])
-        old = arms.sum()
-        arms[reach[valid[reach]]] = True
-        if arms.sum() == old:
-            break
+    arms = connected_vertices(faces, arms, valid)
     require(arms.sum() == 437, "unexpected Mummy arm topology")
 
     def ramp(lo, hi, value):
@@ -1310,14 +1440,17 @@ def generate(raw, creature, target=None, weld_seams=False, smooth=0, average_sea
         options.append("Swamp Slime with four-pass hull relaxation, Bob mantle fit, siphons and glands")
     if realistic_mummy:
         moving = pose_mummy(data, indices, seams)
-        cloth = mummy_cloth(Glb(raw))
+        contrast = surface_contrast(Glb(raw), 138, 1.72)
         options.append("Mummy with three-pass partial relaxation, Bob arm poses and G613-G616 linen")
     if wizard_eye:
         data, moving = combine_wizard_eye(data, indices, materials, seams)
         options.append("Wizard Eye with Bob stalks, pupils and slit")
     if realistic_giggler:
+        data = repair_giggler(data, indices, seams)
         tint_realistic_giggler(data, indices, seams)
-        options.append("realistic Giggler with PC34 limb and eye accents")
+        moving = pose_giggler(data, indices, seams)
+        contrast = surface_contrast(Glb(raw), 62, 1.25)
+        options.append("G590-G592 Giggler with Bob arm and stride guides, Tripo surface detail")
     if bake_normals:
         options.append("sampled tangent-space normal maps")
     if correct_four_view_giggler:
@@ -1395,8 +1528,16 @@ def generate(raw, creature, target=None, weld_seams=False, smooth=0, average_sea
         lines.append("static const struct { uint16_t vertex; int16_t delta[6]; } dm1_tripo_10_motion[] = {")
         for vertex, row in moving:
             lines.append(" {" + str(vertex) + ",{" + ",".join(map(str, row)) + "}},")
-        lines += ["};", "", "const uint8_t dm1_modern_mummy_cloth[256*256] = {"]
-        for row in cloth.reshape(-1, 32):
+        lines += ["};", ""]
+    if realistic_giggler:
+        lines.append("static const struct { uint16_t vertex; int16_t gait[12]; } dm1_tripo_02_motion[] = {")
+        for vertex, row in moving:
+            lines.append(" {" + str(vertex) + ",{" + ",".join(map(str, row)) + "}},")
+        lines += ["};", ""]
+    if realistic_mummy or realistic_giggler:
+        atlas = "mummy_cloth" if realistic_mummy else "giggler_detail"
+        lines.append(f"const uint8_t dm1_modern_{atlas}[256*256] = {{")
+        for row in contrast.reshape(-1, 32):
             lines.append(" " + ",".join(map(str, row)) + ",")
         lines += ["};", ""]
     if ghost or black_flame:
@@ -1428,7 +1569,7 @@ def main():
     parser.add_argument("--correct-four-view-giggler", action="store_true",
                         help="correct the reviewed four-view Giggler rear and facial colors")
     parser.add_argument("--realistic-giggler", action="store_true",
-                        help="apply PC34 accents to the reviewed realistic Giggler")
+                        help="bake Bob stride, reach and material detail for the reviewed realistic Giggler")
     parser.add_argument("--realistic-mummy", action="store_true",
                         help="bake Bob poses and PC34 linen contrast for the reviewed realistic Mummy")
     parser.add_argument("--stone-golem", action="store_true",

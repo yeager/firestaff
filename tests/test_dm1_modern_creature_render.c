@@ -222,8 +222,29 @@ int main(void)
     unsigned shoulders = creature_span(material);
     if (shoulders < 110 || !render(9, 3, 1) || creature_span(material) < shoulders*9/10 ||
         !render(9, 2, 0) || !render(9, 1, 0)) return 1;
-    /* Check the Tripo Giggler front, rear and strike in both renderers. */
-    if (!render(2, 3, 0) || !render(2, 1, 0) || !render(2, 3, 1)) return 1;
+    /* G590 is reused on attack. Verify the reach and the independent
+     * surface-contrast channel in front, profile and rear views. */
+    motionMode = 1;
+    for (unsigned view = 0; view < 4; ++view) {
+        const unsigned facing[4] = {3, 2, 1, 3};
+        if (!render(2, facing[view], view == 3)) return 1;
+#ifdef DM1_CREATURE_RENDER_GL
+        float error = 0.0f, light = 0.0f;
+        for (int i = 0; i < N; ++i) {
+            if (material[i] != 6 || gpuMaterial[i] != 6) continue;
+            for (int c = 0; c < 3; ++c) {
+                error += fabsf(hdr[i*3+c] - gpuHdr[i*3+c]);
+                light += hdr[i*3+c];
+            }
+        }
+        if (!(light > 0) || !(error < light * 0.12f)) {
+            fprintf(stderr, "Giggler CPU/GL contrast error %g/%g, view %u\n",
+                    error, light, view);
+            return 1;
+        }
+#endif
+    }
+    motionMode = 0;
     if (!render(10, 3, 0)) return 1;
     memcpy(previousNormal, normal, sizeof(normal));
     scene.creatureMeshDetailStrength = 0.8f;

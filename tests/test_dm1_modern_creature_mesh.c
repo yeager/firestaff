@@ -27,7 +27,7 @@ int main(void){
   }
   if(t==2){
    CHECK(asset&&asset->materialCount==1&&asset->surfaceCount>a.vertexCount);
-   CHECK(a.vertexCount==2677&&a.indexCount==16164);
+   CHECK(a.vertexCount==2667&&a.indexCount==16038);
   }
   if(t==3){
    CHECK(asset&&asset->materialCount==3&&asset->surfaceCount>a.vertexCount);
@@ -272,6 +272,21 @@ int main(void){
      CHECK(p->y>=0&&p->y<=1.801f);
     }
    }
+  }
+  if(t==2){
+   /* G590's elevated hand and opposite elbow stay above the eye line
+    * as G591's feet alternate. Keep the planted foot on the floor. */
+   unsigned hand=0,elbow=0,feet[2]={0};
+   CHECK(dm1_modern_creature_mesh_build(t,-1.57079633f,&a));
+   CHECK(dm1_modern_creature_mesh_build(t,1.57079633f,&b));
+   for(unsigned i=0;i<a.vertexCount;i++){
+    const DM1ModernCreatureVertex *p=a.vertices+i,*q=b.vertices+i;
+    if(p->x<-.65f&&p->y>1.5f&&p->z>.78f)++hand;
+    if(p->x>.68f&&p->y>1.46f&&p->z<-.36f)++elbow;
+    if(p->y<.08f&&q->y>p->y+.18f&&p->z>q->z+.53f)++feet[0];
+    if(q->y<.08f&&p->y>q->y+.18f&&q->z>p->z+.53f)++feet[1];
+   }
+   CHECK(hand>12&&elbow>4&&feet[0]>25&&feet[1]>25);
   }
   if(t==5){
    CHECK(dm1_modern_creature_mesh_build(t,-1.57079633f,&a));

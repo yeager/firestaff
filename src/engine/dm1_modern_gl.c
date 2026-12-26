@@ -444,8 +444,8 @@ static const char fragment_shader[]=
  " rough=pow(clamp(pow(rough,4.0)+normalVariance*0.25,0.00000256,1.0),0.25);\n"
  " float metal=clamp(vProperties.y,0.0,1.0); vec3 base=(vSpriteLayer< -1.5||vTint< -1.5)?vColor:sourceColor*albedo;\n"
  " if(vTint< -2.5&&vSpriteLayer>=0.0){\n"
- "  float cloth=texture(albedoMaps,vec3(vUv,float(textureSize(albedoMaps,0).z-1))).r;\n"
- "  base=min(vec3(1),base*(cloth*255.0/128.0));}\n"
+ "  vec2 factor=texture(albedoMaps,vec3(vUv,float(textureSize(albedoMaps,0).z-1))).rg;\n"
+ "  base=min(vec3(1),base*((vTint< -3.5?factor.g:factor.r)*255.0/128.0));}\n"
  " float nl=max(dot(n,l),0.0),nv=max(dot(n,v),0.001),nh=max(dot(n,h),0.0),vh=max(dot(v,h),0.0);\n"
  " float a=rough*rough; float a2=a*a; float D=a2/(3.14159265*pow(nh*nh*(a2-1.0)+1.0,2.0));\n"
  " float G=2.0*nv/(nv+sqrt(a2+(1.0-a2)*nv*nv))*2.0*nl/(nl+sqrt(a2+(1.0-a2)*nl*nl)+0.0001);\n"
@@ -1039,11 +1039,17 @@ int dm1_modern_gl_upload_materials(Dm1ModernGl *backend,
    g->TexSubImage3D(GL_TEXTURE_2D_ARRAY,0,0,0,id,SIDE,SIDE,1,
                     GL_RGBA,GL_UNSIGNED_BYTE,surface);
   }
-  /* The last albedo layer holds the Mummy's scalar linen detail.
-   * Keep it independent of the source material and sprite ID ranges. */
-  _Static_assert(SIDE==DM1_MODERN_MUMMY_CLOTH_SIZE,"Mummy atlas size mismatch");
-  if(kind==0)g->TexSubImage3D(GL_TEXTURE_2D_ARRAY,0,0,0,DM1_MODERN_MATERIAL_CAPACITY,
-                              SIDE,SIDE,1,GL_RED,GL_UNSIGNED_BYTE,dm1_modern_mummy_cloth);
+  /* The last albedo layer packs scalar atlas contrast into separate
+   * channels, independent of the source material and sprite ID ranges. */
+  _Static_assert(SIDE==DM1_MODERN_CREATURE_ATLAS_SIZE,"Creature atlas size mismatch");
+  if(kind==0){
+   for(int i=0;i<SIDE*SIDE;i++){
+    surface[2*i]=dm1_modern_mummy_cloth[i];
+    surface[2*i+1]=dm1_modern_giggler_detail[i];
+   }
+   g->TexSubImage3D(GL_TEXTURE_2D_ARRAY,0,0,0,DM1_MODERN_MATERIAL_CAPACITY,
+                    SIDE,SIDE,1,GL_RG,GL_UNSIGNED_BYTE,surface);
+  }
   /* Filter material detail over its screen footprint to prevent distant
    * stone and normal maps from shimmering as the camera moves. Sprite
    * ownership textures remain discrete and are uploaded separately. */
@@ -1499,7 +1505,9 @@ static int append_creature_mesh(const Dm1ModernScene *scene,
   v.emissiveB=material.emissive[2];
   v.roughness=material.roughness;v.metallic=material.metallic;
   v.u=point->u;v.v=point->v;v.spriteLayer=layer;
-  v.tint=(!p->sourceItemMesh&&p->sourceCreatureType==10)?-3.0f:-2.0f;
+  /* -2 uses mesh color, -3/-4 add the red/green contrast channel. */
+  v.tint=p->sourceItemMesh?-2.0f:p->sourceCreatureType==10?-3.0f:
+         p->sourceCreatureType==2?-4.0f:-2.0f;
   /* Meshes sample the full-screen writer mask, independently of the
    * original sprite rectangle and alpha. */
   v.modelX=0.0f;v.modelY=0.0f;v.modelZ=(float)(224+256*136);
@@ -1539,6 +1547,9 @@ static int append_creature_mesh(const Dm1ModernScene *scene,
    }
    lo=fminf(lo,triangle[k].u);hi=fmaxf(hi,triangle[k].u);
   }
+  if(triangle[0].tint==-4.0f&&!dm1_giggler_uv_continuous(triangle[0].u,triangle[0].v,
+      triangle[1].u,triangle[1].v,triangle[2].u,triangle[2].v))
+   for(unsigned k=0;k<3;k++)triangle[k].tint=-2.0f;
   for(unsigned k=0;k<3;k++){
    if(!asset&&hi-lo>0.5f&&triangle[k].u<0.5f)triangle[k].u+=1.0f;
    list->data[list->count++]=triangle[k];

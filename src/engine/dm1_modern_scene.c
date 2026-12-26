@@ -1083,15 +1083,15 @@ static float creature_edge(const CreatureCpuVertex *a,const CreatureCpuVertex *b
  return (x-a->x)*(b->y-a->y)-(y-a->y)*(b->x-a->x);
 }
 
-/* Texture-space linen contrast. Match GL's repeating bilinear filter,
- * preserving the independent corner UVs at each bandage seam. */
-static float mummy_cloth(float u,float v){
- const int size=DM1_MODERN_MUMMY_CLOTH_SIZE,mask=size-1;
+/* Texture-space surface contrast. Match GL's repeating bilinear filter,
+ * preserving the independent corner UVs at each seam. */
+static float creature_contrast(const uint8_t *map,float u,float v){
+ const int size=DM1_MODERN_CREATURE_ATLAS_SIZE,mask=size-1;
  float x=(u-floorf(u))*size-0.5f,y=(v-floorf(v))*size-0.5f;
  int x0=(int)floorf(x),y0=(int)floorf(y);
  float tx=x-x0,ty=y-y0;
- const uint8_t *top=dm1_modern_mummy_cloth+(y0&mask)*size;
- const uint8_t *bottom=dm1_modern_mummy_cloth+((y0+1)&mask)*size;
+ const uint8_t *top=map+(y0&mask)*size;
+ const uint8_t *bottom=map+((y0+1)&mask)*size;
  float a=(1.0f-tx)*top[x0&mask]+tx*top[(x0+1)&mask];
  float b=(1.0f-tx)*bottom[x0&mask]+tx*bottom[(x0+1)&mask];
  return ((1.0f-ty)*a+ty*b)/128.0f;
@@ -1102,6 +1102,9 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
     const Dm1ModernFrame *frame,float fx,float fz,float focal,
     const float *pointShadow,EnvironmentDiffuseCache *cache)
 {
+ const uint8_t *contrast=p->kind!=DM1_MODERN_CREATURE?NULL:
+    p->sourceCreatureType==10?dm1_modern_mummy_cloth:
+    p->sourceCreatureType==2?dm1_modern_giggler_detail:NULL;
  const DM1ModernCreatureMesh *mesh=NULL,*prior=NULL;
  Dm1ModernPrimitive previous;
  float previousScale=0.0f;
@@ -1202,6 +1205,8 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
   if(!asset&&fmaxf(au,fmaxf(bu,cu))-fminf(au,fminf(bu,cu))>0.5f){
    if(au<0.5f)au+=1.0f;if(bu<0.5f)bu+=1.0f;if(cu<0.5f)cu+=1.0f;
   }
+  int mapped=contrast&&(p->sourceCreatureType!=2||
+     dm1_giggler_uv_continuous(au,a->v,bu,b->v,cu,c->v));
   area=creature_edge(a,b,c->x,c->y);
   if(fabsf(area)<0.00001f)continue;
   left=(int)floorf(fminf(a->x,fminf(b->x,c->x)));
@@ -1239,9 +1244,9 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
    mat.metallic=wa*a->metallic+wb*b->metallic+wc*c->metallic;
    float u=(wa*au+wb*bu+wc*cu)*8.0f;
    float v=(wa*a->v+wb*b->v+wc*c->v)*8.0f;
-   if(p->kind==DM1_MODERN_CREATURE&&p->sourceCreatureType==10){
-    float cloth=mummy_cloth(u*0.125f,v*0.125f);
-    for(int k=0;k<3;k++)mat.baseColor[k]=fminf(1.0f,mat.baseColor[k]*cloth);
+   if(mapped){
+    float factor=creature_contrast(contrast,u*0.125f,v*0.125f);
+    for(int k=0;k<3;k++)mat.baseColor[k]=fminf(1.0f,mat.baseColor[k]*factor);
    }
    if(s->creatureMeshDetailStrength>0.0f){
     const Dm1ModernMaterial *detail=&s->materials[4];
