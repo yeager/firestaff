@@ -388,3 +388,87 @@ int csb_v22_bow_textures(const uint8_t palette[16][3], uint8_t *color,
     }
     return 1;
 }
+
+int csb_v22_crossbow_build(float *vertices, size_t capacity, int *vertex_count)
+{
+    /* DUNGEON.C G0237 (lines 129-130) identifies the crossbow.
+     * DUNVIEW.C G0209 (lines 1216 onward) defines object aspects.
+     * F31 544 is 73x25. A transverse prod crosses the left end of
+     * the sloping stock. The bolt sits in a raised longitudinal rail. */
+    enum { BOW = 804, RINGS = 8, SIDES = 8,
+           STOCK = (RINGS-1)*SIDES*6 + 2*SIDES*3, BOLT = 4*6 + 4*3,
+           COUNT = BOW+STOCK+BOLT };
+    static const float x[RINGS] = {-30,-27,-20,-10,2,15,28,35};
+    static const float radius[RINGS] = {1.6f,2.4f,2.7f,2.4f,2.1f,2.7f,3.8f,3.0f};
+    const float co = 0.84f, si = -0.5425864f, scale = 0.53f;
+    SwordPoint rings[RINGS][SIDES];
+    int n = 0;
+    if (!vertices || !vertex_count || capacity < (size_t)COUNT*8u) return 0;
+    if (!csb_v22_bow_build(vertices, capacity, &n) || n != BOW) return 0;
+    /* Rotate the prod into the crossbow plane. The uniform scale leaves
+     * normals unchanged apart from the rotation. */
+    for (int i = 0; i < n; ++i) {
+        float *v = vertices+i*8;
+        float px=v[0], pz=v[2], nx=v[5], nz=v[7];
+        v[0] = -17.0f*0.9f/82 + scale*(co*px-si*pz);
+        v[1] *= scale;
+        v[2] = -2.0f*0.9f/82 + scale*(si*px+co*pz);
+        v[5] = co*nx-si*nz; v[7] = si*nx+co*nz;
+        if (v[3] < 0.25f) v[3] = 0.375f;
+    }
+    for (int r = 0; r < RINGS; ++r) for (int s = 0; s < SIDES; ++s) {
+        float a = 6.28318530718f*s/SIDES;
+        float z = -4.5f+(x[r]+30.0f)*0.20f;
+        rings[r][s] = (SwordPoint){x[r],0.5f+radius[r]*0.7f+
+            radius[r]*0.7f*cosf(a),z+radius[r]*sinf(a)};
+    }
+    for (int r = 0; r < RINGS-1; ++r) for (int s = 0; s < SIDES; ++s) {
+        int j = (s+1)%SIDES;
+        sword_quad(vertices+n*8,rings[r][s],rings[r][j],rings[r+1][j],
+                   rings[r+1][s],r == 0 ? 1 : 0);
+        n += 6;
+    }
+    for (int end = 0; end < 2; ++end) for (int s = 0; s < SIDES; ++s) {
+        int r = end ? RINGS-1 : 0, j = (s+1)%SIDES;
+        SwordPoint center = {x[r],0.5f+radius[r]*0.7f,-4.5f+(x[r]+30)*0.20f};
+        sword_triangle(vertices+n*8,center,rings[r][end ? s : j],
+                       rings[r][end ? j : s],0);
+        n += 3;
+    }
+    /* Four facets form the bolt head and shaft above the stock. */
+    for (int s = 0; s < 4; ++s) {
+        SwordPoint p[4];
+        for (int k = 0; k < 4; ++k) {
+            int side = s + (k == 1 || k == 2), end = k >= 2;
+            float a = 6.28318530718f*side/4;
+            float bx = end ? 25.0f : -25.0f;
+            p[k] = (SwordPoint){bx,4.7f+0.65f*cosf(a),
+                -4.5f+(bx+30)*0.20f+0.65f*sinf(a)};
+        }
+        sword_quad(vertices+n*8,p[0],p[1],p[2],p[3],1);
+        n += 6;
+        sword_triangle(vertices+n*8,p[1],p[0],(SwordPoint){-30,4.7f,-4.5f},1);
+        n += 3;
+    }
+    *vertex_count = n;
+    return n == COUNT;
+}
+
+int csb_v22_crossbow_textures(const uint8_t palette[16][3], uint8_t *color,
+                              uint8_t *detail, size_t capacity)
+{
+    static const int indices[4] = {5,12,3,2};
+    if (!csb_v22_wood_club_textures(palette, color, detail, capacity)) return 0;
+    for (int y = 0; y < 64; ++y) for (int x = 0; x < 128; ++x) {
+        size_t i = ((size_t)y*128u+x)*4u;
+        int material = indices[x/32];
+        for (int c = 0; c < 3; ++c)
+            color[i+c] = (uint8_t)(palette[material][c]*255.0f/63.0f+0.5f);
+        if (x >= 32 && x < 64) {
+            detail[i] = detail[i+1] = 128;
+            detail[i+2] = 255;
+            detail[i+3] = 85;
+        }
+    }
+    return 1;
+}

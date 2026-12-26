@@ -4250,3 +4250,6 @@ encounter, including the grip and head proportions.
 
 Review the Modern bow in a natural encounter against F31 bitmap 513,
 including the string attachment and stave curvature.
+
+Review the Modern crossbow in a natural encounter against F31 bitmap 544,
+including the prod, bolt rail and stock proportions.

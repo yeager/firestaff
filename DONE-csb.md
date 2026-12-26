@@ -10804,3 +10804,16 @@ capacity. The original-media CTest checks the bitmap dimensions and
 subtype mapping. F31E/J hardware and Mesa probes drew all 180 floor objects
 and confirmed visible bow output. The cross sections and materials are
 interpretations. Natural placement and close-up review remain open.
+
+## CSB Modern crossbow
+
+F31 bitmap 544 is a 73 by 25 crossbow shared by weapon subtypes 26
+and 44. Modern builds a transverse prod, a tapered stock and a raised
+bolt. Both identities share one cached mesh and palette-based materials.
+
+The local geometry test checks bounds, finite unit normals and texture
+capacity. The original-media CTest checks the bitmap dimensions and
+both mappings. F31E/J hardware and Mesa probes drew all 180 floor
+objects and confirmed visible crossbow output for both identities.
+The cross sections and materials are interpretations. Natural placement
+and close-up review remain open.
