@@ -789,6 +789,9 @@ static int verify_t448_host_trial(M11_GameViewState *state,
         !materialMismatch && !objectMismatch &&
         gpuCpuError < (unsigned long long)VW * VH * 3u &&
         memcmp(failed, cpu, (size_t)N * 4u) == 0;
+    if (getenv("FIRESTAFF_DM1_MODERN_SOURCE_DARK_STATIC") &&
+        strcmp(getenv("FIRESTAFF_DM1_MODERN_SOURCE_DARK_STATIC"), "1") == 0)
+        ok = ok && sourceError < (unsigned long long)VW * VH * 3u * 11u;
 done:
     if (!ok) fprintf(stderr, "T448 host trial stage=%d SDL=%s\n",
                      stage, SDL_GetError());
@@ -2848,6 +2851,11 @@ static int capture_t447_live_modern(M11_GameViewState *state,
          !getenv("FIRESTAFF_DM1_MODERN_SOURCE_SURFACE") ||
          strcmp(getenv("FIRESTAFF_DM1_MODERN_SOURCE_SURFACE"), "1") != 0 ||
          (floorChannels && (double)floorError / floorChannels < 75.0));
+    if (getenv("FIRESTAFF_DM1_MODERN_SOURCE_DARK_STATIC") &&
+        strcmp(getenv("FIRESTAFF_DM1_MODERN_SOURCE_DARK_STATIC"), "1") == 0)
+        ok = ok && staticChannels && mummyChannels &&
+            (double)staticError / staticChannels < 12.0 &&
+            (double)mummyError / mummyChannels < 30.0;
 done:
     if (!ok) fprintf(stderr, "T447 live Modern capture stage=%d\n", stage);
 #ifdef FIRESTAFF_T447_GL
