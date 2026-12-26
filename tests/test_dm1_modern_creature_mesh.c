@@ -10,6 +10,8 @@ int main(void){
  CHECK(!dm1_modern_creature_mesh_build(-1,0,&a)&&!a.vertexCount&&!a.indexCount);
  CHECK(!dm1_modern_creature_mesh_build(27,0,&a));
  CHECK(!dm1_modern_creature_mesh_build(0,NAN,&a));
+ CHECK(!dm1_modern_creature_mesh_build_pose(0,0,NAN,&a));
+ CHECK(!a.vertexCount&&!a.indexCount);
  for(int t=0;t<27;t++){
   CHECK(dm1_modern_creature_name(t));
   CHECK(dm1_modern_creature_mesh_build(t,0.4f,&a));
@@ -38,6 +40,28 @@ int main(void){
   CHECK(dm1_modern_creature_mesh_build_pose(t,0.4f,1,&b));
   CHECK(b.vertices[b.vertexCount/2].y==a.vertices[a.vertexCount/2].y);
   CHECK(b.vertices[b.vertexCount/2].z>a.vertices[a.vertexCount/2].z);
+  /* Baked contact deltas must preserve the indexed mesh and material slots
+   * across gait extrema, including clamped and intermediate attacks. */
+  for(int phase=-1;phase<=1;phase++){
+   float rad=1.57079633f*phase;
+   CHECK(dm1_modern_creature_mesh_build_pose(t,rad,1,&a));
+   CHECK(dm1_modern_creature_mesh_build_pose(t,rad,2,&b));
+   CHECK(a.vertexCount==b.vertexCount&&a.indexCount==b.indexCount);
+   CHECK(!memcmp(a.vertices,b.vertices,a.vertexCount*sizeof(a.vertices[0])));
+   for(int strike=-1;strike<=1;strike++){
+    CHECK(dm1_modern_creature_mesh_build_pose(t,rad,strike*0.5f,&b));
+    CHECK(a.vertexCount==b.vertexCount&&a.indexCount==b.indexCount);
+    CHECK(!memcmp(a.indices,b.indices,a.indexCount*sizeof(a.indices[0])));
+    for(unsigned i=0;i<b.vertexCount;i++){
+     const DM1ModernCreatureVertex *p=b.vertices+i;
+     CHECK(a.vertices[i].material==p->material);
+     CHECK(isfinite(p->x)&&isfinite(p->y)&&isfinite(p->z));
+     CHECK(fabsf(p->nx*p->nx+p->ny*p->ny+p->nz*p->nz-1)<0.001f);
+     CHECK(p->y>=0&&p->y<=1.801f);
+    }
+   }
+  }
+  CHECK(dm1_modern_creature_mesh_build(t,0.4f,&a));
   CHECK(dm1_modern_creature_mesh_build(t,2.2f,&b));
   if(t!=7)CHECK(a.vertexCount!=b.vertexCount||
      memcmp(a.vertices,b.vertices,a.vertexCount*sizeof(a.vertices[0]))!=0);

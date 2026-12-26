@@ -1,0 +1,15 @@
+#strike deform(shear,axis=z,dir=-y,factor=0.19)
+# G670. Hood, white beard, rope belt and open hands.
+width = 1
+hem = 0.376
+#include lords
+accent_beard = stem([(0,-0.181,1.516),(0,-0.222,1.437),(0,-0.251,1.329)],[0.129,0.115,0.031]) | move(s*0.046,0,0)
+accent_hood = face_ring(-0.169,1.585,0.162,0.192,0.189) | move(s*0.046,0,0)
+def sleeve(d) = stem([(d*0.183,0,1.314),(d*0.291,-0.04,1.224),(d*0.397,-0.092,0.946),(d*0.504,-0.227,0.918)],[0.127,0.134,0.127,0.152])
+body_sleeve_l = sleeve(1)
+body_sleeve_r = sleeve(-1)
+inst(stud(0.084,0.119,0.045),at=[(d*0.566,-0.313,0.943) for d in sides],name="dark_palm")
+inst(stud(0.018,0.081,0.022),at=[(d*0.581+j*0.029,-0.414,0.961) for d in sides for j in range(-2,3)],name="dark_digit")
+dark_belt = hoop(0,0,0.879,0.264,0.21,0.091)
+dark_cord = stem([(0,-0.214,0.898),(-0.043,-0.236,0.648),(0,-0.259,0.61)],[0.021,0.018,0.011]) | move(0,-0.142*hit,0)
+accent_hem = hoop(0,0,0.075,0.382,0.311,0.076)

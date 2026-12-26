@@ -1,0 +1,15 @@
+#strike deform(shear,axis=z,dir=-y,factor=0.27)
+#lod omit 0 vertebra|process|stud|tooth|tack|inlay|mark|distal|seam
+#lod dark_socket 220 orbit|darkness|gap
+#lod light_eye 80 watchfire
+#lod dark_shield 420 oak stave|leather|grip
+#lod accent_gear 700 boss|falchion|guard|rim|ray|pommel|quillon|fuller
+#lod body_skull 810 skull|mandible|ramus
+#lod body_bone 2330 .*
+def stalk(k) = k | deform(shear,axis=z,dir=x,factor=0.053*s)
+body_bone = stalk(load("@body_bone.obj"))
+body_skull = stalk(load("@body_skull.obj"))
+light_eye = stalk(load("@light_eye.obj"))
+dark_socket = stalk(load("@dark_socket.obj"))
+dark_shield = stalk(load("@dark_shield.obj"))
+accent_gear = stalk(load("@accent_gear.obj")) | deform(shear,axis=z,dir=-y,factor=0.14*hit)

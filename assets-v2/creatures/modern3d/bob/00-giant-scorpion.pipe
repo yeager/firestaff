@@ -1,0 +1,15 @@
+#strike deform(shear,axis=z,dir=-y,factor=0.18)
+#lod light_eye 164 eye
+#lod dark_edge 470 fang|mandible|sickle tooth|orbit|pupil|cutting tooth
+#lod accent_sting 730 curved sting|venom|tail
+#lod body_leg_l 700 left (leg|knee)
+#lod body_leg_r 700 right (leg|knee)
+#lod accent_chela 1210 sickle|pedipalp|claw|forearm|pincer
+#lod body_shell 1210 .*
+body_shell = load("@body_shell.obj")
+light_eye = load("@light_eye.obj")
+dark_edge = load("@dark_edge.obj")
+accent_chela = load("@accent_chela.obj")
+accent_sting = load("@accent_sting.obj") | rot(0,7*s,0,origin=(0,0,0.64)) | deform(shear,axis=z,dir=-y,factor=0.24*hit)
+body_leg_l = load("@body_leg_l.obj") | rot(0,0,s*6,origin=(0.56,0,0))
+body_leg_r = load("@body_leg_r.obj") | rot(0,0,s*6,origin=(-0.56,0,0))

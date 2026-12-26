@@ -1,0 +1,10 @@
+#strike deform(shear,axis=z,dir=-y,factor=0.087)
+# G603-G604. Raking roots, ridged bark and a domed mass of green foliage.
+body_trunk = revolve([(0,0.014),(0.374,0.014),(0.264,0.201),(0.234,0.472),(0.305,0.77),(0.232,0.961),(0.344,1.194),(0,1.197)],segs=17) | deform(noise,amount=0.043,scale=4,seed=5)
+body_roots = stem([(0.101,0,0.432),(0.268,0,0.216),(0.437,0.077,0.104),(0.735,0.041,0.019)],[0.136,0.103,0.071,0.011]) | radial(8) | scale(1+0.14*hit,1+0.08*hit,1)
+body_rootlets = stem([(0.233,0,0.197),(0.428,0.141,0.067),(0.535,0.238,0.011)],[0.07,0.038,0.004]) | radial(8)
+body_ridges = stem([(0.27,0.038,0.126),(0.225,0.012,0.473),(0.276,0.079,0.783),(0.243,0,0.975),(0.449,0,1.184)],[0.077,0.067,0.086,0.061,0.045]) | radial(9)
+dark_furrows = stem([(0.203,0.121,0.412),(0.217,0.18,0.677),(0.207,0.126,0.917)],[0.014,0.018,0.006]) | radial(9)
+accent_dome = icosphere(1,2) | scale(0.551,0.53,0.402) | move(0,0,1.418) | deform(noise,amount=0.036,scale=6,seed=8)
+inst(stud(0.149,0.146,0.151),at=[(0.459*cos(a),0.456*sin(a),1.308+0.031*sin(3*a)+0.041*s*cos(a)) for a in linspace(0,2*pi*12/13,13)],name="accent_bough")
+inst(stud(0.145,0.134,0.141),at=[(0.361*cos(a),0.361*sin(a),1.571+0.031*cos(4*a)+0.036*s*sin(a)) for a in linspace(0,2*pi*9/10,10)],name="accent_canopy")

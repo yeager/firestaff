@@ -1,0 +1,11 @@
+#strike deform(shear,axis=z,dir=-y,factor=0.26)
+#lod omit 0 fray|fold|stitch|nail|incisor
+#lod dark_recess 250 orbit|dark eye|cavity|open jaw|pupil
+#lod light_eye 120 iris
+#lod accent_binding 2160 wrap|binding|sling|sash|streamer
+#lod body_mummy 2420 .*
+def stagger(k) = k | deform(shear,axis=z,dir=x,factor=0.047*s)
+body_mummy = stagger(load("@body_mummy.obj")) | deform(shear,axis=z,dir=-y,factor=0.032*hit)
+accent_binding = stagger(load("@accent_binding.obj"))
+dark_recess = stagger(load("@dark_recess.obj"))
+light_eye = stagger(load("@light_eye.obj"))

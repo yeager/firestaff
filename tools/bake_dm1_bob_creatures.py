@@ -1,0 +1,334 @@
+#!/usr/bin/env python3
+"""Build the native DM1 mesh tables from Bob Pipe scenes using Bob 1.3.1."""
+import argparse
+import json
+import re
+from pathlib import Path
+import subprocess
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[1]
+SCENES = ROOT / "assets-v2/creatures/modern3d/bob"
+OUTPUT = ROOT / "src/engine/dm1_modern_creature_bob.inc"
+MATERIALS = ("body", "accent", "dark", "light")
+SCALE = 8192  # 13 fractional bits at authoring scale
+
+
+def simplify_parts(points, tris, budget):
+    """Allocate triangles by surface area so tiny ornaments cannot starve the torso."""
+    import fast_simplification
+    import numpy as np
+
+    pts, remap = np.unique(points, axis=0, return_inverse=True)
+    faces = remap[tris].astype(np.int32)
+    a, b, c = pts[faces].transpose(1, 0, 2)
+    areas = np.linalg.norm(np.cross(b - a, c - a), axis=1)
+    faces = faces[areas > 1e-12]
+    areas = areas[areas > 1e-12]
+    labels = np.arange(len(pts))
+    while True:
+        old = labels.copy()
+        lowest = labels[faces].min(axis=1)
+        for side in faces.T:
+            np.minimum.at(labels, side, lowest)
+        labels = labels[labels]
+        if np.array_equal(old, labels):
+            break
+    groups = labels[faces[:, 0]]
+    keys, counts = np.unique(groups, return_counts=True)
+    weights = np.bincount(groups, weights=areas)[keys] ** 0.72
+    order = np.argsort(-weights, kind="stable")[:max(1, budget // 20)]
+    weights = weights[order]
+    limits = np.minimum(counts[order], np.round(
+        (budget - 10 * len(order)) * weights / weights.sum() + 10).astype(int))
+    vertices, triangles, offset = [], [], 0
+    for key, limit in zip(keys[order], limits):
+        ids, local = np.unique(faces[groups == key].ravel(), return_inverse=True)
+        xyz = pts[ids]
+        indices = local.reshape(-1, 3).astype(np.int32)
+        if len(indices) > limit:
+            xyz, indices = fast_simplification.simplify(xyz, indices, target_count=int(limit), agg=7.0)
+        if len(indices) > max(20, limit * 1.15):
+            # Thin ornaments and open boundaries can block edge collapse.
+            # Coalesce neighbouring vertices while keeping the original scale.
+            span = np.maximum(np.ptp(xyz, axis=0), 1e-8)
+            for cells in (24, 16, 12, 8, 6, 5, 4, 3, 2, 1):
+                grid = np.round((xyz - xyz.min(axis=0)) * cells / span)
+                _, keep, inverse = np.unique(grid, axis=0, return_index=True,
+                                              return_inverse=True)
+                reduced = inverse[indices]
+                reduced = reduced[np.all(np.diff(np.sort(reduced, axis=1), axis=1), axis=1)]
+                if len(reduced) <= max(limit, 16) and len(reduced) >= 4:
+                    xyz, indices = xyz[keep], reduced
+                    break
+        vertices.append(xyz)
+        triangles.append(indices + offset)
+        offset += len(xyz)
+    return np.concatenate(vertices), np.concatenate(triangles)
+
+
+def study_lods(path, directory):
+    """Bob resolves all GLB node transforms before native LOD reduction.
+
+    The first matching #lod rule owns the part. Keep material seams and
+    separately posed groups independent during quadric edge collapse.
+    """
+    import fast_simplification
+    import numpy as np
+
+    if fast_simplification.__version__ != "0.2.0":
+        raise ValueError("Install fast-simplification==0.2.0 for the study LODs")
+    name = path.stem[3:]
+    glb = SCENES.parent / (name + "-blender") / (name + ".glb")
+    rules = [line.split(maxsplit=3)[1:] for line in path.read_text().splitlines()
+             if line.startswith("#lod ")]
+    groups = {key: ([], []) for key, _, _ in rules}
+    with tempfile.TemporaryDirectory(dir=directory) as work:
+        script = Path(work) / "study.pipe"
+        obj = script.with_suffix(".obj")
+        script.write_text(f'load("{glb}",parts=true)\n')
+        subprocess.run(["bob", "eval", "-q", "--strict", "--scene", "--out", obj,
+                        script], check=True)
+        offset = 0
+        with obj.open() as stream:
+            for line in stream:
+                if line.startswith("o "):
+                    part = line[2:].strip()
+                    key = next(k for k, _, regex in rules if re.search(regex, part, re.I))
+                    vertices, faces = groups[key]
+                    base = offset + 1 - len(vertices)
+                elif line.startswith("v "):
+                    vertices.append(line[2:])
+                    offset += 1
+                elif line.startswith("f "):
+                    a, b, c = map(int, line[2:].split())
+                    faces.append((a - base, b - base, c - base))
+    for key, budget, _ in rules:
+        if key == "omit":
+            continue
+        vertices, faces = groups[key]
+        if not faces:
+            raise ValueError(f"{name}: no GLB parts for {key}")
+        points = np.fromstring(" ".join(vertices), dtype=float, sep=" ").reshape(-1, 3)
+        tris = np.asarray(faces, dtype=np.int32)
+        if tris.min() < 0 or tris.max() >= len(points):
+            raise ValueError(f"{name}: invalid GLB part index")
+        points, tris = simplify_parts(points, tris, int(budget))
+        # Retain only triangles which survive the native fixed-point export.
+        a, b, c = np.round(points[tris] * SCALE).transpose(1, 0, 2)
+        tris = tris[np.any(np.cross(b - a, c - a), axis=1)]
+        keep, indices = np.unique(tris.ravel(), return_inverse=True)
+        with (directory / f"{path.stem}-{key}.obj").open("w") as stream:
+            np.savetxt(stream, points[keep], fmt="v %.8f %.8f %.8f")
+            np.savetxt(stream, indices.reshape(-1, 3) + 1, fmt="f %d %d %d")
+
+
+def assemble(path, directory):
+    if "#lod " in path.read_text():
+        study_lods(path, directory)
+    lines = [(SCENES / "common.pipe").read_text()]
+    for line in path.read_text().splitlines():
+        if line.startswith("#include "):
+            name = line.split()[1]
+            if name not in ("biped", "torso", "lords"):
+                raise ValueError(f"{path}: unknown Pipe fragment {name}")
+            line = (SCENES / (name + ".pipe")).read_text()
+        line = line.replace('load("@', 'load("' + path.stem + '-')
+        lines.append(line)
+    return "\n".join(lines) + "\n"
+
+
+def read_obj(path):
+    """Bob writes scene objects sequentially, with one-based global indices."""
+    parts, offset = {}, 0
+    for line in path.read_text().splitlines():
+        kind, *data = line.split()
+        if kind == "o":
+            name, = data
+            if name in parts:
+                raise ValueError(f"{name}: duplicate part")
+            positions, triangles = [], []
+            parts[name] = positions, triangles
+            base = offset + 1
+        elif kind == "v":
+            x, y, z = map(float, data)
+            point = tuple(round(v * SCALE) for v in (x, z, -y))
+            if max(map(abs, point)) > 32767:
+                raise ValueError(f"{name}: coordinate overflow")
+            positions.append(point)
+            offset += 1
+        elif kind == "f":
+            # Current scenes use convex caps, quads and triangles.
+            face = [int(i) - base for i in data]
+            if len(face) < 3 or min(face) < 0 or max(face) >= len(positions):
+                raise ValueError(f"{name}: invalid face")
+            for j in range(1, len(face) - 1):
+                triangles.extend((face[0], face[j], face[j + 1]))
+        elif kind != "#":
+            raise ValueError(f"Unexpected OBJ record {line}")
+    return parts
+
+
+def evaluate(script, gait, hit=0):
+    obj = script.with_suffix(".obj")
+    output = subprocess.check_output([
+        "bob", "eval", "--strict", "--scene", "--json", "--set", f"s={gait};hit={hit}",
+        "--out", obj.name, script.name], text=True, cwd=script.parent)
+    result = json.loads(output)
+    if any("almost touch" not in msg for msg in result.get("warnings", [])):
+        raise ValueError(f"{script}: {result['warnings']}")
+    imported = {line.split()[1] for line in script.read_text().splitlines()
+                if line.startswith("#lod ")}
+    for name, info in result["parts"].items():
+        if name in imported:
+            continue
+        if not info["watertight"] or info["volume"] <= 0:
+            raise ValueError(f"{script}: {name} has no closed volume")
+    parts = read_obj(obj)
+    if parts.keys() != result["parts"].keys():
+        raise ValueError(f"{script}: incomplete scene export")
+    return parts
+
+
+def rows(name, records, width=5):
+    lines = [f"static const {name}[] = {{"]
+    for i in range(0, len(records), width):
+        lines.append(" " + "".join("{" + ",".join(map(str, row)) + "},"
+                                   for row in records[i:i + width]))
+    return lines + ["};"]
+
+
+def strike_pose(script):
+    """Bob applies a final whole-body lunge about the lowest contact point."""
+    source = script.read_text().splitlines()
+    operation, = (line.split(maxsplit=1)[1] for line in source if line.startswith("#strike "))
+    parts = evaluate(script, 0, 1)
+    script.with_suffix(".obj").replace(script.with_suffix(".contact.obj"))
+    pose = script.with_suffix(".strike.pipe")
+    obj = pose.with_suffix(".obj")
+    pose.write_text(f'contact = load("{script.stem}.contact.obj")\npose = contact | {operation}\n')
+    subprocess.run(["bob", "eval", "-q", "--strict", "--scene", "--out", obj.name,
+                    pose.name], cwd=script.parent, check=True)
+    # Bob welds shared points on OBJ import. Match positions by their
+    # contact coordinates and keep the original per-part vertex indices.
+    exported = read_obj(obj)
+    before, after = exported["contact"][0], exported["pose"][0]
+    if len(before) != len(after) or any(a[:2] != b[:2] for a, b in zip(before, after)):
+        raise ValueError(f"{script}: forward shear changed point order")
+    moved = dict(zip(before, after))
+    result = {name: ([moved[p] for p in vertices], indices)
+              for name, (vertices, indices) in parts.items()}
+    return result
+
+
+def bake(directory):
+    sources = sorted(SCENES.glob("[0-9][0-9]-*.pipe"))
+    if [int(p.name[:2]) for p in sources] != list(range(27)):
+        raise ValueError("Expected one scene for each PC34 ID 00..26")
+    points, elements, parts, models = [], [], [], []
+    motions, topology = {}, {}
+    for path in sources:
+        script = directory / path.name
+        script.write_text(assemble(path, directory))
+        strike = strike_pose(script)
+        low, high, rest = (evaluate(script, s) for s in (-1, 1, 0))
+        if not rest or rest.keys() != low.keys() or rest.keys() != high.keys() or rest.keys() != strike.keys():
+            raise ValueError(f"{path}: mismatched gait parts")
+        first, start = len(points), len(parts)
+        count = 0
+        for name, (vertices, indices) in rest.items():
+            material = MATERIALS.index(name.split("_")[0])
+            if not vertices or not indices:
+                raise ValueError(f"{path}: empty {name}")
+            for sample in (low, high, strike):
+                xyz, faces = sample[name]
+                if faces != indices or len(xyz) != len(vertices):
+                    raise ValueError(f"{path}: {name} changes topology")
+            key = tuple(indices)
+            if key not in topology:
+                topology[key] = len(elements)
+                elements.extend(indices)
+            parts.append((material, len(vertices), topology[key], len(indices)))
+            count += len(indices)
+            for i, point in enumerate(vertices):
+                delta = tuple(sample[name][0][i][k] - point[k]
+                              for sample in (low, high, strike) for k in range(3))
+                if max(map(abs, delta)) > 32767:
+                    raise ValueError(f"{path}: {name} motion overflow")
+                points.append((*point, motions.setdefault(delta, len(motions))))
+        size = len(points) - first
+        if size > 4096 or count > 16384:
+            raise ValueError(f"{path}: mesh exceeds native capacity ({size}, {count//3})")
+        models.append((first, start, len(parts) - start))
+        print(f"{path.stem}: {size} vertices, {count // 3} triangles")
+    if len(elements) > 0xffffffff or max(len(points), len(parts), len(motions)) > 65535:
+        raise ValueError("Native table index overflow")
+    lines = ["/* Generated by tools/bake_dm1_bob_creatures.py using Bob 1.3.1. */",
+             f"#define BOB_SCALE {SCALE}.0f"]
+    lines += rows("BobModel bobModels", models)
+    lines += rows("BobPart bobParts", parts)
+    lines += ["static const uint16_t bobElements[] = {"]
+    for i in range(0, len(elements), 30):
+        lines.append(" " + ",".join(map(str, elements[i:i + 30])) + ",")
+    lines += ["};"]
+    lines += rows("BobPoint bobPoints", points)
+    lines += rows("BobMotion bobMotions", list(motions), 4)
+    return "\n".join(lines) + "\n"
+
+
+def color_scene(script, creature):
+    """Apply the native palette to standalone studio exports."""
+    source = (ROOT / "src/engine/dm1_modern_creature_mesh.c").read_text()
+    table = source.split("colors[27][6]={", 1)[1].split("};", 1)[0]
+    rows = re.findall(r"\{([0-9,]+)\}", table)
+    swatch = bytes(map(int, rows[creature].split(",")))
+    light = {8: "f42750", 19: "239fe2"}.get(creature, "f3b14f")
+    palette = dict(body=swatch[:3].hex(), accent=swatch[3:].hex(),
+                   dark="2589ca" if creature == 2 else "2c221d", light=light)
+    lines = []
+    for line in script.read_text().splitlines():
+        instance = re.search(r'name="(body|accent|dark|light)_', line)
+        part = instance or re.match(r"(body|accent|dark|light)_", line)
+        if part:
+            slot = part[1]
+            metal = 0.0
+            if slot in ("body", "accent"):
+                metal = {7: 0.18, 9: 0.18, 18: 0.8}.get(creature, 0)
+                rough = 0.28 if creature in (1, 3, 20) else 0.78
+            else:
+                rough = 0.23 if slot == "light" else 0.62
+            mat = (f' | mat("{slot}",color="#{palette[slot]}",'
+                   f'metallic={metal},roughness={rough})')
+            if instance:
+                line = line.replace(",at=", mat + ",at=", 1)
+            else:
+                line += mat
+        lines.append(line)
+    script.write_text("\n".join(lines) + "\n")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--check", action="store_true", help="reject stale tables")
+    parser.add_argument("--export", type=Path, help="directory for assembled Pipe and OBJ files")
+    args = parser.parse_args()
+    version = subprocess.check_output(["bob", "version"], text=True).splitlines()[0]
+    if version != "bob 1.3.1":
+        parser.error(f"Expected bob 1.3.1, got {version}")
+    if args.export:
+        args.export.mkdir(parents=True, exist_ok=True)
+        result = bake(args.export)
+        for source in sorted(SCENES.glob("[0-9][0-9]-*.pipe")):
+            color_scene(args.export / source.name, int(source.stem[:2]))
+    else:
+        with tempfile.TemporaryDirectory(dir=ROOT) as temp:
+            result = bake(Path(temp))
+    if args.check:
+        if result != OUTPUT.read_text():
+            parser.error(f"{OUTPUT.name} is stale")
+    else:
+        OUTPUT.write_text(result)
+
+
+if __name__ == "__main__":
+    main()

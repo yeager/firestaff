@@ -1,0 +1,14 @@
+#strike deform(shear,axis=z,dir=-y,factor=0.23)
+# G651. Shallow agitated pool at rest. The source strike is a tall splash.
+body_pool = icosphere(1,2) | scale(0.913,0.673,0.069) | move(0,0,0.066)
+body_swell = egg(0,0,0.094,0.601,0.437,0.153+0.031*s) | scale(1,1,1+0.86*hit) | move(0,0,0.059*0.86*hit)
+accent_foam = hoop(0,0,0.128,0.499,0.362,0.068) | deform(noise,amount=0.028,scale=6,seed=12)
+body_ripple = hoop(0,0,0.079,0.777,0.582,0.049)
+inst(stud(0.112,0.102,0.043),at=[(0.795*cos(a),0.543*sin(a),0.044) for a in linspace(0,2*pi*14/15,15)],name="accent_ripple")
+inst(stud(0.058,0.061,0.048),at=[(0.353*cos(a),0.224*sin(a),0.186+0.041*s*sin(a)) for a in linspace(0,2*pi*8/9,9)],name="accent_foamlet")
+inst(stud(0.029,0.031,0.047),at=[(0.273*cos(a),0.133*sin(a),0.277+0.048*s*cos(a)) for a in linspace(0,2*pi*4/5,5)],name="accent_spray")
+# Thin jets turn into a wall of spray on G652.
+def jet(d) = stem([(d*0.104,0,0.101),(d*0.127,0,0.234),(d*0.196,-0.031,0.397),(d*0.201,-0.063,0.627)],[0.043+hit*0.061,0.027+hit*0.072,0.018+hit*0.044,0.006+hit*0.018])
+body_spray_l = jet(1)
+body_spray_r = jet(-1)
+inst(stud(0.016,0.017,0.027),at=[(d*0.219,-0.047,0.721+0.036*s*d) for d in sides],name="accent_droplet")
