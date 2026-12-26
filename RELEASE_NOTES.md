@@ -5,6 +5,9 @@
 - DM2 DOS effects-level selection now requests the source confirmation sound
   when its sample is registered.
 - Prepare authenticated Modern DM1 floor-item mesh imports with source occlusion and sprite fallback. The item catalog awaits reviewed models.
+- Render Modern CSB Stone Golems with a volumetric, source-palette mesh and
+  a projected Tripo texture and an interpreted attack pose. Matched encounter
+  parity remains under review.
 
 - Reproject articulated Modern DM1 creature poses for temporal antialiasing
   and motion blur on CPU and GPU.

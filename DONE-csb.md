@@ -10192,12 +10192,13 @@ remain open.
 
 ## Tripo-derived Modern Skeleton
 
-The Modern Skeleton now uses a volumetric Tripo-derived mesh with 7,946
+The Modern Skeleton now uses a volumetric Tripo-derived mesh with 7,939
 triangles, a source-palette material atlas, and a procedural attack pose.
 ReDMCSB DUNVIEW.C F0115 selects the applicable attack aspect. The source
 F31 graphics remain in Original mode. The model was generated from a text
-description without uploading game media. The sword points downward in
-the neutral model, unlike the raised sword in the source art.
+description without uploading game media. The converter raises the
+connected sword blade around the grip to match the source front view.
+The converter also assigns dark material to the front eye sockets.
 
 The conversion script takes a local Tripo GLB and uses Blender and
 fast-simplification. Its generated table records the input SHA-256.
@@ -10208,3 +10209,46 @@ original dungeon scene. The probes check directional and attack changes
 and restoration. They do not prove matched emulator parity or natural
 encounter animation. The attack deformation and material boundaries
 remain interpreted approximations.
+
+## Tripo-derived Modern Stone Golem
+
+Modern renders creature type 9 as a volumetric 7,999-triangle mesh. The
+local Tripo export was generated from the F31 front aspect. ReDMCSB
+DUNGEON.C G0243 identifies graphic info 0x71B8, and DUNVIEW.C F0115
+selects the attack aspect from the active group state. The runtime keeps
+the source direction and attack selection and leans the torso and club
+forward during the attack. Original mode retains the source graphics.
+
+The Blender converter checks the geometry export SHA-256 and simplifies the
+whole surface to preserve continuous normals. It is reproducible with
+fast-simplification. A separately generated Tripo 2K albedo is projected
+from six directions onto a bounded 576 by 384 atlas. The encoder converts
+it to a grayscale table. Runtime colors follow the active F31 palette.
+The renderer estimates tangent normals and roughness from the atlas and
+uses mipmaps for the larger texture. The source does not contain PBR maps.
+Modern linearly filters scene color and detail, while source coverage is
+sampled at the original texel boundaries. Bundled high-resolution shared
+materials and HDR lighting load automatically when available. This also
+smooths the remaining source-textured surfaces, whose detail is still
+limited by the original atlas. Original mode is unchanged.
+
+The focused geometry test checks four directions, both poses, finite unit
+normals, UV bounds, palette validation, placement and deterministic output. F31E/J GL probes
+substitute the Golem into an original dungeon group and verify directional
+and attack changes and exact restoration on hardware and Mesa. This
+establishes the Modern draw path with original scene data. It does not
+establish a natural encounter or matched emulator parity. The generated
+shape, material masks and attack deformation remain interpretations of the
+source artwork.
+
+The bundled-material probe also verifies automatic HDR and material loading
+and exercises the Golem on FM Towns English and Japanese data. The Japanese
+probe passed on hardware and Mesa. Source coverage remains nearest sampled
+to preserve masked geometry. These checks do not establish full 3D coverage
+or eliminate the source resolution limit for objects without authored assets.
+
+The texture projection can be reproduced with
+`bake_tripo_golem_texture.py` in Blender and
+`encode_tripo_golem_texture.py` with NumPy, Pillow and SciPy. Both check
+the texture export hash. Projection can introduce seams or occlusion
+artifacts around the club and overlapping limbs.

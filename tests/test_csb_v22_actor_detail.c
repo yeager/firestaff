@@ -2,6 +2,7 @@
 
 #include <assert.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 int main(void)
@@ -92,6 +93,22 @@ int main(void)
         assert(!csb_v22_actor_detail_build(
             tall_albedo, sizeof(tall_albedo), 1, 102,
             tall_detail, sizeof(tall_detail)));
+    }
+    {
+        const size_t bytes = 576u * 384u * 4u;
+        uint8_t *large = malloc(bytes), *normal = malloc(bytes);
+        assert(large && normal);
+        for (size_t i = 0; i < bytes; i += 4) {
+            large[i] = large[i+1] = large[i+2] = (uint8_t)((i/4) % 256);
+            large[i+3] = 255;
+        }
+        assert(csb_v22_actor_detail_build(large, bytes, 576, 384, normal, bytes));
+        assert(normal[4*100] < 128 && normal[4*100+2] > 128);
+        assert(csb_v22_actor_detail_extend_border(
+            large, bytes, 576, 384, normal, bytes));
+        assert(!csb_v22_actor_detail_build(large, bytes, 575, 384, normal, bytes));
+        free(normal);
+        free(large);
     }
     puts("CSB V2.2 actor detail: source gradient, transparency, bounds ok");
     return 0;

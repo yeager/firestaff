@@ -2378,6 +2378,8 @@ int main(int argc, char **argv)
                 &viewport, profile, runtime, initial_palette,
                 view_projection, saved, pixels, WIDTH * 4,
                 &viewport_quads)) goto cleanup;
+        if (!write_capture(getenv("FIRESTAFF_CSB_V22_SKELETON_ATTACK_CAPTURE"),
+                           saved)) goto cleanup;
         for (i = 0; i < pixels; i += 4u)
             skeleton_attack_changed += memcmp(saved + i, first + i, 3u) != 0;
         skeleton->aspect[0] &= 0x7fu;
@@ -2410,12 +2412,42 @@ int main(int argc, char **argv)
         old_directions = golem->directions;
         golem->directions = (old_directions & ~3u) | 3u;
         record[4] = 9u; /* Source creature #09 on original C07 group. */
+        if (getenv("FIRESTAFF_CSB_V22_GOLEM_BUNDLED_CAPTURE")) {
+            CSB_V22_GLViewport bundle = {0};
+            SDL_unsetenv_unsafe("FIRESTAFF_CSB_HDRI");
+            SDL_unsetenv_unsafe("FIRESTAFF_CSB_PBR_DIR");
+            golem->directions = (old_directions & ~3u) |
+                ((runtime->party_dir + 2) & 3);
+            int drawn = csb_v22_gl_viewport_open(&bundle, WIDTH, HEIGHT,
+                                                  profile, initial_palette) &&
+                csb_v22_gl_viewport_draw(&bundle, profile, runtime,
+                    initial_palette, view_projection, saved, pixels,
+                    WIDTH * 4, &viewport_quads);
+            csb_v22_gl_viewport_close(&bundle);
+            SDL_setenv_unsafe("FIRESTAFF_CSB_HDRI", "", 1);
+            SDL_setenv_unsafe("FIRESTAFF_CSB_PBR_DIR", "", 1);
+            golem->directions = (old_directions & ~3u) | 3u;
+            if (!drawn || !write_capture(
+                    getenv("FIRESTAFF_CSB_V22_GOLEM_BUNDLED_CAPTURE"), saved))
+                goto cleanup;
+        }
         if (!csb_v22_gl_viewport_draw(
                 &viewport, profile, runtime, initial_palette,
                 view_projection, first, pixels, WIDTH * 4,
                 &viewport_quads) ||
             !write_capture(getenv("FIRESTAFF_CSB_V22_GOLEM_CAPTURE"), first))
             goto cleanup;
+        if (getenv("FIRESTAFF_CSB_V22_GOLEM_FRONT_CAPTURE")) {
+            golem->directions = (old_directions & ~3u) |
+                ((runtime->party_dir + 2) & 3);
+            if (!csb_v22_gl_viewport_draw(
+                    &viewport, profile, runtime, initial_palette,
+                    view_projection, saved, pixels, WIDTH * 4,
+                    &viewport_quads) ||
+                !write_capture(getenv("FIRESTAFF_CSB_V22_GOLEM_FRONT_CAPTURE"),
+                               saved)) goto cleanup;
+            golem->directions = (old_directions & ~3u) | 3u;
+        }
         for (i = 0; i < pixels; i += 4u)
             golem_changed += memcmp(first + i, second + i, 3u) != 0;
         golem->directions = (old_directions & ~3u) | 0u;
@@ -2450,7 +2482,7 @@ int main(int argc, char **argv)
                 view_projection, first, pixels, WIDTH * 4,
                 &viewport_quads) ||
             memcmp(first, second, pixels) != 0) goto cleanup;
-        printf("CSB V2.2 original Stone Golem: front_delta=%zu side_delta=%zu back_delta=%zu attack_delta=%zu restored=yes\n",
+        printf("CSB V2.2 Tripo Stone Golem on original F31 scene: front_delta=%zu side_delta=%zu back_delta=%zu attack_delta=%zu restored=yes\n",
                golem_changed, golem_side_changed,
                golem_back_changed, golem_attack_changed);
     }

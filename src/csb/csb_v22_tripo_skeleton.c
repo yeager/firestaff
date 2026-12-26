@@ -25,12 +25,22 @@ static void pose_vertex(const CSB_TripoVertex *v, int delta, int attack, float p
     float x = v->x, y = v->y, z = v->z;
     if (attack) {
         /* F0115 selects the attack aspect when the live aspect has bit 7.
-         * Bend the sword arm forward around the shoulder for the 3D pose. */
-        float weight = fminf(1, fmaxf(0, (-x - 0.075f) / 0.10f));
-        float angle = -1.65f * weight;
-        float dy = y - 0.68f, dz = z;
-        y = 0.68f + cosf(angle)*dy - sinf(angle)*dz;
-        z = sinf(angle)*dy + cosf(angle)*dz;
+         * Turn the raised blade at the grip, then bring the arm forward
+         * around the shoulder. The body and shield remain in their pose. */
+        float blade = fminf(1, fmaxf(0, (-0.25f - x) / 0.08f)) *
+                      fminf(1, fmaxf(0, (y - 0.42f) / 0.07f));
+        float angle = 1.30f * blade;
+        float dy = y - 0.44f, dz = z - 0.02f;
+        y = 0.44f + cosf(angle)*dy - sinf(angle)*dz;
+        z = 0.02f + sinf(angle)*dy + cosf(angle)*dz;
+        {
+            float weight = fminf(1, fmaxf(0, (-x - 0.075f) / 0.10f));
+            angle = -0.90f * weight;
+            dy = y - 0.68f;
+            dz = z;
+            y = 0.68f + cosf(angle)*dy - sinf(angle)*dz;
+            z = sinf(angle)*dy + cosf(angle)*dz;
+        }
     }
     p[0] = cosine[delta]*x + sine[delta]*z;
     p[1] = y;
