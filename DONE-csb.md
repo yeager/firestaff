@@ -10114,3 +10114,22 @@ code and passes with the correction. The original F31E/J test checks opaque side
 and winding across 78 aspects per edition. This verifies texture
 ownership for bounded meshes. Interactive close-up inspection remains
 open, and coarse extrusion is still an interpretation of the source art.
+
+## CSB Modern map-selected door materials
+
+The live 3D scene now reads the door type from the source DOOR record
+and selects DoorSet0 or DoorSet1 from the active map. D1 panels and
+destroyed panels use the corresponding F31 source item instead of
+always using set 0. ReDMCSB DUNVIEW.C F0096 loads each set from M633
+with a stride of C003, and F0111 selects the set by DOOR.Type.
+
+The local draw-packet test covers all four sets and rejects invalid
+selectors. F31E/J original-media tests compare each panel and destroyed
+mask alpha against decoded source pixels. The original dungeon test
+exercises both map selectors with all four values on an authentic door
+record. AMD and Mesa GL probes passed for both editions.
+
+The shared finished iron-door material still applies only to set 0.
+Other sets retain their source-derived albedo and estimated detail.
+Interactive matched emulator review and distinct authored materials for
+the other sets remain open.

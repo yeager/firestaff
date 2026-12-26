@@ -34,8 +34,8 @@ static uint8_t *read_bounded(const char *path, size_t *out_size)
 
 int main(int argc, char **argv)
 {
-    static const int expected_width[] = {224, 224, 160, 96, 139, 144, 32, 96};
-    static const int expected_height[] = {97, 39, 111, 88, 24, 24, 32, 88};
+    static const int expected_width[] = {224, 224, 160, 96, 139, 144, 32, 96, 96, 96, 96, 96, 96, 96};
+    static const int expected_height[] = {97, 39, 111, 88, 24, 24, 32, 88, 88, 88, 88, 88, 88, 88};
     uint8_t *graphics, *executable;
     uint8_t palette[256][3];
     uint8_t light3[256][3];
@@ -118,7 +118,36 @@ int main(int argc, char **argv)
         for (index = 3; index < CSB_V22_F31_ATLAS_RGBA_BYTES; index += 4) {
             opaque += atlas[index] == 255;
         }
-        if (opaque != 61634u) {
+        /* The original eight rectangles retain their previous 61634 opaque
+         * pixels. Each additional door uses its own source transparency. */
+        size_t expected_opaque = 61634u;
+        static const int dx[3] = {1, 99, 197};
+        for (int set = 0; set < 3; ++set) {
+            uint8_t door[96u * 88u], mask[96u * 88u];
+            CSB_V1_FmtownsItemDecodeReceipt receipt;
+            if (!csb_v1_fmtowns_graphics_decode_item(graphics, graphics_size,
+                    251u + 3u * (unsigned)set, door, sizeof(door), &receipt) ||
+                receipt.width != 96 || receipt.height != 88 ||
+                !csb_v1_fmtowns_graphics_decode_item(graphics, graphics_size,
+                    439u, mask, sizeof(mask), &receipt) ||
+                receipt.width != 96 || receipt.height != 88) return 1;
+            for (int y = 0; y < 88; ++y) {
+                for (int x = 0; x < 96; ++x) {
+                    size_t src = (size_t)(87 - y) * 96u + (unsigned)x;
+                    int a = atlas[((size_t)(257 + y) * CSB_V22_F31_ATLAS_WIDTH +
+                                   dx[set] + x) * 4u + 3u] != 0;
+                    int b = atlas[((size_t)(346 + y) * CSB_V22_F31_ATLAS_WIDTH +
+                                   dx[set] + x) * 4u + 3u] != 0;
+                    if (a != (door[src] != 10u) ||
+                        b != (door[src] != 10u && mask[src] != 10u)) {
+                        fputs("FAIL: additional door source alpha\n", stderr);
+                        return 1;
+                    }
+                    expected_opaque += (size_t)(a + b);
+                }
+            }
+        }
+        if (opaque != expected_opaque) {
             fprintf(stderr, "FAIL: original atlas opaque count %zu\n", opaque);
             free(graphics); free(executable); free(pixels); free(atlas); free(detail);
             return 1;
@@ -192,7 +221,7 @@ int main(int argc, char **argv)
                 return 1;
             }
         }
-        printf("original F31 atlas: 512x256 opaque=%zu\n", opaque);
+        printf("original F31 atlas: 512x512 opaque=%zu\n", opaque);
     }
     if (!csb_v22_fmtowns_estimate_detail_atlas(
             atlas, CSB_V22_F31_ATLAS_RGBA_BYTES, rects, detail,
@@ -225,7 +254,10 @@ int main(int argc, char **argv)
                 return 1;
             }
         }
-        if (estimated != 61634u || changed_normal < 1000u ||
+        size_t opaque_count = 0;
+        for (index = 3; index < CSB_V22_F31_ATLAS_RGBA_BYTES; index += 4)
+            opaque_count += atlas[index] == 255u;
+        if (estimated != opaque_count || changed_normal < 1000u ||
             changed_roughness < 1000u) {
             fputs("FAIL: original source detail lacks variation\n", stderr);
             return 1;

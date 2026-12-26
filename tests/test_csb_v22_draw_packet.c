@@ -15,8 +15,8 @@ int main(void)
     memset(&mesh, 0, sizeof(mesh));
     memset(rects, 0, sizeof(rects));
     for (surface = 0; surface < CSB_V22_F31_SURFACE_COUNT; ++surface) {
-        rects[surface].u0 = (float)surface / 8.0f;
-        rects[surface].u1 = (float)(surface + 1) / 8.0f;
+        rects[surface].u0 = (float)surface / 16.0f;
+        rects[surface].u1 = (float)(surface + 1) / 16.0f;
         rects[surface].v0 = 0.125f;
         rects[surface].v1 = 0.25f;
         rects[surface].width = 1;
@@ -42,7 +42,23 @@ int main(void)
         assert(v[4] == rects[family[surface]].v0);
         assert(v[7] == 1.0f);
     }
+    for (int set = 0; set < 4; ++set) {
+        static const int intact[] = {3, 8, 9, 10};
+        static const int destroyed[] = {7, 11, 12, 13};
+        mesh.quad_count = 2;
+        mesh.quads[0].surface = CSB_V22_MESH_DOOR;
+        mesh.quads[1].surface = CSB_V22_MESH_DOOR_DESTROYED;
+        mesh.quads[0].door_set = mesh.quads[1].door_set = set;
+        assert(csb_v22_draw_packet_build(&mesh, rects, &packet));
+        assert(packet.vertices[3] == rects[intact[set]].u0);
+        assert(packet.vertices[6 * CSB_V22_DRAW_VERTEX_FLOATS + 3] ==
+               rects[destroyed[set]].u0);
+    }
     before = packet;
+    mesh.quads[0].door_set = 4;
+    assert(!csb_v22_draw_packet_build(&mesh, rects, &packet));
+    assert(memcmp(&packet, &before, sizeof(packet)) == 0);
+    mesh.quads[0].door_set = 0;
     mesh.quads[0].surface = (CSB_V22_MeshSurface)11;
     assert(!csb_v22_draw_packet_build(&mesh, rects, &packet));
     assert(memcmp(&packet, &before, sizeof(packet)) == 0);

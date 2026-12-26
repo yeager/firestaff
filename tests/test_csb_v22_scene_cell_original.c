@@ -180,7 +180,7 @@ int main(void)
                         return 1;
                     }
                     if (!csb_v22_scene_mesh_build(&snapshot, &mesh) ||
-                        mesh.quad_count != 78) {
+                        mesh.quad_count != 79) {
                         fputs("FAIL: original closed-door view mesh\n",
                               stderr);
                         csb_v1_dungeon_free(&dungeon);
@@ -204,13 +204,46 @@ int main(void)
                         runtime->party_dir = facing;
                         if (!csb_v22_live_scene_build_pc34(
                                 runtime, &live_snapshot, &live_mesh) ||
-                            live_mesh.quad_count != 78 ||
+                            live_mesh.quad_count != 79 ||
                             live_snapshot.cells[3].door_state != (raw & 7) ||
                             live_snapshot.cells[3].door_vertical != 1) {
                             fputs("FAIL: active runtime door scene\n", stderr);
                             free(runtime);
                             csb_v1_dungeon_free(&dungeon);
                             return 1;
+                        }
+                        /* Exercise both map selectors against the original
+                         * door record, including non-default source sets. */
+                        {
+                            int thing = csb_v1_dungeon_get_first_thing(
+                                &dungeon, level, door_x, door_y);
+                            int record_type, record_size;
+                            const uint8_t *record = csb_v1_dungeon_get_thing_record(
+                                &dungeon, (uint16_t)thing, &record_type, NULL,
+                                &record_size);
+                            int old0 = dungeon.map_door_set0[level];
+                            int old1 = dungeon.map_door_set1[level];
+                            if (!record || record_type != 0 || record_size < 4) return 1;
+                            for (int set = 0; set < 4; ++set) {
+                                int expected = (record[2] & 1) ? (set + 1) % 4 : set;
+                                int seen = 0;
+                                dungeon.map_door_set0[level] = set;
+                                dungeon.map_door_set1[level] = (set + 1) % 4;
+                                if (!csb_v22_live_scene_build_pc34(
+                                        runtime, &live_snapshot, &live_mesh)) return 1;
+                                for (int q = 0; q < live_mesh.quad_count; ++q) {
+                                    const CSB_V22_MeshQuad *quad = &live_mesh.quads[q];
+                                    if (quad->source_square == 3 &&
+                                        (quad->surface == CSB_V22_MESH_DOOR ||
+                                         quad->surface == CSB_V22_MESH_DOOR_DESTROYED)) {
+                                        if (quad->door_set != expected) return 1;
+                                        ++seen;
+                                    }
+                                }
+                                if (!seen) return 1;
+                            }
+                            dungeon.map_door_set0[level] = old0;
+                            dungeon.map_door_set1[level] = old1;
                         }
                         free(runtime);
                     }
@@ -258,7 +291,7 @@ int main(void)
                                     side.cells[other].door_state = -1;
                                 }
                                 if (!csb_v22_scene_mesh_build(&side, &mesh) ||
-                                    mesh.quad_count != 44 ||
+                                    mesh.quad_count != 45 ||
                                     mesh.quads[i * 2].source_square != i ||
                                     mesh.quads[i * 2].surface !=
                                         CSB_V22_MESH_STAIR_TREAD ||

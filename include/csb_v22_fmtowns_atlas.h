@@ -7,7 +7,7 @@
 #include <stdint.h>
 
 #define CSB_V22_F31_ATLAS_WIDTH 512
-#define CSB_V22_F31_ATLAS_HEIGHT 256
+#define CSB_V22_F31_ATLAS_HEIGHT 512
 #define CSB_V22_F31_ATLAS_RGBA_BYTES \
     (CSB_V22_F31_ATLAS_WIDTH * CSB_V22_F31_ATLAS_HEIGHT * 4)
 
@@ -16,7 +16,7 @@ typedef struct CSB_V22_AtlasRect {
     int width, height;
 } CSB_V22_AtlasRect;
 
-/* In-memory source albedo atlas for floor, ceiling, D1C wall, door-set-0
+/* In-memory source albedo atlas for floor, ceiling, D1C wall, door sets 0 through 3
  * panel, visible/invisible D1C pit, teleporter field and masked destroyed
  * door images, in CSB_V22_F31Surface order. Door and field color 10 become
  * transparent alpha; the source C15 mask also cuts holes in destroyed doors.

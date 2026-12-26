@@ -127,11 +127,11 @@ int csb_v22_fmtowns_build_albedo_atlas(
     CSB_V22_AtlasRect output_rects[CSB_V22_F31_SURFACE_COUNT])
 {
     static const int x[CSB_V22_F31_SURFACE_COUNT] =
-        {1, 227, 1, 163, 261, 261, 410, 410};
+        {1, 227, 1, 163, 261, 261, 410, 410, 1, 99, 197, 1, 99, 197};
     static const int y[CSB_V22_F31_SURFACE_COUNT] =
-        {1, 1, 100, 100, 100, 127, 100, 134};
+        {1, 1, 100, 100, 100, 127, 100, 134, 257, 257, 257, 346, 346, 346};
     uint8_t field_indexed[32u * 32u];
-    uint8_t door_indexed[96u * 88u];
+    uint8_t door_indexed[4][96u * 88u];
     uint8_t destroyed_mask[96u * 88u];
     CSB_V1_FmtownsItemDecodeReceipt field_receipt;
     CSB_V1_FmtownsItemDecodeReceipt door_receipt;
@@ -156,18 +156,33 @@ int csb_v22_fmtowns_build_albedo_atlas(
             sizeof(field_indexed), &field_receipt) ||
         field_receipt.width != 32 || field_receipt.height != 32 ||
         !csb_v1_fmtowns_graphics_decode_item(
-            graphics, graphics_size, 248u, door_indexed,
-            sizeof(door_indexed), &door_receipt) ||
-        door_receipt.width != 96 || door_receipt.height != 88 ||
-        !csb_v1_fmtowns_graphics_decode_item(
             graphics, graphics_size, 439u, destroyed_mask,
             sizeof(destroyed_mask), &mask_receipt) ||
         mask_receipt.width != 96 || mask_receipt.height != 88) {
         free(next); free(pixels);
         return 0;
     }
+    for (surface = 0; surface < 4; ++surface) {
+        /* F0096 loads M633 + DoorSet * C003; F0111 selects D1 at +2. */
+        if (!csb_v1_fmtowns_graphics_decode_item(
+                graphics, graphics_size, 248u + 3u * (unsigned)surface,
+                door_indexed[surface], sizeof(door_indexed[surface]),
+                &door_receipt) || door_receipt.width != 96 ||
+            door_receipt.height != 88) {
+            free(next); free(pixels);
+            return 0;
+        }
+    }
     for (surface = 0; surface < CSB_V22_F31_SURFACE_COUNT; ++surface) {
         int width, height, row, column;
+        int door_set = surface == CSB_V22_F31_DOOR_D1C_SET0 ||
+                       surface == CSB_V22_F31_DOOR_DESTROYED_D1C_SET0 ? 0 :
+                       surface >= CSB_V22_F31_DOOR_DESTROYED_D1C_SET1 ?
+                       surface - CSB_V22_F31_DOOR_DESTROYED_D1C_SET1 + 1 :
+                       surface >= CSB_V22_F31_DOOR_D1C_SET1 ?
+                       surface - CSB_V22_F31_DOOR_D1C_SET1 + 1 : -1;
+        int destroyed = surface == CSB_V22_F31_DOOR_DESTROYED_D1C_SET0 ||
+                        surface >= CSB_V22_F31_DOOR_DESTROYED_D1C_SET1;
         if (!csb_v22_fmtowns_material_from_graphics(
                 graphics, graphics_size, (CSB_V22_F31Surface)surface,
                 palette_rgb6, pixels, 224u * 136u, &width, &height) ||
@@ -198,11 +213,8 @@ int csb_v22_fmtowns_build_albedo_atlas(
                     int transparent =
                         (surface == CSB_V22_F31_TELEPORTER_FIELD &&
                          field_indexed[source] == 10u) ||
-                        ((surface == CSB_V22_F31_DOOR_D1C_SET0 ||
-                          surface == CSB_V22_F31_DOOR_DESTROYED_D1C_SET0) &&
-                         door_indexed[source] == 10u) ||
-                        (surface == CSB_V22_F31_DOOR_DESTROYED_D1C_SET0 &&
-                         destroyed_mask[source] == 10u);
+                        (door_set >= 0 && door_indexed[door_set][source] == 10u) ||
+                        (destroyed && destroyed_mask[source] == 10u);
                     next[destination + 3u] = transparent ? 0u : 255u;
                 }
             }

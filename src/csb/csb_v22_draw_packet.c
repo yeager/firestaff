@@ -49,6 +49,19 @@ int csb_v22_draw_packet_build(
         const CSB_V22_MeshQuad *source = &mesh->quads[quad];
         int family = surface_family(source->surface);
         const CSB_V22_AtlasRect *rect;
+        if (source->surface == CSB_V22_MESH_DOOR ||
+            source->surface == CSB_V22_MESH_DOOR_DESTROYED) {
+            static const int intact[] = {CSB_V22_F31_DOOR_D1C_SET0,
+                CSB_V22_F31_DOOR_D1C_SET1, CSB_V22_F31_DOOR_D1C_SET2,
+                CSB_V22_F31_DOOR_D1C_SET3};
+            static const int destroyed[] = {CSB_V22_F31_DOOR_DESTROYED_D1C_SET0,
+                CSB_V22_F31_DOOR_DESTROYED_D1C_SET1,
+                CSB_V22_F31_DOOR_DESTROYED_D1C_SET2,
+                CSB_V22_F31_DOOR_DESTROYED_D1C_SET3};
+            if (source->door_set < 0 || source->door_set > 3) return 0;
+            family = source->surface == CSB_V22_MESH_DOOR
+                ? intact[source->door_set] : destroyed[source->door_set];
+        }
         int triangle_vertex;
         if (family < 0) return 0;
         rect = &rects[family];
