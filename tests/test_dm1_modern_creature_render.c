@@ -17,6 +17,7 @@ static int checkEmission;
 enum { W = 448, H = 272, N = W * H };
 static Dm1ModernScene scene;
 static float hdr[N * 3], depth[N], normal[N * 3], velocity[N * 2];
+static float previousNormal[N * 3];
 static uint16_t material[N];
 static uint8_t mask[224 * 136 * 4];
 
@@ -107,6 +108,20 @@ int main(void)
         if (count < 20) {
             fprintf(stderr, "Creature %d has invalid volume coverage (%u)\n",
                     type, count);
+            return 1;
+        }
+    }
+    if (!render(10, 3, 0)) return 1;
+    memcpy(previousNormal, normal, sizeof(normal));
+    scene.creatureMeshDetailStrength = 0.8f;
+    if (!render(10, 3, 0)) return 1;
+    {
+        unsigned changed = 0;
+        for (int i = 0; i < N; ++i)
+            if (material[i] == 6 &&
+                fabsf(previousNormal[i*3] - normal[i*3]) > 0.0001f) ++changed;
+        if (!changed) {
+            fputs("Creature normal map was not applied\n", stderr);
             return 1;
         }
     }

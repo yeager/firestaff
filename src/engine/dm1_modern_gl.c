@@ -345,6 +345,9 @@ static const char fragment_shader[]=
  " else sprite=texture(spriteMaps,vec3(vUv,vSpriteLayer));\n"
  " if(sprite.a<0.5)discard;if(vTint> -1.5)albedo*=pow(sprite.rgb,vec3(2.2));}\n"
  " vec3 mapNormal=(vSpriteLayer< -1.5||vTint< -1.5)?vec3(0,0,1):texture(normalMaps,vec3(uv,layer)).rgb*2.0-1.0;\n"
+ " if(vTint< -1.5&&vSpriteLayer>=0.0&&meshDetailStrength>0.0){\n"
+ " vec2 detail=texture(normalMaps,vec3(vUv*8.0,4.0)).rg*2.0-1.0;\n"
+ " mapNormal=normalize(vec3(detail*meshDetailStrength,1.0));}\n"
  " vec3 detail=vec3(0.5,0.5,0.5);\n"
  " if(vSpriteLayer< -1.5&&meshDetailStrength>0.0){\n"
  " vec3 w=abs(n);w/=max(w.x+w.y+w.z,0.0001);\n"
@@ -356,6 +359,9 @@ static const char fragment_shader[]=
  " vec3 bitangent=cross(n,tangent); n=normalize(tangent*mapNormal.x+bitangent*mapNormal.y+n*mapNormal.z);\n"
  " vec3 l=normalize(lightDirection); vec3 h=normalize(v+l);\n"
  " float rough=clamp((vSpriteLayer< -1.5||vTint< -1.5)?vProperties.x:texture(roughnessMaps,vec3(uv,layer)).r,0.04,1.0);\n"
+ " if(vTint< -1.5&&vSpriteLayer>=0.0&&meshDetailStrength>0.0){\n"
+ " float detail=texture(roughnessMaps,vec3(vUv*8.0,4.0)).r;\n"
+ " rough=clamp(rough*(1.0+meshDetailStrength*(detail-0.82)/0.82),0.04,1.0);}\n"
  " if(vSpriteLayer< -1.5)rough=clamp(rough*(1.0+(detail.b*2.0-1.0)*meshDetailStrength*0.4),0.04,1.0);\n"
  " float metal=clamp(vProperties.y,0.0,1.0); vec3 base=(vSpriteLayer< -1.5||vTint< -1.5)?vColor:sourceColor*albedo;\n"
  " float nl=max(dot(n,l),0.0),nv=max(dot(n,v),0.001),nh=max(dot(n,h),0.0),vh=max(dot(v,h),0.0);\n"
@@ -1276,11 +1282,21 @@ static int append_creature_mesh(const Dm1ModernScene *scene,
  if(scale<=0.0f)goto done;
  for(unsigned i=0;i<mesh->indexCount;i++){
   const DM1ModernCreatureVertex *point;
+  const DM1ModernCreatureVertex *triangle[3];
   DM1ModernCreatureMaterial material;
-  float position[3],normal[3];
+  float position[3],normal[3],u;
   GlVertex v;
   if(mesh->indices[i]>=mesh->vertexCount)goto done;
   point=&mesh->vertices[mesh->indices[i]];
+  for(unsigned k=0;k<3;k++){
+   unsigned index=mesh->indices[(i/3u)*3u+k];
+   if(index>=mesh->vertexCount)goto done;
+   triangle[k]=&mesh->vertices[index];
+  }
+  u=point->u;
+  if(fmaxf(triangle[0]->u,fmaxf(triangle[1]->u,triangle[2]->u))-
+     fminf(triangle[0]->u,fminf(triangle[1]->u,triangle[2]->u))>0.5f&&u<0.5f)
+   u+=1.0f;
   if(!dm1_modern_creature_material(p->sourceCreatureType,point->material,&material))
    goto done;
   dm1_creature_transform(p,point,scale,position,normal);
@@ -1290,7 +1306,7 @@ static int append_creature_mesh(const Dm1ModernScene *scene,
   v.emissiveR=material.emissive[0];v.emissiveG=material.emissive[1];
   v.emissiveB=material.emissive[2];
   v.roughness=point->roughness;v.metallic=material.metallic;
-  v.u=point->u;v.v=point->v;v.spriteLayer=layer;v.tint=-2.0f;
+  v.u=u;v.v=point->v;v.spriteLayer=layer;v.tint=-2.0f;
   v.modelX=(float)p->sourceMaskX;v.modelY=(float)(p->sourceMaskY-33);
   v.modelZ=(float)(p->sprite.width+256*p->sprite.height);
   v.previousX=position[0]+p->previousX-p->x;

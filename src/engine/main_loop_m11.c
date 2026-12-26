@@ -3237,6 +3237,8 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     /* Modern scene primitives cast a subtle floor contact shadow on both
      * backends. Classic presentation remains unchanged. */
     scene.primitiveContactShadowStrength = 0.6f;
+    /* Subtle tiled normal and roughness detail on volumetric creatures. */
+    scene.creatureMeshDetailStrength = 0.8f;
     /* The built-in synthetic environment is shared by CPU and GPU.
      * Preview bundles can replace it below. */
     if (!atriumAttempted) {

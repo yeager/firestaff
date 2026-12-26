@@ -682,6 +682,10 @@ static void shade(const Dm1ModernScene *s,unsigned id,const float geometryN[3],
   bitangent[1]=geometryN[2]*tangent[0]-geometryN[0]*tangent[2];
   bitangent[2]=geometryN[0]*tangent[1]-geometryN[1]*tangent[0];
   for(c=0;c<3;c++)mapped[c]=n[c]/127.5f-1.0f;
+  if(override){
+   mapped[0]*=limit(s->creatureMeshDetailStrength,0.0f,1.0f);
+   mapped[1]*=limit(s->creatureMeshDetailStrength,0.0f,1.0f);
+  }
   for(c=0;c<3;c++)normal[c]=tangent[c]*mapped[0]+bitangent[c]*mapped[1]+geometryN[c]*mapped[2];
   unit(normal);
  }
@@ -886,6 +890,10 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
    goto done;
   a=&vertices[mesh->indices[i]];b=&vertices[mesh->indices[i+1]];
   c=&vertices[mesh->indices[i+2]];
+  float au=a->u,bu=b->u,cu=c->u;
+  if(fmaxf(au,fmaxf(bu,cu))-fminf(au,fminf(bu,cu))>0.5f){
+   if(au<0.5f)au+=1.0f;if(bu<0.5f)bu+=1.0f;if(cu<0.5f)cu+=1.0f;
+  }
   area=creature_edge(a,b,c->x,c->y);
   if(fabsf(area)<0.00001f)continue;
   left=(int)floorf(fminf(a->x,fminf(b->x,c->x)));
@@ -921,7 +929,16 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
    unit(normal);unit(view);
    mat.roughness=wa*a->roughness+wb*b->roughness+wc*c->roughness;
    mat.metallic=wa*a->metallic+wb*b->metallic+wc*c->metallic;
-   shade(s,p->materialId,normal,view,position,0.0f,0.0f,distance,
+   float u=(wa*au+wb*bu+wc*cu)*8.0f;
+   float v=(wa*a->v+wb*b->v+wc*c->v)*8.0f;
+   if(s->creatureMeshDetailStrength>0.0f){
+    const Dm1ModernMaterial *detail=&s->materials[4];
+    const uint8_t *rough=texel(&detail->roughnessMap,u,v);
+    float strength=limit(s->creatureMeshDetailStrength,0.0f,1.0f);
+    mat.normal=detail->normal;
+    if(rough)mat.roughness*=1.0f+strength*(rough[0]/255.0f-0.82f)/0.82f;
+   }
+   shade(s,p->materialId,normal,view,position,u,v,distance,
          pointShadow,NULL,color,normal,cache,&mat,emissive);
    for(int k=0;k<3;k++){
     frame->hdrRgb[at*3+k]=color[k];frame->normalXyz[at*3+k]=normal[k];
