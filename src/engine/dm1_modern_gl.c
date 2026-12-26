@@ -291,6 +291,7 @@ static const char fragment_shader[]=
  "uniform sampler2D sourceSurfaceMap; uniform int sourceSurfaceActive;\n"
  "uniform sampler2D sourceOrnamentMap; uniform int sourceOrnamentActive;\n"
  "uniform vec3 sourceWallColor,sourceFloorColor,sourceCeilingColor;\n"
+ "uniform float sourceCeilingBounce;\n"
  "uniform float pointShadowSoftness;\n"
  "void main(){ vec3 n=normalize(vNormal);\n"
  " float sourceMaterial=round(vProperties.z); vec2 uv=vUv; vec3 sourceColor=vColor;\n"
@@ -346,6 +347,7 @@ static const char fragment_shader[]=
  " vec3 envDiffuse=texture(diffuseEnvironmentMap,diffuseUv).rgb;\n"
  " vec2 brdf=texture(brdfMap,vec2(nv,rough)).rg;\n"
  " linear+=envDiffuse*base*(1.0-metal)*0.55+envSpec*(f0*brdf.x+brdf.y);\n"
+ " if(sourceMaterial==7.0)linear+=base*max(sourceCeilingBounce,0.0);\n"
  " vec3 pointVector=pointPosition-vWorldPosition; float pointDistance=length(pointVector);\n"
  " if(pointIntensity>0.0&&pointRadius>0.0&&pointDistance>0.0001&&pointDistance<pointRadius){\n"
  " float falloff=1.0-pointDistance/pointRadius;\n"
@@ -1477,6 +1479,7 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
  uniform3(g,state->program,"sourceWallColor",scene->materials[0].baseColor);
  uniform3(g,state->program,"sourceFloorColor",scene->materials[1].baseColor);
  uniform3(g,state->program,"sourceCeilingColor",scene->materials[7].baseColor);
+ uniform1(g,state->program,"sourceCeilingBounce",scene->sourceCeilingBounce);
  uniform_integer(g,state->program,"meshDetailMap",7);
  uniform1(g,state->program,"meshDetailStrength",
           fmaxf(0.0f,fminf(1.0f,scene->creatureMeshDetailStrength)));

@@ -3652,9 +3652,14 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
             unsigned count[4] = {0};
             int selected[4] = {0};
             int any = 0;
+            const char *ceilingBounceEnabled =
+                getenv("FIRESTAFF_DM1_MODERN_SOURCE_CEILING_BOUNCE");
+            int ceilingBounce = ceilingBounceEnabled &&
+                strcmp(ceilingBounceEnabled, "1") == 0;
             for (int owner = 1; owner <= 3; ++owner) {
                 const char *enabled = getenv(names[owner]);
                 selected[owner] = enabled && strcmp(enabled, "1") == 0;
+                if (owner == 3 && ceilingBounce) selected[owner] = 1;
                 any |= selected[owner];
             }
             if (any) {
@@ -3679,6 +3684,13 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                     if (scale > 1.5f) scale = 1.5f;
                     for (int channel = 0; channel < 3; ++channel)
                         scene.materials[material[owner]].baseColor[channel] *= scale;
+                }
+                if (ceilingBounce && count[3]) {
+                    float mean = (float)sum[3] / (float)count[3];
+                    float bounce = (mean - 100.0f) / 100.0f;
+                    if (bounce < 0.0f) bounce = 0.0f;
+                    if (bounce > 1.0f) bounce = 1.0f;
+                    scene.sourceCeilingBounce = bounce;
                 }
             }
         }

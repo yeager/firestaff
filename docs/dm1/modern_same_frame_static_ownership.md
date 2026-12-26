@@ -178,3 +178,21 @@ all three source-lit surface flags, T447 combined static error was
 door-frame, button, Scroll, and Mummy masks. The large bright-entrance
 error shows that ceiling lighting and source art are still incomplete;
 this opt-in is not normal gameplay or DOSBox-X RGB parity.
+
+## Source-lit ceiling indirect term
+
+`FIRESTAFF_DM1_MODERN_SOURCE_CEILING_BOUNCE=1` also enables the ceiling
+base-color scale and derives an indirect irradiance term from the final
+F0098 ceiling pixels in the active PC34 palette. It adds `baseColor *
+clamp((meanRGB - 100) / 100, 0, 1)` before tone mapping in both CPU and GL
+shaders. This changes neither source ownership nor physical ray depth.
+It is a per-pose source lighting estimate; spatially varying ceiling
+irradiance remains open.
+
+In the isolated 448×272 PBR fixture, authenticated bootstrap ceiling
+RGB MAE fell from 95.805 to 51.915/255, and entrance-west fell from
+138.286 to 21.509/255 at the respective source-derived base scales.
+The dark T447 ceiling yields zero added irradiance. The original-media
+fixture checks that the rule improves both entrance views, and the GL
+fixture checks the resulting frame. This opt-in remains separate from
+normal gameplay and does not establish synchronized DOSBox-X parity.

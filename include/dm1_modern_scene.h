@@ -145,6 +145,7 @@ typedef struct Dm1ModernScene {
     float lightDirection[3];
     float lightColor[3];
     float lightIntensity;
+    float sourceCeilingBounce; /* Optional source-lit indirect irradiance. */
     float pointLightPosition[3];
     float pointLightColor[3];
     float pointLightIntensity;

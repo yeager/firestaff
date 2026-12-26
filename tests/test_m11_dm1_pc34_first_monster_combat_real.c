@@ -751,6 +751,7 @@ static int measure_entrance_surface_color(const char *pose,
     float base[3];
     double sourceMean = 0.0;
     unsigned surfaceChannels = 0;
+    double ceilingBaselineMae = 0.0;
     int ok = 0;
     if (!modern || !owner) goto done;
     M11_GameView_Draw(state, indexed, 320, 200);
@@ -760,10 +761,13 @@ static int measure_entrance_surface_color(const char *pose,
     camera->fieldOfViewRadians = 1.10f;
     scene->sourceSurfaceOwner = owner;
     scene->sourceSurfaceOwnerStride = 224u;
-    for (int step = 0; step < 8; ++step) {
-        float scale = step == 7 ?
+    for (int step = 0; step < (sourceClass == 3u ? 13 : 8); ++step) {
+        float scale = step >= 7 ?
             fminf(1.5f, fmaxf(0.2f, (float)sourceMean / 100.0f)) :
             0.2f + 0.2f * step;
+        scene->sourceCeilingBounce = step == 12 ?
+            fminf(1.0f, fmaxf(0.0f, ((float)sourceMean - 100.0f) / 100.0f)) :
+            step >= 8 ? (step - 7) * 0.3f : 0.0f;
         unsigned long long error = 0;
         unsigned long long sourceSum = 0, modernSum = 0;
         for (int c = 0; c < 3; ++c)
@@ -786,20 +790,29 @@ static int measure_entrance_surface_color(const char *pose,
                 ++surfaceChannels;
             }
         }
-        printf("ENTRANCE_SURFACE class=%s pose=%s light=%d scale=%.2f RGB_MAE=%.3f "
+        sourceMean = (double)sourceSum / surfaceChannels;
+        if (sourceClass == 3u && step == 7)
+            ceilingBaselineMae = (double)error / surfaceChannels;
+        if (sourceClass == 3u && step == 12 &&
+            (double)error / surfaceChannels >= ceilingBaselineMae)
+            goto restore;
+        printf("ENTRANCE_SURFACE class=%s pose=%s light=%d scale=%.2f "
+               "bounce=%.2f RGB_MAE=%.3f "
                "source_mean=%.2f modern_mean=%.2f\n",
                label, pose, M11_GameView_GetDungeonPaletteIndex(state), scale,
+               scene->sourceCeilingBounce,
                (double)error / surfaceChannels,
-               (double)sourceSum / surfaceChannels,
+               sourceMean,
                (double)modernSum / surfaceChannels);
-        sourceMean = (double)sourceSum / surfaceChannels;
 #ifdef FIRESTAFF_T447_GL
-        if (step == 7 && !verify_t447_frame_gpu(scene, camera, frame, 0, NULL))
+        if ((step == 7 || step == 10 || step == 12) &&
+            !verify_t447_frame_gpu(scene, camera, frame, 0, NULL))
             goto restore;
 #endif
     }
     ok = surfaceChannels != 0u;
 restore:
+    scene->sourceCeilingBounce = 0.0f;
     scene->sourceSurfaceOwner = NULL;
     scene->sourceSurfaceOwnerStride = 0;
     for (int c = 0; c < 3; ++c)

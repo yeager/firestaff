@@ -679,7 +679,9 @@ static void shade(const Dm1ModernScene *s,unsigned id,const float geometryN[3],
       (4.0f*ndotv*pointNl+0.0001f);
   pointSpecular=pointSpecularFactor*s->pointLightColor[c]*pointFactor;
   }
-  out[c]=(direct+ambient+pointDirect+pointSpecular)*(1.0f-fog)+
+  float ceilingBounce=id==7u?
+      base[c]*fmaxf(0.0f,s->sourceCeilingBounce):0.0f;
+  out[c]=(direct+ambient+pointDirect+pointSpecular+ceilingBounce)*(1.0f-fog)+
       s->environmentColor[c]*fog;
  }
  if(s->atmosphere.density>0.0f&&s->atmosphere.maxOpacity>0.0f){
