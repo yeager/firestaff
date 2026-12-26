@@ -9598,3 +9598,18 @@ over 120 frames at 640x400. On this host the AMD driver measured
 and 4.125 ms p95. These are isolated door-scene probe results, including
 the indexed expansion and readback. Live M11 presentation, crowded scenes
 and frame pacing are still unmeasured.
+
+## CSB FM Towns switch palette against Tsugaru (2026-12-23)
+
+ReDMCSB `SWITCH.C:F2261` writes C26's six-bit components to EGB.
+The F31 switch display in Tsugaru matches the high four component bits
+expanded to RGB8. The switch-only host conversion now follows that mapping.
+A synthetic test covers all high-bit levels and the original SWITCHTW
+resource test passes 402 assertions.
+
+The decoded Japanese switch page was doubled to 640x400 and compared
+with the active area of the private 30-second Tsugaru capture. 255,996
+of 256,000 RGB pixels match. The remaining 2x2 corner pixel differs and
+its origin is unresolved. The capture SHA-256 is
+`6821d869f99314e1ceb74c98e4da3439dad064b8ff5f6d6c1a54239402ed6cfc`.
+This comparison does not verify interactive button transitions.

@@ -67,7 +67,7 @@ typedef struct {
     uint8_t blue6;
 } CSB_V1_FmtownsSwitchColor;
 
-/* SWITCH.C F2261 writes each source component to EGB after << 2. */
+/* Convert the F31 switch EGB palette to host RGB8. */
 void csb_v1_fmtowns_switch_palette_rgb8(
     const CSB_V1_FmtownsSwitchColor palette[16], uint8_t rgb8[256][3]);
 

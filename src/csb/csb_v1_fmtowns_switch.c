@@ -8,9 +8,12 @@ void csb_v1_fmtowns_switch_palette_rgb8(
     unsigned i;
     for (i = 0u; i < 256u; ++i) {
         const CSB_V1_FmtownsSwitchColor *c = &palette[i & 15u];
-        rgb8[i][0] = (uint8_t)(c->red6 << 2u);
-        rgb8[i][1] = (uint8_t)(c->green6 << 2u);
-        rgb8[i][2] = (uint8_t)(c->blue6 << 2u);
+        /* F2261 writes the six-bit components to EGB. The F31 switch
+         * display captured in Tsugaru uses the high four bits, expanded
+         * to the host's eight-bit channels. */
+        rgb8[i][0] = (uint8_t)(((c->red6 >> 2u) & 15u) * 17u);
+        rgb8[i][1] = (uint8_t)(((c->green6 >> 2u) & 15u) * 17u);
+        rgb8[i][2] = (uint8_t)(((c->blue6 >> 2u) & 15u) * 17u);
     }
 }
 

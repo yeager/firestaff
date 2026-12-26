@@ -4128,3 +4128,6 @@ natural runtime event and a matched emulator capture before claiming parity.
 - Wire the CSB render-thread presenter into M11 when the shared viewport
   ownership window is available. The presenter covers bridge lifetime and
   fallback, but the live launch and presentation switches remain unverified.
+
+- Investigate the single logical bottom-right pixel differing in the
+  Japanese F31 switch capture and verify interactive language transitions.

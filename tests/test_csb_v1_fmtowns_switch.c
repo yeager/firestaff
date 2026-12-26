@@ -31,6 +31,24 @@ static uint8_t *read_file(const char *path, size_t *out_size)
     return bytes;
 }
 
+static void test_switch_palette(void)
+{
+    CSB_V1_FmtownsSwitchColor palette[16];
+    uint8_t rgb8[256][3];
+    for (unsigned i = 0; i < 16; ++i) {
+        palette[i].red6 = (uint8_t)(i * 4u);
+        palette[i].green6 = (uint8_t)(i * 4u + 3u);
+        palette[i].blue6 = (uint8_t)((15u - i) * 4u);
+    }
+    csb_v1_fmtowns_switch_palette_rgb8(palette, rgb8);
+    for (unsigned i = 0; i < 256; ++i) {
+        unsigned n = i & 15u;
+        CHECK(rgb8[i][0] == n * 17u && rgb8[i][1] == n * 17u &&
+              rgb8[i][2] == (15u - n) * 17u,
+              "switch display expands the high four component bits");
+    }
+}
+
 static void test_switch_vblank_clock(void)
 {
     uint32_t phase = 0u;
@@ -118,6 +136,7 @@ int main(int argc, char **argv)
     size_t index;
     int packed_launch = 0;
 
+    test_switch_palette();
     test_switch_vblank_clock();
     test_switch_input_boundaries();
     if (failed) return 1;
@@ -186,11 +205,9 @@ int main(int argc, char **argv)
     {
         uint8_t rgb8[256][3];
         csb_v1_fmtowns_switch_palette_rgb8(receipt.palette, rgb8);
-        /* F2261 sends byte << 2 directly to EGB, so C26's 63 is
-         * 252 rather than the 255 produced by VGA DAC expansion. */
-        CHECK(rgb8[8][0] == 252u && rgb8[8][1] == 252u &&
-              rgb8[8][2] == 0u && rgb8[248][0] == 252u,
-              "presents the source SWITCH palette with native EGB shifts");
+        CHECK(rgb8[8][0] == 255u && rgb8[8][1] == 255u &&
+              rgb8[8][2] == 0u && rgb8[248][0] == 255u,
+              "presents the source SWITCH palette at host RGB8 intensity");
     }
     for (index = 0u; index < CSB_FMTOWNS_SWITCH_BUTTON_COUNT; ++index) {
         CHECK(receipt.buttons[index].image.valid &&
