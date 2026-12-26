@@ -8,8 +8,8 @@
 #define M5D_REQUIRE(c,m) do {if(!(c)){fprintf(stderr,"Map5 descent: %s map%d:%d,%d,d%d GT%u HP%u/%u/%u\n",m,s->world.party.mapIndex,s->world.party.mapX,s->world.party.mapY,s->world.party.direction,s->world.gameTick,s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current);dm1m4_frontier(s);return 0;}}while(0)
 static int dm1m5_protect_formation(M11_GameViewState *s,unsigned char *fb)
 {
- const int targets[3]={(s->world.party.direction+0)&3,(s->world.party.direction+1)&3,(s->world.party.direction+3)&3};
- const int order[4]={2,0,2,1};
+ const int targets[3]={(s->world.party.direction+3)&3,(s->world.party.direction+1)&3,(s->world.party.direction+0)&3};
+ const int order[4]={0,2,0,1};
  for(int step=0;step<4;step++){
   int hero=order[step],source=s->world.party.champions[hero].cell,target=step==0?((s->world.party.direction+2)&3):step==1?(s->world.party.direction&3):targets[hero];if(source==target)continue;
   CsbV1F0070ChampionFormationStatePc34 projected;CsbV1F0070ChampionFormationReceiptPc34 receipt;
@@ -25,7 +25,7 @@ static int dm1m5_protect_formation(M11_GameViewState *s,unsigned char *fb)
   for(int h=0;h<3;h++)M5D_REQUIRE(s->world.party.champions[h].cell==projected.cell[h]&&s->world.party.champions[h].direction==projected.direction[h],"native formation matches independent F0070 prediction");
   M5D_REQUIRE(s->world.gameTick==tick&&s->world.masterRng.seed==rng,"the real protective formation preserves dungeon time and RNG");(void)M11_GameView_HandlePointerMove(s,225,32);
  }
- M5D_REQUIRE(((s->world.party.champions[0].cell+4-s->world.party.direction)&3)==0&&((s->world.party.champions[1].cell+4-s->world.party.direction)&3)==1&&((s->world.party.champions[2].cell+4-s->world.party.direction)&3)==3,"CHANI and IAIDO occupy the front cells while WUUF stands behind them");
+ M5D_REQUIRE(((s->world.party.champions[0].cell+4-s->world.party.direction)&3)==3&&((s->world.party.champions[1].cell+4-s->world.party.direction)&3)==1&&((s->world.party.champions[2].cell+4-s->world.party.direction)&3)==0,"the healthier IAIDO and WUUF occupy front cells while wounded CHANI stands behind them");
  return 1;
 }
 static int dm1m5_route_one(M11_GameViewState *s,int gx,int gy,int gd,int execute)
@@ -61,9 +61,21 @@ static int dm1m5_route_one(M11_GameViewState *s,int gx,int gy,int gd,int execute
  return 1;
 #undef M5D_NODE
 }
-static int dm1m5_any_route_one(M11_GameViewState *s,int gx,int gy,int gd,int execute)
+static int dm1m5_any_route_mode(M11_GameViewState *s,int gx,int gy,int gd,int execute,int avoid)
 {
  enum{MAPS=3,SIDE=32,N=MAPS*SIDE*SIDE*4};int q[N],prev[N],via[N],head=0,tail=0,goal=-1;
+ /* Snapshot actual C04 occupancy for the entire projected route, including
+  * portal destinations. Rebuild after every real input and native AI phase. */
+ unsigned char occupied[MAPS][SIDE][SIDE]={0};
+ for(int m=4;m<=6;m++)for(int x=0;x<s->world.dungeon->maps[m].width;x++)
+  for(int y=0;y<s->world.dungeon->maps[m].height;y++)
+   occupied[m-4][x][y]=dm1m4_group(s,m,x,y)>=0;
+ unsigned char danger[MAPS][SIDE][SIDE]={0};
+ if(avoid==2)for(int m=0;m<MAPS;m++)for(int x=0;x<SIDE;x++)for(int y=0;y<SIDE;y++)if(occupied[m][x][y]){
+  danger[m][x][y]=1;
+  if(x>0)danger[m][x-1][y]=1;if(x+1<SIDE)danger[m][x+1][y]=1;
+  if(y>0)danger[m][x][y-1]=1;if(y+1<SIDE)danger[m][x][y+1]=1;
+ }
  static const int moves[7]={MOVE_FORWARD,MOVE_RIGHT,MOVE_BACKWARD,MOVE_LEFT,MOVE_TURN_RIGHT,MOVE_TURN_LEFT,-1};
  static const M12_MenuInput inputs[7]={M12_MENU_INPUT_UP,M12_MENU_INPUT_STRAFE_RIGHT,M12_MENU_INPUT_DOWN,M12_MENU_INPUT_STRAFE_LEFT,M12_MENU_INPUT_TURN_RIGHT,M12_MENU_INPUT_TURN_LEFT,M12_MENU_INPUT_UP};
  if(s->world.party.mapIndex<4||s->world.party.mapIndex>6)return 0;
@@ -77,8 +89,8 @@ static int dm1m5_any_route_one(M11_GameViewState *s,int gx,int gy,int gd,int exe
   struct PartyState_Compat p=s->world.party;p.mapIndex=map;p.mapX=x;p.mapY=y;p.direction=d;
   for(int k=0;k<7;k++){int nm=map,nx=x,ny=y,nd=d;struct MovementResult_Compat edge;struct StairsTransitionResult_Compat stairs;struct PartyState_Compat step=p;
    if(k==6){if(!F0705_MOVEMENT_ResolveStairsTransition_Compat(s->world.dungeon,&p,&stairs)||!stairs.transitioned||stairs.toMapIndex<4||stairs.toMapIndex>6)continue;nm=stairs.toMapIndex;nx=stairs.newMapX;ny=stairs.newMapY;nd=stairs.newDirection;}
-   else{if(!F0702_MOVEMENT_TryMove_Compat(s->world.dungeon,&step,moves[k],&edge)||edge.newMapIndex!=map)continue;nx=edge.newMapX;ny=edge.newMapY;nd=edge.newDirection;if(k<4){step.mapX=nx;step.mapY=ny;step.direction=nd;struct PostMoveResolution_Compat post;if(!F0704_MOVEMENT_ResolvePostMoveEnvironment_Compat(s->world.dungeon,s->world.things,&step,s->world.gameTick,&post))continue;nm=post.finalMapIndex;nx=post.finalMapX;ny=post.finalMapY;nd=post.finalDirection;if(nm<4||nm>6)continue;}}
-   if(nm<4||nm>6||nx<0||ny<0||nx>=32||ny>=32)continue;
+   else{if(!F0702_MOVEMENT_TryMove_Compat(s->world.dungeon,&step,moves[k],&edge)||edge.newMapIndex!=map)continue;nx=edge.newMapX;ny=edge.newMapY;nd=edge.newDirection;if(k<4){if((avoid&&occupied[map-4][nx][ny])||(avoid==2&&danger[map-4][nx][ny]))continue;step.mapX=nx;step.mapY=ny;step.direction=nd;struct PostMoveResolution_Compat post;if(!F0704_MOVEMENT_ResolvePostMoveEnvironment_Compat(s->world.dungeon,s->world.things,&step,s->world.gameTick,&post))continue;nm=post.finalMapIndex;nx=post.finalMapX;ny=post.finalMapY;nd=post.finalDirection;if(nm<4||nm>6)continue;}}
+   if(nm<4||nm>6||nx<0||ny<0||nx>=32||ny>=32||(avoid&&occupied[nm-4][nx][ny])||(avoid==2&&danger[nm-4][nx][ny]))continue;
    int next=M5A_NODE(nm,nx,ny,nd);if(prev[next]==-2){prev[next]=node;via[next]=k;q[tail++]=next;}
   }
  }
@@ -92,6 +104,16 @@ static int dm1m5_any_route_one(M11_GameViewState *s,int gx,int gy,int gd,int exe
 #undef M5A_X
 #undef M5A_Y
 #undef M5A_D
+}
+static int dm1m5_any_route_one(M11_GameViewState *s,int gx,int gy,int gd,int execute)
+{
+ /* Prefer a route avoiding all current group owners. If no such route exists,
+  * keep the structural route so the existing adjacent combat can clear it. */
+ if(dm1m5_any_route_mode(s,gx,gy,gd,0,2))
+  return dm1m5_any_route_mode(s,gx,gy,gd,execute,2);
+ if(dm1m5_any_route_mode(s,gx,gy,gd,0,1))
+  return dm1m5_any_route_mode(s,gx,gy,gd,execute,1);
+ return dm1m5_any_route_mode(s,gx,gy,gd,execute,0);
 }
 static int dm1m5_live_blocker_step(M11_GameViewState *s,unsigned char *fb,int goalX,int goalY)
 {
@@ -142,6 +164,55 @@ static int dm1_pc34_map5_descend_real(M11_GameViewState *s,unsigned char *fb)
 {
  M5D_REQUIRE(pose(s,5,17,6,0)&&dm1wt_poison(s),"resume the natural Corn endpoint with source state unchanged");
  M5D_REQUIRE(dm1sg_settle_at(s,fb,17,6,0),"the actual Solid puzzle's queued movement resolves at the Corn checkpoint before inventory input");
+ if(getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES")&&s->world.party.champions[0].hp.current<24){
+  unsigned hp=s->world.party.champions[0].hp.current;
+  M5D_REQUIRE(dm1sg_brew_vi(s,fb)&&dm1cavern_drink_ready_vi(s,fb,0)&&
+   s->world.party.champions[0].hp.current>hp&&dm1wt_poison(s),
+   "actual paid Vi heals wounded CHANI before the exposed western stair corridor");
+ }
+ if(getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES")&&s->world.party.champions[1].mana.current>=4&&
+    s->world.party.champions[1].hp.current<s->world.party.champions[1].hp.maximum/2){
+  unsigned hp=s->world.party.champions[1].hp.current;
+  M5D_REQUIRE(dm1sg_brew_vi(s,fb)&&dm1cavern_drink_ready_vi(s,fb,1)&&
+   s->world.party.champions[1].hp.current>hp&&dm1wt_poison(s),
+   "a second genuine paid Vi restores the fighter before the exposed corridor");
+ }
+
+
+ if(getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES")&&M11_GameView_GetSkillLevel(s,0,16)>=4&&
+    s->world.party.champions[0].mana.current<13){
+  unsigned char *door=&s->world.dungeon->tiles[5].squareData[17*s->world.dungeon->maps[5].height+7];
+  M5D_REQUIRE(pose(s,5,17,6,0)&&(*door&7)==0&&s->world.things->doors[123].button&&
+   dm1cavern_face(s,2)&&dm1heal_click(s,fb,167,81),
+   "the real Door123 button closes the Corn room before bounded native rest");
+  for(int n=0;n<64&&(*door&7)!=4;n++)
+   M5D_REQUIRE(M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED&&dm1wt_poison(s),"the actual Corn door closes");
+  M5D_REQUIRE((*door&7)==4&&M11_GameView_HandleInput(s,M12_MENU_INPUT_REST_TOGGLE)!=M11_GAME_INPUT_IGNORED&&s->resting,
+   "ordinary REST begins behind the closed original Door123");
+  for(int n=0;n<512&&s->world.party.champions[0].mana.current<13&&
+      s->world.party.champions[0].hp.current>=24&&s->world.party.champions[1].hp.current>=40&&
+      s->world.party.champions[2].hp.current>=24;n++)
+   M5D_REQUIRE(M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED&&dm1wt_poison(s),
+    "real closed-room recovery keeps native needs and hostile phases live");
+  if(s->resting)M5D_REQUIRE(M11_GameView_HandleInput(s,M12_MENU_INPUT_REST_TOGGLE)!=M11_GAME_INPUT_IGNORED&&!s->resting,
+   "ordinary wake ends bounded recovery");
+  fprintf(stderr,"Map5 actual closed-room recovery CHANI mana%u GT%u\n",
+   s->world.party.champions[0].mana.current,s->world.gameTick);
+  for(int dose=0;dose<2&&s->world.party.champions[1].mana.current>=4;dose++){
+   int recipient=s->world.party.champions[0].hp.current<s->world.party.champions[0].hp.maximum/2?0:
+    s->world.party.champions[2].hp.current<s->world.party.champions[2].hp.maximum/2?2:-1;
+   if(recipient<0)break;
+   unsigned hp=s->world.party.champions[recipient].hp.current;
+   M5D_REQUIRE(dm1sg_brew_vi(s,fb)&&dm1cavern_drink_ready_vi(s,fb,recipient)&&
+    s->world.party.champions[recipient].hp.current>hp&&dm1wt_poison(s),
+    "real closed-room paid Vi restores the wounded front line before departure");
+  }
+
+  M5D_REQUIRE(dm1heal_click(s,fb,167,81),"the actual Door123 button reopens the Corn room");
+  for(int n=0;n<64&&(*door&7);n++)
+   M5D_REQUIRE(M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED&&dm1wt_poison(s),"the original door opens before departure");
+  M5D_REQUIRE((*door&7)==0&&dm1cavern_face(s,0),"ordinary turn faces the original exit");
+ }
  M5D_REQUIRE(dm1m5_protect_formation(s,fb),"real F0070 formation moves WUUF to the rear before the exposed corridor");
  const struct DungeonMapDesc_Compat *map=&s->world.dungeon->maps[5];int stairX=-1,stairY=-1,ax=-1,ay=-1,ad=-1,best=INT_MAX;
  static const int dx[4]={0,1,0,-1},dy[4]={-1,0,1,0};
@@ -191,8 +262,10 @@ static int dm1_pc34_map5_descend_real(M11_GameViewState *s,unsigned char *fb)
  if(getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES")){
   unsigned hp=s->world.party.champions[1].hp.current,mana=s->world.party.champions[1].mana.current;uint32_t healTick=s->world.gameTick;
   fprintf(stderr,"Map6 actual emergency Vi decision HP%u mana%u food%d stamina%u groupCount%d GT%u\n",hp,mana,s->world.party.champions[1].food,s->world.party.champions[1].stamina.current,groups,healTick);
-  M5D_REQUIRE(hp>0&&hp<s->world.party.champions[1].hp.maximum/3&&mana>=4&&dm1prisoner_emergency_iaido_vi(s,fb,UINT32_MAX)&&dm1cavern_drink_ready_vi(s,fb,1)&&s->world.party.champions[1].hp.current>hp&&s->world.things->potions[21].type==20&&dm1cavern_owners(s,0x2015)==1&&dm1wt_poison(s),"genuine map6 emergency Vi pays IAIDO mana, original flask and public mouth input before starvation ticks");
-  fprintf(stderr,"Map6 actual paid Vi IAIDO HP%u->%u mana%u->%u T%u->%u\n",hp,s->world.party.champions[1].hp.current,mana,s->world.party.champions[1].mana.current,healTick,s->world.gameTick);
+  if(hp>0&&hp<s->world.party.champions[1].hp.maximum/3&&mana>=4){
+   M5D_REQUIRE(dm1prisoner_emergency_iaido_vi(s,fb,UINT32_MAX)&&dm1cavern_drink_ready_vi(s,fb,1)&&s->world.party.champions[1].hp.current>hp&&s->world.things->potions[21].type==20&&dm1cavern_owners(s,0x2015)==1&&dm1wt_poison(s),"genuine map6 emergency Vi pays IAIDO mana, original flask and public mouth input before starvation ticks");
+   fprintf(stderr,"Map6 actual paid Vi IAIDO HP%u->%u mana%u->%u T%u->%u\n",hp,s->world.party.champions[1].hp.current,mana,s->world.party.champions[1].mana.current,healTick,s->world.gameTick);
+  }
  }
  return 1;
 }
