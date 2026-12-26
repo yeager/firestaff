@@ -58,6 +58,21 @@ static inline float dm1_creature_horizontal_scale(
     return radius > 0.0001f ? width / (2.0f * radius) : 0.0f;
 }
 
+/* The rat's long tail and body extend along the forward axis. Its source
+ * draw width describes the frontal span, so fitting its radial extent would
+ * shrink the torso and produce an unnaturally narrow frontal view. */
+static inline float dm1_creature_pose_horizontal_scale(
+    const DM1ModernCreatureMesh *mesh, float width, int type)
+{
+    if (type == 4 && dm1_modern_creature_import(type)) {
+        float halfWidth = 0.0f;
+        for (unsigned i = 0; i < mesh->vertexCount; ++i)
+            halfWidth = fmaxf(halfWidth, fabsf(mesh->vertices[i].x));
+        return halfWidth > 0.0001f ? width / (2.0f * halfWidth) : 0.0f;
+    }
+    return dm1_creature_horizontal_scale(mesh, width);
+}
+
 static inline void dm1_creature_transform(
     const Dm1ModernPrimitive *p, const DM1ModernCreatureVertex *v,
     float horizontalScale, float position[3], float normal[3])
@@ -122,7 +137,7 @@ static inline int dm1_creature_previous_pose(
     previous->width = p->previousCreatureWidth;
     previous->height = p->previousCreatureHeight;
     previous->sourceCreatureFacing = p->previousCreatureFacing;
-    *scale = dm1_creature_horizontal_scale(prior, previous->width);
+    *scale = dm1_creature_pose_horizontal_scale(prior, previous->width, p->sourceCreatureType);
     if (!isfinite(*scale) || *scale <= 0.0f) return 0;
     *mesh = prior;
     return 1;

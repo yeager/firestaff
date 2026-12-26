@@ -26,6 +26,16 @@ int main(void){
    CHECK(asset&&asset->materialCount==1&&asset->surfaceCount>a.vertexCount);
    CHECK(a.vertexCount==2242&&a.indexCount==13464);
   }
+  if(t==4){
+   CHECK(asset&&asset->materialCount==1&&asset->surfaceCount>a.vertexCount);
+   CHECK(a.vertexCount==2496&&a.indexCount==14970);
+   float minZ=100,maxZ=-100,minX=100,maxX=-100;
+   for(unsigned i=0;i<a.vertexCount;i++){
+    minZ=fminf(minZ,a.vertices[i].z);maxZ=fmaxf(maxZ,a.vertices[i].z);
+    minX=fminf(minX,a.vertices[i].x);maxX=fmaxf(maxX,a.vertices[i].x);
+   }
+   CHECK(maxZ-minZ>1.8f*(maxX-minX));
+  }
   float low=100,high=-100;unsigned used=0;
   for(unsigned i=0;i<a.vertexCount;i++){
    const DM1ModernCreatureVertex *p=a.vertices+i;

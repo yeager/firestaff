@@ -201,6 +201,15 @@ int main(void)
             p.previousCreatureHeight = 1.1f;
             if (!dm1_creature_previous_pose(&p, current, &previous, &prior, &scale) ||
                 !prior || scale <= 0 || previous.sourceCreatureFacing != 2) return 1;
+            if (type == 4) {
+                float halfWidth = 0.0f;
+                for (unsigned i = 0; i < prior->vertexCount; ++i)
+                    halfWidth = fmaxf(halfWidth, fabsf(prior->vertices[i].x));
+                if (fabsf(scale * 2.0f * halfWidth - previous.width) > 0.0001f)
+                    return 1;
+                if (scale <= dm1_creature_horizontal_scale(prior, previous.width))
+                    return 1;
+            }
             mismatched = *current;
             mismatched.indices[0] ^= 1u;
             if (dm1_creature_previous_pose(&p, &mismatched, &previous, &prior, &scale))

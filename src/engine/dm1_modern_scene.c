@@ -878,7 +878,7 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
  if(!mesh)goto done;
  vertices=calloc(mesh->vertexCount,sizeof(*vertices));
  if(!vertices)goto done;
- scale=dm1_creature_horizontal_scale(mesh,p->width);
+ scale=dm1_creature_pose_horizontal_scale(mesh,p->width,p->sourceCreatureType);
  if(scale<=0.0f)goto done;
  articulated=dm1_creature_previous_pose(p,mesh,&previous,&prior,&previousScale);
  if(p->sourceItemMesh){

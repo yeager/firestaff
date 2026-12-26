@@ -173,3 +173,20 @@ sampling. Compare runtime lighting before enabling it for a model.
   strike displacements. This transfers sway and lunge to a different
   topology. It does not reproduce joint articulation or create a rig.
   Unregistered models continue to use their full Bob poses.
+
+### Pain Rat reference
+
+The reviewed realistic Pain Rat uses PC34 slot 4. The supplied source SHA256
+is `7ea2e59b64d46e6c1ceab79763bc46a487593c3475034a32da88bb0b5a23f9c1`.
+It was rotated 90 degrees about glTF Y to face +Z, then simplified with the
+offline meshoptimizer prepass to 4,990 triangles and imported with
+`--weld-seams`. The source's unused extension declarations were removed
+before the prepass. The input exceeded the prepass's index-count guard,
+which was raised for this offline conversion only. The generated table records
+the reduced GLB hash.
+
+The rat fits source draw width to its lateral extent, preserving its longer
+body and tail along the forward axis. CPU and GL share the same transform,
+including the previous pose. Imported animation remains a ground-anchored
+affine fit to Bob motion. Fine fur normal maps and full joint articulation
+are still unavailable in the native sampled-surface representation.
