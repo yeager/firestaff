@@ -9680,3 +9680,7 @@ The viewport also rejects unimplemented non-D0C fluxcage fields before
 ordinary explosion visibility filtering. An original-dungeon GPU probe
 places a fluxcage at D0L, where the ordinary explosion zone is absent.
 EN/JP and Mesa confirm rejection so the caller can retain its fallback.
+
+Field overlay palette conversion now expands RGB6 directly to RGB8.
+The original EN/JP field tests require exact rounded channel values for
+all phases. Hardware and Mesa GPU probes still pass.

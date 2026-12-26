@@ -51,8 +51,7 @@ static int check_field(const uint8_t *graphics, size_t graphics_size,
                 if (index >= 16 || overlay[p * 4 + 3] != alpha) return 0;
                 for (int c = 0; c < 3; ++c) {
                     int expected = (palette[index][c] * 255 + 31) / 63;
-                    int difference = (int)overlay[p * 4 + c] - expected;
-                    if (difference < -1 || difference > 1) return 0;
+                    if (overlay[p * 4 + c] != expected) return 0;
                 }
                 visible += alpha != 0;
             }

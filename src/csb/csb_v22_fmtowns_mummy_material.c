@@ -658,10 +658,9 @@ static int f31_d0c_field_fill(
         for (int channel = 0; channel < 3; ++channel) {
             unsigned component = palette_rgb6[color][channel];
             if (component > 63u) return 0;
-            colors[color][channel] = encode_srgb8((float)(component <= 2u
-                ? (float)component / (63.0f * 12.92f)
-                : powf(((float)component / 63.0f + 0.055f) / 1.055f,
-                       2.4f)));
+            /* The field is a final screen overlay in sRGB. Avoid the
+             * linear-light round trip used for lit 3D materials. */
+            colors[color][channel] = (uint8_t)((component * 255u + 31u) / 63u);
         }
         colors[color][3] = color == 0 || color == 10 ? 0u : 255u;
     }
