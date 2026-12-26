@@ -10684,3 +10684,18 @@ seams previously used on every shared creature. The local test checks
 color variation and the F31E/J hardware and Mesa probes check the
 directional and attack draws. The surface pattern is an interpretation
 of the source silhouette and colors. Natural encounter review remains open.
+
+## CSB Modern floor sword
+
+The C10 sword now uses a volumetric blade, guard, grip and pommel in
+Modern. ReDMCSB's C05 object mapping selects F31 bitmap 511, whose
+horizontal silhouette and palette inform the model. The blade lies along
+the source silhouette and has a raised central ridge.
+
+The local shared-item test checks geometry bounds, finite unit normals,
+material palette validation and buffer limits. The F31E/J GL probe checks
+all 180 floor objects on hardware and Mesa. It also compares the sword
+with the falchion, which shares bitmap 511 and retains the shallow source
+mesh. These controlled draws prove routing and visible output. The sword's
+cross section is an artistic reconstruction. Natural placement, close-up
+review, other weapon types and projectile geometry remain open.

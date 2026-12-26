@@ -4226,3 +4226,7 @@ attack poses against matched source frames.
 Review the shared Giggler, Screamer, Rockpile, Couatl, Vexirk, Magenta
 Worm and Grey Lord against matched F31 frames, including close-up
 materials and source-specific placement.
+
+Review the Modern C10 sword in a natural CSB encounter. Compare its
+floor placement, blade proportions and palette against matched F31
+frames. Other weapons and airborne weapon models remain open.

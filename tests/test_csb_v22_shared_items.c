@@ -5,6 +5,7 @@
 #include "csb_v22_shared_scroll.h"
 #include "csb_v22_coin.h"
 #include "csb_v22_key.h"
+#include "csb_v22_sword.h"
 #include "csb_v22_waterskin.h"
 #include "csb_v22_amulet.h"
 #include "csb_v22_actor_packet.h"
@@ -161,6 +162,28 @@ int main(void)
                                      CSB_V22_CHEST_TEXTURE_BYTES));
     assert(!csb_v22_coin_textures(2, palette, color, detail,
                                     CSB_V22_CHEST_TEXTURE_BYTES));
+    assert(!csb_v22_sword_build(front, 1, &n));
+    assert(csb_v22_sword_build(front, capacity, &n) && n == 684);
+    float sword_left = 0, sword_right = 0, sword_height = 0, sword_width = 0;
+    for (int i = 0; i < n; ++i) {
+        const float *v = front + i*8;
+        for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
+        assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
+        sword_left = fminf(sword_left, v[0]);
+        sword_right = fmaxf(sword_right, v[0]);
+        sword_height = fmaxf(sword_height, v[1]);
+        sword_width = fmaxf(sword_width, fabsf(v[2]));
+        assert(v[1] >= 0);
+    }
+    assert(fabsf(sword_left + 0.9f*35/82) < 0.00001f);
+    assert(fabsf(sword_right - 0.9f*36/82) < 0.00001f);
+    assert(fabsf(sword_width - 0.9f*4/82) < 0.00001f);
+    assert(sword_height > 0.9f*1.9f/82);
+    assert(front[6] < 0); /* The first blade facet faces down. */
+    assert(!csb_v22_sword_textures(palette, color, detail, 1));
+    assert(csb_v22_sword_textures(palette, color, detail,
+                                   CSB_V22_CHEST_TEXTURE_BYTES));
+    assert(color[0] == (uint8_t)(palette[15][0]*255.0f/63.0f+0.5f));
     assert(!csb_v22_key_build(front, 1, &n));
     assert(csb_v22_key_build(front, capacity, &n) && n == 1260);
     float key_left = 0, key_right = 0, key_height = 0;

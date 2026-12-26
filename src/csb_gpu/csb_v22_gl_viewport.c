@@ -22,6 +22,7 @@
 #include "csb_v22_shared_scroll.h"
 #include "csb_v22_coin.h"
 #include "csb_v22_key.h"
+#include "csb_v22_sword.h"
 #include "csb_v22_waterskin.h"
 #include "csb_v22_amulet.h"
 #include "csb_v1_viewport_pc34_compat.h"
@@ -133,6 +134,11 @@ typedef struct CSB_V22_GLViewportState {
     uint64_t waterskin_texture_id;
     uint8_t waterskin_color[CSB_V22_CHEST_TEXTURE_BYTES];
     uint8_t waterskin_detail[CSB_V22_CHEST_TEXTURE_BYTES];
+    float *sword_template;
+    int sword_vertex_count, sword_texture_valid;
+    uint64_t sword_texture_id;
+    uint8_t sword_color[CSB_V22_CHEST_TEXTURE_BYTES];
+    uint8_t sword_detail[CSB_V22_CHEST_TEXTURE_BYTES];
     int key_vertex_count, key_texture_valid[2];
     uint64_t key_texture_id[2];
     uint8_t key_color[2][CSB_V22_CHEST_TEXTURE_BYTES];
@@ -209,6 +215,7 @@ void csb_v22_gl_viewport_close(CSB_V22_GLViewport *viewport)
     free(state->scroll_template);
     free(state->coin_template);
     free(state->key_template);
+    free(state->sword_template);
     free(state->waterskin_template);
     free(state->amulet_template);
     for (slot = 0; slot < CSB_V22_GL_MAX_ACTORS; ++slot)
@@ -514,6 +521,7 @@ static int prepare_scene_actors(
         memset(state->potion_texture_valid, 0, sizeof(state->potion_texture_valid));
         state->scroll_texture_valid = 0;
         memset(state->coin_texture_valid, 0, sizeof(state->coin_texture_valid));
+        state->sword_texture_valid = 0;
         memset(state->key_texture_valid, 0, sizeof(state->key_texture_valid));
         state->waterskin_texture_valid = 0;
         state->amulet_texture_valid = 0;
@@ -646,6 +654,51 @@ static int prepare_scene_actors(
                 draws[count].texture_id = state->waterskin_texture_id;
                 draws[count].width = CSB_V22_CHEST_TEXTURE_WIDTH;
                 draws[count].height = CSB_V22_CHEST_TEXTURE_HEIGHT;
+                draws[count].actor_key =
+                    (((uint32_t)group->handle & 0x3fffu) << 2) | 1u;
+                ++count;
+                continue;
+            }
+            if (group->type == 5 && group->object_subtype == 10 &&
+                native_graphic == 511) {
+                const size_t capacity = CSB_V22_ACTOR_PACKET_MAX_VERTICES * 8u;
+                CSB_V22_ActorPacket *packet = &state->actor_packets[count];
+                if (!state->sword_template) {
+                    state->sword_template = malloc(capacity * sizeof(float));
+                    if (!state->sword_template ||
+                        !csb_v22_sword_build(state->sword_template, capacity,
+                                             &state->sword_vertex_count)) {
+                        free(state->sword_template);
+                        state->sword_template = NULL;
+                        return -1;
+                    }
+                }
+                if (!state->sword_texture_valid) {
+                    if (!csb_v22_sword_textures(active_palette_rgb6,
+                            state->sword_color, state->sword_detail,
+                            sizeof(state->sword_color)) ||
+                        ++state->next_texture_id == 0) return -1;
+                    state->sword_texture_id = state->next_texture_id;
+                    state->sword_texture_valid = 1;
+                }
+                packet->vertex_count = state->sword_vertex_count;
+                packet->extended_vertices = NULL;
+                packet->extended_shape_id = UINT32_C(0x53575244);
+                memcpy(packet->vertices, state->sword_template,
+                       (size_t)packet->vertex_count * 8u * sizeof(float));
+                for (int vertex = 0; vertex < packet->vertex_count; ++vertex) {
+                    packet->vertices[vertex*8] += actor_x;
+                    packet->vertices[vertex*8+2] += actor_z;
+                }
+                draws[count].packet = packet;
+                draws[count].rgba = state->sword_color;
+                draws[count].rgba_size = sizeof(state->sword_color);
+                draws[count].detail_rgba = state->sword_detail;
+                draws[count].detail_size = sizeof(state->sword_detail);
+                draws[count].texture_id = state->sword_texture_id;
+                draws[count].width = CSB_V22_CHEST_TEXTURE_WIDTH;
+                draws[count].height = CSB_V22_CHEST_TEXTURE_HEIGHT;
+                draws[count].metallic = 0.75f;
                 draws[count].actor_key =
                     (((uint32_t)group->handle & 0x3fffu) << 2) | 1u;
                 ++count;
