@@ -1,3 +1,17 @@
+## CSB Modern round potions
+
+F31 G0209 native graphic 566 covers potion subtypes 0 through 5,
+including Mon and Ven potions.
+Modern now uses a separate rotational mesh derived from the round body,
+neck and cap in the source silhouette. The source green and grey palette
+roles are retained. The source shadow to the right is excluded because
+the scene supplies contact shadows.
+
+The local test checks geometry bounds, normals and palette generation.
+F31E/J GPU probes on hardware and Mesa exercise subtypes 0 and 5 and
+verify restoration. The profile is an interpretation of the bitmap.
+Natural encounter placement and close-up silhouette review remain open.
+
 ## CSB Modern empty flask
 
 F31 G0209 graphic 579 is the empty flask, subtype 20. Modern now
@@ -38,17 +52,18 @@ texture cache entries and the two shapes have distinct temporal IDs.
 The shared-item test checks geometry and palette generation. The original
 F31 media probe checks all 21 source dimensions and decoding. The
 English and Japanese GL probes on hardware and Mesa check the five
-representative liquid subtypes, including 19, and exact restoration
+representative flask subtypes, including bomb subtype 19, and exact restoration
 after the substitution. Natural encounter scale and material boundaries
-remain unreviewed. Bombs and empty flasks retain their existing paths.
+remain unreviewed. The round potions and empty flasks have separate paths.
 
 ## CSB Modern liquid flasks
 
 F31 G0209 selects native graphics 501 and 567 for potion subtypes 6
-through 18. Both decode to 16 by 18 pixels. Modern reuses the shared
+through 18. Graphic 501 decodes to 16 by 18 pixels and 567 to 16 by 17.
+Modern reuses the shared
 volumetric flask and assigns the active F31 blue, grey and dark palette
-roles to its liquid, stopper and shaded surfaces. Bombs and the empty
-flask retain their existing paths.
+roles to its liquid, stopper and shaded surfaces. The round potions and empty
+flask have separate paths.
 
 The shared item test checks the flask's geometry, height and palette.
 F31E/J GPU probes on hardware and Mesa exercise subtypes 6, 15, 16

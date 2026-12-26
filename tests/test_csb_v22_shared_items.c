@@ -106,8 +106,24 @@ int main(void)
     assert(csb_v22_shared_potion_textures(2, palette, color, detail,
                                            CSB_V22_CHEST_TEXTURE_BYTES));
     assert(color[0] == 0 && color[1] == 255);
-    assert(!csb_v22_shared_potion_textures(3, palette, color, detail,
+    palette[6][1] = 63;
+    assert(csb_v22_shared_potion_textures(3, palette, color, detail,
+                                           CSB_V22_CHEST_TEXTURE_BYTES));
+    assert(color[0] == 0 && color[1] == 255);
+    assert(!csb_v22_shared_potion_textures(4, palette, color, detail,
                                             CSB_V22_CHEST_TEXTURE_BYTES));
+    assert(!csb_v22_shared_round_potion_build(front, 1, &n));
+    assert(csb_v22_shared_round_potion_build(front, capacity, &n) && n == 2448);
+    float round_top = 0, round_radius = 0;
+    for (int i = 0; i < n; ++i) {
+        const float *v = front + i*8;
+        for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
+        assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
+        round_top = fmaxf(round_top, v[1]);
+        round_radius = fmaxf(round_radius, hypotf(v[0], v[2]));
+    }
+    assert(fabsf(round_top - 0.9f*18.0f/82.0f) < 0.00001f);
+    assert(fabsf(round_radius - 0.9f*6.0f/82.0f) < 0.00001f);
     free(front); free(mirror); free(color); free(detail);
     puts("CSB shared item geometry, mirror and palette passed");
     return 0;

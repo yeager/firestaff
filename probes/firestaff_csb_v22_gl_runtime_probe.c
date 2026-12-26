@@ -4199,7 +4199,7 @@ int main(int argc, char **argv)
             potion_viewport_changed +=
                 memcmp(saved + i, second + i, 3u) != 0;
         {
-            const int subtypes[] = {6, 15, 16, 18, 19, 20};
+            const int subtypes[] = {0, 5, 6, 15, 16, 18, 19, 20};
             for (unsigned test = 0; test < sizeof(subtypes)/sizeof(subtypes[0]); ++test) {
                 size_t changed = 0;
                 expanded[old_size + 3] = (uint8_t)subtypes[test];

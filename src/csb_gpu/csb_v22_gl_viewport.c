@@ -118,11 +118,11 @@ typedef struct CSB_V22_GLViewportState {
     uint64_t food_texture_id[8];
     uint8_t food_color[8][CSB_V22_CHEST_TEXTURE_BYTES];
     uint8_t food_detail[8][CSB_V22_CHEST_TEXTURE_BYTES];
-    float *potion_template;
-    int potion_vertex_count, potion_texture_valid[3];
-    uint64_t potion_texture_id[3];
-    uint8_t potion_color[3][CSB_V22_CHEST_TEXTURE_BYTES];
-    uint8_t potion_detail[3][CSB_V22_CHEST_TEXTURE_BYTES];
+    float *potion_template, *round_potion_template;
+    int potion_vertex_count, round_potion_vertex_count, potion_texture_valid[4];
+    uint64_t potion_texture_id[4];
+    uint8_t potion_color[4][CSB_V22_CHEST_TEXTURE_BYTES];
+    uint8_t potion_detail[4][CSB_V22_CHEST_TEXTURE_BYTES];
     float *tripo_world[CSB_V22_GL_MAX_ACTORS];
     int tripo_world_pose[CSB_V22_GL_MAX_ACTORS];
     float tripo_world_x[CSB_V22_GL_MAX_ACTORS], tripo_world_z[CSB_V22_GL_MAX_ACTORS];
@@ -179,6 +179,7 @@ void csb_v22_gl_viewport_close(CSB_V22_GLViewport *viewport)
     for (slot = 0; slot < 3; ++slot) free(state->gem_templates[slot]);
     for (slot = 0; slot < 8; ++slot) free(state->food_templates[slot]);
     free(state->potion_template);
+    free(state->round_potion_template);
     for (slot = 0; slot < CSB_V22_GL_MAX_ACTORS; ++slot)
         free(state->tripo_world[slot]);
     if (state->creature_aspects)
@@ -470,21 +471,28 @@ static int prepare_scene_actors(
                 actor_x += (float)shift_x * depth_scale * 0.010f;
                 actor_z += (float)shift_y * 0.025f;
             }
-            if (group->type == 8 && group->object_subtype >= 6 &&
+            if (group->type == 8 && group->object_subtype >= 0 &&
                 group->object_subtype <= 20 &&
-                native_graphic == (group->object_subtype <= 15 ? 501 :
+                native_graphic == (group->object_subtype <= 5 ? 566 :
+                                   group->object_subtype <= 15 ? 501 :
                                    group->object_subtype <= 19 ? 567 : 579)) {
-                int variant = group->object_subtype <= 15 ? 0 :
+                int variant = group->object_subtype <= 5 ? 3 :
+                              group->object_subtype <= 15 ? 0 :
                               group->object_subtype <= 19 ? 1 : 2;
                 const size_t capacity = CSB_V22_ACTOR_PACKET_MAX_VERTICES * 8u;
                 CSB_V22_ActorPacket *packet = &state->actor_packets[count];
-                if (!state->potion_template) {
-                    state->potion_template = malloc(capacity * sizeof(float));
-                    if (!state->potion_template ||
-                        !csb_v22_shared_potion_build(state->potion_template, capacity,
-                                                     &state->potion_vertex_count)) {
-                        free(state->potion_template);
-                        state->potion_template = NULL;
+                float **template = variant == 3 ? &state->round_potion_template
+                                               : &state->potion_template;
+                int *vertex_count = variant == 3 ? &state->round_potion_vertex_count
+                                                 : &state->potion_vertex_count;
+                if (!*template) {
+                    *template = malloc(capacity * sizeof(float));
+                    if (!*template ||
+                        !(variant == 3
+                          ? csb_v22_shared_round_potion_build(*template, capacity, vertex_count)
+                          : csb_v22_shared_potion_build(*template, capacity, vertex_count))) {
+                        free(*template);
+                        *template = NULL;
                         return -1;
                     }
                 }
@@ -496,10 +504,10 @@ static int prepare_scene_actors(
                     state->potion_texture_id[variant] = state->next_texture_id;
                     state->potion_texture_valid[variant] = 1;
                 }
-                packet->vertex_count = state->potion_vertex_count;
+                packet->vertex_count = *vertex_count;
                 packet->extended_vertices = NULL;
                 packet->extended_shape_id = UINT32_C(0x504f5400) + (uint32_t)variant;
-                memcpy(packet->vertices, state->potion_template,
+                memcpy(packet->vertices, *template,
                        (size_t)packet->vertex_count * 8u * sizeof(float));
                 for (int vertex = 0; vertex < packet->vertex_count; ++vertex) {
                     if (variant == 1) packet->vertices[vertex*8+1] *= 17.0f / 18.0f;
