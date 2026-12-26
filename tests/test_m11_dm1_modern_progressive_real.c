@@ -558,6 +558,19 @@ int main(void)
                     free(large);goto done;
                 }
                 free(large);
+                /* The maximum canvas is intentionally opt-in because it
+                 * allocates the full 4K-class render targets. */
+                if(getenv("FIRESTAFF_PROGRESSIVE_TEST_4K")){
+                    bytes=3840u*2400u*4u;
+                    large=malloc(bytes);
+                    before=presentSuccess;
+                    if(!large || !M11_Dm1ModernProgressiveComposeAtScale(
+                        &view,indexed,large,bytes,12,&creatures,&items,&panel) ||
+                        !panel || creatures || items || presentSuccess!=before+1){
+                        free(large);goto done;
+                    }
+                    free(large);
+                }
             }
             dm1_modern_backend_register_materials(NULL,NULL);
             dm1_modern_backend_register_present(NULL,NULL);

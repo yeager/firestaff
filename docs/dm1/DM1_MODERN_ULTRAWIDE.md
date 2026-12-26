@@ -19,3 +19,13 @@ against the current map on every submission. The 4× cap limits memory and
 work on large displays. At 2160 drawable lines the bands are still scaled
 up for presentation. CPU fallback can be expensive during camera movement.
 The bands do not contain source sprites, doors or interactive objects.
+
+## Maximum canvas verification
+
+With the PC 3.4 archive and an OpenGL-capable test build, set
+`FIRESTAFF_PROGRESSIVE_TEST_GPU=1` and
+`FIRESTAFF_PROGRESSIVE_TEST_4K=1` when running the Modern progressive
+original-media test. The additional case exercises the 2688 × 1632 viewport
+and 3840 × 2400 canvas used before fitting to a 4K drawable. It verifies GPU
+presentation and source admission. It does not measure sustained frame rate
+or the final physical display scaling.
