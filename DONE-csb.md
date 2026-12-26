@@ -1,3 +1,13 @@
+## CSB indexed-page expansion cache
+
+The F31 bridge reuses unchanged source rows and the validated DAC
+conversion. A changed palette invalidates every row. The original-media
+GPU probe checks changed HUD pixels, aperture pixels, palette changes,
+restoration and invalid DAC rejection on English, Japanese and Mesa.
+An isolated CPU expansion benchmark measured 0.002–0.007 ms per cached
+frame against 0.082–0.127 ms for full expansion with one changed row every
+16 frames. End-to-end GPU timings varied and showed no established gain.
+
 ## CSB 3D context fallback
 
 A failed F31 GL context creation now retains the indexed fallback without

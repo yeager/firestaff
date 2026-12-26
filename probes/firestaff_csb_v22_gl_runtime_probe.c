@@ -1364,6 +1364,72 @@ int main(int argc, char **argv)
                         FRAME_W * 4, &viewport_quads) &&
                     memcmp(frame, bridged, frame_bytes) == 0;
                 if (composed) {
+                    /* A changed HUD row and a changed DAC must invalidate the
+                     * indexed-page cache. The aperture remains GPU-owned. */
+                    const int x = 300, y = 5, index = 200;
+                    int origin_x, origin_y;
+                    csb_v1_boot_viewport_origin_pc34(profile, &origin_x, &origin_y);
+                    uint8_t old_index = page[y * 320 + x];
+                    uint8_t old_color[3];
+                    memcpy(old_color, palette[index], sizeof(old_color));
+                    page[y * 320 + x] = index;
+                    page[80 * 320 + 50] ^= 0x7fu;
+                    palette[index][0] = 63u;
+                    palette[index][1] = 0u;
+                    palette[index][2] = 31u;
+                    for (int dy = 0; dy < 2; ++dy)
+                        for (int dx = 0; dx < 2; ++dx) {
+                            uint8_t *pixel = frame +
+                                ((y * 2 + dy) * FRAME_W + x * 2 + dx) * 4;
+                            pixel[0] = 255u;
+                            pixel[1] = 0u;
+                            pixel[2] = (uint8_t)((31u << 2) | (31u >> 4));
+                        }
+                    /* Other HUD pixels using this DAC entry also change. */
+                    for (int py = 0; py < 200; ++py)
+                        for (int px = 0; px < 320; ++px) {
+                            if (py >= origin_y && py < origin_y + 136 &&
+                                px >= origin_x && px < origin_x + 224) continue;
+                            if (page[py * 320 + px] != index) continue;
+                            for (int dy = 0; dy < 2; ++dy)
+                                for (int dx = 0; dx < 2; ++dx) {
+                                    uint8_t *pixel = frame +
+                                        ((py * 2 + dy) * FRAME_W + px * 2 + dx) * 4;
+                                    pixel[0] = 255u; pixel[1] = 0u;
+                                    pixel[2] = (uint8_t)((31u << 2) | (31u >> 4));
+                                }
+                        }
+                    composed = csb_v22_gl_frame_bridge_draw_indexed(
+                        &bridge, profile, runtime, palette, initial_palette,
+                        page, sizeof(page), 320, bridged, frame_bytes,
+                        FRAME_W * 4, &viewport_quads) &&
+                        memcmp(frame, bridged, frame_bytes) == 0;
+                    page[y * 320 + x] = old_index;
+                    page[80 * 320 + 50] ^= 0x7fu;
+                    memcpy(palette[index], old_color, sizeof(old_color));
+                    for (int py = 0; py < 200; ++py)
+                        for (int px = 0; px < 320; ++px) {
+                            if (py >= origin_y && py < origin_y + 136 &&
+                                px >= origin_x && px < origin_x + 224) continue;
+                            unsigned original_index = page[py * 320 + px];
+                            if (original_index != index && !(px == x && py == y)) continue;
+                            for (int dy = 0; dy < 2; ++dy)
+                                for (int dx = 0; dx < 2; ++dx) {
+                                    uint8_t *pixel = frame +
+                                        ((py * 2 + dy) * FRAME_W + px * 2 + dx) * 4;
+                                    for (int c = 0; c < 3; ++c) {
+                                        uint8_t v = palette[original_index][c];
+                                        pixel[c] = (uint8_t)((v << 2) | (v >> 4));
+                                    }
+                                }
+                        }
+                    composed = composed && csb_v22_gl_frame_bridge_draw_indexed(
+                        &bridge, profile, runtime, palette, initial_palette,
+                        page, sizeof(page), 320, bridged, frame_bytes,
+                        FRAME_W * 4, &viewport_quads) &&
+                        memcmp(frame, bridged, frame_bytes) == 0;
+                }
+                if (composed) {
                     palette[0][0] = 64u;
                     composed = !csb_v22_gl_frame_bridge_draw_indexed(
                         &bridge, profile, runtime, palette, initial_palette,
@@ -1581,6 +1647,9 @@ int main(int argc, char **argv)
                                (const char *)glGetString(GL_RENDERER));
                     }
                 }
+                /* Benchmark draws advance temporal history. The rejected
+                 * palette must preserve the most recent output frame. */
+                if (composed && bench_bridge) memcpy(frame, bridged, frame_bytes);
                 palette[0][0] = 64;
                 composed = composed && !csb_v22_gl_presenter_draw(
                     &presenter, 1, 2, 0, profile, runtime, palette,
