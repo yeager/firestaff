@@ -11002,3 +11002,15 @@ The wrapper requires GNU ld's --wrap for each of the four build symbols.
 Run tools/test_csb_v22_template_failures.sh with the instrumented probe,
 the three original-media paths and a log directory. This fault-injection
 check is currently Linux-specific.
+## CSB Modern flying coins
+
+F31 C10 subtypes 6–8 select G0209 graphics 503 and 582. The projectile
+pass now reuses the gold and silver floor coin meshes with a tilted
+orientation, retaining the shallow source aspect. The source record
+continues to determine the material.
+
+The local shared-item test passed. F31E/J original-media viewport probes
+on hardware and Mesa found visible changes for all three subtypes.
+The probe tries the four source cells because the first cell is occluded
+in the test scene. The tilt is an interpretation of the bitmap.
+Interactive close-up appearance remains unverified.

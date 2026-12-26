@@ -6480,6 +6480,45 @@ int main(int argc, char **argv)
                 printf("CSB V2.2 F31 directional weapon: graphic=%d flags=%d changed=%zu\n",
                        graphic, flags, directional_changed);
             }
+            {
+                int old_base10 = dungeon.thing_data_bases[10];
+                int old_count10 = dungeon.thing_type_counts[10];
+                dungeon.thing_data_bases[10] = old_size + 8;
+                dungeon.thing_type_counts[10] = 1;
+                expanded[old_size + 2] = 0;
+                expanded[old_size + 3] = 0x28u; /* C10 junk */
+                projectile.projectile_slot = 0x2800u;
+                for (int subtype = 6; subtype <= 8; ++subtype) {
+                    size_t visible = 0;
+                    expanded[old_size + 10] = (uint8_t)subtype;
+                    if (!csb_v22_scene_projectile_object_pc34(
+                            &projectile, runtime, &object) ||
+                        object.thing_type != 10 || object.subtype_index != subtype) {
+                        fprintf(stderr, "Flying coin %d source rejected\n", subtype);
+                        goto cleanup;
+                    }
+                    for (int cell = 0; cell < 4 && visible < 20u; ++cell) {
+                        group[1] = (uint8_t)(0x38u | (unsigned)cell << 6);
+                        if (!csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+                                initial_palette, view_projection, first, pixels,
+                                WIDTH * 4, &viewport_quads)) {
+                            fprintf(stderr, "Flying coin %d draw rejected\n", subtype);
+                            goto cleanup;
+                        }
+                        visible = 0;
+                        for (i = 0; i < pixels; i += 4u)
+                            visible += memcmp(saved + i, first + i, 3u) != 0;
+                    }
+                    if (visible < 20u) {
+                        fprintf(stderr, "Flying coin %d visible=%zu\n", subtype, visible);
+                        goto cleanup;
+                    }
+                    printf("CSB Modern flying coin %d: visible=%zu\n", subtype, visible);
+                }
+                group[1] = 0x38u;
+                dungeon.thing_data_bases[10] = old_base10;
+                dungeon.thing_type_counts[10] = old_count10;
+            }
             dungeon.thing_data_bases[5] = old_base5;
             dungeon.thing_type_counts[5] = old_count5;
             printf("CSB V2.2 F31 carried weapon object aspect: changed=%zu directional=rejected\n",

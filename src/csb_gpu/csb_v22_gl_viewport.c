@@ -318,6 +318,59 @@ static CSB_V22_ViewportCreatureAspect *aspect_for_slot(
     return cached;
 }
 
+static int prepare_coin_actor(CSB_V22_GLViewportState *state, int silver,
+    int flying, float x, float z, const uint8_t palette[16][3],
+    CSB_V22_ActorPacket *packet, CSB_V22_GLActorDraw *draw)
+{
+    const size_t capacity = CSB_V22_ACTOR_PACKET_MAX_VERTICES * 8u;
+    if (silver < 0 || silver > 1) return 0;
+    if (!state->coin_template) {
+        state->coin_template = malloc(capacity * sizeof(float));
+        if (!state->coin_template ||
+            !csb_v22_coin_build(state->coin_template, capacity,
+                                &state->coin_vertex_count)) {
+            free(state->coin_template);
+            state->coin_template = NULL;
+            return 0;
+        }
+    }
+    if (!state->coin_texture_valid[silver]) {
+        if (!csb_v22_coin_textures(silver, palette, state->coin_color[silver],
+                state->coin_detail[silver], sizeof(state->coin_color[silver])) ||
+            ++state->next_texture_id == 0) return 0;
+        state->coin_texture_id[silver] = state->next_texture_id;
+        state->coin_texture_valid[silver] = 1;
+    }
+    packet->vertex_count = state->coin_vertex_count;
+    packet->extended_vertices = NULL;
+    packet->extended_shape_id = UINT32_C(0x434f494e) + (unsigned)!!flying;
+    memcpy(packet->vertices, state->coin_template,
+           (size_t)packet->vertex_count * 8u * sizeof(float));
+    for (int i = 0; i < packet->vertex_count; ++i) {
+        float *v = packet->vertices + i*8;
+        if (flying) {
+            /* F31 503/582 are 10x4 and 9x4. Tilt the coin to retain
+             * the shallow source ellipse while exposing its 3D rim. */
+            float y = v[1], pz = v[2], ny = v[6], nz = v[7];
+            v[1] = 0.5f + 0.9063078f*y - 0.4226183f*pz;
+            v[2] = z + 0.4226183f*y + 0.9063078f*pz;
+            v[6] = 0.9063078f*ny - 0.4226183f*nz;
+            v[7] = 0.4226183f*ny + 0.9063078f*nz;
+        } else v[2] += z;
+        v[0] += x;
+    }
+    draw->packet = packet;
+    draw->rgba = state->coin_color[silver];
+    draw->rgba_size = sizeof(state->coin_color[silver]);
+    draw->detail_rgba = state->coin_detail[silver];
+    draw->detail_size = sizeof(state->coin_detail[silver]);
+    draw->texture_id = state->coin_texture_id[silver];
+    draw->width = CSB_V22_CHEST_TEXTURE_WIDTH;
+    draw->height = CSB_V22_CHEST_TEXTURE_HEIGHT;
+    draw->metallic = 0.8f;
+    return 1;
+}
+
 static int prepare_flying_weapon(CSB_V22_GLViewportState *state,
     int graphic, int projectile_graphic, int flags, float x, float z,
     const uint8_t palette[16][3], CSB_V22_ActorPacket *packet,
@@ -1058,45 +1111,9 @@ static int prepare_scene_actors(
             if (group->type == 10 && group->object_subtype >= 6 &&
                 group->object_subtype <= 8 &&
                 native_graphic == (group->object_subtype == 7 ? 582 : 503)) {
-                int silver = group->object_subtype == 7;
-                const size_t capacity = CSB_V22_ACTOR_PACKET_MAX_VERTICES * 8u;
-                CSB_V22_ActorPacket *packet = &state->actor_packets[count];
-                if (!state->coin_template) {
-                    state->coin_template = malloc(capacity * sizeof(float));
-                    if (!state->coin_template ||
-                        !csb_v22_coin_build(state->coin_template, capacity,
-                                            &state->coin_vertex_count)) {
-                        free(state->coin_template);
-                        state->coin_template = NULL;
-                        return -1;
-                    }
-                }
-                if (!state->coin_texture_valid[silver]) {
-                    if (!csb_v22_coin_textures(silver, active_palette_rgb6,
-                            state->coin_color[silver], state->coin_detail[silver],
-                            sizeof(state->coin_color[silver])) ||
-                        ++state->next_texture_id == 0) return -1;
-                    state->coin_texture_id[silver] = state->next_texture_id;
-                    state->coin_texture_valid[silver] = 1;
-                }
-                packet->vertex_count = state->coin_vertex_count;
-                packet->extended_vertices = NULL;
-                packet->extended_shape_id = UINT32_C(0x434f494e);
-                memcpy(packet->vertices, state->coin_template,
-                       (size_t)packet->vertex_count * 8u * sizeof(float));
-                for (int vertex = 0; vertex < packet->vertex_count; ++vertex) {
-                    packet->vertices[vertex*8] += actor_x;
-                    packet->vertices[vertex*8+2] += actor_z;
-                }
-                draws[count].packet = packet;
-                draws[count].rgba = state->coin_color[silver];
-                draws[count].rgba_size = sizeof(state->coin_color[silver]);
-                draws[count].detail_rgba = state->coin_detail[silver];
-                draws[count].detail_size = sizeof(state->coin_detail[silver]);
-                draws[count].texture_id = state->coin_texture_id[silver];
-                draws[count].width = CSB_V22_CHEST_TEXTURE_WIDTH;
-                draws[count].height = CSB_V22_CHEST_TEXTURE_HEIGHT;
-                draws[count].metallic = 0.8f;
+                if (!prepare_coin_actor(state, group->object_subtype == 7, 0,
+                        actor_x, actor_z, active_palette_rgb6,
+                        &state->actor_packets[count], &draws[count])) return -1;
                 draws[count].actor_key =
                     (((uint32_t)group->handle & 0x3fffu) << 2) | 1u;
                 ++count;
@@ -1406,6 +1423,18 @@ static int prepare_scene_actors(
                     return -1;
                 if (!visible) continue;
                 if (count >= CSB_V22_GL_MAX_ACTORS) return -1;
+                if (object.thing_type == 10 && object.subtype_index >= 6 &&
+                    object.subtype_index <= 8 &&
+                    native_graphic == (object.subtype_index == 7 ? 582 : 503)) {
+                    if (!prepare_coin_actor(state, object.subtype_index == 7, 1,
+                            actor_x, actor_z, active_palette_rgb6,
+                            &state->actor_packets[count], &draws[count]))
+                        return -1;
+                    draws[count].actor_key =
+                        (((uint32_t)group->handle & 0x3fffu) << 2) | 1u;
+                    ++count;
+                    continue;
+                }
                 if (object.thing_type == 5 && (native_graphic == 510 ||
                         native_graphic == 532 || native_graphic == 513 ||
                         native_graphic == 544)) {
