@@ -5,6 +5,8 @@
 
 - Apply DOS body-part armor, resistance and deferred injuries to live DM2
   creature, cloud and door wounds.
+- Render the Modern DM1 Black Flame with volumetric fire and flaring attack forks.
+
 - Relight verified ornamented closed DM1 doors while preserving source overlays.
 
 - Render the Modern DM1 Ghost with open volumetric wisps, a modeled hood,
