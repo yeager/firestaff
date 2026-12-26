@@ -15,5 +15,10 @@ int main(void)
     if (!dm1_modern_source_feature_requested(M12_PRESENTATION_V1_ORIGINAL, "1", "1")) return 11;
     if (dm1_modern_source_feature_requested(M12_PRESENTATION_V22_MODERN, 0, "1")) return 12;
     if (!dm1_modern_source_feature_requested(M12_PRESENTATION_V22_MODERN, "1", "1")) return 13;
+    if (!dm1_modern_gpu_requested(M12_PRESENTATION_V22_MODERN, 0, 0)) return 14;
+    if (dm1_modern_gpu_requested(M12_PRESENTATION_V22_MODERN, "1", 0)) return 15;
+    if (dm1_modern_gpu_requested(M12_PRESENTATION_V22_MODERN, 0, "0")) return 16;
+    if (!dm1_modern_gpu_requested(M12_PRESENTATION_V22_MODERN, "1", "1")) return 17;
+    if (dm1_modern_gpu_requested(M12_PRESENTATION_V21_UPSCALED, 0, 0)) return 18;
     return 0;
 }

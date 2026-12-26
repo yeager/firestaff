@@ -67,12 +67,14 @@ static int arrowGpuCalls;
 static int arrowGpuSuccess;
 static int arrowGpuCorruptWall;
 static int arrowGpuCorruptions;
+static int arrowGpuFail;
 static int arrowPresentCalls, arrowPresentCuts, arrowPresentFail, arrowPresentContacts;
 static int arrow_gpu_render(void *user,const Dm1ModernScene *scene,
     const Dm1ModernCamera *camera,uint64_t revision,Dm1ModernFrame *out)
 {
     (void)user;(void)revision;
     ++arrowGpuCalls;
+    if(arrowGpuFail)return 0;
     int ok=dm1_modern_gl_render(&arrowGl,scene,camera,out);
     if(ok && arrowGpuCorruptWall) {
         for(size_t i=0;i<(size_t)out->width*out->height;i++)
@@ -1358,6 +1360,50 @@ int main(void)
     REQUIRE(!strcmp(s.sourceId,"dm1")&&s.sourceKind==M11_GAME_SOURCE_BUILTIN_CATALOG&&
             s.world.dungeon->loaded&&s.world.dungeon->tilesLoaded&&s.world.things->loaded,
             "registered DM1 source kind and genuinely admitted original dungeon banks");
+    if(getenv("FIRESTAFF_TEST_DM1_DEFAULT_GPU_PROBE")) {
+#ifdef FIRESTAFF_ARROW_GL
+        REQUIRE(!getenv("FIRESTAFF_DM1_MODERN_3D")&&
+                !getenv("FIRESTAFF_DM1_MODERN_GPU")&&
+                !getenv("FIRESTAFF_DM1_MODERN_GPU_PRESENT")&&
+                !getenv("FIRESTAFF_DM1_MODERN_SOURCE_OWNERSHIP")&&
+                !getenv("FIRESTAFF_DM1_MODERN_GENERAL_STATIC_OWNERSHIP"),
+                "default GPU probe starts with unset scene and source flags");
+        REQUIRE(ensure_modern_renderer(&s)&&SDL_Init(SDL_INIT_VIDEO)&&
+                SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION,3)&&
+                SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION,3)&&
+                SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK,SDL_GL_CONTEXT_PROFILE_CORE),
+                "default GPU probe creates renderer context");
+        SDL_Window *window=SDL_CreateWindow("Default Modern",448,272,
+            SDL_WINDOW_OPENGL|SDL_WINDOW_HIDDEN);
+        REQUIRE(window,"default GPU window");
+        SDL_GLContext context=SDL_GL_CreateContext(window);
+        REQUIRE(context&&dm1_modern_gl_create(&arrowGl,448,272)&&
+                SDL_GL_MakeCurrent(window,context),"default GPU context");
+        dm1_modern_backend_register(arrow_gpu_render,NULL);
+        s.world.party.mapIndex=1;s.world.party.mapX=1;s.world.party.mapY=2;
+        s.world.party.direction=3;s.world.newPartyMapIndex=1;
+        (void)M11_GameView_AdvanceIdleTick(&s);
+        s.presentationMode=M12_PRESENTATION_V22_MODERN;
+        M11_GameView_Draw(&s,frame,320,200);
+        int calls=arrowGpuCalls,success=arrowGpuSuccess;
+        int admitted=M11_MainLoop_TestPresentDm1ModernScene(&s,frame);
+        arrowGpuFail=1;
+        int fallback=M11_MainLoop_TestPresentDm1ModernScene(&s,frame);
+        arrowGpuFail=0;
+        fprintf(stderr,"DEFAULT_GPU admitted=%d fallback=%d calls=%d->%d\n",
+            admitted,fallback,calls,arrowGpuCalls);
+        dm1_modern_backend_register(NULL,NULL);
+        dm1_modern_gl_destroy(&arrowGl);
+        SDL_GL_DestroyContext(context);SDL_DestroyWindow(window);
+        REQUIRE(admitted&&fallback&&arrowGpuCalls==calls+2&&
+                arrowGpuSuccess==success+1,
+                "default GPU invokes callback and rejected render falls back to CPU");
+        result=0;
+        goto done;
+#else
+        puts("SKIP GPU backend unavailable");result=77;goto done;
+#endif
+    }
     if(getenv("FIRESTAFF_DM1_WALL_DYNAMIC_PROBE")) {
         s.world.party.mapIndex=1;s.world.party.mapX=7;s.world.party.mapY=5;
         s.world.party.direction=1;s.world.newPartyMapIndex=1;

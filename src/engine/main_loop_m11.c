@@ -2796,8 +2796,8 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
         tiles->squareData[5 * map->height + 9] == 0x93 &&
         getenv("FIRESTAFF_DM1_MODERN_GPU_D1_PANEL") &&
         strcmp(getenv("FIRESTAFF_DM1_MODERN_GPU_D1_PANEL"), "1") == 0 &&
-        getenv("FIRESTAFF_DM1_MODERN_GPU") &&
-        strcmp(getenv("FIRESTAFF_DM1_MODERN_GPU"), "1") == 0;
+        dm1_modern_gpu_requested(view->presentationMode, enabled,
+            getenv("FIRESTAFF_DM1_MODERN_GPU"));
     {
         unsigned char partySquare = tiles->squareData[
             view->world.party.mapX * map->height + view->world.party.mapY];
@@ -3620,8 +3620,8 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     /* GPU object billboards are supported. Closed source doors still use the
      * CPU scene: its DDA source order differs from GPU depth at side-wall
      * jambs, so the GPU view can expose a wall that the CPU door masks. */
-    gpuEligible = getenv("FIRESTAFF_DM1_MODERN_GPU") &&
-        strcmp(getenv("FIRESTAFF_DM1_MODERN_GPU"), "1") == 0;
+    gpuEligible = dm1_modern_gpu_requested(view->presentationMode, enabled,
+        getenv("FIRESTAFF_DM1_MODERN_GPU"));
     /* This authenticated one-pose sprite is CPU-only until the GPU scene
      * reproduces its source cell's floor and ceiling behind the cutout. */
     if (sourceItemBound) gpuEligible = 0;
@@ -3782,16 +3782,17 @@ render_cpu_scene:
                             (size_t)(draw->destinationX + col)] = 1u;
         }
         for (int row = 0; row < H; ++row)
-            for (int col = 0; col < W; ++col)
-                if ((frame.materialId[(size_t)row * W + col] == 6u) !=
-                    (sourceCreatureMask[(size_t)(row / 2) * 224u + col / 2] != 0))
+            for (int col = 0; col < W; ++col) {
+                size_t at = (size_t)(row / 2) * 224u + col / 2;
+                int visible = sourceCreatureMask[at] &&
+                    (!sourceProjectileReceipts || !sourceProjectileMask[at]);
+                if ((frame.materialId[(size_t)row * W + col] == 6u) != visible)
                     goto ownership_mismatch;
+            }
     }
     if (sourceFloorReceipts) {
-        /* Source F0115 cutouts can extend beyond the geometric visibility
-         * of their cell. Admit Modern only when the rendered ownership
-         * matches every source cutout pixel. Later source creature passes
-         * can also cover a cutout, so ambiguous overlaps stay original. */
+        /* Source F0115 floor cutouts precede creature and projectile
+         * passes. Compare the final visible ownership after those passes. */
         memset(sourceFloorMask, 0, sizeof(sourceFloorMask));
         for (unsigned ordinal = 0; ordinal < sourceFloorCount; ++ordinal) {
             const M11_Dm1FloorItemHostPresentationReceipt *item =
@@ -3804,10 +3805,14 @@ render_cpu_scene:
                             224u + (size_t)(item->destinationX + col)] = 1u;
         }
         for (int row = 0; row < H; ++row)
-            for (int col = 0; col < W; ++col)
-                if ((frame.materialId[(size_t)row * W + col] == 13u) !=
-                    (sourceFloorMask[(size_t)(row / 2) * 224u + col / 2] != 0))
+            for (int col = 0; col < W; ++col) {
+                size_t at = (size_t)(row / 2) * 224u + col / 2;
+                int visible = sourceFloorMask[at] &&
+                    (!sourceCreatureReceipts || !sourceCreatureMask[at]) &&
+                    (!sourceProjectileReceipts || !sourceProjectileMask[at]);
+                if ((frame.materialId[(size_t)row * W + col] == 13u) != visible)
                     goto ownership_mismatch;
+            }
     }
     goto ownership_verified;
 ownership_mismatch:
@@ -3831,7 +3836,8 @@ ownership_verified:
     /* The GPU resolves contact shadows before temporal history. Keep adaptive
      * exposure on the CPU path until its histogram can use the resolved HDR. */
     if (usedGpu && !sourceOwnershipBound && !adaptExposure &&
-        gpuPresentEnabled && strcmp(gpuPresentEnabled, "1") == 0) {
+        dm1_modern_gpu_requested(view->presentationMode, enabled,
+            gpuPresentEnabled)) {
         gpuPresented = dm1_modern_backend_present(&scene, &camera,
             viewport, W * 4, toneExposure, &fx, taa ? 0.85f : 0.0f,
             cameraCut || (taa && !previousGpuTemporal));

@@ -2,8 +2,9 @@
 
 Selecting DM1 V2.2 Modern enables the geometric CPU scene by default.
 `FIRESTAFF_DM1_MODERN_3D=0` disables it; `=1` also enables the opt-in
-V2.1 preview. GPU presentation keeps its separate opt-in flag; source-owned
-draws retain their per-pose guards.
+V2.1 preview. Ordinary V2.2 selection also requests eligible GPU rendering
+and presentation. Explicit GPU settings retain control. Source-owned draws
+retain their per-pose guards and CPU fallback.
 
 For ordinary V2.2 selection with `FIRESTAFF_DM1_MODERN_3D` unset,
 unset source ownership, source surface, general static ownership,
@@ -65,3 +66,8 @@ The PC34 wall/dynamic probe can exercise V2.2 defaults with
 `FIRESTAFF_DM1_WALL_DYNAMIC_DEFAULT_PROBE=1`. Leave the Modern source
 and 3D overrides unset. The probe checks exact wall and dynamic ownership
 at three original-media poses.
+
+The original-media `FIRESTAFF_TEST_DM1_DEFAULT_GPU_PROBE=1` check verifies
+that default GPU rendering invokes the callback and that a rejected callback
+falls back to the CPU. GPU presentation still requires a separately eligible
+frame.

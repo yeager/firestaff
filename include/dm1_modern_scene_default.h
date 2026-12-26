@@ -22,4 +22,11 @@ static inline int dm1_modern_source_feature_requested(int presentationMode,
         !sceneSetting && presentationMode == M12_PRESENTATION_V22_MODERN;
 }
 
+static inline int dm1_modern_gpu_requested(int presentationMode,
+    const char *sceneSetting, const char *gpuSetting)
+{
+    return gpuSetting ? strcmp(gpuSetting, "1") == 0 :
+        !sceneSetting && presentationMode == M12_PRESENTATION_V22_MODERN;
+}
+
 #endif

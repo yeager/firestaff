@@ -1,5 +1,10 @@
 # Unreleased development notes
 
+- Request eligible GPU rendering and presentation for ordinary V2.2 Modern
+  selection. Original PC34 checks verify GPU rendering and CPU fallback.
+  Final source ownership now accounts for later creature and projectile
+  passes covering floor items. GPU presentation remains guarded.
+
 - Add opt-in source-lit ceiling indirect illumination. Two PC34 poses show
   lower ceiling color error while source geometry and object masks remain
   unchanged. Full visual parity remains unverified.
