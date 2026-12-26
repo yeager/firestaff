@@ -9496,11 +9496,11 @@ confirms the animated startup, CSB title, and Japanese start menu. These
 are original emulator frames, not a paired Firestaff comparison. The
 ROMs, disc image, and captures remain outside version control.
 
-Controlled menu clicks moved the guest pointer, confirmed by Tsugaru's
-mouse diagnostics, but did not change the menu. The later samples were
-identical and the capture script correctly rejected them as temporal
-evidence. Menu input calibration, a gameplay pose, and a matched D0C
-visual comparison remain open.
+One private capture showed the English menu after a flag click. Its later
+samples were identical, so the script rejected the sequence as temporal
+evidence. Subsequent attempts moved the guest pointer without reliably
+changing the menu. Menu input calibration, a gameplay pose, and a matched
+D0C visual comparison remain open.
 
 ## CSB F31 ordinary spell explosion types in isolated 3D (2026-12-23)
 

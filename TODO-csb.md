@@ -4101,7 +4101,8 @@ natural runtime event and a matched emulator capture before claiming parity.
   The original CD now boots in Tsugaru and yields distinct private startup,
   title, and menu framebuffer captures. Resolve menu input in the emulator
   before using any gameplay frame for a same-state comparison. Pointer
-  diagnostics changed during the attempted clicks, but the menu did not.
+  diagnostics changed during the attempted clicks. One sample showed the
+  English menu, but subsequent attempts did not reproduce that transition.
 
 - Exercise C003 harm-non-material and C004 open-door explosions in natural
   F31 gameplay and a matched emulator pose. Their isolated original-media
