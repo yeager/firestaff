@@ -7082,7 +7082,7 @@ int dm2_v1_runtime_commit_source_game_load(DM2_V1_BootProfile *boot_profile)
     memset(&rt->source_push_pull_pending, 0,
            sizeof(rt->source_push_pull_pending));
     rt->source_party = candidate->party;
-    memset(rt->source_pending_hero_damage, 0,
+    memcpy(rt->source_pending_hero_damage, candidate->source_pending_hero_damage,
            sizeof(rt->source_pending_hero_damage));
     memset(&rt->last_defeat, 0, sizeof(rt->last_defeat));
     rt->source_all_heroes_defeated = 0;

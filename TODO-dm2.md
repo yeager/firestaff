@@ -56,8 +56,7 @@ matching the source's clear-before-HP-check order at
 the existing original-media poison fixture exercises surviving heroes,
 not an already defeated one. A direct defeated-hero runtime fixture remains
 open.
-The GAME_LOAD candidate's wound callbacks still use their earlier direct
-`damagesuffered` path; align them with the live owner separately.
+Natural lethal gameplay and matched DOS presentation remain unverified.
 Delayed PROCESS_SOUND class order now follows the DOS source and the private
 candidate gate passes. Verify audible replay and live 0x15 timer processing
 against the original executable before claiming full sound parity.

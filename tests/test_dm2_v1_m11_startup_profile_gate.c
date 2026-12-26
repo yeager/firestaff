@@ -6622,6 +6622,8 @@ int main(void) {
                                         &resurrection_candidate.record_pools,
                                         party_cloud);
                                 int16_t damage_before =
+                                    resurrection_candidate.source_pending_hero_damage[0];
+                                int16_t displayed_before =
                                     resurrection_candidate.party.hero[0].damagesuffered;
                                 int party_fixture_ready =
                                     party_cloud >= 0 && party_cloud_bytes != NULL &&
@@ -6663,8 +6665,10 @@ int main(void) {
                                         cloud_process.cloud.deallocated &&
                                         cloud_process.cloud.party_damage > 0 &&
                                         cloud_process.cloud.party_wounded_mask != 0 &&
-                                        resurrection_candidate.party.hero[0].damagesuffered >
+                                        resurrection_candidate.source_pending_hero_damage[0] >
                                             damage_before &&
+                                        resurrection_candidate.party.hero[0].damagesuffered ==
+                                            displayed_before &&
                                         (resurrection_candidate.party.hero[0].heroflag &
                                             0x0800u) != 0,
                                         "DM2 candidate applies ordinary cloud strength to the party owner");
@@ -6880,7 +6884,8 @@ int main(void) {
                             poison_timer_receipt.poison.poisoned_before == 2 &&
                             poison_timer_receipt.poison.poisoned_after == 2 &&
                             poison_timer_receipt.poison.requeued &&
-                            poison_candidate.party.hero[0].damagesuffered == 1 &&
+                            poison_candidate.source_pending_hero_damage[0] == 1 &&
+                            poison_candidate.party.hero[0].damagesuffered == 0 &&
                             (poison_candidate.party.hero[0].heroflag & 0x2800) == 0x2800 &&
                             poison_candidate.timer_queue.num_timers == 1 &&
                             !profile->source_game_load_session_ready,
