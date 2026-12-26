@@ -11154,3 +11154,11 @@ occlusion test passed. See `docs/dm1/modern_cross_lane_draw_order.md`.
 
 The two-projectile original-media route verifies increasing sequence values;
 three wall/dynamic poses retain exact CPU and hidden-GL ownership masks.
+
+# Procedural Modern Mummy anatomy
+
+A standalone V2.2 Mummy mesh now generates bounded head, torso, limbs,
+hands, feet, dark eyes and raised bandage geometry. The focused C11 test
+passes deterministic output, finite bounds/normals, outward winding and
+material coverage. Runtime host and OpenGL integration remain open; see
+`docs/dm1/modern_mummy_anatomy_mesh.md`.

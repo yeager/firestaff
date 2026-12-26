@@ -12,6 +12,10 @@
   Modern selection. At the original PC34 T447 pose, static RGB error fell
   from 95.172 to 49.181 levels. Explicit scene diagnostics retain their
   previous defaults.
+- Add a standalone procedural DM1 Modern Mummy mesh with modeled limbs,
+  raised bandage geometry, normals, UVs and material roughness. Runtime
+  presentation is not connected yet.
+
 - Use actual PC34 F0115 draw sequence for overlapping Modern floor items,
   creatures, and projectiles. A first-Mummy frame verifies 77 authentic
   floor/creature overlap pixels while retaining exact source-mask guards.
