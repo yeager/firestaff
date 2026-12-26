@@ -4,12 +4,11 @@ The live transaction and equipped-save regression cover source-ordered drops,
 DB10 bones, leader selection, allocation rollback, and a frozen all-dead tick.
 SKProject `dm2byb.cpp:360-365` calls `SKW_END_GAME(true)` after all heroes die;
 `dm2byc.cpp:1388-1397` clears the page and prepares exit before the static
-picture and 0xEF wait used by the nonfatal path. Firestaff currently keeps a
-provisional black host wait. The DOS exit/restart handoff, natural lethal
-gameplay, other editions, and save/reload persistence need direct comparison.
-The host now allows Back to return to the launcher from this wait. The
-original-media lethal fixture checks that movement remains ignored and Back
-returns to the launcher. Source event 0xEF and restart remain unbound.
+picture and 0xEF wait used by the nonfatal path. The DOS idle handoff now
+returns to the host launcher after all heroes die. The DOS save-load offer
+and source restart remain unbound. Natural lethal gameplay, other editions,
+and save/reload persistence need direct comparison. Other platforms retain
+the provisional host wait and Back escape pending source review.
 
 ## DOS character-sheet option state
 

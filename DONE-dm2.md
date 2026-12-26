@@ -4362,3 +4362,8 @@ color. No DM2 runtime renderer consumes them yet.
 Back returns to the launcher from the provisional all-dead screen. The DOS
 lethal-defeat fixture verifies this input and confirms movement remains
 ignored. The original DOS event 0xEF and restart sequence remain unverified.
+
+The DOS idle path now returns to the host launcher on a party wipe. The
+original-media lethal fixture checks this handoff. SKProject prepares exit
+before the nonfatal static-picture wait. The native save-load offer and
+restart are still unbound.

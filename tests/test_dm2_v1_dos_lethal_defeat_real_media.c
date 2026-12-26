@@ -259,8 +259,11 @@ int main(void)
         M11_GameViewState view;
         M11_GameView_Init(&view);
         view.sourceKind = M11_GAME_SOURCE_DM2_BOOT;
+        view.dm2BootProfile = launch.profile;
         if (M11_GameView_HandleInput(&view, M12_MENU_INPUT_UP) !=
                 M11_GAME_INPUT_IGNORED ||
+            M11_GameView_AdvanceIdleTick(&view) !=
+                M11_GAME_INPUT_RETURN_TO_MENU ||
             M11_GameView_HandleInput(&view, M12_MENU_INPUT_BACK) !=
                 M11_GAME_INPUT_RETURN_TO_MENU) goto done;
         dm2_v1_runtime_tick();
