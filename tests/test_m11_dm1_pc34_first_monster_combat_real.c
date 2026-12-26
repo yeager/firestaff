@@ -38,6 +38,8 @@ static int mummy_mesh_gpu_render(void *user, const Dm1ModernScene *scene,
     if (getenv("FIRESTAFF_DM1_T447_MUMMY_MESH_FORCE_GPU_FAIL")) return 0;
     int ok = dm1_modern_gl_upload_materials(gl, scene) &&
         dm1_modern_gl_render(gl, scene, camera, frame);
+    if (ok && getenv("FIRESTAFF_DM1_T447_MUMMY_MESH_REPEAT_GPU"))
+        ok = dm1_modern_gl_render(gl, scene, camera, frame);
     mummyMeshGpuSuccess += ok;
     return ok;
 }
@@ -632,8 +634,19 @@ static int verify_retreat_mummy_mesh(const M11_GameViewState *state,
     dm1_modern_scene_init(scene);
     for (int z = 0; z < DM1_MODERN_GRID_SIZE; ++z)
         for (int x = 0; x < DM1_MODERN_GRID_SIZE; ++x) {
-            if (!dm1_modern_scene_set_cell(scene, x, z, 0, 0u)) goto done;
-            scene->sourceClass[z][x] = 1u;
+            int solid = 0;
+            if (getenv("FIRESTAFF_DM1_T448_PHYSICAL_WALL_DIAGNOSTIC") &&
+                x < state->world.dungeon->maps[state->world.party.mapIndex].width &&
+                z < state->world.dungeon->maps[state->world.party.mapIndex].height) {
+                const struct DungeonMapDesc_Compat *map =
+                    &state->world.dungeon->maps[state->world.party.mapIndex];
+                unsigned char square = state->world.dungeon->tiles[
+                    state->world.party.mapIndex].squareData[x * map->height + z];
+                solid = ((square & DUNGEON_SQUARE_MASK_TYPE) >> 5) ==
+                    DUNGEON_ELEMENT_WALL;
+            }
+            if (!dm1_modern_scene_set_cell(scene, x, z, solid, 0u)) goto done;
+            scene->sourceClass[z][x] = solid ? 0u : 1u;
         }
     for (int c = 0; c < 3; ++c) scene->materials[6].baseColor[c] = 1.0f;
     camera.x = camera.previousX = 5.5f;
@@ -657,6 +670,23 @@ static int verify_retreat_mummy_mesh(const M11_GameViewState *state,
     if (!frame.hdrRgb || !frame.depth || !frame.normalXyz ||
         !frame.velocityXy || !frame.materialId ||
         !dm1_modern_scene_render(scene, &camera, &frame)) goto done;
+    if (getenv("FIRESTAFF_DM1_T448_PHYSICAL_WALL_DIAGNOSTIC")) {
+        unsigned wall = 0, mummy = 0, other = 0;
+        for (unsigned sy = 0; sy < height; ++sy)
+            for (unsigned sx = 0; sx < width; ++sx) {
+                if (!sprite[((size_t)sy * width + sx) * 4u + 3u]) continue;
+                size_t at = ((size_t)(receipt->destinationY - 33 + (int)sy) *
+                    2u) * W + (size_t)(receipt->destinationX + (int)sx) * 2u;
+                if (frame.materialId[at] == 0u) ++wall;
+                else if (frame.materialId[at] == 6u) ++mummy;
+                else ++other;
+            }
+        printf("T448_PHYSICAL_WALL wall=%u mummy=%u other=%u\n",
+            wall, mummy, other);
+        ok = wall == 1880u && verify_t447_frame_gpu(
+            scene, &camera, &frame, 0, NULL);
+        goto done;
+    }
     ok = verify_t447_frame_gpu(scene, &camera, &frame, 3, NULL);
     printf("PUBLIC_MUMMY_RETREAT_MESH facing=%d rect=(%d,%d,%u,%u) exact=%d\n",
            facing, receipt->destinationX, receipt->destinationY,
@@ -670,6 +700,108 @@ done:
     return 0;
 #endif
 }
+
+#ifdef FIRESTAFF_T447_GL
+static int verify_t448_host_trial(M11_GameViewState *state,
+    const unsigned char *indexed)
+{
+    enum { W = 640, H = 400, VW = 448, VH = 272, N = W * H };
+    SDL_Window *window = NULL;
+    SDL_GLContext context = NULL;
+    Dm1ModernGl gl = {0};
+    unsigned char *classic = calloc((size_t)N, 4u);
+    unsigned char *gpu = calloc((size_t)N, 4u);
+    unsigned char *cpu = calloc((size_t)N, 4u);
+    unsigned char *failed = calloc((size_t)N, 4u);
+    uint16_t *gpuIds = calloc((size_t)VW * VH, sizeof(uint16_t));
+    uint16_t *cpuIds = calloc((size_t)VW * VH, sizeof(uint16_t));
+    const unsigned char *presented;
+    unsigned gpuCalls = 0, gpuSuccess = 0, gpuMesh = 0;
+    unsigned hudChanged = 0, objectMismatch = 0, materialMismatch = 0;
+    unsigned long long gpuCpuError = 0, sourceError = 0;
+    int width = 0, height = 0, ok = 0, stage = 0;
+    if (!classic || !gpu || !cpu || !failed || !gpuIds || !cpuIds ||
+        !M11_Render_ExpandEpxIndexedRGBA(indexed, 320, 200,
+            classic, W * 4)) goto done;
+    if (!SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3) ||
+        !SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 3) ||
+        !SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK,
+            SDL_GL_CONTEXT_PROFILE_CORE)) goto done;
+    window = SDL_CreateWindow("T448 host GPU trial", VW, VH,
+        SDL_WINDOW_OPENGL | SDL_WINDOW_HIDDEN);
+    if (!window || !(context = SDL_GL_CreateContext(window)) ||
+        !dm1_modern_gl_create(&gl, VW, VH)) goto done;
+    stage = 1;
+    setenv("FIRESTAFF_DM1_MODERN_TAA", "0", 1);
+    setenv("FIRESTAFF_DM1_MODERN_EXPOSURE", "0", 1);
+    setenv("FIRESTAFF_DM1_MODERN_GPU_PRESENT", "0", 1);
+    mummyMeshGpuCalls = mummyMeshGpuSuccess = mummyMeshGpuScene = 0;
+    dm1_modern_backend_register(mummy_mesh_gpu_render, &gl);
+    if (!M11_MainLoop_TestPresentDm1ModernScene(state, indexed) ||
+        !(presented = M11_Render_GetPresentedRGBA(&width, &height)) ||
+        width != W || height != H ||
+        !M11_MainLoop_TestCopyDm1ModernMaterialIds(gpuIds,
+            (size_t)VW * VH)) goto done;
+    stage = 2;
+    memcpy(gpu, presented, (size_t)N * 4u);
+    gpuCalls = (unsigned)mummyMeshGpuCalls;
+    gpuSuccess = (unsigned)mummyMeshGpuSuccess;
+    gpuMesh = (unsigned)mummyMeshGpuScene;
+    dm1_modern_backend_register(NULL, NULL);
+    if (!M11_MainLoop_TestPresentDm1ModernScene(state, indexed) ||
+        !(presented = M11_Render_GetPresentedRGBA(&width, &height)) ||
+        width != W || height != H ||
+        !M11_MainLoop_TestCopyDm1ModernMaterialIds(cpuIds,
+            (size_t)VW * VH)) goto done;
+    stage = 3;
+    memcpy(cpu, presented, (size_t)N * 4u);
+    dm1_modern_backend_register(mummy_mesh_gpu_render, &gl);
+    setenv("FIRESTAFF_DM1_T447_MUMMY_MESH_FORCE_GPU_FAIL", "1", 1);
+    int failurePresented = M11_MainLoop_TestPresentDm1ModernScene(state, indexed);
+    unsetenv("FIRESTAFF_DM1_T447_MUMMY_MESH_FORCE_GPU_FAIL");
+    if (!failurePresented ||
+        !(presented = M11_Render_GetPresentedRGBA(&width, &height)) ||
+        width != W || height != H) goto done;
+    stage = 4;
+    memcpy(failed, presented, (size_t)N * 4u);
+    for (int y = 0; y < H; ++y) for (int x = 0; x < W; ++x) {
+        size_t at = ((size_t)y * W + (size_t)x) * 4u;
+        if (x >= VW || y < 66 || y >= 66 + VH) {
+            hudChanged += memcmp(gpu + at, classic + at, 4u) != 0;
+            hudChanged += memcmp(cpu + at, classic + at, 4u) != 0;
+        } else for (int c = 0; c < 3; ++c) {
+            gpuCpuError += (unsigned)abs((int)gpu[at + c] - cpu[at + c]);
+            sourceError += (unsigned)abs((int)cpu[at + c] - classic[at + c]);
+        }
+    }
+    for (int i = 0; i < VW * VH; ++i) {
+        materialMismatch += gpuIds[i] != cpuIds[i];
+        objectMismatch += (gpuIds[i] == 6u) != (cpuIds[i] == 6u);
+    }
+    printf("T448_HOST_TRIAL gpu=%u/%u mesh=%u hud=%u material=%u "
+           "object=%u cpu_gpu_MAE=%.3f source_cpu_MAE=%.3f "
+           "forced_cpu_exact=%d\n", gpuSuccess, gpuCalls, gpuMesh,
+           hudChanged, materialMismatch, objectMismatch,
+           (double)gpuCpuError / (VW * VH * 3u),
+           (double)sourceError / (VW * VH * 3u),
+           memcmp(failed, cpu, (size_t)N * 4u) == 0);
+    ok = gpuCalls && gpuSuccess && gpuMesh && !hudChanged &&
+        !materialMismatch && !objectMismatch &&
+        gpuCpuError < (unsigned long long)VW * VH * 3u &&
+        memcmp(failed, cpu, (size_t)N * 4u) == 0;
+done:
+    if (!ok) fprintf(stderr, "T448 host trial stage=%d SDL=%s\n",
+                     stage, SDL_GetError());
+    dm1_modern_backend_register(NULL, NULL);
+    unsetenv("FIRESTAFF_DM1_T447_MUMMY_MESH_FORCE_GPU_FAIL");
+    dm1_modern_gl_destroy(&gl);
+    if (context) SDL_GL_DestroyContext(context);
+    if (window) SDL_DestroyWindow(window);
+    free(classic); free(gpu); free(cpu); free(failed);
+    free(gpuIds); free(cpuIds);
+    return ok;
+}
+#endif
 
 static int probe_t447_uncovered_item_graphics(M11_GameViewState *state,
     const int *x, const int *y, unsigned count)
@@ -2053,6 +2185,18 @@ static int probe_legal_mummy_retreat(M11_GameViewState* state,
                state->world.party.champions[0].hp.current);
         if (state->partyDead || state->world.partyDead) return 1;
     }
+    if (getenv("FIRESTAFF_DM1_T448_HOST_REJECTION_PROBE") ||
+        getenv("FIRESTAFF_DM1_T448_HOST_TRIAL")) {
+        uint8_t paletteRgb6[256][3];
+        state->presentationMode = M12_PRESENTATION_V22_MODERN;
+        if (M11_Render_Init(448, 272, M11_SCALE_2X) != M11_RENDER_OK ||
+            !dm1_viewport_3d_build_pc34_indexed_palette_for_map(
+                M11_GameView_GetDungeonPaletteIndex(state),
+                &state->world.dungeon->maps[state->world.party.mapIndex],
+                paletteRgb6) ||
+            M11_Render_SetIndexedPaletteRgb6(paletteRgb6) != M11_RENDER_OK)
+            return 0;
+    }
     for (tick = 0; tick <= 80; ++tick) {
         memset(frame, 0, sizeof(frame));
         M11_GameView_Draw(state, frame, 320, 200);
@@ -2131,6 +2275,155 @@ static int probe_legal_mummy_retreat(M11_GameViewState* state,
                    receipt.graphicsId, receipt.destinationX,
                    receipt.destinationY, width, height, receipt.mirrored,
                    receipt.paletteChecksum, opaque, matching);
+            if (getenv("FIRESTAFF_DM1_T448_HOST_TRIAL")) {
+#ifdef FIRESTAFF_T447_GL
+                return verify_t448_host_trial(state, frame);
+#else
+                return 0;
+#endif
+            }
+            if (getenv("FIRESTAFF_DM1_T448_HOST_REJECTION_PROBE")) {
+                int admitted;
+                const M11_AssetSlot *button = M11_AssetLoader_Load(
+                    &state->assetLoader, 315u);
+                unsigned char changed[320u * 200u];
+                unsigned char originalButton[16u * 19u];
+                unsigned changedPixels = 0;
+                if (!button || !button->pixels || button->width != 16u ||
+                    button->height != 19u) return 0;
+                memcpy(originalButton, button->pixels,
+                    sizeof(originalButton));
+                for (unsigned bi = 0; bi < sizeof(originalButton); ++bi)
+                    if (button->pixels[bi] != 10u) button->pixels[bi] = 0u;
+                M11_GameView_Draw(state, changed, 320, 200);
+                memcpy(button->pixels, originalButton,
+                    sizeof(originalButton));
+                for (unsigned pi = 0; pi < sizeof(changed); ++pi)
+                    changedPixels += frame[pi] != changed[pi];
+                M11_GameView_Draw(state, frame, 320, 200);
+                struct DungeonSensor_Compat *sensor =
+                    &state->world.things->sensors[THING_GET_INDEX(0x8c03u)];
+                unsigned char originalOrnament = sensor->ornamentOrdinal;
+                unsigned sensorChangedPixels = 0;
+                sensor->ornamentOrdinal = 0u;
+                M11_GameView_Draw(state, changed, 320, 200);
+                sensor->ornamentOrdinal = originalOrnament;
+                for (unsigned pi = 0; pi < sizeof(changed); ++pi)
+                    sensorChangedPixels += frame[pi] != changed[pi];
+                M11_GameView_Draw(state, frame, 320, 200);
+                unsigned nearbySensorCount = 0;
+                unsigned nearbySensorChanged = 0;
+                const struct DungeonMapDesc_Compat *map =
+                    &state->world.dungeon->maps[state->world.party.mapIndex];
+                for (int mz = 1; mz <= 5 && mz < map->height; ++mz)
+                    for (int mx = 0; mx < map->width; ++mx) {
+                        if (abs(mx - 5) > mz + 1) continue;
+                        unsigned char square = state->world.dungeon->tiles[
+                            state->world.party.mapIndex].squareData[
+                                mx * map->height + mz];
+                        if (((square & DUNGEON_SQUARE_MASK_TYPE) >> 5) !=
+                            DUNGEON_ELEMENT_WALL) continue;
+                        unsigned short thing = F0511_DUNGEON_GetSquareFirstThing_Compat(
+                            state->world.dungeon, state->world.things,
+                            state->world.party.mapIndex, mx, mz);
+                        for (int link = 0; link < 64 && thing != THING_NONE &&
+                             thing != THING_ENDOFLIST; ++link) {
+                            if (THING_GET_TYPE(thing) == THING_TYPE_SENSOR) {
+                                struct DungeonSensor_Compat *nearby =
+                                    &state->world.things->sensors[THING_GET_INDEX(thing)];
+                                unsigned char saved = nearby->ornamentOrdinal;
+                                unsigned different = 0;
+                                nearby->ornamentOrdinal = saved == 0u ? 1u : 0u;
+                                M11_GameView_Draw(state, changed, 320, 200);
+                                nearby->ornamentOrdinal = saved;
+                                for (unsigned pi = 0; pi < sizeof(changed); ++pi)
+                                    different += frame[pi] != changed[pi];
+                                ++nearbySensorCount;
+                                nearbySensorChanged += different;
+                                printf("T448_NEAR_SENSOR cell=(%d,%d) thing=%04x "
+                                       "type=%u ornament=%u changed=%u\n",
+                                       mx, mz, thing, nearby->sensorType,
+                                       saved, different);
+                            }
+                            thing = F0512_DUNGEON_GetThingNext_Compat(
+                                state->world.things, thing);
+                        }
+                    }
+                M11_GameView_Draw(state, frame, 320, 200);
+                struct DungeonWeapon_Compat *wallWeapon =
+                    &state->world.things->weapons[THING_GET_INDEX(0x144cu)];
+                unsigned char originalWeaponType = wallWeapon->type;
+                unsigned weaponChangedPixels = 0;
+                wallWeapon->type = originalWeaponType == 0u ? 1u : 0u;
+                M11_GameView_Draw(state, changed, 320, 200);
+                wallWeapon->type = originalWeaponType;
+                for (unsigned pi = 0; pi < sizeof(changed); ++pi)
+                    weaponChangedPixels += frame[pi] != changed[pi];
+                M11_GameView_Draw(state, frame, 320, 200);
+                unsigned char doorSquare = state->world.dungeon->tiles[
+                    state->world.party.mapIndex].squareData[6 * map->height + 1];
+                unsigned char weaponSquare = state->world.dungeon->tiles[
+                    state->world.party.mapIndex].squareData[6 * map->height + 4];
+                unsigned short doorThing = F0511_DUNGEON_GetSquareFirstThing_Compat(
+                    state->world.dungeon, state->world.things,
+                    state->world.party.mapIndex, 6, 1);
+                M11_Dm1WallSensorDrawFrameReceipt sensors = {0};
+                M11_Dm1FloorItemHostPresentationReceipt alcove = {0};
+                M11_GameView_GetDm1WallSensorDrawFrameReceipt(&sensors);
+                M11_GameView_GetDm1AlcoveItemHostPresentationReceipt(&alcove);
+                admitted = M11_MainLoop_TestPresentDm1ModernScene(state, frame);
+                printf("T448_HOST_GUARD admitted=%d button_pixels=%u "
+                       "sensor_pixels=%u nearby=%u/%u sensor_draws=%d "
+                       "weapon_pixels=%u weapon_type=%u alcove=(%d,%04x) "
+                       "door=(%02x,%04x)\n",
+                       admitted, changedPixels, sensorChangedPixels,
+                       nearbySensorCount, nearbySensorChanged,
+                       sensors.count, weaponChangedPixels, originalWeaponType,
+                       alcove.valid, alcove.sourceThing, doorSquare, doorThing);
+                return !admitted && changedPixels == 0u &&
+                    sensors.valid && !sensors.overflow && sensors.count == 0 &&
+                    sensors.mapIndex == state->world.party.mapIndex &&
+                    sensors.partyX == state->world.party.mapX &&
+                    sensors.partyY == state->world.party.mapY &&
+                    sensors.direction == state->world.party.direction &&
+                    originalOrnament == 12u && sensorChangedPixels == 0u &&
+                    nearbySensorCount == 4u && nearbySensorChanged == 0u &&
+                    weaponSquare == 0x10u && originalWeaponType == 9u &&
+                    weaponChangedPixels == 0u &&
+                    (!alcove.valid || alcove.sourceThing != 0x144cu) &&
+                    doorSquare == 0x98u && doorThing == 0x0014u &&
+                    state->world.things->doors[THING_GET_INDEX(doorThing)].button &&
+                    opaque == 1880u && matching == 970u;
+            }
+            if (getenv("FIRESTAFF_DM1_T448_WALL_WRITER_PROBE")) {
+                unsigned char writers[224u * 136u];
+                unsigned wallDifferent = 0, wallSame = 0, creature = 0;
+                unsigned unknown = 0;
+                if (!M11_GameView_CopyDm1CreatureWallWriters(
+                        state, writers, sizeof(writers))) return 0;
+                for (int sy = 0; sy < (int)height; ++sy)
+                    for (int sx = 0; sx < (int)width; ++sx) {
+                        size_t local = ((size_t)sy * width + (size_t)sx) * 4u;
+                        size_t target = (size_t)(receipt.destinationY + sy) *
+                            320u + (size_t)(receipt.destinationX + sx);
+                        size_t owner = (size_t)(receipt.destinationY - 33 + sy) *
+                            224u + (size_t)(receipt.destinationX + sx);
+                        if (!sprite[local + 3u]) continue;
+                        if (writers[owner] == 1u) {
+                            if (memcmp(sprite + local, rgb[frame[target]], 3u))
+                                ++wallDifferent;
+                            else ++wallSame;
+                        } else if (writers[owner] == 2u) ++creature;
+                        else ++unknown;
+                    }
+                printf("T448_WALL_WRITERS wall_different=%u wall_same=%u "
+                       "creature=%u unknown=%u\n", wallDifferent,
+                       wallSame, creature, unknown);
+                /* The later wall writes every opaque G613 pixel. Palette
+                 * equality hides 970 writes in an RGB-only comparison. */
+                return wallDifferent == 910u && wallSame == 970u &&
+                    creature == 0u && unknown == 0u;
+            }
             if (getenv("FIRESTAFF_DM1_MUMMY_MESH_RETREAT_GPU_PROBE")) {
                 int rawOk = state->world.gameTick == 448u &&
                     state->world.party.mapX == 5 &&

@@ -4,6 +4,8 @@
   render the first option's pressed image when both modes are zero. Original
   DOS media verifies the two icon states; live option events remain open.
 
+- Admit the exact T448 Modern side-wall trial behind explicit settings,
+  with source-writer guards and byte-exact CPU fallback on GPU failure.
 - Avoid repeated CSB GL context creation after a failed attempt while
   retaining the source presentation fallback.
 
@@ -22,6 +24,14 @@
 - Extend isolated CSB FM Towns 3D field composition to the outer D2/D3
   zones, with original-media and GPU checks. Live presentation and
   complex overlapping fields remain under verification.
+- Reuse suitable macOS runner CMake during future releases and suppress
+  upgrades of explicitly installed Homebrew dependencies where possible.
+
+- Cache the opt-in anatomical Mummy mesh per GPU backend and verify repeat
+  rendering and CPU fallback with the original PC34 fixture.
+
+- Add an opt-in PC34 wall-writer diagnostic that distinguishes same-color
+  overdraw from visible creature pixels at T448.
 
 - Complete the live DM2 DOS lethal defeat transaction with ordered item drops,
   DB10 bones, leader selection, allocation rollback, and a frozen all-dead
@@ -44,7 +54,7 @@
   previous defaults.
 - Add a standalone procedural DM1 Modern Mummy mesh with modeled limbs,
   raised bandage geometry, normals, UVs and material roughness. Runtime
-  presentation is not connected yet.
+  presentation is available through the guarded opt-in GPU path.
 
 - Use actual PC34 F0115 draw sequence for overlapping Modern floor items,
   creatures, and projectiles. A first-Mummy frame verifies 77 authentic

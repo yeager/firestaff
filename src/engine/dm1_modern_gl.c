@@ -105,6 +105,8 @@ typedef struct GlState {
  uint64_t panelPreviewHash;
  int panelPreviewWidth,panelPreviewHeight;
  uint8_t *spriteUploadPixels[DM1_MODERN_PRIMITIVE_CAPACITY];
+ /* Built once from deterministic local geometry; no source media is retained. */
+ DM1ModernMummyMesh *mummyAnatomy;
  int environmentLevels;
  int width,height;
  SDL_GLContext ownerContext;
@@ -642,6 +644,7 @@ void dm1_modern_gl_destroy(Dm1ModernGl *backend){
  state=(GlState *)backend->state;
  for(int i=0;i<DM1_MODERN_PRIMITIVE_CAPACITY;i++)
   free(state->spriteUploadPixels[i]);
+ free(state->mummyAnatomy);
  /* Context loss makes GL names invalid; release CPU ownership without issuing
   * GL calls in an unrelated context. The adapter normally binds the owner. */
  if(SDL_GL_GetCurrentContext()!=state->ownerContext){
@@ -1094,7 +1097,7 @@ static int append_swamp_slime(const Dm1ModernScene *scene,
  * the authenticated front ownership even where side quads overlap gaps. */
 static int append_source_mummy_mesh(const Dm1ModernScene *scene,
     const Dm1ModernCamera *camera, const Dm1ModernPrimitive *p,
-    float layer, VertexList *list){
+    float layer, VertexList *list,GlState *state){
  CSB_V22_MummyMesh mesh;
  static const float faceX[4]={0.0f,1.0f,0.0f,-1.0f};
  static const float faceZ[4]={-1.0f,0.0f,1.0f,0.0f};
@@ -1151,10 +1154,15 @@ static int append_source_mummy_mesh(const Dm1ModernScene *scene,
  {
   const char *anatomy=getenv("FIRESTAFF_DM1_MODERN_T447_ANATOMY_MESH");
   if(anatomy&&strcmp(anatomy,"1")==0){
-   DM1ModernMummyMesh *body=malloc(sizeof(*body));
-   if(!body)return 0;
-   if(!dm1_modern_mummy_mesh_build(body)||
-      body->indexCount>list->capacity-list->count){free(body);return 0;}
+   const DM1ModernMummyMesh *body=state->mummyAnatomy;
+   if(!body){
+    DM1ModernMummyMesh *created=malloc(sizeof(*created));
+    if(!created)return 0;
+    if(!dm1_modern_mummy_mesh_build(created)){free(created);return 0;}
+    state->mummyAnatomy=created;
+    body=created;
+   }
+   if(body->indexCount>list->capacity-list->count)return 0;
    for(unsigned k=0;k<body->indexCount;k++){
     const DM1ModernMummyVertex *point=&body->vertices[body->indices[k]];
     float side=point->x*widthScale;
@@ -1176,14 +1184,14 @@ static int append_source_mummy_mesh(const Dm1ModernScene *scene,
     v.previousZ=p->previousZ+oldRightZ*side+oldForwardZ*depth;
     list->data[list->count++]=v;
    }
-   free(body);
   }
  }
  return 1;
 }
 
 static int build_primitives(const Dm1ModernScene *scene,
-                            const Dm1ModernCamera *camera,VertexList *list){
+                            const Dm1ModernCamera *camera,VertexList *list,
+                            GlState *state){
  float forwardX=cosf(camera->yawRadians),forwardZ=sinf(camera->yawRadians);
  float rightX=-forwardZ,rightZ=forwardX;
  float previousRightX=-sinf(camera->previousYawRadians);
@@ -1205,7 +1213,7 @@ static int build_primitives(const Dm1ModernScene *scene,
   }
   if(p->sourceMummyExtrusion){
    if(p->kind!=DM1_MODERN_CREATURE||p->sourceCreatureType!=10u||
-      !append_source_mummy_mesh(scene,camera,p,layer,list))return 0;
+      !append_source_mummy_mesh(scene,camera,p,layer,list,state))return 0;
    continue;
   }
 #define PV(side,height) vertex(scene,p->materialId,p->x+rightX*(side)*halfWidth, \
@@ -1309,7 +1317,8 @@ static void upload_point_shadow(GlState *state,const Dm1ModernScene *scene){
 }
 
 static int build_vertices(const Dm1ModernScene *scene,
-                          const Dm1ModernCamera *camera,VertexList *list){
+                          const Dm1ModernCamera *camera,VertexList *list,
+                          GlState *state){
  int x,z;
 #define V(id,x,y,z,nx,ny,nz) vertex(scene,id,x,y,z,nx,ny,nz)
  for(z=0;z<DM1_MODERN_GRID_SIZE;z++)for(x=0;x<DM1_MODERN_GRID_SIZE;x++){
@@ -1387,7 +1396,7 @@ static int build_vertices(const Dm1ModernScene *scene,
        V(0,end,0.5f,limit,0,0,-1),V(0,begin,0.5f,limit,0,0,-1)))return 0;
  }
 #undef V
- return build_primitives(scene,camera,list);
+ return build_primitives(scene,camera,list,state);
 }
 
 static void uniform1(GlApi *g,GLuint program,const char *name,float value){
@@ -1537,7 +1546,7 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
  list.capacity=65536;
  list.data=(GlVertex *)malloc((size_t)list.capacity*sizeof(GlVertex));
  if(!list.data)return 0;
- if(!build_vertices(scene,camera,&list))goto finish;
+ if(!build_vertices(scene,camera,&list,state))goto finish;
  if(scene->primitiveCount>0)upload_sprites(state,scene);
  if(scene->sourceSurfaceOwner){
   uint8_t packed[224u*136u];

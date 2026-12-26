@@ -189,6 +189,29 @@ static void test_starvation_stamina_loss(void) {
     ASSERT(out.stamina_delta < 0, "stamina lost when starving");
 }
 
+/* Bound the map 6 food-allocation hypothesis to F0331's single champion
+ * needs tick. This does not claim that a changed campaign route survives. */
+static void test_map8_food_allocation_needs_boundary(void) {
+    DM1_ChampionNeeds c = make_champion();
+    DM1_NeedsTickContext ctx = make_ctx(34813, 0);
+    DM1_NeedsTickResult starved, fed;
+    c.current_health = 20;
+    c.max_health = 68;
+    c.current_stamina = 0;
+    c.max_stamina = 740;
+    c.current_mana = 14;
+    c.max_mana = 30;
+    c.food = -922;
+    c.water = -106;
+    dm1_needs_apply_time_effects(&c, &ctx, &starved);
+    c.food = -422; /* One original 500-nutrition ration, before route time costs. */
+    dm1_needs_apply_time_effects(&c, &ctx, &fed);
+    ASSERT(starved.pending_health_damage >= fed.pending_health_damage,
+           "feeding must not increase stamina-underflow damage at this boundary");
+    ASSERT(fed.food_after > starved.food_after,
+           "the source tick retains the paid ration's nutrition advantage");
+}
+
 static void test_starvation_stamina_underflow_adds_pending_hp_damage(void) {
     DM1_ChampionNeeds c = make_champion();
     c.current_stamina = 4;
@@ -460,6 +483,7 @@ int main(void) {
     test_food_water_bar_render_command();
     test_food_depletes();
     test_starvation_stamina_loss();
+    test_map8_food_allocation_needs_boundary();
     test_starvation_stamina_underflow_adds_pending_hp_damage();
     test_resting_doubles_gain();
     test_hp_healing();
