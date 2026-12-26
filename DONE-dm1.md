@@ -11325,3 +11325,11 @@ through the existing F0209 path. ReDMCSB CLIKMENU.C F0366:312-313 calls
 F0209 with CM1 before discarding input. The focused native fixture covers
 the scheduled event, unchanged RNG and frozen-group behavior. Interactive
 original-media traversal remains unverified for this change.
+
+## Modern D1 presented transition verification
+
+The original-PC34 host test now checks the controlled D1 state sequence
+through GL temporal presentation and indexed fallback. It verifies history
+cuts on re-entry, exact source HUD and fallback RGB preservation. Door
+event timing and enhanced viewport pixel parity remain unverified. See
+`docs/dm1/DM1_MODERN_LIVE_D1_PANEL_GATE.md`.
