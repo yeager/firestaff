@@ -58,3 +58,8 @@ nearby guard: wall TextString `0xc86b` at `(5,17)` on raw wall square `0x11`.
 That wall may supply visible inscription art. The skip was not retained, and
 the Hall scroll stays on the classic path until wall TextString ownership is
 validated.
+The PC34 wall/dynamic probe can exercise V2.2 defaults with
+`FIRESTAFF_DM1_WALL_DYNAMIC_PROBE=1` and
+`FIRESTAFF_DM1_WALL_DYNAMIC_DEFAULT_PROBE=1`. Leave the Modern source
+and 3D overrides unset. The probe checks exact wall and dynamic ownership
+at three original-media poses.
