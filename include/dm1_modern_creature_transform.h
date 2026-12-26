@@ -64,6 +64,11 @@ static inline float dm1_creature_horizontal_scale(
 static inline float dm1_creature_pose_horizontal_scale(
     const DM1ModernCreatureMesh *mesh, float width, float height, int type)
 {
+    /* Keep G613's chest width as the hands rise in G616. */
+    if (type == 10) {
+        const DM1ModernCreatureImport *mummy = dm1_modern_creature_import(type);
+        if (mummy) return dm1_creature_horizontal_scale(mummy->rest, width);
+    }
     /* G617 and G618 share a 53-pixel coal bed in a 64-pixel frame.
      * Fit it once against the rest shape so the flaring tips cannot
      * shrink the entire fire as they move. */
@@ -160,6 +165,9 @@ static inline void dm1_creature_surface_normal(
 {
     DM1ModernCreatureVertex v = {0};
     float ignored[3];
+    /* The Mummy has a shared normal across each atlas split. Its posed
+     * vertex normal follows the arm articulation, unlike the rest corner. */
+    if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 10) return;
     /* Older imported surfaces (including the chest) carry UV and color
      * only. Retain the caller's transformed vertex normal in that case. */
     if (surface->normal[0] == 0.0f && surface->normal[1] == 0.0f &&

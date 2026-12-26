@@ -254,12 +254,22 @@ armor remain features of the sculpt.
 
 ## Mummy (ID 10) and Python setup
 
-The registered Mummy (ID 10) uses a static realistic Tripo mesh with
-4,484 triangles and 2,222 welded positions. The local GLB has SHA-256
+The Mummy retains the 4,484 triangles and 2,222 welded positions of the
+realistic Tripo study. Its local GLB has SHA-256
 `78cf5c5026cfebba7349cca8b5ef0abf8ef29ee529309b54c443c295c77fbec2`.
-The importer bakes its tangent-space normal map and uses a guarded pale
-bandage color adjustment to match PC34 G613–615. Its rest pose differs from
-the source walking pose. It uses the shared affine gait and strike adaptation.
+The original G613–G616 views guide its pale linen, dark sockets, forward
+reach, split stance and raised hands. The importer blends three relaxation
+passes with the original surface to soften the angular folds. A 256×256
+single-channel contrast map derived from the Tripo atlas follows the
+original corner UVs. CPU and GL apply it over the sampled vertex colors.
+
+Bob 1.3.1 evaluates `assets-v2/creatures/modern3d/bob/details/10-mummy.pipe`
+to position the shoulders, elbows and wrists. The importer bakes the two
+arm poses and their normal changes. The existing gait and a reduced forward
+lunge still move the full body. This is a fixed split stance with upper-body
+animation. The legs do not alternate as in a full walking rig. Bob reported
+watertight rest and strike meshes. The comparison used controlled native
+renderer views, including a four-member overlap, outside the campaign.
 
 The tested environment uses Python 3.14 on Linux. SciPy and fast-simplification
 are needed only for triangle reduction.

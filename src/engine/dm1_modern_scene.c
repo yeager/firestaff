@@ -1083,6 +1083,20 @@ static float creature_edge(const CreatureCpuVertex *a,const CreatureCpuVertex *b
  return (x-a->x)*(b->y-a->y)-(y-a->y)*(b->x-a->x);
 }
 
+/* Texture-space linen contrast. Match GL's repeating bilinear filter,
+ * preserving the independent corner UVs at each bandage seam. */
+static float mummy_cloth(float u,float v){
+ const int size=DM1_MODERN_MUMMY_CLOTH_SIZE,mask=size-1;
+ float x=(u-floorf(u))*size-0.5f,y=(v-floorf(v))*size-0.5f;
+ int x0=(int)floorf(x),y0=(int)floorf(y);
+ float tx=x-x0,ty=y-y0;
+ const uint8_t *top=dm1_modern_mummy_cloth+(y0&mask)*size;
+ const uint8_t *bottom=dm1_modern_mummy_cloth+((y0+1)&mask)*size;
+ float a=(1.0f-tx)*top[x0&mask]+tx*top[(x0+1)&mask];
+ float b=(1.0f-tx)*bottom[x0&mask]+tx*bottom[(x0+1)&mask];
+ return ((1.0f-ty)*a+ty*b)/128.0f;
+}
+
 static int draw_creature_mesh(const Dm1ModernScene *scene,
     const Dm1ModernCamera *camera,const Dm1ModernPrimitive *p,
     const Dm1ModernFrame *frame,float fx,float fz,float focal,
@@ -1119,7 +1133,9 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
  if(!mesh)goto done;
  vertices=calloc(mesh->vertexCount,sizeof(*vertices));
  if(!vertices)goto done;
- scale=dm1_creature_pose_horizontal_scale(mesh,p->width,p->height,p->sourceCreatureType);
+ /* Reused item primitives can carry an unrelated creature ID. */
+ scale=p->sourceItemMesh?dm1_creature_horizontal_scale(mesh,p->width):
+       dm1_creature_pose_horizontal_scale(mesh,p->width,p->height,p->sourceCreatureType);
  if(scale<=0.0f)goto done;
  articulated=dm1_creature_previous_pose(p,mesh,&previous,&prior,&previousScale);
  if(p->sourceItemMesh){
@@ -1223,6 +1239,10 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
    mat.metallic=wa*a->metallic+wb*b->metallic+wc*c->metallic;
    float u=(wa*au+wb*bu+wc*cu)*8.0f;
    float v=(wa*a->v+wb*b->v+wc*c->v)*8.0f;
+   if(p->kind==DM1_MODERN_CREATURE&&p->sourceCreatureType==10){
+    float cloth=mummy_cloth(u*0.125f,v*0.125f);
+    for(int k=0;k<3;k++)mat.baseColor[k]=fminf(1.0f,mat.baseColor[k]*cloth);
+   }
    if(s->creatureMeshDetailStrength>0.0f){
     const Dm1ModernMaterial *detail=&s->materials[4];
     const uint8_t *rough=texel(&detail->roughnessMap,u,v);

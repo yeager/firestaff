@@ -575,6 +575,105 @@ def bob_detail_parts(name, pose=(0, 1)):
         yield part, block, np.array(triangles), (np.array(hit)-points)/SCALE
 
 
+def mummy_cloth(glb):
+    """Bake a single-channel linen multiplier, independent of the scene palette."""
+    from PIL import Image
+
+    ref = glb.doc["materials"][0]["pbrMetallicRoughness"]["baseColorTexture"]
+    source = glb.doc["textures"][ref["index"]]["source"]
+    raw, _ = glb.view(glb.doc["images"][source]["bufferView"])
+    with Image.open(io.BytesIO(raw)) as image:
+        luma = image.convert("L").resize((256, 256), Image.Resampling.LANCZOS)
+    # Median 138 on the reviewed Tripo atlas. Cap contrast on seams and in
+    # the sockets to retain the source's pale bandages under point lights.
+    value = np.clip((np.asarray(luma, dtype=float)/138)**1.72, .28, 1.68)
+    return np.rint(value*128).astype(np.uint8)
+
+
+def pose_mummy(data, indices, seams):
+    """Fit the Tripo arms to Bob's G614 reach and G616 raised hands."""
+    xyz = data[:, :3].copy()
+    faces = np.array(indices).reshape(-1, 3)
+    x, y, z = xyz.T
+    relaxed, _ = smooth_geometry(xyz, faces, 3)
+    body = .31*xyz + .69*relaxed
+    body[:, 1] -= body[:, 1].min()
+    body *= 1.8 / body[:, 1].max()
+    # Follow the connected forearms up to the armpits. A positional mask
+    # alone also picks up the adjacent hip and the tips of the wraps.
+    valid = (y > .67) & (y < 1.26)
+    arms = (abs(x) > .278) & (y > .75) & (y < 1.09)
+    while True:
+        reach = np.unique(faces[arms[faces].any(1)])
+        old = arms.sum()
+        arms[reach[valid[reach]]] = True
+        if arms.sum() == old:
+            break
+    require(arms.sum() == 437, "unexpected Mummy arm topology")
+
+    def ramp(lo, hi, value):
+        f = np.clip((value-lo)/(hi-lo), 0, 1)
+        return f*f*(3-2*f)
+
+    def rotate(points, src, dst):
+        # Sagittal rotation, preserving bone length and the forearm radius.
+        a = np.arctan2(src[0], src[1]) - np.arctan2(dst[0], dst[1])
+        c, s = np.cos(a), np.sin(a)
+        return points @ np.array([[c, s], [-s, c]])
+
+    def pose(guides):
+        p = guides["shoulder"]
+        e, wrist = guides["bind_elbow"], guides["bind_wrist"]
+        elbow = guides["elbow"]
+        top = p + rotate(body[:, 1:]-p, e-p, elbow-p)
+        fore = elbow + rotate(body[:, 1:]-e, wrist-e, guides["wrist"]-elbow)
+        weight = ramp(.972, 1.128, y)[:, None]
+        arm = np.where(arms, 1., ramp(.14, .226, abs(x))*ramp(1.40, 1.26, y)*ramp(1.20, 1.265, y))
+        out = body.copy()
+        out[:, 1:] += arm[:, None]*(weight*top + (1-weight)*fore - out[:, 1:])
+        out[:, 2] += np.sign(x)*(1-ramp(.08, .78, y))*guides["ankle"][1]
+        out[:, 2] += ramp(1.09, 1.78, y)*guides["crown"][1]
+        return out
+
+    rest, strike = {}, {}
+    for part, block, _, offset in bob_detail_parts("10-mummy.pipe"):
+        rest[part] = block[:, 1:3].mean(axis=0)
+        strike[part] = rest[part] + offset[:, 1:3].mean(axis=0)
+    data[:, :3] = pose(rest)
+    _, delta = pack_strike(data, indices, [pose(strike)-data[:, :3]], "Mummy")
+    # Keep a fraction of the sampled normal relief on the torso, but use
+    # the rotated arm normals in both poses. Weld across UV splits.
+    def normals(points):
+        n = area_normals(points, faces)
+        neighbor = np.zeros_like(n)
+        for i in range(3):
+            np.add.at(neighbor, faces[:, i], n[faces[:, i-1]] + n[faces[:, i-2]])
+        detail = np.where(arms[:, None], n, data[:, 3:6])
+        return normalized(.56*n + .18*normalized(neighbor) + .26*detail)
+
+    normal = normals(data[:, :3])
+    hit = normals(data[:, :3] + delta/8192)
+    data[:, 3:6] = normal
+    motion = np.column_stack((delta, np.rint((hit-normal)*8192).astype(int)))
+    require(np.max(np.abs(motion)) <= 32767, "Mummy pose delta overflow")
+    tint_realistic_mummy(data, indices, seams)
+    eye = ramp(1.622, 1.649, y)*ramp(1.689, 1.661, y)*ramp(.061, .108, z)*ramp(.083, .059, abs(x))
+
+    def linen(colors, mask):
+        light = colors @ np.array([.2126, .7152, .0722])
+        ivory = np.minimum(.025 + 1.23*light**.69, 1)*(1-.65*mask)
+        colors[:] = ivory[:, None]*[1, .965, .89]
+
+    linen(data[:, 10:13], eye)
+    samples = np.stack([sample for _, sample in seams])
+    corners = np.array([indices[c] for c, _ in seams])
+    linen(samples[:, 4:7], eye[corners])
+    samples[:, 7:10] = normal[corners]
+    for (_, sample), adjusted in zip(seams, samples):
+        sample[:] = adjusted
+    return [(i, row) for i, row in enumerate(motion) if row.any()]
+
+
 def combine_ruster(data, indices, materials, seams):
     """Retopologize the G600 shell over the volume visible in G601 and G602."""
     # The Tripo study includes a fused floor shadow, an open silhouette
@@ -1210,8 +1309,9 @@ def generate(raw, creature, target=None, weld_seams=False, smooth=0, average_sea
         data, filament_start, scale = combine_swamp_slime(data, indices, materials, seams)
         options.append("Swamp Slime with four-pass hull relaxation, Bob mantle fit, siphons and glands")
     if realistic_mummy:
-        tint_realistic_mummy(data, indices, seams)
-        options.append("realistic Mummy with pale PC34 bandages")
+        moving = pose_mummy(data, indices, seams)
+        cloth = mummy_cloth(Glb(raw))
+        options.append("Mummy with three-pass partial relaxation, Bob arm poses and G613-G616 linen")
     if wizard_eye:
         data, moving = combine_wizard_eye(data, indices, materials, seams)
         options.append("Wizard Eye with Bob stalks, pupils and slit")
@@ -1291,6 +1391,14 @@ def generate(raw, creature, target=None, weld_seams=False, smooth=0, average_sea
         for vertex, row in moving:
             lines.append(" {" + str(vertex) + ",{" + ",".join(map(str, row)) + "}},")
         lines += ["};", ""]
+    if realistic_mummy:
+        lines.append("static const struct { uint16_t vertex; int16_t delta[6]; } dm1_tripo_10_motion[] = {")
+        for vertex, row in moving:
+            lines.append(" {" + str(vertex) + ",{" + ",".join(map(str, row)) + "}},")
+        lines += ["};", "", "const uint8_t dm1_modern_mummy_cloth[256*256] = {"]
+        for row in cloth.reshape(-1, 32):
+            lines.append(" " + ",".join(map(str, row)) + ",")
+        lines += ["};", ""]
     if ghost or black_flame:
         lines.append(f"static const int16_t {name}_motion[][3] = {{")
         lines.extend(" {" + ",".join(map(str, row)) + "}," for row in moving)
@@ -1322,7 +1430,7 @@ def main():
     parser.add_argument("--realistic-giggler", action="store_true",
                         help="apply PC34 accents to the reviewed realistic Giggler")
     parser.add_argument("--realistic-mummy", action="store_true",
-                        help="match pale PC34 bandages on the reviewed realistic Mummy")
+                        help="bake Bob poses and PC34 linen contrast for the reviewed realistic Mummy")
     parser.add_argument("--stone-golem", action="store_true",
                         help="sample the reviewed G609 mineral finish onto the existing Bob Golem")
     parser.add_argument("--ruster", action="store_true",

@@ -148,6 +148,26 @@ int main(void){
   CHECK(a.vertexCount==b.vertexCount&&a.indexCount==b.indexCount&&
         !memcmp(a.vertices,b.vertices,a.vertexCount*sizeof(a.vertices[0])));
   CHECK(dm1_modern_creature_mesh_build_pose(t,0.4f,1,&b));
+  if(t==10){
+   /* G614's forearms reach past the chest. Both fists rise beside the
+    * head in G616 while the split stance stays grounded. */
+   unsigned raised[2]={0};
+   for(unsigned i=0;i<a.vertexCount;i++){
+    const DM1ModernCreatureVertex *p=a.vertices+i,*q=b.vertices+i;
+    if(p->y<0.7f)CHECK(p->y==q->y);
+    if(p->z>0.31f&&p->y>0.9f&&p->y<1.17f&&q->y>1.59f&&fabsf(q->x)>0.18f)
+     ++raised[q->x>0];
+   }
+   CHECK(raised[0]>25&&raised[1]>25);
+   unsigned shadow=0,highlight=0;
+   for(unsigned i=0;i<sizeof(dm1_modern_mummy_cloth);i++){
+    unsigned value=dm1_modern_mummy_cloth[i];
+    CHECK(value>=35&&value<=216);
+    shadow+=value<95;
+    highlight+=value>160;
+   }
+   CHECK(shadow>5000&&highlight>5000);
+  }
   if(t==1){
    float before=0,after=0;
    unsigned siphons=0;

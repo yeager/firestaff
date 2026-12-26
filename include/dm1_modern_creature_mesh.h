@@ -35,6 +35,11 @@ typedef struct DM1ModernCreatureImport {
 } DM1ModernCreatureImport;
 const DM1ModernCreatureImport *dm1_modern_creature_import(int type);
 
+/* Linear bandage contrast from the reviewed Tripo atlas, 128 = unity. */
+#define DM1_MODERN_MUMMY_CLOTH_SIZE 256
+extern const uint8_t dm1_modern_mummy_cloth[DM1_MODERN_MUMMY_CLOTH_SIZE *
+                                             DM1_MODERN_MUMMY_CLOTH_SIZE];
+
 /* Optional Tripo samples for articulated Bob geometry. A zero value
  * keeps the original slot, 128 retains the original brightness. */
 typedef struct DM1ModernCreatureFinish {

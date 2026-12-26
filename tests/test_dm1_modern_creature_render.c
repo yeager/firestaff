@@ -243,7 +243,7 @@ int main(void)
     for (motionMode = 1; motionMode <= 6; ++motionMode) {
         float motion = 0.0f;
 #ifdef DM1_CREATURE_RENDER_GL
-        float gpuMotion = 0.0f, error = 0.0f;
+        float gpuMotion = 0.0f, error = 0.0f, clothError = 0.0f, clothLight = 0.0f;
         unsigned common = 0;
 #endif
         if (!render(10, 3, motionMode == 3 ? 1.0f : 0.0f)) return 1;
@@ -259,6 +259,10 @@ int main(void)
                 gpuMotion += gm;
                 error += hypotf(velocity[i*2] - gpuVelocity[i*2],
                                 velocity[i*2+1] - gpuVelocity[i*2+1]);
+                for (int c = 0; c < 3; ++c) {
+                    clothError += fabsf(hdr[i*3+c] - gpuHdr[i*3+c]);
+                    clothLight += hdr[i*3+c];
+                }
                 ++common;
             }
 #endif
@@ -269,6 +273,13 @@ int main(void)
             return 1;
         }
 #ifdef DM1_CREATURE_RENDER_GL
+        /* The G613 and G616 linen samples must follow the same UV seam
+         * on both renderers. Allow GL's mip filter to soften fine folds. */
+        if (!(clothLight > 0) || !(clothError < clothLight * 0.15f)) {
+            fprintf(stderr, "Mummy CPU/GPU cloth error %g/%g, mode %d\n",
+                    clothError, clothLight, motionMode);
+            return 1;
+        }
         if (!common || (motionMode == 1 && gpuMotion > common * 0.02f) ||
             (motionMode != 1 && gpuMotion < 1.0f) || error > common * 0.15f) {
             fprintf(stderr, "CPU/GPU motion mode %d: CPU %f GPU %f error %f/%u\n",
