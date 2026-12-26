@@ -1,3 +1,11 @@
+## DM1 F0324 party damage staging
+
+Native explosion and closing-door party damage now resolves each champion
+through the live F0321 path and stages damage and wounds for F0320.
+CHAMPION.C F0324:2015-2020 calls F0321 for each roster entry.
+The focused synthetic regression checks dead-slot RNG, delayed HP changes,
+and self-damage scaling. No emulator capture was used.
+
 ## DM1 F0321 self-damage edition policy
 
 Pit self-damage now excludes Ninja defense on Atari DM1, matching the

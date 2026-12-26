@@ -15209,7 +15209,7 @@ static int orch_apply_explosion_group_action_compat(
     const struct CombatAction_Compat* action,
     struct TickResult_Compat* result);
 
-static int orch_apply_explosion_party_action_compat(
+int F0324_ORCH_DamageParty_Compat(
     struct GameWorld_Compat* world,
     const struct CombatAction_Compat* action,
     struct TickResult_Compat* result);
@@ -15251,7 +15251,7 @@ static int orch_apply_initial_explosion_burst_compat(
     if (!F0213_EXPLOSION_ComputeInitialBurst_Compat(explosion, &digest,
             resistance, &world->masterRng, &burst)) return 0;
     if (burst.emittedCombatActionPartyCount)
-        (void)orch_apply_explosion_party_action_compat(world, &burst.outActionParty, NULL);
+        (void)F0324_ORCH_DamageParty_Compat(world, &burst.outActionParty, NULL);
     if (burst.emittedCombatActionGroupCount)
         (void)orch_apply_explosion_group_action_compat(
             world, &burst.outActionGroup, NULL);
@@ -15336,7 +15336,7 @@ static int orch_handle_explosion_advance_event_compat(
     }
 
     if (tickResult.emittedCombatActionPartyCount > 0) {
-        (void)orch_apply_explosion_party_action_compat(
+        (void)F0324_ORCH_DamageParty_Compat(
             world, &tickResult.outActionParty, result);
     }
     if (tickResult.emittedCombatActionGroupCount > 0) {
@@ -15386,7 +15386,7 @@ static int orch_handle_explosion_advance_event_compat(
     return 1;
 }
 
-static int orch_apply_explosion_party_action_compat(
+int F0324_ORCH_DamageParty_Compat(
     struct GameWorld_Compat* world,
     const struct CombatAction_Compat* action,
     struct TickResult_Compat* result)
@@ -15420,6 +15420,33 @@ static int orch_apply_explosion_party_action_compat(
          * champion. Even a dead roster entry advances the source RNG. */
         int roll = F0732_COMBAT_RngRandom_Compat(&world->masterRng,
                                                fanoutPlan.rngModulus);
+        if (F0729_TIMELINE_IsNativePC34_Compat(&world->timeline)) {
+            DM1ChampionDamageResult_Compat damage;
+            struct CombatResult_Compat staged = {0};
+            if (!dm1_v1_explosion_party_champion_damage_plan_pc34(
+                    &fanoutPlan, i, champion->present, champion->hp.current,
+                    roll, &championPlan)) return 0;
+            if (!championPlan.shouldAttemptDamage) continue;
+            /* CHAMPION.C F0324:2015-2020 calls F0321 per roster
+             * entry. F0321 stages G0409/G0410; F0320 owns HP and
+             * death later. Use live F0313 equipment and RNG order. */
+            if (!orch_resolve_champion_damage_f0321_source_compat(world, i,
+                    championPlan.randomizedAttack, championPlan.allowedWounds,
+                    championPlan.attackTypeCode, 0, &world->masterRng,
+                    &damage)) return 0;
+            if (damage.wakeFromRest) {
+                world->partyIsResting = 0;
+                world->lifecycle.rest.isResting = 0;
+            }
+            if (damage.damage > 0) {
+                staged.outcome = COMBAT_OUTCOME_HIT_DAMAGE;
+                staged.damageApplied = damage.damage;
+                staged.woundMaskAdded = damage.wounds;
+                orch_stage_champion_combat_silent_compat(world, i, champion->cell, &staged);
+                ++applied;
+            }
+            continue;
+        }
         if (!champion->present || champion->hp.current == 0) {
             continue;
         }
@@ -15495,7 +15522,7 @@ static int orch_apply_door_party_damage_f0324_compat(
     action.rawAttackValue = attack;
     action.allowedWounds = wounds;
     action.attackTypeCode = COMBAT_ATTACK_SELF;
-    return orch_apply_explosion_party_action_compat(world, &action, result);
+    return F0324_ORCH_DamageParty_Compat(world, &action, result);
 }
 
 /* ReDMCSB TIMELINE.C F0241:783 calls GROUP.C F0191.  Its attack is

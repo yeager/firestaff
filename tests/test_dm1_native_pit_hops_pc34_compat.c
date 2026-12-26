@@ -203,5 +203,40 @@ int main(void)
             late.pendingChampionCombat[0].damageApplied == ((attack * (130 - ninja)) >> 6),
             "F0321 MEDIA720 applies Ninja only on later editions");
     }
+    {
+        static struct GameWorld_Compat world;
+        struct CombatAction_Compat action = {0};
+        struct RngState_Compat probe;
+        int expected;
+        ok &= check(F0730_TIMELINE_InitNativePC34_Compat(&world.timeline, 0, 32),
+            "native F0324 timeline");
+        world.party.championCount = 2;
+        world.party.champions[0].present = 1; /* dead roster slot still rolls */
+        world.party.champions[1].present = 1;
+        world.party.champions[1].hp.current = 100;
+        action.rawAttackValue = 20;
+        action.attackTypeCode = COMBAT_ATTACK_NORMAL;
+        probe = world.masterRng;
+        (void)F0732_COMBAT_RngRandom_Compat(&probe, 6);
+        expected = 17 + F0732_COMBAT_RngRandom_Compat(&probe, 6);
+        ok &= check(F0324_ORCH_DamageParty_Compat(&world, &action, NULL),
+            "native F0324 handles party");
+        ok &= check(world.party.champions[1].hp.current == 100 &&
+            world.pendingChampionCombat[1].damageApplied == expected,
+            "F0324 stages damage without applying HP before F0320");
+        ok &= check(world.masterRng.seed == probe.seed,
+            "F0324 rolls for dead and living roster entries");
+        memset(&world.pendingChampionCombat[1], 0, sizeof(world.pendingChampionCombat[1]));
+        world.pc34PreserveMegamaxF0307Bug = 1;
+        action.attackTypeCode = COMBAT_ATTACK_SELF;
+        probe = world.masterRng;
+        (void)F0732_COMBAT_RngRandom_Compat(&probe, 6);
+        expected = 17 + F0732_COMBAT_RngRandom_Compat(&probe, 6);
+        ok &= check(F0324_ORCH_DamageParty_Compat(&world, &action, NULL),
+            "native F0324 self damage");
+        ok &= check(world.party.champions[1].hp.current == 100 &&
+            world.pendingChampionCombat[1].damageApplied == ((expected * 130) >> 6),
+            "F0324 uses live F0321 scaling and stages self damage");
+    }
     return ok ? 0 : 1;
 }
