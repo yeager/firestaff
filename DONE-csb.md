@@ -9454,3 +9454,64 @@ GPU effect. Original EN/JP `GRAPHICS.DAT` tests check all nine item
 hashes and dimensions, source index-10 alpha, and smoke's 6/7 remap.
 The F31 `F0133` repeated pattern fill, random phase, and matched
 emulator composition are still open; D0C remains gated in the renderer.
+
+## CSB F31 D0C pattern unit fill (2026-12-23)
+
+ReDMCSB `BLITMASK.C` F0133:1114-1176 strips color 10 to zero,
+starts at `FirstUnitIndex*8` packed bytes and repeats the first
+`LastUnitIndex*8` bytes into the destination. `DUNVIEW.C` F0115:6065
+passes random ranges 0–63 and 87–90. V2.2 now has a bounded CPU
+constructor with those choices explicit, leaving zero/10 transparent.
+The focused EN/JP original-media test reads layout item 696 and verifies
+C004's parent is the 224×136 C003 viewport; it checks the full repeated
+pixel stream and wrap at a fixed phase, plus invalid-choice rejection.
+This verifies source data and deterministic reconstruction of the fill;
+it does not admit D0C to the GPU, establish original RNG phase, or prove
+matched emulator pixels.
+
+## CSB F31 D0C pattern viewport overlay (2026-12-23)
+
+The isolated V2.2 renderer now separates C15 D0C from the M614 world
+sprites and composites the F31 M636/F0133 pattern over the viewport after
+the scene draw. This preserves the source's full C004 layout zone and
+opaque/transparent blit while keeping the Original mode untouched. A
+bounded visual phase derived from the runtime tick avoids advancing the
+source gameplay RNG; it does not claim the original render's random phase.
+A controlled C15 on the original map-1 chain at D0C changes the EN frame
+by 123288/38437/89702/89614 RGB pixels for fire/spell/poison/smoke on AMD;
+JP matches. Mesa software GL gives the same first three counts and 89640
+for smoke. Fluxcage is rejected and removing the Thing restores the exact
+baseline. A local 120-frame AMD D0C mean was 2.544 ms after warmup; this
+is an isolated probe, not a live M11 performance claim. The generated GPU
+capture was reviewed locally. Matched FM Towns emulator pixels, natural
+event timing and multi-effect ordering remain open.
+
+## CSB original FM Towns emulator startup capture (2026-12-23)
+
+Tsugaru CUI booted the original CSB FM Towns CD with the local FM Towns
+machine ROMs and saved emulated framebuffer samples through its `SS`
+command. The private capture receipt records the CD, ROM, emulator, and
+three distinct frame hashes at 5, 15, and 30 host seconds. Visual review
+confirms the animated startup, CSB title, and Japanese start menu. These
+are original emulator frames, not a paired Firestaff comparison. The
+ROMs, disc image, and captures remain outside version control.
+
+One private capture showed the English menu after a flag click. Its later
+samples were identical, so the script rejected the sequence as temporal
+evidence. Subsequent attempts moved the guest pointer without reliably
+changing the menu. Menu input calibration, a gameplay pose, and a matched
+D0C visual comparison remain open.
+
+## CSB F31 ordinary spell explosion types in isolated 3D (2026-12-23)
+
+ReDMCSB `DEFS.H`:1552-1562 names C003 harm-non-material and C004
+open-door explosions. `DUNVIEW.C` F0115:5955-6020 sends both through the
+ordinary spell aspect. The isolated V2.2 renderer now admits these two
+types for visible world sprites and D0C patterns through one shared
+source-aspect selector. Rebirth and fluxcage remain separate gated paths.
+The focused original EN/JP CD GPU probes assert that both new types
+produce the exact same pixels as C001 slime's spell aspect in both views;
+the Mesa EN probe also passes. The previous fire, poison, smoke,
+fluxcage-rejection, and baseline-restoration checks still pass. This is
+controlled rendering with original media, not a natural event or matched
+emulator frame.

@@ -585,6 +585,52 @@ int csb_v22_fmtowns_explosion_pattern_build(
         output_rgba, output_size, out_width, out_height);
 }
 
+int csb_v22_fmtowns_explosion_pattern_fill(
+    const uint8_t *graphics, size_t graphics_size,
+    const uint8_t palette_rgb6[256][3], int aspect, int attack,
+    int last_unit, int first_unit, uint8_t *output_rgba,
+    size_t output_size, int *out_width, int *out_height)
+{
+    enum { VIEW_WIDTH = 224, VIEW_HEIGHT = 136 };
+    uint8_t source_rgba[CSB_V22_F31_MUMMY_MAX_RGBA_BYTES];
+    uint8_t indexed[CSB_V22_F31_MUMMY_MAX_RGBA_BYTES / 4];
+    CSB_V1_FmtownsItemDecodeReceipt receipt;
+    unsigned image, period, start;
+    size_t pixel;
+    int width, height;
+    /* ReDMCSB BLITMASK.C F0133:1114-1176 strips color 10 to zero,
+     * starts at FirstUnitIndex*8 packed bytes, then repeats the first
+     * LastUnitIndex*8 bytes across the F31 224x136 viewport. Each byte
+     * contains two pixels. DUNVIEW.C F0115:6065 selects 87..90 and
+     * 0..63 respectively. Expose both random choices explicitly. */
+    if (!output_rgba || !out_width || !out_height ||
+        last_unit < 87 || last_unit > 90 ||
+        first_unit < 0 || first_unit > 63 ||
+        output_size < (size_t)VIEW_WIDTH * VIEW_HEIGHT * 4u ||
+        !csb_v22_fmtowns_explosion_pattern_build(
+            graphics, graphics_size, palette_rgb6, aspect, attack,
+            source_rgba, sizeof(source_rgba), &width, &height)) return 0;
+    image = 489u + (unsigned)(aspect < 3 ? aspect : 2) * 3u;
+    if (attack >= 32) ++image;
+    if (attack >= 128) ++image;
+    if (!csb_v1_fmtowns_graphics_decode_item(
+            graphics, graphics_size, (uint16_t)image,
+            indexed, sizeof(indexed), &receipt) ||
+        receipt.width != width || receipt.height != height ||
+        receipt.pixel_count < (size_t)last_unit * 16u) return 0;
+    period = (unsigned)last_unit * 16u;
+    start = (unsigned)first_unit * 16u;
+    for (pixel = 0; pixel < (size_t)VIEW_WIDTH * VIEW_HEIGHT; ++pixel) {
+        size_t source = (start + pixel) % period;
+        memcpy(output_rgba + pixel * 4u, source_rgba + source * 4u, 4u);
+        if (indexed[source] == 0u || indexed[source] == 10u)
+            output_rgba[pixel * 4u + 3u] = 0u;
+    }
+    *out_width = VIEW_WIDTH;
+    *out_height = VIEW_HEIGHT;
+    return 1;
+}
+
 int csb_v22_fmtowns_fireball_projectile_build(
     const uint8_t *graphics, size_t graphics_size,
     const uint8_t palette_rgb6[256][3],
