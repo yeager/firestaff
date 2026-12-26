@@ -9963,3 +9963,11 @@ F31 English/Japanese original-media GL probes and Mesa verified radiance
 above one, invalid input rejection, changed lighting and restoration.
 The bright torch radiance is an artistic estimate. Interactive lighting
 calibration and DM1 runtime admission remain open.
+
+## CSB HDR lighting orientation
+
+The generated HDR panorama now follows the party's cardinal direction
+when sampling diffuse and specular lighting. Source-derived lighting
+retains its previous view-relative orientation. The GL probe checks
+rotation, invalid direction rejection and exact restoration with F31
+English/Japanese media and Mesa. Spatial lighting calibration remains open.

@@ -1667,6 +1667,12 @@ int csb_v22_gl_viewport_draw(
         }
         state->material_cache_current = cache_slot;
     }
+    /* ReDMCSB DUNGEON.C F0150 defines north/east/south/west as the
+     * cardinal directions. The HDR panorama is north-facing at turn zero.
+     * Source-derived lighting remains in its original view-relative frame. */
+    if (!csb_v22_gl_renderer_set_environment_quarter_turn(
+            &state->renderer, state->hdr_active ? runtime->party_dir : 0))
+        return reject_frame(state);
     if (!(actor_count ? csb_v22_gl_renderer_draw_with_actors(
               &state->renderer, &packet, actor_draws, actor_count,
               view_projection, output_rgba, output_size, output_stride)
