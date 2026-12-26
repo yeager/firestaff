@@ -4,7 +4,10 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define CSB_V22_TRIPO_GOLEM_TEXTURE_BYTES (144 * 96 * 4)
+#define CSB_V22_TRIPO_GOLEM_TEXTURE_WIDTH 576
+#define CSB_V22_TRIPO_GOLEM_TEXTURE_HEIGHT 384
+#define CSB_V22_TRIPO_GOLEM_TEXTURE_BYTES \
+    (CSB_V22_TRIPO_GOLEM_TEXTURE_WIDTH * CSB_V22_TRIPO_GOLEM_TEXTURE_HEIGHT * 4)
 
 /* The Tripo model is expanded once per direction and pose. Each vertex
  * contains position, UV and normal, in the common actor packet layout. */

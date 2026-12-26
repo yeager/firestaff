@@ -794,9 +794,10 @@ static int prepare_scene_actors(
                 packet->extended_shape_id = UINT32_C(0x54524900) + (uint32_t)(pose + 1);
                 draws[count].packet = packet;
                 draws[count].rgba = texture;
-                draws[count].rgba_size = CSB_V22_TRIPO_TEXTURE_BYTES;
-                draws[count].width = 144;
-                draws[count].height = 96;
+                draws[count].rgba_size = golem ? CSB_V22_TRIPO_GOLEM_TEXTURE_BYTES
+                                               : CSB_V22_TRIPO_TEXTURE_BYTES;
+                draws[count].width = golem ? CSB_V22_TRIPO_GOLEM_TEXTURE_WIDTH : 144;
+                draws[count].height = golem ? CSB_V22_TRIPO_GOLEM_TEXTURE_HEIGHT : 96;
                 draws[count].actor_key =
                     (((uint32_t)group->handle & 0x3fffu) << 2) |
                     (uint32_t)(member + 1);

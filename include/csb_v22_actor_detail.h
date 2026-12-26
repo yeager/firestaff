@@ -4,6 +4,14 @@
 #include <stddef.h>
 #include <stdint.h>
 
+/* Most source aspects are small. The authored Golem uses a six-face
+ * projected atlas, with one explicitly bounded larger size. */
+static inline int csb_v22_actor_texture_size_valid(int width, int height)
+{
+    return (width >= 1 && width <= 160 && height >= 1 && height <= 112) ||
+           (width == 576 && height == 384);
+}
+
 /* Estimate tangent-space normals and roughness from one source actor aspect. */
 int csb_v22_actor_detail_build(const uint8_t *albedo_rgba,
                                size_t albedo_size, int width, int height,

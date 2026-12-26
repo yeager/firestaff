@@ -14,7 +14,6 @@
 #include <stdio.h>
 #include <string.h>
 
-#define CSB_V22_GL_ACTOR_MAX_RGBA_BYTES (160u * 112u * 4u)
 #define CSB_V22_ENV_CACHE_SLOTS 4
 #define CSB_V22_HOST_TEXTURE_UNITS 8
 
@@ -55,7 +54,7 @@ static void restore_host_bindings(const CSB_V22_GLHostBindings *host)
 
 typedef struct CSB_V22_GLActorTexture {
     GLuint id, detail_id;
-    uint8_t rgba[CSB_V22_GL_ACTOR_MAX_RGBA_BYTES];
+    uint8_t *rgba;
     int width, height;
     uint64_t used_at;
     int valid;
@@ -133,7 +132,7 @@ static const char scene_fragment_source[] =
     "uniform sampler2D diffuse_irradiance;\n"
     "uniform sampler2D brdf_lut;\n"
     "uniform sampler2DArray shared_color,shared_normal,shared_orm;\n"
-    "uniform vec4 shared_rects[5]; uniform int shared_enabled;\n"
+    "uniform vec4 shared_rects[5]; uniform int shared_enabled,source_mask;\n"
     "uniform float atmosphere_density,reflection_blur,diffuse_ibl_strength,integrated_reflection;\n"
     "uniform float environment_turn;\n"
     "uniform int hdr_lighting;\n"
@@ -145,7 +144,12 @@ static const char scene_fragment_source[] =
     "(2.0*pi)+0.5+environment_turn,acos(clamp(d.y,-1.0,1.0))/pi);}\n"
     "void main(){\n"
     "vec4 source=texture(albedo_atlas,uv);\n"
-    "if(source.a<0.5)discard;\n"
+    /* Preserve the source coverage while filtering Modern color and detail. */
+    "float coverage=source.a;"
+    "if(source_mask!=0){ivec2 sz=textureSize(albedo_atlas,0);"
+    "ivec2 p=clamp(ivec2(floor(uv*vec2(sz))),ivec2(0),sz-1);"
+    "coverage=texelFetch(albedo_atlas,p,0).a;}"
+    "if(coverage<0.5)discard;\n"
     "vec3 albedo=source.rgb;\n"
     "vec4 detail=texture(detail_atlas,uv);\n"
     "float metal=0.0,ao=1.0;\n"
@@ -511,6 +515,7 @@ void csb_v22_gl_renderer_destroy(CSB_V22_GLRenderer *renderer)
     if (state->brdf_lut) glDeleteTextures(1, &state->brdf_lut);
     glDeleteTextures(3, state->shared_maps);
     for (int i = 0; i < CSB_V22_GL_MAX_ACTORS; ++i) {
+        free(state->actor_textures[i].rgba);
         if (state->actor_textures[i].id)
             glDeleteTextures(1, &state->actor_textures[i].id);
         if (state->actor_textures[i].detail_id)
@@ -678,12 +683,12 @@ int csb_v22_gl_renderer_create(
     upload_texture(state->albedo, GL_SRGB8_ALPHA8,
                    CSB_V22_F31_ATLAS_WIDTH, CSB_V22_F31_ATLAS_HEIGHT,
                    GL_RGBA, GL_UNSIGNED_BYTE, albedo_rgba,
-                   GL_NEAREST, GL_CLAMP_TO_EDGE);
+                   GL_LINEAR, GL_CLAMP_TO_EDGE);
     glActiveTexture(GL_TEXTURE1);
     upload_texture(state->detail, GL_RGBA8,
                    CSB_V22_F31_ATLAS_WIDTH, CSB_V22_F31_ATLAS_HEIGHT,
                    GL_RGBA, GL_UNSIGNED_BYTE, detail_rgba,
-                   GL_NEAREST, GL_CLAMP_TO_EDGE);
+                   GL_LINEAR, GL_CLAMP_TO_EDGE);
     glActiveTexture(GL_TEXTURE2);
     glBindTexture(GL_TEXTURE_2D, state->environment);
     upload_environment_levels(prefiltered, 1);
@@ -1038,11 +1043,10 @@ static GLuint actor_texture_for_draw(CSB_V22_GLState *state,
                                       GLuint *detail_id)
 {
     CSB_V22_GLActorTexture *chosen = NULL;
-    uint8_t detail[CSB_V22_GL_ACTOR_MAX_RGBA_BYTES];
-    uint8_t filtered[CSB_V22_GL_ACTOR_MAX_RGBA_BYTES];
+    uint8_t *scratch, *detail, *filtered, *copy;
     size_t bytes = (size_t)actor->width * actor->height * 4u;
     int slot;
-    if (!detail_id || bytes > sizeof(detail)) return 0;
+    if (!detail_id || !csb_v22_actor_texture_size_valid(actor->width, actor->height)) return 0;
     for (slot = 0; slot < CSB_V22_GL_MAX_ACTORS; ++slot) {
         CSB_V22_GLActorTexture *entry = &state->actor_textures[slot];
         if (entry->valid && entry->width == actor->width &&
@@ -1058,24 +1062,44 @@ static GLuint actor_texture_for_draw(CSB_V22_GLState *state,
     }
     if (!chosen) return 0;
     chosen->valid = 0;
+    scratch = (uint8_t *)malloc(bytes * 2);
+    if (!scratch) return 0;
+    copy = (uint8_t *)realloc(chosen->rgba, bytes);
+    if (!copy) { free(scratch); return 0; }
+    chosen->rgba = copy;
+    detail = scratch;
+    filtered = scratch + bytes;
     if (!csb_v22_actor_detail_build(actor->rgba, actor->rgba_size,
                                     actor->width, actor->height,
-                                    detail, sizeof(detail))) return 0;
+                                    detail, bytes)) goto failed;
     memcpy(filtered, actor->rgba, bytes);
     if (!csb_v22_actor_detail_extend_border(
             filtered, bytes, actor->width, actor->height,
-            detail, sizeof(detail))) return 0;
+            detail, bytes)) goto failed;
     glBindTexture(GL_TEXTURE_2D, chosen->id);
     glTexImage2D(GL_TEXTURE_2D, 0, GL_SRGB8_ALPHA8,
                  actor->width, actor->height, 0, GL_RGBA,
                  GL_UNSIGNED_BYTE, filtered);
-    if (glGetError() != GL_NO_ERROR) return 0;
+    if (actor->width > 160) {
+        glGenerateMipmap(GL_TEXTURE_2D);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+    } else {
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    }
+    if (glGetError() != GL_NO_ERROR) goto failed;
     glBindTexture(GL_TEXTURE_2D, chosen->detail_id);
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8,
                  actor->width, actor->height, 0, GL_RGBA,
                  GL_UNSIGNED_BYTE, detail);
-    if (glGetError() != GL_NO_ERROR) return 0;
+    if (actor->width > 160) {
+        glGenerateMipmap(GL_TEXTURE_2D);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+    } else {
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    }
+    if (glGetError() != GL_NO_ERROR) goto failed;
     memcpy(chosen->rgba, actor->rgba, bytes);
+    free(scratch);
     chosen->width = actor->width;
     chosen->height = actor->height;
     chosen->used_at = ++state->actor_texture_epoch;
@@ -1083,6 +1107,9 @@ static GLuint actor_texture_for_draw(CSB_V22_GLState *state,
     ++state->actor_texture_uploads;
     *detail_id = chosen->detail_id;
     return chosen->id;
+failed:
+    free(scratch);
+    return 0;
 }
 
 uint64_t csb_v22_gl_renderer_actor_upload_count(
@@ -1195,8 +1222,7 @@ static int draw_internal(
     for (actor_index = 0; actor_index < actor_count; ++actor_index) {
         const CSB_V22_GLActorDraw *actor = &actors[actor_index];
         float min_x, max_x, min_y, min_z, max_z;
-        if (!actor->packet || !actor->rgba || actor->width < 1 ||
-            actor->width > 160 || actor->height < 1 || actor->height > 112 ||
+        if (!actor->packet || !actor->rgba || !csb_v22_actor_texture_size_valid(actor->width, actor->height) ||
             actor->rgba_size < (size_t)actor->width * actor->height * 4u ||
             actor->packet->vertex_count < 1 ||
             actor->packet->vertex_count > CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES ||
@@ -1394,6 +1420,7 @@ static int draw_internal(
     glUniform1i(glGetUniformLocation(state->scene_program, "shared_orm"), 7);
     glUniform1i(glGetUniformLocation(state->scene_program, "shared_enabled"),
                 state->shared_ready);
+    glUniform1i(glGetUniformLocation(state->scene_program, "source_mask"), 1);
     if (state->shared_ready)
         glUniform4fv(glGetUniformLocation(state->scene_program, "shared_rects"),
                      5, &state->shared_rects[0][0]);
@@ -1439,6 +1466,7 @@ static int draw_internal(
         GLuint actor_texture, actor_detail;
         /* Actor UVs address their own source texture, never the atlas. */
         glUniform1i(glGetUniformLocation(state->scene_program, "shared_enabled"), 0);
+        glUniform1i(glGetUniformLocation(state->scene_program, "source_mask"), 0);
         /* ReDMCSB DUNVIEW.C F0115:5319-5394 chooses the source actor
          * aspect. Use the same scene BRDF, depth and HDR target as walls. */
         glActiveTexture(GL_TEXTURE0);

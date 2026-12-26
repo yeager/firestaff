@@ -13,15 +13,15 @@ int main(void)
     size_t floats = (size_t)count * 8;
     float *local = malloc(floats * sizeof(float));
     float *world = malloc(floats * sizeof(float));
-    uint8_t palette[16][3], texture[CSB_V22_TRIPO_GOLEM_TEXTURE_BYTES];
+    uint8_t palette[16][3], *texture = malloc(CSB_V22_TRIPO_GOLEM_TEXTURE_BYTES);
     CSB_V22_ActorPacket packet = {0};
-    assert(local && world && count > CSB_V22_ACTOR_PACKET_MAX_VERTICES &&
+    assert(local && world && texture && count > CSB_V22_ACTOR_PACKET_MAX_VERTICES &&
            count <= CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES);
     for (int i = 0; i < 16; ++i)
         for (int c = 0; c < 3; ++c) palette[i][c] = (uint8_t)(i * 4);
-    assert(csb_v22_tripo_golem_texture(palette, texture, sizeof(texture)));
-    assert(!csb_v22_tripo_golem_texture(palette, texture, sizeof(texture)-1));
-    for (size_t i = 3; i < sizeof(texture); i += 4) assert(texture[i] == 255);
+    assert(csb_v22_tripo_golem_texture(palette, texture, CSB_V22_TRIPO_GOLEM_TEXTURE_BYTES));
+    assert(!csb_v22_tripo_golem_texture(palette, texture, CSB_V22_TRIPO_GOLEM_TEXTURE_BYTES-1));
+    for (size_t i = 3; i < CSB_V22_TRIPO_GOLEM_TEXTURE_BYTES; i += 4) assert(texture[i] == 255);
     assert(!csb_v22_tripo_golem_build(4, 0, local, floats));
     assert(!csb_v22_tripo_golem_build(0, 0, local, floats-1));
     for (int direction = 0; direction < 4; ++direction) {
@@ -57,7 +57,7 @@ int main(void)
     assert(memcmp(world, local, floats * sizeof(float)) == 0);
     {
         int varied = 0;
-        for (size_t i = 4; i < sizeof(texture); i += 4)
+        for (size_t i = 4; i < CSB_V22_TRIPO_GOLEM_TEXTURE_BYTES; i += 4)
             varied += texture[i] != texture[i-4];
         assert(varied > 100);
     }
@@ -74,12 +74,13 @@ int main(void)
         assert(changed > 100 && attack_forward > neutral_forward + 0.05f);
     }
     palette[0][0] = 64;
-    assert(!csb_v22_tripo_golem_texture(palette, texture, sizeof(texture)));
+    assert(!csb_v22_tripo_golem_texture(palette, texture, CSB_V22_TRIPO_GOLEM_TEXTURE_BYTES));
     packet.vertex_count = count;
     packet.extended_vertices = world;
     assert(csb_v22_actor_packet_vertices(&packet) == world);
     packet.vertex_count = 3;
     assert(csb_v22_actor_packet_vertices(&packet) == packet.vertices);
+    free(texture);
     free(world);
     free(local);
     puts("CSB Tripo golem geometry, palette and placement passed");

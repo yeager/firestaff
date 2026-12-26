@@ -12006,8 +12006,8 @@ static const CSB_TripoTriangle tripo_golem_faces[] = {
     {{3672, 3673, 3663}},
 };
 static const unsigned char tripo_golem_colors[][3] = {
-    {48, 48, 48},
-    {98, 98, 98},
-    {133, 133, 133},
-    {208, 208, 208},
+    {0, 0, 0},
+    {85, 85, 85},
+    {155, 155, 155},
+    {255, 255, 255},
 };

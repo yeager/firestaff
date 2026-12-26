@@ -35,8 +35,8 @@ int csb_v22_actor_detail_build(const uint8_t *albedo_rgba,
     size_t bytes;
     float linear_lut[256];
     int x, y;
-    if (!albedo_rgba || !detail_rgba || width < 1 || height < 1 ||
-        width > 160 || height > 112 || albedo_rgba == detail_rgba)
+    if (!albedo_rgba || !detail_rgba ||
+        !csb_v22_actor_texture_size_valid(width, height) || albedo_rgba == detail_rgba)
         return 0;
     bytes = (size_t)width * height * 4u;
     if (albedo_size < bytes || detail_size < bytes) return 0;
@@ -89,7 +89,7 @@ int csb_v22_actor_detail_extend_border(uint8_t *albedo_rgba,
     };
     size_t bytes;
     if (!albedo_rgba || !detail_rgba || albedo_rgba == detail_rgba ||
-        width < 1 || height < 1 || width > 160 || height > 112) return 0;
+        !csb_v22_actor_texture_size_valid(width, height)) return 0;
     bytes = (size_t)width * (size_t)height * 4u;
     if (albedo_size < bytes || detail_size < bytes) return 0;
     for (int y = 0; y < height; ++y) {

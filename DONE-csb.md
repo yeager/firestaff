@@ -10219,17 +10219,36 @@ selects the attack aspect from the active group state. The runtime keeps
 the source direction and attack selection and leans the torso and club
 forward during the attack. Original mode retains the source graphics.
 
-The Blender converter checks the export SHA-256 and simplifies the whole
-surface to preserve continuous normals. It is reproducible with
-fast-simplification. The runtime uses a palette-derived stone texture and
-smooth masks for the eyes, mouth and club. A continuous 3D cellular field
-displaces the surface and darkens shallow fractures around the model.
+The Blender converter checks the geometry export SHA-256 and simplifies the
+whole surface to preserve continuous normals. It is reproducible with
+fast-simplification. A separately generated Tripo 2K albedo is projected
+from six directions onto a bounded 576 by 384 atlas. The encoder converts
+it to a grayscale table. Runtime colors follow the active F31 palette.
+The renderer estimates tangent normals and roughness from the atlas and
+uses mipmaps for the larger texture. The source does not contain PBR maps.
+Modern linearly filters scene color and detail, while source coverage is
+sampled at the original texel boundaries. Bundled high-resolution shared
+materials and HDR lighting load automatically when available. This also
+smooths the remaining source-textured surfaces, whose detail is still
+limited by the original atlas. Original mode is unchanged.
 
 The focused geometry test checks four directions, both poses, finite unit
-normals, UV bounds, palette validation, placement and deterministic relief. F31E/J GL probes
+normals, UV bounds, palette validation, placement and deterministic output. F31E/J GL probes
 substitute the Golem into an original dungeon group and verify directional
 and attack changes and exact restoration on hardware and Mesa. This
 establishes the Modern draw path with original scene data. It does not
 establish a natural encounter or matched emulator parity. The generated
 shape, material masks and attack deformation remain interpretations of the
 source artwork.
+
+The bundled-material probe also verifies automatic HDR and material loading
+and exercises the Golem on FM Towns English and Japanese data. The Japanese
+probe passed on hardware and Mesa. Source coverage remains nearest sampled
+to preserve masked geometry. These checks do not establish full 3D coverage
+or eliminate the source resolution limit for objects without authored assets.
+
+The texture projection can be reproduced with
+`bake_tripo_golem_texture.py` in Blender and
+`encode_tripo_golem_texture.py` with NumPy, Pillow and SciPy. Both check
+the texture export hash. Projection can introduce seams or occlusion
+artifacts around the club and overlapping limbs.
