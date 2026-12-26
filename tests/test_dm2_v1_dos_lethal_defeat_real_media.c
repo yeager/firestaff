@@ -4,6 +4,7 @@
 #include "dm2_v1_dungeon_loader.h"
 #include "dm2_v1_proceed_timers_pc34_compat.h"
 #include "dm2_v1_runtime.h"
+#include "m11_game_view.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -255,6 +256,13 @@ int main(void)
         defeated.cur_hp != 0) goto done;
     {
         int tick = dm2_v1_runtime_get_tick_count();
+        M11_GameViewState view;
+        M11_GameView_Init(&view);
+        view.sourceKind = M11_GAME_SOURCE_DM2_BOOT;
+        if (M11_GameView_HandleInput(&view, M12_MENU_INPUT_UP) !=
+                M11_GAME_INPUT_IGNORED ||
+            M11_GameView_HandleInput(&view, M12_MENU_INPUT_BACK) !=
+                M11_GAME_INPUT_RETURN_TO_MENU) goto done;
         dm2_v1_runtime_tick();
         if (dm2_v1_runtime_get_tick_count() != tick) goto done;
     }

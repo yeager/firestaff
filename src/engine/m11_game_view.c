@@ -55808,8 +55808,13 @@ static M11_GameInputResult m11_handle_input_unchecked(M11_GameViewState* state,
 M11_GameInputResult M11_GameView_HandleInput(M11_GameViewState* state, M12_MenuInput input)
 {
     if (state && state->sourceKind == M11_GAME_SOURCE_DM2_BOOT &&
-        dm2_v1_runtime_all_heroes_defeated())
+        dm2_v1_runtime_all_heroes_defeated()) {
+        /* The host must allow leaving the provisional black end-game screen
+         * while the DOS 0xEF event and restart handoff remain unbound. */
+        if (input == M12_MENU_INPUT_BACK)
+            return M11_GAME_INPUT_RETURN_TO_MENU;
         return M11_GAME_INPUT_IGNORED;
+    }
     /* F0352 owns the source until its F0022 wait has completed. */
     if (state && state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
         state->dm1EyeDelayPending)

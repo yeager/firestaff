@@ -7,6 +7,9 @@ SKProject `dm2byb.cpp:360-365` calls `SKW_END_GAME(true)` after all heroes die;
 picture and 0xEF wait used by the nonfatal path. Firestaff currently keeps a
 provisional black host wait. The DOS exit/restart handoff, natural lethal
 gameplay, other editions, and save/reload persistence need direct comparison.
+The host now allows Back to return to the launcher from this wait. The
+original-media lethal fixture checks that movement remains ignored and Back
+returns to the launcher. Source event 0xEF and restart remain unbound.
 
 ## DOS character-sheet option state
 
