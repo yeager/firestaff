@@ -1,4 +1,5 @@
 #include "csb_v22_shared_creature.h"
+#include "dm1_modern_creature_mesh.h"
 
 #include <assert.h>
 #include <math.h>
@@ -60,6 +61,19 @@ int main(void)
             float expected = type == 1 ? 67.0f/64.0f :
                              type == 8 ? 93.0f/13.0f :
                              type == 11 ? 99.0f/80.0f : 80.0f/26.0f;
+            /* The shared model's attack pose can also change its height.
+             * Account for that deformation before checking CSB's scale. */
+            DM1ModernCreatureMesh *mesh = malloc(sizeof(*mesh));
+            float native_height[2] = {0, 0};
+            assert(mesh);
+            for (int pose = 0; pose < 2; ++pose) {
+                assert(dm1_modern_creature_mesh_build_pose(type, 0, (float)pose, mesh));
+                for (unsigned i = 0; i < mesh->vertexCount; ++i)
+                    native_height[pose] = fmaxf(native_height[pose], mesh->vertices[i].y);
+            }
+            assert(native_height[0] > 0);
+            expected *= native_height[1] / native_height[0];
+            free(mesh);
             assert(fabsf(ratio - expected) < 0.001f);
         }
         assert(!csb_v22_shared_creature_build(type, 0, 0, vertices, 1, &count));

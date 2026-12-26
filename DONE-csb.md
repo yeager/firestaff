@@ -10671,3 +10671,7 @@ Mesa, including the screen-space contact toggle. The Pain Rat side-view
 pixel threshold was reduced because its tested pose changes little once
 the old oversized contact shadow is removed. Natural encounter review
 and physically traced shadows remain open.
+
+The shared-creature scale regression now measures the underlying model's
+neutral and attack heights before checking CSB's source height factors.
+This keeps the check valid when a shared model's attack pose deforms it.
