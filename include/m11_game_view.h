@@ -2228,6 +2228,9 @@ typedef struct M11_GameViewState {
      * only its page and corpus identity; every display/selection rebuilds
      * the admitted retail SKSave list before acting on a slot. */
     int dm2StartupSaveSelectActive;
+    /* DOS end-game menu and the last selected numbered save, plus one. */
+    int dm2DosFatalMenuActive;
+    int dm2DosLastSaveSlotPlusOne;
     int dm2StartupSaveSelectSelectedRow;
     uint8_t dm2StartupSaveSelectVisibleCount;
     uint8_t dm2StartupSaveSelectVisibleSlots[10];

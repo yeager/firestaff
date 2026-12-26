@@ -1,7 +1,9 @@
 # Unreleased development notes
 
-- Return to the host launcher after a DOS DM2 party wipe. The native
-  save-load offer and restart remain unbound.
+- Add the DOS DM2 party-wipe Restart Game and Quit Game choices. Restart
+  reloads the last selected numbered save when available. The menu layout
+  remains provisional.
+
 
 - Add an optional generated dungeon HDR lighting study to CSB V2.2.
   The source-derived lighting remains available as a fallback.

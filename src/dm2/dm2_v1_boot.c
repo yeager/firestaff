@@ -16983,3 +16983,49 @@ const char *dm2_v1_boot_source_evidence(void) {
         "              PC FR=b4d733576ea60c41737f79f212faf528\n"
         "              PC Jewel=e52ab5e01715042b16a4dcff02052e5d\n";
 }
+
+int dm2_v1_boot_source_menu_plan(const DM2_V1_BootProfile *profile,
+                                 uint8_t menu, DM2_V1_SourceMenuPlan *out)
+{
+    const DM2_V1_AssetLoader *loader;
+    if (!out) return 0;
+    memset(out, 0, sizeof(*out));
+    loader = dm2_v1_boot_asset_loader(profile);
+    if (!loader) return 0;
+    /* SKWINDOS/dm2byh.cpp:4553-4574 scans text fields in order.
+     * A zero low byte uses the text index as the returned menu code. */
+    for (uint8_t field = 0; field < 20u; ++field) {
+        DM2_V1_GdatTextReceipt text;
+        uint16_t data = 0u;
+        if (!dm2_v1_query_gdat_text_receipt(loader, 0x1a, menu, field, &text) ||
+            !text.accepted || !text.byte_count || !text.text[0]) continue;
+        (void)dm2_v1_query_gdat_entry_data_index(loader, 0x1a, menu, 0x0b,
+                                                field, &data);
+        out->code[out->count] = (uint8_t)data ? (uint8_t)data : field;
+        memcpy(out->text[out->count], text.text, sizeof(text.text));
+        ++out->count;
+    }
+    return out->count != 0u;
+}
+
+int dm2_v1_boot_reset_defeated_session(DM2_V1_BootProfile *profile)
+{
+    DM2_V1_BootNewDungeonReceipt receipt;
+    if (!profile || !dm2_v1_runtime_all_heroes_defeated() ||
+        (profile->platform != DM2_PLATFORM_PC_EN &&
+         profile->platform != DM2_PLATFORM_PC_FR)) return 0;
+    /* SKW_END_GAME calls GAME_LOAD after Restart Game. LOAD_NEW_DUNGEON
+     * restores the original structure before the selected save is read.
+     * The defeated session is terminal, so its owners can then be released. */
+    if (!dm2_v1_boot_load_new_dungeon(profile, &receipt)) return 0;
+    dm2_v1_runtime_unbind_boot_profile(profile);
+    dm2_v1_boot_free_runtime_session_candidate(profile);
+    if (profile->game_load_world_owner) {
+        DM2_V1_GameLoadWorldOwner *owner = profile->game_load_world_owner;
+        dm2_v1_game_load_world_owner_free(owner);
+        free(owner);
+        profile->game_load_world_owner = NULL;
+    }
+    dm2_v1_runtime_init(profile);
+    return 1;
+}

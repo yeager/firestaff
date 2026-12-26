@@ -41,6 +41,14 @@ int main(void)
         !launch.profile ||
         !dm2_v1_boot_prepare_sksave_resume_path(&launch, save)) goto done;
     stage = 1;
+    {
+        DM2_V1_SourceMenuPlan plan;
+        if (!dm2_v1_boot_source_menu_plan(launch.profile, 0x10u, &plan) ||
+            plan.count != 2u || plan.code[0] != 0u || plan.code[1] != 1u)
+            goto done;
+        if (strcmp(plan.text[0], "RESTART GAME") ||
+            strcmp(plan.text[1], "QUIT GAME")) goto done;
+    }
     candidate = (DM2_V1_GameLoadRuntimeSessionCandidate *)
         launch.profile->game_load_runtime_session_candidate;
     if (!candidate || candidate->party.heros_in_party < 2 ||
@@ -260,15 +268,33 @@ int main(void)
         M11_GameView_Init(&view);
         view.sourceKind = M11_GAME_SOURCE_DM2_BOOT;
         view.dm2BootProfile = launch.profile;
+        snprintf(view.dm2State.startup_save_root,
+                 sizeof(view.dm2State.startup_save_root), "%s", archive);
         if (M11_GameView_HandleInput(&view, M12_MENU_INPUT_UP) !=
                 M11_GAME_INPUT_IGNORED ||
             M11_GameView_AdvanceIdleTick(&view) !=
+                M11_GAME_INPUT_REDRAW || view.dm2DosFatalMenuActive != 1 ||
+            M11_GameView_HandleInput(&view, M12_MENU_INPUT_DOWN) !=
+                M11_GAME_INPUT_REDRAW || view.dialogSelectedChoice != 2 ||
+            M11_GameView_HandleInput(&view, M12_MENU_INPUT_ACCEPT) !=
                 M11_GAME_INPUT_RETURN_TO_MENU ||
             M11_GameView_HandleInput(&view, M12_MENU_INPUT_BACK) !=
                 M11_GAME_INPUT_RETURN_TO_MENU) goto done;
         dm2_v1_runtime_tick();
         if (dm2_v1_runtime_get_tick_count() != tick) goto done;
+        stage = 12;
+        /* The fixture entered through the source slot 2 load. Restart
+         * reuses that slot without showing the selector again. */
+        view.dm2DosLastSaveSlotPlusOne = 3;
+        if (M11_GameView_AdvanceIdleTick(&view) != M11_GAME_INPUT_REDRAW ||
+            M11_GameView_HandleInput(&view, M12_MENU_INPUT_ACCEPT) !=
+                M11_GAME_INPUT_REDRAW || view.dm2DosFatalMenuActive != 0)
+            goto done;
     }
+    stage = 12;
+    if (dm2_v1_runtime_all_heroes_defeated() ||
+        !dm2_v1_runtime_get_source_hero_state(0u, &defeated) ||
+        defeated.cur_hp <= 0) goto done;
     puts("PASS: authentic DOS defeat drop, bones, leader, all-dead, and rollback");
     result = 0;
 done:
