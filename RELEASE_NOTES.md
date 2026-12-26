@@ -1,5 +1,10 @@
 # Unreleased development notes
 
+- Enable source-lit static materials and Gaussian bloom in ordinary V2.2
+  Modern selection. At the original PC34 T447 pose, static RGB error fell
+  from 95.172 to 49.181 levels. Explicit scene diagnostics retain their
+  previous defaults.
+
 - Request eligible GPU rendering and presentation for ordinary V2.2 Modern
   selection. Original PC34 checks verify GPU rendering and CPU fallback.
   Final source ownership now accounts for later creature and projectile

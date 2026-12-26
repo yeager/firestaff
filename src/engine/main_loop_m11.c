@@ -2410,8 +2410,8 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     int taa = taaEnabled ? strcmp(taaEnabled, "1") == 0 :
         view && dm1_modern_source_feature_requested(view->presentationMode, NULL, enabled);
     int adaptExposure = exposureEnabled && strcmp(exposureEnabled, "1") == 0;
-    fx.gaussianBloom = gaussianBloomEnabled &&
-        strcmp(gaussianBloomEnabled, "1") == 0;
+    fx.gaussianBloom = view && dm1_modern_source_feature_requested(
+        view->presentationMode, gaussianBloomEnabled, enabled);
     previousEligible = 0;
     /* V2.2 selects the established CPU Modern scene by default. An explicit
      * setting still controls it, including V2.1's opt-in preview. Scene
@@ -3670,8 +3670,8 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
             const char *ceilingLumaEnabled = getenv(names[3]);
             int ceilingBounce = ceilingBounceEnabled ?
                 strcmp(ceilingBounceEnabled, "1") == 0 :
-                dm1_modern_source_feature_requested(view->presentationMode,
-                    ceilingLumaEnabled, enabled);
+                (!enabled && view->presentationMode == M12_PRESENTATION_V22_MODERN &&
+                 (!ceilingLumaEnabled || strcmp(ceilingLumaEnabled, "1") == 0));
             for (int owner = 1; owner <= 3; ++owner) {
                 const char *lumaEnabled = getenv(names[owner]);
                 selected[owner] = dm1_modern_source_feature_requested(
