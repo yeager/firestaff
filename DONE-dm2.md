@@ -4357,3 +4357,8 @@ Git. Checksums pass for all three materials; exact tiled-border checks pass
 for the repeating wall and floor maps.
 The 2K maps resample the source images and infer surface response from
 color. No DM2 runtime renderer consumes them yet.
+## DM2 all-dead host exit
+
+Back returns to the launcher from the provisional all-dead screen. The DOS
+lethal-defeat fixture verifies this input and confirms movement remains
+ignored. The original DOS event 0xEF and restart sequence remain unverified.

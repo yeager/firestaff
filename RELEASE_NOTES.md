@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Allow Back to return to the launcher from the provisional DM2 all-dead
+  screen. The original DOS restart sequence remains unverified.
+
 - Add an opt-in CSB V2.2 OpenGL preview of the shared dungeon PBR study.
   Original presentation and source cutouts remain unchanged.
 
