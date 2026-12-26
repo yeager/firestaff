@@ -2394,6 +2394,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     int sourceItemBound = 0;
     int sourceOwnershipBound = 0;
     int sourceSurfaceBound = 0;
+    int sourceDarkStaticAttenuation = 0;
     int liveT447Trial = 0;
     int liveHocTorchDoorTrial = 0;
     int liveT448SideWallTrial = 0;
@@ -3911,6 +3912,17 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
             }
         }
     }
+    /* Original PC34 palette 5 is the verified no-light state at T447/T448.
+     * Attenuate only the authenticated static materials after PBR shading;
+     * source object cutouts retain their own light response and ownership. */
+    sourceDarkStaticAttenuation = sourceSurfaceBound && !adaptExposure &&
+        mapIndex == 1 &&
+        view->presentationMode == M12_PRESENTATION_V22_MODERN &&
+        (liveT447Trial || liveT448SideWallTrial) &&
+        M11_GameView_GetLightLevel(view) == 0 &&
+        M11_GameView_GetDungeonPaletteIndex(view) == 5 &&
+        getenv("FIRESTAFF_DM1_MODERN_SOURCE_DARK_STATIC") &&
+        strcmp(getenv("FIRESTAFF_DM1_MODERN_SOURCE_DARK_STATIC"), "1") == 0;
     if (gpuEligible && liveD1Panel) {
         Dm1ModernDoorBitmap snapshot = {0};
         uint8_t *panelRgba = (uint8_t *)malloc(96u * 88u * 4u);
@@ -3937,6 +3949,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
         /* Source ownership needs only material IDs when the GPU can also
          * present. Keep the full readback for exposure and CPU postprocessing. */
         if (sourceSurfaceBound && !adaptExposure &&
+            !sourceDarkStaticAttenuation &&
             dm1_modern_gpu_requested(view->presentationMode, enabled,
                 gpuPresentEnabled) && dm1_modern_backend_can_present() &&
             dm1_modern_backend_can_render_materials()) {
@@ -4096,10 +4109,18 @@ ownership_verified:
             &frame, sourceStaticOwnership, 224u)) {
         sourceOwnershipBound = 1;
     }
+    if (sourceDarkStaticAttenuation)
+        for (size_t pixel = 0; pixel < (size_t)W * H; ++pixel)
+            if (frame.materialId[pixel] == 0u ||
+                frame.materialId[pixel] == 1u ||
+                frame.materialId[pixel] == 7u)
+                for (int channel = 0; channel < 3; ++channel)
+                    frame.hdrRgb[pixel * 3u + channel] *= 0.05f;
     if (taa && usedGpu != previousGpu) dm1_modern_temporal_reset(&history);
     /* The GPU resolves contact shadows before temporal history. Keep adaptive
      * exposure on the CPU path until its histogram can use the resolved HDR. */
     if (usedGpu && !sourceOwnershipBound && !adaptExposure &&
+        !sourceDarkStaticAttenuation &&
         dm1_modern_gpu_requested(view->presentationMode, enabled,
             gpuPresentEnabled)) {
         gpuPresented = dm1_modern_backend_present(&scene, &camera,

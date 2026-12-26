@@ -85,3 +85,25 @@ Reproduce the dark-view comparison with the original PC34 archive using
 `test_m11_dm1_hoc_modern_torch_pc34` with `FIRESTAFF_DM1_DATA_DIR` set to the
 same archive. The private sweep is diagnostic evidence, not a production
 feature.
+
+## Opt-in zero-light static calibration
+
+`FIRESTAFF_DM1_MODERN_SOURCE_DARK_STATIC=1` applies a 0.05 HDR attenuation to
+final wall, floor, and ceiling materials only. It is limited to V2.2 map-1
+T447/T448 source-admitted poses with light amount 0, palette 5, same-frame
+static ownership, and adaptive exposure disabled. PBR shading, normal maps,
+depth, and object materials are evaluated before the attenuation. The GPU
+presenter is bypassed for this opt-in so CPU and GPU readback use the same
+postprocess. The flag is off by default.
+
+| Original PC34 pose | Default source RGB MAE | Opt-in source RGB MAE | Object and mask result |
+| --- | ---: | ---: | --- |
+| T447 static | 49.181 | 11.228 | Mummy MAE stays 28.270; outside HUD unchanged |
+| T448 viewport | 40.410 | 10.032 | CPU/GPU material and object mismatches stay zero; forced CPU fallback exact |
+| Lit HoC viewport | 34.372 CPU / 34.347 GPU | Same values | Light 100 leaves the calibration inactive; masks and HUD unchanged |
+
+On T448, CPU/GPU viewport RGB MAE decreases from 0.414 to 0.057. The source
+art is very dark at palette 5; this calibration measures that presentation
+without changing the original palette or game state. It is an output
+calibration, not a new physical light transport model or a default lighting
+policy. Other maps and intermediate light levels require separate evidence.

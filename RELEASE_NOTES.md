@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Add an opt-in static HDR calibration for the verified zero-light T447/T448
+  poses. It preserves object masks and leaves lit views unchanged.
+
 - Match CPU source-owned boundary rays to the GPU virtual wall plane.
   A bounded geometry test checks depth and material agreement.
 
