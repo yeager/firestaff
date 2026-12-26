@@ -1,5 +1,9 @@
 # Unreleased development notes
 
+- Reduce native Modern GPU readback to material IDs when GPU presentation
+  can finish the frame. Failed presentation rerenders and revalidates the
+  CPU scene. A controlled original-PC34 probe measures both paths.
+
 - Enable source-lit static materials and Gaussian bloom in ordinary V2.2
   Modern selection. At the original PC34 T447 pose, static RGB error fell
   from 95.172 to 49.181 levels. Explicit scene diagnostics retain their

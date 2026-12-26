@@ -55,6 +55,20 @@ int main(void){
  if(!dm1_modern_gl_create(&backend,W,H))return 77;
  assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
  {
+  uint16_t ids[N];
+  uint8_t full[N*4],partial[N*4];
+  Dm1ModernFrame mask={W,H,NULL,NULL,NULL,NULL,ids};
+  assert(dm1_modern_gl_present_bloom_rgba8(&backend,full,W*4,1.0f,
+                                             0.12f,1.0f,0.0f,0.0f,1));
+  assert(dm1_modern_gl_render(&backend,&scene,&camera,&mask));
+  assert(memcmp(ids,frame.materialId,sizeof(ids))==0);
+  assert(dm1_modern_gl_present_bloom_rgba8(&backend,partial,W*4,1.0f,
+                                             0.12f,1.0f,0.0f,0.0f,1));
+  assert(memcmp(full,partial,sizeof(full))==0);
+  mask.depth=frame.depth;
+  assert(!dm1_modern_gl_render(&backend,&scene,&camera,&mask));
+ }
+ {
   static float pixels[DM1_MODERN_ATRIUM_FLOATS];
   Dm1ModernEnvironment oldEnvironment=scene.environment;
   const Dm1ModernSpecularEnvironment *oldSpecular=scene.specularEnvironment;

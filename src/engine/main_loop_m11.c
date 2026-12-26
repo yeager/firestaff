@@ -2349,6 +2349,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     const struct DungeonMapTiles_Compat* tiles;
     int mapIndex, x, z, direction, gpuEligible, usedGpu = 0;
     int gpuPresented = 0;
+    int materialOnly = 0;
     int cameraCut;
     float toneExposure = 1.0f;
     int reviewedBound = 0;
@@ -3734,9 +3735,21 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
         /* This source partial state is not represented by the CPU marcher.
          * If GPU upload/render fails, restore the original presentation. */
         if (!usedGpu) return 0;
-    } else if (gpuEligible)
-        usedGpu = dm1_modern_backend_render(&scene, &camera,
-                                           materialsRevision, &frame);
+    } else if (gpuEligible) {
+        /* Source ownership needs only material IDs when the GPU can also
+         * present. Keep the full readback for exposure and CPU postprocessing. */
+        if (sourceSurfaceBound && !adaptExposure &&
+            dm1_modern_gpu_requested(view->presentationMode, enabled,
+                gpuPresentEnabled) && dm1_modern_backend_can_present() &&
+            dm1_modern_backend_can_render_materials()) {
+            usedGpu = dm1_modern_backend_render_materials(
+                &scene, &camera, materialsRevision, &frame);
+            materialOnly = usedGpu;
+        } else {
+            usedGpu = dm1_modern_backend_render(&scene, &camera,
+                                               materialsRevision, &frame);
+        }
+    }
 render_cpu_scene:
     if (!usedGpu && !dm1_modern_scene_render(&scene, &camera, &frame)) return 0;
     if (sourceProjectileReceipts) {
@@ -3824,6 +3837,7 @@ ownership_mismatch:
      * marcher. The live door panel has no equivalent CPU representation. */
     if (usedGpu && !liveD1Panel) {
         usedGpu = 0;
+        materialOnly = 0;
         goto render_cpu_scene;
     }
     return 0;
@@ -3846,6 +3860,13 @@ ownership_verified:
             viewport, W * 4, toneExposure, &fx, taa ? 0.85f : 0.0f,
             cameraCut || (taa && !previousGpuTemporal));
         if (gpuPresented) dm1_modern_temporal_reset(&history);
+    }
+    if (materialOnly && !gpuPresented) {
+        /* The partial readback contains no HDR data. Re-render and validate
+         * on the CPU before applying CPU postprocessing. */
+        usedGpu = 0;
+        materialOnly = 0;
+        goto render_cpu_scene;
     }
     /* The GPU renderer applies contacts to its CPU readback already.
      * The GPU presenter applies them independently to its HDR target. */

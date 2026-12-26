@@ -23,6 +23,12 @@ typedef int (*Dm1ModernBackendPresent)(void *user,
 
 /* A zero result means the host should use dm1_modern_scene_render(). */
 void dm1_modern_backend_register(Dm1ModernBackendRender callback,void *user);
+/* Optional renderer supporting material-ID-only readback. */
+void dm1_modern_backend_register_materials(Dm1ModernBackendRender callback,void *user);
+int dm1_modern_backend_can_render_materials(void);
+int dm1_modern_backend_can_present(void);
+int dm1_modern_backend_render_materials(const Dm1ModernScene *scene,
+    const Dm1ModernCamera *camera,uint64_t materialRevision,Dm1ModernFrame *frame);
 void dm1_modern_backend_register_present(Dm1ModernBackendPresent callback,void *user);
 int dm1_modern_backend_present(const Dm1ModernScene *scene,
                                 const Dm1ModernCamera *camera,

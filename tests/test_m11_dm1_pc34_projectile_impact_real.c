@@ -68,6 +68,7 @@ static int arrowGpuSuccess;
 static int arrowGpuCorruptWall;
 static int arrowGpuCorruptions;
 static int arrowGpuFail;
+static int arrowGpuMaterialOnlyCalls;
 static int arrowPresentCalls, arrowPresentCuts, arrowPresentFail, arrowPresentContacts;
 static int arrowPresentSuccess;
 static int arrow_gpu_render(void *user,const Dm1ModernScene *scene,
@@ -75,6 +76,7 @@ static int arrow_gpu_render(void *user,const Dm1ModernScene *scene,
 {
     (void)user;(void)revision;
     ++arrowGpuCalls;
+    if(!out->hdrRgb&&!out->depth)++arrowGpuMaterialOnlyCalls;
     if(arrowGpuFail)return 0;
     int ok=dm1_modern_gl_render(&arrowGl,scene,camera,out);
     if(ok && arrowGpuCorruptWall) {
@@ -110,6 +112,35 @@ static int arrow_gpu_present(void *user,const Dm1ModernScene *scene,
         post->contactAoStrength,post->gaussianBloom);
     arrowPresentSuccess+=ok;
     return ok;
+}
+/* Measures host scene presentation only, with a fixed original-media pose.
+ * The first four frames warm shader and texture caches. */
+static int probe_default_gpu_benchmark(M11_GameViewState *state,
+    SDL_Window *window, SDL_GLContext context)
+{
+    int valid=1;
+    for(int mode=0;mode<3;mode++) {
+        uint64_t start=0,end,frequency=SDL_GetPerformanceFrequency();
+        int calls=arrowGpuCalls,partial=arrowGpuMaterialOnlyCalls;
+        if(mode==0)dm1_modern_backend_register_materials(arrow_gpu_render,NULL);
+        else dm1_modern_backend_register_materials(NULL,NULL);
+        if(mode==2) {
+            if(setenv("FIRESTAFF_DM1_MODERN_GPU","0",1))return 0;
+        } else if(unsetenv("FIRESTAFF_DM1_MODERN_GPU"))return 0;
+        for(int n=0;n<16;n++) {
+            if(!SDL_GL_MakeCurrent(window,context))return 0;
+            if(n==4)start=SDL_GetPerformanceCounter();
+            if(!M11_MainLoop_TestPresentDm1ModernScene(state,frame))valid=0;
+        }
+        end=SDL_GetPerformanceCounter();
+        valid&=arrowGpuCalls-calls==(mode==2?0:16);
+        valid&=arrowGpuMaterialOnlyCalls-partial==(mode==0?16:0);
+        fprintf(stderr,"DEFAULT_BENCH mode=%d mean_ms=%.3f\n",mode,
+            1000.0*(double)(end-start)/(double)frequency/12.0);
+    }
+    if(unsetenv("FIRESTAFF_DM1_MODERN_GPU"))return 0;
+    dm1_modern_backend_register_materials(arrow_gpu_render,NULL);
+    return valid;
 }
 #endif
 #define REQUIRE(c,m) do { if (!(c)) { fprintf(stderr,"FAIL %s\n",m); goto done; } } while (0)
@@ -1388,6 +1419,7 @@ int main(void)
         REQUIRE(context&&dm1_modern_gl_create(&arrowGl,448,272)&&
                 SDL_GL_MakeCurrent(window,context),"default GPU context");
         dm1_modern_backend_register(arrow_gpu_render,NULL);
+        dm1_modern_backend_register_materials(arrow_gpu_render,NULL);
         dm1_modern_backend_register_present(arrow_gpu_present,NULL);
         s.world.party.mapIndex=1;s.world.party.mapX=1;s.world.party.mapY=2;
         s.world.party.direction=3;s.world.newPartyMapIndex=1;
@@ -1395,6 +1427,7 @@ int main(void)
         s.presentationMode=M12_PRESENTATION_V22_MODERN;
         M11_GameView_Draw(&s,frame,320,200);
         int calls=arrowGpuCalls,success=arrowGpuSuccess;
+        int materialCalls=arrowGpuMaterialOnlyCalls;
         int presents=arrowPresentCalls,presentSuccess=arrowPresentSuccess;
         int failPresent=!strcmp(getenv("FIRESTAFF_TEST_DM1_DEFAULT_GPU_PROBE"),
                                  "present-fail");
@@ -1408,14 +1441,20 @@ int main(void)
         fprintf(stderr,"DEFAULT_GPU admitted=%d fallback=%d failedPresent=%d calls=%d->%d presents=%d->%d presentSuccess=%d->%d\n",
             admitted,fallback,failPresent,calls,arrowGpuCalls,
             presents,arrowPresentCalls,presentSuccess,arrowPresentSuccess);
+        int gpuVerified=admitted&&fallback&&
+            arrowGpuCalls==calls+2&&arrowGpuSuccess==success+1&&
+            arrowGpuMaterialOnlyCalls==materialCalls+2&&
+            arrowPresentCalls==presents+1&&
+            arrowPresentSuccess==presentSuccess+(failPresent?0:1);
+        int benchmarkVerified=1;
+        if(getenv("FIRESTAFF_TEST_DM1_DEFAULT_GPU_BENCH"))
+            benchmarkVerified=probe_default_gpu_benchmark(&s,window,context);
         dm1_modern_backend_register_present(NULL,NULL);
+        dm1_modern_backend_register_materials(NULL,NULL);
         dm1_modern_backend_register(NULL,NULL);
         dm1_modern_gl_destroy(&arrowGl);
         SDL_GL_DestroyContext(context);SDL_DestroyWindow(window);
-        REQUIRE(admitted&&fallback&&
-                arrowGpuCalls==calls+2&&arrowGpuSuccess==success+1&&
-                arrowPresentCalls==presents+1&&
-                arrowPresentSuccess==presentSuccess+(failPresent?0:1),
+        REQUIRE(gpuVerified&&benchmarkVerified,
                 "default GPU render and present callbacks retain both CPU fallbacks");
         result=0;
         goto done;

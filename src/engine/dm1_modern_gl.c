@@ -1295,6 +1295,19 @@ static void uniform3(GlApi *g,GLuint program,const char *name,const float v[3]){
 static int readback_frame(GlState *state,Dm1ModernFrame *frame){
  GlApi *g=&state->gl;
  size_t pixels=(size_t)state->width*state->height;
+ if(!frame->hdrRgb&&!frame->depth){
+  uint16_t *material=(uint16_t *)malloc(pixels*sizeof(uint16_t));
+  int x,y;
+  if(!material)return 0;
+  g->PixelStorei(GL_PACK_ALIGNMENT,1);
+  g->ReadBuffer(GL_COLOR_ATTACHMENT1);
+  g->ReadPixels(0,0,state->width,state->height,GL_RED_INTEGER,GL_UNSIGNED_SHORT,material);
+  for(y=0;y<state->height;y++)for(x=0;x<state->width;x++)
+   frame->materialId[(size_t)y*state->width+x]=
+       material[(size_t)(state->height-1-y)*state->width+x];
+  free(material);
+  return 1;
+ }
  float *hdr=(float *)malloc(pixels*4*sizeof(float));
  float *depth=(float *)malloc(pixels*sizeof(float));
  float *normal=frame->normalXyz?(float *)malloc(pixels*4*sizeof(float)):NULL;
@@ -1360,7 +1373,10 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
  if(SDL_GL_GetCurrentContext()!=state->ownerContext)return 0;
  state->rendered=0;state->temporalResolved=0;state->contactApplied=0;
  if(readback&&(readback->width!=state->width||readback->height!=state->height||
-    !readback->hdrRgb||!readback->depth||!readback->materialId))return 0;
+    !readback->materialId||
+    ((!readback->hdrRgb||!readback->depth)&&
+     (readback->hdrRgb||readback->depth||readback->normalXyz||readback->velocityXy))))
+  return 0;
  if(!state->materialsReady&&!dm1_modern_gl_upload_materials(backend,scene))return 0;
  /* A live door may change state or palette between two scene revisions.
   * Upload the caller-owned native panel while this context is current. */
@@ -1513,7 +1529,8 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
   g->DepthFunc(GL_LESS);
  }
  result=!readback||readback_frame(state,readback);
- if(result&&readback)result=dm1_modern_contact_shadows(scene,camera,readback);
+ if(result&&readback&&readback->hdrRgb)
+  result=dm1_modern_contact_shadows(scene,camera,readback);
  if(result){
   state->motionJitterX=camera->jitterX-camera->previousJitterX;
   state->motionJitterY=-(camera->jitterY-camera->previousJitterY);

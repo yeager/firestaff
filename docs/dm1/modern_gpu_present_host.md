@@ -50,3 +50,19 @@ the original presentation on failure because the CPU cannot represent them.
 The original-media wall probe supports
 `FIRESTAFF_DM1_WALL_DYNAMIC_GPU_PROBE=retry` to inject a GPU ownership
 disagreement and verify the CPU retry.
+## Material-only GPU readback
+
+When source-surface ownership is active and GPU presentation is available,
+the native backend reads back only material IDs for source-mask validation.
+HDR, depth, normals and velocity remain on the GPU. Adaptive exposure and
+GPU-only door panels retain full readback. A failed GPU presentation rerenders
+and revalidates the CPU scene before CPU postprocessing.
+
+The original-PC34 probe supports
+`FIRESTAFF_TEST_DM1_DEFAULT_GPU_PROBE=1` with
+`FIRESTAFF_TEST_DM1_DEFAULT_GPU_BENCH=1`. It measures 12 warm host scene
+presentations at a controlled map1 pose after four warm-up frames per mode.
+Mode 0 uses material-only GPU readback, mode 1 full GPU readback, and mode 2
+the CPU scene. One local offscreen run measured 9.474, 11.550 and 46.137 ms
+per frame respectively. The measurement excludes game simulation and source
+frame drawing. Timing varies with the GL driver and host load.

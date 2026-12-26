@@ -1537,11 +1537,13 @@ int main(int argc, char** argv) {
 
 #ifdef FIRESTAFF_DM1_MODERN_GL_AVAILABLE
     dm1_modern_backend_register(render_dm1_modern_gl,&dm1ModernGlAdapter);
+    dm1_modern_backend_register_materials(render_dm1_modern_gl,&dm1ModernGlAdapter);
     dm1_modern_backend_register_present(present_dm1_modern_gl,&dm1ModernGlAdapter);
 #endif
     int rc = M11_PhaseA_Run(&opts);
 #ifdef FIRESTAFF_DM1_MODERN_GL_AVAILABLE
     dm1_modern_backend_register_present(NULL,NULL);
+    dm1_modern_backend_register_materials(NULL,NULL);
     dm1_modern_backend_register(NULL,NULL);
     dm1_modern_gl_adapter_destroy(&dm1ModernGlAdapter);
 #endif
