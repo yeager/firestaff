@@ -10059,3 +10059,9 @@ The shared material arrays now use up to 8× anisotropic filtering when
 the GL extension is available. The EN/JP and Mesa bundled GL probes
 passed with the change. Oblique texture quality and GPU cost still
 require review across supported devices.
+
+The bundled GL probe now has an optional 60-frame timing loop. A static
+640 × 400 F31 pose including readback measured 1.728 ms/frame on the
+local AMD GL driver and 2.409 ms/frame with forced Mesa software GL.
+These are warmed isolated viewport measurements, excluding loading,
+input and the application presentation loop.

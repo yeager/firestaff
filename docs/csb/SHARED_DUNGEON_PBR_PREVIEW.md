@@ -42,6 +42,9 @@ remains open. The study has no runtime dependency on Blender.
 Set FIRESTAFF_CSB_BUNDLED_TEST=1 to check automatic resource loading.
 Set FIRESTAFF_CSB_BUNDLED_CAPTURE to a private PPM path to inspect the
 bundled viewport.
+Set FIRESTAFF_CSB_BUNDLED_BENCH=1 with the bundled test to time 60
+repeated viewport draws, including readback. This measures a static
+controlled pose after resource loading.
 Set FIRESTAFF_CSB_HDRI_TEST to the PFM path for the focused GL probe to
 verify high radiance, rejection, lighting changes and source restoration.
 Set FIRESTAFF_CSB_PBR_TEST_DIR to exercise loading and restoration of the
