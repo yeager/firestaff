@@ -672,7 +672,8 @@ static int f31_field_fill(
     memset(output_rgba, 0, (size_t)WIDTH * HEIGHT * 4u);
     for (int y = 0; y < height; ++y)
         for (int x = 0; x < width; ++x) {
-            int source = (start + y * width + x) % period;
+            /* F31 M103 pads temporary bitmap rows to 32 pixels. */
+            int source = (start + y * ((width + 31) & ~31) + x) % period;
             size_t destination = ((size_t)(top + y) * WIDTH + left + x) * 4u;
             memcpy(output_rgba + destination, colors[indexed[source]], 4u);
         }
@@ -719,35 +720,74 @@ int csb_v22_fmtowns_fluxcage_d1c_fill(
         61, 32, 9, 160, 111, last_unit_delta, first_unit, output_rgba, output_size);
 }
 
+static int f31_side_field_fill(
+    const uint8_t *graphics, size_t graphics_size,
+    const uint8_t palette_rgb6[256][3], unsigned graphic, int depth,
+    int side, int last_unit_delta,
+    int first_unit, uint8_t *output_rgba, size_t output_size)
+{
+    uint8_t mask[60 * 111];
+    CSB_V1_FmtownsItemDecodeReceipt receipt;
+    int width = depth ? 60 : 33, height = depth ? 111 : 136;
+    int left = side < 0 ? 0 : 224 - width, top = depth ? 9 : 0;
+    /* F0113 selects mask graphic 74 for D1L/D1R and 75 for D0L/D0R. The right aspect
+     * flips the mask. F0132 treats white as transparent and the final
+     * blit treats black as transparent. */
+    if ((side != -1 && side != 1) || !graphics ||
+        !csb_v1_fmtowns_graphics_decode_item(graphics, graphics_size,
+            (uint16_t)(depth ? 74 : 75), mask, sizeof(mask), &receipt) ||
+        receipt.width != width || receipt.height != height) return 0;
+    for (int p = 0; p < width * height; ++p)
+        if (mask[p] != 0 && mask[p] != 15) return 0;
+    if (!f31_field_fill(graphics, graphics_size, palette_rgb6, graphic,
+            63, left, top, width, height, last_unit_delta,
+            first_unit, output_rgba, output_size)) return 0;
+    for (int y = 0; y < height; ++y)
+        for (int x = 0; x < width; ++x) {
+            int mask_x = side < 0 ? x : width - 1 - x;
+            if (mask[y * width + mask_x] == 0) {
+                size_t p = ((size_t)(y + top) * 224u +
+                    (size_t)(x + left)) * 4u;
+                output_rgba[p + 3u] = 0;
+            }
+        }
+    return 1;
+}
+
 int csb_v22_fmtowns_teleporter_d1_side_fill(
     const uint8_t *graphics, size_t graphics_size,
     const uint8_t palette_rgb6[256][3], int side, int last_unit_delta,
     int first_unit, uint8_t *output_rgba, size_t output_size)
 {
-    uint8_t mask[60 * 111];
-    CSB_V1_FmtownsItemDecodeReceipt receipt;
-    /* F0113 selects mask graphic 74 for D1L/D1R. The right aspect
-     * flips the mask. F0132 treats white as transparent and the final
-     * blit treats black as transparent. */
-    if ((side != -1 && side != 1) || !graphics ||
-        !csb_v1_fmtowns_graphics_decode_item(graphics, graphics_size,
-            74, mask, sizeof(mask), &receipt) ||
-        receipt.width != 60 || receipt.height != 111) return 0;
-    for (size_t p = 0; p < sizeof(mask); ++p)
-        if (mask[p] != 0 && mask[p] != 15) return 0;
-    if (!f31_field_fill(graphics, graphics_size, palette_rgb6, 76u,
-            63, side < 0 ? 0 : 164, 9, 60, 111, last_unit_delta,
-            first_unit, output_rgba, output_size)) return 0;
-    for (int y = 0; y < 111; ++y)
-        for (int x = 0; x < 60; ++x) {
-            int mask_x = side < 0 ? x : 59 - x;
-            if (mask[y * 60 + mask_x] == 0) {
-                size_t p = ((size_t)(y + 9) * 224u +
-                    (size_t)(x + (side < 0 ? 0 : 164))) * 4u;
-                output_rgba[p + 3u] = 0;
-            }
-        }
-    return 1;
+    return f31_side_field_fill(graphics, graphics_size, palette_rgb6,
+        76u, 1, side, last_unit_delta, first_unit, output_rgba, output_size);
+}
+
+int csb_v22_fmtowns_fluxcage_d1_side_fill(
+    const uint8_t *graphics, size_t graphics_size,
+    const uint8_t palette_rgb6[256][3], int side, int last_unit_delta,
+    int first_unit, uint8_t *output_rgba, size_t output_size)
+{
+    return f31_side_field_fill(graphics, graphics_size, palette_rgb6,
+        77u, 1, side, last_unit_delta, first_unit, output_rgba, output_size);
+}
+
+int csb_v22_fmtowns_teleporter_d0_side_fill(
+    const uint8_t *graphics, size_t graphics_size,
+    const uint8_t palette_rgb6[256][3], int side, int last_unit_delta,
+    int first_unit, uint8_t *output_rgba, size_t output_size)
+{
+    return f31_side_field_fill(graphics, graphics_size, palette_rgb6,
+        76u, 0, side, last_unit_delta, first_unit, output_rgba, output_size);
+}
+
+int csb_v22_fmtowns_fluxcage_d0_side_fill(
+    const uint8_t *graphics, size_t graphics_size,
+    const uint8_t palette_rgb6[256][3], int side, int last_unit_delta,
+    int first_unit, uint8_t *output_rgba, size_t output_size)
+{
+    return f31_side_field_fill(graphics, graphics_size, palette_rgb6,
+        77u, 0, side, last_unit_delta, first_unit, output_rgba, output_size);
 }
 
 int csb_v22_fmtowns_fireball_projectile_build(
