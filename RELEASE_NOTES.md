@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Give the front lion fountain carved stone relief, smoother edges and
+  a separate water surface on supported Modern DM1 PC34 views.
+
 - Add metal highlights and a smoother outline to the front iron wall
   ring on supported Modern DM1 PC34 views.
 

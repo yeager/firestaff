@@ -1,3 +1,10 @@
+## Modern lion fountain
+
+Verified all 2,323 opaque PC34 G330 samples at map 1 (1, 22) facing
+east. CPU and GL preserve the original mask while shading the lion
+and basin separately from the water. A runtime comparison found no
+changes outside the main image or on the detached source strip.
+
 ## Modern iron wall ring
 
 Verified PC34 G280 at map 5 (28, 22) facing east. The CPU and GL probes

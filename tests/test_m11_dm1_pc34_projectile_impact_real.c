@@ -65,7 +65,7 @@ static double floor_rgb_mae(const uint8_t owner[224u*136u],
 #ifdef FIRESTAFF_ARROW_GL
 static Dm1ModernGl arrowGl;
 static int arrowGpuCalls;
-static unsigned expectedMetalSamples;
+static unsigned expectedReliefSamples;
 static int arrowGpuSuccess;
 static int arrowGpuCorruptWall;
 static int arrowGpuCorruptions;
@@ -81,18 +81,25 @@ static int check_fitting_normals(const Dm1ModernScene *scene,const Dm1ModernFram
     for(int i=0;i<896*544;++i){
         unsigned b=scene->sourceWallBevel[(i/896/4)*224+(i%896)/4];
         if(b==255u)continue;
-        float right=b==254u?0:((int)(b&15u)-4)*0.06f;
-        float up=b==254u?0:((int)(b>>4)-4)*0.06f;
+        float right=0,up=0;
+        if(b<144u){
+            right=((int)(b&15u)-4)*0.06f;
+            up=((int)(b>>4)-4)*0.06f;
+        }else if(b<=224u){
+            right=((int)((b-144u)%9u)-4)*0.06f;
+            up=((int)((b-144u)/9u)-4)*0.06f;
+        }else if(b<253u)return 0;
         /* Facing east, the wall faces -X and screen right is +Z. */
         float length=sqrtf(1+right*right+up*up);
         float expected[3]={-1/length,up/length,right/length};
+        if(b==253u){expected[0]=0;expected[1]=1;expected[2]=0;}
         if(out->materialId[i]!=12u)return 0;
         for(int c=0;c<3;c++)
             if(!isfinite(out->normalXyz[3*i+c])||
                fabsf(out->normalXyz[3*i+c]-expected[c])>0.002f)return 0;
         checked+=b<254u;
     }
-    return checked==expectedMetalSamples*16u;
+    return checked==expectedReliefSamples*16u;
 }
 static int arrow_gpu_render(void *user,const Dm1ModernScene *scene,
     const Dm1ModernCamera *camera,uint64_t revision,Dm1ModernFrame *out)
@@ -101,10 +108,10 @@ static int arrow_gpu_render(void *user,const Dm1ModernScene *scene,
     ++arrowGpuCalls;
     if(!out->hdrRgb&&!out->depth)++arrowGpuMaterialOnlyCalls;
     if(arrowGpuFail)return 0;
-    if(expectedMetalSamples&&(!dm1_modern_scene_render(scene,camera,out)||
+    if(expectedReliefSamples&&(!dm1_modern_scene_render(scene,camera,out)||
         !check_fitting_normals(scene,out)))return 0;
     int ok=dm1_modern_gl_render(&arrowGl,scene,camera,out);
-    if(ok&&expectedMetalSamples&&!check_fitting_normals(scene,out))return 0;
+    if(ok&&expectedReliefSamples&&!check_fitting_normals(scene,out))return 0;
     if(ok && arrowGpuCorruptWall) {
         for(size_t i=0;i<(size_t)out->width*out->height;i++)
             if(out->materialId[i]==12u) {
@@ -832,12 +839,13 @@ static int probe_wall_ornaments(M11_GameViewState *s)
         int map,x,y;
         unsigned graphic,width,height;
         int left,top;
-        unsigned opaque,metal,timber,edges;
+        unsigned opaque,relief,timber,edges;
     } fittings[]={
         {4,28,10,332,92,52,66,38,1618,414,721,444},
         {0,11, 6,268,28,28,98,36, 490,152,285, 24},
         {0, 9,12,272,28,26,98,37, 522,178,263, 39},
-        {5,28,22,280,20,28,102,36,280,196,  0, 90}
+        {5,28,22,280,20,28,102,36,280,196,  0, 90},
+        {1, 1,22,330,96,56,64,36,2323,2289,0,258}
     };
     int poses=4;
     if(!getenv("FIRESTAFF_DM1_WALL_LUMINANCE_PROBE")&&
@@ -875,7 +883,7 @@ static int probe_wall_ornaments(M11_GameViewState *s)
             if(!slot||slot->width!=fit->width||slot->height!=fit->height||
                opaque!=fit->opaque||
                !M11_GameView_CopyDm1ModernWallBevel(s,bevel,sizeof(bevel)))return 0;
-            unsigned raised=0,sloped=0,timber=0;
+            unsigned raised=0,sloped=0,timber=0,water=0;
             for(int y=0;y<136;++y)for(int x=0;x<224;++x){
                 int at=y*224+x;
                 int sx=x-fit->left,sy=y-fit->top;
@@ -899,19 +907,29 @@ static int probe_wall_ornaments(M11_GameViewState *s)
                         metal=rgba[4*(at-1)+3]&&rgba[4*(at+1)+3]&&
                               rgba[4*(at-224)+3]&&rgba[4*(at+224)+3];
                 }
-                if((rgba[4*at+3]!=0)!=(c!=10)||
-                   (bevel[at]<254u)!=metal||(bevel[at]==254u)!=wood)return 0;
-                timber+=bevel[at]==254u;
-                raised+=bevel[at]<254u;
-                sloped+=bevel[at]<254u&&bevel[at]!=0x44u;
+                if((rgba[4*at+3]!=0)!=(c!=10))return 0;
+                unsigned b=bevel[at];
+                if(graphic==330u){
+                    int basin=c==4||c==14;
+                    if((b==255u)!=(c==10||sx>=90)||(b==253u)!=basin||
+                       (b!=255u&&!basin&&(b<144u||b>224u)))return 0;
+                    water+=basin;
+                    sloped+=b>=144u&&b<=224u&&b!=184u;
+                }else{
+                    if((b<144u)!=metal||(b==254u)!=wood)return 0;
+                    sloped+=b<144u&&b!=0x44u;
+                }
+                timber+=b==254u;
+                raised+=b<254u;
             }
             ++s->world.gameTick;
             int stale=M11_GameView_CopyDm1ModernWallBevel(s,bevel,sizeof(bevel));
             --s->world.gameTick;
-            if(stale||raised!=fit->metal||!sloped||timber!=fit->timber||
+            if(stale||raised!=fit->relief||!sloped||timber!=fit->timber||
+               (graphic==330u&&water!=75u)||
                !probe_fitting_edges(s,owner,rgba,fit->edges))return 0;
-            fprintf(stderr,"G%u raised=%u sloped=%u timber=%u\n",
-                    graphic,raised,sloped,timber);
+            fprintf(stderr,"G%u relief=%u sloped=%u timber=%u water=%u\n",
+                    graphic,raised,sloped,timber,water);
         }
         if(pose==3) {
             /* The source page must expire before another draw at a new pose. */
@@ -1020,10 +1038,10 @@ static int probe_wall_ornaments(M11_GameViewState *s)
                    setenv("FIRESTAFF_DM1_MODERN_GPU","1",1))return 0;
                 dm1_modern_backend_register(arrow_gpu_render,NULL);
                 s->presentationMode=M12_PRESENTATION_V22_MODERN;
-                expectedMetalSamples=fit?fit->metal:0u;
+                expectedReliefSamples=fit?fit->relief:0u;
                 int gpu=M11_MainLoop_TestPresentDm1ModernScene(s,frame)&&
                     M11_MainLoop_TestCopyDm1ModernMaterialIds(ids,448u*272u);
-                expectedMetalSamples=0;
+                expectedReliefSamples=0;
                 s->presentationMode=mode;
                 fprintf(stderr,"WALL_GPU admitted=%d calls=%d->%d success=%d->%d\n",
                         gpu,calls,arrowGpuCalls,success,arrowGpuSuccess);

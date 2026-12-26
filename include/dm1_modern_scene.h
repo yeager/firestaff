@@ -193,8 +193,9 @@ typedef struct Dm1ModernScene {
     int sourceWallLuminance; /* Calibrate source-owned wall ornament shading. */
     int sourceWallTemporal; /* Reject changed source ornament luminance in history. */
     int sourceDoorLuminance; /* Calibrate authenticated panel preview shading. */
-    /* Optional packed 224x136 wall fitting relief. Nibbles encode right and up
-     * slopes biased by four. 254 is timber, 255 is the ordinary wall. */
+    /* Optional 224x136 wall fitting relief. Both slopes are biased by 4.
+     * Iron uses right + 16*up, stone 144 + right + 9*up. Codes 253..255
+     * select the water surface, timber and ordinary wall respectively. */
     const uint8_t *sourceWallBevel;
 } Dm1ModernScene;
 

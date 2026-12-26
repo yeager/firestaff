@@ -72114,7 +72114,8 @@ static int m11_wall_fitting_supported(const M11_AssetSlot *slot)
     return (slot->graphicIndex == 332u && slot->width == 92 && slot->height == 52) ||
            (slot->graphicIndex == 268u && slot->width == 28 && slot->height == 28) ||
            (slot->graphicIndex == 272u && slot->width == 28 && slot->height == 26) ||
-           (slot->graphicIndex == 280u && slot->width == 20 && slot->height == 28);
+           (slot->graphicIndex == 280u && slot->width == 20 && slot->height == 28) ||
+           (slot->graphicIndex == 330u && slot->width == 96 && slot->height == 56);
 }
 
 /* Read the native image before F0129 palette reduction. G332 uses
@@ -72125,6 +72126,13 @@ static int m11_wall_fitting_height(const M11_AssetSlot *slot, int x, int y)
 {
     if ((unsigned)x >= slot->width || (unsigned)y >= slot->height) return 0;
     uint8_t c = slot->pixels[y * slot->width + x];
+    if (slot->graphicIndex == 330u) {
+        /* G330 uses a grey ramp on the carved lion and basin. Use its
+         * native luminance order as a shallow relief estimate. C10 is
+         * transparent. Keep the colored lip near the midtone stone. */
+        static const uint8_t level[16] = {1,4,5,4,4,4,4,4,4,4,0,4,3,6,4,8};
+        return level[c & 15u];
+    }
     if (slot->graphicIndex == 268u) {
         if (x == 27 || (y == 19 && (x < 12 || x > 16))) return 0;
         if (c == 12u) return 1;
@@ -72152,7 +72160,12 @@ static uint8_t m11_wall_fitting_bevel(const M11_AssetSlot *slot, int x, int y,
 {
     int right = 0, up = 0;
     if (!m11_wall_fitting_supported(slot)) return 255u;
-    if (!m11_wall_fitting_height(slot, x, y)) {
+    if (slot->graphicIndex == 330u) {
+        /* The detached strip at x=90..95 is outside the carving. */
+        if (x >= 90) return 255u;
+        uint8_t c = slot->pixels[y * 96 + x];
+        if (y >= 37 && y <= 40 && (c == 4u || c == 14u)) return 253u;
+    } else if (!m11_wall_fitting_height(slot, x, y)) {
         uint8_t c = slot->pixels[y * slot->width + x];
         if (slot->graphicIndex == 268u || slot->graphicIndex == 272u)
             return c == 3u || c == 5u || (slot->graphicIndex == 272u && c == 8u) ?
@@ -72171,6 +72184,13 @@ static uint8_t m11_wall_fitting_bevel(const M11_AssetSlot *slot, int x, int y,
     }
     if (flip & 1) right = -right;
     if (flip & 2) up = -up;
+    if (slot->graphicIndex == 330u) {
+        /* Scale the 0..8 height gradient back to -4..4. The 9x9
+         * stone codes start above the largest iron nibble pair (0x88). */
+        right = (right + (right < 0 ? -4 : 4)) / 8;
+        up = (up + (up < 0 ? -4 : 4)) / 8;
+        return (uint8_t)(144 + (right + 4) + 9 * (up + 4));
+    }
     return (uint8_t)((right + 4) + 16 * (up + 4));
 }
 
@@ -72241,6 +72261,7 @@ static void m11_pc_ornament_blit(void* user, const void* source, void* destinati
                     (r->slot->graphicIndex != 268u || iy >= 20u) &&
                     (r->slot->graphicIndex != 272u || iy >= 19u) &&
                     (r->slot->graphicIndex != 280u || iy >= 9u) &&
+                    (r->slot->graphicIndex != 330u || ix < 90u) &&
                     s_m11_dm1_modern_static_ownership.pixels[at] == 1u;
             }
             m11_dm1_modern_static_object_pixel(r->state, xyz[0] + x,

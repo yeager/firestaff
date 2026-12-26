@@ -117,3 +117,18 @@ The map 5 probe at (28, 22) facing east checks all 280 opaque samples,
 including 196 metal samples. The inward filter covers 30 convex
 corners, or 90 native samples at 4×. The central transparent opening
 and side graphic G279 are unchanged.
+
+## Front lion fountain
+
+The 96×56 G330 image has a carved face above a basin. A Sobel filter
+estimates shallow stone relief from the native grey ramp before palette
+reduction. CPU and GL use a rough dielectric finish for the carving.
+The blue and cyan samples on rows 37–40 represent a level water surface
+with lower roughness. These are shading choices based on the original
+image. The wall depth, source colors and interaction logic stay intact.
+
+The fully lit map 1 probe at (1, 22) facing east checks all 2,323
+opaque samples. The main image includes 2,214 stone and 75 water
+samples. A disconnected 34-sample strip in columns 90–95 retains
+its original lighting and outline. The guarded corner pass covers
+258 native samples at 4×. The side graphic G329 remains unchanged.

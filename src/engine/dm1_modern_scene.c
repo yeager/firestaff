@@ -1547,15 +1547,18 @@ static int render_columns(const Dm1ModernScene *s,const Dm1ModernCamera *camera,
      if(s->sourceWallBevel){
       unsigned b=s->sourceWallBevel[(size_t)(py/sourceScale)*224u+px/sourceScale];
       if(b!=255u){
-       if(b!=254u){
-        float right=((int)(b&15u)-4)*0.06f,up=((int)(b>>4)-4)*0.06f;
+       if(b==253u){
+        n[0]=n[2]=0.0f;n[1]=1.0f;
+       }else if(b<253u){
+        int code=b>=144u?(int)b-144:(int)b,base=b>=144u?9:16;
+        float right=(code%base-4)*0.06f,up=(code/base-4)*0.06f;
         float nx=n[0];
         n[0]+=n[2]*right;n[2]-=nx*right;n[1]+=up;unit(n);
        }
        wallMaterial.normal=(Dm1ModernTexture){0};
        wallMaterial.roughnessMap=(Dm1ModernTexture){0};
-       wallMaterial.roughness=b==254u?0.82f:0.52f;
-       wallMaterial.metallic=b==254u?0.0f:0.25f;
+       wallMaterial.roughness=b==253u?0.26f:b>=144u?0.82f:0.52f;
+       wallMaterial.metallic=b>=144u?0.0f:0.25f;
       }
      }
      override=&wallMaterial;
