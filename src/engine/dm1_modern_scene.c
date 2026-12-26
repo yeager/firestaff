@@ -503,6 +503,7 @@ void dm1_modern_scene_init(Dm1ModernScene *s){
  int x,z;
  if(!s)return;
  memset(s,0,sizeof(*s));
+ s->sourceStaticHdrScale=1.0f;
  for(x=0;x<256;x++)s->srgbToLinear[x]=powf(x/255.0f,2.2f);
  for(z=0;z<DM1_MODERN_GRID_SIZE;z++)for(x=0;x<DM1_MODERN_GRID_SIZE;x++)
  {
@@ -1002,6 +1003,11 @@ int dm1_modern_scene_render(const Dm1ModernScene *s,const Dm1ModernCamera *camer
  }
  draw_primitives(s,camera,frame,fx,fz,focal,pointShadowValues,
                  &environmentCache);
+ if(s->sourceStaticHdrScale!=1.0f)
+  for(size_t i=0;i<(size_t)frame->width*frame->height;i++)
+   if(frame->materialId[i]==0u||frame->materialId[i]==1u||
+      frame->materialId[i]==7u)
+    for(int c=0;c<3;c++)frame->hdrRgb[i*3u+c]*=s->sourceStaticHdrScale;
  return dm1_modern_contact_shadows(s,camera,frame);
 }
 

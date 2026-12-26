@@ -296,6 +296,7 @@ static const char fragment_shader[]=
  "uniform sampler2D sourceOrnamentMap; uniform int sourceOrnamentActive;\n"
  "uniform vec3 sourceWallColor,sourceFloorColor,sourceCeilingColor;\n"
  "uniform float sourceCeilingBounce;\n"
+ "uniform float sourceStaticHdrScale;\n"
  "uniform float pointShadowSoftness;\n"
  "void main(){ vec3 n=normalize(vNormal);\n"
  " float sourceMaterial=round(vProperties.z); vec2 uv=vUv; vec3 sourceColor=vColor;\n"
@@ -392,6 +393,8 @@ static const char fragment_shader[]=
  " float cap=clamp(atmosphereMaxOpacity,0.0,vProperties.z>=1.5?0.15:0.35);\n"
  " float opacity=min(1.0-exp(-vDepth*density*exp(-falloff*height)),cap);\n"
  " shaded=mix(shaded,max(atmosphereColor,vec3(0.0)),opacity);}\n"
+ " if(sourceMaterial==0.0||sourceMaterial==1.0||sourceMaterial==7.0)\n"
+ "  shaded*=sourceStaticHdrScale;\n"
  " hdrColor=vec4(shaded*abs(vTint),1.0);\n"
  " materialId=uint(sourceMaterial+0.5); worldNormal=vec4(n,1.0);\n"
  " vec2 prevD=vPreviousPosition.xz-previousCameraXZ; float prevF=dot(prevD,previousCameraForward);\n"
@@ -1571,8 +1574,9 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
  }
  if(scene->pointLightRadius>0.0f&&scene->pointLightIntensity>0.0f)
   upload_point_shadow(state,scene);
- clearColor[0]=scene->environmentColor[0];clearColor[1]=scene->environmentColor[1];
- clearColor[2]=scene->environmentColor[2];clearColor[3]=1.0f;
+ clearColor[0]=scene->environmentColor[0]*scene->sourceStaticHdrScale;
+ clearColor[1]=scene->environmentColor[1]*scene->sourceStaticHdrScale;
+ clearColor[2]=scene->environmentColor[2]*scene->sourceStaticHdrScale;clearColor[3]=1.0f;
  g->BindFramebuffer(GL_FRAMEBUFFER,state->fbo);
  g->Viewport(0,0,state->width,state->height);
  g->ClearBufferfv(GL_COLOR,0,clearColor);
@@ -1625,6 +1629,7 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
  uniform3(g,state->program,"sourceFloorColor",scene->materials[1].baseColor);
  uniform3(g,state->program,"sourceCeilingColor",scene->materials[7].baseColor);
  uniform1(g,state->program,"sourceCeilingBounce",scene->sourceCeilingBounce);
+ uniform1(g,state->program,"sourceStaticHdrScale",scene->sourceStaticHdrScale);
  uniform_integer(g,state->program,"meshDetailMap",7);
  uniform1(g,state->program,"meshDetailStrength",
           fmaxf(0.0f,fminf(1.0f,scene->creatureMeshDetailStrength)));

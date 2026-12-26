@@ -15,6 +15,8 @@
 
 - Add an opt-in static HDR calibration for the verified zero-light T447/T448
   poses. It preserves object masks and leaves lit views unchanged.
+- Apply the opt-in static HDR calibration in the Modern GL shader as well
+  as the CPU renderer, allowing GPU presentation for eligible poses.
 
 - Match CPU source-owned boundary rays to the GPU virtual wall plane.
   A bounded geometry test checks depth and material agreement.

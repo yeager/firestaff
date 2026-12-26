@@ -27,6 +27,7 @@
 #include <SDL3/SDL.h>
 #include <stdlib.h>
 static int mummyMeshGpuCalls, mummyMeshGpuSuccess, mummyMeshGpuScene;
+static int mummyMeshGpuPresentCalls;
 static int mummy_mesh_gpu_render(void *user, const Dm1ModernScene *scene,
     const Dm1ModernCamera *camera, uint64_t revision, Dm1ModernFrame *frame)
 {
@@ -42,6 +43,23 @@ static int mummy_mesh_gpu_render(void *user, const Dm1ModernScene *scene,
         ok = dm1_modern_gl_render(gl, scene, camera, frame);
     mummyMeshGpuSuccess += ok;
     return ok;
+}
+static int mummy_mesh_gpu_present(void *user, const Dm1ModernScene *scene,
+    const Dm1ModernCamera *camera, uint8_t *rgba, int stride, float exposure,
+    const Dm1ModernPostFx *post, float historyWeight, int cameraCut)
+{
+    Dm1ModernGl *gl = (Dm1ModernGl *)user;
+    if (scene->sourceStaticHdrScale != 0.05f) return 0;
+    ++mummyMeshGpuPresentCalls;
+    if (scene->primitiveContactShadowStrength > 0.0f && scene->primitiveCount > 0 &&
+        !dm1_modern_gl_apply_contacts_hdr(gl, scene, camera)) return 0;
+    dm1_modern_gl_set_motion_blur_quality(gl, post->motionBlurQuality);
+    if (historyWeight > 0.0f) {
+        if (!dm1_modern_gl_temporal_resolve(gl, historyWeight, cameraCut)) return 0;
+    } else dm1_modern_gl_temporal_reset(gl);
+    return dm1_modern_gl_present_bloom_rgba8(gl, rgba, stride, exposure,
+        post->bloomStrength, post->bloomThreshold, post->motionBlurStrength,
+        post->contactAoStrength, post->gaussianBloom);
 }
 #endif
 
@@ -719,6 +737,8 @@ static int verify_t448_host_trial(M11_GameViewState *state,
     unsigned gpuCalls = 0, gpuSuccess = 0, gpuMesh = 0;
     unsigned hudChanged = 0, objectMismatch = 0, materialMismatch = 0;
     unsigned long long gpuCpuError = 0, sourceError = 0;
+    int darkStatic = getenv("FIRESTAFF_DM1_MODERN_SOURCE_DARK_STATIC") &&
+        strcmp(getenv("FIRESTAFF_DM1_MODERN_SOURCE_DARK_STATIC"), "1") == 0;
     int width = 0, height = 0, ok = 0, stage = 0;
     if (!classic || !gpu || !cpu || !failed || !gpuIds || !cpuIds ||
         !M11_Render_ExpandEpxIndexedRGBA(indexed, 320, 200,
@@ -734,8 +754,10 @@ static int verify_t448_host_trial(M11_GameViewState *state,
     stage = 1;
     setenv("FIRESTAFF_DM1_MODERN_TAA", "0", 1);
     setenv("FIRESTAFF_DM1_MODERN_EXPOSURE", "0", 1);
-    setenv("FIRESTAFF_DM1_MODERN_GPU_PRESENT", "0", 1);
+    setenv("FIRESTAFF_DM1_MODERN_GPU_PRESENT", darkStatic ? "1" : "0", 1);
     mummyMeshGpuCalls = mummyMeshGpuSuccess = mummyMeshGpuScene = 0;
+    mummyMeshGpuPresentCalls = 0;
+    if (darkStatic) dm1_modern_backend_register_present(mummy_mesh_gpu_present, &gl);
     dm1_modern_backend_register(mummy_mesh_gpu_render, &gl);
     if (!M11_MainLoop_TestPresentDm1ModernScene(state, indexed) ||
         !(presented = M11_Render_GetPresentedRGBA(&width, &height)) ||
@@ -747,6 +769,7 @@ static int verify_t448_host_trial(M11_GameViewState *state,
     gpuCalls = (unsigned)mummyMeshGpuCalls;
     gpuSuccess = (unsigned)mummyMeshGpuSuccess;
     gpuMesh = (unsigned)mummyMeshGpuScene;
+    dm1_modern_backend_register_present(NULL, NULL);
     dm1_modern_backend_register(NULL, NULL);
     if (!M11_MainLoop_TestPresentDm1ModernScene(state, indexed) ||
         !(presented = M11_Render_GetPresentedRGBA(&width, &height)) ||
@@ -791,10 +814,12 @@ static int verify_t448_host_trial(M11_GameViewState *state,
         memcmp(failed, cpu, (size_t)N * 4u) == 0;
     if (getenv("FIRESTAFF_DM1_MODERN_SOURCE_DARK_STATIC") &&
         strcmp(getenv("FIRESTAFF_DM1_MODERN_SOURCE_DARK_STATIC"), "1") == 0)
-        ok = ok && sourceError < (unsigned long long)VW * VH * 3u * 11u;
+        ok = ok && mummyMeshGpuPresentCalls == 1 &&
+            sourceError < (unsigned long long)VW * VH * 3u * 11u;
 done:
     if (!ok) fprintf(stderr, "T448 host trial stage=%d SDL=%s\n",
                      stage, SDL_GetError());
+    dm1_modern_backend_register_present(NULL, NULL);
     dm1_modern_backend_register(NULL, NULL);
     unsetenv("FIRESTAFF_DM1_T447_MUMMY_MESH_FORCE_GPU_FAIL");
     dm1_modern_gl_destroy(&gl);
@@ -2762,7 +2787,11 @@ static int capture_t447_live_modern(M11_GameViewState *state,
         if (!meshWindow || !(meshContext = SDL_GL_CreateContext(meshWindow)) ||
             !dm1_modern_gl_create(&meshGl, 448, 272)) goto done;
         mummyMeshGpuCalls = mummyMeshGpuSuccess = mummyMeshGpuScene = 0;
+        mummyMeshGpuPresentCalls = 0;
         dm1_modern_backend_register(mummy_mesh_gpu_render, &meshGl);
+        if (getenv("FIRESTAFF_DM1_MODERN_SOURCE_DARK_STATIC") &&
+            strcmp(getenv("FIRESTAFF_DM1_MODERN_SOURCE_DARK_STATIC"), "1") == 0)
+            dm1_modern_backend_register_present(mummy_mesh_gpu_present, &meshGl);
     }
 #endif
     if (!M11_MainLoop_TestPresentDm1ModernScene(state, indexed)) goto done;
@@ -2776,6 +2805,8 @@ static int capture_t447_live_modern(M11_GameViewState *state,
         if (!ids || !mummyMeshGpuCalls || !mummyMeshGpuScene ||
             (!forceFail && !mummyMeshGpuSuccess) ||
             (forceFail && mummyMeshGpuSuccess) ||
+            (!forceFail && dm1_modern_backend_can_present() &&
+             mummyMeshGpuPresentCalls != 1) ||
             !M11_MainLoop_TestCopyDm1ModernMaterialIds(ids, 448u * 272u)) {
             free(ids); goto done;
         }
@@ -2860,6 +2891,7 @@ done:
     if (!ok) fprintf(stderr, "T447 live Modern capture stage=%d\n", stage);
 #ifdef FIRESTAFF_T447_GL
     if (meshHostProbe) {
+        dm1_modern_backend_register_present(NULL, NULL);
         dm1_modern_backend_register(NULL, NULL);
         dm1_modern_gl_destroy(&meshGl);
         if (meshContext) SDL_GL_DestroyContext(meshContext);

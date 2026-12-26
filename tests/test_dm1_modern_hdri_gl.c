@@ -457,6 +457,39 @@ int main(int argc,char **argv){
    if(bad)return 51;
   }
  }
+ {
+  Dm1ModernPrimitive object={0};
+  float *cpuBaseline=malloc((size_t)N*3*sizeof(float));
+  int pixel,channel,seen[8]={0};
+  if(!cpuBaseline)return 70;
+  scene.ceilingMaterialId=7;
+  object.kind=DM1_MODERN_ITEM;object.materialId=5;
+  object.x=object.previousX=6.5f;object.z=object.previousZ=5.5f;
+  object.width=0.5f;object.height=0.8f;
+  if(!dm1_modern_scene_add_primitive(&scene,&object)||
+     !dm1_modern_scene_render(&scene,&camera,&cpu)||
+     !dm1_modern_gl_render(&gl,&scene,&camera,&gpu))return 71;
+  memcpy(cpuBaseline,cpu.hdrRgb,(size_t)N*3*sizeof(float));
+  memcpy(baseline,gpu.hdrRgb,(size_t)N*3*sizeof(float));
+  scene.sourceStaticHdrScale=0.05f;
+  if(!dm1_modern_scene_render(&scene,&camera,&cpu)||
+     !dm1_modern_gl_render(&gl,&scene,&camera,&gpu))return 72;
+  for(pixel=0;pixel<N;pixel++){
+   unsigned cpuId=cpu.materialId[pixel],gpuId=gpu.materialId[pixel];
+   if(cpuId<8)seen[cpuId]++;
+   if(gpuId<8)seen[gpuId]++;
+   for(channel=0;channel<3;channel++){
+    size_t at=(size_t)pixel*3+channel;
+    float cpuScale=(cpuId==0||cpuId==1||cpuId==7)?0.05f:1.0f;
+    float gpuScale=(gpuId==0||gpuId==1||gpuId==7)?0.05f:1.0f;
+    if(fabsf(cpu.hdrRgb[at]-cpuBaseline[at]*cpuScale)>0.0001f||
+       fabsf(gpu.hdrRgb[at]-baseline[at]*gpuScale)>0.002f)return 73;
+   }
+  }
+  if(!seen[0]||!seen[1]||!seen[5]||!seen[7])return 74;
+  printf("Static HDR scaling verified for wall, floor, ceiling and item\n");
+  free(cpuBaseline);
+ }
  free(baseline);deallocate(&cpu);deallocate(&gpu);dm1_modern_gl_destroy(&gl);
  {
   enum {IW=7,IH=7,IN=IW*IH};

@@ -107,3 +107,15 @@ art is very dark at palette 5; this calibration measures that presentation
 without changing the original palette or game state. It is an output
 calibration, not a new physical light transport model or a default lighting
 policy. Other maps and intermediate light levels require separate evidence.
+
+The same opt-in scale is now applied by both scene renderers before contact
+processing and presentation. The GL presenter can retain its GPU path
+for these poses. T448 admits GPU presentation only with the explicit
+dark-static opt-in. A focused offscreen test compares each renderer against
+its unscaled output for wall, floor, ceiling and an unaffected item.
+The host still falls back to CPU rendering if GPU rendering fails.
+
+The original PC34 T447/T448 host probes exercise the GL presenter with
+dark-static enabled. T447 measured static RGB MAE 11.225, Mummy MAE
+28.349 and zero changed HUD pixels. T448 measured CPU/GPU RGB MAE 0.059
+with zero material and object mismatches and exact forced CPU fallback.

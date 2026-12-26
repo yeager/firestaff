@@ -159,6 +159,7 @@ typedef struct Dm1ModernScene {
     float creatureMeshDetailStrength; /* Optional procedural mesh normal/roughness detail, 0 disables. */
     Dm1ModernPrimitive primitives[DM1_MODERN_PRIMITIVE_CAPACITY];
     int primitiveCount;
+    float sourceStaticHdrScale; /* Optional final wall/floor/ceiling HDR scale. */
 } Dm1ModernScene;
 
 typedef struct Dm1ModernFrame {
