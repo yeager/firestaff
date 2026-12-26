@@ -1,3 +1,16 @@
+## CSB Modern floor keys
+
+F31 G0209 graphics 517 and 561 cover junk subtypes 9 through 23.
+Modern uses a beveled bow, shaft and teeth based on their source
+silhouettes. The iron and gold families retain separate source palette
+materials. The two teeth are an interpretation of the small source view.
+
+The local geometry test checks bounds, normals and texture generation.
+The original-media CTest checks the source dimensions. F31E/J GPU probes
+on hardware and Mesa drew all 180 floor objects and restored the scene.
+Individual key shapes within each source graphic and natural placement
+remain open for close-up review.
+
 ## CSB Modern floor coins
 
 F31 G0237 identifies junk subtypes 6 through 8 as copper, silver and
