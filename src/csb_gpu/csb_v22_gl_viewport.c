@@ -22,6 +22,7 @@
 #include "csb_v22_shared_scroll.h"
 #include "csb_v22_coin.h"
 #include "csb_v22_key.h"
+#include "csb_v22_waterskin.h"
 #include "csb_v1_viewport_pc34_compat.h"
 
 #include <stdlib.h>
@@ -122,7 +123,11 @@ typedef struct CSB_V22_GLViewportState {
     uint8_t food_color[8][CSB_V22_CHEST_TEXTURE_BYTES];
     uint8_t food_detail[8][CSB_V22_CHEST_TEXTURE_BYTES];
     float *potion_template, *round_potion_template, *scroll_template, *coin_template;
-    float *key_template;
+    float *key_template, *waterskin_template;
+    int waterskin_vertex_count, waterskin_texture_valid;
+    uint64_t waterskin_texture_id;
+    uint8_t waterskin_color[CSB_V22_CHEST_TEXTURE_BYTES];
+    uint8_t waterskin_detail[CSB_V22_CHEST_TEXTURE_BYTES];
     int key_vertex_count, key_texture_valid[2];
     uint64_t key_texture_id[2];
     uint8_t key_color[2][CSB_V22_CHEST_TEXTURE_BYTES];
@@ -199,6 +204,7 @@ void csb_v22_gl_viewport_close(CSB_V22_GLViewport *viewport)
     free(state->scroll_template);
     free(state->coin_template);
     free(state->key_template);
+    free(state->waterskin_template);
     for (slot = 0; slot < CSB_V22_GL_MAX_ACTORS; ++slot)
         free(state->tripo_world[slot]);
     if (state->creature_aspects)
@@ -450,6 +456,7 @@ static int prepare_scene_actors(
         state->scroll_texture_valid = 0;
         memset(state->coin_texture_valid, 0, sizeof(state->coin_texture_valid));
         memset(state->key_texture_valid, 0, sizeof(state->key_texture_valid));
+        state->waterskin_texture_valid = 0;
         memset(state->shared_texture_valid, 0, sizeof(state->shared_texture_valid));
         for (slot = 0; slot < CSB_V22_VIEWPORT_CREATURE_ASPECTS; ++slot)
             if (state->creature_aspects[slot])
@@ -493,6 +500,50 @@ static int prepare_scene_actors(
                 actor_x += (float)shift_x * depth_scale * 0.010f;
                 actor_z += (float)shift_y * 0.025f;
             }
+            if (group->type == 10 && group->object_subtype == 1 &&
+                native_graphic == 505) {
+                const size_t capacity = CSB_V22_ACTOR_PACKET_MAX_VERTICES * 8u;
+                CSB_V22_ActorPacket *packet = &state->actor_packets[count];
+                if (!state->waterskin_template) {
+                    state->waterskin_template = malloc(capacity * sizeof(float));
+                    if (!state->waterskin_template ||
+                        !csb_v22_waterskin_build(state->waterskin_template, capacity,
+                                                 &state->waterskin_vertex_count)) {
+                        free(state->waterskin_template);
+                        state->waterskin_template = NULL;
+                        return -1;
+                    }
+                }
+                if (!state->waterskin_texture_valid) {
+                    if (!csb_v22_waterskin_textures(active_palette_rgb6,
+                            state->waterskin_color, state->waterskin_detail,
+                            sizeof(state->waterskin_color)) ||
+                        ++state->next_texture_id == 0) return -1;
+                    state->waterskin_texture_id = state->next_texture_id;
+                    state->waterskin_texture_valid = 1;
+                }
+                packet->vertex_count = state->waterskin_vertex_count;
+                packet->extended_vertices = NULL;
+                packet->extended_shape_id = UINT32_C(0x534b494e);
+                memcpy(packet->vertices, state->waterskin_template,
+                       (size_t)packet->vertex_count * 8u * sizeof(float));
+                for (int vertex = 0; vertex < packet->vertex_count; ++vertex) {
+                    packet->vertices[vertex*8] += actor_x;
+                    packet->vertices[vertex*8+2] += actor_z;
+                }
+                draws[count].packet = packet;
+                draws[count].rgba = state->waterskin_color;
+                draws[count].rgba_size = sizeof(state->waterskin_color);
+                draws[count].detail_rgba = state->waterskin_detail;
+                draws[count].detail_size = sizeof(state->waterskin_detail);
+                draws[count].texture_id = state->waterskin_texture_id;
+                draws[count].width = CSB_V22_CHEST_TEXTURE_WIDTH;
+                draws[count].height = CSB_V22_CHEST_TEXTURE_HEIGHT;
+                draws[count].actor_key =
+                    (((uint32_t)group->handle & 0x3fffu) << 2) | 1u;
+                ++count;
+                continue;
+            }
             if (group->type == 10 && group->object_subtype >= 9 &&
                 group->object_subtype <= 23 &&
                 native_graphic == (group->object_subtype <= 16 ? 517 : 561)) {
@@ -505,6 +556,7 @@ static int prepare_scene_actors(
                         !csb_v22_key_build(state->key_template, capacity,
                                            &state->key_vertex_count)) {
                         free(state->key_template);
+    free(state->waterskin_template);
                         state->key_template = NULL;
                         return -1;
                     }
@@ -553,6 +605,7 @@ static int prepare_scene_actors(
                                             &state->coin_vertex_count)) {
                         free(state->coin_template);
     free(state->key_template);
+    free(state->waterskin_template);
                         state->coin_template = NULL;
                         return -1;
                     }
@@ -600,6 +653,7 @@ static int prepare_scene_actors(
                         free(state->scroll_template);
     free(state->coin_template);
     free(state->key_template);
+    free(state->waterskin_template);
                         state->scroll_template = NULL;
                         return -1;
                     }

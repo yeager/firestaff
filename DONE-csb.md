@@ -1,3 +1,14 @@
+## CSB Modern waterskin
+
+F31 G0209 graphic 505 is the 40x13 waterskin. Modern now uses a rounded
+leather pouch, a closure and an outer strap with the active source
+palette. The proportions and strap are interpreted from the bitmap.
+
+The local geometry test checks bounds, normals and palette generation.
+The original-media CTest checks the source dimensions. F31E/J hardware
+and Mesa probes drew all 180 floor objects and restored the scene.
+Natural placement and close-up leather detail remain open for review.
+
 ## CSB Modern scratch-buffer presentation
 
 The frame bridge now draws into its own transient viewport buffer.
