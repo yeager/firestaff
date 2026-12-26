@@ -2191,18 +2191,77 @@ static int probe_legal_mummy_retreat(M11_GameViewState* state,
                 for (unsigned pi = 0; pi < sizeof(changed); ++pi)
                     changedPixels += frame[pi] != changed[pi];
                 M11_GameView_Draw(state, frame, 320, 200);
+                struct DungeonSensor_Compat *sensor =
+                    &state->world.things->sensors[THING_GET_INDEX(0x8c03u)];
+                unsigned char originalOrnament = sensor->ornamentOrdinal;
+                unsigned sensorChangedPixels = 0;
+                sensor->ornamentOrdinal = 0u;
+                M11_GameView_Draw(state, changed, 320, 200);
+                sensor->ornamentOrdinal = originalOrnament;
+                for (unsigned pi = 0; pi < sizeof(changed); ++pi)
+                    sensorChangedPixels += frame[pi] != changed[pi];
+                M11_GameView_Draw(state, frame, 320, 200);
+                unsigned nearbySensorCount = 0;
+                unsigned nearbySensorChanged = 0;
                 const struct DungeonMapDesc_Compat *map =
                     &state->world.dungeon->maps[state->world.party.mapIndex];
+                for (int mz = 1; mz <= 5 && mz < map->height; ++mz)
+                    for (int mx = 0; mx < map->width; ++mx) {
+                        if (abs(mx - 5) > mz + 1) continue;
+                        unsigned char square = state->world.dungeon->tiles[
+                            state->world.party.mapIndex].squareData[
+                                mx * map->height + mz];
+                        if (((square & DUNGEON_SQUARE_MASK_TYPE) >> 5) !=
+                            DUNGEON_ELEMENT_WALL) continue;
+                        unsigned short thing = F0511_DUNGEON_GetSquareFirstThing_Compat(
+                            state->world.dungeon, state->world.things,
+                            state->world.party.mapIndex, mx, mz);
+                        for (int link = 0; link < 64 && thing != THING_NONE &&
+                             thing != THING_ENDOFLIST; ++link) {
+                            if (THING_GET_TYPE(thing) == THING_TYPE_SENSOR) {
+                                struct DungeonSensor_Compat *nearby =
+                                    &state->world.things->sensors[THING_GET_INDEX(thing)];
+                                unsigned char saved = nearby->ornamentOrdinal;
+                                unsigned different = 0;
+                                nearby->ornamentOrdinal = saved == 0u ? 1u : 0u;
+                                M11_GameView_Draw(state, changed, 320, 200);
+                                nearby->ornamentOrdinal = saved;
+                                for (unsigned pi = 0; pi < sizeof(changed); ++pi)
+                                    different += frame[pi] != changed[pi];
+                                ++nearbySensorCount;
+                                nearbySensorChanged += different;
+                                printf("T448_NEAR_SENSOR cell=(%d,%d) thing=%04x "
+                                       "type=%u ornament=%u changed=%u\n",
+                                       mx, mz, thing, nearby->sensorType,
+                                       saved, different);
+                            }
+                            thing = F0512_DUNGEON_GetThingNext_Compat(
+                                state->world.things, thing);
+                        }
+                    }
+                M11_GameView_Draw(state, frame, 320, 200);
                 unsigned char doorSquare = state->world.dungeon->tiles[
                     state->world.party.mapIndex].squareData[6 * map->height + 1];
                 unsigned short doorThing = F0511_DUNGEON_GetSquareFirstThing_Compat(
                     state->world.dungeon, state->world.things,
                     state->world.party.mapIndex, 6, 1);
+                M11_Dm1WallSensorDrawFrameReceipt sensors = {0};
+                M11_GameView_GetDm1WallSensorDrawFrameReceipt(&sensors);
                 admitted = M11_MainLoop_TestPresentDm1ModernScene(state, frame);
                 printf("T448_HOST_GUARD admitted=%d button_pixels=%u "
-                       "door=(%02x,%04x)\n", admitted, changedPixels,
-                       doorSquare, doorThing);
+                       "sensor_pixels=%u nearby=%u/%u sensor_draws=%d "
+                       "door=(%02x,%04x)\n",
+                       admitted, changedPixels, sensorChangedPixels,
+                       nearbySensorCount, nearbySensorChanged,
+                       sensors.count, doorSquare, doorThing);
                 return !admitted && changedPixels == 0u &&
+                    sensors.valid && !sensors.overflow && sensors.count == 0 &&
+                    sensors.mapIndex == state->world.party.mapIndex &&
+                    sensors.partyX == state->world.party.mapX &&
+                    sensors.partyY == state->world.party.mapY &&
+                    sensors.direction == state->world.party.direction &&
+                    originalOrnament == 12u && sensorChangedPixels == 0u &&
+                    nearbySensorCount == 4u && nearbySensorChanged == 0u &&
                     doorSquare == 0x98u && doorThing == 0x0014u &&
                     state->world.things->doors[THING_GET_INDEX(doorThing)].button &&
                     opaque == 1880u && matching == 970u;

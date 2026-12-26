@@ -43,3 +43,14 @@ The missing T448 button receipt is therefore an absent draw, rather than a
 missing material for a visible button. A private exemption for this exact
 off-center door advances to a separate unsupported sensor guard; it does not
 admit the host. No door or sensor guard was relaxed in production.
+
+That next guard first encounters wall Sensor Thing `0x8c03` at `(3,4)`.
+The matching original F0107 wall-sensor draw receipt is valid for map 1,
+party `(5,0,S)`, with zero entries and no overflow. A private exemption for
+only `0x8c03` reaches another sensor, `0x0e6e` at `(6,4)`. Four sensors lie
+in the host's visible-cell enumeration: `0x8c03` at `(3,4)`, `0x8c01` at
+`(5,4)`, and `0x0e6e`/`0x0e6d` at `(6,4)`. Changing each ornament ordinal
+individually and redrawing the original PC34 frame changes zero pixels for
+all four. The test restores each sensor and redraws the original frame
+before checking the normal host rejection. No sensor exemption or live GPU
+admission follows from this one-pose evidence.
