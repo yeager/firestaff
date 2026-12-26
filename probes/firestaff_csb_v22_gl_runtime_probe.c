@@ -1592,6 +1592,52 @@ int main(int argc, char **argv)
                     !presenter.bridge.session.state;
             }
             csb_v22_gl_presenter_close(&presenter);
+            if (composed) {
+                uint8_t padded_page[327 * 200];
+                uint8_t *scaled = (uint8_t *)malloc((320 * 4 * 4 + 12) * 800u);
+                int origin_x, origin_y;
+                csb_v1_boot_viewport_origin_pc34(profile, &origin_x, &origin_y);
+                if (!scaled) composed = 0;
+                for (int color = 0; color < 256; ++color)
+                    for (int c = 0; c < 3; ++c)
+                        palette[color][c] = (uint8_t)((color + c * 13) & 63);
+                memcpy(palette, initial_palette, sizeof(initial_palette));
+                memset(padded_page, 0xee, sizeof(padded_page));
+                for (int y = 0; y < 200; ++y)
+                    for (int x = 0; x < 320; ++x)
+                        padded_page[y * 327 + x] = (uint8_t)(x + y);
+                for (int scale = 1; composed && scale <= 4; ++scale) {
+                    int stride = 320 * scale * 4 + 12;
+                    size_t size = (size_t)stride * 200 * scale;
+                    memset(scaled, 0x5a, size);
+                    composed = csb_v22_gl_presenter_draw(
+                        &presenter, 1, scale, 1, profile, runtime, palette,
+                        initial_palette, padded_page, sizeof(padded_page), 327,
+                        scaled, size, stride, &viewport_quads);
+                    for (int y = 0; composed && y < 200 * scale; ++y) {
+                        for (int x = 0; x < 320 * scale; ++x) {
+                            if (x >= origin_x * scale &&
+                                x < (origin_x + 224) * scale &&
+                                y >= origin_y * scale &&
+                                y < (origin_y + 136) * scale) continue;
+                            unsigned index = padded_page[
+                                (y / scale) * 327 + x / scale];
+                            const uint8_t *pixel = scaled + (size_t)y * stride + x * 4;
+                            for (int c = 0; c < 3; ++c) {
+                                unsigned v = palette[index][c];
+                                if (pixel[c] != ((v << 2) | (v >> 4)))
+                                    composed = 0;
+                            }
+                            if (pixel[3] != 255u) composed = 0;
+                        }
+                        for (int pad = 0; pad < 12; ++pad)
+                            if (scaled[(size_t)y * stride + 320 * scale * 4 + pad]
+                                != 0x5a) composed = 0;
+                    }
+                }
+                free(scaled);
+                csb_v22_gl_presenter_close(&presenter);
+            }
         }
         csb_v22_gl_frame_bridge_close(&bridge);
         free(view);

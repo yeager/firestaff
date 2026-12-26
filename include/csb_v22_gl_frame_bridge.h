@@ -63,7 +63,7 @@ typedef struct CSB_V22_GLPresenter {
     const CSB_V1_RuntimeProfile *runtime;
     const uint8_t *graphics;
     const uint8_t *executable;
-    int variant;
+    CSB_V1_VariantId variant;
 } CSB_V22_GLPresenter;
 
 int csb_v22_gl_presenter_draw(

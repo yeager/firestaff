@@ -94,14 +94,15 @@ int csb_v22_gl_frame_bridge_draw_indexed(
         colors[color][3] = 255u;
     }
     for (int y = 0; y < 200; ++y) {
-        for (int x = 0; x < 320; ++x) {
-            uint8_t index = source_page[(size_t)y * source_stride + x];
-            for (int dy = 0; dy < scale; ++dy)
-                for (int dx = 0; dx < scale; ++dx)
-                    memcpy(bridge->page_rgba +
-                           ((size_t)(y * scale + dy) * width + x * scale + dx) * 4u,
-                           colors[index], 4u);
-        }
+        uint8_t *row = bridge->page_rgba + (size_t)y * scale * width * 4u;
+        const uint8_t *source = source_page + (size_t)y * source_stride;
+        for (int x = 0; x < 320; ++x)
+            for (int dx = 0; dx < scale; ++dx)
+                memcpy(row + (size_t)(x * scale + dx) * 4u,
+                       colors[source[x]], 4u);
+        /* Reuse the expanded row for vertical nearest-neighbor scaling. */
+        for (int dy = 1; dy < scale; ++dy)
+            memcpy(row + (size_t)dy * width * 4u, row, (size_t)width * 4u);
     }
     /* The camera fills the dungeon aperture, excluding the source HUD. */
     if (!csb_v22_gl_frame_bridge_projection(224 * scale, 136 * scale,

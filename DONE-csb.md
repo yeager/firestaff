@@ -9629,3 +9629,9 @@ size ratio around its center. D0C retains its separate pattern route.
 A data-free check covers the depth scales and bounds. EN/JP original GPU
 probes and forced Mesa show a larger fire footprint at attack 255 than at
 attack 0. The world mesh and projection remain V2.2 approximations.
+
+The indexed page expansion now copies each expanded row for vertical
+scaling. Original EN/JP and Mesa probes verify all four scales with padded
+input and output strides, including untouched output padding and HUD colors.
+An AMD warm door-scene sample measured 0.852 ms p50 and 1.331 ms p95 over
+120 indexed frames. Driver timing varies between runs.
