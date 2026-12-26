@@ -1,10 +1,12 @@
 ## DOS lethal defeat remaining parity
 
 The live transaction and equipped-save regression cover source-ordered drops,
-DB10 bones, leader selection, allocation rollback, and an all-dead black wait.
-The original DOS executable's final game-over pixels and 0xEF host event
-mapping remain unverified. Natural lethal gameplay, other editions, and
-save/reload persistence also need direct comparison.
+DB10 bones, leader selection, allocation rollback, and a frozen all-dead tick.
+SKProject `dm2byb.cpp:360-365` calls `SKW_END_GAME(true)` after all heroes die;
+`dm2byc.cpp:1388-1397` clears the page and prepares exit before the static
+picture and 0xEF wait used by the nonfatal path. Firestaff currently keeps a
+provisional black host wait. The DOS exit/restart handoff, natural lethal
+gameplay, other editions, and save/reload persistence need direct comparison.
 
 ## DOS character-sheet option state
 

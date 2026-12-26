@@ -1,8 +1,8 @@
 # Unreleased development notes
 
 - Complete the live DM2 DOS lethal defeat transaction with ordered item drops,
-  DB10 bones, leader selection, allocation rollback, and an all-dead wait.
-  The original executable's final game-over image remains unverified.
+  DB10 bones, leader selection, allocation rollback, and a frozen all-dead
+  tick. The original DOS exit/restart handoff remains unverified.
 
 - Add opt-in source-driven local lighting with bounded physical attenuation and
   soft shadows. An original-media torch probe verifies the controlled scene.

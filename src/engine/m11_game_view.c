@@ -48461,9 +48461,9 @@ static M11_GameInputResult m11_advance_idle_tick_unchecked(M11_GameViewState* st
      * Source: dm2_v1_runtime.c dm2_v1_runtime_tick(), dm2_v1_boot.c. */
     if (state->sourceKind == M11_GAME_SOURCE_DM2_BOOT) {
         if (dm2_v1_runtime_all_heroes_defeated()) {
-            /* SKW_END_GAME clears the page before its final GDAT picture.
-             * The selected DOS archive lacks that picture. Keep the proven
-             * clear and wait state without manufacturing replacement pixels. */
+            /* SKWINDOS/dm2byc.cpp:1388-1397 clears the page and prepares
+             * exit on all-dead. This host wait is provisional; it does not
+             * establish the DOS exit/restart presentation sequence. */
             return M11_GAME_INPUT_REDRAW;
         }
         if (state->dm2State.startup_menu_active) {
@@ -105033,9 +105033,9 @@ static void m11_game_view_draw_source(M11_GameViewState* state,
         }
 
         if (dm2_v1_runtime_all_heroes_defeated()) {
-            /* SKW_END_GAME clears to black before drawing GDAT 0/1/6 and
-             * waiting for event 0xEF. The final image is unavailable in
-             * this authenticated DOS media; exact final pixels are open. */
+            /* SKWINDOS/dm2byc.cpp:1388-1397 clears to black and prepares
+             * exit for all-dead before GDAT 0/1/6 or event 0xEF. This
+             * provisional host frame is not DOS end-game parity. */
             m11_fill_rect(framebuffer, framebufferWidth, framebufferHeight,
                           0, 0, framebufferWidth, framebufferHeight,
                           M11_COLOR_BLACK);

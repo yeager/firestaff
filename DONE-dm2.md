@@ -4306,4 +4306,5 @@ defeat route. An authentic `sksave2.bak` in-memory fixture verifies the
 source-ordered equipment drops, linked floor records, DB10 death record,
 zero HP, cleared inventory, surviving leader selection, and rollback when
 DB10 allocation is unavailable. A separate all-dead fixture verifies the
-runtime wait state and frozen tick. Original media is read-only.
+frozen runtime tick. The provisional host wait does not reproduce the DOS
+exit/restart handoff. Original media is read-only.
