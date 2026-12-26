@@ -850,6 +850,7 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
     const float *pointShadow,EnvironmentDiffuseCache *cache)
 {
  const DM1ModernCreatureMesh *mesh=NULL;
+ DM1ModernCreatureMaterial materials[DM1_MODERN_CREATURE_MATERIALS];
  CreatureCpuVertex *vertices=NULL;
  float scale;
  int result=0;
@@ -863,12 +864,15 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
  if(!vertices)goto done;
  scale=dm1_creature_horizontal_scale(mesh,p->width);
  if(scale<=0.0f)goto done;
+ for(unsigned i=0;i<DM1_MODERN_CREATURE_MATERIALS;i++)
+  if(!dm1_modern_creature_material(p->sourceCreatureType,(int)i,&materials[i]))goto done;
  for(unsigned i=0;i<mesh->vertexCount;i++){
   const DM1ModernCreatureVertex *v=&mesh->vertices[i];
   CreatureCpuVertex *out=&vertices[i];
-  DM1ModernCreatureMaterial mat;
+  const DM1ModernCreatureMaterial *mat;
   float dx,dz,side;
-  if(!dm1_modern_creature_material(p->sourceCreatureType,v->material,&mat))goto done;
+  if(v->material>=DM1_MODERN_CREATURE_MATERIALS)goto done;
+  mat=&materials[v->material];
   dm1_creature_transform(p,v,scale,out->world,out->normal);
   dx=out->world[0]-camera->x;dz=out->world[2]-camera->z;
   out->depth=dx*fx+dz*fz;
@@ -877,9 +881,9 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
   out->x=frame->width*0.5f+side*focal/out->depth+camera->jitterX;
   out->y=frame->height*0.5f-out->world[1]*focal/out->depth+camera->jitterY;
   for(int c=0;c<3;c++){
-   out->color[c]=mat.baseColor[c];out->emissive[c]=mat.emissive[c];
+   out->color[c]=mat->baseColor[c];out->emissive[c]=mat->emissive[c];
   }
-  out->roughness=v->roughness;out->metallic=mat.metallic;out->u=v->u;out->v=v->v;
+  out->roughness=v->roughness;out->metallic=mat->metallic;out->u=v->u;out->v=v->v;
  }
  for(unsigned i=0;i<mesh->indexCount;i+=3){
   const CreatureCpuVertex *a,*b,*c;

@@ -1269,6 +1269,8 @@ static int append_creature_mesh(const Dm1ModernScene *scene,
     const Dm1ModernPrimitive *p, float layer, VertexList *list)
 {
  const DM1ModernCreatureMesh *mesh;
+ GlVertex *vertices=NULL;
+ DM1ModernCreatureMaterial materials[DM1_MODERN_CREATURE_MATERIALS];
  float scale;
  int ok=0;
  if(layer<0.0f||!p->sprite.rgba8||p->sourceCreatureFacing>3u||
@@ -1280,42 +1282,50 @@ static int append_creature_mesh(const Dm1ModernScene *scene,
  if(!mesh||mesh->indexCount>(unsigned)(list->capacity-list->count))return 0;
  scale=dm1_creature_horizontal_scale(mesh,p->width);
  if(scale<=0.0f)goto done;
- for(unsigned i=0;i<mesh->indexCount;i++){
-  const DM1ModernCreatureVertex *point;
-  const DM1ModernCreatureVertex *triangle[3];
-  DM1ModernCreatureMaterial material;
-  float position[3],normal[3],u;
+ for(unsigned i=0;i<DM1_MODERN_CREATURE_MATERIALS;i++)
+  if(!dm1_modern_creature_material(p->sourceCreatureType,(int)i,&materials[i]))goto done;
+ vertices=malloc((size_t)mesh->vertexCount*sizeof(*vertices));
+ if(!vertices)goto done;
+ /* Transform each indexed vertex once before expanding the triangle stream. */
+ for(unsigned i=0;i<mesh->vertexCount;i++){
+  const DM1ModernCreatureVertex *point=&mesh->vertices[i];
+  const DM1ModernCreatureMaterial *material;
+  float position[3],normal[3];
   GlVertex v;
-  if(mesh->indices[i]>=mesh->vertexCount)goto done;
-  point=&mesh->vertices[mesh->indices[i]];
-  for(unsigned k=0;k<3;k++){
-   unsigned index=mesh->indices[(i/3u)*3u+k];
-   if(index>=mesh->vertexCount)goto done;
-   triangle[k]=&mesh->vertices[index];
-  }
-  u=point->u;
-  if(fmaxf(triangle[0]->u,fmaxf(triangle[1]->u,triangle[2]->u))-
-     fminf(triangle[0]->u,fminf(triangle[1]->u,triangle[2]->u))>0.5f&&u<0.5f)
-   u+=1.0f;
-  if(!dm1_modern_creature_material(p->sourceCreatureType,point->material,&material))
-   goto done;
+  if(point->material>=DM1_MODERN_CREATURE_MATERIALS)goto done;
+  material=&materials[point->material];
   dm1_creature_transform(p,point,scale,position,normal);
   v=vertex(scene,p->materialId,position[0],position[1],position[2],
            normal[0],normal[1],normal[2]);
-  v.r=material.baseColor[0];v.g=material.baseColor[1];v.b=material.baseColor[2];
-  v.emissiveR=material.emissive[0];v.emissiveG=material.emissive[1];
-  v.emissiveB=material.emissive[2];
-  v.roughness=point->roughness;v.metallic=material.metallic;
-  v.u=u;v.v=point->v;v.spriteLayer=layer;v.tint=-2.0f;
+  v.r=material->baseColor[0];v.g=material->baseColor[1];v.b=material->baseColor[2];
+  v.emissiveR=material->emissive[0];v.emissiveG=material->emissive[1];
+  v.emissiveB=material->emissive[2];
+  v.roughness=point->roughness;v.metallic=material->metallic;
+  v.u=point->u;v.v=point->v;v.spriteLayer=layer;v.tint=-2.0f;
   v.modelX=(float)p->sourceMaskX;v.modelY=(float)(p->sourceMaskY-33);
   v.modelZ=(float)(p->sprite.width+256*p->sprite.height);
   v.previousX=position[0]+p->previousX-p->x;
   v.previousY=position[1]+p->previousY-p->y;
   v.previousZ=position[2]+p->previousZ-p->z;
-  list->data[list->count++]=v;
+  vertices[i]=v;
+ }
+ if(mesh->indexCount%3u)goto done;
+ for(unsigned i=0;i<mesh->indexCount;i+=3){
+  GlVertex triangle[3];float lo=1.0f,hi=0.0f;
+  for(unsigned k=0;k<3;k++){
+   unsigned index=mesh->indices[i+k];
+   if(index>=mesh->vertexCount)goto done;
+   triangle[k]=vertices[index];
+   lo=fminf(lo,triangle[k].u);hi=fmaxf(hi,triangle[k].u);
+  }
+  for(unsigned k=0;k<3;k++){
+   if(hi-lo>0.5f&&triangle[k].u<0.5f)triangle[k].u+=1.0f;
+   list->data[list->count++]=triangle[k];
+  }
  }
  ok=1;
 done:
+ free(vertices);
  return ok;
 }
 
