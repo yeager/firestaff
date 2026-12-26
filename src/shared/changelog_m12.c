@@ -19,7 +19,7 @@ static const char* const g_changelogLines[] = {
     "V" FIRESTAFF_VERSION_NUMBER "  (2026-12-26)",
     "  - DM1 Modern: enable guarded source-lit presentation, temporal resolve and bloom; extend object ownership and focused original-media checks.",
     "  - CSB V2: extend source F31 field and explosion rendering.",
-    "  - DM2: correct wall ornament frame selection and preserve runtime edition checks.",
+    "  - DM2: correct wall ornament frames and add source-owned lethal defeat transactions.",
     "",
     "V3.0.602  (2026-12-23)",
     "  - DM1 Modern: extend source-backed object and projectile rendering, lighting, temporal effects and focused parity checks; full parity remains open.",
