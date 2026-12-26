@@ -9971,3 +9971,15 @@ when sampling diffuse and specular lighting. Source-derived lighting
 retains its previous view-relative orientation. The GL probe checks
 rotation, invalid direction rejection and exact restoration with F31
 English/Japanese media and Mesa. Spatial lighting calibration remains open.
+
+## CSB HDR preview lantern attenuation
+
+HDR environments now apply inverse-square attenuation to the camera-mounted
+preview lantern, with a near-distance clamp. Source environments retain
+their previous direct lighting. This is an artistic lighting model with
+uncalibrated scene units and intensity.
+
+Strict C syntax checks and the F31 English/Japanese and Mesa original-media
+GL probes passed. The probes check HDR loading, changed output, rotation,
+invalid input and source restoration. They do not measure physical light
+intensity or establish interactive visual parity.

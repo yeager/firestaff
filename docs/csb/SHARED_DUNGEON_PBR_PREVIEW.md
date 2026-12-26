@@ -26,6 +26,11 @@ source-derived lighting. The study's bright values are artistic estimates
 from generated artwork. They are not measured radiance.
 The panorama rotates with the party's cardinal direction so that its
 lighting remains in the same world orientation when the party turns.
+HDR environments also enable inverse-square attenuation for the
+camera-mounted preview lantern. The denominator is limited to 0.25
+scene units squared near the camera to avoid singular highlights.
+Source-derived environments retain their previous direct lighting.
+The lantern intensity and scene scale are artistic calibration values.
 
 Set `FIRESTAFF_CSB_HDRI_TEST` to the PFM path when running the focused
 GL probe to verify high radiance, rejection, lighting changes and source

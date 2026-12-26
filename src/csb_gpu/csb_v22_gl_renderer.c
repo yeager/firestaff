@@ -65,6 +65,7 @@ typedef struct CSB_V22_GLState {
     int width, height;
     float atmosphere_density;
     int environment_quarter_turn;
+    int hdr_lighting;
     float exposure;
     float bloom_strength;
     float reflection_blur;
@@ -100,6 +101,16 @@ typedef struct CSB_V22_GLState {
     int environment_cache_current;
 } CSB_V22_GLState;
 
+/* HDR previews use a camera-mounted lantern with inverse-square falloff.
+ * The source-derived environment retains the original preview lighting. */
+static int environment_is_hdr(const float *environment)
+{
+    size_t i;
+    for (i = 0; i < CSB_V22_ENV_FLOATS; ++i)
+        if (environment[i] > 1.0f) return 1;
+    return 0;
+}
+
 static const char scene_vertex_source[] =
     "#version 330 core\n"
     "layout(location=0) in vec3 position;\n"
@@ -125,6 +136,7 @@ static const char scene_fragment_source[] =
     "uniform vec4 shared_rects[5]; uniform int shared_enabled;\n"
     "uniform float atmosphere_density,reflection_blur,diffuse_ibl_strength,integrated_reflection;\n"
     "uniform float environment_turn;\n"
+    "uniform int hdr_lighting;\n"
     "uniform mat4 previous_view_projection; uniform vec2 previous_jitter;\n"
     "uniform vec3 previous_world_offset;\n"
     "uniform int actor_contact_count; uniform vec4 actor_contacts[16];\n"
@@ -155,7 +167,8 @@ static const char scene_fragment_source[] =
     "vec3 map_n=normalize(detail.rgb*2.0-1.0);\n"
     "vec3 n=abs(det)>1e-8?normalize(mat3(tangent,bitangent,n0)*map_n):n0;\n"
     "float rough=clamp(detail.a,0.08,1.0);\n"
-    "vec3 v=normalize(vec3(0.0,0.5,0.0)-world_pos);\n"
+    "vec3 light_delta=vec3(0.0,0.5,0.0)-world_pos;\n"
+    "vec3 v=normalize(light_delta);\n"
     "vec3 l=v;\n"
     "vec3 h=normalize(l+v);\n"
     "float nl=max(dot(n,l),0.0),nv=max(dot(n,v),0.001);\n"
@@ -168,7 +181,8 @@ static const char scene_fragment_source[] =
     "vec3 f0=mix(vec3(0.04),albedo,metal);"
     "vec3 f=f0+(vec3(1.0)-f0)*pow(1.0-vh,5.0);\n"
     "vec3 spec=d*g*f/max(4.0*nl*nv,0.001);\n"
-    "vec3 radiance=(albedo*(1.0-metal)*(vec3(1.0)-f)/pi+spec)*nl*5.0;\n"
+    "float intensity=hdr_lighting!=0?5.0/max(dot(light_delta,light_delta),0.25):5.0;\n"
+    "vec3 radiance=(albedo*(1.0-metal)*(vec3(1.0)-f)/pi+spec)*nl*intensity;\n"
     "radiance+=albedo*(1.0-metal)*0.12*ao;\n"
     "vec3 env_d=texture(diffuse_irradiance,env_uv(n)).rgb;\n"
     "vec3 env_s=textureLod(environment_map,env_uv(reflect(-v,n)),"
@@ -579,6 +593,7 @@ int csb_v22_gl_renderer_create(
     memcpy(state->prefiltered_cache[0], prefiltered,
            sizeof(state->prefiltered_cache[0]));
     state->environment_cache_valid[0] = 1;
+    state->hdr_lighting = environment_is_hdr(environment_rgb);
     state->width = width;
     state->height = height;
     state->exposure = 0.45f;
@@ -840,6 +855,7 @@ int csb_v22_gl_renderer_update_materials(
         state->environment_cache_valid[cache_slot] = 1;
     }
     state->environment_cache_current = cache_slot;
+    state->hdr_lighting = environment_is_hdr(environment_rgb);
     state->history_valid = 0;
     state->jitter_index = 0;
     return 1;
@@ -1352,6 +1368,8 @@ static int draw_internal(
                 state->atmosphere_density);
     glUniform1f(glGetUniformLocation(state->scene_program, "environment_turn"),
                 (float)state->environment_quarter_turn * 0.25f);
+    glUniform1i(glGetUniformLocation(state->scene_program, "hdr_lighting"),
+                state->hdr_lighting);
     glUniform1f(glGetUniformLocation(state->scene_program,
                                     "reflection_blur"),
                 state->reflection_blur);
