@@ -91,8 +91,8 @@ int csb_v22_scene_projectile_direction_pc34(
     const CSB_V22_SceneThing *projectile,
     const CSB_V1_RuntimeProfile *runtime, int *out_direction);
 
-/* Resolve the live non-weapon object carried by C14. Weapon aspects may
- * select M613 instead and require a separate direction-dependent route. */
+/* Resolve a live C14 object aspect. Weapons that select M613 require
+ * a separate direction-dependent route and are rejected here. */
 int csb_v22_scene_projectile_object_pc34(
     const CSB_V22_SceneThing *projectile,
     const CSB_V1_RuntimeProfile *runtime,

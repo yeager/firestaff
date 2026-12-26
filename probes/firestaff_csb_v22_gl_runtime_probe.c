@@ -6267,6 +6267,35 @@ int main(int argc, char **argv)
                 &viewport_quads)) goto cleanup;
         for (i = 0; i < pixels; i += 4u)
             changed += memcmp(saved + i, second + i, 3u) != 0;
+        {
+            int old_base5 = dungeon.thing_data_bases[5];
+            int old_count5 = dungeon.thing_type_counts[5];
+            CSB_V22_SceneThing projectile = {0};
+            CSB_V1_RuntimeObjectOverlayInfo object;
+            dungeon.thing_data_bases[5] = old_size + 8;
+            dungeon.thing_type_counts[5] = 1;
+            expanded[old_size + 10] = 2u; /* M066 ordinal zero */
+            expanded[old_size + 2] = 0;
+            expanded[old_size + 3] = 0x14u; /* C05 */
+            projectile.type = 14;
+            projectile.projectile_slot = 0x1400u;
+            if (!csb_v22_scene_projectile_object_pc34(
+                    &projectile, runtime, &object) ||
+                object.thing_type != 5 || object.subtype_index != 2 ||
+                !csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+                    initial_palette, view_projection, second, pixels, WIDTH * 4,
+                    &viewport_quads)) goto cleanup;
+            size_t weapon_changed = 0;
+            for (i = 0; i < pixels; i += 4u)
+                weapon_changed += memcmp(saved + i, second + i, 3u) != 0;
+            expanded[old_size + 10] = 5u; /* M066 selects M613 */
+            if (weapon_changed < 20u || csb_v22_scene_projectile_object_pc34(
+                    &projectile, runtime, &object)) goto cleanup;
+            dungeon.thing_data_bases[5] = old_base5;
+            dungeon.thing_type_counts[5] = old_count5;
+            printf("CSB V2.2 F31 carried weapon object aspect: changed=%zu directional=rejected\n",
+                   weapon_changed);
+        }
         group[0] = next[0]; group[1] = next[1];
         dungeon.thing_data_bases[14] = old_base14;
         dungeon.thing_data_bases[8] = old_base8;

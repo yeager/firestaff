@@ -1,4 +1,5 @@
 #include "csb_v22_scene_things_pc34.h"
+#include "dm1_v1_combat_pc34_compat.h"
 
 #include <string.h>
 
@@ -18,19 +19,24 @@ int csb_v22_scene_projectile_object_pc34(
     int type, size;
     /* ReDMCSB DUNGEON.C F0142 resolves the associated C05..C0B
      * record. C05 can select a weapon projectile aspect instead of an
-     * object aspect, so leave it to the directional projectile route. */
+     * object aspect. Only a zero M066 ordinal uses G0209 object art. */
     if (!projectile || !runtime || !runtime->dungeon_handle || !out_object ||
         projectile->type != 14 ||
         projectile->projectile_slot == 0xfffeu ||
         projectile->projectile_slot == 0xffffu) return 0;
     record = csb_v1_dungeon_get_thing_record(runtime->dungeon_handle,
         projectile->projectile_slot, &type, NULL, &size);
-    if (!record || size < 4 || type < 6 || type > 10 ||
+    if (!record || size < 4 || type < 5 || type > 10 ||
         (type == 9 && (size < 8 || ((record[4] >> 1) & 3u) != 0)) ||
         !csb_v1_runtime_object_overlay_info(runtime,
             projectile->projectile_slot, &object) ||
         object.thing_type != type ||
         object.subtype_index < 0 || object.icon_index < 0) return 0;
+    if (type == 5) {
+        DM1_WeaponInfo weapon;
+        if (!dm1_weapon_info_pc34(object.subtype_index, &weapon) ||
+            ((weapon.attributes >> 8) & 0x1f) != 0) return 0;
+    }
     *out_object = object;
     return 1;
 }
