@@ -11343,3 +11343,12 @@ checks admitted 18 of 25 Hall poses versus zero previously, with unchanged
 source pixels after individually removing and restoring 289 wall items.
 Visible alcoves and unsupported wall inscriptions retain conservative
 fallback. See `docs/dm1/modern_general_static_ownership.md`.
+
+## Modern static visibility GPU verification
+
+The original-PC34 controlled Hall scan presented 17 of 18 admitted poses
+through GL with exact CPU material IDs and HUD. The closed-door pose
+retained CPU fallback with identical RGBA. Forced GPU failures and a
+two-frame temporal resolve passed. Enhanced RGB differs from CPU and
+original-color parity remains unverified. See
+docs/dm1/modern_general_static_ownership.md.

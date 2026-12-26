@@ -1585,6 +1585,14 @@ int main(void)
         struct DungeonDatState_Compat *d=s.world.dungeon;
         struct DungeonThings_Compat *t=s.world.things;
         unsigned tested=0,admitted=0,visible=0,wallItems=0,wallFrames=0;
+#ifdef FIRESTAFF_ARROW_GL
+        int gpuProbe=getenv("FIRESTAFF_DM1_STATIC_VISIBILITY_GPU_PROBE")!=NULL;
+        int gpuFrames=0,gpuFallbacks=0,failureChecked=0;
+        SDL_Window *window=NULL;
+        SDL_GLContext context=NULL;
+        static uint16_t cpuIds[448u*272u],gpuIds[448u*272u];
+        static uint8_t cpuRgba[640u*400u*4u];
+#endif
         static const int dx[4]={0,1,0,-1},dy[4]={-1,0,1,0};
         REQUIRE(ensure_modern_renderer(&s)&&
             setenv("FIRESTAFF_DM1_MODERN_3D","1",1)==0&&
@@ -1598,6 +1606,25 @@ int main(void)
             setenv("FIRESTAFF_DM1_MODERN_CREATURE_DRAWS","1",1)==0&&
             setenv("FIRESTAFF_DM1_MODERN_PROJECTILE_DRAWS","1",1)==0,
             "corridor text probe setup");
+#ifdef FIRESTAFF_ARROW_GL
+        if(gpuProbe) {
+            REQUIRE(SDL_Init(SDL_INIT_VIDEO)&&
+                SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION,3)&&
+                SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION,3)&&
+                SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK,SDL_GL_CONTEXT_PROFILE_CORE),
+                "visibility GPU attributes");
+            window=SDL_CreateWindow("Source visibility",448,272,SDL_WINDOW_OPENGL|SDL_WINDOW_HIDDEN);
+            REQUIRE(window&&(context=SDL_GL_CreateContext(window))&&
+                dm1_modern_gl_create(&arrowGl,448,272),"visibility GPU context");
+            dm1_modern_backend_register(arrow_gpu_render,NULL);
+            dm1_modern_backend_register_materials(arrow_gpu_render,NULL);
+            dm1_modern_backend_register_present(arrow_gpu_present,NULL);
+            REQUIRE(setenv("FIRESTAFF_DM1_MODERN_TAA","0",1)==0&&
+                setenv("FIRESTAFF_DM1_MODERN_EXPOSURE","0",1)==0&&
+                setenv("FIRESTAFF_DM1_MODERN_GPU_PRESENT","1",1)==0,
+                "visibility GPU settings");
+        }
+#endif
         for(int map=0;map<2;map++){
             const struct DungeonMapDesc_Compat *m=&d->maps[map];
             for(int x=0;x<m->width;x++)for(int y=0;y<m->height;y++){
@@ -1650,6 +1677,90 @@ int main(void)
                         int ok=M11_MainLoop_TestPresentDm1ModernScene(&s,restored);
                         s.presentationMode=oldMode;
                         admitted+=ok!=0;++tested;
+#ifdef FIRESTAFF_ARROW_GL
+                        if(gpuProbe&&ok) {
+                            int w=0,h=0;
+                            const uint8_t *rgba=M11_Render_GetPresentedRGBA(&w,&h);
+                            REQUIRE(rgba&&w==640&&h==400&&
+                                M11_MainLoop_TestCopyDm1ModernMaterialIds(cpuIds,448u*272u),
+                                "visibility CPU baseline");
+                            memcpy(cpuRgba,rgba,sizeof(cpuRgba));
+                            REQUIRE(SDL_GL_MakeCurrent(window,context)&&
+                                setenv("FIRESTAFF_DM1_MODERN_GPU","1",1)==0,
+                                "visibility GPU current");
+                            int calls=arrowGpuCalls,presents=arrowPresentSuccess;
+                            s.presentationMode=M12_PRESENTATION_V22_MODERN;
+                            int gpuOk=M11_MainLoop_TestPresentDm1ModernScene(&s,restored)&&
+                                M11_MainLoop_TestCopyDm1ModernMaterialIds(gpuIds,448u*272u);
+                            s.presentationMode=oldMode;
+                            REQUIRE(gpuOk,"visibility GPU or CPU fallback admission");
+                            unsigned mismatches=0;
+                            for(size_t at=0;at<448u*272u;at++) {
+                                unsigned a=cpuIds[at],b=gpuIds[at];
+                                if(a==6u||a==12u||a==13u||a==15u||
+                                   b==6u||b==12u||b==13u||b==15u)
+                                    mismatches+=a!=b;
+                            }
+                            REQUIRE(!mismatches,"visibility dynamic and ornament ownership");
+                            int presented=arrowPresentSuccess>presents;
+                            gpuFrames+=presented;
+                            gpuFallbacks+=!presented;
+                            rgba=M11_Render_GetPresentedRGBA(&w,&h);
+                            REQUIRE(rgba&&w==640&&h==400,"visibility GPU output");
+                            unsigned hudDiff=0,allIds=0;
+                            unsigned long long rgbError=0;
+                            for(size_t at=0;at<448u*272u;at++)allIds+=cpuIds[at]!=gpuIds[at];
+                            for(int yy=0;yy<400;yy++)for(int xx=0;xx<640;xx++){
+                                size_t at=((size_t)yy*640u+xx)*4u;
+                                if(xx>=448||yy<66||yy>=338)
+                                    hudDiff+=memcmp(rgba+at,cpuRgba+at,4u)!=0;
+                                else for(int c=0;c<3;c++)
+                                    rgbError+=(unsigned)abs((int)rgba[at+c]-(int)cpuRgba[at+c]);
+                            }
+                            REQUIRE(!hudDiff&&!allIds,"visibility GPU preserves HUD and material IDs");
+                            if(!presented)
+                                REQUIRE(!memcmp(rgba,cpuRgba,sizeof(cpuRgba)),
+                                    "visibility automatic fallback matches CPU");
+                            fprintf(stderr,"STATIC_GPU pose=%d,%d,%d calls=%d presented=%d owners_diff=%u all_ids_diff=%u hud_diff=%u rgb_mae=%.3f\n",
+                                px,py,dir,arrowGpuCalls-calls,presented,mismatches,allIds,hudDiff,
+                                (double)rgbError/(448u*272u*3u));
+                            if(presented&&!failureChecked) {
+                                for(int failure=0;failure<2;failure++) {
+                                    REQUIRE(SDL_GL_MakeCurrent(window,context),"visibility retry context");
+                                    arrowGpuFail=failure==0;arrowPresentFail=failure==1;
+                                    int prior=arrowPresentSuccess,priorCalls=arrowGpuCalls;
+                                    int priorPresentCalls=arrowPresentCalls;
+                                    s.presentationMode=M12_PRESENTATION_V22_MODERN;
+                                    int fallback=M11_MainLoop_TestPresentDm1ModernScene(&s,restored);
+                                    s.presentationMode=oldMode;
+                                    arrowGpuFail=arrowPresentFail=0;
+                                    rgba=M11_Render_GetPresentedRGBA(&w,&h);
+                                    REQUIRE(fallback&&arrowPresentSuccess==prior&&
+                                        arrowGpuCalls==priorCalls+1&&
+                                        arrowPresentCalls==priorPresentCalls+(failure==1)&&rgba&&
+                                        w==640&&h==400&&!memcmp(rgba,cpuRgba,sizeof(cpuRgba)),
+                                        "visibility failed GPU returns exact CPU frame");
+                                }
+                                REQUIRE(setenv("FIRESTAFF_DM1_MODERN_TAA","1",1)==0,
+                                    "visibility temporal settings");
+                                for(int step=0;step<2;step++) {
+                                    REQUIRE(SDL_GL_MakeCurrent(window,context),"visibility temporal context");
+                                    int prior=arrowPresentTemporals,priorCuts=arrowPresentCuts;
+                                    s.presentationMode=M12_PRESENTATION_V22_MODERN;
+                                    int temporal=M11_MainLoop_TestPresentDm1ModernScene(&s,restored);
+                                    s.presentationMode=oldMode;
+                                    REQUIRE(temporal&&arrowPresentTemporals==prior+1&&
+                                        arrowPresentCuts==priorCuts+(step==0),
+                                        "visibility temporal resolve and history reset");
+                                }
+                                REQUIRE(setenv("FIRESTAFF_DM1_MODERN_TAA","0",1)==0,
+                                    "visibility temporal restore");
+                                failureChecked=1;
+                            }
+                            REQUIRE(unsetenv("FIRESTAFF_DM1_MODERN_GPU")==0,
+                                "visibility CPU restore");
+                        }
+#endif
                         if(ok) {
                             if(admitted==1) {
                                 REQUIRE(unsetenv("FIRESTAFF_DM1_MODERN_SOURCE_SURFACE")==0,
@@ -1710,6 +1821,18 @@ int main(void)
                 }
             }
         }
+#ifdef FIRESTAFF_ARROW_GL
+        if(gpuProbe) {
+            fprintf(stderr,"STATIC_GPU_SUMMARY presented=%d fallback=%d failure_checked=%d\n",
+                gpuFrames,gpuFallbacks,failureChecked);
+            REQUIRE(gpuFrames>=3&&failureChecked,"visibility GPU coverage");
+            dm1_modern_backend_register_present(NULL,NULL);
+            dm1_modern_backend_register_materials(NULL,NULL);
+            dm1_modern_backend_register(NULL,NULL);
+            dm1_modern_gl_destroy(&arrowGl);
+            SDL_GL_DestroyContext(context);SDL_DestroyWindow(window);
+        }
+#endif
         fprintf(stderr,"STATIC_VISIBILITY_SUMMARY tested=%u visible=%u admitted=%u wall_items=%u wall_frames=%u\n",
             tested,visible,admitted,wallItems,wallFrames);
         REQUIRE(tested>=3&&admitted>=3&&wallItems>=3&&wallFrames>=2,"corridor text multi-pose coverage");

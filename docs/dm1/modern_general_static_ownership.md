@@ -49,3 +49,19 @@ pixels each time. It also checks the corridor text and rejects the scene
 when source-surface ownership is disabled. Seven poses still fall back.
 This is source-renderer evidence for the selected poses, with CPU Modern
 presentation. General GPU coverage and public-route parity remain unverified.
+
+### GPU presentation check
+
+Add FIRESTAFF_DM1_STATIC_VISIBILITY_GPU_PROBE=1 to the visibility
+probe to exercise the hidden GL presenter. Of the 18 admitted controlled
+Hall poses, 17 presented on GPU. The remaining pose (6,14,N) kept the
+CPU path because the closed source door at (5,9) blocks GPU admission.
+All 18 matched CPU material IDs and HUD pixels. GPU versus CPU viewport
+RGB mean absolute error ranged from 1.435 to 2.901/255 on the 17 GPU
+frames. The fallback matched CPU RGBA exactly.
+
+The first GPU frame also checks forced render and presenter failures against
+the CPU frame, followed by two temporal resolves with a history cut and a
+continuous frame. This offscreen check uses the local GL implementation.
+It does not establish original-color parity, public-route reachability,
+or performance on other GPUs.
