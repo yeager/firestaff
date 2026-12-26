@@ -23,6 +23,12 @@ same key sequence after the DOS intro and verifies the party reaches
 `(1,7,N)` while DM2 stays active. The DOS source's exact Escape event
 mapping remains unverified.
 
+The normal SDL regression also clicks the authenticated DOS portrait
+rectangle at `(1,1)` to open CHARSHEET, presses Escape to close it, moves
+forward to `(1,7,N)`, and then presses Escape again in the dungeon in the
+same session. This covers the two adjacent physical-key contexts in one
+original-media run, not the original executable's precise key mapping.
+
 The bare `--game dm2` AUTO route selects the authenticated FM Towns media
 from this machine's complete local corpus. Its normal SDL loop now also
 checks Escape followed by a forward step after the source title and New Game;
