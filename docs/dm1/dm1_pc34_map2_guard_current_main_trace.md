@@ -761,6 +761,20 @@ campaign ingress, creature lure, food pickup, or Eye survival.
 Fixture log SHA-256:
 `c83f84de685a1389432d19c4a1a7121f29b35d203504cfbfec9792a49cdcc30b`.
 
+A read-only native-boot group census located live Eye43 at `(18,22)`
+and Skeleton44 at `(18,17)`; no group began in the eastern pad corridor.
+On the initial map5 tile graph, Skeleton44 can connect to pad `(24,20)`
+only with Doors73, 75, and 76 open; Eye43 needs Doors72, 75, and 76.
+These are geometric possibilities, not observed AI paths. ReDMCSB
+MOVESENS.C F0276 C002 permits a creature to hold sensor196, so a native
+creature lure is the remaining plausible public-input ingress. Its
+behavior, combat cost, and timing have not been verified. Sensor376's
+Thing handle `0x8d78` places the clickable ornament on the south face
+of wall `(22,22)`, accessible from the food square inside the chamber.
+It is a wall-click SET actuator, not a throwable or persistent weight
+trigger. Census log SHA-256:
+`e93ea8f2f51fa0d60f5aacb4c0d2dbbb2b8172b55924335219963bca28d7e3c1`.
+
 ## Earlier map3 food and mandatory Iron locks
 
 Greatstone's plain-HTTP map4 listing suggests a further Drumstick at
