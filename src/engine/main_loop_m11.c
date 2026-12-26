@@ -2327,6 +2327,10 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     static Dm1ModernPbrAssets previewPbr;
     static Dm1ModernHdri previewHdri;
     static Dm1ModernSpecularEnvironment previewSpecular;
+    static float atriumPixels[DM1_MODERN_ATRIUM_FLOATS];
+    static Dm1ModernEnvironment atriumEnvironment;
+    static Dm1ModernSpecularEnvironment atriumSpecular;
+    static int atriumAttempted, atriumReady, atriumSpecularReady;
     static char previewPbrManifest[FSP_PATH_MAX];
     static char previewHdriManifest[FSP_PATH_MAX];
     static int previewAttempted, previewLoaded, previousPreviewBound;
@@ -2873,6 +2877,20 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     /* Modern scene primitives cast a subtle floor contact shadow on both
      * backends. Classic presentation remains unchanged. */
     scene.primitiveContactShadowStrength = 0.6f;
+    /* The built-in synthetic environment is shared by CPU and GPU.
+     * Preview bundles can replace it below. */
+    if (!atriumAttempted) {
+        atriumAttempted = 1;
+        atriumReady = dm1_modern_hdri_make_atrium(atriumPixels,
+            DM1_MODERN_ATRIUM_FLOATS, &atriumEnvironment);
+        if (atriumReady)
+            atriumSpecularReady = dm1_modern_specular_environment_build(
+                &atriumSpecular, &atriumEnvironment, scene.environmentColor);
+    }
+    if (atriumReady) {
+        scene.environment = atriumEnvironment;
+        if (atriumSpecularReady) scene.specularEnvironment = &atriumSpecular;
+    }
     {
         const DM1_V22_RealArtRuntimeGate_PC34* gate =
             &view->dm1ModernRealArtGate;

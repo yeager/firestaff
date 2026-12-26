@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Light Modern scenes with a built-in synthetic atrium HDRI and cached
+  diffuse and specular prefilters. Explicit preview bundles can override it.
+
 - Allow eligible Modern GPU scenes to resolve contacts and temporal history
   before GPU presentation, with a CPU fallback and history reset on resumption.
 - Enable subtle primitive floor contacts in Modern presentation and bound

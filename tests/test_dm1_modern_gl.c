@@ -1,4 +1,5 @@
 #include "dm1_modern_gl.h"
+#include "dm1_modern_hdri.h"
 
 #include <SDL3/SDL.h>
 #ifdef NDEBUG
@@ -53,6 +54,38 @@ int main(void){
  assert(frame.hdrRgb&&frame.depth&&frame.normalXyz&&frame.velocityXy&&frame.materialId);
  if(!dm1_modern_gl_create(&backend,W,H))return 77;
  assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
+ {
+  static float pixels[DM1_MODERN_ATRIUM_FLOATS];
+  Dm1ModernEnvironment oldEnvironment=scene.environment;
+  const Dm1ModernSpecularEnvironment *oldSpecular=scene.specularEnvironment;
+  Dm1ModernSpecularEnvironment specular={0};
+  Dm1ModernFrame reference={W,H,calloc(N*3,sizeof(float)),calloc(N,sizeof(float)),
+      calloc(N*3,sizeof(float)),calloc(N*2,sizeof(float)),calloc(N,sizeof(uint16_t))};
+  double error=0.0;int samples=0;
+  assert(reference.hdrRgb&&reference.depth&&reference.normalXyz&&
+         reference.velocityXy&&reference.materialId);
+  assert(dm1_modern_hdri_make_atrium(pixels,DM1_MODERN_ATRIUM_FLOATS,&scene.environment));
+  assert(dm1_modern_specular_environment_build(&specular,&scene.environment,
+                                                scene.environmentColor));
+  scene.specularEnvironment=&specular;
+  assert(dm1_modern_gl_upload_materials(&backend,&scene));
+  assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
+  assert(dm1_modern_scene_render(&scene,&camera,&reference));
+  for(int pixel=0;pixel<N;pixel++){
+   if(frame.materialId[pixel]!=reference.materialId[pixel])continue;
+   ++samples;
+   for(int c=0;c<3;c++)
+    error+=fabs((double)frame.hdrRgb[pixel*3+c]-reference.hdrRgb[pixel*3+c]);
+  }
+  printf("Built-in atrium CPU/GPU HDR MAE %.4f over %d pixels\n",error/(samples*3),samples);
+  assert(samples>N/2&&error/(samples*3)<0.1);
+  scene.environment=oldEnvironment;scene.specularEnvironment=oldSpecular;
+  dm1_modern_specular_environment_destroy(&specular);
+  free(reference.hdrRgb);free(reference.depth);free(reference.normalXyz);
+  free(reference.velocityXy);free(reference.materialId);
+  assert(dm1_modern_gl_upload_materials(&backend,&scene));
+  assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
+ }
  {
   float *beforeHdr=malloc(N*3*sizeof(float));
   uint16_t *beforeMaterial=malloc(N*sizeof(uint16_t));

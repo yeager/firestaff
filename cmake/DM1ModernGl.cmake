@@ -186,7 +186,7 @@ if(TARGET SDL3::SDL3 AND OpenGL_FOUND)
         target_include_directories(test_dm1_modern_gl PRIVATE
             ${CMAKE_CURRENT_SOURCE_DIR}/include)
         target_link_libraries(test_dm1_modern_gl PRIVATE
-            firestaff_dm1_modern_gl SDL3::SDL3)
+            firestaff_dm1_modern_gl firestaff_dm1_modern_hdri SDL3::SDL3)
         if(NOT MSVC)
             target_link_libraries(test_dm1_modern_gl PRIVATE m)
         endif()

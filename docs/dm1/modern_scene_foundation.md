@@ -83,6 +83,12 @@ fallback for wider frames. At 448 × 272 the same 30-resolve benchmark measured
 73.1 ms before and 59.3 ms after this pass, with the same final HDR byte hash.
 The focused test compares fast and direct paths exactly at widths 512/513.
 
+Modern presentation binds a built-in synthetic equirectangular atrium HDRI.
+Its diffuse and GGX specular prefilters are built once and shared across
+frames. CPU and OpenGL use the same radiance image. The in-memory generator
+matches the authored `synthetic_atrium.pfm` fixture. Explicit preview
+bundles can replace the built-in environment.
+
 The Modern host enables subtle primitive floor contacts at strength 0.6.
 The CPU contact pass projects conservative horizontal bounds for each
 primitive and retains the full width near the camera plane. A focused test

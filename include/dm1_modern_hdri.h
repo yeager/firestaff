@@ -2,6 +2,7 @@
 #define DM1_MODERN_HDRI_H
 
 #include "dm1_modern_scene.h"
+#include <stddef.h>
 #include <stdint.h>
 
 #ifdef __cplusplus
@@ -25,6 +26,14 @@ typedef struct Dm1ModernHdri {
     float *linearRgb; /* Caller-owned through this object; free with destroy. */
     int width,height;
 } Dm1ModernHdri;
+
+#define DM1_MODERN_ATRIUM_WIDTH 128
+#define DM1_MODERN_ATRIUM_HEIGHT 64
+#define DM1_MODERN_ATRIUM_FLOATS (DM1_MODERN_ATRIUM_WIDTH * DM1_MODERN_ATRIUM_HEIGHT * 3)
+
+/* Generate the authored synthetic atrium environment in caller-owned storage. */
+int dm1_modern_hdri_make_atrium(float *pixels,size_t capacity,
+                                Dm1ModernEnvironment *environment);
 
 /* Accepts only finite radiance 0..64 and at most 512x256 pixels. A failure
  * leaves an existing owner unchanged. No V2.2 review receipt is touched. */

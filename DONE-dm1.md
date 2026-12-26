@@ -11094,3 +11094,9 @@ Eligible GPU temporal presentation now runs contact processing before history
 resolve. The original PC34 wall/creature host probe covers consecutive frames,
 forced presenter failure and resumed GPU history. Adaptive exposure remains
 on the CPU path.
+
+The Modern host now binds a built-in synthetic atrium HDRI with cached
+diffuse and specular prefilters. The generated image matches the authored
+PFM within 0.000001 radiance units. The focused OpenGL fixture measured
+CPU/GPU HDR mean absolute error of 0.0004 over 6,144 matching pixels.
+This fixture does not establish full dungeon lighting parity.
