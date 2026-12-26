@@ -20,6 +20,7 @@
 #include "csb_v22_shared_food.h"
 #include "csb_v22_shared_potion.h"
 #include "csb_v22_shared_scroll.h"
+#include "csb_v22_coin.h"
 #include "csb_v1_viewport_pc34_compat.h"
 
 #include <stdlib.h>
@@ -119,7 +120,11 @@ typedef struct CSB_V22_GLViewportState {
     uint64_t food_texture_id[8];
     uint8_t food_color[8][CSB_V22_CHEST_TEXTURE_BYTES];
     uint8_t food_detail[8][CSB_V22_CHEST_TEXTURE_BYTES];
-    float *potion_template, *round_potion_template, *scroll_template;
+    float *potion_template, *round_potion_template, *scroll_template, *coin_template;
+    int coin_vertex_count, coin_texture_valid[2];
+    uint64_t coin_texture_id[2];
+    uint8_t coin_color[2][CSB_V22_CHEST_TEXTURE_BYTES];
+    uint8_t coin_detail[2][CSB_V22_CHEST_TEXTURE_BYTES];
     int scroll_vertex_count, scroll_texture_valid;
     uint64_t scroll_texture_id;
     uint8_t scroll_color[CSB_V22_CHEST_TEXTURE_BYTES];
@@ -186,6 +191,7 @@ void csb_v22_gl_viewport_close(CSB_V22_GLViewport *viewport)
     free(state->potion_template);
     free(state->round_potion_template);
     free(state->scroll_template);
+    free(state->coin_template);
     for (slot = 0; slot < CSB_V22_GL_MAX_ACTORS; ++slot)
         free(state->tripo_world[slot]);
     if (state->creature_aspects)
@@ -435,6 +441,7 @@ static int prepare_scene_actors(
         memset(state->food_texture_valid, 0, sizeof(state->food_texture_valid));
         memset(state->potion_texture_valid, 0, sizeof(state->potion_texture_valid));
         state->scroll_texture_valid = 0;
+        memset(state->coin_texture_valid, 0, sizeof(state->coin_texture_valid));
         memset(state->shared_texture_valid, 0, sizeof(state->shared_texture_valid));
         for (slot = 0; slot < CSB_V22_VIEWPORT_CREATURE_ASPECTS; ++slot)
             if (state->creature_aspects[slot])
@@ -478,6 +485,53 @@ static int prepare_scene_actors(
                 actor_x += (float)shift_x * depth_scale * 0.010f;
                 actor_z += (float)shift_y * 0.025f;
             }
+            if (group->type == 10 && group->object_subtype >= 6 &&
+                group->object_subtype <= 8 &&
+                native_graphic == (group->object_subtype == 7 ? 582 : 503)) {
+                int silver = group->object_subtype == 7;
+                const size_t capacity = CSB_V22_ACTOR_PACKET_MAX_VERTICES * 8u;
+                CSB_V22_ActorPacket *packet = &state->actor_packets[count];
+                if (!state->coin_template) {
+                    state->coin_template = malloc(capacity * sizeof(float));
+                    if (!state->coin_template ||
+                        !csb_v22_coin_build(state->coin_template, capacity,
+                                            &state->coin_vertex_count)) {
+                        free(state->coin_template);
+                        state->coin_template = NULL;
+                        return -1;
+                    }
+                }
+                if (!state->coin_texture_valid[silver]) {
+                    if (!csb_v22_coin_textures(silver, active_palette_rgb6,
+                            state->coin_color[silver], state->coin_detail[silver],
+                            sizeof(state->coin_color[silver])) ||
+                        ++state->next_texture_id == 0) return -1;
+                    state->coin_texture_id[silver] = state->next_texture_id;
+                    state->coin_texture_valid[silver] = 1;
+                }
+                packet->vertex_count = state->coin_vertex_count;
+                packet->extended_vertices = NULL;
+                packet->extended_shape_id = UINT32_C(0x434f494e);
+                memcpy(packet->vertices, state->coin_template,
+                       (size_t)packet->vertex_count * 8u * sizeof(float));
+                for (int vertex = 0; vertex < packet->vertex_count; ++vertex) {
+                    packet->vertices[vertex*8] += actor_x;
+                    packet->vertices[vertex*8+2] += actor_z;
+                }
+                draws[count].packet = packet;
+                draws[count].rgba = state->coin_color[silver];
+                draws[count].rgba_size = sizeof(state->coin_color[silver]);
+                draws[count].detail_rgba = state->coin_detail[silver];
+                draws[count].detail_size = sizeof(state->coin_detail[silver]);
+                draws[count].texture_id = state->coin_texture_id[silver];
+                draws[count].width = CSB_V22_CHEST_TEXTURE_WIDTH;
+                draws[count].height = CSB_V22_CHEST_TEXTURE_HEIGHT;
+                draws[count].metallic = 0.8f;
+                draws[count].actor_key =
+                    (((uint32_t)group->handle & 0x3fffu) << 2) | 1u;
+                ++count;
+                continue;
+            }
             if (group->type == 7 && group->object_subtype == 0 &&
                 native_graphic == 500) {
                 const size_t capacity = CSB_V22_ACTOR_PACKET_MAX_VERTICES * 8u;
@@ -488,6 +542,7 @@ static int prepare_scene_actors(
                         !csb_v22_shared_scroll_build(state->scroll_template, capacity,
                                                      &state->scroll_vertex_count)) {
                         free(state->scroll_template);
+    free(state->coin_template);
                         state->scroll_template = NULL;
                         return -1;
                     }

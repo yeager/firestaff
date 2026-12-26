@@ -106,6 +106,11 @@ static int check_edition(const char *graphics_path, const char *executable_path)
                             type, subtype);
                     goto cleanup;
                 }
+                if (type == 10 && subtype >= 6 && subtype <= 8 &&
+                    (width != (subtype == 7 ? 9 : 10) || height != 4)) {
+                    free(mesh);
+                    goto cleanup;
+                }
                 if (!csb_v22_mummy_mesh_build(
                         rgba, (size_t)width * height * 4u,
                         width, height, mesh)) {

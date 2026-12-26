@@ -1,3 +1,17 @@
+## CSB Modern floor coins
+
+F31 G0237 identifies junk subtypes 6 through 8 as copper, silver and
+gold coins. G0209 selects native graphics 503 and 582, which decode to
+10x4 and 9x4 respectively. Modern uses a low, circular metallic mesh
+with a raised rim and active source palette materials. Copper and gold
+share the source floor graphic and therefore share its palette here.
+
+The local geometry test checks bounds, normals and texture generation.
+The original-media CTest checks the source dimensions. F31E/J GPU probes
+on hardware and Mesa drew all 180 floor objects and restored the
+original scene. The embossed rim is an interpretation and needs
+close-up visual review.
+
 ## CSB Modern rolled scrolls
 
 F31 G0209 native graphic 500 is the 39 by 8 scroll. Modern now renders
