@@ -15,6 +15,7 @@ int csb_v22_bob_creature_build(
     int creature_type, int direction_delta, int attacking,
     const uint8_t palette[16][3], uint8_t *rgba, size_t rgba_capacity,
     const uint8_t *source_rgba, int source_width, int source_height,
+    int source_mirror,
     CSB_V22_MummyMesh *mesh);
 
 #endif

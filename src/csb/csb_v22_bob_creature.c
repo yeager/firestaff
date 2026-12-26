@@ -23,7 +23,8 @@ typedef struct CSB_BobModel {
     sizeof(bob_##name##_colors)/sizeof(bob_##name##_colors[0])}
 
 static const CSB_BobModel models[] = {
-    BOB_MODEL(ruster), BOB_MODEL(materializer), BOB_MODEL(lord_order)
+    BOB_MODEL(ruster), BOB_MODEL(materializer), BOB_MODEL(lord_order),
+    BOB_MODEL(mummy), BOB_MODEL(mummy_attack)
 };
 
 static int nearest_color(const unsigned char color[3],
@@ -62,6 +63,14 @@ static void build_texture(int type, const int *indices, size_t count,
                             int d = dx*dx + dy*dy;
                             if (xx >= 0 && xx < sw && yy >= 0 && yy < sh &&
                                 source[((size_t)yy*sw+xx)*4+3] && d < best) {
+                                const uint8_t *sample =
+                                    source + ((size_t)yy*sw+xx)*4;
+                                /* The source Mummy has black trailing
+                                 * ribbons outside its body. Do not project
+                                 * those flat shadows onto the limbs. */
+                                if (type == 10 && yy > sh / 4 &&
+                                    sample[0] + sample[1] + sample[2] < 90)
+                                    continue;
                                 best = d; bx = xx; by = yy;
                             }
                         }
@@ -91,6 +100,9 @@ static void build_texture(int type, const int *indices, size_t count,
                 float seam = fminf(fabsf(sinf(3.141593f * a)),
                                     fabsf(sinf(3.141593f * b)));
                 pattern = seam < 0.28f ? -0.15f : 0.025f * seam;
+            } else if (type == 10) {
+                pattern = 0.075f * sinf(67.0f*v + 5.0f*sinf(9.0f*u)) +
+                          0.035f * sinf(111.0f*v - 8.0f*u);
             } else if (type == 19) {
                 pattern = 0.08f * sinf(23.0f * u + 13.0f * v) +
                           0.035f * sinf(51.0f * v - 19.0f * u);
@@ -115,6 +127,7 @@ int csb_v22_bob_creature_build(
     int creature_type, int direction_delta, int attacking,
     const uint8_t palette[16][3], uint8_t *rgba, size_t rgba_capacity,
     const uint8_t *source_rgba, int source_width, int source_height,
+    int source_mirror,
     CSB_V22_MummyMesh *mesh)
 {
     CSB_V22_MummyMesh candidate;
@@ -122,16 +135,18 @@ int csb_v22_bob_creature_build(
     uint8_t pixels[CSB_V22_BOB_TEXTURE_BYTES];
     int color_indices[4], index;
     float low[3] = {1e9f,1e9f,1e9f}, high[3] = {-1e9f,-1e9f,-1e9f};
+    float view_min = 1e9f, view_max = -1e9f;
     /* Delta 2 faces the party, delta 0 faces away. */
     static const float cosine[4] = {-1, 0, 1, 0};
     static const float sine[4] = {0, 1, 0, -1};
     float cs, sn, spread;
     if (!palette || !rgba || !mesh || rgba_capacity < sizeof(pixels) ||
         direction_delta < 0 || direction_delta > 3 ||
+        (source_mirror != 0 && source_mirror != 1) ||
         (source_rgba && (source_width < 1 || source_width > 160 ||
                          source_height < 1 || source_height > 112))) return 0;
     index = creature_type == 5 ? 0 : creature_type == 19 ? 1 :
-            creature_type == 25 ? 2 : -1;
+            creature_type == 25 ? 2 : creature_type == 10 ? (attacking ? 4 : 3) : -1;
     if (index < 0) return 0;
     model = &models[index];
     if (model->face_count > CSB_V22_MUMMY_MESH_MAX_QUADS ||
@@ -157,6 +172,13 @@ int csb_v22_bob_creature_build(
     cs = cosine[direction_delta];
     sn = sine[direction_delta];
     spread = creature_type == 19 && attacking ? 1.18f : 1.0f;
+    for (size_t f = 0; f < model->face_count; ++f)
+        for (int k = 0; k < 4; ++k) {
+            const CSB_BobVertex *v = &model->vertices[model->faces[f].vertex[k]];
+            float x = cs*v->x + sn*v->z;
+            view_min = fminf(view_min, x);
+            view_max = fmaxf(view_max, x);
+        }
     memset(&candidate, 0, sizeof(candidate));
     for (size_t f = 0; f < model->face_count; ++f) {
         const CSB_BobFace *face = &model->faces[f];
@@ -196,9 +218,14 @@ int csb_v22_bob_creature_build(
                 float p[3] = {v->x, v->y, v->z};
                 float u = (p[u_axis]-low[u_axis])/(high[u_axis]-low[u_axis]);
                 float t = (high[v_axis]-p[v_axis])/(high[v_axis]-low[v_axis]);
-                if (source_rgba && local_n[2] > 0.55f) {
-                    float front_u = (v->x-low[0])/(high[0]-low[0]);
+                if (source_rgba && (creature_type == 10
+                                      ? q.normal[2] > 0.55f
+                                      : local_n[2] > 0.55f)) {
+                    float front_u = creature_type == 10
+                        ? (q.vertices[k].x-view_min)/(view_max-view_min)
+                        : (v->x-low[0])/(high[0]-low[0]);
                     float front_v = (high[1]-v->y)/(high[1]-low[1]);
+                    if (source_mirror) front_u = 1.0f-front_u;
                     q.vertices[k].u = (1.5f + 69.0f*front_u)/144.0f;
                     q.vertices[k].v = (1.5f + 93.0f*front_v)/96.0f;
                 } else {

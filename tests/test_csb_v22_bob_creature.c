@@ -8,17 +8,17 @@
 
 int main(void)
 {
-    static const int types[] = {5, 19, 25};
+    static const int types[] = {5, 19, 25, 10};
     uint8_t palette[16][3], rgba[CSB_V22_BOB_TEXTURE_BYTES];
     CSB_V22_MummyMesh *mesh = malloc(sizeof(*mesh));
     CSB_V22_MummyMesh *previous = malloc(sizeof(*previous));
     assert(mesh && previous);
     for (int i = 0; i < 16; ++i)
         for (int c = 0; c < 3; ++c) palette[i][c] = (uint8_t)(i * 4);
-    for (int t = 0; t < 3; ++t) {
+    for (int t = 0; t < 4; ++t) {
         for (int direction = 0; direction < 4; ++direction) {
             assert(csb_v22_bob_creature_build(types[t], direction, 0,
-                palette, rgba, sizeof(rgba), NULL, 0, 0, mesh));
+                palette, rgba, sizeof(rgba), NULL, 0, 0, 0, mesh));
             assert(mesh->quad_count > 100 &&
                    mesh->quad_count <= CSB_V22_MUMMY_MESH_MAX_QUADS);
             for (int i = 0; i < CSB_V22_BOB_TEXTURE_WIDTH *
@@ -48,16 +48,16 @@ int main(void)
         }
     }
     assert(csb_v22_bob_creature_build(19, 2, 0, palette, rgba,
-                                      sizeof(rgba), NULL, 0, 0, previous));
+                                      sizeof(rgba), NULL, 0, 0, 0, previous));
     assert(csb_v22_bob_creature_build(19, 2, 1, palette, rgba,
-                                      sizeof(rgba), NULL, 0, 0, mesh));
+                                      sizeof(rgba), NULL, 0, 0, 0, mesh));
     assert(memcmp(mesh, previous, sizeof(*mesh)) != 0);
     *previous = *mesh;
     assert(!csb_v22_bob_creature_build(6, 2, 0, palette, rgba,
-                                       sizeof(rgba), NULL, 0, 0, mesh));
+                                       sizeof(rgba), NULL, 0, 0, 0, mesh));
     assert(!csb_v22_bob_creature_build(5, 4, 0, palette, rgba,
-                                       sizeof(rgba), NULL, 0, 0, mesh));
-    assert(!csb_v22_bob_creature_build(5, 2, 0, palette, rgba, 1, NULL, 0, 0, mesh));
+                                       sizeof(rgba), NULL, 0, 0, 0, mesh));
+    assert(!csb_v22_bob_creature_build(5, 2, 0, palette, rgba, 1, NULL, 0, 0, 0, mesh));
     assert(memcmp(mesh, previous, sizeof(*mesh)) == 0);
     {
         const uint8_t source[16] = {
@@ -66,10 +66,10 @@ int main(void)
         };
         int projected = 0;
         assert(!csb_v22_bob_creature_build(25, 2, 0, palette, rgba,
-                sizeof(rgba), source, 161, 2, mesh));
+                sizeof(rgba), source, 161, 2, 0, mesh));
         assert(memcmp(mesh, previous, sizeof(*mesh)) == 0);
         assert(csb_v22_bob_creature_build(25, 2, 0, palette, rgba,
-                sizeof(rgba), source, 2, 2, mesh));
+                sizeof(rgba), source, 2, 2, 0, mesh));
         for (int q = 0; q < mesh->quad_count; ++q)
             if (mesh->quads[q].vertices[0].u < 0.5f) ++projected;
         assert(projected > 0 && rgba[0] == 120 && rgba[1] == 80);

@@ -1,0 +1,40 @@
+# CSB Modern Mummy. The F31 front, side, back and attack views guide
+# proportions and bandaging. Bob uses Z-up coordinates and faces -Y.
+attack = 0
+def oval(x, y, z, p) = icosphere(1, 1) | scale(x, y, z) | move(p[0], p[1], p[2])
+def small(x, y, z, p) = icosphere(1, 0) | scale(x, y, z) | move(p[0], p[1], p[2])
+def mixpoint(a, b, t) = (a[0]+(b[0]-a[0])*t, a[1]+(b[1]-a[1])*t, a[2]+(b[2]-a[2])*t)
+def sleeve(s, t) = tube([mixpoint(arm(s)[1], arm(s)[2], t),
+                        mixpoint(arm(s)[1], arm(s)[2], t+0.07)],
+                       [0.072-0.012*t, 0.072-0.012*t], segs=8)
+def band(r, z, tilt) = cone(r, r, 0.022, segs=10) | scale(1, 0.70, 1) | rot(0, tilt, 0) | move(0, 0, z)
+def arm(s) = [(s*0.18, -0.025, 1.40),
+              (s*0.30, -0.12, 1.62 if attack else 1.18),
+              (s*0.37, -0.24 if attack else -0.32, 1.84 if attack else 1.13)]
+def leg(s) = [(s*0.095, 0, 0.92),
+              (s*0.11, -0.10 if s < 0 else 0.06, 0.51),
+              (s*0.11, -0.20 if s < 0 else 0.17, 0.12)]
+_body = join(
+  oval(0.20, 0.135, 0.30, (0, -0.015, 1.22)),
+  oval(0.17, 0.13, 0.16, (0, 0, 0.91)),
+  oval(0.145, 0.14, 0.19, (0, -0.055, 1.63)),
+  [tube(arm(s), [0.087, 0.07, 0.058], segs=8) for s in (-1, 1)],
+  [small(0.065, 0.065, 0.09, arm(s)[2]) for s in (-1, 1)],
+  [tube(leg(s), [0.10, 0.078, 0.065], segs=8) for s in (-1, 1)],
+  [small(0.075, 0.14, 0.065, (s*0.11, leg(s)[2][1]-0.06, 0.07))
+   for s in (-1, 1)])
+cloth = _body | mat("mummy_cloth", color="#a6a29a")
+wraps = join(
+  [band(r, z, tilt) for r,z,tilt in
+   [(0.15,0.96,9),(0.17,1.04,-10),(0.19,1.13,10),(0.20,1.23,-10),
+    (0.20,1.33,9),(0.17,1.42,-8),(0.145,1.56,6),(0.145,1.66,-7),
+    (0.12,1.76,5)]],
+  [sleeve(s, t) for s in (-1, 1) for t in (0.12, 0.38, 0.64, 0.86)],
+  [tube([mixpoint(leg(s)[segment], leg(s)[segment+1], t),
+         mixpoint(leg(s)[segment], leg(s)[segment+1], t+0.06)],
+        [0.10-0.017*segment-0.017*t, 0.10-0.017*segment-0.017*t], segs=8)
+   for s in (-1, 1) for segment in (0, 1) for t in (0.25, 0.6)]
+) | mat("mummy_wrap", color="#d0ccc1")
+eyes = join([icosphere(1, 0) | scale(0.034, 0.018, 0.022) |
+             move(s*0.055, -0.183, 1.65) for s in (-1, 1)]) |
+       mat("mummy_eyes", color="#302824")

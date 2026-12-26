@@ -10174,3 +10174,18 @@ This proves the Modern draw path, not natural encounters for those types.
 Lord Order is absent from the original dungeons according to ReDMCSB
 GROUP.C:1763. Its appearance and the Ruster and Zytaz modeling remain
 interpretations. Original mode is unchanged.
+
+## Bob-authored Modern Mummy
+
+Modern now uses a volumetric Mummy with separate walking and attack
+poses. The F31 Mummy aspects supply the front-facing color projection.
+The mesh includes raised wraps and excludes dark trailing source pixels
+from the body projection. Original mode retains the source images.
+
+The local geometry test checks bounds, normals, orientations and
+invalid inputs. Regenerating the Bob table produces identical bytes.
+The F31E/J GL probe substitutes the Mummy into an original dungeon group
+and checks rotation, attack and restoration on AMD GL and Mesa. This
+verifies the draw path with original graphics. Matched interactive
+emulator review and close-up assessment of the interpreted wraps
+remain open.

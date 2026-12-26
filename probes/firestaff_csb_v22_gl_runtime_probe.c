@@ -20,6 +20,7 @@
 #include "csb_v22_live_scene_pc34.h"
 #include "csb_v22_source_environment.h"
 #include "csb_v22_mummy_mesh.h"
+#include "csb_v22_bob_creature.h"
 #include "csb_v22_mummy_aspect_pc34.h"
 #include "csb_v22_scene_things_pc34.h"
 #include "csb_v22_scene_cell.h"
@@ -1986,37 +1987,31 @@ int main(int argc, char **argv)
             !group->active_group_resolved) goto cleanup;
         for (member = 0; member < group->creature_count; ++member) {
             CSB_V22_F31_MummyAspect aspect;
-            int mirror, width, height, x, y, visible;
+            int mirror, width, height, visible;
             float actor_x, actor_z;
+            uint8_t source[CSB_V22_F31_MUMMY_MAX_RGBA_BYTES];
             uint8_t *rgba;
+            int direction, delta;
             if (!csb_v22_scene_creature_in_f0115_order_pc34(
                     group, runtime->party_dir, member, &visible))
                 goto cleanup;
             if (!visible) continue;
             if (active_actor_count >= CSB_V22_GL_MAX_ACTORS) goto cleanup;
             rgba = active_rgba[active_actor_count];
+            direction = (group->active_directions >> (member*2)) & 3;
+            delta = (runtime->party_dir - direction + 4) & 3;
             if (!csb_v22_mummy_aspect_for_group_pc34(
                     group, runtime->party_dir, member, &aspect, &mirror) ||
                 !csb_v22_fmtowns_mummy_aspect_build(
-                    graphics, graphics_size, palette, aspect, rgba,
-                    sizeof(active_rgba[0]), &width, &height)) goto cleanup;
-            if (mirror)
-                for (y = 0; y < height; ++y)
-                    for (x = 0; x < width / 2; ++x) {
-                        int component;
-                        for (component = 0; component < 4; ++component) {
-                            size_t left = ((size_t)y * width + x) * 4u +
-                                          component;
-                            size_t right = ((size_t)y * width +
-                                            width - 1 - x) * 4u + component;
-                            uint8_t hold = rgba[left];
-                            rgba[left] = rgba[right];
-                            rgba[right] = hold;
-                        }
-                    }
-            if (!csb_v22_creature_volume_mesh_build(
-                    rgba, (size_t)width * height * 4u, width, height,
-                    mummy_mesh) ||
+                    graphics, graphics_size, palette, aspect, source,
+                    sizeof(source), &width, &height) ||
+                !csb_v22_bob_creature_build(10, delta,
+                    aspect == CSB_V22_F31_MUMMY_ATTACK, palette, rgba,
+                    sizeof(active_rgba[0]), source, width, height, !!mirror,
+                    mummy_mesh)) goto cleanup;
+            width = CSB_V22_BOB_TEXTURE_WIDTH;
+            height = CSB_V22_BOB_TEXTURE_HEIGHT;
+            if (
                 !csb_v22_scene_creature_position_pc34(
                     group, runtime->party_dir, member, &actor_x, &actor_z) ||
                 !csb_v22_actor_packet_from_mummy(
@@ -2067,7 +2062,9 @@ int main(int argc, char **argv)
             &viewport, profile, runtime, initial_palette,
             view_projection, first, pixels, WIDTH * 4,
             &viewport_quads) || viewport_quads != active_quads ||
-        memcmp(first, second, pixels) != 0) goto cleanup;
+        memcmp(first, second, pixels) != 0 ||
+        !write_capture(getenv("FIRESTAFF_CSB_MUMMY_CAPTURE"), first))
+        goto cleanup;
     if (!csb_v22_gl_viewport_draw(
             &viewport, profile, runtime, changed_palette,
             view_projection, first, pixels, WIDTH * 4,
@@ -2151,7 +2148,7 @@ int main(int argc, char **argv)
         CSB_V1_RuntimeActiveGroupState *group = NULL;
         uint16_t old_directions;
         uint8_t old_aspects[4];
-        const int types[] = {5, 19, 25};
+        const int types[] = {5, 19, 25, 10};
         if (!record || record[4] != 7u ||
             !csb_v22_gl_viewport_draw(&viewport, profile, runtime,
                 initial_palette, view_projection, saved, pixels, WIDTH * 4,
@@ -2163,7 +2160,7 @@ int main(int argc, char **argv)
         if (!group) goto cleanup;
         old_directions = group->directions;
         memcpy(old_aspects, group->aspect, sizeof(old_aspects));
-        for (int t = 0; t < 3; ++t) {
+        for (int t = 0; t < 4; ++t) {
             size_t visible_delta = 0, rotation_delta = 0;
             record[4] = (uint8_t)types[t];
             group->directions = (uint16_t)(((runtime->party_dir + 2) & 3) * 0x55u);
@@ -2186,6 +2183,17 @@ int main(int argc, char **argv)
                     getenv("FIRESTAFF_CSB_BOB_CAPTURE_DIR"), types[t]);
                 if (n < 0 || (size_t)n >= sizeof(path) ||
                     !write_capture(path, first)) goto cleanup;
+            }
+            if (types[t] == 10) {
+                size_t attack_delta = 0;
+                group->aspect[0] = 0x80u;
+                if (!csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+                        initial_palette, view_projection, second, pixels,
+                        WIDTH * 4, &viewport_quads)) goto cleanup;
+                for (i = 0; i < pixels; i += 4)
+                    attack_delta += memcmp(first + i, second + i, 3u) != 0;
+                if (attack_delta < 100u) goto cleanup;
+                group->aspect[0] = 0;
             }
             printf("CSB Modern authored creature %d: visible=%zu rotated=%zu\n",
                    types[t], visible_delta, rotation_delta);
