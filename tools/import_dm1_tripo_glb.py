@@ -533,6 +533,124 @@ def tint_realistic_mummy(data, indices, seams):
             sample[:] = adjusted
 
 
+def combine_swamp_slime(data, indices, materials, seams):
+    """Fit the Tripo mantle to Bob's flared base and keep the curled siphons."""
+    # The reviewed LOD has one doubled, oppositely wound triangle sticking
+    # out of its right shoulder. Drop the pair and the sole orphan vertex.
+    faces = np.array(indices).reshape(-1, 3)
+    _, group, counts = np.unique(np.sort(faces, axis=1), axis=0,
+                                 return_inverse=True, return_counts=True)
+    keep = counts[group.ravel()] == 1
+    require(keep.sum() == 2998, "unexpected Swamp Slime topology")
+    retained = np.repeat(keep, 3)
+    remap = retained.cumsum()-1
+    seams[:] = [(remap[i], sample) for i, sample in seams if retained[i]]
+    used, compact = np.unique(faces[keep].ravel(), return_inverse=True)
+    indices[:] = compact.ravel().tolist()
+    data = data[used]
+    # Relax the reduced hull, keeping the sampled normals for fine detail.
+    data[:, :3], relaxed = smooth_geometry(data[:, :3], compact.reshape(-1, 3), 4)
+    data[:, 1] = (data[:, 1]-data[:, 1].min()) * (1.8/np.ptp(data[:, 1]))
+    table = bob_table_reader()
+    start, first, count = table("bobModels", 3)[1]
+    parts = table("bobParts", 4)[first:first+count]
+    points = table("bobPoints", 4)[start:start+parts[:, 1].sum()]
+    require(parts[:, 0].tolist() == [0, 1, 3] and len(materials) == 1,
+            "unexpected Swamp Slime part layout")
+    scale = 1.8 / np.ptp(points[:, 1])
+    bob = points[:, :3].astype(float)
+    bob[:, 1] -= bob[:, 1].min()
+    bob *= scale
+    body = bob[:parts[0, 1]]
+    # Match the width, depth and center of the mantle in overlapping bands.
+    # Preserve the Tripo folds inside each band and smooth the transitions.
+    heights = np.linspace(0, 1.8, 13)
+    profile = []
+    for h in heights:
+        a = data[abs(data[:, 1]-h) < .14][:, [0, 2]]
+        b = body[abs(body[:, 1]-h) < .14][:, [0, 2]]
+        require(len(a) > 2 and len(b) > 2, "incomplete Swamp Slime profile")
+        stretch = np.ptp(b, axis=0)/np.ptp(a, axis=0)
+        profile.append([*stretch, *(b.min(0)-a.min(0)*stretch)])
+    profile = np.array(profile)
+    profile[1:-1] = (profile[:-2]+2*profile[1:-1]+profile[2:])*.25
+    y = data[:, 1]
+    sx, sz, tx, tz = [np.interp(y, heights, p) for p in profile.T]
+    ax, az, bx, bz = [np.interp(y, heights, np.gradient(p, heights)) for p in profile.T]
+    dx = data[:, 0]*ax+bx
+    dz = data[:, 2]*az+bz
+    data[:, 0] = sx*data[:, 0]+tx
+    data[:, 2] = sz*data[:, 2]+tz
+
+    def finish(ids, normals, rgb, rough):
+        # Inverse transpose of the local mantle fit, including its taper.
+        normals[:] = normalized(.55*relaxed[ids]+.45*normals)
+        normals[:, 0] /= sx[ids]
+        normals[:, 2] /= sz[ids]
+        normals[:, 1] -= normals[:, 0]*dx[ids]+normals[:, 2]*dz[ids]
+        normals[:] = normalized(normals)
+        # Match the green trunk, blue recesses and warm foot of the PC34
+        # sprite. Preserve luminance variation in the original Tripo atlas.
+        light = rgb @ [.213, .715, .072]
+        shade = np.clip((.09-light)/.055, 0, 1)
+        foot = np.clip((.12-y[ids])/.11, 0, 1)
+        rgb[:] = rgb*[.44, 2.40, 1.25] + shade[:, None]*[0, 0, .20]
+        rgb[:] += foot[:, None]*[.28, .09, 0]
+        np.clip(rgb, 0, 1, out=rgb)
+        rough[:] = np.clip(.292+rough, .32, .53)
+
+    finish(np.arange(len(data)), data[:, 3:6], data[:, 10:13], data[:, 8])
+    if seams:
+        samples = np.stack([sample for _, sample in seams])
+        ids = np.array([indices[corner] for corner, _ in seams])
+        finish(ids, samples[:, 7:10], samples[:, 4:7], samples[:, 2])
+        for (_, sample), adjusted in zip(seams, samples):
+            sample[:] = adjusted
+
+    # Keep Bob's independent filament motion and amber gland clusters.
+    # Seat each cluster on the fitted hull instead of leaving beads floating
+    # at their original coordinates. Glands are disconnected closed solids.
+    mantle = data[:, :3].copy()
+    styles = {1: (1, [.018, .41, .50], .29), 3: (2, [.8, .28, .03], .22)}
+    materials["filaments"] = (1, np.zeros(3))
+    materials["glands"] = (2, np.array([.14, .045, .008]))
+    elements = table("bobElements", 1).ravel()
+    filament_start = len(data)
+    for part in (1, 2):
+        mat, size, offset, length = parts[part]
+        begin = parts[:part, 1].sum()
+        faces = elements[offset:offset+length].reshape(-1, 3)
+        block = np.zeros((size, 14))
+        block[:, :3] = bob[begin:begin+size]
+        if part == 2:
+            labels = np.arange(size)
+            while True:
+                previous = labels.copy()
+                for column in faces.T:
+                    np.minimum.at(labels, column, labels[faces].min(1))
+                labels = labels[labels]
+                if np.array_equal(previous, labels):
+                    break
+            for label in np.unique(labels):
+                group = labels == label
+                center = block[group, :3].mean(0)
+                anchor = np.argmin(np.sum((mantle-center)**2, axis=1))
+                block[group, :3] += mantle[anchor]-center
+        a, b, c = block[faces, :3].transpose(1, 0, 2)
+        normals = np.zeros((size, 3))
+        for column in faces.T:
+            np.add.at(normals, column, np.cross(b-a, c-a))
+        block[:, 3:6] = normalized(normals)
+        block[:, 6] = .5 + np.arctan2(block[:, 0], block[:, 2])/(2*np.pi)
+        block[:, 7] = block[:, 1]/1.8
+        block[:, 9], block[:, 10:13], block[:, 8] = styles[mat]
+        indices.extend((faces.ravel()+len(data)).tolist())
+        data = np.vstack((data, block))
+    require(np.isfinite(data).all() and len(data) <= MAX_VERTICES and
+            len(indices) <= MAX_FACES*3, "invalid Swamp Slime fit")
+    return data, filament_start, scale
+
+
 def combine_wizard_eye(data, indices, materials, seams):
     """Fit the Tripo globe to Bob's G594/G595 eye and retain moving pupils."""
     table = bob_table_reader()
@@ -647,7 +765,8 @@ def floats(values):
 
 def generate(raw, creature, target=None, weld_seams=False, smooth=0, average_seam_colors=False,
              keep_largest=False, fit_bob_depth=False, item=None, correct_four_view_giggler=False,
-             bake_normals=False, realistic_giggler=False, realistic_mummy=False, wizard_eye=False):
+             bake_normals=False, realistic_giggler=False, realistic_mummy=False, wizard_eye=False,
+             swamp_slime=False):
     if item is None:
         require(type(creature) is int and 0 <= creature < 27, "invalid PC34 ID")
     else:
@@ -656,6 +775,14 @@ def generate(raw, creature, target=None, weld_seams=False, smooth=0, average_sea
                 0 <= item[1] <= limits[item[0]], "invalid PC34 item identity")
         require(not fit_bob_depth, "Bob creature depth requires a creature ID")
     digest = hashlib.sha256(raw).hexdigest()
+    if swamp_slime:
+        require(item is None and creature == 1 and digest ==
+                "b6ac2ca44cae88461f5c75f2f1875e581a28f0891a374177e82401416a127148",
+                "expected the reviewed realistic Swamp Slime")
+        require(weld_seams and bake_normals and not any((target, smooth, average_seam_colors,
+                keep_largest, fit_bob_depth, correct_four_view_giggler, realistic_giggler,
+                realistic_mummy, wizard_eye)),
+                "Swamp Slime requires seam welding and normal baking alone")
     if realistic_mummy:
         require(item is None and creature == 10 and digest ==
                 "78cf5c5026cfebba7349cca8b5ef0abf8ef29ee529309b54c443c295c77fbec2",
@@ -687,6 +814,9 @@ def generate(raw, creature, target=None, weld_seams=False, smooth=0, average_sea
     data, indices, materials, total, seams = mesh_data(
         Glb(raw), target, weld_seams, smooth, average_seam_colors, keep_largest, bake_normals)
     options = []
+    if swamp_slime:
+        data, filament_start, scale = combine_swamp_slime(data, indices, materials, seams)
+        options.append("Swamp Slime with four-pass hull relaxation, Bob mantle fit, siphons and glands")
     if realistic_mummy:
         tint_realistic_mummy(data, indices, seams)
         options.append("realistic Mummy with pale PC34 bandages")
@@ -752,6 +882,9 @@ def generate(raw, creature, target=None, weld_seams=False, smooth=0, average_sea
     lines += ["};", f"static const DM1ModernCreatureImport {name}_import = {{",
               f" &{name}_mesh,{name}_materials,{name}_surfaces,{mapping},",
               f" {len(materials)},{len(surfaces)}", "};", ""]
+    if swamp_slime:
+        lines += [f"enum {{ DM1_SLIME_FILAMENT_START = {filament_start} }};",
+                  f"static const float dm1_slime_motion_scale = {scale:.8e}f;", ""]
     if wizard_eye:
         lines.append("static const struct { unsigned vertex; float lo, hi, hit, rise; } dm1_tripo_03_motion[] = {")
         for vertex, dx in moving:
@@ -785,6 +918,8 @@ def main():
                         help="apply PC34 accents to the reviewed realistic Giggler")
     parser.add_argument("--realistic-mummy", action="store_true",
                         help="match pale PC34 bandages on the reviewed realistic Mummy")
+    parser.add_argument("--swamp-slime", action="store_true",
+                        help="fit the reviewed Tripo slime to Bob's mantle and moving siphons")
     parser.add_argument("--wizard-eye", action="store_true",
                         help="combine the reviewed Tripo globe with Bob's animated Wizard Eye")
     parser.add_argument("--bake-normal-maps", action="store_true",
@@ -800,7 +935,8 @@ def main():
         output = generate(args.source.read_bytes(), args.creature, args.triangles, args.weld_seams,
                           args.smooth, args.average_seam_colors, args.keep_largest,
                           args.fit_bob_depth, item, args.correct_four_view_giggler,
-                          args.bake_normal_maps, args.realistic_giggler, args.realistic_mummy, args.wizard_eye)
+                          args.bake_normal_maps, args.realistic_giggler, args.realistic_mummy, args.wizard_eye,
+                          args.swamp_slime)
         if args.check:
             require(args.output.read_bytes() == output.encode("ascii"), "stale output")
         else:

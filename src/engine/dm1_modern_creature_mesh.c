@@ -17,11 +17,13 @@ static V cross(V a,V b){return v(a.y*b.z-a.z*b.y,a.z*b.x-a.x*b.z,a.x*b.y-a.y*b.x
 static V norm(V a){float n=sqrtf(dot(a,a));return n>1e-8f?scale(a,1/n):v(0,1,0);}
 
 /* Only reviewed, generated mesh tables belong in this catalog. */
+#include "dm1_modern_tripo_swamp_slime.inc"
 #include "dm1_modern_tripo_giggler.inc"
 #include "dm1_modern_tripo_mummy.inc"
 #include "dm1_modern_tripo_pain_rat.inc"
 #include "dm1_modern_tripo_wizard_eye.inc"
 static const DM1ModernCreatureImport *const imports[DM1_MODERN_CREATURE_TYPES]={
+ [1]=&dm1_tripo_01_import,
  [2]=&dm1_tripo_02_import,
  [3]=&dm1_tripo_03_import,
  [4]=&dm1_tripo_04_import,
@@ -148,6 +150,18 @@ int dm1_modern_creature_mesh_build_pose(int t,float phase,float attack,
  const DM1ModernCreatureImport *asset=dm1_modern_creature_import(t);
  if(asset){
   if(!pose_import(asset,model,s,attack,m))return 0;
+  /* The slime's siphons fan out as its mantle lunges forward. */
+  if(t==1){
+   unsigned start=model->point+bobParts[model->part].vertices;
+   unsigned n=bobParts[model->part+1].vertices;
+   if(DM1_SLIME_FILAMENT_START+n>m->vertexCount)goto fail;
+   for(unsigned j=0;j<n;j++){
+    unsigned i=DM1_SLIME_FILAMENT_START+j;
+    const BobMotion *motion=bobMotions+bobPoints[start+j].motion;
+    float dx=amount*(s<0?motion->lx:motion->hx)+attack*motion->ax;
+    m->vertices[i].x=asset->rest->vertices[i].x+dx*dm1_slime_motion_scale;
+   }
+  }
   /* Bob's lateral pupil motion and opening slit are independent of
    * the common forward lunge already applied by pose_import. */
   if(t==3){

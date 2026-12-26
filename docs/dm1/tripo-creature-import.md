@@ -44,6 +44,36 @@ The prepass discards a malformed VEC3 tangent placeholder only if every
 component is zero or NaN. Nonempty malformed tangent streams are rejected.
 Input limits are 256 MiB, four million vertices and six million triangles.
 
+## Swamp Slime (ID 1)
+
+The private realistic Tripo export contains a squat 4,830,664-triangle
+slime with SHA-256
+`710bca67be10a7792deeafdf0ad3f6132350ace29e62e1ee2d4a7f0472ee7522`.
+The original DM1 graphics G588 and G589 show a taller, pinched green body,
+curled cyan filaments and a wider attack. The single-view study was too flat
+for side views. The runtime import combines the detailed Tripo surface with
+the proportions and independently animated siphons in
+`assets-v2/creatures/modern3d/bob/01-swamp-slime.pipe`. Rebuild after
+changing that Bob bake.
+
+```sh
+node tools/dm1-tripo-lod/prepare.mjs "$FULL_GLB" .codex-scratch/slime.glb 3000
+python3 tools/import_dm1_tripo_glb.py .codex-scratch/slime.glb \
+  src/engine/dm1_modern_tripo_swamp_slime.inc --creature 1 --weld-seams \
+  --swamp-slime --bake-normal-maps --check
+```
+
+The reduced GLB has SHA-256
+`b6ac2ca44cae88461f5c75f2f1875e581a28f0891a374177e82401416a127148`.
+The hash-guarded fit drops an opposing pair of duplicate faces, relaxes the
+closed hull four times, and matches Bob's mantle in overlapping height bands.
+Green and blue tints retain texture variation. The fit transforms the sampled
+normal maps, softens specular peaks and seats the amber glands on the hull.
+Bob 1.3.1 measured 5,274 faces and 51 closed components at rest and on
+attack. The 2,739-vertex result has a fully modeled back. PC34 uses the
+same front image for all three resting views, so the profile and rear are
+interpretations. The material approximates wet opaque gel.
+
 ## Realistic Giggler (ID 2)
 
 The DM1 Giggler uses a textured, text-guided Tripo export with 4K maps,

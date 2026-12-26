@@ -18,6 +18,13 @@ int main(void){
   CHECK(a.vertexCount>30&&a.vertexCount<=DM1_MODERN_CREATURE_MAX_VERTICES);
   CHECK(a.indexCount>0&&a.indexCount<=DM1_MODERN_CREATURE_MAX_INDICES&&a.indexCount%3==0);
   const DM1ModernCreatureImport *asset=dm1_modern_creature_import(t);
+  if(t==1){
+   CHECK(asset&&asset->materialCount==3&&asset->surfaceCount>a.vertexCount);
+   CHECK(a.vertexCount==2739&&a.indexCount==15822);
+   CHECK(asset->materials[0].baseColor[1]>asset->materials[0].baseColor[0]*2);
+   CHECK(asset->materials[1].baseColor[2]>0.4f);
+   CHECK(asset->materials[2].emissive[0]>0.1f);
+  }
   if(t==2){
    CHECK(asset&&asset->materialCount==1&&asset->surfaceCount>a.vertexCount);
    CHECK(a.vertexCount==2677&&a.indexCount==16164);
@@ -101,6 +108,17 @@ int main(void){
   CHECK(a.vertexCount==b.vertexCount&&a.indexCount==b.indexCount&&
         !memcmp(a.vertices,b.vertices,a.vertexCount*sizeof(a.vertices[0])));
   CHECK(dm1_modern_creature_mesh_build_pose(t,0.4f,1,&b));
+  if(t==1){
+   float before=0,after=0;
+   unsigned siphons=0;
+   for(unsigned i=0;i<a.vertexCount;i++){
+    if(a.vertices[i].material!=1)continue;
+    before=fmaxf(before,fabsf(a.vertices[i].x));
+    after=fmaxf(after,fabsf(b.vertices[i].x));
+    siphons++;
+   }
+   CHECK(siphons==740&&after>before*1.1f);
+  }
   if(t==3){
    /* The attack opens the central slit. The smaller pupils track left
     * and right during gait, independently of the forward attack motion. */

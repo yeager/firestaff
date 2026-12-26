@@ -228,6 +228,11 @@ class TripoGLB(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "reviewed realistic"):
             tripo.generate(pack(self.doc, self.blob), 2, weld_seams=True, realistic_giggler=True)
 
+    def test_swamp_slime_rejects_unreviewed_input(self):
+        with self.assertRaisesRegex(ValueError, "reviewed realistic Swamp Slime"):
+            tripo.generate(pack(self.doc, self.blob), 1, weld_seams=True,
+                           bake_normals=True, swamp_slime=True)
+
     def test_wizard_eye_rejects_unreviewed_input(self):
         with self.assertRaisesRegex(ValueError, "reviewed Wizard Eye"):
             tripo.generate(pack(self.doc, self.blob), 3, weld_seams=True, wizard_eye=True)
