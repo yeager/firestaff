@@ -194,6 +194,8 @@
 
 - Bind DM2 creature attack dexterity, luck, armor skill, poison and wake
   callbacks in the live combat resolver.
+- Reuse the Bob Giant Scorpion geometry in CSB Modern with F31 colors.
+
 - Reuse the Bob Red Dragon geometry in CSB Modern with F31 colors and
   source-selected attack poses.
 

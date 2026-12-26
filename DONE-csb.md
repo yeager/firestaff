@@ -10293,3 +10293,8 @@ Mesa substitute the Dragon into an original dungeon group and verify
 direction, attack and restoration. Natural encounter placement, the
 shared geometry's silhouette against a matched emulator frame and
 interactive performance remain open.
+
+The same adapter now reuses the Bob Giant Scorpion. Its F31 M618+0
+front is 84 pixels tall and supplies the gold, brown, black and yellow
+palette. ReDMCSB G0219:1627 selects the source aspects. The local test
+and F31E/J hardware and Mesa probes cover both shared creatures.

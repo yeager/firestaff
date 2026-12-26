@@ -14,7 +14,7 @@
 #include "csb_v22_bob_creature.h"
 #include "csb_v22_tripo_skeleton.h"
 #include "csb_v22_tripo_golem.h"
-#include "csb_v22_shared_dragon.h"
+#include "csb_v22_shared_creature.h"
 #include "csb_v1_viewport_pc34_compat.h"
 
 #include <stdlib.h>
@@ -93,10 +93,10 @@ typedef struct CSB_V22_GLViewportState {
     int material_cache_current;
     CSB_V22_ActorPacket *actor_packets;
     float *tripo_templates[16];
-    float *dragon_templates[8];
-    int dragon_vertex_count[8];
-    uint8_t dragon_rgba[CSB_V22_DRAGON_TEXTURE_BYTES];
-    int dragon_texture_valid;
+    float *shared_templates[16];
+    int shared_vertex_count[16];
+    uint8_t shared_rgba[2][CSB_V22_SHARED_TEXTURE_BYTES];
+    int shared_texture_valid[2];
     float *tripo_world[CSB_V22_GL_MAX_ACTORS];
     int tripo_world_pose[CSB_V22_GL_MAX_ACTORS];
     float tripo_world_x[CSB_V22_GL_MAX_ACTORS], tripo_world_z[CSB_V22_GL_MAX_ACTORS];
@@ -145,7 +145,7 @@ void csb_v22_gl_viewport_close(CSB_V22_GLViewport *viewport)
             state->material_cache[slot].material);
     free(state->actor_packets);
     for (slot = 0; slot < 16; ++slot) free(state->tripo_templates[slot]);
-    for (slot = 0; slot < 8; ++slot) free(state->dragon_templates[slot]);
+    for (slot = 0; slot < 16; ++slot) free(state->shared_templates[slot]);
     for (slot = 0; slot < CSB_V22_GL_MAX_ACTORS; ++slot)
         free(state->tripo_world[slot]);
     if (state->creature_aspects)
@@ -390,6 +390,7 @@ static int prepare_scene_actors(
         int slot;
         state->tripo_texture_valid = 0;
         state->tripo_golem_texture_valid = 0;
+        state->shared_texture_valid[0] = state->shared_texture_valid[1] = 0;
         for (slot = 0; slot < CSB_V22_VIEWPORT_CREATURE_ASPECTS; ++slot)
             if (state->creature_aspects[slot])
                 state->creature_aspects[slot]->valid = 0;
@@ -724,39 +725,49 @@ static int prepare_scene_actors(
                     group, runtime->party_dir, member, &visible)) return -1;
             if (!visible) continue;
             if (count >= CSB_V22_GL_MAX_ACTORS) return -1;
-            if (group->creature_type == 24) {
+            if (group->creature_type == 0 || group->creature_type == 24) {
                 int direction = (group->active_directions >> (member * 2)) & 3;
                 int delta = (runtime->party_dir - direction + 4) & 3;
+                int asset = group->creature_type == 24;
                 int attack, pose, vertex_count;
                 size_t capacity = CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES *
                                   CSB_V22_ACTOR_PACKET_VERTEX_FLOATS;
                 CSB_V22_ActorPacket *packet = &state->actor_packets[count];
-                if (!csb_v22_red_dragon_aspect_for_group_pc34(group,
-                        runtime->party_dir, member, &dragon_aspect, &mirror))
-                    return -1;
-                attack = dragon_aspect == CSB_V22_F31_RED_DRAGON_ATTACK;
-                pose = delta * 2 + attack;
-                if (!state->dragon_templates[pose]) {
-                    state->dragon_templates[pose] = (float *)malloc(
+                if (asset) {
+                    if (!csb_v22_red_dragon_aspect_for_group_pc34(group,
+                            runtime->party_dir, member, &dragon_aspect, &mirror))
+                        return -1;
+                    attack = dragon_aspect == CSB_V22_F31_RED_DRAGON_ATTACK;
+                } else {
+                    if (!csb_v22_giant_scorpion_aspect_for_group_pc34(group,
+                            runtime->party_dir, member, &scorpion_aspect, &mirror))
+                        return -1;
+                    attack = scorpion_aspect == CSB_V22_F31_GIANT_SCORPION_ATTACK;
+                }
+                pose = asset * 8 + delta * 2 + attack;
+                if (!state->shared_templates[pose]) {
+                    state->shared_templates[pose] = (float *)malloc(
                         capacity * sizeof(float));
-                    if (!state->dragon_templates[pose] ||
-                        !csb_v22_shared_dragon_build(delta, attack,
-                            state->dragon_templates[pose], capacity,
-                            &state->dragon_vertex_count[pose])) {
-                        free(state->dragon_templates[pose]);
-                        state->dragon_templates[pose] = NULL;
+                    if (!state->shared_templates[pose] ||
+                        !csb_v22_shared_creature_build(group->creature_type,
+                            delta, attack, state->shared_templates[pose],
+                            capacity, &state->shared_vertex_count[pose])) {
+                        free(state->shared_templates[pose]);
+                        state->shared_templates[pose] = NULL;
                         return -1;
                     }
                 }
-                if (!state->dragon_texture_valid) {
-                    if (!csb_v22_shared_dragon_texture(state->dragon_rgba,
-                            sizeof(state->dragon_rgba))) return -1;
-                    state->dragon_texture_valid = 1;
+                if (!state->shared_texture_valid[asset]) {
+                    if (!csb_v22_shared_creature_texture(group->creature_type,
+                            active_palette_rgb6,
+                            state->shared_rgba[asset],
+                            sizeof(state->shared_rgba[asset]))) return -1;
+                    state->shared_texture_valid[asset] = 1;
                 }
                 if (!csb_v22_scene_creature_position_pc34(
                         group, runtime->party_dir, member, &actor_x, &actor_z))
                     return -1;
-                vertex_count = state->dragon_vertex_count[pose];
+                vertex_count = state->shared_vertex_count[pose];
                 if (!state->tripo_world[count])
                     state->tripo_world[count] = (float *)malloc(
                         capacity * sizeof(float));
@@ -764,7 +775,7 @@ static int prepare_scene_actors(
                 if (state->tripo_world_pose[count] != 17 + pose ||
                     state->tripo_world_x[count] != actor_x ||
                     state->tripo_world_z[count] != actor_z) {
-                    memcpy(state->tripo_world[count], state->dragon_templates[pose],
+                    memcpy(state->tripo_world[count], state->shared_templates[pose],
                            (size_t)vertex_count * 8u * sizeof(float));
                     for (int vertex = 0; vertex < vertex_count; ++vertex) {
                         state->tripo_world[count][vertex*8] += actor_x;
@@ -776,12 +787,12 @@ static int prepare_scene_actors(
                 }
                 packet->vertex_count = vertex_count;
                 packet->extended_vertices = state->tripo_world[count];
-                packet->extended_shape_id = UINT32_C(0x44524700) + (uint32_t)pose;
+                packet->extended_shape_id = UINT32_C(0x53485200) + (uint32_t)pose;
                 draws[count].packet = packet;
-                draws[count].rgba = state->dragon_rgba;
-                draws[count].rgba_size = sizeof(state->dragon_rgba);
-                draws[count].width = CSB_V22_DRAGON_TEXTURE_WIDTH;
-                draws[count].height = CSB_V22_DRAGON_TEXTURE_HEIGHT;
+                draws[count].rgba = state->shared_rgba[asset];
+                draws[count].rgba_size = sizeof(state->shared_rgba[asset]);
+                draws[count].width = CSB_V22_SHARED_TEXTURE_WIDTH;
+                draws[count].height = CSB_V22_SHARED_TEXTURE_HEIGHT;
                 draws[count].actor_key =
                     (((uint32_t)group->handle & 0x3fffu) << 2) |
                     (uint32_t)(member + 1);

@@ -4193,3 +4193,5 @@ frames. The controlled original-media probe uses a substituted group.
 
 Review the shared Bob Red Dragon in a natural CSB encounter. Compare the
 F31 silhouette, scale markings and attack with a matched emulator frame.
+Review the shared Giant Scorpion's claws, tail and attack in a natural
+encounter against the F31 source views.
