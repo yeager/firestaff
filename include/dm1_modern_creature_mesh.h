@@ -15,15 +15,16 @@ typedef struct DM1ModernCreatureMesh {
     unsigned vertexCount,indexCount;
     DM1ModernCreatureVertex vertices[DM1_MODERN_CREATURE_MAX_VERTICES];
     uint16_t indices[DM1_MODERN_CREATURE_MAX_INDICES];
+    float shearX,shearZ; /* Imported corner normals follow the fitted pose. */
 } DM1ModernCreatureMesh;
 typedef struct DM1ModernCreatureMaterial {
     float baseColor[3],roughness,metallic,emissive[3];
 } DM1ModernCreatureMaterial;
 
 /* Static imported surfaces have independent corner indices. A UV seam
- * can reuse a position and normal without mixing atlas coordinates. */
+ * can reuse a position without mixing normals or atlas coordinates. */
 typedef struct DM1ModernCreatureSurface {
-    float u,v,roughness,metallic,baseColor[3];
+    float u,v,roughness,metallic,baseColor[3],normal[3];
 } DM1ModernCreatureSurface;
 typedef struct DM1ModernCreatureImport {
     const DM1ModernCreatureMesh *rest;

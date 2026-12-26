@@ -81,6 +81,18 @@ static inline void dm1_creature_transform(
             for (int i = 0; i < 3; ++i) normal[i] /= length;
     }
 }
+static inline void dm1_creature_surface_normal(
+    const Dm1ModernPrimitive *p, const DM1ModernCreatureMesh *mesh,
+    const DM1ModernCreatureSurface *surface, float horizontalScale, float normal[3])
+{
+    DM1ModernCreatureVertex v = {0};
+    float ignored[3];
+    v.nx = surface->normal[0];
+    v.nz = surface->normal[2];
+    v.ny = surface->normal[1] - mesh->shearX*v.nx - mesh->shearZ*v.nz;
+    dm1_creature_transform(p, &v, horizontalScale, ignored, normal);
+}
+
 /* Resolve the corresponding prior mesh before transforming vertices. A
  * changed topology must never be treated as articulated correspondence. */
 static inline int dm1_creature_previous_pose(

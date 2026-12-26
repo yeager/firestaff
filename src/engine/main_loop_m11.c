@@ -1,4 +1,6 @@
 #include "dm1_modern_creature_mesh.h"
+#include "dm1_modern_item_mesh.h"
+#include "dm1_modern_source_occlusion.h"
 #include "dm1_v1_dungeon_thing_data_pc34_compat.h"
 /*
  * main_loop_m11.c — M11 application loop.
@@ -2316,18 +2318,6 @@ static int m11_dm1_modern_single_creature_facing(
 
 /* Preserve source draw ordering without cropping volumetric geometry
  * to its original two-dimensional silhouette. */
-static void m11_dm1_creature_occlude(uint8_t *mask, unsigned sequence,
-    unsigned otherSequence, int x, int y, int w, int h, const uint8_t *rgba)
-{
-    if (!mask || !rgba || otherSequence <= sequence) return;
-    for (int row = 0; row < h; ++row)
-        for (int col = 0; col < w; ++col)
-            if (rgba[((size_t)row * w + col) * 4u + 3u]) {
-                int px = x + col, py = y - 33 + row;
-                if (px >= 0 && px < 224 && py >= 0 && py < 136)
-                    mask[((size_t)py * 224u + (unsigned)px) * 4u + 3u] = 0;
-            }
-}
 
 static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                                         const unsigned char* indexed) {
@@ -2358,6 +2348,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     static uint8_t sourceFloorArena[224u * 136u * 4u * 8u];
     static M11_Dm1FloorItemHostPresentationReceipt sourceFloorDraws[64];
     static size_t sourceFloorOffsets[64];
+    uint64_t sourceItemMeshBound = 0;
     static unsigned int sourceFinalDrawSequence[224u * 136u];
     static uint8_t sourceFinalDrawLane[224u * 136u];
     static uint8_t sourceT448WallWriters[224u * 136u];
@@ -3595,6 +3586,20 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                     sprite.kind = DM1_MODERN_ITEM;
                     sprite.materialId = 13;
                     sprite.sourceSpriteLuminance = (uint8_t)sourceSpriteLuminance;
+                    /* ReDMCSB DUNVIEW.C F0115 and OBJECT.C F7019 own the
+                     * live Thing and graphic. Only a matching source receipt
+                     * may select a reviewed static item mesh. */
+                    unsigned itemType, itemSubtype;
+                    if (dm1_modern_item_identity(things, thing, item->graphicsId,
+                            &itemType, &itemSubtype) &&
+                        dm1_modern_item_import_checked(itemType, itemSubtype)) {
+                        sprite.sourceItemMesh = 1u;
+                        sprite.sourceItemType = (uint8_t)itemType;
+                        sprite.sourceItemSubtype = (uint8_t)itemSubtype;
+                        sprite.sourceItemFacing = (uint8_t)item->sourceCell;
+                        sprite.creatureDrawSequence = item->drawSequence;
+                        sourceItemMeshBound |= UINT64_C(1) << ordinal;
+                    }
                     if (!dm1_modern_scene_add_primitive(&scene, &sprite))
                         return 0;
                     sourceFloorBound |= (UINT64_C(1) << ordinal);
@@ -4346,26 +4351,26 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     if (sourceDarkStaticAttenuation) scene.sourceStaticHdrScale = 0.05f;
     for (int pi = 0; pi < scene.primitiveCount; ++pi) {
         Dm1ModernPrimitive *p = &scene.primitives[pi];
-        if (!p->sourceCreatureMesh) continue;
+        if (!p->sourceCreatureMesh && !p->sourceItemMesh) continue;
         uint8_t *mask = creatureOcclusion[pi];
         memset(mask, 255, sizeof(creatureOcclusion[pi]));
         if (!p->creatureDrawSequence) return 0;
         for (unsigned j = 0; j < sourceCreatureCount; ++j) {
             const M11_Dm1CreatureHostPresentationReceipt *d = &sourceCreatureDraws[j];
-            m11_dm1_creature_occlude(mask, p->creatureDrawSequence,
+            dm1_modern_source_occlude(mask, p->creatureDrawSequence,
                 d->drawSequence, d->destinationX, d->destinationY,
                 d->destinationW, d->destinationH,
                 sourceCreatureArena + sourceCreatureOffsets[j]);
         }
         for (unsigned j = 0; j < sourceFloorCount && sourceFloorReceipts; ++j) {
             const M11_Dm1FloorItemHostPresentationReceipt *d = &sourceFloorDraws[j];
-            m11_dm1_creature_occlude(mask, p->creatureDrawSequence,
+            dm1_modern_source_occlude(mask, p->creatureDrawSequence,
                 d->drawSequence, d->destinationX, d->destinationY,
                 d->destinationW, d->destinationH, sourceFloorArena + sourceFloorOffsets[j]);
         }
         for (unsigned j = 0; j < sourceProjectileCount && sourceProjectileReceipts; ++j) {
             const M11_Dm1ProjectileHostPresentationReceipt *d = &sourceProjectileDraws[j];
-            m11_dm1_creature_occlude(mask, p->creatureDrawSequence,
+            dm1_modern_source_occlude(mask, p->creatureDrawSequence,
                 d->drawSequence, d->destinationX, d->destinationY,
                 d->destinationW, d->destinationH, sourceProjectileArena + sourceProjectileOffsets[j]);
         }
@@ -4536,7 +4541,21 @@ render_cpu_scene:
                 unsigned int material = frame.materialId[(size_t)row * W + col];
                 int meshOwnership = creatureMeshRequested;
                 if (meshOwnership && (owner == 2u || material == 6u)) continue;
-                if ((sourceFloorReceipts && (material == 13u) != (owner == 1u)) ||
+                /* A registered 3D item can occupy fewer pixels than its
+                 * source cutout. Its source mask still forbids drawing over
+                 * later F0115 writers. Unregistered items retain exact
+                 * cutout coverage. */
+                int itemMeshGap = 0;
+                if (owner == 1u && material != 13u && sourceItemMeshBound) {
+                    for (unsigned j = 0; j < sourceFloorCount; ++j)
+                        if ((sourceItemMeshBound & (UINT64_C(1) << j)) &&
+                            sourceFloorDraws[j].drawSequence == sourceFinalDrawSequence[at]) {
+                            itemMeshGap = 1;
+                            break;
+                        }
+                }
+                if ((sourceFloorReceipts && !itemMeshGap &&
+                     (material == 13u) != (owner == 1u)) ||
                     (sourceCreatureReceipts && (material == 6u) != (owner == 2u)) ||
                     (sourceProjectileReceipts && (material == 15u && !liveD1Panel) != (owner == 3u)))
                     goto ownership_mismatch;

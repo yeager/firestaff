@@ -80833,7 +80833,9 @@ include(cmake/DM1ModernGl.cmake)
 
 # Procedural Modern creature geometry for all PC34 creature IDs.
 add_library(firestaff_dm1_modern_creature_mesh STATIC
-    src/engine/dm1_modern_creature_mesh.c)
+    src/engine/dm1_modern_creature_mesh.c
+    src/engine/dm1_modern_item_mesh.c
+    src/engine/dm1_modern_item_catalog.c)
 target_include_directories(firestaff_dm1_modern_creature_mesh PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/include)
 if(UNIX)
@@ -80848,12 +80850,28 @@ target_link_libraries(test_dm1_modern_creature_catalog PRIVATE
     firestaff_dm1_modern_creature_mesh)
 add_test(NAME dm1_modern_creature_catalog COMMAND test_dm1_modern_creature_catalog)
 if(BUILD_TESTING)
+    add_executable(test_dm1_modern_item_render
+        tests/test_dm1_modern_item_render.c src/engine/dm1_modern_scene.c)
+    target_link_libraries(test_dm1_modern_item_render PRIVATE
+        firestaff_dm1_modern_creature_mesh)
+    add_test(NAME dm1_modern_item_render COMMAND test_dm1_modern_item_render)
+    add_executable(test_dm1_modern_item_source tests/test_dm1_modern_item_source.c)
+    target_link_libraries(test_dm1_modern_item_source PRIVATE firestaff_m11)
+    add_test(NAME dm1_modern_item_source COMMAND test_dm1_modern_item_source)
     add_executable(test_dm1_modern_creature_render
         tests/test_dm1_modern_creature_render.c src/engine/dm1_modern_scene.c)
     target_link_libraries(test_dm1_modern_creature_render PRIVATE
         firestaff_dm1_modern_creature_mesh)
     add_test(NAME dm1_modern_creature_render COMMAND test_dm1_modern_creature_render)
     if(TARGET firestaff_dm1_modern_gl)
+        add_executable(test_dm1_modern_item_render_gl
+            tests/test_dm1_modern_item_render.c src/engine/dm1_modern_scene.c)
+        target_compile_definitions(test_dm1_modern_item_render_gl PRIVATE
+            DM1_ITEM_RENDER_GL=1)
+        target_link_libraries(test_dm1_modern_item_render_gl PRIVATE
+            firestaff_dm1_modern_gl firestaff_dm1_modern_creature_mesh SDL3::SDL3)
+        add_test(NAME dm1_modern_item_render_gl COMMAND test_dm1_modern_item_render_gl)
+        set_tests_properties(dm1_modern_item_render_gl PROPERTIES SKIP_RETURN_CODE 77)
         add_executable(test_dm1_modern_creature_render_gl
             tests/test_dm1_modern_creature_render.c src/engine/dm1_modern_scene.c)
         target_compile_definitions(test_dm1_modern_creature_render_gl PRIVATE
@@ -81006,6 +81024,7 @@ if(BUILD_TESTING AND TARGET firestaff_dm2_v2)
 endif()
 
 # Scene rendering uses the shared procedural creature geometry on both backends.
+target_sources(firestaff_m11 PRIVATE src/engine/dm1_modern_item_source.c)
 target_link_libraries(firestaff_m11 PUBLIC firestaff_dm1_modern_creature_mesh)
 if(TARGET firestaff_dm1_modern_gl)
     target_link_libraries(firestaff_dm1_modern_gl PUBLIC firestaff_dm1_modern_creature_mesh)

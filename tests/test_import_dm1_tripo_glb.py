@@ -82,6 +82,15 @@ class TripoGLB(unittest.TestCase):
         np.testing.assert_allclose(points[:, 10:13], [[0.4, 0, 0], [0, 128/255, 0],
                                                     [0, 0, 0.2158605001]], rtol=1e-8)
 
+    def test_static_item_identity(self):
+        raw = pack(self.doc, self.blob)
+        output = tripo.generate(raw, None, item=(5, 5))
+        self.assertIn("dm1_tripo_item_5_05_import", output)
+        self.assertIn("PC34 item 5/5", output)
+        for item in ((4, 0), (5, 46), (9, 1), (10, -1)):
+            with self.assertRaises(ValueError):
+                tripo.generate(raw, None, item=item)
+
     def test_weld_preserves_corner_uv_and_linear_pbr(self):
         # Split the first triangle's origin across an atlas seam.
         quad = (self.blob[:60] + struct.pack("<3f2H4B", 0, 0, 0, 65535, 0, 255, 128, 255, 255)
@@ -100,9 +109,91 @@ class TripoGLB(unittest.TestCase):
         self.assertEqual(ids[:3], ids[3:])
         self.assertEqual(len(seams), 1)
         self.assertEqual(seams[0][0], 3)
-        np.testing.assert_allclose(seams[0][1], [1, 0, 0.6, 0, 0, 128/255, 0])
+        np.testing.assert_allclose(seams[0][1], [1, 0, 0.6, 0, 0, 128/255, 0, 0, 0, 1])
         self.assertAlmostEqual(data[ids[1], 13], 128/255*0.25)
         self.assertIn("dm1_tripo_10_corners", tripo.generate(raw, 10, weld_seams=True))
+
+        with self.assertRaisesRegex(ValueError, "requires --weld-seams"):
+            tripo.generate(raw, 10, average_seam_colors=True)
+        data, ids, _, _, seams = tripo.mesh_data(
+            tripo.Glb(raw), weld_seams=True, average_seam_colors=True)
+        np.testing.assert_allclose(data[ids[0], 10:13], [0.2, 64/255, 0])
+        np.testing.assert_allclose(seams[0][1], [1, 0, 0.6, 0, 0.2, 64/255, 0, 0, 0, 1])
+
+    def test_smoothing_welds_positions_and_limits_displacement(self):
+        points = np.array([[0., 0, 0], [1., 0, 0], [0., 1, 0], [0., 0, 1], [0., 0, 0]])
+        faces = np.array([[0, 2, 1], [4, 1, 3], [0, 3, 2], [1, 2, 3]])
+        xyz, normals = tripo.smooth_geometry(points, faces, 2)
+        np.testing.assert_array_equal(xyz[0], xyz[4])
+        np.testing.assert_array_equal(normals[0], normals[4])
+        np.testing.assert_array_equal(xyz, tripo.smooth_geometry(points, faces, 2)[0])
+        distance = np.linalg.norm(xyz - points, axis=1)
+        self.assertTrue(np.all((distance > 0) & (distance <= 0.0300001)))
+        np.testing.assert_allclose(np.linalg.norm(normals, axis=1), 1)
+        # Keep tiny components from collapsing even when larger parts move.
+        points = np.vstack([points, points[:4] * 0.001 + 2])
+        faces = np.vstack([faces, (faces % 4) + 5])
+        xyz, _ = tripo.smooth_geometry(points, faces, 9)
+        def area(coords):
+            a, b, c = coords[faces].transpose(1, 0, 2)
+            return np.cross(b - a, c - a)
+        original = area(points)
+        self.assertTrue((np.sum(original * area(xyz), axis=1) >=
+                         0.1 * np.sum(original * original, axis=1)).all())
+        raw = pack(self.doc, self.blob)
+        with self.assertRaisesRegex(ValueError, "closed"):
+            tripo.generate(raw, 10, smooth=1)
+        with self.assertRaisesRegex(ValueError, "smoothing passes"):
+            tripo.generate(raw, 10, smooth=13)
+
+    def test_largest_component_across_atlas_seams(self):
+        points = np.array([[0, 0, 0], [1, 0, 0], [0, 1, 0],
+                           [0, 0, 0], [0, 1, 0], [0, 0, 1],
+                           [5, 0, 0], [6, 0, 0], [6, 1, 0]], dtype="<f4")
+        # A detached triangle comes first, then two triangles sharing
+        # identical positions but with different attribute indices.
+        faces = np.array([[6, 7, 8], [0, 1, 2], [3, 4, 5]], dtype="<u2")
+        np.testing.assert_array_equal(tripo.largest_component(points, faces), faces[1:])
+        np.testing.assert_array_equal(tripo.largest_component(points, faces[:2]), faces[:1])
+        xyz, ids = points.tobytes(), faces.tobytes()
+        self.doc["buffers"] = [{"byteLength": len(xyz) + len(ids)}]
+        self.doc["bufferViews"] = [{"buffer": 0, "byteLength": len(xyz)},
+                                   {"buffer": 0, "byteOffset": len(xyz), "byteLength": len(ids)}]
+        self.doc["accessors"] = [
+            {"bufferView": 0, "count": 9, "componentType": 5126, "type": "VEC3"},
+            {"bufferView": 1, "count": 9, "componentType": 5123, "type": "SCALAR"}]
+        self.doc["meshes"] = [{"primitives": [{"attributes": {"POSITION": 0}, "indices": 1}]}]
+        for field in ("materials", "textures", "images", "samplers"):
+            del self.doc[field]
+        raw = pack(self.doc, xyz + ids)
+        before, _, _, _, _ = tripo.mesh_data(tripo.Glb(raw))
+        self.assertEqual(len(before), 9)
+        data, ids, _, total, seams = tripo.mesh_data(
+            tripo.Glb(raw), weld_seams=True, keep_largest=True)
+        self.assertEqual((len(data), len(ids), total, len(seams)), (4, 6, 3, 2))
+        self.assertLess(data[:, 0].max(), 2)
+        generated = tripo.generate(raw, 2, weld_seams=True, keep_largest=True,
+                                   fit_bob_depth=True)
+        self.assertIn("largest component per primitive, Bob depth/height", generated)
+
+    def test_depth_fit_preserves_front_and_transforms_all_normals(self):
+        data = np.zeros((2, 14))
+        data[:, :6] = [[0, 0, -0.5, 0.6, 0, 0.8], [1, 1.8, 0.5, 0, 0.8, 0.6]]
+        original = data.copy()
+        sample = np.zeros(10)
+        sample[7:] = [0.8, 0, 0.6]
+        ratio = tripo.bob_depth_ratio(2)
+        self.assertGreater(ratio, 0)
+        self.assertNotEqual(ratio, tripo.bob_depth_ratio(10))
+        tripo.fit_depth(data, [(0, sample)], ratio)
+        np.testing.assert_array_equal(data[:, :2], original[:, :2])
+        self.assertAlmostEqual(np.ptp(data[:, 2]) / 1.8, ratio)
+        np.testing.assert_allclose(np.linalg.norm(data[:, 3:6], axis=1), 1)
+        self.assertAlmostEqual(np.linalg.norm(sample[7:]), 1)
+        self.assertAlmostEqual(data[0, 5] / data[0, 3], (0.8/0.6) / (1.8 * ratio))
+        self.assertAlmostEqual(sample[9] / sample[7], (0.6/0.8) / (1.8 * ratio))
+        with self.assertRaisesRegex(ValueError, "zero depth"):
+            tripo.generate(pack(self.doc, self.blob), 2, fit_bob_depth=True)
 
     def test_instances_and_materials(self):
         self.doc["nodes"][0]["children"].append(2)

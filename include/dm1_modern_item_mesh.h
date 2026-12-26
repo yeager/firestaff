@@ -1,0 +1,14 @@
+#ifndef DM1_MODERN_ITEM_MESH_H
+#define DM1_MODERN_ITEM_MESH_H
+#include "dm1_modern_creature_mesh.h"
+#include "memory_dungeon_dat_pc34_compat.h"
+/* Static item exports share the bounded GLB surface layout used by creatures. */
+typedef DM1ModernCreatureImport DM1ModernItemImport;
+const DM1ModernItemImport *dm1_modern_item_import(unsigned type,unsigned subtype);
+int dm1_modern_item_import_valid(const DM1ModernItemImport *asset);
+/* Catalog entries and backing arrays must have static immutable lifetime. */
+const DM1ModernItemImport *dm1_modern_item_import_checked(unsigned type,unsigned subtype);
+/* Caller must also match the F0115 receipt's map, square and cell to this Thing. */
+int dm1_modern_item_identity(const struct DungeonThings_Compat *things,
+    unsigned short thing,int graphic,unsigned *type,unsigned *subtype);
+#endif

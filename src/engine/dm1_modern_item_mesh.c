@@ -1,0 +1,47 @@
+#include "dm1_modern_item_mesh.h"
+#include <math.h>
+int dm1_modern_item_import_valid(const DM1ModernItemImport *a)
+{
+    if(!a||!a->rest||!a->materials||!a->surfaces||!a->corners||
+       !a->materialCount||a->materialCount>DM1_MODERN_CREATURE_MATERIALS||
+       !a->surfaceCount||a->surfaceCount>65535u)return 0;
+    const DM1ModernCreatureMesh *m=a->rest;
+    if(!m->vertexCount||m->vertexCount>DM1_MODERN_CREATURE_MAX_VERTICES||
+       !m->indexCount||m->indexCount>DM1_MODERN_CREATURE_MAX_INDICES||
+       m->indexCount%3u)return 0;
+    for(unsigned i=0;i<a->materialCount;i++){
+        const DM1ModernCreatureMaterial *mat=&a->materials[i];
+        if(!isfinite(mat->roughness)||!isfinite(mat->metallic))return 0;
+        for(int c=0;c<3;c++)
+            if(!isfinite(mat->baseColor[c])||!isfinite(mat->emissive[c]))return 0;
+    }
+    for(unsigned i=0;i<m->vertexCount;i++){
+        const DM1ModernCreatureVertex *v=&m->vertices[i];
+        if(v->material>=a->materialCount||!isfinite(v->x)||!isfinite(v->y)||
+           !isfinite(v->z)||!isfinite(v->nx)||!isfinite(v->ny)||!isfinite(v->nz)||
+           !isfinite(v->roughness))return 0;
+    }
+    for(unsigned i=0;i<m->indexCount;i++){
+        if(m->indices[i]>=m->vertexCount||a->corners[i]>=a->surfaceCount)return 0;
+        const DM1ModernCreatureSurface *s=&a->surfaces[a->corners[i]];
+        if(!isfinite(s->u)||!isfinite(s->v)||!isfinite(s->roughness)||
+           !isfinite(s->metallic)||!isfinite(s->baseColor[0])||
+           !isfinite(s->baseColor[1])||!isfinite(s->baseColor[2]))return 0;
+    }
+    return 1;
+}
+
+const DM1ModernItemImport *dm1_modern_item_import_checked(unsigned type,unsigned subtype)
+{
+    /* Render-thread cache. Catalog data is immutable and validation scans
+     * every index and surface, so perform it once per identity. */
+    static const DM1ModernItemImport *entries[11][58];
+    static unsigned char checked[11][58];
+    if(type<5u||type>10u||subtype>=58u)return 0;
+    if(!checked[type][subtype]){
+        const DM1ModernItemImport *asset=dm1_modern_item_import(type,subtype);
+        entries[type][subtype]=dm1_modern_item_import_valid(asset)?asset:0;
+        checked[type][subtype]=1u;
+    }
+    return entries[type][subtype];
+}

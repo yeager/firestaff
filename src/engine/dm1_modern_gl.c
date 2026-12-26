@@ -1,3 +1,4 @@
+#include "dm1_modern_item_mesh.h"
 #include "dm1_modern_gl.h"
 #include "dm1_modern_door_bitmap.h"
 #include "csb_v22_mummy_mesh.h"
@@ -1281,13 +1282,27 @@ static int append_creature_mesh(const Dm1ModernScene *scene,
     p->sourceMaskX+p->sprite.width>224||
     p->sourceMaskY+p->sprite.height>169||
     p->sprite.width>224||p->sprite.height>136)return 0;
- const DM1ModernCreatureImport *asset=dm1_modern_creature_import(p->sourceCreatureType);
- mesh=dm1_creature_cached_mesh(p->sourceCreatureType,p->creaturePhase,p->creatureAttack);
+ Dm1ModernPrimitive itemPose;
+ const DM1ModernCreatureImport *asset;
+ if(p->sourceItemMesh){
+  if(p->kind!=DM1_MODERN_ITEM||p->sourceCreatureMesh||p->sourceItemFacing>3u)return 0;
+  asset=dm1_modern_item_import_checked(p->sourceItemType,p->sourceItemSubtype);
+  if(!asset)return 0;
+  itemPose=*p;itemPose.sourceCreatureFacing=p->sourceItemFacing;
+  itemPose.hasPreviousCreaturePose=0;p=&itemPose;
+  mesh=asset->rest;
+ }else{
+  asset=dm1_modern_creature_import(p->sourceCreatureType);
+  mesh=dm1_creature_cached_mesh(p->sourceCreatureType,p->creaturePhase,p->creatureAttack);
+ }
  if(!mesh||mesh->indexCount>(unsigned)(list->capacity-list->count))return 0;
  scale=dm1_creature_horizontal_scale(mesh,p->width);
  if(scale<=0.0f)goto done;
  articulated=dm1_creature_previous_pose(p,mesh,&previous,&prior,&previousScale);
- for(unsigned i=0;i<DM1_MODERN_CREATURE_MATERIALS;i++)
+ if(p->sourceItemMesh){
+  memset(materials,0,sizeof(materials));
+  memcpy(materials,asset->materials,asset->materialCount*sizeof(materials[0]));
+ }else for(unsigned i=0;i<DM1_MODERN_CREATURE_MATERIALS;i++)
   if(!dm1_modern_creature_material(p->sourceCreatureType,(int)i,&materials[i]))goto done;
  vertices=malloc((size_t)mesh->vertexCount*sizeof(*vertices));
  if(!vertices)goto done;
@@ -1332,6 +1347,9 @@ static int append_creature_mesh(const Dm1ModernScene *scene,
     unsigned sample=asset->corners[i+k];
     if(sample>=asset->surfaceCount)goto done;
     const DM1ModernCreatureSurface *surface=asset->surfaces+sample;
+    float normal[3];
+    dm1_creature_surface_normal(p,mesh,surface,scale,normal);
+    triangle[k].nx=normal[0];triangle[k].ny=normal[1];triangle[k].nz=normal[2];
     triangle[k].r=surface->baseColor[0];triangle[k].g=surface->baseColor[1];
     triangle[k].b=surface->baseColor[2];
     triangle[k].u=surface->u;triangle[k].v=surface->v;
@@ -1368,8 +1386,8 @@ static int build_primitives(const Dm1ModernScene *scene,
               p->sprite.strideBytes>=p->sprite.width*4?(float)i:-1.0f;
   if(p->materialId>=DM1_MODERN_MATERIAL_CAPACITY||p->width<=0.0f||p->height<=0.0f)
    return 0;
-  if(p->sourceCreatureMesh){
-   if(p->kind!=DM1_MODERN_CREATURE||
+  if(p->sourceCreatureMesh||p->sourceItemMesh){
+   if((p->sourceCreatureMesh&&p->kind!=DM1_MODERN_CREATURE)||
       !append_creature_mesh(scene,p,layer,list))return 0;
    continue;
   }
