@@ -958,7 +958,7 @@ int csb_v22_gl_viewport_draw(
     CSB_V22_SceneThing d0c_effects[CSB_V22_SCENE_MAX_THINGS];
     int d0c_count = 0;
     int d0c_fluxcage = 0;
-    int d0c_teleporter;
+    int d0c_teleporter, d1c_teleporter;
     CSB_V22_GLActorDraw actor_draws[CSB_V22_GL_MAX_ACTORS];
     CSB_V22_LiveMaterialF31 *next = NULL;
     const CSB_V22_LiveMaterialF31 *material;
@@ -1012,11 +1012,44 @@ int csb_v22_gl_viewport_draw(
      * F0115 and its fluxcage field. F0172 hides closed teleporters. */
     d0c_teleporter = snapshot.cells[0].square_type == 5 &&
         (snapshot.cells[0].raw_square & 12) == 12;
-    if (d0c_count || d0c_teleporter) {
+    d1c_teleporter = snapshot.cells[3].square_type == 5 &&
+        (snapshot.cells[3].raw_square & 12) == 12;
+    if (d1c_teleporter) {
+        /* F0124 draws D1C before F0125-F0127. A late screen overlay
+         * is safe only when those nearer squares are empty corridors. */
+        for (int square = 0; square < 3; ++square)
+            if (snapshot.cells[square].square_type != 1)
+                return reject_frame(state);
+        for (int item = 0; item < drawable_things.count; ++item)
+            if (drawable_things.items[item].view_square < 3)
+                return reject_frame(state);
+    }
+    /* These fields are composited from F0133 below. Remove the provisional
+     * 3D planes so transparent source pixels reveal the underlying scene. */
+    {
+        int kept = 0;
+        for (int quad = 0; quad < mesh.quad_count; ++quad) {
+            const CSB_V22_MeshQuad *current_quad = &mesh.quads[quad];
+            if (current_quad->surface == CSB_V22_MESH_TELEPORTER_FIELD &&
+                ((d0c_teleporter && current_quad->source_square == 0) ||
+                 (d1c_teleporter && current_quad->source_square == 3)))
+                continue;
+            mesh.quads[kept++] = *current_quad;
+        }
+        mesh.quad_count = kept;
+    }
+    if (d0c_count || d0c_teleporter || d1c_teleporter) {
         uint8_t palette[256][3] = {{0}};
         memcpy(palette, active_palette_rgb6,
                sizeof(state->actor_palette_rgb6));
         memset(state->d0c_overlay, 0, 224u * 136u * 4u);
+        if (d1c_teleporter &&
+            !csb_v22_fmtowns_teleporter_d1c_fill(
+                graphics, graphics_size, (const uint8_t (*)[3])palette,
+                (int)((runtime->tick_count >> 1) & 1u),
+                (int)(runtime->tick_count & 31u),
+                state->d0c_overlay, 224u * 136u * 4u))
+            return reject_frame(state);
         /* F0115 restarts the Thing list for explosions and blits each
          * pattern in list order. Build the combined layer before drawing
          * so an unsupported later effect cannot partially modify output. */
@@ -1147,7 +1180,7 @@ int csb_v22_gl_viewport_draw(
         state->healthy = 0;
         return reject_frame(state);
     }
-    if (d0c_count || d0c_teleporter) {
+    if (d0c_count || d0c_teleporter || d1c_teleporter) {
         /* F31 F0115 draws C004 across the viewport after the square's
          * other Things. This isolated post layer preserves the source
          * opaque/transparent blit; phase is deterministic per game tick

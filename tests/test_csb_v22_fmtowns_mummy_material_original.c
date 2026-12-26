@@ -29,7 +29,7 @@ static uint8_t *read_bounded(const char *path, size_t *size)
 }
 
 static int check_field(const uint8_t *graphics, size_t graphics_size,
-                       const uint8_t palette[256][3], int graphic)
+                       const uint8_t palette[256][3], int graphic, int d1c)
 {
     enum { BYTES = 224 * 136 * 4 };
     uint8_t field[32 * 32], overlay[BYTES];
@@ -40,13 +40,22 @@ static int check_field(const uint8_t *graphics, size_t graphics_size,
     for (int delta = 0; delta < 2; ++delta)
         for (int first = 0; first < 32; ++first) {
             size_t visible = 0;
-            if (!(graphic == 77 ? csb_v22_fmtowns_fluxcage_fill(
+            if (!(d1c ? csb_v22_fmtowns_teleporter_d1c_fill(
+                    graphics, graphics_size, palette, delta, first,
+                    overlay, sizeof(overlay)) : graphic == 77 ? csb_v22_fmtowns_fluxcage_fill(
                     graphics, graphics_size, palette, delta, first,
                     overlay, sizeof(overlay)) : csb_v22_fmtowns_teleporter_fill(
                     graphics, graphics_size, palette, delta, first,
                     overlay, sizeof(overlay)))) return 0;
             for (int p = 0; p < 224 * 136; ++p) {
-                unsigned index = field[(first * 16 + p) % ((59 + delta) * 16)];
+                int x = p % 224, y = p / 224;
+                if (d1c && (x < 32 || x >= 192 || y < 9 || y >= 120)) {
+                    if (overlay[p * 4 + 3] != 0) return 0;
+                    continue;
+                }
+                int position = d1c ? (y - 9) * 160 + x - 32 : p;
+                unsigned index = field[(first * 16 + position) %
+                    (((d1c ? 61 : 59) + delta) * 16)];
                 unsigned alpha = index == 0 || index == 10 ? 0u : 255u;
                 if (index >= 16 || overlay[p * 4 + 3] != alpha) return 0;
                 for (int c = 0; c < 3; ++c) {
@@ -103,8 +112,9 @@ static int build_edition(const char *graphics_path, const char *executable_path,
     if (!graphics || !executable ||
         !csb_v22_fmtowns_base_palette_rgb6(
             executable, executable_size, 0, palette) ||
-        !check_field(graphics, graphics_size, palette, 77) ||
-        !check_field(graphics, graphics_size, palette, 76)) goto cleanup;
+        !check_field(graphics, graphics_size, palette, 77, 0) ||
+        !check_field(graphics, graphics_size, palette, 76, 0) ||
+        !check_field(graphics, graphics_size, palette, 76, 1)) goto cleanup;
     memset(output, 0, 4u * CSB_V22_F31_MUMMY_MAX_RGBA_BYTES);
     for (aspect = 0; aspect < 4; ++aspect) {
         opaque = 0;
