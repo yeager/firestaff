@@ -1,3 +1,13 @@
+## macOS creature rendering test budget
+
+The macOS OpenGL comparison now has a 120-second CTest timeout. Three
+previous passes took 44.58, 52.86 and 57.28 seconds before the first
+attempt of [run 52012539077](https://github.com/yeager/firestaff/actions/runs/52012539077/job/160818054118)
+timed out at 60.05 seconds. The GL test renders every pose on both
+backends. A focused Linux build passed all four creature tests and
+confirmed that the Darwin CMake branch overrides the 60-second default
+only for the GL test. Native macOS timing remains to be verified in CI.
+
 ## Modern front wall hook
 
 Verified all 490 opaque PC34 G268 samples at map 0 (11, 6) facing east.

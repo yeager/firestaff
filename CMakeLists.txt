@@ -81030,6 +81030,11 @@ add_executable(test_dm1_modern_gem_render
             firestaff_dm1_modern_gl firestaff_dm1_modern_creature_mesh SDL3::SDL3)
         add_test(NAME dm1_modern_creature_render_gl COMMAND test_dm1_modern_creature_render_gl)
         set_tests_properties(dm1_modern_creature_render_gl PROPERTIES SKIP_RETURN_CODE 77)
+        if(CMAKE_SYSTEM_NAME STREQUAL "Darwin")
+            # This test renders each pose on both CPU and GL. The macOS
+            # runner already approached 60 s before the second flame sweep.
+            set_tests_properties(dm1_modern_creature_render_gl PROPERTIES TIMEOUT 120)
+        endif()
     endif()
 endif()
 
