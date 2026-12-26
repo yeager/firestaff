@@ -20,4 +20,9 @@ int M11_Dm1ModernProgressiveCompose(const M11_GameViewState *view,
 int M11_Dm1ModernProgressiveComposeWithCreatures(const M11_GameViewState *view,
     const uint8_t *indexed,uint8_t *rgba,size_t capacity,uint64_t *drawMask);
 
+/* Diagnostic masks identify admitted source creature and floor-item draws. */
+int M11_Dm1ModernProgressiveComposeWithObjects(const M11_GameViewState *view,
+    const uint8_t *indexed,uint8_t *rgba,size_t capacity,uint64_t *creatureMask,
+    uint64_t *itemMask);
+
 #endif

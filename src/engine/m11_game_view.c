@@ -1975,6 +1975,10 @@ static M11_Dm1FloorItemHostPresentationReceipt
 static M11_Dm1FloorItemHostPresentationReceipt
     s_m11_dm1_floor_item_draws[M11_DM1_FLOOR_ITEM_DRAW_MAX];
 static unsigned int s_m11_dm1_floor_item_draw_count;
+static int m11_copy_dm1_floor_item_projected_indexed_receipt(
+    const M11_Dm1FloorItemHostPresentationReceipt *receipt,
+    M11_GameViewState *state, unsigned char *pixels, unsigned int capacity,
+    unsigned int *outWidth, unsigned int *outHeight, int *outTransparentColor);
 /* ReDMCSB DUNVIEW.C F0115:4567-4584 iterates each view cell with object,
  * creature, then projectile blits. The same-frame counter records the actual
  * completed cross-lane order, including interleaved cells. */
@@ -2267,12 +2271,19 @@ static uint8_t s_m11_dm1_progressive_door_pixels[224u * 136u];
 /* Zero denotes an unrepresented writer. Other values are the one-based
  * F0115 creature draw ordinal, recorded only at an actual opaque write. */
 static uint8_t s_m11_dm1_progressive_creature_pixels[224u * 136u];
+static uint8_t s_m11_dm1_progressive_item_pixels[224u * 136u];
+static int s_m11_dm1_progressive_item_invalid;
+
 
 static void m11_dm1_progressive_clear(const M11_GameViewState *state,int x,int y)
 {
     if(s_m11_dm1_modern_static_ownership.owner==state &&
        x>=0 && x<224 && y>=0 && y<136)
-        s_m11_dm1_progressive_creature_pixels[(size_t)y*224u+(size_t)x]=0u;
+    {
+        size_t at=(size_t)y*224u+(size_t)x;
+        s_m11_dm1_progressive_creature_pixels[at]=0u;
+        s_m11_dm1_progressive_item_pixels[at]=0u;
+    }
 }
 
 
@@ -68106,6 +68117,9 @@ static void m11_draw_viewport_background(const M11_GameViewState* state,
                sizeof(s_m11_dm1_progressive_door_pixels));
         memset(s_m11_dm1_progressive_creature_pixels, 0,
                sizeof(s_m11_dm1_progressive_creature_pixels));
+        memset(s_m11_dm1_progressive_item_pixels, 0,
+               sizeof(s_m11_dm1_progressive_item_pixels));
+        s_m11_dm1_progressive_item_invalid=0;
         s_m11_dm1_modern_static_ownership.owner = state;
         s_m11_dm1_modern_static_ownership.mapIndex = state->world.party.mapIndex;
         s_m11_dm1_modern_static_ownership.partyX = state->world.party.mapX;
@@ -75298,6 +75312,32 @@ static int m11_draw_item_sprite(const M11_GameViewState* state,
                                          -1, 0, 0);
 }
 
+/* Record the actual projected F0115 opaque writes in source draw order.
+ * This supplemental page never changes the strict ownership page. */
+static void m11_dm1_record_progressive_item(const M11_GameViewState *state,
+    const M11_Dm1FloorItemHostPresentationReceipt *item,unsigned ordinal)
+{
+    static uint8_t pixels[224u*136u];
+    unsigned width=0,height=0;
+    int transparent=-1;
+    if(s_m11_dm1_modern_static_ownership.owner!=state)return;
+    if(ordinal>=M11_DM1_FLOOR_ITEM_DRAW_MAX || m11_is_dm1_media009(state) ||
+       !m11_copy_dm1_floor_item_projected_indexed_receipt(item,
+          (M11_GameViewState *)state,pixels,sizeof(pixels),
+          &width,&height,&transparent)){
+        s_m11_dm1_progressive_item_invalid=1;
+        return;
+    }
+    for(unsigned y=0;y<height;y++)for(unsigned x=0;x<width;x++)
+        if(pixels[y*width+x]!=(uint8_t)transparent){
+            int dx=item->destinationX+(int)x,dy=item->destinationY+(int)y-33;
+            if(dx<0 || dx>=224 || dy<0 || dy>=136)continue;
+            size_t at=(size_t)dy*224u+(unsigned)dx;
+            s_m11_dm1_progressive_creature_pixels[at]=0u;
+            s_m11_dm1_progressive_item_pixels[at]=(uint8_t)(ordinal+1u);
+        }
+}
+
 static int m11_draw_dm1_f0115_floor_item_sprite(
     const M11_GameViewState* state,
     unsigned char* framebuffer,
@@ -75390,10 +75430,13 @@ static int m11_draw_dm1_f0115_floor_item_sprite(
             item->sourceMapY = mapY;
             item->sourceCell = (int)THING_GET_CELL(thing);
             item->drawSequence = ++s_m11_dm1_cross_lane_draw_sequence;
+            m11_dm1_record_progressive_item(state,item,s_m11_dm1_floor_item_draw_count);
             if (s_m11_dm1_floor_item_draw_count <
                 M11_DM1_FLOOR_ITEM_DRAW_MAX)
                 s_m11_dm1_floor_item_draws[
                     s_m11_dm1_floor_item_draw_count++] = *item;
+        } else if(s_m11_dm1_modern_static_ownership.owner==state){
+            s_m11_dm1_progressive_item_invalid=1;
         }
         if (m11_is_dm1_media009(state) &&
             s_m11_dm1_media009_floor_item_projected.owner == state) {
@@ -107666,16 +107709,30 @@ int M11_GameView_CopyDm1ModernProgressiveCreatureOwners(
     return 1;
 }
 
+int M11_GameView_CopyDm1ModernProgressiveItemOwners(
+    const M11_GameViewState *state,uint8_t *pixels,size_t capacity)
+{
+    if(!state || !pixels || capacity<224u*136u ||
+       !m11_dm1_modern_general_static_capture(state) ||
+       !m11_dm1_modern_static_page_current(state) ||
+       s_m11_dm1_progressive_item_invalid ||
+       s_m11_dm1_floor_item_draw_count>=M11_DM1_FLOOR_ITEM_DRAW_MAX)return 0;
+    memcpy(pixels,s_m11_dm1_progressive_item_pixels,224u*136u);
+    return 1;
+}
+
 int M11_GameView_CopyDm1ModernProgressiveOwnership(
     const M11_GameViewState *state, uint8_t *pixels, size_t capacity)
 {
     if (!state || !pixels || capacity < 224u * 136u ||
+        s_m11_dm1_progressive_item_invalid ||
         !m11_dm1_modern_general_static_capture(state) ||
         !m11_dm1_modern_static_page_current(state))
         return 0;
     memcpy(pixels, s_m11_dm1_modern_static_ownership.pixels, 224u * 136u);
     for (size_t i = 0; i < 224u * 136u; ++i)
-        if (s_m11_dm1_progressive_door_pixels[i]) pixels[i] = 0u;
+        if (s_m11_dm1_progressive_door_pixels[i] ||
+            s_m11_dm1_progressive_item_pixels[i]) pixels[i] = 0u;
     return 1;
 }
 

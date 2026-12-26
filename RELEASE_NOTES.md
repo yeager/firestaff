@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Preserve reviewed non-weapon floor meshes alongside source-owned creatures in supported partial Modern DM1 scenes.
+
 - Preserve verified volumetric DM1 creatures in supported partial Modern scenes, with source-writer occlusion and original-pixel fallback for unsupported scenes.
 
 - Bind DM2 creature attack dexterity, luck, armor skill, poison and wake

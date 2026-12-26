@@ -15,11 +15,29 @@
 #include "dm1_modern_gl_adapter.h"
 
 static Dm1ModernGlAdapter adapter;
-static int renderCalls, presentCalls, presentSuccess, failPresent;
+static int renderCalls, presentCalls, presentSuccess, failPresent, mixedGeometry;
 static int render_gpu(void *user,const Dm1ModernScene *scene,
     const Dm1ModernCamera *camera,uint64_t revision,Dm1ModernFrame *frame)
 {
     ++renderCalls;
+    int creatures=0,items=0;
+    for(int i=0;i<scene->primitiveCount;i++){
+        creatures+=scene->primitives[i].sourceCreatureMesh!=0;
+        items+=scene->primitives[i].sourceItemMesh!=0;
+    }
+    if(creatures && items){
+        static float hdr[896*544*3],depth[896*544],normal[896*544*3],velocity[896*544*2];
+        static uint16_t ids[896*544];
+        unsigned creaturePixels=0,itemPixels=0;
+        Dm1ModernFrame cpu={frame->width,frame->height,hdr,depth,normal,velocity,ids};
+        if(frame->width!=896 || frame->height!=544 ||
+           !dm1_modern_scene_render(scene,camera,&cpu))return 0;
+        for(int i=0;i<frame->width*frame->height;i++){
+            creaturePixels+=ids[i]==6u;
+            itemPixels+=ids[i]==13u;
+        }
+        mixedGeometry+=creaturePixels>0 && itemPixels>0;
+    }
     return dm1_modern_gl_adapter_render(user,scene,camera,revision,frame);
 }
 static int present_gpu(void *user,const Dm1ModernScene *scene,
@@ -58,7 +76,7 @@ int main(void)
     const char *archive=getenv("FIRESTAFF_DM1_PC34_ARCHIVE");
     struct stat st;
     static M11_GameViewState view;
-    static uint8_t indexed[320*200],rgba[M11_DM1_PROGRESSIVE_WIDTH*M11_DM1_PROGRESSIVE_HEIGHT*4],owner[224*136],writers[224*136];
+    static uint8_t indexed[320*200],rgba[M11_DM1_PROGRESSIVE_WIDTH*M11_DM1_PROGRESSIVE_HEIGHT*4],owner[224*136],writers[224*136],itemWriters[224*136];
     uint8_t palette[256][3],palette6[256][3];
     unsigned frames=0,sourcePixels=0,modernPixels=0,substitutions=0,meshFrames=0,meshPixels=0,multiFrames=0;
     int result=1;
@@ -85,7 +103,7 @@ int main(void)
             if((view.world.dungeon->tiles[map].squareData[x*m->height+y]>>5)
                 !=DUNGEON_ELEMENT_CORRIDOR) continue;
             for(int dir=0;dir<4;dir++){
-                uint64_t drawMask=0;
+                uint64_t drawMask=0,itemMask=0;
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
                 int priorRenderCalls=renderCalls,priorPresentCalls=presentCalls;
                 int priorPresentSuccess=presentSuccess;
@@ -99,8 +117,10 @@ int main(void)
                         &view,owner,sizeof(owner)) ||
                    !M11_GameView_CopyDm1ModernProgressiveCreatureOwners(
                         &view,writers,sizeof(writers)) ||
-                   !M11_Dm1ModernProgressiveComposeWithCreatures(
-                        &view,indexed,rgba,sizeof(rgba),&drawMask)) goto done;
+                   !M11_GameView_CopyDm1ModernProgressiveItemOwners(
+                        &view,itemWriters,sizeof(itemWriters)) ||
+                   !M11_Dm1ModernProgressiveComposeWithObjects(
+                        &view,indexed,rgba,sizeof(rgba),&drawMask,&itemMask)) goto done;
                 meshFrames+=drawMask!=0;
                 for(int sy=0;sy<136;sy++)for(int sx=0;sx<224;sx++){
                     const uint8_t *pixel=rgba+((sy+33)*4*M11_DM1_PROGRESSIVE_WIDTH+sx*4)*4;
@@ -108,7 +128,9 @@ int main(void)
                     int diff=memcmp(pixel,palette[ix],3)!=0;
                     if(!owner[sy*224+sx]){
                         unsigned writer=writers[sy*224+sx];
-                        if(writer && writer<=64 && (drawMask & (UINT64_C(1)<<(writer-1)))){
+                        unsigned itemWriter=itemWriters[sy*224+sx];
+                        if((writer && writer<=64 && (drawMask & (UINT64_C(1)<<(writer-1)))) ||
+                           (itemWriter && itemWriter<=64 && (itemMask & (UINT64_C(1)<<(itemWriter-1))))){
                             meshPixels++; continue;
                         }
                         sourcePixels++;
@@ -136,7 +158,9 @@ int main(void)
                         goto done;
                     for(int sy=0;sy<136;sy++)for(int sx=0;sx<224;sx++)
                         if(!owner[sy*224+sx] && !(writers[sy*224+sx] &&
-                            (drawMask & (UINT64_C(1)<<(writers[sy*224+sx]-1))))){
+                            (drawMask & (UINT64_C(1)<<(writers[sy*224+sx]-1)))) &&
+                            !(itemWriters[sy*224+sx] &&
+                            (itemMask & (UINT64_C(1)<<(itemWriters[sy*224+sx]-1))))){
                             const uint8_t *pixel=rgba+((sy+33)*4*
                                 M11_DM1_PROGRESSIVE_WIDTH+sx*4)*4;
                             if(memcmp(pixel,palette[expected_source(indexed,owner,sx,sy,0,0)],3))
@@ -148,14 +172,16 @@ int main(void)
                     gpuTest=0;
                 }
 #endif
-                if(drawMask){
+                if(drawMask || itemMask){
                     uint64_t rejected=UINT64_MAX;
                     /* An unsupported overlay must retain every original
                      * creature pixel even when the previous page was valid. */
                     unsigned savedEye=view.world.lifecycle.status.thievesEyeCount;
                     view.world.lifecycle.status.thievesEyeCount=1;
-                    if(!M11_Dm1ModernProgressiveComposeWithCreatures(
-                        &view,indexed,rgba,sizeof(rgba),&rejected) || rejected)
+                    uint64_t rejectedItem=UINT64_MAX;
+                    if(!M11_Dm1ModernProgressiveComposeWithObjects(
+                        &view,indexed,rgba,sizeof(rgba),&rejected,&rejectedItem) ||
+                        rejected || rejectedItem)
                         goto done;
                     for(int sy=0;sy<136;sy++)for(int sx=0;sx<224;sx++)
                         if(!owner[sy*224+sx]){
@@ -210,6 +236,76 @@ int main(void)
         }
         if((seen & 15u)!=15u)goto done;
         multiFrames++;
+    }
+    /* Original PC34 map 2 has a non-weapon item alongside a four-member
+     * group. Check actual final writer ownership and both presentation paths. */
+    view.world.party.mapIndex=2;view.world.newPartyMapIndex=2;
+    view.world.party.mapX=28;view.world.party.mapY=11;view.world.party.direction=3;
+    M11_GameView_Draw(&view,indexed,320,200);
+    {
+        uint64_t creatures=0,items=0;
+        M11_Dm1FloorItemHostPresentationReceipt receipt;
+        static uint8_t projected[224*136*4];
+        unsigned width=0,height=0,owned=0,changed=0;
+        if(!M11_Render_CopyIndexedPaletteRgb8(palette) ||
+           !M11_GameView_CopyDm1ModernProgressiveOwnership(&view,owner,sizeof(owner)) ||
+           !M11_GameView_CopyDm1ModernProgressiveCreatureOwners(&view,writers,sizeof(writers)) ||
+           !M11_GameView_CopyDm1ModernProgressiveItemOwners(&view,itemWriters,sizeof(itemWriters)) ||
+           !M11_GameView_CopyDm1FloorItemDrawProjectedRgba(&view,0,&receipt,
+                projected,sizeof(projected),&width,&height) ||
+           !M11_Dm1ModernProgressiveComposeWithObjects(&view,indexed,rgba,sizeof(rgba),
+                &creatures,&items) || (creatures&15u)!=15u || !(items&1u)) goto done;
+        for(int sy=0;sy<136;sy++)for(int sx=0;sx<224;sx++){
+            unsigned at=sy*224+sx;
+            if(itemWriters[at]==1){
+                int x=sx-receipt.destinationX,y=sy+33-receipt.destinationY;
+                if(owner[at] || writers[at] || x<0 || y<0 ||
+                   (unsigned)x>=width || (unsigned)y>=height) goto done;
+                const uint8_t *p=projected+((unsigned)y*width+(unsigned)x)*4;
+                if(p[3]!=255 || memcmp(p,palette[indexed[(sy+33)*320+sx]],3)) goto done;
+                const uint8_t *out=rgba+((sy+33)*4*M11_DM1_PROGRESSIVE_WIDTH+sx*4)*4;
+                changed+=memcmp(out,p,3)!=0;owned++;
+            }else if(!owner[at] &&
+                !(writers[at] && (creatures & (UINT64_C(1)<<(writers[at]-1)))) &&
+                !(itemWriters[at] && (items & (UINT64_C(1)<<(itemWriters[at]-1))))){
+                const uint8_t *out=rgba+((sy+33)*4*M11_DM1_PROGRESSIVE_WIDTH+sx*4)*4;
+                for(int yy=0;yy<4;yy++)for(int xx=0;xx<4;xx++)
+                    if(memcmp(out+(yy*M11_DM1_PROGRESSIVE_WIDTH+xx)*4,
+                        palette[expected_source(indexed,owner,sx,sy,xx/2,yy/2)],3))
+                        goto done;
+            }
+        }
+        if(!owned || !changed) goto done;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU")){
+            int beforeRender=renderCalls,beforePresent=presentSuccess;
+            uint64_t gpuCreatures=0,gpuItems=0;
+            dm1_modern_backend_register_materials(render_gpu,&adapter);
+            dm1_modern_backend_register_present(present_gpu,&adapter);
+            failPresent=0;
+            if(!M11_Dm1ModernProgressiveComposeWithObjects(&view,indexed,rgba,sizeof(rgba),
+                &gpuCreatures,&gpuItems) || gpuCreatures!=creatures || gpuItems!=items ||
+                renderCalls!=beforeRender+1 || presentSuccess!=beforePresent+1 ||
+                !mixedGeometry) goto done;
+            failPresent=1;
+            if(!M11_Dm1ModernProgressiveComposeWithObjects(&view,indexed,rgba,sizeof(rgba),
+                &gpuCreatures,&gpuItems) || gpuCreatures!=creatures || gpuItems!=items ||
+                renderCalls!=beforeRender+2 || presentSuccess!=beforePresent+1) goto done;
+            failPresent=0;
+            dm1_modern_backend_register_materials(NULL,NULL);
+            dm1_modern_backend_register_present(NULL,NULL);
+            dm1_modern_gl_adapter_destroy(&adapter);
+        }
+#endif
+    }
+    /* Weapons remain source pixels even if their source identity is valid. */
+    view.world.party.mapIndex=1;view.world.newPartyMapIndex=1;
+    view.world.party.mapX=7;view.world.party.mapY=5;view.world.party.direction=1;
+    M11_GameView_Draw(&view,indexed,320,200);
+    {
+        uint64_t creatures=0,items=UINT64_MAX;
+        if(!M11_Dm1ModernProgressiveComposeWithObjects(&view,indexed,rgba,sizeof(rgba),
+             &creatures,&items) || items) goto done;
     }
     if(frames && sourcePixels && modernPixels && substitutions && meshFrames && meshPixels && multiFrames){
         printf("PASS PC34 partial Modern frames=%u source=%u relit=%u EPX=%u meshFrames=%u meshPixels=%u multi=%u\n",

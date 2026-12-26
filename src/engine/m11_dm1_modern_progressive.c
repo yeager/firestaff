@@ -1,6 +1,7 @@
 #include "m11_dm1_modern_progressive.h"
 #include "dm1_modern_scene.h"
 #include "dm1_modern_creature_mesh.h"
+#include "dm1_modern_item_mesh.h"
 #include "dm1_v1_dungeon_thing_data_pc34_compat.h"
 #include "memory_dungeon_dat_pc34_compat.h"
 #include "dm1_modern_hdri.h"
@@ -57,7 +58,6 @@ static int progressive_creature_scope(const M11_GameViewState *view,
     static const int dx[4]={0,1,0,-1},dy[4]={-1,0,1,0};
     int direction=view->world.party.direction&3;
     if(!things || view->world.lifecycle.status.thievesEyeCount ||
-       M11_GameView_GetDm1FloorItemDrawCount() ||
        M11_GameView_GetDm1ProjectileDrawCount() ||
        M11_GameView_GetDm1ProjectileDrawOverflow()) return 0;
     for(int y=0;y<map->height;y++)for(int x=0;x<map->width;x++){
@@ -82,7 +82,9 @@ static int progressive_creature_scope(const M11_GameViewState *view,
                    index>=(unsigned)things->doorCount ||
                    things->doors[index].button || things->doors[index].ornamentOrdinal)
                     return 0;
-            }else if(type!=THING_TYPE_GROUP) return 0;
+            }else if(type!=THING_TYPE_GROUP &&
+                !(element==DUNGEON_ELEMENT_CORRIDOR &&
+                  type>=THING_TYPE_WEAPON && type<=THING_TYPE_JUNK)) return 0;
             thing=F0512_DUNGEON_GetThingNext_Compat(things,thing);
         }
         if(guard==64)return 0;
@@ -210,11 +212,110 @@ fail:
     return 0;
 }
 
+/* Bind only reviewed non-weapon floor meshes. The final source writer page
+ * protects overlapping creatures, other items and unrepresented objects. */
+static int progressive_bind_items(const M11_GameViewState *view,
+    const struct DungeonDatState_Compat *dungeon,
+    const struct DungeonMapDesc_Compat *map,const Dm1ModernCamera *camera,
+    Dm1ModernScene *scene,const uint8_t *indexed,const uint8_t palette[256][3],
+    uint8_t *writers,uint8_t *bound)
+{
+    static uint8_t arena[SOURCE_W*SOURCE_H*4*8];
+    static uint8_t masks[64][SOURCE_W*SOURCE_H*4];
+    static const int dx[4]={0,1,0,-1},dy[4]={-1,0,1,0};
+    const struct DungeonThings_Compat *things=view->world.things;
+    unsigned count=M11_GameView_GetDm1FloorItemDrawCount(),used=0,meshes=0;
+    int direction=view->world.party.direction&3,initial=scene->primitiveCount;
+    memset(bound,0,64);
+    if(!count || count>=64 || !things ||
+       !M11_GameView_CopyDm1ModernProgressiveItemOwners(view,writers,
+                                                         SOURCE_W*SOURCE_H))
+        return 0;
+    for(unsigned ordinal=0;ordinal<count;ordinal++){
+        M11_Dm1FloorItemHostPresentationReceipt item;
+        unsigned width=0,height=0,type,subtype;
+        int visible=0,forward;
+        for(unsigned i=0;i<SOURCE_W*SOURCE_H;i++)
+            if(writers[i]==ordinal+1u){visible=1;break;}
+        if(!visible)continue;
+        if(used>=sizeof(arena) ||
+           !M11_GameView_CopyDm1FloorItemDrawProjectedRgba(
+              (M11_GameViewState *)view,ordinal,&item,arena+used,
+              (unsigned)(sizeof(arena)-used),&width,&height) ||
+           !item.valid || !item.floorItemLane || !item.sourceThing ||
+           item.sourceMapIndex!=view->world.party.mapIndex ||
+           item.sourceMapX<0 || item.sourceMapX>=map->width ||
+           item.sourceMapY<0 || item.sourceMapY>=map->height ||
+           item.sourceCell!=(int)THING_GET_CELL(item.sourceThing) ||
+           item.destinationX<0 || item.destinationY<VIEW_Y ||
+           !width || !height || item.destinationW!=(int)width ||
+           item.destinationH!=(int)height ||
+           width>(unsigned)(SOURCE_W-item.destinationX) ||
+           height>(unsigned)(VIEW_Y+SOURCE_H-item.destinationY))goto fail;
+        /* Weapons deliberately retain their original presentation. */
+        if(THING_GET_TYPE(item.sourceThing)==THING_TYPE_WEAPON ||
+           !dm1_modern_item_identity(things,item.sourceThing,item.graphicsId,
+                                     &type,&subtype) ||
+           !dm1_modern_item_import_checked(type,subtype))continue;
+        unsigned short thing=F0511_DUNGEON_GetSquareFirstThing_Compat(
+            dungeon,things,view->world.party.mapIndex,item.sourceMapX,item.sourceMapY);
+        int found=0;
+        for(int guard=0;guard<64 && thing!=THING_NONE && thing!=THING_ENDOFLIST;guard++){
+            if(thing==item.sourceThing){found=1;break;}
+            thing=F0512_DUNGEON_GetThingNext_Compat(things,thing);
+        }
+        forward=(item.sourceMapX-view->world.party.mapX)*dx[direction]+
+                (item.sourceMapY-view->world.party.mapY)*dy[direction];
+        if(!found || forward<1 || forward>5)goto fail;
+        for(unsigned i=0;i<SOURCE_W*SOURCE_H;i++)if(writers[i]==ordinal+1u){
+            int x=(int)(i%SOURCE_W)-item.destinationX;
+            int y=(int)(i/SOURCE_W)+VIEW_Y-item.destinationY;
+            if(x<0 || y<0 || (unsigned)x>=width || (unsigned)y>=height)
+                goto fail;
+            const uint8_t *expected=arena+used+((unsigned)y*width+(unsigned)x)*4u;
+            const uint8_t *actual=palette[indexed[(i/SOURCE_W+VIEW_Y)*320u+i%SOURCE_W]];
+            if(expected[3]!=255u || memcmp(expected,actual,3u))goto fail;
+        }
+        Dm1ModernTexture texture={arena+used,(int)width,(int)height,(int)width*4};
+        Dm1ModernPrimitive primitive;
+        if(!dm1_modern_source_creature_from_pc34_rect(camera,
+              (float)forward-(float)ordinal*0.0001f,item.destinationX,
+              item.destinationY,(int)width,(int)height,0,&texture,&primitive))
+            goto fail;
+        primitive.kind=DM1_MODERN_ITEM;
+        primitive.materialId=13;
+        primitive.sourceItemMesh=1u;
+        primitive.sourceItemType=(uint8_t)type;
+        primitive.sourceItemSubtype=(uint8_t)subtype;
+        primitive.sourceItemFacing=(uint8_t)((direction+2)&3);
+        primitive.creatureDrawSequence=item.drawSequence;
+        primitive.sourceMaskX=(int16_t)item.destinationX;
+        primitive.sourceMaskY=(int16_t)item.destinationY;
+        for(unsigned i=0;i<SOURCE_W*SOURCE_H;i++){
+            masks[ordinal][i*4u+0u]=255u;masks[ordinal][i*4u+1u]=255u;
+            masks[ordinal][i*4u+2u]=255u;
+            masks[ordinal][i*4u+3u]=(writers[i]==ordinal+1u ||
+                                     scene->sourceSurfaceOwner[i]!=0u)?255u:0u;
+        }
+        primitive.sourceVisibility=(Dm1ModernTexture){
+            masks[ordinal],SOURCE_W,SOURCE_H,SOURCE_W*4};
+        if(!dm1_modern_scene_add_primitive(scene,&primitive))goto fail;
+        used+=width*height*4u;
+        bound[ordinal]=1u;++meshes;
+    }
+    return (int)meshes;
+fail:
+    scene->primitiveCount=initial;
+    memset(bound,0,64);
+    return 0;
+}
+
 /* This is deliberately separate from full scene admission. The source writer
  * page determines which pixels can be relit. All other pixels are copied
  * from the final source frame after postprocessing, in source draw order. */
-int M11_Dm1ModernProgressiveComposeWithCreatures(const M11_GameViewState *view,
-    const uint8_t *indexed, uint8_t *rgba, size_t capacity,uint64_t *drawMask)
+int M11_Dm1ModernProgressiveComposeWithObjects(const M11_GameViewState *view,
+    const uint8_t *indexed, uint8_t *rgba, size_t capacity,uint64_t *drawMask,
+    uint64_t *itemMask)
 {
     static float hdr[W*H*3], depth[W*H], normals[W*H*3], velocity[W*H*2];
     static float scratch[W*H*3];
@@ -223,6 +324,7 @@ int M11_Dm1ModernProgressiveComposeWithCreatures(const M11_GameViewState *view,
     static uint8_t viewport[W*H*4], base[BASE_W*BASE_H*4];
     static uint8_t sourceEpx[SOURCE_W*SOURCE_H*4];
     static uint8_t creatureWriters[SOURCE_W*SOURCE_H], creatureBound[M11_DM1_CREATURE_DRAW_MAX];
+    static uint8_t itemWriters[SOURCE_W*SOURCE_H], itemBound[64];
     Dm1ModernFrame frame = {W,H,hdr,depth,normals,velocity,ids};
     Dm1ModernPostFx fx = {0.12f,1.0f,0.20f,0.15f,0,0.0f,0.0f,1};
     static Dm1ModernScene scene;
@@ -237,6 +339,7 @@ int M11_Dm1ModernProgressiveComposeWithCreatures(const M11_GameViewState *view,
     const struct DungeonMapTiles_Compat *tiles;
     int mapIndex, direction, gpuPresented=0;
     if(drawMask)*drawMask=0;
+    if(itemMask)*itemMask=0;
     if (!view || !indexed || !rgba || capacity < OUT_W*OUT_H*4u ||
         view->presentationMode != M12_PRESENTATION_V22_MODERN ||
         strcmp(view->sourceId,"dm1") || !(dungeon=view->world.dungeon) ||
@@ -324,6 +427,11 @@ int M11_Dm1ModernProgressiveComposeWithCreatures(const M11_GameViewState *view,
                                   indexed,palette,creatureWriters,creatureBound)){
         for(int c=0;c<3;c++)scene.materials[6].baseColor[c]=1.0f;
     }
+    memset(itemWriters,0,sizeof(itemWriters));
+    memset(itemBound,0,sizeof(itemBound));
+    if(progressive_creature_scope(view,dungeon,map,tiles))
+        progressive_bind_items(view,dungeon,map,&camera,&scene,indexed,palette,
+                               itemWriters,itemBound);
     /* Use the registered GPU presenter when available. It shares the strict
      * presenter's adapter, so reset temporal history for this partial scene.
      * A failed render or present always rebuilds a complete CPU frame. */
@@ -349,7 +457,8 @@ int M11_Dm1ModernProgressiveComposeWithCreatures(const M11_GameViewState *view,
         size_t src=(size_t)(y/SCALE)*SOURCE_W+(unsigned)(x/SCALE);
         size_t dst=((size_t)(y+VIEW_Y*SCALE)*OUT_W+(unsigned)x)*4u;
         if(owner[src] || (creatureWriters[src] &&
-           creatureBound[creatureWriters[src]-1u])) memcpy(rgba+dst,viewport+((size_t)y*W+(unsigned)x)*4u,4u);
+           creatureBound[creatureWriters[src]-1u]) ||
+           (itemWriters[src] && itemBound[itemWriters[src]-1u])) memcpy(rgba+dst,viewport+((size_t)y*W+(unsigned)x)*4u,4u);
         else {
             unsigned index=sourceEpx[(size_t)(y/2)*(SOURCE_W*2)+(unsigned)(x/2)];
             memcpy(rgba+dst,palette[index],3u);
@@ -358,7 +467,16 @@ int M11_Dm1ModernProgressiveComposeWithCreatures(const M11_GameViewState *view,
     }
     if(drawMask)for(unsigned i=0;i<M11_DM1_CREATURE_DRAW_MAX;i++)
         if(creatureBound[i])*drawMask|=UINT64_C(1)<<i;
+    if(itemMask)for(unsigned i=0;i<64;i++)
+        if(itemBound[i])*itemMask|=UINT64_C(1)<<i;
     return 1;
+}
+
+int M11_Dm1ModernProgressiveComposeWithCreatures(const M11_GameViewState *view,
+    const uint8_t *indexed,uint8_t *rgba,size_t capacity,uint64_t *drawMask)
+{
+    return M11_Dm1ModernProgressiveComposeWithObjects(
+        view,indexed,rgba,capacity,drawMask,NULL);
 }
 
 int M11_Dm1ModernProgressiveCompose(const M11_GameViewState *view,

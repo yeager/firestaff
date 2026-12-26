@@ -18,3 +18,17 @@ The optional original-media test uses `FIRESTAFF_DM1_PC34_ARCHIVE`. It checks
 source fallback pixels, stale frames, unsupported overlays and a four-member
 group. The GL variant also checks a successful GPU presentation and forced CPU
 fallback. These checks do not establish coverage for every map or overlay.
+
+## Floor items in partial scenes
+
+The same path records the last opaque F0115 floor-item writer separately from
+creatures. A reviewed non-weapon item can use its existing volumetric mesh
+when the live Thing, source graphic, square and final source color agree.
+Later tracked writes clear the item ownership. Weapons and unreviewed items
+retain the source presentation. Unknown nearby Things, special terrain,
+projectiles and invalid receipts continue to fail closed.
+
+The PC34 test also exercises a mixed four-creature and item scene at map 2
+(28,11), facing west. The GL variant checks that both material classes
+rasterize in the CPU renderer, then exercises GPU presentation and forced
+CPU fallback. A separate weapon pose verifies that no weapon mesh is admitted.

@@ -3854,6 +3854,9 @@ unsigned int M11_GameView_GetDm1FloorItemDrawCount(void);
  * Values are 0 source object, 1 wall, 2 floor, 3 ceiling. */
 int M11_GameView_CopyDm1ModernStaticOwnership(
     const M11_GameViewState *state, uint8_t *pixels, size_t capacity);
+/* One-based F0115 item draw ordinal at each final opaque write. */
+int M11_GameView_CopyDm1ModernProgressiveItemOwners(
+    const M11_GameViewState *state,uint8_t *pixels,size_t capacity);
 /* One-based source creature draw ordinal at each final opaque write.
  * Other writers clear the entry. Requires the same current source frame. */
 int M11_GameView_CopyDm1ModernProgressiveCreatureOwners(
