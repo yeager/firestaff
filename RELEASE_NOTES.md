@@ -21,6 +21,10 @@
 
 - Admit the exact T448 Modern side-wall trial behind explicit settings,
   with source-writer guards and byte-exact CPU fallback on GPU failure.
+- Compose mixed inner D3 CSB fluxcages and teleporters in source order
+  with guarded foreground ownership.
+
+
 - Skip source-page expansion inside the CSB 3D aperture, where the GPU
   owns every output pixel. Original-media composite checks passed.
 

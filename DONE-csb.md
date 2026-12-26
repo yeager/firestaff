@@ -1,3 +1,13 @@
+## CSB mixed inner D3 fields
+
+The F31 3D compositor now handles inner D3 fluxcages alongside
+teleporters in F0116/F0117/F0118 order. F0115 fluxcages precede the
+corresponding teleporter field. The original-media probe checks a left
+fluxcage with a right teleporter and a closed teleporter, in English,
+Japanese and Mesa. Objects in later field squares and nearer geometry
+remain guarded. Field phase offsets are a presentation approximation
+pending a matched source RNG trace.
+
 ## CSB 3D aperture expansion avoidance
 
 The F31 bridge now compares and expands only source-owned HUD spans.

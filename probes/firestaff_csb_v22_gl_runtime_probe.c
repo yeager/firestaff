@@ -4504,6 +4504,46 @@ int main(int argc, char **argv)
                                     field[p + 3u] ? field + p : first + d;
                                 if (memcmp(second + d, expected, 3u)) valid = 0;
                             }
+                        if (valid) {
+                            /* F0116 draws the left fluxcage before F0117
+                             * draws the right teleporter. */
+                            dungeon.raw_data[offsets[12]] =
+                                (uint8_t)(0x20u | (original[12] & 16u));
+                            dungeon.raw_data[offsets[13]] = 0xacu;
+                            valid = csb_v22_fmtowns_d3_field_fill(
+                                graphics, graphics_size, (const uint8_t (*)[3])palette,
+                                0, 1, (int)((runtime->tick_count >> 1) & 1u),
+                                (int)((runtime->tick_count + 1u) & 31u),
+                                tele, 224u * 136u * 4u) &&
+                                csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+                                    initial_palette, view_projection, second,
+                                    pixels, WIDTH * 4, &viewport_quads);
+                            if (valid) for (int y = 0; y < HEIGHT; ++y)
+                                for (int x = 0; x < WIDTH; ++x) {
+                                    size_t p = ((size_t)(y * 136 / HEIGHT) * 224u +
+                                        (size_t)(x * 224 / WIDTH)) * 4u;
+                                    size_t d = ((size_t)y * WIDTH + (size_t)x) * 4u;
+                                    const uint8_t *expected = tele[p + 3u] ? tele + p :
+                                        field[p + 3u] ? field + p : first + d;
+                                    if (memcmp(second + d, expected, 3u)) valid = 0;
+                                }
+                            dungeon.raw_data[offsets[13]] = 0x20u;
+                            dungeon.raw_data[offsets[12]] =
+                                (uint8_t)(0xa0u | (original[12] & 16u));
+                            valid = valid && csb_v22_gl_viewport_draw(
+                                &viewport, profile, runtime, initial_palette,
+                                view_projection, second, pixels, WIDTH * 4,
+                                &viewport_quads);
+                            if (valid) for (int y = 0; y < HEIGHT; ++y)
+                                for (int x = 0; x < WIDTH; ++x) {
+                                    size_t p = ((size_t)(y * 136 / HEIGHT) * 224u +
+                                        (size_t)(x * 224 / WIDTH)) * 4u;
+                                    size_t d = ((size_t)y * WIDTH + (size_t)x) * 4u;
+                                    const uint8_t *expected = field[p + 3u]
+                                        ? field + p : first + d;
+                                    if (memcmp(second + d, expected, 3u)) valid = 0;
+                                }
+                        }
                         free(tele);
                     }
                     group[0] = 0xfeu;
@@ -4757,7 +4797,7 @@ int main(int argc, char **argv)
             valid = csb_v22_fmtowns_outer_field_fill(graphics, graphics_size,
                 (const uint8_t (*)[3])palette, 3, 0, side ? 1 : -1,
                 (int)((runtime->tick_count >> 1) & 1u),
-                (int)(runtime->tick_count & 31u), field, 224u * 136u * 4u);
+                (int)((runtime->tick_count + (unsigned)side) & 31u), field, 224u * 136u * 4u);
             if (valid) for (int y = 0; y < HEIGHT; ++y)
                 for (int x = 0; x < WIDTH; ++x) {
                     size_t p = ((size_t)(y * 136 / HEIGHT) * 224u +
@@ -4789,7 +4829,7 @@ int main(int argc, char **argv)
             valid = csb_v22_fmtowns_d3_field_fill(graphics, graphics_size,
                 (const uint8_t (*)[3])palette, 0, side,
                 (int)((runtime->tick_count >> 1) & 1u),
-                (int)(runtime->tick_count & 31u), field, 224u * 136u * 4u);
+                (int)((runtime->tick_count + (unsigned)part) & 31u), field, 224u * 136u * 4u);
             if (valid) for (int y = 0; y < HEIGHT; ++y)
                 for (int x = 0; x < WIDTH; ++x) {
                     size_t p = ((size_t)(y * 136 / HEIGHT) * 224u +
