@@ -1542,6 +1542,7 @@ int main(int argc, char** argv) {
 #ifdef FIRESTAFF_DM1_MODERN_GL_AVAILABLE
     dm1_modern_backend_register(render_dm1_modern_gl,&dm1ModernGlAdapter);
     dm1_modern_backend_register_materials(render_dm1_modern_gl,&dm1ModernGlAdapter);
+    dm1_modern_backend_register_present_only(render_dm1_modern_gl,&dm1ModernGlAdapter);
     dm1_modern_backend_register_present(present_dm1_modern_gl,&dm1ModernGlAdapter);
     dm1_modern_backend_register_lateral(dm1_modern_gl_adapter_lateral,&dm1LateralGlAdapter);
 #endif
@@ -1550,6 +1551,7 @@ int main(int argc, char** argv) {
     dm1_modern_backend_register_lateral(NULL,NULL);
     dm1_modern_gl_adapter_destroy(&dm1LateralGlAdapter);
     dm1_modern_backend_register_present(NULL,NULL);
+    dm1_modern_backend_register_present_only(NULL,NULL);
     dm1_modern_backend_register_materials(NULL,NULL);
     dm1_modern_backend_register(NULL,NULL);
     dm1_modern_gl_adapter_destroy(&dm1ModernGlAdapter);

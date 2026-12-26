@@ -589,7 +589,7 @@ done:
 }
 
 /* Inventory and dungeon share the same EPX base and source coordinate map. */
-static int progressive_hud(const uint8_t *indexed,uint8_t *rgba,int scale)
+static int progressive_hud(const uint8_t *indexed,uint8_t *rgba,int scale,int skipViewport)
 {
     static uint8_t base[BASE_W*BASE_H*4];
     if(!M11_Render_ExpandEpxIndexedRGBA(indexed,320,200,base,BASE_W*4))return 0;
@@ -597,10 +597,12 @@ static int progressive_hud(const uint8_t *indexed,uint8_t *rgba,int scale)
     for(int y=0;y<BASE_H;y++){
         uint8_t *row=rgba+(size_t)y*repeat*stride;
         const uint8_t *src=base+(size_t)y*BASE_W*4u;
-        for(int x=0;x<BASE_W;x++)
+        int first=skipViewport && y>=VIEW_Y*2 && y<(VIEW_Y+SOURCE_H)*2?SOURCE_W*2:0;
+        for(int x=first;x<BASE_W;x++)
             for(int k=0;k<repeat;k++)
                 memcpy(row+(x*repeat+k)*4u,src+x*4u,4u);
-        for(int k=1;k<repeat;k++)memcpy(row+(size_t)k*stride,row,stride);
+        for(int k=1;k<repeat;k++)memcpy(row+(size_t)k*stride+(size_t)first*repeat*4u,
+            row+(size_t)first*repeat*4u,(size_t)(BASE_W-first)*repeat*4u);
     }
     return 1;
 }
@@ -686,7 +688,7 @@ static int progressive_inventory(const M11_GameViewState *view,const uint8_t *in
         if(l>=r||t>=b)continue;
         const InventoryModel *model=inventory_model(type,sub,scene,storage,ids,viewport);
         if(!model)continue;
-        if(!drawn&&!progressive_hud(indexed,rgba,scale))return 0;
+        if(!drawn&&!progressive_hud(indexed,rgba,scale,0))return 0;
         drawn++;
         int w=(r-l+1)*scale,h=(b-t+1)*scale;
         for(int y=0;y<16*scale;y++)for(int x=0;x<16*scale;x++){
@@ -711,6 +713,29 @@ static int progressive_inventory(const M11_GameViewState *view,const uint8_t *in
     return drawn>0;
 }
 
+/* Grow independently so a GPU-only frame never reserves CPU HDR buffers.
+ * Capacities are in pixels and allocations survive a failed growth. */
+static void *progressive_reserve(void *old,size_t *capacity,size_t pixels,
+                                  size_t bytesPerPixel)
+{
+    if(*capacity>=pixels)return old;
+    void *next=realloc(old,pixels*bytesPerPixel);
+    if(next)*capacity=pixels;
+    return next;
+}
+
+static int progressive_cpu_frame(Dm1ModernFrame *frame,float **storage,
+                                  size_t *capacity,size_t pixels)
+{
+    float *next=progressive_reserve(*storage,capacity,pixels,9u*sizeof(float));
+    if(!next)return 0;
+    *storage=next;
+    frame->hdrRgb=next;frame->depth=next+pixels*3u;
+    frame->normalXyz=frame->depth+pixels;
+    frame->velocityXy=frame->normalXyz+pixels*3u;
+    return 1;
+}
+
 /* This is deliberately separate from full scene admission. The source writer
  * page determines which pixels can be relit. All other pixels are copied
  * from the final source frame after postprocessing, in source draw order. */
@@ -726,15 +751,17 @@ int M11_Dm1ModernProgressiveComposeAtScale(const M11_GameViewState *view,
     if(scale>4 &&
        (!dm1_modern_gpu_requested(view->presentationMode,
             getenv("FIRESTAFF_DM1_MODERN_3D"),getenv("FIRESTAFF_DM1_MODERN_GPU")) ||
-        !dm1_modern_backend_can_render_materials() || !dm1_modern_backend_can_present()))
+        (!dm1_modern_backend_can_render_materials() &&
+         !dm1_modern_backend_can_render_present_only()) ||
+        !dm1_modern_backend_can_present()))
         return 0;
     const int SCALE=scale,W=SOURCE_W*scale,H=SOURCE_H*scale;
     const int OUT_W=320*scale,OUT_H=200*scale;
     const size_t pixels=(size_t)W*H;
-    static float *storage;
+    static float *storage,*scratch;
     static uint16_t *ids;
     static uint8_t *viewport,*doorViewport;
-    static size_t allocated;
+    static size_t storageCapacity,scratchCapacity,idCapacity,viewportCapacity,doorCapacity;
     static uint8_t owner[SOURCE_W*SOURCE_H], luminance[SOURCE_W*SOURCE_H];
     static uint8_t sourceEpx[SOURCE_W*SOURCE_H*4];
     static uint8_t creatureWriters[SOURCE_W*SOURCE_H], creatureBound[M11_DM1_CREATURE_DRAW_MAX];
@@ -744,27 +771,22 @@ int M11_Dm1ModernProgressiveComposeAtScale(const M11_GameViewState *view,
     if(itemMask)*itemMask=0;
     if(panelBound)*panelBound=0;
     if(capacity<(size_t)OUT_W*OUT_H*4u)return 0;
-    if(view->inventoryPanelActive&&!dm1_modern_scene_requested(
-           view->presentationMode,getenv("FIRESTAFF_DM1_MODERN_3D")))return 0;
-    size_t needed=view->inventoryPanelActive?448u*272u:pixels;
-    if(allocated<needed){
-        float *newStorage=calloc(needed*12u,sizeof(float));
-        uint16_t *newIds=malloc(needed*sizeof(*ids));
-        uint8_t *newViewport=malloc(needed*4u),*newDoor=malloc(needed*4u);
-        if(!newStorage||!newIds||!newViewport||!newDoor){
-            free(newStorage);free(newIds);free(newViewport);free(newDoor);
-            return 0;
-        }
-        free(storage);free(ids);free(viewport);free(doorViewport);
-        storage=newStorage;ids=newIds;viewport=newViewport;doorViewport=newDoor;
-        allocated=needed;
-    }
     static Dm1ModernScene scene;
-    if(view->inventoryPanelActive)
+    Dm1ModernFrame frame={W,H,NULL,NULL,NULL,NULL,NULL};
+    if(view->inventoryPanelActive){
+        const size_t iconPixels=448u*272u;
+        if(!dm1_modern_scene_requested(view->presentationMode,
+               getenv("FIRESTAFF_DM1_MODERN_3D")) ||
+           !progressive_cpu_frame(&frame,&storage,&storageCapacity,iconPixels))
+            return 0;
+        uint16_t *nextIds=progressive_reserve(ids,&idCapacity,iconPixels,sizeof(*ids));
+        if(!nextIds)return 0;
+        ids=nextIds;
+        uint8_t *nextViewport=progressive_reserve(viewport,&viewportCapacity,iconPixels,4u);
+        if(!nextViewport)return 0;
+        viewport=nextViewport;
         return progressive_inventory(view,indexed,rgba,scale,&scene,storage,ids,viewport);
-    float *hdr=storage,*depth=hdr+pixels*3u,*normals=depth+pixels;
-    float *velocity=normals+pixels*3u,*scratch=velocity+pixels*2u;
-    Dm1ModernFrame frame = {W,H,hdr,depth,normals,velocity,ids};
+    }
     Dm1ModernPostFx fx = {0.12f,1.0f,0.20f,0.15f,0,0.0f,0.0f,1};
     static float atriumPixels[DM1_MODERN_ATRIUM_FLOATS];
     static Dm1ModernEnvironment atrium;
@@ -899,26 +921,45 @@ int M11_Dm1ModernProgressiveComposeAtScale(const M11_GameViewState *view,
             mask[i*4u+3u]=admitted?255u:0u;
         }
     }
-    /* Use the registered GPU presenter when available. It shares the strict
-     * presenter's adapter, so reset temporal history for this partial scene.
-     * A failed render or present always rebuilds a complete CPU frame. */
+    {
+        uint8_t *nextViewport=progressive_reserve(viewport,&viewportCapacity,pixels,4u);
+        if(!nextViewport)return 0;
+        viewport=nextViewport;
+    }
+    /* GPU presentation consumes its own attachments. Avoid synchronously
+     * reading back a full material page unless the backend requires it. */
     if(dm1_modern_gpu_requested(view->presentationMode,
             getenv("FIRESTAFF_DM1_MODERN_3D"),getenv("FIRESTAFF_DM1_MODERN_GPU")) &&
-       dm1_modern_backend_can_render_materials() && dm1_modern_backend_can_present() &&
-       dm1_modern_backend_render_materials(&scene,&camera,1u,&frame))
-        gpuPresented=dm1_modern_backend_present(&scene,&camera,viewport,W*4,
-                                                1.0f,&fx,0.0f,1);
+       dm1_modern_backend_can_present()){
+        int rendered=0;
+        if(dm1_modern_backend_can_render_present_only())
+            rendered=dm1_modern_backend_render_present_only(&scene,&camera,1u,W,H);
+        else if(dm1_modern_backend_can_render_materials()){
+            uint16_t *nextIds=progressive_reserve(ids,&idCapacity,pixels,sizeof(*ids));
+            if(!nextIds)return 0;
+            ids=nextIds;frame.materialId=ids;
+            rendered=dm1_modern_backend_render_materials(&scene,&camera,1u,&frame);
+        }
+        if(rendered)
+            gpuPresented=dm1_modern_backend_present(&scene,&camera,viewport,W*4,
+                                                    1.0f,&fx,0.0f,1);
+    }
     /* Large frames require the GPU. Retry at the established scale if the
      * GPU cannot allocate or present the requested target. */
-    if(scale>4 && !gpuPresented){
-        free(storage);free(ids);free(viewport);free(doorViewport);
-        storage=NULL;ids=NULL;viewport=NULL;doorViewport=NULL;allocated=0;
-        return 0;
+    if(scale>4 && !gpuPresented)return 0;
+    if(!gpuPresented){
+        uint16_t *nextIds=progressive_reserve(ids,&idCapacity,pixels,sizeof(*ids));
+        if(!nextIds)return 0;
+        ids=nextIds;frame.materialId=ids;
+        if(!progressive_cpu_frame(&frame,&storage,&storageCapacity,pixels))return 0;
+        float *nextScratch=progressive_reserve(scratch,&scratchCapacity,pixels,
+                                                 3u*sizeof(float));
+        if(!nextScratch)return 0;
+        scratch=nextScratch;
+        if(!dm1_modern_scene_render(&scene,&camera,&frame) ||
+           !dm1_modern_postprocess(&frame,scratch,&fx) ||
+           !dm1_modern_tonemap_rgba8(&frame,viewport,W*4,1.0f))return 0;
     }
-    if(!gpuPresented &&
-       (!dm1_modern_scene_render(&scene,&camera,&frame) ||
-        !dm1_modern_postprocess(&frame,scratch,&fx) ||
-        !dm1_modern_tonemap_rgba8(&frame,viewport,W*4,1.0f))) return 0;
     /* The source panel overlay is shaded through the same PBR scene
      * function on both backends. Only final F0111 writer pixels are copied.
      * GPU presentation stays available for the surrounding scene. */
@@ -926,9 +967,28 @@ int M11_Dm1ModernProgressiveComposeAtScale(const M11_GameViewState *view,
     Dm1ModernPanelSlice doorSlices[2];
     int doorSliceCount=progressive_prepare_door(view,dungeon,map,tiles,&scene,indexed,
                                  doorWriters,doorSlices);
-    if(doorSliceCount){
-        memset(ids,0,pixels*sizeof(*ids));
-        if(dm1_modern_scene_overlay_panel_preview(&scene,&camera,doorSlices,doorSliceCount,&frame)){
+    if(doorSliceCount &&
+       progressive_cpu_frame(&frame,&storage,&storageCapacity,pixels)){
+        uint16_t *nextIds=progressive_reserve(ids,&idCapacity,pixels,sizeof(*ids));
+        if(!nextIds)return 0;
+        ids=nextIds;frame.materialId=ids;
+        uint8_t *nextDoor=progressive_reserve(doorViewport,&doorCapacity,pixels,4u);
+        if(!nextDoor)doorSliceCount=0;
+        else doorViewport=nextDoor;
+        /* Clear only the panel rectangles. Overlay shading writes opaque
+         * texels, and composition never reads IDs outside these bounds. */
+        for(int part=0;part<doorSliceCount;part++){
+            const Dm1ModernPanelSlice *b=&doorSlices[part];
+            for(int y=b->dstY*SCALE;y<(b->dstY+b->height)*SCALE;y++){
+                size_t at=(size_t)y*W+(unsigned)b->dstX*SCALE;
+                size_t count=(size_t)b->width*SCALE;
+                memset(ids+at,0,count*sizeof(*ids));
+                /* Tonemapping visits transparent panel texels as well. A
+                 * GPU-only frame has no initialized CPU HDR page. */
+                if(gpuPresented)memset(frame.hdrRgb+at*3u,0,count*3u*sizeof(float));
+            }
+        }
+        if(doorSliceCount && dm1_modern_scene_overlay_panel_preview(&scene,&camera,doorSlices,doorSliceCount,&frame)){
             /* Tone-map only the panel bounds. The source writer and material
              * IDs below prevent transparent or unrelated samples being used. */
             doorPresented=1;
@@ -937,7 +997,7 @@ int M11_Dm1ModernProgressiveComposeAtScale(const M11_GameViewState *view,
                 for(int y=b->dstY*SCALE;y<(b->dstY+b->height)*SCALE;y++){
                     size_t at=(size_t)y*W+(unsigned)b->dstX*SCALE;
                     Dm1ModernFrame row=frame;
-                    row.width=b->width*SCALE;row.height=1;row.hdrRgb=hdr+at*3u;
+                    row.width=b->width*SCALE;row.height=1;row.hdrRgb=frame.hdrRgb+at*3u;
                     if(!dm1_modern_tonemap_rgba8(&row,doorViewport+at*4u,W*4,1.0f)){
                         doorPresented=0;break;
                     }
@@ -945,31 +1005,66 @@ int M11_Dm1ModernProgressiveComposeAtScale(const M11_GameViewState *view,
             }
         }
     }
-    if(!progressive_hud(indexed,rgba,scale))return 0;
+    if(!progressive_hud(indexed,rgba,scale,1))return 0;
     const int repeat=scale/2;
     progressive_source_epx(sourceEpx,owner,indexed);
+    static uint8_t sourceKind[SOURCE_W*SOURCE_H],runEnd[SOURCE_W*SOURCE_H];
+    uint32_t packedPalette[256];
+    for(int i=0;i<256;i++){
+        uint8_t color[4]={palette[i][0],palette[i][1],palette[i][2],255u};
+        memcpy(&packedPalette[i],color,sizeof(color));
+    }
+    for(int y=0;y<SOURCE_H;y++){
+        size_t row=(size_t)y*SOURCE_W;
+        for(int x=SOURCE_W-1;x>=0;x--){
+            size_t src=row+(unsigned)x;
+            int owned=owner[src] ||
+                (creatureWriters[src] && creatureBound[creatureWriters[src]-1u]) ||
+                (itemWriters[src] && itemBound[itemWriters[src]-1u]);
+            sourceKind[src]=(doorPresented && doorWriters[src])?2u:owned?1u:0u;
+            runEnd[src]=(uint8_t)((x+1<SOURCE_W &&
+                sourceKind[src+1]==sourceKind[src])?runEnd[src+1]:x+1);
+        }
+    }
     for(int y=0;y<H;y++){
         size_t sourceRow=(size_t)(y/SCALE)*SOURCE_W;
         const uint8_t *epx=sourceEpx+(size_t)(y/repeat)*SOURCE_W*2u;
         uint8_t *dst=rgba+(size_t)(y+VIEW_Y*SCALE)*OUT_W*4u;
         size_t row=(size_t)y*W;
-        for(int sx=0;sx<SOURCE_W;sx++){
-            size_t src=sourceRow+(unsigned)sx;
-            int owned=owner[src] || (creatureWriters[src] &&
-                creatureBound[creatureWriters[src]-1u]) ||
-                (itemWriters[src] && itemBound[itemWriters[src]-1u]);
-            for(int k=0;k<SCALE;k++){
-                size_t at=row+(unsigned)(sx*SCALE+k);
-                uint8_t *pixel=dst+(sx*SCALE+k)*4u;
-                if(doorPresented && doorWriters[src] && ids[at]==15u)
-                    memcpy(pixel,doorViewport+at*4u,4u);
-                else if(owned)memcpy(pixel,viewport+at*4u,4u);
-                else {
-                    unsigned index=epx[sx*2+(k>=repeat)];
-                    memcpy(pixel,palette[index],3u);
-                    pixel[3]=255u;
+        for(int sx=0;sx<SOURCE_W;){
+            size_t src=sourceRow+(unsigned)sx,at=row+(unsigned)sx*SCALE;
+            uint8_t *pixel=dst+(size_t)sx*SCALE*4u;
+            int end=runEnd[src];
+            if(sourceKind[src]==1u){
+                memcpy(pixel,viewport+at*4u,(size_t)(end-sx)*SCALE*4u);
+            }else if(sourceKind[src]==2u){
+                for(int x=sx;x<end;x++)for(int k=0;k<SCALE;k++){
+                    size_t pos=row+(unsigned)x*SCALE+(unsigned)k;
+                    size_t offset=(size_t)(x-sx)*SCALE+(unsigned)k;
+                    uint8_t *out=pixel+offset*4u;
+                    if(ids[pos]==15u)memcpy(out,doorViewport+pos*4u,4u);
+                    else if(owner[sourceRow+(unsigned)x] ||
+                       (creatureWriters[sourceRow+(unsigned)x] &&
+                        creatureBound[creatureWriters[sourceRow+(unsigned)x]-1u]) ||
+                       (itemWriters[sourceRow+(unsigned)x] &&
+                        itemBound[itemWriters[sourceRow+(unsigned)x]-1u]))
+                        memcpy(out,viewport+pos*4u,4u);
+                    else{
+                        uint32_t color=packedPalette[epx[x*2+(k>=repeat)]];
+                        memcpy(out,&color,4u);
+                    }
+                }
+            }else{
+                for(int x=sx;x<end;x++){
+                    uint32_t left=packedPalette[epx[x*2]];
+                    uint32_t right=packedPalette[epx[x*2+1]];
+                    for(int k=0;k<repeat;k++){
+                        memcpy(dst+((size_t)x*SCALE+k)*4u,&left,4u);
+                        memcpy(dst+((size_t)x*SCALE+repeat+k)*4u,&right,4u);
+                    }
                 }
             }
+            sx=end;
         }
     }
     if(drawMask)for(unsigned i=0;i<M11_DM1_CREATURE_DRAW_MAX;i++)

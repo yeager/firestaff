@@ -2034,7 +2034,8 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
  state->sourceDetailEnabled=scene->sourceWallTemporal&&scene->sourceWallOrnamentsRgba&&
      scene->sourceSurfaceLuminance?3:scene->sourceSurfaceLuminance?2:scene->sourceSurfaceDetail!=NULL;
  if(readback&&(readback->width!=state->width||readback->height!=state->height||
-    !readback->materialId||
+    (!readback->materialId&&(readback->hdrRgb||readback->depth||
+                            readback->normalXyz||readback->velocityXy))||
     ((!readback->hdrRgb||!readback->depth)&&
      (readback->hdrRgb||readback->depth||readback->normalXyz||readback->velocityXy))))
   return 0;
@@ -2273,7 +2274,7 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
  }
  uniform_integer(g,state->program,"samplePass",state->supersample);
  draw_geometry(g,&list);
- result=!readback||readback_frame(state,readback);
+ result=!readback||!readback->materialId||readback_frame(state,readback);
  if(result&&readback&&readback->hdrRgb)
   result=dm1_modern_contact_shadows(scene,camera,readback);
  if(result){

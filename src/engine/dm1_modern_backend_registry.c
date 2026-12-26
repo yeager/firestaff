@@ -67,3 +67,20 @@ int dm1_modern_backend_lateral(const Dm1ModernScene *scene,
         registeredLateral(registeredLateralUser,scene,camera,revision,width,height,
                           rgba,exposure):0;
 }
+
+static Dm1ModernBackendRender registeredPresentOnly;
+static void *registeredPresentOnlyUser;
+
+void dm1_modern_backend_register_present_only(Dm1ModernBackendRender callback,void *user){
+    registeredPresentOnly=callback;
+    registeredPresentOnlyUser=callback?user:0;
+}
+
+int dm1_modern_backend_can_render_present_only(void){return registeredPresentOnly!=0;}
+
+int dm1_modern_backend_render_present_only(const Dm1ModernScene *scene,
+    const Dm1ModernCamera *camera,uint64_t revision,int width,int height){
+    Dm1ModernFrame frame={width,height,0,0,0,0,0};
+    return registeredPresentOnly&&scene&&camera&&width>0&&height>0?
+        registeredPresentOnly(registeredPresentOnlyUser,scene,camera,revision,&frame):0;
+}

@@ -131,7 +131,7 @@ int dm1_modern_gl_adapter_render(Dm1ModernGlAdapter *adapter,
     /* World-only callers may request presentation without a redundant
      * material-ID readback. Source-owned views still require a frame. */
     ok=dm1_modern_gl_render(&state->backend,scene,camera,
-                           frame->materialId?frame:NULL);
+                           frame->materialId||scene->sourceSurfaceOwner?frame:NULL);
 finish:
     restore_context(previous);
     if(!ok)adapter->unavailable=1;

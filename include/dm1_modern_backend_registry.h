@@ -34,6 +34,12 @@ int dm1_modern_backend_lateral(const Dm1ModernScene *scene,
 void dm1_modern_backend_register(Dm1ModernBackendRender callback,void *user);
 /* Optional renderer supporting material-ID-only readback. */
 void dm1_modern_backend_register_materials(Dm1ModernBackendRender callback,void *user);
+/* Optional GPU-only rendering. The frame carries dimensions and no CPU
+ * output pointers. The caller must present through the same backend. */
+void dm1_modern_backend_register_present_only(Dm1ModernBackendRender callback,void *user);
+int dm1_modern_backend_can_render_present_only(void);
+int dm1_modern_backend_render_present_only(const Dm1ModernScene *scene,
+    const Dm1ModernCamera *camera,uint64_t revision,int width,int height);
 int dm1_modern_backend_can_render_materials(void);
 int dm1_modern_backend_can_present(void);
 int dm1_modern_backend_render_materials(const Dm1ModernScene *scene,

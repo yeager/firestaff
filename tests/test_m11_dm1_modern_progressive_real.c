@@ -108,6 +108,13 @@ static int render_gpu(void *user,const Dm1ModernScene *scene,
     }
     return dm1_modern_gl_adapter_render(user,scene,camera,revision,frame);
 }
+static int render_present_only(void *user,const Dm1ModernScene *scene,
+    const Dm1ModernCamera *camera,uint64_t revision,Dm1ModernFrame *frame)
+{
+    if(!frame || frame->hdrRgb || frame->depth || frame->normalXyz ||
+       frame->velocityXy || frame->materialId)return 0;
+    return render_gpu(user,scene,camera,revision,frame);
+}
 static int present_gpu(void *user,const Dm1ModernScene *scene,
     const Dm1ModernCamera *camera,uint8_t *rgba,int stride,float exposure,
     const Dm1ModernPostFx *post,float weight,int cut)
@@ -618,6 +625,21 @@ int main(void)
             if(!M11_Dm1ModernProgressiveComposeWithObjects(&view,indexed,rgba,sizeof(rgba),
                 &gpuCreatures,&gpuItems) || gpuCreatures!=creatures || gpuItems!=items ||
                 renderCalls!=beforeRender+2 || presentSuccess!=beforePresent+1) goto done;
+            failPresent=0;
+            /* The native GPU-only path must present exactly the same image
+             * as material readback, and recover when presentation fails. */
+            static uint8_t materialReadbackImage[sizeof(rgba)];
+            if(!M11_Dm1ModernProgressiveComposeWithObjects(&view,indexed,rgba,sizeof(rgba),
+                &gpuCreatures,&gpuItems))goto done;
+            memcpy(materialReadbackImage,rgba,sizeof(rgba));
+            dm1_modern_backend_register_present_only(render_present_only,&adapter);
+            if(!M11_Dm1ModernProgressiveComposeWithObjects(&view,indexed,rgba,sizeof(rgba),
+                &gpuCreatures,&gpuItems) ||
+               memcmp(materialReadbackImage,rgba,sizeof(rgba)))goto done;
+            failPresent=1;
+            if(!M11_Dm1ModernProgressiveComposeWithObjects(&view,indexed,rgba,sizeof(rgba),
+                &gpuCreatures,&gpuItems))goto done;
+            dm1_modern_backend_register_present_only(NULL,NULL);
             failPresent=0;checkUnion=0;
             dm1_modern_backend_register_materials(NULL,NULL);
             dm1_modern_backend_register_present(NULL,NULL);
