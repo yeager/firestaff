@@ -3854,6 +3854,11 @@ unsigned int M11_GameView_GetDm1FloorItemDrawCount(void);
  * Values are 0 source object, 1 wall, 2 floor, 3 ceiling. */
 int M11_GameView_CopyDm1ModernStaticOwnership(
     const M11_GameViewState *state, uint8_t *pixels, size_t capacity);
+/* For a current native D1L/R sensor draw, copy the banked indices of
+ * final opaque F0108 writes. Zero denotes another writer. This mask
+ * restricts mesh coverage without changing static surface ownership. */
+int M11_GameView_CopyDm1ModernProgressiveFloorOrnaments(
+    const M11_GameViewState *state,int side,uint8_t *pixels,size_t capacity);
 /* Final opaque F0111 panel writes in the current source viewport. */
 int M11_GameView_CopyDm1ModernProgressiveDoorOwners(
     const M11_GameViewState *state,uint8_t *pixels,size_t capacity);

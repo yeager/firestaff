@@ -61,6 +61,7 @@ static int lateral_gpu(void *user,const Dm1ModernScene *scene,
 }
 static int renderCalls, presentCalls, presentSuccess, failPresent, mixedGeometry;
 static int checkUnion,unionPass;
+static const uint8_t *checkOrnament;
 enum { MIX_SCALE=12, MIX_W=224*MIX_SCALE, MIX_H=136*MIX_SCALE };
 static uint8_t *mixedMaterials;
 static int mixedReadback,mixedPresentOnly;
@@ -110,7 +111,7 @@ static int render_gpu(void *user,const Dm1ModernScene *scene,
         }
         return 1;
     }
-    if(creatures && items){
+    if((creatures && items) || checkOrnament){
         static float hdr[896*544*3],depth[896*544],normal[896*544*3],velocity[896*544*2];
         static uint16_t ids[896*544];
         unsigned creaturePixels=0,itemPixels=0;
@@ -120,6 +121,22 @@ static int render_gpu(void *user,const Dm1ModernScene *scene,
         for(int i=0;i<frame->width*frame->height;i++){
             creaturePixels+=ids[i]==6u;
             itemPixels+=ids[i]==13u;
+        }
+        if(checkOrnament){
+            if(creatures!=1 || items || !creaturePixels || !frame->materialId ||
+               !dm1_modern_gl_adapter_render(user,scene,camera,revision,frame))return 0;
+            const uint8_t *mask=scene->primitives[0].sourceVisibility.rgba8;
+            if(!mask || !scene->sourceSurfaceOwner)return 0;
+            unsigned gpuPixels=0;
+            for(int i=0;i<896*544;i++){
+                unsigned at=(i/896/4)*224+(i%896)/4;
+                gpuPixels+=frame->materialId[i]==6;
+                if(checkOrnament[at] && (scene->sourceSurfaceOwner[at]!=2 ||
+                   mask[at*4+3] || ids[i]==6 || frame->materialId[i]==6))return 0;
+                if(!checkOrnament[at] && scene->sourceSurfaceOwner[at]==2 &&
+                   !mask[at*4+3])return 0;
+            }
+            return gpuPixels>0;
         }
         mixedGeometry+=creaturePixels>0 && itemPixels>0;
     }
@@ -618,6 +635,77 @@ int main(void)
         }
         if((seen & 15u)!=15u)goto done;
         multiFrames++;
+    }
+    /* Map 12 (13,4,N) and (17,15,S) show G617 beside the D1R and
+     * D1L ornaments. Suppress only the sensor's visual ordinal to count
+     * the equal-color writes the source still owns. */
+    for(int side=-1;side<=1;side+=2){
+        static uint8_t plain[320*200],floorMarks[224*136],after[224*136];
+        uint64_t creatures=0,items=0;
+        view.world.party.mapIndex=view.world.newPartyMapIndex=12;
+        view.world.party.mapX=side>0?13:17;
+        view.world.party.mapY=side>0?4:15;
+        view.world.party.direction=side>0?0:2;
+        unsigned short sensor=F0511_DUNGEON_GetSquareFirstThing_Compat(
+            view.world.dungeon,view.world.things,12,side>0?14:18,side>0?3:16);
+        if(sensor!=(side>0?0x0dd0:0x0dcf) || !view.world.things->sensors ||
+           THING_GET_INDEX(sensor)>=(unsigned)view.world.things->sensorCount)goto done;
+        struct DungeonSensor_Compat *record=&view.world.things->sensors[THING_GET_INDEX(sensor)];
+        if(record->ornamentOrdinal!=1)goto done;
+        record->ornamentOrdinal=0;
+        M11_GameView_Draw(&view,plain,320,200);
+        record->ornamentOrdinal=1;
+        M11_GameView_Draw(&view,indexed,320,200);
+        M11_Dm1CreatureHostPresentationReceipt flame={0};
+        M11_GameView_GetDm1CreatureHostPresentationReceipt(&flame);
+        if(!flame.valid || flame.graphicsId!=617 ||
+           !M11_GameView_CopyDm1ModernProgressiveOwnership(&view,owner,sizeof(owner)) ||
+           !M11_GameView_CopyDm1ModernProgressiveCreatureOwners(&view,writers,sizeof(writers)) ||
+           !M11_GameView_CopyDm1ModernProgressiveFloorOrnaments(&view,side,floorMarks,sizeof(floorMarks)) ||
+           !M11_Dm1ModernProgressiveComposeWithObjects(&view,indexed,rgba,sizeof(rgba),
+                &creatures,&items) || creatures!=1 || items ||
+           !M11_GameView_CopyDm1ModernProgressiveOwnership(&view,after,sizeof(after)) ||
+           memcmp(owner,after,sizeof(owner)))goto done;
+        unsigned marked=0,changed=0,covered=0,first=0;
+        for(unsigned i=0;i<224*136;i++){
+            unsigned ix=(i/224+33)*320+i%224;
+            covered+=writers[i]!=0;
+            if(floorMarks[i]){
+                if(writers[i] || owner[i]!=2 || floorMarks[i]!=indexed[ix])goto done;
+                if(!marked)first=ix;
+                marked++;
+            }else if(plain[ix]!=indexed[ix])goto done;
+            changed+=plain[ix]!=indexed[ix];
+        }
+        if(marked!=206 || changed!=179 || covered!=2023)goto done;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU")){
+            int before=presentSuccess;
+            dm1_modern_backend_register_materials(render_gpu,&adapter);
+            dm1_modern_backend_register_present(present_gpu,&adapter);
+            failPresent=0;
+            checkOrnament=floorMarks;
+            if(!M11_Dm1ModernProgressiveComposeWithObjects(&view,indexed,rgba,sizeof(rgba),
+                &creatures,&items) || creatures!=1 || items || presentSuccess!=before+1)goto done;
+            checkOrnament=NULL;
+            dm1_modern_backend_register_materials(NULL,NULL);
+            dm1_modern_backend_register_present(NULL,NULL);
+            dm1_modern_gl_adapter_destroy(&adapter);
+        }
+#endif
+        /* A later untracked pixel, stale pose or central ornament must
+         * keep the creature on its original presentation path. */
+        indexed[first]^=1;
+        if(!M11_Dm1ModernProgressiveComposeWithCreatures(&view,indexed,rgba,sizeof(rgba),
+            &creatures) || creatures)goto done;
+        indexed[first]^=1;
+        view.world.party.mapX++;
+        if(M11_GameView_CopyDm1ModernProgressiveFloorOrnaments(&view,side,after,sizeof(after)))goto done;
+        M11_GameView_Draw(&view,indexed,320,200);
+        if(!M11_Dm1ModernProgressiveComposeWithCreatures(&view,indexed,rgba,sizeof(rgba),
+            &creatures) || creatures)goto done;
+        printf("PC34 G617 verified %u D1%c floor writes including %u same-color pixels\n",
+               marked,side>0?'R':'L',marked-changed);
     }
     /* Original PC34 map 2 has a non-weapon item alongside a four-member
      * group. Check actual final writer ownership and both presentation paths. */

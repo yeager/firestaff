@@ -2277,6 +2277,11 @@ static uint8_t s_m11_dm1_creature_background_item[224u * 136u];
 static uint8_t s_m11_dm1_progressive_item_pixels[224u * 136u];
 static uint8_t s_m11_dm1_progressive_overlay_pixels[224u * 136u];
 static int s_m11_dm1_progressive_item_invalid;
+/* The source floor still owns these pixels for lighting. Track F0108
+ * separately so later meshes respect its opaque writes, even when the
+ * ornament and the floor happen to use the same palette index. */
+static uint8_t s_m11_dm1_progressive_floor_ornaments[224u * 136u];
+static int s_m11_dm1_progressive_side_ordinal[2];
 
 
 static void m11_dm1_progressive_clear(const M11_GameViewState *state,int x,int y)
@@ -2287,6 +2292,7 @@ static void m11_dm1_progressive_clear(const M11_GameViewState *state,int x,int y
         size_t at=(size_t)y*224u+(size_t)x;
         s_m11_dm1_progressive_door_pixels[at]=0u;
         s_m11_dm1_progressive_overlay_pixels[at]=0u;
+        s_m11_dm1_progressive_floor_ornaments[at]=0u;
         s_m11_dm1_progressive_creature_pixels[at]=0u;
         s_m11_dm1_progressive_item_pixels[at]=0u;
     }
@@ -68149,6 +68155,9 @@ static void m11_draw_viewport_background(const M11_GameViewState* state,
         memset(s_m11_dm1_progressive_overlay_pixels, 0,
                sizeof(s_m11_dm1_progressive_overlay_pixels));
         s_m11_dm1_progressive_item_invalid=0;
+        memset(s_m11_dm1_progressive_floor_ornaments,0,
+               sizeof(s_m11_dm1_progressive_floor_ornaments));
+        memset(s_m11_dm1_progressive_side_ordinal,0,sizeof(s_m11_dm1_progressive_side_ordinal));
         s_m11_dm1_modern_static_ownership.owner = state;
         s_m11_dm1_modern_static_ownership.mapIndex = state->world.party.mapIndex;
         s_m11_dm1_modern_static_ownership.partyX = state->world.party.mapX;
@@ -70359,8 +70368,12 @@ static void m11_draw_dm1_floor_ornament_native_clipped(
             pixel = slot->pixels[(size_t)(blit->srcY + y) * slot->width + (size_t)sx];
             if (pixel != 10u) {
                 framebuffer[(size_t)dy * (size_t)fbW + (size_t)dx] = pixel;
-                m11_dm1_progressive_clear(state,dx-M11_VIEWPORT_X,
-                                           dy-M11_VIEWPORT_Y);
+                int vx=dx-M11_VIEWPORT_X,vy=dy-M11_VIEWPORT_Y;
+                m11_dm1_progressive_clear(state,vx,vy);
+                if (s_m11_dm1_modern_static_ownership.owner==state &&
+                    vx>=0 && vx<224 && vy>=0 && vy<136)
+                    s_m11_dm1_progressive_floor_ornaments[vy*224+vx]=
+                        (uint8_t)(0x10u | (pixel & 15u));
             }
         }
     }
@@ -70370,7 +70383,7 @@ static void m11_draw_dm1_floor_ornament_native_clipped(
  * rather than the fixed MEDIA009 G0206 rectangles. */
 static void m11_draw_dm1_pc34_native_floor_ornament(
     const M11_GameViewState* state, unsigned char* framebuffer, int fbW, int fbH,
-    int relForward, int relSide, int globalIndex)
+    int relForward, int relSide, int globalIndex, int ordinal)
 {
     DM1_FloorOrnamentRenderPlanPc34 plan;
     M11_DM1ZoneBlit blit;
@@ -70386,6 +70399,9 @@ static void m11_draw_dm1_pc34_native_floor_ornament(
         !dm1_v1_floor_ornament_native_plan_pc34(
             relForward, relSide, globalIndex, slot->width, slot->height,
             m11_dm1_use_flipped_walls(state), &plan)) return;
+    if (s_m11_dm1_modern_static_ownership.owner==state &&
+        relForward==1 && (relSide==-1 || relSide==1) && ordinal>0)
+        s_m11_dm1_progressive_side_ordinal[relSide==1]=ordinal;
     blit.graphicIndex = plan.blit.graphicIndex;
     blit.srcX = plan.blit.srcX; blit.srcY = plan.blit.srcY;
     blit.dstX = plan.blit.dstX; blit.dstY = plan.blit.dstY;
@@ -70518,7 +70534,7 @@ static void m11_draw_dm1_floor_ornaments(const M11_GameViewState* state,
             DM1_PC34_C13ProfileFromGraphicsMd5(state->bootAssetMd5)) {
             m11_draw_dm1_pc34_native_floor_ornament(
                 state, framebuffer, fbW, fbH, plan.relForward, plan.relSide,
-                ornGlobalIdx);
+                ornGlobalIdx, cell.floorOrnamentOrdinal);
             continue;
         }
         if (!m11_draw_dm1_zone_blit_maybe_flip(state, framebuffer, fbW, fbH,
@@ -70568,7 +70584,7 @@ static void m11_draw_dm1_floor_ornaments(const M11_GameViewState* state,
             if (m11_is_dm1_source_kind(state->sourceKind) &&
                 DM1_PC34_C13ProfileFromGraphicsMd5(state->bootAssetMd5)) {
                 m11_draw_dm1_pc34_native_floor_ornament(
-                    state, framebuffer, fbW, fbH, plan.relForward, plan.relSide, 15);
+                    state, framebuffer, fbW, fbH, plan.relForward, plan.relSide, 15, 0);
                 continue;
             }
             plan.flipHorizontal = dm1_v1_floor_ornament_flip_pc34(
@@ -108085,6 +108101,21 @@ int M11_GameView_RestoreDm1ModernCreatureBackground(
             indices[i]=0x10u | (s_m11_dm1_creature_background_index[i] & 15u);
         }
     }
+    return 1;
+}
+
+int M11_GameView_CopyDm1ModernProgressiveFloorOrnaments(
+    const M11_GameViewState *state,int side,uint8_t *pixels,size_t capacity)
+{
+    if(!state || !pixels || capacity<sizeof(s_m11_dm1_progressive_floor_ornaments) ||
+       !m11_dm1_modern_general_static_capture(state) ||
+       !m11_dm1_modern_static_page_current(state) ||
+       s_m11_dm1_progressive_item_invalid || (side!=-1 && side!=1) ||
+       !s_m11_dm1_progressive_side_ordinal[side==1] ||
+       M11_GameView_GetFloorOrnamentOrdinal(state,1,side)!=
+           s_m11_dm1_progressive_side_ordinal[side==1])return 0;
+    memcpy(pixels,s_m11_dm1_progressive_floor_ornaments,
+           sizeof(s_m11_dm1_progressive_floor_ornaments));
     return 1;
 }
 
