@@ -217,3 +217,20 @@ these checks do not establish full live campaign or visual parity.
 Set `FIRESTAFF_DM1_D1_SENSOR_VISIBILITY_PROBE=1` or
 `FIRESTAFF_DM1_D1_PROJECTILE_OWNERSHIP_PROBE=1` when running
 `test_m11_dm1_pc34_projectile_impact_real` with the original PC34 archive.
+
+## Presented transition receipt
+
+With `FIRESTAFF_DM1_D1_PROJECTILE_OWNERSHIP_PROBE=1` and
+`FIRESTAFF_DM1_D1_TRANSITION_PROBE=1`, the original-media host test
+steps the source door square through 4, 3, 3, 2, 1, 0, 1, 2, 3, 4, 3.
+The full Modern presenter uses GL and temporal resolve on each of the four
+state-3 frames. The consecutive pair has one history cut followed by
+one continuous resolve. Each return from fallback resets history. The seven
+other frames reject GPU admission and the indexed fallback preserves every
+source RGB pixel under nearest scaling. The four GPU frames retain the
+source HUD exactly against the EPX expansion.
+
+This is a controlled source-state sequence using original media and the
+runtime presenter. It does not establish a public gameplay route, actual
+door-event timing, or pixel parity inside the enhanced viewport. Other door
+states continue to use source fallback.

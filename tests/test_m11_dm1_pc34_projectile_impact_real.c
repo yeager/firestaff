@@ -70,7 +70,7 @@ static int arrowGpuCorruptions;
 static int arrowGpuFail;
 static int arrowGpuMaterialOnlyCalls;
 static int arrowPresentCalls, arrowPresentCuts, arrowPresentFail, arrowPresentContacts;
-static int arrowPresentSuccess;
+static int arrowPresentSuccess, arrowPresentTemporals;
 static int arrow_gpu_render(void *user,const Dm1ModernScene *scene,
     const Dm1ModernCamera *camera,uint64_t revision,Dm1ModernFrame *out)
 {
@@ -106,6 +106,7 @@ static int arrow_gpu_present(void *user,const Dm1ModernScene *scene,
     if(!dm1_modern_gl_apply_contacts_hdr(&arrowGl,scene,camera))return 0;
     if(weight>0.0f) {
         if(!dm1_modern_gl_temporal_resolve(&arrowGl,weight,cut))return 0;
+        ++arrowPresentTemporals;
     } else dm1_modern_gl_temporal_reset(&arrowGl);
     int ok=dm1_modern_gl_present_bloom_rgba8(&arrowGl,rgba,stride,exposure,
         post->bloomStrength,post->bloomThreshold,post->motionBlurStrength,
@@ -1774,6 +1775,64 @@ int main(void)
         sensor->ornamentOrdinal=savedOrdinal;
         REQUIRE(!rejected&&arrowGpuCalls==calls+1,
             "D1 changed decoded sensor fails closed before GPU");
+        if(getenv("FIRESTAFF_DM1_D1_TRANSITION_PROBE")) {
+            /* Controlled source square sequence through the full host and
+             * presenter. This does not claim a gameplay-triggered route. */
+            static const unsigned char states[]={4,3,3,2,1,0,1,2,3,4,3};
+            static unsigned char classic[640u*400u*4u],presented[640u*400u*4u];
+            unsigned char *square=&s.world.dungeon->tiles[0].squareData[
+                5*s.world.dungeon->maps[0].height+9];
+            unsigned char savedSquare=*square;
+            REQUIRE(setenv("FIRESTAFF_DM1_MODERN_TAA","1",1)==0,
+                "D1 transition enables temporal resolve");
+            for(size_t n=0;n<sizeof(states);n++) {
+                *square=(unsigned char)(0x90u|states[n]);
+                M11_GameView_Draw(&s,frame,320,200);
+                REQUIRE(M11_Render_ExpandEpxIndexedRGBA(frame,320,200,classic,640*4)&&
+                    SDL_GL_MakeCurrent(window,context),"D1 transition source frame");
+                int gc=arrowGpuCalls,pc=arrowPresentSuccess,cc=arrowPresentCuts;
+                int tc=arrowPresentTemporals;
+                int ok=M11_MainLoop_TestPresentDm1ModernScene(&s,frame);
+                int pw=0,ph=0;
+                const uint8_t *rgba=M11_Render_GetPresentedRGBA(&pw,&ph);
+                unsigned hudDiff=0;
+                if(states[n]==3) {
+                    REQUIRE(ok&&arrowGpuCalls==gc+1&&arrowPresentSuccess==pc+1&&arrowPresentTemporals==tc+1&&
+                        rgba&&pw==640&&ph==400,"D1 transition GPU frame");
+                    memcpy(presented,rgba,sizeof(presented));
+                    for(int y=0;y<400;y++)for(int x=0;x<640;x++)
+                        if(x>=448||y<66||y>=338) {
+                            size_t at=((size_t)y*640u+x)*4u;
+                            hudDiff+=memcmp(classic+at,presented+at,4u)!=0;
+                        }
+                    REQUIRE(!hudDiff,"D1 transition preserves source HUD");
+                    REQUIRE(arrowPresentCuts-cc==(n==2?0:1),
+                        "D1 transition resets history after fallback");
+                } else {
+                    REQUIRE(!ok&&arrowGpuCalls==gc&&arrowPresentSuccess==pc,
+                        "D1 transition unsupported state falls back");
+                    REQUIRE(M11_Render_PresentIndexed(frame,320,200)==M11_RENDER_OK,
+                        "D1 transition presents source fallback");
+                    rgba=M11_Render_GetPresentedRGBA(&pw,&ph);
+                    REQUIRE(rgba&&pw==640&&ph==400,
+                        "D1 transition fallback dimensions");
+                    uint8_t palette[256][3];
+                    REQUIRE(M11_Render_CopyIndexedPaletteRgb8(palette),
+                        "D1 transition source palette");
+                    for(int y=0;y<400;y++)for(int x=0;x<640;x++) {
+                        size_t at=((size_t)y*640u+x)*4u;
+                        unsigned index=frame[(y/2)*320+x/2];
+                        hudDiff+=memcmp(rgba+at,palette[index],3u)!=0;
+                    }
+                    REQUIRE(!hudDiff,"D1 transition fallback preserves source colors");
+                }
+                fprintf(stderr,"D1_TRANSITION frame=%zu state=%u admitted=%d gpu=%d present=%d cut=%d hud_diff=%u\n",
+                    n,states[n],ok,arrowGpuCalls-gc,arrowPresentSuccess-pc,
+                    arrowPresentCuts-cc,hudDiff);
+            }
+            *square=savedSquare;
+            unsetenv("FIRESTAFF_DM1_MODERN_TAA");
+        }
         dm1_modern_backend_register_present(NULL,NULL);
         dm1_modern_backend_register_materials(NULL,NULL);
         dm1_modern_backend_register(NULL,NULL);
