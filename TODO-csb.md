@@ -4172,3 +4172,10 @@ preparation step alone does not establish parity.
 
 Verify every creature type and animation in live Modern gameplay, including
 overlap and occlusion.
+
+- Review the Bob-authored Ruster, Zytaz and Lord Order in interactive
+  Modern gameplay. Compare their silhouettes and colors against the
+  available original editions. Replace interpreted details where better
+  source evidence exists. The other creature types still use rounded
+  source-derived volumes and need individual sculpting and articulation
+  for fully modeled Modern appearances.

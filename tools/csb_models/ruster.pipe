@@ -1,0 +1,26 @@
+# CSB Modern Ruster. Bob coordinates are Z-up, with the head toward -Y.
+# The shared DM1 F31 creature views 462–464 inform the low body and curled tail.
+_shell = join(
+  icosphere(1, 2) | scale(0.35, 0.48, 0.23) | move(0, 0, 0.37),
+  icosphere(1, 1) | scale(0.23, 0.22, 0.16) | move(0, -0.43, 0.29)
+)
+_ribs = join([tube([(-0.31, y, 0.39), (-0.19, y, 0.54), (0, y, 0.59),
+                    (0.19, y, 0.54), (0.31, y, 0.39)], 0.018, segs=6)
+              for y in (-0.27, -0.09, 0.09, 0.27)])
+_tail = tube([(0, 0.30, 0.34), (0, 0.56, 0.32), (0, 0.70, 0.46),
+              (0, 0.72, 0.68), (0, 0.56, 0.83), (0, 0.39, 0.82)], [0.14, 0.11, 0.08, 0.06, 0.04, 0.018], segs=6)
+shell = join(_shell, _ribs, _tail) | mat("rust_shell", color="#a46a37", metallic=0.25, roughness=0.72)
+_scutes = join([icosphere(1, 0) | scale(0.10, 0.087, 0.027) |
+    rot(-y*45, x*55, 0) |
+    move(x, y, 0.35 + 0.23*sqrt(1-(x/0.35)**2-(y/0.48)**2))
+    for x in (-0.19, 0, 0.19) for y in (-0.27, -0.09, 0.09, 0.27)])
+scutes = _scutes | mat("rust_scutes", color="#788793", metallic=0.28)
+legs = join([tube([(s*0.15, y, 0.39), (s*0.37, y+0.03, 0.20),
+                    (s*0.40, y-0.05, 0.05)], [0.085, 0.07, 0.045], segs=6)
+             for s in (-1, 1) for y in (-0.25, 0.19)],
+            [icosphere(1, 0) | scale(0.035, 0.085, 0.03) |
+             move(s*0.40, y-0.08, 0.055)
+             for s in (-1, 1) for y in (-0.25, 0.19)]) | mat("rust_dark", color="#68401f")
+feelers = join([tube([(s*0.10, -0.55, 0.31), (s*0.20, -0.65, 0.45),
+                       (s*0.23, -0.62, 0.64)], [0.035, 0.025, 0.012], segs=6)
+                for s in (-1, 1)]) | mat("rust_green", color="#83a049")

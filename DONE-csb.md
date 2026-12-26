@@ -10153,3 +10153,24 @@ palette churn or guarantee frame times on other hardware.
 The V2.2 GPU creature path uses rounded front/back surfaces with source
 silhouette sides. The shared mesh test passes and the GPU library builds.
 Full per-type visual verification remains open.
+
+## Bob-authored Modern models for missing creature graphics
+
+Modern now draws Ruster, Materializer/Zytaz and Lord Order as authored
+volumetric meshes. The Bob scripts and deterministic exporter live in
+`tools/csb_models`. The runtime uses generated geometry and does not
+require Bob. The Ruster design references the shared DM1 F31 views. The
+Zytaz uses the shared DM1 silhouette and a blue orb. Lord Order has an
+interpreted robe and face, with the F31 Grey Lord image projected onto
+front-facing surfaces as a visual reference. The F31 archive contains
+placeholder images for these missing views.
+
+The local geometry test checks four orientations, unit normals, texture
+bounds, attack spread and invalid inputs. Bob reports watertight parts
+without warnings, and regeneration reproduces the checked-in table.
+The F31E/J GL probe substitutes each type into an original dungeon group
+and checks visible rotation and exact restoration on hardware and Mesa.
+This proves the Modern draw path, not natural encounters for those types.
+Lord Order is absent from the original dungeons according to ReDMCSB
+GROUP.C:1763. Its appearance and the Ruster and Zytaz modeling remain
+interpretations. Original mode is unchanged.

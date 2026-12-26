@@ -1,0 +1,31 @@
+# CSB Modern Lord Order. The robe, face and trim are an original
+# interpretation of the shared Grey Lord silhouette.
+_robe = cone(0.31, 0.18, 0.58, segs=10) | move(0, 0, 0.31)
+_chest = icosphere(1, 1) | scale(0.23, 0.14, 0.25) | move(0, 0, 0.67)
+_arms = join([tube([(s*0.17, 0, 0.73), (s*0.28, 0, 0.57),
+                       (s*0.36, -0.04, 0.47)], [0.095, 0.08, 0.075], segs=6)
+              for s in (-1, 1)])
+_hood = icosphere(1, 1) | scale(0.15, 0.14, 0.17) | move(0, 0.015, 0.91)
+_beard = cone(0.018, 0.075, 0.15, segs=8) | scale(1, 0.55, 1) | move(0, -0.115, 0.78)
+_shoulder = join([icosphere(1, 0) | scale(0.11, 0.12, 0.07) |
+                  move(s*0.19, 0, 0.76) for s in (-1, 1)])
+_folds = join([tube([(0.15*cos(a), 0.15*sin(a), 0.53),
+                            (0.22*cos(a), 0.22*sin(a), 0.29),
+                            (0.29*cos(a), 0.29*sin(a), 0.06)],
+                           [0.012, 0.016, 0.019], segs=5)
+               for a in [2*pi*i/10 for i in range(10)]])
+robe = join(_robe, _chest, _arms, _hood, _beard, _shoulder, _folds) | mat("order_robe", color="#c7c4b8")
+face = join(
+  icosphere(1, 1) | scale(0.092, 0.048, 0.105) | move(0, -0.109, 0.91),
+  icosphere(1, 0) | scale(0.025, 0.045, 0.04) | move(0, -0.15, 0.905)
+) | mat("order_face", color="#8f603c")
+trim = join(
+  torus(0.19, 0.025, segs=10, rings=6) | scale(1, 0.8, 1) | move(0, 0, 0.49),
+  torus(0.27, 0.015, segs=10, rings=6) | move(0, 0, 0.07),
+  torus(0.11, 0.015, segs=10, rings=6) | move(0, 0, 0.99),
+  tube([(0, -0.14, 0.74), (0, -0.16, 0.53), (0, -0.21, 0.29),
+        (0, -0.28, 0.07)], [0.012, 0.014, 0.014, 0.012], segs=5),
+  [icosphere(1, 0) | scale(0.066) | move(s*0.37, -0.04, 0.45) for s in (-1, 1)]
+) | mat("order_gold", color="#c09a45", metallic=0.45)
+eyes = join([icosphere(1, 0) | scale(0.019, 0.012, 0.013) |
+             move(s*0.039, -0.158, 0.938) for s in (-1, 1)]) | mat("order_eyes", color="#35291d")
