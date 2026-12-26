@@ -11157,3 +11157,19 @@ The expanded AddressSanitizer failure probe rejected the boot build
 cleanly. The pcrecomp instruction comparisons also passed.
 The native aspect does not establish unseen geometry or natural flight
 appearance. Review both in an interactive encounter.
+
+## CSB Modern mail garments
+
+F31 G0209 maps C06 subtypes 32–35, 37 and 54 to G518.
+The shared Bob garment provides a raised body and sleeves. Its
+palette-derived material uses a staggered link normal and roughness
+map. The floor and projectile paths share the same mesh.
+
+The local geometry and normal-map checks passed. The Bob export
+was byte-identical. F31E/J hardware and Mesa floor sweeps passed,
+including identical renders for the six source subtypes. The
+controlled viewport changed 1,743 hardware pixels and 1,734 Mesa
+pixels. AddressSanitizer rejected injected mail construction failure
+cleanly. The source establishes the shared aspect, while the link
+geometry and garment thickness remain interpretations. Natural
+encounters and flight still need visual review.

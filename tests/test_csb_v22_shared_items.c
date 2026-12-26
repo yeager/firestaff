@@ -11,6 +11,7 @@
 #include "csb_v22_wooden_shield.h"
 #include "csb_v22_iron_helmet.h"
 #include "csb_v22_boots.h"
+#include "csb_v22_mail_aketon.h"
 #include "csb_v22_actor_packet.h"
 #include <assert.h>
 #include <math.h>
@@ -512,6 +513,20 @@ int main(void)
     memcpy(mirror, color, CSB_V22_CHEST_TEXTURE_BYTES);
     assert(csb_v22_boots_textures(palette, 1, color, detail, CSB_V22_CHEST_TEXTURE_BYTES));
     assert(memcmp(mirror, color, CSB_V22_CHEST_TEXTURE_BYTES) != 0);
+    assert(!csb_v22_mail_aketon_build(front, 1, &n));
+    assert(csb_v22_mail_aketon_build(front, capacity, &n) && n == 1500);
+    for (int i = 0; i < n; ++i) {
+        const float *v = front + i*8;
+        for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
+        assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
+        assert(v[3] > 0 && v[3] < 1 && v[4] > 0 && v[4] < 1);
+    }
+    assert(!csb_v22_mail_aketon_textures(palette, color, detail, 1));
+    assert(csb_v22_mail_aketon_textures(palette, color, detail, CSB_V22_CHEST_TEXTURE_BYTES));
+    unsigned varied_normals = 0;
+    for (int i = 0; i < CSB_V22_CHEST_TEXTURE_BYTES; i += 4)
+        varied_normals += detail[i] != 128 || detail[i+1] != 128;
+    assert(varied_normals > 1000);
     free(front); free(mirror); free(color); free(detail);
     puts("CSB shared item geometry, mirror and palette passed");
     return 0;
