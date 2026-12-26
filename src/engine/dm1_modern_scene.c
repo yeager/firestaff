@@ -1,3 +1,4 @@
+#include "dm1_modern_item_mesh.h"
 #include "dm1_modern_scene.h"
 #include "dm1_modern_creature_transform.h"
 #include <math.h>
@@ -861,15 +862,29 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
     p->sourceCreatureFacing>3u||p->sourceMaskX<0||p->sourceMaskY<33||
     p->sourceMaskX+p->sprite.width>224||p->sourceMaskY+p->sprite.height>169)
   return 0;
- const DM1ModernCreatureImport *asset=dm1_modern_creature_import(p->sourceCreatureType);
- mesh=dm1_creature_cached_mesh(p->sourceCreatureType,p->creaturePhase,p->creatureAttack);
+ Dm1ModernPrimitive itemPose;
+ const DM1ModernCreatureImport *asset;
+ if(p->sourceItemMesh){
+  if(p->kind!=DM1_MODERN_ITEM||p->sourceCreatureMesh||p->sourceItemFacing>3u)return 0;
+  asset=dm1_modern_item_import_checked(p->sourceItemType,p->sourceItemSubtype);
+  if(!asset)return 0;
+  itemPose=*p;itemPose.sourceCreatureFacing=p->sourceItemFacing;
+  itemPose.hasPreviousCreaturePose=0;p=&itemPose;
+  mesh=asset->rest;
+ }else{
+  asset=dm1_modern_creature_import(p->sourceCreatureType);
+  mesh=dm1_creature_cached_mesh(p->sourceCreatureType,p->creaturePhase,p->creatureAttack);
+ }
  if(!mesh)goto done;
  vertices=calloc(mesh->vertexCount,sizeof(*vertices));
  if(!vertices)goto done;
  scale=dm1_creature_horizontal_scale(mesh,p->width);
  if(scale<=0.0f)goto done;
  articulated=dm1_creature_previous_pose(p,mesh,&previous,&prior,&previousScale);
- for(unsigned i=0;i<DM1_MODERN_CREATURE_MATERIALS;i++)
+ if(p->sourceItemMesh){
+  memset(materials,0,sizeof(materials));
+  memcpy(materials,asset->materials,asset->materialCount*sizeof(materials[0]));
+ }else for(unsigned i=0;i<DM1_MODERN_CREATURE_MATERIALS;i++)
   if(!dm1_modern_creature_material(p->sourceCreatureType,(int)i,&materials[i]))goto done;
  for(unsigned i=0;i<mesh->vertexCount;i++){
   const DM1ModernCreatureVertex *v=&mesh->vertices[i];
@@ -1010,8 +1025,8 @@ static int draw_primitives(const Dm1ModernScene *scene,const Dm1ModernCamera *ca
   float previousForwardZ=sinf(camera->previousYawRadians);
   float previousRightX=-previousForwardZ,previousRightZ=previousForwardX;
   int left,right,top,bottom,x,y;
-  if(p->sourceCreatureMesh){
-   if(p->kind!=DM1_MODERN_CREATURE||
+  if(p->sourceCreatureMesh||p->sourceItemMesh){
+   if((p->sourceCreatureMesh&&p->kind!=DM1_MODERN_CREATURE)||
       !draw_creature_mesh(scene,camera,p,frame,forwardX,forwardZ,focal,
                           pointShadow,environmentCache))return 0;
    continue;

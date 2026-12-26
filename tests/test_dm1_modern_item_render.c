@@ -1,0 +1,102 @@
+/* Synthetic static import exercises the real CPU and optional GL rasterizers. */
+#include "dm1_modern_item_mesh.h"
+#include "dm1_modern_scene.h"
+#include "dm1_modern_source_occlusion.h"
+#include <math.h>
+#include <stdio.h>
+#include <string.h>
+#ifdef DM1_ITEM_RENDER_GL
+#include "dm1_modern_gl.h"
+#include <SDL3/SDL.h>
+#endif
+enum { W=448,H=272,N=W*H };
+static const DM1ModernCreatureMesh mesh={
+  5,18,{
+   {-0.6f,0,-0.6f,0,1,0,0,0,0.5f,0},
+   { 0.6f,0,-0.6f,0,1,0,1,0,0.5f,0},
+   { 0.6f,0, 0.6f,0,1,0,1,1,0.5f,0},
+   {-0.6f,0, 0.6f,0,1,0,0,1,0.5f,0},
+   {0,1.8f,0,0,1,0,0.5f,0.5f,0.5f,0}},
+  {0,1,4,1,2,4,2,3,4,3,0,4,0,3,2,0,2,1}
+};
+static const DM1ModernCreatureMaterial materials[]={{{0.6f,0.2f,0.1f},0.5f,0.2f,{0,0,0}}};
+static const DM1ModernCreatureSurface surfaces[]={
+ {0,0,0.5f,0.2f,{0.6f,0.2f,0.1f}}};
+static const uint16_t corners[18]={0};
+static const DM1ModernItemImport asset={&mesh,materials,surfaces,corners,1,1};
+/* Test-only catalog. Production links the separate empty catalog. */
+const DM1ModernItemImport *dm1_modern_item_import(unsigned type,unsigned subtype)
+{return type==5&&subtype==5?&asset:NULL;}
+static Dm1ModernScene scene;
+static float hdr[N*3],depth[N],normal[N*3],velocity[N*2];
+static uint16_t material[N];
+static uint8_t mask[224*136*4],occluder[112*136*4];
+#ifdef DM1_ITEM_RENDER_GL
+static Dm1ModernGl gl;
+static uint16_t gpuMaterial[N];
+#endif
+static int render(int clipped,unsigned *coverage)
+{
+ Dm1ModernCamera camera={0};Dm1ModernPrimitive p={0};
+ Dm1ModernFrame frame={W,H,hdr,depth,normal,velocity,material};
+ camera.x=camera.previousX=5.5f;camera.z=camera.previousZ=6.5f;
+ camera.fieldOfViewRadians=1.1f;
+ p.kind=DM1_MODERN_ITEM;p.materialId=13;
+ p.sourceItemMesh=1;p.sourceItemType=5;p.sourceItemSubtype=5;p.sourceItemFacing=1;
+ p.x=p.previousX=7.0f;p.z=p.previousZ=6.5f;p.width=0.8f;p.height=1.0f;
+ p.sourceMaskX=0;p.sourceMaskY=33;
+ memset(mask,255,sizeof(mask));memset(occluder,255,sizeof(occluder));
+ if(clipped==1)dm1_modern_source_occlude(mask,10,11,112,33,112,136,occluder);
+ /* Earlier or same-sequence writers cannot erase the current item. */
+ dm1_modern_source_occlude(mask,10,9,0,33,112,136,occluder);
+ p.sprite=(Dm1ModernTexture){mask,224,136,224*4};
+ if(clipped==3){p.sourceItemMesh=0;p.sourceItemSubtype=6;}
+ dm1_modern_scene_init(&scene);
+ if(clipped==2&&!dm1_modern_scene_set_cell(&scene,6,6,1,0))return 0;
+ if(!dm1_modern_scene_add_primitive(&scene,&p)||
+    !dm1_modern_scene_render(&scene,&camera,&frame))return 0;
+ *coverage=0;
+ for(int y=0;y<H;y++)for(int x=0;x<W;x++){
+  int i=y*W+x;
+  if(material[i]!=13)continue;
+  if((clipped==1&&x>=224)||!isfinite(depth[i])||!isfinite(hdr[3*i]))return 0;
+  ++*coverage;
+ }
+#ifdef DM1_ITEM_RENDER_GL
+ Dm1ModernFrame gpu={W,H,NULL,NULL,NULL,NULL,gpuMaterial};
+ if(!dm1_modern_gl_render(&gl,&scene,&camera,&gpu))return 0;
+ unsigned difference=0;
+ for(int y=0;y<H;y++)for(int x=0;x<W;x++){
+  int i=y*W+x;
+  if(clipped==1&&x>=224&&gpuMaterial[i]==13)return 0;
+  difference+=(material[i]==13)!=(gpuMaterial[i]==13);
+ }
+ if(difference>*coverage/10+16)return 0;
+#endif
+ return clipped==2?*coverage==0:*coverage>20;
+}
+int main(void)
+{
+ unsigned full,clipped,wall,fallback;
+#ifdef DM1_ITEM_RENDER_GL
+ SDL_Window *window;SDL_GLContext context;
+ if(!SDL_Init(SDL_INIT_VIDEO)){
+  SDL_Quit();SDL_SetHint(SDL_HINT_VIDEO_DRIVER,"offscreen");
+  if(!SDL_Init(SDL_INIT_VIDEO))return 77;
+ }
+ if(!SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION,3)||
+    !SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION,3)||
+    !SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK,SDL_GL_CONTEXT_PROFILE_CORE))return 77;
+ window=SDL_CreateWindow("Item mesh test",W,H,SDL_WINDOW_OPENGL|SDL_WINDOW_HIDDEN);
+ if(!window||!(context=SDL_GL_CreateContext(window))||!dm1_modern_gl_create(&gl,W,H))return 77;
+#endif
+ if(!dm1_modern_item_import_valid(&asset)||dm1_modern_item_import_valid(NULL)||
+    dm1_modern_item_import(5,6)||!render(0,&full)||!render(1,&clipped)||
+    clipped>=full||!render(2,&wall)||wall||!render(3,&fallback))return 1;
+#ifdef DM1_ITEM_RENDER_GL
+ dm1_modern_gl_destroy(&gl);SDL_GL_DestroyContext(context);
+ SDL_DestroyWindow(window);SDL_Quit();
+#endif
+ printf("Item mesh coverage %u, source-occluded %u\n",full,clipped);
+ return 0;
+}

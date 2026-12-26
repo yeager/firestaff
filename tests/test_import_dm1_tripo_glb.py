@@ -82,6 +82,15 @@ class TripoGLB(unittest.TestCase):
         np.testing.assert_allclose(points[:, 10:13], [[0.4, 0, 0], [0, 128/255, 0],
                                                     [0, 0, 0.2158605001]], rtol=1e-8)
 
+    def test_static_item_identity(self):
+        raw = pack(self.doc, self.blob)
+        output = tripo.generate(raw, None, item=(5, 5))
+        self.assertIn("dm1_tripo_item_5_05_import", output)
+        self.assertIn("PC34 item 5/5", output)
+        for item in ((4, 0), (5, 46), (9, 1), (10, -1)):
+            with self.assertRaises(ValueError):
+                tripo.generate(raw, None, item=item)
+
     def test_weld_preserves_corner_uv_and_linear_pbr(self):
         # Split the first triangle's origin across an atlas seam.
         quad = (self.blob[:60] + struct.pack("<3f2H4B", 0, 0, 0, 65535, 0, 255, 128, 255, 255)
