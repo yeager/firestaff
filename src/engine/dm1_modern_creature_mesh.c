@@ -17,7 +17,10 @@ static V cross(V a,V b){return v(a.y*b.z-a.z*b.y,a.z*b.x-a.x*b.z,a.x*b.y-a.y*b.x
 static V norm(V a){float n=sqrtf(dot(a,a));return n>1e-8f?scale(a,1/n):v(0,1,0);}
 
 /* Only reviewed, generated mesh tables belong in this catalog. */
-static const DM1ModernCreatureImport *const imports[DM1_MODERN_CREATURE_TYPES]={NULL};
+#include "dm1_modern_tripo_mummy.inc"
+static const DM1ModernCreatureImport *const imports[DM1_MODERN_CREATURE_TYPES]={
+ [10]=&dm1_tripo_10_import
+};
 
 const DM1ModernCreatureImport *dm1_modern_creature_import(int type){
  return type>=0&&type<DM1_MODERN_CREATURE_TYPES?imports[type]:NULL;
@@ -113,6 +116,7 @@ static int pose_import(const DM1ModernCreatureImport *asset,const BobModel *mode
  }
  if(!(yy>0))return 0;
  float dx=xx/yy,dz=xz/yy;
+ m->shearX=dx;m->shearZ=dz;
  m->vertexCount=rest->vertexCount;m->indexCount=rest->indexCount;
  memcpy(m->indices,rest->indices,m->indexCount*sizeof(*m->indices));
  memcpy(m->vertices,rest->vertices,m->vertexCount*sizeof(*m->vertices));
@@ -130,6 +134,7 @@ int dm1_modern_creature_mesh_build_pose(int t,float phase,float attack,
     DM1ModernCreatureMesh *m){
  if(!m)return 0;
  m->vertexCount=m->indexCount=0;
+ m->shearX=m->shearZ=0.0f;
  if(t<0||t>=DM1_MODERN_CREATURE_TYPES||!isfinite(phase)||!isfinite(attack))return 0;
  attack=fminf(1.0f,fmaxf(0.0f,attack));
  const BobModel *model=bobModels+t;

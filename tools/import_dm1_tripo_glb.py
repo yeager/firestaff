@@ -171,7 +171,58 @@ def reduce_mesh(points, faces, budget):
     return xyz, tri, ids
 
 
-def mesh_data(glb, target=None, weld_seams=False):
+def smooth_geometry(points, faces, passes):
+    """Relax coincident positions together and cap drift at 3% of mesh height."""
+    xyz, inverse = np.unique(points, axis=0, return_inverse=True)
+    inverse = inverse.ravel()
+    triangles = inverse[faces]
+    edges = np.vstack((triangles[:, [0, 1]], triangles[:, [1, 2]], triangles[:, [2, 0]]))
+    edges, counts = np.unique(np.sort(edges, axis=1), axis=0, return_counts=True)
+    require((counts == 2).all(), "smoothing requires a closed two-manifold primitive")
+    boundary = np.ptp(xyz[:, 1]) * 0.03
+    require(boundary > 0, "zero-height smoothing primitive")
+    start, end = edges.T
+    degree = np.bincount(edges.ravel())[:, None]
+    rest = xyz.copy()
+
+    def area_vectors(coords):
+        a, b, c = coords[triangles].transpose(1, 0, 2)
+        return np.cross(b - a, c - a)
+
+    original = area_vectors(rest)
+    area2 = np.sum(original * original, axis=1)
+    require((area2 > 0).all(), "degenerate triangle")
+    for _ in range(passes):
+        summed = np.zeros_like(xyz)
+        np.add.at(summed, start, xyz[end])
+        np.add.at(summed, end, xyz[start])
+        delta = xyz + 0.4 * (summed / degree - xyz) - rest
+        length = np.linalg.norm(delta, axis=1, keepdims=True)
+        candidate = rest + delta * (boundary / np.maximum(length, boundary))
+        # Back off locally to prevent folded or collapsed slivers, including
+        # tiny detached fragments of the retopologized mesh.
+        for attempt in range(32):
+            unsafe = np.sum(area_vectors(candidate) * original, axis=1) < 0.1 * area2
+            if not unsafe.any():
+                break
+            affected = np.unique(triangles[unsafe])
+            if attempt >= 8:
+                candidate[affected] = xyz[affected]
+            else:
+                candidate[affected] = (xyz[affected] + candidate[affected]) * 0.5
+        else:
+            raise ValueError("smoothing failed to maintain face orientation")
+        xyz = candidate
+    cross = area_vectors(xyz)
+    normals = np.zeros_like(xyz)
+    for indices in triangles.T:
+        np.add.at(normals, indices, cross)
+    return xyz[inverse], normalized(normals)[inverse]
+
+
+def mesh_data(glb, target=None, weld_seams=False, smooth=0, average_seam_colors=False):
+    require(not average_seam_colors or weld_seams, "color averaging requires --weld-seams")
+    require(type(smooth) is int and 0 <= smooth <= 12, "invalid smoothing passes")
     if target is not None:
         require(1 <= target <= MAX_FACES, "invalid triangle budget")
     instances = list(glb.instances())
@@ -218,12 +269,14 @@ def mesh_data(glb, target=None, weld_seams=False):
             require(len(values) == size, f"{name} count differs from POSITION")
             return values[used]
 
+        if smooth:
+            xyz, normals = smooth_geometry(xyz, faces, smooth)
         a, b, c = xyz[faces].transpose(1, 0, 2)
         cross = np.cross(b - a, c - a)
         require(np.any(cross, axis=1).all(), "degenerate triangle")
-        if not changed and "NORMAL" in attrs:
+        if not smooth and not changed and "NORMAL" in attrs:
             normals = attr("NORMAL", ("VEC3",), (5126,)) @ np.linalg.inv(linear)
-        else:
+        elif not smooth:
             normals = np.zeros_like(xyz)
             for column in faces.T:
                 np.add.at(normals, column, cross)
@@ -259,14 +312,20 @@ def mesh_data(glb, target=None, weld_seams=False):
         data = np.column_stack((xyz, normals, uv, surface[:, 0], np.full(len(xyz), slot),
                                 rgb, surface[:, 1]))
         if weld_seams:
-            # Merge only exact position/normal pairs inside the same primitive.
-            # UV and surface values that differ remain available per corner.
-            _, keep, remap = np.unique(data[:, :6], axis=0, return_index=True, return_inverse=True)
+            # Merge only identical positions inside the same primitive.
+            # Split normals, UVs and colors remain available per corner.
+            _, keep, remap = np.unique(data[:, :3], axis=0, return_index=True, return_inverse=True)
             remap = remap.ravel()
+            if average_seam_colors:
+                # A heavily fragmented atlas can sample conflicting edge colors
+                # at the same point. Keep normals, PBR values and UVs separate.
+                sums = np.zeros((len(keep), 3))
+                np.add.at(sums, remap, data[:, 10:13])
+                data[:, 10:13] = (sums / np.bincount(remap)[:, None])[remap]
             old_indices = faces.ravel()
             for corner in np.flatnonzero(old_indices != keep[remap[old_indices]]):
                 row = data[old_indices[corner]]
-                seams.append((len(indices) + int(corner), row[[6, 7, 8, 13, 10, 11, 12]]))
+                seams.append((len(indices) + int(corner), row[[6, 7, 8, 13, 10, 11, 12, 3, 4, 5]]))
             faces = remap[faces]
             data = data[keep]
         require(len(vertices) + len(data) <= MAX_VERTICES, "too many vertices, lower --triangles")
@@ -285,13 +344,15 @@ def floats(values):
     return ",".join(f"{float(value):.8e}f" for value in values)
 
 
-def generate(raw, creature, target=None, weld_seams=False):
+def generate(raw, creature, target=None, weld_seams=False, smooth=0, average_seam_colors=False):
     require(type(creature) is int and 0 <= creature < 27, "invalid PC34 ID")
-    data, indices, materials, total, seams = mesh_data(Glb(raw), target, weld_seams)
+    data, indices, materials, total, seams = mesh_data(
+        Glb(raw), target, weld_seams, smooth, average_seam_colors)
     name = f"dm1_tripo_{creature:02d}"
     lines = ["/* Generated by tools/import_dm1_tripo_glb.py from a supplied GLB.",
              f" * SHA256 {hashlib.sha256(raw).hexdigest()}",
-             f" * PC34 ID {creature}, input triangles {total}, target {target or 'unchanged'}, weld seams {weld_seams}. */",
+             f" * PC34 ID {creature}, input triangles {total}, target {target or 'unchanged'}, weld seams {weld_seams}.",
+             f" * Smoothing passes {smooth}, average seam colors {average_seam_colors}. */",
              '#include "dm1_modern_creature_mesh.h"',
              f"static const DM1ModernCreatureMesh {name}_mesh = {{",
              f" {len(data)}, {len(indices)}, {{"]
@@ -299,7 +360,7 @@ def generate(raw, creature, target=None, weld_seams=False):
     lines += [" }, {"]
     for i in range(0, len(indices), 24):
         lines.append("  " + ",".join(map(str, indices[i:i+24])) + ",")
-    surfaces = [row[[6, 7, 8, 13, 10, 11, 12]] for row in data]
+    surfaces = [row[[6, 7, 8, 13, 10, 11, 12, 3, 4, 5]] for row in data]
     corners = list(indices)
     if seams:
         extra = {}
@@ -310,8 +371,8 @@ def generate(raw, creature, target=None, weld_seams=False):
                 surfaces.append(sample)
             corners[corner] = extra[key]
     require(len(surfaces) <= 65535, "surface index overflow")
-    lines += [" }", "};", f"static const DM1ModernCreatureSurface {name}_surfaces[] = {{"]
-    lines += [" {" + floats(row[:4]) + ",{" + floats(row[4:]) + "}}," for row in surfaces]
+    lines += [" },0,0", "};", f"static const DM1ModernCreatureSurface {name}_surfaces[] = {{"]
+    lines += [" {" + floats(row[:4]) + ",{" + floats(row[4:7]) + "},{" + floats(row[7:]) + "}}," for row in surfaces]
     mapping = f"{name}_mesh.indices"
     if seams:
         mapping = f"{name}_corners"
@@ -338,13 +399,18 @@ def main():
     parser.add_argument("--creature", required=True, type=int, help="PC34 ID 0..26")
     parser.add_argument("--triangles", type=int, help="opt into lossy reduction")
     parser.add_argument("--weld-seams", action="store_true",
-                        help="join identical positions and normals and preserve split corner values")
+                        help="join identical positions and preserve split normals and UVs per corner")
+    parser.add_argument("--average-seam-colors", action="store_true",
+                        help="average linear RGB samples at welded positions")
+    parser.add_argument("--smooth", type=int, default=0,
+                        help="Laplacian passes on a closed mesh (0..12, default 0)")
     parser.add_argument("--check", action="store_true", help="compare with existing output")
     args = parser.parse_args()
     try:
         require(args.source.resolve() != args.output.resolve(), "use a separate output file")
         require(args.source.stat().st_size <= MAX_INPUT, "GLB exceeds 256 MiB")
-        output = generate(args.source.read_bytes(), args.creature, args.triangles, args.weld_seams)
+        output = generate(args.source.read_bytes(), args.creature, args.triangles, args.weld_seams,
+                          args.smooth, args.average_seam_colors)
         if args.check:
             require(args.output.read_bytes() == output.encode("ascii"), "stale output")
         else:

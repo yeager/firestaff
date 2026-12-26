@@ -100,9 +100,42 @@ class TripoGLB(unittest.TestCase):
         self.assertEqual(ids[:3], ids[3:])
         self.assertEqual(len(seams), 1)
         self.assertEqual(seams[0][0], 3)
-        np.testing.assert_allclose(seams[0][1], [1, 0, 0.6, 0, 0, 128/255, 0])
+        np.testing.assert_allclose(seams[0][1], [1, 0, 0.6, 0, 0, 128/255, 0, 0, 0, 1])
         self.assertAlmostEqual(data[ids[1], 13], 128/255*0.25)
         self.assertIn("dm1_tripo_10_corners", tripo.generate(raw, 10, weld_seams=True))
+
+        with self.assertRaisesRegex(ValueError, "requires --weld-seams"):
+            tripo.generate(raw, 10, average_seam_colors=True)
+        data, ids, _, _, seams = tripo.mesh_data(
+            tripo.Glb(raw), weld_seams=True, average_seam_colors=True)
+        np.testing.assert_allclose(data[ids[0], 10:13], [0.2, 64/255, 0])
+        np.testing.assert_allclose(seams[0][1], [1, 0, 0.6, 0, 0.2, 64/255, 0, 0, 0, 1])
+
+    def test_smoothing_welds_positions_and_limits_displacement(self):
+        points = np.array([[0., 0, 0], [1., 0, 0], [0., 1, 0], [0., 0, 1], [0., 0, 0]])
+        faces = np.array([[0, 2, 1], [4, 1, 3], [0, 3, 2], [1, 2, 3]])
+        xyz, normals = tripo.smooth_geometry(points, faces, 2)
+        np.testing.assert_array_equal(xyz[0], xyz[4])
+        np.testing.assert_array_equal(normals[0], normals[4])
+        np.testing.assert_array_equal(xyz, tripo.smooth_geometry(points, faces, 2)[0])
+        distance = np.linalg.norm(xyz - points, axis=1)
+        self.assertTrue(np.all((distance > 0) & (distance <= 0.0300001)))
+        np.testing.assert_allclose(np.linalg.norm(normals, axis=1), 1)
+        # Keep tiny components from collapsing even when larger parts move.
+        points = np.vstack([points, points[:4] * 0.001 + 2])
+        faces = np.vstack([faces, (faces % 4) + 5])
+        xyz, _ = tripo.smooth_geometry(points, faces, 9)
+        def area(coords):
+            a, b, c = coords[faces].transpose(1, 0, 2)
+            return np.cross(b - a, c - a)
+        original = area(points)
+        self.assertTrue((np.sum(original * area(xyz), axis=1) >=
+                         0.1 * np.sum(original * original, axis=1)).all())
+        raw = pack(self.doc, self.blob)
+        with self.assertRaisesRegex(ValueError, "closed"):
+            tripo.generate(raw, 10, smooth=1)
+        with self.assertRaisesRegex(ValueError, "smoothing passes"):
+            tripo.generate(raw, 10, smooth=13)
 
     def test_instances_and_materials(self):
         self.doc["nodes"][0]["children"].append(2)
