@@ -29,6 +29,13 @@ only nine viewport RGB pixels total across those phases. This closes the
 movement-route gap for this exact pose; it does not identify the later
 photographed foreground fragments or establish all-pose visual parity.
 
+The authenticated FM Towns New Game path also walks the five normal inputs
+from `(1,8,N)` to `(1,3,N)` and samples four indexed viewport phases. Its
+largest phase difference is 113 of 30,464 pixels, below the focused test's
+512-pixel large-flash gate. This covers the installed FM Towns edition's
+early corridor in Firestaff, not an aligned original-executable comparison
+or palette changes outside the indexed viewport.
+
 ## DM2 physical Escape stays in the tested dungeons
 
 The physical Escape key no longer invokes Firestaff's Return to Launcher

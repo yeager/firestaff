@@ -5383,6 +5383,12 @@ viewport RGB pixels match the direct-pose phase count, so ordinary movement
 does not restore the large cyan blink at this pose. The later photographed
 foreground fragments still need an identified pose and matched capture.
 
+The separately mounted FM Towns archive now has a focused New Game walk and
+four-phase indexed viewport gate at the same pose: at most 113 of 30,464
+pixels change. Compare the FM Towns executable's same route, tick and RGB
+palette before claiming cross-edition visual parity. The later photographed
+foreground fragments remain unlocalized.
+
 A local DOSBox-X recapture of the authenticated New Game startup corridor
 reproduces the earlier original-executable first cave frame byte for byte.
 The current Firestaff walk has a closely overlapping nonblack cave silhouette
