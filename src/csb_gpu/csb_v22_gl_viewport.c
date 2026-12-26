@@ -659,8 +659,9 @@ static int prepare_scene_actors(
                 ++count;
                 continue;
             }
-            if (group->type == 5 && group->object_subtype == 10 &&
-                native_graphic == 511) {
+            /* Several C05 weapon identities share the same F31 sword
+             * bitmap. Reuse its mesh rather than authoring duplicates. */
+            if (group->type == 5 && native_graphic == 511) {
                 const size_t capacity = CSB_V22_ACTOR_PACKET_MAX_VERTICES * 8u;
                 CSB_V22_ActorPacket *packet = &state->actor_packets[count];
                 if (!state->sword_template) {

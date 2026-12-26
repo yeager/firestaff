@@ -6472,18 +6472,17 @@ int main(int argc, char **argv)
                             type, subtype);
                     goto cleanup;
                 }
-                /* F31 sword and falchion share bitmap 511. The sword
-                 * alone currently has a volumetric model. Compare their
-                 * controlled renders to exercise the model routing. */
+                /* F31 sword and falchion share bitmap 511 and the
+                 * volumetric model. Their controlled draws must match. */
                 if (type == 5 && subtype == 9) memcpy(first, second, pixels);
                 if (type == 5 && subtype == 10) {
                     size_t model_changed = 0;
                     for (i = 0; i < pixels; i += 4u)
                         model_changed += memcmp(first + i, second + i, 3u) != 0;
-                    if (model_changed < 20u ||
+                    if (model_changed != 0 ||
                         !write_capture(getenv("FIRESTAFF_CSB_V22_SWORD_CAPTURE"),
                                        second)) goto cleanup;
-                    printf("CSB V2.2 F31 sword volume: changed=%zu\n",
+                    printf("CSB V2.2 F31 shared sword volume: difference=%zu\n",
                            model_changed);
                 }
                 for (i = 0; i < pixels; i += 4u)

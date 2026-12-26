@@ -10695,8 +10695,9 @@ the source silhouette and has a raised central ridge.
 The local shared-item test checks geometry bounds, finite unit normals,
 material palette validation and buffer limits. The F31E/J GL probe checks
 all 180 floor objects on hardware and Mesa. It also compares the sword
-with the falchion, which shares bitmap 511 and retains the shallow source
-mesh. These controlled draws prove routing and visible output. The sword's
+with the falchion, which shares bitmap 511 and uses the same volume.
+These controlled draws check identical rendering for shared source artwork
+and visible output against the empty floor. The sword's
 cross section is an artistic reconstruction. Natural placement, close-up
 review, other weapon types and projectile geometry remain open.
 
