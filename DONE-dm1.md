@@ -1,3 +1,11 @@
+## Opt-in PC34 source-lit Modern floor (2026-12-26)
+
+The admitted same-frame floor owner and displayed VGA palette now drive a
+bounded PBR floor base-color scale under an explicit opt-in. Original-media
+fixtures improve floor RGB error at bootstrap, the west entrance turn, and
+T447 while retaining depth, PBR maps, and established object masks. This
+does not establish broader gameplay or DOSBox-X color parity.
+
 ## Opt-in Modern source surface class before shading (2026-12-23)
 
 The three authenticated PC34 owner pages now feed wall, floor, and ceiling

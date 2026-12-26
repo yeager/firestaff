@@ -114,3 +114,24 @@ from 87.520 to 114.155/255. Combining the separate one-pose floor-color
 calibration reduced it to 59.526/255 versus 62.582/255 with calibration
 alone. These are fixture diagnostics, not representative gameplay or
 DOSBox-X RGB parity. Broader material calibration is still required.
+
+## Source-lit floor base color trial
+
+`FIRESTAFF_DM1_MODERN_SOURCE_FLOOR_LUMA=1` is an additional opt-in when
+the source-surface page is admitted. It averages the current displayed
+PC34 RGB values only where F0098 floor G78 survives the final compositor,
+then bounds the PBR floor base-color scale to 0.2–1.5. The floor retains
+its normal and roughness maps, source surface class, and physical depth.
+It supersedes the older fixed map-1 floor calibration when both switches
+are set. With no source-surface page, the flag has no effect.
+
+The original-media entrance fixtures measured source floor means of
+136.96/255 at bootstrap `(1,3,S)` and 178.04/255 after the public turn
+to `(1,3,W)`, both at palette light 0. Their source-class PBR floor RGB
+MAE fell from 61.554 to 56.784/255 and 65.354 to 46.658/255,
+respectively. The first-Mummy T447 fixture at palette light 5 measured
+6.04/255; its live-presenter floor error fell from 114.155 to
+59.526/255. Hidden GL source-class and object-mask checks passed at the
+entrance scales and at T447. These are isolated or fixture comparisons;
+broader maps, normal gameplay captures, and synchronized DOSBox-X RGB
+parity remain open. The trial is off by default.

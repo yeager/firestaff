@@ -738,6 +738,77 @@ done:
     return ok;
 }
 
+static int measure_entrance_floor_color(const char *pose,
+    M11_GameViewState *state, Dm1ModernScene *scene,
+    Dm1ModernCamera *camera, Dm1ModernFrame *frame,
+    const uint8_t owner[224u * 136u])
+{
+    enum { W = 448, H = 272 };
+    uint8_t indexed[320u * 200u], rgb[256][3];
+    uint8_t *modern = malloc((size_t)W * H * 4u);
+    float oldFov = camera->fieldOfViewRadians;
+    float base[3];
+    double sourceMean = 0.0;
+    unsigned floorChannels = 0;
+    int ok = 0;
+    if (!modern || !owner) goto done;
+    M11_GameView_Draw(state, indexed, 320, 200);
+    if (!M11_Render_CopyIndexedPaletteRgb8(rgb)) goto done;
+    for (int c = 0; c < 3; ++c)
+        base[c] = scene->materials[1].baseColor[c];
+    camera->fieldOfViewRadians = 1.10f;
+    scene->sourceSurfaceOwner = owner;
+    scene->sourceSurfaceOwnerStride = 224u;
+    for (int step = 0; step < 8; ++step) {
+        float scale = step == 7 ?
+            fminf(1.5f, fmaxf(0.2f, (float)sourceMean / 100.0f)) :
+            0.2f + 0.2f * step;
+        unsigned long long error = 0;
+        unsigned long long sourceSum = 0, modernSum = 0;
+        for (int c = 0; c < 3; ++c)
+            scene->materials[1].baseColor[c] = base[c] * scale;
+        if (!dm1_modern_scene_render(scene, camera, frame) ||
+            !dm1_modern_tonemap_rgba8(frame, modern, W * 4, 1.0f))
+            goto restore;
+        floorChannels = 0;
+        for (int y = 0; y < H; ++y) for (int x = 0; x < W; ++x) {
+            if (owner[(size_t)(y / 2) * 224u + (size_t)(x / 2)] != 2u)
+                continue;
+            size_t at = (size_t)y * W + (size_t)x;
+            const uint8_t *source = rgb[indexed[
+                (size_t)(y / 2 + 33) * 320u + (size_t)(x / 2)]];
+            for (int c = 0; c < 3; ++c) {
+                error += (unsigned)abs((int)source[c] -
+                    (int)modern[at * 4u + (size_t)c]);
+                sourceSum += source[c];
+                modernSum += modern[at * 4u + (size_t)c];
+                ++floorChannels;
+            }
+        }
+        printf("ENTRANCE_FLOOR pose=%s light=%d scale=%.2f RGB_MAE=%.3f "
+               "source_mean=%.2f modern_mean=%.2f\n",
+               pose, M11_GameView_GetDungeonPaletteIndex(state), scale,
+               (double)error / floorChannels,
+               (double)sourceSum / floorChannels,
+               (double)modernSum / floorChannels);
+        sourceMean = (double)sourceSum / floorChannels;
+#ifdef FIRESTAFF_T447_GL
+        if (step == 7 && !verify_t447_frame_gpu(scene, camera, frame, 0, NULL))
+            goto restore;
+#endif
+    }
+    ok = floorChannels != 0u;
+restore:
+    scene->sourceSurfaceOwner = NULL;
+    scene->sourceSurfaceOwnerStride = 0;
+    for (int c = 0; c < 3; ++c)
+        scene->materials[1].baseColor[c] = base[c];
+    camera->fieldOfViewRadians = oldFov;
+done:
+    free(modern);
+    return ok;
+}
+
 static int measure_t447_full_grid(M11_GameViewState *state,
     Dm1ModernScene *scene, const Dm1ModernCamera *camera,
     Dm1ModernFrame *frame, uint8_t *modernRgba,
@@ -748,6 +819,7 @@ static int measure_t447_full_grid(M11_GameViewState *state,
     const struct DungeonMapDesc_Compat *map = &state->world.dungeon->maps[1];
     const struct DungeonMapTiles_Compat *tiles = &state->world.dungeon->tiles[1];
     unsigned long long ownerRgb = 0, staticRgb = 0;
+    unsigned long long sourceFloorSum = 0;
     unsigned long long sourceClassRgb[4] = {0};
     unsigned sourceClassChannels[4] = {0};
     unsigned ownerChannels = 0, staticChannels = 0, ownerMaskChanged = 0;
@@ -855,6 +927,9 @@ static int measure_t447_full_grid(M11_GameViewState *state,
         int modernCeil = frame->normalXyz[at * 3u + 1u] < -0.5f && staticPixel;
         const uint8_t *sourceRgb = rgb[sourceFrame[
             ((y / 2) + 33) * 320 + x / 2]];
+        if (sourceOwnerValid && sourceOwner[(size_t)(y / 2) * 224u +
+            (size_t)(x / 2)] == 2u)
+            for (int c = 0; c < 3; ++c) sourceFloorSum += sourceRgb[c];
         ownerMaskChanged += owner && frame->materialId[at] != isolatedMask[at];
         if (sourceWall && modernWall) ++wallTp;
         else if (modernWall) {
@@ -886,6 +961,9 @@ static int measure_t447_full_grid(M11_GameViewState *state,
         }
     }
     if (sourceOwnerValid) {
+        printf("T447 floor source mean=%.2f light=%d\n",
+               (double)sourceFloorSum / sourceClassChannels[2],
+               M11_GameView_GetDungeonPaletteIndex(state));
         printf("T447 source-owner RGB MAE wall=%.3f floor=%.3f "
                "ceiling=%.3f nonstatic=%.3f\n",
                (double)sourceClassRgb[1] / sourceClassChannels[1],
@@ -1225,6 +1303,9 @@ static int measure_entrance_static_pose(const char *archive, int bootstrap)
     if (sourceOwnerValid && !verify_source_surface_shading(
             bootstrap ? "bootstrap" : "entrance-west", scene, &camera,
             &frame, sourceOwner)) goto done;
+    if (sourceOwnerValid && !measure_entrance_floor_color(
+            bootstrap ? "bootstrap" : "entrance-west", &state, scene,
+            &camera, &frame, sourceOwner)) goto done;
     ok = 1;
 done:
     free(scene); free(masks);

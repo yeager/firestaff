@@ -2978,7 +2978,9 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     /* ReDMCSB DUNVIEW.C F0098:2962-3002 supplies map 1's floor G78.
      * The map-wide study uses authenticated source surface ownership before
      * shading, then retains the floor's PBR normal and roughness maps. */
-    if ((liveT447Trial &&
+    if ((!getenv("FIRESTAFF_DM1_MODERN_SOURCE_FLOOR_LUMA") ||
+         strcmp(getenv("FIRESTAFF_DM1_MODERN_SOURCE_FLOOR_LUMA"), "1") != 0) &&
+        ((liveT447Trial &&
          getenv("FIRESTAFF_DM1_MODERN_T447_FLOOR_CALIBRATION") &&
          strcmp(getenv("FIRESTAFF_DM1_MODERN_T447_FLOOR_CALIBRATION"), "1") == 0) ||
         (mapIndex == 1 &&
@@ -2986,7 +2988,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
           liveFloorArrowTrial || liveFloorWeaponsTrial || sourceFloorReceipts) &&
          sourceSurfaceEnabled && strcmp(sourceSurfaceEnabled, "1") == 0 &&
          getenv("FIRESTAFF_DM1_MODERN_MAP1_FLOOR_CALIBRATION") &&
-         strcmp(getenv("FIRESTAFF_DM1_MODERN_MAP1_FLOOR_CALIBRATION"), "1") == 0))
+         strcmp(getenv("FIRESTAFF_DM1_MODERN_MAP1_FLOOR_CALIBRATION"), "1") == 0)))
         for (int c = 0; c < 3; ++c)
             scene.materials[1].baseColor[c] *= 0.2f;
     for (z = 0; z < DM1_MODERN_GRID_SIZE; ++z) for (x = 0; x < DM1_MODERN_GRID_SIZE; ++x) {
@@ -3620,6 +3622,31 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
         scene.sourceSurfaceOwnerStride = 224u;
         if (sourceWallBound) scene.sourceWallOrnamentsRgba = sourceWallRgba;
         sourceSurfaceBound = 1;
+        if (getenv("FIRESTAFF_DM1_MODERN_SOURCE_FLOOR_LUMA") &&
+            strcmp(getenv("FIRESTAFF_DM1_MODERN_SOURCE_FLOOR_LUMA"), "1") == 0) {
+            uint8_t palette[256][3];
+            uint64_t sum = 0;
+            unsigned count = 0;
+            if (!M11_Render_CopyIndexedPaletteRgb8(palette)) return 0;
+            for (int row = 0; row < 136; ++row)
+                for (int col = 0; col < 224; ++col) {
+                    if (sourceStaticOwnership[row * 224 + col] != 2u)
+                        continue;
+                    const uint8_t *color = palette[indexed[(row + 33) *
+                        M11_FB_WIDTH + col]];
+                    sum += (unsigned)color[0] + color[1] + color[2];
+                    count += 3u;
+                }
+            if (count) {
+                /* F0098 floor G78 uses the active PC34 light bank. Preserve
+                 * its brightness as a bounded PBR base-color scale. */
+                float scale = (float)sum / (100.0f * count);
+                if (scale < 0.2f) scale = 0.2f;
+                if (scale > 1.5f) scale = 1.5f;
+                for (int channel = 0; channel < 3; ++channel)
+                    scene.materials[1].baseColor[channel] *= scale;
+            }
+        }
     }
     if (gpuEligible && liveD1Panel) {
         Dm1ModernDoorBitmap snapshot = {0};

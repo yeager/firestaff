@@ -6,6 +6,10 @@
 - Reproject Modern temporal history with depth-, normal- and material-aware
   bilinear sampling on CPU and GPU.
 
+- Add an opt-in PC34 source-lit floor material for Modern DM1. Three
+  authenticated poses improve floor color in CPU and hidden GL fixtures;
+  broader gameplay color parity remains open.
+
 - Admit opt-in Modern wall ornaments alongside disjoint source floor or
   creature cutouts. Original PC34 CPU and hidden OpenGL checks verify
   the masks, including a virtual grid-boundary wall. Overlaps remain guarded.
