@@ -1,0 +1,12 @@
+# CSB Modern Zytaz. The shared DM1 F31 front and attack views show
+# a blue orb surrounded by twisting amber strands.
+orb = icosphere(1, 2) | scale(0.13) | move(0, -0.02, 0.79) | mat("zytaz_orb", color="#2355a0", metallic=0.4)
+def strand(a, t) = ( (0.035 + 0.11*sin(pi*t))*cos(a+3.4*t),
+                    (0.035 + 0.11*sin(pi*t))*sin(a+3.4*t),
+                    0.07+0.73*t )
+strands = join([tube([strand(a, j/10) for j in range(11)],
+                      [0.012+0.021*sin(pi*j/10) for j in range(11)], segs=6)
+                for a in [2*pi*i/6 for i in range(6)]],
+               torus(0.126, 0.012, segs=12, rings=6) | move(0, -0.02, 0.79)
+) | mat("zytaz_strands", color="#bc8044")
+gem = icosphere(1, 1) | scale(0.048, 0.022, 0.048) | move(0, -0.135, 0.80) | mat("zytaz_gem", color="#6bb6e6")

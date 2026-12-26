@@ -2014,7 +2014,7 @@ int main(int argc, char **argv)
                             rgba[right] = hold;
                         }
                     }
-            if (!csb_v22_mummy_mesh_build(
+            if (!csb_v22_creature_volume_mesh_build(
                     rgba, (size_t)width * height * 4u, width, height,
                     mummy_mesh) ||
                 !csb_v22_scene_creature_position_pc34(
@@ -2082,7 +2082,7 @@ int main(int argc, char **argv)
             &dungeon, 0x1003u, NULL, NULL, NULL);
         int rejected;
         if (!record || record[4] != 10u) goto cleanup;
-        record[4] = 19u; /* Materializer remains outside this subset. */
+        record[4] = 27u; /* Reject a creature type outside the source table. */
         rejected = !csb_v22_gl_viewport_draw(
             &viewport, profile, runtime, initial_palette,
             view_projection, first, pixels, WIDTH * 4,
@@ -2144,6 +2144,59 @@ int main(int argc, char **argv)
                 view_projection, first, pixels, WIDTH * 4,
                 &viewport_quads) ||
             memcmp(first, second, pixels) != 0) goto cleanup;
+    }
+    {
+        uint8_t *record = (uint8_t *)csb_v1_dungeon_get_thing_record(
+            &dungeon, 0x100au, NULL, NULL, NULL);
+        CSB_V1_RuntimeActiveGroupState *group = NULL;
+        uint16_t old_directions;
+        uint8_t old_aspects[4];
+        const int types[] = {5, 19, 25};
+        if (!record || record[4] != 7u ||
+            !csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+                initial_palette, view_projection, saved, pixels, WIDTH * 4,
+                &viewport_quads)) goto cleanup;
+        for (int slot = 0; slot < runtime->active_group_state_count; ++slot)
+            if (runtime->active_group_state[slot].valid &&
+                (runtime->active_group_state[slot].group_thing & 0x3fffu) ==
+                    0x100au) group = &runtime->active_group_state[slot];
+        if (!group) goto cleanup;
+        old_directions = group->directions;
+        memcpy(old_aspects, group->aspect, sizeof(old_aspects));
+        for (int t = 0; t < 3; ++t) {
+            size_t visible_delta = 0, rotation_delta = 0;
+            record[4] = (uint8_t)types[t];
+            group->directions = (uint16_t)(((runtime->party_dir + 2) & 3) * 0x55u);
+            memset(group->aspect, 0, sizeof(group->aspect));
+            if (!csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+                    initial_palette, view_projection, first, pixels, WIDTH * 4,
+                    &viewport_quads)) goto cleanup;
+            group->directions = (uint16_t)(((runtime->party_dir + 1) & 3) * 0x55u);
+            if (!csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+                    initial_palette, view_projection, second, pixels, WIDTH * 4,
+                    &viewport_quads)) goto cleanup;
+            for (i = 0; i < pixels; i += 4) {
+                visible_delta += memcmp(saved + i, first + i, 3u) != 0;
+                rotation_delta += memcmp(first + i, second + i, 3u) != 0;
+            }
+            if (visible_delta < 100u || rotation_delta < 100u) goto cleanup;
+            if (getenv("FIRESTAFF_CSB_BOB_CAPTURE_DIR")) {
+                char path[512];
+                int n = snprintf(path, sizeof(path), "%s/creature-%d.ppm",
+                    getenv("FIRESTAFF_CSB_BOB_CAPTURE_DIR"), types[t]);
+                if (n < 0 || (size_t)n >= sizeof(path) ||
+                    !write_capture(path, first)) goto cleanup;
+            }
+            printf("CSB Modern authored creature %d: visible=%zu rotated=%zu\n",
+                   types[t], visible_delta, rotation_delta);
+        }
+        record[4] = 7u;
+        group->directions = old_directions;
+        memcpy(group->aspect, old_aspects, sizeof(old_aspects));
+        if (!csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+                initial_palette, view_projection, second, pixels, WIDTH * 4,
+                &viewport_quads) || memcmp(saved, second, pixels) != 0)
+            goto cleanup;
     }
     {
         uint8_t *record = (uint8_t *)csb_v1_dungeon_get_thing_record(
@@ -3527,7 +3580,7 @@ int main(int argc, char **argv)
             &dungeon, 0x1003u, NULL, NULL, NULL);
         int rejected;
         if (!record || record[4] != 10u) goto cleanup;
-        record[4] = 19u;
+        record[4] = 27u;
         rejected = !csb_v22_gl_viewport_draw(
             &viewport, profile, runtime, initial_palette,
             view_projection, second, pixels, WIDTH * 4,

@@ -11,6 +11,7 @@
 #include "csb_v22_fmtowns_mummy_material.h"
 #include "csb_v22_fmtowns_material.h"
 #include "csb_v22_mummy_mesh.h"
+#include "csb_v22_bob_creature.h"
 #include "csb_v1_viewport_pc34_compat.h"
 
 #include <stdlib.h>
@@ -18,7 +19,7 @@
 #include <string.h>
 #include <SDL3/SDL.h>
 
-#define CSB_V22_VIEWPORT_CREATURE_ASPECTS 252
+#define CSB_V22_VIEWPORT_CREATURE_ASPECTS 276
 #define CSB_V22_VIEWPORT_MATERIAL_CACHE_SLOTS 4
 
 /* Find installed resources relative to the executable, then the source tree
@@ -664,7 +665,9 @@ static int prepare_scene_actors(
              group->creature_type != 23 && group->creature_type != 24 &&
              group->creature_type != 26 && group->creature_type != 0 &&
              group->creature_type != 1 && group->creature_type != 2 &&
-             group->creature_type != 3 && group->creature_type != 4) ||
+             group->creature_type != 3 && group->creature_type != 4 &&
+             group->creature_type != 5 && group->creature_type != 19 &&
+             group->creature_type != 25) ||
             !group->active_group_resolved) return -1;
         for (member = 0; member < group->creature_count; ++member) {
             CSB_V22_F31_MummyAspect aspect;
@@ -699,6 +702,55 @@ static int prepare_scene_actors(
                     group, runtime->party_dir, member, &visible)) return -1;
             if (!visible) continue;
             if (count >= CSB_V22_GL_MAX_ACTORS) return -1;
+            if (group->creature_type == 5 || group->creature_type == 19 ||
+                group->creature_type == 25) {
+                int model = group->creature_type == 5 ? 0 :
+                            group->creature_type == 19 ? 1 : 2;
+                int direction = (group->active_directions >> (member * 2)) & 3;
+                int delta = (runtime->party_dir - direction + 4) & 3;
+                int attack = group->creature_type == 19 &&
+                             (group->active_aspects[member] & 0x80) != 0;
+                slot = 252 + model * 8 + delta * 2 + attack;
+                cached = aspect_for_slot(state, slot);
+                if (!cached) return -1;
+                if (!cached->valid) {
+                    uint8_t source[CSB_V22_F31_MUMMY_MAX_RGBA_BYTES];
+                    const uint8_t *source_pixels = NULL;
+                    int source_width = 0, source_height = 0;
+                    if (group->creature_type == 25) {
+                        /* Lord Order has a placeholder in F31. The related
+                         * Grey Lord supplies a reference for the robe. */
+                        if (!csb_v22_fmtowns_grey_lord_aspect_build(
+                                graphics, graphics_size, palette,
+                                CSB_V22_F31_GREY_LORD_FRONT, source,
+                                sizeof(source), &source_width, &source_height))
+                            return -1;
+                        source_pixels = source;
+                    }
+                    if (!csb_v22_bob_creature_build(group->creature_type,
+                            delta, attack, active_palette_rgb6, cached->rgba,
+                            sizeof(cached->rgba), source_pixels,
+                            source_width, source_height, &cached->mesh)) return -1;
+                    cached->width = CSB_V22_BOB_TEXTURE_WIDTH;
+                    cached->height = CSB_V22_BOB_TEXTURE_HEIGHT;
+                    cached->valid = 1;
+                }
+                if (!csb_v22_scene_creature_position_pc34(
+                        group, runtime->party_dir, member, &actor_x, &actor_z) ||
+                    !csb_v22_actor_packet_from_mummy(
+                        &cached->mesh, actor_x, actor_z,
+                        &state->actor_packets[count])) return -1;
+                draws[count].packet = &state->actor_packets[count];
+                draws[count].rgba = cached->rgba;
+                draws[count].rgba_size = CSB_V22_BOB_TEXTURE_BYTES;
+                draws[count].width = cached->width;
+                draws[count].height = cached->height;
+                draws[count].actor_key =
+                    (((uint32_t)group->handle & 0x3fffu) << 2) |
+                    (uint32_t)(member + 1);
+                ++count;
+                continue;
+            }
             /* ReDMCSB DUNVIEW.C F0115:5220-5242 reads live C04 cells,
              * directions and aspect; 5319-5394 chooses the source image. */
             if (group->creature_type == 10) {

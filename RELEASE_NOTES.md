@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Add Bob-authored Modern CSB models for Ruster, Zytaz and Lord Order.
+
 - Add rounded source-derived Modern creature volumes for admitted DM1 and CSB draws and prepare the DM2 source-frame mesh adapter. DM2 live rendering remains pending.
 
 - Select CSB Modern door panels from the active map’s source door sets.

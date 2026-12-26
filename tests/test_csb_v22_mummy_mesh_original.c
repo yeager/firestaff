@@ -172,6 +172,26 @@ static int check_edition(const char *graphics_path, const char *executable_path,
                     goto cleanup;
             }
         }
+        if (!csb_v22_creature_volume_mesh_build(
+                rgba, (size_t)width * height * 4u, width, height, mesh) ||
+            mesh->quad_count < 2 ||
+            !csb_v22_actor_packet_from_mummy(
+                mesh, 0.25f, -1.5f, packet) ||
+            packet->vertex_count != mesh->quad_count * 6) goto cleanup;
+        {
+            int sloped = 0;
+            for (quad = 0; quad < mesh->quad_count; ++quad) {
+                const CSB_V22_MummyMeshQuad *q = &mesh->quads[quad];
+                float length = q->normal[0]*q->normal[0] +
+                               q->normal[1]*q->normal[1] +
+                               q->normal[2]*q->normal[2];
+                if (!isfinite(length) || fabsf(length - 1.0f) > 0.001f)
+                    goto cleanup;
+                sloped += fabsf(q->normal[0]) > 0.01f ||
+                          fabsf(q->normal[1]) > 0.01f;
+            }
+            if (!sloped) goto cleanup;
+        }
         memset(mesh, 0xa5, sizeof(*mesh));
         {
             CSB_V22_MummyMesh *saved =

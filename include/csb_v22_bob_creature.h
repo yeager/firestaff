@@ -1,0 +1,20 @@
+#ifndef FIRESTAFF_CSB_V22_BOB_CREATURE_H
+#define FIRESTAFF_CSB_V22_BOB_CREATURE_H
+
+#include "csb_v22_mummy_mesh.h"
+
+#define CSB_V22_BOB_TEXTURE_WIDTH 144
+#define CSB_V22_BOB_TEXTURE_HEIGHT 96
+#define CSB_V22_BOB_TEXTURE_BYTES \
+    (CSB_V22_BOB_TEXTURE_WIDTH * CSB_V22_BOB_TEXTURE_HEIGHT * 4)
+
+/* Build one of the authored Modern models. Direction delta follows
+ * ReDMCSB F0115, party direction minus creature direction modulo four.
+ * The palette is the active F31 16-color DAC row. */
+int csb_v22_bob_creature_build(
+    int creature_type, int direction_delta, int attacking,
+    const uint8_t palette[16][3], uint8_t *rgba, size_t rgba_capacity,
+    const uint8_t *source_rgba, int source_width, int source_height,
+    CSB_V22_MummyMesh *mesh);
+
+#endif
