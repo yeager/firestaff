@@ -1453,23 +1453,25 @@ static int append_creature_mesh(const Dm1ModernScene *scene,
   memcpy(materials,asset->materials,asset->materialCount*sizeof(materials[0]));
  }else for(unsigned i=0;i<DM1_MODERN_CREATURE_MATERIALS;i++)
   if(!dm1_creature_pose_material(p,(int)i,&materials[i]))goto done;
+ const DM1ModernCreatureFinish *finish=asset?NULL:
+    dm1_modern_creature_finish(p->sourceCreatureType,mesh->vertexCount);
  vertices=malloc((size_t)mesh->vertexCount*sizeof(*vertices));
  if(!vertices)goto done;
  /* Transform each indexed vertex once before expanding the triangle stream. */
  for(unsigned i=0;i<mesh->vertexCount;i++){
   const DM1ModernCreatureVertex *point=&mesh->vertices[i];
-  const DM1ModernCreatureMaterial *material;
+  DM1ModernCreatureMaterial material;
   float position[3],normal[3];
   GlVertex v;
   if(point->material>=DM1_MODERN_CREATURE_MATERIALS)goto done;
-  material=&materials[point->material];
+  material=dm1_creature_vertex_material(materials,point,finish,i);
   dm1_creature_transform(p,point,scale,position,normal);
   v=vertex(scene,p->materialId,position[0],position[1],position[2],
            normal[0],normal[1],normal[2]);
-  v.r=material->baseColor[0];v.g=material->baseColor[1];v.b=material->baseColor[2];
-  v.emissiveR=material->emissive[0];v.emissiveG=material->emissive[1];
-  v.emissiveB=material->emissive[2];
-  v.roughness=point->roughness;v.metallic=material->metallic;
+  v.r=material.baseColor[0];v.g=material.baseColor[1];v.b=material.baseColor[2];
+  v.emissiveR=material.emissive[0];v.emissiveG=material.emissive[1];
+  v.emissiveB=material.emissive[2];
+  v.roughness=material.roughness;v.metallic=material.metallic;
   v.u=point->u;v.v=point->v;v.spriteLayer=layer;v.tint=-2.0f;
   /* Meshes sample the full-screen writer mask, independently of the
    * original sprite rectangle and alpha. */

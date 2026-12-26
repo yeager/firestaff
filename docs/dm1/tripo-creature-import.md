@@ -222,6 +222,36 @@ triangles in both poses. G607 repeats for all resting views. Side and
 back depth are interpretations, and the fine disconnected wisps can
 break into dots at a distance.
 
+## Stone Golem (ID 9)
+
+The original [Stone Golem study](../../assets-v2/creatures/modern3d/stone-golem-blender/README.md)
+provides the single geometry source. Bob 1.3.1 poses that sculpt in
+`assets-v2/creatures/modern3d/bob/09-stone-golem.pipe`. G609 holds the
+club in both hands across the chest. The forearms drop together in
+G612. The left fist and the club share a pivot through the strike.
+Both rasterizers use the Golem's lateral extent to keep the shoulders
+at a consistent scale as the club swings forward.
+
+The private G609-guided Tripo export has SHA-256
+`becbbd5e1f612971d1f2bd18bc66f40868827743194c476d2d6f9e9ae4f2ec44`.
+The study includes a fused floor shadow. The importer samples the visible
+stone above that shadow and stores three bytes of brightness, roughness
+and metallic data per Bob vertex. The sockets and white eyes retain their
+own material slots. The sides and back reuse the frontal stone texture.
+
+```sh
+python3 tools/bake_dm1_bob_creatures.py --check
+python3 tools/import_dm1_tripo_glb.py "$STONE_GOLEM_GLB" \
+  src/engine/dm1_modern_tripo_stone_golem.inc --creature 9 --stone-golem \
+  --weld-seams --average-seam-colors --check
+```
+
+Regenerate in this order after changing the Pipe scene. The finish records
+a hash of the Golem rest coordinates because sample order follows the Bob
+bake. Bob verified 112 closed components across 2,859 vertices and 5,270
+triangles at rest and during the strike. The stylized brows and segmented
+armor remain features of the sculpt.
+
 ## Mummy (ID 10) and Python setup
 
 The registered Mummy (ID 10) uses a static realistic Tripo mesh with

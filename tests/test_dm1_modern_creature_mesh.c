@@ -55,6 +55,18 @@ int main(void){
    CHECK(asset->materials[1].emissive[0]>1.0f);
    CHECK(asset->materials[3].emissive[1]>0.5f);
   }
+  if(t==9){
+   const DM1ModernCreatureFinish *finish=dm1_modern_creature_finish(t,a.vertexCount);
+   CHECK(!asset&&finish&&a.vertexCount==2859&&a.indexCount==15810);
+   CHECK(!dm1_modern_creature_finish(t,a.vertexCount-1));
+   unsigned pale=0,dark=0,rough=0;
+   for(unsigned i=0;i<a.vertexCount;i++){
+    if(a.vertices[i].material>=2){CHECK(finish[i].value==0);continue;}
+    CHECK(finish[i].value&&finish[i].roughness>=142);
+    pale+=finish[i].value>143;dark+=finish[i].value<100;rough+=finish[i].roughness>180;
+   }
+   CHECK(pale>100&&dark>100&&rough>100);
+  }else CHECK(!dm1_modern_creature_finish(t,a.vertexCount));
   if(t==11){
    CHECK(asset&&asset->materialCount==4&&asset->surfaceCount==a.vertexCount);
    CHECK(a.vertexCount==2728&&a.indexCount==16344);
@@ -207,6 +219,17 @@ int main(void){
     }
    }
    CHECK(sparks==24&&coals>220&&front-back>1.0f);
+  }else if(t==9){
+   /* G609 holds the club across the chest. In G612 the clasp drops
+    * toward the waist as the head of the club advances. */
+   unsigned dropped=0,advanced=0;
+   for(unsigned i=0;i<a.vertexCount;i++){
+    const DM1ModernCreatureVertex *p=a.vertices+i,*q=b.vertices+i;
+    if(p->material==0&&p->y>1.15f&&fabsf(p->x)<0.2f&&p->z>0.36f&&q->y<p->y-0.18f)
+     dropped++;
+    if(p->material==1&&q->z>p->z+0.17f)advanced++;
+   }
+   CHECK(dropped>200&&advanced>120);
   }else CHECK(b.vertices[b.vertexCount/2].y==a.vertices[a.vertexCount/2].y);
   CHECK(b.vertices[b.vertexCount/2].z>a.vertices[a.vertexCount/2].z);
   /* Baked contact deltas must preserve the indexed mesh and material slots

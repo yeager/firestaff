@@ -35,6 +35,13 @@ typedef struct DM1ModernCreatureImport {
 } DM1ModernCreatureImport;
 const DM1ModernCreatureImport *dm1_modern_creature_import(int type);
 
+/* Optional Tripo samples for articulated Bob geometry. A zero value
+ * keeps the original slot, 128 retains the original brightness. */
+typedef struct DM1ModernCreatureFinish {
+    uint8_t value, roughness, metallic;
+} DM1ModernCreatureFinish;
+const DM1ModernCreatureFinish *dm1_modern_creature_finish(int type, unsigned vertexCount);
+
 /* PC34 creature IDs 0..26. Local coordinates are Y-up, +Z forward,
  * ground at Y=0, nominal height 1.8. Phase is in radians. All materials
  * contain linear RGB. A failed build leaves an empty mesh. */

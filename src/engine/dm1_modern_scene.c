@@ -1062,13 +1062,15 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
   memcpy(materials,asset->materials,asset->materialCount*sizeof(materials[0]));
  }else for(unsigned i=0;i<DM1_MODERN_CREATURE_MATERIALS;i++)
   if(!dm1_creature_pose_material(p,(int)i,&materials[i]))goto done;
+ const DM1ModernCreatureFinish *finish=asset?NULL:
+    dm1_modern_creature_finish(p->sourceCreatureType,mesh->vertexCount);
  for(unsigned i=0;i<mesh->vertexCount;i++){
   const DM1ModernCreatureVertex *v=&mesh->vertices[i];
   CreatureCpuVertex *out=&vertices[i];
-  const DM1ModernCreatureMaterial *mat;
+  DM1ModernCreatureMaterial mat;
   float dx,dz,side;
   if(v->material>=DM1_MODERN_CREATURE_MATERIALS)goto done;
-  mat=&materials[v->material];
+  mat=dm1_creature_vertex_material(materials,v,finish,i);
   dm1_creature_transform(p,v,scale,out->world,out->normal);
   if(articulated){
    float ignored[3];
@@ -1086,9 +1088,9 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
   out->x=frame->width*0.5f+side*focal/out->depth+camera->jitterX;
   out->y=frame->height*0.5f-out->world[1]*focal/out->depth+camera->jitterY;
   for(int c=0;c<3;c++){
-   out->color[c]=mat->baseColor[c];out->emissive[c]=mat->emissive[c];
+   out->color[c]=mat.baseColor[c];out->emissive[c]=mat.emissive[c];
   }
-  out->roughness=v->roughness;out->metallic=mat->metallic;out->u=v->u;out->v=v->v;
+  out->roughness=mat.roughness;out->metallic=mat.metallic;out->u=v->u;out->v=v->v;
  }
  for(unsigned i=0;i<mesh->indexCount;i+=3){
   const CreatureCpuVertex *a,*b,*c;

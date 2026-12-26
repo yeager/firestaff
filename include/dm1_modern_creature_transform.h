@@ -75,7 +75,8 @@ static inline float dm1_creature_pose_horizontal_scale(
      * The common height preserves its longer body and tail in both. */
     if (type == 5 && dm1_modern_creature_import(type))
         return fminf(width / (1.8f * 48.0f/49.0f), height / 1.8f);
-    if (type == 4 && dm1_modern_creature_import(type)) {
+    /* Keep the shoulders at the same scale as the grip moves forward. */
+    if (type == 9 || (type == 4 && dm1_modern_creature_import(type))) {
         float halfWidth = 0.0f;
         for (unsigned i = 0; i < mesh->vertexCount; ++i)
             halfWidth = fmaxf(halfWidth, fabsf(mesh->vertices[i].x));
@@ -120,6 +121,20 @@ static inline int dm1_creature_pose_material(const Dm1ModernPrimitive *p,
         out->emissive[1] = (out->emissive[1] - 0.023f*attack)*flicker;
     }
     return 1;
+}
+
+static inline DM1ModernCreatureMaterial dm1_creature_vertex_material(
+    const DM1ModernCreatureMaterial *materials, const DM1ModernCreatureVertex *point,
+    const DM1ModernCreatureFinish *finish, unsigned index)
+{
+    DM1ModernCreatureMaterial mat = materials[point->material];
+    mat.roughness = point->roughness;
+    if (finish && finish[index].value) {
+        for (int c = 0; c < 3; ++c) mat.baseColor[c] *= finish[index].value / 128.0f;
+        mat.roughness = finish[index].roughness / 255.0f;
+        mat.metallic = finish[index].metallic / 255.0f;
+    }
+    return mat;
 }
 
 /* PC34 G594 has a gray iris. G595 turns it red during the attack.

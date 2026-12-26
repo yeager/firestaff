@@ -42,6 +42,12 @@ const DM1ModernCreatureImport *dm1_modern_creature_import(int type){
  return type>=0&&type<DM1_MODERN_CREATURE_TYPES?imports[type]:NULL;
 }
 
+#include "dm1_modern_tripo_stone_golem.inc"
+const DM1ModernCreatureFinish *dm1_modern_creature_finish(int t,unsigned count){
+ if(t!=9||count!=sizeof(dm1_stone_golem_finish)/sizeof(*dm1_stone_golem_finish))return NULL;
+ return dm1_stone_golem_finish;
+}
+
 static const char *const names[27]={
  "Giant Scorpion","Swamp Slime","Giggler","Wizard Eye","Pain Rat","Ruster",
  "Screamer","Rockpile","Ghost","Stone Golem","Mummy","Black Flame","Skeleton",
@@ -57,7 +63,7 @@ static const unsigned char colors[27][6]={
  {111,74,40,179,128,63},{54,130,43,69,166,154},{143,70,37,77,145,42},
  {75,139,145,139,137,123},{92,63,51,177,116,94},{101,134,131,144,83,39},
  {108,64,32,63,135,46},{102,99,93,163,155,145},{25,37,29,39,95,41},
- {100,104,101,144,141,127},{196,187,166,231,226,204},{29,25,26,148,55,26},
+ {133,141,156,102,107,116},{196,187,166,231,226,204},{29,25,26,148,55,26},
  {191,182,154,149,140,115},{46,111,58,68,147,178},{136,67,30,106,51,26},
  {151,48,105,213,137,158},{107,109,55,157,122,60},{166,128,41,211,154,27},
  {137,142,148,169,154,124},{86,108,58,114,151,73},{65,117,144,115,172,184},
@@ -80,6 +86,9 @@ int dm1_modern_creature_material(int t,int m,DM1ModernCreatureMaterial *out){
  if(m==3&&t==19){
   out->baseColor[0]=0.017f;out->baseColor[1]=0.37f;out->baseColor[2]=0.76f;
   out->emissive[0]=0.01f;out->emissive[1]=0.13f;out->emissive[2]=0.32f;
+ }
+ if(m==3&&t==9)for(int c=0;c<3;c++){
+  out->baseColor[c]=0.91f;out->emissive[c]=0.65f;
  }
  if(m==3&&t==8){out->baseColor[1]=0.02f;out->emissive[1]=0.005f;}
  out->roughness=m==3?0.23f:m==2?0.62f:0.78f;

@@ -65,6 +65,10 @@ mesh and its final lunge. A single-part export selects the latter.
   recomputes normals, and keeps the model grounded. Source gameplay still
   supplies the phase and attack inputs. These poses do not establish original
   animation timing or exact visual parity.
+- The optional `#closed` directive removes doubled, oppositely wound
+  triangles left by simplification. Bob then verifies closed volumes on
+  imported parts in every pose. The Stone Golem uses this check. After
+  editing its poses, also regenerate its [mineral finish](../../../../docs/dm1/tripo-creature-import.md#stone-golem-id-9).
 - The baker checks pose topology, quantized coordinate range, table offsets
   and mesh limits. Run the mesh, catalog and CPU/GL creature rendering tests
   after changing the scenes.

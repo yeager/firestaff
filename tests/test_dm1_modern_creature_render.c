@@ -55,6 +55,10 @@ static unsigned render(int type, unsigned facing, float attack)
         p.width = 0.676f;
         p.height = p.width * (attack ? 93.0f : 83.0f) / 64.0f;
     }
+    if (type == 9) {
+        p.width = 0.568f;
+        p.height = 0.896f;
+    }
     if (type == 11) {
         p.creaturePhase = flamePhase;
         p.width = 0.584f;
@@ -212,6 +216,12 @@ int main(void)
 #endif
     }
     flamePhase = 0.7f;
+    /* The Golem's grip moves forward in G612. The shoulders should
+     * retain their span instead of shrinking to fit the club's reach. */
+    if (!render(9, 3, 0)) return 1;
+    unsigned shoulders = creature_span(material);
+    if (shoulders < 110 || !render(9, 3, 1) || creature_span(material) < shoulders*9/10 ||
+        !render(9, 2, 0) || !render(9, 1, 0)) return 1;
     /* Check the Tripo Giggler front, rear and strike in both renderers. */
     if (!render(2, 3, 0) || !render(2, 1, 0) || !render(2, 3, 1)) return 1;
     if (!render(10, 3, 0)) return 1;
