@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Ground Modern DM1 mesh contact shadows beneath source-fitted soles,
+  with floor masking and bounded projection.
+
 - Give the Modern DM1 Giggler a raised-hand reach and alternating stride
   using the reviewed Tripo mesh and Bob-guided poses.
 
