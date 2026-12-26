@@ -2338,6 +2338,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     static size_t sourceFloorOffsets[64];
     static unsigned int sourceFinalDrawSequence[224u * 136u];
     static uint8_t sourceFinalDrawLane[224u * 136u];
+    static uint8_t sourceT448WallWriters[224u * 136u];
     static unsigned int sourceUsedDrawSequences[64u +
         M11_DM1_CREATURE_DRAW_MAX + M11_DM1_PROJECTILE_DRAW_MAX];
     static uint8_t sourceWallRgba[224u * 136u * 4u];
@@ -2394,6 +2395,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     int sourceOwnershipBound = 0;
     int sourceSurfaceBound = 0;
     int liveT447Trial = 0;
+    int liveT448SideWallTrial = 0;
     int liveT448ProjectileTrial = 0;
     int liveArrowProjectileTrial = 0;
     int liveArrowNextFrame = 0;
@@ -2800,6 +2802,70 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
         }
         sourceProjectileReceipts = 1;
     }
+    /* This optional PC34 T448 pose has no side-button, wall-sensor, or
+     * alcove-item draw. F0104 writes over every G613 Mummy pixel. Require
+     * the same-frame writer page before relaxing any object guard. */
+    if (getenv("FIRESTAFF_DM1_MODERN_T448_SIDE_WALL") &&
+        strcmp(getenv("FIRESTAFF_DM1_MODERN_T448_SIDE_WALL"), "1") == 0 &&
+        !enabled && !taa && !adaptExposure &&
+        gpuPresentEnabled && strcmp(gpuPresentEnabled, "0") == 0 &&
+        mummyMeshRequested && sourceFloorReceipts &&
+        sourceCreatureReceipts && sourceCreatureCount == 1u &&
+        sourceProjectileReceipts && sourceProjectileCount == 0u &&
+        !sourceWallBound && mapIndex == 1 && map->width > 6 && map->height > 5 &&
+        view->world.party.mapX == 5 && view->world.party.mapY == 0 &&
+        (view->world.party.direction & 3) == 2 &&
+        view->world.gameTick == 448u && view->world.things &&
+        view->world.things->doors &&
+        THING_GET_INDEX(0x0014u) < (unsigned)view->world.things->doorCount &&
+        view->world.things->doors[THING_GET_INDEX(0x0014u)].button &&
+        view->world.things->weapons &&
+        THING_GET_INDEX(0x144cu) < (unsigned)view->world.things->weaponCount &&
+        view->world.things->weapons[THING_GET_INDEX(0x144cu)].type == 9u &&
+        tiles->squareData[6 * map->height + 1] == 0x98u &&
+        tiles->squareData[6 * map->height + 4] == 0x10u &&
+        tiles->squareData[1 * map->height + 3] == 0x9cu &&
+        tiles->squareData[4 * map->height + 5] == 0x94u &&
+        tiles->squareData[6 * map->height + 5] == 0x94u &&
+        F0511_DUNGEON_GetSquareFirstThing_Compat(dungeon, view->world.things,
+            mapIndex, 6, 1) == 0x0014u &&
+        sourceCreatureDraws[0].groupThing == 0x10a9u &&
+        sourceCreatureDraws[0].creatureType == 10 &&
+        sourceCreatureDraws[0].graphicsId == 613 &&
+        sourceCreatureDraws[0].paletteChecksum == 0x91b980b6u &&
+        sourceCreatureDraws[0].sourceMapX == 6 &&
+        sourceCreatureDraws[0].sourceMapY == 1 &&
+        sourceCreatureDraws[0].destinationX == 47 &&
+        sourceCreatureDraws[0].destinationY == 62 &&
+        sourceCreatureDraws[0].destinationW == 64 &&
+        sourceCreatureDraws[0].destinationH == 82 &&
+        !sourceCreatureDraws[0].mirrored &&
+        M11_GameView_CopyDm1CreatureWallWriters(view,
+            sourceT448WallWriters, sizeof(sourceT448WallWriters))) {
+        M11_Dm1WallSensorDrawFrameReceipt sensors = {0};
+        M11_Dm1FloorItemHostPresentationReceipt alcove = {0};
+        unsigned opaque = 0;
+        int allWall = 1;
+        M11_GameView_GetDm1WallSensorDrawFrameReceipt(&sensors);
+        M11_GameView_GetDm1AlcoveItemHostPresentationReceipt(&alcove);
+        if (sensors.valid && !sensors.overflow && !sensors.count &&
+            sensors.mapIndex == mapIndex &&
+            sensors.partyX == view->world.party.mapX &&
+            sensors.partyY == view->world.party.mapY &&
+            sensors.direction == view->world.party.direction &&
+            !alcove.valid) {
+            const uint8_t *rgba = sourceCreatureArena + sourceCreatureOffsets[0];
+            for (int row = 0; row < 82; ++row)
+                for (int col = 0; col < 64; ++col)
+                    if (rgba[((size_t)row * 64u + col) * 4u + 3u]) {
+                        size_t at = (size_t)(62 - 33 + row) * 224u +
+                            (size_t)(47 + col);
+                        ++opaque;
+                        allWall &= sourceT448WallWriters[at] == 1u;
+                    }
+            liveT448SideWallTrial = opaque == 1880u && allWall;
+        }
+    }
     if (sourceWallBound) {
         M11_Dm1CreatureHostPresentationReceipt creature = {0};
         M11_Dm1ProjectileHostPresentationReceipt projectile = {0};
@@ -2884,6 +2950,13 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                  thing != THING_ENDOFLIST; ++link) {
                 unsigned type = THING_GET_TYPE(thing);
                 int wallSensorOwned = 0;
+                int t448AbsentSensor = liveT448SideWallTrial &&
+                    ((x == 3 && z == 4 && thing == 0x8c03u) ||
+                     (x == 5 && z == 4 && thing == 0x8c01u) ||
+                     (x == 6 && z == 4 &&
+                      (thing == 0x0e6eu || thing == 0x0e6du)));
+                int t448AbsentWeapon = liveT448SideWallTrial &&
+                    x == 6 && z == 4 && thing == 0x144cu;
                 int inscriptionOwned = sourceWallBound &&
                     m11_dm1_modern_inscription_owned(&sourceWallInscriptions,
                                                      x, z, thing);
@@ -2898,18 +2971,21 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                 if (type == THING_TYPE_SENSOR &&
                     !(liveT447Trial || liveArrowProjectileTrial ||
                       liveFloorArrowTrial || liveFloorWeaponsTrial || sourceFloorKnownSensorPose ||
-                      wallSensorOwned)) return 0;
+                      wallSensorOwned || t448AbsentSensor)) return 0;
                 if (type == THING_TYPE_DOOR && element == DUNGEON_ELEMENT_DOOR &&
                     (!view->world.things->doors ||
                      THING_GET_INDEX(thing) >= (unsigned)view->world.things->doorCount ||
                      (view->world.things->doors[THING_GET_INDEX(thing)].button &&
                       !(liveT447Trial || liveArrowProjectileTrial ||
-                        liveFloorArrowTrial || liveFloorWeaponsTrial || sourceFloorKnownSensorPose)))) return 0;
+                        liveFloorArrowTrial || liveFloorWeaponsTrial || sourceFloorKnownSensorPose ||
+                        (liveT448SideWallTrial && x == 6 && z == 1 &&
+                         thing == 0x0014u))))) return 0;
                 if (!(type == THING_TYPE_DOOR && element == DUNGEON_ELEMENT_DOOR) &&
                     !(type == THING_TYPE_SENSOR &&
                       (liveT447Trial || liveArrowProjectileTrial ||
                        liveFloorArrowTrial || liveFloorWeaponsTrial ||
-                       sourceFloorKnownSensorPose || wallSensorOwned)) &&
+                       sourceFloorKnownSensorPose || wallSensorOwned ||
+                       t448AbsentSensor)) &&
                     !inscriptionOwned &&
                     !(type == THING_TYPE_TELEPORTER &&
                       element == DUNGEON_ELEMENT_TELEPORTER && !(square & 0x08)) &&
@@ -2922,7 +2998,8 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                 if (element == DUNGEON_ELEMENT_WALL &&
                     !(liveT447Trial || liveArrowProjectileTrial ||
                       liveFloorArrowTrial || liveFloorWeaponsTrial ||
-                      sourceFloorKnownSensorPose || wallSensorOwned || inscriptionOwned))
+                      sourceFloorKnownSensorPose || wallSensorOwned ||
+                      inscriptionOwned || t448AbsentSensor || t448AbsentWeapon))
                     return 0;
                 thing = F0512_DUNGEON_GetThingNext_Compat(view->world.things, thing);
             }
@@ -3737,7 +3814,10 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                       scene.sourceDoor[z][x].rawSquare == 0x93) &&
                     !(mummyMeshBound && liveT447Trial) &&
                     !liveArrowProjectileTrial && !liveFloorArrowTrial &&
-                    !liveFloorWeaponsTrial && !sourceFloorKnownSensorPose)
+                    !liveFloorWeaponsTrial && !sourceFloorKnownSensorPose &&
+                    !(liveT448SideWallTrial &&
+                      ((x == 1 && z == 3) || (x == 4 && z == 5) ||
+                       (x == 6 && z == 5))))
                     gpuEligible = 0;
                 else if (liveD1Requested) liveD1Panel = 1;
             }
@@ -3952,6 +4032,16 @@ render_cpu_scene:
                             goto ownership_mismatch;
                     }
         }
+    }
+    if (liveT448SideWallTrial) {
+        unsigned cleared = 0;
+        for (size_t at = 0; at < 224u * 136u; ++at)
+            if (sourceFinalDrawLane[at] == 2u &&
+                sourceT448WallWriters[at] == 1u) {
+                sourceFinalDrawLane[at] = 0u;
+                ++cleared;
+            }
+        if (cleared != 1880u) goto ownership_mismatch;
     }
     if (sourceFloorReceipts || sourceCreatureReceipts ||
         sourceProjectileReceipts)

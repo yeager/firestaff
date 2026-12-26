@@ -701,6 +701,108 @@ done:
 #endif
 }
 
+#ifdef FIRESTAFF_T447_GL
+static int verify_t448_host_trial(M11_GameViewState *state,
+    const unsigned char *indexed)
+{
+    enum { W = 640, H = 400, VW = 448, VH = 272, N = W * H };
+    SDL_Window *window = NULL;
+    SDL_GLContext context = NULL;
+    Dm1ModernGl gl = {0};
+    unsigned char *classic = calloc((size_t)N, 4u);
+    unsigned char *gpu = calloc((size_t)N, 4u);
+    unsigned char *cpu = calloc((size_t)N, 4u);
+    unsigned char *failed = calloc((size_t)N, 4u);
+    uint16_t *gpuIds = calloc((size_t)VW * VH, sizeof(uint16_t));
+    uint16_t *cpuIds = calloc((size_t)VW * VH, sizeof(uint16_t));
+    const unsigned char *presented;
+    unsigned gpuCalls = 0, gpuSuccess = 0, gpuMesh = 0;
+    unsigned hudChanged = 0, objectMismatch = 0, materialMismatch = 0;
+    unsigned long long gpuCpuError = 0, sourceError = 0;
+    int width = 0, height = 0, ok = 0, stage = 0;
+    if (!classic || !gpu || !cpu || !failed || !gpuIds || !cpuIds ||
+        !M11_Render_ExpandEpxIndexedRGBA(indexed, 320, 200,
+            classic, W * 4)) goto done;
+    if (!SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3) ||
+        !SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 3) ||
+        !SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK,
+            SDL_GL_CONTEXT_PROFILE_CORE)) goto done;
+    window = SDL_CreateWindow("T448 host GPU trial", VW, VH,
+        SDL_WINDOW_OPENGL | SDL_WINDOW_HIDDEN);
+    if (!window || !(context = SDL_GL_CreateContext(window)) ||
+        !dm1_modern_gl_create(&gl, VW, VH)) goto done;
+    stage = 1;
+    setenv("FIRESTAFF_DM1_MODERN_TAA", "0", 1);
+    setenv("FIRESTAFF_DM1_MODERN_EXPOSURE", "0", 1);
+    setenv("FIRESTAFF_DM1_MODERN_GPU_PRESENT", "0", 1);
+    mummyMeshGpuCalls = mummyMeshGpuSuccess = mummyMeshGpuScene = 0;
+    dm1_modern_backend_register(mummy_mesh_gpu_render, &gl);
+    if (!M11_MainLoop_TestPresentDm1ModernScene(state, indexed) ||
+        !(presented = M11_Render_GetPresentedRGBA(&width, &height)) ||
+        width != W || height != H ||
+        !M11_MainLoop_TestCopyDm1ModernMaterialIds(gpuIds,
+            (size_t)VW * VH)) goto done;
+    stage = 2;
+    memcpy(gpu, presented, (size_t)N * 4u);
+    gpuCalls = (unsigned)mummyMeshGpuCalls;
+    gpuSuccess = (unsigned)mummyMeshGpuSuccess;
+    gpuMesh = (unsigned)mummyMeshGpuScene;
+    dm1_modern_backend_register(NULL, NULL);
+    if (!M11_MainLoop_TestPresentDm1ModernScene(state, indexed) ||
+        !(presented = M11_Render_GetPresentedRGBA(&width, &height)) ||
+        width != W || height != H ||
+        !M11_MainLoop_TestCopyDm1ModernMaterialIds(cpuIds,
+            (size_t)VW * VH)) goto done;
+    stage = 3;
+    memcpy(cpu, presented, (size_t)N * 4u);
+    dm1_modern_backend_register(mummy_mesh_gpu_render, &gl);
+    setenv("FIRESTAFF_DM1_T447_MUMMY_MESH_FORCE_GPU_FAIL", "1", 1);
+    int failurePresented = M11_MainLoop_TestPresentDm1ModernScene(state, indexed);
+    unsetenv("FIRESTAFF_DM1_T447_MUMMY_MESH_FORCE_GPU_FAIL");
+    if (!failurePresented ||
+        !(presented = M11_Render_GetPresentedRGBA(&width, &height)) ||
+        width != W || height != H) goto done;
+    stage = 4;
+    memcpy(failed, presented, (size_t)N * 4u);
+    for (int y = 0; y < H; ++y) for (int x = 0; x < W; ++x) {
+        size_t at = ((size_t)y * W + (size_t)x) * 4u;
+        if (x >= VW || y < 66 || y >= 66 + VH) {
+            hudChanged += memcmp(gpu + at, classic + at, 4u) != 0;
+            hudChanged += memcmp(cpu + at, classic + at, 4u) != 0;
+        } else for (int c = 0; c < 3; ++c) {
+            gpuCpuError += (unsigned)abs((int)gpu[at + c] - cpu[at + c]);
+            sourceError += (unsigned)abs((int)cpu[at + c] - classic[at + c]);
+        }
+    }
+    for (int i = 0; i < VW * VH; ++i) {
+        materialMismatch += gpuIds[i] != cpuIds[i];
+        objectMismatch += (gpuIds[i] == 6u) != (cpuIds[i] == 6u);
+    }
+    printf("T448_HOST_TRIAL gpu=%u/%u mesh=%u hud=%u material=%u "
+           "object=%u cpu_gpu_MAE=%.3f source_cpu_MAE=%.3f "
+           "forced_cpu_exact=%d\n", gpuSuccess, gpuCalls, gpuMesh,
+           hudChanged, materialMismatch, objectMismatch,
+           (double)gpuCpuError / (VW * VH * 3u),
+           (double)sourceError / (VW * VH * 3u),
+           memcmp(failed, cpu, (size_t)N * 4u) == 0);
+    ok = gpuCalls && gpuSuccess && gpuMesh && !hudChanged &&
+        !materialMismatch && !objectMismatch &&
+        gpuCpuError < (unsigned long long)VW * VH * 3u &&
+        memcmp(failed, cpu, (size_t)N * 4u) == 0;
+done:
+    if (!ok) fprintf(stderr, "T448 host trial stage=%d SDL=%s\n",
+                     stage, SDL_GetError());
+    dm1_modern_backend_register(NULL, NULL);
+    unsetenv("FIRESTAFF_DM1_T447_MUMMY_MESH_FORCE_GPU_FAIL");
+    dm1_modern_gl_destroy(&gl);
+    if (context) SDL_GL_DestroyContext(context);
+    if (window) SDL_DestroyWindow(window);
+    free(classic); free(gpu); free(cpu); free(failed);
+    free(gpuIds); free(cpuIds);
+    return ok;
+}
+#endif
+
 static int probe_t447_uncovered_item_graphics(M11_GameViewState *state,
     const int *x, const int *y, unsigned count)
 {
@@ -2083,7 +2185,8 @@ static int probe_legal_mummy_retreat(M11_GameViewState* state,
                state->world.party.champions[0].hp.current);
         if (state->partyDead || state->world.partyDead) return 1;
     }
-    if (getenv("FIRESTAFF_DM1_T448_HOST_REJECTION_PROBE")) {
+    if (getenv("FIRESTAFF_DM1_T448_HOST_REJECTION_PROBE") ||
+        getenv("FIRESTAFF_DM1_T448_HOST_TRIAL")) {
         uint8_t paletteRgb6[256][3];
         state->presentationMode = M12_PRESENTATION_V22_MODERN;
         if (M11_Render_Init(448, 272, M11_SCALE_2X) != M11_RENDER_OK ||
@@ -2172,6 +2275,13 @@ static int probe_legal_mummy_retreat(M11_GameViewState* state,
                    receipt.graphicsId, receipt.destinationX,
                    receipt.destinationY, width, height, receipt.mirrored,
                    receipt.paletteChecksum, opaque, matching);
+            if (getenv("FIRESTAFF_DM1_T448_HOST_TRIAL")) {
+#ifdef FIRESTAFF_T447_GL
+                return verify_t448_host_trial(state, frame);
+#else
+                return 0;
+#endif
+            }
             if (getenv("FIRESTAFF_DM1_T448_HOST_REJECTION_PROBE")) {
                 int admitted;
                 const M11_AssetSlot *button = M11_AssetLoader_Load(

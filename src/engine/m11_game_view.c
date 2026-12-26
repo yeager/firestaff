@@ -103998,8 +103998,10 @@ static void m11_game_view_draw_source(M11_GameViewState* state,
     s_m11_dm1_creature_overdraw_audit_enabled =
         getenv("FIRESTAFF_DM1_CREATURE_OVERDRAW_AUDIT") != NULL;
     s_m11_dm1_creature_wall_writers.owner = NULL;
-    if (getenv("FIRESTAFF_DM1_CREATURE_WALL_WRITER_DIAGNOSTIC") &&
-        strcmp(getenv("FIRESTAFF_DM1_CREATURE_WALL_WRITER_DIAGNOSTIC"), "1") == 0) {
+    if ((getenv("FIRESTAFF_DM1_CREATURE_WALL_WRITER_DIAGNOSTIC") &&
+         strcmp(getenv("FIRESTAFF_DM1_CREATURE_WALL_WRITER_DIAGNOSTIC"), "1") == 0) ||
+        (getenv("FIRESTAFF_DM1_MODERN_T448_SIDE_WALL") &&
+         strcmp(getenv("FIRESTAFF_DM1_MODERN_T448_SIDE_WALL"), "1") == 0)) {
         memset(s_m11_dm1_creature_wall_writers.pixels, 0,
             sizeof(s_m11_dm1_creature_wall_writers.pixels));
         s_m11_dm1_creature_wall_writers.owner = state;
