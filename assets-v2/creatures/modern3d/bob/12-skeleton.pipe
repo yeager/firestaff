@@ -1,15 +1,58 @@
-#strike deform(shear,axis=z,dir=-y,factor=0.27)
-#lod omit 0 vertebra|process|stud|tooth|tack|inlay|mark|distal|seam
-#lod dark_socket 220 orbit|darkness|gap
-#lod light_eye 80 watchfire
-#lod dark_shield 420 oak stave|leather|grip
-#lod accent_gear 700 boss|falchion|guard|rim|ray|pommel|quillon|fuller
-#lod body_skull 810 skull|mandible|ramus
-#lod body_bone 2330 .*
-def stalk(k) = k | deform(shear,axis=z,dir=x,factor=0.053*s)
-body_bone = stalk(load("@body_bone.obj"))
-body_skull = stalk(load("@body_skull.obj"))
-light_eye = stalk(load("@light_eye.obj"))
-dark_socket = stalk(load("@dark_socket.obj"))
-dark_shield = stalk(load("@dark_shield.obj"))
-accent_gear = stalk(load("@accent_gear.obj")) | deform(shear,axis=z,dir=-y,factor=0.14*hit)
+#strike move(0,-0.065,0)
+# G619-G622. Preserve the existing falchion reduction. Its original
+# grouping also caught the pelvic rim, shield boss and shield rim.
+#deduplicate body_jaw body_ribs body_left_leg body_right_leg body_right_arm body_left_arm
+#snap body_vault
+#lod omit 0 process|stud|tack|inlay|mark|distal|seam|watchfire|^sun ray|costal arch • 0[18]|^bound rim[.]
+#lod accent_gear 187 falchion|guard|pommel|quillon|fuller
+#lod dark_grip 21 leather grip
+#lod dark_cap 13 ^grip ferrule$
+#lod dark_base 13 ^grip ferrule[.]
+#lod light_oak 334 oak stave|^grip$|^grip mount
+#lod accent_rim 230 ^bound rim|shield boss|boss pin
+#lod dark_socket 178 orbit|darkness|gap
+#lod body_vault 852 skull
+#lod body_jaw 176 mandible|ramus
+#lod body_teeth 187 tooth
+#lod body_spine 422 vertebra|cervical
+#lod body_ribs 900 costal arch|sternum|acromion|scapula|clavicle
+#lod body_hip 240 ilium|obturator|sacr
+#lod body_right_thigh 202 ^(fem|patella).*001$|condyle.*00[23]$
+#lod body_left_thigh 202 ^fem|^patella|^condyle
+#lod body_right_leg 350 ^(tibia|fibula|talus|heel).*001$|^(metatarsal|toe).*00[5-9]$
+#lod body_left_leg 350 ^(tibia|fibula|talus|heel|metatarsal|toe)
+#lod body_upper 196 ^humer|olecranon
+#lod body_right_arm 262 ^(carpal block|radius|ulna|opposing thumb).*001$|metacarpal.*00[4-7]$|^gripping phalanx.*0(1[2-9]|2[0-3])$
+#lod body_left_arm 264 .*
+def sway(k) = k | rot(0,1.4*s+0.86*hit,0)
+def chest(k) = sway(k | rot(8*hit,6*hit,-12*hit,origin=(0,0,0.98)))
+def skull(k) = chest(k | scale(1.2,1,0.895) | move(0.012,-0.01,0.193) | rot(4*hit,8*hit,5+8*hit,origin=(0,-0.05,1.57)))
+body_vault = skull(load("@body_vault.obj"))
+body_jaw = skull(load("@body_jaw.obj") | rot(6*hit,0,0,origin=(0,-0.07,1.66)))
+body_teeth = skull(load("@body_teeth.obj"))
+dark_socket = skull(load("@dark_socket.obj"))
+body_spine = chest(load("@body_spine.obj") | scale(1.10,1.02,1))
+body_ribs = chest(load("@body_ribs.obj") | scale(1.11,1.04,1))
+body_upper = chest(load("@body_upper.obj"))
+body_hip = sway(load("@body_hip.obj"))
+def step_leg(k,d) = sway(k | rot(-8*d*s-(10*d+4)*hit,2*d-6*d*hit,0,origin=(d*0.126,0,0.91)) | move(0,0,0.037*max(0,d*s)+0.007*(1-d)*hit))
+body_left_thigh = step_leg(load("@body_left_thigh.obj"),-1)
+body_right_thigh = step_leg(load("@body_right_thigh.obj"),1)
+body_left_leg = step_leg(load("@body_left_leg.obj") | rot(12*hit+4*s,0,0,origin=(-0.19,0.035,0.526)),-1)
+body_right_leg = step_leg(load("@body_right_leg.obj") | rot(16*hit-4*s,0,0,origin=(0.19,-0.25,0.526)),1)
+# Pivot both forearms at the elbow. G622 raises the oak shield in
+# front of the ribs while the trailing heel lifts from the floor.
+def guard(k) = chest(k | rot(2-62*hit,-2*hit,4-34*hit,origin=(0.374,-0.016,1.131)))
+def oak(k) = guard(k | scale(1.05,1,1.14) | move(-0.019,0,-0.157) | rot(-39+98*hit,7,26+29*hit,origin=(0.374,-0.29,1.122)))
+body_right_arm = guard(load("@body_right_arm.obj"))
+accent_rim = oak(load("@accent_rim.obj"))
+light_oak = oak(load("@light_oak.obj"))
+# The G619 silhouette is solid. Inset the board under the reduced
+# staves at the centre and inner radius of the original bound rim.
+light_inset = oak(cyl(0.251,0.009,axis=y,segs=22) | move(0.374,-0.365,1.122))
+def hand(k) = chest(k | rot(11-22*hit,26*hit,-12+21*hit,origin=(-0.374,-0.016,1.131)))
+body_left_arm = hand(load("@body_left_arm.obj"))
+accent_gear = hand(load("@accent_gear.obj"))
+dark_grip = hand(load("@dark_grip.obj"))
+dark_cap = hand(load("@dark_cap.obj"))
+dark_base = hand(load("@dark_base.obj"))

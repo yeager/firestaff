@@ -75,6 +75,9 @@ static inline float dm1_creature_pose_horizontal_scale(
         const DM1ModernCreatureImport *fire = dm1_modern_creature_import(type);
         if (fire) return dm1_creature_horizontal_scale(fire->rest, width * (53.0f/64.0f));
     }
+    /* G619-G622 are all 64 pixels wide. Use the 80-pixel standing
+     * height to keep the skeleton proportional while its arms pivot. */
+    if (type == 12) return width / (1.8f * 64.0f/80.0f);
     /* G596/G598/G599 are 64 square. G597 is 112 wide because the
      * long body turns sideways. Preserve its scale across all four. */
     if (type == 4 && dm1_modern_creature_import(type))

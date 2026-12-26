@@ -72,6 +72,10 @@ static unsigned render(int type, unsigned facing, float attack)
         p.width = 0.584f;
         p.height = p.width * (attack ? 99.0f : 80.0f) / 64.0f;
     }
+    if (type == 12) {
+        p.width = 0.66f;
+        p.height = p.width * (attack ? 76.0f : 80.0f) / 64.0f;
+    }
     p.sourceMaskX = 0;
     p.sourceMaskY = 33;
     p.sprite = (Dm1ModernTexture){transparentSource ? transparentSprite : mask,
@@ -231,9 +235,10 @@ int main(void)
     if (shoulders < 110 || !render(9, 3, 1) || creature_span(material) < shoulders*9/10 ||
         !render(9, 2, 0) || !render(9, 1, 0)) return 1;
     /* Compare the G588-G599 atlas channels, G600-G602 shell and
-     * G605-G612 rubble, shroud and stone at front, profile, back and attack. */
+     * G605-G612 rubble, shroud and stone, plus G619-G622 bone and oak
+     * at front, profile, back and attack. */
     motionMode = 1;
-    const int detailed[] = {1, 2, 3, 4, 5, 7, 8, 9};
+    const int detailed[] = {1, 2, 3, 4, 5, 7, 8, 9, 12};
     for (unsigned model = 0; model < sizeof(detailed)/sizeof(*detailed); ++model)
     for (unsigned view = 0; view < 4; ++view) {
         int type = detailed[model];
@@ -359,6 +364,12 @@ int main(void)
                 if (fabsf(scale - front) > 0.0001f ||
                     fabsf(scale * 1.8f - previous.height) > 0.0001f) return 1;
                 if (scale <= dm1_creature_horizontal_scale(prior, 0.55f)) return 1;
+            }
+            if (type == 12) {
+                /* The four-pixel crouch must not widen the skull. */
+                float strike = dm1_creature_pose_horizontal_scale(current, previous.width,
+                    previous.width * 76.0f/64.0f, type);
+                if (fabsf(scale - strike) > 0.0001f) return 1;
             }
             mismatched = *current;
             mismatched.indices[0] ^= 1u;

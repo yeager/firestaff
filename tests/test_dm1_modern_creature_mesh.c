@@ -310,6 +310,28 @@ int main(void){
    }
    CHECK(dropped>200&&advanced>120);
    CHECK(knee>=20&&rear>=20);
+  }else if(t==12){
+   /* G619 has a rounded skull, empty orbits, and vertebrae joining
+    * the ribs to the pelvis. G622 raises the oak over the chest. */
+   CHECK(!asset&&a.vertexCount==3048&&a.indexCount==16218);
+   DM1ModernCreatureMaterial oak;
+   CHECK(dm1_modern_creature_material(t,3,&oak));
+   CHECK(oak.baseColor[0]>oak.baseColor[1]*3&&oak.roughness>0.6f);
+   for(int c=0;c<3;c++)CHECK(oak.emissive[c]==0);
+   unsigned spine=0,dome=0,shield=0,raised=0,heel=0;
+   for(unsigned i=0;i<a.vertexCount;i++){
+    const DM1ModernCreatureVertex *p=a.vertices+i,*q=b.vertices+i;
+    if(p->material==0){
+     if(p->y>0.99f&&p->y<1.07f&&fabsf(p->x)<0.06f)spine++;
+     if(p->y>1.74f&&fabsf(p->x)>0.05f)dome++;
+     if(p->x<0&&p->y<0.15f&&q->z<p->z-0.10f)heel++;
+    }
+    if(p->material==3){
+     shield++;
+     if(q->x<p->x-0.1f&&q->y>p->y+0.07f)raised++;
+    }
+   }
+   CHECK(spine>=12&&dome>=8&&shield>=200&&raised>=40&&heel>=10);
   }else CHECK(b.vertices[b.vertexCount/2].y==a.vertices[a.vertexCount/2].y);
   /* The Golem lunges with the club while its trailing leg recedes. */
   if(t!=9)CHECK(b.vertices[b.vertexCount/2].z>a.vertices[a.vertexCount/2].z);

@@ -80,10 +80,20 @@ def study_lods(path, directory):
         raise ValueError("Install fast-simplification==0.2.0 for the study LODs")
     name = path.stem[3:]
     glb = SCENES.parent / (name + "-blender") / (name + ".glb")
-    closed = "#closed" in path.read_text().splitlines()
-    rules = [line.split(maxsplit=3)[1:] for line in path.read_text().splitlines()
+    source = path.read_text().splitlines()
+
+    def selected(directive):
+        return {key for line in source if line.startswith(directive + " ")
+                for key in line.split()[1:]}
+
+    snap = selected("#snap")
+    deduplicate = selected("#deduplicate")
+    rules = [line.split(maxsplit=3)[1:] for line in source
              if line.startswith("#lod ")]
     groups = {key: ([], []) for key, _, _ in rules}
+    unknown = (snap | deduplicate) - groups.keys()
+    if unknown:
+        raise ValueError(f"{name}: unknown LOD group {sorted(unknown)}")
     with tempfile.TemporaryDirectory(dir=directory) as work:
         script = Path(work) / "study.pipe"
         obj = script.with_suffix(".obj")
@@ -114,14 +124,18 @@ def study_lods(path, directory):
         tris = np.asarray(faces, dtype=np.int32)
         if tris.min() < 0 or tris.max() >= len(points):
             raise ValueError(f"{name}: invalid GLB part index")
+        if key in snap:
+            # Weld subpixel seams before reduction. Otherwise the tiny
+            # edges inside the Skeleton's sockets consume the vault budget.
+            points = np.rint(points * SCALE) / SCALE
         points, tris = simplify_parts(points, tris, int(budget))
         # Retain only triangles which survive the native fixed-point export.
         a, b, c = np.round(points[tris] * SCALE).transpose(1, 0, 2)
         tris = tris[np.any(np.cross(b - a, c - a), axis=1)]
-        if closed:
+        if "#closed" in source or key in deduplicate:
             # Edge collapse can leave a zero-volume fin consisting of the
             # same triangle twice with opposite winding. Remove the pair
-            # before remapping vertices, then ask Bob to check the volume.
+            # before remapping vertices. #closed also checks the volume.
             _, inverse, counts = np.unique(np.sort(tris, axis=1), axis=0,
                                            return_inverse=True, return_counts=True)
             inverse = inverse.ravel()
@@ -297,7 +311,7 @@ def color_scene(script, creature):
     table = source.split("colors[27][6]={", 1)[1].split("};", 1)[0]
     rows = re.findall(r"\{([0-9,]+)\}", table)
     swatch = bytes(map(int, rows[creature].split(",")))
-    light = {8: "f42750", 9: "f5f5f5", 19: "239fe2"}.get(creature, "f3b14f")
+    light = {8: "f42750", 9: "f5f5f5", 12: "893a14", 19: "239fe2"}.get(creature, "f3b14f")
     palette = dict(body=swatch[:3].hex(), accent=swatch[3:].hex(),
                    dark="2589ca" if creature == 2 else "2c221d", light=light)
     lines = []
@@ -310,6 +324,8 @@ def color_scene(script, creature):
             if slot in ("body", "accent"):
                 metal = {7: 0.18, 9: 0.18, 18: 0.8}.get(creature, 0)
                 rough = 0.28 if creature in (1, 3, 20) else 0.78
+            elif slot == "light" and creature == 12:
+                rough = 0.75
             else:
                 rough = 0.23 if slot == "light" else 0.62
             mat = (f' | mat("{slot}",color="#{palette[slot]}",'

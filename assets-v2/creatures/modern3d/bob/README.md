@@ -14,6 +14,23 @@ through Bob. The dragon loses the study's wings and gains a swept Pipe tail
 to follow the low PC34 silhouette. These are Modern art interpretations.
 Some small details are simplified or omitted at game scale.
 
+## Skeleton G619–G622
+
+[12-skeleton.pipe](12-skeleton.pipe) uses the [editable DM1 study](../skeleton-blender/README.md)
+and its GLB. The standing views are 64×80. The 64×76 attack frame keeps
+the same horizontal scale while the knees bend and the guard rises. The
+Pipe poses the skull, jaw, vertebrae, ribs, upper arms, forearms, pelvis,
+thighs and lower legs. The existing falchion follows the hand. Its metal
+and grip keep the same reduced triangles in local coordinates.
+
+G619's empty sockets replace the study's eye lights. The fourth material
+slot supplies non-emissive oak. An inset under the original staves closes
+visible gaps at game scale. The native mesh uses 3,048 vertices and
+5,406 triangles. Bob reports open seams on the skull and rim, and
+non-manifold edges on parts of the reduced anatomy. Thin ribs and fingers
+can disappear at distance. The four graphics guide the pose and colors.
+The joint angles and intermediate gait are inferred.
+
 ## Rebuild or inspect
 
 Normal builds compile the checked-in C tables. To reproduce them from the
@@ -65,6 +82,11 @@ mesh and its final lunge. A single-part export selects the latter.
   recomputes normals, and keeps the model grounded. Source gameplay still
   supplies the phase and attack inputs. These poses do not establish original
   animation timing or exact visual parity.
+- `#snap` followed by group names rounds those inputs to the native 1/8192
+  grid before simplification. The Skeleton uses this for the skull to keep
+  tiny edges near the sockets from consuming the crown's triangle budget.
+  `#deduplicate` followed by group names removes oppositely wound triangle
+  pairs in those groups without requiring closed study surfaces.
 - The optional `#closed` directive removes doubled, oppositely wound
   triangles left by simplification. Bob then verifies closed volumes on
   imported parts in every pose. The Stone Golem uses this check. After
