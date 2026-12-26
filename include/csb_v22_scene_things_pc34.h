@@ -77,6 +77,10 @@ int csb_v22_scene_explosion_position_pc34(
     const CSB_V22_SceneThing *explosion, int party_direction,
     int *out_visible, float *out_x, float *out_z);
 
+/* F31 F0115/F0114 quantized C15 bitmap scale, in units of 1/32.
+ * Returns zero for an invalid source square or Thing. */
+int csb_v22_scene_explosion_scale_pc34(const CSB_V22_SceneThing *explosion);
+
 /* F31 F0115 source-visible C14 cells and quarter-square placement. */
 int csb_v22_scene_projectile_position_pc34(
     const CSB_V22_SceneThing *projectile, int party_direction,

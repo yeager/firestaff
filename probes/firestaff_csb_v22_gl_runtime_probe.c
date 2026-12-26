@@ -3510,6 +3510,27 @@ int main(int argc, char **argv)
                 memcmp(saved + i, second + i, 3u) != 0;
         if (!write_capture(getenv("FIRESTAFF_CSB_V22_EXPLOSION_CAPTURE"),
                            second)) goto cleanup;
+        {
+            size_t low = 0, high = 0;
+            expanded[old_size + 3] = 0u;
+            if (!csb_v22_gl_viewport_draw(
+                    &viewport, profile, runtime, initial_palette,
+                    view_projection, first, pixels, WIDTH * 4,
+                    &viewport_quads)) goto cleanup;
+            expanded[old_size + 3] = 255u;
+            if (!csb_v22_gl_viewport_draw(
+                    &viewport, profile, runtime, initial_palette,
+                    view_projection, second, pixels, WIDTH * 4,
+                    &viewport_quads)) goto cleanup;
+            for (i = 0; i < pixels; i += 4u) {
+                low += memcmp(saved + i, first + i, 3u) != 0;
+                high += memcmp(saved + i, second + i, 3u) != 0;
+            }
+            if (!low || high <= low) goto cleanup;
+            expanded[old_size + 3] = 80u;
+            printf("CSB V2.2 F31 C15 attack scale: low=%zu high=%zu\n",
+                   low, high);
+        }
         expanded[old_size + 2] = 0x81u; /* centered slime -> spell */
         if (!csb_v22_gl_viewport_draw(
                 &viewport, profile, runtime, initial_palette,

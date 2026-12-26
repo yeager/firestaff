@@ -4131,3 +4131,6 @@ natural runtime event and a matched emulator capture before claiming parity.
 
 - Investigate the single logical bottom-right pixel differing in the
   Japanese F31 switch capture and verify interactive language transitions.
+
+- Compare natural C15 attack-dependent world effect sizes with a matched
+  emulator frame. The isolated 3D path now applies the F31 source scale ratio.

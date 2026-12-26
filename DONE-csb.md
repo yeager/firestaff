@@ -9619,3 +9619,13 @@ The separate private 40-second English capture
 matches 255,756 of 256,000 active pixels. Its differences occupy an
 18x22 region at the lower edge, consistent with a pointer overlay.
 The screenshot does not establish a repeatable language-toggle sequence.
+
+## CSB F31 world explosion attack scale (2026-12-23)
+
+ReDMCSB `DUNVIEW.C` G0216, F0115 and F0114 derive the C15 source
+bitmap scale from attack and view depth, then clamp it to an even value.
+The isolated 3D world-effect mesh now applies the corresponding source
+size ratio around its center. D0C retains its separate pattern route.
+A data-free check covers the depth scales and bounds. EN/JP original GPU
+probes and forced Mesa show a larger fire footprint at attack 255 than at
+attack 0. The world mesh and projection remain V2.2 approximations.

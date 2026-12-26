@@ -884,8 +884,35 @@ cleanup:
     return ok;
 }
 
+static int check_explosion_scales(void)
+{
+    CSB_V22_SceneThing effect = {0};
+    effect.type = 15;
+    effect.view_square = 3;
+    if (csb_v22_scene_explosion_scale_pc34(&effect) != 6) return 0;
+    effect.explosion_attack = 255;
+    if (csb_v22_scene_explosion_scale_pc34(&effect) != 32) return 0;
+    effect.view_square = 6;
+    if (csb_v22_scene_explosion_scale_pc34(&effect) != 20) return 0;
+    effect.view_square = 11;
+    if (csb_v22_scene_explosion_scale_pc34(&effect) != 14) return 0;
+    effect.explosion_attack = 0;
+    if (csb_v22_scene_explosion_scale_pc34(&effect) != 4) return 0;
+    effect.view_square = CSB_V22_SCENE_SNAPSHOT_CELLS;
+    return !csb_v22_scene_explosion_scale_pc34(&effect) &&
+           !csb_v22_scene_explosion_scale_pc34(NULL);
+}
+
 int main(int argc, char **argv)
 {
+    if (!check_explosion_scales()) {
+        fputs("FAIL: CSB F31 explosion source scales\n", stderr);
+        return 1;
+    }
+    if (argc == 2 && strcmp(argv[1], "--scale-only") == 0) {
+        puts("CSB F31 explosion source scales: passed");
+        return 0;
+    }
     if (argc != 3 || !check_edition(argv[1]) ||
         !check_edition(argv[2])) {
         fputs("FAIL: CSB V2.2 original source Thing collector\n", stderr);

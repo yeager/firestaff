@@ -534,6 +534,26 @@ static int prepare_scene_actors(
             if (!csb_v22_actor_packet_from_mummy(
                     &cached->mesh, actor_x, actor_z,
                     &state->actor_packets[count])) return -1;
+            {
+                /* F0115 scales C15 images by attack and source view depth.
+                 * The scene projection supplies distance. Apply the source
+                 * size ratio around the effect's center in world space. */
+                int vertex;
+                int source_scale = csb_v22_scene_explosion_scale_pc34(group);
+                int depth = group->view_square <= 5 ? 1 :
+                            group->view_square <= 10 ? 2 : 3;
+                float base = depth == 1 ? 32.0f : depth == 2 ? 21.0f : 14.0f;
+                float factor = (float)source_scale / base;
+                CSB_V22_ActorPacket *packet = &state->actor_packets[count];
+                if (!source_scale) return -1;
+                for (vertex = 0; vertex < packet->vertex_count; ++vertex) {
+                    float *point = packet->vertices +
+                        vertex * CSB_V22_ACTOR_PACKET_VERTEX_FLOATS;
+                    point[0] = actor_x + (point[0] - actor_x) * factor;
+                    point[1] = 0.5f + (point[1] - 0.5f) * factor;
+                    point[2] = actor_z + (point[2] - actor_z) * factor;
+                }
+            }
             draws[count].packet = &state->actor_packets[count];
             draws[count].rgba = cached->rgba;
             draws[count].rgba_size =
