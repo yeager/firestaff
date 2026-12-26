@@ -8886,6 +8886,7 @@ endif()
 set(M11_SOURCES
     src/engine/main_loop_m11.c
     src/engine/dm1_modern_scene.c
+    src/engine/m11_dm1_modern_progressive.c
     src/engine/hardware_debug_m11.c
     src/shared/firestaff_nexus_mednafen.c
     src/shared/firestaff_x68k_hdm.c
@@ -14553,6 +14554,16 @@ if(BUILD_TESTING)
         COMMAND test_m11_dm1_movement_stamina_pending)
     set_tests_properties(m11_dm1_movement_stamina_pending PROPERTIES
         TIMEOUT 30 LABELS "dm1;source-unit;movement;stamina")
+
+    add_executable(test_m11_dm1_modern_progressive_real
+        tests/test_m11_dm1_modern_progressive_real.c)
+    target_link_libraries(test_m11_dm1_modern_progressive_real PRIVATE firestaff_m11)
+    add_test(NAME m11_dm1_modern_progressive_real
+        COMMAND test_m11_dm1_modern_progressive_real)
+    set_tests_properties(m11_dm1_modern_progressive_real PROPERTIES
+        SKIP_RETURN_CODE 77 TIMEOUT 120
+        ENVIRONMENT "FIRESTAFF_DM1_PC34_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_DOS_EN_Version-34.zip;SDL_VIDEODRIVER=offscreen"
+        LABELS "dm1;dos;pc34;real-media;modern;render;skip-safe")
 
     add_executable(test_m11_dm1_pc34_projectile_impact_real
         tests/test_m11_dm1_pc34_projectile_impact_real.c)

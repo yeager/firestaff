@@ -3854,6 +3854,11 @@ unsigned int M11_GameView_GetDm1FloorItemDrawCount(void);
  * Values are 0 source object, 1 wall, 2 floor, 3 ceiling. */
 int M11_GameView_CopyDm1ModernStaticOwnership(
     const M11_GameViewState *state, uint8_t *pixels, size_t capacity);
+/* Presentation-only partial fallback. Copies the frame-bound raw static
+ * writer page without authorizing full scene admission. Zero pixels must be
+ * retained from the final source framebuffer, including unsupported draws. */
+int M11_GameView_CopyDm1ModernProgressiveOwnership(
+    const M11_GameViewState *state, uint8_t *pixels, size_t capacity);
 /* Visible PC34 F0107/F0791 ornament pixels, in native viewport coordinates.
  * Transparent pixels have zero alpha. Requires general static capture. */
 int M11_GameView_CopyDm1ModernWallOrnamentsRgba(

@@ -2260,6 +2260,19 @@ static struct {
 
 /* Source palette indices of visible PC34 wall ornaments. Zero means no
  * ornament; indices are stored plus one to retain source color zero. */
+/* F0111 writes its composed panel directly rather than through the generic
+ * zone blitter. Keep this supplemental mask private to the partial presenter
+ * so full-scene ownership and its validation remain unchanged. */
+static uint8_t s_m11_dm1_progressive_door_pixels[224u * 136u];
+
+static void m11_dm1_progressive_door_pixel(const M11_GameViewState *state,
+    int x, int y)
+{
+    if (s_m11_dm1_modern_static_ownership.owner == state &&
+        x >= 0 && x < 224 && y >= 0 && y < 136)
+        s_m11_dm1_progressive_door_pixels[(size_t)y * 224u + (size_t)x] = 1u;
+}
+
 static struct {
     const M11_GameViewState *owner;
     int invalid;
@@ -2300,6 +2313,8 @@ static void m11_dm1_modern_static_wall_pixel(const M11_GameViewState *state,
         x >= 0 && x < 224 && viewportY >= 0 && viewportY < 136) {
         s_m11_dm1_modern_static_ownership.pixels[
             (size_t)viewportY * 224u + (size_t)x] = 1u;
+        s_m11_dm1_progressive_door_pixels[
+            (size_t)viewportY * 224u + (size_t)x] = 0u;
         if (s_m11_dm1_modern_wall_ornaments.owner == state)
             s_m11_dm1_modern_wall_ornaments.pixels[
                 (size_t)viewportY * 224u + (size_t)x] = 0u;
@@ -68073,6 +68088,8 @@ static void m11_draw_viewport_background(const M11_GameViewState* state,
             memset(s_m11_dm1_modern_static_ownership.pixels +
                        (size_t)y * DM1_VIEWPORT_WIDTH,
                    y < ceiling_height ? 3 : 2, DM1_VIEWPORT_WIDTH);
+        memset(s_m11_dm1_progressive_door_pixels, 0,
+               sizeof(s_m11_dm1_progressive_door_pixels));
         s_m11_dm1_modern_static_ownership.owner = state;
         s_m11_dm1_modern_static_ownership.mapIndex = state->world.party.mapIndex;
         s_m11_dm1_modern_static_ownership.partyX = state->world.party.mapX;
@@ -73472,7 +73489,11 @@ static int m11_draw_dm1_center_door_composite(
                         b->srcX + x, b->srcY + y, 0,
                         &sx, &sy)) continue;
                 pixel = compositeSlot.pixels[sy * panelSlot->width + sx];
-                if (pixel != 10) framebuffer[dy * fbW + dx] = pixel;
+                if (pixel != 10) {
+                    framebuffer[dy * fbW + dx] = pixel;
+                    m11_dm1_progressive_door_pixel(state,
+                        b->dstX + x, b->dstY + y);
+                }
             }
         }
     }
@@ -74005,7 +74026,11 @@ static int m11_draw_dm1_side_door_composite(
                         (int)panelSlot->width, (int)panelSlot->height,
                         b->srcX + x, b->srcY + y, 0, &sx, &sy)) continue;
                 pixel = pixels[sy * panelSlot->width + sx];
-                if (pixel != 10) framebuffer[dy * fbW + dx] = pixel;
+                if (pixel != 10) {
+                    framebuffer[dy * fbW + dx] = pixel;
+                    m11_dm1_progressive_door_pixel(state,
+                        b->dstX + x, b->dstY + y);
+                }
             }
         }
     }
@@ -107589,6 +107614,19 @@ int M11_GameView_CopyDm1ModernWallOrnamentsRgba(
         }
     }
     *outOpaqueCount = count;
+    return 1;
+}
+
+int M11_GameView_CopyDm1ModernProgressiveOwnership(
+    const M11_GameViewState *state, uint8_t *pixels, size_t capacity)
+{
+    if (!state || !pixels || capacity < 224u * 136u ||
+        !m11_dm1_modern_general_static_capture(state) ||
+        !m11_dm1_modern_static_page_current(state))
+        return 0;
+    memcpy(pixels, s_m11_dm1_modern_static_ownership.pixels, 224u * 136u);
+    for (size_t i = 0; i < 224u * 136u; ++i)
+        if (s_m11_dm1_progressive_door_pixels[i]) pixels[i] = 0u;
     return 1;
 }
 
