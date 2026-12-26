@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Fix DM2 poison damage with no champion being recruited and preserve
+  the active hero damage timer when processing poison.
+
 - Apply DOS body-part armor, resistance and deferred injuries to live DM2
   creature, cloud and door wounds.
 

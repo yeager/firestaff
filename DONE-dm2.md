@@ -4509,3 +4509,15 @@ injury handoff. The authentic DOS lethal-defeat regression passed with the
 modified runtime linked against existing local build libraries. It seeds
 pending damage and does not prove a natural encounter or matched equipped
 DOS frames.
+
+## DOS poison and deferred damage
+
+Allow the normal zero recruitment sentinel in the live poison handler,
+following `SKWINDOS/dm2byh.cpp:816-843`. Allocate a continuation slot
+instead of forcing slot zero. Deferred damage now resolves the unique
+hero-owned 0x0C ticket when unrelated queue entries share its slot number.
+
+The authentic DOS save regression seeds poison and verifies one HP of
+damage after timer dispatch while an equipped wound timer is active.
+This does not prove natural poison acquisition or full timer queue
+ownership parity.

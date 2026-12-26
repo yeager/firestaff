@@ -15111,7 +15111,7 @@ static int dm2_runtime_poison_timer(
         map >= ((DM2_V1_DungeonData *)rt->boot->dungeon_data)->level_count ||
         map != rt->dungeon_level || actor < 0 ||
         actor >= rt->source_party.heros_in_party ||
-        rt->source_next_champion_number <= 0 ||
+        rt->source_next_champion_number < 0 ||
         rt->source_next_champion_number > DM2_MAX_HEROES)
         return 0;
     hero = &rt->source_party.hero[actor];
@@ -15152,8 +15152,8 @@ static int dm2_runtime_poison_timer(
             continuation.type = DM2_V1_TIMER_POISON;
             continuation.actor = (uint8_t)actor;
             continuation.value_a = counters;
-            if (dm2_v1_source_timer_enqueue(&rt->timer_queue,
-                                            &continuation, 0u) !=
+            if (dm2_v1_source_timer_enqueue_allocated(&rt->timer_queue,
+                                            &continuation, NULL, NULL) !=
                 DM2_V1_SOURCE_TIMER_OK) {
                 rt->timer_queue = queue_backup;
                 *hero = hero_backup;
@@ -16910,12 +16910,12 @@ static void dm2_runtime_process_players_damage(DM2_V1_RuntimeState *rt)
             for (size_t t = 0u; t < rt->timer_queue.count; ++t) {
                 if (rt->timer_queue.source_indices[t] !=
                     (uint16_t)hero->timeridx) continue;
+                /* Some restored queue producers reuse slot numbers. Resolve
+                 * the unique hero-owned 0x0C ticket before updating it. */
                 if (rt->timer_queue.timers[t].type !=
                         DM2_V1_TIMER_PROCESS_0C ||
-                    rt->timer_queue.timers[t].actor != (uint8_t)i) {
-                    matches = 2;
-                    break;
-                }
+                    rt->timer_queue.timers[t].actor != (uint8_t)i)
+                    continue;
                 ticket = rt->timer_queue.tickets[t];
                 ++matches;
             }
