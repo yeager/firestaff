@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Avoid repeated CSB GL context creation after a failed attempt while
+  retaining the source presentation fallback.
+
 - Compose combined inner D3 CSB teleporters in source order for clear
   foreground corridors, verified with original-media GPU probes.
 

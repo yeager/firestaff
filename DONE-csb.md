@@ -1,3 +1,11 @@
+## CSB 3D context fallback
+
+A failed F31 GL context creation now retains the indexed fallback without
+repeatedly opening hidden windows. A new scale, profile or presentation
+session permits another attempt. The focused retry test distinguishes
+context failure from a rejected scene with an existing context. Original
+F31 English and Japanese real-SDL presentation probes also passed.
+
 ## CSB combined inner D3 teleporters
 
 F31 3D composes D3L, D3R and D3C in F0116/F0117/F0118 order when
