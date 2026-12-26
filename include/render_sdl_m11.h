@@ -310,6 +310,16 @@ int  M11_Render_MapPointToFillWindowFramebuffer(int windowX,
                                                  int* outFbY);
 int  M11_Render_SetDisplayAspectMode(int aspectMode);
 int  M11_Render_GetDisplayAspectMode(void);
+/* Resolve the presentation transform without changing the saved display
+ * preference. Modern retains the authored canvas proportions on ultrawide
+ * displays until a wider scene composition is available. */
+void M11_Render_SetDm1ModernCanvasFit(int enabled);
+void M11_Render_ResolvePresentationPolicy(int modern, int selectedAspect,
+                                        int selectedScale, int integerScaling,
+                                        int *aspect, int *scale, int *integer);
+int M11_Render_ComputeActivePresentationRect(
+    int windowW, int windowH, int drawableW, int drawableH,
+    int contentW, int contentH, int *x, int *y, int *w, int *h);
 int  M11_Render_ComputePresentationRect(int windowW,
                                         int windowH,
                                         int contentW,

@@ -1796,20 +1796,9 @@ static int m11_map_game_source_to_window(
         presentedX >= contentW || presentedY >= contentH) {
         return 0;
     }
-    if (M11_Render_GetPresentationFillWindow()) {
-        if (M11_Render_ComputeFillWindowPresentationRect(
-                drawableW, drawableH,
-                &rectX, &rectY, &rectW, &rectH) != M11_RENDER_OK) {
-            return 0;
-        }
-    } else if (M11_Render_ComputeDrawablePresentationRect(
-                   windowW, windowH, drawableW, drawableH,
-                   contentW, contentH, M11_Render_GetScaleMode(),
-                   M11_Render_GetIntegerScaling(),
-                   M11_Render_GetDisplayAspectMode(),
-                   &rectX, &rectY, &rectW, &rectH) != M11_RENDER_OK) {
-        return 0;
-    }
+    if (M11_Render_ComputeActivePresentationRect(
+            windowW, windowH, drawableW, drawableH, contentW, contentH,
+            &rectX, &rectY, &rectW, &rectH) != M11_RENDER_OK) return 0;
     if (rectW <= 0 || rectH <= 0) return 0;
 
     /* Target the center of the presented pixel, then invert the same
@@ -4767,6 +4756,14 @@ static int m11_present_game_frame(const M11_GameViewState* gameView,
         M11_GameView_GetPresentationSpecialPalette(gameView);
     int targetW = M11_FB_WIDTH;
     int targetH = M11_FB_HEIGHT;
+
+    /* DM1's authored Modern canvas retains its proportions on 32:9.
+     * Other game renderers and original presentation keep their own policy. */
+    M11_Render_SetDm1ModernCanvasFit(gameView &&
+        gameView->presentationMode == M12_PRESENTATION_V22_MODERN &&
+        (gameView->sourceKind == M11_GAME_SOURCE_BUILTIN_CATALOG ||
+         gameView->sourceKind == M11_GAME_SOURCE_CUSTOM_DUNGEON ||
+         gameView->sourceKind == M11_GAME_SOURCE_DIRECT_DUNGEON));
 
     /* Restore source/game presentation before the first runtime frame after
      * a launcher click. */

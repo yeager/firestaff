@@ -126,6 +126,7 @@ typedef struct {
     int v2_movement_active;
     int v2_presentation_active;
     int modern_presentation_active;
+    int dm1_modern_canvas_fit;
 
     /* DM1 V2 Phase 5 smooth movement camera offset (pixels in 320x200 logical space).
      * These are the presentation-layer interpolation deltas produced by
@@ -701,35 +702,59 @@ static int m11_refresh_presentation_dimensions(int* outWindowW,
     return 1;
 }
 
-static void m11_compute_present_rect(int* outX, int* outY, int* outW, int* outH) {
+void M11_Render_SetDm1ModernCanvasFit(int enabled)
+{
+    g_state.dm1_modern_canvas_fit = enabled ? 1 : 0;
+}
+
+void M11_Render_ResolvePresentationPolicy(int modern, int selectedAspect,
+                                        int selectedScale, int integerScaling,
+                                        int *aspect, int *scale, int *integer)
+{
+    /* A 32:9 desktop does not make the authored 16:10 HUD or dungeon
+     * geometry wider. Fit the complete Modern canvas until the renderer
+     * supports independent ultrawide scene and HUD composition. */
+    if (modern && selectedAspect == M11_DISPLAY_ASPECT_32_9) {
+        selectedAspect = M11_DISPLAY_ASPECT_CONTENT;
+        selectedScale = M11_SCALE_FIT;
+        integerScaling = 0;
+    }
+    if (aspect) *aspect = selectedAspect;
+    if (scale) *scale = selectedScale;
+    if (integer) *integer = integerScaling;
+}
+
+int M11_Render_ComputeActivePresentationRect(
+    int windowW, int windowH, int drawableW, int drawableH,
+    int contentW, int contentH, int *x, int *y, int *w, int *h)
+{
+    int aspect, scale, integer;
+    if (g_state.presentationFillWindow)
+        return M11_Render_ComputeFillWindowPresentationRect(
+            drawableW, drawableH, x, y, w, h);
+    M11_Render_ResolvePresentationPolicy(g_state.dm1_modern_canvas_fit,
+        g_state.displayAspectMode, g_state.scaleMode, g_state.integerScaling,
+        &aspect, &scale, &integer);
+    if (g_state.presentationFitWindow) {
+        aspect = M11_DISPLAY_ASPECT_CONTENT;
+        scale = M11_SCALE_FIT;
+        integer = 0;
+    }
+    return M11_Render_ComputeDrawablePresentationRect(
+        windowW, windowH, drawableW, drawableH, contentW, contentH,
+        scale, integer, aspect, x, y, w, h);
+}
+
+static void m11_compute_present_rect(int* outX, int* outY, int* outW, int* outH)
+{
     int contentW = g_state.contentW > 0 ? g_state.contentW : M11_FB_WIDTH;
     int contentH = g_state.contentH > 0 ? g_state.contentH : M11_FB_HEIGHT;
-    /* Use pixel-level render output size for destRect computation.
-     * SDL3 RenderTexture operates in pixel coordinates, not logical
-     * window points.  On macOS Retina (2× scale), using logical size
-     * here causes the game content to render at half size. */
-    int windowW = g_state.windowW;
-    int windowH = g_state.windowH;
-    int rw = g_state.renderW > 0 ? g_state.renderW : g_state.windowW;
-    int rh = g_state.renderH > 0 ? g_state.renderH : g_state.windowH;
+    int windowW = g_state.windowW, windowH = g_state.windowH;
+    int rw = g_state.renderW > 0 ? g_state.renderW : windowW;
+    int rh = g_state.renderH > 0 ? g_state.renderH : windowH;
     (void)m11_refresh_presentation_dimensions(&windowW, &windowH, &rw, &rh);
-    if (g_state.presentationFillWindow) {
-        (void)M11_Render_ComputeFillWindowPresentationRect(rw, rh,
-                                                            outX, outY,
-                                                            outW, outH);
-        return;
-    }
-    if (g_state.presentationFitWindow) {
-        (void)M11_Render_ComputeDrawablePresentationRect(
-            windowW, windowH, rw, rh, contentW, contentH,
-            M11_SCALE_FIT, 0, M11_DISPLAY_ASPECT_CONTENT,
-            outX, outY, outW, outH);
-        return;
-    }
-    (void)M11_Render_ComputeDrawablePresentationRect(
-        windowW, windowH, rw, rh,
-        contentW, contentH, g_state.scaleMode, g_state.integerScaling,
-        g_state.displayAspectMode, outX, outY, outW, outH);
+    (void)M11_Render_ComputeActivePresentationRect(
+        windowW, windowH, rw, rh, contentW, contentH, outX, outY, outW, outH);
 }
 
 static int m11_apply_window_mode(int windowMode) {
@@ -1437,6 +1462,7 @@ int M11_Render_InitWithWindowMode(int windowWidth, int windowHeight,
     g_state.displayAspectMode = M11_DISPLAY_ASPECT_CONTENT; /* content-native aspect */
     g_state.presentationFillWindow = 0;
     g_state.presentationFitWindow = 0;
+    g_state.dm1_modern_canvas_fit = 0;
     g_state.paletteLevel = 0;
     g_state.windowMode = M11_WINDOW_MODE_WINDOWED;
     g_state.integerScaling = 0; /* non-integer scaling for full-window FIT */
@@ -3265,35 +3291,25 @@ int M11_Render_MapWindowToFramebuffer(int windowX,
     }
 #endif
 
-    if (g_state.presentationFillWindow) {
+    {
+        int rectX, rectY, rectW, rectH;
         int contentW = g_state.contentW > 0 ? g_state.contentW : M11_FB_WIDTH;
         int contentH = g_state.contentH > 0 ? g_state.contentH : M11_FB_HEIGHT;
-        return M11_Render_MapPointToFillWindowFramebuffer(
-            windowX, windowY, mapWindowW, mapWindowH,
-            contentW, contentH, outFbX, outFbY);
+        int dx, dy;
+        if (windowX < 0 || windowY < 0 || windowX >= mapWindowW ||
+            windowY >= mapWindowH ||
+            M11_Render_ComputeActivePresentationRect(mapWindowW, mapWindowH,
+                mapDrawableW, mapDrawableH, contentW, contentH,
+                &rectX, &rectY, &rectW, &rectH) != M11_RENDER_OK ||
+            rectW <= 0 || rectH <= 0) return 0;
+        dx = (int)(((int64_t)windowX * mapDrawableW) / mapWindowW);
+        dy = (int)(((int64_t)windowY * mapDrawableH) / mapWindowH);
+        if (dx < rectX || dy < rectY || dx >= rectX + rectW ||
+            dy >= rectY + rectH) return 0;
+        *outFbX = (int)(((int64_t)(dx - rectX) * contentW) / rectW);
+        *outFbY = (int)(((int64_t)(dy - rectY) * contentH) / rectH);
+        return 1;
     }
-
-#if SDL_VERSION_ATLEAST(3, 0, 0)
-    return M11_Render_MapPointToDrawableFramebuffer(
-        windowX, windowY, mapWindowW, mapWindowH, mapDrawableW, mapDrawableH,
-        g_state.contentW > 0 ? g_state.contentW : M11_FB_WIDTH,
-        g_state.contentH > 0 ? g_state.contentH : M11_FB_HEIGHT,
-        g_state.presentationFitWindow ? M11_SCALE_FIT : g_state.scaleMode,
-        g_state.presentationFitWindow ? 0 : g_state.integerScaling,
-        g_state.presentationFitWindow ? M11_DISPLAY_ASPECT_CONTENT :
-            g_state.displayAspectMode,
-        outFbX, outFbY);
-#else
-    return M11_Render_MapPointToFramebuffer(
-        windowX, windowY, mapWindowW, mapWindowH,
-        g_state.contentW > 0 ? g_state.contentW : M11_FB_WIDTH,
-        g_state.contentH > 0 ? g_state.contentH : M11_FB_HEIGHT,
-        g_state.presentationFitWindow ? M11_SCALE_FIT : g_state.scaleMode,
-        g_state.presentationFitWindow ? 0 : g_state.integerScaling,
-        g_state.presentationFitWindow ? M11_DISPLAY_ASPECT_CONTENT :
-            g_state.displayAspectMode,
-        outFbX, outFbY);
-#endif
 }
 
 int M11_Render_GetContentSize(int* outWidth, int* outHeight) {

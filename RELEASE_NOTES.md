@@ -7,6 +7,7 @@
 
 - Parallelize Modern DM1 CPU fallback shading across up to eight workers.
   Set `FIRESTAFF_DM1_CPU_WORKERS` to 1–8 to tune the limit.
+- Preserve Modern DM1 canvas proportions and pointer mapping on 32:9 displays.
 
 - Relight verified vertically moving DM1 door panels while retaining source
   rendering for unsupported split panels.

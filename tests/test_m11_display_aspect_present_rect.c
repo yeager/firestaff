@@ -70,6 +70,66 @@ static void check_fill_window_mapping(void) {
                                                       &fbX, &fbY) == 0);
 }
 
+static void check_modern_ultrawide_policy(void)
+{
+    int aspect, scale, integer, x, y, w, h, fx, fy;
+    M11_Render_ResolvePresentationPolicy(1, M11_DISPLAY_ASPECT_32_9,
+        M11_SCALE_2X, 1, &aspect, &scale, &integer);
+    CHECK(aspect == M11_DISPLAY_ASPECT_CONTENT);
+    CHECK(scale == M11_SCALE_FIT && integer == 0);
+    /* 4K and 32:9 desktop sizes, including a 2x logical window. */
+    CHECK(M11_Render_ComputeDrawablePresentationRect(
+        3840, 2160, 3840, 2160, 1280, 800, scale, integer, aspect,
+        &x, &y, &w, &h) == M11_RENDER_OK);
+    CHECK(x == 192 && y == 0 && w == 3456 && h == 2160);
+    CHECK(M11_Render_ComputeDrawablePresentationRect(
+        3840, 1080, 7680, 2160, 1280, 800, scale, integer, aspect,
+        &x, &y, &w, &h) == M11_RENDER_OK);
+    CHECK(x == 2112 && y == 0 && w == 3456 && h == 2160);
+    CHECK(M11_Render_MapPointToDrawableFramebuffer(
+        1056, 0, 3840, 1080, 7680, 2160, 1280, 800,
+        scale, integer, aspect, &fx, &fy) == 1);
+    CHECK(fx == 0 && fy == 0);
+    CHECK(M11_Render_MapPointToDrawableFramebuffer(
+        2783, 1079, 3840, 1080, 7680, 2160, 1280, 800,
+        scale, integer, aspect, &fx, &fy) == 1);
+    CHECK(fx == 1279 && fy == 799);
+    CHECK(M11_Render_MapPointToDrawableFramebuffer(
+        1055, 0, 3840, 1080, 7680, 2160, 1280, 800,
+        scale, integer, aspect, &fx, &fy) == 0);
+    /* Original mode and other user selections retain their existing policy. */
+    M11_Render_ResolvePresentationPolicy(0, M11_DISPLAY_ASPECT_32_9,
+        M11_SCALE_2X, 1, &aspect, &scale, &integer);
+    CHECK(aspect == M11_DISPLAY_ASPECT_32_9 && scale == M11_SCALE_2X && integer == 1);
+    M11_Render_ResolvePresentationPolicy(1, M11_DISPLAY_ASPECT_16_9,
+        M11_SCALE_FIT, 1, &aspect, &scale, &integer);
+    CHECK(aspect == M11_DISPLAY_ASPECT_16_9 && scale == M11_SCALE_FIT && integer == 1);
+}
+
+static void check_modern_active_mapping(void)
+{
+    static unsigned char canvas[1280 * 800 * 4];
+    int ww, wh, dw, dh, x, y, w, h, ax, ay, aw, ah, fx, fy;
+    CHECK(M11_Render_Init(900, 650, M11_SCALE_FIT) == M11_RENDER_OK);
+    if (!M11_Render_HasHostPresentationWindow() && !M11_Render_GetWindow()) return;
+    CHECK(M11_Render_SetDisplayAspectMode(M11_DISPLAY_ASPECT_32_9) == M11_RENDER_OK);
+    M11_Render_SetModernPresentationActive(1);
+    M11_Render_SetDm1ModernCanvasFit(1);
+    CHECK(M11_Render_PresentRGBA(canvas, 1280, 800) == M11_RENDER_OK);
+    CHECK(M11_Render_GetWindowAndDrawableSize(&ww, &wh, &dw, &dh));
+    CHECK(M11_Render_GetPresentRect(&x, &y, &w, &h) == M11_RENDER_OK);
+    CHECK(M11_Render_ComputeActivePresentationRect(
+        ww, wh, dw, dh, 1280, 800, &ax, &ay, &aw, &ah) == M11_RENDER_OK);
+    CHECK(x == ax && y == ay && w == aw && h == ah);
+    CHECK(M11_Render_GetDisplayAspectMode() == M11_DISPLAY_ASPECT_32_9);
+    CHECK(M11_Render_MapWindowToFramebuffer(ww / 2, wh / 2, &fx, &fy));
+    CHECK(fx >= 639 && fx <= 640 && fy >= 399 && fy <= 400);
+    M11_Render_SetModernPresentationActive(0);
+    M11_Render_SetDm1ModernCanvasFit(0);
+    CHECK(M11_Render_GetDisplayAspectMode() == M11_DISPLAY_ASPECT_32_9);
+    M11_Render_Shutdown();
+}
+
 static void check_ultrawide_startup_progress_fit(void) {
     int x = -1, y = -1, w = -1, h = -1;
     /* The intro (480x270) and modern scan (1920x1080) both have a 16:9
@@ -1853,6 +1913,8 @@ int main(void) {
     check_scaled_letterbox_rejection();
     check_fill_window_mapping();
     check_ultrawide_startup_progress_fit();
+    check_modern_ultrawide_policy();
+    check_modern_active_mapping();
     /* Per-game 16:10 and ultrawide preferences fit inside the output rather
      * than deforming the 320x200 source frame. */
     check_rect(1920, 1080, M11_SCALE_FIT, 0, M11_DISPLAY_ASPECT_16_10,
