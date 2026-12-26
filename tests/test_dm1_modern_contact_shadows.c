@@ -1,3 +1,4 @@
+#include "dm1_modern_contact_footprint.h"
 #include "dm1_modern_gl.h"
 #include <SDL3/SDL.h>
 #include <math.h>
@@ -248,6 +249,95 @@ int main(void){
       (SDL_GetTicksNS()-start)/1000000.0);
   }
   free(cpuLdr);free(gpuLdr);free(cpuPlain);free(gpuPlain);
+ }
+ /* A grounded imported creature uses its posed sole bounds. A lifted
+  * creature must retain only the existing broad cast approximation. */
+ {
+  static const uint8_t sprite[4]={255,255,255,255};
+  Dm1ModernPrimitive *p=&scene.primitives[0];
+  const DM1ModernCreatureMesh *mesh=dm1_creature_cached_mesh(10,0.0f,0.0f);
+  float g[4],rotated[4],minY=1.0e30f;
+  if(!mesh)return 44;
+  for(unsigned k=0;k<mesh->vertexCount;k++)minY=fminf(minY,mesh->vertices[k].y);
+  dm1_modern_scene_set_cell(&scene,7,5,0,0);
+  dm1_modern_scene_set_cell(&scene,8,5,0,0);
+  memset(p,0,sizeof(*p));scene.primitiveCount=1;
+  p->kind=DM1_MODERN_CREATURE;p->x=7.0f;p->z=5.5f;
+  p->width=0.65f;p->height=0.9f;
+  p->y=-0.5f+(0.5f-minY/1.8f)*p->height;
+  p->previousX=p->x;p->previousY=p->y;p->previousZ=p->z;
+  p->sourceCreatureMesh=1;p->sourceCreatureType=10;
+  p->sprite.rgba8=sprite;p->sprite.width=1;p->sprite.height=1;
+  p->sprite.strideBytes=4;p->sourceMaskY=33;
+  if(!dm1_contact_ground_footprint(p,&camera,g) || g[2]<=0 || g[3]<=0)return 45;
+  p->sourceCreatureFacing=1;
+  if(!dm1_contact_ground_footprint(p,&camera,rotated) ||
+     fabsf(g[2]-rotated[3])>0.0001f || fabsf(g[3]-rotated[2])>0.0001f)return 46;
+  p->y+=0.4f;
+  if(dm1_contact_ground_footprint(p,&camera,rotated))return 47;
+  p->y-=0.4f;
+  /* Source-fitted rectangles commonly place the sole above the floor.
+   * Projection preserves the sole's camera ray when grounding it. */
+  if(!dm1_contact_ground_footprint(p,&camera,g))return 62;
+  p->y+=0.10f;
+  if(!dm1_contact_ground_footprint(p,&camera,rotated) ||
+     fabsf((rotated[0]-camera.x)/(g[0]-camera.x) - 1.25f)>0.01f ||
+     fabsf(rotated[1]-(camera.z+1.25f*(g[1]-camera.z)))>0.01f)return 58;
+  {
+   Dm1ModernPrimitive item=*p;
+   const DM1ModernItemImport *asset=dm1_modern_item_import_checked(THING_TYPE_POTION,0);
+   if(!asset)return 59;
+   float lowest=1.0e30f;
+   for(unsigned k=0;k<asset->rest->vertexCount;k++)
+    lowest=fminf(lowest,asset->rest->vertices[k].y);
+   item.kind=DM1_MODERN_ITEM;item.sourceCreatureMesh=0;item.sourceItemMesh=1;
+   item.sourceItemType=THING_TYPE_POTION;item.sourceItemSubtype=0;
+   item.sourceItemFacing=0;
+   item.y=-0.5f+(0.5f-lowest/1.8f)*item.height;
+   if(!dm1_contact_ground_footprint(&item,&camera,rotated))return 60;
+   item.sourceItemSubtype=255;
+   if(dm1_contact_ground_footprint(&item,&camera,rotated))return 61;
+  }
+  scene.primitiveContactShadowStrength=0.0f;
+  if(!dm1_modern_scene_render(&scene,&camera,&cpu) ||
+     !dm1_modern_gl_render(&gl,&scene,&camera,&gpu))return 48;
+  uint8_t *full=malloc((size_t)N*4),*broad=malloc((size_t)N*4);
+  if(!full||!broad)return 49;
+  scene.primitiveContactShadowStrength=1.0f;
+  if(!dm1_modern_gl_present_scene_rgba8(&gl,&scene,&camera,full,W*4,1.0f,0.0f))return 50;
+  memcpy(cpuBase,cpu.hdrRgb,N*3*sizeof(float));
+  /* The same floor material on a lower pit floor cannot receive this
+   * source-grounded contact. */
+  for(int pixel=0;pixel<N;pixel++)
+   if(cpu.materialId[pixel]==scene.floorMaterialId)cpu.depth[pixel]*=2.5f;
+  if(!dm1_modern_contact_shadows(&scene,&camera,&cpu) ||
+     memcmp(cpuBase,cpu.hdrRgb,N*3*sizeof(float)))return 63;
+  for(int pixel=0;pixel<N;pixel++)
+   if(cpu.materialId[pixel]==scene.floorMaterialId)cpu.depth[pixel]/=2.5f;
+  if(!dm1_modern_contact_shadows(&scene,&camera,&cpu))return 51;
+  memcpy(gpuBase,cpu.hdrRgb,N*3*sizeof(float));
+  p->sourceCreatureMesh=0;
+  memcpy(cpu.hdrRgb,cpuBase,N*3*sizeof(float));
+  if(!dm1_modern_contact_shadows(&scene,&camera,&cpu))return 55;
+  int cpuExtra=0;
+  for(int pixel=0;pixel<N;pixel++){
+   if(gpuBase[pixel*3]+0.0001f<cpu.hdrRgb[pixel*3]){
+    if(cpu.materialId[pixel]!=scene.floorMaterialId||cpu.normalXyz[pixel*3+1]<0.9f)
+     return 56;
+    cpuExtra++;
+   }
+  }
+  if(cpuExtra<10)return 57;
+  if(!dm1_modern_gl_present_scene_rgba8(&gl,&scene,&camera,broad,W*4,1.0f,0.0f))return 52;
+  int extra=0;
+  for(int pixel=0;pixel<N;pixel++){
+   if(full[pixel*4]<broad[pixel*4])extra++;
+   if(full[pixel*4]<broad[pixel*4] &&
+      (gpu.materialId[pixel]!=scene.floorMaterialId||gpu.normalXyz[pixel*3+1]<0.9f))return 53;
+  }
+  printf("Grounded Mummy extra floor pixels CPU=%d GL=%d\n",cpuExtra,extra);
+  if(extra<10)return 54;
+  free(full);free(broad);
  }
  free(cpuBase);free(gpuBase);frame_free(&cpu);frame_free(&gpu);
  dm1_modern_gl_destroy(&gl);SDL_GL_DestroyContext(context);

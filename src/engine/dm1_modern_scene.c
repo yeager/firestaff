@@ -1,6 +1,7 @@
 #include "dm1_modern_item_mesh.h"
 #include "dm1_modern_scene.h"
 #include "dm1_modern_creature_transform.h"
+#include "dm1_modern_contact_footprint.h"
 #include <math.h>
 #include <stddef.h>
 #include <stdlib.h>
@@ -1845,7 +1846,9 @@ int dm1_modern_contact_shadows(const Dm1ModernScene *s,
  focal=frame->width/(2.0f*plane);
  for(p=0;p<s->primitiveCount;p++){
   const Dm1ModernPrimitive *object=&s->primitives[p];
-  float cx=object->x,cz=object->z;
+  float cx=object->x,cz=object->z,ground[4];
+  int hasGround=dm1_contact_ground_footprint(object,camera,ground);
+  if((object->sourceCreatureMesh||object->sourceItemMesh)&&!hasGround)continue;
   float radius=fmaxf(0.10f,fminf(0.75f,object->width*0.65f));
   float height=fmaxf(0.0f,fminf(1.5f,object->height));
   float lx=s->lightDirection[0],lz=s->lightDirection[2],ly=s->lightDirection[1];
@@ -1855,7 +1858,10 @@ int dm1_modern_contact_shadows(const Dm1ModernScene *s,
    lz=s->pointLightPosition[2]-cz;
    ly=s->pointLightPosition[1]-object->y;
   }
-  if(ly>0.05f){
+  if(hasGround){
+   cx=ground[0];cz=ground[1];
+   radius=fmaxf(radius,1.4f*fmaxf(ground[2],ground[3]));
+  }else if(ly>0.05f){
    float shift=fminf(0.6f,height*0.28f/ly);
    cx-=lx*shift;cz-=lz*shift;
   }
@@ -1867,10 +1873,13 @@ int dm1_modern_contact_shadows(const Dm1ModernScene *s,
     * retain the full width because its projection can be unbounded. */
    float dx=cx-camera->x,dz=cz-camera->z;
    float forward=dx*fx+dz*fz,side=-dx*fz+dz*fx;
-   if(forward>radius+0.01f){
-    float nearD=forward-radius,farD=forward+radius;
-    float a=(side-radius)/nearD,b=(side-radius)/farD;
-    float d=(side+radius)/nearD,e=(side+radius)/farD;
+   float bound=radius;
+   if(hasGround)bound=fmaxf(bound,hypotf(ground[0]-cx,ground[1]-cz)+
+                                   fmaxf(ground[2],ground[3]));
+   if(forward>bound+0.01f){
+    float nearD=forward-bound,farD=forward+bound;
+    float a=(side-bound)/nearD,b=(side-bound)/farD;
+    float d=(side+bound)/nearD,e=(side+bound)/farD;
     float lo=frame->width*0.5f+camera->jitterX+fminf(a,b)*focal;
     float hi=frame->width*0.5f+camera->jitterX+fmaxf(d,e)*focal;
     firstX=(int)fmaxf(0.0f,fminf((float)frame->width,floorf(lo)-1.0f));
@@ -1885,14 +1894,20 @@ int dm1_modern_contact_shadows(const Dm1ModernScene *s,
     float sx,dx,dz,wx,wz,dist2,weight;
     if(frame->materialId[i]!=s->floorMaterialId||
        frame->normalXyz[i*3+1]<0.9f||frame->depth[i]>20.0f)continue;
+    if(hasGround&&fabsf(sy*frame->depth[i]+0.5f)>=0.05f)continue;
     sx=(2.0f*(x+0.5f-camera->jitterX)/frame->width-1.0f)*plane;
     dx=fx-fz*sx;dz=fz+fx*sx;
     wx=camera->x+dx*frame->depth[i];
     wz=camera->z+dz*frame->depth[i];
     dist2=((wx-cx)*(wx-cx)+(wz-cz)*(wz-cz))/(radius*radius);
-    if(dist2>=1.0f)continue;
-    weight=strength*0.38f*(1.0f-dist2)*(1.0f-dist2);
-    for(c=0;c<3;c++)frame->hdrRgb[i*3+c]*=1.0f-weight;
+    weight=dist2<1.0f?strength*0.38f*(1.0f-dist2)*(1.0f-dist2):0.0f;
+    if(hasGround){
+     float gx=(wx-ground[0])/ground[2],gz=(wz-ground[1])/ground[3];
+     float gd=gx*gx+gz*gz;
+     if(gd<1.0f)weight=1.0f-(1.0f-weight)*
+         (1.0f-strength*0.72f*(1.0f-gd)*(1.0f-gd));
+    }
+    if(weight>0.0f)for(c=0;c<3;c++)frame->hdrRgb[i*3+c]*=1.0f-weight;
    }
   }
  }

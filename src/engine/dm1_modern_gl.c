@@ -4,6 +4,7 @@
 #include "csb_v22_mummy_mesh.h"
 #include "dm1_modern_mummy_mesh.h"
 #include "dm1_modern_creature_transform.h"
+#include "dm1_modern_contact_footprint.h"
 
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_opengl.h>
@@ -102,7 +103,7 @@ typedef struct GlState {
  GlApi gl;
  GLuint program,presentProgram,temporalProgram,vao,vbo,fbo,presentFbo,presentTexture,hdr,material,normal,velocity,depth;
  GLuint temporalFbo[2],temporalColor[2],temporalMeta[2],temporalMaterial[2];
- GLuint contactFbo,contactTexture;
+ GLuint contactFbo,contactTexture,contactGroundTexture;
  GLuint sampleFbo,sampleColor,sampleDepth;
  GLuint shadowFbo,shadowCube,shadowProgram;
  int meshShadows,shadowUnavailable;
@@ -125,8 +126,9 @@ typedef struct GlState {
  int materialsReady,brdfReady,rendered;
  int contactCount,contactFloorMaterial;
  float contactData[DM1_MODERN_PRIMITIVE_CAPACITY*4];
+ float contactGround[DM1_MODERN_PRIMITIVE_CAPACITY*4];
  float contactCameraX,contactCameraZ,contactForwardX,contactForwardZ;
- float contactTanHalf,contactJitterX;
+ float contactTanHalf,contactJitterX,contactJitterY;
  float motionJitterX,motionJitterY;
  int motionBlurQuality;
 } GlState;
@@ -560,8 +562,8 @@ static const char *present_fragment_shader=
  "uniform vec2 motionJitter;\n"
  "uniform int motionBlurQuality;\n"
  "uniform int contactCount; uniform int contactFloorMaterial;\n"
- "uniform vec4 contactPrimitives[128]; uniform vec2 contactCameraXZ,contactForward;\n"
- "uniform float contactTanHalf,contactJitterX; uniform int linearOnly;\n"
+ "uniform vec4 contactPrimitives[128]; uniform sampler2D contactGround; uniform vec2 contactCameraXZ,contactForward;\n"
+ "uniform float contactTanHalf,contactJitterX,contactJitterY; uniform int linearOnly;\n"
  "out vec4 outColor;\n"
  "vec3 motionSample(vec2 pos,ivec2 center,ivec2 size,uint surface,float depth){\n"
  " ivec2 base=ivec2(floor(pos));vec2 f=pos-vec2(base);vec3 color=vec3(0);\n"
@@ -608,9 +610,15 @@ static const char *present_fragment_shader=
  "   for(int i=0;i<contactCount;i++){\n"
  "    vec4 object=contactPrimitives[i];\n"
  "    if(object.z<=0.0)continue;\n"
+ "    vec4 ground=texelFetch(contactGround,ivec2(i,0),0);\n"
+ "    float floorY=(float(p.y)+0.5-float(size.y)*0.5+contactJitterY)*\n"
+ "                 (2.0*contactTanHalf/float(size.x))*d;\n"
+ "    if(ground.z>0.0&&abs(floorY+0.5)>=0.05)continue;\n"
  "    vec2 delta=(world-object.xy)/object.z;float dist2=dot(delta,delta);\n"
  "    if(dist2<1.0){float factor=1.0-object.w*0.38*pow(1.0-dist2,2.0);\n"
  "     hdr*=factor;}\n"
+ "    if(ground.z>0.0&&abs(floorY+0.5)<0.05){vec2 g=(world-ground.xy)/ground.zw;float gd=dot(g,g);\n"
+ "     if(gd<1.0)hdr*=1.0-object.w*0.72*(1.0-gd)*(1.0-gd); }\n"
  "   }\n"
  "  }\n"
  " }\n"
@@ -808,6 +816,7 @@ void dm1_modern_gl_destroy(Dm1ModernGl *backend){
   if(state->hdr)state->gl.DeleteTextures(1,&state->hdr);
   if(state->presentTexture)state->gl.DeleteTextures(1,&state->presentTexture);
   if(state->contactTexture)state->gl.DeleteTextures(1,&state->contactTexture);
+  if(state->contactGroundTexture)state->gl.DeleteTextures(1,&state->contactGroundTexture);
   if(state->temporalColor[0])state->gl.DeleteTextures(1,&state->temporalColor[0]);
   if(state->temporalColor[1])state->gl.DeleteTextures(1,&state->temporalColor[1]);
   if(state->temporalMeta[0])state->gl.DeleteTextures(1,&state->temporalMeta[0]);
@@ -895,6 +904,8 @@ int dm1_modern_gl_create(Dm1ModernGl *backend,int width,int height){
  if(!linked)goto fail;
  s->gl.GenVertexArrays(1,&s->vao);
  s->gl.GenBuffers(1,&s->vbo);
+ s->contactGroundTexture=make_texture(&s->gl,DM1_MODERN_PRIMITIVE_CAPACITY,1,
+                                     GL_RGBA32F,GL_RGBA,GL_FLOAT);
  s->hdr=make_texture(&s->gl,width,height,GL_RGBA16F,GL_RGBA,GL_FLOAT);
  s->presentTexture=make_texture(&s->gl,width,height,GL_RGBA8,GL_RGBA,GL_UNSIGNED_BYTE);
  s->material=make_texture(&s->gl,width,height,GL_R16UI,GL_RED_INTEGER,GL_UNSIGNED_SHORT);
@@ -916,7 +927,7 @@ int dm1_modern_gl_create(Dm1ModernGl *backend,int width,int height){
  s->gl.GenTextures(1,&s->panelPreview);
  s->gl.GenTextures(1,&s->sourceSurface);
  s->gl.GenTextures(1,&s->sourceOrnaments);
- if(!s->vao||!s->vbo||!s->hdr||!s->presentTexture||!s->material||!s->normal||!s->velocity||!s->depth||
+ if(!s->contactGroundTexture||!s->vao||!s->vbo||!s->hdr||!s->presentTexture||!s->material||!s->normal||!s->velocity||!s->depth||
     !s->albedoArray||!s->normalArray||!s->roughnessArray||!s->spriteArray||!s->meshDetail||
     !s->environment||!s->diffuseEnvironment||!s->brdfLut||!s->pointShadow||
     !s->panelPreview||!s->sourceSurface||!s->sourceOrnaments)goto fail;
@@ -2332,6 +2343,7 @@ int dm1_modern_gl_present_bloom_rgba8(Dm1ModernGl *backend,uint8_t *rgba8,
  uniform_integer(g,s->presentProgram,"normalMap",2);
  uniform_integer(g,s->presentProgram,"depthMap",3);
  uniform_integer(g,s->presentProgram,"materialMap",4);
+ uniform_integer(g,s->presentProgram,"contactGround",5);
  uniform_integer(g,s->presentProgram,"contactCount",s->contactCount);
  uniform_integer(g,s->presentProgram,"linearOnly",0);
  uniform_integer(g,s->presentProgram,"contactFloorMaterial",s->contactFloorMaterial);
@@ -2339,9 +2351,11 @@ int dm1_modern_gl_present_bloom_rgba8(Dm1ModernGl *backend,uint8_t *rgba8,
  uniform2(g,s->presentProgram,"contactForward",s->contactForwardX,s->contactForwardZ);
  uniform1(g,s->presentProgram,"contactTanHalf",s->contactTanHalf);
  uniform1(g,s->presentProgram,"contactJitterX",s->contactJitterX);
+ uniform1(g,s->presentProgram,"contactJitterY",s->contactJitterY);
  if(s->contactCount>0){
   GLint location=g->GetUniformLocation(s->presentProgram,"contactPrimitives[0]");
   if(location>=0)g->Uniform4fv(location,s->contactCount,s->contactData);
+
  }
  uniform1(g,s->presentProgram,"exposure",exposure);
  uniform1(g,s->presentProgram,"bloomStrength",fmaxf(0.0f,fminf(1.0f,bloomStrength)));
@@ -2358,6 +2372,7 @@ int dm1_modern_gl_present_bloom_rgba8(Dm1ModernGl *backend,uint8_t *rgba8,
  g->ActiveTexture(GL_TEXTURE2);g->BindTexture(GL_TEXTURE_2D,s->normal);
  g->ActiveTexture(GL_TEXTURE3);g->BindTexture(GL_TEXTURE_2D,s->depth);
  g->ActiveTexture(GL_TEXTURE4);g->BindTexture(GL_TEXTURE_2D,s->material);
+ g->ActiveTexture(GL_TEXTURE5);g->BindTexture(GL_TEXTURE_2D,s->contactGroundTexture);
  g->BindVertexArray(s->vao);
  g->DrawArrays(GL_TRIANGLES,0,3);
  g->ReadBuffer(GL_COLOR_ATTACHMENT0);
@@ -2514,8 +2529,13 @@ static void prepare_contact_uniforms(GlState *s,const Dm1ModernScene *scene,
  s->contactForwardZ=sinf(camera->yawRadians);
  s->contactTanHalf=tanf(camera->fieldOfViewRadians*0.5f);
  s->contactJitterX=camera->jitterX;
+ s->contactJitterY=camera->jitterY;
  for(i=0;i<s->contactCount;i++){
   const Dm1ModernPrimitive *object=&scene->primitives[i];
+  int hasGround=dm1_contact_ground_footprint(object,camera,s->contactGround+i*4);
+  if((object->sourceCreatureMesh||object->sourceItemMesh)&&!hasGround){
+   memset(s->contactData+i*4,0,4u*sizeof(float));continue;
+  }
   float cx=object->x,cz=object->z;
   float radius=fmaxf(0.10f,fminf(0.75f,object->width*0.65f));
   float height=fmaxf(0.0f,fminf(1.5f,object->height));
@@ -2526,7 +2546,10 @@ static void prepare_contact_uniforms(GlState *s,const Dm1ModernScene *scene,
    lz=scene->pointLightPosition[2]-cz;
    ly=scene->pointLightPosition[1]-object->y;
   }
-  if(ly>0.05f){float shift=fminf(0.6f,height*0.28f/ly);
+  if(hasGround){
+   cx=s->contactGround[i*4];cz=s->contactGround[i*4+1];
+   radius=fmaxf(radius,1.4f*fmaxf(s->contactGround[i*4+2],s->contactGround[i*4+3]));
+  }else if(ly>0.05f){float shift=fminf(0.6f,height*0.28f/ly);
    cx-=lx*shift;cz-=lz*shift;}
   if(cx<0.0f||cz<0.0f||cx>=DM1_MODERN_GRID_SIZE||
      cz>=DM1_MODERN_GRID_SIZE||
@@ -2537,6 +2560,12 @@ static void prepare_contact_uniforms(GlState *s,const Dm1ModernScene *scene,
   }
   s->contactData[i*4]=cx;s->contactData[i*4+1]=cz;
   s->contactData[i*4+2]=radius;s->contactData[i*4+3]=strength;
+ }
+ if(s->contactCount>0){
+  GlApi *g=&s->gl;
+  g->ActiveTexture(GL_TEXTURE5);g->BindTexture(GL_TEXTURE_2D,s->contactGroundTexture);
+  g->TexSubImage2D(GL_TEXTURE_2D,0,0,0,s->contactCount,1,GL_RGBA,GL_FLOAT,
+                   s->contactGround);
  }
 }
 
@@ -2579,6 +2608,7 @@ int dm1_modern_gl_apply_contacts_hdr(Dm1ModernGl *backend,
  uniform_integer(g,s->presentProgram,"normalMap",2);
  uniform_integer(g,s->presentProgram,"depthMap",3);
  uniform_integer(g,s->presentProgram,"materialMap",4);
+ uniform_integer(g,s->presentProgram,"contactGround",5);
  uniform_integer(g,s->presentProgram,"contactCount",s->contactCount);
  uniform_integer(g,s->presentProgram,"contactFloorMaterial",s->contactFloorMaterial);
  uniform_integer(g,s->presentProgram,"linearOnly",1);
@@ -2586,12 +2616,15 @@ int dm1_modern_gl_apply_contacts_hdr(Dm1ModernGl *backend,
  uniform2(g,s->presentProgram,"contactForward",s->contactForwardX,s->contactForwardZ);
  uniform1(g,s->presentProgram,"contactTanHalf",s->contactTanHalf);
  uniform1(g,s->presentProgram,"contactJitterX",s->contactJitterX);
+ uniform1(g,s->presentProgram,"contactJitterY",s->contactJitterY);
  location=g->GetUniformLocation(s->presentProgram,"contactPrimitives[0]");
  if(location>=0)g->Uniform4fv(location,s->contactCount,s->contactData);
+
  g->ActiveTexture(GL_TEXTURE0);g->BindTexture(GL_TEXTURE_2D,s->hdr);
  g->ActiveTexture(GL_TEXTURE2);g->BindTexture(GL_TEXTURE_2D,s->normal);
  g->ActiveTexture(GL_TEXTURE3);g->BindTexture(GL_TEXTURE_2D,s->depth);
  g->ActiveTexture(GL_TEXTURE4);g->BindTexture(GL_TEXTURE_2D,s->material);
+ g->ActiveTexture(GL_TEXTURE5);g->BindTexture(GL_TEXTURE_2D,s->contactGroundTexture);
  g->BindVertexArray(s->vao);g->DrawArrays(GL_TRIANGLES,0,3);
  g->BindFramebuffer(GL_FRAMEBUFFER,0);
  s->contactCount=0;s->contactApplied=1;return 1;
