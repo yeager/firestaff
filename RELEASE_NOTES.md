@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Refine the Modern DM1 Ghost’s hooked fingers, drifting wisps and
+  rightward attack curl using the existing Tripo study and Bob geometry.
+
 - Add overlapping silver armor scales, a low visor and hooked claws to
   the Modern DM1 Ruster.
 
