@@ -11359,3 +11359,11 @@ The Modern source-draw path now builds rounded, source-silhouette volumes for
 admitted creature draws. The source rectangle remains the visibility boundary.
 The shared synthetic geometry test passes. These are inferred volumes from
 original sprites. Full per-type interactive visual verification remains open.
+
+## PC34 F0446 retained group identity
+
+ENDGAME.C F0446:820-825 retains the GROUP pointer across F0445 updates.
+The admitted DM1 path now retains the corresponding Thing handle and writes
+each morph to its raw, typed and active owners. The focused native FUSE test
+relocates the group between updates and verifies the Lord Order write still
+reaches it. This synthetic control does not establish a full ending replay.

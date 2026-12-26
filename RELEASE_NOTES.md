@@ -9841,3 +9841,6 @@ through $D1F6. Interactive native movement remains under verification.
 
 - DM1: schedule the native party-adjacent creature reaction when movement
   is blocked by a resident group.
+
+- DM1 PC34 FUSE now retains the native group identity across ending updates
+  when changing its creature type.
