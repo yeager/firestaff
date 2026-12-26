@@ -333,7 +333,17 @@ int main(int argc, char **argv)
                     hdr, CSB_V22_ENV_FLOATS) ||
                 !csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
                     second, pixels, WIDTH * 4) ||
-                memcmp(first, second, pixels) == 0 ||
+                memcmp(first, second, pixels) == 0) goto cleanup;
+            memcpy(saved, second, pixels);
+            if (csb_v22_gl_renderer_set_environment_quarter_turn(&renderer, 4) ||
+                !csb_v22_gl_renderer_set_environment_quarter_turn(&renderer, 1) ||
+                !csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
+                    second, pixels, WIDTH * 4) ||
+                memcmp(saved, second, pixels) == 0 ||
+                !csb_v22_gl_renderer_set_environment_quarter_turn(&renderer, 0) ||
+                !csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
+                    second, pixels, WIDTH * 4) ||
+                memcmp(saved, second, pixels) != 0 ||
                 !csb_v22_gl_renderer_update_materials(
                     &renderer, material->albedo_rgba, sizeof(material->albedo_rgba),
                     material->detail_rgba, sizeof(material->detail_rgba),
@@ -341,7 +351,7 @@ int main(int argc, char **argv)
                 !csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
                     second, pixels, WIDTH * 4) ||
                 memcmp(first, second, pixels) != 0) goto cleanup;
-            puts("CSB HDRI: radiance, rejection, lighting change and restoration verified.");
+            puts("CSB HDRI: radiance, rotation, rejection and restoration verified.");
         }
     }
     {

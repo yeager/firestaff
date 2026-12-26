@@ -52,6 +52,11 @@ int csb_v22_gl_renderer_update_materials(
 int csb_v22_gl_renderer_set_atmosphere(
     CSB_V22_GLRenderer *renderer, float density);
 
+/* Rotate the equirectangular lighting around the vertical axis. The CSB
+ * viewport uses the party's cardinal direction for world-locked HDR light. */
+int csb_v22_gl_renderer_set_environment_quarter_turn(
+    CSB_V22_GLRenderer *renderer, int direction);
+
 /* Linear exposure multiplier before the filmic display curve. */
 int csb_v22_gl_renderer_set_exposure(
     CSB_V22_GLRenderer *renderer, float exposure);

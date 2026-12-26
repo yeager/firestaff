@@ -64,6 +64,7 @@ typedef struct CSB_V22_GLActorTexture {
 typedef struct CSB_V22_GLState {
     int width, height;
     float atmosphere_density;
+    int environment_quarter_turn;
     float exposure;
     float bloom_strength;
     float reflection_blur;
@@ -123,12 +124,13 @@ static const char scene_fragment_source[] =
     "uniform sampler2DArray shared_color,shared_normal,shared_orm;\n"
     "uniform vec4 shared_rects[5]; uniform int shared_enabled;\n"
     "uniform float atmosphere_density,reflection_blur,diffuse_ibl_strength,integrated_reflection;\n"
+    "uniform float environment_turn;\n"
     "uniform mat4 previous_view_projection; uniform vec2 previous_jitter;\n"
     "uniform vec3 previous_world_offset;\n"
     "uniform int actor_contact_count; uniform vec4 actor_contacts[16];\n"
     "const float pi=3.14159265359;\n"
     "vec2 env_uv(vec3 d){d=normalize(d);return vec2(atan(d.z,d.x)/"
-    "(2.0*pi)+0.5,acos(clamp(d.y,-1.0,1.0))/pi);}\n"
+    "(2.0*pi)+0.5+environment_turn,acos(clamp(d.y,-1.0,1.0))/pi);}\n"
     "void main(){\n"
     "vec4 source=texture(albedo_atlas,uv);\n"
     "if(source.a<0.5)discard;\n"
@@ -657,6 +659,7 @@ int csb_v22_gl_renderer_create(
                    CSB_V22_ENV_WIDTH, CSB_V22_ENV_HEIGHT,
                    GL_RGB, GL_FLOAT, irradiance,
                    GL_LINEAR, GL_REPEAT);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
     glActiveTexture(GL_TEXTURE4);
     upload_texture(state->brdf_lut, GL_RG16F,
                    CSB_V22_BRDF_LUT_SIZE, CSB_V22_BRDF_LUT_SIZE,
@@ -839,6 +842,19 @@ int csb_v22_gl_renderer_update_materials(
     state->environment_cache_current = cache_slot;
     state->history_valid = 0;
     state->jitter_index = 0;
+    return 1;
+}
+
+int csb_v22_gl_renderer_set_environment_quarter_turn(
+    CSB_V22_GLRenderer *renderer, int direction)
+{
+    CSB_V22_GLState *state = renderer ? (CSB_V22_GLState *)renderer->state : NULL;
+    if (!state || direction < 0 || direction > 3) return 0;
+    if (state->environment_quarter_turn != direction) {
+        state->environment_quarter_turn = direction;
+        state->history_valid = 0;
+        state->jitter_index = 0;
+    }
     return 1;
 }
 
@@ -1334,6 +1350,8 @@ static int draw_internal(
     glUniform1f(glGetUniformLocation(state->scene_program,
                                     "atmosphere_density"),
                 state->atmosphere_density);
+    glUniform1f(glGetUniformLocation(state->scene_program, "environment_turn"),
+                (float)state->environment_quarter_turn * 0.25f);
     glUniform1f(glGetUniformLocation(state->scene_program,
                                     "reflection_blur"),
                 state->reflection_blur);

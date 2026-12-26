@@ -24,6 +24,8 @@ The renderer averages the linear image into its 64 × 32 environment and
 uses the existing diffuse and GGX prefilters. Invalid input retains
 source-derived lighting. The study's bright values are artistic estimates
 from generated artwork. They are not measured radiance.
+The panorama rotates with the party's cardinal direction so that its
+lighting remains in the same world orientation when the party turns.
 
 Set `FIRESTAFF_CSB_HDRI_TEST` to the PFM path when running the focused
 GL probe to verify high radiance, rejection, lighting changes and source
