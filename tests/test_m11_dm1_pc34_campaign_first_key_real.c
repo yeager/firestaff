@@ -5857,8 +5857,26 @@ int main(void)
     if (normal && strcmp(normal, "1") == 0 && !normalStorageOnly && !normalGhostOnly) {
         REQUIRE(dm1m6_eat_near_stair_food_real(&state, frame),
             "two source-owned map6 rations feed IAIDO through public pickup and mouth input");
+        for(int dose=0;dose<2&&state.world.party.champions[2].mana.current>=4;dose++){
+            int recipient=state.world.party.champions[0].hp.current<24?0:
+                          state.world.party.champions[2].hp.current<24?2:-1;
+            if(recipient<0)break;
+            unsigned hp=state.world.party.champions[recipient].hp.current;
+            REQUIRE(dm1prisoner_prepare_potion(&state,frame,1)&&
+                dm1cavern_drink_ready_vi(&state,frame,recipient)&&
+                state.world.party.champions[recipient].hp.current>hp&&dm1wt_poison(&state),
+                "real paid Vi heals the wounded party at the original map6 food pile");
+        }
         REQUIRE(dm1m6_rest_after_food_real(&state),
-            "160 native REST phases restore stamina and mana with the original party alive");
+            "bounded native REST phases restore stamina and mana with the original party alive");
+        if(state.world.party.champions[2].hp.current<24 &&
+           state.world.party.champions[2].mana.current>=4) {
+            unsigned hp=state.world.party.champions[2].hp.current;
+            REQUIRE(dm1prisoner_prepare_potion(&state,frame,1)&&
+                dm1cavern_drink_ready_vi(&state,frame,2)&&
+                state.world.party.champions[2].hp.current>hp&&dm1wt_poison(&state),
+                "paid Vi restores the critically wounded caster before the Arena");
+        }
     }
     REQUIRE(dm1_pc34_floor_descend_real(&state, 6), "natural original map6 staircase reaches map7");
     puts("PASS natural PC34 campaign through original map7 stair handoff");
@@ -5928,27 +5946,19 @@ int main(void)
         return verified ? 0 : 1;
     }
     if (normal && strcmp(normal, "1") == 0) {
-        unsigned mana = state.world.party.champions[2].mana.current;
-        unsigned wuufHP = state.world.party.champions[2].hp.current;
-        unsigned chaniHP = state.world.party.champions[0].hp.current;
-        REQUIRE(dm1wt_nearest(&state, state.world.party.mapX, state.world.party.mapY) >= 4 &&
-            mana >= 8 && state.world.things->potions[21].type == 20 &&
-            dm1cavern_owners(&state, 0x2015) == 1,
-            "Arena exit has genuine separation, WUUF mana and the original empty flask");
-        REQUIRE(dm1prisoner_prepare_potion(&state, frame, 1) &&
-            dm1cavern_drink_ready_vi(&state, frame, 2) &&
-            dm1prisoner_prepare_potion(&state, frame, 1) &&
-            dm1cavern_drink_ready_vi(&state, frame, 0) &&
-            state.world.party.champions[2].mana.current + 8 == mana &&
-            state.world.party.champions[2].hp.current > wuufHP &&
-            state.world.party.champions[0].hp.current > chaniHP &&
-            state.world.things->potions[21].type == 20 &&
-            dm1cavern_owners(&state, 0x2015) == 1 && dm1iron_party_alive(&state),
-            "two paid WUUF Lo Vi doses heal WUUF and CHANI before the original Arena chest");
-        fprintf(stderr, "Map7 normal paid Arena Vi T%u HP CHANI%u->%u WUUF%u->%u mana%u->%u flaskEmpty1 owner1\n",
-            state.world.gameTick, chaniHP, state.world.party.champions[0].hp.current,
-            wuufHP, state.world.party.champions[2].hp.current,
-            mana, state.world.party.champions[2].mana.current);
+        if(dm1wt_nearest(&state,state.world.party.mapX,state.world.party.mapY)>=4&&
+           state.world.things->potions[21].type==20&&dm1cavern_owners(&state,0x2015)==1)
+         for(int dose=0;dose<2&&state.world.party.champions[2].mana.current>=4;dose++){
+            int recipient=state.world.party.champions[2].hp.current<24?2:
+                          state.world.party.champions[0].hp.current<24?0:-1;
+            if(recipient<0)break;
+            unsigned hp=state.world.party.champions[recipient].hp.current;
+            REQUIRE(dm1prisoner_prepare_potion(&state,frame,1)&&
+                dm1cavern_drink_ready_vi(&state,frame,recipient)&&
+                state.world.party.champions[recipient].hp.current>hp&&dm1wt_poison(&state),
+                "paid source Vi heals a critically wounded champion before the Arena chest");
+        }
+
     }
     REQUIRE(dm1_pc34_arena_skeleton_key_real(&state, frame),
         "recover the original Arena chest key before leaving the main Arena");

@@ -10,7 +10,8 @@ static int dm1m7_clear_ghost118_real(M11_GameViewState *s,unsigned char *fb)
  struct DungeonGroup_Compat *ghost=&s->world.things->groups[118];
  int gx=-1,gy=-1;
  unsigned short thing=(unsigned short)((THING_TYPE_GROUP<<10)|118);
- if(!pose(s,7,17,15,1)||ghost->creatureType!=8||ghost->health[0]!=1||
+ if(s->world.party.mapIndex!=7||s->world.party.mapX!=17||s->world.party.mapY!=15||
+    !dm1cavern_face(s,1)||ghost->creatureType!=8||ghost->health[0]!=1||
     locate_group(s,118,&gx,&gy,NULL)!=7||gx!=17||gy!=16||
     dm1cavern_owners(s,thing)!=1||
     s->world.party.champions[0].mana.current<12)return 0;

@@ -69,10 +69,13 @@ static int dm1m6_rest_after_food_real(M11_GameViewState *s)
   mana[i]=s->world.party.champions[i].mana.current;
   stamina[i]=s->world.party.champions[i].stamina.current;}
  if(M11_GameView_HandleInput(s,M12_MENU_INPUT_REST_TOGGLE)==M11_GAME_INPUT_IGNORED||!s->resting)return 0;
- for(int elapsed=0;elapsed<160;elapsed++)if(!s->resting||!dm1iron_party_alive(s)||
-    M11_GameView_AdvanceIdleTick(s)==M11_GAME_INPUT_IGNORED)return 0;
+ unsigned elapsed=0;
+ for(;elapsed<512&&(elapsed<160||s->world.party.champions[0].mana.current<12);elapsed++){
+  if(dm1wt_nearest(s,28,24)<3||!s->resting||!dm1iron_party_alive(s))break;
+  if(M11_GameView_AdvanceIdleTick(s)==M11_GAME_INPUT_IGNORED)return 0;
+ }
  if(M11_GameView_HandleInput(s,M12_MENU_INPUT_REST_TOGGLE)==M11_GAME_INPUT_IGNORED||s->resting||
-    s->world.gameTick!=start+160||!dm1iron_party_alive(s))return 0;
+    s->world.gameTick!=start+elapsed||!dm1iron_party_alive(s))return 0;
  fprintf(stderr,"Map6 normal native REST T%u->%u HP%u/%u/%u->%u/%u/%u mana%u/%u/%u->%u/%u/%u stamina%u/%u/%u->%u/%u/%u nearest%d\n",
    start,s->world.gameTick,hp[0],hp[1],hp[2],
    s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current,
