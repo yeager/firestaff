@@ -10276,3 +10276,20 @@ GPU probes substitute the creature into an original dungeon group and
 check direction and attack changes and restoration on hardware and Mesa.
 The geometry is an interpretation of the source views. Natural encounter
 review and matched emulator captures remain open.
+
+## Shared Red Dragon geometry in CSB Modern
+
+CSB now reuses the existing Bob Dragon geometry through a CSB adapter.
+ReDMCSB DUNVIEW.C G0219:1651 selects M618+81 through M618+84, and
+DUNGEON.C G0243 identifies creature 24. The adapter follows the active
+direction and attack aspect and uses the F31 front's gold, tan, black and
+red colors. The red markings and scales are procedurally interpreted.
+The source front is 94 pixels tall, which sets the scene scale relative
+to the 82-pixel Mummy reference. Original mode is unchanged.
+
+The local test checks all directions and poses, normal lengths, UV bounds,
+texture capacity and the red markings. F31E/J GPU probes on hardware and
+Mesa substitute the Dragon into an original dungeon group and verify
+direction, attack and restoration. Natural encounter placement, the
+shared geometry's silhouette against a matched emulator frame and
+interactive performance remain open.

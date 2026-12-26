@@ -4190,3 +4190,6 @@ club swing and material detail if the encounter review exposes differences.
 Review the Bob-authored Animated Armour during a natural Modern encounter.
 Compare its helmet, paired swords and attack pose with matched original
 frames. The controlled original-media probe uses a substituted group.
+
+Review the shared Bob Red Dragon in a natural CSB encounter. Compare the
+F31 silhouette, scale markings and attack with a matched emulator frame.

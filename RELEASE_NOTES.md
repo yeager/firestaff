@@ -194,6 +194,9 @@
 
 - Bind DM2 creature attack dexterity, luck, armor skill, poison and wake
   callbacks in the live combat resolver.
+- Reuse the Bob Red Dragon geometry in CSB Modern with F31 colors and
+  source-selected attack poses.
+
 - Render the CSB Modern dungeon at a minimum of three times the source
   resolution in the M11 presenter.
 

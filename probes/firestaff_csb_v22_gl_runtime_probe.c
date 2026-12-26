@@ -2534,6 +2534,51 @@ int main(int argc, char **argv)
     {
         uint8_t *record = (uint8_t *)csb_v1_dungeon_get_thing_record(
             &dungeon, 0x100au, NULL, NULL, NULL);
+        CSB_V1_RuntimeActiveGroupState *dragon = NULL;
+        uint16_t old_directions;
+        uint8_t old_aspect;
+        size_t changes[4] = {0}, pose_changes[4] = {0};
+        if (!record || record[4] != 7u) goto cleanup;
+        for (int slot = 0; slot < runtime->active_group_state_count; ++slot)
+            if (runtime->active_group_state[slot].valid &&
+                (runtime->active_group_state[slot].group_thing & 0x3fffu) ==
+                    0x100au) dragon = &runtime->active_group_state[slot];
+        if (!dragon) goto cleanup;
+        old_directions = dragon->directions;
+        old_aspect = dragon->aspect[0];
+        record[4] = 24u;
+        for (int pose = 0; pose < 4; ++pose) {
+            int direction = (runtime->party_dir + 2 + (pose == 3 ? 0 : pose)) & 3;
+            dragon->directions = (old_directions & ~3u) | direction;
+            dragon->aspect[0] = (old_aspect & 0x7fu) | (pose == 3 ? 0x80u : 0);
+            if (!csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+                    initial_palette, view_projection, first, pixels,
+                    WIDTH * 4, &viewport_quads)) goto cleanup;
+            for (i = 0; i < pixels; i += 4u)
+                changes[pose] += memcmp(first + i, second + i, 3u) != 0;
+            if (pose == 0) memcpy(saved, first, pixels);
+            else for (i = 0; i < pixels; i += 4u)
+                pose_changes[pose] += memcmp(first + i, saved + i, 3u) != 0;
+            if (pose == 3 && !write_capture(
+                    getenv("FIRESTAFF_CSB_V22_DRAGON_ATTACK_CAPTURE"), first))
+                goto cleanup;
+        }
+        dragon->directions = old_directions;
+        dragon->aspect[0] = old_aspect;
+        record[4] = 7u;
+        if (changes[0] < 100 || changes[1] < 100 || changes[2] < 100 ||
+            changes[3] < 100 || pose_changes[1] < 100 ||
+            pose_changes[2] < 100 || pose_changes[3] < 100 ||
+            !csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+                initial_palette, view_projection, first, pixels, WIDTH * 4,
+                &viewport_quads) || memcmp(first, second, pixels) != 0)
+            goto cleanup;
+        printf("CSB V2.2 shared Red Dragon on original F31 scene: front/side/back/attack=%zu/%zu/%zu/%zu restored=yes\n",
+               changes[0], changes[1], changes[2], changes[3]);
+    }
+    {
+        uint8_t *record = (uint8_t *)csb_v1_dungeon_get_thing_record(
+            &dungeon, 0x100au, NULL, NULL, NULL);
         CSB_V1_RuntimeActiveGroupState *flame = NULL;
         int slot;
         if (!record || record[4] != 7u) goto cleanup;

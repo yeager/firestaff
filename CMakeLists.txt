@@ -9370,6 +9370,7 @@ if(CSB_V2_SOURCES AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
         # The F31 source scene stays isolated until M11 can admit the 3D
         # presentation. Build the owned SDL/OpenGL bridge independently.
         add_library(firestaff_csb_v22_gpu STATIC EXCLUDE_FROM_ALL
+            src/csb/csb_v22_shared_dragon.c
             src/csb_gpu/csb_v22_gl_renderer.c
             src/csb_gpu/csb_v22_gl_viewport.c
             src/csb_gpu/csb_v22_gl_session.c
@@ -9379,7 +9380,8 @@ if(CSB_V2_SOURCES AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
         target_compile_definitions(firestaff_csb_v22_gpu PRIVATE
             FIRESTAFF_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
         target_link_libraries(firestaff_csb_v22_gpu PUBLIC
-            firestaff_csb_v2 firestaff_m10 SDL3::SDL3 OpenGL::GL m)
+            firestaff_csb_v2 firestaff_m10 firestaff_dm1_modern_creature_mesh
+            SDL3::SDL3 OpenGL::GL m)
         target_compile_options(firestaff_csb_v22_gpu PRIVATE
             -Wall -Wextra -O2)
         target_sources(firestaff_m11 PRIVATE src/engine/m11_csb_v22_present.c)
@@ -80966,6 +80968,11 @@ add_executable(test_dm1_modern_creature_mesh tests/test_dm1_modern_creature_mesh
 target_link_libraries(test_dm1_modern_creature_mesh PRIVATE
     firestaff_dm1_modern_creature_mesh)
 add_test(NAME dm1_modern_creature_mesh COMMAND test_dm1_modern_creature_mesh)
+add_executable(test_csb_v22_shared_dragon
+    tests/test_csb_v22_shared_dragon.c src/csb/csb_v22_shared_dragon.c)
+target_link_libraries(test_csb_v22_shared_dragon PRIVATE
+    firestaff_dm1_modern_creature_mesh)
+add_test(NAME csb_v22_shared_dragon COMMAND test_csb_v22_shared_dragon)
 add_executable(test_dm1_modern_creature_catalog tests/test_dm1_modern_creature_catalog.c)
 target_link_libraries(test_dm1_modern_creature_catalog PRIVATE
     firestaff_dm1_modern_creature_mesh)
