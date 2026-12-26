@@ -13,7 +13,7 @@ static uint16_t gpuMaterial[448*272];
 #endif
 enum { W=448,H=272,N=W*H };
 static Dm1ModernScene scene;
-static uint8_t owner[224*136],detail[224*136],ornament[224*136*4];
+static uint8_t owner[224*136],detail[224*136],ornament[224*136*4],luminance[224*136];
 static float hdr[N*3],depth[N],normal[N*3],velocity[N*2],baseline[N*3];
 static uint16_t material[N],baselineMaterial[N];
 int main(void){
@@ -81,6 +81,40 @@ int main(void){
 #endif
  }
  if(!ornamentPixels||!changed)return 8;
+ /* Interpolate authored luminance within the same source surface only. */
+ {
+  unsigned cpuChanged=0;
+#ifdef DM1_SMOOTH_SURFACES_GL
+  unsigned glChanged=0;
+#endif
+  for(int y=0;y<136;y++)for(int x=0;x<224;x++)
+   luminance[y*224+x]=(uint8_t)(x<112?80:150);
+  scene.sourceSurfaceLuminance=luminance;scene.sourceSmoothSurfaces=0;
+  if(!dm1_modern_scene_render(&scene,&camera,&frame))return 29;
+  memcpy(baseline,hdr,sizeof(hdr));
+#ifdef DM1_SMOOTH_SURFACES_GL
+  if(!dm1_modern_gl_render(&gl,&scene,&camera,&gpu))return 30;
+  memcpy(gpuBaseline,gpuHdr,sizeof(gpuHdr));
+#endif
+  scene.sourceSmoothSurfaces=1;
+  if(!dm1_modern_scene_render(&scene,&camera,&frame))return 31;
+#ifdef DM1_SMOOTH_SURFACES_GL
+  if(!dm1_modern_gl_render(&gl,&scene,&camera,&gpu))return 32;
+#endif
+  for(int i=0;i<N;i++){
+   if(material[i]!=baselineMaterial[i])return 33;
+   if(fabsf(hdr[i*3]-baseline[i*3])>0.0001f)++cpuChanged;
+#ifdef DM1_SMOOTH_SURFACES_GL
+   if(gpuMaterial[i]!=material[i])return 34;
+   if(fabsf(gpuHdr[i*3]-gpuBaseline[i*3])>0.0001f)++glChanged;
+#endif
+  }
+  if(!cpuChanged)return 35;
+#ifdef DM1_SMOOTH_SURFACES_GL
+  if(!glChanged)return 36;
+#endif
+  scene.sourceSurfaceLuminance=NULL;
+ }
  /* Only built-in roughness maps pack stone grain in their spare channels.
   * Rebind an identical, externally owned texture. The close wall changes,
   * but none of the overlaid source ornament or ownership should change. */

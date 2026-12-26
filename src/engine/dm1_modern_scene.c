@@ -982,7 +982,7 @@ static void shade(const Dm1ModernScene *s,unsigned id,const float geometryN[3],
 /* Reconstruct color within the source owner's footprint. The nearest
  * texel still decides ownership, so filtering cannot move an outline. */
 static void source_surface_sample(const Dm1ModernScene *s,int px,int py,
-    int scale,unsigned owner,int ornament,uint8_t out[4]){
+    int scale,unsigned owner,int channel,uint8_t out[4]){
  float x=(px+0.5f)/scale-0.5f,y=(py+0.5f)/scale-0.5f;
  int x0=(int)floorf(x),y0=(int)floorf(y);
  float tx=x-x0,ty=y-y0,sum=0.0f,value[4]={0};
@@ -992,10 +992,12 @@ static void source_surface_sample(const Dm1ModernScene *s,int px,int py,
   if(xx<0)xx=0;if(xx>223)xx=223;if(yy<0)yy=0;if(yy>135)yy=135;
   size_t at=(size_t)yy*s->sourceSurfaceOwnerStride+xx;
   if(s->sourceSurfaceOwner[at]!=owner)continue;
-  if(ornament){
+  if(channel==1){
    const uint8_t *p=s->sourceWallOrnamentsRgba+((size_t)yy*224u+xx)*4u;
    if(!p[3])continue;
    for(int c=0;c<4;c++)value[c]+=weight*p[c];
+  }else if(channel==2){
+   value[0]+=weight*s->sourceSurfaceLuminance[at];
   }else{
    value[0]+=weight*s->sourceSurfaceDetail[at];
   }
@@ -1686,8 +1688,14 @@ static int scene_render_region(const Dm1ModernScene *s,const Dm1ModernCamera *ca
      size_t at=(i/(size_t)frame->width/(unsigned)sourceScale)*s->sourceSurfaceOwnerStride+
                (i%(size_t)frame->width/(unsigned)sourceScale);
      if(s->sourceSurfaceOwner[at]){
-      calibrate_source_luminance(frame->hdrRgb+i*3u,
-          target[s->sourceSurfaceLuminance[at]]);
+      uint8_t luminance=s->sourceSurfaceLuminance[at];
+      if(s->sourceSmoothSurfaces){
+       uint8_t filtered[4]={0};
+       source_surface_sample(s,(int)(i%(size_t)frame->width),
+           (int)(i/(size_t)frame->width),sourceScale,s->sourceSurfaceOwner[at],2,filtered);
+       luminance=filtered[0];
+      }
+      calibrate_source_luminance(frame->hdrRgb+i*3u,target[luminance]);
      }
     }
    }
