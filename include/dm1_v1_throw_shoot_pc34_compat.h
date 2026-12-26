@@ -393,6 +393,7 @@ typedef struct {
     int potionPower;
     int partyDirection;
     int throwSide;
+    int f0306FirstOperandFirst;
 } DM1_ThrowF0328ProjectileInputPc34;
 
 typedef struct {

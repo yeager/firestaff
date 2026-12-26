@@ -226,6 +226,36 @@ static int verify_pc34_hoc_modern_torch(M11_GameViewState *state,
         sourceGpuError <= sourceError + (unsigned long long)VW * VH * 3u / 10u &&
         memcmp(failed, cpu, W * H * 4u) == 0 &&
         memcmp(baseline, cpu, W * H * 4u) == 0 && wrongTickDenied;
+    if (ok && getenv("FIRESTAFF_TEST_DM1_SOURCE_LUMINANCE_PROBE")) {
+        unsigned long long errors[2][2]={{0}};
+        setenv("FIRESTAFF_DM1_MODERN_SOURCE_OWNERSHIP","1",1);
+        setenv("FIRESTAFF_DM1_MODERN_SOURCE_SURFACE","1",1);
+        setenv("FIRESTAFF_DM1_MODERN_SOURCE_DETAIL","1",1);
+        hocForceFailure=0;
+        for(int backend=0;backend<2&&ok;backend++)for(int calibrated=0;calibrated<2&&ok;calibrated++){
+            if(calibrated)setenv("FIRESTAFF_DM1_MODERN_SOURCE_LUMINANCE","1",1);
+            else unsetenv("FIRESTAFF_DM1_MODERN_SOURCE_LUMINANCE");
+            dm1_modern_backend_register(backend?hoc_gpu_render:NULL,backend?&gl:NULL);
+            if(backend&&!SDL_GL_MakeCurrent(window,context)){ok=0;break;}
+            if(!M11_MainLoop_TestPresentDm1ModernScene(state,indexed)||
+               !(presented=M11_Render_GetPresentedRGBA(&width,&height))||
+               width!=W||height!=H){ok=0;break;}
+            for(int y=0;y<VH;y++)for(int x=0;x<VW;x++){
+                size_t at=((size_t)(y+66)*W+x)*4u;
+                for(int c=0;c<3;c++)
+                    errors[backend][calibrated]+=(unsigned)abs((int)presented[at+c]-classic[at+c]);
+            }
+        }
+        printf("HOC_SOURCE_LUMINANCE cpu_detail=%.3f cpu_calibrated=%.3f "
+               "gpu_detail=%.3f gpu_calibrated=%.3f\n",
+            (double)errors[0][0]/(VW*VH*3u),(double)errors[0][1]/(VW*VH*3u),
+            (double)errors[1][0]/(VW*VH*3u),(double)errors[1][1]/(VW*VH*3u));
+        ok=ok&&errors[0][1]<errors[0][0]&&errors[1][1]<errors[1][0];
+        unsetenv("FIRESTAFF_DM1_MODERN_SOURCE_LUMINANCE");
+        unsetenv("FIRESTAFF_DM1_MODERN_SOURCE_DETAIL");
+        unsetenv("FIRESTAFF_DM1_MODERN_SOURCE_SURFACE");
+        unsetenv("FIRESTAFF_DM1_MODERN_SOURCE_OWNERSHIP");
+    }
 done:
     state->presentationMode = oldMode;
     dm1_modern_backend_register(NULL, NULL);

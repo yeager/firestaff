@@ -27,6 +27,8 @@ struct M11_GameViewState;
 int M11_MainLoop_TestPresentDm1ModernScene(
     const struct M11_GameViewState *view, const unsigned char *indexed);
 int M11_MainLoop_TestCopyDm1ModernMaterialIds(uint16_t *ids, size_t capacity);
+/* CPU/full-readback diagnostic, two floats per viewport pixel. */
+int M11_MainLoop_TestCopyDm1ModernVelocity(float *velocity, size_t capacity);
 
 /* Emit host, CPU, display, and renderer diagnostics for --debug. */
 void M11_Debug_LogHardware(void);

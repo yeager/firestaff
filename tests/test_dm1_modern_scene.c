@@ -24,6 +24,12 @@ static void check_source_detail(void)
  owner[5]=4;
  REQUIRE(!dm1_modern_source_detail_build(detail,224,owner,224,indexed,224,palette));
  REQUIRE(!dm1_modern_source_detail_build(detail,223,owner,224,indexed,224,palette));
+ owner[5]=0;
+ REQUIRE(dm1_modern_source_luminance_build(detail,224,owner,224,indexed,224,palette));
+ REQUIRE(detail[0]==0&&detail[1]==10&&detail[2]==200&&detail[3]==40&&detail[4]==0);
+ owner[5]=4;
+ REQUIRE(!dm1_modern_source_luminance_build(detail,224,owner,224,indexed,224,palette));
+ REQUIRE(!dm1_modern_source_luminance_build(detail,223,owner,224,indexed,224,palette));
 }
 static void check_pc34_mummy_projection(void){
  enum { W=448,H=272,SW=64,SH=82 };

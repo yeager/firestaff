@@ -1182,12 +1182,24 @@ typedef struct DM1IigsWallBumpResult_Compat {
     int damagePositive;
 } DM1IigsWallBumpResult_Compat;
 /* F0325 queues normal underflow damage without a separate hurt sound. */
+/* F0324 fanout stages native F0321 damage for the next F0320 pass. */
+int F0324_ORCH_DamagePartyWithContext_Compat(struct GameWorld_Compat* world,
+    const struct CombatAction_Compat* action, struct TickResult_Compat* result,
+    const DM1RuntimeContext_Compat* context);
+int F0324_ORCH_DamageParty_Compat(struct GameWorld_Compat* world,
+    const struct CombatAction_Compat* action, struct TickResult_Compat* result);
+int F0209G_WORLD_SchedulePartyAdjacent_Compat(struct GameWorld_Compat* world,
+    int mapIndex, int mapX, int mapY);
 int F0325G_WORLD_StageMovementStaminaDamage_Compat(
     struct GameWorld_Compat* world, const int damage[CHAMPION_MAX_PARTY]);
 
 int F0321G_WORLD_StageIigsWallBump_Compat(
     struct GameWorld_Compat* world, int targetMapX, int targetMapY,
     unsigned firstCell, unsigned secondCell,
+    DM1IigsWallBumpResult_Compat* outResult);
+int F0321G_WORLD_StageWallBumpWithContext_Compat(
+    struct GameWorld_Compat* world, int targetMapX, int targetMapY,
+    unsigned firstCell, unsigned secondCell, const DM1RuntimeContext_Compat* context,
     DM1IigsWallBumpResult_Compat* outResult);
 
 void F0889_ORCH_ApplyPendingDamage_Compat(

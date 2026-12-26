@@ -1,10 +1,109 @@
+## Modern wall ornament temporal history
+
+Opt-in source luminance history rejection now covers wall ornaments on CPU
+and GL. Controlled CPU temporal probes using original PC34 colors rejected
+stale history. Actual animated transitions and GL temporal output remain
+unverified. See the source light audit for the test settings.
+
+## DM1 blocked-step injury
+
+Non-IIGS DM1 movement now resolves wall, closed-door and fake-wall bumps
+through the live F0286/F0321 sequence. CLIKMENU.C F0366:293-308 selects
+both leading cells and requests party-damage sound only for positive damage.
+Damage remains pending until F0320. A synthetic regression checks a single
+champion is staged once. M11 syntax and the focused runtime test passed.
+No emulator capture was used.
+
+## Modern source door panel luminance
+
+Authenticated panel previews support opt-in CPU and GL luminance
+calibration. Twenty-four original PC34 panel fixtures reduced RGB error
+with unchanged ownership masks. Live campaign and temporal coverage remain
+unverified. See the source light audit for settings and measurements.
+
+## DM1 timed F0324 candidate protection
+
+Timed explosion and door damage now pass the live runtime context to F0321,
+which rejects the mirror candidate after F0324's per-roster random draw.
+CHAMPION.C F0321:1826-1835 and F0324:2015-2020 define this ordering.
+The synthetic regression checks candidate protection and RNG advancement.
+Immediate explosion creation retains its context-free adapter. No emulator
+capture was used.
+
+## DM1 F0320 wound-only pending state
+
+Native F0320 now applies and clears pending wounds for roster entries even
+when no damage is pending or the champion is dead, following CHAMPION.C
+F0320:1720-1727. The synthetic runtime regression checks that this produces
+no damage display or health change. No emulator capture was used.
+
+## Modern source wall ornament luminance
+
+CPU and GL now support opt-in bounded luminance calibration for opaque
+source-owned wall ornaments. Original PC34 static pose probes measured lower
+RGB error with unchanged ornament ownership masks. Temporal behavior and
+broader dungeon coverage remain unverified. See the source light audit for
+settings and measurements.
+
+## DM1 F0324 party damage staging
+
+Native explosion and closing-door party damage now resolves each champion
+through the live F0321 path and stages damage and wounds for F0320.
+CHAMPION.C F0324:2015-2020 calls F0321 for each roster entry.
+The focused synthetic regression checks dead-slot RNG, delayed HP changes,
+and self-damage scaling. No emulator capture was used.
+
+## DM1 F0321 self-damage edition policy
+
+Pit self-damage now excludes Ninja defense on Atari DM1, matching the
+MEDIA720 guard in CHAMPION.C F0321:1888-1892. The registered synthetic pit
+regression checks Atari and PC 3.4 damage with identical RNG and Ninja XP.
+No emulator capture was used for this change.
+
+## DM1 F0312 throw strength and stamina
+
+The F0328 throw planner now applies the source edition's F0306 operand
+evaluation order before the action-hand wound penalty. CHAMPION.C
+F0306:1078-1104 documents the PC 3.4 and Atari differences. The focused
+regression checks both orders at low stamina and verifies projectile energy.
+This is source-based verification without an emulator capture.
+
+## DM1 F0317 scent strength ordering
+
+The F0317 adapter now follows the PC source's ascending SCENT pointer and
+descending strength index. This preserves the source's mirrored updates when
+scents match, including duplicate locations. The focused source fixture
+checks both changed and unchanged strength entries. It is a constructed
+regression without an emulator capture.
+
+## DM1 F0331 stamina underflow staging
+
+M11 now stages starvation and mana-regeneration stamina underflow through
+the shared F0325 pending-damage path. CHAMPION.C F0325 calls F0321 and
+GAMELOOP.C runs F0331 after the current F0320, so HP and the damage
+presentation update at the following F0320. The runtime regression checks
+the intervening HP, pending total and subsequent application. Constructed
+fixtures passed with retained runtime libraries. No emulator capture was
+used for this change.
+
+## DM1 F0308 signed Luck snapshots
+
+The F0322 defender snapshot now decodes PC34 MEDIA722 Luck current,
+minimum and maximum as signed bytes, while preserving MEDIA029 unsigned
+values. The shared I34E F0308 resolver also accepts raw byte values and
+uses signed bounds without an extra random draw for negative Luck.
+Focused regressions cover both edition policies, byte decoding and RNG
+order. These are source-based constructed fixtures, not emulator captures.
+
 ## Native audible deferred group move regression
 
 The physical F0267 teleporter path now has a focused C61 producer-to-landing
 regression on both compact and native queues. The native check verifies the
 physical EVENT fields before and after a blocked retry, then checks the
 group and ACTIVE owners after landing. A full-pool control checks the
-terminal publication failure and retained unrelated EVENT. The fixture is constructed, with
+terminal publication failure and retained unrelated EVENT. A separate
+off-map control verifies detached retry while another resident blocks the
+destination. The fixture is constructed, with
 retained runtime libraries. It does not establish original-binary parity.
 
 ## Opt-in PC34 source-lit Modern ceiling (2026-12-26)
@@ -11185,3 +11284,44 @@ per-owner source luminance. Original PC34 entrance, HoC and T447/T448
 probes show lower source RGB error with unchanged ownership masks.
 See [the measurements](docs/dm1/DM1_MODERN_SOURCE_LIGHT_AUDIT.md).
 Broader campaign validation remains open.
+
+Modern source-detail temporal resolve now rejects stale static luminance
+history on CPU and GL. Synthetic tests and original PC34 T447 host frames
+cover the bounded change. See [the audit](docs/dm1/DM1_MODERN_SOURCE_LIGHT_AUDIT.md).
+
+## F0324 dead roster RNG
+
+Native fireball/door fanout now rolls once per party roster entry before
+rejecting dead champions, as CHAMPION.C F0324:2015-2020 does. The focused
+synthetic C15/C25 regression checks mixed and dead rosters and fails on the
+previous implementation. Original-media combat traces remain unverified.
+
+## F0331 movement-delay word
+
+The needs pass now truncates elapsed movement time to the source unsigned
+16-bit word before applying idle stamina bonuses. The live M11 caller
+preserves the previous timestamp across clock wrap. Focused source-contract
+tests cover 50 and 300 ticks, an extra 65536 ticks, and clock wrap.
+
+Opt-in Modern source luminance calibration reduced RGB error in selected
+original PC34 entrance, HoC and T447/T448 comparisons. See the
+[measurements](docs/dm1/DM1_MODERN_SOURCE_LIGHT_AUDIT.md).
+
+Modern Mummy source luminance calibration reduced T447 source RGB error
+on CPU and GL. See [the audit](docs/dm1/DM1_MODERN_SOURCE_LIGHT_AUDIT.md).
+
+Modern source-sprite luminance calibration reduced RGB error in original
+PC34 floor and projectile probes. See the [audit](docs/dm1/DM1_MODERN_SOURCE_LIGHT_AUDIT.md).
+
+Modern source projectile motion vectors now have an opt-in receipt-based
+path. Original PC34 T448→449 CPU and GL probes measured the 20-pixel shift.
+See [the audit](docs/dm1/DM1_MODERN_SOURCE_LIGHT_AUDIT.md) for TAA and blur limits.
+
+## Party collision with resident creature groups
+
+The M11 movement path now consumes the blocked-by-group reaction request.
+It resolves the destination group and schedules the source C31 reaction
+through the existing F0209 path. ReDMCSB CLIKMENU.C F0366:312-313 calls
+F0209 with CM1 before discarding input. The focused native fixture covers
+the scheduled event, unchanged RNG and frozen-group behavior. Interactive
+original-media traversal remains unverified for this change.

@@ -3,6 +3,7 @@
 
 #include "memory_movement_pc34_compat.h"
 #include "memory_tick_orchestrator_pc34_compat.h"
+#include "dm1_v1_skill_experience_pc34_compat.h"
 
 typedef struct PitProbe {
     int calls;
@@ -174,6 +175,97 @@ int main(void)
         ok &= check(world.party.champions[0].stamina.current == 0 &&
             world.pendingChampionCombat[0].damageApplied > 0,
             "rope stamina underflow stages normal damage");
+    }
+    {
+        static struct GameWorld_Compat early, late;
+        DM1PitHopSourceContext_Compat source = {0};
+        struct PostMoveResolution_Compat resolution = {0};
+        struct RngState_Compat probe;
+        int ninja, attack;
+        early.party.championCount = 1;
+        early.party.champions[0].present = 1;
+        early.party.champions[0].hp.current = 100;
+        early.lifecycle.champions[0].skills20[DM1_SKILL_IDX_NINJA].experience = 16000;
+        early.pc34PreserveMegamaxF0307Bug = 1;
+        late = early;
+        late.pc34PreserveMegamaxF0307Bug = 0;
+        ninja = F0888_ORCH_GetChampionF0303SkillLevel_Compat(&late, 0, DM1_SKILL_IDX_NINJA);
+        probe = early.masterRng;
+        attack = 17 + F0732_COMBAT_RngRandom_Compat(&probe, 6);
+        source.world = &early;
+        ok &= check(F0899_ORCH_ApplySourcePitHop_Compat(&source, &early.party,
+            1, 1, 1, 0, &resolution), "Atari pit damage resolves");
+        source.world = &late;
+        ok &= check(F0899_ORCH_ApplySourcePitHop_Compat(&source, &late.party,
+            1, 1, 1, 0, &resolution), "PC34 pit damage resolves");
+        ok &= check(ninja > 0 && early.pendingChampionCombat[0].damageApplied ==
+            ((attack * 130) >> 6) &&
+            late.pendingChampionCombat[0].damageApplied == ((attack * (130 - ninja)) >> 6),
+            "F0321 MEDIA720 applies Ninja only on later editions");
+    }
+    {
+        static struct GameWorld_Compat world;
+        struct CombatAction_Compat action = {0};
+        struct RngState_Compat probe;
+        int expected;
+        ok &= check(F0730_TIMELINE_InitNativePC34_Compat(&world.timeline, 0, 32),
+            "native F0324 timeline");
+        world.party.championCount = 2;
+        world.party.champions[0].present = 1; /* dead roster slot still rolls */
+        world.party.champions[1].present = 1;
+        world.party.champions[1].hp.current = 100;
+        action.rawAttackValue = 20;
+        action.attackTypeCode = COMBAT_ATTACK_NORMAL;
+        probe = world.masterRng;
+        (void)F0732_COMBAT_RngRandom_Compat(&probe, 6);
+        expected = 17 + F0732_COMBAT_RngRandom_Compat(&probe, 6);
+        ok &= check(F0324_ORCH_DamageParty_Compat(&world, &action, NULL),
+            "native F0324 handles party");
+        ok &= check(world.party.champions[1].hp.current == 100 &&
+            world.pendingChampionCombat[1].damageApplied == expected,
+            "F0324 stages damage without applying HP before F0320");
+        ok &= check(world.masterRng.seed == probe.seed,
+            "F0324 rolls for dead and living roster entries");
+        memset(&world.pendingChampionCombat[1], 0, sizeof(world.pendingChampionCombat[1]));
+        world.pc34PreserveMegamaxF0307Bug = 1;
+        action.attackTypeCode = COMBAT_ATTACK_SELF;
+        probe = world.masterRng;
+        (void)F0732_COMBAT_RngRandom_Compat(&probe, 6);
+        expected = 17 + F0732_COMBAT_RngRandom_Compat(&probe, 6);
+        ok &= check(F0324_ORCH_DamageParty_Compat(&world, &action, NULL),
+            "native F0324 self damage");
+        ok &= check(world.party.champions[1].hp.current == 100 &&
+            world.pendingChampionCombat[1].damageApplied == ((expected * 130) >> 6),
+            "F0324 uses live F0321 scaling and stages self damage");
+        {
+            DM1RuntimeContext_Compat context = {0};
+            memset(&world.pendingChampionCombat[1], 0, sizeof(world.pendingChampionCombat[1]));
+            context.candidateChampionOrdinal = 2;
+            action.attackTypeCode = COMBAT_ATTACK_NORMAL;
+            probe = world.masterRng;
+            (void)F0732_COMBAT_RngRandom_Compat(&probe, 6);
+            (void)F0732_COMBAT_RngRandom_Compat(&probe, 6);
+            ok &= check(!F0324_ORCH_DamagePartyWithContext_Compat(&world, &action, NULL, &context) &&
+                !world.pendingChampionCombat[1].damageApplied &&
+                world.masterRng.seed == probe.seed,
+                "F0324 rolls for the mirror candidate before F0321 rejects damage");
+        }
+    }
+    {
+        static struct GameWorld_Compat world;
+        DM1IigsWallBumpResult_Compat bump;
+        DM1RuntimeContext_Compat context = {0};
+        ok &= check(F0730_TIMELINE_InitNativePC34_Compat(&world.timeline, 0, 32),
+            "native wall bump timeline");
+        world.party.mapX = world.party.mapY = 2;
+        world.party.championCount = 1;
+        world.party.champions[0].present = 1;
+        world.party.champions[0].hp.current = 100;
+        ok &= check(F0321G_WORLD_StageWallBumpWithContext_Compat(
+            &world, 3, 2, 1, 2, &context, &bump), "PC wall bump resolves");
+        ok &= check(bump.damagePositive && world.pendingChampionCombat[0].damageApplied ==
+            bump.totalDamage && world.party.champions[0].hp.current == 100,
+            "PC wall bump stages damage once before F0320");
     }
     return ok ? 0 : 1;
 }

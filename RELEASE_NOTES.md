@@ -4,16 +4,59 @@
 
 - Connect the DOS DM2 sound-settings dialog to source SFX and music output levels.
 
+- Add opt-in temporal history rejection for changed source wall ornament luminance.
+
+- Resolve DM1 wall and door bump injuries through F0286/F0321 on non-IIGS editions.
+
+- Add opt-in source luminance calibration for authenticated Modern door panels.
+
+- Connect the DOS DM2 sound-settings dialog to its two source mode values.
+
+- Protect the mirror candidate from timed DM1 door and explosion damage.
+
+- Apply native DM1 pending wounds independently of the damage total.
+
+- Add opt-in source luminance calibration for Modern wall ornaments.
+
+- Stage native DM1 explosion and door party damage through F0321/F0320.
+
+- Respect the Atari DM1 F0321 self-damage Ninja defense policy.
+
+- Respect the source edition’s F0306 stamina evaluation order for DM1 throws.
+
+- Add guarded source projectile motion reprojection and a bounded Modern motion-blur strength setting.
+
+- Add opt-in source luminance calibration for Modern floor-item and projectile receipts.
+
+- Match DM1 F0317 scent-strength updates to the original array traversal.
+
+- Add guarded source luminance calibration for the Modern Mummy mesh and CPU cutout.
+
 - Preserve queued DM2 hero wounds across GAME_LOAD ownership transfer,
   separately from the displayed damage indicator.
+
+- Stage DM1 needs-related stamina underflow for the next pending-damage pass.
+
+- Correct signed PC34 DM1 Luck handling in defender snapshots and the F0308 combat resolver.
+
+- Add opt-in source luminance calibration for Modern static surfaces on CPU and GL.
 
 - Add the DOS DM2 party-wipe Restart Game and Quit Game choices. Restart
   reloads the last selected numbered save when available. The menu layout
   remains provisional.
 
+- Match DM1's 16-bit elapsed movement delay when calculating stamina
+  recovery after long idle periods or clock wrap.
+
+- Return to the host launcher after a DOS DM2 party wipe. The native
+  save-load offer and restart remain unbound.
+
+- Preserve DM1 F0324 explosion and door damage RNG order for dead
+  champions and limit fanout to actual party roster entries.
 
 - Add an optional generated dungeon HDR lighting study to CSB V2.2.
   The source-derived lighting remains available as a fallback.
+- Reject stale source luminance history per tap in opt-in Modern CPU and GL temporal resolve.
 
 - Allow Back to return to the launcher from the provisional DM2 all-dead
   screen. The original DOS restart sequence remains unverified.
@@ -9786,3 +9829,6 @@ US startup inline helper through $D1F6. Cold movement remains unverified.
 
 Continue the selected JP far helper to $C559 and the US startup helper
 through $D1F6. Interactive native movement remains under verification.
+
+- DM1: schedule the native party-adjacent creature reaction when movement
+  is blocked by a resident group.
