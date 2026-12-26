@@ -8138,3 +8138,13 @@ original Corn2890 feeds the exhausted fighter at T31887. The subsequent
 western stair route encounters a fatal native attack at T31934. Map6
 arrival and campaign completion remain unverified. This check uses retained
 libraries with individually rebuilt current game-view and receipt-gate objects.
+
+## PC34 map5 stair handoff
+
+The normal-resource route heals through actual paid Vi, closes Door123,
+uses bounded native REST, and reopens the door. The replay cast a genuine
+Fireball on the western route and reached the original map6 down stair at
+T32094, with five live map6 groups. The subsequent map6 Boulder storage
+check failed against the changed carried inventory. Map7 arrival remains
+unverified for this route. The targeted replay used retained libraries and
+individually rebuilt current game-view and receipt-gate objects.
