@@ -11187,3 +11187,7 @@ per-owner source luminance. Original PC34 entrance, HoC and T447/T448
 probes show lower source RGB error with unchanged ownership masks.
 See [the measurements](docs/dm1/DM1_MODERN_SOURCE_LIGHT_AUDIT.md).
 Broader campaign validation remains open.
+
+Modern source-detail temporal resolve now rejects stale static luminance
+history on CPU and GL. Synthetic tests and original PC34 T447 host frames
+cover the bounded change. See [the audit](docs/dm1/DM1_MODERN_SOURCE_LIGHT_AUDIT.md).

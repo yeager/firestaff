@@ -100,6 +100,30 @@ int main(void){
  }
  CHECK(init(&perf,448,272));
  {
+  Fixture detailFrame={0};
+  static uint8_t detail[224*136],priorDetail[224*136];
+  const int width=448,center=100*448+100;
+  const int taps[4]={99*448+99,99*448+100,100*448+99,100*448+100};
+  const float values[4]={0.1f,0.3f,0.7f,0.9f};
+  CHECK(init(&detailFrame,width,272));
+  for(int i=0;i<width*272;i++){
+   detailFrame.frame.materialId[i]=detailFrame.history.materialId[i]=1;
+   detailFrame.frame.hdrRgb[i*3]=1.0f;
+  }
+  detailFrame.frame.hdrRgb[center*3]=0.2f;
+  detailFrame.frame.hdrRgb[(center-1)*3]=0.0f;
+  detailFrame.frame.velocityXy[center*2]=0.5f;
+  detailFrame.frame.velocityXy[center*2+1]=0.5f;
+  for(int i=0;i<4;i++)detailFrame.history.hdrRgb[taps[i]*3]=values[i];
+  for(size_t i=0;i<sizeof(detail);i++)detail[i]=priorDetail[i]=128;
+  priorDetail[50*224+50]=160;
+  CHECK(dm1_modern_temporal_resolve_source_detail(&detailFrame.frame,
+      &detailFrame.history,detailFrame.scratch,0.8f,detail,priorDetail));
+  CHECK(fabsf(detailFrame.frame.hdrRgb[center*3]-0.3f)<0.0001f);
+  CHECK(priorDetail[50*224+50]==128);
+  release(&detailFrame);
+ }
+ {
   uint16_t *materialHistory=perf.history.materialId;
   clock_t start=clock();
   for(int run=0;run<30;run++)

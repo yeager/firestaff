@@ -528,6 +528,32 @@ int main(int argc,char **argv){
   }
   if(!changed)return 80;
   printf("Source detail scaling verified on %d CPU pixels and GL\n",changed);
+  {
+   uint8_t *raw=malloc((size_t)N*4u),*resolved=malloc((size_t)N*4u);
+   int staticPixels=0,mismatch=0;
+   if(!raw||!resolved)return 81;
+   memset(ownerPage,1,sizeof(ownerPage));memset(detail,166,sizeof(detail));
+   camera.previousX=camera.x;camera.previousZ=camera.z;
+   camera.previousYawRadians=camera.yawRadians;
+   camera.jitterX=camera.jitterY=camera.previousJitterX=camera.previousJitterY=0;
+   dm1_modern_gl_temporal_reset(&gl);
+   if(!dm1_modern_gl_render(&gl,&scene,&camera,&gpu)||
+      !dm1_modern_gl_temporal_resolve(&gl,0.9f,1))return 82;
+   memset(detail,90,sizeof(detail));
+   if(!dm1_modern_gl_render(&gl,&scene,&camera,&gpu)||
+      !dm1_modern_gl_present_rgba8(&gl,raw,W*4,1.0f,0.0f,1.0f)||
+      !dm1_modern_gl_temporal_resolve(&gl,0.9f,0)||
+      !dm1_modern_gl_present_rgba8(&gl,resolved,W*4,1.0f,0.0f,1.0f))return 83;
+   for(int i=0;i<N;i++)if(gpu.materialId[i]==0||
+       gpu.materialId[i]==1||gpu.materialId[i]==7){
+    staticPixels++;
+    for(int c=0;c<3;c++)
+     mismatch+=abs((int)raw[i*4+c]-(int)resolved[i*4+c])>1;
+   }
+   if(staticPixels<1000||mismatch)return 84;
+   printf("GL source detail change rejected %d static history pixels\n",staticPixels);
+   free(raw);free(resolved);
+  }
   free(cpuBaseline);
  }
  free(baseline);deallocate(&cpu);deallocate(&gpu);dm1_modern_gl_destroy(&gl);

@@ -267,6 +267,11 @@ void dm1_modern_camera_advance_jitter(Dm1ModernCamera *camera,uint32_t frameInde
 int dm1_modern_temporal_resolve(Dm1ModernFrame *frame,
                                  Dm1ModernTemporalHistory *history,
                                  float *scratchHdrRgb, float historyWeight);
+/* Reject history taps whose source luminance detail changed. Both detail
+ * pages are 224x136 bytes. The history page is updated after resolving. */
+int dm1_modern_temporal_resolve_source_detail(Dm1ModernFrame *frame,
+    Dm1ModernTemporalHistory *history, float *scratchHdrRgb, float historyWeight,
+    const uint8_t *detail, uint8_t *historyDetail);
 
 #ifdef __cplusplus
 }

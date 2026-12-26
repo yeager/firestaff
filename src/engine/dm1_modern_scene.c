@@ -1430,9 +1430,10 @@ static void temporal_horizontal_extrema(const Dm1ModernFrame *frame,int y,
  }
 }
 
-int dm1_modern_temporal_resolve(Dm1ModernFrame *frame,
-                                 Dm1ModernTemporalHistory *history,
-                                 float *scratch,float historyWeight){
+static int temporal_resolve(Dm1ModernFrame *frame,
+                            Dm1ModernTemporalHistory *history,
+                            float *scratch,float historyWeight,
+                            const uint8_t *detail,uint8_t *historyDetail){
  int x,y,c,nx,ny;
  enum { FAST_WIDTH=512 };
  float rowMinimum[3][FAST_WIDTH*3],rowMaximum[3][FAST_WIDTH*3];
@@ -1444,6 +1445,9 @@ int dm1_modern_temporal_resolve(Dm1ModernFrame *frame,
     history->width!=frame->width||history->height!=frame->height||
     scratch==frame->hdrRgb||scratch==history->hdrRgb||
     frame->hdrRgb==history->hdrRgb)return 0;
+ if((detail||historyDetail)&&(!detail||!historyDetail||
+    frame->width!=448||frame->height!=272||!frame->materialId||
+    !history->materialId||detail==historyDetail))return 0;
  pixels=(size_t)frame->width*frame->height;
  if(frame->width<=FAST_WIDTH){
   temporal_horizontal_extrema(frame,0,rowMinimum[0],rowMaximum[0]);
@@ -1474,6 +1478,13 @@ int dm1_modern_temporal_resolve(Dm1ModernFrame *frame,
           fabsf(frame->depth[i]-history->depth[previous])<0.1f+frame->depth[i]*0.05f)||
         (frame->materialId&&history->materialId&&
          frame->materialId[i]!=history->materialId[previous]))continue;
+     if(detail&&(frame->materialId[i]==0u||frame->materialId[i]==1u||
+                 frame->materialId[i]==7u)){
+      size_t currentDetail=(size_t)(y/2)*224u+(unsigned)x/2u;
+      size_t priorDetail=(size_t)((baseY+dy)/2)*224u+(unsigned)(baseX+dx)/2u;
+      if(abs((int)detail[currentDetail]-(int)historyDetail[priorDetail])>12)
+       continue;
+     }
      coverage+=tapWeight;
      for(c=0;c<3;c++)priorColor[c]+=tapWeight*history->hdrRgb[previous*3+c];
     }
@@ -1522,6 +1533,19 @@ int dm1_modern_temporal_resolve(Dm1ModernFrame *frame,
  memcpy(history->normalXyz,frame->normalXyz,pixels*3*sizeof(float));
  if(frame->materialId&&history->materialId)
   memcpy(history->materialId,frame->materialId,pixels*sizeof(uint16_t));
+ if(detail)memcpy(historyDetail,detail,224u*136u);
  history->valid=1;
  return 1;
+}
+
+int dm1_modern_temporal_resolve(Dm1ModernFrame *frame,
+    Dm1ModernTemporalHistory *history,float *scratch,float historyWeight){
+ return temporal_resolve(frame,history,scratch,historyWeight,NULL,NULL);
+}
+
+int dm1_modern_temporal_resolve_source_detail(Dm1ModernFrame *frame,
+    Dm1ModernTemporalHistory *history,float *scratch,float historyWeight,
+    const uint8_t *detail,uint8_t *historyDetail){
+ if(!detail||!historyDetail)return 0;
+ return temporal_resolve(frame,history,scratch,historyWeight,detail,historyDetail);
 }

@@ -100,6 +100,7 @@ typedef struct GlState {
  GLuint contactFbo,contactTexture;
  int contactApplied;
  int temporalIndex,temporalValid,temporalResolved;
+ int sourceDetailEnabled,temporalDetailEnabled;
  GLuint albedoArray,normalArray,roughnessArray,environment,diffuseEnvironment,brdfLut,pointShadow,spriteArray,meshDetail,panelPreview,sourceSurface,sourceOrnaments;
  int panelPreviewReady;
  uint64_t panelPreviewHash;
@@ -399,7 +400,8 @@ static const char fragment_shader[]=
  " if(sourceMaterial==0.0||sourceMaterial==1.0||sourceMaterial==7.0)\n"
  "  shaded*=sourceStaticHdrScale*sourceDetail;\n"
  " hdrColor=vec4(shaded*abs(vTint),1.0);\n"
- " materialId=uint(sourceMaterial+0.5); worldNormal=vec4(n,1.0);\n"
+ " float detailMeta=(sourceMaterial==0.0||sourceMaterial==1.0||sourceMaterial==7.0)?sourceDetail:1.0;\n"
+ " materialId=uint(sourceMaterial+0.5); worldNormal=vec4(n,detailMeta);\n"
  " vec2 prevD=vPreviousPosition.xz-previousCameraXZ; float prevF=dot(prevD,previousCameraForward);\n"
  " float prevR=dot(prevD,vec2(-previousCameraForward.y,previousCameraForward.x));\n"
  " vec2 prevPixel=vec2(0.5+prevR/(2.0*max(prevF,0.001)*tanHalf),\n"
@@ -522,7 +524,7 @@ static const char *temporal_fragment_shader=
  "#version 330 core\n"
  "uniform sampler2D hdrMap,velocityMap,normalMap,depthMap,historyColor,historyMeta;\n"
  "uniform usampler2D materialMap,historyMaterial;\n"
- "uniform float historyWeight; uniform int historyValid;\n"
+ "uniform float historyWeight; uniform int historyValid,rejectSourceDetail;\n"
  "layout(location=0) out vec4 resolvedColor;\n"
  "layout(location=1) out vec4 resolvedMeta;\n"
  "layout(location=2) out uint resolvedMaterial;\n"
@@ -530,7 +532,7 @@ static const char *temporal_fragment_shader=
  " ivec2 p=ivec2(gl_FragCoord.xy),size=textureSize(hdrMap,0);\n"
  " vec3 current=texelFetch(hdrMap,p,0).rgb;\n"
  " uint material=texelFetch(materialMap,p,0).r;\n"
- " vec3 normal=texelFetch(normalMap,p,0).rgb;\n"
+ " vec4 normalDetail=texelFetch(normalMap,p,0);vec3 normal=normalDetail.rgb;\n"
  " float depthSample=texelFetch(depthMap,p,0).r;\n"
  " float depth=3.2/(64.0-depthSample*63.95);\n"
  " vec2 velocity=texelFetch(velocityMap,p,0).rg;\n"
@@ -543,9 +545,11 @@ static const char *temporal_fragment_shader=
  "   float w=(dx==0?1.0-fraction.x:fraction.x)*(dy==0?1.0-fraction.y:fraction.y);\n"
  "   if(w>0.0&&all(lessThan(q,size))){\n"
  "    vec4 meta=texelFetch(historyMeta,q,0);\n"
+ "    vec4 oldColor=texelFetch(historyColor,q,0);\n"
  "    if(texelFetch(historyMaterial,q,0).r==material&&\n"
+ "       (rejectSourceDetail==0||abs(normalDetail.a-oldColor.a)<=0.09375)&&\n"
  "       dot(normal,meta.rgb)>0.85&&abs(depth-meta.a)<0.1+depth*0.05){\n"
- "     coverage+=w;prior+=w*texelFetch(historyColor,q,0).rgb;\n"
+ "     coverage+=w;prior+=w*oldColor.rgb;\n"
  "    }\n"
  "   }\n"
  "  }\n"
@@ -558,7 +562,7 @@ static const char *temporal_fragment_shader=
  "   vec3 v=texelFetch(hdrMap,q,0).rgb;lo=min(lo,v);hi=max(hi,v);\n"
  "  }\n"
  " }\n"
- " resolvedColor=vec4(mix(current,clamp(prior,lo,hi),blend),1);\n"
+ " resolvedColor=vec4(mix(current,clamp(prior,lo,hi),blend),normalDetail.a);\n"
  " resolvedMeta=vec4(normal,depth);\n"
  " resolvedMaterial=material;\n"
  "}\n";
@@ -1507,6 +1511,7 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
  state=(GlState *)backend->state;g=&state->gl;
  if(SDL_GL_GetCurrentContext()!=state->ownerContext)return 0;
  state->rendered=0;state->temporalResolved=0;state->contactApplied=0;
+ state->sourceDetailEnabled=scene->sourceSurfaceDetail!=NULL;
  if(readback&&(readback->width!=state->width||readback->height!=state->height||
     !readback->materialId||
     ((!readback->hdrRgb||!readback->depth)&&
@@ -1596,7 +1601,9 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
  g->Viewport(0,0,state->width,state->height);
  g->ClearBufferfv(GL_COLOR,0,clearColor);
  g->ClearBufferuiv(GL_COLOR,1,clearMaterial);
+ clearGeometry[3]=1.0f;
  g->ClearBufferfv(GL_COLOR,2,clearGeometry);
+ clearGeometry[3]=0.0f;
  g->ClearBufferfv(GL_COLOR,3,clearGeometry);
  g->ClearBufferfv(GL_DEPTH,0,&clearDepth);
  g->Enable(GL_DEPTH_TEST);g->DepthFunc(GL_LESS);g->Disable(GL_CULL_FACE);
@@ -1720,6 +1727,7 @@ int dm1_modern_gl_upload_reference_hdr(Dm1ModernGl *backend,
                GL_RGBA,GL_FLOAT,rgba);
  free(rgba);
  s->rendered=1;s->contactApplied=0;s->temporalValid=0;
+ s->sourceDetailEnabled=0;s->temporalDetailEnabled=0;
  s->motionJitterX=s->motionJitterY=0.0f;
  s->temporalResolved=0;s->contactCount=0;
  return 1;
@@ -1865,7 +1873,7 @@ void dm1_modern_gl_temporal_reset(Dm1ModernGl *backend){
  GlState *s;
  if(!backend||!backend->state)return;
  s=(GlState *)backend->state;
- s->temporalValid=0;s->temporalResolved=0;
+ s->temporalValid=0;s->temporalResolved=0;s->temporalDetailEnabled=0;
 }
 
 int dm1_modern_gl_temporal_resolve(Dm1ModernGl *backend,float historyWeight,
@@ -1892,6 +1900,8 @@ int dm1_modern_gl_temporal_resolve(Dm1ModernGl *backend,float historyWeight,
  uniform_integer(g,s->temporalProgram,"historyMaterial",7);
  uniform1(g,s->temporalProgram,"historyWeight",fmaxf(0.0f,fminf(0.98f,historyWeight)));
  uniform_integer(g,s->temporalProgram,"historyValid",s->temporalValid);
+ uniform_integer(g,s->temporalProgram,"rejectSourceDetail",
+                 s->sourceDetailEnabled||s->temporalDetailEnabled);
  g->ActiveTexture(GL_TEXTURE0);g->BindTexture(GL_TEXTURE_2D,
     s->contactApplied?s->contactTexture:s->hdr);
  g->ActiveTexture(GL_TEXTURE1);g->BindTexture(GL_TEXTURE_2D,s->velocity);
@@ -1904,6 +1914,7 @@ int dm1_modern_gl_temporal_resolve(Dm1ModernGl *backend,float historyWeight,
  g->BindVertexArray(s->vao);g->DrawArrays(GL_TRIANGLES,0,3);
  g->BindFramebuffer(GL_FRAMEBUFFER,0);
  s->temporalIndex=next;s->temporalValid=1;s->temporalResolved=1;
+ s->temporalDetailEnabled=s->sourceDetailEnabled;
  return 1;
 }
 

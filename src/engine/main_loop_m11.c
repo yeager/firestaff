@@ -2326,6 +2326,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     static uint8_t viewport[W * H * 4];
     static uint8_t sourceStaticOwnership[224 * 136];
     static uint8_t sourceStaticDetail[224 * 136];
+    static uint8_t historySourceDetail[224 * 136];
     static uint8_t sourceItemRgba[27 * 10 * 4];
     static uint8_t sourceMummyRgba[64 * 82 * 4];
     static uint8_t sourceArrowScreamerRgba[64 * 60 * 4];
@@ -2358,6 +2359,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     static int previousGpu;
     static uint32_t jitterFrame;
     static int previousGpuTemporal;
+    static int previousSourceDetail;
     static Dm1ModernExposure exposureState;
     static uint64_t previousExposureMs;
     static Dm1ModernReviewedAssets reviewedAssets;
@@ -4142,9 +4144,16 @@ ownership_verified:
     }
     /* The GPU renderer applies contacts to its CPU readback already.
      * The GPU presenter applies them independently to its HDR target. */
-    if (taa && !gpuPresented &&
-        !dm1_modern_temporal_resolve(&frame, &history, scratch, 0.85f))
-        return 0;
+    if (taa && !gpuPresented) {
+        if ((scene.sourceSurfaceDetail!=NULL)!=previousSourceDetail)
+            dm1_modern_temporal_reset(&history);
+        if (scene.sourceSurfaceDetail) {
+            if (!dm1_modern_temporal_resolve_source_detail(&frame, &history,
+                    scratch, 0.85f, scene.sourceSurfaceDetail, historySourceDetail))
+                return 0;
+        } else if (!dm1_modern_temporal_resolve(&frame, &history, scratch, 0.85f))
+            return 0;
+    }
     if (adaptExposure) {
         uint64_t nowMs = (uint64_t)SDL_GetTicks();
         float deltaSeconds = previousExposureMs && nowMs >= previousExposureMs ?
@@ -4177,6 +4186,7 @@ ownership_verified:
     previousMap = mapIndex;
     previousEligible = M11_Render_PresentRGBA(composed, OUT_W, OUT_H) == M11_RENDER_OK;
     previousGpu = usedGpu;
+    previousSourceDetail = scene.sourceSurfaceDetail!=NULL;
     previousGpuTemporal = previousEligible && gpuPresented && taa;
     return previousEligible;
 }

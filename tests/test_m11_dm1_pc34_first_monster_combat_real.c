@@ -27,7 +27,7 @@
 #include <SDL3/SDL.h>
 #include <stdlib.h>
 static int mummyMeshGpuCalls, mummyMeshGpuSuccess, mummyMeshGpuScene;
-static int mummyMeshGpuPresentCalls;
+static int mummyMeshGpuPresentCalls, mummyMeshGpuTemporalCalls;
 static int mummy_mesh_gpu_render(void *user, const Dm1ModernScene *scene,
     const Dm1ModernCamera *camera, uint64_t revision, Dm1ModernFrame *frame)
 {
@@ -51,6 +51,7 @@ static int mummy_mesh_gpu_present(void *user, const Dm1ModernScene *scene,
     Dm1ModernGl *gl = (Dm1ModernGl *)user;
     if (scene->sourceStaticHdrScale != 0.05f) return 0;
     ++mummyMeshGpuPresentCalls;
+    if (historyWeight > 0.0f) ++mummyMeshGpuTemporalCalls;
     if (scene->primitiveContactShadowStrength > 0.0f && scene->primitiveCount > 0 &&
         !dm1_modern_gl_apply_contacts_hdr(gl, scene, camera)) return 0;
     dm1_modern_gl_set_motion_blur_quality(gl, post->motionBlurQuality);
@@ -1518,6 +1519,101 @@ done:
     return ok;
 }
 
+static int measure_source_detail_temporal(M11_GameViewState *state,
+    Dm1ModernScene *scene,const Dm1ModernCamera *initial,Dm1ModernFrame *frame)
+{
+    enum { W=448,H=272,N=W*H };
+    static uint8_t owner[224u*136u],detail[224u*136u],priorDetail[224u*136u];
+    static uint8_t indexed[320u*200u],palette[256][3],raw[4u*N],
+        resolved[4u*N],legacyRgba[4u*N];
+    Dm1ModernCamera camera=*initial;
+    Dm1ModernTemporalHistory history={0},legacy={0};
+    float *scratch=calloc((size_t)N*3u,sizeof(float));
+    float *rawHdr=calloc((size_t)N*3u,sizeof(float));
+    unsigned long long rejected=0,rawError=0,resolvedError=0,legacyError=0,channels=0;
+    int ok=0;
+    history.width=W;history.height=H;
+    history.hdrRgb=calloc((size_t)N*3u,sizeof(float));
+    history.depth=calloc(N,sizeof(float));
+    history.normalXyz=calloc((size_t)N*3u,sizeof(float));
+    history.materialId=calloc(N,sizeof(uint16_t));
+    legacy.width=W;legacy.height=H;
+    legacy.hdrRgb=calloc((size_t)N*3u,sizeof(float));
+    legacy.depth=calloc(N,sizeof(float));
+    legacy.normalXyz=calloc((size_t)N*3u,sizeof(float));
+    legacy.materialId=calloc(N,sizeof(uint16_t));
+    if(!scratch||!rawHdr||!history.hdrRgb||!history.depth||!history.normalXyz||
+       !history.materialId||!legacy.hdrRgb||!legacy.depth||!legacy.normalXyz||
+       !legacy.materialId)goto done;
+    scene->sourceSurfaceOwner=owner;scene->sourceSurfaceOwnerStride=224;
+    scene->sourceSurfaceDetail=detail;
+    camera.fieldOfViewRadians=1.10f;
+    camera.previousX=camera.x;camera.previousZ=camera.z;
+    camera.previousYawRadians=camera.yawRadians;
+    for(unsigned tick=0;tick<8u;tick++){
+        if(tick)(void)M11_GameView_AdvanceIdleTick(state);
+        M11_GameView_Draw(state,indexed,320,200);
+        if(!M11_Render_CopyIndexedPaletteRgb8(palette)||
+           !M11_GameView_CopyDm1ModernStaticOwnership(state,owner,sizeof(owner))||
+           !dm1_modern_source_detail_build(detail,224,owner,224,
+               indexed+33u*320u,320,palette))goto done;
+        dm1_modern_camera_advance_jitter(&camera,tick);
+        if(!dm1_modern_scene_render(scene,&camera,frame)||
+           !dm1_modern_tonemap_rgba8(frame,raw,W*4,1.0f))goto done;
+        memcpy(rawHdr,frame->hdrRgb,(size_t)N*3u*sizeof(float));
+        if(history.valid)for(int y=0;y<H;y++)for(int x=0;x<W;x++){
+            size_t at=(size_t)y*W+x;
+            unsigned mat=frame->materialId[at];
+            float px=x-frame->velocityXy[at*2u],py=y-frame->velocityXy[at*2u+1u];
+            if((mat!=0u&&mat!=1u&&mat!=7u)||px<0||py<0||px>W-1||py>H-1)
+                continue;
+            int bx=(int)floorf(px),by=(int)floorf(py);
+            float fx=px-bx,fy=py-by;
+            for(int dy=0;dy<2&&by+dy<H;dy++)for(int dx=0;dx<2&&bx+dx<W;dx++){
+                size_t old=(size_t)(by+dy)*W+bx+dx;
+                float weight=(dx?fx:1-fx)*(dy?fy:1-fy);
+                float dot=0;
+                if(weight<=0||history.materialId[old]!=mat)continue;
+                for(int c=0;c<3;c++)
+                    dot+=frame->normalXyz[at*3u+c]*history.normalXyz[old*3u+c];
+                if(dot<=0.85f||fabsf(frame->depth[at]-history.depth[old])>=
+                    0.1f+frame->depth[at]*0.05f)continue;
+                rejected+=abs((int)detail[(size_t)(y/2)*224u+x/2]-
+                    (int)priorDetail[(size_t)((by+dy)/2)*224u+(bx+dx)/2])>12;
+            }
+        }
+        if(!dm1_modern_temporal_resolve_source_detail(frame,&history,scratch,
+               0.85f,detail,priorDetail)||
+           !dm1_modern_tonemap_rgba8(frame,resolved,W*4,1.0f))goto done;
+        memcpy(frame->hdrRgb,rawHdr,(size_t)N*3u*sizeof(float));
+        if(!dm1_modern_temporal_resolve(frame,&legacy,scratch,0.85f)||
+           !dm1_modern_tonemap_rgba8(frame,legacyRgba,W*4,1.0f))goto done;
+        for(int y=0;y<H;y++)for(int x=0;x<W;x++){
+            if(!owner[(size_t)(y/2)*224u+x/2])continue;
+            size_t at=(size_t)y*W+x;
+            const uint8_t *rgb=palette[indexed[(size_t)(y/2+33)*320u+x/2]];
+            for(int c=0;c<3;c++){
+                rawError+=abs((int)rgb[c]-(int)raw[at*4u+c]);
+                resolvedError+=abs((int)rgb[c]-(int)resolved[at*4u+c]);
+                legacyError+=abs((int)rgb[c]-(int)legacyRgba[at*4u+c]);
+                channels++;
+            }
+        }
+    }
+    printf("SOURCE_DETAIL_TEMPORAL rejected_taps=%llu raw_MAE=%.3f resolved_MAE=%.3f legacy_MAE=%.3f channels=%llu\n",
+        rejected,channels?(double)rawError/channels:0,
+        channels?(double)resolvedError/channels:0,
+        channels?(double)legacyError/channels:0,channels);
+    ok=channels&&rejected;
+done:
+    scene->sourceSurfaceOwner=NULL;scene->sourceSurfaceOwnerStride=0;
+    scene->sourceSurfaceDetail=NULL;
+    free(scratch);free(rawHdr);free(history.hdrRgb);free(history.depth);
+    free(history.normalXyz);free(history.materialId);
+    free(legacy.hdrRgb);free(legacy.depth);free(legacy.normalXyz);free(legacy.materialId);
+    return ok;
+}
+
 static int measure_entrance_static_pose(const char *archive, int bootstrap)
 {
     enum { W = 448, H = 272, N = W * H };
@@ -1703,6 +1799,8 @@ static int measure_entrance_static_pose(const char *archive, int bootstrap)
     if (sourceOwnerValid && getenv("FIRESTAFF_DM1_SOURCE_DETAIL_POSE_PROBE") &&
         !measure_source_detail_pose(&state,scene,&camera,&frame,sourceOwner,
             bootstrap?"bootstrap":"entrance-west")) goto done;
+    if (sourceOwnerValid && getenv("FIRESTAFF_DM1_SOURCE_DETAIL_TEMPORAL_PROBE") &&
+        !measure_source_detail_temporal(&state,scene,&camera,&frame)) goto done;
     ok = 1;
 done:
     free(scene); free(masks);
@@ -2928,6 +3026,37 @@ static int capture_t447_live_modern(M11_GameViewState *state,
         ok = ok && staticChannels && mummyChannels &&
             (double)staticError / staticChannels < 12.0 &&
             (double)mummyError / mummyChannels < 30.0;
+#ifdef FIRESTAFF_T447_GL
+    if (ok && meshHostProbe &&
+        getenv("FIRESTAFF_DM1_SOURCE_DETAIL_TEMPORAL_HOST_PROBE")) {
+        int gpuFrames=0,cpuFrames=0,changedHud=0;
+        mummyMeshGpuTemporalCalls=0;
+        for(int pass=0;pass<2&&ok;pass++){
+            if(pass){
+                dm1_modern_backend_register_present(NULL,NULL);
+                dm1_modern_backend_register(NULL,NULL);
+            }
+            for(int repeat=0;repeat<3&&ok;repeat++){
+                const uint8_t *rgba;
+                if(!pass&&!SDL_GL_MakeCurrent(meshWindow,meshContext)){ok=0;break;}
+                if(!M11_MainLoop_TestPresentDm1ModernScene(state,indexed)||
+                   !(rgba=M11_Render_GetPresentedRGBA(&width,&height))||
+                   width!=W||height!=H){ok=0;break;}
+                for(int y=0;y<H;y++)for(int x=0;x<W;x++){
+                    if(x<448&&y>=66&&y<338)continue;
+                    size_t at=((size_t)y*W+x)*4u;
+                    changedHud+=memcmp(rgba+at,classic+at,4u)!=0;
+                }
+                if(pass)cpuFrames++;else gpuFrames++;
+            }
+        }
+        printf("T447_SOURCE_DETAIL_TEMPORAL gpu_frames=%d cpu_frames=%d "
+               "gpu_temporal=%d present_calls=%d hud_changes=%d\n",
+               gpuFrames,cpuFrames,mummyMeshGpuTemporalCalls,mummyMeshGpuPresentCalls,changedHud);
+        ok=ok&&gpuFrames==3&&cpuFrames==3&&mummyMeshGpuTemporalCalls==3&&
+           !changedHud;
+    }
+#endif
 done:
     if (!ok) fprintf(stderr, "T447 live Modern capture stage=%d\n", stage);
 #ifdef FIRESTAFF_T447_GL

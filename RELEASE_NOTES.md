@@ -12,6 +12,7 @@
 
 - Add an optional generated dungeon HDR lighting study to CSB V2.2.
   The source-derived lighting remains available as a fallback.
+- Reject stale source luminance history per tap in opt-in Modern CPU and GL temporal resolve.
 
 - Allow Back to return to the launcher from the provisional DM2 all-dead
   screen. The original DOS restart sequence remains unverified.

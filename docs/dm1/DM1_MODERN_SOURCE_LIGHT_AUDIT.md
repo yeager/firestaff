@@ -147,3 +147,27 @@ The entrance comparison uses the first-monster test executable with
 `FIRESTAFF_DM1_STATIC_BOOTSTRAP_PROBE=1`. Set
 `FIRESTAFF_DM1_PC34_ARCHIVE` to the original PC34 archive. The test
 renders each pose with and without the detail page.
+
+## Source detail temporal history
+
+CPU and GL temporal resolve reject individual static-surface history taps
+when the source luminance multiplier changes by more than 12/128. Other
+material, depth and normal tests still apply. The CPU retains the preceding
+224×136 detail page. GL stores the multiplier in the normal target's alpha
+and the resolved history color's alpha. Switching source detail on or off
+resets or validates the corresponding history. The feature remains opt-in.
+
+The synthetic CPU test covers partial rejection of a fractional four-tap
+sample. The offscreen GL test checks a forced detail change across 71,264
+static pixels. The original PC34 T447 host probe ran three GPU and three CPU
+frames with no HUD changes and three GPU temporal resolves. Enable
+`FIRESTAFF_DM1_SOURCE_DETAIL_TEMPORAL_HOST_PROBE=1` alongside the T447
+art, Mummy host, source ownership, source surface, source detail, dark-static,
+GPU present and TAA flags. The test explicitly restores the GPU context
+between presented frames.
+
+The eight-frame original-media entrance-west and bootstrap probes measured
+raw / legacy temporal / detail-aware temporal RGB MAE of
+82.063 / 82.071 / 82.039 and 78.101 / 78.606 / 78.183 respectively.
+They use standalone geometry with camera jitter and do not establish full
+host-frame parity. Raw rendering remains closer at bootstrap.
