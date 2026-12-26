@@ -10,7 +10,8 @@ static const struct {
     int type, height;
     uint8_t colors[4];
 } shared_creatures[CSB_V22_SHARED_CREATURE_COUNT] = {
-    {0, 84, {9,3,0,11}}, {2, 48, {4,14,0,15}},
+    {0, 84, {9,3,0,11}}, {1, 64, {9,3,0,15}},
+    {2, 48, {4,14,0,15}}, {3, 61, {9,8,0,11}},
     {4, 64, {1,2,0,15}}, {6, 60, {6,3,0,7}},
     {7, 43, {1,12,0,13}}, {8, 93, {13,15,0,8}},
     {11, 80, {1,8,0,11}},
@@ -55,7 +56,8 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
     const float scale = (0.9f * shared_creatures[asset].height / 82.0f) / 1.8f;
     /* F31 M618+23/24, +33/34 and +67/68 have distinct
      * front and attack heights. */
-    const float rise = type == 8 ? (attack ? 1.0f : 13.0f/93.0f) :
+    const float rise = type == 1 ? (attack ? 67.0f/64.0f : 1.0f) :
+                       type == 8 ? (attack ? 1.0f : 13.0f/93.0f) :
                        type == 11 ? (attack ? 99.0f/80.0f : 1.0f) :
                        type == 20 ? (attack ? 1.0f : 26.0f/80.0f) : 1.0f;
     for (unsigned i = 0; i < mesh->indexCount; ++i) {

@@ -1,3 +1,16 @@
+## CSB Modern Swamp Slime and Wizard Eye
+
+Modern now uses the shared imported volumetric meshes for Swamp Slime
+and Wizard Eye. ReDMCSB G0219 selects M618+4/5 and M618+10/11.
+The slime follows the F31 height change from 64 to 67 rows. The eye
+retains the coordinate-set-2 lift. Both use the source mirror selection
+and active palette, with corrected triangle winding for reflections.
+
+The local geometry test and F31E/J GPU probes passed on hardware and
+Mesa. The probes check direction, attack, mirror and source restoration
+on controlled original scenes. The shared meshes and palette mapping
+still need matched live visual review.
+
 ## CSB Modern Ghost
 
 The shared Ghost mesh replaces the source silhouette extrusion in Modern.

@@ -742,10 +742,20 @@ static int prepare_scene_actors(
                         runtime->party_dir, member, &scorpion_aspect, &mirror)) return -1;
                     attack = scorpion_aspect == CSB_V22_F31_GIANT_SCORPION_ATTACK;
                     break;
+                case 1:
+                    if (!csb_v22_swamp_slime_aspect_for_group_pc34(group,
+                        member, &slime_aspect, &mirror)) return -1;
+                    attack = slime_aspect == CSB_V22_F31_SWAMP_SLIME_ATTACK;
+                    break;
                 case 2:
                     if (!csb_v22_giggler_aspect_for_group_pc34(group,
                         runtime->party_dir, member, &giggler_aspect, &mirror)) return -1;
                     attack = 0;
+                    break;
+                case 3:
+                    if (!csb_v22_wizard_eye_aspect_for_group_pc34(group,
+                        member, &eye_aspect, &mirror)) return -1;
+                    attack = eye_aspect == CSB_V22_F31_WIZARD_EYE_ATTACK;
                     break;
                 case 4:
                     if (!csb_v22_pain_rat_aspect_for_group_pc34(group,
@@ -831,7 +841,9 @@ static int prepare_scene_actors(
                 pose = asset * 8 + delta * 2 + attack;
                 /* These source aspects have only front/attack images.
                  * Preserve their explicit mirror bit in the 3D placement. */
-                reflect = !!mirror && (group->creature_type == 8 ||
+                reflect = !!mirror && (group->creature_type == 1 ||
+                                       group->creature_type == 3 ||
+                                       group->creature_type == 8 ||
                                        group->creature_type == 11 ||
                                        group->creature_type == 20);
                 world_pose = reflect ? -(17 + pose) : 17 + pose;
@@ -890,8 +902,8 @@ static int prepare_scene_actors(
                         }
                         state->tripo_world[count][vertex*8] += actor_x;
                         state->tripo_world[count][vertex*8+2] += actor_z;
-                        if (group->creature_type == 17)
-                            /* D1C uses the elevated source coordinate set. */
+                        if (group->creature_type == 17 || group->creature_type == 3)
+                            /* D1C and D1C's coordinate set 2 are elevated. */
                             state->tripo_world[count][vertex*8+1] += 0.26f;
                     }
                     state->tripo_world_pose[count] = world_pose;

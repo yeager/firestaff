@@ -2720,7 +2720,7 @@ int main(int argc, char **argv)
                changes[0], changes[1], changes[2], changes[3]);
     }
     {
-        static const uint8_t types[] = {2, 4, 6, 7, 8, 11, 13, 14, 15, 16, 17, 20, 21, 22, 23, 26};
+        static const uint8_t types[] = {1, 2, 3, 4, 6, 7, 8, 11, 13, 14, 15, 16, 17, 20, 21, 22, 23, 26};
         uint8_t *record = (uint8_t *)csb_v1_dungeon_get_thing_record(
             &dungeon, 0x100au, NULL, NULL, NULL);
         CSB_V1_RuntimeActiveGroupState *group = NULL;
@@ -3514,7 +3514,7 @@ int main(int argc, char **argv)
                 view_projection, first, pixels, WIDTH * 4,
                 &viewport_quads) ||
             memcmp(first, second, pixels) != 0) goto cleanup;
-        printf("CSB V2.2 original Swamp Slime: front=%zu attack=%zu mirror=%zu restored=yes\n",
+        printf("CSB V2.2 Modern Swamp Slime: front=%zu attack=%zu mirror=%zu restored=yes\n",
                changed[0], changed[1], changed[2]);
     }
     {
@@ -3591,7 +3591,7 @@ int main(int argc, char **argv)
                 view_projection, first, pixels, WIDTH * 4,
                 &viewport_quads) ||
             memcmp(first, second, pixels) != 0) goto cleanup;
-        printf("CSB V2.2 original Wizard Eye: front=%zu attack=%zu mirror=%zu restored=yes\n",
+        printf("CSB V2.2 Modern Wizard Eye: front=%zu attack=%zu mirror=%zu restored=yes\n",
                changed[0], changed[1], changed[2]);
     }
     {
