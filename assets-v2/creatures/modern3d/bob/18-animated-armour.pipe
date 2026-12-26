@@ -1,15 +1,51 @@
 #strike deform(shear,axis=z,dir=-y,factor=0.24)
-#lod light_fire 110 visor fire|breast jewel
+# G643-G646. Preserve both sword groups and their original gait,
+# contact and lunge transforms. Pose each gauntlet around that grip.
+#closed
 #lod accent_blade_l 390 sword.L
 #lod accent_blade_r 390 sword.R
 #lod body_leg_l 630 (cuisse|greave|sabatons).L
 #lod body_leg_r 630 (cuisse|greave|sabatons).R
-#lod accent_trim 600 pauldron|fauld
-#lod body_armour 2250 .*
-body_armour = load("@body_armour.obj")
-light_fire = load("@light_fire.obj")
-accent_trim = load("@accent_trim.obj")
+#lod body_helm 516 armet
+#lod body_chest 810 cuirass
+#lod body_waist 252 fauld
+#lod body_upper_l 312 pauldron.L
+#lod body_upper_r 312 pauldron.R
+#lod body_arm_l 234 vambrace.L
+#lod body_arm_r 234 vambrace.R
+#lod body_hand_l 196 gauntlet.L
+#lod body_hand_r 196 gauntlet.R
+#lod omit 0 .*
+
+# The G646 breastplate and helmet lean into the strike. The crest
+# retains the original upper bound throughout the turn.
+def torso(k) = k | rot(1.4*hit,7*hit,-7*hit,origin=(0,0,1.22))
+def helm(k) = k | scale(1.344,1.083,1.012) | move(0,0,-0.032) | rot(0,12*hit,4*s+7*hit,origin=(0,-0.03,2.18)) | move(0.114*hit,-0.01*hit,0)
+body_chest = torso(load("@body_chest.obj") | scale(1.358,1.208,1))
+body_waist = load("@body_waist.obj") | scale(1.398,1.154,1)
+body_helm = helm(load("@body_helm.obj"))
+body_crest = sphere(1,segs=10) | scale(0.139,0.169,0.104) | move(0.162*hit,-0.043-0.01*hit,2.315921875)
+
+# A narrow black sight and paired breathing slots on the armet.
+dark_visor = helm(tube([(0.014,-0.259,2.159),(0.081,-0.239,2.163),(0.142,-0.185,2.164),(0.176,-0.118,2.16)],r=[0.018,0.022,0.02,0.009],segs=8) | mirror("x"))
+def slit(x,y,z) = helm(tube([(x,y+0.011,z),(x+0.001,y-0.004,z+0.062)],r=[0.012,0.015],segs=6) | mirror("x"))
+dark_slot_a = slit(0.044,-0.244,2.031)
+dark_slot_b = slit(0.08,-0.229,2.036)
+dark_slot_c = slit(0.11,-0.207,2.04)
+
+# Shoulder plates overlap the upper sleeves at the study's elbows.
+def shoulder(k,d) = k | move(-0.427*d,0,0) | scale(1.178,1.1,1) | move(d*(0.565+0.045*hit),-0.027*hit,0) | rot(0,4*hit,-7*hit,origin=(d*0.56,-0.022,1.489))
+body_upper_l = shoulder(load("@body_upper_l.obj"),1)
+body_upper_r = shoulder(load("@body_upper_r.obj"),-1)
+body_arm_l = load("@body_arm_l.obj") | rot(-s*10,0,0,origin=(0,-0.46,1.34)) | rot(0,0,-16-8*hit,origin=(0.611,-0.452,1.367))
+body_arm_r = load("@body_arm_r.obj") | rot(s*10,0,0,origin=(0,-0.39,1.59)) | scale(1,1+0.245*hit,1) | rot(0,0,13+6*hit,origin=(-0.78,-0.381-0.113*hit,1.61))
+body_hand_l = load("@body_hand_l.obj") | scale(1.17,1,1) | move(-0.104,0,0) | rot(-s*10,0,0,origin=(0,-0.46,1.34))
+body_hand_r = load("@body_hand_r.obj") | scale(1.17,1,1) | move(0.133,0,0) | rot(s*10,0,0,origin=(0,-0.39,1.59)) | move(0,-0.113*hit,0)
 accent_blade_l = load("@accent_blade_l.obj") | rot(-s*10,0,0,origin=(0,-0.46,1.34))
 accent_blade_r = load("@accent_blade_r.obj") | rot(s*10,0,0,origin=(0,-0.39,1.59)) | deform(shear,axis=z,dir=-y,factor=0.56*hit)
-body_leg_l = load("@body_leg_l.obj") | rot(s*11,0,0,origin=(0,0,1.18))
-body_leg_r = load("@body_leg_r.obj") | rot(-s*11,0,0,origin=(0,0,1.18))
+
+# G644 separates the sabatons in depth. Shear each greave about
+# the hip without changing the existing step height at the ankle.
+def stride(k,d) = k | scale(1.341,1,1) | rot(d*s*11,0,0,origin=(0,0,1.18)) | deform(shear,axis=z,dir=y,factor=d*(0.206+0.036*s-0.096*hit)) | move(0,-d*1.16*(0.206+0.036*s-0.096*hit),0)
+body_leg_l = stride(load("@body_leg_l.obj"),1)
+body_leg_r = stride(load("@body_leg_r.obj"),-1)

@@ -394,6 +394,30 @@ int main(void){
    }
    CHECK(a.vertices[718].material==1&&sting==40&&forward>280);
    CHECK(raised>190&&rim>320);
+  }else if(t==18){
+   /* The pale G643 plate surrounds a dark visor. In G646 the armet
+    * tilts right as the gauntlet follows its forward grip. */
+   CHECK(!asset&&a.vertexCount==2983&&a.indexCount==16254);
+   DM1ModernCreatureMaterial plate,blade;
+   CHECK(dm1_modern_creature_material(t,0,&plate)&&dm1_modern_creature_material(t,1,&blade));
+   CHECK(plate.baseColor[0]>0.6f&&plate.metallic>0.5f&&plate.roughness>0.33f);
+   CHECK(blade.metallic==0.8f&&blade.roughness==0.32f);
+   unsigned lean=0,visor=0,swords=0,grip=0;
+   float front=0,back=0;
+   for(unsigned i=0;i<a.vertexCount;i++){
+    const DM1ModernCreatureVertex *p=a.vertices+i,*q=b.vertices+i;
+    CHECK(p->material!=3);
+    if(p->material==2&&p->y>1.3f){
+     visor++;
+     if(q->x>p->x+0.07f)lean++;
+    }
+    if(p->material==1)swords++;
+    if(p->material==0&&p->x< -0.45f&&p->z>0.245f&&q->z>p->z+0.32f)grip++;
+    if(p->material==0&&p->y<0.16f){
+     front=fmaxf(p->z,front);back=fminf(p->z,back);
+    }
+   }
+   CHECK(swords==380&&visor==136&&lean>=125&&grip>=90&&front-back>0.72f);
   }else if(t==24){
    /* G665 braces on spread talons. G668 lifts the muzzle as the
     * lower tooth row drops and the tail sweeps out to the right. */

@@ -92,6 +92,11 @@ static unsigned render(int type, unsigned facing, float attack)
         p.height = p.width * ((facing & 1u) && !attack ? 49.0f : 53.0f) / 48.0f;
         p.y = 0.075f;
     }
+    if (type == 18) {
+        p.width = 0.66f;
+        p.height = p.width * 89.0f / 64.0f;
+        p.y = 0.04f;
+    }
     if (type == 24) {
         p.width = 1.05f * ((facing & 1u) ? 128.0f : 144.0f) / 128.0f;
         p.height = 1.05f * 94.0f / 128.0f;
@@ -275,15 +280,31 @@ int main(void)
         !render(9, 2, 0) || !render(9, 1, 0)) return 1;
     /* Compare G584-G587 pincers, the G588-G599 atlas channels, G600-G602 shell and
      * G605-G612 rubble, shroud and stone, G619-G622 bone and oak, G631-G634 hide,
-     * G639-G642 wing veins and G665-G668 scales at front, profile, back and attack. */
+     * G639-G642 wing veins, G643-G646 steel and G665-G668 scales at front,
+     * profile, back and attack. */
     motionMode = 1;
-    const int detailed[] = {0, 1, 2, 3, 4, 5, 7, 8, 9, 12, 15, 17, 24};
+    Dm1ModernSpecularEnvironment specular = {0};
+    const int detailed[] = {0, 1, 2, 3, 4, 5, 7, 8, 9, 12, 15, 17, 18, 24};
     for (unsigned model = 0; model < sizeof(detailed)/sizeof(*detailed); ++model)
     for (unsigned view = 0; view < 4; ++view) {
         int type = detailed[model];
+        /* GL always integrates the split-sum BRDF. Exercise reflective
+         * steel with the same CPU cache used by the game. Keep the
+         * fixture's uniform environment and all fallback cases intact. */
+        if (type == 18 && view == 0) {
+            scene.environment = (Dm1ModernEnvironment){scene.environmentColor, 1, 1, 3};
+            if (!dm1_modern_specular_environment_build(&specular, &scene.environment,
+                                                         scene.environmentColor)) return 1;
+            scene.specularEnvironment = &specular;
+        }
         scene.creatureMeshDetailStrength = (type == 5 || type == 7 || type == 9 || type == 24) ? 0.8f : 0.0f;
         const unsigned facing[4] = {3, 2, 1, 3};
         if (!render(type, facing[view], view == 3)) return 1;
+        if (type == 18 && view == 3) {
+            scene.specularEnvironment = NULL;
+            scene.environment = (Dm1ModernEnvironment){0};
+            dm1_modern_specular_environment_destroy(&specular);
+        }
         if (type == 0 && (view == 0 || view == 3)) {
             unsigned span = creature_span(material);
             if (span < 230 || span > 340) return 1;

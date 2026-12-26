@@ -84,6 +84,23 @@ the wings. The motion between poses and the wingbeat are inferred.
 Bob verifies 76 closed components in the 2,872-vertex, 5,440-triangle
 mesh at rest, attack and both wingbeat extremes.
 
+## Animated Armour G643–G646
+
+[18-animated-armour.pipe](18-animated-armour.pipe) reposes the [DM1 study](../animated-armour-blender/README.md).
+The four 64×89 frames show pale steel plate, a dark visor and vents.
+The helmet has a rounded crest, a black sight and six breathing slots.
+The pauldrons overlap the sleeves. The torso and armet lean into G646
+while the gauntlets follow the grips. The sabatons separate in depth
+for the G644 profile. The study's lights and split skirt are omitted.
+
+The two sword groups retain their earlier reduction budgets, material,
+gait and strike transforms. The helmet crest and boot heights preserve
+the normalization bounds. The sword directions therefore still differ
+from G646, and the forward blade makes the attack silhouette narrow.
+The leg motion and joint angles are inferred. Bob verifies 137 closed
+components in the 2,983-vertex, 5,418-triangle mesh at rest, strike
+and both gait extremes.
+
 ## Red Dragon G665–G668
 
 [24-red-dragon.pipe](24-red-dragon.pipe) adapts the [DM1 Red Dragon study](../red-dragon-blender/README.md).
