@@ -79,6 +79,44 @@ static int check_field(const uint8_t *graphics, size_t graphics_size,
     return 1;
 }
 
+static int check_side_field(const uint8_t *graphics, size_t graphics_size,
+                            const uint8_t palette[256][3])
+{
+    uint8_t field[32 * 32], mask[60 * 111], overlay[224 * 136 * 4];
+    CSB_V1_FmtownsItemDecodeReceipt receipt;
+    if (!csb_v1_fmtowns_graphics_decode_item(graphics, graphics_size,
+            76, field, sizeof(field), &receipt) ||
+        !csb_v1_fmtowns_graphics_decode_item(graphics, graphics_size,
+            74, mask, sizeof(mask), &receipt) ||
+        receipt.width != 60 || receipt.height != 111) return 0;
+    for (int side = -1; side <= 1; side += 2)
+        for (int delta = 0; delta < 2; ++delta)
+            for (int first = 0; first < 32; ++first) {
+                if (!csb_v22_fmtowns_teleporter_d1_side_fill(
+                        graphics, graphics_size, palette, side, delta, first,
+                        overlay, sizeof(overlay))) return 0;
+                for (int y = 0; y < 136; ++y)
+                    for (int x = 0; x < 224; ++x) {
+                        size_t p = ((size_t)y * 224u + (size_t)x) * 4u;
+                        int lx = x - (side < 0 ? 0 : 164), ly = y - 9;
+                        if (lx < 0 || lx >= 60 || ly < 0 || ly >= 111) {
+                            if (overlay[p + 3u]) return 0;
+                            continue;
+                        }
+                        unsigned index = field[(first * 16 + ly * 60 + lx) %
+                            ((63 + delta) * 16)];
+                        unsigned m = mask[ly * 60 + (side < 0 ? lx : 59 - lx)];
+                        unsigned alpha = m == 15 && index != 0 && index != 10
+                            ? 255u : 0u;
+                        if (overlay[p + 3u] != alpha) return 0;
+                        if (alpha) for (int c = 0; c < 3; ++c)
+                            if (overlay[p + c] !=
+                                (palette[index][c] * 255 + 31) / 63) return 0;
+                    }
+            }
+    return 1;
+}
+
 static int build_edition(const char *graphics_path, const char *executable_path,
                          int japanese,
                          uint8_t output[4][CSB_V22_F31_MUMMY_MAX_RGBA_BYTES],
@@ -117,7 +155,8 @@ static int build_edition(const char *graphics_path, const char *executable_path,
         !check_field(graphics, graphics_size, palette, 77, 0) ||
         !check_field(graphics, graphics_size, palette, 76, 0) ||
         !check_field(graphics, graphics_size, palette, 76, 1) ||
-        !check_field(graphics, graphics_size, palette, 77, 1)) goto cleanup;
+        !check_field(graphics, graphics_size, palette, 77, 1) ||
+        !check_side_field(graphics, graphics_size, palette)) goto cleanup;
     memset(output, 0, 4u * CSB_V22_F31_MUMMY_MAX_RGBA_BYTES);
     for (aspect = 0; aspect < 4; ++aspect) {
         opaque = 0;

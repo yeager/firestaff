@@ -9708,3 +9708,16 @@ the D1C teleporter field. It uses the same empty-foreground guard as
 the D1C teleporter. Original EN/JP material checks cover all phases,
 and hardware and Mesa GPU probes verify the field and overlapping
 teleporter order. Endgame suppression and other field zones remain open.
+
+## CSB F31 D1 side teleporter masks (2026-12-26)
+
+DUNVIEW.C F0122/F0123 select the D1L/D1R field aspects and C713/C714
+zones. G0188 selects mask graphic 74, mirrored on the right. The isolated
+viewport now applies that mask to graphic 76 and removes the provisional
+3D field plane. Admission requires a single side field and clear
+foreground corridors without other Things.
+
+Original EN/JP material checks verify both sides and all 64 phases against
+the decoded field and mask. Hardware and Mesa GPU probes compare the
+composited frames. Complex foreground occlusion and side fluxcages
+remain open.
