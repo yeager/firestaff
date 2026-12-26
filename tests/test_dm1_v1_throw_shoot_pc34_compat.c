@@ -201,10 +201,17 @@ static void test_throw_runtime_math(void) {
     ASSERT_EQ(dm1_v1_throw_projectile_plan_f0328_pc34(
                   &throwIn, &throwOut), 1,
               "F0328 wounded low-stamina plan builds");
-    ASSERT_EQ(throwOut.throwStrength, 9,
+    ASSERT_EQ(throwOut.throwStrength, 12,
               "F0312 low stamina and wound reduce strength");
-    ASSERT_EQ(throwOut.kineticEnergy, 51,
+    ASSERT_EQ(throwOut.kineticEnergy, 56,
               "F0328 kinetic uses reduced strength");
+    throwIn.f0306FirstOperandFirst = 1;
+    ASSERT_EQ(dm1_v1_throw_projectile_plan_f0328_pc34(
+                  &throwIn, &throwOut), 1,
+              "F0328 first-operand-first edition plan builds");
+    ASSERT_EQ(throwOut.throwStrength, 9,
+              "F0312 first-operand-first edition strength");
+    throwIn.f0306FirstOperandFirst = 0;
 
     throwIn.actionHandWounded = 0;
     throwIn.championCurrentStamina = 100;

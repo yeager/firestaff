@@ -1,3 +1,11 @@
+## DM1 F0312 throw strength and stamina
+
+The F0328 throw planner now applies the source edition's F0306 operand
+evaluation order before the action-hand wound penalty. CHAMPION.C
+F0306:1078-1104 documents the PC 3.4 and Atari differences. The focused
+regression checks both orders at low stamina and verifies projectile energy.
+This is source-based verification without an emulator capture.
+
 ## DM1 F0317 scent strength ordering
 
 The F0317 adapter now follows the PC source's ascending SCENT pointer and

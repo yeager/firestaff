@@ -80600,6 +80600,7 @@ static int m11_dm1_f0328_spawn_thrown_thing_with_owner_pc34(M11_GameViewState* s
         : (int)champ->maxLoad;
     throwIn.championCurrentStamina = (int)champ->stamina.current;
     throwIn.championMaximumStamina = (int)champ->stamina.maximum;
+    throwIn.f0306FirstOperandFirst = state->world.pc34F0306FirstOperandFirst;
     /* CHAMPION.C F0312 uses native DEFS.H bit 1 for the action hand.
      * The legacy combat snapshot uses a different bit assignment. */
     throwIn.actionHandWounded =
