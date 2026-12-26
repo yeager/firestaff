@@ -146,6 +146,7 @@ static uint8_t expected_source(const uint8_t *indexed,const uint8_t *owner,
     return e;
 }
 
+
 /* ReDMCSB F0355/F0291, layout-696 C520. Use a real apple record and
  * the real F0038 atlas crop in a controlled champion inventory. */
 static int inventory_check(M11_GameViewState *view,uint8_t *indexed,uint8_t *rgba)
@@ -731,6 +732,14 @@ int main(void)
                     large=malloc(bytes);
                     before=presentSuccess;
                     if(!large || !M11_Dm1ModernProgressiveComposeAtScale(
+                        &view,indexed,large,bytes,12,&creatures,&items,&panel) ||
+                        !panel || creatures || items || presentSuccess!=before+1){
+                        free(large);goto done;
+                    }
+                    /* The first draw warms the GL context. Compare two
+                     * subsequent draws to avoid cold-driver rounding. */
+                    before=presentSuccess;
+                    if(!M11_Dm1ModernProgressiveComposeAtScale(
                         &view,indexed,large,bytes,12,&creatures,&items,&panel) ||
                         !panel || creatures || items || presentSuccess!=before+1){
                         free(large);goto done;
