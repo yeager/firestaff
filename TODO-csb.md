@@ -1,3 +1,9 @@
+## CSB PC-9801 runtime verification
+
+The pcrecomp comparison now covers additional load-module windows.
+Determine reachable code and capture a matched PC-9801 video frame.
+The temporary harness adjustments remain necessary for this host.
+
 ## CSB Stone Golem PBR
 
 Review projected Tripo normals on the simplified mesh in matched

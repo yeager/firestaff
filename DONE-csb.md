@@ -1,3 +1,20 @@
+## CSB PC-9801 extended pcrecomp comparison
+
+The local original 3.1 HDM yielded the same SHA-256-verified CSB.EXE
+load module documented below. The new verification wrapper runs pcrecomp
+on four additional 0x400-byte windows at offsets 0x400, 0x800, 0xC00
+and 0x1000. Their 2,768, 2,048, 1,920 and 2,000 Unicorn/C vector pairs
+all agreed. Each window is decoded independently and may include data.
+
+The wrapper uses a temporary harness copy with a 32-bit checksum and
+excludes instructions referencing CS, whose values differ between the
+isolated harnesses. It requires the local pcrecomp checkout, Unicorn,
+Capstone and a C compiler. It does not execute the game, establish
+instruction reachability or validate PC-9801 video.
+
+Run `python3 tools/verify_csb_pcrecomp.py --pcrecomp /path/to/pcrecomp --exe /path/to/CSB.EXE`
+with the original executable extracted locally from the authorized HDM.
+
 ## CSB door PBR coverage
 
 All four intact and four destroyed F31 door sets now use the shared
