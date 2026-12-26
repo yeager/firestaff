@@ -4650,7 +4650,18 @@ ownership_verified:
                viewport + z * W * 4, W * 4);
     previous = camera;
     previousMap = mapIndex;
-    previousEligible = M11_Render_PresentRGBA(composed, OUT_W, OUT_H) == M11_RENDER_OK;
+    /* Modern DM1 is a rendered scene, not a source pixel display. Let the
+     * presentation GPU reconstruct it at the drawable size even when the
+     * launcher uses nearest filtering for the original game. Restore the
+     * setting immediately so other games and modes keep their preference. */
+    {
+        int requestedFilter = M11_Render_GetScaleFilter();
+        if (requestedFilter != M11_SCALE_FILTER_LINEAR)
+            (void)M11_Render_SetScaleFilter(M11_SCALE_FILTER_LINEAR);
+        previousEligible = M11_Render_PresentRGBA(composed, OUT_W, OUT_H) == M11_RENDER_OK;
+        if (requestedFilter != M11_SCALE_FILTER_LINEAR)
+            (void)M11_Render_SetScaleFilter(requestedFilter);
+    }
     previousGpu = usedGpu;
     previousSourceDetail = scene.sourceWallTemporal&&scene.sourceWallOrnamentsRgba&&
         scene.sourceSurfaceLuminance?3:scene.sourceSurfaceLuminance?2:scene.sourceSurfaceDetail!=NULL;

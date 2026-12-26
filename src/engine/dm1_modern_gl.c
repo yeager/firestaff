@@ -73,6 +73,7 @@ typedef struct GlApi {
  PFNGLACTIVETEXTUREPROC ActiveTexture;
  PFNGLTEXIMAGE3DPROC TexImage3D;
  PFNGLTEXSUBIMAGE3DPROC TexSubImage3D;
+ PFNGLGENERATEMIPMAPPROC GenerateMipmap;
  GlReadBufferProc *ReadBuffer;
  PFNGLCLEARBUFFERFVPROC ClearBufferfv;
  PFNGLCLEARBUFFERUIVPROC ClearBufferuiv;
@@ -151,7 +152,7 @@ static int load_api(GlApi *g){
  LOAD(TexImage2D,"glTexImage2D");LOAD(TexSubImage2D,"glTexSubImage2D");LOAD(TexParameteri,"glTexParameteri");
  LOAD(DeleteTextures,"glDeleteTextures");LOAD(ReadBuffer,"glReadBuffer");
  LOAD(ActiveTexture,"glActiveTexture");LOAD(TexImage3D,"glTexImage3D");
- LOAD(TexSubImage3D,"glTexSubImage3D");
+ LOAD(TexSubImage3D,"glTexSubImage3D");LOAD(GenerateMipmap,"glGenerateMipmap");
  LOAD(ClearBufferfv,"glClearBufferfv");LOAD(ClearBufferuiv,"glClearBufferuiv");
  LOAD(ReadPixels,"glReadPixels");LOAD(Viewport,"glViewport");
  LOAD(PixelStorei,"glPixelStorei");
@@ -364,6 +365,8 @@ static const char fragment_shader[]=
  " float detail=texture(roughnessMaps,vec3(vUv*8.0,4.0)).r;\n"
  " rough=clamp(rough*(1.0+meshDetailStrength*(detail-0.82)/0.82),0.04,1.0);}\n"
  " if(vSpriteLayer< -1.5)rough=clamp(rough*(1.0+(detail.b*2.0-1.0)*meshDetailStrength*0.4),0.04,1.0);\n"
+ " float normalVariance=max(0.0,1.0-dot(mapNormal,mapNormal));\n"
+ " rough=pow(clamp(pow(rough,4.0)+normalVariance*0.25,0.00000256,1.0),0.25);\n"
  " float metal=clamp(vProperties.y,0.0,1.0); vec3 base=(vSpriteLayer< -1.5||vTint< -1.5)?vColor:sourceColor*albedo;\n"
  " float nl=max(dot(n,l),0.0),nv=max(dot(n,v),0.001),nh=max(dot(n,h),0.0),vh=max(dot(v,h),0.0);\n"
  " float a=rough*rough; float a2=a*a; float D=a2/(3.14159265*pow(nh*nh*(a2-1.0)+1.0,2.0));\n"
@@ -887,6 +890,11 @@ int dm1_modern_gl_upload_materials(Dm1ModernGl *backend,
    g->TexSubImage3D(GL_TEXTURE_2D_ARRAY,0,0,0,id,64,64,1,
                     GL_RGBA,GL_UNSIGNED_BYTE,surface);
   }
+  /* Filter material detail over its screen footprint to prevent distant
+   * stone and normal maps from shimmering as the camera moves. Sprite
+   * ownership textures remain discrete and are uploaded separately. */
+  g->GenerateMipmap(GL_TEXTURE_2D_ARRAY);
+  g->TexParameteri(GL_TEXTURE_2D_ARRAY,GL_TEXTURE_MIN_FILTER,GL_LINEAR_MIPMAP_LINEAR);
  }
  {
   const Dm1ModernEnvironment *environment=&scene->environment;

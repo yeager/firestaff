@@ -687,6 +687,14 @@ static void shade(const Dm1ModernScene *s,unsigned id,const float geometryN[3],
    mapped[0]*=limit(s->creatureMeshDetailStrength,0.0f,1.0f);
    mapped[1]*=limit(s->creatureMeshDetailStrength,0.0f,1.0f);
   }
+  /* A filtered normal shorter than unit length represents unresolved
+   * variation. Broaden the specular lobe to reduce distant highlights
+   * flickering, matching the GPU material filtering. */
+  {
+   float variance=fmaxf(0.0f,1.0f-dot(mapped,mapped));
+   rough=powf(limit(rough*rough*rough*rough+variance*0.25f,
+                    0.00000256f,1.0f),0.25f);
+  }
   for(c=0;c<3;c++)normal[c]=tangent[c]*mapped[0]+bitangent[c]*mapped[1]+geometryN[c]*mapped[2];
   unit(normal);
  }
