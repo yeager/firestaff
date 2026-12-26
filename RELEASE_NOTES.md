@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Render the Modern DM1 Ghost with open volumetric wisps, a modeled hood,
+  and raised claws during its attack.
+
 - Resolve overlapping partial Modern DM1 meshes by depth across their shared admitted source pixels, avoiding cuts from old sprite silhouettes.
 
 - Preserve reviewed non-weapon floor meshes alongside source-owned creatures in supported partial Modern DM1 scenes.
