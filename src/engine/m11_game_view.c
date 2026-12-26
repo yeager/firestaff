@@ -48658,6 +48658,9 @@ static M11_GameInputResult m11_dm2_dos_fatal_choice(
  * terminal native failure instead of translating a child FALSE to REDRAW. */
 M11_GameInputResult M11_GameView_AdvanceIdleTick(M11_GameViewState* state)
 {
+    /* R_AB26 owns a blocking source dialogue while the game loop waits. */
+    if (state && state->sourceKind == M11_GAME_SOURCE_DM2_BOOT &&
+        state->dm2DosSoundDialogActive) return M11_GAME_INPUT_IGNORED;
     if (m11_dm2_dos_fatal_handoff(state)) {
         if (!state->dm2DosFatalMenuActive) {
             DM2_V1_SourceMenuPlan plan;
@@ -55134,6 +55137,13 @@ static M11_GameInputResult m11_handle_input_unchecked(M11_GameViewState* state,
         if (state->dm2GameFrozen) {
             return M11_GAME_INPUT_IGNORED;
         }
+        if (state->dm2DosSoundDialogActive) {
+            if (input == M12_MENU_INPUT_BACK) {
+                state->dm2DosSoundDialogActive = 0;
+                return M11_GAME_INPUT_REDRAW;
+            }
+            return M11_GAME_INPUT_IGNORED;
+        }
         if (state->dm2SaveDialoguePanelActive) {
             if (input == M12_MENU_INPUT_BACK) {
                 state->dm2SaveDialoguePanelActive = 0;
@@ -55862,6 +55872,14 @@ static M11_GameInputResult m11_handle_input_unchecked(M11_GameViewState* state,
  * terminal native failure instead of translating a child FALSE to REDRAW. */
 M11_GameInputResult M11_GameView_HandleInput(M11_GameViewState* state, M12_MenuInput input)
 {
+    if (state && state->sourceKind == M11_GAME_SOURCE_DM2_BOOT &&
+        state->dm2DosSoundDialogActive) {
+        if (input == M12_MENU_INPUT_BACK) {
+            state->dm2DosSoundDialogActive = 0;
+            return M11_GAME_INPUT_REDRAW;
+        }
+        return M11_GAME_INPUT_IGNORED;
+    }
     if (state && state->sourceKind == M11_GAME_SOURCE_DM2_BOOT &&
         dm2_v1_runtime_all_heroes_defeated()) {
         if (state->dm2DosFatalMenuActive == 1) {
@@ -59618,6 +59636,17 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
         DM2_V1_GdatRaw4BlitPlacement eye_placement;
         DM2_V1_QueryGdatSummaryImageReceipt eye_image;
         const DM2_V1_AssetLoader *eye_loader = dm2_v1_boot_asset_loader(profile);
+        DM2_V1_BootExpandedRectReceipt sound_rect;
+        if ((buttonMask & DM1_V1_MOUSE_MASK_LEFT_PC34) &&
+            dm2_v1_boot_query_expanded_rect_receipt(profile, 0x238u, &sound_rect) &&
+            m11_point_in_rect(x, y, sound_rect.rect.x, sound_rect.rect.y,
+                              sound_rect.rect.w, sound_rect.rect.h)) {
+            int hero, next;
+            if (!dm2_v1_runtime_get_inventory_name_source_state(&hero, &next) ||
+                next != 0) return M11_GAME_INPUT_IGNORED;
+            state->dm2DosSoundDialogActive = 1;
+            return M11_GAME_INPUT_REDRAW;
+        }
         /* SKW_DRAW_PLAYER_STAT_DISP and SKW_CLICK_INVENTORY_EYE use
          * rectangle 0x222 (SKWINDOS/dm2bye.cpp:1106). Resolve the same
          * RAW4 blit placement used to draw this edition's eye image.
@@ -59729,8 +59758,10 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
         if ((buttonMask & DM1_V1_MOUSE_MASK_LEFT_PC34) != 0) {
             DM2_V1_DungeonInputOwner owner;
             DM2_V1_DungeonInputReceipt route;
-            if (dm2_v1_dungeon_input_owner_init(
-                    &owner, profile->graphics_md5) &&
+            if (profile &&
+                (profile->platform == DM2_PLATFORM_PC_EN ||
+                 profile->platform == DM2_PLATFORM_PC_FR) &&
+                dm2_v1_dungeon_input_owner_init(&owner, profile->graphics_md5) &&
                 dm2_v1_dungeon_input_owner_route_pc_view(
                     &owner, DM2_TOUCH_CLICK_VIEW_INVENTORY_PC34_COMPAT,
                     (int16_t)x, (int16_t)y, buttonMask,
@@ -60483,6 +60514,14 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
                 return M11_GAME_INPUT_IGNORED;
             }
             switch (input_receipt.event_index) {
+            case 141:
+                if ((profile->platform == DM2_PLATFORM_PC_EN ||
+                     profile->platform == DM2_PLATFORM_PC_FR) &&
+                    !dm2_v1_runtime_is_sleeping()) {
+                    state->dm2DosSoundDialogActive = 1;
+                    return M11_GAME_INPUT_REDRAW;
+                }
+                return M11_GAME_INPUT_IGNORED;
             case 16: case 17: case 18: case 19:
                 if (dm2_v1_runtime_select_leader_at_position(
                         (int)(input_receipt.event_index - 16u))) {
@@ -60768,9 +60807,54 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
 
 /* A nested source callback can reject after public ingress. Preserve its
  * terminal native failure instead of translating a child FALSE to REDRAW. */
+/* R_AB26 draws the two banks at RAW4 0x160 and 0x171. Resolve the
+ * same clipped source picture rectangles for pointer input. */
+static M11_GameInputResult m11_dm2_dos_sound_pointer(
+    M11_GameViewState *state, int x, int y, int button_mask)
+{
+    const DM2_V1_BootProfile *profile = state->dm2BootProfile;
+    const DM2_V1_AssetLoader *loader = dm2_v1_boot_asset_loader(profile);
+    DM2_ImageFormat format = DM2_IMG_FMT_UNKNOWN;
+    int w = 0, h = 0;
+    uint8_t *pixels;
+    if (!(button_mask & DM1_V1_MOUSE_MASK_LEFT_PC34) || !loader)
+        return M11_GAME_INPUT_IGNORED;
+    pixels = dm2_v1_asset_load_image_field(loader, 0x1au, 0x87u, 2u,
+                                           &w, &h, &format);
+    if (!pixels) return M11_GAME_INPUT_IGNORED;
+    dm2_v1_asset_free_pixels(pixels);
+    for (unsigned bank = 0; bank < 2; ++bank) {
+        for (unsigned value = 0; value < 8; ++value) {
+            DM2_V1_GdatRaw4BlitPlacement p;
+            if (!dm2_v1_gdat_door_overlay_query_raw4_blit_placement(loader,
+                    (uint16_t)(0x160u + bank * 0x11u + value), w, h, &p) ||
+                !m11_point_in_rect(x, y, p.destination.x, p.destination.y,
+                                   p.destination.w, p.destination.h)) continue;
+            return dm2_v1_runtime_set_sound_mode(bank, value)
+                ? M11_GAME_INPUT_REDRAW : M11_GAME_INPUT_IGNORED;
+        }
+    }
+    {
+        DM2_V1_DungeonInputOwner owner;
+        DM2_V1_DungeonInputReceipt route;
+        if (profile && dm2_v1_dungeon_input_owner_init(&owner, profile->graphics_md5) &&
+            dm2_v1_dungeon_input_owner_route_pc_view(&owner,
+                DM2_TOUCH_CLICK_VIEW_DIALOG_PC34_COMPAT, (int16_t)x, (int16_t)y,
+                button_mask, NULL, NULL, &route) && route.accepted &&
+            route.event_index == 219u) {
+            state->dm2DosSoundDialogActive = 0;
+            return M11_GAME_INPUT_REDRAW;
+        }
+    }
+    return M11_GAME_INPUT_IGNORED;
+}
+
 M11_GameInputResult M11_GameView_HandlePointerButton(M11_GameViewState* state, int x, int y, int buttonMask)
 {
     M11_GameInputResult result;
+    if (state && state->sourceKind == M11_GAME_SOURCE_DM2_BOOT &&
+        state->dm2DosSoundDialogActive)
+        return m11_dm2_dos_sound_pointer(state, x, y, buttonMask);
     if (state && state->sourceKind == M11_GAME_SOURCE_DM2_BOOT &&
         state->dm2DosFatalMenuActive == 1) {
         if (!(buttonMask & DM1_V1_MOUSE_MASK_LEFT_PC34) ||
@@ -102127,6 +102211,54 @@ static int m11_draw_dm2_item_survey_image(
     return valid;
 }
 
+/* SKWINDOS/dm2byh.cpp:4659-4719 draws the settings over the current
+ * page. Keep GDAT text, RAW4 placement and the two selected images together. */
+static void m11_draw_dm2_dos_sound_dialog(
+    const M11_GameViewState *state, uint8_t *framebuffer, int width, int height)
+{
+    const DM2_V1_BootProfile *profile = state->dm2BootProfile;
+    const DM2_V1_AssetLoader *loader = dm2_v1_boot_asset_loader(profile);
+    const uint8_t *font = NULL;
+    uint32_t font_hash = 0;
+    DM2_V1_InterfacePalette palette;
+    uint8_t modes[2];
+    if (!loader || !dm2_v1_runtime_get_sound_modes(&modes[0], &modes[1]) ||
+        !dm2_v1_boot_interface_font_table((DM2_V1_BootProfile *)profile,
+                                         &font, &font_hash) ||
+        !dm2_v1_boot_interface_palette((DM2_V1_BootProfile *)profile, &palette))
+        return;
+    for (unsigned bank = 0; bank < 2; ++bank) {
+        for (int i = 8; i >= 0; --i) {
+            uint16_t rect = (uint16_t)(0x160u + bank * 0x11u + (unsigned)i);
+            uint16_t label = (uint16_t)(0x168u + bank * 0x11u + (unsigned)i);
+            DM2_V1_InterfaceRect anchor;
+            DM2_V1_GdatTextReceipt text;
+            char digit[2] = {(char)('0' + i), 0};
+            const char *caption = digit;
+            (void)m11_draw_dm2_item_survey_image(loader, framebuffer, width,
+                height, 0x1au, 0x87u, (uint8_t)(2 + (i == modes[bank])),
+                rect, 0xffu);
+            if (i == 0 && dm2_v1_query_gdat_text_receipt(loader, 0x1a, 0x87,
+                    bank ? 0x3d : 0x29, &text) && text.accepted)
+                caption = text.text;
+            if (dm2_v1_boot_query_blit_rect_for_dimensions(profile, label, 1, 1,
+                                                           &anchor))
+                m11_draw_dm2_panel_string(framebuffer, width, height, font,
+                    palette.palette16, anchor.x, anchor.y + 4, caption, 11);
+        }
+        {
+            DM2_V1_InterfaceRect anchor;
+            DM2_V1_GdatTextReceipt text;
+            if (dm2_v1_query_gdat_text_receipt(loader, 0x1a, 0x87,
+                    bank ? 0x3c : 0x28, &text) && text.accepted &&
+                dm2_v1_boot_query_blit_rect_for_dimensions(profile,
+                    (uint16_t)(0x15fu + bank * 0x11u), 1, 1, &anchor))
+                m11_draw_dm2_panel_string(framebuffer, width, height, font,
+                    palette.palette16, anchor.x, anchor.y + 4, text.text, 11);
+        }
+    }
+}
+
 static void m11_dm2_scroll_draw_static_pic(
     void *context, int8_t category, int8_t index, int8_t field,
     int16_t rect_id, int16_t transparent)
@@ -105176,6 +105308,9 @@ static void m11_game_view_draw_source(M11_GameViewState* state,
                                                    framebufferWidth,
                                                    framebufferHeight);
         }
+        if (state->dm2DosSoundDialogActive)
+            m11_draw_dm2_dos_sound_dialog(state, framebuffer,
+                                         framebufferWidth, framebufferHeight);
         m11_draw_ra_overlay(state, framebuffer, framebufferWidth,
                             framebufferHeight);
         g_drawState = NULL;

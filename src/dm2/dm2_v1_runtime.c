@@ -30962,6 +30962,27 @@ int dm2_v1_runtime_get_charsheet_option_mode_mask(uint16_t *out_mask)
     return 1;
 }
 
+int dm2_v1_runtime_get_sound_modes(uint8_t *a, uint8_t *b)
+{
+    const DM2_V1_RuntimeState *rt = &g_dm2_runtime;
+    if (!a || !b || !rt->source_party_valid || !rt->session_snapshot_valid)
+        return 0;
+    *a = rt->source_option_mode_a;
+    *b = rt->source_option_mode_b;
+    return 1;
+}
+
+int dm2_v1_runtime_set_sound_mode(unsigned int bank, unsigned int value)
+{
+    DM2_V1_RuntimeState *rt = &g_dm2_runtime;
+    if (!rt->source_party_valid || !rt->session_snapshot_valid ||
+        bank > 1u || value > 7u) return 0;
+    /* SKWINDOS/dm2byc.cpp:186-199 and dm2byh.cpp:4702-4717. */
+    if (bank == 0u) rt->source_option_mode_a = (uint8_t)value;
+    else rt->source_option_mode_b = (uint8_t)value;
+    return 1;
+}
+
 int dm2_v1_runtime_select_leader_at_position(int relative_position)
 {
     DM2_V1_RuntimeState *rt = &g_dm2_runtime;

@@ -2230,6 +2230,7 @@ typedef struct M11_GameViewState {
     int dm2StartupSaveSelectActive;
     /* DOS end-game menu and the last selected numbered save, plus one. */
     int dm2DosFatalMenuActive;
+    int dm2DosSoundDialogActive;
     int dm2DosLastSaveSlotPlusOne;
     int dm2StartupSaveSelectSelectedRow;
     uint8_t dm2StartupSaveSelectVisibleCount;

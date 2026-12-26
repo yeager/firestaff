@@ -4383,3 +4383,11 @@ separately from the displayed damage field, following SKWINDOS
 commit and are restored on callback rollback. The DOS startup gate verifies
 both callback paths and the lethal-defeat regression verifies processing
 after a seeded pending-wound transfer. These are in-memory fixtures.
+## DM2 DOS sound settings controls
+
+The DOS CHARSHEET sound icon opens a blocking settings dialog. Its two
+independent mode values drive the selected GDAT pictures and the CHARSHEET
+mode bit, following `SKWINDOS/dm2byh.cpp:4659-4719` and
+`dm2byc.cpp:186-199`. The authentic DOS M11 regression clicks both banks,
+checks the selected source picture and closes the dialog. Matched original
+presentation, keyboard input and audible output remain unverified.

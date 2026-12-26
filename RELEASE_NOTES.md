@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Connect the DOS DM2 sound-settings dialog to its two source mode values.
+
 - Preserve queued DM2 hero wounds across GAME_LOAD ownership transfer,
   separately from the displayed damage indicator.
 

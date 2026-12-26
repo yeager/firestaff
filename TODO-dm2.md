@@ -13,11 +13,12 @@ the provisional host wait and Back escape pending source review.
 
 ## DOS character-sheet option state
 
-The first option now derives its pressed state from restored source UI
-modes v1d26a0/2. The remaining v1e100c option bits and v1e101c redraw
-tracking are not yet owned by the runtime. Bind event-table case 13
-transitions before claiming pressed-state and modal parity for all five
-options; verify live mode changes as well as restore.
+The first option derives its pressed state from source UI modes v1d26a0/2.
+The DOS sound dialog now changes both modes from its retail picture controls.
+Verify matched DOS dialog composition, keyboard handling and sound output.
+The remaining v1e100c option bits and v1e101c redraw tracking are not yet
+owned by the runtime. Bind event-table case 13 transitions before claiming
+pressed-state and modal parity for all five options.
 The DOS New Game character-sheet Sleep and dungeon Wake pointer route now
 passes a linked original-media regression. Disk operations, the other
 option modes, pressed pictures and a matched DOS executable trace remain

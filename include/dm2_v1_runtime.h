@@ -1993,6 +1993,9 @@ int dm2_v1_runtime_get_inventory_name_source_state(
 /* Return the source mode-derived CHARSHEET bit 0x10. The event-script bits
  * remain separate until opcode 13 has a live runtime owner. */
 int dm2_v1_runtime_get_charsheet_option_mode_mask(uint16_t *out_mask);
+/* SKWINDOS R_5BFB: the two sound-dialog selections are independent. */
+int dm2_v1_runtime_get_sound_modes(uint8_t *a, uint8_t *b);
+int dm2_v1_runtime_set_sound_mode(unsigned int bank, unsigned int value);
 /* Select the living champion at a source-relative formation position as leader. */
 int dm2_v1_runtime_select_leader_at_position(int relative_position);
 /* SKProject DRAW_PLAYER status selection. A negative index closes the
