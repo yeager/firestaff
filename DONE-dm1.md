@@ -1,3 +1,10 @@
+## Modern mixed encounter at 12×
+
+On PC34 map 2 (28,11,W), the opt-in GL test matched all bytes of the
+3840×2400 canvas with and without material readback. The control kept
+720,144 protected pixels on the source image. Both creature and item
+materials produced visible changes when admitted.
+
 ## Modern Animated Armour
 
 Bob verified 137 closed components in four poses of the owned DM1 study.

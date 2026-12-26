@@ -61,6 +61,9 @@ static int lateral_gpu(void *user,const Dm1ModernScene *scene,
 }
 static int renderCalls, presentCalls, presentSuccess, failPresent, mixedGeometry;
 static int checkUnion,unionPass;
+enum { MIX_SCALE=12, MIX_W=224*MIX_SCALE, MIX_H=136*MIX_SCALE };
+static uint8_t *mixedMaterials;
+static int mixedReadback,mixedPresentOnly;
 static uint8_t unionOwner[224*136],unionCreature[224*136],unionItem[224*136];
 static uint64_t unionCreatureMask,unionItemMask;
 static int render_gpu(void *user,const Dm1ModernScene *scene,
@@ -93,6 +96,20 @@ static int render_gpu(void *user,const Dm1ModernScene *scene,
         }
         unionPass=1;
     }
+    if(mixedMaterials && checkUnion){
+        /* The base CPU reference below has fixed 896x544 buffers. At 12x
+         * use the GL material page and preserve just the object classes. */
+        if(!creatures || !items || frame->width!=MIX_W || frame->height!=MIX_H ||
+           !dm1_modern_gl_adapter_render(user,scene,camera,revision,frame))return 0;
+        if(frame->materialId){
+            for(int i=0;i<MIX_W*MIX_H;i++){
+                unsigned id=frame->materialId[i];
+                mixedMaterials[i]=(id==6u || id==13u)?(uint8_t)id:0;
+            }
+            mixedReadback++;
+        }
+        return 1;
+    }
     if(creatures && items){
         static float hdr[896*544*3],depth[896*544],normal[896*544*3],velocity[896*544*2];
         static uint16_t ids[896*544];
@@ -113,6 +130,7 @@ static int render_present_only(void *user,const Dm1ModernScene *scene,
 {
     if(!frame || frame->hdrRgb || frame->depth || frame->normalXyz ||
        frame->velocityXy || frame->materialId)return 0;
+    if(mixedMaterials)mixedPresentOnly++;
     return render_gpu(user,scene,camera,revision,frame);
 }
 static int present_gpu(void *user,const Dm1ModernScene *scene,
@@ -146,6 +164,76 @@ static uint8_t expected_source(const uint8_t *indexed,const uint8_t *owner,
     return e;
 }
 
+
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+/* Map 2 (28,11,W). Reuse the same adapter and the verified 4x writer
+ * masks. Release both canvases before the separate 12x door test. */
+static int mixed_4k(M11_GameViewState *view,const uint8_t *indexed,
+                    uint8_t palette[256][3])
+{
+    const size_t bytes=320u*200u*MIX_SCALE*MIX_SCALE*4u;
+    uint8_t *reference=malloc(bytes),*native=malloc(bytes);
+    int ok=0;
+    unsigned creatureChanges=0,itemChanges=0,protectedPixels=0;
+    mixedMaterials=malloc(MIX_W*MIX_H);
+    if(!reference || !native || !mixedMaterials)goto done;
+    mixedReadback=mixedPresentOnly=0;
+    /* Warm up the new target before the byte-for-byte comparison. */
+    for(int pass=0;pass<3;pass++){
+        int before=presentSuccess,panel=0;
+        uint64_t creatures=0,items=0;
+        unionPass=0;
+        if(pass==2)dm1_modern_backend_register_present_only(render_present_only,&adapter);
+        if(!M11_Dm1ModernProgressiveComposeAtScale(view,indexed,pass==2?native:reference,
+               bytes,MIX_SCALE,&creatures,&items,&panel) ||
+           creatures!=unionCreatureMask || items!=unionItemMask || panel ||
+           !unionPass || presentSuccess!=before+1)goto done;
+    }
+    if(mixedReadback!=2 || mixedPresentOnly!=1 || memcmp(reference,native,bytes))goto done;
+    /* Keep the same source frame and change only the admission guard.
+     * With Thieves' Eye active, the presenter must retain the original
+     * object pixels. Reuse the readback canvas for this control. */
+    uint16_t eye=view->world.lifecycle.status.thievesEyeCount;
+    view->world.lifecycle.status.thievesEyeCount=1;
+    checkUnion=0;
+    uint64_t rejectedCreatures=UINT64_MAX,rejectedItems=UINT64_MAX;
+    int before=presentSuccess;
+    int overlay=M11_Dm1ModernProgressiveComposeAtScale(view,indexed,reference,bytes,
+                     MIX_SCALE,&rejectedCreatures,&rejectedItems,NULL);
+    view->world.lifecycle.status.thievesEyeCount=eye;
+    checkUnion=1;
+    if(!overlay || rejectedCreatures || rejectedItems || mixedPresentOnly!=2 ||
+       presentSuccess!=before+1)goto done;
+    for(int y=0;y<MIX_H;y++)for(int x=0;x<MIX_W;x++){
+        int sx=x/MIX_SCALE,sy=y/MIX_SCALE,at=sy*224+sx;
+        unsigned c=unionCreature[at],t=unionItem[at],id=mixedMaterials[y*MIX_W+x];
+        int admitted=unionOwner[at] ||
+            (c && (unionCreatureMask & (UINT64_C(1)<<(c-1)))) ||
+            (t && (unionItemMask & (UINT64_C(1)<<(t-1))));
+        size_t pos=((y+33*MIX_SCALE)*320*MIX_SCALE+x)*4u;
+        if(!unionOwner[at]){
+            unsigned expected=expected_source(indexed,unionOwner,sx,sy,
+                x%MIX_SCALE/(MIX_SCALE/2),y%MIX_SCALE/(MIX_SCALE/2));
+            if(memcmp(reference+pos,palette[expected],3) || reference[pos+3]!=255u)goto done;
+            protectedPixels++;
+        }
+        int changed=memcmp(native+pos,reference+pos,3)!=0;
+        if(!admitted && (id || changed))goto done;
+        if(changed){
+            creatureChanges+=id==6u;
+            itemChanges+=id==13u;
+        }
+    }
+    fprintf(stderr,"PC34 mixed 12x changed creature=%u item=%u protected=%u\n",
+            creatureChanges,itemChanges,protectedPixels);
+    ok=creatureChanges && itemChanges && protectedPixels;
+done:
+    dm1_modern_backend_register_present_only(NULL,NULL);
+    free(mixedMaterials);mixedMaterials=NULL;
+    free(native);free(reference);
+    return ok;
+}
+#endif
 
 /* ReDMCSB F0355/F0291, layout-696 C520. Use a real apple record and
  * the real F0038 atlas crop in a controlled champion inventory. */
@@ -641,7 +729,10 @@ int main(void)
             if(!M11_Dm1ModernProgressiveComposeWithObjects(&view,indexed,rgba,sizeof(rgba),
                 &gpuCreatures,&gpuItems))goto done;
             dm1_modern_backend_register_present_only(NULL,NULL);
-            failPresent=0;checkUnion=0;
+            failPresent=0;
+            if(getenv("FIRESTAFF_PROGRESSIVE_TEST_4K") &&
+               !mixed_4k(&view,indexed,palette))goto done;
+            checkUnion=0;
             dm1_modern_backend_register_materials(NULL,NULL);
             dm1_modern_backend_register_present(NULL,NULL);
             dm1_modern_gl_adapter_destroy(&adapter);

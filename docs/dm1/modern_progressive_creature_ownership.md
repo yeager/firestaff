@@ -71,3 +71,17 @@ bitmap verification. The PC34 test exercises an ornamented door and a
 creature at map 5 (18,27,S), checking that the creature changes while the
 door's source pixels remain unchanged. CPU, GPU and forced CPU fallback are
 covered.
+
+## 4K mixed encounter
+
+Set `FIRESTAFF_PROGRESSIVE_TEST_4K=1` for the PC34 progressive GL test
+with `FIRESTAFF_PROGRESSIVE_TEST_GPU=1`. The map 2 (28,11,W) check
+compares the complete 3840×2400 GPU canvas after warm-up with and
+without material readback. The 2688×1632 viewport uses the same
+verified four-mummy and item ownership masks as the 4× check.
+
+The test then enables the Thieves’ Eye admission guard on the same
+source frame. It checks every protected pixel against the independently
+expanded source image and requires visible RGB differences for both
+creature and item materials when the meshes are active. This exercises
+the compositor offscreen. Physical display performance remains unmeasured.

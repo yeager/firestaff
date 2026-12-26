@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Extend the optional Modern DM1 4K regression test to cover four
+  mummies and a floor item together.
+
 - Retain DM2 source creature blits for future Modern scene composition.
 - Restore the Modern DM1 Animated Armour’s plate silhouette and visor tilt.
 
