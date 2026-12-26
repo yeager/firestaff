@@ -2321,7 +2321,7 @@ static struct {
     int allowInscriptions;
     uint8_t pixels[224u * 136u];
     uint8_t bevel[224u * 136u];
-    uint8_t manacleOnWall[224u * 136u];
+    uint8_t fittingOnWall[224u * 136u];
 } s_m11_dm1_modern_wall_ornaments;
 
 static void m11_dm1_modern_wall_color_pixel(const M11_GameViewState *state,
@@ -2334,7 +2334,7 @@ static void m11_dm1_modern_wall_color_pixel(const M11_GameViewState *state,
         size_t at = (size_t)y * 224u + (size_t)x;
         s_m11_dm1_modern_wall_ornaments.pixels[at] = (uint8_t)(pixel + 1u);
         s_m11_dm1_modern_wall_ornaments.bevel[at] = 255u;
-        s_m11_dm1_modern_wall_ornaments.manacleOnWall[at] = 0u;
+        s_m11_dm1_modern_wall_ornaments.fittingOnWall[at] = 0u;
     }
 }
 
@@ -72109,35 +72109,46 @@ static int16_t m11_pc_ornament_height(void* user, const void* bitmap)
     return (int16_t)(bitmap == raster ? raster->height : 136);
 }
 
-/* Read G332 before F0129 palette reduction. C1/C2/C13/C15 identify
- * the raised fittings and rivets. Leave ambiguous dark chain shadows
- * alone. Rows 6..16 carry the timber backing, which must not inherit
- * masonry joints from the wall underneath. */
-static int m11_manacle_height(const M11_AssetSlot *slot, int x, int y)
+static int m11_wall_fitting_supported(const M11_AssetSlot *slot)
 {
-    if ((unsigned)x >= 92u || (unsigned)y >= 52u) return 0;
-    uint8_t c = slot->pixels[y * 92 + x];
+    return (slot->graphicIndex == 332u && slot->width == 92 && slot->height == 52) ||
+           (slot->graphicIndex == 268u && slot->width == 28 && slot->height == 28);
+}
+
+/* Read the native image before F0129 palette reduction. G332 uses
+ * C1/C2/C13/C15 for the iron fittings and rivets. G268 also uses C12
+ * within the hook and screws. Exclude the dark right and lower rim
+ * of its timber plate, except where the hook crosses the bottom. */
+static int m11_wall_fitting_height(const M11_AssetSlot *slot, int x, int y)
+{
+    if ((unsigned)x >= slot->width || (unsigned)y >= slot->height) return 0;
+    uint8_t c = slot->pixels[y * slot->width + x];
+    if (slot->graphicIndex == 268u) {
+        if (x == 27 || (y == 19 && (x < 12 || x > 16))) return 0;
+        if (c == 12u) return 1;
+    }
     return c == 1u || c == 2u || c == 13u || c == 15u;
 }
 
-static uint8_t m11_manacle_bevel(const M11_AssetSlot *slot, int x, int y,
+static uint8_t m11_wall_fitting_bevel(const M11_AssetSlot *slot, int x, int y,
                                 uint16_t flip)
 {
     int right = 0, up = 0;
-    if (slot->graphicIndex != 332u || slot->width != 92 || slot->height != 52)
-        return 255u;
-    if (!m11_manacle_height(slot, x, y)) {
-        uint8_t c = slot->pixels[y * 92 + x];
+    if (!m11_wall_fitting_supported(slot)) return 255u;
+    if (!m11_wall_fitting_height(slot, x, y)) {
+        uint8_t c = slot->pixels[y * slot->width + x];
+        if (slot->graphicIndex == 268u)
+            return c == 3u || c == 5u ? 254u : 255u;
         return y >= 6 && y <= 16 && (c == 3u || c == 5u || c == 12u) ?
             254u : 255u;
     }
     /* Sobel gradient in native space, including clipped neighbours. */
     for (int i = -1; i <= 1; ++i) {
         int weight = i == 0 ? 2 : 1;
-        right += weight * (m11_manacle_height(slot, x-1, y+i) -
-                           m11_manacle_height(slot, x+1, y+i));
-        up += weight * (m11_manacle_height(slot, x+i, y+1) -
-                        m11_manacle_height(slot, x+i, y-1));
+        right += weight * (m11_wall_fitting_height(slot, x-1, y+i) -
+                           m11_wall_fitting_height(slot, x+1, y+i));
+        up += weight * (m11_wall_fitting_height(slot, x+i, y+1) -
+                        m11_wall_fitting_height(slot, x+i, y-1));
     }
     if (flip & 1) right = -right;
     if (flip & 2) up = -up;
@@ -72202,11 +72213,13 @@ static void m11_pc_ornament_blit(void* user, const void* source, void* destinati
                 xyz[1] + y >= 0 && xyz[1] + y < 136;
             if (captured) {
                 size_t at = (size_t)(xyz[1]+y)*224u + (size_t)(xyz[0]+x);
-                /* Save only full-size G332 writes directly over masonry,
-                 * before F0132 ownership replaces the previous writer. */
-                s_m11_dm1_modern_wall_ornaments.manacleOnWall[at] =
-                    r->slot->graphicIndex == 332u && r->slot->width == 92 &&
-                    r->slot->height == 52 && r->width == 92 && r->height == 52 &&
+                /* Save full-size writes directly over masonry before
+                 * F0132 replaces the previous writer. Keep G268's square
+                 * mounting plate crisp and round only its hanging hook. */
+                s_m11_dm1_modern_wall_ornaments.fittingOnWall[at] =
+                    m11_wall_fitting_supported(r->slot) &&
+                    r->width == r->slot->width && r->height == r->slot->height &&
+                    (r->slot->graphicIndex != 268u || iy >= 20u) &&
                     s_m11_dm1_modern_static_ownership.pixels[at] == 1u;
             }
             m11_dm1_modern_static_object_pixel(r->state, xyz[0] + x,
@@ -72217,7 +72230,7 @@ static void m11_pc_ornament_blit(void* user, const void* source, void* destinati
                     size_t at = (size_t)(xyz[1]+y)*224u + (size_t)(xyz[0]+x);
                     s_m11_dm1_modern_wall_ornaments.pixels[at] = (uint8_t)(pixel+1u);
                     s_m11_dm1_modern_wall_ornaments.bevel[at] =
-                        m11_manacle_bevel(r->slot, (int)ix, (int)iy, flip);
+                        m11_wall_fitting_bevel(r->slot, (int)ix, (int)iy, flip);
                 }
             }
         }
@@ -107878,7 +107891,7 @@ static int m11_dm1_modern_static_page_current(const M11_GameViewState *state)
         s_m11_dm1_modern_static_ownership.gameTick == state->world.gameTick;
 }
 
-void M11_GameView_ResolveDm1ModernManacleEdges(
+void M11_GameView_ResolveDm1ModernWallFittingEdges(
     const M11_GameViewState *state, const uint8_t *owner,
     const uint16_t *material, uint8_t *rgba, int scale)
 {
@@ -107890,7 +107903,7 @@ void M11_GameView_ResolveDm1ModernManacleEdges(
         !m11_dm1_english_input_identity(state)) return;
     int width = 224 * scale;
     const uint8_t *ornament = s_m11_dm1_modern_wall_ornaments.pixels;
-    const uint8_t *eligible = s_m11_dm1_modern_wall_ornaments.manacleOnWall;
+    const uint8_t *eligible = s_m11_dm1_modern_wall_ornaments.fittingOnWall;
     for (int y = 1; y < 135; ++y) for (int x = 1; x < 223; ++x) {
         int at = y * 224 + x;
         if (!ornament[at] || !eligible[at] || owner[at]) continue;

@@ -4648,7 +4648,7 @@ ownership_verified:
          !dm1_modern_tonemap_rgba8(&frame, viewport, W * 4, toneExposure)))
         return 0;
     if (scene.sourceWallBevel)
-        M11_GameView_ResolveDm1ModernManacleEdges(view, sourceStaticOwnership,
+        M11_GameView_ResolveDm1ModernWallFittingEdges(view, sourceStaticOwnership,
             frame.materialId, viewport, S);
     if (!M11_Render_ExpandEpxIndexedRGBA(indexed, M11_FB_WIDTH, M11_FB_HEIGHT,
                                          baseComposed, BASE_W * 4)) return 0;

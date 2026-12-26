@@ -65,7 +65,7 @@ static double floor_rgb_mae(const uint8_t owner[224u*136u],
 #ifdef FIRESTAFF_ARROW_GL
 static Dm1ModernGl arrowGl;
 static int arrowGpuCalls;
-static int checkManacleNormals;
+static unsigned expectedMetalSamples;
 static int arrowGpuSuccess;
 static int arrowGpuCorruptWall;
 static int arrowGpuCorruptions;
@@ -73,7 +73,7 @@ static int arrowGpuFail;
 static int arrowGpuMaterialOnlyCalls;
 static int arrowPresentCalls, arrowPresentCuts, arrowPresentFail, arrowPresentContacts;
 static int arrowPresentSuccess, arrowPresentTemporals;
-static int check_manacle_normals(const Dm1ModernScene *scene,const Dm1ModernFrame *out)
+static int check_fitting_normals(const Dm1ModernScene *scene,const Dm1ModernFrame *out)
 {
     if(!scene->sourceWallBevel||!out->normalXyz||out->width!=896||
        out->height!=544)return 0;
@@ -92,7 +92,7 @@ static int check_manacle_normals(const Dm1ModernScene *scene,const Dm1ModernFram
                fabsf(out->normalXyz[3*i+c]-expected[c])>0.002f)return 0;
         checked+=b<254u;
     }
-    return checked==414u*16u;
+    return checked==expectedMetalSamples*16u;
 }
 static int arrow_gpu_render(void *user,const Dm1ModernScene *scene,
     const Dm1ModernCamera *camera,uint64_t revision,Dm1ModernFrame *out)
@@ -101,10 +101,10 @@ static int arrow_gpu_render(void *user,const Dm1ModernScene *scene,
     ++arrowGpuCalls;
     if(!out->hdrRgb&&!out->depth)++arrowGpuMaterialOnlyCalls;
     if(arrowGpuFail)return 0;
-    if(checkManacleNormals&&(!dm1_modern_scene_render(scene,camera,out)||
-        !check_manacle_normals(scene,out)))return 0;
+    if(expectedMetalSamples&&(!dm1_modern_scene_render(scene,camera,out)||
+        !check_fitting_normals(scene,out)))return 0;
     int ok=dm1_modern_gl_render(&arrowGl,scene,camera,out);
-    if(ok&&checkManacleNormals&&!check_manacle_normals(scene,out))return 0;
+    if(ok&&expectedMetalSamples&&!check_fitting_normals(scene,out))return 0;
     if(ok && arrowGpuCorruptWall) {
         for(size_t i=0;i<(size_t)out->width*out->height;i++)
             if(out->materialId[i]==12u) {
@@ -773,8 +773,8 @@ static int probe_wall_temporal_samples(const uint8_t *rgba)
 
 /* Use contrasting color sentinels on the authentic F0107 ownership
  * page. No viewport writes are permitted outside the ornament. */
-static int probe_manacle_edges(M11_GameViewState *s,const uint8_t *owner,
-                               const uint8_t *ornament)
+static int probe_fitting_edges(M11_GameViewState *s,const uint8_t *owner,
+                               const uint8_t *ornament,unsigned expected)
 {
     enum { width=896, height=544, count=width*height };
     static uint16_t ids[count];
@@ -792,7 +792,7 @@ static int probe_manacle_edges(M11_GameViewState *s,const uint8_t *owner,
         s->presentationMode=pass==3?M12_PRESENTATION_V1_ORIGINAL:
             M12_PRESENTATION_V22_MODERN;
         if(pass==4)++s->world.gameTick;
-        M11_GameView_ResolveDm1ModernManacleEdges(s,pass==5?unknown:owner,
+        M11_GameView_ResolveDm1ModernWallFittingEdges(s,pass==5?unknown:owner,
                                                  ids,pixels,4);
         if(pass==4)--s->world.gameTick;
         s->presentationMode=oldMode;
@@ -811,7 +811,7 @@ static int probe_manacle_edges(M11_GameViewState *s,const uint8_t *owner,
                (value!=10&&value!=40))return 0;
             ++changed;
         }
-        if(changed!=(pass?0u:444u))return 0;
+        if(changed!=(pass?0u:expected))return 0;
     }
     return 1;
 }
@@ -829,7 +829,7 @@ static int probe_wall_ornaments(M11_GameViewState *s)
        setenv("FIRESTAFF_DM1_MODERN_SOURCE_SURFACE","1",1)||
        setenv("FIRESTAFF_DM1_MODERN_WALL_ORNAMENTS","1",1))return 0;
     int poses=getenv("FIRESTAFF_DM1_WALL_LUMINANCE_PROBE")||
-        getenv("FIRESTAFF_DM1_WALL_TEMPORAL_PROBE")?4:5;
+        getenv("FIRESTAFF_DM1_WALL_TEMPORAL_PROBE")?4:6;
     for(int pose=0;pose<poses;pose++) {
         unsigned opaque=0,mismatch=0;
         /* This controlled source pose has no closed door in the GPU view. */
@@ -837,35 +837,45 @@ static int probe_wall_ornaments(M11_GameViewState *s)
             s->world.party.mapX=1;s->world.party.mapY=13;
             s->world.party.direction=3;
         }
-        if(pose==4) {
-            s->world.party.mapIndex=s->world.newPartyMapIndex=4;
-            s->world.party.mapX=28;s->world.party.mapY=10;
+        int hook=pose==5;
+        if(pose>=4) {
+            s->world.party.mapIndex=s->world.newPartyMapIndex=hook?0:4;
+            s->world.party.mapX=hook?11:28;
+            s->world.party.mapY=hook?6:10;
             s->world.party.direction=1;
         }
         M11_GameView_Draw(s,frame,320,200);
-        if(pose==4) {
+        if(pose>=4) {
             /* Use the original fully lit map palette for the material check. */
             uint8_t palette6[256][3];
             if(!dm1_viewport_3d_build_pc34_indexed_palette_for_map(0,
-                &s->world.dungeon->maps[4],palette6)||
+                &s->world.dungeon->maps[s->world.party.mapIndex],palette6)||
                 M11_Render_SetIndexedPaletteRgb6(palette6)!=M11_RENDER_OK)return 0;
         }
         if(!M11_GameView_CopyDm1ModernStaticOwnership(s,owner,sizeof(owner))||
            !M11_GameView_CopyDm1ModernWallOrnamentsRgba(s,rgba,sizeof(rgba),
                 &opaque))return 0;
-        if(pose==4) {
+        if(pose>=4) {
             static uint8_t bevel[224u*136u];
-            const M11_AssetSlot *slot=M11_AssetLoader_Load(&s->assetLoader,332u);
-            if(!slot||slot->width!=92||slot->height!=52||opaque!=1618u||
+            unsigned graphic=hook?268u:332u;
+            const M11_AssetSlot *slot=M11_AssetLoader_Load(&s->assetLoader,graphic);
+            if(!slot||slot->width!=(hook?28:92)||slot->height!=(hook?28:52)||
+               opaque!=(hook?490u:1618u)||
                !M11_GameView_CopyDm1ModernWallBevel(s,bevel,sizeof(bevel)))return 0;
             unsigned raised=0,sloped=0,timber=0;
             for(int y=0;y<136;++y)for(int x=0;x<224;++x){
                 int at=y*224+x;
-                int c=x>=66&&x<158&&y>=38&&y<90?
-                    slot->pixels[(y-38)*92+x-66]:10;
+                int sx=x-(hook?98:66),sy=y-(hook?36:38);
+                int c=sx>=0&&sy>=0&&sx<slot->width&&sy<slot->height?
+                    slot->pixels[sy*slot->width+sx]:10;
+                int metal=c==1||c==2||c==13||c==15;
+                int wood=sy>=6&&sy<=16&&(c==3||c==5||c==12);
+                if(hook){
+                    wood=c==3||c==5;
+                    metal=(metal||c==12)&&sx<27&&(sy!=19||(sx>=12&&sx<=16));
+                }
                 if((rgba[4*at+3]!=0)!=(c!=10)||
-                   (bevel[at]<254u)!=(c==1||c==2||c==13||c==15)||
-                   (bevel[at]==254u)!=(y>=44&&y<=54&&(c==3||c==5||c==12)))return 0;
+                   (bevel[at]<254u)!=metal||(bevel[at]==254u)!=wood)return 0;
                 timber+=bevel[at]==254u;
                 raised+=bevel[at]<254u;
                 sloped+=bevel[at]<254u&&bevel[at]!=0x44u;
@@ -873,9 +883,10 @@ static int probe_wall_ornaments(M11_GameViewState *s)
             ++s->world.gameTick;
             int stale=M11_GameView_CopyDm1ModernWallBevel(s,bevel,sizeof(bevel));
             --s->world.gameTick;
-            if(stale||raised!=414u||!sloped||!timber||
-               !probe_manacle_edges(s,owner,rgba))return 0;
-            fprintf(stderr,"G332 raised=%u sloped=%u timber=%u\n",raised,sloped,timber);
+            if(stale||raised!=(hook?152u:414u)||!sloped||timber!=(hook?285u:721u)||
+               !probe_fitting_edges(s,owner,rgba,hook?24u:444u))return 0;
+            fprintf(stderr,"G%u raised=%u sloped=%u timber=%u\n",
+                    graphic,raised,sloped,timber);
         }
         if(pose==3) {
             /* The source page must expire before another draw at a new pose. */
@@ -984,10 +995,10 @@ static int probe_wall_ornaments(M11_GameViewState *s)
                    setenv("FIRESTAFF_DM1_MODERN_GPU","1",1))return 0;
                 dm1_modern_backend_register(arrow_gpu_render,NULL);
                 s->presentationMode=M12_PRESENTATION_V22_MODERN;
-                checkManacleNormals=pose==4;
+                expectedMetalSamples=hook?152u:pose==4?414u:0u;
                 int gpu=M11_MainLoop_TestPresentDm1ModernScene(s,frame)&&
                     M11_MainLoop_TestCopyDm1ModernMaterialIds(ids,448u*272u);
-                checkManacleNormals=0;
+                expectedMetalSamples=0;
                 s->presentationMode=mode;
                 fprintf(stderr,"WALL_GPU admitted=%d calls=%d->%d success=%d->%d\n",
                         gpu,calls,arrowGpuCalls,success,arrowGpuSuccess);

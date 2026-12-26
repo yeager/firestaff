@@ -75,3 +75,17 @@ corner sample's original color. No alpha, material, depth or source
 framebuffer changes are made. A 4× source-scale probe checks 444
 affected samples at 148 convex corners and rejects stale frames,
 Original mode, unknown neighbours and competing native materials.
+
+## Front hook
+
+The 28×28 PC34 G268 hook uses the same guarded material path. Native
+colors 3 and 5 mark the timber plate. The iron mask includes color 12
+in the screws and hook, with the right and bottom rim of the plate
+excluded. These material assignments interpret the original image.
+The full-size corner pass operates only below the plate, from row 20.
+The side graphic G267 and unverified views retain their prior rendering.
+
+The fully lit original-media probe uses map 0 at (11, 6) facing east.
+It checks all 490 opaque samples, including 152 metal and 285 timber
+samples. Eight corners soften across 24 native samples at 4×. The
+same stale-page and competing-writer controls apply to both fittings.

@@ -1,3 +1,9 @@
+## Modern front wall hook
+
+Verified all 490 opaque PC34 G268 samples at map 0 (11, 6) facing east.
+CPU and OpenGL preserve the mask while shading the timber and iron
+separately. Only the hanging part receives inward corner filtering.
+
 ## Modern manacle edges
 
 The full-size PC34 G332 outline now softens inward on verified wall

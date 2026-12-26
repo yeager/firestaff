@@ -14,6 +14,9 @@
 
 - Separate the Modern DM1 Rockpile’s moving stones and timber during
   its lightning attack.
+- Give the front wall hook in Modern DM1 separate iron and timber
+  shading and soften its curved tip on verified PC34 views.
+
 - Soften stair-step edges on full-size wall manacles in Modern DM1
   wherever the original wall remains visible beside them.
 
