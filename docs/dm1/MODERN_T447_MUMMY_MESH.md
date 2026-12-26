@@ -22,3 +22,17 @@ through the CPU path with the exact source mask and unchanged HUD. The
 prototype remains opt-in because it covers one front pose and does not
 provide authored Mummy anatomy or multi-angle source parity. Software GL
 fixture timings are not a full gameplay frame budget.
+
+`FIRESTAFF_DM1_MODERN_T447_ANATOMY_MESH=1` additionally places the
+procedural Y-up Mummy anatomy inside the existing authenticated T447 mesh
+gate. The silhouette plane remains behind it and the same screen-space G613
+alpha test clips every anatomical fragment. Per-vertex bandage, body, and
+shadow roughness and color modulate the source art. This is a fixed front
+pose prototype; it does not claim matching anatomy for other views.
+
+An original PC34 T447 hidden-GL host run made one successful GPU call with
+zero Mummy mask mismatches and no HUD changes. The anatomy opt-in changed
+6,204 displayed RGB pixels against the thin-mesh capture. An injected GPU
+callback failure made one call, then used the CPU renderer with zero mask
+mismatches and no HUD changes. Captures used private local media and are not
+stored in Git.

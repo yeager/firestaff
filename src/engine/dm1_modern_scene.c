@@ -1295,8 +1295,14 @@ int dm1_modern_postprocess(Dm1ModernFrame *frame,float *scratch,
    }
   }
   if(blurStrength>0.0f){
-   float vx=limit((frame->velocityXy[i*2]-settings->motionJitterX)*blurStrength,-8.0f,8.0f);
-   float vy=limit((frame->velocityXy[i*2+1]-settings->motionJitterY)*blurStrength,-8.0f,8.0f);
+   float rawX=frame->velocityXy[i*2]-settings->motionJitterX;
+   float rawY=frame->velocityXy[i*2+1]-settings->motionJitterY;
+   /* A point outside the previous camera frustum has no valid shutter
+    * segment. Its sentinel projection must not become an eight-pixel smear. */
+   int valid=isfinite(rawX)&&isfinite(rawY)&&
+       fabsf(rawX)<=frame->width&&fabsf(rawY)<=frame->height;
+   float vx=valid?limit(rawX*blurStrength,-8.0f,8.0f):0.0f;
+   float vy=valid?limit(rawY*blurStrength,-8.0f,8.0f):0.0f;
    if(settings->motionBlurQuality&&fmaxf(fabsf(vx),fabsf(vy))>0.01f){
     static const float weights[5]={0.125f,0.25f,0.25f,0.25f,0.125f};
     for(k=-2;k<=2;k++){
