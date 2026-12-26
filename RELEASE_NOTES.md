@@ -8,6 +8,8 @@
 
 - Separate the Modern DM1 Rockpile’s moving stones and timber during
   its lightning attack.
+- Give the front-facing DM1 manacles raised fittings and keep stone
+  joints off their wooden backing in supported Modern PC34 views.
 
 - Articulate the Modern DM1 Rockpile’s stones and timber to reveal its
   eye and lightning arcs during the attack.

@@ -193,6 +193,9 @@ typedef struct Dm1ModernScene {
     int sourceWallLuminance; /* Calibrate source-owned wall ornament shading. */
     int sourceWallTemporal; /* Reject changed source ornament luminance in history. */
     int sourceDoorLuminance; /* Calibrate authenticated panel preview shading. */
+    /* Optional packed 224x136 G332 relief. Nibbles encode right and up
+     * slopes biased by four. 254 is timber, 255 is the ordinary wall. */
+    const uint8_t *sourceWallBevel;
 } Dm1ModernScene;
 
 /* Build a bounded, per-owner luminance modulation page from the indexed

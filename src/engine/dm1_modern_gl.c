@@ -387,13 +387,14 @@ static const char fragment_shader[]=
  " if(sourceSmoothSurfaces==1&&abs(n.y)<0.5&&rise>=vDepth*(0.5/64.0))\n"
  "  uv=cameraXZ+(uv-cameraXZ)*(0.5/rise);\n"
  " n=vec3(0,owner==2?1.0:-1.0,0);}}\n"
- " vec4 ornamentSample=vec4(0);\n"
+ " vec4 ornamentSample=vec4(0);float bevel=255.0;\n"
  " if(sourceOrnamentActive==1&&vSpriteLayer<0.0&&(sourceMaterial<=2.0||sourceMaterial==7.0)){\n"
  " ivec2 pixel=sourcePixel();\n"
  " ornamentSample=texelFetch(sourceOrnamentMap,pixel,0);\n"
  " if(ornamentSample.a>0.5){\n"
  " if(sourceSmoothSurfaces==1){int owner=int(texelFetch(sourceSurfaceMap,pixel,0).r*255.0+0.5);\n"
  "  vec2 at=vec2(gl_FragCoord.x,viewportSize.y-gl_FragCoord.y)*vec2(224.0,136.0)/viewportSize-vec2(0.5);\n"
+ "  bevel=round(texelFetch(sourceSurfaceMap,pixel,0).a*255.0);\n"
  "  ornamentSample=smoothSource(sourceOrnamentMap,at,owner,true); }\n"
  " sourceMaterial=12.0;sourceColor=vec3(1);\n"
  " if(abs(n.y)>0.5){vec2 d=cameraXZ-vWorldPosition.xz;\n"
@@ -435,7 +436,9 @@ static const char fragment_shader[]=
  " texture(meshDetailMap,vModelPosition.xy*12.0).rgb*w.z;\n"
  " mapNormal=normalize(vec3((detail.rg*2.0-1.0)*meshDetailStrength*0.25,1.0));}\n"
  " vec3 tangent=abs(n.y)>0.5?vec3(1,0,0):(abs(n.x)>0.5?vec3(0,0,1):vec3(1,0,0));\n"
- " vec3 bitangent=cross(n,tangent); n=normalize(tangent*mapNormal.x+bitangent*mapNormal.y+n*mapNormal.z);\n"
+ " if(bevel<254.0){vec2 slope=(vec2(mod(bevel,16.0),floor(bevel/16.0))-4.0)*0.06;\n"
+ " n=normalize(n+vec3(n.z*slope.x,slope.y,-n.x*slope.x));}\n"
+ " else if(bevel==255.0)n=normalize(tangent*mapNormal.x+cross(n,tangent)*mapNormal.y+n*mapNormal.z);\n"
  " vec3 l=normalize(lightDirection); vec3 h=normalize(v+l);\n"
  " float rough=clamp((vSpriteLayer< -1.5||vTint< -1.5)?vProperties.x:texture(roughnessMaps,vec3(uv,layer)).r,0.04,1.0);\n"
  " if(vTint< -1.5&&vSpriteLayer>=0.0&&meshDetailStrength>0.0){\n"
@@ -444,7 +447,9 @@ static const char fragment_shader[]=
  " if(vSpriteLayer< -1.5)rough=clamp(rough*(1.0+(detail.b*2.0-1.0)*meshDetailStrength*0.4),0.04,1.0);\n"
  " float normalVariance=max(0.0,1.0-dot(mapNormal,mapNormal));\n"
  " rough=pow(clamp(pow(rough,4.0)+normalVariance*0.25,0.00000256,1.0),0.25);\n"
- " float metal=clamp(vProperties.y,0.0,1.0); vec3 base=(vSpriteLayer< -1.5||vTint< -1.5)?vColor:sourceColor*albedo;\n"
+ " float metal=clamp(vProperties.y,0.0,1.0);if(bevel<254.0){rough=0.52;metal=0.25;}\n"
+ " else if(bevel==254.0){rough=0.82;metal=0.0;}\n"
+ " vec3 base=(vSpriteLayer< -1.5||vTint< -1.5)?vColor:sourceColor*albedo;\n"
  " if(vTint< -6.5&&vSpriteLayer>=0.0){\n"
  "  if((stoneGrainMask&1)!=0&&meshDetailStrength>0.0)\n"
  "   base*=1.0+meshDetailStrength*(texture(roughnessMaps,vec3(vUv,0.0)).a-0.5);}\n"
@@ -2109,14 +2114,15 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
   g->ActiveTexture(GL_TEXTURE0+10);
   g->BindTexture(GL_TEXTURE_2D,state->sourceSurface);
   g->PixelStorei(GL_UNPACK_ALIGNMENT,1);
-  if(scene->sourceSurfaceLuminance){
+  if(scene->sourceSurfaceLuminance||scene->sourceWallBevel){
    uint8_t packed[224u*136u*4u];
    for(int row=0;row<136;row++)for(int col=0;col<224;col++){
     size_t at=(size_t)row*scene->sourceSurfaceOwnerStride+col;
     size_t dst=((size_t)row*224u+col)*4u;
     packed[dst]=scene->sourceSurfaceOwner[at];
     packed[dst+1u]=scene->sourceSurfaceDetail?scene->sourceSurfaceDetail[at]:128u;
-    packed[dst+2u]=scene->sourceSurfaceLuminance[at];packed[dst+3u]=255u;
+    packed[dst+2u]=scene->sourceSurfaceLuminance?scene->sourceSurfaceLuminance[at]:0u;
+    packed[dst+3u]=scene->sourceWallBevel?scene->sourceWallBevel[dst/4u]:255u;
    }
    g->TexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,224,136,0,GL_RGBA,GL_UNSIGNED_BYTE,packed);
   }else if(scene->sourceSurfaceDetail){

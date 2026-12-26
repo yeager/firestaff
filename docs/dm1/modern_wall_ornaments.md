@@ -43,3 +43,24 @@ Set it to `all` to check all three poses on the hidden OpenGL backend.
 The GL source-surface path also supplies the virtual boundary wall when a
 corridor meets the edge of the renderer grid, matching ReDMCSB DUNGEON.C
 F0151. Overlapping source cutouts remain guarded.
+
+## Front manacles
+
+On admitted Modern PC34 views, the 92×52 G332 source image supplies
+the mask for the manacles. Native colors 1, 2, 13 and 15 mark raised
+metal fittings. A 3×3 Sobel gradient tilts their normals by at most
+0.24 per axis. The plank uses colors 3, 5 and 12 on native rows 6–16
+and a flat rough finish so wall joints cannot show through it. These
+material choices are visual interpretations of the original palette.
+Ambiguous dark accents keep the previous wall lighting.
+
+The F0107 blit binds each sample after clipping and palette mapping.
+Later writers and stale pages invalidate relief alongside the original
+ornament mask. The source colors, depth and material ID remain unchanged.
+The CPU and OpenGL paths use the same packed slopes. The side view,
+progressive fallback and opt-in wall calibration paths remain unchanged.
+
+The original-media wall probe includes a controlled fully lit view on
+map 4 at (28, 10) facing east. It checks all 1,618 opaque source pixels,
+414 metal samples and 721 timber samples. The GPU probe checks both
+backends at the native 896×544 viewport against the expected normals.

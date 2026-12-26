@@ -4256,7 +4256,14 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
             view, sourceStaticOwnership, sizeof(sourceStaticOwnership))) {
         scene.sourceSurfaceOwner = sourceStaticOwnership;
         scene.sourceSurfaceOwnerStride = 224u;
-        if (sourceWallBound) scene.sourceWallOrnamentsRgba = sourceWallRgba;
+        if (sourceWallBound) {
+            static uint8_t bevel[224u * 136u];
+            scene.sourceWallOrnamentsRgba = sourceWallRgba;
+            if (scene.sourceSmoothSurfaces && !scene.sourceWallLuminance &&
+                !scene.sourceWallTemporal &&
+                M11_GameView_CopyDm1ModernWallBevel(view, bevel, sizeof(bevel)))
+                scene.sourceWallBevel = bevel;
+        }
         sourceSurfaceBound = 1;
         if (getenv("FIRESTAFF_DM1_MODERN_SOURCE_DETAIL") &&
             strcmp(getenv("FIRESTAFF_DM1_MODERN_SOURCE_DETAIL"), "1") == 0) {

@@ -3888,6 +3888,9 @@ int M11_GameView_CopyDm1ModernProgressiveOwnership(
 int M11_GameView_CopyDm1ModernWallOrnamentsRgba(
     const M11_GameViewState *state, uint8_t *rgba, size_t capacity,
     unsigned int *outOpaqueCount);
+/* Returns true only for a current source page with visible G332 relief. */
+int M11_GameView_CopyDm1ModernWallBevel(
+    const M11_GameViewState *state, uint8_t *bevel, size_t capacity);
 int M11_GameView_CopyDm1FloorItemDrawProjectedRgba(
     M11_GameViewState* state, unsigned int ordinal,
     M11_Dm1FloorItemHostPresentationReceipt* outReceipt,

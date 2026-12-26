@@ -2320,6 +2320,7 @@ static struct {
     int invalid;
     int allowInscriptions;
     uint8_t pixels[224u * 136u];
+    uint8_t bevel[224u * 136u];
 } s_m11_dm1_modern_wall_ornaments;
 
 static void m11_dm1_modern_wall_color_pixel(const M11_GameViewState *state,
@@ -2328,8 +2329,11 @@ static void m11_dm1_modern_wall_color_pixel(const M11_GameViewState *state,
     if (s_m11_dm1_modern_wall_ornaments.owner != state ||
         x < 0 || x >= 224 || y < 0 || y >= 136) return;
     if (pixel >= 16u) s_m11_dm1_modern_wall_ornaments.invalid = 1;
-    else s_m11_dm1_modern_wall_ornaments.pixels[(size_t)y * 224u + (size_t)x] =
-        (uint8_t)(pixel + 1u);
+    else {
+        size_t at = (size_t)y * 224u + (size_t)x;
+        s_m11_dm1_modern_wall_ornaments.pixels[at] = (uint8_t)(pixel + 1u);
+        s_m11_dm1_modern_wall_ornaments.bevel[at] = 255u;
+    }
 }
 
 static int m11_dm1_modern_general_static_capture(const M11_GameViewState *state)
@@ -72103,6 +72107,41 @@ static int16_t m11_pc_ornament_height(void* user, const void* bitmap)
     return (int16_t)(bitmap == raster ? raster->height : 136);
 }
 
+/* Read G332 before F0129 palette reduction. C1/C2/C13/C15 identify
+ * the raised fittings and rivets. Leave ambiguous dark chain shadows
+ * alone. Rows 6..16 carry the timber backing, which must not inherit
+ * masonry joints from the wall underneath. */
+static int m11_manacle_height(const M11_AssetSlot *slot, int x, int y)
+{
+    if ((unsigned)x >= 92u || (unsigned)y >= 52u) return 0;
+    uint8_t c = slot->pixels[y * 92 + x];
+    return c == 1u || c == 2u || c == 13u || c == 15u;
+}
+
+static uint8_t m11_manacle_bevel(const M11_AssetSlot *slot, int x, int y,
+                                uint16_t flip)
+{
+    int right = 0, up = 0;
+    if (slot->graphicIndex != 332u || slot->width != 92 || slot->height != 52)
+        return 255u;
+    if (!m11_manacle_height(slot, x, y)) {
+        uint8_t c = slot->pixels[y * 92 + x];
+        return y >= 6 && y <= 16 && (c == 3u || c == 5u || c == 12u) ?
+            254u : 255u;
+    }
+    /* Sobel gradient in native space, including clipped neighbours. */
+    for (int i = -1; i <= 1; ++i) {
+        int weight = i == 0 ? 2 : 1;
+        right += weight * (m11_manacle_height(slot, x-1, y+i) -
+                           m11_manacle_height(slot, x+1, y+i));
+        up += weight * (m11_manacle_height(slot, x+i, y+1) -
+                        m11_manacle_height(slot, x+i, y-1));
+    }
+    if (flip & 1) right = -right;
+    if (flip & 2) up = -up;
+    return (uint8_t)((right + 4) + 16 * (up + 4));
+}
+
 static void m11_pc_ornament_blit(void* user, const void* source, void* destination,
     const int16_t xyz[4], int16_t source_x, int16_t source_y,
     int16_t source_width, int16_t destination_width, int16_t transparent, uint16_t flip)
@@ -72136,9 +72175,9 @@ static void m11_pc_ornament_blit(void* user, const void* source, void* destinati
     for (int y = 0; y < xyz[3]; ++y) for (int x = 0; x < xyz[2]; ++x) {
         int sx = source_x + ((flip & 1) ? xyz[2]-1-x : x);
         int sy = source_y + ((flip & 2) ? xyz[3]-1-y : y);
-        unsigned char pixel = r->slot->pixels[
-            ((dy/2+(unsigned int)sy*dy)>>6)*r->slot->width +
-            ((dx/2+(unsigned int)sx*dx)>>6)];
+        unsigned ix = (dx/2+(unsigned int)sx*dx)>>6;
+        unsigned iy = (dy/2+(unsigned int)sy*dy)>>6;
+        unsigned char pixel = r->slot->pixels[iy*r->slot->width + ix];
         if (r->palette) pixel = r->palette[pixel & 15];
         if (r->inscriptionCapture && r->inscriptionCapture->valid) {
             size_t captureAt = (size_t)y * M11_DM1_VIEWPORT_INSCRIPTION_PIXEL_SIDE + (size_t)x;
@@ -72162,9 +72201,12 @@ static void m11_pc_ornament_blit(void* user, const void* source, void* destinati
                 xyz[0] + x >= 0 && xyz[0] + x < 224 &&
                 xyz[1] + y >= 0 && xyz[1] + y < 136) {
                 if (pixel >= 16u) s_m11_dm1_modern_wall_ornaments.invalid = 1;
-                else s_m11_dm1_modern_wall_ornaments.pixels[
-                        (size_t)(xyz[1] + y) * 224u + (size_t)(xyz[0] + x)] =
-                        (uint8_t)(pixel + 1u);
+                else {
+                    size_t at = (size_t)(xyz[1]+y)*224u + (size_t)(xyz[0]+x);
+                    s_m11_dm1_modern_wall_ornaments.pixels[at] = (uint8_t)(pixel+1u);
+                    s_m11_dm1_modern_wall_ornaments.bevel[at] =
+                        m11_manacle_bevel(r->slot, (int)ix, (int)iy, flip);
+                }
             }
         }
     }
@@ -107822,6 +107864,23 @@ static int m11_dm1_modern_static_page_current(const M11_GameViewState *state)
         s_m11_dm1_modern_static_ownership.partyY == state->world.party.mapY &&
         s_m11_dm1_modern_static_ownership.direction == state->world.party.direction &&
         s_m11_dm1_modern_static_ownership.gameTick == state->world.gameTick;
+}
+
+int M11_GameView_CopyDm1ModernWallBevel(
+    const M11_GameViewState *state, uint8_t *bevel, size_t capacity)
+{
+    int found = 0;
+    if (!bevel || capacity < 224u * 136u ||
+        !m11_dm1_modern_static_page_current(state) ||
+        s_m11_dm1_modern_wall_ornaments.owner != state ||
+        s_m11_dm1_modern_wall_ornaments.invalid ||
+        !m11_dm1_english_input_identity(state)) return 0;
+    for (size_t i = 0; i < 224u * 136u; ++i) {
+        bevel[i] = s_m11_dm1_modern_wall_ornaments.pixels[i] ?
+            s_m11_dm1_modern_wall_ornaments.bevel[i] : 255u;
+        found |= bevel[i] != 255u;
+    }
+    return found;
 }
 
 int M11_GameView_CopyDm1ModernWallOrnamentsRgba(

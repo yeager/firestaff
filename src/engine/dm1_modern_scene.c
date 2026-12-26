@@ -1542,6 +1542,20 @@ static int render_columns(const Dm1ModernScene *s,const Dm1ModernCamera *camera,
      wallMaterial.normal=s->materials[0].normal;
      wallMaterial.roughnessMap=s->materials[0].roughnessMap;
      wallMaterial.roughness=s->materials[0].roughness;
+     if(s->sourceWallBevel){
+      unsigned b=s->sourceWallBevel[(size_t)(py/sourceScale)*224u+px/sourceScale];
+      if(b!=255u){
+       if(b!=254u){
+        float right=((int)(b&15u)-4)*0.06f,up=((int)(b>>4)-4)*0.06f;
+        float nx=n[0];
+        n[0]+=n[2]*right;n[2]-=nx*right;n[1]+=up;unit(n);
+       }
+       wallMaterial.normal=(Dm1ModernTexture){0};
+       wallMaterial.roughnessMap=(Dm1ModernTexture){0};
+       wallMaterial.roughness=b==254u?0.82f:0.52f;
+       wallMaterial.metallic=b==254u?0.0f:0.25f;
+      }
+     }
      override=&wallMaterial;
     }
     shade(s,material,n,view,position,u,v,distance,pointShadowValues,
@@ -1722,6 +1736,7 @@ int dm1_modern_scene_prepare_lateral(const Dm1ModernScene *scene,
  workspace->sourceSurfaceOwner=NULL;
  workspace->sourceSurfaceOwnerStride=0;
  workspace->sourceWallOrnamentsRgba=NULL;
+ workspace->sourceWallBevel=NULL;
  workspace->sourceSurfaceDetail=NULL;
  workspace->sourceSurfaceLuminance=NULL;
  workspace->sourceWallLuminance=0;

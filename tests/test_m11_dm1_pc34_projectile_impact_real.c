@@ -65,6 +65,7 @@ static double floor_rgb_mae(const uint8_t owner[224u*136u],
 #ifdef FIRESTAFF_ARROW_GL
 static Dm1ModernGl arrowGl;
 static int arrowGpuCalls;
+static int checkManacleNormals;
 static int arrowGpuSuccess;
 static int arrowGpuCorruptWall;
 static int arrowGpuCorruptions;
@@ -72,6 +73,27 @@ static int arrowGpuFail;
 static int arrowGpuMaterialOnlyCalls;
 static int arrowPresentCalls, arrowPresentCuts, arrowPresentFail, arrowPresentContacts;
 static int arrowPresentSuccess, arrowPresentTemporals;
+static int check_manacle_normals(const Dm1ModernScene *scene,const Dm1ModernFrame *out)
+{
+    if(!scene->sourceWallBevel||!out->normalXyz||out->width!=896||
+       out->height!=544)return 0;
+    unsigned checked=0;
+    for(int i=0;i<896*544;++i){
+        unsigned b=scene->sourceWallBevel[(i/896/4)*224+(i%896)/4];
+        if(b==255u)continue;
+        float right=b==254u?0:((int)(b&15u)-4)*0.06f;
+        float up=b==254u?0:((int)(b>>4)-4)*0.06f;
+        /* Facing east, the wall faces -X and screen right is +Z. */
+        float length=sqrtf(1+right*right+up*up);
+        float expected[3]={-1/length,up/length,right/length};
+        if(out->materialId[i]!=12u)return 0;
+        for(int c=0;c<3;c++)
+            if(!isfinite(out->normalXyz[3*i+c])||
+               fabsf(out->normalXyz[3*i+c]-expected[c])>0.002f)return 0;
+        checked+=b<254u;
+    }
+    return checked==414u*16u;
+}
 static int arrow_gpu_render(void *user,const Dm1ModernScene *scene,
     const Dm1ModernCamera *camera,uint64_t revision,Dm1ModernFrame *out)
 {
@@ -79,7 +101,10 @@ static int arrow_gpu_render(void *user,const Dm1ModernScene *scene,
     ++arrowGpuCalls;
     if(!out->hdrRgb&&!out->depth)++arrowGpuMaterialOnlyCalls;
     if(arrowGpuFail)return 0;
+    if(checkManacleNormals&&(!dm1_modern_scene_render(scene,camera,out)||
+        !check_manacle_normals(scene,out)))return 0;
     int ok=dm1_modern_gl_render(&arrowGl,scene,camera,out);
+    if(ok&&checkManacleNormals&&!check_manacle_normals(scene,out))return 0;
     if(ok && arrowGpuCorruptWall) {
         for(size_t i=0;i<(size_t)out->width*out->height;i++)
             if(out->materialId[i]==12u) {
@@ -758,17 +783,54 @@ static int probe_wall_ornaments(M11_GameViewState *s)
        setenv("FIRESTAFF_DM1_MODERN_GENERAL_STATIC_OWNERSHIP","1",1)||
        setenv("FIRESTAFF_DM1_MODERN_SOURCE_SURFACE","1",1)||
        setenv("FIRESTAFF_DM1_MODERN_WALL_ORNAMENTS","1",1))return 0;
-    for(int pose=0;pose<4;pose++) {
+    int poses=getenv("FIRESTAFF_DM1_WALL_LUMINANCE_PROBE")||
+        getenv("FIRESTAFF_DM1_WALL_TEMPORAL_PROBE")?4:5;
+    for(int pose=0;pose<poses;pose++) {
         unsigned opaque=0,mismatch=0;
         /* This controlled source pose has no closed door in the GPU view. */
         if(pose==3) {
             s->world.party.mapX=1;s->world.party.mapY=13;
             s->world.party.direction=3;
         }
+        if(pose==4) {
+            s->world.party.mapIndex=s->world.newPartyMapIndex=4;
+            s->world.party.mapX=28;s->world.party.mapY=10;
+            s->world.party.direction=1;
+        }
         M11_GameView_Draw(s,frame,320,200);
+        if(pose==4) {
+            /* Use the original fully lit map palette for the material check. */
+            uint8_t palette6[256][3];
+            if(!dm1_viewport_3d_build_pc34_indexed_palette_for_map(0,
+                &s->world.dungeon->maps[4],palette6)||
+                M11_Render_SetIndexedPaletteRgb6(palette6)!=M11_RENDER_OK)return 0;
+        }
         if(!M11_GameView_CopyDm1ModernStaticOwnership(s,owner,sizeof(owner))||
            !M11_GameView_CopyDm1ModernWallOrnamentsRgba(s,rgba,sizeof(rgba),
                 &opaque))return 0;
+        if(pose==4) {
+            static uint8_t bevel[224u*136u];
+            const M11_AssetSlot *slot=M11_AssetLoader_Load(&s->assetLoader,332u);
+            if(!slot||slot->width!=92||slot->height!=52||opaque!=1618u||
+               !M11_GameView_CopyDm1ModernWallBevel(s,bevel,sizeof(bevel)))return 0;
+            unsigned raised=0,sloped=0,timber=0;
+            for(int y=0;y<136;++y)for(int x=0;x<224;++x){
+                int at=y*224+x;
+                int c=x>=66&&x<158&&y>=38&&y<90?
+                    slot->pixels[(y-38)*92+x-66]:10;
+                if((rgba[4*at+3]!=0)!=(c!=10)||
+                   (bevel[at]<254u)!=(c==1||c==2||c==13||c==15)||
+                   (bevel[at]==254u)!=(y>=44&&y<=54&&(c==3||c==5||c==12)))return 0;
+                timber+=bevel[at]==254u;
+                raised+=bevel[at]<254u;
+                sloped+=bevel[at]<254u&&bevel[at]!=0x44u;
+            }
+            ++s->world.gameTick;
+            int stale=M11_GameView_CopyDm1ModernWallBevel(s,bevel,sizeof(bevel));
+            --s->world.gameTick;
+            if(stale||raised!=414u||!sloped||!timber)return 0;
+            fprintf(stderr,"G332 raised=%u sloped=%u timber=%u\n",raised,sloped,timber);
+        }
         if(pose==3) {
             /* The source page must expire before another draw at a new pose. */
             s->world.party.direction=(s->world.party.direction+1)&3;
@@ -828,14 +890,15 @@ static int probe_wall_ornaments(M11_GameViewState *s)
                         if(!rendered)return 0;
                     }
                     presented=M11_Render_GetPresentedRGBA(&width,&height);
-                    if(!presented||width!=640||height!=400)return 0;
+                    if(!presented||width!=1280||height!=800)return 0;
                     for(int y=0;y<272;y++)for(int x=0;x<448;x++){
                         size_t at=(size_t)y*448u+x;
                         if(pass)changed+=(calibratedIds[at]==12u)!=(ids[at]==12u);
                         if(ids[at]!=12u)continue;
-                        size_t pixel=((size_t)(y+66)*640u+x)*4u;
+                        size_t pixel=((size_t)(2*y+133)*1280u+(size_t)(2*x+1))*4u;
+                        size_t original=((size_t)(y+66)*640u+(size_t)x)*4u;
                         for(int c=0;c<3;c++)
-                            error[pass]+=(unsigned)abs((int)presented[pixel+c]-classic[pixel+c]);
+                            error[pass]+=(unsigned)abs((int)presented[pixel+c]-classic[original+c]);
                         if(!pass)channels+=3;
                     }
                 }
@@ -852,14 +915,14 @@ static int probe_wall_ornaments(M11_GameViewState *s)
                 if(!restored)return 0;
             }
 #ifdef FIRESTAFF_ARROW_GL
-            if(pose==3&&getenv("FIRESTAFF_DM1_WALL_ORNAMENT_GPU_PROBE")) {
-                static uint8_t cpuPresented[640u*400u*4u];
+            if(pose>=3&&getenv("FIRESTAFF_DM1_WALL_ORNAMENT_GPU_PROBE")) {
+                static uint8_t cpuPresented[1280u*800u*4u];
                 SDL_Window *window;
                 SDL_GLContext context;
                 int presentedW=0,presentedH=0;
                 const uint8_t *presented=M11_Render_GetPresentedRGBA(
                     &presentedW,&presentedH);
-                if(!presented||presentedW!=640||presentedH!=400)return 0;
+                if(!presented||presentedW!=1280||presentedH!=800)return 0;
                 memcpy(cpuPresented,presented,sizeof(cpuPresented));
                 int calls=arrowGpuCalls,success=arrowGpuSuccess;
                 if(!SDL_Init(SDL_INIT_VIDEO)||
@@ -870,26 +933,28 @@ static int probe_wall_ornaments(M11_GameViewState *s)
                 window=SDL_CreateWindow("Wall ornament source",448,272,
                     SDL_WINDOW_OPENGL|SDL_WINDOW_HIDDEN);
                 if(!window||!(context=SDL_GL_CreateContext(window))||
-                   !dm1_modern_gl_create(&arrowGl,448,272)||
+                   !dm1_modern_gl_create(&arrowGl,896,544)||
                    !SDL_GL_MakeCurrent(window,context)||
                    setenv("FIRESTAFF_DM1_MODERN_GPU","1",1))return 0;
                 dm1_modern_backend_register(arrow_gpu_render,NULL);
                 s->presentationMode=M12_PRESENTATION_V22_MODERN;
+                checkManacleNormals=pose==4;
                 int gpu=M11_MainLoop_TestPresentDm1ModernScene(s,frame)&&
                     M11_MainLoop_TestCopyDm1ModernMaterialIds(ids,448u*272u);
+                checkManacleNormals=0;
                 s->presentationMode=mode;
                 fprintf(stderr,"WALL_GPU admitted=%d calls=%d->%d success=%d->%d\n",
                         gpu,calls,arrowGpuCalls,success,arrowGpuSuccess);
                 if(!gpu||arrowGpuCalls!=calls+1||arrowGpuSuccess!=success+1)
                     return 0;
                 presented=M11_Render_GetPresentedRGBA(&presentedW,&presentedH);
-                if(!presented||presentedW!=640||presentedH!=400)return 0;
+                if(!presented||presentedW!=1280||presentedH!=800)return 0;
                 unsigned error=0,channels=0;
                 for(int y=0;y<272;y++)for(int x=0;x<448;x++) {
                     size_t at=(size_t)(y/2)*224u+(size_t)(x/2);
                     mismatch+=(ids[(size_t)y*448u+x]==12u)!=(rgba[at*4u+3u]!=0);
                     if(rgba[at*4u+3u]) {
-                        size_t screen=((size_t)(y+66)*640u+(size_t)x)*4u;
+                        size_t screen=((size_t)(2*y+133)*1280u+(size_t)(2*x+1))*4u;
                         for(int c=0;c<3;c++) {
                             int delta=(int)presented[screen+c]-cpuPresented[screen+c];
                             error+=(unsigned)abs(delta);channels++;
@@ -916,14 +981,15 @@ static int probe_wall_ornaments(M11_GameViewState *s)
                         s->presentationMode=mode;
                         if(!rendered||arrowGpuSuccess!=successes+1)return 0;
                         presented=M11_Render_GetPresentedRGBA(&presentedW,&presentedH);
-                        if(!presented||presentedW!=640||presentedH!=400)return 0;
+                        if(!presented||presentedW!=1280||presentedH!=800)return 0;
                         for(int y=0;y<272;y++)for(int x=0;x<448;x++){
                             size_t at=(size_t)(y/2)*224u+(size_t)(x/2);
-                            size_t pixel=((size_t)(y+66)*640u+x)*4u;
+                            size_t pixel=((size_t)(2*y+133)*1280u+(size_t)(2*x+1))*4u;
+                            size_t original=((size_t)(y+66)*640u+(size_t)x)*4u;
                             gpuChanged+=(ids[(size_t)y*448u+x]==12u)!=(rgba[at*4u+3u]!=0);
                             if(!rgba[at*4u+3u])continue;
                             for(int c=0;c<3;c++)
-                                gpuError[pass]+=(unsigned)abs((int)presented[pixel+c]-classic[pixel+c]);
+                                gpuError[pass]+=(unsigned)abs((int)presented[pixel+c]-classic[original+c]);
                             if(!pass)gpuChannels+=3;
                         }
                     }

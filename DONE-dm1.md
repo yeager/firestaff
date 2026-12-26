@@ -1,3 +1,10 @@
+## Modern wall manacles
+
+Verified original PC34 G332 at map 4 (28, 10) facing east. CPU and GL
+preserve the full ornament mask. The plank no longer inherits stone
+joints and the iron fittings use source-derived bevels. The focused
+wall probe also checks stale pages and the existing calibration modes.
+
 ## Modern open chest contents
 
 Verified C537–C544 against the first PC34 chest. Five food slots use
