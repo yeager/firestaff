@@ -1,5 +1,9 @@
 # Unreleased development notes
 
+- Add an opt-in GPU Mummy silhouette extrusion for the original PC34 T447
+  pose. Its source mask and CPU fallback are verified. Other poses retain
+  the existing presentation.
+
 - Reduce native Modern GPU readback to material IDs when GPU presentation
   can finish the frame. Failed presentation rerenders and revalidates the
   CPU scene. A controlled original-PC34 probe measures both paths.

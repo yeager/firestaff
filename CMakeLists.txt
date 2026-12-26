@@ -8108,11 +8108,14 @@ file(GLOB CSB_V2_SOURCES CONFIGURE_DEPENDS "src/csb/csb_v2_*.c" "src/csb/csb_v22
 list(REMOVE_ITEM CSB_V2_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/src/csb/csb_v22_shapes.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/csb/csb_v2_vfx_particles.c"
-    "${CMAKE_CURRENT_SOURCE_DIR}/src/csb/csb_v2_lighting_dynamic.c")
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/csb/csb_v2_lighting_dynamic.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/csb/csb_v22_mummy_mesh.c")
+add_library(firestaff_mummy_mesh STATIC src/csb/csb_v22_mummy_mesh.c)
+target_include_directories(firestaff_mummy_mesh PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 if(CSB_V2_SOURCES)
     add_library(firestaff_csb_v2 STATIC ${CSB_V2_SOURCES})
     target_include_directories(firestaff_csb_v2 PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-    target_link_libraries(firestaff_csb_v2 PUBLIC firestaff_m10 m)
+    target_link_libraries(firestaff_csb_v2 PUBLIC firestaff_m10 firestaff_mummy_mesh m)
     if(NOT MSVC)
         target_compile_options(firestaff_csb_v2 PRIVATE -Wall -Wextra -O2)
     endif()
