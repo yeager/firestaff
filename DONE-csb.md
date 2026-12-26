@@ -1,3 +1,21 @@
+## CSB Modern wooden shield
+
+ReDMCSB DUNGEON.C G0237 identifies C06 subtype 30 as the wooden
+shield. F31 G0209 selects graphic 509, a 70x20 floor aspect. The
+editable Bob model interprets it as a shallow oval projection of a
+wooden shield with a metal rim, studs and handle. The floor and
+projectile passes share its mesh and palette-based PBR textures.
+
+The Bob export reproduced byte for byte. Local geometry and texture
+tests and the original F31E/J dimension test passed. Hardware and
+Mesa viewport probes passed for both editions, including the flying
+shield. The controlled capture exposed plank overhang and strong
+color banding, which were reduced before the final test.
+
+The shield shape, wood grain and flight angle remain interpretations.
+Other shield identities and most armour still use the source aspect
+path and need separate material and geometry review.
+
 ## CSB Modern flying food
 
 F31 C10 subtypes 29–36 now share the floor food meshes in the

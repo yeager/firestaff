@@ -25,6 +25,7 @@
 #include "csb_v22_sword.h"
 #include "csb_v22_waterskin.h"
 #include "csb_v22_amulet.h"
+#include "csb_v22_wooden_shield.h"
 #include "csb_v1_viewport_pc34_compat.h"
 
 #include <stdlib.h>
@@ -126,7 +127,11 @@ typedef struct CSB_V22_GLViewportState {
     uint8_t food_color[8][CSB_V22_CHEST_TEXTURE_BYTES];
     uint8_t food_detail[8][CSB_V22_CHEST_TEXTURE_BYTES];
     float *potion_template, *round_potion_template, *scroll_template, *coin_template;
-    float *key_template, *waterskin_template, *amulet_template;
+    float *key_template, *waterskin_template, *amulet_template, *wooden_shield_template;
+    int wooden_shield_vertex_count, wooden_shield_texture_valid;
+    uint64_t wooden_shield_texture_id;
+    uint8_t wooden_shield_color[CSB_V22_CHEST_TEXTURE_BYTES];
+    uint8_t wooden_shield_detail[CSB_V22_CHEST_TEXTURE_BYTES];
     int amulet_vertex_count, amulet_texture_valid;
     uint64_t amulet_texture_id;
     uint8_t amulet_color[CSB_V22_CHEST_TEXTURE_BYTES];
@@ -220,6 +225,7 @@ void csb_v22_gl_viewport_close(CSB_V22_GLViewport *viewport)
     free(state->scroll_template);
     free(state->coin_template);
     free(state->key_template);
+    free(state->wooden_shield_template);
     free(state->sword_template);
     free(state->dagger_template);
     free(state->axe_template);
@@ -335,6 +341,43 @@ static void place_small_object(CSB_V22_ActorPacket *packet, const float *shape,
         } else v[2] += z;
         v[0] += x;
     }
+}
+
+static int prepare_wooden_shield(CSB_V22_GLViewportState *state, int flying,
+    float x, float z, const uint8_t palette[16][3],
+    CSB_V22_ActorPacket *packet, CSB_V22_GLActorDraw *draw)
+{
+    const size_t capacity = CSB_V22_ACTOR_PACKET_MAX_VERTICES * 8u;
+    if (!state->wooden_shield_template) {
+        state->wooden_shield_template = malloc(capacity * sizeof(float));
+        if (!state->wooden_shield_template ||
+            !csb_v22_wooden_shield_build(state->wooden_shield_template, capacity,
+                &state->wooden_shield_vertex_count)) {
+            free(state->wooden_shield_template);
+            state->wooden_shield_template = NULL;
+            return 0;
+        }
+    }
+    if (!state->wooden_shield_texture_valid) {
+        if (!csb_v22_wooden_shield_textures(palette, state->wooden_shield_color,
+                state->wooden_shield_detail, sizeof(state->wooden_shield_color)) ||
+            ++state->next_texture_id == 0) return 0;
+        state->wooden_shield_texture_id = state->next_texture_id;
+        state->wooden_shield_texture_valid = 1;
+    }
+    place_small_object(packet, state->wooden_shield_template,
+        state->wooden_shield_vertex_count, flying, x, z);
+    packet->extended_shape_id = UINT32_C(0x57534844) + (unsigned)!!flying;
+    draw->packet = packet;
+    draw->rgba = state->wooden_shield_color;
+    draw->detail_rgba = state->wooden_shield_detail;
+    draw->rgba_size = sizeof(state->wooden_shield_color);
+    draw->detail_size = sizeof(state->wooden_shield_detail);
+    draw->texture_id = state->wooden_shield_texture_id;
+    draw->width = CSB_V22_CHEST_TEXTURE_WIDTH;
+    draw->height = CSB_V22_CHEST_TEXTURE_HEIGHT;
+    draw->metallic_bands = 6u;
+    return 1;
 }
 
 static int prepare_key_or_scroll(CSB_V22_GLViewportState *state, int scroll,
@@ -994,6 +1037,7 @@ static int prepare_scene_actors(
         memset(state->key_texture_valid, 0, sizeof(state->key_texture_valid));
         state->waterskin_texture_valid = 0;
         state->amulet_texture_valid = 0;
+        state->wooden_shield_texture_valid = 0;
         memset(state->shared_texture_valid, 0, sizeof(state->shared_texture_valid));
         for (slot = 0; slot < CSB_V22_VIEWPORT_CREATURE_ASPECTS; ++slot)
             if (state->creature_aspects[slot])
@@ -1051,6 +1095,16 @@ static int prepare_scene_actors(
             if (group->type == 10 && group->object_subtype == 1 &&
                 native_graphic == 505) {
                 if (!prepare_amulet_or_skin(state, 1, 0, actor_x, actor_z,
+                        active_palette_rgb6, &state->actor_packets[count],
+                        &draws[count])) return -1;
+                draws[count].actor_key =
+                    (((uint32_t)group->handle & 0x3fffu) << 2) | 1u;
+                ++count;
+                continue;
+            }
+            if (group->type == 6 && group->object_subtype == 30 &&
+                native_graphic == 509) {
+                if (!prepare_wooden_shield(state, 0, actor_x, actor_z,
                         active_palette_rgb6, &state->actor_packets[count],
                         &draws[count])) return -1;
                 draws[count].actor_key =
@@ -1243,8 +1297,7 @@ static int prepare_scene_actors(
                 ++count;
                 continue;
             }
-            if (group->type == 8 && group->object_subtype >= 0 &&
-                group->object_subtype <= 20 &&
+            if (group->type == 8 && group->object_subtype <= 20 &&
                 native_graphic == (group->object_subtype <= 5 ? 566 :
                                    group->object_subtype <= 15 ? 501 :
                                    group->object_subtype <= 19 ? 567 : 579)) {
@@ -1428,6 +1481,16 @@ static int prepare_scene_actors(
                             object.thing_type == 10 && object.subtype_index >= 17,
                             1, actor_x, actor_z, active_palette_rgb6,
                             &state->actor_packets[count], &draws[count])) return -1;
+                    draws[count].actor_key =
+                        (((uint32_t)group->handle & 0x3fffu) << 2) | 1u;
+                    ++count;
+                    continue;
+                }
+                if (object.thing_type == 6 && object.subtype_index == 30 &&
+                    native_graphic == 509) {
+                    if (!prepare_wooden_shield(state, 1, actor_x, actor_z,
+                            active_palette_rgb6, &state->actor_packets[count],
+                            &draws[count])) return -1;
                     draws[count].actor_key =
                         (((uint32_t)group->handle & 0x3fffu) << 2) | 1u;
                     ++count;

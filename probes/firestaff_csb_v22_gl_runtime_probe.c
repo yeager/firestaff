@@ -6490,13 +6490,16 @@ int main(int argc, char **argv)
                 projectile.projectile_slot = 0x2800u;
                 static const int subtypes[] = {
                     6, 7, 8, 9, 17, 0, 26, 27, 28, 1, 2, 3,
-                    29, 30, 31, 32, 33, 34, 35, 36
+                    29, 30, 31, 32, 33, 34, 35, 36, 30
                 };
                 for (int variant = 0; variant < (int)(sizeof(subtypes)/sizeof(subtypes[0])); ++variant) {
                     int subtype = subtypes[variant];
                     int scroll = variant == 5;
+                    int shield = variant == 20;
                     int old_base7 = dungeon.thing_data_bases[7];
                     int old_count7 = dungeon.thing_type_counts[7];
+                    int old_base6 = dungeon.thing_data_bases[6];
+                    int old_count6 = dungeon.thing_type_counts[6];
                     expanded[old_size + 3] = 0x28u;
                     projectile.projectile_slot = 0x2800u;
                     if (scroll) {
@@ -6505,11 +6508,17 @@ int main(int argc, char **argv)
                         expanded[old_size + 3] = 0x1cu; /* C07 */
                         projectile.projectile_slot = 0x1c00u;
                     }
+                    if (shield) {
+                        dungeon.thing_data_bases[6] = old_size + 8;
+                        dungeon.thing_type_counts[6] = 1;
+                        expanded[old_size + 3] = 0x18u; /* C06 */
+                        projectile.projectile_slot = 0x1800u;
+                    }
                     size_t visible = 0;
                     expanded[old_size + 10] = (uint8_t)subtype;
                     if (!csb_v22_scene_projectile_object_pc34(
                             &projectile, runtime, &object) ||
-                        object.thing_type != (scroll ? 7 : 10) ||
+                        object.thing_type != (scroll ? 7 : shield ? 6 : 10) ||
                         object.subtype_index != (scroll ? 0 : subtype)) {
                         fprintf(stderr, "Flying small object %d source rejected\n", variant);
                         goto cleanup;
@@ -6530,9 +6539,14 @@ int main(int argc, char **argv)
                         fprintf(stderr, "Flying small object %d visible=%zu\n", variant, visible);
                         goto cleanup;
                     }
+                    if (shield && !write_capture(
+                            getenv("FIRESTAFF_CSB_V22_WOODEN_SHIELD_CAPTURE"), first))
+                        goto cleanup;
                     printf("CSB Modern flying small object %d: visible=%zu\n", variant, visible);
                     dungeon.thing_data_bases[7] = old_base7;
                     dungeon.thing_type_counts[7] = old_count7;
+                    dungeon.thing_data_bases[6] = old_base6;
+                    dungeon.thing_type_counts[6] = old_count6;
                 }
                 group[1] = 0x38u;
                 dungeon.thing_data_bases[10] = old_base10;
