@@ -201,6 +201,7 @@ int csb_v22_gl_presenter_draw(
     /* The F31 source page remains the caller's fallback for Original mode,
      * unsupported editions and rejected source scenes. */
     if (!modern_enabled || !profile || !runtime || scale < 1 || scale > 4 ||
+        runtime->variant_id != profile->variant_id ||
         (profile->variant_id != CSB_V1_VARIANT_FMTOWNS_EN &&
          profile->variant_id != CSB_V1_VARIANT_FMTOWNS_JA)) {
         csb_v22_gl_presenter_close(presenter);

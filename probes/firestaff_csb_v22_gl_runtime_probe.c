@@ -1593,6 +1593,20 @@ int main(int argc, char **argv)
             }
             csb_v22_gl_presenter_close(&presenter);
             if (composed) {
+                CSB_V1_VariantId saved_variant = runtime->variant_id;
+                memcpy(frame, bridged, frame_bytes);
+                runtime->variant_id = profile->variant_id ==
+                    CSB_V1_VARIANT_FMTOWNS_EN ? CSB_V1_VARIANT_FMTOWNS_JA :
+                                               CSB_V1_VARIANT_FMTOWNS_EN;
+                composed = !csb_v22_gl_presenter_draw(
+                    &presenter, 1, 2, 0, profile, runtime, palette,
+                    initial_palette, page, sizeof(page), 320, bridged,
+                    frame_bytes, FRAME_W * 4, &viewport_quads) &&
+                    !presenter.bridge.session.state &&
+                    memcmp(frame, bridged, frame_bytes) == 0;
+                runtime->variant_id = saved_variant;
+            }
+            if (composed) {
                 uint8_t padded_page[327 * 200];
                 uint8_t *scaled = (uint8_t *)malloc((320 * 4 * 4 + 12) * 800u);
                 int origin_x, origin_y;
