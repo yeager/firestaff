@@ -1,4 +1,4 @@
-/* Exercise the four reviewed PC34 food identities on both rasterizers. */
+/* Exercise the eight reviewed PC34 food identities on both rasterizers. */
 #include "dm1_modern_item_mesh.h"
 #include "dm1_modern_scene.h"
 #include "dm1_modern_source_occlusion.h"
@@ -56,7 +56,7 @@ static unsigned render(unsigned type,int occlude)
 }
 int main(void)
 {
- static const unsigned graphics[]={526,527,524,525,571,570,504,566};
+ static const unsigned graphics[]={526,527,524,525,570,569,504,565};
 #ifdef DM1_FOOD_RENDER_GL
  SDL_Window *window;SDL_GLContext context;
  if(!SDL_Init(SDL_INIT_VIDEO)){
@@ -80,7 +80,7 @@ int main(void)
   junk[0].type=(unsigned char)type;
   if(!dm1_modern_item_identity(&things,thing,(int)graphics[i],&actualType,&actualSubtype)||
      actualType!=THING_TYPE_JUNK||actualSubtype!=type||
-     dm1_modern_item_identity(&things,thing,(int)graphics[(i+1)%4],&actualType,&actualSubtype)||
+     dm1_modern_item_identity(&things,thing,(int)graphics[(i+1)%8],&actualType,&actualSubtype)||
      dm1_modern_item_identity(&things,(unsigned short)(thing|1u),(int)graphics[i],
                              &actualType,&actualSubtype))return 4;
   if(dm1_item_sprite_index(THING_TYPE_JUNK,(int)type)!=graphics[i]||
@@ -88,7 +88,7 @@ int main(void)
   unsigned full=render(type,0),clipped=render(type,1);
   if(full<20||!clipped||clipped>=full)return 2;
  }
- if(dm1_modern_item_import(THING_TYPE_JUNK,28)||
+ if(dm1_modern_item_import(THING_TYPE_JUNK,25)||
     dm1_modern_item_import(THING_TYPE_JUNK,37)||
     dm1_modern_item_import(THING_TYPE_JUNK,52)||
     dm1_modern_item_import(THING_TYPE_CONTAINER,29))return 3;

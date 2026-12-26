@@ -47,13 +47,16 @@ static const unsigned char kObjectInfoAspect[180] = {
     71,70,5,66,15,15,58,59,59,79,63,64,72,73,74,75,77,78,74,41
 };
 
+/* ReDMCSB DUNVIEW.C:1423-1508 (MEDIA720), F0115:4854-4857.
+ * G0209 column one selects native graphics. Column two reserves extra
+ * derived cache slots for flipped images. G499 is the alcove chest. */
 static const unsigned char kObjectAspectFirstNative[85] = {
      0,  2,  3,  4,  5,  6,  7,  8,  9, 10, 11, 12, 13, 14, 15, 16,
     17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32,
     33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48,
     49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64,
-    65, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 82,
-    84, 85, 86, 87, 88
+    65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80,
+    81, 82, 83, 84, 85
 };
 
 int dm1_item_aspect_index(int thingType, int subtype) {

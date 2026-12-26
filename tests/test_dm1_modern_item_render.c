@@ -48,7 +48,7 @@ static int render(int clipped,unsigned *coverage)
 #ifdef DM1_ITEM_CHEST_TEST
  p.sourceItemType=THING_TYPE_CONTAINER;p.sourceItemSubtype=0;p.sourceItemFacing=3;
 #elif defined(DM1_ITEM_RED_POTION_TEST)
- p.sourceItemType=THING_TYPE_POTION;p.sourceItemSubtype=0;p.sourceItemFacing=3;
+ p.sourceItemType=THING_TYPE_POTION;p.sourceItemSubtype=16;p.sourceItemFacing=3;
 #endif
  p.x=p.previousX=7.0f;p.z=p.previousZ=6.5f;p.width=0.8f;p.height=1.0f;
  p.sourceMaskX=0;p.sourceMaskY=33;
@@ -108,7 +108,7 @@ int main(void)
 #endif
 #if defined(DM1_ITEM_RED_POTION_TEST)
  {
-  const DM1ModernItemImport *potion=dm1_modern_item_import(THING_TYPE_POTION,0);
+  const DM1ModernItemImport *potion=dm1_modern_item_import(THING_TYPE_POTION,16);
   unsigned used=0;
   if(!dm1_modern_item_import_valid(potion)||potion->materialCount!=3)return 1;
   for(unsigned i=0;i<potion->rest->vertexCount;i++){
@@ -123,8 +123,8 @@ int main(void)
  }
 #endif
 #if defined(DM1_ITEM_RED_POTION_TEST)
- if(!dm1_modern_item_import_valid(dm1_modern_item_import(THING_TYPE_POTION,0))||
-    dm1_modern_item_import(THING_TYPE_POTION,5)!=dm1_modern_item_import(THING_TYPE_POTION,0)||
+ if(!dm1_modern_item_import_valid(dm1_modern_item_import(THING_TYPE_POTION,16))||
+    dm1_modern_item_import(THING_TYPE_POTION,19)!=dm1_modern_item_import(THING_TYPE_POTION,16)||
     dm1_modern_item_import(THING_TYPE_POTION,6)||
 #elif defined(DM1_ITEM_CHEST_TEST)
  if(!dm1_modern_item_import_valid(dm1_modern_item_import(THING_TYPE_CONTAINER,0))||

@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Correct 32 DM1 item mappings. The completed Firestaff, silver coin and
+  halter could display creature graphics on the dungeon floor.
+
 - Render the Modern DM1 Mummy with softer linen detail and a raised-hand
   strike pose. The legs retain a fixed split stance.
 

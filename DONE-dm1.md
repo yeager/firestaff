@@ -1,3 +1,12 @@
+## PC34 native floor item identities
+
+Corrected the last 20 G0209 native offsets for 32 G0237 object rows.
+Verified all 85 offsets and 180 aspect assignments against ReDMCSB,
+then loaded G564–583 from the original PC34 archive. Updated the
+Modern red flask binding to match the four G567 bomb subtypes.
+The [graphics comparison](docs/dm1/greatstone_graphics_reference.md)
+records the edition differences and the limits of the metadata check.
+
 ## Modern floor and ceiling projection
 
 When a PC34 floor or ceiling pixel covers a vertical face, the Modern

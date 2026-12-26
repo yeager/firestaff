@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Bake original smooth food models for PC34 junk types 29 through 32.
+"""Bake original smooth food models for PC34 junk types 29 through 36.
 
 F0115 uses G526 apple, G527 corn, G524 bread, G525 cheese,
-G571 screamer slice, G570 worm round, G504 drumstick and G566 dragon steak.
+G570 screamer slice, G569 worm round, G504 drumstick and G565 dragon steak.
 The source outlines and colors guide these authored volumetric models.
 """
 import argparse
