@@ -23,7 +23,24 @@
 #include "dm1_v1_center_door_render_pc34_compat.h"
 #ifdef FIRESTAFF_T447_GL
 #include "dm1_modern_gl.h"
+#include "dm1_modern_backend_registry.h"
 #include <SDL3/SDL.h>
+#include <stdlib.h>
+static int mummyMeshGpuCalls, mummyMeshGpuSuccess, mummyMeshGpuScene;
+static int mummy_mesh_gpu_render(void *user, const Dm1ModernScene *scene,
+    const Dm1ModernCamera *camera, uint64_t revision, Dm1ModernFrame *frame)
+{
+    Dm1ModernGl *gl = (Dm1ModernGl *)user;
+    (void)revision;
+    ++mummyMeshGpuCalls;
+    for (int i = 0; i < scene->primitiveCount; ++i)
+        mummyMeshGpuScene += scene->primitives[i].sourceMummyExtrusion != 0;
+    if (getenv("FIRESTAFF_DM1_T447_MUMMY_MESH_FORCE_GPU_FAIL")) return 0;
+    int ok = dm1_modern_gl_upload_materials(gl, scene) &&
+        dm1_modern_gl_render(gl, scene, camera, frame);
+    mummyMeshGpuSuccess += ok;
+    return ok;
+}
 #endif
 
 #include <stdio.h>
@@ -459,6 +476,7 @@ static int verify_t447_frame_gpu(const Dm1ModernScene *scene,
     unsigned long long ldrError = 0;
     unsigned nonfinite = 0;
     unsigned sourceClassMismatch = 0;
+    unsigned meshDepthChanged = 0, meshNormalChanged = 0;
     clock_t start;
     int ok = 0;
     int stage = 0;
@@ -496,6 +514,14 @@ static int verify_t447_frame_gpu(const Dm1ModernScene *scene,
         if (id == 14) ++counts[1];
         if (id == 13) ++counts[2];
         if (id == 6) ++counts[3];
+        if (scene->primitiveCount > 0 &&
+            scene->primitives[0].sourceMummyExtrusion && id == 6) {
+            meshDepthChanged += fabsf(frame.depth[i] - cpu->depth[i]) > 0.001f;
+            meshNormalChanged += fabsf(frame.normalXyz[i * 3] -
+                cpu->normalXyz[i * 3]) > 0.05f ||
+                fabsf(frame.normalXyz[i * 3 + 2] -
+                    cpu->normalXyz[i * 3 + 2]) > 0.05f;
+        }
         if ((id == 15 || id == 14 || id == 13 || id == 6 ||
              expected == 15 || expected == 14 ||
              expected == 13 || expected == 6) && id != expected)
@@ -557,11 +583,18 @@ static int verify_t447_frame_gpu(const Dm1ModernScene *scene,
            hdrError / (N * 3.0),
            (double)ldrError / (N * 3.0), nonfinite,
            1000.0 * (double)(clock() - start) / (CLOCKS_PER_SEC * 20.0));
+    if (scene->primitiveCount > 0 &&
+        scene->primitives[0].sourceMummyExtrusion)
+        printf("T447 Mummy mesh depth_changed=%u normal_changed=%u\n",
+               meshDepthChanged, meshNormalChanged);
     ok = !nonfinite && (strict != 2 || (counts[0] == 438u * 4u &&
         counts[1] == 240u && counts[2] == 16u &&
         counts[3] == 1880u * 4u && !mismatches)) &&
         (strict != 1 || (counts[0] == 4916u * 4u && counts[1] == 240u &&
-        counts[2] == 16u && counts[3] == 1880u * 4u && !mismatches));
+        counts[2] == 16u && counts[3] == 1880u * 4u && !mismatches)) &&
+        (!scene->primitiveCount || !scene->primitives[0].sourceMummyExtrusion ||
+         fabsf(camera->yawRadians - 1.570796327f) < 0.1f ||
+         (meshDepthChanged && meshNormalChanged));
 done:
     if (!ok) fprintf(stderr, "Modern GL diagnostic stage=%d: %s\n",
                      stage, SDL_GetError());
@@ -1554,6 +1587,8 @@ static int verify_public_mummy_modern_art_probe(M11_GameViewState* state)
             &camera, 1.0f, receipt.destinationX, receipt.destinationY,
             SW, SH, 10, &texture, &primitive) ||
         !dm1_modern_scene_add_primitive(scene, &primitive)) goto done;
+    if (getenv("FIRESTAFF_DM1_T447_MUMMY_MESH_PROBE"))
+        scene->primitives[0].sourceMummyExtrusion = 1u;
     if (compositeProbe) {
         unsigned short doorThing = F0511_DUNGEON_GetSquareFirstThing_Compat(
             state->world.dungeon, state->world.things, 1, 6, 1);
@@ -1745,6 +1780,14 @@ static int verify_public_mummy_modern_art_probe(M11_GameViewState* state)
     if (frameSceneProbe && !verify_t447_frame_gpu(scene, &camera, &modern,
             1, NULL))
         goto done;
+    if (frameSceneProbe && scene->primitives[0].sourceMummyExtrusion) {
+        Dm1ModernCamera sideCamera = camera;
+        sideCamera.yawRadians -= 0.25f;
+        sideCamera.previousYawRadians = sideCamera.yawRadians;
+        if (!dm1_modern_scene_render(scene, &sideCamera, &modern) ||
+            !verify_t447_frame_gpu(scene, &sideCamera, &modern, 0, NULL) ||
+            !dm1_modern_scene_render(scene, &camera, &modern)) goto done;
+    }
 #endif
     beforeOverlay = malloc((size_t)W * H * 4u);
     if (!beforeOverlay) goto done;
@@ -2255,6 +2298,12 @@ static int capture_t447_live_modern(M11_GameViewState *state,
     unsigned floorChannels = 0;
     unsigned hudChanged = 0;
     unsigned int mummyW = 0, mummyH = 0;
+#ifdef FIRESTAFF_T447_GL
+    Dm1ModernGl meshGl = {0};
+    SDL_Window *meshWindow = NULL;
+    SDL_GLContext meshContext = NULL;
+    int meshHostProbe = getenv("FIRESTAFF_DM1_T447_MUMMY_MESH_HOST_PROBE") != NULL;
+#endif
     int width = 0, height = 0, ok = 0, stage = 0;
     int oldMode;
     char imagePath[1024], classicPath[1024];
@@ -2284,8 +2333,47 @@ static int capture_t447_live_modern(M11_GameViewState *state,
             indexed, SW, SH, classic, W * 4) ||
         M11_Render_PresentRGBA(classic, W, H) != M11_RENDER_OK ||
         !M11_Screenshot_CapturePresentedRGBA(captureDir, classicPath,
-            (int)sizeof(classicPath)) ||
-        !M11_MainLoop_TestPresentDm1ModernScene(state, indexed)) goto done;
+            (int)sizeof(classicPath))) goto done;
+#ifdef FIRESTAFF_T447_GL
+    if (meshHostProbe) {
+        if (!SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3) ||
+            !SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 3) ||
+            !SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK,
+                SDL_GL_CONTEXT_PROFILE_CORE)) goto done;
+        meshWindow = SDL_CreateWindow("T447 Mummy mesh host", 448, 272,
+            SDL_WINDOW_OPENGL | SDL_WINDOW_HIDDEN);
+        if (!meshWindow || !(meshContext = SDL_GL_CreateContext(meshWindow)) ||
+            !dm1_modern_gl_create(&meshGl, 448, 272)) goto done;
+        mummyMeshGpuCalls = mummyMeshGpuSuccess = mummyMeshGpuScene = 0;
+        dm1_modern_backend_register(mummy_mesh_gpu_render, &meshGl);
+    }
+#endif
+    if (!M11_MainLoop_TestPresentDm1ModernScene(state, indexed)) goto done;
+#ifdef FIRESTAFF_T447_GL
+    if (meshHostProbe) {
+        uint16_t *ids = malloc(448u * 272u * sizeof(*ids));
+        unsigned maskMismatch = 0;
+        int forceFail = getenv("FIRESTAFF_DM1_T447_MUMMY_MESH_FORCE_GPU_FAIL") != NULL;
+        printf("T447 Mummy mesh host GPU calls=%d success=%d mesh=%d\n",
+               mummyMeshGpuCalls, mummyMeshGpuSuccess, mummyMeshGpuScene);
+        if (!ids || !mummyMeshGpuCalls || !mummyMeshGpuScene ||
+            (!forceFail && !mummyMeshGpuSuccess) ||
+            (forceFail && mummyMeshGpuSuccess) ||
+            !M11_MainLoop_TestCopyDm1ModernMaterialIds(ids, 448u * 272u)) {
+            free(ids); goto done;
+        }
+        for (int y = 0; y < 272; ++y) for (int x = 0; x < 448; ++x) {
+            int sx = x / 2 - 80, sy = y / 2 - 29;
+            int source = sx >= 0 && sx < 64 && sy >= 0 && sy < 82 &&
+                mummyRgba[((size_t)sy * 64u + (size_t)sx) * 4u + 3u] != 0;
+            maskMismatch += (ids[(size_t)y * 448u + (size_t)x] == 6u) != source;
+        }
+        printf("T447 Mummy mesh host mask_mismatch=%u forced_fallback=%d\n",
+               maskMismatch, forceFail);
+        free(ids);
+        if (maskMismatch) goto done;
+    }
+#endif
     stage = 3;
     modern = M11_Render_GetPresentedRGBA(&width, &height);
     if (!modern || width != W || height != H) goto done;
@@ -2345,6 +2433,14 @@ static int capture_t447_live_modern(M11_GameViewState *state,
          (floorChannels && (double)floorError / floorChannels < 75.0));
 done:
     if (!ok) fprintf(stderr, "T447 live Modern capture stage=%d\n", stage);
+#ifdef FIRESTAFF_T447_GL
+    if (meshHostProbe) {
+        dm1_modern_backend_register(NULL, NULL);
+        dm1_modern_gl_destroy(&meshGl);
+        if (meshContext) SDL_GL_DestroyContext(meshContext);
+        if (meshWindow) SDL_DestroyWindow(meshWindow);
+    }
+#endif
     free(classic);
     M11_Render_Shutdown();
     state->presentationMode = oldMode;

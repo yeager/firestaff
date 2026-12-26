@@ -1,5 +1,6 @@
 #include "dm1_modern_gl.h"
 #include "dm1_modern_door_bitmap.h"
+#include "csb_v22_mummy_mesh.h"
 
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_opengl.h>
@@ -319,7 +320,11 @@ static const char fragment_shader[]=
  "   albedoSample=texture(panelPreviewMap,vUv);\n"
  " if(vSpriteLayer< -1.1&&vSpriteLayer> -1.4&&albedoSample.a<0.5)discard;\n"
  " vec3 albedo=pow(albedoSample.rgb,vec3(2.2));\n"
- " if(vSpriteLayer>=0.0){vec4 sprite=texture(spriteMaps,vec3(vUv,vSpriteLayer));\n"
+ " if(vSpriteLayer>=0.0){vec4 sprite;\n"
+ " if(vTint<0.0){ivec2 pixel=ivec2(int(gl_FragCoord.x)/2,(271-int(gl_FragCoord.y))/2);\n"
+ " if(pixel.x<80||pixel.x>=144||pixel.y<29||pixel.y>=111)discard;\n"
+ " sprite=texelFetch(spriteMaps,ivec3(pixel.x-80,pixel.y-29,int(vSpriteLayer)),0);}\n"
+ " else sprite=texture(spriteMaps,vec3(vUv,vSpriteLayer));\n"
  " if(sprite.a<0.5)discard;albedo*=pow(sprite.rgb,vec3(2.2));}\n"
  " vec3 mapNormal=vSpriteLayer< -1.5?vec3(0,0,1):texture(normalMaps,vec3(uv,layer)).rgb*2.0-1.0;\n"
  " vec3 detail=vec3(0.5,0.5,0.5);\n"
@@ -378,7 +383,7 @@ static const char fragment_shader[]=
  " float cap=clamp(atmosphereMaxOpacity,0.0,vProperties.z>=1.5?0.15:0.35);\n"
  " float opacity=min(1.0-exp(-vDepth*density*exp(-falloff*height)),cap);\n"
  " shaded=mix(shaded,max(atmosphereColor,vec3(0.0)),opacity);}\n"
- " hdrColor=vec4(shaded*vTint,1.0);\n"
+ " hdrColor=vec4(shaded*abs(vTint),1.0);\n"
  " materialId=uint(sourceMaterial+0.5); worldNormal=vec4(n,1.0);\n"
  " vec2 prevD=vPreviousPosition.xz-previousCameraXZ; float prevF=dot(prevD,previousCameraForward);\n"
  " float prevR=dot(prevD,vec2(-previousCameraForward.y,previousCameraForward.x));\n"
@@ -781,6 +786,11 @@ int dm1_modern_gl_upload_materials(Dm1ModernGl *backend,
  if(!backend||!backend->state||!scene||!SDL_GL_GetCurrentContext())return 0;
  state=(GlState *)backend->state;g=&state->gl;
  if(SDL_GL_GetCurrentContext()!=state->ownerContext)return 0;
+ if(scene->primitiveCount<0||
+    scene->primitiveCount>DM1_MODERN_PRIMITIVE_CAPACITY)return 0;
+ for(int i=0;i<scene->primitiveCount;i++)
+  if(scene->primitives[i].sourceMummyExtrusion&&
+     (state->width!=448||state->height!=272))return 0;
  arrays[0]=state->albedoArray;arrays[1]=state->normalArray;
  arrays[2]=state->roughnessArray;
  g->PixelStorei(GL_UNPACK_ALIGNMENT,1);
@@ -1072,6 +1082,54 @@ static int append_swamp_slime(const Dm1ModernScene *scene,
  return 1;
 }
 
+/* F0115 G613 supplies the exact T447 front mask. CSB's reviewed silhouette
+ * extrusion adds shallow sides behind that plane; screen-space alpha keeps
+ * the authenticated front ownership even where side quads overlap gaps. */
+static int append_source_mummy_mesh(const Dm1ModernScene *scene,
+    const Dm1ModernCamera *camera, const Dm1ModernPrimitive *p,
+    float layer, VertexList *list){
+ CSB_V22_MummyMesh mesh;
+ /* The authenticated T447 Mummy faces the southbound party. Keep actor
+  * orientation fixed so a later camera turn can reveal its side depth. */
+ float forwardX=0.0f,forwardZ=1.0f;
+ float rightX=-1.0f,rightZ=0.0f;
+ float oldForwardX=forwardX,oldForwardZ=forwardZ;
+ float oldRightX=rightX,oldRightZ=rightZ;
+ float sourceWidth=0.9f*p->sprite.width/p->sprite.height;
+ float widthScale=p->width/sourceWidth,heightScale=p->height/0.9f;
+ float uScale=p->sprite.width/128.0f,vScale=p->sprite.height/128.0f;
+ if(!p->sprite.rgba8||p->sprite.width!=64||p->sprite.height!=82||
+    p->materialId!=6u||
+    p->sprite.strideBytes!=p->sprite.width*4||layer<0.0f||
+    !csb_v22_mummy_mesh_build(p->sprite.rgba8,
+        (size_t)p->sprite.width*p->sprite.height*4u,
+        p->sprite.width,p->sprite.height,&mesh))return 0;
+ for(int i=0;i<mesh.quad_count;i++){
+  const CSB_V22_MummyMeshQuad *source=&mesh.quads[i];
+  GlVertex v[4];
+  for(int j=0;j<4;j++){
+   const CSB_V22_MummyMeshVertex *point=&source->vertices[j];
+   float side=point->x*widthScale;
+   float depth=(0.06f-point->z)*widthScale;
+   float height=(point->y-0.45f)*heightScale;
+   float nx=rightX*source->normal[0]-forwardX*source->normal[2];
+   float nz=rightZ*source->normal[0]-forwardZ*source->normal[2];
+   v[j]=vertex(scene,p->materialId,
+       p->x+rightX*side+forwardX*depth,p->y+height,
+       p->z+rightZ*side+forwardZ*depth,
+       nx,source->normal[1],nz);
+   v[j].u=point->u*uScale;v[j].v=point->v*vScale;
+   v[j].spriteLayer=layer;
+   v[j].tint=-1.0f;
+   v[j].previousX=p->previousX+oldRightX*side+oldForwardX*depth;
+   v[j].previousY=p->previousY+height;
+   v[j].previousZ=p->previousZ+oldRightZ*side+oldForwardZ*depth;
+  }
+  if(!quad(list,v[0],v[1],v[2],v[3]))return 0;
+ }
+ return 1;
+}
+
 static int build_primitives(const Dm1ModernScene *scene,
                             const Dm1ModernCamera *camera,VertexList *list){
  float forwardX=cosf(camera->yawRadians),forwardZ=sinf(camera->yawRadians);
@@ -1091,6 +1149,11 @@ static int build_primitives(const Dm1ModernScene *scene,
    return 0;
   if(p->kind==DM1_MODERN_CREATURE&&p->sourceCreatureType==DM1_SOURCE_SWAMP_SLIME){
    if(!append_swamp_slime(scene,camera,p,list))return 0;
+   continue;
+  }
+  if(p->sourceMummyExtrusion){
+   if(p->kind!=DM1_MODERN_CREATURE||p->sourceCreatureType!=10u||
+      !append_source_mummy_mesh(scene,camera,p,layer,list))return 0;
    continue;
   }
 #define PV(side,height) vertex(scene,p->materialId,p->x+rightX*(side)*halfWidth, \

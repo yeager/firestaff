@@ -2377,6 +2377,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     unsigned sourceProjectileCount = 0;
     int sourceProjectileReceipts = 0;
     int sourceMummyBound = 0;
+    int mummyMeshBound = 0;
     int sourceArrowScreamerBound = 0;
     int liveD1Panel = 0;
     int liveD1Requested = 0;
@@ -2391,6 +2392,9 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
         getenv("FIRESTAFF_DM1_MODERN_CREATURE_DRAWS");
     const char* sourceProjectileEnabled =
         getenv("FIRESTAFF_DM1_MODERN_PROJECTILE_DRAWS");
+    const char* mummyMeshEnabled = getenv("FIRESTAFF_DM1_MODERN_T447_MUMMY_MESH");
+    int mummyMeshRequested = mummyMeshEnabled &&
+        strcmp(mummyMeshEnabled, "1") == 0;
     if (view && dm1_modern_source_feature_requested(
             view->presentationMode, NULL, enabled)) {
         if (!sourceOwnershipEnabled) sourceOwnershipEnabled = "1";
@@ -3370,6 +3374,14 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                             draw->destinationW, draw->destinationH,
                             (uint8_t)draw->creatureType, &sourceTexture,
                             &primitive)) return 0;
+                    if (mummyMeshRequested && liveT447Trial &&
+                        view->world.gameTick == 447u && thing == 0x10a9u &&
+                        draw->graphicsId == 613 &&
+                        draw->destinationX == 80 && draw->destinationY == 62 &&
+                        draw->destinationW == 64 && draw->destinationH == 82) {
+                        primitive.sourceMummyExtrusion = 1u;
+                        mummyMeshBound = 1;
+                    }
                     sourceCreatureBound |= UINT64_C(1) << match;
                     for (int c = 0; c < 3; ++c)
                         scene.materials[6].baseColor[c] = 1.0f;
@@ -3405,6 +3417,10 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                             sourceMummy.destinationY,
                             (int)spriteW, (int)spriteH, 10,
                             &sourceTexture, &primitive)) return 0;
+                    if (mummyMeshRequested && view->world.gameTick == 447u) {
+                        primitive.sourceMummyExtrusion = 1u;
+                        mummyMeshBound = 1;
+                    }
                     for (int c = 0; c < 3; ++c)
                         scene.materials[6].baseColor[c] = 1.0f;
                     sourceMummyBound = 1;
@@ -3623,6 +3639,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
      * jambs, so the GPU view can expose a wall that the CPU door masks. */
     gpuEligible = dm1_modern_gpu_requested(view->presentationMode, enabled,
         getenv("FIRESTAFF_DM1_MODERN_GPU"));
+    if (mummyMeshRequested && !mummyMeshBound) gpuEligible = 0;
     /* This authenticated one-pose sprite is CPU-only until the GPU scene
      * reproduces its source cell's floor and ceiling behind the cutout. */
     if (sourceItemBound) gpuEligible = 0;
@@ -3640,6 +3657,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                     view->world.party.mapX, view->world.party.mapY, x, z)) {
                 if (!(liveD1Requested && x == 5 && z == 9 &&
                       scene.sourceDoor[z][x].rawSquare == 0x93) &&
+                    !(mummyMeshBound && liveT447Trial) &&
                     !liveArrowProjectileTrial && !liveFloorArrowTrial &&
                     !liveFloorWeaponsTrial && !sourceFloorKnownSensorPose)
                     gpuEligible = 0;
