@@ -12,7 +12,8 @@ static const struct {
 } shared_creatures[CSB_V22_SHARED_CREATURE_COUNT] = {
     {0, 84, {9,3,0,11}}, {2, 48, {4,14,0,15}},
     {4, 64, {1,2,0,15}}, {6, 60, {6,3,0,7}},
-    {7, 43, {1,12,0,13}}, {11, 80, {1,8,0,11}},
+    {7, 43, {1,12,0,13}}, {8, 93, {13,15,0,8}},
+    {11, 80, {1,8,0,11}},
     {13, 96, {6,14,0,4}},
     {14, 49, {1,12,0,11}}, {15, 59, {10,5,0,9}},
     {16, 80, {9,10,0,14}}, {17, 34, {3,5,0,8}},
@@ -52,9 +53,10 @@ int csb_v22_shared_creature_build(int type, int delta, int attack,
     sn = sine[delta];
     /* The nominal Mummy reference is 82 pixels for 0.9 scene units. */
     const float scale = (0.9f * shared_creatures[asset].height / 82.0f) / 1.8f;
-    /* F31 M618+33/34 and +67/68 show the flame rising from 80 to
-     * 99 rows and the water elemental from 26 to 80 rows. */
-    const float rise = type == 11 ? (attack ? 99.0f/80.0f : 1.0f) :
+    /* F31 M618+23/24, +33/34 and +67/68 have distinct
+     * front and attack heights. */
+    const float rise = type == 8 ? (attack ? 1.0f : 13.0f/93.0f) :
+                       type == 11 ? (attack ? 99.0f/80.0f : 1.0f) :
                        type == 20 ? (attack ? 1.0f : 26.0f/80.0f) : 1.0f;
     for (unsigned i = 0; i < mesh->indexCount; ++i) {
         const unsigned index = mesh->indices[i];

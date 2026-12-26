@@ -1,3 +1,17 @@
+## CSB Modern Ghost
+
+The shared Ghost mesh replaces the source silhouette extrusion in Modern.
+ReDMCSB G0219 selects M618+23/24. The F31 front measures 64 by 13
+and the attack measures 64 by 93, so the adapter compresses the front
+pose vertically. It preserves the source mirror selection and uses the
+active palette. Original mode retains the source image.
+
+The geometry test checks the height ratio and transformed unit normals.
+F31E/J GPU probes on hardware and Mesa passed for direction, attack and
+mirror changes and exact restoration. The compressed front is an
+interpretation of the unusually sparse source image. Matched live
+emulator review remains open.
+
 ## CSB Modern Black Flame and Water Elemental
 
 Modern now uses the shared volumetric models for Black Flame and Water

@@ -762,6 +762,11 @@ static int prepare_scene_actors(
                         member, &rock_aspect)) return -1;
                     attack = rock_aspect == CSB_V22_F31_ROCKPILE_ATTACK;
                     break;
+                case 8:
+                    if (!csb_v22_ghost_aspect_for_group_pc34(group,
+                        member, &ghost_aspect, &mirror)) return -1;
+                    attack = ghost_aspect == CSB_V22_F31_GHOST_ATTACK;
+                    break;
                 case 11:
                     if (!csb_v22_black_flame_aspect_for_group_pc34(group,
                         member, &flame_aspect, &mirror)) return -1;
@@ -824,9 +829,10 @@ static int prepare_scene_actors(
                     break;
                 }
                 pose = asset * 8 + delta * 2 + attack;
-                /* These two source aspects have only front/attack images.
+                /* These source aspects have only front/attack images.
                  * Preserve their explicit mirror bit in the 3D placement. */
-                reflect = !!mirror && (group->creature_type == 11 ||
+                reflect = !!mirror && (group->creature_type == 8 ||
+                                       group->creature_type == 11 ||
                                        group->creature_type == 20);
                 world_pose = reflect ? -(17 + pose) : 17 + pose;
                 if (!state->shared_templates[pose]) {
