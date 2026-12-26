@@ -106,6 +106,11 @@ static int check_edition(const char *graphics_path, const char *executable_path)
                             type, subtype);
                     goto cleanup;
                 }
+                if (type == 10 && (subtype == 2 || subtype == 3) &&
+                    (width != 32 || height != 9)) {
+                    free(mesh);
+                    goto cleanup;
+                }
                 if (type == 10 && subtype == 1 && (width != 40 || height != 13)) {
                     free(mesh);
                     goto cleanup;

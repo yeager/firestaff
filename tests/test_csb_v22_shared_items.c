@@ -6,6 +6,7 @@
 #include "csb_v22_coin.h"
 #include "csb_v22_key.h"
 #include "csb_v22_waterskin.h"
+#include "csb_v22_amulet.h"
 #include "csb_v22_actor_packet.h"
 #include <assert.h>
 #include <math.h>
@@ -193,6 +194,20 @@ int main(void)
     assert(fabsf(skin_top - 0.9f*8.0f/82.0f) < 0.0001f);
     assert(csb_v22_waterskin_textures(palette, color, detail,
                                       CSB_V22_CHEST_TEXTURE_BYTES));
+    assert(!csb_v22_amulet_build(front, 1, &n));
+    assert(csb_v22_amulet_build(front, capacity, &n) && n == 5520);
+    int gold_vertices = 0, gem_vertices = 0;
+    for (int i = 0; i < n; ++i) {
+        const float *v = front + i*8;
+        for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
+        assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
+        gold_vertices += v[3] == 0.25f;
+        gem_vertices += v[3] == 0.75f;
+        assert(v[1] >= 0);
+    }
+    assert(gold_vertices == 4608 && gem_vertices == 912);
+    assert(csb_v22_amulet_textures(palette, color, detail,
+                                    CSB_V22_CHEST_TEXTURE_BYTES));
     free(front); free(mirror); free(color); free(detail);
     puts("CSB shared item geometry, mirror and palette passed");
     return 0;

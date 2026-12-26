@@ -9385,6 +9385,7 @@ if(CSB_V2_SOURCES AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
         add_library(firestaff_csb_v22_gpu STATIC EXCLUDE_FROM_ALL
             src/csb/csb_v22_shared_creature.c
             src/csb_gpu/csb_v22_gl_chest.c
+            src/csb_gpu/csb_v22_gl_amulet.c
             src/csb_gpu/csb_v22_gl_coin.c
             src/csb_gpu/csb_v22_gl_key.c
             src/csb_gpu/csb_v22_gl_gem.c
@@ -9409,6 +9410,7 @@ if(CSB_V2_SOURCES AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
             add_executable(test_csb_v22_shared_items
                 tests/test_csb_v22_shared_items.c
                 src/csb_gpu/csb_v22_gl_chest.c
+                src/csb_gpu/csb_v22_gl_amulet.c
                 src/csb_gpu/csb_v22_gl_coin.c
                 src/csb_gpu/csb_v22_gl_key.c
                 src/csb_gpu/csb_v22_gl_gem.c

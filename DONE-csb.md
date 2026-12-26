@@ -1,3 +1,16 @@
+## CSB Modern amulets
+
+F31 G0209 graphic 514 is shared by the two amulet subtypes. Modern
+interprets its 32x9 silhouette as an interlocking gold chain and reuses
+the shared faceted gem geometry for the red pendant. Both use the
+active source palette.
+
+The local geometry test checks the chain and pendant vertices, normals
+and palette generation. The original-media CTest checks the source
+dimensions. F31E/J hardware and Mesa probes drew all 180 floor objects
+and restored the scene. The chain arrangement and pendant placement
+remain interpretations requiring close-up review.
+
 ## CSB Modern waterskin
 
 F31 G0209 graphic 505 is the 40x13 waterskin. Modern now uses a rounded
