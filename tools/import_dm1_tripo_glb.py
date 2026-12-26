@@ -586,22 +586,26 @@ def connected_vertices(faces, seeds, allowed):
             return selected
 
 
-def repair_giggler(data, indices, seams):
-    """Clean the known high-resolution reduction before posing the fingers."""
+def repair_reduction(data, indices, seams, before, after):
+    """Remove paired faces and collapse short pinched edges in reviewed LODs."""
     faces = np.array(indices).reshape(-1, 3)
     _, inverse, count = np.unique(np.sort(faces, axis=1), axis=0, return_inverse=True,
                                   return_counts=True)
-    # Thirteen zero-thickness face pairs interfere with the knuckle normals.
     keep = np.flatnonzero(count[inverse.ravel()] == 1)
     tris = faces[keep]
     edges = np.vstack([tris[:, [i, (i+1) % 3]] for i in range(3)])
     edges, degree = np.unique(np.sort(edges, axis=1), axis=0, return_counts=True)
     pinches = edges[degree == 4]
-    require(len(keep) == 5362 and len(pinches) == 4, "unexpected Giggler topology")
+    require((len(keep), len(pinches)) == before, "unexpected reduction topology")
     for a, b in pinches:
         data[a, :3] = (data[a, :3]+data[b, :3])*.5
         tris[tris == b] = a
     valid = (tris != np.roll(tris, 1, 1)).all(axis=1)
+    # A collapse can expose another pair of opposed faces on the rat.
+    tris, keep = tris[valid], keep[valid]
+    _, inverse, count = np.unique(np.sort(tris, axis=1), axis=0, return_inverse=True,
+                                  return_counts=True)
+    valid = count[inverse.ravel()] == 1
     used, remap = np.unique(tris[valid], return_inverse=True)
     # Keep the old corner mapping, including UVs of the merged positions.
     old = dict(seams)
@@ -614,7 +618,7 @@ def repair_giggler(data, indices, seams):
         elif vertex != used[remap.ravel()[i]]:
             seams.append((i, data[vertex, [6, 7, 8, 13, 10, 11, 12, 3, 4, 5]]))
     indices[:] = remap.ravel().tolist()
-    require(len(used) == 2667 and len(indices) == 5346*3, "unexpected Giggler repair")
+    require((len(used), len(indices)//3) == after, "unexpected reduction repair")
     return data[used]
 
 
@@ -942,6 +946,84 @@ def pack_strike(data, indices, motion, name):
     require(np.max(np.abs(delta)) <= 32767 and height.min() >= 0 and height.max() <= 1.8,
             f"{name} attack outside frame")
     return data, delta.astype(int)
+
+
+def combine_pain_rat(data, indices, materials, seams):
+    """Align the curled Tripo muzzle with G596 and articulate the G599 bite."""
+    data = repair_reduction(data, indices, seams, (4946, 3), (2470, 4930))
+    faces = np.array(indices).reshape(-1, 3)
+    # The reviewed LOD looks along glTF -X. Turn it to native +Z.
+    xyz = data[:, [2, 1, 0]]*[1, 1, -1]
+    relaxed, _ = smooth_geometry(xyz, faces, 2)
+    xyz += .55*(relaxed-xyz)
+    x, y, z = xyz.T
+    y[:] = (y-y.min())*(1.8/np.ptp(y))
+
+    def ramp(a, b, t):
+        k = np.clip((t-a)/(b-a), 0, 1)
+        return k*k*(3-2*k)
+
+    x += .09*ramp(-1.3, -.93, z)-.33*ramp(.78, 1.83, z)
+    data[:, :3] = xyz
+    data[:, 3:6] = normalized(.64*area_normals(xyz, indices) +
+                               .36*data[:, [5, 4, 3]]*[1, 1, -1])
+    # Cool underfur and warm hackles, keeping the pink Tripo ears and tail.
+    # Narrow red cuts cross the shoulder and flank in G597.
+    shoulder = ramp(.083, .009, abs(y-1.189+.36*(z-.55)))*ramp(.226, .12, abs(z-.55))
+    flank = ramp(.068, .013, abs(z+.47+.16*(y-.74)))*ramp(.175, .09, abs(y-.74))
+    cuts = np.maximum(shoulder, flank)*ramp(.14, .3, abs(x))
+
+    def coat(colors, heights, marks):
+        light = (colors @ [.2126, .7152, .0722])**.72
+        warm = ramp(.59, 1.55, heights)[:, None]
+        shade = (1-warm)*[.79, 1, 1.11]+warm*[1.31, .76, .42]
+        pink = ramp(.095, .245, colors[:, 0]-colors[:, 1])[:, None]
+        colors[:] = np.clip((1-pink)*light[:, None]*shade + pink*colors, 0, 1)
+        colors[:] += marks[:, None]*([.295, .012, .008]-colors)
+
+    coat(data[:, 10:13], y, cuts)
+    samples = np.stack([sample for _, sample in seams])
+    corners = np.array([indices[c] for c, _ in seams])
+    coat(samples[:, 4:7], y[corners], cuts[corners])
+    samples[:, 7:10] = data[corners, 3:6]
+    for (_, sample), adjusted in zip(seams, samples):
+        sample[:] = adjusted
+
+    # Use the same Bob pose for the Tripo head and its attachments. Blend
+    # through the neck, leaving the forelegs and tail grounded.
+    parts = list(bob_detail_parts("04-pain-rat.pipe"))
+    controls = [(block[:, :3].mean(0), motion.mean(0)) for name, block, _, motion in parts
+                if name.startswith("bind_")]
+    rest, movement = map(np.array, zip(*controls))
+    pose = np.linalg.solve(np.column_stack((rest, np.ones(4))), movement)
+    weight = ramp(.34, 1.18, z)*ramp(.12, .43, y)
+    motion = [weight[:, None]*(xyz @ pose[:3]+pose[3])]
+    for slot in (1, 2, 3):
+        materials[slot] = (slot, np.zeros(3))
+    finish = {
+        "eye": (1, .17, [.011, .004, .003]), "nose": (1, .31, [.037, .017, .014]),
+        "whisker": (1, .61, [.16, .08, .03]), "chin": (1, .75, [.113, .115, .114]),
+        "glint": (2, .13, [.98, .97, .94]), "claw": (2, .56, [.76, .65, .49]),
+        "upper": (2, .37, [.96, .88, .70]), "lower": (2, .37, [.89, .78, .61]),
+        "tongue": (3, .34, [.73, .049, .036]), "throat": (3, .47, [.025, .003, .002]),
+    }
+    for name, block, tris, shift in parts:
+        if name.startswith("bind_"):
+            continue
+        slot, roughness, color = finish[name.split("_")[0]]
+        block[:, 8:10], block[:, 10:13] = (roughness, slot), color
+        indices.extend((tris+len(data)).tolist())
+        data = np.vstack((data, block))
+        motion.append(shift)
+
+    data, delta = pack_strike(data, indices, motion, "Pain Rat")
+    # Keep baked fur normals while the skull moves. The articulated
+    # additions use the geometry normals of each endpoint directly.
+    normals = area_normals(data[:, :3]+delta/8192, indices)
+    offset = normals-area_normals(data[:, :3], indices)
+    hit = normalized(data[:, 3:6]+offset)
+    packed = np.column_stack((delta, np.rint((hit-data[:, 3:6])*8192).astype(int)))
+    return data, [(i, row) for i, row in enumerate(packed) if row.any()]
 
 
 def combine_black_flame(data, indices, materials, seams):
@@ -1331,7 +1413,7 @@ def generate(raw, creature, target=None, weld_seams=False, smooth=0, average_sea
              keep_largest=False, fit_bob_depth=False, item=None, correct_four_view_giggler=False,
              bake_normals=False, realistic_giggler=False, realistic_mummy=False, wizard_eye=False,
              swamp_slime=False, rockpile=False, ghost=False, black_flame=False, ruster=False,
-             stone_golem=False):
+             stone_golem=False, pain_rat=False):
     if item is None:
         require(type(creature) is int and 0 <= creature < 27, "invalid PC34 ID")
     else:
@@ -1340,6 +1422,14 @@ def generate(raw, creature, target=None, weld_seams=False, smooth=0, average_sea
                 0 <= item[1] <= limits[item[0]], "invalid PC34 item identity")
         require(not fit_bob_depth, "Bob creature depth requires a creature ID")
     digest = hashlib.sha256(raw).hexdigest()
+    if pain_rat:
+        require(item is None and creature == 4 and digest ==
+                "16361d247be671954d27087e999a701b631f542e6836f3a053bae644bf1ad082",
+                "expected the reviewed Pain Rat LOD")
+        require(weld_seams and bake_normals and not any((target, smooth, average_seam_colors,
+                keep_largest, fit_bob_depth, correct_four_view_giggler, realistic_giggler,
+                realistic_mummy, wizard_eye, swamp_slime, rockpile, ghost, black_flame, ruster,
+                stone_golem)), "Pain Rat requires seam welding and normal baking alone")
     if stone_golem:
         require(item is None and creature == 9 and digest ==
                 "becbbd5e1f612971d1f2bd18bc66f40868827743194c476d2d6f9e9ae4f2ec44",
@@ -1423,6 +1513,10 @@ def generate(raw, creature, target=None, weld_seams=False, smooth=0, average_sea
     if stone_golem:
         return stone_golem_finish(data, digest)
     options = []
+    if pain_rat:
+        data, moving = combine_pain_rat(data, indices, materials, seams)
+        contrast = surface_contrast(Glb(raw), 50, 1.25)
+        options.append("G596-G599 Pain Rat with partial relaxation, Bob bite and Tripo fur")
     if ruster:
         data, moving = combine_ruster(data, indices, materials, seams)
         options.append("Ruster with Tripo carapace relief on animated Bob topology")
@@ -1446,7 +1540,7 @@ def generate(raw, creature, target=None, weld_seams=False, smooth=0, average_sea
         data, moving = combine_wizard_eye(data, indices, materials, seams)
         options.append("Wizard Eye with Bob stalks, pupils and slit")
     if realistic_giggler:
-        data = repair_giggler(data, indices, seams)
+        data = repair_reduction(data, indices, seams, (5362, 4), (2667, 5346))
         tint_realistic_giggler(data, indices, seams)
         moving = pose_giggler(data, indices, seams)
         contrast = surface_contrast(Glb(raw), 62, 1.25)
@@ -1524,8 +1618,8 @@ def generate(raw, creature, target=None, weld_seams=False, smooth=0, average_sea
         for vertex, row in moving:
             lines.append(" {" + str(vertex) + ",{" + ",".join(map(str, row)) + "}},")
         lines += ["};", ""]
-    if realistic_mummy:
-        lines.append("static const struct { uint16_t vertex; int16_t delta[6]; } dm1_tripo_10_motion[] = {")
+    if realistic_mummy or pain_rat:
+        lines.append("static const struct { uint16_t vertex; int16_t delta[6]; } " + name + "_motion[] = {")
         for vertex, row in moving:
             lines.append(" {" + str(vertex) + ",{" + ",".join(map(str, row)) + "}},")
         lines += ["};", ""]
@@ -1534,8 +1628,8 @@ def generate(raw, creature, target=None, weld_seams=False, smooth=0, average_sea
         for vertex, row in moving:
             lines.append(" {" + str(vertex) + ",{" + ",".join(map(str, row)) + "}},")
         lines += ["};", ""]
-    if realistic_mummy or realistic_giggler:
-        atlas = "mummy_cloth" if realistic_mummy else "giggler_detail"
+    if realistic_mummy or realistic_giggler or pain_rat:
+        atlas = "mummy_cloth" if realistic_mummy else "pain_rat_detail" if pain_rat else "giggler_detail"
         lines.append(f"const uint8_t dm1_modern_{atlas}[256*256] = {{")
         for row in contrast.reshape(-1, 32):
             lines.append(" " + ",".join(map(str, row)) + ",")
@@ -1584,6 +1678,8 @@ def main():
                         help="combine the reviewed Rockpile with Bob's modeled rubble and lightning")
     parser.add_argument("--swamp-slime", action="store_true",
                         help="fit the reviewed Tripo slime to Bob's mantle and moving siphons")
+    parser.add_argument("--pain-rat", action="store_true",
+                        help="combine the reviewed Tripo rat with Bob's G599 bite")
     parser.add_argument("--wizard-eye", action="store_true",
                         help="combine the reviewed Tripo globe with Bob's animated Wizard Eye")
     parser.add_argument("--bake-normal-maps", action="store_true",
@@ -1601,7 +1697,7 @@ def main():
                           args.fit_bob_depth, item, args.correct_four_view_giggler,
                           args.bake_normal_maps, args.realistic_giggler, args.realistic_mummy, args.wizard_eye,
                           args.swamp_slime, args.rockpile, args.ghost, args.black_flame, args.ruster,
-                          args.stone_golem)
+                          args.stone_golem, args.pain_rat)
         if args.check:
             require(args.output.read_bytes() == output.encode("ascii"), "stale output")
         else:

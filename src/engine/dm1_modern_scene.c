@@ -1105,7 +1105,8 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
 {
  const uint8_t *contrast=p->kind!=DM1_MODERN_CREATURE?NULL:
     p->sourceCreatureType==10?dm1_modern_mummy_cloth:
-    p->sourceCreatureType==2?dm1_modern_giggler_detail:NULL;
+    p->sourceCreatureType==2?dm1_modern_giggler_detail:
+    p->sourceCreatureType==4?dm1_modern_pain_rat_detail:NULL;
  const DM1ModernCreatureMesh *mesh=NULL,*prior=NULL;
  Dm1ModernPrimitive previous;
  float previousScale=0.0f;
@@ -1206,8 +1207,9 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
   if(!asset&&fmaxf(au,fmaxf(bu,cu))-fminf(au,fminf(bu,cu))>0.5f){
    if(au<0.5f)au+=1.0f;if(bu<0.5f)bu+=1.0f;if(cu<0.5f)cu+=1.0f;
   }
-  int mapped=contrast&&(p->sourceCreatureType!=2||
-     dm1_giggler_uv_continuous(au,a->v,bu,b->v,cu,c->v));
+  int mapped=contrast&&(p->sourceCreatureType==10||
+     (mesh->vertices[mesh->indices[i]].material==0&&
+      dm1_creature_uv_continuous(au,a->v,bu,b->v,cu,c->v)));
   area=creature_edge(a,b,c->x,c->y);
   if(fabsf(area)<0.00001f)continue;
   left=(int)floorf(fminf(a->x,fminf(b->x,c->x)));

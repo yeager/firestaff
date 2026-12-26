@@ -79,8 +79,8 @@ int main(void){
    CHECK(a.vertexCount==2222&&a.indexCount==13452);
   }
   if(t==4){
-   CHECK(asset&&asset->materialCount==1&&asset->surfaceCount>a.vertexCount);
-   CHECK(a.vertexCount==2496&&a.indexCount==14970);
+   CHECK(asset&&asset->materialCount==4&&asset->surfaceCount>a.vertexCount);
+   CHECK(a.vertexCount==2776&&a.indexCount==16362);
    float minZ=100,maxZ=-100,minX=100,maxX=-100;
    for(unsigned i=0;i<a.vertexCount;i++){
     minZ=fminf(minZ,a.vertices[i].z);maxZ=fmaxf(maxZ,a.vertices[i].z);
@@ -148,6 +148,32 @@ int main(void){
   CHECK(a.vertexCount==b.vertexCount&&a.indexCount==b.indexCount&&
         !memcmp(a.vertices,b.vertices,a.vertexCount*sizeof(a.vertices[0])));
   CHECK(dm1_modern_creature_mesh_build_pose(t,0.4f,1,&b));
+  if(t==4){
+   /* G599 turns and lifts the upper incisors further than the lower
+    * pair. The foreclaws stay on the ground during the bite. */
+   unsigned raised=0,lower=0,claws=0;
+   for(unsigned i=0;i<a.vertexCount;i++){
+    const DM1ModernCreatureVertex *p=a.vertices+i,*q=b.vertices+i;
+    if(p->material!=2)continue;
+    if(p->y<0.1f){
+     CHECK(p->y==q->y);
+     ++claws;
+    }else if(p->z>1.55f&&p->y<0.65f){
+     CHECK(q->x<p->x-0.58f);
+     if(q->y-p->y>0.45f)++raised;
+     if(q->y-p->y<0.3f)++lower;
+    }
+   }
+   CHECK(raised>=24&&lower>=16&&claws>=60);
+   unsigned shadow=0,highlight=0;
+   for(unsigned i=0;i<sizeof(dm1_modern_pain_rat_detail);i++){
+    unsigned value=dm1_modern_pain_rat_detail[i];
+    CHECK(value>=35&&value<=216);
+    shadow+=value<95;
+    highlight+=value>160;
+   }
+   CHECK(shadow>5000&&highlight>5000);
+  }
   if(t==10){
    /* G614's forearms reach past the chest. Both fists rise beside the
     * head in G616 while the split stance stays grounded. */

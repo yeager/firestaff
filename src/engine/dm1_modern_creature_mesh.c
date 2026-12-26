@@ -183,21 +183,23 @@ int dm1_modern_creature_mesh_build_pose(int t,float phase,float attack,
  float s=sinf(phase),amount=fabsf(s),lo=INFINITY,hi=-INFINITY;
  const DM1ModernCreatureImport *asset=dm1_modern_creature_import(t);
  if(asset){
-  /* The G590 hands, G608 claws, G616 hands and G618 forks already reach
+  /* The G590 hands, G599 bite, G608 claws, G616 hands and G618 forks reach
    * forward. Keep only a quarter of the old whole-body lunge. */
-  float lunge=(t==2||t==8||t==10||t==11)?0.25f*attack:attack;
+  float lunge=(t==2||t==4||t==8||t==10||t==11)?0.25f*attack:attack;
   if(!pose_import(asset,model,t==5?0.0f:s,lunge,m))return 0;
-  if((t==10&&attack>0.0f)||(t==2&&amount>0.0f)){
+  if(((t==4||t==10)&&attack>0.0f)||(t==2&&amount>0.0f)){
    /* Bob-authored position and normal offsets share the existing
     * ground-anchored gait. Apply the inverse transpose after blending. */
    unsigned n=t==2?sizeof(dm1_tripo_02_motion)/sizeof(*dm1_tripo_02_motion):
+              t==4?sizeof(dm1_tripo_04_motion)/sizeof(*dm1_tripo_04_motion):
                    sizeof(dm1_tripo_10_motion)/sizeof(*dm1_tripo_10_motion);
    float k=(t==2?amount:attack)/BOB_SCALE;
    for(unsigned j=0;j<n;j++){
-    unsigned i=t==2?dm1_tripo_02_motion[j].vertex:dm1_tripo_10_motion[j].vertex;
+    unsigned i=t==2?dm1_tripo_02_motion[j].vertex:
+               t==4?dm1_tripo_04_motion[j].vertex:dm1_tripo_10_motion[j].vertex;
     if(i>=m->vertexCount)goto fail;
     const int16_t *d=t==2?dm1_tripo_02_motion[j].gait+(s<0?0:6):
-                          dm1_tripo_10_motion[j].delta;
+                     t==4?dm1_tripo_04_motion[j].delta:dm1_tripo_10_motion[j].delta;
     DM1ModernCreatureVertex *p=m->vertices+i;
     p->x+=k*(d[0]+m->shearX*d[1]);
     p->y+=k*d[1];

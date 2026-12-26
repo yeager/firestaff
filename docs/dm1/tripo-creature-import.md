@@ -411,19 +411,35 @@ sampling. Compare runtime lighting before enabling it for a model.
   topology. It does not reproduce joint articulation or create a rig.
   Unregistered models continue to use their full Bob poses.
 
-### Pain Rat reference
+### Pain Rat reference (ID 4)
 
-The reviewed realistic Pain Rat uses PC34 slot 4. The supplied source SHA256
-is `7ea2e59b64d46e6c1ceab79763bc46a487593c3475034a32da88bb0b5a23f9c1`.
-It was rotated 90 degrees about glTF Y to face +Z, then simplified with the
-offline meshoptimizer prepass to 4,990 triangles and imported with
-`--weld-seams`. The source's unused extension declarations were removed
-before the prepass. The input exceeded the prepass's index-count guard,
-which was raised for this offline conversion only. The generated table records
-the reduced GLB hash.
+The [Greatstone PC 3.4 graphics index](http://greatstone.free.fr/dm/db_data/dm_pc_34/graphics.dat/graphics.dat.html)
+identifies G596 front, G597 profile, G598 back and G599 attack. The original
+views guided the muzzle, claws, red shoulder and flank marks and the raised,
+sideways bite. The 112×64 profile spans a longer body than the three 64×64
+frames. Both renderers use their common height to keep the body scale stable.
 
-The rat fits source draw width to its lateral extent, preserving its longer
-body and tail along the forward axis. CPU and GL share the same transform,
-including the previous pose. Imported animation remains a ground-anchored
-affine fit to Bob motion. Fine fur normal maps and full joint articulation
-are still unavailable in the native sampled-surface representation.
+Set `FULL_GLB` to the private 4,926,774-triangle realistic Tripo study with
+SHA-256 `7ea2e59b64d46e6c1ceab79763bc46a487593c3475034a32da88bb0b5a23f9c1`.
+Use the pinned Node and Python dependencies and Bob 1.3.1.
+
+```sh
+node tools/dm1-tripo-lod/prepare.mjs "$FULL_GLB" .codex-scratch/pain-rat.glb 5000
+python3 tools/import_dm1_tripo_glb.py .codex-scratch/pain-rat.glb \
+  src/engine/dm1_modern_tripo_pain_rat.inc --creature 4 --weld-seams \
+  --pain-rat --bake-normal-maps --check
+```
+
+The importer verifies the reduced GLB hash, removes paired faces, collapses
+three pinched edges and turns the 4,930 remaining triangles from −X to +Z.
+Two partial smoothing passes soften the fur. The coat combines baked
+normal samples, cool underfur, warm hackles and a 256×256 contrast map.
+The GL path uses the spare blue channel of the existing atlas layer.
+Triangles spanning distant UV islands retain their sampled corner colors.
+
+`assets-v2/creatures/modern3d/bob/details/04-pain-rat.pipe` defines the
+eyes, whiskers, nose, claws and moving jaws. Four Bob markers carry the
+same turn into the Tripo skull and blend it through the neck. Bob verified
+24 closed components and 5,454 triangles in the 2,776-vertex native mesh
+at rest, on attack and at both gait extremes. The coat remains a modeled
+surface with baked detail. The legs retain the ground-anchored body sway.

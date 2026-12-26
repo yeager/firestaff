@@ -228,6 +228,11 @@ class TripoGLB(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "reviewed realistic"):
             tripo.generate(pack(self.doc, self.blob), 2, weld_seams=True, realistic_giggler=True)
 
+    def test_pain_rat_rejects_unreviewed_input(self):
+        with self.assertRaisesRegex(ValueError, "reviewed Pain Rat"):
+            tripo.generate(pack(self.doc, self.blob), 4, weld_seams=True,
+                           bake_normals=True, pain_rat=True)
+
     def test_golem_finish_rejects_unreviewed_input(self):
         with self.assertRaisesRegex(ValueError, "reviewed PC34 Stone Golem"):
             tripo.generate(pack(self.doc, self.blob), 9, weld_seams=True,

@@ -58,9 +58,7 @@ static inline float dm1_creature_horizontal_scale(
     return radius > 0.0001f ? width / (2.0f * radius) : 0.0f;
 }
 
-/* The rat's long tail and body extend along the forward axis. Its source
- * draw width describes the frontal span, so fitting its radial extent would
- * shrink the torso and produce an unnaturally narrow frontal view. */
+/* Stabilize the scale across directional and attack sprite changes. */
 static inline float dm1_creature_pose_horizontal_scale(
     const DM1ModernCreatureMesh *mesh, float width, float height, int type)
 {
@@ -76,13 +74,17 @@ static inline float dm1_creature_pose_horizontal_scale(
         const DM1ModernCreatureImport *fire = dm1_modern_creature_import(type);
         if (fire) return dm1_creature_horizontal_scale(fire->rest, width * (53.0f/64.0f));
     }
+    /* G596/G598/G599 are 64 square. G597 is 112 wide because the
+     * long body turns sideways. Preserve its scale across all four. */
+    if (type == 4 && dm1_modern_creature_import(type))
+        return fminf(width, height) / 1.8f;
     /* Ruster front/rear frames are 48x49, while the profile is 80x49.
      * The common height preserves its longer body and tail in both. */
     if (type == 5 && dm1_modern_creature_import(type))
         return fminf(width / (1.8f * 48.0f/49.0f), height / 1.8f);
     /* Keep the shoulders at the same scale as the G590 hand and G612
      * grip move forward. The raised hand fills the front frame. */
-    if (type == 2 || type == 9 || (type == 4 && dm1_modern_creature_import(type))) {
+    if (type == 2 || type == 9) {
         float halfWidth = 0.0f;
         for (unsigned i = 0; i < mesh->vertexCount; ++i)
             halfWidth = fmaxf(halfWidth, fabsf(mesh->vertices[i].x));
@@ -143,9 +145,9 @@ static inline DM1ModernCreatureMaterial dm1_creature_vertex_material(
     return mat;
 }
 
-/* The permissive 4.9M-triangle Giggler reduction spans unrelated
+/* The Giggler and Pain Rat reductions occasionally span unrelated
  * atlas islands on some faces. Keep the baked corner shading there. */
-static inline int dm1_giggler_uv_continuous(float u0,float v0,float u1,float v1,
+static inline int dm1_creature_uv_continuous(float u0,float v0,float u1,float v1,
                                              float u2,float v2)
 {
     float du=fmaxf(u0,fmaxf(u1,u2))-fminf(u0,fminf(u1,u2));
@@ -176,10 +178,11 @@ static inline void dm1_creature_surface_normal(
 {
     DM1ModernCreatureVertex v = {0};
     float ignored[3];
-    /* Posed normals follow the Giggler's steps and Mummy's raised arms.
+    /* Posed normals follow steps, a turning muzzle and raised arms.
      * Their independent corner UVs and colors still come from the atlas. */
     if (p->kind == DM1_MODERN_CREATURE &&
-        (p->sourceCreatureType == 2 || p->sourceCreatureType == 10)) return;
+        (p->sourceCreatureType == 2 || p->sourceCreatureType == 4 ||
+         p->sourceCreatureType == 10)) return;
     /* Older imported surfaces (including the chest) carry UV and color
      * only. Retain the caller's transformed vertex normal in that case. */
     if (surface->normal[0] == 0.0f && surface->normal[1] == 0.0f &&

@@ -47,6 +47,10 @@ static unsigned render(int type, unsigned facing, float attack)
     p.z = p.previousZ = 6.5f;
     p.width = 0.85f;
     p.height = type == 7 ? p.width * (attack ? 1.0f : 43.0f/64.0f) : 1.1f;
+    if (type == 4) {
+        p.width = (facing & 1u) ? 0.55f : 0.55f * 112.0f/64.0f;
+        p.height = 0.55f;
+    }
     if (type == 5) {
         p.width = (facing & 1u) ? 0.628f : 1.046f;
         p.height = 0.641f;
@@ -222,12 +226,17 @@ int main(void)
     unsigned shoulders = creature_span(material);
     if (shoulders < 110 || !render(9, 3, 1) || creature_span(material) < shoulders*9/10 ||
         !render(9, 2, 0) || !render(9, 1, 0)) return 1;
-    /* G590 is reused on attack. Verify the reach and the independent
-     * surface-contrast channel in front, profile and rear views. */
+    /* G590 is reused on attack. G599 turns the head to expose the bite.
+     * Check both contrast channels in front, profile and rear views. */
     motionMode = 1;
+    for (int type = 2; type <= 4; type += 2)
     for (unsigned view = 0; view < 4; ++view) {
         const unsigned facing[4] = {3, 2, 1, 3};
-        if (!render(2, facing[view], view == 3)) return 1;
+        if (!render(type, facing[view], view == 3)) return 1;
+        if (type == 4 && view == 1) {
+            unsigned span = creature_span(material);
+            if (span < 230 || span > 330) return 1;
+        }
 #ifdef DM1_CREATURE_RENDER_GL
         float error = 0.0f, light = 0.0f;
         for (int i = 0; i < N; ++i) {
@@ -238,8 +247,8 @@ int main(void)
             }
         }
         if (!(light > 0) || !(error < light * 0.12f)) {
-            fprintf(stderr, "Giggler CPU/GL contrast error %g/%g, view %u\n",
-                    error, light, view);
+            fprintf(stderr, "Creature %d CPU/GL contrast error %g/%g, view %u\n",
+                    type, error, light, view);
             return 1;
         }
 #endif
@@ -323,18 +332,17 @@ int main(void)
             p.hasPreviousCreaturePose = 1;
             p.previousCreatureFacing = 2;
             p.previousCreaturePhase = 0;
-            p.previousCreatureWidth = 0.7f;
-            p.previousCreatureHeight = 1.1f;
+            p.previousCreatureWidth = type == 4 ? 0.55f * 112.0f/64.0f : 0.7f;
+            p.previousCreatureHeight = type == 4 ? 0.55f : 1.1f;
             if (!dm1_creature_previous_pose(&p, current, &previous, &prior, &scale) ||
                 !prior || scale <= 0 || previous.sourceCreatureFacing != 2) return 1;
             if (type == 4) {
-                float halfWidth = 0.0f;
-                for (unsigned i = 0; i < prior->vertexCount; ++i)
-                    halfWidth = fmaxf(halfWidth, fabsf(prior->vertices[i].x));
-                if (fabsf(scale * 2.0f * halfWidth - previous.width) > 0.0001f)
-                    return 1;
-                if (scale <= dm1_creature_horizontal_scale(prior, previous.width))
-                    return 1;
+                /* G597's wider profile and G599's turned muzzle must
+                 * leave the torso at the G596 frontal scale. */
+                float front = dm1_creature_pose_horizontal_scale(current, 0.55f, 0.55f, type);
+                if (fabsf(scale - front) > 0.0001f ||
+                    fabsf(scale * 1.8f - previous.height) > 0.0001f) return 1;
+                if (scale <= dm1_creature_horizontal_scale(prior, 0.55f)) return 1;
             }
             mismatched = *current;
             mismatched.indices[0] ^= 1u;

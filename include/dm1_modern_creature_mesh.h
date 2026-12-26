@@ -41,6 +41,8 @@ extern const uint8_t dm1_modern_mummy_cloth[DM1_MODERN_CREATURE_ATLAS_SIZE *
                                              DM1_MODERN_CREATURE_ATLAS_SIZE];
 extern const uint8_t dm1_modern_giggler_detail[DM1_MODERN_CREATURE_ATLAS_SIZE *
                                                DM1_MODERN_CREATURE_ATLAS_SIZE];
+extern const uint8_t dm1_modern_pain_rat_detail[DM1_MODERN_CREATURE_ATLAS_SIZE *
+                                                DM1_MODERN_CREATURE_ATLAS_SIZE];
 
 /* Optional Tripo samples for articulated Bob geometry. A zero value
  * keeps the original slot, 128 retains the original brightness. */
