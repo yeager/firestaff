@@ -172,6 +172,19 @@ static int pose_import(const DM1ModernCreatureImport *asset,const BobModel *mode
  return 1;
 }
 
+/* Blend position and normal in bind coordinates, then apply body sway. */
+static void apply_pose_delta(DM1ModernCreatureMesh *m,const DM1ModernCreatureImport *asset,
+                             unsigned i,const int16_t *d,float k){
+ DM1ModernCreatureVertex *p=m->vertices+i;
+ p->x+=k*(d[0]+m->shearX*d[1]);
+ p->y+=k*d[1];
+ p->z+=k*(d[2]+m->shearZ*d[1]);
+ const DM1ModernCreatureVertex *rest=asset->rest->vertices+i;
+ float x=rest->nx+k*d[3],z=rest->nz+k*d[5];
+ V normal=norm(v(x,rest->ny+k*d[4]-m->shearX*x-m->shearZ*z,z));
+ p->nx=normal.x;p->ny=normal.y;p->nz=normal.z;
+}
+
 int dm1_modern_creature_mesh_build_pose(int t,float phase,float attack,
     DM1ModernCreatureMesh *m){
  if(!m)return 0;
@@ -200,14 +213,7 @@ int dm1_modern_creature_mesh_build_pose(int t,float phase,float attack,
     if(i>=m->vertexCount)goto fail;
     const int16_t *d=t==2?dm1_tripo_02_motion[j].gait+(s<0?0:6):
                      t==4?dm1_tripo_04_motion[j].delta:dm1_tripo_10_motion[j].delta;
-    DM1ModernCreatureVertex *p=m->vertices+i;
-    p->x+=k*(d[0]+m->shearX*d[1]);
-    p->y+=k*d[1];
-    p->z+=k*(d[2]+m->shearZ*d[1]);
-    const DM1ModernCreatureVertex *rest=asset->rest->vertices+i;
-    float x=rest->nx+k*d[3],z=rest->nz+k*d[5];
-    V normal=norm(v(x,rest->ny+k*d[4]-m->shearX*x-m->shearZ*z,z));
-    p->nx=normal.x;p->ny=normal.y;p->nz=normal.z;
+    apply_pose_delta(m,asset,i,d,k);
    }
   }
   if(t==5&&s!=0.0f){
@@ -299,16 +305,16 @@ int dm1_modern_creature_mesh_build_pose(int t,float phase,float attack,
     m->vertices[i].x=asset->rest->vertices[i].x+dx*dm1_slime_motion_scale;
    }
   }
-  /* Bob's lateral pupil motion and opening slit are independent of
-   * the common forward lunge already applied by pose_import. */
+  /* G595 swings the crown and opens the slit while the satellite
+   * pupils keep looking around during the forward lunge. */
   if(t==3){
    unsigned n=sizeof(dm1_tripo_03_motion)/sizeof(*dm1_tripo_03_motion);
    for(unsigned j=0;j<n;j++){
     unsigned i=dm1_tripo_03_motion[j].vertex;
-    float dx=s<0?dm1_tripo_03_motion[j].lo:dm1_tripo_03_motion[j].hi;
+    const int16_t *d=dm1_tripo_03_motion[j].delta;
     if(i>=m->vertexCount)goto fail;
-    m->vertices[i].x+=amount*dx+attack*dm1_tripo_03_motion[j].hit;
-    m->vertices[i].y+=attack*dm1_tripo_03_motion[j].rise;
+    m->vertices[i].x+=s*d[0]/BOB_SCALE;
+    if(attack>0.0f)apply_pose_delta(m,asset,i,d+1,attack/BOB_SCALE);
    }
   }
   return 1;

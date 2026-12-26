@@ -1258,108 +1258,108 @@ def combine_swamp_slime(data, indices, materials, seams):
     return data, filament_start, scale
 
 
+def wizard_iris_contrast():
+    """Polar fibres and limbal shading for the G594/G595 Tripo cornea."""
+    y, x = np.indices((256, 256), dtype=float)
+    x, y = ((v+.5)/256-.5 for v in (x, y))
+    r, a = np.hypot(x, y)*2.8, np.arctan2(y, x)
+    ray = a+.017*np.sin(8*a+7*r)+.015*np.cos(13*r-3*a)+.007*np.cos(27*r+11*a)
+    strands = (.18*np.sin(39*ray+2*r) + .13*np.sin(73*ray-5*r) +
+               .14*np.sin(117*ray+np.sin(5*r)) + .07*np.sin(197*ray))
+    # Ease the fine structures out under the pupil and dark outer ring.
+    fibres = np.clip((r-.035)*4, 0, 1)*np.clip((1-r)*9, 0, 1)
+    value = 1+.72*strands*fibres-.43*np.exp(-((r-.96)/.068)**2)
+    value += .22*np.exp(-((r-.63-.031*np.cos(11*a))/.067)**2)
+    return np.rint(np.clip(value, .28, 1.68)*128).astype(np.uint8)
+
+
 def combine_wizard_eye(data, indices, materials, seams):
-    """Fit the Tripo globe to Bob's G594/G595 eye and retain moving pupils."""
-    table = bob_table_reader()
-    start, first_part, count = table("bobModels", 3)[3]
-    parts = table("bobParts", 4)[first_part:first_part+count]
-    points = table("bobPoints", 4)[start:start+parts[:, 1].sum()]
-    elements = table("bobElements", 1).ravel()
-    motions = table("bobMotions", 9)
-    require(count == 44 and len(materials) == 1 and
-            parts[3:5, 0].tolist() == [2, 3] and
-            parts[23:, 0].tolist() == [0]*7 + [3]*7 + [2]*7,
-            "unexpected Wizard Eye part layout")
-    scale = 1.8 / np.ptp(points[:, 1])
-    bob = points[:, :3].astype(float)
-    bob[:, 1] -= bob[:, 1].min()
-    bob *= scale
-    globe = bob[:parts[0, 1]]
-    # The iris faces slightly to the right in the original GLB.
+    """Fit the Tripo globe and animate Bob's asymmetric G594/G595 crown."""
+    require(len(data) == 1652 and len(indices) == 3300*3, "unexpected Wizard Eye reduction")
+    # Rotate the Tripo iris to +Z and center it on Bob's aperture.
     angle = -.205
     c, s = np.cos(angle), np.sin(angle)
     rotation = np.array([[c, 0, s], [0, 1, 0], [-s, 0, c]])
     aligned = data[:, :3] @ rotation.T
-    stretch = np.ptp(globe, axis=0) / np.ptp(aligned, axis=0)
-    data[:, :3] = (aligned-aligned.min(axis=0))*stretch + globe.min(axis=0)
-    data[:, 3:6] = normalized((data[:, 3:6] @ rotation.T) / stretch)
-    x, y, z = data[:, :3].T
-    # Retain iris texture around a neutral iris center and a gold limbal ring.
-    radius = np.sqrt((x/.35)**2 + ((y-.61)/.32)**2)
-    inner = (z > .3) * np.clip((.83-radius)/.28, 0, 1)
-    rim = (z > .3) * np.clip(1-abs(radius-1)/.2, 0, 1)
+    stretch = np.array([1.318, 1.247, 1.172]) / np.ptp(aligned, axis=0)
+    xyz = (aligned-aligned.min(axis=0))*stretch - [.659, 0, .586]
+    faces = np.array(indices).reshape(-1, 3)
+    relaxed, _ = smooth_geometry(xyz, faces, 2)
+    xyz += .5*(relaxed-xyz)
+    x, y, z = xyz.T
+    y -= y.min()
+    radius = np.hypot(x/.35, (y-.61)/.264)
+    angle = np.arctan2((y-.61)/.264, x/.35)
+    # A shallow polished lens sits inside the original scaly brow.
+    front = z > .29
+    iris = front*np.clip((1.04-radius)/.18, 0, 1)
+    z += iris*(.59-.064*radius**2-z)
+    data[:, :3] = xyz
+    radial = normalized(xyz-[0, .624, 0])
+    skin = normalized(.49*normalized((data[:, 3:6] @ rotation.T) / stretch)+.51*radial)
+    cornea = normalized(np.column_stack((x, 1.65*(y-.61), np.full(len(x), .94))))
+    data[:, 3:6] = normalized(skin+(cornea-skin)*iris[:, None])
+    data[:, 8] = .45-.23*iris
+    # Map the cornea linearly. Project the rear onto the neutral outer
+    # margin. The seam guard rejects triangles spanning the back pole.
+    distance = np.where(front, np.maximum(1.4, radius/.96), np.maximum(radius/.96, 1e-8))
+    data[:, 6:8] = .5 + np.column_stack((x/.35, (y-.61)/.264)) / (2*distance[:, None])
+    rim = front * np.clip(1-abs(radius-1.026)/.135, 0, 1)
+    # Gold warts interrupt the turquoise skin around the copper rim.
+    fleck = np.clip((np.cos(angle*13+2*radius)-.045)*1.87, 0, 1)
+    scales = front * fleck * np.clip(1-abs(radius-1.286)/.268, 0, 1)
 
     def accent(ids, rgb):
-        rgb[:] = rgb*(1-.83*inner[ids, None]) + inner[ids, None]*[.31, .315, .34]
-        rgb[:] = rgb*(1-.78*rim[ids, None]) + rim[ids, None]*[.75, .48, .013]
+        rgb[:] += scales[ids, None]*([.97, .765, .071]-rgb)
+        rgb[:] += iris[ids, None]*([.408, .436, .47]-rgb)
+        rgb[:] += rim[ids, None]*([.29, .094, .011]-rgb)
 
-    # Temper specular noise from the dense source's sharp scales.
-    radial = normalized(data[:, :3] - (globe.min(axis=0)+globe.max(axis=0))*.5)
-    data[:, 3:6] = normalized(.69*data[:, 3:6]+.31*radial)
-    data[:, 8] = np.maximum(.44, data[:, 8])
     accent(np.arange(len(data)), data[:, 10:13])
-    if seams:
-        samples = np.stack([sample for _, sample in seams])
-        samples[:, 7:10] = normalized((samples[:, 7:10] @ rotation.T) / stretch)
-        ids = np.array([indices[corner] for corner, _ in seams])
-        samples[:, 7:10] = normalized(.69*samples[:, 7:10]+.31*radial[ids])
-        samples[:, 2] = np.maximum(.44, samples[:, 2])
-        accent(ids, samples[:, 4:7])
-        for (_, sample), adjusted in zip(seams, samples):
-            sample[:] = adjusted
-    # In 03-wizard-eye.pipe, parts 3/4 are the slit and glint, 23–43 are seven stalks,
-    # seven light bulbs and seven independent pupils.
+    for corner, sample in seams:
+        index = indices[corner]
+        sample[:3], sample[7:10] = data[index, 6:9], data[index, 3:6]
+        accent([index], sample[None, 4:7])
+
     materials["dark"] = (1, np.zeros(3))
     materials["glow"] = (2, np.array([.15, .12, .07]))
-    styles = {0: (0, [.018, .29, .33], .38), 2: (1, [.007, .005, .006], .54),
-              3: (2, [.89, .92, .86], .21)}
-    # Sample the front of the fitted iris so neither the slit nor the
-    # highlight floats above the Tripo surface in profile.
-    triangles = data[np.asarray(indices).reshape(-1, 3), :3]
-    a, b, c = triangles.transpose(1, 0, 2)
-    u, v = b-a, c-a
-    det = u[:, 0]*v[:, 1] - u[:, 1]*v[:, 0]
-    visible = abs(det) > 1e-12
-    a, u, v, det = a[visible], u[visible], v[visible], det[visible]
-
-    def iris_height(x, y):
-        dx, dy = x-a[:, 0], y-a[:, 1]
-        r = (dx*v[:, 1] - dy*v[:, 0]) / det
-        s = (dy*u[:, 0] - dx*u[:, 1]) / det
-        inside = (r >= 0) & (s >= 0) & (r+s <= 1)
-        require(inside.any(), "Bob pupil exceeds Tripo iris")
-        return (a[:, 2]+r*u[:, 2]+s*v[:, 2])[inside].max()
-
+    materials["stalk"] = (3, np.zeros(3))
+    styles = {"stalk": (3, [.023, .36, .39], .4), "eye": (2, [.89, .93, .93], .24),
+              "glint": (2, [.95, .97, .99], .2), "pupil": (1, [.005, .006, .006], .28),
+              "slit": (1, [.003, .002, .004], .39)}
+    source = "03-wizard-eye.pipe"
+    gait = {part: delta for part, _, _, delta in bob_detail_parts(source, (1, 0))}
     moving = []
-    for part in (3, 4, *range(23, 44)):
-        mat, size, offset, length = parts[part]
-        begin = parts[:part, 1].sum()
-        block = np.zeros((size, 14))
-        block[:, :3] = bob[begin:begin+size]
-        if part in (3, 4):
-            center_y = block[:, 1].mean()
-            center = block[:, 2].mean()
-            for point in block:
-                point[2] = iris_height(*point[:2]) + .013 + (point[2]-center)*.6
-        faces = elements[offset:offset+length].reshape(-1, 3)
-        pa, pb, pc = block[faces, :3].transpose(1, 0, 2)
-        normals = np.zeros((size, 3))
-        for column in faces.T:
-            np.add.at(normals, column, np.cross(pb-pa, pc-pa))
-        block[:, 3:6] = normalized(normals)
-        block[:, 6] = .5 + np.arctan2(block[:, 0], block[:, 2])/(2*np.pi)
-        block[:, 7] = block[:, 1]/1.8
-        block[:, 9], block[:, 10:13], block[:, 8] = styles[mat]
-        for j, motion in enumerate(points[begin:begin+size, 3]):
-            dx = motions[motion, [0, 3, 6]]*scale
-            # G595 contracts the slit vertically while opening it sideways.
-            dy = 0
-            if part == 3:
-                dx[2] *= .7
-                dy = -.52*(block[j, 1]-center_y)
-            if dx.any() or dy:
-                moving.append((len(data)+j, [*dx, dy]))
-        indices.extend((faces.ravel()+len(data)).tolist())
+    for part, block, tris, delta in bob_detail_parts(source):
+        kind = part.split("_")[0]
+        block[:, 9], block[:, 10:13], block[:, 8] = styles[kind]
+        if kind == "stalk":
+            # A narrow gold band below each socket echoes G594.
+            tip = block[-6:, :3].mean(axis=0)
+            band = np.clip(1-abs(np.linalg.norm(block[:, :3]-tip, axis=1)-.116)/.056, 0, 1)
+            block[:, 10:13] += band[:, None]*([.65, .465, .015]-block[:, 10:13])
+        if kind == "eye":
+            # Gold joins the stalk at the back of each satellite eye.
+            band = np.clip((.51-block[:, 5])*1.9, 0, 1)
+            block[:, 10:13] += band[:, None]*([.86, .73, .087]-block[:, 10:13])
+            base = np.clip(-block[:, 5]*1.6, 0, 1)
+            block[:, 10:13] += base[:, None]*([.035, .29, .306]-block[:, 10:13])
+        if kind in ("slit", "glint"):
+            # Fit both endpoint poses to the convex cornea.
+            def seat(points):
+                r2 = (points[:, 0]/.35)**2 + ((points[:, 1]-.61)/.264)**2
+                return points[:, 2]+.013-.064*r2
+            depth = seat(block)
+            delta[:, 2] = seat(block[:, :3]+delta)-depth
+            block[:, 2] = depth
+        normals = area_normals(block[:, :3], tris)
+        block[:, 3:6] = normals
+        hit = area_normals(block[:, :3]+delta, tris)
+        require(not gait[part][:, 1:].any(), "expected lateral Wizard Eye gait")
+        offsets = np.column_stack((gait[part][:, 0], delta, hit-normals))
+        packed = np.rint(offsets*8192).astype(int)
+        require(np.max(np.abs(packed)) <= 32767, "Wizard Eye motion overflow")
+        moving.extend((len(data)+i, row) for i, row in enumerate(packed) if row.any())
+        indices.extend((tris+len(data)).tolist())
         data = np.vstack((data, block))
     require(moving and np.isfinite(data).all(), "invalid Wizard Eye bake")
     require(len(data) <= MAX_VERTICES and len(indices) <= MAX_FACES*3, "Wizard Eye exceeds native limits")
@@ -1489,11 +1489,10 @@ def generate(raw, creature, target=None, weld_seams=False, smooth=0, average_sea
                 "realistic Mummy requires seam welding and normal baking alone")
     if wizard_eye:
         require(item is None and creature == 3 and digest ==
-                "b8760db08e019d0f299c7853d64235d0e11b9cfd4d20b0b4f3a6576111638bd0",
+                "e04ada73fb7fd414729368323192ddb0dc7e964f3e1c748f1406d6ac823e0e8a",
                 "expected the reviewed Wizard Eye globe")
-        require(weld_seams and not any((target, smooth, average_seam_colors,
-                                        keep_largest, fit_bob_depth)),
-                "Wizard Eye requires seam welding without geometry changes")
+        require(weld_seams and bake_normals and not any((target, smooth, average_seam_colors,
+                keep_largest, fit_bob_depth)), "Wizard Eye requires seam welding and normal baking")
     if realistic_giggler:
         require(item is None and creature == 2 and digest ==
                 "5515f1f8f23db09e1fb8aac97c3c9796a9a424bcefe2c9fa165b5c56b98488e4",
@@ -1538,7 +1537,8 @@ def generate(raw, creature, target=None, weld_seams=False, smooth=0, average_sea
         options.append("Mummy with three-pass partial relaxation, Bob arm poses and G613-G616 linen")
     if wizard_eye:
         data, moving = combine_wizard_eye(data, indices, materials, seams)
-        options.append("Wizard Eye with Bob stalks, pupils and slit")
+        contrast = wizard_iris_contrast()
+        options.append("G594-G595 Wizard Eye with ten articulated Bob eyes and a fibrous iris")
     if realistic_giggler:
         data = repair_reduction(data, indices, seams, (5362, 4), (2667, 5346))
         tint_realistic_giggler(data, indices, seams)
@@ -1605,9 +1605,9 @@ def generate(raw, creature, target=None, weld_seams=False, smooth=0, average_sea
         lines += [f"enum {{ DM1_SLIME_FILAMENT_START = {filament_start} }};",
                   f"static const float dm1_slime_motion_scale = {scale:.8e}f;", ""]
     if wizard_eye:
-        lines.append("static const struct { unsigned vertex; float lo, hi, hit, rise; } dm1_tripo_03_motion[] = {")
-        for vertex, dx in moving:
-            lines.append(" {" + str(vertex) + "," + floats(dx) + "},")
+        lines.append("static const struct { uint16_t vertex; int16_t delta[7]; } dm1_tripo_03_motion[] = {")
+        for vertex, row in moving:
+            lines.append(" {" + str(vertex) + ",{" + ",".join(map(str, row)) + "}},")
         lines += ["};", ""]
     if rockpile:
         lines.append("static const float dm1_tripo_07_motion[][3] = {")
@@ -1628,8 +1628,8 @@ def generate(raw, creature, target=None, weld_seams=False, smooth=0, average_sea
         for vertex, row in moving:
             lines.append(" {" + str(vertex) + ",{" + ",".join(map(str, row)) + "}},")
         lines += ["};", ""]
-    if realistic_mummy or realistic_giggler or pain_rat:
-        atlas = "mummy_cloth" if realistic_mummy else "pain_rat_detail" if pain_rat else "giggler_detail"
+    if realistic_mummy or realistic_giggler or pain_rat or wizard_eye:
+        atlas = {2: "giggler_detail", 3: "wizard_iris", 4: "pain_rat_detail", 10: "mummy_cloth"}[creature]
         lines.append(f"const uint8_t dm1_modern_{atlas}[256*256] = {{")
         for row in contrast.reshape(-1, 32):
             lines.append(" " + ",".join(map(str, row)) + ",")

@@ -125,29 +125,34 @@ triangles and SHA-256
 Set `FULL_GLB` to that file and use a fresh intermediate path.
 
 ```sh
-node tools/dm1-tripo-lod/prepare.mjs "$FULL_GLB" .codex-scratch/wizard-eye.glb 3800
+node tools/dm1-tripo-lod/prepare.mjs "$FULL_GLB" .codex-scratch/wizard-eye.glb 3300
 python3 tools/import_dm1_tripo_glb.py .codex-scratch/wizard-eye.glb \
   src/engine/dm1_modern_tripo_wizard_eye.inc --creature 3 --weld-seams \
   --wizard-eye --bake-normal-maps --check
 ```
 
 The intermediate GLB has SHA-256
-`b8760db08e019d0f299c7853d64235d0e11b9cfd4d20b0b4f3a6576111638bd0`.
-The original GLB lacked the satellite eyes and the expanding central slit
-visible in PC34 G594–595. The importer rotates the globe toward +Z, fits
-it to Bob's rest bounds, adds a gray iris and gold ring and tempers the
-highlights from the reduced scales. The central slit and glint follow
-the depth of the fitted iris. Seven stalks, luminous eyes, moving pupils
-and slit motion come from `assets-v2/creatures/modern3d/bob/03-wizard-eye.pipe`
-through `src/engine/dm1_modern_creature_bob.inc`. Rebuild this import after
-changes to the Bob bake.
+`e04ada73fb7fd414729368323192ddb0dc7e964f3e1c748f1406d6ac823e0e8a`.
+The reducer leaves a closed 3,300-triangle globe. The importer rotates
+the sculpt to +Z, softens the sharp scales and fits a convex cornea.
+The [PC34 reference](greatstone_graphics_reference.md) identifies only a
+front (G594) and attack (G595). Both show an asymmetric crown of ten small
+eyes, cream and gold highlights, a turquoise hide and a central slit.
+The depth and rear are interpretations of those views and the Tripo study.
 
-The result has 2,750 vertices and 5,404 triangles, including 3,800 from
-Tripo and 1,604 from Bob. The existing forward attack motion is combined
-with Bob's lateral pupil movements. The G595 attack rounds the pupil and
-turns the iris red in both renderers. The satellite eyes
-use the authored Bob arrangement, which differs from the original sprite.
-Surface normals approximate the narrowed and widened slit at its rest pose.
+Bob 1.3.1 evaluates `assets-v2/creatures/modern3d/bob/details/03-wizard-eye.pipe`
+at import time. It contributes 2,140 triangles of curved stalks, sockets,
+pupils and a glint. The pupils look sideways with the gait. G595 draws
+the crown inward, rounds the central pupil and changes its gray iris to
+red. The native table includes attack deltas for position and normal.
+The original seven-stalk Bob study is retained as a fallback.
+
+Both renderers sample a 256×256 radial iris pattern on the cornea. This
+map occupies the alpha channel of the existing GL contrast layer. The
+rear projects to its neutral margin and triangles crossing the rear pole
+use their baked corner colors. Source visibility still uses the separate
+sprite layer. Bob verified all 33 components of the 2,786-vertex,
+5,440-triangle mesh as closed at rest, on attack and at both gait extremes.
 
 ## Ruster (ID 5)
 

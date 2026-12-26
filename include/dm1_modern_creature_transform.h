@@ -147,12 +147,14 @@ static inline DM1ModernCreatureMaterial dm1_creature_vertex_material(
 
 /* The Giggler and Pain Rat reductions occasionally span unrelated
  * atlas islands on some faces. Keep the baked corner shading there. */
-static inline int dm1_creature_uv_continuous(float u0,float v0,float u1,float v1,
+static inline int dm1_creature_uv_continuous(int type,float u0,float v0,float u1,float v1,
                                              float u2,float v2)
 {
     float du=fmaxf(u0,fmaxf(u1,u2))-fminf(u0,fminf(u1,u2));
     float dv=fmaxf(v0,fmaxf(v1,v2))-fminf(v0,fminf(v1,v2));
-    return du<0.065f && dv<0.065f;
+    /* The projected G594 iris is continuous except at the rear pole. */
+    float limit=type==3?0.28f:0.065f;
+    return du<limit && dv<limit;
 }
 
 /* PC34 G594 has a gray iris. G595 turns it red during the attack.
@@ -164,7 +166,7 @@ static inline void dm1_creature_surface_color(
     memcpy(color, surface->baseColor, 3 * sizeof(float));
     if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 3 &&
         p->creatureAttack >= 0.5f && rest->material == 0 && rest->z > 0.3f) {
-        float x = rest->x / 0.35f, y = (rest->y - 0.61f) / 0.32f;
+        float x = rest->x / 0.35f, y = (rest->y - 0.61f) / 0.264f;
         float mix = fminf(1.0f, fmaxf(0.0f, (0.85f - x*x - y*y) * 4.0f));
         color[0] += mix * (0.65f + 0.3f * color[0] - color[0]);
         color[1] *= 1.0f - 0.96f * mix;
@@ -178,11 +180,11 @@ static inline void dm1_creature_surface_normal(
 {
     DM1ModernCreatureVertex v = {0};
     float ignored[3];
-    /* Posed normals follow steps, a turning muzzle and raised arms.
+    /* Posed normals follow steps, eye stalks, a turning muzzle and raised arms.
      * Their independent corner UVs and colors still come from the atlas. */
     if (p->kind == DM1_MODERN_CREATURE &&
-        (p->sourceCreatureType == 2 || p->sourceCreatureType == 4 ||
-         p->sourceCreatureType == 10)) return;
+        (p->sourceCreatureType == 2 || p->sourceCreatureType == 3 ||
+         p->sourceCreatureType == 4 || p->sourceCreatureType == 10)) return;
     /* Older imported surfaces (including the chest) carry UV and color
      * only. Retain the caller's transformed vertex normal in that case. */
     if (surface->normal[0] == 0.0f && surface->normal[1] == 0.0f &&

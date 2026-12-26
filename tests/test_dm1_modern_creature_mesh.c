@@ -30,8 +30,8 @@ int main(void){
    CHECK(a.vertexCount==2667&&a.indexCount==16038);
   }
   if(t==3){
-   CHECK(asset&&asset->materialCount==3&&asset->surfaceCount>a.vertexCount);
-   CHECK(a.vertexCount==2750&&a.indexCount==16212);
+   CHECK(asset&&asset->materialCount==4&&asset->surfaceCount>a.vertexCount);
+   CHECK(a.vertexCount==2786&&a.indexCount==16320);
    CHECK(asset->materials[2].emissive[0]>0.1f);
   }
   if(t==5){
@@ -209,16 +209,30 @@ int main(void){
    /* The attack opens the central slit. The smaller pupils track left
     * and right during gait, independently of the forward attack motion. */
    float before=0,after=0;
-   unsigned pupils=0;
+   unsigned pupils=0,folded=0,crown=0;
    for(unsigned i=0;i<a.vertexCount;i++){
     const DM1ModernCreatureVertex *p=&a.vertices[i];
+    if(p->material==2&&p->y>0.9f){
+     ++crown;
+     if(p->x>0.35f&&p->y>1.55f&&b.vertices[i].x<p->x-0.31f&&
+        b.vertices[i].y<p->y-0.13f)++folded;
+    }
     if(p->material!=1)continue;
     if(p->z>0.45f&&p->y<0.92f){
      before=fmaxf(before,fabsf(p->x));
      after=fmaxf(after,fabsf(b.vertices[i].x));
     }else if(fabsf(p->x-asset->rest->vertices[i].x)>0.005f)pupils++;
    }
-   CHECK(before>0&&after>before*4&&pupils>=7*40);
+   CHECK(before>0&&after>before*4&&pupils==10*12);
+   CHECK(crown>=410&&folded==42);
+   unsigned shadow=0,highlight=0;
+   for(unsigned i=0;i<sizeof(dm1_modern_wizard_iris);i++){
+    unsigned value=dm1_modern_wizard_iris[i];
+    CHECK(value>=35&&value<=216);
+    shadow+=value<110;
+    highlight+=value>150;
+   }
+   CHECK(shadow>8000&&highlight>3000);
   }
   if(t==7){
    float eyeRest=0,eyeStrike=0,arcRest=0,arcStrike=0;

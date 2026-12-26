@@ -226,10 +226,10 @@ int main(void)
     unsigned shoulders = creature_span(material);
     if (shoulders < 110 || !render(9, 3, 1) || creature_span(material) < shoulders*9/10 ||
         !render(9, 2, 0) || !render(9, 1, 0)) return 1;
-    /* G590 is reused on attack. G599 turns the head to expose the bite.
-     * Check both contrast channels in front, profile and rear views. */
+    /* G590, G594/G595 and G596-G599 have independent atlas channels.
+     * Compare front, profile, back and attack, including the red iris. */
     motionMode = 1;
-    for (int type = 2; type <= 4; type += 2)
+    for (int type = 2; type <= 4; ++type)
     for (unsigned view = 0; view < 4; ++view) {
         const unsigned facing[4] = {3, 2, 1, 3};
         if (!render(type, facing[view], view == 3)) return 1;
