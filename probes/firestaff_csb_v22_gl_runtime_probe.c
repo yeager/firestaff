@@ -6339,23 +6339,29 @@ int main(int argc, char **argv)
                 size_t directional_changed = 0;
                 for (i = 0; i < pixels; i += 4u)
                     directional_changed += memcmp(saved + i, second + i, 3u) != 0;
-                expanded[old_size + 10] = 28u; /* Arrow selects a projectile aspect. */
-                if (!csb_v22_scene_weapon_projectile_image_pc34(
-                        &things.items[found], runtime, runtime->party_dir,
-                        &graphic, &flags) || graphic < 465 || graphic > 467 ||
-                    !csb_v22_gl_viewport_draw(&viewport, profile, runtime,
-                        initial_palette, view_projection, second, pixels, WIDTH * 4,
-                        &viewport_quads)) goto cleanup;
-                memcpy(first, second, pixels);
-                event->c_effect ^= 8u; /* Reverse the event direction. */
-                if (!csb_v22_gl_viewport_draw(&viewport, profile, runtime,
-                        initial_palette, view_projection, second, pixels, WIDTH * 4,
-                        &viewport_quads)) goto cleanup;
-                size_t arrow_turn = 0;
-                for (i = 0; i < pixels; i += 4u)
-                    arrow_turn += memcmp(first + i, second + i, 3u) != 0;
-                if (arrow_turn < 20u) goto cleanup;
-                printf("CSB V2.2 F31 flying arrow direction: changed=%zu\n", arrow_turn);
+                for (int subtype = 27; subtype <= 28; ++subtype) {
+                    expanded[old_size + 10] = (uint8_t)subtype;
+                    if (!csb_v22_scene_weapon_projectile_image_pc34(
+                            &things.items[found], runtime, runtime->party_dir,
+                            &graphic, &flags) ||
+                        (subtype == 27 ? graphic < 454 || graphic > 456
+                                       : graphic < 465 || graphic > 467) ||
+                        !csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+                            initial_palette, view_projection, second, pixels, WIDTH * 4,
+                            &viewport_quads)) goto cleanup;
+                    memcpy(first, second, pixels);
+                    event->c_effect ^= 8u; /* Reverse the event direction. */
+                    if (!csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+                            initial_palette, view_projection, second, pixels, WIDTH * 4,
+                            &viewport_quads)) goto cleanup;
+                    size_t turn = 0;
+                    for (i = 0; i < pixels; i += 4u)
+                        turn += memcmp(first + i, second + i, 3u) != 0;
+                    if (turn < 20u) goto cleanup;
+                    event->c_effect ^= 8u;
+                    printf("CSB V2.2 F31 flying projectile %d direction: changed=%zu\n",
+                           subtype, turn);
+                }
                 queue->events[index] = old_event;
                 queue->timeline[old_events] = old_timeline;
                 queue->eventCount = old_events;
@@ -6539,10 +6545,15 @@ int main(int argc, char **argv)
                             type, subtype) != 544 || changed < 20u) goto cleanup;
                     printf("CSB V2.2 F31 crossbow viewport: changed=%zu\n", changed);
                 }
+                if (type == 5 && subtype == 27) {
+                    if (csb_v1_viewport_f0115_first_object_native_graphic_pc34(
+                            type, subtype) != 515 || changed < 20u) goto cleanup;
+                    printf("CSB V2.2 F31 arrow viewport: changed=%zu\n", changed);
+                }
                 if (type == 5 && subtype == 28) {
                     if (csb_v1_viewport_f0115_first_object_native_graphic_pc34(
                             type, subtype) != 545 || changed < 20u) goto cleanup;
-                    printf("CSB V2.2 F31 arrow viewport: changed=%zu\n", changed);
+                    printf("CSB V2.2 F31 Slayer viewport: changed=%zu\n", changed);
                 }
                 if (changed < minimum_changed) minimum_changed = changed;
                 invisible += changed == 0;

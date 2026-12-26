@@ -10818,27 +10818,39 @@ objects and confirmed visible crossbow output for both identities.
 The cross sections and materials are interpretations. Natural placement
 and close-up review remain open.
 
-## CSB Modern floor arrows
+## CSB Modern floor Slayers
 
-F31 bitmap 545 is a 47 by 7 arrow with a left-facing head and right
+F31 bitmap 545 is a 47 by 7 Slayer arrow with a left-facing head and right
 fletching. Modern builds a turned shaft, faceted head and four vanes.
 The material bands use the active palette.
 
 The local geometry test checks bounds, finite unit normals and texture
 capacity. The original-media CTest checks the bitmap and subtype mapping.
 F31E/J hardware and Mesa probes drew all 180 floor objects and confirmed
-visible arrow output. The cross sections and materials are interpretations.
-Airborne arrows and natural encounter placement remain open.
+visible Slayer output. The cross sections and materials are interpretations.
+Natural encounter placement remains open.
 
-## CSB Modern flying arrows
+## CSB Modern flying Slayers
 
-The F31 arrow uses a projectile aspect in flight. Modern now reuses the
-floor arrow mesh and rotates it along the queued C48/C49 event direction.
+The F31 Slayer uses a projectile aspect in flight. Modern now reuses the
+floor Slayer mesh and rotates it along the queued C48/C49 event direction.
 The source aspect and event validation still run before drawing. The
 existing image-based path remains available for other weapon projectiles.
 
 Local tests check all four rotations and unit normals. F31E/J hardware
-and Mesa probes selected the source arrow aspect and reversed the event
+and Mesa probes selected the source Slayer aspect and reversed the event
 direction. The resulting images differed by 93 and 89 pixels respectively.
 Natural flight, interpolation between cells and matched emulator frames
 remain open.
+
+## CSB Modern arrows
+
+F31 bitmap 515 is a 46 by 5 arrow with its head facing right. Modern
+uses a narrower, rotated version of the Slayer construction. The floor
+and flight paths share the mesh and source-palette material bands.
+
+Local tests check bounds, four directions and unit normals. The
+original-media CTest checks the bitmap dimensions and subtype mapping.
+F31E/J hardware and Mesa probes drew all 180 floor objects and reversed
+the arrow and Slayer event directions. Arrow images differed by 119 and
+151 pixels, respectively. Natural flight and interpolation remain open.

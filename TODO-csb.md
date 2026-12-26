@@ -4254,8 +4254,9 @@ including the string attachment and stave curvature.
 Review the Modern crossbow in a natural encounter against F31 bitmap 544,
 including the prod, bolt rail and stock proportions.
 
-Review floor arrows in natural encounters against F31 bitmap 545.
-Implement and verify the separate airborne projectile presentation.
+Review floor Slayers in natural encounters against F31 bitmap 545.
+Review ordinary arrows against F31 bitmap 515 in a natural encounter.
+Verify airborne interpolation and extend modeled flight to other weapons.
 
-Compare flying arrows in a natural encounter against matched F31 frames.
+Compare flying Slayers in a natural encounter against matched F31 frames.
 Verify flight interpolation and extend modeled flight to other weapons.

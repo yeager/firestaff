@@ -473,9 +473,9 @@ int csb_v22_crossbow_textures(const uint8_t palette[16][3], uint8_t *color,
     return 1;
 }
 
-int csb_v22_arrow_build(float *vertices, size_t capacity, int *vertex_count)
+int csb_v22_slayer_build(float *vertices, size_t capacity, int *vertex_count)
 {
-    /* F31 545 is a 47x7 arrow with a left-facing head and right fletching.
+    /* F31 545 is a 47x7 Slayer with a left-facing head and right fletching.
      * The shaft is turned wood and the head has four metal facets. */
     enum { SIDES = 8, SHAFT = SIDES*6 + 2*SIDES*3,
            HEAD = 4*6, FLETCH = 4*6, COUNT = SHAFT+HEAD+FLETCH };
@@ -522,7 +522,7 @@ int csb_v22_arrow_build(float *vertices, size_t capacity, int *vertex_count)
     return n == COUNT;
 }
 
-int csb_v22_arrow_textures(const uint8_t palette[16][3], uint8_t *color,
+int csb_v22_slayer_textures(const uint8_t palette[16][3], uint8_t *color,
                            uint8_t *detail, size_t capacity)
 {
     static const int indices[4] = {5,12,15,2};
@@ -538,7 +538,7 @@ int csb_v22_arrow_textures(const uint8_t palette[16][3], uint8_t *color,
     return 1;
 }
 
-int csb_v22_arrow_flight_transform(float *vertices, int vertex_count,
+int csb_v22_slayer_flight_transform(float *vertices, int vertex_count,
                                     int relative_direction, float x, float z)
 {
     /* The arrow points along local -X. C14's event direction is relative
@@ -556,5 +556,35 @@ int csb_v22_arrow_flight_transform(float *vertices, int vertex_count,
         v[5] = -forward_x*nx+forward_z*nz;
         v[7] = -forward_z*nx-forward_x*nz;
     }
+    return 1;
+}
+
+int csb_v22_arrow_build(float *vertices, size_t capacity, int *vertex_count)
+{
+    /* DUNGEON.C G0237 lines 131-132 identify Arrow and Slayer.
+     * F31 515 is a 46x5 arrow. Its head faces right, opposite the
+     * broader 47x7 Slayer. Rotate the shared construction and narrow it. */
+    const float sy = 0.75f, sz = 0.65f, unit = 0.9f/82.0f;
+    if (!csb_v22_slayer_build(vertices, capacity, vertex_count)) return 0;
+    for (int i = 0; i < *vertex_count; ++i) {
+        float *v = vertices+i*8;
+        v[0] = -v[0]-0.5f*unit;
+        v[1] *= sy;
+        v[2] *= -sz;
+        float nx = -v[5], ny = v[6]/sy, nz = -v[7]/sz;
+        float inv = 1.0f/sqrtf(nx*nx+ny*ny+nz*nz);
+        v[5] = nx*inv; v[6] = ny*inv; v[7] = nz*inv;
+    }
+    return 1;
+}
+
+int csb_v22_arrow_flight_transform(float *vertices, int vertex_count,
+                                    int relative_direction, float x, float z)
+{
+    if (relative_direction < 0 || relative_direction > 3 ||
+        !csb_v22_slayer_flight_transform(vertices, vertex_count,
+                                         (relative_direction+2)&3, x, z)) return 0;
+    for (int i = 0; i < vertex_count; ++i)
+        vertices[i*8+1] += 0.85f*0.25f*0.9f/82.0f;
     return 1;
 }
