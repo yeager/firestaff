@@ -9,7 +9,7 @@ both dark and torch-lit source views before it can become a default.
 | --- | ---: | ---: | --- | --- |
 | Mummy T447, map 1 `(6,0,S)` | 0 | 5 | Yes | Static MAE 49.181/255; floor 68.007 |
 | Mummy T448, map 1 `(5,0,S)` | 0 | 5 | Guarded opt-in | Viewport MAE 40.410/255; floor 67.116 |
-| HoC stair descent with the original equipped torch, map 1 `(3,1,N)` | 100 | 0 | Guarded CPU opt-in | Viewport MAE 34.372/255 after boundary geometry fix |
+| HoC stair descent with the original equipped torch, map 1 `(3,1,N)` | 100 | 0 | Guarded CPU; separate GPU opt-in | Viewport MAE 34.372 CPU, 34.347 GPU after boundary geometry fix |
 
 T448 has 91,496 wall pixels at MAE 35.928, 20,584 floor pixels at
 MAE 67.116, and 9,776 ceiling pixels at MAE 26.125. CPU and GPU Modern
@@ -32,16 +32,16 @@ The first HoC rejection was door Thing `0x0000` at map-1 `(1,0)`, raw square
 the party. ReDMCSB F0110 has no button transaction for D1L. Replacing every
 opaque pixel of original PC34 G315 button art and redrawing changed zero
 final frame pixels. The opt-in `FIRESTAFF_DM1_MODERN_HOC_TORCH_SIDE_DOOR=1`
-exempts only this door at party `(3,1,N)` with original light 100 and palette
-0. With the flag unset, the host still declines the pose.
+exempts only this door at party `(3,1,N)`, tick 4, with original light 100 and
+palette 0. With the flag unset, the host still declines the pose.
 
-The guarded view keeps the GPU door-depth fallback. In a private GPU trial,
+The guarded view keeps the GPU door-depth fallback by default. In a private GPU trial,
 allowing this closed side door initially produced 5,376 CPU/GPU material-ID
 mismatches and viewport RGB MAE 12.393 between backends. The production guard
-still admits CPU presentation only. The original-media test requests GPU,
-registers a backend, verifies that it is not called, and checks exact CPU
-output with and without the registered backend. HUD pixels and material IDs
-remain exact in that fallback.
+admits CPU presentation unless the separate
+`FIRESTAFF_DM1_MODERN_HOC_TORCH_GPU=1` flag is set. The original-media test
+requests GPU, verifies the default CPU fallback, then enables that exact-pose
+GPU path and tests a forced GPU failure. HUD pixels remain exact.
 
 The initial private GPU trial localized all 5,376 mismatches to CPU floor material 1
 versus GPU wall material 0, in two symmetric outer bands at viewport
@@ -64,11 +64,16 @@ when source ownership is present. The synthetic band has zero mismatches,
 with both backends reporting wall material 0 and depth 1.5. Without source
 ownership, CPU still reports floor in this synthetic view.
 
-The private original-media GPU trial now has zero CPU/GPU material-ID
-mismatches; viewport RGB MAE between backends is 1.415. CPU source RGB MAE
-for the full viewport rises from 32.740 to 34.372, so this geometry correction
-is not a color calibration. GPU side-door admission remains blocked pending
-complete source writer and shading parity. The CPU fallback stays in place.
+The original-media GPU trial now has zero CPU/GPU material-ID mismatches and
+zero depth mismatches above 0.02 across the full viewport; maximum depth
+error is below 0.00002. All 75,028 source wall, 28,400 floor, and 12,812
+ceiling ownership pixels map to the expected material on both backends. The
+5,616 unassigned pixels also have identical CPU/GPU IDs. Outside-viewport
+HUD changes are zero, and forced GPU failure produces the exact CPU frame.
+Viewport RGB MAE between backends is 1.415. Source RGB MAE is 34.372 on CPU
+and 34.347 on GPU. The boundary geometry correction is not a color
+calibration; CPU source MAE was 32.740 before it. The separate GPU flag keeps
+this one-pose admission reviewable while default gameplay uses CPU fallback.
 
 Reproduce the dark-view comparison with the original PC34 archive using
 `FIRESTAFF_DM1_T447_MODERN_ART_PROBE=1` plus
