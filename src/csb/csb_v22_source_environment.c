@@ -1,7 +1,62 @@
 #include "csb_v22_source_environment.h"
 
 #include <math.h>
+#include <stdio.h>
 #include <string.h>
+
+int csb_v22_source_environment_load_pfm(
+    const char *path, float *output_rgb, size_t output_count)
+{
+    enum { width = 256, height = 128, factor = 4 };
+    float next[CSB_V22_ENV_FLOATS] = {0};
+    float weights[CSB_V22_ENV_HEIGHT] = {0};
+    uint8_t row[width * 3 * 4];
+    char header[32];
+    FILE *file;
+    int ok = 0;
+    _Static_assert(sizeof(float) == 4, "PFM requires 32-bit float");
+    if (!path || !output_rgb || output_count < CSB_V22_ENV_FLOATS ||
+        !(file = fopen(path, "rb"))) return 0;
+    /* Accept only the fixed study format, including its little-endian
+     * scale. PFM stores rows from bottom to top. */
+    if (!fgets(header, sizeof(header), file) || strcmp(header, "PF\n") ||
+        !fgets(header, sizeof(header), file) || strcmp(header, "256 128\n") ||
+        !fgets(header, sizeof(header), file) || strcmp(header, "-1.0\n"))
+        goto cleanup;
+    for (int row_index = 0; row_index < height; ++row_index) {
+        int y = height - 1 - row_index;
+        int target_y = y / factor;
+        float weight = sinf(3.14159265358979323846f * (y + 0.5f) / height);
+        if (fread(row, 1, sizeof(row), file) != sizeof(row)) goto cleanup;
+        weights[target_y] += weight;
+        for (int x = 0; x < width; ++x) {
+            for (int channel = 0; channel < 3; ++channel) {
+                size_t offset = (size_t)(x * 3 + channel) * 4u;
+                uint32_t bits = (uint32_t)row[offset] |
+                    (uint32_t)row[offset + 1] << 8 |
+                    (uint32_t)row[offset + 2] << 16 |
+                    (uint32_t)row[offset + 3] << 24;
+                float value;
+                memcpy(&value, &bits, sizeof(value));
+                if (!isfinite(value) || value < 0 ||
+                    value > CSB_V22_ENV_MAX_RADIANCE) goto cleanup;
+                next[(target_y * CSB_V22_ENV_WIDTH + x / factor) * 3 + channel]
+                    += value * weight;
+            }
+        }
+    }
+    if (fgetc(file) != EOF || ferror(file)) goto cleanup;
+    for (int y = 0; y < CSB_V22_ENV_HEIGHT; ++y)
+        for (int x = 0; x < CSB_V22_ENV_WIDTH; ++x)
+            for (int c = 0; c < 3; ++c)
+                next[(y * CSB_V22_ENV_WIDTH + x) * 3 + c] /=
+                    weights[y] * factor;
+    memcpy(output_rgb, next, sizeof(next));
+    ok = 1;
+cleanup:
+    fclose(file);
+    return ok;
+}
 
 static float linear_from_srgb8(uint8_t value)
 {
@@ -97,7 +152,8 @@ int csb_v22_source_environment_irradiance(
         environment_count < CSB_V22_ENV_FLOATS ||
         output_count < CSB_V22_ENV_FLOATS) return 0;
     for (i = 0; i < CSB_V22_ENV_FLOATS; ++i)
-        if (!isfinite(environment_rgb[i]) || environment_rgb[i] < 0.0f)
+        if (!isfinite(environment_rgb[i]) || environment_rgb[i] < 0.0f ||
+            environment_rgb[i] > CSB_V22_ENV_MAX_RADIANCE)
             return 0;
     for (y = 0; y < CSB_V22_ENV_HEIGHT; ++y) {
         double theta = pi * ((double)y + 0.5) / CSB_V22_ENV_HEIGHT;

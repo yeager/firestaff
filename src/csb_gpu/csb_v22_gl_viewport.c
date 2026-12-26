@@ -57,11 +57,26 @@ typedef struct CSB_V22_GLViewportState {
     size_t actor_graphics_size;
     int actor_cache_valid;
     int healthy;
+    int hdr_active;
+    float hdr_environment[CSB_V22_ENV_FLOATS];
     int fluxcages_suppressed;
     int width, height;
     uint8_t *d0c_pattern;
     uint8_t *d0c_overlay;
 } CSB_V22_GLViewportState;
+
+static int viewport_environment(const CSB_V22_GLViewportState *state,
+                                const CSB_V22_LiveMaterialF31 *material,
+                                float output[CSB_V22_ENV_FLOATS])
+{
+    if (state->hdr_active) {
+        memcpy(output, state->hdr_environment, sizeof(state->hdr_environment));
+        return 1;
+    }
+    return csb_v22_source_environment_build(
+        material->albedo_rgba, sizeof(material->albedo_rgba), material->rects,
+        output, CSB_V22_ENV_FLOATS);
+}
 
 void csb_v22_gl_viewport_close(CSB_V22_GLViewport *viewport)
 {
@@ -187,11 +202,7 @@ static int prewarm_source_light_rows(
                 profile->fmtowns_executable_size, light, palette) ||
             !csb_v22_live_material_build_f31(profile,
                 (const uint8_t (*)[3])palette, &entry->material) ||
-            !csb_v22_source_environment_build(
-                entry->material->albedo_rgba,
-                sizeof(entry->material->albedo_rgba),
-                entry->material->rects, environment,
-                CSB_V22_ENV_FLOATS) ||
+            !viewport_environment(state, entry->material, environment) ||
             !csb_v22_gl_renderer_update_materials(
                 &state->renderer, entry->material->albedo_rgba,
                 sizeof(entry->material->albedo_rgba),
@@ -203,11 +214,8 @@ static int prewarm_source_light_rows(
         entry->graphics = state->material_cache[0].graphics;
         entry->graphics_size = state->material_cache[0].graphics_size;
     }
-    if (!csb_v22_source_environment_build(
-            state->material_cache[0].material->albedo_rgba,
-            sizeof(state->material_cache[0].material->albedo_rgba),
-            state->material_cache[0].material->rects, environment,
-            CSB_V22_ENV_FLOATS) ||
+    if (!viewport_environment(state, state->material_cache[0].material,
+                              environment) ||
         !csb_v22_gl_renderer_update_materials(
             &state->renderer,
             state->material_cache[0].material->albedo_rgba,
@@ -230,6 +238,16 @@ int csb_v22_gl_viewport_open(
     state = (CSB_V22_GLViewportState *)calloc(1, sizeof(*state));
     if (!state) return 0;
     viewport->state = state;
+    {
+        const char *path = getenv("FIRESTAFF_CSB_HDRI");
+        if (path && path[0]) {
+            state->hdr_active = csb_v22_source_environment_load_pfm(
+                path, state->hdr_environment, CSB_V22_ENV_FLOATS);
+            if (!state->hdr_active)
+                SDL_LogWarn(SDL_LOG_CATEGORY_RENDER,
+                    "Could not load CSB HDR lighting; using source lighting.");
+        }
+    }
     state->width = width;
     state->height = height;
     state->d0c_pattern = (uint8_t *)malloc(224u * 136u * 4u);
@@ -242,11 +260,8 @@ int csb_v22_gl_viewport_open(
         !state->creature_aspects ||
         !csb_v22_live_material_build_f31(profile, active_palette_rgb6,
                                           &state->material_cache[0].material) ||
-        !csb_v22_source_environment_build(
-            state->material_cache[0].material->albedo_rgba,
-            sizeof(state->material_cache[0].material->albedo_rgba),
-            state->material_cache[0].material->rects,
-            environment, CSB_V22_ENV_FLOATS) ||
+        !viewport_environment(state, state->material_cache[0].material,
+                              environment) ||
         !csb_v22_gl_renderer_create(
             &state->renderer, width, height,
             state->material_cache[0].material->albedo_rgba,
@@ -1629,9 +1644,7 @@ int csb_v22_gl_viewport_draw(
         return reject_frame(state);
     }
     if (next) {
-        if (!csb_v22_source_environment_build(
-                next->albedo_rgba, sizeof(next->albedo_rgba), next->rects,
-                environment, CSB_V22_ENV_FLOATS) ||
+        if (!viewport_environment(state, next, environment) ||
             !csb_v22_gl_renderer_update_materials(
                 &state->renderer, next->albedo_rgba,
                 sizeof(next->albedo_rgba), next->detail_rgba,

@@ -310,6 +310,41 @@ int main(int argc, char **argv)
                            ? argv[4] : NULL, first))
         goto cleanup;
     {
+        const char *hdr_path = getenv("FIRESTAFF_CSB_HDRI_TEST");
+        if (hdr_path && hdr_path[0]) {
+            float hdr[CSB_V22_ENV_FLOATS], invalid[CSB_V22_ENV_FLOATS];
+            int bright = 0;
+            if (!csb_v22_source_environment_load_pfm(
+                    hdr_path, hdr, CSB_V22_ENV_FLOATS)) goto cleanup;
+            for (int i = 0; i < CSB_V22_ENV_FLOATS; ++i)
+                if (hdr[i] > 1.0f) bright = 1;
+            memcpy(invalid, hdr, sizeof(hdr));
+            invalid[0] = CSB_V22_ENV_MAX_RADIANCE + 1.0f;
+            if (!bright ||
+                csb_v22_source_environment_load_pfm(
+                    "missing-dungeon-light.pfm", invalid, CSB_V22_ENV_FLOATS) ||
+                csb_v22_gl_renderer_update_materials(
+                    &renderer, material->albedo_rgba, sizeof(material->albedo_rgba),
+                    material->detail_rgba, sizeof(material->detail_rgba),
+                    invalid, CSB_V22_ENV_FLOATS) ||
+                !csb_v22_gl_renderer_update_materials(
+                    &renderer, material->albedo_rgba, sizeof(material->albedo_rgba),
+                    material->detail_rgba, sizeof(material->detail_rgba),
+                    hdr, CSB_V22_ENV_FLOATS) ||
+                !csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
+                    second, pixels, WIDTH * 4) ||
+                memcmp(first, second, pixels) == 0 ||
+                !csb_v22_gl_renderer_update_materials(
+                    &renderer, material->albedo_rgba, sizeof(material->albedo_rgba),
+                    material->detail_rgba, sizeof(material->detail_rgba),
+                    environment, CSB_V22_ENV_FLOATS) ||
+                !csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
+                    second, pixels, WIDTH * 4) ||
+                memcmp(first, second, pixels) != 0) goto cleanup;
+            puts("CSB HDRI: radiance, rejection, lighting change and restoration verified.");
+        }
+    }
+    {
         const char *shared_dir = getenv("FIRESTAFF_CSB_PBR_TEST_DIR");
         if (shared_dir && shared_dir[0]) {
             if (!csb_v22_gl_renderer_load_shared_dungeon(
@@ -1021,6 +1056,22 @@ int main(int argc, char **argv)
                                   &viewport_quads) ||
         viewport_quads != 78 || memcmp(first, second, pixels) != 0)
         goto cleanup;
+    {
+        const char *hdr_path = getenv("FIRESTAFF_CSB_HDRI_TEST");
+        if (hdr_path && hdr_path[0]) {
+            CSB_V22_GLViewport hdr_viewport = {0};
+            int opened = SDL_setenv_unsafe("FIRESTAFF_CSB_HDRI", hdr_path, 1) == 0 &&
+                csb_v22_gl_viewport_open(&hdr_viewport, WIDTH, HEIGHT,
+                                         profile, initial_palette);
+            SDL_unsetenv_unsafe("FIRESTAFF_CSB_HDRI");
+            int drawn = opened && csb_v22_gl_viewport_draw(
+                &hdr_viewport, profile, runtime, initial_palette,
+                view_projection, saved, pixels, WIDTH * 4, &viewport_quads);
+            csb_v22_gl_viewport_close(&hdr_viewport);
+            if (!drawn || memcmp(second, saved, pixels) == 0) goto cleanup;
+            puts("CSB HDRI viewport: opt-in lighting differs from source.");
+        }
+    }
     if (!csb_v22_gl_session_open(&session, WIDTH, HEIGHT, profile,
                                   initial_palette) ||
         SDL_GL_GetCurrentContext() != context ||

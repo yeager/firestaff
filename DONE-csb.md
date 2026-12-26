@@ -9951,3 +9951,15 @@ The original-media GL probe passed for F31 English and Japanese and on
 Mesa. It verifies a changed frame, failed-load retention and byte-exact
 source restoration. A private rendered capture was inspected. Full
 interactive visual review and material scale calibration remain open.
+
+## CSB generated HDR lighting preview
+
+The optional shared dungeon PFM study supplies linear radiance to the
+existing CSB diffuse and GGX environment filters. The bounded loader
+averages the 256 × 128 study into the 64 × 32 renderer environment.
+Invalid input retains source-derived lighting.
+
+F31 English/Japanese original-media GL probes and Mesa verified radiance
+above one, invalid input rejection, changed lighting and restoration.
+The bright torch radiance is an artistic estimate. Interactive lighting
+calibration and DM1 runtime admission remain open.

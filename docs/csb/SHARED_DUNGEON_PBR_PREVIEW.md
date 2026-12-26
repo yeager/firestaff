@@ -17,6 +17,18 @@ study has no runtime dependency on Blender or the offline map generator.
 Visual review of seams, material scale and full interactive gameplay
 remains open.
 
+For the optional generated HDR lighting study, set `FIRESTAFF_CSB_HDRI`
+to the absolute path of
+`assets-v2/environment/shared-dungeon-hdri-v1/dungeon-light.pfm`.
+The renderer averages the linear image into its 64 × 32 environment and
+uses the existing diffuse and GGX prefilters. Invalid input retains
+source-derived lighting. The study's bright values are artistic estimates
+from generated artwork. They are not measured radiance.
+
+Set `FIRESTAFF_CSB_HDRI_TEST` to the PFM path when running the focused
+GL probe to verify high radiance, rejection, lighting changes and source
+restoration.
+
 The focused original-media GL probe can exercise loading and restoration
 with `FIRESTAFF_CSB_PBR_TEST_DIR` set to the same directory. It checks
 that the preview changes the rendered frame, a failed load preserves the
