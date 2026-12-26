@@ -1,3 +1,17 @@
+## CSB Modern 4K timing probe
+
+Set FIRESTAFF_CSB_BENCH_LARGE_OUTPUT=1 on the M11 presentation probe
+to measure 30 frames after five warmup frames at the 4K target.
+The SDL probe includes presentation. The stub probe measures the
+rendering boundary without hashing the output during the timed frames.
+
+On the local AMD Radeon integrated GPU, the initial English scene measured
+about 51 ms median at the stub boundary and 57 ms with SDL. A repeated
+run varied by several milliseconds. This scene does not meet 60 fps.
+A trial reducing high-resolution bloom and contact samples did not show
+a reliable improvement and was discarded. GPU readback and upload remain
+important targets for further measurement.
+
 ## CSB Modern floor keys
 
 F31 G0209 graphics 517 and 561 cover junk subtypes 9 through 23.

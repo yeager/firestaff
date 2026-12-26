@@ -14,6 +14,13 @@ static uint8_t palette[256][3];
 static int presented, bad_dimensions;
 static int expected_width = 960, expected_height = 600;
 static uint32_t presented_hash;
+static int benchmarking;
+
+static int compare_frame_times(const void *a, const void *b)
+{
+    double x = *(const double *)a, y = *(const double *)b;
+    return (x > y) - (x < y);
+}
 
 #ifndef FIRESTAFF_CSB_REAL_SDL_PROBE
 int M11_Render_CopyIndexedPaletteRgb6(uint8_t out_rgb6[256][3])
@@ -32,8 +39,9 @@ int M11_Render_PresentRGBA(const unsigned char *rgba, int width, int height)
         return M11_RENDER_ERR_INVALID_ARG;
     }
     presented_hash = 2166136261u;
-    for (size_t i = 0; i < (size_t)width * height * 4u; ++i)
-        presented_hash = (presented_hash ^ rgba[i]) * 16777619u;
+    if (!benchmarking)
+        for (size_t i = 0; i < (size_t)width * height * 4u; ++i)
+            presented_hash = (presented_hash ^ rgba[i]) * 16777619u;
     ++presented;
     return M11_RENDER_OK;
 }
@@ -52,8 +60,9 @@ static int draw_view(const M11_GameViewState *view, const uint8_t *page)
             return 0;
         }
         presented_hash = 2166136261u;
-        for (size_t i = 0; i < (size_t)width * height * 4u; ++i)
-            presented_hash = (presented_hash ^ rgba[i]) * 16777619u;
+        if (!benchmarking)
+            for (size_t i = 0; i < (size_t)width * height * 4u; ++i)
+                presented_hash = (presented_hash ^ rgba[i]) * 16777619u;
         ++presented;
     }
 #endif
@@ -121,9 +130,31 @@ int main(int argc, char **argv)
         view->presentationWidth = 7680;
         if (!draw_view(view, page) || presented != 5 || bad_dimensions) goto done;
     }
-    view->presentationMode = M12_PRESENTATION_V1_ORIGINAL;
-    if (draw_view(view, page) ||
-        presented != (getenv("FIRESTAFF_CSB_TEST_LARGE_OUTPUT") ? 5 : 3)) goto done;
+    if (getenv("FIRESTAFF_CSB_BENCH_LARGE_OUTPUT")) {
+        double times[30];
+        uint64_t frequency = SDL_GetPerformanceFrequency();
+        view->presentationWidth = 3840;
+        view->presentationHeight = 2160;
+        expected_width = 3520;
+        expected_height = 2200;
+        benchmarking = 1;
+        for (int sample = -5; sample < 30; ++sample) {
+            uint64_t start = SDL_GetPerformanceCounter();
+            if (!draw_view(view, page)) goto done;
+            if (sample >= 0)
+                times[sample] = (double)(SDL_GetPerformanceCounter() - start) *
+                                1000.0 / (double)frequency;
+        }
+        benchmarking = 0;
+        qsort(times, 30, sizeof(times[0]), compare_frame_times);
+        printf("CSB Modern 4K target: frames=30 p50=%.3fms p95=%.3fms\n",
+               times[15], times[28]);
+    }
+    {
+        int previous = presented;
+        view->presentationMode = M12_PRESENTATION_V1_ORIGINAL;
+        if (draw_view(view, page) || presented != previous) goto done;
+    }
     printf("CSB M11 hook: F31 %s scene, resize, startup and Original checked\n",
            argv[2]);
     ok = 1;
