@@ -632,8 +632,19 @@ static int verify_retreat_mummy_mesh(const M11_GameViewState *state,
     dm1_modern_scene_init(scene);
     for (int z = 0; z < DM1_MODERN_GRID_SIZE; ++z)
         for (int x = 0; x < DM1_MODERN_GRID_SIZE; ++x) {
-            if (!dm1_modern_scene_set_cell(scene, x, z, 0, 0u)) goto done;
-            scene->sourceClass[z][x] = 1u;
+            int solid = 0;
+            if (getenv("FIRESTAFF_DM1_T448_PHYSICAL_WALL_DIAGNOSTIC") &&
+                x < state->world.dungeon->maps[state->world.party.mapIndex].width &&
+                z < state->world.dungeon->maps[state->world.party.mapIndex].height) {
+                const struct DungeonMapDesc_Compat *map =
+                    &state->world.dungeon->maps[state->world.party.mapIndex];
+                unsigned char square = state->world.dungeon->tiles[
+                    state->world.party.mapIndex].squareData[x * map->height + z];
+                solid = ((square & DUNGEON_SQUARE_MASK_TYPE) >> 5) ==
+                    DUNGEON_ELEMENT_WALL;
+            }
+            if (!dm1_modern_scene_set_cell(scene, x, z, solid, 0u)) goto done;
+            scene->sourceClass[z][x] = solid ? 0u : 1u;
         }
     for (int c = 0; c < 3; ++c) scene->materials[6].baseColor[c] = 1.0f;
     camera.x = camera.previousX = 5.5f;
@@ -657,6 +668,23 @@ static int verify_retreat_mummy_mesh(const M11_GameViewState *state,
     if (!frame.hdrRgb || !frame.depth || !frame.normalXyz ||
         !frame.velocityXy || !frame.materialId ||
         !dm1_modern_scene_render(scene, &camera, &frame)) goto done;
+    if (getenv("FIRESTAFF_DM1_T448_PHYSICAL_WALL_DIAGNOSTIC")) {
+        unsigned wall = 0, mummy = 0, other = 0;
+        for (unsigned sy = 0; sy < height; ++sy)
+            for (unsigned sx = 0; sx < width; ++sx) {
+                if (!sprite[((size_t)sy * width + sx) * 4u + 3u]) continue;
+                size_t at = ((size_t)(receipt->destinationY - 33 + (int)sy) *
+                    2u) * W + (size_t)(receipt->destinationX + (int)sx) * 2u;
+                if (frame.materialId[at] == 0u) ++wall;
+                else if (frame.materialId[at] == 6u) ++mummy;
+                else ++other;
+            }
+        printf("T448_PHYSICAL_WALL wall=%u mummy=%u other=%u\n",
+            wall, mummy, other);
+        ok = wall == 1880u && verify_t447_frame_gpu(
+            scene, &camera, &frame, 0, NULL);
+        goto done;
+    }
     ok = verify_t447_frame_gpu(scene, &camera, &frame, 3, NULL);
     printf("PUBLIC_MUMMY_RETREAT_MESH facing=%d rect=(%d,%d,%u,%u) exact=%d\n",
            facing, receipt->destinationX, receipt->destinationY,

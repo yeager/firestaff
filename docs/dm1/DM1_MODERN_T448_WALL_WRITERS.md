@@ -19,3 +19,11 @@ The writer page is captured only when requested, validates the current map,
 party position, direction and tick on copy, and remains separate from the
 static surface owner page. The T448 live Modern mesh gate stays closed until
 the physical wall depth and final object masks match this source ordering.
+
+An isolated CPU/hidden-GL scene fixture now samples the same authenticated
+T448 sprite mask against wall solids decoded from the original dungeon map.
+With the Mummy mesh present, both backends report wall material at all 1,880
+source-opaque pixel locations and zero CPU/GPU object-mask mismatches. The
+fixture simplifies other map cell types and does not prove full-frame
+presentation, door behavior, or live renderer admission. The normal host
+presenter still declines this pose; the original-frame fallback stays active.
