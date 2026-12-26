@@ -2378,6 +2378,8 @@ int main(int argc, char **argv)
                 &viewport, profile, runtime, initial_palette,
                 view_projection, saved, pixels, WIDTH * 4,
                 &viewport_quads)) goto cleanup;
+        if (!write_capture(getenv("FIRESTAFF_CSB_V22_SKELETON_ATTACK_CAPTURE"),
+                           saved)) goto cleanup;
         for (i = 0; i < pixels; i += 4u)
             skeleton_attack_changed += memcmp(saved + i, first + i, 3u) != 0;
         skeleton->aspect[0] &= 0x7fu;

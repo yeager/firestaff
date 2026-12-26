@@ -46,9 +46,13 @@ int main(void)
     assert(csb_v22_tripo_skeleton_build(2, 1, local, floats));
     {
         int changed = 0;
-        for (int i = 0; i < count; ++i)
+        float neutral_forward = -1, attack_forward = -1;
+        for (int i = 0; i < count; ++i) {
             changed += fabsf(local[i*8+1] - world[i*8+1]) > 0.001f;
-        assert(changed > 100);
+            neutral_forward = fmaxf(neutral_forward, world[i*8+2]);
+            attack_forward = fmaxf(attack_forward, local[i*8+2]);
+        }
+        assert(changed > 100 && attack_forward > neutral_forward + 0.05f);
     }
     palette[0][0] = 64;
     assert(!csb_v22_tripo_skeleton_texture(palette, texture, sizeof(texture)));

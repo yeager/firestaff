@@ -10192,12 +10192,13 @@ remain open.
 
 ## Tripo-derived Modern Skeleton
 
-The Modern Skeleton now uses a volumetric Tripo-derived mesh with 7,946
+The Modern Skeleton now uses a volumetric Tripo-derived mesh with 7,939
 triangles, a source-palette material atlas, and a procedural attack pose.
 ReDMCSB DUNVIEW.C F0115 selects the applicable attack aspect. The source
 F31 graphics remain in Original mode. The model was generated from a text
-description without uploading game media. The sword points downward in
-the neutral model, unlike the raised sword in the source art.
+description without uploading game media. The converter raises the
+connected sword blade around the grip to match the source front view.
+The converter also assigns dark material to the front eye sockets.
 
 The conversion script takes a local Tripo GLB and uses Blender and
 fast-simplification. Its generated table records the input SHA-256.
