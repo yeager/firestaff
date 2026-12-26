@@ -3717,7 +3717,18 @@ int main(int argc, char **argv)
                 if (d0c_other[effect] < 50u) goto cleanup;
             }
         }
-        expanded[old_size + 2] = 0xb2u; /* source fluxcage stays gated */
+        expanded[old_size + 2] = 0xb2u; /* D0C source fluxcage */
+        if (!csb_v22_gl_viewport_draw(
+                &viewport, profile, runtime, initial_palette,
+                view_projection, second, pixels, WIDTH * 4,
+                &viewport_quads)) goto cleanup;
+        {
+            size_t changed = 0;
+            for (i = 0; i < pixels; i += 4u)
+                changed += memcmp(saved + i, second + i, 3u) != 0;
+            if (changed < 50u) goto cleanup;
+        }
+        expanded[old_size + 2] = 0xb3u; /* unsupported source type */
         if (csb_v22_gl_viewport_draw(
                 &viewport, profile, runtime, initial_palette,
                 view_projection, second, pixels, WIDTH * 4,
@@ -3765,9 +3776,40 @@ int main(int argc, char **argv)
                     if (memcmp(second + dest, expected, 3u)) valid = 0;
                 }
             }
+            if (!valid || !overlap) { free(patterns); goto cleanup; }
+            /* The fluxcage field is drawn after the ordinary explosion,
+             * regardless of its position in the Thing list. */
+            expanded[old_size + 2] = 0xb2u;
+            expanded[old_size + 6] = 0x80u;
+            if (!csb_v22_fmtowns_explosion_pattern_fill(
+                    graphics, graphics_size, palette, 0, 80,
+                    87 + (int)(((runtime->tick_count >> 6) + 1u) & 3u),
+                    (int)((runtime->tick_count + 17u) & 63u),
+                    patterns, PATTERN_BYTES, &pw, &ph) ||
+                !csb_v22_fmtowns_fluxcage_fill(
+                    graphics, graphics_size, palette,
+                    (int)((runtime->tick_count >> 1) & 1u),
+                    (int)(runtime->tick_count & 31u),
+                    patterns + PATTERN_BYTES, PATTERN_BYTES) ||
+                !csb_v22_gl_viewport_draw(
+                    &viewport, profile, runtime, initial_palette,
+                    view_projection, second, pixels, WIDTH * 4,
+                    &viewport_quads)) valid = 0;
+            if (valid) for (int y = 0; y < HEIGHT; ++y)
+                for (int x = 0; x < WIDTH; ++x) {
+                    size_t p = ((size_t)(y * 136 / HEIGHT) * 224u +
+                                (size_t)(x * 224 / WIDTH)) * 4u;
+                    size_t dest = ((size_t)y * WIDTH + (size_t)x) * 4u;
+                    const uint8_t *field = patterns + PATTERN_BYTES + p;
+                    const uint8_t *fire = patterns + p;
+                    const uint8_t *expected = field[3] ? field :
+                        fire[3] ? fire : saved + dest;
+                    if (memcmp(second + dest, expected, 3u)) valid = 0;
+                }
             free(patterns);
-            if (!valid || !overlap) goto cleanup;
-            expanded[old_size + 6] = 0xb2u;
+            if (!valid) goto cleanup;
+            expanded[old_size + 2] = 0x80u;
+            expanded[old_size + 6] = 0xb3u;
             if (csb_v22_gl_viewport_draw(
                     &viewport, profile, runtime, initial_palette,
                     view_projection, second, pixels, WIDTH * 4,
@@ -3784,7 +3826,7 @@ int main(int argc, char **argv)
                 view_projection, second, pixels, WIDTH * 4,
                 &viewport_quads) || memcmp(saved, second, pixels)) goto cleanup;
         runtime->party_x = runtime->party_state.PartyMapX = 2;
-        printf("CSB V2.2 F31 D0C pattern overlay: fire=%zu spell=%zu poison=%zu smoke=%zu fluxcage=rejected restored=yes\n",
+        printf("CSB V2.2 F31 D0C pattern overlay: fire=%zu spell=%zu poison=%zu smoke=%zu fluxcage=drawn restored=yes\n",
                d0c_changed, d0c_other[0], d0c_other[1], d0c_other[2]);
     }
     {

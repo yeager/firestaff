@@ -23,7 +23,7 @@ static int f31_explosion_aspect(uint8_t type)
 {
     /* ReDMCSB DUNVIEW.C F0115:5955-6020 routes the named ordinary
      * explosion types to fire, spell, poison, or smoke. Rebirth and
-     * fluxcage have separate paths and remain unsupported here. */
+     * fluxcage have separate paths. */
     if (type == 0 || type == 2) return 0;
     if (type == 1 || type == 3 || type == 4) return 1;
     if (type == 6 || type == 7) return 2;
@@ -957,6 +957,7 @@ int csb_v22_gl_viewport_draw(
     CSB_V22_SceneThings drawable_things;
     CSB_V22_SceneThing d0c_effects[CSB_V22_SCENE_MAX_THINGS];
     int d0c_count = 0;
+    int d0c_fluxcage = 0;
     CSB_V22_GLActorDraw actor_draws[CSB_V22_GL_MAX_ACTORS];
     CSB_V22_LiveMaterialF31 *next = NULL;
     const CSB_V22_LiveMaterialF31 *material;
@@ -1010,6 +1011,12 @@ int csb_v22_gl_viewport_draw(
         for (int effect = 0; effect < d0c_count; ++effect) {
             int aspect = f31_explosion_aspect(d0c_effects[effect].explosion_type);
             int pattern_width, pattern_height;
+            /* F0115:6199-6219 draws the D0C fluxcage as a field
+             * after the other Things. Endgame suppression is not wired. */
+            if (d0c_effects[effect].explosion_type == 50u) {
+                d0c_fluxcage = 1;
+                continue;
+            }
             if (aspect < 0 || !csb_v22_fmtowns_explosion_pattern_fill(
                     graphics, graphics_size, palette, aspect,
                     d0c_effects[effect].explosion_attack,
@@ -1018,6 +1025,18 @@ int csb_v22_gl_viewport_draw(
                     state->d0c_pattern, 224u * 136u * 4u,
                     &pattern_width, &pattern_height) ||
                 pattern_width != 224 || pattern_height != 136)
+                return reject_frame(state);
+            for (size_t pixel = 0; pixel < 224u * 136u * 4u; pixel += 4u)
+                if (state->d0c_pattern[pixel + 3u])
+                    memcpy(state->d0c_overlay + pixel,
+                           state->d0c_pattern + pixel, 4u);
+        }
+        if (d0c_fluxcage) {
+            if (!csb_v22_fmtowns_fluxcage_fill(
+                    graphics, graphics_size, (const uint8_t (*)[3])palette,
+                    (int)((runtime->tick_count >> 1) & 1u),
+                    (int)(runtime->tick_count & 31u),
+                    state->d0c_pattern, 224u * 136u * 4u))
                 return reject_frame(state);
             for (size_t pixel = 0; pixel < 224u * 136u * 4u; pixel += 4u)
                 if (state->d0c_pattern[pixel + 3u])

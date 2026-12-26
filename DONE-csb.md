@@ -9646,3 +9646,19 @@ frames. The warm AMD indexed presenter sample measured 1.233 ms p50 and
 1.349 ms p95 over 120 frames. Timing depends on the driver and scene.
 
 Live M11 integration and visual evaluation during gameplay remain open.
+
+## CSB F31 D0C fluxcage field (2026-12-23)
+
+ReDMCSB DUNVIEW.C F0115:6199-6219 draws the fluxcage as a field
+after the square's other Things. G2035 and G0188 select the D0C field
+aspect, which uses graphic 77 without a mask. F0113 and BLITMASK.C
+F0133 repeat the packed source stream and preserve black transparency.
+The isolated viewport now composites this field over ordinary D0C
+explosion patterns regardless of Thing-list order.
+
+The original EN/JP material test checks every output pixel for all 64
+source phase combinations, including transparency and invalid buffers.
+The EN/JP and forced Mesa GPU probes verify the field, mixed ordering
+and rejection of an unsupported later effect. The tick-derived phase
+does not reproduce the original render RNG. Other view squares,
+endgame suppression and live M11 presentation remain open.

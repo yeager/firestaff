@@ -631,6 +631,49 @@ int csb_v22_fmtowns_explosion_pattern_fill(
     return 1;
 }
 
+int csb_v22_fmtowns_fluxcage_fill(
+    const uint8_t *graphics, size_t graphics_size,
+    const uint8_t palette_rgb6[256][3], int last_unit_delta, int first_unit,
+    uint8_t *output_rgba, size_t output_size)
+{
+    enum { WIDTH = 224, HEIGHT = 136, FIELD_PIXELS = 32 * 32 };
+    uint8_t indexed[FIELD_PIXELS], colors[16][4];
+    CSB_V1_FmtownsItemDecodeReceipt receipt;
+    int period, start;
+    /* ReDMCSB DUNVIEW.C G2035 and G0188 field aspect 13 select
+     * C076 + 1 for D0C, with no mask and transparent color 10.
+     * F0113 chooses 0..1 and 0..31; BLITMASK.C F0133 repeats the
+     * packed source stream at the last-unit boundary. F0132 also
+     * leaves black transparent in the final viewport blit. */
+    if (!graphics || !palette_rgb6 || !output_rgba ||
+        output_size < (size_t)WIDTH * HEIGHT * 4u ||
+        last_unit_delta < 0 || last_unit_delta > 1 ||
+        first_unit < 0 || first_unit > 31 ||
+        !csb_v1_fmtowns_graphics_decode_item(graphics, graphics_size,
+            77u, indexed, sizeof(indexed), &receipt) ||
+        receipt.width != 32 || receipt.height != 32 ||
+        receipt.pixel_count != FIELD_PIXELS) return 0;
+    for (int color = 0; color < 16; ++color) {
+        for (int channel = 0; channel < 3; ++channel) {
+            unsigned component = palette_rgb6[color][channel];
+            if (component > 63u) return 0;
+            colors[color][channel] = encode_srgb8((float)(component <= 2u
+                ? (float)component / (63.0f * 12.92f)
+                : powf(((float)component / 63.0f + 0.055f) / 1.055f,
+                       2.4f)));
+        }
+        colors[color][3] = color == 0 || color == 10 ? 0u : 255u;
+    }
+    for (int pixel = 0; pixel < FIELD_PIXELS; ++pixel)
+        if (indexed[pixel] >= 16u) return 0;
+    period = (59 + last_unit_delta) * 16;
+    start = first_unit * 16;
+    for (int pixel = 0; pixel < WIDTH * HEIGHT; ++pixel)
+        memcpy(output_rgba + (size_t)pixel * 4u,
+               colors[indexed[(start + pixel) % period]], 4u);
+    return 1;
+}
+
 int csb_v22_fmtowns_fireball_projectile_build(
     const uint8_t *graphics, size_t graphics_size,
     const uint8_t palette_rgb6[256][3],

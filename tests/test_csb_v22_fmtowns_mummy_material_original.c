@@ -1,5 +1,6 @@
 #include "csb_v22_fmtowns_material.h"
 #include "csb_v22_fmtowns_mummy_material.h"
+#include "csb_v1_fmtowns_graphics_dat.h"
 
 #include <stdint.h>
 #include <stdio.h>
@@ -25,6 +26,44 @@ static uint8_t *read_bounded(const char *path, size_t *size)
     fclose(file);
     *size = (size_t)length;
     return bytes;
+}
+
+static int check_fluxcage(const uint8_t *graphics, size_t graphics_size,
+                          const uint8_t palette[256][3])
+{
+    enum { BYTES = 224 * 136 * 4 };
+    uint8_t field[32 * 32], overlay[BYTES];
+    CSB_V1_FmtownsItemDecodeReceipt receipt;
+    if (!csb_v1_fmtowns_graphics_decode_item(graphics, graphics_size,
+            77, field, sizeof(field), &receipt) ||
+        receipt.width != 32 || receipt.height != 32) return 0;
+    for (int delta = 0; delta < 2; ++delta)
+        for (int first = 0; first < 32; ++first) {
+            size_t visible = 0;
+            if (!csb_v22_fmtowns_fluxcage_fill(graphics, graphics_size,
+                    palette, delta, first, overlay, sizeof(overlay))) return 0;
+            for (int p = 0; p < 224 * 136; ++p) {
+                unsigned index = field[(first * 16 + p) % ((59 + delta) * 16)];
+                unsigned alpha = index == 0 || index == 10 ? 0u : 255u;
+                if (index >= 16 || overlay[p * 4 + 3] != alpha) return 0;
+                for (int c = 0; c < 3; ++c) {
+                    int expected = (palette[index][c] * 255 + 31) / 63;
+                    int difference = (int)overlay[p * 4 + c] - expected;
+                    if (difference < -1 || difference > 1) return 0;
+                }
+                visible += alpha != 0;
+            }
+            if (!visible || visible == 224u * 136u) return 0;
+        }
+    memset(overlay, 0x55, sizeof(overlay));
+    if (csb_v22_fmtowns_fluxcage_fill(graphics, graphics_size, palette,
+                                     2, 0, overlay, sizeof(overlay)) ||
+        csb_v22_fmtowns_fluxcage_fill(graphics, graphics_size, palette,
+                                     0, 0, overlay, sizeof(overlay) - 1u))
+        return 0;
+    for (size_t p = 0; p < sizeof(overlay); ++p)
+        if (overlay[p] != 0x55u) return 0;
+    return 1;
 }
 
 static int build_edition(const char *graphics_path, const char *executable_path,
@@ -61,7 +100,8 @@ static int build_edition(const char *graphics_path, const char *executable_path,
     executable = read_bounded(executable_path, &executable_size);
     if (!graphics || !executable ||
         !csb_v22_fmtowns_base_palette_rgb6(
-            executable, executable_size, 0, palette)) goto cleanup;
+            executable, executable_size, 0, palette) ||
+        !check_fluxcage(graphics, graphics_size, palette)) goto cleanup;
     memset(output, 0, 4u * CSB_V22_F31_MUMMY_MAX_RGBA_BYTES);
     for (aspect = 0; aspect < 4; ++aspect) {
         opaque = 0;
