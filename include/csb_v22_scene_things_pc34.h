@@ -91,6 +91,13 @@ int csb_v22_scene_projectile_direction_pc34(
     const CSB_V22_SceneThing *projectile,
     const CSB_V1_RuntimeProfile *runtime, int *out_direction);
 
+/* Resolve the live non-weapon object carried by C14. Weapon aspects may
+ * select M613 instead and require a separate direction-dependent route. */
+int csb_v22_scene_projectile_object_pc34(
+    const CSB_V22_SceneThing *projectile,
+    const CSB_V1_RuntimeProfile *runtime,
+    CSB_V1_RuntimeObjectOverlayInfo *out_object);
+
 /* F31 aspect-3 lightning native image delta and horizontal source flip. */
 int csb_v22_scene_lightning_image_pc34(
     const CSB_V22_SceneThing *projectile,

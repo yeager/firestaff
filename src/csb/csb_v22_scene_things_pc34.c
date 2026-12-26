@@ -8,6 +8,33 @@ static int is_wall_square(const CSB_V22_SnapshotCell *cell)
         (cell->square_type == 6 && !(cell->raw_square & 4));
 }
 
+int csb_v22_scene_projectile_object_pc34(
+    const CSB_V22_SceneThing *projectile,
+    const CSB_V1_RuntimeProfile *runtime,
+    CSB_V1_RuntimeObjectOverlayInfo *out_object)
+{
+    CSB_V1_RuntimeObjectOverlayInfo object;
+    const uint8_t *record;
+    int type, size;
+    /* ReDMCSB DUNGEON.C F0142 resolves the associated C05..C0B
+     * record. C05 can select a weapon projectile aspect instead of an
+     * object aspect, so leave it to the directional projectile route. */
+    if (!projectile || !runtime || !runtime->dungeon_handle || !out_object ||
+        projectile->type != 14 ||
+        projectile->projectile_slot == 0xfffeu ||
+        projectile->projectile_slot == 0xffffu) return 0;
+    record = csb_v1_dungeon_get_thing_record(runtime->dungeon_handle,
+        projectile->projectile_slot, &type, NULL, &size);
+    if (!record || size < 4 || type < 6 || type > 10 ||
+        (type == 9 && (size < 8 || ((record[4] >> 1) & 3u) != 0)) ||
+        !csb_v1_runtime_object_overlay_info(runtime,
+            projectile->projectile_slot, &object) ||
+        object.thing_type != type ||
+        object.subtype_index < 0 || object.icon_index < 0) return 0;
+    *out_object = object;
+    return 1;
+}
+
 int csb_v22_scene_things_filter_wall_groups_pc34(
     const CSB_V22_SceneSnapshot *snapshot,
     const CSB_V22_SceneThings *input,

@@ -10637,3 +10637,19 @@ The F31E/J GPU probes on hardware and Mesa check front, side, rear and
 attack changes, including the absence of an attack change for those two
 types. The Giggler uses the shared imported geometry with CSB palette
 materials. Fine texture and natural encounter comparisons remain open.
+
+## CSB carried-object projectile rendering
+
+The V2.2 viewport now resolves non-weapon C14 slots through the live
+C06..C0A object records. ReDMCSB DUNGEON.C F0142 and DUNVIEW.C F0115
+select the positive object-aspect route. Potions reuse the same volumetric
+geometry and palette materials as floor potions. Other admitted objects use
+their native F31 bitmap as a shallow extruded mesh, centered on the source
+projectile cell. C05 weapon projectile aspects remain unimplemented here.
+
+The focused shared-item and original F31 object tests passed. The GL runtime
+probe injects a C14 carrying a C08 potion into an original dungeon scene
+and checks its rendered pixels and exact scene restoration. F31E and F31J
+passed on hardware and Mesa. It also checks missing and pseudo-Thing slots.
+The controlled substitution does not establish natural throwing timing,
+orientation, matched emulator placement or live M11 presentation.

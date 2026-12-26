@@ -425,6 +425,59 @@ int csb_v22_gl_viewport_open(
     return 1;
 }
 
+static int prepare_potion_actor(
+    CSB_V22_GLViewportState *state, int count, int variant,
+    float actor_x, float actor_z, float height_offset, uint32_t actor_key,
+    const uint8_t active_palette_rgb6[16][3], CSB_V22_GLActorDraw *draws)
+{
+    const size_t capacity = CSB_V22_ACTOR_PACKET_MAX_VERTICES * 8u;
+    CSB_V22_ActorPacket *packet = &state->actor_packets[count];
+    float **template = variant == 3 ? &state->round_potion_template
+                                   : &state->potion_template;
+    int *vertex_count = variant == 3 ? &state->round_potion_vertex_count
+                                     : &state->potion_vertex_count;
+    if (!*template) {
+        *template = malloc(capacity * sizeof(float));
+        if (!*template ||
+            !(variant == 3
+              ? csb_v22_shared_round_potion_build(*template, capacity, vertex_count)
+              : csb_v22_shared_potion_build(*template, capacity, vertex_count))) {
+            free(*template);
+            *template = NULL;
+            return 0;
+        }
+    }
+    if (!state->potion_texture_valid[variant]) {
+        if (!csb_v22_shared_potion_textures(variant, active_palette_rgb6,
+                state->potion_color[variant], state->potion_detail[variant],
+                sizeof(state->potion_color[variant])) ||
+            ++state->next_texture_id == 0) return 0;
+        state->potion_texture_id[variant] = state->next_texture_id;
+        state->potion_texture_valid[variant] = 1;
+    }
+    packet->vertex_count = *vertex_count;
+    packet->extended_vertices = NULL;
+    packet->extended_shape_id = UINT32_C(0x504f5400) + (uint32_t)variant;
+    memcpy(packet->vertices, *template,
+           (size_t)packet->vertex_count * 8u * sizeof(float));
+    for (int vertex = 0; vertex < packet->vertex_count; ++vertex) {
+        if (variant == 1) packet->vertices[vertex*8+1] *= 17.0f / 18.0f;
+        packet->vertices[vertex*8+1] += height_offset;
+        packet->vertices[vertex*8] += actor_x;
+        packet->vertices[vertex*8+2] += actor_z;
+    }
+    draws[count].packet = packet;
+    draws[count].rgba = state->potion_color[variant];
+    draws[count].rgba_size = sizeof(state->potion_color[variant]);
+    draws[count].detail_rgba = state->potion_detail[variant];
+    draws[count].detail_size = sizeof(state->potion_detail[variant]);
+    draws[count].texture_id = state->potion_texture_id[variant];
+    draws[count].width = CSB_V22_CHEST_TEXTURE_WIDTH;
+    draws[count].height = CSB_V22_CHEST_TEXTURE_HEIGHT;
+    draws[count].actor_key = actor_key;
+    return 1;
+}
+
 static int prepare_scene_actors(
     CSB_V22_GLViewportState *state, const CSB_V1_BootProfile *profile,
     const CSB_V1_RuntimeProfile *runtime,
@@ -753,51 +806,9 @@ static int prepare_scene_actors(
                 int variant = group->object_subtype <= 5 ? 3 :
                               group->object_subtype <= 15 ? 0 :
                               group->object_subtype <= 19 ? 1 : 2;
-                const size_t capacity = CSB_V22_ACTOR_PACKET_MAX_VERTICES * 8u;
-                CSB_V22_ActorPacket *packet = &state->actor_packets[count];
-                float **template = variant == 3 ? &state->round_potion_template
-                                               : &state->potion_template;
-                int *vertex_count = variant == 3 ? &state->round_potion_vertex_count
-                                                 : &state->potion_vertex_count;
-                if (!*template) {
-                    *template = malloc(capacity * sizeof(float));
-                    if (!*template ||
-                        !(variant == 3
-                          ? csb_v22_shared_round_potion_build(*template, capacity, vertex_count)
-                          : csb_v22_shared_potion_build(*template, capacity, vertex_count))) {
-                        free(*template);
-                        *template = NULL;
-                        return -1;
-                    }
-                }
-                if (!state->potion_texture_valid[variant]) {
-                    if (!csb_v22_shared_potion_textures(variant, active_palette_rgb6,
-                            state->potion_color[variant], state->potion_detail[variant],
-                            sizeof(state->potion_color[variant])) ||
-                        ++state->next_texture_id == 0) return -1;
-                    state->potion_texture_id[variant] = state->next_texture_id;
-                    state->potion_texture_valid[variant] = 1;
-                }
-                packet->vertex_count = *vertex_count;
-                packet->extended_vertices = NULL;
-                packet->extended_shape_id = UINT32_C(0x504f5400) + (uint32_t)variant;
-                memcpy(packet->vertices, *template,
-                       (size_t)packet->vertex_count * 8u * sizeof(float));
-                for (int vertex = 0; vertex < packet->vertex_count; ++vertex) {
-                    if (variant == 1) packet->vertices[vertex*8+1] *= 17.0f / 18.0f;
-                    packet->vertices[vertex*8] += actor_x;
-                    packet->vertices[vertex*8+2] += actor_z;
-                }
-                draws[count].packet = packet;
-                draws[count].rgba = state->potion_color[variant];
-                draws[count].rgba_size = sizeof(state->potion_color[variant]);
-                draws[count].detail_rgba = state->potion_detail[variant];
-                draws[count].detail_size = sizeof(state->potion_detail[variant]);
-                draws[count].texture_id = state->potion_texture_id[variant];
-                draws[count].width = CSB_V22_CHEST_TEXTURE_WIDTH;
-                draws[count].height = CSB_V22_CHEST_TEXTURE_HEIGHT;
-                draws[count].actor_key =
-                    (((uint32_t)group->handle & 0x3fffu) << 2) | 1u;
+                if (!prepare_potion_actor(state, count, variant, actor_x, actor_z,
+                        0.0f, (((uint32_t)group->handle & 0x3fffu) << 2) | 1u,
+                        active_palette_rgb6, draws)) return -1;
                 ++count;
                 continue;
             }
@@ -1032,6 +1043,75 @@ static int prepare_scene_actors(
             continue;
         }
         if (group->type == 14) {
+            CSB_V1_RuntimeObjectOverlayInfo object;
+            if (csb_v22_scene_projectile_object_pc34(group, runtime, &object)) {
+                CSB_V22_ViewportCreatureAspect *cached;
+                CSB_V22_ActorPacket *packet;
+                float actor_x, actor_z;
+                int visible, native_graphic, width, height;
+                native_graphic =
+                    csb_v1_viewport_f0115_first_object_native_graphic_pc34(
+                        object.thing_type, object.subtype_index);
+                if (native_graphic < 498 || native_graphic > 583 ||
+                    !csb_v22_scene_projectile_position_pc34(
+                        group, runtime->party_dir, &visible, &actor_x, &actor_z))
+                    return -1;
+                if (!visible) continue;
+                if (count >= CSB_V22_GL_MAX_ACTORS) return -1;
+                if (object.thing_type == 8) {
+                    int variant = object.subtype_index <= 5 ? 3 :
+                                  object.subtype_index <= 15 ? 0 :
+                                  object.subtype_index <= 19 ? 1 : 2;
+                    float height = (variant == 3 ? 17.0f : 18.0f) * 0.9f / 82.0f;
+                    if (!prepare_potion_actor(state, count, variant,
+                            actor_x, actor_z, 0.5f - height * 0.5f,
+                            (((uint32_t)group->handle & 0x3fffu) << 2) | 1u,
+                            active_palette_rgb6, draws)) return -1;
+                    ++count;
+                    continue;
+                }
+                cached = aspect_for_slot(state, 10 + native_graphic - 498);
+                if (!cached) return -1;
+                if (!cached->valid) {
+                    if (!csb_v22_fmtowns_floor_object_build(
+                            graphics, graphics_size, palette, object.thing_type,
+                            object.subtype_index, cached->rgba,
+                            sizeof(cached->rgba), &width, &height) ||
+                        !csb_v22_mummy_mesh_build(cached->rgba,
+                            (size_t)width * height * 4u, width, height,
+                            &cached->mesh)) return -1;
+                    for (int q = 0; q < cached->mesh.quad_count; ++q)
+                        for (int v = 0; v < 4; ++v) {
+                            CSB_V22_MummyMeshVertex *point =
+                                &cached->mesh.quads[q].vertices[v];
+                            float scale = (float)height / 82.0f;
+                            point->x *= scale;
+                            point->y *= scale;
+                            point->z *= scale;
+                        }
+                    cached->width = width;
+                    cached->height = height;
+                    cached->valid = 1;
+                }
+                packet = &state->actor_packets[count];
+                if (!csb_v22_actor_packet_from_mummy(
+                        &cached->mesh, actor_x, actor_z, packet)) return -1;
+                /* F0115's positive object-aspect branch centers its
+                 * native object bitmap on the projectile zone. */
+                float scale = (float)cached->height / 82.0f;
+                for (int v = 0; v < packet->vertex_count; ++v)
+                    packet->vertices[v * CSB_V22_ACTOR_PACKET_VERTEX_FLOATS + 1]
+                        += 0.5f - 0.45f * scale;
+                draws[count].packet = packet;
+                draws[count].rgba = cached->rgba;
+                draws[count].rgba_size = (size_t)cached->width * cached->height * 4u;
+                draws[count].width = cached->width;
+                draws[count].height = cached->height;
+                draws[count].actor_key =
+                    (((uint32_t)group->handle & 0x3fffu) << 2) | 1u;
+                ++count;
+                continue;
+            }
             CSB_V22_ViewportCreatureAspect *cached;
             float actor_x, actor_z;
             int visible, width, height, quad, vertex, aspect_slot;

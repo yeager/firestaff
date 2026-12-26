@@ -6214,6 +6214,72 @@ int main(int argc, char **argv)
                lightning_changed[2]);
     }
     {
+        int old_size = dungeon.raw_size;
+        int old_base14 = dungeon.thing_data_bases[14];
+        int old_base8 = dungeon.thing_data_bases[8];
+        int old_count14 = dungeon.thing_type_counts[14];
+        int old_count8 = dungeon.thing_type_counts[8];
+        uint8_t *expanded, *group;
+        uint8_t next[2];
+        size_t changed = 0;
+        if (!(expanded = realloc(dungeon.raw_data, (size_t)old_size + 12u)))
+            goto cleanup;
+        dungeon.raw_data = expanded;
+        dungeon.raw_size = old_size + 12;
+        dungeon.thing_data_bases[14] = old_size;
+        dungeon.thing_type_counts[14] = 1;
+        dungeon.thing_data_bases[8] = old_size + 8;
+        dungeon.thing_type_counts[8] = 1;
+        group = (uint8_t *)csb_v1_dungeon_get_thing_record(
+            &dungeon, 0x1003u, NULL, NULL, NULL);
+        if (!group || group[0] != 0xfeu || group[1] != 0xffu) goto cleanup;
+        next[0] = group[0]; next[1] = group[1];
+        memset(expanded + old_size, 0, 12u);
+        expanded[old_size] = 0xfeu;
+        expanded[old_size + 1] = 0xffu;
+        expanded[old_size + 2] = 0x00u;
+        expanded[old_size + 3] = 0x20u; /* C08 potion, index zero */
+        expanded[old_size + 8] = 0xfeu;
+        expanded[old_size + 9] = 0xffu;
+        expanded[old_size + 11] = 6u;
+        {
+            CSB_V22_SceneThing projectile = {0};
+            CSB_V1_RuntimeObjectOverlayInfo object, unchanged;
+            projectile.type = 14;
+            projectile.projectile_slot = 0x2000u;
+            if (!csb_v22_scene_projectile_object_pc34(
+                    &projectile, runtime, &object) ||
+                object.thing_type != 8 || object.subtype_index != 6)
+                goto cleanup;
+            memset(&object, 0x5a, sizeof(object));
+            unchanged = object;
+            projectile.projectile_slot = 0xff80u;
+            if (csb_v22_scene_projectile_object_pc34(
+                    &projectile, runtime, &object) ||
+                memcmp(&object, &unchanged, sizeof(object))) goto cleanup;
+            projectile.projectile_slot = 0x2001u; /* absent record */
+            if (csb_v22_scene_projectile_object_pc34(
+                    &projectile, runtime, &object)) goto cleanup;
+        }
+        group[0] = 0; group[1] = 0x38u; /* C14 */
+        if (!csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+                initial_palette, view_projection, second, pixels, WIDTH * 4,
+                &viewport_quads)) goto cleanup;
+        for (i = 0; i < pixels; i += 4u)
+            changed += memcmp(saved + i, second + i, 3u) != 0;
+        group[0] = next[0]; group[1] = next[1];
+        dungeon.thing_data_bases[14] = old_base14;
+        dungeon.thing_data_bases[8] = old_base8;
+        dungeon.thing_type_counts[14] = old_count14;
+        dungeon.thing_type_counts[8] = old_count8;
+        if (changed < 20u || !csb_v22_gl_viewport_draw(
+                &viewport, profile, runtime, initial_palette, view_projection,
+                second, pixels, WIDTH * 4, &viewport_quads) ||
+            memcmp(saved, second, pixels) != 0) goto cleanup;
+        printf("CSB V2.2 F31 carried potion projectile: changed=%zu restored=yes\n",
+               changed);
+    }
+    {
         static const int types[4] = {5, 6, 10, 5};
         static const int subtypes[4] = {23, 3, 25, 16};
         size_t changed_by_type[4] = {0, 0, 0, 0};

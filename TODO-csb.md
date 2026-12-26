@@ -4115,7 +4115,9 @@ has a verified original F31 material, source-visible cell admission and
 isolated GPU silhouette. Slime, default and poison pseudo-Thing materials
 and isolated silhouettes are also verified. A bounded C48/C49 direction
 receipt now selects the two source lightning images and their horizontal
-mirrors in controlled GPU scenes. Object projectile images, natural event
+mirrors in controlled GPU scenes. Non-weapon carried objects now resolve
+their source records in the isolated 3D viewport. Weapon projectile aspects,
+natural event
 timing, matched emulator placement and live M11 presentation remain open.
 D0C's M636 pattern,
 rebirth and fluxcage still need their own source routes. The
