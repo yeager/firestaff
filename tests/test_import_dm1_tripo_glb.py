@@ -309,6 +309,19 @@ class TripoGLB(unittest.TestCase):
         np.testing.assert_allclose(np.linalg.norm(data[:, 3:6], axis=1), 1)
         self.assertEqual(tripo.generate(raw, 0, 1200), tripo.generate(raw, 0, 1200))
 
+    def test_realistic_mummy_tint_preserves_surface_detail(self):
+        data = np.zeros((2, 14))
+        data[:, 10:13] = [[.1, .05, .02], [.6, .3, .1]]
+        sample = np.zeros(10)
+        sample[4:7] = data[0, 10:13]
+        tripo.tint_realistic_mummy(data, [0], [(0, sample)])
+        np.testing.assert_allclose(sample[4:7], data[0, 10:13])
+        self.assertGreater(data[1, 11], data[0, 11] * 3)
+        self.assertLess(data[1, 10] - data[1, 12], .13)
+        with self.assertRaisesRegex(ValueError, "reviewed realistic Mummy"):
+            tripo.generate(pack(self.doc, self.blob), 10, weld_seams=True,
+                           bake_normals=True, realistic_mummy=True)
+
     def test_compile_and_read_native_data(self):
         raw = pack(self.doc, self.blob)
         data = tripo.generate(raw, 10)

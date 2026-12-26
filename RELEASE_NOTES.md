@@ -8,6 +8,8 @@
 - DM2 DOS effects-level selection now requests the source confirmation sound
   when its sample is registered.
 
+- Replace the Modern DM1 Mummy with a volumetric realistic mesh and pale PC34-inspired bandages.
+
 - Render Modern DM1 Pain Rats with a reviewed volumetric Tripo mesh, preserving their elongated body and tail.
 
 - Prepare authenticated Modern DM1 floor-item mesh imports with source occlusion and sprite fallback. The item catalog awaits reviewed models.

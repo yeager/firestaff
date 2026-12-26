@@ -512,13 +512,28 @@ def tint_realistic_giggler(data, indices, seams):
             sample[:] = adjusted
 
 
+def tint_realistic_mummy(data, indices, seams):
+    """Retain bandage luminance while matching the pale PC34 wrapping."""
+    def paint(colors):
+        luminance = colors @ np.array([.2126, .7152, .0722])
+        ivory = np.minimum(luminance * 1.6, 1)[:, None] * np.array([1, .97, .88])
+        colors[:] = np.clip(.9 * ivory + .1 * colors, 0, 1)
+
+    paint(data[:, 10:13])
+    if seams:
+        samples = np.stack([sample for _, sample in seams])
+        paint(samples[:, 4:7])
+        for (_, sample), adjusted in zip(seams, samples):
+            sample[:] = adjusted
+
+
 def floats(values):
     return ",".join(f"{float(value):.8e}f" for value in values)
 
 
 def generate(raw, creature, target=None, weld_seams=False, smooth=0, average_seam_colors=False,
              keep_largest=False, fit_bob_depth=False, item=None, correct_four_view_giggler=False,
-             bake_normals=False, realistic_giggler=False):
+             bake_normals=False, realistic_giggler=False, realistic_mummy=False):
     if item is None:
         require(type(creature) is int and 0 <= creature < 27, "invalid PC34 ID")
     else:
@@ -527,6 +542,13 @@ def generate(raw, creature, target=None, weld_seams=False, smooth=0, average_sea
                 0 <= item[1] <= limits[item[0]], "invalid PC34 item identity")
         require(not fit_bob_depth, "Bob creature depth requires a creature ID")
     digest = hashlib.sha256(raw).hexdigest()
+    if realistic_mummy:
+        require(item is None and creature == 10 and digest ==
+                "78cf5c5026cfebba7349cca8b5ef0abf8ef29ee529309b54c443c295c77fbec2",
+                "expected the reviewed realistic Mummy")
+        require(weld_seams and bake_normals and not any((target, smooth, average_seam_colors,
+                keep_largest, fit_bob_depth, correct_four_view_giggler, realistic_giggler)),
+                "realistic Mummy requires seam welding and normal baking alone")
     if realistic_giggler:
         require(item is None and creature == 2 and digest ==
                 "5515f1f8f23db09e1fb8aac97c3c9796a9a424bcefe2c9fa165b5c56b98488e4",
@@ -544,6 +566,9 @@ def generate(raw, creature, target=None, weld_seams=False, smooth=0, average_sea
     data, indices, materials, total, seams = mesh_data(
         Glb(raw), target, weld_seams, smooth, average_seam_colors, keep_largest, bake_normals)
     options = []
+    if realistic_mummy:
+        tint_realistic_mummy(data, indices, seams)
+        options.append("realistic Mummy with pale PC34 bandages")
     if realistic_giggler:
         tint_realistic_giggler(data, indices, seams)
         options.append("realistic Giggler with PC34 limb and eye accents")
@@ -629,6 +654,8 @@ def main():
                         help="correct the reviewed four-view Giggler rear and facial colors")
     parser.add_argument("--realistic-giggler", action="store_true",
                         help="apply PC34 accents to the reviewed realistic Giggler")
+    parser.add_argument("--realistic-mummy", action="store_true",
+                        help="match pale PC34 bandages on the reviewed realistic Mummy")
     parser.add_argument("--bake-normal-maps", action="store_true",
                         help="sample tangent-space normal maps into vertex and corner normals")
     parser.add_argument("--check", action="store_true", help="compare with existing output")
@@ -642,7 +669,7 @@ def main():
         output = generate(args.source.read_bytes(), args.creature, args.triangles, args.weld_seams,
                           args.smooth, args.average_seam_colors, args.keep_largest,
                           args.fit_bob_depth, item, args.correct_four_view_giggler,
-                          args.bake_normal_maps, args.realistic_giggler)
+                          args.bake_normal_maps, args.realistic_giggler, args.realistic_mummy)
         if args.check:
             require(args.output.read_bytes() == output.encode("ascii"), "stale output")
         else:

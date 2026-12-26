@@ -76,13 +76,12 @@ study against its original reduced GLB.
 
 ## Mummy (ID 10) and Python setup
 
-The registered Mummy (ID 10) is a static Tripo interpretation guided by a
-PC34 front graphic G613, with 4,488 triangles. The GLB has 10,408 split vertices.
-Welding gives 2,242 positions, compatible with the native renderer without
-triangle reduction. The original GLB is private. Set `GLB` to the local
-export with SHA-256
-`f6f9ccb031597d5c53369d2585f003d5f3b0e8589b7a94b22f62caf86f864d0d`.
-The original text-only study is a different file.
+The registered Mummy (ID 10) uses a static realistic Tripo mesh with
+4,484 triangles and 2,222 welded positions. The local GLB has SHA-256
+`78cf5c5026cfebba7349cca8b5ef0abf8ef29ee529309b54c443c295c77fbec2`.
+The importer bakes its tangent-space normal map and uses a guarded pale
+bandage color adjustment to match PC34 G613–615. Its rest pose differs from
+the source walking pose. It uses the shared affine gait and strike adaptation.
 
 The tested environment uses Python 3.14 on Linux. SciPy and fast-simplification
 are needed only for triangle reduction.
@@ -93,7 +92,7 @@ python3 -m venv .codex-scratch/import-env
 python3 -m pip install numpy==2.4.6 Pillow==12.3.0
 python3 -m pip install scipy==1.17.1 fast-simplification==0.2.0
 python3 tools/import_dm1_tripo_glb.py "$GLB" src/engine/dm1_modern_tripo_mummy.inc \
-  --creature 10 --weld-seams --smooth 2 --average-seam-colors --check
+  --creature 10 --weld-seams --bake-normal-maps --realistic-mummy --check
 python3 tests/test_import_dm1_tripo_glb.py
 ```
 
@@ -102,7 +101,7 @@ geometry. `--weld-seams` merges only identical positions in each primitive.
 A second index stream preserves the corner normals, UVs and surface samples,
 including discontinuities. Try this before requesting any reduction.
 
-The Mummy uses two optional adjustments, disabled by default.
+The earlier PC34-guided Mummy study used two optional adjustments, disabled by default.
 
 - `--smooth 2` relaxes coincident vertices together, moving 40% toward
   the mean of their neighbors per pass, recomputing area-weighted normals.
@@ -132,7 +131,7 @@ Two additional switches support evaluating problematic static exports.
   orthographic silhouette is unchanged. Check side and back views carefully.
   Scaling cannot reconstruct missing anatomy or recover a flat extrusion.
 
-Neither switch is used in the registered Mummy. The filter removed 16
+Neither switch is used in the registered Mummy. On the earlier study, the filter removed 16
 detached triangles from that sample with little visible change. A separate
 single-view Giggler study still had a solid shadow attached to the leg and a poor side
 profile after both operations, so it remains outside the catalog.
