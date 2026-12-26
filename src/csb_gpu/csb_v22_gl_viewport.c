@@ -134,11 +134,11 @@ typedef struct CSB_V22_GLViewportState {
     uint64_t waterskin_texture_id;
     uint8_t waterskin_color[CSB_V22_CHEST_TEXTURE_BYTES];
     uint8_t waterskin_detail[CSB_V22_CHEST_TEXTURE_BYTES];
-    float *sword_template, *dagger_template, *axe_template, *club_template[2];
-    int club_vertex_count[2], club_texture_valid[2];
-    uint64_t club_texture_id[2];
-    uint8_t club_color[2][CSB_V22_CHEST_TEXTURE_BYTES];
-    uint8_t club_detail[2][CSB_V22_CHEST_TEXTURE_BYTES];
+    float *sword_template, *dagger_template, *axe_template, *club_template[3];
+    int club_vertex_count[3], club_texture_valid[3];
+    uint64_t club_texture_id[3];
+    uint8_t club_color[3][CSB_V22_CHEST_TEXTURE_BYTES];
+    uint8_t club_detail[3][CSB_V22_CHEST_TEXTURE_BYTES];
     int sword_vertex_count, axe_vertex_count, sword_texture_valid;
     uint64_t sword_texture_id;
     uint8_t sword_color[CSB_V22_CHEST_TEXTURE_BYTES];
@@ -224,6 +224,7 @@ void csb_v22_gl_viewport_close(CSB_V22_GLViewport *viewport)
     free(state->axe_template);
     free(state->club_template[0]);
     free(state->club_template[1]);
+    free(state->club_template[2]);
     free(state->waterskin_template);
     free(state->amulet_template);
     for (slot = 0; slot < CSB_V22_GL_MAX_ACTORS; ++slot)
@@ -530,7 +531,8 @@ static int prepare_scene_actors(
         state->scroll_texture_valid = 0;
         memset(state->coin_texture_valid, 0, sizeof(state->coin_texture_valid));
         state->sword_texture_valid = 0;
-        state->club_texture_valid[0] = state->club_texture_valid[1] = 0;
+        state->club_texture_valid[0] = state->club_texture_valid[1] =
+            state->club_texture_valid[2] = 0;
         memset(state->key_texture_valid, 0, sizeof(state->key_texture_valid));
         state->waterskin_texture_valid = 0;
         state->amulet_texture_valid = 0;
@@ -668,49 +670,58 @@ static int prepare_scene_actors(
                 ++count;
                 continue;
             }
-            if (group->type == 5 && (native_graphic == 542 || native_graphic == 543)) {
+            if (group->type == 5 && (native_graphic == 542 || native_graphic == 543 ||
+                                      native_graphic == 513)) {
                 const int stone = native_graphic == 543;
+                const int bow = native_graphic == 513;
+                const int model = bow ? 2 : stone;
                 const size_t capacity = CSB_V22_ACTOR_PACKET_MAX_VERTICES * 8u;
                 CSB_V22_ActorPacket *packet = &state->actor_packets[count];
-                if (!state->club_template[stone]) {
-                    state->club_template[stone] = malloc(capacity * sizeof(float));
-                    if (!state->club_template[stone] ||
-                        !(stone ? csb_v22_stone_club_build(state->club_template[stone],
-                                  capacity, &state->club_vertex_count[stone])
-                                : csb_v22_wood_club_build(state->club_template[stone],
-                                  capacity, &state->club_vertex_count[stone]))) {
-                        free(state->club_template[stone]);
-                        state->club_template[stone] = NULL;
+                if (!state->club_template[model]) {
+                    state->club_template[model] = malloc(capacity * sizeof(float));
+                    if (!state->club_template[model] ||
+                        !(bow ? csb_v22_bow_build(state->club_template[model],
+                                  capacity, &state->club_vertex_count[model])
+                            : stone ? csb_v22_stone_club_build(state->club_template[model],
+                                  capacity, &state->club_vertex_count[model])
+                                : csb_v22_wood_club_build(state->club_template[model],
+                                  capacity, &state->club_vertex_count[model]))) {
+                        free(state->club_template[model]);
+                        state->club_template[model] = NULL;
                         return -1;
                     }
                 }
-                if (!state->club_texture_valid[stone]) {
-                    int built = stone
-                        ? csb_v22_stone_club_textures(active_palette_rgb6,
-                            state->club_color[stone], state->club_detail[stone],
-                            sizeof(state->club_color[stone]))
+                if (!state->club_texture_valid[model]) {
+                    int built = bow
+                        ? csb_v22_bow_textures(active_palette_rgb6,
+                            state->club_color[model], state->club_detail[model],
+                            sizeof(state->club_color[model]))
+                        : stone ? csb_v22_stone_club_textures(active_palette_rgb6,
+                            state->club_color[model], state->club_detail[model],
+                            sizeof(state->club_color[model]))
                         : csb_v22_wood_club_textures(active_palette_rgb6,
-                            state->club_color[stone], state->club_detail[stone],
-                            sizeof(state->club_color[stone]));
+                            state->club_color[model], state->club_detail[model],
+                            sizeof(state->club_color[model]));
                     if (!built || ++state->next_texture_id == 0) return -1;
-                    state->club_texture_id[stone] = state->next_texture_id;
-                    state->club_texture_valid[stone] = 1;
+                    state->club_texture_id[model] = state->next_texture_id;
+                    state->club_texture_valid[model] = 1;
                 }
-                packet->vertex_count = state->club_vertex_count[stone];
+                packet->vertex_count = state->club_vertex_count[model];
                 packet->extended_vertices = NULL;
-                packet->extended_shape_id = stone ? UINT32_C(0x5354434c) : UINT32_C(0x5744434c);
-                memcpy(packet->vertices, state->club_template[stone],
+                packet->extended_shape_id = bow ? UINT32_C(0x424f5720) :
+                    stone ? UINT32_C(0x5354434c) : UINT32_C(0x5744434c);
+                memcpy(packet->vertices, state->club_template[model],
                        (size_t)packet->vertex_count * 8u * sizeof(float));
                 for (int vertex = 0; vertex < packet->vertex_count; ++vertex) {
                     packet->vertices[vertex*8] += actor_x;
                     packet->vertices[vertex*8+2] += actor_z;
                 }
                 draws[count].packet = packet;
-                draws[count].rgba = state->club_color[stone];
-                draws[count].rgba_size = sizeof(state->club_color[stone]);
-                draws[count].detail_rgba = state->club_detail[stone];
-                draws[count].detail_size = sizeof(state->club_detail[stone]);
-                draws[count].texture_id = state->club_texture_id[stone];
+                draws[count].rgba = state->club_color[model];
+                draws[count].rgba_size = sizeof(state->club_color[model]);
+                draws[count].detail_rgba = state->club_detail[model];
+                draws[count].detail_size = sizeof(state->club_detail[model]);
+                draws[count].texture_id = state->club_texture_id[model];
                 draws[count].width = CSB_V22_CHEST_TEXTURE_WIDTH;
                 draws[count].height = CSB_V22_CHEST_TEXTURE_HEIGHT;
                 draws[count].metallic = stone ? 0.05f : 0.0f;

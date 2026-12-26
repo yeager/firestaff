@@ -10792,3 +10792,15 @@ The original-media CTest checks the bitmap and subtype mapping. F31E/J
 hardware and Mesa probes drew all 180 floor objects and confirmed visible
 wooden-club output. The grain and cross section are interpreted. Natural
 encounter placement remains open.
+
+## CSB Modern bow
+
+F31 bitmap 513 is an 80 by 17 bow with a curved stave and straight
+string. Modern builds a cached tapered stave and a separate string in the
+floor plane. The wood, wrapping and string use source-palette material bands.
+
+The local geometry test checks bounds, finite unit normals and texture
+capacity. The original-media CTest checks the bitmap dimensions and
+subtype mapping. F31E/J hardware and Mesa probes drew all 180 floor objects
+and confirmed visible bow output. The cross sections and materials are
+interpretations. Natural placement and close-up review remain open.

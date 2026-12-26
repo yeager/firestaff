@@ -240,6 +240,20 @@ int main(void)
     assert(csb_v22_wood_club_textures(palette, color, detail,
                                        CSB_V22_CHEST_TEXTURE_BYTES));
     assert(detail[3] > 140 && detail[3] < 170);
+    assert(!csb_v22_bow_build(front, 1, &n));
+    assert(csb_v22_bow_build(front, capacity, &n) && n == 804);
+    float bow_left = 0, bow_right = 0;
+    for (int i = 0; i < n; ++i) {
+        const float *v = front+i*8;
+        for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
+        assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
+        bow_left = fminf(bow_left, v[0]); bow_right = fmaxf(bow_right, v[0]);
+    }
+    assert(bow_left <= -0.9f*39/82 && bow_left > -0.9f*40/82);
+    assert(bow_right >= 0.9f*39/82 && bow_right < 0.9f*40/82);
+    assert(!csb_v22_bow_textures(palette, color, detail, 1));
+    assert(csb_v22_bow_textures(palette, color, detail, CSB_V22_CHEST_TEXTURE_BYTES));
+    assert(color[0] == (uint8_t)(palette[13][0]*255.0f/63.0f+0.5f));
     assert(!csb_v22_sword_textures(palette, color, detail, 1));
     assert(csb_v22_sword_textures(palette, color, detail,
                                    CSB_V22_CHEST_TEXTURE_BYTES));

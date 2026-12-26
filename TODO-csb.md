@@ -4247,3 +4247,6 @@ Review the Modern stone club in a natural encounter against F31 bitmap
 
 Review the Modern wooden club against F31 bitmap 542 in a natural
 encounter, including the grip and head proportions.
+
+Review the Modern bow in a natural encounter against F31 bitmap 513,
+including the string attachment and stave curvature.
