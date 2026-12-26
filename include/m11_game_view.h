@@ -2348,6 +2348,7 @@ typedef struct M11_GameViewState {
     M11_CSBRenderedFloorTarget csbFmtownsSourceAlcoveClick;
     M11_CSBRenderedFloorTarget csbFmtownsSourceAlcoveWall;
     int csbAtariCandidatePointerReenabled; /* F0457 resets F0456 candidate arrow */
+    unsigned short dm1Pc34F0446ChaosThing; /* F0446 retains the GROUP handle. */
 
 } M11_GameViewState;
 

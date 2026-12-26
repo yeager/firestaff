@@ -36544,6 +36544,29 @@ static int m11_dm1_kill_notify_plan(
 static void m11_apply_kill_notify_plan(
     M11_GameViewState* state,
     const DM1_MeleeKillNotifyPlanPc34* plan);
+/* ENDGAME.C F0446 retains L1428_ps_Group across F0445 updates. The
+ * coordinate is used for bursts, but Type writes belong to that same Thing. */
+static int m11_set_native_f0446_type_pc34(M11_GameViewState* state, int type) {
+    unsigned short thing = state->dm1Pc34F0446ChaosThing;
+    const unsigned char* raw = dm1_v1_dungeon_get_thing_data_pc34(state->world.things, thing);
+    int index = THING_GET_INDEX(thing), owner = -1;
+    if (!raw || THING_GET_TYPE(thing) != THING_TYPE_GROUP ||
+        !state->world.things->groups || index >= state->world.things->groupCount ||
+        raw[4] != state->world.things->groups[index].creatureType ||
+        state->world.creatureAICount < 0 ||
+        state->world.creatureAICount > DM1_PC34_ACTIVE_GROUP_CAPACITY) return 0;
+    for (int i = 0; i < state->world.creatureAICount; ++i) {
+        if (state->world.creatureAI[i].reserved0 != index) continue;
+        if (owner >= 0) return 0;
+        owner = i;
+    }
+    if (owner < 0 || state->world.creatureAI[owner].creatureType != raw[4]) return 0;
+    state->world.things->rawThingData[THING_TYPE_GROUP][index * 16 + 4] = (unsigned char)type;
+    state->world.things->groups[index].creatureType = (unsigned char)type;
+    state->world.creatureAI[owner].creatureType = type;
+    return 1;
+}
+
 static void m11_remove_creature_ai_for_group_f0446(M11_GameViewState* state,
                                                    int groupIndex);
 
@@ -82250,10 +82273,13 @@ static int m11_begin_native_f0446_step_pc34(M11_GameViewState* state) {
     } else {
     /* ENDGAME.C:819 first draws before locating/preparing Chaos and
      * removing cages. Setup belongs between the first two F0445 calls. */
-    if (state->dm1Pc34F0446Step == 1 &&
-        (!m11_prepare_native_chaos_f0446(state, map, x, y) ||
-         !dm1_v1_f0446_remove_cages_pc34(&state->world, map,
-            state->world.party.mapX, state->world.party.mapY, x, y))) return 0;
+    if (state->dm1Pc34F0446Step == 1) {
+        if (!m11_prepare_native_chaos_f0446(state, map, x, y)) return 0;
+        state->dm1Pc34F0446ChaosThing = dm1_v1_group_get_thing_f0175_pc34(
+            state->world.dungeon, state->world.things, map, x, y);
+        if (!dm1_v1_f0446_remove_cages_pc34(&state->world, map,
+            state->world.party.mapX, state->world.party.mapY, x, y)) return 0;
+    }
     if (step->spawnFireball &&
         !m11_native_f0446_burst_pc34(state, C000_EXPLOSION_FIREBALL, step->attackValue)) return 0;
     if (step->spawnHarmNonMaterial &&
@@ -82270,8 +82296,8 @@ static int m11_begin_native_f0446_step_pc34(M11_GameViewState* state) {
         if (step->replayType == DM1_ENDGAME_F0445_EVENT_CHAOS_ORDER_SWITCH)
             ++state->endgameChaosOrderSwitchCount;
     }
-    if (step->setCreatureType && !m11_set_group_type_on_square(state, map, x, y,
-            step->creatureType, state->world.party.direction)) return 0;
+    if (step->setCreatureType &&
+        !m11_set_native_f0446_type_pc34(state, step->creatureType)) return 0;
     if (step->hideFluxcages) state->endgameDoNotDrawFluxcages = 1;
     if (step->deleteOtherGroups && !m11_delete_other_groups_for_endgame_f0446(
             state, map, x, y)) return 0;

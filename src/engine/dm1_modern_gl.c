@@ -2,6 +2,7 @@
 #include "dm1_modern_door_bitmap.h"
 #include "csb_v22_mummy_mesh.h"
 #include "dm1_modern_mummy_mesh.h"
+#include "dm1_modern_creature_transform.h"
 
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_opengl.h>
@@ -340,8 +341,8 @@ static const char fragment_shader[]=
  " if(any(lessThan(source,ivec2(0)))||any(greaterThanEqual(source,size)))discard;\n"
  " sprite=texelFetch(spriteMaps,ivec3(source,int(vSpriteLayer)),0);}\n"
  " else sprite=texture(spriteMaps,vec3(vUv,vSpriteLayer));\n"
- " if(sprite.a<0.5)discard;albedo*=pow(sprite.rgb,vec3(2.2));}\n"
- " vec3 mapNormal=vSpriteLayer< -1.5?vec3(0,0,1):texture(normalMaps,vec3(uv,layer)).rgb*2.0-1.0;\n"
+ " if(sprite.a<0.5)discard;if(vTint> -1.5)albedo*=pow(sprite.rgb,vec3(2.2));}\n"
+ " vec3 mapNormal=(vSpriteLayer< -1.5||vTint< -1.5)?vec3(0,0,1):texture(normalMaps,vec3(uv,layer)).rgb*2.0-1.0;\n"
  " vec3 detail=vec3(0.5,0.5,0.5);\n"
  " if(vSpriteLayer< -1.5&&meshDetailStrength>0.0){\n"
  " vec3 w=abs(n);w/=max(w.x+w.y+w.z,0.0001);\n"
@@ -352,9 +353,9 @@ static const char fragment_shader[]=
  " vec3 tangent=abs(n.y)>0.5?vec3(1,0,0):(abs(n.x)>0.5?vec3(0,0,1):vec3(1,0,0));\n"
  " vec3 bitangent=cross(n,tangent); n=normalize(tangent*mapNormal.x+bitangent*mapNormal.y+n*mapNormal.z);\n"
  " vec3 l=normalize(lightDirection); vec3 h=normalize(v+l);\n"
- " float rough=clamp(vSpriteLayer< -1.5?vProperties.x:texture(roughnessMaps,vec3(uv,layer)).r,0.04,1.0);\n"
+ " float rough=clamp((vSpriteLayer< -1.5||vTint< -1.5)?vProperties.x:texture(roughnessMaps,vec3(uv,layer)).r,0.04,1.0);\n"
  " if(vSpriteLayer< -1.5)rough=clamp(rough*(1.0+(detail.b*2.0-1.0)*meshDetailStrength*0.4),0.04,1.0);\n"
- " float metal=clamp(vProperties.y,0.0,1.0); vec3 base=vSpriteLayer< -1.5?vColor:sourceColor*albedo;\n"
+ " float metal=clamp(vProperties.y,0.0,1.0); vec3 base=(vSpriteLayer< -1.5||vTint< -1.5)?vColor:sourceColor*albedo;\n"
  " float nl=max(dot(n,l),0.0),nv=max(dot(n,v),0.001),nh=max(dot(n,h),0.0),vh=max(dot(v,h),0.0);\n"
  " float a=rough*rough; float a2=a*a; float D=a2/(3.14159265*pow(nh*nh*(a2-1.0)+1.0,2.0));\n"
  " float G=2.0*nv/(nv+sqrt(a2+(1.0-a2)*nv*nv))*2.0*nl/(nl+sqrt(a2+(1.0-a2)*nl*nl)+0.0001);\n"
@@ -423,14 +424,14 @@ static const char fragment_shader[]=
  "  float target=(-b+sqrt(b*b+4.0*a*0.14*y))/(2.0*a);\n"
  "  float luma=dot(shaded,vec3(0.2126,0.7152,0.0722));\n"
  "  shaded*=clamp(0.5+0.5*target/max(luma,0.00001),0.6,1.6); }\n"
- " if(((sourceMummyLuminance!=0&&vTint<0.0)||vTint>1.5)&&vSpriteLayer>=0.0){\n"
+ " if(((sourceMummyLuminance!=0&&vTint<0.0&&vTint> -1.5)||vTint>1.5)&&vSpriteLayer>=0.0){\n"
  "  float displayY=floor(dot(sprite.rgb,vec3(54,183,19))*255.0/256.0+0.5)/255.0;\n"
  "  float y=pow(clamp(displayY,0.0,1.0),2.2);\n"
  "  float a=2.51-2.43*y,b=0.03-0.59*y;\n"
  "  float target=(-b+sqrt(b*b+4.0*a*0.14*y))/(2.0*a);\n"
  "  float luma=dot(shaded,vec3(0.2126,0.7152,0.0722));\n"
  "  shaded*=clamp(0.5+0.5*target/max(luma,0.00001),0.6,1.6);}\n"
- " hdrColor=vec4(shaded*(vTint>1.5&&vSpriteLayer>=0.0?1.0:abs(vTint)),1.0);\n"
+ " hdrColor=vec4(shaded*(vTint< -1.5||(vTint>1.5&&vSpriteLayer>=0.0)?1.0:abs(vTint)),1.0);\n"
  " float detailMeta=(sourceMaterial==0.0||sourceMaterial==1.0||sourceMaterial==7.0)?(sourceLuminance>=0.0?sourceLuminance:sourceDetail):1.0;\n"
  " if(sourceWallTemporal!=0&&sourceMaterial==12.0&&ornamentSample.a>0.5)\n"
  "  detailMeta=floor(dot(ornamentSample.rgb,vec3(54,183,19))*255.0/256.0+0.5)/255.0;\n"
@@ -1254,6 +1255,50 @@ static int append_source_mummy_mesh(const Dm1ModernScene *scene,
  return 1;
 }
 
+/* Geometry uses the authenticated source cutout only as a screen-space
+ * ownership boundary. Lighting and silhouette inside it come from the mesh. */
+static int append_creature_mesh(const Dm1ModernScene *scene,
+    const Dm1ModernPrimitive *p, float layer, VertexList *list)
+{
+ const DM1ModernCreatureMesh *mesh;
+ float scale;
+ int ok=0;
+ if(layer<0.0f||!p->sprite.rgba8||p->sourceCreatureFacing>3u||
+    p->sourceMaskX<0||p->sourceMaskY<33||
+    p->sourceMaskX+p->sprite.width>224||
+    p->sourceMaskY+p->sprite.height>169||
+    p->sprite.width>224||p->sprite.height>136)return 0;
+ mesh=dm1_creature_cached_mesh(p->sourceCreatureType,p->creaturePhase,p->creatureAttack);
+ if(!mesh||mesh->indexCount>(unsigned)(list->capacity-list->count))return 0;
+ scale=dm1_creature_horizontal_scale(mesh,p->width);
+ if(scale<=0.0f)goto done;
+ for(unsigned i=0;i<mesh->indexCount;i++){
+  const DM1ModernCreatureVertex *point;
+  DM1ModernCreatureMaterial material;
+  float position[3],normal[3];
+  GlVertex v;
+  if(mesh->indices[i]>=mesh->vertexCount)goto done;
+  point=&mesh->vertices[mesh->indices[i]];
+  if(!dm1_modern_creature_material(p->sourceCreatureType,point->material,&material))
+   goto done;
+  dm1_creature_transform(p,point,scale,position,normal);
+  v=vertex(scene,p->materialId,position[0],position[1],position[2],
+           normal[0],normal[1],normal[2]);
+  v.r=material.baseColor[0];v.g=material.baseColor[1];v.b=material.baseColor[2];
+  v.roughness=point->roughness;v.metallic=material.metallic;
+  v.u=point->u;v.v=point->v;v.spriteLayer=layer;v.tint=-2.0f;
+  v.modelX=(float)p->sourceMaskX;v.modelY=(float)(p->sourceMaskY-33);
+  v.modelZ=(float)(p->sprite.width+256*p->sprite.height);
+  v.previousX=position[0]+p->previousX-p->x;
+  v.previousY=position[1]+p->previousY-p->y;
+  v.previousZ=position[2]+p->previousZ-p->z;
+  list->data[list->count++]=v;
+ }
+ ok=1;
+done:
+ return ok;
+}
+
 static int build_primitives(const Dm1ModernScene *scene,
                             const Dm1ModernCamera *camera,VertexList *list,
                             GlState *state){
@@ -1272,6 +1317,11 @@ static int build_primitives(const Dm1ModernScene *scene,
               p->sprite.strideBytes>=p->sprite.width*4?(float)i:-1.0f;
   if(p->materialId>=DM1_MODERN_MATERIAL_CAPACITY||p->width<=0.0f||p->height<=0.0f)
    return 0;
+  if(p->sourceCreatureMesh){
+   if(p->kind!=DM1_MODERN_CREATURE||
+      !append_creature_mesh(scene,p,layer,list))return 0;
+   continue;
+  }
   if(p->kind==DM1_MODERN_CREATURE&&p->sourceCreatureType==DM1_SOURCE_SWAMP_SLIME){
    if(!append_swamp_slime(scene,camera,p,list))return 0;
    continue;
@@ -1619,6 +1669,13 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
   state->panelPreviewReady=1;
  }
  list.capacity=65536;
+ for(int i=0;i<scene->primitiveCount;i++)if(scene->primitives[i].sourceCreatureMesh){
+  const Dm1ModernPrimitive *p=&scene->primitives[i];
+  const DM1ModernCreatureMesh *mesh=dm1_creature_cached_mesh(
+      p->sourceCreatureType,p->creaturePhase,p->creatureAttack);
+  if(!mesh||mesh->indexCount>DM1_MODERN_CREATURE_MAX_INDICES)return 0;
+  list.capacity+=(int)mesh->indexCount;
+ }
  list.data=(GlVertex *)malloc((size_t)list.capacity*sizeof(GlVertex));
  if(!list.data)return 0;
  if(!build_vertices(scene,camera,&list,state))goto finish;

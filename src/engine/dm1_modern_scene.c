@@ -1,4 +1,5 @@
 #include "dm1_modern_scene.h"
+#include "dm1_modern_creature_transform.h"
 #include <math.h>
 #include <stddef.h>
 #include <stdlib.h>
@@ -654,8 +655,9 @@ static void shade(const Dm1ModernScene *s,unsigned id,const float geometryN[3],
                   const float view[3],const float position[3],float u,float v,
                   float depth,const float *pointShadow,const uint8_t *sprite,
                   float out[3],float normal[3],
-                  EnvironmentDiffuseCache *environmentCache){
- const Dm1ModernMaterial *m=&s->materials[id];
+                  EnvironmentDiffuseCache *environmentCache,
+                  const Dm1ModernMaterial *override){
+ const Dm1ModernMaterial *m=override?override:&s->materials[id];
  const uint8_t *a=texel(&m->albedo,u,v),*r=texel(&m->roughnessMap,u,v),*n=texel(&m->normal,u,v);
  float base[3],light[3],halfway[3],envDiffuse[3],envSpecular[3],reflection[3];
  float environmentBrdf[2]={0.0f,0.0f};
@@ -827,7 +829,117 @@ static void previous_pixel(const Dm1ModernCamera *camera,float x,float y,float z
  *outY=height*0.5f-y*focal/forward+camera->previousJitterY;
 }
 
-static void draw_primitives(const Dm1ModernScene *scene,const Dm1ModernCamera *camera,
+typedef struct CreatureCpuVertex {
+ float x,y,depth,world[3],normal[3],color[3],roughness,metallic,u,v;
+} CreatureCpuVertex;
+
+static float creature_edge(const CreatureCpuVertex *a,const CreatureCpuVertex *b,
+                           float x,float y)
+{
+ return (x-a->x)*(b->y-a->y)-(y-a->y)*(b->x-a->x);
+}
+
+static int draw_creature_mesh(const Dm1ModernScene *scene,
+    const Dm1ModernCamera *camera,const Dm1ModernPrimitive *p,
+    const Dm1ModernFrame *frame,float fx,float fz,float focal,
+    const float *pointShadow,EnvironmentDiffuseCache *cache)
+{
+ const DM1ModernCreatureMesh *mesh=NULL;
+ CreatureCpuVertex *vertices=NULL;
+ float scale;
+ int result=0;
+ if(frame->width!=448||frame->height!=272||!p->sprite.rgba8||
+    p->sourceCreatureFacing>3u||p->sourceMaskX<0||p->sourceMaskY<33||
+    p->sourceMaskX+p->sprite.width>224||p->sourceMaskY+p->sprite.height>169)
+  return 0;
+ mesh=dm1_creature_cached_mesh(p->sourceCreatureType,p->creaturePhase,p->creatureAttack);
+ if(!mesh)goto done;
+ vertices=calloc(mesh->vertexCount,sizeof(*vertices));
+ if(!vertices)goto done;
+ scale=dm1_creature_horizontal_scale(mesh,p->width);
+ if(scale<=0.0f)goto done;
+ for(unsigned i=0;i<mesh->vertexCount;i++){
+  const DM1ModernCreatureVertex *v=&mesh->vertices[i];
+  CreatureCpuVertex *out=&vertices[i];
+  DM1ModernCreatureMaterial mat;
+  float dx,dz,side;
+  if(!dm1_modern_creature_material(p->sourceCreatureType,v->material,&mat))goto done;
+  dm1_creature_transform(p,v,scale,out->world,out->normal);
+  dx=out->world[0]-camera->x;dz=out->world[2]-camera->z;
+  out->depth=dx*fx+dz*fz;
+  if(out->depth<=0.05f)goto done;
+  side=-dx*fz+dz*fx;
+  out->x=frame->width*0.5f+side*focal/out->depth+camera->jitterX;
+  out->y=frame->height*0.5f-out->world[1]*focal/out->depth+camera->jitterY;
+  for(int c=0;c<3;c++)out->color[c]=mat.baseColor[c];
+  out->roughness=v->roughness;out->metallic=mat.metallic;out->u=v->u;out->v=v->v;
+ }
+ for(unsigned i=0;i<mesh->indexCount;i+=3){
+  const CreatureCpuVertex *a,*b,*c;
+  float area;
+  int left,right,top,bottom;
+  if(i+2>=mesh->indexCount||mesh->indices[i]>=mesh->vertexCount||
+     mesh->indices[i+1]>=mesh->vertexCount||mesh->indices[i+2]>=mesh->vertexCount)
+   goto done;
+  a=&vertices[mesh->indices[i]];b=&vertices[mesh->indices[i+1]];
+  c=&vertices[mesh->indices[i+2]];
+  area=creature_edge(a,b,c->x,c->y);
+  if(fabsf(area)<0.00001f)continue;
+  left=(int)floorf(fminf(a->x,fminf(b->x,c->x)));
+  right=(int)ceilf(fmaxf(a->x,fmaxf(b->x,c->x)));
+  top=(int)floorf(fminf(a->y,fminf(b->y,c->y)));
+  bottom=(int)ceilf(fmaxf(a->y,fmaxf(b->y,c->y)));
+  if(left<0)left=0;if(top<0)top=0;
+  if(right>frame->width)right=frame->width;
+  if(bottom>frame->height)bottom=frame->height;
+  for(int y=top;y<bottom;y++)for(int x=left;x<right;x++){
+   float wa=creature_edge(b,c,x+0.5f,y+0.5f)/area;
+   float wb=creature_edge(c,a,x+0.5f,y+0.5f)/area;
+   float wc=1.0f-wa-wb,inv,distance,normal[3],view[3],position[3],color[3];
+   Dm1ModernMaterial mat={0};
+   Dm1ModernScene const *s=scene;
+   size_t at=(size_t)y*frame->width+x;
+   int sx=x/2-p->sourceMaskX,sy=y/2-(p->sourceMaskY-33);
+   if(wa<0.0f||wb<0.0f||wc<0.0f||sx<0||sy<0||
+      sx>=p->sprite.width||sy>=p->sprite.height||
+      p->sprite.rgba8[(size_t)sy*p->sprite.strideBytes+sx*4+3]<128u)continue;
+   inv=wa/a->depth+wb/b->depth+wc/c->depth;
+   if(inv<=0.0f)continue;
+   distance=1.0f/inv;
+   if(distance>=frame->depth[at])continue;
+   wa*=distance/a->depth;wb*=distance/b->depth;wc*=distance/c->depth;
+   for(int k=0;k<3;k++){
+    position[k]=wa*a->world[k]+wb*b->world[k]+wc*c->world[k];
+    normal[k]=wa*a->normal[k]+wb*b->normal[k]+wc*c->normal[k];
+    mat.baseColor[k]=wa*a->color[k]+wb*b->color[k]+wc*c->color[k];
+    view[k]=(k==0?camera->x:k==2?camera->z:0.0f)-position[k];
+   }
+   unit(normal);unit(view);
+   mat.roughness=wa*a->roughness+wb*b->roughness+wc*c->roughness;
+   mat.metallic=wa*a->metallic+wb*b->metallic+wc*c->metallic;
+   shade(s,p->materialId,normal,view,position,0.0f,0.0f,distance,
+         pointShadow,NULL,color,normal,cache,&mat);
+   for(int k=0;k<3;k++){
+    frame->hdrRgb[at*3+k]=color[k];frame->normalXyz[at*3+k]=normal[k];
+   }
+   {
+    float previousX,previousY;
+    previous_pixel(camera,position[0]+p->previousX-p->x,
+      position[1]+p->previousY-p->y,position[2]+p->previousZ-p->z,
+      frame->width,frame->height,&previousX,&previousY);
+    frame->velocityXy[at*2]=x+0.5f-previousX;
+    frame->velocityXy[at*2+1]=y+0.5f-previousY;
+   }
+   frame->depth[at]=distance;frame->materialId[at]=p->materialId;
+  }
+ }
+ result=1;
+done:
+ free(vertices);
+ return result;
+}
+
+static int draw_primitives(const Dm1ModernScene *scene,const Dm1ModernCamera *camera,
                             const Dm1ModernFrame *frame,float forwardX,float forwardZ,
                             float focal,const float *pointShadow,
                             EnvironmentDiffuseCache *environmentCache){
@@ -843,6 +955,12 @@ static void draw_primitives(const Dm1ModernScene *scene,const Dm1ModernCamera *c
   float previousForwardZ=sinf(camera->previousYawRadians);
   float previousRightX=-previousForwardZ,previousRightZ=previousForwardX;
   int left,right,top,bottom,x,y;
+  if(p->sourceCreatureMesh){
+   if(p->kind!=DM1_MODERN_CREATURE||
+      !draw_creature_mesh(scene,camera,p,frame,forwardX,forwardZ,focal,
+                          pointShadow,environmentCache))return 0;
+   continue;
+  }
   if(distance<=0.05f)continue;
   centerX=frame->width*0.5f+side*focal/distance+camera->jitterX;
   centerY=frame->height*0.5f-p->y*focal/distance+camera->jitterY;
@@ -879,7 +997,7 @@ static void draw_primitives(const Dm1ModernScene *scene,const Dm1ModernCamera *c
    {
     float position[3]={p->x,p->y,p->z};
     shade(scene,p->materialId,facing,view,position,u,v,distance,
-          pointShadow,sprite,color,normal,environmentCache);
+          pointShadow,sprite,color,normal,environmentCache,NULL);
    }
    if(((scene->sourceMummyLuminance&&p->sourceMummyExtrusion)||
        p->sourceSpriteLuminance==1u)&&sprite){
@@ -907,6 +1025,7 @@ static void draw_primitives(const Dm1ModernScene *scene,const Dm1ModernCamera *c
    frame->materialId[index]=p->materialId;
   }
  }
+ return 1;
 }
 
 int dm1_modern_scene_apply_source_static_ownership(Dm1ModernFrame *frame,
@@ -1051,7 +1170,7 @@ int dm1_modern_scene_render(const Dm1ModernScene *s,const Dm1ModernCamera *camer
    {
     float position[3]={x,y,z};
     shade(s,material,n,view,position,u,v,distance,pointShadowValues,
-          ornament,color,n,&environmentCache);
+          ornament,color,n,&environmentCache,NULL);
    }
    if(s->sourceWallLuminance&&ornament&&material==12u){
     if(!wallTargetReady){
@@ -1084,8 +1203,8 @@ int dm1_modern_scene_render(const Dm1ModernScene *s,const Dm1ModernCamera *camer
    frame->materialId[index]=(uint16_t)material;
   }
  }
- draw_primitives(s,camera,frame,fx,fz,focal,pointShadowValues,
-                 &environmentCache);
+ if(!draw_primitives(s,camera,frame,fx,fz,focal,pointShadowValues,
+                     &environmentCache))return 0;
  if(s->sourceStaticHdrScale!=1.0f||s->sourceSurfaceLuminance){
   float target[256];
   if(s->sourceSurfaceLuminance)
@@ -1175,7 +1294,7 @@ int dm1_modern_scene_overlay_panel_preview(const Dm1ModernScene *s,
    view[2]=camera->z-position[2];unit(view);
    shade(s,15,normal,view,position,
          (sourceX+0.5f)/art->width,(sourceY+0.5f)/art->height,
-         depth,pointShadowValues,NULL,color,mappedNormal,&environmentCache);
+         depth,pointShadowValues,NULL,color,mappedNormal,&environmentCache,NULL);
    if(s->sourceDoorLuminance){
     unsigned luma=(54u*pixel[0]+183u*pixel[1]+19u*pixel[2]+128u)>>8;
     calibrate_source_luminance(color,doorTarget[luma]);
