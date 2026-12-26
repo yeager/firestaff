@@ -231,3 +231,34 @@ additional improvement at three decimal places.
 
 This correction is opt-in. It can reduce independent shading variation,
 and animated poses and other creature types remain unverified.
+
+## Optional floor and projectile source luminance
+
+`FIRESTAFF_DM1_MODERN_SOURCE_SPRITE_LUMINANCE=1` enables the bounded
+luminance correction for authenticated floor-item and projectile draw
+receipts. The source sprite remains the alpha and ownership boundary.
+The CPU and GL paths apply the correction after shading. Adaptive exposure
+disables it, and changing the option invalidates temporal history. Legacy
+named-pose sprites and unrelated objects remain unchanged.
+
+Original PC34 source-sprite fixture RGB MAE improved from 40.097 to 30.044
+on CPU and 40.514 to 33.059 on GL for the projectile. The floor item
+fixture improved from 33.667 to 24.000 and 28.000 to 19.667 respectively.
+The T449 host projectile improved from 33.453 to 23.172 with zero material
+or HUD changes.
+
+Four original-media floor receipt host poses measured 20.192 to 17.188,
+19.038 to 16.333, 28.158 to 21.929, and 30.676 to 22.335 RGB MAE.
+All four retained their source masks. Enable
+`FIRESTAFF_DM1_FLOOR_RECEIPTS_HOST_PROBE=1` and
+`FIRESTAFF_DM1_FLOOR_LUMINANCE_PROBE=1` in the focused projectile-impact
+test. The first-monster test supports
+`FIRESTAFF_DM1_PUBLIC_SPRITE_LUMINANCE_PROBE=1` with the public projectile
+and Modern probes, and
+`FIRESTAFF_DM1_PUBLIC_SPRITE_LUMINANCE_HOST_PROBE=1` with the public
+projectile host and follow-up probes. The GL fixture additionally uses
+`FIRESTAFF_DM1_PUBLIC_PROJECTILE_GL_PROBE=1`.
+
+These measurements cover selected source poses. Sprite animation under
+temporal accumulation and broader campaign coverage remain unverified.
+The calibration remains opt-in.

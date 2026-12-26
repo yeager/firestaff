@@ -2362,6 +2362,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     static int previousGpuTemporal;
     static int previousSourceDetail;
     static int previousMummyLuminance;
+    static int previousSpriteLuminance;
     static Dm1ModernExposure exposureState;
     static uint64_t previousExposureMs;
     static Dm1ModernReviewedAssets reviewedAssets;
@@ -2463,6 +2464,9 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     int taa = taaEnabled ? strcmp(taaEnabled, "1") == 0 :
         view && dm1_modern_source_feature_requested(view->presentationMode, NULL, enabled);
     int adaptExposure = exposureEnabled && strcmp(exposureEnabled, "1") == 0;
+    int sourceSpriteLuminance = !adaptExposure &&
+        getenv("FIRESTAFF_DM1_MODERN_SOURCE_SPRITE_LUMINANCE") &&
+        strcmp(getenv("FIRESTAFF_DM1_MODERN_SOURCE_SPRITE_LUMINANCE"),"1")==0;
     fx.gaussianBloom = view && dm1_modern_source_feature_requested(
         view->presentationMode, gaussianBloomEnabled, enabled);
     previousEligible = 0;
@@ -3364,6 +3368,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                         return 0;
                     sprite.kind = DM1_MODERN_ITEM;
                     sprite.materialId = 13;
+                    sprite.sourceSpriteLuminance = (uint8_t)sourceSpriteLuminance;
                     if (!dm1_modern_scene_add_primitive(&scene, &sprite))
                         return 0;
                     sourceFloorBound |= (UINT64_C(1) << ordinal);
@@ -3681,6 +3686,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                     &texture, &projectile)) return 0;
             projectile.kind = DM1_MODERN_PROJECTILE;
             projectile.materialId = 15;
+            projectile.sourceSpriteLuminance = (uint8_t)sourceSpriteLuminance;
             if (!dm1_modern_scene_add_primitive(&scene, &projectile)) return 0;
         }
         for (int c = 0; c < 3; ++c)
@@ -3793,6 +3799,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
         scene.sourceMummyLuminance=1;
     cameraCut = !wasEligible || previousMap != mapIndex ||
         previousMummyLuminance != scene.sourceMummyLuminance ||
+        previousSpriteLuminance != sourceSpriteLuminance ||
         previous.x != camera.x || previous.z != camera.z ||
         previous.yawRadians != camera.yawRadians;
     if (cameraCut) {
@@ -4206,6 +4213,7 @@ ownership_verified:
     previousGpu = usedGpu;
     previousSourceDetail = scene.sourceSurfaceLuminance?2:scene.sourceSurfaceDetail!=NULL;
     previousMummyLuminance = scene.sourceMummyLuminance;
+    previousSpriteLuminance = sourceSpriteLuminance;
     previousGpuTemporal = previousEligible && gpuPresented && taa;
     return previousEligible;
 }

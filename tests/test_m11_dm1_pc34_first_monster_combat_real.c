@@ -2813,6 +2813,77 @@ static int verify_public_projectile_modern_scene(
         modernOpaque == sourceOpaque && !maskMismatch && !creatureMismatch &&
         !postToneMismatch && buttonOpaque == 240u && !buttonMismatch &&
         itemOpaque == 16u && !itemMismatch;
+    if(ok&&getenv("FIRESTAFF_DM1_PUBLIC_SPRITE_LUMINANCE_PROBE")){
+        unsigned long long error[2][2][2]={{{0}}};
+        unsigned channels[2][2]={{0}};
+        int backends=1;
+#ifdef FIRESTAFF_T447_GL
+        Dm1ModernGl spriteGl={0};
+        SDL_Window *spriteWindow=NULL;
+        SDL_GLContext spriteContext=NULL;
+        if(getenv("FIRESTAFF_DM1_PUBLIC_PROJECTILE_GL_PROBE")){
+            if(!SDL_Init(SDL_INIT_VIDEO)||
+               !SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION,3)||
+               !SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION,3)||
+               !SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK,SDL_GL_CONTEXT_PROFILE_CORE)||
+               !(spriteWindow=SDL_CreateWindow("Source sprite luminance",W,H,
+                   SDL_WINDOW_OPENGL|SDL_WINDOW_HIDDEN))||
+               !(spriteContext=SDL_GL_CreateContext(spriteWindow))||
+               !dm1_modern_gl_create(&spriteGl,W,H))ok=0;
+            else backends=2;
+        }
+#endif
+        for(int backend=0;backend<backends&&ok;backend++)
+        for(int pass=0;pass<2&&ok;pass++){
+            scene->primitives[1].sourceSpriteLuminance=(uint8_t)pass;
+            scene->primitives[2].sourceSpriteLuminance=(uint8_t)pass;
+            int rendered;
+#ifdef FIRESTAFF_T447_GL
+            rendered=backend?dm1_modern_gl_render(&spriteGl,scene,&camera,&modern):
+                dm1_modern_scene_render(scene,&camera,&modern);
+#else
+            rendered=dm1_modern_scene_render(scene,&camera,&modern);
+#endif
+            if(!rendered||
+               !dm1_modern_tonemap_rgba8(&modern,tonemapped,W*4,1.0f)){ok=0;break;}
+            for(int y=0;y<H;y++)for(int x=0;x<W;x++){
+                size_t at=(size_t)y*W+x;
+                int id=modern.materialId[at],sx,sy,sw,sh,lane;
+                const uint8_t *source;
+                if(id==15){
+                    lane=0;sx=x/2-projectile->destinationX;
+                    sy=y/2+33-projectile->destinationY;
+                    sw=(int)projectileW;sh=(int)projectileH;source=projectileRgba;
+                }else if(id==13){
+                    lane=1;sx=x/2-item.destinationX;sy=y/2+33-item.destinationY;
+                    sw=17;sh=3;source=itemRgba;
+                }else continue;
+                if(sx<0||sy<0||sx>=sw||sy>=sh){ok=0;break;}
+                size_t src=((size_t)sy*sw+sx)*4u;
+                if(!source[src+3u]){ok=0;break;}
+                for(int c=0;c<3;c++)
+                    error[backend][lane][pass]+=(unsigned)abs((int)tonemapped[at*4u+c]-source[src+c]);
+                if(!pass)channels[backend][lane]+=3;
+            }
+        }
+        for(int backend=0;backend<backends;backend++){
+            printf("PUBLIC_SPRITE_LUMINANCE backend=%s projectile=%.3f->%.3f floor=%.3f->%.3f "
+                   "channels=%u,%u\n",backend?"GL":"CPU",
+                   channels[backend][0]?(double)error[backend][0][0]/channels[backend][0]:0,
+                   channels[backend][0]?(double)error[backend][0][1]/channels[backend][0]:0,
+                   channels[backend][1]?(double)error[backend][1][0]/channels[backend][1]:0,
+                   channels[backend][1]?(double)error[backend][1][1]/channels[backend][1]:0,
+                   channels[backend][0],channels[backend][1]);
+            ok=ok&&channels[backend][0]&&channels[backend][1]&&
+               error[backend][0][1]<error[backend][0][0]&&
+               error[backend][1][1]<error[backend][1][0];
+        }
+#ifdef FIRESTAFF_T447_GL
+        if(spriteGl.state)dm1_modern_gl_destroy(&spriteGl);
+        if(spriteContext)SDL_GL_DestroyContext(spriteContext);
+        if(spriteWindow)SDL_DestroyWindow(spriteWindow);
+#endif
+    }
 #ifdef FIRESTAFF_T447_GL
     if (ok && getenv("FIRESTAFF_DM1_PUBLIC_PROJECTILE_GL_PROBE"))
         ok = verify_t447_frame_gpu(scene, &camera, &modern, 2, NULL);
@@ -3742,6 +3813,8 @@ int main(void)
                     int presentedW = 0, presentedH = 0;
                     const uint8_t *presented = NULL;
                     state.presentationMode = M12_PRESENTATION_V22_MODERN;
+                    /* Capture ownership in the same presentation mode. */
+                    M11_GameView_Draw(&state,projectileFrame,320,200);
                     projectileOk = M11_Render_Init(640, 400, M11_SCALE_2X) == M11_RENDER_OK &&
                         dm1_viewport_3d_build_pc34_indexed_palette_for_map(
                             M11_GameView_GetDungeonPaletteIndex(&state),
@@ -3875,7 +3948,14 @@ int main(void)
                                 int oldMode = state.presentationMode;
                                 int presentW = 0, presentH = 0;
                                 const uint8_t *presented449 = NULL;
+                                int spriteProbe=getenv("FIRESTAFF_DM1_PUBLIC_SPRITE_LUMINANCE_HOST_PROBE")!=NULL;
+                                if(spriteProbe){
+                                    unsetenv("FIRESTAFF_DM1_MODERN_SOURCE_SPRITE_LUMINANCE");
+                                    setenv("FIRESTAFF_DM1_MODERN_TAA","0",1);
+                                    setenv("FIRESTAFF_DM1_MODERN_EXPOSURE","0",1);
+                                }
                                 state.presentationMode = M12_PRESENTATION_V22_MODERN;
+                                M11_GameView_Draw(&state,projectileFrame,320,200);
                                 int hostOk = dm1_viewport_3d_build_pc34_indexed_palette_for_map(
                                         M11_GameView_GetDungeonPaletteIndex(&state),
                                         &state.world.dungeon->maps[1], palette6) &&
@@ -3911,6 +3991,41 @@ int main(void)
                                         }
                                 printf("PUBLIC_PROJECTILE_NEXT_HOST valid=%d mask=%u mismatch=%u outside=%u\n",
                                     hostOk, count449, mismatch449, outside449);
+                                if(hostOk&&spriteProbe){
+                                    static uint16_t priorIds[448u*272u];
+                                    unsigned long long error[2]={0};
+                                    unsigned channels=0,changed=0,hud=0;
+                                    memcpy(priorIds,ids449,sizeof(priorIds));
+                                    for(int pass=0;pass<2&&hostOk;pass++){
+                                        if(pass){
+                                            setenv("FIRESTAFF_DM1_MODERN_SOURCE_SPRITE_LUMINANCE","1",1);
+                                            hostOk=M11_MainLoop_TestPresentDm1ModernScene(&state,projectileFrame)&&
+                                                M11_MainLoop_TestCopyDm1ModernMaterialIds(ids449,448u*272u);
+                                            presented449=M11_Render_GetPresentedRGBA(&presentW,&presentH);
+                                            hostOk=hostOk&&presented449&&presentW==640&&presentH==400;
+                                        }
+                                        if(!hostOk)break;
+                                        for(int y=0;y<400;y++)for(int x=0;x<640;x++){
+                                            size_t at=((size_t)y*640u+x)*4u;
+                                            if(x>=448||y<66||y>=338){
+                                                hud+=memcmp(presented449+at,classic449+at,4u)!=0;
+                                                continue;
+                                            }
+                                            size_t p=(size_t)(y-66)*448u+x;
+                                            if(pass)changed+=ids449[p]!=priorIds[p];
+                                            if(ids449[p]!=15u)continue;
+                                            for(int c=0;c<3;c++)
+                                                error[pass]+=(unsigned)abs((int)presented449[at+c]-classic449[at+c]);
+                                            if(!pass)channels+=3;
+                                        }
+                                    }
+                                    printf("PUBLIC_SPRITE_LUMINANCE_HOST baseline=%.3f calibrated=%.3f "
+                                           "channels=%u id_changes=%u hud=%u\n",
+                                        channels?(double)error[0]/channels:0,
+                                        channels?(double)error[1]/channels:0,channels,changed,hud);
+                                    hostOk=hostOk&&channels&&error[1]<error[0]&&!changed&&!hud;
+                                    unsetenv("FIRESTAFF_DM1_MODERN_SOURCE_SPRITE_LUMINANCE");
+                                }
                                 state.presentationMode = oldMode;
                                 if (!hostOk || count449 != 438u * 4u ||
                                     mismatch449 || outside449) return 1;

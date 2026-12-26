@@ -407,14 +407,14 @@ static const char fragment_shader[]=
  "   float target=(-b+sqrt(b*b+4.0*a*0.14*y))/(2.0*a);\n"
  "   float luma=dot(shaded,vec3(0.2126,0.7152,0.0722));\n"
  "   shaded*=clamp(0.5+0.5*target/max(luma,0.00001),0.6,1.6);}}\n"
- " if(sourceMummyLuminance!=0&&vTint<0.0&&vSpriteLayer>=0.0){\n"
+ " if(((sourceMummyLuminance!=0&&vTint<0.0)||vTint>1.5)&&vSpriteLayer>=0.0){\n"
  "  float displayY=floor(dot(sprite.rgb,vec3(54,183,19))*255.0/256.0+0.5)/255.0;\n"
  "  float y=pow(clamp(displayY,0.0,1.0),2.2);\n"
  "  float a=2.51-2.43*y,b=0.03-0.59*y;\n"
  "  float target=(-b+sqrt(b*b+4.0*a*0.14*y))/(2.0*a);\n"
  "  float luma=dot(shaded,vec3(0.2126,0.7152,0.0722));\n"
  "  shaded*=clamp(0.5+0.5*target/max(luma,0.00001),0.6,1.6);}\n"
- " hdrColor=vec4(shaded*abs(vTint),1.0);\n"
+ " hdrColor=vec4(shaded*(vTint>1.5&&vSpriteLayer>=0.0?1.0:abs(vTint)),1.0);\n"
  " float detailMeta=(sourceMaterial==0.0||sourceMaterial==1.0||sourceMaterial==7.0)?(sourceLuminance>=0.0?sourceLuminance:sourceDetail):1.0;\n"
  " materialId=uint(sourceMaterial+0.5); worldNormal=vec4(n,detailMeta);\n"
  " vec2 prevD=vPreviousPosition.xz-previousCameraXZ; float prevF=dot(prevD,previousCameraForward);\n"
@@ -1254,6 +1254,10 @@ static int build_primitives(const Dm1ModernScene *scene,
    b.u=c.u=u;a.v=b.v=v;
   }
   a.spriteLayer=b.spriteLayer=c.spriteLayer=d.spriteLayer=layer;
+  /* A sprite tint above one marks source luminance calibration. The shader
+   * decodes it as unit tint after applying the bounded correction. */
+  if(p->sourceSpriteLuminance==1u)
+   a.tint=b.tint=c.tint=d.tint=2.0f;
   a.previousX=p->previousX-previousRightX*halfWidth;
   b.previousX=c.previousX=p->previousX+previousRightX*halfWidth;
   d.previousX=a.previousX;

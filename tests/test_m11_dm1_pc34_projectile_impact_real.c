@@ -915,6 +915,45 @@ static int probe_general_floor_receipts(M11_GameViewState *s)
         fprintf(stderr,"FLOOR_RECEIPTS_POSE %d,%d,%d pixels=%u mismatch=%u\n",
                 poses[p].x,poses[p].y,poses[p].d,pixels,mismatch);
         if(pixels!=(unsigned)poses[p].pixels||mismatch)return 0;
+        if(getenv("FIRESTAFF_DM1_FLOOR_LUMINANCE_PROBE")){
+            static uint8_t classic[640u*400u*4u];
+            static uint16_t calibratedIds[448u*272u];
+            unsigned long long error[2]={0};
+            unsigned channels=0,changed=0;
+            int width=0,height=0;
+            if(unsetenv("FIRESTAFF_DM1_MODERN_SOURCE_SPRITE_LUMINANCE")||
+               setenv("FIRESTAFF_DM1_MODERN_TAA","0",1)||
+               setenv("FIRESTAFF_DM1_MODERN_EXPOSURE","0",1)||
+               !M11_Render_ExpandEpxIndexedRGBA(frame,320,200,classic,640*4))return 0;
+            for(int pass=0;pass<2;pass++){
+                const uint8_t *presented;
+                if(pass){
+                    if(setenv("FIRESTAFF_DM1_MODERN_SOURCE_SPRITE_LUMINANCE","1",1))return 0;
+                    s->presentationMode=M12_PRESENTATION_V22_MODERN;
+                    rendered=M11_MainLoop_TestPresentDm1ModernScene(s,frame)&&
+                        M11_MainLoop_TestCopyDm1ModernMaterialIds(calibratedIds,448u*272u);
+                    s->presentationMode=oldMode;
+                    if(!rendered)return 0;
+                }
+                presented=M11_Render_GetPresentedRGBA(&width,&height);
+                if(!presented||width!=640||height!=400)return 0;
+                for(int y=0;y<272;y++)for(int x=0;x<448;x++){
+                    size_t at=(size_t)y*448u+x;
+                    if(pass)changed+=(calibratedIds[at]==13u)!=(ids[at]==13u);
+                    if(ids[at]!=13u)continue;
+                    size_t pixel=((size_t)(y+66)*640u+x)*4u;
+                    for(int c=0;c<3;c++)
+                        error[pass]+=(unsigned)abs((int)presented[pixel+c]-classic[pixel+c]);
+                    if(!pass)channels+=3;
+                }
+            }
+            fprintf(stderr,"FLOOR_LUMINANCE_HOST pose=%zu baseline=%.3f calibrated=%.3f "
+                    "channels=%u mask_changes=%u\n",p,
+                channels?(double)error[0]/channels:0,
+                channels?(double)error[1]/channels:0,channels,changed);
+            unsetenv("FIRESTAFF_DM1_MODERN_SOURCE_SPRITE_LUMINANCE");
+            if(!channels||changed||error[1]>=error[0])return 0;
+        }
     }
     s->world.party.mapX=oldX;s->world.party.mapY=oldY;
     s->world.party.direction=oldD;s->presentationMode=oldMode;

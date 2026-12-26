@@ -2,6 +2,8 @@
 
 - Connect the DOS DM2 sound-settings dialog to source SFX and music output levels.
 
+- Add opt-in source luminance calibration for Modern floor-item and projectile receipts.
+
 - Match DM1 F0317 scent-strength updates to the original array traversal.
 
 - Add guarded source luminance calibration for the Modern Mummy mesh and CPU cutout.

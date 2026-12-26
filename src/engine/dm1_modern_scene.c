@@ -831,10 +831,8 @@ static void draw_primitives(const Dm1ModernScene *scene,const Dm1ModernCamera *c
                             const Dm1ModernFrame *frame,float forwardX,float forwardZ,
                             float focal,const float *pointShadow,
                             EnvironmentDiffuseCache *environmentCache){
- int primitiveIndex;
+ int primitiveIndex,targetsReady=0;
  float sourceTarget[256];
- if(scene->sourceMummyLuminance)
-  for(unsigned i=0;i<256u;i++)sourceTarget[i]=source_luminance_hdr(i);
  for(primitiveIndex=0;primitiveIndex<scene->primitiveCount;primitiveIndex++){
   const Dm1ModernPrimitive *p=&scene->primitives[primitiveIndex];
   float deltaX=p->x-camera->x,deltaZ=p->z-camera->z;
@@ -883,7 +881,12 @@ static void draw_primitives(const Dm1ModernScene *scene,const Dm1ModernCamera *c
     shade(scene,p->materialId,facing,view,position,u,v,distance,
           pointShadow,sprite,color,normal,environmentCache);
    }
-   if(scene->sourceMummyLuminance&&p->sourceMummyExtrusion&&sprite){
+   if(((scene->sourceMummyLuminance&&p->sourceMummyExtrusion)||
+       p->sourceSpriteLuminance==1u)&&sprite){
+    if(!targetsReady){
+     for(unsigned i=0;i<256u;i++)sourceTarget[i]=source_luminance_hdr(i);
+     targetsReady=1;
+    }
     unsigned luma=(54u*sprite[0]+183u*sprite[1]+19u*sprite[2]+128u)>>8;
     calibrate_source_luminance(color,sourceTarget[luma]);
    }

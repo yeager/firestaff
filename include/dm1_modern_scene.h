@@ -91,6 +91,7 @@ typedef struct Dm1ModernPrimitive {
     uint8_t sourceMummyFacing; /* Original active-group direction, 0=N, 1=E, 2=S, 3=W. */
     int16_t sourceMaskX,sourceMaskY; /* F0115 source rectangle origin in 320x200. */
     Dm1ModernTexture sprite; /* Optional reviewed art; neutral fallback otherwise. */
+    uint8_t sourceSpriteLuminance; /* Guarded source floor/projectile receipt. */
 } Dm1ModernPrimitive;
 
 /* Source metadata only. Door renderers remain gated pending art validation. */
