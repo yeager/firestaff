@@ -7,6 +7,35 @@ Each generated file records the input SHA-256, PC34 creature ID, original
 triangle count, requested reduction, smoothing and seam options. A hash identifies the
 input for regeneration and does not establish its author or reference source.
 
+## Preparing a full-resolution or meshopt export
+
+`tools/dm1-tripo-lod/prepare.mjs` uses glTF Transform and meshoptimizer
+offline. Install the pinned packages once. The conversion and tests then
+use local files only. Tested with Node.js 24.24 and pnpm 11.25.
+
+```sh
+pnpm --dir tools/dm1-tripo-lod install --frozen-lockfile --ignore-scripts
+node --test tools/dm1-tripo-lod/test.mjs
+mkdir -p .codex-scratch
+node tools/dm1-tripo-lod/prepare.mjs "$FULL_GLB" .codex-scratch/reduced.glb 5000
+```
+
+Choose an unused output path. The command prints both file hashes, triangle
+counts, welded positions and material/texture counts. Pass the resulting
+GLB to the Python importer with `--weld-seams`. No Node dependencies are
+needed to build or run the game.
+
+This optional pass accepts a single static indexed triangle primitive with
+embedded resources, including `EXT_meshopt_compression` and
+`KHR_mesh_quantization`. It decodes and dequantizes the data, welds exact
+duplicates and fits a budget of 1–5,461 triangles (default 5,000).
+The simplifier considers normals, UVs and vertex colors while allowing
+collapses across atlas seams and pruning small components. It retains
+material bindings and original texture images. Review the result for
+texture distortion or missing geometry. Lower the target when the result
+exceeds 4,096 welded positions. Geometry-only exports have no PBR maps or
+colors to recover. The downstream native shading limitations still apply.
+
 ## Convert and verify
 
 The registered Mummy (ID 10) is a static Tripo interpretation guided by a
