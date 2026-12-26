@@ -23765,7 +23765,7 @@ int dm2_v1_runtime_press_door_button(int target_index)
         ((uint32_t)(rt->tick_count + 1) & DM2_V1_SOURCE_TIMER_TICK_MASK);
     release.type = DM2_V1_TIMER_RELEASE_DOOR_BUTTON;
     release.value_a = (int16_t)link;
-    if (dm2_v1_source_timer_enqueue(&rt->timer_queue, &release, 0u) !=
+    if (dm2_v1_source_timer_enqueue_allocated(&rt->timer_queue, &release, NULL, NULL) !=
         DM2_V1_SOURCE_TIMER_OK) {
         rt->timer_queue = queue_before;
         return 0;
@@ -24803,7 +24803,7 @@ int dm2_v1_runtime_activate_mac_wall_button(
                  DM2_V1_SOURCE_TIMER_TICK_MASK);
             release.type = DM2_V1_TIMER_RELEASE_WALL_BUTTON;
             release.value_a = (int16_t)source_handle;
-            if (dm2_v1_source_timer_enqueue(&rt->timer_queue, &release, 0u) !=
+            if (dm2_v1_source_timer_enqueue_allocated(&rt->timer_queue, &release, NULL, NULL) !=
                 DM2_V1_SOURCE_TIMER_OK) return 0;
             if (action == 3) {
                 dm2_v1_invoke_actuator(&rt->timer_queue, &rt->record_pools,

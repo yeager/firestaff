@@ -4567,3 +4567,8 @@ admission now allocates free source slots. DOS save regressions passed
 for reflector expiry and bounce, Fireball damage, timed potion aura,
 aura expiry, antidote, wounds and lethal defeat. These checks use seeded
 save states. Natural combat and poison acquisition remain unverified.
+
+Door and wall button release timers also allocate free source slots.
+The authentic DOS door/button and shop navigation regression passed with
+the updated runtime. Individual natural button sequences remain to be
+compared with the original executable.
