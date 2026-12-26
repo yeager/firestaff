@@ -304,7 +304,7 @@ static const char fragment_shader[]=
  "uniform sampler2D panelPreviewMap; uniform int panelPreviewReady;\n"
  "uniform sampler2D meshDetailMap; uniform float meshDetailStrength;\n"
  "uniform sampler2D sourceSurfaceMap; uniform int sourceSurfaceActive,sourceDetailActive,sourceLuminanceActive;\n"
- "uniform int sourceSmoothSurfaces;\n"
+ "uniform int sourceSmoothSurfaces,stoneReliefMask;\n"
  "uniform sampler2D sourceOrnamentMap; uniform int sourceOrnamentActive;\n"
  "uniform vec3 sourceWallColor,sourceFloorColor,sourceCeilingColor;\n"
  "uniform float sourceCeilingBounce;\n"
@@ -324,6 +324,16 @@ static const char fragment_shader[]=
  "uniform int samplePass; uniform sampler2D sampleColor;\n"
  "ivec2 sourcePixel(){ivec2 pixel=ivec2(gl_FragCoord.xy);\n"
  " pixel.y=int(viewportSize.y)-1-pixel.y;return pixel/max(1,int(viewportSize.x)/224);}\n"
+ "vec2 stoneRelief(vec2 uv,vec3 n,vec3 view,float layer){\n"
+ " vec2 gx=dFdx(uv),gy=dFdy(uv);float facing=max(0.25,dot(n,view));\n"
+ " vec2 delta=vec2(abs(n.x)>0.5?view.z:view.x,abs(n.y)>0.5?view.z:view.y)*0.035*(1.0-smoothstep(2.5,6.0,vDepth))/facing;\n"
+ " float previousGap=0.0;\n"
+ " for(int i=0;i<=8;i++){float d=float(i)/8.0;vec2 p=uv-delta*d;\n"
+ "  float h=textureGrad(albedoMaps,vec3(p,layer),gx,gy).a;\n"
+ "  float gap=d-(1.0-clamp((h-0.30)/0.40,0.0,1.0));\n"
+ "  if(gap>=0.0){float t=i>0?clamp(-previousGap/(gap-previousGap+0.00001),0.0,1.0):0.0;\n"
+ "   return uv-delta*(i>0?(float(i-1)+t)/8.0:0.0);}previousGap=gap;}\n"
+ " return uv;}\n"
  "void main(){ vec3 n=normalize(vNormal);\n"
  " float sourceMaterial=round(vProperties.z); vec2 uv=vUv; vec3 sourceColor=vColor;\n"
  " float sourceDetail=1.0,sourceLuminance=-1.0;\n"
@@ -356,7 +366,10 @@ static const char fragment_shader[]=
  " n=abs(d.x)>abs(d.y)?vec3(sign(d.x),0,0):vec3(0,0,sign(d.y));}\n"
  " if(sourceSmoothSurfaces==1)uv=abs(n.x)>0.5?vec2(vWorldPosition.z,vWorldPosition.y+0.5):vec2(vWorldPosition.x,vWorldPosition.y+0.5);}}\n"
  " vec3 v=normalize(vec3(cameraXZ.x-vWorldPosition.x,-vWorldPosition.y,cameraXZ.y-vWorldPosition.z));\n"
- " float layer=(sourceMaterial==7.0||(sourceSmoothSurfaces==1&&ornamentSample.a>0.5))?0.0:sourceMaterial; vec4 albedoSample=texture(albedoMaps,vec3(uv,layer));\n"
+ " float layer=(sourceMaterial==7.0||(sourceSmoothSurfaces==1&&ornamentSample.a>0.5))?0.0:sourceMaterial;\n"
+ " if(sourceSmoothSurfaces==1&&vDepth<6.0&&vSpriteLayer== -1.0&&(int(sourceMaterial)==0||int(sourceMaterial)==1||int(sourceMaterial)==7)){\n"
+ "  if((stoneReliefMask&(1<<int(sourceMaterial)))!=0)uv=stoneRelief(uv,n,v,layer); }\n"
+ " vec4 albedoSample=texture(albedoMaps,vec3(uv,layer));\n"
  " if(ornamentSample.a>0.5)albedoSample=ornamentSample;\n"
  " if(vSpriteLayer< -1.1&&vSpriteLayer> -1.4&&panelPreviewReady==1)\n"
  "   albedoSample=texture(panelPreviewMap,vUv);\n"
@@ -1958,6 +1971,13 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
  uniform_integer(g,state->program,"sourceSurfaceActive",scene->sourceSurfaceOwner!=NULL);
  uniform_integer(g,state->program,"sourceDetailActive",scene->sourceSurfaceDetail!=NULL);
  uniform_integer(g,state->program,"sourceSmoothSurfaces",scene->sourceSmoothSurfaces!=0);
+ {
+  int relief=0;
+  if(scene->materials[0].albedo.rgba8==scene->proceduralAlbedo[0])relief|=1<<0;
+  if(scene->materials[1].albedo.rgba8==scene->proceduralAlbedo[1])relief|=1<<1;
+  if(scene->materials[7].albedo.rgba8==scene->proceduralAlbedo[0])relief|=1<<7;
+  uniform_integer(g,state->program,"stoneReliefMask",relief);
+ }
  uniform_integer(g,state->program,"sourceLuminanceActive",scene->sourceSurfaceLuminance!=NULL);
  uniform_integer(g,state->program,"sourceMummyLuminance",scene->sourceMummyLuminance);
  uniform_integer(g,state->program,"sourceWallLuminance",scene->sourceWallLuminance);

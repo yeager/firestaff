@@ -549,8 +549,8 @@ static void generate_procedural_maps(Dm1ModernScene *scene){
      maps.normal[material][i+c]=(uint8_t)(limit(normal[c]*0.5f+0.5f,0.0f,1.0f)*255.0f+0.5f);
      maps.roughness[material][i+c]=(uint8_t)(roughness*255.0f+0.5f);
     }
-    maps.albedo[material][i+3]=maps.normal[material][i+3]=
-      maps.roughness[material][i+3]=255;
+    maps.albedo[material][i+3]=(uint8_t)(limit(height,0.0f,1.0f)*255.0f+0.5f);
+    maps.normal[material][i+3]=maps.roughness[material][i+3]=255;
    }
   }
   atomic_store_explicit(&state,2,memory_order_release);
@@ -727,6 +727,33 @@ int dm1_modern_source_creature_from_pc34_rect(
  return 1;
 }
 
+/* Trace a shallow height field in tangent space. Only the procedural stone
+ * maps use albedo alpha for height. Source artwork and other materials retain
+ * their original texture coordinates. */
+static void stone_relief_uv(const Dm1ModernTexture *map,const float n[3],
+                            const float view[3],float depth,float *u,float *v){
+ float fade=stone_smooth(limit((6.0f-depth)/3.5f,0.0f,1.0f));
+ float facing=fmaxf(0.25f,dot(n,view));
+ float du=(fabsf(n[0])>0.5f?view[2]:view[0])*0.035f*fade/facing;
+ float dv=(fabsf(n[1])>0.5f?view[2]:view[1])*0.035f*fade/facing;
+ float startU=*u,startV=*v,previousGap=0.0f;
+ uint8_t sample[4];
+ for(int step=0;step<=8;step++){
+  float depth=(float)step/8.0f;
+  float cu=startU-du*depth,cv=startV-dv*depth;
+  const uint8_t *pixel=texel_linear(map,cu,cv,sample);
+  if(!pixel)return;
+  float surface=1.0f-limit((pixel[3]/255.0f-0.30f)/0.40f,0.0f,1.0f);
+  float gap=depth-surface;
+  if(gap>=0.0f){
+   float t=step?limit(-previousGap/(gap-previousGap+0.00001f),0.0f,1.0f):0.0f;
+   float hit=step?((float)(step-1)+t)/8.0f:0.0f;
+   *u=startU-du*hit;*v=startV-dv*hit;return;
+  }
+  previousGap=gap;
+ }
+}
+
 static void shade(const Dm1ModernScene *s,unsigned id,const float geometryN[3],
                   const float view[3],const float position[3],float u,float v,
                   float depth,const float *pointShadow,const uint8_t *sprite,
@@ -734,6 +761,11 @@ static void shade(const Dm1ModernScene *s,unsigned id,const float geometryN[3],
                   EnvironmentDiffuseCache *environmentCache,
                   const Dm1ModernMaterial *override,const float *emissive){
  const Dm1ModernMaterial *m=override?override:&s->materials[id];
+ if(s->sourceSmoothSurfaces&&depth<6.0f&&!override&&
+    ((id==0u&&m->albedo.rgba8==s->proceduralAlbedo[0])||
+     (id==1u&&m->albedo.rgba8==s->proceduralAlbedo[1])||
+     (id==7u&&m->albedo.rgba8==s->proceduralAlbedo[0])))
+  stone_relief_uv(&m->albedo,geometryN,view,depth,&u,&v);
  uint8_t albedoSample[4],roughnessSample[4],normalSample[4];
  int smooth=(id==0u||id==1u||id==7u||(s->sourceSmoothSurfaces&&id==12u));
  const uint8_t *a=smooth?texel_linear(&m->albedo,u,v,albedoSample):texel(&m->albedo,u,v);

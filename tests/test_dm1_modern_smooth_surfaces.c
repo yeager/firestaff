@@ -81,6 +81,32 @@ int main(void){
 #endif
  }
  if(!ornamentPixels||!changed)return 8;
+ /* The same colors with an independent texture are not a height field.
+  * Relief must change stone shading without changing any source ownership. */
+ {
+  static uint8_t flatStone[DM1_MODERN_SURFACE_TILE_SIZE*DM1_MODERN_SURFACE_TILE_SIZE*4];
+  unsigned reliefChanged=0;
+  memcpy(baseline,hdr,sizeof(hdr));
+  memcpy(flatStone,scene.proceduralAlbedo[0],sizeof(flatStone));
+  scene.materials[0].albedo.rgba8=flatStone;
+  if(!dm1_modern_scene_render(&scene,&camera,&frame))return 10;
+  for(int i=0;i<N;i++){
+   if(material[i]!=baselineMaterial[i])return 11;
+   if(material[i]==0&&fabsf(hdr[i*3]-baseline[i*3])>0.0001f)reliefChanged++;
+  }
+  if(!reliefChanged)return 12;
+#ifdef DM1_SMOOTH_SURFACES_GL
+  memcpy(gpuBaseline,gpuHdr,sizeof(gpuHdr));
+  if(!dm1_modern_gl_render(&gl,&scene,&camera,&gpu))return 13;
+  unsigned gpuReliefChanged=0;
+  for(int i=0;i<N;i++){
+   if(gpuMaterial[i]!=material[i])return 14;
+   if(gpuMaterial[i]==0&&fabsf(gpuHdr[i*3]-gpuBaseline[i*3])>0.0001f)
+    gpuReliefChanged++;
+  }
+  if(!gpuReliefChanged)return 15;
+#endif
+ }
 #ifdef DM1_SMOOTH_SURFACES_GL
  if(!gpuChanged)return 9;
 #endif
