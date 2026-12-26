@@ -9731,3 +9731,17 @@ foreground corridors. EN/JP original material tests cover both masks
 and all phases. Hardware and Mesa GPU probes verify overlapping
 fluxcage and teleporter order on D1L. Endgame suppression and more
 complex foreground occlusion remain open.
+
+## CSB F31 D0 side fields and bitmap stride (2026-12-26)
+
+F0125/F0126 select C716/C717 for D0L/D0R. The isolated compositor
+uses mask graphic 75 and its horizontal reflection for the teleporter
+and fluxcage fields. The guarded path admits one side with clear
+foreground corridors. Cross-depth field overlaps retain the fallback.
+
+F31 DEFS.H M103 pads temporary bitmap rows to 32 pixels. The field
+sampler now uses that stride for D1 side zones and the 33-pixel D0
+side zones. Earlier D1 side samples used the unpadded width. Original
+EN/JP checks cover both graphics, both masks and all source phases.
+Hardware and Mesa GPU probes verify the corrected composition and
+overlapping fluxcage/teleporter order on the left.
