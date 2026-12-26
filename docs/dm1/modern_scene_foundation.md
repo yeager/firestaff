@@ -11,6 +11,15 @@ The live Modern DM1 view renders its dungeon at 896 × 544 and presents it
 in a 1280 × 800 frame. Geometry, lighting, temporal history and postprocessing
 use native viewport pixels. The interface retains the source presentation
 through EPX reconstruction. Original mode continues to use its source grid.
+
+When full scene admission fails, the Modern presenter can relight the
+source-owned static surfaces at the same native resolution. Unsupported
+pixels retain the source palette, with EPX substitutions restricted to
+neighbors in the same source lane. The GPU path resets temporal history for
+this partial presentation, and a failed GPU draw rebuilds the frame on the
+CPU. Unsupported objects can still appear as source sprites. This path does
+not establish complete 3D coverage or temporal reconstruction.
+
 The GPU and CPU paths share the source ownership page at 4 × 4 pixels per
 source pixel. Modern reconstructs ornament pigment within those boundaries and
 uses seamless 128 × 128 procedural stone maps, mipmapped on the GPU. Individual
