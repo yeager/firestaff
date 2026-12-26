@@ -4244,3 +4244,6 @@ encounters. Compare the head silhouette and haft with F31 bitmap 512.
 
 Review the Modern stone club in a natural encounter against F31 bitmap
 543, especially the head width and placement of the sloping handle.
+
+Review the Modern wooden club against F31 bitmap 542 in a natural
+encounter, including the grip and head proportions.

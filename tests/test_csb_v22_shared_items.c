@@ -224,6 +224,22 @@ int main(void)
     assert(csb_v22_stone_club_textures(palette, color, detail,
                                         CSB_V22_CHEST_TEXTURE_BYTES));
     assert(detail[3] >= 192);
+    assert(!csb_v22_wood_club_build(front, 1, &n));
+    assert(csb_v22_wood_club_build(front, capacity, &n) && n == 792);
+    float wood_width = 0, wood_height = 0;
+    for (int i = 0; i < n; ++i) {
+        const float *v = front+i*8;
+        for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
+        assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
+        wood_width = fmaxf(wood_width, fabsf(v[2]+0.9f/82.0f));
+        wood_height = fmaxf(wood_height, v[1]);
+    }
+    assert(wood_width > 0.045f && wood_width < 0.055f);
+    assert(wood_height > 0.10f && wood_height < 0.12f);
+    assert(!csb_v22_wood_club_textures(palette, color, detail, 1));
+    assert(csb_v22_wood_club_textures(palette, color, detail,
+                                       CSB_V22_CHEST_TEXTURE_BYTES));
+    assert(detail[3] > 140 && detail[3] < 170);
     assert(!csb_v22_sword_textures(palette, color, detail, 1));
     assert(csb_v22_sword_textures(palette, color, detail,
                                    CSB_V22_CHEST_TEXTURE_BYTES));

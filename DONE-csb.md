@@ -10779,3 +10779,16 @@ The original-media CTest checks the bitmap and subtype mapping. F31E/J
 hardware and Mesa probes drew all 180 floor objects and confirmed visible
 stone-club output. The cross section and surface are interpreted from the
 flat image. Natural placement and close-up review remain open.
+
+## CSB Modern wooden club
+
+F31 bitmap 542 is a 64 by 10 wooden club with a narrow grip and a
+rounded head. Modern now uses a turned, tapered mesh with a source-palette
+wood material and subtle grain normals. The mesh is cached separately from
+the stone club.
+
+The local geometry test checks bounds, normals and texture capacity.
+The original-media CTest checks the bitmap and subtype mapping. F31E/J
+hardware and Mesa probes drew all 180 floor objects and confirmed visible
+wooden-club output. The grain and cross section are interpreted. Natural
+encounter placement remains open.
