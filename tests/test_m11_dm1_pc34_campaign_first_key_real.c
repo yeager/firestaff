@@ -5126,6 +5126,92 @@ int main(void)
         REQUIRE(input(&state, route_to_c127[i]), "HoC input");
     REQUIRE(click(&state, 112, 83) && state.candidateMirrorOrdinal == 5, "original C127 candidate");
     REQUIRE(click(&state, 130, 115) && state.world.party.championCount == 1, "C040 recruit");
+    if (getenv("FIRESTAFF_TEST_DM1_MAP5_FOOD_SENSOR_PROBE")) {
+        /* Focused fixture: original C040 champion, test-only approach pose,
+         * then only ordinary movement and native source ticks. ReDMCSB
+         * MOVESENS.C F0276 case C002 resolves HOLD on party addition/removal;
+         * F0268 queues the corresponding square-state event. This does not
+         * establish a reachable campaign path to the approach square. */
+        unsigned char *wall = &state.world.dungeon->tiles[5].squareData[
+            23 * state.world.dungeon->maps[5].height + 23];
+        uint32_t beforeTick = state.world.gameTick;
+        REQUIRE(*wall == 0xc0 &&
+                    chain_has(&state, 5, 24, 20, 0x0cc4u) &&
+                    state.world.things->sensors[196].sensorType ==
+                        DM1_SENSOR_FLOOR_THERON_PARTY_CREATURE &&
+                    state.world.things->sensors[196].effect == DM1_EFFECT_HOLD &&
+                    state.world.things->sensors[196].targetMapX == 23 &&
+                    state.world.things->sensors[196].targetMapY == 23,
+                "the original floor C002 HOLD owns the initially closed food fake wall");
+        {
+            struct FloorSensorContext_Compat context;
+            struct SensorTriggerResult_Compat trigger;
+            memset(&context, 0, sizeof(context));
+            context.mapX = 24;
+            context.mapY = 20;
+            context.isAddition = 1;
+            context.thingType = DM1_TRIGGER_SOURCE_OBJECT;
+            REQUIRE(F0722_SENSOR_EvaluateFloor_Compat(
+                        &state.world.things->sensors[196], &context, &trigger) &&
+                        !trigger.triggered,
+                    "source C002 ignores a dropped or thrown object on the HOLD square");
+            context.thingType = DM1_TRIGGER_SOURCE_CREATURE;
+            REQUIRE(F0722_SENSOR_EvaluateFloor_Compat(
+                        &state.world.things->sensors[196], &context, &trigger) &&
+                        trigger.triggered && trigger.resolvedEffect == DM1_EFFECT_SET,
+                    "source C002 accepts a creature entering the HOLD square");
+            context.isAddition = 0;
+            REQUIRE(F0722_SENSOR_EvaluateFloor_Compat(
+                        &state.world.things->sensors[196], &context, &trigger) &&
+                        trigger.triggered && trigger.resolvedEffect == DM1_EFFECT_CLEAR,
+                    "source C002 clears the HOLD when that creature leaves");
+        }
+        state.world.party.mapIndex = state.world.partyMapIndex = 5;
+        state.world.party.mapX = 24;
+        state.world.party.mapY = 21;
+        state.world.party.direction = 0;
+        REQUIRE(input(&state, M12_MENU_INPUT_UP) &&
+                    pose(&state, 5, 24, 20, 0) && *wall == 0xc4 &&
+                    state.world.gameTick > beforeTick,
+                "ordinary party entry onto original C002 HOLD opens the food fake wall");
+        fprintf(stderr, "MAP5_FOOD_HOLD enter wall%02x GT%u\n", *wall,
+                state.world.gameTick);
+        REQUIRE(input(&state, M12_MENU_INPUT_DOWN) &&
+                    pose(&state, 5, 24, 21, 0) && *wall == 0xc0,
+                "ordinary party exit from original C002 HOLD closes the food fake wall");
+        fprintf(stderr, "MAP5_FOOD_HOLD leave wall%02x GT%u\n", *wall,
+                state.world.gameTick);
+        state.world.party.mapX = 22;
+        state.world.party.mapY = 23;
+        state.world.party.direction = 0;
+        REQUIRE(*wall == 0xc0 &&
+                    chain_has(&state, 5, 22, 22, 0x8d78u) &&
+                    state.world.things->sensors[376].sensorType ==
+                        DM1_SENSOR_WALL_ORNAMENT_CLICK &&
+                    state.world.things->sensors[376].effect == DM1_EFFECT_SET &&
+                    state.world.things->sensors[376].targetMapX == 23 &&
+                    state.world.things->sensors[376].targetMapY == 23,
+                "the original inner wall ornament owns a SET exit from the food square");
+        M11_GameView_Draw(&state, frame, 320, 200);
+        int wx, wy, ww, wh;
+        int ornament = M11_GameView_GetD1CWallOrnamentZone(&state, &wx, &wy, &ww, &wh);
+        int wallClick = ornament ? dm1heal_click(&state, frame,
+                            wx + ww / 2, 33 + wy + wh / 2) : 0;
+        idle(&state, 5);
+        REQUIRE(ornament && wallClick && *wall == 0xc4,
+                "ordinary inner ornament click opens the original fake wall");
+        fprintf(stderr, "MAP5_FOOD_INNER_CLICK ornament%d click%d wall%02x GT%u\n",
+                ornament, wallClick, *wall, state.world.gameTick);
+        int innerExit = input(&state, M12_MENU_INPUT_STRAFE_RIGHT);
+        REQUIRE(innerExit && pose(&state, 5, 23, 23, 0) && *wall == 0xc4,
+                "ordinary exit movement crosses and retains the source SET fake wall");
+        fprintf(stderr, "MAP5_FOOD_INNER_EXIT move%d wall%02x pose%d,%d GT%u\n",
+                innerExit, *wall, state.world.party.mapX, state.world.party.mapY,
+                state.world.gameTick);
+        puts("PASS original PC34 map5 food fake-wall HOLD fixture");
+        result = 0;
+        goto done;
+    }
     if (getenv("FIRESTAFF_TEST_DM1_NATIVE_PIT_INJURY_ONLY")) {
         /* Genuine I34E C040 and Level 8 A plate/pit. The approach pose is
          * test-only; the plate trigger and fall use normal public input. */

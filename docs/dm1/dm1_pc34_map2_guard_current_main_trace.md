@@ -746,6 +746,21 @@ or survive the Eye. The pre-Eye food detour remains unverified.
 Local original-media log SHA-256:
 `54acc6e71b7b93bfa6fc0a06b915c8bbd28e8b8985dc37f29f3c2f38c11f3319`.
 
+A separate short original-media fixture recruited one original Hall
+champion, then placed a test-only party approach at `(24,21)`. Ordinary
+UP onto sensor196 `(24,20)` changed fake wall `(23,23)` from `0xc0` to
+`0xc4`; ordinary DOWN off the sensor returned it to `0xc0`. The loaded
+sensor's source F0276 C002 rule ignores an added object or projectile,
+so dropping or throwing a weight cannot hold it. The same rule accepts
+a creature entering and clears on departure. From a second test-only
+pose **inside** the food chamber `(22,23)`, an ordinary rendered click
+on wall sensor376 changed the wall `0xc0→0xc4`; ordinary eastward
+movement crossed it and left it open. Sensor376 is a SET exit reachable
+from the chamber side. These fixture poses do not establish a legal
+campaign ingress, creature lure, food pickup, or Eye survival.
+Fixture log SHA-256:
+`c83f84de685a1389432d19c4a1a7121f29b35d203504cfbfec9792a49cdcc30b`.
+
 ## Earlier map3 food and mandatory Iron locks
 
 Greatstone's plain-HTTP map4 listing suggests a further Drumstick at
