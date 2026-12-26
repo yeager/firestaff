@@ -5,6 +5,9 @@
 
 - Apply DOS body-part armor, resistance and deferred injuries to live DM2
   creature, cloud and door wounds.
+- Preserve source door ornaments and buttons alongside verified Modern DM1
+  creature and item meshes.
+
 - Render the Modern DM1 Black Flame with volumetric fire and flaring attack forks.
 
 - Relight verified ornamented closed DM1 doors while preserving source overlays.
