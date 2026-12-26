@@ -1,3 +1,5 @@
+#include "dm1_modern_creature_mesh.h"
+#include "dm1_v1_dungeon_thing_data_pc34_compat.h"
 /*
  * main_loop_m11.c — M11 application loop.
  *
@@ -2312,6 +2314,21 @@ static int m11_dm1_modern_single_creature_facing(
     return 1;
 }
 
+/* Preserve source draw ordering without cropping volumetric geometry
+ * to its original two-dimensional silhouette. */
+static void m11_dm1_creature_occlude(uint8_t *mask, unsigned sequence,
+    unsigned otherSequence, int x, int y, int w, int h, const uint8_t *rgba)
+{
+    if (!mask || !rgba || otherSequence <= sequence) return;
+    for (int row = 0; row < h; ++row)
+        for (int col = 0; col < w; ++col)
+            if (rgba[((size_t)row * w + col) * 4u + 3u]) {
+                int px = x + col, py = y - 33 + row;
+                if (px >= 0 && px < 224 && py >= 0 && py < 136)
+                    mask[((size_t)py * 224u + (unsigned)px) * 4u + 3u] = 0;
+            }
+}
+
 static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                                         const unsigned char* indexed) {
     enum { S = 2, W = 224 * S, H = 136 * S, X = 0, Y = 33 * S,
@@ -2348,6 +2365,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
         M11_DM1_CREATURE_DRAW_MAX + M11_DM1_PROJECTILE_DRAW_MAX];
     static uint8_t sourceWallRgba[224u * 136u * 4u];
     static uint8_t sourceCreatureArena[224u * 136u * 4u * 8u];
+    static uint8_t creatureOcclusion[DM1_MODERN_PRIMITIVE_CAPACITY][224u * 136u * 4u];
     static M11_Dm1CreatureHostPresentationReceipt
         sourceCreatureDraws[M11_DM1_CREATURE_DRAW_MAX];
     static size_t sourceCreatureOffsets[M11_DM1_CREATURE_DRAW_MAX];
@@ -2457,6 +2475,10 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     int mummyMeshRequested = (mummyMeshEnabled &&
         strcmp(mummyMeshEnabled, "1") == 0) ||
         (t447MummyMeshEnabled && strcmp(t447MummyMeshEnabled, "1") == 0);
+    const char *creatureMeshSetting = getenv("FIRESTAFF_DM1_MODERN_CREATURE_MESH");
+    int creatureMeshRequested = creatureMeshSetting ?
+        strcmp(creatureMeshSetting, "1") == 0 :
+        (view && view->presentationMode == M12_PRESENTATION_V22_MODERN && !enabled);
     if (view && dm1_modern_source_feature_requested(
             view->presentationMode, NULL, enabled)) {
         if (!sourceOwnershipEnabled) sourceOwnershipEnabled = "1";
@@ -2801,6 +2823,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
         }
         sourceCreatureReceipts = 1;
     }
+    if (creatureMeshRequested && !sourceCreatureReceipts) return 0;
     if (sourceProjectileEnabled && strcmp(sourceProjectileEnabled, "1") == 0) {
         size_t used = 0;
         if (!sourceOwnershipEnabled ||
@@ -3118,6 +3141,32 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                 /* A complete F0107 receipt also proves absence: sensors
                  * outside its entries did not submit a wall ornament this
                  * frame. F0172 still owns their gameplay state. */
+                /* F0172's floor-sensor scan assigns the remote ornament
+                 * ordinal, including zero. Zero suppresses the random
+                 * ornament and submits no floor artwork. Other sensor
+                 * effects remain owned by the simulation. */
+                int floorSensorNoOrnament = sourceStaticPageReady &&
+                    type == THING_TYPE_SENSOR &&
+                    (element == DUNGEON_ELEMENT_CORRIDOR ||
+                     element == DUNGEON_ELEMENT_PIT ||
+                     element == DUNGEON_ELEMENT_TELEPORTER ||
+                     (element == DUNGEON_ELEMENT_FAKEWALL && (square & 4u))) &&
+                    view->world.things->sensors &&
+                    THING_GET_INDEX(thing) < (unsigned)view->world.things->sensorCount &&
+                    view->world.things->sensors[THING_GET_INDEX(thing)].ornamentOrdinal == 0;
+                /* F0128 has no D3 floor slot beyond L2/R2. A
+                 * corridor sensor outside that schedule cannot submit its
+                 * floor ornament, even when its remote ordinal is nonzero. */
+                int offViewportFloorSensor = 0;
+                if (sourceStaticPageReady && type == THING_TYPE_SENSOR &&
+                    element == DUNGEON_ELEMENT_CORRIDOR &&
+                    forward >= 1 && forward <= 3 && abs(side) > 2) {
+                    M11_Dm1F0128PerSquareSchedulerReceipt schedule = {0};
+                    M11_GameView_GetDm1F0128PerSquareSchedulerReceipt(&schedule);
+                    offViewportFloorSensor = schedule.valid && schedule.planReady &&
+                        schedule.sourcePlanDispatched && schedule.planDrivenContentLoop &&
+                        M11_GameView_GetF0115ViewSquareIndex(forward, side) < 0;
+                }
                 int wallSensorAbsent = sourceWallReceiptReady &&
                     type == THING_TYPE_SENSOR && element == DUNGEON_ELEMENT_WALL;
                 if (wallSensorAbsent)
@@ -3140,7 +3189,9 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                 if (type == THING_TYPE_SENSOR &&
                     !(liveT447Trial || liveArrowProjectileTrial ||
                       liveFloorArrowTrial || liveFloorWeaponsTrial || sourceFloorKnownSensorPose ||
-                      wallSensorOwned || wallSensorAbsent || t448AbsentSensor || d1AbsentSensor)) return 0;
+                      wallSensorOwned || wallSensorAbsent || floorSensorNoOrnament ||
+                      offViewportFloorSensor ||
+                      t448AbsentSensor || d1AbsentSensor)) return 0;
                 if (type == THING_TYPE_DOOR && element == DUNGEON_ELEMENT_DOOR &&
                     (!view->world.things->doors ||
                      THING_GET_INDEX(thing) >= (unsigned)view->world.things->doorCount ||
@@ -3159,7 +3210,8 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                       (liveT447Trial || liveArrowProjectileTrial ||
                        liveFloorArrowTrial || liveFloorWeaponsTrial ||
                        sourceFloorKnownSensorPose || wallSensorOwned ||
-                       t448AbsentSensor || d1AbsentSensor || wallSensorAbsent)) &&
+                       t448AbsentSensor || d1AbsentSensor || wallSensorAbsent ||
+                       floorSensorNoOrnament || offViewportFloorSensor)) &&
                     !inscriptionOwned && !d1AbsentText && !corridorText && !wallItemsAbsent &&
                     !(type == THING_TYPE_TELEPORTER &&
                       element == DUNGEON_ELEMENT_TELEPORTER && !(square & 0x08)) &&
@@ -3701,16 +3753,37 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                             mummyMeshBound = 1;
                         }
                     }
-                    /* Modern actors use the same live F0115 source silhouette
-                     * and depth order for every creature type. Align the
-                     * volume with this source projection, including its
-                     * selected facing and animation frame. */
-                    if (view->presentationMode == M12_PRESENTATION_V22_MODERN &&
-                        !primitive.sourceMummyExtrusion) {
-                        primitive.sourceCreatureVolume = 1u;
-                        primitive.sourceMummyFacing = (uint8_t)((facing + 2) & 3);
+                    if (creatureMeshRequested && !primitive.sourceMummyExtrusion) {
+                        unsigned directions = 0;
+                        if (view->world.creatureAICount < 0 ||
+                            view->world.creatureAICount > GAMEWORLD_CREATURE_AI_CAPACITY)
+                            return 0;
+                        if (primitive.sourceCreatureType >= DM1_MODERN_CREATURE_TYPES ||
+                            !dm1_v1_dungeon_get_group_directions_f0147_pc34(
+                                things, view->world.creatureAI,
+                                view->world.creatureAICount,
+                                view->world.partyMapIndex, mapIndex, index,
+                                &directions)) return 0;
+                        primitive.sourceCreatureMesh = 1u;
+                        primitive.sourceCreatureFacing = (directions >> (slot * 2)) & 3u;
                         primitive.sourceMaskX = (int16_t)draw->destinationX;
                         primitive.sourceMaskY = (int16_t)draw->destinationY;
+                        /* F0179/F0209 latch the attacking aspect per member.
+                         * Off-map groups have no active attack latch. */
+                        for (int ai = 0; ai < view->world.creatureAICount; ++ai) {
+                            const struct CreatureAIState_Compat *active =
+                                &view->world.creatureAI[ai];
+                            if (active->reserved0 == (int)index &&
+                                active->groupMapIndex == mapIndex &&
+                                active->groupMapX == x && active->groupMapY == z) {
+                                primitive.creatureAttack =
+                                    (active->aspect[slot] & 0x80u) ? 1.0f : 0.0f;
+                                break;
+                            }
+                        }
+                        primitive.creatureDrawSequence = draw->drawSequence;
+                        primitive.creaturePhase = (float)(view->world.gameTick % 4096u) *
+                            0.22f + (float)(thing & 15u) * 0.37f + (float)slot;
                     }
                     sourceCreatureBound |= UINT64_C(1) << match;
                     for (int c = 0; c < 3; ++c)
@@ -4222,6 +4295,35 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
         getenv("FIRESTAFF_DM1_MODERN_SOURCE_DARK_STATIC") &&
         strcmp(getenv("FIRESTAFF_DM1_MODERN_SOURCE_DARK_STATIC"), "1") == 0;
     if (sourceDarkStaticAttenuation) scene.sourceStaticHdrScale = 0.05f;
+    for (int pi = 0; pi < scene.primitiveCount; ++pi) {
+        Dm1ModernPrimitive *p = &scene.primitives[pi];
+        if (!p->sourceCreatureMesh) continue;
+        uint8_t *mask = creatureOcclusion[pi];
+        memset(mask, 255, sizeof(creatureOcclusion[pi]));
+        if (!p->creatureDrawSequence) return 0;
+        for (unsigned j = 0; j < sourceCreatureCount; ++j) {
+            const M11_Dm1CreatureHostPresentationReceipt *d = &sourceCreatureDraws[j];
+            m11_dm1_creature_occlude(mask, p->creatureDrawSequence,
+                d->drawSequence, d->destinationX, d->destinationY,
+                d->destinationW, d->destinationH,
+                sourceCreatureArena + sourceCreatureOffsets[j]);
+        }
+        for (unsigned j = 0; j < sourceFloorCount && sourceFloorReceipts; ++j) {
+            const M11_Dm1FloorItemHostPresentationReceipt *d = &sourceFloorDraws[j];
+            m11_dm1_creature_occlude(mask, p->creatureDrawSequence,
+                d->drawSequence, d->destinationX, d->destinationY,
+                d->destinationW, d->destinationH, sourceFloorArena + sourceFloorOffsets[j]);
+        }
+        for (unsigned j = 0; j < sourceProjectileCount && sourceProjectileReceipts; ++j) {
+            const M11_Dm1ProjectileHostPresentationReceipt *d = &sourceProjectileDraws[j];
+            m11_dm1_creature_occlude(mask, p->creatureDrawSequence,
+                d->drawSequence, d->destinationX, d->destinationY,
+                d->destinationW, d->destinationH, sourceProjectileArena + sourceProjectileOffsets[j]);
+        }
+        p->sprite = (Dm1ModernTexture){mask, 224, 136, 224 * 4};
+        p->sourceMaskX = 0;
+        p->sourceMaskY = 33;
+    }
     if (gpuEligible && liveD1Panel) {
         Dm1ModernDoorBitmap snapshot = {0};
         uint8_t *panelRgba = (uint8_t *)malloc(96u * 88u * 4u);
@@ -4383,6 +4485,8 @@ render_cpu_scene:
                 size_t at = (size_t)(row / 2) * 224u + col / 2;
                 uint8_t owner = sourceFinalDrawLane[at];
                 unsigned int material = frame.materialId[(size_t)row * W + col];
+                int meshOwnership = creatureMeshRequested;
+                if (meshOwnership && (owner == 2u || material == 6u)) continue;
                 if ((sourceFloorReceipts && (material == 13u) != (owner == 1u)) ||
                     (sourceCreatureReceipts && (material == 6u) != (owner == 2u)) ||
                     (sourceProjectileReceipts && (material == 15u && !liveD1Panel) != (owner == 3u)))

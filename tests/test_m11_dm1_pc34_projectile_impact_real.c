@@ -1312,8 +1312,12 @@ static int move_events(M11_GameViewState *s,int index)
 static int probe_multicreature_modern(M11_GameViewState *s)
 {
     static unsigned char rgba[224u*136u*4u], mask[224u*136u];
-    static uint16_t ids[448u*272u];
+    static uint16_t ids[448u*272u],cpuIds[448u*272u];
+    const int meshMode=getenv("FIRESTAFF_DM1_MONSTER_MESH_PROBE")!=NULL;
     unsigned int expected=0,actual=0,mismatch=0;
+    if(meshMode && (setenv("FIRESTAFF_DM1_MODERN_CREATURE_MESH","1",1) ||
+       setenv("FIRESTAFF_DM1_MODERN_SOURCE_SURFACE","1",1) ||
+       setenv("FIRESTAFF_DM1_MODERN_WALL_ORNAMENTS","1",1)))return 0;
     if(!s||setenv("FIRESTAFF_DM1_MODERN_3D","1",1)||
        setenv("FIRESTAFF_DM1_MODERN_SOURCE_OWNERSHIP","1",1)||
        setenv("FIRESTAFF_DM1_MODERN_GENERAL_STATIC_OWNERSHIP","1",1)||
@@ -1356,7 +1360,10 @@ static int probe_multicreature_modern(M11_GameViewState *s)
     }
     fprintf(stderr,"MULTICREATURE_CPU expected=%u actual=%u mismatch=%u\n",
             expected,actual,mismatch);
-    if(expected!=13080u||actual!=expected||mismatch)return 0;
+    if(meshMode) {
+        memcpy(cpuIds,ids,sizeof(ids));
+        if(expected!=13080u||actual<100u||mismatch==0u)return 0;
+    } else if(expected!=13080u||actual!=expected||mismatch)return 0;
 #ifdef FIRESTAFF_ARROW_GL
     if(!SDL_Init(SDL_INIT_VIDEO)||
        !SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION,3)||
@@ -1375,9 +1382,17 @@ static int probe_multicreature_modern(M11_GameViewState *s)
     int admitted=M11_MainLoop_TestPresentDm1ModernScene(s,frame)&&
         M11_MainLoop_TestCopyDm1ModernMaterialIds(ids,448u*272u);
     unsigned int gpuMismatch=0;
-    if(admitted)for(int y=0;y<272;y++)for(int x=0;x<448;x++)
-        gpuMismatch+=(ids[(size_t)y*448u+(size_t)x]==6u)!=
+    unsigned int gpuCoverage=0,cpuCoverage=0;
+    if(admitted)for(int y=0;y<272;y++)for(int x=0;x<448;x++) {
+        size_t at=(size_t)y*448u+(size_t)x;
+        if(meshMode) {
+            gpuCoverage+=ids[at]==6u;cpuCoverage+=cpuIds[at]==6u;
+            gpuMismatch+=(ids[at]==6u)!=(cpuIds[at]==6u);
+        } else gpuMismatch+=(ids[at]==6u)!=
             (mask[(size_t)(y/2)*224u+(size_t)(x/2)]!=0);
+    }
+    if(meshMode)fprintf(stderr,"MONSTER_MESH_CPU_GPU cpu=%u gpu=%u edge_difference=%u\n",
+                        cpuCoverage,gpuCoverage,gpuMismatch);
     fprintf(stderr,"MULTICREATURE_GPU admitted=%d calls=%d->%d success=%d->%d mismatch=%u\n",
             admitted,calls,arrowGpuCalls,success,arrowGpuSuccess,gpuMismatch);
     dm1_modern_backend_register(NULL,NULL);
@@ -1385,7 +1400,8 @@ static int probe_multicreature_modern(M11_GameViewState *s)
     SDL_GL_DestroyContext(context);
     SDL_DestroyWindow(window);
     if(!admitted||arrowGpuCalls!=calls+1||
-       arrowGpuSuccess!=success+1||gpuMismatch)return 0;
+       arrowGpuSuccess!=success+1||
+       (meshMode ? (!gpuCoverage||gpuMismatch>cpuCoverage/5u) : gpuMismatch!=0u))return 0;
     (void)unsetenv("FIRESTAFF_DM1_MODERN_GPU");
 #endif
     /* A farther five-creature view also sees a corridor sensor. Its missing
@@ -1402,6 +1418,45 @@ static int probe_multicreature_modern(M11_GameViewState *s)
         if(sensors.entries[i].sensorThing==0x0c20u)return 0;
     fprintf(stderr,"FIVE_CREATURE_SENSOR source_draws=%d guarded_thing_writes=0\n",
             sensors.count);
+    if(meshMode) {
+        int ok=M11_MainLoop_TestPresentDm1ModernScene(s,frame) &&
+            M11_MainLoop_TestCopyDm1ModernMaterialIds(ids,448u*272u);
+        unsigned coverage=0;
+        if(ok)for(size_t i=0;i<448u*272u;i++) {
+            coverage+=ids[i]==6u;
+            cpuIds[i]=ids[i];
+        }
+        fprintf(stderr,"FIVE_MONSTER_MESH CPU admitted=%d coverage=%u\n",ok,coverage);
+        if(M11_GameView_GetDm1CreatureDrawCount()!=5u||!ok||coverage<100u)return 0;
+#ifdef FIRESTAFF_ARROW_GL
+        SDL_Window *window=SDL_CreateWindow("Five creature mesh",448,272,
+            SDL_WINDOW_OPENGL|SDL_WINDOW_HIDDEN);
+        if(!window)return 0;
+        SDL_GLContext context=SDL_GL_CreateContext(window);
+        if(!context||!dm1_modern_gl_create(&arrowGl,448,272))return 0;
+        dm1_modern_backend_register(arrow_gpu_render,NULL);
+        if(setenv("FIRESTAFF_DM1_MODERN_GPU","1",1))return 0;
+        int calls=arrowGpuCalls,success=arrowGpuSuccess;
+        ok=M11_MainLoop_TestPresentDm1ModernScene(s,frame)&&
+            M11_MainLoop_TestCopyDm1ModernMaterialIds(ids,448u*272u);
+        unsigned gpu=0,difference=0;
+        if(ok)for(size_t i=0;i<448u*272u;i++){
+            gpu+=ids[i]==6u;difference+=(ids[i]==6u)!=(cpuIds[i]==6u);
+        }
+        fprintf(stderr,"FIVE_MONSTER_MESH GPU admitted=%d coverage=%u difference=%u calls=%d success=%d\n",
+            ok,gpu,difference,arrowGpuCalls-calls,arrowGpuSuccess-success);
+        dm1_modern_backend_register(NULL,NULL);
+        dm1_modern_gl_destroy(&arrowGl);
+        SDL_GL_DestroyContext(context);
+        SDL_DestroyWindow(window);
+        /* The closed door at (5,15) still requires the guarded CPU
+         * presenter. If GPU admission becomes available, verify it too. */
+        if(!ok||!gpu||difference>coverage/5u||
+           !((arrowGpuCalls==calls&&arrowGpuSuccess==success)||
+             (arrowGpuCalls==calls+1&&arrowGpuSuccess==success+1)))return 0;
+#endif
+        return 1;
+    }
     return M11_GameView_GetDm1CreatureDrawCount()==5u&&
         !M11_MainLoop_TestPresentDm1ModernScene(s,frame);
 }
@@ -2328,6 +2383,13 @@ far_done:
         REQUIRE(s.world.partyMapIndex==1&&probe_wall_dynamic(&s),
             "original PC34 disjoint wall and dynamic source masks");
         puts("PASS original PC34 wall and dynamic Modern ownership");
+        result=0;
+        goto done;
+    }
+    if(getenv("FIRESTAFF_DM1_MONSTER_MESH_PROBE")) {
+        REQUIRE(probe_multicreature_modern(&s),
+                "original PC34 volumetric multi-creature CPU/GPU rendering");
+        puts("PASS original PC34 volumetric multi-creature CPU/GPU rendering");
         result=0;
         goto done;
     }

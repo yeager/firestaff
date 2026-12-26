@@ -93,6 +93,12 @@ typedef struct Dm1ModernPrimitive {
     int16_t sourceMaskX,sourceMaskY; /* F0115 source rectangle origin in 320x200. */
     Dm1ModernTexture sprite; /* Optional reviewed art; neutral fallback otherwise. */
     uint8_t sourceSpriteLuminance; /* Guarded source floor/projectile receipt. */
+    uint8_t sourceCreatureMesh; /* Source-bounded procedural geometry. */
+    uint8_t sourceCreatureFacing; /* PC34 direction, north = 0. */
+    float creaturePhase;
+    float creatureAttack;
+    unsigned int creatureDrawSequence;
+
 } Dm1ModernPrimitive;
 
 /* Source metadata only. Door renderers remain gated pending art validation. */

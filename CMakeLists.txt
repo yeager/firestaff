@@ -80969,3 +80969,19 @@ if(BUILD_TESTING AND TARGET firestaff_dm2_v2)
     set_tests_properties(dm2_v22_creature_volume_real_data PROPERTIES
         LABELS "dm2;modern;original-media")
 endif()
+
+# Scene rendering uses the shared procedural creature geometry on both backends.
+target_link_libraries(firestaff_m11 PUBLIC firestaff_dm1_modern_creature_mesh)
+if(TARGET firestaff_dm1_modern_gl)
+    target_link_libraries(firestaff_dm1_modern_gl PUBLIC firestaff_dm1_modern_creature_mesh)
+endif()
+# Standalone renderer tests compile the scene implementation directly.
+get_property(dm1_scene_targets DIRECTORY PROPERTY BUILDSYSTEM_TARGETS)
+foreach(dm1_target IN LISTS dm1_scene_targets)
+    get_target_property(dm1_sources ${dm1_target} SOURCES)
+    if(dm1_sources AND "${dm1_sources}" MATCHES "(^|;)([^;]*/)?dm1_modern_scene\\.c(;|$)")
+        if(NOT dm1_target STREQUAL "firestaff_m11")
+            target_link_libraries(${dm1_target} PRIVATE firestaff_dm1_modern_creature_mesh)
+        endif()
+    endif()
+endforeach()
