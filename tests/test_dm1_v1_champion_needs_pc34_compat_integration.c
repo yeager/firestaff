@@ -393,6 +393,26 @@ static void test_movement_delay_boost(void) {
            "longer idle → more stamina");
 }
 
+static void test_movement_delay_source_word(void) {
+    DM1_ChampionNeeds c = make_champion();
+    DM1_NeedsTickContext recent = {1000u, 950u, 0};
+    DM1_NeedsTickContext longIdle = {66536u, 950u, 0};
+    DM1_NeedsTickContext wrapped = {10u, UINT32_MAX - 39u, 0};
+    DM1_NeedsTickResult a, b, d;
+    c.current_stamina = 500;
+    dm1_needs_apply_time_effects(&c, &recent, &a);
+    dm1_needs_apply_time_effects(&c, &longIdle, &b);
+    dm1_needs_apply_time_effects(&c, &wrapped, &d);
+    ASSERT_EQ(b.stamina_delta, a.stamina_delta,
+              "65536 plus 50 ticks uses the source word delay of 50");
+    ASSERT_EQ(d.stamina_delta, a.stamina_delta,
+              "game clock wrap preserves the 50-tick source delay");
+    longIdle.last_movement_time = 66236u;
+    dm1_needs_apply_time_effects(&c, &longIdle, &b);
+    ASSERT(b.stamina_delta > a.stamina_delta,
+           "a true 300-tick source delay still grants the idle bonus");
+}
+
 static void test_scent_decay_preserves_newest_entry(void) {
     DM1_V1_NeedsScentListPc34Compat scents;
     memset(&scents, 0, sizeof(scents));
@@ -494,6 +514,7 @@ int main(void) {
     test_mana_regen_stamina_cost();
     test_null_safety();
     test_movement_delay_boost();
+    test_movement_delay_source_word();
     test_scent_decay_preserves_newest_entry();
     test_scent_f0315_f0316_f0317_contract();
 

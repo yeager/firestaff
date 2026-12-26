@@ -9,6 +9,11 @@
   reloads the last selected numbered save when available. The menu layout
   remains provisional.
 
+- Match DM1's 16-bit elapsed movement delay when calculating stamina
+  recovery after long idle periods or clock wrap.
+
+- Return to the host launcher after a DOS DM2 party wipe. The native
+  save-load offer and restart remain unbound.
 
 - Preserve DM1 F0324 explosion and door damage RNG order for dead
   champions and limit fanout to actual party roster entries.

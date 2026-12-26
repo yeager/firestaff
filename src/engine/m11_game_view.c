@@ -35801,9 +35801,9 @@ static void m11_apply_champion_time_effects_pass(
         if (needs.wizard_skill_level < 0) needs.wizard_skill_level = 0;
 
         ctx.game_time = state->world.gameTick;
-        ctx.last_movement_time = state->lastPartyMovementTick <= state->world.gameTick
-            ? state->lastPartyMovementTick
-            : state->world.gameTick;
+        /* F0331 truncates the elapsed difference to a source word. Keep
+         * the previous timestamp across game-clock wrap or restored time. */
+        ctx.last_movement_time = state->lastPartyMovementTick;
         ctx.party_is_resting = isResting;
 
         /* ReDMCSB CHAMPION.C F0331: food/water drain embedded in stamina cycle.

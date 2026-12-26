@@ -11198,3 +11198,10 @@ Native fireball/door fanout now rolls once per party roster entry before
 rejecting dead champions, as CHAMPION.C F0324:2015-2020 does. The focused
 synthetic C15/C25 regression checks mixed and dead rosters and fails on the
 previous implementation. Original-media combat traces remain unverified.
+
+## F0331 movement-delay word
+
+The needs pass now truncates elapsed movement time to the source unsigned
+16-bit word before applying idle stamina bonuses. The live M11 caller
+preserves the previous timestamp across clock wrap. Focused source-contract
+tests cover 50 and 300 ticks, an extra 65536 ticks, and clock wrap.

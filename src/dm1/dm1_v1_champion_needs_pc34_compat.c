@@ -387,7 +387,9 @@ void dm1_needs_apply_time_effects_with_policy(
         else stamina_amount <<= 1;
     }
 
-    uint32_t delay = ctx->game_time - ctx->last_movement_time;
+    /* CHAMPION.C F0331:2370-2384 assigns the difference to the
+     * unsigned 16-bit AL1008_ui_Delay before comparing thresholds. */
+    uint16_t delay = (uint16_t)(ctx->game_time - ctx->last_movement_time);
     if (delay > (early ? 100u : 80u)) {
         stamina_amount++;
         if (delay > (early ? 500u : 250u)) stamina_amount++;
