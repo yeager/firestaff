@@ -1,3 +1,21 @@
+## CSB F31E Tsugaru movement comparison
+
+A second private Tsugaru run captured 13 paused frames after forward
+moves and turns. The F31E memory dumps supplied the party direction,
+X and Y independently of image matching. Eight distinct poses were
+represented. The Firestaff native viewport was rendered for each
+pose with the original local F31E data.
+
+The comparison tool reported 0 of 30,464 differing RGB pixels on each
+frame, for 396,032 compared pixels in total. Changing one index
+produced exactly one mismatch. The comparison uses the LIGHT0 palette
+conversion and the 2x viewport crop at (0,106). The captured memory
+layout is specific to this emulator run.
+
+These frames cover the early corridor and turns. They do not establish
+parity for combat, different light levels, Japanese text or complex
+object overlap. Captures and game data remain outside the repository.
+
 ## CSB Modern wooden shield
 
 ReDMCSB DUNGEON.C G0237 identifies C06 subtype 30 as the wooden
