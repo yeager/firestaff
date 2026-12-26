@@ -774,6 +774,10 @@ of wall `(22,22)`, accessible from the food square inside the chamber.
 It is a wall-click SET actuator, not a throwable or persistent weight
 trigger. Census log SHA-256:
 `e93ea8f2f51fa0d60f5aacb4c0d2dbbb2b8172b55924335219963bca28d7e3c1`.
+The bounded pinned-PCRECOMP original FIRES decode of the map-backed
+F0275 wall-click candidate and its type-1 HOLD rejection is recorded in
+`docs/reference/pcrecomp_dm1_pc34_original_probe.md`; it does not bind
+F0276 or demonstrate a live creature lure.
 
 ## Earlier map3 food and mandatory Iron locks
 

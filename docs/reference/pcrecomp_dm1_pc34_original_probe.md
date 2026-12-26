@@ -29,3 +29,29 @@ The archive also contains `FIRES`, `ANIM`, `EGA`, `IBMIO`, `SELECTOR`, `SWOOSH`,
 The original `FIRES` member is 94,779 bytes, SHA-256 `ebf84045c3edbce7690b826eadbea2e278fbb4c0a3cc19a470552586f37712eb`, and carries the `LZ91` signature. Its packed MZ image occupies the entire file, with a 32-byte header, zero declared relocations, entry `1665:000E`, overlay number zero, and no trailing file bytes. The pinned `unlzexe.py` decoded it privately to a 178,224-byte MZ image, SHA-256 `fc79ac65046e3d96c189ac3dd20ad40bacb8debee2cd1c7d2c33ca2d8f82fe94`. The unpacked header is 10,240 bytes, with 2,518 relocations; the 167,984-byte resident image ends at file end and starts at entry `0000:0000` (file offset `0x2800`). The relocation table fits within the header.
 
 Only the first 256 bytes at that unpacked entry were passed to `decode16.py` (`0x2800 0x100`). It decoded 93 instructions, beginning with DOS startup and `int 21h` function `30h`. No full `FIRES` analyzer pass was run because the 168 KB resident image calls for a targeted question and the dedicated large-analysis host. The next step for a viewport or input claim is to locate a candidate routine in this unpacked image and compare it with a named ReDMCSB function, with execution or trace evidence where needed.
+
+## Targeted map5 wall-sensor decode
+
+The preserved I34E `FIRES.MAP` binding in
+`parity-evidence/pass273_dm1_v1_fires_public_symbol_unblock.md` names
+`F0275_SENSOR_IsTriggeredByClickOnWall` at link `1126:1405`. With the
+unpacked MZ header at `0x2800`, the candidate file offset is `0x14e65`.
+The pinned PCRECOMP revision and decoder hash above were rechecked before
+decoding only `0x500` bytes from that offset in the privately retained
+original `FIRES.unpacked.EXE` (SHA-256
+`fc79ac65046e3d96c189ac3dd20ad40bacb8debee2cd1c7d2c33ca2d8f82fe94`).
+The private decode text has SHA-256
+`a33a8087ef4404097c4a978bd575eb37f74b99ce854cc5686c214bca6e1f1237`.
+
+The candidate begins with a 16-bit function prologue and decodes the
+Thing type `3` for wall sensors. Its ten-entry sensor dispatch table at
+segment `1126:1892` includes type `1` targeting IP `1522` (file
+`0x14f82`). That branch extracts the sensor effect from byte `+4`,
+compares it with `3` (HOLD) at file `0x14f97`, and branches to the skip
+path for HOLD. Other effects continue to dispatch. This agrees with
+ReDMCSB `MOVESENS.C` F0275 C001 and the original-media fixture where
+wall sensor376's SET opens map5 fake wall `(23,23)` from inside the food
+chamber. It is a bounded static original-byte correspondence, not an
+original FIRES execution trace. No pinned F0276 address was found for a
+parallel floor-sensor decode; source F0276 and the native fixture remain
+the evidence for sensor196's C002 HOLD behavior.
