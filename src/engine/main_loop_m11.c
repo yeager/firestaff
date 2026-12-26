@@ -2325,6 +2325,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     };
     static uint8_t viewport[W * H * 4];
     static uint8_t sourceStaticOwnership[224 * 136];
+    static uint8_t sourceStaticDetail[224 * 136];
     static uint8_t sourceItemRgba[27 * 10 * 4];
     static uint8_t sourceMummyRgba[64 * 82 * 4];
     static uint8_t sourceArrowScreamerRgba[64 * 60 * 4];
@@ -2823,7 +2824,10 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     if (getenv("FIRESTAFF_DM1_MODERN_T448_SIDE_WALL") &&
         strcmp(getenv("FIRESTAFF_DM1_MODERN_T448_SIDE_WALL"), "1") == 0 &&
         !enabled && !taa && !adaptExposure &&
-        gpuPresentEnabled && strcmp(gpuPresentEnabled, "0") == 0 &&
+        gpuPresentEnabled && (strcmp(gpuPresentEnabled, "0") == 0 ||
+            (strcmp(gpuPresentEnabled, "1") == 0 &&
+             getenv("FIRESTAFF_DM1_MODERN_SOURCE_DARK_STATIC") &&
+             strcmp(getenv("FIRESTAFF_DM1_MODERN_SOURCE_DARK_STATIC"), "1") == 0)) &&
         mummyMeshRequested && sourceFloorReceipts &&
         sourceCreatureReceipts && sourceCreatureCount == 1u &&
         sourceProjectileReceipts && sourceProjectileCount == 0u &&
@@ -3854,6 +3858,15 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
         scene.sourceSurfaceOwnerStride = 224u;
         if (sourceWallBound) scene.sourceWallOrnamentsRgba = sourceWallRgba;
         sourceSurfaceBound = 1;
+        if (getenv("FIRESTAFF_DM1_MODERN_SOURCE_DETAIL") &&
+            strcmp(getenv("FIRESTAFF_DM1_MODERN_SOURCE_DETAIL"), "1") == 0) {
+            uint8_t palette[256][3];
+            if (!M11_Render_CopyIndexedPaletteRgb8(palette) ||
+                !dm1_modern_source_detail_build(sourceStaticDetail, 224u,
+                    sourceStaticOwnership, 224u, indexed + 33u * M11_FB_WIDTH,
+                    M11_FB_WIDTH, palette)) return 0;
+            scene.sourceSurfaceDetail = sourceStaticDetail;
+        }
         {
             static const char *names[4] = {
                 NULL, "FIRESTAFF_DM1_MODERN_SOURCE_WALL_LUMA",
@@ -3923,6 +3936,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
         M11_GameView_GetDungeonPaletteIndex(view) == 5 &&
         getenv("FIRESTAFF_DM1_MODERN_SOURCE_DARK_STATIC") &&
         strcmp(getenv("FIRESTAFF_DM1_MODERN_SOURCE_DARK_STATIC"), "1") == 0;
+    if (sourceDarkStaticAttenuation) scene.sourceStaticHdrScale = 0.05f;
     if (gpuEligible && liveD1Panel) {
         Dm1ModernDoorBitmap snapshot = {0};
         uint8_t *panelRgba = (uint8_t *)malloc(96u * 88u * 4u);
@@ -3949,7 +3963,6 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
         /* Source ownership needs only material IDs when the GPU can also
          * present. Keep the full readback for exposure and CPU postprocessing. */
         if (sourceSurfaceBound && !adaptExposure &&
-            !sourceDarkStaticAttenuation &&
             dm1_modern_gpu_requested(view->presentationMode, enabled,
                 gpuPresentEnabled) && dm1_modern_backend_can_present() &&
             dm1_modern_backend_can_render_materials()) {
@@ -4109,18 +4122,10 @@ ownership_verified:
             &frame, sourceStaticOwnership, 224u)) {
         sourceOwnershipBound = 1;
     }
-    if (sourceDarkStaticAttenuation)
-        for (size_t pixel = 0; pixel < (size_t)W * H; ++pixel)
-            if (frame.materialId[pixel] == 0u ||
-                frame.materialId[pixel] == 1u ||
-                frame.materialId[pixel] == 7u)
-                for (int channel = 0; channel < 3; ++channel)
-                    frame.hdrRgb[pixel * 3u + channel] *= 0.05f;
     if (taa && usedGpu != previousGpu) dm1_modern_temporal_reset(&history);
     /* The GPU resolves contact shadows before temporal history. Keep adaptive
      * exposure on the CPU path until its histogram can use the resolved HDR. */
     if (usedGpu && !sourceOwnershipBound && !adaptExposure &&
-        !sourceDarkStaticAttenuation &&
         dm1_modern_gpu_requested(view->presentationMode, enabled,
             gpuPresentEnabled)) {
         gpuPresented = dm1_modern_backend_present(&scene, &camera,

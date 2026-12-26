@@ -9,6 +9,22 @@
     fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #expr); \
     abort(); \
 } } while (0)
+static void check_source_detail(void)
+{
+ static uint8_t owner[224u*136u],indexed[224u*136u],detail[224u*136u];
+ uint8_t palette[256][3];
+ for(unsigned i=0;i<256u;i++)
+  palette[i][0]=palette[i][1]=palette[i][2]=(uint8_t)i;
+ memset(owner,0,sizeof(owner));
+ owner[1]=owner[2]=1;owner[3]=2;owner[4]=3;
+ indexed[1]=10;indexed[2]=200;indexed[3]=40;indexed[4]=0;
+ REQUIRE(dm1_modern_source_detail_build(detail,224,owner,224,indexed,224,palette));
+ REQUIRE(detail[0]==128&&detail[1]==90&&detail[2]==166);
+ REQUIRE(detail[3]==128&&detail[4]==128);
+ owner[5]=4;
+ REQUIRE(!dm1_modern_source_detail_build(detail,224,owner,224,indexed,224,palette));
+ REQUIRE(!dm1_modern_source_detail_build(detail,223,owner,224,indexed,224,palette));
+}
 static void check_pc34_mummy_projection(void){
  enum { W=448,H=272,SW=64,SH=82 };
  static unsigned char pixels[SW*SH*4];
@@ -76,6 +92,7 @@ int main(void) {
  Dm1ModernTemporalHistory history={0};
  unsigned char rgba[N*4]; int i, sawWall=0, sawFloor=0, sawVelocity=0, sawPrimitive=0;
  Dm1ModernPrimitive primitive={0};
+ check_source_detail();
  check_pc34_mummy_projection();
  float plainDepth,pitDepth,stairDepth;
  dm1_modern_scene_init(&scene);

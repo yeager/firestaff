@@ -159,7 +159,17 @@ typedef struct Dm1ModernScene {
     float creatureMeshDetailStrength; /* Optional procedural mesh normal/roughness detail, 0 disables. */
     Dm1ModernPrimitive primitives[DM1_MODERN_PRIMITIVE_CAPACITY];
     int primitiveCount;
+    float sourceStaticHdrScale; /* Optional final wall/floor/ceiling HDR scale. */
+    /* Optional 224x136 source luminance detail, sharing the owner page stride.
+     * 128 is neutral. The caller retains the page until rendering completes. */
+    const uint8_t *sourceSurfaceDetail;
 } Dm1ModernScene;
+
+/* Build a bounded, per-owner luminance modulation page from the indexed
+ * viewport. The palette contains 8-bit RGB. Unowned pixels remain neutral. */
+int dm1_modern_source_detail_build(uint8_t *detail, unsigned detailStride,
+    const uint8_t *owner, unsigned ownerStride, const uint8_t *indexed,
+    unsigned indexedStride, const uint8_t palette[256][3]);
 
 typedef struct Dm1ModernFrame {
     int width;
