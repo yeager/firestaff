@@ -6,6 +6,8 @@ SKWINDOS/dm2byg.cpp:4409-4540. Pointer choices use the source text rectangles.
 The authentic DOS SKSAVE in-memory lethal fixture checks background and glyph
 pixels and the Quit pointer route. Natural lethal gameplay, hover and fade
 behavior, and a matched original-executable frame remain unverified.
+The same fixture checks that clicking outside the menu is ignored and that
+Restart without a selected save exits without advancing the dead party.
 
 ## Pending wounds on defeated heroes
 

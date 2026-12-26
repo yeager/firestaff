@@ -380,6 +380,12 @@ int main(void)
             M11_GameView_AdvanceIdleTick(&view) !=
                 M11_GAME_INPUT_REDRAW || view.dm2DosFatalMenuActive != 1 ||
             !fatal_menu_raster_check(&view, launch.profile) ||
+            M11_GameView_HandlePointerButton(&view, 0, 0,
+                DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_IGNORED ||
+            M11_GameView_HandleInput(&view, M12_MENU_INPUT_ACCEPT) !=
+                M11_GAME_INPUT_RETURN_TO_MENU || view.dm2DosFatalMenuActive ||
+            M11_GameView_AdvanceIdleTick(&view) != M11_GAME_INPUT_REDRAW ||
+            view.dm2DosFatalMenuActive != 1 ||
             M11_GameView_HandleInput(&view, M12_MENU_INPUT_DOWN) !=
                 M11_GAME_INPUT_REDRAW || view.dialogSelectedChoice != 2 ||
             !dm2_v1_boot_query_blit_rect_for_dimensions(
