@@ -138,6 +138,9 @@ typedef struct Dm1ModernScene {
     /* Optional native 224x136 RGBA wall-ornament page. Alpha marks source
      * ornament pixels; later dynamic geometry still depth-tests normally. */
     const uint8_t *sourceWallOrnamentsRgba;
+    /* Modern-only edge-aware reconstruction of source surface colors.
+     * Ownership remains the original nearest source texel. */
+    int sourceSmoothSurfaces;
     Dm1ModernSourceDoor sourceDoor[DM1_MODERN_GRID_SIZE][DM1_MODERN_GRID_SIZE];
     Dm1ModernMaterial materials[DM1_MODERN_MATERIAL_CAPACITY];
     float srgbToLinear[256];

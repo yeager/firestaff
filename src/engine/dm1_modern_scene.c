@@ -75,6 +75,23 @@ static const uint8_t *texel(const Dm1ModernTexture *t,float u,float v){
  return t->rgba8+(size_t)y*t->strideBytes+x*4;
 }
 
+/* Match the GPU's repeating linear material sampler for static surfaces. */
+static const uint8_t *texel_linear(const Dm1ModernTexture *t,float u,float v,
+                                   uint8_t sample[4]){
+ if(!t->rgba8||t->width<1||t->height<1||t->strideBytes<t->width*4)return NULL;
+ float x=(u-floorf(u))*t->width-0.5f,y=(v-floorf(v))*t->height-0.5f;
+ int x0=(int)floorf(x),y0=(int)floorf(y);
+ float tx=x-x0,ty=y-y0,values[4]={0};
+ for(int j=0;j<2;j++)for(int i=0;i<2;i++){
+  int xx=(x0+i+t->width)%t->width,yy=(y0+j+t->height)%t->height;
+  float weight=(i?tx:1.0f-tx)*(j?ty:1.0f-ty);
+  const uint8_t *p=t->rgba8+(size_t)yy*t->strideBytes+xx*4;
+  for(int c=0;c<4;c++)values[c]+=weight*p[c];
+ }
+ for(int c=0;c<4;c++)sample[c]=(uint8_t)limit(values[c]+0.5f,0.0f,255.0f);
+ return sample;
+}
+
 static float point_shadow_ray(const Dm1ModernScene *s,float dx,float dz){
  float px=s->pointLightPosition[0],pz=s->pointLightPosition[2];
  float radius=s->pointLightRadius;
@@ -659,7 +676,11 @@ static void shade(const Dm1ModernScene *s,unsigned id,const float geometryN[3],
                   EnvironmentDiffuseCache *environmentCache,
                   const Dm1ModernMaterial *override,const float *emissive){
  const Dm1ModernMaterial *m=override?override:&s->materials[id];
- const uint8_t *a=texel(&m->albedo,u,v),*r=texel(&m->roughnessMap,u,v),*n=texel(&m->normal,u,v);
+ uint8_t albedoSample[4],roughnessSample[4],normalSample[4];
+ int smooth=s->sourceSmoothSurfaces&&(id==0u||id==1u||id==7u||id==12u);
+ const uint8_t *a=smooth?texel_linear(&m->albedo,u,v,albedoSample):texel(&m->albedo,u,v);
+ const uint8_t *r=smooth?texel_linear(&m->roughnessMap,u,v,roughnessSample):texel(&m->roughnessMap,u,v);
+ const uint8_t *n=smooth?texel_linear(&m->normal,u,v,normalSample):texel(&m->normal,u,v);
  float base[3],light[3],halfway[3],envDiffuse[3],envSpecular[3],reflection[3];
  float environmentBrdf[2]={0.0f,0.0f};
  float rough=limit(r?r[0]/255.0f:m->roughness,0.04f,1.0f);
@@ -683,7 +704,7 @@ static void shade(const Dm1ModernScene *s,unsigned id,const float geometryN[3],
   bitangent[1]=geometryN[2]*tangent[0]-geometryN[0]*tangent[2];
   bitangent[2]=geometryN[0]*tangent[1]-geometryN[1]*tangent[0];
   for(c=0;c<3;c++)mapped[c]=n[c]/127.5f-1.0f;
-  if(override){
+  if(override&&id!=12u){
    mapped[0]*=limit(s->creatureMeshDetailStrength,0.0f,1.0f);
    mapped[1]*=limit(s->creatureMeshDetailStrength,0.0f,1.0f);
   }
@@ -772,6 +793,32 @@ static void shade(const Dm1ModernScene *s,unsigned id,const float geometryN[3],
   for(c=0;c<3;c++)
    out[c]=out[c]*(1.0f-opacity)+fmaxf(0.0f,s->atmosphere.color[c])*opacity;
  }
+}
+
+/* Reconstruct color within the source owner's footprint. The nearest
+ * texel still decides ownership, so filtering cannot move an outline. */
+static void source_surface_sample(const Dm1ModernScene *s,int px,int py,
+    unsigned owner,int ornament,uint8_t out[4]){
+ float x=(px+0.5f)*0.5f-0.5f,y=(py+0.5f)*0.5f-0.5f;
+ int x0=(int)floorf(x),y0=(int)floorf(y);
+ float tx=x-x0,ty=y-y0,sum=0.0f,value[4]={0};
+ for(int j=0;j<2;j++)for(int i=0;i<2;i++){
+  int xx=x0+i,yy=y0+j;
+  float weight=(i?tx:1.0f-tx)*(j?ty:1.0f-ty);
+  if(xx<0)xx=0;if(xx>223)xx=223;if(yy<0)yy=0;if(yy>135)yy=135;
+  size_t at=(size_t)yy*s->sourceSurfaceOwnerStride+xx;
+  if(s->sourceSurfaceOwner[at]!=owner)continue;
+  if(ornament){
+   const uint8_t *p=s->sourceWallOrnamentsRgba+((size_t)yy*224u+xx)*4u;
+   if(!p[3])continue;
+   for(int c=0;c<4;c++)value[c]+=weight*p[c];
+  }else{
+   value[0]+=weight*s->sourceSurfaceDetail[at];
+  }
+  sum+=weight;
+ }
+ if(sum>0.0f)for(int c=0;c<4;c++)
+  out[c]=(uint8_t)limit(value[c]/sum+0.5f,0.0f,255.0f);
 }
 
 static float wall_hit(const Dm1ModernScene *s,float x,float z,float dx,float dz,
@@ -1218,9 +1265,12 @@ int dm1_modern_scene_render(const Dm1ModernScene *s,const Dm1ModernCamera *camer
    if(s->sourceSurfaceOwner&&material<=1u){
     unsigned owner=s->sourceSurfaceOwner[(size_t)(py/2)*
         s->sourceSurfaceOwnerStride+(size_t)(px/2)];
-    if(owner&&s->sourceSurfaceDetail)
-     sourceDetail=s->sourceSurfaceDetail[(size_t)(py/2)*
-         s->sourceSurfaceOwnerStride+(size_t)(px/2)]/128.0f;
+    if(owner&&s->sourceSurfaceDetail){
+     uint8_t detail[4]={s->sourceSurfaceDetail[(size_t)(py/2)*
+         s->sourceSurfaceOwnerStride+(size_t)(px/2)],0,0,0};
+     if(s->sourceSmoothSurfaces)source_surface_sample(s,px,py,owner,0,detail);
+     sourceDetail=detail[0]/128.0f;
+    }
     if(owner==1u){
      material=0;
      if(fabsf(n[1])>0.5f){
@@ -1236,10 +1286,18 @@ int dm1_modern_scene_render(const Dm1ModernScene *s,const Dm1ModernCamera *camer
      y=owner==2u?-0.5f:0.5f;u=x;v=z;
     }else if(owner>3u)return 0;
    }
+   uint8_t filteredOrnament[4];
    if(s->sourceWallOrnamentsRgba) {
     size_t at=((size_t)(py/2)*224u+(size_t)(px/2))*4u;
     ornament=s->sourceWallOrnamentsRgba+at;
     if(ornament[3]) {
+     if(s->sourceSmoothSurfaces){
+      unsigned owner=s->sourceSurfaceOwner[(size_t)(py/2)*
+          s->sourceSurfaceOwnerStride+(size_t)(px/2)];
+      memcpy(filteredOrnament,ornament,4);
+      source_surface_sample(s,px,py,owner,1,filteredOrnament);
+      ornament=filteredOrnament;
+     }
      material=12u;
      if(fabsf(n[1])>0.5f) {
       n[0]=fabsf(dx)>fabsf(dz)?-copysignf(1.0f,dx):0.0f;
@@ -1250,8 +1308,20 @@ int dm1_modern_scene_render(const Dm1ModernScene *s,const Dm1ModernCamera *camer
    }
    {
     float position[3]={x,y,z};
+    Dm1ModernMaterial wallMaterial;
+    const Dm1ModernMaterial *override=NULL;
+    if(s->sourceSmoothSurfaces&&ornament&&material==12u){
+     /* The source supplies pigment and ownership. Wall-space PBR maps
+      * supply relief and roughness under the current lighting. */
+     u=fabsf(n[0])>0.5f?z:x;v=y+0.5f;
+     wallMaterial=s->materials[12];
+     wallMaterial.normal=s->materials[0].normal;
+     wallMaterial.roughnessMap=s->materials[0].roughnessMap;
+     wallMaterial.roughness=s->materials[0].roughness;
+     override=&wallMaterial;
+    }
     shade(s,material,n,view,position,u,v,distance,pointShadowValues,
-          ornament,color,n,&environmentCache,NULL,NULL);
+          ornament,color,n,&environmentCache,override,NULL);
    }
    if(s->sourceWallLuminance&&ornament&&material==12u){
     if(!wallTargetReady){

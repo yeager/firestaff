@@ -301,12 +301,23 @@ static const char fragment_shader[]=
  "uniform sampler2D panelPreviewMap; uniform int panelPreviewReady;\n"
  "uniform sampler2D meshDetailMap; uniform float meshDetailStrength;\n"
  "uniform sampler2D sourceSurfaceMap; uniform int sourceSurfaceActive,sourceDetailActive,sourceLuminanceActive;\n"
+ "uniform int sourceSmoothSurfaces;\n"
  "uniform sampler2D sourceOrnamentMap; uniform int sourceOrnamentActive;\n"
  "uniform vec3 sourceWallColor,sourceFloorColor,sourceCeilingColor;\n"
  "uniform float sourceCeilingBounce;\n"
  "uniform float sourceStaticHdrScale;\n"
  "uniform int sourceMummyLuminance; uniform int sourceWallLuminance,sourceWallTemporal; uniform int sourceDoorLuminance;\n"
  "uniform float pointShadowSoftness;\n"
+ /* Keep nearest ownership while reconstructing pigment within that owner. */
+ "vec4 smoothSource(sampler2D image,vec2 at,int owner,bool ornament){\n"
+ " ivec2 base=ivec2(floor(at));vec2 f=fract(at);vec4 sum=vec4(0);float wsum=0;\n"
+ " for(int j=0;j<2;j++)for(int i=0;i<2;i++){\n"
+ "  ivec2 p=clamp(base+ivec2(i,j),ivec2(0),ivec2(223,135));\n"
+ "  float w=(i==0?1.0-f.x:f.x)*(j==0?1.0-f.y:f.y);\n"
+ "  if(int(texelFetch(sourceSurfaceMap,p,0).r*255.0+0.5)!=owner)continue;\n"
+ "  vec4 v=texelFetch(image,p,0);if(ornament&&v.a<0.5)continue;\n"
+ "  sum+=w*v;wsum+=w;}\n"
+ " return floor(clamp(sum/max(wsum,0.00001),0.0,1.0)*255.0+0.5)/255.0;}\n"
  "void main(){ vec3 n=normalize(vNormal);\n"
  " float sourceMaterial=round(vProperties.z); vec2 uv=vUv; vec3 sourceColor=vColor;\n"
  " float sourceDetail=1.0,sourceLuminance=-1.0;\n"
@@ -314,7 +325,10 @@ static const char fragment_shader[]=
  " ivec2 pixel=ivec2(int(gl_FragCoord.x)/2,(271-int(gl_FragCoord.y))/2);\n"
  " vec4 surface=texelFetch(sourceSurfaceMap,pixel,0);\n"
  " int owner=int(surface.r*255.0+0.5);\n"
- " if(owner!=0&&sourceDetailActive==1)sourceDetail=surface.g*(255.0/128.0);\n"
+ " vec2 sourceAt=vec2(gl_FragCoord.x*0.5-0.5,(272.0-gl_FragCoord.y)*0.5-0.5);\n"
+ " if(owner!=0&&sourceDetailActive==1){\n"
+ "  if(sourceSmoothSurfaces==1)surface.g=smoothSource(sourceSurfaceMap,sourceAt,owner,false).g;\n"
+ "  sourceDetail=surface.g*(255.0/128.0);}\n"
  " if(owner!=0&&sourceLuminanceActive==1)sourceLuminance=surface.b;\n"
  " if(owner==1){sourceMaterial=0.0;sourceColor=sourceWallColor;\n"
  " if(abs(n.y)>0.5){vec2 d=cameraXZ-vWorldPosition.xz;\n"
@@ -327,11 +341,16 @@ static const char fragment_shader[]=
  " if(sourceOrnamentActive==1&&vSpriteLayer<0.0&&(sourceMaterial<=2.0||sourceMaterial==7.0)){\n"
  " ivec2 pixel=ivec2(int(gl_FragCoord.x)/2,(271-int(gl_FragCoord.y))/2);\n"
  " ornamentSample=texelFetch(sourceOrnamentMap,pixel,0);\n"
- " if(ornamentSample.a>0.5){sourceMaterial=12.0;sourceColor=vec3(1);\n"
+ " if(ornamentSample.a>0.5){\n"
+ " if(sourceSmoothSurfaces==1){int owner=int(texelFetch(sourceSurfaceMap,pixel,0).r*255.0+0.5);\n"
+ "  vec2 at=vec2(gl_FragCoord.x*0.5-0.5,(272.0-gl_FragCoord.y)*0.5-0.5);\n"
+ "  ornamentSample=smoothSource(sourceOrnamentMap,at,owner,true); }\n"
+ " sourceMaterial=12.0;sourceColor=vec3(1);\n"
  " if(abs(n.y)>0.5){vec2 d=cameraXZ-vWorldPosition.xz;\n"
- " n=abs(d.x)>abs(d.y)?vec3(sign(d.x),0,0):vec3(0,0,sign(d.y));}}}\n"
+ " n=abs(d.x)>abs(d.y)?vec3(sign(d.x),0,0):vec3(0,0,sign(d.y));}\n"
+ " if(sourceSmoothSurfaces==1)uv=abs(n.x)>0.5?vec2(vWorldPosition.z,vWorldPosition.y+0.5):vec2(vWorldPosition.x,vWorldPosition.y+0.5);}}\n"
  " vec3 v=normalize(vec3(cameraXZ.x-vWorldPosition.x,-vWorldPosition.y,cameraXZ.y-vWorldPosition.z));\n"
- " float layer=sourceMaterial==7.0?0.0:sourceMaterial; vec4 albedoSample=texture(albedoMaps,vec3(uv,layer));\n"
+ " float layer=(sourceMaterial==7.0||(sourceSmoothSurfaces==1&&ornamentSample.a>0.5))?0.0:sourceMaterial; vec4 albedoSample=texture(albedoMaps,vec3(uv,layer));\n"
  " if(ornamentSample.a>0.5)albedoSample=ornamentSample;\n"
  " if(vSpriteLayer< -1.1&&vSpriteLayer> -1.4&&panelPreviewReady==1)\n"
  "   albedoSample=texture(panelPreviewMap,vUv);\n"
@@ -1860,6 +1879,7 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
  uniform_integer(g,state->program,"sourceSurfaceMap",10);
  uniform_integer(g,state->program,"sourceSurfaceActive",scene->sourceSurfaceOwner!=NULL);
  uniform_integer(g,state->program,"sourceDetailActive",scene->sourceSurfaceDetail!=NULL);
+ uniform_integer(g,state->program,"sourceSmoothSurfaces",scene->sourceSmoothSurfaces!=0);
  uniform_integer(g,state->program,"sourceLuminanceActive",scene->sourceSurfaceLuminance!=NULL);
  uniform_integer(g,state->program,"sourceMummyLuminance",scene->sourceMummyLuminance);
  uniform_integer(g,state->program,"sourceWallLuminance",scene->sourceWallLuminance);

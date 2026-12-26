@@ -8180,3 +8180,12 @@ full viewport visibility lane. CPU and offscreen GL tests cover transparent
 source cutouts, later writer occlusion, and depth testing. Unregistered
 items retain sprite rendering. Source-derived mummy volume experiments
 continue to use their authenticated cutouts.
+
+
+## Modern static surface reconstruction
+
+Modern mode reconstructs source ornament pigment and optional surface detail
+within the original owner boundaries. Wall-space normal and roughness maps
+shade ornament surfaces. Source silhouettes and Original mode retain their
+existing ownership. Further authored geometry for individual ornaments and
+doors remains open.

@@ -3238,6 +3238,8 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
         }
     }
     dm1_modern_scene_init(&scene);
+    scene.sourceSmoothSurfaces =
+        view->presentationMode == M12_PRESENTATION_V22_MODERN;
     /* Modern scene primitives cast a subtle floor contact shadow on both
      * backends. Classic presentation remains unchanged. */
     scene.primitiveContactShadowStrength = 0.6f;

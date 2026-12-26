@@ -1,0 +1,93 @@
+/* Source ownership stays exact while Modern reconstructs surface pigment. */
+#include "dm1_modern_scene.h"
+#include <math.h>
+#include <stdio.h>
+#include <string.h>
+#ifdef DM1_SMOOTH_SURFACES_GL
+#include "dm1_modern_gl.h"
+#include <SDL3/SDL.h>
+static Dm1ModernGl gl;
+static float gpuHdr[448*272*3],gpuDepth[448*272],gpuNormal[448*272*3];
+static float gpuBaseline[448*272*3];
+static uint16_t gpuMaterial[448*272];
+#endif
+enum { W=448,H=272,N=W*H };
+static Dm1ModernScene scene;
+static uint8_t owner[224*136],detail[224*136],ornament[224*136*4];
+static float hdr[N*3],depth[N],normal[N*3],velocity[N*2],baseline[N*3];
+static uint16_t material[N],baselineMaterial[N];
+int main(void){
+ Dm1ModernCamera camera={0};
+ Dm1ModernFrame frame={W,H,hdr,depth,normal,velocity,material};
+#ifdef DM1_SMOOTH_SURFACES_GL
+ SDL_Window *window;SDL_GLContext context;
+ if(!SDL_Init(SDL_INIT_VIDEO)){
+  SDL_Quit();SDL_SetHint(SDL_HINT_VIDEO_DRIVER,"offscreen");
+  if(!SDL_Init(SDL_INIT_VIDEO))return 77;
+ }
+ if(!SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION,3)||
+    !SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION,3)||
+    !SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK,SDL_GL_CONTEXT_PROFILE_CORE))
+  return 77;
+ window=SDL_CreateWindow("Surface reconstruction",W,H,SDL_WINDOW_OPENGL|SDL_WINDOW_HIDDEN);
+ if(!window||!(context=SDL_GL_CreateContext(window))||
+    !dm1_modern_gl_create(&gl,W,H))return 77;
+ Dm1ModernFrame gpu={W,H,gpuHdr,gpuDepth,gpuNormal,NULL,gpuMaterial};
+#endif
+ camera.x=camera.previousX=5.5f;camera.z=camera.previousZ=6.5f;
+ camera.fieldOfViewRadians=1.1f;
+ dm1_modern_scene_init(&scene);
+ if(!dm1_modern_scene_set_cell(&scene,6,6,1,0))return 1;
+ memset(owner,1,sizeof(owner));
+ for(int y=0;y<136;y++)for(int x=0;x<224;x++){
+  size_t i=(size_t)y*224+x;
+  detail[i]=(uint8_t)(x<112?100:160);
+  if(x>=100&&x<124&&y>=50&&y<86){
+   ornament[i*4]=(uint8_t)(x<112?240:30);
+   ornament[i*4+1]=40;
+   ornament[i*4+2]=(uint8_t)(x<112?30:240);
+   ornament[i*4+3]=255;
+  }
+ }
+ scene.sourceSurfaceOwner=owner;scene.sourceSurfaceOwnerStride=224;
+ scene.sourceSurfaceDetail=detail;scene.sourceWallOrnamentsRgba=ornament;
+ if(!dm1_modern_scene_render(&scene,&camera,&frame))return 2;
+ memcpy(baseline,hdr,sizeof(hdr));memcpy(baselineMaterial,material,sizeof(material));
+#ifdef DM1_SMOOTH_SURFACES_GL
+ if(!dm1_modern_gl_render(&gl,&scene,&camera,&gpu))return 3;
+ memcpy(gpuBaseline,gpuHdr,sizeof(gpuHdr));
+#endif
+ scene.sourceSmoothSurfaces=1;
+ if(!dm1_modern_scene_render(&scene,&camera,&frame))return 4;
+#ifdef DM1_SMOOTH_SURFACES_GL
+ if(!dm1_modern_gl_render(&gl,&scene,&camera,&gpu))return 5;
+#endif
+ unsigned changed=0,ornamentPixels=0;
+#ifdef DM1_SMOOTH_SURFACES_GL
+ unsigned gpuChanged=0;
+#endif
+ for(int i=0;i<N;i++){
+  if(material[i]!=baselineMaterial[i]||!isfinite(hdr[i*3]))return 6;
+  if(material[i]==12){
+   ++ornamentPixels;
+   if(fabsf(hdr[i*3]-baseline[i*3])+fabsf(hdr[i*3+2]-baseline[i*3+2])>0.001f)
+    ++changed;
+  }
+#ifdef DM1_SMOOTH_SURFACES_GL
+  if(gpuMaterial[i]!=material[i])return 7;
+  if(gpuMaterial[i]==12&&
+     fabsf(gpuHdr[i*3]-gpuBaseline[i*3])+
+     fabsf(gpuHdr[i*3+2]-gpuBaseline[i*3+2])>0.001f)++gpuChanged;
+#endif
+ }
+ if(!ornamentPixels||!changed)return 8;
+#ifdef DM1_SMOOTH_SURFACES_GL
+ if(!gpuChanged)return 9;
+#endif
+#ifdef DM1_SMOOTH_SURFACES_GL
+ dm1_modern_gl_destroy(&gl);SDL_GL_DestroyContext(context);
+ SDL_DestroyWindow(window);SDL_Quit();
+#endif
+ printf("PASS source surface ownership preserved, %u ornament pixels reconstructed\n",changed);
+ return 0;
+}

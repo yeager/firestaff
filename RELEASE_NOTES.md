@@ -5,6 +5,9 @@
 
 - Render the experimental DM2 GPU scene preview at 3× logical resolution.
 
+- Smooth Modern DM1 source wall pigment and static surface detail within
+  source-owned boundaries, with wall-space normal and roughness shading.
+
 - Render Modern DM1 authored creature and item silhouettes without clipping to
   the original sprite alpha, while retaining later source-writer occlusion.
 
