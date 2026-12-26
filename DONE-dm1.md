@@ -1,3 +1,11 @@
+## Modern GL bloom and ambient occlusion
+
+The four-neighbor bloom and ambient occlusion filters now share their
+neighbor checks. All 164 PC34 4× canvases from maps 0 and 1 and the
+mixed 12× encounter matched the previous bytes. The GL test checks
+both filters separately, together and with Gaussian bloom against
+the CPU reference, including clipped samples at the four corners.
+
 ## Modern side floor ornaments
 
 PC34 D1L and D1R Black Flame views now admit the creature mesh while

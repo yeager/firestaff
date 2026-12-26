@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Reduce repeated work in the Modern DM1 OpenGL bloom and ambient
+  occlusion filters.
+
 - Preserve verified side floor ornaments alongside Modern DM1 creature meshes.
 - Reduce redundant wall shading on centered Modern DM1 OpenGL views.
 

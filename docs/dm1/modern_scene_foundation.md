@@ -438,3 +438,18 @@ used eight warm compositor calls per build without those synchronization
 points. Mean time fell from 116.1 ms to 61.4 ms. This measurement excludes
 window presentation, input and simulation. The result varies with
 scene depth, hardware and driver.
+
+## GL bloom and ambient occlusion
+
+The four-neighbor bloom and contact ambient occlusion filters share
+one loop over neighboring pixels. The shader fetches normals only
+when the depth difference can contribute occlusion. Gaussian bloom
+retains its own 3×3 weights. The test compares these combinations
+against CPU output using exact half-float input values and the
+rendered depth and normals.
+
+On the same integrated Radeon and 12× mixed encounter, four batches
+of 16 warm calls per build averaged 62.7 ms before and 59.2 ms after
+the change. These measurements include the entire offscreen compositor.
+One of the four batches was slower with the new shader. Timings depend
+on the driver and hardware.

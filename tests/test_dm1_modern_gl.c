@@ -456,9 +456,28 @@ int main(void){
   free(original);
  }
  {
-  Dm1ModernPostFx post={0};
-  post.contactAoStrength=0.5f;
-  assert(dm1_modern_postprocess(&frame,scratch,&post));
+  /* Use exact half-float values on the live depth and normal buffers.
+   * Include the four corners to check the clipped bloom taps. */
+  static uint8_t cpu[N*4],gpu[N*4];
+  for(int mode=0;mode<4;mode++){
+   Dm1ModernPostFx post={0};
+   post.contactAoStrength=mode==0?0.0f:0.5f;
+   post.bloomStrength=mode==1?0.0f:0.25f;
+   post.bloomThreshold=1.0f;
+   post.gaussianBloom=mode==3;
+   for(int y=0;y<H;y++)for(int x=0;x<W;x++){
+    int bright=(x==0 || x==W-1) && (y==0 || y==H-1);
+    for(int c=0;c<3;c++)frame.hdrRgb[(y*W+x)*3+c]=
+        (bright || (x+y)%11==0)?2.0f:0.125f;
+   }
+   assert(dm1_modern_gl_upload_reference_hdr(&backend,&frame));
+   assert(dm1_modern_gl_present_bloom_rgba8(&backend,gpu,W*4,1.0f,
+       post.bloomStrength,post.bloomThreshold,0.0f,post.contactAoStrength,
+       post.gaussianBloom));
+   assert(dm1_modern_postprocess(&frame,scratch,&post));
+   assert(dm1_modern_tonemap_rgba8(&frame,cpu,W*4,1.0f));
+   for(int k=0;k<N*4;k++)assert(abs((int)gpu[k]-cpu[k])<=1);
+  }
  }
  {
   Dm1ModernFrame reference={0};
