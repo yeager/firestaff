@@ -36,6 +36,15 @@ current task scope. Do not add RAR decoding, dependencies or RAR validation
 work. RAR support is not a DM1 completion or release prerequisite. Continue
 original-media verification through supported containers or loose files.
 
+## 3D authoring
+
+Use GPT-6.3 Astra for 3D modeling tasks and Bob (https://github.com/Bndrwe/bob)
+for authored models. Keep editable Bob scripts with the source and verify
+exports with Bob's geometry checks. If the requested model or tool is
+unavailable, report that limitation before claiming compliance. Keep original
+game media local and out of external modeling services. Runtime projection
+and rendering code may consume the authored geometry.
+
 ## Source fidelity
 
 Consult relevant original/reference code before changing game logic.
