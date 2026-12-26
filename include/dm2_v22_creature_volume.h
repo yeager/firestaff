@@ -3,6 +3,7 @@
 
 #include "csb_v22_mummy_mesh.h"
 #include "dm2_v1_boot.h"
+#include "dm2_v1_viewport_renderer.h"
 
 typedef struct DM2_V22_CreatureVolumeReceipt {
     DM2_V1_BootViewportAssetEvidence image;
@@ -20,5 +21,12 @@ int dm2_v22_creature_volume_build(
     int frame_x, int frame_y, int frame_w, int frame_h,
     int mirrored, uint8_t transparent_color,
     CSB_V22_MummyMesh *mesh, DM2_V22_CreatureVolumeReceipt *receipt);
+
+/* Consume a successful viewport blit without reselecting its animation frame.
+ * Vertical flips are not supported by the volume adapter. The caller retains
+ * the blit's destination and draw order for scene composition. */
+int dm2_v22_creature_volume_from_blit(DM2_V1_BootProfile *profile,
+    const DM2_V1_CreatureAssetBlit *blit, CSB_V22_MummyMesh *mesh,
+    DM2_V22_CreatureVolumeReceipt *receipt);
 
 #endif

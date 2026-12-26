@@ -4579,3 +4579,8 @@ Tick-generator messages, continuations and ornate animation timers also
 allocate free slots. DOS Fireball and reflector tests exercise the shared
 missile publication path. A natural creature-fired projectile remains
 unverified.
+
+The viewport retains each accepted creature blit in material draw order,
+with an overflow flag. The Modern volume adapter accepts the selected
+frame and horizontal mirror directly. The canonical DB4 viewport test and
+30 local creature volume checks passed. GPU composition remains open.

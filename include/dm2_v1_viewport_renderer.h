@@ -2471,6 +2471,10 @@ typedef struct {
     /* Source cells 0..8 whose preceding-level tile exposes an open pit. */
     uint16_t g1_pit_roof_mask;
     uint16_t g1_pit_roof_drawn_mask;
+    /* Successful source blits in material-key order, valid until the next
+     * render. Overflow prevents treating a partial list as complete. */
+    DM2_V1_CreatureAssetBlit creature_material_blits[DM2_MAX_CREATURES_PER_SQ];
+    int creature_material_blit_overflow;
 } DM2_V1_ViewportState;
 
 /* Render a source-bound FM Towns stair at its painter pass. */

@@ -50,3 +50,16 @@ int dm2_v22_creature_volume_build(
     *receipt = candidate;
     return 1;
 }
+
+int dm2_v22_creature_volume_from_blit(DM2_V1_BootProfile *profile,
+    const DM2_V1_CreatureAssetBlit *blit, CSB_V22_MummyMesh *mesh,
+    DM2_V22_CreatureVolumeReceipt *receipt)
+{
+    if (!blit || blit->gdat_index == 0 || blit->dst_rect.w <= 0 ||
+        blit->dst_rect.h <= 0 || (blit->flip_mirror & ~1) != 0 ||
+        blit->transparent_color < 0 || blit->transparent_color > 255)
+        return 0;
+    return dm2_v22_creature_volume_build(profile, blit->gdat_index,
+        blit->frame_x, blit->frame_y, blit->frame_w, blit->frame_h,
+        blit->flip_mirror, (uint8_t)blit->transparent_color, mesh, receipt);
+}

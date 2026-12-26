@@ -6055,8 +6055,9 @@ Modern presentation. Higher target resolution alone cannot add source detail.
 
 ## Modern creature rendering
 
-Bind source-selected creature frames and draw order to the live Modern GPU
-viewport. Verify occlusion, animation, mirroring and performance against
+The viewport now retains successful source creature blits in draw order and
+the volume adapter accepts their selected frames. Bind these receipts to
+the live Modern GPU viewport. Verify occlusion, animation, mirroring and performance against
 matched original poses for every admitted creature type. The volume adapter
 alone does not establish live rendering coverage.
 

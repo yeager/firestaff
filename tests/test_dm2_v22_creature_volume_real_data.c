@@ -40,6 +40,26 @@ int main(void)
             return 1;
         }
         uint32_t hash = receipt.alpha_hash;
+        DM2_V1_CreatureAssetBlit blit = {0};
+        blit.gdat_index = index;
+        blit.frame_w = w;
+        blit.frame_h = h;
+        blit.dst_rect.w = w;
+        blit.dst_rect.h = h;
+        blit.transparent_color = 10;
+        if (!dm2_v22_creature_volume_from_blit(&profile, &blit, &mesh,
+                &receipt) || receipt.alpha_hash != hash) {
+            fprintf(stderr, "FAIL: creature %d blit binding\n", type);
+            dm2_v1_boot_cleanup(&profile);
+            return 1;
+        }
+        blit.flip_mirror = 2;
+        if (dm2_v22_creature_volume_from_blit(&profile, &blit, &mesh,
+                &receipt)) {
+            fprintf(stderr, "FAIL: creature %d unsupported flip\n", type);
+            dm2_v1_boot_cleanup(&profile);
+            return 1;
+        }
         if (!dm2_v22_creature_volume_build(&profile, index, 0, 0, w, h,
                 1, 10, &mesh, &receipt) || !receipt.valid ||
             (w > 1 && hash == receipt.alpha_hash) ||

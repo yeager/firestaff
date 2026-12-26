@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Retain DM2 source creature blits for future Modern scene composition.
+
 - Restore the Modern DM1 Red Dragon’s crouch and open-jaw strike,
   the Magenta Worm’s low coil and bite, and the Skeleton’s spine and skull.
 - Smooth authored surface luminance within the same source surface in

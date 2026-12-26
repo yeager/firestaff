@@ -10173,9 +10173,14 @@ static int dm2_v1_render_creature_row(DM2_V1_ViewportState *s,
                         src_stride > 0 ? src_stride : src_w;
                     if (s->creature_material_drawn_count <
                         DM2_MAX_CREATURES_PER_SQ) {
+                        blit.draw_order = i;
+                        s->creature_material_blits[
+                            s->creature_material_drawn_count] = blit;
                         s->creature_material_gdat_indices[
                             s->creature_material_drawn_count++] =
                             c->gdat_index;
+                    } else {
+                        s->creature_material_blit_overflow = 1;
                     }
                     drawn_asset = 1;
                     if (c->rect14_applied) {
@@ -10213,6 +10218,9 @@ static void dm2_v1_reset_creature_render_receipts(DM2_V1_ViewportState *s)
     s->last_creature_asset_src_h = 0;
     s->last_creature_asset_src_stride = 0;
     s->creature_material_drawn_count = 0;
+    s->creature_material_blit_overflow = 0;
+    memset(s->creature_material_blits, 0,
+           sizeof(s->creature_material_blits));
     memset(s->creature_material_gdat_indices, 0,
            sizeof(s->creature_material_gdat_indices));
 }
