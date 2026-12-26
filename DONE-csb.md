@@ -9994,3 +9994,8 @@ The F31 English/Japanese original-media GL probes and Mesa passed.
 Full viewport comparisons cover paired teleporters and a left fluxcage
 with both teleporters. The phase is still derived from runtime ticks.
 Matched emulator timing and complex foreground occlusion remain open.
+
+The D2 side and center field combination now follows F0119, F0120,
+then F0121. The original-media EN/JP and Mesa probes compare the
+combined viewport with the three source field masks. Foreground
+objects and walls remain guarded.
