@@ -537,3 +537,24 @@ int csb_v22_arrow_textures(const uint8_t palette[16][3], uint8_t *color,
     }
     return 1;
 }
+
+int csb_v22_arrow_flight_transform(float *vertices, int vertex_count,
+                                    int relative_direction, float x, float z)
+{
+    /* The arrow points along local -X. C14's event direction is relative
+     * to the party, with north along camera -Z. */
+    static const float dx[4] = {0,1,0,-1}, dz[4] = {-1,0,1,0};
+    if (!vertices || vertex_count < 1 || relative_direction < 0 ||
+        relative_direction > 3 || !isfinite(x) || !isfinite(z)) return 0;
+    float forward_x = dx[relative_direction], forward_z = dz[relative_direction];
+    for (int i = 0; i < vertex_count; ++i) {
+        float *v = vertices + i*8;
+        float px=v[0], pz=v[2], nx=v[5], nz=v[7];
+        v[0] = x-forward_x*px+forward_z*pz;
+        v[1] += 0.5f-0.85f*0.9f/82.0f;
+        v[2] = z-forward_z*px-forward_x*pz;
+        v[5] = -forward_x*nx+forward_z*nz;
+        v[7] = -forward_z*nx-forward_x*nz;
+    }
+    return 1;
+}

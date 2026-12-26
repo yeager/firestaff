@@ -4256,3 +4256,6 @@ including the prod, bolt rail and stock proportions.
 
 Review floor arrows in natural encounters against F31 bitmap 545.
 Implement and verify the separate airborne projectile presentation.
+
+Compare flying arrows in a natural encounter against matched F31 frames.
+Verify flight interpolation and extend modeled flight to other weapons.

@@ -314,6 +314,50 @@ static CSB_V22_ViewportCreatureAspect *aspect_for_slot(
     return cached;
 }
 
+static int prepare_flying_arrow(
+    CSB_V22_GLViewportState *state, CSB_V22_ActorPacket *packet,
+    int direction, float x, float z, const uint8_t palette[16][3],
+    CSB_V22_GLActorDraw *draw)
+{
+    const int model = 4;
+    const size_t capacity = CSB_V22_ACTOR_PACKET_MAX_VERTICES * 8u;
+    if (!state->weapon_template[model]) {
+        state->weapon_template[model] = malloc(capacity * sizeof(float));
+        if (!state->weapon_template[model] ||
+            !csb_v22_arrow_build(state->weapon_template[model], capacity,
+                                  &state->weapon_vertex_count[model])) {
+            free(state->weapon_template[model]);
+            state->weapon_template[model] = NULL;
+            return 0;
+        }
+    }
+    if (!state->weapon_texture_valid[model]) {
+        if (!csb_v22_arrow_textures(palette, state->weapon_color[model],
+                                    state->weapon_detail[model],
+                                    sizeof(state->weapon_color[model])) ||
+            ++state->next_texture_id == 0) return 0;
+        state->weapon_texture_id[model] = state->next_texture_id;
+        state->weapon_texture_valid[model] = 1;
+    }
+    packet->vertex_count = state->weapon_vertex_count[model];
+    packet->extended_vertices = NULL;
+    packet->extended_shape_id = UINT32_C(0x41525257);
+    memcpy(packet->vertices, state->weapon_template[model],
+           (size_t)packet->vertex_count * 8u * sizeof(float));
+    if (!csb_v22_arrow_flight_transform(packet->vertices, packet->vertex_count,
+                                         direction, x, z)) return 0;
+    draw->packet = packet;
+    draw->rgba = state->weapon_color[model];
+    draw->rgba_size = sizeof(state->weapon_color[model]);
+    draw->detail_rgba = state->weapon_detail[model];
+    draw->detail_size = sizeof(state->weapon_detail[model]);
+    draw->texture_id = state->weapon_texture_id[model];
+    draw->width = CSB_V22_CHEST_TEXTURE_WIDTH;
+    draw->height = CSB_V22_CHEST_TEXTURE_HEIGHT;
+    draw->metallic = 0.0f;
+    return 1;
+}
+
 static int prewarm_source_light_rows(
     CSB_V22_GLViewportState *state, const CSB_V1_BootProfile *profile,
     const uint8_t active_palette_rgb6[16][3])
@@ -1275,9 +1319,28 @@ static int prepare_scene_actors(
                 if (!csb_v22_scene_weapon_projectile_image_pc34(
                         group, runtime, runtime->party_dir, &graphic, &flags) ||
                     graphic < 454 || graphic >= 482 || flags < 0 || flags > 3 ||
-                    count >= CSB_V22_GL_MAX_ACTORS ||
-                    !(cached = aspect_for_slot(state, 284 + (graphic - 454) * 4 + flags)))
-                    return -1;
+                    count >= CSB_V22_GL_MAX_ACTORS) return -1;
+                {
+                    CSB_V1_RuntimeObjectOverlayInfo weapon;
+                    int direction;
+                    if (csb_v1_runtime_object_overlay_info(
+                            runtime, group->projectile_slot, &weapon) &&
+                        weapon.thing_type == 5 && weapon.subtype_index == 28 &&
+                        csb_v22_scene_projectile_direction_pc34(
+                            group, runtime, &direction)) {
+                        packet = &state->actor_packets[count];
+                        if (!prepare_flying_arrow(state, packet,
+                                (direction-runtime->party_dir+4)&3,
+                                actor_x, actor_z, active_palette_rgb6,
+                                &draws[count])) return -1;
+                        draws[count].actor_key =
+                            (((uint32_t)group->handle & 0x3fffu) << 2) | 1u;
+                        ++count;
+                        continue;
+                    }
+                }
+                if (!(cached = aspect_for_slot(state,
+                        284 + (graphic - 454) * 4 + flags))) return -1;
                 if (!cached->valid) {
                     if (!csb_v22_fmtowns_weapon_projectile_build(
                             graphics, graphics_size, palette, graphic,

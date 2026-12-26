@@ -6339,6 +6339,23 @@ int main(int argc, char **argv)
                 size_t directional_changed = 0;
                 for (i = 0; i < pixels; i += 4u)
                     directional_changed += memcmp(saved + i, second + i, 3u) != 0;
+                expanded[old_size + 10] = 28u; /* Arrow selects a projectile aspect. */
+                if (!csb_v22_scene_weapon_projectile_image_pc34(
+                        &things.items[found], runtime, runtime->party_dir,
+                        &graphic, &flags) || graphic < 465 || graphic > 467 ||
+                    !csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+                        initial_palette, view_projection, second, pixels, WIDTH * 4,
+                        &viewport_quads)) goto cleanup;
+                memcpy(first, second, pixels);
+                event->c_effect ^= 8u; /* Reverse the event direction. */
+                if (!csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+                        initial_palette, view_projection, second, pixels, WIDTH * 4,
+                        &viewport_quads)) goto cleanup;
+                size_t arrow_turn = 0;
+                for (i = 0; i < pixels; i += 4u)
+                    arrow_turn += memcmp(first + i, second + i, 3u) != 0;
+                if (arrow_turn < 20u) goto cleanup;
+                printf("CSB V2.2 F31 flying arrow direction: changed=%zu\n", arrow_turn);
                 queue->events[index] = old_event;
                 queue->timeline[old_events] = old_timeline;
                 queue->eventCount = old_events;

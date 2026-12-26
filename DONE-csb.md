@@ -10829,3 +10829,16 @@ capacity. The original-media CTest checks the bitmap and subtype mapping.
 F31E/J hardware and Mesa probes drew all 180 floor objects and confirmed
 visible arrow output. The cross sections and materials are interpretations.
 Airborne arrows and natural encounter placement remain open.
+
+## CSB Modern flying arrows
+
+The F31 arrow uses a projectile aspect in flight. Modern now reuses the
+floor arrow mesh and rotates it along the queued C48/C49 event direction.
+The source aspect and event validation still run before drawing. The
+existing image-based path remains available for other weapon projectiles.
+
+Local tests check all four rotations and unit normals. F31E/J hardware
+and Mesa probes selected the source arrow aspect and reversed the event
+direction. The resulting images differed by 93 and 89 pixels respectively.
+Natural flight, interpolation between cells and matched emulator frames
+remain open.

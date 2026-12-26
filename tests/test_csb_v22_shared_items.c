@@ -13,6 +13,7 @@
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 int main(void)
 {
@@ -284,6 +285,18 @@ int main(void)
     assert(!csb_v22_arrow_textures(palette, color, detail, 1));
     assert(csb_v22_arrow_textures(palette, color, detail, CSB_V22_CHEST_TEXTURE_BYTES));
     assert(detail[32*4+3] == 85 && detail[64*4+3] == 215);
+    for (int direction = 0; direction < 4; ++direction) {
+        memcpy(mirror, front, (size_t)n*8u*sizeof(float));
+        assert(csb_v22_arrow_flight_transform(mirror, n, direction, 0.3f, -0.7f));
+        const float dx[4] = {0,1,0,-1}, dz[4] = {-1,0,1,0};
+        for (int i = 0; i < n; ++i) {
+            const float *a = front+i*8, *b = mirror+i*8;
+            float forward = (b[0]-0.3f)*dx[direction]+(b[2]+0.7f)*dz[direction];
+            assert(fabsf(forward+a[0]) < 0.00001f);
+            assert(fabsf(b[5]*b[5]+b[6]*b[6]+b[7]*b[7]-1) < 0.0001f);
+        }
+    }
+    assert(!csb_v22_arrow_flight_transform(front, n, 4, 0, 0));
     assert(!csb_v22_sword_textures(palette, color, detail, 1));
     assert(csb_v22_sword_textures(palette, color, detail,
                                    CSB_V22_CHEST_TEXTURE_BYTES));

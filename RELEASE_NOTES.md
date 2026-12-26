@@ -88,6 +88,7 @@
 - Render CSB Modern swords, axes, clubs, bows and crossbows with cached
 - Render CSB Modern swords, axes, clubs, bows, crossbows and arrows with cached
   source-scaled geometry and palette-based materials.
+- Orient the CSB Modern arrow mesh using the active projectile event.
 
 - Refine the Modern DM1 Ghost’s hooked fingers, drifting wisps and
   rightward attack curl using the existing Tripo study and Bob geometry.
