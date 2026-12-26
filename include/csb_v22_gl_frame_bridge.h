@@ -6,6 +6,7 @@
 typedef struct CSB_V22_GLFrameBridge {
     CSB_V22_GLSession session;
     uint8_t *viewport_rgba;
+    uint8_t *page_rgba;
     size_t viewport_size;
     int scale;
 } CSB_V22_GLFrameBridge;
@@ -32,6 +33,17 @@ int csb_v22_gl_frame_bridge_draw(
     const float view_projection[16],
     uint8_t *frame_rgba, size_t frame_size, int frame_stride,
     int *out_quads);
+
+/* Expand the indexed source page with the host's full DAC palette and
+ * replace the dungeon aperture. Output is written only after a successful
+ * draw. Output dimensions are 320x200 times the bridge scale, with a
+ * caller-provided RGBA stride. */
+int csb_v22_gl_frame_bridge_draw_indexed(
+    CSB_V22_GLFrameBridge *bridge, const CSB_V1_BootProfile *profile,
+    const CSB_V1_RuntimeProfile *runtime, const uint8_t page_palette_rgb6[256][3],
+    const uint8_t viewport_palette_rgb6[16][3], const uint8_t *source_page,
+    size_t source_size, int source_stride, uint8_t *output_rgba,
+    size_t output_size, int output_stride, int *out_quads);
 
 int csb_v22_gl_frame_bridge_set_temporal_aa(
     CSB_V22_GLFrameBridge *bridge, int enabled);

@@ -1321,6 +1321,45 @@ int main(int argc, char **argv)
                         memcmp(bridged, frame, frame_bytes) == 0 &&
                         SDL_GL_GetCurrentContext() == context;
             }
+            if (composed) {
+                uint8_t page[320 * 200], palette[256][3];
+                for (int color = 0; color < 256; ++color)
+                    for (int channel = 0; channel < 3; ++channel)
+                        palette[color][channel] = color < 16
+                            ? initial_palette[color][channel]
+                            : (uint8_t)(63u - initial_palette[color & 15][channel]);
+                for (int y = 0; y < 200; ++y)
+                    for (int x = 0; x < 320; ++x) {
+                        unsigned index = (unsigned)(x + y) & 255u;
+                        page[y * 320 + x] = (uint8_t)index;
+                        for (int dy = 0; dy < 2; ++dy)
+                            for (int dx = 0; dx < 2; ++dx) {
+                                uint8_t *pixel = frame +
+                                    ((y * 2 + dy) * FRAME_W + x * 2 + dx) * 4;
+                                for (int c = 0; c < 3; ++c)
+                                    pixel[c] = (uint8_t)((palette[index][c] << 2) |
+                                                         (palette[index][c] >> 4));
+                                pixel[3] = 255u;
+                            }
+                    }
+                composed = csb_v22_gl_frame_bridge_draw(
+                    &bridge, profile, runtime, initial_palette,
+                    view_projection, frame, frame_bytes, FRAME_W * 4,
+                    &viewport_quads) &&
+                    csb_v22_gl_frame_bridge_draw_indexed(
+                        &bridge, profile, runtime, palette, initial_palette,
+                        page, sizeof(page), 320, bridged, frame_bytes,
+                        FRAME_W * 4, &viewport_quads) &&
+                    memcmp(frame, bridged, frame_bytes) == 0;
+                if (composed) {
+                    palette[0][0] = 64u;
+                    composed = !csb_v22_gl_frame_bridge_draw_indexed(
+                        &bridge, profile, runtime, palette, initial_palette,
+                        page, sizeof(page), 320, bridged, frame_bytes,
+                        FRAME_W * 4, &viewport_quads) &&
+                        memcmp(frame, bridged, frame_bytes) == 0;
+                }
+            }
             if (composed && bench_bridge) {
                 double milliseconds[120];
                 uint64_t frequency = SDL_GetPerformanceFrequency();

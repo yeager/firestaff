@@ -9538,3 +9538,15 @@ probe uses this helper and checks its aspect ratio, horizon, clipping signs
 and invalid dimensions. EN/JP original-media GPU probes and the Mesa EN
 probe pass. The field of view remains a V2.2 modelling choice pending a
 matched original frame.
+
+## CSB F31 indexed page handoff to the 3D bridge (2026-12-23)
+
+The frame bridge can now expand a 320x200 source page with the full RGB6
+palette, retain its HUD and both F31 color banks, and composite the
+party-relative 3D aperture.
+It stages the page internally and publishes output only after a successful
+draw. The RGB6 expansion matches M11's DAC conversion. The EN/JP original
+GPU probes and Mesa EN compare every output byte with an independently
+expanded page and direct bridge draw, and verify that an invalid palette
+leaves the destination unchanged. M11 presentation and launch admission
+still need to call this handoff in a live session.

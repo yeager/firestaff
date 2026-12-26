@@ -27,6 +27,7 @@ void csb_v22_gl_frame_bridge_close(CSB_V22_GLFrameBridge *bridge)
     if (!bridge) return;
     csb_v22_gl_session_close(&bridge->session);
     free(bridge->viewport_rgba);
+    free(bridge->page_rgba);
     memset(bridge, 0, sizeof(*bridge));
 }
 
@@ -36,20 +37,71 @@ int csb_v22_gl_frame_bridge_open(
     const uint8_t active_palette_rgb6[16][3])
 {
     int width, height;
-    if (!bridge || bridge->session.state || bridge->viewport_rgba ||
+    if (!bridge || bridge->session.state || bridge->viewport_rgba || bridge->page_rgba ||
         scale < 1 || scale > 4 || !profile || !active_palette_rgb6)
         return 0;
     width = 224 * scale;
     height = 136 * scale;
     bridge->viewport_size = (size_t)width * height * 4u;
     bridge->viewport_rgba = (uint8_t *)malloc(bridge->viewport_size);
-    if (!bridge->viewport_rgba ||
+    bridge->page_rgba = (uint8_t *)malloc((size_t)320 * 200 * scale * scale * 4u);
+    if (!bridge->viewport_rgba || !bridge->page_rgba ||
         !csb_v22_gl_session_open(&bridge->session, width, height,
                                  profile, active_palette_rgb6)) {
         csb_v22_gl_frame_bridge_close(bridge);
         return 0;
     }
     bridge->scale = scale;
+    return 1;
+}
+
+int csb_v22_gl_frame_bridge_draw_indexed(
+    CSB_V22_GLFrameBridge *bridge, const CSB_V1_BootProfile *profile,
+    const CSB_V1_RuntimeProfile *runtime, const uint8_t page_palette_rgb6[256][3],
+    const uint8_t viewport_palette_rgb6[16][3], const uint8_t *source_page,
+    size_t source_size, int source_stride, uint8_t *output_rgba,
+    size_t output_size, int output_stride, int *out_quads)
+{
+    uint8_t colors[256][4];
+    float projection[16];
+    int scale, width, height, quads;
+    if (!bridge || !bridge->page_rgba || !page_palette_rgb6 ||
+        !viewport_palette_rgb6 || !source_page || !output_rgba ||
+        source_stride < 320 ||
+        source_size < (size_t)199 * (size_t)source_stride + 320u ||
+        bridge->scale < 1 || bridge->scale > 4) return 0;
+    scale = bridge->scale;
+    width = 320 * scale;
+    height = 200 * scale;
+    if (output_stride < width * 4 ||
+        output_size < (size_t)(height - 1) * (size_t)output_stride +
+                      (size_t)width * 4u) return 0;
+    for (int color = 0; color < 256; ++color) {
+        for (int channel = 0; channel < 3; ++channel) {
+            uint8_t value = page_palette_rgb6[color][channel];
+            if (value > 63u) return 0;
+            colors[color][channel] = (uint8_t)((value << 2) | (value >> 4));
+        }
+        colors[color][3] = 255u;
+    }
+    for (int y = 0; y < 200; ++y) {
+        for (int x = 0; x < 320; ++x) {
+            uint8_t index = source_page[(size_t)y * source_stride + x];
+            for (int dy = 0; dy < scale; ++dy)
+                for (int dx = 0; dx < scale; ++dx)
+                    memcpy(bridge->page_rgba +
+                           ((size_t)(y * scale + dy) * width + x * scale + dx) * 4u,
+                           colors[index], 4u);
+        }
+    }
+    if (!csb_v22_gl_frame_bridge_projection(width, height, projection) ||
+        !csb_v22_gl_frame_bridge_draw(bridge, profile, runtime,
+            viewport_palette_rgb6, projection, bridge->page_rgba,
+            (size_t)width * height * 4u, width * 4, &quads)) return 0;
+    for (int y = 0; y < height; ++y)
+        memcpy(output_rgba + (size_t)y * output_stride,
+               bridge->page_rgba + (size_t)y * width * 4u, (size_t)width * 4u);
+    if (out_quads) *out_quads = quads;
     return 1;
 }
 

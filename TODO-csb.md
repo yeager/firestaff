@@ -4113,3 +4113,7 @@ natural runtime event and a matched emulator capture before claiming parity.
   The isolated 3D path now composites multiple source patterns in Thing
   list order, with full-frame EN/JP original-media and Mesa checks. Original
   render RNG phase and live M11 presentation remain open.
+
+- Connect the indexed F31 page handoff to the M11 present path. The isolated
+  bridge verifies both DAC banks and preserves the source HUD. Verify live
+  palette selection, session lifetime and presentation switching with EN/JP.
