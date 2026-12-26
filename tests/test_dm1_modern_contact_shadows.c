@@ -17,12 +17,59 @@ static void frame_free(Dm1ModernFrame *f){
  free(f->hdrRgb);free(f->depth);free(f->normalXyz);
  free(f->velocityXy);free(f->materialId);
 }
+static int check_projected_contact_bounds(void){
+ enum { W=96,H=64,N=W*H };
+ Dm1ModernScene scene;Dm1ModernCamera camera={0};Dm1ModernFrame frame={0};
+ if(!frame_alloc(&frame,W,H))return 0;
+ dm1_modern_scene_init(&scene);
+ scene.lightDirection[1]=0.0f;
+ scene.primitiveContactShadowStrength=0.6f;
+ scene.primitiveCount=5;
+ camera.x=camera.z=8.5f;camera.fieldOfViewRadians=1.1f;
+ for(int pose=0;pose<4;pose++){
+  float fx,fz,focal,plane;
+  camera.yawRadians=pose*1.570796327f;
+  camera.jitterX=(pose-1.5f)*0.25f;camera.jitterY=0.2f;
+  fx=cosf(camera.yawRadians);fz=sinf(camera.yawRadians);
+  plane=tanf(camera.fieldOfViewRadians*0.5f);focal=W/(2.0f*plane);
+  for(int p=0;p<scene.primitiveCount;p++){
+   float forward=(float[]){0.08f,0.6f,1.5f,3.0f,5.0f}[p];
+   float side=(float[]){0.05f,-0.5f,1.3f,-1.0f,4.0f}[p];
+   scene.primitives[p].x=camera.x+forward*fx-side*fz;
+   scene.primitives[p].z=camera.z+forward*fz+side*fx;
+   scene.primitives[p].width=0.2f+0.12f*p;
+  }
+  for(int i=0;i<N;i++){
+   frame.depth[i]=0.2f+(float)((i*17)%121)*0.05f;
+   frame.normalXyz[i*3+1]=1.0f;frame.materialId[i]=scene.floorMaterialId;
+   frame.hdrRgb[i*3]=frame.hdrRgb[i*3+1]=frame.hdrRgb[i*3+2]=1.0f;
+  }
+  if(!dm1_modern_contact_shadows(&scene,&camera,&frame)){frame_free(&frame);return 0;}
+  for(int y=H/2;y<H;y++)for(int x=0;x<W;x++){
+   size_t i=(size_t)y*W+x;
+   float sx=(2.0f*(x+0.5f-camera.jitterX)/W-1.0f)*plane;
+   float wx=camera.x+(fx-fz*sx)*frame.depth[i];
+   float wz=camera.z+(fz+fx*sx)*frame.depth[i];
+   float expected=1.0f;
+   if((H*0.5f-(y+0.5f-camera.jitterY))/focal>=0.0f)continue;
+   for(int p=0;p<scene.primitiveCount;p++){
+    float radius=fmaxf(0.10f,fminf(0.75f,scene.primitives[p].width*0.65f));
+    float dx=wx-scene.primitives[p].x,dz=wz-scene.primitives[p].z;
+    float dist2=(dx*dx+dz*dz)/(radius*radius);
+    if(dist2<1.0f)expected*=1.0f-0.6f*0.38f*(1.0f-dist2)*(1.0f-dist2);
+   }
+   if(fabsf(frame.hdrRgb[i*3]-expected)>0.000001f){frame_free(&frame);return 0;}
+  }
+ }
+ frame_free(&frame);return 1;
+}
 int main(void){
  enum {W=448,H=272,N=W*H};
  SDL_Window *window;SDL_GLContext context;Dm1ModernGl gl={0};
  Dm1ModernScene scene;Dm1ModernCamera camera={0};Dm1ModernPrimitive object={0};
  Dm1ModernFrame cpu={0},gpu={0};float *cpuBase,*gpuBase;
  int i,cpuHits=0,gpuHits=0,overlap=0;uint64_t start,cpuNs=0,gpuNs=0,cpuBaseNs=0,gpuBaseNs=0;
+ if(!check_projected_contact_bounds())return 43;
  if(!SDL_Init(SDL_INIT_VIDEO)){
   SDL_Quit();SDL_SetHint(SDL_HINT_VIDEO_DRIVER,"offscreen");
   if(!SDL_Init(SDL_INIT_VIDEO))return 77;

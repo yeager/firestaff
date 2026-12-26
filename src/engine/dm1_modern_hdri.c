@@ -8,6 +8,29 @@
 #define HDRI_MAX_HEIGHT 256
 #define HDRI_MAX_BYTES (HDRI_MAX_WIDTH*HDRI_MAX_HEIGHT*3*4+64)
 
+int dm1_modern_hdri_make_atrium(float *pixels,size_t capacity,
+                                Dm1ModernEnvironment *environment){
+ int x,y;
+ if(!pixels||capacity<DM1_MODERN_ATRIUM_FLOATS||!environment)return 0;
+ for(y=0;y<DM1_MODERN_ATRIUM_HEIGHT;y++)for(x=0;x<DM1_MODERN_ATRIUM_WIDTH;x++){
+  float latitude=(y+0.5f)/DM1_MODERN_ATRIUM_HEIGHT;
+  float longitude=(x+0.5f)/DM1_MODERN_ATRIUM_WIDTH;
+  float sky=fmaxf(0.0f,1.0f-latitude*1.7f);
+  float angle=fabsf(longitude-0.19f);
+  angle=fminf(angle,1.0f-angle);
+  angle/=0.047f;
+  float vertical=(latitude-0.38f)/0.11f;
+  float lamp=5.0f*expf(-(angle*angle+vertical*vertical));
+  size_t at=((size_t)y*DM1_MODERN_ATRIUM_WIDTH+x)*3;
+  pixels[at]=0.13f+0.20f*sky+lamp;
+  pixels[at+1]=0.12f+0.26f*sky+lamp*0.72f;
+  pixels[at+2]=0.11f+0.39f*sky+lamp*0.38f;
+ }
+ *environment=(Dm1ModernEnvironment){pixels,DM1_MODERN_ATRIUM_WIDTH,
+     DM1_MODERN_ATRIUM_HEIGHT,DM1_MODERN_ATRIUM_WIDTH*3};
+ return 1;
+}
+
 static int line(const unsigned char *data,size_t size,size_t *at,char *out,size_t cap){
  size_t n=0;
  while(*at<size && data[*at]!='\n'){

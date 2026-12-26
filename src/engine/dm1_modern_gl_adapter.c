@@ -143,6 +143,7 @@ int dm1_modern_gl_adapter_present(Dm1ModernGlAdapter *adapter,
   restore_context(previous);
   return 0;
  }
+ dm1_modern_gl_set_motion_blur_quality(&state->backend,post->motionBlurQuality);
  if(contacts&&!dm1_modern_gl_apply_contacts_hdr(&state->backend,scene,camera))
   goto finish;
  if(!taa)dm1_modern_gl_temporal_reset(&state->backend);

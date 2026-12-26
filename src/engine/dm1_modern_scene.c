@@ -1084,6 +1084,7 @@ int dm1_modern_contact_shadows(const Dm1ModernScene *s,
   float radius=fmaxf(0.10f,fminf(0.75f,object->width*0.65f));
   float height=fmaxf(0.0f,fminf(1.5f,object->height));
   float lx=s->lightDirection[0],lz=s->lightDirection[2],ly=s->lightDirection[1];
+  int firstX=0,lastX=frame->width;
   if(s->pointLightIntensity>0.0f&&s->pointLightRadius>0.0f){
    lx=s->pointLightPosition[0]-cx;
    lz=s->pointLightPosition[2]-cz;
@@ -1096,10 +1097,25 @@ int dm1_modern_contact_shadows(const Dm1ModernScene *s,
   if(cx<0.0f||cz<0.0f||cx>=DM1_MODERN_GRID_SIZE||
      cz>=DM1_MODERN_GRID_SIZE||
      s->solid[(int)floorf(cz)][(int)floorf(cx)])continue;
+  {
+   /* Project a conservative XZ bounding rectangle. Near the camera plane
+    * retain the full width because its projection can be unbounded. */
+   float dx=cx-camera->x,dz=cz-camera->z;
+   float forward=dx*fx+dz*fz,side=-dx*fz+dz*fx;
+   if(forward>radius+0.01f){
+    float nearD=forward-radius,farD=forward+radius;
+    float a=(side-radius)/nearD,b=(side-radius)/farD;
+    float d=(side+radius)/nearD,e=(side+radius)/farD;
+    float lo=frame->width*0.5f+camera->jitterX+fminf(a,b)*focal;
+    float hi=frame->width*0.5f+camera->jitterX+fmaxf(d,e)*focal;
+    firstX=(int)fmaxf(0.0f,fminf((float)frame->width,floorf(lo)-1.0f));
+    lastX=(int)fmaxf(0.0f,fminf((float)frame->width,ceilf(hi)+1.0f));
+   }
+  }
   for(y=frame->height/2;y<frame->height;y++){
    float sy=(frame->height*0.5f-(y+0.5f-camera->jitterY))/focal;
    if(sy>=0.0f)continue;
-   for(x=0;x<frame->width;x++){
+   for(x=firstX;x<lastX;x++){
     size_t i=(size_t)y*frame->width+x;
     float sx,dx,dz,wx,wz,dist2,weight;
     if(frame->materialId[i]!=s->floorMaterialId||
@@ -1196,6 +1212,25 @@ int dm1_modern_tonemap_rgba8(const Dm1ModernFrame *frame,uint8_t *rgba8,
  return 1;
 }
 
+static void motion_sample(const Dm1ModernFrame *frame,size_t center,
+                          float x,float y,float color[3]){
+ int bx=(int)floorf(x),by=(int)floorf(y);
+ float fx=x-bx,fy=y-by;
+ for(int dy=0;dy<2;dy++)for(int dx=0;dx<2;dx++){
+  int sx=bx+dx,sy=by+dy;
+  float weight=(dx?fx:1.0f-fx)*(dy?fy:1.0f-fy);
+  if(sx<0)sx=0;
+  if(sx>=frame->width)sx=frame->width-1;
+  if(sy<0)sy=0;
+  if(sy>=frame->height)sy=frame->height-1;
+  size_t at=(size_t)sy*frame->width+sx;
+  if((frame->materialId&&frame->materialId[at]!=frame->materialId[center])||
+     fabsf(frame->depth[at]-frame->depth[center])>=
+       0.1f+frame->depth[center]*0.05f)at=center;
+  for(int c=0;c<3;c++)color[c]+=weight*frame->hdrRgb[at*3+c];
+ }
+}
+
 int dm1_modern_postprocess(Dm1ModernFrame *frame,float *scratch,
                             const Dm1ModernPostFx *settings){
  static const int offsetX[4]={-1,1,0,0};
@@ -1252,9 +1287,18 @@ int dm1_modern_postprocess(Dm1ModernFrame *frame,float *scratch,
    }
   }
   if(blurStrength>0.0f){
-   float vx=limit(frame->velocityXy[i*2]*blurStrength,-8.0f,8.0f);
-   float vy=limit(frame->velocityXy[i*2+1]*blurStrength,-8.0f,8.0f);
-   if(vx==0.0f&&vy==0.0f){
+   float vx=limit((frame->velocityXy[i*2]-settings->motionJitterX)*blurStrength,-8.0f,8.0f);
+   float vy=limit((frame->velocityXy[i*2+1]-settings->motionJitterY)*blurStrength,-8.0f,8.0f);
+   if(settings->motionBlurQuality&&fmaxf(fabsf(vx),fabsf(vy))>0.01f){
+    static const float weights[5]={0.125f,0.25f,0.25f,0.25f,0.125f};
+    for(k=-2;k<=2;k++){
+     float sample[3]={0.0f,0.0f,0.0f};
+     motion_sample(frame,i,x+vx*k*0.5f,y+vy*k*0.5f,sample);
+     for(c=0;c<3;c++)blur[c]+=sample[c]*weights[k+2];
+    }
+   }else if(settings->motionBlurQuality){
+    for(c=0;c<3;c++)blur[c]=frame->hdrRgb[i*3+c];
+   }else if(vx==0.0f&&vy==0.0f){
     /* Preserve the three rounded samples and their float summation order. */
     for(k=-1;k<=1;k++)
      for(c=0;c<3;c++)blur[c]+=frame->hdrRgb[i*3+c]/3.0f;
@@ -1341,21 +1385,33 @@ int dm1_modern_temporal_resolve(Dm1ModernFrame *frame,
   size_t i=(size_t)y*frame->width+x;
   float blend=0.0f;
   float minimum[3],maximum[3];
-  int previousX=(int)floorf(x-frame->velocityXy[i*2]+0.5f);
-  int previousY=(int)floorf(y-frame->velocityXy[i*2+1]+0.5f);
-  size_t previous=0;
-  if(history->valid&&previousX>=0&&previousY>=0&&
-     previousX<frame->width&&previousY<frame->height){
-   float normalAgreement,depthDifference;
-   previous=(size_t)previousY*frame->width+previousX;
-   normalAgreement=frame->normalXyz[i*3]*history->normalXyz[previous*3]+
+  float priorColor[3]={0.0f,0.0f,0.0f};
+  float previousX=x-frame->velocityXy[i*2],previousY=y-frame->velocityXy[i*2+1];
+  if(history->valid&&previousX>=0.0f&&previousY>=0.0f&&
+     previousX<=frame->width-1&&previousY<=frame->height-1){
+   int baseX=(int)floorf(previousX),baseY=(int)floorf(previousY);
+   float fx=previousX-baseX,fy=previousY-baseY,coverage=0.0f;
+   /* Reject each bilinear history tap independently at disocclusions. */
+   for(int dy=0;dy<2&&baseY+dy<frame->height;dy++)
+    for(int dx=0;dx<2&&baseX+dx<frame->width;dx++){
+     float tapWeight=(dx?fx:1.0f-fx)*(dy?fy:1.0f-fy);
+     size_t previous=(size_t)(baseY+dy)*frame->width+baseX+dx;
+     float agreement;
+     if(tapWeight<=0.0f)continue;
+     agreement=frame->normalXyz[i*3]*history->normalXyz[previous*3]+
        frame->normalXyz[i*3+1]*history->normalXyz[previous*3+1]+
        frame->normalXyz[i*3+2]*history->normalXyz[previous*3+2];
-   depthDifference=fabsf(frame->depth[i]-history->depth[previous]);
-   if(normalAgreement>0.85f&&depthDifference<0.1f+frame->depth[i]*0.05f&&
-      (!frame->materialId||!history->materialId||
-       frame->materialId[i]==history->materialId[previous]))
-    blend=weight;
+     if(!(agreement>0.85f&&
+          fabsf(frame->depth[i]-history->depth[previous])<0.1f+frame->depth[i]*0.05f)||
+        (frame->materialId&&history->materialId&&
+         frame->materialId[i]!=history->materialId[previous]))continue;
+     coverage+=tapWeight;
+     for(c=0;c<3;c++)priorColor[c]+=tapWeight*history->hdrRgb[previous*3+c];
+    }
+   if(coverage>0.0f){
+    for(c=0;c<3;c++)priorColor[c]/=coverage;
+    blend=weight*coverage;
+   }
   }
   if(frame->width<=FAST_WIDTH){
    if(x==0&&y+1>=2&&y+1<frame->height)
@@ -1387,7 +1443,7 @@ int dm1_modern_temporal_resolve(Dm1ModernFrame *frame,
     }
   }
   for(c=0;c<3;c++){
-   float prior=blend>0.0f?limit(history->hdrRgb[previous*3+c],minimum[c],maximum[c]):0.0f;
+   float prior=blend>0.0f?limit(priorColor[c],minimum[c],maximum[c]):0.0f;
    scratch[i*3+c]=frame->hdrRgb[i*3+c]*(1.0f-blend)+prior*blend;
   }
  }

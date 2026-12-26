@@ -15,6 +15,7 @@
 #include <SDL3/SDL.h>
 #endif
 #include <stdio.h>
+#include <math.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
@@ -64,14 +65,46 @@ static double floor_rgb_mae(const uint8_t owner[224u*136u],
 static Dm1ModernGl arrowGl;
 static int arrowGpuCalls;
 static int arrowGpuSuccess;
+static int arrowGpuCorruptWall;
+static int arrowGpuCorruptions;
+static int arrowPresentCalls, arrowPresentCuts, arrowPresentFail, arrowPresentContacts;
 static int arrow_gpu_render(void *user,const Dm1ModernScene *scene,
     const Dm1ModernCamera *camera,uint64_t revision,Dm1ModernFrame *out)
 {
     (void)user;(void)revision;
     ++arrowGpuCalls;
     int ok=dm1_modern_gl_render(&arrowGl,scene,camera,out);
+    if(ok && arrowGpuCorruptWall) {
+        for(size_t i=0;i<(size_t)out->width*out->height;i++)
+            if(out->materialId[i]==12u) {
+                out->materialId[i]=0u;
+                ++arrowGpuCorruptions;
+                break;
+            }
+    }
     arrowGpuSuccess+=ok;
     return ok;
+}
+static int arrow_gpu_present(void *user,const Dm1ModernScene *scene,
+    const Dm1ModernCamera *camera,uint8_t *rgba,int stride,float exposure,
+    const Dm1ModernPostFx *post,float weight,int cut)
+{
+    (void)user;
+    ++arrowPresentCalls;
+    arrowPresentCuts+=cut!=0;
+    arrowPresentContacts+=scene->primitiveContactShadowStrength>0.0f&&scene->primitiveCount>0;
+    if(weight>0.0f&&(post->motionBlurStrength<=0.0f||
+       fabsf(post->motionJitterX-(camera->jitterX-camera->previousJitterX))>0.0001f||
+       fabsf(post->motionJitterY-(camera->jitterY-camera->previousJitterY))>0.0001f))return 0;
+    dm1_modern_gl_set_motion_blur_quality(&arrowGl,post->motionBlurQuality);
+    if(arrowPresentFail)return 0;
+    if(!dm1_modern_gl_apply_contacts_hdr(&arrowGl,scene,camera))return 0;
+    if(weight>0.0f) {
+        if(!dm1_modern_gl_temporal_resolve(&arrowGl,weight,cut))return 0;
+    } else dm1_modern_gl_temporal_reset(&arrowGl);
+    return dm1_modern_gl_present_bloom_rgba8(&arrowGl,rgba,stride,exposure,
+        post->bloomStrength,post->bloomThreshold,post->motionBlurStrength,
+        post->contactAoStrength,post->gaussianBloom);
 }
 #endif
 #define REQUIRE(c,m) do { if (!(c)) { fprintf(stderr,"FAIL %s\n",m); goto done; } } while (0)
@@ -1245,10 +1278,68 @@ static int probe_wall_dynamic(M11_GameViewState *s)
             }
             fprintf(stderr,"WALL_DYNAMIC_GPU admitted=%d calls=%d->%d success=%d->%d mismatch=%u\n",
                 gpu,calls,arrowGpuCalls,success,arrowGpuSuccess,mismatch);
+            if(!gpu||arrowGpuCalls!=calls+1||arrowGpuSuccess!=success+1||mismatch)
+                return 0;
+            if(strcmp(gpuProbe,"retry")==0) {
+                calls=arrowGpuCalls;
+                success=arrowGpuSuccess;
+                arrowGpuCorruptWall=1;
+                if(!SDL_GL_MakeCurrent(window,context))return 0;
+                s->presentationMode=M12_PRESENTATION_V22_MODERN;
+                int retried=M11_MainLoop_TestPresentDm1ModernScene(s,frame);
+                s->presentationMode=M12_PRESENTATION_V1_ORIGINAL;
+                arrowGpuCorruptWall=0;
+                fprintf(stderr,"WALL_DYNAMIC_GPU_RETRY admitted=%d corruptions=%d calls=%d->%d success=%d->%d\n",
+                    retried,arrowGpuCorruptions,calls,arrowGpuCalls,success,arrowGpuSuccess);
+                if(!retried||arrowGpuCorruptions!=1||arrowGpuCalls!=calls+1||
+                   arrowGpuSuccess!=success+1||
+                   !M11_MainLoop_TestCopyDm1ModernMaterialIds(ids,448u*272u))
+                    return 0;
+                for(int y=0;y<272;y++)for(int x=0;x<448;x++) {
+                    size_t at=(size_t)(y/2)*224u+(unsigned)x/2u;
+                    uint16_t id=ids[(size_t)y*448u+(unsigned)x];
+                    if((id==12u)!=(wall[at*4u+3u]!=0)||
+                       (id==(creature?6u:13u))!=(dynamicMask[at]!=0))
+                        return 0;
+                }
+                fprintf(stderr,"WALL_DYNAMIC_GPU_RETRY verified=1\n");
+            }
+            if(strcmp(gpuProbe,"temporal")==0) {
+                int presents=arrowPresentCalls,cuts=arrowPresentCuts;
+                int contacts=arrowPresentContacts;
+                dm1_modern_backend_register_present(arrow_gpu_present,NULL);
+                if(setenv("FIRESTAFF_DM1_MODERN_GPU_PRESENT","1",1))return 0;
+                s->presentationMode=M12_PRESENTATION_V22_MODERN;
+                if(!SDL_GL_MakeCurrent(window,context))return 0;
+                int noTaa=M11_MainLoop_TestPresentDm1ModernScene(s,frame);
+                if(!noTaa||arrowPresentCalls!=presents+1||
+                   arrowPresentContacts!=contacts+1)return 0;
+                presents=arrowPresentCalls;cuts=arrowPresentCuts;
+                contacts=arrowPresentContacts;
+                if(setenv("FIRESTAFF_DM1_MODERN_TAA","1",1))return 0;
+                if(!SDL_GL_MakeCurrent(window,context))return 0;
+                int first=M11_MainLoop_TestPresentDm1ModernScene(s,frame);
+                if(!SDL_GL_MakeCurrent(window,context))return 0;
+                int second=M11_MainLoop_TestPresentDm1ModernScene(s,frame);
+                arrowPresentFail=1;
+                if(!SDL_GL_MakeCurrent(window,context))return 0;
+                int fallback=M11_MainLoop_TestPresentDm1ModernScene(s,frame);
+                arrowPresentFail=0;
+                if(!SDL_GL_MakeCurrent(window,context))return 0;
+                int resumed=M11_MainLoop_TestPresentDm1ModernScene(s,frame);
+                s->presentationMode=M12_PRESENTATION_V1_ORIGINAL;
+                dm1_modern_backend_register_present(NULL,NULL);
+                fprintf(stderr,"WALL_TEMPORAL first=%d second=%d fallback=%d resumed=%d presents=%d cuts=%d\n",
+                    first,second,fallback,resumed,arrowPresentCalls-presents,arrowPresentCuts-cuts);
+                if(unsetenv("FIRESTAFF_DM1_MODERN_GPU_PRESENT")||
+                   unsetenv("FIRESTAFF_DM1_MODERN_TAA")||
+                   !first||!second||!fallback||!resumed||
+                   arrowPresentCalls!=presents+4||arrowPresentCuts!=cuts+2||
+                   arrowPresentContacts!=contacts+4)return 0;
+            }
             dm1_modern_backend_register(NULL,NULL);dm1_modern_gl_destroy(&arrowGl);
             SDL_GL_DestroyContext(context);SDL_DestroyWindow(window);
-            if(unsetenv("FIRESTAFF_DM1_MODERN_GPU")||!gpu||
-               arrowGpuCalls!=calls+1||arrowGpuSuccess!=success+1||mismatch)return 0;
+            if(unsetenv("FIRESTAFF_DM1_MODERN_GPU"))return 0;
         }
 #endif
     }

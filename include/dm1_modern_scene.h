@@ -172,6 +172,8 @@ typedef struct Dm1ModernPostFx {
     float motionBlurStrength; /* 0..1, velocity sampling */
     float contactAoStrength;  /* 0..1, screen-space depth approximation */
     int gaussianBloom;        /* Optional 3x3 bright-pass kernel. */
+    float motionJitterX, motionJitterY; /* Current minus previous camera jitter. */
+    int motionBlurQuality; /* 1 enables depth-aware subpixel five-tap blur. */
 } Dm1ModernPostFx;
 
 typedef struct Dm1ModernExposure {

@@ -19,6 +19,18 @@ int main(int argc,char **argv){
  a.explicitOptIn=1;a.provenance=DM1_MODERN_HDRI_PROVENANCE_AUTHORED_SYNTHETIC;
  if(!dm1_modern_hdri_load(&owner,&a)||!dm1_modern_hdri_bind(&scene,&owner))return 3;
  if(scene.environment.linearRgb!=owner.linearRgb||owner.linearRgb[0]<0.1f)return 4;
+ {
+  static float pixels[DM1_MODERN_ATRIUM_FLOATS];
+  Dm1ModernEnvironment builtin={0};
+  float maximumError=0.0f;
+  if(dm1_modern_hdri_make_atrium(pixels,DM1_MODERN_ATRIUM_FLOATS-1,&builtin)||
+     !dm1_modern_hdri_make_atrium(pixels,DM1_MODERN_ATRIUM_FLOATS,&builtin))return 26;
+  if(builtin.width!=owner.width||builtin.height!=owner.height)return 27;
+  for(int i=0;i<DM1_MODERN_ATRIUM_FLOATS;i++)
+   maximumError=fmaxf(maximumError,fabsf(pixels[i]-owner.linearRgb[i]));
+  if(maximumError>0.00001f)return 28;
+  printf("Built-in atrium versus authored PFM max error %.8f\n",maximumError);
+ }
  /* The admitted image must change the shared CPU scene reflection response. */
  {
   enum { W=64,H=40,N=W*H };

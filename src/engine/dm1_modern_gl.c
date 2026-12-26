@@ -111,6 +111,8 @@ typedef struct GlState {
  float contactData[DM1_MODERN_PRIMITIVE_CAPACITY*4];
  float contactCameraX,contactCameraZ,contactForwardX,contactForwardZ;
  float contactTanHalf,contactJitterX;
+ float motionJitterX,motionJitterY;
+ int motionBlurQuality;
 } GlState;
 
 static int load_api(GlApi *g){
@@ -391,10 +393,22 @@ static const char *present_fragment_shader=
  "#version 330 core\n"
  "uniform sampler2D hdrMap; uniform sampler2D velocityMap; uniform sampler2D normalMap; uniform sampler2D depthMap; uniform usampler2D materialMap; uniform float exposure;\n"
  "uniform float bloomStrength; uniform float bloomThreshold; uniform float motionBlurStrength; uniform float contactAoStrength; uniform int gaussianBloom;\n"
+ "uniform vec2 motionJitter;\n"
+ "uniform int motionBlurQuality;\n"
  "uniform int contactCount; uniform int contactFloorMaterial;\n"
  "uniform vec4 contactPrimitives[128]; uniform vec2 contactCameraXZ,contactForward;\n"
  "uniform float contactTanHalf,contactJitterX; uniform int linearOnly;\n"
  "out vec4 outColor;\n"
+ "vec3 motionSample(vec2 pos,ivec2 center,ivec2 size,uint surface,float depth){\n"
+ " ivec2 base=ivec2(floor(pos));vec2 f=pos-vec2(base);vec3 color=vec3(0);\n"
+ " for(int dy=0;dy<2;dy++)for(int dx=0;dx<2;dx++){\n"
+ "  ivec2 q=clamp(base+ivec2(dx,dy),ivec2(0),size-ivec2(1));\n"
+ "  float w=(dx==0?1.0-f.x:f.x)*(dy==0?1.0-f.y:f.y);\n"
+ "  float d=texelFetch(depthMap,q,0).r;d=3.2/(64.0-d*63.95);\n"
+ "  if(texelFetch(materialMap,q,0).r!=surface||abs(d-depth)>=0.1+depth*0.05)q=center;\n"
+ "  color+=w*texelFetch(hdrMap,q,0).rgb;\n"
+ " }return color;\n"
+ "}\n"
  "void main(){\n"
  " ivec2 p=ivec2(gl_FragCoord.xy),size=textureSize(hdrMap,0);\n"
  " vec3 hdr=texelFetch(hdrMap,p,0).rgb,bloom=vec3(0);\n"
@@ -454,10 +468,17 @@ static const char *present_fragment_shader=
  "  }\n"
  " }\n"
  " if(motionBlurStrength>0.0){\n"
- "  vec2 velocity=clamp(texelFetch(velocityMap,p,0).rg*motionBlurStrength,-8.0,8.0);\n"
+ "  vec2 velocity=clamp((texelFetch(velocityMap,p,0).rg-motionJitter)*motionBlurStrength,-8.0,8.0);\n"
  "  uint surface=texelFetch(materialMap,p,0).r;\n"
  "  float centerDepth=texelFetch(depthMap,p,0).r;\n"
  "  centerDepth=3.2/(64.0-centerDepth*63.95);\n"
+ "  if(motionBlurQuality!=0){\n"
+ "   if(max(abs(velocity.x),abs(velocity.y))>0.01){\n"
+ "    hdr=vec3(0);\n"
+ "    for(int k=-2;k<=2;k++){float w=abs(k)==2?0.125:0.25;\n"
+ "     hdr+=w*motionSample(vec2(p)+velocity*float(k)*0.5,p,size,surface,centerDepth);}\n"
+ "   }\n"
+ "  }else{\n"
  "  hdr=vec3(0);\n"
  "  for(int k=-1;k<=1;k++){\n"
  "   ivec2 q=ivec2(floor(vec2(p)+velocity*float(k)+0.5));\n"
@@ -467,6 +488,7 @@ static const char *present_fragment_shader=
  "   sampleDepth=3.2/(64.0-sampleDepth*63.95);\n"
  "   if(abs(sampleDepth-centerDepth)>0.1+centerDepth*0.05)q=p;\n"
  "   hdr+=texelFetch(hdrMap,q,0).rgb/3.0;\n"
+ "  }\n"
  "  }\n"
  " }\n"
  " vec3 v=max(vec3(0),(hdr*(1.0-contactAoStrength*occlusion)+bloom*bloomStrength)*exposure);\n"
@@ -490,14 +512,22 @@ static const char *temporal_fragment_shader=
  " float depthSample=texelFetch(depthMap,p,0).r;\n"
  " float depth=3.2/(64.0-depthSample*63.95);\n"
  " vec2 velocity=texelFetch(velocityMap,p,0).rg;\n"
- " ivec2 old=ivec2(floor(vec2(p)-velocity+0.5));\n"
+ " vec2 old=vec2(p)-velocity;\n"
  " float blend=0.0;vec3 prior=vec3(0);\n"
- " if(historyValid!=0&&all(greaterThanEqual(old,ivec2(0)))&&all(lessThan(old,size))){\n"
- "  vec4 meta=texelFetch(historyMeta,old,0);\n"
- "  if(texelFetch(historyMaterial,old,0).r==material&&\n"
- "     dot(normal,meta.rgb)>0.85&&abs(depth-meta.a)<0.1+depth*0.05){\n"
- "   blend=historyWeight;prior=texelFetch(historyColor,old,0).rgb;\n"
+ " if(historyValid!=0&&all(greaterThanEqual(old,vec2(0)))&&all(lessThanEqual(old,vec2(size-1)))){\n"
+ "  ivec2 base=ivec2(floor(old));vec2 fraction=old-vec2(base);float coverage=0.0;\n"
+ "  for(int dy=0;dy<2;dy++)for(int dx=0;dx<2;dx++){\n"
+ "   ivec2 q=base+ivec2(dx,dy);\n"
+ "   float w=(dx==0?1.0-fraction.x:fraction.x)*(dy==0?1.0-fraction.y:fraction.y);\n"
+ "   if(w>0.0&&all(lessThan(q,size))){\n"
+ "    vec4 meta=texelFetch(historyMeta,q,0);\n"
+ "    if(texelFetch(historyMaterial,q,0).r==material&&\n"
+ "       dot(normal,meta.rgb)>0.85&&abs(depth-meta.a)<0.1+depth*0.05){\n"
+ "     coverage+=w;prior+=w*texelFetch(historyColor,q,0).rgb;\n"
+ "    }\n"
+ "   }\n"
  "  }\n"
+ "  if(coverage>0.0){prior/=coverage;blend=historyWeight*coverage;}\n"
  " }\n"
  " vec3 lo=current,hi=current;\n"
  " for(int dy=-1;dy<=1;dy++)for(int dx=-1;dx<=1;dx++){\n"
@@ -1481,11 +1511,19 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
  }
  result=!readback||readback_frame(state,readback);
  if(result&&readback)result=dm1_modern_contact_shadows(scene,camera,readback);
- if(result)state->rendered=1;
+ if(result){
+  state->motionJitterX=camera->jitterX-camera->previousJitterX;
+  state->motionJitterY=-(camera->jitterY-camera->previousJitterY);
+  state->rendered=1;
+ }
  g->BindFramebuffer(GL_FRAMEBUFFER,0);
 finish:
  free(list.data);
  return result;
+}
+
+void dm1_modern_gl_set_motion_blur_quality(Dm1ModernGl *backend,int quality){
+ if(backend&&backend->state)((GlState *)backend->state)->motionBlurQuality=quality!=0;
 }
 
 int dm1_modern_gl_upload_reference_hdr(Dm1ModernGl *backend,
@@ -1512,6 +1550,7 @@ int dm1_modern_gl_upload_reference_hdr(Dm1ModernGl *backend,
                GL_RGBA,GL_FLOAT,rgba);
  free(rgba);
  s->rendered=1;s->contactApplied=0;s->temporalValid=0;
+ s->motionJitterX=s->motionJitterY=0.0f;
  s->temporalResolved=0;s->contactCount=0;
  return 1;
 }
@@ -1556,6 +1595,8 @@ int dm1_modern_gl_present_bloom_rgba8(Dm1ModernGl *backend,uint8_t *rgba8,
  uniform1(g,s->presentProgram,"bloomThreshold",fmaxf(0.0f,bloomThreshold));
  uniform_integer(g,s->presentProgram,"gaussianBloom",gaussianBloom!=0);
  uniform1(g,s->presentProgram,"motionBlurStrength",fmaxf(0.0f,fminf(1.0f,motionBlurStrength)));
+ uniform2(g,s->presentProgram,"motionJitter",s->motionJitterX,s->motionJitterY);
+ uniform_integer(g,s->presentProgram,"motionBlurQuality",s->motionBlurQuality);
  uniform1(g,s->presentProgram,"contactAoStrength",fmaxf(0.0f,fminf(1.0f,contactAoStrength)));
  g->ActiveTexture(GL_TEXTURE0);g->BindTexture(GL_TEXTURE_2D,
     s->temporalResolved?s->temporalColor[s->temporalIndex]:

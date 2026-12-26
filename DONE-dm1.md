@@ -1,3 +1,29 @@
+## Opt-in PC34 source-lit Modern ceiling (2026-12-26)
+
+The final source G79 ceiling owner and displayed VGA palette now drive a
+bounded PBR ceiling base-color scale under an explicit opt-in. The three
+source surface classes share one palette lookup and viewport scan. Original
+PC34 fixtures improve ceiling RGB error at bootstrap, entrance west, and
+T447 without changing depth or established object masks. Bright entrance
+ceiling lighting and broader visual parity remain open.
+
+## Opt-in PC34 source-lit Modern wall (2026-12-26)
+
+The admitted same-frame wall owner and displayed VGA palette now drive a
+bounded PBR wall base-color scale under an explicit opt-in. Original-media
+fixtures improve wall RGB error at bootstrap, the west entrance turn, and
+T447 while retaining depth, PBR maps, and established object masks. The
+entrance wall still has substantial lighting/art error, and wider gameplay
+or DOSBox-X color parity remains open.
+
+## Opt-in PC34 source-lit Modern floor (2026-12-26)
+
+The admitted same-frame floor owner and displayed VGA palette now drive a
+bounded PBR floor base-color scale under an explicit opt-in. Original-media
+fixtures improve floor RGB error at bootstrap, the west entrance turn, and
+T447 while retaining depth, PBR maps, and established object masks. This
+does not establish broader gameplay or DOSBox-X color parity.
+
 ## Opt-in Modern source surface class before shading (2026-12-23)
 
 The three authenticated PC34 owner pages now feed wall, floor, and ceiling
@@ -11074,3 +11100,26 @@ including writes of the same palette index. The original sensor fixture
 checks the store count, and the five-creature map1 diagnostic confirms that
 sensor `0x0c20` has no F0107 draw in its complete source frame. This does not
 establish final pixel ownership; Modern admission remains fail-closed.
+## Modern subpixel temporal reprojection
+
+CPU and OpenGL temporal resolves now sample bilinear history taps and reject
+each tap independently at depth, normal and material boundaries. Focused
+tests cover fractional offsets and partial rejection. A moving-camera GPU
+fixture measured 0.040/255 LDR mean absolute error against the CPU resolve.
+Full animated-scene temporal parity remains unverified.
+
+Modern motion blur now runs with temporal resolve and excludes camera jitter
+from its velocity. A stationary OpenGL jitter fixture produced identical
+blurred and unblurred output across all 6,144 pixels. The original PC34 host
+probe checks the combined temporal and blur settings.
+
+Eligible GPU temporal presentation now runs contact processing before history
+resolve. The original PC34 wall/creature host probe covers consecutive frames,
+forced presenter failure and resumed GPU history. Adaptive exposure remains
+on the CPU path.
+
+The Modern host now binds a built-in synthetic atrium HDRI with cached
+diffuse and specular prefilters. The generated image matches the authored
+PFM within 0.000001 radiance units. The focused OpenGL fixture measured
+CPU/GPU HDR mean absolute error of 0.0004 over 6,144 matching pixels.
+This fixture does not establish full dungeon lighting parity.

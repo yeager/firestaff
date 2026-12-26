@@ -3,9 +3,38 @@
 - Complete the live DM2 DOS lethal defeat transaction with ordered item drops,
   DB10 bones, leader selection, allocation rollback, and an all-dead wait.
   The original executable's final game-over image remains unverified.
+- Allow velocity motion blur alongside Modern temporal resolve. Exclude
+  camera jitter from blur on CPU and GPU to keep stationary views sharp.
+
+- Add an opt-in PC34 source-lit ceiling PBR material for Modern DM1 and
+  scan all enabled source surface classes together. Three authenticated
+  poses improve ceiling color; lighting and art parity remain open.
+
+
+- Light Modern scenes with a built-in synthetic atrium HDRI and cached
+  diffuse and specular prefilters. Explicit preview bundles can override it.
+
+- Add an opt-in PC34 source-lit wall PBR material for Modern DM1. Three
+  authenticated poses improve wall color while preserving physical depth
+  and established source object masks; broader visual parity remains open.
+
+
+- Allow eligible Modern GPU scenes to resolve contacts and temporal history
+  before GPU presentation, with a CPU fallback and history reset on resumption.
+- Enable subtle primitive floor contacts in Modern presentation and bound
+  the CPU contact pass to each primitive's projected horizontal extent.
+
+- Reproject Modern temporal history with depth-, normal- and material-aware
+  bilinear sampling on CPU and GPU.
+
+- Add an opt-in PC34 source-lit floor material for Modern DM1. Three
+  authenticated poses improve floor color in CPU and hidden GL fixtures;
+  broader gameplay color parity remains open.
+
 
 - Stop a blinking cyan machine from covering the DM2 DOS New Game cave at
   map 0 `(1,3,N)` by selecting the source wall-image quartet for each phase.
+
 - Admit opt-in Modern wall ornaments alongside disjoint source floor or
   creature cutouts. Original PC34 CPU and hidden OpenGL checks verify
   the masks, including a virtual grid-boundary wall. Overlaps remain guarded.
