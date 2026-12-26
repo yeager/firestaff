@@ -59,3 +59,13 @@ In a private exact-pose trial exempting the off-center button and all four
 undrawn sensors, the next rejection is a wall-cell object, Thing `0x144c`
 at `(6,4)` (Thing type 5). Its source placement and visibility remain
 unverified. This is another reason to retain the host fallback.
+
+Thing `0x144c` is a weapon (type 5), subtype 9, in wall square `0x10` at
+`(6,4)`. The same-frame F0115 alcove receipt is invalid. Temporarily
+changing only this weapon subtype, redrawing the original PC34 frame, then
+restoring it changes zero of 64,000 indexed pixels. In a private exact-pose
+trial that exempts the source-absent button, sensors, and this weapon, the
+presenter reaches the final creature ownership check. Clearing 1,880
+creature-owner pixels identified by the later wall writer map admits the CPU
+presenter. This scratch result does not validate normal GPU presentation or
+the remaining full-frame RGB and HUD, so production admission remains closed.

@@ -2240,20 +2240,36 @@ static int probe_legal_mummy_retreat(M11_GameViewState* state,
                         }
                     }
                 M11_GameView_Draw(state, frame, 320, 200);
+                struct DungeonWeapon_Compat *wallWeapon =
+                    &state->world.things->weapons[THING_GET_INDEX(0x144cu)];
+                unsigned char originalWeaponType = wallWeapon->type;
+                unsigned weaponChangedPixels = 0;
+                wallWeapon->type = originalWeaponType == 0u ? 1u : 0u;
+                M11_GameView_Draw(state, changed, 320, 200);
+                wallWeapon->type = originalWeaponType;
+                for (unsigned pi = 0; pi < sizeof(changed); ++pi)
+                    weaponChangedPixels += frame[pi] != changed[pi];
+                M11_GameView_Draw(state, frame, 320, 200);
                 unsigned char doorSquare = state->world.dungeon->tiles[
                     state->world.party.mapIndex].squareData[6 * map->height + 1];
+                unsigned char weaponSquare = state->world.dungeon->tiles[
+                    state->world.party.mapIndex].squareData[6 * map->height + 4];
                 unsigned short doorThing = F0511_DUNGEON_GetSquareFirstThing_Compat(
                     state->world.dungeon, state->world.things,
                     state->world.party.mapIndex, 6, 1);
                 M11_Dm1WallSensorDrawFrameReceipt sensors = {0};
+                M11_Dm1FloorItemHostPresentationReceipt alcove = {0};
                 M11_GameView_GetDm1WallSensorDrawFrameReceipt(&sensors);
+                M11_GameView_GetDm1AlcoveItemHostPresentationReceipt(&alcove);
                 admitted = M11_MainLoop_TestPresentDm1ModernScene(state, frame);
                 printf("T448_HOST_GUARD admitted=%d button_pixels=%u "
                        "sensor_pixels=%u nearby=%u/%u sensor_draws=%d "
+                       "weapon_pixels=%u weapon_type=%u alcove=(%d,%04x) "
                        "door=(%02x,%04x)\n",
                        admitted, changedPixels, sensorChangedPixels,
                        nearbySensorCount, nearbySensorChanged,
-                       sensors.count, doorSquare, doorThing);
+                       sensors.count, weaponChangedPixels, originalWeaponType,
+                       alcove.valid, alcove.sourceThing, doorSquare, doorThing);
                 return !admitted && changedPixels == 0u &&
                     sensors.valid && !sensors.overflow && sensors.count == 0 &&
                     sensors.mapIndex == state->world.party.mapIndex &&
@@ -2262,6 +2278,9 @@ static int probe_legal_mummy_retreat(M11_GameViewState* state,
                     sensors.direction == state->world.party.direction &&
                     originalOrnament == 12u && sensorChangedPixels == 0u &&
                     nearbySensorCount == 4u && nearbySensorChanged == 0u &&
+                    weaponSquare == 0x10u && originalWeaponType == 9u &&
+                    weaponChangedPixels == 0u &&
+                    (!alcove.valid || alcove.sourceThing != 0x144cu) &&
                     doorSquare == 0x98u && doorThing == 0x0014u &&
                     state->world.things->doors[THING_GET_INDEX(doorThing)].button &&
                     opaque == 1880u && matching == 970u;
