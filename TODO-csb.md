@@ -4187,9 +4187,13 @@ overlap and occlusion.
 - Review the Bob-authored Ruster, Zytaz and Lord Order in interactive
   Modern gameplay. Compare their silhouettes and colors against the
   available original editions. Replace interpreted details where better
-  source evidence exists. The other creature types still use rounded
-  source-derived volumes and need individual sculpting and articulation
-  for fully modeled Modern appearances.
+  source evidence exists. The remaining types use shared volumetric models
+  or Tripo geometry. Review their source-specific poses and materials in
+  matched encounters.
+
+- Review the shared Tripo floor chest during a natural encounter and
+  compare its placement and palette with F31. Other floor objects still
+  use the source silhouette path.
 
 ## CSB Modern Stone Golem encounter review
 
