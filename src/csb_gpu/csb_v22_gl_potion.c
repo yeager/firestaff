@@ -1,27 +1,43 @@
 #include "csb_v22_shared_potion.h"
-#include "dm1_modern_item_mesh.h"
 
 #include <math.h>
 
 int csb_v22_shared_potion_build(float *vertices, size_t capacity,
                                 int *vertex_count)
 {
-    const DM1ModernItemImport *asset = dm1_modern_item_import_checked(8, 0);
-    if (!asset || !vertices || !vertex_count ||
-        asset->rest->indexCount > capacity / 8u) return 0;
-    /* Build at native 501 height. Native 567 is one pixel shorter. */
-    const float scale = (0.9f * 18.0f / 82.0f) / 1.8f;
-    for (unsigned i = 0; i < asset->rest->indexCount; ++i) {
-        const DM1ModernCreatureVertex *v = asset->rest->vertices + asset->rest->indices[i];
-        const DM1ModernCreatureSurface *s = asset->surfaces + asset->corners[i];
-        if (v->material >= 3) return 0;
-        float *out = vertices + i*8u;
-        out[0] = v->x*scale; out[1] = v->y*scale; out[2] = v->z*scale;
-        out[3] = (32.0f*v->material + 16.0f) / 128.0f;
-        out[4] = (0.5f + 62.0f*fminf(1, fmaxf(0, s->roughness))) / 64.0f;
-        out[5] = v->nx; out[6] = v->ny; out[7] = v->nz;
-    }
-    *vertex_count = (int)asset->rest->indexCount;
+    /* F31 G0209 bitmap 501 is 16 by 18 pixels. Its rightmost
+     * detached pixels are the projected shadow. Revolve the bottle body,
+     * neck and stopper rather than relying on an optional DM1 import. */
+    static const float radius[] = {
+        0.0f,2.4f,3.8f,4.7f,5.3f,5.7f,6.0f,6.0f,6.0f,6.0f,6.0f,
+        5.9f,5.5f,4.7f,3.3f,2.0f,1.8f,1.8f,1.8f,2.8f,3.0f,2.7f,0.0f
+    };
+    enum { SIDES = 32, RINGS = sizeof(radius)/sizeof(radius[0]),
+           COUNT = (RINGS-1)*SIDES*6 };
+    const float unit = 0.9f/82.0f, step = 18.0f/(RINGS-1);
+    if (!vertices || !vertex_count || capacity < (size_t)COUNT*8u) return 0;
+    for (int ring = 0; ring < RINGS-1; ++ring)
+        for (int side = 0; side < SIDES; ++side) {
+            static const int corners[6][2] = {
+                {0,0},{1,1},{1,0},{0,0},{0,1},{1,1}
+            };
+            for (int corner = 0; corner < 6; ++corner) {
+                int r = ring+corners[corner][1], a = side+corners[corner][0];
+                int lo = r ? r-1 : r, hi = r+1 < RINGS ? r+1 : r;
+                float angle = 6.28318530718f*a/SIDES;
+                float dx = cosf(angle), dz = sinf(angle);
+                float slope = (radius[hi]-radius[lo])/((hi-lo)*step);
+                float inv = 1.0f/sqrtf(1.0f+slope*slope);
+                int material = ring >= 19 ? 1 : ring >= 15 ? 2 : 0;
+                float *out = vertices + ((ring*SIDES+side)*6+corner)*8;
+                out[0] = radius[r]*dx*unit; out[1] = r*step*unit;
+                out[2] = radius[r]*dz*unit;
+                out[3] = (32.0f*material+16.0f)/128.0f;
+                out[4] = (material == 0 ? 20.5f : 30.5f)/64.0f;
+                out[5] = dx*inv; out[6] = -slope*inv; out[7] = dz*inv;
+            }
+        }
+    *vertex_count = COUNT;
     return 1;
 }
 

@@ -10699,3 +10699,13 @@ with the falchion, which shares bitmap 511 and retains the shallow source
 mesh. These controlled draws prove routing and visible output. The sword's
 cross section is an artistic reconstruction. Natural placement, close-up
 review, other weapon types and projectile geometry remain open.
+
+## CSB liquid flask independence
+
+The liquid flask builder now revolves the local F31 501 bottle profile.
+This avoids a dependency on a DM1 catalog entry that is absent on main.
+The profile preserves the native 16 by 18 pixel bounds and separates the
+detached source shadow from the bottle. The shared-item test and F31E/J
+all-floor GL probes passed on hardware and Mesa after integration. The
+profile is an interpretation of the flat source image, and its appearance
+in a natural encounter remains open.
