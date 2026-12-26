@@ -911,6 +911,20 @@ int csb_v22_fmtowns_lightning_projectile_build(
                                out_width, out_height);
 }
 
+int csb_v22_fmtowns_weapon_projectile_build(
+    const uint8_t *graphics, size_t graphics_size,
+    const uint8_t palette_rgb6[256][3], int native_graphic,
+    uint8_t *output_rgba, size_t output_size,
+    int *out_width, int *out_height)
+{
+    /* ReDMCSB DEFS.H M613 starts at F31 native item 454.
+     * Weapon G0210 aspects occupy the source images before the spells. */
+    if (native_graphic < 454 || native_graphic >= 482) return 0;
+    return build_source_aspect(graphics, graphics_size, palette_rgb6,
+        (unsigned)native_graphic, 10u, output_rgba, output_size,
+        out_width, out_height);
+}
+
 int csb_v22_fmtowns_mummy_front_build(
     const uint8_t *graphics, size_t graphics_size,
     const uint8_t palette_rgb6[256][3],

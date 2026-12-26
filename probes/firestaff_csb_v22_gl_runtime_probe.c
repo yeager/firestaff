@@ -6291,6 +6291,60 @@ int main(int argc, char **argv)
             expanded[old_size + 10] = 5u; /* M066 selects M613 */
             if (weapon_changed < 20u || csb_v22_scene_projectile_object_pc34(
                     &projectile, runtime, &object)) goto cleanup;
+            {
+                CSB_V22_SceneSnapshot snapshot;
+                CSB_V22_SceneThings things;
+                struct DM1_EventQueue_V1 *queue = &runtime->timeline_queue;
+                int index = queue->firstUnusedIndex;
+                int old_events = queue->eventCount;
+                uint16_t old_timeline;
+                struct DM1_Event_V1 old_event;
+                int graphic, flags;
+                if (index < 0 || index >= DM1_EVENT_MAX_COUNT ||
+                    old_events < 0 || old_events >= DM1_EVENT_MAX_COUNT ||
+                    !csb_v22_scene_snapshot_build(square, &dungeon,
+                        runtime->current_level, runtime->party_x, runtime->party_y,
+                        runtime->party_dir, &snapshot) ||
+                    !csb_v22_scene_things_collect_pc34(&dungeon, &snapshot, &things))
+                    goto cleanup;
+                int found = -1;
+                for (int n = 0; n < things.count; ++n)
+                    if (things.items[n].handle == 0x3800u) found = n;
+                if (found < 0) goto cleanup;
+                old_event = queue->events[index];
+                old_timeline = queue->timeline[old_events];
+                struct DM1_Event_V1 *event = &queue->events[index];
+                memset(event, 0, sizeof(*event));
+                event->type = DM1_EVENT_MOVE_PROJECTILE;
+                event->map_time = (uint32_t)runtime->current_level << 24;
+                event->b_mapX = 0; event->b_mapY = 0x38u;
+                event->c_cell = (uint8_t)((things.items[found].map_x & 31) |
+                    ((things.items[found].map_y & 7) << 5));
+                event->c_effect = (uint8_t)(((things.items[found].map_y >> 3) & 3) |
+                    (((runtime->party_dir + 1) & 3) << 2));
+                queue->timeline[old_events] = (uint16_t)index;
+                queue->eventCount = old_events + 1;
+                queue->firstUnusedIndex = index + 1;
+                expanded[old_size + 6] = (uint8_t)index;
+                expanded[old_size + 7] = (uint8_t)(index >> 8);
+                things.items[found].projectile_event_index = (uint16_t)index;
+                if (!csb_v22_scene_weapon_projectile_image_pc34(
+                        &things.items[found], runtime, runtime->party_dir,
+                        &graphic, &flags) || graphic != 479 || flags != 1 ||
+                    !csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+                        initial_palette, view_projection, second, pixels, WIDTH * 4,
+                        &viewport_quads)) goto cleanup;
+                size_t directional_changed = 0;
+                for (i = 0; i < pixels; i += 4u)
+                    directional_changed += memcmp(saved + i, second + i, 3u) != 0;
+                queue->events[index] = old_event;
+                queue->timeline[old_events] = old_timeline;
+                queue->eventCount = old_events;
+                queue->firstUnusedIndex = index;
+                if (directional_changed < 20u) goto cleanup;
+                printf("CSB V2.2 F31 directional weapon: graphic=%d flags=%d changed=%zu\n",
+                       graphic, flags, directional_changed);
+            }
             dungeon.thing_data_bases[5] = old_base5;
             dungeon.thing_type_counts[5] = old_count5;
             printf("CSB V2.2 F31 carried weapon object aspect: changed=%zu directional=rejected\n",

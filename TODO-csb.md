@@ -4115,10 +4115,10 @@ has a verified original F31 material, source-visible cell admission and
 isolated GPU silhouette. Slime, default and poison pseudo-Thing materials
 and isolated silhouettes are also verified. A bounded C48/C49 direction
 receipt now selects the two source lightning images and their horizontal
-mirrors in controlled GPU scenes. Carried objects and weapons with a zero M066
-ordinal now resolve their source records in the isolated 3D viewport.
-Directional M613 weapon projectile aspects, natural event
-timing, matched emulator placement and live M11 presentation remain open.
+mirrors in controlled GPU scenes. Carried objects and directional M613 weapon images now resolve their
+source records and event directions in the isolated 3D viewport. Natural
+event timing, matched emulator placement and live M11 presentation remain
+open. Replace the shallow weapon silhouettes with volumetric weapon models.
 D0C's M636 pattern,
 rebirth and fluxcage still need their own source routes. The
 original startup dungeons contain no stored C14/C15 records; exercise a

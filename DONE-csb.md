@@ -10645,12 +10645,15 @@ C05..C0A object records. ReDMCSB DUNGEON.C F0142 and DUNVIEW.C F0115
 select the positive object-aspect route. Potions reuse the same volumetric
 geometry and palette materials as floor potions. Other admitted objects use
 their native F31 bitmap as a shallow extruded mesh, centered on the source
-projectile cell. C05 weapons with a nonzero M066 ordinal select M613 and remain unimplemented here.
+projectile cell. C05 weapons with a nonzero M066 ordinal select M613 and use their
+source direction and flip flags to select a native image. The weapon
+geometry remains a shallow extrusion of that image.
 
 The focused shared-item and original F31 object tests passed. The GL runtime
 probe injects a C14 carrying a C08 potion into an original dungeon scene
 and checks its rendered pixels and exact scene restoration. It also checks
-a zero-ordinal weapon and rejects a directional weapon. F31E and F31J
+a zero-ordinal weapon. A queued C48 direction selects graphic 479 and
+its horizontal flip for a directional weapon. F31E and F31J
 passed on hardware and Mesa. It also checks missing and pseudo-Thing slots.
 The controlled substitution does not establish natural throwing timing,
 orientation, matched emulator placement or live M11 presentation.

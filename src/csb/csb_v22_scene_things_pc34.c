@@ -1,5 +1,6 @@
 #include "csb_v22_scene_things_pc34.h"
 #include "dm1_v1_combat_pc34_compat.h"
+#include "dm1_v1_projectile_explosion_render_pc34_compat.h"
 
 #include <string.h>
 
@@ -38,6 +39,47 @@ int csb_v22_scene_projectile_object_pc34(
             ((weapon.attributes >> 8) & 0x1f) != 0) return 0;
     }
     *out_object = object;
+    return 1;
+}
+
+/* ReDMCSB DUNVIEW.C G2026 supplies the source view lane for each
+ * F0115 square. The same lanes determine the lightning and weapon flips. */
+static const int8_t projectile_view_lane[CSB_V22_SCENE_SNAPSHOT_CELLS] = {
+    0, -1, 1, 0, -1, 1, 0, -1, 1, -2, 2,
+    0, -1, 1, -2, 2, 0, -1, 1
+};
+
+int csb_v22_scene_weapon_projectile_image_pc34(
+    const CSB_V22_SceneThing *projectile,
+    const CSB_V1_RuntimeProfile *runtime, int party_direction,
+    int *out_graphic, int *out_flip_flags)
+{
+    CSB_V1_RuntimeObjectOverlayInfo object;
+    DM1_WeaponInfo weapon;
+    int direction, ordinal, graphic, flags;
+    if (!projectile || !runtime || !runtime->dungeon_handle ||
+        projectile->type != 14 || projectile->view_square >=
+            CSB_V22_SCENE_SNAPSHOT_CELLS || projectile->cell > 3 ||
+        party_direction < 0 || party_direction > 3 ||
+        !out_graphic || !out_flip_flags ||
+        !csb_v1_runtime_object_overlay_info(runtime,
+            projectile->projectile_slot, &object) ||
+        object.thing_type != 5 || object.subtype_index < 0 ||
+        !dm1_weapon_info_pc34(object.subtype_index, &weapon) ||
+        !csb_v22_scene_projectile_direction_pc34(
+            projectile, runtime, &direction)) return 0;
+    /* F0142 negates the nonzero M066 ordinal. F0115 converts it
+     * to a zero-based G0210 aspect and selects the native orientation. */
+    ordinal = (weapon.attributes >> 8) & 0x1f;
+    if (ordinal < 1 || ordinal > DM1_PROJECTILE_ASPECT_COUNT ||
+        !dm1_v1_projectile_orientation_pc34(ordinal - 1,
+            (direction - party_direction + 4) & 3,
+            (projectile->cell - party_direction + 4) & 3,
+            projectile_view_lane[projectile->view_square],
+            projectile->map_x, projectile->map_y, &graphic, &flags))
+        return 0;
+    *out_graphic = graphic;
+    *out_flip_flags = flags;
     return 1;
 }
 
@@ -425,10 +467,6 @@ int csb_v22_scene_lightning_image_pc34(
      * F0115:5741-5809 selects its second native image when movement
      * orientation differs from the viewing direction and mirrors the
      * side image by travel direction or lane/view-cell position. */
-    static const int8_t view_lane[CSB_V22_SCENE_SNAPSHOT_CELLS] = {
-        0, -1, 1, 0, -1, 1, 0, -1, 1, -2, 2,
-        0, -1, 1, -2, 2, 0, -1, 1
-    };
     int direction, view_cell, transverse, flip;
     if (!projectile || projectile->type != 14 ||
         projectile->projectile_slot != 0xff82u ||
@@ -440,8 +478,8 @@ int csb_v22_scene_lightning_image_pc34(
     view_cell = (projectile->cell - party_direction + 4) & 3;
     transverse = ((direction ^ party_direction) & 1) != 0;
     flip = transverse ? ((party_direction + 1) & 3) == direction :
-        !(view_lane[projectile->view_square] >= 1 ||
-          (view_lane[projectile->view_square] == 0 &&
+        !(projectile_view_lane[projectile->view_square] >= 1 ||
+          (projectile_view_lane[projectile->view_square] == 0 &&
            (view_cell == 1 || view_cell == 2)));
     *out_image_delta = transverse;
     *out_flip_horizontal = flip;

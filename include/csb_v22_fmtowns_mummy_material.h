@@ -505,6 +505,13 @@ int csb_v22_fmtowns_pseudo_projectile_build(
     uint8_t *output_rgba, size_t output_size,
     int *out_width, int *out_height);
 
+/* F31 M613 weapon projectile native image, before F0115 flip flags. */
+int csb_v22_fmtowns_weapon_projectile_build(
+    const uint8_t *graphics, size_t graphics_size,
+    const uint8_t palette_rgb6[256][3], int native_graphic,
+    uint8_t *output_rgba, size_t output_size,
+    int *out_width, int *out_height);
+
 /* F31 F0142 lightning aspect 3, native M613+9 or +10 (items 463/464). */
 int csb_v22_fmtowns_lightning_projectile_build(
     const uint8_t *graphics, size_t graphics_size,

@@ -98,6 +98,13 @@ int csb_v22_scene_projectile_object_pc34(
     const CSB_V1_RuntimeProfile *runtime,
     CSB_V1_RuntimeObjectOverlayInfo *out_object);
 
+/* Resolve a weapon's M613 native image and F0115 flip flags using its
+ * live C48/C49 direction. Returns zero for missing or invalid owners. */
+int csb_v22_scene_weapon_projectile_image_pc34(
+    const CSB_V22_SceneThing *projectile,
+    const CSB_V1_RuntimeProfile *runtime, int party_direction,
+    int *out_graphic, int *out_flip_flags);
+
 /* F31 aspect-3 lightning native image delta and horizontal source flip. */
 int csb_v22_scene_lightning_image_pc34(
     const CSB_V22_SceneThing *projectile,

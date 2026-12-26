@@ -31,7 +31,7 @@
 #include <string.h>
 #include <SDL3/SDL.h>
 
-#define CSB_V22_VIEWPORT_CREATURE_ASPECTS 284
+#define CSB_V22_VIEWPORT_CREATURE_ASPECTS 396
 #define CSB_V22_VIEWPORT_MATERIAL_CACHE_SLOTS 4
 
 /* Find installed resources relative to the executable, then the source tree
@@ -1098,6 +1098,71 @@ static int prepare_scene_actors(
                         &cached->mesh, actor_x, actor_z, packet)) return -1;
                 /* F0115's positive object-aspect branch centers its
                  * native object bitmap on the projectile zone. */
+                float scale = (float)cached->height / 82.0f;
+                for (int v = 0; v < packet->vertex_count; ++v)
+                    packet->vertices[v * CSB_V22_ACTOR_PACKET_VERTEX_FLOATS + 1]
+                        += 0.5f - 0.45f * scale;
+                draws[count].packet = packet;
+                draws[count].rgba = cached->rgba;
+                draws[count].rgba_size = (size_t)cached->width * cached->height * 4u;
+                draws[count].width = cached->width;
+                draws[count].height = cached->height;
+                draws[count].actor_key =
+                    (((uint32_t)group->handle & 0x3fffu) << 2) | 1u;
+                ++count;
+                continue;
+            }
+            if (((group->projectile_slot >> 10) & 15u) == 5u) {
+                CSB_V22_ViewportCreatureAspect *cached;
+                CSB_V22_ActorPacket *packet;
+                float actor_x, actor_z;
+                int visible, graphic, flags, width, height;
+                if (!csb_v22_scene_projectile_position_pc34(
+                        group, runtime->party_dir, &visible, &actor_x, &actor_z))
+                    return -1;
+                if (!visible) continue;
+                if (!csb_v22_scene_weapon_projectile_image_pc34(
+                        group, runtime, runtime->party_dir, &graphic, &flags) ||
+                    graphic < 454 || graphic >= 482 || flags < 0 || flags > 3 ||
+                    count >= CSB_V22_GL_MAX_ACTORS ||
+                    !(cached = aspect_for_slot(state, 284 + (graphic - 454) * 4 + flags)))
+                    return -1;
+                if (!cached->valid) {
+                    if (!csb_v22_fmtowns_weapon_projectile_build(
+                            graphics, graphics_size, palette, graphic,
+                            cached->rgba, sizeof(cached->rgba), &width, &height))
+                        return -1;
+                    for (int y = 0; y < height; ++y)
+                        for (int x = 0; x < width; ++x) {
+                            int sx = flags & 1 ? width - 1 - x : x;
+                            int sy = flags & 2 ? height - 1 - y : y;
+                            size_t a = ((size_t)y * width + x) * 4u;
+                            size_t b = ((size_t)sy * width + sx) * 4u;
+                            if (a < b) for (int c = 0; c < 4; ++c) {
+                                uint8_t t = cached->rgba[a+c];
+                                cached->rgba[a+c] = cached->rgba[b+c];
+                                cached->rgba[b+c] = t;
+                            }
+                        }
+                    if (!csb_v22_mummy_mesh_build(cached->rgba,
+                            (size_t)width * height * 4u, width, height, &cached->mesh))
+                        return -1;
+                    for (int q = 0; q < cached->mesh.quad_count; ++q)
+                        for (int v = 0; v < 4; ++v) {
+                            CSB_V22_MummyMeshVertex *point =
+                                &cached->mesh.quads[q].vertices[v];
+                            float scale = (float)height / 82.0f;
+                            point->x *= scale;
+                            point->y *= scale;
+                            point->z *= scale;
+                        }
+                    cached->width = width;
+                    cached->height = height;
+                    cached->valid = 1;
+                }
+                packet = &state->actor_packets[count];
+                if (!csb_v22_actor_packet_from_mummy(
+                        &cached->mesh, actor_x, actor_z, packet)) return -1;
                 float scale = (float)cached->height / 82.0f;
                 for (int v = 0; v < packet->vertex_count; ++v)
                     packet->vertices[v * CSB_V22_ACTOR_PACKET_VERTEX_FLOATS + 1]
