@@ -217,6 +217,13 @@ int csb_v22_gl_presenter_draw(
     if (!presenter->bridge.session.state) {
         if (!csb_v22_gl_frame_bridge_open(&presenter->bridge, scale, profile,
                                           viewport_palette_rgb6)) return 0;
+        /* Modern uses temporal antialiasing and a restrained velocity
+         * blur. Original mode never enters this presenter. */
+        if (!csb_v22_gl_frame_bridge_set_temporal_aa(&presenter->bridge, 1) ||
+            !csb_v22_gl_frame_bridge_set_motion_blur(&presenter->bridge, 0.15f)) {
+            csb_v22_gl_presenter_close(presenter);
+            return 0;
+        }
         presenter->profile = profile;
         presenter->runtime = runtime;
         presenter->variant = profile->variant_id;

@@ -9635,3 +9635,14 @@ scaling. Original EN/JP and Mesa probes verify all four scales with padded
 input and output strides, including untouched output padding and HUD colors.
 An AMD warm door-scene sample measured 0.852 ms p50 and 1.331 ms p95 over
 120 indexed frames. Driver timing varies between runs.
+
+## CSB Modern presenter temporal defaults (2026-12-23)
+
+The isolated Modern presenter enables temporal antialiasing and velocity
+blur at strength 0.15 when opening its renderer. Original presentation
+does not use this presenter. The original EN/JP and forced Mesa GPU probes
+compare the presenter with the directly configured bridge across repeated
+frames. The warm AMD indexed presenter sample measured 1.233 ms p50 and
+1.349 ms p95 over 120 frames. Timing depends on the driver and scene.
+
+Live M11 integration and visual evaluation during gameplay remain open.

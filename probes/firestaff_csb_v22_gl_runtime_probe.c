@@ -1529,6 +1529,9 @@ int main(int argc, char **argv)
                     frame_bytes, FRAME_W * 4, &viewport_quads) &&
                 !presenter.bridge.session.state &&
                 memcmp(frame, bridged, frame_bytes) == 0 &&
+                csb_v22_gl_frame_bridge_set_temporal_aa(&bridge, 1) &&
+                csb_v22_gl_frame_bridge_set_motion_blur(&bridge, 0.15f) &&
+                csb_v22_gl_frame_bridge_reset_temporal_aa(&bridge) &&
                 csb_v22_gl_frame_bridge_draw_indexed(
                     &bridge, profile, runtime, palette, initial_palette,
                     page, sizeof(page), 320, frame, frame_bytes,
@@ -1540,7 +1543,11 @@ int main(int argc, char **argv)
                 memcmp(frame, bridged, frame_bytes) == 0;
             if (composed) {
                 void *session = presenter.bridge.session.state;
-                composed = csb_v22_gl_presenter_draw(
+                composed = csb_v22_gl_frame_bridge_draw_indexed(
+                    &bridge, profile, runtime, palette, initial_palette,
+                    page, sizeof(page), 320, frame, frame_bytes,
+                    FRAME_W * 4, &viewport_quads) &&
+                    csb_v22_gl_presenter_draw(
                     &presenter, 1, 2, 0, profile, runtime, palette,
                     initial_palette, page, sizeof(page), 320, bridged,
                     frame_bytes, FRAME_W * 4, &viewport_quads) &&
