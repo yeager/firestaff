@@ -2315,6 +2315,7 @@ static M11_Dm1ViewportInscriptionDrawFrameReceipt
     s_m11_dm1_viewport_inscription_draw_frame_receipt;
 static M11_Dm1WallSensorDrawFrameReceipt
     s_m11_dm1_wall_sensor_draw_frame_receipt;
+static unsigned int s_m11_dm1_last_wall_ornament_opaque_writes;
 /* Read-only opt-in probe. The normal renderer never copies source pixels. */
 static struct {
     int configured;
@@ -2425,7 +2426,7 @@ static void m11_dm1_invalidate_wall_inscription_material(void)
 
 static void m11_dm1_note_wall_sensor_draw(int mapX, int mapY,
     unsigned short sensorThing, int viewWallIndex,
-    unsigned int changedPixelCount)
+    unsigned int changedPixelCount, unsigned int opaqueWritePixelCount)
 {
     M11_Dm1WallSensorDrawFrameReceipt* frame =
         &s_m11_dm1_wall_sensor_draw_frame_receipt;
@@ -2441,6 +2442,7 @@ static void m11_dm1_note_wall_sensor_draw(int mapX, int mapY,
     entry->sensorThing = sensorThing;
     entry->viewWallIndex = viewWallIndex;
     entry->changedPixelCount = changedPixelCount;
+    entry->opaqueWritePixelCount = opaqueWritePixelCount;
 }
 
 static void m11_dm1_note_viewport_inscription_frame(
@@ -71776,6 +71778,7 @@ typedef struct M11_PcOrnamentRaster {
     unsigned int destinationBeforeFNV1a;
     unsigned int destinationAfterFNV1a;
     unsigned int destinationChangedPixelCount;
+    unsigned int opaqueWritePixelCount;
     M11_Dm1ViewportInscriptionIndexedMaterial* inscriptionCapture;
     int inscriptionCaptureBlits;
 } M11_PcOrnamentRaster;
@@ -71914,6 +71917,7 @@ static void m11_pc_ornament_blit(void* user, const void* source, void* destinati
             if (r->debugCapture && *destination != pixel)
                 ++r->destinationChangedPixelCount;
             *destination = pixel;
+            ++r->opaqueWritePixelCount;
             /* ReDMCSB DUNVIEW.C F0107:3608-3717 sends the selected wall
              * ornament through F0791/F0132. Record its opaque raster writes
              * after source scaling, palette mapping, clipping and flip. */
@@ -72004,6 +72008,7 @@ static int m11_draw_dm1_wall_ornament_host_material_receipt(
     unsigned int destinationChangedPixelCount = 0u;
     memset(&s_m11_dm1_wall_ornament_host_presentation_receipt, 0,
            sizeof(s_m11_dm1_wall_ornament_host_presentation_receipt));
+    s_m11_dm1_last_wall_ornament_opaque_writes = 0;
     s_m11_dm1_last_ornament_inscription_material.valid = 0;
     if (!state || !framebuffer || !material || !material->valid) {
         return 0;
@@ -72100,6 +72105,8 @@ static int m11_draw_dm1_wall_ornament_host_material_receipt(
         destinationBeforeFNV1a = raster.destinationBeforeFNV1a;
         destinationAfterFNV1a = raster.destinationAfterFNV1a;
         destinationChangedPixelCount = raster.destinationChangedPixelCount;
+        s_m11_dm1_last_wall_ornament_opaque_writes =
+            raster.opaqueWritePixelCount;
         if (raster.debugCapture) {
             sourcePixelFNV1a = m11_dm1_runtime_capture_fnv1a(
                 slot->pixels, (size_t)slot->width * (size_t)slot->height);
@@ -72518,7 +72525,8 @@ static void m11_draw_dm1_wall_ornaments(const M11_GameViewState* state,
                 m11_dm1_note_wall_sensor_draw(cell.mapX, cell.mapY,
                     cell.wallOrnamentSensorThing, spec.viewWallIndex,
                     s_m11_dm1_wall_ornament_host_presentation_receipt
-                        .destinationChangedPixelCount);
+                        .destinationChangedPixelCount,
+                    s_m11_dm1_last_wall_ornament_opaque_writes);
                 if (cell.wallOrnamentSensorThing ==
                         s_m11_dm1_wall_sensor_final_probe.thing &&
                     s_m11_dm1_wall_sensor_final_probe.active == 1 &&

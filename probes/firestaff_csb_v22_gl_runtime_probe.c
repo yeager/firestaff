@@ -1292,8 +1292,15 @@ int main(int argc, char **argv)
         csb_v22_gl_session_close(&session);
         if (composed && bridged) {
             uint64_t bridge_open_start = SDL_GetPerformanceCounter();
+            int saved_variant = profile->variant_id;
+            profile->variant_id = CSB_V1_VARIANT_ST20_EN;
+            composed = !csb_v22_gl_frame_bridge_open(
+                &bridge, 2, profile, initial_palette) &&
+                !bridge.session.state && !bridge.viewport_rgba &&
+                !bridge.page_rgba && SDL_GL_GetCurrentContext() == context;
+            profile->variant_id = saved_variant;
             memset(bridged, 0x5a, frame_bytes);
-            composed = csb_v22_gl_frame_bridge_open(
+            composed = composed && csb_v22_gl_frame_bridge_open(
                 &bridge, 2, profile, initial_palette);
             if (composed && bench_palette)
                 printf("CSB V2.2 original F31 bridge open: %.3fms\n",

@@ -9550,3 +9550,5 @@ GPU probes and Mesa EN compare every output byte with an independently
 expanded page and direct bridge draw, and verify that an invalid palette
 leaves the destination unchanged. M11 presentation and launch admission
 still need to call this handoff in a live session.
+The bridge rejects other CSB editions before allocating resources or
+changing the current GL context, as checked by the same probes.

@@ -38,7 +38,9 @@ int csb_v22_gl_frame_bridge_open(
 {
     int width, height;
     if (!bridge || bridge->session.state || bridge->viewport_rgba || bridge->page_rgba ||
-        scale < 1 || scale > 4 || !profile || !active_palette_rgb6)
+        scale < 1 || scale > 4 || !profile || !active_palette_rgb6 ||
+        (profile->variant_id != CSB_V1_VARIANT_FMTOWNS_EN &&
+         profile->variant_id != CSB_V1_VARIANT_FMTOWNS_JA))
         return 0;
     width = 224 * scale;
     height = 136 * scale;
