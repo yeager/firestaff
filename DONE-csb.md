@@ -10266,11 +10266,13 @@ forward during the attack. Original mode retains the source graphics.
 
 The Blender converter checks the geometry export SHA-256 and simplifies the
 whole surface to preserve continuous normals. It is reproducible with
-fast-simplification. A separately generated Tripo 2K albedo is projected
-from six directions onto a bounded 576 by 384 atlas. The encoder converts
-it to a grayscale table. Runtime colors follow the active F31 palette.
-The renderer estimates tangent normals and roughness from the atlas and
-uses mipmaps for the larger texture. The source does not contain PBR maps.
+fast-simplification. Tripo 2K albedo is projected from six directions
+onto a bounded 576 by 384 atlas. The encoder selects the glTF material's
+base color texture and converts it to a grayscale table. Runtime colors
+follow the active F31 palette. Albedo, tangent normals and roughness now
+come from the same PBR export, using its corresponding UV projection.
+The renderer uses mipmaps for the larger texture. The original game
+graphics do not contain PBR maps.
 Modern linearly filters scene color and detail, while source coverage is
 sampled at the original texel boundaries. Bundled high-resolution shared
 materials and HDR lighting load automatically when available. This also
@@ -10295,7 +10297,11 @@ or eliminate the source resolution limit for objects without authored assets.
 The texture projection can be reproduced with
 `bake_tripo_golem_texture.py` in Blender and
 `encode_tripo_golem_texture.py` with NumPy, Pillow and SciPy. Both check
-the texture export hash. Projection can introduce seams or occlusion
+the texture export hash. The encoder reproduced both the earlier albedo
+and the PBR albedo byte for byte with their respective UV projections.
+The geometry test, CMake build and F31E/J GPU probes passed on hardware
+and Mesa. The probes check direction and attack changes and restoration
+in controlled original scenes. Projection can introduce seams or occlusion
 artifacts around the club and overlapping limbs.
 
 The M11 Modern presenter now renders the dungeon at a minimum of three
