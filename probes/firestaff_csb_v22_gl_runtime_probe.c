@@ -1761,7 +1761,9 @@ int main(int argc, char **argv)
                     uint8_t *row1_frame = (uint8_t *)malloc(frame_bytes);
                     if (!row1_frame) composed = 0;
                     else {
-                        memset(row1_frame, 0x5a, frame_bytes);
+                        /* Non-indexed draws replace only the aperture. Keep
+                         * the same HUD bytes on both sides of the comparison. */
+                        memcpy(row1_frame, frame, frame_bytes);
                         memcpy(evicted_palette, initial_palette,
                                sizeof(evicted_palette));
                         evicted_palette[0][0] ^= 1u;

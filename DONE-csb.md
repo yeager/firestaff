@@ -10135,3 +10135,15 @@ The shared finished iron-door material still applies only to set 0.
 Other sets retain their source-derived albedo and estimated detail.
 Interactive matched emulator review and distinct authored materials for
 the other sets remain open.
+
+## CSB Modern palette benchmark comparison
+
+The optional GL palette benchmark now preserves identical HUD bytes in
+both frames when comparing an evicted material cache entry. Non-indexed
+draws replace only the aperture. Previously the comparison included
+uninitialized-for-this-test HUD content from different capture paths.
+
+The F31E/J benchmark now passes on AMD GL and Mesa, including exact
+row-1 and row-0 restoration after eviction. This verifies the bounded
+palette cycle and cache restoration. It does not measure arbitrary
+palette churn or guarantee frame times on other hardware.
