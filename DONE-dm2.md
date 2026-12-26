@@ -4530,3 +4530,7 @@ the free-slot allocation in `SKWINDOS/dm2bya.cpp:4171-4189`. Focused tests
 check simultaneous creature and message timer identities. An authentic DOS
 save regression checks poison damage with an active wound timer and live
 creature processing. Other timer producers still require an ownership audit.
+
+The actuator event producers also allocate free slots for messages, releases
+and continuations. The actuator unit test now checks two simultaneous
+messages for distinct source slots.
