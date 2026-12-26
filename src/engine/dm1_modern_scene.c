@@ -496,20 +496,22 @@ static float stone_noise(float u,float v,int period,unsigned salt){
 }
 
 static float stone_height(int material,float u,float v){
- float broad=stone_noise(u,v,4,91u+(unsigned)material);
- float grain=stone_noise(u,v,16,157u+(unsigned)material);
- float fine=stone_noise(u,v,32,271u+(unsigned)material);
- float rows=material==0?4.0f:2.0f;
- float yy=v*rows+(broad-0.5f)*0.065f;
+ float broad=stone_noise(u,v,8,91u+(unsigned)material);
+ float grain=stone_noise(u,v,32,157u+(unsigned)material);
+ float fine=stone_noise(u,v,64,271u+(unsigned)material);
+ float rows=material==0?8.0f:4.0f;
+ float yy=v*rows+(broad-0.5f)*0.18f+(grain-0.5f)*0.055f;
  int row=(int)floorf(yy);
- float xx=u*2.0f+((row&1)?0.5f:0.0f)+(grain-0.5f)*0.035f;
+ float rowShift=stone_hash(0,row&((int)rows-1),8,417u)-0.5f;
+ float xx=u*4.0f+((row&1)?0.5f:0.0f)+rowShift*0.38f+
+          (grain-0.5f)*0.12f;
  float fy=yy-floorf(yy),fx=xx-floorf(xx);
  float edge=fminf(fminf(fx,1.0f-fx),fminf(fy,1.0f-fy));
- float joint=stone_smooth(limit(edge/(material==0?0.065f:0.045f),0.0f,1.0f));
- float block=stone_hash((int)floorf(xx)&1,row&((int)rows-1),4,513u+(unsigned)material);
+ float joint=stone_smooth(limit(edge/(material==0?0.080f:0.055f),0.0f,1.0f));
+ float block=stone_hash((int)floorf(xx)&3,row&((int)rows-1),8,513u+(unsigned)material);
  if(material==2)return 0.5f+(grain-0.5f)*0.09f+(fine-0.5f)*0.035f;
- return 0.43f+joint*0.13f+(block-0.5f)*0.055f+
-        (broad-0.5f)*0.10f+(grain-0.5f)*0.055f+(fine-0.5f)*0.025f;
+ return 0.43f+joint*0.13f+(block-0.5f)*0.075f+
+        (broad-0.5f)*0.11f+(grain-0.5f)*0.075f+(fine-0.5f)*0.045f;
 }
 
 typedef struct StoneMaps {
@@ -540,12 +542,16 @@ static void generate_procedural_maps(Dm1ModernScene *scene){
     float dy=heights[((y+1)&(size-1))*size+x]-
              heights[((y-1)&(size-1))*size+x];
     float normal[3]={-dx*3.0f,-dy*3.0f,1.0f};
-    float brightness=limit(0.88f+(height-0.53f)*0.75f,0.65f,1.0f);
+    float mineral=stone_noise((x+0.5f)/size,(y+0.5f)/size,32,1193u);
+    float weather=stone_noise((x+0.5f)/size,(y+0.5f)/size,4,839u);
+    float brightness=limit(0.87f+(height-0.53f)*0.95f+
+                           (mineral-0.5f)*0.12f+(weather-0.5f)*0.10f,0.60f,1.0f);
     float roughness=limit(baseRoughness+(height-0.5f)*0.30f,0.04f,1.0f);
     unit(normal);
     for(c=0;c<3;c++){
-     float tint=material==2&&c==2?0.96f:1.0f;
-     maps.albedo[material][i+c]=(uint8_t)(brightness*tint*255.0f+0.5f);
+     float tint=c==0?0.97f+weather*0.045f:
+                c==2?0.96f+mineral*0.05f:1.0f;
+     maps.albedo[material][i+c]=(uint8_t)(limit(brightness*tint,0.0f,1.0f)*255.0f+0.5f);
      maps.normal[material][i+c]=(uint8_t)(limit(normal[c]*0.5f+0.5f,0.0f,1.0f)*255.0f+0.5f);
      maps.roughness[material][i+c]=(uint8_t)(roughness*255.0f+0.5f);
     }
@@ -734,8 +740,8 @@ static void stone_relief_uv(const Dm1ModernTexture *map,const float n[3],
                             const float view[3],float depth,float *u,float *v){
  float fade=stone_smooth(limit((6.0f-depth)/3.5f,0.0f,1.0f));
  float facing=fmaxf(0.25f,dot(n,view));
- float du=(fabsf(n[0])>0.5f?view[2]:view[0])*0.035f*fade/facing;
- float dv=(fabsf(n[1])>0.5f?view[2]:view[1])*0.035f*fade/facing;
+ float du=(fabsf(n[0])>0.5f?view[2]:view[0])*0.0175f*fade/facing;
+ float dv=(fabsf(n[1])>0.5f?view[2]:view[1])*0.0175f*fade/facing;
  float startU=*u,startV=*v,previousGap=0.0f;
  uint8_t sample[4];
  for(int step=0;step<=8;step++){
@@ -761,10 +767,12 @@ static void shade(const Dm1ModernScene *s,unsigned id,const float geometryN[3],
                   EnvironmentDiffuseCache *environmentCache,
                   const Dm1ModernMaterial *override,const float *emissive){
  const Dm1ModernMaterial *m=override?override:&s->materials[id];
- if(s->sourceSmoothSurfaces&&depth<6.0f&&!override&&
+ int stone=!override&&
     ((id==0u&&m->albedo.rgba8==s->proceduralAlbedo[0])||
      (id==1u&&m->albedo.rgba8==s->proceduralAlbedo[1])||
-     (id==7u&&m->albedo.rgba8==s->proceduralAlbedo[0])))
+     (id==7u&&m->albedo.rgba8==s->proceduralAlbedo[0]));
+ if(stone){u*=0.5f;v*=0.5f;}
+ if(s->sourceSmoothSurfaces&&depth<6.0f&&stone)
   stone_relief_uv(&m->albedo,geometryN,view,depth,&u,&v);
  uint8_t albedoSample[4],roughnessSample[4],normalSample[4];
  int smooth=(id==0u||id==1u||id==7u||(s->sourceSmoothSurfaces&&id==12u));

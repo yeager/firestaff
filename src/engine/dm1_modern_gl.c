@@ -326,7 +326,7 @@ static const char fragment_shader[]=
  " pixel.y=int(viewportSize.y)-1-pixel.y;return pixel/max(1,int(viewportSize.x)/224);}\n"
  "vec2 stoneRelief(vec2 uv,vec3 n,vec3 view,float layer){\n"
  " vec2 gx=dFdx(uv),gy=dFdy(uv);float facing=max(0.25,dot(n,view));\n"
- " vec2 delta=vec2(abs(n.x)>0.5?view.z:view.x,abs(n.y)>0.5?view.z:view.y)*0.035*(1.0-smoothstep(2.5,6.0,vDepth))/facing;\n"
+ " vec2 delta=vec2(abs(n.x)>0.5?view.z:view.x,abs(n.y)>0.5?view.z:view.y)*0.0175*(1.0-smoothstep(2.5,6.0,vDepth))/facing;\n"
  " float previousGap=0.0;\n"
  " for(int i=0;i<=8;i++){float d=float(i)/8.0;vec2 p=uv-delta*d;\n"
  "  float h=textureGrad(albedoMaps,vec3(p,layer),gx,gy).a;\n"
@@ -367,6 +367,7 @@ static const char fragment_shader[]=
  " if(sourceSmoothSurfaces==1)uv=abs(n.x)>0.5?vec2(vWorldPosition.z,vWorldPosition.y+0.5):vec2(vWorldPosition.x,vWorldPosition.y+0.5);}}\n"
  " vec3 v=normalize(vec3(cameraXZ.x-vWorldPosition.x,-vWorldPosition.y,cameraXZ.y-vWorldPosition.z));\n"
  " float layer=(sourceMaterial==7.0||(sourceSmoothSurfaces==1&&ornamentSample.a>0.5))?0.0:sourceMaterial;\n"
+ " if(vSpriteLayer== -1.0&&(int(sourceMaterial)==0||int(sourceMaterial)==1||int(sourceMaterial)==7)&&(stoneReliefMask&(1<<int(sourceMaterial)))!=0)uv*=0.5;\n"
  " if(sourceSmoothSurfaces==1&&vDepth<6.0&&vSpriteLayer== -1.0&&(int(sourceMaterial)==0||int(sourceMaterial)==1||int(sourceMaterial)==7)){\n"
  "  if((stoneReliefMask&(1<<int(sourceMaterial)))!=0)uv=stoneRelief(uv,n,v,layer); }\n"
  " vec4 albedoSample=texture(albedoMaps,vec3(uv,layer));\n"
@@ -852,9 +853,9 @@ int dm1_modern_gl_create(Dm1ModernGl *backend,int width,int height){
  s->normal=make_texture(&s->gl,width,height,GL_RGBA16F,GL_RGBA,GL_FLOAT);
  s->velocity=make_texture(&s->gl,width,height,GL_RG16F,GL_RG,GL_FLOAT);
  s->depth=make_texture(&s->gl,width,height,GL_DEPTH_COMPONENT32F,GL_DEPTH_COMPONENT,GL_FLOAT);
- s->albedoArray=make_texture_array(&s->gl,DM1_MODERN_MATERIAL_CAPACITY,64);
- s->normalArray=make_texture_array(&s->gl,DM1_MODERN_MATERIAL_CAPACITY,64);
- s->roughnessArray=make_texture_array(&s->gl,DM1_MODERN_MATERIAL_CAPACITY,64);
+ s->albedoArray=make_texture_array(&s->gl,DM1_MODERN_MATERIAL_CAPACITY,DM1_MODERN_SURFACE_TILE_SIZE);
+ s->normalArray=make_texture_array(&s->gl,DM1_MODERN_MATERIAL_CAPACITY,DM1_MODERN_SURFACE_TILE_SIZE);
+ s->roughnessArray=make_texture_array(&s->gl,DM1_MODERN_MATERIAL_CAPACITY,DM1_MODERN_SURFACE_TILE_SIZE);
  s->spriteArray=make_texture_array(&s->gl,DM1_MODERN_PRIMITIVE_CAPACITY,256);
  s->meshDetail=make_mesh_detail(&s->gl);
  s->gl.BindTexture(GL_TEXTURE_2D_ARRAY,s->spriteArray);
@@ -939,7 +940,8 @@ int dm1_modern_gl_upload_materials(Dm1ModernGl *backend,
  GlState *state;
  GlApi *g;
  GLuint arrays[3];
- uint8_t surface[64*64*4];
+ enum { SIDE=DM1_MODERN_SURFACE_TILE_SIZE };
+ uint8_t surface[SIDE*SIDE*4];
  int kind,id,x,y,c;
  if(!backend||!backend->state||!scene||!SDL_GL_GetCurrentContext())return 0;
  state=(GlState *)backend->state;g=&state->gl;
@@ -966,10 +968,10 @@ int dm1_modern_gl_upload_materials(Dm1ModernGl *backend,
    int rough=(int)(m->roughness*255.0f+0.5f);
    if(rough<0)rough=0;
    if(rough>255)rough=255;
-   for(y=0;y<64;y++)for(x=0;x<64;x++){
-    uint8_t *pixel=surface+(y*64+x)*4;
+   for(y=0;y<SIDE;y++)for(x=0;x<SIDE;x++){
+    uint8_t *pixel=surface+(y*SIDE+x)*4;
     if(valid){
-     int sx=x*source->width/64,sy=y*source->height/64;
+     int sx=x*source->width/SIDE,sy=y*source->height/SIDE;
      const uint8_t *sample=source->rgba8+(size_t)sy*source->strideBytes+sx*4;
      for(c=0;c<4;c++)pixel[c]=sample[c];
     }else{
@@ -979,7 +981,7 @@ int dm1_modern_gl_upload_materials(Dm1ModernGl *backend,
      pixel[3]=255;
     }
    }
-   g->TexSubImage3D(GL_TEXTURE_2D_ARRAY,0,0,0,id,64,64,1,
+   g->TexSubImage3D(GL_TEXTURE_2D_ARRAY,0,0,0,id,SIDE,SIDE,1,
                     GL_RGBA,GL_UNSIGNED_BYTE,surface);
   }
   /* Filter material detail over its screen footprint to prevent distant
