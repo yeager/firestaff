@@ -101,5 +101,19 @@ corner filtering, with the same wall and material checks as the hook.
 
 The fully lit map 0 probe at (9, 12) facing east checks all 522 opaque
 samples, including 178 metal and 263 timber samples. At 4× the filter
-touches 39 native samples on 13 corners. The side graphic G271, the
-separate G280 iron ring and fallback rendering remain unchanged.
+touches 39 native samples on 13 corners. The side graphic G271 and
+fallback rendering remain unchanged.
+
+## Front iron ring
+
+The 20×28 G280 ring has no timber backing. The native image uses
+black for both the loop and the offset shadow. The metal treatment
+includes colors 1, 2, 13 and 15 and only those black samples with
+four opaque axial neighbours. Grey and exposed black samples retain
+their existing wall lighting. This is a conservative interpretation of
+the original palette. Full-size corner filtering starts on row 9.
+
+The map 5 probe at (28, 22) facing east checks all 280 opaque samples,
+including 196 metal samples. The inward filter covers 30 convex
+corners, or 90 native samples at 4×. The central transparent opening
+and side graphic G279 are unchanged.

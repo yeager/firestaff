@@ -1,3 +1,9 @@
+## Modern iron wall ring
+
+Verified PC34 G280 at map 5 (28, 22) facing east. The CPU and GL probes
+preserve the complete 280-sample mask. The guarded edge pass softens
+the exposed loop while keeping the open center intact.
+
 ## Modern wood-mounted ring
 
 On map 0 at (9, 12) facing east, the PC34 G272 CPU and GL probes

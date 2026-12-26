@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Add metal highlights and a smoother outline to the front iron wall
+  ring on supported Modern DM1 PC34 views.
+
 - Shade the front ring and wooden mount separately in Modern DM1
   and soften the exposed curve on supported PC34 views.
 

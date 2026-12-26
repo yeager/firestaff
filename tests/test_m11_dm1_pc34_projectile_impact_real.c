@@ -836,7 +836,8 @@ static int probe_wall_ornaments(M11_GameViewState *s)
     } fittings[]={
         {4,28,10,332,92,52,66,38,1618,414,721,444},
         {0,11, 6,268,28,28,98,36, 490,152,285, 24},
-        {0, 9,12,272,28,26,98,37, 522,178,263, 39}
+        {0, 9,12,272,28,26,98,37, 522,178,263, 39},
+        {5,28,22,280,20,28,102,36,280,196,  0, 90}
     };
     int poses=4;
     if(!getenv("FIRESTAFF_DM1_WALL_LUMINANCE_PROBE")&&
@@ -890,6 +891,13 @@ static int probe_wall_ornaments(M11_GameViewState *s)
                         (sy==5||sy==6||sy==15||sy==16);
                     wood=c==3||c==5||c==8;
                     metal=c==0||(c==12&&screw)||(metal&&(c!=2||(sy!=3&&sy!=18)));
+                }else if(graphic==280u){
+                    wood=0;
+                    /* Verify black iron against the original C10 holes,
+                     * including the opening through the middle of the ring. */
+                    if(c==0&&sx>0&&sx<19&&sy>0&&sy<27)
+                        metal=rgba[4*(at-1)+3]&&rgba[4*(at+1)+3]&&
+                              rgba[4*(at-224)+3]&&rgba[4*(at+224)+3];
                 }
                 if((rgba[4*at+3]!=0)!=(c!=10)||
                    (bevel[at]<254u)!=metal||(bevel[at]==254u)!=wood)return 0;

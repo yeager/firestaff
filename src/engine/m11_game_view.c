@@ -72113,7 +72113,8 @@ static int m11_wall_fitting_supported(const M11_AssetSlot *slot)
 {
     return (slot->graphicIndex == 332u && slot->width == 92 && slot->height == 52) ||
            (slot->graphicIndex == 268u && slot->width == 28 && slot->height == 28) ||
-           (slot->graphicIndex == 272u && slot->width == 28 && slot->height == 26);
+           (slot->graphicIndex == 272u && slot->width == 28 && slot->height == 26) ||
+           (slot->graphicIndex == 280u && slot->width == 20 && slot->height == 28);
 }
 
 /* Read the native image before F0129 palette reduction. G332 uses
@@ -72135,6 +72136,13 @@ static int m11_wall_fitting_height(const M11_AssetSlot *slot, int x, int y)
         if (c == 2u && (y == 3 || y == 18)) return 0;
         if (c == 12u) return (x == 3 || x == 4 || x == 24 || x == 25) &&
                              (y == 5 || y == 6 || y == 15 || y == 16);
+    } else if (slot->graphicIndex == 280u && c == 0u) {
+        /* G280 uses black for both the iron and its offset shadow.
+         * Only lift black samples surrounded by opaque native texels.
+         * Leave the exposed black fringe and C12 shading on the wall. */
+        const uint8_t *p = slot->pixels + y * 20 + x;
+        return x > 0 && x < 19 && y > 0 && y < 27 &&
+            p[-1] != 10u && p[1] != 10u && p[-20] != 10u && p[20] != 10u;
     }
     return c == 1u || c == 2u || c == 13u || c == 15u;
 }
@@ -72149,7 +72157,8 @@ static uint8_t m11_wall_fitting_bevel(const M11_AssetSlot *slot, int x, int y,
         if (slot->graphicIndex == 268u || slot->graphicIndex == 272u)
             return c == 3u || c == 5u || (slot->graphicIndex == 272u && c == 8u) ?
                 254u : 255u;
-        return y >= 6 && y <= 16 && (c == 3u || c == 5u || c == 12u) ?
+        return slot->graphicIndex == 332u && y >= 6 && y <= 16 &&
+            (c == 3u || c == 5u || c == 12u) ?
             254u : 255u;
     }
     /* Sobel gradient in native space, including clipped neighbours. */
@@ -72231,6 +72240,7 @@ static void m11_pc_ornament_blit(void* user, const void* source, void* destinati
                     r->width == r->slot->width && r->height == r->slot->height &&
                     (r->slot->graphicIndex != 268u || iy >= 20u) &&
                     (r->slot->graphicIndex != 272u || iy >= 19u) &&
+                    (r->slot->graphicIndex != 280u || iy >= 9u) &&
                     s_m11_dm1_modern_static_ownership.pixels[at] == 1u;
             }
             m11_dm1_modern_static_object_pixel(r->state, xyz[0] + x,
