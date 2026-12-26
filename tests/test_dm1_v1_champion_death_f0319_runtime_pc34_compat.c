@@ -120,13 +120,6 @@ static void test_surviving_party_death_route(void)
     M11_GameView_Init(&state);
     seed_world(&state, &dungeon, &things, weapons, junks, maps,
                square_first_things, weapon_raw, junk_raw);
-    /* A different, living champion owns the open spell area. */
-    state.dm1SpellCasting.magicCasterIndex = 1;
-    state.dm1SpellCasting.input[1].symbols[0] = 96;
-    state.dm1SpellCasting.input[1].symbolStep = 1;
-    state.spellBuffer.runes[0] = 96;
-    state.spellBuffer.runeCount = 1;
-    state.spellRuneRow = 1;
     M11_GameView_ProbeCheckPartyDeath(&state);
 
     bones = thing_id(THING_TYPE_JUNK, 1, 2);
@@ -146,16 +139,45 @@ static void test_surviving_party_death_route(void)
           "F0319 clears wounds and poison");
     CHECK(state.inventoryPanelActive == 0,
           "F0319 clears dead champion inventory ownership");
-    CHECK(state.spellPanelOpen == 1 &&
-              state.dm1SpellCasting.magicCasterIndex == 1 &&
-              state.spellBuffer.runeCount == 1 && state.spellBuffer.runes[0] == 96 &&
-              state.spellRuneRow == 1 &&
-              state.dm1SpellCasting.input[1].symbols[0] == 96,
-          "F0319 preserves the surviving caster's spell area and symbols");
     CHECK(state.world.party.activeChampionIndex == 1,
           "F0319 selects the first surviving champion as leader");
     CHECK(state.partyDead == 0 && state.world.partyDead == 0,
           "a surviving champion prevents the party-dead flag");
+}
+
+static void test_living_caster_keeps_spell_area(void)
+{
+    static M11_GameViewState state;
+    static struct DungeonDatState_Compat dungeon;
+    static struct DungeonThings_Compat things;
+    static struct DungeonWeapon_Compat weapons[2];
+    static struct DungeonJunk_Compat junks[2];
+    static struct DungeonMapDesc_Compat maps[1];
+    static unsigned short square_first_things[1];
+    static unsigned char weapon_raw[8];
+    static unsigned char junk_raw[8];
+
+    M11_GameView_Init(&state);
+    seed_world(&state, &dungeon, &things, weapons, junks, maps,
+               square_first_things, weapon_raw, junk_raw);
+    /* The survivor owns both the leader hand and the selected spell area. */
+    state.world.party.activeChampionIndex = 1;
+    state.inventoryPanelActive = 0;
+    state.dm1SpellCasting.magicCasterIndex = 1;
+    state.dm1SpellCasting.input[1].symbols[0] = 96;
+    state.dm1SpellCasting.input[1].symbolStep = 1;
+    state.spellBuffer.runes[0] = 96;
+    state.spellBuffer.runeCount = 1;
+    state.spellRuneRow = 1;
+    M11_GameView_ProbeCheckPartyDeath(&state);
+
+    CHECK(state.spellPanelOpen == 1 &&
+              state.dm1SpellCasting.magicCasterIndex == 1 &&
+              state.spellBuffer.runeCount == 1 && state.spellBuffer.runes[0] == 96 &&
+              state.spellRuneRow == 1 &&
+              state.dm1SpellCasting.input[1].symbols[0] == 96 &&
+              state.dm1SpellCasting.input[1].symbolStep == 1,
+          "F0319 preserves the surviving caster's spell area and symbols");
 }
 
 static void test_last_champion_sets_party_dead(void)
@@ -185,6 +207,7 @@ static void test_last_champion_sets_party_dead(void)
 int main(void)
 {
     test_surviving_party_death_route();
+    test_living_caster_keeps_spell_area();
     test_last_champion_sets_party_dead();
     if (g_failures != 0) {
         fprintf(stderr, "DM1-002 failed with %d assertion(s)\n", g_failures);
