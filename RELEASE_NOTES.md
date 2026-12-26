@@ -191,6 +191,8 @@
 - Preserve reviewed non-weapon floor meshes alongside source-owned creatures in supported partial Modern DM1 scenes.
 
 - Preserve verified volumetric DM1 creatures in supported partial Modern scenes, with source-writer occlusion and original-pixel fallback for unsupported scenes.
+- Apply shared PBR materials to every CSB Modern door set and stabilize texture filtering.
+
 - Use Tripo PBR normal and roughness maps for the CSB Modern Stone Golem.
 
 - Extend shared Bob and imported geometry to seven more CSB Modern

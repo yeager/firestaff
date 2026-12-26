@@ -85,7 +85,7 @@ typedef struct CSB_V22_GLState {
     GLuint vao, vbo;
     GLuint albedo, detail, environment, irradiance, brdf_lut;
     GLuint shared_maps[3];
-    GLfloat shared_rects[5][4];
+    GLfloat shared_rects[11][4];
     int shared_ready;
     CSB_V22_GLActorTexture actor_textures[CSB_V22_GL_MAX_ACTORS];
     uint64_t actor_texture_epoch, actor_texture_uploads;
@@ -133,7 +133,7 @@ static const char scene_fragment_source[] =
     "uniform sampler2D diffuse_irradiance;\n"
     "uniform sampler2D brdf_lut;\n"
     "uniform sampler2DArray shared_color,shared_normal,shared_orm;\n"
-    "uniform vec4 shared_rects[5]; uniform int shared_enabled,source_mask;\n"
+    "uniform vec4 shared_rects[11]; uniform int shared_enabled,source_mask;\n"
     "uniform float material_metallic;\n"
     "uniform float atmosphere_density,reflection_blur,diffuse_ibl_strength,integrated_reflection;\n"
     "uniform float environment_turn;\n"
@@ -154,20 +154,21 @@ static const char scene_fragment_source[] =
     "if(coverage<0.5)discard;\n"
     "vec3 albedo=source.rgb;\n"
     "vec4 detail=texture(detail_atlas,uv);\n"
-    "float metal=material_metallic,ao=1.0;\n"
-    "if(shared_enabled!=0){for(int i=0;i<5;i++){vec4 r=shared_rects[i];"
+    "float metal=material_metallic,ao=1.0;vec2 uv_dx=dFdx(uv),uv_dy=dFdy(uv);\n"
+    "if(shared_enabled!=0){for(int i=0;i<11;i++){vec4 r=shared_rects[i];"
     "if(all(greaterThanEqual(uv,r.xy))&&all(lessThanEqual(uv,r.zw))){"
-    "vec2 p=(uv-r.xy)/max(r.zw-r.xy,vec2(0.000001));"
-    "float layer=i==4?3.0:float(i);"
-    "vec3 stone=texture(shared_color,vec3(p,layer)).rgb;"
+    "vec2 extent=max(r.zw-r.xy,vec2(0.000001));vec2 p=(uv-r.xy)/extent;"
+    "vec2 gx=uv_dx/extent,gy=uv_dy/extent;"
+    "float layer=i<3?float(i):3.0;"
+    "vec3 stone=textureGrad(shared_color,vec3(p,layer),gx,gy).rgb;"
     "vec3 weights=vec3(0.2126,0.7152,0.0722);"
     "float source_luma=dot(source.rgb,weights);"
     "vec3 tint=mix(vec3(1.0),source.rgb/max(source_luma,0.001),"
     "smoothstep(0.01,0.08,source_luma));"
     "float palette_weight=i<3?0.9:0.35;"
     "albedo=mix(stone,dot(stone,weights)*tint,palette_weight);"
-    "vec3 orm=texture(shared_orm,vec3(p,layer)).rgb;"
-    "detail=vec4(texture(shared_normal,vec3(p,layer)).rgb,orm.g);"
+    "vec3 orm=textureGrad(shared_orm,vec3(p,layer),gx,gy).rgb;"
+    "detail=vec4(textureGrad(shared_normal,vec3(p,layer),gx,gy).rgb,orm.g);"
     "ao=orm.r;metal=orm.b;break;}}}\n"
     "vec3 n0=normalize(world_normal);\n"
     "vec3 dpdx=dFdx(world_pos),dpdy=dFdy(world_pos);\n"
@@ -410,17 +411,20 @@ int csb_v22_gl_renderer_load_shared_dungeon(
     static const char *channels[] = {"basecolor", "normal_opengl", "orm"};
     static const int surfaces[] = {CSB_V22_F31_FLOOR_SET0,
         CSB_V22_F31_CEILING_SET0, CSB_V22_F31_WALL_D1C_SET0,
-        CSB_V22_F31_DOOR_D1C_SET0, CSB_V22_F31_DOOR_DESTROYED_D1C_SET0};
+        CSB_V22_F31_DOOR_D1C_SET0, CSB_V22_F31_DOOR_DESTROYED_D1C_SET0,
+        CSB_V22_F31_DOOR_D1C_SET1, CSB_V22_F31_DOOR_D1C_SET2,
+        CSB_V22_F31_DOOR_D1C_SET3, CSB_V22_F31_DOOR_DESTROYED_D1C_SET1,
+        CSB_V22_F31_DOOR_DESTROYED_D1C_SET2, CSB_V22_F31_DOOR_DESTROYED_D1C_SET3};
     CSB_V22_GLState *state;
     CSB_V22_GLHostBindings host;
     GLuint maps[3] = {0};
-    GLfloat bounds[5][4];
+    GLfloat bounds[11][4];
     GLint alignment, row_length, skip_rows, skip_pixels, unpack_buffer;
     GLfloat anisotropy = 1.0f;
     int ok = 0;
     if (!renderer || !(state = (CSB_V22_GLState *)renderer->state) ||
         !directory || !directory[0] || !rects) return 0;
-    for (int i = 0; i < 5; ++i) {
+    for (int i = 0; i < 11; ++i) {
         const CSB_V22_AtlasRect *r = &rects[surfaces[i]];
         if (!(r->u0 >= 0 && r->v0 >= 0 && r->u1 > r->u0 &&
               r->v1 > r->v0 && r->u1 <= 1 && r->v1 <= 1)) return 0;
@@ -1440,7 +1444,7 @@ static int draw_internal(
     glUniform1f(glGetUniformLocation(state->scene_program, "material_metallic"), 0);
     if (state->shared_ready)
         glUniform4fv(glGetUniformLocation(state->scene_program, "shared_rects"),
-                     5, &state->shared_rects[0][0]);
+                     11, &state->shared_rects[0][0]);
     glUniform1f(glGetUniformLocation(state->scene_program,
                                     "atmosphere_density"),
                 state->atmosphere_density);

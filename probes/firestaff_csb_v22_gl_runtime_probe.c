@@ -457,19 +457,84 @@ int main(int argc, char **argv)
         const char *shared_dir = getenv("FIRESTAFF_CSB_PBR_TEST_DIR");
         if (shared_dir && shared_dir[0]) {
             if (!csb_v22_gl_renderer_load_shared_dungeon(
-                    &renderer, shared_dir, material->rects) ||
-                !csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
+                    &renderer, shared_dir, material->rects)) {
+                fprintf(stderr, "Shared PBR load failed\n"); goto cleanup;
+            }
+            if (!csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
                     second, pixels, WIDTH * 4) ||
                 memcmp(first, second, pixels) == 0 ||
-                !write_capture(getenv("FIRESTAFF_CSB_PBR_CAPTURE"), second))
-                goto cleanup;
+                !write_capture(getenv("FIRESTAFF_CSB_PBR_CAPTURE"), second)) {
+                fprintf(stderr, "Shared PBR render failed\n"); goto cleanup;
+            }
             memcpy(saved, second, pixels);
+            if (!csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
+                    second, pixels, WIDTH * 4)) goto cleanup;
+            if (memcmp(saved, second, pixels) != 0) {
+                size_t changed = 0;
+                for (size_t k = 0; k < pixels; k += 4) changed += memcmp(saved+k, second+k, 3) != 0;
+                fprintf(stderr, "Shared consecutive frames changed %zu pixels\n", changed);
+                goto cleanup;
+            }
             if (csb_v22_gl_renderer_load_shared_dungeon(
                     &renderer, "missing-shared-pbr-directory", material->rects) ||
                 !csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
                     second, pixels, WIDTH * 4) ||
-                memcmp(saved, second, pixels) != 0) goto cleanup;
-            csb_v22_gl_renderer_unload_shared_dungeon(&renderer);
+                memcmp(saved, second, pixels) != 0) {
+                fprintf(stderr, "Shared PBR failed-load retention mismatch\n"); goto cleanup;
+            }
+            /* Exercise every door material rectangle, including destroyed
+             * variants, with a source-covered texel on the scene geometry. */
+            {
+                static const int doors[] = {3, 7, 8, 9, 10, 11, 12, 13};
+                CSB_V22_DrawPacket *remapped = malloc(sizeof(*remapped));
+                uint8_t *frames = malloc(pixels * 8u);
+                float uv[8][2];
+                int ok = remapped && frames;
+                if (!ok) fprintf(stderr, "Door probe allocation failed\n");
+                if (ok) {
+                    memcpy(remapped, &packet, sizeof(*remapped));
+                    for (int d = 0; d < 8 && ok; ++d) {
+                        const CSB_V22_AtlasRect *r = &material->rects[doors[d]];
+                        int x0 = (int)lroundf(r->u0*512 - 0.5f);
+                        int y0 = (int)lroundf(r->v0*512 - 0.5f);
+                        int found = 0;
+                        for (int y = y0; y < y0+r->height && !found; ++y)
+                            for (int x = x0; x < x0+r->width; ++x)
+                                if (material->albedo_rgba[(y*512+x)*4+3]) {
+                                    uv[d][0] = (x+0.5f)/512;
+                                    uv[d][1] = (y+0.5f)/512;
+                                    found = 1;
+                                    break;
+                                }
+                        if (!found) { fprintf(stderr, "Door %d has no covered texel\n", d); ok = 0; break; }
+                        for (int v = 0; v < remapped->vertex_count; ++v) {
+                            remapped->vertices[v*8+3] = uv[d][0];
+                            remapped->vertices[v*8+4] = uv[d][1];
+                        }
+                        ok = csb_v22_gl_renderer_draw(&renderer, remapped,
+                            view_projection, frames+pixels*d, pixels, WIDTH*4);
+                        if (!ok) fprintf(stderr, "Door %d shared draw rejected\n", d);
+                    }
+                }
+                csb_v22_gl_renderer_unload_shared_dungeon(&renderer);
+                for (int d = 0; d < 8 && ok; ++d) {
+                    size_t changed = 0;
+                    for (int v = 0; v < remapped->vertex_count; ++v) {
+                        remapped->vertices[v*8+3] = uv[d][0];
+                        remapped->vertices[v*8+4] = uv[d][1];
+                    }
+                    ok = csb_v22_gl_renderer_draw(&renderer, remapped,
+                        view_projection, second, pixels, WIDTH*4);
+                    if (!ok) fprintf(stderr, "Door %d source draw rejected\n", d);
+                    if (ok) for (size_t k = 0; k < pixels; k += 4)
+                        changed += memcmp(frames+pixels*d+k, second+k, 3) != 0;
+                    if (changed < 100) { fprintf(stderr, "Door %d PBR changed %zu pixels\n", d, changed); ok = 0; }
+                }
+                free(frames);
+                free(remapped);
+                if (!ok) goto cleanup;
+                puts("CSB shared PBR: all eight door rectangles mapped.");
+            }
             if (!csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
                     second, pixels, WIDTH * 4) ||
                 memcmp(first, second, pixels) != 0) goto cleanup;

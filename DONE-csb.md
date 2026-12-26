@@ -1,3 +1,17 @@
+## CSB door PBR coverage
+
+All four intact and four destroyed F31 door sets now use the shared
+iron-door PBR material. Explicit texture gradients keep mip selection
+stable across the per-fragment atlas selection. The original source
+coverage and color tint remain in use.
+
+The optional GPU probe remaps scene geometry to a covered texel in each
+door rectangle and checks the shared material changes the result.
+English and Japanese passed on hardware and Mesa, including consecutive
+frame stability, failed-load retention and source restoration. This
+synthetic coverage check does not establish matched visual quality for
+every natural door encounter.
+
 ## CSB Stone Golem PBR detail
 
 Modern samples the projected Tripo tangent normal and roughness maps for
