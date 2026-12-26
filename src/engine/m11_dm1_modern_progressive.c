@@ -648,22 +648,41 @@ int M11_Dm1ModernProgressiveComposeAtScale(const M11_GameViewState *view,
      * native output scale as the full Modern presenter. */
     if(!M11_Render_ExpandEpxIndexedRGBA(indexed,320,200,base,BASE_W*4))
         return 0;
-    for(int y=0;y<OUT_H;y++)for(int x=0;x<OUT_W;x++)
-        memcpy(rgba+((size_t)y*OUT_W+(unsigned)x)*4u,
-               base+((size_t)(y/(SCALE/2))*BASE_W+(unsigned)(x/(SCALE/2)))*4u,4u);
+    /* Expand each HUD row once, then copy it to the remaining rows.
+     * This avoids per-pixel division on large drawables. */
+    const int repeat=SCALE/2;
+    for(int y=0;y<BASE_H;y++){
+        uint8_t *row=rgba+(size_t)y*repeat*OUT_W*4u;
+        const uint8_t *src=base+(size_t)y*BASE_W*4u;
+        for(int x=0;x<BASE_W;x++)
+            for(int k=0;k<repeat;k++)
+                memcpy(row+(x*repeat+k)*4u,src+x*4u,4u);
+        for(int k=1;k<repeat;k++)
+            memcpy(row+(size_t)k*OUT_W*4u,row,(size_t)OUT_W*4u);
+    }
     progressive_source_epx(sourceEpx,owner,indexed);
-    for(int y=0;y<H;y++)for(int x=0;x<W;x++){
-        size_t src=(size_t)(y/SCALE)*SOURCE_W+(unsigned)(x/SCALE);
-        size_t dst=((size_t)(y+VIEW_Y*SCALE)*OUT_W+(unsigned)x)*4u;
-        if(doorPresented && doorWriters[src] && ids[(size_t)y*W+x]==15u)
-            memcpy(rgba+dst,doorViewport+((size_t)y*W+(unsigned)x)*4u,4u);
-        else if(owner[src] || (creatureWriters[src] &&
-           creatureBound[creatureWriters[src]-1u]) ||
-           (itemWriters[src] && itemBound[itemWriters[src]-1u])) memcpy(rgba+dst,viewport+((size_t)y*W+(unsigned)x)*4u,4u);
-        else {
-            unsigned index=sourceEpx[(size_t)(y/(SCALE/2))*(SOURCE_W*2)+(unsigned)(x/(SCALE/2))];
-            memcpy(rgba+dst,palette[index],3u);
-            rgba[dst+3u]=255u;
+    for(int y=0;y<H;y++){
+        size_t sourceRow=(size_t)(y/SCALE)*SOURCE_W;
+        const uint8_t *epx=sourceEpx+(size_t)(y/repeat)*SOURCE_W*2u;
+        uint8_t *dst=rgba+(size_t)(y+VIEW_Y*SCALE)*OUT_W*4u;
+        size_t row=(size_t)y*W;
+        for(int sx=0;sx<SOURCE_W;sx++){
+            size_t src=sourceRow+(unsigned)sx;
+            int owned=owner[src] || (creatureWriters[src] &&
+                creatureBound[creatureWriters[src]-1u]) ||
+                (itemWriters[src] && itemBound[itemWriters[src]-1u]);
+            for(int k=0;k<SCALE;k++){
+                size_t at=row+(unsigned)(sx*SCALE+k);
+                uint8_t *pixel=dst+(sx*SCALE+k)*4u;
+                if(doorPresented && doorWriters[src] && ids[at]==15u)
+                    memcpy(pixel,doorViewport+at*4u,4u);
+                else if(owned)memcpy(pixel,viewport+at*4u,4u);
+                else {
+                    unsigned index=epx[sx*2+(k>=repeat)];
+                    memcpy(pixel,palette[index],3u);
+                    pixel[3]=255u;
+                }
+            }
         }
     }
     if(drawMask)for(unsigned i=0;i<M11_DM1_CREATURE_DRAW_MAX;i++)
