@@ -9818,7 +9818,8 @@ wall. Natural timing and complex overlaps remain unverified.
 
 F0676/F0677 select C702/C703 for outer D3 and F0678/F0679
 select C707/C708 for outer D2. The isolated compositor now draws
-their source-sized masked fields. Outer D2 does not draw F0115
+their source-sized masked fields, including simultaneous outer D2
+teleporters in disjoint zones. Outer D2 does not draw F0115
 objects or fluxcages. Outer D3 supports a fluxcage followed by
 a teleporter in the same square.
 

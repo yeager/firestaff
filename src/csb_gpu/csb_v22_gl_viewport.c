@@ -963,7 +963,8 @@ int csb_v22_gl_viewport_draw(
     int d0_side_teleporter = 0, d0_side_fluxcage = 0;
     int d2c_teleporter, d2c_fluxcage = 0;
     int d2_side_teleporter = 0, d2_side_fluxcage = 0;
-    int d3_teleporter = 0, d3_fluxcage = 0, d2_outer_teleporter = 0;
+    int d3_teleporter = 0, d3_fluxcage = 0;
+    int d2_outer_teleporters = 0; /* Bits 0 and 1 select D2L2 and D2R2. */
     CSB_V22_GLActorDraw actor_draws[CSB_V22_GL_MAX_ACTORS];
     CSB_V22_LiveMaterialF31 *next = NULL;
     const CSB_V22_LiveMaterialF31 *material;
@@ -1196,12 +1197,12 @@ int csb_v22_gl_viewport_draw(
     for (int square = 9; square <= 10; ++square)
         if (snapshot.cells[square].square_type == 5 &&
             (snapshot.cells[square].raw_square & 12) == 12) {
-            if (d2_outer_teleporter) return reject_frame(state);
-            d2_outer_teleporter = square;
+            d2_outer_teleporters |= 1 << (square - 9);
         }
-    if (d2_outer_teleporter) {
+    if (d2_outer_teleporters) {
         for (int i = 0; i <= 10; ++i)
-            if (i != d2_outer_teleporter && snapshot.cells[i].square_type != 1)
+            if (!(i >= 9 && (d2_outer_teleporters & (1 << (i - 9)))) &&
+                snapshot.cells[i].square_type != 1)
                 return reject_frame(state);
         for (int i = 0; i < drawable_things.count; ++i)
             if (drawable_things.items[i].view_square <= 10)
@@ -1235,7 +1236,7 @@ int csb_v22_gl_viewport_draw(
         if (d0c_count || d0c_teleporter || d0_side_teleporter || d0_side_fluxcage ||
             d1c_teleporter || d1c_fluxcage || d1_side_teleporter || d1_side_fluxcage ||
             d2c_teleporter || d2c_fluxcage || d2_side_teleporter || d2_side_fluxcage ||
-            d2_outer_teleporter)
+            d2_outer_teleporters)
             return reject_frame(state);
     }
     /* These fields are composited from F0133 below. Remove the provisional
@@ -1254,7 +1255,8 @@ int csb_v22_gl_viewport_draw(
                  (d2c_teleporter && current_quad->source_square == 6) ||
                  (d2_side_teleporter && current_quad->source_square == d2_side_teleporter) ||
                  (d3_teleporter && current_quad->source_square == d3_teleporter) ||
-                 (d2_outer_teleporter && current_quad->source_square == d2_outer_teleporter)))
+                 (current_quad->source_square >= 9 && current_quad->source_square <= 10 &&
+                  (d2_outer_teleporters & (1 << (current_quad->source_square - 9))))))
                 continue;
             mesh.quads[kept++] = *current_quad;
         }
@@ -1263,18 +1265,21 @@ int csb_v22_gl_viewport_draw(
     if (d0c_count || d0c_teleporter || d1c_teleporter || d1c_fluxcage ||
         d1_side_teleporter || d1_side_fluxcage ||
         d0_side_teleporter || d0_side_fluxcage || d2c_teleporter || d2c_fluxcage ||
-        d2_side_teleporter || d2_side_fluxcage || d3_teleporter || d3_fluxcage || d2_outer_teleporter) {
+        d2_side_teleporter || d2_side_fluxcage || d3_teleporter || d3_fluxcage || d2_outer_teleporters) {
         uint8_t palette[256][3] = {{0}};
         memcpy(palette, active_palette_rgb6,
                sizeof(state->actor_palette_rgb6));
         memset(state->d0c_overlay, 0, 224u * 136u * 4u);
-        if (d2_outer_teleporter) {
+        for (int side = 0; side < 2; ++side) if (d2_outer_teleporters & (1 << side)) {
             if (!csb_v22_fmtowns_outer_field_fill(graphics, graphics_size,
                     (const uint8_t (*)[3])palette, 2, 0,
-                    d2_outer_teleporter == 9 ? -1 : 1,
+                    side == 0 ? -1 : 1,
                     (int)((runtime->tick_count >> 1) & 1u),
-                    (int)(runtime->tick_count & 31u), state->d0c_overlay, 224u * 136u * 4u))
+                    (int)(runtime->tick_count & 31u), state->d0c_pattern, 224u * 136u * 4u))
                 return reject_frame(state);
+            for (size_t pixel = 0; pixel < 224u * 136u * 4u; pixel += 4u)
+                if (state->d0c_pattern[pixel + 3u])
+                    memcpy(state->d0c_overlay + pixel, state->d0c_pattern + pixel, 4u);
         }
         if (d3_fluxcage || d3_teleporter) {
             int square = d3_fluxcage ? d3_fluxcage : d3_teleporter;
@@ -1548,7 +1553,7 @@ int csb_v22_gl_viewport_draw(
         d1_side_teleporter || d1_side_fluxcage ||
         d0_side_teleporter || d0_side_fluxcage || d2c_teleporter || d2c_fluxcage ||
         d2_side_teleporter || d2_side_fluxcage || d3_teleporter || d3_fluxcage ||
-        d2_outer_teleporter) {
+        d2_outer_teleporters) {
         /* F31 F0115 draws C004 across the viewport after the square's
          * other Things. This isolated post layer preserves the source
          * opaque/transparent blit; phase is deterministic per game tick
