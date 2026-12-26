@@ -332,8 +332,136 @@ static int run_chaos_blocked_random_branch(int audible, int success)
     return ok;
 }
 
+static int run_native_full_pool_producer(void)
+{
+    struct DM1_Event_V1 source, popped;
+    struct TimelineEvent_Compat payload, poppedPayload;
+    DM1_F0267GroupPhysicalRequestPc34 move;
+    int physical = -1, sourceReturn = -1;
+    RT_CHECK(rt_init(&f, 0));
+    RT_CHECK(F0859_LIFECYCLE_Init_Compat(&f.world.lifecycle, &f.world.party));
+    RT_CHECK(F0196_DM1_GROUP_InitializeActiveGroups_Compat(&f.world));
+    RT_CHECK(F0730_TIMELINE_InitNativePC34_Compat(&f.world.timeline, 100, 1));
+    memset(&result, 0, sizeof(result));
+    RT_CHECK(F0195_DM1_GROUP_AddAllActiveGroupsWithResult_Compat(&f.world, &result) == 1);
+    /* A constructed full-pool cut. Pop the genuine C37 as its caller would
+     * before moving, then occupy the only slot with an unrelated C70. */
+    RT_CHECK(F0736_TIMELINE_NativePop_Compat(&f.world.timeline, &physical, &popped, &poppedPayload));
+    RT_CHECK(popped.type == DM1_EVENT_UPDATE_BEHAVIOR_GROUP);
+    memset(&source, 0, sizeof(source));
+    memset(&payload, 0, sizeof(payload));
+    source.type = DM1_EVENT_LIGHT;
+    source.map_time = DM1_MAP_TIME_MAKE(0, 200);
+    source.b_mapX = 5;
+    payload.kind = TIMELINE_EVENT_MAGIC_LIGHT_DECAY;
+    payload.fireAtTick = 200;
+    payload.aux0 = 5;
+    payload.aux1 = DM1_EVENT_LIGHT;
+    RT_CHECK(F0733_TIMELINE_NativeSchedule_Compat(&f.world.timeline, &source, &payload, &physical));
+    f.world.party.mapX = 2;
+    f.world.party.mapY = 0;
+    f.squares[0][6] = DUNGEON_ELEMENT_CORRIDOR << 5;
+    f.squares[0][4] |= 8;
+    f.tp.targetMapX = 2;
+    f.tp.audible = 1;
+    rt_word(f.rawTp + 2, (rt_read(f.rawTp + 2) & ~31u) | 2u | (1u << 15));
+    memset(&move, 0, sizeof(move));
+    move.groupThing = THING_TYPE_GROUP << 10;
+    move.sourceMapX = move.sourceMapY = 1;
+    move.destinationMapX = move.destinationMapY = 1;
+    memset(&result, 0, sizeof(result));
+    RT_CHECK(!F0267_DM1_GROUP_MovePhysicalWithContext_Compat(
+        &f.world, &move, &result, NULL, &sourceReturn));
+    RT_CHECK(f.world.pc34NativeTimelineFault && f.world.timeline.count == 1);
+    RT_CHECK(F0735_TIMELINE_NativePeek_Compat(&f.world.timeline, &physical, &popped, &poppedPayload));
+    RT_CHECK(!memcmp(&source, &popped, sizeof(source)) && !memcmp(&payload, &poppedPayload, sizeof(payload)));
+    RT_CHECK(rt_group_owners(&f, 0, 1, 1) == 0 && rt_group_owners(&f, 0, 2, 0) == 0 &&
+        rt_ai_owners(&f) == 0 && f.groups[0].next == THING_ENDOFLIST);
+    puts("PASS full native pool preserves detached C04 and unrelated EVENT at C61 publication failure");
+    return 1;
+}
+
+static int run_produced_audible_retry(int native)
+{
+    struct TimelineEvent_Compat expected;
+    int ok = 1, audible = 1;
+    RT_CHECK(rt_init(&f, 0));
+    if (native) {
+        RT_CHECK(F0859_LIFECYCLE_Init_Compat(&f.world.lifecycle, &f.world.party));
+        RT_CHECK(F0196_DM1_GROUP_InitializeActiveGroups_Compat(&f.world));
+        RT_CHECK(F0730_TIMELINE_InitNativePC34_Compat(&f.world.timeline, 100, 32));
+        RT_CHECK(F0195_DM1_GROUP_AddAllActiveGroupsWithResult_Compat(&f.world, &result) == 1);
+    }
+    /* A resident on the teleporter attempts its own square. The open
+     * teleporter transforms the destination into the party's square. */
+    RT_CHECK(rt_group_owners(&f, 0, 1, 1) == 1);
+    f.world.party.mapX = 2;
+    f.world.party.mapY = 0;
+    f.squares[0][6] = DUNGEON_ELEMENT_CORRIDOR << 5;
+    f.tp.targetMapX = 2;
+    f.tp.audible = 1;
+    f.squares[0][4] |= 8;
+    rt_word(f.rawTp + 2, (rt_read(f.rawTp + 2) & ~31u) | 2u | (1u << 15));
+    RT_CHECK(move_group(1, 1, 1, 1, 1));
+    EXPECT(f.world.timeline.count == 1 &&
+        f.world.timeline.events[0].kind == TIMELINE_EVENT_MOVE_GROUP_AUDIBLE &&
+        f.world.timeline.events[0].fireAtTick == 105 &&
+        f.world.timeline.events[0].mapX == 2 &&
+        f.world.timeline.events[0].mapY == 0 &&
+        f.world.timeline.events[0].aux1 == (THING_TYPE_GROUP << 10) &&
+        f.world.timeline.events[0].aux2 == DM1_EVENT_MOVE_GROUP_AUDIBLE,
+        "audible teleporter creates C61 at its transformed blocked destination");
+    EXPECT(rt_group_owners(&f, 0, 1, 1) == 0 &&
+        rt_group_owners(&f, 0, 2, 0) == 0 && rt_ai_owners(&f) == 0,
+        "the physical producer detaches the group and retires ACTIVE");
+    if (native) {
+        struct DM1_Event_V1 source;
+        struct TimelineEvent_Compat payload;
+        int physical = -1;
+        EXPECT(F0735_TIMELINE_NativePeek_Compat(&f.world.timeline, &physical, &source, &payload) &&
+            source.type == DM1_EVENT_MOVE_GROUP_AUDIBLE && source.priority == 0 &&
+            source.map_time == DM1_MAP_TIME_MAKE(0, 105) && source.b_mapX == 2 &&
+            source.b_mapY == 0 && (source.c_cell | ((unsigned)source.c_effect << 8)) ==
+                (THING_TYPE_GROUP << 10) && payload.kind == TIMELINE_EVENT_MOVE_GROUP_AUDIBLE,
+            "native physical EVENT retains the exact C61 source fields");
+    }
+    if (!ok) return 0;
+    expected = f.world.timeline.events[0];
+    expected.fireAtTick += 5;
+    if (native) RT_CHECK(F0724_TIMELINE_Tick_Compat(&f.world.timeline, 5));
+    {
+        int dispatched = rt_dispatch(&f, 105, &result);
+        if (dispatched != 1) fprintf(stderr, "C61 dispatch%d native%d fault%d count%d\n", dispatched, native, f.world.pc34NativeTimelineFault, f.world.timeline.count);
+        RT_CHECK(dispatched == 1);
+    }
+    EXPECT(f.world.timeline.count == 1 &&
+        !memcmp(&f.world.timeline.events[0], &expected, sizeof(expected)) &&
+        result.emissionCount == 0,
+        "the produced C61 retries silently while the party blocks its target");
+    if (native) {
+        struct DM1_Event_V1 source;
+        struct TimelineEvent_Compat payload;
+        int physical = -1;
+        EXPECT(F0735_TIMELINE_NativePeek_Compat(&f.world.timeline, &physical, &source, &payload) &&
+            source.type == DM1_EVENT_MOVE_GROUP_AUDIBLE && source.map_time == DM1_MAP_TIME_MAKE(0, 110) &&
+            source.b_mapX == 2 && source.b_mapY == 0 &&
+            (source.c_cell | ((unsigned)source.c_effect << 8)) == (THING_TYPE_GROUP << 10),
+            "native retry retains the source EVENT payload and advances its deadline");
+    }
+    if (!ok) return 0;
+    f.world.party.mapX = f.world.party.mapY = 2;
+    if (native) RT_CHECK(F0724_TIMELINE_Tick_Compat(&f.world.timeline, 5));
+    RT_CHECK(rt_dispatch(&f, 110, &result) == 1);
+    EXPECT(rt_group_owners(&f, 0, 2, 0) == 1 && rt_ai_owners(&f) == 1,
+        "the produced C61 lands through F0252 after the party moves");
+    if (ok) printf("PASS physical audible TP produces, retries and lands C61 native%d\n", native);
+    return ok;
+}
+
 int main(void)
 {
+    if (!run_native_full_pool_producer()) return 1;
+    if (!run_produced_audible_retry(0) || !run_produced_audible_retry(1)) return 1;
     int silent = run_blocked_teleporter(0);
     int audible = run_blocked_teleporter(1);
     if (!silent || !audible) return 1;

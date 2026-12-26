@@ -7649,15 +7649,13 @@ It does not represent the historical GameWon-false dangling-link corruption.
 
 ### Deferred C60/C61 insertion and source representation evidence
 
-The compact F0252 blocker-before-teleporter regression reproduces both C60
-and C61 failures before the fix; the corrected entry gate passes the original
-constructed case. Complete native C60/C61 producers and consumers still need
-physical source/payload authentication, the packed C04 THING and a legitimate
-detached owner with no ACTIVE entry. Handle failed retry publication explicitly
-instead of silently discarding the popped event. A clear F0252 destination must
-continue through actual F0267 insertion/sensors/sound, not merely list linking.
-A destination blocked only after F0267 transforms it needs F0265's new event
-at current GameTime+5; distinguish that from F0252's copied EVENT time+5.
+The native physical audible-teleporter regression now checks C61 creation,
+the exact detached C04 and EVENT fields, blocked retry and landing. Compact
+and native paths pass. A full-pool C61 test also checks the terminal failure
+after detachment without disturbing the unrelated EVENT. This is constructed
+evidence, not original-binary parity. Continue edition-matched verification of
+detached teleporter alias behavior and off-map arrival. Keep F0265's new event at
+current GameTime+5 distinct from F0252's copied EVENT time+5.
 
 The ReDMCSB detached-teleporter ACTIVE alias is statically documented in the
 [source-gap report](docs/reference/REDMCSB_MISSING_SOURCE_PATCH_REPORT.md).

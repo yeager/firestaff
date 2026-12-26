@@ -1,3 +1,12 @@
+## Native audible deferred group move regression
+
+The physical F0267 teleporter path now has a focused C61 producer-to-landing
+regression on both compact and native queues. The native check verifies the
+physical EVENT fields before and after a blocked retry, then checks the
+group and ACTIVE owners after landing. A full-pool control checks the
+terminal publication failure and retained unrelated EVENT. The fixture is constructed, with
+retained runtime libraries. It does not establish original-binary parity.
+
 ## Opt-in PC34 source-lit Modern ceiling (2026-12-26)
 
 The final source G79 ceiling owner and displayed VGA palette now drive a
