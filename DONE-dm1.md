@@ -11143,3 +11143,14 @@ actual backend. A controlled original-PC34 map1 pose invokes the GPU render
 and presentation callbacks. Separate injected failures verify CPU rendering
 and postprocessing fallback. This does not establish public-input campaign
 or broad GPU parity.
+
+# Modern PC34 cross-lane draw order
+
+The F0115 floor, creature and projectile draw receipts now share a same-frame
+sequence and Modern validates final opaque ownership in that order. The
+original-media first-Mummy T447 frame passed with 77 floor/creature overlap
+pixels and unchanged static RGB error; the focused floor receipt and
+occlusion test passed. See `docs/dm1/modern_cross_lane_draw_order.md`.
+
+The two-projectile original-media route verifies increasing sequence values;
+three wall/dynamic poses retain exact CPU and hidden-GL ownership masks.

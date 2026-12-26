@@ -2301,18 +2301,19 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     static uint8_t sourceFloorArena[224u * 136u * 4u * 8u];
     static M11_Dm1FloorItemHostPresentationReceipt sourceFloorDraws[64];
     static size_t sourceFloorOffsets[64];
-    static uint8_t sourceFloorMask[224u * 136u];
+    static unsigned int sourceFinalDrawSequence[224u * 136u];
+    static uint8_t sourceFinalDrawLane[224u * 136u];
+    static unsigned int sourceUsedDrawSequences[64u +
+        M11_DM1_CREATURE_DRAW_MAX + M11_DM1_PROJECTILE_DRAW_MAX];
     static uint8_t sourceWallRgba[224u * 136u * 4u];
     static uint8_t sourceCreatureArena[224u * 136u * 4u * 8u];
     static M11_Dm1CreatureHostPresentationReceipt
         sourceCreatureDraws[M11_DM1_CREATURE_DRAW_MAX];
     static size_t sourceCreatureOffsets[M11_DM1_CREATURE_DRAW_MAX];
-    static uint8_t sourceCreatureMask[224u * 136u];
     static uint8_t sourceProjectileArena[224u * 136u * 4u * 8u];
     static M11_Dm1ProjectileHostPresentationReceipt
         sourceProjectileDraws[M11_DM1_PROJECTILE_DRAW_MAX];
     static size_t sourceProjectileOffsets[M11_DM1_PROJECTILE_DRAW_MAX];
-    static uint8_t sourceProjectileMask[224u * 136u];
     static uint8_t composed[OUT_W * OUT_H * 4];
     static Dm1ModernCamera previous;
     static int previousMap = -1;
@@ -2378,6 +2379,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     int sourceProjectileReceipts = 0;
     int sourceMummyBound = 0;
     int mummyMeshBound = 0;
+    unsigned sourceUsedDrawCount = 0;
     int sourceArrowScreamerBound = 0;
     int liveD1Panel = 0;
     int liveD1Requested = 0;
@@ -3770,25 +3772,39 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     }
 render_cpu_scene:
     if (!usedGpu && !dm1_modern_scene_render(&scene, &camera, &frame)) return 0;
+    sourceUsedDrawCount = 0;
+    /* F0115 draws floor objects, creatures and projectiles per view cell.
+     * The final opaque writer, not a global lane priority, owns each pixel. */
+    memset(sourceFinalDrawSequence, 0, sizeof(sourceFinalDrawSequence));
+    memset(sourceFinalDrawLane, 0, sizeof(sourceFinalDrawLane));
     if (sourceProjectileReceipts) {
-        memset(sourceProjectileMask, 0, sizeof(sourceProjectileMask));
         for (unsigned ordinal = 0; ordinal < sourceProjectileCount; ++ordinal) {
             const M11_Dm1ProjectileHostPresentationReceipt *draw =
                 &sourceProjectileDraws[ordinal];
             const uint8_t *rgba =
                 sourceProjectileArena + sourceProjectileOffsets[ordinal];
+            if (!draw->drawSequence ||
+                (ordinal && draw->drawSequence <=
+                    sourceProjectileDraws[ordinal - 1].drawSequence))
+                goto ownership_mismatch;
+            for (unsigned earlier = 0; earlier < sourceUsedDrawCount; ++earlier)
+                if (sourceUsedDrawSequences[earlier] == draw->drawSequence)
+                    goto ownership_mismatch;
+            if (sourceUsedDrawCount >= sizeof(sourceUsedDrawSequences) /
+                    sizeof(sourceUsedDrawSequences[0])) goto ownership_mismatch;
+            sourceUsedDrawSequences[sourceUsedDrawCount++] = draw->drawSequence;
             for (int row = 0; row < draw->destinationH; ++row)
                 for (int col = 0; col < draw->destinationW; ++col)
-                    if (rgba[((size_t)row * draw->destinationW + col) * 4u + 3u])
-                        sourceProjectileMask[
-                            (size_t)(draw->destinationY - 33 + row) * 224u +
-                            (size_t)(draw->destinationX + col)] = 1u;
+                    if (rgba[((size_t)row * draw->destinationW + col) * 4u + 3u]) {
+                        size_t at = (size_t)(draw->destinationY - 33 + row) *
+                            224u + (size_t)(draw->destinationX + col);
+                        if (draw->drawSequence > sourceFinalDrawSequence[at]) {
+                            sourceFinalDrawSequence[at] = draw->drawSequence;
+                            sourceFinalDrawLane[at] = 3u;
+                        } else if (draw->drawSequence == sourceFinalDrawSequence[at])
+                            goto ownership_mismatch;
+                    }
         }
-        for (int row = 0; row < H; ++row)
-            for (int col = 0; col < W; ++col)
-                if ((frame.materialId[(size_t)row * W + col] == 15u) !=
-                    (sourceProjectileMask[(size_t)(row / 2) * 224u + col / 2] != 0))
-                    goto ownership_mismatch;
     }
     if (sourceWallBound) {
         /* Source ornament pixels must survive later geometry and depth
@@ -3803,52 +3819,76 @@ render_cpu_scene:
     if (sourceCreatureReceipts) {
         /* Source F0115 cutouts are the presentation oracle. Reject any
          * occlusion or projection disagreement on either render backend. */
-        memset(sourceCreatureMask, 0, sizeof(sourceCreatureMask));
         for (unsigned ordinal = 0; ordinal < sourceCreatureCount; ++ordinal) {
             const M11_Dm1CreatureHostPresentationReceipt *draw =
                 &sourceCreatureDraws[ordinal];
             const uint8_t *rgba =
                 sourceCreatureArena + sourceCreatureOffsets[ordinal];
+            if (!draw->drawSequence ||
+                (ordinal && draw->drawSequence <=
+                    sourceCreatureDraws[ordinal - 1].drawSequence))
+                goto ownership_mismatch;
+            for (unsigned earlier = 0; earlier < sourceUsedDrawCount; ++earlier)
+                if (sourceUsedDrawSequences[earlier] == draw->drawSequence)
+                    goto ownership_mismatch;
+            if (sourceUsedDrawCount >= sizeof(sourceUsedDrawSequences) /
+                    sizeof(sourceUsedDrawSequences[0])) goto ownership_mismatch;
+            sourceUsedDrawSequences[sourceUsedDrawCount++] = draw->drawSequence;
             for (int row = 0; row < draw->destinationH; ++row)
                 for (int col = 0; col < draw->destinationW; ++col)
-                    if (rgba[((size_t)row * draw->destinationW + col) * 4u + 3u])
-                        sourceCreatureMask[
-                            (size_t)(draw->destinationY - 33 + row) * 224u +
-                            (size_t)(draw->destinationX + col)] = 1u;
+                    if (rgba[((size_t)row * draw->destinationW + col) * 4u + 3u]) {
+                        size_t at = (size_t)(draw->destinationY - 33 + row) *
+                            224u + (size_t)(draw->destinationX + col);
+                        if (draw->drawSequence > sourceFinalDrawSequence[at]) {
+                            sourceFinalDrawSequence[at] = draw->drawSequence;
+                            sourceFinalDrawLane[at] = 2u;
+                        } else if (draw->drawSequence == sourceFinalDrawSequence[at])
+                            goto ownership_mismatch;
+                    }
         }
-        for (int row = 0; row < H; ++row)
-            for (int col = 0; col < W; ++col) {
-                size_t at = (size_t)(row / 2) * 224u + col / 2;
-                int visible = sourceCreatureMask[at] &&
-                    (!sourceProjectileReceipts || !sourceProjectileMask[at]);
-                if ((frame.materialId[(size_t)row * W + col] == 6u) != visible)
-                    goto ownership_mismatch;
-            }
     }
     if (sourceFloorReceipts) {
         /* Source F0115 floor cutouts precede creature and projectile
          * passes. Compare the final visible ownership after those passes. */
-        memset(sourceFloorMask, 0, sizeof(sourceFloorMask));
         for (unsigned ordinal = 0; ordinal < sourceFloorCount; ++ordinal) {
             const M11_Dm1FloorItemHostPresentationReceipt *item =
                 &sourceFloorDraws[ordinal];
             const uint8_t *rgba = sourceFloorArena + sourceFloorOffsets[ordinal];
+            if (!item->drawSequence ||
+                (ordinal && item->drawSequence <=
+                    sourceFloorDraws[ordinal - 1].drawSequence))
+                goto ownership_mismatch;
+            for (unsigned earlier = 0; earlier < sourceUsedDrawCount; ++earlier)
+                if (sourceUsedDrawSequences[earlier] == item->drawSequence)
+                    goto ownership_mismatch;
+            if (sourceUsedDrawCount >= sizeof(sourceUsedDrawSequences) /
+                    sizeof(sourceUsedDrawSequences[0])) goto ownership_mismatch;
+            sourceUsedDrawSequences[sourceUsedDrawCount++] = item->drawSequence;
             for (int row = 0; row < item->destinationH; ++row)
                 for (int col = 0; col < item->destinationW; ++col)
-                    if (rgba[((size_t)row * item->destinationW + col) * 4u + 3u])
-                        sourceFloorMask[(size_t)(item->destinationY - 33 + row) *
-                            224u + (size_t)(item->destinationX + col)] = 1u;
+                    if (rgba[((size_t)row * item->destinationW + col) * 4u + 3u]) {
+                        size_t at = (size_t)(item->destinationY - 33 + row) *
+                            224u + (size_t)(item->destinationX + col);
+                        if (item->drawSequence > sourceFinalDrawSequence[at]) {
+                            sourceFinalDrawSequence[at] = item->drawSequence;
+                            sourceFinalDrawLane[at] = 1u;
+                        } else if (item->drawSequence == sourceFinalDrawSequence[at])
+                            goto ownership_mismatch;
+                    }
         }
+    }
+    if (sourceFloorReceipts || sourceCreatureReceipts ||
+        sourceProjectileReceipts)
         for (int row = 0; row < H; ++row)
             for (int col = 0; col < W; ++col) {
                 size_t at = (size_t)(row / 2) * 224u + col / 2;
-                int visible = sourceFloorMask[at] &&
-                    (!sourceCreatureReceipts || !sourceCreatureMask[at]) &&
-                    (!sourceProjectileReceipts || !sourceProjectileMask[at]);
-                if ((frame.materialId[(size_t)row * W + col] == 13u) != visible)
+                uint8_t owner = sourceFinalDrawLane[at];
+                unsigned int material = frame.materialId[(size_t)row * W + col];
+                if ((sourceFloorReceipts && (material == 13u) != (owner == 1u)) ||
+                    (sourceCreatureReceipts && (material == 6u) != (owner == 2u)) ||
+                    (sourceProjectileReceipts && (material == 15u) != (owner == 3u)))
                     goto ownership_mismatch;
             }
-    }
     goto ownership_verified;
 ownership_mismatch:
     /* A GPU rasterization disagreement may still be resolved by the CPU

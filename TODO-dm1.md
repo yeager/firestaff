@@ -8093,3 +8093,8 @@ An isolated DOSBox debugger can pause retail PC34 DM.EXE. The previously
 recorded party addresses belong to a separately built ReDMCSB FIRES binary,
 so they cannot identify the retail state without an independently verified
 address mapping.
+
+Find a public PC34 source frame with a later-cell floor draw covering an
+earlier creature or a cross-lane projectile overlap. The F0115 per-draw
+sequence now handles these cases by final opaque writer, but T447 only proves
+the floor-before-creature overlap and no projectile at that pose.

@@ -991,6 +991,7 @@ static int probe_floor_route_multi_projectile(M11_GameViewState *s)
                 (unsigned short)s->world.projectiles.entries[slot].reserved1);
     M11_GameView_Draw(s,frame,320,200);
     unsigned count=M11_GameView_GetDm1ProjectileDrawCount();
+    unsigned lastDrawSequence=0;
     fprintf(stderr,"FLOOR_MULTI_SOURCE count=%u overflow=%d\n",count,
         M11_GameView_GetDm1ProjectileDrawOverflow());
     static uint8_t sourceMask[224u*136u];
@@ -1013,6 +1014,7 @@ static int probe_floor_route_multi_projectile(M11_GameViewState *s)
                     sourceMask[(size_t)dy*224u+(size_t)dx]=1u;
             }
         if(!copied||r.sourceProjectileSlot!=(int)ordinal||
+           !r.drawSequence||r.drawSequence<=lastDrawSequence||
            r.sourceMapIndex!=1||r.sourceMapY!=5||
            r.sourceMapX!=(ordinal==0u?8:7)||
            r.graphicsId!=(ordinal==0u?455:458)||
@@ -1020,6 +1022,7 @@ static int probe_floor_route_multi_projectile(M11_GameViewState *s)
            width!=(ordinal==0u?22u:20u)||height!=11u||
            opaque!=(ordinal==0u?87u:85u)||
            hash!=(ordinal==0u?0x53944ed6u:0x14346414u))return 0;
+        lastDrawSequence=r.drawSequence;
         fprintf(stderr,"FLOOR_MULTI_DRAW ordinal=%u copied=%d slot=%d gfx=%d rect=%d,%d %dx%d source=%d:%d,%d opaque=%u hash=%08x\n",
             ordinal,copied,r.sourceProjectileSlot,r.graphicsId,
             r.destinationX,r.destinationY,r.destinationW,r.destinationH,

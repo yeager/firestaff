@@ -2321,6 +2321,48 @@ static int capture_t447_live_modern(M11_GameViewState *state,
         M11_Render_SetIndexedPaletteRgb6(sourcePaletteRgb6) != M11_RENDER_OK)
         goto done;
     M11_GameView_Draw(state, indexed, SW, SH);
+    if (getenv("FIRESTAFF_DM1_CROSS_LANE_PROBE")) {
+        static unsigned char floorMask[224u*136u],creatureMask[224u*136u];
+        memset(floorMask,0,sizeof(floorMask));memset(creatureMask,0,sizeof(creatureMask));
+        unsigned floorCount=M11_GameView_GetDm1FloorItemDrawCount();
+        unsigned creatureCount=M11_GameView_GetDm1CreatureDrawCount();
+        unsigned projectileCount=M11_GameView_GetDm1ProjectileDrawCount();
+        unsigned floorLastSequence=0,creatureSequence=0;
+        fprintf(stderr,"CROSS_LANE_T447 counts floor=%u creature=%u projectile=%u\n",
+            floorCount,creatureCount,projectileCount);
+        for(unsigned n=0;n<floorCount;n++) {
+            M11_Dm1FloorItemHostPresentationReceipt r={0};
+            static unsigned char pixels[224u*136u*4u];unsigned w=0,h=0;
+            if(!M11_GameView_CopyDm1FloorItemDrawProjectedRgba(state,n,&r,pixels,
+                sizeof(pixels),&w,&h))goto done;
+            {
+                if(r.drawSequence<=floorLastSequence)goto done;
+                floorLastSequence=r.drawSequence;
+                fprintf(stderr,"CROSS_LANE_T447 floor%u seq%u thing%04x rect%d,%d %ux%u\n",
+                    n,r.drawSequence,r.sourceThing,r.destinationX,r.destinationY,w,h);
+                for(unsigned y=0;y<h;y++)for(unsigned x=0;x<w;x++)if(pixels[(y*w+x)*4u+3u])
+                    floorMask[(size_t)(r.destinationY-33+(int)y)*224u+r.destinationX+x]=1u;
+            }
+        }
+        for(unsigned n=0;n<creatureCount;n++) {
+            M11_Dm1CreatureHostPresentationReceipt r={0};
+            static unsigned char pixels[224u*136u*4u];unsigned w=0,h=0;
+            if(!M11_GameView_CopyDm1CreatureDrawProjectedRgba(state,n,&r,pixels,
+                sizeof(pixels),&w,&h))goto done;
+            {
+                creatureSequence=r.drawSequence;
+                fprintf(stderr,"CROSS_LANE_T447 creature%u seq%u group%04x rect%d,%d %ux%u\n",
+                    n,r.drawSequence,r.groupThing,r.destinationX,r.destinationY,w,h);
+                for(unsigned y=0;y<h;y++)for(unsigned x=0;x<w;x++)if(pixels[(y*w+x)*4u+3u])
+                    creatureMask[(size_t)(r.destinationY-33+(int)y)*224u+r.destinationX+x]=1u;
+            }
+        }
+        unsigned overlap=0;for(size_t at=0;at<sizeof(floorMask);at++)overlap+=floorMask[at]&&creatureMask[at];
+        fprintf(stderr,"CROSS_LANE_T447 overlap=%u\n",overlap);
+        if(floorCount!=4u||creatureCount!=1u||projectileCount||
+           floorLastSequence!=4u||creatureSequence!=5u||overlap!=77u)
+            goto done;
+    }
     stage = 1;
     if (!M11_GameView_CopyDm1ModernStaticOwnership(
             state, owner, sizeof(owner)) ||

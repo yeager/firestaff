@@ -2078,6 +2078,10 @@ static M11_Dm1FloorItemHostPresentationReceipt
 static M11_Dm1FloorItemHostPresentationReceipt
     s_m11_dm1_floor_item_draws[M11_DM1_FLOOR_ITEM_DRAW_MAX];
 static unsigned int s_m11_dm1_floor_item_draw_count;
+/* ReDMCSB DUNVIEW.C F0115:4567-4584 iterates each view cell with object,
+ * creature, then projectile blits. The same-frame counter records the actual
+ * completed cross-lane order, including interleaved cells. */
+static unsigned int s_m11_dm1_cross_lane_draw_sequence;
 /* F0132 writes a MEDIA009-derived material with geometry and palette
  * distinct from PC34 F0129. Keep its last floor-item pixels for a bounded
  * read-only copy; the source draw remains authoritative. */
@@ -62487,6 +62491,8 @@ static void m11_dm1_record_projectile_draw(const M11_GameViewState* state)
         return;
     }
     ordinal = s_m11_dm1_projectile_draws.count++;
+    s_m11_dm1_projectile_host_presentation_receipt.drawSequence =
+        ++s_m11_dm1_cross_lane_draw_sequence;
     s_m11_dm1_projectile_draws.draws[ordinal].receipt =
         s_m11_dm1_projectile_host_presentation_receipt;
     s_m11_dm1_projectile_draws.draws[ordinal].offset =
@@ -75187,6 +75193,7 @@ static int m11_draw_dm1_f0115_floor_item_sprite(
             item->sourceMapX = mapX;
             item->sourceMapY = mapY;
             item->sourceCell = (int)THING_GET_CELL(thing);
+            item->drawSequence = ++s_m11_dm1_cross_lane_draw_sequence;
             if (s_m11_dm1_floor_item_draw_count <
                 M11_DM1_FLOOR_ITEM_DRAW_MAX)
                 s_m11_dm1_floor_item_draws[
@@ -75677,6 +75684,8 @@ static void m11_dm1_record_creature_draw(const M11_GameViewState* state)
         return;
     }
     ordinal = s_m11_dm1_creature_draws.count++;
+    s_m11_dm1_creature_host_presentation_receipt.drawSequence =
+        ++s_m11_dm1_cross_lane_draw_sequence;
     s_m11_dm1_creature_draws.draws[ordinal].receipt =
         s_m11_dm1_creature_host_presentation_receipt;
     s_m11_dm1_creature_draws.draws[ordinal].offset =
@@ -104025,6 +104034,7 @@ static void m11_game_view_draw_source(M11_GameViewState* state,
     memset(&s_m11_dm1_floor_item_host_presentation_receipt, 0,
            sizeof(s_m11_dm1_floor_item_host_presentation_receipt));
     s_m11_dm1_floor_item_draw_count = 0;
+    s_m11_dm1_cross_lane_draw_sequence = 0;
     s_m11_dm1_media009_floor_item_projected.owner = NULL;
     memset(s_m11_dm1_rendered_pile_targets, 0,
            sizeof(s_m11_dm1_rendered_pile_targets));
