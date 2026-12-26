@@ -270,6 +270,33 @@ the CPU and GL variants of `test_dm1_modern_creature_render`. Review the
 actual in-engine result at several orientations. A successful import alone
 does not establish PC34 visual fidelity.
 
+## Black Flame (ID 11)
+
+The private PC34-guided Tripo export of G617 has SHA-256
+`1d61f32973e8dc01058054579fc3c22f485f0354785149cf65991543e2b51229`.
+Keep the two detached tips. The importer bends the 4,488-triangle shell
+through the ten curling flames and two sparks in
+`assets-v2/creatures/modern3d/bob/details/11-black-flame.pipe`.
+Rebuild directly from the original GLB with Bob 1.3.1 on `PATH`.
+
+```sh
+python3 tools/import_dm1_tripo_glb.py "$BLACK_FLAME_GLB" \
+  src/engine/dm1_modern_tripo_black_flame.inc --creature 11 --black-flame \
+  --weld-seams --average-seam-colors --smooth 10 --bake-normal-maps --check
+```
+
+The welded shell retains averaged colors, one PBR sample per point and
+a blend of geometric and sampled normals. The amber regions flare red
+during G618, while the coals glow throughout. Both renderers use the same
+phase to twist the mesh and vary the light emitted by the upper forks.
+The taller attack frame lifts the central plume. Signed vertex offsets
+spread the tips and send the two sparks upwards.
+
+Bob reports 15 closed components, 2,728 vertices and 5,448 triangles in
+both poses. The original resting views repeat G617, so the profile and
+back are inferred. This is an opaque emissive mesh with visible facets
+at close range. It does not cast light onto nearby walls.
+
 ## Scope and limitations
 
 The optional `--bake-normal-maps` samples the embedded tangent-space normal

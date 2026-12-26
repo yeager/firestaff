@@ -631,12 +631,76 @@ def combine_ghost(data, indices, materials, seams):
         indices.extend((triangles+len(data)).tolist())
         data = np.vstack((data, block))
         motion.append(delta)
-    require(len(indices) <= MAX_FACES*3 and len(data) <= MAX_VERTICES, "Ghost exceeds native limits")
+    return pack_strike(data, indices, motion, "Ghost")
+
+
+def pack_strike(data, indices, motion, name):
+    """Quantize one offset per posed vertex at the native Bob scale."""
+    require(len(indices) <= MAX_FACES*3 and len(data) <= MAX_VERTICES,
+            f"{name} exceeds native limits")
     delta = np.rint(np.vstack(motion)*8192)
+    require(delta.shape == (len(data), 3), f"incomplete {name} attack")
     height = data[:, 1] + delta[:, 1]/8192
     require(np.max(np.abs(delta)) <= 32767 and height.min() >= 0 and height.max() <= 1.8,
-            "Ghost attack outside frame")
+            f"{name} attack outside frame")
     return data, delta.astype(int)
+
+
+def combine_black_flame(data, indices, materials, seams):
+    """Fold G617 around ten Bob tongues and lift their forks in G618."""
+    require(len(indices) == 4488*3 and list(materials) == [0], "unexpected Black Flame shell")
+    x, y, z = data[:, :3].T.copy()
+    t = y/1.8
+    width = np.clip(1 - .8*(x/.665)**2, .16, 1)
+    bend = .097*np.sin(9*x+3*y) + .077*np.cos(5*y-4*x)
+    data[:, 2] = z*3.34*width + bend
+    data[:, 0] += .018*np.sin(6*y+8*x)*np.sin(z*30)
+    normals = area_normals(data[:, :3], indices)
+    data[:, 3:6] = normalized(.84*normals + .16*data[:, 3:6])
+
+    # The upper amber streaks turn red in G618. The coals stay red in
+    # both frames. Keep one posed normal and averaged color per point.
+    materials[0] = (0, np.zeros(3))
+    materials["coals"] = (1, np.array([1.54, .007, .002]))
+    materials["tongues"] = (2, np.array([.128, .039, .001]))
+    materials["smoke"] = (3, np.array([.024, .019, .016]))
+    rgb = data[:, 10:13]
+    ash = .009 + .47*rgb @ np.array([.21, .72, .07])
+    high = (rgb[:, 0] > .044) & (rgb[:, 0] > rgb[:, 1]*1.45)
+    base = (y < .342) & high
+    data[ash > .071, 9] = 3
+    data[high, 9] = 2
+    data[base, 9] = 1
+    rgb[:] = ash[:, None]*[.76, .81, .89]
+    rgb[high] = [.14, .052, .003]
+    rgb[base] = [.52, .007, .001]
+    data[:, 8] = .48 + .38*data[:, 8]
+    data[:, 13] *= .08
+    seams.clear()
+
+    # The source rectangle grows from 80 to 99 rows during the strike.
+    # Let that lift the central shape and spread its upper branches.
+    ripple = np.zeros_like(data[:, :3])
+    ripple[:, 0] = .131*np.sin(7*y+7*x)*t + x*.069*t
+    ripple[:, 2] = .084*np.sin(6*x+8*y)*t
+    motion = [ripple]
+    for part, block, triangles, delta in bob_detail_parts("11-black-flame.pipe"):
+        block[:, 10:13] = [.006, .007, .009]
+        block[:, 8] = .65
+        if part.startswith("spark"):
+            block[:, 9] = 2
+        else:
+            # Leave gaps in the ember bed and catch the upper, outward
+            # edges of the curled tips, keeping the rest near black.
+            height = block[:, 1]/block[:, 1].max()
+            ember = np.sin(29*block[:, 0]+21*block[:, 2]) > .23
+            edge = np.hypot(block[:, 0], block[:, 2]) > .417
+            block[(height < .068) & ember, 9] = 1
+            block[(height > .439) & (height < .91) & edge & (block[:, 4] > .18), 9] = 2
+        indices.extend((triangles+len(data)).tolist())
+        data = np.vstack((data, block))
+        motion.append(delta)
+    return pack_strike(data, indices, motion, "Black Flame")
 
 
 def combine_rockpile(data, indices, materials, seams):
@@ -929,7 +993,7 @@ def floats(values):
 def generate(raw, creature, target=None, weld_seams=False, smooth=0, average_seam_colors=False,
              keep_largest=False, fit_bob_depth=False, item=None, correct_four_view_giggler=False,
              bake_normals=False, realistic_giggler=False, realistic_mummy=False, wizard_eye=False,
-             swamp_slime=False, rockpile=False, ghost=False):
+             swamp_slime=False, rockpile=False, ghost=False, black_flame=False):
     if item is None:
         require(type(creature) is int and 0 <= creature < 27, "invalid PC34 ID")
     else:
@@ -938,6 +1002,14 @@ def generate(raw, creature, target=None, weld_seams=False, smooth=0, average_sea
                 0 <= item[1] <= limits[item[0]], "invalid PC34 item identity")
         require(not fit_bob_depth, "Bob creature depth requires a creature ID")
     digest = hashlib.sha256(raw).hexdigest()
+    if black_flame:
+        require(item is None and creature == 11 and digest ==
+                "1d61f32973e8dc01058054579fc3c22f485f0354785149cf65991543e2b51229",
+                "expected the reviewed PC34 Black Flame")
+        require(weld_seams and bake_normals and smooth == 10 and average_seam_colors and
+                not any((target, keep_largest, fit_bob_depth, correct_four_view_giggler,
+                         realistic_giggler, realistic_mummy, wizard_eye, swamp_slime, rockpile, ghost)),
+                "Black Flame requires all components, welded and averaged, with ten smoothing passes and normal baking")
     if ghost:
         require(item is None and creature == 8 and digest ==
                 "3cbc8ba36f25ce0a24283dca771de10130f6f052c1b3243d6f40452d4f78b9da",
@@ -993,6 +1065,9 @@ def generate(raw, creature, target=None, weld_seams=False, smooth=0, average_sea
     data, indices, materials, total, seams = mesh_data(
         Glb(raw), target, weld_seams, smooth, average_seam_colors, keep_largest, bake_normals)
     options = []
+    if black_flame:
+        data, moving = combine_black_flame(data, indices, materials, seams)
+        options.append("Black Flame with Bob tongues, coals and sparks")
     if ghost:
         data, moving = combine_ghost(data, indices, materials, seams)
         options.append("Ghost with Bob shroud, raised claws and opening mouth")
@@ -1079,8 +1154,8 @@ def generate(raw, creature, target=None, weld_seams=False, smooth=0, average_sea
         lines.append("static const float dm1_tripo_07_motion[][3] = {")
         lines.extend(" {" + floats(row) + "}," for row in moving)
         lines += ["};", ""]
-    if ghost:
-        lines.append("static const int16_t dm1_tripo_08_motion[][3] = {")
+    if ghost or black_flame:
+        lines.append(f"static const int16_t {name}_motion[][3] = {{")
         lines.extend(" {" + ",".join(map(str, row)) + "}," for row in moving)
         lines += ["};", ""]
     return "\n".join(lines)
@@ -1111,6 +1186,8 @@ def main():
                         help="apply PC34 accents to the reviewed realistic Giggler")
     parser.add_argument("--realistic-mummy", action="store_true",
                         help="match pale PC34 bandages on the reviewed realistic Mummy")
+    parser.add_argument("--black-flame", action="store_true",
+                        help="combine the reviewed Black Flame with Bob tongues and sparks")
     parser.add_argument("--ghost", action="store_true",
                         help="fit the reviewed Ghost trails to the animated Bob shroud")
     parser.add_argument("--rockpile", action="store_true",
@@ -1133,7 +1210,7 @@ def main():
                           args.smooth, args.average_seam_colors, args.keep_largest,
                           args.fit_bob_depth, item, args.correct_four_view_giggler,
                           args.bake_normal_maps, args.realistic_giggler, args.realistic_mummy, args.wizard_eye,
-                          args.swamp_slime, args.rockpile, args.ghost)
+                          args.swamp_slime, args.rockpile, args.ghost, args.black_flame)
         if args.check:
             require(args.output.read_bytes() == output.encode("ascii"), "stale output")
         else:

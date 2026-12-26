@@ -228,6 +228,11 @@ class TripoGLB(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "reviewed realistic"):
             tripo.generate(pack(self.doc, self.blob), 2, weld_seams=True, realistic_giggler=True)
 
+    def test_black_flame_rejects_unreviewed_input(self):
+        with self.assertRaisesRegex(ValueError, "reviewed PC34 Black Flame"):
+            tripo.generate(pack(self.doc, self.blob), 11, weld_seams=True, smooth=10,
+                           average_seam_colors=True, bake_normals=True, black_flame=True)
+
     def test_ghost_rejects_unreviewed_input(self):
         with self.assertRaisesRegex(ValueError, "reviewed PC34 Ghost"):
             tripo.generate(pack(self.doc, self.blob), 8, weld_seams=True, smooth=5,

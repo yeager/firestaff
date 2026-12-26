@@ -1058,7 +1058,7 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
   memset(materials,0,sizeof(materials));
   memcpy(materials,asset->materials,asset->materialCount*sizeof(materials[0]));
  }else for(unsigned i=0;i<DM1_MODERN_CREATURE_MATERIALS;i++)
-  if(!dm1_modern_creature_material(p->sourceCreatureType,(int)i,&materials[i]))goto done;
+  if(!dm1_creature_pose_material(p,(int)i,&materials[i]))goto done;
  for(unsigned i=0;i<mesh->vertexCount;i++){
   const DM1ModernCreatureVertex *v=&mesh->vertices[i];
   CreatureCpuVertex *out=&vertices[i];

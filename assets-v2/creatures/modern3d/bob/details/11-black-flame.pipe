@@ -1,0 +1,16 @@
+# G617-G618 forked tongues rise from the same ring of red coals.
+s = 0
+hit = 0
+def fork(angle,width,h,k) = tube([(0.40,0,0.045),(0.37,0,0.135),(0.306,k*0.055,0.29),(0.361,k*0.151,0.53),(0.442+0.067*hit,k*0.084,0.758+0.086*hit),(0.421+0.085*hit,k*-0.045,0.946+0.109*hit),(0.338+0.043*hit,k*-0.126,1.091+0.17*hit),(0.382,k*-0.089,1.241+0.187*hit)],r=[0.144,0.221,0.138,0.079,0.064,0.042,0.022,0.0015],segs=5) | scale(width,1,h) | rot(0,0,angle)
+tongue_a = fork(12,0.934,0.966,-1)
+tongue_b = fork(49,1.066,0.786,1)
+tongue_c = fork(92,0.903,1.217,-1)
+tongue_d = fork(126,0.942,0.838,1)
+tongue_e = fork(153,0.974,1.104,1)
+tongue_f = fork(186,1.018,0.702,-1)
+tongue_g = fork(223,0.901,0.952,1)
+tongue_h = fork(259,1.011,0.942,-1)
+tongue_i = fork(297,0.902,1.206,1)
+tongue_j = fork(327,0.991,0.908,1)
+spark_l = icosphere(1,0) | scale(0.013,0.015,0.047) | rot(0,-25,0) | move(-0.359,-0.175,1.023+0.578*hit)
+spark_r = icosphere(1,0) | scale(0.019,0.014,0.037) | rot(0,23,0) | move(0.412,0.107,1.156+0.448*hit)

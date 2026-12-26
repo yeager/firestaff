@@ -20,6 +20,7 @@ static V norm(V a){float n=sqrtf(dot(a,a));return n>1e-8f?scale(a,1/n):v(0,1,0);
 #include "dm1_modern_tripo_swamp_slime.inc"
 #include "dm1_modern_tripo_rockpile.inc"
 #include "dm1_modern_tripo_ghost.inc"
+#include "dm1_modern_tripo_black_flame.inc"
 #include "dm1_modern_tripo_giggler.inc"
 #include "dm1_modern_tripo_mummy.inc"
 #include "dm1_modern_tripo_pain_rat.inc"
@@ -31,7 +32,8 @@ static const DM1ModernCreatureImport *const imports[DM1_MODERN_CREATURE_TYPES]={
  [4]=&dm1_tripo_04_import,
  [7]=&dm1_tripo_07_import,
  [8]=&dm1_tripo_08_import,
- [10]=&dm1_tripo_10_import
+ [10]=&dm1_tripo_10_import,
+ [11]=&dm1_tripo_11_import
 };
 
 const DM1ModernCreatureImport *dm1_modern_creature_import(int type){
@@ -170,22 +172,40 @@ int dm1_modern_creature_mesh_build_pose(int t,float phase,float attack,
  float s=sinf(phase),amount=fabsf(s),lo=INFINITY,hi=-INFINITY;
  const DM1ModernCreatureImport *asset=dm1_modern_creature_import(t);
  if(asset){
-  /* G608 already reaches forward with the raised claws. The Ghost
-   * inherits only a quarter of the old whole-body lunge. */
-  if(!pose_import(asset,model,s,t==8?0.25f*attack:attack,m))return 0;
-  if(t==8&&attack>0.0f){
-   unsigned n=sizeof(dm1_tripo_08_motion)/sizeof(*dm1_tripo_08_motion);
+  /* The G608 claws and G618 forks already reach forward, so keep
+   * only a quarter of the old whole-body lunge on these models. */
+  if(!pose_import(asset,model,s,(t==8||t==11)?0.25f*attack:attack,m))return 0;
+  if((t==8||t==11)&&attack>0.0f){
+   const int16_t (*motion)[3]=t==8?dm1_tripo_08_motion:dm1_tripo_11_motion;
+   unsigned n=(t==8?sizeof(dm1_tripo_08_motion):sizeof(dm1_tripo_11_motion))/sizeof(*motion);
    if(n!=m->vertexCount)goto fail;
    const float k=attack/BOB_SCALE;
    for(unsigned j=0;j<n;j++){
     DM1ModernCreatureVertex *p=m->vertices+j;
-    const int16_t *d=dm1_tripo_08_motion[j];
+    const int16_t *d=motion[j];
     p->x+=k*(d[0]+m->shearX*d[1]);
     p->y+=k*d[1];
     p->z+=k*(d[2]+m->shearZ*d[1]);
     p->nx=p->ny=p->nz=0.0f;
    }
    posed_normals(m);
+  }
+  if(t==11){
+   /* Twist opposing tongues with height, keeping the coals anchored.
+    * Apply the inverse transpose after each axis displacement so the
+    * baked normals follow the flame throughout its cycle. */
+   float u=s*(0.092f/1.8f),w=cosf(phase)*(0.114f/1.8f);
+   for(unsigned j=0;j<m->vertexCount;j++){
+    DM1ModernCreatureVertex *p=m->vertices+j;
+    float offset=u*(3.0f*p->z+p->x);
+    p->x+=p->y*offset;
+    p->nx/=1.0f+u*p->y;
+    p->ny-=offset*p->nx;
+    p->nz-=3.0f*u*p->y*p->nx;
+    p->z+=w*p->x*p->y;
+    V normal=norm(v(p->nx-w*p->y*p->nz,p->ny-w*p->x*p->nz,p->nz));
+    p->nx=normal.x;p->ny=normal.y;p->nz=normal.z;
+   }
   }
   /* The taller G606 attack frame (64 vs 43 rows in G605) makes room
    * for the arcs. Hold the rubble down while the eye and bolts emerge. */

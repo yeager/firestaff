@@ -50,6 +50,10 @@ static unsigned render(int type, unsigned facing, float attack)
         p.width = 0.676f;
         p.height = p.width * (attack ? 93.0f : 83.0f) / 64.0f;
     }
+    if (type == 11) {
+        p.width = 0.584f;
+        p.height = p.width * (attack ? 99.0f : 80.0f) / 64.0f;
+    }
     p.sourceMaskX = 0;
     p.sourceMaskY = 33;
     p.sprite = (Dm1ModernTexture){transparentSource ? transparentSprite : mask,
@@ -127,6 +131,17 @@ static unsigned ghost_mouth(const float *pixels, const uint16_t *ids)
             if (ids[i] == 6 && pixels[3*i+1] > 0.45f && pixels[3*i] < 0.10f)
                 ++count;
         }
+    return count;
+}
+
+/* Count only the bright red forks above the coals. The faint amber
+ * streaks in G617 stay well below the G618 emission level. */
+static unsigned flame_forks(const float *pixels, const uint16_t *ids)
+{
+    unsigned count = 0;
+    for (int i = 0; i < N/2; ++i)
+        if (ids[i] == 6 && pixels[3*i] > 0.4f && pixels[3*i] > pixels[3*i+1]*5)
+            ++count;
     return count;
 }
 
@@ -288,6 +303,14 @@ int main(void)
 #ifdef DM1_CREATURE_RENDER_GL
         if (red_pixels(gpuHdr, gpuMaterial) < 40 ||
             (ghost_mouth(gpuHdr, gpuMaterial) > 60) != strike) return 1;
+#endif
+    }
+    for (int strike = 0; strike < 2; ++strike) {
+        if (!render(11, 3, (float)strike) || red_pixels(hdr, material) < 70 ||
+            (flame_forks(hdr, material) > 80) != strike) return 1;
+#ifdef DM1_CREATURE_RENDER_GL
+        if (red_pixels(gpuHdr, gpuMaterial) < 70 ||
+            (flame_forks(gpuHdr, gpuMaterial) > 80) != strike) return 1;
 #endif
     }
     motionMode = 0;

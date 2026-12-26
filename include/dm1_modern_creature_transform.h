@@ -96,6 +96,21 @@ static inline void dm1_creature_transform(
             for (int i = 0; i < 3; ++i) normal[i] /= length;
     }
 }
+/* The red coals persist in G617 and G618. Only the upper amber
+ * forks flare red on attack. Use the same light in both rasterizers. */
+static inline int dm1_creature_pose_material(const Dm1ModernPrimitive *p,
+                                             int slot, DM1ModernCreatureMaterial *out)
+{
+    if (!dm1_modern_creature_material(p->sourceCreatureType, slot, out)) return 0;
+    if (p->sourceCreatureType == 11 && slot == 2) {
+        float attack = fminf(1.0f, fmaxf(0.0f, p->creatureAttack));
+        float flicker = 1.0f + 0.26f*sinf(p->creaturePhase)*cosf(p->creaturePhase);
+        out->emissive[0] = (out->emissive[0] + 1.26f*attack)*flicker;
+        out->emissive[1] = (out->emissive[1] - 0.023f*attack)*flicker;
+    }
+    return 1;
+}
+
 /* PC34 G594 has a gray iris. G595 turns it red during the attack.
  * Use the rest position so that the color follows the moving eye. */
 static inline void dm1_creature_surface_color(

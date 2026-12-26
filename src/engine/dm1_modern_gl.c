@@ -1452,7 +1452,7 @@ static int append_creature_mesh(const Dm1ModernScene *scene,
   memset(materials,0,sizeof(materials));
   memcpy(materials,asset->materials,asset->materialCount*sizeof(materials[0]));
  }else for(unsigned i=0;i<DM1_MODERN_CREATURE_MATERIALS;i++)
-  if(!dm1_modern_creature_material(p->sourceCreatureType,(int)i,&materials[i]))goto done;
+  if(!dm1_creature_pose_material(p,(int)i,&materials[i]))goto done;
  vertices=malloc((size_t)mesh->vertexCount*sizeof(*vertices));
  if(!vertices)goto done;
  /* Transform each indexed vertex once before expanding the triangle stream. */
