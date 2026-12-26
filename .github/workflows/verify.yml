@@ -552,7 +552,7 @@ jobs:
         if: matrix.full_ctest
         run: >-
           ctest --test-dir build --output-on-failure --no-tests=error
-          --timeout 60 -R '^dm1_modern_creature_(mesh|catalog)$'
+          --timeout 60 -R '^dm1_modern_creature_(mesh|catalog|render|render_gl)$'
 
       - name: Run focused DM1 native gameplay regressions
         if: matrix.full_ctest

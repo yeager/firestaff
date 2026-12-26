@@ -80829,6 +80829,23 @@ add_executable(test_dm1_modern_creature_catalog tests/test_dm1_modern_creature_c
 target_link_libraries(test_dm1_modern_creature_catalog PRIVATE
     firestaff_dm1_modern_creature_mesh)
 add_test(NAME dm1_modern_creature_catalog COMMAND test_dm1_modern_creature_catalog)
+if(BUILD_TESTING)
+    add_executable(test_dm1_modern_creature_render
+        tests/test_dm1_modern_creature_render.c src/engine/dm1_modern_scene.c)
+    target_link_libraries(test_dm1_modern_creature_render PRIVATE
+        firestaff_dm1_modern_creature_mesh)
+    add_test(NAME dm1_modern_creature_render COMMAND test_dm1_modern_creature_render)
+    if(TARGET firestaff_dm1_modern_gl)
+        add_executable(test_dm1_modern_creature_render_gl
+            tests/test_dm1_modern_creature_render.c src/engine/dm1_modern_scene.c)
+        target_compile_definitions(test_dm1_modern_creature_render_gl PRIVATE
+            DM1_CREATURE_RENDER_GL=1)
+        target_link_libraries(test_dm1_modern_creature_render_gl PRIVATE
+            firestaff_dm1_modern_gl firestaff_dm1_modern_creature_mesh SDL3::SDL3)
+        add_test(NAME dm1_modern_creature_render_gl COMMAND test_dm1_modern_creature_render_gl)
+        set_tests_properties(dm1_modern_creature_render_gl PROPERTIES SKIP_RETURN_CODE 77)
+    endif()
+endif()
 
 # Optional synthetic Modern HDRI preview admission; independent of V2.2 media.
 add_library(firestaff_dm1_modern_mummy_mesh STATIC
