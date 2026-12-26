@@ -1026,6 +1026,9 @@ int csb_v22_gl_viewport_draw(
     if (d1c_teleporter || d1c_fluxcage) {
         /* F0124 draws D1C before F0125-F0127. A late screen overlay
          * is safe only when those nearer squares are empty corridors. */
+        if (d1c_fluxcage && snapshot.cells[3].square_type != 1 &&
+            snapshot.cells[3].square_type != 5)
+            return reject_frame(state);
         for (int square = 0; square < 3; ++square)
             if (snapshot.cells[square].square_type != 1)
                 return reject_frame(state);
