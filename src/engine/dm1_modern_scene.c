@@ -989,7 +989,7 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
     const DM1ModernCreatureSurface *surface=asset->surfaces+index;
     corners[k]=vertices[mesh->indices[i+k]];
     dm1_creature_surface_normal(p,mesh,surface,scale,corners[k].normal);
-    for(int channel=0;channel<3;channel++)corners[k].color[channel]=surface->baseColor[channel];
+    dm1_creature_surface_color(p,asset->rest->vertices+mesh->indices[i+k],surface,corners[k].color);
     corners[k].u=surface->u;corners[k].v=surface->v;
     corners[k].roughness=surface->roughness;corners[k].metallic=surface->metallic;
    }

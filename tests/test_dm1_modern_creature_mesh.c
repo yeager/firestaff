@@ -22,6 +22,11 @@ int main(void){
    CHECK(asset&&asset->materialCount==1&&asset->surfaceCount>a.vertexCount);
    CHECK(a.vertexCount==2677&&a.indexCount==16164);
   }
+  if(t==3){
+   CHECK(asset&&asset->materialCount==3&&asset->surfaceCount>a.vertexCount);
+   CHECK(a.vertexCount==2750&&a.indexCount==16212);
+   CHECK(asset->materials[2].emissive[0]>0.1f);
+  }
   if(t==10){
    CHECK(asset&&asset->materialCount==1&&asset->surfaceCount>a.vertexCount);
    CHECK(a.vertexCount==2222&&a.indexCount==13452);
@@ -96,6 +101,21 @@ int main(void){
   CHECK(a.vertexCount==b.vertexCount&&a.indexCount==b.indexCount&&
         !memcmp(a.vertices,b.vertices,a.vertexCount*sizeof(a.vertices[0])));
   CHECK(dm1_modern_creature_mesh_build_pose(t,0.4f,1,&b));
+  if(t==3){
+   /* The attack opens the central slit. The smaller pupils track left
+    * and right during gait, independently of the forward attack motion. */
+   float before=0,after=0;
+   unsigned pupils=0;
+   for(unsigned i=0;i<a.vertexCount;i++){
+    const DM1ModernCreatureVertex *p=&a.vertices[i];
+    if(p->material!=1)continue;
+    if(p->z>0.45f&&p->y<0.92f){
+     before=fmaxf(before,fabsf(p->x));
+     after=fmaxf(after,fabsf(b.vertices[i].x));
+    }else if(fabsf(p->x-asset->rest->vertices[i].x)>0.005f)pupils++;
+   }
+   CHECK(before>0&&after>before*4&&pupils>=7*40);
+  }
   CHECK(b.vertices[b.vertexCount/2].y==a.vertices[a.vertexCount/2].y);
   CHECK(b.vertices[b.vertexCount/2].z>a.vertices[a.vertexCount/2].z);
   /* Baked contact deltas must preserve the indexed mesh and material slots

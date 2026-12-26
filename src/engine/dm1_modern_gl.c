@@ -1381,8 +1381,9 @@ static int append_creature_mesh(const Dm1ModernScene *scene,
     float normal[3];
     dm1_creature_surface_normal(p,mesh,surface,scale,normal);
     triangle[k].nx=normal[0];triangle[k].ny=normal[1];triangle[k].nz=normal[2];
-    triangle[k].r=surface->baseColor[0];triangle[k].g=surface->baseColor[1];
-    triangle[k].b=surface->baseColor[2];
+    float color[3];
+    dm1_creature_surface_color(p,asset->rest->vertices+index,surface,color);
+    triangle[k].r=color[0];triangle[k].g=color[1];triangle[k].b=color[2];
     triangle[k].u=surface->u;triangle[k].v=surface->v;
     triangle[k].roughness=surface->roughness;triangle[k].metallic=surface->metallic;
    }

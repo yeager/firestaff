@@ -20,8 +20,10 @@ static V norm(V a){float n=sqrtf(dot(a,a));return n>1e-8f?scale(a,1/n):v(0,1,0);
 #include "dm1_modern_tripo_giggler.inc"
 #include "dm1_modern_tripo_mummy.inc"
 #include "dm1_modern_tripo_pain_rat.inc"
+#include "dm1_modern_tripo_wizard_eye.inc"
 static const DM1ModernCreatureImport *const imports[DM1_MODERN_CREATURE_TYPES]={
  [2]=&dm1_tripo_02_import,
+ [3]=&dm1_tripo_03_import,
  [4]=&dm1_tripo_04_import,
  [10]=&dm1_tripo_10_import
 };
@@ -144,7 +146,22 @@ int dm1_modern_creature_mesh_build_pose(int t,float phase,float attack,
  const BobModel *model=bobModels+t;
  float s=sinf(phase),amount=fabsf(s),lo=INFINITY,hi=-INFINITY;
  const DM1ModernCreatureImport *asset=dm1_modern_creature_import(t);
- if(asset)return pose_import(asset,model,s,attack,m);
+ if(asset){
+  if(!pose_import(asset,model,s,attack,m))return 0;
+  /* Bob's lateral pupil motion and opening slit are independent of
+   * the common forward lunge already applied by pose_import. */
+  if(t==3){
+   unsigned n=sizeof(dm1_tripo_03_motion)/sizeof(*dm1_tripo_03_motion);
+   for(unsigned j=0;j<n;j++){
+    unsigned i=dm1_tripo_03_motion[j].vertex;
+    float dx=s<0?dm1_tripo_03_motion[j].lo:dm1_tripo_03_motion[j].hi;
+    if(i>=m->vertexCount)goto fail;
+    m->vertices[i].x+=amount*dx+attack*dm1_tripo_03_motion[j].hit;
+    m->vertices[i].y+=attack*dm1_tripo_03_motion[j].rise;
+   }
+  }
+  return 1;
+ }
  for(unsigned i=0;i<model->count;i++){
   const BobPart *part=bobParts+model->part+i;
   DM1ModernCreatureMaterial material;

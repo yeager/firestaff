@@ -74,6 +74,38 @@ The earlier four-view and single-view Giggler studies are not registered.
 The earlier four-view conversion option is retained for reproducing that
 study against its original reduced GLB.
 
+## Realistic Wizard Eye (ID 3)
+
+The private Tripo export contains a textured central globe with 4,999,090
+triangles and SHA-256
+`129113351692816ce89c5e561c49ef343ad5df0df7b139d82cce74380d94ac15`.
+Set `FULL_GLB` to that file and use a fresh intermediate path.
+
+```sh
+node tools/dm1-tripo-lod/prepare.mjs "$FULL_GLB" .codex-scratch/wizard-eye.glb 3800
+python3 tools/import_dm1_tripo_glb.py .codex-scratch/wizard-eye.glb \
+  src/engine/dm1_modern_tripo_wizard_eye.inc --creature 3 --weld-seams \
+  --wizard-eye --bake-normal-maps --check
+```
+
+The intermediate GLB has SHA-256
+`b8760db08e019d0f299c7853d64235d0e11b9cfd4d20b0b4f3a6576111638bd0`.
+The original GLB lacked the satellite eyes and the expanding central slit
+visible in PC34 G594–595. The importer rotates the globe toward +Z, fits
+it to Bob's rest bounds, adds a gray iris and gold ring and tempers the
+highlights from the reduced scales. The central slit and glint follow
+the depth of the fitted iris. Seven stalks, luminous eyes, moving pupils
+and slit motion come from `assets-v2/creatures/modern3d/bob/03-wizard-eye.pipe`
+through `src/engine/dm1_modern_creature_bob.inc`. Rebuild this import after
+changes to the Bob bake.
+
+The result has 2,750 vertices and 5,404 triangles, including 3,800 from
+Tripo and 1,604 from Bob. The existing forward attack motion is combined
+with Bob's lateral pupil movements. The G595 attack rounds the pupil and
+turns the iris red in both renderers. The satellite eyes
+use the authored Bob arrangement, which differs from the original sprite.
+Surface normals approximate the narrowed and widened slit at its rest pose.
+
 ## Mummy (ID 10) and Python setup
 
 The registered Mummy (ID 10) uses a static realistic Tripo mesh with

@@ -195,8 +195,8 @@ def largest_component(points, faces):
     return faces[np.asarray(labels) == labels[largest]]
 
 
-def bob_depth_ratio(creature):
-    """Read the rest-pose Z/Y extent from the checked-in Bob bake."""
+def bob_table_reader():
+    """Read named arrays from the checked-in rest-pose and motion bake."""
     path = Path(__file__).resolve().parents[1] / "src/engine/dm1_modern_creature_bob.inc"
     source = path.read_text(encoding="ascii")
 
@@ -206,6 +206,12 @@ def bob_depth_ratio(creature):
         values = np.fromstring(re.sub(r"[{}\s]", "", match[1]).rstrip(","), dtype=np.int64, sep=",")
         return values.reshape(-1, width)
 
+    return table
+
+
+def bob_depth_ratio(creature):
+    """Read the rest-pose Z/Y extent from the checked-in Bob bake."""
+    table = bob_table_reader()
     models = table("bobModels", 3)
     points = table("bobPoints", 4)
     require(0 <= creature < len(models), "missing Bob creature")
@@ -527,13 +533,121 @@ def tint_realistic_mummy(data, indices, seams):
             sample[:] = adjusted
 
 
+def combine_wizard_eye(data, indices, materials, seams):
+    """Fit the Tripo globe to Bob's G594/G595 eye and retain moving pupils."""
+    table = bob_table_reader()
+    start, first_part, count = table("bobModels", 3)[3]
+    parts = table("bobParts", 4)[first_part:first_part+count]
+    points = table("bobPoints", 4)[start:start+parts[:, 1].sum()]
+    elements = table("bobElements", 1).ravel()
+    motions = table("bobMotions", 9)
+    require(count == 44 and len(materials) == 1 and
+            parts[3:5, 0].tolist() == [2, 3] and
+            parts[23:, 0].tolist() == [0]*7 + [3]*7 + [2]*7,
+            "unexpected Wizard Eye part layout")
+    scale = 1.8 / np.ptp(points[:, 1])
+    bob = points[:, :3].astype(float)
+    bob[:, 1] -= bob[:, 1].min()
+    bob *= scale
+    globe = bob[:parts[0, 1]]
+    # The iris faces slightly to the right in the original GLB.
+    angle = -.205
+    c, s = np.cos(angle), np.sin(angle)
+    rotation = np.array([[c, 0, s], [0, 1, 0], [-s, 0, c]])
+    aligned = data[:, :3] @ rotation.T
+    stretch = np.ptp(globe, axis=0) / np.ptp(aligned, axis=0)
+    data[:, :3] = (aligned-aligned.min(axis=0))*stretch + globe.min(axis=0)
+    data[:, 3:6] = normalized((data[:, 3:6] @ rotation.T) / stretch)
+    x, y, z = data[:, :3].T
+    # Retain iris texture around a neutral iris center and a gold limbal ring.
+    radius = np.sqrt((x/.35)**2 + ((y-.61)/.32)**2)
+    inner = (z > .3) * np.clip((.83-radius)/.28, 0, 1)
+    rim = (z > .3) * np.clip(1-abs(radius-1)/.2, 0, 1)
+
+    def accent(ids, rgb):
+        rgb[:] = rgb*(1-.83*inner[ids, None]) + inner[ids, None]*[.31, .315, .34]
+        rgb[:] = rgb*(1-.78*rim[ids, None]) + rim[ids, None]*[.75, .48, .013]
+
+    # Temper specular noise from the dense source's sharp scales.
+    radial = normalized(data[:, :3] - (globe.min(axis=0)+globe.max(axis=0))*.5)
+    data[:, 3:6] = normalized(.69*data[:, 3:6]+.31*radial)
+    data[:, 8] = np.maximum(.44, data[:, 8])
+    accent(np.arange(len(data)), data[:, 10:13])
+    if seams:
+        samples = np.stack([sample for _, sample in seams])
+        samples[:, 7:10] = normalized((samples[:, 7:10] @ rotation.T) / stretch)
+        ids = np.array([indices[corner] for corner, _ in seams])
+        samples[:, 7:10] = normalized(.69*samples[:, 7:10]+.31*radial[ids])
+        samples[:, 2] = np.maximum(.44, samples[:, 2])
+        accent(ids, samples[:, 4:7])
+        for (_, sample), adjusted in zip(seams, samples):
+            sample[:] = adjusted
+    # In 03-wizard-eye.pipe, parts 3/4 are the slit and glint, 23–43 are seven stalks,
+    # seven light bulbs and seven independent pupils.
+    materials["dark"] = (1, np.zeros(3))
+    materials["glow"] = (2, np.array([.15, .12, .07]))
+    styles = {0: (0, [.018, .29, .33], .38), 2: (1, [.007, .005, .006], .54),
+              3: (2, [.89, .92, .86], .21)}
+    # Sample the front of the fitted iris so neither the slit nor the
+    # highlight floats above the Tripo surface in profile.
+    triangles = data[np.asarray(indices).reshape(-1, 3), :3]
+    a, b, c = triangles.transpose(1, 0, 2)
+    u, v = b-a, c-a
+    det = u[:, 0]*v[:, 1] - u[:, 1]*v[:, 0]
+    visible = abs(det) > 1e-12
+    a, u, v, det = a[visible], u[visible], v[visible], det[visible]
+
+    def iris_height(x, y):
+        dx, dy = x-a[:, 0], y-a[:, 1]
+        r = (dx*v[:, 1] - dy*v[:, 0]) / det
+        s = (dy*u[:, 0] - dx*u[:, 1]) / det
+        inside = (r >= 0) & (s >= 0) & (r+s <= 1)
+        require(inside.any(), "Bob pupil exceeds Tripo iris")
+        return (a[:, 2]+r*u[:, 2]+s*v[:, 2])[inside].max()
+
+    moving = []
+    for part in (3, 4, *range(23, 44)):
+        mat, size, offset, length = parts[part]
+        begin = parts[:part, 1].sum()
+        block = np.zeros((size, 14))
+        block[:, :3] = bob[begin:begin+size]
+        if part in (3, 4):
+            center_y = block[:, 1].mean()
+            center = block[:, 2].mean()
+            for point in block:
+                point[2] = iris_height(*point[:2]) + .013 + (point[2]-center)*.6
+        faces = elements[offset:offset+length].reshape(-1, 3)
+        pa, pb, pc = block[faces, :3].transpose(1, 0, 2)
+        normals = np.zeros((size, 3))
+        for column in faces.T:
+            np.add.at(normals, column, np.cross(pb-pa, pc-pa))
+        block[:, 3:6] = normalized(normals)
+        block[:, 6] = .5 + np.arctan2(block[:, 0], block[:, 2])/(2*np.pi)
+        block[:, 7] = block[:, 1]/1.8
+        block[:, 9], block[:, 10:13], block[:, 8] = styles[mat]
+        for j, motion in enumerate(points[begin:begin+size, 3]):
+            dx = motions[motion, [0, 3, 6]]*scale
+            # G595 contracts the slit vertically while opening it sideways.
+            dy = 0
+            if part == 3:
+                dx[2] *= .7
+                dy = -.52*(block[j, 1]-center_y)
+            if dx.any() or dy:
+                moving.append((len(data)+j, [*dx, dy]))
+        indices.extend((faces.ravel()+len(data)).tolist())
+        data = np.vstack((data, block))
+    require(moving and np.isfinite(data).all(), "invalid Wizard Eye bake")
+    require(len(data) <= MAX_VERTICES and len(indices) <= MAX_FACES*3, "Wizard Eye exceeds native limits")
+    return data, moving
+
+
 def floats(values):
     return ",".join(f"{float(value):.8e}f" for value in values)
 
 
 def generate(raw, creature, target=None, weld_seams=False, smooth=0, average_seam_colors=False,
              keep_largest=False, fit_bob_depth=False, item=None, correct_four_view_giggler=False,
-             bake_normals=False, realistic_giggler=False, realistic_mummy=False):
+             bake_normals=False, realistic_giggler=False, realistic_mummy=False, wizard_eye=False):
     if item is None:
         require(type(creature) is int and 0 <= creature < 27, "invalid PC34 ID")
     else:
@@ -549,6 +663,13 @@ def generate(raw, creature, target=None, weld_seams=False, smooth=0, average_sea
         require(weld_seams and bake_normals and not any((target, smooth, average_seam_colors,
                 keep_largest, fit_bob_depth, correct_four_view_giggler, realistic_giggler)),
                 "realistic Mummy requires seam welding and normal baking alone")
+    if wizard_eye:
+        require(item is None and creature == 3 and digest ==
+                "b8760db08e019d0f299c7853d64235d0e11b9cfd4d20b0b4f3a6576111638bd0",
+                "expected the reviewed Wizard Eye globe")
+        require(weld_seams and not any((target, smooth, average_seam_colors,
+                                        keep_largest, fit_bob_depth)),
+                "Wizard Eye requires seam welding without geometry changes")
     if realistic_giggler:
         require(item is None and creature == 2 and digest ==
                 "5515f1f8f23db09e1fb8aac97c3c9796a9a424bcefe2c9fa165b5c56b98488e4",
@@ -569,6 +690,9 @@ def generate(raw, creature, target=None, weld_seams=False, smooth=0, average_sea
     if realistic_mummy:
         tint_realistic_mummy(data, indices, seams)
         options.append("realistic Mummy with pale PC34 bandages")
+    if wizard_eye:
+        data, moving = combine_wizard_eye(data, indices, materials, seams)
+        options.append("Wizard Eye with Bob stalks, pupils and slit")
     if realistic_giggler:
         tint_realistic_giggler(data, indices, seams)
         options.append("realistic Giggler with PC34 limb and eye accents")
@@ -628,6 +752,11 @@ def generate(raw, creature, target=None, weld_seams=False, smooth=0, average_sea
     lines += ["};", f"static const DM1ModernCreatureImport {name}_import = {{",
               f" &{name}_mesh,{name}_materials,{name}_surfaces,{mapping},",
               f" {len(materials)},{len(surfaces)}", "};", ""]
+    if wizard_eye:
+        lines.append("static const struct { unsigned vertex; float lo, hi, hit, rise; } dm1_tripo_03_motion[] = {")
+        for vertex, dx in moving:
+            lines.append(" {" + str(vertex) + "," + floats(dx) + "},")
+        lines += ["};", ""]
     return "\n".join(lines)
 
 
@@ -656,6 +785,8 @@ def main():
                         help="apply PC34 accents to the reviewed realistic Giggler")
     parser.add_argument("--realistic-mummy", action="store_true",
                         help="match pale PC34 bandages on the reviewed realistic Mummy")
+    parser.add_argument("--wizard-eye", action="store_true",
+                        help="combine the reviewed Tripo globe with Bob's animated Wizard Eye")
     parser.add_argument("--bake-normal-maps", action="store_true",
                         help="sample tangent-space normal maps into vertex and corner normals")
     parser.add_argument("--check", action="store_true", help="compare with existing output")
@@ -669,7 +800,7 @@ def main():
         output = generate(args.source.read_bytes(), args.creature, args.triangles, args.weld_seams,
                           args.smooth, args.average_seam_colors, args.keep_largest,
                           args.fit_bob_depth, item, args.correct_four_view_giggler,
-                          args.bake_normal_maps, args.realistic_giggler, args.realistic_mummy)
+                          args.bake_normal_maps, args.realistic_giggler, args.realistic_mummy, args.wizard_eye)
         if args.check:
             require(args.output.read_bytes() == output.encode("ascii"), "stale output")
         else:

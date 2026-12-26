@@ -102,6 +102,17 @@ static unsigned render(int type, unsigned facing, float attack)
     return farthest - nearest > 0.01f ? count : 0;
 }
 
+static unsigned red_pixels(const float *pixels, const uint16_t *ids)
+{
+    unsigned count = 0;
+    for (int i = 0; i < N; ++i) {
+        const float *c = pixels + 3*i;
+        if (ids[i] == 6 && c[0] > 0.02f && c[0] > c[1]*4 && c[0] > c[2]*4)
+            ++count;
+    }
+    return count;
+}
+
 int main(void)
 {
 #ifdef DM1_CREATURE_RENDER_GL
@@ -222,6 +233,19 @@ int main(void)
                 return 1;
         }
     }
+    /* G594/G595 change the iris color in addition to the pupil motion. */
+    if (!render(3, 0, 0) || !render(3, 1, 0)) return 1;
+    motionMode = 3;
+    if (!render(3, 3, 0)) return 1;
+    unsigned idleRed = red_pixels(hdr, material);
+#ifdef DM1_CREATURE_RENDER_GL
+    unsigned idleGpuRed = red_pixels(gpuHdr, gpuMaterial);
+#endif
+    if (!render(3, 3, 1) || red_pixels(hdr, material) < idleRed + 100) return 1;
+#ifdef DM1_CREATURE_RENDER_GL
+    if (red_pixels(gpuHdr, gpuMaterial) < idleGpuRed + 100) return 1;
+#endif
+    motionMode = 0;
     /* Emissive creature details remain visible without incident lighting. */
     scene.lightIntensity = 0;
     memset(scene.environmentColor, 0, sizeof(scene.environmentColor));

@@ -228,6 +228,10 @@ class TripoGLB(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "reviewed realistic"):
             tripo.generate(pack(self.doc, self.blob), 2, weld_seams=True, realistic_giggler=True)
 
+    def test_wizard_eye_rejects_unreviewed_input(self):
+        with self.assertRaisesRegex(ValueError, "reviewed Wizard Eye"):
+            tripo.generate(pack(self.doc, self.blob), 3, weld_seams=True, wizard_eye=True)
+
     def test_instances_and_materials(self):
         self.doc["nodes"][0]["children"].append(2)
         self.doc["nodes"].append({"mesh": 1, "translation": [0, 0, 2],

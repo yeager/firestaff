@@ -96,6 +96,23 @@ static inline void dm1_creature_transform(
             for (int i = 0; i < 3; ++i) normal[i] /= length;
     }
 }
+/* PC34 G594 has a gray iris. G595 turns it red during the attack.
+ * Use the rest position so that the color follows the moving eye. */
+static inline void dm1_creature_surface_color(
+    const Dm1ModernPrimitive *p, const DM1ModernCreatureVertex *rest,
+    const DM1ModernCreatureSurface *surface, float color[3])
+{
+    memcpy(color, surface->baseColor, 3 * sizeof(float));
+    if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 3 &&
+        p->creatureAttack >= 0.5f && rest->material == 0 && rest->z > 0.3f) {
+        float x = rest->x / 0.35f, y = (rest->y - 0.61f) / 0.32f;
+        float mix = fminf(1.0f, fmaxf(0.0f, (0.85f - x*x - y*y) * 4.0f));
+        color[0] += mix * (0.65f + 0.3f * color[0] - color[0]);
+        color[1] *= 1.0f - 0.96f * mix;
+        color[2] *= 1.0f - 0.98f * mix;
+    }
+}
+
 static inline void dm1_creature_surface_normal(
     const Dm1ModernPrimitive *p, const DM1ModernCreatureMesh *mesh,
     const DM1ModernCreatureSurface *surface, float horizontalScale, float normal[3])
