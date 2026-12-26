@@ -6037,7 +6037,8 @@ static int dos_resume_slot_food_probe(const char *archive, int slot)
         view.dm2StartupSaveSelectSelectedRow != slot ||
         M11_GameView_HandleInput(&view, M12_MENU_INPUT_ACCEPT) !=
             M11_GAME_INPUT_REDRAW || view.dm2StartupSaveSelectActive ||
-        !view.dm2State.level_loaded)
+        !view.dm2State.level_loaded ||
+        view.dm2DosLastSaveSlotPlusOne != slot + 1)
         goto done;
     printf("PASS: authentic DM2 DOS SKSAVE%d enters the live runtime\n", slot);
     ok = dos_resume_food_consume_input(&view, profile);
