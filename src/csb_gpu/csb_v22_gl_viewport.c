@@ -23,7 +23,7 @@ static int f31_explosion_aspect(uint8_t type)
 {
     /* ReDMCSB DUNVIEW.C F0115:5955-6020 routes the named ordinary
      * explosion types to fire, spell, poison, or smoke. Rebirth and
-     * fluxcage have separate paths and remain unsupported here. */
+     * fluxcage have separate paths. */
     if (type == 0 || type == 2) return 0;
     if (type == 1 || type == 3 || type == 4) return 1;
     if (type == 6 || type == 7) return 2;
@@ -58,6 +58,7 @@ typedef struct CSB_V22_GLViewportState {
     int healthy;
     int width, height;
     uint8_t *d0c_pattern;
+    uint8_t *d0c_overlay;
 } CSB_V22_GLViewportState;
 
 void csb_v22_gl_viewport_close(CSB_V22_GLViewport *viewport)
@@ -68,6 +69,7 @@ void csb_v22_gl_viewport_close(CSB_V22_GLViewport *viewport)
         return;
     csb_v22_gl_renderer_destroy(&state->renderer);
     free(state->d0c_pattern);
+    free(state->d0c_overlay);
     for (slot = 0; slot < CSB_V22_VIEWPORT_MATERIAL_CACHE_SLOTS; ++slot)
         csb_v22_live_material_free_f31(
             state->material_cache[slot].material);
@@ -215,11 +217,12 @@ int csb_v22_gl_viewport_open(
     state->width = width;
     state->height = height;
     state->d0c_pattern = (uint8_t *)malloc(224u * 136u * 4u);
+    state->d0c_overlay = (uint8_t *)malloc(224u * 136u * 4u);
     state->actor_packets = (CSB_V22_ActorPacket *)calloc(
         CSB_V22_GL_MAX_ACTORS, sizeof(*state->actor_packets));
     state->creature_aspects = (CSB_V22_ViewportCreatureAspect **)calloc(
         CSB_V22_VIEWPORT_CREATURE_ASPECTS, sizeof(*state->creature_aspects));
-    if (!state->d0c_pattern || !state->actor_packets ||
+    if (!state->d0c_pattern || !state->d0c_overlay || !state->actor_packets ||
         !state->creature_aspects ||
         !csb_v22_live_material_build_f31(profile, active_palette_rgb6,
                                           &state->material_cache[0].material) ||
@@ -531,6 +534,26 @@ static int prepare_scene_actors(
             if (!csb_v22_actor_packet_from_mummy(
                     &cached->mesh, actor_x, actor_z,
                     &state->actor_packets[count])) return -1;
+            {
+                /* F0115 scales C15 images by attack and source view depth.
+                 * The scene projection supplies distance. Apply the source
+                 * size ratio around the effect's center in world space. */
+                int vertex;
+                int source_scale = csb_v22_scene_explosion_scale_pc34(group);
+                int depth = group->view_square <= 5 ? 1 :
+                            group->view_square <= 10 ? 2 : 3;
+                float base = depth == 1 ? 32.0f : depth == 2 ? 21.0f : 14.0f;
+                float factor = (float)source_scale / base;
+                CSB_V22_ActorPacket *packet = &state->actor_packets[count];
+                if (!source_scale) return -1;
+                for (vertex = 0; vertex < packet->vertex_count; ++vertex) {
+                    float *point = packet->vertices +
+                        vertex * CSB_V22_ACTOR_PACKET_VERTEX_FLOATS;
+                    point[0] = actor_x + (point[0] - actor_x) * factor;
+                    point[1] = 0.5f + (point[1] - 0.5f) * factor;
+                    point[2] = actor_z + (point[2] - actor_z) * factor;
+                }
+            }
             draws[count].packet = &state->actor_packets[count];
             draws[count].rgba = cached->rgba;
             draws[count].rgba_size =
@@ -932,8 +955,10 @@ int csb_v22_gl_viewport_draw(
     CSB_V22_DrawPacket packet;
     CSB_V22_SceneThings things;
     CSB_V22_SceneThings drawable_things;
-    CSB_V22_SceneThing d0c_effect;
-    int has_d0c_effect = 0;
+    CSB_V22_SceneThing d0c_effects[CSB_V22_SCENE_MAX_THINGS];
+    int d0c_count = 0;
+    int d0c_fluxcage = 0;
+    int d0c_teleporter;
     CSB_V22_GLActorDraw actor_draws[CSB_V22_GL_MAX_ACTORS];
     CSB_V22_LiveMaterialF31 *next = NULL;
     const CSB_V22_LiveMaterialF31 *material;
@@ -958,10 +983,15 @@ int csb_v22_gl_viewport_draw(
         return reject_frame(state);
     for (int item = 0; item < drawable_things.count; ++item) {
         CSB_V22_SceneThing *thing = &drawable_things.items[item];
+        /* F0115:6006-6013 admits fluxcage fields through depth 3
+         * independently of the ordinary explosion-zone visibility table.
+         * Only D0C has a field compositor here. Reject other field squares
+         * before the ordinary C15 path can silently skip them. */
+        if (thing->type == 15 && thing->explosion_type == 50u &&
+            thing->view_square != 0 && thing->depth < 4)
+            return reject_frame(state);
         if (thing->type != 15 || thing->view_square != 0) continue;
-        if (has_d0c_effect) return reject_frame(state);
-        d0c_effect = *thing;
-        has_d0c_effect = 1;
+        d0c_effects[d0c_count++] = *thing;
         memmove(thing, thing + 1,
                 (size_t)(drawable_things.count - item - 1) * sizeof(*thing));
         --drawable_things.count;
@@ -978,22 +1008,65 @@ int csb_v22_gl_viewport_draw(
         ? profile->fmtowns_graphics_bytes : profile->media_graphics_bytes;
     graphics_size = profile->fmtowns_graphics_bytes
         ? profile->fmtowns_graphics_size : profile->media_graphics_size;
-    if (has_d0c_effect) {
+    /* F0127:8294-8308 draws the visible, open D0C teleporter after
+     * F0115 and its fluxcage field. F0172 hides closed teleporters. */
+    d0c_teleporter = snapshot.cells[0].square_type == 5 &&
+        (snapshot.cells[0].raw_square & 12) == 12;
+    if (d0c_count || d0c_teleporter) {
         uint8_t palette[256][3] = {{0}};
-        int aspect = f31_explosion_aspect(d0c_effect.explosion_type);
-        int pattern_width, pattern_height;
         memcpy(palette, active_palette_rgb6,
                sizeof(state->actor_palette_rgb6));
-        if (aspect < 0 ||
-            !csb_v22_fmtowns_explosion_pattern_fill(
-                graphics, graphics_size, palette, aspect,
-                d0c_effect.explosion_attack,
-                87 + (int)((runtime->tick_count >> 6) & 3u),
-                (int)(runtime->tick_count & 63u),
-                state->d0c_pattern, 224u * 136u * 4u,
-                &pattern_width, &pattern_height) ||
-            pattern_width != 224 || pattern_height != 136)
-            return reject_frame(state);
+        memset(state->d0c_overlay, 0, 224u * 136u * 4u);
+        /* F0115 restarts the Thing list for explosions and blits each
+         * pattern in list order. Build the combined layer before drawing
+         * so an unsupported later effect cannot partially modify output. */
+        for (int effect = 0; effect < d0c_count; ++effect) {
+            int aspect = f31_explosion_aspect(d0c_effects[effect].explosion_type);
+            int pattern_width, pattern_height;
+            /* F0115:6199-6219 draws the D0C fluxcage as a field
+             * after the other Things. Endgame suppression is not wired. */
+            if (d0c_effects[effect].explosion_type == 50u) {
+                d0c_fluxcage = 1;
+                continue;
+            }
+            if (aspect < 0 || !csb_v22_fmtowns_explosion_pattern_fill(
+                    graphics, graphics_size, palette, aspect,
+                    d0c_effects[effect].explosion_attack,
+                    87 + (int)(((runtime->tick_count >> 6) + effect) & 3u),
+                    (int)((runtime->tick_count + effect * 17u) & 63u),
+                    state->d0c_pattern, 224u * 136u * 4u,
+                    &pattern_width, &pattern_height) ||
+                pattern_width != 224 || pattern_height != 136)
+                return reject_frame(state);
+            for (size_t pixel = 0; pixel < 224u * 136u * 4u; pixel += 4u)
+                if (state->d0c_pattern[pixel + 3u])
+                    memcpy(state->d0c_overlay + pixel,
+                           state->d0c_pattern + pixel, 4u);
+        }
+        if (d0c_fluxcage) {
+            if (!csb_v22_fmtowns_fluxcage_fill(
+                    graphics, graphics_size, (const uint8_t (*)[3])palette,
+                    (int)((runtime->tick_count >> 1) & 1u),
+                    (int)(runtime->tick_count & 31u),
+                    state->d0c_pattern, 224u * 136u * 4u))
+                return reject_frame(state);
+            for (size_t pixel = 0; pixel < 224u * 136u * 4u; pixel += 4u)
+                if (state->d0c_pattern[pixel + 3u])
+                    memcpy(state->d0c_overlay + pixel,
+                           state->d0c_pattern + pixel, 4u);
+        }
+        if (d0c_teleporter) {
+            if (!csb_v22_fmtowns_teleporter_fill(
+                    graphics, graphics_size, (const uint8_t (*)[3])palette,
+                    (int)((runtime->tick_count >> 1) & 1u),
+                    (int)((runtime->tick_count + (unsigned)d0c_count + 1u) & 31u),
+                    state->d0c_pattern, 224u * 136u * 4u))
+                return reject_frame(state);
+            for (size_t pixel = 0; pixel < 224u * 136u * 4u; pixel += 4u)
+                if (state->d0c_pattern[pixel + 3u])
+                    memcpy(state->d0c_overlay + pixel,
+                           state->d0c_pattern + pixel, 4u);
+        }
     }
     current = &state->material_cache[state->material_cache_current];
     palette_changed = memcmp(current->palette_rgb6, active_palette_rgb6,
@@ -1074,7 +1147,7 @@ int csb_v22_gl_viewport_draw(
         state->healthy = 0;
         return reject_frame(state);
     }
-    if (has_d0c_effect) {
+    if (d0c_count || d0c_teleporter) {
         /* F31 F0115 draws C004 across the viewport after the square's
          * other Things. This isolated post layer preserves the source
          * opaque/transparent blit; phase is deterministic per game tick
@@ -1083,7 +1156,7 @@ int csb_v22_gl_viewport_draw(
             int source_y = y * 136 / state->height;
             for (int x = 0; x < state->width; ++x) {
                 int source_x = x * 224 / state->width;
-                const uint8_t *source = state->d0c_pattern +
+                const uint8_t *source = state->d0c_overlay +
                     ((size_t)source_y * 224u + (size_t)source_x) * 4u;
                 uint8_t *destination = output_rgba +
                     (size_t)y * (size_t)output_stride + (size_t)x * 4u;

@@ -9515,3 +9515,172 @@ the Mesa EN probe also passes. The previous fire, poison, smoke,
 fluxcage-rejection, and baseline-restoration checks still pass. This is
 controlled rendering with original media, not a natural event or matched
 emulator frame.
+
+## CSB F31 overlapping D0C patterns (2026-12-23)
+
+ReDMCSB `DUNVIEW.C` F0115:5970-6065 restarts the square Thing list
+and draws each explosion in order. The isolated renderer now combines
+multiple D0C patterns in that order, preserving transparent pixels and
+rejecting unsupported effects before rendering. Each pattern receives a
+deterministic visual phase derived from the runtime tick and list position.
+EN/JP original-media GPU probes and the Mesa EN probe compare the complete
+scaled output against independently filled fire and poison patterns over
+the baseline, including pixels where their opaque areas overlap. A later
+fluxcage is rejected. Natural overlapping events and original RNG phase
+remain unverified in a matched emulator frame.
+
+## CSB V2.2 party camera projection (2026-12-23)
+
+The GL frame bridge now supplies the projection used by the isolated
+viewport. It uses the party-relative mesh's negative Z direction, a half
+square eye height and the existing V2.2 90 degree field of view. The GPU
+probe uses this helper and checks its aspect ratio, horizon, clipping signs
+and invalid dimensions. EN/JP original-media GPU probes and the Mesa EN
+probe pass. The field of view remains a V2.2 modelling choice pending a
+matched original frame.
+
+## CSB F31 indexed page handoff to the 3D bridge (2026-12-23)
+
+The frame bridge can now expand a 320x200 source page with the full RGB6
+palette, retain its HUD and both F31 color banks, and composite the
+party-relative 3D aperture.
+It stages the page internally and publishes output only after a successful
+draw. The RGB6 expansion matches M11's DAC conversion. The EN/JP original
+GPU probes and Mesa EN compare every output byte with an independently
+expanded page and direct bridge draw, and verify that an invalid palette
+leaves the destination unchanged. M11 presentation and launch admission
+still need to call this handoff in a live session.
+The bridge rejects other CSB editions before allocating resources or
+changing the current GL context, as checked by the same probes.
+
+## CSB FM Towns title palette against Tsugaru (2026-12-23)
+
+ReDMCSB `ANIM.C:F8292` and the Towns palette driver send the source
+components in the high EGB bits. The host ANM conversion now expands each
+four-bit component across the RGB8 range. A synthetic test covers all
+component values and palette indices. The original-media ANM test passes
+for TITLE, STORY and ENDING.
+
+The final decoded TITLE frame was compared with the private Tsugaru
+15-second capture. Cropping the 640x480 capture to its 640x400 active
+area and nearest-neighbor reducing it to 320x200 gave zero differing
+RGB pixels out of 64,000. The capture SHA-256 is
+`1402f1b0a4d1077d5e85ff8c5874c9d76b07dfa1db94a2a154bc730e5a5b4947`.
+The original media and capture remain outside Git. This verifies one
+title frame, not animation timing or dungeon presentation.
+
+## CSB V2.2 aperture projection (2026-12-23)
+
+The indexed frame bridge now derives its camera aspect ratio from the
+224x136 dungeon aperture. The 320x200 page includes the HUD and gives a
+different aspect ratio. The original-media GPU probe compares the indexed
+handoff against a direct draw using the aperture projection. EN, JP and
+forced Mesa EN pass. This establishes consistent bridge geometry and
+composition. The V2.2 field of view still requires matched emulator calibration.
+
+## CSB V2.2 render-thread presenter ownership (2026-12-23)
+
+The CSB-only presenter now owns the indexed frame bridge across frames.
+It closes on Original mode, unsupported editions, media or runtime identity
+changes and scale changes. A discontinuity or rejected frame resets temporal
+history. Rejected frames leave the caller's output intact so the source page
+can still be presented. Buffer row validation also avoids size overflow on
+32-bit hosts.
+
+The EN/JP original-media GPU probes and forced Mesa EN verify reuse, source
+fallback, resize, discontinuity and output equality with the direct bridge.
+The presenter remains an integration interface. M11 launch admission and the
+live render-thread hook are still pending.
+
+The indexed presenter benchmark now measures the complete warm handoff
+over 120 frames at 640x400. On this host the AMD driver measured
+1.043 ms p50 and 2.122 ms p95. Forced llvmpipe measured 1.893 ms p50
+and 4.125 ms p95. These are isolated door-scene probe results, including
+the indexed expansion and readback. Live M11 presentation, crowded scenes
+and frame pacing are still unmeasured.
+
+## CSB FM Towns switch palette against Tsugaru (2026-12-23)
+
+ReDMCSB `SWITCH.C:F2261` writes C26's six-bit components to EGB.
+The F31 switch display in Tsugaru matches the high four component bits
+expanded to RGB8. The switch-only host conversion now follows that mapping.
+A synthetic test covers all high-bit levels and the original SWITCHTW
+resource test passes 402 assertions.
+
+The decoded Japanese switch page was doubled to 640x400 and compared
+with the active area of the private 30-second Tsugaru capture. 255,996
+of 256,000 RGB pixels match. The remaining 2x2 corner pixel differs and
+its origin is unresolved. The capture SHA-256 is
+`6821d869f99314e1ceb74c98e4da3439dad064b8ff5f6d6c1a54239402ed6cfc`.
+This comparison does not verify interactive button transitions.
+
+The separate private 40-second English capture
+(`5fa243bceca058748f7cfb9e05d22ab6742d4db502488e600f29c64fd7159e01`)
+matches 255,756 of 256,000 active pixels. Its differences occupy an
+18x22 region at the lower edge, consistent with a pointer overlay.
+The screenshot does not establish a repeatable language-toggle sequence.
+
+## CSB F31 world explosion attack scale (2026-12-23)
+
+ReDMCSB `DUNVIEW.C` G0216, F0115 and F0114 derive the C15 source
+bitmap scale from attack and view depth, then clamp it to an even value.
+The isolated 3D world-effect mesh now applies the corresponding source
+size ratio around its center. D0C retains its separate pattern route.
+A data-free check covers the depth scales and bounds. EN/JP original GPU
+probes and forced Mesa show a larger fire footprint at attack 255 than at
+attack 0. The world mesh and projection remain V2.2 approximations.
+
+The indexed page expansion now copies each expanded row for vertical
+scaling. Original EN/JP and Mesa probes verify all four scales with padded
+input and output strides, including untouched output padding and HUD colors.
+An AMD warm door-scene sample measured 0.852 ms p50 and 1.331 ms p95 over
+120 indexed frames. Driver timing varies between runs.
+
+## CSB Modern presenter temporal defaults (2026-12-23)
+
+The isolated Modern presenter enables temporal antialiasing and velocity
+blur at strength 0.15 when opening its renderer. Original presentation
+does not use this presenter. The original EN/JP and forced Mesa GPU probes
+compare the presenter with the directly configured bridge across repeated
+frames. The warm AMD indexed presenter sample measured 1.233 ms p50 and
+1.349 ms p95 over 120 frames. Timing depends on the driver and scene.
+
+Live M11 integration and visual evaluation during gameplay remain open.
+
+## CSB F31 D0C fluxcage field (2026-12-23)
+
+ReDMCSB DUNVIEW.C F0115:6199-6219 draws the fluxcage as a field
+after the square's other Things. G2035 and G0188 select the D0C field
+aspect, which uses graphic 77 without a mask. F0113 and BLITMASK.C
+F0133 repeat the packed source stream and preserve black transparency.
+The isolated viewport now composites this field over ordinary D0C
+explosion patterns regardless of Thing-list order.
+
+The original EN/JP material test checks every output pixel for all 64
+source phase combinations, including transparency and invalid buffers.
+The EN/JP and forced Mesa GPU probes verify the field, mixed ordering
+and rejection of an unsupported later effect. The tick-derived phase
+does not reproduce the original render RNG. Other view squares,
+endgame suppression and live M11 presentation remain open.
+
+## CSB F31 D0C teleporter field (2026-12-23)
+
+DUNVIEW.C F0127:8294-8308 draws the visible D0C teleporter after
+F0115. The isolated viewport now selects graphic 76 for an open,
+visible teleporter and composites its source field above the other
+effects. DUNGEON.C F0172 treats closed or invisible teleporters as
+corridors. Original EN/JP material checks cover both field graphics
+over all 64 phases. EN/JP and Mesa GPU probes compare all four flag
+combinations and the field's transparent pixels against the base view.
+
+Other field squares, natural timing and live M11 presentation remain
+unverified.
+
+The viewport also rejects unimplemented non-D0C fluxcage fields before
+ordinary explosion visibility filtering. An original-dungeon GPU probe
+places a fluxcage at D0L, where the ordinary explosion zone is absent.
+EN/JP and Mesa confirm rejection so the caller can retain its fallback.
+
+Field overlay palette conversion now expands RGB6 directly to RGB8.
+The original EN/JP field tests require exact rounded channel values for
+all phases. Hardware and Mesa GPU probes still pass.

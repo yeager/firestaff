@@ -287,6 +287,26 @@ int csb_v22_scene_explosion_position_pc34(
                              explosion->cell, out_x, out_z);
 }
 
+int csb_v22_scene_explosion_scale_pc34(const CSB_V22_SceneThing *explosion)
+{
+    /* DUNVIEW.C G2027/G0216 and F0115:6129, followed by F0114's
+     * even-scale clamp. D0C uses a separate pattern path. */
+    static const int base_by_depth[] = {32, 32, 21, 14, 9};
+    unsigned square, depth, strength;
+    int scale;
+    if (!explosion || explosion->type != 15 ||
+        explosion->view_square >= CSB_V22_SCENE_SNAPSHOT_CELLS) return 0;
+    square = explosion->view_square;
+    depth = square <= 2u ? 0u : square <= 5u ? 1u :
+            square <= 10u ? 2u : square <= 15u ? 3u : 4u;
+    strength = (unsigned)explosion->explosion_attack + 1u;
+    if (strength < 48u) strength = 48u;
+    scale = ((int)strength * base_by_depth[depth] >> 8) & ~1;
+    if (scale < 4) scale = 4;
+    if (scale > 32) scale = 32;
+    return scale;
+}
+
 int csb_v22_scene_projectile_position_pc34(
     const CSB_V22_SceneThing *projectile, int party_direction,
     int *out_visible, float *out_x, float *out_z)

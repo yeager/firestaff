@@ -426,6 +426,18 @@ int csb_v22_fmtowns_explosion_pattern_fill(
     int last_unit, int first_unit, uint8_t *output_rgba,
     size_t output_size, int *out_width, int *out_height);
 
+/* F31 F0113 D0C fluxcage field, with explicit source random choices. */
+int csb_v22_fmtowns_fluxcage_fill(
+    const uint8_t *graphics, size_t graphics_size,
+    const uint8_t palette_rgb6[256][3], int last_unit_delta, int first_unit,
+    uint8_t *output_rgba, size_t output_size);
+
+/* F31 F0113 D0C teleporter field, with explicit source random choices. */
+int csb_v22_fmtowns_teleporter_fill(
+    const uint8_t *graphics, size_t graphics_size,
+    const uint8_t palette_rgb6[256][3], int last_unit_delta, int first_unit,
+    uint8_t *output_rgba, size_t output_size);
+
 /* F31 F0115 C14 pseudo-Thing 0xff80 fireball; material only. */
 int csb_v22_fmtowns_fireball_projectile_build(
     const uint8_t *graphics, size_t graphics_size,
