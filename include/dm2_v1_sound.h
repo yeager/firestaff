@@ -535,6 +535,8 @@ int  dm2_v1_sound_queue_mac_midi(const uint8_t *resource_fork,
                                  size_t resource_fork_size, int resource_id,
                                  int loop, DM2_V1_MusicQueueReceipt *out_receipt);
 void dm2_v1_sound_set_music_volume(int volume_0_128);
+void dm2_v1_sound_set_source_music_level(unsigned level);
+int dm2_v1_sound_get_music_output_volume(void);
 uint8_t dm2_v1_sound_scale_midi_channel_volume(uint8_t source_volume,
                                                int host_volume_0_128);
 /* Queue CDDA music: raw 16-bit signed LE stereo 44100Hz PCM from a verified

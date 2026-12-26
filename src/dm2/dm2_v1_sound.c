@@ -33,6 +33,8 @@ static int g_dm2_music_loop_enabled;
 static int g_dm2_music_backend_proven;
 static uint16_t g_dm2_music_ticks_per_quarter = 96u;
 static int g_dm2_music_volume_0_128 = 128;
+static int g_dm2_host_music_volume = 128;
+static int g_dm2_source_music_level = 7;
 /* The source MIDI player consumes each event once as its playhead crosses
  * the event tick.  Keep this clock separate from the host's frame clock so
  * repeated M11 idle calls cannot resend the already-consumed prefix. */
@@ -180,8 +182,21 @@ void dm2_v1_sound_set_music_volume(int volume_0_128)
 {
     if (volume_0_128 < 0) volume_0_128 = 0;
     if (volume_0_128 > 128) volume_0_128 = 128;
-    g_dm2_music_volume_0_128 = volume_0_128;
-    dm2_v1_midi_backend_set_music_volume((unsigned)volume_0_128);
+    g_dm2_host_music_volume = volume_0_128;
+    g_dm2_music_volume_0_128 =
+        (g_dm2_host_music_volume * g_dm2_source_music_level + 3) / 7;
+    dm2_v1_midi_backend_set_music_volume((unsigned)g_dm2_music_volume_0_128);
+}
+
+void dm2_v1_sound_set_source_music_level(unsigned level)
+{
+    g_dm2_source_music_level = level > 7u ? 7 : (int)level;
+    dm2_v1_sound_set_music_volume(g_dm2_host_music_volume);
+}
+
+int dm2_v1_sound_get_music_output_volume(void)
+{
+    return g_dm2_music_volume_0_128;
 }
 
 static int dm2_inspect_smf_track(const uint8_t *data,

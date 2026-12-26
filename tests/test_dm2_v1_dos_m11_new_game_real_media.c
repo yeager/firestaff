@@ -7,6 +7,7 @@
 #include "dm2_v1_wall_ornament.h"
 #include "dm2_v1_gdat_hud_m11_command.h"
 #include "dm2_v1_runtime.h"
+#include "dm2_v1_sound.h"
 #include "dm2_v1_creature.h"
 #include "dm2_v1_startup_menu.h"
 #include "dm2_v1_dungeon_input_owner.h"
@@ -4873,6 +4874,16 @@ static int dos_resume_option_mode_fixture(
                             view->dm2LastRuntimeFrameAccepted, w, h);
                     goto done;
                 }
+            }
+            dm2_v1_sound_set_music_volume(64);
+            if (dm2_v1_sound_get_music_output_volume() != 18) {
+                fputs("sound dialog music output level failed\n", stderr);
+                goto done;
+            }
+            dm2_v1_sound_set_music_volume(128);
+            if (dm2_v1_sound_get_music_output_volume() != 37) {
+                fputs("sound dialog host volume composition failed\n", stderr);
+                goto done;
             }
             if (!dm2_v1_runtime_get_sound_modes(&a, &b) || a != 3 || b != 2 ||
                 M11_GameView_HandleInput(view, M12_MENU_INPUT_BACK) !=
