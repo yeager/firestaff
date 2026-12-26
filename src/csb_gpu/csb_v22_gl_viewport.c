@@ -97,6 +97,8 @@ typedef struct CSB_V22_GLViewportState {
     int shared_vertex_count[CSB_V22_SHARED_CREATURE_COUNT * 8];
     uint8_t *shared_rgba[CSB_V22_SHARED_CREATURE_COUNT];
     int shared_texture_valid[CSB_V22_SHARED_CREATURE_COUNT];
+    uint64_t shared_texture_id[CSB_V22_SHARED_CREATURE_COUNT];
+    uint64_t next_texture_id;
     float *tripo_world[CSB_V22_GL_MAX_ACTORS];
     int tripo_world_pose[CSB_V22_GL_MAX_ACTORS];
     float tripo_world_x[CSB_V22_GL_MAX_ACTORS], tripo_world_z[CSB_V22_GL_MAX_ACTORS];
@@ -867,6 +869,8 @@ static int prepare_scene_actors(
                             active_palette_rgb6,
                             state->shared_rgba[asset],
                             CSB_V22_SHARED_TEXTURE_BYTES)) return -1;
+                    if (++state->next_texture_id == 0) return -1;
+                    state->shared_texture_id[asset] = state->next_texture_id;
                     state->shared_texture_valid[asset] = 1;
                 }
                 if (!csb_v22_scene_creature_position_pc34(
@@ -925,6 +929,7 @@ static int prepare_scene_actors(
                 draws[count].rgba_size = CSB_V22_SHARED_TEXTURE_BYTES;
                 draws[count].width = CSB_V22_SHARED_TEXTURE_WIDTH;
                 draws[count].height = CSB_V22_SHARED_TEXTURE_HEIGHT;
+                draws[count].texture_id = state->shared_texture_id[asset];
                 draws[count].actor_key =
                     (((uint32_t)group->handle & 0x3fffu) << 2) |
                     (uint32_t)(member + 1);

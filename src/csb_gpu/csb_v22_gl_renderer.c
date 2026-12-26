@@ -57,6 +57,7 @@ typedef struct CSB_V22_GLActorTexture {
     uint8_t *rgba, *provided_detail;
     int width, height;
     int has_provided_detail;
+    uint64_t texture_id;
     uint64_t used_at;
     int valid;
 } CSB_V22_GLActorTexture;
@@ -1058,9 +1059,11 @@ static GLuint actor_texture_for_draw(CSB_V22_GLState *state,
         CSB_V22_GLActorTexture *entry = &state->actor_textures[slot];
         if (entry->valid && entry->width == actor->width &&
             entry->height == actor->height &&
-            memcmp(entry->rgba, actor->rgba, bytes) == 0 &&
             entry->has_provided_detail == (actor->detail_rgba != NULL) &&
-            (!actor->detail_rgba || memcmp(entry->provided_detail, actor->detail_rgba, bytes) == 0)) {
+            (actor->texture_id
+                ? entry->texture_id == actor->texture_id
+                : !entry->texture_id && memcmp(entry->rgba, actor->rgba, bytes) == 0 &&
+                  (!actor->detail_rgba || memcmp(entry->provided_detail, actor->detail_rgba, bytes) == 0))) {
             entry->used_at = ++state->actor_texture_epoch;
             *detail_id = entry->detail_id;
             return entry->id;
@@ -1119,6 +1122,7 @@ static GLuint actor_texture_for_draw(CSB_V22_GLState *state,
     free(scratch);
     chosen->width = actor->width;
     chosen->height = actor->height;
+    chosen->texture_id = actor->texture_id;
     chosen->used_at = ++state->actor_texture_epoch;
     chosen->valid = 1;
     ++state->actor_texture_uploads;
@@ -1152,8 +1156,7 @@ static uint64_t hash_actor_shape(uint64_t hash,
     float origin_x = csb_v22_actor_packet_vertices(packet)[0];
     float origin_z = csb_v22_actor_packet_vertices(packet)[2];
     int vertex;
-    if (packet->vertex_count > CSB_V22_ACTOR_PACKET_MAX_VERTICES &&
-        packet->extended_shape_id)
+    if (packet->extended_shape_id)
         return hash_bytes(hash, &packet->extended_shape_id,
                           sizeof(packet->extended_shape_id));
     /* ReDMCSB DUNVIEW.C F0115:5220-5257 reads live group cells and
@@ -1319,8 +1322,14 @@ static int draw_internal(
             signature = hash_bytes(signature, &actor->height,
                                    sizeof(actor->height));
             signature = hash_actor_shape(signature, actor->packet);
-            signature = hash_bytes(signature, actor->rgba,
-                (size_t)actor->width * actor->height * 4u);
+            signature = hash_bytes(signature, &actor->metallic, sizeof(actor->metallic));
+            signature = hash_bytes(signature, &actor->texture_id, sizeof(actor->texture_id));
+            if (!actor->texture_id) {
+                size_t bytes = (size_t)actor->width * actor->height * 4u;
+                signature = hash_bytes(signature, actor->rgba, bytes);
+                if (actor->detail_rgba)
+                    signature = hash_bytes(signature, actor->detail_rgba, bytes);
+            }
         }
         if (state->history_valid && signature != state->history_signature) {
             state->history_valid = 0;
@@ -1714,7 +1723,7 @@ int csb_v22_gl_renderer_draw_with_actor(
     const float view_projection[16], uint8_t *output_rgba,
     size_t output_size, int output_stride)
 {
-    CSB_V22_GLActorDraw draw;
+    CSB_V22_GLActorDraw draw = {0};
     if (!actor) return 0;
     draw.packet = actor;
     draw.rgba = actor_rgba;

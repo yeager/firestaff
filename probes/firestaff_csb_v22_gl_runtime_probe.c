@@ -2156,6 +2156,33 @@ int main(int argc, char **argv)
             &renderer, &packet, group_draws, active_actor_count,
             view_projection, second, pixels, WIDTH * 4) ||
         memcmp(saved, second, pixels) != 0) goto cleanup;
+    {
+        uint64_t uploads = csb_v22_gl_renderer_actor_upload_count(&renderer);
+        group_draws[0].texture_id = 1001;
+        if (!csb_v22_gl_renderer_draw_with_actors(
+                &renderer, &packet, group_draws, active_actor_count,
+                view_projection, second, pixels, WIDTH * 4) ||
+            csb_v22_gl_renderer_actor_upload_count(&renderer) != uploads + 1 ||
+            !csb_v22_gl_renderer_draw_with_actors(
+                &renderer, &packet, group_draws, active_actor_count,
+                view_projection, second, pixels, WIDTH * 4) ||
+            csb_v22_gl_renderer_actor_upload_count(&renderer) != uploads + 1)
+            goto cleanup;
+        active_rgba[0][0] ^= 1u;
+        group_draws[0].texture_id = 1002;
+        if (!csb_v22_gl_renderer_draw_with_actors(
+                &renderer, &packet, group_draws, active_actor_count,
+                view_projection, second, pixels, WIDTH * 4) ||
+            csb_v22_gl_renderer_actor_upload_count(&renderer) != uploads + 2)
+            goto cleanup;
+        active_rgba[0][0] ^= 1u;
+        group_draws[0].texture_id = 0;
+        if (!csb_v22_gl_renderer_draw_with_actors(
+                &renderer, &packet, group_draws, active_actor_count,
+                view_projection, second, pixels, WIDTH * 4) ||
+            memcmp(saved, second, pixels) != 0) goto cleanup;
+        puts("CSB actor texture identities: reuse and revision verified.");
+    }
     if (!csb_v22_gl_viewport_draw(
             &viewport, profile, runtime, initial_palette,
             view_projection, first, pixels, WIDTH * 4,

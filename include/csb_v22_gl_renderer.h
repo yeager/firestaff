@@ -21,6 +21,11 @@ typedef struct CSB_V22_GLActorDraw {
     float metallic; /* Modern material metalness, from zero to one */
     const uint8_t *detail_rgba; /* Optional linear normal RGB and roughness A */
     size_t detail_size;
+    /* Optional nonzero identity for immutable color and detail bytes.
+     * The caller must change it whenever either image changes and must
+     * keep identities unique within the renderer's lifetime. Zero uses
+     * exact byte comparison. */
+    uint64_t texture_id;
 } CSB_V22_GLActorDraw;
 
 /* ReDMCSB DUNVIEW.C F0115:4547-4579 traverses visible Thing chains

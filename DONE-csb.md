@@ -1,3 +1,16 @@
+## CSB Modern actor texture reuse
+
+The viewport assigns a new texture identity when it generates a shared
+creature's palette texture. The renderer reuses the GPU upload and
+temporal signature by identity, avoiding repeated comparisons and
+bytewise hashing of the 576 by 384 image. Callers without an identity
+retain exact byte comparison. Palette changes regenerate the identity.
+
+The F31E/J GPU probes passed on hardware and Mesa. They check reuse,
+upload on revision and restoration of the original bytes. This removes
+repeated CPU work for shared assets. Whole-game frame-time gains remain
+unmeasured.
+
 ## CSB Modern Swamp Slime and Wizard Eye
 
 Modern now uses the shared imported volumetric meshes for Swamp Slime
