@@ -21035,6 +21035,19 @@ if(BUILD_TESTING)
         ENVIRONMENT "SDL_VIDEODRIVER=dummy;FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip"
         LABELS "dm2;dos;wall-ornament;real-media;in-memory;skip-safe")
 
+    add_executable(test_dm2_v1_dos_lethal_defeat_real_media
+        tests/test_dm2_v1_dos_lethal_defeat_real_media.c)
+    target_include_directories(test_dm2_v1_dos_lethal_defeat_real_media PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    target_link_libraries(test_dm2_v1_dos_lethal_defeat_real_media PRIVATE
+        firestaff_m11 firestaff_m12 firestaff_m10)
+    add_test(NAME dm2_v1_dos_lethal_defeat_real_media
+        COMMAND test_dm2_v1_dos_lethal_defeat_real_media)
+    set_tests_properties(dm2_v1_dos_lethal_defeat_real_media PROPERTIES
+        SKIP_RETURN_CODE 77
+        ENVIRONMENT "SDL_VIDEODRIVER=dummy;FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip"
+        LABELS "dm2;dos;defeat;real-media;in-memory;skip-safe")
+
     # Opt-in: dispatch the real PC-DOS GDAT NEW GAME rectangle and require
     # its source GAME_LOAD candidate to become the live M11 session.
     add_executable(test_dm2_v1_dos_m11_new_game_real_media

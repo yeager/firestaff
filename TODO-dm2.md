@@ -1,3 +1,11 @@
+## DOS lethal defeat remaining parity
+
+The live transaction and equipped-save regression cover source-ordered drops,
+DB10 bones, leader selection, allocation rollback, and an all-dead black wait.
+The original DOS executable's final game-over pixels and 0xEF host event
+mapping remain unverified. Natural lethal gameplay, other editions, and
+save/reload persistence also need direct comparison.
+
 ## DOS character-sheet option state
 
 The normal option pictures are drawn, but source UI mode variables

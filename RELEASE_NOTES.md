@@ -1,5 +1,9 @@
 # Unreleased development notes
 
+- Complete the live DM2 DOS lethal defeat transaction with ordered item drops,
+  DB10 bones, leader selection, allocation rollback, and an all-dead wait.
+  The original executable's final game-over image remains unverified.
+
 - Stop a blinking cyan machine from covering the DM2 DOS New Game cave at
   map 0 `(1,3,N)` by selecting the source wall-image quartet for each phase.
 - Admit opt-in Modern wall ornaments alongside disjoint source floor or
