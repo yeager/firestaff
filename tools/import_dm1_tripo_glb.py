@@ -543,7 +543,7 @@ def area_normals(xyz, triangles):
     return normalized(normals)
 
 
-def bob_detail_parts(name, pose=(0, 1)):
+def bob_detail_parts(name, pose=(0, 1), *, hull=None):
     """Evaluate the same watertight Bob parts in two poses and emit native blocks."""
     import subprocess
     import tempfile
@@ -558,6 +558,15 @@ def bob_detail_parts(name, pose=(0, 1)):
         with tempfile.TemporaryDirectory(dir=ROOT) as work:
             script = Path(work) / name
             script.write_bytes((SCENES / "details" / name).read_bytes())
+            if hull is not None:
+                # Supply the reviewed Tripo body to the Pipe scene's core()
+                # function in Bob's right-handed Z-up coordinate system.
+                xyz, faces = hull
+                with (Path(work) / "source.obj").open("w") as stream:
+                    np.savetxt(stream, xyz[:, [0, 2, 1]]*[1, -1, 1], fmt="v %.10g %.10g %.10g")
+                    np.savetxt(stream, faces+1, fmt="f %d %d %d")
+                with script.open("a") as stream:
+                    stream.write('\nsource_hull = core(load("source.obj"))\n')
             rest, strike = evaluate(script, 0, 0), evaluate(script, *pose)
     except subprocess.CalledProcessError as error:
         raise ValueError(f"Bob failed to evaluate {name}") from error
@@ -1069,13 +1078,35 @@ def combine_pain_rat(data, indices, materials, seams):
 
 
 def combine_black_flame(data, indices, materials, seams):
-    """Fold G617 around ten Bob tongues and lift their forks in G618."""
+    """Fold G617 around the Bob tongues and lift their forks in G618."""
     require(len(indices) == 4488*3 and list(materials) == [0], "unexpected Black Flame shell")
+    # Keep both detached tips intact. Bob reduces the larger closed shell
+    # to leave room for curved, forked tongues and individual coals.
+    faces = np.array(indices).reshape(-1, 3)
+    body = connected_vertices(faces, data[:, 1] < .5, np.ones(len(data), bool))
+    main, tri = np.unique(faces[body[faces].all(axis=1)], return_inverse=True)
+    tips, loose = np.unique(faces[(~body)[faces].all(axis=1)], return_inverse=True)
+    require(len(main) == 2150 and len(tips) == 74 and loose.size == 140*3,
+            "unexpected G617 detached tips")
+    hull = data[main, :3], tri.reshape(-1, 3)
+    parts = list(bob_detail_parts("11-black-flame.pipe", hull=hull))
+    name, reduced, triangles, motion = parts.pop()
+    require(name == "source_hull" and len(triangles) == 2520*3 and not motion.any(),
+            "unexpected G617 core reduction")
+    # Retain nearest source UV and PBR samples without crossing from the
+    # shell to the two tips. Bound working memory during the search.
+    points = reduced[:, :3]
+    for start in range(0, len(points), 128):
+        chunk = points[start:start+128]
+        distance = np.sum((chunk[:, None]-hull[0])**2, axis=2)
+        reduced[start:start+128, 3:] = data[main[distance.argmin(axis=1)], 3:]
+    data = np.vstack((reduced, data[tips]))
+    indices[:] = triangles.tolist() + (loose.ravel()+len(reduced)).tolist()
     x, y, z = data[:, :3].T.copy()
     t = y/1.8
     width = np.clip(1 - .8*(x/.665)**2, .16, 1)
     bend = .097*np.sin(9*x+3*y) + .077*np.cos(5*y-4*x)
-    data[:, 2] = z*3.34*width + bend
+    data[:, 2] = z*(3.34+2.01*t)*width + bend
     data[:, 0] += .018*np.sin(6*y+8*x)*np.sin(z*30)
     normals = area_normals(data[:, :3], indices)
     data[:, 3:6] = normalized(.84*normals + .16*data[:, 3:6])
@@ -1106,19 +1137,27 @@ def combine_black_flame(data, indices, materials, seams):
     ripple[:, 0] = .131*np.sin(7*y+7*x)*t + x*.069*t
     ripple[:, 2] = .084*np.sin(6*x+8*y)*t
     motion = [ripple]
-    for part, block, triangles, delta in bob_detail_parts("11-black-flame.pipe"):
+    for part, block, triangles, delta in parts:
         block[:, 10:13] = [.006, .007, .009]
         block[:, 8] = .65
-        if part.startswith("spark"):
+        if part == "sparks":
             block[:, 9] = 2
+        elif part == "coals":
+            # The ash crust occludes the red undercut at the base.
+            ember = block[:, 4] < .30
+            block[ember, 9] = 1
+            block[ember, 10:13] = [.29, .003, .001]
+            block[:, 8] = .82
         else:
-            # Leave gaps in the ember bed and catch the upper, outward
-            # edges of the curled tips, keeping the rest near black.
-            height = block[:, 1]/block[:, 1].max()
-            ember = np.sin(29*block[:, 0]+21*block[:, 2]) > .23
-            edge = np.hypot(block[:, 0], block[:, 2]) > .417
-            block[(height < .068) & ember, 9] = 1
-            block[(height > .439) & (height < .91) & edge & (block[:, 4] > .18), 9] = 2
+            # Thin luminous seams travel up one side of each branch.
+            height = block[:, 1]
+            x0, z0 = block[:, 0], block[:, 2]
+            band = np.sin(15*x0+19*height-17*z0)
+            side = x0*block[:, 3]+z0*block[:, 5]
+            threshold = .229 if part == "tongues" else .049
+            lit = (side > threshold) & (band > -.39) & (height > .43) & (block[:, 4] > -.22)
+            block[lit, 9] = 2
+            block[(side < -.25) & (band < -.6), 9] = 3
         indices.extend((triangles+len(data)).tolist())
         data = np.vstack((data, block))
         motion.append(delta)

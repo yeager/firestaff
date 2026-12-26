@@ -1517,7 +1517,7 @@ static int append_creature_mesh(const Dm1ModernScene *scene,
   float position[3],normal[3];
   GlVertex v;
   if(point->material>=DM1_MODERN_CREATURE_MATERIALS)goto done;
-  material=dm1_creature_vertex_material(materials,point,finish,i);
+  material=dm1_creature_vertex_material(p,materials,point,finish,i);
   dm1_creature_transform(p,point,scale,position,normal);
   v=vertex(scene,p->materialId,position[0],position[1],position[2],
            normal[0],normal[1],normal[2]);

@@ -1163,7 +1163,7 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
   DM1ModernCreatureMaterial mat;
   float dx,dz,side;
   if(v->material>=DM1_MODERN_CREATURE_MATERIALS)goto done;
-  mat=dm1_creature_vertex_material(materials,v,finish,i);
+  mat=dm1_creature_vertex_material(p,materials,v,finish,i);
   dm1_creature_transform(p,v,scale,out->world,out->normal);
   if(articulated){
    float ignored[3];

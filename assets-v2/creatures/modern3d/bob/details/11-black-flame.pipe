@@ -1,16 +1,18 @@
-# G617-G618 forked tongues rise from the same ring of red coals.
+# G617-G618. The importer supplies the private connected Tripo shell
+# in Bob coordinates. Reserve the top half-unit of native quantization.
 s = 0
 hit = 0
-def fork(angle,width,h,k) = tube([(0.40,0,0.045),(0.37,0,0.135),(0.306,k*0.055,0.29),(0.361,k*0.151,0.53),(0.442+0.067*hit,k*0.084,0.758+0.086*hit),(0.421+0.085*hit,k*-0.045,0.946+0.109*hit),(0.338+0.043*hit,k*-0.126,1.091+0.17*hit),(0.382,k*-0.089,1.241+0.187*hit)],r=[0.144,0.221,0.138,0.079,0.064,0.042,0.022,0.0015],segs=5) | scale(width,1,h) | rot(0,0,angle)
-tongue_a = fork(12,0.934,0.966,-1)
-tongue_b = fork(49,1.066,0.786,1)
-tongue_c = fork(92,0.903,1.217,-1)
-tongue_d = fork(126,0.942,0.838,1)
-tongue_e = fork(153,0.974,1.104,1)
-tongue_f = fork(186,1.018,0.702,-1)
-tongue_g = fork(223,0.901,0.952,1)
-tongue_h = fork(259,1.011,0.942,-1)
-tongue_i = fork(297,0.902,1.206,1)
-tongue_j = fork(327,0.991,0.908,1)
-spark_l = icosphere(1,0) | scale(0.013,0.015,0.047) | rot(0,-25,0) | move(-0.359,-0.175,1.023+0.578*hit)
-spark_r = icosphere(1,0) | scale(0.019,0.014,0.037) | rot(0,23,0) | move(0.412,0.107,1.156+0.448*hit)
+def core(k) = k | decimate(faces=2520) | scale(1,1,0.99994)
+# Nine twisting sheets of soot with two smaller branches apiece.
+def sheet(d,h,w) = tube([(0.291,0,0.092),(0.348,d*0.03,0.158),(0.344,d*0.067,0.295),(0.279,d*0.108,0.462),(0.233,d*0.098,0.673),(0.272,d*0.051,0.819),(0.34+0.039*hit,-0.024*d,0.986+0.057*hit),(0.381+0.06*hit,-0.111*d,1.076+0.071*hit),(0.396+0.03*hit,-0.159*d,1.23+0.112*hit),(0.368-0.037*hit,-0.139*d,1.355+0.131*hit),(0.302-0.089*hit,-0.067*d,1.447+0.136*hit)],r=[0.145,0.201,0.152,0.124,0.093,0.063,0.043,0.034,0.024,0.017,0.002],segs=6) | scale(w,1.31,h) | move(0,0,0.016)
+def flare(d,h,w) = tube([(0.288,0.096*d,0.417),(0.329,0.115*d,0.567),(0.428,0.155*d,0.657+0.039*hit),(0.501+0.03*hit,0.159*d,0.723+0.064*hit),(0.559+0.024*hit,0.117*d,0.866+0.134*hit),(0.525-0.017*hit,0.071*d,1.012+0.17*hit)],r=[0.037,0.065,0.049,0.036,0.015,0.002],segs=6) | scale(w,1,h)
+def hook(d,h,w) = tube([(0.328,-0.045*d,0.986+0.051*hit),(0.38,-0.084*d,1.058+0.067*hit),(0.463+0.068*hit,-0.054*d,1.116+0.125*hit),(0.503+0.054*hit,-0.008*d,1.175+0.163*hit),(0.529+0.032*hit,0.038*d,1.291+0.188*hit),(0.49-0.036*hit,0.048*d,1.392+0.19*hit)],r=[0.039,0.052,0.039,0.026,0.012,0.0015],segs=6) | scale(w,1,h)
+rows = [(12,0.827,1.06,1),(57,0.897,0.984,-1),(94,1.083,0.97,-1),(127,1.113,0.921,1),(169,0.893,0.977,1),(205,0.763,1.073,1),(243,0.89,0.927,-1),(281,1.063,1.029,1),(332,0.801,1.041,-1)]
+tongues = join([sheet(d,h,w) | rot(0,0,a) for a,h,w,d in rows])
+flares = join([flare(d,h,w) | rot(0,0,a) for a,h,w,d in rows])
+hooks = join([hook(d,h,w) | rot(0,0,a) for a,h,w,d in rows])
+# A broken crust of char over the shared red ember bed.
+def lump(j) = icosphere(1,0) | scale(0.105+0.039*rand(j),0.112+0.079*rand(2*j),0.031+0.035*rand(j+1)) | rot(8*cos(j),13*sin(3*j),7*j) | move(0.459+0.076*rand(j+6),0,0.094+0.043*rand(j+2)) | rot(0,0,24*j+8*rand(j))
+coals = join([lump(j) for j in range(15)])
+def spark(a,x,h) = icosphere(1,0) | scale(0.011,0.016,0.044) | rot(0,27*sin(a),0) | move(x+0.051*hit,0.065*hit,h+0.492*hit) | rot(0,0,a)
+sparks = join([spark(a,r,h) for a,r,h in [(4,0.528,0.609),(77,0.404,1.103),(146,0.197,1.246),(198,0.454,0.852),(247,0.447,1.087),(324,0.419,0.955)]])

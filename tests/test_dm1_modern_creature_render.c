@@ -409,14 +409,20 @@ int main(void)
             (ghost_mouth(gpuHdr, gpuMaterial) > 60) != strike) return 1;
 #endif
     }
-    for (int strike = 0; strike < 2; ++strike) {
-        if (!render(11, 3, (float)strike) || red_pixels(hdr, material) < 70 ||
-            (flame_forks(hdr, material) > 80) != strike) return 1;
+    /* The coal bed remains lit throughout the cycle. Red branches
+     * only rise above it during G618, even at the dimmest phase. */
+    for (int phase = 0; phase < 16; ++phase) {
+        flamePhase = (phase + 0.5f) * (6.28318530718f / 16);
+        for (int strike = 0; strike < 2; ++strike) {
+            if (!render(11, 3, (float)strike) || red_pixels(hdr, material) < 70 ||
+                (flame_forks(hdr, material) > 80) != strike) return 1;
 #ifdef DM1_CREATURE_RENDER_GL
-        if (red_pixels(gpuHdr, gpuMaterial) < 70 ||
-            (flame_forks(gpuHdr, gpuMaterial) > 80) != strike) return 1;
+            if (red_pixels(gpuHdr, gpuMaterial) < 70 ||
+                (flame_forks(gpuHdr, gpuMaterial) > 80) != strike) return 1;
 #endif
+        }
     }
+    flamePhase = 0.7f;
     motionMode = 0;
 #ifdef DM1_CREATURE_RENDER_GL
     checkEmission = 1;

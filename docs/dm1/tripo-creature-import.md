@@ -383,10 +383,13 @@ does not establish PC34 visual fidelity.
 
 The private PC34-guided Tripo export of G617 has SHA-256
 `1d61f32973e8dc01058054579fc3c22f485f0354785149cf65991543e2b51229`.
-Keep the two detached tips. The importer bends the 4,488-triangle shell
-through the ten curling flames and two sparks in
-`assets-v2/creatures/modern3d/bob/details/11-black-flame.pipe`.
-Rebuild directly from the original GLB with Bob 1.3.1 on `PATH`.
+The 4,488-triangle source has one connected shell and two detached tips.
+The importer keeps the tips intact and passes the shell to Bob as a
+temporary Z-up OBJ. The `core()` function in
+`assets-v2/creatures/modern3d/bob/details/11-black-flame.pipe`
+reduces that shell from 4,348 to 2,520 triangles. Nine curling flames,
+eighteen side branches, fifteen coals and six sparks use the remaining
+space. Rebuild directly from the original GLB with Bob 1.3.1 on `PATH`.
 
 ```sh
 python3 tools/import_dm1_tripo_glb.py "$BLACK_FLAME_GLB" \
@@ -394,15 +397,17 @@ python3 tools/import_dm1_tripo_glb.py "$BLACK_FLAME_GLB" \
   --weld-seams --average-seam-colors --smooth 10 --bake-normal-maps --check
 ```
 
-The welded shell retains averaged colors, one PBR sample per point and
-a blend of geometric and sampled normals. The amber regions flare red
-during G618, while the coals glow throughout. Both renderers use the same
-phase to twist the mesh and vary the light emitted by the upper forks.
-The taller attack frame lifts the central plume. Signed vertex offsets
-spread the tips and send the two sparks upwards.
+The reduced shell takes color, UV and PBR values from the nearest
+welded sample on the connected body. It blends geometric and sampled
+normals. In G618 the taller attack frame lifts the central plume while
+signed vertex offsets spread the branches and send the sparks upward.
+Both renderers apply the same rising ripple to the upper forks, with a
+moving red peak along each amber seam. The exposed edges beneath the
+charred coals glow at a slower rate throughout both poses.
 
-Bob reports 15 closed components, 2,728 vertices and 5,448 triangles in
-both poses. The original resting views repeat G617, so the profile and
+Bob reports 51 closed components, 2,804 vertices and 5,456 triangles at
+rest, during the strike and at both gait extremes. The original resting
+views repeat G617, so the profile and
 back are inferred. This is an opaque emissive mesh with visible facets
 at close range. It does not cast light onto nearby walls.
 

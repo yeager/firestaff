@@ -69,7 +69,7 @@ int main(void){
   }else CHECK(!dm1_modern_creature_finish(t,a.vertexCount));
   if(t==11){
    CHECK(asset&&asset->materialCount==4&&asset->surfaceCount==a.vertexCount);
-   CHECK(a.vertexCount==2728&&a.indexCount==16344);
+   CHECK(a.vertexCount==2804&&a.indexCount==16368);
    CHECK(asset->corners==asset->rest->indices);
    CHECK(asset->materials[1].emissive[0]>1.5f);
    CHECK(asset->materials[2].emissive[0]>0.1f&&asset->materials[2].emissive[1]>0.03f);
@@ -294,7 +294,7 @@ int main(void){
      coals++;
     }
    }
-   CHECK(sparks==24&&coals>220&&front-back>1.0f);
+   CHECK(sparks==6*12&&coals>220&&front-back>1.0f);
   }else if(t==9){
    /* G609 holds the club across the chest. In G612 the clasp drops
     * toward the waist as the head of the club advances. */

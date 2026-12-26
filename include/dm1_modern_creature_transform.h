@@ -133,11 +133,28 @@ static inline int dm1_creature_pose_material(const Dm1ModernPrimitive *p,
 }
 
 static inline DM1ModernCreatureMaterial dm1_creature_vertex_material(
-    const DM1ModernCreatureMaterial *materials, const DM1ModernCreatureVertex *point,
+    const Dm1ModernPrimitive *p, const DM1ModernCreatureMaterial *materials,
+    const DM1ModernCreatureVertex *point,
     const DM1ModernCreatureFinish *finish, unsigned index)
 {
     DM1ModernCreatureMaterial mat = materials[point->material];
     mat.roughness = point->roughness;
+    if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 11 &&
+        !p->sourceItemMesh && (point->material == 1 || point->material == 2)) {
+        /* Let the heat climb each fork at a different phase. Coals
+         * shimmer more slowly and keep a red core throughout. */
+        int ember = point->material == 1;
+        float phase = (ember ? 1.0f : 2.0f)*p->creaturePhase;
+        float heat = 0.5f + 0.5f*sinf(13.0f*point->y + 9.0f*point->x +
+                                       8.0f*point->z - phase);
+        float gain = ember ? 0.29f + 0.71f*heat : 0.16f + 0.99f*heat*heat;
+        for (int c = 0; c < 3; c++) mat.emissive[c] *= gain;
+        if (!ember) {
+            /* The amber edge survives between the red peaks of G618. */
+            float strike = fminf(1.0f, fmaxf(0.0f, p->creatureAttack));
+            mat.emissive[1] += 0.31f*strike*heat*(1.0f-heat);
+        }
+    }
     if (finish && finish[index].value) {
         for (int c = 0; c < 3; ++c) mat.baseColor[c] *= finish[index].value / 128.0f;
         mat.roughness = finish[index].roughness / 255.0f;

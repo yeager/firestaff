@@ -290,7 +290,20 @@ int dm1_modern_creature_mesh_build_pose(int t,float phase,float attack,
     p->ny-=offset*p->nx;
     p->nz-=3.0f*u*p->y*p->nx;
     p->z+=w*p->x*p->y;
-    V normal=norm(v(p->nx-w*p->y*p->nz,p->ny-w*p->x*p->nz,p->nz));
+    p->nx-=w*p->y*p->nz;
+    p->ny-=w*p->x*p->nz;
+    /* A rising ripple bends the forked tips independently of the
+     * lower coal bed. Its first derivative drives the posed normal. */
+    if(p->y>0.35f){
+     float t=(p->y-0.35f)/1.45f;
+     float angle=9.5f*p->y-2.0f*phase;
+     float a=sinf(angle),b=cosf(angle);
+     p->x+=0.066f*t*t*a;
+     p->z+=0.046f*t*t*b;
+     p->ny-=0.066f*t*(2.0f*a/1.45f+9.5f*t*b)*p->nx+
+            0.046f*t*(2.0f*b/1.45f-9.5f*t*a)*p->nz;
+    }
+    V normal=norm(v(p->nx,p->ny,p->nz));
     p->nx=normal.x;p->ny=normal.y;p->nz=normal.z;
    }
   }
