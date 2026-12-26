@@ -4,6 +4,7 @@
 #include <math.h>
 #include <stddef.h>
 #include <stdlib.h>
+#include <stdatomic.h>
 #include <string.h>
 
 static float limit(float x,float a,float b){return x<a?a:(x>b?b:x);}
@@ -463,53 +464,101 @@ static void environment_diffuse_cached(const Dm1ModernScene *s,
  memcpy(out,entry->rgb,sizeof(entry->rgb));
 }
 
-static float tile_height(int material,int x,int y){
- const float phase=6.2831853f/DM1_MODERN_PROCEDURAL_TILE_SIZE;
- float wave;
- x&=DM1_MODERN_PROCEDURAL_TILE_SIZE-1;
- y&=DM1_MODERN_PROCEDURAL_TILE_SIZE-1;
- wave=sinf(x*phase)*cosf(y*phase)+0.4f*cosf((x+y)*phase*2.0f);
- if(material==0)
-  return 0.5f+0.12f*wave-((x&7)==0||(y&7)==0?0.12f:0.0f);
- if(material==1)
-  return 0.5f+0.10f*wave-((x+3*y)%16==0?0.06f:0.0f);
- return 0.5f+0.08f*sinf(y*phase*2.0f+x*phase)+
-        0.04f*cosf(y*phase*4.0f)-((x&3)==0?0.10f:0.0f);
+/* Periodic value noise keeps stone detail continuous across tile borders. */
+static float stone_hash(int x,int y,int period,unsigned salt){
+ uint32_t v=(uint32_t)(x&(period-1))*UINT32_C(0x9e3779b1)^
+            (uint32_t)(y&(period-1))*UINT32_C(0x85ebca77)^salt;
+ v^=v>>16;v*=UINT32_C(0x7feb352d);v^=v>>15;
+ v*=UINT32_C(0x846ca68b);v^=v>>16;
+ return (float)(v&65535u)/65535.0f;
 }
 
+static float stone_smooth(float t){return t*t*(3.0f-2.0f*t);}
+
+static float stone_noise(float u,float v,int period,unsigned salt){
+ float x=u*period,y=v*period;
+ int ix=(int)floorf(x),iy=(int)floorf(y);
+ float a=stone_smooth(x-ix),b=stone_smooth(y-iy);
+ float lo=stone_hash(ix,iy,period,salt)*(1.0f-a)+
+          stone_hash(ix+1,iy,period,salt)*a;
+ float hi=stone_hash(ix,iy+1,period,salt)*(1.0f-a)+
+          stone_hash(ix+1,iy+1,period,salt)*a;
+ return lo*(1.0f-b)+hi*b;
+}
+
+static float stone_height(int material,float u,float v){
+ float broad=stone_noise(u,v,4,91u+(unsigned)material);
+ float grain=stone_noise(u,v,16,157u+(unsigned)material);
+ float fine=stone_noise(u,v,32,271u+(unsigned)material);
+ float rows=material==0?4.0f:2.0f;
+ float yy=v*rows+(broad-0.5f)*0.065f;
+ int row=(int)floorf(yy);
+ float xx=u*2.0f+((row&1)?0.5f:0.0f)+(grain-0.5f)*0.035f;
+ float fy=yy-floorf(yy),fx=xx-floorf(xx);
+ float edge=fminf(fminf(fx,1.0f-fx),fminf(fy,1.0f-fy));
+ float joint=stone_smooth(limit(edge/(material==0?0.065f:0.045f),0.0f,1.0f));
+ float block=stone_hash((int)floorf(xx)&1,row&((int)rows-1),4,513u+(unsigned)material);
+ if(material==2)return 0.5f+(grain-0.5f)*0.09f+(fine-0.5f)*0.035f;
+ return 0.43f+joint*0.13f+(block-0.5f)*0.055f+
+        (broad-0.5f)*0.10f+(grain-0.5f)*0.055f+(fine-0.5f)*0.025f;
+}
+
+typedef struct StoneMaps {
+ uint8_t albedo[3][DM1_MODERN_SURFACE_TILE_SIZE*DM1_MODERN_SURFACE_TILE_SIZE*4];
+ uint8_t normal[3][DM1_MODERN_SURFACE_TILE_SIZE*DM1_MODERN_SURFACE_TILE_SIZE*4];
+ uint8_t roughness[3][DM1_MODERN_SURFACE_TILE_SIZE*DM1_MODERN_SURFACE_TILE_SIZE*4];
+} StoneMaps;
+
 static void generate_procedural_maps(Dm1ModernScene *scene){
- int material,x,y,c;
- for(material=0;material<3;material++){
-  float baseRoughness=scene->materials[material].roughness;
-  for(y=0;y<DM1_MODERN_PROCEDURAL_TILE_SIZE;y++)
-   for(x=0;x<DM1_MODERN_PROCEDURAL_TILE_SIZE;x++){
-    size_t i=((size_t)y*DM1_MODERN_PROCEDURAL_TILE_SIZE+x)*4;
-    float height=tile_height(material,x,y);
-    float dx=tile_height(material,x+1,y)-tile_height(material,x-1,y);
-    float dy=tile_height(material,x,y+1)-tile_height(material,x,y-1);
-    float normal[3]={-dx*1.25f,-dy*1.25f,1.0f};
-    float brightness=limit(0.88f+(height-0.5f)*0.55f,0.68f,1.0f);
-    float roughness=limit(baseRoughness+(height-0.5f)*0.24f,0.04f,1.0f);
+ static StoneMaps maps;
+ /* Scene initialization may occur in multiple render clients. Publish the
+  * immutable cache only after all three maps have been generated. */
+ static atomic_int state=ATOMIC_VAR_INIT(0);
+ int expected=0,material,x,y,c;
+ if(atomic_compare_exchange_strong_explicit(&state,&expected,1,
+       memory_order_acq_rel,memory_order_acquire)){
+  const int size=DM1_MODERN_SURFACE_TILE_SIZE;
+  static float heights[DM1_MODERN_SURFACE_TILE_SIZE*DM1_MODERN_SURFACE_TILE_SIZE];
+  for(material=0;material<3;material++){
+   float baseRoughness=scene->materials[material].roughness;
+   for(y=0;y<size;y++)for(x=0;x<size;x++)
+    heights[y*size+x]=stone_height(material,(x+0.5f)/size,(y+0.5f)/size);
+   for(y=0;y<size;y++)for(x=0;x<size;x++){
+    size_t i=((size_t)y*size+x)*4;
+    float height=heights[y*size+x];
+    float dx=heights[y*size+((x+1)&(size-1))]-
+             heights[y*size+((x-1)&(size-1))];
+    float dy=heights[((y+1)&(size-1))*size+x]-
+             heights[((y-1)&(size-1))*size+x];
+    float normal[3]={-dx*3.0f,-dy*3.0f,1.0f};
+    float brightness=limit(0.88f+(height-0.53f)*0.75f,0.65f,1.0f);
+    float roughness=limit(baseRoughness+(height-0.5f)*0.30f,0.04f,1.0f);
     unit(normal);
     for(c=0;c<3;c++){
      float tint=material==2&&c==2?0.96f:1.0f;
-     scene->proceduralAlbedo[material][i+c]=(uint8_t)(brightness*tint*255.0f+0.5f);
-     scene->proceduralNormal[material][i+c]=(uint8_t)(limit(normal[c]*0.5f+0.5f,0.0f,1.0f)*255.0f+0.5f);
-     scene->proceduralSurfaceRoughness[material][i+c]=(uint8_t)(roughness*255.0f+0.5f);
+     maps.albedo[material][i+c]=(uint8_t)(brightness*tint*255.0f+0.5f);
+     maps.normal[material][i+c]=(uint8_t)(limit(normal[c]*0.5f+0.5f,0.0f,1.0f)*255.0f+0.5f);
+     maps.roughness[material][i+c]=(uint8_t)(roughness*255.0f+0.5f);
     }
-    scene->proceduralAlbedo[material][i+3]=255;
-    scene->proceduralNormal[material][i+3]=255;
-    scene->proceduralSurfaceRoughness[material][i+3]=255;
+    maps.albedo[material][i+3]=maps.normal[material][i+3]=
+      maps.roughness[material][i+3]=255;
    }
+  }
+  atomic_store_explicit(&state,2,memory_order_release);
+ }else{
+  while(atomic_load_explicit(&state,memory_order_acquire)!=2){}
+ }
+ memcpy(scene->proceduralAlbedo,maps.albedo,sizeof(maps.albedo));
+ memcpy(scene->proceduralNormal,maps.normal,sizeof(maps.normal));
+ memcpy(scene->proceduralSurfaceRoughness,maps.roughness,sizeof(maps.roughness));
+ for(material=0;material<3;material++){
+  int size=DM1_MODERN_SURFACE_TILE_SIZE;
   scene->materials[material].albedo=(Dm1ModernTexture){
-      scene->proceduralAlbedo[material],DM1_MODERN_PROCEDURAL_TILE_SIZE,
-      DM1_MODERN_PROCEDURAL_TILE_SIZE,DM1_MODERN_PROCEDURAL_TILE_SIZE*4};
+      scene->proceduralAlbedo[material],size,size,size*4};
   scene->materials[material].normal=(Dm1ModernTexture){
-      scene->proceduralNormal[material],DM1_MODERN_PROCEDURAL_TILE_SIZE,
-      DM1_MODERN_PROCEDURAL_TILE_SIZE,DM1_MODERN_PROCEDURAL_TILE_SIZE*4};
+      scene->proceduralNormal[material],size,size,size*4};
   scene->materials[material].roughnessMap=(Dm1ModernTexture){
-      scene->proceduralSurfaceRoughness[material],DM1_MODERN_PROCEDURAL_TILE_SIZE,
-      DM1_MODERN_PROCEDURAL_TILE_SIZE,DM1_MODERN_PROCEDURAL_TILE_SIZE*4};
+      scene->proceduralSurfaceRoughness[material],size,size,size*4};
  }
 }
 

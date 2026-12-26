@@ -105,14 +105,14 @@ int main(void) {
  dm1_modern_scene_init(&second);
  for(i=0;i<3;i++){
   int pixel,albedoDiff=0,normalDiff=0,roughnessDiff=0;
-  assert(scene.materials[i].albedo.width==DM1_MODERN_PROCEDURAL_TILE_SIZE);
+  assert(scene.materials[i].albedo.width==DM1_MODERN_SURFACE_TILE_SIZE);
   assert(memcmp(scene.proceduralAlbedo[i],second.proceduralAlbedo[i],
                 sizeof(scene.proceduralAlbedo[i]))==0);
   assert(memcmp(scene.proceduralNormal[i],second.proceduralNormal[i],
                 sizeof(scene.proceduralNormal[i]))==0);
   assert(memcmp(scene.proceduralSurfaceRoughness[i],second.proceduralSurfaceRoughness[i],
                 sizeof(scene.proceduralSurfaceRoughness[i]))==0);
-  for(pixel=1;pixel<DM1_MODERN_PROCEDURAL_TILE_SIZE*DM1_MODERN_PROCEDURAL_TILE_SIZE;pixel++){
+  for(pixel=1;pixel<DM1_MODERN_SURFACE_TILE_SIZE*DM1_MODERN_SURFACE_TILE_SIZE;pixel++){
    albedoDiff|=scene.proceduralAlbedo[i][pixel*4]!=scene.proceduralAlbedo[i][0];
    normalDiff|=scene.proceduralNormal[i][pixel*4]!=scene.proceduralNormal[i][0];
    roughnessDiff|=scene.proceduralSurfaceRoughness[i][pixel*4]!=
