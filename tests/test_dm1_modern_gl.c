@@ -1,4 +1,5 @@
 #include "dm1_modern_gl.h"
+#include "dm1_modern_hdri.h"
 
 #include <SDL3/SDL.h>
 #ifdef NDEBUG
@@ -54,6 +55,38 @@ int main(void){
  if(!dm1_modern_gl_create(&backend,W,H))return 77;
  assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
  {
+  static float pixels[DM1_MODERN_ATRIUM_FLOATS];
+  Dm1ModernEnvironment oldEnvironment=scene.environment;
+  const Dm1ModernSpecularEnvironment *oldSpecular=scene.specularEnvironment;
+  Dm1ModernSpecularEnvironment specular={0};
+  Dm1ModernFrame reference={W,H,calloc(N*3,sizeof(float)),calloc(N,sizeof(float)),
+      calloc(N*3,sizeof(float)),calloc(N*2,sizeof(float)),calloc(N,sizeof(uint16_t))};
+  double error=0.0;int samples=0;
+  assert(reference.hdrRgb&&reference.depth&&reference.normalXyz&&
+         reference.velocityXy&&reference.materialId);
+  assert(dm1_modern_hdri_make_atrium(pixels,DM1_MODERN_ATRIUM_FLOATS,&scene.environment));
+  assert(dm1_modern_specular_environment_build(&specular,&scene.environment,
+                                                scene.environmentColor));
+  scene.specularEnvironment=&specular;
+  assert(dm1_modern_gl_upload_materials(&backend,&scene));
+  assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
+  assert(dm1_modern_scene_render(&scene,&camera,&reference));
+  for(int pixel=0;pixel<N;pixel++){
+   if(frame.materialId[pixel]!=reference.materialId[pixel])continue;
+   ++samples;
+   for(int c=0;c<3;c++)
+    error+=fabs((double)frame.hdrRgb[pixel*3+c]-reference.hdrRgb[pixel*3+c]);
+  }
+  printf("Built-in atrium CPU/GPU HDR MAE %.4f over %d pixels\n",error/(samples*3),samples);
+  assert(samples>N/2&&error/(samples*3)<0.1);
+  scene.environment=oldEnvironment;scene.specularEnvironment=oldSpecular;
+  dm1_modern_specular_environment_destroy(&specular);
+  free(reference.hdrRgb);free(reference.depth);free(reference.normalXyz);
+  free(reference.velocityXy);free(reference.materialId);
+  assert(dm1_modern_gl_upload_materials(&backend,&scene));
+  assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
+ }
+ {
   float *beforeHdr=malloc(N*3*sizeof(float));
   uint16_t *beforeMaterial=malloc(N*sizeof(uint16_t));
   uint64_t start=SDL_GetTicksNS();
@@ -96,6 +129,45 @@ int main(void){
   assert(dm1_modern_scene_set_cell(&scene,8,5,1,0));
   dm1_modern_gl_temporal_reset(&backend);
   camera.previousX=5.4f;
+  assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
+ }
+ {
+  Dm1ModernCamera savedCamera=camera;
+  Dm1ModernTemporalHistory history={0};
+  float *scratch=calloc(N*3,sizeof(float));
+  uint8_t cpu[N*4],gpu[N*4];
+  int fractional=0;
+  double error=0.0;
+  history.width=W;history.height=H;
+  history.hdrRgb=calloc(N*3,sizeof(float));
+  history.depth=calloc(N,sizeof(float));
+  history.normalXyz=calloc(N*3,sizeof(float));
+  history.materialId=calloc(N,sizeof(uint16_t));
+  assert(scratch&&history.hdrRgb&&history.depth&&history.normalXyz&&history.materialId);
+  dm1_modern_gl_temporal_reset(&backend);
+  camera.previousX=camera.x;camera.previousZ=camera.z;
+  assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
+  assert(dm1_modern_gl_temporal_resolve(&backend,0.8f,1));
+  assert(dm1_modern_temporal_resolve(&frame,&history,scratch,0.8f));
+  camera.previousX=camera.x;camera.x+=0.0125f;
+  camera.previousJitterY=camera.jitterY;camera.jitterY+=0.25f;
+  assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
+  for(int pixel=0;pixel<N;pixel++)
+   if(fabsf(frame.velocityXy[pixel*2])>0.05f&&
+      fabsf(frame.velocityXy[pixel*2])<0.45f)fractional++;
+  assert(dm1_modern_gl_temporal_resolve(&backend,0.8f,0));
+  assert(dm1_modern_gl_present_rgba8(&backend,gpu,W*4,1.0f,0.0f,1.0f));
+  assert(dm1_modern_temporal_resolve(&frame,&history,scratch,0.8f));
+  assert(dm1_modern_tonemap_rgba8(&frame,cpu,W*4,1.0f));
+  for(int pixel=0;pixel<N;pixel++)for(int channel=0;channel<3;channel++)
+   error+=fabs((double)cpu[pixel*4+channel]-gpu[pixel*4+channel]);
+  error/=N*3;
+  printf("Modern subpixel TAA GPU/CPU LDR MAE %.3f, fractional pixels %d\n",error,fractional);
+  assert(fractional>100&&error<2.0);
+  free(scratch);free(history.hdrRgb);free(history.depth);
+  free(history.normalXyz);free(history.materialId);
+  dm1_modern_gl_temporal_reset(&backend);
+  camera=savedCamera;
   assert(dm1_modern_gl_render(&backend,&scene,&camera,&frame));
  }
  {

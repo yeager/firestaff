@@ -61,8 +61,10 @@ The live host can enable exposure explicitly with
 `FIRESTAFF_DM1_MODERN_EXPOSURE=1`; it remains off by default.
 
 A separate temporal resolve keeps caller-owned HDR, depth, and normal history.
-It reprojects by the current velocity buffer, rejects large depth or normal
-changes, clamps history to the current 3 × 3 color range, and exposes an
+It reprojects by the current velocity buffer using bilinear history taps.
+Each tap is checked against depth, normal and available material identity.
+Rejected taps reduce the history weight. The resolve clamps history to the
+current 3 × 3 color range and exposes an
 explicit camera-cut reset. This is a temporal accumulation foundation; the
 host must supply stable animated-object velocities before it can be called
 full temporal antialiasing. The camera carries current and previous subpixel
@@ -80,6 +82,18 @@ three bounded scanline buffers (36 KiB stack) and preserves the direct 3 × 3
 fallback for wider frames. At 448 × 272 the same 30-resolve benchmark measured
 73.1 ms before and 59.3 ms after this pass, with the same final HDR byte hash.
 The focused test compares fast and direct paths exactly at widths 512/513.
+
+Modern presentation binds a built-in synthetic equirectangular atrium HDRI.
+Its diffuse and GGX specular prefilters are built once and shared across
+frames. CPU and OpenGL use the same radiance image. The in-memory generator
+matches the authored `synthetic_atrium.pfm` fixture. Explicit preview
+bundles can replace the built-in environment.
+
+The Modern host enables subtle primitive floor contacts at strength 0.6.
+The CPU contact pass projects conservative horizontal bounds for each
+primitive and retains the full width near the camera plane. A focused test
+compares the result against per-pixel evaluation at four orientations and
+with subpixel jitter.
 
 This foundation does not yet include complete door/creature/item geometry,
 general 3D shadow maps, probe or screen-space reflections,

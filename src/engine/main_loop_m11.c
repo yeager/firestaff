@@ -2318,6 +2318,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     static int previousEligible;
     static int previousGpu;
     static uint32_t jitterFrame;
+    static int previousGpuTemporal;
     static Dm1ModernExposure exposureState;
     static uint64_t previousExposureMs;
     static Dm1ModernReviewedAssets reviewedAssets;
@@ -2326,6 +2327,10 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     static Dm1ModernPbrAssets previewPbr;
     static Dm1ModernHdri previewHdri;
     static Dm1ModernSpecularEnvironment previewSpecular;
+    static float atriumPixels[DM1_MODERN_ATRIUM_FLOATS];
+    static Dm1ModernEnvironment atriumEnvironment;
+    static Dm1ModernSpecularEnvironment atriumSpecular;
+    static int atriumAttempted, atriumReady, atriumSpecularReady;
     static char previewPbrManifest[FSP_PATH_MAX];
     static char previewHdriManifest[FSP_PATH_MAX];
     static int previewAttempted, previewLoaded, previousPreviewBound;
@@ -2869,6 +2874,23 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
         }
     }
     dm1_modern_scene_init(&scene);
+    /* Modern scene primitives cast a subtle floor contact shadow on both
+     * backends. Classic presentation remains unchanged. */
+    scene.primitiveContactShadowStrength = 0.6f;
+    /* The built-in synthetic environment is shared by CPU and GPU.
+     * Preview bundles can replace it below. */
+    if (!atriumAttempted) {
+        atriumAttempted = 1;
+        atriumReady = dm1_modern_hdri_make_atrium(atriumPixels,
+            DM1_MODERN_ATRIUM_FLOATS, &atriumEnvironment);
+        if (atriumReady)
+            atriumSpecularReady = dm1_modern_specular_environment_build(
+                &atriumSpecular, &atriumEnvironment, scene.environmentColor);
+    }
+    if (atriumReady) {
+        scene.environment = atriumEnvironment;
+        if (atriumSpecularReady) scene.specularEnvironment = &atriumSpecular;
+    }
     {
         const DM1_V22_RealArtRuntimeGate_PC34* gate =
             &view->dm1ModernRealArtGate;
@@ -2974,7 +2996,9 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     /* ReDMCSB DUNVIEW.C F0098:2962-3002 supplies map 1's floor G78.
      * The map-wide study uses authenticated source surface ownership before
      * shading, then retains the floor's PBR normal and roughness maps. */
-    if ((liveT447Trial &&
+    if ((!getenv("FIRESTAFF_DM1_MODERN_SOURCE_FLOOR_LUMA") ||
+         strcmp(getenv("FIRESTAFF_DM1_MODERN_SOURCE_FLOOR_LUMA"), "1") != 0) &&
+        ((liveT447Trial &&
          getenv("FIRESTAFF_DM1_MODERN_T447_FLOOR_CALIBRATION") &&
          strcmp(getenv("FIRESTAFF_DM1_MODERN_T447_FLOOR_CALIBRATION"), "1") == 0) ||
         (mapIndex == 1 &&
@@ -2982,7 +3006,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
           liveFloorArrowTrial || liveFloorWeaponsTrial || sourceFloorReceipts) &&
          sourceSurfaceEnabled && strcmp(sourceSurfaceEnabled, "1") == 0 &&
          getenv("FIRESTAFF_DM1_MODERN_MAP1_FLOOR_CALIBRATION") &&
-         strcmp(getenv("FIRESTAFF_DM1_MODERN_MAP1_FLOOR_CALIBRATION"), "1") == 0))
+         strcmp(getenv("FIRESTAFF_DM1_MODERN_MAP1_FLOOR_CALIBRATION"), "1") == 0)))
         for (int c = 0; c < 3; ++c)
             scene.materials[1].baseColor[c] *= 0.2f;
     for (z = 0; z < DM1_MODERN_GRID_SIZE; ++z) for (x = 0; x < DM1_MODERN_GRID_SIZE; ++x) {
@@ -3571,7 +3595,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
         camera.jitterX = previous.jitterX;
         camera.jitterY = previous.jitterY;
         dm1_modern_camera_advance_jitter(&camera, jitterFrame++);
-        if (!history.valid) {
+        if (!history.valid && !previousGpuTemporal) {
             camera.previousJitterX = camera.jitterX;
             camera.previousJitterY = camera.jitterY;
         }
@@ -3616,6 +3640,56 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
         scene.sourceSurfaceOwnerStride = 224u;
         if (sourceWallBound) scene.sourceWallOrnamentsRgba = sourceWallRgba;
         sourceSurfaceBound = 1;
+        if (getenv("FIRESTAFF_DM1_MODERN_SOURCE_FLOOR_LUMA") &&
+            strcmp(getenv("FIRESTAFF_DM1_MODERN_SOURCE_FLOOR_LUMA"), "1") == 0) {
+            uint8_t palette[256][3];
+            uint64_t sum = 0;
+            unsigned count = 0;
+            if (!M11_Render_CopyIndexedPaletteRgb8(palette)) return 0;
+            for (int row = 0; row < 136; ++row)
+                for (int col = 0; col < 224; ++col) {
+                    if (sourceStaticOwnership[row * 224 + col] != 2u)
+                        continue;
+                    const uint8_t *color = palette[indexed[(row + 33) *
+                        M11_FB_WIDTH + col]];
+                    sum += (unsigned)color[0] + color[1] + color[2];
+                    count += 3u;
+                }
+            if (count) {
+                /* F0098 floor G78 uses the active PC34 light bank. Preserve
+                 * its brightness as a bounded PBR base-color scale. */
+                float scale = (float)sum / (100.0f * count);
+                if (scale < 0.2f) scale = 0.2f;
+                if (scale > 1.5f) scale = 1.5f;
+                for (int channel = 0; channel < 3; ++channel)
+                    scene.materials[1].baseColor[channel] *= scale;
+            }
+        }
+        if (getenv("FIRESTAFF_DM1_MODERN_SOURCE_WALL_LUMA") &&
+            strcmp(getenv("FIRESTAFF_DM1_MODERN_SOURCE_WALL_LUMA"), "1") == 0) {
+            uint8_t palette[256][3];
+            uint64_t sum = 0;
+            unsigned count = 0;
+            if (!M11_Render_CopyIndexedPaletteRgb8(palette)) return 0;
+            for (int row = 0; row < 136; ++row)
+                for (int col = 0; col < 224; ++col) {
+                    if (sourceStaticOwnership[row * 224 + col] != 1u)
+                        continue;
+                    const uint8_t *color = palette[indexed[(row + 33) *
+                        M11_FB_WIDTH + col]];
+                    sum += (unsigned)color[0] + color[1] + color[2];
+                    count += 3u;
+                }
+            if (count) {
+                /* F0104 wall art uses the displayed PC34 VGA light bank.
+                 * Preserve its brightness in the wall's PBR base color. */
+                float scale = (float)sum / (100.0f * count);
+                if (scale < 0.2f) scale = 0.2f;
+                if (scale > 1.5f) scale = 1.5f;
+                for (int channel = 0; channel < 3; ++channel)
+                    scene.materials[0].baseColor[channel] *= scale;
+            }
+        }
     }
     if (gpuEligible && liveD1Panel) {
         Dm1ModernDoorBitmap snapshot = {0};
@@ -3726,7 +3800,21 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
         sourceOwnershipBound = 1;
     }
     if (taa && usedGpu != previousGpu) dm1_modern_temporal_reset(&history);
-    if (taa && !dm1_modern_temporal_resolve(&frame, &history, scratch, 0.85f))
+    /* The GPU resolves contact shadows before temporal history. Keep adaptive
+     * exposure on the CPU path until its histogram can use the resolved HDR. */
+    if (usedGpu && !sourceOwnershipBound && !adaptExposure &&
+        gpuPresentEnabled && strcmp(gpuPresentEnabled, "1") == 0) {
+        gpuPresented = dm1_modern_backend_present(&scene, &camera,
+            viewport, W * 4, toneExposure, &fx, taa ? 0.85f : 0.0f,
+            cameraCut || (taa && !previousGpuTemporal));
+        if (gpuPresented) dm1_modern_temporal_reset(&history);
+    }
+    /* GPU scene readback contains the unshadowed HDR. The CPU fallback
+     * must apply primitive contacts before resolving temporal history. */
+    if (usedGpu && !gpuPresented &&
+        !dm1_modern_contact_shadows(&scene, &camera, &frame)) return 0;
+    if (taa && !gpuPresented &&
+        !dm1_modern_temporal_resolve(&frame, &history, scratch, 0.85f))
         return 0;
     if (adaptExposure) {
         uint64_t nowMs = (uint64_t)SDL_GetTicks();
@@ -3745,14 +3833,8 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
         dm1_modern_exposure_reset(&exposureState);
         previousExposureMs = 0;
     }
-    /* Keep exposure and HUD composition on the existing host path. The GPU
-     * presenter is a separate opt-in and only uses validated no-contact,
-     * non-temporal combinations; any failure falls back to CPU postprocess. */
-    if (usedGpu && !sourceOwnershipBound && !taa &&
-        scene.primitiveContactShadowStrength == 0.0f &&
-        gpuPresentEnabled && strcmp(gpuPresentEnabled, "1") == 0)
-        gpuPresented = dm1_modern_backend_present(&scene, &camera,
-            viewport, W * 4, toneExposure, &fx, 0.0f, cameraCut);
+    /* Adaptive exposure and unsupported source ownership stay on the CPU
+     * path. Any presenter failure also falls back to CPU postprocessing. */
     if (!gpuPresented &&
         (!dm1_modern_postprocess(&frame, scratch, &fx) ||
          !dm1_modern_tonemap_rgba8(&frame, viewport, W * 4, toneExposure)))
@@ -3766,6 +3848,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     previousMap = mapIndex;
     previousEligible = M11_Render_PresentRGBA(composed, OUT_W, OUT_H) == M11_RENDER_OK;
     previousGpu = usedGpu;
+    previousGpuTemporal = previousEligible && gpuPresented && taa;
     return previousEligible;
 }
 

@@ -114,3 +114,47 @@ from 87.520 to 114.155/255. Combining the separate one-pose floor-color
 calibration reduced it to 59.526/255 versus 62.582/255 with calibration
 alone. These are fixture diagnostics, not representative gameplay or
 DOSBox-X RGB parity. Broader material calibration is still required.
+
+## Source-lit floor base color trial
+
+`FIRESTAFF_DM1_MODERN_SOURCE_FLOOR_LUMA=1` is an additional opt-in when
+the source-surface page is admitted. It averages the current displayed
+PC34 RGB values only where F0098 floor G78 survives the final compositor,
+then bounds the PBR floor base-color scale to 0.2–1.5. The floor retains
+its normal and roughness maps, source surface class, and physical depth.
+It supersedes the older fixed map-1 floor calibration when both switches
+are set. With no source-surface page, the flag has no effect.
+
+The original-media entrance fixtures measured source floor means of
+136.96/255 at bootstrap `(1,3,S)` and 178.04/255 after the public turn
+to `(1,3,W)`, both at palette light 0. Their source-class PBR floor RGB
+MAE fell from 61.554 to 56.784/255 and 65.354 to 46.658/255,
+respectively. The first-Mummy T447 fixture at palette light 5 measured
+6.04/255; its live-presenter floor error fell from 114.155 to
+59.526/255. Hidden GL source-class and object-mask checks passed at the
+entrance scales and at T447. These are isolated or fixture comparisons;
+broader maps, normal gameplay captures, and synchronized DOSBox-X RGB
+parity remain open. The trial is off by default.
+
+## Source-lit wall base color trial
+
+`FIRESTAFF_DM1_MODERN_SOURCE_WALL_LUMA=1` is a separate opt-in under the
+same source-surface gate. It averages the current displayed PC34 RGB only
+where final F0104 wall ownership survives, then scales the wall PBR base
+color by the bounded source mean / 100 rule (0.2–1.5). The wall retains
+its normal and roughness maps and physical ray depth. Ceiling material 7
+is independent and is not changed. The flag has no effect without source
+surface admission.
+
+Original PC34 entrance fixtures measured wall RGB means of 154.32/255 at
+bootstrap `(1,3,S)` and 177.84/255 at the public west turn. Their source
+wall RGB MAE improved from 89.587 to 76.157/255 and 79.514 to
+56.638/255, respectively. T447 first-Mummy wall mean was 3.18/255;
+its live-presenter wall error fell from 71.486 to 35.105/255. With both
+source-lit floor and wall flags, T447 combined static error fell from
+81.911 to 45.086/255. Hidden GL retained the authenticated door-frame,
+button, Scroll, and Mummy masks and zero source-class mismatches at the
+trial wall scale. The fixture's source palette and outside-view content
+do not establish normal gameplay or synchronized DOSBox-X RGB parity.
+The upper scale bound still leaves large entrance color error, so
+directional lighting and wall art remain open.
