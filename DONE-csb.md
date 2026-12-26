@@ -9591,3 +9591,10 @@ The EN/JP original-media GPU probes and forced Mesa EN verify reuse, source
 fallback, resize, discontinuity and output equality with the direct bridge.
 The presenter remains an integration interface. M11 launch admission and the
 live render-thread hook are still pending.
+
+The indexed presenter benchmark now measures the complete warm handoff
+over 120 frames at 640x400. On this host the AMD driver measured
+1.043 ms p50 and 2.122 ms p95. Forced llvmpipe measured 1.893 ms p50
+and 4.125 ms p95. These are isolated door-scene probe results, including
+the indexed expansion and readback. Live M11 presentation, crowded scenes
+and frame pacing are still unmeasured.

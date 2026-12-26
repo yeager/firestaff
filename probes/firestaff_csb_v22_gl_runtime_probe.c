@@ -1546,6 +1546,33 @@ int main(int argc, char **argv)
                     frame_bytes, FRAME_W * 4, &viewport_quads) &&
                     presenter.bridge.session.state == session &&
                     memcmp(frame, bridged, frame_bytes) == 0;
+                if (composed && bench_bridge) {
+                    double milliseconds[120];
+                    uint64_t frequency = SDL_GetPerformanceFrequency();
+                    for (int sample = -20; sample < 120; ++sample) {
+                        uint64_t start = SDL_GetPerformanceCounter();
+                        if (!csb_v22_gl_presenter_draw(
+                                &presenter, 1, 2, 0, profile, runtime,
+                                palette, initial_palette, page, sizeof(page),
+                                320, bridged, frame_bytes, FRAME_W * 4,
+                                &viewport_quads)) {
+                            composed = 0;
+                            break;
+                        }
+                        if (sample >= 0)
+                            milliseconds[sample] =
+                                (double)(SDL_GetPerformanceCounter() - start) *
+                                1000.0 / (double)frequency;
+                    }
+                    if (composed) {
+                        qsort(milliseconds, 120, sizeof(milliseconds[0]),
+                              compare_milliseconds);
+                        printf("CSB V2.2 F31 indexed presenter: frames=120 "
+                               "p50=%.3fms p95=%.3fms renderer=%s\n",
+                               milliseconds[60], milliseconds[114],
+                               (const char *)glGetString(GL_RENDERER));
+                    }
+                }
                 palette[0][0] = 64;
                 composed = composed && !csb_v22_gl_presenter_draw(
                     &presenter, 1, 2, 0, profile, runtime, palette,
