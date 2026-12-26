@@ -11095,3 +11095,16 @@ The local shared-item test and F31E/J hardware and Mesa viewport probes
 passed. The probes check source record admission and visible changes in
 at least one source cell. The flight tilt is interpreted from the
 bitmap and needs review in a natural encounter.
+
+## CSB F31J Tsugaru movement viewport
+
+The Tsugaru F31J capture uses native C007 y=31, compared with y=33
+for F31E. The comparison tool now accepts a capture layout and retains
+the explicit origin override for other captures. This prevents a shifted
+Japanese crop from being mistaken for a rendering mismatch.
+
+Seven locally captured frames, including forward movement and turns,
+matched the source-backed viewport at 0/30,464 differing pixels each.
+The wrong-layout control differed at 11,543 pixels. The two capture-origin
+unit tests passed. These frames cover a short corridor route only.
+HUD, overlays, complex scenes and full interactive parity remain open.

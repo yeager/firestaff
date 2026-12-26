@@ -34,6 +34,13 @@ def dungeon_palette(executable, light):
     raise ValueError("Verified F31 dungeon palette table not found")
 
 
+def capture_origin(layout, scale):
+    # ReDMCSB C007 coordinates in the 320x200 image. Tsugaru adds a
+    # 40-pixel border above the image at 2x capture scale.
+    native_y = {"f31e": 33, "f31j": 31}[layout]
+    return (0, (native_y + 20) * scale)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--executable", type=Path, required=True)
@@ -41,7 +48,10 @@ def main():
                         help="Raw viewport, one byte per pixel, row-major")
     parser.add_argument("--reference", type=Path, required=True)
     parser.add_argument("--light", type=int, choices=range(6), default=0)
-    parser.add_argument("--origin", type=int, nargs=2, default=(0, 106))
+    parser.add_argument("--capture-layout", choices=("f31e", "f31j"), default="f31e",
+                        help="Tsugaru 320x200 image layout with vertical border")
+    parser.add_argument("--origin", type=int, nargs=2,
+                        help="Override the capture origin in pixels")
     parser.add_argument("--scale", type=int, default=2)
     args = parser.parse_args()
     if args.scale < 1:
@@ -54,7 +64,7 @@ def main():
     if args.light == 3 and 7 in indices:
         parser.error("LIGHT3 uses register 7 without defining its previous value")
     palette = dungeon_palette(args.executable.read_bytes(), args.light)
-    x, y = args.origin
+    x, y = args.origin or capture_origin(args.capture_layout, args.scale)
     reference = Image.open(args.reference).convert("RGB")
     if x < 0 or y < 0 or x + 224 * args.scale > reference.width or y + 136 * args.scale > reference.height:
         parser.error("viewport lies outside the reference image")
