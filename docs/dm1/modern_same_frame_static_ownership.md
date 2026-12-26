@@ -158,3 +158,23 @@ trial wall scale. The fixture's source palette and outside-view content
 do not establish normal gameplay or synchronized DOSBox-X RGB parity.
 The upper scale bound still leaves large entrance color error, so
 directional lighting and wall art remain open.
+
+## Source-lit ceiling base color trial
+
+`FIRESTAFF_DM1_MODERN_SOURCE_CEILING_LUMA=1` adds the final F0098 G79
+ceiling owner to the bounded PBR base-color scale. Wall, floor, and
+ceiling now share one palette lookup and one native viewport scan when
+their respective opt-ins are active. Ceiling material 7 retains its
+normal and roughness maps and the geometric depth; the ceiling flag
+has no effect without source-surface admission.
+
+At authenticated PC34 bootstrap and entrance-west poses, source ceiling
+RGB means were 135.45/255 and 185.79/255. The isolated source-class
+ceiling error fell from 101.786 to 95.805/255 and 148.995 to
+138.286/255. At T447, the source mean was 5.38/255 and the live
+presenter fixture ceiling error fell from 44.120 to 29.339/255. With
+all three source-lit surface flags, T447 combined static error was
+49.427/255. CPU and hidden GL retained source-class and established
+door-frame, button, Scroll, and Mummy masks. The large bright-entrance
+error shows that ceiling lighting and source art are still incomplete;
+this opt-in is not normal gameplay or DOSBox-X RGB parity.

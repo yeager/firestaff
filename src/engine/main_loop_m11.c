@@ -2339,7 +2339,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     Dm1ModernCamera camera;
     Dm1ModernFrame frame = { W, H, hdr, depth, normals, velocity,
         s_dm1_modern_test_material_ids };
-    Dm1ModernPostFx fx = { 0.12f, 1.0f, 0.20f, 0.15f, 0 };
+    Dm1ModernPostFx fx = { 0.12f, 1.0f, 0.20f, 0.15f, 0, 0.0f, 0.0f, 1 };
     const Dm1ModernExposureSettings exposureSettings = {
         0.18f, 0.50f, 2.0f, 1.5f
     };
@@ -2403,7 +2403,6 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     int adaptExposure = exposureEnabled && strcmp(exposureEnabled, "1") == 0;
     fx.gaussianBloom = gaussianBloomEnabled &&
         strcmp(gaussianBloomEnabled, "1") == 0;
-    if (taa) fx.motionBlurStrength = 0.0f;
     previousEligible = 0;
     if (!enabled || strcmp(enabled, "1") != 0 || !view || !indexed ||
         strcmp(view->sourceId, "dm1") != 0 ||
@@ -3603,6 +3602,8 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
         dm1_modern_temporal_reset(&history);
         jitterFrame = 0;
     }
+    fx.motionJitterX = camera.jitterX - camera.previousJitterX;
+    fx.motionJitterY = camera.jitterY - camera.previousJitterY;
     /* GPU object billboards are supported. Closed source doors still use the
      * CPU scene: its DDA source order differs from GPU depth at side-wall
      * jambs, so the GPU view can expose a wall that the CPU door masks. */
@@ -3640,54 +3641,45 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
         scene.sourceSurfaceOwnerStride = 224u;
         if (sourceWallBound) scene.sourceWallOrnamentsRgba = sourceWallRgba;
         sourceSurfaceBound = 1;
-        if (getenv("FIRESTAFF_DM1_MODERN_SOURCE_FLOOR_LUMA") &&
-            strcmp(getenv("FIRESTAFF_DM1_MODERN_SOURCE_FLOOR_LUMA"), "1") == 0) {
-            uint8_t palette[256][3];
-            uint64_t sum = 0;
-            unsigned count = 0;
-            if (!M11_Render_CopyIndexedPaletteRgb8(palette)) return 0;
-            for (int row = 0; row < 136; ++row)
-                for (int col = 0; col < 224; ++col) {
-                    if (sourceStaticOwnership[row * 224 + col] != 2u)
-                        continue;
-                    const uint8_t *color = palette[indexed[(row + 33) *
-                        M11_FB_WIDTH + col]];
-                    sum += (unsigned)color[0] + color[1] + color[2];
-                    count += 3u;
-                }
-            if (count) {
-                /* F0098 floor G78 uses the active PC34 light bank. Preserve
-                 * its brightness as a bounded PBR base-color scale. */
-                float scale = (float)sum / (100.0f * count);
-                if (scale < 0.2f) scale = 0.2f;
-                if (scale > 1.5f) scale = 1.5f;
-                for (int channel = 0; channel < 3; ++channel)
-                    scene.materials[1].baseColor[channel] *= scale;
+        {
+            static const char *names[4] = {
+                NULL, "FIRESTAFF_DM1_MODERN_SOURCE_WALL_LUMA",
+                "FIRESTAFF_DM1_MODERN_SOURCE_FLOOR_LUMA",
+                "FIRESTAFF_DM1_MODERN_SOURCE_CEILING_LUMA"
+            };
+            static const unsigned material[4] = {0u, 0u, 1u, 7u};
+            uint64_t sum[4] = {0};
+            unsigned count[4] = {0};
+            int selected[4] = {0};
+            int any = 0;
+            for (int owner = 1; owner <= 3; ++owner) {
+                const char *enabled = getenv(names[owner]);
+                selected[owner] = enabled && strcmp(enabled, "1") == 0;
+                any |= selected[owner];
             }
-        }
-        if (getenv("FIRESTAFF_DM1_MODERN_SOURCE_WALL_LUMA") &&
-            strcmp(getenv("FIRESTAFF_DM1_MODERN_SOURCE_WALL_LUMA"), "1") == 0) {
-            uint8_t palette[256][3];
-            uint64_t sum = 0;
-            unsigned count = 0;
-            if (!M11_Render_CopyIndexedPaletteRgb8(palette)) return 0;
-            for (int row = 0; row < 136; ++row)
-                for (int col = 0; col < 224; ++col) {
-                    if (sourceStaticOwnership[row * 224 + col] != 1u)
-                        continue;
-                    const uint8_t *color = palette[indexed[(row + 33) *
-                        M11_FB_WIDTH + col]];
-                    sum += (unsigned)color[0] + color[1] + color[2];
-                    count += 3u;
+            if (any) {
+                uint8_t palette[256][3];
+                if (!M11_Render_CopyIndexedPaletteRgb8(palette)) return 0;
+                /* ReDMCSB DUNVIEW.C F0098/F0104 owns the final ceiling,
+                 * floor, and wall pixels under the active PC34 VGA bank. */
+                for (int row = 0; row < 136; ++row)
+                    for (int col = 0; col < 224; ++col) {
+                        unsigned owner = sourceStaticOwnership[row * 224 + col];
+                        if (owner < 1u || owner > 3u || !selected[owner])
+                            continue;
+                        const uint8_t *color = palette[indexed[(row + 33) *
+                            M11_FB_WIDTH + col]];
+                        sum[owner] += (unsigned)color[0] + color[1] + color[2];
+                        count[owner] += 3u;
+                    }
+                for (int owner = 1; owner <= 3; ++owner) {
+                    if (!count[owner]) continue;
+                    float scale = (float)sum[owner] / (100.0f * count[owner]);
+                    if (scale < 0.2f) scale = 0.2f;
+                    if (scale > 1.5f) scale = 1.5f;
+                    for (int channel = 0; channel < 3; ++channel)
+                        scene.materials[material[owner]].baseColor[channel] *= scale;
                 }
-            if (count) {
-                /* F0104 wall art uses the displayed PC34 VGA light bank.
-                 * Preserve its brightness in the wall's PBR base color. */
-                float scale = (float)sum / (100.0f * count);
-                if (scale < 0.2f) scale = 0.2f;
-                if (scale > 1.5f) scale = 1.5f;
-                for (int channel = 0; channel < 3; ++channel)
-                    scene.materials[0].baseColor[channel] *= scale;
             }
         }
     }
@@ -3716,6 +3708,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     } else if (gpuEligible)
         usedGpu = dm1_modern_backend_render(&scene, &camera,
                                            materialsRevision, &frame);
+render_cpu_scene:
     if (!usedGpu && !dm1_modern_scene_render(&scene, &camera, &frame)) return 0;
     if (sourceProjectileReceipts) {
         memset(sourceProjectileMask, 0, sizeof(sourceProjectileMask));
@@ -3735,7 +3728,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
             for (int col = 0; col < W; ++col)
                 if ((frame.materialId[(size_t)row * W + col] == 15u) !=
                     (sourceProjectileMask[(size_t)(row / 2) * 224u + col / 2] != 0))
-                    return 0;
+                    goto ownership_mismatch;
     }
     if (sourceWallBound) {
         /* Source ornament pixels must survive later geometry and depth
@@ -3744,7 +3737,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
             for (int col = 0; col < W; ++col) {
                 size_t at = ((size_t)(row / 2) * 224u + col / 2) * 4u;
                 if ((frame.materialId[(size_t)row * W + col] == 12u) !=
-                    (sourceWallRgba[at + 3u] != 0)) return 0;
+                    (sourceWallRgba[at + 3u] != 0)) goto ownership_mismatch;
             }
     }
     if (sourceCreatureReceipts) {
@@ -3767,7 +3760,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
             for (int col = 0; col < W; ++col)
                 if ((frame.materialId[(size_t)row * W + col] == 6u) !=
                     (sourceCreatureMask[(size_t)(row / 2) * 224u + col / 2] != 0))
-                    return 0;
+                    goto ownership_mismatch;
     }
     if (sourceFloorReceipts) {
         /* Source F0115 cutouts can extend beyond the geometric visibility
@@ -3789,8 +3782,18 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
             for (int col = 0; col < W; ++col)
                 if ((frame.materialId[(size_t)row * W + col] == 13u) !=
                     (sourceFloorMask[(size_t)(row / 2) * 224u + col / 2] != 0))
-                    return 0;
+                    goto ownership_mismatch;
     }
+    goto ownership_verified;
+ownership_mismatch:
+    /* A GPU rasterization disagreement may still be resolved by the CPU
+     * marcher. The live door panel has no equivalent CPU representation. */
+    if (usedGpu && !liveD1Panel) {
+        usedGpu = 0;
+        goto render_cpu_scene;
+    }
+    return 0;
+ownership_verified:
     if (!sourceSurfaceBound && sourceOwnershipEnabled &&
         strcmp(sourceOwnershipEnabled, "1") == 0 &&
         M11_GameView_CopyDm1ModernStaticOwnership(
@@ -3809,10 +3812,8 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
             cameraCut || (taa && !previousGpuTemporal));
         if (gpuPresented) dm1_modern_temporal_reset(&history);
     }
-    /* GPU scene readback contains the unshadowed HDR. The CPU fallback
-     * must apply primitive contacts before resolving temporal history. */
-    if (usedGpu && !gpuPresented &&
-        !dm1_modern_contact_shadows(&scene, &camera, &frame)) return 0;
+    /* The GPU renderer applies contacts to its CPU readback already.
+     * The GPU presenter applies them independently to its HDR target. */
     if (taa && !gpuPresented &&
         !dm1_modern_temporal_resolve(&frame, &history, scratch, 0.85f))
         return 0;

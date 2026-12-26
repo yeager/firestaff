@@ -1,3 +1,12 @@
+## Opt-in PC34 source-lit Modern ceiling (2026-12-26)
+
+The final source G79 ceiling owner and displayed VGA palette now drive a
+bounded PBR ceiling base-color scale under an explicit opt-in. The three
+source surface classes share one palette lookup and viewport scan. Original
+PC34 fixtures improve ceiling RGB error at bootstrap, entrance west, and
+T447 without changing depth or established object masks. Bright entrance
+ceiling lighting and broader visual parity remain open.
+
 ## Opt-in PC34 source-lit Modern wall (2026-12-26)
 
 The admitted same-frame wall owner and displayed VGA palette now drive a
@@ -11098,6 +11107,11 @@ each tap independently at depth, normal and material boundaries. Focused
 tests cover fractional offsets and partial rejection. A moving-camera GPU
 fixture measured 0.040/255 LDR mean absolute error against the CPU resolve.
 Full animated-scene temporal parity remains unverified.
+
+Modern motion blur now runs with temporal resolve and excludes camera jitter
+from its velocity. A stationary OpenGL jitter fixture produced identical
+blurred and unblurred output across all 6,144 pixels. The original PC34 host
+probe checks the combined temporal and blur settings.
 
 Eligible GPU temporal presentation now runs contact processing before history
 resolve. The original PC34 wall/creature host probe covers consecutive frames,
