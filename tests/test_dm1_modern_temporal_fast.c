@@ -77,18 +77,23 @@ int main(void){
  CHECK(dm1_modern_temporal_resolve(&swap.frame,&swap.history,swap.scratch,0.83f));
  CHECK(swap.frame.hdrRgb[4*3]<0.5f);
  CHECK(init(&fractional,3,3));
- for(int trial=0;trial<2;trial++){
+ for(int trial=0;trial<5;trial++){
   const float values[4]={0.1f,0.3f,0.7f,0.9f};
   const int taps[4]={0,1,3,4};
   for(int pixel=0;pixel<9;pixel++){
    fractional.frame.hdrRgb[pixel*3]=pixel==0?0.0f:1.0f;
    fractional.history.materialId[pixel]=fractional.frame.materialId[pixel]=1;
+   fractional.history.depth[pixel]=2.0f;
+   fractional.history.normalXyz[pixel*3]=1.0f;
   }
   fractional.frame.hdrRgb[4*3]=0.2f;
   fractional.frame.velocityXy[4*2]=fractional.frame.velocityXy[4*2+1]=0.5f;
   for(int tap=0;tap<4;tap++)
    fractional.history.hdrRgb[taps[tap]*3]=values[tap];
-  if(trial)fractional.history.materialId[4]=2;
+  if(trial==1)fractional.history.materialId[4]=2;
+  if(trial==2)fractional.history.depth[4]=5.0f;
+  if(trial==3)fractional.history.normalXyz[4*3]=-1.0f;
+  if(trial==4)fractional.history.depth[4]=NAN;
   CHECK(dm1_modern_temporal_resolve(&fractional.frame,&fractional.history,
                                     fractional.scratch,0.8f));
   CHECK(fabsf(fractional.frame.hdrRgb[4*3]-(trial?0.3f:0.44f))<0.0001f);
