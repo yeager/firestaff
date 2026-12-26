@@ -4792,6 +4792,39 @@ static int m11_present_game_frame(const M11_GameViewState* gameView,
         return 1;
     }
 #endif
+    /* On large drawables, render the source-owned Modern scene at a higher
+     * internal scale. Keep the established presenter as the failure fallback. */
+    if (gameView && gameView->presentationMode == M12_PRESENTATION_V22_MODERN &&
+        !strcmp(gameView->sourceId, "dm1")) {
+        int ww,wh,dw,dh,x,y,w,h;
+        if (M11_Render_GetWindowAndDrawableSize(&ww,&wh,&dw,&dh) &&
+            M11_Render_ComputeActivePresentationRect(
+                ww,wh,dw,dh,320,200,&x,&y,&w,&h)) {
+            int scale=M11_Dm1ModernProgressiveScaleForSize(w,h);
+            if (scale>4) {
+                static uint8_t *largeRgba;
+                static size_t largeCapacity;
+                size_t needed=(size_t)(320*scale)*(200*scale)*4u;
+                if (needed>largeCapacity) {
+                    uint8_t *p=realloc(largeRgba,needed);
+                    if (p) { largeRgba=p;largeCapacity=needed; }
+                }
+                if (largeCapacity>=needed &&
+                    M11_Dm1ModernProgressiveComposeAtScale(gameView,presented_frame,
+                        largeRgba,largeCapacity,scale,NULL,NULL,NULL)) {
+                    M11_Render_SetV2PresentationActive(0);
+                    M11_Render_SetModernPresentationActive(1);
+                    if (requestedFilter != M11_SCALE_FILTER_LINEAR)
+                        (void)M11_Render_SetScaleFilter(M11_SCALE_FILTER_LINEAR);
+                    result=M11_Render_PresentRGBA(largeRgba,320*scale,200*scale);
+                    if (requestedFilter != M11_SCALE_FILTER_LINEAR)
+                        (void)M11_Render_SetScaleFilter(requestedFilter);
+                    if (outPresentedFrame) *outPresentedFrame=presented_frame;
+                    return result==M11_RENDER_OK;
+                }
+            }
+        }
+    }
     if (m11_present_dm1_modern_scene(gameView, presented_frame)) {
         if (outPresentedFrame) *outPresentedFrame = presented_frame;
         return 1;

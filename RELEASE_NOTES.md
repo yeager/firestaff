@@ -2,6 +2,9 @@
 
 - Fix DM2 poison damage with no champion being recruited and preserve
   the active hero damage timer when processing poison.
+- Scale the partial Modern DM1 GPU viewport up to 2688 × 1632 for 4K
+  drawables, with a bounded fallback when high-resolution rendering fails.
+
 - Keep the DM1 Stone Golem’s club attached to its grip during attacks and
   apply source-derived mineral shading.
 

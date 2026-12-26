@@ -92,6 +92,9 @@ static uint8_t expected_source(const uint8_t *indexed,const uint8_t *owner,
 int main(void)
 {
     const char *archive=getenv("FIRESTAFF_DM1_PC34_ARCHIVE");
+    if(M11_Dm1ModernProgressiveScaleForSize(1280,800)!=4 ||
+       M11_Dm1ModernProgressiveScaleForSize(1920,1080)!=6 ||
+       M11_Dm1ModernProgressiveScaleForSize(3456,2160)!=12)return 1;
     struct stat st;
     static M11_GameViewState view;
     static uint8_t indexed[320*200],rgba[M11_DM1_PROGRESSIVE_WIDTH*M11_DM1_PROGRESSIVE_HEIGHT*4],owner[224*136],writers[224*136],itemWriters[224*136],doorWriters[224*136];
@@ -391,6 +394,17 @@ int main(void)
                 &creatures,&items,&panel) || !panel || renderCalls!=beforeRender+2 ||
                 presentSuccess!=beforePresent+1)goto done;
             failPresent=0;
+            if(pose==0){
+                size_t bytes=1920u*1200u*4u;
+                uint8_t *large=malloc(bytes);
+                int before=presentSuccess;
+                if(!large || !M11_Dm1ModernProgressiveComposeAtScale(
+                    &view,indexed,large,bytes,6,&creatures,&items,&panel) ||
+                    !panel || creatures || items || presentSuccess!=before+1){
+                    free(large);goto done;
+                }
+                free(large);
+            }
             dm1_modern_backend_register_materials(NULL,NULL);
             dm1_modern_backend_register_present(NULL,NULL);
             dm1_modern_gl_adapter_destroy(&adapter);

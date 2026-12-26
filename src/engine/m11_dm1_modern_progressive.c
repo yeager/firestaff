@@ -16,10 +16,16 @@
 #include <stdlib.h>
 #include <string.h>
 
-enum { SOURCE_W = 224, SOURCE_H = 136, SCALE = 4,
-       W = SOURCE_W * SCALE, H = SOURCE_H * SCALE,
-       OUT_W = 320 * SCALE, OUT_H = 200 * SCALE, VIEW_Y = 33,
+enum { SOURCE_W = 224, SOURCE_H = 136, VIEW_Y = 33,
        BASE_W = 640, BASE_H = 400 };
+
+int M11_Dm1ModernProgressiveScaleForSize(int width,int height)
+{
+    const int scales[]={4,6,8,10,12};
+    for(unsigned i=0;i<sizeof(scales)/sizeof(scales[0]);i++)
+        if(width<=320*scales[i] && height<=200*scales[i])return scales[i];
+    return 12;
+}
 
 /* Scale only the unsupported source lane. Treat a neighbor owned by a
  * relit surface as the center pixel, so EPX cannot import its color or
@@ -428,19 +434,46 @@ done:
 /* This is deliberately separate from full scene admission. The source writer
  * page determines which pixels can be relit. All other pixels are copied
  * from the final source frame after postprocessing, in source draw order. */
-int M11_Dm1ModernProgressiveComposeWithPanels(const M11_GameViewState *view,
-    const uint8_t *indexed, uint8_t *rgba, size_t capacity,uint64_t *drawMask,
+int M11_Dm1ModernProgressiveComposeAtScale(const M11_GameViewState *view,
+    const uint8_t *indexed, uint8_t *rgba, size_t capacity,int scale,uint64_t *drawMask,
     uint64_t *itemMask,int *panelBound)
 {
-    static float hdr[W*H*3], depth[W*H], normals[W*H*3], velocity[W*H*2];
-    static float scratch[W*H*3];
-    static uint16_t ids[W*H];
+    if(scale!=4 && scale!=6 && scale!=8 && scale!=10 && scale!=12)return 0;
+    if(!view || !indexed || !rgba ||
+       view->presentationMode!=M12_PRESENTATION_V22_MODERN ||
+       strcmp(view->sourceId,"dm1"))return 0;
+    if(scale>4 &&
+       (!dm1_modern_gpu_requested(view->presentationMode,
+            getenv("FIRESTAFF_DM1_MODERN_3D"),getenv("FIRESTAFF_DM1_MODERN_GPU")) ||
+        !dm1_modern_backend_can_render_materials() || !dm1_modern_backend_can_present()))
+        return 0;
+    const int SCALE=scale,W=SOURCE_W*scale,H=SOURCE_H*scale;
+    const int OUT_W=320*scale,OUT_H=200*scale;
+    const size_t pixels=(size_t)W*H;
+    static float *storage;
+    static uint16_t *ids;
+    static uint8_t *viewport,*doorViewport;
+    static size_t allocated;
+    static uint8_t base[BASE_W*BASE_H*4];
     static uint8_t owner[SOURCE_W*SOURCE_H], luminance[SOURCE_W*SOURCE_H];
-    static uint8_t viewport[W*H*4], base[BASE_W*BASE_H*4];
     static uint8_t sourceEpx[SOURCE_W*SOURCE_H*4];
     static uint8_t creatureWriters[SOURCE_W*SOURCE_H], creatureBound[M11_DM1_CREATURE_DRAW_MAX];
     static uint8_t itemWriters[SOURCE_W*SOURCE_H], itemBound[64];
-    static uint8_t doorWriters[SOURCE_W*SOURCE_H],doorViewport[W*H*4];
+    static uint8_t doorWriters[SOURCE_W*SOURCE_H];
+    if(allocated<pixels){
+        float *newStorage=calloc(pixels*12u,sizeof(float));
+        uint16_t *newIds=malloc(pixels*sizeof(*ids));
+        uint8_t *newViewport=malloc(pixels*4u),*newDoor=malloc(pixels*4u);
+        if(!newStorage||!newIds||!newViewport||!newDoor){
+            free(newStorage);free(newIds);free(newViewport);free(newDoor);
+            return 0;
+        }
+        free(storage);free(ids);free(viewport);free(doorViewport);
+        storage=newStorage;ids=newIds;viewport=newViewport;doorViewport=newDoor;
+        allocated=pixels;
+    }
+    float *hdr=storage,*depth=hdr+pixels*3u,*normals=depth+pixels;
+    float *velocity=normals+pixels*3u,*scratch=velocity+pixels*2u;
     Dm1ModernFrame frame = {W,H,hdr,depth,normals,velocity,ids};
     Dm1ModernPostFx fx = {0.12f,1.0f,0.20f,0.15f,0,0.0f,0.0f,1};
     static Dm1ModernScene scene;
@@ -457,7 +490,7 @@ int M11_Dm1ModernProgressiveComposeWithPanels(const M11_GameViewState *view,
     if(drawMask)*drawMask=0;
     if(itemMask)*itemMask=0;
     if(panelBound)*panelBound=0;
-    if (!view || !indexed || !rgba || capacity < OUT_W*OUT_H*4u ||
+    if (!view || !indexed || !rgba || capacity < (size_t)OUT_W*OUT_H*4u ||
         view->presentationMode != M12_PRESENTATION_V22_MODERN ||
         strcmp(view->sourceId,"dm1") || !(dungeon=view->world.dungeon) ||
         !dungeon->loaded || !dungeon->maps || !dungeon->tiles ||
@@ -573,6 +606,13 @@ int M11_Dm1ModernProgressiveComposeWithPanels(const M11_GameViewState *view,
        dm1_modern_backend_render_materials(&scene,&camera,1u,&frame))
         gpuPresented=dm1_modern_backend_present(&scene,&camera,viewport,W*4,
                                                 1.0f,&fx,0.0f,1);
+    /* Large frames require the GPU. Retry at the established scale if the
+     * GPU cannot allocate or present the requested target. */
+    if(scale>4 && !gpuPresented){
+        free(storage);free(ids);free(viewport);free(doorViewport);
+        storage=NULL;ids=NULL;viewport=NULL;doorViewport=NULL;allocated=0;
+        return 0;
+    }
     if(!gpuPresented &&
        (!dm1_modern_scene_render(&scene,&camera,&frame) ||
         !dm1_modern_postprocess(&frame,scratch,&fx) ||
@@ -585,7 +625,7 @@ int M11_Dm1ModernProgressiveComposeWithPanels(const M11_GameViewState *view,
     int doorSliceCount=progressive_prepare_door(view,dungeon,map,tiles,&scene,indexed,
                                  doorWriters,doorSlices);
     if(doorSliceCount){
-        memset(ids,0,sizeof(ids));
+        memset(ids,0,pixels*sizeof(*ids));
         if(dm1_modern_scene_overlay_panel_preview(&scene,&camera,doorSlices,doorSliceCount,&frame)){
             /* Tone-map only the panel bounds. The source writer and material
              * IDs below prevent transparent or unrelated samples being used. */
@@ -609,7 +649,7 @@ int M11_Dm1ModernProgressiveComposeWithPanels(const M11_GameViewState *view,
         return 0;
     for(int y=0;y<OUT_H;y++)for(int x=0;x<OUT_W;x++)
         memcpy(rgba+((size_t)y*OUT_W+(unsigned)x)*4u,
-               base+((size_t)(y/2)*BASE_W+(unsigned)(x/2))*4u,4u);
+               base+((size_t)(y/(SCALE/2))*BASE_W+(unsigned)(x/(SCALE/2)))*4u,4u);
     progressive_source_epx(sourceEpx,owner,indexed);
     for(int y=0;y<H;y++)for(int x=0;x<W;x++){
         size_t src=(size_t)(y/SCALE)*SOURCE_W+(unsigned)(x/SCALE);
@@ -620,7 +660,7 @@ int M11_Dm1ModernProgressiveComposeWithPanels(const M11_GameViewState *view,
            creatureBound[creatureWriters[src]-1u]) ||
            (itemWriters[src] && itemBound[itemWriters[src]-1u])) memcpy(rgba+dst,viewport+((size_t)y*W+(unsigned)x)*4u,4u);
         else {
-            unsigned index=sourceEpx[(size_t)(y/2)*(SOURCE_W*2)+(unsigned)(x/2)];
+            unsigned index=sourceEpx[(size_t)(y/(SCALE/2))*(SOURCE_W*2)+(unsigned)(x/(SCALE/2))];
             memcpy(rgba+dst,palette[index],3u);
             rgba[dst+3u]=255u;
         }
@@ -631,6 +671,14 @@ int M11_Dm1ModernProgressiveComposeWithPanels(const M11_GameViewState *view,
         if(itemBound[i])*itemMask|=UINT64_C(1)<<i;
     if(panelBound)*panelBound=doorPresented;
     return 1;
+}
+
+int M11_Dm1ModernProgressiveComposeWithPanels(const M11_GameViewState *view,
+    const uint8_t *indexed,uint8_t *rgba,size_t capacity,uint64_t *drawMask,
+    uint64_t *itemMask,int *panelBound)
+{
+    return M11_Dm1ModernProgressiveComposeAtScale(view,indexed,rgba,capacity,4,
+                                                 drawMask,itemMask,panelBound);
 }
 
 int M11_Dm1ModernProgressiveComposeWithObjects(const M11_GameViewState *view,

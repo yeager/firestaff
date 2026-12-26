@@ -7,6 +7,16 @@
 
 enum { M11_DM1_PROGRESSIVE_WIDTH = 1280, M11_DM1_PROGRESSIVE_HEIGHT = 800 };
 
+/* Choose a bounded integer source scale for the fitted drawable canvas. */
+int M11_Dm1ModernProgressiveScaleForSize(int width,int height);
+
+/* Compose at an integer source scale of 4, 6, 8, 10 or 12. The output
+ * dimensions are 320 * scale by 200 * scale. The caller owns the output
+ * buffer. Failure leaves the caller free to retry at a lower scale. */
+int M11_Dm1ModernProgressiveComposeAtScale(const M11_GameViewState *view,
+    const uint8_t *indexed,uint8_t *rgba,size_t capacity,int scale,
+    uint64_t *creatureMask,uint64_t *itemMask,int *panelBound);
+
 /* Compose a partial Modern frame after full scene admission fails. The
  * caller supplies the same indexed frame drawn by the game. The output is
  * 1280 x 800 RGBA. Unsupported pixels use ownership-constrained EPX.
