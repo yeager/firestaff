@@ -15,7 +15,7 @@ the provisional host wait and Back escape pending source review.
 
 The first option derives its pressed state from source UI modes v1d26a0/2.
 The DOS sound dialog now changes both modes from its retail picture controls.
-Verify matched DOS dialog composition, keyboard handling and sound output.
+Verify matched DOS dialog composition, keyboard handling, SFX attenuation and audible music transitions.
 The remaining v1e100c option bits and v1e101c redraw tracking are not yet
 owned by the runtime. Bind event-table case 13 transitions before claiming
 pressed-state and modal parity for all five options.
