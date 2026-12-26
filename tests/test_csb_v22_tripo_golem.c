@@ -15,6 +15,20 @@ int main(void)
     float *world = malloc(floats * sizeof(float));
     uint8_t palette[16][3], *texture = malloc(CSB_V22_TRIPO_GOLEM_TEXTURE_BYTES);
     CSB_V22_ActorPacket packet = {0};
+    {
+        const uint8_t *detail = csb_v22_tripo_golem_pbr();
+        int varied = 0, normals = 0;
+        assert(detail);
+        for (size_t i = 1; i < CSB_V22_TRIPO_GOLEM_TEXTURE_BYTES / 4u; ++i)
+        {
+            varied += detail[i*4+3] != detail[(i-1)*4+3];
+            normals += memcmp(detail+i*4, detail+(i-1)*4, 3) != 0;
+            float x = detail[i*4]/127.5f-1, y = detail[i*4+1]/127.5f-1;
+            float z = detail[i*4+2]/127.5f-1;
+            assert(fabsf(x*x+y*y+z*z-1) < 0.02f);
+        }
+        assert(varied > 100 && normals > 100 && detail[3] > 0);
+    }
     assert(local && world && texture && count > CSB_V22_ACTOR_PACKET_MAX_VERTICES &&
            count <= CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES);
     for (int i = 0; i < 16; ++i)

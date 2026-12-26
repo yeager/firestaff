@@ -961,6 +961,8 @@ static int prepare_scene_actors(
                                                : CSB_V22_TRIPO_TEXTURE_BYTES;
                 draws[count].width = golem ? CSB_V22_TRIPO_GOLEM_TEXTURE_WIDTH : 144;
                 draws[count].height = golem ? CSB_V22_TRIPO_GOLEM_TEXTURE_HEIGHT : 96;
+                draws[count].detail_rgba = golem ? csb_v22_tripo_golem_pbr() : NULL;
+                draws[count].detail_size = golem ? CSB_V22_TRIPO_GOLEM_TEXTURE_BYTES : 0;
                 draws[count].actor_key =
                     (((uint32_t)group->handle & 0x3fffu) << 2) |
                     (uint32_t)(member + 1);

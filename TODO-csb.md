@@ -1,3 +1,8 @@
+## CSB Stone Golem PBR
+
+Review projected Tripo normals on the simplified mesh in matched
+interactive scenes on hardware and Mesa. Check seams and attack poses.
+
 ## CSB overlapping 3D fields
 
 Extend the guarded F31 field compositor to mixed inner and outer fields

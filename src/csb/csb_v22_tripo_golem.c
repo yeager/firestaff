@@ -10,8 +10,14 @@ typedef struct CSB_TripoTriangle {
 } CSB_TripoTriangle;
 #include "csb_v22_tripo_golem.inc"
 #include "csb_v22_tripo_golem_albedo.inc"
+#include "csb_v22_tripo_golem_pbr.inc"
 
 #define TRIPO_FACE_COUNT (sizeof(tripo_golem_faces) / sizeof(tripo_golem_faces[0]))
+
+const uint8_t *csb_v22_tripo_golem_pbr(void)
+{
+    return &tripo_golem_pbr[0][0][0];
+}
 
 int csb_v22_tripo_golem_vertex_count(void)
 {

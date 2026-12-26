@@ -11,6 +11,7 @@
 
 /* The Tripo model is expanded once per direction and pose. Each vertex
  * contains position, UV and normal, in the common actor packet layout. */
+const uint8_t *csb_v22_tripo_golem_pbr(void);
 int csb_v22_tripo_golem_vertex_count(void);
 int csb_v22_tripo_golem_build(int direction_delta, int attacking,
                               float *vertices, size_t float_capacity);

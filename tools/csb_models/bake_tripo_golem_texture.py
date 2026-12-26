@@ -14,8 +14,9 @@ from mathutils.bvhtree import BVHTree
 from mathutils.geometry import barycentric_transform
 
 source, output = map(pathlib.Path, sys.argv[sys.argv.index("--") + 1:])
-if hashlib.sha256(source.read_bytes()).hexdigest() != (
-        "8815aaa36a1323f704c15750f1f95e2ccb6c6c0c4d2a842fac9156e28be54b17"):
+if hashlib.sha256(source.read_bytes()).hexdigest() not in {
+        "8815aaa36a1323f704c15750f1f95e2ccb6c6c0c4d2a842fac9156e28be54b17",
+        "50f0fc7e32777e108c4e13634a0fadaaaaeea92b17e495942d8319630b7f2442"}:
     raise ValueError("Unexpected Tripo texture export")
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.gltf(filepath=str(source.resolve()))

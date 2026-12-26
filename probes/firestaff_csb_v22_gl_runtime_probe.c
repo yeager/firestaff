@@ -937,6 +937,39 @@ int main(int argc, char **argv)
             actor_ok = step == 2 &&
                 memcmp(actor_first, actor_second, pixels) == 0;
         }
+        if (actor_ok) {
+            uint8_t detail[CSB_V22_F31_MUMMY_MAX_RGBA_BYTES];
+            size_t texels = (size_t)width * height, changed = 0;
+            for (step = 0; step < 4; ++step) {
+                CSB_V22_GLRenderer fresh = {0};
+                for (size_t k = 0; k < texels; ++k) {
+                    detail[k*4] = step == 3 ? 230 : 128;
+                    detail[k*4+1] = 128;
+                    detail[k*4+2] = step == 3 ? 204 : 255;
+                    detail[k*4+3] = step < 2 ? (step ? 245 : 24) : 128;
+                }
+                couatl_draw.detail_rgba = detail;
+                couatl_draw.detail_size = texels * 4u;
+                int drawn = csb_v22_gl_renderer_create(
+                    &fresh, WIDTH, HEIGHT,
+                    material->albedo_rgba, sizeof(material->albedo_rgba),
+                    material->detail_rgba, sizeof(material->detail_rgba),
+                    environment, CSB_V22_ENV_FLOATS) &&
+                    csb_v22_gl_renderer_draw_with_actors(
+                        &fresh, &packet, &couatl_draw, 1, view_projection,
+                        step % 2 ? actor_second : actor_first, pixels, WIDTH * 4);
+                csb_v22_gl_renderer_destroy(&fresh);
+                if (!drawn) actor_ok = 0;
+                if (step % 2 && actor_ok) {
+                    changed = 0;
+                    for (size_t k = 0; k < pixels; k += 4)
+                        changed += memcmp(actor_first+k, actor_second+k, 3) != 0;
+                    if (changed < 100) actor_ok = 0;
+                    if (actor_ok) printf("CSB V2.2 actor %s override: changed=%zu\n",
+                                         step == 1 ? "roughness" : "normal", changed);
+                }
+            }
+        }
         glPixelStorei(GL_UNPACK_ALIGNMENT, prior_unpack);
         free(couatl_rgba);
         free(actor_first);

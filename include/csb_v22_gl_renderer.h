@@ -19,6 +19,8 @@ typedef struct CSB_V22_GLActorDraw {
     int width, height;
     uint32_t actor_key; /* source Thing type/index plus member; zero if unknown */
     float metallic; /* Modern material metalness, from zero to one */
+    const uint8_t *detail_rgba; /* Optional linear normal RGB and roughness A */
+    size_t detail_size;
 } CSB_V22_GLActorDraw;
 
 /* ReDMCSB DUNVIEW.C F0115:4547-4579 traverses visible Thing chains

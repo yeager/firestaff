@@ -54,8 +54,9 @@ static void restore_host_bindings(const CSB_V22_GLHostBindings *host)
 
 typedef struct CSB_V22_GLActorTexture {
     GLuint id, detail_id;
-    uint8_t *rgba;
+    uint8_t *rgba, *provided_detail;
     int width, height;
+    int has_provided_detail;
     uint64_t used_at;
     int valid;
 } CSB_V22_GLActorTexture;
@@ -517,6 +518,7 @@ void csb_v22_gl_renderer_destroy(CSB_V22_GLRenderer *renderer)
     glDeleteTextures(3, state->shared_maps);
     for (int i = 0; i < CSB_V22_GL_MAX_ACTORS; ++i) {
         free(state->actor_textures[i].rgba);
+        free(state->actor_textures[i].provided_detail);
         if (state->actor_textures[i].id)
             glDeleteTextures(1, &state->actor_textures[i].id);
         if (state->actor_textures[i].detail_id)
@@ -1052,7 +1054,9 @@ static GLuint actor_texture_for_draw(CSB_V22_GLState *state,
         CSB_V22_GLActorTexture *entry = &state->actor_textures[slot];
         if (entry->valid && entry->width == actor->width &&
             entry->height == actor->height &&
-            memcmp(entry->rgba, actor->rgba, bytes) == 0) {
+            memcmp(entry->rgba, actor->rgba, bytes) == 0 &&
+            entry->has_provided_detail == (actor->detail_rgba != NULL) &&
+            (!actor->detail_rgba || memcmp(entry->provided_detail, actor->detail_rgba, bytes) == 0)) {
             entry->used_at = ++state->actor_texture_epoch;
             *detail_id = entry->detail_id;
             return entry->id;
@@ -1073,6 +1077,14 @@ static GLuint actor_texture_for_draw(CSB_V22_GLState *state,
     if (!csb_v22_actor_detail_build(actor->rgba, actor->rgba_size,
                                     actor->width, actor->height,
                                     detail, bytes)) goto failed;
+    if (actor->detail_rgba) {
+        uint8_t *provided_detail = (uint8_t *)realloc(chosen->provided_detail, bytes);
+        if (!provided_detail) goto failed;
+        chosen->provided_detail = provided_detail;
+        memcpy(provided_detail, actor->detail_rgba, bytes);
+        memcpy(detail, provided_detail, bytes);
+    }
+    chosen->has_provided_detail = actor->detail_rgba != NULL;
     memcpy(filtered, actor->rgba, bytes);
     if (!csb_v22_actor_detail_extend_border(
             filtered, bytes, actor->width, actor->height,
@@ -1225,6 +1237,7 @@ static int draw_internal(
         float min_x, max_x, min_y, min_z, max_z;
         if (!actor->packet || !actor->rgba || !isfinite(actor->metallic) ||
             actor->metallic < 0 || actor->metallic > 1 ||
+            (actor->detail_rgba && actor->detail_size < (size_t)actor->width * actor->height * 4u) ||
             !csb_v22_actor_texture_size_valid(actor->width, actor->height) ||
             actor->rgba_size < (size_t)actor->width * actor->height * 4u ||
             actor->packet->vertex_count < 1 ||
@@ -1706,6 +1719,8 @@ int csb_v22_gl_renderer_draw_with_actor(
     draw.height = actor_height;
     draw.actor_key = 0;
     draw.metallic = 0;
+    draw.detail_rgba = NULL;
+    draw.detail_size = 0;
     return draw_internal(renderer, packet, &draw, 1,
                          view_projection, output_rgba, output_size,
                          output_stride);

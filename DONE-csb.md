@@ -1,3 +1,17 @@
+## CSB Stone Golem PBR detail
+
+Modern samples the projected Tripo tangent normal and roughness maps for
+Stone Golem. The active CSB palette still controls albedo. The Blender
+projection converts source tangent frames into the six runtime atlas
+frames. The runtime mesh is simplified, so the frame conversion remains
+an approximation on its surface.
+
+The focused geometry test checks normalized, varying detail. English and
+Japanese original-media GPU probes passed on hardware and Mesa. Separate
+normal and roughness overrides changed thousands of pixels, and the Golem
+direction and attack checks passed. Matched interactive visual review
+remains open.
+
 ## CSB mixed inner D3 fields
 
 The F31 3D compositor now handles inner D3 fluxcages alongside
