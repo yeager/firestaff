@@ -33,6 +33,8 @@ int csb_v22_gl_session_set_temporal_aa(
 int csb_v22_gl_session_reset_temporal_aa(CSB_V22_GLSession *session);
 int csb_v22_gl_session_set_motion_blur(
     CSB_V22_GLSession *session, float strength);
+int csb_v22_gl_session_set_fluxcages_suppressed(
+    CSB_V22_GLSession *session, int suppressed);
 
 void csb_v22_gl_session_close(CSB_V22_GLSession *session);
 

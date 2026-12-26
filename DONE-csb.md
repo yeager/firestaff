@@ -9745,3 +9745,99 @@ side zones. Earlier D1 side samples used the unpadded width. Original
 EN/JP checks cover both graphics, both masks and all source phases.
 Hardware and Mesa GPU probes verify the corrected composition and
 overlapping fluxcage/teleporter order on the left.
+
+## CSB FM Towns title animation capture comparison (2026-12-26)
+
+A private Tsugaru framebuffer timeline sampled the original CD at
+approximately 10 through 17 host seconds after RUN. Comparing the
+640x400 active area, cropped from the 640x480 captures, against nearest
+2x expansions of the 32 decoded TITLE.ANM frames gave these results.
+
+| Host sample | Zero-based source frame | Different RGB pixels |
+| --- | --- | --- |
+| 10 s | 6 | 0 / 256000 |
+| 11 s | 14 | 0 / 256000 |
+| 12 s | 24 | 0 / 256000 |
+| 13–17 s | 31 | 0 / 256000 |
+
+The first four private capture SHA-256 values are
+`00d842c31feee7430a778042b3ed222823500b62f4b29a7bdd9dccd680b42c02`,
+`f8b2e04c492fbfc91d58673fd7fb0540a6d26bbab5f9355951ceafec44045016`,
+`e1747f8f318552d6a93c4cb83300b853f513485c0edc741bc8b42a91e2354bea`,
+and `1402f1b0a4d1077d5e85ff8c5874c9d76b07dfa1db94a2a154bc730e5a5b4947`.
+The captures and original media remain outside Git. Host sampling
+establishes matching raster frames, including intermediate frames.
+It does not establish guest frame timing or interactive gameplay parity.
+
+## CSB F31 D2C fields (2026-12-26)
+
+F0121 selects C709 for D2C and G0188 aspect 7 selects source
+unit 60. The Modern compositor now draws the unmasked teleporter
+and fluxcage fields in this zone. It removes the provisional
+teleporter plane and composites the fluxcage before the teleporter.
+The guarded path requires clear D1 and D0 corridors.
+
+Original EN/JP graphics tests check both fields over all 32 starting
+units and both length variants, including the 32-pixel padded stride.
+Hardware and Mesa GPU probes compare the full viewport with the source
+field composition and verify rejection when a foreground wall intervenes.
+Natural animation timing, endgame suppression and complex overlapping
+fields still need matched emulator evidence.
+
+## CSB F31 D2 side fields (2026-12-26)
+
+F0122/F0123 select C710/C711 for D2L/D2R. G0188 aspects
+8 and 9 use mask graphic 73 and a 63-unit source period.
+The isolated compositor now supports both sides, with the right
+mask reflected horizontally. It requires clear nearer corridors
+and rejects overlapping fields from other squares.
+
+Original EN/JP tests check both graphics, both masks, all 32 phases
+and both period variants. Hardware and Mesa probes verify D2 left
+teleporter and fluxcage composition and foreground-wall rejection.
+The probes also exposed a right-side phase increment error in D0.
+The increment now uses field presence rather than the square index,
+with an additional D0 right-side GPU comparison. Natural RNG timing
+and complex overlapping fields remain unverified.
+
+## CSB F31 D3 fields (2026-12-26)
+
+F0116-F0118 select C705/C706/C704 for D3L/R/C. The F31 field
+aspects use a 70x49 center zone and 83x49 side zones inset by
+seven pixels. The sides use mask graphic 71, flipped on the left.
+The isolated compositor supports one D3 field with clear nearer
+corridors and rejects conflicting fields.
+
+Original EN/JP tests check both graphics, all three zones, mask
+orientation, all starting units and both period variants. Hardware
+and Mesa GPU probes compare center and right teleporters and the
+left fluxcage/teleporter order, including rejection of a foreground
+wall. Natural timing and complex overlaps remain unverified.
+
+## CSB F31 outer D2/D3 fields
+
+F0676/F0677 select C702/C703 for outer D3 and F0678/F0679
+select C707/C708 for outer D2. The isolated compositor now draws
+their source-sized masked fields, including simultaneous outer D2
+teleporters in disjoint zones. Outer D2 does not draw F0115
+objects or fluxcages. Outer D3 supports a fluxcage followed by
+a teleporter in the same square.
+
+Original EN/JP tests check both sides, all 32 starting units and both
+period variants against the decoded masks and field graphics. Hardware
+and Mesa GPU probes compare the composed viewport and reject an
+intervening foreground wall. Complex overlapping fields, original RNG
+timing and live M11 presentation remain unverified.
+
+## CSB V2.2 F31 endgame fluxcage suppression
+
+The isolated GL presenter accepts the source G0077 flag through
+`csb_v22_gl_presenter_draw_with_endgame_flag`. ReDMCSB ENDGAME.C
+F0446 sets it before a frame update, and DUNVIEW.C F0115:6199-6213
+skips the fluxcage field while it is set. Changing the flag resets
+temporal history. The ordinary presenter entry point keeps it clear.
+
+The EN/JP original-media GPU probe and Mesa compare a combined outer
+D3 teleporter and fluxcage with the flag set and cleared. The
+teleporter remains visible with the source phase used for a single
+field. The live M11 caller still needs to supply its endgame flag.

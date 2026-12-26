@@ -188,9 +188,9 @@ void csb_v22_gl_presenter_close(CSB_V22_GLPresenter *presenter)
     memset(presenter, 0, sizeof(*presenter));
 }
 
-int csb_v22_gl_presenter_draw(
+int csb_v22_gl_presenter_draw_with_endgame_flag(
     CSB_V22_GLPresenter *presenter, int modern_enabled, int scale,
-    int discontinuity, const CSB_V1_BootProfile *profile,
+    int discontinuity, int suppress_fluxcages, const CSB_V1_BootProfile *profile,
     const CSB_V1_RuntimeProfile *runtime,
     const uint8_t page_palette_rgb6[256][3],
     const uint8_t viewport_palette_rgb6[16][3], const uint8_t *source_page,
@@ -235,6 +235,11 @@ int csb_v22_gl_presenter_draw(
         csb_v22_gl_presenter_close(presenter);
         return 0;
     }
+    if (!csb_v22_gl_session_set_fluxcages_suppressed(
+            &presenter->bridge.session, suppress_fluxcages)) {
+        csb_v22_gl_presenter_close(presenter);
+        return 0;
+    }
     if (!csb_v22_gl_frame_bridge_draw_indexed(
             &presenter->bridge, profile, runtime, page_palette_rgb6,
             viewport_palette_rgb6, source_page, source_size, source_stride,
@@ -245,4 +250,19 @@ int csb_v22_gl_presenter_draw(
         return 0;
     }
     return 1;
+}
+
+int csb_v22_gl_presenter_draw(
+    CSB_V22_GLPresenter *presenter, int modern_enabled, int scale,
+    int discontinuity, const CSB_V1_BootProfile *profile,
+    const CSB_V1_RuntimeProfile *runtime,
+    const uint8_t page_palette_rgb6[256][3],
+    const uint8_t viewport_palette_rgb6[16][3], const uint8_t *source_page,
+    size_t source_size, int source_stride, uint8_t *output_rgba,
+    size_t output_size, int output_stride, int *out_quads)
+{
+    return csb_v22_gl_presenter_draw_with_endgame_flag(
+        presenter, modern_enabled, scale, discontinuity, 0, profile, runtime,
+        page_palette_rgb6, viewport_palette_rgb6, source_page, source_size,
+        source_stride, output_rgba, output_size, output_stride, out_quads);
 }

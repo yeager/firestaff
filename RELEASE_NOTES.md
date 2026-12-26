@@ -1,5 +1,9 @@
 # Unreleased development notes
 
+- Extend isolated CSB FM Towns 3D field composition to the outer D2/D3
+  zones, with original-media and GPU checks. Live presentation and
+  complex overlapping fields remain under verification.
+
 - Complete the live DM2 DOS lethal defeat transaction with ordered item drops,
   DB10 bones, leader selection, allocation rollback, and a frozen all-dead
   tick. The original DOS exit/restart handoff remains unverified.
