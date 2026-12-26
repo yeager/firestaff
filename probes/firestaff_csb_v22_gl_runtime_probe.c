@@ -24,6 +24,7 @@
 #include "csb_v22_scene_things_pc34.h"
 #include "csb_v22_scene_cell.h"
 
+#include <limits.h>
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -1412,7 +1413,7 @@ int main(int argc, char **argv)
                             if (py >= origin_y && py < origin_y + 136 &&
                                 px >= origin_x && px < origin_x + 224) continue;
                             unsigned original_index = page[py * 320 + px];
-                            if (original_index != index && !(px == x && py == y)) continue;
+                            if (original_index != (unsigned)index && !(px == x && py == y)) continue;
                             for (int dy = 0; dy < 2; ++dy)
                                 for (int dx = 0; dx < 2; ++dx) {
                                     uint8_t *pixel = frame +
@@ -1427,6 +1428,17 @@ int main(int argc, char **argv)
                         &bridge, profile, runtime, palette, initial_palette,
                         page, sizeof(page), 320, bridged, frame_bytes,
                         FRAME_W * 4, &viewport_quads) &&
+                        memcmp(frame, bridged, frame_bytes) == 0;
+                }
+                if (composed) {
+                    composed = !csb_v22_gl_frame_bridge_draw_indexed(
+                        &bridge, profile, runtime, palette, initial_palette,
+                        page, sizeof(page) - 1u, 320, bridged, frame_bytes,
+                        FRAME_W * 4, &viewport_quads) &&
+                        !csb_v22_gl_frame_bridge_draw_indexed(
+                            &bridge, profile, runtime, palette, initial_palette,
+                            page, sizeof(page), INT_MAX, bridged, frame_bytes,
+                            FRAME_W * 4, &viewport_quads) &&
                         memcmp(frame, bridged, frame_bytes) == 0;
                 }
                 if (composed) {

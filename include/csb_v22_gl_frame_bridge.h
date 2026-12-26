@@ -11,6 +11,7 @@ typedef struct CSB_V22_GLFrameBridge {
     uint8_t page_palette_rgb6[256][3];
     uint8_t page_colors_rgba[256][4];
     int page_cache_valid;
+    int page_origin_x, page_origin_y;
     size_t viewport_size;
     int scale;
 } CSB_V22_GLFrameBridge;

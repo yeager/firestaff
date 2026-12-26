@@ -1,3 +1,11 @@
+## CSB 3D aperture expansion avoidance
+
+The F31 bridge now compares and expands only source-owned HUD spans.
+The GPU composite replaces the entire dungeon aperture. The original-media
+probe mutates both HUD and aperture pixels and checks the full output,
+including DAC changes and restoration. English, Japanese and Mesa passed.
+A changed aperture origin invalidates the cached spans.
+
 ## CSB indexed-page expansion cache
 
 The F31 bridge reuses unchanged source rows and the validated DAC
