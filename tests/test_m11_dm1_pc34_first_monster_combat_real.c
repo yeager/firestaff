@@ -527,6 +527,16 @@ static int verify_t447_frame_gpu(const Dm1ModernScene *scene,
     stage = 22;
     if (!dm1_modern_gl_render(&gl, scene, camera, &frame)) goto done;
     stage = 3;
+    if(strict==2&&getenv("FIRESTAFF_DM1_PUBLIC_PROJECTILE_MOTION_GPU_PROBE")){
+        unsigned pixels=0,wrong=0;
+        for(int i=0;i<N;i++)if(frame.materialId[i]==15u){
+            pixels++;
+            wrong+=fabsf(frame.velocityXy[i*2u]-20.0f)>0.03f||
+                   fabsf(frame.velocityXy[i*2u+1u])>0.03f;
+        }
+        printf("PUBLIC_PROJECTILE_MOTION_GL pixels=%u wrong=%u\n",pixels,wrong);
+        if(pixels!=1752u||wrong)goto done;
+    }
     for (int i = 0; i < N; ++i) {
         uint16_t id = frame.materialId[i];
         uint16_t expected = cpu->materialId[i];
@@ -2885,6 +2895,20 @@ static int verify_public_projectile_modern_scene(
 #endif
     }
 #ifdef FIRESTAFF_T447_GL
+    if(ok&&getenv("FIRESTAFF_DM1_PUBLIC_PROJECTILE_MOTION_GPU_PROBE")){
+        Dm1ModernPrimitive prior;
+        camera.previousX=camera.x;camera.previousZ=camera.z;
+        camera.previousYawRadians=camera.yawRadians;
+        if(!dm1_modern_source_creature_from_pc34_rect(&camera,0.25f,
+            projectile->destinationX-10,projectile->destinationY,
+            (int)projectileW,(int)projectileH,0,&projectileTexture,&prior))ok=0;
+        if(ok){
+            scene->primitives[1].previousX=prior.x;
+            scene->primitives[1].previousY=prior.y;
+            scene->primitives[1].previousZ=prior.z;
+            ok=dm1_modern_scene_render(scene,&camera,&modern);
+        }
+    }
     if (ok && getenv("FIRESTAFF_DM1_PUBLIC_PROJECTILE_GL_PROBE"))
         ok = verify_t447_frame_gpu(scene, &camera, &modern, 2, NULL);
 #endif
@@ -3812,6 +3836,13 @@ int main(void)
                     int oldMode = state.presentationMode;
                     int presentedW = 0, presentedH = 0;
                     const uint8_t *presented = NULL;
+                    if(getenv("FIRESTAFF_DM1_PUBLIC_PROJECTILE_MOTION_PROBE")){
+                        setenv("FIRESTAFF_DM1_MODERN_SOURCE_PROJECTILE_MOTION","1",1);
+                        setenv("FIRESTAFF_DM1_MODERN_TAA","0",1);
+                    }
+                    if(getenv("FIRESTAFF_DM1_PUBLIC_PROJECTILE_MOTION_TAA_PROBE")&&
+                       !getenv("FIRESTAFF_DM1_MODERN_TAA"))
+                        setenv("FIRESTAFF_DM1_MODERN_TAA","1",1);
                     state.presentationMode = M12_PRESENTATION_V22_MODERN;
                     /* Capture ownership in the same presentation mode. */
                     M11_GameView_Draw(&state,projectileFrame,320,200);
@@ -3991,6 +4022,62 @@ int main(void)
                                         }
                                 printf("PUBLIC_PROJECTILE_NEXT_HOST valid=%d mask=%u mismatch=%u outside=%u\n",
                                     hostOk, count449, mismatch449, outside449);
+                                if(hostOk&&getenv("FIRESTAFF_DM1_PUBLIC_PROJECTILE_MOTION_TAA_PROBE")){
+                                    unsigned long long error=0,laneError[3]={0};
+                                    unsigned channels=0,laneChannels[3]={0};
+                                    for(int y=0;y<272;y++)for(int x=0;x<448;x++){
+                                        int sy=y/2+33-next.destinationY;
+                                        int oldX=x/2-projectileReceipt.destinationX;
+                                        int newX=x/2-next.destinationX;
+                                        if(sy<0||sy>=13)continue;
+                                        int oldOwned=oldX>=0&&oldX<54&&rgba449[
+                                            ((size_t)sy*54u+oldX)*4u+3u];
+                                        int newOwned=newX>=0&&newX<54&&rgba449[
+                                            ((size_t)sy*54u+newX)*4u+3u];
+                                        if(!oldOwned&&!newOwned)continue;
+                                        size_t at=((size_t)(y+66)*640u+x)*4u;
+                                        int lane=newOwned?(oldOwned?0:1):2;
+                                        for(int c=0;c<3;c++){
+                                            unsigned delta=(unsigned)abs((int)presented449[at+c]-classic449[at+c]);
+                                            error+=delta;laneError[lane]+=delta;
+                                        }
+                                        laneChannels[lane]+=3;
+                                        channels+=3;
+                                    }
+                                    printf("PUBLIC_PROJECTILE_MOTION_TAA union_MAE=%.3f channels=%u\n",
+                                        channels?(double)error/channels:0,channels);
+                                    printf("PUBLIC_PROJECTILE_MOTION_TAA overlap=%.3f leading=%.3f trailing=%.3f\n",
+                                        laneChannels[0]?(double)laneError[0]/laneChannels[0]:0,
+                                        laneChannels[1]?(double)laneError[1]/laneChannels[1]:0,
+                                        laneChannels[2]?(double)laneError[2]/laneChannels[2]:0);
+                                    hostOk=hostOk&&channels>0;
+                                }
+                                if(hostOk&&getenv("FIRESTAFF_DM1_PUBLIC_PROJECTILE_MOTION_PROBE")){
+                                    static float motion[448u*272u*2u];
+                                    double vx[2]={0},vy[2]={0},error[2]={0};
+                                    unsigned count=0;
+                                    for(int pass=0;pass<2&&hostOk;pass++){
+                                        if(pass){
+                                            unsetenv("FIRESTAFF_DM1_MODERN_SOURCE_PROJECTILE_MOTION");
+                                            hostOk=M11_MainLoop_TestPresentDm1ModernScene(&state,projectileFrame);
+                                        }
+                                        hostOk=hostOk&&M11_MainLoop_TestCopyDm1ModernVelocity(
+                                            motion,448u*272u*2u);
+                                        if(!hostOk)break;
+                                        for(size_t p=0;p<448u*272u;p++)if(ids449[p]==15u){
+                                            vx[pass]+=motion[p*2u];vy[pass]+=motion[p*2u+1u];
+                                            error[pass]+=fabsf(motion[p*2u]-(pass?0.0f:20.0f))+
+                                                         fabsf(motion[p*2u+1u]);
+                                            if(!pass)count++;
+                                        }
+                                    }
+                                    printf("PUBLIC_PROJECTILE_MOTION pixels=%u enabled=(%.3f,%.3f) "
+                                           "disabled=(%.3f,%.3f) error=%.5f,%.5f\n",count,
+                                        count?vx[0]/count:0,count?vy[0]/count:0,
+                                        count?vx[1]/count:0,count?vy[1]/count:0,
+                                        count?error[0]/count:0,count?error[1]/count:0);
+                                    hostOk=hostOk&&count==1752u&&error[0]/count<0.02&&error[1]/count<0.02;
+                                }
                                 if(hostOk&&spriteProbe){
                                     static uint16_t priorIds[448u*272u];
                                     unsigned long long error[2]={0};

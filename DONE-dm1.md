@@ -11250,3 +11250,7 @@ on CPU and GL. See [the audit](docs/dm1/DM1_MODERN_SOURCE_LIGHT_AUDIT.md).
 
 Modern source-sprite luminance calibration reduced RGB error in original
 PC34 floor and projectile probes. See the [audit](docs/dm1/DM1_MODERN_SOURCE_LIGHT_AUDIT.md).
+
+Modern source projectile motion vectors now have an opt-in receipt-based
+path. Original PC34 T448→449 CPU and GL probes measured the 20-pixel shift.
+See [the audit](docs/dm1/DM1_MODERN_SOURCE_LIGHT_AUDIT.md) for TAA and blur limits.

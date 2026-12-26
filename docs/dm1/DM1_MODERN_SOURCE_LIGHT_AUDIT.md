@@ -262,3 +262,35 @@ projectile host and follow-up probes. The GL fixture additionally uses
 These measurements cover selected source poses. Sprite animation under
 temporal accumulation and broader campaign coverage remain unverified.
 The calibration remains opt-in.
+
+## Optional projectile motion reprojection
+
+`FIRESTAFF_DM1_MODERN_SOURCE_PROJECTILE_MOTION=1` tracks the preceding
+successfully presented F0115 C2900 projectile receipt. Matching requires
+the same live C14 slot and associated value, graphic, flip and dimensions,
+the same party pose, and the same or immediately following game tick.
+Unmatched or newly visible projectiles retain their current position.
+Changing the option invalidates history. The resulting vectors feed both
+temporal resolve and velocity-based motion blur.
+
+In original PC34 T448→449 the source projectile moved 10 indexed pixels,
+or 20 viewport pixels. CPU and GL probes measured 20.000 horizontal pixels
+on all 1,752 opaque viewport pixels. The previous projection reported zero.
+With source sprite luminance enabled, TAA on and blur off, the union of
+the old and new cutout masks measured RGB MAE 32.538 without reprojection
+and 28.418 with it. The overlapping region changed from 31.398 to 22.644.
+
+`FIRESTAFF_DM1_MODERN_MOTION_BLUR` accepts a strength from 0 to 1.
+The existing default is 0.2. With that blur enabled, the corrected vector
+smears the projectile and the same sharp-source comparison rose to 35.322.
+The original PC34 image contains no cinematic shutter blur. Motion
+reprojection remains opt-in pending more animated scenes.
+
+The first-monster test supports
+`FIRESTAFF_DM1_PUBLIC_PROJECTILE_MOTION_PROBE=1` for the CPU velocity
+comparison and `FIRESTAFF_DM1_PUBLIC_PROJECTILE_MOTION_GPU_PROBE=1`
+alongside the public projectile Modern and GL probes. Use
+`FIRESTAFF_DM1_PUBLIC_PROJECTILE_MOTION_TAA_PROBE=1` with the public
+projectile host and follow-up probes to measure the union mask. The
+sharp-source comparison uses `FIRESTAFF_DM1_MODERN_MOTION_BLUR=0`
+and `FIRESTAFF_DM1_MODERN_SOURCE_SPRITE_LUMINANCE=1`.

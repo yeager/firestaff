@@ -2250,6 +2250,7 @@ static int m11_dm1_modern_preview_bundle_load(
 }
 
 static uint16_t s_dm1_modern_test_material_ids[448u * 272u];
+static float s_dm1_modern_test_velocity[448u * 272u * 2u];
 
 /* Both source pages have already been validated against the 224x136
  * viewport. Reject even equal-color overlaps because the final palette index
@@ -2316,7 +2317,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     enum { S = 2, W = 224 * S, H = 136 * S, X = 0, Y = 33 * S,
            OUT_W = M11_FB_WIDTH * S, OUT_H = M11_FB_HEIGHT * S };
     static float hdr[W * H * 3], depth[W * H], normals[W * H * 3];
-    static float velocity[W * H * 2], scratch[W * H * 3];
+    static float scratch[W * H * 3];
     static float historyHdr[W * H * 3], historyDepth[W * H];
     static float historyNormals[W * H * 3];
     static uint16_t historyMaterials[W * H];
@@ -2363,6 +2364,13 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     static int previousSourceDetail;
     static int previousMummyLuminance;
     static int previousSpriteLuminance;
+    static int previousProjectileMotion;
+    static int previousProjectileCount, previousProjectileMap;
+    static int previousProjectilePartyX, previousProjectilePartyY, previousProjectileDirection;
+    static uint32_t previousProjectileTick;
+    static M11_Dm1ProjectileHostPresentationReceipt
+        previousProjectileDraws[M11_DM1_PROJECTILE_DRAW_MAX];
+    static uint16_t previousProjectileThings[M11_DM1_PROJECTILE_DRAW_MAX];
     static Dm1ModernExposure exposureState;
     static uint64_t previousExposureMs;
     static Dm1ModernReviewedAssets reviewedAssets;
@@ -2381,7 +2389,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     static uint64_t materialsRevision = 1;
     Dm1ModernScene scene;
     Dm1ModernCamera camera;
-    Dm1ModernFrame frame = { W, H, hdr, depth, normals, velocity,
+    Dm1ModernFrame frame = { W, H, hdr, depth, normals, s_dm1_modern_test_velocity,
         s_dm1_modern_test_material_ids };
     Dm1ModernPostFx fx = { 0.12f, 1.0f, 0.20f, 0.15f, 0, 0.0f, 0.0f, 1 };
     const Dm1ModernExposureSettings exposureSettings = {
@@ -2464,9 +2472,20 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     int taa = taaEnabled ? strcmp(taaEnabled, "1") == 0 :
         view && dm1_modern_source_feature_requested(view->presentationMode, NULL, enabled);
     int adaptExposure = exposureEnabled && strcmp(exposureEnabled, "1") == 0;
+    const char *motionBlurSetting=getenv("FIRESTAFF_DM1_MODERN_MOTION_BLUR");
+    if(motionBlurSetting){
+        char *end=NULL;
+        float strength=strtof(motionBlurSetting,&end);
+        if(end!=motionBlurSetting&&*end=='\0'&&isfinite(strength)&&
+           strength>=0.0f&&strength<=1.0f)
+            fx.motionBlurStrength=strength;
+    }
     int sourceSpriteLuminance = !adaptExposure &&
         getenv("FIRESTAFF_DM1_MODERN_SOURCE_SPRITE_LUMINANCE") &&
         strcmp(getenv("FIRESTAFF_DM1_MODERN_SOURCE_SPRITE_LUMINANCE"),"1")==0;
+    int sourceProjectileMotion =
+        getenv("FIRESTAFF_DM1_MODERN_SOURCE_PROJECTILE_MOTION") &&
+        strcmp(getenv("FIRESTAFF_DM1_MODERN_SOURCE_PROJECTILE_MOTION"),"1")==0;
     fx.gaussianBloom = view && dm1_modern_source_feature_requested(
         view->presentationMode, gaussianBloomEnabled, enabled);
     previousEligible = 0;
@@ -3687,6 +3706,39 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
             projectile.kind = DM1_MODERN_PROJECTILE;
             projectile.materialId = 15;
             projectile.sourceSpriteLuminance = (uint8_t)sourceSpriteLuminance;
+            /* F0115 C2900 receipts are screen-space rectangles. Reproject
+             * only the same live C14 owner and unchanged sprite geometry.
+             * A new owner or pose falls back to the current position. */
+            if (sourceProjectileMotion && previousProjectileMotion && wasEligible &&
+                previousProjectileMap==mapIndex &&
+                previousProjectilePartyX==view->world.party.mapX &&
+                previousProjectilePartyY==view->world.party.mapY &&
+                previousProjectileDirection==direction &&
+                (view->world.gameTick==previousProjectileTick ||
+                 view->world.gameTick==previousProjectileTick+1u)) {
+                uint16_t thing=(uint16_t)view->world.projectiles.entries[
+                    draw->sourceProjectileSlot].reserved1;
+                for(int prior=0;prior<previousProjectileCount;prior++){
+                    const M11_Dm1ProjectileHostPresentationReceipt *old=
+                        &previousProjectileDraws[prior];
+                    Dm1ModernPrimitive projected;
+                    if(old->sourceProjectileSlot!=draw->sourceProjectileSlot||
+                       previousProjectileThings[prior]!=thing||
+                       old->graphicsId!=draw->graphicsId||
+                       old->flipFlags!=draw->flipFlags||
+                       old->destinationW!=draw->destinationW||
+                       old->destinationH!=draw->destinationH)continue;
+                    if(dm1_modern_source_creature_from_pc34_rect(&sourceCamera,
+                        0.25f-(float)ordinal*0.0001f,old->destinationX,
+                        old->destinationY,old->destinationW,old->destinationH,
+                        0,&texture,&projected)){
+                        projectile.previousX=projected.x;
+                        projectile.previousY=projected.y;
+                        projectile.previousZ=projected.z;
+                    }
+                    break;
+                }
+            }
             if (!dm1_modern_scene_add_primitive(&scene, &projectile)) return 0;
         }
         for (int c = 0; c < 3; ++c)
@@ -3800,6 +3852,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     cameraCut = !wasEligible || previousMap != mapIndex ||
         previousMummyLuminance != scene.sourceMummyLuminance ||
         previousSpriteLuminance != sourceSpriteLuminance ||
+        previousProjectileMotion != sourceProjectileMotion ||
         previous.x != camera.x || previous.z != camera.z ||
         previous.yawRadians != camera.yawRadians;
     if (cameraCut) {
@@ -4214,6 +4267,21 @@ ownership_verified:
     previousSourceDetail = scene.sourceSurfaceLuminance?2:scene.sourceSurfaceDetail!=NULL;
     previousMummyLuminance = scene.sourceMummyLuminance;
     previousSpriteLuminance = sourceSpriteLuminance;
+    previousProjectileMotion = sourceProjectileMotion;
+    previousProjectileCount=0;
+    if(previousEligible&&sourceProjectileMotion&&sourceProjectileReceipts){
+        previousProjectileCount=(int)sourceProjectileCount;
+        previousProjectileMap=mapIndex;
+        previousProjectilePartyX=view->world.party.mapX;
+        previousProjectilePartyY=view->world.party.mapY;
+        previousProjectileDirection=direction;
+        previousProjectileTick=view->world.gameTick;
+        for(unsigned i=0;i<sourceProjectileCount;i++){
+            previousProjectileDraws[i]=sourceProjectileDraws[i];
+            previousProjectileThings[i]=(uint16_t)view->world.projectiles.entries[
+                sourceProjectileDraws[i].sourceProjectileSlot].reserved1;
+        }
+    }
     previousGpuTemporal = previousEligible && gpuPresented && taa;
     return previousEligible;
 }
@@ -4229,6 +4297,13 @@ int M11_MainLoop_TestCopyDm1ModernMaterialIds(uint16_t *ids, size_t capacity)
     if (!ids || capacity < 448u * 272u) return 0;
     memcpy(ids, s_dm1_modern_test_material_ids,
            sizeof(s_dm1_modern_test_material_ids));
+    return 1;
+}
+
+int M11_MainLoop_TestCopyDm1ModernVelocity(float *velocity,size_t capacity)
+{
+    if(!velocity||capacity<448u*272u*2u)return 0;
+    memcpy(velocity,s_dm1_modern_test_velocity,sizeof(s_dm1_modern_test_velocity));
     return 1;
 }
 
