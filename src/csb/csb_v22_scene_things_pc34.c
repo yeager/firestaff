@@ -298,7 +298,7 @@ int csb_v22_scene_explosion_scale_pc34(const CSB_V22_SceneThing *explosion)
         explosion->view_square >= CSB_V22_SCENE_SNAPSHOT_CELLS) return 0;
     square = explosion->view_square;
     depth = square <= 2u ? 0u : square <= 5u ? 1u :
-            square <= 10u ? 2u : 3u;
+            square <= 10u ? 2u : square <= 15u ? 3u : 4u;
     strength = (unsigned)explosion->explosion_attack + 1u;
     if (strength < 48u) strength = 48u;
     scale = ((int)strength * base_by_depth[depth] >> 8) & ~1;

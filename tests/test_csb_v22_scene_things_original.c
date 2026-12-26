@@ -898,6 +898,9 @@ static int check_explosion_scales(void)
     if (csb_v22_scene_explosion_scale_pc34(&effect) != 14) return 0;
     effect.explosion_attack = 0;
     if (csb_v22_scene_explosion_scale_pc34(&effect) != 4) return 0;
+    effect.view_square = 16;
+    effect.explosion_attack = 255;
+    if (csb_v22_scene_explosion_scale_pc34(&effect) != 8) return 0;
     effect.view_square = CSB_V22_SCENE_SNAPSHOT_CELLS;
     return !csb_v22_scene_explosion_scale_pc34(&effect) &&
            !csb_v22_scene_explosion_scale_pc34(NULL);
