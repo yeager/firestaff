@@ -92,9 +92,8 @@ feature.
 final wall, floor, and ceiling materials only. It is limited to V2.2 map-1
 T447/T448 source-admitted poses with light amount 0, palette 5, same-frame
 static ownership, and adaptive exposure disabled. PBR shading, normal maps,
-depth, and object materials are evaluated before the attenuation. The GPU
-presenter is bypassed for this opt-in so CPU and GPU readback use the same
-postprocess. The flag is off by default.
+depth, and object materials are evaluated before the attenuation. CPU and GL
+both apply the scale before presentation. The flag is off by default.
 
 | Original PC34 pose | Default source RGB MAE | Opt-in source RGB MAE | Object and mask result |
 | --- | ---: | ---: | --- |
@@ -119,3 +118,32 @@ The original PC34 T447/T448 host probes exercise the GL presenter with
 dark-static enabled. T447 measured static RGB MAE 11.225, Mummy MAE
 28.349 and zero changed HUD pixels. T448 measured CPU/GPU RGB MAE 0.059
 with zero material and object mismatches and exact forced CPU fallback.
+
+## Optional source luminance detail
+
+`FIRESTAFF_DM1_MODERN_SOURCE_DETAIL=1` modulates the final shaded static
+surfaces using the original indexed viewport's luminance variation. The
+source owner page separates wall, floor and ceiling. Each class is
+normalized to its own mean, with a 0.35 response and a linear HDR multiplier
+bounded to 0.70–1.30. Unowned pixels and object cutouts remain unchanged.
+The palette and owner page are read in memory and no game artwork is saved.
+The source detail is screen-space and retains the original pixel grid.
+
+The original PC34 entrance-west and bootstrap probes measured static RGB MAE
+79.840 → 79.433 and 81.226 → 77.263 respectively. At the torch-lit HoC pose,
+CPU source MAE changed 34.372 → 32.145 and GPU source MAE changed
+34.347 → 31.770. With dark-static also enabled, T447 static MAE changed
+11.225 → 9.998 and T448 CPU source MAE changed 10.032 → 9.090.
+Material masks and HUD remained unchanged in the host probes.
+
+The feature remains opt-in. These views do not establish its behavior across
+the campaign, other palettes or every source object overlap. The focused
+offscreen test checks the same modulation on CPU and GL.
+
+The entrance comparison uses the first-monster test executable with
+`FIRESTAFF_DM1_MODERN_SOURCE_OWNERSHIP=1`,
+`FIRESTAFF_DM1_SOURCE_DETAIL_POSE_PROBE=1` and either
+`FIRESTAFF_DM1_STATIC_ENTRANCE_PROBE=1` or
+`FIRESTAFF_DM1_STATIC_BOOTSTRAP_PROBE=1`. Set
+`FIRESTAFF_DM1_PC34_ARCHIVE` to the original PC34 archive. The test
+renders each pose with and without the detail page.

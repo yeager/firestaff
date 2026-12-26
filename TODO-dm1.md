@@ -739,6 +739,10 @@ require runtime verification before they can support campaign transitions.
 
 ## Approved Modern presentation target (2026-12-11)
 
+Validate the opt-in source luminance detail across additional maps, palettes,
+and overlapping objects before considering default admission. The current
+PC34 entrance, HoC and T447/T448 measurements cover a small set of poses.
+
 Implement the approved [DM1 Modern design](docs/design/DM1_MODERN_APPROACH.md)
 after the gameplay foundation: exploration/combat, inventory/containers and
 optional map/journal. The plan distinguishes the final detailed viewport from

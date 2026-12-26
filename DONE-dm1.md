@@ -11177,3 +11177,11 @@ The DM1 F0319 runtime preserves an open spell area when another champion
 survives. The focused production-path regression checks the surviving caster's
 symbols and confirms that the area closes on a party wipe. This is a bounded
 source-contract test, not an original-media death capture.
+
+## Modern source luminance detail
+
+The opt-in CPU and GL paths now modulate static shading with bounded,
+per-owner source luminance. Original PC34 entrance, HoC and T447/T448
+probes show lower source RGB error with unchanged ownership masks.
+See [the measurements](docs/dm1/DM1_MODERN_SOURCE_LIGHT_AUDIT.md).
+Broader campaign validation remains open.

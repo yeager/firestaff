@@ -1480,6 +1480,44 @@ static int measure_t447_full_grid(M11_GameViewState *state,
     }
 }
 
+static int measure_source_detail_pose(M11_GameViewState *state,
+    Dm1ModernScene *scene,Dm1ModernCamera *camera,Dm1ModernFrame *frame,
+    const uint8_t owner[224u*136u],const char *label)
+{
+    uint8_t indexed[320u*200u],palette[256][3];
+    static uint8_t detail[224u*136u],rgba[448u*272u*4u];
+    unsigned long long error[2]={0};
+    unsigned channels=0;
+    int ok=0;
+    M11_GameView_Draw(state,indexed,320,200);
+    if(!M11_Render_CopyIndexedPaletteRgb8(palette)||
+       !dm1_modern_source_detail_build(detail,224,owner,224,
+           indexed+33u*320u,320,palette))return 0;
+    scene->sourceSurfaceOwner=owner;scene->sourceSurfaceOwnerStride=224;
+    for(int pass=0;pass<2;pass++){
+        scene->sourceSurfaceDetail=pass?detail:NULL;
+        if(!dm1_modern_scene_render(scene,camera,frame)||
+           !dm1_modern_tonemap_rgba8(frame,rgba,448*4,1.0f))goto done;
+        for(int y=0;y<272;y++)for(int x=0;x<448;x++){
+            if(!owner[(size_t)(y/2)*224u+(size_t)(x/2)])continue;
+            size_t at=(size_t)y*448u+(size_t)x;
+            const uint8_t *rgb=palette[indexed[(size_t)(y/2+33)*320u+
+                                             (size_t)(x/2)]];
+            for(int c=0;c<3;c++)
+                error[pass]+=(unsigned)abs((int)rgb[c]-(int)rgba[at*4u+c]);
+            if(!pass)channels+=3;
+        }
+    }
+    printf("SOURCE_DETAIL_POSE %s baseline=%.3f detail=%.3f channels=%u\n",
+        label,channels?(double)error[0]/channels:0,
+        channels?(double)error[1]/channels:0,channels);
+    ok=channels!=0&&error[1]<error[0];
+done:
+    scene->sourceSurfaceDetail=NULL;scene->sourceSurfaceOwner=NULL;
+    scene->sourceSurfaceOwnerStride=0;
+    return ok;
+}
+
 static int measure_entrance_static_pose(const char *archive, int bootstrap)
 {
     enum { W = 448, H = 272, N = W * H };
@@ -1662,6 +1700,9 @@ static int measure_entrance_static_pose(const char *archive, int bootstrap)
         !measure_entrance_surface_color(
             bootstrap ? "bootstrap" : "entrance-west", &state, scene,
             &camera, &frame, sourceOwner, 3u, 7u, "ceiling"))) goto done;
+    if (sourceOwnerValid && getenv("FIRESTAFF_DM1_SOURCE_DETAIL_POSE_PROBE") &&
+        !measure_source_detail_pose(&state,scene,&camera,&frame,sourceOwner,
+            bootstrap?"bootstrap":"entrance-west")) goto done;
     ok = 1;
 done:
     free(scene); free(masks);

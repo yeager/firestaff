@@ -2325,6 +2325,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     };
     static uint8_t viewport[W * H * 4];
     static uint8_t sourceStaticOwnership[224 * 136];
+    static uint8_t sourceStaticDetail[224 * 136];
     static uint8_t sourceItemRgba[27 * 10 * 4];
     static uint8_t sourceMummyRgba[64 * 82 * 4];
     static uint8_t sourceArrowScreamerRgba[64 * 60 * 4];
@@ -3857,6 +3858,15 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
         scene.sourceSurfaceOwnerStride = 224u;
         if (sourceWallBound) scene.sourceWallOrnamentsRgba = sourceWallRgba;
         sourceSurfaceBound = 1;
+        if (getenv("FIRESTAFF_DM1_MODERN_SOURCE_DETAIL") &&
+            strcmp(getenv("FIRESTAFF_DM1_MODERN_SOURCE_DETAIL"), "1") == 0) {
+            uint8_t palette[256][3];
+            if (!M11_Render_CopyIndexedPaletteRgb8(palette) ||
+                !dm1_modern_source_detail_build(sourceStaticDetail, 224u,
+                    sourceStaticOwnership, 224u, indexed + 33u * M11_FB_WIDTH,
+                    M11_FB_WIDTH, palette)) return 0;
+            scene.sourceSurfaceDetail = sourceStaticDetail;
+        }
         {
             static const char *names[4] = {
                 NULL, "FIRESTAFF_DM1_MODERN_SOURCE_WALL_LUMA",

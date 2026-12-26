@@ -2,6 +2,10 @@
 
 - Add an opt-in CSB V2.2 OpenGL preview of the shared dungeon PBR study.
   Original presentation and source cutouts remain unchanged.
+- Add opt-in source luminance detail to Modern static surfaces on CPU and
+  OpenGL. Original PC34 entrance, HoC and T447/T448 probes measured lower
+  static or viewport RGB error. Broader campaign coverage remains open.
+
 - Preserve the selected living DM1 champion's spell area when another
   champion dies. Close the area on a party wipe.
 
