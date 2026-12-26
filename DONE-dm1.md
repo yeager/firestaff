@@ -1,3 +1,9 @@
+## Modern ghoul head
+
+Verified G334 on PC34 map 3 (24, 29) facing east. The stone relief
+follows the carving. CPU and GL preserve the transparent row in the
+original image and the complete 2,861-sample mask.
+
 ## Modern lion fountain
 
 Verified all 2,323 opaque PC34 G330 samples at map 1 (1, 22) facing

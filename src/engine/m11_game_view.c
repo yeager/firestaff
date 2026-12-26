@@ -72115,7 +72115,8 @@ static int m11_wall_fitting_supported(const M11_AssetSlot *slot)
            (slot->graphicIndex == 268u && slot->width == 28 && slot->height == 28) ||
            (slot->graphicIndex == 272u && slot->width == 28 && slot->height == 26) ||
            (slot->graphicIndex == 280u && slot->width == 20 && slot->height == 28) ||
-           (slot->graphicIndex == 330u && slot->width == 96 && slot->height == 56);
+           (slot->graphicIndex == 330u && slot->width == 96 && slot->height == 56) ||
+           (slot->graphicIndex == 334u && slot->width == 88 && slot->height == 55);
 }
 
 /* Read the native image before F0129 palette reduction. G332 uses
@@ -72126,10 +72127,10 @@ static int m11_wall_fitting_height(const M11_AssetSlot *slot, int x, int y)
 {
     if ((unsigned)x >= slot->width || (unsigned)y >= slot->height) return 0;
     uint8_t c = slot->pixels[y * slot->width + x];
-    if (slot->graphicIndex == 330u) {
-        /* G330 uses a grey ramp on the carved lion and basin. Use its
-         * native luminance order as a shallow relief estimate. C10 is
-         * transparent. Keep the colored lip near the midtone stone. */
+    if (slot->graphicIndex == 330u || slot->graphicIndex == 334u) {
+        /* G330 and G334 share a grey ramp on the carved stone. Use
+         * its native luminance order as a shallow relief estimate. C10
+         * is transparent. Keep the fountain lip near midtone stone. */
         static const uint8_t level[16] = {1,4,5,4,4,4,4,4,4,4,0,4,3,6,4,8};
         return level[c & 15u];
     }
@@ -72184,7 +72185,7 @@ static uint8_t m11_wall_fitting_bevel(const M11_AssetSlot *slot, int x, int y,
     }
     if (flip & 1) right = -right;
     if (flip & 2) up = -up;
-    if (slot->graphicIndex == 330u) {
+    if (slot->graphicIndex == 330u || slot->graphicIndex == 334u) {
         /* Scale the 0..8 height gradient back to -4..4. The 9x9
          * stone codes start above the largest iron nibble pair (0x88). */
         right = (right + (right < 0 ? -4 : 4)) / 8;

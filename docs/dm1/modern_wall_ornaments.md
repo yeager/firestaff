@@ -132,3 +132,15 @@ opaque samples. The main image includes 2,214 stone and 75 water
 samples. A disconnected 34-sample strip in columns 90–95 retains
 its original lighting and outline. The guarded corner pass covers
 258 native samples at 4×. The side graphic G329 remains unchanged.
+
+## Front ghoul head
+
+G334 uses the same native grey ramp as the carved part of G330. Its
+88×55 image supplies the relief gradient and silhouette. The horizontal
+gap across the forehead is present in the original image as a complete
+row of C10 at zero-based row 26. The renderer leaves the wall visible
+through that gap. The side graphic G333 remains unchanged.
+
+The map 3 probe at (24, 29) facing east checks all 2,861 opaque samples.
+At 4× the inward filter covers 342 native samples on 114 convex corners.
+CPU and OpenGL retain the full original mask.

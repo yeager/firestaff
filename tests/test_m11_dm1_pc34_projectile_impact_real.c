@@ -845,7 +845,8 @@ static int probe_wall_ornaments(M11_GameViewState *s)
         {0,11, 6,268,28,28,98,36, 490,152,285, 24},
         {0, 9,12,272,28,26,98,37, 522,178,263, 39},
         {5,28,22,280,20,28,102,36,280,196,  0, 90},
-        {1, 1,22,330,96,56,64,36,2323,2289,0,258}
+        {1, 1,22,330,96,56,64,36,2323,2289,0,258},
+        {3,24,29,334,88,55,68,36,2861,2861,0,342}
     };
     int poses=4;
     if(!getenv("FIRESTAFF_DM1_WALL_LUMINANCE_PROBE")&&
@@ -909,9 +910,10 @@ static int probe_wall_ornaments(M11_GameViewState *s)
                 }
                 if((rgba[4*at+3]!=0)!=(c!=10))return 0;
                 unsigned b=bevel[at];
-                if(graphic==330u){
-                    int basin=c==4||c==14;
-                    if((b==255u)!=(c==10||sx>=90)||(b==253u)!=basin||
+                if(graphic==330u||graphic==334u){
+                    int basin=graphic==330u&&(c==4||c==14);
+                    int strip=graphic==330u&&sx>=90;
+                    if((b==255u)!=(c==10||strip)||(b==253u)!=basin||
                        (b!=255u&&!basin&&(b<144u||b>224u)))return 0;
                     water+=basin;
                     sloped+=b>=144u&&b<=224u&&b!=184u;
