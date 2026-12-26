@@ -5,10 +5,112 @@
 #include "dm2_v1_proceed_timers_pc34_compat.h"
 #include "dm2_v1_runtime.h"
 #include "m11_game_view.h"
+#include "dm1_v1_mouse_routes_pc34_compat.h"
+#include "render_sdl_m11.h"
+#include "dm2_v1_asset_loader.h"
+#include "dm2_v1_gdat_door_overlay_m11_command.h"
 
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+/* Compare the fatal page with its mounted picture and font. */
+static int fatal_menu_raster_check(M11_GameViewState *view,
+                                   DM2_V1_BootProfile *profile)
+{
+    const DM2_V1_AssetLoader *loader = dm2_v1_boot_asset_loader(profile);
+    DM2_V1_QueryGdatSummaryImageReceipt summary;
+    DM2_V1_GdatRaw4BlitPlacement placement;
+    DM2_V1_InterfaceRect text_rect[3], viewport;
+    DM2_ImageFormat format = DM2_IMG_FMT_UNKNOWN;
+    const uint8_t *font = NULL;
+    uint32_t hash = 0;
+    uint8_t *pixels = NULL, *frame = NULL;
+    int w = 0, h = 0, checked = 0, glyphs = 0, ok = 0;
+    const char *labels[3] = {"V1.0", "RESTART GAME", "QUIT GAME"};
+    const uint16_t ids[3] = {0x1c2u, 0x1ceu, 0x1cfu};
+    DM2_V1_InterfacePalette palette;
+    if (!loader || !dm2_v1_boot_interface_font_table(profile, &font, &hash) ||
+        !dm2_v1_boot_interface_palette(profile, &palette)) goto done;
+    if (!dm2_v1_query_gdat_summary_image_receipt(loader, 0x1a, 0, 0x10, &summary) ||
+        !summary.accepted) {
+        /* The DOS corpus uses the source's flat no-picture menu path. */
+        memset(&summary, 0, sizeof(summary));
+    } else {
+        pixels = dm2_v1_asset_load_image_field(
+            loader, 0x1a, 0, 0x10, &w, &h, &format);
+        if (!pixels || !dm2_v1_gdat_door_overlay_query_raw4_blit_placement(
+                loader, 4, w, h, &placement)) goto done;
+    }
+    for (int i = 0; i < 3; ++i)
+        if (!dm2_v1_boot_query_blit_rect_for_dimensions(profile, ids[i],
+                (int)strlen(labels[i]) * 6, 5, &text_rect[i])) {
+            fprintf(stderr, "fatal text rect unavailable %d\n", i);
+            goto done;
+        }
+    if (!dm2_v1_boot_query_blit_rect_for_dimensions(profile, 5u, 224, 136,
+                                                     &viewport) ||
+        viewport.x < 0 || viewport.y < 0 ||
+        viewport.x + 224 > M11_FB_WIDTH ||
+        viewport.y + 136 > M11_FB_HEIGHT) goto done;
+    frame = calloc(M11_FB_BYTES, 1u);
+    if (!frame) goto done;
+    M11_GameView_Draw(view, frame, M11_FB_WIDTH, M11_FB_HEIGHT);
+    if (!pixels) {
+        int origin = viewport.y * M11_FB_WIDTH + viewport.x;
+        if (frame[0] != 0u || frame[origin] != palette.palette16[1] ||
+            frame[origin + 10 * M11_FB_WIDTH + 10] != palette.palette16[5]) {
+            fprintf(stderr, "fatal flat mismatch %u/%u %u/%u\n",
+                frame[origin], palette.palette16[1],
+                frame[origin + 10 * M11_FB_WIDTH + 10],
+                palette.palette16[5]);
+            goto done;
+        }
+        checked = 101;
+    }
+    for (int y = 0; pixels && y < placement.destination.h; ++y)
+        for (int x = 0; x < placement.destination.w; ++x) {
+            int dx = viewport.x + placement.destination.x + x;
+            int dy = viewport.y + placement.destination.y + y;
+            int in_text = 0;
+            uint8_t index = pixels[(placement.source_y + y) * w +
+                                   placement.source_x + x];
+            for (int i = 0; i < 3; ++i)
+                if (dx - viewport.x >= text_rect[i].x &&
+                    dy - viewport.y >= text_rect[i].y &&
+                    dx - viewport.x < text_rect[i].x + text_rect[i].w &&
+                    dy - viewport.y < text_rect[i].y + text_rect[i].h) in_text = 1;
+            if (in_text || dx < 0 || dy < 0 ||
+                dx >= M11_FB_WIDTH || dy >= M11_FB_HEIGHT) continue;
+            if (index >= 16u || frame[dy * M11_FB_WIDTH + dx] !=
+                    summary.palette16[index]) {
+                fprintf(stderr, "fatal background mismatch at %d,%d expected=%u actual=%u\n",
+                        dx, dy, index < 16u ? summary.palette16[index] : 255u,
+                        frame[dy * M11_FB_WIDTH + dx]);
+                goto done;
+            }
+            ++checked;
+        }
+    for (int i = 0; i < 3; ++i)
+        for (size_t c = 0; labels[i][c]; ++c)
+            for (int row = 0; row < 5; ++row)
+                for (int col = 0; col < 5; ++col) {
+                    int x = viewport.x + text_rect[i].x + (int)c * 6 + col;
+                    int y = viewport.y + text_rect[i].y + text_rect[i].h - 5 + row;
+                    if (!(font[row * 128 + (unsigned char)labels[i][c]] &
+                          (0x10u >> col)) || x < 0 || y < 0 ||
+                        x >= M11_FB_WIDTH || y >= M11_FB_HEIGHT) continue;
+                    if (frame[y * M11_FB_WIDTH + x] !=
+                        palette.palette16[i == 0 ? 12 : 11]) goto done;
+                    ++glyphs;
+                }
+    ok = checked > 100 && glyphs > 20;
+    if (!ok) fprintf(stderr, "fatal raster checked=%d glyphs=%d\n", checked, glyphs);
+done:
+    dm2_v1_asset_free_pixels(pixels);
+    free(frame);
+    return ok;
+}
 
 int main(void)
 {
@@ -265,18 +367,28 @@ int main(void)
     {
         int tick = dm2_v1_runtime_get_tick_count();
         M11_GameViewState view;
+        DM2_V1_InterfaceRect viewport, quit;
         M11_GameView_Init(&view);
         view.sourceKind = M11_GAME_SOURCE_DM2_BOOT;
         view.dm2BootProfile = launch.profile;
+        view.active = 1;
+        view.dm2State.startup_menu_active = 0;
         snprintf(view.dm2State.startup_save_root,
                  sizeof(view.dm2State.startup_save_root), "%s", archive);
         if (M11_GameView_HandleInput(&view, M12_MENU_INPUT_UP) !=
                 M11_GAME_INPUT_IGNORED ||
             M11_GameView_AdvanceIdleTick(&view) !=
                 M11_GAME_INPUT_REDRAW || view.dm2DosFatalMenuActive != 1 ||
+            !fatal_menu_raster_check(&view, launch.profile) ||
             M11_GameView_HandleInput(&view, M12_MENU_INPUT_DOWN) !=
                 M11_GAME_INPUT_REDRAW || view.dialogSelectedChoice != 2 ||
-            M11_GameView_HandleInput(&view, M12_MENU_INPUT_ACCEPT) !=
+            !dm2_v1_boot_query_blit_rect_for_dimensions(
+                launch.profile, 5u, 224, 136, &viewport) ||
+            !dm2_v1_boot_query_blit_rect_for_dimensions(
+                launch.profile, 0x1cfu, 9 * 6, 5, &quit) ||
+            M11_GameView_HandlePointerButton(&view,
+                viewport.x + quit.x + quit.w / 2,
+                viewport.y + quit.y + quit.h / 2, DM1_V1_MOUSE_MASK_LEFT_PC34) !=
                 M11_GAME_INPUT_RETURN_TO_MENU ||
             M11_GameView_HandleInput(&view, M12_MENU_INPUT_BACK) !=
                 M11_GAME_INPUT_RETURN_TO_MENU) goto done;

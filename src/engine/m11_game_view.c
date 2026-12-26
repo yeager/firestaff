@@ -48619,6 +48619,10 @@ static void m11_csb_play_atari_st_entrance_rattle(M11_GameViewState *state)
  * v1e0250. SKW_MAIN then calls SKW_END_GAME (dm2byb.cpp:360-365),
  * whose fatal branch offers restart/quit before the static-picture wait
  * (dm2byc.cpp:1373-1399). */
+static int m11_dm2_dos_fatal_text_rect(
+    const DM2_V1_BootProfile *profile, uint16_t rect_id, const char *text,
+    DM2_V1_InterfaceRect *rect);
+
 static int m11_dm2_dos_fatal_handoff(const M11_GameViewState *state)
 {
     const DM2_V1_BootProfile *profile;
@@ -60857,10 +60861,23 @@ M11_GameInputResult M11_GameView_HandlePointerButton(M11_GameViewState* state, i
         return m11_dm2_dos_sound_pointer(state, x, y, buttonMask);
     if (state && state->sourceKind == M11_GAME_SOURCE_DM2_BOOT &&
         state->dm2DosFatalMenuActive == 1) {
-        if (!(buttonMask & DM1_V1_MOUSE_MASK_LEFT_PC34) ||
-            y < 110 || y >= 130 || x < 30 || x >= 290)
+        if (!(buttonMask & DM1_V1_MOUSE_MASK_LEFT_PC34))
             return M11_GAME_INPUT_IGNORED;
-        return m11_dm2_dos_fatal_choice(state, x < 160 ? 1 : 2);
+        {
+            DM2_V1_InterfaceRect viewport;
+            if (!dm2_v1_boot_query_blit_rect_for_dimensions(
+                    state->dm2BootProfile, 5u, 224, 136, &viewport))
+                return M11_GAME_INPUT_IGNORED;
+            for (int i = 0; i < 2; ++i) {
+                DM2_V1_InterfaceRect rect;
+                if (m11_dm2_dos_fatal_text_rect(state->dm2BootProfile,
+                        (uint16_t)(0x1ceu + i), state->dialogChoices[i], &rect) &&
+                    m11_point_in_rect(x - viewport.x, y - viewport.y,
+                                      rect.x, rect.y, rect.w, rect.h))
+                    return m11_dm2_dos_fatal_choice(state, i + 1);
+            }
+        }
+        return M11_GAME_INPUT_IGNORED;
     }
     if (state && state->sourceKind == M11_GAME_SOURCE_DM2_BOOT &&
         dm2_v1_runtime_all_heroes_defeated() && !state->dm2DosFatalMenuActive)
@@ -102211,6 +102228,71 @@ static int m11_draw_dm2_item_survey_image(
     return valid;
 }
 
+/* SKWINDOS/dm2byg.cpp:4409-4540 draws the menu picture in
+ * expanded rect 4, then V1.0 and the two source menu strings. */
+static int m11_dm2_dos_fatal_text_rect(
+    const DM2_V1_BootProfile *profile, uint16_t rect_id, const char *text,
+    DM2_V1_InterfaceRect *rect)
+{
+    size_t length;
+    if (!profile || !text || !rect || !(length = strlen(text)) || length > 32u)
+        return 0;
+    return dm2_v1_boot_query_blit_rect_for_dimensions(
+        profile, rect_id, (int)length * 6, 5, rect);
+}
+
+static int m11_draw_dm2_dos_fatal_menu(
+    const M11_GameViewState *state, uint8_t *framebuffer, int width, int height)
+{
+    const DM2_V1_BootProfile *profile = state->dm2BootProfile;
+    const DM2_V1_AssetLoader *loader = dm2_v1_boot_asset_loader(profile);
+    const uint8_t *font = NULL;
+    uint32_t font_hash = 0;
+    DM2_V1_InterfacePalette palette;
+    DM2_V1_InterfaceRect viewport;
+    uint8_t page[224 * 136];
+    const char *labels[3] = {"V1.0", state->dialogChoices[0],
+                                    state->dialogChoices[1]};
+    static const uint16_t rects[3] = {0x1c2u, 0x1ceu, 0x1cfu};
+    if (!loader || !dm2_v1_boot_interface_font_table(
+            (DM2_V1_BootProfile *)profile, &font, &font_hash) ||
+        !dm2_v1_boot_interface_palette((DM2_V1_BootProfile *)profile, &palette) ||
+        !dm2_v1_boot_query_blit_rect_for_dimensions(profile, 5u, 224, 136,
+                                                     &viewport) ||
+        viewport.w != 224 || viewport.h != 136 || viewport.x < 0 ||
+        viewport.y < 0 || viewport.x + 224 > width ||
+        viewport.y + 136 > height)
+        return 0;
+    memset(page, 0, sizeof(page));
+    if (!m11_draw_dm2_item_survey_image(loader, page, 224, 136,
+                                       0x1au, 0u, 0x10u, 4u, 0xffu)) {
+        /* SKW_0aaf_02f8's no-picture path fills the viewport, then
+         * insets it by ten pixels. SKW_0aaf_01db clears each choice. */
+        m11_fill_rect(page, 224, 136, 0, 0, 224, 136,
+                      palette.palette16[1]);
+        m11_fill_rect(page, 224, 136, 10, 10, 204, 116, palette.palette16[5]);
+        for (int i = 0; i < 2; ++i) {
+            DM2_V1_BootExpandedRectReceipt box;
+            if (dm2_v1_boot_query_expanded_rect_receipt(profile,
+                    (uint16_t)(0x1c8u + i), &box) && box.valid)
+                m11_fill_rect(page, 224, 136, box.rect.x, box.rect.y,
+                              box.rect.w, box.rect.h, palette.palette16[0]);
+        }
+    }
+    for (int i = 0; i < 3; ++i) {
+        DM2_V1_InterfaceRect rect;
+        if (!m11_dm2_dos_fatal_text_rect(profile, rects[i], labels[i], &rect))
+            return 0;
+        m11_draw_dm2_panel_string(page, 224, 136, font,
+            palette.palette16, rect.x, rect.y + rect.h - 1, labels[i],
+            i == 0 ? 12 : 11);
+    }
+    for (int y = 0; y < 136; ++y)
+        memcpy(framebuffer + (viewport.y + y) * width + viewport.x,
+               page + y * 224, 224u);
+    return 1;
+}
+
 /* SKWINDOS/dm2byh.cpp:4659-4719 draws the settings over the current
  * page. Keep GDAT text, RAW4 placement and the two selected images together. */
 static void m11_draw_dm2_dos_sound_dialog(
@@ -105173,26 +105255,14 @@ static void m11_game_view_draw_source(M11_GameViewState* state,
         }
 
         if (dm2_v1_runtime_all_heroes_defeated()) {
-            /* The fatal menu owns the cleared screen. Its labels come from
-             * GDAT 0x1a/0x10. The host box is provisional until the source
-             * 0AAF layout and palette pass is bound. */
+            /* SKW_END_GAME clears the screen before opening the DOS
+             * source menu. Keep the screen cleared if its assets are absent. */
             m11_fill_rect(framebuffer, framebufferWidth, framebufferHeight,
                           0, 0, framebufferWidth, framebufferHeight,
                           M11_COLOR_BLACK);
-            if (state->dm2DosFatalMenuActive == 1) {
-                m11_draw_rect(framebuffer, framebufferWidth, framebufferHeight,
-                              30, 50, 260, 80, M11_COLOR_LIGHT_GRAY);
-                m11_draw_text_centered_in_rect(framebuffer, framebufferWidth,
-                    framebufferHeight, 30, 66, 260, "V1.0", &g_text_shadow);
-                for (int i = 0; i < 2; ++i) {
-                    if (state->dialogSelectedChoice == i + 1)
-                        m11_draw_rect(framebuffer, framebufferWidth, framebufferHeight,
-                                      30 + 130 * i, 110, 130, 20, M11_COLOR_YELLOW);
-                    m11_draw_text_centered_in_rect(framebuffer, framebufferWidth,
-                        framebufferHeight, 30 + 130 * i, 114, 130,
-                        state->dialogChoices[i], &g_text_small);
-                }
-            }
+            if (state->dm2DosFatalMenuActive == 1)
+                (void)m11_draw_dm2_dos_fatal_menu(
+                    state, framebuffer, framebufferWidth, framebufferHeight);
             g_drawState = NULL;
             g_activeOriginalFont = NULL;
             g_m11_font_scale_override = 0;

@@ -1,3 +1,12 @@
+## DOS fatal menu source layout
+
+The DOS party-wipe menu now draws into the source viewport using GDAT palette,
+font and expanded rectangles, including the no-picture background path in
+SKWINDOS/dm2byg.cpp:4409-4540. Pointer choices use the source text rectangles.
+The authentic DOS SKSAVE in-memory lethal fixture checks background and glyph
+pixels and the Quit pointer route. Natural lethal gameplay, hover and fade
+behavior, and a matched original-executable frame remain unverified.
+
 ## Pending wounds on defeated heroes
 
 The read-only source hero receipt now exposes pending damage separately from

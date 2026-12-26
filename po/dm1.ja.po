@@ -2725,7 +2725,7 @@ msgstr "ゲーム一時停止中"
 #: src/engine/m11_game_view.c:106376 src/engine/m11_game_view.c:106268
 #: src/engine/m11_game_view.c:106306 src/engine/m11_game_view.c:106307
 #: src/engine/m11_game_view.c:106333 src/engine/m11_game_view.c:106398
-#: src/engine/m11_game_view.c:106533
+#: src/engine/m11_game_view.c:106533 src/engine/m11_game_view.c:106603
 msgid "RESTART THIS GAME"
 msgstr "このゲームを再スタート"
 
@@ -2997,6 +2997,6 @@ msgstr "このゲームを再スタート"
 #: src/engine/m11_game_view.c:106377 src/engine/m11_game_view.c:106269
 #: src/engine/m11_game_view.c:106307 src/engine/m11_game_view.c:106308
 #: src/engine/m11_game_view.c:106334 src/engine/m11_game_view.c:106399
-#: src/engine/m11_game_view.c:106534
+#: src/engine/m11_game_view.c:106534 src/engine/m11_game_view.c:106604
 msgid "QUIT GAME"
 msgstr "ゲームを終了"
