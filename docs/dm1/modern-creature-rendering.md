@@ -27,8 +27,10 @@ successfully presented gait, strike, facing, scale and position. History is
 discarded on camera cuts, map changes and gaps greater than two game ticks.
 A topology mismatch falls back to translation-only reprojection.
 
-Tripo-generated replacements are not yet integrated. PC34-guided generation
-and export are being evaluated separately from the active Bob catalog.
+Selected PC34-guided Tripo studies are integrated through the Bob catalog.
+The remaining creatures use owned Blender studies or procedural geometry.
+See [Tripo import](tripo-creature-import.md) for individual source and
+validation details. Unsupported source states retain their guarded fallback.
 
 For original-media coverage, run the GL-enabled
 `test_m11_dm1_pc34_projectile_impact_real` with
