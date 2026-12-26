@@ -631,9 +631,10 @@ int csb_v22_fmtowns_explosion_pattern_fill(
     return 1;
 }
 
-int csb_v22_fmtowns_fluxcage_fill(
+static int f31_d0c_field_fill(
     const uint8_t *graphics, size_t graphics_size,
-    const uint8_t palette_rgb6[256][3], int last_unit_delta, int first_unit,
+    const uint8_t palette_rgb6[256][3], unsigned graphic,
+    int last_unit_delta, int first_unit,
     uint8_t *output_rgba, size_t output_size)
 {
     enum { WIDTH = 224, HEIGHT = 136, FIELD_PIXELS = 32 * 32 };
@@ -641,7 +642,7 @@ int csb_v22_fmtowns_fluxcage_fill(
     CSB_V1_FmtownsItemDecodeReceipt receipt;
     int period, start;
     /* ReDMCSB DUNVIEW.C G2035 and G0188 field aspect 13 select
-     * C076 + 1 for D0C, with no mask and transparent color 10.
+     * C076 or C077 for D0C, with no mask and transparent color 10.
      * F0113 chooses 0..1 and 0..31; BLITMASK.C F0133 repeats the
      * packed source stream at the last-unit boundary. F0132 also
      * leaves black transparent in the final viewport blit. */
@@ -650,7 +651,7 @@ int csb_v22_fmtowns_fluxcage_fill(
         last_unit_delta < 0 || last_unit_delta > 1 ||
         first_unit < 0 || first_unit > 31 ||
         !csb_v1_fmtowns_graphics_decode_item(graphics, graphics_size,
-            77u, indexed, sizeof(indexed), &receipt) ||
+            (uint16_t)graphic, indexed, sizeof(indexed), &receipt) ||
         receipt.width != 32 || receipt.height != 32 ||
         receipt.pixel_count != FIELD_PIXELS) return 0;
     for (int color = 0; color < 16; ++color) {
@@ -672,6 +673,24 @@ int csb_v22_fmtowns_fluxcage_fill(
         memcpy(output_rgba + (size_t)pixel * 4u,
                colors[indexed[(start + pixel) % period]], 4u);
     return 1;
+}
+
+int csb_v22_fmtowns_fluxcage_fill(
+    const uint8_t *graphics, size_t graphics_size,
+    const uint8_t palette_rgb6[256][3], int last_unit_delta, int first_unit,
+    uint8_t *output_rgba, size_t output_size)
+{
+    return f31_d0c_field_fill(graphics, graphics_size, palette_rgb6, 77u,
+        last_unit_delta, first_unit, output_rgba, output_size);
+}
+
+int csb_v22_fmtowns_teleporter_fill(
+    const uint8_t *graphics, size_t graphics_size,
+    const uint8_t palette_rgb6[256][3], int last_unit_delta, int first_unit,
+    uint8_t *output_rgba, size_t output_size)
+{
+    return f31_d0c_field_fill(graphics, graphics_size, palette_rgb6, 76u,
+        last_unit_delta, first_unit, output_rgba, output_size);
 }
 
 int csb_v22_fmtowns_fireball_projectile_build(

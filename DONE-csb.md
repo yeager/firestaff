@@ -9662,3 +9662,16 @@ The EN/JP and forced Mesa GPU probes verify the field, mixed ordering
 and rejection of an unsupported later effect. The tick-derived phase
 does not reproduce the original render RNG. Other view squares,
 endgame suppression and live M11 presentation remain open.
+
+## CSB F31 D0C teleporter field (2026-12-23)
+
+DUNVIEW.C F0127:8294-8308 draws the visible D0C teleporter after
+F0115. The isolated viewport now selects graphic 76 for an open,
+visible teleporter and composites its source field above the other
+effects. DUNGEON.C F0172 treats closed or invisible teleporters as
+corridors. Original EN/JP material checks cover both field graphics
+over all 64 phases. EN/JP and Mesa GPU probes compare all four flag
+combinations and the field's transparent pixels against the base view.
+
+Other field squares, natural timing and live M11 presentation remain
+unverified.

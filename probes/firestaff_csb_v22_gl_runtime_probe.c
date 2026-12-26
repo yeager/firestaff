@@ -3830,6 +3830,64 @@ int main(int argc, char **argv)
                d0c_changed, d0c_other[0], d0c_other[1], d0c_other[2]);
     }
     {
+        int level = runtime->current_level;
+        int offset = dungeon.level_offsets[level] +
+            runtime->party_x * dungeon.level_heights[level] + runtime->party_y;
+        uint8_t original;
+        uint8_t palette[256][3] = {{0}};
+        uint8_t *field = NULL;
+        const uint8_t *graphics = profile->fmtowns_graphics_bytes
+            ? profile->fmtowns_graphics_bytes : profile->media_graphics_bytes;
+        size_t graphics_size = profile->fmtowns_graphics_bytes
+            ? profile->fmtowns_graphics_size : profile->media_graphics_size;
+        if (offset < 0 || offset >= dungeon.raw_size ||
+            !(field = (uint8_t *)malloc(224u * 136u * 4u))) goto cleanup;
+        original = dungeon.raw_data[offset];
+        memcpy(palette, initial_palette, 16u * 3u);
+        dungeon.raw_data[offset] = 0x20u;
+        if (!csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+                initial_palette, view_projection, first, pixels, WIDTH * 4,
+                &viewport_quads)) {
+            dungeon.raw_data[offset] = original; free(field); goto cleanup;
+        }
+        for (int flags = 0; flags < 4; ++flags) {
+            dungeon.raw_data[offset] = (uint8_t)(0xa0u | (unsigned)flags << 2);
+            if (!csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+                    initial_palette, view_projection, second, pixels, WIDTH * 4,
+                    &viewport_quads)) {
+                dungeon.raw_data[offset] = original; free(field); goto cleanup;
+            }
+            if (flags != 3) {
+                if (memcmp(first, second, pixels)) {
+                    dungeon.raw_data[offset] = original; free(field); goto cleanup;
+                }
+            } else {
+                if (!csb_v22_fmtowns_teleporter_fill(graphics, graphics_size,
+                        (const uint8_t (*)[3])palette,
+                        (int)((runtime->tick_count >> 1) & 1u),
+                        (int)((runtime->tick_count + 1u) & 31u),
+                        field, 224u * 136u * 4u)) {
+                    dungeon.raw_data[offset] = original; free(field); goto cleanup;
+                }
+                for (int y = 0; y < HEIGHT; ++y)
+                    for (int x = 0; x < WIDTH; ++x) {
+                        size_t p = ((size_t)(y * 136 / HEIGHT) * 224u +
+                                    (size_t)(x * 224 / WIDTH)) * 4u;
+                        size_t d = ((size_t)y * WIDTH + (size_t)x) * 4u;
+                        const uint8_t *expected = field[p + 3u] ?
+                            field + p : first + d;
+                        if (memcmp(second + d, expected, 3u)) {
+                            dungeon.raw_data[offset] = original;
+                            free(field); goto cleanup;
+                        }
+                    }
+            }
+        }
+        dungeon.raw_data[offset] = original;
+        free(field);
+        puts("CSB V2.2 D0C teleporter: open-visible=field other-flags=corridor");
+    }
+    {
         uint8_t *expanded, *group_record;
         int old_size = dungeon.raw_size;
         int old_base = dungeon.thing_data_bases[14];

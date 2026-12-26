@@ -958,6 +958,7 @@ int csb_v22_gl_viewport_draw(
     CSB_V22_SceneThing d0c_effects[CSB_V22_SCENE_MAX_THINGS];
     int d0c_count = 0;
     int d0c_fluxcage = 0;
+    int d0c_teleporter;
     CSB_V22_GLActorDraw actor_draws[CSB_V22_GL_MAX_ACTORS];
     CSB_V22_LiveMaterialF31 *next = NULL;
     const CSB_V22_LiveMaterialF31 *material;
@@ -1000,7 +1001,11 @@ int csb_v22_gl_viewport_draw(
         ? profile->fmtowns_graphics_bytes : profile->media_graphics_bytes;
     graphics_size = profile->fmtowns_graphics_bytes
         ? profile->fmtowns_graphics_size : profile->media_graphics_size;
-    if (d0c_count) {
+    /* F0127:8294-8308 draws the visible, open D0C teleporter after
+     * F0115 and its fluxcage field. F0172 hides closed teleporters. */
+    d0c_teleporter = snapshot.cells[0].square_type == 5 &&
+        (snapshot.cells[0].raw_square & 12) == 12;
+    if (d0c_count || d0c_teleporter) {
         uint8_t palette[256][3] = {{0}};
         memcpy(palette, active_palette_rgb6,
                sizeof(state->actor_palette_rgb6));
@@ -1036,6 +1041,18 @@ int csb_v22_gl_viewport_draw(
                     graphics, graphics_size, (const uint8_t (*)[3])palette,
                     (int)((runtime->tick_count >> 1) & 1u),
                     (int)(runtime->tick_count & 31u),
+                    state->d0c_pattern, 224u * 136u * 4u))
+                return reject_frame(state);
+            for (size_t pixel = 0; pixel < 224u * 136u * 4u; pixel += 4u)
+                if (state->d0c_pattern[pixel + 3u])
+                    memcpy(state->d0c_overlay + pixel,
+                           state->d0c_pattern + pixel, 4u);
+        }
+        if (d0c_teleporter) {
+            if (!csb_v22_fmtowns_teleporter_fill(
+                    graphics, graphics_size, (const uint8_t (*)[3])palette,
+                    (int)((runtime->tick_count >> 1) & 1u),
+                    (int)((runtime->tick_count + (unsigned)d0c_count + 1u) & 31u),
                     state->d0c_pattern, 224u * 136u * 4u))
                 return reject_frame(state);
             for (size_t pixel = 0; pixel < 224u * 136u * 4u; pixel += 4u)
@@ -1123,7 +1140,7 @@ int csb_v22_gl_viewport_draw(
         state->healthy = 0;
         return reject_frame(state);
     }
-    if (d0c_count) {
+    if (d0c_count || d0c_teleporter) {
         /* F31 F0115 draws C004 across the viewport after the square's
          * other Things. This isolated post layer preserves the source
          * opaque/transparent blit; phase is deterministic per game tick
