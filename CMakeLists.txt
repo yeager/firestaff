@@ -80803,6 +80803,20 @@ if(BUILD_TESTING)
 endif()
 
 if(BUILD_TESTING AND TARGET firestaff_dm1_modern_gl)
+    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_m11_dm1_hoc_stair_torch_real_media.c")
+        add_executable(test_m11_dm1_hoc_modern_torch_pc34
+            tests/test_m11_dm1_hoc_stair_torch_real_media.c)
+        target_compile_definitions(test_m11_dm1_hoc_modern_torch_pc34 PRIVATE
+            M11_DM1_TORCH_PC34=1 FIRESTAFF_HOC_TORCH_GL=1)
+        target_link_libraries(test_m11_dm1_hoc_modern_torch_pc34 PRIVATE
+            firestaff_m12 firestaff_m11 firestaff_dm1_modern_gl SDL3::SDL3)
+        add_test(NAME m11_dm1_hoc_modern_torch_pc34
+            COMMAND test_m11_dm1_hoc_modern_torch_pc34)
+        set_tests_properties(m11_dm1_hoc_modern_torch_pc34 PROPERTIES
+            ENVIRONMENT "FIRESTAFF_DM1_DATA_DIR=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_DOS_EN_Version-34.zip;SDL_VIDEODRIVER=offscreen"
+            SKIP_RETURN_CODE 77 TIMEOUT 120
+            LABELS "dm1;dos;pc34;modern;gpu;real-media;skip-safe")
+    endif()
     if(TARGET test_m11_dm1_pc34_projectile_impact_real)
         target_link_libraries(test_m11_dm1_pc34_projectile_impact_real PRIVATE
             firestaff_dm1_modern_gl SDL3::SDL3)

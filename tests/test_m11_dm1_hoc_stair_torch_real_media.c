@@ -17,6 +17,11 @@
 #include "dm1_v1_dungeon_thing_data_pc34_compat.h"
 #include "dm1_v1_mouse_routes_pc34_compat.h"
 #include "dm1_v1_inventory_slot_placement_pc34_compat.h"
+#ifdef FIRESTAFF_HOC_TORCH_GL
+#include "dm1_modern_gl.h"
+#include "dm1_modern_backend_registry.h"
+#include <SDL3/SDL.h>
+#endif
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -33,6 +38,130 @@ static int set_probe_environment(const char *name, const char *value)
 #else
     return setenv(name, value, 1) == 0;
 #endif
+}
+#endif
+
+#ifdef FIRESTAFF_HOC_TORCH_GL
+static int hocGpuCalls, hocGpuSuccess, hocForceFailure;
+
+static int hoc_gpu_render(void *user, const Dm1ModernScene *scene,
+    const Dm1ModernCamera *camera, uint64_t revision, Dm1ModernFrame *frame)
+{
+    Dm1ModernGl *gl = (Dm1ModernGl *)user;
+    (void)revision;
+    ++hocGpuCalls;
+    if (hocForceFailure) return 0;
+    int ok = dm1_modern_gl_upload_materials(gl, scene) &&
+        dm1_modern_gl_render(gl, scene, camera, frame);
+    hocGpuSuccess += ok;
+    return ok;
+}
+
+static int verify_pc34_hoc_modern_torch(M11_GameViewState *state,
+    unsigned char *indexed)
+{
+    enum { W = 640, H = 400, VW = 448, VH = 272 };
+    SDL_Window *window = NULL;
+    SDL_GLContext context = NULL;
+    Dm1ModernGl gl = {0};
+    uint8_t rgb6[256][3];
+    uint8_t *classic = calloc(W * H, 4u), *gpu = calloc(W * H, 4u);
+    uint8_t *cpu = calloc(W * H, 4u), *failed = calloc(W * H, 4u);
+    uint16_t *gpuIds = calloc(VW * VH, sizeof(uint16_t));
+    uint16_t *cpuIds = calloc(VW * VH, sizeof(uint16_t));
+    const uint8_t *presented;
+    unsigned hudMismatch = 0, idMismatch = 0, buttonPixels = 0;
+    unsigned long long gpuCpuError = 0, sourceError = 0;
+    int width = 0, height = 0, ok = 0, oldMode = state->presentationMode;
+    const M11_AssetSlot *button;
+    uint8_t savedButton[16u * 19u], changed[320u * 200u];
+    if (!classic || !gpu || !cpu || !failed || !gpuIds || !cpuIds ||
+        M11_Render_Init(W, H, M11_SCALE_2X) != M11_RENDER_OK ||
+        !dm1_viewport_3d_build_pc34_indexed_palette_for_map(
+            M11_GameView_GetDungeonPaletteIndex(state),
+            &state->world.dungeon->maps[state->world.party.mapIndex], rgb6) ||
+        M11_Render_SetIndexedPaletteRgb6(rgb6) != M11_RENDER_OK) goto done;
+    state->presentationMode = M12_PRESENTATION_V22_MODERN;
+    M11_GameView_Draw(state, indexed, 320, 200);
+    button = M11_AssetLoader_Load(&state->assetLoader, 315u);
+    if (!button || !button->pixels || button->width != 16u ||
+        button->height != 19u) goto done;
+    memcpy(savedButton, button->pixels, sizeof(savedButton));
+    for (unsigned i = 0; i < sizeof(savedButton); ++i)
+        if (button->pixels[i] != 10u) button->pixels[i] = 0u;
+    M11_GameView_Draw(state, changed, 320, 200);
+    memcpy(button->pixels, savedButton, sizeof(savedButton));
+    for (unsigned i = 0; i < sizeof(changed); ++i)
+        buttonPixels += changed[i] != indexed[i];
+    M11_GameView_Draw(state, indexed, 320, 200);
+    if (buttonPixels || !M11_Render_ExpandEpxIndexedRGBA(
+            indexed, 320, 200, classic, W * 4)) goto done;
+    setenv("FIRESTAFF_DM1_MODERN_TAA", "0", 1);
+    setenv("FIRESTAFF_DM1_MODERN_EXPOSURE", "0", 1);
+    setenv("FIRESTAFF_DM1_MODERN_GPU_PRESENT", "0", 1);
+    setenv("FIRESTAFF_DM1_MODERN_GPU", "1", 1);
+    unsetenv("FIRESTAFF_DM1_MODERN_HOC_TORCH_SIDE_DOOR");
+    if (M11_MainLoop_TestPresentDm1ModernScene(state, indexed)) goto done;
+    setenv("FIRESTAFF_DM1_MODERN_HOC_TORCH_SIDE_DOOR", "1", 1);
+    if (!SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3) ||
+        !SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 3) ||
+        !SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK,
+            SDL_GL_CONTEXT_PROFILE_CORE)) goto done;
+    window = SDL_CreateWindow("HoC torch Modern trial", VW, VH,
+        SDL_WINDOW_OPENGL | SDL_WINDOW_HIDDEN);
+    if (!window || !(context = SDL_GL_CreateContext(window)) ||
+        !dm1_modern_gl_create(&gl, VW, VH)) goto done;
+    dm1_modern_backend_register(hoc_gpu_render, &gl);
+    if (!M11_MainLoop_TestPresentDm1ModernScene(state, indexed) ||
+        !(presented = M11_Render_GetPresentedRGBA(&width, &height)) ||
+        width != W || height != H ||
+        !M11_MainLoop_TestCopyDm1ModernMaterialIds(gpuIds, VW * VH)) goto done;
+    memcpy(gpu, presented, W * H * 4u);
+    dm1_modern_backend_register(NULL, NULL);
+    if (!M11_MainLoop_TestPresentDm1ModernScene(state, indexed) ||
+        !(presented = M11_Render_GetPresentedRGBA(&width, &height)) ||
+        width != W || height != H ||
+        !M11_MainLoop_TestCopyDm1ModernMaterialIds(cpuIds, VW * VH)) goto done;
+    memcpy(cpu, presented, W * H * 4u);
+    hocForceFailure = 1;
+    dm1_modern_backend_register(hoc_gpu_render, &gl);
+    if (!M11_MainLoop_TestPresentDm1ModernScene(state, indexed) ||
+        !(presented = M11_Render_GetPresentedRGBA(&width, &height)) ||
+        width != W || height != H) goto done;
+    memcpy(failed, presented, W * H * 4u);
+    for (int y = 0; y < H; ++y) for (int x = 0; x < W; ++x) {
+        size_t at = ((size_t)y * W + x) * 4u;
+        if (x >= VW || y < 66 || y >= 66 + VH) {
+            hudMismatch += memcmp(gpu + at, classic + at, 4u) != 0;
+            hudMismatch += memcmp(cpu + at, classic + at, 4u) != 0;
+        } else for (int c = 0; c < 3; ++c) {
+            gpuCpuError += (unsigned)abs((int)gpu[at + c] - cpu[at + c]);
+            sourceError += (unsigned)abs((int)cpu[at + c] - classic[at + c]);
+        }
+    }
+    for (int i = 0; i < VW * VH; ++i) idMismatch += gpuIds[i] != cpuIds[i];
+    printf("HOC_TORCH_MODERN light=%d palette=%d button_pixels=%u "
+           "gpu_callbacks=%d gpu_success=%d ids=%u hud=%u "
+           "cpu_fallback_MAE=%.3f source_cpu_MAE=%.3f "
+           "registered_backend_exact=%d\n", M11_GameView_GetLightLevel(state),
+           M11_GameView_GetDungeonPaletteIndex(state), buttonPixels,
+           hocGpuCalls, hocGpuSuccess, idMismatch, hudMismatch,
+           (double)gpuCpuError / (VW * VH * 3u),
+           (double)sourceError / (VW * VH * 3u),
+           memcmp(failed, cpu, W * H * 4u) == 0);
+    ok = hocGpuSuccess == 0 && hocGpuCalls == 0 && !idMismatch &&
+        !hudMismatch && gpuCpuError < (unsigned long long)VW * VH * 3u &&
+        memcmp(failed, cpu, W * H * 4u) == 0;
+done:
+    state->presentationMode = oldMode;
+    dm1_modern_backend_register(NULL, NULL);
+    unsetenv("FIRESTAFF_DM1_MODERN_HOC_TORCH_SIDE_DOOR");
+    dm1_modern_gl_destroy(&gl);
+    if (context) SDL_GL_DestroyContext(context);
+    if (window) SDL_DestroyWindow(window);
+    free(classic); free(gpu); free(cpu); free(failed);
+    free(gpuIds); free(cpuIds);
+    return ok;
 }
 #endif
 
@@ -368,6 +497,9 @@ int main(void)
         M11_Render_Shutdown();
         if(!changed||outside)goto done;
     }
+#endif
+#ifdef FIRESTAFF_HOC_TORCH_GL
+    if (!verify_pc34_hoc_modern_torch(&state, frame)) goto done;
 #endif
     result = 0;
 done:
