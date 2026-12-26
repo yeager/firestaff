@@ -56,6 +56,8 @@ int dm1_modern_creature_material(int t,int m,DM1ModernCreatureMaterial *out){
  if(m==3&&t==8){out->baseColor[1]=0.02f;out->emissive[1]=0.005f;}
  out->roughness=m==3?0.23f:m==2?0.62f:0.78f;
  out->metallic=(t==18&&m<2)?0.8f:(t==7||t==9)&&m<2?0.18f:0.0f;
+ if(t==18&&m<2)out->roughness=0.32f;
+ if((t==7||t==9||t==10)&&m<2)out->roughness=0.88f;
  if(t==1||t==3||t==20)out->roughness=m<2?0.28f:out->roughness;
  return 1;
 }
@@ -89,6 +91,8 @@ int dm1_modern_creature_mesh_build_pose(int t,float phase,float attack,
  float s=sinf(phase),amount=fabsf(s),lo=INFINITY,hi=-INFINITY;
  for(unsigned i=0;i<model->count;i++){
   const BobPart *part=bobParts+model->part+i;
+  DM1ModernCreatureMaterial material;
+  if(!dm1_modern_creature_material(t,part->material,&material))goto fail;
   unsigned base=m->vertexCount;
   if(base+part->vertices>DM1_MODERN_CREATURE_MAX_VERTICES||
      m->indexCount+part->indices>DM1_MODERN_CREATURE_MAX_INDICES)goto fail;
@@ -101,7 +105,7 @@ int dm1_modern_creature_mesh_build_pose(int t,float phase,float attack,
    p->y=(point->y+amount*(s<0?motion->ly:motion->hy)+attack*motion->ay)/BOB_SCALE;
    p->z=(point->z+amount*(s<0?motion->lz:motion->hz)+attack*motion->az)/BOB_SCALE;
    p->material=(uint8_t)part->material;
-   p->roughness=part->material==3?0.23f:0.78f;
+   p->roughness=material.roughness;
    lo=fminf(lo,p->y);hi=fmaxf(hi,p->y);
   }
   for(unsigned j=0;j<part->indices;j++)

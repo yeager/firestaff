@@ -18,9 +18,15 @@ ordinal remains guarded until its artwork is supported. A closed door can
 still require the CPU Modern presenter. Other unsupported source states can
 fall back to Classic.
 
-The meshes are procedural interpretations of the original creature families.
-They do not reproduce the original sprites exactly. The motion vectors cover
-camera and actor translation; articulated pose motion is not yet included.
+The 27 meshes use Bob-authored geometry or Bob-adapted existing models.
+The baked data includes gait and strike deformation. The renderer applies
+material-specific roughness and tiled normal detail. The models interpret the
+original creature families and still require visual review against PC34 art.
+Motion vectors cover camera and actor translation. Articulated pose motion
+remains unverified and is not included in the vectors.
+
+Tripo-generated replacements are not yet integrated. Tripo Studio MCP
+authentication is required before generating and exporting those assets.
 
 For original-media coverage, run the GL-enabled
 `test_m11_dm1_pc34_projectile_impact_real` with

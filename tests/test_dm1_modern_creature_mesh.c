@@ -23,6 +23,9 @@ int main(void){
    CHECK(isfinite(p->x)&&isfinite(p->y)&&isfinite(p->z));
    CHECK(fabsf(p->nx*p->nx+p->ny*p->ny+p->nz*p->nz-1)<0.001f);
    CHECK(p->material<4);used|=1u<<p->material;
+   DM1ModernCreatureMaterial material;
+   CHECK(dm1_modern_creature_material(t,p->material,&material));
+   CHECK(fabsf(p->roughness-material.roughness)<0.00001f);
    low=fminf(low,p->y);high=fmaxf(high,p->y);
   }
   CHECK(fabsf(low)<0.001f&&fabsf(high-1.8f)<0.001f);
