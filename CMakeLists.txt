@@ -9070,6 +9070,7 @@ list(REMOVE_ITEM M11_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/src/dm1/dm1_v1_viewport_d1c_f0108_floor_ornament_occlusion_pc34_compat.c")
 
 add_library(firestaff_m11 STATIC ${M11_SOURCES})
+target_compile_definitions(firestaff_m11 PRIVATE FIRESTAFF_DM1_PARALLEL_SCENE=1)
 target_include_directories(firestaff_m11 PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(firestaff_m11 PUBLIC firestaff_nexus firestaff_v2 firestaff_m10 firestaff_theron firestaff_retroachievements SDL3::SDL3 m firestaff_audio_device)
 if(DM2_SOURCES)
@@ -80939,6 +80940,13 @@ if(BUILD_TESTING)
     target_link_libraries(test_dm1_modern_native_hd PRIVATE
         firestaff_dm1_modern_creature_mesh)
     add_test(NAME dm1_modern_native_hd COMMAND test_dm1_modern_native_hd)
+    add_executable(test_dm1_modern_parallel
+        tests/test_dm1_modern_parallel.c src/engine/dm1_modern_scene.c)
+    target_compile_definitions(test_dm1_modern_parallel PRIVATE
+        FIRESTAFF_DM1_PARALLEL_SCENE=1)
+    target_link_libraries(test_dm1_modern_parallel PRIVATE
+        firestaff_dm1_modern_creature_mesh SDL3::SDL3)
+    add_test(NAME dm1_modern_parallel COMMAND test_dm1_modern_parallel)
 add_executable(test_dm1_modern_gem_render
         tests/test_dm1_modern_gem_render.c src/engine/dm1_modern_scene.c)
     target_link_libraries(test_dm1_modern_gem_render PRIVATE

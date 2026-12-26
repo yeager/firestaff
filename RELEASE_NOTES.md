@@ -2,6 +2,9 @@
 
 - Fix DM2 poison damage with no champion being recruited and preserve
   the active hero damage timer when processing poison.
+- Parallelize Modern DM1 CPU fallback shading across up to eight workers.
+  Set `FIRESTAFF_DM1_CPU_WORKERS` to 1–8 to tune the limit.
+
 - Relight verified vertically moving DM1 door panels while retaining source
   rendering for unsupported split panels.
 

@@ -6,6 +6,9 @@
 #include <stdlib.h>
 #include <stdatomic.h>
 #include <string.h>
+#ifdef FIRESTAFF_DM1_PARALLEL_SCENE
+#include <SDL3/SDL.h>
+#endif
 
 static float limit(float x,float a,float b){return x<a?a:(x>b?b:x);}
 static float dot(const float a[3],const float b[3]){return a[0]*b[0]+a[1]*b[1]+a[2]*b[2];}
@@ -1297,34 +1300,16 @@ int dm1_modern_scene_apply_source_static_ownership(Dm1ModernFrame *frame,
  return 1;
 }
 
-int dm1_modern_scene_render(const Dm1ModernScene *s,const Dm1ModernCamera *camera,
-                            const Dm1ModernFrame *frame){
- int px,py;
- float fx,fz,plane,focal;
- float pointShadow[DM1_MODERN_POINT_SHADOW_BINS];
- float wallTarget[256];
- int wallTargetReady=0;
+/* Columns are independent until foreground primitives are drawn. Each worker
+ * owns its shading cache; the source pages and shadow table are read-only. */
+static int render_columns(const Dm1ModernScene *s,const Dm1ModernCamera *camera,
+    const Dm1ModernFrame *frame,int begin,int end,int sourceScale,
+    float fx,float fz,float focal,
+    const float *pointShadowValues,const float *wallTarget)
+{
  EnvironmentDiffuseCache environmentCache={0};
- const float *pointShadowValues=NULL;
- if(!s||!camera||!frame||frame->width<=0||frame->height<=0||
-    !frame->hdrRgb||!frame->depth||!frame->normalXyz||!frame->velocityXy||
-    !frame->materialId||camera->fieldOfViewRadians<=0.1f||
-    camera->fieldOfViewRadians>=3.0f)return 0;
- int sourceScale=source_pixel_scale(frame);
- if(s->sourceSurfaceOwner&&
-    (!sourceScale||s->sourceSurfaceOwnerStride<224u))return 0;
- if((s->sourceWallOrnamentsRgba||s->sourceSurfaceDetail||s->sourceSurfaceLuminance)&&
-    !s->sourceSurfaceOwner)return 0;
- if(s->sourceSurfaceOwner)for(int row=0;row<136;row++)
-  for(int col=0;col<224;col++)
-   if(s->sourceSurfaceOwner[(size_t)row*s->sourceSurfaceOwnerStride+col]>3u)
-    return 0;
- fx=cosf(camera->yawRadians);fz=sinf(camera->yawRadians);
- if(s->pointLightRadius>0.0f&&s->pointLightIntensity>0.0f){
-  point_shadow_build(s,pointShadow);pointShadowValues=pointShadow;
- }
- plane=tanf(camera->fieldOfViewRadians*0.5f);focal=frame->width/(2.0f*plane);
- for(px=0;px<frame->width;px++){
+ float plane=tanf(camera->fieldOfViewRadians*0.5f);
+ for(int px=begin;px<end;px++){
   float sx=(2.0f*(px+0.5f-camera->jitterX)/frame->width-1.0f)*plane;
   float dx=fx-fz*sx,dz=fz+fx*sx;
   float hitX=0.0f,hitZ=0.0f,wallN[3]={0.0f,0.0f,0.0f},wallDistance;
@@ -1334,7 +1319,7 @@ int dm1_modern_scene_render(const Dm1ModernScene *s,const Dm1ModernCamera *camer
   wallDistance=wall_hit(s,camera->x,camera->z,dx,dz,
                         fabsf(fx)>=fabsf(fz),&hitX,&hitZ,wallN,
                         &wallMaterial,&wallIsDoor,&doorLocal);
-  for(py=0;py<frame->height;py++){
+  for(int py=0;py<frame->height;py++){
    float sy=(frame->height*0.5f-(py+0.5f-camera->jitterY))/focal;
    float distance=wallDistance,x,y,z,n[3],view[3],color[3],prevX,prevY,u,v;
    unsigned material=wallMaterial;
@@ -1442,10 +1427,6 @@ int dm1_modern_scene_render(const Dm1ModernScene *s,const Dm1ModernCamera *camer
           ornament,color,n,&environmentCache,override,NULL);
    }
    if(s->sourceWallLuminance&&ornament&&material==12u){
-    if(!wallTargetReady){
-     for(unsigned i=0;i<256u;i++)wallTarget[i]=source_luminance_hdr(i);
-     wallTargetReady=1;
-    }
     unsigned luma=(54u*ornament[0]+183u*ornament[1]+19u*ornament[2]+128u)>>8;
     calibrate_source_luminance(color,wallTarget[luma]);
    }
@@ -1472,6 +1453,88 @@ int dm1_modern_scene_render(const Dm1ModernScene *s,const Dm1ModernCamera *camer
    frame->materialId[index]=(uint16_t)material;
   }
  }
+ return 1;
+}
+
+#ifdef FIRESTAFF_DM1_PARALLEL_SCENE
+typedef struct Dm1ColumnWork {
+ const Dm1ModernScene *scene;
+ const Dm1ModernCamera *camera;
+ const Dm1ModernFrame *frame;
+ int begin,end,sourceScale;
+ float fx,fz,focal;
+ const float *pointShadow,*wallTarget;
+ int result;
+} Dm1ColumnWork;
+static int SDLCALL render_columns_worker(void *arg)
+{
+ Dm1ColumnWork *w=(Dm1ColumnWork *)arg;
+ w->result=render_columns(w->scene,w->camera,w->frame,w->begin,w->end,
+     w->sourceScale,w->fx,w->fz,w->focal,w->pointShadow,w->wallTarget);
+ return 0;
+}
+#endif
+
+int dm1_modern_scene_render(const Dm1ModernScene *s,const Dm1ModernCamera *camera,
+                            const Dm1ModernFrame *frame){
+ float fx,fz,plane,focal;
+ float pointShadow[DM1_MODERN_POINT_SHADOW_BINS];
+ float wallTarget[256];
+ EnvironmentDiffuseCache environmentCache={0};
+ const float *pointShadowValues=NULL;
+ if(!s||!camera||!frame||frame->width<=0||frame->height<=0||
+    !frame->hdrRgb||!frame->depth||!frame->normalXyz||!frame->velocityXy||
+    !frame->materialId||camera->fieldOfViewRadians<=0.1f||
+    camera->fieldOfViewRadians>=3.0f)return 0;
+ int sourceScale=source_pixel_scale(frame);
+ if(s->sourceSurfaceOwner&&
+    (!sourceScale||s->sourceSurfaceOwnerStride<224u))return 0;
+ if((s->sourceWallOrnamentsRgba||s->sourceSurfaceDetail||s->sourceSurfaceLuminance)&&
+    !s->sourceSurfaceOwner)return 0;
+ if(s->sourceSurfaceOwner)for(int row=0;row<136;row++)
+  for(int col=0;col<224;col++)
+   if(s->sourceSurfaceOwner[(size_t)row*s->sourceSurfaceOwnerStride+col]>3u)
+    return 0;
+ fx=cosf(camera->yawRadians);fz=sinf(camera->yawRadians);
+ if(s->pointLightRadius>0.0f&&s->pointLightIntensity>0.0f){
+  point_shadow_build(s,pointShadow);pointShadowValues=pointShadow;
+ }
+ plane=tanf(camera->fieldOfViewRadians*0.5f);focal=frame->width/(2.0f*plane);
+ if(s->sourceWallLuminance)
+  for(unsigned i=0;i<256u;i++)wallTarget[i]=source_luminance_hdr(i);
+#ifdef FIRESTAFF_DM1_PARALLEL_SCENE
+ /* Avoid thread startup for small frames. Bound workers to keep the game,
+  * audio and GPU driver responsive even on many-core systems. */
+ int workers=SDL_GetNumLogicalCPUCores();
+ const char *workerLimit=getenv("FIRESTAFF_DM1_CPU_WORKERS");
+ if(workerLimit){
+  char *end=NULL;
+  long requested=strtol(workerLimit,&end,10);
+  if(end!=workerLimit && *end=='\0' && requested>=1 && requested<=8)
+   workers=(int)requested;
+ }
+ if(workers>8)workers=8;
+ if(workers>frame->width)workers=frame->width;
+ if(workers>1 && (size_t)frame->width*frame->height>=896u*544u){
+  Dm1ColumnWork work[8];
+  SDL_Thread *threads[8]={0};
+  int ok=1;
+  for(int i=0;i<workers;i++){
+   work[i]=(Dm1ColumnWork){s,camera,frame,i*frame->width/workers,
+       (i+1)*frame->width/workers,sourceScale,fx,fz,focal,
+       pointShadowValues,wallTarget,0};
+   if(i)threads[i]=SDL_CreateThread(render_columns_worker,"DM1 shading",&work[i]);
+  }
+  for(int i=0;i<workers;i++)
+   if(!threads[i])render_columns_worker(&work[i]);
+  for(int i=1;i<workers;i++)
+   if(threads[i])SDL_WaitThread(threads[i],NULL);
+  for(int i=0;i<workers;i++)ok=ok && work[i].result;
+  if(!ok)return 0;
+ }else
+#endif
+ if(!render_columns(s,camera,frame,0,frame->width,sourceScale,
+                    fx,fz,focal,pointShadowValues,wallTarget))return 0;
  if(!draw_primitives(s,camera,frame,fx,fz,focal,pointShadowValues,
                      &environmentCache))return 0;
  if(s->sourceStaticHdrScale!=1.0f||s->sourceSurfaceLuminance){
