@@ -391,6 +391,46 @@ static int prepare_key_or_scroll(CSB_V22_GLViewportState *state, int scroll,
     return 1;
 }
 
+static int prepare_gem_actor(CSB_V22_GLViewportState *state, int subtype,
+    int flying, float x, float z, const uint8_t palette[16][3],
+    CSB_V22_ActorPacket *packet, CSB_V22_GLActorDraw *draw)
+{
+    const size_t capacity = CSB_V22_ACTOR_PACKET_MAX_VERTICES * 8u;
+    int gem = subtype - 26;
+    if (gem < 0 || gem >= 3) return 0;
+    if (!state->gem_templates[gem]) {
+        state->gem_templates[gem] = malloc(capacity * sizeof(float));
+        if (!state->gem_templates[gem] ||
+            !csb_v22_shared_gem_build(subtype, state->gem_templates[gem],
+                capacity, &state->gem_vertex_count[gem])) {
+            free(state->gem_templates[gem]);
+            state->gem_templates[gem] = NULL;
+            return 0;
+        }
+    }
+    if (!state->gem_texture_valid[gem]) {
+        if (!csb_v22_shared_gem_textures(subtype, palette, state->gem_color[gem],
+                state->gem_detail[gem], sizeof(state->gem_color[gem])) ||
+            ++state->next_texture_id == 0) return 0;
+        state->gem_texture_id[gem] = state->next_texture_id;
+        state->gem_texture_valid[gem] = 1;
+    }
+    place_small_object(packet, state->gem_templates[gem],
+        state->gem_vertex_count[gem], flying, x, z);
+    packet->extended_shape_id = UINT32_C(0x47454d00) + (unsigned)gem +
+        (flying ? 3u : 0u);
+    draw->packet = packet;
+    draw->rgba = state->gem_color[gem];
+    draw->rgba_size = sizeof(state->gem_color[gem]);
+    draw->detail_rgba = state->gem_detail[gem];
+    draw->detail_size = sizeof(state->gem_detail[gem]);
+    draw->texture_id = state->gem_texture_id[gem];
+    draw->width = CSB_V22_CHEST_TEXTURE_WIDTH;
+    draw->height = CSB_V22_CHEST_TEXTURE_HEIGHT;
+    draw->metallic = 0.05f;
+    return 1;
+}
+
 static int prepare_coin_actor(CSB_V22_GLViewportState *state, int silver,
     int flying, float x, float z, const uint8_t palette[16][3],
     CSB_V22_ActorPacket *packet, CSB_V22_GLActorDraw *draw)
@@ -1245,46 +1285,9 @@ static int prepare_scene_actors(
                 group->object_subtype <= 28 &&
                 native_graphic == (group->object_subtype == 26 ? 559 :
                                    group->object_subtype == 27 ? 560 : 526)) {
-                int gem = group->object_subtype - 26;
-                const size_t capacity = CSB_V22_ACTOR_PACKET_MAX_VERTICES * 8u;
-                CSB_V22_ActorPacket *packet = &state->actor_packets[count];
-                if (!state->gem_templates[gem]) {
-                    state->gem_templates[gem] = malloc(capacity * sizeof(float));
-                    if (!state->gem_templates[gem] ||
-                        !csb_v22_shared_gem_build(group->object_subtype,
-                            state->gem_templates[gem], capacity,
-                            &state->gem_vertex_count[gem])) {
-                        free(state->gem_templates[gem]);
-                        state->gem_templates[gem] = NULL;
-                        return -1;
-                    }
-                }
-                if (!state->gem_texture_valid[gem]) {
-                    if (!csb_v22_shared_gem_textures(group->object_subtype,
-                            active_palette_rgb6, state->gem_color[gem],
-                            state->gem_detail[gem], sizeof(state->gem_color[gem])) ||
-                        ++state->next_texture_id == 0) return -1;
-                    state->gem_texture_id[gem] = state->next_texture_id;
-                    state->gem_texture_valid[gem] = 1;
-                }
-                packet->vertex_count = state->gem_vertex_count[gem];
-                packet->extended_vertices = NULL;
-                packet->extended_shape_id = UINT32_C(0x47454d00) + (uint32_t)gem;
-                memcpy(packet->vertices, state->gem_templates[gem],
-                       (size_t)packet->vertex_count * 8u * sizeof(float));
-                for (int vertex = 0; vertex < packet->vertex_count; ++vertex) {
-                    packet->vertices[vertex*8] += actor_x;
-                    packet->vertices[vertex*8+2] += actor_z;
-                }
-                draws[count].packet = packet;
-                draws[count].rgba = state->gem_color[gem];
-                draws[count].rgba_size = sizeof(state->gem_color[gem]);
-                draws[count].detail_rgba = state->gem_detail[gem];
-                draws[count].detail_size = sizeof(state->gem_detail[gem]);
-                draws[count].texture_id = state->gem_texture_id[gem];
-                draws[count].width = CSB_V22_CHEST_TEXTURE_WIDTH;
-                draws[count].height = CSB_V22_CHEST_TEXTURE_HEIGHT;
-                draws[count].metallic = 0.05f;
+                if (!prepare_gem_actor(state, group->object_subtype, 0,
+                        actor_x, actor_z, active_palette_rgb6,
+                        &state->actor_packets[count], &draws[count])) return -1;
                 draws[count].actor_key =
                     (((uint32_t)group->handle & 0x3fffu) << 2) | 1u;
                 ++count;
@@ -1434,6 +1437,18 @@ static int prepare_scene_actors(
                     if (!prepare_key_or_scroll(state, object.thing_type == 7,
                             object.thing_type == 10 && object.subtype_index >= 17,
                             1, actor_x, actor_z, active_palette_rgb6,
+                            &state->actor_packets[count], &draws[count])) return -1;
+                    draws[count].actor_key =
+                        (((uint32_t)group->handle & 0x3fffu) << 2) | 1u;
+                    ++count;
+                    continue;
+                }
+                if (object.thing_type == 10 && object.subtype_index >= 26 &&
+                    object.subtype_index <= 28 &&
+                    native_graphic == (object.subtype_index == 26 ? 559 :
+                        object.subtype_index == 27 ? 560 : 526)) {
+                    if (!prepare_gem_actor(state, object.subtype_index, 1,
+                            actor_x, actor_z, active_palette_rgb6,
                             &state->actor_packets[count], &draws[count])) return -1;
                     draws[count].actor_key =
                         (((uint32_t)group->handle & 0x3fffu) << 2) | 1u;

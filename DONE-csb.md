@@ -1,3 +1,15 @@
+## CSB Modern flying gems
+
+F31 C10 subtypes 26–28 select graphics 559, 560 and 526. The
+projectile pass now shares the floor gem geometry and source palette,
+with a tilted transform for flight. The normal vectors rotate with
+the geometry.
+
+The local shared-item test and F31E/J hardware and Mesa probes passed.
+The probes confirm source admission and visible changes in a source
+cell for each gem. The flight angle and close-up appearance remain
+interpretations requiring natural encounter review.
+
 ## CSB Modern amulets
 
 F31 G0209 graphic 514 is shared by the two amulet subtypes. Modern

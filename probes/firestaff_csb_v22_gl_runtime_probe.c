@@ -6488,8 +6488,9 @@ int main(int argc, char **argv)
                 expanded[old_size + 2] = 0;
                 expanded[old_size + 3] = 0x28u; /* C10 junk */
                 projectile.projectile_slot = 0x2800u;
-                for (int variant = 0; variant < 6; ++variant) {
-                    int subtype = variant < 3 ? 6 + variant : variant == 3 ? 9 : 17;
+                for (int variant = 0; variant < 9; ++variant) {
+                    int subtype = variant < 3 ? 6 + variant :
+                        variant == 3 ? 9 : variant <= 5 ? 17 : 26 + variant - 6;
                     int scroll = variant == 5;
                     int old_base7 = dungeon.thing_data_bases[7];
                     int old_count7 = dungeon.thing_type_counts[7];
