@@ -393,6 +393,26 @@ static void test_movement_delay_boost(void) {
            "longer idle → more stamina");
 }
 
+static void test_movement_delay_source_word(void) {
+    DM1_ChampionNeeds c = make_champion();
+    DM1_NeedsTickContext recent = {1000u, 950u, 0};
+    DM1_NeedsTickContext longIdle = {66536u, 950u, 0};
+    DM1_NeedsTickContext wrapped = {10u, UINT32_MAX - 39u, 0};
+    DM1_NeedsTickResult a, b, d;
+    c.current_stamina = 500;
+    dm1_needs_apply_time_effects(&c, &recent, &a);
+    dm1_needs_apply_time_effects(&c, &longIdle, &b);
+    dm1_needs_apply_time_effects(&c, &wrapped, &d);
+    ASSERT_EQ(b.stamina_delta, a.stamina_delta,
+              "65536 plus 50 ticks uses the source word delay of 50");
+    ASSERT_EQ(d.stamina_delta, a.stamina_delta,
+              "game clock wrap preserves the 50-tick source delay");
+    longIdle.last_movement_time = 66236u;
+    dm1_needs_apply_time_effects(&c, &longIdle, &b);
+    ASSERT(b.stamina_delta > a.stamina_delta,
+           "a true 300-tick source delay still grants the idle bonus");
+}
+
 static void test_scent_decay_preserves_newest_entry(void) {
     DM1_V1_NeedsScentListPc34Compat scents;
     memset(&scents, 0, sizeof(scents));
@@ -444,19 +464,22 @@ static void test_scent_f0315_f0316_f0317_contract(void) {
 
     ASSERT_EQ(DM1_V1_Needs_AddScentStrengthPc34Compat(&scents, 1, 4, 7, 65), 1,
               "F0317 adds cycle count to existing matching scents");
-    ASSERT_EQ(scents.entries[0].strength, 75, "F0317 updates first duplicate");
-    ASSERT_EQ(scents.entries[2].strength, 75,
-              "F0317 reuses first matched cycle result for later duplicates");
-    ASSERT_EQ(scents.entries[3].strength, 30, "F0317 does not cross map index");
+    /* F0317 advances its SCENT pointer from zero while the independent
+     * strength index descends from three. The first match uses strength[3]. */
+    ASSERT_EQ(scents.entries[0].strength, 10, "F0317 leaves strength zero unchanged");
+    ASSERT_EQ(scents.entries[1].strength, 80, "F0317 updates mirrored strength index");
+    ASSERT_EQ(scents.entries[2].strength, 20, "F0317 leaves strength two unchanged");
+    ASSERT_EQ(scents.entries[3].strength, 80,
+              "F0317 reuses the first mirrored strength result");
 
     ASSERT_EQ(DM1_V1_Needs_AddScentStrengthPc34Compat(
                   &scents, 1, 4, 7,
                   DM1_V1_NEEDS_SCENT_MERGE_CYCLES_PC34 | 50u), 1,
               "F0317 merge flag updates existing scents");
-    ASSERT_EQ(scents.entries[0].strength, 75,
-              "F0317 merge keeps stronger existing scent");
-    ASSERT_EQ(scents.entries[2].strength, 75,
-              "F0317 merge reuses first matched cycle result for duplicates");
+    ASSERT_EQ(scents.entries[1].strength, 80,
+              "F0317 merge keeps the first mirrored strength");
+    ASSERT_EQ(scents.entries[3].strength, 80,
+              "F0317 merge reuses the first matched cycle result");
 
     ASSERT_EQ(DM1_V1_Needs_AddScentStrengthPc34Compat(&scents, 1, 40, 70, 9), 0,
               "F0317 does not append a missing scent");
@@ -466,7 +489,7 @@ static void test_scent_f0315_f0316_f0317_contract(void) {
               "F0316 deletes a valid zero-based index");
     ASSERT_EQ(scents.count, 3, "F0316 decrements scent count");
     ASSERT_EQ(scents.entries[1].mapX, 4, "F0316 shifts scent tail down");
-    ASSERT_EQ(scents.entries[1].strength, 75, "F0316 shifts strength with scent");
+    ASSERT_EQ(scents.entries[1].strength, 20, "F0316 shifts strength with scent");
     ASSERT_EQ(scents.firstScentIndex, 1, "F0316 adjusts first window past delete");
     ASSERT_EQ(scents.lastScentIndex, 3, "F0316 adjusts last window past delete");
     ASSERT_EQ(DM1_V1_Needs_DeleteScentPc34Compat(&scents, 9), 0,
@@ -494,6 +517,7 @@ int main(void) {
     test_mana_regen_stamina_cost();
     test_null_safety();
     test_movement_delay_boost();
+    test_movement_delay_source_word();
     test_scent_decay_preserves_newest_entry();
     test_scent_f0315_f0316_f0317_contract();
 

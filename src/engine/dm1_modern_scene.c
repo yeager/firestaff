@@ -34,6 +34,36 @@ int dm1_modern_source_detail_build(uint8_t *detail,unsigned detailStride,
  return 1;
 }
 
+int dm1_modern_source_luminance_build(uint8_t *luminance,unsigned stride,
+    const uint8_t *owner,unsigned ownerStride,const uint8_t *indexed,
+    unsigned indexedStride,const uint8_t palette[256][3]){
+ uint8_t values[256];
+ if(!luminance||!owner||!indexed||!palette||stride<224u||
+    ownerStride<224u||indexedStride<224u)return 0;
+ for(unsigned i=0;i<256u;i++)
+  values[i]=(uint8_t)((54u*palette[i][0]+183u*palette[i][1]+
+                       19u*palette[i][2]+128u)>>8);
+ for(unsigned y=0;y<136u;y++)for(unsigned x=0;x<224u;x++){
+  unsigned id=owner[(size_t)y*ownerStride+x];
+  if(id>3u)return 0;
+  luminance[(size_t)y*stride+x]=id?values[indexed[(size_t)y*indexedStride+x]]:0u;
+ }
+ return 1;
+}
+
+/* Invert the presenter's ACES curve for a neutral display luminance. */
+static float source_luminance_hdr(unsigned value){
+ float y=powf((float)value/255.0f,2.2f);
+ float a=2.51f-2.43f*y,b=0.03f-0.59f*y;
+ return (-b+sqrtf(b*b+4.0f*a*0.14f*y))/(2.0f*a);
+}
+
+static void calibrate_source_luminance(float rgb[3],float target){
+ float luma=0.2126f*rgb[0]+0.7152f*rgb[1]+0.0722f*rgb[2];
+ float gain=limit(0.5f+0.5f*target/fmaxf(luma,0.00001f),0.6f,1.6f);
+ for(int c=0;c<3;c++)rgb[c]*=gain;
+}
+
 static const uint8_t *texel(const Dm1ModernTexture *t,float u,float v){
  int x,y;
  if(!t->rgba8||t->width<1||t->height<1||t->strideBytes<t->width*4)return NULL;
@@ -801,7 +831,8 @@ static void draw_primitives(const Dm1ModernScene *scene,const Dm1ModernCamera *c
                             const Dm1ModernFrame *frame,float forwardX,float forwardZ,
                             float focal,const float *pointShadow,
                             EnvironmentDiffuseCache *environmentCache){
- int primitiveIndex;
+ int primitiveIndex,targetsReady=0;
+ float sourceTarget[256];
  for(primitiveIndex=0;primitiveIndex<scene->primitiveCount;primitiveIndex++){
   const Dm1ModernPrimitive *p=&scene->primitives[primitiveIndex];
   float deltaX=p->x-camera->x,deltaZ=p->z-camera->z;
@@ -850,6 +881,15 @@ static void draw_primitives(const Dm1ModernScene *scene,const Dm1ModernCamera *c
     shade(scene,p->materialId,facing,view,position,u,v,distance,
           pointShadow,sprite,color,normal,environmentCache);
    }
+   if(((scene->sourceMummyLuminance&&p->sourceMummyExtrusion)||
+       p->sourceSpriteLuminance==1u)&&sprite){
+    if(!targetsReady){
+     for(unsigned i=0;i<256u;i++)sourceTarget[i]=source_luminance_hdr(i);
+     targetsReady=1;
+    }
+    unsigned luma=(54u*sprite[0]+183u*sprite[1]+19u*sprite[2]+128u)>>8;
+    calibrate_source_luminance(color,sourceTarget[luma]);
+   }
    for(c=0;c<3;c++){
     frame->hdrRgb[index*3+c]=color[c];
     frame->normalXyz[index*3+c]=normal[c];
@@ -897,6 +937,8 @@ int dm1_modern_scene_render(const Dm1ModernScene *s,const Dm1ModernCamera *camer
  int px,py;
  float fx,fz,plane,focal;
  float pointShadow[DM1_MODERN_POINT_SHADOW_BINS];
+ float wallTarget[256];
+ int wallTargetReady=0;
  EnvironmentDiffuseCache environmentCache={0};
  const float *pointShadowValues=NULL;
  if(!s||!camera||!frame||frame->width<=0||frame->height<=0||
@@ -906,7 +948,7 @@ int dm1_modern_scene_render(const Dm1ModernScene *s,const Dm1ModernCamera *camer
  if(s->sourceSurfaceOwner&&
     (frame->width!=448||frame->height!=272||
      s->sourceSurfaceOwnerStride<224u))return 0;
- if((s->sourceWallOrnamentsRgba||s->sourceSurfaceDetail)&&
+ if((s->sourceWallOrnamentsRgba||s->sourceSurfaceDetail||s->sourceSurfaceLuminance)&&
     !s->sourceSurfaceOwner)return 0;
  if(s->sourceSurfaceOwner)for(int row=0;row<136;row++)
   for(int col=0;col<224;col++)
@@ -1011,6 +1053,14 @@ int dm1_modern_scene_render(const Dm1ModernScene *s,const Dm1ModernCamera *camer
     shade(s,material,n,view,position,u,v,distance,pointShadowValues,
           ornament,color,n,&environmentCache);
    }
+   if(s->sourceWallLuminance&&ornament&&material==12u){
+    if(!wallTargetReady){
+     for(unsigned i=0;i<256u;i++)wallTarget[i]=source_luminance_hdr(i);
+     wallTargetReady=1;
+    }
+    unsigned luma=(54u*ornament[0]+183u*ornament[1]+19u*ornament[2]+128u)>>8;
+    calibrate_source_luminance(color,wallTarget[luma]);
+   }
    if(material==0u||material==1u||material==7u)
     for(int c=0;c<3;c++)color[c]*=sourceDetail;
    if(wallIsDoor&&fabsf(wallDistance-distance)<0.04f&&material==2){
@@ -1036,11 +1086,24 @@ int dm1_modern_scene_render(const Dm1ModernScene *s,const Dm1ModernCamera *camer
  }
  draw_primitives(s,camera,frame,fx,fz,focal,pointShadowValues,
                  &environmentCache);
- if(s->sourceStaticHdrScale!=1.0f)
+ if(s->sourceStaticHdrScale!=1.0f||s->sourceSurfaceLuminance){
+  float target[256];
+  if(s->sourceSurfaceLuminance)
+   for(unsigned v=0;v<256u;v++)target[v]=source_luminance_hdr(v);
   for(size_t i=0;i<(size_t)frame->width*frame->height;i++)
    if(frame->materialId[i]==0u||frame->materialId[i]==1u||
-      frame->materialId[i]==7u)
+      frame->materialId[i]==7u){
     for(int c=0;c<3;c++)frame->hdrRgb[i*3u+c]*=s->sourceStaticHdrScale;
+    if(s->sourceSurfaceLuminance){
+     size_t at=(i/(size_t)frame->width/2u)*s->sourceSurfaceOwnerStride+
+               (i%(size_t)frame->width/2u);
+     if(s->sourceSurfaceOwner[at]){
+      calibrate_source_luminance(frame->hdrRgb+i*3u,
+          target[s->sourceSurfaceLuminance[at]]);
+     }
+    }
+   }
+ }
  return dm1_modern_contact_shadows(s,camera,frame);
 }
 
@@ -1050,6 +1113,7 @@ int dm1_modern_scene_overlay_panel_preview(const Dm1ModernScene *s,
  const Dm1ModernTexture *art;
  EnvironmentDiffuseCache environmentCache={0};
  float pointShadow[DM1_MODERN_POINT_SHADOW_BINS];
+ float doorTarget[256];
  const float *pointShadowValues=NULL;
  float fx,fz,focal,plane,depth,normal[3]={0},position[3],view[3];
  int cellX=-1,cellZ=-1,axis,part,px,py,c;
@@ -1057,6 +1121,8 @@ int dm1_modern_scene_overlay_panel_preview(const Dm1ModernScene *s,
     frame->width!=448||frame->height!=272||!frame->hdrRgb||!frame->depth||
     !frame->normalXyz||!frame->velocityXy||!frame->materialId||
     camera->fieldOfViewRadians<=0.1f||camera->fieldOfViewRadians>=3.0f)return 0;
+ if(s->sourceDoorLuminance)
+  for(unsigned i=0;i<256u;i++)doorTarget[i]=source_luminance_hdr(i);
  art=&s->materials[15].albedo;
  if(!art->rgba8||art->width<=0||art->height<=0||
     art->strideBytes<art->width*4||!s->materials[15].normal.rgba8||
@@ -1110,6 +1176,10 @@ int dm1_modern_scene_overlay_panel_preview(const Dm1ModernScene *s,
    shade(s,15,normal,view,position,
          (sourceX+0.5f)/art->width,(sourceY+0.5f)/art->height,
          depth,pointShadowValues,NULL,color,mappedNormal,&environmentCache);
+   if(s->sourceDoorLuminance){
+    unsigned luma=(54u*pixel[0]+183u*pixel[1]+19u*pixel[2]+128u)>>8;
+    calibrate_source_luminance(color,doorTarget[luma]);
+   }
    previous_pixel(camera,position[0],position[1],position[2],
                   frame->width,frame->height,&prevX,&prevY);
    for(c=0;c<3;c++){
@@ -1430,9 +1500,22 @@ static void temporal_horizontal_extrema(const Dm1ModernFrame *frame,int y,
  }
 }
 
-int dm1_modern_temporal_resolve(Dm1ModernFrame *frame,
-                                 Dm1ModernTemporalHistory *history,
-                                 float *scratch,float historyWeight){
+int dm1_modern_wall_temporal_detail(uint8_t *out,const uint8_t *staticLuminance,
+                                    const uint8_t *ornaments){
+ if(!out||!staticLuminance||!ornaments||out==staticLuminance)return 0;
+ memcpy(out,staticLuminance,224u*136u);
+ for(size_t i=0;i<224u*136u;i++){
+  const uint8_t *p=ornaments+i*4u;
+  if(p[3])out[i]=(uint8_t)((54u*p[0]+183u*p[1]+19u*p[2]+128u)>>8);
+ }
+ return 1;
+}
+
+static int temporal_resolve(Dm1ModernFrame *frame,
+                            Dm1ModernTemporalHistory *history,
+                            float *scratch,float historyWeight,
+                            const uint8_t *detail,uint8_t *historyDetail,
+                            int includeOrnaments){
  int x,y,c,nx,ny;
  enum { FAST_WIDTH=512 };
  float rowMinimum[3][FAST_WIDTH*3],rowMaximum[3][FAST_WIDTH*3];
@@ -1444,6 +1527,9 @@ int dm1_modern_temporal_resolve(Dm1ModernFrame *frame,
     history->width!=frame->width||history->height!=frame->height||
     scratch==frame->hdrRgb||scratch==history->hdrRgb||
     frame->hdrRgb==history->hdrRgb)return 0;
+ if((detail||historyDetail)&&(!detail||!historyDetail||
+    frame->width!=448||frame->height!=272||!frame->materialId||
+    !history->materialId||detail==historyDetail))return 0;
  pixels=(size_t)frame->width*frame->height;
  if(frame->width<=FAST_WIDTH){
   temporal_horizontal_extrema(frame,0,rowMinimum[0],rowMaximum[0]);
@@ -1474,6 +1560,14 @@ int dm1_modern_temporal_resolve(Dm1ModernFrame *frame,
           fabsf(frame->depth[i]-history->depth[previous])<0.1f+frame->depth[i]*0.05f)||
         (frame->materialId&&history->materialId&&
          frame->materialId[i]!=history->materialId[previous]))continue;
+     if(detail&&(frame->materialId[i]==0u||frame->materialId[i]==1u||
+                 frame->materialId[i]==7u||
+                 (includeOrnaments&&frame->materialId[i]==12u))){
+      size_t currentDetail=(size_t)(y/2)*224u+(unsigned)x/2u;
+      size_t priorDetail=(size_t)((baseY+dy)/2)*224u+(unsigned)(baseX+dx)/2u;
+      if(abs((int)detail[currentDetail]-(int)historyDetail[priorDetail])>12)
+       continue;
+     }
      coverage+=tapWeight;
      for(c=0;c<3;c++)priorColor[c]+=tapWeight*history->hdrRgb[previous*3+c];
     }
@@ -1522,6 +1616,26 @@ int dm1_modern_temporal_resolve(Dm1ModernFrame *frame,
  memcpy(history->normalXyz,frame->normalXyz,pixels*3*sizeof(float));
  if(frame->materialId&&history->materialId)
   memcpy(history->materialId,frame->materialId,pixels*sizeof(uint16_t));
+ if(detail)memcpy(historyDetail,detail,224u*136u);
  history->valid=1;
  return 1;
+}
+
+int dm1_modern_temporal_resolve(Dm1ModernFrame *frame,
+    Dm1ModernTemporalHistory *history,float *scratch,float historyWeight){
+ return temporal_resolve(frame,history,scratch,historyWeight,NULL,NULL,0);
+}
+
+int dm1_modern_temporal_resolve_source_detail(Dm1ModernFrame *frame,
+    Dm1ModernTemporalHistory *history,float *scratch,float historyWeight,
+    const uint8_t *detail,uint8_t *historyDetail){
+ if(!detail||!historyDetail)return 0;
+ return temporal_resolve(frame,history,scratch,historyWeight,detail,historyDetail,0);
+}
+
+int dm1_modern_temporal_resolve_source_ornaments(Dm1ModernFrame *frame,
+    Dm1ModernTemporalHistory *history,float *scratch,float historyWeight,
+    const uint8_t *detail,uint8_t *historyDetail){
+ if(!detail||!historyDetail)return 0;
+ return temporal_resolve(frame,history,scratch,historyWeight,detail,historyDetail,1);
 }

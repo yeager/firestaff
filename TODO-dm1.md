@@ -8104,3 +8104,37 @@ the floor-before-creature overlap and no projectile at that pose.
 Bind the standalone procedural Modern Mummy anatomy mesh through a guarded
 runtime host path, then compare actual original-PC34 Mummy poses and
 animation. The current module has no presenter integration or parity claim.
+
+## PC34 southern grave resource checkpoint
+
+The normal-resource controller reserves 11 native mana for Des Ven before
+spending 4 on Lo Vi. In a targeted original-media replay, the baseline stopped
+at the southern grave recovery check at T31677. The reserve reached the actual
+AND166 and third Iron282E at T31718. The subsequent three-Iron route stopped
+at T31719 because its static corridor planner could not reach the first lock
+from the live group configuration. No three-lock or campaign completion is
+claimed. The comparison used the same retained libraries and individually
+rebuilt current game-view and receipt-gate objects, with only the test
+controller changed between runs. A full clean build remains necessary for
+independent ABI validation.
+
+## PC34 three-Iron passage
+
+Prepare a paid Vi in the original flask before opening Door72, then drink
+it through the inventory when the companion is critically wounded. The
+normal-resource PC34 replay reached the southern grave at T31707, consumed
+the three individually owned Iron keys at locks 202, 172 and 264, and crossed
+their actual doors to map5 (25,12,N) at T31806. The next timed clock and
+teleporter Solid-key route failed. Campaign completion remains unverified.
+This targeted comparison used the retained libraries and individually rebuilt
+current game-view and receipt-gate objects.
+
+## PC34 timed Solid and Corn
+
+The normal-resource original-media replay shares actual carried weight to
+reach a two-tick step cadence, crosses both live pad windows and collects the
+original Solid178 at T31854. The genuine Solid stops the clock and the
+original Corn2890 feeds the exhausted fighter at T31887. The subsequent
+western stair route encounters a fatal native attack at T31934. Map6
+arrival and campaign completion remain unverified. This check uses retained
+libraries with individually rebuilt current game-view and receipt-gate objects.

@@ -159,6 +159,8 @@ static int dm1_pc34_map5_south_grave_route_real(M11_GameViewState *s,unsigned ch
  SG_REQUIRE(dm1sg_return(s,fb),"actual living-group-aware return and genuine closed north barrier precede southern entry");dm1m4_frontier(s);
  SG_REQUIRE(dm1sg_recover(s,fb),"actual finite paid Vi recovery preserves native inventory and hero owners");
  SG_REQUIRE(dm1sg_iaido_front(s,fb),"actual F0070 formation places the highest-HP fighter in front before the southern Eye route");
+ if(getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES"))
+  SG_REQUIRE(dm1sg_brew_vi(s,fb),"actual paid Vi is prepared in the original flask before Door72 opens");
  dm1m4_stats(s,"preSouthernDoor");
  SG_REQUIRE(dm1sg_wait_route(s,fb,15,22,1),"ordinary group-aware movement/combat reaches the actual west-side approach to Door72 at16,22");
  SG_REQUIRE(dm1sg_rest_for_eye(s),"safe ordinary mana recovery precedes the material Wizard Eye route");

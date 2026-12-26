@@ -147,3 +147,209 @@ The entrance comparison uses the first-monster test executable with
 `FIRESTAFF_DM1_STATIC_BOOTSTRAP_PROBE=1`. Set
 `FIRESTAFF_DM1_PC34_ARCHIVE` to the original PC34 archive. The test
 renders each pose with and without the detail page.
+
+## Source detail temporal history
+
+CPU and GL temporal resolve reject individual static-surface history taps
+when the source luminance multiplier changes by more than 12/128. Other
+material, depth and normal tests still apply. The CPU retains the preceding
+224×136 detail page. GL stores the multiplier in the normal target's alpha
+and the resolved history color's alpha. Switching source detail on or off
+resets or validates the corresponding history. The feature remains opt-in.
+
+The synthetic CPU test covers partial rejection of a fractional four-tap
+sample. The offscreen GL test checks a forced detail change across 71,264
+static pixels. The original PC34 T447 host probe ran three GPU and three CPU
+frames with no HUD changes and three GPU temporal resolves. Enable
+`FIRESTAFF_DM1_SOURCE_DETAIL_TEMPORAL_HOST_PROBE=1` alongside the T447
+art, Mummy host, source ownership, source surface, source detail, dark-static,
+GPU present and TAA flags. The test explicitly restores the GPU context
+between presented frames.
+
+The eight-frame original-media entrance-west and bootstrap probes measured
+raw / legacy temporal / detail-aware temporal RGB MAE of
+82.063 / 82.071 / 82.039 and 78.101 / 78.606 / 78.183 respectively.
+They use standalone geometry with camera jitter and do not establish full
+host-frame parity. Raw rendering remains closer at bootstrap.
+
+## Optional source luminance calibration
+
+`FIRESTAFF_DM1_MODERN_SOURCE_LUMINANCE=1` uses the same-frame indexed
+viewport and active palette to build a display-luminance page for owned static
+surfaces. Enable source ownership and source surface as well. The existing
+source detail option may be combined with it. Adaptive exposure disables this
+calibration because the target assumes unit presentation exposure.
+
+The renderer inverts the unit-exposure ACES curve for a neutral luminance
+target, then applies half the target-to-current correction as a scalar gain
+bounded to 0.6–1.6. This retains the shaded RGB ratios and leaves objects and
+unowned pixels alone. CPU and GL apply the correction after static HDR
+scaling and before contact shadows. Temporal history records source luminance
+and rejects taps differing by more than 12 display levels. Switching history
+modes invalidates the old history.
+
+| Original PC34 comparison | Detail only | Calibrated |
+| --- | ---: | ---: |
+| Entrance west, standalone static RGB MAE | 79.433 | 51.733 |
+| Bootstrap, standalone static RGB MAE | 77.263 | 57.406 |
+| Torch-lit HoC, CPU viewport RGB MAE | 32.145 | 25.753 |
+| Torch-lit HoC, GL viewport RGB MAE | 31.770 | 24.604 |
+| T447, host static RGB MAE | 9.998 | 8.514 |
+| T448, host viewport RGB MAE | 9.090 | 7.952 |
+
+The dark host comparisons also enable dark-static calibration. T447 retained
+the Mummy mask and HUD, with three GPU temporal resolves and three CPU
+frames. T448 CPU/GL material and object IDs matched, with RGB MAE 0.241 and
+exact forced CPU fallback. The focused GL test checks the bounded gain and
+rejects stale luminance history.
+
+Use `FIRESTAFF_TEST_DM1_SOURCE_LUMINANCE_PROBE=1` with the original PC34
+HoC torch test to reproduce the lit comparison. The entrance probe uses
+`FIRESTAFF_DM1_SOURCE_DETAIL_POSE_PROBE=1` with the entrance or bootstrap
+flag described above. These measurements cover selected poses only.
+The source is screen-space and the gain can reduce independent lighting
+variation. Campaign coverage and motion quality remain unverified. The
+calibration stays opt-in.
+
+## Optional Mummy source luminance
+
+`FIRESTAFF_DM1_MODERN_MUMMY_SOURCE_LUMINANCE=1` calibrates the guarded
+source Mummy mesh and its CPU cutout using the original sprite's display
+luminance. It requires the source Mummy mesh admission and unit exposure.
+The same bounded ACES target correction used for static surfaces preserves
+the shaded RGB ratios. The GPU uses the authenticated screen-space cutout
+sample. The CPU uses the projected sprite sample. Switching the option
+invalidates temporal history.
+
+At original PC34 T447, Mummy RGB MAE changed from 28.349 to 19.655 on GL and
+28.270 to 19.683 on CPU. The HUD remained exact. The source cutout mask
+check passed. Enable `FIRESTAFF_DM1_MUMMY_SOURCE_LUMINANCE_PROBE=1` with
+the T447 art and Mummy host probes to compare these paths. The original
+T448 host check also passed with zero material and object mismatches and
+exact forced CPU fallback. Its whole-viewport metric did not resolve an
+additional improvement at three decimal places.
+
+This correction is opt-in. It can reduce independent shading variation,
+and animated poses and other creature types remain unverified.
+
+## Optional floor and projectile source luminance
+
+`FIRESTAFF_DM1_MODERN_SOURCE_SPRITE_LUMINANCE=1` enables the bounded
+luminance correction for authenticated floor-item and projectile draw
+receipts. The source sprite remains the alpha and ownership boundary.
+The CPU and GL paths apply the correction after shading. Adaptive exposure
+disables it, and changing the option invalidates temporal history. Legacy
+named-pose sprites and unrelated objects remain unchanged.
+
+Original PC34 source-sprite fixture RGB MAE improved from 40.097 to 30.044
+on CPU and 40.514 to 33.059 on GL for the projectile. The floor item
+fixture improved from 33.667 to 24.000 and 28.000 to 19.667 respectively.
+The T449 host projectile improved from 33.453 to 23.172 with zero material
+or HUD changes.
+
+Four original-media floor receipt host poses measured 20.192 to 17.188,
+19.038 to 16.333, 28.158 to 21.929, and 30.676 to 22.335 RGB MAE.
+All four retained their source masks. Enable
+`FIRESTAFF_DM1_FLOOR_RECEIPTS_HOST_PROBE=1` and
+`FIRESTAFF_DM1_FLOOR_LUMINANCE_PROBE=1` in the focused projectile-impact
+test. The first-monster test supports
+`FIRESTAFF_DM1_PUBLIC_SPRITE_LUMINANCE_PROBE=1` with the public projectile
+and Modern probes, and
+`FIRESTAFF_DM1_PUBLIC_SPRITE_LUMINANCE_HOST_PROBE=1` with the public
+projectile host and follow-up probes. The GL fixture additionally uses
+`FIRESTAFF_DM1_PUBLIC_PROJECTILE_GL_PROBE=1`.
+
+These measurements cover selected source poses. Sprite animation under
+temporal accumulation and broader campaign coverage remain unverified.
+The calibration remains opt-in.
+
+## Optional projectile motion reprojection
+
+`FIRESTAFF_DM1_MODERN_SOURCE_PROJECTILE_MOTION=1` tracks the preceding
+successfully presented F0115 C2900 projectile receipt. Matching requires
+the same live C14 slot and associated value, graphic, flip and dimensions,
+the same party pose, and the same or immediately following game tick.
+Unmatched or newly visible projectiles retain their current position.
+Changing the option invalidates history. The resulting vectors feed both
+temporal resolve and velocity-based motion blur.
+
+In original PC34 T448→449 the source projectile moved 10 indexed pixels,
+or 20 viewport pixels. CPU and GL probes measured 20.000 horizontal pixels
+on all 1,752 opaque viewport pixels. The previous projection reported zero.
+With source sprite luminance enabled, TAA on and blur off, the union of
+the old and new cutout masks measured RGB MAE 32.538 without reprojection
+and 28.418 with it. The overlapping region changed from 31.398 to 22.644.
+
+`FIRESTAFF_DM1_MODERN_MOTION_BLUR` accepts a strength from 0 to 1.
+The existing default is 0.2. With that blur enabled, the corrected vector
+smears the projectile and the same sharp-source comparison rose to 35.322.
+The original PC34 image contains no cinematic shutter blur. Motion
+reprojection remains opt-in pending more animated scenes.
+
+The first-monster test supports
+`FIRESTAFF_DM1_PUBLIC_PROJECTILE_MOTION_PROBE=1` for the CPU velocity
+comparison and `FIRESTAFF_DM1_PUBLIC_PROJECTILE_MOTION_GPU_PROBE=1`
+alongside the public projectile Modern and GL probes. Use
+`FIRESTAFF_DM1_PUBLIC_PROJECTILE_MOTION_TAA_PROBE=1` with the public
+projectile host and follow-up probes to measure the union mask. The
+sharp-source comparison uses `FIRESTAFF_DM1_MODERN_MOTION_BLUR=0`
+and `FIRESTAFF_DM1_MODERN_SOURCE_SPRITE_LUMINANCE=1`.
+
+## Optional wall ornament luminance
+
+`FIRESTAFF_DM1_MODERN_WALL_SOURCE_LUMINANCE=1` calibrates the shaded
+luminance of source-owned wall ornaments against their authenticated
+indexed-palette colors. It uses the same bounded HDR gain as the other
+source luminance paths. CPU and GL apply the correction only to opaque
+ornament pixels, preserving the existing material ownership and shading
+outside the mask. Adaptive exposure disables the calibration. Changing the
+option invalidates temporal history.
+
+With `FIRESTAFF_DM1_WALL_ORNAMENT_HOST_PROBE=1` and
+`FIRESTAFF_DM1_WALL_LUMINANCE_PROBE=1`, two original PC34 poses measured
+RGB MAE 26.917 to 19.219 (14,712 pixels) and 23.765 to 16.942
+(2,560 pixels). Adding `FIRESTAFF_DM1_WALL_ORNAMENT_GPU_PROBE=1` measured
+23.734 to 16.945 on GL for the latter pose. No ornament ownership changes
+were detected. The two other sampled poses contained no ornaments.
+
+These are selected static poses with TAA and adaptive exposure disabled.
+Broader dungeon coverage, temporal behavior and default enablement remain
+unverified.
+
+## Optional source door panel luminance
+
+`FIRESTAFF_DM1_MODERN_DOOR_SOURCE_LUMINANCE=1` calibrates the shaded
+luminance of the authenticated panel preview. The live option applies only
+when the existing D1 GPU panel gate is requested and adaptive exposure is
+off. It does not open additional door poses. Toggling it invalidates history.
+The CPU panel overlay and GL panel shader use bounded source-luminance gain
+while retaining their respective source alpha boundaries.
+
+Run `test_dm1_modern_door_panel_gl` with the original PC34 archive,
+`SDL_VIDEODRIVER=offscreen` and
+`FIRESTAFF_DM1_DOOR_LUMINANCE_PROBE=1`. Across 24 source panel fixtures
+covering three depths, two opening directions and four states, both paths
+reduced RGB error against the indexed source samples with unchanged masks.
+For D1 vertical state 3, CPU RGB MAE changed from 40.624 to 19.495 and GL
+from 39.411 to 18.774. These are fixture measurements with fixed exposure
+and no temporal accumulation. Live campaign coverage and HDRI environments
+remain unverified. The option remains opt-in.
+
+## Optional wall ornament temporal rejection
+
+`FIRESTAFF_DM1_MODERN_WALL_SOURCE_TEMPORAL=1` extends source-detail
+history rejection to opaque wall ornament pixels. It requires
+`FIRESTAFF_DM1_MODERN_SOURCE_LUMINANCE=1`, source wall ownership and
+fixed exposure. CPU merges ornament luminance into the temporal detail
+page. GL writes the same quantized luminance to its existing metadata
+attachment. Changes larger than 12 luminance levels reject individual
+history taps. Toggling the option invalidates history.
+
+With `FIRESTAFF_DM1_WALL_ORNAMENT_HOST_PROBE=1` and
+`FIRESTAFF_DM1_WALL_TEMPORAL_PROBE=1`, the projectile-impact test
+selects colors from two original PC34 ornament pages and constructs a
+controlled luminance change. The CPU history error in normalized HDR
+changed from 0.341961 to 0 and from 0.570980 to 0 for the two samples.
+The test uses synthetic temporal frames with original-media colors.
+Actual animated ornament transitions and GL temporal output remain
+unverified.

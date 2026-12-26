@@ -91,6 +91,7 @@ typedef struct Dm1ModernPrimitive {
     uint8_t sourceMummyFacing; /* Original active-group direction, 0=N, 1=E, 2=S, 3=W. */
     int16_t sourceMaskX,sourceMaskY; /* F0115 source rectangle origin in 320x200. */
     Dm1ModernTexture sprite; /* Optional reviewed art; neutral fallback otherwise. */
+    uint8_t sourceSpriteLuminance; /* Guarded source floor/projectile receipt. */
 } Dm1ModernPrimitive;
 
 /* Source metadata only. Door renderers remain gated pending art validation. */
@@ -163,11 +164,21 @@ typedef struct Dm1ModernScene {
     /* Optional 224x136 source luminance detail, sharing the owner page stride.
      * 128 is neutral. The caller retains the page until rendering completes. */
     const uint8_t *sourceSurfaceDetail;
+    /* Optional source display luminance, with the owner page stride. */
+    const uint8_t *sourceSurfaceLuminance;
+    /* Calibrate the opt-in source Mummy's shaded luminance from its cutout. */
+    int sourceMummyLuminance;
+    int sourceWallLuminance; /* Calibrate source-owned wall ornament shading. */
+    int sourceWallTemporal; /* Reject changed source ornament luminance in history. */
+    int sourceDoorLuminance; /* Calibrate authenticated panel preview shading. */
 } Dm1ModernScene;
 
 /* Build a bounded, per-owner luminance modulation page from the indexed
  * viewport. The palette contains 8-bit RGB. Unowned pixels remain neutral. */
 int dm1_modern_source_detail_build(uint8_t *detail, unsigned detailStride,
+    const uint8_t *owner, unsigned ownerStride, const uint8_t *indexed,
+    unsigned indexedStride, const uint8_t palette[256][3]);
+int dm1_modern_source_luminance_build(uint8_t *luminance, unsigned stride,
     const uint8_t *owner, unsigned ownerStride, const uint8_t *indexed,
     unsigned indexedStride, const uint8_t palette[256][3]);
 
@@ -267,6 +278,18 @@ void dm1_modern_camera_advance_jitter(Dm1ModernCamera *camera,uint32_t frameInde
 int dm1_modern_temporal_resolve(Dm1ModernFrame *frame,
                                  Dm1ModernTemporalHistory *history,
                                  float *scratchHdrRgb, float historyWeight);
+/* Reject history taps whose source luminance detail changed. Both detail
+ * pages are 224x136 bytes. The history page is updated after resolving. */
+int dm1_modern_temporal_resolve_source_detail(Dm1ModernFrame *frame,
+    Dm1ModernTemporalHistory *history, float *scratchHdrRgb, float historyWeight,
+    const uint8_t *detail, uint8_t *historyDetail);
+
+/* Merge opaque source ornament luminance into a 224x136 temporal detail page. */
+int dm1_modern_wall_temporal_detail(uint8_t *out,const uint8_t *staticLuminance,
+    const uint8_t *ornaments);
+int dm1_modern_temporal_resolve_source_ornaments(Dm1ModernFrame *frame,
+    Dm1ModernTemporalHistory *history,float *scratch,float historyWeight,
+    const uint8_t *detail,uint8_t *historyDetail);
 
 #ifdef __cplusplus
 }

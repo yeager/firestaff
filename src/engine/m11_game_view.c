@@ -35727,6 +35727,7 @@ static void m11_apply_champion_time_effects_pass(
     int godMode;
     int infiniteMana;
     int infiniteStamina;
+    int pendingStaminaDamage[CHAMPION_MAX_PARTY] = {0};
     if (!state || !state->active) {
         return;
     }
@@ -35801,9 +35802,9 @@ static void m11_apply_champion_time_effects_pass(
         if (needs.wizard_skill_level < 0) needs.wizard_skill_level = 0;
 
         ctx.game_time = state->world.gameTick;
-        ctx.last_movement_time = state->lastPartyMovementTick <= state->world.gameTick
-            ? state->lastPartyMovementTick
-            : state->world.gameTick;
+        /* F0331 truncates the elapsed difference to a source word. Keep
+         * the previous timestamp across game-clock wrap or restored time. */
+        ctx.last_movement_time = state->lastPartyMovementTick;
         ctx.party_is_resting = isResting;
 
         /* ReDMCSB CHAMPION.C F0331: food/water drain embedded in stamina cycle.
@@ -35839,14 +35840,10 @@ static void m11_apply_champion_time_effects_pass(
             champ->hp.current = (unsigned short)health;
         }
 
-        /* F0325 underflow produces pending HP damage */
-        if (out.pending_health_damage > 0) {
-            if (!godMode) {
-                int hp = (int)champ->hp.current - (int)out.pending_health_damage;
-                champ->hp.current = (unsigned short)(hp > 0 ? hp : 0);
-                M11_GameView_NotifyDamageFlash(state, -1);
-            }
-        }
+        /* CHAMPION.C F0325 adds underflow damage through F0321.
+         * GAMELOOP.C calls F0331 after this frame's F0320, so HP
+         * remains unchanged until the next pending-damage application. */
+        if (!godMode) pendingStaminaDamage[i] = out.pending_health_damage;
         if (infiniteMana) champ->mana.current = champ->mana.maximum;
         if (infiniteStamina) champ->stamina.current = champ->stamina.maximum;
 
@@ -35890,6 +35887,10 @@ static void m11_apply_champion_time_effects_pass(
             state->world.party.direction, isResting, state->world.gameTick,
             state->world.lifecycle.lastCreatureAttackTime))
             m11_c71_refresh_icon(state,i);
+    }
+    if (!F0325G_WORLD_StageMovementStaminaDamage_Compat(
+            &state->world, pendingStaminaDamage)) {
+        state->world.pc34NativeTimelineFault = 1;
     }
 }
 
@@ -49123,16 +49124,17 @@ static int m11_process_dm1_v1_pipeline_tick(M11_GameViewState* state,
             &state->world.party);
     }
 
-    /* CLIKMENU.C blocked wall/door steps use the source metallic thud
-     * (C00_SOUND_METALLIC_THUD).  Emit it only for a dequeued step rejected
-     * by the source collision gate; turns and cooldown drops stay silent. */
-    if (!state->dm1IigsActive &&
-        state->lastDm1V1MovementPipelineResult.core.queue.dispatchedMove &&
-        state->lastDm1V1MovementPipelineResult.core.movementBlocked) {
-        m11_audio_emit_source_sound(state, DM1_SND_METALLIC_THUD,
-                                    M11_AUDIO_MARKER_FOOTSTEP);
+    if (state->lastDm1V1MovementPipelineResult.core.groupReactionPartyAdjacentRequested) {
+        const struct Dm1V1MovementCommandCoreResultPc34Compat* core =
+            &state->lastDm1V1MovementPipelineResult.core;
+        if (!F0209G_WORLD_SchedulePartyAdjacent_Compat(&state->world,
+                core->sourceMapIndex, core->movement.newMapX, core->movement.newMapY)) {
+            state->world.pc34NativeTimelineFault = 1;
+            m11_set_status(state, actionLabel, "GROUP REACTION REJECTED");
+            return 0;
+        }
     }
-    if (state->dm1IigsActive &&
+    if (m11_is_dm1_source_kind(state->sourceKind) &&
         state->lastDm1V1MovementPipelineResult.core
             .blockedByWallOrDoorDamageRequested) {
         const struct Dm1V1MovementCommandCoreResultPc34Compat* core =
@@ -49159,17 +49161,37 @@ static int m11_process_dm1_v1_pipeline_tick(M11_GameViewState* state,
         /* ReDMCSB CLIKMENU.C:293-308: F0286/F0321 resolve at the blocked
          * destination, then C18 plays immediately there only for actual
          * positive damage. F0320 consumes the staged damage next loop. */
-        if (!F0321G_WORLD_StageIigsWallBump_Compat(&state->world,
+        struct DM1RuntimeContext_Compat runtimeContext;
+        m11_source_runtime_context(state, &runtimeContext);
+        int bumpOk = state->dm1IigsActive
+            ? F0321G_WORLD_StageIigsWallBump_Compat(&state->world,
                 targetX,targetY,
                 (unsigned)core->blockedByWallOrDoorDamageFirstCell,
-                (unsigned)core->blockedByWallOrDoorDamageSecondCell,&bump)) {
+                (unsigned)core->blockedByWallOrDoorDamageSecondCell,&bump)
+            : F0321G_WORLD_StageWallBumpWithContext_Compat(&state->world,
+                targetX,targetY,
+                (unsigned)core->blockedByWallOrDoorDamageFirstCell,
+                (unsigned)core->blockedByWallOrDoorDamageSecondCell,
+                &runtimeContext,&bump);
+        if (!bumpOk) {
             state->world.party = beforeParty;
             state->dm1V1MovementPipeline = beforePipeline;
             m11_set_status(state,actionLabel,"NATIVE WALL DAMAGE REJECTED");
             return 0;
         }
-        if (bump.damagePositive)
-            m11_iigs_request_sound(state,18,targetX,targetY,0);
+        if (bump.damagePositive) {
+            if (state->dm1IigsActive) m11_iigs_request_sound(state,18,targetX,targetY,0);
+            else {
+                /* CLIKMENU.C uses the party square for PC and the
+                 * destination square for the Atari sound request. */
+                int soundX = state->world.pc34PreserveMegamaxF0307Bug
+                    ? targetX : state->world.party.mapX;
+                int soundY = state->world.pc34PreserveMegamaxF0307Bug
+                    ? targetY : state->world.party.mapY;
+                m11_audio_emit_immediate_source(state, DM1_SND_PARTY_DAMAGED,
+                    soundX, soundY, state->world.party.mapIndex);
+            }
+        }
     }
 
     /* ReDMCSB GAMELOOP.C:60-68 enters NEWMAP.C F0003 on every map change,
@@ -80616,6 +80638,7 @@ static int m11_dm1_f0328_spawn_thrown_thing_with_owner_pc34(M11_GameViewState* s
         : (int)champ->maxLoad;
     throwIn.championCurrentStamina = (int)champ->stamina.current;
     throwIn.championMaximumStamina = (int)champ->stamina.maximum;
+    throwIn.f0306FirstOperandFirst = state->world.pc34F0306FirstOperandFirst;
     /* CHAMPION.C F0312 uses native DEFS.H bit 1 for the action hand.
      * The legacy combat snapshot uses a different bit assignment. */
     throwIn.actionHandWounded =
