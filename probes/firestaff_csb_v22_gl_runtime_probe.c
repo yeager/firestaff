@@ -201,7 +201,6 @@ int main(int argc, char **argv)
     size_t explosion_viewport_changed = 0;
     size_t fireball_viewport_changed = 0;
     uint64_t cached_uploads = 0;
-    float factor, near_plane = 0.05f, far_plane = 10.0f;
     int quads, entrance_quads;
     int viewport_quads = -1;
     int active_quads = 0;
@@ -288,15 +287,14 @@ int main(int argc, char **argv)
             sizeof(material->detail_rgba), environment,
             CSB_V22_ENV_FLOATS) ||
         !csb_v22_gl_renderer_set_exposure(&renderer, 1.0f)) goto cleanup;
-    factor = 1.0f / tanf(1.57079632679f * 0.5f);
-    view_projection[0] = factor * HEIGHT / WIDTH;
-    view_projection[5] = factor;
-    view_projection[10] = (far_plane + near_plane) /
-                          (near_plane - far_plane);
-    view_projection[11] = -1.0f;
-    view_projection[13] = -0.5f * factor;
-    view_projection[14] = 2.0f * far_plane * near_plane /
-                          (near_plane - far_plane);
+    if (!csb_v22_gl_frame_bridge_projection(WIDTH, HEIGHT, view_projection) ||
+        view_projection[0] != (float)HEIGHT / WIDTH ||
+        view_projection[5] != 1.0f || view_projection[11] != -1.0f ||
+        0.5f * view_projection[5] + view_projection[13] != 0.0f ||
+        view_projection[10] >= -1.0f || view_projection[14] >= 0.0f ||
+        csb_v22_gl_frame_bridge_projection(0, HEIGHT, view_projection) ||
+        csb_v22_gl_frame_bridge_projection(WIDTH, 0, view_projection) ||
+        csb_v22_gl_frame_bridge_projection(WIDTH, HEIGHT, NULL)) goto cleanup;
     if (!csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
                                   first, pixels, WIDTH * 4) ||
         !csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
@@ -1263,6 +1261,9 @@ int main(int argc, char **argv)
         uint8_t *frame = (uint8_t *)malloc(frame_bytes);
         uint8_t *bridged = (uint8_t *)malloc(frame_bytes);
         CSB_V22_GLFrameBridge bridge = {0};
+        float aperture_projection[16];
+        if (!csb_v22_gl_frame_bridge_projection(
+                VIEW_W, VIEW_H, aperture_projection)) goto cleanup;
         int origin_y = runtime->variant_id == CSB_V1_VARIANT_FMTOWNS_JA
             ? 62 : 66;
         int x, y, composed = 0;
@@ -1271,7 +1272,7 @@ int main(int argc, char **argv)
                                     initial_palette) &&
             csb_v22_gl_session_draw(
                 &session, profile, runtime, initial_palette,
-                view_projection, view, view_bytes, VIEW_W * 4,
+                aperture_projection, view, view_bytes, VIEW_W * 4,
                 &viewport_quads)) {
             memset(frame, 0x5a, frame_bytes);
             composed = csb_v22_viewport_composite_rgba(
@@ -1294,8 +1295,15 @@ int main(int argc, char **argv)
         csb_v22_gl_session_close(&session);
         if (composed && bridged) {
             uint64_t bridge_open_start = SDL_GetPerformanceCounter();
+            int saved_variant = profile->variant_id;
+            profile->variant_id = CSB_V1_VARIANT_ST20_EN;
+            composed = !csb_v22_gl_frame_bridge_open(
+                &bridge, 2, profile, initial_palette) &&
+                !bridge.session.state && !bridge.viewport_rgba &&
+                !bridge.page_rgba && SDL_GL_GetCurrentContext() == context;
+            profile->variant_id = saved_variant;
             memset(bridged, 0x5a, frame_bytes);
-            composed = csb_v22_gl_frame_bridge_open(
+            composed = composed && csb_v22_gl_frame_bridge_open(
                 &bridge, 2, profile, initial_palette);
             if (composed && bench_palette)
                 printf("CSB V2.2 original F31 bridge open: %.3fms\n",
@@ -1304,7 +1312,7 @@ int main(int argc, char **argv)
                            (double)SDL_GetPerformanceFrequency());
             composed = composed && csb_v22_gl_frame_bridge_draw(
                     &bridge, profile, runtime, initial_palette,
-                    view_projection, bridged, frame_bytes, FRAME_W * 4,
+                    aperture_projection, bridged, frame_bytes, FRAME_W * 4,
                     &viewport_quads) &&
                 memcmp(bridged, frame, frame_bytes) == 0 &&
                 SDL_GL_GetCurrentContext() == context;
@@ -1312,16 +1320,56 @@ int main(int argc, char **argv)
                 memcpy(bridged, frame, frame_bytes);
                 composed = !csb_v22_gl_frame_bridge_draw(
                     &bridge, profile, runtime, initial_palette,
-                    view_projection, bridged, frame_bytes - 1u,
+                    aperture_projection, bridged, frame_bytes - 1u,
                     FRAME_W * 4, &viewport_quads) &&
                     memcmp(bridged, frame, frame_bytes) == 0;
                 if (composed)
                     composed = !csb_v22_gl_frame_bridge_draw(
                         &bridge, profile, runtime, initial_palette,
-                        view_projection, bridged, frame_bytes,
+                        aperture_projection, bridged, frame_bytes,
                         FRAME_W * 4 - 1, &viewport_quads) &&
                         memcmp(bridged, frame, frame_bytes) == 0 &&
                         SDL_GL_GetCurrentContext() == context;
+            }
+            if (composed) {
+                uint8_t page[320 * 200], palette[256][3];
+                for (int color = 0; color < 256; ++color)
+                    for (int channel = 0; channel < 3; ++channel)
+                        palette[color][channel] = color < 16
+                            ? initial_palette[color][channel]
+                            : (uint8_t)(63u - initial_palette[color & 15][channel]);
+                for (int y = 0; y < 200; ++y)
+                    for (int x = 0; x < 320; ++x) {
+                        unsigned index = (unsigned)(x + y) & 255u;
+                        page[y * 320 + x] = (uint8_t)index;
+                        for (int dy = 0; dy < 2; ++dy)
+                            for (int dx = 0; dx < 2; ++dx) {
+                                uint8_t *pixel = frame +
+                                    ((y * 2 + dy) * FRAME_W + x * 2 + dx) * 4;
+                                for (int c = 0; c < 3; ++c)
+                                    pixel[c] = (uint8_t)((palette[index][c] << 2) |
+                                                         (palette[index][c] >> 4));
+                                pixel[3] = 255u;
+                            }
+                    }
+                composed = aperture_projection[0] == (float)VIEW_H / VIEW_W &&
+                    csb_v22_gl_frame_bridge_draw(
+                        &bridge, profile, runtime, initial_palette,
+                        aperture_projection, frame, frame_bytes, FRAME_W * 4,
+                        &viewport_quads) &&
+                    csb_v22_gl_frame_bridge_draw_indexed(
+                        &bridge, profile, runtime, palette, initial_palette,
+                        page, sizeof(page), 320, bridged, frame_bytes,
+                        FRAME_W * 4, &viewport_quads) &&
+                    memcmp(frame, bridged, frame_bytes) == 0;
+                if (composed) {
+                    palette[0][0] = 64u;
+                    composed = !csb_v22_gl_frame_bridge_draw_indexed(
+                        &bridge, profile, runtime, palette, initial_palette,
+                        page, sizeof(page), 320, bridged, frame_bytes,
+                        FRAME_W * 4, &viewport_quads) &&
+                        memcmp(frame, bridged, frame_bytes) == 0;
+                }
             }
             if (composed && bench_bridge) {
                 double milliseconds[120];
@@ -1331,7 +1379,7 @@ int main(int argc, char **argv)
                     uint64_t start = SDL_GetPerformanceCounter();
                     if (!csb_v22_gl_frame_bridge_draw(
                             &bridge, profile, runtime, initial_palette,
-                            view_projection, bridged, frame_bytes,
+                            aperture_projection, bridged, frame_bytes,
                             FRAME_W * 4, &viewport_quads)) {
                         composed = 0;
                         break;
@@ -1372,7 +1420,7 @@ int main(int argc, char **argv)
                     uint64_t start = SDL_GetPerformanceCounter();
                     if (!csb_v22_gl_frame_bridge_draw(
                             &bridge, profile, runtime, draw_palette,
-                            view_projection, bridged, frame_bytes,
+                            aperture_projection, bridged, frame_bytes,
                             FRAME_W * 4, &viewport_quads)) {
                         composed = 0;
                         break;
@@ -1397,7 +1445,7 @@ int main(int argc, char **argv)
                     composed = memcmp(bridged, frame, frame_bytes) != 0 &&
                         csb_v22_gl_frame_bridge_draw(
                             &bridge, profile, runtime, initial_palette,
-                            view_projection, bridged, frame_bytes,
+                            aperture_projection, bridged, frame_bytes,
                             FRAME_W * 4, &viewport_quads) &&
                         memcmp(bridged, frame, frame_bytes) == 0;
                 }
@@ -1416,25 +1464,25 @@ int main(int argc, char **argv)
                         composed = csb_v22_gl_frame_bridge_draw(
                                 &bridge, profile, runtime,
                                 (const uint8_t (*)[3])light_palettes[1],
-                                view_projection, row1_frame, frame_bytes,
+                                aperture_projection, row1_frame, frame_bytes,
                                 FRAME_W * 4, &viewport_quads) &&
                             csb_v22_gl_frame_bridge_draw(
                                 &bridge, profile, runtime, initial_palette,
-                                view_projection, bridged, frame_bytes,
+                                aperture_projection, bridged, frame_bytes,
                                 FRAME_W * 4, &viewport_quads) &&
                             csb_v22_gl_frame_bridge_draw(
                                 &bridge, profile, runtime, evicted_palette,
-                                view_projection, bridged, frame_bytes,
+                                aperture_projection, bridged, frame_bytes,
                                 FRAME_W * 4, &viewport_quads) &&
                             csb_v22_gl_frame_bridge_draw(
                                 &bridge, profile, runtime,
                                 (const uint8_t (*)[3])light_palettes[1],
-                                view_projection, bridged, frame_bytes,
+                                aperture_projection, bridged, frame_bytes,
                                 FRAME_W * 4, &viewport_quads) &&
                             memcmp(bridged, row1_frame, frame_bytes) == 0 &&
                             csb_v22_gl_frame_bridge_draw(
                                 &bridge, profile, runtime, initial_palette,
-                                view_projection, bridged, frame_bytes,
+                                aperture_projection, bridged, frame_bytes,
                                 FRAME_W * 4, &viewport_quads) &&
                             memcmp(bridged, frame, frame_bytes) == 0;
                         free(row1_frame);
@@ -1455,17 +1503,161 @@ int main(int argc, char **argv)
                     csb_v22_gl_frame_bridge_set_motion_blur(&bridge, 0.25f) &&
                     csb_v22_gl_frame_bridge_draw(
                         &bridge, profile, runtime, initial_palette,
-                        view_projection, bridged, frame_bytes, FRAME_W * 4,
+                        aperture_projection, bridged, frame_bytes, FRAME_W * 4,
                         &viewport_quads) &&
                     csb_v22_gl_frame_bridge_reset_temporal_aa(&bridge) &&
                     csb_v22_gl_frame_bridge_set_motion_blur(&bridge, 0.0f) &&
                     csb_v22_gl_frame_bridge_set_temporal_aa(&bridge, 0) &&
                     csb_v22_gl_frame_bridge_draw(
                         &bridge, profile, runtime, initial_palette,
-                        view_projection, bridged, frame_bytes, FRAME_W * 4,
+                        aperture_projection, bridged, frame_bytes, FRAME_W * 4,
                         &viewport_quads) &&
                     memcmp(bridged, frame, frame_bytes) == 0 &&
                     SDL_GL_GetCurrentContext() == context;
+            }
+        }
+        if (composed) {
+            CSB_V22_GLPresenter presenter = {0};
+            uint8_t page[320 * 200], palette[256][3] = {{0}};
+            memset(page, 0, sizeof(page));
+            memcpy(palette, initial_palette, sizeof(initial_palette));
+            memset(frame, 0x5a, frame_bytes);
+            memset(bridged, 0x5a, frame_bytes);
+            composed = !csb_v22_gl_presenter_draw(
+                    &presenter, 0, 2, 0, profile, runtime, palette,
+                    initial_palette, page, sizeof(page), 320, bridged,
+                    frame_bytes, FRAME_W * 4, &viewport_quads) &&
+                !presenter.bridge.session.state &&
+                memcmp(frame, bridged, frame_bytes) == 0 &&
+                csb_v22_gl_frame_bridge_set_temporal_aa(&bridge, 1) &&
+                csb_v22_gl_frame_bridge_set_motion_blur(&bridge, 0.15f) &&
+                csb_v22_gl_frame_bridge_reset_temporal_aa(&bridge) &&
+                csb_v22_gl_frame_bridge_draw_indexed(
+                    &bridge, profile, runtime, palette, initial_palette,
+                    page, sizeof(page), 320, frame, frame_bytes,
+                    FRAME_W * 4, &viewport_quads) &&
+                csb_v22_gl_presenter_draw(
+                    &presenter, 1, 2, 1, profile, runtime, palette,
+                    initial_palette, page, sizeof(page), 320, bridged,
+                    frame_bytes, FRAME_W * 4, &viewport_quads) &&
+                memcmp(frame, bridged, frame_bytes) == 0;
+            if (composed) {
+                void *session = presenter.bridge.session.state;
+                composed = csb_v22_gl_frame_bridge_draw_indexed(
+                    &bridge, profile, runtime, palette, initial_palette,
+                    page, sizeof(page), 320, frame, frame_bytes,
+                    FRAME_W * 4, &viewport_quads) &&
+                    csb_v22_gl_presenter_draw(
+                    &presenter, 1, 2, 0, profile, runtime, palette,
+                    initial_palette, page, sizeof(page), 320, bridged,
+                    frame_bytes, FRAME_W * 4, &viewport_quads) &&
+                    presenter.bridge.session.state == session &&
+                    memcmp(frame, bridged, frame_bytes) == 0;
+                if (composed && bench_bridge) {
+                    double milliseconds[120];
+                    uint64_t frequency = SDL_GetPerformanceFrequency();
+                    for (int sample = -20; sample < 120; ++sample) {
+                        uint64_t start = SDL_GetPerformanceCounter();
+                        if (!csb_v22_gl_presenter_draw(
+                                &presenter, 1, 2, 0, profile, runtime,
+                                palette, initial_palette, page, sizeof(page),
+                                320, bridged, frame_bytes, FRAME_W * 4,
+                                &viewport_quads)) {
+                            composed = 0;
+                            break;
+                        }
+                        if (sample >= 0)
+                            milliseconds[sample] =
+                                (double)(SDL_GetPerformanceCounter() - start) *
+                                1000.0 / (double)frequency;
+                    }
+                    if (composed) {
+                        qsort(milliseconds, 120, sizeof(milliseconds[0]),
+                              compare_milliseconds);
+                        printf("CSB V2.2 F31 indexed presenter: frames=120 "
+                               "p50=%.3fms p95=%.3fms renderer=%s\n",
+                               milliseconds[60], milliseconds[114],
+                               (const char *)glGetString(GL_RENDERER));
+                    }
+                }
+                palette[0][0] = 64;
+                composed = composed && !csb_v22_gl_presenter_draw(
+                    &presenter, 1, 2, 0, profile, runtime, palette,
+                    initial_palette, page, sizeof(page), 320, bridged,
+                    frame_bytes, FRAME_W * 4, &viewport_quads) &&
+                    memcmp(frame, bridged, frame_bytes) == 0;
+                palette[0][0] = initial_palette[0][0];
+                composed = composed && csb_v22_gl_presenter_draw(
+                    &presenter, 1, 1, 1, profile, runtime, palette,
+                    initial_palette, page, sizeof(page), 320, bridged,
+                    frame_bytes, FRAME_W * 4, &viewport_quads) &&
+                    presenter.bridge.scale == 1;
+                composed = composed && !csb_v22_gl_presenter_draw(
+                    &presenter, 0, 1, 0, profile, runtime, palette,
+                    initial_palette, page, sizeof(page), 320, bridged,
+                    frame_bytes, FRAME_W * 4, &viewport_quads) &&
+                    !presenter.bridge.session.state;
+            }
+            csb_v22_gl_presenter_close(&presenter);
+            if (composed) {
+                CSB_V1_VariantId saved_variant = runtime->variant_id;
+                memcpy(frame, bridged, frame_bytes);
+                runtime->variant_id = profile->variant_id ==
+                    CSB_V1_VARIANT_FMTOWNS_EN ? CSB_V1_VARIANT_FMTOWNS_JA :
+                                               CSB_V1_VARIANT_FMTOWNS_EN;
+                composed = !csb_v22_gl_presenter_draw(
+                    &presenter, 1, 2, 0, profile, runtime, palette,
+                    initial_palette, page, sizeof(page), 320, bridged,
+                    frame_bytes, FRAME_W * 4, &viewport_quads) &&
+                    !presenter.bridge.session.state &&
+                    memcmp(frame, bridged, frame_bytes) == 0;
+                runtime->variant_id = saved_variant;
+            }
+            if (composed) {
+                uint8_t padded_page[327 * 200];
+                uint8_t *scaled = (uint8_t *)malloc((320 * 4 * 4 + 12) * 800u);
+                int origin_x, origin_y;
+                csb_v1_boot_viewport_origin_pc34(profile, &origin_x, &origin_y);
+                if (!scaled) composed = 0;
+                for (int color = 0; color < 256; ++color)
+                    for (int c = 0; c < 3; ++c)
+                        palette[color][c] = (uint8_t)((color + c * 13) & 63);
+                memcpy(palette, initial_palette, sizeof(initial_palette));
+                memset(padded_page, 0xee, sizeof(padded_page));
+                for (int y = 0; y < 200; ++y)
+                    for (int x = 0; x < 320; ++x)
+                        padded_page[y * 327 + x] = (uint8_t)(x + y);
+                for (int scale = 1; composed && scale <= 4; ++scale) {
+                    int stride = 320 * scale * 4 + 12;
+                    size_t size = (size_t)stride * 200 * scale;
+                    memset(scaled, 0x5a, size);
+                    composed = csb_v22_gl_presenter_draw(
+                        &presenter, 1, scale, 1, profile, runtime, palette,
+                        initial_palette, padded_page, sizeof(padded_page), 327,
+                        scaled, size, stride, &viewport_quads);
+                    for (int y = 0; composed && y < 200 * scale; ++y) {
+                        for (int x = 0; x < 320 * scale; ++x) {
+                            if (x >= origin_x * scale &&
+                                x < (origin_x + 224) * scale &&
+                                y >= origin_y * scale &&
+                                y < (origin_y + 136) * scale) continue;
+                            unsigned index = padded_page[
+                                (y / scale) * 327 + x / scale];
+                            const uint8_t *pixel = scaled + (size_t)y * stride + x * 4;
+                            for (int c = 0; c < 3; ++c) {
+                                unsigned v = palette[index][c];
+                                if (pixel[c] != ((v << 2) | (v >> 4)))
+                                    composed = 0;
+                            }
+                            if (pixel[3] != 255u) composed = 0;
+                        }
+                        for (int pad = 0; pad < 12; ++pad)
+                            if (scaled[(size_t)y * stride + 320 * scale * 4 + pad]
+                                != 0x5a) composed = 0;
+                    }
+                }
+                free(scaled);
+                csb_v22_gl_presenter_close(&presenter);
             }
         }
         csb_v22_gl_frame_bridge_close(&bridge);
@@ -3385,6 +3577,27 @@ int main(int argc, char **argv)
                 memcmp(saved + i, second + i, 3u) != 0;
         if (!write_capture(getenv("FIRESTAFF_CSB_V22_EXPLOSION_CAPTURE"),
                            second)) goto cleanup;
+        {
+            size_t low = 0, high = 0;
+            expanded[old_size + 3] = 0u;
+            if (!csb_v22_gl_viewport_draw(
+                    &viewport, profile, runtime, initial_palette,
+                    view_projection, first, pixels, WIDTH * 4,
+                    &viewport_quads)) goto cleanup;
+            expanded[old_size + 3] = 255u;
+            if (!csb_v22_gl_viewport_draw(
+                    &viewport, profile, runtime, initial_palette,
+                    view_projection, second, pixels, WIDTH * 4,
+                    &viewport_quads)) goto cleanup;
+            for (i = 0; i < pixels; i += 4u) {
+                low += memcmp(saved + i, first + i, 3u) != 0;
+                high += memcmp(saved + i, second + i, 3u) != 0;
+            }
+            if (!low || high <= low) goto cleanup;
+            expanded[old_size + 3] = 80u;
+            printf("CSB V2.2 F31 C15 attack scale: low=%zu high=%zu\n",
+                   low, high);
+        }
         expanded[old_size + 2] = 0x81u; /* centered slime -> spell */
         if (!csb_v22_gl_viewport_draw(
                 &viewport, profile, runtime, initial_palette,
@@ -3421,6 +3634,27 @@ int main(int argc, char **argv)
                 &viewport, profile, runtime, initial_palette,
                 view_projection, second, pixels, WIDTH * 4,
                 &viewport_quads)) goto cleanup;
+        {
+            CSB_V22_SceneSnapshot snapshot;
+            CSB_V22_SceneThings things;
+            int found = 0;
+            runtime->party_x = runtime->party_state.PartyMapX = 1;
+            runtime->party_y = runtime->party_state.PartyMapY = 9;
+            if (!csb_v22_scene_snapshot_build(
+                    square, &dungeon, runtime->current_level, 1, 9,
+                    runtime->party_dir, &snapshot) ||
+                !csb_v22_scene_things_collect_pc34(&dungeon, &snapshot, &things))
+                goto cleanup;
+            for (int item = 0; item < things.count; ++item)
+                found |= things.items[item].type == 15 &&
+                    things.items[item].view_square == 1;
+            if (!found || csb_v22_gl_viewport_draw(
+                    &viewport, profile, runtime, initial_palette,
+                    view_projection, second, pixels, WIDTH * 4,
+                    &viewport_quads)) goto cleanup;
+            runtime->party_x = runtime->party_state.PartyMapX = 2;
+            runtime->party_y = runtime->party_state.PartyMapY = 10;
+        }
         group_record[0] = old_next[0];
         group_record[1] = old_next[1];
         dungeon.thing_type_counts[15] = old_count;
@@ -3451,9 +3685,9 @@ int main(int argc, char **argv)
                 view_projection, saved, pixels, WIDTH * 4,
                 &viewport_quads) ||
             !(expanded = (uint8_t *)realloc(
-                  dungeon.raw_data, (size_t)old_size + 4u))) goto cleanup;
+                  dungeon.raw_data, (size_t)old_size + 8u))) goto cleanup;
         dungeon.raw_data = expanded;
-        dungeon.raw_size = old_size + 4;
+        dungeon.raw_size = old_size + 8;
         dungeon.thing_data_bases[15] = old_size;
         dungeon.thing_type_counts[15] = 1;
         group_record = (uint8_t *)csb_v1_dungeon_get_thing_record(
@@ -3504,11 +3738,106 @@ int main(int argc, char **argv)
                 if (d0c_other[effect] < 50u) goto cleanup;
             }
         }
-        expanded[old_size + 2] = 0xb2u; /* source fluxcage stays gated */
+        expanded[old_size + 2] = 0xb2u; /* D0C source fluxcage */
+        if (!csb_v22_gl_viewport_draw(
+                &viewport, profile, runtime, initial_palette,
+                view_projection, second, pixels, WIDTH * 4,
+                &viewport_quads)) goto cleanup;
+        {
+            size_t changed = 0;
+            for (i = 0; i < pixels; i += 4u)
+                changed += memcmp(saved + i, second + i, 3u) != 0;
+            if (changed < 50u) goto cleanup;
+        }
+        expanded[old_size + 2] = 0xb3u; /* unsupported source type */
         if (csb_v22_gl_viewport_draw(
                 &viewport, profile, runtime, initial_palette,
                 view_projection, second, pixels, WIDTH * 4,
                 &viewport_quads)) goto cleanup;
+        {
+            enum { PATTERN_BYTES = 224 * 136 * 4 };
+            uint8_t palette[256][3] = {{0}};
+            uint8_t *patterns = (uint8_t *)malloc(PATTERN_BYTES * 2u);
+            const uint8_t *graphics = profile->fmtowns_graphics_bytes
+                ? profile->fmtowns_graphics_bytes : profile->media_graphics_bytes;
+            size_t graphics_size = profile->fmtowns_graphics_bytes
+                ? profile->fmtowns_graphics_size : profile->media_graphics_size;
+            int pw, ph, valid = 1;
+            size_t overlap = 0;
+            if (!patterns) goto cleanup;
+            memcpy(palette, initial_palette, 16u * 3u);
+            for (int effect = 0; effect < 2; ++effect)
+                if (!csb_v22_fmtowns_explosion_pattern_fill(
+                        graphics, graphics_size, palette, effect ? 2 : 0, 80,
+                        87 + (int)(((runtime->tick_count >> 6) + effect) & 3u),
+                        (int)((runtime->tick_count + effect * 17u) & 63u),
+                        patterns + effect * PATTERN_BYTES, PATTERN_BYTES,
+                        &pw, &ph) || pw != 224 || ph != 136) valid = 0;
+            expanded[old_size] = 0x01u; /* second C15 in source list */
+            expanded[old_size + 1] = 0x3cu;
+            expanded[old_size + 2] = 0x80u;
+            expanded[old_size + 4] = 0xfeu;
+            expanded[old_size + 5] = 0xffu;
+            expanded[old_size + 6] = 0x87u;
+            expanded[old_size + 7] = 80u;
+            dungeon.thing_type_counts[15] = 2;
+            if (!valid || !csb_v22_gl_viewport_draw(
+                    &viewport, profile, runtime, initial_palette,
+                    view_projection, second, pixels, WIDTH * 4,
+                    &viewport_quads)) valid = 0;
+            if (valid) for (int y = 0; y < HEIGHT; ++y) {
+                for (int x = 0; x < WIDTH; ++x) {
+                    size_t p = ((size_t)(y * 136 / HEIGHT) * 224u +
+                                (size_t)(x * 224 / WIDTH)) * 4u;
+                    const uint8_t *a = patterns + p;
+                    const uint8_t *b = patterns + PATTERN_BYTES + p;
+                    size_t dest = ((size_t)y * WIDTH + (size_t)x) * 4u;
+                    const uint8_t *expected = b[3] ? b : a[3] ? a : saved + dest;
+                    overlap += a[3] && b[3] && memcmp(a, b, 3u) != 0;
+                    if (memcmp(second + dest, expected, 3u)) valid = 0;
+                }
+            }
+            if (!valid || !overlap) { free(patterns); goto cleanup; }
+            /* The fluxcage field is drawn after the ordinary explosion,
+             * regardless of its position in the Thing list. */
+            expanded[old_size + 2] = 0xb2u;
+            expanded[old_size + 6] = 0x80u;
+            if (!csb_v22_fmtowns_explosion_pattern_fill(
+                    graphics, graphics_size, palette, 0, 80,
+                    87 + (int)(((runtime->tick_count >> 6) + 1u) & 3u),
+                    (int)((runtime->tick_count + 17u) & 63u),
+                    patterns, PATTERN_BYTES, &pw, &ph) ||
+                !csb_v22_fmtowns_fluxcage_fill(
+                    graphics, graphics_size, palette,
+                    (int)((runtime->tick_count >> 1) & 1u),
+                    (int)(runtime->tick_count & 31u),
+                    patterns + PATTERN_BYTES, PATTERN_BYTES) ||
+                !csb_v22_gl_viewport_draw(
+                    &viewport, profile, runtime, initial_palette,
+                    view_projection, second, pixels, WIDTH * 4,
+                    &viewport_quads)) valid = 0;
+            if (valid) for (int y = 0; y < HEIGHT; ++y)
+                for (int x = 0; x < WIDTH; ++x) {
+                    size_t p = ((size_t)(y * 136 / HEIGHT) * 224u +
+                                (size_t)(x * 224 / WIDTH)) * 4u;
+                    size_t dest = ((size_t)y * WIDTH + (size_t)x) * 4u;
+                    const uint8_t *field = patterns + PATTERN_BYTES + p;
+                    const uint8_t *fire = patterns + p;
+                    const uint8_t *expected = field[3] ? field :
+                        fire[3] ? fire : saved + dest;
+                    if (memcmp(second + dest, expected, 3u)) valid = 0;
+                }
+            free(patterns);
+            if (!valid) goto cleanup;
+            expanded[old_size + 2] = 0x80u;
+            expanded[old_size + 6] = 0xb3u;
+            if (csb_v22_gl_viewport_draw(
+                    &viewport, profile, runtime, initial_palette,
+                    view_projection, second, pixels, WIDTH * 4,
+                    &viewport_quads)) goto cleanup;
+            printf("CSB V2.2 F31 D0C ordered overlapping patterns: overlap=%zu later-unsupported=rejected\n",
+                   overlap);
+        }
         group_record[0] = old_next[0];
         group_record[1] = old_next[1];
         dungeon.thing_type_counts[15] = old_count;
@@ -3518,8 +3847,66 @@ int main(int argc, char **argv)
                 view_projection, second, pixels, WIDTH * 4,
                 &viewport_quads) || memcmp(saved, second, pixels)) goto cleanup;
         runtime->party_x = runtime->party_state.PartyMapX = 2;
-        printf("CSB V2.2 F31 D0C pattern overlay: fire=%zu spell=%zu poison=%zu smoke=%zu fluxcage=rejected restored=yes\n",
+        printf("CSB V2.2 F31 D0C pattern overlay: fire=%zu spell=%zu poison=%zu smoke=%zu fluxcage=drawn restored=yes\n",
                d0c_changed, d0c_other[0], d0c_other[1], d0c_other[2]);
+    }
+    {
+        int level = runtime->current_level;
+        int offset = dungeon.level_offsets[level] +
+            runtime->party_x * dungeon.level_heights[level] + runtime->party_y;
+        uint8_t original;
+        uint8_t palette[256][3] = {{0}};
+        uint8_t *field = NULL;
+        const uint8_t *graphics = profile->fmtowns_graphics_bytes
+            ? profile->fmtowns_graphics_bytes : profile->media_graphics_bytes;
+        size_t graphics_size = profile->fmtowns_graphics_bytes
+            ? profile->fmtowns_graphics_size : profile->media_graphics_size;
+        if (offset < 0 || offset >= dungeon.raw_size ||
+            !(field = (uint8_t *)malloc(224u * 136u * 4u))) goto cleanup;
+        original = dungeon.raw_data[offset];
+        memcpy(palette, initial_palette, 16u * 3u);
+        dungeon.raw_data[offset] = 0x20u;
+        if (!csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+                initial_palette, view_projection, first, pixels, WIDTH * 4,
+                &viewport_quads)) {
+            dungeon.raw_data[offset] = original; free(field); goto cleanup;
+        }
+        for (int flags = 0; flags < 4; ++flags) {
+            dungeon.raw_data[offset] = (uint8_t)(0xa0u | (unsigned)flags << 2);
+            if (!csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+                    initial_palette, view_projection, second, pixels, WIDTH * 4,
+                    &viewport_quads)) {
+                dungeon.raw_data[offset] = original; free(field); goto cleanup;
+            }
+            if (flags != 3) {
+                if (memcmp(first, second, pixels)) {
+                    dungeon.raw_data[offset] = original; free(field); goto cleanup;
+                }
+            } else {
+                if (!csb_v22_fmtowns_teleporter_fill(graphics, graphics_size,
+                        (const uint8_t (*)[3])palette,
+                        (int)((runtime->tick_count >> 1) & 1u),
+                        (int)((runtime->tick_count + 1u) & 31u),
+                        field, 224u * 136u * 4u)) {
+                    dungeon.raw_data[offset] = original; free(field); goto cleanup;
+                }
+                for (int y = 0; y < HEIGHT; ++y)
+                    for (int x = 0; x < WIDTH; ++x) {
+                        size_t p = ((size_t)(y * 136 / HEIGHT) * 224u +
+                                    (size_t)(x * 224 / WIDTH)) * 4u;
+                        size_t d = ((size_t)y * WIDTH + (size_t)x) * 4u;
+                        const uint8_t *expected = field[p + 3u] ?
+                            field + p : first + d;
+                        if (memcmp(second + d, expected, 3u)) {
+                            dungeon.raw_data[offset] = original;
+                            free(field); goto cleanup;
+                        }
+                    }
+            }
+        }
+        dungeon.raw_data[offset] = original;
+        free(field);
+        puts("CSB V2.2 D0C teleporter: open-visible=field other-flags=corridor");
     }
     {
         uint8_t *expanded, *group_record;

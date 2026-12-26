@@ -4108,3 +4108,34 @@ natural runtime event and a matched emulator capture before claiming parity.
   F31 gameplay and a matched emulator pose. Their isolated original-media
   GPU frames now match the C001 spell aspect in world and D0C views;
   event timing, ordering, and live M11 presentation remain open.
+
+- Compare natural overlapping D0C events with an original emulator frame.
+  The isolated 3D path now composites multiple source patterns in Thing
+  list order, with full-frame EN/JP original-media and Mesa checks. Original
+  render RNG phase and live M11 presentation remain open.
+
+- Connect the indexed F31 page handoff to the M11 present path. The isolated
+  bridge verifies both DAC banks and preserves the source HUD. Verify live
+  palette selection, session lifetime and presentation switching with EN/JP.
+
+- Compare additional FM Towns animation frames and timing with Tsugaru.
+  The final TITLE frame matches one capture after RGB8 palette expansion.
+  Dungeon and interactive menu parity remain open.
+
+- Calibrate the V2.2 camera field of view against a matched original frame.
+  The indexed bridge now uses the dungeon aperture aspect ratio.
+
+- Wire the CSB render-thread presenter into M11 when the shared viewport
+  ownership window is available. The presenter covers bridge lifetime and
+  fallback, but the live launch and presentation switches remain unverified.
+
+- Investigate the single logical bottom-right pixel differing in the
+  Japanese F31 switch capture and verify interactive language transitions.
+
+- Compare natural C15 attack-dependent world effect sizes with a matched
+  emulator frame. The isolated 3D path now applies the F31 source scale ratio.
+
+- Extend F31 fluxcage fields beyond D0C with source zone masks and
+  correct square ordering. Verify endgame suppression and original
+  render RNG phase against matched emulator frames. The isolated D0C
+  field and mixed overlay order now pass original-media GPU checks.

@@ -126,15 +126,15 @@ static void test_f31_native_palette(void) {
         palette[i].g = (uint8_t)(15u - i);
         palette[i].b = (uint8_t)(i ^ 5u);
     }
-    /* F8292 stores component << 2; ANIMTOWN F2261 outputs it << 2
-     * again. The EGB byte is therefore nibble << 4, including 0xf0. */
+    /* F8292/F2261 send the high bits to EGB. Tsugaru displays
+     * the 4-bit components expanded to the full host RGB8 range. */
     csb_v1_fmtowns_anm_palette_rgb8(palette, rgb8);
     for (unsigned i = 0; i < 256; ++i) {
         unsigned n = i & 15u;
-        ASSERT(rgb8[i][0] == n * 16u &&
-               rgb8[i][1] == (15u - n) * 16u &&
-               rgb8[i][2] == (n ^ 5u) * 16u,
-               "F31 F2261 preserves native EGB component values");
+        ASSERT(rgb8[i][0] == n * 17u &&
+               rgb8[i][1] == (15u - n) * 17u &&
+               rgb8[i][2] == (n ^ 5u) * 17u,
+               "F31 ANM palette expands to host RGB8");
     }
 }
 
