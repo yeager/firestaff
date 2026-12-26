@@ -2,6 +2,17 @@
 
 - Admit the exact T448 Modern side-wall trial behind explicit settings,
   with source-writer guards and byte-exact CPU fallback on GPU failure.
+- Avoid repeated CSB GL context creation after a failed attempt while
+  retaining the source presentation fallback.
+
+- Compose combined inner D3 CSB teleporters in source order for clear
+  foreground corridors, verified with original-media GPU probes.
+
+- Compose paired D3 side teleporters in the guarded CSB F31 3D viewport.
+  Original-media GPU checks cover clear foreground corridors.
+
+- Compose paired outer D3 CSB teleporter fields in the guarded F31 3D
+  viewport. Original-media GPU checks cover empty foreground corridors.
 
 - Route CSB F31 V2.2 selection to the live OpenGL viewport when built.
   Other editions retain V2.1. Interactive parity remains under verification.

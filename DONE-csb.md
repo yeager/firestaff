@@ -1,3 +1,34 @@
+## CSB 3D context fallback
+
+A failed F31 GL context creation now retains the indexed fallback without
+repeatedly opening hidden windows. A new scale, profile or presentation
+session permits another attempt. The focused retry test distinguishes
+context failure from a rejected scene with an existing context. Original
+F31 English and Japanese real-SDL presentation probes also passed.
+
+## CSB combined inner D3 teleporters
+
+F31 3D composes D3L, D3R and D3C in F0116/F0117/F0118 order when
+foreground corridors are clear. The original-media GPU probe passed in
+English and Japanese, including rejection of a nearer wall. English also
+passed under Mesa. Mixed field types, exact RNG cadence and foreground
+occlusion remain open.
+
+## CSB paired inner D3 side teleporters
+
+F31 3D now composites D3L and D3R in F0116/F0117 order when the
+foreground is clear. The original-media GPU probe passed in English and
+Japanese, with a nearer-wall rejection. English also passed under Mesa.
+Mixed field types and foreground occlusion remain unverified.
+
+## CSB paired outer D3 teleporters
+
+The F31 3D viewport now composes both outer D3 teleporter masks in
+F0676/F0677 order when nearer squares are empty corridors. The focused
+original-media GPU probe passed for English and Japanese, including a
+foreground-wall rejection. The English software OpenGL run also passed.
+Mixed inner fields, foreground occlusion and exact source RNG remain open.
+
 ## CSB F31 3D launch selection
 
 The launcher admits V2.2 for matched F31 English and Japanese editions

@@ -80860,3 +80860,11 @@ if(BUILD_TESTING)
         ${CMAKE_CURRENT_SOURCE_DIR}/include ${CMAKE_CURRENT_SOURCE_DIR})
     add_test(NAME csb_f31_3d_launch_gate COMMAND test_csb_f31_3d_launch_gate)
 endif()
+
+if(BUILD_TESTING AND TARGET firestaff_csb_v22_gpu)
+    add_executable(test_m11_csb_v22_present_retry
+        tests/test_m11_csb_v22_present_retry.c src/engine/m11_csb_v22_present.c)
+    target_include_directories(test_m11_csb_v22_present_retry PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include ${CMAKE_CURRENT_SOURCE_DIR})
+    add_test(NAME m11_csb_v22_present_retry COMMAND test_m11_csb_v22_present_retry)
+endif()
