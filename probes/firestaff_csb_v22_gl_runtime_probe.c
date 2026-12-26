@@ -1516,6 +1516,56 @@ int main(int argc, char **argv)
                     SDL_GL_GetCurrentContext() == context;
             }
         }
+        if (composed) {
+            CSB_V22_GLPresenter presenter = {0};
+            uint8_t page[320 * 200], palette[256][3] = {{0}};
+            memset(page, 0, sizeof(page));
+            memcpy(palette, initial_palette, sizeof(initial_palette));
+            memset(frame, 0x5a, frame_bytes);
+            memset(bridged, 0x5a, frame_bytes);
+            composed = !csb_v22_gl_presenter_draw(
+                    &presenter, 0, 2, 0, profile, runtime, palette,
+                    initial_palette, page, sizeof(page), 320, bridged,
+                    frame_bytes, FRAME_W * 4, &viewport_quads) &&
+                !presenter.bridge.session.state &&
+                memcmp(frame, bridged, frame_bytes) == 0 &&
+                csb_v22_gl_frame_bridge_draw_indexed(
+                    &bridge, profile, runtime, palette, initial_palette,
+                    page, sizeof(page), 320, frame, frame_bytes,
+                    FRAME_W * 4, &viewport_quads) &&
+                csb_v22_gl_presenter_draw(
+                    &presenter, 1, 2, 1, profile, runtime, palette,
+                    initial_palette, page, sizeof(page), 320, bridged,
+                    frame_bytes, FRAME_W * 4, &viewport_quads) &&
+                memcmp(frame, bridged, frame_bytes) == 0;
+            if (composed) {
+                void *session = presenter.bridge.session.state;
+                composed = csb_v22_gl_presenter_draw(
+                    &presenter, 1, 2, 0, profile, runtime, palette,
+                    initial_palette, page, sizeof(page), 320, bridged,
+                    frame_bytes, FRAME_W * 4, &viewport_quads) &&
+                    presenter.bridge.session.state == session &&
+                    memcmp(frame, bridged, frame_bytes) == 0;
+                palette[0][0] = 64;
+                composed = composed && !csb_v22_gl_presenter_draw(
+                    &presenter, 1, 2, 0, profile, runtime, palette,
+                    initial_palette, page, sizeof(page), 320, bridged,
+                    frame_bytes, FRAME_W * 4, &viewport_quads) &&
+                    memcmp(frame, bridged, frame_bytes) == 0;
+                palette[0][0] = initial_palette[0][0];
+                composed = composed && csb_v22_gl_presenter_draw(
+                    &presenter, 1, 1, 1, profile, runtime, palette,
+                    initial_palette, page, sizeof(page), 320, bridged,
+                    frame_bytes, FRAME_W * 4, &viewport_quads) &&
+                    presenter.bridge.scale == 1;
+                composed = composed && !csb_v22_gl_presenter_draw(
+                    &presenter, 0, 1, 0, profile, runtime, palette,
+                    initial_palette, page, sizeof(page), 320, bridged,
+                    frame_bytes, FRAME_W * 4, &viewport_quads) &&
+                    !presenter.bridge.session.state;
+            }
+            csb_v22_gl_presenter_close(&presenter);
+        }
         csb_v22_gl_frame_bridge_close(&bridge);
         free(view);
         free(frame);

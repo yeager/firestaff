@@ -4,6 +4,14 @@
 #include <stdlib.h>
 #include <string.h>
 
+/* Check the final row without overflowing size_t on 32-bit hosts. */
+static int buffer_has_rows(size_t size, int stride, int rows, size_t row_bytes)
+{
+    return rows > 0 && stride > 0 && (size_t)stride >= row_bytes &&
+        size >= row_bytes &&
+        (rows == 1 || (size - row_bytes) / (size_t)(rows - 1) >= (size_t)stride);
+}
+
 int csb_v22_gl_frame_bridge_projection(int width, int height,
                                        float out_projection[16])
 {
@@ -75,9 +83,8 @@ int csb_v22_gl_frame_bridge_draw_indexed(
     scale = bridge->scale;
     width = 320 * scale;
     height = 200 * scale;
-    if (output_stride < width * 4 ||
-        output_size < (size_t)(height - 1) * (size_t)output_stride +
-                      (size_t)width * 4u) return 0;
+    if (!buffer_has_rows(output_size, output_stride, height,
+                         (size_t)width * 4u)) return 0;
     for (int color = 0; color < 256; ++color) {
         for (int channel = 0; channel < 3; ++channel) {
             uint8_t value = page_palette_rgb6[color][channel];
@@ -132,9 +139,8 @@ int csb_v22_gl_frame_bridge_draw(
      * destination before drawing, so no temporal GPU frame is consumed. */
     if ((profile->variant_id != CSB_V1_VARIANT_FMTOWNS_EN &&
          profile->variant_id != CSB_V1_VARIANT_FMTOWNS_JA) ||
-        frame_stride < frame_width * 4 ||
-        frame_size < (size_t)(frame_height - 1) *
-                     (size_t)frame_stride + (size_t)frame_width * 4u)
+        !buffer_has_rows(frame_size, frame_stride, frame_height,
+                         (size_t)frame_width * 4u))
         return 0;
     csb_v1_boot_viewport_origin_pc34(profile, &origin_x, &origin_y);
     if (origin_x < 0 || origin_y < 0 ||
@@ -172,4 +178,62 @@ int csb_v22_gl_frame_bridge_set_motion_blur(
 {
     return bridge && csb_v22_gl_session_set_motion_blur(
         &bridge->session, strength);
+}
+
+void csb_v22_gl_presenter_close(CSB_V22_GLPresenter *presenter)
+{
+    if (!presenter) return;
+    csb_v22_gl_frame_bridge_close(&presenter->bridge);
+    memset(presenter, 0, sizeof(*presenter));
+}
+
+int csb_v22_gl_presenter_draw(
+    CSB_V22_GLPresenter *presenter, int modern_enabled, int scale,
+    int discontinuity, const CSB_V1_BootProfile *profile,
+    const CSB_V1_RuntimeProfile *runtime,
+    const uint8_t page_palette_rgb6[256][3],
+    const uint8_t viewport_palette_rgb6[16][3], const uint8_t *source_page,
+    size_t source_size, int source_stride, uint8_t *output_rgba,
+    size_t output_size, int output_stride, int *out_quads)
+{
+    if (!presenter) return 0;
+    /* The F31 source page remains the caller's fallback for Original mode,
+     * unsupported editions and rejected source scenes. */
+    if (!modern_enabled || !profile || !runtime || scale < 1 || scale > 4 ||
+        (profile->variant_id != CSB_V1_VARIANT_FMTOWNS_EN &&
+         profile->variant_id != CSB_V1_VARIANT_FMTOWNS_JA)) {
+        csb_v22_gl_presenter_close(presenter);
+        return 0;
+    }
+    if (presenter->bridge.session.state &&
+        (presenter->profile != profile || presenter->runtime != runtime ||
+         presenter->variant != profile->variant_id ||
+         presenter->graphics != profile->fmtowns_graphics_bytes ||
+         presenter->executable != profile->fmtowns_executable_bytes ||
+         presenter->bridge.scale != scale))
+        csb_v22_gl_presenter_close(presenter);
+    if (!presenter->bridge.session.state) {
+        if (!csb_v22_gl_frame_bridge_open(&presenter->bridge, scale, profile,
+                                          viewport_palette_rgb6)) return 0;
+        presenter->profile = profile;
+        presenter->runtime = runtime;
+        presenter->variant = profile->variant_id;
+        presenter->graphics = profile->fmtowns_graphics_bytes;
+        presenter->executable = profile->fmtowns_executable_bytes;
+    }
+    if (discontinuity &&
+        !csb_v22_gl_frame_bridge_reset_temporal_aa(&presenter->bridge)) {
+        csb_v22_gl_presenter_close(presenter);
+        return 0;
+    }
+    if (!csb_v22_gl_frame_bridge_draw_indexed(
+            &presenter->bridge, profile, runtime, page_palette_rgb6,
+            viewport_palette_rgb6, source_page, source_size, source_stride,
+            output_rgba, output_size, output_stride, out_quads)) {
+        /* Do not reuse temporal samples across a rejected source frame. */
+        if (!csb_v22_gl_frame_bridge_reset_temporal_aa(&presenter->bridge))
+            csb_v22_gl_presenter_close(presenter);
+        return 0;
+    }
+    return 1;
 }

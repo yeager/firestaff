@@ -4124,3 +4124,7 @@ natural runtime event and a matched emulator capture before claiming parity.
 
 - Calibrate the V2.2 camera field of view against a matched original frame.
   The indexed bridge now uses the dungeon aperture aspect ratio.
+
+- Wire the CSB render-thread presenter into M11 when the shared viewport
+  ownership window is available. The presenter covers bridge lifetime and
+  fallback, but the live launch and presentation switches remain unverified.

@@ -54,4 +54,27 @@ int csb_v22_gl_frame_bridge_set_motion_blur(
 
 void csb_v22_gl_frame_bridge_close(CSB_V22_GLFrameBridge *bridge);
 
+/* Render-thread owner for the live presentation. Zero-initialize before use.
+ * The caller closes it before destroying SDL video or replacing source media.
+ * A disabled or rejected frame leaves the caller's output untouched. */
+typedef struct CSB_V22_GLPresenter {
+    CSB_V22_GLFrameBridge bridge;
+    const CSB_V1_BootProfile *profile;
+    const CSB_V1_RuntimeProfile *runtime;
+    const uint8_t *graphics;
+    const uint8_t *executable;
+    int variant;
+} CSB_V22_GLPresenter;
+
+int csb_v22_gl_presenter_draw(
+    CSB_V22_GLPresenter *presenter, int modern_enabled, int scale,
+    int discontinuity, const CSB_V1_BootProfile *profile,
+    const CSB_V1_RuntimeProfile *runtime,
+    const uint8_t page_palette_rgb6[256][3],
+    const uint8_t viewport_palette_rgb6[16][3], const uint8_t *source_page,
+    size_t source_size, int source_stride, uint8_t *output_rgba,
+    size_t output_size, int output_stride, int *out_quads);
+
+void csb_v22_gl_presenter_close(CSB_V22_GLPresenter *presenter);
+
 #endif

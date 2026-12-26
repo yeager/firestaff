@@ -9577,3 +9577,17 @@ different aspect ratio. The original-media GPU probe compares the indexed
 handoff against a direct draw using the aperture projection. EN, JP and
 forced Mesa EN pass. This establishes consistent bridge geometry and
 composition. The V2.2 field of view still requires matched emulator calibration.
+
+## CSB V2.2 render-thread presenter ownership (2026-12-23)
+
+The CSB-only presenter now owns the indexed frame bridge across frames.
+It closes on Original mode, unsupported editions, media or runtime identity
+changes and scale changes. A discontinuity or rejected frame resets temporal
+history. Rejected frames leave the caller's output intact so the source page
+can still be presented. Buffer row validation also avoids size overflow on
+32-bit hosts.
+
+The EN/JP original-media GPU probes and forced Mesa EN verify reuse, source
+fallback, resize, discontinuity and output equality with the direct bridge.
+The presenter remains an integration interface. M11 launch admission and the
+live render-thread hook are still pending.
