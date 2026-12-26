@@ -11,7 +11,7 @@ total across phases 1–3. The existing wall-ornament material gate and full
 DOS New Game gate pass. This verifies the reported pose and phase sequence,
 not every wall graphic or later dungeon scene.
 
-## DM2 DOS physical Escape stays in the dungeon
+## DM2 physical Escape stays in the tested dungeons
 
 The physical Escape key no longer invokes Firestaff's Return to Launcher
 action during active DM2 gameplay. An open character sheet still receives
@@ -21,7 +21,13 @@ step remains in the same live session; the DOS return-to-menu rescan passes
 with explicit Back. A separate normal SDL event-loop regression sends the
 same key sequence after the DOS intro and verifies the party reaches
 `(1,7,N)` while DM2 stays active. The DOS source's exact Escape event
-mapping and other platform routes remain unverified.
+mapping remains unverified.
+
+The bare `--game dm2` AUTO route selects the authenticated FM Towns media
+from this machine's complete local corpus. Its normal SDL loop now also
+checks Escape followed by a forward step after the source title and New Game;
+the party remains active at `(1,7,N)`. This covers the reported direct CLI
+launch shape; Amiga and Macintosh Escape routes remain unverified.
 
 ## DM2 DOS already defeated hero wound consumption
 

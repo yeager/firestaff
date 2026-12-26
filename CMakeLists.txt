@@ -5241,8 +5241,8 @@ if(BUILD_TESTING)
         # The normal M12 -> Towns TWANIM -> New Game route is intentionally
         # paced by the original Timer-A clock instead of boot-probe fast-forward.
         # The complete authentic-media route, including cold/warm scan-cache
-        # verification, took 390 seconds locally; leave headroom for CI runners.
-        TIMEOUT 600
+        # verification and the direct Escape check, took 562 seconds locally.
+        TIMEOUT 900
     )
     add_test(
         NAME dm2_unsupported_platform_cli
