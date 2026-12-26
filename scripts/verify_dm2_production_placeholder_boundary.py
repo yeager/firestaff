@@ -190,11 +190,17 @@ def verify(repo: Path) -> list[str]:
         errors.append(
             "M11 DM2 dialogue owner census changed: expected one boot-panel "
             f"call, found {dialogue_owner_calls}")
+    # The DOS sound dialog owns two additional bounded CHARSHEET labels.
+    # Check their source indices as well as the total number of calls.
     item_text_calls = m11.count("dm2_v1_query_gdat_text_receipt(")
-    if item_text_calls != 1:
+    sound_labels = (
+        "bank ? 0x3d : 0x29, &text)",
+        "bank ? 0x3c : 0x28, &text)",
+    )
+    if item_text_calls != 3 or not all(label in m11 for label in sound_labels):
         errors.append(
-            "M11 DM2 item-text owner census changed: expected one bounded "
-            f"GDAT receipt call, found {item_text_calls}")
+            "M11 DM2 bounded GDAT text census changed: expected one item "
+            f"weight and two sound dialog calls, found {item_text_calls}")
     if "m11_draw_dm2_save_dialogue_panel(" not in m11:
         errors.append("M11 DM2 save-dialogue consumer is missing")
     # The source-owned panel is drawn during the startup save selector and
