@@ -2321,6 +2321,7 @@ static struct {
     int allowInscriptions;
     uint8_t pixels[224u * 136u];
     uint8_t bevel[224u * 136u];
+    uint8_t manacleOnWall[224u * 136u];
 } s_m11_dm1_modern_wall_ornaments;
 
 static void m11_dm1_modern_wall_color_pixel(const M11_GameViewState *state,
@@ -2333,6 +2334,7 @@ static void m11_dm1_modern_wall_color_pixel(const M11_GameViewState *state,
         size_t at = (size_t)y * 224u + (size_t)x;
         s_m11_dm1_modern_wall_ornaments.pixels[at] = (uint8_t)(pixel + 1u);
         s_m11_dm1_modern_wall_ornaments.bevel[at] = 255u;
+        s_m11_dm1_modern_wall_ornaments.manacleOnWall[at] = 0u;
     }
 }
 
@@ -72195,11 +72197,21 @@ static void m11_pc_ornament_blit(void* user, const void* source, void* destinati
             /* ReDMCSB DUNVIEW.C F0107:3608-3717 sends the selected wall
              * ornament through F0791/F0132. Record its opaque raster writes
              * after source scaling, palette mapping, clipping and flip. */
+            int captured = s_m11_dm1_modern_wall_ornaments.owner == r->state &&
+                xyz[0] + x >= 0 && xyz[0] + x < 224 &&
+                xyz[1] + y >= 0 && xyz[1] + y < 136;
+            if (captured) {
+                size_t at = (size_t)(xyz[1]+y)*224u + (size_t)(xyz[0]+x);
+                /* Save only full-size G332 writes directly over masonry,
+                 * before F0132 ownership replaces the previous writer. */
+                s_m11_dm1_modern_wall_ornaments.manacleOnWall[at] =
+                    r->slot->graphicIndex == 332u && r->slot->width == 92 &&
+                    r->slot->height == 52 && r->width == 92 && r->height == 52 &&
+                    s_m11_dm1_modern_static_ownership.pixels[at] == 1u;
+            }
             m11_dm1_modern_static_object_pixel(r->state, xyz[0] + x,
                                                 xyz[1] + y);
-            if (s_m11_dm1_modern_wall_ornaments.owner == r->state &&
-                xyz[0] + x >= 0 && xyz[0] + x < 224 &&
-                xyz[1] + y >= 0 && xyz[1] + y < 136) {
+            if (captured) {
                 if (pixel >= 16u) s_m11_dm1_modern_wall_ornaments.invalid = 1;
                 else {
                     size_t at = (size_t)(xyz[1]+y)*224u + (size_t)(xyz[0]+x);
@@ -107864,6 +107876,51 @@ static int m11_dm1_modern_static_page_current(const M11_GameViewState *state)
         s_m11_dm1_modern_static_ownership.partyY == state->world.party.mapY &&
         s_m11_dm1_modern_static_ownership.direction == state->world.party.direction &&
         s_m11_dm1_modern_static_ownership.gameTick == state->world.gameTick;
+}
+
+void M11_GameView_ResolveDm1ModernManacleEdges(
+    const M11_GameViewState *state, const uint8_t *owner,
+    const uint16_t *material, uint8_t *rgba, int scale)
+{
+    if (!owner || !material || !rgba || scale < 4 || scale > 12 || (scale & 1) ||
+        !m11_dm1_modern_static_page_current(state) ||
+        state->presentationMode != M12_PRESENTATION_V22_MODERN ||
+        s_m11_dm1_modern_wall_ornaments.owner != state ||
+        s_m11_dm1_modern_wall_ornaments.invalid ||
+        !m11_dm1_english_input_identity(state)) return;
+    int width = 224 * scale;
+    const uint8_t *ornament = s_m11_dm1_modern_wall_ornaments.pixels;
+    const uint8_t *eligible = s_m11_dm1_modern_wall_ornaments.manacleOnWall;
+    for (int y = 1; y < 135; ++y) for (int x = 1; x < 223; ++x) {
+        int at = y * 224 + x;
+        if (!ornament[at] || !eligible[at] || owner[at]) continue;
+        for (int dy = -1; dy <= 1; dy += 2) for (int dx = -1; dx <= 1; dx += 2) {
+            /* Only round convex corners with three surviving wall neighbours.
+             * The two axial samples are read-only and cannot be another
+             * ornament, a door or an unclassified later writer. */
+            if (owner[at+dx] != 1u || owner[at+dy*224] != 1u ||
+                owner[at+dy*224+dx] != 1u) continue;
+            int edgeX = (x + (dx > 0)) * scale - (dx > 0);
+            int edgeY = (y + (dy > 0)) * scale - (dy > 0);
+            if (material[(edgeY+dy)*width + edgeX+dx] != 0u) continue;
+            /* Clip half a source pixel diagonally with a one-pixel
+             * transition. Retain at least 1/8 ornament at every sample. */
+            for (int j = 0; j < scale/2; ++j) for (int i = 0; i < scale/2; ++i) {
+                int weight = 4 * scale - 8 * (i + j) - 4;
+                if (weight <= 0) continue;
+                if (weight > 7) weight = 7;
+                int dst = (edgeY - dy*j) * width + edgeX - dx*i;
+                int a = dst + dx * (i + 1);
+                int b = dst + dy * (j + 1) * width;
+                if (material[dst] != 12u || material[a] || material[b]) continue;
+                for (int c = 0; c < 3; ++c) {
+                    int wall = (rgba[4*a+c] + rgba[4*b+c] + 1) / 2;
+                    rgba[4*dst+c] = (uint8_t)((rgba[4*dst+c] * (8-weight) +
+                                               wall * weight + 4) / 8);
+                }
+            }
+        }
+    }
 }
 
 int M11_GameView_CopyDm1ModernWallBevel(

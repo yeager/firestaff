@@ -1,3 +1,9 @@
+## Modern manacle edges
+
+The full-size PC34 G332 outline now softens inward on verified wall
+corners. Map 4 (28, 10) facing east passed the original-media CPU and
+GL ownership probe. The 4× comparison changed only 444 corner samples.
+
 ## Modern wall manacles
 
 Verified original PC34 G332 at map 4 (28, 10) facing east. CPU and GL

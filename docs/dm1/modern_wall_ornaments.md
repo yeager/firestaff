@@ -64,3 +64,14 @@ The original-media wall probe includes a controlled fully lit view on
 map 4 at (28, 10) facing east. It checks all 1,618 opaque source pixels,
 414 metal samples and 721 timber samples. The GPU probe checks both
 backends at the native 896×544 viewport against the expected normals.
+
+For full-size G332, both backends finish with the same inward-only
+corner filter after tone mapping. An eligible source sample must have
+replaced a wall directly, remain an ornament at presentation and have
+three wall neighbours on the exposed corner. The filter samples RGB
+from the two adjacent wall edges only after native material checks.
+It preserves the central samples and at least one eighth of each
+corner sample's original color. No alpha, material, depth or source
+framebuffer changes are made. A 4× source-scale probe checks 444
+affected samples at 148 convex corners and rejects stale frames,
+Original mode, unknown neighbours and competing native materials.

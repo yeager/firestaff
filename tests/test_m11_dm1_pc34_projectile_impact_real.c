@@ -771,6 +771,51 @@ static int probe_wall_temporal_samples(const uint8_t *rgba)
     return result[0]>0.01f&&result[1]<0.0001f;
 }
 
+/* Use contrasting color sentinels on the authentic F0107 ownership
+ * page. No viewport writes are permitted outside the ornament. */
+static int probe_manacle_edges(M11_GameViewState *s,const uint8_t *owner,
+                               const uint8_t *ornament)
+{
+    enum { width=896, height=544, count=width*height };
+    static uint16_t ids[count];
+    static uint8_t pixels[count*4];
+    static const uint8_t unknown[224*136]={0};
+    int oldMode=s->presentationMode;
+    for(int pass=0;pass<6;++pass){
+        for(int i=0;i<count;++i){
+            int at=(i/width/4)*224+(i%width)/4;
+            int on=ornament[4*at+3]!=0;
+            ids[i]=on?(pass==1?6u:12u):(pass==2?2u:0u);
+            memset(pixels+4*i,on?80:0,3);
+            pixels[4*i+3]=219;
+        }
+        s->presentationMode=pass==3?M12_PRESENTATION_V1_ORIGINAL:
+            M12_PRESENTATION_V22_MODERN;
+        if(pass==4)++s->world.gameTick;
+        M11_GameView_ResolveDm1ModernManacleEdges(s,pass==5?unknown:owner,
+                                                 ids,pixels,4);
+        if(pass==4)--s->world.gameTick;
+        s->presentationMode=oldMode;
+        unsigned changed=0;
+        for(int i=0;i<count;++i){
+            int x=i%width,y=i/width,at=(y/4)*224+x/4;
+            int on=ornament[4*at+3]!=0;
+            int value=pixels[4*i];
+            if(pixels[4*i+3]!=219||pixels[4*i+1]!=value||
+               pixels[4*i+2]!=value)return 0;
+            if(value==(on?80:0))continue;
+            int dx=x%4<2?-1:1,dy=y%4<2?-224:224;
+            if(pass||!on||x<4||x>=width-4||y<4||y>=height-4||
+               owner[at+dx]!=1||owner[at+dy]!=1||owner[at+dx+dy]!=1||
+               (x%4!=0&&x%4!=3&&y%4!=0&&y%4!=3)||
+               (value!=10&&value!=40))return 0;
+            ++changed;
+        }
+        if(changed!=(pass?0u:444u))return 0;
+    }
+    return 1;
+}
+
 static int probe_wall_ornaments(M11_GameViewState *s)
 {
     static uint8_t rgba[224u*136u*4u], owner[224u*136u];
@@ -828,7 +873,8 @@ static int probe_wall_ornaments(M11_GameViewState *s)
             ++s->world.gameTick;
             int stale=M11_GameView_CopyDm1ModernWallBevel(s,bevel,sizeof(bevel));
             --s->world.gameTick;
-            if(stale||raised!=414u||!sloped||!timber)return 0;
+            if(stale||raised!=414u||!sloped||!timber||
+               !probe_manacle_edges(s,owner,rgba))return 0;
             fprintf(stderr,"G332 raised=%u sloped=%u timber=%u\n",raised,sloped,timber);
         }
         if(pose==3) {

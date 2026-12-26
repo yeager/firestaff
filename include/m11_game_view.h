@@ -3888,6 +3888,11 @@ int M11_GameView_CopyDm1ModernProgressiveOwnership(
 int M11_GameView_CopyDm1ModernWallOrnamentsRgba(
     const M11_GameViewState *state, uint8_t *rgba, size_t capacity,
     unsigned int *outOpaqueCount);
+/* Shared post-tonemap pass. Owner is 224x136. Material and RGBA are
+ * contiguous at the supplied integer scale, after full mask validation. */
+void M11_GameView_ResolveDm1ModernManacleEdges(
+    const M11_GameViewState *state, const uint8_t *owner,
+    const uint16_t *material, uint8_t *rgba, int scale);
 /* Returns true only for a current source page with visible G332 relief. */
 int M11_GameView_CopyDm1ModernWallBevel(
     const M11_GameViewState *state, uint8_t *bevel, size_t capacity);

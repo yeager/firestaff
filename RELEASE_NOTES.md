@@ -11,6 +11,9 @@
 
 - Separate the Modern DM1 Rockpile’s moving stones and timber during
   its lightning attack.
+- Soften stair-step edges on full-size wall manacles in Modern DM1
+  wherever the original wall remains visible beside them.
+
 - Give the front-facing DM1 manacles raised fittings and keep stone
   joints off their wooden backing in supported Modern PC34 views.
 
