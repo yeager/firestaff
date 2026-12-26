@@ -57,7 +57,8 @@ int csb_v22_source_environment_prefilter(
         environment_count < CSB_V22_ENV_FLOATS ||
         output_count < CSB_V22_ENV_PREFILTER_FLOATS) return 0;
     for (x = 0; x < CSB_V22_ENV_FLOATS; ++x)
-        if (!isfinite(environment_rgb[x]) || environment_rgb[x] < 0.0f)
+        if (!isfinite(environment_rgb[x]) || environment_rgb[x] < 0.0f ||
+            environment_rgb[x] > CSB_V22_ENV_MAX_RADIANCE)
             return 0;
     memcpy(next, environment_rgb, CSB_V22_ENV_FLOATS * sizeof(float));
     for (level = 1; level < CSB_V22_ENV_PREFILTER_LEVELS; ++level) {

@@ -3,8 +3,12 @@
 - Return to the host launcher after a DOS DM2 party wipe. The native
   save-load offer and restart remain unbound.
 
+- Add an optional generated dungeon HDR lighting study to CSB V2.2.
+  The source-derived lighting remains available as a fallback.
+
 - Allow Back to return to the launcher from the provisional DM2 all-dead
   screen. The original DOS restart sequence remains unverified.
+
 
 - Add an opt-in CSB V2.2 OpenGL preview of the shared dungeon PBR study.
   Original presentation and source cutouts remain unchanged.

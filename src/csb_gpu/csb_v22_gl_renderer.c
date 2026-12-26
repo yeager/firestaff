@@ -760,7 +760,7 @@ int csb_v22_gl_renderer_update_materials(
         return 0;
     for (i = 0; i < CSB_V22_ENV_FLOATS; ++i)
         if (!isfinite(environment_rgb[i]) || environment_rgb[i] < 0.0f ||
-            environment_rgb[i] > 1.0f) return 0;
+            environment_rgb[i] > CSB_V22_ENV_MAX_RADIANCE) return 0;
     for (slot = 0; slot < CSB_V22_ENV_CACHE_SLOTS; ++slot)
         if (state->environment_cache_valid[slot] &&
             memcmp(state->environment_cache[slot], environment_rgb,

@@ -6,6 +6,7 @@
 #define CSB_V22_ENV_WIDTH 64
 #define CSB_V22_ENV_HEIGHT 32
 #define CSB_V22_ENV_FLOATS (CSB_V22_ENV_WIDTH * CSB_V22_ENV_HEIGHT * 3)
+#define CSB_V22_ENV_MAX_RADIANCE 64.0f
 #define CSB_V22_ENV_PREFILTER_LEVELS 6
 #define CSB_V22_ENV_PREFILTER_FLOATS \
     (CSB_V22_ENV_FLOATS + CSB_V22_ENV_FLOATS / 4 + \
@@ -19,6 +20,12 @@ int csb_v22_source_environment_build(
     const uint8_t *albedo_rgba, size_t albedo_size,
     const CSB_V22_AtlasRect rects[CSB_V22_F31_SURFACE_COUNT],
     float *output_rgb, size_t output_count);
+
+/* Load the generated 256x128 little-endian RGB PFM lighting study and
+ * solid-angle average it into the renderer's bounded 64x32 environment.
+ * The destination is unchanged on invalid input. */
+int csb_v22_source_environment_load_pfm(
+    const char *path, float *output_rgb, size_t output_count);
 
 /* Cosine-convolve a linear equirectangular source environment. The output
  * stores irradiance divided by pi, ready for a Lambertian diffuse BRDF. */
