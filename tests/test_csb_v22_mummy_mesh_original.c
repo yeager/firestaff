@@ -164,6 +164,13 @@ static int check_edition(const char *graphics_path, const char *executable_path,
                         (az*bx-ax*bz)*q->normal[1] +
                         (ax*by-ay*bx)*q->normal[2];
             if (!isfinite(dot) || dot <= 0.0f) goto cleanup;
+            if (quad >= 2) {
+                int x = (int)(q->vertices[0].u * width);
+                int y = (int)(q->vertices[0].v * height);
+                if (x < 0 || x >= width || y < 0 || y >= height ||
+                    rgba[((size_t)y * width + x) * 4u + 3u] != 255u)
+                    goto cleanup;
+            }
         }
         memset(mesh, 0xa5, sizeof(*mesh));
         {

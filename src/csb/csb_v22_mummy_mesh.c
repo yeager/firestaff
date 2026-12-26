@@ -19,6 +19,30 @@ static int tile_opaque(const uint8_t *rgba, int width, int height,
     return 0;
 }
 
+/* A coarse occupied tile can have a transparent center. Side quads
+ * sample a single source texel, so choose the nearest opaque texel rather
+ * than letting the fragment alpha test erase the entire side. */
+static void tile_sample(const uint8_t *rgba, int width, int height,
+                        int x, int y, int tile_w, int tile_h, float *u, float *v)
+{
+    int best = 0x7fffffff, best_x = x, best_y = y;
+    for (int dy = 0; dy < tile_h; ++dy) {
+        for (int dx = 0; dx < tile_w; ++dx) {
+            int sx = 2 * dx + 1 - tile_w;
+            int sy = 2 * dy + 1 - tile_h;
+            int distance = sx * sx + sy * sy;
+            if (opaque(rgba, width, height, x + dx, y + dy) &&
+                distance < best) {
+                best = distance;
+                best_x = x + dx;
+                best_y = y + dy;
+            }
+        }
+    }
+    *u = ((float)best_x + 0.5f) / width;
+    *v = ((float)best_y + 0.5f) / height;
+}
+
 static int add_quad(CSB_V22_MummyMesh *mesh,
                     const float positions[4][3],
                     const float uv[4][2], const float normal[3])
@@ -110,8 +134,9 @@ int csb_v22_mummy_mesh_build(
                 right = left + tile_w * dx;
                 top = 0.9f - y * dy;
                 bottom = top - tile_h * dy;
-                u = ((float)x + tile_w * 0.5f) / width;
-                v = ((float)y + tile_h * 0.5f) / height;
+                /* F0115 supplies the source silhouette. Only the V2.2
+                 * extrusion is coarsened when the quad budget is reached. */
+                tile_sample(rgba, width, height, x, y, tile_w, tile_h, &u, &v);
                 if ((!tile_opaque(rgba, width, height,
                                   x - stride, y, stride) &&
                      !add_edge(&candidate, left, bottom, left, top,

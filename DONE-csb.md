@@ -10101,3 +10101,16 @@ cell ownership alongside both stair orientations. F31E/J bundled GL
 probes passed with AMD and Mesa. The tested door pose now has 79 quads
 instead of 78 because it contains one stair cell. Interactive stair
 appearance and matched emulator captures remain open.
+
+## CSB Modern creature edge texture sampling
+
+Coarse V2.2 silhouette extrusion now chooses the nearest opaque source
+texel within an occupied tile for side-face color. Previously a tile
+with a transparent center could lose its entire side to the alpha test.
+The front and back source masks remain unchanged.
+
+The registered CTest checkerboard regression fails with the previous
+code and passes with the correction. The original F31E/J test checks opaque side samples
+and winding across 78 aspects per edition. This verifies texture
+ownership for bounded meshes. Interactive close-up inspection remains
+open, and coarse extrusion is still an interpretation of the source art.
