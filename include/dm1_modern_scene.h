@@ -151,6 +151,7 @@ typedef struct Dm1ModernScene {
     float pointLightColor[3];
     float pointLightIntensity;
     float pointLightRadius;
+    int pointLightPhysical; /* Inverse-square attenuation with a smooth radius cutoff. */
     float pointShadowSoftnessRadians; /* Optional 3-tap angular penumbra approximation. */
     float primitiveContactShadowStrength; /* Optional soft 2.5D floor shadow; 0 disables. */
     float creatureMeshDetailStrength; /* Optional procedural mesh normal/roughness detail, 0 disables. */

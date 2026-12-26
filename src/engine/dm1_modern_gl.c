@@ -275,7 +275,7 @@ static const char fragment_shader[]=
  "layout(location=0) out vec4 hdrColor; layout(location=1) out uint materialId;\n"
  "layout(location=2) out vec4 worldNormal; layout(location=3) out vec2 motionVelocity;\n"
  "uniform vec3 lightDirection; uniform vec3 lightColor; uniform float lightIntensity;\n"
- "uniform vec3 pointPosition; uniform vec3 pointColor; uniform float pointIntensity; uniform float pointRadius;\n"
+ "uniform vec3 pointPosition; uniform vec3 pointColor; uniform float pointIntensity; uniform float pointRadius; uniform int pointPhysical;\n"
  "uniform vec3 environmentColor; uniform vec2 cameraXZ;\n"
  "uniform vec3 atmosphereColor; uniform float atmosphereDensity;\n"
  "uniform float atmosphereHeightFalloff; uniform float atmosphereMaxOpacity;\n"
@@ -356,6 +356,10 @@ static const char fragment_shader[]=
  " vec3 pointVector=pointPosition-vWorldPosition; float pointDistance=length(pointVector);\n"
  " if(pointIntensity>0.0&&pointRadius>0.0&&pointDistance>0.0001&&pointDistance<pointRadius){\n"
  " float falloff=1.0-pointDistance/pointRadius;\n"
+ " float attenuation=falloff*falloff;\n"
+ " if(pointPhysical!=0){float ratio=pointDistance/pointRadius;\n"
+ " float window=1.0-ratio*ratio*ratio*ratio;\n"
+ " attenuation=window*window/max(pointDistance*pointDistance,0.0625);}\n"
  " vec2 radial=vWorldPosition.xz-pointPosition.xz;\n"
  " float angle=atan(radial.y,radial.x)/6.2831853+0.5;\n"
  " float softness=clamp(pointShadowSoftness,0.0,0.12)/6.2831853;\n"
@@ -374,7 +378,7 @@ static const char fragment_shader[]=
  " vec3 pF=f0+(1.0-f0)*pow(1.0-pVh,5.0);\n"
  " vec3 pSpec=pD*pG*pF/(4.0*nv*pNl+0.0001);\n"
  " linear+=(base*(1.0-metal)/3.14159265+pSpec)*pointColor*\n"
- " pointIntensity*falloff*falloff*pNl*visibility; }\n"
+ " pointIntensity*attenuation*pNl*visibility; }\n"
  " float fog=1.0-exp(-vDepth*0.025); vec3 shaded=mix(linear,environmentColor,fog);\n"
  " if(atmosphereDensity>0.0&&atmosphereMaxOpacity>0.0){\n"
  " float height=clamp(vWorldPosition.y+0.5,0.0,1.5);\n"
@@ -1538,6 +1542,7 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
  uniform3(g,state->program,"pointPosition",scene->pointLightPosition);
  uniform3(g,state->program,"pointColor",scene->pointLightColor);
  uniform1(g,state->program,"pointIntensity",scene->pointLightIntensity);
+ uniform_integer(g,state->program,"pointPhysical",scene->pointLightPhysical!=0);
  uniform1(g,state->program,"pointRadius",scene->pointLightRadius);
  uniform1(g,state->program,"pointShadowSoftness",scene->pointShadowSoftnessRadians);
  uniform3(g,state->program,"environmentColor",scene->environmentColor);

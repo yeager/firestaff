@@ -633,8 +633,14 @@ static void shade(const Dm1ModernScene *s,unsigned id,const float geometryN[3],
     pointDistance>0.0001f&&
     pointDistance<s->pointLightRadius){
   float falloff=1.0f-pointDistance/s->pointLightRadius;
+  float attenuation=falloff*falloff;
+  if(s->pointLightPhysical){
+   float ratio=pointDistance/s->pointLightRadius;
+   float window=1.0f-ratio*ratio*ratio*ratio;
+   attenuation=window*window/fmaxf(pointDistance*pointDistance,0.0625f);
+  }
   unit(point);
-  pointFactor=falloff*falloff*limit(dot(normal,point),0.0f,1.0f)*
+  pointFactor=attenuation*limit(dot(normal,point),0.0f,1.0f)*
       fmaxf(0.0f,s->pointLightIntensity)*
       (pointShadow?point_shadow_visibility(s,pointShadow,position):1.0f);
   if(pointFactor>0.0f){

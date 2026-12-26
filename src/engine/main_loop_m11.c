@@ -3603,6 +3603,26 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     camera.z = view->world.party.mapY + 0.5f;
     camera.yawRadians = (direction - 1) * 1.570796327f;
     camera.fieldOfViewRadians = 1.10f;
+    if (getenv("FIRESTAFF_DM1_MODERN_SOURCE_LOCAL_LIGHT") &&
+        strcmp(getenv("FIRESTAFF_DM1_MODERN_SOURCE_LOCAL_LIGHT"), "1") == 0) {
+        /* ReDMCSB PANEL.C F0337 owns the combined torch and magical light
+         * amount. The local emitter is a Modern presentation approximation. */
+        int light = M11_GameView_GetLightLevel(view);
+        if (light > 0) {
+            float strength = fminf((float)light / 100.0f, 1.0f);
+            float fx = cosf(camera.yawRadians), fz = sinf(camera.yawRadians);
+            scene.pointLightPosition[0] = camera.x + 0.12f * fx - 0.10f * fz;
+            scene.pointLightPosition[1] = 0.15f;
+            scene.pointLightPosition[2] = camera.z + 0.12f * fz + 0.10f * fx;
+            scene.pointLightColor[0] = 1.0f;
+            scene.pointLightColor[1] = 0.72f;
+            scene.pointLightColor[2] = 0.42f;
+            scene.pointLightIntensity = 0.15f * strength;
+            scene.pointLightRadius = 3.0f + 2.0f * strength;
+            scene.pointLightPhysical = 1;
+            scene.pointShadowSoftnessRadians = 0.035f;
+        }
+    }
     camera.previousX = previousMap == mapIndex ? previous.x : camera.x;
     camera.previousZ = previousMap == mapIndex ? previous.z : camera.z;
     camera.previousYawRadians = previousMap == mapIndex ? previous.yawRadians : camera.yawRadians;

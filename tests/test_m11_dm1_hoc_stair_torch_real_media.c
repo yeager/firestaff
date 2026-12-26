@@ -9,6 +9,9 @@
  * charge. */
 
 #include "m11_game_view.h"
+#include "main_loop_m11.h"
+#include "render_sdl_m11.h"
+#include "dm1_v1_viewport_3d_pc34_compat.h"
 #include "menu_startup_m12.h"
 #include "memory_dungeon_dat_pc34_compat.h"
 #include "dm1_v1_dungeon_thing_data_pc34_compat.h"
@@ -300,6 +303,59 @@ int main(void)
 #endif
     printf("ok: authentic HoC wall torch Thing %u picked up, equipped, and carried through stairs with level-one light\n",
         (unsigned)torch);
+#if defined(M11_DM1_TORCH_PC34)
+    if (getenv("FIRESTAFF_TEST_DM1_SOURCE_LOCAL_LIGHT_PROBE")) {
+        static unsigned char baseline[640u * 400u * 4u];
+        uint8_t palette[256][3];
+        int width=0,height=0,changed=0,outside=0;
+        const unsigned char *presented;
+        state.presentationMode=M12_PRESENTATION_V22_MODERN;
+        if (M11_Render_Init(640,400,M11_SCALE_2X)!=M11_RENDER_OK ||
+            !dm1_viewport_3d_build_pc34_indexed_palette_for_map(
+                M11_GameView_GetDungeonPaletteIndex(&state),
+                &state.world.dungeon->maps[state.world.party.mapIndex],palette) ||
+            M11_Render_SetIndexedPaletteRgb6(palette)!=M11_RENDER_OK ||
+            setenv("FIRESTAFF_DM1_MODERN_SOURCE_LOCAL_LIGHT","0",1)) {
+            fputs("FAIL: local light renderer or palette initialization\n",stderr);
+            goto done;
+        }
+        /* Use a controlled corridor pose after the authentic torch pickup.
+         * The carried torch and source light remain unchanged. */
+        state.world.party.mapX=1;
+        state.world.party.mapY=2;
+        state.world.party.direction=3;
+        state.world.party.champions[0].direction=3;
+        state.world.newPartyMapIndex=state.world.party.mapIndex;
+        (void)M11_GameView_AdvanceIdleTick(&state);
+        M11_GameView_Draw(&state,frame,kFrameW,kFrameH);
+        int admitted=M11_MainLoop_TestPresentDm1ModernScene(&state,frame);
+        if (!admitted || !(presented=M11_Render_GetPresentedRGBA(&width,&height)) ||
+            width!=640 || height!=400) {
+            fprintf(stderr,"FAIL: local light baseline at (%d,%d) light=%d\n",
+                state.world.party.mapX,state.world.party.mapY,
+                M11_GameView_GetLightLevel(&state));
+            goto done;
+        }
+        memcpy(baseline,presented,sizeof(baseline));
+        if (setenv("FIRESTAFF_DM1_MODERN_SOURCE_LOCAL_LIGHT","1",1) ||
+            !M11_MainLoop_TestPresentDm1ModernScene(&state,frame) ||
+            !(presented=M11_Render_GetPresentedRGBA(&width,&height))) {
+            fputs("FAIL: local light presentation\n",stderr);
+            goto done;
+        }
+        for(int y=0;y<400;y++)for(int x=0;x<640;x++) {
+            size_t at=((size_t)y*640u+x)*4u;
+            if(memcmp(baseline+at,presented+at,4u)) {
+                if(x<448&&y>=66&&y<338)++changed;
+                else ++outside;
+            }
+        }
+        fprintf(stderr,"SOURCE_LOCAL_LIGHT level=%d changed=%d outside=%d\n",
+            M11_GameView_GetLightLevel(&state),changed,outside);
+        M11_Render_Shutdown();
+        if(!changed||outside)goto done;
+    }
+#endif
     result = 0;
 done:
     M11_GameView_Shutdown(&state);
