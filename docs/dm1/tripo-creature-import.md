@@ -36,7 +36,35 @@ texture distortion or missing geometry. Lower the target when the result
 exceeds 4,096 welded positions. Geometry-only exports have no PBR maps or
 colors to recover. The downstream native shading limitations still apply.
 
-## Convert and verify
+## Four-view Giggler (ID 2)
+
+The registered Giggler uses a textured four-view Tripo export guided by
+Bob rest-pose renders. The full source GLB has 1,999,802 triangles and
+SHA-256 `d351c2db847fb85db74850bb399a159e18162569c65a0b78fb543d5a7410fa18`.
+Set `FULL_GLB` to that private export. Use the Node dependencies above
+and the Python dependencies below. Run once with a fresh intermediate path.
+
+```sh
+node tools/dm1-tripo-lod/prepare.mjs "$FULL_GLB" .codex-scratch/giggler.glb 5000
+python3 tools/import_dm1_tripo_glb.py .codex-scratch/giggler.glb \
+  src/engine/dm1_modern_tripo_giggler.inc --creature 2 --weld-seams \
+  --correct-four-view-giggler --check
+```
+
+The intermediate GLB keeps the three embedded JPEG images byte-for-byte.
+Seam collapses at this reduction can smear textures in a full UV renderer.
+The native table uses corner samples and 2,502 positions with 5,000 triangles.
+The four-view export placed a second face on the rear. The correction
+compresses the rear relief toward an ellipsoid, blends the rear normals and
+brown color, and restores pale eyes, dark mouth and red tongue based on
+PC34 G590 and G592. It preserves front XY coordinates, UVs and the sampled
+roughness and metallic values. The option only accepts this exact reduced
+GLB hash. A low ridge remains visible at some side angles. This is a
+visual correction on the original triangulation, so compressed folds remain
+in the rear geometry. The stance and proportions still follow the Bob pose
+and differ from the original running sprite. No joint rig is present.
+
+## Mummy (ID 10) and Python setup
 
 The registered Mummy (ID 10) is a static Tripo interpretation guided by a
 PC34 front graphic G613, with 4,488 triangles. The GLB has 10,408 split vertices.
@@ -96,7 +124,7 @@ Two additional switches support evaluating problematic static exports.
 
 Neither switch is used in the registered Mummy. The filter removed 16
 detached triangles from that sample with little visible change. A separate
-Giggler study still had a solid shadow attached to the leg and a poor side
+single-view Giggler study still had a solid shadow attached to the leg and a poor side
 profile after both operations, so it remains outside the catalog.
 
 For larger sources, use a smaller retopologized Tripo export or explicitly
