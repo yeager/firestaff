@@ -188,7 +188,9 @@ static int dm1_pc34_arena_skeleton_shortcut_real(M11_GameViewState *s, unsigned 
             terrain, blocker, s->world.party.mapX, s->world.party.mapY, s->world.party.direction);
         if (terrain && blocker >= 0) {
             int previousHunt = dm1fd_tomb_return_hunt;
-            fprintf(stderr, "ARENA_ROUTE_ASSIST HP/mana refills during native approach combat; maxima and stamina unchanged\n");
+            fprintf(stderr, dm1fd_test_resource_assists_enabled()
+                ? "ARENA_ROUTE_ASSIST legacy HP/mana refill requested before native approach combat\n"
+                : "ARENA_LOCK_ROUTE native approach combat without resource refills\n");
             dm1fd_tomb_return_hunt = 1;
             refill_party_for_test(s);
             reachedLock = dm1fd_walk_with_native_route_combat(s, fb, map, 5, 21);
