@@ -11515,3 +11515,13 @@ The built-in stone maps now use 256 × 256 tiles with worn joints and
 near-field mineral detail. CPU and OpenGL surface, ownership and material
 checks passed in controlled renderer scenes. The GPU material arrays use
 approximately 12 MiB more memory. Physical 4K performance remains unmeasured.
+## Modern creature poses and surface luminance
+
+The owned DM1 Red Dragon, Magenta Worm and Skeleton studies now retain
+closer source-inspired poses through their attack frames. Bob and the
+CPU/OpenGL creature checks passed. Depth and intermediate poses remain
+inferred from the original views. Dragon scale detail is limited to its hide.
+
+Modern source-surface luminance is interpolated only among neighboring samples
+with the same owner. Focused CPU/OpenGL and original-media checks passed.
+

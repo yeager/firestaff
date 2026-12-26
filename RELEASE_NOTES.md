@@ -1,5 +1,10 @@
 # Unreleased development notes
 
+- Restore the Modern DM1 Red Dragon’s crouch and open-jaw strike,
+  the Magenta Worm’s low coil and bite, and the Skeleton’s spine and skull.
+- Smooth authored surface luminance within the same source surface in
+  Modern DM1 while preserving Original mode.
+
 - Give the front lion fountain carved stone relief, smoother edges and
   a separate water surface on supported Modern DM1 PC34 views.
 
