@@ -73,6 +73,20 @@ def finish_tiled_edges(module, output):
             Image.fromarray(pixels).save(path, compress_level=6)
 
 
+def finish_metal_response(module, output):
+    """Apply a steel response to the non-repeating blue-gray panel."""
+    np = module.np
+    path = output / "maps/bluegray-metal_orm.png"
+    with Image.open(path) as image:
+        orm = np.array(image.convert("RGB"))
+    with Image.open(output / "maps/bluegray-metal_basecolor.png") as image:
+        rgb = np.asarray(image.convert("RGB"), dtype=np.float32) / 255.0
+    rust = np.clip((rgb[..., 0] - rgb[..., 2] + 0.02) * 5.0, 0, 1)
+    orm[..., 1] = np.uint8(np.clip(0.52 + rust * 0.3, 0, 1) * 255 + 0.5)
+    orm[..., 2] = np.uint8(np.clip(0.9 - rust * 0.6, 0, 1) * 255 + 0.5)
+    Image.fromarray(orm).save(path, compress_level=6)
+
+
 def verify_tiled_edges(module, output):
     for name in ("wall", "floor"):
         for suffix in ("basecolor", "normal_opengl", "orm", "height16"):
@@ -83,6 +97,20 @@ def verify_tiled_edges(module, output):
                     not (pixels[0] == pixels[-1]).all():
                 raise SystemExit(f"Tiled edge mismatch: {path.name}")
     print("Verified tiled DM2 map edges")
+
+
+def verify_material_response(module, output):
+    np = module.np
+    for name in ("wall", "floor", "bluegray-metal"):
+        with Image.open(output / "maps" / f"{name}_orm.png") as image:
+            orm = np.asarray(image.convert("RGB"))
+        metallic = orm[..., 2]
+        if name == "bluegray-metal":
+            if float(np.mean(metallic)) < 128 or np.ptp(orm[..., 1]) == 0:
+                raise SystemExit("Metal response is missing")
+        elif np.any(metallic):
+            raise SystemExit(f"Unexpected metallic response: {name}")
+    print("Verified DM2 material responses")
 
 
 def main():
@@ -101,6 +129,7 @@ def main():
             raise SystemExit("DM2 generated manifest identity mismatch")
         module.verify()
         verify_tiled_edges(module, output)
+        verify_material_response(module, output)
         return
     sources = output / "sources"
     sources.mkdir(parents=True, exist_ok=True)
@@ -109,8 +138,11 @@ def main():
                         sources / f"{name}.png")
     module.build()
     finish_tiled_edges(module, output)
+    finish_metal_response(module, output)
     manifest_path = output / "manifest.json"
     manifest = json.loads(manifest_path.read_text())
+    metal_orm = output / "maps/bluegray-metal_orm.png"
+    manifest["materials"]["bluegray-metal"]["files"][f"maps/{metal_orm.name}"] = sha256(metal_orm)
     for name in ("wall", "floor"):
         for suffix in ("basecolor", "normal_opengl", "orm"):
             path = output / "maps" / f"{name}_{suffix}.png"
@@ -121,6 +153,7 @@ def main():
     manifest_path.write_text(json.dumps(manifest, indent=2) + "\n")
     module.verify()
     verify_tiled_edges(module, output)
+    verify_material_response(module, output)
 
 
 if __name__ == "__main__":
