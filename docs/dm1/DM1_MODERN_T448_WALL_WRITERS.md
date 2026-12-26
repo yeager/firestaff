@@ -54,3 +54,8 @@ individually and redrawing the original PC34 frame changes zero pixels for
 all four. The test restores each sensor and redraws the original frame
 before checking the normal host rejection. No sensor exemption or live GPU
 admission follows from this one-pose evidence.
+
+In a private exact-pose trial exempting the off-center button and all four
+undrawn sensors, the next rejection is a wall-cell object, Thing `0x144c`
+at `(6,4)` (Thing type 5). Its source placement and visibility remain
+unverified. This is another reason to retain the host fallback.
