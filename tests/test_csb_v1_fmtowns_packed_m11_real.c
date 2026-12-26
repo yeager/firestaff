@@ -3,6 +3,7 @@
 #include "csb_v1_boot.h"
 #include "csb_v1_fmtowns_graphics_dat.h"
 #include "csb_v1_inscription_presentation.h"
+#include "csb_v1_viewport_pc34_compat.h"
 #include "csb_v1_dungeon_world_pc34_compat.h"
 #include "asset_loader_m11.h"
 
@@ -91,20 +92,81 @@ static int expected_f31_ornament_origin(
                 (receipt.stream_byte_count - records) / 8u) return 0;
         for (uint32_t index = first; index <= last; ++index, records += 8u) {
             const uint8_t *record = layout + records;
-            const int type = f31_le16(record);
+            int type = f31_le16(record);
             const int parent = f31_le16(record + 2u);
             int anchor_x, anchor_y;
             if ((int)index != zone) continue;
-            if (parent != 4 || (type != 0 && type != 6 && type != 8)) return 0;
+            if (parent != 4 || (type != 0 && type != 6 && type != 8 &&
+                type != 11 && type != 12 && type != 15)) return 0;
             anchor_x = (int)(int16_t)f31_le16(record + 4u);
             anchor_y = (int)(int16_t)f31_le16(record + 6u);
-            *out_x = type == 0 ? anchor_x - ((width + 1) >> 1)
-                   : type == 6 ? anchor_x - (width - 1) : anchor_x;
-            *out_y = anchor_y - ((height + 1) >> 1);
+            if (type >= 10) {
+                if (type == 12) anchor_x += 223;
+                if (type == 15) anchor_x += 112;
+                type -= 10;
+            }
+            *out_x = type == 0 || type == 5 ? anchor_x - ((width + 1) >> 1)
+                   : type == 2 || type == 6 ? anchor_x - (width - 1) : anchor_x;
+            *out_y = type == 0 || type == 6 || type == 8
+                   ? anchor_y - ((height + 1) >> 1) : anchor_y;
             return 1;
         }
     }
     return 0;
+}
+
+static int check_fmtowns_wall_frames(const CSB_V1_BootProfile *profile)
+{
+    static const struct {
+        DM1_ViewSquareIndex square;
+        int graphic, zone, width, height;
+    } cases[] = {
+        {DM1_VIEW_SQUARE_D3L2,104,702,44,49},
+        {DM1_VIEW_SQUARE_D3R2,103,703,44,49},
+        {DM1_VIEW_SQUARE_D3C,107,704,70,49},
+        {DM1_VIEW_SQUARE_D3L,106,705,83,49},
+        {DM1_VIEW_SQUARE_D3R,105,706,83,49},
+        {DM1_VIEW_SQUARE_D2L2,99,707,8,52},
+        {DM1_VIEW_SQUARE_D2R2,98,708,8,52},
+        {DM1_VIEW_SQUARE_D2C,102,709,106,74},
+        {DM1_VIEW_SQUARE_D2L,101,710,78,74},
+        {DM1_VIEW_SQUARE_D2R,100,711,78,74},
+        {DM1_VIEW_SQUARE_D1C,97,712,160,111},
+        {DM1_VIEW_SQUARE_D1L,96,713,60,111},
+        {DM1_VIEW_SQUARE_D1R,95,714,60,111},
+        {DM1_VIEW_SQUARE_D0L,94,716,33,136},
+        {DM1_VIEW_SQUARE_D0R,93,717,33,136}
+    };
+    uint8_t pixels[224u * 136u];
+    size_t i;
+    for (i = 0; i < sizeof(cases) / sizeof(cases[0]); ++i) {
+        const DM1_WallFrame *frame = csb_v1_fmtowns_wall_frame_pc34(cases[i].square);
+        CSB_V1_FmtownsItemDecodeReceipt bitmap = {0};
+        int x, y, expected_x, expected_y;
+        if (!frame || !csb_v1_fmtowns_graphics_decode_item(
+                profile->fmtowns_graphics_bytes, profile->fmtowns_graphics_size,
+                (uint16_t)cases[i].graphic, pixels, sizeof(pixels), &bitmap) ||
+            !bitmap.valid || bitmap.width != cases[i].width ||
+            bitmap.height != cases[i].height ||
+            frame->byte_width != bitmap.width || frame->height != bitmap.height ||
+            !expected_f31_ornament_origin(profile, cases[i].zone,
+                bitmap.width, bitmap.height, &expected_x, &expected_y) ||
+            !csb_v1_fmtowns_media720_floorpit_layout_origin(
+                profile->fmtowns_layout696_bytes, profile->fmtowns_layout696_size,
+                cases[i].graphic, cases[i].zone, bitmap.width, bitmap.height,
+                &x, &y) ||
+            x != expected_x || y != expected_y ||
+            frame->left_x != x || frame->top_y != y ||
+            frame->right_x != x + bitmap.width - 1 ||
+            frame->bottom_y != y + bitmap.height - 1) {
+            fprintf(stderr, "FAIL: F31 wall G%d/C%d frame or origin (%d,%d) %ux%u\n",
+                    cases[i].graphic, cases[i].zone, frame ? (int)frame->left_x : -1,
+                    frame ? (int)frame->top_y : -1, (unsigned)bitmap.width, (unsigned)bitmap.height);
+            return 0;
+        }
+    }
+    puts("PASS: original F31 wall dimensions and C696 origins for 15 zones");
+    return 1;
 }
 
 static int check_fmtowns_f0108_all_lane_geometry(
@@ -754,7 +816,7 @@ restore:
     return result;
 }
 
-int main(void)
+int main(int argc, char **argv)
 {
     const char *archive = getenv("FIRESTAFF_CSB_FMTOWNS_ARCHIVE");
     const char *language = getenv("FIRESTAFF_CSB_FMTOWNS_GAME_LANGUAGE");
@@ -826,6 +888,14 @@ int main(void)
         }
         printf("PASS: original F31 C%d F0290 origin (%d,%d)\n",
                550 + value, x, y);
+    }
+    if (!check_fmtowns_wall_frames(profile)) {
+        M11_GameView_Shutdown(&view);
+        return 1;
+    }
+    if (argc == 2 && strcmp(argv[1], "--wall-geometry") == 0) {
+        M11_GameView_Shutdown(&view);
+        return 0;
     }
     if (!check_fmtowns_inscription_anchors(profile)) {
         M11_GameView_Shutdown(&view);

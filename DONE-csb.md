@@ -10718,3 +10718,22 @@ profile based on F31 bitmap 516 (26 by 9 pixels). Its normals use the
 inverse transpose of the scale. The local test checks bounds and unit
 normals. Geometry is cached per shape. Natural placement and a close-up
 comparison remain open.
+
+## F31 native wall geometry
+
+The FM Towns viewport now selects native wall frame dimensions instead of
+the PC34 rectangles. F31 C696 C702..C717 supplies wall alignment through
+F0635. The shared viewport keeps its default frames for other callers.
+
+The focused original-media command
+`test_csb_v1_fmtowns_packed_m11_real --wall-geometry` passed for F31E
+and F31J. It checks all 15 wall bitmap dimensions and frame origins against
+independently decoded C696 records. Hardware and Mesa floor-object probes
+also passed for both editions.
+
+A controlled Tsugaru comparison at map 0, (9,0), direction 2 left
+376 of 30,464 viewport pixels different after a fitted grayscale mapping.
+This probe uses a source-state pose and a fitted palette, so it does not
+establish full color or live gameplay parity. The remaining difference
+occupies x180..190, y29..64. The broader packed startup test also fails
+at GAME/Enter on the unchanged baseline in this environment.

@@ -14,6 +14,8 @@
 #include "dm1_v1_side_door_render_pc34_compat.h"
 #include "memory_projectile_pc34_compat.h"
 
+const DM1_WallFrame *csb_v1_fmtowns_wall_frame_pc34(DM1_ViewSquareIndex square);
+
 int csb_v1_viewport_f31_center_door_blits_pc34(
     int depth, int state, int vertical, int width, int height,
     DM1_CenterDoorBlitPc34 out[2]);

@@ -4230,3 +4230,11 @@ materials and source-specific placement.
 Review the Modern C10 sword in a natural CSB encounter. Compare its
 floor placement, blade proportions and palette against matched F31
 frames. Other weapons and airborne weapon models remain open.
+
+## F31 wall parity follow-up
+
+Investigate the remaining right-wall difference at map 0, (9,0),
+direction 2 (viewport x180..190, y29..64). Verify the native palette and
+wall ornament routing against matched Tsugaru frames. The controlled
+comparison is not a full live gameplay parity test. The packed startup
+test also fails at GAME/Enter on the unchanged baseline here.

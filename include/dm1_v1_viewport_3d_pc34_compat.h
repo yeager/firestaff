@@ -1079,6 +1079,8 @@ typedef struct {
 
     /* Optional expanded GRAPHICS.DAT pixel provider.  The callback returns
      * one byte per pixel, as M11_AssetLoader_Load does after IMG3 expansion. */
+    /* Optional platform wall geometry. NULL retains the default frames. */
+    const DM1_WallFrame *(*wall_frame_callback)(DM1_ViewSquareIndex square);
     DM1_ViewportGraphicProviderCallback graphic_provider_callback;
     void *graphic_provider_user_data;
     DM1_ViewportFloorPitGeometryCallback floor_pit_geometry_callback;
