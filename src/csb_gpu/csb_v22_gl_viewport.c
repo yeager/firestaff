@@ -983,6 +983,13 @@ int csb_v22_gl_viewport_draw(
         return reject_frame(state);
     for (int item = 0; item < drawable_things.count; ++item) {
         CSB_V22_SceneThing *thing = &drawable_things.items[item];
+        /* F0115:6006-6013 admits fluxcage fields through depth 3
+         * independently of the ordinary explosion-zone visibility table.
+         * Only D0C has a field compositor here. Reject other field squares
+         * before the ordinary C15 path can silently skip them. */
+        if (thing->type == 15 && thing->explosion_type == 50u &&
+            thing->view_square != 0 && thing->depth < 4)
+            return reject_frame(state);
         if (thing->type != 15 || thing->view_square != 0) continue;
         d0c_effects[d0c_count++] = *thing;
         memmove(thing, thing + 1,

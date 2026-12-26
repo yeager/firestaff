@@ -3634,6 +3634,27 @@ int main(int argc, char **argv)
                 &viewport, profile, runtime, initial_palette,
                 view_projection, second, pixels, WIDTH * 4,
                 &viewport_quads)) goto cleanup;
+        {
+            CSB_V22_SceneSnapshot snapshot;
+            CSB_V22_SceneThings things;
+            int found = 0;
+            runtime->party_x = runtime->party_state.PartyMapX = 1;
+            runtime->party_y = runtime->party_state.PartyMapY = 9;
+            if (!csb_v22_scene_snapshot_build(
+                    square, &dungeon, runtime->current_level, 1, 9,
+                    runtime->party_dir, &snapshot) ||
+                !csb_v22_scene_things_collect_pc34(&dungeon, &snapshot, &things))
+                goto cleanup;
+            for (int item = 0; item < things.count; ++item)
+                found |= things.items[item].type == 15 &&
+                    things.items[item].view_square == 1;
+            if (!found || csb_v22_gl_viewport_draw(
+                    &viewport, profile, runtime, initial_palette,
+                    view_projection, second, pixels, WIDTH * 4,
+                    &viewport_quads)) goto cleanup;
+            runtime->party_x = runtime->party_state.PartyMapX = 2;
+            runtime->party_y = runtime->party_state.PartyMapY = 10;
+        }
         group_record[0] = old_next[0];
         group_record[1] = old_next[1];
         dungeon.thing_type_counts[15] = old_count;
