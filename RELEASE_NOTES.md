@@ -7,6 +7,10 @@
 
 - Render the live Modern DM1 dungeon at 896 × 544 in a 1280 × 800 frame, with source-aware GPU and CPU paths, smoother material filtering and detailed stone PBR maps. Original mode remains unchanged.
 
+- Complete the Modern DM1 floor food family with screamer slice, worm round,
+  drumstick and dragon steak meshes. Reserve GPU triangle capacity for repeated
+  detailed floor items.
+
 - Render Modern DM1 floor apples, corn, bread and cheese as authored
   volumetric PBR models with source identity and occlusion checks.
 

@@ -8201,9 +8201,9 @@ doors remains open.
 
 ## Modern food floor meshes
 
-PC34 junk types 29–32 use authored apple, corn, bread and cheese meshes.
-Their source graphics are G526, G527, G524 and G525 respectively. The
+PC34 junk types 29–36 use authored apple, corn, bread, cheese, screamer
+slice, worm round, drumstick and dragon steak meshes. Their source graphics
+are G526, G527, G524, G525, G571, G570, G504 and G566 respectively. The
 existing live Thing and graphic checks gate admission, and other junk types
-retain their source sprite. The remaining food types and inventory and
-held-item presentation are still open. Regenerate the tables with
+retain their source sprite. Inventory and held-item presentation remain open. Regenerate the tables with
 `python3 tools/bake_dm1_food.py` and verify them with `--check`.

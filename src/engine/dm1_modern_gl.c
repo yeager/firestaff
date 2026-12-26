@@ -1842,11 +1842,19 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
   state->panelPreviewReady=1;
  }
  list.capacity=65536;
- for(int i=0;i<scene->primitiveCount;i++)if(scene->primitives[i].sourceCreatureMesh){
+ for(int i=0;i<scene->primitiveCount;i++){
   const Dm1ModernPrimitive *p=&scene->primitives[i];
-  const DM1ModernCreatureMesh *mesh=dm1_creature_cached_mesh(
-      p->sourceCreatureType,p->creaturePhase,p->creatureAttack);
+  const DM1ModernCreatureMesh *mesh=NULL;
+  if(p->sourceCreatureMesh){
+   mesh=dm1_creature_cached_mesh(p->sourceCreatureType,p->creaturePhase,p->creatureAttack);
+  }else if(p->sourceItemMesh){
+   const DM1ModernItemImport *asset=dm1_modern_item_import_checked(
+       p->sourceItemType,p->sourceItemSubtype);
+   if(asset)mesh=asset->rest;
+  }else continue;
   if(!mesh||mesh->indexCount>DM1_MODERN_CREATURE_MAX_INDICES)return 0;
+  /* Imported floor items also expand to triangle streams. Reserve their
+   * indices before building the frame, including repeated food items. */
   list.capacity+=(int)mesh->indexCount;
  }
  list.data=(GlVertex *)malloc((size_t)list.capacity*sizeof(GlVertex));

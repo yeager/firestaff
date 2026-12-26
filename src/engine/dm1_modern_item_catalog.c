@@ -10,13 +10,17 @@ const DM1ModernItemImport *dm1_modern_item_import(unsigned type,unsigned subtype
     /* PC34 potion subtypes 0–5 share the red G567 flask graphic. */
     if(type==THING_TYPE_POTION&&subtype<=5u)return &dm1_red_potion_import;
     if(type==THING_TYPE_CONTAINER&&subtype==0u)return &dm1_tripo_item_9_00_import;
-    /* PC34 food identities C29..C32 have distinct source graphics. */
+    /* PC34 food identities C29..C36 have distinct source graphics. */
     if(type==THING_TYPE_JUNK){
         switch(subtype){
         case 29: return &dm1_food_29_import;
         case 30: return &dm1_food_30_import;
         case 31: return &dm1_food_31_import;
         case 32: return &dm1_food_32_import;
+        case 33: return &dm1_food_33_import;
+        case 34: return &dm1_food_34_import;
+        case 35: return &dm1_food_35_import;
+        case 36: return &dm1_food_36_import;
         default: break;
         }
     }

@@ -56,7 +56,7 @@ static unsigned render(unsigned type,int occlude)
 }
 int main(void)
 {
- static const unsigned graphics[]={526,527,524,525};
+ static const unsigned graphics[]={526,527,524,525,571,570,504,566};
 #ifdef DM1_FOOD_RENDER_GL
  SDL_Window *window;SDL_GLContext context;
  if(!SDL_Init(SDL_INIT_VIDEO)){
@@ -74,7 +74,7 @@ int main(void)
  struct DungeonThings_Compat things={0};
  struct DungeonJunk_Compat junk[1]={{0}};
  things.junks=junk;things.junkCount=1;
- for(unsigned i=0;i<4;i++){
+ for(unsigned i=0;i<8;i++){
   unsigned type=29+i,actualType=0,actualSubtype=0;
   unsigned short thing=(unsigned short)(THING_TYPE_JUNK<<10);
   junk[0].type=(unsigned char)type;
@@ -89,10 +89,26 @@ int main(void)
   if(full<20||!clipped||clipped>=full)return 2;
  }
  if(dm1_modern_item_import(THING_TYPE_JUNK,28)||
-    dm1_modern_item_import(THING_TYPE_JUNK,33)||
-    dm1_modern_item_import(THING_TYPE_JUNK,36)||
+    dm1_modern_item_import(THING_TYPE_JUNK,37)||
+    dm1_modern_item_import(THING_TYPE_JUNK,52)||
     dm1_modern_item_import(THING_TYPE_CONTAINER,29))return 3;
 #ifdef DM1_FOOD_RENDER_GL
+ /* Repeated detailed items must reserve their expanded triangle streams. */
+ {
+  Dm1ModernCamera camera={0};Dm1ModernPrimitive p={0};
+  Dm1ModernFrame gpu={W,H,NULL,NULL,NULL,NULL,gpuMaterial};
+  camera.x=5.5f;camera.z=6.5f;camera.fieldOfViewRadians=1.1f;
+  p.kind=DM1_MODERN_ITEM;p.materialId=13;p.sourceItemMesh=1;
+  p.sourceItemType=THING_TYPE_JUNK;p.sourceItemSubtype=30;p.sourceItemFacing=3;
+  p.x=7.0f;p.z=6.5f;p.width=.8f;p.height=.75f;p.sourceMaskY=33;
+  p.sprite=(Dm1ModernTexture){source,224,136,224*4};
+  dm1_modern_scene_init(&scene);
+  for(int i=0;i<8;i++){
+   p.z=6.5f+(i-4)*.03f;
+   if(!dm1_modern_scene_add_primitive(&scene,&p))return 5;
+  }
+  if(!dm1_modern_gl_render(&gl,&scene,&camera,&gpu))return 6;
+ }
  dm1_modern_gl_destroy(&gl);SDL_GL_DestroyContext(context);
  SDL_DestroyWindow(window);SDL_Quit();
 #endif
