@@ -1201,7 +1201,8 @@ static int probe_wall_dynamic(M11_GameViewState *s)
         unsigned wallCount=0, dynamicCount=0;
         s->world.party.mapX=poses[index][0];s->world.party.mapY=poses[index][1];
         s->world.party.direction=poses[index][2];
-        s->presentationMode=M12_PRESENTATION_V1_ORIGINAL;
+        s->presentationMode=getenv("FIRESTAFF_DM1_WALL_DYNAMIC_DEFAULT_PROBE") ?
+            M12_PRESENTATION_V22_MODERN : M12_PRESENTATION_V1_ORIGINAL;
         M11_GameView_Draw(s,frame,320,200);
         if(!M11_GameView_CopyDm1ModernWallOrnamentsRgba(s,wall,sizeof(wall),&wallCount)||
            !wallCount)return 0;
