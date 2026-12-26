@@ -10,6 +10,8 @@
 #include <SDL3/SDL.h>
 static Dm1ModernGl gl;
 static uint16_t gpuMaterial[448 * 272];
+static float gpuHdr[448 * 272 * 3], gpuDepth[448 * 272];
+static int checkEmission;
 #endif
 
 enum { W = 448, H = 272, N = W * H };
@@ -57,7 +59,8 @@ static unsigned render(int type, unsigned facing, float attack)
     }
 #ifdef DM1_CREATURE_RENDER_GL
     {
-        Dm1ModernFrame gpu = {W, H, NULL, NULL, NULL, NULL, gpuMaterial};
+        Dm1ModernFrame gpu = {W, H, checkEmission ? gpuHdr : NULL,
+            checkEmission ? gpuDepth : NULL, NULL, NULL, gpuMaterial};
         unsigned difference = 0;
         if (!dm1_modern_gl_render(&gl, &scene, &camera, &gpu)) return 0;
         for (int i = 0; i < N; ++i)
@@ -66,6 +69,12 @@ static unsigned render(int type, unsigned facing, float attack)
             fprintf(stderr, "CPU/GPU coverage differs for %d by %u pixels\n",
                     type, difference);
             return 0;
+        }
+        if (checkEmission) {
+            float brightest = 0;
+            for (int i = 0; i < N; ++i)
+                if (gpuMaterial[i] == 6) brightest = fmaxf(brightest, gpuHdr[i*3]);
+            if (brightest < 0.001f) return 0;
         }
     }
 #endif
@@ -101,6 +110,27 @@ int main(void)
             return 1;
         }
     }
+    /* Emissive creature details remain visible without incident lighting. */
+    scene.lightIntensity = 0;
+    memset(scene.environmentColor, 0, sizeof(scene.environmentColor));
+#ifdef DM1_CREATURE_RENDER_GL
+    dm1_modern_gl_upload_materials(&gl, &scene);
+    checkEmission = 1;
+#endif
+    if (!render(3, 3, 0)) return 1;
+    {
+        float brightest = 0;
+        for (int i = 0; i < N; ++i)
+            if (material[i] == 6) brightest = fmaxf(brightest, hdr[i*3]);
+        if (brightest < 0.001f) {
+            fputs("Creature emission was lost\n", stderr);
+            return 1;
+        }
+    }
+#ifdef DM1_CREATURE_RENDER_GL
+    checkEmission = 0;
+#endif
+    scene.lightIntensity = 3.0f;
     unsigned full = render(10, 0, 0);
     for (int y = 0; y < 136; ++y)
         for (int x = 0; x < 112; ++x) mask[(y * 224 + x) * 4 + 3] = 0;

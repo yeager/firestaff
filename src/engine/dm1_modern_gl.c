@@ -88,6 +88,7 @@ typedef struct GlVertex {
  float x,y,z,nx,ny,nz,r,g,b,roughness,metallic,material,u,v;
  float tint,spriteLayer,previousX,previousY,previousZ;
  float modelX,modelY,modelZ;
+ float emissiveR,emissiveG,emissiveB;
 } GlVertex;
 
 /* ReDMCSB CHAMPION.H C001_CREATURE_TYPE_SWAMP_SLIME. This static study is
@@ -264,21 +265,22 @@ static const char vertex_shader[]=
  "layout(location=4) in vec2 uv;\n"
  "layout(location=5) in vec2 appearance; layout(location=6) in vec3 previousPosition;\n"
  "layout(location=7) in vec3 modelPosition;\n"
+ "layout(location=8) in vec3 emission;\n"
  "uniform vec2 cameraXZ; uniform vec2 cameraForward; uniform float tanHalf; uniform float aspect;\n"
  "uniform vec2 jitterClip;\n"
  "out vec3 vNormal; out vec3 vColor; out vec3 vProperties; out vec3 vWorldPosition; out vec2 vUv; out float vDepth;\n"
- "out vec3 vPreviousPosition; out vec3 vModelPosition; out float vTint; flat out float vSpriteLayer;\n"
+ "out vec3 vPreviousPosition; out vec3 vModelPosition; out vec3 vEmission; out float vTint; flat out float vSpriteLayer;\n"
  "void main(){ vec2 d=position.xz-cameraXZ; float f=dot(d,cameraForward);\n"
  " float right=dot(d,vec2(-cameraForward.y,cameraForward.x));\n"
  " gl_Position=vec4(right/tanHalf+jitterClip.x*f,position.y*aspect/tanHalf+jitterClip.y*f,\n"
  " f*1.001564-0.100078,f); vNormal=surfaceNormal; vColor=baseColor;\n"
  " vProperties=properties; vWorldPosition=position; vUv=uv; vDepth=f;\n"
- " vPreviousPosition=previousPosition;vModelPosition=modelPosition;vTint=appearance.x;vSpriteLayer=appearance.y; }\n";
+ " vPreviousPosition=previousPosition;vModelPosition=modelPosition;vEmission=emission;vTint=appearance.x;vSpriteLayer=appearance.y; }\n";
 
 static const char fragment_shader[]=
  "#version 330 core\n"
  "in vec3 vNormal; in vec3 vColor; in vec3 vProperties; in vec3 vWorldPosition; in vec2 vUv; in float vDepth;\n"
- "in vec3 vPreviousPosition; in vec3 vModelPosition; in float vTint; flat in float vSpriteLayer;\n"
+ "in vec3 vPreviousPosition; in vec3 vModelPosition; in vec3 vEmission; in float vTint; flat in float vSpriteLayer;\n"
  "layout(location=0) out vec4 hdrColor; layout(location=1) out uint materialId;\n"
  "layout(location=2) out vec4 worldNormal; layout(location=3) out vec2 motionVelocity;\n"
  "uniform vec3 lightDirection; uniform vec3 lightColor; uniform float lightIntensity;\n"
@@ -395,7 +397,7 @@ static const char fragment_shader[]=
  " vec3 pSpec=pD*pG*pF/(4.0*nv*pNl+0.0001);\n"
  " linear+=(base*(1.0-metal)/3.14159265+pSpec)*pointColor*\n"
  " pointIntensity*attenuation*pNl*visibility; }\n"
- " float fog=1.0-exp(-vDepth*0.025); vec3 shaded=mix(linear,environmentColor,fog);\n"
+ " linear+=vEmission; float fog=1.0-exp(-vDepth*0.025); vec3 shaded=mix(linear,environmentColor,fog);\n"
  " if(atmosphereDensity>0.0&&atmosphereMaxOpacity>0.0){\n"
  " float height=clamp(vWorldPosition.y+0.5,0.0,1.5);\n"
  " float density=clamp(atmosphereDensity,0.0,0.25);\n"
@@ -954,7 +956,7 @@ typedef struct VertexList {
 
 static GlVertex vertex(const Dm1ModernScene *scene,unsigned id,
                         float x,float y,float z,float nx,float ny,float nz){
- GlVertex v;
+ GlVertex v={0};
  const Dm1ModernMaterial *m=&scene->materials[id];
  v.x=x;v.y=y;v.z=z;v.nx=nx;v.ny=ny;v.nz=nz;
  v.r=m->baseColor[0];v.g=m->baseColor[1];v.b=m->baseColor[2];
@@ -1285,6 +1287,8 @@ static int append_creature_mesh(const Dm1ModernScene *scene,
   v=vertex(scene,p->materialId,position[0],position[1],position[2],
            normal[0],normal[1],normal[2]);
   v.r=material.baseColor[0];v.g=material.baseColor[1];v.b=material.baseColor[2];
+  v.emissiveR=material.emissive[0];v.emissiveG=material.emissive[1];
+  v.emissiveB=material.emissive[2];
   v.roughness=point->roughness;v.metallic=material.metallic;
   v.u=point->u;v.v=point->v;v.spriteLayer=layer;v.tint=-2.0f;
   v.modelX=(float)p->sourceMaskX;v.modelY=(float)(p->sourceMaskY-33);
@@ -1815,6 +1819,7 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
  g->EnableVertexAttribArray(5);g->VertexAttribPointer(5,2,GL_FLOAT,GL_FALSE,sizeof(GlVertex),(void *)(14*sizeof(float)));
  g->EnableVertexAttribArray(6);g->VertexAttribPointer(6,3,GL_FLOAT,GL_FALSE,sizeof(GlVertex),(void *)(16*sizeof(float)));
  g->EnableVertexAttribArray(7);g->VertexAttribPointer(7,3,GL_FLOAT,GL_FALSE,sizeof(GlVertex),(void *)(19*sizeof(float)));
+ g->EnableVertexAttribArray(8);g->VertexAttribPointer(8,3,GL_FLOAT,GL_FALSE,sizeof(GlVertex),(void *)(22*sizeof(float)));
  g->DrawArrays(GL_TRIANGLES,0,list.count);
  if(list.panelOverlayCount>0){
   g->DepthFunc(GL_ALWAYS);

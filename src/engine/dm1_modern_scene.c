@@ -656,7 +656,7 @@ static void shade(const Dm1ModernScene *s,unsigned id,const float geometryN[3],
                   float depth,const float *pointShadow,const uint8_t *sprite,
                   float out[3],float normal[3],
                   EnvironmentDiffuseCache *environmentCache,
-                  const Dm1ModernMaterial *override){
+                  const Dm1ModernMaterial *override,const float *emissive){
  const Dm1ModernMaterial *m=override?override:&s->materials[id];
  const uint8_t *a=texel(&m->albedo,u,v),*r=texel(&m->roughnessMap,u,v),*n=texel(&m->normal,u,v);
  float base[3],light[3],halfway[3],envDiffuse[3],envSpecular[3],reflection[3];
@@ -746,7 +746,8 @@ static void shade(const Dm1ModernScene *s,unsigned id,const float geometryN[3],
   }
   float ceilingBounce=id==7u?
       base[c]*fmaxf(0.0f,s->sourceCeilingBounce):0.0f;
-  out[c]=(direct+ambient+pointDirect+pointSpecular+ceilingBounce)*(1.0f-fog)+
+  out[c]=(direct+ambient+pointDirect+pointSpecular+ceilingBounce+
+          (emissive?emissive[c]:0.0f))*(1.0f-fog)+
       s->environmentColor[c]*fog;
  }
  if(s->atmosphere.density>0.0f&&s->atmosphere.maxOpacity>0.0f){
@@ -830,7 +831,7 @@ static void previous_pixel(const Dm1ModernCamera *camera,float x,float y,float z
 }
 
 typedef struct CreatureCpuVertex {
- float x,y,depth,world[3],normal[3],color[3],roughness,metallic,u,v;
+ float x,y,depth,world[3],normal[3],color[3],emissive[3],roughness,metallic,u,v;
 } CreatureCpuVertex;
 
 static float creature_edge(const CreatureCpuVertex *a,const CreatureCpuVertex *b,
@@ -871,7 +872,9 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
   side=-dx*fz+dz*fx;
   out->x=frame->width*0.5f+side*focal/out->depth+camera->jitterX;
   out->y=frame->height*0.5f-out->world[1]*focal/out->depth+camera->jitterY;
-  for(int c=0;c<3;c++)out->color[c]=mat.baseColor[c];
+  for(int c=0;c<3;c++){
+   out->color[c]=mat.baseColor[c];out->emissive[c]=mat.emissive[c];
+  }
   out->roughness=v->roughness;out->metallic=mat.metallic;out->u=v->u;out->v=v->v;
  }
  for(unsigned i=0;i<mesh->indexCount;i+=3){
@@ -895,7 +898,7 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
   for(int y=top;y<bottom;y++)for(int x=left;x<right;x++){
    float wa=creature_edge(b,c,x+0.5f,y+0.5f)/area;
    float wb=creature_edge(c,a,x+0.5f,y+0.5f)/area;
-   float wc=1.0f-wa-wb,inv,distance,normal[3],view[3],position[3],color[3];
+   float wc=1.0f-wa-wb,inv,distance,normal[3],view[3],position[3],color[3],emissive[3];
    Dm1ModernMaterial mat={0};
    Dm1ModernScene const *s=scene;
    size_t at=(size_t)y*frame->width+x;
@@ -912,13 +915,14 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
     position[k]=wa*a->world[k]+wb*b->world[k]+wc*c->world[k];
     normal[k]=wa*a->normal[k]+wb*b->normal[k]+wc*c->normal[k];
     mat.baseColor[k]=wa*a->color[k]+wb*b->color[k]+wc*c->color[k];
+    emissive[k]=wa*a->emissive[k]+wb*b->emissive[k]+wc*c->emissive[k];
     view[k]=(k==0?camera->x:k==2?camera->z:0.0f)-position[k];
    }
    unit(normal);unit(view);
    mat.roughness=wa*a->roughness+wb*b->roughness+wc*c->roughness;
    mat.metallic=wa*a->metallic+wb*b->metallic+wc*c->metallic;
    shade(s,p->materialId,normal,view,position,0.0f,0.0f,distance,
-         pointShadow,NULL,color,normal,cache,&mat);
+         pointShadow,NULL,color,normal,cache,&mat,emissive);
    for(int k=0;k<3;k++){
     frame->hdrRgb[at*3+k]=color[k];frame->normalXyz[at*3+k]=normal[k];
    }
@@ -997,7 +1001,7 @@ static int draw_primitives(const Dm1ModernScene *scene,const Dm1ModernCamera *ca
    {
     float position[3]={p->x,p->y,p->z};
     shade(scene,p->materialId,facing,view,position,u,v,distance,
-          pointShadow,sprite,color,normal,environmentCache,NULL);
+          pointShadow,sprite,color,normal,environmentCache,NULL,NULL);
    }
    if(((scene->sourceMummyLuminance&&p->sourceMummyExtrusion)||
        p->sourceSpriteLuminance==1u)&&sprite){
@@ -1170,7 +1174,7 @@ int dm1_modern_scene_render(const Dm1ModernScene *s,const Dm1ModernCamera *camer
    {
     float position[3]={x,y,z};
     shade(s,material,n,view,position,u,v,distance,pointShadowValues,
-          ornament,color,n,&environmentCache,NULL);
+          ornament,color,n,&environmentCache,NULL,NULL);
    }
    if(s->sourceWallLuminance&&ornament&&material==12u){
     if(!wallTargetReady){
@@ -1294,7 +1298,7 @@ int dm1_modern_scene_overlay_panel_preview(const Dm1ModernScene *s,
    view[2]=camera->z-position[2];unit(view);
    shade(s,15,normal,view,position,
          (sourceX+0.5f)/art->width,(sourceY+0.5f)/art->height,
-         depth,pointShadowValues,NULL,color,mappedNormal,&environmentCache,NULL);
+         depth,pointShadowValues,NULL,color,mappedNormal,&environmentCache,NULL,NULL);
    if(s->sourceDoorLuminance){
     unsigned luma=(54u*pixel[0]+183u*pixel[1]+19u*pixel[2]+128u)>>8;
     calibrate_source_luminance(color,doorTarget[luma]);
