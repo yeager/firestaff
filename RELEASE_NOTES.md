@@ -6,6 +6,9 @@
 - Extend isolated CSB FM Towns 3D field composition to the outer D2/D3
   zones, with original-media and GPU checks. Live presentation and
   complex overlapping fields remain under verification.
+- Cache the opt-in anatomical Mummy mesh per GPU backend and verify repeat
+  rendering and CPU fallback with the original PC34 fixture.
+
 - Add an opt-in PC34 wall-writer diagnostic that distinguishes same-color
   overdraw from visible creature pixels at T448.
 
