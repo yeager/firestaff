@@ -2731,6 +2731,7 @@ msgstr "OYUN DONDURULDU"
 #: src/engine/m11_game_view.c:106677 src/engine/m11_game_view.c:106708
 #: src/engine/m11_game_view.c:106751 src/engine/m11_game_view.c:106771
 #: src/engine/m11_game_view.c:106792 src/engine/m11_game_view.c:106820
+#: src/engine/m11_game_view.c:106876
 msgid "RESTART THIS GAME"
 msgstr "BU OYUNU YENİDEN BAŞLAT"
 
@@ -3008,5 +3009,6 @@ msgstr "BU OYUNU YENİDEN BAŞLAT"
 #: src/engine/m11_game_view.c:106678 src/engine/m11_game_view.c:106709
 #: src/engine/m11_game_view.c:106752 src/engine/m11_game_view.c:106772
 #: src/engine/m11_game_view.c:106793 src/engine/m11_game_view.c:106821
+#: src/engine/m11_game_view.c:106877
 msgid "QUIT GAME"
 msgstr "OYUNDAN ÇIK"
