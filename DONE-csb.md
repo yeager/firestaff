@@ -10949,3 +10949,15 @@ F31E/J hardware and Mesa probes checked the source graphic ranges and
 visible changes after reversing the event direction for all three weapons.
 The probe substitutes projectiles in an original scene. Natural flight
 placement and the interpretation of the end-on views remain open.
+
+## CSB Modern fixed flying weapons
+
+The F0115 zero-ordinal object-as-projectile path now reuses the 3D staff
+and Bob Morningstar instead of extruding their native bitmaps. These
+objects retain the fixed source aspect and are centered in the projectile
+zone. Other zero-ordinal objects keep their existing rendering path.
+
+The focused build and shared item tests passed. F31E/J hardware and Mesa
+probes checked the native object mapping and visible output for both
+substituted projectile records. Natural encounters and the apparent
+thickness of the camera-facing models remain open.

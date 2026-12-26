@@ -6339,6 +6339,25 @@ int main(int argc, char **argv)
             size_t weapon_changed = 0;
             for (i = 0; i < pixels; i += 4u)
                 weapon_changed += memcmp(saved + i, second + i, 3u) != 0;
+            {
+                const int subtypes[] = {4, 22}, graphics[] = {510, 532};
+                for (int fixed = 0; fixed < 2; ++fixed) {
+                    size_t visible = 0;
+                    expanded[old_size + 10] = (uint8_t)subtypes[fixed];
+                    if (!csb_v22_scene_projectile_object_pc34(
+                            &projectile, runtime, &object) ||
+                        csb_v1_viewport_f0115_first_object_native_graphic_pc34(
+                            object.thing_type, object.subtype_index) != graphics[fixed] ||
+                        !csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+                            initial_palette, view_projection, first, pixels,
+                            WIDTH * 4, &viewport_quads)) goto cleanup;
+                    for (i = 0; i < pixels; i += 4u)
+                        visible += memcmp(saved + i, first + i, 3u) != 0;
+                    if (visible < 20u) goto cleanup;
+                    printf("CSB Modern fixed flying weapon %d: visible=%zu\n",
+                           subtypes[fixed], visible);
+                }
+            }
             expanded[old_size + 10] = 5u; /* M066 selects M613 */
             if (weapon_changed < 20u || csb_v22_scene_projectile_object_pc34(
                     &projectile, runtime, &object)) goto cleanup;

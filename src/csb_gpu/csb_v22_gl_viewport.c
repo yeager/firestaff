@@ -318,6 +318,64 @@ static CSB_V22_ViewportCreatureAspect *aspect_for_slot(
     return cached;
 }
 
+static int prepare_flying_fixed_weapon(CSB_V22_GLViewportState *state,
+    int graphic, float x, float z, const uint8_t palette[16][3],
+    CSB_V22_ActorPacket *packet, CSB_V22_GLActorDraw *draw)
+{
+    const int morningstar = graphic == 532, model = morningstar ? 7 : 6;
+    const size_t capacity = CSB_V22_ACTOR_PACKET_MAX_VERTICES * 8u;
+    if (graphic != 510 && graphic != 532) return 0;
+    if (!state->weapon_template[model]) {
+        state->weapon_template[model] = malloc(capacity * sizeof(float));
+        if (!state->weapon_template[model] ||
+            !(morningstar ? csb_v22_morningstar_build(state->weapon_template[model],
+                                capacity, &state->weapon_vertex_count[model])
+                          : csb_v22_staff_build(state->weapon_template[model],
+                                capacity, &state->weapon_vertex_count[model]))) {
+            free(state->weapon_template[model]);
+            state->weapon_template[model] = NULL;
+            return 0;
+        }
+    }
+    if (!state->weapon_texture_valid[model]) {
+        if (!(morningstar ? csb_v22_morningstar_textures(palette,
+                              state->weapon_color[model], state->weapon_detail[model],
+                              sizeof(state->weapon_color[model]))
+                          : csb_v22_wood_club_textures(palette,
+                              state->weapon_color[model], state->weapon_detail[model],
+                              sizeof(state->weapon_color[model]))) ||
+            ++state->next_texture_id == 0) return 0;
+        state->weapon_texture_id[model] = state->next_texture_id;
+        state->weapon_texture_valid[model] = 1;
+    }
+    packet->vertex_count = state->weapon_vertex_count[model];
+    packet->extended_vertices = NULL;
+    packet->extended_shape_id = morningstar ? UINT32_C(0x4d535452) : UINT32_C(0x53544146);
+    for (int i = 0; i < packet->vertex_count; ++i) {
+        const float *src = state->weapon_template[model] + i*8;
+        float *v = packet->vertices + i*8;
+        memcpy(v, src, 8u * sizeof(float));
+        /* A zero-ordinal projectile uses the fixed object aspect. Present
+         * its native broad face upright in the source projectile zone. */
+        v[0] = x + src[0];
+        v[1] = 0.5f - src[2];
+        v[2] = z + src[1] - (morningstar ? 0.055f : 2.0f*0.9f/82.0f);
+        v[6] = -src[7];
+        v[7] = src[6];
+    }
+    draw->packet = packet;
+    draw->rgba = state->weapon_color[model];
+    draw->rgba_size = sizeof(state->weapon_color[model]);
+    draw->detail_rgba = state->weapon_detail[model];
+    draw->detail_size = sizeof(state->weapon_detail[model]);
+    draw->texture_id = state->weapon_texture_id[model];
+    draw->width = CSB_V22_CHEST_TEXTURE_WIDTH;
+    draw->height = CSB_V22_CHEST_TEXTURE_HEIGHT;
+    draw->metallic = 0;
+    draw->metallic_bands = morningstar ? 6u : 0u;
+    return 1;
+}
+
 static int prepare_flying_blade(CSB_V22_GLViewportState *state,
     int graphic, int direction, float x, float z, const uint8_t palette[16][3],
     CSB_V22_ActorPacket *packet, CSB_V22_GLActorDraw *draw)
@@ -1335,6 +1393,17 @@ static int prepare_scene_actors(
                     return -1;
                 if (!visible) continue;
                 if (count >= CSB_V22_GL_MAX_ACTORS) return -1;
+                if (object.thing_type == 5 && (native_graphic == 510 ||
+                                                native_graphic == 532)) {
+                    if (!prepare_flying_fixed_weapon(state, native_graphic,
+                            actor_x, actor_z, active_palette_rgb6,
+                            &state->actor_packets[count], &draws[count]))
+                        return -1;
+                    draws[count].actor_key =
+                        (((uint32_t)group->handle & 0x3fffu) << 2) | 1u;
+                    ++count;
+                    continue;
+                }
                 if (object.thing_type == 8) {
                     int variant = object.subtype_index <= 5 ? 3 :
                                   object.subtype_index <= 15 ? 0 :
