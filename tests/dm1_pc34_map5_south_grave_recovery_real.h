@@ -21,7 +21,10 @@ static int dm1sg_heal_space(M11_GameViewState *s,unsigned char *fb)
 static int dm1sg_recover(M11_GameViewState *s,unsigned char *fb)
 {
  SG_REQUIRE(dm1sg_heal_space(s,fb),"genuine inventory capacity is prepared before the unmodified public Vi helper");
- for(int dose=0;dose<2&&s->world.party.champions[1].mana.current>=4;dose++){
+ /* Lo Vi pays 4 mana and Des Ven pays 11 (F0399). Preserve one
+  * genuine Des Ven cast for the Wizard Eye when resources are finite. */
+ unsigned reserve=getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES")?11u:0u;
+ for(int dose=0;dose<2&&s->world.party.champions[1].mana.current>=4+reserve;dose++){
   int recipient=s->world.party.champions[1].hp.current<s->world.party.champions[1].hp.maximum?1:s->world.party.champions[0].hp.current<s->world.party.champions[0].hp.maximum?0:s->world.party.champions[2].hp.current<s->world.party.champions[2].hp.maximum?2:-1;
   if(recipient<0)break;
   int near=999;for(int gi=0;gi<s->world.things->groupCount;gi++)if(s->world.things->groups[gi].health[0]){int x,y;unsigned c;if(locate_group(s,gi,&x,&y,&c)==5){int d=abs(x-s->world.party.mapX)+abs(y-s->world.party.mapY);if(d<near)near=d;}}

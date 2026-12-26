@@ -8104,3 +8104,16 @@ the floor-before-creature overlap and no projectile at that pose.
 Bind the standalone procedural Modern Mummy anatomy mesh through a guarded
 runtime host path, then compare actual original-PC34 Mummy poses and
 animation. The current module has no presenter integration or parity claim.
+
+## PC34 southern grave resource checkpoint
+
+The normal-resource controller reserves 11 native mana for Des Ven before
+spending 4 on Lo Vi. In a targeted original-media replay, the baseline stopped
+at the southern grave recovery check at T31677. The reserve reached the actual
+AND166 and third Iron282E at T31718. The subsequent three-Iron route stopped
+at T31719 because its static corridor planner could not reach the first lock
+from the live group configuration. No three-lock or campaign completion is
+claimed. The comparison used the same retained libraries and individually
+rebuilt current game-view and receipt-gate objects, with only the test
+controller changed between runs. A full clean build remains necessary for
+independent ABI validation.
