@@ -210,6 +210,10 @@ static void progressive_source_epx(uint8_t *out,const uint8_t *owner,
     }
 }
 
+typedef struct ProgressiveFloorSensor {
+    int forward,side;
+} ProgressiveFloorSensor;
+
 /* A partial frame may contain unsupported source objects. Only admit meshes
  * when the surrounding source writers are covered by the ownership hooks.
  * Unknown things, special terrain, animated door gaps and button/ornament
@@ -217,7 +221,7 @@ static void progressive_source_epx(uint8_t *out,const uint8_t *owner,
 static int progressive_source_scope(const M11_GameViewState *view,
     const struct DungeonDatState_Compat *dungeon,
     const struct DungeonMapDesc_Compat *map,
-    const struct DungeonMapTiles_Compat *tiles,int *floorSide)
+    const struct DungeonMapTiles_Compat *tiles,ProgressiveFloorSensor *floorSensor)
 {
     const struct DungeonThings_Compat *things=view->world.things;
     static const int dx[4]={0,1,0,-1},dy[4]={-1,0,1,0};
@@ -245,16 +249,17 @@ static int progressive_source_scope(const M11_GameViewState *view,
                 /* ReDMCSB DUNGEON.C F0172:2625-2719 selects M558.
                  * DUNVIEW.C F0108:3989-3998 uses the native side zones.
                  * Only the creature pass can protect the ornament.
-                 * Leave mixed item frames and extra sensors guarded. */
-                if(!floorSide || *floorSide || forward!=1 || abs(side)!=1 ||
+                 * Leave mixed items and extra visible sensors guarded. */
+                if(!floorSensor || floorSensor->side || forward>2 || abs(side)!=1 ||
                    element!=DUNGEON_ELEMENT_CORRIDOR || !things->sensors ||
                    things->sensorCount<=0 || index>=(unsigned)things->sensorCount ||
                    things->thingCounts[type]<=0 || index>=(unsigned)things->thingCounts[type] ||
                    M11_GameView_GetDm1FloorItemDrawCount())return 0;
                 unsigned ordinal=things->sensors[index].ornamentOrdinal;
                 if(!ordinal || ordinal>map->floorOrnamentCount ||
-                   (int)ordinal!=M11_GameView_GetFloorOrnamentOrdinal(view,1,side))return 0;
-                *floorSide=side;
+                   (int)ordinal!=M11_GameView_GetFloorOrnamentOrdinal(view,forward,side))return 0;
+                floorSensor->forward=forward;
+                floorSensor->side=side;
             }else if(type==THING_TYPE_DOOR){
                 /* Door pixels and separately drawn button rectangles are
                  * excluded from the final source-surface ownership page.
@@ -281,7 +286,7 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
     const struct DungeonMapDesc_Compat *map,
     const struct DungeonMapTiles_Compat *tiles,const Dm1ModernCamera *camera,
     Dm1ModernScene *scene,const uint8_t *indexed,const uint8_t palette[256][3],
-    uint8_t *writers,uint8_t *bound,uint8_t *ornaments,int *floorSide)
+    uint8_t *writers,uint8_t *bound,uint8_t *ornaments,ProgressiveFloorSensor *floorSensor)
 {
     static uint8_t arena[SOURCE_W*SOURCE_H*4*8];
     static uint8_t masks[M11_DM1_CREATURE_DRAW_MAX][SOURCE_W*SOURCE_H*4];
@@ -294,17 +299,18 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
        M11_GameView_GetDm1CreatureDrawOverflow() ||
        !M11_GameView_CopyDm1ModernProgressiveCreatureOwners(view,writers,
                                                             SOURCE_W*SOURCE_H) ||
-       !progressive_source_scope(view,dungeon,map,tiles,floorSide))return 0;
-    int floorEdge=*floorSide>0?SOURCE_W:-1;
-    if(*floorSide){
+       !progressive_source_scope(view,dungeon,map,tiles,floorSensor))return 0;
+    int floorSide=floorSensor->side;
+    int floorEdge=floorSide>0?SOURCE_W:-1;
+    if(floorSide){
         if(!M11_GameView_CopyDm1ModernProgressiveFloorOrnaments(
-            view,*floorSide,ornaments,SOURCE_W*SOURCE_H))return 0;
+            view,floorSensor->forward,floorSide,ornaments,SOURCE_W*SOURCE_H))return 0;
         for(unsigned i=0;i<SOURCE_W*SOURCE_H;i++)if(ornaments[i]){
             if(writers[i] || scene->sourceSurfaceOwner[i]!=2u ||
                ornaments[i]!=indexed[(i/SOURCE_W+VIEW_Y)*320u+i%SOURCE_W])
                 return 0;
             int x=(int)(i%SOURCE_W);
-            if((*floorSide>0 && x<floorEdge) || (*floorSide<0 && x>floorEdge))
+            if((floorSide>0 && x<floorEdge) || (floorSide<0 && x>floorEdge))
                 floorEdge=x;
         }
         if(floorEdge<0 || floorEdge>=SOURCE_W)return 0;
@@ -335,8 +341,8 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
            height>(unsigned)(VIEW_Y+SOURCE_H-draw.destinationY)) goto fail;
         /* Leave the central and overlapping cases on the original path.
          * A protected strip through a creature would cut off its feet. */
-        if((*floorSide>0 && draw.destinationX+(int)width>floorEdge) ||
-           (*floorSide<0 && draw.destinationX<=floorEdge))goto fail;
+        if((floorSide>0 && draw.destinationX+(int)width>floorEdge) ||
+           (floorSide<0 && draw.destinationX<=floorEdge))goto fail;
         /* Writer hooks establish ownership. Verify their projected color
          * against the final source page as a supplementary guard against
          * an untracked later write. Equal colors alone never grant ownership. */
@@ -378,6 +384,11 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
                 (uint8_t)draw.creatureType,&texture,&primitive))goto fail;
         primitive.sourceCreatureMesh=1u;
         primitive.sourceCreatureFacing=(directions>>(draw.creatureOrdinal*2))&3u;
+        /* The native G658 and derived G909 Demon profiles face opposite
+         * the F0147 world direction in the map 12 side-ornament views.
+         * Keep F0115's image until that mapping is reconciled. */
+        if(floorSide && draw.creatureType==22 &&
+           ((primitive.sourceCreatureFacing^direction)&1u))goto fail;
         primitive.sourceMaskX=(int16_t)draw.destinationX;
         primitive.sourceMaskY=(int16_t)draw.destinationY;
         primitive.creatureDrawSequence=draw.drawSequence;
@@ -910,11 +921,11 @@ int M11_Dm1ModernProgressiveComposeAtScale(const M11_GameViewState *view,
     unsigned stride=320;
     memset(creatureWriters,0,sizeof(creatureWriters));
     memset(creatureBound,0,sizeof(creatureBound));
-    int floorSide=0;
+    ProgressiveFloorSensor floorSensor={0};
     /* Reuse the EPX workspace until the mesh visibility masks are ready. */
     uint8_t *ornaments=sourceEpx;
     int creatures=progressive_bind_creatures(view,dungeon,map,tiles,&camera,&scene,
-        indexed,palette,creatureWriters,creatureBound,ornaments,&floorSide);
+        indexed,palette,creatureWriters,creatureBound,ornaments,&floorSensor);
     memset(itemWriters,0,sizeof(itemWriters));
     memset(itemBound,0,sizeof(itemBound));
     if(progressive_source_scope(view,dungeon,map,tiles,NULL))
@@ -953,7 +964,7 @@ int M11_Dm1ModernProgressiveComposeAtScale(const M11_GameViewState *view,
             int admitted=owner[i]!=0u ||
                 (creatureWriters[i] && creatureBound[creatureWriters[i]-1u]) ||
                 (itemWriters[i] && itemBound[itemWriters[i]-1u]);
-            if(creatures && floorSide && ornaments[i])admitted=0;
+            if(creatures && floorSensor.side && ornaments[i])admitted=0;
             mask[i*4u+3u]=admitted?255u:0u;
         }
     }

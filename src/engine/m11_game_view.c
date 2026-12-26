@@ -2281,7 +2281,7 @@ static int s_m11_dm1_progressive_item_invalid;
  * separately so later meshes respect its opaque writes, even when the
  * ornament and the floor happen to use the same palette index. */
 static uint8_t s_m11_dm1_progressive_floor_ornaments[224u * 136u];
-static int s_m11_dm1_progressive_side_ordinal[2];
+static int s_m11_dm1_progressive_side_ordinal[2][2];
 
 
 static void m11_dm1_progressive_clear(const M11_GameViewState *state,int x,int y)
@@ -70400,8 +70400,8 @@ static void m11_draw_dm1_pc34_native_floor_ornament(
             relForward, relSide, globalIndex, slot->width, slot->height,
             m11_dm1_use_flipped_walls(state), &plan)) return;
     if (s_m11_dm1_modern_static_ownership.owner==state &&
-        relForward==1 && (relSide==-1 || relSide==1) && ordinal>0)
-        s_m11_dm1_progressive_side_ordinal[relSide==1]=ordinal;
+        (relForward==1 || relForward==2) && (relSide==-1 || relSide==1) && ordinal>0)
+        s_m11_dm1_progressive_side_ordinal[relForward-1][relSide==1]=ordinal;
     blit.graphicIndex = plan.blit.graphicIndex;
     blit.srcX = plan.blit.srcX; blit.srcY = plan.blit.srcY;
     blit.dstX = plan.blit.dstX; blit.dstY = plan.blit.dstY;
@@ -108105,15 +108105,15 @@ int M11_GameView_RestoreDm1ModernCreatureBackground(
 }
 
 int M11_GameView_CopyDm1ModernProgressiveFloorOrnaments(
-    const M11_GameViewState *state,int side,uint8_t *pixels,size_t capacity)
+    const M11_GameViewState *state,int forward,int side,uint8_t *pixels,size_t capacity)
 {
     if(!state || !pixels || capacity<sizeof(s_m11_dm1_progressive_floor_ornaments) ||
        !m11_dm1_modern_general_static_capture(state) ||
        !m11_dm1_modern_static_page_current(state) ||
-       s_m11_dm1_progressive_item_invalid || (side!=-1 && side!=1) ||
-       !s_m11_dm1_progressive_side_ordinal[side==1] ||
-       M11_GameView_GetFloorOrnamentOrdinal(state,1,side)!=
-           s_m11_dm1_progressive_side_ordinal[side==1])return 0;
+       s_m11_dm1_progressive_item_invalid || forward<1 || forward>2 || (side!=-1 && side!=1) ||
+       !s_m11_dm1_progressive_side_ordinal[forward-1][side==1] ||
+       M11_GameView_GetFloorOrnamentOrdinal(state,forward,side)!=
+           s_m11_dm1_progressive_side_ordinal[forward-1][side==1])return 0;
     memcpy(pixels,s_m11_dm1_progressive_floor_ornaments,
            sizeof(s_m11_dm1_progressive_floor_ornaments));
     return 1;
