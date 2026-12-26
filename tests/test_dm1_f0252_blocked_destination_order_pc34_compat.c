@@ -332,6 +332,51 @@ static int run_chaos_blocked_random_branch(int audible, int success)
     return ok;
 }
 
+static int run_native_off_map_retry(void)
+{
+    struct DM1_Event_V1 source;
+    struct TimelineEvent_Compat payload;
+    int physical = -1;
+    RT_CHECK(rt_init(&f, 0));
+    /* A second resident C04 blocks the teleporter on a different map. */
+    f.groups[1] = f.groups[0];
+    rt_group_raw(&f, 1);
+    f.things.groupCount = f.things.thingCounts[THING_TYPE_GROUP] =
+        f.dungeon.header.thingCounts[THING_TYPE_GROUP] = 2;
+    f.squares[1][3] |= DUNGEON_SQUARE_MASK_THING_LIST;
+    f.heads[1] = (THING_TYPE_GROUP << 10) | 1;
+    f.columns[4] = 1;
+    f.columns[5] = 2;
+    f.squares[0][4] |= 8;
+    f.tp.targetMapIndex = 1;
+    f.tp.audible = 1;
+    rt_word(f.rawTp + 2, rt_read(f.rawTp + 2) | (1u << 15));
+    rt_word(f.rawTp + 4, 1u << 8);
+    RT_CHECK(F0859_LIFECYCLE_Init_Compat(&f.world.lifecycle, &f.world.party));
+    RT_CHECK(F0196_DM1_GROUP_InitializeActiveGroups_Compat(&f.world));
+    RT_CHECK(F0730_TIMELINE_InitNativePC34_Compat(&f.world.timeline, 100, 32));
+    memset(&result, 0, sizeof(result));
+    RT_CHECK(F0195_DM1_GROUP_AddAllActiveGroupsWithResult_Compat(&f.world, &result) == 1);
+    RT_CHECK(move_group(1, 1, 1, 1, 1));
+    RT_CHECK(F0735_TIMELINE_NativePeek_Compat(&f.world.timeline, &physical, &source, &payload));
+    RT_CHECK(source.type == DM1_EVENT_MOVE_GROUP_AUDIBLE && source.map_time == DM1_MAP_TIME_MAKE(1, 105) &&
+        payload.mapIndex == 1 && payload.mapX == 1 && payload.mapY == 0 && payload.aux0 == 0);
+    RT_CHECK(rt_group_owners(&f, 0, 1, 1) == 0 && rt_group_owners(&f, 1, 1, 0) == 0 &&
+        rt_ai_owners(&f) == 0 && f.groups[0].next == THING_ENDOFLIST);
+    RT_CHECK(F0511_DUNGEON_GetSquareFirstThing_Compat(&f.dungeon, &f.things, 1, 1, 0) ==
+        ((THING_TYPE_GROUP << 10) | 1) && f.groups[1].health[0] == 100);
+    RT_CHECK(F0724_TIMELINE_Tick_Compat(&f.world.timeline, 5));
+    RT_CHECK(rt_dispatch(&f, 105, &result) == 1 && !f.world.pc34NativeTimelineFault);
+    RT_CHECK(F0735_TIMELINE_NativePeek_Compat(&f.world.timeline, &physical, &source, &payload));
+    RT_CHECK(source.type == DM1_EVENT_MOVE_GROUP_AUDIBLE && source.map_time == DM1_MAP_TIME_MAKE(1, 110) &&
+        payload.mapIndex == 1 && payload.aux0 == 0 && result.emissionCount == 0 &&
+        rt_group_owners(&f, 1, 1, 0) == 0 && rt_ai_owners(&f) == 0);
+    RT_CHECK(F0511_DUNGEON_GetSquareFirstThing_Compat(&f.dungeon, &f.things, 1, 1, 0) ==
+        ((THING_TYPE_GROUP << 10) | 1) && f.groups[1].health[0] == 100);
+    puts("PASS off-map C61 remains detached and retries while the destination group blocks it");
+    return 1;
+}
+
 static int run_native_full_pool_producer(void)
 {
     struct DM1_Event_V1 source, popped;
@@ -460,6 +505,7 @@ static int run_produced_audible_retry(int native)
 
 int main(void)
 {
+    if (!run_native_off_map_retry()) return 1;
     if (!run_native_full_pool_producer()) return 1;
     if (!run_produced_audible_retry(0) || !run_produced_audible_retry(1)) return 1;
     int silent = run_blocked_teleporter(0);
