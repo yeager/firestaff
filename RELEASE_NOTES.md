@@ -2,6 +2,10 @@
 
 - Connect the DOS DM2 sound-settings dialog to source SFX and music output levels.
 
+- Resolve DM1 wall and door bump injuries through F0286/F0321 on non-IIGS editions.
+
+- Connect the DOS DM2 sound-settings dialog to its two source mode values.
+
 - Protect the mirror candidate from timed DM1 door and explosion damage.
 
 - Apply native DM1 pending wounds independently of the damage total.

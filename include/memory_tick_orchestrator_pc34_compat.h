@@ -1195,6 +1195,10 @@ int F0321G_WORLD_StageIigsWallBump_Compat(
     struct GameWorld_Compat* world, int targetMapX, int targetMapY,
     unsigned firstCell, unsigned secondCell,
     DM1IigsWallBumpResult_Compat* outResult);
+int F0321G_WORLD_StageWallBumpWithContext_Compat(
+    struct GameWorld_Compat* world, int targetMapX, int targetMapY,
+    unsigned firstCell, unsigned secondCell, const DM1RuntimeContext_Compat* context,
+    DM1IigsWallBumpResult_Compat* outResult);
 
 void F0889_ORCH_ApplyPendingDamage_Compat(
     struct GameWorld_Compat* world,

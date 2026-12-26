@@ -49120,16 +49120,7 @@ static int m11_process_dm1_v1_pipeline_tick(M11_GameViewState* state,
             &state->world.party);
     }
 
-    /* CLIKMENU.C blocked wall/door steps use the source metallic thud
-     * (C00_SOUND_METALLIC_THUD).  Emit it only for a dequeued step rejected
-     * by the source collision gate; turns and cooldown drops stay silent. */
-    if (!state->dm1IigsActive &&
-        state->lastDm1V1MovementPipelineResult.core.queue.dispatchedMove &&
-        state->lastDm1V1MovementPipelineResult.core.movementBlocked) {
-        m11_audio_emit_source_sound(state, DM1_SND_METALLIC_THUD,
-                                    M11_AUDIO_MARKER_FOOTSTEP);
-    }
-    if (state->dm1IigsActive &&
+    if (m11_is_dm1_source_kind(state->sourceKind) &&
         state->lastDm1V1MovementPipelineResult.core
             .blockedByWallOrDoorDamageRequested) {
         const struct Dm1V1MovementCommandCoreResultPc34Compat* core =
@@ -49156,17 +49147,37 @@ static int m11_process_dm1_v1_pipeline_tick(M11_GameViewState* state,
         /* ReDMCSB CLIKMENU.C:293-308: F0286/F0321 resolve at the blocked
          * destination, then C18 plays immediately there only for actual
          * positive damage. F0320 consumes the staged damage next loop. */
-        if (!F0321G_WORLD_StageIigsWallBump_Compat(&state->world,
+        struct DM1RuntimeContext_Compat runtimeContext;
+        m11_source_runtime_context(state, &runtimeContext);
+        int bumpOk = state->dm1IigsActive
+            ? F0321G_WORLD_StageIigsWallBump_Compat(&state->world,
                 targetX,targetY,
                 (unsigned)core->blockedByWallOrDoorDamageFirstCell,
-                (unsigned)core->blockedByWallOrDoorDamageSecondCell,&bump)) {
+                (unsigned)core->blockedByWallOrDoorDamageSecondCell,&bump)
+            : F0321G_WORLD_StageWallBumpWithContext_Compat(&state->world,
+                targetX,targetY,
+                (unsigned)core->blockedByWallOrDoorDamageFirstCell,
+                (unsigned)core->blockedByWallOrDoorDamageSecondCell,
+                &runtimeContext,&bump);
+        if (!bumpOk) {
             state->world.party = beforeParty;
             state->dm1V1MovementPipeline = beforePipeline;
             m11_set_status(state,actionLabel,"NATIVE WALL DAMAGE REJECTED");
             return 0;
         }
-        if (bump.damagePositive)
-            m11_iigs_request_sound(state,18,targetX,targetY,0);
+        if (bump.damagePositive) {
+            if (state->dm1IigsActive) m11_iigs_request_sound(state,18,targetX,targetY,0);
+            else {
+                /* CLIKMENU.C uses the party square for PC and the
+                 * destination square for the Atari sound request. */
+                int soundX = state->world.pc34PreserveMegamaxF0307Bug
+                    ? targetX : state->world.party.mapX;
+                int soundY = state->world.pc34PreserveMegamaxF0307Bug
+                    ? targetY : state->world.party.mapY;
+                m11_audio_emit_immediate_source(state, DM1_SND_PARTY_DAMAGED,
+                    soundX, soundY, state->world.party.mapIndex);
+            }
+        }
     }
 
     /* ReDMCSB GAMELOOP.C:60-68 enters NEWMAP.C F0003 on every map change,

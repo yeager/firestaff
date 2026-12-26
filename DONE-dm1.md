@@ -1,3 +1,12 @@
+## DM1 blocked-step injury
+
+Non-IIGS DM1 movement now resolves wall, closed-door and fake-wall bumps
+through the live F0286/F0321 sequence. CLIKMENU.C F0366:293-308 selects
+both leading cells and requests party-damage sound only for positive damage.
+Damage remains pending until F0320. A synthetic regression checks a single
+champion is staged once. M11 syntax and the focused runtime test passed.
+No emulator capture was used.
+
 ## DM1 timed F0324 candidate protection
 
 Timed explosion and door damage now pass the live runtime context to F0321,

@@ -4236,6 +4236,55 @@ static int orch_iigs_bump_wound_defense_compat(
     return 1;
 }
 
+int F0321G_WORLD_StageWallBumpWithContext_Compat(
+    struct GameWorld_Compat* world, int targetMapX, int targetMapY,
+    unsigned firstCell, unsigned secondCell, const DM1RuntimeContext_Compat* context,
+    DM1IigsWallBumpResult_Compat* outResult)
+{
+    DM1IigsWallBumpResult_Compat result = {0};
+    int first = -1;
+    result.championIndex[0] = result.championIndex[1] = -1;
+    if (!world || !outResult || firstCell > 3 || secondCell != ((firstCell + 1) & 3))
+        return 0;
+    /* CLIKMENU.C F0366:293-308 interleaves each F0286 selector with
+     * its complete F0321 call. The second selector runs even when it
+     * returns the same champion. */
+    for (int n = 0; n < 2; ++n) {
+        DM1ChampionDamageResult_Compat damage;
+        struct CombatResult_Compat staged = {0};
+        int target = F0286_CHAMPION_GetTargetChampionIndex_Compat(&world->party,
+            targetMapX, targetMapY, n ? secondCell : firstCell, &world->masterRng);
+        result.championIndex[n] = target;
+        if (!n) first = target;
+        if (target < 0 || (n && target == first)) continue;
+        if (!orch_resolve_champion_damage_f0321_source_compat(world, target, 1, 0x18,
+                COMBAT_ATTACK_SELF, context ? context->candidateChampionOrdinal : 0,
+                &world->masterRng, &damage)) return 0;
+        result.damage[n] = damage.damage;
+        result.woundMask[n] = damage.wounds;
+        result.totalDamage += damage.damage;
+        staged.woundMaskAdded = damage.wounds;
+        if (damage.wakeFromRest) {
+            if (context && context->sourceInputRuntime) {
+                world->pendingChampionCombat[target].woundMaskAdded |= damage.wounds;
+                staged.woundMaskAdded = 0;
+                orch_source_wake_f0314_with_context_pc34(world, context);
+            } else {
+                world->partyIsResting = world->lifecycle.rest.isResting = 0;
+            }
+        }
+        if (damage.damage > 0) {
+            staged.outcome = COMBAT_OUTCOME_HIT_DAMAGE;
+            staged.damageApplied = damage.damage;
+            orch_stage_champion_combat_silent_compat(world, target,
+                world->party.champions[target].cell, &staged);
+        }
+    }
+    result.damagePositive = result.totalDamage > 0;
+    *outResult = result;
+    return 1;
+}
+
 int F0321G_WORLD_StageIigsWallBump_Compat(
     struct GameWorld_Compat* world, int targetMapX, int targetMapY,
     unsigned firstCell, unsigned secondCell,

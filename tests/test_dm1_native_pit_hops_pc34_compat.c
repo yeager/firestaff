@@ -251,5 +251,21 @@ int main(void)
                 "F0324 rolls for the mirror candidate before F0321 rejects damage");
         }
     }
+    {
+        static struct GameWorld_Compat world;
+        DM1IigsWallBumpResult_Compat bump;
+        DM1RuntimeContext_Compat context = {0};
+        ok &= check(F0730_TIMELINE_InitNativePC34_Compat(&world.timeline, 0, 32),
+            "native wall bump timeline");
+        world.party.mapX = world.party.mapY = 2;
+        world.party.championCount = 1;
+        world.party.champions[0].present = 1;
+        world.party.champions[0].hp.current = 100;
+        ok &= check(F0321G_WORLD_StageWallBumpWithContext_Compat(
+            &world, 3, 2, 1, 2, &context, &bump), "PC wall bump resolves");
+        ok &= check(bump.damagePositive && world.pendingChampionCombat[0].damageApplied ==
+            bump.totalDamage && world.party.champions[0].hp.current == 100,
+            "PC wall bump stages damage once before F0320");
+    }
     return ok ? 0 : 1;
 }
