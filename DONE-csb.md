@@ -11173,3 +11173,18 @@ pixels. AddressSanitizer rejected injected mail construction failure
 cleanly. The source establishes the shared aspect, while the link
 geometry and garment thickness remain interpretations. Natural
 encounters and flight still need visual review.
+
+## CSB F31 object mapping correction
+
+The local ReDMCSB G0237 and G0209 tables establish the F31 bitmap
+selection for 178 weapon, armour, junk and potion subtypes. Corrected
+the junk mapping from subtype 26 onward and aligned the Modern gem
+and food dispatch and aspect heights with those selections. The
+previous subtype assignments in the affected entries were incorrect.
+
+The source verifier matched both complete tables byte for byte in
+English and Japanese Tsugaru memory captures. Its negative control
+reported the intentionally changed mapping. Focused geometry tests
+and F31E/J hardware and Mesa floor sweeps passed. These checks establish
+table selection and controlled rendering. Natural encounters and
+individual object appearance still need visual review.

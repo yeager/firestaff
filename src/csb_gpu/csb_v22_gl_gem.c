@@ -6,7 +6,7 @@
 int csb_v22_shared_gem_build(int subtype, float *vertices, size_t capacity,
                              int *vertex_count)
 {
-    static const int heights[3] = {8, 8, 13};
+    static const int heights[3] = {8, 8, 8};
     if (subtype < 26 || subtype > 28 || !vertices || !vertex_count) return 0;
     const DM1ModernItemImport *asset = dm1_modern_item_import_checked(10, subtype);
     if (!asset || asset->rest->indexCount > capacity / 8u) return 0;

@@ -6,7 +6,7 @@
 int csb_v22_shared_food_build(int subtype, float *vertices, size_t capacity,
                               int *vertex_count)
 {
-    static const int height[8] = {10,16,15,24,23,11,10,9};
+    static const int height[8] = {13,10,16,15,24,23,11,10};
     if (subtype < 29 || subtype > 36 || !vertices || !vertex_count) return 0;
     const DM1ModernItemImport *asset = dm1_modern_item_import_checked(10, subtype);
     if (!asset || asset->rest->indexCount > capacity / 8u ||

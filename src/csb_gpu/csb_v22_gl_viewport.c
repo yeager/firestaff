@@ -1495,7 +1495,7 @@ static int prepare_scene_actors(
             }
             if (group->type == 10 && group->object_subtype >= 29 &&
                 group->object_subtype <= 36) {
-                static const int graphics[8] = {527,524,525,570,569,504,565,514};
+                static const int graphics[8] = {526,527,524,525,570,569,504,565};
                 int food = group->object_subtype - 29;
                 if (native_graphic == graphics[food]) {
                     if (!prepare_food_actor(state, count, group->object_subtype, 0,
@@ -1509,8 +1509,8 @@ static int prepare_scene_actors(
             }
             if (group->type == 10 && group->object_subtype >= 26 &&
                 group->object_subtype <= 28 &&
-                native_graphic == (group->object_subtype == 26 ? 559 :
-                                   group->object_subtype == 27 ? 560 : 526)) {
+                native_graphic == (group->object_subtype == 26 ? 502 :
+                                   group->object_subtype == 27 ? 559 : 560)) {
                 if (!prepare_gem_actor(state, group->object_subtype, 0,
                         actor_x, actor_z, active_palette_rgb6,
                         &state->actor_packets[count], &draws[count])) return -1;
@@ -1709,7 +1709,7 @@ static int prepare_scene_actors(
                 }
                 if (object.thing_type == 10 && object.subtype_index >= 29 &&
                     object.subtype_index <= 36) {
-                    static const int graphics[8] = {527,524,525,570,569,504,565,514};
+                    static const int graphics[8] = {526,527,524,525,570,569,504,565};
                     if (native_graphic == graphics[object.subtype_index - 29]) {
                         if (!prepare_food_actor(state, count, object.subtype_index, 1,
                                 actor_x, actor_z, active_palette_rgb6,
@@ -1734,8 +1734,8 @@ static int prepare_scene_actors(
                 }
                 if (object.thing_type == 10 && object.subtype_index >= 26 &&
                     object.subtype_index <= 28 &&
-                    native_graphic == (object.subtype_index == 26 ? 559 :
-                        object.subtype_index == 27 ? 560 : 526)) {
+                    native_graphic == (object.subtype_index == 26 ? 502 :
+                        object.subtype_index == 27 ? 559 : 560)) {
                     if (!prepare_gem_actor(state, object.subtype_index, 1,
                             actor_x, actor_z, active_palette_rgb6,
                             &state->actor_packets[count], &draws[count])) return -1;

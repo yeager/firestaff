@@ -71,7 +71,7 @@ int main(void)
             height = fmaxf(height, front[i*8+1]);
             assert(front[i*8+3] == 0.5f);
         }
-        float expected = 0.9f*(subtype == 28 ? 13 : 8)/82.0f;
+        float expected = 0.9f*8/82.0f;
         assert(fabsf(height-expected) < 0.00001f);
         assert(csb_v22_shared_gem_textures(subtype, palette, color, detail,
                                            CSB_V22_CHEST_TEXTURE_BYTES));
@@ -81,7 +81,7 @@ int main(void)
             assert(color[c] == (uint8_t)(palette[expected_index][c]*255.0f/63.0f + 0.5f));
     }
     assert(!csb_v22_shared_gem_build(25, front, capacity, &n));
-    const int food_heights[] = {10,16,15,24,23,11,10,9};
+    const int food_heights[] = {13,10,16,15,24,23,11,10};
     for (int subtype = 29; subtype <= 36; ++subtype) {
         assert(!csb_v22_shared_food_build(subtype, front, 1, &n));
         assert(csb_v22_shared_food_build(subtype, front, capacity, &n));

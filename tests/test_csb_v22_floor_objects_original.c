@@ -116,6 +116,20 @@ static int check_edition(const char *graphics_path, const char *executable_path)
                     free(mesh);
                     goto cleanup;
                 }
+                if (type == 10 && subtype >= 26 && subtype <= 36) {
+                    static const int graphics[] = {502,559,560,526,527,524,525,570,569,504,565};
+                    static const int widths[] = {11,11,11,19,27,27,29,21,30,23,25};
+                    static const int heights[] = {8,8,8,13,10,16,15,24,23,11,10};
+                    int index = subtype - 26;
+                    if (csb_v1_viewport_f0115_first_object_native_graphic_pc34(
+                            type, subtype) != graphics[index] ||
+                        width != widths[index] || height != heights[index]) {
+                        fprintf(stderr, "F31 junk subtype %d: %dx%d\n",
+                                subtype, width, height);
+                        free(mesh);
+                        goto cleanup;
+                    }
+                }
                 if (type == 10 && subtype == 1 && (width != 40 || height != 13)) {
                     free(mesh);
                     goto cleanup;
