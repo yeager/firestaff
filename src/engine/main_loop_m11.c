@@ -21,6 +21,7 @@
 #include "firestaff_amg_decode.h"
 #include "menu_hit_m12.h"
 #include "m11_game_view.h"
+#include "m11_dm1_modern_progressive.h"
 #include "dm1_v1_raw_keyboard_pc34_compat.h"
 #include "m11_dm1_cli_source_ui_wait.h"
 #include "nexus_v1_engine.h"
@@ -4797,6 +4798,22 @@ static int m11_present_game_frame(const M11_GameViewState* gameView,
     if (m11_present_dm1_modern_scene(gameView, presented_frame)) {
         if (outPresentedFrame) *outPresentedFrame = presented_frame;
         return 1;
+    }
+    {
+        static uint8_t progressiveRgba[1280u * 800u * 4u];
+        if (M11_Dm1ModernProgressiveCompose(gameView, presented_frame,
+                progressiveRgba, sizeof(progressiveRgba))) {
+            int filter = M11_Render_GetScaleFilter();
+            M11_Render_SetV2PresentationActive(0);
+            M11_Render_SetModernPresentationActive(1);
+            if (filter != M11_SCALE_FILTER_LINEAR)
+                (void)M11_Render_SetScaleFilter(M11_SCALE_FILTER_LINEAR);
+            result = M11_Render_PresentRGBA(progressiveRgba, 1280, 800);
+            if (filter != M11_SCALE_FILTER_LINEAR)
+                (void)M11_Render_SetScaleFilter(filter);
+            if (outPresentedFrame) *outPresentedFrame = presented_frame;
+            return result == M11_RENDER_OK;
+        }
     }
     /* A source-bound scene already contains the native HUD. Render it from
      * the engine viewport and preserve its full-color 224-line output. */

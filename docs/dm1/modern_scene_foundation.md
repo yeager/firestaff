@@ -13,8 +13,12 @@ use native viewport pixels. The interface retains the source presentation
 through EPX reconstruction. Original mode continues to use its source grid.
 The GPU and CPU paths share the source ownership page at 4 × 4 pixels per
 source pixel. Modern reconstructs ornament pigment within those boundaries and
-uses seamless 64 × 64 procedural stone maps, mipmapped on the GPU. Individual
+uses seamless 128 × 128 procedural stone maps, mipmapped on the GPU. Individual
 ornament geometry and unregistered items remain open.
+
+The stone maps include a height channel for bounded parallax relief. Relief
+fades with distance and applies only to the procedural stone materials. It
+changes shading coordinates without changing source ownership or geometry.
 
 The DM1 GL adapter accepts 448 × 272 and 896 × 544 frames for PC34 source
 geometry. It maps the original 224 × 136 surface, ornament and cutout masks
