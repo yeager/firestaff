@@ -60,7 +60,7 @@ const char *dm1_modern_creature_name(int t){return t>=0&&t<27?names[t]:0;}
 /* sRGB body and accent swatches follow each original sprite's dominant hues.
  * Dark and luminous detail are shared physical materials. */
 static const unsigned char colors[27][6]={
- {111,74,40,179,128,63},{54,130,43,69,166,154},{143,70,37,77,145,42},
+ {167,103,34,217,161,42},{54,130,43,69,166,154},{143,70,37,77,145,42},
  {75,139,145,139,137,123},{92,63,51,177,116,94},{101,134,131,144,83,39},
  {108,64,32,63,135,46},{102,99,93,163,155,145},{25,37,29,39,95,41},
  {133,141,156,102,107,116},{196,187,166,231,226,204},{29,25,26,148,55,26},
@@ -80,6 +80,11 @@ int dm1_modern_creature_material(int t,int m,DM1ModernCreatureMaterial *out){
  else if(m==2){out->baseColor[0]=0.025f;out->baseColor[1]=0.016f;out->baseColor[2]=0.012f;}
  else {out->baseColor[0]=0.9f;out->baseColor[1]=0.44f;out->baseColor[2]=0.08f;
        out->emissive[0]=0.24f;out->emissive[1]=0.09f;out->emissive[2]=0.01f;}
+ if(m==3&&t==0){
+  /* G584 and G587 expose the pale cutting teeth below the eyes. */
+  out->baseColor[0]=0.79f;out->baseColor[1]=0.763f;out->baseColor[2]=0.654f;
+  memset(out->emissive,0,sizeof(out->emissive));
+ }
  if(m==2&&t==2){
   out->baseColor[0]=linear(37);out->baseColor[1]=linear(137);out->baseColor[2]=linear(202);
  }
@@ -118,6 +123,7 @@ int dm1_modern_creature_material(int t,int m,DM1ModernCreatureMaterial *out){
  if(m==3&&t==8){out->baseColor[1]=0.02f;out->emissive[1]=0.005f;}
  out->roughness=m==3?0.23f:m==2?0.62f:0.78f;
  out->metallic=(t==18&&m<2)?0.8f:(t==7||t==9)&&m<2?0.18f:0.0f;
+ if(t==0)out->roughness=m<2?0.41f:m==2?0.28f:0.35f;
  if(t==12&&m==3)out->roughness=0.75f;
  if(t==17)out->roughness=m==2?0.235f:m==3?0.35f:0.46f;
  if(t==24&&m<2)out->roughness=m?0.34f:0.54f;

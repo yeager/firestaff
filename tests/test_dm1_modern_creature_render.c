@@ -47,6 +47,11 @@ static unsigned render(int type, unsigned facing, float attack)
     p.z = p.previousZ = 6.5f;
     p.width = 0.85f;
     p.height = type == 7 ? p.width * (attack ? 1.0f : 43.0f/64.0f) : 1.1f;
+    if (type == 0) {
+        p.width = 1.04f;
+        p.height = p.width * 84.0f / 112.0f;
+        p.y = -0.018f;
+    }
     if (type == 1) {
         p.width = 0.69f;
         p.height = p.width * (attack ? 69.0f : 66.0f) / 64.0f;
@@ -249,17 +254,21 @@ int main(void)
     unsigned shoulders = creature_span(material);
     if (shoulders < 110 || !render(9, 3, 1) || creature_span(material) < shoulders*9/10 ||
         !render(9, 2, 0) || !render(9, 1, 0)) return 1;
-    /* Compare the G588-G599 atlas channels, G600-G602 shell and
+    /* Compare G584-G587 pincers, the G588-G599 atlas channels, G600-G602 shell and
      * G605-G612 rubble, shroud and stone, G619-G622 bone and oak, G631-G634 hide,
      * G639-G642 wing veins and G665-G668 scales at front, profile, back and attack. */
     motionMode = 1;
-    const int detailed[] = {1, 2, 3, 4, 5, 7, 8, 9, 12, 15, 17, 24};
+    const int detailed[] = {0, 1, 2, 3, 4, 5, 7, 8, 9, 12, 15, 17, 24};
     for (unsigned model = 0; model < sizeof(detailed)/sizeof(*detailed); ++model)
     for (unsigned view = 0; view < 4; ++view) {
         int type = detailed[model];
         scene.creatureMeshDetailStrength = (type == 5 || type == 7 || type == 9 || type == 24) ? 0.8f : 0.0f;
         const unsigned facing[4] = {3, 2, 1, 3};
         if (!render(type, facing[view], view == 3)) return 1;
+        if (type == 0 && (view == 0 || view == 3)) {
+            unsigned span = creature_span(material);
+            if (span < 230 || span > 340) return 1;
+        }
         if (type == 17) {
             /* The red sting is visible from behind. Facing the player,
              * the two mandibles add a larger red patch below the eyes. */

@@ -14,6 +14,23 @@ through Bob. The dragon loses the study's wings and gains a swept Pipe tail
 to follow the low PC34 silhouette. These are Modern art interpretations.
 Some small details are simplified or omitted at game scale.
 
+## Giant Scorpion G584–G587
+
+[00-giant-scorpion.pipe](00-giant-scorpion.pipe) reposes the [DM1 study](../giant-scorpion-blender/README.md).
+The six tail plates turn around the study's joint centers. The bulb and
+sting follow the final segment. The front guard holds its pincers up and
+inward. On attack the wrists drop, the opposing fingers turn towards the
+viewer and the tail reaches over the head. Alternating leg pairs follow
+the [stalking study](../giant-scorpion-blender/build_scorpion_animation.py).
+
+The four 112×84 views share a horizontal scale derived from G585.
+The colors interpret the yellow and brown highlights as amber shell,
+with dark sockets, gold pupils and pale lower fangs. The native mesh
+has 2,860 vertices, 5,444 triangles and 69 closed components across
+both gait extremes, rest and attack. Fine barbs and the small sickle
+teeth are omitted. The timing and reach are inferred, and the rear
+silhouette retains a taller, straighter tail than G586.
+
 ## Skeleton G619–G622
 
 [12-skeleton.pipe](12-skeleton.pipe) uses the [editable DM1 study](../skeleton-blender/README.md)

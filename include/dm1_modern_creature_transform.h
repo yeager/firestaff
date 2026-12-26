@@ -62,6 +62,9 @@ static inline float dm1_creature_horizontal_scale(
 static inline float dm1_creature_pose_horizontal_scale(
     const DM1ModernCreatureMesh *mesh, float width, float height, int type)
 {
+    /* The 2.47-unit resting profile occupies 105 of G585's
+     * 112 columns. Keep this scale when the G587 sting reaches out. */
+    if (type == 0) return width * (105.0f / 112.0f) / 2.47f;
     /* The Slime's siphons, Rockpile's arcs, Ghost's claws and Mummy's
      * hands extend beyond the rest volume. Keep their scale on attack. */
     if (type == 1 || type == 7 || type == 8 || type == 10) {

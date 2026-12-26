@@ -1,15 +1,85 @@
-#strike deform(shear,axis=z,dir=-y,factor=0.18)
-#lod light_eye 164 eye
-#lod dark_edge 470 fang|mandible|sickle tooth|orbit|pupil|cutting tooth
-#lod accent_sting 730 curved sting|venom|tail
-#lod body_leg_l 700 left (leg|knee)
-#lod body_leg_r 700 right (leg|knee)
-#lod accent_chela 1210 sickle|pedipalp|claw|forearm|pincer
-#lod body_shell 1210 .*
-body_shell = load("@body_shell.obj")
-light_eye = load("@light_eye.obj")
-dark_edge = load("@dark_edge.obj")
-accent_chela = load("@accent_chela.obj")
-accent_sting = load("@accent_sting.obj") | rot(0,7*s,0,origin=(0,0,0.64)) | deform(shear,axis=z,dir=-y,factor=0.24*hit)
-body_leg_l = load("@body_leg_l.obj") | rot(0,0,s*6,origin=(0.56,0,0))
-body_leg_r = load("@body_leg_r.obj") | rot(0,0,s*6,origin=(-0.56,0,0))
+#strike move(0,-0.156,0)
+# G584-G587. Use the DM1 study's six tail joints, four leg pairs,
+# independent opposing fingers and the paired cutting teeth.
+#closed
+#lod omit 0 barb|prong|thorn|dorsal hook|sickle tooth
+#lod dark_edge 136 orbit|eye
+#lod accent_pupil 76 pupil
+#lod light_fang 86 fang
+#lod body_teeth 148 cutting tooth
+#lod dark_jaw_l 86 left hooked
+#lod dark_jaw_r 86 right hooked
+#lod accent_brow 226 cheek|brow
+#lod body_chest 438 head shield|sternum
+#lod body_plates 522 tergite
+#lod accent_tail1 128 tail plate 1
+#lod accent_tail2 128 tail plate 2
+#lod accent_tail3 128 tail plate 3
+#lod accent_tail4 128 tail plate 4
+#lod accent_tail5 128 tail plate 5
+#lod accent_tail6 128 tail plate 6
+#lod body_venom 172 venom
+#lod dark_sting 90 curved sting
+#lod body_arm_l 176 left (pedipalp|forearm)
+#lod body_arm_r 176 right (pedipalp|forearm)
+#lod accent_fixed_l 298 left (claw|fixed)
+#lod accent_fixed_r 298 right (claw|fixed)
+#lod accent_thumb_l 146 left opposing
+#lod accent_thumb_r 146 right opposing
+#lod body_odd_l 350 left leg [13]
+#lod body_even_l 350 left leg [24]
+#lod body_odd_r 350 right leg [13]
+#lod body_even_r 350 right leg [24]
+
+def shell(k) = k | scale(0.902,1,0.871) | move(0,0,0.024)
+body_chest = shell(load("@body_chest.obj"))
+body_plates = shell(load("@body_plates.obj"))
+accent_brow = shell(load("@accent_brow.obj"))
+dark_edge = shell(load("@dark_edge.obj"))
+accent_pupil = shell(load("@accent_pupil.obj") | scale(1,1.016,1))
+body_teeth = shell(load("@body_teeth.obj"))
+light_fang = shell(load("@light_fang.obj"))
+def jaw(k,d) = shell(k | rot(0,-d*15*hit,0,origin=(d*0.398,-1.018,0.808)))
+dark_jaw_l = jaw(load("@dark_jaw_l.obj"),-1)
+dark_jaw_r = jaw(load("@dark_jaw_r.obj"),1)
+
+# Frame 9 and 17 of the editable motion study alternate legs 1/3 and 2/4.
+def stride(k,d,t) = k | rot(0,0,d*t*s*5.73,origin=(d*0.53,0,0.73)) | move(0,0,0.039*max(0,d*t*s))
+body_odd_l = stride(load("@body_odd_l.obj"),-1,1)
+body_even_l = stride(load("@body_even_l.obj"),-1,-1)
+body_odd_r = stride(load("@body_odd_r.obj"),1,1)
+body_even_r = stride(load("@body_even_r.obj"),1,-1)
+
+# Turn both chelae upward over the lower wrists. The opposing sickles
+# turn toward the viewer as the forearms drop across the front.
+def arm(k,d) = k | rot(0,d*(45+3*hit),d*(4+3*hit),origin=(d*0.51,-0.7,0.75))
+def claw(k,d) = arm(k | rot(-103+24*hit,d*8,-d*(28-4*hit),origin=(d*1.225,-1.247,1.26)) | rot(0,-d*(60-25*hit),0,origin=(d*1.225,-1.247,1.26)),d)
+def thumb(k,d) = claw(k | rot(0,d*(6-13*hit),0,origin=(d*1.421,-1.644,0.918)),d)
+body_arm_l = arm(load("@body_arm_l.obj"),-1)
+body_arm_r = arm(load("@body_arm_r.obj"),1)
+accent_fixed_l = claw(load("@accent_fixed_l.obj"),-1)
+accent_fixed_r = claw(load("@accent_fixed_r.obj"),1)
+accent_thumb_l = thumb(load("@accent_thumb_l.obj"),-1)
+accent_thumb_r = thumb(load("@accent_thumb_r.obj"),1)
+
+# Reorient each study segment between its two joint centers. The
+# guard arches over the back. G587 sweeps the telson forward and right.
+rest = [(0,1.29,1.07),(0.172,1.722,1.342),(0.434,1.864,1.816),(0.604,1.693,2.337),(0.65,1.258,2.74),(0.473,0.672,2.872),(0.216,0.103,2.773),(-0.209,-0.737,1.908)]
+guard = [(0,1.29,1.006),(0,1.79,1.37),(0,1.934,2.059),(0,1.56,2.69),(0,0.90,3.015),(0,0.208,3.112),(0,-0.518,2.963),(0,-1.459,1.786)]
+strike = [(0,1.29,1.006),(0,1.746,1.542),(0.037,1.652,2.304),(0.092,1.036,2.873),(0.162,0.238,3.105),(0.225,-0.531,3.159),(0.212,-1.385,3.045),(0.379,-2.384,2.136)]
+def mix(i,j) = guard[i][j]+hit*(strike[i][j]-guard[i][j])
+def joint(i) = (mix(i,0)+s*0.028*i,mix(i,1),mix(i,2))
+def delta(a,b) = (b[0]-a[0],b[1]-a[1],b[2]-a[2])
+def length(p) = sqrt(p[0]**2+p[1]**2+p[2]**2)
+def tilt(p) = degrees(atan2(p[2],p[1]))
+def yaw(p) = degrees(atan2(p[0],sqrt(p[1]**2+p[2]**2)))
+def orient(k,a,b,p,q) = k | move(-a[0],-a[1],-a[2]) | rot(-tilt(p),0,0) | rot(0,0,yaw(p)) | scale(1.021,length(q)/length(p),1.021) | rot(0,0,-yaw(q)) | rot(tilt(q),0,0) | move(b[0],b[1],b[2])
+def tail(k,i) = orient(k,rest[i],joint(i),delta(rest[i],rest[i+1]),delta(joint(i),joint(i+1)))
+accent_tail1 = tail(load("@accent_tail1.obj"),0)
+accent_tail2 = tail(load("@accent_tail2.obj"),1)
+accent_tail3 = tail(load("@accent_tail3.obj"),2)
+accent_tail4 = tail(load("@accent_tail4.obj"),3)
+accent_tail5 = tail(load("@accent_tail5.obj"),4)
+accent_tail6 = tail(load("@accent_tail6.obj"),5)
+body_venom = tail(load("@body_venom.obj") | move(-0.109,0.208,-2.615) | scale(1.41+0.16*hit,1.164,1.093) | move(0.109,-0.208,2.615),6)
+dark_sting = tail(load("@dark_sting.obj"),6)

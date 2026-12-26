@@ -352,6 +352,24 @@ int main(void){
    }
    CHECK(a.vertices[73*16].material==1);
    CHECK(coil>120&&tip>100&&raised>160&&teeth==810);
+  }else if(t==0){
+   /* G587 drives the tail forward over the head as the claws drop.
+    * Both pincers, the dark sting and the two pale fangs must survive. */
+   CHECK(!asset&&a.vertexCount==2860&&a.indexCount==16332);
+   DM1ModernCreatureMaterial fang;
+   CHECK(dm1_modern_creature_material(t,3,&fang));
+   for(int c=0;c<3;c++)CHECK(fang.emissive[c]==0&&fang.baseColor[c]>0.6f);
+   unsigned sting=0,left=0,right=0,teeth=0,arch=0;
+   for(unsigned i=0;i<a.vertexCount;i++){
+    const DM1ModernCreatureVertex *p=a.vertices+i,*q=b.vertices+i;
+    if(p->material==2&&p->y>0.92f&&q->z>p->z+0.4f)sting++;
+    if(p->material==1&&fabsf(p->x)>0.54f&&q->y<p->y-0.09f){
+     if(p->x<0)left++;else right++;
+    }
+    if(p->material==3&&p->y<0.38f)teeth++;
+    if(p->material==1&&p->y>1.3f&&q->z>p->z+0.3f)arch++;
+   }
+   CHECK(sting>=40&&left>160&&right>160&&teeth>32&&arch>200);
   }else if(t==17){
    /* G642 moves the sting under the head, raising the forelegs as
     * the banded abdomen turns from the G640 profile. */
