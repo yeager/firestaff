@@ -581,30 +581,47 @@ static void generate_procedural_maps(Dm1ModernScene *scene){
  * These neutral maps are visual placeholders, not source sprites. */
 static void generate_object_placeholder_maps(Dm1ModernScene *scene){
  static const float roughness[3]={0.42f,0.82f,0.66f};
- int kind,x,y,c;
+ static struct {
+  uint8_t albedo[3][DM1_MODERN_PROCEDURAL_TILE_SIZE*DM1_MODERN_PROCEDURAL_TILE_SIZE*4];
+  uint8_t normal[3][DM1_MODERN_PROCEDURAL_TILE_SIZE*DM1_MODERN_PROCEDURAL_TILE_SIZE*4];
+  uint8_t roughness[3][DM1_MODERN_PROCEDURAL_TILE_SIZE*DM1_MODERN_PROCEDURAL_TILE_SIZE*4];
+ } maps;
+ static atomic_int state=ATOMIC_VAR_INIT(0);
+ int expected=0,kind,x,y,c;
+ if(atomic_compare_exchange_strong_explicit(&state,&expected,1,
+       memory_order_acq_rel,memory_order_acquire)){
+  for(kind=0;kind<3;kind++){
+   for(y=0;y<DM1_MODERN_PROCEDURAL_TILE_SIZE;y++)
+    for(x=0;x<DM1_MODERN_PROCEDURAL_TILE_SIZE;x++){
+     size_t i=((size_t)y*DM1_MODERN_PROCEDURAL_TILE_SIZE+x)*4;
+     float phase=6.2831853f/DM1_MODERN_PROCEDURAL_TILE_SIZE;
+     float wave=sinf((x+kind*3)*phase)*cosf((y+kind)*phase);
+     float dx=0.035f*cosf((x+kind*3)*phase)*cosf((y+kind)*phase);
+     float dy=-0.035f*sinf((x+kind*3)*phase)*sinf((y+kind)*phase);
+     float normal[3]={-dx,-dy,1.0f};
+     float tint=limit(0.94f+wave*0.035f,0.0f,1.0f);
+     float surface=limit(roughness[kind]+wave*0.045f,0.04f,1.0f);
+     unit(normal);
+     for(c=0;c<3;c++){
+      maps.albedo[kind][i+c]=(uint8_t)(tint*255.0f+0.5f);
+      maps.normal[kind][i+c]=(uint8_t)(
+        limit(normal[c]*0.5f+0.5f,0.0f,1.0f)*255.0f+0.5f);
+      maps.roughness[kind][i+c]=(uint8_t)(surface*255.0f+0.5f);
+     }
+     maps.albedo[kind][i+3]=255;
+     maps.normal[kind][i+3]=255;
+     maps.roughness[kind][i+3]=255;
+    }
+  }
+  atomic_store_explicit(&state,2,memory_order_release);
+ }else{
+  while(atomic_load_explicit(&state,memory_order_acquire)!=2){}
+ }
+ memcpy(scene->proceduralObjectAlbedo,maps.albedo,sizeof(maps.albedo));
+ memcpy(scene->proceduralObjectNormal,maps.normal,sizeof(maps.normal));
+ memcpy(scene->proceduralObjectRoughness,maps.roughness,sizeof(maps.roughness));
  for(kind=0;kind<3;kind++){
   int material=kind+3;
-  for(y=0;y<DM1_MODERN_PROCEDURAL_TILE_SIZE;y++)
-   for(x=0;x<DM1_MODERN_PROCEDURAL_TILE_SIZE;x++){
-    size_t i=((size_t)y*DM1_MODERN_PROCEDURAL_TILE_SIZE+x)*4;
-    float phase=6.2831853f/DM1_MODERN_PROCEDURAL_TILE_SIZE;
-    float wave=sinf((x+kind*3)*phase)*cosf((y+kind)*phase);
-    float dx=0.035f*cosf((x+kind*3)*phase)*cosf((y+kind)*phase);
-    float dy=-0.035f*sinf((x+kind*3)*phase)*sinf((y+kind)*phase);
-    float normal[3]={-dx,-dy,1.0f};
-    float tint=limit(0.94f+wave*0.035f,0.0f,1.0f);
-    float surface=limit(roughness[kind]+wave*0.045f,0.04f,1.0f);
-    unit(normal);
-    for(c=0;c<3;c++){
-     scene->proceduralObjectAlbedo[kind][i+c]=(uint8_t)(tint*255.0f+0.5f);
-     scene->proceduralObjectNormal[kind][i+c]=(uint8_t)(
-       limit(normal[c]*0.5f+0.5f,0.0f,1.0f)*255.0f+0.5f);
-     scene->proceduralObjectRoughness[kind][i+c]=(uint8_t)(surface*255.0f+0.5f);
-    }
-    scene->proceduralObjectAlbedo[kind][i+3]=255;
-    scene->proceduralObjectNormal[kind][i+3]=255;
-    scene->proceduralObjectRoughness[kind][i+3]=255;
-   }
   scene->materials[material].roughness=roughness[kind];
   scene->materials[material].baseColor[0]=0.56f;
   scene->materials[material].baseColor[1]=0.45f;
