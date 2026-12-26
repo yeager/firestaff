@@ -10,6 +10,10 @@
   authenticated poses improve floor color in CPU and hidden GL fixtures;
   broader gameplay color parity remains open.
 
+
+- Stop a blinking cyan machine from covering the DM2 DOS New Game cave at
+  map 0 `(1,3,N)` by selecting the source wall-image quartet for each phase.
+
 - Admit opt-in Modern wall ornaments alongside disjoint source floor or
   creature cutouts. Original PC34 CPU and hidden OpenGL checks verify
   the masks, including a virtual grid-boundary wall. Overlaps remain guarded.

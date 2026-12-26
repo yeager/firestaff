@@ -5368,6 +5368,15 @@ The map-22 SKSAVE0 timer fixture only proves the request and map-gate rejection.
 
 ## DOS dungeon artifact reproduction and alcove visibility
 
+2026-12-23 update: the latest user screenshot identifies map 0 `(1,3,N)`.
+A local original DOS executable capture at that pose remained visually stable
+through 20 idle seconds; Firestaff previously cycled a large cyan machine
+over the cave side wall every four ticks. The WALL_GFX image-field stride fix
+and four-phase original-media regression are recorded in DONE-dm2.md. Earlier
+searches below preceded this exact-pose reproduction. Verify additional
+reported artifact poses independently; this one fix does not establish full
+dungeon visual parity.
+
 A local DOSBox-X recapture of the authenticated New Game startup corridor
 reproduces the earlier original-executable first cave frame byte for byte.
 The current Firestaff walk has a closely overlapping nonblack cave silhouette

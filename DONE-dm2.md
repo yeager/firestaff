@@ -1,3 +1,16 @@
+## DM2 DOS New Game wall-ornament phase parity at map 0 (1,3,N)
+
+The DOS WALL_GFX selector now advances four image fields per animation frame,
+matching `SKWINDOS/dm2byf.cpp:3690-3783`'s summary high-byte and side/front
+field offsets. Firestaff previously selected a full cyan machine front image
+for a cave side wall every four ticks. A matched local DOS executable capture
+at map 0 `(1,3,N)` stayed stable over 20 idle seconds apart from three pixels;
+the pre-fix Firestaff frame changed 13,066 viewport pixels in one tick. The
+new authentic-media four-phase regression passes with nine differing pixels
+total across phases 1–3. The existing wall-ornament material gate and full
+DOS New Game gate pass. This verifies the reported pose and phase sequence,
+not every wall graphic or later dungeon scene.
+
 ## DM2 DOS physical Escape stays in the dungeon
 
 The physical Escape key no longer invokes Firestaff's Return to Launcher
