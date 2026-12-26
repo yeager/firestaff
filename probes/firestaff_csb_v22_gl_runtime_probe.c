@@ -6488,13 +6488,26 @@ int main(int argc, char **argv)
                 expanded[old_size + 2] = 0;
                 expanded[old_size + 3] = 0x28u; /* C10 junk */
                 projectile.projectile_slot = 0x2800u;
-                for (int subtype = 6; subtype <= 8; ++subtype) {
+                for (int variant = 0; variant < 6; ++variant) {
+                    int subtype = variant < 3 ? 6 + variant : variant == 3 ? 9 : 17;
+                    int scroll = variant == 5;
+                    int old_base7 = dungeon.thing_data_bases[7];
+                    int old_count7 = dungeon.thing_type_counts[7];
+                    expanded[old_size + 3] = 0x28u;
+                    projectile.projectile_slot = 0x2800u;
+                    if (scroll) {
+                        dungeon.thing_data_bases[7] = old_size + 8;
+                        dungeon.thing_type_counts[7] = 1;
+                        expanded[old_size + 3] = 0x1cu; /* C07 */
+                        projectile.projectile_slot = 0x1c00u;
+                    }
                     size_t visible = 0;
                     expanded[old_size + 10] = (uint8_t)subtype;
                     if (!csb_v22_scene_projectile_object_pc34(
                             &projectile, runtime, &object) ||
-                        object.thing_type != 10 || object.subtype_index != subtype) {
-                        fprintf(stderr, "Flying coin %d source rejected\n", subtype);
+                        object.thing_type != (scroll ? 7 : 10) ||
+                        object.subtype_index != (scroll ? 0 : subtype)) {
+                        fprintf(stderr, "Flying small object %d source rejected\n", variant);
                         goto cleanup;
                     }
                     for (int cell = 0; cell < 4 && visible < 20u; ++cell) {
@@ -6502,7 +6515,7 @@ int main(int argc, char **argv)
                         if (!csb_v22_gl_viewport_draw(&viewport, profile, runtime,
                                 initial_palette, view_projection, first, pixels,
                                 WIDTH * 4, &viewport_quads)) {
-                            fprintf(stderr, "Flying coin %d draw rejected\n", subtype);
+                            fprintf(stderr, "Flying small object %d draw rejected\n", variant);
                             goto cleanup;
                         }
                         visible = 0;
@@ -6510,10 +6523,12 @@ int main(int argc, char **argv)
                             visible += memcmp(saved + i, first + i, 3u) != 0;
                     }
                     if (visible < 20u) {
-                        fprintf(stderr, "Flying coin %d visible=%zu\n", subtype, visible);
+                        fprintf(stderr, "Flying small object %d visible=%zu\n", variant, visible);
                         goto cleanup;
                     }
-                    printf("CSB Modern flying coin %d: visible=%zu\n", subtype, visible);
+                    printf("CSB Modern flying small object %d: visible=%zu\n", variant, visible);
+                    dungeon.thing_data_bases[7] = old_base7;
+                    dungeon.thing_type_counts[7] = old_count7;
                 }
                 group[1] = 0x38u;
                 dungeon.thing_data_bases[10] = old_base10;

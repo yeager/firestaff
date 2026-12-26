@@ -318,6 +318,79 @@ static CSB_V22_ViewportCreatureAspect *aspect_for_slot(
     return cached;
 }
 
+static void place_small_object(CSB_V22_ActorPacket *packet, const float *shape,
+    int vertices, int flying, float x, float z)
+{
+    packet->vertex_count = vertices;
+    packet->extended_vertices = NULL;
+    memcpy(packet->vertices, shape, (size_t)vertices * 8u * sizeof(float));
+    for (int i = 0; i < vertices; ++i) {
+        float *v = packet->vertices + i*8;
+        if (flying) {
+            float y = v[1], pz = v[2], ny = v[6], nz = v[7];
+            v[1] = 0.5f + 0.8191520f*y - 0.5735764f*pz;
+            v[2] = z + 0.5735764f*y + 0.8191520f*pz;
+            v[6] = 0.8191520f*ny - 0.5735764f*nz;
+            v[7] = 0.5735764f*ny + 0.8191520f*nz;
+        } else v[2] += z;
+        v[0] += x;
+    }
+}
+
+static int prepare_key_or_scroll(CSB_V22_GLViewportState *state, int scroll,
+    int gold, int flying, float x, float z, const uint8_t palette[16][3],
+    CSB_V22_ActorPacket *packet, CSB_V22_GLActorDraw *draw)
+{
+    const size_t capacity = CSB_V22_ACTOR_PACKET_MAX_VERTICES * 8u;
+    float **shape = scroll ? &state->scroll_template : &state->key_template;
+    int *vertices = scroll ? &state->scroll_vertex_count : &state->key_vertex_count;
+    if (!shape || gold < 0 || gold > 1) return 0;
+    if (!*shape) {
+        *shape = malloc(capacity * sizeof(float));
+        if (!*shape || !(scroll ? csb_v22_shared_scroll_build(*shape, capacity, vertices)
+                               : csb_v22_key_build(*shape, capacity, vertices))) {
+            free(*shape);
+            *shape = NULL;
+            return 0;
+        }
+    }
+    if (scroll) {
+        if (!state->scroll_texture_valid) {
+            if (!csb_v22_shared_scroll_textures(palette, state->scroll_color,
+                    state->scroll_detail, sizeof(state->scroll_color)) ||
+                ++state->next_texture_id == 0) return 0;
+            state->scroll_texture_id = state->next_texture_id;
+            state->scroll_texture_valid = 1;
+        }
+        draw->rgba = state->scroll_color;
+        draw->detail_rgba = state->scroll_detail;
+        draw->rgba_size = sizeof(state->scroll_color);
+        draw->detail_size = sizeof(state->scroll_detail);
+        draw->texture_id = state->scroll_texture_id;
+    } else {
+        if (!state->key_texture_valid[gold]) {
+            if (!csb_v22_key_textures(gold, palette, state->key_color[gold],
+                    state->key_detail[gold], sizeof(state->key_color[gold])) ||
+                ++state->next_texture_id == 0) return 0;
+            state->key_texture_id[gold] = state->next_texture_id;
+            state->key_texture_valid[gold] = 1;
+        }
+        draw->rgba = state->key_color[gold];
+        draw->detail_rgba = state->key_detail[gold];
+        draw->rgba_size = sizeof(state->key_color[gold]);
+        draw->detail_size = sizeof(state->key_detail[gold]);
+        draw->texture_id = state->key_texture_id[gold];
+        draw->metallic = 0.75f;
+    }
+    place_small_object(packet, *shape, *vertices, flying, x, z);
+    packet->extended_shape_id = (scroll ? UINT32_C(0x5343524c) :
+        UINT32_C(0x4b455900)) + (unsigned)!!flying;
+    draw->packet = packet;
+    draw->width = CSB_V22_CHEST_TEXTURE_WIDTH;
+    draw->height = CSB_V22_CHEST_TEXTURE_HEIGHT;
+    return 1;
+}
+
 static int prepare_coin_actor(CSB_V22_GLViewportState *state, int silver,
     int flying, float x, float z, const uint8_t palette[16][3],
     CSB_V22_ActorPacket *packet, CSB_V22_GLActorDraw *draw)
@@ -1064,45 +1137,9 @@ static int prepare_scene_actors(
             if (group->type == 10 && group->object_subtype >= 9 &&
                 group->object_subtype <= 23 &&
                 native_graphic == (group->object_subtype <= 16 ? 517 : 561)) {
-                int gold = group->object_subtype >= 17;
-                const size_t capacity = CSB_V22_ACTOR_PACKET_MAX_VERTICES * 8u;
-                CSB_V22_ActorPacket *packet = &state->actor_packets[count];
-                if (!state->key_template) {
-                    state->key_template = malloc(capacity * sizeof(float));
-                    if (!state->key_template ||
-                        !csb_v22_key_build(state->key_template, capacity,
-                                           &state->key_vertex_count)) {
-                        free(state->key_template);
-                        state->key_template = NULL;
-                        return -1;
-                    }
-                }
-                if (!state->key_texture_valid[gold]) {
-                    if (!csb_v22_key_textures(gold, active_palette_rgb6,
-                            state->key_color[gold], state->key_detail[gold],
-                            sizeof(state->key_color[gold])) ||
-                        ++state->next_texture_id == 0) return -1;
-                    state->key_texture_id[gold] = state->next_texture_id;
-                    state->key_texture_valid[gold] = 1;
-                }
-                packet->vertex_count = state->key_vertex_count;
-                packet->extended_vertices = NULL;
-                packet->extended_shape_id = UINT32_C(0x4b455900);
-                memcpy(packet->vertices, state->key_template,
-                       (size_t)packet->vertex_count * 8u * sizeof(float));
-                for (int vertex = 0; vertex < packet->vertex_count; ++vertex) {
-                    packet->vertices[vertex*8] += actor_x;
-                    packet->vertices[vertex*8+2] += actor_z;
-                }
-                draws[count].packet = packet;
-                draws[count].rgba = state->key_color[gold];
-                draws[count].rgba_size = sizeof(state->key_color[gold]);
-                draws[count].detail_rgba = state->key_detail[gold];
-                draws[count].detail_size = sizeof(state->key_detail[gold]);
-                draws[count].texture_id = state->key_texture_id[gold];
-                draws[count].width = CSB_V22_CHEST_TEXTURE_WIDTH;
-                draws[count].height = CSB_V22_CHEST_TEXTURE_HEIGHT;
-                draws[count].metallic = 0.75f;
+                if (!prepare_key_or_scroll(state, 0, group->object_subtype >= 17,
+                        0, actor_x, actor_z, active_palette_rgb6,
+                        &state->actor_packets[count], &draws[count])) return -1;
                 draws[count].actor_key =
                     (((uint32_t)group->handle & 0x3fffu) << 2) | 1u;
                 ++count;
@@ -1121,43 +1158,9 @@ static int prepare_scene_actors(
             }
             if (group->type == 7 && group->object_subtype == 0 &&
                 native_graphic == 500) {
-                const size_t capacity = CSB_V22_ACTOR_PACKET_MAX_VERTICES * 8u;
-                CSB_V22_ActorPacket *packet = &state->actor_packets[count];
-                if (!state->scroll_template) {
-                    state->scroll_template = malloc(capacity * sizeof(float));
-                    if (!state->scroll_template ||
-                        !csb_v22_shared_scroll_build(state->scroll_template, capacity,
-                                                     &state->scroll_vertex_count)) {
-                        free(state->scroll_template);
-                        state->scroll_template = NULL;
-                        return -1;
-                    }
-                }
-                if (!state->scroll_texture_valid) {
-                    if (!csb_v22_shared_scroll_textures(active_palette_rgb6,
-                            state->scroll_color, state->scroll_detail,
-                            sizeof(state->scroll_color)) ||
-                        ++state->next_texture_id == 0) return -1;
-                    state->scroll_texture_id = state->next_texture_id;
-                    state->scroll_texture_valid = 1;
-                }
-                packet->vertex_count = state->scroll_vertex_count;
-                packet->extended_vertices = NULL;
-                packet->extended_shape_id = UINT32_C(0x5343524c);
-                memcpy(packet->vertices, state->scroll_template,
-                       (size_t)packet->vertex_count * 8u * sizeof(float));
-                for (int vertex = 0; vertex < packet->vertex_count; ++vertex) {
-                    packet->vertices[vertex*8] += actor_x;
-                    packet->vertices[vertex*8+2] += actor_z;
-                }
-                draws[count].packet = packet;
-                draws[count].rgba = state->scroll_color;
-                draws[count].rgba_size = sizeof(state->scroll_color);
-                draws[count].detail_rgba = state->scroll_detail;
-                draws[count].detail_size = sizeof(state->scroll_detail);
-                draws[count].texture_id = state->scroll_texture_id;
-                draws[count].width = CSB_V22_CHEST_TEXTURE_WIDTH;
-                draws[count].height = CSB_V22_CHEST_TEXTURE_HEIGHT;
+                if (!prepare_key_or_scroll(state, 1, 0, 0, actor_x, actor_z,
+                        active_palette_rgb6, &state->actor_packets[count],
+                        &draws[count])) return -1;
                 draws[count].actor_key =
                     (((uint32_t)group->handle & 0x3fffu) << 2) | 1u;
                 ++count;
@@ -1423,6 +1426,20 @@ static int prepare_scene_actors(
                     return -1;
                 if (!visible) continue;
                 if (count >= CSB_V22_GL_MAX_ACTORS) return -1;
+                if ((object.thing_type == 10 && object.subtype_index >= 9 &&
+                     object.subtype_index <= 23 &&
+                     native_graphic == (object.subtype_index <= 16 ? 517 : 561)) ||
+                    (object.thing_type == 7 && object.subtype_index == 0 &&
+                     native_graphic == 500)) {
+                    if (!prepare_key_or_scroll(state, object.thing_type == 7,
+                            object.thing_type == 10 && object.subtype_index >= 17,
+                            1, actor_x, actor_z, active_palette_rgb6,
+                            &state->actor_packets[count], &draws[count])) return -1;
+                    draws[count].actor_key =
+                        (((uint32_t)group->handle & 0x3fffu) << 2) | 1u;
+                    ++count;
+                    continue;
+                }
                 if (object.thing_type == 10 && object.subtype_index >= 6 &&
                     object.subtype_index <= 8 &&
                     native_graphic == (object.subtype_index == 7 ? 582 : 503)) {

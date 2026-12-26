@@ -11014,3 +11014,14 @@ on hardware and Mesa found visible changes for all three subtypes.
 The probe tries the four source cells because the first cell is occluded
 in the test scene. The tilt is an interpretation of the bitmap.
 Interactive close-up appearance remains unverified.
+## CSB Modern flying keys and scrolls
+
+F31 C10 key subtypes select graphics 517 and 561. C07 selects graphic
+500. The projectile pass now places the existing key or scroll mesh
+above the floor, rotating its geometry and normals together. The
+active palette still selects the key material.
+
+The local shared-item test and F31E/J hardware and Mesa viewport probes
+passed. The probes check source record admission and visible changes in
+at least one source cell. The flight tilt is interpreted from the
+bitmap and needs review in a natural encounter.
