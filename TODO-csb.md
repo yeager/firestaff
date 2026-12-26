@@ -4136,6 +4136,6 @@ natural runtime event and a matched emulator capture before claiming parity.
   emulator frame. The isolated 3D path now applies the F31 source scale ratio.
 
 - Extend F31 fields to remaining distance zones and complex occlusion.
-  D0/D1 and isolated D2 fields now pass original-media GPU checks.
+  D0/D1 and isolated D2/D3 fields now pass original-media GPU checks.
   Verify endgame suppression and original render RNG phase against
   matched emulator frames.

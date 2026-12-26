@@ -9799,3 +9799,17 @@ The probes also exposed a right-side phase increment error in D0.
 The increment now uses field presence rather than the square index,
 with an additional D0 right-side GPU comparison. Natural RNG timing
 and complex overlapping fields remain unverified.
+
+## CSB F31 D3 fields (2026-12-26)
+
+F0116-F0118 select C705/C706/C704 for D3L/R/C. The F31 field
+aspects use a 70x49 center zone and 83x49 side zones inset by
+seven pixels. The sides use mask graphic 71, flipped on the left.
+The isolated compositor supports one D3 field with clear nearer
+corridors and rejects conflicting fields.
+
+Original EN/JP tests check both graphics, all three zones, mask
+orientation, all starting units and both period variants. Hardware
+and Mesa GPU probes compare center and right teleporters and the
+left fluxcage/teleporter order, including rejection of a foreground
+wall. Natural timing and complex overlaps remain unverified.
