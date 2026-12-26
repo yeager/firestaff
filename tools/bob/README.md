@@ -1,7 +1,8 @@
 # Bob modeling sources
 
-Use Bob locally for authored models. Keep original game art and generated
-studies outside Git. GPT-6.3 Astra is the requested modeling agent.
+Use Tripo Studio for monster and object generation, and Bob locally for
+geometry editing and validation. Keep original game art and generated
+studies outside Git. GPT-6.3 Astra is the requested modeling review agent.
 
 `creature_from_mask.py` creates an editable, source-shaped Bob relief study
 from a locally supplied RGBA PNG. The PNG must have the verified source palette

@@ -15,8 +15,8 @@ when its architecture or reference material is relevant to the task.
 - Read game archives into bounded memory, without extracting or caching
   game data to disk at runtime. Discover editions by hashes and block launch
   when required data is missing.
-- Keep secrets, credentials, user game media and BIOS images out of Git and
-  external uploads. Run Gitleaks with redacted output before commit/push.
+- Keep secrets, credentials, user game media and BIOS images out of Git.
+  External uploads of individual game reference images to Tripo are authorized. Run Gitleaks with redacted output before commit/push.
 - Never use /tmp. Use a task-specific build directory or /dev/shm. Limit local
   builds to -j1 and tests to -j2. Preserve unrelated work and processes.
 - Use the dedicated `trv2` build host for full builds, sanitizer builds,
@@ -38,12 +38,13 @@ original-media verification through supported containers or loose files.
 
 ## 3D authoring
 
-Use GPT-6.3 Astra for 3D modeling tasks and Bob (https://github.com/Bndrwe/bob)
-for authored models. Keep editable Bob scripts with the source and verify
-exports with Bob's geometry checks. If the requested model or tool is
-unavailable, report that limitation before claiming compliance. Keep original
-game media local and out of external modeling services. Runtime projection
-and rendering code may consume the authored geometry.
+Use Tripo Studio for 3D monster and object modeling. Use GPT-6.3 Astra
+for modeling review and Bob (https://github.com/Bndrwe/bob) for local
+geometry editing and validation. Keep editable sources and verify exports
+before integrating them. Report unavailable tools or unfinished exports.
+Individual reference images may be uploaded to Tripo with the user’s
+authorization. Keep archives, BIOS files and credentials local. Runtime projection and rendering
+code may consume the authored geometry.
 
 ## Source fidelity
 
