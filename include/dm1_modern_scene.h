@@ -88,6 +88,8 @@ typedef struct Dm1ModernPrimitive {
     uint8_t materialId;
     uint8_t sourceCreatureType; /* ReDMCSB creature ID; used only when kind is creature. */
     uint8_t sourceMummyExtrusion; /* Opt-in GPU silhouette mesh; CPU keeps the cutout. */
+    uint8_t sourceMummyFacing; /* Original active-group direction, 0=N, 1=E, 2=S, 3=W. */
+    int16_t sourceMaskX,sourceMaskY; /* F0115 source rectangle origin in 320x200. */
     Dm1ModernTexture sprite; /* Optional reviewed art; neutral fallback otherwise. */
 } Dm1ModernPrimitive;
 

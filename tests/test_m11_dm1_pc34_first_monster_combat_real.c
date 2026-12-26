@@ -592,6 +592,7 @@ static int verify_t447_frame_gpu(const Dm1ModernScene *scene,
         counts[3] == 1880u * 4u && !mismatches)) &&
         (strict != 1 || (counts[0] == 4916u * 4u && counts[1] == 240u &&
         counts[2] == 16u && counts[3] == 1880u * 4u && !mismatches)) &&
+        (strict != 3 || (counts[3] == 1880u * 4u && !mismatches)) &&
         (!scene->primitiveCount || !scene->primitives[0].sourceMummyExtrusion ||
          fabsf(camera->yawRadians - 1.570796327f) < 0.1f ||
          (meshDepthChanged && meshNormalChanged));
@@ -608,6 +609,67 @@ done:
     return ok;
 }
 #endif
+
+static int verify_retreat_mummy_mesh(const M11_GameViewState *state,
+    const M11_Dm1CreatureHostPresentationReceipt *receipt,
+    const uint8_t *sprite, unsigned width, unsigned height)
+{
+#ifdef FIRESTAFF_T447_GL
+    enum { W = 448, H = 272, N = W * H };
+    Dm1ModernScene *scene = malloc(sizeof(*scene));
+    Dm1ModernFrame frame = {0};
+    Dm1ModernPrimitive primitive;
+    Dm1ModernCamera camera = {0};
+    Dm1ModernTexture texture = {sprite, (int)width, (int)height, (int)width * 4};
+    int facing = -1, ok = 0;
+    if (!scene || !state || !receipt || !sprite || width != 64u ||
+        height != 82u || receipt->destinationX != 47 ||
+        receipt->destinationY != 62) goto done;
+    for (int i = 0; i < state->world.creatureAICount; ++i)
+        if (state->world.creatureAI[i].reserved0 == 169)
+            facing = state->world.pc34ActiveGroupDirections[i] & 3;
+    if (facing != 0) goto done;
+    dm1_modern_scene_init(scene);
+    for (int z = 0; z < DM1_MODERN_GRID_SIZE; ++z)
+        for (int x = 0; x < DM1_MODERN_GRID_SIZE; ++x) {
+            if (!dm1_modern_scene_set_cell(scene, x, z, 0, 0u)) goto done;
+            scene->sourceClass[z][x] = 1u;
+        }
+    for (int c = 0; c < 3; ++c) scene->materials[6].baseColor[c] = 1.0f;
+    camera.x = camera.previousX = 5.5f;
+    camera.z = camera.previousZ = 0.5f;
+    camera.yawRadians = camera.previousYawRadians = 1.570796327f;
+    camera.fieldOfViewRadians = 1.10f;
+    if (!dm1_modern_source_creature_from_pc34_rect(&camera, 1.0f,
+            receipt->destinationX, receipt->destinationY,
+            (int)width, (int)height, 10u, &texture, &primitive)) goto done;
+    primitive.sourceMummyExtrusion = 1u;
+    primitive.sourceMummyFacing = (uint8_t)facing;
+    primitive.sourceMaskX = (int16_t)receipt->destinationX;
+    primitive.sourceMaskY = (int16_t)receipt->destinationY;
+    if (!dm1_modern_scene_add_primitive(scene, &primitive)) goto done;
+    frame.width = W; frame.height = H;
+    frame.hdrRgb = calloc((size_t)N * 3u, sizeof(float));
+    frame.depth = calloc(N, sizeof(float));
+    frame.normalXyz = calloc((size_t)N * 3u, sizeof(float));
+    frame.velocityXy = calloc((size_t)N * 2u, sizeof(float));
+    frame.materialId = calloc(N, sizeof(uint16_t));
+    if (!frame.hdrRgb || !frame.depth || !frame.normalXyz ||
+        !frame.velocityXy || !frame.materialId ||
+        !dm1_modern_scene_render(scene, &camera, &frame)) goto done;
+    ok = verify_t447_frame_gpu(scene, &camera, &frame, 3, NULL);
+    printf("PUBLIC_MUMMY_RETREAT_MESH facing=%d rect=(%d,%d,%u,%u) exact=%d\n",
+           facing, receipt->destinationX, receipt->destinationY,
+           width, height, ok);
+done:
+    free(frame.hdrRgb); free(frame.depth); free(frame.normalXyz);
+    free(frame.velocityXy); free(frame.materialId); free(scene);
+    return ok;
+#else
+    (void)state; (void)receipt; (void)sprite; (void)width; (void)height;
+    return 0;
+#endif
+}
 
 static int probe_t447_uncovered_item_graphics(M11_GameViewState *state,
     const int *x, const int *y, unsigned count)
@@ -1587,8 +1649,12 @@ static int verify_public_mummy_modern_art_probe(M11_GameViewState* state)
             &camera, 1.0f, receipt.destinationX, receipt.destinationY,
             SW, SH, 10, &texture, &primitive) ||
         !dm1_modern_scene_add_primitive(scene, &primitive)) goto done;
-    if (getenv("FIRESTAFF_DM1_T447_MUMMY_MESH_PROBE"))
+    if (getenv("FIRESTAFF_DM1_T447_MUMMY_MESH_PROBE")) {
         scene->primitives[0].sourceMummyExtrusion = 1u;
+        scene->primitives[0].sourceMummyFacing = 0u;
+        scene->primitives[0].sourceMaskX = (int16_t)receipt.destinationX;
+        scene->primitives[0].sourceMaskY = (int16_t)receipt.destinationY;
+    }
     if (compositeProbe) {
         unsigned short doorThing = F0511_DUNGEON_GetSquareFirstThing_Compat(
             state->world.dungeon, state->world.things, 1, 6, 1);
@@ -2065,6 +2131,19 @@ static int probe_legal_mummy_retreat(M11_GameViewState* state,
                    receipt.graphicsId, receipt.destinationX,
                    receipt.destinationY, width, height, receipt.mirrored,
                    receipt.paletteChecksum, opaque, matching);
+            if (getenv("FIRESTAFF_DM1_MUMMY_MESH_RETREAT_GPU_PROBE")) {
+                int rawOk = state->world.gameTick == 448u &&
+                    state->world.party.mapX == 5 &&
+                    state->world.party.mapY == 0 &&
+                    state->world.party.direction == 2 &&
+                    receipt.groupThing == 0x10a9u &&
+                    receipt.graphicsId == 613 && !receipt.mirrored &&
+                    opaque == 1880u && matching == 970u &&
+                    postMatch == opaque && postFinalMatch == matching &&
+                    verify_retreat_mummy_mesh(state, &receipt,
+                        sprite, width, height);
+                return rawOk;
+            }
             return state->world.gameTick == 448u &&
                 state->world.party.mapX == 5 && state->world.party.mapY == 0 &&
                 state->world.party.direction == 2 &&

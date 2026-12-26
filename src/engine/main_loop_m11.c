@@ -2276,6 +2276,38 @@ static int m11_dm1_modern_inscription_owned(
     return 0;
 }
 
+static int m11_dm1_modern_single_creature_facing(
+    const M11_GameViewState *view, unsigned short thing,
+    int mapIndex, int mapX, int mapY, unsigned *outFacing)
+{
+    int match = -1;
+    unsigned index = THING_GET_INDEX(thing);
+    if (!view || !outFacing || THING_GET_TYPE(thing) != THING_TYPE_GROUP ||
+        !view->world.things || !view->world.things->groups ||
+        index >= (unsigned)view->world.things->groupCount ||
+        view->world.things->groups[index].count != 0 ||
+        view->world.creatureAICount < 0 ||
+        view->world.creatureAICount > GAMEWORLD_CREATURE_AI_CAPACITY)
+        return 0;
+    for (int i = 0; i < view->world.creatureAICount; ++i)
+        if (view->world.creatureAI[i].reserved0 == (int)index) {
+            if (match >= 0 ||
+                view->world.creatureAI[i].groupMapIndex != mapIndex ||
+                view->world.creatureAI[i].groupMapX != mapX ||
+                view->world.creatureAI[i].groupMapY != mapY)
+                return 0;
+            match = i;
+        }
+    if (match >= 0) {
+        if (match >= view->world.pc34ActiveGroupSourceCount ||
+            view->world.pc34ActiveGroupSourceSlotValid[match] != 1)
+            return 0;
+        *outFacing = view->world.pc34ActiveGroupDirections[match] & 3u;
+    } else
+        *outFacing = view->world.things->groups[index].direction & 3u;
+    return 1;
+}
+
 static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                                         const unsigned char* indexed) {
     enum { S = 2, W = 224 * S, H = 136 * S, X = 0, Y = 33 * S,
@@ -2394,9 +2426,11 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
         getenv("FIRESTAFF_DM1_MODERN_CREATURE_DRAWS");
     const char* sourceProjectileEnabled =
         getenv("FIRESTAFF_DM1_MODERN_PROJECTILE_DRAWS");
-    const char* mummyMeshEnabled = getenv("FIRESTAFF_DM1_MODERN_T447_MUMMY_MESH");
-    int mummyMeshRequested = mummyMeshEnabled &&
-        strcmp(mummyMeshEnabled, "1") == 0;
+    const char* mummyMeshEnabled = getenv("FIRESTAFF_DM1_MODERN_SOURCE_MUMMY_MESH");
+    const char* t447MummyMeshEnabled = getenv("FIRESTAFF_DM1_MODERN_T447_MUMMY_MESH");
+    int mummyMeshRequested = (mummyMeshEnabled &&
+        strcmp(mummyMeshEnabled, "1") == 0) ||
+        (t447MummyMeshEnabled && strcmp(t447MummyMeshEnabled, "1") == 0);
     if (view && dm1_modern_source_feature_requested(
             view->presentationMode, NULL, enabled)) {
         if (!sourceOwnershipEnabled) sourceOwnershipEnabled = "1";
@@ -3376,13 +3410,24 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                             draw->destinationW, draw->destinationH,
                             (uint8_t)draw->creatureType, &sourceTexture,
                             &primitive)) return 0;
-                    if (mummyMeshRequested && liveT447Trial &&
-                        view->world.gameTick == 447u && thing == 0x10a9u &&
-                        draw->graphicsId == 613 &&
-                        draw->destinationX == 80 && draw->destinationY == 62 &&
-                        draw->destinationW == 64 && draw->destinationH == 82) {
-                        primitive.sourceMummyExtrusion = 1u;
-                        mummyMeshBound = 1;
+                    if (mummyMeshRequested && draw->creatureType == 10 &&
+                        draw->graphicsId == 613 && !draw->mirrored &&
+                        count == 1 && slot == 0 &&
+                        draw->destinationX >= 0 && draw->destinationY >= 33 &&
+                        draw->destinationW > 0 && draw->destinationW <= 128 &&
+                        draw->destinationH > 0 && draw->destinationH <= 112 &&
+                        draw->destinationX + draw->destinationW <= 224 &&
+                        draw->destinationY + draw->destinationH <= 169) {
+                        unsigned sourceFacing = 0;
+                        if (m11_dm1_modern_single_creature_facing(view, thing,
+                                mapIndex, x, z, &sourceFacing) &&
+                            ((facing - (int)sourceFacing) & 3) == 2) {
+                            primitive.sourceMummyExtrusion = 1u;
+                            primitive.sourceMummyFacing = (uint8_t)sourceFacing;
+                            primitive.sourceMaskX = (int16_t)draw->destinationX;
+                            primitive.sourceMaskY = (int16_t)draw->destinationY;
+                            mummyMeshBound = 1;
+                        }
                     }
                     sourceCreatureBound |= UINT64_C(1) << match;
                     for (int c = 0; c < 3; ++c)
@@ -3420,8 +3465,16 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                             (int)spriteW, (int)spriteH, 10,
                             &sourceTexture, &primitive)) return 0;
                     if (mummyMeshRequested && view->world.gameTick == 447u) {
-                        primitive.sourceMummyExtrusion = 1u;
-                        mummyMeshBound = 1;
+                        unsigned sourceFacing = 0;
+                        if (m11_dm1_modern_single_creature_facing(view, thing,
+                                mapIndex, x, z, &sourceFacing) &&
+                            ((view->world.party.direction - (int)sourceFacing) & 3) == 2) {
+                            primitive.sourceMummyExtrusion = 1u;
+                            primitive.sourceMummyFacing = (uint8_t)sourceFacing;
+                            primitive.sourceMaskX = (int16_t)sourceMummy.destinationX;
+                            primitive.sourceMaskY = (int16_t)sourceMummy.destinationY;
+                            mummyMeshBound = 1;
+                        }
                     }
                     for (int c = 0; c < 3; ++c)
                         scene.materials[6].baseColor[c] = 1.0f;
