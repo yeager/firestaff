@@ -10,7 +10,7 @@
 #include <SDL3/SDL.h>
 #endif
 enum { W=448,H=272,N=W*H };
-#ifndef DM1_ITEM_CHEST_TEST
+#if !defined(DM1_ITEM_CHEST_TEST) && !defined(DM1_ITEM_RED_POTION_TEST)
 static const DM1ModernCreatureMesh mesh={
   5,18,{
    {-0.6f,0,-0.6f,0,1,0,0,0,0.5f,0},
@@ -47,6 +47,8 @@ static int render(int clipped,unsigned *coverage)
  p.sourceItemMesh=1;p.sourceItemType=5;p.sourceItemSubtype=5;p.sourceItemFacing=1;
 #ifdef DM1_ITEM_CHEST_TEST
  p.sourceItemType=THING_TYPE_CONTAINER;p.sourceItemSubtype=0;p.sourceItemFacing=3;
+#elif defined(DM1_ITEM_RED_POTION_TEST)
+ p.sourceItemType=THING_TYPE_POTION;p.sourceItemSubtype=0;p.sourceItemFacing=3;
 #endif
  p.x=p.previousX=7.0f;p.z=p.previousZ=6.5f;p.width=0.8f;p.height=1.0f;
  p.sourceMaskX=0;p.sourceMaskY=33;
@@ -98,7 +100,27 @@ int main(void)
  window=SDL_CreateWindow("Item mesh test",W,H,SDL_WINDOW_OPENGL|SDL_WINDOW_HIDDEN);
  if(!window||!(context=SDL_GL_CreateContext(window))||!dm1_modern_gl_create(&gl,W,H))return 77;
 #endif
-#ifdef DM1_ITEM_CHEST_TEST
+#if defined(DM1_ITEM_RED_POTION_TEST)
+ {
+  const DM1ModernItemImport *potion=dm1_modern_item_import(THING_TYPE_POTION,0);
+  unsigned used=0;
+  if(!dm1_modern_item_import_valid(potion)||potion->materialCount!=3)return 1;
+  for(unsigned i=0;i<potion->rest->vertexCount;i++){
+   const DM1ModernCreatureVertex *v=&potion->rest->vertices[i];
+   float length=v->nx*v->nx+v->ny*v->ny+v->nz*v->nz;
+   if(fabsf(length-1.0f)>0.001f||v->y<0||v->y>1.8f||
+      hypotf(v->x,v->z)>0.631f)return 1;
+   used|=1u<<v->material;
+  }
+  if(used!=7u||potion->materials[0].baseColor[0]<
+     10*potion->materials[0].baseColor[1])return 1;
+ }
+#endif
+#if defined(DM1_ITEM_RED_POTION_TEST)
+ if(!dm1_modern_item_import_valid(dm1_modern_item_import(THING_TYPE_POTION,0))||
+    dm1_modern_item_import(THING_TYPE_POTION,5)!=dm1_modern_item_import(THING_TYPE_POTION,0)||
+    dm1_modern_item_import(THING_TYPE_POTION,6)||
+#elif defined(DM1_ITEM_CHEST_TEST)
  if(!dm1_modern_item_import_valid(dm1_modern_item_import(THING_TYPE_CONTAINER,0))||
 #else
  if(!dm1_modern_item_import_valid(&asset)||

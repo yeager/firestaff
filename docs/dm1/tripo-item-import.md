@@ -32,3 +32,25 @@ SHA256 `0e990ad091d11dce1da2a2d0c9a2bda93ca59fe71d9a85143102e5502b00c380`.
 The static importer samples the base color and metallic-roughness textures.
 The source normal map is not imported. The model has a dark rail behind the
 chest in top views. Source cutout masking limits its visible extent in Modern.
+
+## Red flask
+
+PC34 potion subtypes 0–5 share graphic G567. Their Modern floor mesh is a
+smooth rotational interpretation of the colored flask and grey stopper.
+The black right and bottom pixels in G567 represent a cast shadow and are
+excluded from the bottle profile. Other potion graphics retain their sprites.
+
+The supplied Tripo study was rejected because its full-resolution geometry
+contained stepped pixel extrusions and the cast shadow. The deterministic
+profile is generated with the following command.
+
+```sh
+python3 tools/bake_dm1_red_potion.py
+python3 tools/bake_dm1_red_potion.py --check
+```
+
+The opaque renderer approximates red liquid and tinted glass with a polished
+red surface, a dark meniscus and a metallic grey stopper. It does not provide
+physical transmission or refraction. The regular live Thing, graphic, draw
+order and occlusion checks still own admission. Inventory and projectile
+presentation remain on their existing paths.

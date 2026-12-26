@@ -25,6 +25,12 @@ int main(void)
     dm1_modern_item_identity(NULL,weapon,wg,&type,&sub)||
     dm1_modern_item_identity(&things,THING_TYPE_GROUP<<10,wg,&type,&sub))
   return 1;
+ /* Only the first six potion types use the red G567 flask. */
+ for(unsigned i=0;i<6;i++)
+  if(dm1_item_sprite_index(THING_TYPE_POTION,(int)i)!=567u||
+     !dm1_modern_item_import(THING_TYPE_POTION,i))return 1;
+ if(dm1_item_sprite_index(THING_TYPE_POTION,6)==567u||
+    dm1_modern_item_import(THING_TYPE_POTION,6))return 1;
  puts("PC34 item identity requires a live matching Thing and graphic");
  return 0;
 }
