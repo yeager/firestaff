@@ -1,3 +1,10 @@
+## Modern high-resolution GPU shading
+
+The GL adapter uses a 1792 × 1088 shading pass on large drawables. The
+offscreen adapter test checks 4K and 32:9 drawable sizes, unchanged material
+ownership and a return to the base image after resizing. It does not measure
+performance on physical 4K displays.
+
 ## Modern creature meshes and materials
 
 Bob-authored and adapted geometry now supplies all 27 source-visible creature

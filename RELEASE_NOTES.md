@@ -38,6 +38,9 @@
 
 - Render the experimental DM2 GPU scene preview at 3× logical resolution.
 
+- Supersample Modern DM1 geometry on GPU drawables of at least 1920 × 1200,
+  including 4K and 5120 × 1440. Set `FIRESTAFF_DM1_MODERN_SSAA=0` to skip
+  the extra shading pass.
 - Render the live Modern DM1 dungeon at 896 × 544 in a 1280 × 800 frame, with source-aware GPU and CPU paths, smoother material filtering and detailed stone PBR maps. Original mode remains unchanged.
 - Render Modern DM1 floor blue, orange and green gems as faceted polished PBR meshes.
 

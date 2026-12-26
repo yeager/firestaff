@@ -11,6 +11,8 @@ extern "C" {
 typedef struct Dm1ModernGlAdapter {
     void *state;
     int unavailable;
+    /* Physical drawable dimensions. Zero keeps the base quality policy. */
+    int drawableWidth,drawableHeight;
 } Dm1ModernGlAdapter;
 
 /* Requires SDL video on the calling thread. Lazily owns a hidden GL context.

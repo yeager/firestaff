@@ -11,7 +11,7 @@ typedef struct AdapterState {
     Dm1ModernGl backend;
     const Dm1ModernScene *uploadedScene;
     uint64_t uploadedRevision;
-    int width,height;
+    int width,height,requestedSamples;
 } AdapterState;
 
 typedef struct PreviousContext {
@@ -47,11 +47,6 @@ static AdapterState *create_state(int width,int height){
     state->context=SDL_GL_CreateContext(state->window);
     if(!state->context||!SDL_GL_MakeCurrent(state->window,state->context))goto fail;
     if(!dm1_modern_gl_create(&state->backend,width,height))goto fail;
-    /* The Modern viewport keeps its public dimensions and ownership mask.
-     * Retain single sampling if the optional HD target cannot be allocated. */
-    if(width==448&&height==272&&
-       SDL_GetHintBoolean("FIRESTAFF_DM1_MODERN_SSAA",true))
-        (void)dm1_modern_gl_set_supersampling(&state->backend,2);
     dm1_modern_gl_set_mesh_shadows(&state->backend,
         SDL_GetHintBoolean("FIRESTAFF_DM1_MODERN_MESH_SHADOWS",true));
     state->width=width;state->height=height;
@@ -114,6 +109,20 @@ int dm1_modern_gl_adapter_render(Dm1ModernGlAdapter *adapter,
     }
     previous=previous_context();
     if(!SDL_GL_MakeCurrent(state->window,state->context))goto finish;
+    /* Request the extra pass at 1.5x the 1280x800 canvas on both axes.
+     * Wide side margins alone should not trigger a more expensive draw.
+     * Keep ownership, temporal buffers and readback at viewport resolution. */
+    if((state->width==448&&state->height==272)||
+       (state->width==896&&state->height==544)){
+        int large=adapter->drawableWidth>=1920&&adapter->drawableHeight>=1200;
+        int samples=SDL_GetHintBoolean("FIRESTAFF_DM1_MODERN_SSAA",
+                                      state->width==448||large)?2:1;
+        if(samples!=state->requestedSamples){
+            /* Retry a failed optional allocation only on a policy change. */
+            (void)dm1_modern_gl_set_supersampling(&state->backend,samples);
+            state->requestedSamples=samples;
+        }
+    }
     if(state->uploadedScene!=scene||state->uploadedRevision!=materialRevision){
         dm1_modern_gl_temporal_reset(&state->backend);
         if(!dm1_modern_gl_upload_materials(&state->backend,scene))goto finish;

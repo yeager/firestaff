@@ -5,6 +5,7 @@
 #include <assert.h>
 #include <math.h>
 #include <stdlib.h>
+#include <string.h>
 #include <stdio.h>
 
 int main(void){
@@ -257,6 +258,34 @@ int main(void){
            SDL_GL_GetCurrentContext()!=original||SDL_GL_GetCurrentWindow()!=window)return 3;
         getInteger(0x0BA2u,viewport);
         if(viewport[0]!=7||viewport[1]!=9||viewport[2]!=16||viewport[3]!=24)return 6;
+    }
+    /* The 4K and 32:9 drawables use the same high-resolution shading.
+     * Returning to a short drawable must restore the base image exactly. */
+    {
+        enum { VW=896,VH=544,VN=VW*VH };
+        static uint16_t ids[2][VN];
+        static uint8_t rgba[3][4*VN];
+        static const int sizes[][2]={{3840,1080},{3840,2160},{5120,1440},{1280,800}};
+        Dm1ModernFrame viewport={VW,VH,NULL,NULL,NULL,NULL,ids[0]};
+        Dm1ModernPostFx fx={0};
+        dm1_modern_scene_init(&scene);
+        for(i=3;i<9;i++)if(!dm1_modern_scene_set_cell(&scene,8,i,1,0))return 43;
+        camera=(Dm1ModernCamera){0};
+        camera.x=camera.z=5.5f;camera.fieldOfViewRadians=1.1f;
+        camera.yawRadians=0.07f;
+        SDL_UnsetEnvironmentVariable(SDL_GetEnvironment(),"FIRESTAFF_DM1_MODERN_SSAA");
+        SDL_ResetHint("FIRESTAFF_DM1_MODERN_SSAA");
+        for(i=0;i<4;i++){
+            adapter.drawableWidth=sizes[i][0];adapter.drawableHeight=sizes[i][1];
+            viewport.materialId=ids[i!=0];
+            if(!dm1_modern_gl_adapter_render(&adapter,&scene,&camera,3,&viewport)||
+               !dm1_modern_gl_adapter_present(&adapter,&scene,&camera,rgba[i<2?i:2],
+                   VW*4,1.3f,&fx,0,1))return 44;
+            if(i&&memcmp(ids[0],ids[1],sizeof(ids[0])))return 45;
+            if(i==1&&!memcmp(rgba[0],rgba[1],sizeof(rgba[0])))return 46;
+            if(i==2&&memcmp(rgba[2],rgba[1],sizeof(rgba[0])))return 47;
+            if(i==3&&memcmp(rgba[2],rgba[0],sizeof(rgba[0])))return 48;
+        }
     }
     dm1_modern_gl_adapter_destroy(&adapter);
     if(SDL_GL_GetCurrentContext()!=original||SDL_GL_GetCurrentWindow()!=window)return 19;

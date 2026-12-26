@@ -35,12 +35,20 @@ to 2 × 2 and 4 × 4 pixel blocks respectively. At 896 × 544 the GPU renders
 and presents at the requested size, including temporal history. The caller
 must supply a matching frame, output stride and scaled overlay coordinates.
 
-At 448 × 272 the adapter also draws geometry at 896 × 544 by default.
+For a drawable of at least 1920 × 1200, the live adapter also shades
+geometry at 1792 × 1088. Both dimensions must reach 1.5 times the canvas
+size, so 3840 × 2160 and 5120 × 1440 qualify while 3840 × 1080 does not.
+Resizing across the threshold resets temporal history. The extra HDR and
+depth targets take about 22 MiB and remain allocated for reuse. The
+896 × 544 resolve, readback and 1280 × 800 canvas retain their dimensions.
+This adds shading samples without expanding the field of view.
+
+At 448 × 272 the adapter draws geometry at 896 × 544 by default.
 It averages the four linear HDR samples that match the center material,
 using the center color if none match. This preserves the original 448 × 272
 silhouette, depth, normals and motion. It smooths shading within a material
 and keeps the base mask edges sharp. Set `FIRESTAFF_DM1_MODERN_SSAA=0`
-before adapter creation to skip the extra draw. An unavailable HD target
+to skip the extra draw or set it to 1 to request it at either size. An unavailable HD target
 also leaves the regular draw active. Direct GL backends use one sample
 unless `dm1_modern_gl_set_supersampling(backend, 2)` succeeds.
 

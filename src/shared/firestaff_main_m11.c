@@ -41,8 +41,11 @@ static Dm1ModernGlAdapter dm1ModernGlAdapter;
 static int render_dm1_modern_gl(void *user,const Dm1ModernScene *scene,
                                  const Dm1ModernCamera *camera,
                                  uint64_t materialRevision,Dm1ModernFrame *frame){
-    return dm1_modern_gl_adapter_render((Dm1ModernGlAdapter *)user,scene,camera,
-                                         materialRevision,frame);
+    Dm1ModernGlAdapter *adapter=(Dm1ModernGlAdapter *)user;
+    int windowWidth,windowHeight;
+    M11_Render_GetWindowAndDrawableSize(&windowWidth,&windowHeight,
+        &adapter->drawableWidth,&adapter->drawableHeight);
+    return dm1_modern_gl_adapter_render(adapter,scene,camera,materialRevision,frame);
 }
 
 static int present_dm1_modern_gl(void *user,const Dm1ModernScene *scene,
