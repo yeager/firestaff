@@ -7,11 +7,23 @@
 #define CSB_V22_ACTOR_PACKET_MAX_VERTICES \
     (CSB_V22_MUMMY_MESH_MAX_QUADS * 6)
 
+/* Authored high-detail actors may borrow a larger, caller-owned buffer. */
+#define CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES 24300
+
 typedef struct CSB_V22_ActorPacket {
     float vertices[CSB_V22_ACTOR_PACKET_MAX_VERTICES *
                    CSB_V22_ACTOR_PACKET_VERTEX_FLOATS];
     int vertex_count;
+    const float *extended_vertices;
+    uint32_t extended_shape_id; /* Stable local shape, independent of placement. */
 } CSB_V22_ActorPacket;
+
+static inline const float *csb_v22_actor_packet_vertices(
+    const CSB_V22_ActorPacket *packet)
+{
+    return packet->vertex_count > CSB_V22_ACTOR_PACKET_MAX_VERTICES
+        ? packet->extended_vertices : packet->vertices;
+}
 
 /* Translate one source-derived actor volume into the scene shader's common
  * position/UV/normal layout. center_x/z are view-local world coordinates. */

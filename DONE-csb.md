@@ -10189,3 +10189,22 @@ and checks rotation, attack and restoration on AMD GL and Mesa. This
 verifies the draw path with original graphics. Matched interactive
 emulator review and close-up assessment of the interpreted wraps
 remain open.
+
+## Tripo-derived Modern Skeleton
+
+The Modern Skeleton now uses a volumetric Tripo-derived mesh with 7,946
+triangles, a source-palette material atlas, and a procedural attack pose.
+ReDMCSB DUNVIEW.C F0115 selects the applicable attack aspect. The source
+F31 graphics remain in Original mode. The model was generated from a text
+description without uploading game media. The sword points downward in
+the neutral model, unlike the raised sword in the source art.
+
+The conversion script takes a local Tripo GLB and uses Blender and
+fast-simplification. Its generated table records the input SHA-256.
+The local test checks all four directions and both poses, finite
+vertices, UV bounds, palette output and placement. F31E/J GL probes pass
+on hardware and Mesa using a synthetic Skeleton substitution in an
+original dungeon scene. The probes check directional and attack changes
+and restoration. They do not prove matched emulator parity or natural
+encounter animation. The attack deformation and material boundaries
+remain interpreted approximations.

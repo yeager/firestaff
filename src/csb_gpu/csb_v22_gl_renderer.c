@@ -1105,14 +1105,18 @@ static uint64_t hash_bytes(uint64_t hash, const void *bytes, size_t count)
 static uint64_t hash_actor_shape(uint64_t hash,
                                  const CSB_V22_ActorPacket *packet)
 {
-    float origin_x = packet->vertices[0];
-    float origin_z = packet->vertices[2];
+    float origin_x = csb_v22_actor_packet_vertices(packet)[0];
+    float origin_z = csb_v22_actor_packet_vertices(packet)[2];
     int vertex;
+    if (packet->vertex_count > CSB_V22_ACTOR_PACKET_MAX_VERTICES &&
+        packet->extended_shape_id)
+        return hash_bytes(hash, &packet->extended_shape_id,
+                          sizeof(packet->extended_shape_id));
     /* ReDMCSB DUNVIEW.C F0115:5220-5257 reads live group cells and
      * 5319-5394 chooses the aspect. Keep temporal history across only a
      * translated source actor; an aspect/mesh change invalidates it. */
     for (vertex = 0; vertex < packet->vertex_count; ++vertex) {
-        const float *point = packet->vertices +
+        const float *point = csb_v22_actor_packet_vertices(packet) +
             vertex * CSB_V22_ACTOR_PACKET_VERTEX_FLOATS;
         int32_t x = (int32_t)lroundf((point[0] - origin_x) * 4096.0f);
         int32_t z = (int32_t)lroundf((point[2] - origin_z) * 4096.0f);
@@ -1195,16 +1199,17 @@ static int draw_internal(
             actor->width > 160 || actor->height < 1 || actor->height > 112 ||
             actor->rgba_size < (size_t)actor->width * actor->height * 4u ||
             actor->packet->vertex_count < 1 ||
-            actor->packet->vertex_count > CSB_V22_ACTOR_PACKET_MAX_VERTICES)
+            actor->packet->vertex_count > CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES ||
+            !csb_v22_actor_packet_vertices(actor->packet))
             return 0;
         for (i = 0; i < actor->packet->vertex_count *
                         CSB_V22_ACTOR_PACKET_VERTEX_FLOATS; ++i)
-            if (!isfinite(actor->packet->vertices[i])) return 0;
-        min_x = max_x = actor->packet->vertices[0];
-        min_y = actor->packet->vertices[1];
-        min_z = max_z = actor->packet->vertices[2];
+            if (!isfinite(csb_v22_actor_packet_vertices(actor->packet)[i])) return 0;
+        min_x = max_x = csb_v22_actor_packet_vertices(actor->packet)[0];
+        min_y = csb_v22_actor_packet_vertices(actor->packet)[1];
+        min_z = max_z = csb_v22_actor_packet_vertices(actor->packet)[2];
         for (i = 1; i < actor->packet->vertex_count; ++i) {
-            const float *vertex = &actor->packet->vertices[
+            const float *vertex = &csb_v22_actor_packet_vertices(actor->packet)[
                 i * CSB_V22_ACTOR_PACKET_VERTEX_FLOATS];
             if (vertex[0] < min_x) min_x = vertex[0];
             if (vertex[0] > max_x) max_x = vertex[0];
@@ -1286,9 +1291,9 @@ static int draw_internal(
                     break;
                 }
                 dx = state->previous_actor_x[prior] -
-                    actors[actor_index].packet->vertices[0];
+                    csb_v22_actor_packet_vertices(actors[actor_index].packet)[0];
                 dz = state->previous_actor_z[prior] -
-                    actors[actor_index].packet->vertices[2];
+                    csb_v22_actor_packet_vertices(actors[actor_index].packet)[2];
                 if (dx * dx + dz * dz > 1.21f) {
                     state->history_valid = 0;
                     state->jitter_index = 0;
@@ -1483,17 +1488,17 @@ static int draw_internal(
                                         "previous_world_offset"),
                     state->history_valid && prior >= 0
                         ? state->previous_actor_x[prior] -
-                          actor->packet->vertices[0] : 0.0f,
+                          csb_v22_actor_packet_vertices(actor->packet)[0] : 0.0f,
                     0.0f,
                     state->history_valid && prior >= 0
                         ? state->previous_actor_z[prior] -
-                          actor->packet->vertices[2] : 0.0f);
+                          csb_v22_actor_packet_vertices(actor->packet)[2] : 0.0f);
         }
         glBindBuffer(GL_ARRAY_BUFFER, state->vbo);
         glBufferData(GL_ARRAY_BUFFER,
                      (GLsizeiptr)actor->packet->vertex_count *
                          CSB_V22_ACTOR_PACKET_VERTEX_FLOATS * sizeof(float),
-                     actor->packet->vertices, GL_DYNAMIC_DRAW);
+                     csb_v22_actor_packet_vertices(actor->packet), GL_DYNAMIC_DRAW);
         glDrawArrays(GL_TRIANGLES, 0, actor->packet->vertex_count);
     }
     if (state->temporal_aa) {
@@ -1627,9 +1632,9 @@ static int draw_internal(
         state->history_signature = signature;
         for (actor_index = 0; actor_index < actor_count; ++actor_index) {
             state->previous_actor_x[actor_index] =
-                actors[actor_index].packet->vertices[0];
+                csb_v22_actor_packet_vertices(actors[actor_index].packet)[0];
             state->previous_actor_z[actor_index] =
-                actors[actor_index].packet->vertices[2];
+                csb_v22_actor_packet_vertices(actors[actor_index].packet)[2];
             state->previous_actor_key[actor_index] =
                 actors[actor_index].actor_key;
         }
