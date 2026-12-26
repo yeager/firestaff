@@ -14,14 +14,20 @@ MODELS = {
         "orb": "#2355a0", "strands": "#bc8044", "gem": "#6bb6e6"}),
     "lord_order": (1.02, {
         "robe": "#c7c4b8", "face": "#8f603c", "trim": "#c09a45", "eyes": "#35291d"}),
+    "mummy": (0.90, {
+        "cloth": "#a6a29a", "wraps": "#d0ccc1", "eyes": "#302824"}),
+    "mummy_attack": (0.90, {
+        "cloth": "#a6a29a", "wraps": "#d0ccc1", "eyes": "#302824"}),
 }
 
 
 def export_model(name, height, colors, directory, bob):
-    source = pathlib.Path(__file__).parent / (name + ".pipe")
+    source_name = "mummy" if name == "mummy_attack" else name
+    source = pathlib.Path(__file__).parent / (source_name + ".pipe")
     obj = directory / (name + ".obj")
-    subprocess.run([bob, "eval", "-q", "--scene", "--out", str(obj),
-                    str(source)], check=True)
+    options = ["--set", "attack=1"] if name == "mummy_attack" else []
+    subprocess.run([bob, "eval", "-q", "--scene", *options, "--out",
+                    str(obj), str(source)], check=True)
     vertices, faces = [], []
     part = None
     for line in obj.read_text().splitlines():

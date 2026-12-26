@@ -702,7 +702,8 @@ static int prepare_scene_actors(
                     group, runtime->party_dir, member, &visible)) return -1;
             if (!visible) continue;
             if (count >= CSB_V22_GL_MAX_ACTORS) return -1;
-            if (group->creature_type == 5 || group->creature_type == 19 ||
+            if (group->creature_type == 10 || group->creature_type == 5 ||
+                group->creature_type == 19 ||
                 group->creature_type == 25) {
                 int model = group->creature_type == 5 ? 0 :
                             group->creature_type == 19 ? 1 : 2;
@@ -710,14 +711,28 @@ static int prepare_scene_actors(
                 int delta = (runtime->party_dir - direction + 4) & 3;
                 int attack = group->creature_type == 19 &&
                              (group->active_aspects[member] & 0x80) != 0;
-                slot = 252 + model * 8 + delta * 2 + attack;
+                if (group->creature_type == 10) {
+                    if (!csb_v22_mummy_aspect_for_group_pc34(group,
+                            runtime->party_dir, member, &aspect, &mirror))
+                        return -1;
+                    attack = aspect == CSB_V22_F31_MUMMY_ATTACK;
+                    slot = (int)aspect * 2 + !!mirror;
+                } else {
+                    slot = 252 + model * 8 + delta * 2 + attack;
+                }
                 cached = aspect_for_slot(state, slot);
                 if (!cached) return -1;
                 if (!cached->valid) {
                     uint8_t source[CSB_V22_F31_MUMMY_MAX_RGBA_BYTES];
                     const uint8_t *source_pixels = NULL;
                     int source_width = 0, source_height = 0;
-                    if (group->creature_type == 25) {
+                    if (group->creature_type == 10) {
+                        if (!csb_v22_fmtowns_mummy_aspect_build(
+                                graphics, graphics_size, palette, aspect,
+                                source, sizeof(source), &source_width,
+                                &source_height)) return -1;
+                        source_pixels = source;
+                    } else if (group->creature_type == 25) {
                         /* Lord Order has a placeholder in F31. The related
                          * Grey Lord supplies a reference for the robe. */
                         if (!csb_v22_fmtowns_grey_lord_aspect_build(
@@ -730,7 +745,9 @@ static int prepare_scene_actors(
                     if (!csb_v22_bob_creature_build(group->creature_type,
                             delta, attack, active_palette_rgb6, cached->rgba,
                             sizeof(cached->rgba), source_pixels,
-                            source_width, source_height, &cached->mesh)) return -1;
+                            source_width, source_height,
+                            group->creature_type == 10 ? !!mirror : 0,
+                            &cached->mesh)) return -1;
                     cached->width = CSB_V22_BOB_TEXTURE_WIDTH;
                     cached->height = CSB_V22_BOB_TEXTURE_HEIGHT;
                     cached->valid = 1;
