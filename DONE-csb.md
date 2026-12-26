@@ -10854,3 +10854,15 @@ original-media CTest checks the bitmap dimensions and subtype mapping.
 F31E/J hardware and Mesa probes drew all 180 floor objects and reversed
 the arrow and Slayer event directions. Arrow images differed by 119 and
 151 pixels, respectively. Natural flight and interpolation remain open.
+
+## CSB Modern shared staff aspect
+
+F31 bitmap 510 is a 64 by 4 shaft with a bright cap at the left.
+Modern now builds a turned shaft with capped ends and source-palette
+wood and metal bands. Six weapon subtypes share the cached geometry.
+
+Local tests check bounds and unit normals. The original-media CTest
+checks the dimensions and all six mappings. F31E/J hardware and Mesa
+probes drew all 180 floor objects and confirmed visible output.
+The shared shape follows the native bitmap. Held and airborne views
+and natural placement remain open.

@@ -134,11 +134,11 @@ typedef struct CSB_V22_GLViewportState {
     uint64_t waterskin_texture_id;
     uint8_t waterskin_color[CSB_V22_CHEST_TEXTURE_BYTES];
     uint8_t waterskin_detail[CSB_V22_CHEST_TEXTURE_BYTES];
-    float *sword_template, *dagger_template, *axe_template, *weapon_template[6];
-    int weapon_vertex_count[6], weapon_texture_valid[6];
-    uint64_t weapon_texture_id[6];
-    uint8_t weapon_color[6][CSB_V22_CHEST_TEXTURE_BYTES];
-    uint8_t weapon_detail[6][CSB_V22_CHEST_TEXTURE_BYTES];
+    float *sword_template, *dagger_template, *axe_template, *weapon_template[7];
+    int weapon_vertex_count[7], weapon_texture_valid[7];
+    uint64_t weapon_texture_id[7];
+    uint8_t weapon_color[7][CSB_V22_CHEST_TEXTURE_BYTES];
+    uint8_t weapon_detail[7][CSB_V22_CHEST_TEXTURE_BYTES];
     int sword_vertex_count, axe_vertex_count, sword_texture_valid;
     uint64_t sword_texture_id;
     uint8_t sword_color[CSB_V22_CHEST_TEXTURE_BYTES];
@@ -228,6 +228,7 @@ void csb_v22_gl_viewport_close(CSB_V22_GLViewport *viewport)
     free(state->weapon_template[3]);
     free(state->weapon_template[4]);
     free(state->weapon_template[5]);
+    free(state->weapon_template[6]);
     free(state->waterskin_template);
     free(state->amulet_template);
     for (slot = 0; slot < CSB_V22_GL_MAX_ACTORS; ++slot)
@@ -583,7 +584,7 @@ static int prepare_scene_actors(
         memset(state->coin_texture_valid, 0, sizeof(state->coin_texture_valid));
         state->sword_texture_valid = 0;
         state->weapon_texture_valid[0] = state->weapon_texture_valid[1] =
-            state->weapon_texture_valid[2] = state->weapon_texture_valid[3] = state->weapon_texture_valid[4] = state->weapon_texture_valid[5] = 0;
+            state->weapon_texture_valid[2] = state->weapon_texture_valid[3] = state->weapon_texture_valid[4] = state->weapon_texture_valid[5] = state->weapon_texture_valid[6] = 0;
         memset(state->key_texture_valid, 0, sizeof(state->key_texture_valid));
         state->waterskin_texture_valid = 0;
         state->amulet_texture_valid = 0;
@@ -723,19 +724,23 @@ static int prepare_scene_actors(
             }
             if (group->type == 5 && (native_graphic == 542 || native_graphic == 543 ||
                                       native_graphic == 513 || native_graphic == 544 ||
-                                      native_graphic == 545 || native_graphic == 515)) {
+                                      native_graphic == 545 || native_graphic == 515 ||
+                                      native_graphic == 510)) {
                 const int stone = native_graphic == 543;
                 const int bow = native_graphic == 513;
                 const int crossbow = native_graphic == 544;
                 const int slayer = native_graphic == 545;
                 const int arrow = native_graphic == 515;
-                const int model = arrow ? 5 : slayer ? 4 : crossbow ? 3 : bow ? 2 : stone;
+                const int staff = native_graphic == 510;
+                const int model = staff ? 6 : arrow ? 5 : slayer ? 4 : crossbow ? 3 : bow ? 2 : stone;
                 const size_t capacity = CSB_V22_ACTOR_PACKET_MAX_VERTICES * 8u;
                 CSB_V22_ActorPacket *packet = &state->actor_packets[count];
                 if (!state->weapon_template[model]) {
                     state->weapon_template[model] = malloc(capacity * sizeof(float));
                     if (!state->weapon_template[model] ||
-                        !(arrow ? csb_v22_arrow_build(state->weapon_template[model],
+                        !(staff ? csb_v22_staff_build(state->weapon_template[model],
+                                  capacity, &state->weapon_vertex_count[model])
+                            : arrow ? csb_v22_arrow_build(state->weapon_template[model],
                                   capacity, &state->weapon_vertex_count[model])
                             : slayer ? csb_v22_slayer_build(state->weapon_template[model],
                                   capacity, &state->weapon_vertex_count[model])
@@ -753,7 +758,11 @@ static int prepare_scene_actors(
                     }
                 }
                 if (!state->weapon_texture_valid[model]) {
-                    int built = (arrow || slayer)
+                    int built = staff
+                        ? csb_v22_wood_club_textures(active_palette_rgb6,
+                            state->weapon_color[model], state->weapon_detail[model],
+                            sizeof(state->weapon_color[model]))
+                        : (arrow || slayer)
                         ? csb_v22_slayer_textures(active_palette_rgb6,
                             state->weapon_color[model], state->weapon_detail[model],
                             sizeof(state->weapon_color[model]))
@@ -777,7 +786,7 @@ static int prepare_scene_actors(
                 }
                 packet->vertex_count = state->weapon_vertex_count[model];
                 packet->extended_vertices = NULL;
-                packet->extended_shape_id = arrow ? UINT32_C(0x41525257) :
+                packet->extended_shape_id = staff ? UINT32_C(0x53544146) : arrow ? UINT32_C(0x41525257) :
                     slayer ? UINT32_C(0x534c4159) : crossbow ? UINT32_C(0x58424f57) :
                     bow ? UINT32_C(0x424f5720) : stone ? UINT32_C(0x5354434c) :
                     UINT32_C(0x5744434c);

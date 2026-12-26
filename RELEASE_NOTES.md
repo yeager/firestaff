@@ -88,6 +88,7 @@
 - Render CSB Modern swords, axes, clubs, bows and crossbows with cached
 - Render CSB Modern swords, axes, clubs, bows, crossbows and arrows with cached
 - Render CSB Modern swords, axes, clubs, bows, crossbows, arrows and Slayers with cached
+- Render CSB Modern swords, axes, clubs, bows, crossbows, arrows, Slayers and shared staves with cached
   source-scaled geometry and palette-based materials.
 - Orient CSB Modern arrows and Slayers using the active projectile event.
 

@@ -588,3 +588,36 @@ int csb_v22_arrow_flight_transform(float *vertices, int vertex_count,
         vertices[i*8+1] += 0.85f*0.25f*0.9f/82.0f;
     return 1;
 }
+
+int csb_v22_staff_build(float *vertices, size_t capacity, int *vertex_count)
+{
+    /* F31 510 is a 64x4 shaft with a bright left cap. Multiple
+     * weapon identities share this native object aspect. */
+    enum { RINGS = 10, SIDES = 10, COUNT = (RINGS-1)*SIDES*6 + 2*SIDES*3 };
+    static const float x[RINGS] = {-31.5f,-30.5f,-27,-25,-12,4,18,27,30,31.5f};
+    static const float radius[RINGS] = {0.8f,1.8f,1.8f,1.3f,1.45f,
+                                       1.4f,1.35f,1.3f,1.4f,0.75f};
+    SwordPoint rings[RINGS][SIDES];
+    int n = 0;
+    if (!vertices || !vertex_count || capacity < (size_t)COUNT*8u) return 0;
+    for (int r = 0; r < RINGS; ++r) for (int s = 0; s < SIDES; ++s) {
+        float a = 6.28318530718f*s/SIDES;
+        rings[r][s] = (SwordPoint){x[r],2.0f+radius[r]*cosf(a),
+                                    radius[r]*sinf(a)};
+    }
+    for (int r = 0; r < RINGS-1; ++r) for (int s = 0; s < SIDES; ++s) {
+        int j = (s+1)%SIDES;
+        int material = r < 3 || r > 7 ? 1 : r == 3 ? 2 : 0;
+        sword_quad(vertices+n*8,rings[r][s],rings[r][j],rings[r+1][j],
+                   rings[r+1][s],material);
+        n += 6;
+    }
+    for (int end = 0; end < 2; ++end) for (int s = 0; s < SIDES; ++s) {
+        int r = end ? RINGS-1 : 0, j = (s+1)%SIDES;
+        sword_triangle(vertices+n*8,(SwordPoint){x[r],2,0},
+                       rings[r][end ? s : j],rings[r][end ? j : s],1);
+        n += 3;
+    }
+    *vertex_count = n;
+    return n == COUNT;
+}

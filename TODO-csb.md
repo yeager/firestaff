@@ -4260,3 +4260,6 @@ Verify airborne interpolation and extend modeled flight to other weapons.
 
 Compare flying Slayers in a natural encounter against matched F31 frames.
 Verify flight interpolation and extend modeled flight to other weapons.
+
+Review the shared F31 bitmap 510 staff in natural encounters and verify
+whether individual identities need distinct Modern geometry.
