@@ -4079,6 +4079,86 @@ int main(int argc, char **argv)
         puts("CSB V2.2 D1 side teleporter: source masks and mirror exact");
     }
     {
+        int level = runtime->current_level;
+        int height = dungeon.level_heights[level], base = dungeon.level_offsets[level];
+        int offsets[6] = {base + 2 * height + 9, base + 2 * height + 10,
+            base + 2 * height + 8, base + height + 9, base + height + 10,
+            base + height + 8};
+        uint8_t original[6], palette[256][3] = {{0}};
+        uint8_t *field = (uint8_t *)malloc(224u * 136u * 8u);
+        const uint8_t *graphics = profile->fmtowns_graphics_bytes
+            ? profile->fmtowns_graphics_bytes : profile->media_graphics_bytes;
+        size_t graphics_size = profile->fmtowns_graphics_bytes
+            ? profile->fmtowns_graphics_size : profile->media_graphics_size;
+        int valid = field != NULL, old_size = dungeon.raw_size;
+        int old_base = dungeon.thing_data_bases[15], old_count = dungeon.thing_type_counts[15];
+        uint8_t *group = NULL, *expanded = NULL;
+        if (!valid) goto cleanup;
+        for (int p = 0; p < 6; ++p) {
+            if (offsets[p] < 0 || offsets[p] >= dungeon.raw_size) {
+                free(field); goto cleanup;
+            }
+            original[p] = dungeon.raw_data[offsets[p]];
+        }
+        memcpy(palette, initial_palette, 16u * 3u);
+        runtime->party_y = runtime->party_state.PartyMapY = 9;
+        for (int p = 0; p < 6; ++p)
+            dungeon.raw_data[offsets[p]] = (uint8_t)(0x20u | (p == 4 ? original[p] & 16u : 0));
+        valid = csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+            initial_palette, view_projection, first, pixels, WIDTH * 4,
+            &viewport_quads) && old_count == 0 &&
+            (expanded = (uint8_t *)realloc(dungeon.raw_data, (size_t)old_size + 4u));
+        if (expanded) {
+            dungeon.raw_data = expanded;
+            dungeon.raw_size = old_size + 4;
+            dungeon.thing_data_bases[15] = old_size;
+            dungeon.thing_type_counts[15] = 1;
+            group = (uint8_t *)csb_v1_dungeon_get_thing_record(
+                &dungeon, 0x1003u, NULL, NULL, NULL);
+            valid = group && group[0] == 0xfeu && group[1] == 0xffu;
+            if (valid) {
+                expanded[old_size] = 0xfeu;
+                expanded[old_size + 1] = 0xffu;
+                expanded[old_size + 2] = 50u;
+                expanded[old_size + 3] = 80u;
+                group[0] = 0;
+                group[1] = 0x3cu;
+                dungeon.raw_data[offsets[4]] |= 0x80u | 0x0cu;
+                valid = csb_v22_fmtowns_fluxcage_d1_side_fill(
+                    graphics, graphics_size, (const uint8_t (*)[3])palette, -1,
+                    (int)((runtime->tick_count >> 1) & 1u),
+                    (int)(runtime->tick_count & 31u), field, 224u * 136u * 4u) &&
+                    csb_v22_fmtowns_teleporter_d1_side_fill(
+                        graphics, graphics_size, (const uint8_t (*)[3])palette, -1,
+                        (int)((runtime->tick_count >> 1) & 1u),
+                        (int)((runtime->tick_count + 1u) & 31u),
+                        field + 224u * 136u * 4u, 224u * 136u * 4u) &&
+                    csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+                        initial_palette, view_projection, second, pixels, WIDTH * 4,
+                        &viewport_quads);
+                if (valid) for (int y = 0; y < HEIGHT; ++y)
+                    for (int x = 0; x < WIDTH; ++x) {
+                        size_t p = ((size_t)(y * 136 / HEIGHT) * 224u +
+                                    (size_t)(x * 224 / WIDTH)) * 4u;
+                        size_t d = ((size_t)y * WIDTH + (size_t)x) * 4u;
+                        const uint8_t *tele = field + 224u * 136u * 4u;
+                        const uint8_t *expected = tele[p + 3u] ? tele + p :
+                            field[p + 3u] ? field + p : first + d;
+                        if (memcmp(second + d, expected, 3u)) valid = 0;
+                    }
+                group[0] = 0xfeu;
+                group[1] = 0xffu;
+            }
+            dungeon.thing_data_bases[15] = old_base;
+            dungeon.thing_type_counts[15] = old_count;
+        }
+        for (int p = 0; p < 6; ++p) dungeon.raw_data[offsets[p]] = original[p];
+        runtime->party_y = runtime->party_state.PartyMapY = 10;
+        free(field);
+        if (!valid) goto cleanup;
+        puts("CSB V2.2 D1 side fluxcage/teleporter: masked source order exact");
+    }
+    {
         uint8_t *expanded, *group_record;
         int old_size = dungeon.raw_size;
         int old_base = dungeon.thing_data_bases[14];

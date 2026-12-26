@@ -9721,3 +9721,13 @@ Original EN/JP material checks verify both sides and all 64 phases against
 the decoded field and mask. Hardware and Mesa GPU probes compare the
 composited frames. Complex foreground occlusion and side fluxcages
 remain open.
+
+## CSB F31 D1 side fluxcages (2026-12-26)
+
+The D1 side compositor now uses graphic 77 with the same source mask
+as the teleporter. F0115 draws the fluxcage before F0122/F0123 draw
+the teleporter. The guarded path supports a single side and clear
+foreground corridors. EN/JP original material tests cover both masks
+and all phases. Hardware and Mesa GPU probes verify overlapping
+fluxcage and teleporter order on D1L. Endgame suppression and more
+complex foreground occlusion remain open.

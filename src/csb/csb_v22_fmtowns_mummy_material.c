@@ -719,9 +719,9 @@ int csb_v22_fmtowns_fluxcage_d1c_fill(
         61, 32, 9, 160, 111, last_unit_delta, first_unit, output_rgba, output_size);
 }
 
-int csb_v22_fmtowns_teleporter_d1_side_fill(
+static int f31_d1_side_field_fill(
     const uint8_t *graphics, size_t graphics_size,
-    const uint8_t palette_rgb6[256][3], int side, int last_unit_delta,
+    const uint8_t palette_rgb6[256][3], unsigned graphic, int side, int last_unit_delta,
     int first_unit, uint8_t *output_rgba, size_t output_size)
 {
     uint8_t mask[60 * 111];
@@ -735,7 +735,7 @@ int csb_v22_fmtowns_teleporter_d1_side_fill(
         receipt.width != 60 || receipt.height != 111) return 0;
     for (size_t p = 0; p < sizeof(mask); ++p)
         if (mask[p] != 0 && mask[p] != 15) return 0;
-    if (!f31_field_fill(graphics, graphics_size, palette_rgb6, 76u,
+    if (!f31_field_fill(graphics, graphics_size, palette_rgb6, graphic,
             63, side < 0 ? 0 : 164, 9, 60, 111, last_unit_delta,
             first_unit, output_rgba, output_size)) return 0;
     for (int y = 0; y < 111; ++y)
@@ -748,6 +748,24 @@ int csb_v22_fmtowns_teleporter_d1_side_fill(
             }
         }
     return 1;
+}
+
+int csb_v22_fmtowns_teleporter_d1_side_fill(
+    const uint8_t *graphics, size_t graphics_size,
+    const uint8_t palette_rgb6[256][3], int side, int last_unit_delta,
+    int first_unit, uint8_t *output_rgba, size_t output_size)
+{
+    return f31_d1_side_field_fill(graphics, graphics_size, palette_rgb6,
+        76u, side, last_unit_delta, first_unit, output_rgba, output_size);
+}
+
+int csb_v22_fmtowns_fluxcage_d1_side_fill(
+    const uint8_t *graphics, size_t graphics_size,
+    const uint8_t palette_rgb6[256][3], int side, int last_unit_delta,
+    int first_unit, uint8_t *output_rgba, size_t output_size)
+{
+    return f31_d1_side_field_fill(graphics, graphics_size, palette_rgb6,
+        77u, side, last_unit_delta, first_unit, output_rgba, output_size);
 }
 
 int csb_v22_fmtowns_fireball_projectile_build(
