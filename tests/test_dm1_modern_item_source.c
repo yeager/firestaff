@@ -3,6 +3,7 @@
 #include "m11_game_view.h"
 #include "dm1_v1_viewport_floor_ceiling_items_pc34_compat.h"
 #include <stdio.h>
+#include <math.h>
 #include <string.h>
 int main(void)
 {
@@ -54,6 +55,20 @@ int main(void)
       p.sourceMaskX!=89||p.sourceMaskY!=99||p.creatureDrawSequence!=3||
       p.sprite.width!=10||p.sprite.height!=11||p.sourceItemFacing!=((d+2)&3))return 1;
   }
+ }
+ for(int cheese=0;cheese<2;cheese++)for(int mirror=0;mirror<=1;mirror++){
+  M11_Dm1FloorItemHostPresentationReceipt r={0};
+  r.graphicsId=cheese?525:526;r.assetWidth=cheese?29:19;
+  r.assetHeight=cheese?15:13;r.sourceMirrored=mirror;
+  Dm1ModernPrimitive p={0};
+  p.width=r.assetWidth;p.height=r.assetHeight;
+  dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_JUNK,cheese?32:29,0);
+  if(fabsf(p.width-(r.assetWidth-4))>0.00001f||p.height!=r.assetHeight||p.x!=(mirror?2:-2)||
+     p.y!=0 || p.z!=0 || p.previousX!=p.x)return 1;
+  p.width=r.assetWidth;p.x=0;
+  r.assetHeight++;
+  dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_JUNK,cheese?32:29,0);
+  if(p.width!=r.assetWidth||p.x!=0)return 1;
  }
  puts("PC34 item identity requires a live matching Thing and graphic");
  return 0;

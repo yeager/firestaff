@@ -5,6 +5,8 @@
 - Bind the DM2 Modern scene snapshot to the accepted frame’s creature blits.
 - Expand DM2 Modern creature frames with their original local palettes.
 
+- Correct the width and position of apples and cheese on the dungeon
+  floor in Modern DM1, including cheese in 32:9 side views.
 - Align Modern DM1 floor flasks with the original bottle outlines by
   excluding the painted shadow from their size.
 - Render the PC34 green potion flask with a polished green finish in Modern DM1.

@@ -47,20 +47,24 @@ void dm1_modern_bind_floor_mesh(Dm1ModernPrimitive *p,
     p->sourceMaskX=(int16_t)item->destinationX;
     p->sourceMaskY=(int16_t)item->destinationY;
 
-    /* Native PC34 G566/G567 share a 12x16 bottle at x=0, y=1/0.
-     * Exclude the painted cast shadow and transparent padding from mesh
-     * dimensions. F0129 scales and may mirror the full source rectangle. */
-    if(type!=THING_TYPE_POTION || item->assetWidth!=16 ||
-       !((item->graphicsId==566 && item->assetHeight==18 && subtype<=5) ||
-         (item->graphicsId==567 && item->assetHeight==17 && subtype>=16 && subtype<=19)))
-        return;
+    /* PC34 G525 cheese, G526 apple and both flasks have four columns
+     * of cast shadow to the right of the model. The apple's black stem
+     * at y=0 belongs to the fruit, so keep its full height. */
+    int food=type==THING_TYPE_JUNK &&
+        ((subtype==29 && item->graphicsId==526 && item->assetWidth==19 && item->assetHeight==13) ||
+         (subtype==32 && item->graphicsId==525 && item->assetWidth==29 && item->assetHeight==15));
+    int flask=type==THING_TYPE_POTION && item->assetWidth==16 &&
+        ((item->graphicsId==566 && item->assetHeight==18 && subtype<=5) ||
+         (item->graphicsId==567 && item->assetHeight==17 && subtype>=16 && subtype<=19));
+    if(!food && !flask)return;
+    /* F0129 scales and may mirror the full source rectangle. */
     static const int rightX[4]={1,0,-1,0},rightZ[4]={0,1,0,-1};
-    float side=p->width*(item->sourceMirrored?2.0f:-2.0f)/16.0f;
+    float side=p->width*(item->sourceMirrored?2.0f:-2.0f)/item->assetWidth;
     p->x+=side*rightX[direction&3];
     p->z+=side*rightZ[direction&3];
     if(item->graphicsId==567)p->y+=0.5f*p->height/17.0f;
-    p->width*=12.0f/16.0f;
-    p->height*=16.0f/item->assetHeight;
+    p->width*=(item->assetWidth-4.0f)/item->assetWidth;
+    if(flask)p->height*=16.0f/item->assetHeight;
     p->previousX=p->x;
     p->previousY=p->y;
     p->previousZ=p->z;

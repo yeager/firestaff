@@ -1,3 +1,10 @@
+## Modern floor apple and cheese
+
+Verified the original PC34 G526 apple and G525 cheese bounds and excluded
+four columns of shadow from their mesh widths. CPU and OpenGL checks
+passed for the isolated objects, the cheese in the 32:9 side view and
+the overlapping group on map 2. The 12× GPU encounter also passed.
+
 ## Modern Demon profile
 
 The Bob Demon mesh and profile projection now follow PC34 G658 facing.

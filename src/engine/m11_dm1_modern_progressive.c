@@ -32,7 +32,7 @@ static int lateral_item(const M11_GameViewState *view,const Dm1ModernCamera *cam
     static const struct {int graphic,width,height;unsigned type,subtype;} assets[]={
         {498,47,27,THING_TYPE_CONTAINER,0}, /* Chest */
         {504,32,11,THING_TYPE_JUNK,35},     /* Drumstick */
-        {525,29,15,THING_TYPE_JUNK,32}      /* Cheese */
+        {525,25,15,THING_TYPE_JUNK,32}      /* Cheese without cast shadow */
     };
     unsigned type,subtype;
     float heading=((view->world.party.direction&3)-1)*1.570796327f;

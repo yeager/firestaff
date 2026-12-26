@@ -33,6 +33,19 @@ The static importer samples the base color and metallic-roughness textures.
 The source normal map is not imported. The model has a dark rail behind the
 chest in top views. Source cutout masking limits its visible extent in Modern.
 
+## Apple and cheese placement
+
+G526 contains a 15×13 apple inside a 19×13 bitmap. Its black stem at
+(8, 0) extends one row above the colored fruit. G525 contains a 25×15
+cheese wheel inside a 29×15 bitmap. The four rightmost columns of each
+bitmap contain shadow and transparency. Modern uses the body width for
+the mesh and preserves the full rectangle for F0115 visibility checks.
+The side view uses the same 25×15 cheese proportions at the cell center.
+
+The original PC34 checks face south from map 2 at (27, 8) for the apple
+and east from (26, 19) for the cheese. The four-mummy encounter at
+(28, 11) facing west also exercises the cheese under overlapping writers.
+
 ## Green and red flasks
 
 PC34 potion subtypes 0–5 use G566. Its first row is transparent and the

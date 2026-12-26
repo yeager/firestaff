@@ -29,6 +29,11 @@ static int lateral_gpu(void *user,const Dm1ModernScene *scene,
     if(scene->sourceSurfaceOwner || scene->primitiveCount!=(lateralExpected!=0) ||
        !scene->worldBoundaryWalls)
         return 0;
+    if(lateralExpected==525){
+        const Dm1ModernPrimitive *p=&scene->primitives[0];
+        float ratio=p->width/p->height;
+        if(ratio<1.666f || ratio>1.667f)return 0;
+    }
     if(lateralFail)return 0;
     int ok=dm1_modern_gl_adapter_lateral(user,scene,camera,revision,width,height,
                                          rgba,exposure);
@@ -618,42 +623,55 @@ int main(void)
         dm1_modern_backend_register_present(present_gpu,&adapter);
     }
 #endif
-    /* Both PC34 flasks have a 12-pixel bottle and a right-hand cast
-     * shadow. Verify the projected colored mesh against the native atlas. */
-    for(int green=0;green<2;green++){
-        view.world.party.mapIndex=view.world.newPartyMapIndex=green?11:7;
-        view.world.party.mapX=green?27:30;view.world.party.mapY=green?11:20;
-        view.world.party.direction=2;
+    /* Each native image extends four columns beyond the colored body.
+     * Check both the atlas and the actual projected color envelope. */
+    static const struct FloorPose {
+        int map,x,y,dir,graphic;
+        unsigned count,w,h;
+        int colorTop,colorBottom;
+    } itemPoses[]={
+        {7,30,20,2,567,2,16,17,0,15},
+        {11,27,11,2,566,1,16,18,1,16},
+        {2,27,8,2,526,1,19,13,1,12},
+        {2,26,19,1,525,1,29,15,0,14}
+    };
+    for(unsigned n=0;n<sizeof(itemPoses)/sizeof(itemPoses[0]);n++){
+        const struct FloorPose *pose=&itemPoses[n];
+        int green=pose->graphic==566;
+        view.world.party.mapIndex=view.world.newPartyMapIndex=pose->map;
+        view.world.party.mapX=pose->x;view.world.party.mapY=pose->y;
+        view.world.party.direction=pose->dir;
         M11_GameView_Draw(&view,indexed,320,200);
         uint64_t creatures=0,items=0;
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
         int before=renderCalls;
 #endif
         if(!M11_Dm1ModernProgressiveComposeWithObjects(&view,indexed,rgba,sizeof(rgba),
-           &creatures,&items)||items!=(green?1u:3u))goto done;
+           &creatures,&items)||items!=((1u<<pose->count)-1u))goto done;
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
         if(gpuTest && renderCalls!=before+1)goto done;
 #endif
-        for(unsigned j=0;j<(green?1u:2u);j++){
+        for(unsigned j=0;j<pose->count;j++){
             M11_Dm1FloorItemHostPresentationReceipt r;
-            uint8_t p[16*18*4];
+            uint8_t p[29*18*4];
             unsigned w,h;
             if(!M11_GameView_CopyDm1FloorItemDrawProjectedRgba(&view,j,&r,p,sizeof(p),&w,&h)||
-               r.graphicsId!=(green?566:567)||w!=16||h!=(green?18u:17u)||r.sourceMirrored)goto done;
+               r.graphicsId!=pose->graphic||w!=pose->w||h!=pose->h||r.sourceMirrored)goto done;
             const M11_AssetSlot *asset=M11_AssetLoader_Load(&view.assetLoader,r.graphicsId);
             if(!asset||!asset->pixels||asset->width!=w||asset->height!=h)goto done;
-            int left=16,right=-1,top=18,bottom=-1;
-            for(int y=0;y<(int)h;y++)for(int x=0;x<16;x++){
-                int c=asset->pixels[y*16+x];
+            int left=(int)w,right=-1,top=(int)h,bottom=-1;
+            for(int y=0;y<(int)h;y++)for(int x=0;x<(int)w;x++){
+                int c=asset->pixels[y*w+x];
                 if(!c||c==r.transparentColor)continue;
                 if(x<left)left=x;
                 if(x>right)right=x;
                 if(y<top)top=y;
                 if(y>bottom)bottom=y;
             }
-            if(left!=0||right!=11||top!=green||bottom!=green+15)goto done;
-            int lo=64,hi=-1,pixels=0;
-            for(int y=0;y<(int)h*4;y++)for(int x=0;x<64;x++){
+            if(left!=0||right!=(int)w-5||top!=pose->colorTop||bottom!=pose->colorBottom)goto done;
+            if(r.graphicsId==526 && asset->pixels[8]!=0)goto done; /* Black stem */
+            int lo=(int)w*4,hi=-1,pixels=0;
+            for(int y=0;y<(int)h*4;y++)for(int x=0;x<(int)w*4;x++){
                 const uint8_t *rgb=rgba+((r.destinationY*4+y)*M11_DM1_PROGRESSIVE_WIDTH+r.destinationX*4+x)*4;
                 if(rgb[green]>2*rgb[!green]&&rgb[green]>2*rgb[2]){
                     if(x<lo)lo=x;
@@ -661,8 +679,10 @@ int main(void)
                     pixels++;
                 }
             }
-            /* Allow one source pixel for lighting and rasterization. */
-            if(pixels<1000||lo>4||hi<43||hi>51)goto done;
+            /* The cheese's red wax cap is inset from its golden rind. */
+            int inset=r.graphicsId==525?16:4;
+            int edge=4*(right+1)-1;
+            if(pixels<1000||lo>inset||hi<edge-inset||hi>edge+4)goto done;
             printf("G%d %d..%d %d pixels\n",r.graphicsId,lo,hi,pixels);
         }
     }
