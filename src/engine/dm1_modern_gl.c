@@ -1453,7 +1453,7 @@ static int append_creature_mesh(const Dm1ModernScene *scene,
     unsigned sample=asset->corners[i+k];
     if(sample>=asset->surfaceCount)goto done;
     const DM1ModernCreatureSurface *surface=asset->surfaces+sample;
-    float normal[3];
+    float normal[3]={triangle[k].nx,triangle[k].ny,triangle[k].nz};
     dm1_creature_surface_normal(p,mesh,surface,scale,normal);
     triangle[k].nx=normal[0];triangle[k].ny=normal[1];triangle[k].nz=normal[2];
     float color[3];

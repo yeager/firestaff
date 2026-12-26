@@ -119,6 +119,10 @@ static inline void dm1_creature_surface_normal(
 {
     DM1ModernCreatureVertex v = {0};
     float ignored[3];
+    /* Older imported surfaces (including the chest) carry UV and color
+     * only. Retain the caller's transformed vertex normal in that case. */
+    if (surface->normal[0] == 0.0f && surface->normal[1] == 0.0f &&
+        surface->normal[2] == 0.0f) return;
     v.nx = surface->normal[0];
     v.nz = surface->normal[2];
     v.ny = surface->normal[1] - mesh->shearX*v.nx - mesh->shearZ*v.nz;

@@ -70,15 +70,21 @@ static int render(int clipped,unsigned *coverage)
   int i=y*W+x;
   if(material[i]!=13)continue;
   if((clipped==1&&x>=224)||!isfinite(depth[i])||!isfinite(hdr[3*i]))return 0;
+#ifdef DM1_ITEM_CHEST_TEST
+  float n2=0;
+  for(int c=0;c<3;c++)n2+=normal[3*i+c]*normal[3*i+c];
+  if(!isfinite(n2)||n2<0.9f||n2>1.1f)return 0;
+#endif
   ++*coverage;
  }
 #ifdef DM1_ITEM_RENDER_GL
- Dm1ModernFrame gpu={W,H,NULL,NULL,NULL,NULL,gpuMaterial};
+ Dm1ModernFrame gpu={W,H,hdr,depth,NULL,NULL,gpuMaterial};
  if(!dm1_modern_gl_render(&gl,&scene,&camera,&gpu))return 0;
  unsigned difference=0;
  for(int y=0;y<H;y++)for(int x=0;x<W;x++){
   int i=y*W+x;
-  if(clipped==1&&x>=224&&gpuMaterial[i]==13)return 0;
+  if(gpuMaterial[i]==13&&((clipped==1&&x>=224)||
+      !isfinite(hdr[3*i])||!isfinite(hdr[3*i+1])||!isfinite(hdr[3*i+2])))return 0;
   difference+=(material[i]==13)!=(gpuMaterial[i]==13);
  }
  if(difference>*coverage/10+16)return 0;
