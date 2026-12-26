@@ -61,9 +61,9 @@ lethal gameplay and the original DOS game-over presentation remain open.
 The live pass now consumes a queued wound for an already defeated hero,
 matching the source's clear-before-HP-check order at
 `SKWINDOS/dm2bya.cpp:3037-3041`. This is a source-order correction only;
-the existing original-media poison fixture exercises surviving heroes,
-not an already defeated one. A direct defeated-hero runtime fixture remains
-open.
+the original-media lethal-defeat fixture now also seeds an already defeated
+hero and verifies that the pending wound is consumed without changing the
+displayed wound or triggering a party wipe. Natural revival remains unverified.
 Natural lethal gameplay and matched DOS presentation remain unverified.
 Delayed PROCESS_SOUND class order now follows the DOS source and the private
 candidate gate passes. Verify audible replay and live 0x15 timer processing
