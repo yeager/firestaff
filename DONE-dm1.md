@@ -1,3 +1,10 @@
+## DM1 F0320 wound-only pending state
+
+Native F0320 now applies and clears pending wounds for roster entries even
+when no damage is pending or the champion is dead, following CHAMPION.C
+F0320:1720-1727. The synthetic runtime regression checks that this produces
+no damage display or health change. No emulator capture was used.
+
 ## DM1 F0324 party damage staging
 
 Native explosion and closing-door party damage now resolves each champion

@@ -25861,6 +25861,16 @@ void F0889_ORCH_ApplyPendingDamage_Compat(
         struct CombatResult_Compat* pending = &world->pendingChampionCombat[i];
         int targetCell = -1;
         int killed = 0;
+        if (F0729_TIMELINE_IsNativePC34_Compat(&world->timeline) &&
+            i < world->party.championCount) {
+            /* CHAMPION.C F0320:1720-1727 ORs and clears G0410
+             * before testing G0409 or current health. Wounds can be
+             * pending without a damage total. */
+            world->party.champions[i].wounds |= (unsigned short)pending->woundMaskAdded;
+            /* Retain the mask in a positive-damage receipt until the
+             * existing damage/output path consumes that receipt. */
+            if (pending->damageApplied <= 0) pending->woundMaskAdded = 0;
+        }
         if (pending->damageApplied <= 0) continue;
         (void)orch_read_pending_damage_receipt_compat(
             world->pendingChampionCombatTargetReceipt[i], NULL, &targetCell);
