@@ -11081,3 +11081,8 @@ each tap independently at depth, normal and material boundaries. Focused
 tests cover fractional offsets and partial rejection. A moving-camera GPU
 fixture measured 0.040/255 LDR mean absolute error against the CPU resolve.
 Full animated-scene temporal parity remains unverified.
+
+Eligible GPU temporal presentation now runs contact processing before history
+resolve. The original PC34 wall/creature host probe covers consecutive frames,
+forced presenter failure and resumed GPU history. Adaptive exposure remains
+on the CPU path.

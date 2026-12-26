@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Allow eligible Modern GPU scenes to resolve contacts and temporal history
+  before GPU presentation, with a CPU fallback and history reset on resumption.
+
 - Reproject Modern temporal history with depth-, normal- and material-aware
   bilinear sampling on CPU and GPU.
 

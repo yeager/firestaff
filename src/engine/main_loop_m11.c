@@ -2318,6 +2318,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     static int previousEligible;
     static int previousGpu;
     static uint32_t jitterFrame;
+    static int previousGpuTemporal;
     static Dm1ModernExposure exposureState;
     static uint64_t previousExposureMs;
     static Dm1ModernReviewedAssets reviewedAssets;
@@ -2869,6 +2870,9 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
         }
     }
     dm1_modern_scene_init(&scene);
+    /* Modern scene primitives cast a subtle floor contact shadow on both
+     * backends. Classic presentation remains unchanged. */
+    scene.primitiveContactShadowStrength = 0.6f;
     {
         const DM1_V22_RealArtRuntimeGate_PC34* gate =
             &view->dm1ModernRealArtGate;
@@ -3571,7 +3575,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
         camera.jitterX = previous.jitterX;
         camera.jitterY = previous.jitterY;
         dm1_modern_camera_advance_jitter(&camera, jitterFrame++);
-        if (!history.valid) {
+        if (!history.valid && !previousGpuTemporal) {
             camera.previousJitterX = camera.jitterX;
             camera.previousJitterY = camera.jitterY;
         }
@@ -3726,7 +3730,21 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
         sourceOwnershipBound = 1;
     }
     if (taa && usedGpu != previousGpu) dm1_modern_temporal_reset(&history);
-    if (taa && !dm1_modern_temporal_resolve(&frame, &history, scratch, 0.85f))
+    /* The GPU resolves contact shadows before temporal history. Keep adaptive
+     * exposure on the CPU path until its histogram can use the resolved HDR. */
+    if (usedGpu && !sourceOwnershipBound && !adaptExposure &&
+        gpuPresentEnabled && strcmp(gpuPresentEnabled, "1") == 0) {
+        gpuPresented = dm1_modern_backend_present(&scene, &camera,
+            viewport, W * 4, toneExposure, &fx, taa ? 0.85f : 0.0f,
+            cameraCut || (taa && !previousGpuTemporal));
+        if (gpuPresented) dm1_modern_temporal_reset(&history);
+    }
+    /* GPU scene readback contains the unshadowed HDR. The CPU fallback
+     * must apply primitive contacts before resolving temporal history. */
+    if (usedGpu && !gpuPresented &&
+        !dm1_modern_contact_shadows(&scene, &camera, &frame)) return 0;
+    if (taa && !gpuPresented &&
+        !dm1_modern_temporal_resolve(&frame, &history, scratch, 0.85f))
         return 0;
     if (adaptExposure) {
         uint64_t nowMs = (uint64_t)SDL_GetTicks();
@@ -3745,14 +3763,8 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
         dm1_modern_exposure_reset(&exposureState);
         previousExposureMs = 0;
     }
-    /* Keep exposure and HUD composition on the existing host path. The GPU
-     * presenter is a separate opt-in and only uses validated no-contact,
-     * non-temporal combinations; any failure falls back to CPU postprocess. */
-    if (usedGpu && !sourceOwnershipBound && !taa &&
-        scene.primitiveContactShadowStrength == 0.0f &&
-        gpuPresentEnabled && strcmp(gpuPresentEnabled, "1") == 0)
-        gpuPresented = dm1_modern_backend_present(&scene, &camera,
-            viewport, W * 4, toneExposure, &fx, 0.0f, cameraCut);
+    /* Adaptive exposure and unsupported source ownership stay on the CPU
+     * path. Any presenter failure also falls back to CPU postprocessing. */
     if (!gpuPresented &&
         (!dm1_modern_postprocess(&frame, scratch, &fx) ||
          !dm1_modern_tonemap_rgba8(&frame, viewport, W * 4, toneExposure)))
@@ -3766,6 +3778,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     previousMap = mapIndex;
     previousEligible = M11_Render_PresentRGBA(composed, OUT_W, OUT_H) == M11_RENDER_OK;
     previousGpu = usedGpu;
+    previousGpuTemporal = previousEligible && gpuPresented && taa;
     return previousEligible;
 }
 
