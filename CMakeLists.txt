@@ -80825,6 +80825,10 @@ add_executable(test_dm1_modern_creature_mesh tests/test_dm1_modern_creature_mesh
 target_link_libraries(test_dm1_modern_creature_mesh PRIVATE
     firestaff_dm1_modern_creature_mesh)
 add_test(NAME dm1_modern_creature_mesh COMMAND test_dm1_modern_creature_mesh)
+add_executable(test_dm1_modern_creature_catalog tests/test_dm1_modern_creature_catalog.c)
+target_link_libraries(test_dm1_modern_creature_catalog PRIVATE
+    firestaff_dm1_modern_creature_mesh)
+add_test(NAME dm1_modern_creature_catalog COMMAND test_dm1_modern_creature_catalog)
 
 # Optional synthetic Modern HDRI preview admission; independent of V2.2 media.
 add_library(firestaff_dm1_modern_mummy_mesh STATIC

@@ -548,6 +548,12 @@ jobs:
             --parallel 3 --timeout 60 \
             -R '^(m12_menu_mouse|m12_auto_platform_priority|m12_menu_row_hit_height_audit|m12_launcher_options_runtime_handoff)$'
 
+      - name: Run Modern DM1 creature geometry coverage
+        if: matrix.full_ctest
+        run: >-
+          ctest --test-dir build --output-on-failure --no-tests=error
+          --timeout 60 -R '^dm1_modern_creature_(mesh|catalog)$'
+
       - name: Run focused DM1 native gameplay regressions
         if: matrix.full_ctest
         run: |
