@@ -2342,8 +2342,8 @@ static void dm2_runtime_spell_queue_light_timer(
                           (fire_tick & DM2_V1_SOURCE_TIMER_TICK_MASK);
     timer.type = DM2_V1_TIMER_LIGHT;
     timer.value_a = value;
-    ctx->timer_ticket = dm2_v1_source_timer_enqueue_ticketed(
-        &ctx->runtime->timer_queue, &timer, 0u, &result);
+    result = dm2_v1_source_timer_enqueue_allocated(
+        &ctx->runtime->timer_queue, &timer, NULL, &ctx->timer_ticket);
     if (result != DM2_V1_SOURCE_TIMER_OK || ctx->timer_ticket == 0u)
         ctx->failed = 1;
 }
@@ -5789,8 +5789,8 @@ static int dm2_runtime_spell_create_cloud(
     timer.type = DM2_V1_TIMER_PROCESS_CLOUD;
     timer.value_a = (int16_t)((x & 0xff) | ((y & 0xff) << 8));
     timer.value_b = record_handle;
-    *out_ticket = dm2_v1_source_timer_enqueue_ticketed(
-        &rt->timer_queue, &timer, 0u, &result);
+    result = dm2_v1_source_timer_enqueue_allocated(
+        &rt->timer_queue, &timer, NULL, out_ticket);
     if (result != DM2_V1_SOURCE_TIMER_OK || *out_ticket == 0u)
         goto cloud_cast_rollback;
     if (out_record) *out_record = record_handle;
@@ -6609,8 +6609,8 @@ int dm2_v1_runtime_cast_spell_player(
             ((uint32_t)(rt->tick_count + receipt.cast.timer_duration) &
              DM2_V1_SOURCE_TIMER_TICK_MASK);
         timer.type = DM2_V1_TIMER_HERO_ENCH_FLAG;
-        ticket = dm2_v1_source_timer_enqueue_ticketed(
-            &rt->timer_queue, &timer, 0u, &result);
+        result = dm2_v1_source_timer_enqueue_allocated(
+            &rt->timer_queue, &timer, NULL, &ticket);
         if (result != DM2_V1_SOURCE_TIMER_OK || ticket == 0u) {
             rt->timer_queue = queue_before;
             if (out_receipt) *out_receipt = receipt;
@@ -6752,8 +6752,8 @@ int dm2_v1_runtime_cast_spell_player(
             timer.type = 0x48;
             timer.actor = enchant_mask;
             timer.value_a = (int16_t)receipt.cast.timer_value_a;
-            receipt.timer_ticket = dm2_v1_source_timer_enqueue_ticketed(
-                &rt->timer_queue, &timer, 0u, &result);
+            result = dm2_v1_source_timer_enqueue_allocated(
+                &rt->timer_queue, &timer, NULL, &receipt.timer_ticket);
             if (result != DM2_V1_SOURCE_TIMER_OK ||
                 receipt.timer_ticket == 0u) {
                 rt->source_party = party_before;
@@ -10040,7 +10040,7 @@ static void dm2_runtime_ccm_poison(void *context, int16_t index, int16_t amount)
         timer.type = DM2_V1_TIMER_POISON;
         timer.actor = (uint8_t)index;
         timer.value_a = counters;
-        if (dm2_v1_source_timer_enqueue(&rt->timer_queue, &timer, 0u) !=
+        if (dm2_v1_source_timer_enqueue_allocated(&rt->timer_queue, &timer, NULL, NULL) !=
             DM2_V1_SOURCE_TIMER_OK) return;
         hero->poison = (int16_t)(hero->poison + counters);
         hero->poisoned = (int8_t)(hero->poisoned + 1);
@@ -12814,7 +12814,7 @@ static void dm2_runtime_queue_ornate_activation_sound(
             timer.type = sound.timer_type;
             timer.actor = sound.timer_actor;
             timer.value_a = sound.timer_a;
-            if (dm2_v1_source_timer_enqueue(&rt->timer_queue, &timer, 0u) !=
+            if (dm2_v1_source_timer_enqueue_allocated(&rt->timer_queue, &timer, NULL, NULL) !=
                 DM2_V1_SOURCE_TIMER_OK) {
                 rt->sound_queue = sound_before;
                 rt->timer_queue = timers_before;
@@ -12860,8 +12860,8 @@ static void dm2_runtime_queue_ornate_activation_sound(
         noise_timer.value_a = (int16_t)((uint8_t)x |
             ((uint16_t)(uint8_t)y << 8));
         noise_timer.value_b = handle;
-        if (dm2_v1_source_timer_enqueue(
-                &rt->timer_queue, &noise_timer, 0u) !=
+        if (dm2_v1_source_timer_enqueue_allocated(
+                &rt->timer_queue, &noise_timer, NULL, NULL) !=
             DM2_V1_SOURCE_TIMER_OK)
             return;
         dm2_actu_set_data(record,
@@ -15252,8 +15252,8 @@ static int dm2_runtime_light_timer(
              DM2_V1_SOURCE_TIMER_TICK_MASK);
         continuation.type = DM2_V1_TIMER_LIGHT;
         continuation.value_a = remaining;
-        if (dm2_v1_source_timer_enqueue(&rt->timer_queue, &continuation,
-                                        0u) != DM2_V1_SOURCE_TIMER_OK) {
+        if (dm2_v1_source_timer_enqueue_allocated(&rt->timer_queue,
+                                                &continuation, NULL, NULL) != DM2_V1_SOURCE_TIMER_OK) {
             rt->timer_queue = queue_backup;
             return 0;
         }
@@ -27095,7 +27095,7 @@ static void dm2_runtime_push_pull_failed_lift_noise(
         timer.type = sound.timer_type;
         timer.actor = sound.timer_actor;
         timer.value_a = (uint16_t)sound.timer_a;
-        if (dm2_v1_source_timer_enqueue(&rt->timer_queue, &timer, 0u) !=
+        if (dm2_v1_source_timer_enqueue_allocated(&rt->timer_queue, &timer, NULL, NULL) !=
             DM2_V1_SOURCE_TIMER_OK) {
             rt->sound_queue = sound_before;
             rt->timer_queue = timers_before;
@@ -28576,7 +28576,6 @@ int dm2_v1_runtime_consume_potion_from_leader_hand(void)
          * route's intentionally byte-truncated compatibility value. */
         DM2_V1_Hero *hero = &rt->source_party.hero[hero_index];
         DM2_V1_SourceTimer timer;
-        DM2_V1_SourceTimerResult result;
         uint8_t mask = (uint8_t)(1u << hero_index);
         int16_t enchant_power = (int16_t)(power / 25 + 8);
         int duration;
@@ -28600,9 +28599,9 @@ int dm2_v1_runtime_consume_potion_from_leader_hand(void)
         timer.type = 0x48u;
         timer.actor = mask;
         timer.value_a = enchant_power;
-        if (dm2_v1_source_timer_enqueue_ticketed(
-                &rt->timer_queue, &timer, 0u, &result) == 0u ||
-            result != DM2_V1_SOURCE_TIMER_OK) goto rollback;
+        if (dm2_v1_source_timer_enqueue_allocated(
+                &rt->timer_queue, &timer, NULL, NULL) !=
+            DM2_V1_SOURCE_TIMER_OK) goto rollback;
     } else if (kind == 7) {
         /* SKWINDOS/dm2byf.cpp:7148-7159. */
         DM2_V1_Hero *hero = &rt->source_party.hero[hero_index];
@@ -32528,8 +32527,8 @@ static int dm2_runtime_queue_attack_timer(
     timer.ticks_and_map = ((uint32_t)(map & 0xff) << 24) |
         ((game_tick + (uint32_t)delay) & DM2_V1_SOURCE_TIMER_TICK_MASK);
     timer.type = type;
-    result = dm2_v1_source_timer_enqueue(
-        &queue->runtime->timer_queue, &timer, 0u);
+    result = dm2_v1_source_timer_enqueue_allocated(
+        &queue->runtime->timer_queue, &timer, NULL, NULL);
     if (result != DM2_V1_SOURCE_TIMER_OK) return 0;
 
     /* skengage.cpp increments savegames1.b_02 before DM2_QUEUE_TIMER and

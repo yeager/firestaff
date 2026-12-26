@@ -4561,3 +4561,9 @@ The authentic DOS reflector regression verifies a Fireball with a nonzero
 slot while another spell timer is active, then checks the reflected path.
 The DOS saved-target Fireball damage regression also passed. Both tests
 use seeded poses and do not establish natural encounter parity.
+
+Live DM2 light, cloud, hero enchantment, potion aura and attack timer
+admission now allocates free source slots. DOS save regressions passed
+for reflector expiry and bounce, Fireball damage, timed potion aura,
+aura expiry, antidote, wounds and lethal defeat. These checks use seeded
+save states. Natural combat and poison acquisition remain unverified.
