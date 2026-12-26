@@ -54,3 +54,14 @@ test exercises D1C at map 1 (6,2,N) and D3C at map 3
 (0,1,S), including GPU presentation, forced CPU fallback and an unsupported
 overlay control. D2C uses the same source zone routine but lacks a separately
 verified live pose in this test.
+
+## Source-owned doors alongside meshes
+
+A door button or ornament in the view no longer prevents independent creature
+and floor-item meshes from being bound. The final ownership page excludes
+door pixels and conservatively protected button rectangles. Unbound panels
+remain on the source lane, and closed-panel admission retains its separate
+bitmap verification. The PC34 test exercises an ornamented door and a
+creature at map 5 (18,27,S), checking that the creature changes while the
+door's source pixels remain unchanged. CPU, GPU and forced CPU fallback are
+covered.

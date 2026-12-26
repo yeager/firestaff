@@ -403,6 +403,71 @@ int main(void)
             &creatures,&items,&panel) || panel) goto done;
         view.world.lifecycle.status.thievesEyeCount=savedEye;
     }
+    /* An ornamented closed door elsewhere in the source cone must not
+     * suppress a verified creature. Its final panel pixels stay on source. */
+    view.world.party.mapIndex=5;view.world.newPartyMapIndex=5;
+    view.world.party.mapX=18;view.world.party.mapY=27;view.world.party.direction=2;
+    M11_GameView_Draw(&view,indexed,320,200);
+    {
+        uint64_t creatures=0,items=0;
+        int panel=0,doorPixels=0,creaturePixels=0,changed=0,ornament=0;
+        for(int d=1;d<=3;d++){
+            int y=27+d;
+            if(y>=view.world.dungeon->maps[5].height)continue;
+            unsigned short t=F0511_DUNGEON_GetSquareFirstThing_Compat(
+                view.world.dungeon,view.world.things,5,18,y);
+            for(int guard=0;guard<64 && t!=THING_NONE && t!=THING_ENDOFLIST;guard++){
+                if(THING_GET_TYPE(t)==THING_TYPE_DOOR &&
+                   THING_GET_INDEX(t)<view.world.things->doorCount)
+                    ornament|=view.world.things->doors[THING_GET_INDEX(t)].ornamentOrdinal;
+                t=F0512_DUNGEON_GetThingNext_Compat(view.world.things,t);
+            }
+        }
+        if(!ornament ||
+           !M11_GameView_CopyDm1ModernProgressiveOwnership(&view,owner,sizeof(owner)) ||
+           !M11_GameView_CopyDm1ModernProgressiveCreatureOwners(&view,writers,sizeof(writers)) ||
+           !M11_GameView_CopyDm1ModernProgressiveDoorOwners(&view,doorWriters,sizeof(doorWriters)) ||
+           !M11_Dm1ModernProgressiveComposeWithPanels(&view,indexed,rgba,sizeof(rgba),
+                &creatures,&items,&panel) || !(creatures&1u)) goto done;
+        for(int sy=0;sy<136;sy++)for(int sx=0;sx<224;sx++){
+            unsigned at=sy*224+sx;
+            const uint8_t *out=rgba+((sy+33)*4*M11_DM1_PROGRESSIVE_WIDTH+sx*4)*4;
+            if(writers[at] && (creatures & (UINT64_C(1)<<(writers[at]-1)))){
+                creaturePixels++;
+                changed+=memcmp(out,palette[indexed[(sy+33)*320+sx]],3)!=0;
+            }
+            if(doorWriters[at]){
+                doorPixels++;
+                if(owner[at] || writers[at])goto done;
+                if(!panel)for(int yy=0;yy<4;yy++)for(int xx=0;xx<4;xx++)
+                    if(memcmp(out+(yy*M11_DM1_PROGRESSIVE_WIDTH+xx)*4,
+                       palette[expected_source(indexed,owner,sx,sy,xx/2,yy/2)],3))
+                        goto done;
+            }
+        }
+        if(!doorPixels || !creaturePixels || !changed)goto done;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU")){
+            int beforeRender=renderCalls,beforePresent=presentSuccess;
+            dm1_modern_backend_register_materials(render_gpu,&adapter);
+            dm1_modern_backend_register_present(present_gpu,&adapter);
+            failPresent=0;
+            uint64_t gpuCreatures=0,gpuItems=0;
+            if(!M11_Dm1ModernProgressiveComposeWithPanels(&view,indexed,rgba,sizeof(rgba),
+                &gpuCreatures,&gpuItems,&panel) || gpuCreatures!=creatures ||
+                gpuItems!=items || renderCalls!=beforeRender+1 ||
+                presentSuccess!=beforePresent+1)goto done;
+            failPresent=1;
+            if(!M11_Dm1ModernProgressiveComposeWithPanels(&view,indexed,rgba,sizeof(rgba),
+                &gpuCreatures,&gpuItems,&panel) || gpuCreatures!=creatures ||
+                renderCalls!=beforeRender+2 || presentSuccess!=beforePresent+1)goto done;
+            failPresent=0;
+            dm1_modern_backend_register_materials(NULL,NULL);
+            dm1_modern_backend_register_present(NULL,NULL);
+            dm1_modern_gl_adapter_destroy(&adapter);
+        }
+#endif
+    }
     /* Weapons remain source pixels even if their source identity is valid. */
     view.world.party.mapIndex=1;view.world.newPartyMapIndex=1;
     view.world.party.mapX=7;view.world.party.mapY=5;view.world.party.direction=1;

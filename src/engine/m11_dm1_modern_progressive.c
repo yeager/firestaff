@@ -51,10 +51,10 @@ static void progressive_source_epx(uint8_t *out,const uint8_t *owner,
  * when the surrounding source writers are covered by the ownership hooks.
  * Unknown things, special terrain, animated door gaps and button/ornament
  * overlays retain the original source presentation. */
-static int progressive_creature_scope(const M11_GameViewState *view,
+static int progressive_source_scope(const M11_GameViewState *view,
     const struct DungeonDatState_Compat *dungeon,
     const struct DungeonMapDesc_Compat *map,
-    const struct DungeonMapTiles_Compat *tiles,int allowDoorOverlays)
+    const struct DungeonMapTiles_Compat *tiles)
 {
     const struct DungeonThings_Compat *things=view->world.things;
     static const int dx[4]={0,1,0,-1},dy[4]={-1,0,1,0};
@@ -80,10 +80,12 @@ static int progressive_creature_scope(const M11_GameViewState *view,
         for(guard=0;guard<64 && thing!=THING_NONE && thing!=THING_ENDOFLIST;guard++){
             unsigned type=THING_GET_TYPE(thing),index=THING_GET_INDEX(thing);
             if(type==THING_TYPE_DOOR){
+                /* Door pixels and separately drawn button rectangles are
+                 * excluded from the final source-surface ownership page.
+                 * Other meshes may therefore be admitted without replacing
+                 * these overlays. Panel admission has its own bitmap checks. */
                 if(element!=DUNGEON_ELEMENT_DOOR || !things->doors ||
-                   index>=(unsigned)things->doorCount ||
-                   (!allowDoorOverlays && (things->doors[index].button ||
-                                            things->doors[index].ornamentOrdinal)))
+                   index>=(unsigned)things->doorCount)
                     return 0;
             }else if(type!=THING_TYPE_GROUP &&
                 !(element==DUNGEON_ELEMENT_CORRIDOR &&
@@ -116,7 +118,7 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
        M11_GameView_GetDm1CreatureDrawOverflow() ||
        !M11_GameView_CopyDm1ModernProgressiveCreatureOwners(view,writers,
                                                             SOURCE_W*SOURCE_H) ||
-       !progressive_creature_scope(view,dungeon,map,tiles,0))return 0;
+       !progressive_source_scope(view,dungeon,map,tiles))return 0;
     if(view->world.creatureAICount<0 ||
        view->world.creatureAICount>GAMEWORLD_CREATURE_AI_CAPACITY)return 0;
     for(unsigned ordinal=0;ordinal<count;ordinal++){
@@ -333,7 +335,7 @@ static int progressive_prepare_door(const M11_GameViewState *view,
     Dm1ModernSourceDoor source={0};
     if(!things || scene->primitiveCount || M11_GameView_GetDm1CreatureDrawCount() ||
        M11_GameView_GetDm1FloorItemDrawCount() ||
-       !progressive_creature_scope(view,dungeon,map,tiles,1) ||
+       !progressive_source_scope(view,dungeon,map,tiles) ||
        !M11_GameView_CopyDm1ModernProgressiveDoorOwners(view,doorWriters,
                                                           SOURCE_W*SOURCE_H))
         return 0;
@@ -531,7 +533,7 @@ int M11_Dm1ModernProgressiveComposeWithPanels(const M11_GameViewState *view,
     }
     memset(itemWriters,0,sizeof(itemWriters));
     memset(itemBound,0,sizeof(itemBound));
-    if(progressive_creature_scope(view,dungeon,map,tiles,0))
+    if(progressive_source_scope(view,dungeon,map,tiles))
         progressive_bind_items(view,dungeon,map,&camera,&scene,indexed,palette,
                                itemWriters,itemBound);
     /* Bound meshes share the union of admitted source pixels. Restricting
