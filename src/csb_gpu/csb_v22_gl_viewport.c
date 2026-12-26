@@ -1660,15 +1660,25 @@ int csb_v22_gl_viewport_draw(
          * other Things. This isolated post layer preserves the source
          * opaque/transparent blit; phase is deterministic per game tick
          * until the original render RNG can be matched. */
-        for (int y = 0; y < state->height; ++y) {
-            int source_y = y * 136 / state->height;
-            for (int x = 0; x < state->width; ++x) {
-                int source_x = x * 224 / state->width;
+        /* Invert the nearest-neighbour mapping. Inspect each source
+         * pixel once and write only the output pixels it owns. Ceiling
+         * division also handles output sizes below the source resolution. */
+        for (int sy = 0; sy < 136; ++sy) {
+            int y0 = (int)(((int64_t)sy * state->height + 135) / 136);
+            int y1 = (int)(((int64_t)(sy + 1) * state->height + 135) / 136);
+            for (int sx = 0; sx < 224; ++sx) {
                 const uint8_t *source = state->d0c_overlay +
-                    ((size_t)source_y * 224u + (size_t)source_x) * 4u;
-                uint8_t *destination = output_rgba +
-                    (size_t)y * (size_t)output_stride + (size_t)x * 4u;
-                if (source[3]) memcpy(destination, source, 3u);
+                    ((size_t)sy * 224u + (size_t)sx) * 4u;
+                int x0, x1;
+                if (!source[3]) continue;
+                x0 = (int)(((int64_t)sx * state->width + 223) / 224);
+                x1 = (int)(((int64_t)(sx + 1) * state->width + 223) / 224);
+                for (int y = y0; y < y1; ++y) {
+                    uint8_t *destination = output_rgba +
+                        (size_t)y * (size_t)output_stride + (size_t)x0 * 4u;
+                    for (int x = x0; x < x1; ++x, destination += 4)
+                        memcpy(destination, source, 3u);
+                }
             }
         }
     }

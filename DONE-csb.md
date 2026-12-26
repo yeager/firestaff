@@ -9927,3 +9927,14 @@ presentation, resize and source-mode fallback checks. The SDL page
 presentation is captured by the probe. Full application linkage and
 interactive gameplay remain unverified. Launcher admission still
 depends on the existing finished-art gate.
+## CSB V2.2 field overlay output scaling
+
+The GL viewport now visits each source field pixel once and writes only
+its covered output rectangle. Integer ceiling division inverts the
+previous nearest-neighbour mapping, including noninteger and downscaled
+output sizes. Transparent pixels leave the rendered scene untouched.
+
+The focused original-media GL probe passed with F31 English and Japanese
+data and with Mesa. Its field comparisons exercise the scaled output.
+This changes overlay traversal only. Matched emulator timing and full
+interactive parity remain open.
