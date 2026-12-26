@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Give the Modern DM1 Giggler a raised-hand reach and alternating stride
+  using the reviewed Tripo mesh and Bob-guided poses.
+
 - Correct 32 DM1 item mappings. The completed Firestaff, silver coin and
   halter could display creature graphics on the dungeon floor.
 
