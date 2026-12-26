@@ -175,6 +175,49 @@ static int check_d3_field(const uint8_t *graphics, size_t graphics_size,
     return 1;
 }
 
+static int check_outer_field(const uint8_t *graphics, size_t graphics_size,
+                             const uint8_t palette[256][3], int graphic)
+{
+    uint8_t field[32 * 32], mask[36 * 49], overlay[224 * 136 * 4];
+    CSB_V1_FmtownsItemDecodeReceipt receipt;
+    if (!csb_v1_fmtowns_graphics_decode_item(graphics, graphics_size,
+            (uint16_t)graphic, field, sizeof(field), &receipt)) return 0;
+    for (int depth = 2; depth <= 3; ++depth) {
+        if (depth == 2 && graphic == 77) continue;
+        int width = depth == 2 ? 8 : 36;
+        int height = depth == 2 ? 52 : 49;
+        int top = depth == 2 ? 24 : 25;
+        if (!csb_v1_fmtowns_graphics_decode_item(graphics, graphics_size,
+                (uint16_t)(depth == 2 ? 72 : 70), mask, sizeof(mask), &receipt) ||
+            receipt.width != width || receipt.height != height) return 0;
+        for (int side = -1; side <= 1; side += 2)
+            for (int delta = 0; delta < 2; ++delta)
+                for (int first = 0; first < 32; ++first) {
+                    if (!csb_v22_fmtowns_outer_field_fill(graphics, graphics_size,
+                            palette, depth, graphic == 77, side, delta, first,
+                            overlay, sizeof(overlay))) return 0;
+                    for (int y = 0; y < 136; ++y)
+                        for (int x = 0; x < 224; ++x) {
+                            size_t p = ((size_t)y * 224u + (size_t)x) * 4u;
+                            int lx = x - (side < 0 ? 0 : 224 - width), ly = y - top;
+                            unsigned alpha = 0, index = 0;
+                            if (lx >= 0 && lx < width && ly >= 0 && ly < height) {
+                                index = field[(first * 16 + ly * ((width + 31) & ~31) + lx) %
+                                              ((63 + delta) * 16)];
+                                unsigned m = mask[ly * width + (side < 0 ? lx : width - 1 - lx)];
+                                if (index >= 16) return 0;
+                                if (m == 15 && index != 0 && index != 10) alpha = 255;
+                            }
+                            if (overlay[p + 3u] != alpha) return 0;
+                            if (alpha) for (int c = 0; c < 3; ++c)
+                                if (overlay[p + c] != (palette[index][c] * 255 + 31) / 63)
+                                    return 0;
+                        }
+                }
+    }
+    return 1;
+}
+
 static int build_edition(const char *graphics_path, const char *executable_path,
                          int japanese,
                          uint8_t output[4][CSB_V22_F31_MUMMY_MAX_RGBA_BYTES],
@@ -223,7 +266,9 @@ static int build_edition(const char *graphics_path, const char *executable_path,
         !check_side_field(graphics, graphics_size, palette, 76, 2) ||
         !check_side_field(graphics, graphics_size, palette, 77, 2) ||
         !check_d3_field(graphics, graphics_size, palette, 76) ||
-        !check_d3_field(graphics, graphics_size, palette, 77)) goto cleanup;
+        !check_d3_field(graphics, graphics_size, palette, 77) ||
+        !check_outer_field(graphics, graphics_size, palette, 76) ||
+        !check_outer_field(graphics, graphics_size, palette, 77)) goto cleanup;
     memset(output, 0, 4u * CSB_V22_F31_MUMMY_MAX_RGBA_BYTES);
     for (aspect = 0; aspect < 4; ++aspect) {
         opaque = 0;

@@ -9813,3 +9813,17 @@ orientation, all starting units and both period variants. Hardware
 and Mesa GPU probes compare center and right teleporters and the
 left fluxcage/teleporter order, including rejection of a foreground
 wall. Natural timing and complex overlaps remain unverified.
+
+## CSB F31 outer D2/D3 fields
+
+F0676/F0677 select C702/C703 for outer D3 and F0678/F0679
+select C707/C708 for outer D2. The isolated compositor now draws
+their source-sized masked fields. Outer D2 does not draw F0115
+objects or fluxcages. Outer D3 supports a fluxcage followed by
+a teleporter in the same square.
+
+Original EN/JP tests check both sides, all 32 starting units and both
+period variants against the decoded masks and field graphics. Hardware
+and Mesa GPU probes compare the composed viewport and reject an
+intervening foreground wall. Complex overlapping fields, original RNG
+timing and live M11 presentation remain unverified.

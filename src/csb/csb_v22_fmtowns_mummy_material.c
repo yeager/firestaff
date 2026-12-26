@@ -728,17 +728,19 @@ static int f31_side_field_fill(
 {
     uint8_t mask[60 * 111];
     CSB_V1_FmtownsItemDecodeReceipt receipt;
-    int width = depth == 3 ? 83 : depth == 2 ? 78 : depth == 1 ? 60 : 33;
-    int height = depth == 3 ? 49 : depth == 2 ? 74 : depth == 1 ? 111 : 136;
+    int width = depth == 5 ? 8 : depth == 4 ? 36 : depth == 3 ? 83 : depth == 2 ? 78 : depth == 1 ? 60 : 33;
+    int height = depth == 5 ? 52 : depth == 4 || depth == 3 ? 49 : depth == 2 ? 74 : depth == 1 ? 111 : 136;
     int inset = depth == 3 ? 7 : 0;
     int left = side < 0 ? inset : 224 - inset - width;
-    int top = depth == 3 ? 25 : depth == 2 ? 19 : depth == 1 ? 9 : 0;
-    /* F0113 selects mask graphic 73 for D2L/D2R, 74 for D1L/D1R and 75 for D0L/D0R. The right aspect
-     * flips the mask. F0132 treats white as transparent and the final
-     * blit treats black as transparent. */
+    int top = depth == 5 ? 24 : depth == 4 || depth == 3 ? 25 : depth == 2 ? 19 : depth == 1 ? 9 : 0;
+    /* ReDMCSB DUNVIEW.C F0113/F0676-F0679: depth 4 and 5 here
+     * designate the outer D3 and D2 zones. F0113 flips the left mask
+     * for D3L/R and the right mask for the other side zones.
+     * F0132 treats white as transparent and the final blit treats
+     * black as transparent. */
     if ((side != -1 && side != 1) || !graphics ||
         !csb_v1_fmtowns_graphics_decode_item(graphics, graphics_size,
-            (uint16_t)(depth == 3 ? 71 : depth == 2 ? 73 : depth == 1 ? 74 : 75), mask, sizeof(mask), &receipt) ||
+            (uint16_t)(depth == 5 ? 72 : depth == 4 ? 70 : depth == 3 ? 71 : depth == 2 ? 73 : depth == 1 ? 74 : 75), mask, sizeof(mask), &receipt) ||
         receipt.width != width || receipt.height != height) return 0;
     for (int p = 0; p < width * height; ++p)
         if (mask[p] != 0 && mask[p] != 15) return 0;
@@ -791,6 +793,20 @@ int csb_v22_fmtowns_fluxcage_d0_side_fill(
 {
     return f31_side_field_fill(graphics, graphics_size, palette_rgb6,
         77u, 0, side, last_unit_delta, first_unit, output_rgba, output_size);
+}
+
+int csb_v22_fmtowns_outer_field_fill(
+    const uint8_t *graphics, size_t graphics_size,
+    const uint8_t palette_rgb6[256][3], int depth, int fluxcage, int side,
+    int last_unit_delta, int first_unit, uint8_t *output_rgba, size_t output_size)
+{
+    /* F0676-F0679 use C702/C703 and C707/C708. D2 outer
+     * squares do not call F0115 and therefore do not draw fluxcages. */
+    if ((depth != 2 && depth != 3) || (fluxcage != 0 && fluxcage != 1) ||
+        (depth == 2 && fluxcage)) return 0;
+    return f31_side_field_fill(graphics, graphics_size, palette_rgb6,
+        fluxcage ? 77u : 76u, depth == 2 ? 5 : 4, side,
+        last_unit_delta, first_unit, output_rgba, output_size);
 }
 
 int csb_v22_fmtowns_d3_field_fill(
