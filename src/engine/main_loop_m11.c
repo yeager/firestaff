@@ -2395,6 +2395,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     int sourceOwnershipBound = 0;
     int sourceSurfaceBound = 0;
     int liveT447Trial = 0;
+    int liveHocTorchDoorTrial = 0;
     int liveT448SideWallTrial = 0;
     int liveT448ProjectileTrial = 0;
     int liveArrowProjectileTrial = 0;
@@ -2477,6 +2478,18 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
         map->width > DM1_MODERN_GRID_SIZE || map->height > DM1_MODERN_GRID_SIZE) return 0;
     if (view->world.party.mapX < 0 || view->world.party.mapX >= map->width ||
         view->world.party.mapY < 0 || view->world.party.mapY >= map->height) return 0;
+    /* F0110 draws no button for the D1L side-door transaction. The original
+     * PC34 torch descent has this exact off-center door; its G315 bitmap
+     * changes no final source pixels. Keep the exception opt-in and tied to
+     * the authenticated light and door state. */
+    liveHocTorchDoorTrial = mapIndex == 1 && map->width > 3 &&
+        view->world.party.mapX == 3 && view->world.party.mapY == 1 &&
+        (view->world.party.direction & 3) == 0 &&
+        M11_GameView_GetLightLevel(view) == 100 &&
+        M11_GameView_GetDungeonPaletteIndex(view) == 0 &&
+        tiles->squareData[1 * map->height] == 0x94 &&
+        getenv("FIRESTAFF_DM1_MODERN_HOC_TORCH_SIDE_DOOR") &&
+        strcmp(getenv("FIRESTAFF_DM1_MODERN_HOC_TORCH_SIDE_DOOR"), "1") == 0;
     if (sourceOwnershipEnabled && strcmp(sourceOwnershipEnabled, "1") == 0 &&
         getenv("FIRESTAFF_DM1_MODERN_T448_PROJECTILE") &&
         strcmp(getenv("FIRESTAFF_DM1_MODERN_T448_PROJECTILE"), "1") == 0 &&
@@ -2979,7 +2992,12 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                       !(liveT447Trial || liveArrowProjectileTrial ||
                         liveFloorArrowTrial || liveFloorWeaponsTrial || sourceFloorKnownSensorPose ||
                         (liveT448SideWallTrial && x == 6 && z == 1 &&
-                         thing == 0x0014u))))) return 0;
+                         thing == 0x0014u) ||
+                        (liveHocTorchDoorTrial && x == 1 && z == 0 &&
+                         thing == 0x0000u && square == 0x94u &&
+                         view->world.things->doors[0].type == 1u &&
+                         view->world.things->doors[0].ornamentOrdinal == 0u &&
+                         view->world.things->doors[0].vertical == 1u))))) return 0;
                 if (!(type == THING_TYPE_DOOR && element == DUNGEON_ELEMENT_DOOR) &&
                     !(type == THING_TYPE_SENSOR &&
                       (liveT447Trial || liveArrowProjectileTrial ||

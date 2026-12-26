@@ -3,6 +3,8 @@
 - Restore the two DM2 DOS character-sheet option modes from save data and
   render the first option's pressed image when both modes are zero. Original
   DOS media verifies the two icon states; live option events remain open.
+- Admit the exact torch-lit HoC Modern pose on CPU under an explicit guard.
+  GPU presentation remains disabled for this pose because door depth differs.
 
 - Record source-light receipts for the T447/T448 and torch-lit HoC
   fixtures. Lit Modern host admission remains unverified.
