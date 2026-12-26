@@ -172,10 +172,14 @@ int main(void)
     snapshot.cells[14].square_type = 3;
     snapshot.cells[14].raw_square = (3 << 5) | 8;
     assert(csb_v22_scene_mesh_build(&snapshot, &mesh));
-    assert(mesh.quad_count == 44);
+    assert(mesh.quad_count == 45);
     assert(mesh.quads[28].surface == CSB_V22_MESH_STAIR_TREAD);
     assert(mesh.quads[28].vertices[0].y == -0.25f);
     assert(mesh.quads[34].vertices[0].y == -1.0f);
+    assert(mesh.quads[36].surface == CSB_V22_MESH_CEILING);
+    assert(mesh.quads[36].source_square == 14);
+    assert(mesh.quads[36].normal[1] == -1.0f);
+    assert(mesh.quads[36].vertices[0].y == 1.0f);
     check_winding(&mesh);
     snapshot.cells[14].raw_square |= 4;
     assert(csb_v22_scene_mesh_build(&snapshot, &mesh));
@@ -184,7 +188,7 @@ int main(void)
     before = mesh;
     snapshot.cells[14].raw_square &= ~8;
     assert(csb_v22_scene_mesh_build(&snapshot, &mesh));
-    assert(mesh.quad_count == 44);
+    assert(mesh.quad_count == 45);
     assert(mesh.quads[28].surface == CSB_V22_MESH_STAIR_TREAD);
     assert(mesh.quads[29].surface == CSB_V22_MESH_STAIR_RISER);
     assert(mesh.quads[28].vertices[0].x == -2.5f);

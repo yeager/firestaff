@@ -4163,3 +4163,7 @@ Review the opt-in shared material study during interactive F31 gameplay.
 Calibrate UV scale, seams and lighting across wall, ceiling, floor and door
 surfaces before considering a default Modern rollout. Actors and fields
 still use source-derived materials.
+
+For the Tsugaru prison viewport, bind a matching Firestaff runtime capture
+and source-state receipts to the paired capture workflow. The viewport
+preparation step alone does not establish parity.

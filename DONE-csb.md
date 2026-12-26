@@ -10065,3 +10065,39 @@ The bundled GL probe now has an optional 60-frame timing loop. A static
 local AMD GL driver and 2.409 ms/frame with forced Mesa software GL.
 These are warmed isolated viewport measurements, excluding loading,
 input and the application presentation loop.
+
+## CSB Tsugaru capture preparation
+
+Added a lossless viewport crop and integer-scale removal step for the
+shared paired capture workflow. Two local tests cover exact reconstruction
+and rejection of invalid geometry and nonuniform blocks. A private Tsugaru
+prison screenshot produced a 224 × 136 viewport from the 2× capture and
+a source/normalized hash receipt. This establishes capture preparation
+only. A state-matched Firestaff comparison remains open.
+
+## CSB Modern normal-map orientation
+
+The GL scene shader now inverts the UV Jacobian and determines tangent
+handedness from the world-space derivatives. This applies to the source
+scene quads and actor surfaces used by the shared shader. Degenerate UVs
+retain the geometric normal.
+
+A focused GL probe renders a planar surface with a tangent-space normal
+and its equivalent mirrored-U version. The corrected shader produced
+zero maximum channel error on AMD GL and Mesa. The previous shader
+produced a maximum channel error of 19 on AMD GL. F31E and F31J
+original-media probes passed on both drivers. This checks orientation and
+runtime compatibility, with matched emulator visual review still open.
+
+## CSB Modern stair ceiling
+
+Stair cells now retain a downward-facing ceiling above the interpreted
+steps. ReDMCSB DUNVIEW.C F0098:2962-3017 draws the ceiling before the
+stair bitmap overlays. The V2.2 mesh is an interpretation of that
+background and does not establish original stair raster parity.
+
+The scene-mesh test checks ceiling position, normal, winding and source
+cell ownership alongside both stair orientations. F31E/J bundled GL
+probes passed with AMD and Mesa. The tested door pose now has 79 quads
+instead of 78 because it contains one stair cell. Interactive stair
+appearance and matched emulator captures remain open.

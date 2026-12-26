@@ -378,6 +378,17 @@ int csb_v22_scene_mesh_build(const CSB_V22_SceneSnapshot *snapshot,
                 }
                 previous = height;
             }
+            /* ReDMCSB DUNVIEW.C F0098:2962-3017 draws the ceiling
+             * before stair bitmaps. Keep a downward-facing ceiling in
+             * stair cells as well as the interpreted stepped geometry. */
+            {
+                const float ceiling[4][3] = {
+                    {left, 1, far_z}, {right, 1, far_z},
+                    {right, 1, near_z}, {left, 1, near_z}
+                };
+                const float down[3] = {0, -1, 0};
+                add_quad(&next, square, CSB_V22_MESH_CEILING, down, ceiling);
+            }
         } else {
             return 0;
         }
