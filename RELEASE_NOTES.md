@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Articulate the Modern DM1 Pain Rat’s bite and refine its coat and
+  directional proportions using the reviewed Tripo and Bob models.
+
 - Show supported non-weapon item models in the Modern DM1 champion
   inventory, including backpack and hand slots.
 
