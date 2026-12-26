@@ -6593,6 +6593,21 @@ int main(int argc, char **argv)
                 if (type == 5 && subtype == 22) {
                     if (csb_v1_viewport_f0115_first_object_native_graphic_pc34(
                             type, subtype) != 532 || changed < 20u) goto cleanup;
+                    const char *capture = getenv("FIRESTAFF_CSB_V22_MORNINGSTAR_CAPTURE");
+                    if (capture) {
+                        CSB_V22_GLViewport bundle = {0};
+                        SDL_unsetenv_unsafe("FIRESTAFF_CSB_PBR_DIR");
+                        SDL_unsetenv_unsafe("FIRESTAFF_CSB_HDRI");
+                        int drawn = csb_v22_gl_viewport_open(&bundle, WIDTH, HEIGHT,
+                                profile, initial_palette) &&
+                            csb_v22_gl_viewport_draw(&bundle, profile, runtime,
+                                initial_palette, view_projection, first, pixels,
+                                WIDTH * 4, &viewport_quads);
+                        csb_v22_gl_viewport_close(&bundle);
+                        SDL_setenv_unsafe("FIRESTAFF_CSB_PBR_DIR", "", 1);
+                        SDL_setenv_unsafe("FIRESTAFF_CSB_HDRI", "", 1);
+                        if (!drawn || !write_capture(capture, first)) goto cleanup;
+                    }
                     printf("CSB V2.2 F31 Morningstar viewport: changed=%zu\n", changed);
                 }
                 if (changed < minimum_changed) minimum_changed = changed;
