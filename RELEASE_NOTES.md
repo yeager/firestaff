@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Resolve overlapping partial Modern DM1 meshes by depth across their shared admitted source pixels, avoiding cuts from old sprite silhouettes.
+
 - Preserve reviewed non-weapon floor meshes alongside source-owned creatures in supported partial Modern DM1 scenes.
 
 - Preserve verified volumetric DM1 creatures in supported partial Modern scenes, with source-writer occlusion and original-pixel fallback for unsupported scenes.

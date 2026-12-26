@@ -432,6 +432,21 @@ int M11_Dm1ModernProgressiveComposeWithObjects(const M11_GameViewState *view,
     if(progressive_creature_scope(view,dungeon,map,tiles))
         progressive_bind_items(view,dungeon,map,&camera,&scene,indexed,palette,
                                itemWriters,itemBound);
+    /* Bound meshes share the union of admitted source pixels. Restricting
+     * each mesh to its own old sprite silhouette cuts overlapping new meshes
+     * into strips. Unbound source pixels remain protected, and depth testing
+     * resolves overlap between the actual meshes. */
+    for(int p=0;p<scene.primitiveCount;p++){
+        Dm1ModernPrimitive *primitive=&scene.primitives[p];
+        if(!primitive->sourceVisibility.rgba8)continue;
+        uint8_t *mask=(uint8_t *)primitive->sourceVisibility.rgba8;
+        for(unsigned i=0;i<SOURCE_W*SOURCE_H;i++){
+            int admitted=owner[i]!=0u ||
+                (creatureWriters[i] && creatureBound[creatureWriters[i]-1u]) ||
+                (itemWriters[i] && itemBound[itemWriters[i]-1u]);
+            mask[i*4u+3u]=admitted?255u:0u;
+        }
+    }
     /* Use the registered GPU presenter when available. It shares the strict
      * presenter's adapter, so reset temporal history for this partial scene.
      * A failed render or present always rebuilds a complete CPU frame. */

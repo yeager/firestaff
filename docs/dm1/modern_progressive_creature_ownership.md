@@ -4,8 +4,9 @@ The progressive presenter can retain verified volumetric creatures when full
 scene admission fails. It records the last opaque F0115 creature writer at each
 source viewport pixel. Later tracked wall, door, ornament and object writes clear
 that ownership. Each admitted mesh is bound to the source group, member,
-directions and attack state. Its visibility mask permits its own source pixels
-and proven static surfaces, while other source pixels remain protected.
+directions and attack state. The visibility masks permit the union of admitted
+creature and item pixels plus proven static surfaces. Actual mesh depth resolves
+overlap. Unrepresented source pixels remain protected.
 
 The final source color is checked against the projected creature receipt as an
 additional guard. Unknown nearby Things, special terrain, overlays, receipt

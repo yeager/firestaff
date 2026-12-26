@@ -16,6 +16,9 @@
 
 static Dm1ModernGlAdapter adapter;
 static int renderCalls, presentCalls, presentSuccess, failPresent, mixedGeometry;
+static int checkUnion,unionPass;
+static uint8_t unionOwner[224*136],unionCreature[224*136],unionItem[224*136];
+static uint64_t unionCreatureMask,unionItemMask;
 static int render_gpu(void *user,const Dm1ModernScene *scene,
     const Dm1ModernCamera *camera,uint64_t revision,Dm1ModernFrame *frame)
 {
@@ -24,6 +27,20 @@ static int render_gpu(void *user,const Dm1ModernScene *scene,
     for(int i=0;i<scene->primitiveCount;i++){
         creatures+=scene->primitives[i].sourceCreatureMesh!=0;
         items+=scene->primitives[i].sourceItemMesh!=0;
+    }
+    if(checkUnion){
+        for(int p=0;p<scene->primitiveCount;p++){
+            const Dm1ModernTexture *mask=&scene->primitives[p].sourceVisibility;
+            if(!mask->rgba8)return 0;
+            for(unsigned i=0;i<224u*136u;i++){
+                unsigned c=unionCreature[i],t=unionItem[i];
+                int expected=unionOwner[i] ||
+                    (c && (unionCreatureMask & (UINT64_C(1)<<(c-1)))) ||
+                    (t && (unionItemMask & (UINT64_C(1)<<(t-1))));
+                if((mask->rgba8[i*4+3]!=0)!=!!expected)return 0;
+            }
+        }
+        unionPass=1;
     }
     if(creatures && items){
         static float hdr[896*544*3],depth[896*544],normal[896*544*3],velocity[896*544*2];
@@ -279,6 +296,10 @@ int main(void)
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
         if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU")){
             int beforeRender=renderCalls,beforePresent=presentSuccess;
+            memcpy(unionOwner,owner,sizeof(unionOwner));
+            memcpy(unionCreature,writers,sizeof(unionCreature));
+            memcpy(unionItem,itemWriters,sizeof(unionItem));
+            unionCreatureMask=creatures;unionItemMask=items;checkUnion=1;
             uint64_t gpuCreatures=0,gpuItems=0;
             dm1_modern_backend_register_materials(render_gpu,&adapter);
             dm1_modern_backend_register_present(present_gpu,&adapter);
@@ -286,12 +307,12 @@ int main(void)
             if(!M11_Dm1ModernProgressiveComposeWithObjects(&view,indexed,rgba,sizeof(rgba),
                 &gpuCreatures,&gpuItems) || gpuCreatures!=creatures || gpuItems!=items ||
                 renderCalls!=beforeRender+1 || presentSuccess!=beforePresent+1 ||
-                !mixedGeometry) goto done;
+                !mixedGeometry || !unionPass) goto done;
             failPresent=1;
             if(!M11_Dm1ModernProgressiveComposeWithObjects(&view,indexed,rgba,sizeof(rgba),
                 &gpuCreatures,&gpuItems) || gpuCreatures!=creatures || gpuItems!=items ||
                 renderCalls!=beforeRender+2 || presentSuccess!=beforePresent+1) goto done;
-            failPresent=0;
+            failPresent=0;checkUnion=0;
             dm1_modern_backend_register_materials(NULL,NULL);
             dm1_modern_backend_register_present(NULL,NULL);
             dm1_modern_gl_adapter_destroy(&adapter);
