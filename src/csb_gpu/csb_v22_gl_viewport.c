@@ -951,7 +951,7 @@ static int prepare_scene_actors(
                                 rgba[right] = hold;
                             }
                         }
-                if (!csb_v22_mummy_mesh_build(
+                if (!csb_v22_creature_volume_mesh_build(
                         rgba, (size_t)width * height * 4u, width, height,
                         &cached->mesh)) return -1;
                 if (group->creature_type == 7 ||

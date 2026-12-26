@@ -8112,6 +8112,9 @@ list(REMOVE_ITEM CSB_V2_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/src/csb/csb_v22_mummy_mesh.c")
 add_library(firestaff_mummy_mesh STATIC src/csb/csb_v22_mummy_mesh.c)
 target_include_directories(firestaff_mummy_mesh PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+if(UNIX)
+    target_link_libraries(firestaff_mummy_mesh PUBLIC m)
+endif()
 if(BUILD_TESTING)
     add_executable(test_csb_v22_draw_packet
         tests/test_csb_v22_draw_packet.c src/csb/csb_v22_draw_packet.c)
@@ -8651,7 +8654,7 @@ if(DM2_V2_SOURCES)
     # Portraits remain V1-owned because V2 has no source hero-type receipt.
     # Link PUBLIC so HUD probes inherit the contract.
     # Source: src/dm2/dm2_v1_viewport_renderer.c.
-    target_link_libraries(firestaff_dm2_v2 PUBLIC firestaff_dm2)
+    target_link_libraries(firestaff_dm2_v2 PUBLIC firestaff_dm2 firestaff_mummy_mesh)
     firestaff_link_zlib(firestaff_dm2_v2 PUBLIC)
     if(NOT MSVC)
         target_compile_options(firestaff_dm2_v2 PRIVATE -Wall -Wextra -O2)
@@ -80938,4 +80941,14 @@ if(BUILD_TESTING AND TARGET firestaff_csb_v22_gpu)
     target_include_directories(test_m11_csb_v22_present_retry PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/include ${CMAKE_CURRENT_SOURCE_DIR})
     add_test(NAME m11_csb_v22_present_retry COMMAND test_m11_csb_v22_present_retry)
+endif()
+
+if(BUILD_TESTING AND TARGET firestaff_dm2_v2)
+    add_executable(test_dm2_v22_creature_volume_real_data
+        tests/test_dm2_v22_creature_volume_real_data.c)
+    target_link_libraries(test_dm2_v22_creature_volume_real_data PRIVATE firestaff_dm2_v2)
+    add_test(NAME dm2_v22_creature_volume_real_data
+        COMMAND test_dm2_v22_creature_volume_real_data)
+    set_tests_properties(dm2_v22_creature_volume_real_data PROPERTIES
+        LABELS "dm2;modern;original-media")
 endif()

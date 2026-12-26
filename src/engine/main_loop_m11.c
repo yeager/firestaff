@@ -3701,6 +3701,17 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                             mummyMeshBound = 1;
                         }
                     }
+                    /* Modern actors use the same live F0115 source silhouette
+                     * and depth order for every creature type. Align the
+                     * volume with this source projection, including its
+                     * selected facing and animation frame. */
+                    if (view->presentationMode == M12_PRESENTATION_V22_MODERN &&
+                        !primitive.sourceMummyExtrusion) {
+                        primitive.sourceCreatureVolume = 1u;
+                        primitive.sourceMummyFacing = (uint8_t)((facing + 2) & 3);
+                        primitive.sourceMaskX = (int16_t)draw->destinationX;
+                        primitive.sourceMaskY = (int16_t)draw->destinationY;
+                    }
                     sourceCreatureBound |= UINT64_C(1) << match;
                     for (int c = 0; c < 3; ++c)
                         scene.materials[6].baseColor[c] = 1.0f;

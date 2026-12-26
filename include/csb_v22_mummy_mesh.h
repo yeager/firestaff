@@ -28,4 +28,10 @@ int csb_v22_mummy_mesh_build(
     const uint8_t *rgba, size_t rgba_size, int width, int height,
     CSB_V22_MummyMesh *output);
 
+/* Rounded front and back surfaces for Modern creatures. The source alpha
+ * remains the visibility boundary. Side walls retain the source silhouette. */
+int csb_v22_creature_volume_mesh_build(
+    const uint8_t *rgba, size_t rgba_size, int width, int height,
+    CSB_V22_MummyMesh *output);
+
 #endif

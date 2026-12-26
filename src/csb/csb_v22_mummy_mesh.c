@@ -1,5 +1,6 @@
 #include "csb_v22_mummy_mesh.h"
 
+#include <math.h>
 #include <string.h>
 
 static int opaque(const uint8_t *rgba, int width, int height, int x, int y)
@@ -82,7 +83,7 @@ int csb_v22_mummy_mesh_build(
     float w, dx, dy;
     int x, y, stride, opaque_count = 0;
     if (!rgba || !output || width < 1 || height < 1 ||
-        width > 160 || height > 112 ||
+        width > 224 || height > 136 ||
         rgba_size < (size_t)width * height * 4u) return 0;
     for (y = 0; y < height; ++y)
         for (x = 0; x < width; ++x) {
@@ -164,4 +165,58 @@ int csb_v22_mummy_mesh_build(
         }
     }
     return 0;
+}
+
+int csb_v22_creature_volume_mesh_build(
+    const uint8_t *rgba, size_t rgba_size, int width, int height,
+    CSB_V22_MummyMesh *output)
+{
+    CSB_V22_MummyMesh mesh;
+    float half_width;
+    int grid = 6, sides;
+    if (!output || !csb_v22_mummy_mesh_build(
+            rgba, rgba_size, width, height, &mesh)) return 0;
+    sides = mesh.quad_count - 2;
+    /* Reserve space for both rounded surfaces without dropping source edges. */
+    while (grid > 1 && sides + 2 * grid * grid >
+            CSB_V22_MUMMY_MESH_MAX_QUADS) --grid;
+    if (sides + 2 * grid * grid > CSB_V22_MUMMY_MESH_MAX_QUADS) return 0;
+    memmove(mesh.quads + 2 * grid * grid, mesh.quads + 2,
+            (size_t)sides * sizeof(mesh.quads[0]));
+    mesh.quad_count = 0;
+    half_width = 0.45f * (float)width / (float)height;
+    for (int face = 0; face < 2; ++face) {
+        float sign = face == 0 ? 1.0f : -1.0f;
+        for (int y = 0; y < grid; ++y) {
+            for (int x = 0; x < grid; ++x) {
+                float positions[4][3], uv[4][2], normal[3];
+                const int corner_x[4] = {0, 1, 1, 0};
+                const int corner_y[4] = {1, 1, 0, 0};
+                float sx = 2.0f * ((float)x + 0.5f) / grid - 1.0f;
+                float sy = 1.0f - 2.0f * ((float)y + 0.5f) / grid;
+                float nx = 0.28f * sx * (1.0f - sy * sy) / half_width;
+                float ny = 0.28f * sy * (1.0f - sx * sx) / 0.45f;
+                float length = sqrtf(nx * nx + ny * ny + 1.0f);
+                normal[0] = nx / length;
+                normal[1] = ny / length;
+                normal[2] = sign / length;
+                for (int corner = 0; corner < 4; ++corner) {
+                    int index = face == 0 ? corner : 3 - corner;
+                    float u = (float)(x + corner_x[index]) / grid;
+                    float v = (float)(y + corner_y[index]) / grid;
+                    float a = 2.0f * u - 1.0f, b = 1.0f - 2.0f * v;
+                    positions[corner][0] = a * half_width;
+                    positions[corner][1] = (1.0f - v) * 0.9f;
+                    positions[corner][2] = sign *
+                        (0.06f + 0.14f * (1.0f - a * a) * (1.0f - b * b));
+                    uv[corner][0] = u;
+                    uv[corner][1] = v;
+                }
+                if (!add_quad(&mesh, positions, uv, normal)) return 0;
+            }
+        }
+    }
+    mesh.quad_count += sides;
+    *output = mesh;
+    return 1;
 }

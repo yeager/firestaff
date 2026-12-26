@@ -8158,3 +8158,8 @@ T32094, with five live map6 groups. The subsequent map6 Boulder storage
 check failed against the changed carried inventory. Map7 arrival remains
 unverified for this route. The targeted replay used retained libraries and
 individually rebuilt current game-view and receipt-gate objects.
+
+## Modern creature coverage
+
+Verify every creature type and animation in live Modern gameplay, including
+overlap and occlusion. Rounded source-derived volumes remain approximations.

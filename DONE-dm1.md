@@ -11352,3 +11352,10 @@ retained CPU fallback with identical RGBA. Forced GPU failures and a
 two-frame temporal resolve passed. Enhanced RGB differs from CPU and
 original-color parity remains unverified. See
 docs/dm1/modern_general_static_ownership.md.
+
+## Modern creature volumes
+
+The Modern source-draw path now builds rounded, source-silhouette volumes for
+admitted creature draws. The source rectangle remains the visibility boundary.
+The shared synthetic geometry test passes. These are inferred volumes from
+original sprites. Full per-type interactive visual verification remains open.

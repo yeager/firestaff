@@ -4430,3 +4430,11 @@ mode bit, following `SKWINDOS/dm2byh.cpp:4659-4719` and
 `dm2byc.cpp:186-199`. The authentic DOS M11 regression clicks both banks,
 checks the selected source picture and closes the dialog. Matched original
 presentation, keyboard input and audible output remain unverified.
+
+## Modern creature volume preparation
+
+A bounded source-GDAT frame adapter builds rounded front/back surfaces and
+silhouette sides using the shared creature mesh builder. The original DOS
+archive test verified 30 admitted dynamic creature images, including mirrored
+frames and out-of-bounds rejection. This verifies mesh preparation only.
+The live DM2 Modern viewport does not yet consume these meshes.

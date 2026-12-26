@@ -10147,3 +10147,9 @@ The F31E/J benchmark now passes on AMD GL and Mesa, including exact
 row-1 and row-0 restoration after eviction. This verifies the bounded
 palette cycle and cache restoration. It does not measure arbitrary
 palette churn or guarantee frame times on other hardware.
+
+## Modern creature volumes
+
+The V2.2 GPU creature path uses rounded front/back surfaces with source
+silhouette sides. The shared mesh test passes and the GPU library builds.
+Full per-type visual verification remains open.

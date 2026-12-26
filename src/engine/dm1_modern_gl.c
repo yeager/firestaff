@@ -105,7 +105,9 @@ typedef struct GlState {
  int panelPreviewReady;
  uint64_t panelPreviewHash;
  int panelPreviewWidth,panelPreviewHeight;
- uint8_t *spriteUploadPixels[DM1_MODERN_PRIMITIVE_CAPACITY];
+ uint64_t spriteUploadHashes[DM1_MODERN_PRIMITIVE_CAPACITY];
+ CSB_V22_MummyMesh *creatureVolumes[DM1_MODERN_PRIMITIVE_CAPACITY];
+ uint64_t creatureVolumeHashes[DM1_MODERN_PRIMITIVE_CAPACITY];
  /* Built once from deterministic local geometry; no source media is retained. */
  DM1ModernMummyMesh *mummyAnatomy;
  int environmentLevels;
@@ -683,8 +685,9 @@ void dm1_modern_gl_destroy(Dm1ModernGl *backend){
  GlState *state;
  if(!backend||!backend->state)return;
  state=(GlState *)backend->state;
- for(int i=0;i<DM1_MODERN_PRIMITIVE_CAPACITY;i++)
-  free(state->spriteUploadPixels[i]);
+ for(int i=0;i<DM1_MODERN_PRIMITIVE_CAPACITY;i++){
+  free(state->creatureVolumes[i]);
+ }
  free(state->mummyAnatomy);
  /* Context loss makes GL names invalid; release CPU ownership without issuing
   * GL calls in an unrelated context. The adapter normally binds the owner. */
@@ -788,7 +791,7 @@ int dm1_modern_gl_create(Dm1ModernGl *backend,int width,int height){
  s->albedoArray=make_texture_array(&s->gl,DM1_MODERN_MATERIAL_CAPACITY,64);
  s->normalArray=make_texture_array(&s->gl,DM1_MODERN_MATERIAL_CAPACITY,64);
  s->roughnessArray=make_texture_array(&s->gl,DM1_MODERN_MATERIAL_CAPACITY,64);
- s->spriteArray=make_texture_array(&s->gl,DM1_MODERN_PRIMITIVE_CAPACITY,128);
+ s->spriteArray=make_texture_array(&s->gl,DM1_MODERN_PRIMITIVE_CAPACITY,256);
  s->meshDetail=make_mesh_detail(&s->gl);
  s->gl.BindTexture(GL_TEXTURE_2D_ARRAY,s->spriteArray);
  s->gl.TexParameteri(GL_TEXTURE_2D_ARRAY,GL_TEXTURE_MIN_FILTER,GL_NEAREST);
@@ -840,7 +843,8 @@ int dm1_modern_gl_upload_materials(Dm1ModernGl *backend,
  if(scene->primitiveCount<0||
     scene->primitiveCount>DM1_MODERN_PRIMITIVE_CAPACITY)return 0;
  for(int i=0;i<scene->primitiveCount;i++)
-  if(scene->primitives[i].sourceMummyExtrusion&&
+  if((scene->primitives[i].sourceMummyExtrusion||
+      scene->primitives[i].sourceCreatureVolume)&&
      (state->width!=448||state->height!=272))return 0;
  arrays[0]=state->albedoArray;arrays[1]=state->normalArray;
  arrays[2]=state->roughnessArray;
@@ -1139,32 +1143,52 @@ static int append_swamp_slime(const Dm1ModernScene *scene,
 static int append_source_mummy_mesh(const Dm1ModernScene *scene,
     const Dm1ModernCamera *camera, const Dm1ModernPrimitive *p,
     float layer, VertexList *list,GlState *state){
- CSB_V22_MummyMesh mesh;
+ CSB_V22_MummyMesh legacyMesh;
+ const CSB_V22_MummyMesh *mesh=&legacyMesh;
  static const float faceX[4]={0.0f,1.0f,0.0f,-1.0f};
  static const float faceZ[4]={-1.0f,0.0f,1.0f,0.0f};
  float forwardX,forwardZ,rightX,rightZ;
  float oldForwardX,oldForwardZ,oldRightX,oldRightZ;
  float sourceWidth,widthScale,heightScale,uScale,vScale;
  if(!p->sprite.rgba8||p->sprite.width<1||p->sprite.height<1||
-    p->sprite.width>128||p->sprite.height>112||
+    p->sprite.width>224||p->sprite.height>136||
     p->sourceMummyFacing>3u||p->sourceMaskX<0||p->sourceMaskY<33||
     p->sourceMaskX+p->sprite.width>224||
     p->sourceMaskY+p->sprite.height>169||
     p->materialId!=6u||
     p->sprite.strideBytes!=p->sprite.width*4||layer<0.0f||
-    !csb_v22_mummy_mesh_build(p->sprite.rgba8,
-        (size_t)p->sprite.width*p->sprite.height*4u,
-        p->sprite.width,p->sprite.height,&mesh))return 0;
+    layer>=DM1_MODERN_PRIMITIVE_CAPACITY)return 0;
+ if(p->sourceCreatureVolume){
+  int slot=(int)layer;
+  uint64_t hash=UINT64_C(1469598103934665603);
+  hash=(hash^(unsigned)p->sprite.width)*UINT64_C(1099511628211);
+  hash=(hash^(unsigned)p->sprite.height)*UINT64_C(1099511628211);
+  for(size_t k=3;k<(size_t)p->sprite.width*p->sprite.height*4u;k+=4)
+   hash=(hash^p->sprite.rgba8[k])*UINT64_C(1099511628211);
+  if(!state->creatureVolumes[slot]){
+   state->creatureVolumes[slot]=malloc(sizeof(*mesh));
+   if(!state->creatureVolumes[slot])return 0;
+  }
+  if(state->creatureVolumeHashes[slot]!=hash){
+   if(!csb_v22_creature_volume_mesh_build(p->sprite.rgba8,
+       (size_t)p->sprite.width*p->sprite.height*4u,p->sprite.width,
+       p->sprite.height,state->creatureVolumes[slot]))return 0;
+   state->creatureVolumeHashes[slot]=hash;
+  }
+  mesh=state->creatureVolumes[slot];
+ }else if(!csb_v22_mummy_mesh_build(p->sprite.rgba8,
+       (size_t)p->sprite.width*p->sprite.height*4u,p->sprite.width,
+       p->sprite.height,&legacyMesh))return 0;
  sourceWidth=0.9f*p->sprite.width/p->sprite.height;
  widthScale=p->width/sourceWidth;heightScale=p->height/0.9f;
- uScale=p->sprite.width/128.0f;vScale=p->sprite.height/128.0f;
+ uScale=p->sprite.width/256.0f;vScale=p->sprite.height/256.0f;
  forwardX=-faceX[p->sourceMummyFacing];
  forwardZ=-faceZ[p->sourceMummyFacing];
  rightX=-forwardZ;rightZ=forwardX;
  oldForwardX=forwardX;oldForwardZ=forwardZ;
  oldRightX=rightX;oldRightZ=rightZ;
- for(int i=0;i<mesh.quad_count;i++){
-  const CSB_V22_MummyMeshQuad *source=&mesh.quads[i];
+ for(int i=0;i<mesh->quad_count;i++){
+  const CSB_V22_MummyMeshQuad *source=&mesh->quads[i];
   GlVertex v[4];
   for(int j=0;j<4;j++){
    const CSB_V22_MummyMeshVertex *point=&source->vertices[j];
@@ -1194,7 +1218,7 @@ static int append_source_mummy_mesh(const Dm1ModernScene *scene,
   * source cutout remains the final ownership boundary. */
  {
   const char *anatomy=getenv("FIRESTAFF_DM1_MODERN_T447_ANATOMY_MESH");
-  if(anatomy&&strcmp(anatomy,"1")==0){
+  if(p->sourceMummyExtrusion&&anatomy&&strcmp(anatomy,"1")==0){
    const DM1ModernMummyMesh *body=state->mummyAnatomy;
    if(!body){
     DM1ModernMummyMesh *created=malloc(sizeof(*created));
@@ -1252,8 +1276,9 @@ static int build_primitives(const Dm1ModernScene *scene,
    if(!append_swamp_slime(scene,camera,p,list))return 0;
    continue;
   }
-  if(p->sourceMummyExtrusion){
-   if(p->kind!=DM1_MODERN_CREATURE||p->sourceCreatureType!=10u||
+  if(p->sourceMummyExtrusion||p->sourceCreatureVolume){
+   if(p->kind!=DM1_MODERN_CREATURE||
+      (!p->sourceCreatureVolume&&p->sourceCreatureType!=10u)||
       !append_source_mummy_mesh(scene,camera,p,layer,list,state))return 0;
    continue;
   }
@@ -1264,9 +1289,9 @@ static int build_primitives(const Dm1ModernScene *scene,
   a.u=0.0f;a.v=1.0f;b.u=1.0f;b.v=1.0f;
   c.u=1.0f;c.v=0.0f;d.u=0.0f;d.v=0.0f;
   if(layer>=0.0f){
-   int native=p->sprite.width<=128&&p->sprite.height<=128;
-   float u=native?p->sprite.width/128.0f:0.5f;
-   float v=native?p->sprite.height/128.0f:0.5f;
+   int native=p->sprite.width<=256&&p->sprite.height<=256;
+   float u=native?p->sprite.width/256.0f:0.25f;
+   float v=native?p->sprite.height/256.0f:0.25f;
    b.u=c.u=u;a.v=b.v=v;
   }
   a.spriteLayer=b.spriteLayer=c.spriteLayer=d.spriteLayer=layer;
@@ -1288,7 +1313,7 @@ static int build_primitives(const Dm1ModernScene *scene,
 }
 
 static void upload_sprites(GlState *state,const Dm1ModernScene *scene){
- uint8_t surface[128*128*4];
+ uint8_t surface[256*256*4];
  int i,x,y,c;
  GlApi *g=&state->gl;
  g->ActiveTexture(GL_TEXTURE6);g->BindTexture(GL_TEXTURE_2D_ARRAY,state->spriteArray);
@@ -1297,10 +1322,17 @@ static void upload_sprites(GlState *state,const Dm1ModernScene *scene){
   const Dm1ModernTexture *sprite=&scene->primitives[i].sprite;
   if(!sprite->rgba8||sprite->width<1||sprite->height<1||
      sprite->strideBytes<sprite->width*4)continue;
+  uint64_t hash=UINT64_C(1469598103934665603);
+  hash=(hash^(unsigned)sprite->width)*UINT64_C(1099511628211);
+  hash=(hash^(unsigned)sprite->height)*UINT64_C(1099511628211);
+  for(y=0;y<sprite->height;y++)
+   for(x=0;x<sprite->width*4;x++)
+    hash=(hash^sprite->rgba8[(size_t)y*sprite->strideBytes+x])*UINT64_C(1099511628211);
+  if(hash && state->spriteUploadHashes[i]==hash)continue;
   memset(surface,0,sizeof(surface));
-  if(sprite->width<=128&&sprite->height<=128){
+  if(sprite->width<=256&&sprite->height<=256){
    for(y=0;y<sprite->height;y++)
-    memcpy(surface+(size_t)y*128u*4u,
+    memcpy(surface+(size_t)y*256u*4u,
            sprite->rgba8+(size_t)y*sprite->strideBytes,
            (size_t)sprite->width*4u);
   }else{
@@ -1308,18 +1340,12 @@ static void upload_sprites(GlState *state,const Dm1ModernScene *scene){
     const uint8_t *source=sprite->rgba8+
         (size_t)(y*sprite->height/64)*sprite->strideBytes+
         (x*sprite->width/64)*4;
-    for(c=0;c<4;c++)surface[(y*128+x)*4+c]=source[c];
+    for(c=0;c<4;c++)surface[(y*256+x)*4+c]=source[c];
    }
   }
-  uint8_t *cached=state->spriteUploadPixels[i];
-  if(cached&&!memcmp(cached,surface,sizeof(surface)))continue;
-  g->TexSubImage3D(GL_TEXTURE_2D_ARRAY,0,0,0,i,128,128,1,
+  g->TexSubImage3D(GL_TEXTURE_2D_ARRAY,0,0,0,i,256,256,1,
                    GL_RGBA,GL_UNSIGNED_BYTE,surface);
-  if(!cached)cached=(uint8_t *)malloc(sizeof(surface));
-  if(cached){
-   memcpy(cached,surface,sizeof(surface));
-   state->spriteUploadPixels[i]=cached;
-  }
+  state->spriteUploadHashes[i]=hash;
  }
 }
 
@@ -1532,7 +1558,8 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
     !SDL_GL_GetCurrentContext())return 0;
  state=(GlState *)backend->state;
  for(int i=0;i<scene->primitiveCount&&i<DM1_MODERN_PRIMITIVE_CAPACITY;i++)
-  if(scene->primitives[i].sourceMummyExtrusion&&
+  if((scene->primitives[i].sourceMummyExtrusion||
+      scene->primitives[i].sourceCreatureVolume)&&
      (state->width!=448||state->height!=272))return 0;
  if(scene->sourceSurfaceOwner&&
     (scene->sourceSurfaceOwnerStride<224u||!readback||

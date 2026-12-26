@@ -6045,3 +6045,10 @@ and matched DOS visual parity remain open.
 Unlit PBR textures now use linear sampling while source-display panels retain
 nearest sampling. Mipmaps, anisotropic filtering and frame-time measurements
 remain open before this can be selected as a production material policy.
+
+## Modern creature rendering
+
+Bind source-selected creature frames and draw order to the live Modern GPU
+viewport. Verify occlusion, animation, mirroring and performance against
+matched original poses for every admitted creature type. The volume adapter
+alone does not establish live rendering coverage.

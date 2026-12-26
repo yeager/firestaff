@@ -4167,3 +4167,8 @@ still use source-derived materials.
 For the Tsugaru prison viewport, bind a matching Firestaff runtime capture
 and source-state receipts to the paired capture workflow. The viewport
 preparation step alone does not establish parity.
+
+## Modern creature coverage
+
+Verify every creature type and animation in live Modern gameplay, including
+overlap and occlusion.
