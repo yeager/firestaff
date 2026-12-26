@@ -2406,7 +2406,8 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
         (hdriManifest && hdriManifest[0]);
     int sourceItemRequested = sourceItemEnabled &&
         strcmp(sourceItemEnabled, "1") == 0;
-    int taa = taaEnabled && strcmp(taaEnabled, "1") == 0;
+    int taa = taaEnabled ? strcmp(taaEnabled, "1") == 0 :
+        view && view->presentationMode == M12_PRESENTATION_V22_MODERN;
     int adaptExposure = exposureEnabled && strcmp(exposureEnabled, "1") == 0;
     fx.gaussianBloom = gaussianBloomEnabled &&
         strcmp(gaussianBloomEnabled, "1") == 0;
