@@ -26,12 +26,16 @@ int main(void){
     int wall, floor, door;
     dm1_modern_scene_init(&scene);
     assert(dm1_modern_scene_bind_v22_materials(&scene,NULL,NULL));
-    assert(scene.materials[0].albedo.width==DM1_MODERN_PROCEDURAL_TILE_SIZE);
-    assert(scene.materials[1].albedo.width==DM1_MODERN_PROCEDURAL_TILE_SIZE);
-    assert(scene.materials[2].albedo.width==DM1_MODERN_PROCEDURAL_TILE_SIZE);
-    assert(scene.materials[0].normal.rgba8&&scene.materials[0].roughnessMap.rgba8);
-    assert(scene.materials[1].normal.rgba8&&scene.materials[1].roughnessMap.rgba8);
-    assert(scene.materials[2].normal.rgba8&&scene.materials[2].roughnessMap.rgba8);
+    for(int id=0;id<3;id++){
+        const Dm1ModernMaterial *m=&scene.materials[id];
+        const Dm1ModernTexture *maps[]={&m->albedo,&m->normal,&m->roughnessMap};
+        for(int channel=0;channel<3;channel++){
+            assert(maps[channel]->rgba8);
+            assert(maps[channel]->width==DM1_MODERN_SURFACE_TILE_SIZE);
+            assert(maps[channel]->height==DM1_MODERN_SURFACE_TILE_SIZE);
+            assert(maps[channel]->strideBytes==DM1_MODERN_SURFACE_TILE_SIZE*4);
+        }
+    }
     assert(fabsf(scene.materials[0].roughness-m11_v22_material_get(0)->roughness)<0.0001f);
     assert(fabsf(scene.materials[1].roughness-m11_v22_material_get(1)->roughness)<0.0001f);
     assert(fabsf(scene.materials[2].metallic-m11_v22_material_get(2)->metallic)<0.0001f);
@@ -54,7 +58,7 @@ int main(void){
     assert(scene.sourceClass[4][7]==2&&scene.sourceClass[4][8]==3);
     assert(dm1_modern_scene_bind_v22_materials(&scene,reviewed_texture,NULL));
     assert(scene.materials[0].albedo.width==1);
-    assert(scene.materials[0].normal.width==DM1_MODERN_PROCEDURAL_TILE_SIZE);
-    assert(scene.materials[0].roughnessMap.width==DM1_MODERN_PROCEDURAL_TILE_SIZE);
+    assert(scene.materials[0].normal.width==DM1_MODERN_SURFACE_TILE_SIZE);
+    assert(scene.materials[0].roughnessMap.width==DM1_MODERN_SURFACE_TILE_SIZE);
     return 0;
 }

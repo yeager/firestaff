@@ -45,14 +45,14 @@ int dm1_modern_scene_bind_v22_materials(Dm1ModernScene *scene,
         target->metallic=source->metallic;
         if(id<3){
             target->albedo=(Dm1ModernTexture){scene->proceduralAlbedo[id],
-                DM1_MODERN_PROCEDURAL_TILE_SIZE,DM1_MODERN_PROCEDURAL_TILE_SIZE,
-                DM1_MODERN_PROCEDURAL_TILE_SIZE*4};
+                DM1_MODERN_SURFACE_TILE_SIZE,DM1_MODERN_SURFACE_TILE_SIZE,
+                DM1_MODERN_SURFACE_TILE_SIZE*4};
             target->normal=(Dm1ModernTexture){scene->proceduralNormal[id],
-                DM1_MODERN_PROCEDURAL_TILE_SIZE,DM1_MODERN_PROCEDURAL_TILE_SIZE,
-                DM1_MODERN_PROCEDURAL_TILE_SIZE*4};
+                DM1_MODERN_SURFACE_TILE_SIZE,DM1_MODERN_SURFACE_TILE_SIZE,
+                DM1_MODERN_SURFACE_TILE_SIZE*4};
             target->roughnessMap=(Dm1ModernTexture){scene->proceduralSurfaceRoughness[id],
-                DM1_MODERN_PROCEDURAL_TILE_SIZE,DM1_MODERN_PROCEDURAL_TILE_SIZE,
-                DM1_MODERN_PROCEDURAL_TILE_SIZE*4};
+                DM1_MODERN_SURFACE_TILE_SIZE,DM1_MODERN_SURFACE_TILE_SIZE,
+                DM1_MODERN_SURFACE_TILE_SIZE*4};
         }else{
             target->albedo=(Dm1ModernTexture){0};
             target->normal=(Dm1ModernTexture){0};

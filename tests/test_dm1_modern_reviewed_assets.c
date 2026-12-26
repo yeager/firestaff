@@ -66,8 +66,8 @@ int main(void){
     CHECK(dm1_modern_scene_bind_v22_materials(&scene,
            dm1_modern_reviewed_texture,&assets));
     CHECK(scene.materials[0].albedo.width==64);
-    CHECK(scene.materials[1].albedo.width==DM1_MODERN_PROCEDURAL_TILE_SIZE);
-    CHECK(scene.materials[2].albedo.width==DM1_MODERN_PROCEDURAL_TILE_SIZE);
+    CHECK(scene.materials[1].albedo.width==DM1_MODERN_SURFACE_TILE_SIZE);
+    CHECK(scene.materials[2].albedo.width==DM1_MODERN_SURFACE_TILE_SIZE);
     snprintf(gate.manifest_path,sizeof(gate.manifest_path),"%s",image);
     CHECK(dm1_modern_reviewed_assets_load(&assets,&gate)==0);
     CHECK(!dm1_modern_reviewed_texture(&assets,97,&texture));

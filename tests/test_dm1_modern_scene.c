@@ -91,6 +91,25 @@ static void check_pc34_mummy_projection(void){
   free(frame.velocityXy);free(frame.materialId);
  }
 }
+static void check_stone_maps(const Dm1ModernScene *scene,int id)
+{
+ const uint8_t *albedo=scene->proceduralAlbedo[id];
+ const uint8_t *roughness=scene->proceduralSurfaceRoughness[id];
+ enum { COUNT=DM1_MODERN_SURFACE_TILE_SIZE*DM1_MODERN_SURFACE_TILE_SIZE };
+ unsigned faceCount=0,jointCount=0;
+ double faceRoughness=0,jointRoughness=0,brightness=0;
+ for(int i=0;i<COUNT;i++,albedo+=4,roughness+=4){
+  /* The stone should modulate the source swatch without recoloring it. */
+  REQUIRE(abs(albedo[0]-albedo[1])<=10&&abs(albedo[2]-albedo[1])<=11);
+  brightness+=albedo[1];
+  if(albedo[3]<115){jointRoughness+=roughness[0];jointCount++;}
+  if(albedo[3]>140){faceRoughness+=roughness[0];faceCount++;}
+ }
+ REQUIRE(brightness/COUNT>210&&brightness/COUNT<230);
+ REQUIRE(jointCount>COUNT/40&&faceCount>COUNT/5);
+ REQUIRE(jointRoughness/jointCount>faceRoughness/faceCount+15);
+}
+
 int main(void) {
  enum { W=64,H=48,N=W*H };
  Dm1ModernScene scene,second; Dm1ModernCamera camera={0}; Dm1ModernFrame frame={0};
@@ -106,12 +125,9 @@ int main(void) {
  for(i=0;i<3;i++){
   int pixel,albedoDiff=0,normalDiff=0,roughnessDiff=0;
   assert(scene.materials[i].albedo.width==DM1_MODERN_SURFACE_TILE_SIZE);
-  assert(memcmp(scene.proceduralAlbedo[i],second.proceduralAlbedo[i],
-                sizeof(scene.proceduralAlbedo[i]))==0);
-  assert(memcmp(scene.proceduralNormal[i],second.proceduralNormal[i],
-                sizeof(scene.proceduralNormal[i]))==0);
-  assert(memcmp(scene.proceduralSurfaceRoughness[i],second.proceduralSurfaceRoughness[i],
-                sizeof(scene.proceduralSurfaceRoughness[i]))==0);
+  assert(scene.proceduralAlbedo[i]==second.proceduralAlbedo[i]);
+  assert(scene.proceduralNormal[i]==second.proceduralNormal[i]);
+  assert(scene.proceduralSurfaceRoughness[i]==second.proceduralSurfaceRoughness[i]);
   for(pixel=1;pixel<DM1_MODERN_SURFACE_TILE_SIZE*DM1_MODERN_SURFACE_TILE_SIZE;pixel++){
    albedoDiff|=scene.proceduralAlbedo[i][pixel*4]!=scene.proceduralAlbedo[i][0];
    normalDiff|=scene.proceduralNormal[i][pixel*4]!=scene.proceduralNormal[i][0];
@@ -119,6 +135,7 @@ int main(void) {
        scene.proceduralSurfaceRoughness[i][0];
   }
   assert(albedoDiff&&normalDiff&&roughnessDiff);
+  if(i<2)check_stone_maps(&scene,i);
  }
  for(i=0;i<3;i++){
   int pixel,normalDiff=0,roughnessDiff=0;

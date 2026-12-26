@@ -11,7 +11,7 @@ extern "C" {
 #define DM1_MODERN_MATERIAL_CAPACITY 16
 #define DM1_MODERN_PRIMITIVE_CAPACITY 128
 #define DM1_MODERN_PROCEDURAL_TILE_SIZE 16
-#define DM1_MODERN_SURFACE_TILE_SIZE 128
+#define DM1_MODERN_SURFACE_TILE_SIZE 256
 #define DM1_MODERN_POINT_SHADOW_BINS 512
 #define DM1_MODERN_SPECULAR_LEVELS 7
 
@@ -145,12 +145,10 @@ typedef struct Dm1ModernScene {
     Dm1ModernSourceDoor sourceDoor[DM1_MODERN_GRID_SIZE][DM1_MODERN_GRID_SIZE];
     Dm1ModernMaterial materials[DM1_MODERN_MATERIAL_CAPACITY];
     float srgbToLinear[256];
-    uint8_t proceduralAlbedo[3][DM1_MODERN_SURFACE_TILE_SIZE *
-                                 DM1_MODERN_SURFACE_TILE_SIZE * 4];
-    uint8_t proceduralNormal[3][DM1_MODERN_SURFACE_TILE_SIZE *
-                                 DM1_MODERN_SURFACE_TILE_SIZE * 4];
-    uint8_t proceduralSurfaceRoughness[3][DM1_MODERN_SURFACE_TILE_SIZE *
-                                          DM1_MODERN_SURFACE_TILE_SIZE * 4];
+    /* The three stone tiles are immutable and shared across scene instances. */
+    const uint8_t *proceduralAlbedo[3];
+    const uint8_t *proceduralNormal[3];
+    const uint8_t *proceduralSurfaceRoughness[3];
     /* Neutral, class-specific placeholders for source primitives. */
     uint8_t proceduralObjectAlbedo[3][DM1_MODERN_PROCEDURAL_TILE_SIZE *
                                      DM1_MODERN_PROCEDURAL_TILE_SIZE * 4];

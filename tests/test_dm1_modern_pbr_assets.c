@@ -47,7 +47,7 @@ int main(void){
   spec->width=spec->height=1;
  }
  dm1_modern_scene_init(&scene);
- CHECK(scene.materials[0].albedo.width==DM1_MODERN_PROCEDURAL_TILE_SIZE);
+ CHECK(scene.materials[0].albedo.width==DM1_MODERN_SURFACE_TILE_SIZE);
  CHECK(!dm1_modern_pbr_assets_load(assets,&admission));
  CHECK(!dm1_modern_pbr_assets_bind(&scene,assets));
  admission.explicitOptIn=1;
@@ -59,7 +59,7 @@ int main(void){
  admission.maps[2][DM1_MODERN_PBR_ROUGHNESS].expectedFnv1a64++;
  CHECK(!dm1_modern_pbr_assets_load(assets,&admission));
  CHECK(!dm1_modern_pbr_assets_bind(&scene,assets));
- CHECK(scene.materials[0].albedo.width==DM1_MODERN_PROCEDURAL_TILE_SIZE);
+ CHECK(scene.materials[0].albedo.width==DM1_MODERN_SURFACE_TILE_SIZE);
  admission.maps[2][DM1_MODERN_PBR_ROUGHNESS].expectedFnv1a64--;
  admission.maps[1][DM1_MODERN_PBR_NORMAL].width=2;
  CHECK(!dm1_modern_pbr_assets_load(assets,&admission));

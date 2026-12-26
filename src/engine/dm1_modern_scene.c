@@ -493,23 +493,33 @@ static float stone_noise(float u,float v,int period,unsigned salt){
  return lo*(1.0f-b)+hi*b;
 }
 
-static float stone_height(int material,float u,float v){
- float broad=stone_noise(u,v,8,91u+(unsigned)material);
- float grain=stone_noise(u,v,32,157u+(unsigned)material);
- float fine=stone_noise(u,v,64,271u+(unsigned)material);
+/* Keep the staggered PC-style courses. Measure the bed and head joints in
+ * the same UV units so long blocks do not have wider vertical seams. */
+static float stone_height(int material,float u,float v,float *face){
+ float grain=stone_noise(u,v,32,157u+(unsigned)material)-0.5f;
+ float fine=stone_noise(u,v,64,271u+(unsigned)material)-0.5f;
+ if(material==2){*face=1.0f;return 0.5f+grain*0.09f+fine*0.035f;}
+ float broad=stone_noise(u,v,8,91u+(unsigned)material)-0.5f;
+ float chip=stone_noise(u,v,128,337u+(unsigned)material)-0.5f;
  float rows=material==0?8.0f:4.0f;
- float yy=v*rows+(broad-0.5f)*0.18f+(grain-0.5f)*0.055f;
+ float yy=v*rows+(broad*0.13f+grain*0.043f+chip*0.020f)*(rows/8.0f);
  int row=(int)floorf(yy);
  float rowShift=stone_hash(0,row&((int)rows-1),8,417u)-0.5f;
  float xx=u*4.0f+((row&1)?0.5f:0.0f)+rowShift*0.38f+
-          (grain-0.5f)*0.12f;
+          grain*0.055f+fine*0.023f+chip*0.009f;
  float fy=yy-floorf(yy),fx=xx-floorf(xx);
- float edge=fminf(fminf(fx,1.0f-fx),fminf(fy,1.0f-fy));
- float joint=stone_smooth(limit(edge/(material==0?0.080f:0.055f),0.0f,1.0f));
+ float edgeX=fminf(fx,1.0f-fx)*0.25f,edgeY=fminf(fy,1.0f-fy)/rows;
  float block=stone_hash((int)floorf(xx)&3,row&((int)rows-1),8,513u+(unsigned)material);
- if(material==2)return 0.5f+(grain-0.5f)*0.09f+(fine-0.5f)*0.035f;
- return 0.43f+joint*0.13f+(block-0.5f)*0.075f+
-        (broad-0.5f)*0.11f+(grain-0.5f)*0.075f+(fine-0.5f)*0.045f;
+ /* Worn corners and small chips widen a bevel locally, never the whole
+  * course. Blend the face height out at the joint to avoid abrupt steps
+  * between neighbouring blocks. */
+ float wear=fmaxf(0.0f,fine+chip*0.55f);
+ float bevel=0.009f+wear*0.011f;
+ float edge=stone_smooth(limit((edgeX-0.0016f)/bevel,0.0f,1.0f))*
+            stone_smooth(limit((edgeY-0.0016f)/bevel,0.0f,1.0f));
+ float body=0.55f+(block-0.5f)*0.065f+broad*0.07f+grain*0.047f;
+ *face=edge;
+ return 0.415f+(body-0.415f)*edge+fine*0.030f+chip*0.023f;
 }
 
 typedef struct StoneMaps {
@@ -517,6 +527,30 @@ typedef struct StoneMaps {
  uint8_t normal[3][DM1_MODERN_SURFACE_TILE_SIZE*DM1_MODERN_SURFACE_TILE_SIZE*4];
  uint8_t roughness[3][DM1_MODERN_SURFACE_TILE_SIZE*DM1_MODERN_SURFACE_TILE_SIZE*4];
 } StoneMaps;
+
+/* One periodic mineral field for close stone. Its slopes and pigment
+ * occupy the unused GBA channels of the built-in roughness texture.
+ * The low-frequency warp bends the layers without breaking the wrap. */
+static void stone_grain(uint8_t *map,float *field){
+ const int size=DM1_MODERN_SURFACE_TILE_SIZE;
+ for(int y=0;y<size;y++)for(int x=0;x<size;x++){
+  float u=(x+0.5f)/size,v=(y+0.5f)/size;
+  float warp=stone_noise(u,v,8,1399u)-0.5f;
+  float vein=stone_noise(u,v*4.0f+u+warp*0.25f,8,1447u)-0.5f;
+  float grit=stone_noise(u,v,64,1511u)-0.5f;
+  float pores=stone_noise(u,v,128,1523u)-0.5f;
+  field[y*size+x]=limit(0.5f+vein*0.42f+grit*0.45f+pores*0.35f-
+                        0.25f*stone_smooth(limit((grit+pores-0.42f)*3.0f,0.0f,1.0f)),0,1);
+ }
+ for(int y=0;y<size;y++)for(int x=0;x<size;x++){
+  int i=y*size+x;
+  float dx=field[y*size+((x+1)&(size-1))]-field[y*size+((x-1)&(size-1))];
+  float dy=field[((y+1)&(size-1))*size+x]-field[((y-1)&(size-1))*size+x];
+  map[i*4+1]=(uint8_t)(limit(0.5f-dx,0.0f,1.0f)*255.0f+0.5f);
+  map[i*4+2]=(uint8_t)(limit(0.5f-dy,0.0f,1.0f)*255.0f+0.5f);
+  map[i*4+3]=(uint8_t)(field[i]*255.0f+0.5f);
+ }
+}
 
 static void generate_procedural_maps(Dm1ModernScene *scene){
  static StoneMaps maps;
@@ -530,42 +564,53 @@ static void generate_procedural_maps(Dm1ModernScene *scene){
   static float heights[DM1_MODERN_SURFACE_TILE_SIZE*DM1_MODERN_SURFACE_TILE_SIZE];
   for(material=0;material<3;material++){
    float baseRoughness=scene->materials[material].roughness;
-   for(y=0;y<size;y++)for(x=0;x<size;x++)
-    heights[y*size+x]=stone_height(material,(x+0.5f)/size,(y+0.5f)/size);
    for(y=0;y<size;y++)for(x=0;x<size;x++){
     size_t i=((size_t)y*size+x)*4;
-    float height=heights[y*size+x];
-    float dx=heights[y*size+((x+1)&(size-1))]-
-             heights[y*size+((x-1)&(size-1))];
-    float dy=heights[((y+1)&(size-1))*size+x]-
-             heights[((y-1)&(size-1))*size+x];
-    float normal[3]={-dx*3.0f,-dy*3.0f,1.0f};
-    float mineral=stone_noise((x+0.5f)/size,(y+0.5f)/size,32,1193u);
-    float weather=stone_noise((x+0.5f)/size,(y+0.5f)/size,4,839u);
-    float brightness=limit(0.87f+(height-0.53f)*0.95f+
-                           (mineral-0.5f)*0.12f+(weather-0.5f)*0.10f,0.60f,1.0f);
-    float roughness=limit(baseRoughness+(height-0.5f)*0.30f,0.04f,1.0f);
-    unit(normal);
+    float u=(x+0.5f)/size,v=(y+0.5f)/size,face;
+    float height=stone_height(material,u,v,&face);
+    float mineral=stone_noise(u,v,32,1193u);
+    float weather=stone_noise(u,v,4,839u);
+    float brightness=limit((material==2?0.87f:0.88f)+(height-0.53f)*0.95f+
+                           (mineral-0.5f)*0.12f+(weather-0.5f)*0.10f-
+                           (1.0f-face)*0.09f,0.55f,1.0f);
+    /* Porous mortar scatters light, raised and worn stone catches it. */
+    float roughness=limit(baseRoughness+(1.0f-face)*0.12f-
+                          (height-0.5f)*0.45f+(mineral-0.5f)*0.07f,0.04f,1.0f);
+    if(material==2)roughness=baseRoughness+(height-0.5f)*0.30f;
+    heights[y*size+x]=height;
     for(c=0;c<3;c++){
      float tint=c==0?0.97f+weather*0.045f:
                 c==2?0.96f+mineral*0.05f:1.0f;
      maps.albedo[material][i+c]=(uint8_t)(limit(brightness*tint,0.0f,1.0f)*255.0f+0.5f);
-     maps.normal[material][i+c]=(uint8_t)(limit(normal[c]*0.5f+0.5f,0.0f,1.0f)*255.0f+0.5f);
      maps.roughness[material][i+c]=(uint8_t)(roughness*255.0f+0.5f);
     }
     maps.albedo[material][i+3]=(uint8_t)(limit(height,0.0f,1.0f)*255.0f+0.5f);
-    maps.normal[material][i+3]=maps.roughness[material][i+3]=255;
+    maps.roughness[material][i+3]=255;
    }
+   for(y=0;y<size;y++)for(x=0;x<size;x++){
+    size_t i=((size_t)y*size+x)*4;
+    float dx=heights[y*size+((x+1)&(size-1))]-
+             heights[y*size+((x-1)&(size-1))];
+    float dy=heights[((y+1)&(size-1))*size+x]-
+             heights[((y-1)&(size-1))*size+x];
+    float slope=size*(material==2?3.0f/128.0f:0.0175f);
+    float normal[3]={-dx*slope,-dy*slope,1.0f};
+    unit(normal);
+    for(c=0;c<3;c++)
+     maps.normal[material][i+c]=(uint8_t)(limit(normal[c]*0.5f+0.5f,0.0f,1.0f)*255.0f+0.5f);
+    maps.normal[material][i+3]=255;
+   }
+   if(material<2)stone_grain(maps.roughness[material],heights);
   }
   atomic_store_explicit(&state,2,memory_order_release);
  }else{
   while(atomic_load_explicit(&state,memory_order_acquire)!=2){}
  }
- memcpy(scene->proceduralAlbedo,maps.albedo,sizeof(maps.albedo));
- memcpy(scene->proceduralNormal,maps.normal,sizeof(maps.normal));
- memcpy(scene->proceduralSurfaceRoughness,maps.roughness,sizeof(maps.roughness));
  for(material=0;material<3;material++){
   int size=DM1_MODERN_SURFACE_TILE_SIZE;
+  scene->proceduralAlbedo[material]=maps.albedo[material];
+  scene->proceduralNormal[material]=maps.normal[material];
+  scene->proceduralSurfaceRoughness[material]=maps.roughness[material];
   scene->materials[material].albedo=(Dm1ModernTexture){
       scene->proceduralAlbedo[material],size,size,size*4};
   scene->materials[material].normal=(Dm1ModernTexture){
@@ -748,6 +793,21 @@ int dm1_modern_source_creature_from_pc34_rect(
  return 1;
 }
 
+/* The relief trace samples only the alpha of the fixed, power-of-two
+ * built-in tile. Match the color sampler's texel centres and rounding. */
+static float stone_sample_height(const uint8_t *map,float u,float v){
+ const int size=DM1_MODERN_SURFACE_TILE_SIZE,mask=size-1;
+ float x=(u-floorf(u))*size-0.5f,y=(v-floorf(v))*size-0.5f;
+ int x0=(int)floorf(x),y0=(int)floorf(y);
+ float tx=x-x0,ty=y-y0;
+ int left=(x0&mask)*4+3,right=((x0+1)&mask)*4+3;
+ const uint8_t *top=map+(y0&mask)*size*4;
+ const uint8_t *bottom=map+((y0+1)&mask)*size*4;
+ float h=(1.0f-tx)*(1.0f-ty)*top[left]+tx*(1.0f-ty)*top[right]+
+          (1.0f-tx)*ty*bottom[left]+tx*ty*bottom[right];
+ return floorf(h+0.5f)/255.0f;
+}
+
 /* Trace a shallow height field in tangent space. Only the procedural stone
  * maps use albedo alpha for height. Source artwork and other materials retain
  * their original texture coordinates. */
@@ -758,13 +818,11 @@ static void stone_relief_uv(const Dm1ModernTexture *map,const float n[3],
  float du=(fabsf(n[0])>0.5f?view[2]:view[0])*0.0175f*fade/facing;
  float dv=(fabsf(n[1])>0.5f?view[2]:view[1])*0.0175f*fade/facing;
  float startU=*u,startV=*v,previousGap=0.0f;
- uint8_t sample[4];
  for(int step=0;step<=8;step++){
   float depth=(float)step/8.0f;
   float cu=startU-du*depth,cv=startV-dv*depth;
-  const uint8_t *pixel=texel_linear(map,cu,cv,sample);
-  if(!pixel)return;
-  float surface=1.0f-limit((pixel[3]/255.0f-0.30f)/0.40f,0.0f,1.0f);
+  float h=stone_sample_height(map->rgba8,cu,cv);
+  float surface=1.0f-limit((h-0.30f)/0.40f,0.0f,1.0f);
   float gap=depth-surface;
   if(gap>=0.0f){
    float t=step?limit(-previousGap/(gap-previousGap+0.00001f),0.0f,1.0f):0.0f;
@@ -782,7 +840,7 @@ static void shade(const Dm1ModernScene *s,unsigned id,const float geometryN[3],
                   EnvironmentDiffuseCache *environmentCache,
                   const Dm1ModernMaterial *override,const float *emissive){
  const Dm1ModernMaterial *m=override?override:&s->materials[id];
- int stone=!override&&
+ int stone=!override&&m->albedo.rgba8&&
     ((id==0u&&m->albedo.rgba8==s->proceduralAlbedo[0])||
      (id==1u&&m->albedo.rgba8==s->proceduralAlbedo[1])||
      (id==7u&&m->albedo.rgba8==s->proceduralAlbedo[0]));
@@ -820,6 +878,18 @@ static void shade(const Dm1ModernScene *s,unsigned id,const float geometryN[3],
   if(override&&id!=12u){
    mapped[0]*=limit(s->creatureMeshDetailStrength,0.0f,1.0f);
    mapped[1]*=limit(s->creatureMeshDetailStrength,0.0f,1.0f);
+  }
+  if(stone&&s->sourceSmoothSurfaces&&depth<3.0f&&
+     m->roughnessMap.rgba8==s->proceduralSurfaceRoughness[id==1u]){
+   uint8_t sample[4];
+   const uint8_t *grain=texel_linear(&m->roughnessMap,u*6.0f,v*6.0f,sample);
+   if(grain){
+    float fade=stone_smooth(limit((3.0f-depth)*0.5f,0.0f,1.0f));
+    float brightness=1.0f+(grain[3]/255.0f-0.5f)*0.38f*fade;
+    for(c=0;c<3;c++)base[c]*=brightness;
+    mapped[0]+=(grain[1]/255.0f-0.5f)*0.4f*fade;
+    mapped[1]+=(grain[2]/255.0f-0.5f)*0.4f*fade;
+   }
   }
   /* A filtered normal shorter than unit length represents unresolved
    * variation. Broaden the specular lobe to reduce distant highlights

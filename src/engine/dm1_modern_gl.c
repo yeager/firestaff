@@ -322,7 +322,7 @@ static const char fragment_shader[]=
  "uniform sampler2D panelPreviewMap; uniform int panelPreviewReady;\n"
  "uniform sampler2D meshDetailMap; uniform float meshDetailStrength;\n"
  "uniform sampler2D sourceSurfaceMap; uniform int sourceSurfaceActive,sourceDetailActive,sourceLuminanceActive;\n"
- "uniform int sourceSmoothSurfaces,stoneReliefMask;\n"
+ "uniform int sourceSmoothSurfaces,stoneReliefMask,stoneGrainMask;\n"
  "uniform sampler2D sourceOrnamentMap; uniform int sourceOrnamentActive;\n"
  "uniform vec3 sourceWallColor,sourceFloorColor,sourceCeilingColor;\n"
  "uniform float sourceCeilingBounce;\n"
@@ -414,6 +414,10 @@ static const char fragment_shader[]=
  " else sprite=texture(spriteMaps,vec3(vUv,vSpriteLayer));\n"
  " if(sprite.a<0.5)discard;if(vTint> -1.5)albedo*=pow(sprite.rgb,vec3(2.2));}\n"
  " vec3 mapNormal=(vSpriteLayer< -1.5||vTint< -1.5)?vec3(0,0,1):texture(normalMaps,vec3(uv,layer)).rgb*2.0-1.0;\n"
+ " if(sourceSmoothSurfaces==1&&vSpriteLayer== -1.0&&vDepth<3.0&&(stoneGrainMask&(1<<int(sourceMaterial)))!=0){\n"
+ "  vec3 grain=texture(roughnessMaps,vec3(uv*6.0,layer)).gba-vec3(0.5);\n"
+ "  float fade=1.0-smoothstep(1.0,3.0,vDepth);\n"
+ "  mapNormal.xy+=grain.xy*0.4*fade;albedo*=1.0+grain.z*0.38*fade;}\n"
  " if(vTint< -1.5&&vSpriteLayer>=0.0&&meshDetailStrength>0.0){\n"
  " vec2 detail=texture(normalMaps,vec3(vUv*8.0,4.0)).rg*2.0-1.0;\n"
  " mapNormal=normalize(vec3(detail*meshDetailStrength,1.0));}\n"
@@ -977,7 +981,7 @@ int dm1_modern_gl_upload_materials(Dm1ModernGl *backend,
  GlApi *g;
  GLuint arrays[3];
  enum { SIDE=DM1_MODERN_SURFACE_TILE_SIZE };
- uint8_t surface[SIDE*SIDE*4];
+ uint8_t *surface;
  int kind,id,x,y,c;
  if(!backend||!backend->state||!scene||!SDL_GL_GetCurrentContext())return 0;
  state=(GlState *)backend->state;g=&state->gl;
@@ -989,6 +993,9 @@ int dm1_modern_gl_upload_materials(Dm1ModernGl *backend,
       scene->primitives[i].sourceCreatureVolume||
       scene->primitives[i].sourceCreatureMesh||
       scene->primitives[i].sourceItemMesh)&&!source_viewport(state))return 0;
+ /* Keep the upload scratch tile off small application stacks. */
+ surface=(uint8_t *)malloc(SIDE*SIDE*4);
+ if(!surface)return 0;
  arrays[0]=state->albedoArray;arrays[1]=state->normalArray;
  arrays[2]=state->roughnessArray;
  g->PixelStorei(GL_UNPACK_ALIGNMENT,1);
@@ -1001,6 +1008,11 @@ int dm1_modern_gl_upload_materials(Dm1ModernGl *backend,
        (kind==1?&m->normal:&m->roughnessMap);
    int valid=source->rgba8&&source->width>0&&source->height>0&&
        source->strideBytes>=source->width*4;
+   if(valid&&source->width==SIDE&&source->height==SIDE&&source->strideBytes==SIDE*4){
+    g->TexSubImage3D(GL_TEXTURE_2D_ARRAY,0,0,0,id,SIDE,SIDE,1,
+                     GL_RGBA,GL_UNSIGNED_BYTE,source->rgba8);
+    continue;
+   }
    int rough=(int)(m->roughness*255.0f+0.5f);
    if(rough<0)rough=0;
    if(rough>255)rough=255;
@@ -1026,6 +1038,7 @@ int dm1_modern_gl_upload_materials(Dm1ModernGl *backend,
   g->GenerateMipmap(GL_TEXTURE_2D_ARRAY);
   g->TexParameteri(GL_TEXTURE_2D_ARRAY,GL_TEXTURE_MIN_FILTER,GL_LINEAR_MIPMAP_LINEAR);
  }
+ free(surface);
  {
   const Dm1ModernEnvironment *environment=&scene->environment;
   int width=128,height=64,level,levels=7,x,c;
@@ -2142,11 +2155,18 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
  uniform_integer(g,state->program,"sourceDetailActive",scene->sourceSurfaceDetail!=NULL);
  uniform_integer(g,state->program,"sourceSmoothSurfaces",scene->sourceSmoothSurfaces!=0);
  {
-  int relief=0;
-  if(scene->materials[0].albedo.rgba8==scene->proceduralAlbedo[0])relief|=1<<0;
-  if(scene->materials[1].albedo.rgba8==scene->proceduralAlbedo[1])relief|=1<<1;
-  if(scene->materials[7].albedo.rgba8==scene->proceduralAlbedo[0])relief|=1<<7;
+  const int surfaces[]={0,1,7};
+  int relief=0,grain=0;
+  for(int i=0;i<3;i++){
+   int id=surfaces[i],tile=id==1?1:0;
+   const Dm1ModernMaterial *m=&scene->materials[id];
+   if(!m->albedo.rgba8||m->albedo.rgba8!=scene->proceduralAlbedo[tile])continue;
+   relief|=1<<id;
+   if(m->roughnessMap.rgba8==scene->proceduralSurfaceRoughness[tile])
+    grain|=1<<id;
+  }
   uniform_integer(g,state->program,"stoneReliefMask",relief);
+  uniform_integer(g,state->program,"stoneGrainMask",grain);
  }
  uniform_integer(g,state->program,"sourceLuminanceActive",scene->sourceSurfaceLuminance!=NULL);
  uniform_integer(g,state->program,"sourceMummyLuminance",scene->sourceMummyLuminance);

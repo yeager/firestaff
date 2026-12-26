@@ -81,6 +81,40 @@ int main(void){
 #endif
  }
  if(!ornamentPixels||!changed)return 8;
+ /* Only built-in roughness maps pack stone grain in their spare channels.
+  * Rebind an identical, externally owned texture. The close wall changes,
+  * but none of the overlaid source ornament or ownership should change. */
+ {
+  static uint8_t external[DM1_MODERN_SURFACE_TILE_SIZE*DM1_MODERN_SURFACE_TILE_SIZE*4];
+  unsigned cpuGrain=0;
+  memcpy(external,scene.proceduralSurfaceRoughness[0],sizeof(external));
+  scene.materials[0].roughnessMap.rgba8=external;
+  memcpy(baseline,hdr,sizeof(hdr));
+  if(!dm1_modern_scene_render(&scene,&camera,&frame))return 16;
+#ifdef DM1_SMOOTH_SURFACES_GL
+  unsigned gpuGrain=0;
+  memcpy(gpuBaseline,gpuHdr,sizeof(gpuHdr));
+  if(!dm1_modern_gl_render(&gl,&scene,&camera,&gpu))return 17;
+#endif
+  for(int i=0;i<N;i++){
+   if(material[i]!=baselineMaterial[i])return 18;
+   if(fabsf(hdr[i*3]-baseline[i*3])>0.0001f){
+    if(material[i]!=0)return 19;
+    ++cpuGrain;
+   }
+#ifdef DM1_SMOOTH_SURFACES_GL
+   if(gpuMaterial[i]!=material[i])return 20;
+   if(fabsf(gpuHdr[i*3]-gpuBaseline[i*3])>0.0001f){
+    if(gpuMaterial[i]!=0)return 21;
+    ++gpuGrain;
+   }
+#endif
+  }
+  if(cpuGrain<N/10)return 22;
+#ifdef DM1_SMOOTH_SURFACES_GL
+  if(gpuGrain<N/10)return 23;
+#endif
+ }
  /* The same colors with an independent texture are not a height field.
   * Relief must change stone shading without changing any source ownership. */
  {
