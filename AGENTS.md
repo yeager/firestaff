@@ -42,6 +42,8 @@ Use Tripo Studio for 3D monster and object modeling. Use GPT-6.3 Astra
 for modeling review and Bob (https://github.com/Bndrwe/bob) for local
 geometry editing and validation. Keep editable sources and verify exports
 before integrating them. Report unavailable tools or unfinished exports.
+Spend at most 90 Tripo credits per asset, including paid edits. Check the
+displayed price before submitting a paid operation.
 Use the detailed sculpted models near the bottom of the user's Tripo Assets
 library, including the Giggler goblin and Wizard Eye, as the visual quality
 reference. Preserve the original game's silhouette and palette while adding
