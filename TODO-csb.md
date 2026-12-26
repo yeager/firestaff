@@ -4138,5 +4138,6 @@ natural runtime event and a matched emulator capture before claiming parity.
 - Extend F31 fields to remaining distance zones and complex occlusion.
   D0/D1 and isolated D2/D3 fields, including outer zones, now pass
   original-media GPU checks.
-  Verify endgame suppression and original render RNG phase against
-  matched emulator frames.
+  The isolated GPU path now accepts the source endgame suppression flag.
+  Wire it to the live M11 owner and verify original render RNG phase
+  against matched emulator frames.

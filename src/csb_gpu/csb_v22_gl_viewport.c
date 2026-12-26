@@ -56,6 +56,7 @@ typedef struct CSB_V22_GLViewportState {
     size_t actor_graphics_size;
     int actor_cache_valid;
     int healthy;
+    int fluxcages_suppressed;
     int width, height;
     uint8_t *d0c_pattern;
     uint8_t *d0c_overlay;
@@ -116,6 +117,20 @@ int csb_v22_gl_viewport_set_contact_occlusion(
     return state && state->healthy &&
         csb_v22_gl_renderer_set_contact_occlusion(&state->renderer,
                                                    strength);
+}
+
+int csb_v22_gl_viewport_set_fluxcages_suppressed(
+    CSB_V22_GLViewport *viewport, int suppressed)
+{
+    CSB_V22_GLViewportState *state = viewport
+        ? (CSB_V22_GLViewportState *)viewport->state : NULL;
+    if (!state || !state->healthy) return 0;
+    suppressed = !!suppressed;
+    if (state->fluxcages_suppressed != suppressed) {
+        if (!csb_v22_gl_renderer_reset_temporal_aa(&state->renderer)) return 0;
+        state->fluxcages_suppressed = suppressed;
+    }
+    return 1;
 }
 
 static int reject_frame(CSB_V22_GLViewportState *state)
@@ -989,6 +1004,16 @@ int csb_v22_gl_viewport_draw(
         return reject_frame(state);
     for (int item = 0; item < drawable_things.count; ++item) {
         CSB_V22_SceneThing *thing = &drawable_things.items[item];
+        /* ReDMCSB DUNVIEW.C F0115:6199-6213 suppresses only the
+         * fluxcage field when ENDGAME.C F0446 sets G0077. */
+        if (state->fluxcages_suppressed &&
+            thing->type == 15 && thing->explosion_type == 50u) {
+            memmove(thing, thing + 1,
+                    (size_t)(drawable_things.count - item - 1) * sizeof(*thing));
+            --drawable_things.count;
+            --item;
+            continue;
+        }
         /* F0678/F0679 do not invoke F0115 for D2L2/R2. */
         if (thing->view_square == 9 || thing->view_square == 10) {
             memmove(thing, thing + 1,

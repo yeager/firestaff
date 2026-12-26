@@ -172,3 +172,12 @@ int csb_v22_gl_session_set_motion_blur(
     return state && csb_v22_gl_viewport_set_motion_blur(
         &state->viewport, strength);
 }
+
+int csb_v22_gl_session_set_fluxcages_suppressed(
+    CSB_V22_GLSession *session, int suppressed)
+{
+    CSB_V22_GLSessionState *state = session
+        ? (CSB_V22_GLSessionState *)session->state : NULL;
+    return state && csb_v22_gl_viewport_set_fluxcages_suppressed(
+        &state->viewport, suppressed);
+}

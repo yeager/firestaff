@@ -4556,6 +4556,26 @@ int main(int argc, char **argv)
                                     field[p + 3u] ? field + p : first + d;
                                 if (memcmp(second + d, expected, 3u)) valid = 0;
                             }
+                        /* ENDGAME.C F0446 sets G0077. The teleporter
+                         * remains visible and the fluxcage draws no field. */
+                        valid = valid && csb_v22_gl_viewport_set_fluxcages_suppressed(
+                            &viewport, 1) && csb_v22_fmtowns_outer_field_fill(
+                            graphics, graphics_size, (const uint8_t (*)[3])palette, 3, 0, -1,
+                            (int)((runtime->tick_count >> 1) & 1u),
+                            (int)(runtime->tick_count & 31u), tele, 224u * 136u * 4u) &&
+                            csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+                                initial_palette, view_projection, second, pixels,
+                                WIDTH * 4, &viewport_quads);
+                        if (valid) for (int y = 0; y < HEIGHT; ++y)
+                            for (int x = 0; x < WIDTH; ++x) {
+                                size_t p = ((size_t)(y * 136 / HEIGHT) * 224u +
+                                            (size_t)(x * 224 / WIDTH)) * 4u;
+                                size_t d = ((size_t)y * WIDTH + (size_t)x) * 4u;
+                                const uint8_t *expected = tele[p + 3u] ? tele + p : first + d;
+                                if (memcmp(second + d, expected, 3u)) valid = 0;
+                            }
+                        valid = csb_v22_gl_viewport_set_fluxcages_suppressed(
+                            &viewport, 0) && valid;
                         free(tele);
                     }
                     group[0] = 0xfeu;

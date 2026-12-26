@@ -75,6 +75,17 @@ int csb_v22_gl_presenter_draw(
     size_t source_size, int source_stride, uint8_t *output_rgba,
     size_t output_size, int output_stride, int *out_quads);
 
+/* G0077 is owned by the source endgame sequence. Pass its current value
+ * when presenting that sequence. The ordinary entry point uses zero. */
+int csb_v22_gl_presenter_draw_with_endgame_flag(
+    CSB_V22_GLPresenter *presenter, int modern_enabled, int scale,
+    int discontinuity, int suppress_fluxcages,
+    const CSB_V1_BootProfile *profile, const CSB_V1_RuntimeProfile *runtime,
+    const uint8_t page_palette_rgb6[256][3],
+    const uint8_t viewport_palette_rgb6[16][3], const uint8_t *source_page,
+    size_t source_size, int source_stride, uint8_t *output_rgba,
+    size_t output_size, int output_stride, int *out_quads);
+
 void csb_v22_gl_presenter_close(CSB_V22_GLPresenter *presenter);
 
 #endif

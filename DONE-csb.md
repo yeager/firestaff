@@ -9828,3 +9828,16 @@ period variants against the decoded masks and field graphics. Hardware
 and Mesa GPU probes compare the composed viewport and reject an
 intervening foreground wall. Complex overlapping fields, original RNG
 timing and live M11 presentation remain unverified.
+
+## CSB V2.2 F31 endgame fluxcage suppression
+
+The isolated GL presenter accepts the source G0077 flag through
+`csb_v22_gl_presenter_draw_with_endgame_flag`. ReDMCSB ENDGAME.C
+F0446 sets it before a frame update, and DUNVIEW.C F0115:6199-6213
+skips the fluxcage field while it is set. Changing the flag resets
+temporal history. The ordinary presenter entry point keeps it clear.
+
+The EN/JP original-media GPU probe and Mesa compare a combined outer
+D3 teleporter and fluxcage with the flag set and cleared. The
+teleporter remains visible with the source phase used for a single
+field. The live M11 caller still needs to supply its endgame flag.
