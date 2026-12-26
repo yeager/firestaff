@@ -1,3 +1,19 @@
+## CSB Modern flask palette and proportions
+
+F31 G0209 native graphic 567 covers potion subtypes 16 through 19.
+The English and Japanese source bitmaps decode to 16 by 17 pixels, while
+graphic 501 for subtypes 6 through 15 decodes to 16 by 18. Modern now
+uses the shared flask geometry with the shorter height and red, grey and
+dark palette roles for graphic 567. The two palettes have separate
+texture cache entries and the two shapes have distinct temporal IDs.
+
+The shared-item test checks geometry and palette generation. The original
+F31 media probe checks all 21 source dimensions and decoding. The
+English and Japanese GL probes on hardware and Mesa check the five
+representative liquid subtypes, including 19, and exact restoration
+after the substitution. Natural encounter scale and material boundaries
+remain unreviewed. Bombs and empty flasks retain their existing paths.
+
 ## CSB Modern liquid flasks
 
 F31 G0209 selects native graphics 501 and 567 for potion subtypes 6

@@ -95,9 +95,15 @@ int main(void)
         potion_height = fmaxf(potion_height, front[i*8+1]);
     }
     assert(fabsf(potion_height - 0.9f*18.0f/82.0f) < 0.002f);
-    assert(csb_v22_shared_potion_textures(palette, color, detail,
+    assert(csb_v22_shared_potion_textures(0, palette, color, detail,
                                            CSB_V22_CHEST_TEXTURE_BYTES));
     assert(color[0] == 0 && color[2] == 255);
+    palette[8][0] = 63;
+    assert(csb_v22_shared_potion_textures(1, palette, color, detail,
+                                           CSB_V22_CHEST_TEXTURE_BYTES));
+    assert(color[0] == 255 && color[2] == 0);
+    assert(!csb_v22_shared_potion_textures(2, palette, color, detail,
+                                            CSB_V22_CHEST_TEXTURE_BYTES));
     free(front); free(mirror); free(color); free(detail);
     puts("CSB shared item geometry, mirror and palette passed");
     return 0;

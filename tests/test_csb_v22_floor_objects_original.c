@@ -60,6 +60,8 @@ static int check_edition(const char *graphics_path, const char *executable_path)
                 graphics, graphics_size, palette, subtype, rgba,
                 sizeof(rgba), &width, &height) || width < 1 || height < 1)
             goto cleanup;
+        if (width != 16 || height != (subtype >= 16 && subtype <= 19 ? 17 : 18))
+            goto cleanup;
         for (i = 0; i < (size_t)width * height; ++i) {
             if (rgba[i * 4u + 3u] == 0u) ++transparent;
             else if (rgba[i * 4u + 3u] == 255u) ++opaque;
