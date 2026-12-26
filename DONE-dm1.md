@@ -1,3 +1,10 @@
+## Modern Animated Armour
+
+Bob verified 137 closed components in four poses of the owned DM1 study.
+The other 26 creatures remained unchanged across nine sampled poses. All
+27 creature tests passed on CPU and OpenGL. The original sword geometry
+and transforms remain unchanged, which narrows the strike compared with G646.
+
 ## Modern Scorpion
 
 The owned DM1 study now has articulated tail plates and alternating legs.

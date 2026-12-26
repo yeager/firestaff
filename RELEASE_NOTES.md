@@ -1,6 +1,8 @@
 # Unreleased development notes
 
 - Retain DM2 source creature blits for future Modern scene composition.
+- Restore the Modern DM1 Animated Armour’s plate silhouette and visor tilt.
+
 - Articulate the Modern DM1 Scorpion’s tail and legs using its owned study.
 - Use a consistent environment lighting direction on horizontal
   surfaces, including the flat facets of the Modern DM1 Skeleton.
