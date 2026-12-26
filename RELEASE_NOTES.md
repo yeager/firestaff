@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Admit the exact T448 Modern side-wall trial behind explicit settings,
+  with source-writer guards and byte-exact CPU fallback on GPU failure.
+
 - Route CSB F31 V2.2 selection to the live OpenGL viewport when built.
   Other editions retain V2.1. Interactive parity remains under verification.
 
