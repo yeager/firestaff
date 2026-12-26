@@ -1,5 +1,6 @@
-/* Native output samples share the PC34 source ownership page at 2x and 4x. */
+/* Native output samples share the PC34 source ownership page at even scales. */
 #include "dm1_modern_scene.h"
+#include <limits.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -54,7 +55,7 @@ static int run(int w,int h,int scale)
   if(f.materialId[i]==13u){if(f.normalXyz[i*3+2]!=1.0f)goto done;}
   else if(f.normalXyz[i*3+1]!=1.0f||f.normalXyz[i*3+2]!=0.0f)goto done;
  }
- /* Source-detail history uses the same fixed page at both resolutions. */
+ /* Source-detail history uses the same fixed page at every resolution. */
  memset(detail,128,sizeof(detail));memset(historyDetail,128,sizeof(historyDetail));
  for(size_t i=0;i<n;i++){
   f.materialId[i]=history.materialId[i]=1;
@@ -123,7 +124,18 @@ done:
 }
 int main(void)
 {
- CHECK(!run(448,272,2));CHECK(!run(896,544,4));
- puts("PASS native 448 and 896 ownership, visibility, temporal detail and panel slices");
+ /* Check the largest targets without allocating their history buffers. */
+ for(int scale=0;scale<=14;scale++){
+  int expected=scale>=2&&scale<=12&&scale%2==0?scale:0;
+  CHECK(dm1_modern_source_pixel_scale(scale*224,scale*136)==expected);
+  CHECK(!dm1_modern_source_pixel_scale(scale*224+1,scale*136));
+  CHECK(!dm1_modern_source_pixel_scale(scale*224,scale*136-1));
+ }
+ CHECK(!dm1_modern_source_pixel_scale(INT_MIN,INT_MIN));
+ CHECK(!dm1_modern_source_pixel_scale(INT_MAX,INT_MAX));
+ CHECK(!dm1_modern_source_pixel_scale(2688,1360));
+ CHECK(dm1_modern_source_pixel_scale(2688,1632)==12);
+ CHECK(!run(448,272,2));CHECK(!run(896,544,4));CHECK(!run(1344,816,6));
+ puts("PASS native 448, 896 and 1344 ownership, visibility, temporal detail and panel slices");
  return 0;
 }

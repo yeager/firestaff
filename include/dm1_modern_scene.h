@@ -204,9 +204,17 @@ int dm1_modern_source_luminance_build(uint8_t *luminance, unsigned stride,
     const uint8_t *owner, unsigned ownerStride, const uint8_t *indexed,
     unsigned indexedStride, const uint8_t palette[256][3]);
 
-/* Source-aware rendering accepts 448x272 or 896x544. Source ownership,
- * visibility and detail pages remain 224x136 at either resolution. All frame
- * velocities and camera jitter are expressed in native output pixels. */
+/* Ownership, visibility and detail stay on the PC34 224x136 page.
+ * Each texel maps to an even square of 2 to 12 native samples per side.
+ * Return zero for unsupported dimensions, including mismatched axes. */
+static inline int dm1_modern_source_pixel_scale(int width, int height)
+{
+    if (width < 2 * 224 || width > 12 * 224 || width % (2 * 224)) return 0;
+    int scale = width / 224;
+    return height == scale * 136 ? scale : 0;
+}
+
+/* Frame velocities and camera jitter are expressed in native output pixels. */
 typedef struct Dm1ModernFrame {
     int width;
     int height;

@@ -134,6 +134,24 @@ int main(void){
  printf("896x544 resolve: %d changed channels, %d mixed edges, %d ornament and %d creature pixels\n",
         changed,edges,ornaments,body);
  dm1_modern_gl_destroy(&gl);
+ /* At 6x verify the fixed source pages using only the material readback. */
+ {
+  enum { SCALE=6, WIDTH=224*SCALE, HEIGHT=136*SCALE };
+  static uint16_t nativeId[WIDTH*HEIGHT];
+  Dm1ModernFrame native={WIDTH,HEIGHT,NULL,NULL,NULL,NULL,nativeId};
+  int nativeBody=0,nativeOrnaments=0;
+  camera.jitterX*=1.5f;camera.jitterY*=1.5f;
+  assert(dm1_modern_gl_create(&high,WIDTH,HEIGHT));
+  assert(dm1_modern_gl_upload_materials(&high,&scene));
+  assert(dm1_modern_gl_render(&high,&scene,&camera,&native));
+  for(int i=0;i<WIDTH*HEIGHT;i++){
+   int x=i%WIDTH/SCALE,y=i/WIDTH/SCALE;
+   if(nativeId[i]==12){assert(ornament[(y*224+x)*4+3]);nativeOrnaments++;}
+   if(nativeId[i]==6){assert(x>100);nativeBody++;}
+  }
+  assert(nativeOrnaments==9*ornaments&&nativeBody>8*body&&nativeBody<10*body);
+  dm1_modern_gl_destroy(&high);
+ }
  SDL_GL_DestroyContext(context);SDL_DestroyWindow(window);SDL_Quit();
  return 0;
 }

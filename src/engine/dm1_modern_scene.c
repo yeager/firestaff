@@ -70,13 +70,8 @@ static void calibrate_source_luminance(float rgb[3],float target){
  for(int c=0;c<3;c++)rgb[c]*=gain;
 }
 
-/* Source ownership and detail pages stay 224 by 136 at either output
- * resolution. Each source pixel covers a square of native output samples. */
 static int source_pixel_scale(const Dm1ModernFrame *frame){
- if(!frame)return 0;
- if(frame->width==448&&frame->height==272)return 2;
- if(frame->width==896&&frame->height==544)return 4;
- return 0;
+ return frame?dm1_modern_source_pixel_scale(frame->width,frame->height):0;
 }
 
 static const uint8_t *texel(const Dm1ModernTexture *t,float u,float v){
@@ -1971,6 +1966,7 @@ static int temporal_resolve(Dm1ModernFrame *frame,
                             const uint8_t *detail,uint8_t *historyDetail,
                             int includeOrnaments){
  int x,y,c,nx,ny;
+ int scale=source_pixel_scale(frame);
  enum { FAST_WIDTH=1024 };
  float rowMinimum[3][FAST_WIDTH*3],rowMaximum[3][FAST_WIDTH*3];
  size_t pixels;
@@ -1982,7 +1978,7 @@ static int temporal_resolve(Dm1ModernFrame *frame,
     scratch==frame->hdrRgb||scratch==history->hdrRgb||
     frame->hdrRgb==history->hdrRgb)return 0;
  if((detail||historyDetail)&&(!detail||!historyDetail||
-    !source_pixel_scale(frame)||!frame->materialId||
+    !scale||!frame->materialId||
     !history->materialId||detail==historyDetail))return 0;
  pixels=(size_t)frame->width*frame->height;
  if(frame->width<=FAST_WIDTH){
@@ -2017,7 +2013,6 @@ static int temporal_resolve(Dm1ModernFrame *frame,
      if(detail&&(frame->materialId[i]==0u||frame->materialId[i]==1u||
                  frame->materialId[i]==7u||
                  (includeOrnaments&&frame->materialId[i]==12u))){
-      int scale=source_pixel_scale(frame);
       size_t currentDetail=(size_t)(y/scale)*224u+(unsigned)x/(unsigned)scale;
       size_t priorDetail=(size_t)((baseY+dy)/scale)*224u+(unsigned)(baseX+dx)/(unsigned)scale;
       if(abs((int)detail[currentDetail]-(int)historyDetail[priorDetail])>12)

@@ -966,10 +966,9 @@ int dm1_modern_gl_set_supersampling(Dm1ModernGl *backend,int factor){
  return 1;
 }
 
-/* PC34 viewport assets are 224x136. Both public scales map each source
- * texel to an integer square. The optional HDR pass doubles that scale. */
+/* Check the base viewport. The optional HDR pass doubles its scale. */
 static int source_viewport(const GlState *s){
- return (s->width==448&&s->height==272)||(s->width==896&&s->height==544);
+ return dm1_modern_source_pixel_scale(s->width,s->height)!=0;
 }
 
 int dm1_modern_gl_upload_materials(Dm1ModernGl *backend,
