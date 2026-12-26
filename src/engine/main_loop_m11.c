@@ -3596,7 +3596,9 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                         sprite.sourceItemMesh = 1u;
                         sprite.sourceItemType = (uint8_t)itemType;
                         sprite.sourceItemSubtype = (uint8_t)itemSubtype;
-                        sprite.sourceItemFacing = (uint8_t)item->sourceCell;
+                        /* F0115 draws the same front graphic for each cell.
+                         * Face the static mesh toward the source camera. */
+                        sprite.sourceItemFacing = (uint8_t)((d + 2) & 3);
                         sprite.creatureDrawSequence = item->drawSequence;
                         sourceItemMeshBound |= UINT64_C(1) << ordinal;
                     }

@@ -12,13 +12,23 @@ generated assets out of Git until their distribution rights have been reviewed.
 
 Register the generated `dm1_tripo_item_5_05_import` in
 `src/engine/dm1_modern_item_catalog.c` for the matching type and subtype.
-The catalog is intentionally empty until reviewed assets are available.
-Unregistered or invalid imports retain the original sprite presentation.
+The chest is registered as type 9, subtype 0. Unregistered or invalid imports
+retain the original sprite presentation.
 
 The Modern floor path matches the live Thing, its source graphic, square and
-cell to an authenticated F0115 receipt. The source cell selects a stable
-orientation. CPU and GL share the imported mesh, material samples and the
+cell to an authenticated F0115 receipt. The mesh faces the source camera to
+match the original front-facing item graphic. CPU and GL share the imported mesh, material samples and the
 source cutout. Later opaque F0115 writers mask earlier item geometry. The
 original source cutout bounds the mesh silhouette, so geometry outside that
 cutout is deliberately clipped. Inventory, held items, alcove variants and
 projectiles retain their existing paths.
+
+## Chest provenance
+
+The supplied Tripo GLB has SHA256
+`cffe33453f386739bccf0bcde8892565257130ffd99d7f1a60ffe44095e54d00`.
+The offline reducer produced 3,000 triangles and 1,498 welded positions with
+SHA256 `0e990ad091d11dce1da2a2d0c9a2bda93ca59fe71d9a85143102e5502b00c380`.
+The static importer samples the base color and metallic-roughness textures.
+The source normal map is not imported. The model has a dark rail behind the
+chest in top views. Source cutout masking limits its visible extent in Modern.

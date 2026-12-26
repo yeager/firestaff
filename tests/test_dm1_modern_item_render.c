@@ -10,6 +10,7 @@
 #include <SDL3/SDL.h>
 #endif
 enum { W=448,H=272,N=W*H };
+#ifndef DM1_ITEM_CHEST_TEST
 static const DM1ModernCreatureMesh mesh={
   5,18,{
    {-0.6f,0,-0.6f,0,1,0,0,0,0.5f,0},
@@ -27,6 +28,7 @@ static const DM1ModernItemImport asset={&mesh,materials,surfaces,corners,1,1};
 /* Test-only catalog. Production links the separate empty catalog. */
 const DM1ModernItemImport *dm1_modern_item_import(unsigned type,unsigned subtype)
 {return type==5&&subtype==5?&asset:NULL;}
+#endif
 static Dm1ModernScene scene;
 static float hdr[N*3],depth[N],normal[N*3],velocity[N*2];
 static uint16_t material[N];
@@ -43,6 +45,9 @@ static int render(int clipped,unsigned *coverage)
  camera.fieldOfViewRadians=1.1f;
  p.kind=DM1_MODERN_ITEM;p.materialId=13;
  p.sourceItemMesh=1;p.sourceItemType=5;p.sourceItemSubtype=5;p.sourceItemFacing=1;
+#ifdef DM1_ITEM_CHEST_TEST
+ p.sourceItemType=THING_TYPE_CONTAINER;p.sourceItemSubtype=0;p.sourceItemFacing=3;
+#endif
  p.x=p.previousX=7.0f;p.z=p.previousZ=6.5f;p.width=0.8f;p.height=1.0f;
  p.sourceMaskX=0;p.sourceMaskY=33;
  memset(mask,255,sizeof(mask));memset(occluder,255,sizeof(occluder));
@@ -90,7 +95,12 @@ int main(void)
  window=SDL_CreateWindow("Item mesh test",W,H,SDL_WINDOW_OPENGL|SDL_WINDOW_HIDDEN);
  if(!window||!(context=SDL_GL_CreateContext(window))||!dm1_modern_gl_create(&gl,W,H))return 77;
 #endif
- if(!dm1_modern_item_import_valid(&asset)||dm1_modern_item_import_valid(NULL)||
+#ifdef DM1_ITEM_CHEST_TEST
+ if(!dm1_modern_item_import_valid(dm1_modern_item_import(THING_TYPE_CONTAINER,0))||
+#else
+ if(!dm1_modern_item_import_valid(&asset)||
+#endif
+    dm1_modern_item_import_valid(NULL)||
     dm1_modern_item_import(5,6)||!render(0,&full)||!render(1,&clipped)||
     clipped>=full||!render(2,&wall)||wall||!render(3,&fallback))return 1;
 #ifdef DM1_ITEM_RENDER_GL

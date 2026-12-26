@@ -8166,7 +8166,7 @@ overlap and occlusion. Rounded source-derived volumes remain approximations.
 
 ## Modern floor item models
 
-Supply reviewed static item GLBs and register their PC34 type/subtype identities.
-The catalog is empty, so live floor items retain source sprites. Verify actual
-models in Modern gameplay for overlapping items, walls and creatures after
-registration. Inventory and held-item 3D presentation remain open.
+The chest is registered. Supply and review additional static item GLBs for
+other PC34 type/subtype identities. Verify actual models in Modern gameplay
+for overlapping items, walls and creatures. Inventory and held-item 3D
+presentation remain open.

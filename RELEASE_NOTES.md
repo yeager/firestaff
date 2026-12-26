@@ -15,6 +15,9 @@
   a projected Tripo texture and an interpreted attack pose. Matched encounter
   parity remains under review.
 
+- Add a Tripo-derived Modern DM1 floor chest with source occlusion and sprite fallback for unregistered items.
+
+
 - Reproject articulated Modern DM1 creature poses for temporal antialiasing
   and motion blur on CPU and GPU.
 
