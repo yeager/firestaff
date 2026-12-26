@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Add opt-in source-driven local lighting with bounded physical attenuation and
+  soft shadows. An original-media torch probe verifies the controlled scene.
+
 - Add an opt-in GPU Mummy silhouette extrusion for the original PC34 T447
   pose. Its source mask and CPU fallback are verified. Other poses retain
   the existing presentation.
