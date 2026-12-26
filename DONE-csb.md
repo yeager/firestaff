@@ -10735,12 +10735,24 @@ A controlled Tsugaru comparison at map 0, (9,0), direction 2 left
 376 of 30,464 viewport pixels different before correcting F31 wall draw
 order. F0128 interleaves the extra lateral walls with each depth. Drawing
 those walls in that order removed the difference. Five matched Tsugaru
-poses now have zero differing viewport pixels after a fitted grayscale
-mapping, including turns and a sideways step. These probes use source-state
-poses and a fitted palette. They do not establish full color or live
-gameplay parity. Non-wall extra squares retain their existing handoff.
+poses now have zero differing viewport pixels, including turns and a
+sideways step. An RGB comparison derived the mapping from
+UTILE.EXP's LIGHT0 palette by shifting each
+six-bit component right by two and multiplying by 17. All five poses
+matched in RGB using that conversion. The poses use only indices
+0, 1, 2, 12, 13 and 15. This controlled comparison does not establish
+other light levels, colored scenes or live gameplay parity. Non-wall
+extra squares retain their existing handoff.
 The broader packed startup test also fails at GAME/Enter on the unchanged
 baseline in this environment.
+
+The local comparison tool `tools/compare_csb_fmtowns_viewport.py` reads
+the palette from a supplied F31 executable and compares a 224x136 raw
+index buffer with a Tsugaru screenshot. Its default crop is (0,106) at
+2x scale. It reports the mismatch bounds and exits with status 1 on a
+difference. The comparison uses the upper four bits of each RGB6
+component for the screenshot conversion. All five captured poses passed,
+and changing one index produced one reported mismatch.
 
 ## CSB Modern double-bit axe
 
