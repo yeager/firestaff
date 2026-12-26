@@ -8128,3 +8128,13 @@ their actual doors to map5 (25,12,N) at T31806. The next timed clock and
 teleporter Solid-key route failed. Campaign completion remains unverified.
 This targeted comparison used the retained libraries and individually rebuilt
 current game-view and receipt-gate objects.
+
+## PC34 timed Solid and Corn
+
+The normal-resource original-media replay shares actual carried weight to
+reach a two-tick step cadence, crosses both live pad windows and collects the
+original Solid178 at T31854. The genuine Solid stops the clock and the
+original Corn2890 feeds the exhausted fighter at T31887. The subsequent
+western stair route encounters a fatal native attack at T31934. Map6
+arrival and campaign completion remain unverified. This check uses retained
+libraries with individually rebuilt current game-view and receipt-gate objects.
