@@ -2131,6 +2131,35 @@ static int probe_legal_mummy_retreat(M11_GameViewState* state,
                    receipt.graphicsId, receipt.destinationX,
                    receipt.destinationY, width, height, receipt.mirrored,
                    receipt.paletteChecksum, opaque, matching);
+            if (getenv("FIRESTAFF_DM1_T448_WALL_WRITER_PROBE")) {
+                unsigned char writers[224u * 136u];
+                unsigned wallDifferent = 0, wallSame = 0, creature = 0;
+                unsigned unknown = 0;
+                if (!M11_GameView_CopyDm1CreatureWallWriters(
+                        state, writers, sizeof(writers))) return 0;
+                for (int sy = 0; sy < (int)height; ++sy)
+                    for (int sx = 0; sx < (int)width; ++sx) {
+                        size_t local = ((size_t)sy * width + (size_t)sx) * 4u;
+                        size_t target = (size_t)(receipt.destinationY + sy) *
+                            320u + (size_t)(receipt.destinationX + sx);
+                        size_t owner = (size_t)(receipt.destinationY - 33 + sy) *
+                            224u + (size_t)(receipt.destinationX + sx);
+                        if (!sprite[local + 3u]) continue;
+                        if (writers[owner] == 1u) {
+                            if (memcmp(sprite + local, rgb[frame[target]], 3u))
+                                ++wallDifferent;
+                            else ++wallSame;
+                        } else if (writers[owner] == 2u) ++creature;
+                        else ++unknown;
+                    }
+                printf("T448_WALL_WRITERS wall_different=%u wall_same=%u "
+                       "creature=%u unknown=%u\n", wallDifferent,
+                       wallSame, creature, unknown);
+                /* The later wall writes every opaque G613 pixel. Palette
+                 * equality hides 970 writes in an RGB-only comparison. */
+                return wallDifferent == 910u && wallSame == 970u &&
+                    creature == 0u && unknown == 0u;
+            }
             if (getenv("FIRESTAFF_DM1_MUMMY_MESH_RETREAT_GPU_PROBE")) {
                 int rawOk = state->world.gameTick == 448u &&
                     state->world.party.mapX == 5 &&

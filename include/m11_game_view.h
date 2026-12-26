@@ -4071,6 +4071,10 @@ int M11_GameView_CopyDm1CreatureDrawFinalIndexStatus(
     const M11_GameViewState* state, unsigned int ordinal,
     unsigned char* status, unsigned int capacity,
     unsigned int* outWidth, unsigned int* outHeight);
+/* Diagnostic final F0115 creature (2) or later F0104 wall (1) writer. */
+int M11_GameView_CopyDm1CreatureWallWriters(
+    const M11_GameViewState* state, unsigned char* writers,
+    unsigned int capacity);
 
 void M11_GameView_GetDm1CreatureHostPresentationReceipt(
     M11_Dm1CreatureHostPresentationReceipt* outReceipt);
