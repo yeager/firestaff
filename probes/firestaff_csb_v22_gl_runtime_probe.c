@@ -4696,14 +4696,17 @@ int main(int argc, char **argv)
         if (valid && csb_v22_gl_viewport_draw(&viewport, profile, runtime,
             initial_palette, view_projection, second, pixels, WIDTH * 4, &viewport_quads))
             valid = 0;
-        /* F0116/F0117 compose the two inner D3 side masks before nearer squares. */
+        /* F0116/F0117/F0118 compose the three inner D3 masks before nearer squares. */
         for (int i = 0; i < 16; ++i) dungeon.raw_data[offsets[i]] = 0x20u;
         valid = valid && csb_v22_gl_viewport_draw(&viewport, profile, runtime,
             initial_palette, view_projection, first, pixels, WIDTH * 4, &viewport_quads);
-        for (int side = 0; valid && side < 2; ++side) {
-            dungeon.raw_data[offsets[12 + side]] = 0xacu;
+        const int order[] = {12, 13, 11};
+        for (int part = 0; valid && part < 3; ++part) {
+            int square = order[part];
+            int side = square == 11 ? 0 : square == 12 ? -1 : 1;
+            dungeon.raw_data[offsets[square]] = 0xacu;
             valid = csb_v22_fmtowns_d3_field_fill(graphics, graphics_size,
-                (const uint8_t (*)[3])palette, 0, side ? 1 : -1,
+                (const uint8_t (*)[3])palette, 0, side,
                 (int)((runtime->tick_count >> 1) & 1u),
                 (int)(runtime->tick_count & 31u), field, 224u * 136u * 4u);
             if (valid) for (int y = 0; y < HEIGHT; ++y)
@@ -4730,7 +4733,7 @@ int main(int argc, char **argv)
         runtime->party_y = saved_y;
         free(field);
         if (!valid) goto cleanup;
-        puts("CSB V2.2 D2/D3 outer teleporters: source masks and mirrored zones exact, paired D2/D3 outer and D3 sides exact");
+        puts("CSB V2.2 D2/D3 outer teleporters: source masks and mirrored zones exact, paired D2/D3 outer and combined D3 inner exact");
     }
     {
         int level = runtime->current_level;

@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Compose combined inner D3 CSB teleporters in source order for clear
+  foreground corridors, verified with original-media GPU probes.
+
 - Compose paired D3 side teleporters in the guarded CSB F31 3D viewport.
   Original-media GPU checks cover clear foreground corridors.
 

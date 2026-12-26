@@ -1,3 +1,11 @@
+## CSB combined inner D3 teleporters
+
+F31 3D composes D3L, D3R and D3C in F0116/F0117/F0118 order when
+foreground corridors are clear. The original-media GPU probe passed in
+English and Japanese, including rejection of a nearer wall. English also
+passed under Mesa. Mixed field types, exact RNG cadence and foreground
+occlusion remain open.
+
 ## CSB paired inner D3 side teleporters
 
 F31 3D now composites D3L and D3R in F0116/F0117 order when the

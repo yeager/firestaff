@@ -979,7 +979,7 @@ int csb_v22_gl_viewport_draw(
     int d2c_teleporter, d2c_fluxcage = 0;
     int d2_side_teleporter = 0, d2_side_fluxcage = 0;
     int d3_teleporter = 0, d3_fluxcage = 0;
-    int d3_outer_pair = 0, d3_side_pair = 0;
+    int d3_outer_pair = 0, d3_inner_mask = 0;
     int d2_outer_teleporters = 0; /* Bits 0 and 1 select D2L2 and D2R2. */
     CSB_V22_GLActorDraw actor_draws[CSB_V22_GL_MAX_ACTORS];
     CSB_V22_LiveMaterialF31 *next = NULL;
@@ -1248,8 +1248,9 @@ int csb_v22_gl_viewport_draw(
                 if (d3_fluxcage) return reject_frame(state);
                 if (d3_teleporter == 14 && square == 15)
                     d3_outer_pair = 1;
-                else if (d3_teleporter == 12 && square == 13)
-                    d3_side_pair = 1;
+                else if (d3_teleporter <= 13 && square <= 13)
+                    d3_inner_mask |= (1 << (d3_teleporter - 11)) |
+                                     (1 << (square - 11));
                 else return reject_frame(state);
             } else {
                 d3_teleporter = square;
@@ -1264,12 +1265,12 @@ int csb_v22_gl_viewport_draw(
         /* F0116-F0118 precede all nearer squares. */
         for (int i = 0; i <= (square >= 14 ? 15 : 13); ++i)
             if (i != square && !(d3_outer_pair && i == 15) &&
-                !(d3_side_pair && i == 13) &&
+                !(i >= 11 && i <= 13 && (d3_inner_mask & (1 << (i - 11)))) &&
                 snapshot.cells[i].square_type != 1)
                 return reject_frame(state);
         for (int i = 0; i < drawable_things.count; ++i)
             if (drawable_things.items[i].view_square < (square >= 14 ? 16 : 14) &&
-                (d3_outer_pair || d3_side_pair ||
+                (d3_outer_pair || d3_inner_mask ||
                  drawable_things.items[i].view_square != square))
                 return reject_frame(state);
         if (d0c_count || d0c_teleporter || d0_side_teleporter || d0_side_fluxcage ||
@@ -1295,7 +1296,8 @@ int csb_v22_gl_viewport_draw(
                  (d2_side_teleporter && current_quad->source_square == d2_side_teleporter) ||
                  (d3_teleporter && current_quad->source_square == d3_teleporter) ||
                  (d3_outer_pair && current_quad->source_square == 15) ||
-                 (d3_side_pair && current_quad->source_square == 13) ||
+                 (current_quad->source_square >= 11 && current_quad->source_square <= 13 &&
+                  (d3_inner_mask & (1 << (current_quad->source_square - 11)))) ||
                  (current_quad->source_square >= 9 && current_quad->source_square <= 10 &&
                   (d2_outer_teleporters & (1 << (current_quad->source_square - 9))))))
                 continue;
@@ -1322,31 +1324,36 @@ int csb_v22_gl_viewport_draw(
                 if (state->d0c_pattern[pixel + 3u])
                     memcpy(state->d0c_overlay + pixel, state->d0c_pattern + pixel, 4u);
         }
-        if (d3_outer_pair || d3_side_pair) {
-            /* F0676/F0677 and F0116/F0117 compose their respective
-             * masks in source order. The foreground is guarded above. */
-            for (int side = 0; side < 2; ++side) {
-                int valid = d3_outer_pair
+        if (d3_outer_pair || d3_inner_mask) {
+            /* F0676/F0677 draw outer fields left then right. F0116,
+             * F0117 and F0118 draw inner fields left, right, center.
+             * The foreground is guarded above. */
+            static const int inner_order[] = {12, 13, 11};
+            for (int part = 0; part < (d3_outer_pair ? 2 : 3); ++part) {
+                int square = inner_order[part];
+                int side = d3_outer_pair ? (part ? 1 : -1)
+                    : square == 11 ? 0 : square == 12 ? -1 : 1;
+                int valid;
+                if (!d3_outer_pair && !(d3_inner_mask & (1 << (square - 11))))
+                    continue;
+                valid = d3_outer_pair
                     ? csb_v22_fmtowns_outer_field_fill(
                         graphics, graphics_size, (const uint8_t (*)[3])palette,
-                        3, 0, side ? 1 : -1,
-                        (int)((runtime->tick_count >> 1) & 1u),
+                        3, 0, side, (int)((runtime->tick_count >> 1) & 1u),
                         (int)(runtime->tick_count & 31u),
                         state->d0c_pattern, 224u * 136u * 4u)
                     : csb_v22_fmtowns_d3_field_fill(
                         graphics, graphics_size, (const uint8_t (*)[3])palette,
-                        0, side ? 1 : -1,
-                        (int)((runtime->tick_count >> 1) & 1u),
+                        0, side, (int)((runtime->tick_count >> 1) & 1u),
                         (int)(runtime->tick_count & 31u),
                         state->d0c_pattern, 224u * 136u * 4u);
-                if (!valid)
-                    return reject_frame(state);
+                if (!valid) return reject_frame(state);
                 for (size_t pixel = 0; pixel < 224u * 136u * 4u; pixel += 4u)
                     if (state->d0c_pattern[pixel + 3u])
                         memcpy(state->d0c_overlay + pixel, state->d0c_pattern + pixel, 4u);
             }
         }
-        if (!d3_outer_pair && !d3_side_pair && (d3_fluxcage || d3_teleporter)) {
+        if (!d3_outer_pair && !d3_inner_mask && (d3_fluxcage || d3_teleporter)) {
             int square = d3_fluxcage ? d3_fluxcage : d3_teleporter;
             int side = square == 11 ? 0 : square == 12 || square == 14 ? -1 : 1;
             if (d3_fluxcage &&
