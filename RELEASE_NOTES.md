@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Add an opt-in CSB V2.2 OpenGL preview of the shared dungeon PBR study.
+  Original presentation and source cutouts remain unchanged.
+
 - Add an offline DM2 V2.2 cavern material study with original generated
   source images and reproducible local PBR exports. It is not wired to the
   playable renderer.

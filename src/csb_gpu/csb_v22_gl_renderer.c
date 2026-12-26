@@ -3,6 +3,7 @@
 #define GL_GLEXT_PROTOTYPES
 #include <GL/gl.h>
 #include <GL/glext.h>
+#include <SDL3/SDL.h>
 
 #include "csb_v22_gl_renderer.h"
 #include "csb_v22_actor_detail.h"
@@ -10,15 +11,17 @@
 
 #include <math.h>
 #include <stdlib.h>
+#include <stdio.h>
 #include <string.h>
 
 #define CSB_V22_GL_ACTOR_MAX_RGBA_BYTES (160u * 112u * 4u)
 #define CSB_V22_ENV_CACHE_SLOTS 4
-#define CSB_V22_HOST_TEXTURE_UNITS 5
+#define CSB_V22_HOST_TEXTURE_UNITS 8
 
 typedef struct CSB_V22_GLHostBindings {
     GLint program, vao, array_buffer, active_texture;
     GLint texture_2d[CSB_V22_HOST_TEXTURE_UNITS];
+    GLint texture_array[CSB_V22_HOST_TEXTURE_UNITS];
 } CSB_V22_GLHostBindings;
 
 static void capture_host_bindings(CSB_V22_GLHostBindings *host)
@@ -31,6 +34,7 @@ static void capture_host_bindings(CSB_V22_GLHostBindings *host)
     for (unit = 0; unit < CSB_V22_HOST_TEXTURE_UNITS; ++unit) {
         glActiveTexture(GL_TEXTURE0 + unit);
         glGetIntegerv(GL_TEXTURE_BINDING_2D, &host->texture_2d[unit]);
+        glGetIntegerv(GL_TEXTURE_BINDING_2D_ARRAY, &host->texture_array[unit]);
     }
     glActiveTexture(host->active_texture);
 }
@@ -41,6 +45,7 @@ static void restore_host_bindings(const CSB_V22_GLHostBindings *host)
     for (unit = 0; unit < CSB_V22_HOST_TEXTURE_UNITS; ++unit) {
         glActiveTexture(GL_TEXTURE0 + unit);
         glBindTexture(GL_TEXTURE_2D, (GLuint)host->texture_2d[unit]);
+        glBindTexture(GL_TEXTURE_2D_ARRAY, (GLuint)host->texture_array[unit]);
     }
     glActiveTexture(host->active_texture);
     glUseProgram((GLuint)host->program);
@@ -77,6 +82,9 @@ typedef struct CSB_V22_GLState {
     GLuint scene_program, temporal_program, display_program;
     GLuint vao, vbo;
     GLuint albedo, detail, environment, irradiance, brdf_lut;
+    GLuint shared_maps[3];
+    GLfloat shared_rects[5][4];
+    int shared_ready;
     CSB_V22_GLActorTexture actor_textures[CSB_V22_GL_MAX_ACTORS];
     uint64_t actor_texture_epoch, actor_texture_uploads;
     GLuint hdr_fbo, hdr_color, hdr_depth, motion_color;
@@ -112,6 +120,8 @@ static const char scene_fragment_source[] =
     "uniform sampler2D environment_map;\n"
     "uniform sampler2D diffuse_irradiance;\n"
     "uniform sampler2D brdf_lut;\n"
+    "uniform sampler2DArray shared_color,shared_normal,shared_orm;\n"
+    "uniform vec4 shared_rects[5]; uniform int shared_enabled;\n"
     "uniform float atmosphere_density,reflection_blur,diffuse_ibl_strength,integrated_reflection;\n"
     "uniform mat4 previous_view_projection; uniform vec2 previous_jitter;\n"
     "uniform vec3 previous_world_offset;\n"
@@ -124,6 +134,15 @@ static const char scene_fragment_source[] =
     "if(source.a<0.5)discard;\n"
     "vec3 albedo=source.rgb;\n"
     "vec4 detail=texture(detail_atlas,uv);\n"
+    "float metal=0.0,ao=1.0;\n"
+    "if(shared_enabled!=0){for(int i=0;i<5;i++){vec4 r=shared_rects[i];"
+    "if(all(greaterThanEqual(uv,r.xy))&&all(lessThanEqual(uv,r.zw))){"
+    "vec2 p=(uv-r.xy)/max(r.zw-r.xy,vec2(0.000001));"
+    "float layer=i==4?3.0:float(i);"
+    "albedo=texture(shared_color,vec3(p,layer)).rgb;"
+    "vec3 orm=texture(shared_orm,vec3(p,layer)).rgb;"
+    "detail=vec4(texture(shared_normal,vec3(p,layer)).rgb,orm.g);"
+    "ao=orm.r;metal=orm.b;break;}}}\n"
     "vec3 n0=normalize(world_normal);\n"
     "vec3 dpdx=dFdx(world_pos),dpdy=dFdy(world_pos);\n"
     "vec2 dudx=dFdx(uv),dudy=dFdy(uv);\n"
@@ -144,16 +163,17 @@ static const char scene_fragment_source[] =
     "float d=a2/(pi*denom*denom);\n"
     "float k=(rough+1.0)*(rough+1.0)/8.0;\n"
     "float g=(nl/(nl*(1.0-k)+k))*(nv/(nv*(1.0-k)+k));\n"
-    "vec3 f=vec3(0.04)+(vec3(1.0)-vec3(0.04))*pow(1.0-vh,5.0);\n"
+    "vec3 f0=mix(vec3(0.04),albedo,metal);"
+    "vec3 f=f0+(vec3(1.0)-f0)*pow(1.0-vh,5.0);\n"
     "vec3 spec=d*g*f/max(4.0*nl*nv,0.001);\n"
-    "vec3 radiance=(albedo*(vec3(1.0)-f)/pi+spec)*nl*5.0;\n"
-    "radiance+=albedo*0.12;\n"
+    "vec3 radiance=(albedo*(1.0-metal)*(vec3(1.0)-f)/pi+spec)*nl*5.0;\n"
+    "radiance+=albedo*(1.0-metal)*0.12*ao;\n"
     "vec3 env_d=texture(diffuse_irradiance,env_uv(n)).rgb;\n"
     "vec3 env_s=textureLod(environment_map,env_uv(reflect(-v,n)),"
     "rough*5.0*reflection_blur).rgb;\n"
     "vec2 brdf=texture(brdf_lut,vec2(nv,rough)).rg;\n"
-    "vec3 env_f=mix(f,vec3(0.04)*brdf.x+brdf.y,integrated_reflection);\n"
-    "radiance+=albedo*0.96*env_d*diffuse_ibl_strength+"
+    "vec3 env_f=mix(f,f0*brdf.x+brdf.y,integrated_reflection);\n"
+    "radiance+=albedo*(1.0-metal)*0.96*env_d*diffuse_ibl_strength*ao+"
     "env_f*env_s;\n"
     "if(actor_contact_count>0&&world_pos.y<0.015&&n0.y>0.85){"
     "float shade=0.0;"
@@ -310,6 +330,131 @@ static GLuint link_program(const char *vertex, const char *fragment)
     return program;
 }
 
+/* Read only the bounded, generated 2048px study. The runtime samples a
+ * 1024px version to limit the cost of the three mipmapped texture arrays. */
+static SDL_Surface *shared_map_surface(const char *directory, const char *name,
+                                       const char *channel)
+{
+    char path[2048];
+    uint8_t header[24];
+    FILE *file;
+    long length;
+    SDL_Surface *source, *scaled;
+    int n = snprintf(path, sizeof(path), "%s/%s_%s.png", directory, name, channel);
+    if (n < 0 || (size_t)n >= sizeof(path) || !(file = fopen(path, "rb")))
+        return NULL;
+    if (fseek(file, 0, SEEK_END) || (length = ftell(file)) < 24 ||
+        length > 16 * 1024 * 1024 || fseek(file, 0, SEEK_SET) ||
+        fread(header, 1, sizeof(header), file) != sizeof(header)) {
+        fclose(file);
+        return NULL;
+    }
+    fclose(file);
+    if (memcmp(header, "\x89PNG\r\n\x1a\n", 8) ||
+        memcmp(header + 12, "IHDR", 4) ||
+        memcmp(header + 16, "\0\0\x08\0\0\0\x08\0", 8)) return NULL;
+    source = SDL_LoadPNG(path);
+    if (!source) return NULL;
+    scaled = SDL_CreateSurface(1024, 1024, SDL_PIXELFORMAT_RGBA32);
+    if (!scaled || !SDL_SetSurfaceBlendMode(source, SDL_BLENDMODE_NONE) ||
+        !SDL_BlitSurfaceScaled(source, NULL, scaled, NULL, SDL_SCALEMODE_LINEAR)) {
+        SDL_DestroySurface(scaled);
+        SDL_DestroySurface(source);
+        return NULL;
+    }
+    SDL_DestroySurface(source);
+    return scaled;
+}
+
+int csb_v22_gl_renderer_load_shared_dungeon(
+    CSB_V22_GLRenderer *renderer, const char *directory,
+    const CSB_V22_AtlasRect rects[CSB_V22_F31_SURFACE_COUNT])
+{
+    static const char *names[] = {"floor", "ceiling", "wall", "iron-door"};
+    static const char *channels[] = {"basecolor", "normal_opengl", "orm"};
+    static const int surfaces[] = {CSB_V22_F31_FLOOR_SET0,
+        CSB_V22_F31_CEILING_SET0, CSB_V22_F31_WALL_D1C_SET0,
+        CSB_V22_F31_DOOR_D1C_SET0, CSB_V22_F31_DOOR_DESTROYED_D1C_SET0};
+    CSB_V22_GLState *state;
+    CSB_V22_GLHostBindings host;
+    GLuint maps[3] = {0};
+    GLfloat bounds[5][4];
+    GLint alignment, row_length, skip_rows, skip_pixels, unpack_buffer;
+    int ok = 0;
+    if (!renderer || !(state = (CSB_V22_GLState *)renderer->state) ||
+        !directory || !directory[0] || !rects) return 0;
+    for (int i = 0; i < 5; ++i) {
+        const CSB_V22_AtlasRect *r = &rects[surfaces[i]];
+        if (!(r->u0 >= 0 && r->v0 >= 0 && r->u1 > r->u0 &&
+              r->v1 > r->v0 && r->u1 <= 1 && r->v1 <= 1)) return 0;
+        bounds[i][0] = r->u0;
+        bounds[i][1] = r->v0;
+        bounds[i][2] = r->u1;
+        bounds[i][3] = r->v1;
+    }
+    capture_host_bindings(&host);
+    glGetIntegerv(GL_UNPACK_ALIGNMENT, &alignment);
+    glGetIntegerv(GL_UNPACK_ROW_LENGTH, &row_length);
+    glGetIntegerv(GL_UNPACK_SKIP_ROWS, &skip_rows);
+    glGetIntegerv(GL_UNPACK_SKIP_PIXELS, &skip_pixels);
+    glGetIntegerv(GL_PIXEL_UNPACK_BUFFER_BINDING, &unpack_buffer);
+    glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+    glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
+    glPixelStorei(GL_UNPACK_SKIP_ROWS, 0);
+    glPixelStorei(GL_UNPACK_SKIP_PIXELS, 0);
+    glGenTextures(3, maps);
+    for (int channel = 0; channel < 3; ++channel) {
+        glActiveTexture(GL_TEXTURE0 + 5 + channel);
+        glBindTexture(GL_TEXTURE_2D_ARRAY, maps[channel]);
+        glTexImage3D(GL_TEXTURE_2D_ARRAY, 0,
+            channel == 0 ? GL_SRGB8_ALPHA8 : GL_RGBA8,
+            1024, 1024, 4, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
+        glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER,
+                        GL_LINEAR_MIPMAP_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_S, GL_REPEAT);
+        glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_T, GL_REPEAT);
+        for (int layer = 0; layer < 4; ++layer) {
+            SDL_Surface *image = shared_map_surface(directory, names[layer],
+                                                     channels[channel]);
+            if (!image) goto cleanup;
+            glPixelStorei(GL_UNPACK_ROW_LENGTH, image->pitch / 4);
+            glTexSubImage3D(GL_TEXTURE_2D_ARRAY, 0, 0, 0, layer,
+                1024, 1024, 1, GL_RGBA, GL_UNSIGNED_BYTE, image->pixels);
+            SDL_DestroySurface(image);
+        }
+        glGenerateMipmap(GL_TEXTURE_2D_ARRAY);
+    }
+    if (glGetError() != GL_NO_ERROR) goto cleanup;
+    glDeleteTextures(3, state->shared_maps);
+    memcpy(state->shared_maps, maps, sizeof(maps));
+    memcpy(state->shared_rects, bounds, sizeof(bounds));
+    state->shared_ready = 1;
+    state->history_valid = 0;
+    memset(maps, 0, sizeof(maps));
+    ok = 1;
+cleanup:
+    glDeleteTextures(3, maps);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, alignment);
+    glPixelStorei(GL_UNPACK_ROW_LENGTH, row_length);
+    glPixelStorei(GL_UNPACK_SKIP_ROWS, skip_rows);
+    glPixelStorei(GL_UNPACK_SKIP_PIXELS, skip_pixels);
+    glBindBuffer(GL_PIXEL_UNPACK_BUFFER, (GLuint)unpack_buffer);
+    restore_host_bindings(&host);
+    return ok;
+}
+
+void csb_v22_gl_renderer_unload_shared_dungeon(CSB_V22_GLRenderer *renderer)
+{
+    CSB_V22_GLState *state = renderer ? (CSB_V22_GLState *)renderer->state : NULL;
+    if (!state || !state->shared_ready) return;
+    glDeleteTextures(3, state->shared_maps);
+    memset(state->shared_maps, 0, sizeof(state->shared_maps));
+    state->shared_ready = 0;
+    state->history_valid = 0;
+}
+
 void csb_v22_gl_renderer_destroy(CSB_V22_GLRenderer *renderer)
 {
     CSB_V22_GLState *state;
@@ -324,6 +469,7 @@ void csb_v22_gl_renderer_destroy(CSB_V22_GLRenderer *renderer)
     if (state->environment) glDeleteTextures(1, &state->environment);
     if (state->irradiance) glDeleteTextures(1, &state->irradiance);
     if (state->brdf_lut) glDeleteTextures(1, &state->brdf_lut);
+    glDeleteTextures(3, state->shared_maps);
     for (int i = 0; i < CSB_V22_GL_MAX_ACTORS; ++i) {
         if (state->actor_textures[i].id)
             glDeleteTextures(1, &state->actor_textures[i].id);
@@ -1167,12 +1313,24 @@ static int draw_internal(
     glBindTexture(GL_TEXTURE_2D, state->irradiance);
     glActiveTexture(GL_TEXTURE4);
     glBindTexture(GL_TEXTURE_2D, state->brdf_lut);
+    for (int channel = 0; channel < 3; ++channel) {
+        glActiveTexture(GL_TEXTURE5 + channel);
+        glBindTexture(GL_TEXTURE_2D_ARRAY, state->shared_maps[channel]);
+    }
     glUniform1i(glGetUniformLocation(state->scene_program, "albedo_atlas"), 0);
     glUniform1i(glGetUniformLocation(state->scene_program, "detail_atlas"), 1);
     glUniform1i(glGetUniformLocation(state->scene_program, "environment_map"), 2);
     glUniform1i(glGetUniformLocation(state->scene_program,
                                     "diffuse_irradiance"), 3);
     glUniform1i(glGetUniformLocation(state->scene_program, "brdf_lut"), 4);
+    glUniform1i(glGetUniformLocation(state->scene_program, "shared_color"), 5);
+    glUniform1i(glGetUniformLocation(state->scene_program, "shared_normal"), 6);
+    glUniform1i(glGetUniformLocation(state->scene_program, "shared_orm"), 7);
+    glUniform1i(glGetUniformLocation(state->scene_program, "shared_enabled"),
+                state->shared_ready);
+    if (state->shared_ready)
+        glUniform4fv(glGetUniformLocation(state->scene_program, "shared_rects"),
+                     5, &state->shared_rects[0][0]);
     glUniform1f(glGetUniformLocation(state->scene_program,
                                     "atmosphere_density"),
                 state->atmosphere_density);
@@ -1209,6 +1367,8 @@ static int draw_internal(
     for (actor_index = 0; actor_index < actor_count; ++actor_index) {
         const CSB_V22_GLActorDraw *actor = &actors[actor_index];
         GLuint actor_texture, actor_detail;
+        /* Actor UVs address their own source texture, never the atlas. */
+        glUniform1i(glGetUniformLocation(state->scene_program, "shared_enabled"), 0);
         /* ReDMCSB DUNVIEW.C F0115:5319-5394 chooses the source actor
          * aspect. Use the same scene BRDF, depth and HDR target as walls. */
         glActiveTexture(GL_TEXTURE0);

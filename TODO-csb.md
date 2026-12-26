@@ -4156,3 +4156,10 @@ natural runtime event and a matched emulator capture before claiming parity.
   The isolated GPU path now accepts the source endgame suppression flag.
   Wire it to the live M11 owner and verify original render RNG phase
   against matched emulator frames.
+
+## Shared CSB dungeon PBR preview
+
+Review the opt-in shared material study during interactive F31 gameplay.
+Calibrate UV scale, seams and lighting across wall, ceiling, floor and door
+surfaces before considering a default Modern rollout. Actors and fields
+still use source-derived materials.

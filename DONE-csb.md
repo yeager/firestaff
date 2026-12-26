@@ -9938,3 +9938,16 @@ The focused original-media GL probe passed with F31 English and Japanese
 data and with Mesa. Its field comparisons exercise the scaled output.
 This changes overlay traversal only. Matched emulator timing and full
 interactive parity remain open.
+
+## CSB shared dungeon PBR preview
+
+The Linux GL viewport can opt into the shared dungeon study for floor,
+ceiling, wall and door surfaces. The source cutout alpha remains in use.
+The loader uses 1024px mipmapped layers from the 2048px exports. A failed
+load retains the previous materials. See
+`docs/csb/SHARED_DUNGEON_PBR_PREVIEW.md` for the opt-in and test controls.
+
+The original-media GL probe passed for F31 English and Japanese and on
+Mesa. It verifies a changed frame, failed-load retention and byte-exact
+source restoration. A private rendered capture was inspected. Full
+interactive visual review and material scale calibration remain open.

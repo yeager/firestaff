@@ -15,6 +15,7 @@
 
 #include <stdlib.h>
 #include <string.h>
+#include <SDL3/SDL.h>
 
 #define CSB_V22_VIEWPORT_CREATURE_ASPECTS 252
 #define CSB_V22_VIEWPORT_MATERIAL_CACHE_SLOTS 4
@@ -255,6 +256,17 @@ int csb_v22_gl_viewport_open(
             environment, CSB_V22_ENV_FLOATS)) {
         csb_v22_gl_viewport_close(viewport);
         return 0;
+    }
+    /* Explicit developer preview. Original mode and missing/incomplete packs
+     * keep the source-derived material path. */
+    {
+        const char *maps = getenv("FIRESTAFF_CSB_PBR_DIR");
+        if (maps && maps[0] &&
+            !csb_v22_gl_renderer_load_shared_dungeon(
+                &state->renderer, maps,
+                state->material_cache[0].material->rects))
+            SDL_LogWarn(SDL_LOG_CATEGORY_RENDER,
+                        "Could not load CSB shared PBR maps; using source materials.");
     }
     memcpy(state->material_cache[0].palette_rgb6, active_palette_rgb6,
            sizeof(state->material_cache[0].palette_rgb6));
