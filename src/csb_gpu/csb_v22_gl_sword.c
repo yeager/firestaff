@@ -628,3 +628,125 @@ int csb_v22_staff_build(float *vertices, size_t capacity, int *vertex_count)
     *vertex_count = n;
     return n == COUNT;
 }
+
+int csb_v22_morningstar_build(float *vertices, size_t capacity, int *vertex_count)
+{
+    /* F31 532 shows a diagonal haft, a loose chain and a spiked head.
+     * DUNGEON.C G0237 line 126 identifies the Morningstar. */
+    enum { HS = 8, HR = 4, LINKS = 8, LS = 8, LT = 4,
+           SS = 10, SR = 5, SPIKES = 13,
+           COUNT = (HR-1)*HS*6+2*HS*3 + LINKS*LS*LT*6 +
+                   (SR-1)*SS*6+2*SS*3 + SPIKES*4*3 };
+    SwordPoint haft[HR][HS], ball[SR][SS];
+    const float hx[HR] = {-38,-35,-10,-6}, hz[HR] = {6,5.4f,0.2f,-0.6f};
+    const float hr[HR] = {1.25f,1.05f,1.1f,0.8f};
+    const float pi = 3.14159265359f;
+    int n = 0;
+    if (!vertices || !vertex_count || capacity < (size_t)COUNT*8u) return 0;
+    for (int r = 0; r < HR; ++r) for (int s = 0; s < HS; ++s) {
+        float a = 2*pi*s/HS;
+        haft[r][s] = (SwordPoint){hx[r],1.5f+hr[r]*cosf(a),hz[r]+hr[r]*sinf(a)};
+    }
+    for (int r = 0; r < HR-1; ++r) for (int s = 0; s < HS; ++s) {
+        int j = (s+1)%HS;
+        sword_quad(vertices+n*8,haft[r][s],haft[r][j],haft[r+1][j],
+                   haft[r+1][s],r == 1 ? 0 : 1);
+        n += 6;
+    }
+    for (int end = 0; end < 2; ++end) for (int s = 0; s < HS; ++s) {
+        int r = end ? HR-1 : 0, j = (s+1)%HS;
+        sword_triangle(vertices+n*8,(SwordPoint){hx[r],1.5f,hz[r]},
+                       haft[r][end ? s : j],haft[r][end ? j : s],1);
+        n += 3;
+    }
+    for (int link = 0; link < LINKS; ++link) {
+        float t = (link+0.5f)/LINKS, cx = -5.0f+31.0f*t;
+        float cz = -0.6f+5.0f*sinf(pi*t);
+        float slope = 5.0f*pi*cosf(pi*t)/31.0f;
+        float inv = 1.0f/sqrtf(1+slope*slope);
+        float ex = inv, ez = slope*inv;
+        float bx = link%2 ? 0 : -ez, by = link%2 ? 1 : 0;
+        float bz = link%2 ? 0 : ex;
+        /* Cross product of the longitudinal and transverse axes. */
+        float nx = -ez*by, ny = ez*bx-ex*bz, nz = ex*by;
+        SwordPoint p[LS][LT];
+        for (int s = 0; s < LS; ++s) for (int q = 0; q < LT; ++q) {
+            float a = 2*pi*s/LS, b = 2*pi*q/LT;
+            float ca = cosf(a), sa = sinf(a), cb = 0.32f*cosf(b);
+            float sb = 0.32f*sinf(b);
+            float along = (2.05f+cb)*ca, across = (1.15f+cb)*sa;
+            p[s][q] = (SwordPoint){cx+ex*along+bx*across+nx*sb,
+                1.65f+by*across+ny*sb,cz+ez*along+bz*across+nz*sb};
+        }
+        for (int s = 0; s < LS; ++s) for (int q = 0; q < LT; ++q) {
+            int j = (s+1)%LS, k = (q+1)%LT;
+            sword_quad(vertices+n*8,p[s][q],p[j][q],p[j][k],p[s][k],1);
+            n += 6;
+        }
+    }
+    for (int r = 0; r < SR; ++r) for (int s = 0; s < SS; ++s) {
+        float lat = -1.15f+2.3f*r/(SR-1), a = 2*pi*s/SS;
+        float rad = 3.8f*cosf(lat);
+        ball[r][s] = (SwordPoint){30+rad*cosf(a),5.8f+3.8f*sinf(lat),
+                                   -0.6f+rad*sinf(a)};
+    }
+    for (int r = 0; r < SR-1; ++r) for (int s = 0; s < SS; ++s) {
+        int j = (s+1)%SS;
+        sword_quad(vertices+n*8,ball[r][s],ball[r+1][s],ball[r+1][j],
+                   ball[r][j],2);
+        n += 6;
+    }
+    for (int end = 0; end < 2; ++end) for (int s = 0; s < SS; ++s) {
+        int r = end ? SR-1 : 0, j = (s+1)%SS;
+        sword_triangle(vertices+n*8,(SwordPoint){30,5.8f+(end ? 3.8f : -3.8f),-0.6f},
+                       ball[r][end ? j : s],ball[r][end ? s : j],2);
+        n += 3;
+    }
+    for (int s = 0; s < SPIKES; ++s) {
+        float a = s < 8 ? 2*pi*s/8 : 2*pi*(s-8)/4;
+        float dx = s == 12 ? 0 : cosf(a)*(s < 8 ? 1 : 0.7f);
+        float dz = s == 12 ? 0 : sinf(a)*(s < 8 ? 1 : 0.7f);
+        float dy = s < 8 ? 0 : s == 12 ? 1 : 0.7141428f;
+        float len = sqrtf(dx*dx+dy*dy+dz*dz);
+        dx /= len; dy /= len; dz /= len;
+        /* A perpendicular frame for each four-sided spike. */
+        float ux = fabsf(dy) > 0.9f ? 1 : -dz;
+        float uy = 0, uz = fabsf(dy) > 0.9f ? 0 : dx;
+        len = sqrtf(ux*ux+uz*uz); ux /= len; uz /= len;
+        float vx = dy*uz-dz*uy, vy = dz*ux-dx*uz, vz = dx*uy-dy*ux;
+        SwordPoint tip = {30+6.1f*dx,5.8f+6.1f*dy,-0.6f+6.1f*dz};
+        for (int q = 0; q < 4; ++q) {
+            SwordPoint p[2];
+            for (int k = 0; k < 2; ++k) {
+                float b = 2*pi*(q+k)/4, c = 0.7f*cosf(b), d = 0.7f*sinf(b);
+                p[k] = (SwordPoint){30+3.4f*dx+c*ux+d*vx,
+                    5.8f+3.4f*dy+c*uy+d*vy,-0.6f+3.4f*dz+c*uz+d*vz};
+            }
+            sword_triangle(vertices+n*8,p[0],p[1],tip,1);
+            n += 3;
+        }
+    }
+    *vertex_count = n;
+    return n == COUNT;
+}
+
+int csb_v22_morningstar_textures(const uint8_t palette[16][3], uint8_t *color,
+                                 uint8_t *detail, size_t capacity)
+{
+    static const int indices[4] = {5,12,2,13};
+    if (!csb_v22_wood_club_textures(palette, color, detail, capacity)) return 0;
+    for (int y = 0; y < 64; ++y) for (int x = 0; x < 128; ++x) {
+        size_t i = ((size_t)y*128u+x)*4u;
+        int material = x/32;
+        for (int c = 0; c < 3; ++c)
+            color[i+c] = (uint8_t)(palette[indices[material]][c]*255.0f/63.0f+0.5f);
+        if (material == 1 || material == 2) {
+            float dent = sinf(x*1.1f+y*0.7f)*cosf(y*1.3f-x*0.4f);
+            detail[i] = (uint8_t)(128+dent*12);
+            detail[i+1] = (uint8_t)(128+dent*9);
+            detail[i+2] = 254;
+            detail[i+3] = (uint8_t)(105+dent*14);
+        }
+    }
+    return 1;
+}

@@ -4266,3 +4266,6 @@ whether individual identities need distinct Modern geometry.
 
 Review weapon normal and roughness variation in a natural close-up
 encounter, especially material transitions and dominant-plane seams.
+
+Review the Modern Morningstar chain and spikes against F31 bitmap 532
+in a natural encounter.

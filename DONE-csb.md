@@ -10877,3 +10877,16 @@ The local sword test checks nondegenerate UVs on over 95 percent of
 triangles and verifies that each triangle stays in one material band.
 F31E/J hardware and Mesa probes drew all 180 floor objects and checked
 arrow and Slayer direction changes. Close-up material review remains open.
+
+## CSB Modern Morningstar
+
+F31 bitmap 532 is a 77 by 16 Morningstar with a diagonal haft, a
+curved chain and a spiked head. Modern now builds a turned haft,
+alternating chain links and a faceted iron head with individual spikes.
+Wood and iron use separate source-palette material bands.
+
+Local tests check bounds, unit normals and material capacity.
+The original-media CTest checks the bitmap and subtype mapping.
+F31E/J hardware and Mesa probes drew all 180 floor objects and confirmed
+visible Morningstar output. Link spacing and the head shape are
+interpretations. Natural placement and close-up review remain open.

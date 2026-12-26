@@ -342,6 +342,23 @@ int main(void)
     }
     assert(fabsf(staff_left + 0.9f*31.5f/82) < 0.00001f);
     assert(fabsf(staff_right - 0.9f*31.5f/82) < 0.00001f);
+    assert(!csb_v22_morningstar_build(front, 1, &n));
+    assert(csb_v22_morningstar_build(front, capacity, &n) && n == 2184);
+    float morning_left = 0, morning_right = 0;
+    for (int i = 0; i < n; ++i) {
+        const float *v = front+i*8;
+        for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
+        assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
+        morning_left = fminf(morning_left, v[0]);
+        morning_right = fmaxf(morning_right, v[0]);
+        assert(v[1] >= 0);
+    }
+    assert(fabsf(morning_left + 0.9f*38/82) < 0.00001f);
+    assert(morning_right > 0.39f && morning_right < 0.41f);
+    assert(!csb_v22_morningstar_textures(palette, color, detail, 1));
+    assert(csb_v22_morningstar_textures(palette, color, detail,
+                                        CSB_V22_CHEST_TEXTURE_BYTES));
+    assert(detail[32*4+3] >= 91 && detail[32*4+3] <= 119);
     assert(!csb_v22_sword_textures(palette, color, detail, 1));
     assert(csb_v22_sword_textures(palette, color, detail,
                                    CSB_V22_CHEST_TEXTURE_BYTES));

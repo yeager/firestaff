@@ -181,6 +181,13 @@ static int check_edition(const char *graphics_path, const char *executable_path)
                     free(mesh);
                     goto cleanup;
                 }
+                if (type == 5 && subtype == 22 &&
+                    (width != 77 || height != 16 ||
+                     csb_v1_viewport_f0115_first_object_native_graphic_pc34(
+                         type, subtype) != 532)) {
+                    free(mesh);
+                    goto cleanup;
+                }
                 if (type == 10 && subtype >= 9 && subtype <= 23 &&
                     (width != 16 || height != (subtype <= 16 ? 4 : 5))) {
                     free(mesh);
