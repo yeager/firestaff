@@ -4840,6 +4840,17 @@ static int dos_resume_option_mode_fixture(
                         button.destination.y + button.destination.h / 2,
                         DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW)
                     { fprintf(stderr, "sound dialog bank %u click failed\n", bank); goto done; }
+                if (bank == 0u) {
+                    int queued = 0, played = 0;
+                    /* This restored DOS map has no registered 3/8b/6c
+                     * sample. The source queue rejects the preview when
+                     * that row is absent; the level change still commits. */
+                    if (!dm2_v1_runtime_get_sound_option_feedback(
+                            &queued, &played) || queued != -1 || played) {
+                        fputs("effects confirmation queue disposition failed\n", stderr);
+                        goto done;
+                    }
+                }
             }
             {
                 DM2_V1_QueryGdatSummaryImageReceipt summary;

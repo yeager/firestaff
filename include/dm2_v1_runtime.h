@@ -1998,6 +1998,10 @@ int dm2_v1_runtime_get_charsheet_option_mode_mask(uint16_t *out_mask);
 /* SKWINDOS R_5BFB: the two sound-dialog selections are independent. */
 int dm2_v1_runtime_get_sound_modes(uint8_t *a, uint8_t *b);
 int dm2_v1_runtime_set_sound_mode(unsigned int bank, unsigned int value);
+/* Diagnostic for the most recent effects-level confirmation request.
+ * queued is -1 when the source queue rejected the request, 0 when no
+ * queue was available, and 1 when accepted. played reports backend acceptance. */
+int dm2_v1_runtime_get_sound_option_feedback(int *queued, int *played);
 /* Select the living champion at a source-relative formation position as leader. */
 int dm2_v1_runtime_select_leader_at_position(int relative_position);
 /* SKProject DRAW_PLAYER status selection. A negative index closes the

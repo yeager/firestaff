@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- DM2 DOS effects-level selection now requests the source confirmation sound
+  when its sample is registered.
+
 - Add Bob-authored and adapted Modern DM1 creature meshes with gait and strike
   poses, material-specific roughness, normal detail and emission.
 

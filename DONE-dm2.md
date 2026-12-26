@@ -4438,3 +4438,13 @@ silhouette sides using the shared creature mesh builder. The original DOS
 archive test verified 30 admitted dynamic creature images, including mirrored
 frames and out-of-bounds rejection. This verifies mesh preparation only.
 The live DM2 Modern viewport does not yet consume these meshes.
+
+## DOS effects-level confirmation request
+
+The sound dialog now follows SKProject `SKWINDOS/dm2byc.cpp:186-199`:
+effects-level selection requests the 3/8b/6c sample before applying the
+level. Music-level selection does not request that sample. The original-media
+DOS regression verifies the level change and the source queue rejection for
+the restored map where that sample is not registered. This does not establish
+audible playback. The dialog currently uses the party location for the
+source interaction coordinates.

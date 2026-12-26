@@ -254,6 +254,8 @@ struct DM2_V1_RuntimeState {
     int16_t source_next_champion_number;
     uint8_t source_option_mode_a;
     uint8_t source_option_mode_b;
+    int source_sound_option_queued;
+    int source_sound_option_played;
     /* c_tim_proc.cpp 0x47 source globals: savegames1.b_02 and v1e0976. */
     uint8_t source_hero_ench_countdown;
     int16_t source_hero_ench_target;
@@ -7098,6 +7100,8 @@ int dm2_v1_runtime_commit_source_game_load(DM2_V1_BootProfile *boot_profile)
     rt->source_next_champion_number = candidate->source_next_champion_number;
     rt->source_option_mode_a = candidate->source_option_mode_a;
     rt->source_option_mode_b = candidate->source_option_mode_b;
+    rt->source_sound_option_queued = 0;
+    rt->source_sound_option_played = 0;
     rt->sound_queue.master_sfx_volume =
         rt->source_option_mode_a > 7u ? 7 : rt->source_option_mode_a;
     dm2_v1_sound_set_source_sfx_level(rt->sound_queue.master_sfx_volume);
@@ -30983,6 +30987,34 @@ int dm2_v1_runtime_set_sound_mode(unsigned int bank, unsigned int value)
         bank > 1u || value > 7u) return 0;
     /* SKWINDOS/dm2byc.cpp:186-199 and dm2byh.cpp:4702-4717. */
     if (bank == 0u) {
+        DM2_V1_SoundQueueReceipt queued;
+        DM2_V1_SoundPlayReceipt played;
+        rt->source_sound_option_queued = 0;
+        rt->source_sound_option_played = 0;
+        /* R_5BFB requests the preview before R_7E7 applies the new
+         * level. The source uses the current interaction coordinates
+         * v1e0270/272. The dialog currently uses the party location
+         * until the interaction-coordinate owner is bound. */
+        if (rt->sound_queue_ready) {
+            DM2_V1_SoundQueueEnv env = rt->sound_env;
+            env.party_x = (int16_t)dm2_v1_runtime_get_party_x();
+            env.party_y = (int16_t)dm2_v1_runtime_get_party_y();
+            env.facing = (uint16_t)rt->view_dir;
+            memset(&queued, 0, sizeof(queued));
+            rt->source_sound_option_queued = -1;
+            if (dm2_v1_sound_queue_noise_gen1(&rt->sound_queue, 3,
+                    (int8_t)0x8b, 0x6c, 0, 0xc8, env.party_x,
+                    env.party_y, 0, &env, &queued) &&
+                queued.play_sound_requested &&
+                queued.queue_index < DM2_V1_SOUND_POSITIONAL_CAP) {
+                rt->source_sound_option_queued = 1;
+                memset(&played, 0, sizeof(played));
+                (void)dm2_v1_sound_queue_play_sound(&rt->sound_queue,
+                    &rt->sound_queue.positional[queued.queue_index], 1u,
+                    &played);
+                rt->source_sound_option_played = played.played_count != 0;
+            }
+        }
         rt->source_option_mode_a = (uint8_t)value;
         if (rt->sound_queue.sound_enabled) {
             rt->sound_queue.master_sfx_volume = (int)value;
@@ -30992,6 +31024,16 @@ int dm2_v1_runtime_set_sound_mode(unsigned int bank, unsigned int value)
         rt->source_option_mode_b = (uint8_t)value;
         dm2_v1_sound_set_source_music_level(value);
     }
+    return 1;
+}
+
+int dm2_v1_runtime_get_sound_option_feedback(int *queued, int *played)
+{
+    const DM2_V1_RuntimeState *rt = &g_dm2_runtime;
+    if (!queued || !played || !rt->source_party_valid ||
+        !rt->session_snapshot_valid) return 0;
+    *queued = rt->source_sound_option_queued;
+    *played = rt->source_sound_option_played;
     return 1;
 }
 
