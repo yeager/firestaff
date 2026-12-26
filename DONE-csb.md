@@ -1,3 +1,10 @@
+## CSB paired inner D3 side teleporters
+
+F31 3D now composites D3L and D3R in F0116/F0117 order when the
+foreground is clear. The original-media GPU probe passed in English and
+Japanese, with a nearer-wall rejection. English also passed under Mesa.
+Mixed field types and foreground occlusion remain unverified.
+
 ## CSB paired outer D3 teleporters
 
 The F31 3D viewport now composes both outer D3 teleporter masks in

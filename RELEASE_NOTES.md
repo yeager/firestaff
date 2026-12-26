@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Compose paired D3 side teleporters in the guarded CSB F31 3D viewport.
+  Original-media GPU checks cover clear foreground corridors.
+
 - Compose paired outer D3 CSB teleporter fields in the guarded F31 3D
   viewport. Original-media GPU checks cover empty foreground corridors.
 

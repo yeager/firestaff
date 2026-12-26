@@ -1,7 +1,7 @@
 ## CSB overlapping 3D fields
 
 Extend the guarded F31 field compositor to mixed inner and outer fields
-and nearer objects using the source draw order. Paired outer D3 masks
+and nearer objects using the source draw order. Paired inner side and outer D3 masks
 are verified only with empty foreground corridors. Exact source RNG
 cadence remains open.
 
