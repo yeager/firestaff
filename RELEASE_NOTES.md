@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Restore the Swamp Slime’s five curling siphons and distinct attack lash
+  using the reviewed Tripo mantle and Bob geometry.
+
 - Refine the Modern DM1 Wizard Eye with ten articulated satellite eyes,
   a folding crown and a detailed gray/red iris.
 

@@ -735,7 +735,17 @@ int main(void)
                         !panel || creatures || items || presentSuccess!=before+1){
                         free(large);goto done;
                     }
+                    uint8_t *native=malloc(bytes);
+                    before=presentSuccess;
+                    dm1_modern_backend_register_present_only(render_present_only,&adapter);
+                    int identical=native && M11_Dm1ModernProgressiveComposeAtScale(
+                        &view,indexed,native,bytes,12,&creatures,&items,&panel) &&
+                        panel && !creatures && !items && presentSuccess==before+1 &&
+                        !memcmp(large,native,bytes);
+                    dm1_modern_backend_register_present_only(NULL,NULL);
+                    free(native);
                     free(large);
+                    if(!identical)goto done;
                 }
             }
             dm1_modern_backend_register_materials(NULL,NULL);
