@@ -12,9 +12,11 @@ pixels whose colors were subsequently changed. Equal-valued later writes
 remain ambiguous. CPU and GPU shade the surviving source colors on the
 scene surface and check the resulting material mask before presentation.
 
-The current path admits a wall sensor only when its source draw receipt
-matches. Frames with visible floor items, creatures or projectiles retain
-the original presentation until their overlap ownership is integrated.
+The path admits a wall sensor only when its source draw receipt matches.
+With the general floor, creature or projectile draw bindings enabled,
+co-visible cutouts can be admitted when their opaque pixels are disjoint
+from the wall page. Overlapping pixels and missing draw lists retain
+Classic presentation. Every admitted material mask is checked after rendering.
 Readable inscriptions require the additional
 `FIRESTAFF_DM1_MODERN_WALL_INSCRIPTIONS=1` opt-in. The native G202 wall
 patch and M648 glyph writes are captured with the ornament page. Translated
@@ -32,3 +34,11 @@ This is a bounded visual test and does not establish full dungeon parity.
 
 The static and ornament pages expire when the party pose or game tick changes.
 The original-media pose probe checks stale-page rejection before another draw.
+
+The original-media `m11_dm1_pc34_wall_dynamic_host` regression checks two
+wall/floor views and one wall/creature view. Set
+`FIRESTAFF_DM1_WALL_DYNAMIC_GPU_PROBE=1` for the hidden OpenGL creature
+check or `floor` for the floor check. Both compare exact material masks.
+The GL source-surface path also supplies the virtual boundary wall when a
+corridor meets the edge of the renderer grid, matching ReDMCSB DUNGEON.C
+F0151. Overlapping source cutouts remain guarded.

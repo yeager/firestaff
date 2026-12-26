@@ -11056,3 +11056,13 @@ difference lies within the original mouse cursor's 16×16 viewport box
 `x=130..145, y=82..97`. The viewports match everywhere outside that box.
 This verifies the visible mirror transition under public input, with cursor
 and original guest-state capture still outside the comparison.
+
+## PC34 co-visible wall and dynamic cutouts (2026-12-24)
+
+The opt-in Modern presenter admits disjoint source wall ornament and
+floor/creature cutouts after checking their complete material masks.
+Original PC34 map1 `(1,2,W)` and `(1,3,N)` floor views and `(11,2,S)`
+creature view pass CPU checks. Hidden OpenGL passes the floor and creature
+checks, including a virtual boundary wall at the grid edge. Overlapping
+cutouts and missing source draw lists still fall back to Classic.
+See `docs/dm1/modern_wall_ornaments.md`.

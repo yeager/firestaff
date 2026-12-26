@@ -1142,6 +1142,109 @@ static int probe_multicreature_modern(M11_GameViewState *s)
         !M11_MainLoop_TestPresentDm1ModernScene(s,frame);
 }
 
+/* Co-visible source cutouts can share a frame with ornaments when their
+ * opaque source pixels are disjoint. Both rendered masks remain authoritative. */
+static int probe_wall_dynamic(M11_GameViewState *s)
+{
+    static const int poses[3][3]={{1,2,3},{1,3,0},{11,2,2}};
+    static uint8_t wall[224u*136u*4u], sprite[224u*136u*4u];
+    static uint8_t dynamicMask[224u*136u];
+    static uint16_t ids[448u*272u];
+    const int gpuFloor=getenv("FIRESTAFF_DM1_WALL_DYNAMIC_GPU_PROBE") &&
+        strcmp(getenv("FIRESTAFF_DM1_WALL_DYNAMIC_GPU_PROBE"),"floor")==0;
+    if(!ensure_modern_renderer(s))return 0;
+    for(int pose=0;pose<3;pose++) {
+        const int index=gpuFloor?(pose==0?2:pose==2?0:1):pose;
+        const int creature=index==2;
+        unsigned wallCount=0, dynamicCount=0;
+        s->world.party.mapX=poses[index][0];s->world.party.mapY=poses[index][1];
+        s->world.party.direction=poses[index][2];
+        s->presentationMode=M12_PRESENTATION_V1_ORIGINAL;
+        M11_GameView_Draw(s,frame,320,200);
+        if(!M11_GameView_CopyDm1ModernWallOrnamentsRgba(s,wall,sizeof(wall),&wallCount)||
+           !wallCount)return 0;
+        memset(dynamicMask,0,sizeof(dynamicMask));
+        unsigned count=creature?M11_GameView_GetDm1CreatureDrawCount():
+            M11_GameView_GetDm1FloorItemDrawCount();
+        if(!count)return 0;
+        for(unsigned i=0;i<count;i++) {
+            unsigned w=0,h=0;int x=0,y=0;
+            if(creature) {
+                M11_Dm1CreatureHostPresentationReceipt r={0};
+                if(!M11_GameView_CopyDm1CreatureDrawProjectedRgba(
+                    s,i,&r,sprite,sizeof(sprite),&w,&h))return 0;
+                x=r.destinationX;y=r.destinationY;
+            } else {
+                M11_Dm1FloorItemHostPresentationReceipt r={0};
+                if(!M11_GameView_CopyDm1FloorItemDrawProjectedRgba(
+                    s,i,&r,sprite,sizeof(sprite),&w,&h))return 0;
+                x=r.destinationX;y=r.destinationY;
+            }
+            if(x<0||x>=224||y<33||y>=169||w>224u-(unsigned)x||h>169u-(unsigned)y)return 0;
+            for(unsigned row=0;row<h;row++)for(unsigned col=0;col<w;col++) {
+                if(!sprite[((size_t)row*w+col)*4u+3u])continue;
+                size_t at=(size_t)(y-33+(int)row)*224u+(unsigned)x+col;
+                if(wall[at*4u+3u])return 0;
+                if(!dynamicMask[at])++dynamicCount;
+                dynamicMask[at]=1;
+            }
+        }
+        if(!dynamicCount)return 0;
+        s->presentationMode=M12_PRESENTATION_V22_MODERN;
+        int admitted=M11_MainLoop_TestPresentDm1ModernScene(s,frame)&&
+            M11_MainLoop_TestCopyDm1ModernMaterialIds(ids,448u*272u);
+        s->presentationMode=M12_PRESENTATION_V1_ORIGINAL;
+        if(!admitted)return 0;
+        unsigned mismatch=0;
+        for(int y=0;y<272;y++)for(int x=0;x<448;x++) {
+            size_t at=(size_t)(y/2)*224u+(unsigned)x/2u;
+            uint16_t id=ids[(size_t)y*448u+(unsigned)x];
+            mismatch+=(id==12u)!=(wall[at*4u+3u]!=0);
+            mismatch+=(id==(creature?6u:13u))!=(dynamicMask[at]!=0);
+        }
+        fprintf(stderr,"WALL_DYNAMIC pose=%d wall=%u dynamic=%u mismatch=%u\n",
+            pose,wallCount,dynamicCount,mismatch);
+        if(mismatch)return 0;
+#ifdef FIRESTAFF_ARROW_GL
+        if(pose==2&&getenv("FIRESTAFF_DM1_WALL_DYNAMIC_GPU_PROBE")) {
+            SDL_Window *window;SDL_GLContext context;
+            if(!SDL_Init(SDL_INIT_VIDEO)||
+               !SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION,3)||
+               !SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION,3)||
+               !SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK,SDL_GL_CONTEXT_PROFILE_CORE))return 0;
+            window=SDL_CreateWindow("Wall dynamic source",448,272,SDL_WINDOW_OPENGL|SDL_WINDOW_HIDDEN);
+            if(!window||!(context=SDL_GL_CreateContext(window))||
+               !dm1_modern_gl_create(&arrowGl,448,272)||!SDL_GL_MakeCurrent(window,context)||
+               setenv("FIRESTAFF_DM1_MODERN_GPU","1",1))return 0;
+            dm1_modern_backend_register(arrow_gpu_render,NULL);
+            int calls=arrowGpuCalls,success=arrowGpuSuccess;
+            s->presentationMode=M12_PRESENTATION_V22_MODERN;
+            int gpu=M11_MainLoop_TestPresentDm1ModernScene(s,frame);
+            if(!M11_MainLoop_TestCopyDm1ModernMaterialIds(ids,448u*272u))return 0;
+            s->presentationMode=M12_PRESENTATION_V1_ORIGINAL;
+            mismatch=0;
+            for(int y=0;y<272;y++)for(int x=0;x<448;x++) {
+                size_t at=(size_t)(y/2)*224u+(unsigned)x/2u;
+                uint16_t id=ids[(size_t)y*448u+(unsigned)x];
+                if((id==12u)!=(wall[at*4u+3u]!=0)) {
+                    if(mismatch<12)fprintf(stderr,"WALL_GPU_DIFF %d,%d id=%u want=%u\n",
+                        x,y,id,wall[at*4u+3u]!=0);
+                    ++mismatch;
+                }
+                mismatch+=(id==(creature?6u:13u))!=(dynamicMask[at]!=0);
+            }
+            fprintf(stderr,"WALL_DYNAMIC_GPU admitted=%d calls=%d->%d success=%d->%d mismatch=%u\n",
+                gpu,calls,arrowGpuCalls,success,arrowGpuSuccess,mismatch);
+            dm1_modern_backend_register(NULL,NULL);dm1_modern_gl_destroy(&arrowGl);
+            SDL_GL_DestroyContext(context);SDL_DestroyWindow(window);
+            if(unsetenv("FIRESTAFF_DM1_MODERN_GPU")||!gpu||
+               arrowGpuCalls!=calls+1||arrowGpuSuccess!=success+1||mismatch)return 0;
+        }
+#endif
+    }
+    return 1;
+}
+
 int main(void)
 {
     const char *archive=getenv("FIRESTAFF_DM1_PC34_ARCHIVE");struct stat st;
@@ -1153,6 +1256,16 @@ int main(void)
     REQUIRE(!strcmp(s.sourceId,"dm1")&&s.sourceKind==M11_GAME_SOURCE_BUILTIN_CATALOG&&
             s.world.dungeon->loaded&&s.world.dungeon->tilesLoaded&&s.world.things->loaded,
             "registered DM1 source kind and genuinely admitted original dungeon banks");
+    if(getenv("FIRESTAFF_DM1_WALL_DYNAMIC_PROBE")) {
+        s.world.party.mapIndex=1;s.world.party.mapX=7;s.world.party.mapY=5;
+        s.world.party.direction=1;s.world.newPartyMapIndex=1;
+        (void)M11_GameView_AdvanceIdleTick(&s);
+        REQUIRE(s.world.partyMapIndex==1&&probe_wall_dynamic(&s),
+            "original PC34 disjoint wall and dynamic source masks");
+        puts("PASS original PC34 wall and dynamic Modern ownership");
+        result=0;
+        goto done;
+    }
     if(getenv("FIRESTAFF_DM1_MULTICREATURE_MODERN_PROBE")) {
         REQUIRE(probe_multicreature_modern(&s),
                 "original PC34 two-creature Modern CPU/GPU source ownership");
