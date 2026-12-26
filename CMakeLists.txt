@@ -9303,6 +9303,15 @@ if(CSB_V2_SOURCES AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
             ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/include)
         target_link_libraries(firestaff_csb_v22_m11_present_probe PRIVATE
             firestaff_csb_v22_gpu)
+        # Exercise the actual SDL texture presentation and context restoration.
+        add_executable(firestaff_csb_v22_m11_sdl_present_probe EXCLUDE_FROM_ALL
+            probes/firestaff_csb_v22_m11_present_probe.c)
+        target_compile_definitions(firestaff_csb_v22_m11_sdl_present_probe PRIVATE
+            FIRESTAFF_CSB_REAL_SDL_PROBE=1)
+        target_include_directories(firestaff_csb_v22_m11_sdl_present_probe PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/include)
+        target_link_libraries(firestaff_csb_v22_m11_sdl_present_probe PRIVATE
+            firestaff_m11 firestaff_csb_v22_gpu)
     endif()
 endif()
 if(CSB_V2_SOURCES AND EXISTS
