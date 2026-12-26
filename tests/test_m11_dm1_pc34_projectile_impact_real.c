@@ -1580,6 +1580,159 @@ int main(void)
     REQUIRE(!strcmp(s.sourceId,"dm1")&&s.sourceKind==M11_GAME_SOURCE_BUILTIN_CATALOG&&
             s.world.dungeon->loaded&&s.world.dungeon->tilesLoaded&&s.world.things->loaded,
             "registered DM1 source kind and genuinely admitted original dungeon banks");
+#ifdef FIRESTAFF_ARROW_GL
+    if(getenv("FIRESTAFF_DM1_FAR_DOOR_PROBE")) {
+        static unsigned char baseline[320u*200u],without[320u*200u],restored[320u*200u];
+        static uint16_t cpuIds[448u*272u],gpuIds[448u*272u];
+        struct DungeonDatState_Compat *d=s.world.dungeon;
+        struct DungeonThings_Compat *t=s.world.things;
+        static const int dx[4]={0,1,0,-1},dy[4]={-1,0,1,0};
+        unsigned tested=0,presented=0,fallback=0,nearChecked=0,gpuMaps=0;
+        int hallDoorPresented=0;
+        int lastNearMap=-1,lastNearX=-1,lastNearY=-1;
+        REQUIRE(ensure_modern_renderer(&s)&&SDL_Init(SDL_INIT_VIDEO)&&
+            SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION,3)&&
+            SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION,3)&&
+            SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK,SDL_GL_CONTEXT_PROFILE_CORE),
+            "far door GPU setup");
+        SDL_Window *window=SDL_CreateWindow("Far door source",448,272,
+            SDL_WINDOW_OPENGL|SDL_WINDOW_HIDDEN);
+        REQUIRE(window,"far door window");
+        SDL_GLContext context=SDL_GL_CreateContext(window);
+        REQUIRE(context&&dm1_modern_gl_create(&arrowGl,448,272),"far door GL context");
+        dm1_modern_backend_register(arrow_gpu_render,NULL);
+        dm1_modern_backend_register_materials(arrow_gpu_render,NULL);
+        dm1_modern_backend_register_present(arrow_gpu_present,NULL);
+        REQUIRE(setenv("FIRESTAFF_DM1_MODERN_3D","1",1)==0&&
+            setenv("FIRESTAFF_DM1_MODERN_SOURCE_OWNERSHIP","1",1)==0&&
+            setenv("FIRESTAFF_DM1_MODERN_SOURCE_SURFACE","1",1)==0&&
+            setenv("FIRESTAFF_DM1_MODERN_GENERAL_STATIC_OWNERSHIP","1",1)==0&&
+            setenv("FIRESTAFF_DM1_MODERN_WALL_ORNAMENTS","1",1)==0&&
+            setenv("FIRESTAFF_DM1_MODERN_WALL_INSCRIPTIONS","1",1)==0&&
+            setenv("FIRESTAFF_DM1_MODERN_FLOOR_RECEIPTS","1",1)==0&&
+            setenv("FIRESTAFF_DM1_MODERN_CREATURE_DRAWS","1",1)==0&&
+            setenv("FIRESTAFF_DM1_MODERN_PROJECTILE_DRAWS","1",1)==0&&
+            setenv("FIRESTAFF_DM1_MODERN_GPU_PRESENT","1",1)==0&&
+            setenv("FIRESTAFF_DM1_MODERN_TAA","0",1)==0&&
+            setenv("FIRESTAFF_DM1_MODERN_EXPOSURE","0",1)==0,
+            "far door source settings");
+        for(int map=0;map<2;map++) {
+            const struct DungeonMapDesc_Compat *m=&d->maps[map];
+            for(int x=0;x<m->width;x++)for(int y=0;y<m->height;y++){
+                unsigned char *square=&d->tiles[map].squareData[x*m->height+y];
+                if((*square>>5)!=DUNGEON_ELEMENT_DOOR||(*square&7u)!=4u)continue;
+                unsigned short door=F0511_DUNGEON_GetSquareFirstThing_Compat(d,t,map,x,y);
+                if(THING_GET_TYPE(door)!=THING_TYPE_DOOR||
+                    F0512_DUNGEON_GetThingNext_Compat(t,door)!=THING_ENDOFLIST)continue;
+                for(int dir=0;dir<4;dir++)for(int distance=4;distance<=5;distance++)
+                    for(int side=-1;side<=1;side++){
+                        int px=x-distance*dx[dir]+side*dy[dir];
+                        int py=y-distance*dy[dir]-side*dx[dir];
+                        if(px<0||py<0||px>=m->width||py>=m->height||
+                           (d->tiles[map].squareData[px*m->height+py]>>5)!=DUNGEON_ELEMENT_CORRIDOR)
+                            continue;
+                        s.world.party.mapIndex=map;s.world.newPartyMapIndex=map;
+                        s.world.party.mapX=px;s.world.party.mapY=py;s.world.party.direction=dir;
+                        M11_GameView_Draw(&s,baseline,320,200);
+                        unsigned char saved=*square;*square=0x30u;
+                        M11_GameView_Draw(&s,without,320,200);*square=saved;
+                        M11_GameView_Draw(&s,restored,320,200);
+                        REQUIRE(!memcmp(baseline,without,sizeof(baseline))&&
+                            !memcmp(baseline,restored,sizeof(baseline)),
+                            "far source door has no viewport pixels");
+                        int oldMode=s.presentationMode;
+                        s.presentationMode=M12_PRESENTATION_V22_MODERN;
+                        int cpu=M11_MainLoop_TestPresentDm1ModernScene(&s,restored);
+                        if(cpu) {
+                            REQUIRE(M11_MainLoop_TestCopyDm1ModernMaterialIds(cpuIds,448u*272u)&&
+                                SDL_GL_MakeCurrent(window,context)&&
+                                setenv("FIRESTAFF_DM1_MODERN_GPU","1",1)==0,
+                                "far door CPU baseline");
+                            int pc=arrowPresentSuccess;
+                            int gpu=M11_MainLoop_TestPresentDm1ModernScene(&s,restored)&&
+                                M11_MainLoop_TestCopyDm1ModernMaterialIds(gpuIds,448u*272u);
+                            REQUIRE(gpu,"far door GPU or fallback");
+                            unsigned mismatch=0;
+                            for(size_t at=0;at<448u*272u;at++)mismatch+=cpuIds[at]!=gpuIds[at];
+                            REQUIRE(!mismatch,"far door CPU/GPU material IDs");
+                            if(arrowPresentSuccess>pc) {
+                                ++presented;gpuMaps|=1u<<map;
+                                if(map==0&&x==5&&y==9&&px==6&&py==14&&dir==0)
+                                    hallDoorPresented=1;
+                                if(presented==1) {
+                                    int priorCalls=arrowGpuCalls;
+                                    REQUIRE(unsetenv("FIRESTAFF_DM1_MODERN_SOURCE_SURFACE")==0,
+                                        "far door disable source surface");
+                                    (void)M11_MainLoop_TestPresentDm1ModernScene(&s,restored);
+                                    REQUIRE(arrowGpuCalls==priorCalls&&
+                                        setenv("FIRESTAFF_DM1_MODERN_SOURCE_SURFACE","1",1)==0,
+                                        "far door without source ownership fails closed");
+                                    unsigned di=THING_GET_INDEX(door);
+                                    REQUIRE(t->rawThingData[THING_TYPE_DOOR]&&di<(unsigned)t->doorCount,
+                                        "far door raw record");
+                                    unsigned char *raw=t->rawThingData[THING_TYPE_DOOR]+
+                                        di*s_thingDataByteCount[THING_TYPE_DOOR];
+                                    unsigned char a=raw[0],b=raw[1];
+                                    raw[0]=0x1f;raw[1]=0x08; /* Existing PC34 text Thing. */
+                                    M11_GameView_Draw(&s,restored,320,200);
+                                    REQUIRE(SDL_GL_MakeCurrent(window,context),"far door control context");
+                                    (void)M11_MainLoop_TestPresentDm1ModernScene(&s,restored);
+                                    raw[0]=a;raw[1]=b;
+                                    REQUIRE(arrowGpuCalls==priorCalls,
+                                        "far door with co-located Thing fails closed");
+                                    M11_GameView_Draw(&s,restored,320,200);
+                                }
+                            } else ++fallback;
+                            REQUIRE(unsetenv("FIRESTAFF_DM1_MODERN_GPU")==0,
+                                "far door GPU restore");
+                        }
+                        s.presentationMode=oldMode;
+                        if(cpu&&nearChecked<5&&(((*square&8u)!=0)!=((dir&1)!=0))&&
+                            (map!=lastNearMap||x!=lastNearX||y!=lastNearY)) {
+                            for(int near=1;near<=3;near++) {
+                                int nx=x-near*dx[dir],ny=y-near*dy[dir];
+                                if(nx<0||ny<0||nx>=m->width||ny>=m->height||
+                                   (d->tiles[map].squareData[nx*m->height+ny]>>5)!=
+                                       DUNGEON_ELEMENT_CORRIDOR)continue;
+                                s.world.party.mapX=nx;s.world.party.mapY=ny;s.world.party.direction=dir;
+                                M11_GameView_Draw(&s,restored,320,200);
+                                REQUIRE(SDL_GL_MakeCurrent(window,context)&&
+                                    setenv("FIRESTAFF_DM1_MODERN_GPU","1",1)==0,
+                                    "near door control setup");
+                                int priorCalls=arrowGpuCalls;
+                                s.presentationMode=M12_PRESENTATION_V22_MODERN;
+                                (void)M11_MainLoop_TestPresentDm1ModernScene(&s,restored);
+                                s.presentationMode=oldMode;
+                                fprintf(stderr,"NEAR_CONTROL map=%d door=%d,%d pose=%d,%d,%d raw=%02x calls=%d\n",
+                                    map,x,y,nx,ny,dir,*square,arrowGpuCalls-priorCalls);
+                                REQUIRE(arrowGpuCalls==priorCalls&&
+                                    unsetenv("FIRESTAFF_DM1_MODERN_GPU")==0,
+                                    "near door remains GPU guarded");
+                                ++nearChecked;
+                                lastNearMap=map;lastNearX=x;lastNearY=y;
+                                break;
+                            }
+                        }
+                        ++tested;
+                        fprintf(stderr,"FAR_DOOR map=%d door=%d,%d pose=%d,%d,%d depth=%d side=%d admitted=%d\n",
+                            map,x,y,px,py,dir,distance,side,cpu);
+                        if(tested>=60)goto far_done;
+                    }
+            }
+        }
+far_done:
+        fprintf(stderr,"FAR_DOOR_SUMMARY tested=%u gpu=%u fallback=%u near=%u maps=%u hall=%d\n",
+            tested,presented,fallback,nearChecked,gpuMaps,hallDoorPresented);
+        REQUIRE(tested>=6&&presented>=3&&nearChecked>=3&&gpuMaps==3u&&hallDoorPresented,
+            "far door multi-pose coverage");
+        dm1_modern_backend_register_present(NULL,NULL);
+        dm1_modern_backend_register_materials(NULL,NULL);
+        dm1_modern_backend_register(NULL,NULL);
+        dm1_modern_gl_destroy(&arrowGl);
+        SDL_GL_DestroyContext(context);SDL_DestroyWindow(window);
+        result=0;goto done;
+    }
+#endif
     if(getenv("FIRESTAFF_DM1_STATIC_VISIBILITY_PROBE")){
         static unsigned char baseline[320u*200u],without[320u*200u],restored[320u*200u];
         struct DungeonDatState_Compat *d=s.world.dungeon;

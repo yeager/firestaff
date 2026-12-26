@@ -234,3 +234,27 @@ This is a controlled source-state sequence using original media and the
 runtime presenter. It does not establish a public gameplay route, actual
 door-event timing, or pixel parity inside the enhanced viewport. Other door
 states continue to use source fallback.
+
+## Far closed-door visibility
+
+The Modern scene now treats closed D4/D5 doors as corridor geometry when
+the verified F0128 schedule, frame-bound static page, wall receipt and
+dynamic draw receipts are available. F0128 (DUNVIEW.C:8318–8561) visits
+D4 for F0115 without a door material pass. The exemption requires a
+single door Thing on the square. Near doors retain the existing guard
+and source state is unchanged.
+
+FIRESTAFF_DM1_FAR_DOOR_PROBE=1 exercises 60 controlled original-PC34
+poses across maps 0 and 1. Removing and restoring the far door square
+preserved all 64,000 indexed pixels in each comparison. Thirteen poses
+presented on GL, twelve used CPU Modern, and the remaining 35 were
+rejected by the host. CPU/GPU material IDs matched on admitted poses.
+The previously CPU-only Hall pose (6,14,N) now presents on GL.
+Three distinct near-door controls stayed GPU guarded. Disabling source
+surface ownership or adding a co-located Thing also prevented GPU
+admission. The existing D1 transition probe still passed.
+
+This check covers source-invisible far doors. Visible door panels, frames
+and ornaments at nearer depths retain their existing restrictions.
+Public gameplay reachability and enhanced viewport color parity remain
+unverified.

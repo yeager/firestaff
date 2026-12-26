@@ -4066,6 +4066,37 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     /* This authenticated one-pose sprite is CPU-only until the GPU scene
      * reproduces its source cell's floor and ceiling behind the cutout. */
     if (sourceItemBound) gpuEligible = 0;
+    /* F0128 D4 invokes F0115 without a door material pass. A closed
+     * source door at D4/D5 therefore cannot draw a panel or frame. Keep
+     * only the source floor/wall geometry there when the verified source
+     * schedule and static page are current. Never discard co-located Things. */
+    if (sourceStaticPageReady && sourceWallReceiptReady &&
+        sourceFloorReceipts && sourceCreatureReceipts && sourceProjectileReceipts) {
+        M11_Dm1F0128PerSquareSchedulerReceipt schedule = {0};
+        M11_GameView_GetDm1F0128PerSquareSchedulerReceipt(&schedule);
+        if (schedule.valid && schedule.planReady && schedule.sourcePlanDispatched &&
+            schedule.planDrivenContentLoop)
+            for (z = 0; z < map->height; ++z) for (x = 0; x < map->width; ++x) {
+                static const int stepX[4] = {0, 1, 0, -1};
+                static const int stepZ[4] = {-1, 0, 1, 0};
+                int dx = x - view->world.party.mapX, dz = z - view->world.party.mapY;
+                int forward = dx * stepX[direction] + dz * stepZ[direction];
+                int side = dx * -stepZ[direction] + dz * stepX[direction];
+                if (forward < 4 || forward > 5 || abs(side) > forward + 1 ||
+                    scene.sourceClass[z][x] != 4 ||
+                    (scene.sourceDoor[z][x].rawSquare & 7u) != 4u ||
+                    !scene.sourceDoor[z][x].thingPresent || !view->world.things)
+                    continue;
+                unsigned short door = F0511_DUNGEON_GetSquareFirstThing_Compat(
+                    dungeon, view->world.things, mapIndex, x, z);
+                if (THING_GET_TYPE(door) != THING_TYPE_DOOR ||
+                    F0512_DUNGEON_GetThingNext_Compat(view->world.things, door) !=
+                        THING_ENDOFLIST) continue;
+                if (!dm1_modern_scene_set_cell(&scene, x, z, 0, 0)) return 0;
+                scene.sourceClass[z][x] = 1;
+                memset(&scene.sourceDoor[z][x], 0, sizeof(scene.sourceDoor[z][x]));
+            }
+    }
     if (gpuEligible) for (z = 0; z < map->height; ++z)
         for (x = 0; x < map->width; ++x) {
             static const int stepX[4] = { 0, 1, 0, -1 };

@@ -11367,3 +11367,12 @@ The admitted DM1 path now retains the corresponding Thing handle and writes
 each morph to its raw, typed and active owners. The focused native FUSE test
 relocates the group between updates and verifies the Lord Order write still
 reaches it. This synthetic control does not establish a full ending replay.
+
+## Modern far closed-door source visibility
+
+Verified F0128 scheduling and frame-bound source ownership now allow
+source-invisible D4/D5 closed doors to be omitted from Modern geometry.
+Sixty original-PC34 controlled poses preserved source pixels when the
+door square was removed and restored. Thirteen presented on GL,
+including Hall (6,14,N). Near-door and missing-ownership controls
+remained guarded. See docs/dm1/DM1_MODERN_LIVE_D1_PANEL_GATE.md.
