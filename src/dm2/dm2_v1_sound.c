@@ -353,6 +353,9 @@ static int dm2_inspect_hmp_track(const uint8_t *data,
             if (meta_type == 0x2fu) ++track->end_of_track_count;
             dm2_music_store_event(tick, status, meta_type, 0u, 0u);
             offset += meta_length;
+            /* The EOT terminates this subtrack. Chunk padding or trailing
+             * branch data is not another delta/MIDI event. */
+            if (meta_type == 0x2fu) break;
         } else if (status == 0xf0u || status == 0xf7u) {
             uint32_t sysex_length;
             if (!dm2_read_vlq(data, size, &offset, &sysex_length) ||

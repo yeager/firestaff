@@ -1,3 +1,12 @@
+## HMP subtrack end boundary
+
+The HMP inspector now stops at each end-of-track meta event, ignoring
+remaining chunk bytes. WildMidi's src/f_hmp.c end-of-chunk handling provides
+an independent format reference. A synthetic padded subtrack regression and
+the local DOS GDAT inspection pass. This does not enable music playback.
+A diagnostic pass over the retail corpus found nonstandard controller values
+in all 30 streams. Their device and branch semantics remain unresolved.
+
 ## DM2 DOS sound option output levels
 
 SKWINDOS R_5BFB and SKULLWIN DM2_SOUND3 assign separate SFX and music levels.
