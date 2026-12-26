@@ -39,6 +39,8 @@ int csb_v22_actor_packet_from_mummy(
             ++candidate.vertex_count;
         }
     }
+    candidate.extended_vertices = NULL;
+    candidate.extended_shape_id = 0;
     *output = candidate;
     return 1;
 }

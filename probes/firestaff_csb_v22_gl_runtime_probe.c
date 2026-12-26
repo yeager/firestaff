@@ -2391,7 +2391,7 @@ int main(int argc, char **argv)
                 view_projection, first, pixels, WIDTH * 4,
                 &viewport_quads) ||
             memcmp(first, second, pixels) != 0) goto cleanup;
-        printf("CSB V2.2 original Skeleton: front_delta=%zu side_delta=%zu back_delta=%zu attack_delta=%zu restored=yes\n",
+        printf("CSB V2.2 Tripo Skeleton on original F31 scene: front_delta=%zu side_delta=%zu back_delta=%zu attack_delta=%zu restored=yes\n",
                skeleton_changed, skeleton_side_changed,
                skeleton_back_changed, skeleton_attack_changed);
     }

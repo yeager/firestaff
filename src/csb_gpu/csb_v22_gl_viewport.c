@@ -12,6 +12,7 @@
 #include "csb_v22_fmtowns_material.h"
 #include "csb_v22_mummy_mesh.h"
 #include "csb_v22_bob_creature.h"
+#include "csb_v22_tripo_skeleton.h"
 #include "csb_v1_viewport_pc34_compat.h"
 
 #include <stdlib.h>
@@ -89,6 +90,12 @@ typedef struct CSB_V22_GLViewportState {
         CSB_V22_VIEWPORT_MATERIAL_CACHE_SLOTS];
     int material_cache_current;
     CSB_V22_ActorPacket *actor_packets;
+    float *tripo_templates[8];
+    float *tripo_world[CSB_V22_GL_MAX_ACTORS];
+    int tripo_world_pose[CSB_V22_GL_MAX_ACTORS];
+    float tripo_world_x[CSB_V22_GL_MAX_ACTORS], tripo_world_z[CSB_V22_GL_MAX_ACTORS];
+    uint8_t tripo_rgba[CSB_V22_TRIPO_TEXTURE_BYTES];
+    int tripo_texture_valid;
     CSB_V22_ViewportCreatureAspect **creature_aspects;
     uint8_t actor_palette_rgb6[16][3];
     const uint8_t *actor_graphics;
@@ -129,6 +136,9 @@ void csb_v22_gl_viewport_close(CSB_V22_GLViewport *viewport)
         csb_v22_live_material_free_f31(
             state->material_cache[slot].material);
     free(state->actor_packets);
+    for (slot = 0; slot < 8; ++slot) free(state->tripo_templates[slot]);
+    for (slot = 0; slot < CSB_V22_GL_MAX_ACTORS; ++slot)
+        free(state->tripo_world[slot]);
     if (state->creature_aspects)
         for (slot = 0; slot < CSB_V22_VIEWPORT_CREATURE_ASPECTS; ++slot)
             free(state->creature_aspects[slot]);
@@ -368,6 +378,7 @@ static int prepare_scene_actors(
         memcmp(state->actor_palette_rgb6, active_palette_rgb6,
                sizeof(state->actor_palette_rgb6)) != 0) {
         int slot;
+        state->tripo_texture_valid = 0;
         for (slot = 0; slot < CSB_V22_VIEWPORT_CREATURE_ASPECTS; ++slot)
             if (state->creature_aspects[slot])
                 state->creature_aspects[slot]->valid = 0;
@@ -702,6 +713,63 @@ static int prepare_scene_actors(
                     group, runtime->party_dir, member, &visible)) return -1;
             if (!visible) continue;
             if (count >= CSB_V22_GL_MAX_ACTORS) return -1;
+            if (group->creature_type == 12) {
+                int direction = (group->active_directions >> (member*2)) & 3;
+                int delta = (runtime->party_dir - direction + 4) & 3;
+                int attack, pose, vertex_count = csb_v22_tripo_skeleton_vertex_count();
+                size_t floats = (size_t)vertex_count * CSB_V22_ACTOR_PACKET_VERTEX_FLOATS;
+                CSB_V22_ActorPacket *packet = &state->actor_packets[count];
+                /* F0115 selects the attack bitmap only for the applicable
+                 * facing. The Tripo mesh stays volumetric in every direction. */
+                if (!csb_v22_skeleton_aspect_for_group_pc34(group,
+                        runtime->party_dir, member, &skeleton_aspect, &mirror) ||
+                    !csb_v22_scene_creature_position_pc34(
+                        group, runtime->party_dir, member, &actor_x, &actor_z))
+                    return -1;
+                attack = skeleton_aspect == CSB_V22_F31_SKELETON_ATTACK;
+                pose = delta * 2 + attack;
+                if (!state->tripo_texture_valid) {
+                    if (!csb_v22_tripo_skeleton_texture(active_palette_rgb6,
+                            state->tripo_rgba, sizeof(state->tripo_rgba))) return -1;
+                    state->tripo_texture_valid = 1;
+                }
+                if (!state->tripo_templates[pose]) {
+                    state->tripo_templates[pose] = (float *)malloc(floats * sizeof(float));
+                    if (!state->tripo_templates[pose]) return -1;
+                    if (!csb_v22_tripo_skeleton_build(delta, attack,
+                            state->tripo_templates[pose], floats)) {
+                        free(state->tripo_templates[pose]);
+                        state->tripo_templates[pose] = NULL;
+                        return -1;
+                    }
+                }
+                if (!state->tripo_world[count])
+                    state->tripo_world[count] = (float *)malloc(floats * sizeof(float));
+                if (!state->tripo_world[count]) return -1;
+                if (state->tripo_world_pose[count] != pose + 1 ||
+                    state->tripo_world_x[count] != actor_x ||
+                    state->tripo_world_z[count] != actor_z) {
+                    if (!csb_v22_tripo_skeleton_place(state->tripo_templates[pose],
+                            vertex_count, actor_x, actor_z, state->tripo_world[count],
+                            floats)) return -1;
+                    state->tripo_world_pose[count] = pose + 1;
+                    state->tripo_world_x[count] = actor_x;
+                    state->tripo_world_z[count] = actor_z;
+                }
+                packet->vertex_count = vertex_count;
+                packet->extended_vertices = state->tripo_world[count];
+                packet->extended_shape_id = UINT32_C(0x54524900) + (uint32_t)(pose + 1);
+                draws[count].packet = packet;
+                draws[count].rgba = state->tripo_rgba;
+                draws[count].rgba_size = sizeof(state->tripo_rgba);
+                draws[count].width = 144;
+                draws[count].height = 96;
+                draws[count].actor_key =
+                    (((uint32_t)group->handle & 0x3fffu) << 2) |
+                    (uint32_t)(member + 1);
+                ++count;
+                continue;
+            }
             if (group->creature_type == 10 || group->creature_type == 5 ||
                 group->creature_type == 19 ||
                 group->creature_type == 25) {

@@ -1,0 +1,143 @@
+#include "csb_v22_tripo_skeleton.h"
+#include "csb_v22_actor_packet.h"
+
+#include <math.h>
+#include <string.h>
+
+typedef struct CSB_TripoVertex { float x, y, z; } CSB_TripoVertex;
+typedef struct CSB_TripoTriangle {
+    unsigned short vertex[3];
+    unsigned char color;
+} CSB_TripoTriangle;
+#include "csb_v22_tripo_skeleton.inc"
+
+#define TRIPO_FACE_COUNT (sizeof(tripo_skeleton_faces) / sizeof(tripo_skeleton_faces[0]))
+
+int csb_v22_tripo_skeleton_vertex_count(void)
+{
+    return (int)(TRIPO_FACE_COUNT * 3);
+}
+
+static void pose_vertex(const CSB_TripoVertex *v, int delta, int attack, float p[3])
+{
+    static const float cosine[4] = {-1, 0, 1, 0};
+    static const float sine[4] = {0, 1, 0, -1};
+    float x = v->x, y = v->y, z = v->z;
+    if (attack) {
+        /* F0115 selects the attack aspect when the live aspect has bit 7.
+         * Bend the sword arm forward around the shoulder for the 3D pose. */
+        float weight = fminf(1, fmaxf(0, (-x - 0.075f) / 0.10f));
+        float angle = -1.65f * weight;
+        float dy = y - 0.68f, dz = z;
+        y = 0.68f + cosf(angle)*dy - sinf(angle)*dz;
+        z = sinf(angle)*dy + cosf(angle)*dz;
+    }
+    p[0] = cosine[delta]*x + sine[delta]*z;
+    p[1] = y;
+    p[2] = -sine[delta]*x + cosine[delta]*z;
+}
+
+int csb_v22_tripo_skeleton_build(int delta, int attack, float *vertices,
+                                 size_t capacity)
+{
+    enum { vertex_count = sizeof(tripo_skeleton_vertices) /
+                          sizeof(tripo_skeleton_vertices[0]) };
+    float posed[vertex_count][3], normals[vertex_count][3] = {{0}};
+    size_t cursor = 0;
+    if (delta < 0 || delta > 3 || (attack != 0 && attack != 1) ||
+        !vertices || capacity < TRIPO_FACE_COUNT * 3 * 8 ||
+        TRIPO_FACE_COUNT * 3 > CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES)
+        return 0;
+    for (int i = 0; i < vertex_count; ++i)
+        pose_vertex(&tripo_skeleton_vertices[i], delta, attack, posed[i]);
+    /* Accumulate area-weighted normals on the reduced source topology.
+     * Each pose is built only once by the viewport cache. */
+    for (size_t i = 0; i < TRIPO_FACE_COUNT; ++i) {
+        const CSB_TripoTriangle *face = &tripo_skeleton_faces[i];
+        const float *p = posed[face->vertex[0]];
+        const float *q = posed[face->vertex[1]];
+        const float *r = posed[face->vertex[2]];
+        float a[3], b[3], n[3];
+        for (int c = 0; c < 3; ++c) {
+            a[c] = q[c] - p[c];
+            b[c] = r[c] - p[c];
+        }
+        n[0] = a[1]*b[2] - a[2]*b[1];
+        n[1] = a[2]*b[0] - a[0]*b[2];
+        n[2] = a[0]*b[1] - a[1]*b[0];
+        for (int k = 0; k < 3; ++k)
+            for (int c = 0; c < 3; ++c)
+                normals[face->vertex[k]][c] += n[c];
+    }
+    for (int i = 0; i < vertex_count; ++i) {
+        float *n = normals[i];
+        float length = sqrtf(n[0]*n[0] + n[1]*n[1] + n[2]*n[2]);
+        if (length < 1e-12f) { n[0] = 0; n[1] = 1; n[2] = 0; }
+        else for (int c = 0; c < 3; ++c) n[c] /= length;
+    }
+    for (size_t i = 0; i < TRIPO_FACE_COUNT; ++i) {
+        const CSB_TripoTriangle *face = &tripo_skeleton_faces[i];
+        for (int k = 0; k < 3; ++k) {
+            int index = face->vertex[k];
+            const CSB_TripoVertex *v = &tripo_skeleton_vertices[index];
+            float u = (v->x + 0.35f) / 0.70f;
+            float t = 1.0f - v->y / 0.90f;
+            u = fminf(1, fmaxf(0, u));
+            t = fminf(1, fmaxf(0, t));
+            for (int c = 0; c < 3; ++c) vertices[cursor++] = posed[index][c];
+            vertices[cursor++] = (face->color * 36 + 1.5f + 33*u) / 144;
+            vertices[cursor++] = (1.5f + 93*t) / 96;
+            for (int c = 0; c < 3; ++c) vertices[cursor++] = normals[index][c];
+        }
+    }
+    return 1;
+}
+
+int csb_v22_tripo_skeleton_texture(const uint8_t palette[16][3],
+                                   uint8_t *rgba, size_t capacity)
+{
+    unsigned best[4];
+    if (!palette || !rgba || capacity < CSB_V22_TRIPO_TEXTURE_BYTES) return 0;
+    for (int i = 0; i < 16; ++i)
+        for (int c = 0; c < 3; ++c)
+            if (palette[i][c] > 63) return 0;
+    for (int color = 0; color < 4; ++color) {
+        int distance = 0x7fffffff;
+        best[color] = 0;
+        for (int i = 0; i < 16; ++i) {
+            int d = 0;
+            for (int c = 0; c < 3; ++c) {
+                int diff = tripo_skeleton_colors[color][c]*63 - palette[i][c]*255;
+                d += diff*diff;
+            }
+            if (d < distance) { distance = d; best[color] = (unsigned)i; }
+        }
+    }
+    for (int y = 0; y < 96; ++y) for (int x = 0; x < 144; ++x) {
+        int color = x / 36;
+        unsigned grain = ((unsigned)x * 374761393u) ^ ((unsigned)y * 668265263u);
+        int shade = (int)((grain ^ (grain >> 13)) & 7u) - 3;
+        size_t pos = ((size_t)y * 144 + x) * 4;
+        for (int c = 0; c < 3; ++c) {
+            int value = palette[best[color]][c]*255/63 + shade;
+            rgba[pos+c] = (uint8_t)(value < 0 ? 0 : value > 255 ? 255 : value);
+        }
+        rgba[pos+3] = 255;
+    }
+    return 1;
+}
+
+int csb_v22_tripo_skeleton_place(const float *local, int count,
+                                 float x, float z, float *world,
+                                 size_t capacity)
+{
+    if (!local || !world || count < 1 ||
+        count > CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES ||
+        capacity < (size_t)count * 8 || !isfinite(x) || !isfinite(z)) return 0;
+    memcpy(world, local, (size_t)count * 8 * sizeof(float));
+    for (int i = 0; i < count; ++i) {
+        world[i*8] += x;
+        world[i*8+2] += z;
+    }
+    return 1;
+}
