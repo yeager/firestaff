@@ -4179,3 +4179,10 @@ overlap and occlusion.
   source evidence exists. The other creature types still use rounded
   source-derived volumes and need individual sculpting and articulation
   for fully modeled Modern appearances.
+
+## CSB Modern Stone Golem encounter review
+
+Review the volumetric Golem during a natural encounter and compare its
+front, side, rear and attack poses with matched original frames. The
+original-media GL probe uses a synthetic group substitution. Refine the
+club swing and material detail if the encounter review exposes differences.

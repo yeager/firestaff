@@ -2452,7 +2452,7 @@ int main(int argc, char **argv)
                 view_projection, first, pixels, WIDTH * 4,
                 &viewport_quads) ||
             memcmp(first, second, pixels) != 0) goto cleanup;
-        printf("CSB V2.2 original Stone Golem: front_delta=%zu side_delta=%zu back_delta=%zu attack_delta=%zu restored=yes\n",
+        printf("CSB V2.2 Tripo Stone Golem on original F31 scene: front_delta=%zu side_delta=%zu back_delta=%zu attack_delta=%zu restored=yes\n",
                golem_changed, golem_side_changed,
                golem_back_changed, golem_attack_changed);
     }

@@ -10209,3 +10209,27 @@ original dungeon scene. The probes check directional and attack changes
 and restoration. They do not prove matched emulator parity or natural
 encounter animation. The attack deformation and material boundaries
 remain interpreted approximations.
+
+## Tripo-derived Modern Stone Golem
+
+Modern renders creature type 9 as a volumetric 7,999-triangle mesh. The
+local Tripo export was generated from the F31 front aspect. ReDMCSB
+DUNGEON.C G0243 identifies graphic info 0x71B8, and DUNVIEW.C F0115
+selects the attack aspect from the active group state. The runtime keeps
+the source direction and attack selection and leans the torso and club
+forward during the attack. Original mode retains the source graphics.
+
+The Blender converter checks the export SHA-256 and simplifies the whole
+surface to preserve continuous normals. It is reproducible with
+fast-simplification. The runtime uses a palette-derived stone texture and
+smooth masks for the eyes, mouth and club. A continuous 3D cellular field
+displaces the surface and darkens shallow fractures around the model.
+
+The focused geometry test checks four directions, both poses, finite unit
+normals, UV bounds, palette validation, placement and deterministic relief. F31E/J GL probes
+substitute the Golem into an original dungeon group and verify directional
+and attack changes and exact restoration on hardware and Mesa. This
+establishes the Modern draw path with original scene data. It does not
+establish a natural encounter or matched emulator parity. The generated
+shape, material masks and attack deformation remain interpretations of the
+source artwork.

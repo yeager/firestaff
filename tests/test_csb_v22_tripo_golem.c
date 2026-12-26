@@ -1,0 +1,87 @@
+#include "csb_v22_tripo_golem.h"
+#include "csb_v22_actor_packet.h"
+
+#include <assert.h>
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+int main(void)
+{
+    int count = csb_v22_tripo_golem_vertex_count();
+    size_t floats = (size_t)count * 8;
+    float *local = malloc(floats * sizeof(float));
+    float *world = malloc(floats * sizeof(float));
+    uint8_t palette[16][3], texture[CSB_V22_TRIPO_GOLEM_TEXTURE_BYTES];
+    CSB_V22_ActorPacket packet = {0};
+    assert(local && world && count > CSB_V22_ACTOR_PACKET_MAX_VERTICES &&
+           count <= CSB_V22_ACTOR_PACKET_EXTENDED_MAX_VERTICES);
+    for (int i = 0; i < 16; ++i)
+        for (int c = 0; c < 3; ++c) palette[i][c] = (uint8_t)(i * 4);
+    assert(csb_v22_tripo_golem_texture(palette, texture, sizeof(texture)));
+    assert(!csb_v22_tripo_golem_texture(palette, texture, sizeof(texture)-1));
+    for (size_t i = 3; i < sizeof(texture); i += 4) assert(texture[i] == 255);
+    assert(!csb_v22_tripo_golem_build(4, 0, local, floats));
+    assert(!csb_v22_tripo_golem_build(0, 0, local, floats-1));
+    for (int direction = 0; direction < 4; ++direction) {
+        for (int attack = 0; attack < 2; ++attack) {
+            assert(csb_v22_tripo_golem_build(direction, attack, local, floats));
+            for (int i = 0; i < count; ++i) {
+                float *v = local + i*8;
+                float norm = v[5]*v[5] + v[6]*v[6] + v[7]*v[7];
+                for (int j = 0; j < 8; ++j) assert(isfinite(v[j]));
+                assert(v[3] > 0 && v[3] < 1 && v[4] > 0 && v[4] < 1);
+                assert(norm > 0.999f && norm < 1.001f);
+            }
+            assert(csb_v22_tripo_golem_place(local, count, 2, -3, world, floats));
+            for (int i = 0; i < count; ++i) {
+                assert(fabsf(world[i*8] - local[i*8] - 2) < 0.0001f);
+                assert(fabsf(world[i*8+2] - local[i*8+2] + 3) < 0.0001f);
+                assert(world[i*8+1] == local[i*8+1]);
+            }
+        }
+    }
+    /* Relief is deterministic and rotates with the source model. */
+    assert(csb_v22_tripo_golem_build(0, 0, world, floats));
+    assert(csb_v22_tripo_golem_build(2, 0, local, floats));
+    for (int i = 0; i < count; ++i) {
+        assert(fabsf(world[i*8] + local[i*8]) < 0.00001f);
+        assert(fabsf(world[i*8+1] - local[i*8+1]) < 0.00001f);
+        assert(fabsf(world[i*8+2] + local[i*8+2]) < 0.00001f);
+        assert(fabsf(world[i*8+5] + local[i*8+5]) < 0.00001f);
+        assert(fabsf(world[i*8+6] - local[i*8+6]) < 0.00001f);
+        assert(fabsf(world[i*8+7] + local[i*8+7]) < 0.00001f);
+    }
+    assert(csb_v22_tripo_golem_build(2, 0, world, floats));
+    assert(memcmp(world, local, floats * sizeof(float)) == 0);
+    {
+        int varied = 0;
+        for (size_t i = 4; i < sizeof(texture); i += 4)
+            varied += texture[i] != texture[i-4];
+        assert(varied > 100);
+    }
+    assert(csb_v22_tripo_golem_build(2, 0, world, floats));
+    assert(csb_v22_tripo_golem_build(2, 1, local, floats));
+    {
+        int changed = 0;
+        float neutral_forward = -1, attack_forward = -1;
+        for (int i = 0; i < count; ++i) {
+            changed += fabsf(local[i*8+1] - world[i*8+1]) > 0.001f;
+            neutral_forward = fmaxf(neutral_forward, world[i*8+2]);
+            attack_forward = fmaxf(attack_forward, local[i*8+2]);
+        }
+        assert(changed > 100 && attack_forward > neutral_forward + 0.05f);
+    }
+    palette[0][0] = 64;
+    assert(!csb_v22_tripo_golem_texture(palette, texture, sizeof(texture)));
+    packet.vertex_count = count;
+    packet.extended_vertices = world;
+    assert(csb_v22_actor_packet_vertices(&packet) == world);
+    packet.vertex_count = 3;
+    assert(csb_v22_actor_packet_vertices(&packet) == packet.vertices);
+    free(world);
+    free(local);
+    puts("CSB Tripo golem geometry, palette and placement passed");
+    return 0;
+}
