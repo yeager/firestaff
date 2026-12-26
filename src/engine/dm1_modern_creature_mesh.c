@@ -17,8 +17,10 @@ static V cross(V a,V b){return v(a.y*b.z-a.z*b.y,a.z*b.x-a.x*b.z,a.x*b.y-a.y*b.x
 static V norm(V a){float n=sqrtf(dot(a,a));return n>1e-8f?scale(a,1/n):v(0,1,0);}
 
 /* Only reviewed, generated mesh tables belong in this catalog. */
+#include "dm1_modern_tripo_giggler.inc"
 #include "dm1_modern_tripo_mummy.inc"
 static const DM1ModernCreatureImport *const imports[DM1_MODERN_CREATURE_TYPES]={
+ [2]=&dm1_tripo_02_import,
  [10]=&dm1_tripo_10_import
 };
 

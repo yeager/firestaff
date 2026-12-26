@@ -195,6 +195,11 @@ class TripoGLB(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "zero depth"):
             tripo.generate(pack(self.doc, self.blob), 2, fit_bob_depth=True)
 
+    def test_giggler_adjustment_rejects_unreviewed_input(self):
+        with self.assertRaisesRegex(ValueError, "reviewed four-view"):
+            tripo.generate(pack(self.doc, self.blob), 2, weld_seams=True,
+                           correct_four_view_giggler=True)
+
     def test_instances_and_materials(self):
         self.doc["nodes"][0]["children"].append(2)
         self.doc["nodes"].append({"mesh": 1, "translation": [0, 0, 2],

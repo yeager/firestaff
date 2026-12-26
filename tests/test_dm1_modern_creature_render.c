@@ -128,6 +128,8 @@ int main(void)
             return 1;
         }
     }
+    /* Check the Tripo Giggler front, rear and strike in both renderers. */
+    if (!render(2, 3, 0) || !render(2, 1, 0) || !render(2, 3, 1)) return 1;
     if (!render(10, 3, 0)) return 1;
     memcpy(previousNormal, normal, sizeof(normal));
     scene.creatureMeshDetailStrength = 0.8f;

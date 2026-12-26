@@ -18,6 +18,10 @@ int main(void){
   CHECK(a.vertexCount>30&&a.vertexCount<=DM1_MODERN_CREATURE_MAX_VERTICES);
   CHECK(a.indexCount>0&&a.indexCount<=DM1_MODERN_CREATURE_MAX_INDICES&&a.indexCount%3==0);
   const DM1ModernCreatureImport *asset=dm1_modern_creature_import(t);
+  if(t==2){
+   CHECK(asset&&asset->materialCount==1&&asset->surfaceCount>a.vertexCount);
+   CHECK(a.vertexCount==2502&&a.indexCount==15000);
+  }
   if(t==10){
    CHECK(asset&&asset->materialCount==1&&asset->surfaceCount>a.vertexCount);
    CHECK(a.vertexCount==2242&&a.indexCount==13464);
@@ -38,6 +42,8 @@ int main(void){
   CHECK(used&1u);
   for(unsigned i=0;i<a.indexCount;i++)CHECK(a.indices[i]<a.vertexCount);
   if(asset){
+   unsigned blueArm=0,greenLeg=0,redBody=0;
+   unsigned whiteEyes=0,darkMouth=0,redTongue=0,brownRear=0;
    float redMin=1,redMax=0,roughMin=1,roughMax=0,metalMax=0;
    CHECK(asset->rest->vertexCount==a.vertexCount&&asset->rest->indexCount==a.indexCount);
    for(unsigned i=0;i<a.indexCount;i++){
@@ -51,9 +57,29 @@ int main(void){
     roughMin=fminf(roughMin,sample->roughness);
     roughMax=fmaxf(roughMax,sample->roughness);
     metalMax=fmaxf(metalMax,sample->metallic);
+    if(t==2){
+     const DM1ModernCreatureVertex *p=asset->rest->vertices+a.indices[i];
+     const float *c=sample->baseColor;
+     if(p->z>0.28f&&fabsf(p->x)<0.3f){
+      if(p->y>1.07f&&c[0]>0.85f&&c[1]>0.85f&&c[2]>0.8f)whiteEyes++;
+      if(p->y<1.07f&&c[0]<0.04f&&c[1]<0.04f&&c[2]<0.04f)darkMouth++;
+      if(p->y<0.97f&&c[0]>0.75f&&c[1]<0.04f&&c[2]<0.04f)redTongue++;
+     }
+     if(p->z<-0.25f&&fabsf(p->x)<0.25f){
+      CHECK(c[0]>c[2]*2&&p->z>-0.34f);
+      brownRear++;
+     }
+     if(fabsf(p->x)>0.45f&&c[2]>0.4f&&c[2]>c[0]*2)blueArm++;
+     if(p->y<0.5f&&c[1]>0.15f&&c[1]>c[0]*2)greenLeg++;
+     if(fabsf(p->x)<0.25f&&p->y>0.8f&&c[0]>0.25f&&c[0]>c[2]*2)redBody++;
+    }
     CHECK(sample->metallic>=0&&sample->metallic<=1);
     CHECK(sample->roughness>=0&&sample->roughness<=1);
     for(int k=0;k<3;k++)CHECK(sample->baseColor[k]>=0&&sample->baseColor[k]<=1);
+   }
+   if(t==2){
+    CHECK(blueArm>100&&greenLeg>100&&redBody>100&&roughMax-roughMin>0.05f);
+    CHECK(whiteEyes>20&&darkMouth>20&&redTongue>20&&brownRear>100);
    }
    if(t==10)CHECK(redMax-redMin>0.5f&&roughMax-roughMin>0.25f&&metalMax>0.1f);
   }
