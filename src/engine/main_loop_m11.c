@@ -4546,6 +4546,10 @@ render_cpu_scene:
                 unsigned int material = frame.materialId[(size_t)row * W + col];
                 int meshOwnership = creatureMeshRequested;
                 if (meshOwnership && (owner == 2u || material == 6u)) continue;
+                /* Authored item geometry may extend beyond the original
+                 * sprite silhouette. Its visibility page already rejects
+                 * later source writers, as for creature geometry. */
+                if (material == 13u && owner != 1u && sourceItemMeshBound) continue;
                 /* A registered 3D item can occupy fewer pixels than its
                  * source cutout. Its source mask still forbids drawing over
                  * later F0115 writers. Unregistered items retain exact
