@@ -1,13 +1,81 @@
-#strike deform(shear,axis=z,dir=-y,factor=0.18)
-#lod light_eye 370 compound
-#lod dark_left 470 wing.L
-#lod dark_right 470 wing.R
-#lod dark_legs 1100 tibia|femur|mandible|antenna|sting
-#lod accent_abdomen 1240 abdomen
-#lod body_head 1360 .*
-body_head = load("@body_head.obj")
-accent_abdomen = load("@accent_abdomen.obj") | move(0,-0.214*hit,0)
-light_eye = load("@light_eye.obj")
-dark_legs = load("@dark_legs.obj")
-dark_left = load("@dark_left.obj") | rot(0,17*s,0,origin=(0.21,0,1.96))
-dark_right = load("@dark_right.obj") | rot(0,-17*s,0,origin=(-0.21,0,1.96))
+#strike move(0,-0.175,0)
+# G639-G642. Recover the thorax, compound eyes, mandibles and six
+# jointed legs from the Giant Wasp study. Rebuild the wing veins
+# without the transparent membranes so the dungeon shows through.
+#closed
+#lod dark_eye 328 compound
+#lod body_left 74 femur 1.L
+#lod body_right 74 femur 1.R
+#lod body_hand_l 146 tibia 1.L
+#lod body_hand_r 146 tibia 1.R
+#lod body_mid_l 208 (tibia|femur) 2.L
+#lod body_mid_r 208 (tibia|femur) 2.R
+#lod body_rear_l 220 (tibia|femur) 3.L
+#lod body_rear_r 220 (tibia|femur) 3.R
+#lod body_chest 464 thorax
+#lod accent_head 646 head
+#lod dark_feeler_l 90 antenna.L
+#lod dark_feeler_r 90 antenna.R
+#lod dark_jaw_l 114 mandible.L
+#lod dark_jaw_r 114 mandible.R
+#lod omit 0 .*
+
+# The G640 petiole reaches back. On attack it pivots forward,
+# exposing the underside of the banded abdomen and the red sting.
+def segment(y,z,a,b) = (0,y+(a-y)*hit,z+(b-z)*hit)
+base = [segment(0.28,1.56,0.28,1.56),segment(0.484,1.511,0.397,1.337),segment(0.642,1.437,0.394,1.132)]
+belly = [segment(0.822,1.361,0.363,0.93),segment(1.001,1.257,0.309,0.736),segment(1.194,1.161,0.218,0.542),segment(1.342,1.076,0.104,0.374),segment(1.45,0.968,-0.036,0.225)]
+abdomen = spline(base+belly,n=4)
+radii = [0.158,0.125,0.114,0.131,0.161,0.196,0.222,0.276,0.291,0.342,0.369,0.378,0.354,0.392,0.403,0.391,0.359,0.376,0.367,0.351,0.303,0.321,0.287,0.254,0.209,0.211,0.172,0.135,0.088]
+def curl(k) = k | rot(3*s,0,0,origin=(0,0.28,1.56))
+accent_abdomen = curl(tube(abdomen,r=radii,segs=16))
+dark_sting = curl(tube([abdomen[-2],abdomen[-1],segment(1.485,0.882,-0.149,0.136),segment(1.486,0.737,-0.396,0.05)],r=[0.085,0.086,0.053,0.004],segs=10))
+
+def head(k) = k | rot(-5-11*hit,0,5*s,origin=(0,-0.355,1.481)) | move(0,-0.064*hit,0.09+0.086*hit)
+def jaw(k,d) = head(k | rot(0,-d*(4+16*hit),0,origin=(0,-0.699,1.32)))
+dark_jaw_l = jaw(load("@dark_jaw_l.obj"),-1)
+dark_jaw_r = jaw(load("@dark_jaw_r.obj"),1)
+def antenna(k,d) = head(k | rot(8,-d*(32+5*s),0,origin=(d*0.146,-0.72,1.727)))
+dark_feeler_l = antenna(load("@dark_feeler_l.obj"),-1)
+dark_feeler_r = antenna(load("@dark_feeler_r.obj"),1)
+accent_head = head(load("@accent_head.obj"))
+dark_eye = head(load("@dark_eye.obj") | move(0,-0.044,0))
+body_chest = load("@body_chest.obj")
+
+# Raise the front pair across the wings, spread the middle and
+# hind pairs, and keep the legs attached to their own hip pivots.
+def leg(k,d,x,y,z,reach,angle) = k | move(-d*x,-y,-z) | scale(reach,1.02,1) | rot(0,d*angle,0) | move(d*x,y,z)
+def arm(k,d) = leg(k,d,0.232,-0.238,1.408,1.52+0.418*hit,-43-13*hit+4*d*s)
+def wrist(k,d) = arm(k | rot(0,d*(14-58*hit),0,origin=(0.57*d,-0.498,1.305)),d)
+body_left = arm(load("@body_left.obj"),-1)
+body_right = arm(load("@body_right.obj"),1)
+body_hand_l = wrist(load("@body_hand_l.obj"),-1)
+body_hand_r = wrist(load("@body_hand_r.obj"),1)
+def middle(k,d) = leg(k,d,0.305,-0.024,1.437,1.09+0.29*hit,-9-30*hit+4*d*s)
+def rear(k,d) = leg(k,d,0.232,0.145,1.418,1.362-0.09*hit,-18+17*hit-4*d*s)
+body_mid_l = middle(load("@body_mid_l.obj"),-1)
+body_mid_r = middle(load("@body_mid_r.obj"),1)
+body_rear_l = rear(load("@body_rear_l.obj"),-1)
+body_rear_r = rear(load("@body_rear_r.obj"),1)
+
+# Pale hooked tarsi follow the six toe pivots from the study.
+def toe(d,x,y,z) = tube([(d*x,y,z+0.027),(d*(x-0.072),y-0.038,z-0.032)],r=[0.034,0.004],segs=6)
+light_front_l = wrist(toe(-1,0.35,-0.99,0.82),-1)
+light_front_r = wrist(toe(1,0.35,-0.99,0.82),1)
+light_mid_l = middle(toe(-1,0.742,-0.34,0.668),-1)
+light_mid_r = middle(toe(1,0.742,-0.34,0.668),1)
+light_rear_l = rear(toe(-1,0.821,0.593,0.48),-1)
+light_rear_r = rear(toe(1,0.821,0.593,0.48),1)
+
+# Reuse the curved forewing coordinates from build_wasp.py.
+def offset(u,v) = (v-0.54)*(0.028+abs(sin(pi*u))**0.52)*(0.49+0.77*u)-0.117*sin(pi*u)
+def wing(u,v,t) = (0.271+1.126*u+0.074*sin(pi*u)+0.357*t,-0.074+1.536*u-0.126*sin(pi*u)+0.312*t,1.748+1.329*u+0.06*sin(pi*u)-0.353*t)
+def panel(u,v) = wing(u,v,offset(u,v))
+def flap(k) = k | rot(4*s+3*hit,10*s+4*hit,0,origin=(0.271,-0.074,1.748)) | mirror(x)
+def rib(path,r) = flap(tube([panel(a[0],a[1]) for a in path],r=r,segs=5))
+light_edge = rib([(i/15,0) for i in range(16)]+[(1-i/15,1) for i in range(16)],0.03)
+light_vein = rib([(0,0.52),(0.19,0.31),(0.4,0.26),(0.61,0.26),(0.75,0.18),(0.86,0)],0.019)
+light_trail = rib([(0.19,0.31),(0.31,0.56),(0.57,0.6),(0.72,0.64),(0.88,0.81),(0.97,1)],0.019)
+light_cross = rib([(0.4,0.26),(0.45,0.58)],0.017)
+light_rim = rib([(0.57,0.6),(0.65,1)],0.017)
+light_tip = rib([(0.75,0.18),(0.81,0.38),(0.94,0.46),(1,0.51)],0.019)

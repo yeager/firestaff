@@ -98,8 +98,9 @@ static inline float dm1_creature_pose_horizontal_scale(
     if (type == 5 && dm1_modern_creature_import(type))
         return fminf(width / (1.8f * 48.0f/49.0f), height / 1.8f);
     /* Keep the shoulders at the same scale as the G590 hand and G612
-     * grip move forward. The raised hand fills the front frame. */
-    if (type == 2 || type == 9) {
+     * grip move forward. The G639-G642 Wasp likewise fills the frame
+     * with its wings, even when the tips sweep back in depth. */
+    if (type == 2 || type == 9 || type == 17) {
         float halfWidth = 0.0f;
         for (unsigned i = 0; i < mesh->vertexCount; ++i)
             halfWidth = fmaxf(halfWidth, fabsf(mesh->vertices[i].x));
@@ -181,6 +182,30 @@ static inline DM1ModernCreatureMaterial dm1_creature_vertex_material(
         mat.baseColor[0] *= gain;
         mat.baseColor[1] *= gain * (1.0f + 1.2f*belly);
         mat.baseColor[2] *= gain * (1.0f - 0.86f*belly);
+    }
+    if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 17 &&
+        !p->sourceItemMesh) {
+        /* G640 and G641 alternate gold plates and dark bands. The
+         * leading Bob tube has 29 rings of 16 points, followed by
+         * the sting, two red mandibles and two green antennae. */
+        enum { ABDOMEN = 29*16, JAWS = ABDOMEN+40+2*60, FEELERS = JAWS+2*47 };
+        if (index < ABDOMEN) {
+            unsigned ring = index/16u;
+            if (ring < 4 || (ring >= 7 && (ring%6 == 1 || ring%6 == 2))) {
+                mat = materials[2];
+                mat.roughness = 0.39f;
+            }
+        } else if (index < JAWS) {
+            mat.baseColor[0] = 0.72f;
+            mat.baseColor[1] = 0.014f;
+            mat.baseColor[2] = 0.006f;
+            mat.roughness = 0.32f;
+        } else if (index < FEELERS) {
+            mat.baseColor[0] = 0.069f;
+            mat.baseColor[1] = 0.36f;
+            mat.baseColor[2] = 0.026f;
+            mat.roughness = 0.51f;
+        }
     }
     if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 24 &&
         !p->sourceItemMesh && point->material == 2 && index < 90u) {

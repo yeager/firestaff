@@ -48,6 +48,25 @@ components in the 2,814-vertex, 5,432-triangle mesh. The depth of the
 coil and motion between the four views are inferred. Some inner teeth
 are concealed by the outer row at game scale.
 
+## Giant Wasp G639–G642
+
+[17-giant-wasp.pipe](17-giant-wasp.pipe) uses the [editable DM1 study](../giant-wasp-blender/README.md).
+The original 48×49 front and rear views show paired pale wing outlines.
+The profile and strike are 48×53. Bob follows the study's forewing
+curvature and vein paths in [build_wasp.py](../giant-wasp-blender/build_wasp.py).
+The pale tubes frame open space so that the dungeon shows through. The
+transparent film and separate hindwings of the study are omitted. Fine
+veins and feet can disappear at distance.
+
+The native material follows the first 29 rings of 16 points with black
+and gold bands. Keep the 40-point sting, two 60-point mandibles and two
+47-point antennae next in the scene for their red and green finishes.
+The studio export shows the abdomen in plain gold. In G642 the abdomen
+swings down and forward, the jaws open and the front legs lift towards
+the wings. The motion between poses and the wingbeat are inferred.
+Bob verifies 76 closed components in the 2,872-vertex, 5,440-triangle
+mesh at rest, attack and both wingbeat extremes.
+
 ## Red Dragon G665–G668
 
 [24-red-dragon.pipe](24-red-dragon.pipe) adapts the [DM1 Red Dragon study](../red-dragon-blender/README.md).

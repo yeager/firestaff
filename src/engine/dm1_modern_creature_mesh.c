@@ -65,7 +65,7 @@ static const unsigned char colors[27][6]={
  {108,64,32,63,135,46},{102,99,93,163,155,145},{25,37,29,39,95,41},
  {133,141,156,102,107,116},{196,187,166,231,226,204},{29,25,26,148,55,26},
  {221,219,207,149,140,115},{46,111,58,68,147,178},{136,67,30,106,51,26},
- {158,43,123,136,59,32},{107,109,55,157,122,60},{166,128,41,211,154,27},
+ {158,43,123,136,59,32},{107,109,55,157,122,60},{215,148,33,255,223,46},
  {137,142,148,169,154,124},{86,108,58,114,151,73},{65,117,144,115,172,184},
  {70,118,48,124,91,36},{133,49,32,167,90,55},{54,54,57,121,118,114},
  {151,39,30,232,224,201},{215,217,216,182,175,144},{148,143,134,221,213,183}
@@ -96,6 +96,14 @@ int dm1_modern_creature_material(int t,int m,DM1ModernCreatureMaterial *out){
   out->baseColor[0]=linear(240);out->baseColor[1]=linear(236);out->baseColor[2]=linear(221);
   memset(out->emissive,0,sizeof(out->emissive));
  }
+ if(m==2&&t==17){
+  out->baseColor[0]=0.011f;out->baseColor[1]=0.009f;out->baseColor[2]=0.008f;
+ }
+ if(m==3&&t==17){
+  /* G639-G642 show pale wing veins over the dungeon background. */
+  out->baseColor[0]=0.79f;out->baseColor[1]=0.87f;out->baseColor[2]=0.91f;
+  memset(out->emissive,0,sizeof(out->emissive));
+ }
  if(m==3&&t==24){
   out->baseColor[0]=1.0f;out->baseColor[1]=0.79f;out->baseColor[2]=0.04f;
   out->emissive[0]=0.66f;out->emissive[1]=0.45f;out->emissive[2]=0.01f;
@@ -111,6 +119,7 @@ int dm1_modern_creature_material(int t,int m,DM1ModernCreatureMaterial *out){
  out->roughness=m==3?0.23f:m==2?0.62f:0.78f;
  out->metallic=(t==18&&m<2)?0.8f:(t==7||t==9)&&m<2?0.18f:0.0f;
  if(t==12&&m==3)out->roughness=0.75f;
+ if(t==17)out->roughness=m==2?0.235f:m==3?0.35f:0.46f;
  if(t==24&&m<2)out->roughness=m?0.34f:0.54f;
  if(t==15)out->roughness=m==0?0.46f:m==1?0.68f:m==2?0.92f:0.33f;
  if(t==18&&m<2)out->roughness=0.32f;

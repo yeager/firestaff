@@ -352,6 +352,30 @@ int main(void){
    }
    CHECK(a.vertices[73*16].material==1);
    CHECK(coil>120&&tip>100&&raised>160&&teeth==810);
+  }else if(t==17){
+   /* G642 moves the sting under the head, raising the forelegs as
+    * the banded abdomen turns from the G640 profile. */
+   CHECK(!asset&&a.vertexCount==2872&&a.indexCount==16320);
+   DM1ModernCreatureMaterial veins;
+   CHECK(dm1_modern_creature_material(t,3,&veins));
+   for(int c=0;c<3;c++)CHECK(veins.emissive[c]==0&&veins.baseColor[c]>0.75f);
+   unsigned sting=0,raised=0,rim=0,forward=0;
+   for(unsigned i=0;i<a.vertexCount;i++){
+    const DM1ModernCreatureVertex *p=a.vertices+i,*q=b.vertices+i;
+    if(i<464){
+     CHECK(p->material==1);
+     if(q->z>p->z+0.4f)forward++;
+    }else if(i<718){
+     CHECK(p->material==2);
+     if(i<504&&q->z>p->z+1.0f)sting++;
+     if(i>=504&&i<624)CHECK(p->y<0.82f);
+     if(i>=624)CHECK(p->y>0.82f);
+    }
+    if(p->material==0&&fabsf(q->x)>0.54f&&q->y>p->y+0.2f)raised++;
+    if(p->material==3&&p->y>1.3f)rim++;
+   }
+   CHECK(a.vertices[718].material==1&&sting==40&&forward>280);
+   CHECK(raised>190&&rim>320);
   }else if(t==24){
    /* G665 braces on spread talons. G668 lifts the muzzle as the
     * lower tooth row drops and the tail sweeps out to the right. */
