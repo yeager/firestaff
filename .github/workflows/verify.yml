@@ -553,7 +553,7 @@ jobs:
         run: |
           ctest --test-dir build --output-on-failure --no-tests=error \
             --parallel 4 --timeout 60 \
-            -R '^(dm1_f0252_blocked_destination_order_pc34_compat|dm1_f0324_dead_roster_rng_pc34_compat|dm1_native_damage_hide_pc34_compat|dm1_native_group_attack_fanout_pc34_compat|dm1_native_pit_hops_pc34_compat|dm1_v1_champion_death_f0319_runtime_pc34_compat|dm1_v1_champion_needs_source_lock|dm1_v1_throw_shoot_pc34_compat|m11_starvation_runtime_source_lock|memory_tick_orchestrator_f0303_skill_query_pc34_compat)$'
+            -R '^(dm1_f0252_blocked_destination_order_pc34_compat|dm1_f0324_dead_roster_rng_pc34_compat|dm1_native_damage_hide_pc34_compat|dm1_native_group_attack_fanout_pc34_compat|dm1_native_pit_hops_pc34_compat|dm1_v1_champion_death_f0319_runtime_pc34_compat|dm1_v1_champion_needs_source_lock|dm1_v1_inventory_live_transaction_pc34_compat|dm1_v1_throw_shoot_pc34_compat|m11_starvation_runtime_source_lock|memory_tick_orchestrator_f0303_skill_query_pc34_compat)$'
 
       - name: Run DM1, CSB and DM2 startup contracts
         if: matrix.full_ctest
