@@ -7,6 +7,7 @@
 #include "dm1_v1_mouse_routes_pc34_compat.h"
 #include "dm1_v1_group_targeting_f0175_f0178_pc34_compat.h"
 #include "main_loop_m11.h"
+#include "dm1_modern_scene.h"
 #include "render_sdl_m11.h"
 #include "dm1_v1_viewport_3d_pc34_compat.h"
 #ifdef FIRESTAFF_ARROW_GL
