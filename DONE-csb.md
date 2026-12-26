@@ -10901,3 +10901,18 @@ The GPU probe checks that different band masks change the rendered image
 and rejects masks outside the four supported bands. F31E/J hardware and
 Mesa runs passed this check and the 180-object floor sweep. The material
 assignments remain interpretations pending close-up review.
+
+## CSB Modern bloom at high resolution
+
+Bloom now extracts highlights into a quarter-resolution HDR target and
+samples its mip levels during display mapping. Extraction occurs before
+downsampling so isolated bright samples contribute to the glow. The
+full-resolution display pass uses seven bloom samples instead of seventeen.
+
+The F31E/J hardware and Mesa probes passed the bloom toggle, renderer state
+restoration and 180-object floor sweep. A local source-pose benchmark at
+2464x1496, with three warmup and twelve measured frames per run, reported
+old p50 30.485/30.481 ms and new p50 23.109/24.720 ms on the AMD
+radeonsi renderer. The runs included viewport readback and were alternated.
+This is a short controlled measurement, not a sustained 4K game benchmark.
+Bloom appearance and very small highlights still need visual review.

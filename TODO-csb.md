@@ -4272,3 +4272,6 @@ in a natural encounter.
 
 Review per-band weapon metalness under changing dungeon lighting in
 natural encounters.
+
+Review the quarter-resolution bloom on small emissive objects in live
+Modern scenes. Measure sustained 4K and 32:9 frame times on physical displays.
