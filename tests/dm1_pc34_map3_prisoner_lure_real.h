@@ -642,6 +642,67 @@ static int dm1prisoner_emergency_iaido_vi(M11_GameViewState *s,unsigned char *fb
   s->actionDisabledTicks[1],due,tick,s->world.gameTick);
  return 1;
 }
+/* MENU.C G0487 row16: Ya restores stamina through a real flask.
+ * IAIDO temporarily equips WUUF’s flask and restores the original owners. */
+static int dm1prisoner_emergency_iaido_stamina(M11_GameViewState *s,unsigned char *fb,
+ uint32_t due)
+{
+ unsigned short flask=THING_NONE,katana=s->world.party.champions[1].inventory[CHAMPION_SLOT_ACTION_HAND];
+ int flaskSlot=-1,weaponSlot=-1;
+ for(int i=0;i<CHAMPION_SLOT_COUNT;i++)if((s->world.party.champions[2].inventory[i]&0x3fff)==0x2015){
+  flask=s->world.party.champions[2].inventory[i];flaskSlot=i;break;
+ }
+ for(int i=CHAMPION_SLOT_BACKPACK_1;i<=CHAMPION_SLOT_BACKPACK_17;i++)
+  if(i!=CHAMPION_SLOT_HAND_LEFT&&i!=CHAMPION_SLOT_HAND_RIGHT&&
+     s->world.party.champions[1].inventory[i]==THING_NONE){weaponSlot=i;break;}
+ unsigned mana=s->world.party.champions[1].mana.current;
+ int skill=M11_GameView_GetSkillLevel(s,1,13);
+ if(flaskSlot<0||weaponSlot<0||skill<2||mana<4||
+    s->world.things->potions[21].type!=20||dm1cavern_owners(s,flask)!=1||
+    dm1cavern_owners(s,katana)!=1||
+    DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)!=THING_NONE||
+    due<=s->world.gameTick+1)return 0;
+ uint32_t tick=s->world.gameTick;
+ uint64_t cursor=s->world.dm1RuntimeEventSequence;
+ if(!dm1heal_open_inventory(s,fb,2)||!dm1heal_click_slot(s,fb,flaskSlot)||
+    DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)!=flask||
+    !dm1heal_open_inventory(s,fb,1)||!dm1heal_click_slot(s,fb,CHAMPION_SLOT_ACTION_HAND)||
+    DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)!=katana||
+    !dm1heal_click_slot(s,fb,weaponSlot)||
+    DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)!=THING_NONE||
+    !dm1heal_close_inventory(s,fb,1))return 0;
+ if(!s->spellPanelOpen&&!dm1heal_click(s,fb,319,74))return 0;
+ if(s->dm1SpellCasting.magicCasterIndex!=1&&
+    (!dm1heal_click(s,fb,s->dm1SpellCasting.magicCasterIndex==0?281:248,43)||
+     s->dm1SpellCasting.magicCasterIndex!=1))return 0;
+ int power=3,cost=4; /* Kou(3) + Ya(2*16/8). */
+ if(mana<8||skill<3)return 0;
+ if(s->spellBuffer.runeCount||!dm1heal_click(s,fb,236+(power-1)*14,52)||
+    s->world.party.champions[1].mana.current!=mana-power||
+    !dm1heal_click(s,fb,236,52)||
+    s->world.party.champions[1].mana.current!=mana-power-cost||
+    !dm1heal_click(s,fb,250,68)||
+    s->world.things->potions[21].type!=11||s->spellBuffer.runeCount||
+    s->world.things->potions[21].power<power*40||
+    s->world.things->potions[21].power>power*40+15||
+    s->world.gameTick>=due||!dm1prisoner_tail_events(s,cursor)||
+    !dm1wt_poison(s)||!dm1prisoner_resident_lifetimes(s))return 0;
+ if(!dm1heal_open_inventory(s,fb,1)||!dm1heal_click_slot(s,fb,CHAMPION_SLOT_ACTION_HAND)||
+    DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)!=flask||
+    !dm1heal_open_inventory(s,fb,2)||!dm1heal_click_slot(s,fb,flaskSlot)||
+    s->world.party.champions[2].inventory[flaskSlot]!=flask||
+    !dm1heal_open_inventory(s,fb,1)||!dm1heal_click_slot(s,fb,weaponSlot)||
+    DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)!=katana||
+    !dm1heal_click_slot(s,fb,CHAMPION_SLOT_ACTION_HAND)||
+    s->world.party.champions[1].inventory[CHAMPION_SLOT_ACTION_HAND]!=katana||
+    !dm1heal_close_inventory(s,fb,1)||
+    DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)!=THING_NONE||
+    dm1cavern_owners(s,flask)!=1||dm1cavern_owners(s,katana)!=1)return 0;
+ fprintf(stderr,"PRISONER IAIDO Ya stamina caster1 mana%u->%u power%d flask%04x cooldown%u due%u T%u->%u\n",
+  mana,s->world.party.champions[1].mana.current,power,flask,
+  s->actionDisabledTicks[1],due,tick,s->world.gameTick);
+ return 1;
+}
 static int dm1prisoner_clear_blocker(M11_GameViewState *s,unsigned char *fb,int gi,
  int goalX,int goalY,int goalDirection)
 {

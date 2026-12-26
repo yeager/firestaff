@@ -179,6 +179,43 @@ static int dm1_pc34_arena_skeleton_shortcut_real(M11_GameViewState *s, unsigned 
         chain_has(s, map, wallX, wallY, 0xcd09) && dm1cavern_owners(s, key) == 1,
         "the original C003 then C004 records still match the two closed source fakewalls");
 
+    /* Restore WUUF’s exhausted stamina before the exposed west approach
+     * using IAIDO’s paid Ya and WUUF’s original flask. */
+    if (getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES")) {
+        int from=-1,to=-1;
+        unsigned short moved=THING_NONE;
+        for(int i=CHAMPION_SLOT_BACKPACK_1;i<=CHAMPION_SLOT_BACKPACK_17;i++){
+            if(from<0&&s->world.party.champions[1].inventory[i]!=THING_NONE){
+                from=i;moved=s->world.party.champions[1].inventory[i];
+            }
+            if(to<0&&s->world.party.champions[2].inventory[i]==THING_NONE)to=i;
+        }
+        ARENA_SK_REQUIRE(from>=0&&to>=0&&dm1cavern_owners(s,moved)==1&&
+            dm1heal_open_inventory(s,fb,1)&&dm1heal_click_slot(s,fb,from)&&
+            DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)==moved&&
+            dm1heal_open_inventory(s,fb,2)&&dm1heal_click_slot(s,fb,to)&&
+            DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)==THING_NONE&&
+            dm1heal_close_inventory(s,fb,2)&&dm1cavern_owners(s,moved)==1,
+            "ordinary inventory transfer frees one IAIDO backpack slot for the paid cast");
+        if(s->world.party.champions[2].stamina.current==0 &&
+           s->world.party.champions[1].mana.current>=8) {
+            unsigned before=s->world.party.champions[2].stamina.current;
+            int slot=-1;
+            for(int i=0;i<CHAMPION_SLOT_COUNT;i++)
+                if((s->world.party.champions[2].inventory[i]&0x3fff)==0x2015)slot=i;
+            ARENA_SK_REQUIRE(slot>=0&&dm1prisoner_emergency_iaido_stamina(s,fb,UINT32_MAX)&&
+                s->world.things->potions[21].type==11&&dm1heal_open_inventory(s,fb,2)&&
+                dm1heal_click_slot(s,fb,slot)&&dm1heal_open_inventory(s,fb,2)&&
+                dm1heal_click(s,fb,64,54)&&s->world.things->potions[21].type==20&&
+                s->world.party.champions[2].stamina.current>before&&
+                dm1heal_click_slot(s,fb,slot)&&dm1heal_close_inventory(s,fb,2)&&
+                dm1cavern_owners(s,0x2015)==1,
+                "native paid Ya restores WUUF stamina through original flask and mouth input");
+            fprintf(stderr,"Map7 WUUF native stamina potion %u->%u T%u\n",before,
+                s->world.party.champions[2].stamina.current,s->world.gameTick);
+        }
+
+    }
     int reachedLock = dm1fd_walk_to_square(s, map, 5, 21);
     if (!reachedLock) {
         int terrainAction = -1;
