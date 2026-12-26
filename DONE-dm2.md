@@ -4365,5 +4365,13 @@ ignored. The original DOS event 0xEF and restart sequence remain unverified.
 
 The DOS idle path now returns to the host launcher on a party wipe. The
 original-media lethal fixture checks this handoff. SKProject prepares exit
-before the nonfatal static-picture wait. The native save-load offer and
-restart are still unbound.
+before the nonfatal static-picture wait. The numbered-save restart route
+is covered below.
+
+## DOS party-wipe restart
+
+The DOS menu now reads the two GDAT 0x10 labels and source codes. Restart
+reuses the selected numbered slot, restores the dungeon owner, and commits
+the original save in memory. The lethal fixture exercises quit and a restart
+from an authenticated backup with a seeded prior slot. The host menu box is
+provisional. Last-session save handling and matched DOS visuals remain open.

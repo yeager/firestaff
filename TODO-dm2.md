@@ -4,10 +4,11 @@ The live transaction and equipped-save regression cover source-ordered drops,
 DB10 bones, leader selection, allocation rollback, and a frozen all-dead tick.
 SKProject `dm2byb.cpp:360-365` calls `SKW_END_GAME(true)` after all heroes die;
 `dm2byc.cpp:1388-1397` clears the page and prepares exit before the static
-picture and 0xEF wait used by the nonfatal path. The DOS idle handoff now
-returns to the host launcher after all heroes die. The DOS save-load offer
-and source restart remain unbound. Natural lethal gameplay, other editions,
-and save/reload persistence need direct comparison. Other platforms retain
+picture and 0xEF wait used by the nonfatal path. The DOS fatal branch first
+offers Restart Game or Quit Game using GDAT menu 0x10. Restart reuses the
+last selected numbered slot without a picker. The host menu layout remains
+provisional. Verify the last-session save variant, in-game save ownership,
+natural lethal gameplay, and matched DOS presentation. Other platforms retain
 the provisional host wait and Back escape pending source review.
 
 ## DOS character-sheet option state

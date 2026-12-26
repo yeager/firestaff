@@ -3140,6 +3140,8 @@ static M11_GameInputResult m11_dm2_startup_save_select_handle_choice(
             return M11_GAME_INPUT_REDRAW;
         }
         state->dm2StartupSaveSelectActive = 0;
+        state->dm2DosLastSaveSlotPlusOne = slot + 1;
+        state->dm2DosFatalMenuActive = 0;
         state->dm2StartupSaveSelectVisibleCount = 0u;
         M11_GameView_DismissDialogOverlay(state);
         m11_set_status(state, NULL, NULL);
@@ -48615,9 +48617,8 @@ static void m11_csb_play_atari_st_entrance_rattle(M11_GameViewState *state)
 
 /* SKWINDOS/dm2byf.cpp:6266-6270 returns from the game loop on
  * v1e0250. SKW_MAIN then calls SKW_END_GAME (dm2byb.cpp:360-365),
- * whose fatal branch prepares exit before the static-picture wait
- * (dm2byc.cpp:1388-1399). The host launcher owns the handoff until
- * the DOS save-load/restart path is bound. */
+ * whose fatal branch offers restart/quit before the static-picture wait
+ * (dm2byc.cpp:1373-1399). */
 static int m11_dm2_dos_fatal_handoff(const M11_GameViewState *state)
 {
     const DM2_V1_BootProfile *profile;
@@ -48628,12 +48629,49 @@ static int m11_dm2_dos_fatal_handoff(const M11_GameViewState *state)
                        profile->platform == DM2_PLATFORM_PC_FR);
 }
 
+static M11_GameInputResult m11_dm2_dos_fatal_choice(
+    M11_GameViewState *state, int choice)
+{
+    if (!state || state->dm2DosFatalMenuActive != 1) return M11_GAME_INPUT_IGNORED;
+    if (choice == 1) {
+        DM2_V1_BootStartupLaunch launch = {0};
+        char save_path[256];
+        /* boolsavegamel2 bypasses SELECT_LOAD_GAME's picker and reuses
+         * savegamew4 (SKWINDOS/src/c_savegame.cpp:101-103, 797).
+         * An unselected slot or failed load falls through to exit. */
+        launch.profile = (DM2_V1_BootProfile *)state->dm2BootProfile;
+        if (state->dm2DosLastSaveSlotPlusOne > 0 &&
+            state->dm2DosLastSaveSlotPlusOne <= 10 &&
+            m11_dm2_startup_save_path_for_slot(state,
+                (uint8_t)(state->dm2DosLastSaveSlotPlusOne - 1), save_path) &&
+            dm2_v1_boot_reset_defeated_session(launch.profile) &&
+            m11_dm2_resume_from_save_path(state, &launch, save_path)) {
+            state->dm2DosFatalMenuActive = 0;
+            return M11_GAME_INPUT_REDRAW;
+        }
+    }
+    state->dm2DosFatalMenuActive = 0;
+    return M11_GAME_INPUT_RETURN_TO_MENU;
+}
+
 /* A nested source callback can reject after public ingress. Preserve its
  * terminal native failure instead of translating a child FALSE to REDRAW. */
 M11_GameInputResult M11_GameView_AdvanceIdleTick(M11_GameViewState* state)
 {
-    if (m11_dm2_dos_fatal_handoff(state))
-        return M11_GAME_INPUT_RETURN_TO_MENU;
+    if (m11_dm2_dos_fatal_handoff(state)) {
+        if (!state->dm2DosFatalMenuActive) {
+            DM2_V1_SourceMenuPlan plan;
+            if (!dm2_v1_boot_source_menu_plan(state->dm2BootProfile, 0x10u, &plan) ||
+                plan.count != 2u || plan.code[0] != 0u || plan.code[1] != 1u)
+                return M11_GAME_INPUT_RETURN_TO_MENU;
+            for (int i = 0; i < 2; ++i)
+                snprintf(state->dialogChoices[i], sizeof(state->dialogChoices[i]),
+                         "%s", plan.text[i]);
+            state->dialogSelectedChoice = 1;
+            state->dm2DosFatalMenuActive = 1;
+        }
+        return M11_GAME_INPUT_REDRAW;
+    }
     if (state && state->csbFmtownsUtilityBound &&
         state->csbFmtownsUtilityLoadDialogActive >= 5 &&
         state->csbFmtownsUtilityLoadDialogActive <= 7) {
@@ -55826,8 +55864,14 @@ M11_GameInputResult M11_GameView_HandleInput(M11_GameViewState* state, M12_MenuI
 {
     if (state && state->sourceKind == M11_GAME_SOURCE_DM2_BOOT &&
         dm2_v1_runtime_all_heroes_defeated()) {
-        /* The host must allow leaving the provisional black end-game screen
-         * while the DOS 0xEF event and restart handoff remain unbound. */
+        if (state->dm2DosFatalMenuActive == 1) {
+            if (input == M12_MENU_INPUT_UP || input == M12_MENU_INPUT_DOWN) {
+                state->dialogSelectedChoice = 3 - state->dialogSelectedChoice;
+                return M11_GAME_INPUT_REDRAW;
+            }
+            if (input == M12_MENU_INPUT_ACCEPT || input == M12_MENU_INPUT_ACTION)
+                return m11_dm2_dos_fatal_choice(state, state->dialogSelectedChoice);
+        }
         if (input == M12_MENU_INPUT_BACK)
             return M11_GAME_INPUT_RETURN_TO_MENU;
         return M11_GAME_INPUT_IGNORED;
@@ -57009,7 +57053,7 @@ M11_GameInputResult M11_GameView_HandlePointer(M11_GameViewState* state,
                                                int y,
                                                int primaryButton) {
     if (state && state->sourceKind == M11_GAME_SOURCE_DM2_BOOT &&
-        dm2_v1_runtime_all_heroes_defeated())
+        dm2_v1_runtime_all_heroes_defeated() && !state->dm2DosFatalMenuActive)
         return M11_GAME_INPUT_IGNORED;
     if (M11_GameView_UsesDm1SourceCommandQueue(state)
         ?m11_source_queue_boundary_unavailable(state):m11_native_input_blocked(state))
@@ -60728,7 +60772,14 @@ M11_GameInputResult M11_GameView_HandlePointerButton(M11_GameViewState* state, i
 {
     M11_GameInputResult result;
     if (state && state->sourceKind == M11_GAME_SOURCE_DM2_BOOT &&
-        dm2_v1_runtime_all_heroes_defeated())
+        state->dm2DosFatalMenuActive == 1) {
+        if (!(buttonMask & DM1_V1_MOUSE_MASK_LEFT_PC34) ||
+            y < 110 || y >= 130 || x < 30 || x >= 290)
+            return M11_GAME_INPUT_IGNORED;
+        return m11_dm2_dos_fatal_choice(state, x < 160 ? 1 : 2);
+    }
+    if (state && state->sourceKind == M11_GAME_SOURCE_DM2_BOOT &&
+        dm2_v1_runtime_all_heroes_defeated() && !state->dm2DosFatalMenuActive)
         return M11_GAME_INPUT_IGNORED;
     if (M11_GameView_UsesDm1SourceCommandQueue(state)
         ?m11_source_queue_boundary_unavailable(state):m11_native_input_blocked(state))
@@ -104990,12 +105041,26 @@ static void m11_game_view_draw_source(M11_GameViewState* state,
         }
 
         if (dm2_v1_runtime_all_heroes_defeated()) {
-            /* SKWINDOS/dm2byc.cpp:1388-1397 clears to black and prepares
-             * exit for all-dead before GDAT 0/1/6 or event 0xEF. This
-             * provisional host frame is not DOS end-game parity. */
+            /* The fatal menu owns the cleared screen. Its labels come from
+             * GDAT 0x1a/0x10. The host box is provisional until the source
+             * 0AAF layout and palette pass is bound. */
             m11_fill_rect(framebuffer, framebufferWidth, framebufferHeight,
                           0, 0, framebufferWidth, framebufferHeight,
                           M11_COLOR_BLACK);
+            if (state->dm2DosFatalMenuActive == 1) {
+                m11_draw_rect(framebuffer, framebufferWidth, framebufferHeight,
+                              30, 50, 260, 80, M11_COLOR_LIGHT_GRAY);
+                m11_draw_text_centered_in_rect(framebuffer, framebufferWidth,
+                    framebufferHeight, 30, 66, 260, "V1.0", &g_text_shadow);
+                for (int i = 0; i < 2; ++i) {
+                    if (state->dialogSelectedChoice == i + 1)
+                        m11_draw_rect(framebuffer, framebufferWidth, framebufferHeight,
+                                      30 + 130 * i, 110, 130, 20, M11_COLOR_YELLOW);
+                    m11_draw_text_centered_in_rect(framebuffer, framebufferWidth,
+                        framebufferHeight, 30 + 130 * i, 114, 130,
+                        state->dialogChoices[i], &g_text_small);
+                }
+            }
             g_drawState = NULL;
             g_activeOriginalFont = NULL;
             g_m11_font_scale_override = 0;
