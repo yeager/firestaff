@@ -34,3 +34,12 @@ guard in `m11_present_dm1_modern_scene`. T447 has a separately authenticated
 button treatment, while T448 does not. The T448 host rejection probe checks
 that this unsupported door state continues to fall back. The bounded wall
 geometry result above is therefore insufficient to admit the full pose.
+
+The guarded door is the raw `0x98` door at map-1 `(6,1)`, one square to the
+side of the T448 party at `(5,0,S)`. Its Thing `0x0014` has the button bit.
+Temporarily replacing every nontransparent original G315 button pixel, then
+redrawing and restoring the bitmap, changes **zero** source-frame pixels.
+The missing T448 button receipt is therefore an absent draw, rather than a
+missing material for a visible button. A private exemption for this exact
+off-center door advances to a separate unsupported sensor guard; it does not
+admit the host. No door or sensor guard was relaxed in production.

@@ -2174,9 +2174,38 @@ static int probe_legal_mummy_retreat(M11_GameViewState* state,
                    receipt.paletteChecksum, opaque, matching);
             if (getenv("FIRESTAFF_DM1_T448_HOST_REJECTION_PROBE")) {
                 int admitted;
+                const M11_AssetSlot *button = M11_AssetLoader_Load(
+                    &state->assetLoader, 315u);
+                unsigned char changed[320u * 200u];
+                unsigned char originalButton[16u * 19u];
+                unsigned changedPixels = 0;
+                if (!button || !button->pixels || button->width != 16u ||
+                    button->height != 19u) return 0;
+                memcpy(originalButton, button->pixels,
+                    sizeof(originalButton));
+                for (unsigned bi = 0; bi < sizeof(originalButton); ++bi)
+                    if (button->pixels[bi] != 10u) button->pixels[bi] = 0u;
+                M11_GameView_Draw(state, changed, 320, 200);
+                memcpy(button->pixels, originalButton,
+                    sizeof(originalButton));
+                for (unsigned pi = 0; pi < sizeof(changed); ++pi)
+                    changedPixels += frame[pi] != changed[pi];
+                M11_GameView_Draw(state, frame, 320, 200);
+                const struct DungeonMapDesc_Compat *map =
+                    &state->world.dungeon->maps[state->world.party.mapIndex];
+                unsigned char doorSquare = state->world.dungeon->tiles[
+                    state->world.party.mapIndex].squareData[6 * map->height + 1];
+                unsigned short doorThing = F0511_DUNGEON_GetSquareFirstThing_Compat(
+                    state->world.dungeon, state->world.things,
+                    state->world.party.mapIndex, 6, 1);
                 admitted = M11_MainLoop_TestPresentDm1ModernScene(state, frame);
-                printf("T448_HOST_GUARD admitted=%d\n", admitted);
-                return !admitted && opaque == 1880u && matching == 970u;
+                printf("T448_HOST_GUARD admitted=%d button_pixels=%u "
+                       "door=(%02x,%04x)\n", admitted, changedPixels,
+                       doorSquare, doorThing);
+                return !admitted && changedPixels == 0u &&
+                    doorSquare == 0x98u && doorThing == 0x0014u &&
+                    state->world.things->doors[THING_GET_INDEX(doorThing)].button &&
+                    opaque == 1880u && matching == 970u;
             }
             if (getenv("FIRESTAFF_DM1_T448_WALL_WRITER_PROBE")) {
                 unsigned char writers[224u * 136u];
