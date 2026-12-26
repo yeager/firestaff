@@ -1486,17 +1486,20 @@ static int measure_source_detail_pose(M11_GameViewState *state,
     const uint8_t owner[224u*136u],const char *label)
 {
     uint8_t indexed[320u*200u],palette[256][3];
-    static uint8_t detail[224u*136u],rgba[448u*272u*4u];
-    unsigned long long error[2]={0};
+    static uint8_t detail[224u*136u],luminance[224u*136u],rgba[448u*272u*4u];
+    unsigned long long error[3]={0};
     unsigned channels=0;
     int ok=0;
     M11_GameView_Draw(state,indexed,320,200);
     if(!M11_Render_CopyIndexedPaletteRgb8(palette)||
        !dm1_modern_source_detail_build(detail,224,owner,224,
+           indexed+33u*320u,320,palette)||
+       !dm1_modern_source_luminance_build(luminance,224,owner,224,
            indexed+33u*320u,320,palette))return 0;
     scene->sourceSurfaceOwner=owner;scene->sourceSurfaceOwnerStride=224;
-    for(int pass=0;pass<2;pass++){
+    for(int pass=0;pass<3;pass++){
         scene->sourceSurfaceDetail=pass?detail:NULL;
+        scene->sourceSurfaceLuminance=pass==2?luminance:NULL;
         if(!dm1_modern_scene_render(scene,camera,frame)||
            !dm1_modern_tonemap_rgba8(frame,rgba,448*4,1.0f))goto done;
         for(int y=0;y<272;y++)for(int x=0;x<448;x++){
@@ -1509,12 +1512,14 @@ static int measure_source_detail_pose(M11_GameViewState *state,
             if(!pass)channels+=3;
         }
     }
-    printf("SOURCE_DETAIL_POSE %s baseline=%.3f detail=%.3f channels=%u\n",
+    printf("SOURCE_DETAIL_POSE %s baseline=%.3f detail=%.3f calibrated=%.3f channels=%u\n",
         label,channels?(double)error[0]/channels:0,
-        channels?(double)error[1]/channels:0,channels);
-    ok=channels!=0&&error[1]<error[0];
+        channels?(double)error[1]/channels:0,
+        channels?(double)error[2]/channels:0,channels);
+    ok=channels!=0&&error[1]<error[0]&&error[2]<error[1];
 done:
-    scene->sourceSurfaceDetail=NULL;scene->sourceSurfaceOwner=NULL;
+    scene->sourceSurfaceDetail=NULL;scene->sourceSurfaceLuminance=NULL;
+    scene->sourceSurfaceOwner=NULL;
     scene->sourceSurfaceOwnerStride=0;
     return ok;
 }

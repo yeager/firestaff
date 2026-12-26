@@ -34,6 +34,30 @@ int dm1_modern_source_detail_build(uint8_t *detail,unsigned detailStride,
  return 1;
 }
 
+int dm1_modern_source_luminance_build(uint8_t *luminance,unsigned stride,
+    const uint8_t *owner,unsigned ownerStride,const uint8_t *indexed,
+    unsigned indexedStride,const uint8_t palette[256][3]){
+ uint8_t values[256];
+ if(!luminance||!owner||!indexed||!palette||stride<224u||
+    ownerStride<224u||indexedStride<224u)return 0;
+ for(unsigned i=0;i<256u;i++)
+  values[i]=(uint8_t)((54u*palette[i][0]+183u*palette[i][1]+
+                       19u*palette[i][2]+128u)>>8);
+ for(unsigned y=0;y<136u;y++)for(unsigned x=0;x<224u;x++){
+  unsigned id=owner[(size_t)y*ownerStride+x];
+  if(id>3u)return 0;
+  luminance[(size_t)y*stride+x]=id?values[indexed[(size_t)y*indexedStride+x]]:0u;
+ }
+ return 1;
+}
+
+/* Invert the presenter's ACES curve for a neutral display luminance. */
+static float source_luminance_hdr(unsigned value){
+ float y=powf((float)value/255.0f,2.2f);
+ float a=2.51f-2.43f*y,b=0.03f-0.59f*y;
+ return (-b+sqrtf(b*b+4.0f*a*0.14f*y))/(2.0f*a);
+}
+
 static const uint8_t *texel(const Dm1ModernTexture *t,float u,float v){
  int x,y;
  if(!t->rgba8||t->width<1||t->height<1||t->strideBytes<t->width*4)return NULL;
@@ -906,7 +930,7 @@ int dm1_modern_scene_render(const Dm1ModernScene *s,const Dm1ModernCamera *camer
  if(s->sourceSurfaceOwner&&
     (frame->width!=448||frame->height!=272||
      s->sourceSurfaceOwnerStride<224u))return 0;
- if((s->sourceWallOrnamentsRgba||s->sourceSurfaceDetail)&&
+ if((s->sourceWallOrnamentsRgba||s->sourceSurfaceDetail||s->sourceSurfaceLuminance)&&
     !s->sourceSurfaceOwner)return 0;
  if(s->sourceSurfaceOwner)for(int row=0;row<136;row++)
   for(int col=0;col<224;col++)
@@ -1036,11 +1060,27 @@ int dm1_modern_scene_render(const Dm1ModernScene *s,const Dm1ModernCamera *camer
  }
  draw_primitives(s,camera,frame,fx,fz,focal,pointShadowValues,
                  &environmentCache);
- if(s->sourceStaticHdrScale!=1.0f)
+ if(s->sourceStaticHdrScale!=1.0f||s->sourceSurfaceLuminance){
+  float target[256];
+  if(s->sourceSurfaceLuminance)
+   for(unsigned v=0;v<256u;v++)target[v]=source_luminance_hdr(v);
   for(size_t i=0;i<(size_t)frame->width*frame->height;i++)
    if(frame->materialId[i]==0u||frame->materialId[i]==1u||
-      frame->materialId[i]==7u)
+      frame->materialId[i]==7u){
     for(int c=0;c<3;c++)frame->hdrRgb[i*3u+c]*=s->sourceStaticHdrScale;
+    if(s->sourceSurfaceLuminance){
+     size_t at=(i/(size_t)frame->width/2u)*s->sourceSurfaceOwnerStride+
+               (i%(size_t)frame->width/2u);
+     if(s->sourceSurfaceOwner[at]){
+      float *rgb=frame->hdrRgb+i*3u;
+      float luma=0.2126f*rgb[0]+0.7152f*rgb[1]+0.0722f*rgb[2];
+      float gain=limit(0.5f+0.5f*target[s->sourceSurfaceLuminance[at]]/
+                       fmaxf(luma,0.00001f),0.6f,1.6f);
+      for(int c=0;c<3;c++)rgb[c]*=gain;
+     }
+    }
+   }
+ }
  return dm1_modern_contact_shadows(s,camera,frame);
 }
 

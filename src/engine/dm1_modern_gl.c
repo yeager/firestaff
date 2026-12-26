@@ -293,7 +293,7 @@ static const char fragment_shader[]=
  "uniform sampler2DArray spriteMaps;\n"
  "uniform sampler2D panelPreviewMap; uniform int panelPreviewReady;\n"
  "uniform sampler2D meshDetailMap; uniform float meshDetailStrength;\n"
- "uniform sampler2D sourceSurfaceMap; uniform int sourceSurfaceActive,sourceDetailActive;\n"
+ "uniform sampler2D sourceSurfaceMap; uniform int sourceSurfaceActive,sourceDetailActive,sourceLuminanceActive;\n"
  "uniform sampler2D sourceOrnamentMap; uniform int sourceOrnamentActive;\n"
  "uniform vec3 sourceWallColor,sourceFloorColor,sourceCeilingColor;\n"
  "uniform float sourceCeilingBounce;\n"
@@ -301,12 +301,13 @@ static const char fragment_shader[]=
  "uniform float pointShadowSoftness;\n"
  "void main(){ vec3 n=normalize(vNormal);\n"
  " float sourceMaterial=round(vProperties.z); vec2 uv=vUv; vec3 sourceColor=vColor;\n"
- " float sourceDetail=1.0;\n"
+ " float sourceDetail=1.0,sourceLuminance=-1.0;\n"
  " if(sourceSurfaceActive==1&&sourceMaterial<=1.0&&vSpriteLayer<0.0){\n"
  " ivec2 pixel=ivec2(int(gl_FragCoord.x)/2,(271-int(gl_FragCoord.y))/2);\n"
- " vec2 surface=texelFetch(sourceSurfaceMap,pixel,0).rg;\n"
+ " vec4 surface=texelFetch(sourceSurfaceMap,pixel,0);\n"
  " int owner=int(surface.r*255.0+0.5);\n"
  " if(owner!=0&&sourceDetailActive==1)sourceDetail=surface.g*(255.0/128.0);\n"
+ " if(owner!=0&&sourceLuminanceActive==1)sourceLuminance=surface.b;\n"
  " if(owner==1){sourceMaterial=0.0;sourceColor=sourceWallColor;\n"
  " if(abs(n.y)>0.5){vec2 d=cameraXZ-vWorldPosition.xz;\n"
  " n=abs(d.x)>abs(d.y)?vec3(sign(d.x),0,0):vec3(0,0,sign(d.y));\n"
@@ -397,10 +398,15 @@ static const char fragment_shader[]=
  " float cap=clamp(atmosphereMaxOpacity,0.0,vProperties.z>=1.5?0.15:0.35);\n"
  " float opacity=min(1.0-exp(-vDepth*density*exp(-falloff*height)),cap);\n"
  " shaded=mix(shaded,max(atmosphereColor,vec3(0.0)),opacity);}\n"
- " if(sourceMaterial==0.0||sourceMaterial==1.0||sourceMaterial==7.0)\n"
+ " if(sourceMaterial==0.0||sourceMaterial==1.0||sourceMaterial==7.0){\n"
  "  shaded*=sourceStaticHdrScale*sourceDetail;\n"
+ "  if(sourceLuminance>=0.0){float y=pow(sourceLuminance,2.2);\n"
+ "   float a=2.51-2.43*y,b=0.03-0.59*y;\n"
+ "   float target=(-b+sqrt(b*b+4.0*a*0.14*y))/(2.0*a);\n"
+ "   float luma=dot(shaded,vec3(0.2126,0.7152,0.0722));\n"
+ "   shaded*=clamp(0.5+0.5*target/max(luma,0.00001),0.6,1.6);}}\n"
  " hdrColor=vec4(shaded*abs(vTint),1.0);\n"
- " float detailMeta=(sourceMaterial==0.0||sourceMaterial==1.0||sourceMaterial==7.0)?sourceDetail:1.0;\n"
+ " float detailMeta=(sourceMaterial==0.0||sourceMaterial==1.0||sourceMaterial==7.0)?(sourceLuminance>=0.0?sourceLuminance:sourceDetail):1.0;\n"
  " materialId=uint(sourceMaterial+0.5); worldNormal=vec4(n,detailMeta);\n"
  " vec2 prevD=vPreviousPosition.xz-previousCameraXZ; float prevF=dot(prevD,previousCameraForward);\n"
  " float prevR=dot(prevD,vec2(-previousCameraForward.y,previousCameraForward.x));\n"
@@ -524,7 +530,7 @@ static const char *temporal_fragment_shader=
  "#version 330 core\n"
  "uniform sampler2D hdrMap,velocityMap,normalMap,depthMap,historyColor,historyMeta;\n"
  "uniform usampler2D materialMap,historyMaterial;\n"
- "uniform float historyWeight; uniform int historyValid,rejectSourceDetail;\n"
+ "uniform float historyWeight,sourceDetailTolerance; uniform int historyValid,rejectSourceDetail;\n"
  "layout(location=0) out vec4 resolvedColor;\n"
  "layout(location=1) out vec4 resolvedMeta;\n"
  "layout(location=2) out uint resolvedMaterial;\n"
@@ -547,7 +553,7 @@ static const char *temporal_fragment_shader=
  "    vec4 meta=texelFetch(historyMeta,q,0);\n"
  "    vec4 oldColor=texelFetch(historyColor,q,0);\n"
  "    if(texelFetch(historyMaterial,q,0).r==material&&\n"
- "       (rejectSourceDetail==0||abs(normalDetail.a-oldColor.a)<=0.09375)&&\n"
+ "       (rejectSourceDetail==0||abs(normalDetail.a-oldColor.a)<=sourceDetailTolerance)&&\n"
  "       dot(normal,meta.rgb)>0.85&&abs(depth-meta.a)<0.1+depth*0.05){\n"
  "     coverage+=w;prior+=w*oldColor.rgb;\n"
  "    }\n"
@@ -1502,7 +1508,7 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
  if(scene->sourceSurfaceOwner&&
     (scene->sourceSurfaceOwnerStride<224u||!readback||
      readback->width!=448||readback->height!=272))return 0;
- if((scene->sourceWallOrnamentsRgba||scene->sourceSurfaceDetail)&&
+ if((scene->sourceWallOrnamentsRgba||scene->sourceSurfaceDetail||scene->sourceSurfaceLuminance)&&
     !scene->sourceSurfaceOwner)return 0;
  if(scene->sourceSurfaceOwner)for(int row=0;row<136;row++)
   for(int col=0;col<224;col++)
@@ -1511,7 +1517,7 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
  state=(GlState *)backend->state;g=&state->gl;
  if(SDL_GL_GetCurrentContext()!=state->ownerContext)return 0;
  state->rendered=0;state->temporalResolved=0;state->contactApplied=0;
- state->sourceDetailEnabled=scene->sourceSurfaceDetail!=NULL;
+ state->sourceDetailEnabled=scene->sourceSurfaceLuminance?2:scene->sourceSurfaceDetail!=NULL;
  if(readback&&(readback->width!=state->width||readback->height!=state->height||
     !readback->materialId||
     ((!readback->hdrRgb||!readback->depth)&&
@@ -1564,7 +1570,17 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
   g->ActiveTexture(GL_TEXTURE0+10);
   g->BindTexture(GL_TEXTURE_2D,state->sourceSurface);
   g->PixelStorei(GL_UNPACK_ALIGNMENT,1);
-  if(scene->sourceSurfaceDetail){
+  if(scene->sourceSurfaceLuminance){
+   uint8_t packed[224u*136u*4u];
+   for(int row=0;row<136;row++)for(int col=0;col<224;col++){
+    size_t at=(size_t)row*scene->sourceSurfaceOwnerStride+col;
+    size_t dst=((size_t)row*224u+col)*4u;
+    packed[dst]=scene->sourceSurfaceOwner[at];
+    packed[dst+1u]=scene->sourceSurfaceDetail?scene->sourceSurfaceDetail[at]:128u;
+    packed[dst+2u]=scene->sourceSurfaceLuminance[at];packed[dst+3u]=255u;
+   }
+   g->TexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,224,136,0,GL_RGBA,GL_UNSIGNED_BYTE,packed);
+  }else if(scene->sourceSurfaceDetail){
    uint8_t packed[224u*136u*2u];
    for(int row=0;row<136;row++)for(int col=0;col<224;col++){
     size_t at=(size_t)row*scene->sourceSurfaceOwnerStride+col;
@@ -1646,6 +1662,7 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
  uniform_integer(g,state->program,"sourceSurfaceMap",10);
  uniform_integer(g,state->program,"sourceSurfaceActive",scene->sourceSurfaceOwner!=NULL);
  uniform_integer(g,state->program,"sourceDetailActive",scene->sourceSurfaceDetail!=NULL);
+ uniform_integer(g,state->program,"sourceLuminanceActive",scene->sourceSurfaceLuminance!=NULL);
  uniform_integer(g,state->program,"sourceOrnamentMap",11);
  uniform_integer(g,state->program,"sourceOrnamentActive",scene->sourceWallOrnamentsRgba!=NULL);
  uniform3(g,state->program,"sourceWallColor",scene->materials[0].baseColor);
@@ -1899,7 +1916,10 @@ int dm1_modern_gl_temporal_resolve(Dm1ModernGl *backend,float historyWeight,
  uniform_integer(g,s->temporalProgram,"materialMap",6);
  uniform_integer(g,s->temporalProgram,"historyMaterial",7);
  uniform1(g,s->temporalProgram,"historyWeight",fmaxf(0.0f,fminf(0.98f,historyWeight)));
- uniform_integer(g,s->temporalProgram,"historyValid",s->temporalValid);
+ uniform_integer(g,s->temporalProgram,"historyValid",
+                 s->temporalValid&&s->sourceDetailEnabled==s->temporalDetailEnabled);
+ uniform1(g,s->temporalProgram,"sourceDetailTolerance",
+          s->sourceDetailEnabled==2?12.0f/255.0f:12.0f/128.0f);
  uniform_integer(g,s->temporalProgram,"rejectSourceDetail",
                  s->sourceDetailEnabled||s->temporalDetailEnabled);
  g->ActiveTexture(GL_TEXTURE0);g->BindTexture(GL_TEXTURE_2D,

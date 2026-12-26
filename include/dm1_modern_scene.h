@@ -163,11 +163,16 @@ typedef struct Dm1ModernScene {
     /* Optional 224x136 source luminance detail, sharing the owner page stride.
      * 128 is neutral. The caller retains the page until rendering completes. */
     const uint8_t *sourceSurfaceDetail;
+    /* Optional source display luminance, with the owner page stride. */
+    const uint8_t *sourceSurfaceLuminance;
 } Dm1ModernScene;
 
 /* Build a bounded, per-owner luminance modulation page from the indexed
  * viewport. The palette contains 8-bit RGB. Unowned pixels remain neutral. */
 int dm1_modern_source_detail_build(uint8_t *detail, unsigned detailStride,
+    const uint8_t *owner, unsigned ownerStride, const uint8_t *indexed,
+    unsigned indexedStride, const uint8_t palette[256][3]);
+int dm1_modern_source_luminance_build(uint8_t *luminance, unsigned stride,
     const uint8_t *owner, unsigned ownerStride, const uint8_t *indexed,
     unsigned indexedStride, const uint8_t palette[256][3]);
 

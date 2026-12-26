@@ -7,6 +7,8 @@
 
 - Correct signed PC34 DM1 Luck handling in defender snapshots and the F0308 combat resolver.
 
+- Add opt-in source luminance calibration for Modern static surfaces on CPU and GL.
+
 - Add the DOS DM2 party-wipe Restart Game and Quit Game choices. Restart
   reloads the last selected numbered save when available. The menu layout
   remains provisional.

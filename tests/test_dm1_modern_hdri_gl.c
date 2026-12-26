@@ -552,6 +552,43 @@ int main(int argc,char **argv){
    }
    if(staticPixels<1000||mismatch)return 84;
    printf("GL source detail change rejected %d static history pixels\n",staticPixels);
+   {
+    static uint8_t luminance[224u*136u];
+    if(!dm1_modern_scene_render(&scene,&camera,&cpu)||
+       !dm1_modern_gl_render(&gl,&scene,&camera,&gpu))return 85;
+    memcpy(cpuBaseline,cpu.hdrRgb,(size_t)N*3*sizeof(float));
+    memcpy(baseline,gpu.hdrRgb,(size_t)N*3*sizeof(float));
+    scene.sourceSurfaceLuminance=luminance;
+    memset(luminance,160,sizeof(luminance));
+    dm1_modern_gl_temporal_reset(&gl);
+    if(!dm1_modern_gl_render(&gl,&scene,&camera,&gpu)||
+       !dm1_modern_gl_temporal_resolve(&gl,0.9f,1))return 85;
+    memset(luminance,80,sizeof(luminance));
+    if(!dm1_modern_gl_render(&gl,&scene,&camera,&gpu)||
+       !dm1_modern_gl_present_rgba8(&gl,raw,W*4,1.0f,0.0f,1.0f)||
+       !dm1_modern_gl_temporal_resolve(&gl,0.9f,0)||
+       !dm1_modern_gl_present_rgba8(&gl,resolved,W*4,1.0f,0.0f,1.0f))return 86;
+    for(int i=0;i<N;i++)if(gpu.materialId[i]==0||
+        gpu.materialId[i]==1||gpu.materialId[i]==7)
+     for(int c=0;c<3;c++)
+      if(abs((int)raw[i*4+c]-(int)resolved[i*4+c])>1)return 87;
+    if(!dm1_modern_scene_render(&scene,&camera,&cpu))return 88;
+    for(int i=0;i<N;i++)if(cpu.materialId[i]==gpu.materialId[i]&&
+       (cpu.materialId[i]==0||cpu.materialId[i]==1||cpu.materialId[i]==7)){
+     float y=powf(80.0f/255.0f,2.2f),a=2.51f-2.43f*y,b=0.03f-0.59f*y;
+     float target=(-b+sqrtf(b*b+4.0f*a*0.14f*y))/(2.0f*a);
+     for(int backend=0;backend<2;backend++){
+      float *base=backend?baseline:cpuBaseline;
+      float *actual=backend?gpu.hdrRgb:cpu.hdrRgb;
+      float luma=0.2126f*base[i*3]+0.7152f*base[i*3+1]+0.0722f*base[i*3+2];
+      float gain=fminf(1.6f,fmaxf(0.6f,0.5f+0.5f*target/fmaxf(luma,0.00001f)));
+      for(int c=0;c<3;c++)
+       if(fabsf(actual[i*3+c]-base[i*3+c]*gain)>0.005f)return 89;
+     }
+    }
+    scene.sourceSurfaceLuminance=NULL;
+    puts("GL source luminance change rejected static history");
+   }
    free(raw);free(resolved);
   }
   free(cpuBaseline);

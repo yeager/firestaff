@@ -11214,3 +11214,7 @@ The needs pass now truncates elapsed movement time to the source unsigned
 16-bit word before applying idle stamina bonuses. The live M11 caller
 preserves the previous timestamp across clock wrap. Focused source-contract
 tests cover 50 and 300 ticks, an extra 65536 ticks, and clock wrap.
+
+Opt-in Modern source luminance calibration reduced RGB error in selected
+original PC34 entrance, HoC and T447/T448 comparisons. See the
+[measurements](docs/dm1/DM1_MODERN_SOURCE_LIGHT_AUDIT.md).

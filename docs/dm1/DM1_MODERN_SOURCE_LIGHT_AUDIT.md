@@ -171,3 +171,42 @@ raw / legacy temporal / detail-aware temporal RGB MAE of
 82.063 / 82.071 / 82.039 and 78.101 / 78.606 / 78.183 respectively.
 They use standalone geometry with camera jitter and do not establish full
 host-frame parity. Raw rendering remains closer at bootstrap.
+
+## Optional source luminance calibration
+
+`FIRESTAFF_DM1_MODERN_SOURCE_LUMINANCE=1` uses the same-frame indexed
+viewport and active palette to build a display-luminance page for owned static
+surfaces. Enable source ownership and source surface as well. The existing
+source detail option may be combined with it. Adaptive exposure disables this
+calibration because the target assumes unit presentation exposure.
+
+The renderer inverts the unit-exposure ACES curve for a neutral luminance
+target, then applies half the target-to-current correction as a scalar gain
+bounded to 0.6–1.6. This retains the shaded RGB ratios and leaves objects and
+unowned pixels alone. CPU and GL apply the correction after static HDR
+scaling and before contact shadows. Temporal history records source luminance
+and rejects taps differing by more than 12 display levels. Switching history
+modes invalidates the old history.
+
+| Original PC34 comparison | Detail only | Calibrated |
+| --- | ---: | ---: |
+| Entrance west, standalone static RGB MAE | 79.433 | 51.733 |
+| Bootstrap, standalone static RGB MAE | 77.263 | 57.406 |
+| Torch-lit HoC, CPU viewport RGB MAE | 32.145 | 25.753 |
+| Torch-lit HoC, GL viewport RGB MAE | 31.770 | 24.604 |
+| T447, host static RGB MAE | 9.998 | 8.514 |
+| T448, host viewport RGB MAE | 9.090 | 7.952 |
+
+The dark host comparisons also enable dark-static calibration. T447 retained
+the Mummy mask and HUD, with three GPU temporal resolves and three CPU
+frames. T448 CPU/GL material and object IDs matched, with RGB MAE 0.241 and
+exact forced CPU fallback. The focused GL test checks the bounded gain and
+rejects stale luminance history.
+
+Use `FIRESTAFF_TEST_DM1_SOURCE_LUMINANCE_PROBE=1` with the original PC34
+HoC torch test to reproduce the lit comparison. The entrance probe uses
+`FIRESTAFF_DM1_SOURCE_DETAIL_POSE_PROBE=1` with the entrance or bootstrap
+flag described above. These measurements cover selected poses only.
+The source is screen-space and the gain can reduce independent lighting
+variation. Campaign coverage and motion quality remain unverified. The
+calibration stays opt-in.
