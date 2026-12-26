@@ -12,7 +12,7 @@ graphics=$3
 game=$4
 logs=$5
 mkdir -p "$logs"
-for model in key coin waterskin scroll; do
+for model in key coin waterskin scroll shield helmet; do
     set +e
     CSB_FAIL_TEMPLATE="$model" "$probe" "$dungeon" "$graphics" "$game" \
         --all-floor >"$logs/$model.log" 2>&1

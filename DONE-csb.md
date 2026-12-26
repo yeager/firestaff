@@ -11121,7 +11121,22 @@ The focused geometry test checks bounds, finite unit normals, material
 bands and invalid capacity. A second Bob export was byte-identical.
 The F31E/J original-media floor sweep passed on hardware and Mesa.
 The controlled viewport test confirms all four subtypes map to 508
-and render identically. The helmet changed 878 hardware pixels and
-884 Mesa pixels in the fixture. The aspect establishes the silhouette,
+and render identically. The final steel material changed 994 hardware pixels and
+998 Mesa pixels in the fixture. The aspect establishes the silhouette,
 not the unseen surfaces. Natural encounters and flight appearance
 remain open for visual review.
+
+## CSB Modern round shields and model failure cleanup
+
+F31 G0209 maps C06 subtypes 28, 29 and 31 to G553 (57 by 23).
+The Modern floor and flight paths reuse the wooden shield mesh with
+the source aspect ratio adjustment. Normals are transformed by the
+inverse scale. G509 subtypes also share their existing shield geometry.
+
+The F31E/J full floor sweeps passed on hardware and Mesa. The probe
+checks identical draws for the three round shield subtypes and renders
+controlled flights for the round shield and helmet. AddressSanitizer
+failure injection rejected shield and helmet construction failures
+cleanly, alongside the four earlier model paths. This corrected a
+duplicate free in the helmet failure path and an unrelated free in the
+shield failure path. Natural flight and close-up appearance remain open.

@@ -29,6 +29,7 @@
 #include "csb_v22_iron_helmet.h"
 #include "csb_v1_viewport_pc34_compat.h"
 
+#include <math.h>
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
@@ -128,7 +129,7 @@ typedef struct CSB_V22_GLViewportState {
     uint8_t food_color[8][CSB_V22_CHEST_TEXTURE_BYTES];
     uint8_t food_detail[8][CSB_V22_CHEST_TEXTURE_BYTES];
     float *potion_template, *round_potion_template, *scroll_template, *coin_template;
-    float *key_template, *waterskin_template, *amulet_template, *wooden_shield_template, *iron_helmet_template;
+    float *key_template, *waterskin_template, *amulet_template, *wooden_shield_template, *round_shield_template, *iron_helmet_template;
     int wooden_shield_vertex_count, wooden_shield_texture_valid;
     uint64_t wooden_shield_texture_id;
     uint8_t wooden_shield_color[CSB_V22_CHEST_TEXTURE_BYTES];
@@ -231,6 +232,7 @@ void csb_v22_gl_viewport_close(CSB_V22_GLViewport *viewport)
     free(state->coin_template);
     free(state->key_template);
     free(state->wooden_shield_template);
+    free(state->round_shield_template);
     free(state->iron_helmet_template);
     free(state->sword_template);
     free(state->dagger_template);
@@ -349,7 +351,7 @@ static void place_small_object(CSB_V22_ActorPacket *packet, const float *shape,
     }
 }
 
-static int prepare_wooden_shield(CSB_V22_GLViewportState *state, int flying,
+static int prepare_wooden_shield(CSB_V22_GLViewportState *state, int round, int flying,
     float x, float z, const uint8_t palette[16][3],
     CSB_V22_ActorPacket *packet, CSB_V22_GLActorDraw *draw)
 {
@@ -360,7 +362,6 @@ static int prepare_wooden_shield(CSB_V22_GLViewportState *state, int flying,
             !csb_v22_wooden_shield_build(state->wooden_shield_template, capacity,
                 &state->wooden_shield_vertex_count)) {
             free(state->wooden_shield_template);
-    free(state->iron_helmet_template);
             state->wooden_shield_template = NULL;
             return 0;
         }
@@ -372,9 +373,28 @@ static int prepare_wooden_shield(CSB_V22_GLViewportState *state, int flying,
         state->wooden_shield_texture_id = state->next_texture_id;
         state->wooden_shield_texture_valid = 1;
     }
-    place_small_object(packet, state->wooden_shield_template,
-        state->wooden_shield_vertex_count, flying, x, z);
-    packet->extended_shape_id = UINT32_C(0x57534844) + (unsigned)!!flying;
+    if (round && !state->round_shield_template) {
+        /* G553 is 57x23, compared with G509's 70x20. Keep the shared
+         * construction and transform normals by the inverse scale. */
+        const float sx = 57.0f/70.0f, sz = 23.0f/20.0f;
+        int n = state->wooden_shield_vertex_count;
+        float *shape = malloc((size_t)n * 8u * sizeof(float));
+        if (!shape) return 0;
+        memcpy(shape, state->wooden_shield_template, (size_t)n * 8u * sizeof(float));
+        for (int i = 0; i < n; ++i) {
+            float *v = shape + i*8;
+            float nx = v[5]/sx, ny = v[6], nz = v[7]/sz;
+            float length = sqrtf(nx*nx + ny*ny + nz*nz);
+            v[0] *= sx; v[2] *= sz;
+            v[5] = nx/length; v[6] = ny/length; v[7] = nz/length;
+        }
+        state->round_shield_template = shape;
+    }
+    place_small_object(packet, round ? state->round_shield_template :
+        state->wooden_shield_template, state->wooden_shield_vertex_count,
+        flying, x, z);
+    packet->extended_shape_id = UINT32_C(0x57534844) +
+        (unsigned)!!flying + 2u*(unsigned)!!round;
     draw->packet = packet;
     draw->rgba = state->wooden_shield_color;
     draw->detail_rgba = state->wooden_shield_detail;
@@ -398,7 +418,6 @@ static int prepare_iron_helmet(CSB_V22_GLViewportState *state, int flying,
             !csb_v22_iron_helmet_build(state->iron_helmet_template, capacity,
                 &state->iron_helmet_vertex_count)) {
             free(state->iron_helmet_template);
-    free(state->iron_helmet_template);
             state->iron_helmet_template = NULL;
             return 0;
         }
@@ -1159,9 +1178,8 @@ static int prepare_scene_actors(
                 ++count;
                 continue;
             }
-            if (group->type == 6 && group->object_subtype == 30 &&
-                native_graphic == 509) {
-                if (!prepare_wooden_shield(state, 0, actor_x, actor_z,
+            if (group->type == 6 && (native_graphic == 509 || native_graphic == 553)) {
+                if (!prepare_wooden_shield(state, native_graphic == 553, 0, actor_x, actor_z,
                         active_palette_rgb6, &state->actor_packets[count],
                         &draws[count])) return -1;
                 draws[count].actor_key =
@@ -1554,9 +1572,8 @@ static int prepare_scene_actors(
                     ++count;
                     continue;
                 }
-                if (object.thing_type == 6 && object.subtype_index == 30 &&
-                    native_graphic == 509) {
-                    if (!prepare_wooden_shield(state, 1, actor_x, actor_z,
+                if (object.thing_type == 6 && (native_graphic == 509 || native_graphic == 553)) {
+                    if (!prepare_wooden_shield(state, native_graphic == 553, 1, actor_x, actor_z,
                             active_palette_rgb6, &state->actor_packets[count],
                             &draws[count])) return -1;
                     draws[count].actor_key =

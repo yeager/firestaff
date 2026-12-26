@@ -6490,12 +6490,12 @@ int main(int argc, char **argv)
                 projectile.projectile_slot = 0x2800u;
                 static const int subtypes[] = {
                     6, 7, 8, 9, 17, 0, 26, 27, 28, 1, 2, 3,
-                    29, 30, 31, 32, 33, 34, 35, 36, 30
+                    29, 30, 31, 32, 33, 34, 35, 36, 30, 28, 25
                 };
                 for (int variant = 0; variant < (int)(sizeof(subtypes)/sizeof(subtypes[0])); ++variant) {
                     int subtype = subtypes[variant];
                     int scroll = variant == 5;
-                    int shield = variant == 20;
+                    int shield = variant >= 20;
                     int old_base7 = dungeon.thing_data_bases[7];
                     int old_count7 = dungeon.thing_type_counts[7];
                     int old_base6 = dungeon.thing_data_bases[6];
@@ -6539,7 +6539,7 @@ int main(int argc, char **argv)
                         fprintf(stderr, "Flying small object %d visible=%zu\n", variant, visible);
                         goto cleanup;
                     }
-                    if (shield && !write_capture(
+                    if (shield && subtype == 30 && !write_capture(
                             getenv("FIRESTAFF_CSB_V22_WOODEN_SHIELD_CAPTURE"), first))
                         goto cleanup;
                     printf("CSB Modern flying small object %d: visible=%zu\n", variant, visible);
@@ -6677,9 +6677,20 @@ int main(int argc, char **argv)
                             type, subtype);
                     goto cleanup;
                 }
+                if (type == 6 && subtype == 28) memcpy(first, second, pixels);
+                if (type == 6 && (subtype == 28 || subtype == 29 || subtype == 31)) {
+                    if (csb_v1_viewport_f0115_first_object_native_graphic_pc34(
+                            type, subtype) != 553 ||
+                        memcmp(first, second, pixels) != 0) {
+                        fprintf(stderr, "Round shield subtype %d graphic=%d differs=%d\n",
+                            subtype, csb_v1_viewport_f0115_first_object_native_graphic_pc34(
+                                type, subtype), memcmp(first, second, pixels) != 0);
+                        goto cleanup;
+                    }
+                }
                 if (type == 6 && subtype == 25) memcpy(first, second, pixels);
                 if (type == 6 && (subtype == 25 || subtype == 26 ||
-                                  subtype == 27 || subtype == 36)) {
+                                  subtype == 27)) {
                     if (csb_v1_viewport_f0115_first_object_native_graphic_pc34(
                             type, subtype) != 508 ||
                         memcmp(first, second, pixels) != 0) goto cleanup;
@@ -6706,6 +6717,9 @@ int main(int argc, char **argv)
                 }
                 for (i = 0; i < pixels; i += 4u)
                     changed += memcmp(saved + i, second + i, 3u) != 0;
+                if (type == 6 && subtype == 36 &&
+                    (csb_v1_viewport_f0115_first_object_native_graphic_pc34(
+                        type, subtype) != 508 || changed < 20u)) goto cleanup;
                 if (type == 6 && subtype == 25) {
                     if (changed < 20u ||
                         !write_capture(getenv("FIRESTAFF_CSB_V22_HELMET_CAPTURE"),
@@ -6789,9 +6803,15 @@ int main(int argc, char **argv)
                     &viewport, profile, runtime, initial_palette,
                     view_projection, second, pixels, WIDTH * 4,
                     &viewport_quads) ||
-                memcmp(saved, second, pixels) != 0) goto cleanup;
+                memcmp(saved, second, pixels) != 0) {
+                fprintf(stderr, "Floor sweep restore failed after type %d\n", type);
+                goto cleanup;
+            }
         }
-        if (decoded != 180 || invisible != 0) goto cleanup;
+        if (decoded != 180 || invisible != 0) {
+            fprintf(stderr, "Floor sweep decoded=%d invisible=%d\n", decoded, invisible);
+            goto cleanup;
+        }
         printf("CSB V2.2 all original floor objects: drawn=%d min_changed=%zu restored=yes\n",
                decoded, minimum_changed);
     }
