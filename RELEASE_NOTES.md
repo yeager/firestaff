@@ -507,7 +507,7 @@
 
 ## User-facing changes
 
-- `DM1 Modern`: enable guarded V2.2 scene presentation with source-lit walls, floors and ceilings, temporal resolve, contact shading and Gaussian bloom. Preserve Classic presentation when source ownership cannot be verified.
+- `DM1 Modern`: enable guarded V2.2 scene presentation with source-lit walls, floors and ceilings, temporal resolve, contact shading and Gaussian bloom. Suppress motion streaks from invalid prior projections. Preserve Classic presentation when source ownership cannot be verified.
 - `DM1 Modern objects`: render source-owned floor items, ornaments, creatures and projectiles in their original draw order. Add bounded physical local-light and anatomical Mummy mesh experiments behind explicit settings.
 - `CSB Modern`: extend source F31 teleporter, fluxcage and explosion presentation, including side views and padded bitmap rows.
 - `DM2`: correct wall ornament frame selection and apply lethal defeat transactions with source-owned item drops. The all-dead source exit remains incomplete.
