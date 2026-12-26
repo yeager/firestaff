@@ -5,6 +5,9 @@
 
 - Apply DOS body-part armor, resistance and deferred injuries to live DM2
   creature, cloud and door wounds.
+- Render the Modern DM1 Ruster with an articulated six-legged body and a
+  Tripo-derived carapace across its directional poses.
+
 - Preserve source door ornaments and buttons alongside verified Modern DM1
   creature and item meshes.
 
