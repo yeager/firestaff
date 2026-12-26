@@ -4814,6 +4814,72 @@ static int dos_resume_option_mode_fixture(
             fprintf(stderr, "option fixture raster failed pressed=%d\n", pressed);
             goto done;
         }
+        if (!pressed) {
+            DM2_V1_BootExpandedRectReceipt icon;
+            const DM2_V1_AssetLoader *loader = dm2_v1_boot_asset_loader(profile);
+            DM2_V1_GdatRaw4BlitPlacement button;
+            DM2_ImageFormat format = DM2_IMG_FMT_UNKNOWN;
+            uint8_t a, b;
+            int w = 0, h = 0;
+            uint8_t *image = dm2_v1_asset_load_image_field(loader, 0x1a, 0x87,
+                                                            2, &w, &h, &format);
+            if (!image) { fputs("sound dialog image unavailable\n", stderr); goto done; }
+            dm2_v1_asset_free_pixels(image);
+            if (!dm2_v1_boot_query_expanded_rect_receipt(profile, 0x238, &icon) ||
+                M11_GameView_HandlePointerButton(view, icon.rect.x + icon.rect.w / 2,
+                    icon.rect.y + icon.rect.h / 2, DM1_V1_MOUSE_MASK_LEFT_PC34) !=
+                    M11_GAME_INPUT_REDRAW || !view->dm2DosSoundDialogActive)
+                { fputs("sound dialog open failed\n", stderr); goto done; }
+            for (unsigned bank = 0; bank < 2; ++bank) {
+                unsigned value = bank ? 2u : 3u;
+                if (!dm2_v1_gdat_door_overlay_query_raw4_blit_placement(loader,
+                        (uint16_t)(0x160u + bank * 0x11u + value), w, h, &button) ||
+                    M11_GameView_HandlePointerButton(view,
+                        button.destination.x + button.destination.w / 2,
+                        button.destination.y + button.destination.h / 2,
+                        DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW)
+                    { fprintf(stderr, "sound dialog bank %u click failed\n", bank); goto done; }
+            }
+            {
+                DM2_V1_QueryGdatSummaryImageReceipt summary;
+                DM2_V1_GdatRaw4BlitPlacement placement;
+                uint8_t *selected;
+                int matched = 0;
+                memset(&summary, 0, sizeof(summary));
+                selected = dm2_v1_asset_load_image_field(loader, 0x1a, 0x87,
+                                                         3, &w, &h, &format);
+                if (!selected || !dm2_v1_query_gdat_summary_image_receipt(
+                        loader, 0x1a, 0x87, 3, &summary) || !summary.accepted ||
+                    !dm2_v1_gdat_door_overlay_query_raw4_blit_placement(loader,
+                        0x163, w, h, &placement)) {
+                    dm2_v1_asset_free_pixels(selected);
+                    goto done;
+                }
+                M11_GameView_Draw(view, framebuffer, M11_FB_WIDTH, M11_FB_HEIGHT);
+                for (int py = 0; py < placement.destination.h; ++py)
+                    for (int px = 0; px < placement.destination.w; ++px) {
+                        uint8_t source = selected[(placement.source_y + py) * w +
+                                                  placement.source_x + px];
+                        int dx = placement.destination.x + px;
+                        int dy = placement.destination.y + py;
+                        if (source < 16 && dx >= 0 && dx < M11_FB_WIDTH && dy >= 0 &&
+                            dy < M11_FB_HEIGHT && framebuffer[dy * M11_FB_WIDTH + dx] ==
+                                summary.palette16[source]) ++matched;
+                    }
+                dm2_v1_asset_free_pixels(selected);
+                if (matched < 10) {
+                    fprintf(stderr, "sound dialog selected image matched %d pixels colors=%u format=%d frame=%d size=%dx%d\n",
+                            matched, summary.colors, format,
+                            view->dm2LastRuntimeFrameAccepted, w, h);
+                    goto done;
+                }
+            }
+            if (!dm2_v1_runtime_get_sound_modes(&a, &b) || a != 3 || b != 2 ||
+                M11_GameView_HandleInput(view, M12_MENU_INPUT_BACK) !=
+                    M11_GAME_INPUT_REDRAW || view->dm2DosSoundDialogActive)
+                { fprintf(stderr, "sound dialog mode or close failed a=%u b=%u active=%d\n",
+                          a, b, view->dm2DosSoundDialogActive); goto done; }
+        }
         M11_GameView_Shutdown(view);
     }
     puts("PASS: DM2 DOS saved option modes select normal and pressed retail CHARSHEET pixels");
