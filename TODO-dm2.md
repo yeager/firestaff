@@ -1,3 +1,10 @@
+## DOS HMP playback
+
+The inspector respects subtrack end markers. All 30 locally inspected retail
+streams contain nonstandard controller values. Resolve their HMI semantics,
+track ordering and timing before enabling a native scheduler. Verify audible
+playback on each supported backend.
+
 ## DOS lethal defeat remaining parity
 
 The live transaction and equipped-save regression cover source-ordered drops,
