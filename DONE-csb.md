@@ -1,3 +1,11 @@
+## CSB paired outer D3 teleporters
+
+The F31 3D viewport now composes both outer D3 teleporter masks in
+F0676/F0677 order when nearer squares are empty corridors. The focused
+original-media GPU probe passed for English and Japanese, including a
+foreground-wall rejection. The English software OpenGL run also passed.
+Mixed inner fields, foreground occlusion and exact source RNG remain open.
+
 ## CSB F31 3D launch selection
 
 The launcher admits V2.2 for matched F31 English and Japanese editions

@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Compose paired outer D3 CSB teleporter fields in the guarded F31 3D
+  viewport. Original-media GPU checks cover empty foreground corridors.
+
 - Route CSB F31 V2.2 selection to the live OpenGL viewport when built.
   Other editions retain V2.1. Interactive parity remains under verification.
 
