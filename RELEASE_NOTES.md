@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Admit the exact torch-lit HoC Modern pose on CPU under an explicit guard.
+  GPU presentation remains disabled for this pose because door depth differs.
+
 - Record source-light receipts for the T447/T448 and torch-lit HoC
   fixtures. Lit Modern host admission remains unverified.
 
