@@ -11309,3 +11309,12 @@ PC34 floor and projectile probes. See the [audit](docs/dm1/DM1_MODERN_SOURCE_LIG
 Modern source projectile motion vectors now have an opt-in receipt-based
 path. Original PC34 T448→449 CPU and GL probes measured the 20-pixel shift.
 See [the audit](docs/dm1/DM1_MODERN_SOURCE_LIGHT_AUDIT.md) for TAA and blur limits.
+
+## Party collision with resident creature groups
+
+The M11 movement path now consumes the blocked-by-group reaction request.
+It resolves the destination group and schedules the source C31 reaction
+through the existing F0209 path. ReDMCSB CLIKMENU.C F0366:312-313 calls
+F0209 with CM1 before discarding input. The focused native fixture covers
+the scheduled event, unchanged RNG and frozen-group behavior. Interactive
+original-media traversal remains unverified for this change.

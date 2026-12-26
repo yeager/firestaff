@@ -11988,6 +11988,24 @@ static int orch_apply_projectile_creature_precheck_with_plan_compat(
     return plan.outcomeCode;
 }
 
+int F0209G_WORLD_SchedulePartyAdjacent_Compat(struct GameWorld_Compat* world,
+    int mapIndex, int mapX, int mapY)
+{
+    struct CombatAction_Compat action = {0};
+    int groupIndex = -1;
+    if (!world || !orch_cmd_attack_find_group_on_square_compat(
+            world, mapIndex, mapX, mapY, &groupIndex) ||
+        !world->things || groupIndex < 0 || groupIndex >= world->things->groupCount)
+        return 0;
+    action.targetMapIndex = mapIndex;
+    action.targetMapX = mapX;
+    action.targetMapY = mapY;
+    /* CLIKMENU.C F0366:312-313 calls F0209 with CM1 on the
+     * blocked destination. F0209 creates C31 at T+1 unless frozen. */
+    return orch_schedule_group_reaction_checked_compat(world, groupIndex,
+        &world->things->groups[groupIndex], &action, DM1_CM1_REACTION_PARTY_IS_ADJACENT);
+}
+
 int F0890a_ORCH_ApplyProjectileCreatureImpact_Compat(
     struct DungeonGroup_Compat* group,
     int creatureIndex,

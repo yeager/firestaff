@@ -1188,6 +1188,8 @@ int F0324_ORCH_DamagePartyWithContext_Compat(struct GameWorld_Compat* world,
     const DM1RuntimeContext_Compat* context);
 int F0324_ORCH_DamageParty_Compat(struct GameWorld_Compat* world,
     const struct CombatAction_Compat* action, struct TickResult_Compat* result);
+int F0209G_WORLD_SchedulePartyAdjacent_Compat(struct GameWorld_Compat* world,
+    int mapIndex, int mapX, int mapY);
 int F0325G_WORLD_StageMovementStaminaDamage_Compat(
     struct GameWorld_Compat* world, const int damage[CHAMPION_MAX_PARTY]);
 

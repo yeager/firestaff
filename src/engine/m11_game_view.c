@@ -49120,6 +49120,16 @@ static int m11_process_dm1_v1_pipeline_tick(M11_GameViewState* state,
             &state->world.party);
     }
 
+    if (state->lastDm1V1MovementPipelineResult.core.groupReactionPartyAdjacentRequested) {
+        const struct Dm1V1MovementCommandCoreResultPc34Compat* core =
+            &state->lastDm1V1MovementPipelineResult.core;
+        if (!F0209G_WORLD_SchedulePartyAdjacent_Compat(&state->world,
+                core->sourceMapIndex, core->movement.newMapX, core->movement.newMapY)) {
+            state->world.pc34NativeTimelineFault = 1;
+            m11_set_status(state, actionLabel, "GROUP REACTION REJECTED");
+            return 0;
+        }
+    }
     if (m11_is_dm1_source_kind(state->sourceKind) &&
         state->lastDm1V1MovementPipelineResult.core
             .blockedByWallOrDoorDamageRequested) {

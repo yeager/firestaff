@@ -9825,3 +9825,6 @@ US startup inline helper through $D1F6. Cold movement remains unverified.
 
 Continue the selected JP far helper to $C559 and the US startup helper
 through $D1F6. Interactive native movement remains under verification.
+
+- DM1: schedule the native party-adjacent creature reaction when movement
+  is blocked by a resident group.
