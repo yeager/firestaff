@@ -16114,6 +16114,31 @@ static int dm2_runtime_find_creature_tile(
  * creature outcomes remain fail-closed; all mutations are rolled back if the
  * continuation timer cannot be queued.
  */
+/* DM2_STEP_MISSILE stores the slot returned by DM2_QUEUE_TIMER in
+ * DB14 word 6 (SKULLWIN/c_tim_proc.cpp:895-899). Other source work can
+ * allocate a timer after the old one is deleted, so the slot may change. */
+static int dm2_runtime_requeue_missile(
+    DM2_V1_RuntimeState *rt, DM2_V1_DungeonData *dungeon,
+    int16_t missile, const DM2_V1_SourceTimer *timer)
+{
+    uint8_t *record;
+    uint8_t *raw;
+    uint16_t slot;
+    int raw_size = 0;
+    if (!rt || !dungeon || dm2_v1_record_handle_pool(missile) != 14 ||
+        rt->record_pools.pools[14].record_size < 8 ||
+        !(record = dm2_v1_record_pool_address_mut(&rt->record_pools, missile)))
+        return 0;
+    raw = (uint8_t *)(uintptr_t)dm2_v1_dungeon_get_thing_record(
+        dungeon, (uint16_t)missile, NULL, NULL, &raw_size);
+    if (raw && raw_size < 8) return 0;
+    if (dm2_v1_source_timer_enqueue_allocated(&rt->timer_queue, timer,
+            &slot, NULL) != DM2_V1_SOURCE_TIMER_OK) return 0;
+    dm2_runtime_missile_wr16(&rt->record_pools, record + 6, slot);
+    if (raw) dm2_runtime_missile_wr16(&rt->record_pools, raw + 6, slot);
+    return 1;
+}
+
 static int dm2_runtime_step_missile_timer(
     void *user, const DM2_V1_SourceTimer *timer, uint16_t source_index,
     DM2_V1_ProceedTimersReceipt *receipt) {
@@ -16554,11 +16579,9 @@ static int dm2_runtime_step_missile_timer(
                 }
                 }
             }
-            /* c_tim_proc.cpp:3593-3665 updates the source DB14 timer slot
-             * after DM2_MOVE_RECORD_TO, including its packed location and
-             * ObjectID orientation. The dispatcher removed this exact slot
-             * before entering us, so the continuation below is its live
-             * replacement and receives the source-normalized payload. */
+            /* Preserve the source-normalized location and orientation in
+             * the continuation. Its newly allocated slot is written back
+             * to the DB14 record by dm2_runtime_requeue_missile. */
             packed_b = (uint16_t)((packed_b & 0xf000u) |
                 (uint16_t)next_x | ((uint16_t)next_y << 5) |
                 ((uint16_t)move_dir << 10));
@@ -16573,9 +16596,7 @@ static int dm2_runtime_step_missile_timer(
             continuation.ticks_and_map =
                 ((uint32_t)(map & 0xff) << 24) |
                 ((tick + 1u) & DM2_V1_SOURCE_TIMER_TICK_MASK);
-            if (dm2_v1_source_timer_enqueue(
-                    &rt->timer_queue, &continuation, source_index) !=
-                DM2_V1_SOURCE_TIMER_OK)
+            if (!dm2_runtime_requeue_missile(rt, dungeon, missile, &continuation))
                 goto missile_rollback;
         }
     }
@@ -16592,9 +16613,7 @@ missile_requeue:
         continuation.type = 0x1eu;
         continuation.ticks_and_map = ((uint32_t)(map & 0xff) << 24) |
             ((tick + 1u) & DM2_V1_SOURCE_TIMER_TICK_MASK);
-        if (dm2_v1_source_timer_enqueue(
-                &rt->timer_queue, &continuation, source_index) ==
-            DM2_V1_SOURCE_TIMER_OK)
+        if (dm2_runtime_requeue_missile(rt, dungeon, missile, &continuation))
             return 1;
     }
 missile_reject:

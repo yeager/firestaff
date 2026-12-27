@@ -4908,3 +4908,13 @@ map with an authenticated dynamic light receipt and checks that the
 injected timer changes its source-state hash. The previous handler fails
 this test. The test verifies receipt refresh, with matched DOS pixel
 brightness and natural spell expiration still open.
+
+## Projectile continuation slot ownership
+
+SKULLWIN/c_tim_proc.cpp:895-899 writes the slot returned by
+DM2_QUEUE_TIMER into DB14 word 6 after a projectile step. The runtime
+now allocates the continuation slot and updates the pool record and any
+raw mirror. The DOS reflector fixture keeps the old slot occupied in
+a strengthened queue and verifies the new slot, unique ownership and
+record word. The old implementation fails this fixture. Natural nested
+timer allocation during a projectile move remains to be verified.

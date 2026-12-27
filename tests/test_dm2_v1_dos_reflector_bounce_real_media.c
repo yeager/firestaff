@@ -71,6 +71,18 @@ int main(void)
         expected_handle = (fireball.missile_record & 0x3fff) |
             (reflected_dir << 14);
     }
+    {
+        DM2_V1_SourceTimer occupied = {0};
+        /* A strengthened imported-queue fixture keeps the old slot occupied
+         * when the projectile timer is popped. This models a slot claimed
+         * by other source work before the continuation is queued. */
+        occupied.type = DM2_V1_TIMER_UPDATE_WEATHER;
+        occupied.ticks_and_map = (34u << 24) |
+            (((uint32_t)dm2_v1_runtime_get_tick_count() + 1000u) &
+             DM2_V1_SOURCE_TIMER_TICK_MASK);
+        REQUIRE(dm2_v1_runtime_enqueue_source_timer(
+            &occupied, before.timer_index) == DM2_V1_SOURCE_TIMER_OK);
+    }
     stage = 3;
     for (int tick = 0; tick < 8; ++tick) {
         dm2_v1_runtime_tick();
@@ -78,6 +90,7 @@ int main(void)
         if (after.valid && after.direction ==
             (uint8_t)((before.direction + 2) & 3)) break;
     }
+    REQUIRE(after.timer_index != before.timer_index);
     REQUIRE(after.valid && after.map_index == 34 && after.map_x == 5 &&
             after.map_y == 5 && after.direction == (uint8_t)((before.direction + 2) & 3) &&
             dm2_v1_runtime_creature_record_receipt(0x1003, &creature_after) &&
@@ -99,6 +112,29 @@ int main(void)
             energy_before > (before.action_word >> 12) &&
             dm2_v1_record_pool_address(pools, (int16_t)expected_handle)[4] ==
                 energy_before - (before.action_word >> 12));
+    }
+    {
+        DM2_V1_SourceTimer timers[DM2_V1_SOURCE_TIMER_MAX];
+        uint16_t slots[DM2_V1_SOURCE_TIMER_MAX];
+        size_t count = dm2_v1_runtime_copy_source_timers(
+            timers, slots, DM2_V1_SOURCE_TIMER_MAX);
+        int old_owners = 0, new_owners = 0, sentinel = 0, raw_size = 0;
+        const uint8_t *raw = dm2_v1_dungeon_get_thing_record(
+            dungeon, (uint16_t)expected_handle, NULL, NULL, &raw_size);
+        const uint8_t *record = dm2_v1_record_pool_address(
+            pools, (int16_t)expected_handle);
+        for (size_t i = 0; i < count; ++i) {
+            if (slots[i] == before.timer_index) {
+                ++old_owners;
+                if (timers[i].type == DM2_V1_TIMER_UPDATE_WEATHER) ++sentinel;
+            }
+            if (slots[i] == after.timer_index) ++new_owners;
+        }
+        REQUIRE(old_owners == 1 && sentinel == 1 && new_owners == 1 &&
+            record && (uint16_t)(record[6] | ((uint16_t)record[7] << 8)) ==
+                after.timer_index &&
+            (!raw || (raw_size >= 8 &&
+                (uint16_t)(raw[6] | ((uint16_t)raw[7] << 8)) == after.timer_index)));
     }
     stage = 4;
     REQUIRE(dm2_v1_dungeon_get_square_type(dungeon, 34, 5, 6) == 1);
