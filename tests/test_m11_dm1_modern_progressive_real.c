@@ -95,7 +95,7 @@ static int lateral_gpu(void *user,const Dm1ModernScene *scene,
     return ok;
 }
 static int renderCalls, presentCalls, presentSuccess, failPresent, mixedGeometry;
-static int renderedWidth,renderedHeight;
+static int renderedWidth,renderedHeight,observedChestMeshes;
 static int observedCut,observedPreviousPoses,observedPoseMotion;
 static float observedWeight,observedJitterX,observedJitterY,observedBlur;
 static int checkUnion,unionPass;
@@ -112,9 +112,13 @@ static int render_gpu(void *user,const Dm1ModernScene *scene,
     ++renderCalls;
     renderedWidth=frame->width;renderedHeight=frame->height;
     int creatures=0,items=0;
+    observedChestMeshes=0;
     for(int i=0;i<scene->primitiveCount;i++){
         creatures+=scene->primitives[i].sourceCreatureMesh!=0;
         items+=scene->primitives[i].sourceItemMesh!=0;
+        observedChestMeshes+=scene->primitives[i].sourceItemMesh&&
+            scene->primitives[i].sourceItemType==THING_TYPE_CONTAINER&&
+            scene->primitives[i].sourceItemSubtype==0;
     }
     if(checkUnion){
         if(!scene->sourceSurfaceOwner || !scene->sourceSurfaceLuminance ||
@@ -807,6 +811,89 @@ static int flask_pickup_check(M11_GameViewState *s,uint8_t *frame,uint8_t *rgba)
     printf("PC34 flask overlap %u, shadows %u, 4x4 floor difference %d\n",
            overlap,shadows,difference);
     return overlap==56 && shadows==7 && difference>=0 && difference<=48;
+}
+
+/* Synthetic placement, original PC34 data. There is no G499 alcove on
+ * the sampled route. Move a real chest in this disposable session and
+ * invoke the F0121/F0124 alcove pass (DUNVIEW.C F0115:4932-5078). */
+extern int M11_GameView_TestDrawDm1AlcoveChest(M11_GameViewState *,
+    uint8_t *,uint16_t,int,int,int);
+
+static int synthetic_alcove_check(M11_GameViewState *s,uint8_t *frame,uint8_t *rgba)
+{
+    static uint8_t before[320*200],base[1280*800*4],sprite[43*27*4];
+    static uint8_t wall[224*136],writers[224*136],restored[224*136],indices[224*136];
+    uint8_t palette6[256][3],palette[256][3];
+    unsigned w,h,owned=0,changed=0;
+    uint64_t creatures=0,items=0;
+    int sample=-1;
+    M11_Dm1FloorItemHostPresentationReceipt r;
+    const struct DungeonMapDesc_Compat *map=&s->world.dungeon->maps[1];
+    const uint16_t chest=0x640a; /* 0x240a turned to face a westbound party. */
+    if(!F0515_DUNGEON_UnlinkThingFromList_Compat(s->world.dungeon,s->world.things,
+           0x240a,THING_ENDOFLIST,1,27,29)||
+       !F0514_DUNGEON_LinkThingToList_Compat(s->world.dungeon,s->world.things,
+           chest,THING_ENDOFLIST,1,2,29))return 0;
+    uint8_t *tile=&s->world.dungeon->tiles[1].squareData[2*map->height+29];
+    *tile=(*tile&31u)|(DUNGEON_ELEMENT_WALL<<5);
+    s->presentationMode=M12_PRESENTATION_V22_MODERN;
+    s->world.party.mapIndex=s->world.newPartyMapIndex=1;
+    s->world.party.mapX=3;s->world.party.mapY=29;s->world.party.direction=3;
+    if(!dm1_viewport_3d_build_pc34_indexed_palette_for_map(
+           M11_GameView_GetDungeonPaletteIndex(s),map,palette6)||
+       M11_Render_SetIndexedPaletteRgb6(palette6)!=M11_RENDER_OK||
+       !M11_Render_CopyIndexedPaletteRgb8(palette))return 0;
+    M11_GameView_Draw(s,frame,320,200);
+    memcpy(before,frame,sizeof(before));
+    /* A wall Thing alone must never authorize the mesh. */
+    if(!M11_GameView_CopyDm1ModernProgressiveOwnership(s,wall,sizeof(wall))||
+       !M11_Dm1ModernProgressiveComposeWithObjects(s,frame,base,sizeof(base),&creatures,&items)||
+       creatures||items||M11_GameView_TestDrawDm1AlcoveChest(s,frame,chest,2,29,1)!=1||
+       !M11_GameView_CopyDm1FloorItemDrawProjectedRgba(s,0,&r,sprite,sizeof(sprite),&w,&h)||
+       !r.valid||r.floorItemLane||r.graphicsId!=499||r.sourceThing!=chest||r.sourceCell!=1||
+       r.sourceMapIndex!=1||r.sourceMapX!=2||r.sourceMapY!=29||r.sourceZone!=2554||
+       r.destinationX!=96||r.destinationY!=95||w!=43||h!=27||
+       !M11_GameView_CopyDm1ModernProgressiveItemOwners(s,writers,sizeof(writers))||
+       !M11_GameView_RestoreDm1ModernItemBackground(s,1,restored,indices,sizeof(indices)))return 0;
+    for(int y=0;y<136;y++)for(int x=0;x<224;x++){
+        int at=y*224+x,pos=(y+33)*320+x,u=x-r.destinationX,v=y+33-r.destinationY;
+        int opaque=u>=0&&u<43&&v>=0&&v<27&&sprite[(v*43+u)*4+3]==255;
+        if(writers[at]!=opaque)return 0;
+        if(!opaque){
+            if(frame[pos]!=before[pos])return 0;
+            continue;
+        }
+        /* The fixture draws after the normal viewport palette bank pass. */
+        frame[pos]=0x10u|(frame[pos]&15u);
+        if(memcmp(palette[frame[pos]],sprite+(v*43+u)*4,3)||
+           restored[at]!=wall[at]||indices[at]!=before[pos])return 0;
+        sample=pos;
+        owned++;
+    }
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+    int previous=presentSuccess,renders=renderCalls;
+#endif
+    if(owned!=1061||!M11_Dm1ModernProgressiveComposeWithObjects(s,frame,rgba,sizeof(base),
+           &creatures,&items)||creatures||items!=1)return 0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+    if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU")&&
+       (presentSuccess!=previous+1||renderCalls!=renders+1||observedChestMeshes!=1))return 0;
+#endif
+    for(int y=0;y<136;y++)for(int x=0;x<224;x++)if(writers[y*224+x]){
+        int pos=(((y+33)*4+2)*1280+4*x+2)*4;
+        changed+=memcmp(rgba+pos,base+pos,3)!=0;
+    }
+    printf("PC34 synthetic alcove G499 zone=%d owned=%u changed=%u\n",r.sourceZone,owned,changed);
+    /* A later source writer invalidates the entire mesh binding. */
+    uint8_t saved=frame[sample];
+    frame[sample]=saved==16?31:16;
+    if(changed<700||!M11_Dm1ModernProgressiveComposeWithObjects(
+        s,frame,rgba,sizeof(base),&creatures,&items)||creatures||items)return 0;
+    frame[sample]=saved;
+    /* Even an intact blit is insufficient after the Thing leaves this wall. */
+    return F0515_DUNGEON_UnlinkThingFromList_Compat(s->world.dungeon,s->world.things,
+        chest,THING_ENDOFLIST,1,2,29)&&M11_Dm1ModernProgressiveComposeWithObjects(
+        s,frame,rgba,sizeof(base),&creatures,&items)&&!items&&!creatures;
 }
 
 int main(void)
@@ -2709,6 +2796,9 @@ int main(void)
     M11_Render_Shutdown();
     if(M11_Render_Init(1280,800,M11_SCALE_FIT)!=M11_RENDER_OK)goto done;
     if(!flask_pickup_check(&view,indexed,rgba))goto done;
+    M11_GameView_Shutdown(&view);
+    M11_GameView_Init(&view);
+    if(!M11_GameView_StartDm1(&view,archive)||!synthetic_alcove_check(&view,indexed,rgba))goto done;
     if(frames && sourcePixels && modernPixels && substitutions && meshFrames && meshPixels && multiFrames){
         printf("PASS PC34 partial Modern frames=%u source=%u relit=%u EPX=%u meshFrames=%u meshPixels=%u multi=%u\n",
                frames,sourcePixels,modernPixels,substitutions,meshFrames,meshPixels,multiFrames);
