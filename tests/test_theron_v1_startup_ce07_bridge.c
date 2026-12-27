@@ -9788,6 +9788,17 @@ static void check_region(const char *path,const char *md5,bool jp,bool poison_ti
                 !memcmp(ram+0x897,ram+0x90,4) && ram[0x1e4]==0xf3 && ram[0x1e5]==0xc1);
             memcpy(ram,saved_ram,sizeof saved_ram);
             memcpy(ph->bus.mpr,saved_mpr,sizeof saved_mpr); ph->cpu=saved_cpu;
+            /* Restore ownership along with the saved CPU and memory. */
+            probe->startup_low_us_wait_bitmap_active=false;
+            probe->startup_low_us_wait_tile_active=false;
+            probe->startup_low_us_wait_planes_active=false;
+            probe->startup_low_us_wait_address_active=false;
+            probe->startup_low_us_wait_vdc_active=false;
+            probe->startup_low_us_wait_cursor_active=false;
+            probe->startup_low_us_wait_row_active=false;
+            probe->startup_low_us_wait_row_resume_active=false;
+            probe->startup_low_us_wait_row_skip_active=false;
+            probe->startup_low_us_wait_finish_active=false;
             probe->startup_low_us_wait_nested_active=true;
             steps=0;
             while(probe->startup_low_us_wait_nested_active && steps++<100u) {
@@ -9870,13 +9881,15 @@ static void check_region(const char *path,const char *md5,bool jp,bool poison_ti
                         assert(!lub_wait_clip_sub_step(&ph->bus,&ph->cpu,&ticks));
                         ram[0x1ed]^=1;
                         unsigned count=0;
-                        while(probe->startup_low_us_resume && count++<8u) {
+                        while(probe->startup_low_us_resume && ph->cpu.pc!=0x5b62u &&
+                              count++<8u) {
                             probe->remaining=0;
                             assert(theron_v1_native_boot_bridge_step(probe,1000)==THERON_BOOT_BRIDGE_STEP);
                         }
                         assert(count<8u);
                         uint16_t end=paths[k].end==0xc650u?0xc12c:v?0xc66b:0x5b62;
                         assert(ph->cpu.pc==end);
+                        if(end==0x5b62u) assert(probe->startup_low_us_resume);
                         if(end!=0xc66bu) {
                             assert(ph->cpu.sp==0xeau);
                             assert(lub_word(&ph->bus,0x21eb,end==0xc12cu?0xc652:0xc67f));

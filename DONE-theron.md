@@ -17406,3 +17406,60 @@ remain separate handoffs.
 The selected JP slot now reaches the $C14E copy entry after its $C160
 branch. A second original-media capture matches 452 transitions through
 the setup, including the live stack and final physical CD RAM.
+
+The JP copy at $C14F is clocked and returns through $C162 to $5D4A.
+An original-media capture matches 457 transitions and final physical CD
+RAM. The shared copy helper preserves the captured processor status.
+
+The JP slot gateway now carries the second live stack frame through
+$5D4A, bank $6D:$C23E and the timed $C246 copy to $C24D. Original-media
+captures compare 493 and 529 transitions with matching CPU and memory.
+The same slot frame continues through the tile query and branch to $C282,
+with 547 transitions matching the original capture.
+The selected $C282 branch reaches the $C28A query with 551 matching
+transitions in the original capture.
+
+The selected JP slot now follows the $C28A call through the $50F1
+predicate and $4FB2 comparison to $50F4 against authentic captured state.
+Native dungeon movement and persistent save and reload remain unverified.
+
+The selected JP slot now follows $50FB through its nested mapper and
+lookup calls to $50FD against the authentic trace. The US wait continuation
+retains its caller through the shared clip finish; strict replay reaches
+$C515. Interactive movement and persistent save and reload remain open.
+
+The JP slot now enters $5034 with the authentic return frame. The US wait
+path follows the tile entry to $C612 or $C64D. Native movement and persistent
+save and reload remain unverified.
+
+The JP slot follows the nested $4FC2 call to $453A. The US wait path
+now owns the tile planes, address calculation and VDC kernel through $C71A. Native
+movement and persistent save and reload remain unverified.
+
+The selected JP slot now follows the nested predicates to $4FD0 against
+authentic captured CPU and RAM state. The US wait continuation routes
+source-qualified mapper calls through the VDC kernel to the tile cursor.
+Native movement and persistent save and reload remain unverified.
+
+The JP square lookup now follows the nested predicate through $4FF4 against
+authentic CPU and RAM captures. The US wait tile sequence retains its
+outer frame while the mapper changes MPR5. Native movement and persistent
+save and reload remain unverified.
+
+The JP square scan now reaches $5021 against captured CPU and RAM state.
+The startup return at $4B1C and the US row callback retain their source
+frames. Native movement and persistent save and reload remain unverified.
+
+The JP startup path now owns the $4B8B mapper setup through the $BA4A call.
+The US wait return restores the saved MPR5 bank after the row callback.
+Native movement and persistent save and reload remain unverified.
+
+The JP bitmap continuation reacquires its owner from the authenticated
+$4B1C BSR frame. The US $5B62 path validates its distinct low-bank caller
+frame. Native movement and persistent save and reload still require a
+complete strict replay and interactive verification.
+
+The JP low-bank bitmap now retains the $4B2C caller through the $BA4A
+transfer and rectangle owner. The US $5BE6 lookup retains its $C67F
+caller through the shared type routines. Native movement and persistent
+save and reload still require end-to-end verification.

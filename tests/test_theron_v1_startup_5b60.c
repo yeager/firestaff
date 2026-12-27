@@ -76,6 +76,26 @@ static bool run(const char *path,const char *md5,bool jp)
  CHECK(theron_v1_startup_5b60_step(&bus,&cpu,&cycles,jp));
  CHECK(theron_v1_startup_5b60_step(&bus,&cpu,&cycles,jp) && cpu.x==2);
  CHECK(theron_v1_startup_5b60_step(&bus,&cpu,&cycles,jp) && cpu.pc==(jp?0xccb6:0xccc4) && cpu.sp==0xef);
+ if(!jp) {
+  /* The US low-bank invocation has a different enclosing far frame. */
+  CHECK(theron_v1_scene_cold_bus_set_mpr(&bus,3,0x6d));
+  CHECK(theron_v1_scene_cold_bus_set_mpr(&bus,5,0x70));
+  CHECK(theron_v1_scene_cold_bus_set_mpr(&bus,6,0x6a));
+  word(ram,0xea,1,0xc67f); word(ram,0xea,3,0xdbbf);
+  const uint8_t outer[]={0x7d,0x45,0x6f,0xce,0x7d,0x45,0xbc,0xcc,
+   0x7d,0x45,0x27,0x46,0x69,0x07,0x42,0x3f,0x40};
+  for(unsigned i=0;i<sizeof outer;i++) ram[0x1efu+i]=outer[i];
+  cpu=(TheronV1ColdCpu){0x5b62,0x44,2,0x77,1,0xea};
+  for(unsigned i=0;i<sizeof outer;i++) {
+   ram[0x1efu+i]^=1;
+   CHECK(!theron_v1_startup_5b60_step(&bus,&cpu,&cycles,false) && cpu.pc==0x5b62);
+   ram[0x1efu+i]^=1;
+  }
+  CHECK(theron_v1_startup_5b60_step(&bus,&cpu,&cycles,false) &&
+        cpu.pc==0x5b64 && cpu.a==1 && cycles==2);
+  CHECK(theron_v1_startup_5b60_step(&bus,&cpu,&cycles,false) &&
+        cpu.pc==0x5b65 && cpu.sp==0xe9 && cycles==3);
+ }
  ok=true;
 done:
  if(f) fclose(f);

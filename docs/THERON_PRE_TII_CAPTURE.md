@@ -231,3 +231,71 @@ through $C576 against the captured CPU, mapper and memory state.
 Set `FIRESTAFF_THERON_POSTC576_CAPTURE_DIR` to the private directory
 containing `probe1.bin`. The comparison checks 452 transitions through
 the $C160 branch to $C14E.
+
+## Selected slot copy return
+
+Set `FIRESTAFF_THERON_POST5D4A_CAPTURE_DIR` to the private directory
+containing `probe1.bin`. The comparison checks 457 transitions through
+the clocked $C14F copy and return to $5D4A.
+
+## Selected slot gateway
+
+Set `FIRESTAFF_THERON_POSTC23E_CAPTURE_DIR` and
+`FIRESTAFF_THERON_POSTC24D_CAPTURE_DIR` to the private capture directories.
+Set `FIRESTAFF_THERON_POSTC282_CAPTURE_DIR` for the tile-query branch.
+Set `FIRESTAFF_THERON_POSTC28A_CAPTURE_DIR` for its selected $C282 continuation.
+Set `FIRESTAFF_THERON_POST50F4_CAPTURE_DIR` for the nested $50F1 predicate.
+Set `FIRESTAFF_THERON_POST4FBB_CAPTURE_DIR`,
+`FIRESTAFF_THERON_POST50F9_CAPTURE_DIR` and
+`FIRESTAFF_THERON_POST50FD_CAPTURE_DIR` for the subsequent predicate
+and mapper calls. The 611-record $50FD capture has SHA-256
+`fb0a635c7b6736c604da850d422cb28c91a74166ba2316c97c89a428b9f7c4bb`.
+The $50FB relative call retains its return frame through both $44E7
+mapper calls and the $4FA7 lookup.
+Set `FIRESTAFF_THERON_POSTC28D_CAPTURE_DIR`,
+`FIRESTAFF_THERON_POSTC2A6_CAPTURE_DIR` and
+`FIRESTAFF_THERON_POST5034_CAPTURE_DIR` for the slot return and setup.
+The 625-record $5034 capture has SHA-256
+`8a7f60a39815ee3ef87b24ff8732f4025c9a4a98f626acdd3497677b358111b4`.
+The comparison checks the JSR and its live return frame.
+Set `FIRESTAFF_THERON_POST4FC2_CAPTURE_DIR` for the nested builder call.
+The 627-record capture has SHA-256
+`8a606da0d0304b6d1452c8dfb04b85cb16ba323b27241c03ca0d6952821d3b2a`.
+The BSR and JSR retain both return words at the $4FC2 entry.
+Set `FIRESTAFF_THERON_POST453A_CAPTURE_DIR` for the nested query entry.
+The 628-record capture has SHA-256
+`58eccbb2c244cb81ef55bb39614a78a41a5204b1bc94e89ec87affb5d6f8ed98`.
+The 558-record JP capture has SHA-256
+`2c9b8bd498b70ca1bd09b8bc027712e4a30503125ed7e64eef87064b99a16ef2`.
+The native comparison follows the $C28A call, the $4FB2 comparison
+and the return to $50F4 with the live mapper and stack.
+The comparison checks the $5D4A mapper gateway, the inline helper and
+the clocked $C246 copy with the live $C578 outer return frame.
+
+Set `FIRESTAFF_THERON_POST4FC6_CAPTURE_DIR` and `FIRESTAFF_THERON_POST4FD0_CAPTURE_DIR` for the nested JP predicates.
+The 660- and 673-record captures have SHA-256
+`35d1ad2a8c7b77268fa43e9984d2d84f3ae4d6987a4cec050c16136f211717ab` and
+`7e6d5425b6e4eebca98f193a344c6ec7d62cac0a6b944f9fd24110b0b167c43b`.
+
+Set `FIRESTAFF_THERON_POST4FF1_CAPTURE_DIR` and `FIRESTAFF_THERON_POST4FF4_CAPTURE_DIR` for the nested square lookup.
+The 742- and 788-record captures have SHA-256
+`4939900b4421901a64a0f2a821fce7d967578c83458dc3a687fd4771ff2395bc` and
+`4b67568c587eedc72984c50898e7a67e8ac86480413bf53fe7034e96928f93e2`.
+
+Set `FIRESTAFF_THERON_POST5021_CAPTURE_DIR` for the JP square scan.
+The 820-record capture has SHA-256
+`9a5f7c1a35106a7d0a60799e1b817879b9cce58b99b99d080c710cb7aa8e396d`.
+
+The JP startup path now owns the $4B8B mapper setup through the $BA4A call.
+The US wait return restores the saved MPR5 bank after the row callback.
+Native movement and persistent save and reload remain unverified.
+
+The JP bitmap continuation reacquires its owner from the authenticated
+$4B1C BSR frame. The US $5B62 path validates its distinct low-bank caller
+frame. Native movement and persistent save and reload still require a
+complete strict replay and interactive verification.
+
+The JP low-bank bitmap now retains the $4B2C caller through the $BA4A
+transfer and rectangle owner. The US $5BE6 lookup retains its $C67F
+caller through the shared type routines. Native movement and persistent
+save and reload still require end-to-end verification.

@@ -846,6 +846,24 @@ static bool scene_command_tii_begin(TheronV1NativeGameTimed *g,
     uint16_t pc=cpu->pc, dst=pc==0xc44fu ? 0x27cdu : 0x2036u;
     const uint8_t code[]={0x73,0xba,0x20,(uint8_t)dst,(uint8_t)(dst>>8),2,0};
     uint8_t v,lo,hi;
+    bool postwait_copy=g->direction_source.jp && !g->pose_far.phase &&
+        g->pose_far.caller==0xc554u && pc==0xc14fu;
+    if (postwait_copy) {
+        uint8_t sp=cpu->sp;
+        if (g->scene_tii.active || g->irq.entered || (cpu->p&0x28u) ||
+            b->mpr[1]!=0xf8u || b->mpr[2]!=0x68u || b->mpr[6]!=0x6eu || sp!=0xe6u ||
+            !theron_v1_scene_cold_bus_read(b,(uint16_t)(0x2100u|(uint8_t)(sp+2u)),&lo) ||
+            !theron_v1_scene_cold_bus_read(b,(uint16_t)(0x2100u|(uint8_t)(sp+3u)),&hi) ||
+            lo!=0x61u || hi!=0xc1u) return false;
+        for (unsigned j=0;j<sizeof code;j++)
+            if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(pc+j),&v) || v!=code[j])
+                return false;
+        unsigned ratio=speed==THERON_CPU_CLOCK_HIGH?3u:12u;
+        g->scene_tii=(TheronV1NativeLoadedTia){.src=0x20ba,.dst=0x2036,.mode=3,
+            .len=2,.ratio=ratio,.left=17u*ratio,.cpu=*cpu,.active=true};
+        memcpy(g->scene_tii.mpr,b->mpr,sizeof g->scene_tii.mpr);
+        return true;
+    }
     bool init_copy=g->scene_init_active && !g->scene_init.inner &&
         g->scene_init.target==0xc141u && pc==0xc14fu;
     bool slot_copy=g->scene_phase==81u && g->pose_far.caller==0x5d5cu &&
@@ -942,6 +960,11 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
                t->host->bus.mpr[6]==0x6eu) &&
              !(g->scene_phase==81u && g->pose_far.caller==0x5d5cu &&
                !g->pose_far.phase && cpu->pc==0xc14fu &&
+               g->scene_tii.mode==3u && g->scene_tii.src==0x20bau &&
+               g->scene_tii.dst==0x2036u && g->scene_tii.len==2u &&
+               t->host->bus.mpr[6]==0x6eu) &&
+             !(g->direction_source.jp && !g->pose_far.phase &&
+               g->pose_far.caller==0xc554u && cpu->pc==0xc14fu &&
                g->scene_tii.mode==3u && g->scene_tii.src==0x20bau &&
                g->scene_tii.dst==0x2036u && g->scene_tii.len==2u &&
                t->host->bus.mpr[6]==0x6eu) &&
@@ -1974,6 +1997,34 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
         if (d!=THERON_STAGE2_TIMED_READY) goto fault;
         return THERON_NATIVE_GAME_TIMED_STEP;
     }
+    if (g->direction_source.jp && !g->pose_far.phase && g->pose_far.caller==0xc554u &&
+        (cpu->pc==0xc14eu || cpu->pc==0xc14fu || cpu->pc==0xc156u ||
+         cpu->pc==0xc157u || cpu->pc==0xc162u || cpu->pc==0x5d4au)) {
+        TheronV1SceneColdMappedBus *b=&t->host->bus;
+        if (cpu->pc==0xc14fu) {
+            if (!scene_command_tii_begin(g,speed)) goto fault;
+            return THERON_NATIVE_GAME_TIMED_STEP;
+        }
+        uint64_t ratio=speed==THERON_CPU_CLOCK_HIGH?3u:12u;
+        TheronV1AdpcmSchedule probe=*t->audio->audio;
+        if (!theron_v1_host_line_clock_can_advance(t->audio->line,7u*ratio,budget) ||
+            theron_v1_adpcm_schedule_advance(&probe,7u*ratio)!=THERON_V1_ADPCM_ADVANCE_OK)
+            goto fault;
+        uint8_t previous=cpu->p;
+        unsigned cycles=0;
+        bool ok=(cpu->pc==0xc162u || cpu->pc==0x5d4au) ?
+            theron_v1_native_game_command_postwait_return_step(b,cpu,&cycles) :
+            theron_v1_native_game_command_step(b,cpu,true,&cycles);
+        if (!ok || !cycles || cycles>7u) goto fault;
+        if (cpu->pc==0x45ddu &&
+            !theron_v1_native_pose_far_begin(b,cpu,true,&g->pose_far)) goto fault;
+        g->previous_p=previous;
+        t->pending_master=cycles*ratio;
+        TheronV1ColdStage2TimedResult d=theron_v1_cold_stage2_timed_drain(t,budget);
+        if (d==THERON_STAGE2_TIMED_FRAME) return THERON_NATIVE_GAME_TIMED_FRAME;
+        if (d!=THERON_STAGE2_TIMED_READY) goto fault;
+        return THERON_NATIVE_GAME_TIMED_STEP;
+    }
     if (g->direction_source.jp && !g->pose_far.phase &&
         ((g->pose_far.caller==0xc51au && cpu->pc>=0xc51fu && cpu->pc<=0xc554u) ||
          (g->pose_far.caller==0xc554u &&
@@ -2052,7 +2103,8 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
             TheronV1SceneColdMappedBus *b=&t->host->bus;
             static const uint8_t code[]={0x73,0x36,0x20,0xa8,0x20,0x02,0x00};
             uint8_t v;
-            if (g->scene_tii.active || g->irq.entered || cpu->sp!=0xe9u ||
+            if (g->scene_tii.active || g->irq.entered ||
+                cpu->sp!=(g->pose_far.entry_sp==0xe7u?0xe2u:0xe9u) ||
                 (cpu->p&0x28u) || b->mpr[1]!=0xf8u || b->mpr[2]!=0x68u ||
                 b->mpr[6]!=0x6du) goto fault;
             for (unsigned j=0;j<sizeof code;j++)
@@ -2092,6 +2144,12 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
 
         bool pose_target=(postwait && (cpu->pc==0xd156u || cpu->pc==0xd15au || cpu->pc==0xd15cu || (cpu->pc>=0xd165u && cpu->pc<=0xd1b7u))) || (slot_next && (cpu->pc==0xc23eu ||
             (cpu->pc>=0xc242u && cpu->pc<=0xc27du) ||
+            (g->pose_far.entry_sp==0xe7u && ((cpu->pc>=0xc282u && cpu->pc<=0xc2a6u) ||
+             cpu->pc==0x50f1u || cpu->pc==0x50f4u || cpu->pc==0x50f6u || cpu->pc==0x50f9u || cpu->pc==0x50fbu || (cpu->pc>=0x50fdu && cpu->pc<=0x5100u) ||
+             cpu->pc==0x5034u || cpu->pc==0x503bu || cpu->pc==0x4fc2u ||
+             (cpu->pc>=0x50c7u && cpu->pc<=0x50f0u) ||
+             (cpu->pc>=0x4fa7u && cpu->pc<=0x4fb1u) ||
+             (cpu->pc>=0x4fb2u && cpu->pc<=0x5021u))) ||
             (cpu->pc>=0x510cu && cpu->pc<=0x5112u) ||
             (cpu->pc>=0x5bc6u && cpu->pc<=0x5be0u) ||
             (cpu->pc>=0x5259u && cpu->pc<=0x5271u) ||
@@ -2174,14 +2232,16 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
             theron_v1_native_pose_jp_bios_frame(&t->host->bus,cpu->sp,pose_bios_depth);
         bool pose_child=pose_root && theron_v1_startup_5be4_pose_child_owns(&t->host->bus,cpu,jp);
         bool pose_lookup=pose_root && theron_v1_startup_5be4_pose_owns(&t->host->bus,cpu,jp);
-        bool postwait_restore=postwait && cpu->pc>=0x4578u && cpu->pc<=0x459eu;
+        bool postwait_restore=(postwait || slot_next) && cpu->pc>=0x4578u && cpu->pc<=0x459eu;
         bool pose_helper=(pose_root || slot_next || postwait) && theron_v1_native_game_command_helper_owns(
             &t->host->bus,cpu->pc,jp);
         if (g->pose_far.phase==2 && cpu->pc!=restore && !pose_target &&
             !main_calc && !main_body && !pose_draw && !pose_service && !pose_bios && !pose_lookup && !pose_child && !pose_helper && !postwait_restore)
             return THERON_NATIVE_GAME_TIMED_SCENE_CALL;
         uint64_t ratio=speed==THERON_CPU_CLOCK_HIGH?3u:12u;
-        bool extra_bsr=!jp && (cpu->pc==0xa319u || cpu->pc==0xa178u) && pose_root;
+        bool extra_bsr=(!jp && (cpu->pc==0xa319u || cpu->pc==0xa178u) && pose_root) ||
+            (slot_next && (cpu->pc==0x50fbu || cpu->pc==0x5034u ||
+                cpu->pc==0x4fc6u || cpu->pc==0x4fcau));
         bool jp_bitbranch=jp && cpu->pc==0xa148u && pose_root;
         bool pose_tile_vdc=pose_root && (jp ? (cpu->pc>=0xa37bu && cpu->pc<=0xa3fau) :
                                             (cpu->pc>=0xa1f7u && cpu->pc<=0xa276u));
