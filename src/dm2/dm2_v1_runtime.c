@@ -15120,7 +15120,7 @@ static int dm2_runtime_poison_timer(
     actor = (int)(int8_t)timer->actor;
     if (map < 0 ||
         map >= ((DM2_V1_DungeonData *)rt->boot->dungeon_data)->level_count ||
-        map != rt->dungeon_level || actor < 0 ||
+        actor < 0 ||
         actor >= rt->source_party.heros_in_party ||
         rt->source_next_champion_number < 0 ||
         rt->source_next_champion_number > DM2_MAX_HEROES)
@@ -15156,8 +15156,11 @@ static int dm2_runtime_poison_timer(
             hero->poison = (int16_t)(hero->poison + counters);
             hero->poisoned = (int8_t)(hero->poisoned + 1);
             memset(&continuation, 0, sizeof(continuation));
+            /* DM2_PROCESS_POISON uses the party map for the next timer,
+             * even when this timer was queued before a map transition.
+             * SKULLWIN/c_hero.cpp:3444-3447. */
             continuation.ticks_and_map =
-                ((uint32_t)(map & 0xff) << 24) |
+                ((uint32_t)(rt->dungeon_level & 0xff) << 24) |
                 (((uint32_t)rt->tick_count + 0x24u) &
                  DM2_V1_SOURCE_TIMER_TICK_MASK);
             continuation.type = DM2_V1_TIMER_POISON;

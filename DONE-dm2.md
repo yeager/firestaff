@@ -4810,3 +4810,14 @@ The DOS original-media antidote fixture verifies a surviving poison timer
 and immediate reuse of the deleted slot. A temporary build with the prior
 direct queue compaction fails the reuse check. Natural poison acquisition
 and matched original-executable timing remain unverified.
+
+## Poison across map transitions
+
+SKULLWIN/c_tim_proc.cpp:3998-4007 processes each timer on its stored
+map and restores the party map after the batch. Poison is a party effect.
+The live poison handler now accepts a valid earlier map and schedules
+its continuation on the party's current map, as in c_hero.cpp:3444-3447.
+A DOS save-derived fixture verifies one HP of damage, remaining poison
+and the continuation map after an off-map timer fires. The prior handler
+fails this fixture. Natural transitions and original-executable timing
+remain to be compared.

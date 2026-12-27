@@ -79,8 +79,9 @@ static int check_case(const char *archive, int mode)
         first_timer_slot = dm2_v1_timer_queue(&candidate->timer_queue, &timer);
         if (first_timer_slot < 0) goto done;
         timer.xA = 7;
-        dm2_v1_timer_set_mticks(&timer, 0,
-                                (int32_t)candidate->source_game_tick + 100);
+        dm2_v1_timer_set_mticks(&timer,
+            mode == 3 ? (candidate->source_party_map == 0 ? 1 : 0) : 0,
+            (int32_t)candidate->source_game_tick + (mode == 3 ? 1 : 100));
         second_timer_slot = dm2_v1_timer_queue(&candidate->timer_queue, &timer);
         if (second_timer_slot < 0 || second_timer_slot <= first_timer_slot)
             goto done;
@@ -183,6 +184,32 @@ static int check_case(const char *archive, int mode)
                     DM2_V1_SOURCE_TIMER_OK ||
                 allocated != (uint16_t)first_timer_slot) goto done;
         }
+        if (mode == 3) {
+            DM2_V1_SourceTimer timers[DM2_V1_SOURCE_TIMER_MAX];
+            uint16_t indices[DM2_V1_SOURCE_TIMER_MAX];
+            int party_map = -1, party_x, party_y, party_dir;
+            int hp_before_tick = after.cur_hp;
+            size_t count;
+            if (!dm2_v1_runtime_get_party_pose(
+                    &party_map, &party_x, &party_y, &party_dir) ||
+                party_map == (candidate->source_party_map == 0 ? 1 : 0))
+                goto done;
+            dm2_v1_runtime_tick();
+            if (!dm2_v1_runtime_get_source_hero_state(0, &after) ||
+                after.poison != 1 || after.poisoned != 1 ||
+                after.cur_hp != hp_before_tick - 1 ||
+                !dm2_v1_runtime_get_poison_timer_slot(
+                    0, &surviving_slot, &surviving_amount) ||
+                surviving_amount != 1) goto done;
+            count = dm2_v1_runtime_copy_source_timers(
+                timers, indices, DM2_V1_SOURCE_TIMER_MAX);
+            for (size_t i = 0; i < count; ++i)
+                if (indices[i] == surviving_slot && timers[i].type == 0x4bu &&
+                    (int)(timers[i].ticks_and_map >> 24) == party_map)
+                    goto poison_map_verified;
+            goto done;
+        poison_map_verified:;
+        }
     }
     printf("PASS: in-memory source-kind4 DOS potion became empty flask; poison=%d timers=%d\n",
            after.poison, live_timers);
@@ -204,5 +231,5 @@ int main(void)
     if (!file) return 77;
     fclose(file);
     return check_case(archive, 0) && check_case(archive, 1) &&
-        check_case(archive, 2) ? 0 : 1;
+        check_case(archive, 2) && check_case(archive, 3) ? 0 : 1;
 }
