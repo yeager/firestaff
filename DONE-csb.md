@@ -12444,3 +12444,16 @@ for CPU presentation and 7.1–7.9 ms shared. At 3840×2400 the ranges were
 and temporal settings were fixed. These short offscreen measurements
 include synchronization and do not establish live frame pacing or
 performance on discrete GPUs.
+
+
+## CSB Modern uncovered dungeon pixels
+
+The natural F31J route exposed blue strips in the native scene where the
+original capture was black. ReDMCSB DUNVIEW.C F0098:2992 clears the
+viewport before drawing. CSB Modern now clears uncovered pixels to black.
+The general GL renderer retains its previous default for other callers.
+
+F31E/J GL tests check the clear color, invalid input rejection and
+restoration. The full viewport comparison uses the same clear color.
+This changes uncovered pixels and does not establish that all distant
+geometry is present. A matched live capture remains open.

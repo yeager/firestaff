@@ -110,6 +110,11 @@ int csb_v22_gl_renderer_update_materials(
     const uint8_t *detail_rgba, size_t detail_size,
     const float *environment_rgb, size_t environment_count);
 
+/* Linear HDR clear color for uncovered scene pixels. Resets temporal history.
+ * The default is the renderer's neutral blue background. */
+int csb_v22_gl_renderer_set_background(
+    CSB_V22_GLRenderer *renderer, float red, float green, float blue);
+
 /* Beer-Lambert distance attenuation in scene-linear light. Zero disables it;
  * the scattered light color is sampled from the source-image environment. */
 int csb_v22_gl_renderer_set_atmosphere(

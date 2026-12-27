@@ -9541,6 +9541,11 @@ if(CSB_V2_SOURCES AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
                     "${_media}/${_data_dir}/DUNGEON.DAT"
                     "${_media}/${_data_dir}/GRAPHICS.DAT"
                     "${_media}/CHTW${_edition}.EXP" --check-indexed-golem-viewport)
+                add_test(NAME csb_v22_dungeon_background_gl_original_${_edition}
+                    COMMAND test_csb_v22_modern_gl_original
+                    "${_media}/${_data_dir}/DUNGEON.DAT"
+                    "${_media}/${_data_dir}/GRAPHICS.DAT"
+                    "${_media}/CHTW${_edition}.EXP" --check-dungeon-background)
                 add_test(NAME csb_v22_rockpile_attack_gl_original_${_edition}
                     COMMAND test_csb_v22_modern_gl_original
                     "${_media}/${_data_dir}/DUNGEON.DAT"
@@ -9548,6 +9553,7 @@ if(CSB_V2_SOURCES AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
                     "${_media}/CHTW${_edition}.EXP" --check-rockpile-attack)
                 set_tests_properties(csb_v22_modern_gl_original_${_edition}
                     csb_v22_rockpile_attack_gl_original_${_edition}
+                    csb_v22_dungeon_background_gl_original_${_edition}
                     csb_v22_shared_output_gl_original_${_edition}
                     csb_v22_planar_gl_original_${_edition}
                     csb_v22_golem_index_gl_original_${_edition}

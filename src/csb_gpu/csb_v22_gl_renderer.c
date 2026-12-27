@@ -84,6 +84,7 @@ typedef struct CSB_V22_GLActorTexture {
 typedef struct CSB_V22_GLState {
     int width, height;
     int scene_width, scene_height;
+    float background_rgb[3];
     float atmosphere_density;
     float volumetric_scattering;
     int environment_quarter_turn;
@@ -813,6 +814,11 @@ int csb_v22_gl_renderer_create_scaled(
     glGetIntegerv(GL_MAX_TEXTURE_SIZE, &max_texture_size);
     if (width > max_texture_size || height > max_texture_size) return 0;
     state = (CSB_V22_GLState *)calloc(1, sizeof(*state));
+    if (state) {
+        state->background_rgb[0] = 0.02f;
+        state->background_rgb[1] = 0.03f;
+        state->background_rgb[2] = 0.05f;
+    }
     if (!state) return 0;
     renderer->state = state;
     capture_host_bindings(&host_bindings);
@@ -1310,6 +1316,22 @@ int csb_v22_gl_renderer_set_environment_quarter_turn(
         state->history_valid = 0;
         state->jitter_index = 0;
     }
+    return 1;
+}
+
+int csb_v22_gl_renderer_set_background(
+    CSB_V22_GLRenderer *renderer, float red, float green, float blue)
+{
+    CSB_V22_GLState *state;
+    if (!renderer || !(state = (CSB_V22_GLState *)renderer->state) ||
+        !isfinite(red) || !isfinite(green) || !isfinite(blue) ||
+        red < 0 || red > 1 || green < 0 || green > 1 || blue < 0 || blue > 1)
+        return 0;
+    state->background_rgb[0] = red;
+    state->background_rgb[1] = green;
+    state->background_rgb[2] = blue;
+    state->history_valid = 0;
+    state->jitter_index = 0;
     return 1;
 }
 
@@ -2101,7 +2123,8 @@ static int draw_internal(
     glEnable(GL_DEPTH_TEST);
     glEnable(GL_CULL_FACE);
     glFrontFace(planar_pass ? GL_CW : GL_CCW);
-    glClearColor(0.02f, 0.03f, 0.05f, 1.0f);
+    glClearColor(state->background_rgb[0], state->background_rgb[1],
+                 state->background_rgb[2], 1.0f);
     /* The host may use reversed depth or a non-default clear value.
      * This pass uses GL_LESS and must start at the far depth. */
     glClearDepth(1.0);

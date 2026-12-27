@@ -943,6 +943,36 @@ int main(int argc, char **argv)
         csb_v22_gl_frame_bridge_projection(0, HEIGHT, view_projection) ||
         csb_v22_gl_frame_bridge_projection(WIDTH, 0, view_projection) ||
         csb_v22_gl_frame_bridge_projection(WIDTH, HEIGHT, NULL)) goto cleanup;
+    if (argc == 5 && strcmp(argv[4], "--check-dungeon-background") == 0) {
+        /* Project the original-media scene outside the viewport so the
+         * clear color can be checked independently of scene materials. */
+        const float outside[16] = {
+            0, 0, 0, 0, 0, 0, 0, 0,
+            0, 0, 0, 0, 4, 0, 0, 1
+        };
+        size_t dark = 0, changed = 0;
+        if (!csb_v22_gl_renderer_draw(&renderer, &packet, outside,
+                                      first, pixels, WIDTH*4) ||
+            !csb_v22_gl_renderer_set_background(&renderer, 0, 0, 0) ||
+            !csb_v22_gl_renderer_draw(&renderer, &packet, outside,
+                                      second, pixels, WIDTH*4) ||
+            csb_v22_gl_renderer_set_background(&renderer, -1, 0, 0) ||
+            csb_v22_gl_renderer_set_background(&renderer, NAN, 0, 0))
+            goto cleanup;
+        for (size_t p = 0; p < pixels; p += 4) {
+            dark += second[p] == 0 && second[p+1] == 0 && second[p+2] == 0;
+            changed += memcmp(first+p, second+p, 3) != 0;
+        }
+        if (dark != pixels/4 || changed != pixels/4 ||
+            !csb_v22_gl_renderer_set_background(&renderer, 0.02f, 0.03f, 0.05f) ||
+            !csb_v22_gl_renderer_draw(&renderer, &packet, outside,
+                                      second, pixels, WIDTH*4) ||
+            memcmp(first, second, pixels) != 0) goto cleanup;
+        printf("CSB dungeon background: black=%zu changed=%zu restored=yes\n",
+               dark, changed);
+        ok = 1;
+        goto cleanup;
+    }
     if (argc == 5 && strcmp(argv[4], "--check-rockpile-attack") == 0) {
         ok = check_rockpile_attack(&renderer, &packet, view_projection, palette,
             graphics, graphics_size, first, second, pixels);
@@ -2409,7 +2439,8 @@ int main(int argc, char **argv)
         !csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
                                   second, pixels, WIDTH * 4) ||
         memcmp(first, second, pixels) != 0) goto cleanup;
-    if (!csb_v22_gl_renderer_set_exposure(&renderer, 0.45f) ||
+    if (!csb_v22_gl_renderer_set_background(&renderer, 0, 0, 0) ||
+        !csb_v22_gl_renderer_set_exposure(&renderer, 0.45f) ||
         !csb_v22_gl_renderer_set_atmosphere(&renderer, 0.045f) ||
         !csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
                                   first, pixels, WIDTH * 4) ||
