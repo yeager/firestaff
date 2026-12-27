@@ -13169,3 +13169,13 @@ source HUD strips. It supports lazy capture and validates renderer geometry
 and source layout. SDL/OpenGL tests matched the CPU compositor pixel for
 pixel at 803x401, 1920x540 and 3840x2160, including capture invalidation
 and producer texture ownership. The game loop does not yet use this path.
+
+## CSB wide floor ornaments
+
+The standalone adapter resolves F0108/M558 floor ornament ordinals, F31
+bitmap variants, mirroring and C696 origins. Extra lateral cells use the
+nearest source slot at the same depth. Local and F31E/J tests passed for
+20 central and 21 extra controlled placements per edition. The prison
+dungeon has no floor ornament table, so the tests substitute corridor
+selectors in memory. Native origin rejection is preserved. Wide projection
+and drawing remain unverified.

@@ -8340,6 +8340,35 @@ if(BUILD_TESTING)
             SKIP_RETURN_CODE 77
             ENVIRONMENT "FIRESTAFF_CSB_GRAPHICS_DAT=${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/${_wide_data_dir}/GRAPHICS.DAT")
     endforeach()
+    add_executable(test_csb_v22_wide_floor_ornament
+        tests/test_csb_v22_wide_floor_ornament.c
+        src/csb/csb_v1_boot.c)
+    target_include_directories(test_csb_v22_wide_floor_ornament PRIVATE include)
+    target_link_libraries(test_csb_v22_wide_floor_ornament PRIVATE firestaff_csb_v2 firestaff_m10 m)
+    if(UNIX)
+        target_compile_options(test_csb_v22_wide_floor_ornament PRIVATE
+            -ffunction-sections -fdata-sections)
+        if(APPLE)
+            target_link_options(test_csb_v22_wide_floor_ornament PRIVATE -Wl,-dead_strip)
+        else()
+            target_link_options(test_csb_v22_wide_floor_ornament PRIVATE -Wl,--gc-sections)
+        endif()
+    endif()
+    add_test(NAME csb_v22_wide_floor_ornament COMMAND test_csb_v22_wide_floor_ornament --local)
+    foreach(_edition IN ITEMS E J)
+        if(_edition STREQUAL "E")
+            set(_ornament_data_dir CDATA)
+        else()
+            set(_ornament_data_dir CJDATA)
+        endif()
+        add_test(NAME csb_v22_wide_floor_ornament_original_${_edition}
+            COMMAND test_csb_v22_wide_floor_ornament
+            "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/${_ornament_data_dir}/DUNGEON.DAT"
+            "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/${_ornament_data_dir}/GRAPHICS.DAT"
+            "${_edition}")
+        set_tests_properties(csb_v22_wide_floor_ornament_original_${_edition}
+            PROPERTIES SKIP_RETURN_CODE 77)
+    endforeach()
     add_executable(test_csb_v22_wide_door_decor_original
         tests/test_csb_v22_wide_door_decor_original.c
         src/csb/csb_v22_wide_door_decor.c)

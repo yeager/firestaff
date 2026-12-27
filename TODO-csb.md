@@ -4442,3 +4442,8 @@ creature encounters and floor/ceiling appearance in the active presenter.
 
 Connect the standalone compositor after all visible world content is
 supported. Verify live input, capture and presentation on physical displays.
+
+## CSB wide floor ornament drawing
+
+Compose the resolved ornaments in world space with occlusion. Door-front
+M552, footprints and ceiling pits remain separate paths.
