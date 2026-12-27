@@ -8,6 +8,7 @@
 #include "dm1_v1_floor_ornament_pc34_compat.h"
 #include "dm1_v1_field_teleporter_effect_pc34_compat.h"
 #include "dm1_v1_viewport_3d_pc34_compat.h"
+#include "dm1_v1_wall_ornament_pc34_compat.h"
 #include "memory_dungeon_dat_pc34_compat.h"
 #include "dm1_modern_hdri.h"
 #include "dm1_modern_backend_registry.h"
@@ -300,7 +301,7 @@ static void progressive_source_epx(uint8_t *out,const uint8_t *owner,
 
 typedef struct ProgressiveFloorSensor {
     int forward,side,outside,oituProfiles,mummyRear,fieldForward,fieldSide,fieldTextSide;
-    int fieldPlate,splitField;
+    int fieldPlate,splitField,mummyWall;
     unsigned short screamerGroup;
     M11_Dm1ModernMummyTrio trio;
     const uint8_t *plateWriters,*wallOrder;
@@ -362,6 +363,7 @@ static int progressive_source_scope(const M11_GameViewState *view,
     unsigned short fieldActor=THING_ENDOFLIST;
     int wallOrnamentsVerified=0,outerFieldSide=0,splitSide=0;
     int oituProfile=0,mummyLane=0,singleCreature=0,centerField=0;
+    int mummyItems=0;
     unsigned drawCount=M11_GameView_GetDm1CreatureDrawCount();
     unsigned short fullGroup=0,pair=0;
     if(floorSensor && drawCount>=1 && drawCount<=4){
@@ -426,14 +428,19 @@ static int progressive_source_scope(const M11_GameViewState *view,
             }
             oituProfile=planned && drawCount<=3 && draw.creatureType==21 &&
                 draw.graphicsId==654 && draw.depthIndex==0;
+            int firstMummy=planned && drawCount==1 && draw.creatureType==10 &&
+                draw.sourceMapIndex==1 && draw.groupThing==0x10a9 && !draw.creatureOrdinal &&
+                !draw.mirrored && draw.depthIndex>=0 && draw.depthIndex<=2 &&
+                draw.sourceMapX==view->world.party.mapX+(1+draw.depthIndex)*dx[direction] &&
+                draw.sourceMapY==view->world.party.mapY+(1+draw.depthIndex)*dy[direction];
             /* The same D4 exclusions apply when the first Mummy
              * presents its back in D3C before turning toward the party. */
-            floorSensor->mummyRear=planned && drawCount==1 && draw.creatureType==10 &&
-                draw.sourceMapIndex==1 && draw.groupThing==0x10a9 && !draw.creatureOrdinal &&
-                draw.graphicsId==822 && draw.depthIndex==2 && !draw.mirrored &&
-                draw.destinationW==28 && draw.destinationH==36 &&
-                draw.sourceMapX==view->world.party.mapX+3*dx[direction] &&
-                draw.sourceMapY==view->world.party.mapY+3*dy[direction];
+            floorSensor->mummyRear=firstMummy && draw.graphicsId==822 && draw.depthIndex==2 &&
+                draw.destinationW==28 && draw.destinationH==36;
+            mummyItems=firstMummy && view->world.party.mapIndex==1 &&
+                M11_GameView_GetDm1FloorItemDrawCount()==4 &&
+                ((draw.graphicsId==823 && draw.depthIndex==1 && draw.destinationW==42 &&
+                  draw.destinationH==54) || (draw.graphicsId==613 && draw.depthIndex==0));
             mummyLane=floorSensor->mummyRear || (planned && floorSensor->trio.floorMarks) ||
                 (planned && drawCount==1 &&
                 draw.creatureType==10 && ((draw.graphicsId==613 && draw.depthIndex==0) ||
@@ -542,7 +549,7 @@ static int progressive_source_scope(const M11_GameViewState *view,
         if(element==DUNGEON_ELEMENT_DOOR && (square&7u)>4u) return 0;
         unsigned short thing=F0511_DUNGEON_GetSquareFirstThing_Compat(
             dungeon,things,view->world.party.mapIndex,x,y);
-        int guard;
+        int guard,frontOrnament=-1;
         for(guard=0;guard<64 && thing!=THING_NONE && thing!=THING_ENDOFLIST;guard++){
             unsigned type=THING_GET_TYPE(thing),index=THING_GET_INDEX(thing);
             /* DUNVIEW.C F0128:8466-8477 only visits D4L/C/R through
@@ -681,6 +688,10 @@ static int progressive_source_scope(const M11_GameViewState *view,
                             if(ornaments[4u*i+3u] && owners[i])return 0;
                         wallOrnamentsVerified=1;
                     }
+                    if(mummyItems && forward==3 && !side &&
+                       THING_GET_CELL(thing)==((direction+2)&3) &&
+                       view->ornamentCacheSourceValid[1] && things->sensors[index].ornamentOrdinal<=16)
+                        frontOrnament=view->wallOrnamentIndices[1][things->sensors[index].ornamentOrdinal-1];
                     thing=F0512_DUNGEON_GetThingNext_Compat(things,thing);
                     continue;
                 }
@@ -745,6 +756,22 @@ static int progressive_source_scope(const M11_GameViewState *view,
                 if(element!=DUNGEON_ELEMENT_DOOR || !things->doors ||
                    index>=(unsigned)things->doorCount)
                     return 0;
+            }else if(mummyItems && element==DUNGEON_ELEMENT_WALL && forward==3 && !side &&
+                     type==THING_TYPE_WEAPON && frontOrnament==49){
+                /* F0118 (DUNVIEW.C:6716-6720) returns after F0107
+                 * unless this face is an alcove. The stored Falchion
+                 * has no C2548 draw. Preserve the actual G358 writes. */
+                M11_Dm1WallOrnamentHostPresentationReceipt wall={0};
+                M11_GameView_GetDm1WallOrnamentHostPresentationReceipt(&wall);
+                if(!wall.valid || wall.viewWallIndex!=3 || wall.graphicIndex!=358 ||
+                   wall.globalOrnamentIndex!=frontOrnament ||
+                   dm1_v1_wall_ornament_is_alcove_global_pc34(frontOrnament) ||
+                   THING_GET_CELL(thing)!=((direction+2)&3) ||
+                   !things->weapons || things->weaponCount<=0 || things->thingCounts[type]<=0 ||
+                   index>=(unsigned)things->thingCounts[type] ||
+                   index>=(unsigned)things->weaponCount || things->weapons[index].type!=9 ||
+                   things->weapons[index].next!=THING_ENDOFLIST)return 0;
+                floorSensor->mummyWall=1;
             }else if(type!=THING_TYPE_GROUP &&
                 !(element==DUNGEON_ELEMENT_CORRIDOR &&
                   type>=THING_TYPE_WEAPON && type<=THING_TYPE_JUNK) &&
@@ -893,6 +920,39 @@ static int progressive_creature_writer_matches(unsigned ordinal,unsigned count,
         (opaque?(last>ordinal || clipped):last!=ordinal+1u);
 }
 
+/* F0115 draws four overlapping C2500 objects in D2C before the
+ * approaching Mummy. Validate each final writer against its own
+ * projection, leaving these objects on the indexed source page. */
+static int progressive_mummy_items(const M11_GameViewState *view,const uint8_t *indexed,
+    const uint8_t palette[256][3],uint8_t *items,uint8_t *rgba)
+{
+    const unsigned pixels=SOURCE_W*SOURCE_H;
+    if(!M11_GameView_CopyDm1ModernProgressiveItemOwners(view,items,pixels))return 0;
+    for(unsigned j=0;j<4;j++){
+        M11_Dm1FloorItemHostPresentationReceipt draw={0};
+        unsigned width,height,visible=0;
+        if(!M11_GameView_CopyDm1FloorItemDrawProjectedRgba((M11_GameViewState *)view,j,
+               &draw,rgba,pixels*4u,&width,&height) ||
+           !draw.valid || !draw.floorItemLane || draw.sourceZone!=2500 ||
+           draw.sourceMapIndex!=1 || draw.sourceMapX!=6 || draw.sourceMapY!=3 ||
+           draw.destinationW!=(int)width || draw.destinationH!=(int)height ||
+           !width || width>SOURCE_W || !height || height>SOURCE_H ||
+           draw.destinationX<0 || draw.destinationX>SOURCE_W-(int)width ||
+           draw.destinationY<VIEW_Y || draw.destinationY>VIEW_Y+SOURCE_H-(int)height)return 0;
+        for(unsigned i=0;i<pixels;i++)if(items[i]==j+1){
+            int x=(int)(i%SOURCE_W)-draw.destinationX;
+            int y=(int)(i/SOURCE_W)+VIEW_Y-draw.destinationY;
+            if((unsigned)x>=width || (unsigned)y>=height)return 0;
+            const uint8_t *p=rgba+4u*((unsigned)y*width+(unsigned)x);
+            if(p[3]!=255 || memcmp(p,palette[indexed[(i/SOURCE_W+VIEW_Y)*320u+i%SOURCE_W]],3))
+                return 0;
+            visible++;
+        }
+        if(!visible)return 0;
+    }
+    return 1;
+}
+
 /* Source receipts identify the group/member. The writer page restricts
  * replacement to pixels actually owned by that draw. Geometry may extend
  * over source static surfaces, with ordinary scene depth testing. */
@@ -940,15 +1000,18 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
         if(marked)floorSensor->plateWriters=marks;
     }
     int pair=floorSensor->screamerGroup && count==2;
-    if(pair){
-        /* F0107 may leave an ornament beside the pair. Verify its
-         * full opaque page before reusing the first actor mask. Only
-         * the two creature writers and static surfaces may be relit. */
+    if(pair || floorSensor->mummyWall){
+        /* Verify all source overlays before reusing the actor masks.
+         * Only creature writers and static surfaces may be relit. */
         unsigned pixels;
         if(!M11_GameView_CopyDm1ModernWallOrnamentsRgba(view,masks[0],sizeof(masks[0]),&pixels))return 0;
+        if(floorSensor->mummyWall && (!pixels ||
+           !progressive_mummy_items(view,indexed,palette,masks[1],arena)))return 0;
         for(unsigned i=0;i<SOURCE_W*SOURCE_H;i++){
             const uint8_t *wall=masks[0]+4u*i;
-            if((writers[i]!=0)+(scene->sourceSurfaceOwner[i]!=0)+(wall[3]!=0)!=1 ||
+            unsigned item=floorSensor->mummyWall?masks[1][i]:0;
+            if(item>4 || writers[i]>count ||
+               (writers[i]!=0)+(scene->sourceSurfaceOwner[i]!=0)+(wall[3]!=0)+(item!=0)!=1 ||
                (wall[3] && memcmp(wall,palette[indexed[(i/SOURCE_W+VIEW_Y)*320u+i%SOURCE_W]],3)))
                 return 0;
         }
@@ -1156,15 +1219,17 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
         int meshFacing=dm1_modern_creature_draw_facing(draw.creatureType,
             trio->floorMarks?trio->facing:(int)((directions>>(draw.creatureOrdinal*2))&3u),direction,
             draw.depthIndex,draw.graphicsId,draw.mirrored);
-        if(floorSensor->mummyRear){
-            /* F0115:5330 and F0460:917-920 select the D3 back view.
+        if(floorSensor->mummyRear || floorSensor->mummyWall){
+            /* F0115:5330 and F0460:917-920 select the GROUP view.
              * The indexed draw uses the stored GROUP direction, which
              * can differ from ACTIVE during the turn. Match the actual
-             * selection and reject a stale group instead of rotating G822. */
+             * selection and reject a stale group instead of rotating the mesh. */
             int mirror=0;
             meshFacing=things->groups[index].direction;
-            if(meshFacing!=direction || things->groups[index].count ||
-               M11_GameView_GetCreatureSpriteForView(10,2,meshFacing,direction,0,&mirror)!=822 ||
+            if((draw.graphicsId==613 ? meshFacing!=((direction+2)&3) : meshFacing!=direction) ||
+               things->groups[index].count ||
+               M11_GameView_GetCreatureSpriteForView(10,draw.depthIndex,meshFacing,
+                                                     direction,0,&mirror)!=draw.graphicsId ||
                mirror)goto fail;
         }
         if(meshFacing<0)goto fail;
@@ -1180,7 +1245,14 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
              width==42 && height==54 && meshFacing==0)) &&
            ((tiles->squareData[draw.sourceMapX*map->height+draw.sourceMapY]&
              DUNGEON_SQUARE_MASK_TYPE)>>5)==DUNGEON_ELEMENT_CORRIDOR)
-            scene->sourceMummyFloor=1;
+            scene->sourceMummyFloor=DM1_MUMMY_BEHIND_GRATE;
+        /* From the open door itself there is no D1 frame. Authenticate
+         * the threshold and the rear G823 draw before projecting soles. */
+        if(floorSensor->mummyWall && draw.graphicsId==823 && direction==2 &&
+           view->world.party.mapX==6 && view->world.party.mapY==1 &&
+           tiles->squareData[6*map->height+1]==0x98 &&
+           ((tiles->squareData[6*map->height+3]&DUNGEON_SQUARE_MASK_TYPE)>>5)==DUNGEON_ELEMENT_CORRIDOR)
+            scene->sourceMummyFloor=DM1_MUMMY_BEYOND_THRESHOLD;
         /* ReDMCSB DUNVIEW.C G0219:1643,1648. Project the top and
          * bottom of the 1.8-unit models at the depths of their closest
          * features. G635 shows the Trolin's club and leading toes.

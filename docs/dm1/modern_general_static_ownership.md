@@ -882,3 +882,48 @@ door square and Mummy HP. Both CPU and OpenGL runs matched on all 51
 ticks. Both replays had 7 HP at tick 456 and the death cloud at tick
 462. This covers one input schedule and excludes the mode-specific HUD.
 It does not establish equivalence for all timings or a retail DOS replay.
+
+### Stepping into the first doorway
+
+Follow the [first Mummy route](modern_source_local_light.md#first-mummy-encounter)
+with Chani and the equipped torch. Press the door button at (167,81)
+on tick 411. Draw tick 412, then step forward on tick 417 and use
+idle updates for the other ticks. Draw after every update. The party
+stands on the open grate at (6,1,S) on map 1. The test starts from
+the entrance and uses native movement, pointer and idle commands.
+
+| Tick | Mummy | F0115 creature pixels | G516 / G526 / G527 / G500 | G358 | Chani HP |
+| --- | --- | ---: | --- | ---: | ---: |
+| 417 | G823 rear at (6,3) | 747 | 10 / 10 / 26 / 42 | 13 | 47 |
+| 427 | G613 front at (6,2) | 1880 | 10 / 10 / 26 / 38 | 5 | 47 |
+| 447 | G613 attack at (6,2) | 1880 | 10 / 10 / 26 / 38 | 5 | 31 |
+
+The D3C wall at (6,4) contains two sensors and a Falchion, Thing
+`0x144c`. ReDMCSB DEFS.H line 1405 identifies weapon type 9.
+DUNVIEW.C F0118 lines 6716–6720 return after F0107 unless the wall
+face is an alcove. Here the last front sensor selects ordinal 7,
+global ornament 49. F0107 draws G358 and the weapon has no C2548
+draw. The presenter checks the sensor face, map ornament table,
+F0107 receipt, alcove classification and weapon record before allowing
+the Mummy mesh. It leaves the separate item mesh guard unchanged.
+
+F0115 line 4929 selects C2500 for the four floor objects at (6,3).
+The presenter verifies each surviving item writer against its own
+projected opacity and colour. Every source pixel must belong to
+exactly one room surface, creature, item or wall ornament. The test
+checks all 16 output samples for each surviving item and ornament
+pixel. Changing one visible item or ornament pixel in the test buffer
+prevents mesh admission. The retained G358 fragments can still show
+near the shoulders where the 3D silhouette extends past the original.
+
+At tick 417 the active AI direction is west but the stored GROUP
+direction is south. F0115 and F0460 select G823. The mesh checks the
+stored direction against the actual graphic and mirror flag before
+showing the rear pose. The [G78 contact test](MODERN_CONTACT_SHADOWS.md#first-mummy-at-the-open-grate)
+covers both feet at this distance. The attack recorded at tick 446
+is visible at tick 447. A local 1280 × 800 comparison with the previous
+OpenGL build found identical indexed screens, surface ownership and
+palettes at all three checkpoints. The largest mean absolute CPU
+versus OpenGL RGB difference across the three dungeon views was 0.88
+levels. This route covers the original four items and one centred
+Mummy. Other item counts and other wall fixtures remain unverified.

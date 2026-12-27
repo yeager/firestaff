@@ -1589,6 +1589,103 @@ static int torch_sidestep_check(M11_GameViewState *s,uint8_t *indexed,int west)
            s->world.party.champions[0].hp.current<hp;
 }
 
+/* Step into the first open door before the Mummy turns. D3C has a
+ * Falchion stored behind G358. D2C has four visible floor objects. */
+static int torch_threshold_check(M11_GameViewState *s,uint8_t *indexed,uint8_t *rgba)
+{
+    static uint8_t owner[224*136],actor[224*136],items[224*136],wall[224*136*4];
+    uint8_t palette6[256][3],palette[256][3];
+    if(!torch_approach(s,indexed))return 0;
+    torch_walk(s,"6");
+    for(int i=0;i<64 && s->world.gameTick<411;i++)M11_GameView_AdvanceIdleTick(s);
+    if(s->world.gameTick!=411 || !pointer_click(s,indexed,167,81,M11_DM1_MOUSE_MASK_LEFT))return 0;
+    int hp=s->world.party.champions[0].hp.current;
+    M11_Dm1ModernProgressiveResetTemporal();
+    for(unsigned tick=412;tick<=447;tick++){
+        if(tick==417){
+            if(M11_GameView_HandleInput(s,M12_MENU_INPUT_UP)==M11_GAME_INPUT_IGNORED)return 0;
+        }else if(tick>412)M11_GameView_AdvanceIdleTick(s);
+        if(s->world.gameTick!=tick ||
+           !dm1_viewport_3d_build_pc34_indexed_palette_for_map(
+                M11_GameView_GetDungeonPaletteIndex(s),&s->world.dungeon->maps[1],palette6) ||
+           M11_Render_SetIndexedPaletteRgb6(palette6)!=M11_RENDER_OK ||
+           !M11_Render_CopyIndexedPaletteRgb8(palette))return 0;
+        M11_GameView_Draw(s,indexed,320,200);
+        if(tick!=417 && tick!=427 && tick!=447)continue;
+        int rear=tick==417;
+        unsigned ornaments=0;
+        M11_Dm1CreatureHostPresentationReceipt r={0};
+        M11_GameView_GetDm1CreatureHostPresentationReceipt(&r);
+        if(s->world.party.mapX!=6 || s->world.party.mapY!=1 || s->world.party.direction!=2 ||
+           !r.valid || r.graphicsId!=(rear?823:613) || r.groupThing!=0x10a9 ||
+           M11_GameView_GetDm1CreatureDrawCount()!=1 || M11_GameView_GetDm1FloorItemDrawCount()!=4 ||
+           !M11_GameView_CopyDm1ModernProgressiveOwnership(s,owner,sizeof(owner)) ||
+           !M11_GameView_CopyDm1ModernProgressiveCreatureOwners(s,actor,sizeof(actor)) ||
+           !M11_GameView_CopyDm1ModernProgressiveItemOwners(s,items,sizeof(items)) ||
+           !M11_GameView_CopyDm1ModernWallOrnamentsRgba(s,wall,sizeof(wall),&ornaments) ||
+           ornaments!=(rear?13u:5u))return 0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        int before=presentSuccess;
+#endif
+        memcpy(M11_Render_GetFramebuffer(),indexed,320*200);
+        if(!M11_MainLoop_TestPresentDm1ModernGameFrame(s,160,100))return 0;
+        int w,h;
+        const uint8_t *canvas=M11_Render_GetPresentedRGBA(&w,&h);
+        if(!canvas || w!=1280 || h!=800)return 0;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+        if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU") &&
+           (presentSuccess!=before+1 || observedMummyFacing!=(rear?2:0) ||
+            observedMummyAttack!=(tick==447)))return 0;
+#endif
+        unsigned visible=0,cloth=0,counts[5]={0};
+        int itemPixel=-1,wallPixel=-1;
+        for(int k=0;k<224*136;k++){
+            int u=k%224,v=k/224;
+            if(items[k]>4 || (owner[k]!=0)+(actor[k]!=0)+(items[k]!=0)+(wall[k*4+3]!=0)!=1)return 0;
+            if(actor[k]){
+                const uint8_t *p=canvas+(((v+33)*4+2)*1280+u*4+2)*4;
+                visible++;
+                if(p[0]>p[1]+4 && p[1]>p[2]+4)cloth++;
+            }
+            if(!items[k] && !wall[k*4+3])continue;
+            counts[items[k]]++;
+            if(items[k])itemPixel=(v+33)*320+u;
+            else wallPixel=(v+33)*320+u;
+            for(int y=0;y<4;y++)for(int x=0;x<4;x++){
+                const uint8_t *p=canvas+(((v+33)*4+y)*1280+u*4+x)*4;
+                if(memcmp(p,palette[expected_source(indexed,owner,u,v,x/2,y/2)],3))return 0;
+            }
+        }
+        printf("PC34 threshold tick=%u G%d cloth=%u ornament=%u floor=%u/%u/%u/%u HP=%d\n",
+               tick,r.graphicsId,cloth,counts[0],counts[1],counts[2],counts[3],counts[4],
+               s->world.party.champions[0].hp.current);
+        if(visible!=(rear?747u:1880u) || cloth<(rear?400u:1000u) ||
+           counts[0]!=ornaments || counts[1]!=10 || counts[2]!=10 || counts[3]!=26 ||
+           counts[4]!=(rear?42u:38u))return 0;
+        if(!rear)continue;
+        for(int foot=0;foot<2;foot++){
+            int sole=0,gap=0;
+            for(int y=0;y<4;y++)for(int x=-5;x<5;x++){
+                int pos=(132+340+foot*2+y)*w+x;
+                sole+=canvas[(pos+424+foot*48)*4];
+                gap+=canvas[(pos+448)*4];
+            }
+            if(gap-sole<40*12)return 0;
+        }
+        /* Corrupt one surviving pixel from each protected layer. */
+        for(int j=0;j<2;j++){
+            uint64_t meshes=0,objects=0;
+            int pixel=j?wallPixel:itemPixel;
+            indexed[pixel]^=1;
+            int ok=M11_Dm1ModernProgressiveComposeWithObjects(s,indexed,rgba,1280*800*4,&meshes,&objects);
+            indexed[pixel]^=1;
+            if(!ok || meshes || objects)return 0;
+        }
+    }
+    return s->world.lifecycle.lastCreatureAttackTime==446 &&
+           s->world.party.champions[0].hp.current<hp;
+}
+
 /* Close the first grate on the approaching Mummy with the actual
  * button. Compare every occupied pass with the unobstructed G613
  * draw and the same G248 stage before the Mummy entered the cell. */
@@ -4637,6 +4734,9 @@ int main(void)
         M11_GameView_Init(&view);
         if(!M11_GameView_StartDm1(&view,archive)||!torch_sidestep_check(&view,indexed,west))goto done;
     }
+    M11_GameView_Shutdown(&view);
+    M11_GameView_Init(&view);
+    if(!M11_GameView_StartDm1(&view,archive)||!torch_threshold_check(&view,indexed,rgba))goto done;
     M11_GameView_Shutdown(&view);
     M11_GameView_Init(&view);
     if(!M11_GameView_StartDm1(&view,archive)||!torch_grate_hit_check(&view,indexed,archive))goto done;

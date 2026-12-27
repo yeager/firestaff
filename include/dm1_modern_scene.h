@@ -137,6 +137,8 @@ typedef struct Dm1ModernSourceDoor {
     uint8_t panelPreviewDoorState;   /* Fixture C696 study 0..5; 4 is closed. */
 } Dm1ModernSourceDoor;
 
+enum { DM1_MUMMY_BEHIND_GRATE=1, DM1_MUMMY_BEYOND_THRESHOLD=2 };
+
 typedef struct Dm1ModernScene {
     uint8_t solid[DM1_MODERN_GRID_SIZE][DM1_MODERN_GRID_SIZE];
     uint8_t materialId[DM1_MODERN_GRID_SIZE][DM1_MODERN_GRID_SIZE];
@@ -147,7 +149,7 @@ typedef struct Dm1ModernScene {
     uint8_t sourceStoneLight; /* Current F0104/F0105 wall material luminance. */
     uint8_t sourceRoomWhite; /* Active PC34 white for built-in room light. */
     uint8_t sourceFramePaint; /* Undimmed door jambs occupy the ornament page. */
-    uint8_t sourceMummyFloor; /* Verified G822/G819 corridor in the open doorway. */
+    uint8_t sourceMummyFloor; /* Verified G822/G819/G823 corridor floor. */
     /* Optional native 224x136 RGBA wall-ornament page. Alpha marks source
      * ornament pixels; later dynamic geometry still depth-tests normally. */
     const uint8_t *sourceWallOrnamentsRgba;

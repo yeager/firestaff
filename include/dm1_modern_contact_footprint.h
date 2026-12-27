@@ -110,14 +110,16 @@ static inline int dm1_contact_ground_footprints(const Dm1ModernPrimitive *p,
     return 1;
 }
 
-/* G822 and G819 end just below the horizon on PC34 G78. Their world
+/* G822, G819 and G823 end just below the horizon on PC34 G78. Their world
  * floor rays can land beyond the back wall. Project each posed sole
  * into the actual raster and require the complete receiving patch to
  * belong to restored, visible G78. Never project a broad shadow here. */
 static inline int dm1_contact_mummy_floor(const Dm1ModernScene *s,
     const Dm1ModernCamera *camera,int width,int height,float contacts[8])
 {
-    if(!s->sourceMummyFloor || !s->sourceFramePaint || s->primitiveCount!=1 ||
+    if((s->sourceMummyFloor!=DM1_MUMMY_BEYOND_THRESHOLD &&
+        !(s->sourceMummyFloor==DM1_MUMMY_BEHIND_GRATE && s->sourceFramePaint)) ||
+       s->primitiveCount!=1 ||
        !s->sourceSurfaceOwner || s->sourceSurfaceOwnerStride!=224 ||
        !s->sourceSurfaceLuminance || !dm1_modern_source_floor_active(s) ||
        s->floorMaterialId!=1)return 0;

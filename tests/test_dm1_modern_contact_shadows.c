@@ -105,7 +105,7 @@ static int check_biped_contacts(void){
  }
  return 1;
 }
-/* Synthetic G78 underlay with the G822 and G819 source rectangles.
+/* Synthetic G78 underlay with the G819, G822 and G823 source rectangles.
  * Lose the entire contact pair on any unverified receiver texel. */
 static int check_mummy_floor(void){
  static uint8_t owner[224*136],visible[224*136*4],slopes[224*136*4];
@@ -116,22 +116,26 @@ static int check_mummy_floor(void){
  memset(owner,2,sizeof(owner));memset(visible,255,sizeof(visible));
  scene.sourceSurfaceOwner=owner;scene.sourceSurfaceOwnerStride=224;
  scene.sourceSurfaceLuminance=owner;scene.sourceFloorRelief=slopes;
- scene.sourceSmoothSurfaces=scene.sourceFramePaint=scene.sourceMummyFloor=1;
+ scene.sourceSmoothSurfaces=1;
  scene.primitiveCount=1;
- for(int rear=0;rear<2;rear++){
-  int w=rear?28:42,h=rear?36:54;
+ for(int pose=0;pose<3;pose++){
+  int far=pose==1,threshold=pose==2;
+  int w=far?28:42,h=far?36:54;
+  camera.z=threshold?1.5f:0.5f;
   Dm1ModernTexture sprite={visible,w,h,w*4};
   Dm1ModernPrimitive *p=scene.primitives;
-  if(!dm1_modern_source_creature_from_pc34_rect(&camera,rear?3:2,rear?98:91,
-       rear?69:64,w,h,10,&sprite,p))return 0;
-  p->sourceCreatureMesh=1;p->sourceCreatureFacing=rear?2:0;
+  if(!dm1_modern_source_creature_from_pc34_rect(&camera,far?3:2,far?98:91,
+       far?69:64,w,h,10,&sprite,p))return 0;
+  p->sourceCreatureMesh=1;p->sourceCreatureFacing=pose?2:0;
   p->sourceVisibility=(Dm1ModernTexture){visible,224,136,224*4};
   for(int scale=2;scale<=12;scale+=2){
    int width=224*scale,height=136*scale;
    camera.jitterX=0.375f;camera.jitterY=-0.25f;
+   scene.sourceMummyFloor=threshold?DM1_MUMMY_BEYOND_THRESHOLD:DM1_MUMMY_BEHIND_GRATE;
+   scene.sourceFramePaint=!threshold;
    if(!dm1_contact_mummy_floor(&scene,&camera,width,height,feet))return 0;
    for(int f=0;f<8;f+=4){
-    if(fabsf((feet[f+1]-camera.jitterY)/scale-(rear?72.0f:85.0f))>1.0f)return 0;
+    if(fabsf((feet[f+1]-camera.jitterY)/scale-(far?72.0f:85.0f))>1.0f)return 0;
     int k=(int)(feet[f+1]/scale)*224+(int)(feet[f]/scale);
     owner[k]=1;
     if(dm1_contact_mummy_floor(&scene,&camera,width,height,feet))return 0;
@@ -142,9 +146,8 @@ static int check_mummy_floor(void){
    }
    scene.sourceMummyFloor=0;
    if(dm1_contact_mummy_floor(&scene,&camera,width,height,feet))return 0;
-   scene.sourceMummyFloor=1;scene.sourceFramePaint=0;
+   scene.sourceMummyFloor=DM1_MUMMY_BEHIND_GRATE;scene.sourceFramePaint=0;
    if(dm1_contact_mummy_floor(&scene,&camera,width,height,feet))return 0;
-   scene.sourceFramePaint=1;
   }
  }
  return 1;

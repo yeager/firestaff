@@ -82,6 +82,10 @@ directions and near stair edges. G542 still uses the original weapon pixels.
 covers one centred Mummy in D1C. Check multi-member groups, side doors,
 other door states and more C15 effects. The separate D0C pattern pass
 still needs its own ownership check.
+[Stepping into the doorway](docs/dm1/modern_general_static_ownership.md#stepping-into-the-first-doorway)
+covers four C2500 items and G358. Review the small ornament fragments
+near the wider mesh shoulders and check the same view after picking up
+an item. The guard currently requires all four item draws.
 
 Verify the Trolin’s G638 strike in live combat and compare its G864
 far profile with the original. The motion between source frames and
