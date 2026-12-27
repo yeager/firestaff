@@ -1545,6 +1545,9 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
         }
         if(meshFacing<0)goto fail;
         primitive.sourceCreatureFacing=(uint8_t)meshFacing;
+        /* G632 mirrors the whole coil, including the offset jaw. */
+        if (draw.creatureType == 15 && ((meshFacing ^ direction) & 1))
+            primitive.sourceOituProfileMirror = (uint8_t)draw.mirrored;
         /* The first G822/G819 approach has a continuous G78 receiver
          * behind the open grate. Keep D1 on the normal world floor. */
         if(count==1 && !floorSide && draw.groupThing==0x10a9 && !draw.creatureOrdinal &&

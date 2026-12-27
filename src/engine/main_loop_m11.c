@@ -3945,6 +3945,9 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                             draw->depthIndex, draw->graphicsId, draw->mirrored);
                         if (meshFacing < 0) return 0;
                         primitive.sourceCreatureFacing = (uint8_t)meshFacing;
+                        /* G632 mirrors the whole coil, including the offset jaw. */
+                        if (draw->creatureType == 15 && ((meshFacing ^ facing) & 1))
+                            primitive.sourceOituProfileMirror = (uint8_t)draw->mirrored;
                         if (draw->creatureType == 19)
                             dm1_modern_fit_materializer_rear(&primitive, facing, draw->depthIndex,
                                 draw->graphicsId, draw->mirrored, draw->destinationW, draw->destinationH);

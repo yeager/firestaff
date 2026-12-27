@@ -1670,7 +1670,7 @@ int main(void)
             float scale;
             if (!current) return 1;
             p.sourceCreatureType = (uint8_t)type;
-            if (type == 21) {
+            if (type == 15 || type == 21) {
                 p.sourceCreatureMesh = 1;
                 p.sourceOituProfileMirror = 1;
             }
@@ -1681,8 +1681,8 @@ int main(void)
             p.previousCreatureHeight = type == 4 ? 0.55f : 1.1f;
             if (!dm1_creature_previous_pose(&p, current, &previous, &prior, &scale) ||
                 !prior || scale <= 0 || previous.sourceCreatureFacing != 2) return 1;
-            if (type == 21) {
-                /* In the south-facing G654 pose the local lateral axis
+            if (type == 15 || type == 21) {
+                /* For G632 and G654 facing south the local lateral axis
                  * is world X. Motion and shadow geometry share this transform. */
                 if (!previous.sourceOituProfileMirror) return 1;
                 Dm1ModernPrimitive plain = previous;

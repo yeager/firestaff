@@ -25,7 +25,13 @@ accent_tail = stem([path[5],path[3],tip,(tip[0]-0.087,tip[1]-0.048,tip[2]+0.066)
 
 # The jaw rises and opens. Draw both rows back into the gums on attack
 # to expose the dark centre, while the paired hooks flare outwards.
-def jaw(k) = k | rot(-8+4*hit,0,-24+3*s+21*hit,origin=(0,0,0)) | move(0.045*s-0.058+0.058*hit,-1.469-0.154*hit,0.443+0.348*hit)
+def mount(k) = k | rot(-8+4*hit,0,-24+3*s+21*hit,origin=(0,0,0)) | move(0.045*s-0.058+0.058*hit,-1.469-0.154*hit,0.443+0.348*hit)
+# G632 exposes the tooth ring in profile. Keep the frontal
+# width by bending the lip, teeth and throat together in depth.
+# Bob starts a shear at the minimum X of each part. Offset each
+# back to the last neck ring so teeth cannot slide in the gum.
+def bend(k,d) = k | deform(shear,axis=x,dir=-y,factor=d) | move(0,d*(neck[-1][0]-bbox(k)[0][0]),0)
+def jaw(k) = bend(mount(k),0.32*(1-hit))
 def local(k) = k | move(-0.118,2.097,-1.94)
 body_lip = jaw(local(load("@body_lip.obj")) | scale(0.886+0.097*hit,1,0.842+0.215*hit))
 # Follow the study's recessed pharynx, with narrower inner folds.
@@ -34,6 +40,6 @@ dark_gullet = jaw(_gullet | rot(90,0,0) | scale(0.925+0.12*hit,1,0.823+0.248*hit
 def teeth(k) = jaw(k | scale(0.913+0.143*hit,1,0.858+0.285*hit) | move(0,-0.014+0.009*hit,0))
 light_outer = teeth(local(load("@light_outer.obj")))
 light_inner = teeth(local(load("@light_inner.obj")) | scale(1.06,1,1.06) | move(0,-0.064,0))
-def hook(k,d) = jaw(local(k) | scale(0.934,1,0.682) | rot(-5+10*hit,d*(17-19*hit),d*28*hit,origin=(d*0.52,0.14,0)) | move(0,0.134,-0.151-0.145*hit))
+def hook(k,d) = mount(local(k) | scale(0.934,1,0.682) | rot(-5+10*hit,d*(17-19*hit),d*28*hit,origin=(d*0.52,0.14,0)) | move(0,0.134,-0.151-0.145*hit))
 accent_left = hook(load("@accent_left.obj"),-1)
 accent_right = hook(load("@accent_right.obj"),1)

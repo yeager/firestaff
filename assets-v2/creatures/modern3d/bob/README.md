@@ -316,6 +316,13 @@ The mouth opens and rises in G634 while the tip curls inward. The side
 view G632 shows the full length at 112×43. The front and rear views
 are 64×59, and the attack is 64×67.
 
+G632 faces right. Its distance variants G857 and G856 use the same
+orientation. A mirrored profile reflects the whole coil and its floor
+contacts so the tooth ring stays visible from either side. The lip,
+throat and both tooth rows bend about the last neck ring. The amount
+of bend is inferred from the exposed teeth in G632 and falls to zero
+at the G634 strike. The two hooks keep their own roots.
+
 Keep the hide first in the scene. The native material uses its 73 rings
 of 16 points to shade each crease and leading edge. The texture wraps
 once around each ring and advances one unit per four rings. The fine

@@ -12,14 +12,15 @@ int main(void){
  CHECK(!dm1_modern_creature_mesh_build(0,NAN,&a));
  CHECK(!dm1_modern_creature_mesh_build_pose(0,0,NAN,&a));
  CHECK(!a.vertexCount&&!a.indexCount);
- /* G614, G624, G636, G654 and G658 look right before mirroring. Each derived depth
-  * must identify the same profile and agree with the source mirror. */
+ /* G614, G624, G632, G636, G654 and G658 look right before mirroring.
+  * Each derived depth must agree with the source profile and mirror. */
  for(int camera=0;camera<4;camera++)for(int dir=0;dir<4;dir++){
   int relative=(dir+4-camera)&3;
-  for(int t=0;t<27;t++)if(t!=10&&t!=13&&t!=16&&t!=21&&t!=22)
+  for(int t=0;t<27;t++)if(t!=10&&t!=13&&t!=15&&t!=16&&t!=21&&t!=22)
    CHECK(dm1_modern_creature_draw_facing(t,dir,camera,0,658,0)==dir);
   static const struct {int type,ids[3];} profiles[]={
-   {10,{614,821,820}},{13,{624,841,840}},{16,{636,865,864}},{21,{654,901,900}},{22,{658,909,908}}
+   {10,{614,821,820}},{13,{624,841,840}},{15,{632,857,856}},
+   {16,{636,865,864}},{21,{654,901,900}},{22,{658,909,908}}
   };
   for(unsigned i=0;i<sizeof(profiles)/sizeof(profiles[0]);i++){
    int type=profiles[i].type;
@@ -39,6 +40,7 @@ int main(void){
  }
  CHECK(dm1_modern_creature_draw_facing(10,3,2,2,822,0)==3);
  CHECK(dm1_modern_creature_draw_facing(13,3,1,0,626,0)==3);
+ CHECK(dm1_modern_creature_draw_facing(15,3,1,0,634,0)==3);
  CHECK(dm1_modern_creature_draw_facing(16,3,1,0,638,0)==3);
  CHECK(dm1_modern_creature_draw_facing(21,3,1,0,656,0)==3);
  CHECK(dm1_modern_creature_draw_facing(22,3,1,0,660,0)==3);
@@ -584,6 +586,7 @@ int main(void){
    CHECK(dm1_modern_creature_material(t,3,&enamel));
    for(int c=0;c<3;c++)CHECK(enamel.emissive[c]==0&&enamel.baseColor[c]>0.7f);
    unsigned coil=0,raised=0,teeth=0,tip=0;
+   float toothMin=100,toothMax=-100,openMin=100,openMax=-100;
    for(unsigned i=0;i<a.vertexCount;i++){
     const DM1ModernCreatureVertex *p=a.vertices+i,*q=b.vertices+i;
     if(i<73*16){
@@ -594,8 +597,15 @@ int main(void){
      if(p->x>0.85f&&p->y>1.3f&&q->x<p->x-0.31f)tip++;
     }
     if(p->material==2&&q->y>p->y+0.12f)raised++;
-    if(p->material==3)teeth++;
+    if(p->material==3){
+     teeth++;
+     toothMin=fminf(toothMin,p->z);toothMax=fmaxf(toothMax,p->z);
+     openMin=fminf(openMin,q->z);openMax=fmaxf(openMax,q->z);
+    }
    }
+   /* Both rows are oblique in G632. They straighten on the G634
+    * strike, reducing their combined depth by more than half. */
+   CHECK(toothMax-toothMin>2*(openMax-openMin));
    CHECK(a.vertices[73*16].material==1);
    CHECK(coil>120&&tip>100&&raised>160&&teeth==810);
   }else if(t==0){

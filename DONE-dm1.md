@@ -468,6 +468,17 @@ Short grey streaks follow the trunk and roots in both G603 and G604.
 Ten map 1 views and controlled front and attack views at (31,10)
 facing north retained the original ownership masks on CPU and OpenGL.
 
+## Modern Magenta Worm profile
+
+The map 3 pair at (16,21) now shows its teeth on the right in G632
+and on the left when mirrored. Both jaws bend about the neck. The
+source group directions, all four Bob pose bounds and the G634 strike
+geometry are unchanged. CPU and OpenGL retained both owner slots in
+seven map 3 views covering front, both profiles, rear and a single
+member attacking. With the heading correction alone, only one tooth
+ring was visible from (15,21) facing east. Bending the jaw exposed
+teeth on both members in that view.
+
 ## Modern Magenta Worm ridges
 
 Warm bands follow the raised edges of the coil and the curled tail.
