@@ -5307,3 +5307,12 @@ The indoor missile path now applies the source door slot mask and
 nearer wall/door replay even when no item or creature owns the slot.
 The focused door pixel regression and local executable build pass.
 Matched DOS scene captures remain outstanding.
+
+## Interface target flag clearing
+
+The DOS hand-action subtype-15 path now follows SKWINDOS
+`dm2bye.cpp` R_3D93B type 4 by clearing the active bit on DB2 subtype-15
+records in marked squares. The traversal validates chains before mutation.
+The seeded original-media test covers a second map, inactive and unrelated
+records, a corrupt cycle and the no-movement result. Resumed mutable-map
+ownership and natural play remain unverified.

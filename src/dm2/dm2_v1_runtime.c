@@ -36242,9 +36242,54 @@ static int dm2_runtime_hand_create_cloud(void *ctx, int16_t type,
     return dm2_runtime_spell_create_cloud(rt, 12, power, 0, &record, &ticket);
 }
 
+/* SKWINDOS/dm2bye.cpp R_3D93B(type 4), lines 1231–1309.
+ * The source visits marked squares in map/x/y order and clears bit 0
+ * of every DB2 text subtype 15. Validate the entire traversal first so a
+ * malformed record chain cannot leave a partially changed dungeon. */
+static int dm2_runtime_interface_clear_targets(DM2_V1_RuntimeState *rt,
+    const DM2_V1_DungeonData *dungeon)
+{
+    if (dungeon->square_bytes != 1) return -1;
+    for (int pass = 0; pass < 2; ++pass) {
+        for (int map = 0; map < dungeon->level_count; ++map) {
+            for (int x = 0; x < dungeon->level_widths[map]; ++x) {
+                for (int y = 0; y < dungeon->level_heights[map]; ++y) {
+                    int raw = dm2_v1_dungeon_get_tile_raw(dungeon, map, x, y);
+                    int link;
+                    if (raw < 0) return -1;
+                    if (!(raw & 0x10)) continue;
+                    link = dm2_v1_dungeon_get_first_thing(dungeon, map, x, y);
+                    if (link == -1) return -1;
+                    for (unsigned n = 0; (uint16_t)link != 0xfffeu; ++n) {
+                        uint8_t *record;
+                        int16_t next;
+                        unsigned type = ((uint16_t)link >> 10) & 15u;
+                        if (n >= 1024u ||
+                            !(record = dm2_v1_record_pool_address_mut(
+                                &rt->record_pools, (int16_t)link)) ||
+                            !dm2_v1_record_pool_next_link(&rt->record_pools,
+                                (int16_t)link, &next)) return -1;
+                        if (type <= 3u && type == 2u) {
+                            uint16_t word = dm2_runtime_record_rd16(rt, record + 2);
+                            if (pass && (word & 6u) == 2u &&
+                                ((word >> 11) & 31u) == 15u && (word & 1u))
+                                dm2_runtime_record_wr16(rt, record + 2,
+                                                       (uint16_t)(word & ~1u));
+                        }
+                        link = next;
+                        if (((uint16_t)link >> 10 & 15u) > 3u) break;
+                    }
+                }
+            }
+        }
+    }
+    return 0;
+}
+
 /* SKW_LOAD_GDAT_INTERFACE_00_0A / R_3D93B(type 5): the subtype
  * 16 route locates the first active subtype-15 text record in map/x/y
- * order. Type 4 clears flags throughout the dungeon and remains unbound.
+ * order. Subtype 15 invokes type 4, which clears the global target flags
+ * and returns -1 in the source, without movement or sound.
  * Admit only same-map, plain-floor party moves without actuator chains. */
 static int dm2_runtime_interface_plain_floor(
     const DM2_V1_DungeonData *dungeon, const DM2_V1_RecordPoolSet *pools,
@@ -36298,7 +36343,8 @@ static int dm2_runtime_hand_load_interface(void *ctx)
             word = dm2_runtime_record_rd16(rt, record + 2);
             if ((word & 6u) == 2u) {
                 unsigned subtype = (word >> 11) & 31u;
-                if (subtype == 15u) return -1;
+                if (subtype == 15u)
+                    return dm2_runtime_interface_clear_targets(rt, dungeon);
                 if (subtype == 16u) { selector = (word >> 3) & 255u; break; }
             }
         }
