@@ -1,4 +1,5 @@
 # Unreleased development notes
+- CSB Modern sculpts the wooden stick with a hooked tip and forked branch.
 - CSB preserves source projectile grace events during Chaos movement.
 - CSB preserves destination projectile grace events during Chaos movement.
 - CSB Modern gives the wooden club a sculpted bark surface and recessed knot.

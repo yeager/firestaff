@@ -1,3 +1,10 @@
+## CSB Modern wooden stick
+
+G549 now uses an Astra-authored Bob mesh with a hooked tip and forked
+branch. Geometry and repeat-export tests passed. The agent's floor and
+flight probes and integrated F31E/J GPU tests passed on AMD and software
+GL. Natural encounters remain unreviewed.
+
 ## CSB F0266 source projectile grace
 
 F0266 skips a source C48 while retaining its link and event, permitting
@@ -864,22 +871,11 @@ projectile, and all 180 floor objects drew with the viewport restored.
 The branch shape, bark relief and flight tilt are interpretations.
 Close-up and natural motion review remain open.
 
-## CSB Modern sling
+## CSB Modern G546 correction
 
-ReDMCSB DUNGEON.C G0238 identifies C05 subtype 30 as a sling.
-F31 G0209 selects G546, a 13x7 floor aspect. Its weapon attributes
-have no projectile-aspect ordinal, so F0115 draws it as an object.
-Modern now uses a folded leather pocket and two curved cords for both
-floor and object-as-projectile views.
-
-The local geometry and texture test passed. F31E/J hardware and Mesa
-probes passed, including a controlled flying sling and all 180 floor
-objects. The small sling changed 11–12 floor pixels and 4–6 distant
-projectile pixels in the controlled viewport. The original viewport
-was restored afterward.
-
-The cord arrangement and flight tilt are artistic interpretations.
-Close-up fidelity and natural projectile motion remain unreviewed.
+An earlier G546 model interpreted subtype 30 as a sling. ReDMCSB
+DUNGEON.C G0238 identifies it as the Rock. The corrected Astra-authored
+Rock and its floor and flight checks are recorded in the Rock section above.
 
 ## CSB Modern throwing star
 

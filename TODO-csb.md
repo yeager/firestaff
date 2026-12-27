@@ -1,3 +1,7 @@
+## CSB Modern wooden stick review
+
+Compare G549 floor and flight views in a natural encounter with Tsugaru.
+
 ## CSB F0266 source grace follow-up
 
 Verify natural timing and lethal outcomes. Two active C49 impacts and

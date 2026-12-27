@@ -366,12 +366,28 @@ int main(void)
     assert(csb_v22_flamitt_textures(palette, color, detail, CSB_V22_CHEST_TEXTURE_BYTES));
     assert(detail[3] < 110);
     assert(!csb_v22_stick_build(front, 1, &n));
-    assert(csb_v22_stick_build(front, capacity, &n) && n == 672);
+    assert(csb_v22_stick_build(front, capacity, &n) && n == 6024);
+    assert(!csb_v22_stick_build(front, (size_t)n*8u-1, &n));
+    unsigned stick_bands = 0;
+    float stick_left = 0, stick_right = 0, spur = 0, hook = 0;
     for (int i = 0; i < n; ++i) {
         const float *v = front+i*8;
         for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
         assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
+        assert(v[1] > 0 && v[1] < 0.041f && fabsf(v[2]) < 0.061f);
+        assert(v[3] > 0 && v[3] < 0.5f);
+        stick_bands |= 1u << (unsigned)(4*v[3]);
+        stick_left = fminf(stick_left, v[0]);
+        stick_right = fmaxf(stick_right, v[0]);
+        if (v[2] < -0.042f) {
+            assert(v[0] > 0.12f && v[0] < 0.15f);
+            spur = fminf(spur, v[2]);
+        }
+        if (v[0] > 0.21f) hook = fmaxf(hook, v[2]);
     }
+    assert(stick_bands == 3 && spur < -0.055f && hook > 0.045f);
+    assert(fabsf(stick_left + 29.5f*0.9f/82) < 0.00001f);
+    assert(fabsf(stick_right - 27.75f*0.9f/82) < 0.00001f);
     assert(!csb_v22_rock_build(front, 1, &n));
     assert(csb_v22_rock_build(front, capacity, &n) && n == 4620);
     assert(!csb_v22_rock_build(front, (size_t)n*8u-1, &n));

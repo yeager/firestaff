@@ -10,7 +10,8 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--work-dir", required=True, type=pathlib.Path)
     parser.add_argument("--output", required=True, type=pathlib.Path)
-    parser.add_argument("--model", default="morningstar", choices=("morningstar", "stone_club", "rock", "wood_club"))
+    parser.add_argument("--model", default="morningstar",
+                        choices=("morningstar", "stone_club", "rock", "wood_club", "stick"))
     parser.add_argument("--bob", default="bob")
     args = parser.parse_args()
     args.work_dir.mkdir(parents=True, exist_ok=True)
@@ -54,6 +55,11 @@ def main():
                         # Darker fractured rock below the shoulders (F31 G543 and G546).
                         ny = cross[1] / math.sqrt(sum(t*t for t in cross))
                         band = 1 if ny < -0.65 else 3 if ny < 0.05 else 2
+                    elif model == "stick":
+                        # Only palette 3 and 5 occur above the G549 shadow.
+                        ny = cross[1] / math.sqrt(sum(t*t for t in cross))
+                        x, _, z = ((p[k]+q[k]+r[k])/3 for k in range(3))
+                        band = int(ny < 0.6 or math.sin(4*z+math.sin(0.55*x)) < 0.2)
                     elif model == "wood_club":
                         # G542: recessed knot, lower shaded edge and alternating
                         # dark/light bark ridges. Coordinates are native pixels.
