@@ -6756,6 +6756,19 @@ int main(void)
                    sizeof(sprite),&w,&h) || r.graphicsId!=graphics[i] ||
                (i==2 ? r.sourceThing!=0x2814 : THING_GET_TYPE(r.sourceThing)!=THING_TYPE_WEAPON))
                 goto done;
+            /* The key starts a fresh pile in cell 0. The final weapon
+             * covers 15 of its 20 opaque texels at the corrected origin. */
+            if(i==2){
+                unsigned hidden=0;
+                if(r.destinationX!=71 || r.destinationY!=142 || w!=13 || h!=4)goto done;
+                for(unsigned y=0;y<h;y++)for(unsigned x=0;x<w;x++){
+                    if(!sprite[4*(y*w+x)+3])continue;
+                    unsigned writer=itemWriters[(109+y)*224+71+x];
+                    if(writer!=3 && writer!=4)goto done;
+                    hidden+=writer==4;
+                }
+                if(hidden!=15)goto done;
+            }
         }
         for(int y=0;y<136;y++)for(int x=0;x<224;x++){
             unsigned writer=itemWriters[y*224+x];
@@ -6771,7 +6784,7 @@ int main(void)
         }
         printf("PC34 weapons G515=%u G516=%u G534=%u protected, G561=%u changed=%u\n",
                seen[0],seen[1],seen[3],seen[2],changed);
-        if(seen[0]!=33 || seen[1]!=38 || seen[2]!=6 || seen[3]!=165 || !changed)goto done;
+        if(seen[0]!=33 || seen[1]!=38 || seen[2]!=5 || seen[3]!=165 || !changed)goto done;
     }
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
     dm1_modern_backend_register_materials(NULL,NULL);
