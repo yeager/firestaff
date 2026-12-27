@@ -110,6 +110,65 @@ static inline int dm1_contact_ground_footprints(const Dm1ModernPrimitive *p,
     return 1;
 }
 
+/* G822 and G819 end just below the horizon on PC34 G78. Their world
+ * floor rays can land beyond the back wall. Project each posed sole
+ * into the actual raster and require the complete receiving patch to
+ * belong to restored, visible G78. Never project a broad shadow here. */
+static inline int dm1_contact_mummy_floor(const Dm1ModernScene *s,
+    const Dm1ModernCamera *camera,int width,int height,float contacts[8])
+{
+    if(!s->sourceMummyFloor || !s->sourceFramePaint || s->primitiveCount!=1 ||
+       !s->sourceSurfaceOwner || s->sourceSurfaceOwnerStride!=224 ||
+       !s->sourceSurfaceLuminance || !dm1_modern_source_floor_active(s) ||
+       s->floorMaterialId!=1)return 0;
+    const Dm1ModernPrimitive *p=s->primitives;
+    const Dm1ModernTexture *mask=&p->sourceVisibility;
+    int pixels=dm1_modern_source_pixel_scale(width,height);
+    if(!pixels || !p->sourceCreatureMesh || p->sourceCreatureType!=10 ||
+       p->sourceItemMesh || p->sourceCreatureFacing>3 || !mask->rgba8 ||
+       mask->width!=224 || mask->height!=136 || mask->strideBytes!=224*4)return 0;
+    const DM1ModernCreatureMesh *m=dm1_creature_cached_mesh(10,p->creaturePhase,
+                                                         p->creatureAttack);
+    if(!m)return 0;
+    float scale=dm1_creature_pose_horizontal_scale(m,p->width,p->height,10);
+    float fx=cosf(camera->yawRadians),fz=sinf(camera->yawRadians);
+    float focal=width/(2.0f*tanf(camera->fieldOfViewRadians*0.5f));
+    float low=1.0e30f;
+    const Dm1ContactBounds empty={1.0e30f,-1.0e30f,1.0e30f,-1.0e30f};
+    Dm1ContactBounds feet[2]={empty,empty};
+    for(unsigned i=0;i<m->vertexCount;i++)low=fminf(low,m->vertices[i].y);
+    for(unsigned i=0;i<m->vertexCount;i++){
+        const DM1ModernCreatureVertex *v=m->vertices+i;
+        if(v->y>low+0.18f)continue;
+        float pos[3],normal[3];
+        dm1_creature_transform(p,v,scale,pos,normal);
+        float dx=pos[0]-camera->x,dz=pos[2]-camera->z,d=dx*fx+dz*fz;
+        if(!(d>0.05f))return 0;
+        float x=width*0.5f+(dz*fx-dx*fz)*focal/d+camera->jitterX;
+        float y=height*0.5f-pos[1]*focal/d+camera->jitterY;
+        if(!isfinite(x)||!isfinite(y))return 0;
+        dm1_contact_include(&feet[v->x>=0.0f],x,y);
+    }
+    for(int i=0;i<2;i++){
+        /* Bounds are now in raster X,Y. Center on the bottom edge,
+         * with foreshortening along the viewing direction. */
+        const Dm1ContactBounds *b=feet+i;
+        float *c=contacts+i*4;
+        c[0]=(b->minX+b->maxX)*0.5f;c[1]=b->maxZ;
+        c[2]=(b->maxX-b->minX)*0.70f;c[3]=(b->maxZ-b->minZ)*0.40f;
+        if(!(c[2]>0 && c[3]>0 && c[2]<=5*pixels && c[3]<=3*pixels &&
+             c[0]-c[2]>=pixels && c[0]+c[2]<width-pixels &&
+             c[1]-c[3]>=height/2 && c[1]+c[3]<height-pixels))return 0;
+        for(int y=(int)((c[1]-c[3])/pixels);y<=(int)((c[1]+c[3])/pixels);y++)
+            for(int x=(int)((c[0]-c[2])/pixels);x<=(int)((c[0]+c[2])/pixels);x++){
+                int k=y*224+x;
+                if(s->sourceSurfaceOwner[k]!=2u || mask->rgba8[k*4+3]!=255u)return 0;
+            }
+    }
+    /* The two front/back stances have separated soles. */
+    return fabsf(contacts[0]-contacts[4])>contacts[2]+contacts[6];
+}
+
 static inline int dm1_contact_ground_footprint(const Dm1ModernPrimitive *p,
     const Dm1ModernCamera *camera,float ground[4])
 {

@@ -799,6 +799,23 @@ static int torch_combat_check(M11_GameViewState *s,uint8_t *indexed,uint8_t *rgb
         for(int y=160;y<280;y++)for(int x=420;x<476;x++)
             total+=canvas[((y+132)*w+x)*4];
         int red=total/(120*56);
+        if(r.graphicsId==822 || r.graphicsId==819){
+            /* The restored floor directly under each foot should be
+             * darker than the lit strip between the feet. Without the
+             * contacts the left G819 sample is brighter than the gap. */
+            int rear=r.graphicsId==822;
+            for(int foot=0;foot<2;foot++){
+                int x=rear?(foot?465:431):(foot?473:423);
+                int y=rear?289:(foot?344:341);
+                int radius=rear?4:6,rows=rear?2:4,sole=0,gap=0;
+                for(int dy=0;dy<rows;dy++)for(int dx=-radius;dx<radius;dx++){
+                    int offset=(132+y+dy)*w+dx;
+                    sole+=canvas[(offset+x)*4];
+                    gap+=canvas[(offset+448)*4];
+                }
+                if(!sole || gap-sole<(level?1:5)*2*radius*rows)return 0;
+            }
+        }
         /* The rear view has a broader back than the west-facing profile.
          * The flat sprite averages 115 here, the side mesh 55. */
         printf("PC34 torch combat tick=%u G%d red=%d hp=%d\n",s->world.gameTick,

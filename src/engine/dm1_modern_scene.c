@@ -2464,6 +2464,23 @@ int dm1_modern_contact_shadows(const Dm1ModernScene *s,
  for(p=0;p<s->primitiveCount;p++){
   const Dm1ModernPrimitive *object=&s->primitives[p];
   float cx=object->x,cz=object->z,ground[4],contacts[8];
+  if(dm1_contact_mummy_floor(s,camera,frame->width,frame->height,contacts)){
+   for(int j=0;j<8;j+=4){
+    const float *foot=contacts+j;
+    for(y=(int)(foot[1]-foot[3]);y<=(int)(foot[1]+foot[3]);y++){
+     for(x=(int)(foot[0]-foot[2]);x<=(int)(foot[0]+foot[2]);x++){
+      size_t i=(size_t)y*frame->width+x;
+      if(frame->materialId[i]!=s->floorMaterialId || frame->depth[i]>20.0f ||
+         !(frame->normalXyz[i*3+1]>0.0f))continue;
+      float gx=(x+0.5f-foot[0])/foot[2],gy=(y+0.5f-foot[1])/foot[3];
+      float gd=gx*gx+gy*gy;
+      if(gd<1.0f)for(c=0;c<3;c++)
+       frame->hdrRgb[i*3+c]*=1.0f-strength*0.72f*(1.0f-gd)*(1.0f-gd);
+     }
+    }
+   }
+   continue;
+  }
   int hasGround=dm1_contact_ground_footprints(object,camera,ground,contacts);
   int stoneFloor=hasGround && dm1_contact_stone_floor(s);
   if((object->sourceCreatureMesh||object->sourceItemMesh)&&!hasGround)continue;

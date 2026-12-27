@@ -105,6 +105,51 @@ static int check_biped_contacts(void){
  }
  return 1;
 }
+/* Synthetic G78 underlay with the G822 and G819 source rectangles.
+ * Lose the entire contact pair on any unverified receiver texel. */
+static int check_mummy_floor(void){
+ static uint8_t owner[224*136],visible[224*136*4],slopes[224*136*4];
+ Dm1ModernScene scene;Dm1ModernCamera camera={0};float feet[8];
+ dm1_modern_scene_init(&scene);
+ camera.x=6.5f;camera.z=0.5f;camera.yawRadians=1.570796327f;
+ camera.fieldOfViewRadians=1.1f;
+ memset(owner,2,sizeof(owner));memset(visible,255,sizeof(visible));
+ scene.sourceSurfaceOwner=owner;scene.sourceSurfaceOwnerStride=224;
+ scene.sourceSurfaceLuminance=owner;scene.sourceFloorRelief=slopes;
+ scene.sourceSmoothSurfaces=scene.sourceFramePaint=scene.sourceMummyFloor=1;
+ scene.primitiveCount=1;
+ for(int rear=0;rear<2;rear++){
+  int w=rear?28:42,h=rear?36:54;
+  Dm1ModernTexture sprite={visible,w,h,w*4};
+  Dm1ModernPrimitive *p=scene.primitives;
+  if(!dm1_modern_source_creature_from_pc34_rect(&camera,rear?3:2,rear?98:91,
+       rear?69:64,w,h,10,&sprite,p))return 0;
+  p->sourceCreatureMesh=1;p->sourceCreatureFacing=rear?2:0;
+  p->sourceVisibility=(Dm1ModernTexture){visible,224,136,224*4};
+  for(int scale=2;scale<=12;scale+=2){
+   int width=224*scale,height=136*scale;
+   camera.jitterX=0.375f;camera.jitterY=-0.25f;
+   if(!dm1_contact_mummy_floor(&scene,&camera,width,height,feet))return 0;
+   for(int f=0;f<8;f+=4){
+    if(fabsf((feet[f+1]-camera.jitterY)/scale-(rear?72.0f:85.0f))>1.0f)return 0;
+    int k=(int)(feet[f+1]/scale)*224+(int)(feet[f]/scale);
+    owner[k]=1;
+    if(dm1_contact_mummy_floor(&scene,&camera,width,height,feet))return 0;
+    owner[k]=2;visible[k*4+3]=0;
+    if(dm1_contact_mummy_floor(&scene,&camera,width,height,feet))return 0;
+    visible[k*4+3]=255;
+    if(!dm1_contact_mummy_floor(&scene,&camera,width,height,feet))return 0;
+   }
+   scene.sourceMummyFloor=0;
+   if(dm1_contact_mummy_floor(&scene,&camera,width,height,feet))return 0;
+   scene.sourceMummyFloor=1;scene.sourceFramePaint=0;
+   if(dm1_contact_mummy_floor(&scene,&camera,width,height,feet))return 0;
+   scene.sourceFramePaint=1;
+  }
+ }
+ return 1;
+}
+
 int main(void){
  enum {W=448,H=272,N=W*H};
  SDL_Window *window;SDL_GLContext context;Dm1ModernGl gl={0};
@@ -113,6 +158,7 @@ int main(void){
  int i,cpuHits=0,gpuHits=0,overlap=0;uint64_t start,cpuNs=0,gpuNs=0,cpuBaseNs=0,gpuBaseNs=0;
  if(!check_projected_contact_bounds())return 43;
  if(!check_biped_contacts())return 67;
+ if(!check_mummy_floor())return 91;
  if(!SDL_Init(SDL_INIT_VIDEO)){
   SDL_Quit();SDL_SetHint(SDL_HINT_VIDEO_DRIVER,"offscreen");
   if(!SDL_Init(SDL_INIT_VIDEO))return 77;

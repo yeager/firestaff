@@ -861,7 +861,13 @@ static const char *present_fragment_shader=
  "   vec2 world=contactCameraXZ+ray*d;\n"
  "   for(int i=0;i<contactCount;i++){\n"
  "    vec4 object=contactPrimitives[i];\n"
- "    if(object.z<=0.0)continue;\n"
+ "    if(object.z==0.0)continue;\n"
+ "    if(object.z<0.0){\n"
+ "     if(ny>0.0)for(int j=0;j<2;j++){\n"
+ "      vec4 foot=texelFetch(contactGround,ivec2(2*i+j,0),0);\n"
+ "      vec2 g=(vec2(p.x,size.y-1-p.y)+0.5-foot.xy)/foot.zw;float gd=dot(g,g);\n"
+ "      if(gd<1.0)hdr*=1.0-object.w*0.72*(1.0-gd)*(1.0-gd);}\n"
+ "     continue;}\n"
  "    vec4 ground=texelFetch(contactGround,ivec2(2*i,0),0);\n"
  "    float floorY=(float(p.y)+0.5-float(size.y)*0.5+contactJitterY)*\n"
  "                 (2.0*contactTanHalf/float(size.x))*d;\n"
@@ -3043,6 +3049,13 @@ static void prepare_contact_uniforms(GlState *s,const Dm1ModernScene *scene,
  for(i=0;i<s->contactCount;i++){
   const Dm1ModernPrimitive *object=&scene->primitives[i];
   float ground[4];
+  if(dm1_contact_mummy_floor(scene,camera,s->width,s->height,s->contactGround+i*8)){
+   /* Negative radius marks two raster-space soles. Zero still disables
+    * a caster, positive radii retain the world-space floor test. */
+   s->contactData[i*4]=s->contactData[i*4+1]=0.0f;
+   s->contactData[i*4+2]=-1.0f;s->contactData[i*4+3]=strength;
+   continue;
+  }
   int hasGround=dm1_contact_ground_footprints(object,camera,ground,s->contactGround+i*8);
   if((object->sourceCreatureMesh||object->sourceItemMesh)&&!hasGround){
    memset(s->contactData+i*4,0,4u*sizeof(float));continue;

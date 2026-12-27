@@ -147,6 +147,7 @@ typedef struct Dm1ModernScene {
     uint8_t sourceStoneLight; /* Current F0104/F0105 wall material luminance. */
     uint8_t sourceRoomWhite; /* Active PC34 white for built-in room light. */
     uint8_t sourceFramePaint; /* Undimmed door jambs occupy the ornament page. */
+    uint8_t sourceMummyFloor; /* Verified G822/G819 corridor in the open doorway. */
     /* Optional native 224x136 RGBA wall-ornament page. Alpha marks source
      * ornament pixels; later dynamic geometry still depth-tests normally. */
     const uint8_t *sourceWallOrnamentsRgba;

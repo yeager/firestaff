@@ -701,6 +701,18 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
         }
         if(meshFacing<0)goto fail;
         primitive.sourceCreatureFacing=(uint8_t)meshFacing;
+        /* The first G822/G819 approach has a continuous G78 receiver
+         * behind the open grate. Keep D1 on the normal world floor. */
+        if(count==1 && !floorSide && draw.groupThing==0x10a9 && !draw.creatureOrdinal &&
+           draw.sourceMapIndex==1 && draw.sourceMapX==6 && draw.sourceMapY==forward &&
+           view->world.party.mapX==6 && view->world.party.mapY==0 && direction==2 &&
+           draw.creatureType==10 && !draw.mirrored &&
+           ((floorSensor->mummyRear && forward==3) ||
+            (forward==2 && draw.graphicsId==819 && draw.depthIndex==1 &&
+             width==42 && height==54 && meshFacing==0)) &&
+           ((tiles->squareData[draw.sourceMapX*map->height+draw.sourceMapY]&
+             DUNGEON_SQUARE_MASK_TYPE)>>5)==DUNGEON_ELEMENT_CORRIDOR)
+            scene->sourceMummyFloor=1;
         /* ReDMCSB DUNVIEW.C G0219:1643,1648. Project the top and
          * bottom of the 1.8-unit models at the depths of their closest
          * features. G635 shows the Trolin's club and leading toes.

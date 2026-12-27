@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Add shadows under the first Mummy’s feet as it approaches the open
+  grate in Modern DM1.
+
 - Keep the first Mummy in 3D when it faces away at the far end of
   the corridor in Modern DM1.
 

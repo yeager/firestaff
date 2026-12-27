@@ -1,3 +1,9 @@
+## First Mummy floor contact
+
+Verified the [two distant poses](docs/dm1/MODERN_CONTACT_SHADOWS.md#first-mummy-at-the-open-grate)
+in the native PC34 combat route. CPU and OpenGL shade the restored
+G78 floor at both feet in G822 and G819 and retain the G613 result.
+
 ## First Mummy and torch transitions
 
 Original-media CPU and OpenGL runs followed group `0x10a9` through

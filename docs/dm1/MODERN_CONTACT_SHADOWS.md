@@ -2,7 +2,7 @@
 
 `primitiveContactShadowStrength` defaults to zero. The progressive Modern
 DM1 presenter sets it to 0.6. CPU and OpenGL restrict contact shading to
-visible upward-facing floor samples. Grounded meshes must also match the
+visible upward-facing floor samples. World-space contacts must also match the
 floor plane, so a lower pit floor cannot receive the same contact. These
 passes leave gameplay state, geometry, visibility and input unchanged.
 
@@ -33,8 +33,42 @@ and GL red-channel samples were 54/54 and 57/57 under the soles, and
 A controlled original-media PC34 test used the Chani mirror and open
 door at map 1 (6,0,S). The near G613 comparison changed only the
 foot region, within x=373–522 and y=559–591 in the 1280×800 output.
-The distant G819 frame stayed byte-identical in both renderers.
-This tests a selected pose and does not establish live combat coverage.
+That original world-space comparison left the distant G819 frame
+byte-identical in both renderers.
+
+## First Mummy at the open grate
+
+In the [live combat route](modern_source_local_light.md#first-mummy-encounter)
+group `0x10a9` crosses the first corridor on map 1 as the party watches
+from (6,0,S). In the 224×136 viewport the rear G822 soles end at y≈72,
+too close to the horizon for the world-space guard. The front G819
+soles end near y=85. The ray from the camera through their center hits
+the floor at z=5.90, inside a solid cell. F0098 still paints G78 beneath
+both pairs of feet.
+
+For these two authenticated corridor draws the renderers project the
+bottom 0.18 units of the posed mesh into the jittered viewport. They
+center a soft ellipse on each sole's bottom edge, with radii of 70%
+of the projected width and 40% of the projected height. The whole
+bounding box of each ellipse must be visible restored G78. A hidden
+texel, a non-floor owner, an unverified door frame or a second model
+disables this projection. Only upward-facing floor samples receive
+shading. There is no broad shadow in this approximation. G613 keeps
+its world-space contact and the original solid-cell and pit checks.
+
+A local 1280×800 comparison against the previous code presented every
+tick from 413 through 448. At tick 415 the new shadows changed 202 CPU
+and 207 OpenGL pixels. At tick 427 they changed 567 and 569 respectively.
+Both feet stayed darker than the lit strip between them on each of the
+31 G822/G819 ticks, including the four dark ticks. The original indexed
+screen, ownership mask and palette stayed byte-identical across the run.
+Both renderers also preserved the complete output before the Mummy
+appeared and on the three G613 ticks.
+
+The real-media combat test checks both feet
+against the gap with and without torchlight at G819 and with torchlight
+at G822. The synthetic contact test checks receiver rejection and
+jittered positioning at every supported even scale from 2 to 12.
 
 ## Oitu profiles
 
