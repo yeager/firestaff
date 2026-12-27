@@ -1477,6 +1477,28 @@ int main(int argc, char **argv)
                     if (!memcmp(actor_first+k, second+k, 3) &&
                         memcmp(actor_first+k, actor_second+k, 3)) ++lit_scene_pixels;
                 if (drawn) {
+                    /* Hold surface lighting and haze constant while toggling
+                     * only the wall-shadowed volume integration. */
+                    size_t scatter_pixels = 0;
+                    drawn = !csb_v22_gl_renderer_set_volumetric_scattering(&fresh, NAN) &&
+                        !csb_v22_gl_renderer_set_volumetric_scattering(&fresh, -1.0f) &&
+                        csb_v22_gl_renderer_set_atmosphere(&fresh, 0.18f) &&
+                        csb_v22_gl_renderer_set_volumetric_scattering(&fresh, 0.0f) &&
+                        csb_v22_gl_renderer_draw_with_actors(&fresh, &packet,
+                            &couatl_draw, 1, view_projection, actor_first, pixels, WIDTH * 4) &&
+                        csb_v22_gl_renderer_set_volumetric_scattering(&fresh, 1.0f) &&
+                        csb_v22_gl_renderer_draw_with_actors(&fresh, &packet,
+                            &couatl_draw, 1, view_projection, actor_second, pixels, WIDTH * 4);
+                    for (size_t k = 0; drawn && k < pixels; k += 4u)
+                        scatter_pixels += memcmp(actor_first + k, actor_second + k, 3u) != 0;
+                    if (scatter_pixels < 20u) drawn = 0;
+                    if (drawn) printf("CSB V2.2 torch volume scattering: changed=%zu\n",
+                                      scatter_pixels);
+                    drawn = drawn && csb_v22_gl_renderer_set_atmosphere(&fresh, 0.0f) &&
+                        csb_v22_gl_renderer_draw_with_actors(&fresh, &packet,
+                            &couatl_draw, 1, view_projection, actor_first, pixels, WIDTH * 4);
+                }
+                if (drawn) {
                     size_t actor_shadow_pixels = 0;
                     float bounds[5] = {0};
                     CSB_V22_DrawPacket *floor = calloc(1, sizeof(*floor));
@@ -1591,6 +1613,35 @@ int main(int argc, char **argv)
                             actor_first, pixels, WIDTH * 4);
                         for (size_t k = 0; drawn && k < pixels; k += 4)
                             shadow_pixels += memcmp(actor_first+k, actor_second+k, 3) != 0;
+                        /* Compare incremental scattering with and without
+                         * a shadow wall at fixed surface lighting and haze. */
+                        if (drawn) {
+                            long blocked_scatter = 0, clear_scatter = 0;
+                            drawn = csb_v22_gl_renderer_set_atmosphere(&fresh, 0.18f);
+                            for (int clear = 0; drawn && clear < 2; ++clear) {
+                                blocked->wall_count = clear ? 0 : 1;
+                                drawn = csb_v22_gl_renderer_set_volumetric_scattering(&fresh, 0.0f) &&
+                                    csb_v22_gl_renderer_draw_with_actors(&fresh, blocked,
+                                        &couatl_draw, 1, view_projection, actor_first, pixels, WIDTH * 4) &&
+                                    csb_v22_gl_renderer_set_volumetric_scattering(&fresh, 1.0f) &&
+                                    csb_v22_gl_renderer_draw_with_actors(&fresh, blocked,
+                                        &couatl_draw, 1, view_projection, actor_second, pixels, WIDTH * 4);
+                                if (drawn) for (size_t k = 0; k < pixels; k += 4)
+                                    for (int c = 0; c < 3; ++c)
+                                        *(clear ? &clear_scatter : &blocked_scatter) +=
+                                            (int)actor_second[k+c] - (int)actor_first[k+c];
+                            }
+                            blocked->wall_count = 1;
+                            if (blocked_scatter < 1 || clear_scatter <= blocked_scatter)
+                                drawn = 0;
+                            if (drawn) printf("CSB torch volume wall shadow: blocked=%ld clear=%ld\n",
+                                              blocked_scatter, clear_scatter);
+                            drawn = drawn && csb_v22_gl_renderer_set_atmosphere(&fresh, 0.0f) &&
+                                csb_v22_gl_renderer_draw_with_actors(&fresh, blocked,
+                                    &couatl_draw, 1, view_projection, actor_first, pixels, WIDTH * 4);
+                            drawn = drawn && csb_v22_gl_renderer_draw_with_actors(&fresh, &packet,
+                                &couatl_draw, 1, view_projection, actor_second, pixels, WIDTH * 4);
+                        }
                         /* Sample real transparent and opaque door texels.
                          * A constant UV isolates the shadow-mask branch. */
                         {
@@ -2017,6 +2068,7 @@ int main(int argc, char **argv)
                                   second, pixels, WIDTH * 4) ||
         memcmp(first, second, pixels) != 0) goto cleanup;
     if (!csb_v22_gl_renderer_set_exposure(&renderer, 0.45f) ||
+        !csb_v22_gl_renderer_set_atmosphere(&renderer, 0.045f) ||
         !csb_v22_gl_renderer_draw(&renderer, &packet, view_projection,
                                   first, pixels, WIDTH * 4) ||
         !csb_v22_gl_viewport_open(&viewport, WIDTH, HEIGHT, profile,
@@ -2027,6 +2079,7 @@ int main(int argc, char **argv)
                                   &viewport_quads) ||
         viewport_quads != 79 || memcmp(first, second, pixels) != 0)
         goto cleanup;
+    if (!csb_v22_gl_renderer_set_atmosphere(&renderer, 0.0f)) goto cleanup;
     if (getenv("FIRESTAFF_CSB_BUNDLED_TEST")) {
         CSB_V22_GLViewport bundle = {0};
         SDL_unsetenv_unsafe("FIRESTAFF_CSB_HDRI");
@@ -2953,6 +3006,10 @@ int main(int argc, char **argv)
             memcmp(saved, second, pixels) != 0) goto cleanup;
         puts("CSB actor texture identities: reuse and revision verified.");
     }
+    if (!csb_v22_gl_renderer_set_atmosphere(&renderer, 0.045f) ||
+        !csb_v22_gl_renderer_draw_with_actors(&renderer, &packet, group_draws,
+            active_actor_count, view_projection, second, pixels, WIDTH * 4))
+        goto cleanup;
     if (!csb_v22_gl_viewport_draw(
             &viewport, profile, runtime, initial_palette,
             view_projection, first, pixels, WIDTH * 4,
@@ -2960,8 +3017,8 @@ int main(int argc, char **argv)
         memcmp(first, second, pixels) != 0 ||
         !write_capture(getenv("FIRESTAFF_CSB_MUMMY_CAPTURE"), first))
         goto cleanup;
-    if (!csb_v22_gl_renderer_set_depth_of_field(&renderer, 0.0f))
-        goto cleanup;
+    if (!csb_v22_gl_renderer_set_depth_of_field(&renderer, 0.0f) ||
+        !csb_v22_gl_renderer_set_atmosphere(&renderer, 0.0f)) goto cleanup;
     if (getenv("FIRESTAFF_CSB_V22_MUMMY_BUNDLED_CAPTURE")) {
         CSB_V22_GLViewport bundle = {0};
         SDL_unsetenv_unsafe("FIRESTAFF_CSB_PBR_DIR");

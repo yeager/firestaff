@@ -1903,7 +1903,10 @@ int csb_v22_gl_viewport_open(
         csb_v22_gl_viewport_close(viewport);
         return 0;
     }
-    if (!csb_v22_gl_renderer_set_depth_of_field(&state->renderer, 0.65f)) {
+    /* Modern has a thin indoor haze. Original mode never enters this
+     * renderer. Density is measured per dungeon tile. */
+    if (!csb_v22_gl_renderer_set_atmosphere(&state->renderer, 0.045f) ||
+        !csb_v22_gl_renderer_set_depth_of_field(&state->renderer, 0.65f)) {
         csb_v22_gl_viewport_close(viewport);
         return 0;
     }

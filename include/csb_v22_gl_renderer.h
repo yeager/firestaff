@@ -90,6 +90,11 @@ int csb_v22_gl_renderer_update_materials(
 int csb_v22_gl_renderer_set_atmosphere(
     CSB_V22_GLRenderer *renderer, float density);
 
+/* Scale wall-shadowed single scattering from live torch lights. Zero
+ * disables shafts while retaining distance haze. Range 0..2. */
+int csb_v22_gl_renderer_set_volumetric_scattering(
+    CSB_V22_GLRenderer *renderer, float strength);
+
 /* Rotate the equirectangular lighting around the vertical axis. The CSB
  * viewport uses the party's cardinal direction for world-locked HDR light. */
 int csb_v22_gl_renderer_set_environment_quarter_turn(
