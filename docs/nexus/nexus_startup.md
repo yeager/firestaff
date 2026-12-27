@@ -6276,3 +6276,11 @@ layer enable operations, and the renderer's lighting context and the
 relationship between submitted and displayed command buffers still require
 verification. The platform handoff test checks deterministic output and
 atomic rejection of an undersized destination.
+
+The state-three color-control operation also clears the NBG0 ratio byte.
+Leaving it at the initial value of 31 makes the bitmap transparent in the
+compositor. The SH-2 comparison now covers both the initial ratio and the
+state-three zero-ratio transition using `verify_nexus_title_color_ratio_sh2.py
+--state3`. The platform session test advances the source fade and checks the
+recorded preview after the transition. The preview still lacks pixel-level
+comparison with a matching hardware frame.

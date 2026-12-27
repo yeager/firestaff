@@ -1093,6 +1093,7 @@ int main(int argc, char **argv)
             expected[0x96170] = (uint8_t)(value >> 8);
             expected[0x96171] = (uint8_t)value;
             expected[0x96183] = 0;
+            expected[0x9618b] = 0;
             expected[0x961a4] |= 0x98;
             if (!nexus_v1_title_state3_color_control(dm,555144,owned,0x100000,1) ||
                 memcmp(owned, expected, 0x100000)) return 132;

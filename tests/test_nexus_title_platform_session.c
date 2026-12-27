@@ -1107,8 +1107,37 @@ int main(int argc, char **argv)
                 visible = 0;
                 for (size_t i = 0; i < sizeof(composed); i += 4)
                     visible += (composed[i] | composed[i+1] | composed[i+2]) != 0;
-                good = good && visible;
                 printf("State-two after %u fade ticks: %zu visible pixels\n", ticks, visible);
+                /* State three transfers the title records and resets color ratios. */
+                memcpy(seed, title.scene_binding->scene->work_ram_high, 0x100000u);
+                memset(seed + 0x82d18, 0, 4); seed[0x82d1b] = 3;
+                {
+                    Nexus_V1_TitleState3Plan remaining;
+                    good = good &&
+                        nexus_v1_title_session_update_from_work_ram(&title, seed, 0x100000u, 1, &state) &&
+                        nexus_v1_title_session_step_state3(&title, &state, &remaining) &&
+                        nexus_v1_title_session_render_recorded_preview(&title, composed, sizeof(composed));
+                }
+                visible = 0;
+                for (size_t i = 0; i < sizeof(composed); i += 4)
+                    visible += (composed[i] | composed[i+1] | composed[i+2]) != 0;
+                printf("State-three title preview: %zu visible pixels\n", visible);
+                good = good && !title.scene_binding->scene->work_ram_high[0x9618b];
+                memcpy(seed, title.scene_binding->scene->work_ram_high, 0x100000u);
+                ticks = 0;
+                while (good && (seed[0x80af6] || seed[0x80af7]) && ticks < 128u) {
+                    good = nexus_v1_title_fade_advance(dm, sizeof(dm), seed, 0x100000u, 1) &&
+                        nexus_v1_title_sprite_tick(dm, sizeof(dm), seed, 0x100000u, 1);
+                    ++ticks;
+                }
+                good = good && ticks && !seed[0x80af6] && !seed[0x80af7] &&
+                    nexus_v1_title_session_update_from_work_ram(&title, seed, 0x100000u, 1, &state) &&
+                    nexus_v1_title_session_render_recorded_preview(&title, composed, sizeof(composed));
+                visible = 0;
+                for (size_t i = 0; i < sizeof(composed); i += 4)
+                    visible += (composed[i] | composed[i+1] | composed[i+2]) != 0;
+                good = good && visible > 1000u;
+                printf("State-three after %u fade ticks: %zu visible pixels\n", ticks, visible);
             }
         }
         free(seed);

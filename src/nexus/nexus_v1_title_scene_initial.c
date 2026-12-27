@@ -777,6 +777,7 @@ int nexus_v1_title_state3_color_control(const uint8_t *dm, size_t dm_size,
     control = (uint16_t)((control & (uint16_t)~0x0340U) | 0x0041U);
     initial_store_word(ram + 0x96170, control);
     ram[0x96183] = 0;
+    ram[0x9618b] = 0;
     ram[0x961a4] |= 0x98U;
     return 1;
 }
