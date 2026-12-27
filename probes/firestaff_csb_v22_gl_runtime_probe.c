@@ -10,6 +10,8 @@
 #include "csb_v22_draw_packet.h"
 #include "csb_v22_actor_packet.h"
 #include "csb_v22_fmtowns_material.h"
+#include "csb_v1_fmtowns_graphics_dat.h"
+#include "csb_v1_inscription_presentation.h"
 #include "csb_v22_fmtowns_mummy_material.h"
 #include "csb_v22_gl_renderer.h"
 #include "csb_v22_gl_viewport.h"
@@ -6446,6 +6448,99 @@ int main(int argc, char **argv)
         free(field);
         if (!valid) goto cleanup;
         puts("CSB V2.2 D2/D3 teleporters: source masks, paired outer and mixed D3 fields exact; nearer wall rejected");
+    }
+    {
+        /* F0124 draws D1C after F0676. Compare the field visibility to
+         * the original F31 wall bitmap's C10 transparency, over the GL wall. */
+        int level = runtime->current_level, height = dungeon.level_heights[level];
+        int base = dungeon.level_offsets[level], offsets[16];
+        int saved_x = runtime->party_x, saved_y = runtime->party_y;
+        int saved_set = dungeon.map_wall_set[level], valid = 1, left, top;
+        int saved_random = dungeon.map_random_wall_ornament_count[level];
+        uint8_t original[16], wall[160u * 111u], palette[256][3] = {{0}};
+        uint8_t *field = (uint8_t *)malloc(224u * 136u * 4u);
+        CSB_V1_FmtownsItemDecodeReceipt receipt;
+        const uint8_t *graphics = profile->fmtowns_graphics_bytes
+            ? profile->fmtowns_graphics_bytes : profile->media_graphics_bytes;
+        size_t graphics_size = profile->fmtowns_graphics_bytes
+            ? profile->fmtowns_graphics_size : profile->media_graphics_size;
+        if (!field) goto cleanup;
+        for (int i = 0; i < 16; ++i) {
+            int x, y;
+            if (!csb_v22_scene_cell_map_position(i, 4, 9, 3, &x, &y) ||
+                x < 0 || y < 0 || x >= dungeon.level_widths[level] || y >= height) {
+                free(field); goto cleanup;
+            }
+            offsets[i] = base + x * height + y;
+            original[i] = dungeon.raw_data[offsets[i]];
+            dungeon.raw_data[offsets[i]] = 0x20u;
+        }
+        runtime->party_x = 4; runtime->party_y = 9;
+        dungeon.map_wall_set[level] = 0;
+        dungeon.map_random_wall_ornament_count[level] = 0;
+        dungeon.raw_data[offsets[3]] = 0u;
+        memcpy(palette, initial_palette, 16u * 3u);
+        valid = csb_v1_fmtowns_graphics_decode_item(graphics, graphics_size,
+            97u, wall, sizeof(wall), &receipt) &&
+            receipt.width == 160 && receipt.height == 111 &&
+            csb_v1_fmtowns_media720_floorpit_origin(graphics, graphics_size,
+                97, 712, 160, 111, &left, &top) && left == 32 && top == 9;
+        size_t hidden = 0, visible = 0;
+        for (int side = 0; valid && side < 2; ++side) {
+            size_t side_hidden = 0, side_visible = 0;
+            dungeon.raw_data[offsets[14]] = 0x20u;
+            dungeon.raw_data[offsets[15]] = 0x20u;
+            dungeon.raw_data[offsets[13]] = 0x20u;
+            valid = csb_v22_gl_viewport_draw(&viewport, profile, runtime, initial_palette,
+                view_projection, first, pixels, WIDTH * 4, &viewport_quads);
+            dungeon.raw_data[offsets[14 + side]] = 0xacu;
+            valid = valid && csb_v22_fmtowns_outer_field_fill(
+                graphics, graphics_size, (const uint8_t (*)[3])palette, 3, 0,
+                side ? 1 : -1, (int)((runtime->tick_count >> 1) & 1u),
+                (int)(runtime->tick_count & 31u), field, 224u * 136u * 4u);
+            if (valid) for (int y = 0; y < 136; ++y)
+                for (int x = 0; x < 224; ++x) {
+                    size_t p = ((size_t)y * 224u + (size_t)x) * 4u;
+                    if (!field[p + 3u]) continue;
+                    if (x >= left && x < left + 160 && y >= top && y < top + 111 &&
+                        wall[(y - top) * 160 + x - left] != 10u) {
+                        ++side_hidden;
+                        field[p + 3u] = 0;
+                    } else ++side_visible;
+                }
+            if (valid) for (int y = 0; y < HEIGHT; ++y)
+                for (int x = 0; x < WIDTH; ++x) {
+                    size_t p = ((size_t)(y * 136 / HEIGHT) * 224u +
+                                (size_t)(x * 224 / WIDTH)) * 4u;
+                    size_t d = ((size_t)y * WIDTH + (size_t)x) * 4u;
+                    if (field[p + 3u]) memcpy(first + d, field + p, 3u);
+                }
+            valid = valid && side_hidden > 0 && side_visible > 0 &&
+                csb_v22_gl_viewport_draw(&viewport, profile, runtime, initial_palette,
+                    view_projection, second, pixels, WIDTH * 4, &viewport_quads);
+            if (valid) for (size_t p = 0; p < pixels; p += 4u)
+                if (memcmp(first + p, second + p, 3u)) valid = 0;
+            dungeon.raw_data[offsets[13]] = 0u; /* second wall unsupported */
+            if (valid && csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+                initial_palette, view_projection, second, pixels, WIDTH * 4, &viewport_quads))
+                valid = 0;
+            dungeon.raw_data[offsets[13]] = 0x20u;
+            dungeon.map_random_wall_ornament_count[level] = 1;
+            if (valid && csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+                initial_palette, view_projection, second, pixels, WIDTH * 4, &viewport_quads))
+                valid = 0;
+            dungeon.map_random_wall_ornament_count[level] = 0;
+            hidden += side_hidden;
+            visible += side_visible;
+        }
+        for (int i = 0; i < 16; ++i) dungeon.raw_data[offsets[i]] = original[i];
+        dungeon.map_wall_set[level] = saved_set;
+        dungeon.map_random_wall_ornament_count[level] = saved_random;
+        runtime->party_x = saved_x; runtime->party_y = saved_y;
+        free(field);
+        if (!valid) { fprintf(stderr, "D3 wall mask hidden=%zu visible=%zu\n", hidden, visible); goto cleanup; }
+        printf("CSB V2.2 D3 outer field behind D1C: source wall mask hidden=%zu visible=%zu exact second-wall=rejected\n",
+               hidden, visible);
     }
     {
         /* DUNVIEW.C F0128 calls F0676 then F0677 for D3L2/R2.

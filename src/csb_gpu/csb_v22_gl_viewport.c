@@ -44,6 +44,8 @@
 #include "csb_v22_boots.h"
 #include "csb_v22_mail_aketon.h"
 #include "csb_v1_viewport_pc34_compat.h"
+#include "csb_v1_fmtowns_graphics_dat.h"
+#include "csb_v1_inscription_presentation.h"
 
 #include <math.h>
 #include <stdlib.h>
@@ -4066,6 +4068,7 @@ int csb_v22_gl_viewport_draw(
     int d3_outer_pair = 0, d3_inner_mask = 0, d3_inner_flux_mask = 0;
     int d3_outer_tele_mask = 0, d3_outer_flux_pair = 0, d3_mixed_fields = 0;
     int d3_outer_flux_mask = 0, d3_mixed_flux = 0, d3_outer_mixed = 0;
+    int d3_d1c_wall_occlusion = 0;
     int d2_outer_teleporters = 0; /* Bits 0 and 1 select D2L2 and D2R2. */
     CSB_V22_GLActorDraw actor_draws[CSB_V22_GL_MAX_ACTORS];
     CSB_V22_LiveMaterialF31 *next = NULL;
@@ -4410,9 +4413,21 @@ int csb_v22_gl_viewport_draw(
             (snapshot.cells[square].square_type != 1 &&
              snapshot.cells[square].square_type != 5))
             return reject_frame(state);
+        /* F0124 draws D1C after F0676/F0677. Restrict the source mask
+         * to an undecorated wall in wall set zero and one outer field. */
+        if (d3_teleporter >= 14 && !d3_fluxcage && !d3_outer_pair && !d3_outer_flux_pair &&
+            !d3_mixed_flux && !d3_outer_mixed && !d3_mixed_fields &&
+            !d3_inner_mask && !drawable_things.count &&
+            snapshot.cells[3].raw_square == 0 &&
+            runtime->dungeon_handle && runtime->current_level >= 0 &&
+            runtime->current_level < runtime->dungeon_handle->level_count &&
+            runtime->dungeon_handle->map_wall_set[runtime->current_level] == 0 &&
+            runtime->dungeon_handle->map_random_wall_ornament_count[runtime->current_level] == 0)
+            d3_d1c_wall_occlusion = 1;
         /* F0116-F0118 precede all nearer squares. */
         for (int i = 0; i <= (square >= 14 ? 15 : 13); ++i)
-            if (i != square && !(d3_outer_pair && i == 15) &&
+            if (i != square && !(d3_d1c_wall_occlusion && i == 3) &&
+                !(d3_outer_pair && i == 15) &&
                 !(i >= 14 && (d3_outer_flux_mask & (1 << (i - 14)))) &&
                 !((d3_mixed_fields || d3_outer_mixed) && i >= 14 &&
                   (d3_outer_tele_mask & (1 << (i - 14)))) &&
@@ -4766,6 +4781,26 @@ int csb_v22_gl_viewport_draw(
                     memcpy(state->d0c_overlay + pixel,
                            state->d0c_pattern + pixel, 4u);
         }
+    }
+    if (d3_d1c_wall_occlusion) {
+        uint8_t wall[160u * 111u];
+        CSB_V1_FmtownsItemDecodeReceipt receipt;
+        int left, top;
+        /* F0104/F0124 blits wall-set 0 graphic 97 in C712, with
+         * C10_COLOR_FLESH transparent. Preserve the GL wall wherever
+         * the original raster covers the earlier field. */
+        if (!csb_v1_fmtowns_graphics_decode_item(graphics, graphics_size,
+                97u, wall, sizeof(wall), &receipt) ||
+            receipt.width != 160 || receipt.height != 111 ||
+            !csb_v1_fmtowns_media720_floorpit_origin(graphics, graphics_size,
+                97, 712, 160, 111, &left, &top) ||
+            left != 32 || top != 9)
+            return reject_frame(state);
+        for (int y = 0; y < 111; ++y)
+            for (int x = 0; x < 160; ++x)
+                if (wall[y * 160 + x] != 10u)
+                    state->d0c_overlay[((size_t)(top + y) * 224u +
+                                        (size_t)(left + x)) * 4u + 3u] = 0;
     }
     current = &state->material_cache[state->material_cache_current];
     palette_changed = memcmp(current->palette_rgb6, active_palette_rgb6,
