@@ -99,6 +99,46 @@ int main(void)
   dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_JUNK,1,d);
   if(p.width!=40||p.height!=13||p.x!=0||p.y!=0||p.z!=0)return 1;
  }
+ /* Magical box C43 uses icon 133 and the 15x13 G562 floor graphic.
+  * C44 has a distinct graphic and remains independently owned. */
+ {
+  struct DungeonJunk_Compat junk[1]={{0}};
+  unsigned char raw[4]={0};
+  unsigned short box=(unsigned short)(THING_TYPE_JUNK<<10);
+  things.loaded=1;things.junks=junk;things.junkCount=1;
+  things.thingCounts[THING_TYPE_JUNK]=1;
+  things.rawThingData[THING_TYPE_JUNK]=raw;junk[0].type=43;raw[2]=43;
+  if(!dm1_modern_item_import_checked(THING_TYPE_JUNK,43)||
+     dm1_item_sprite_index(THING_TYPE_JUNK,43)!=562)return 1;
+  for(unsigned charge=0;charge<4;charge++){
+   raw[3]=(unsigned char)(charge<<6);
+   if(dm1_v1_dungeon_get_object_icon_index_pc34(&things,box,0)!=133||
+      !dm1_modern_item_identity(&things,box,562,&type,&sub)||
+      type!=THING_TYPE_JUNK||sub!=43||
+      dm1_modern_item_identity(&things,box,563,&type,&sub))return 1;
+  }
+  raw[2]=44;
+  if(dm1_modern_item_identity(&things,box,562,&type,&sub))return 1;
+ }
+ for(int d=0;d<4;d++)for(int mirror=0;mirror<=1;mirror++){
+  M11_Dm1FloorItemHostPresentationReceipt r={0};
+  Dm1ModernPrimitive p={0};
+  static const int rightX[4]={1,0,-1,0},rightZ[4]={0,1,0,-1};
+  r.graphicsId=562;r.assetWidth=15;r.assetHeight=13;r.sourceMirrored=mirror;
+  r.destinationX=89;r.destinationY=99;r.drawSequence=3;
+  p.width=15;p.height=13;
+  dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_JUNK,43,d);
+  float side=mirror?1.5f:-1.5f;
+  if(fabsf(p.width-13*1.34f)>0.0001f||fabsf(p.height-13*0.68f)>0.0001f||
+     p.x!=side*rightX[d]||p.z!=side*rightZ[d]||
+     fabsf(p.y-0.5f*(13*0.68f-13))>0.0001f||
+     p.previousX!=p.x||p.previousY!=p.y||p.previousZ!=p.z||
+     p.sourceItemMirror!=mirror||p.sourceMaskX!=89||p.sourceMaskY!=99||
+     p.creatureDrawSequence!=3||p.sourceItemFacing!=((d+2)&3))return 1;
+  p=(Dm1ModernPrimitive){0};p.width=15;p.height=13;r.assetWidth=14;
+  dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_JUNK,43,d);
+  if(p.width!=15||p.height!=13||p.y!=0||p.sourceItemMirror)return 1;
+ }
  /* Rope C45 uses icon 136 and the 32x15 G571 floor graphic. */
  {
   struct DungeonJunk_Compat junk[1]={{0}};

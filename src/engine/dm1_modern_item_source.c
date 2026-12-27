@@ -54,6 +54,10 @@ int dm1_modern_item_identity(const struct DungeonThings_Compat *t,
     if(type==THING_TYPE_JUNK&&sub==45u&&
        (dm1_v1_dungeon_get_object_subtype_pc34(t,thing)!=45||
         dm1_v1_dungeon_get_object_icon_index_pc34(t,thing,0)!=136))return 0;
+    /* F0033 icon 133 is the first magical box, G562 on the floor. */
+    if(type==THING_TYPE_JUNK&&sub==43u&&
+       (dm1_v1_dungeon_get_object_subtype_pc34(t,thing)!=43||
+        dm1_v1_dungeon_get_object_icon_index_pc34(t,thing,0)!=133))return 0;
     unsigned expected=dm1_item_sprite_index(type,sub);
     if(!expected||expected!=(unsigned)graphic)return 0;
     *outType=type;*outSubtype=sub;return 1;
@@ -74,6 +78,22 @@ void dm1_modern_bind_floor_mesh(Dm1ModernPrimitive *p,
     p->creatureDrawSequence=item->drawSequence;
     p->sourceMaskX=(int16_t)item->destinationX;
     p->sourceMaskY=(int16_t)item->destinationY;
+
+    /* G562 is 15x13. The box spans 13 columns and the last two
+     * contain the cast shadow. Preserve the source bottom and mirror
+     * the offset along with the clasp. */
+    if(type==THING_TYPE_JUNK&&subtype==43u&&item->graphicsId==562&&
+       item->assetWidth==15&&item->assetHeight==13){
+        static const int rightX[4]={1,0,-1,0},rightZ[4]={0,1,0,-1};
+        float side=p->width*(item->sourceMirrored?1.5f:-1.5f)/15.0f;
+        float width=p->width*13.0f/15.0f,oldHeight=p->height;
+        p->x+=side*rightX[direction&3];p->z+=side*rightZ[direction&3];
+        p->width=width*1.34f;p->height=width*0.68f;
+        p->y+=0.5f*(p->height-oldHeight);
+        p->sourceItemMirror=(uint8_t)!!item->sourceMirrored;
+        p->previousX=p->x;p->previousY=p->y;p->previousZ=p->z;
+        return;
+    }
 
     /* G571 is 32x15. Preserve the full coiled silhouette and reflect
      * its spiral with the source. The authored rope rests on the floor. */
