@@ -217,6 +217,11 @@ height. Bob verified 62 closed components in the 2,809-vertex,
 5,370-triangle mesh at rest, strike and both gait extremes. The water is
 opaque. Its depth and motion between the two frames are inferred.
 
+Two crossing ripples move through the posed water. Their directions
+and spacing are inferred. One travels one wavelength per animation
+cycle and the other travels two. Their slopes turn the highlights
+without moving the surface. The white spray retains its own finish.
+
 ## Oitu G653–G656
 
 [21-oitu.pipe](21-oitu.pipe) revises the existing DM1 study. All four

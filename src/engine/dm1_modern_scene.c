@@ -1260,6 +1260,19 @@ static float bone_detail(float u,float v,float *dx,float *dy){
  return -0.07f+0.17f*sinf(a)*cosf(b)+0.07f*sinf(3.0f*a+b)-0.58f*pore*pore;
 }
 
+/* Cross the G651 pool and G652 surge with two waves. Their slopes
+ * steer the reflection while the crests catch a narrow highlight. */
+static float water_detail(float u,float v,float *dx,float *dy){
+ float a=6.28318530718f*u,b=6.28318530718f*v;
+ float h=a+0.65f*sinf(b),k=b+0.45f*sinf(2.0f*a-b);
+ float ch=cosf(h),ck=cosf(k),bend=0.45f*cosf(2.0f*a-b);
+ *dx=0.19f*ch+0.26f*bend*ck;
+ *dy=0.13f*(1.0f-bend)*ck+0.1235f*cosf(b)*ch;
+ float wave=0.6f*sinf(h)+0.4f*sinf(k);
+ float crest=fmaxf(0.0f,wave-0.60f);
+ return 0.30f*wave+1.35f*crest*crest;
+}
+
 static int draw_creature_mesh(const Dm1ModernScene *scene,
     const Dm1ModernCamera *camera,const Dm1ModernPrimitive *p,
     const Dm1ModernFrame *frame,float fx,float fz,float focal,
@@ -1404,7 +1417,9 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
               (p->sourceCreatureType==21&&mesh->vertices[mesh->indices[i]].material==0));
   int bone=!p->sourceItemMesh&&p->sourceCreatureType==12&&
            mesh->vertices[mesh->indices[i]].material==0;
-  int streaks=chitin||bone||(!p->sourceItemMesh&&p->sourceCreatureType==16&&
+  int water=!p->sourceItemMesh&&p->sourceCreatureType==20&&
+            mesh->vertices[mesh->indices[i]].material<3;
+  int streaks=chitin||bone||water||(!p->sourceItemMesh&&p->sourceCreatureType==16&&
              mesh->vertices[mesh->indices[i]].material==0);
   int worm=!p->sourceItemMesh&&p->sourceCreatureType==15&&
            mesh->indices[i]<DM1_MODERN_WORM_HIDE_VERTICES;
@@ -1547,7 +1562,9 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
      float fade=limit((distance-1.6f)/2.2f,0.0f,1.0f);
      float dx,dy,fleck=0;
      float variation;
-     if(bone)
+     if(water)
+      variation=water_detail(u*0.125f,v*0.125f,&dx,&dy);
+     else if(bone)
       variation=bone_detail(u*0.125f,v*0.125f,&dx,&dy);
      else if(eye)
       variation=wasp_detail(u*0.125f,v*0.125f,&dx,&dy);

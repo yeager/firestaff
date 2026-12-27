@@ -555,6 +555,12 @@ int dm1_modern_creature_mesh_build_pose(int t,float phase,float attack,
    float x=fabsf(rest->x/BOB_SCALE)-0.278f,z=rest->z/BOB_SCALE-0.766f;
    p->u=0.5f+atan2f(x,1.14f*z)/(2.0f*PI);
    p->v=rest->y/BOB_SCALE-1.661f;
+  }else if(t==20&&p->material<3){
+   /* G651–652. Sweep two currents across the posed water in Bob units.
+    * Each travels a whole number of wavelengths per animation loop. */
+   float turn=fmodf(phase,2.0f*PI)/(2.0f*PI);
+   p->u=(4.5f*p->x+2.6f*p->z+1.6f*p->y)/factor-turn;
+   p->v=(3.1f*p->x-3.8f*p->z+3.0f*p->y)/factor-2.0f*turn;
   }else if(t==21&&p->material==0){
    const BobPoint *rest=bobPoints+model->point+i;
    p->u=(12.0f*rest->x-16.0f*rest->z)/BOB_SCALE;

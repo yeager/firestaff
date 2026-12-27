@@ -463,7 +463,14 @@ static const char fragment_shader[]=
  " float surfaceVariation=0.0,fleck=0.0;\n"
  " if((tree||streaks||(vTint< -10.5&&vTint> -11.5))&&meshDetailStrength>0.0&&vDepth<3.8){\n"
  "  float dx,dy;\n"
- "  if(streaks&&vTint< -18.5){\n"
+ "  if(streaks&&vTint< -19.5){\n"
+ "   float a=6.28318530718*vUv.x,b=6.28318530718*vUv.y;\n"
+ "   float h=a+0.65*sin(b),k=b+0.45*sin(2.0*a-b);\n"
+ "   float ch=cos(h),ck=cos(k),bend=0.45*cos(2.0*a-b);\n"
+ "   dx=0.19*ch+0.26*bend*ck;dy=0.13*(1.0-bend)*ck+0.1235*cos(b)*ch;\n"
+ "   float wave=0.6*sin(h)+0.4*sin(k),crest=max(0.0,wave-0.60);\n"
+ "   surfaceVariation=0.30*wave+1.35*crest*crest;\n"
+ "  }else if(streaks&&vTint< -18.5){\n"
  "   float a=59.0*vUv.x+1.6*sin(31.0*vUv.y),b=44.0*vUv.y+1.4*cos(27.0*vUv.x);\n"
  "   float x=2.3*a+0.9*sin(4.0*b),y=2.8*b+1.2*sin(3.0*a);\n"
  "   float sx=sin(x),sy=sin(y),pore=max(0.0,sx*sy-0.38);\n"
@@ -1857,7 +1864,7 @@ static int append_creature_mesh(const Dm1ModernScene *scene,
    * -8 reads Dragon scales, -9 and -10 select Screamer foliage and bark,
    * -11 reads Couatl scales, -13 selects cloth, -14 Trolin skin,
    * -15 chitin, -16 Demon hide, -17 Magenta Worm hide, -18 Wasp eyes,
-   * and -19 Skeleton bone. */
+   * -19 Skeleton bone and -20 Water Elemental currents. */
   v.tint=p->sourceItemMesh?-2.0f:p->sourceCreatureType==10?-3.0f:
          p->sourceCreatureType==6&&point->material!=3?(point->material==0?-10.0f:-9.0f):
          p->sourceCreatureType==12&&point->material==0?-19.0f:
@@ -1867,6 +1874,7 @@ static int append_creature_mesh(const Dm1ModernScene *scene,
          p->sourceCreatureType==16&&point->material==0?-14.0f:
          (p->sourceCreatureType==21&&point->material==0)||
          (p->kind==DM1_MODERN_CREATURE&&dm1_modern_scorpion_shell(p->sourceCreatureType,i))?-15.0f:
+         p->sourceCreatureType==20&&point->material<3?-20.0f:
          p->sourceCreatureType==22&&point->material==0?-16.0f:
          p->sourceCreatureType==24&&point->material==0?-8.0f:
          p->sourceCreatureType==13&&point->material==0?-11.0f:
@@ -1934,7 +1942,7 @@ static int append_creature_mesh(const Dm1ModernScene *scene,
       triangle[0].u,triangle[0].v,triangle[1].u,triangle[1].v,triangle[2].u,triangle[2].v))
    for(unsigned k=0;k<3;k++)triangle[k].tint=-2.0f;
   for(unsigned k=0;k<3;k++){
-   if(!asset&&triangle[k].tint!=-14.0f&&triangle[k].tint!=-15.0f&&triangle[k].tint!=-19.0f&&
+   if(!asset&&triangle[k].tint!=-14.0f&&triangle[k].tint!=-15.0f&&triangle[k].tint> -19.0f&&
       hi-lo>0.5f&&triangle[k].u<0.5f)triangle[k].u+=1.0f;
    list->data[list->count++]=triangle[k];
   }

@@ -552,6 +552,21 @@ int main(void){
     if(q->y>1.28f&&fabsf(q->x)>0.18f)jets[q->x>0]++;
    }
    CHECK(rest>3.0f&&strike<1.0f&&jets[0]>150&&jets[1]>150);
+   /* At half a turn the Bob geometry returns to its starting pose.
+    * The first current has moved half a wave and the second a full
+    * wave. Both coordinates reset after one complete turn. */
+   for(int hit=0;hit<=1;hit++){
+    CHECK(dm1_modern_creature_mesh_build_pose(t,0,hit,&a));
+    for(int half=1;half<=2;half++){
+     CHECK(dm1_modern_creature_mesh_build_pose(t,half*3.14159265f,hit,&b));
+     for(unsigned i=0;i<a.vertexCount;i++){
+      const DM1ModernCreatureVertex *p=a.vertices+i,*q=b.vertices+i;
+      if(p->material==3)continue;
+      CHECK(fabsf(q->u-p->u+(half==1?0.5f:0.0f))<1e-5f);
+      CHECK(fabsf(q->v-p->v+(half==1?1.0f:0.0f))<1e-5f);
+     }
+    }
+   }
   }else if(t==21){
    /* G656 raises the eyes, throws the claws apart and extends
     * the central needle beneath the carapace. */

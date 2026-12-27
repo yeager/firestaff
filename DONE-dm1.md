@@ -12362,3 +12362,14 @@ masks matched the previous build byte for byte. A map 7 profile at
 (2,27,W) also rendered on both backends. Other adjacent probes
 included views that did not admit Modern creatures. The front and
 attack were checked in the render scene.
+
+## Modern DM1 Water Elemental ripples
+
+Bob reproduced all 2,809 vertices and motion deltas. Mesh tests
+verified the two wave phases at half and full turns in both poses.
+The CPU and OpenGL 27-creature tests passed, including surface
+normals and unchanged depth at rest and on attack.
+
+The original PC34 map 10 (8,28,W) probe verified the G651 and G652
+source spans. G651 retained the same 1,288 owner pixels and lower
+rim at row 148 on both backends. G652 was rendered in the test scene.

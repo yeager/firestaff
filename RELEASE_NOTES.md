@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Add moving ripples to the Water Elemental’s violet pool and rising
+  surge in Modern DM1.
+
 - Show fine grain and mottling on the Skeleton’s exposed bones at
   close range in Modern DM1.
 
