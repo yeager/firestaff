@@ -1745,9 +1745,11 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
     if(cloth&&distance<3.8f){
      float dx,dy,thread,woolRough=0.81f;
      if(robe){
-      float pigment;
+      float pigment,fx,fy,fold;
       dm1_caban_sample(u*0.125f,v*0.125f,&pigment,&woolRough,&dx,&dy);
-      thread=2.0f*pigment-1.0f;
+      fold=dm1_wool_elbow_folds(u*0.125f,v*0.125f,&fx,&fy);
+      dx+=fx;dy+=fy;
+      thread=2.0f*pigment-1.0f-0.18f*fold;
      }else thread=dm1_cloth_weave(u*0.125f,v*0.125f,&dx,&dy);
      float fade=limit((distance-1.6f)/2.2f,0.0f,1.0f);
      float gain=strength*(1.0f-fade*fade*(3.0f-2.0f*fade));

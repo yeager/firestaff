@@ -71,6 +71,11 @@ int main(void){
    CHECK((sample>>24)>150u && (sample&255u)>80u && (sample&255u)<175u);
    CHECK(((sample>>8)&255u)>80u && ((sample>>8)&255u)<175u);
   }
+  CHECK(dm1_wool_elbow_folds(0.0f,1.38f,&dx,&dy)<0.0001f);
+  float center=1.38f+0.07f*cosf(4.71238898f+0.6f)+0.05f;
+  float fold=dm1_wool_elbow_folds(0.25f,center,&dx,&dy);
+  CHECK(fold>0.1f&&isfinite(dx)&&isfinite(dy));
+  CHECK(fabsf(fold-dm1_wool_elbow_folds(1.25f,center,&x2,&y2))<0.0001f);
  }
  {
   float dx,dy,variation=dm1_modern_skin_detail(0.35f,0.61f,&dx,&dy);

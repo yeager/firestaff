@@ -31,4 +31,20 @@ static inline void dm1_caban_sample(float u,float v,float *pigment,float *rough,
     *pigment=value[2];*rough=value[3];
     *dx=1.0f-2.0f*value[0];*dy=1.0f-2.0f*value[1];
 }
+
+/* Shallow compression folds follow the outer elbows in the resting garment. */
+static inline float dm1_wool_elbow_folds(float u,float v,float *dx,float *dy){
+    *dx=*dy=0.0f;
+    if(v<1.15f||v>1.80f)return 0.0f;
+    float a=6.28318530718f*u,side=sinf(a);
+    side*=side;side*=side;side=side*side*side;
+    if(side<0.001f)return 0.0f;
+    float s=(v-(1.38f+0.07f*cosf(3.0f*a+0.6f)+0.05f*sinf(a)))/0.045f;
+    float t=(v-(1.56f+0.05f*sinf(2.0f*a-0.8f)))/0.032f;
+    float h=expf(-s*s),j=expf(-t*t);
+    float slope=side*(-0.12f*2.0f*s*h-0.075f*2.0f*t*j);
+    *dx=0.25f*slope*sinf(3.0f*a+0.6f);
+    *dy=slope;
+    return side*(h+0.6f*j);
+}
 #endif
