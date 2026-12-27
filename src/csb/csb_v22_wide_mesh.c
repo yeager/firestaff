@@ -1,0 +1,56 @@
+#include "csb_v22_wide_mesh.h"
+#include "csb_v22_scene_mesh_internal.h"
+
+#include <string.h>
+
+int csb_v22_wide_mesh_build(const CSB_V22_WideCells *cells, int level,
+                            int direction, CSB_V22_ReadDoorVertical read_vertical,
+                            CSB_V22_ReadDoorSet read_door_set, void *context,
+                            CSB_V22_WideMesh *output)
+{
+    CSB_V22_WideMesh next;
+    CSB_V22_SceneMesh cell_mesh;
+    if (!cells || !output || cells->count < 1 ||
+        cells->count > CSB_V22_WIDE_MAX_CELLS || level < 0 || level > 255 ||
+        direction < 0 || direction > 3) return 0;
+    memset(&next, 0, sizeof(next));
+    for (int i = 0; i < cells->count; ++i) {
+        const CSB_V22_WideCell *wide = &cells->cells[i];
+        CSB_V22_SnapshotCell cell;
+        int door_set = -1;
+        memset(&cell, 0, sizeof(cell));
+        cell.local.depth = wide->depth;
+        cell.local.lateral = wide->lateral;
+        cell.map_x = wide->map_x;
+        cell.map_y = wide->map_y;
+        cell.raw_square = wide->raw_square;
+        if (cell.raw_square < 0 || cell.raw_square > 255) return 0;
+        cell.square_type = cell.raw_square >> 5;
+        cell.door_state = cell.square_type == 4 ? cell.raw_square & 7 : -1;
+        cell.door_vertical = -1;
+        if (cell.square_type == 4 && cell.door_state >= 1 && cell.door_state <= 3) {
+            if (!read_vertical || (cell.door_vertical = read_vertical(
+                    context, level, cell.map_x, cell.map_y)) < 0 ||
+                cell.door_vertical > 1) return 0;
+        }
+        if (!csb_v22_scene_mesh_build_cell(&cell, direction, &cell_mesh)) return 0;
+        for (int q = 0; q < cell_mesh.quad_count; ++q) {
+            CSB_V22_MeshQuad quad = cell_mesh.quads[q];
+            if (quad.surface == CSB_V22_MESH_TELEPORTER_FIELD) continue;
+            if (quad.surface == CSB_V22_MESH_DOOR ||
+                quad.surface == CSB_V22_MESH_DOOR_DESTROYED) {
+                if (door_set < 0) {
+                    if (!read_door_set || (door_set = read_door_set(
+                            context, level, cell.map_x, cell.map_y)) < 0 ||
+                        door_set > 3) return 0;
+                }
+                quad.door_set = door_set;
+            }
+            if (next.quad_count >= CSB_V22_WIDE_MAX_QUADS) return 0;
+            quad.source_square = i;
+            next.quads[next.quad_count++] = quad;
+        }
+    }
+    *output = next;
+    return 1;
+}

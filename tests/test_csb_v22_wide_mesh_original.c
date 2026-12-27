@@ -1,0 +1,134 @@
+#include "csb_v22_wide_mesh.h"
+#include "csb_v22_door_source.h"
+
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+int asset_read_virtual_path_alloc(const char *path, uint8_t **bytes, size_t *size)
+{
+    (void)path; (void)bytes; (void)size;
+    return 0;
+}
+
+static int read_square(void *context, int level, int x, int y)
+{
+    return csb_v1_dungeon_f0151_get_square_pc34(context, level, x, y);
+}
+
+static int read_set(void *context, int level, int x, int y)
+{
+    return csb_v22_door_set_from_dungeon(context, level, x, y);
+}
+
+/* Compare every central source cell's geometry, ignoring only the different
+ * source identity and door-set assignment. Extruded door edges may appear
+ * later in the original mesh, so compare as multisets. */
+static int compare_pose(CSB_V1_DungeonData *d, int level, int x, int y, int dir,
+                        int *compared, int *extra, int *doors)
+{
+    CSB_V22_SceneSnapshot snapshot;
+    CSB_V22_SceneMesh narrow;
+    CSB_V22_WideCells cells;
+    CSB_V22_WideMesh wide;
+    if (!csb_v22_scene_snapshot_build_with_doors(read_square,
+            csb_v22_door_vertical_from_dungeon, d, level, x, y, dir, &snapshot) ||
+        !csb_v22_scene_mesh_build(&snapshot, &narrow) ||
+        !csb_v22_wide_cells_build(read_square, d, level, x, y, dir, 32, 9, &cells) ||
+        !csb_v22_wide_mesh_build(&cells, level, dir, csb_v22_door_vertical_from_dungeon,
+                                 read_set, d, &wide)) return 0;
+    for (int s = 0; s < CSB_V22_SCENE_SNAPSHOT_CELLS; ++s) {
+        int index = -1;
+        unsigned char matched[16] = {0};
+        const CSB_V22_SnapshotCell *c = &snapshot.cells[s];
+        for (int i = 0; i < cells.count; ++i)
+            if (cells.cells[i].depth == c->local.depth &&
+                cells.cells[i].lateral == c->local.lateral) index = i;
+        if (index < 0 || cells.cells[index].map_x != c->map_x ||
+            cells.cells[index].map_y != c->map_y ||
+            cells.cells[index].raw_square != c->raw_square) return 0;
+        for (int q = 0; q < narrow.quad_count; ++q) {
+            CSB_V22_MeshQuad a = narrow.quads[q];
+            int found = 0, n = 0;
+            if (a.source_square != s || a.surface == CSB_V22_MESH_TELEPORTER_FIELD)
+                continue;
+            for (int j = 0; j < wide.quad_count; ++j) {
+                CSB_V22_MeshQuad b = wide.quads[j];
+                if (b.source_square != index) continue;
+                if (n >= 16) return 0;
+                b.source_square = s;
+                if (b.surface == CSB_V22_MESH_DOOR ||
+                    b.surface == CSB_V22_MESH_DOOR_DESTROYED) {
+                    if (b.door_set != read_set(d, level, c->map_x, c->map_y)) return 0;
+                    b.door_set = a.door_set;
+                }
+                /* Match duplicate quads by marking their wide index within cell. */
+                if (!matched[n] && !memcmp(&a, &b, sizeof(a))) {
+                    matched[n] = 1;
+                    found = 1;
+                    if (a.surface == CSB_V22_MESH_DOOR ||
+                        a.surface == CSB_V22_MESH_DOOR_DESTROYED) ++*doors;
+                    break;
+                }
+                ++n;
+            }
+            if (!found) return 0;
+            ++*compared;
+        }
+        int expected = 0, actual = 0;
+        for (int q = 0; q < narrow.quad_count; ++q)
+            expected += narrow.quads[q].source_square == s &&
+                        narrow.quads[q].surface != CSB_V22_MESH_TELEPORTER_FIELD;
+        for (int q = 0; q < wide.quad_count; ++q)
+            actual += wide.quads[q].source_square == index;
+        if (expected != actual) return 0;
+    }
+    for (int q = 0; q < wide.quad_count; ++q) {
+        const CSB_V22_WideCell *c = &cells.cells[wide.quads[q].source_square];
+        int central = 0;
+        for (int s = 0; s < CSB_V22_SCENE_SNAPSHOT_CELLS; ++s)
+            central |= c->depth == snapshot.cells[s].local.depth &&
+                       c->lateral == snapshot.cells[s].local.lateral;
+        if (!central) ++*extra;
+    }
+    return 1;
+}
+
+int main(void)
+{
+    const char *path = getenv("FIRESTAFF_CSB_DUNGEON_DAT");
+    CSB_V1_DungeonData dungeon;
+    int level = -1, x = -1, y = -1, dir = -1, compared = 0, extra = 0, doors = 0, poses = 0;
+    if (!path || !*path) return 77;
+    if (csb_v1_dungeon_load_from_file(&dungeon, path)) return 1;
+    if (!csb_v1_dungeon_initial_party_pose_pc34(&dungeon, &level, &x, &y, &dir))
+        goto fail;
+    for (dir = 0; dir < 4; ++dir) {
+        if (!compare_pose(&dungeon, level, x, y, dir, &compared, &extra, &doors))
+            goto fail;
+        ++poses;
+    }
+    /* Exercise every original door as the center of the next cell. */
+    for (level = 0; level < dungeon.level_count; ++level)
+        for (x = 0; x < dungeon.level_widths[level]; ++x)
+            for (y = 0; y < dungeon.level_heights[level]; ++y) {
+                int raw = csb_v1_dungeon_get_raw_square(&dungeon, level, x, y);
+                if (raw < 0 || (raw >> 5) != 4 || !(raw & 7) || y >= 31) continue;
+                if (csb_v1_dungeon_get_raw_square(&dungeon, level, x, y+1) < 0)
+                    continue;
+                dir = 0;
+                if (!compare_pose(&dungeon, level, x, y+1, 0, &compared, &extra, &doors))
+                    goto fail;
+                ++poses;
+            }
+    csb_v1_dungeon_free(&dungeon);
+    printf("Original wide mesh: %d poses, %d central quads, %d extra quads, %d door quads\n",
+           poses, compared, extra, doors);
+    return compared && extra && doors ? 0 : 1;
+fail:
+    fprintf(stderr, "Original mesh mismatch at level=%d position=%d,%d direction=%d\n",
+            level, x, y, dir);
+    csb_v1_dungeon_free(&dungeon);
+    return 1;
+}

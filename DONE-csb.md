@@ -12571,3 +12571,16 @@ The tick test exercises a two-teleporter chain ending on itself and
 checks the link, facing, cells and requeued C37. The previous code
 failed the rotation check. F31E/J closed-square regressions pass.
 A naturally occurring self-target encounter remains unverified.
+
+## CSB Modern wide geometry foundation
+
+The standalone wide mesh now shares the existing cell geometry rules.
+It emits bounded wall, floor, ceiling, pit, stair and door geometry
+from wide candidates. Door metadata comes from source callbacks.
+Transparent teleporter fields and Things are excluded.
+
+The existing mesh, draw-packet and F31E/J viewport tests pass.
+Each original wide-mesh test compares 360 central quads across five
+poses and checks 1,329 additional quads, including six door quads.
+The tests establish geometry generation only. Visibility, Thing
+admission, renderer capacity and HUD integration remain open.
