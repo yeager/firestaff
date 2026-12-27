@@ -320,7 +320,7 @@ static const char scene_fragment_source[] =
     "if(all(greaterThanEqual(uv,wr.xy))&&all(lessThanEqual(uv,wr.zw)))"
     "uv=wall_parallax_uv(albedo_atlas,uv,wr,world_pos,normalize(world_normal),"
     "scene_eye,wall_px,wall_py,wall_ux,wall_uy);}"
-    "vec4 source=texture(albedo_atlas,uv);\n"
+    "vec4 source=texture(albedo_atlas,uv);float horizontal_weight=1.0;\n"
     /* Actors use source_mask=0. Preserve tile UVs for world-space PBR,
      * and project only the source tint on horizontal dungeon surfaces.
      * Reflections retain their ordinary UVs in the mirrored pass. */
@@ -330,6 +330,7 @@ static const char scene_fragment_source[] =
     "all(lessThanEqual(uv,r.zw+0.000001))){"
     "vec2 tint_uv=horizontal_tint_uv(gl_FragCoord.xy,scene_extent,r,"
     "world_normal.y>0.0?0:1,horizontal_source_flip);"
+    "horizontal_weight=horizontal_source_weight(gl_FragCoord.xy,scene_extent);"
     /* A projected stipple stretches across nearby ceilings. Retain its
      * palette mean and use world-space PBR for the Modern surface detail. */
     "source=world_normal.y<0.0?vec4(ceiling_source_mean,1.0):"
@@ -388,6 +389,8 @@ static const char scene_fragment_source[] =
     /* The source palette controls the iron hue as well as masonry.
      * Shared maps retain fine detail and a restrained material tint. */
     "albedo=shared_material_tint(stone,source.rgb,i,source_mask);"
+    "if(source_mask!=0&&i<2&&abs(world_normal.y)>0.95)"
+    "albedo=mix(stone,albedo,horizontal_weight);"
     "vec3 orm=textureGrad(shared_orm,vec3(p,layer),gx,gy).rgb;"
     "detail=vec4(textureGrad(shared_normal,vec3(p,layer),gx,gy).rgb,orm.g);"
     /* The original wall joints define the large-scale relief. The shared

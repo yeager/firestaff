@@ -1,4 +1,5 @@
 # Unreleased development notes
+- CSB Modern fades panoramic floor tint into continuous material outside the original view.
 - CSB Modern adds source-specific masonry relief to lateral front-door views.
 - CSB Modern panoramic scenes now admit staff and Morningstar flight aspects.
 - CSB Modern adds source-specific masonry relief to centered D2 and D3 door frames.

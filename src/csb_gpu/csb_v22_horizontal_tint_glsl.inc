@@ -1,7 +1,7 @@
 /* F31 F0098/F0674 copies 224x97 floor and 224x39 ceiling viewport
  * rasters once, including their painted perspective. Modern projects their
  * tint in viewport space while retaining world-space PBR coordinates.
- * Outside the central 224:136 view, reflect horizontally at the source edge.
+ * The central 224:136 view retains the source projection.
  * Clamp vertically to the corresponding raster at its horizon. */
 "vec2 horizontal_tint_uv(vec2 frag,vec2 extent,vec4 rect,int ceiling,int flipped){"
 "vec2 screen=frag/extent;"
@@ -10,6 +10,12 @@
 "float y=ceiling!=0?(screen.y*136.0-97.0)/39.0:screen.y*136.0/97.0;"
 "vec2 p=clamp(vec2(x,y),0.0,1.0);"
 "return mix(rect.xy,rect.zw,p);}\n"
+
+/* Fade the projected source color outside the original aperture. The
+ * underlying map space material continues across the entire wide view. */
+"float horizontal_source_weight(vec2 frag,vec2 extent){"
+"float x=abs((frag.x/extent.x-0.5)*extent.x/(extent.y*(224.0/136.0)));"
+"return 1.0-smoothstep(0.5,0.75,x);}\n"
 
 /* Filter projected source tint while leaving world-space PBR detail sharp.
  * The ceiling is stippled and uses a wider kernel than the floor.

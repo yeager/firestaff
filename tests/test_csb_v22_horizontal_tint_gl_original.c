@@ -21,7 +21,9 @@ static const char fragment[] =
 #include "../src/csb_gpu/csb_v22_horizontal_tint_glsl.inc"
 #include "../src/csb_gpu/csb_v22_horizontal_relief_glsl.inc"
 #include "../src/csb_gpu/csb_v22_horizontal_map_glsl.inc"
-    "void main(){if(filtered==8){vec2 p=mix(floor_rect.xy,floor_rect.zw,gl_FragCoord.xy/extent);"
+    "void main(){if(filtered==9){float w=horizontal_source_weight("
+    "gl_FragCoord.xy/16.0*extent,extent);color=vec4(vec3(w),1);return;}"
+    "if(filtered==8){vec2 p=mix(floor_rect.xy,floor_rect.zw,gl_FragCoord.xy/extent);"
     "color=horizontal_floor_smooth_tint(atlas,p,floor_rect);return;}"
     "if(filtered==7){vec3 p=vec3(gl_FragCoord.x*0.25-2.0,0,"
     "gl_FragCoord.y*0.25-2.0);color=vec4(fract(horizontal_map_uv(p,map_pose)),0,1);return;}"
@@ -193,6 +195,22 @@ int main(int argc,char **argv)
             size_t i=(size_t)(y*16+x)*4u;
             if (abs((int)result_pixels[i]-a)>1 ||
                 abs((int)result_pixels[i+1]-b)>1) goto done;
+        }
+    }
+    glUniform1i(glGetUniformLocation(program,"filtered"),0);
+    /* The original aperture stays unchanged at every aspect ratio.
+     * Outside it, the projected tint fades continuously to map material. */
+    glUniform1i(glGetUniformLocation(program,"filtered"),9);
+    for (int wide=0;wide<2;++wide) {
+        float w=wide?7680.0f:3840.0f,h=2160.0f;
+        glUniform2f(glGetUniformLocation(program,"extent"),w,h);
+        glDrawArrays(GL_TRIANGLES,0,3);
+        glReadPixels(0,0,16,16,GL_RGBA,GL_UNSIGNED_BYTE,result_pixels);
+        for (int x=0;x<16;++x) {
+            float d=fabsf(((x+0.5f)/16.0f-0.5f)*w/(h*(224.0f/136.0f)));
+            float t=fminf(1.0f,fmaxf(0.0f,(d-0.5f)/0.25f));
+            int expected=(int)lroundf(255.0f*(1.0f-t*t*(3.0f-2.0f*t)));
+            if (abs((int)result_pixels[x*4]-expected)>1) goto done;
         }
     }
     glUniform1i(glGetUniformLocation(program,"filtered"),0);

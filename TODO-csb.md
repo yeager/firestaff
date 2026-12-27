@@ -4509,7 +4509,14 @@ Evaluate full-frame pacing before making adaptive resolution the default.
 
 ## CSB Modern door-frame coverage
 
-Extend the source-specific relief to other wall sets and lateral
-frame zones after checking their original shapes. Centered D1/D2/D3
-views now use separate models for wall set zero. Review natural
-transitions between the modeled and remaining frame views.
+Review natural transitions between centered and lateral door frames.
+D1/D2/D3 views now use source-specific models for wall set zero.
+The F31E/J dungeon and mini-dungeon maps all select set zero. The
+other wall sets have uniform placeholder images in these editions,
+so they require separate source evidence before adding geometry.
+
+## CSB Modern panoramic peripheral review
+
+Review the transition from source-projected tint to world-space material
+in natural scenes on ultrawide displays. GPU tests verify the fade
+function and presentation, but do not establish perceptual quality.

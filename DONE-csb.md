@@ -14230,3 +14230,12 @@ retained. Bob validated 54 watertight solids and the export regenerated
 byte for byte. F31E/J GPU tests checked lateral geometry and unchanged
 centered views. The D1R source lintel extends left of the iron panel in
 the controlled pose. Natural encounters and other wall sets remain open.
+
+## CSB Modern panoramic horizontal tint
+
+The source projection is preserved within the central 224:136 aperture.
+Beyond it, the projected tint fades to continuous world-space material,
+avoiding repeated floor motifs on ultrawide displays. F31E/J GPU tests
+checked the fade at 3840x2160 and 7680x2160 and the wide presentation
+regressions passed. The native SDL test also passed for both editions at
+7680x2160. Natural peripheral appearance remains to be reviewed.
