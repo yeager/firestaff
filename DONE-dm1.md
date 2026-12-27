@@ -12035,6 +12035,8 @@ G575 boulder. Focused source and CPU/OpenGL tests cover its projection.
 The adaptive presenter copies identical output rows when scene samples,
 source ownership and EPX rows agree. Door overlays retain per-pixel
 composition. The focused row-policy test covers all supported scale pairs.
+An original-media OpenGL A/B check compared 1,290,240,000 output bytes across
+three scenes, seven scale pairs and both TAA settings without a difference.
 
 ## Modern Calista and Crown of Nerra
 
