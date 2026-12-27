@@ -1,3 +1,14 @@
+## CSB Modern planar source decals
+
+The optional planar reflection pass now submits source wall and floor
+decals with the same depth testing as the reflected scene. Geometry
+at or below the reflection plane remains clipped.
+
+F31E/J GPU tests decoded the original G261 wall ornament and verified
+reflection-only pixels in a controlled scene. The previous pass failed
+that check. Planar reflections remain optional and no water surface
+was added to the CSB dungeon.
+
 ## CSB Modern distant doors and pits
 
 D4 doors and pits now retain plain floor and ceiling in the wide mesh.

@@ -2556,10 +2556,11 @@ static int draw_internal(
     glUniform3f(glGetUniformLocation(state->scene_program,
                                     "previous_world_offset"), 0.0f, 0.0f, 0.0f);
     glDrawArrays(GL_TRIANGLES, 0, packet->vertex_count);
-    /* Draw only into the primary scene. A small depth offset resolves
-     * coplanarity with the floor while walls and actors retain depth testing.
-     * q cancels the rasterizer's perspective weighting for F0635 bitmap UVs. */
-    if (!planar_pass && (decal_count || wall_decal_count)) {
+    /* Reflect the same source decals as the primary scene. The planar
+     * shader clips geometry at the water plane; the reflected depth buffer
+     * keeps decals behind intervening walls and door panels. A small depth
+     * offset resolves coplanarity. q preserves the F0635 bitmap mapping. */
+    if (decal_count || wall_decal_count) {
         static const int corners[6] = {0, 3, 2, 0, 2, 1};
         glUniform1i(glGetUniformLocation(state->scene_program, "decal_mode"), 1);
         glUniform1i(glGetUniformLocation(state->scene_program, "shared_enabled"), 0);

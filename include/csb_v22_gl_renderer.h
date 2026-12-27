@@ -254,7 +254,8 @@ typedef struct CSB_V22_GLFloorDecal {
 #define CSB_V22_GL_MAX_FLOOR_DECALS 16
 
 /* Standalone wide submission. Decals share scene depth and lighting, use
- * source-pixel-linear homogeneous UVs, and are omitted from planar reflections.
+ * source-pixel-linear homogeneous UVs, and appear in planar reflections
+ * when above the reflection plane.
  * This entry point does not activate the gameplay presenter. */
 int csb_v22_gl_renderer_draw_wide_with_floor_decals(
     CSB_V22_GLRenderer *renderer, const CSB_V22_WideDrawPacket *packet,

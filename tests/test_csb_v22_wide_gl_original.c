@@ -10,6 +10,7 @@
 #include "csb_v22_wide_creature.h"
 #include "csb_v22_fmtowns_mummy_material.h"
 #include "csb_v22_actor_packet.h"
+#include "csb_v1_fmtowns_graphics_dat.h"
 #include <SDL3/SDL.h>
 #include <math.h>
 #include <stdio.h>
@@ -122,6 +123,79 @@ static int check_off_center_actor(
     return 0;
 }
 
+/* A controlled horizontal reflecting floor and vertical source-art plaque.
+ * Only pixels unaffected by the direct plaque are counted, so a change
+ * there requires its reflection rather than the primary decal draw. */
+static int check_planar_source_decal(CSB_V22_GLRenderer *renderer,
+    const CSB_V22_AtlasRect *rects, const uint8_t *graphics, size_t graphics_size,
+    const uint8_t palette[256][3], const float projection[16], int w, int h)
+{
+    static CSB_V22_WideDrawPacket packet;
+    static uint8_t indices[65536], rgba[65536*4];
+    CSB_V1_FmtownsItemDecodeReceipt receipt;
+    CSB_V22_WallOrnamentWorld world={0};
+    CSB_V22_GLWallDecal decal={0};
+    size_t size=(size_t)w*h*4, changed=0;
+    uint8_t *direct=malloc(size), *plain=malloc(size), *mirror=malloc(size), *both=malloc(size);
+    int ok=0;
+    if (!direct || !plain || !mirror || !both ||
+        !csb_v1_fmtowns_graphics_decode_item(graphics,graphics_size,261,
+            indices,sizeof(indices),&receipt) || !receipt.width || !receipt.height ||
+        receipt.pixel_count > sizeof(indices)) goto done;
+    for (size_t i=0;i<receipt.pixel_count;++i) {
+        unsigned index=indices[i];
+        if (index>=16) goto done;
+        for (int c=0;c<3;++c) rgba[4*i+c]=(uint8_t)((palette[index][c]*255u+31u)/63u);
+        rgba[4*i+3]=index==10 ? 0 : 255;
+    }
+    memset(&packet,0,sizeof(packet));
+    {
+        static const float pos[2][4][3]={
+            {{-2,0,0.5f},{2,0,0.5f},{2,0,-3},{-2,0,-3}},
+            {{-2,0,-3},{2,0,-3},{2,1,-3},{-2,1,-3}}};
+        static const int order[6]={0,1,2,0,2,3};
+        static const float uv[4][2]={{0,1},{1,1},{1,0},{0,0}};
+        for (int face=0;face<2;++face) for (int v=0;v<6;++v) {
+            int corner=order[v];
+            float *out=packet.vertices+packet.vertex_count++*CSB_V22_DRAW_VERTEX_FLOATS;
+            const CSB_V22_AtlasRect *r=&rects[face ? 2 : 0];
+            memcpy(out,pos[face][corner],3*sizeof(float));
+            out[3]=r->u0+(r->u1-r->u0)*uv[corner][0];
+            out[4]=r->v0+(r->v1-r->v0)*uv[corner][1];
+            out[5]=0; out[6]=face ? 0 : 1; out[7]=face ? 1 : 0;
+        }
+    }
+    for (int v=0;v<4;++v) {
+        int right=v==1 || v==2, bottom=v>=2;
+        world.position[v][0]=right ? 0.6f : -0.6f;
+        world.position[v][1]=bottom ? 0.05f : 0.95f;
+        world.position[v][2]=-2.999f;
+        world.uv[v][0]=(float)right; world.uv[v][1]=(float)bottom;
+        world.q[v]=1;
+    }
+    world.normal[2]=1;
+    decal.world=&world; decal.rgba=rgba; decal.rgba_size=receipt.pixel_count*4;
+    decal.width=receipt.width; decal.height=receipt.height;
+    if (!csb_v22_gl_renderer_set_planar_reflection(renderer,0,0) ||
+        !csb_v22_gl_renderer_draw_wide_with_decals(renderer,&packet,NULL,0,NULL,0,
+            NULL,0,projection,plain,size,w*4) ||
+        !csb_v22_gl_renderer_draw_wide_with_decals(renderer,&packet,NULL,0,NULL,0,
+            &decal,1,projection,direct,size,w*4) ||
+        !csb_v22_gl_renderer_set_planar_reflection(renderer,0,1) ||
+        !csb_v22_gl_renderer_draw_wide_with_decals(renderer,&packet,NULL,0,NULL,0,
+            NULL,0,projection,mirror,size,w*4) ||
+        !csb_v22_gl_renderer_draw_wide_with_decals(renderer,&packet,NULL,0,NULL,0,
+            &decal,1,projection,both,size,w*4)) goto done;
+    for (size_t p=0;p<size;p+=4)
+        if (!memcmp(plain+p,direct+p,3) && memcmp(mirror+p,both+p,3)) ++changed;
+    printf("F31 planar source decal: %zu reflection-only pixels\n",changed);
+    ok=changed>=20;
+done:
+    if (!csb_v22_gl_renderer_set_planar_reflection(renderer,0,0)) ok=0;
+    free(direct); free(plain); free(mirror); free(both);
+    return ok;
+}
+
 int main(int argc, char **argv)
 {
     enum { W = 448, H = 272, WW = 768, WH = 216 };
@@ -186,6 +260,8 @@ int main(int argc, char **argv)
         !csb_v22_gl_frame_bridge_projection(W, H, projection) ||
         !csb_v22_gl_renderer_draw(&renderer, &source, projection, a, sizeof(a), W*4))
         goto done;
+    if (!check_planar_source_decal(&renderer,rects,graphics,gs,
+            (const uint8_t (*)[3])palette,projection,W,H)) goto done;
     /* The source RGB6 row is unchanged here. Isolate the Modern
      * specular response, then restore the default for the equivalence test. */
     if (!csb_v22_gl_renderer_set_source_specular_light(&renderer, 0.0f) ||
