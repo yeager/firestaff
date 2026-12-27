@@ -1,8 +1,9 @@
 ## CSB F0225 projectile impacts
 
 Resolve F0266 projectile impacts during Chaos relocation, including source
-and adjacent destination checks. The native guard leaves these actions
-unpublished until the impact transaction can be applied.
+and adjacent destination checks. One owned source C14 is supported.
+Destination and multiple-projectile chains remain guarded. Verify lethal
+outcomes and natural timing.
 
 ## CSB Modern Ra door review
 

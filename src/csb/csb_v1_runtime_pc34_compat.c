@@ -45220,8 +45220,8 @@ const char *csb_v1_runtime_source_evidence(void)
  * and the synchronous F0446 endgame require separate native ownership.
  * Return -1 before publishing anything for an unsupported route, -2 when
  * F0446 is required, 0 for invalid input, and 1 for a completed action. */
-/* F0266 checks source and adjacent destination squares for projectile
- * impacts before F0267 moves a group. Impact handling remains unresolved. */
+/* F0266 also checks destination projectiles during an adjacent move.
+ * Keep unsupported destination chains outside this bounded route. */
 static int csb_v1_runtime_f0225_square_has_projectile(
     const CSB_V1_DungeonData *d, int level, int x, int y)
 {
@@ -45235,6 +45235,33 @@ static int csb_v1_runtime_f0225_square_has_projectile(
         thing = csb_v1_runtime_read_u16(record);
     }
     return 1;
+}
+
+/* Bound F0266 to one source C14 with a live C49 owner. Destination
+ * projectiles and mixed chains still require the intermediary-cell scan. */
+static int csb_v1_runtime_f0225_source_projectile(
+    const CSB_V1_RuntimeProfile *p, int level, int x, int y, int *cell)
+{
+    int total = 0;
+    for (int c = 0; c < 4; ++c) {
+        int slots[PROJECTILE_LIST_CAPACITY];
+        int n = csb_v1_runtime_collect_c14_slots_at_square(
+            p->dungeon_handle, level, x, y, c, slots, PROJECTILE_LIST_CAPACITY);
+        const struct ProjectileInstance_Compat *projectile;
+        int event;
+        if (n < 0 || total + n > 1) return -1;
+        if (!n) continue;
+        ++total;
+        projectile = &p->projectiles.entries[slots[0]];
+        if (!csb_v1_runtime_projectile_instance_active(projectile) ||
+            projectile->mapIndex != level || projectile->mapX != x ||
+            projectile->mapY != y || (projectile->cell & 3) != c ||
+            (event = csb_v1_runtime_find_c14_move_event(p, slots[0], projectile)) < 0 ||
+            p->timeline_queue.events[event].type != DM1_EVENT_MOVE_PROJECTILE ||
+            !p->csbwin_random_seed_valid) return -1;
+        *cell = c;
+    }
+    return total;
 }
 
 /* F0223 admits door squares without checking the door state. F0267
@@ -45320,6 +45347,7 @@ int csb_v1_runtime_fuse_pc34(CSB_V1_RuntimeProfile *profile, int champion_index)
     struct TimelineEvent_Compat first;
     int x, y, dir, thing, type = -1, size = 0, guard, cages[4], count = 0;
     int nx = 0, ny = 0, chosen = -1, slot, moved, i;
+    int source_projectile_cell = -1, source_projectile;
     uint16_t group;
     if (!profile || !profile->party_state_valid ||
         champion_index < 0 || champion_index >= profile->party_state.ChampionCount ||
@@ -45408,7 +45436,9 @@ int csb_v1_runtime_fuse_pc34(CSB_V1_RuntimeProfile *profile, int champion_index)
         /* F0267 checks F0266 before every move on the party map,
          * including ordinary corridors and pits. Projectile impacts can
          * change the group and the timeline before the move completes. */
-        if (csb_v1_runtime_f0225_square_has_projectile(d, profile->current_level, x, y) ||
+        source_projectile = csb_v1_runtime_f0225_source_projectile(
+            profile, profile->current_level, x, y, &source_projectile_cell);
+        if (source_projectile < 0 ||
             csb_v1_runtime_f0225_square_has_projectile(d, profile->current_level, nx, ny) ||
             (!ordinary && !plain_door && !inert_teleporter) ||
             (ordinary && (square & 0x10) && !floor_sensor) ||
@@ -45435,6 +45465,30 @@ int csb_v1_runtime_fuse_pc34(CSB_V1_RuntimeProfile *profile, int champion_index)
         csb_v1_runtime_schedule_explosion_advance_event(profile, &first);
     }
     profile->csbwin_random_seed = preview->csbwin_random_seed;
+    if (source_projectile) {
+        struct DM1_DispatchRecord_V1 impact_record;
+        uint8_t *group_record;
+        int impact;
+        memset(&impact_record, 0, sizeof(impact_record));
+        impact_record.mapIndex = profile->current_level;
+        impact_record.mapX = x;
+        impact_record.mapY = y;
+        group_record = csb_v1_runtime_mutable_thing_record(d, group, NULL, NULL);
+        impact = group_record ? csb_v1_runtime_f0218_group_cell_impacts(
+            profile, &impact_record, group, group_record,
+            (int)((csb_v1_runtime_read_u16(group_record + 14) >> 5) & 3u) + 1,
+            0, source_projectile_cell) : -1;
+        if (impact < 0) {
+            memcpy(d->raw_data, raw_before, (size_t)d->raw_size);
+            *profile = *before;
+            free(before); free(raw_before); free(preview);
+            return -1;
+        }
+        if (impact == 1) {
+            free(before); free(raw_before); free(preview);
+            return 1; /* F0267 reports the killed group to F0225. */
+        }
+    }
     moved = csb_v1_runtime_move_group_thing_to_square(profile, d, group,
         profile->current_level, x, y, profile->current_level, nx, ny);
     if (!moved) {

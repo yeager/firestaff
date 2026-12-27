@@ -4,7 +4,7 @@
 - CSB Modern adds a filtered forged-metal finish to riveted doors.
 - CSB Modern adds recessed panels and raised rivets to closed set-two doors.
 - CSB Modern uses consistent whole-percentage scene dimensions on wide displays.
-- CSB defers Chaos relocation when unresolved projectile impacts can affect it.
+- CSB resolves a single owned source projectile before Chaos relocation.
 - CSB Modern shows a recessed stone door track when looking sideways from inside a doorway.
 - CSB Modern aligns iron-grate torch shadows with the visible contour.
 - CSB Modern adds source-fitted timber boards and filtered grain to closed set-one doors.

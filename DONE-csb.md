@@ -1,3 +1,12 @@
+## CSB F0225 source projectile impacts
+
+F0225 now resolves a single owned source C14 through the existing F0217
+impact transaction before moving Chaos. Unsupported destination and
+multiple-projectile chains remain guarded. The local tick suite and F31E/J
+controlled original-dungeon probes passed. The probes check projectile
+consumption, C30 scheduling and movement with Chaos defense rejecting damage.
+Natural impact timing and lethal outcomes remain unverified.
+
 ## CSB Modern Ra door
 
 Closed front set-three panels use 18 faceted highlights fitted to the
@@ -55,14 +64,15 @@ The one-pixel correction has no measured frame-rate benefit.
 
 ## CSB F0225 projectile movement guard
 
-F0225 leaves Chaos relocation unpublished when either adjacent square
-contains a projectile. ReDMCSB MOVESENS.C F0267 invokes F0266 before
-moving a group on the party map. F0266 can check both source and destination.
+The initial F0225 guard left Chaos relocation unpublished when either
+adjacent square contained a projectile. ReDMCSB MOVESENS.C F0267 invokes
+F0266 before moving a group on the party map. F0266 can check both source
+and destination. The source case is now partly supported as noted above.
 
 The local tick suite passes with source and destination fixtures. F31E/J
 original-dungeon probes reject an injected source C14 on an ordinary
 corridor without changing the map, RNG or explosions, then pass the
-closed-teleporter case. Projectile impact resolution remains open.
+closed-teleporter case. Destination impact resolution remains open.
 
 ## CSB Modern side-facing doorway
 
