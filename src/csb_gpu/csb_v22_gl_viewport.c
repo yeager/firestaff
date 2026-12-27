@@ -139,6 +139,11 @@ typedef struct CSB_V22_GLViewportState {
     int material_cache_current;
     CSB_V22_ActorPacket *actor_packets;
     CSB_V22_WideScene *wide_scene;
+    uint8_t teleporter_rgba[CSB_V22_TELEPORTER_RGBA_BYTES];
+    uint8_t teleporter_palette[16][3];
+    const uint8_t *teleporter_graphics;
+    size_t teleporter_graphics_size;
+    int teleporter_texture_valid;
     CSB_V22_FloorOrnamentWorld floor_world[CSB_V22_GL_MAX_FLOOR_DECALS];
     uint8_t *floor_rgba[CSB_V22_GL_MAX_FLOOR_DECALS];
     int floor_graphic[CSB_V22_GL_MAX_FLOOR_DECALS];
@@ -4553,6 +4558,7 @@ static int draw_wide_contents_internal(
     CSB_V22_GLActorDraw draws[CSB_V22_GL_MAX_ACTORS];
     CSB_V22_GLFloorDecal decals[CSB_V22_GL_MAX_FLOOR_DECALS];
     CSB_V22_GLWallDecal wall_decals[CSB_V22_GL_MAX_WALL_DECALS];
+    CSB_V22_WideTeleporters fields;
     const CSB_V22_ViewportMaterialCacheEntry *material;
     const uint8_t *graphics;
     size_t graphics_size;
@@ -4588,6 +4594,20 @@ static int draw_wide_contents_internal(
         decal_count = prepare_wide_floor_decals(state, profile, runtime,
             active_palette_rgb6, graphics, graphics_size, scene, decals);
         if (decal_count < 0) return 0;
+        if (!csb_v22_wide_teleporters_build(&scene->cells, &fields)) return 0;
+        if (fields.count && (!state->teleporter_texture_valid ||
+            state->teleporter_graphics != graphics ||
+            state->teleporter_graphics_size != graphics_size ||
+            memcmp(state->teleporter_palette, active_palette_rgb6,
+                   sizeof(state->teleporter_palette)))) {
+            state->teleporter_texture_valid=0;
+            if (!csb_v22_teleporter_texture(graphics,graphics_size,active_palette_rgb6,
+                    state->teleporter_rgba)) return 0;
+            state->teleporter_graphics=graphics;
+            state->teleporter_graphics_size=graphics_size;
+            memcpy(state->teleporter_palette,active_palette_rgb6,sizeof(state->teleporter_palette));
+            state->teleporter_texture_valid=1;
+        }
         wall_count = prepare_wide_wall_decals(state, runtime, profile,
             active_palette_rgb6, graphics, graphics_size, scene, wall_decals);
         if (wall_count < 0) return 0;
@@ -4610,14 +4630,17 @@ static int draw_wide_contents_internal(
             !csb_v22_gl_renderer_set_environment_quarter_turn(&state->renderer,
                 state->hdr_active ? runtime->party_dir : 0)) return 0;
         if (texture) {
-            unsigned int result = csb_v22_gl_renderer_draw_wide_shared_with_clipped_decals(
+            unsigned int result = csb_v22_gl_renderer_draw_wide_shared_with_fields(
                 &state->renderer, &scene->packet, draws, count, decals,
-                decal_count, wall_decals, state->wall_clips, wall_count, view_projection);
+                decal_count, wall_decals, state->wall_clips, wall_count, &fields,
+                fields.count ? state->teleporter_rgba : NULL, runtime->tick_count & 31u,
+                view_projection);
             if (!result) return 0;
             *texture = result;
-        } else if (!csb_v22_gl_renderer_draw_wide_with_clipped_decals(&state->renderer,
+        } else if (!csb_v22_gl_renderer_draw_wide_with_fields(&state->renderer,
                 &scene->packet, draws, count, decals, decal_count,
-                wall_decals, state->wall_clips, wall_count, view_projection,
+                wall_decals, state->wall_clips, wall_count, &fields,
+                fields.count ? state->teleporter_rgba : NULL, runtime->tick_count & 31u, view_projection,
                 output_rgba, output_size, output_stride)) return 0;
         *out_quads = scene->packet.vertex_count / 6;
     }

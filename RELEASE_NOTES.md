@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- CSB Modern panoramic scenes now show animated, translucent teleporter fields.
+
 - CSB Modern can opt into panoramic 3D presentation with
   FIRESTAFF_CSB_WIDE_MODERN=1. Unsupported scenes retain source framing.
 

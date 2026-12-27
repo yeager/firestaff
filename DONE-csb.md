@@ -1,3 +1,17 @@
+## CSB Modern wide teleporter fields
+
+F0172 selects visible open teleporters and F0113 uses graphic 76 with
+transparent source colors 0 and 10. The wide scene now decodes that
+graphic and draws a depth-tested translucent field after opaque geometry.
+The plane placement, opacity and tiling are Modern presentation choices.
+The simulation tick drives the animation.
+
+Local selection tests and original F31E/J texture and GPU tests passed.
+The GPU checks cover visibility, animation, wall occlusion and shared versus
+readback output. The live M11 boundary also passed with a controlled
+teleporter in both editions. Fluxcages and natural wide encounter review
+remain open.
+
 ## CSB Modern live panoramic presentation
 
 The opt-in M11 presenter now submits the wide GPU scene through the SDL

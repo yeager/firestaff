@@ -1,7 +1,6 @@
 #include "m11_csb_v22_wide.h"
 #include "csb_v22_wide_present.h"
 #include "csb_v22_gl_viewport.h"
-#include "csb_v22_wide_cells.h"
 #include "render_sdl_m11.h"
 
 #define GL_GLEXT_PROTOTYPES
@@ -38,27 +37,6 @@ void M11_CsbV22Wide_Close(void)
         csb_v22_gl_viewport_close(&s_wide.viewport);
     }
     memset(&s_wide,0,sizeof(s_wide));
-}
-
-static int read_square(void *context, int level, int x, int y)
-{
-    return csb_v1_dungeon_f0151_get_square_pc34(context,level,x,y);
-}
-
-static int fields_supported(const CSB_V1_RuntimeProfile *runtime, int w, int h)
-{
-    CSB_V22_WideCells cells;
-    if (!runtime->dungeon_handle || !csb_v22_wide_cells_build(read_square,
-            runtime->dungeon_handle,runtime->current_level,runtime->party_x,
-            runtime->party_y,runtime->party_dir,w,h,&cells)) return 0;
-    /* The wide mesh omits the original screen-space teleporter field.
-     * Preserve it through the source-framed presenter until a wide field
-     * compositor exists. Fluxcage Things are rejected by the viewport. */
-    for (int i=0;i<cells.count;++i) {
-        int raw=cells.cells[i].raw_square;
-        if ((raw>>5)==5 && (raw&12)==12) return 0;
-    }
-    return 1;
 }
 
 static unsigned produce(void *context, const CSB_V22_WideFrame *frame)
@@ -141,8 +119,7 @@ int M11_CsbV22Wide_Draw(const M11_GameViewState *view,
         view->leaderHandObjectPresent || !M11_Render_GetWindowAndDrawableSize(&ww,&wh,&w,&h))
         goto fail;
     csb_v1_boot_viewport_origin_pc34(profile,&ox,&oy);
-    if (!csb_v22_wide_frame_build(w,h,ox,oy,percent,&frame) ||
-        !fields_supported(runtime,w,h)) goto fail;
+    if (!csb_v22_wide_frame_build(w,h,ox,oy,percent,&frame)) goto fail;
     if (s_wide.viewport.state && (s_wide.width!=w || s_wide.height!=h ||
         s_wide.profile!=profile || s_wide.runtime!=runtime ||
         s_wide.graphics!=profile->fmtowns_graphics_bytes ||

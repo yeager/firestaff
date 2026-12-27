@@ -8,6 +8,7 @@
 #include "csb_v22_floor_ornament_world.h"
 #include "csb_v22_wall_ornament_world.h"
 #include "csb_v22_wall_ornament_clip.h"
+#include "csb_v22_wide_teleporter.h"
 
 #include <stddef.h>
 #include <stdint.h>
@@ -312,6 +313,25 @@ unsigned int csb_v22_gl_renderer_draw_wide_shared_with_clipped_decals(
     const CSB_V22_GLFloorDecal *floors, int floor_count,
     const CSB_V22_GLWallDecal *walls, const CSB_V22_WallClippedOrnament *clips,
     int wall_count, const float projection[16]);
+
+/* Wide teleporter fields are translucent, depth-tested and drawn after
+ * opaque geometry and actors. The source texture and field list are borrowed.
+ * tick drives the animation and is independent of the display frame rate. */
+int csb_v22_gl_renderer_draw_wide_with_fields(
+    CSB_V22_GLRenderer *renderer, const CSB_V22_WideDrawPacket *packet,
+    const CSB_V22_GLActorDraw *actors, int actor_count,
+    const CSB_V22_GLFloorDecal *floors, int floor_count,
+    const CSB_V22_GLWallDecal *walls, const CSB_V22_WallClippedOrnament *clips,
+    int wall_count, const CSB_V22_WideTeleporters *fields,
+    const uint8_t *field_rgba, unsigned tick,
+    const float projection[16], uint8_t *rgba, size_t size, int stride);
+unsigned int csb_v22_gl_renderer_draw_wide_shared_with_fields(
+    CSB_V22_GLRenderer *renderer, const CSB_V22_WideDrawPacket *packet,
+    const CSB_V22_GLActorDraw *actors, int actor_count,
+    const CSB_V22_GLFloorDecal *floors, int floor_count,
+    const CSB_V22_GLWallDecal *walls, const CSB_V22_WallClippedOrnament *clips,
+    int wall_count, const CSB_V22_WideTeleporters *fields,
+    const uint8_t *field_rgba, unsigned tick, const float projection[16]);
 
 /* Draw the same wide scene directly into the renderer's display texture.
  * The renderer must have been created at the full drawable extent and

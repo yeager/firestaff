@@ -82,7 +82,7 @@ int main(int argc, char **argv)
         uint8_t saved=d->raw_data[pos];
         d->raw_data[pos]=0xac; /* visible open teleporter */
         CHECK(M11_CsbV22Present_Draw(view,page));
-        CHECK(M11_CsbV22Wide_MapPointer(0,0,&x,&y)==-1);
+        CHECK(M11_CsbV22Wide_MapPointer(640,180,&x,&y)==1);
         d->raw_data[pos]=saved;
         CHECK(M11_CsbV22Present_Draw(view,page));
         CHECK(M11_CsbV22Wide_MapPointer(640,180,&x,&y)==1);
