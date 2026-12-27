@@ -12893,3 +12893,15 @@ The tick regression verifies time, slot ordinal and TIMER ownership.
 It passed with 4,120 assertions. The previous code failed three new
 assertions. F31E/J dungeon smoke checks passed independently, but an
 authentic restored C11 action timer has not been verified.
+
+## CSB Modern wide door decoration anchors
+
+The standalone F31 adapter resolves map-local door ornament ordinals
+through the F31 G0196 mapping and original bitmap dimensions. C696/F0635
+anchors produce panel-relative ornament rectangles and frame-relative
+button rectangles. The F31 mapping differs from the PC34 helper.
+
+Original F31E/J tests cover four natural doors and two buttons each,
+plus 72 controlled graphic/state placements. The starting dungeons
+contain no natural door ornaments. Geometry clipping, moving-panel
+interpolation and renderer submission remain unconnected.
