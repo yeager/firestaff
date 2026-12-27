@@ -87316,6 +87316,16 @@ static int m11_draw_csb_st_cursor(const M11_GameViewState *s,
     return 1;
 }
 
+/* F0702 writes the object and its offset shadow over the composed source.
+ * Retain the underlay so Modern can replace this exact writer safely. */
+static struct {
+    const M11_GameViewState *owner;
+    unsigned long tick;
+    unsigned short thing;
+    int x,y,left,top,right,bottom;
+    uint8_t before[18*18],after[18*18],written[18*18];
+} s_dm1ModernCursor;
+
 void M11_GameView_DrawLeaderHandCursor(const M11_GameViewState* state,
                                        unsigned char* framebuffer,
                                        int framebufferWidth,
@@ -87325,6 +87335,7 @@ void M11_GameView_DrawLeaderHandCursor(const M11_GameViewState* state,
     uint8_t objectBitmap[REDMCSB_F0702_OBJECT_BITMAP_BYTES_PC34];
     uint8_t pointerBitmap[REDMCSB_F0702_POINTER_BITMAP_BYTES_PC34];
     int iconIndex;
+    memset(&s_dm1ModernCursor,0,sizeof(s_dm1ModernCursor));
     if (M11_GameView_Dm1SourcePointerHidden(state)) return;
     if (m11_draw_csb_st_cursor(state, framebuffer, framebufferWidth, framebufferHeight)) return;
     if (m11_draw_dm1_formation_cursor(state, framebuffer, framebufferWidth, framebufferHeight)) return;
@@ -87379,6 +87390,31 @@ void M11_GameView_DrawLeaderHandCursor(const M11_GameViewState* state,
             sizeof(pointerBitmap))) {
         return;
     }
+    if (state->presentationMode==M12_PRESENTATION_V22_MODERN &&
+        m11_dm1_english_input_identity(state) && state->world.things &&
+        framebufferWidth==320 && framebufferHeight==200) {
+        unsigned short thing=DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state);
+        int sub=dm1_v1_dungeon_get_object_subtype_pc34(state->world.things,thing);
+        if (thing!=THING_NONE && thing!=THING_ENDOFLIST && sub>=0 &&
+            THING_GET_TYPE(thing)!=THING_TYPE_WEAPON &&
+            dm1_v1_dungeon_get_object_icon_index_pc34(state->world.things,thing,
+                state->world.party.direction)==iconIndex) {
+            s_dm1ModernCursor.owner=state;s_dm1ModernCursor.tick=state->world.gameTick;
+            s_dm1ModernCursor.thing=thing;
+            s_dm1ModernCursor.x=state->pointerX-8;s_dm1ModernCursor.y=state->pointerY-8;
+            s_dm1ModernCursor.left=s_dm1ModernCursor.top=16;
+            s_dm1ModernCursor.right=s_dm1ModernCursor.bottom=-1;
+            for(int y=0;y<16;y++)for(int x=0;x<16;x++){
+                uint8_t packed=objectBitmap[y*8+x/2];
+                unsigned pixel=(x&1)?packed&15u:packed>>4;
+                if(pixel==12u)continue;
+                if(x<s_dm1ModernCursor.left)s_dm1ModernCursor.left=x;
+                if(x>s_dm1ModernCursor.right)s_dm1ModernCursor.right=x;
+                if(y<s_dm1ModernCursor.top)s_dm1ModernCursor.top=y;
+                if(y>s_dm1ModernCursor.bottom)s_dm1ModernCursor.bottom=y;
+            }
+        }
+    }
     {
         int y;
         for (y = 0; y < REDMCSB_F0702_POINTER_HEIGHT_PC34; ++y) {
@@ -87398,11 +87434,49 @@ void M11_GameView_DrawLeaderHandCursor(const M11_GameViewState* state,
                     dstY < 0 || dstY >= framebufferHeight) {
                     continue;
                 }
+                if(s_dm1ModernCursor.owner==state){
+                    int at=y*18+x;
+                    s_dm1ModernCursor.before[at]=framebuffer[dstY*framebufferWidth+dstX];
+                    s_dm1ModernCursor.after[at]=(unsigned char)(pixel & M11_FB_INDEX_MASK);
+                    s_dm1ModernCursor.written[at]=1;
+                }
                 framebuffer[dstY * framebufferWidth + dstX] =
                     (unsigned char)(pixel & M11_FB_INDEX_MASK);
             }
         }
     }
+}
+
+/* Restore only an intact, current F0702 writer. Later overlays retain the
+ * native cursor when they touch its pixels. The caller owns the output page. */
+int M11_GameView_Dm1ModernLeaderCursorFrame(const M11_GameViewState *state,
+    const uint8_t *indexed,uint8_t *restored,int *left,int *top,int *width,int *height,
+    unsigned *type,unsigned *subtype)
+{
+    if(!state||!indexed||!restored||!left||!top||!width||!height||!type||!subtype||
+       s_dm1ModernCursor.owner!=state||s_dm1ModernCursor.tick!=state->world.gameTick||
+       !state->pointerPositionKnown||s_dm1ModernCursor.x!=state->pointerX-8||
+       s_dm1ModernCursor.y!=state->pointerY-8||
+       s_dm1ModernCursor.thing!=DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state)||
+       !state->world.things||s_dm1ModernCursor.right<=s_dm1ModernCursor.left||
+       s_dm1ModernCursor.bottom<=s_dm1ModernCursor.top)return 0;
+    int sub=dm1_v1_dungeon_get_object_subtype_pc34(state->world.things,s_dm1ModernCursor.thing);
+    if(sub<0)return 0;
+    for(int y=0;y<18;y++)for(int x=0;x<18;x++){
+        int at=y*18+x,dx=s_dm1ModernCursor.x+x,dy=s_dm1ModernCursor.y+y;
+        if(s_dm1ModernCursor.written[at] && indexed[dy*320+dx]!=s_dm1ModernCursor.after[at])return 0;
+    }
+    memcpy(restored,indexed,320u*200u);
+    for(int y=0;y<18;y++)for(int x=0;x<18;x++){
+        int at=y*18+x,dx=s_dm1ModernCursor.x+x,dy=s_dm1ModernCursor.y+y;
+        if(s_dm1ModernCursor.written[at])restored[dy*320+dx]=s_dm1ModernCursor.before[at];
+    }
+    *left=s_dm1ModernCursor.x+s_dm1ModernCursor.left;
+    *top=s_dm1ModernCursor.y+s_dm1ModernCursor.top;
+    *width=s_dm1ModernCursor.right-s_dm1ModernCursor.left+1;
+    *height=s_dm1ModernCursor.bottom-s_dm1ModernCursor.top+1;
+    *type=THING_GET_TYPE(s_dm1ModernCursor.thing);*subtype=(unsigned)sub;
+    return 1;
 }
 
 static int m11_v1_inventory_slot_icon_index_for_thing(const M11_GameViewState* state,

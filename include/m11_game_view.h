@@ -3866,6 +3866,10 @@ int M11_GameView_CopyDm1ModernProgressiveDoorOwners(
  * Champion slots occupy 8..37 and open chest contents 38..45. */
 int M11_GameView_Dm1ModernSlotBoxIcon(const M11_GameViewState *state,
     const uint8_t *indexed,int box,int *x,int *y,unsigned *type,unsigned *subtype);
+/* Restore the intact native object cursor's underlay and report its icon box. */
+int M11_GameView_Dm1ModernLeaderCursorFrame(const M11_GameViewState *state,
+    const uint8_t *indexed,uint8_t *restored,int *left,int *top,int *width,int *height,
+    unsigned *type,unsigned *subtype);
 /* Current PC34 champion inventory slot with an intact 16x16 icon in the
  * supplied 320x200 indexed frame. Coordinates are absolute source pixels. */
 int M11_GameView_Dm1ModernInventoryIcon(const M11_GameViewState *state,

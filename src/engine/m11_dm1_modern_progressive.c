@@ -1088,6 +1088,40 @@ static int progressive_inventory(const M11_GameViewState *view,const uint8_t *in
     return drawn>0;
 }
 
+/* Composite the isolated model over the restored F0702 underlay. The native
+ * hotspot and icon bounds stay fixed; the shadow follows the rendered mesh. */
+static void progressive_cursor(const InventoryModel *model,uint8_t *rgba,int scale,
+                               int left,int top,int width,int height)
+{
+    const int stride=320*scale,screenH=200*scale;
+    for(int shadow=1;shadow>=0;shadow--){
+        int x0=(left+(shadow?2:0))*scale,y0=(top+(shadow?2:0))*scale;
+        int w=width*scale,h=height*scale;
+        for(int y=0;y<h;y++)for(int x=0;x<w;x++){
+            int dx=x0+x,dy=y0+y;
+            if(dx<0||dy<0||dx>=stride||dy>=screenH)continue;
+            unsigned sum[3]={0},count=0;
+            for(int sy=0;sy<2;sy++)for(int sx=0;sx<2;sx++){
+                int u=((4*x+2*sx+1)*ICON_SIDE)/(4*w);
+                int v=((4*y+2*sy+1)*ICON_SIDE)/(4*h);
+                const uint8_t *p=model->rgba+4*(v*ICON_SIDE+u);
+                if(!p[3])continue;
+                count++;
+                for(int c=0;c<3;c++)sum[c]+=p[c];
+            }
+            if(!count)continue;
+            uint8_t *dst=rgba+4*((size_t)dy*stride+dx);
+            for(int c=0;c<3;c++){
+                unsigned opacity=shadow?count:count*2u;
+                unsigned denominator=shadow?8u:8u;
+                unsigned color=shadow?0u:sum[c]*2u;
+                dst[c]=(uint8_t)((color+(denominator-opacity)*dst[c])/denominator);
+            }
+            dst[3]=255u;
+        }
+    }
+}
+
 /* Grow independently so a GPU-only frame never reserves CPU HDR buffers.
  * Capacities are in pixels and allocations survive a failed growth. */
 static void *progressive_reserve(void *old,size_t *capacity,size_t pixels,
@@ -1230,6 +1264,28 @@ static int progressive_compose(const M11_GameViewState *view,
     if(capacity<(size_t)OUT_W*OUT_H*4u)return 0;
     static Dm1ModernScene scene;
     Dm1ModernFrame frame={W,H,NULL,NULL,NULL,NULL,NULL};
+    static uint8_t restored[320*200];
+    static InventoryModel cursorCopy;
+    const InventoryModel *cursorModel=NULL;
+    int cursorLeft=0,cursorTop=0,cursorWidth=0,cursorHeight=0;
+    unsigned cursorType=0,cursorSubtype=0;
+    if(dm1_modern_scene_requested(view->presentationMode,getenv("FIRESTAFF_DM1_MODERN_3D")) &&
+       M11_GameView_Dm1ModernLeaderCursorFrame(view,indexed,restored,
+           &cursorLeft,&cursorTop,&cursorWidth,&cursorHeight,&cursorType,&cursorSubtype) &&
+       dm1_modern_item_import_checked(cursorType,cursorSubtype)){
+        const size_t iconPixels=448u*272u;
+        if(progressive_cpu_frame(&frame,&storage,&storageCapacity,iconPixels)){
+            uint16_t *nextIds=progressive_reserve(ids,&idCapacity,iconPixels,sizeof(*ids));
+            uint8_t *nextViewport=progressive_reserve(viewport,&viewportCapacity,iconPixels,4u);
+            if(nextIds)ids=nextIds;
+            if(nextViewport)viewport=nextViewport;
+            if(nextIds&&nextViewport){
+                const InventoryModel *model=inventory_model(cursorType,cursorSubtype,
+                    (unsigned)view->world.party.direction&3u,&scene,storage,ids,viewport);
+                if(model){cursorCopy=*model;cursorModel=&cursorCopy;indexed=restored;}
+            }
+        }
+    }
     if(view->inventoryPanelActive){
         if(live)M11_Dm1ModernProgressiveResetTemporal();
         const size_t iconPixels=448u*272u;
@@ -1243,7 +1299,10 @@ static int progressive_compose(const M11_GameViewState *view,
         uint8_t *nextViewport=progressive_reserve(viewport,&viewportCapacity,iconPixels,4u);
         if(!nextViewport)return 0;
         viewport=nextViewport;
-        return progressive_inventory(view,indexed,rgba,scale,&scene,storage,ids,viewport);
+        int ok=progressive_inventory(view,indexed,rgba,scale,&scene,storage,ids,viewport);
+        if(ok&&cursorModel)progressive_cursor(cursorModel,rgba,scale,
+            cursorLeft,cursorTop,cursorWidth,cursorHeight);
+        return ok;
     }
     Dm1ModernPostFx fx = {0.12f,1.0f,0.20f,0.15f,0,0.0f,0.0f,1};
     const char *blur=getenv("FIRESTAFF_DM1_MODERN_MOTION_BLUR");
@@ -1617,6 +1676,8 @@ static int progressive_compose(const M11_GameViewState *view,
     if(itemMask)for(unsigned i=0;i<64;i++)
         if(itemBound[i])*itemMask|=UINT64_C(1)<<i;
     if(panelBound)*panelBound=doorPresented;
+    if(cursorModel)progressive_cursor(cursorModel,rgba,scale,
+        cursorLeft,cursorTop,cursorWidth,cursorHeight);
     (void)M11_Dm1ModernQueueLateral(view,&scene,&camera,1.0f);
     return 1;
 }
