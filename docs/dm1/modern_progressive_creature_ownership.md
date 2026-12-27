@@ -12,8 +12,10 @@ The final source color is checked against the projected creature receipt as an
 additional guard. Unknown nearby Things, special terrain, overlays, receipt
 overflow or inconsistent group data leave creatures on the source fallback.
 The original presentation and strict Modern admission remain unchanged.
-Partial GPU presentation resets temporal history, and GPU failure rebuilds
-the scene on the CPU.
+The display GPU path accumulates temporal history while the camera and source
+ownership remain stable. Camera cuts, scene-size changes, presenter changes
+and GPU failures discard history. GPU failure rebuilds the scene on the CPU
+without jitter.
 
 The optional original-media test uses `FIRESTAFF_DM1_PC34_ARCHIVE`. It checks
 source fallback pixels, stale frames, unsupported overlays and a four-member
@@ -85,3 +87,23 @@ source frame. It checks every protected pixel against the independently
 expanded source image and requires visible RGB differences for both
 creature and item materials when the meshes are active. This exercises
 the compositor offscreen. Physical display performance remains unmeasured.
+
+
+## Temporal antialiasing and velocity blur
+
+The live progressive GPU presenter uses Halton jitter and a history weight of
+0.85 by default. `FIRESTAFF_DM1_MODERN_TAA=0` disables temporal antialiasing.
+Source-identified creature members can carry their previous pose into the
+velocity buffer. Discrete party movement and turns are camera cuts, so they
+do not create a shutter interval.
+
+Depth-aware velocity blur defaults to strength 0.20. Set
+`FIRESTAFF_DM1_MODERN_MOTION_BLUR` to a finite number from 0 to 1 to override
+it. Zero disables blur. Invalid values retain the default. Camera jitter is
+subtracted from velocity before blur, and the shader rejects invalid
+reprojections and samples across depth or material boundaries. Source HUD
+and fixed-grid door overlays remain outside the temporal resolve.
+
+The original-media GL test checks the default, disabled and invalid blur
+settings alongside temporal cuts and creature pose history. These checks do
+not establish perceptual quality or hardware performance for every scene.

@@ -739,11 +739,25 @@ int main(void)
         /* The display path advances jitter only after a successful GPU
          * presentation. Discrete movement, resizing and failures cut history. */
         setenv("FIRESTAFF_DM1_MODERN_TAA","1",1);
-        setenv("FIRESTAFF_DM1_MODERN_MOTION_BLUR","0.35",1);
+        unsetenv("FIRESTAFF_DM1_MODERN_MOTION_BLUR");
         view.world.party.mapIndex=view.world.newPartyMapIndex=7;
         view.world.party.mapX=30;view.world.party.mapY=20;
         view.world.party.direction=2;
         M11_GameView_Draw(&view,indexed,320,200);
+        /* Invalid settings retain the bounded default. Zero disables blur,
+         * and the endpoints and an ordinary override are accepted. */
+        static const struct { const char *value; float expected; } blurCases[]={
+            {NULL,0.20f},{"nan",0.20f},{"-0.1",0.20f},{"1.01",0.20f},
+            {"0.35junk",0.20f},{"0",0.0f},{"1",1.0f},{"0.35",0.35f}
+        };
+        for(unsigned i=0;i<sizeof(blurCases)/sizeof(blurCases[0]);i++){
+            if(blurCases[i].value)setenv("FIRESTAFF_DM1_MODERN_MOTION_BLUR",blurCases[i].value,1);
+            else unsetenv("FIRESTAFF_DM1_MODERN_MOTION_BLUR");
+            int successes=presentSuccess;
+            if(!M11_Dm1ModernProgressiveComposeForDisplay(&view,indexed,rgba,sizeof(rgba),4,4) ||
+               presentSuccess!=successes+1 || observedBlur!=blurCases[i].expected)goto done;
+        }
+        M11_Dm1ModernProgressiveResetTemporal();
         int before=presentSuccess;
         if(!M11_Dm1ModernProgressiveComposeForDisplay(&view,indexed,rgba,sizeof(rgba),4,4) ||
            presentSuccess!=before+1 || !observedCut || observedWeight!=0.85f ||
