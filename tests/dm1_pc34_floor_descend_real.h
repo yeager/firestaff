@@ -606,6 +606,7 @@ static int dm1fd_map8_open_west_button_door(M11_GameViewState *s,unsigned char *
      hp,s->world.party.champions[0].hp.current,
      s->world.party.champions[2].mana.current,s->world.gameTick);
    }
+
    if(getenv("FIRESTAFF_TEST_DM1_NORMAL_MAP8_DOOR97_ONLY"))return 1;
    if(getenv("FIRESTAFF_TEST_DM1_LEVEL9_CHEST_ROUTE")){
     int action=-1;
