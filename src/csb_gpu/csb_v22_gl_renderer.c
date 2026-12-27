@@ -1581,7 +1581,7 @@ static int draw_internal(
     GLboolean host_rasterizer_discard;
     GLboolean host_color_mask[4], host_depth_mask;
     GLint host_depth_func, host_cull_face, host_front_face;
-    GLdouble host_depth_range[2];
+    GLdouble host_depth_range[2], host_clear_depth;
     GLint host_viewport[4], host_draw_fbo, host_read_fbo;
     GLfloat host_clear_color[4];
     CSB_V22_GLHostBindings host_bindings;
@@ -1837,6 +1837,7 @@ static int draw_internal(
     glGetIntegerv(GL_CULL_FACE_MODE, &host_cull_face);
     glGetIntegerv(GL_FRONT_FACE, &host_front_face);
     glGetDoublev(GL_DEPTH_RANGE, host_depth_range);
+    glGetDoublev(GL_DEPTH_CLEAR_VALUE, &host_clear_depth);
     glGetIntegerv(GL_VIEWPORT, host_viewport);
     glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &host_draw_fbo);
     glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &host_read_fbo);
@@ -1883,6 +1884,9 @@ static int draw_internal(
     glEnable(GL_DEPTH_TEST);
     glEnable(GL_CULL_FACE);
     glClearColor(0.02f, 0.03f, 0.05f, 1.0f);
+    /* The host may use reversed depth or a non-default clear value.
+     * This pass uses GL_LESS and must start at the far depth. */
+    glClearDepth(1.0);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     {
         const GLfloat invalid_motion[4] = {0.0f, 0.0f, 1.0f, 0.0f};
@@ -2031,6 +2035,7 @@ static int draw_internal(
             glCullFace((GLenum)host_cull_face);
             glFrontFace((GLenum)host_front_face);
             glDepthRange(host_depth_range[0], host_depth_range[1]);
+            glClearDepth(host_clear_depth);
             restore_host_bindings(&host_bindings);
             glPixelStorei(GL_PACK_ALIGNMENT, host_pack_alignment);
             glPixelStorei(GL_UNPACK_ALIGNMENT, host_unpack_alignment);
@@ -2189,6 +2194,7 @@ static int draw_internal(
     glCullFace((GLenum)host_cull_face);
     glFrontFace((GLenum)host_front_face);
     glDepthRange(host_depth_range[0], host_depth_range[1]);
+    glClearDepth(host_clear_depth);
     if (framebuffer_srgb) glEnable(GL_FRAMEBUFFER_SRGB);
     if (host_scissor) glEnable(GL_SCISSOR_TEST);
     if (host_blend) glEnable(GL_BLEND);

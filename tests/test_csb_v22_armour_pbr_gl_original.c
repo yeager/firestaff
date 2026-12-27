@@ -5,6 +5,7 @@
 #include "csb_v22_fmtowns_mummy_material.h"
 #include "csb_v22_gl_renderer.h"
 #include <SDL3/SDL.h>
+#include <GL/gl.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -31,7 +32,7 @@ int main(int argc, char **argv)
     unsigned char *graphics = NULL, *exe = NULL;
     unsigned char palette[256][3], source[CSB_V22_F31_MUMMY_MAX_RGBA_BYTES];
     unsigned char albedo[CSB_V22_BOB_TEXTURE_BYTES], detail[sizeof(albedo)];
-    unsigned char image[W*H*4], prior[W*H*4];
+    unsigned char image[W*H*4], prior[W*H*4], hostile[W*H*4];
     unsigned char atlas[CSB_V22_F31_ATLAS_RGBA_BYTES];
     unsigned char atlas_detail[sizeof(atlas)];
     float env[CSB_V22_ENV_FLOATS], projection[16] = {
@@ -102,6 +103,19 @@ int main(int argc, char **argv)
     draw.detail_rgba = detail; draw.detail_size = sizeof(detail);
     if (!csb_v22_gl_renderer_draw_with_actors(&renderer, scene, &draw, 1,
             projection, image, sizeof(image), W*4)) goto done;
+    /* A caller using a zero depth clear must not affect our GL_LESS pass,
+     * and its clear value must survive the draw. */
+    {
+        GLdouble clear_depth = -1.0;
+        glClearDepth(0.0);
+        if (!csb_v22_gl_renderer_draw_with_actors(&renderer, scene, &draw, 1,
+                projection, hostile, sizeof(hostile), W*4)) goto done;
+        glGetDoublev(GL_DEPTH_CLEAR_VALUE, &clear_depth);
+        if (clear_depth != 0.0 || memcmp(image, hostile, sizeof(image)) != 0) {
+            fputs("Host depth clear state affected the CSB draw\n", stderr);
+            goto done;
+        }
+    }
     for (size_t i = 0; i < sizeof(image); i += 4)
         changed += memcmp(image+i, prior+i, 3) != 0;
     if (changed < 20) { fprintf(stderr, "Only %d pixels changed\n", changed); goto done; }

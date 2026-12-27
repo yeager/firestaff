@@ -12194,3 +12194,7 @@ and 57.51 ms with haze and depth of field. Native 3840x1080 measured
 24.49 ms and 36.56 ms respectively. At 0.7 scene scale the corresponding
 32:9 times were 17.60 ms and 30.37 ms. Results varied between runs and
 do not establish sustained game performance.
+
+## CSB Modern host depth clear state
+
+The GL scene pass sets its far-depth clear value and restores the host value, including on actor-upload failure. F31E/J original-media GL tests compare normal draws with a host clear depth of zero and verify restoration. The baseline failed F31E and both editions passed after the fix. Other host states remain outside this check.
