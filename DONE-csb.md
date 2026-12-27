@@ -1,3 +1,15 @@
+## CSB Modern stairs and open doors in wide views
+
+F0172 bypasses the floor ornament scan for stairs and doors. Stairs
+also disable footprints. The wide renderer now admits these cells
+under the same conditions. Visible door footprints still fall back.
+
+The focused original F31E/J GPU floor tests passed. The unmodified
+dungeon pose probe now accepts (16,3) east and (15,6) north at
+1920x540, alongside the three previously accepted Tsugaru checkpoints.
+The probe verifies scene submission, without advancing gameplay or
+establishing pixel parity with the emulator.
+
 ## CSB Modern ceiling relief
 
 Ceiling source stipple no longer drives screen-projected normal relief.

@@ -4269,6 +4269,14 @@ static int prepare_wide_floor_decals(
          * explicitly draws ornaments over open pits. Preserve the raw
          * square for the separate field and pit geometry owners. */
         int type = raw >> 5;
+        /* F0172 sends stairs directly to the footprint tail with
+         * FootprintsAllowed false. Doors also bypass the ornament scan,
+         * but may have footprints. Until the door-facing decal ordering
+         * is supported, leave those visible-scent cases to the fallback. */
+        if (type == 3) continue;
+        if (type == 4 && runtime == &profile->runtime &&
+            !csb_v1_boot_floor_footprints_visible_pc34(
+                profile, cell->depth, cell->lateral)) continue;
         if (!(type == 1 || type == 2 || type == 5 ||
               (type == 6 && (raw & 4)))) return -1;
         if (type == 1 && (raw & 7)) return -1;

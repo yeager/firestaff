@@ -137,6 +137,26 @@ int main(int argc, char **argv)
         }
         printf("Square %02x footprint %zu pixels\n",cases[c].raw,changed);
     }
+    /* F0172 skips the ornament scan for stairs and doors. Stairs
+     * disallow footprints; doors permit them. A door requires a source
+     * door thing for geometry, so the natural pose probe covers it. */
+    dungeon.raw_data[target]=0x68;
+    runtime->pc34_party_scents.lastScentIndex=0;
+    if (csb_v1_boot_floor_ornament_ordinal_pc34(&profile,1,0) ||
+        csb_v1_boot_floor_footprints_visible_pc34(&profile,1,0) ||
+        !csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,
+            palette,projection,plain,sizeof(plain),W*4,&quads)) FAIL();
+    runtime->pc34_party_scents.lastScentIndex=1;
+    if (csb_v1_boot_floor_footprints_visible_pc34(&profile,1,0) ||
+        !csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,
+            palette,projection,decorated,sizeof(decorated),W*4,&quads) ||
+        memcmp(plain,decorated,sizeof(plain))) FAIL();
+    dungeon.raw_data[target]=0x94;
+    if (csb_v1_boot_floor_ornament_ordinal_pc34(&profile,1,0) ||
+        !csb_v1_boot_floor_footprints_visible_pc34(&profile,1,0)) FAIL();
+    dungeon.raw_data[target]=0xcc;
+    if (!csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,palette,
+            projection,decorated,sizeof(decorated),W*4,&quads)) FAIL();
     texture=csb_v22_gl_viewport_draw_wide_contents_shared(
         &viewport,&profile,runtime,palette,projection,&shared_quads);
     if (!texture || shared_quads!=quads) FAIL();

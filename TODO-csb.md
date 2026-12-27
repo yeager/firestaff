@@ -1,9 +1,9 @@
-## CSB Modern rejected natural poses
+## CSB Modern natural scene review
 
-The wide pose probe rejects the unmodified F31E/J scenes at (16,3) east
-and (15,6) north. Trace the unsupported visible content and add focused
-source-backed composition tests. Verify accepted scenes against emulator
-captures with matching poses and lighting.
+All five sampled Tsugaru poses now render in the wide probe. Compare
+source-selected objects, effects and lighting visually against the
+matching emulator captures. Visible door footprints and other unsupported
+scene content still use source framing.
 
 ## CSB F31J utility text controls
 
