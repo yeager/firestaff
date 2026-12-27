@@ -1,4 +1,5 @@
 # Unreleased development notes
+- CSB Modern retains a neutral stone appearance on the near side-facing door track.
 - CSB Modern adds faceted highlights to closed Ra doors while preserving the original transparent pattern.
 - CSB Modern gives the round shield a distinct forged rim and twin grips.
 - CSB Modern adds a filtered forged-metal finish to riveted doors.

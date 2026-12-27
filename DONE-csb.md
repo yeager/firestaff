@@ -1,3 +1,15 @@
+## CSB Modern side-track colour and emulator comparison
+
+G86 now receives a neutral stone bounce and restrained lighting chroma.
+The F31E/J GPU test checks mean channel spread across the near track.
+In the F31E controlled view it fell from 58.47 to 7.28 on the 8-bit scale.
+Default and software GL and the source-material fallback passed.
+
+A Tsugaru F31E capture at (19,2,E), reached by a position edit and turn,
+matched the native indexed viewport across columns 90–130. The full view
+still differed at 207 of 30,464 pixels on the right edge. This checks
+native framing, with Modern shading evaluated separately.
+
 ## CSB F0225 source projectile impacts
 
 F0225 now resolves a single owned source C14 through the existing F0217
@@ -84,7 +96,11 @@ F31E/J GPU tests at the original doorway (19,2) facing east passed with
 an in-memory orientation control. The 174 extra primitives changed 9,385
 pixels inside C728 at 704x216. Readback and shared output agreed, including
 on software GL. Bob verified closed parts and byte-identical repeat exports.
-Natural visual comparison with Tsugaru remains open.
+An F31E Tsugaru capture at the same pose, reached with a controlled position
+edit and a turn, matched the native indexed viewport across columns 90–130.
+The full viewport still differed at 207 of 30,464 pixels on the right edge.
+This verifies the source framing of the track, not Modern shading or a
+naturally reached route.
 
 ## CSB Modern front door button
 

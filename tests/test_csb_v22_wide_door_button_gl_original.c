@@ -692,6 +692,22 @@ int main(int argc, char **argv)
     printf("F31%s C728 changed pixels: %d, mean channel contrast: %.1f\n",
            argv[4],visible,channel_contrast/240.0);
     if (visible<6500 || channel_contrast<20*240) FAIL();
+    /* G86 uses only grayscale source colors. The near track should retain
+     * that stone appearance under the warm dungeon lighting. */
+    {
+        int chroma=0, samples=0;
+        for (int y=40;y<160;++y) for (int x=334;x<371;++x) {
+            const uint8_t *p=decorated+4*(y*W+x);
+            int low=p[0],high=p[0];
+            for (int c=1;c<3;++c) {
+                if (p[c]<low) low=p[c];
+                if (p[c]>high) high=p[c];
+            }
+            chroma+=high-low; ++samples;
+        }
+        printf("F31%s G86 mean channel spread: %.2f\n",argv[4],(double)chroma/samples);
+        if (chroma>15*samples) FAIL();
+    }
     runtime->csbwin_character_tail_see_thru_walls=1;
     if (csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,palette,
             projection,plain,sizeof(plain),W*4,&quads)) FAIL();

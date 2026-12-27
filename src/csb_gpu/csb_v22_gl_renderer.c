@@ -419,7 +419,7 @@ static const char scene_fragment_source[] =
     "if(all(greaterThanEqual(uv,r.xy))&&all(lessThanEqual(uv,r.zw))){"
     "albedo=grate_tint(albedo_atlas,uv,r).rgb;"
     "}}"
-    "else if(decal_mode==2 && shared_enabled!=0){"
+    "else if(decal_mode>=2 && shared_enabled!=0){"
     "vec2 p=world_pos.xy*3.2+vec2(0.31,0.17);"
     "vec3 stone=texture(shared_color,vec3(p,2.0)).rgb;"
     "vec3 orm=texture(shared_orm,vec3(p,2.0)).rgb;"
@@ -473,7 +473,7 @@ static const char scene_fragment_source[] =
     "detail.rgb=relief*0.5+0.5;}"
     "normal_length=filtered_normal_length(detail.rgb);"
     "ao=orm.r;metal=orm.b;break;}}}\n"
-    "vec3 n0=decal_mode==2?normalize(cross(wall_px,wall_py)):normalize(world_normal);\n"
+    "vec3 n0=decal_mode>=2?normalize(cross(wall_px,wall_py)):normalize(world_normal);\n"
     /* Restrict structural contact to source horizontal planes. Do not
      * darken direct light, actors, stair treads or the mirrored pass. */
     "if(source_mask!=0&&planar_pass==0&&abs(n0.y)>0.95&&"
@@ -527,6 +527,9 @@ static const char scene_fragment_source[] =
     "float pit_direct=pit_shaft?pit_light_visibility(world_pos,vec3(0.0,0.5,0.0)):1.0;"
     "vec3 radiance=(albedo*(1.0-metal)*(vec3(1.0)-f)/pi+spec*source_specular_light)*nl*intensity*pit_direct;\n"
     "radiance+=albedo*(1.0-metal)*0.12*ao;\n"
+    /* The near G86 track faces away from the source key light. A neutral
+     * stone bounce keeps it consistent with the surrounding masonry. */
+    "if(decal_mode==3)radiance+=albedo*0.35*ao;"
     /* Smooth finite range avoids a visible boundary as torches move.
      * The minimum distance bounds the inverse-square singularity. */
     "for(int i=0;i<torch_light_count;i++){"
@@ -549,6 +552,10 @@ static const char scene_fragment_source[] =
     "radiance+=albedo*(1.0-metal)*0.96*env_d*diffuse_ibl_strength*ao+"
     "env_f*env_s*source_specular_light*(pit_shaft?pit_indirect_visibility(-world_pos.y):1.0);\n"
     "radiance+=albedo*emission;\n"
+    /* G86 is a monochrome stone track in F31. Restrain the warm indirect
+     * cast on this near surface so it reads with the adjacent masonry. */
+    "if(decal_mode==3){float luma=dot(radiance,vec3(0.2126,0.7152,0.0722));"
+    "radiance=mix(radiance,vec3(luma),0.82);}\n"
     "if(actor_contact_count>0&&world_pos.y<0.015&&n0.y>0.85){"
     "float shade=0.0;"
     "for(int i=0;i<actor_contact_count;i++){"
@@ -2915,7 +2922,9 @@ static int draw_internal(
                 image.width = decal->width; image.height = decal->height;
             }
             glUniform1i(glGetUniformLocation(state->scene_program, "decal_mode"),
-                        frame_vertices ? 2 : 1);
+                        frame_vertices ? (d >= decal_count &&
+                            wall_decals[d-decal_count].world->source_graphic == 86 &&
+                            wall_decals[d-decal_count].world->zone_index == 728 ? 3 : 2) : 1);
             glUniform1i(glGetUniformLocation(state->scene_program, "shared_enabled"),
                         masonry && state->shared_ready);
             glUniform3fv(glGetUniformLocation(state->scene_program, "decal_normal"), 1, normal);
