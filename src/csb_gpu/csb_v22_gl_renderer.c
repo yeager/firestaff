@@ -1520,16 +1520,15 @@ static GLuint actor_texture_for_draw(CSB_V22_GLState *state,
     chosen->rgba = copy;
     detail = scratch;
     filtered = scratch + bytes;
-    if (!csb_v22_actor_detail_build(actor->rgba, actor->rgba_size,
-                                    actor->width, actor->height,
-                                    detail, bytes)) goto failed;
     if (actor->detail_rgba) {
         uint8_t *provided_detail = (uint8_t *)realloc(chosen->provided_detail, bytes);
         if (!provided_detail) goto failed;
         chosen->provided_detail = provided_detail;
         memcpy(provided_detail, actor->detail_rgba, bytes);
         memcpy(detail, provided_detail, bytes);
-    }
+    } else if (!csb_v22_actor_detail_build(actor->rgba, actor->rgba_size,
+                                           actor->width, actor->height,
+                                           detail, bytes)) goto failed;
     chosen->has_provided_detail = actor->detail_rgba != NULL;
     memcpy(filtered, actor->rgba, bytes);
     if (!csb_v22_actor_detail_extend_border(
