@@ -43,4 +43,12 @@ int nexus_v1_scene_bounds_walk_node_render(uint8_t *ram, size_t size, int verifi
     const Nexus_V1_SceneTransform *node, Nexus_V1_SceneBoundsFaceCall call,
     void *context);
 
+/* Render mesh-bearing nodes in traversal order on a private RAM image.
+ * Transforms must be world matrices from scene_node_transforms. The camera
+ * matrix and renderer workspace must already be published. On failure RAM
+ * and processed remain unchanged. Callbacks must only modify staged RAM. */
+int nexus_v1_scene_bounds_walk_render(uint8_t *ram, size_t size, int verified,
+    const Nexus_V1_SceneTransform *nodes, size_t count,
+    Nexus_V1_SceneBoundsFaceCall call, void *context, size_t *processed);
+
 #endif

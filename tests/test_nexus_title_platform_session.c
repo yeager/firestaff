@@ -8,6 +8,8 @@
 #include "nexus_v1_launcher.h"
 #include "nexus_v1_dungeon.h"
 #include "nexus_v1_saturn_position.h"
+#include "nexus_v1_scene_bounds_walk.h"
+#include "nexus_v1_scene_camera.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -15,6 +17,59 @@
 typedef struct {
     int calls, accept, valid;
 } TitleSoundProbe;
+
+/* Observe the retail callback request without implementing its effects. */
+static int observe_bounds_callback(void *context, uint8_t *ram, size_t size,
+    const Nexus_V1_SceneBoundsDispatch *dispatch)
+{
+    size_t *calls = context;
+    if (!ram || size != 0x100000u || !dispatch || dispatch->target != 0x0601484au)
+        return 0;
+    ++*calls;
+    return 1;
+}
+
+static int verify_title_bounds_walk(const uint8_t *high, const uint8_t *dm, size_t dm_size,
+    const int32_t parent[12])
+{
+    Nexus_V1_SceneTransform nodes[256];
+    Nexus_V1_SceneCamera camera;
+    int32_t view[12];
+    uint8_t *scene = malloc(0x100000u), *ordered = malloc(0x100000u);
+    size_t count = 0, processed = 0, calls = 0, ordered_calls = 0, meshes = 0;
+    int ok = 0;
+    if (!scene || !ordered || !nexus_v1_scene_camera_decode(high + 0x9707c, 36, &camera) ||
+        !nexus_v1_scene_camera_transform(&camera, dm, dm_size, parent, view) ||
+        !nexus_v1_scene_node_transforms(high, 0x100000u, 0x06000000u, 0x06049b10u,
+            dm, dm_size, parent, nodes, 256, &count)) goto done;
+    memcpy(scene, high, 0x100000u);
+    for (size_t i = 0; i < 12; ++i) {
+        uint32_t v = (uint32_t)view[i];
+        uint8_t *p = scene + 0x969d4 + 4*i;
+        p[0] = (uint8_t)(v >> 24); p[1] = (uint8_t)(v >> 16);
+        p[2] = (uint8_t)(v >> 8); p[3] = (uint8_t)v;
+    }
+    /* A provisional context exercises the graph and packet work. It does
+     * not establish the original frame's depth bounds or pixel parity. */
+    if (!nexus_v1_scene_depth_begin(scene, 0x100000u, 1) ||
+        !nexus_v1_scene_context_finalize(scene, 0x100000u, 1)) goto done;
+    memcpy(ordered, scene, 0x100000u);
+    for (size_t i = 0; i < count; ++i) {
+        if (!nodes[i].mesh_address) continue;
+        ++meshes;
+        if (!nexus_v1_scene_bounds_walk_node_render(ordered, 0x100000u, 1,
+                &nodes[i], observe_bounds_callback, &ordered_calls)) goto done;
+    }
+    if (!meshes || !nexus_v1_scene_bounds_walk_render(scene, 0x100000u, 1,
+            nodes, count, observe_bounds_callback, &calls, &processed) ||
+        processed != meshes || calls != ordered_calls || memcmp(scene, ordered, 0x100000u))
+        goto done;
+    ok = 1;
+done:
+    free(ordered);
+    free(scene);
+    return ok;
+}
 
 static int title_movement_test(Nexus_TitleScreen *title,
     const Nexus_V1_RetailTitleMenuState *state)
@@ -382,6 +437,10 @@ int main(int argc, char **argv)
             previous_pixels, sizeof(previous_pixels))) goto done;
     if (bootstrapped) {
         const uint8_t *high = title.scene_binding->scene->work_ram_high;
+        if (!verify_title_bounds_walk(high, dm, sizeof(dm), parent)) {
+            fprintf(stderr, "Retail title bounds walk differs\n");
+            goto done;
+        }
         uint32_t first = ((uint32_t)high[0x49b30] << 24) |
             ((uint32_t)high[0x49b31] << 16) | ((uint32_t)high[0x49b32] << 8) | high[0x49b33];
         if (first < 0x06000000u || first > 0x060fffccu ||

@@ -276,6 +276,27 @@ def verify_render_walk(library, ram):
         actual = ctypes.create_string_buffer(bytes(seed), len(seed))
         if walk(actual, len(seed), 1, ctypes.byref(node), reject, None) or actual.raw != seed:
             raise ValueError("Rejected callback changed RAM")
+    scene_walk = function("scene_bounds_walk_render",
+                          [p, z, i, ctypes.POINTER(Node), z, callback, p, ctypes.POINTER(z)])
+    nodes = (Node * 3)(node, Node(), node)
+    expected = ctypes.create_string_buffer(bytes(seed), len(seed))
+    actual = ctypes.create_string_buffer(bytes(seed), len(seed))
+    calls.clear()
+    for item in (nodes[0], nodes[2]):
+        if not walk(expected, len(seed), 1, ctypes.byref(item), record, None):
+            raise ValueError("Repeated node walk failed")
+    expected_calls = calls[:]
+    calls.clear()
+    node_count = z(99)
+    if not scene_walk(actual, len(seed), 1, nodes, 3, record, None, ctypes.byref(node_count)) or \
+            node_count.value != 2 or actual.raw != expected.raw or calls != expected_calls:
+        raise ValueError("Scene bounds walk differs from ordered node walks")
+    nodes[2].mesh ^= 4
+    before = actual.raw
+    node_count.value = 99
+    if scene_walk(actual, len(seed), 1, nodes, 3, record, None, ctypes.byref(node_count)) or \
+            actual.raw != before or node_count.value != 99:
+        raise ValueError("Invalid scene walk changed its output")
     return processed, submitted
 
 

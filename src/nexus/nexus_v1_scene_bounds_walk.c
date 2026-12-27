@@ -112,3 +112,28 @@ int nexus_v1_scene_bounds_walk_node_render(uint8_t *ram, size_t size, int verifi
 {
     return bounds_walk_node(ram, size, verified, node, call, context, 1);
 }
+
+int nexus_v1_scene_bounds_walk_render(uint8_t *ram, size_t size, int verified,
+    const Nexus_V1_SceneTransform *nodes, size_t count,
+    Nexus_V1_SceneBoundsFaceCall call, void *context, size_t *processed)
+{
+    uint8_t *staged;
+    size_t rendered = 0;
+    if (!verified || !ram || size != 0x100000u || (!nodes && count) ||
+        count > 4096u || !processed) return 0;
+    staged = malloc(size);
+    if (!staged) return 0;
+    memcpy(staged, ram, size);
+    for (size_t i = 0; i < count; ++i) {
+        if (!nodes[i].mesh_address) continue;
+        if (!nexus_v1_scene_bounds_walk_node_render(staged, size, 1, &nodes[i], call, context)) {
+            free(staged);
+            return 0;
+        }
+        ++rendered;
+    }
+    memcpy(ram, staged, size);
+    *processed = rendered;
+    free(staged);
+    return 1;
+}
