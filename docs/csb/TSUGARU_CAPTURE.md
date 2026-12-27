@@ -184,3 +184,32 @@ matched 456,960 viewport pixels with zero nonuniform blocks.
 A fifth F31J route reached (15,1), direction 0. All twenty frames
 matched 609,280 viewport pixels with zero nonuniform blocks. This
 route was also checked through the route tool's live save probe.
+
+
+## F31J natural Rockpile encounter
+
+Using the locally owned CSBGAME-JP.DAT save, start at map 0 (13,13),
+facing direction 1. Strafe left twice, move forward once, strafe left
+five times and move forward three times. At (17,6), click the door
+button at (342,197) in a 640×480 Tsugaru capture and wait two seconds.
+Move forward twice and strafe right onto the stairs. The captured RAM
+places the party at map 1 (18,4), direction 2. Click the runes at
+(478,169) and (566,169), then cast at (530,194). The original capture
+after casting shows the Rockpile attack aspect, G606.
+
+The native Modern application also reached map 1 (18,4), direction 2
+and accepted the cast. With a matching local installation, the scripted
+route can be exercised with the following options.
+
+```text
+--game csb --csb-fmtowns-ja --data-dir <fmtowns_iso> --save <CSBGAME-JP.DAT>
+--presentation-mode v22 --width 640 --height 400 --no-music --no-vsync
+--duration 14000 --debug
+--script 'sl,wait20,sl,wait20,up,wait20,sl,wait20,sl,wait20,sl,wait20,sl,wait20,sl,wait20,up,wait20,up,wait20,up,wait20,click:228:104,wait120,up,wait20,up,wait20,sr,wait20,rune1,wait20,rune4,wait20,cast,wait5'
+```
+
+A debugger observed active group 0x1007 member 0 selecting the attack
+aspect in the native run. The two captures were not tick-synchronized.
+They establish a naturally reachable encounter and expose the need for
+attack-specific material review. They do not establish frame parity.
+Original media and captures remain outside Git.
