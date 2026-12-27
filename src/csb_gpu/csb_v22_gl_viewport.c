@@ -4246,7 +4246,14 @@ static int prepare_wide_floor_decals(
         CSB_V22_WideFloorOrnament ornament;
         CSB_V22_WideFloorFootprints footprints;
         if ((raw >> 5) == 0) continue; /* wall faces are handled separately */
-        if ((raw >> 5) != 1 || (raw & 7)) return -1;
+        /* F0172 routes pits and teleporters through the floor sensor
+         * scan, and open fake walls through the corridor case. F0124
+         * explicitly draws ornaments over open pits. Preserve the raw
+         * square for the separate field and pit geometry owners. */
+        int type = raw >> 5;
+        if (!(type == 1 || type == 2 || type == 5 ||
+              (type == 6 && (raw & 4)))) return -1;
+        if (type == 1 && (raw & 7)) return -1;
         if (cell->depth < 1 || cell->depth > 3) continue;
         /* Both F0172 lookups must use the profile's live pose. */
         if (runtime != &profile->runtime) {

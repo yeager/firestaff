@@ -13485,3 +13485,16 @@ exterior exclusion and CPU/shared equality. Five horizontal tint and wall
 decal tests passed, including analytic normal gradients, mirrored screen
 coordinates, both horizontal faces and slope limiting. These tests do not
 establish natural inscription visibility or full live scene parity.
+
+## CSB Modern terrain ornament admission
+
+The wide floor pass now permits source F0172 ornament selection on open
+fake walls, pits and teleporters. Closed pits retain corridor behavior.
+The existing source helpers decide whether footprints are visible over
+an open pit. The renderer retains the raw square for terrain geometry.
+
+F31E/J controlled offscreen tests passed for closed, visible, invisible and
+imaginary open pits, three teleporter states and open fake walls. They
+check CPU/shared equality and reject closed fake walls in the floor pass.
+The previous admission rejected even a closed pit. Natural overlaps and
+live panoramic presentation remain open.
