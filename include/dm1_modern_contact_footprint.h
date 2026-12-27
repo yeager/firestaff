@@ -50,6 +50,7 @@ static inline int dm1_contact_ground_footprint(const Dm1ModernPrimitive *p,
     if(minX>maxX||minZ>maxZ)return 0;
     static const float fx[4]={0,1,0,-1},fz[4]={-1,0,1,0};
     float x=(minX+maxX)*0.5f*scale,z=(minZ+maxZ)*0.5f*scale;
+    if(p->sourceItemMesh && p->sourceItemMirror)x=-x;
     float rx=fmaxf(0.035f,fminf(0.75f,(maxX-minX)*0.70f*scale));
     float rz=fmaxf(0.035f,fminf(0.75f,(maxZ-minZ)*0.70f*scale));
     ground[0]=p->x+fz[facing]*x+fx[facing]*z;

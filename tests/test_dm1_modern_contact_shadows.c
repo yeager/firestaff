@@ -295,6 +295,18 @@ int main(void){
    item.sourceItemFacing=0;
    item.y=-0.5f+(0.5f-lowest/1.8f)*item.height;
    if(!dm1_contact_ground_footprint(&item,&camera,rotated))return 60;
+   /* The source mirror also reflects the footprint's lateral center. */
+   item.sourceItemType=THING_TYPE_ARMOUR;item.sourceItemSubtype=4;
+   asset=dm1_modern_item_import_checked(THING_TYPE_ARMOUR,4);
+   if(!asset)return 63;
+   item.y=-0.5f+0.5f*item.height;
+   if(!dm1_contact_ground_footprint(&item,&camera,g))return 64;
+   item.sourceItemMirror=1;
+   if(!dm1_contact_ground_footprint(&item,&camera,rotated))return 65;
+   float projection=-0.5f/(item.y-0.5f*item.height);
+   float center=camera.x+(item.x-camera.x)*projection;
+   if(fabsf(g[0]+rotated[0]-2.0f*center)>0.0001f ||
+      fabsf(g[1]-rotated[1])>0.0001f)return 66;
    item.sourceItemSubtype=255;
    if(dm1_contact_ground_footprint(&item,&camera,rotated))return 61;
   }

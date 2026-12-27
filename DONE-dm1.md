@@ -11968,3 +11968,11 @@ PC34 leather boots, suede boots, elven boots, Boots of Speed and sandals
 reuse matching Bob-authored CSB geometry. DM1 materials preserve the source
 colors. Raw Thing subtypes and inventory icons gate the model selection.
 The focused mesh test verifies geometry bounds, normals and material variants.
+Original PC34 recruitment and floor-drop tests cover all five variants on CPU
+and OpenGL. Sandals use an overhead projection matching the source view.
+
+## Modern iron helmets
+
+Four PC34 armour identities share G508. The model reuses the Bob-authored CSB
+cap and straps with iron finishes. Raw subtype and inventory icons gate
+selection. Focused CPU/OpenGL tests cover the geometry and source binding.

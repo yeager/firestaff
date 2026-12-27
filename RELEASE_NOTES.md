@@ -19,6 +19,7 @@
   chests with their shared 3D models.
 - Reuse Bob-authored footwear geometry for five source-bound DM1 armour
   variants with distinct leather and metal finishes.
+- Render the four PC34 iron helmet identities with shared Bob geometry.
 
 - Add soft torch shadows from grounded actor proxies onto Modern
   dungeon floors, including elevated actors.
