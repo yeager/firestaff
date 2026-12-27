@@ -455,7 +455,9 @@ static const char display_fragment_source[] =
     "uniform sampler2D motion_map,scene_depth,bloom_scene;"
     "uniform float exposure,bloom_strength,motion_blur_strength,history_ready,contact_occlusion_strength;"
     "uniform float dof_strength,dof_focus_depth;"
+    "uniform vec4 dof_projection_z;uniform float dof_pixels_per_unit;"
     "uniform vec2 jitter_delta_uv;\n"
+#include "csb_v22_dof_glsl.inc"
     "void main(){vec2 sample_uv=vec2(uv.x,1.0-uv.y);"
     "vec3 radiance=texture(hdr_scene,sample_uv).rgb;\n"
     "if(motion_blur_strength>0.0&&history_ready>0.5){"
@@ -473,24 +475,28 @@ static const char display_fragment_source[] =
     "abs(texture(scene_depth,p).r-center_depth)<0.0025){"
     "total+=texture(hdr_scene,p).rgb;count+=1.0;}}"
     "radiance=total/count;}}}\n"
-    /* Gather only a small depth-compatible disc. The in-focus band keeps
-     * creature eyes crisp and the depth test prevents foreground bleed. */
+    /* Gather a depth-compatible disc using a bounded thin-lens
+     * approximation. The focus is the visible upper-body proxy. */
     "if(dof_strength>0.0&&dof_focus_depth>=0.0){"
     "float depth=texture(scene_depth,sample_uv).r;"
-    "float delta=depth-dof_focus_depth;"
-    "float coc=smoothstep(0.003,0.040,abs(delta))*"
-    "(delta<0.0?0.35:1.0)*dof_strength;"
-    "if(coc>0.01){vec2 px=1.0/vec2(textureSize(scene_depth,0));"
-    "float radius=min(12.0,max(2.0,float(textureSize(scene_depth,0).y)/90.0))*coc;"
+    "float distance_to_eye=dof_distance(depth,dof_projection_z);"
+    "float focus=dof_distance(dof_focus_depth,dof_projection_z);"
+    "float radius=min(24.0,dof_radius(distance_to_eye,focus,"
+    "dof_pixels_per_unit,dof_strength));"
+    /* Stable subpixel radii avoid ambiguous nearest-depth taps at
+     * texel boundaries across GL contexts. */
+    "radius=floor(radius*16.0+0.5)/16.0;"
+    "if(radius>0.75){vec2 px=1.0/vec2(textureSize(scene_depth,0));"
     "vec2 taps[8]=vec2[8](vec2(1,0),vec2(-1,0),vec2(0,1),vec2(0,-1),"
     "vec2(0.5,0.5),vec2(-0.5,0.5),vec2(0.5,-0.5),vec2(-0.5,-0.5));"
     "vec3 sum=radiance*2.0;float weight=2.0;"
     "for(int k=0;k<8;k++){vec2 p=sample_uv+taps[k]*px*radius;"
     "if(all(greaterThanEqual(p,vec2(0.0)))&&all(lessThanEqual(p,vec2(1.0)))){"
-    "float sd=texture(scene_depth,p).r;"
+    /* Resolve exact texel-edge ties consistently. */
+    "float sd=texture(scene_depth,p+px*0.001).r;"
     "float w=1.0-smoothstep(0.0015,0.006,abs(sd-depth));"
     "sum+=texture(hdr_scene,p).rgb*w;weight+=w;}}"
-    "radiance=sum/weight;}}\n"
+    "radiance=mix(radiance,sum/weight,smoothstep(0.75,1.5,radius));}}\n"
     "if(contact_occlusion_strength>0.0){"
     "float center=texture(scene_depth,sample_uv).r;"
     "float scale=max(fwidth(center),0.00005);"
@@ -2443,6 +2449,11 @@ static int draw_internal(
                     state->depth_of_field_strength);
         glUniform1f(glGetUniformLocation(state->display_program, "dof_focus_depth"),
                     focus);
+        glUniform4f(glGetUniformLocation(state->display_program, "dof_projection_z"),
+                    view_projection[10], view_projection[14],
+                    view_projection[11], view_projection[15]);
+        glUniform1f(glGetUniformLocation(state->display_program, "dof_pixels_per_unit"),
+                    0.5f * state->scene_height * fabsf(view_projection[5]));
     }
     glUniform1f(glGetUniformLocation(state->display_program,
                                     "history_ready"),

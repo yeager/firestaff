@@ -1,0 +1,116 @@
+/* Check production depth reconstruction and thin-lens radius on the GPU. */
+#include <SDL3/SDL.h>
+#define GL_GLEXT_PROTOTYPES
+#include <GL/gl.h>
+#include <GL/glext.h>
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+
+static const char fragment[] =
+    "#version 330 core\n"
+    "uniform vec4 projection_z;uniform float depth,focus,scale,strength;out vec4 color;\n"
+#include "../src/csb_gpu/csb_v22_dof_glsl.inc"
+    "void main(){float d=dof_distance(depth,projection_z);"
+    "float f=dof_distance(focus,projection_z);"
+    "color=vec4(d,f,dof_radius(d,f,scale,strength),1.0); }\n";
+static const char vertex[] =
+    "#version 330 core\n"
+    "void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);"
+    "gl_Position=vec4(p*2.0-1.0,0,1);}\n";
+
+static GLuint compile(GLenum type, const char *source)
+{
+    GLuint shader=glCreateShader(type);
+    GLint ok=0;
+    glShaderSource(shader,1,&source,NULL);
+    glCompileShader(shader);
+    glGetShaderiv(shader,GL_COMPILE_STATUS,&ok);
+    if (!ok) {
+        char log[2048];
+        glGetShaderInfoLog(shader,sizeof(log),NULL,log);
+        fprintf(stderr,"%s\n",log);
+        glDeleteShader(shader);
+        return 0;
+    }
+    return shader;
+}
+
+static double smith(double c, double a2)
+{
+    return 2*c/(c+sqrt(a2+(1-a2)*c*c));
+}
+
+int main(void)
+{
+    static const float cases[][3]={{0.1f,0.5f,0.65f},{0.5f,0.5f,1},
+        {2,0.5f,0.65f},{10,2,1},{0.25f,4,0.3f},{4,4,0},{1,2,0}};
+    /* OpenGL perspective with two different near/far ranges. */
+    static const float planes[][2]={{0.05f,10.0f},{0.1f,100.0f}};
+    SDL_Window *window=NULL;
+    SDL_GLContext context=NULL;
+    GLuint vs=0,fs=0,program=0,vao=0,fbo=0,texture=0;
+    GLint linked=0;
+    int result=1;
+    if (!SDL_Init(SDL_INIT_VIDEO) ||
+        !SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION,3) ||
+        !SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION,3) ||
+        !SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK,SDL_GL_CONTEXT_PROFILE_CORE) ||
+        !(window=SDL_CreateWindow("CSB depth of field",16,16,SDL_WINDOW_OPENGL|SDL_WINDOW_HIDDEN)) ||
+        !(context=SDL_GL_CreateContext(window))) {
+        result=77;
+        goto cleanup;
+    }
+    vs=compile(GL_VERTEX_SHADER,vertex);
+    fs=compile(GL_FRAGMENT_SHADER,fragment);
+    if (!vs || !fs) goto cleanup;
+    program=glCreateProgram();
+    glAttachShader(program,vs); glAttachShader(program,fs);
+    glLinkProgram(program); glGetProgramiv(program,GL_LINK_STATUS,&linked);
+    if (!linked) goto cleanup;
+    glGenTextures(1,&texture); glBindTexture(GL_TEXTURE_2D,texture);
+    glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA32F,1,1,0,GL_RGBA,GL_FLOAT,NULL);
+    glGenFramebuffers(1,&fbo); glBindFramebuffer(GL_FRAMEBUFFER,fbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,GL_TEXTURE_2D,texture,0);
+    if (glCheckFramebufferStatus(GL_FRAMEBUFFER)!=GL_FRAMEBUFFER_COMPLETE) goto cleanup;
+    glGenVertexArrays(1,&vao); glBindVertexArray(vao);
+    glViewport(0,0,1,1); glUseProgram(program);
+    for (unsigned p=0;p<sizeof(planes)/sizeof(planes[0]);++p) {
+        double n=planes[p][0], far=planes[p][1];
+        float a=(float)((far+n)/(n-far)), b=(float)(2*far*n/(n-far));
+        for (unsigned i=0;i<sizeof(cases)/sizeof(cases[0]);++i) {
+            double d=cases[i][0], f=cases[i][1], strength=cases[i][2];
+            float depth=(float)(((-a*d+b)/d+1)*0.5);
+            float focus=(float)(((-a*f+b)/f+1)*0.5);
+            double radius=540*0.04*strength*fabs(1/d-1/f)/(1-0.025/f);
+            float pixel[4]={0};
+            glUniform4f(glGetUniformLocation(program,"projection_z"),a,b,-1,0);
+            glUniform1f(glGetUniformLocation(program,"depth"),depth);
+            glUniform1f(glGetUniformLocation(program,"focus"),focus);
+            glUniform1f(glGetUniformLocation(program,"scale"),540);
+            glUniform1f(glGetUniformLocation(program,"strength"),(float)strength);
+            glDrawArrays(GL_TRIANGLES,0,3);
+            glReadPixels(0,0,1,1,GL_RGBA,GL_FLOAT,pixel);
+            if (glGetError()!=GL_NO_ERROR || !isfinite(pixel[0]) ||
+                !isfinite(pixel[1]) || !isfinite(pixel[2]) ||
+                fabs(pixel[0]-d)>0.001 || fabs(pixel[1]-f)>0.001 ||
+                fabs(pixel[2]-radius)>0.001) {
+                fprintf(stderr,"DOF case %u/%u: got %.6f %.6f %.6f expected %.6f %.6f %.6f\n",
+                        p,i,pixel[0],pixel[1],pixel[2],d,f,radius);
+                goto cleanup;
+            }
+        }
+    }
+    puts("CSB DOF GLSL: perspective distances and thin-lens radii passed");
+    result=0;
+cleanup:
+    if (context) {
+        glDeleteVertexArrays(1,&vao); glDeleteFramebuffers(1,&fbo);
+        glDeleteTextures(1,&texture); glDeleteProgram(program);
+        glDeleteShader(vs); glDeleteShader(fs);
+        SDL_GL_DestroyContext(context);
+    }
+    if (window) SDL_DestroyWindow(window);
+    SDL_Quit();
+    return result;
+}

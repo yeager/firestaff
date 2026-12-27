@@ -12808,3 +12808,16 @@ F31E/J tests decode original graphics 501, 567, 579 and 566 and inject
 potion candidates at original group locations. The initial dungeons
 contain no floor potion records, so natural encounters remain unverified.
 The adapter is not yet connected to the active presenter.
+
+## CSB Modern perspective depth of field
+
+The display pass reconstructs camera-axis distance from the supplied
+perspective projection and uses a bounded thin-lens circle of confusion.
+The focus proxy remains the nearest visible creature's upper body.
+A smooth onset and subpixel radius quantization stabilize depth gathers.
+
+The GPU equation test covers two near/far ranges and foreground, focused
+and distant samples. F31E/J full GL probes pass, including disabled and
+no-subject comparisons. Cross-context exact comparison initially exposed
+a one-pixel difference before the depth-tap tie handling was added.
+Eye anchors and interactive motion review remain open.
