@@ -4862,3 +4862,13 @@ changes its persistent party map for this hero-only handler. The DOS save
 fixture injects an off-map indicator and checks the second hero's flag and
 unchanged party coordinates and direction. Restoring the previous handler
 fails the fixture. The injected timer does not prove a natural combat hit.
+
+## Resurrection timers preserve the party pose
+
+The source uses the timer map explicitly for altar and cloud records and
+restores the party map after processing (SKULLWIN/c_tim_proc.cpp:39-125,
+3995-4008). The runtime no longer overwrites the persistent party location
+while handling a resurrection timer. The DOS save fixture seeds a defeated
+second hero and checks phase-zero HP and the unchanged party pose. Restoring
+the previous handler fails the fixture. Natural altar interaction and
+off-map phase-one and phase-two record effects remain unverified.

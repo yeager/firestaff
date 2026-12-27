@@ -89,7 +89,8 @@ static int check_case(const char *archive, int mode)
     if (mode == 3) {
         candidate->party.hero[0].ench_power = 10;
         candidate->party.hero[1].heroflag &= (uint16_t)~0x0800u;
-        if (candidate->party.hero[1].curHP <= 0) goto done;
+        if (candidate->party.hero[1].maxHP <= 0) goto done;
+        candidate->party.hero[1].curHP = 0;
     }
     stage = 3;
     if (!dm2_v1_boot_commit_sksave_resume_session(launch.profile)) goto done;
@@ -103,6 +104,11 @@ static int check_case(const char *archive, int mode)
         indicator.type = DM2_V1_TIMER_PROCESS_0C;
         indicator.actor = 1u;
         if (dm2_v1_runtime_allocate_source_timer(&indicator, NULL) !=
+            DM2_V1_SOURCE_TIMER_OK) goto done;
+        DM2_V1_SourceTimer resurrection = enchant;
+        resurrection.type = DM2_V1_TIMER_RESURRECTION;
+        resurrection.actor = 1u;
+        if (dm2_v1_runtime_allocate_source_timer(&resurrection, NULL) !=
             DM2_V1_SOURCE_TIMER_OK) goto done;
         DM2_V1_SourceTimer power = enchant;
         power.type = DM2_V1_TIMER_ENCH_POWER;
@@ -222,14 +228,15 @@ static int check_case(const char *archive, int mode)
             int hp_before_tick = after.cur_hp;
             uint8_t countdown_before, countdown_after;
             int16_t light_before = dm2_v1_runtime_test_get_light();
-            DM2_V1_RuntimeSourceHeroStateReceipt second_hero;
+            DM2_V1_RuntimeSourceHeroStateReceipt second_hero, second_before;
             int map_after, x_after, y_after, dir_after;
             size_t count;
             if (!dm2_v1_runtime_get_party_pose(
                     &party_map, &party_x, &party_y, &party_dir) ||
                 party_map == (candidate->source_party_map == 0 ? 1 : 0))
                 goto done;
-            if (!dm2_v1_runtime_get_hero_ench_countdown(&countdown_before)) goto done;
+            if (!dm2_v1_runtime_get_source_hero_state(1, &second_before) ||
+                !dm2_v1_runtime_get_hero_ench_countdown(&countdown_before)) goto done;
             dm2_v1_runtime_tick();
             if (!dm2_v1_runtime_get_hero_ench_countdown(&countdown_after) ||
                 countdown_after != (uint8_t)(countdown_before - 1u) ||
@@ -241,6 +248,11 @@ static int check_case(const char *archive, int mode)
                 y_after != party_y || dir_after != party_dir ||
                 !dm2_v1_runtime_get_source_hero_state(1, &second_hero) ||
                 !(second_hero.heroflag & 0x0800u) ||
+                !(second_hero.heroflag & 0x4000u) ||
+                second_hero.max_hp !=
+                    (second_before.max_hp - second_before.max_hp / 64 - 1 < 25
+                         ? 25 : second_before.max_hp - second_before.max_hp / 64 - 1) ||
+                second_hero.cur_hp != second_hero.max_hp / 2 ||
                 after.ench_power != 7 ||
                 after.poison != 1 || after.poisoned != 1 ||
                 after.cur_hp != hp_before_tick - 1 ||

@@ -13963,7 +13963,6 @@ static int dm2_runtime_resurrection_timer(void *user,
                                           DM2_V1_ProceedTimersReceipt *receipt) {
     DM2_V1_RuntimeState *rt = (DM2_V1_RuntimeState *)user;
     DM2_V1_DungeonData *dungeon;
-    DM2_V1_GameState *game;
     DM2_V1_Hero *hero;
     int map;
     int hero_index;
@@ -14003,17 +14002,9 @@ static int dm2_runtime_resurrection_timer(void *user,
         return 1;
     }
 
-    /* DM2_PROCEED_TIMERS changes to the timer's map before entering any
-     * resurrection phase, including the altar-record phase. */
-    game = (DM2_V1_GameState *)rt->boot->dm2_state;
-    if (rt->dungeon_level != map) {
-        game->current_level = map;
-        game->outdoor = dm2_v1_dungeon_is_outdoor(dungeon, map);
-        rt->dungeon_level = map;
-        rt->outdoor = game->outdoor;
-        dm2_runtime_refresh_map_transition_context(rt);
-    }
-
+    /* The timer's map is used explicitly for altar and cloud records.
+     * The source scheduler restores the party map after processing.
+     * Keep the persistent party pose unchanged throughout this operation. */
     if (phase == 2u) {
         int direction;
         int16_t head;
