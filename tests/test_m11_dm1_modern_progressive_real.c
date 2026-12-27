@@ -262,7 +262,8 @@ static int lateral_display_check(M11_GameViewState *view,const Dm1ModernScene *s
     const Dm1ModernCamera *camera,uint8_t *rgba,unsigned char *tile)
 {
     static const int sizes[][3]={
-        {3840,2160,0},{3840,1080,6},{5120,1440,8},{7680,2160,11}
+        {3840,2160,11},{3840,1080,6},{5120,1440,8},
+        {2560,1080,6},{7680,2160,11}
     };
     for(unsigned n=0;n<sizeof(sizes)/sizeof(sizes[0]);n++){
         int w=sizes[n][0],h=sizes[n][1],scale=sizes[n][2];
@@ -284,7 +285,7 @@ static int lateral_display_check(M11_GameViewState *view,const Dm1ModernScene *s
                lateralCalls!=calls+1)return 0;
             /* An unsupported square must invalidate even an exact cache hit. */
             unsigned char saved=*tile;
-            *tile=(unsigned char)((saved&31u)|(DUNGEON_ELEMENT_PIT<<5));
+            *tile=(unsigned char)((saved&31u)|(DUNGEON_ELEMENT_PIT<<5)|8u);
             int rejected=!M11_Dm1ModernQueueLateral(view,scene,camera,1.0f);
             *tile=saved;
             if(!rejected || lateralCalls!=calls+1)return 0;
@@ -304,7 +305,7 @@ static int lateral_display_check(M11_GameViewState *view,const Dm1ModernScene *s
             lateralFail=0;
             if(!ok)return 0;
         }
-        if(scale==11){
+        if(w==7680){
             /* Fail every GPU target. Only 4x may allocate CPU buffers.
              * A new exposure must not retry the rejected larger targets. */
             lateralFail=1;lateralAttempts=0;

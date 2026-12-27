@@ -1,7 +1,36 @@
 #include "dm1_modern_scene_default.h"
 #include "dm1_modern_dynamic_scale.h"
+#include "dm1_modern_lateral_layout.h"
 #include <stdint.h>
 #include <string.h>
+
+static int lateral_layout_check(void)
+{
+    Dm1LateralLayout l;
+    if(dm1_modern_lateral_drawable(1600,1000) ||
+       !dm1_modern_lateral_drawable(2560,1080))return 0;
+    if(!dm1_modern_lateral_layout(2560,1080,416,0,1728,1080,
+                                  712,200,196,516,&l))return 0;
+    if(l.destination[0].x!=0 || l.destination[0].w!=416 ||
+       l.destination[1].x!=2144 || l.destination[1].w!=416 ||
+       l.source[0].x<118 || l.source[0].x>120 ||
+       l.source[0].x+l.source[0].w!=196 || l.source[1].x!=516 ||
+       l.source[1].w!=l.source[0].w)return 0;
+    if(!dm1_modern_lateral_layout(3840,2160,192,0,3456,2160,
+                                  712,200,196,516,&l) ||
+       l.destination[0].w!=192 || l.source[0].w>=18)return 0;
+    if(!dm1_modern_lateral_layout(7680,2160,2112,0,3456,2160,
+                                  712,200,196,516,&l) ||
+       l.source[0].x!=0 || l.source[0].w!=196 || l.source[1].w!=196)return 0;
+    if(!dm1_modern_lateral_layout(8192,2160,2368,0,3456,2160,
+                                  712,200,196,516,&l) ||
+       l.destination[0].x!=256 || l.destination[1].x+l.destination[1].w!=7936)
+        return 0;
+    return !dm1_modern_lateral_layout(1600,1000,0,0,1600,1000,
+                                       712,200,196,516,&l) &&
+           !dm1_modern_lateral_layout(2560,1080,416,1,1728,1080,
+                                       712,200,196,516,&l);
+}
 
 static int repeated_rows_check(void)
 {
@@ -137,5 +166,6 @@ int main(void)
        dm1_modern_motion_blur_strength("0.5x")!=0.20f)return 23;
     if(!repeated_rows_check())return 24;
     if(!lateral_scale_check())return 25;
+    if(!lateral_layout_check())return 26;
     return 0;
 }

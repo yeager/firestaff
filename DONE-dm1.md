@@ -1,3 +1,11 @@
+## Modern intermediate ultrawide layouts
+
+With 32:9 selected, the side presenter crops its 32:9 world view to fit
+intermediate drawable widths without stretching the image. Focused layout
+and SDL dummy readback tests cover 16:9, 21:9 and 32:9 dimensions. Scene
+eligibility still uses the full 32:9 visibility check, so some narrower
+views can fall back to the central canvas unnecessarily.
+
 ## Modern Mummy anatomy and linen
 
 The existing realistic Tripo body now carries ten modeled Bob linen

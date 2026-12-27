@@ -11,6 +11,7 @@
  */
 
 #include "render_sdl_m11.h"
+#include "dm1_modern_lateral_layout.h"
 #include "m11_rgba_overlay.h"
 #include "firestaff_version.h"
 #include <stdio.h>
@@ -1943,7 +1944,7 @@ int M11_Render_Dm1LateralRequested(void)
         g_state.displayAspectMode != M11_DISPLAY_ASPECT_32_9 ||
         g_state.presentationFillWindow || g_state.presentationFitWindow ||
         !M11_Render_GetWindowAndDrawableSize(&ww,&wh,&dw,&dh)) return 0;
-    return (int64_t)dw * 9 >= (int64_t)dh * 32;
+    return dm1_modern_lateral_drawable(dw,dh);
 }
 
 void M11_Render_ClearDm1Lateral(void)
@@ -2012,30 +2013,23 @@ int M11_Render_QueueDm1LateralRGBA(const uint8_t *rgba,int width,int height,
 static int m11_draw_dm1_lateral(int centerX,int centerY,int centerW,int centerH)
 {
 #if SDL_VERSION_ATLEAST(3, 0, 0)
-    int outerX,outerY,outerW,outerH,ww,wh,dw,dh;
+    int ww,wh,dw,dh;
     SDL_FRect src,dst;
+    Dm1LateralLayout layout;
     int left=g_state.dm1LateralCenterX;
     int right=left+g_state.dm1LateralCenterW;
     if (!g_state.dm1LateralPending) return 1;
     g_state.dm1LateralPending=0;
     if (!g_state.dm1LateralTexture || !M11_Render_Dm1LateralRequested()) return 1;
     if (!M11_Render_GetWindowAndDrawableSize(&ww,&wh,&dw,&dh) ||
-        M11_Render_ComputeFillWindowPresentationRect(
-            dw,dh,&outerX,&outerY,&outerW,&outerH) != M11_RENDER_OK) return 1;
-    /* The central canvas is fitted to the same full-height 32:9 desktop.
-     * Its source coordinates and pointer transform remain unchanged. */
-    outerW=(int)(((int64_t)outerH*32)/9);
-    outerX=(dw-outerW)/2;
-    if (outerW > dw || centerY != outerY || centerH != outerH ||
-        centerX <= outerX || centerX+centerW >= outerX+outerW) return 1;
-    src=(SDL_FRect){0,0,(float)left,(float)g_state.dm1LateralH};
-    dst=(SDL_FRect){(float)outerX,(float)outerY,(float)(centerX-outerX),(float)outerH};
-    if (!SDL_RenderTexture(g_state.renderer,g_state.dm1LateralTexture,&src,&dst)) return 0;
-    src=(SDL_FRect){(float)right,0,(float)(g_state.dm1LateralW-right),
-                   (float)g_state.dm1LateralH};
-    dst=(SDL_FRect){(float)(centerX+centerW),(float)outerY,
-        (float)(outerX+outerW-centerX-centerW),(float)outerH};
-    if (!SDL_RenderTexture(g_state.renderer,g_state.dm1LateralTexture,&src,&dst)) return 0;
+        !dm1_modern_lateral_layout(dw,dh,centerX,centerY,centerW,centerH,
+            g_state.dm1LateralW,g_state.dm1LateralH,left,right,&layout)) return 1;
+    for (int i=0;i<2;i++) {
+        Dm1LateralRect s=layout.source[i],d=layout.destination[i];
+        src=(SDL_FRect){s.x,s.y,s.w,s.h};
+        dst=(SDL_FRect){d.x,d.y,d.w,d.h};
+        if (!SDL_RenderTexture(g_state.renderer,g_state.dm1LateralTexture,&src,&dst)) return 0;
+    }
 #else
     (void)centerX;(void)centerY;(void)centerW;(void)centerH;
 #endif

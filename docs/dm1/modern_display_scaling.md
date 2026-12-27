@@ -2,8 +2,9 @@
 
 ## Display setup
 
-Select Modern for DM1 in the launcher. For a 32:9 display, also select
-`32:9` as the display aspect. Windowed sizes can be requested with
+Select Modern for DM1 in the launcher. Select `32:9` as the display aspect
+to enable the extended world view on widescreen and ultrawide displays,
+including 16:9 and 21:9. Windowed sizes can be requested with
 `firestaff --width 3840 --height 2160` or, for a 4K-height ultrawide,
 `firestaff --width 7680 --height 2160`. The latter requires a display and
 GPU that support that drawable size. Window and drawable sizes can differ

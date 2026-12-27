@@ -1,6 +1,9 @@
 # Modern DM1 ultrawide presentation
 
-The optional 32:9 Modern presentation retains the original central viewport,
+The optional 32:9 Modern presentation also supports intermediate drawable
+ratios above 8:5. It crops the outer edges of the 32:9 world view without
+stretching the projection. Displays wider than 32:9 retain outer bars.
+It retains the original central viewport,
 HUD and input mapping. Separate world-only bands are drawn on either side.
 A source-map ray walk accepts ordinary corridors with one reviewed floor
 item, one verified group, one hidden wall fitting, one bare closed

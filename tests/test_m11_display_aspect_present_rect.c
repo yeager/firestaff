@@ -284,6 +284,45 @@ static void check_wide_window_limits(void)
     M11_Render_Shutdown();
 }
 
+static void check_intermediate_modern_lateral(void)
+{
+#if SDL_VERSION_ATLEAST(3, 0, 0)
+    static uint8_t sides[712*200*4],center[1280*800*4];
+    SDL_Surface *surface=NULL;
+    if(M11_Render_Init(2560,1080,M11_SCALE_FIT)!=M11_RENDER_OK)return;
+    const char *driver=SDL_GetCurrentVideoDriver();
+    if(!driver || strcmp(driver,"dummy"))goto done;
+    for(int y=0;y<200;y++)for(int x=0;x<712;x++){
+        uint8_t *p=sides+(y*712+x)*4;
+        p[0]=(uint8_t)(x/3);p[1]=40;p[2]=80;p[3]=255;
+    }
+    for(size_t i=0;i<sizeof(center);i+=4){
+        center[i]=12;center[i+1]=13;center[i+2]=14;center[i+3]=255;
+    }
+    CHECK(M11_Render_SetDisplayAspectMode(M11_DISPLAY_ASPECT_32_9)==M11_RENDER_OK);
+    M11_Render_SetDm1ModernCanvasFit(1);
+    CHECK(M11_Render_Dm1LateralRequested());
+    CHECK(M11_Render_QueueDm1LateralRGBA(sides,712,200,196,320,1));
+    CHECK(M11_Render_PresentRGBA(center,1280,800)==M11_RENDER_OK);
+    surface=SDL_RenderReadPixels(M11_Render_GetRenderer(),NULL);
+    CHECK(surface!=NULL);
+    if(surface){
+        static const int samples[][2]={{0,39},{415,65},{416,12},{2143,12},{2144,172},{2559,197}};
+        for(unsigned i=0;i<sizeof(samples)/sizeof(samples[0]);i++){
+            uint8_t r=0,g=0,b=0,a=0;
+            CHECK(SDL_ReadSurfacePixel(surface,samples[i][0],540,&r,&g,&b,&a));
+            CHECK(abs((int)r-samples[i][1])<=2 && a==255);
+            if(samples[i][1]==12)CHECK(g==13 && b==14);
+            else CHECK(g==40 && b==80);
+        }
+        SDL_DestroySurface(surface);
+    }
+done:
+    M11_Render_SetDm1ModernCanvasFit(0);
+    M11_Render_Shutdown();
+#endif
+}
+
 static void check_map_edges(int windowW,
                             int windowH,
                             int scaleMode,
@@ -2053,6 +2092,7 @@ int main(void) {
     check_ultrawide_startup_progress_fit();
     check_modern_high_resolution_mapping();
     check_wide_window_limits();
+    check_intermediate_modern_lateral();
     check_modern_ultrawide_policy();
     check_rgba_canvas_ownership();
     check_modern_active_mapping();
