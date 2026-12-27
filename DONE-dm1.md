@@ -12801,6 +12801,23 @@ mask with the original opaque pixels at 4× scale, the mean
 intersection over union improved from 0.376 to 0.535. The clipped
 D1L view has the lowest overlap at 0.446.
 
+## Modern PC34 Robe and Fine Robe leg slots
+
+The [Bob skirt](tools/bob/README.md#pc34-g523-robe-skirts) replaces
+G523 on the floor for armour subtypes 6 and 8. The PC34 media test
+recruited ELIJA, took his 0x5809 from the leg slot and picked up
+0x9872 from beneath 0x9871 on map 2 in a separate run. Controlled
+camera positions and native inputs covered both near drops for each
+skirt. The original pile in cell 2 stayed indexed. A stale decoded
+subtype blocked substitution even between the two skirt rows.
+
+Each Hall drop retained all 638 indexed samples. With the PC34 odd-cell
+shift applied at x=36 and x=123, the CPU and GL
+material masks matched at 896 × 544, with 10,151 pixels on the left
+and 10,231 on the right. Their intersections with the 4× source mask
+covered 78.3% and 78.7% of the respective unions. The inventory icons,
+torso models and Silk Shirt remain separate.
+
 ## Modern PC34 Leather Pants floor model
 
 CPU and GL verified STAMM’s Leather Pants in both near cells at a

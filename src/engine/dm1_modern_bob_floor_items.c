@@ -10,6 +10,7 @@ typedef struct { float p[3],n[3]; unsigned char mat; } BobItemPoint;
 #include "dm1_modern_leg_plate_mesh.inc"
 #include "dm1_modern_elven_garment_mesh.inc"
 #include "dm1_modern_silk_shirt_mesh.inc"
+#include "dm1_modern_robe_skirt_mesh.inc"
 #include "dm1_modern_leather_pants_mesh.inc"
 #include "dm1_modern_floor_sandals_mesh.inc"
 #include "dm1_modern_leg_mail_mesh.inc"
@@ -153,6 +154,31 @@ const DM1ModernItemImport *dm1_modern_silk_shirt_import(void)
         DM1ModernCreatureVertex *v=mesh.vertices+i;
         surfaces[i].u=v->u=0.5f+v->x/64.0f;
         surfaces[i].v=v->v=0.5f+v->z/26.2f;
+    }
+    return &asset;
+}
+
+/* ReDMCSB DUNGEON.C G0237:156,158. Both G523 leg slots have
+ * the same folded silhouette and trim. Keep icons 83 and 84 indexed. */
+const DM1ModernItemImport *dm1_modern_robe_skirt_import(void)
+{
+    static const DM1ModernCreatureMaterial finishes[]={
+        {{0.812f,0.805f,0.784f},0.82f,0.0f,{0}},
+        {{0.0f,0.708f,0.708f},0.65f,0.0f,{0}}
+    };
+    static DM1ModernCreatureMesh mesh;
+    static DM1ModernCreatureSurface surfaces[COUNT(robe_skirt_vertices)];
+    static DM1ModernItemImport asset;
+    if(asset.rest)return &asset;
+    if(!build_item(robe_skirt_vertices,COUNT(robe_skirt_vertices),
+        robe_skirt_indices,COUNT(robe_skirt_indices),finishes,COUNT(finishes),
+        -0.045060f,-1.793165f,7.128981f,&mesh,surfaces,&asset))return NULL;
+    for(unsigned i=0;i<mesh.vertexCount;i++){
+        DM1ModernCreatureVertex *v=mesh.vertices+i;
+        /* Bias the weave by 30 degrees. The 40 by 16 thread pattern
+         * repeats at the same spacing along both fabric axes. */
+        surfaces[i].u=v->u=0.5f+(0.8660254f*v->x+0.5f*v->z)/48.0f;
+        surfaces[i].v=v->v=0.5f+(0.8660254f*v->z-0.5f*v->x)/19.2f;
     }
     return &asset;
 }

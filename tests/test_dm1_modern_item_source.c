@@ -252,7 +252,7 @@ int main(void)
   }
   things.armours=NULL;things.armourCount=0;
  }
- /* G523 also serves trousers, capes and other shirts. Only the two
+ /* G523 also serves trousers, the tabard and other shirts. Only the two
   * robe-body rows share this geometry. */
  {
   struct DungeonArmour_Compat armour[1]={{0}};
@@ -276,11 +276,41 @@ int main(void)
   const unsigned other[]={6,8,10,11,21,22};
   for(unsigned n=0;n<sizeof(other)/sizeof(other[0]);n++)
    if(dm1_modern_item_import(THING_TYPE_ARMOUR,other[n]))return 1;
+  /* The two skirts share one folded model, but must never accept
+   * each other's raw record or one of the torso rows. */
+  const DM1ModernItemImport *skirt=dm1_modern_floor_item_import_checked(THING_TYPE_ARMOUR,6);
+  if(!skirt||skirt->rest==base->rest||skirt!=dm1_modern_floor_item_import_checked(THING_TYPE_ARMOUR,8))
+   return 1;
+  for(unsigned v=6;v<=8;v+=2){
+   armour[0].type=raw[2]=v;
+   if(!dm1_modern_item_identity(&things,robe,523,&type,&sub)||type!=THING_TYPE_ARMOUR||sub!=v||
+      dm1_v1_dungeon_get_object_icon_index_pc34(&things,robe,0)!=(v==6?83:84)||
+      dm1_modern_item_identity(&things,robe,522,&type,&sub))return 1;
+   raw[2]=v==6?8:6;
+   if(dm1_modern_item_identity(&things,robe,523,&type,&sub))return 1;
+   raw[2]=v-1;
+   if(dm1_modern_item_identity(&things,robe,523,&type,&sub))return 1;
+   for(int mirror=0;mirror<2;mirror++){
+    M11_Dm1FloorItemHostPresentationReceipt r={0};
+    Dm1ModernPrimitive p={0};
+    r.graphicsId=523;r.assetWidth=64;r.assetHeight=16;r.sourceMirrored=mirror;
+    r.sourceZone=2500;p.height=16;
+    dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_ARMOUR,v,2);
+    if(!p.sourceItemMesh||p.sourceItemMirror!=mirror||p.height!=10||p.y!=1.75f||
+       p.previousY!=p.y||dm1_modern_item_pose(&p)!=skirt)return 1;
+    r.sourceZone=2900;
+    dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_ARMOUR,v,2);
+    if(p.sourceItemMesh)return 1;
+    r.sourceZone=2500;r.assetWidth=63;
+    dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_ARMOUR,v,2);
+    if(p.sourceItemMesh)return 1;
+   }
+  }
   /* The folded Silk Shirt is floor-only. Icon 70 and the two
    * robe imports remain separate even though all three use G523. */
   armour[0].type=raw[2]=10;
   const DM1ModernItemImport *shirt=dm1_modern_floor_item_import_checked(THING_TYPE_ARMOUR,10);
-  if(!shirt || shirt->rest==base->rest || dm1_modern_item_import_checked(THING_TYPE_ARMOUR,10) ||
+  if(!shirt || shirt->rest==skirt->rest || shirt->rest==base->rest || dm1_modern_item_import_checked(THING_TYPE_ARMOUR,10) ||
      !dm1_modern_item_identity(&things,robe,523,&type,&sub) || sub!=10 || type!=THING_TYPE_ARMOUR ||
      dm1_modern_item_identity(&things,robe,506,&type,&sub))return 1;
   raw[2]=5;

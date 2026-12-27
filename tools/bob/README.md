@@ -88,6 +88,26 @@ python3 -B tools/bob/export_dm1_leather_pants.py \
     --output src/engine/dm1_modern_leather_pants_mesh.inc
 ```
 
+## PC34 G523 robe skirts
+
+DUNGEON.C G0237 lines 156 and 158 identify the leg slots for the
+Robe and Fine Robe by their separate icons 83 and 84. Both use the
+same pale 64 × 16 floor graphic. The CSB robe has sleeves and a
+collar, so it remains the model for the two torso slots. This DM1
+adaptation of the Silk Shirt floor profile has an open waistband,
+a broad folded panel and a turned hem. Their depth and the weave
+direction are inferred. All three cyan bindings meet the cloth.
+
+```sh
+python3 -B tools/bob/export_dm1_robe_skirt.py \
+    --work-dir .codex-scratch/robe-skirt \
+    --output src/engine/dm1_modern_robe_skirt_mesh.inc
+```
+
+The two materials use the existing woven surface shader. The
+30-degree rotation gives the weave a diagonal grain across the folds.
+The projected hem reaches the last row of G523 on both sides of D0C.
+
 ## PC34 G523 Silk Shirt
 
 The PC34 torso row at DUNGEON.C G0237 line 160 identifies armour

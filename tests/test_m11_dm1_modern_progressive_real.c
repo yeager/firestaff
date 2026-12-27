@@ -182,7 +182,7 @@ static int checkUnion,unionPass;
 static const uint8_t *checkOrnament,*checkGreaves,*checkFlight;
 static uint8_t flightPage[64*16*4*4*4];
 static int flightWidth;
-static const M11_Dm1FloorItemHostPresentationReceipt *checkSandals;
+static const M11_Dm1FloorItemHostPresentationReceipt *checkFloorArmour;
 static int ornamentCreatures,greavesVerified;
 enum { MIX_SCALE=12, MIX_W=224*MIX_SCALE, MIX_H=136*MIX_SCALE };
 static uint8_t *mixedMaterials;
@@ -247,7 +247,7 @@ static int render_gpu(void *user,const Dm1ModernScene *scene,
         }
         return 1;
     }
-    if((creatures && items) || checkOrnament || checkGreaves || checkFlight || checkSandals){
+    if((creatures && items) || checkOrnament || checkGreaves || checkFlight || checkFloorArmour){
         static float hdr[896*544*3],depth[896*544],normal[896*544*3],velocity[896*544*2];
         static uint16_t ids[896*544];
         unsigned creaturePixels=0,itemPixels=0;
@@ -258,16 +258,18 @@ static int render_gpu(void *user,const Dm1ModernScene *scene,
             creaturePixels+=ids[i]==6u;
             itemPixels+=ids[i]==13u;
         }
-        if(checkSandals){
+        if(checkFloorArmour){
             const Dm1ModernPrimitive *p=scene->primitives;
-            const M11_Dm1FloorItemHostPresentationReceipt *r=checkSandals;
+            const M11_Dm1FloorItemHostPresentationReceipt *r=checkFloorArmour;
             int x=r->destinationX,y=r->destinationY;
-            if(creatures || items!=1 || observedArmourSubtype!=3 ||
+            if(creatures || items!=1 || (r->graphicsId==554 && observedArmourSubtype!=3) ||
                p->sourceMaskX!=(x<0?0:x) || p->sourceMaskY!=y ||
                p->sprite.width!=r->destinationW+(x<0?x:0) ||
+               !p->sprite.rgba8 || p->sprite.height!=r->destinationH ||
+               (r->graphicsId==523 && (p->sprite.width!=64 || p->sprite.height!=16)) ||
                !scene->sourceSurfaceOwner || !frame->materialId ||
                !dm1_modern_gl_adapter_render(user,scene,camera,revision,frame))return 0;
-            unsigned gpu=0,different=0;
+            unsigned gpu=0,different=0,overlap=0;
             for(int i=0;i<896*544;i++)if(ids[i]==13 || frame->materialId[i]==13){
                 different+=ids[i]!=frame->materialId[i];
                 int sx=(i%896)/4,sy=(i/896)/4+33;
@@ -275,7 +277,12 @@ static int render_gpu(void *user,const Dm1ModernScene *scene,
                 if(scene->sourceSurfaceOwner[(sy-33)*224+sx]!=2 ||
                    sx<x-6 || sx>=x+r->destinationW+6 ||
                    sy<y-4 || sy>=y+r->destinationH+4)return 0;
+                if(r->graphicsId==523 && ids[i]==13 && sx>=x && sx<x+64 && sy>=y && sy<y+16 &&
+                   p->sprite.rgba8[(sy-y)*p->sprite.strideBytes+(sx-x)*4+3])overlap++;
             }
+            /* The skirt has 638 opaque texels. Keep at least 75% overlap
+             * with the union of the native and modeled silhouettes. */
+            if(r->graphicsId==523 && 4*overlap<3*(638*16+itemPixels-overlap))return 0;
             unsigned minimum=(unsigned)p->sprite.width*p->sprite.height*3;
             /* Allow isolated rasterization edge ties on other drivers. */
             return itemPixels>=minimum && gpu>=minimum && different<=8;
@@ -1741,12 +1748,12 @@ static int sandal_view(M11_GameViewState *s,uint8_t *indexed,uint8_t *rgba,
     if(count!=expected || delta!=changed)return 0;
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
     int before=presentSuccess;
-    checkSandals=&r;
+    checkFloorArmour=&r;
 #endif
     if(!M11_Dm1ModernProgressiveComposeWithObjects(s,indexed,rgba,1280*800*4,&creatures,&items) ||
        creatures || items!=1)return 0;
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
-    checkSandals=NULL;
+    checkFloorArmour=NULL;
     if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU") && presentSuccess!=before+1)return 0;
 #endif
     if(x>=0)return 1;
@@ -1949,7 +1956,7 @@ static int shirt_check(M11_GameViewState *s,uint8_t *indexed,uint8_t *rgba,int r
     return shirt_view(s,indexed,rgba,92,0,NULL,side);
 }
 
-/* The two 64x16 G522/G523 drops each own 638 source pixels.
+/* The 64x16 G522/G523 drops each own 638 source pixels.
  * F0374 changes the cell bits while preserving the original Thing. */
 static int garment_drop_check(M11_GameViewState *s,uint8_t *indexed,uint8_t *rgba,
                               int right,int graphic,unsigned short thing,int subtype)
@@ -1964,6 +1971,7 @@ static int garment_drop_check(M11_GameViewState *s,uint8_t *indexed,uint8_t *rgb
     uint64_t creatures=0,items=0;
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
     int before=presentSuccess;
+    if(subtype==6||subtype==8)checkFloorArmour=&r;
 #endif
     if(!r.valid||r.graphicsId!=graphic||r.sourceThing!=thing||
        r.destinationX!=(right?128:36)||r.destinationY!=148||
@@ -1971,6 +1979,7 @@ static int garment_drop_check(M11_GameViewState *s,uint8_t *indexed,uint8_t *rgb
        !M11_Dm1ModernProgressiveComposeWithObjects(s,indexed,rgba,1280*800*4,&creatures,&items)||
        creatures||items!=1)return 0;
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+    checkFloorArmour=NULL;
     if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU") && (presentSuccess!=before+1||observedArmourSubtype!=subtype))return 0;
 #endif
     unsigned count=0;
@@ -1982,7 +1991,8 @@ static int garment_drop_check(M11_GameViewState *s,uint8_t *indexed,uint8_t *rgb
     /* Reject a stale decoded subtype sharing the same floor image. */
     struct DungeonArmour_Compat *garment=&s->world.things->armours[THING_GET_INDEX(r.sourceThing)];
     if(garment->type!=subtype)return 0;
-    garment->type=subtype==10?5:16;
+    if(subtype==6||subtype==8)garment->type=subtype==6?8:6;
+    else garment->type=subtype==10?5:16;
     int ok=M11_Dm1ModernProgressiveComposeWithObjects(s,indexed,rgba,1280*800*4,&creatures,&items);
     garment->type=subtype;
     return ok&&!creatures&&!items;
@@ -4296,6 +4306,41 @@ static int pants_check(M11_GameViewState *s,uint8_t *frame,uint8_t *rgba,int sid
        !pointer_click(s,frame,112,83,right)||s->inventoryPanelActive)return 0;
     return footwear_pose(s,0,14,3,2)&&
            garment_drop_check(s,frame,rgba,side,522,side?0xd81e:0x981e,17);
+}
+
+/* ELIJA wears the ordinary Robe (Legs). The Fine Robe (Legs) is
+ * under its matching body on map 2. Use controlled camera positions
+ * and native pickups, then drop each garment on the clear Hall floor. */
+static int robe_skirt_check(M11_GameViewState *s,uint8_t *frame,uint8_t *rgba,int side,int fine)
+{
+    const int left=M11_DM1_MOUSE_MASK_LEFT,right=M11_DM1_MOUSE_MASK_RIGHT;
+    const unsigned short skirt=fine?0x9872:0x5809;
+    s->presentationMode=M12_PRESENTATION_V22_MODERN;
+    if(!footwear_pose(s,0,9,7,3)||!pointer_click(s,frame,112,83,left)||!s->candidateMirrorPanelActive||
+       !pointer_click(s,frame,130,115,left)||s->world.party.championCount!=1)return 0;
+    if(fine){
+        if(!footwear_pose(s,2,0,10,1))return 0;
+        M11_GameView_Draw(s,frame,320,200);
+        uint64_t creatures=0,items=0;
+        /* Both parts occupy cell 2. Keep the pile on F0115 until the
+         * overlapping upper garment has been lifted. */
+        if(M11_GameView_GetDm1FloorItemDrawCount()!=2||
+           !M11_Dm1ModernProgressiveComposeWithObjects(s,frame,rgba,1280*800*4,&creatures,&items)||
+           creatures||items||!pointer_click(s,frame,155,156,left)||
+           DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)!=0x9871||
+           !pointer_click(s,frame,112,83,right)||!backpack_click(s,frame,CHAMPION_SLOT_BACKPACK_6)||
+           !pointer_click(s,frame,112,83,right)||!pointer_click(s,frame,155,156,left))return 0;
+        s->world.party.mapIndex=s->world.newPartyMapIndex=0;
+        s->world.party.mapX=14;s->world.party.mapY=3;s->world.party.direction=2;
+        if(M11_GameView_AdvanceIdleTick(s)==M11_GAME_INPUT_IGNORED||
+           s->world.partyMapIndex!=0||s->world.newPartyMapIndex!=-1)return 0;
+    }else if(s->world.party.champions[0].inventory[CHAMPION_SLOT_LEGS]!=skirt||
+             !pointer_click(s,frame,112,83,right)||!backpack_click(s,frame,CHAMPION_SLOT_LEGS)||
+             !pointer_click(s,frame,112,83,right))return 0;
+    if(DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)!=skirt||
+       dm1_v1_dungeon_get_object_icon_index_pc34(s->world.things,skirt,2)!=(fine?84:83))return 0;
+    return footwear_pose(s,0,14,3,2)&&garment_drop_check(s,frame,rgba,side,523,
+           (skirt&0x3fff)|(side?0xc000:0x8000),fine?8:6);
 }
 
 /* Controlled approaches, genuine PC34 Things. TIGGY, GANDO, STAMM and
@@ -6938,6 +6983,11 @@ int main(void)
         M11_GameView_Shutdown(&view);
         M11_GameView_Init(&view);
         if(!M11_GameView_StartDm1(&view,archive)||!pants_check(&view,indexed,rgba,right))goto done;
+        for(int fine=0;fine<2;fine++){
+            M11_GameView_Shutdown(&view);
+            M11_GameView_Init(&view);
+            if(!M11_GameView_StartDm1(&view,archive)||!robe_skirt_check(&view,indexed,rgba,right,fine))goto done;
+        }
         M11_GameView_Shutdown(&view);
         M11_GameView_Init(&view);
         if(!M11_GameView_StartDm1(&view,archive))goto done;

@@ -691,6 +691,15 @@ int main(void)
   if(fabsf(silk-lambert)>0.001f || dm1_silk_diffuse(-1.0f)<=dm1_silk_diffuse(0.0f))return 1;
   robeSubtype=10;
   if(!render(0,&variant)||variant<100)return 1;
+  const DM1ModernItemImport *skirt=dm1_modern_floor_item_import_checked(THING_TYPE_ARMOUR,6);
+  if(!dm1_modern_item_import_valid(skirt)||skirt->rest==shirt->rest||skirt->rest==plain->rest||
+     skirt->materialCount!=2||skirt->materials[0].roughness<=shirt->materials[0].roughness||
+     skirt->materials[1].baseColor[0]>0.01f||skirt->materials[1].baseColor[1]<0.6f||
+     skirt->materials[1].baseColor[2]<0.6f)return 1;
+  robeSubtype=6;
+  if(!render(0,&baseline)||baseline<100)return 1;
+  robeSubtype=8;
+  if(!render(0,&variant)||variant!=baseline)return 1;
   robeSubtype=5;
  }
 #endif

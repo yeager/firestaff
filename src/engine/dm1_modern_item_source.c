@@ -41,6 +41,12 @@ int dm1_modern_item_identity(const struct DungeonThings_Compat *t,
         if(dm1_v1_dungeon_get_object_subtype_pc34(t,thing)!=(int)sub||
            dm1_v1_dungeon_get_object_icon_index_pc34(t,thing,0)!=icon)return 0;
     }
+    /* DUNGEON.C G0237:156,158 and OBJECT.C F0033:147-213. Both
+     * lower robes share G523 with their separately wearable bodies. */
+    if(type==THING_TYPE_ARMOUR&&dm1_modern_robe_skirt_icon(sub)>=0&&
+       (dm1_v1_dungeon_get_object_subtype_pc34(t,thing)!=(int)sub||
+        dm1_v1_dungeon_get_object_icon_index_pc34(t,thing,0)!=dm1_modern_robe_skirt_icon(sub)||
+        dm1_v1_dungeon_get_object_allowed_slots_pc34(t,thing)!=0x0410u))return 0;
     /* DUNGEON.C G0237:160. Several torso and leg rows share G523. */
     if(type==THING_TYPE_ARMOUR&&sub==10u&&
        (dm1_v1_dungeon_get_object_subtype_pc34(t,thing)!=10||
@@ -291,16 +297,22 @@ void dm1_modern_bind_floor_mesh(Dm1ModernPrimitive *p,
         p->sourceItemMirror=(uint8_t)!!item->sourceMirrored;
         return;
     }
-    /* DUNVIEW.C F0115:4854. The folded Silk Shirt and Leather Pants
-     * have the same 64x16 outline. Their turned cuffs supply the
-     * remaining projected rows while keeping the native centre. */
-    if(type==THING_TYPE_ARMOUR&&(subtype==10u||subtype==17u)){
-        if(item->sourceZone!=2500||item->graphicsId!=(subtype==10u?523:522)||
+    /* PC34 DUNVIEW.C F0115:4922-4933. The near folds of the robe
+     * skirts, Silk Shirt and Leather Pants complete the 64x16 outline. */
+    if(type==THING_TYPE_ARMOUR&&(dm1_modern_robe_skirt_icon(subtype)>=0||
+                                 subtype==10u||subtype==17u)){
+        if(item->sourceZone!=2500||item->graphicsId!=(subtype==17u?522:523)||
            item->assetWidth!=64||item->assetHeight!=16){
             p->sourceItemMesh=0;
             return;
         }
         p->sourceItemMirror=(uint8_t)!!item->sourceMirrored;
+        if(dm1_modern_robe_skirt_icon(subtype)>=0){
+            /* The skirt hem extends farther toward the viewer than a
+             * turned cuff. Fit its lowest edge to the last G523 row. */
+            p->y+=p->height*(1.75f/16.0f);
+            p->previousY=p->y;
+        }
         p->height*=10.0f/16.0f;
         return;
     }

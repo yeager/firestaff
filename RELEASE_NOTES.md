@@ -12,6 +12,8 @@
 - Dropped sandals in Modern DM1 now point apart, with brown leather
   straps and loose ties between the heels. They remain visible in 3D
   as you step sideways past them in the Hall of Champions.
+- Dropping the lower half of a Robe or Fine Robe in Modern DM1 now
+  reveals folded cloth with a cyan border.
 - Modern DM1 now shows folded Leather Pants with a turned cuff,
   stitched seams and a lined waistband on the dungeon floor.
 - In Modern DM1, a dropped Silk Shirt now shows pale folds and cyan

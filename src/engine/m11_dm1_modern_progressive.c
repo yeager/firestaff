@@ -1801,7 +1801,8 @@ static int progressive_garment_drop(const M11_GameViewState *view)
        r.destinationW!=64 || r.destinationH!=16 || r.destinationY!=148 ||
        r.destinationX!=(cell?128:36) ||
        !dm1_modern_item_identity(view->world.things,r.sourceThing,r.graphicsId,&type,&subtype) ||
-       type!=THING_TYPE_ARMOUR || subtype!=(r.graphicsId==523?10u:17u))return 0;
+       type!=THING_TYPE_ARMOUR || (r.graphicsId==522 ? subtype!=17u :
+           subtype!=10u && dm1_modern_robe_skirt_icon(subtype)<0))return 0;
     return progressive_bare_item_floor(view,&r,3);
 }
 
@@ -1970,6 +1971,7 @@ static int progressive_bind_items(const M11_GameViewState *view,
            ((type==THING_TYPE_JUNK&&(subtype==46u||subtype==50u))||
             (type==THING_TYPE_ARMOUR&&(dm1_modern_elven_garment_icon(subtype)>=0||
                                        dm1_modern_floor_mail_icon(subtype)>=0||
+                                       dm1_modern_robe_skirt_icon(subtype)>=0||
                                        subtype==10u||subtype==17u||subtype==41u||
                                        dm1_modern_leg_plate_icon(subtype)>=0))))continue;
         for(unsigned i=0;i<SOURCE_W*SOURCE_H;i++){
