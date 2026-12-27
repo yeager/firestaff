@@ -136,8 +136,9 @@ victory, including substituted groups in F31E/J dungeon data.
 ## CSB F31 outer-square verification
 
 Capture visible D3 stairs and other stair zones, D2 outer
-teleporters, floor ornaments and mixed foreground objects against Tsugaru. The verified D3L2 stair
-was occluded by a nearer wall.
+teleporters, floor ornaments and mixed foreground objects against Tsugaru.
+The D3L2 stair was occluded by a nearer wall. A controlled D1 front stair
+at (19,6,S) now matches the complete viewport.
 
 ## CSB empty-party group arrival
 

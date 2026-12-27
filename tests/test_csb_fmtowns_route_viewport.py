@@ -77,6 +77,18 @@ def main():
                 hashlib.sha256(raster).hexdigest() !=
                 "f39310a55424ce088915d2c2ae948d66e7293935879e11177dd0c2f4dab6e990"):
             raise AssertionError("F31E controlled edge viewport changed")
+        # A controlled F31E turn at (19,6,S) exposes the front stair at
+        # (19,7). The private Tsugaru LIGHT0 capture matches every pixel.
+        stair = Path(directory) / "stair.raw"
+        run = subprocess.run([probe, "en", data, "--new-game", str(stair),
+                              "19", "6", "2"], capture_output=True,
+                             text=True, check=True)
+        raster = stair.read_bytes()
+        if (run.stdout.strip() != "level=0 x=19 y=6 direction=2" or
+                len(raster) != 224 * 136 or max(raster) > 15 or
+                hashlib.sha256(raster).hexdigest() !=
+                "948d2613ecc46a8386e3f3a010f80821045ea2350526b0bc870e76b2bcdabf6c"):
+            raise AssertionError("F31E visible front stair viewport changed")
         output = Path(directory) / "invalid.raw"
         for route in ("F" * 11, "F" * 33, "X"):
             run = subprocess.run([probe, "en", data, "--route", str(output), route],

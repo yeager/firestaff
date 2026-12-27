@@ -1,3 +1,11 @@
+## CSB F31E visible front stair verification
+
+A controlled Tsugaru position edit and turn at (19,6,S) exposed the
+front stair at (19,7). The production native exporter matched all
+30,464 viewport pixels with the F31E LIGHT0 palette. The original-media
+route test now retains the indexed digest. Natural traversal and D3 stair
+parity remain open.
+
 ## CSB F0266 distinct-cell projectile pair
 
 F0266 admits two kinetic nonexplosive C49s in distinct cells of one square.
