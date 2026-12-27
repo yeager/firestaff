@@ -51,7 +51,8 @@ static int compare_pose(CSB_V1_DungeonData *d, int level, int x, int y, int dir,
         for (int q = 0; q < narrow.quad_count; ++q) {
             CSB_V22_MeshQuad a = narrow.quads[q];
             int found = 0, n = 0;
-            if (a.source_square != s || a.surface == CSB_V22_MESH_TELEPORTER_FIELD)
+            if (a.source_square != s || a.surface == CSB_V22_MESH_TELEPORTER_FIELD ||
+                (c->local.depth == 4 && a.surface == CSB_V22_MESH_WALL))
                 continue;
             for (int j = 0; j < wide.quad_count; ++j) {
                 CSB_V22_MeshQuad b = wide.quads[j];
@@ -79,7 +80,9 @@ static int compare_pose(CSB_V1_DungeonData *d, int level, int x, int y, int dir,
         int expected = 0, actual = 0;
         for (int q = 0; q < narrow.quad_count; ++q)
             expected += narrow.quads[q].source_square == s &&
-                        narrow.quads[q].surface != CSB_V22_MESH_TELEPORTER_FIELD;
+                        narrow.quads[q].surface != CSB_V22_MESH_TELEPORTER_FIELD &&
+                        !(c->local.depth == 4 &&
+                          narrow.quads[q].surface == CSB_V22_MESH_WALL);
         for (int q = 0; q < wide.quad_count; ++q)
             actual += wide.quads[q].source_square == index;
         if (expected != actual) return 0;
@@ -124,6 +127,30 @@ int main(void)
             ++count;
         }
         if (count!=2) goto fail;
+    }
+    /* F31E/J (15,6,N): the corridor at D3L2 opens onto the
+     * source horizon. D4 is an object-only pass, not a wall pass. */
+    {
+        CSB_V22_WideCells cells;
+        CSB_V22_WideMesh mesh;
+        int far_wall=-1, near_corridor=-1, near_walls=0;
+        if (csb_v1_dungeon_get_raw_square(&dungeon,0,12,2)!=0 ||
+            csb_v1_dungeon_get_raw_square(&dungeon,0,13,3)!=0x20 ||
+            !csb_v22_wide_cells_build(read_square,&dungeon,0,15,6,0,32,9,&cells) ||
+            !csb_v22_wide_mesh_build(&cells,0,0,csb_v22_door_vertical_from_dungeon,
+                                      read_set,&dungeon,&mesh)) goto fail;
+        for (int i=0;i<cells.count;++i) {
+            if (cells.cells[i].depth==4 && cells.cells[i].lateral==-3) far_wall=i;
+            if (cells.cells[i].depth==2 && cells.cells[i].lateral==-2) near_corridor=i;
+        }
+        if (far_wall<0 || near_corridor<0) goto fail;
+        for (int q=0;q<mesh.quad_count;++q) {
+            if (mesh.quads[q].source_square==far_wall &&
+                mesh.quads[q].surface==CSB_V22_MESH_WALL) goto fail;
+            near_walls += cells.cells[mesh.quads[q].source_square].depth==3 &&
+                mesh.quads[q].surface==CSB_V22_MESH_WALL;
+        }
+        if (!near_walls) goto fail;
     }
     for (dir = 0; dir < 4; ++dir) {
         if (!compare_pose(&dungeon, level, x, y, dir, &compared, &extra, &doors))

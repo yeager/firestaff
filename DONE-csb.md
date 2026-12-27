@@ -1,3 +1,14 @@
+## CSB Modern distant wall horizon
+
+F0128 draws D4 objects only. Wide Modern now omits D4 wall faces while
+retaining floor and ceiling extension. At (15,6) north this removes
+the back wall that filled the source's black passage horizon.
+
+F31E/J original mesh tests passed with the D4 exception and checked
+the actual source map. A 1920x540 visual inspection showed the black
+horizon restored. Peripheral floor and ceiling extension remains a
+Modern interpretation. Other distant special surfaces remain open.
+
 ## CSB Modern narrow imaginary walls
 
 The occupied imaginary wall now uses corridor geometry in the narrow

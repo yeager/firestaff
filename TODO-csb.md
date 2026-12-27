@@ -1,9 +1,8 @@
-## CSB Modern imaginary-wall visual review
+## CSB Modern distant special surfaces
 
-Investigate the left passage at Tsugaru F31E (15,6) north. The wide
-scene shows shaded geometry where the original capture is mostly
-black. Trace source view admission and compare the visible face
-selection. The occupied narrow wall is now corrected.
+Review D4 doors, stairs and pit surfaces against the F0128 object-only
+schedule. The wide renderer now omits D4 wall faces and retains
+floor/ceiling extension. Review peripheral horizon behavior on displays.
 
 ## CSB Modern natural scene review
 

@@ -45,6 +45,10 @@ int csb_v22_wide_mesh_build(const CSB_V22_WideCells *cells, int level,
         if (!csb_v22_scene_mesh_build_cell(&cell, direction, &cell_mesh)) return 0;
         for (int q = 0; q < cell_mesh.quad_count; ++q) {
             CSB_V22_MeshQuad quad = cell_mesh.quads[q];
+            /* F31 DUNVIEW.C:8490-8522 draws geometry only through
+             * D3. Keep the wide floor/ceiling extension at D4, but do
+             * not draw distant wall faces that fill the source horizon. */
+            if (wide->depth == 4 && quad.surface == CSB_V22_MESH_WALL) continue;
             if (quad.surface == CSB_V22_MESH_TELEPORTER_FIELD) continue;
             if (quad.surface == CSB_V22_MESH_DOOR ||
                 quad.surface == CSB_V22_MESH_DOOR_DESTROYED) {
