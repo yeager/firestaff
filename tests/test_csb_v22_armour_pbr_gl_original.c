@@ -87,6 +87,10 @@ int main(int argc, char **argv)
         atlas_detail[i] = atlas_detail[i+1] = 128;
         atlas_detail[i+2] = 255; atlas_detail[i+3] = 230;
     }
+    /* A transparent corner exercises the wall shadow mask lookup without
+     * changing the background triangle's fixed center UV. */
+    for (int y = 0; y < 128; ++y) for (int x = 0; x < 128; ++x)
+        atlas[((size_t)y * CSB_V22_F31_ATLAS_WIDTH + x) * 4 + 3] = 0;
     for (size_t i = 0; i < CSB_V22_ENV_FLOATS; ++i) env[i] = 0.5f;
     if (!csb_v22_gl_renderer_create(&renderer, W, H, atlas, sizeof(atlas),
             atlas_detail, sizeof(atlas_detail), env, CSB_V22_ENV_FLOATS)) goto done;
@@ -185,10 +189,44 @@ int main(int argc, char **argv)
             fputs("Wall shadow did not affect the draw\n", stderr);
             goto done;
         }
+        /* Hard shadows isolate the source mask lookup. An opaque mask
+         * matches the solid wall; a transparent mask matches no wall. */
+        if (!csb_v22_gl_renderer_set_torch_shadow_radius(&renderer, 0.0f))
+            goto done;
+        scene->wall_count = 1;
+        if (!csb_v22_gl_renderer_draw_with_actors(&renderer, scene, &draw, 1,
+                projection, hostile, sizeof(hostile), W*4)) goto done;
+        scene->walls[0].masked = 1;
+        scene->walls[0].u0 = 0.8f; scene->walls[0].v0 = 0.8f;
+        scene->walls[0].u1 = 0.7f; scene->walls[0].v1 = 0.7f;
+        if (!csb_v22_gl_renderer_draw_with_actors(&renderer, scene, &draw, 1,
+                projection, prior, sizeof(prior), W*4) ||
+            memcmp(prior, hostile, sizeof(prior))) {
+            fputs("Opaque wall mask differs from solid shadow\n", stderr);
+            goto done;
+        }
+        scene->walls[0].u0 = 0.1f; scene->walls[0].v0 = 0.1f;
+        scene->walls[0].u1 = 0.05f; scene->walls[0].v1 = 0.05f;
+        if (!csb_v22_gl_renderer_draw_with_actors(&renderer, scene, &draw, 1,
+                projection, prior, sizeof(prior), W*4)) goto done;
+        scene->wall_count = 0;
+        if (!csb_v22_gl_renderer_draw_with_actors(&renderer, scene, &draw, 1,
+                projection, hostile, sizeof(hostile), W*4) ||
+            memcmp(prior, hostile, sizeof(prior))) {
+            fputs("Transparent wall mask casts a shadow\n", stderr);
+            goto done;
+        }
+        if (!csb_v22_gl_renderer_set_torch_shadow_radius(&renderer, 0.04f))
+            goto done;
         glBindBufferBase(GL_UNIFORM_BUFFER, 0, 0);
         glBindBuffer(GL_UNIFORM_BUFFER, 0);
         glDeleteBuffers(2, buffers);
         /* Restore the image used by the earlier detail comparison. */
+        draw.torch_light_intensity = 0;
+        draw.detail_rgba = NULL; draw.detail_size = 0;
+        if (!csb_v22_gl_renderer_draw_with_actors(&renderer, scene, &draw, 1,
+                projection, prior, sizeof(prior), W*4)) goto done;
+        draw.detail_rgba = detail; draw.detail_size = sizeof(detail);
         draw.torch_light_intensity = 0;
         if (!csb_v22_gl_renderer_draw_with_actors(&renderer, scene, &draw, 1,
                 projection, image, sizeof(image), W*4)) goto done;

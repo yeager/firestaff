@@ -9608,6 +9608,7 @@ if(CSB_V2_SOURCES AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
             src/csb_gpu/csb_v22_gl_food.c
             src/csb_gpu/csb_v22_gl_scroll.c
             src/csb_gpu/csb_v22_gl_waterskin.c
+            src/csb/csb_v22_wall_ubo.c
             src/csb_gpu/csb_v22_gl_renderer.c
             src/csb_gpu/csb_v22_gl_viewport.c
             src/csb_gpu/csb_v22_gl_session.c

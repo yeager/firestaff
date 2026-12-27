@@ -9,10 +9,12 @@
 #include "csb_v22_actor_detail.h"
 #include "csb_v22_brdf_lut.h"
 #include "csb_v22_render_extent.h"
+#include "csb_v22_wall_ubo.h"
 
 #include <math.h>
 
-_Static_assert(CSB_V22_DRAW_MAX_WALLS == 76, "Update the wall shader bound");
+_Static_assert(CSB_V22_WIDE_MAX_WALLS == 372, "Update the wall shader bound");
+_Static_assert(CSB_V22_WALL_UBO_MAX_MASKS == 186, "Update the mask shader bound");
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
@@ -181,8 +183,8 @@ static const char scene_fragment_source[] =
     "uniform float actor_shadow_bottoms[16];\n"
     "uniform int torch_light_count; uniform vec4 torch_lights[16];\n"
     "uniform int wall_count;"
-    "layout(std140) uniform WallData {vec4 wall_segments[76];"
-    "vec4 wall_heights[76]; vec4 wall_masks[76];};\n"
+    "layout(std140) uniform WallData {vec4 wall_segments[372];"
+    "vec4 wall_info[372]; vec4 wall_masks[186];};\n"
     "const float pi=3.14159265359;\n"
     "float cross2(vec2 a,vec2 b){return a.x*b.y-a.y*b.x;}"
     "uniform float torch_shadow_radius;\n"
@@ -194,10 +196,10 @@ static const char scene_fragment_source[] =
     "if(abs(denominator)<1e-6)continue;"
     "float t=cross2(a,edge)/denominator,u=cross2(a,ray)/denominator;"
     "if(t<=0.01||t>=0.99)continue;"
-    "float y=mix(light.y,point.y,t);vec2 height=wall_heights[j].xy;"
-    "vec4 mask=wall_masks[j];"
+    "float y=mix(light.y,point.y,t);vec4 info=wall_info[j];"
+    "vec2 height=info.xy;"
     /* Preserve exact source coverage on moving door masks. */
-    "if(mask.x>=0.0){"
+    "if(info.z>=0.0){vec4 mask=wall_masks[int(info.z)];"
     "if(u<0.0||u>1.0||y<height.x||y>height.y)continue;"
     "if(cross2(edge,light.xz-wall.xy)<0.0)u=1.0-u;"
     "vec2 f=vec2(u,(y-height.x)/max(height.y-height.x,1e-6));"
@@ -872,13 +874,17 @@ int csb_v22_gl_renderer_create_scaled(
         goto failed;
     {
         GLuint block = glGetUniformBlockIndex(state->scene_program, "WallData");
+        GLint block_size = 0, max_block_size = 0;
         if (block == GL_INVALID_INDEX) goto failed;
+        glGetActiveUniformBlockiv(state->scene_program, block,
+                                  GL_UNIFORM_BLOCK_DATA_SIZE, &block_size);
+        glGetIntegerv(GL_MAX_UNIFORM_BLOCK_SIZE, &max_block_size);
+        if (block_size != (GLint)sizeof(CSB_V22_WallUBO) ||
+            max_block_size < block_size) goto failed;
         glUniformBlockBinding(state->scene_program, block, 0);
         glGenBuffers(1, &state->wall_ubo);
         glBindBuffer(GL_UNIFORM_BUFFER, state->wall_ubo);
-        /* std140 arrays have a 16-byte stride. */
-        glBufferData(GL_UNIFORM_BUFFER,
-                     CSB_V22_DRAW_MAX_WALLS * 3 * 4 * sizeof(float),
+        glBufferData(GL_UNIFORM_BUFFER, sizeof(CSB_V22_WallUBO),
                      NULL, GL_DYNAMIC_DRAW);
     }
     glGenVertexArrays(1, &state->vao);
@@ -1764,6 +1770,8 @@ static int draw_internal(
     float wall_segments[CSB_V22_DRAW_MAX_WALLS * 4];
     float wall_heights[CSB_V22_DRAW_MAX_WALLS * 2];
     float wall_masks[CSB_V22_DRAW_MAX_WALLS * 4];
+    CSB_V22_DrawWall selected_walls[CSB_V22_DRAW_MAX_WALLS];
+    CSB_V22_WallUBO wall_block;
     int contact_count = 0;
     int shadow_count = 0;
     int torch_light_count = 0;
@@ -1923,9 +1931,12 @@ static int draw_internal(
             wall_masks[wall_count*4+1] = wall->masked ? wall->v0 : 0.0f;
             wall_masks[wall_count*4+2] = wall->masked ? wall->u1 : 0.0f;
             wall_masks[wall_count*4+3] = wall->masked ? wall->v1 : 0.0f;
+            selected_walls[wall_count] = *wall;
+            selected_walls[wall_count].masked = !!wall->masked;
             ++wall_count;
         }
     }
+    if (!csb_v22_wall_ubo_pack(selected_walls, wall_count, &wall_block)) return 0;
     /* Source GROUP member identity is stable across a view-cell change:
      * ReDMCSB DEFS.H:396-405 keeps type/index when cell bits change.
      * Hash keyed draws in identity order so raster order can change
@@ -2195,24 +2206,11 @@ static int draw_internal(
     glUniform1i(glGetUniformLocation(state->scene_program, "wall_count"),
                 wall_count);
     {
-        /* std140 vec4 arrays have a 16-byte stride. The UBO avoids
-         * exceeding minimum fragment uniform component limits. */
-        float heights_std140[CSB_V22_DRAW_MAX_WALLS * 4] = {0};
-        const GLintptr array_bytes = CSB_V22_DRAW_MAX_WALLS * 4 * sizeof(float);
+        /* Source-framed draws retain their original selection and order.
+         * Upload the same walls using the bounded packed std140 layout. */
         glBindBuffer(GL_UNIFORM_BUFFER, state->wall_ubo);
         glBindBufferBase(GL_UNIFORM_BUFFER, 0, state->wall_ubo);
-        if (wall_count) {
-            for (int j = 0; j < wall_count; ++j) {
-                heights_std140[j*4] = wall_heights[j*2];
-                heights_std140[j*4+1] = wall_heights[j*2+1];
-            }
-            glBufferSubData(GL_UNIFORM_BUFFER, 0,
-                            wall_count*4*sizeof(float), wall_segments);
-            glBufferSubData(GL_UNIFORM_BUFFER, array_bytes,
-                            wall_count*4*sizeof(float), heights_std140);
-            glBufferSubData(GL_UNIFORM_BUFFER, 2*array_bytes,
-                            wall_count*4*sizeof(float), wall_masks);
-        }
+        glBufferSubData(GL_UNIFORM_BUFFER, 0, sizeof(wall_block), &wall_block);
     }
     if (state->shared_ready)
         glUniform4fv(glGetUniformLocation(state->scene_program, "shared_rects"),

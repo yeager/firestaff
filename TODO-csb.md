@@ -4405,6 +4405,6 @@ remain outside the bounded F0225 path.
 
 ## CSB Modern wide-cell integration
 
-Integrate the standalone wide geometry with source-aware occlusion.
-Add Thing admission and screen-space HUD composition before enabling
-a wider aperture in the runtime.
+Connect the standalone wide visible packets to GPU submission. Add Thing
+admission and screen-space HUD composition before enabling a wider
+aperture in the runtime.

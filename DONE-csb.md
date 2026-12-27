@@ -12698,3 +12698,15 @@ The synthetic test removed 16 quads. Each original F31E/J test
 removed 818 quads across four starting directions and verified
 the retained vertex order and unchanged shadow segments. Invalid
 input leaves output unchanged. Runtime and GPU integration remain open.
+
+## CSB Modern packed GPU wall block
+
+The active source-framed shader now reads the packed std140 wall block.
+The source draw API still admits at most 76 walls. GL checks the reported
+block size and the device limit before creating the buffer.
+
+F31E/J reference and low-exposure captures matched the previous shader
+byte for byte in the focused comparison. Original armour shadow tests
+cover opaque and transparent door masks, including reversed UVs.
+Shared output, planar reflection and indexed-golem viewport probes pass.
+Wide draw submission remains unimplemented.
