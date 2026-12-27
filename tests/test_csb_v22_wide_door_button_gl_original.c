@@ -280,6 +280,126 @@ int main(int argc, char **argv)
            argv[4],d3_jamb,sx,sy,part.width,part.height);
     if (d3_jamb<25) FAIL();
     dungeon.map_wall_set[0]=saved_set;
+    /* F0117 draws the only lateral button, in D3R at C1950.
+     * The same door is at (18,6), east of (15,5). */
+    /* The original surrounding squares are walls. Open the two
+     * lateral approaches in memory to expose the same source door. */
+    size_t approach[12];
+    uint8_t saved_approach[12];
+    int approach_count=0;
+    for (int y=5;y<=7;y+=2) for (int x=15;x<=17;++x) {
+        size_t pos=(size_t)dungeon.level_offsets[0]+x*dungeon.level_heights[0]+y;
+        approach[approach_count]=pos;
+        saved_approach[approach_count++]=dungeon.raw_data[pos];
+        if (dungeon.raw_data[pos]&0x10) FAIL();
+        dungeon.raw_data[pos]=0x20;
+    }
+    for (int y=4;y<=8;++y) if (y!=6) {
+        size_t pos=(size_t)dungeon.level_offsets[0]+18*dungeon.level_heights[0]+y;
+        if (dungeon.raw_data[pos]&0x10) FAIL();
+        approach[approach_count]=pos;
+        saved_approach[approach_count++]=dungeon.raw_data[pos];
+        dungeon.raw_data[pos]=0x20;
+    }
+    {
+        size_t pos=(size_t)dungeon.level_offsets[0]+15*dungeon.level_heights[0]+6;
+        if (dungeon.raw_data[pos]&0x10) FAIL();
+        approach[approach_count]=pos;
+        saved_approach[approach_count++]=dungeon.raw_data[pos];
+        dungeon.raw_data[pos]=0x20;
+    }
+    runtime->party_x=15; runtime->party_y=5;
+    if (!csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,palette,
+            projection,decorated,sizeof(decorated),W*4,&quads)) FAIL();
+    dungeon.raw_data[off]&=(uint8_t)~0x40;
+    if (!csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,palette,
+            projection,plain,sizeof(plain),W*4,&quads) ||
+        !csb_v1_media720_f0635_object_origin(layout,layout_size,1950,4,4,0,0,
+                                             &sx,&sy)) FAIL();
+    changed=0; minx=W; miny=H; maxx=-1; maxy=-1;
+    for (int y=0;y<H;++y) for (int x=0;x<W;++x) {
+        size_t i=((size_t)y*W+x)*4;
+        int delta=0;
+        for (int c=0;c<3;++c) {
+            int v=abs((int)plain[i+c]-(int)decorated[i+c]);
+            if (v>delta) delta=v;
+        }
+        if (delta<20) continue;
+        ++changed;
+        if (x<minx) minx=x;
+        if (x>maxx) maxx=x;
+        if (y<miny) miny=y;
+        if (y>maxy) maxy=y;
+    }
+    printf("F31%s D3R button: %zu pixels, bounds %d,%d..%d,%d; zone %d,%d\n",
+           argv[4],changed,minx,miny,maxx,maxy,sx,sy);
+    expected_x=(int)(W*0.5+(sx-112)*(double)H/136.0);
+    expected_y=(int)(sy*(double)H/136.0);
+    if (changed<8 || abs(minx-expected_x)>3 || abs(miny-expected_y)>3 ||
+        maxx-minx>8 || maxy-miny>8) FAIL();
+    dungeon.raw_data[off]|=0x40;
+    /* D3L has jambs but no F0110 call. Compare wall-set selection
+     * within its C718 left jamb, then verify the button bit is inert. */
+    runtime->party_y=7;
+    if (!csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,palette,
+            projection,decorated,sizeof(decorated),W*4,&quads)) FAIL();
+    dungeon.raw_data[off]&=(uint8_t)~0x40;
+    if (!csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,palette,
+            projection,plain,sizeof(plain),W*4,&quads)) FAIL();
+    if (!csb_v1_fmtowns_graphics_decode_item(graphics,graphics_size,90,
+            decoded,sizeof(decoded),&part) ||
+        !csb_v1_media720_f0635_object_origin(layout,layout_size,718,
+            part.width,part.height,0,0,&sx,&sy)) FAIL();
+    int x0=(int)(W*0.5+(sx-112)*(double)H/136.0);
+    int y0=(int)(sy*(double)H/136.0);
+    int x1=(int)(W*0.5+(sx+part.width-112)*(double)H/136.0);
+    int y1=(int)((sy+part.height)*(double)H/136.0);
+    int max_delta=0;
+    for (int y=y0;y<y1;++y) for (int x=x0;x<x1;++x) {
+        if (x<0 || x>=W || y<0 || y>=H) continue;
+        size_t j=((size_t)y*W+x)*4;
+        for (int c=0;c<3;++c) {
+            int v=abs((int)plain[j+c]-(int)decorated[j+c]);
+            if (v>max_delta) max_delta=v;
+        }
+    }
+    printf("F31%s D3L button bit: maximum jamb delta %d\n",argv[4],max_delta);
+    if (max_delta>8) FAIL();
+    dungeon.raw_data[off]|=0x40;
+    /* Both lateral top slices are independent source anchors at D1/D2.
+     * Their button bit is inert. Compare the selected source frame
+     * against a second wall-set selector in each top rectangle. */
+    for (int depth=1;depth<=2;++depth) for (int lateral=-1;lateral<=1;lateral+=2) {
+        runtime->party_x=18-depth; runtime->party_y=6-lateral;
+        if (!csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,palette,
+                projection,decorated,sizeof(decorated),W*4,&quads)) FAIL();
+        dungeon.map_wall_set[0]=1;
+        if (!csb_v22_gl_viewport_draw_wide_contents(&viewport,&profile,runtime,palette,
+                projection,plain,sizeof(plain),W*4,&quads)) FAIL();
+        dungeon.map_wall_set[0]=saved_set;
+        int zone=(depth==1 ? 733 : 730)+lateral;
+        if (!csb_v1_fmtowns_graphics_decode_item(graphics,graphics_size,
+                depth==1 ? 91 : 92,decoded,sizeof(decoded),&part) ||
+            !csb_v1_media720_f0635_object_origin(layout,layout_size,zone,
+                part.width,part.height,0,0,&sx,&sy)) FAIL();
+        int n=0;
+        for (int y=0;y<H;++y) for (int x=0;x<W;++x) {
+            double px=112.0+(x-W*0.5)*136.0/H, py=y*136.0/H;
+            if (px<sx || px>=sx+part.width || py<sy || py>=sy+part.height) continue;
+            size_t j=((size_t)y*W+x)*4;
+            int delta=0;
+            for (int c=0;c<3;++c) {
+                int v=abs((int)plain[j+c]-(int)decorated[j+c]);
+                if (v>delta) delta=v;
+            }
+            n+=delta>=20;
+        }
+        printf("F31%s D%d%c top: %d changed pixels, C%d\n",
+               argv[4],depth,lateral<0 ? 'L' : 'R',n,zone);
+        if (n<15) FAIL();
+    }
+    for (int i=0;i<approach_count;++i)
+        dungeon.raw_data[approach[i]]=saved_approach[i];
     result=0;
 done:
     csb_v22_gl_viewport_close(&viewport);

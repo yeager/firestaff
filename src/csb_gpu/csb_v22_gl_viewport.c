@@ -4737,7 +4737,10 @@ static int append_wide_front_door_frames(
     if (!d || !graphics) return -1;
     for (int i=0;i<scene->cells.count;++i) {
         const CSB_V22_WideCell *cell=&scene->cells.cells[i];
-        if ((cell->depth<1 || cell->depth>3) || cell->lateral!=0) continue;
+        /* F0116..F0124 have distinct lateral zones only for the
+         * immediate left and right lanes. */
+        if (cell->depth<1 || cell->depth>3 || cell->lateral< -1 ||
+            cell->lateral>1) continue;
         raw=cell->raw_square;
         /* F0172 chooses C17_DOOR_FRONT when orientation differs
          * from the direction parity. Side doors have no F0110 call. */
@@ -4753,29 +4756,47 @@ static int append_wide_front_door_frames(
         int wall_set=d->map_wall_set[runtime->current_level];
         if (wall_set<0 || wall_set>15) return -1;
         int first=86+40*wall_set;
-        if (cell->depth<3) {
+        int lateral=cell->lateral, depth=cell->depth;
+        if (depth<3) {
+            /* F0122/F0123 and F0119/F0120 use separate top slices
+             * from the same native D1/D2 top bitmap. */
             count=append_wide_front_frame_part(state,profile,palette,graphics,graphics_size,
-                                             first+(cell->depth==1 ? 5 : 6),
-                                             cell->depth==1 ? 733 : 730,0,cell->depth,draws,count);
+                                             first+(depth==1 ? 5 : 6),
+                                             (depth==1 ? 733 : 730)+lateral,
+                                             0,depth,draws,count);
             if (count<0) return -1;
         }
-        count=append_wide_front_frame_part(state,profile,palette,graphics,graphics_size,
-                                         first+cell->depth,cell->depth==1 ? 726 :
-                                         cell->depth==2 ? 724 : 722,
-                                         0,cell->depth,draws,count);
-        if (count<0) return -1;
-        count=append_wide_front_frame_part(state,profile,palette,graphics,graphics_size,
-                                         first+cell->depth,cell->depth==1 ? 727 :
-                                         cell->depth==2 ? 725 : 723,
-                                         1,cell->depth,draws,count);
-        if (count<0) return -1;
+        if (depth==3 && lateral!=0) {
+            /* STARTUP2.C F0753 aliases G2121/G2122 to G2120.
+             * F0116/F0117 draw both jamb slices for the lateral views. */
+            int left_zone=lateral<0 ? 718 : 720;
+            count=append_wide_front_frame_part(state,profile,palette,graphics,graphics_size,
+                                             first+4,left_zone,0,depth,draws,count);
+            if (count<0) return -1;
+            count=append_wide_front_frame_part(state,profile,palette,graphics,graphics_size,
+                                             first+4,left_zone+1,1,depth,draws,count);
+            if (count<0) return -1;
+        } else if (lateral==0) {
+            count=append_wide_front_frame_part(state,profile,palette,graphics,graphics_size,
+                                             first+depth,depth==1 ? 726 :
+                                             depth==2 ? 724 : 722,0,depth,draws,count);
+            if (count<0) return -1;
+            count=append_wide_front_frame_part(state,profile,palette,graphics,graphics_size,
+                                             first+depth,depth==1 ? 727 :
+                                             depth==2 ? 725 : 723,1,depth,draws,count);
+            if (count<0) return -1;
+        }
         /* F0110:4159-4210 uses native G453 at D1 and F0675
          * C21_SCALE_ with G0199 at D2. F0129 uses 6.6 centered
          * sampling (BLTSHRNK.C:1129-1143,150-196). C1952/C1953
          * independently anchor the resulting bitmap. */
-        if (!(record[2]&0x40)) continue;
-        int depth=cell->depth, width=depth==1 ? 8 : depth==2 ? 5 : 4;
-        int height=depth==1 ? 9 : depth==2 ? 6 : 4, zone=1954-depth;
+        /* Only D3R has a lateral F0110 call (F0117). D1L/R,
+         * D2L/R and D3L draw no button in the source. */
+        if (!(record[2]&0x40) || (lateral!=0 && !(depth==3 && lateral==1)))
+            continue;
+        int width=depth==1 ? 8 : depth==2 ? 5 : 4;
+        int height=depth==1 ? 9 : depth==2 ? 6 : 4;
+        int zone=depth==3 && lateral==1 ? 1950 : 1954-depth;
         int cache_key=depth==1 ? 453 : depth*10000+453;
         if (!profile->fmtowns_layout696_bytes || count>=CSB_V22_GL_MAX_WALL_DECALS ||
             !csb_v1_media720_f0635_object_origin(profile->fmtowns_layout696_bytes,

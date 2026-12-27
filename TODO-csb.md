@@ -1,6 +1,6 @@
 ## CSB Modern door frame
 
-Review lateral front frames and buttons, and side-facing
+Review natural lateral encounters and side-facing
 doors. D1C and D2C source jambs and lintels now render.
 
 ## CSB Modern carried projectile coverage

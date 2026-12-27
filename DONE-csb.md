@@ -14072,3 +14072,13 @@ Repeated F31E/J teleporter GPU comparisons occasionally differed by one
 8-bit level in one pixel across independent submissions. The comparison
 now permits at most 16 such pixels and still rejects larger differences.
 Both editions passed 15 repeated runs.
+
+## CSB Modern lateral front-door frames
+
+F31 lateral front views now select the source top slices and jambs
+at D1/D2 and the source jambs at D3. The D3R button uses the C14/G0198
+selection, while D3L has no button. F31E/J GPU tests checked both sides
+at all three distances, button bounds and CPU/shared output. The tests
+temporarily open approach squares to expose the original door and
+restore the source data. Natural lateral encounters and side-facing
+door presentation remain open.
