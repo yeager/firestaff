@@ -12,11 +12,11 @@ int main(void){
  CHECK(!dm1_modern_creature_mesh_build(0,NAN,&a));
  CHECK(!dm1_modern_creature_mesh_build_pose(0,0,NAN,&a));
  CHECK(!a.vertexCount&&!a.indexCount);
- /* G585, G614, G624, G632, G636, G644, G654, G658 and G662 look right before mirroring.
+ /* G585, G614, G620, G624, G632, G636, G644, G654, G658 and G662 look right before mirroring.
   * Each derived depth must agree with the source profile and mirror. */
  for(int camera=0;camera<4;camera++)for(int dir=0;dir<4;dir++){
   int relative=(dir+4-camera)&3;
-  for(int t=0;t<27;t++)if(t!=0&&t!=2&&t!=3&&t!=10&&t!=13&&t!=15&&t!=16&&t!=18&&t!=21&&t!=22&&t!=23)
+  for(int t=0;t<27;t++)if(t!=0&&t!=2&&t!=3&&t!=10&&t!=12&&t!=13&&t!=15&&t!=16&&t!=18&&t!=21&&t!=22&&t!=23)
    CHECK(dm1_modern_creature_draw_facing(t,dir,camera,0,658,0)==dir);
   /* The selected Giggler image can lag ACTIVE during a turn. */
   static const int giggler[3][3]={{590,775,774},{591,777,776},{592,779,778}};
@@ -37,7 +37,7 @@ int main(void){
   }
   CHECK(dm1_modern_creature_draw_facing(3,dir,camera,0,592,0)<0);
   static const struct {int type,ids[3];} profiles[]={
-   {0,{585,765,764}},{10,{614,821,820}},{13,{624,841,840}},{15,{632,857,856}},
+   {0,{585,765,764}},{10,{614,821,820}},{12,{620,833,832}},{13,{624,841,840}},{15,{632,857,856}},
    {16,{636,865,864}},{18,{644,881,880}},{21,{654,901,900}},{22,{658,909,908}},{23,{662,917,916}}
   };
   for(unsigned i=0;i<sizeof(profiles)/sizeof(profiles[0]);i++){
@@ -66,7 +66,7 @@ int main(void){
  CHECK(dm1_modern_creature_draw_facing(22,3,1,0,660,0)==3);
  for(int t=0;t<27;t++){
   CHECK(dm1_modern_creature_name(t));
-  CHECK(dm1_modern_creature_index_limit(t)==(t==13||t==14||t==16||t==18||t==24||t==25||t==26?24000u:16384u));
+  CHECK(dm1_modern_creature_index_limit(t)==(t==12||t==13||t==14||t==16||t==18||t==24||t==25||t==26?24000u:16384u));
   CHECK(dm1_modern_creature_mesh_build(t,0.4f,&a));
   CHECK(a.vertexCount>30&&a.vertexCount<=DM1_MODERN_CREATURE_MAX_VERTICES);
   CHECK(a.indexCount>0&&a.indexCount<=dm1_modern_creature_index_limit(t)&&a.indexCount%3==0);
@@ -453,11 +453,11 @@ int main(void){
   }else if(t==12){
    /* G619 has a rounded skull, empty orbits, and vertebrae joining
     * the ribs to the pelvis. G622 raises the oak over the chest. */
-   CHECK(!asset&&a.vertexCount==3048&&a.indexCount==16260);
+   CHECK(!asset&&a.vertexCount==4018&&a.indexCount==22428);
    /* Six paired arches reach around the flanks, with space between
     * successive pairs in the G619 guard and the G622 strike. */
    for(int pose=0;pose<2;pose++){
-    const DM1ModernCreatureVertex *ribs=(pose?b.vertices:a.vertices)+964;
+    const DM1ModernCreatureVertex *ribs=(pose?b.vertices:a.vertices)+1097;
     for(int pair=0;pair<6;pair++){
      float left=0,right=0,front=-1,back=1;
      for(int i=0;i<56;i++){
@@ -469,7 +469,10 @@ int main(void){
      CHECK(right-left>0.26f&&front-back>0.19f);
     }
    }
-   DM1ModernCreatureMaterial oak;
+   DM1ModernCreatureMaterial oak,iron;
+   CHECK(dm1_modern_creature_material(t,1,&iron));
+   CHECK(iron.metallic>0.65f&&iron.roughness<0.44f);
+   CHECK(iron.baseColor[2]>=iron.baseColor[0]);
    CHECK(dm1_modern_creature_material(t,3,&oak));
    CHECK(oak.baseColor[0]>oak.baseColor[1]*3&&oak.roughness>0.6f);
    for(int c=0;c<3;c++)CHECK(oak.emissive[c]==0);
@@ -478,16 +481,17 @@ int main(void){
     const DM1ModernCreatureVertex *p=a.vertices+i,*q=b.vertices+i;
     if(p->material==0){
      CHECK(p->u==q->u&&p->v==q->v);
-     if(p->y>0.99f&&p->y<1.07f&&fabsf(p->x)<0.06f)spine++;
+     if(p->y>0.99f&&p->y<1.07f&&fabsf(p->x-0.134f)<0.06f)spine++;
      if(p->y>1.74f&&fabsf(p->x)>0.05f)dome++;
      if(p->x<0&&p->y<0.15f&&q->z<p->z-0.10f)heel++;
     }
-    if(p->material==3){
+    if(i>=3470&&i<3590){
+     CHECK(p->material==3&&q->material==3);
      shield++;
      if(q->x<p->x-0.1f&&q->y>p->y+0.07f)raised++;
     }
    }
-   CHECK(spine>=12&&dome>=8&&shield>=200&&raised>=40&&heel>=10);
+   CHECK(spine>=12&&dome>=8&&shield==120&&raised>=40&&heel>=10);
   }else if(t==13){
    /* G623 banks left. G624 carries both wings astern and G625
     * raises both wing tips above the spine. G626 drops both tips. */
@@ -1009,9 +1013,9 @@ int main(void){
   /* Check the Golem club, Couatl fangs, rising Water Elemental and Dragon
    * above. Their middle vertices can recede during the strike. */
   if(t!=9&&t!=13&&t!=20&&t!=24){
-   /* Follow the Vexirk waist fold and the Trolin club tip.
-    * The midpoint of the Trolin now falls on the trailing thigh. */
-   unsigned landmark=t==14?1694+7*50+9:t==16?3403+5*13:a.vertexCount/2;
+   /* Follow the Skeleton blade tip, Vexirk waist fold and Trolin
+    * club tip. A midpoint on a trailing leg may move backwards. */
+   unsigned landmark=t==12?3237:t==14?1694+7*50+9:t==16?3403+5*13:a.vertexCount/2;
    CHECK(b.vertices[landmark].z>a.vertices[landmark].z);
   }
   /* Baked contact deltas must preserve the indexed mesh and material slots
@@ -1033,6 +1037,27 @@ int main(void){
      CHECK(fabsf(p->nx*p->nx+p->ny*p->ny+p->nz*p->nz-1)<0.001f);
      CHECK(p->y>=0&&p->y<=1.801f);
     }
+   }
+  }
+  if(t==12){
+   CHECK(!dm1_modern_skeleton_mesh(-1,0,&a));
+   CHECK(!dm1_modern_skeleton_mesh(DM1_SKELETON_FRONT,0,&a));
+   for(int phase=-1;phase<=1;phase++){
+    CHECK(dm1_modern_skeleton_mesh(DM1_SKELETON_PROFILE,phase*1.57079633f,&a));
+    CHECK(dm1_modern_skeleton_mesh(DM1_SKELETON_REAR,phase*1.57079633f,&b));
+    CHECK(a.vertexCount==b.vertexCount&&a.indexCount==b.indexCount);
+    CHECK(!memcmp(a.indices,b.indices,a.indexCount*sizeof(a.indices[0])));
+    /* The G620 blade reaches past the rim while the rear foot
+     * trails the hips. G621 shows the blade outside the elbow. */
+    CHECK(a.vertices[3237].z>a.vertices[3590].z+0.18f);
+    CHECK(b.vertices[3237].x< -0.5f);
+    float heel=0,toe=0;
+    for(unsigned i=0;i<a.vertexCount;i++){
+     if(a.vertices[i].y>0.25f)continue;
+     heel=fminf(heel,a.vertices[i].z);
+     toe=fmaxf(toe,a.vertices[i].z);
+    }
+    CHECK(heel< -0.37f&&toe>0.3f);
    }
   }
   if(t==18){

@@ -446,7 +446,7 @@ static const char fragment_shader[]=
  "   return uv-delta*(i>0?(float(i-1)+t)/8.0:0.0);}previousGap=gap;}\n"
  " return uv;}\n"
  /* GLSL atan(0,0) is undefined. Choose the central longitude for
-  * vertical directions, including flat facets of the G620 Skeleton. */
+  * vertical directions, including flat faces on creature meshes. */
  "float longitude(vec2 d){if(all(equal(d,vec2(0))))return 0.5;\n"
  " return atan(d.y,d.x)/6.2831853+0.5;}\n"
 #include "dm1_modern_sunlight_gl.inc"

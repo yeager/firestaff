@@ -43,6 +43,7 @@ static inline const DM1ModernCreatureMesh *dm1_creature_cached_pose(
     if(!entries[slot].mesh)return NULL;
     float angle=q*(6.28318530718f/PHASES);
     int built=type==13 && form ? dm1_modern_couatl_mesh(form,angle,entries[slot].mesh) :
+        type==12 && form ? dm1_modern_skeleton_mesh(form,angle,entries[slot].mesh) :
         type==16 && form ? dm1_modern_trolin_mesh(form,angle,entries[slot].mesh) :
         type==18 && form ? dm1_modern_armour_mesh(form,angle,entries[slot].mesh) :
         form ? dm1_modern_materializer_mesh(form,angle,entries[slot].mesh) :
@@ -68,6 +69,7 @@ static inline const DM1ModernCreatureMesh *dm1_creature_draw_mesh(
     return dm1_creature_cached_pose(p->sourceCreatureType, phase, attack,
         p->sourceCreatureType == 19 ? p->sourceMaterializerForm :
         p->sourceCreatureType == 13 ? p->sourceCouatlForm :
+        p->sourceCreatureType == 12 ? p->sourceSkeletonForm :
         p->sourceCreatureType == 16 ? p->sourceTrolinForm :
         p->sourceCreatureType == 18 ? p->sourceArmourForm : 0);
 }
@@ -190,7 +192,8 @@ static inline int dm1_creature_mirrors_stance(const Dm1ModernPrimitive *p)
 {
     return p->sourceCreatureMesh && p->sourceOituProfileMirror &&
            (p->sourceCreatureType == 2 || p->sourceCreatureType == 3 ||
-            p->sourceCreatureType == 13 || p->sourceCreatureType == 15 ||
+            p->sourceCreatureType == 12 || p->sourceCreatureType == 13 ||
+            p->sourceCreatureType == 15 ||
             p->sourceCreatureType == 16 || p->sourceCreatureType == 18 ||
             p->sourceCreatureType == 21 || p->sourceCreatureType == 23 ||
             p->sourceCreatureType == 24 ||
@@ -395,16 +398,14 @@ static inline DM1ModernCreatureMaterial dm1_creature_vertex_material(
         }
     }
     if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 12 &&
-        !p->sourceItemMesh && point->material == 2 && index >= 659 && index < 726) {
-        /* G619 and G622 have black eye and nose openings. Skip
-         * the first 30 jaw points of Bob's dark_socket group. The
-         * two orbits use 25 points each and the nose uses 17. */
+        !p->sourceItemMesh && point->material == 2 && index >= 145 && index < 277) {
+        /* G619 and G622 have black eye and nose openings. */
         mat.baseColor[0] = mat.baseColor[1] = mat.baseColor[2] = 0.0f;
         mat.roughness = 1.0f;
     }
     if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 12 &&
         !p->sourceItemMesh && point->material == 0 &&
-        ((index >= 1741 && index < 1773) || (index >= 1855 && index < 1885))) {
+        index >= 1825 && index < 1997) {
         /* G619 and G621 show grey seams under the white kneecaps.
          * Shade the paired femoral condyles of each Bob thigh from
          * palette grey 2 to 12 underneath. Leave both patellae white. */

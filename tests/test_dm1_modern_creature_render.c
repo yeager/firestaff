@@ -128,6 +128,9 @@ static unsigned render(int type, unsigned facing, float attack)
         p.height = p.width * (attack ? 99.0f : 80.0f) / 64.0f;
     }
     if (type == 12) {
+        p.sourceSkeletonForm = !(facing&1u) ? DM1_SKELETON_PROFILE :
+                               facing==1 ? DM1_SKELETON_REAR : DM1_SKELETON_FRONT;
+        p.sourceOituProfileMirror = facing==0;
         p.width = 0.66f;
         p.height = p.width * (attack ? 76.0f : 80.0f) / 64.0f;
     }
@@ -998,7 +1001,7 @@ static unsigned screamer_spots(const float *pixels, const uint16_t *ids)
 static int skeleton_bones(const float *pixels, const uint16_t *ids, int strike)
 {
     static const int centers[2][2][2] = {
-        {{217,50},{233,49}}, {{226,68},{242,72}}
+        {{231,46},{246,46}}, {{229,47},{244,51}}
     };
     for (int eye=0; eye<2; ++eye) {
         const int *center=centers[strike][eye];
@@ -1016,7 +1019,7 @@ static int skeleton_bones(const float *pixels, const uint16_t *ids, int strike)
     }
     /* The seam moves with each knee. Its white cap remains visible. */
     static const int knees[2][2][2] = {
-        {{206,182},{245,183}}, {{203,187},{250,186}}
+        {{220,182},{258,178}}, {{202,179},{243,177}}
     };
     for (int leg=0; leg<2; ++leg) {
         const int *center=knees[strike][leg];
@@ -1235,17 +1238,29 @@ int main(void)
             (checks_surface_normals(type) || type == 5 || type == 7 || type == 9 || type == 24) ? 0.8f : 0.0f;
         const unsigned facing[4] = {3, 2, 1, 3};
         if (type == 12 && view == 1) {
-            /* G620 has a vertical facet before the bone grain perturbs
-             * it. Keep the exact north pole probe and then render the
-             * detailed profile for the CPU and GL contrast check. */
+            /* The smooth G620 skull no longer presents a horizontal
+             * facet. Test the exact pole in each transform, then check
+             * the nearly vertical surface in both renderers. */
+            for (int dir=0; dir<4; ++dir) {
+                Dm1ModernPrimitive pose = {0};
+                pose.sourceCreatureMesh = 1;
+                pose.sourceCreatureType = 12;
+                pose.sourceCreatureFacing = dir;
+                pose.sourceOituProfileMirror = dir==0;
+                pose.height = 0.825f;
+                DM1ModernCreatureVertex top = {.ny=1.0f};
+                float point[3], n[3];
+                dm1_creature_transform(&pose,&top,0.46f,point,n);
+                if (n[1]<=0 || n[0]!=0 || n[2]!=0 ||
+                    dm1_modern_longitude(n[0],n[2])!=0.5f) return 1;
+            }
             scene.creatureMeshDetailStrength = 0.0f;
             if (!render(type, facing[view], 0)) return 1;
             unsigned poles = 0;
             for (int i = 0; i < N; ++i) {
-                if (material[i] != 6 || normal[i*3] != 0.0f ||
-                    normal[i*3+2] != 0.0f || normal[i*3+1] < 0.99f) continue;
+                if (material[i] != 6 || normal[i*3+1] < 0.995f) continue;
 #ifdef DM1_CREATURE_RENDER_GL
-                if (gpuMaterial[i] != 6) continue;
+                if (gpuMaterial[i] != 6 || gpuNormals[i*3+1] < 0.995f) continue;
 #endif
                 ++poles;
             }

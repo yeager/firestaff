@@ -125,8 +125,8 @@ def study_lods(path, directory):
         if tris.min() < 0 or tris.max() >= len(points):
             raise ValueError(f"{name}: invalid GLB part index")
         if key in snap:
-            # Weld subpixel seams before reduction. Otherwise the tiny
-            # edges inside the Skeleton's sockets consume the vault budget.
+            # Weld subpixel seams before reduction so tiny edges
+            # do not consume the triangle budget.
             points = np.rint(points * SCALE) / SCALE
         points, tris = simplify_parts(points, tris, int(budget))
         # Retain only triangles which survive the native fixed-point export.
@@ -373,7 +373,7 @@ def bake(directory):
         if path.name.startswith("14-"):
             visibility = [vexirk_visibility(pose) for pose in (rest, strike)]
             eye_light = vexirk_eye_light(strike)
-        if path.name.startswith(("13-", "16-", "18-", "24-", "25-", "26-")):
+        if path.name.startswith(("12-", "13-", "16-", "18-", "24-", "25-", "26-")):
             # dm1_creature_vertex_material uses these boundaries for
             # scales, leg streaks, exposed skin, lips and embroidered borders.
             ranges = {}
@@ -381,7 +381,12 @@ def bake(directory):
             for name, (vertices, _) in rest.items():
                 ranges[name] = offset, offset + len(vertices)
                 offset += len(vertices)
-            if path.name.startswith("13-"):
+            if path.name.startswith("12-"):
+                expected = {"dark_orbit": (145, 229), "dark_nose": (229, 277),
+                            "body_rib_a": (1097, 1153), "body_condyle_l": (1825, 1911),
+                            "body_condyle_r": (1911, 1997), "accent_blade": (3189, 3238),
+                            "light_board": (3470, 3590)}
+            elif path.name.startswith("13-"):
                 expected = {"body_serpent": (0, 1040), "dark_fork": (1082, 1127),
                             "light_tooth": (1307, 1339), "dark_throat": (2057, 2099),
                             "dark_floor": (2141, 2183), "accent_wing_l": (2183, 2243),
@@ -438,7 +443,7 @@ def bake(directory):
                     raise ValueError(f"{path}: {name} motion overflow")
                 points.append((*point, motions.setdefault(delta, len(motions))))
         size = len(points) - first
-        if size > 4096 or count > (24000 if path.name.startswith(("13-", "14-", "16-", "18-", "24-", "25-", "26-")) else 16384):
+        if size > 4096 or count > (24000 if path.name.startswith(("12-", "13-", "14-", "16-", "18-", "24-", "25-", "26-")) else 16384):
             raise ValueError(f"{path}: mesh exceeds native capacity ({size}, {count//3})")
         models.append((first, start, len(parts) - start))
         print(f"{path.stem}: {size} vertices, {count // 3} triangles")
@@ -488,6 +493,8 @@ def color_scene(script, creature):
         palette["light"] = "e6e2d3"
     if creature == 6:
         palette.update(dark="0d741f", light="ffd634")
+    if creature == 12:
+        palette.update(socket="000000")
     if creature == 13:
         palette.update(dark="101609", light="ffdb24", red="fa1714", ivory="fff9ef", blue="1233ff")
     if creature == 14:
@@ -603,6 +610,10 @@ def color_scene(script, creature):
                     slot, rough = "rope", 0.86
                 elif line.startswith("dark_lips "):
                     slot, rough = "lips", 0.45
+            elif creature == 12 and slot == "accent":
+                metal, rough = 0.71, 0.39
+            elif creature == 12 and line.startswith(("dark_orbit ", "dark_nose ")):
+                slot, rough = "socket", 1.0
             elif slot in ("body", "accent"):
                 metal = {7: 0.18, 9: 0.18, 18: 0.8}.get(creature, 0)
                 rough = 0.28 if creature in (1, 3) else 0.78

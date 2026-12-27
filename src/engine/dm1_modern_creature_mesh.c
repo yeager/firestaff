@@ -93,13 +93,14 @@ int dm1_modern_creature_draw_facing(int type,int facing,int partyFacing,
  int depthIndex,int graphicsId,int mirrored){
  /* ReDMCSB DUNVIEW.C G0219:1627,1642,1645,1650, F0115:5314-5379,5529-5533
   * and STARTUP2.C F0460:907-926.
-  * G585 Scorpion, G614 Mummy, G624 Couatl, G632 Worm, G636 Trolin,
+  * G585 Scorpion, G614 Mummy, G620 Skeleton, G624 Couatl, G632 Worm, G636 Trolin,
   * G644 Animated Armour, G654 Oitu, G658 Demon and G662 Lord Chaos look right.
   * Their derived views retain that orientation. Require the bitmap and F0115 mirror flag before
   * mapping a profile to screen space. */
  static const int scorpion[3]={585,765,764};
  static const int mummy[3]={614,821,820},couatl[3]={624,841,840},worm[3]={632,857,856};
  static const int demon[3]={658,909,908},trolin[3]={636,865,864},oitu[3]={654,901,900};
+ static const int skeleton[3]={620,833,832};
  static const int armour[3]={644,881,880},chaos[3]={662,917,916};
  const int *profile;
  if(facing<0||facing>3||partyFacing<0||partyFacing>3)return -1;
@@ -125,6 +126,7 @@ int dm1_modern_creature_draw_facing(int type,int facing,int partyFacing,
     * turn. Keep the existing front and rear admission rules. */
    if(graphicsId!=mummy[0]&&graphicsId!=mummy[1]&&graphicsId!=mummy[2])return facing;
    profile=mummy;break;
+  case 12:profile=skeleton;break;
   case 13:profile=couatl;break;
   case 15:profile=worm;break;
   case 16:profile=trolin;break;
@@ -149,7 +151,7 @@ static const unsigned char colors[27][6]={
  {75,139,145,139,137,123},{92,63,51,177,116,94},{101,134,131,144,83,39},
  {111,65,21,32,158,51},{102,99,93,163,155,145},{25,37,29,39,95,41},
  {133,141,156,102,107,116},{196,187,166,231,226,204},{29,25,26,148,55,26},
- {221,219,207,149,140,115},{20,157,31,18,216,231},{141,65,21,139,92,32},
+ {234,232,224,154,158,162},{20,157,31,18,216,231},{141,65,21,139,92,32},
  {158,43,123,136,59,32},{42,55,207,140,68,22},{215,148,33,255,223,46},
  {207,211,217,233,237,247},{227,134,6,255,213,25},{137,36,152,42,76,237},
  {225,118,12,23,188,11},{146,69,32,48,62,151},{73,73,73,146,146,146},
@@ -271,6 +273,7 @@ int dm1_modern_creature_material(int t,int m,DM1ModernCreatureMaterial *out){
  out->metallic=(t==18&&m<2)?0.8f:(t==7||t==9)&&m<2?0.18f:0.0f;
  if(t==0)out->roughness=m<2?0.41f:m==2?0.28f:0.35f;
  if(t==6)out->roughness=m==0?0.86f:m==3?0.67f:0.64f;
+ if(t==12&&m==1){out->metallic=0.71f;out->roughness=0.39f;}
  if(t==12&&m==3)out->roughness=0.75f;
  if(t==13)out->roughness=m==0?0.52f:m==1?0.62f:m==2?0.36f:0.51f;
  if(t==14)out->roughness=m==0?0.89f:m==1?0.57f:m==2?0.96f:0.21f;
@@ -558,11 +561,16 @@ static int build_pose(int t,float phase,float attack,int form,
   s=form==DM1_COUATL_PROFILE?-1.0f:form==DM1_COUATL_REAR?1.0f:0.0f;
   amount=fabsf(s);
  }
- /* G636 and G637 show two different positions of both arms.
+ /* G620 and G621 change the shield, blade and leg stance.
+  * G636 and G637 show two different positions of both arms.
   * G644 and G645 also have distinct grips and foot placement.
   * Use Bob's two side samples for the joints and carry the step
   * through all four poses. The upper body follows the lead foot. */
  float stride=0.052f*s;
+ if(t==12){
+  s=form==DM1_SKELETON_PROFILE?-1.0f:form==DM1_SKELETON_REAR?1.0f:0.0f;
+  amount=fabsf(s);
+ }
  if(t==16){
   s=form==DM1_TROLIN_PROFILE?-1.0f:form==DM1_TROLIN_REAR?1.0f:0.0f;
   amount=fabsf(s);
@@ -591,7 +599,7 @@ static int build_pose(int t,float phase,float attack,int form,
    p->x=(point->x+amount*(s<0?motion->lx:motion->hx)+attack*motion->ax)/BOB_SCALE;
    p->y=(point->y+amount*(s<0?motion->ly:motion->hy)+attack*motion->ay)/BOB_SCALE;
    p->z=(point->z+amount*(s<0?motion->lz:motion->hz)+attack*motion->az)/BOB_SCALE;
-   if(t==16||t==18){
+   if(t==12||t==16||t==18){
     float leg=fminf(1.0f,fmaxf(0.0f,(0.76f-p->y)*1.8f));
     p->z+=stride*(leg*(p->x<0?1.0f:-1.0f)+0.4f*(p->y-0.76f)*p->x);
    }
@@ -780,6 +788,11 @@ fail:
 int dm1_modern_couatl_mesh(int form,float phase,DM1ModernCreatureMesh *out){
  if(form!=DM1_COUATL_PROFILE&&form!=DM1_COUATL_REAR)return 0;
  return build_pose(13,phase,0.0f,form,out);
+}
+
+int dm1_modern_skeleton_mesh(int form,float phase,DM1ModernCreatureMesh *out){
+ if(form!=DM1_SKELETON_PROFILE&&form!=DM1_SKELETON_REAR)return 0;
+ return build_pose(12,phase,0.0f,form,out);
 }
 
 int dm1_modern_trolin_mesh(int form,float phase,DM1ModernCreatureMesh *out){

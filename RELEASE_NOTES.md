@@ -208,8 +208,10 @@
   trim that catch the dungeon light.
 - Modern DM1 now uses image lighting sampled from a real castle cellar.
   The original dungeon palette and the older presentation are preserved.
-- Modern DM1 Skeletons now have distinct, connected ribs that remain
-  visible as they raise their shields.
+- Modern DM1 Skeletons now face the right way in profile. Their longer
+  stride, curved blades and raised oak shields follow the original
+  poses. The skull has recessed sockets and the ribs remain visible
+  around the shield.
 - Animated Armour in Modern DM1 now faces the right way in profile.
   Both swords move with the gauntlets. The visor, gold guards and
   steel blades follow the original artwork.

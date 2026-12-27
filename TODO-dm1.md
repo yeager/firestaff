@@ -176,6 +176,11 @@ covers four C2500 items and the G358 ornament behind the Mummy.
 Check the same view after picking up an item. The guard currently
 requires all four item draws. Verify other wall fixtures separately.
 
+Follow map 9 Skeleton group 126 through a natural turn and attack.
+Compare the G830–837 silhouettes at D2 and D3, especially the rear
+heel and the shield rim. The controlled PC34 checks cover D1 poses
+and selection of the derived images.
+
 Check Animated Armour’s G646 during a live attack on map 11. Group
 20 turned through G645, mirrored G644 and G643 on approach, but no
 G646 appeared in 180 sampled frames. The controlled test covers

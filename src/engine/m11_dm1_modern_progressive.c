@@ -1983,7 +1983,18 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
             m11_dm1_pc34_dragon_pose(&primitive,&draw,depth);
         else if((single || vexirkPair) && draw.creatureType==14)
             primitive.creatureAttack=(float)m11_dm1_pc34_vexirk_cast(draw.graphicsId);
-        else if(draw.creatureType==13){
+        else if(draw.creatureType==12){
+            /* G0219:1639, F0115:5321–5331. Both profiles carry the
+             * shield ahead of the lead foot, including during a strike. */
+            int g=draw.graphicsId;
+            primitive.creatureAttack=(float)(g==622 || g==836 || g==837);
+            if(g==620 || g==832 || g==833){
+                primitive.sourceSkeletonForm=DM1_SKELETON_PROFILE;
+                primitive.sourceOituProfileMirror=(uint8_t)draw.mirrored;
+            }
+            if(g==621 || g==834 || g==835)
+                primitive.sourceSkeletonForm=DM1_SKELETON_REAR;
+        }else if(draw.creatureType==13){
             /* DUNVIEW.C G0219:1640, F0115:5321–5331 and STARTUP2.C
              * F0460:907–926. Side and rear precede ACTIVE's attack. */
             int g=draw.graphicsId;
@@ -2937,6 +2948,7 @@ static int progressive_temporal_prepare(const M11_GameViewState *view,
                    old->sourceMaterializerForm!=p->sourceMaterializerForm ||
                    old->sourceCouatlForm!=p->sourceCouatlForm ||
                    old->sourceTrolinForm!=p->sourceTrolinForm ||
+                   old->sourceSkeletonForm!=p->sourceSkeletonForm ||
                    old->sourceArmourForm!=p->sourceArmourForm ||
                    old->sourceOituProfileMirror!=p->sourceOituProfileMirror)continue;
                 p->hasPreviousCreaturePose=1;

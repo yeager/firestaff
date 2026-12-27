@@ -663,6 +663,20 @@ views unchanged byte for byte under fixed lighting. A controlled
 attack cue and active aspect for group `0x1009` from (1,18) south
 produced G616 with 4,152 source pixels across the two Mummies.
 
+## Modern Skeleton stance and equipment
+
+The [editable Skeleton](assets-v2/creatures/modern3d/bob/README.md#skeleton-g619g622)
+turns with the indexed G620 profile, stretches its stride and raises
+the shield in G622. Bob verified all 82 parts as closed in four poses.
+The focused map 9 test at (3,12) north controls group 126 and checks
+the original images, the D2/D3 selection and five D1 compositions.
+CPU and OpenGL differed by at most one silhouette pixel at 896×544.
+Overlap with the PC34 mask ranged from 41% in the rear view to 60%
+in the attack. The original mask includes a broad black floor shadow
+that the 3D renderer handles separately. The smooth skull replaces
+the former flat facet. The tests now check the exact pole in all four
+transforms and an upward-facing area of the rendered profile.
+
 ## Modern Skeleton rib cage
 
 Six pairs of ribs now reach from the spine to the sternum. Bob

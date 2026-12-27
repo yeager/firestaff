@@ -113,41 +113,30 @@ after editing the geometry.
 
 ## Skeleton G619–G622
 
-[12-skeleton.pipe](12-skeleton.pipe) uses the [editable DM1 study](../skeleton-blender/README.md)
-and its GLB. The standing views are 64×80. The 64×76 attack frame keeps
-the same horizontal scale while the knees bend and the guard rises. The
-Pipe poses the skull, jaw, vertebrae, ribs, upper arms, forearms, pelvis,
-thighs and lower legs. The existing falchion follows the hand. Its metal
-and grip keep the same reduced triangles in local coordinates.
+[12-skeleton.pipe](12-skeleton.pipe) keeps the jaw, teeth, vertebrae
+and pelvis of the [editable DM1 study](../skeleton-blender/README.md).
+Bob builds the skull around two recessed orbits, a nasal cavity and
+the upper incisors. Six pairs of ribs run around the flanks to the
+sternum. Each hand closes around its own grip. The bound oak shield
+has six stave seams and eight iron pins. The falchion has a tapered
+edge and a curved tip.
 
-G619's empty sockets replace the study's eye lights. The fourth material
-slot supplies non-emissive oak. An inset under the original staves closes
-visible gaps at game scale. The native mesh uses 3,048 vertices and
-5,420 triangles. The four graphics guide the pose and colors.
+ReDMCSB DUNVIEW.C G0219:1639 and F0115:5321–5331 select the
+64×80 guard, profile and rear before the 64×76 frontal attack.
+Use `s=0` for G619, `s=-1` for G620, `s=1` for G621 and
+`s=0;hit=1` for G622 in the assembled scene. G620 looks right.
+Its mirrored form reverses the stance and the contact shadows.
+The attack keeps the same horizontal scale while the guard rises.
+Intermediate steps and the depth of the sword swing are inferred.
 
-The 485 vertices following the spine form six pairs of ribs, the
-sternum, the middle of the spine and both shoulders. Each arch follows
-seven cross sections from the spine around the flank to the sternum.
-Bob verifies closed volumes for all eleven new groups in four poses.
-The arch curvature, shoulder joints and intermediate gait are inferred.
-Bob still reports open seams or non-manifold edges on the reduced skull,
-shield rim, forearms and lower legs. Fine fingers can disappear at distance.
-
-The study GLB omits Blender's procedural grain. Both Modern renderers
-approximate the aged bone finish with shallow pores and mottling in
-rest coordinates. Only the bone material receives this finish. The
-falchion and shield retain their existing surfaces. G619 and G622 use
-black for the eye and nose openings. Their rough, black material keeps
-reflections from looking like eyes. Bob's `dark_socket` starts with
-30 jaw vertices at index 629, followed by two 25-point orbits and a
-17-point nose. Recheck that order when reducing the study again.
-
-G619 rows 56 and 59 and G621 rows 57 and 58 show three grey
-pixels (palette 2) below each white kneecap, counting from row zero.
-The material follows the two rounded ends of each thigh bone at
-indices 1741–1772 and 1855–1884. The gradient towards dark grey
-(palette 12) on their undersides approximates contact shadow.
-The separate kneecaps retain the original bone material.
+The 4,018 native vertices form 7,476 triangles across 82 closed parts.
+The baker guards the dark eye and nose vertices at indices 145–276
+and the rounded ends of the femurs at 1825–1996. G619 rows 56 and 59
+and G621 rows 57 and 58 show grey below the white kneecaps. The
+renderers shade these joints towards darker grey underneath and
+sample bone grain in rest coordinates. The iron is cooler and more
+reflective than the non-emissive oak. The roughness and iron finish
+are artistic choices. Thin fingers and toes can disappear at distance.
 
 ## Couatl G623–G626
 
@@ -749,8 +738,7 @@ mesh and its final lunge. A single-part export selects the latter.
   supplies the phase and attack inputs. These poses do not establish original
   animation timing or exact visual parity.
 - `#snap` followed by group names rounds those inputs to the native 1/8192
-  grid before simplification. The Skeleton uses this for the skull to keep
-  tiny edges near the sockets from consuming the crown's triangle budget.
+  grid before simplification.
   `#deduplicate` followed by group names removes oppositely wound triangle
   pairs in those groups without requiring closed study surfaces.
 - The optional `#closed` directive removes doubled, oppositely wound
