@@ -384,7 +384,7 @@ static const char fragment_shader[]=
  " if(owner!=0&&sourceDetailActive==1){\n"
  "  if(sourceSmoothSurfaces==1)surface.g=smoothSource(sourceSurfaceMap,sourceAt,owner,false).g;\n"
  "  sourceDetail=surface.g*(255.0/128.0);}\n"
- " if(owner!=0&&sourceLuminanceActive==1){\n"
+ " if(owner!=0&&(sourceLuminanceActive==1||(owner==2&&sourceFloorRoughness>0.0))){\n"
  "  if(sourceSmoothSurfaces==1)surface=smoothSource(sourceSurfaceMap,sourceAt,owner,false);\n"
  "  if(owner==2&&sourceFloorRoughness>0.0){sourceFloor=true;joint=surface.r*255.0;floorSlope=(surface.ga*255.0-128.0)/127.0;}\n"
  "  sourceLuminance=surface.b;}\n"
@@ -2451,7 +2451,8 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
      !dm1_modern_lateral_item(scene,&scene->primitives[i],state->width,state->height))return 0;
  if(scene->sourceSurfaceOwner&&
     (scene->sourceSurfaceOwnerStride<224u||!readback||!source_viewport(state)))return 0;
- if((scene->sourceWallOrnamentsRgba||scene->sourceSurfaceDetail||scene->sourceSurfaceLuminance)&&
+ if((scene->sourceWallOrnamentsRgba||scene->sourceSurfaceDetail||scene->sourceSurfaceLuminance||
+     scene->sourceFloorLuminance)&&
     !scene->sourceSurfaceOwner)return 0;
  if(scene->sourceSurfaceOwner)for(int row=0;row<136;row++)
   for(int col=0;col<224;col++)
@@ -2553,6 +2554,7 @@ int dm1_modern_gl_render(Dm1ModernGl *backend,const Dm1ModernScene *scene,
      packed[dst]|=(uint8_t)(relief[2]<<2);
      packed[dst+1u]=relief[0];
      packed[dst+3u]=relief[1];
+     if(!scene->sourceSurfaceLuminance)packed[dst+2u]=scene->sourceFloorLuminance[at];
     }
    }
    int rows=136;

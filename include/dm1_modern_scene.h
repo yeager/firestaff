@@ -208,13 +208,17 @@ typedef struct Dm1ModernScene {
     /* Optional packed 224x136 G78 tangent slopes and joint depth.
      * Three bytes per pixel, flat is (128,128,0). Valid only for the built-in source floor. */
     const uint8_t *sourceFloorRelief;
+    /* Optional owner-stride G78 luminance when the full presenter
+     * calibrates other materials separately. */
+    const uint8_t *sourceFloorLuminance;
 } Dm1ModernScene;
 
 static inline int dm1_modern_source_floor_active(const Dm1ModernScene *s)
 {
     const Dm1ModernMaterial *floor=&s->materials[1];
     return s->sourceFloorRelief && s->sourceSmoothSurfaces &&
-        s->sourceSurfaceLuminance && !s->sourceSurfaceDetail &&
+        (s->sourceSurfaceLuminance || s->sourceFloorLuminance) &&
+        !s->sourceSurfaceDetail &&
         floor->albedo.rgba8 && floor->albedo.rgba8==s->proceduralAlbedo[1] &&
         floor->normal.rgba8 && floor->normal.rgba8==s->proceduralNormal[1] &&
         floor->roughnessMap.rgba8 &&

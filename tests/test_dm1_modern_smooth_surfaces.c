@@ -261,7 +261,27 @@ int main(void){
    if(!isfinite(glZ)||fabsf(z-glZ)>2.4f)return 73;
 #endif
   }
-  scene.sourceSurfaceLuminance=NULL;scene.sourceFloorRelief=NULL;
+  /* The full presenter calibrates only G78. The floor must keep its
+   * luminance while the wall loses the bright full-page override. */
+  memcpy(baseline,hdr,sizeof(hdr));
+#ifdef DM1_SMOOTH_SURFACES_GL
+  memcpy(gpuBaseline,gpuHdr,sizeof(gpuHdr));
+#endif
+  scene.sourceSurfaceLuminance=NULL;scene.sourceFloorLuminance=luminance;
+  if(!dm1_modern_scene_render(&scene,&camera,&frame))return 74;
+#ifdef DM1_SMOOTH_SURFACES_GL
+  if(!dm1_modern_gl_render(&gl,&scene,&camera,&gpu))return 75;
+#endif
+  for(int x=210;x<=241;x++){
+   int at=220*W+x,wall=x>=240;
+   if(material[at]!=(wall?0:1) ||
+      (fabsf(hdr[at*3]-baseline[at*3])>0.0001f)!=wall)return 76;
+#ifdef DM1_SMOOTH_SURFACES_GL
+   if(gpuMaterial[at]!=material[at] ||
+      (fabsf(gpuHdr[at*3]-gpuBaseline[at*3])>0.0001f)!=wall)return 78;
+#endif
+  }
+  scene.sourceFloorLuminance=NULL;scene.sourceFloorRelief=NULL;
  }
  /* A PC34 floor/ceiling mask can extend over a nearer vertical face.
   * At the two sampled rows the camera ray reaches the horizontal plane

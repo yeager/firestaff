@@ -1419,6 +1419,52 @@ int main(void)
         dm1_modern_backend_register_present(present_gpu,&adapter);
     }
 #endif
+    /* The entrance walk alternates the orientation of G78 and switches
+     * between full and progressive presentation. Repeat the four poses
+     * through the host presenter on the actual PC34 floor set. */
+    {
+        static uint8_t first[224*136],g78[224*136],marks[224*136];
+        view.world.party.mapIndex=view.world.newPartyMapIndex=0;
+        view.world.party.mapX=1;view.world.party.direction=2;
+        for(int z=3;z<=6;z++){
+            int width,height;
+            unsigned sum[2]={0},count[2]={0};
+            view.world.party.mapY=z;
+            if(z>3 && M11_GameView_CopyDm1ModernG78(&view,g78,marks,sizeof(g78)))goto done;
+            M11_GameView_Draw(&view,indexed,320,200);
+            if(!M11_GameView_CopyDm1ModernG78(&view,g78,marks,sizeof(g78)) ||
+               !M11_GameView_CopyDm1ModernProgressiveOwnership(&view,owner,sizeof(owner)))
+                goto done;
+            if(z==3)memcpy(first,g78,sizeof(first));
+            for(int y=39;y<136;y++)for(int x=0;x<224;x++)
+                if(g78[y*224+x]!=first[y*224+(z%2?x:223-x)])goto done;
+            memcpy(M11_Render_GetFramebuffer(),indexed,sizeof(indexed));
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+            int before=presentSuccess;
+#endif
+            if(!M11_MainLoop_TestPresentDm1ModernGameFrame(&view,160,100))goto done;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+            if(gpuTest && z<6 && presentSuccess!=before+1)goto done;
+#endif
+            const uint8_t *canvas=M11_Render_GetPresentedRGBA(&width,&height);
+            if(!canvas||width!=1280||height!=800)goto done;
+            for(int y=150;y<166;y++)for(int x=76;x<148;x++){
+                int k=(y-33)*224+x;
+                if(owner[k]!=2 || marks[k] || g78[k]!=indexed[y*320+x])goto done;
+                if(g78[k]!=17 && g78[k]!=29)continue;
+                int face=g78[k]==29;
+                for(int j=0;j<4;j++)for(int i=0;i<4;i++){
+                    const uint8_t *p=canvas+((y*4+j)*1280+x*4+i)*4;
+                    sum[face]+=p[0]+p[1]+p[2];
+                    count[face]+=3;
+                }
+            }
+            if(!count[0]||!count[1])goto done;
+            unsigned crack=sum[0]/count[0],face=sum[1]/count[1];
+            printf("PC34 entrance G78 y=%d face=%u crack=%u\n",z,face,crack);
+            if(face<crack+15)goto done;
+        }
+    }
     /* DUNVIEW.C:3913-3928 draws C346 then C026. The Hall mirror backing
      * alone lost 571 changed pixels when Chani was drawn over it. */
     {

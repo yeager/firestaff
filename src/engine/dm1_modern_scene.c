@@ -1092,7 +1092,9 @@ static void source_surface_sample(const Dm1ModernScene *s,int px,int py,
    const uint8_t *p=s->sourceFloorRelief+((size_t)yy*224u+xx)*3u;
    for(int c=0;c<3;c++)value[c]+=weight*p[c];
   }else if(channel==2){
-   value[0]+=weight*s->sourceSurfaceLuminance[at];
+   const uint8_t *luma=s->sourceSurfaceLuminance?
+       s->sourceSurfaceLuminance:s->sourceFloorLuminance;
+   value[0]+=weight*luma[at];
   }else{
    value[0]+=weight*s->sourceSurfaceDetail[at];
   }
@@ -2095,7 +2097,8 @@ static int scene_render_region(const Dm1ModernScene *s,const Dm1ModernCamera *ca
  int sourceScale=source_pixel_scale(frame);
  if(s->sourceSurfaceOwner&&
     (!sourceScale||s->sourceSurfaceOwnerStride<224u))return 0;
- if((s->sourceWallOrnamentsRgba||s->sourceSurfaceDetail||s->sourceSurfaceLuminance)&&
+ if((s->sourceWallOrnamentsRgba||s->sourceSurfaceDetail||s->sourceSurfaceLuminance||
+     s->sourceFloorLuminance)&&
     !s->sourceSurfaceOwner)return 0;
  if(s->sourceSurfaceOwner)for(int row=0;row<136;row++)
   for(int col=0;col<224;col++)
@@ -2146,19 +2149,21 @@ static int scene_render_region(const Dm1ModernScene *s,const Dm1ModernCamera *ca
   * Calibrate the floor before capturing the underlay, as GL does. */
  if(!s->sourceFlaskStack && !draw_primitives(s,camera,frame,fx,fz,focal,pointShadowValues,
                      &environmentCache))return 0;
- if(s->sourceStaticHdrScale!=1.0f||s->sourceSurfaceLuminance){
+ const uint8_t *luma=s->sourceSurfaceLuminance;
+ if(!luma&&dm1_modern_source_floor_active(s))luma=s->sourceFloorLuminance;
+ if(s->sourceStaticHdrScale!=1.0f||luma){
   float target[256];
-  if(s->sourceSurfaceLuminance)
+  if(luma)
    for(unsigned v=0;v<256u;v++)target[v]=source_luminance_hdr(v);
   for(size_t i=0;i<(size_t)frame->width*frame->height;i++)
    if(frame->materialId[i]==0u||frame->materialId[i]==1u||
       frame->materialId[i]==7u){
     for(int c=0;c<3;c++)frame->hdrRgb[i*3u+c]*=s->sourceStaticHdrScale;
-    if(s->sourceSurfaceLuminance){
+    if(luma){
      size_t at=(i/(size_t)frame->width/(unsigned)sourceScale)*s->sourceSurfaceOwnerStride+
                (i%(size_t)frame->width/(unsigned)sourceScale);
-     if(s->sourceSurfaceOwner[at]){
-      uint8_t luminance=s->sourceSurfaceLuminance[at];
+     if(s->sourceSurfaceOwner[at]&&(s->sourceSurfaceLuminance||s->sourceSurfaceOwner[at]==2u)){
+      uint8_t luminance=luma[at];
       if(s->sourceSmoothSurfaces){
        uint8_t filtered[4]={0};
        source_surface_sample(s,(int)(i%(size_t)frame->width),
@@ -2235,6 +2240,7 @@ int dm1_modern_scene_prepare_lateral(const Dm1ModernScene *scene,
  workspace->sourceSurfaceDetail=NULL;
  workspace->sourceSurfaceLuminance=NULL;
  workspace->sourceFloorRelief=NULL;
+ workspace->sourceFloorLuminance=NULL;
  workspace->sourceFlaskStack=0;
  workspace->sourceWallLuminance=0;
  workspace->sourceWallTemporal=0;

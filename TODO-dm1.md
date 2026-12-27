@@ -42,9 +42,9 @@ Review distant floor transitions during live walking and turns at
 high light levels. The map 11 still-frame and jitter checks cover
 the original G78 pattern beside the Boots of Speed.
 
-Review foreground G78 relief during live turns and movement across
-floor parity changes. The controlled PC34 checks cover still views
-and the four synthetic normal orientations.
+Extend the [live G78 walk](docs/dm1/modern_general_static_ownership.md#live-floor-transitions)
+to a torch-lit map with moving creatures and floor sensors. The current
+route covers the entrance and two turns in the Hall of Champions.
 
 Verify the Trolin’s G638 strike in live combat and compare its G864
 far profile with the original. The motion between source frames and

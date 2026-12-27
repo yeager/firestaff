@@ -44,6 +44,7 @@
 #include "dm2_v2_live_scene.h"
 #endif
 #include "dm1_modern_scene.h"
+#include "dm1_v1_viewport_3d_pc34_compat.h"
 #include "dm1_modern_backend_registry.h"
 #include "dm1_modern_reviewed_assets.h"
 #include "dm1_modern_pbr_assets.h"
@@ -4310,6 +4311,33 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                     sourceStaticOwnership, NULL, camera.fieldOfViewRadians);
             scene.sourceSurfaceLuminance = sourceStaticLuminance;
         }
+        /* Match progressive PC34 views when a step switches presenters.
+         * ReDMCSB DUNVIEW.C F0098:2962-3000, F0128:8333-8434 give the
+         * full presenter the same oriented floor under its foreground. */
+        if (scene.sourceSmoothSurfaces && !scene.sourceSurfaceDetail &&
+            !map->floorSet && !enabled && !adaptExposure &&
+            !getenv("FIRESTAFF_DM1_MODERN_SOURCE_FLOOR_LUMA") &&
+            !getenv("FIRESTAFF_DM1_MODERN_SOURCE_LUMINANCE")) {
+            static uint8_t slopes[224u*136u*3u],indices[224u*136u],marks[224u*136u];
+            uint8_t pigment[256][3],palette[256][3];
+            if (M11_GameView_CopyDm1ModernG78(view,indices,marks,sizeof(indices)) &&
+                dm1_viewport_3d_build_pc34_indexed_palette_for_map(0,map,pigment) &&
+                M11_Render_CopyIndexedPaletteRgb8(palette) &&
+                dm1_modern_source_luminance_build(sourceStaticLuminance,224u,
+                    sourceStaticOwnership,224u,indices,224u,palette)) {
+                dm1_modern_filter_distant_floor(sourceStaticLuminance,
+                    sourceStaticOwnership,marks,camera.fieldOfViewRadians);
+                dm1_modern_source_floor_relief(slopes,sourceStaticLuminance,
+                    sourceStaticOwnership,marks,indices,224u,pigment,direction,
+                    camera.fieldOfViewRadians);
+                scene.sourceFloorRelief=slopes;
+                scene.sourceFloorLuminance=sourceStaticLuminance;
+                if (!dm1_modern_source_floor_active(&scene)) {
+                    scene.sourceFloorRelief=NULL;
+                    scene.sourceFloorLuminance=NULL;
+                }
+            }
+        }
         {
             static const char *names[4] = {
                 NULL, "FIRESTAFF_DM1_MODERN_SOURCE_WALL_LUMA",
@@ -4333,6 +4361,7 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                 selected[owner] = dm1_modern_source_feature_requested(
                     view->presentationMode, lumaEnabled, enabled);
                 if (owner == 3 && ceilingBounce) selected[owner] = 1;
+                if (owner == 2 && scene.sourceFloorLuminance) selected[owner] = 0;
                 any |= selected[owner];
             }
             if (any) {

@@ -27,6 +27,11 @@ checks covered all six light levels on map 11. The source crack stays
 visible and the generated vertical seam through the stone is gone.
 Synthetic checks cover all four directions, protected marks and walls.
 
+The [native entrance walk](docs/dm1/modern_general_static_ownership.md#live-floor-transitions)
+also verified that the full and progressive presenters retain the
+same G78 joints on consecutive steps. All 16 poses preserved the
+expected orientation on CPU and with OpenGL enabled.
+
 ## Shadows across Modern floor joints
 
 The [grounded contact pass](docs/dm1/MODERN_CONTACT_SHADOWS.md#shadows-across-procedural-floor-joints)

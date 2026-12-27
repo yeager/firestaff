@@ -120,3 +120,38 @@ the center and 180 on the sides. The horizontal source crack at
 y=158–159 still measures 151. Across all six light levels the
 mean absolute CPU versus OpenGL difference in the lower 896×248
 crop stayed below 0.72 RGB levels in this offscreen check.
+
+## Live floor transitions
+
+On the English PC34 entrance walk, the full presenter handles map 0
+at (1,3,S) and (1,6,S). The progressive presenter handles (1,4,S)
+and (1,5,S). The full path previously drew rectangular tiles between
+views of G78. It now saves G78 after F0128 chooses its orientation,
+before walls or foreground objects are drawn. A current ownership
+page, both PC34 bitmaps at their original sizes and built-in floor
+maps are required. The full path calibrates the exposed floor
+independently, preserving its wall and ceiling lighting. Explicit
+diagnostic scene, exposure or floor lighting options retain their
+own behavior.
+
+The native SDL application was replayed twice using the original
+English PC34 ZIP, Modern V2.2, a 1280×800 drawable and offscreen video.
+The selector received Return. After game startup the CLI delivered
+keypad sequence `5555511122222166` with a `wait:16` script command after
+each key. Observation code in a focused development build captured
+the indexed frame, owners, backend and composed output at each pose.
+The route includes a blocked step and two right turns. It ends on
+map 0 at (5,2,N). No position or party state was injected.
+
+Both runs reached the same 16 poses. With OpenGL enabled 13 first
+frames used OpenGL and three used CPU fallback. The second run
+disabled GPU rendering. At source x=76–147 and y=150–165, all 17,136
+floor-owned samples per run matched the entrance indices after the
+expected horizontal flip for odd parity. The largest per-pose mean
+absolute RGB difference in that patch was 0.97 on a 0–255 scale.
+The separate controlled host test measures the first four poses.
+Face and crack averages are 160 and 133–134 respectively in both
+runs. Before the fix they were both about 150 at the entrance.
+The first four positions now retain the source pattern as the
+presentation path changes. Other maps and continuous movement through
+every dungeon transition have not been checked this way.

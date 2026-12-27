@@ -44,7 +44,8 @@
   vertical streaks that appeared on CPU with a stationary camera.
 
 - Follow the original cracked stone floor in Modern DM1 without
-  drawing a second set of joints through it.
+  drawing a second set of joints through it. Keep the same stone
+  pattern when walking through the Hall of Champions.
 
 - Keep grounded shadows continuous across stone joints on the
   Modern DM1 floor.

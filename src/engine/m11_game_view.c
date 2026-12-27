@@ -2262,6 +2262,8 @@ static struct {
     int mapIndex, partyX, partyY, direction;
     unsigned int gameTick;
     uint8_t pixels[224u * 136u]; /* 1 wall, 2 floor, 3 ceiling */
+    uint8_t g78[224u*97u];
+    int haveG78;
 } s_m11_dm1_modern_static_ownership;
 
 /* Source palette indices of visible PC34 wall ornaments. Zero means no
@@ -67956,6 +67958,7 @@ typedef struct M11_DM1F0098GraphicProvider {
     const M11_GameViewState* state;
     unsigned int floor_graphic;
     unsigned int ceiling_graphic;
+    unsigned int pc34_pair;
 } M11_DM1F0098GraphicProvider;
 
 static int m11_dm1_f0098_graphic_provider(void* user_data,
@@ -67964,8 +67967,8 @@ static int m11_dm1_f0098_graphic_provider(void* user_data,
                                            int* out_width,
                                            int* out_height)
 {
-    const M11_DM1F0098GraphicProvider* provider =
-        (const M11_DM1F0098GraphicProvider*)user_data;
+    M11_DM1F0098GraphicProvider* provider =
+        (M11_DM1F0098GraphicProvider*)user_data;
     const M11_AssetSlot* slot;
     unsigned int source_graphic;
 
@@ -67985,6 +67988,12 @@ static int m11_dm1_f0098_graphic_provider(void* user_data,
     if (!slot || !slot->loaded || !slot->pixels ||
         slot->width == 0 || slot->height == 0) {
         return 0;
+    }
+    if (slot->width == DM1_VIEWPORT_WIDTH) {
+        if (source_graphic == 78 && slot->height == DM1_PC34_VIEWPORT_FLOOR_H)
+            provider->pc34_pair |= 1u;
+        if (source_graphic == 79 && slot->height == DM1_PC34_VIEWPORT_CEILING_H)
+            provider->pc34_pair |= 2u;
     }
     *out_pixels = slot->pixels;
     *out_width = (int)slot->width;
@@ -68050,7 +68059,7 @@ static void m11_draw_viewport_background(const M11_GameViewState* state,
     uint8_t viewport[DM1_VIEWPORT_WIDTH * DM1_VIEWPORT_HEIGHT];
     uint8_t flipped[DM1_VIEWPORT_WIDTH * DM1_PC34_VIEWPORT_FLOOR_H];
     DM1_Viewport3DState f0098;
-    M11_DM1F0098GraphicProvider provider;
+    M11_DM1F0098GraphicProvider provider = {0};
     int floor_set;
     int floor_y = DM1_PC34_VIEWPORT_FLOOR_Y;
     int floor_height = DM1_PC34_VIEWPORT_FLOOR_H;
@@ -68193,6 +68202,15 @@ static void m11_draw_viewport_background(const M11_GameViewState* state,
         memset(s_m11_dm1_progressive_floor_ornaments,0,
                sizeof(s_m11_dm1_progressive_floor_ornaments));
         memset(s_m11_dm1_progressive_side_ordinal,0,sizeof(s_m11_dm1_progressive_side_ordinal));
+        /* ReDMCSB DUNVIEW.C F0098:2962-3000, F0128:8333-8434.
+         * Save the oriented G78 before any wall, F0108 mark or sprite.
+         * This underlay supplies floor relief in the full presenter. */
+        s_m11_dm1_modern_static_ownership.haveG78 =
+            provider.pc34_pair == 3u && provider.floor_graphic == 78 &&
+            m11_dm1_modern_general_static_capture(state);
+        if (s_m11_dm1_modern_static_ownership.haveG78)
+            memcpy(s_m11_dm1_modern_static_ownership.g78,viewport+39u*224u,
+                   sizeof(s_m11_dm1_modern_static_ownership.g78));
         s_m11_dm1_modern_static_ownership.owner = state;
         s_m11_dm1_modern_static_ownership.mapIndex = state->world.party.mapIndex;
         s_m11_dm1_modern_static_ownership.partyX = state->world.party.mapX;
@@ -108340,6 +108358,20 @@ int M11_GameView_RestoreDm1ModernCreatureBackground(
             indices[i]=0x10u | (s_m11_dm1_creature_background_index[i] & 15u);
         }
     }
+    return 1;
+}
+
+int M11_GameView_CopyDm1ModernG78(
+    const M11_GameViewState *state,uint8_t *indices,uint8_t *marks,size_t capacity)
+{
+    if (!state || !indices || !marks || capacity<224u*136u ||
+        !m11_dm1_modern_general_static_capture(state) ||
+        !m11_dm1_modern_static_page_current(state) ||
+        !s_m11_dm1_modern_static_ownership.haveG78) return 0;
+    memset(indices,0,39u*224u);
+    for (unsigned i=0;i<sizeof(s_m11_dm1_modern_static_ownership.g78);i++)
+        indices[39u*224u+i]=0x10u|(s_m11_dm1_modern_static_ownership.g78[i]&15u);
+    memcpy(marks,s_m11_dm1_progressive_floor_ornaments,224u*136u);
     return 1;
 }
 
