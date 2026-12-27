@@ -6559,6 +6559,124 @@ int main(int argc, char **argv)
         puts("CSB V2.2 D3 outer paired fluxcages: F0676/F0677 source order exact foreground-wall=rejected");
     }
     {
+        /* DUNVIEW.C F0128 calls F0676 then F0677 for D3L2/R2
+         * before F0116/F0117/F0118 for the three inner squares.
+         * Install five C15 fluxcages in original dungeon squares in memory. */
+        int level = runtime->current_level, height = dungeon.level_heights[level];
+        int base = dungeon.level_offsets[level], offsets[16], heads[5] = {-1, -1, -1, -1, -1};
+        const int squares[5] = {14, 15, 12, 13, 11};
+        int saved_x = runtime->party_x, saved_y = runtime->party_y;
+        int old_size = dungeon.raw_size, old_base = dungeon.thing_data_bases[15];
+        int old_count = dungeon.thing_type_counts[15], valid = old_count == 0;
+        uint8_t original[16], saved_heads[5][2] = {{0}};
+        uint8_t palette[256][3] = {{0}};
+        uint8_t *field = (uint8_t *)malloc(224u * 136u * 4u);
+        const uint8_t *graphics = profile->fmtowns_graphics_bytes
+            ? profile->fmtowns_graphics_bytes : profile->media_graphics_bytes;
+        size_t graphics_size = profile->fmtowns_graphics_bytes
+            ? profile->fmtowns_graphics_size : profile->media_graphics_size;
+        if (!field || !valid) { free(field); goto cleanup; }
+        for (int i = 0; i < 16; ++i) {
+            int x, y;
+            if (!csb_v22_scene_cell_map_position(i, 4, 9, 3, &x, &y) ||
+                x < 0 || y < 0 || x >= dungeon.level_widths[level] || y >= height) {
+                free(field); goto cleanup;
+            }
+            offsets[i] = base + x * height + y;
+            original[i] = dungeon.raw_data[offsets[i]];
+        }
+        runtime->party_x = 4;
+        runtime->party_y = 9;
+        memcpy(palette, initial_palette, 16u * 3u);
+        for (int i = 0; i < 16; ++i) dungeon.raw_data[offsets[i]] = 0x20u;
+        valid = csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+            initial_palette, view_projection, first, pixels, WIDTH * 4, &viewport_quads);
+        /* F0160/F0161: set all list bits before resolving any head,
+         * since the two outer squares can share a map column. */
+        for (int i = 0; i < 5; ++i) dungeon.raw_data[offsets[squares[i]]] |= 0x10u;
+        for (int side = 0; valid && side < 5; ++side) {
+            int x, y, column = 0, index, col_offset;
+            valid = csb_v22_scene_cell_map_position(squares[side], 4, 9, 3, &x, &y);
+            if (!valid) break;
+            for (int l = 0; l < level; ++l) column += dungeon.level_widths[l];
+            col_offset = 44 + dungeon.level_count * 16 + (column + x) * 2;
+            if (col_offset < 0 || col_offset + 2 > old_size) { valid = 0; break; }
+            index = dungeon.raw_data[col_offset] | (dungeon.raw_data[col_offset + 1] << 8);
+            for (int row = 0; row < y; ++row)
+                if (dungeon.raw_data[base + x * height + row] & 0x10u) ++index;
+            if (index < 0 || index >= dungeon.square_first_thing_count) { valid = 0; break; }
+            heads[side] = dungeon.square_first_thing_base + index * 2;
+            saved_heads[side][0] = dungeon.raw_data[heads[side]];
+            saved_heads[side][1] = dungeon.raw_data[heads[side] + 1];
+            dungeon.raw_data[heads[side]] = (uint8_t)side;
+            dungeon.raw_data[heads[side] + 1] = 0x3cu;
+        }
+        if (!valid) fprintf(stderr, "mixed flux setup failed\n");
+        if (valid) {
+            uint8_t *expanded = (uint8_t *)realloc(dungeon.raw_data, (size_t)old_size + 20u);
+            if (!expanded) valid = 0;
+            else {
+                dungeon.raw_data = expanded;
+                dungeon.raw_size = old_size + 20;
+                dungeon.thing_data_bases[15] = old_size;
+                dungeon.thing_type_counts[15] = 5;
+                for (int side = 0; side < 5; ++side) {
+                    expanded[old_size + side * 4] = 0xfeu;
+                    expanded[old_size + side * 4 + 1] = 0xffu;
+                    expanded[old_size + side * 4 + 2] = 50u;
+                    expanded[old_size + side * 4 + 3] = 80u;
+                    valid = valid && (side < 2
+                        ? csb_v22_fmtowns_outer_field_fill(
+                            graphics, graphics_size, (const uint8_t (*)[3])palette,
+                            3, 1, side ? 1 : -1,
+                            (int)((runtime->tick_count >> 1) & 1u),
+                            (int)((runtime->tick_count + (unsigned)side) & 31u),
+                            field, 224u * 136u * 4u)
+                        : csb_v22_fmtowns_d3_field_fill(
+                            graphics, graphics_size, (const uint8_t (*)[3])palette,
+                            1, side == 2 ? -1 : side == 3 ? 1 : 0,
+                            (int)((runtime->tick_count >> 1) & 1u),
+                            (int)((runtime->tick_count + (unsigned)side) & 31u),
+                            field, 224u * 136u * 4u));
+                    if (valid) for (int y = 0; y < HEIGHT; ++y)
+                        for (int x = 0; x < WIDTH; ++x) {
+                            size_t p = ((size_t)(y * 136 / HEIGHT) * 224u +
+                                        (size_t)(x * 224 / WIDTH)) * 4u;
+                            size_t d = ((size_t)y * WIDTH + (size_t)x) * 4u;
+                            if (field[p + 3u]) memcpy(first + d, field + p, 3u);
+                        }
+                }
+                if (!valid) fprintf(stderr, "mixed flux fill failed\n");
+                valid = valid && csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+                    initial_palette, view_projection, second, pixels, WIDTH * 4, &viewport_quads);
+                size_t mismatches = 0;
+                if (valid) for (int y = 0; y < HEIGHT; ++y)
+                    for (int x = 0; x < WIDTH; ++x) {
+                        size_t d = ((size_t)y * WIDTH + (size_t)x) * 4u;
+                        if (memcmp(second + d, first + d, 3u)) ++mismatches;
+                    }
+                if (mismatches) { fprintf(stderr, "mixed flux mismatches=%zu\n", mismatches); valid = 0; }
+                if (!valid) fprintf(stderr, "mixed flux draw failed\n");
+                dungeon.raw_data[offsets[1]] = 0u; /* nearer wall */
+                if (valid && csb_v22_gl_viewport_draw(&viewport, profile, runtime,
+                    initial_palette, view_projection, second, pixels, WIDTH * 4, &viewport_quads))
+                    valid = 0;
+            }
+        }
+        for (int side = 0; side < 5; ++side) if (heads[side] >= 0) {
+            dungeon.raw_data[heads[side]] = saved_heads[side][0];
+            dungeon.raw_data[heads[side] + 1] = saved_heads[side][1];
+        }
+        dungeon.thing_data_bases[15] = old_base;
+        dungeon.thing_type_counts[15] = old_count;
+        for (int i = 0; i < 16; ++i) dungeon.raw_data[offsets[i]] = original[i];
+        runtime->party_x = saved_x;
+        runtime->party_y = saved_y;
+        free(field);
+        if (!valid) goto cleanup;
+        puts("CSB V2.2 D3 outer/inner fluxcages: F0676/F0677/F0116-F0118 source order exact foreground-wall=rejected");
+    }
+    {
         int level = runtime->current_level;
         int height = dungeon.level_heights[level], base = dungeon.level_offsets[level];
         int offsets[6] = {base + 2 * height + 10, base + 2 * height + 11,
