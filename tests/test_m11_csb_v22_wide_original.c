@@ -150,6 +150,22 @@ int main(int argc, char **argv)
     view->graphicsPopupActive=0;
     CHECK(M11_CsbV22Present_Draw(view,page));
     CHECK(M11_CsbV22Wide_MapPointer(640,180,&x,&y)==1);
+    if (getenv("FIRESTAFF_CSB_WIDE_TEST_ADAPTIVE")) {
+        CHECK(SDL_setenv_unsafe("FIRESTAFF_CSB_WIDE_DYNAMIC_SCALE","1",1)==0);
+        CHECK(M11_Render_SetWindowSize(960,300)==M11_RENDER_OK);
+        for (int i=0;i<36;++i) {
+            CHECK(M11_CsbV22Present_Draw(view,page));
+            CHECK(M11_CsbV22Wide_MapPointer(480,150,&x,&y)==1);
+        }
+        /* A fixed percentage takes precedence even while adaptation is requested. */
+        CHECK(SDL_setenv_unsafe("FIRESTAFF_CSB_WIDE_PERCENT","100",1)==0);
+        CHECK(M11_CsbV22Present_Draw(view,page));
+        CHECK(check_capture(960,300,variant==CSB_V1_VARIANT_FMTOWNS_JA ? 31 : 33,
+                            page,(const uint8_t (*)[3])palette));
+        CHECK(SDL_unsetenv_unsafe("FIRESTAFF_CSB_WIDE_PERCENT")==0);
+        CHECK(SDL_unsetenv_unsafe("FIRESTAFF_CSB_WIDE_DYNAMIC_SCALE")==0);
+        CHECK(M11_CsbV22Present_Draw(view,page));
+    }
     {
         static const int sizes[][2]={{1280,720},{1920,540},{1280,360},{3840,2160},{3840,1080},{5120,1440}};
         int count=getenv("FIRESTAFF_CSB_WIDE_TEST_4K") ? 6 : 3;

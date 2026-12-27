@@ -1,6 +1,8 @@
 #include "m11_csb_v22_wide.h"
 #include "csb_v22_wide_present.h"
 #include "csb_v22_gl_viewport.h"
+#include "csb_v22_dynamic_scale.h"
+#include "csb_v22_gpu_timer.h"
 #include "render_sdl_m11.h"
 
 #define GL_GLEXT_PROTOTYPES
@@ -19,7 +21,10 @@ static struct {
     const uint8_t (*palette)[3];
     uint8_t palette_copy[16][3];
     unsigned texture;
-    int width, height, percent, accepted;
+    int width, height, percent, accepted, adaptive_requested;
+    CSB_V22_DynamicScale dynamic;
+    CSB_V22_GpuTimer timer;
+    SDL_GLContext timer_context;
 } s_wide;
 
 int M11_CsbV22Wide_Requested(void)
@@ -40,6 +45,8 @@ void M11_CsbV22Wide_Close(void)
         /* Resolve any pending capture and release SDL's borrowed wrapper
          * while the GL texture still exists. */
         M11_Render_ReleaseSharedGL();
+        if (s_wide.timer_context == SDL_GL_GetCurrentContext())
+            csb_v22_gpu_timer_destroy(&s_wide.timer);
         csb_v22_wide_present_reset(&s_wide.presenter);
         csb_v22_gl_viewport_close(&s_wide.viewport);
     }
@@ -49,10 +56,13 @@ void M11_CsbV22Wide_Close(void)
 static unsigned produce(void *context, const CSB_V22_WideFrame *frame)
 {
     int quads=0;
+    int timed=0;
     (void)context;
+    if (s_wide.dynamic.enabled) timed=csb_v22_gpu_timer_begin(&s_wide.timer);
     s_wide.texture=csb_v22_gl_viewport_draw_wide_contents_shared(
         &s_wide.viewport,s_wide.profile,s_wide.runtime,s_wide.palette,
         frame->projection,&quads);
+    if (timed) csb_v22_gpu_timer_end(&s_wide.timer);
     return s_wide.texture;
 }
 
@@ -112,12 +122,43 @@ static int render_percent(void)
     return !*end && n>=50 && n<=100 ? (int)n : 70;
 }
 
+/* Opt in independently of the fixed-percent control. A host GPU query
+ * may still be pending for several frames, so only completed results
+ * contribute to the existing hysteresis windows. */
+static int adaptive_requested(void)
+{
+    const char *enabled=getenv("FIRESTAFF_CSB_WIDE_DYNAMIC_SCALE");
+    return enabled && !strcmp(enabled,"1") && !getenv("FIRESTAFF_CSB_WIDE_PERCENT");
+}
+
+static int adaptive_percent(void)
+{
+    double ms;
+    static const int percentages[]={100,85,70,55};
+    if (!s_wide.dynamic.enabled)
+        return s_wide.adaptive_requested ? percentages[s_wide.dynamic.level] : s_wide.percent;
+    if (s_wide.timer_context!=SDL_GL_GetCurrentContext()) {
+        s_wide.dynamic.enabled=0;
+        return percentages[s_wide.dynamic.level];
+    }
+    while (csb_v22_gpu_timer_poll(&s_wide.timer,&ms)) {
+        int level=csb_v22_dynamic_scale_observe(&s_wide.dynamic,ms);
+        if (level>=0) {
+            int ok=csb_v22_gl_viewport_set_scene_scale(&s_wide.viewport,
+                csb_v22_dynamic_scale_value(level));
+            csb_v22_dynamic_scale_commit(&s_wide.dynamic,level,ok);
+            break;
+        }
+    }
+    return percentages[s_wide.dynamic.level];
+}
+
 int M11_CsbV22Wide_Draw(const M11_GameViewState *view,
     const CSB_V1_BootProfile *profile, const CSB_V1_RuntimeProfile *runtime,
     const uint8_t palette[256][3], const uint8_t viewport_palette[16][3],
     const uint8_t *indices, int discontinuity)
 {
-    int ww,wh,w,h,ox,oy,percent=render_percent();
+    int ww,wh,w,h,ox,oy,percent=render_percent(),adaptive=adaptive_requested();
     CSB_V22_WideFrame frame;
     SDL_Renderer *renderer;
     if (!M11_CsbV22Wide_Requested() || !view || !profile || !runtime ||
@@ -126,12 +167,11 @@ int M11_CsbV22Wide_Draw(const M11_GameViewState *view,
         view->leaderHandObjectPresent || !M11_Render_GetWindowAndDrawableSize(&ww,&wh,&w,&h))
         goto fail;
     csb_v1_boot_viewport_origin_pc34(profile,&ox,&oy);
-    if (!csb_v22_wide_frame_build(w,h,ox,oy,percent,&frame)) goto fail;
     if (s_wide.viewport.state && (s_wide.width!=w || s_wide.height!=h ||
         s_wide.profile!=profile || s_wide.runtime!=runtime ||
         s_wide.graphics!=profile->fmtowns_graphics_bytes ||
         s_wide.executable!=profile->fmtowns_executable_bytes ||
-        s_wide.percent!=percent ||
+        s_wide.percent!=percent || s_wide.adaptive_requested!=adaptive ||
         memcmp(s_wide.palette_copy,viewport_palette,sizeof(s_wide.palette_copy))))
         M11_CsbV22Wide_Close();
     if (!M11_Render_BeginSharedGL() ||
@@ -146,7 +186,16 @@ int M11_CsbV22Wide_Draw(const M11_GameViewState *view,
         s_wide.graphics=profile->fmtowns_graphics_bytes;
         s_wide.executable=profile->fmtowns_executable_bytes;
         memcpy(s_wide.palette_copy,viewport_palette,sizeof(s_wide.palette_copy));
+        s_wide.adaptive_requested=adaptive;
+        csb_v22_dynamic_scale_init(&s_wide.dynamic,adaptive);
+        if (adaptive) {
+            s_wide.dynamic.level=2; /* Start at the default 70%. */
+            s_wide.timer_context=SDL_GL_GetCurrentContext();
+            if (!csb_v22_gpu_timer_init(&s_wide.timer)) s_wide.dynamic.enabled=0;
+        }
     }
+    int actual_percent=adaptive_percent();
+    if (!csb_v22_wide_frame_build(w,h,ox,oy,actual_percent,&frame)) goto fail;
     if (((discontinuity || !s_wide.accepted) &&
          !csb_v22_gl_viewport_reset_temporal_aa(&s_wide.viewport)) ||
         !csb_v22_gl_viewport_set_fluxcages_suppressed(&s_wide.viewport,

@@ -14111,3 +14111,15 @@ F31E/J GPU probes on Radeon and software rendering verified the
 front, mirrored and attack transitions. The attack still uses the
 shared Ghost mesh. The probes construct a C08 group in original
 dungeon data and do not establish a natural encounter or full parity.
+
+## CSB Modern optional GPU resolution control
+
+The panoramic presenter can opt into nonblocking GL elapsed-time queries
+with FIRESTAFF_CSB_WIDE_DYNAMIC_SCALE=1. It starts at 70 percent and
+uses the existing 30-sample hysteresis and 120-sample cooldown to select
+55, 70, 85 or 100 percent. A fixed FIRESTAFF_CSB_WIDE_PERCENT takes
+precedence. Queries measure scene GPU work and exclude SDL composition.
+The query test verified ring exhaustion and preservation of host queries
+and query-buffer bindings. F31E/J live SDL tests exercised 36 adaptive
+frames, fixed override and return to automatic control. These tests do
+not establish sustained frame rates or visual quality at each scale.
