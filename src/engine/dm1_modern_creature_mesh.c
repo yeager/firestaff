@@ -91,16 +91,16 @@ int dm1_modern_wizard_eye_pose(int depthIndex,int graphicsId)
 
 int dm1_modern_creature_draw_facing(int type,int facing,int partyFacing,
  int depthIndex,int graphicsId,int mirrored){
- /* ReDMCSB DUNVIEW.C G0219:1627,1642,1650, F0115:5314-5379,5529-5533
+ /* ReDMCSB DUNVIEW.C G0219:1627,1642,1645,1650, F0115:5314-5379,5529-5533
   * and STARTUP2.C F0460:907-926.
   * G585 Scorpion, G614 Mummy, G624 Couatl, G632 Worm, G636 Trolin,
-  * G654 Oitu, G658 Demon and G662 Lord Chaos look right. Their derived
-  * views retain that orientation. Require the bitmap and F0115 mirror flag before
+  * G644 Animated Armour, G654 Oitu, G658 Demon and G662 Lord Chaos look right.
+  * Their derived views retain that orientation. Require the bitmap and F0115 mirror flag before
   * mapping a profile to screen space. */
  static const int scorpion[3]={585,765,764};
  static const int mummy[3]={614,821,820},couatl[3]={624,841,840},worm[3]={632,857,856};
  static const int demon[3]={658,909,908},trolin[3]={636,865,864},oitu[3]={654,901,900};
- static const int chaos[3]={662,917,916};
+ static const int armour[3]={644,881,880},chaos[3]={662,917,916};
  const int *profile;
  if(facing<0||facing>3||partyFacing<0||partyFacing>3)return -1;
  switch(type){
@@ -128,6 +128,7 @@ int dm1_modern_creature_draw_facing(int type,int facing,int partyFacing,
   case 13:profile=couatl;break;
   case 15:profile=worm;break;
   case 16:profile=trolin;break;
+  case 18:profile=armour;break;
   case 21:profile=oitu;break;
   case 22:profile=demon;break;
   case 23:profile=chaos;break;
@@ -150,7 +151,7 @@ static const unsigned char colors[27][6]={
  {133,141,156,102,107,116},{196,187,166,231,226,204},{29,25,26,148,55,26},
  {221,219,207,149,140,115},{20,157,31,18,216,231},{141,65,21,139,92,32},
  {158,43,123,136,59,32},{42,55,207,140,68,22},{215,148,33,255,223,46},
- {207,211,217,169,154,124},{227,134,6,255,213,25},{137,36,152,42,76,237},
+ {207,211,217,233,237,247},{227,134,6,255,213,25},{137,36,152,42,76,237},
  {225,118,12,23,188,11},{146,69,32,48,62,151},{73,73,73,146,146,146},
  {190,56,28,246,236,218},{224,224,224,182,182,182},{164,164,164,255,255,255}
 };
@@ -283,9 +284,16 @@ int dm1_modern_creature_material(int t,int m,DM1ModernCreatureMaterial *out){
  if(t==24&&m<2)out->roughness=m?0.34f:0.54f;
  if(t==15)out->roughness=m==0?0.46f:m==1?0.68f:m==2?0.92f:0.33f;
  if(t==18&&m<2){
-  /* G643-G646 show pale steel plate. Preserve the existing blade finish. */
+  /* G643-G646 show pale plate and bright blades. */
   if(!m)out->metallic=0.58f;
   out->roughness=m?0.32f:0.36f;
+ }
+ if(t==18&&m==2)out->roughness=0.74f;
+ if(t==18&&m==3){
+  /* G643–646 reserve yellow (11) for the hilts. */
+  out->baseColor[0]=1;out->baseColor[1]=linear(218);out->baseColor[2]=linear(52);
+  memset(out->emissive,0,sizeof(out->emissive));
+  out->roughness=0.33f;out->metallic=0.78f;
  }
  if((t==7||t==9||t==10)&&m<2)out->roughness=0.88f;
  if((t==1||t==3)&&m<2)out->roughness=0.28f;
@@ -551,11 +559,16 @@ static int build_pose(int t,float phase,float attack,int form,
   amount=fabsf(s);
  }
  /* G636 and G637 show two different positions of both arms.
+  * G644 and G645 also have distinct grips and foot placement.
   * Use Bob's two side samples for the joints and carry the step
   * through all four poses. The upper body follows the lead foot. */
  float stride=0.052f*s;
  if(t==16){
   s=form==DM1_TROLIN_PROFILE?-1.0f:form==DM1_TROLIN_REAR?1.0f:0.0f;
+  amount=fabsf(s);
+ }
+ if(t==18){
+  s=form==DM1_ARMOUR_PROFILE?-1.0f:form==DM1_ARMOUR_REAR?1.0f:0.0f;
   amount=fabsf(s);
  }
  unsigned sourceBase=0;
@@ -578,7 +591,7 @@ static int build_pose(int t,float phase,float attack,int form,
    p->x=(point->x+amount*(s<0?motion->lx:motion->hx)+attack*motion->ax)/BOB_SCALE;
    p->y=(point->y+amount*(s<0?motion->ly:motion->hy)+attack*motion->ay)/BOB_SCALE;
    p->z=(point->z+amount*(s<0?motion->lz:motion->hz)+attack*motion->az)/BOB_SCALE;
-   if(t==16){
+   if(t==16||t==18){
     float leg=fminf(1.0f,fmaxf(0.0f,(0.76f-p->y)*1.8f));
     p->z+=stride*(leg*(p->x<0?1.0f:-1.0f)+0.4f*(p->y-0.76f)*p->x);
    }
@@ -772,6 +785,11 @@ int dm1_modern_couatl_mesh(int form,float phase,DM1ModernCreatureMesh *out){
 int dm1_modern_trolin_mesh(int form,float phase,DM1ModernCreatureMesh *out){
  if(form!=DM1_TROLIN_PROFILE&&form!=DM1_TROLIN_REAR)return 0;
  return build_pose(16,phase,0.0f,form,out);
+}
+
+int dm1_modern_armour_mesh(int form,float phase,DM1ModernCreatureMesh *out){
+ if(form!=DM1_ARMOUR_PROFILE&&form!=DM1_ARMOUR_REAR)return 0;
+ return build_pose(18,phase,0.0f,form,out);
 }
 
 int dm1_modern_materializer_mesh(int form,float phase,DM1ModernCreatureMesh *out){

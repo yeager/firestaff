@@ -12,11 +12,11 @@ int main(void){
  CHECK(!dm1_modern_creature_mesh_build(0,NAN,&a));
  CHECK(!dm1_modern_creature_mesh_build_pose(0,0,NAN,&a));
  CHECK(!a.vertexCount&&!a.indexCount);
- /* G585, G614, G624, G632, G636, G654, G658 and G662 look right before mirroring.
+ /* G585, G614, G624, G632, G636, G644, G654, G658 and G662 look right before mirroring.
   * Each derived depth must agree with the source profile and mirror. */
  for(int camera=0;camera<4;camera++)for(int dir=0;dir<4;dir++){
   int relative=(dir+4-camera)&3;
-  for(int t=0;t<27;t++)if(t!=0&&t!=2&&t!=3&&t!=10&&t!=13&&t!=15&&t!=16&&t!=21&&t!=22&&t!=23)
+  for(int t=0;t<27;t++)if(t!=0&&t!=2&&t!=3&&t!=10&&t!=13&&t!=15&&t!=16&&t!=18&&t!=21&&t!=22&&t!=23)
    CHECK(dm1_modern_creature_draw_facing(t,dir,camera,0,658,0)==dir);
   /* The selected Giggler image can lag ACTIVE during a turn. */
   static const int giggler[3][3]={{590,775,774},{591,777,776},{592,779,778}};
@@ -38,7 +38,7 @@ int main(void){
   CHECK(dm1_modern_creature_draw_facing(3,dir,camera,0,592,0)<0);
   static const struct {int type,ids[3];} profiles[]={
    {0,{585,765,764}},{10,{614,821,820}},{13,{624,841,840}},{15,{632,857,856}},
-   {16,{636,865,864}},{21,{654,901,900}},{22,{658,909,908}},{23,{662,917,916}}
+   {16,{636,865,864}},{18,{644,881,880}},{21,{654,901,900}},{22,{658,909,908}},{23,{662,917,916}}
   };
   for(unsigned i=0;i<sizeof(profiles)/sizeof(profiles[0]);i++){
    int type=profiles[i].type;
@@ -61,11 +61,12 @@ int main(void){
  CHECK(dm1_modern_creature_draw_facing(13,3,1,0,626,0)==3);
  CHECK(dm1_modern_creature_draw_facing(15,3,1,0,634,0)==3);
  CHECK(dm1_modern_creature_draw_facing(16,3,1,0,638,0)==3);
+ CHECK(dm1_modern_creature_draw_facing(18,3,1,0,646,0)==3);
  CHECK(dm1_modern_creature_draw_facing(21,3,1,0,656,0)==3);
  CHECK(dm1_modern_creature_draw_facing(22,3,1,0,660,0)==3);
  for(int t=0;t<27;t++){
   CHECK(dm1_modern_creature_name(t));
-  CHECK(dm1_modern_creature_index_limit(t)==(t==13||t==14||t==16||t==24||t==25||t==26?24000u:16384u));
+  CHECK(dm1_modern_creature_index_limit(t)==(t==13||t==14||t==16||t==18||t==24||t==25||t==26?24000u:16384u));
   CHECK(dm1_modern_creature_mesh_build(t,0.4f,&a));
   CHECK(a.vertexCount>30&&a.vertexCount<=DM1_MODERN_CREATURE_MAX_VERTICES);
   CHECK(a.indexCount>0&&a.indexCount<=dm1_modern_creature_index_limit(t)&&a.indexCount%3==0);
@@ -763,7 +764,7 @@ int main(void){
   }else if(t==18){
    /* The pale G643 plate surrounds a dark visor. In G646 the armet
     * tilts right as the gauntlet follows its forward grip. */
-   CHECK(!asset&&a.vertexCount==2983&&a.indexCount==16314);
+   CHECK(!asset&&a.vertexCount==3935&&a.indexCount==22122);
    /* Each rolled plate edge projects past and down over the shell below. */
    for(int lip=2;lip<=11;lip+=3){
     const DM1ModernCreatureVertex *edge=a.vertices+16*lip+4;
@@ -773,29 +774,42 @@ int main(void){
    CHECK(dm1_modern_creature_material(t,0,&plate)&&dm1_modern_creature_material(t,1,&blade));
    CHECK(plate.baseColor[0]>0.6f&&plate.metallic>0.5f&&plate.roughness>0.33f);
    CHECK(blade.metallic==0.8f&&blade.roughness==0.32f);
-   unsigned lean=0,visor=0,swords=0,grip=0;
+   CHECK(blade.baseColor[2]>0.85f&&blade.baseColor[0]>0.75f);
+   DM1ModernCreatureMaterial gold;
+   CHECK(dm1_modern_creature_material(t,3,&gold)&&gold.metallic>0.7f);
+   CHECK(gold.baseColor[0]>gold.baseColor[1]&&gold.baseColor[1]>gold.baseColor[2]*8);
+   CHECK(gold.emissive[0]==0&&gold.emissive[1]==0&&gold.emissive[2]==0);
+   unsigned lean=0,visor=0,swords=0,grip=0,guards=0;
    float front=0,back=0;
    for(unsigned i=0;i<a.vertexCount;i++){
     const DM1ModernCreatureVertex *p=a.vertices+i,*q=b.vertices+i;
-    CHECK(p->material!=3);
+    guards+=p->material==3;
     CHECK(dm1_modern_fluted_plate(t,i)==(i<855));
-    CHECK(dm1_modern_armour_leg(t,i)==(i>=2286));
-    if(i>=2286)CHECK(p->material==0&&p->u==q->u&&p->v==q->v);
+    CHECK(dm1_modern_armour_leg(t,i)==(i>=3028));
+    if(i>=3028)CHECK(p->material==0&&p->u==q->u&&p->v==q->v);
     if(i<855){
      CHECK(p->material==0&&p->u==q->u&&p->v==q->v);
      CHECK(p->u>=0&&p->u<=1&&p->v>1.0f);
     }
-    if(p->material==2&&p->y>1.3f){
+    if(p->material==2&&i<1243){
      visor++;
      if(q->x>p->x+0.07f)lean++;
     }
     if(p->material==1)swords++;
-    if(p->material==0&&p->x< -0.45f&&p->z>0.245f&&q->z>p->z+0.32f)grip++;
+    if(i>=2526&&i<2636&&p->x< -0.4f&&q->y>p->y+0.42f)grip++;
     if(p->material==0&&p->y<0.16f){
      front=fmaxf(p->z,front);back=fminf(p->z,back);
     }
    }
-   CHECK(swords==380&&visor==136&&lean>=125&&grip>=90&&front-back>0.72f);
+   CHECK(swords==146&&guards==126&&visor==248&&lean>=220&&grip>=90&&front-back>0.72f);
+   /* The blade over the right gauntlet turns from vertical in
+    * G643 to horizontal beside the armet in G646. The other tip
+    * moves away from the head as the left hand drops. */
+   const DM1ModernCreatureVertex *upright=a.vertices+2709,*cross=b.vertices+2709;
+   CHECK(upright[72].y>upright->y+0.58f&&fabsf(upright[72].x-upright->x)<0.065f);
+   CHECK(cross[72].x>cross->x+0.65f&&fabsf(cross[72].y-cross->y)<0.06f);
+   CHECK(b.vertices[2708].x>a.vertices[2708].x+0.15f);
+   CHECK(b.vertices[2416].y<a.vertices[2416].y-0.32f);
   }else if(t==19){
    /* G650 thickens the five main coils. The core stays above them
     * and the dark branches unfold from the lower two arcs. */
@@ -1019,6 +1033,22 @@ int main(void){
      CHECK(fabsf(p->nx*p->nx+p->ny*p->ny+p->nz*p->nz-1)<0.001f);
      CHECK(p->y>=0&&p->y<=1.801f);
     }
+   }
+  }
+  if(t==18){
+   CHECK(!dm1_modern_armour_mesh(-1,0,&a));
+   CHECK(!dm1_modern_armour_mesh(DM1_ARMOUR_FRONT,0,&a));
+   for(int phase=-1;phase<=1;phase++){
+    CHECK(dm1_modern_armour_mesh(DM1_ARMOUR_PROFILE,phase*1.57079633f,&a));
+    CHECK(dm1_modern_armour_mesh(DM1_ARMOUR_REAR,phase*1.57079633f,&b));
+    CHECK(a.vertexCount==b.vertexCount&&a.indexCount==b.indexCount);
+    CHECK(!memcmp(a.indices,b.indices,a.indexCount*sizeof(a.indices[0])));
+    /* In G644 both blades reach forward. The lower one dips below
+     * the knee, while the right blade in G645 points straight up. */
+    CHECK(a.vertices[2708].z>0.83f&&a.vertices[2781].z>0.75f);
+    CHECK(a.vertices[2708].y>a.vertices[2781].y+0.7f);
+    CHECK(b.vertices[2781].y>b.vertices[2709].y+0.55f);
+    CHECK(fabsf(b.vertices[2781].x-b.vertices[2709].x)<0.07f);
    }
   }
   if(t==16){

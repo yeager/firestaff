@@ -426,38 +426,43 @@ inferred.
 
 ## Animated Armour G643–G646
 
-[18-animated-armour.pipe](18-animated-armour.pipe) reposes the [DM1 study](../animated-armour-blender/README.md).
-The four 64×89 frames show pale steel plate, a dark visor and vents.
-The helmet has a rounded crest, a black sight and six breathing slots.
-The pauldrons overlap the sleeves. The torso and armet lean into G646
-while the gauntlets follow the grips. The sabatons separate in depth
-for the G644 profile. The study's lights and split skirt are omitted.
+[18-animated-armour.pipe](18-animated-armour.pipe) articulates the
+[DM1 study](../animated-armour-blender/README.md). ReDMCSB DUNVIEW.C
+G0219:1645 gives all four views a 64×89 frame. F0115:5321–5331
+selects a profile or the rear before the attack and F0115:5529–5533
+reflects the side image. STARTUP2.C F0460:907–926 allocates the
+D3 and D2 pairs in order.
 
-A single shell joins the chest and three overlapping waist plates.
-The rolled edges drop toward the front. The raised winged lozenge and
-six rivets follow the study. The curves and the leg motion are inferred.
-Bob verifies 132 closed components in the 2,983-vertex, 5,438-triangle
-mesh at rest, strike and both gait extremes.
+| PC34 | Bob setting | Gesture |
+| --- | --- | --- |
+| G643, G878–879 | `s=0;hit=0` | Guard with one blade upright and one raised beside the helmet |
+| G644, G880–881 | `s=-1;hit=0` | Extend both blades and lift the rear heel |
+| G645, G882–883 | `s=1;hit=0` | Lower one blade behind the waist plates |
+| G646, G884–885 | `s=0;hit=1` | Sweep one sword across the shoulders and lift the other across the chest |
 
-The swords retain their reduction budgets, material, gait and strike
-transforms. The forward blade increases the normalized diameter from
-at most 2.01 in the guard to 3.05 in G646. The renderer uses the larger
-diameter for depth while keeping the shoulders near their guard width.
-The original images span 57 columns in G643 and 55 in G646. The sword
-directions still differ from the artwork, and the raised tip can project
-above the original rectangle.
+G644 faces right before reflection. The native renderer mirrors the
+entire stance and adds a small step to each pose. At D1, the guard
+and strike allow for the perspective of the nearest toe and blade.
+The sword depths, wrist angles and step between frames are inferred.
 
-Keep the cuirass, fauld and armet first in that order. Their 436, 141
-and 278 vertices carry the study's eight flutes in the lighting.
-Slopes follow the study's radial amplitudes of 0.012, 0.021 and
-0.029. The blends between sections and polish marks are inferred.
-The crest, visor, slots, arms and both swords retain their finishes.
+The chest, three rolled waist plates, winged lozenge and rivets follow
+the study. A rounded armet carries the narrow visor, curved lip and
+eight diagonal vents. The two diamond blades turn with their gold
+guards and gauntlets. The PC34 images use yellow (11) on 21, 36, 15
+and 25 pixels respectively. The blades use brighter steel than the
+plate. The gold is reflective and has no emission.
 
-G645 shows dark grey (12) and brown (3 and 5) behind the leg plates.
-Keep the leg assemblies at offsets 2286 and 2635 after the swords.
-The renderer removes the resting stride shear and measures depth from
-the study’s hip, knee and ankle guides to place the backing. The brown
-fastenings and their widths are inferred from the rear view.
+Each leg retains the study's separate cuisse, greave and sabaton.
+Their local shear origins are offset to keep them attached at the
+hip, knee and ankle. The renderer measures the rest depth along that
+leg to place the G645 grey backing and brown straps. Keep the 436
+breastplate, 141 waist and 278 helmet points first for the flute
+coordinates. The baker checks these boundaries and the starts of
+the blade, grip and leg groups.
+
+Bob 1.3.1 verifies 45 closed groups with 3,935 vertices and 7,374
+triangles in each pose. The individual plate assemblies overlap
+as in the study. The studio export uses solid material swatches.
 
 ## Materializer G647–G650
 

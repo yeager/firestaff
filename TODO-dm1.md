@@ -176,6 +176,11 @@ covers four C2500 items and the G358 ornament behind the Mummy.
 Check the same view after picking up an item. The guard currently
 requires all four item draws. Verify other wall fixtures separately.
 
+Check Animated Armour’s G646 during a live attack on map 11. Group
+20 turned through G645, mirrored G644 and G643 on approach, but no
+G646 appeared in 180 sampled frames. The controlled test covers
+the strike. Compare the derived D2 and D3 silhouettes separately.
+
 Verify the Trolin’s G638 strike in live combat and compare its G864
 far profile with the original. Map 2 tests control the G637 turn and
 G638 cue. Check the trailing heel and the gap between the face and

@@ -123,6 +123,7 @@ typedef struct Dm1ModernPrimitive {
     uint8_t sourceCreatureFacing; /* PC34 direction, north = 0. */
     uint8_t sourceOituProfileMirror; /* Reflect asymmetric creature poses and floor contacts. */
     uint8_t sourceItemGreavesFloor; /* G555 supported pose, never an inventory icon. */
+    uint8_t sourceArmourForm; /* G643/G646 front, G644 profile or G645 rear. */
     float creaturePhase;
     float creatureAttack;
     unsigned int creatureDrawSequence;

@@ -750,6 +750,21 @@ yellow barbs and a grey needle during the strike. Thirteen map 11
 views and controlled front and strike views at (24,19) facing north
 retained the original ownership masks on CPU and OpenGL.
 
+## Modern Animated Armour sword poses
+
+The [editable plate and swords](assets-v2/creatures/modern3d/bob/README.md#animated-armour-g643g646)
+follow the selected PC34 view. The G644 profile faces right before
+reflection. Bob 1.3.1 verified 45 closed groups in each pose. Four
+samples of each of the other 26 creatures remained byte-identical.
+
+On map 11 at (9,24) north, controlled views of group 20 matched the
+original masks at 72% intersection over union in G643, 60% in both
+G644 profiles, 67% in G645 and 69% in G646. CPU and OpenGL silhouettes
+were identical at 896×544. The focused test checks all four yellow
+guard counts and the D1, D2 and D3 graphic IDs. A separate idle
+approach composed the natural rear, mirrored profile and guard.
+The new guard and strike fit the 89-row D1 height.
+
 ## Modern Animated Armour cuirass
 
 One shell joins the breastplate to the three rolled waist plates.

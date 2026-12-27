@@ -208,8 +208,9 @@
   The original dungeon palette and the older presentation are preserved.
 - Modern DM1 Skeletons now have distinct, connected ribs that remain
   visible as they raise their shields.
-- The Animated Armour in Modern DM1 keeps its shoulder width as it
-  lunges. Its waist plates now curve smoothly around the body.
+- Animated Armour in Modern DM1 now faces the right way in profile.
+  Both swords move with the gauntlets. The visor, gold guards and
+  steel blades follow the original artwork.
 - The Modern DM1 Demon’s shoulders now curve into its chest and back
   as it leans forward to strike.
 - The Oitu’s raised brows now curve into a single shell that lifts

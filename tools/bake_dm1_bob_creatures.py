@@ -373,7 +373,7 @@ def bake(directory):
         if path.name.startswith("14-"):
             visibility = [vexirk_visibility(pose) for pose in (rest, strike)]
             eye_light = vexirk_eye_light(strike)
-        if path.name.startswith(("13-", "16-", "24-", "25-", "26-")):
+        if path.name.startswith(("13-", "16-", "18-", "24-", "25-", "26-")):
             # dm1_creature_vertex_material uses these boundaries for
             # scales, leg streaks, exposed skin, lips and embroidered borders.
             ranges = {}
@@ -392,6 +392,11 @@ def bake(directory):
                 expected = {"dark_mouth": (0, 42), "body_head": (42, 544),
                             "body_leg_l": (1490, 1798), "body_leg_r": (1798, 2106),
                             "accent_club": (3403, 3481)}
+            elif path.name.startswith("18-"):
+                expected = {"body_waist": (436, 577), "body_helm": (577, 855),
+                            "accent_blade_l": (2636, 2709), "accent_blade_r": (2709, 2782),
+                            "dark_hilt_l": (2908, 2968), "dark_hilt_r": (2968, 3028),
+                            "body_thigh_l": (3028, 3196), "body_foot_r": (3819, 3935)}
             elif path.name.startswith("24-"):
                 expected = {"dark_tongue": (0, 90), "body_gorget": (342, 477),
                             "body_brow": (1528, 1727), "body_snout": (1727, 1901),
@@ -433,7 +438,7 @@ def bake(directory):
                     raise ValueError(f"{path}: {name} motion overflow")
                 points.append((*point, motions.setdefault(delta, len(motions))))
         size = len(points) - first
-        if size > 4096 or count > (24000 if path.name.startswith(("13-", "14-", "16-", "24-", "25-", "26-")) else 16384):
+        if size > 4096 or count > (24000 if path.name.startswith(("13-", "14-", "16-", "18-", "24-", "25-", "26-")) else 16384):
             raise ValueError(f"{path}: mesh exceeds native capacity ({size}, {count//3})")
         models.append((first, start, len(parts) - start))
         print(f"{path.stem}: {size} vertices, {count // 3} triangles")
@@ -493,6 +498,8 @@ def color_scene(script, creature):
         palette.update(dark="100a0d", light="f5f8ff", red="ea0a0d", foot="309356")
     if creature == 17:
         palette.update(dark="1b1816", light="e6f0f5", red="dc200f", feeler="4a9f2d")
+    if creature == 18:
+        palette.update(light="ffda34", hilt="6e4222")
     if creature == 20:
         palette.update(dark="1a1e8b", light="f2f8ff")
     if creature == 21:
@@ -550,8 +557,11 @@ def color_scene(script, creature):
                     slot, rough = "feeler", 0.51
             elif creature == 6:
                 rough = {"body": 0.86, "accent": 0.64, "dark": 0.64, "light": 0.67}[slot]
-            elif creature == 18 and slot == "body":
-                metal, rough = 0.58, 0.36
+            elif creature == 18:
+                metal = {"body": 0.58, "accent": 0.8, "dark": 0, "light": 0.78}[slot]
+                rough = {"body": 0.36, "accent": 0.32, "dark": 0.74, "light": 0.33}[slot]
+                if line.startswith("dark_hilt_"):
+                    slot = "hilt"
             elif creature == 19:
                 rough = {"body": 0.34, "accent": 0.24, "dark": 0.62, "light": 0.23}[slot]
             elif creature == 20:

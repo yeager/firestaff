@@ -1998,6 +1998,25 @@ static int progressive_bind_creatures(const M11_GameViewState *view,
             }
             if(g==637 || g==866 || g==867)
                 primitive.sourceTrolinForm=DM1_TROLIN_REAR;
+        }else if(draw.creatureType==18){
+            /* G0219:1645, F0115:5321–5331 and F0460:907–926.
+             * The two swords cross in G646 alone. The side and rear
+             * frames use separate arm and leg poses. */
+            int g=draw.graphicsId;
+            primitive.creatureAttack=(float)(g==646 || g==884 || g==885);
+            /* The toe and the high tip of the swords are closer
+             * than the cuirass. Fit those extremes at D1. */
+            if(g==643 || g==646){
+                float row=primitive.height/89.0f;
+                primitive.height-=row*(g==643?4.0f:5.0f);
+                primitive.previousY=primitive.y+=row*(g==643?2.0f:0.75f);
+            }
+            if(g==644 || g==880 || g==881){
+                primitive.sourceArmourForm=DM1_ARMOUR_PROFILE;
+                primitive.sourceOituProfileMirror=(uint8_t)draw.mirrored;
+            }
+            if(g==645 || g==882 || g==883)
+                primitive.sourceArmourForm=DM1_ARMOUR_REAR;
         }else if(pairFirst)primitive.creatureAttack=draw.graphicsId==656?1.0f:0.0f;
         else for(int ai=0;ai<view->world.creatureAICount;ai++){
             const struct CreatureAIState_Compat *active=&view->world.creatureAI[ai];
@@ -2895,6 +2914,7 @@ static int progressive_temporal_prepare(const M11_GameViewState *view,
                    old->sourceMaterializerForm!=p->sourceMaterializerForm ||
                    old->sourceCouatlForm!=p->sourceCouatlForm ||
                    old->sourceTrolinForm!=p->sourceTrolinForm ||
+                   old->sourceArmourForm!=p->sourceArmourForm ||
                    old->sourceOituProfileMirror!=p->sourceOituProfileMirror)continue;
                 p->hasPreviousCreaturePose=1;
                 p->previousX=old->x;p->previousY=old->y;p->previousZ=old->z;

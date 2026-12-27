@@ -153,6 +153,9 @@ static unsigned render(int type, unsigned facing, float attack)
         p.y = 0.075f;
     }
     if (type == 18) {
+        p.sourceArmourForm = !(facing&1u) ? DM1_ARMOUR_PROFILE :
+                             facing==1 ? DM1_ARMOUR_REAR : DM1_ARMOUR_FRONT;
+        p.sourceOituProfileMirror = facing==0;
         p.width = 0.66f;
         p.height = p.width * 89.0f / 64.0f;
         p.y = 0.04f;
@@ -1715,7 +1718,7 @@ int main(void)
             float scale;
             if (!current) return 1;
             p.sourceCreatureType = (uint8_t)type;
-            if (type == 15 || type == 21) {
+            if (type == 15 || type == 18 || type == 21) {
                 p.sourceCreatureMesh = 1;
                 p.sourceOituProfileMirror = 1;
             }
@@ -1726,8 +1729,8 @@ int main(void)
             p.previousCreatureHeight = type == 4 ? 0.55f : 1.1f;
             if (!dm1_creature_previous_pose(&p, current, &previous, &prior, &scale) ||
                 !prior || scale <= 0 || previous.sourceCreatureFacing != 2) return 1;
-            if (type == 15 || type == 21) {
-                /* For G632 and G654 facing south the local lateral axis
+            if (type == 15 || type == 18 || type == 21) {
+                /* For G632, G644 and G654 facing south the local lateral axis
                  * is world X. Motion and shadow geometry share this transform. */
                 if (!previous.sourceOituProfileMirror) return 1;
                 Dm1ModernPrimitive plain = previous;
@@ -1780,8 +1783,8 @@ int main(void)
                 if (!restWidth || openWidth < restWidth * 1.05f) return 1;
             }
             if (type == 18) {
-                /* G643 covers 57 columns and G646 covers 55. The forward
-                 * blade keeps its depth fit without squeezing the guard. */
+                /* G643 covers 57 columns and G646 covers 55. Blades,
+                 * plate and contacts use the same scale in both poses. */
                 float strike = dm1_creature_pose_horizontal_scale(current, previous.width,
                     previous.height, type);
                 Dm1ModernPrimitive pose = previous;
@@ -1789,9 +1792,10 @@ int main(void)
                 float pos[3], n[3];
                 pose.sourceCreatureMesh = 1;
                 pose.creatureAttack = 1.0f;
+                pose.sourceOituProfileMirror = 0;
                 dm1_creature_transform(&pose, &v, strike, pos, n);
                 float span = pos[0] - pose.x, reach = pos[2] - pose.z;
-                if (span < scale*0.94f || span > scale || fabsf(reach-strike) > 1e-5f ||
+                if (span != scale || scale != strike || fabsf(reach-strike) > 1e-5f ||
                     fabsf(n[0]*span - n[2]*reach) > 1e-5f) return 1;
                 pose.sourceCreatureMesh = 0;
                 pose.sourceItemMesh = 1;

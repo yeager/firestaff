@@ -44,6 +44,7 @@ static inline const DM1ModernCreatureMesh *dm1_creature_cached_pose(
     float angle=q*(6.28318530718f/PHASES);
     int built=type==13 && form ? dm1_modern_couatl_mesh(form,angle,entries[slot].mesh) :
         type==16 && form ? dm1_modern_trolin_mesh(form,angle,entries[slot].mesh) :
+        type==18 && form ? dm1_modern_armour_mesh(form,angle,entries[slot].mesh) :
         form ? dm1_modern_materializer_mesh(form,angle,entries[slot].mesh) :
         dm1_modern_creature_mesh_build_pose(type,angle,(float)strike,entries[slot].mesh);
     if(!built){
@@ -67,7 +68,8 @@ static inline const DM1ModernCreatureMesh *dm1_creature_draw_mesh(
     return dm1_creature_cached_pose(p->sourceCreatureType, phase, attack,
         p->sourceCreatureType == 19 ? p->sourceMaterializerForm :
         p->sourceCreatureType == 13 ? p->sourceCouatlForm :
-        p->sourceCreatureType == 16 ? p->sourceTrolinForm : 0);
+        p->sourceCreatureType == 16 ? p->sourceTrolinForm :
+        p->sourceCreatureType == 18 ? p->sourceArmourForm : 0);
 }
 
 /* Fit a directional mesh to the source draw's projected bounds. */
@@ -131,6 +133,9 @@ static inline float dm1_creature_pose_horizontal_scale(
     /* G635-G638 all span 64 columns. Keep the 83-row standing
      * scale as the Trolin lowers the club into the 74-row strike. */
     if (type == 16) return width / (1.8f * 64.0f/83.0f);
+    /* G643–646 share a 64 by 89 frame. Preserve shoulder width
+     * as the two blades rotate into and out of the picture plane. */
+    if (type == 18) return width / 1.94f;
     /* G632 shows the full length of the worm in a 112x43 profile.
      * G631, G633 and G634 keep a narrower 64-pixel frontal width. */
     if (type == 15) {
@@ -186,21 +191,10 @@ static inline int dm1_creature_mirrors_stance(const Dm1ModernPrimitive *p)
     return p->sourceCreatureMesh && p->sourceOituProfileMirror &&
            (p->sourceCreatureType == 2 || p->sourceCreatureType == 3 ||
             p->sourceCreatureType == 13 || p->sourceCreatureType == 15 ||
-            p->sourceCreatureType == 16 || p->sourceCreatureType == 21 ||
-            p->sourceCreatureType == 23 ||
+            p->sourceCreatureType == 16 || p->sourceCreatureType == 18 ||
+            p->sourceCreatureType == 21 || p->sourceCreatureType == 23 ||
             p->sourceCreatureType == 24 ||
             (p->sourceCreatureType == 14 && p->creatureAttack > 0.0f));
-}
-
-/* G643-G646 are all 64 by 89. The guard spans 57 source columns
- * and the attack still spans 55. The forward sword increases the
- * normalized bounding diameter from at most 2.01 in the guard to
- * 3.05 in G646. Let that extra reach affect only the depth fit. */
-static inline float dm1_creature_lateral_scale(const Dm1ModernPrimitive *p, float fit)
-{
-    if (p->sourceCreatureMesh && !p->sourceItemMesh && p->sourceCreatureType == 18)
-        return fmaxf(fit, p->width / 2.01f);
-    return fit;
 }
 
 static inline void dm1_creature_transform(
@@ -251,7 +245,6 @@ static inline void dm1_creature_transform(
         normalY = c*ny - s*normalZ;
         normalZ = s*ny + c*normalZ;
     }
-    horizontalScale = dm1_creature_lateral_scale(p, horizontalScale);
     position[0] = p->x + horizontalScale * rightX * vx * lateral + forwardX * localZ;
     position[1] = p->y + localY;
     position[2] = p->z + horizontalScale * rightZ * vx * lateral + forwardZ * localZ;
@@ -743,6 +736,15 @@ static inline DM1ModernCreatureMaterial dm1_creature_vertex_material(
             mat.baseColor[0] += gold*(1.0f-mat.baseColor[0]);
             mat.baseColor[1] += gold*(0.84f-mat.baseColor[1]);
         }
+    }
+    if (p->kind == DM1_MODERN_CREATURE && !p->sourceItemMesh &&
+        p->sourceCreatureType == 18 && point->material == 2 && index >= 2908) {
+        /* G643–646 use brown (3 and 5) below the yellow guards.
+         * The other dark parts are the visor and its breathing slots. */
+        mat.baseColor[0] = 0.155f;
+        mat.baseColor[1] = 0.055f;
+        mat.baseColor[2] = 0.016f;
+        mat.roughness = 0.74f;
     }
     if (p->kind == DM1_MODERN_CREATURE && !p->sourceItemMesh &&
         dm1_modern_armour_leg(p->sourceCreatureType,index) &&
