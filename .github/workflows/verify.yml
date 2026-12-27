@@ -174,7 +174,8 @@ jobs:
     # Ubuntu and macOS compile every CMake target. Windows compiles the
     # shipping executable and portable probes, then runs them, so a stalled
     # MSYS2 test-target fan-out cannot mask the Windows product result.
-    timeout-minutes: 60
+    # macOS full-source builds and software-rendered Modern tests can exceed an hour.
+    timeout-minutes: 120
     defaults:
       run:
         shell: ${{ matrix.shell }}
