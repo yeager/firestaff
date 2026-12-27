@@ -3871,6 +3871,9 @@ int M11_GameView_CopyDm1ModernProgressiveFloorOrnaments(
 /* Final opaque F0111 panel writes in the current source viewport. */
 int M11_GameView_CopyDm1ModernProgressiveDoorOwners(
     const M11_GameViewState *state,uint8_t *pixels,size_t capacity);
+/* Return the raw square for a same-frame D1C G248 panel, or zero. */
+int M11_GameView_GetDm1ModernFrontGrate(
+    const M11_GameViewState *state,int *x,int *y);
 /* Open D1C final writers. High nibble 1 denotes F0104/F0105 G091/G087,
  * 2 denotes F0110 G315. Low nibble is the native color. Zero excludes
  * transparent holes and later unrelated draws. */

@@ -2405,6 +2405,8 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
     static uint8_t baseComposed[BASE_W * BASE_H * 4];
     static Dm1ModernCamera previous;
     static int previousMap = -1;
+    static int previousPaletteIndex = -1;
+    static float previousPointLightIntensity;
     static int previousGpu;
     static uint32_t jitterFrame;
     static int previousSourceDetail;
@@ -2729,6 +2731,13 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
         (view->world.gameTick == 447u || liveT448ProjectileTrial) &&
         M11_GameView_CopyDm1ModernStaticOwnership(
             view, sourceStaticOwnership, sizeof(sourceStaticOwnership));
+    /* The tick-447 Mummy probe shares a pose with a closed grate if
+     * the player waits there. Keep the current F0111 writers on the
+     * progressive path instead of flashing a solid CPU panel for a tick. */
+    if (liveT447Trial && !enabled && !liveT448ProjectileTrial) {
+        int gx, gy;
+        if (M11_GameView_GetDm1ModernFrontGrate(view, &gx, &gy)) liveT447Trial = 0;
+    }
     /* ReDMCSB DUNVIEW.C F0115:4567-4577 orders the object pass before
      * creature/projectile passes. General PC34 floor sprites use the source
      * scheduler's per-draw receipts. Never infer a sprite when its F0115 draw did
@@ -4157,7 +4166,11 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
        getenv("FIRESTAFF_DM1_MODERN_SOURCE_LUMINANCE")&&
        strcmp(getenv("FIRESTAFF_DM1_MODERN_SOURCE_LUMINANCE"),"1")==0)
         scene.sourceWallTemporal=1;
+    /* F0337 changes illumination without a camera or ownership change. */
+    int paletteIndex = M11_GameView_GetDungeonPaletteIndex(view);
     cameraCut = !wasEligible || previousMap != mapIndex ||
+        previousPaletteIndex != paletteIndex ||
+        previousPointLightIntensity != scene.pointLightIntensity ||
         previousMummyLuminance != scene.sourceMummyLuminance ||
         previousWallLuminance != scene.sourceWallLuminance ||
         previousWallTemporal != scene.sourceWallTemporal ||
@@ -4746,6 +4759,8 @@ ownership_verified:
         }
     previous = camera;
     previousMap = mapIndex;
+    previousPaletteIndex = paletteIndex;
+    previousPointLightIntensity = scene.pointLightIntensity;
     /* Modern DM1 is a rendered scene, not a source pixel display. Let the
      * presentation GPU reconstruct it at the drawable size even when the
      * launcher uses nearest filtering for the original game. Restore the

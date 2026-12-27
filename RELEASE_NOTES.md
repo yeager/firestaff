@@ -55,6 +55,9 @@
 - Smooth the distant floor near the horizon in Modern DM1 and remove
   vertical streaks that appeared on CPU with a stationary camera.
 
+- Restore the floor and corridor visible through the first grate in
+  Modern DM1. Refresh the lighting when a torch changes hands.
+
 - Remove the extra grid of mortar lines on distant Modern DM1
   walls and keep nearby stone lighting steadier while walking.
 

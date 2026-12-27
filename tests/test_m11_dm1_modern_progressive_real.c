@@ -682,6 +682,108 @@ static int pointer_click(M11_GameViewState *s,uint8_t *frame,int x,int y,int but
     return result!=M11_GAME_INPUT_IGNORED;
 }
 
+/* Native route to Chani, C013 torch and the first G248 grate. Public
+ * movement and clicks only. No injected position, object, light or tick. */
+static void torch_walk(M11_GameViewState *s,const char *keys)
+{
+    static const M12_MenuInput moves[]={M12_MENU_INPUT_STRAFE_LEFT,
+        M12_MENU_INPUT_DOWN,M12_MENU_INPUT_STRAFE_RIGHT,
+        M12_MENU_INPUT_TURN_LEFT,M12_MENU_INPUT_UP,M12_MENU_INPUT_TURN_RIGHT};
+    for(;*keys;keys++){
+        (void)M11_GameView_HandleInput(s,moves[*keys-'1']);
+        for(int i=0;i<5;i++)M11_GameView_AdvanceIdleTick(s);
+    }
+}
+
+static int torch_transition_check(M11_GameViewState *s,uint8_t *indexed,uint8_t *first)
+{
+    static uint8_t owner[224*136],panel[224*136];
+    uint8_t palette6[256][3],palette[256][3];
+    int left=M11_DM1_MOUSE_MASK_LEFT;
+    s->presentationMode=M12_PRESENTATION_V22_MODERN;
+    torch_walk(s,"5555511122222115115111112166");
+    if(!pointer_click(s,indexed,112,83,left)||s->candidateMirrorOrdinal!=5||
+       !pointer_click(s,indexed,130,115,left)||s->world.party.championCount!=1)return 0;
+    torch_walk(s,"211122211221111122222254");
+    if(!pointer_click(s,indexed,112,82,left)||!s->leaderHandObjectPresent||
+       !pointer_click(s,indexed,33,19,left))return 0;
+    torch_walk(s,"4566153336");
+    for(int dir=1;dir<=2;dir++){
+        if(dir==2)torch_walk(s,"6");
+        if(s->world.party.mapIndex!=1||s->world.party.mapX!=6||
+           s->world.party.mapY!=0||s->world.party.direction!=dir)return 0;
+        /* East uses the full presenter. South uses progressive. At a
+         * fixed camera remove, then replace, the actual equipped torch. */
+        for(int step=0;step<(dir==2?4:3);step++){
+            int dark=step==1,level=dark?5:0,w,h;
+            if(step==3){
+                /* Waiting at the closed grate used to admit an unrelated
+                 * Mummy probe for one frame at tick 447. */
+                for(int tick=0;tick<100 && s->world.gameTick<447;tick++)
+                    M11_GameView_AdvanceIdleTick(s);
+                if(s->world.gameTick!=447)return 0;
+            }else if(step&&!pointer_click(s,indexed,33,19,left))return 0;
+            if(s->world.party.champions[0].inventory[CHAMPION_SLOT_ACTION_HAND]!=
+                   (dark?THING_NONE:0x5463) || !!s->leaderHandObjectPresent!=dark ||
+               M11_GameView_GetLightLevel(s)!=(dark?0:100) ||
+               M11_GameView_GetDungeonPaletteIndex(s)!=level ||
+               !dm1_viewport_3d_build_pc34_indexed_palette_for_map(level,
+                   &s->world.dungeon->maps[1],palette6) ||
+               M11_Render_SetIndexedPaletteRgb6(palette6)!=M11_RENDER_OK ||
+               !M11_Render_CopyIndexedPaletteRgb8(palette))return 0;
+            M11_GameView_Draw(s,indexed,320,200);
+            memcpy(M11_Render_GetFramebuffer(),indexed,320*200);
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+            int before=presentSuccess;
+#endif
+            if(!M11_MainLoop_TestPresentDm1ModernGameFrame(s,160,100))return 0;
+            const uint8_t *canvas=M11_Render_GetPresentedRGBA(&w,&h);
+            if(!canvas||w!=1280||h!=800)return 0;
+            for(int y=132;y<676;y++){
+                const uint8_t *row=canvas+4*1280*y;
+                if(!step)memcpy(first+4*896*(y-132),row,4*896);
+                if(step==2&&memcmp(first+4*896*(y-132),row,4*896))return 0;
+            }
+            int x,y,grate=M11_GameView_GetDm1ModernFrontGrate(s,&x,&y);
+            if(dir==1&&grate)return 0;
+            if(dir==2){
+                if(grate!=0x9c || x!=6 || y!=1 ||
+                   !M11_GameView_CopyDm1ModernProgressiveOwnership(s,owner,sizeof(owner)) ||
+                   !M11_GameView_CopyDm1ModernProgressiveDoorOwners(s,panel,sizeof(panel)))
+                    return 0;
+                unsigned count=0,sums[2]={0};
+                for(int v=0;v<136;v++)for(int u=0;u<224;u++){
+                    int k=v*224+u;
+                    /* Source EPX owns the bars. F0098 supplies both the
+                     * aperture and the exposed floor below the panel. */
+                    int aperture=u>=94&&u<106&&v>=82&&v<94;
+                    int floor=u>=76&&u<148&&v>=112&&v<132;
+                    if(!panel[k]&&!aperture&&!floor)continue;
+                    if(panel[k]){if(owner[k]||aperture||floor)return 0;count++;}
+                    else if(owner[k]!=2)return 0;
+                    for(int j=0;j<4;j++)for(int i=0;i<4;i++){
+                        const uint8_t *p=canvas+(((v+33)*4+j)*1280+u*4+i)*4;
+                        if(panel[k]){
+                            int c=expected_source(indexed,owner,u,v,i/2,j/2);
+                            if(memcmp(p,palette[c],3))return 0;
+                        }else sums[aperture]+=p[0]+p[1]+p[2];
+                    }
+                }
+                unsigned base=sums[0]/(72*20*16*3),slot=sums[1]/(12*12*16*3);
+                printf("PC34 G248 LIGHT%d bars=%u floor=%u aperture=%u\n",level,count,base,slot);
+                if(count!=4454 || (dark?(base>=120||slot>=110):(base<140||slot<120)))return 0;
+            }
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+            if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU") &&
+               (presentSuccess!=before+1 || (step!=3&&!observedCut) ||
+                !M11_MainLoop_TestPresentDm1ModernGameFrame(s,160,100) ||
+                presentSuccess!=before+2 || observedCut))return 0;
+#endif
+        }
+    }
+    return 1;
+}
+
 static int backpack_click(M11_GameViewState *s,uint8_t *frame,int slot)
 {
     int box=M11_GameView_GetV1InventorySourceSlotBoxForChampionSlot(slot),x,y,w,h;
@@ -3266,8 +3368,16 @@ int main(void)
     if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU")){
         dm1_modern_backend_register_materials(render_gpu,&adapter);
         dm1_modern_backend_register_present(present_gpu,&adapter);
+        dm1_modern_backend_register(render_temporal_gpu,&adapter);
     }
 #endif
+    if(!torch_transition_check(&view,indexed,rgba))goto done;
+#ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
+    dm1_modern_backend_register(NULL,NULL);
+#endif
+    M11_GameView_Shutdown(&view);
+    M11_GameView_Init(&view);
+    if(!M11_GameView_StartDm1(&view,archive))goto done;
     /* Original Chani mirror and source F0003 handoff. The first door
      * admits G819 at D2, then G613 as group 0x10a9 enters D1. */
     {

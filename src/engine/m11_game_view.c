@@ -2265,6 +2265,8 @@ static struct {
     uint8_t planes[224u*136u];
     uint8_t wall[224u*136u];
     unsigned wallColors[DM1_WALL_SET_COUNT+1][16];
+    int grateX,grateY;
+    uint8_t grateSquare;
     int havePlanes;
 } s_m11_dm1_modern_static_ownership;
 
@@ -68213,6 +68215,7 @@ static void m11_draw_viewport_background(const M11_GameViewState* state,
         /* ReDMCSB DUNVIEW.C F0098:2962-3000, F0128:8333-8434.
          * Save the oriented G78/G79 pair before walls, marks or sprites.
          * This underlay lights the floor and ceiling in the full presenter. */
+        s_m11_dm1_modern_static_ownership.grateSquare=0;
         memset(s_m11_dm1_modern_static_ownership.wall,0,
                sizeof(s_m11_dm1_modern_static_ownership.wall));
         memset(s_m11_dm1_modern_static_ownership.wallColors,0,
@@ -73815,6 +73818,18 @@ static int m11_draw_dm1_center_door_composite(
                 }
             }
         }
+    }
+    /* F0111 draws only opaque panel texels. Retain the successful D1C
+     * G248 transaction separately from F0124's G091 and G087 frame. */
+    if (depthIndex==0 && graphicIndex==248 && cell->hasDoorThing &&
+        cell->doorVertical && cell->doorOrnamentOrdinal<=0 &&
+        cell->doorState>=1 && cell->doorState<=4 &&
+        !state->world.lifecycle.status.thievesEyeCount &&
+        panelSlot->width==96 && panelSlot->height==88 &&
+        s_m11_dm1_modern_static_ownership.owner==state) {
+        s_m11_dm1_modern_static_ownership.grateX=cell->mapX;
+        s_m11_dm1_modern_static_ownership.grateY=cell->mapY;
+        s_m11_dm1_modern_static_ownership.grateSquare=cell->square;
     }
     return 1;
 }
@@ -108467,6 +108482,23 @@ int M11_GameView_CopyDm1ModernProgressiveDoorOwners(
        s_m11_dm1_progressive_item_invalid)return 0;
     memcpy(pixels,s_m11_dm1_progressive_door_pixels,224u*136u);
     return 1;
+}
+
+int M11_GameView_GetDm1ModernFrontGrate(
+    const M11_GameViewState *state,int *x,int *y)
+{
+    const M11_Dm1DoorHostPresentationReceipt *r=&s_m11_dm1_door_host_presentation_receipt;
+    uint8_t square=s_m11_dm1_modern_static_ownership.grateSquare;
+    if(!state || !x || !y || !square || !r->valid || r->depthIndex ||
+       r->doorState!=(square&7u) || state->world.lifecycle.status.thievesEyeCount ||
+       r->frameCount!=3 || r->blitCount!=3 ||
+       r->graphicsId[0]!=91 || r->graphicsId[1]!=87 || r->graphicsId[2]!=87 ||
+       !m11_dm1_modern_general_static_capture(state) ||
+       !m11_dm1_modern_static_page_current(state) ||
+       s_m11_dm1_progressive_item_invalid)return 0;
+    *x=s_m11_dm1_modern_static_ownership.grateX;
+    *y=s_m11_dm1_modern_static_ownership.grateY;
+    return square;
 }
 
 int M11_GameView_CopyDm1ModernProgressiveOpenDoorFrame(

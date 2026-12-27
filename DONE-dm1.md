@@ -76,6 +76,14 @@ The 16-pose Hall walk verified the repeated near wall and removal
 of a second grid of mortar lines. Both 164-frame original-media
 checks passed, along with six controlled map 11 light settings.
 
+## Torch and grate in Modern DM1
+
+The [native Chani route](docs/dm1/modern_source_local_light.md#live-torch-transitions-at-the-first-grate)
+reaches map 1 with the original torch. Both presenters restore the
+lit viewport after removing and replacing the torch. The corridor
+and foreground floor show through the grate while all 4,454 opaque
+source samples remain protected on CPU and OpenGL.
+
 ## Shadows across Modern floor joints
 
 The [grounded contact pass](docs/dm1/MODERN_CONTACT_SHADOWS.md#shadows-across-procedural-floor-joints)

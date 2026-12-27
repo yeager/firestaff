@@ -1271,7 +1271,8 @@ static int progressive_cpu_frame(Dm1ModernFrame *frame,float **storage,
 /* Only the display path advances temporal state. Diagnostic composition is
  * deterministic and must never inherit the display renderer's history. */
 typedef struct ProgressiveTemporal {
-    int valid,map,x,z,direction,width,height,taa;
+    int valid,map,x,z,direction,width,height,taa,paletteIndex;
+    float pointLightIntensity;
     const void *dungeon;
     uint32_t frame;
     float jitterX,jitterY;
@@ -1295,6 +1296,10 @@ static int progressive_temporal_prepare(const M11_GameViewState *view,
     int cut=!t->valid || t->dungeon!=view->world.dungeon ||
         t->map!=view->world.party.mapIndex || t->x!=view->world.party.mapX ||
         t->z!=view->world.party.mapY || t->direction!=(view->world.party.direction&3) ||
+        /* F0337 can change both illumination and palette while the
+         * camera and every source writer remain in place. */
+        t->paletteIndex!=M11_GameView_GetDungeonPaletteIndex(view) ||
+        t->pointLightIntensity!=scene->pointLightIntensity ||
         t->width!=width || t->height!=height || t->taa!=taa;
     if(cut){
         t->frame=0;
@@ -1340,6 +1345,8 @@ static void progressive_temporal_commit(const M11_GameViewState *view,
     t->taa=taa;t->valid=1;t->dungeon=view->world.dungeon;t->map=view->world.party.mapIndex;
     t->x=view->world.party.mapX;t->z=view->world.party.mapY;
     t->direction=view->world.party.direction&3;t->width=width;t->height=height;
+    t->paletteIndex=M11_GameView_GetDungeonPaletteIndex(view);
+    t->pointLightIntensity=scene->pointLightIntensity;
     t->ownership=ownership;t->jitterX=camera->jitterX;t->jitterY=camera->jitterY;
     ++t->frame;t->count=0;
     for(int i=0;i<scene->primitiveCount && t->count<M11_DM1_CREATURE_DRAW_MAX;i++){
@@ -1662,6 +1669,17 @@ static int progressive_compose(const M11_GameViewState *view,
             scene.sourceWallBevel=frameBevel;
         }
     }
+    /* F0111 already owns the opaque grate pixels on the source grid.
+     * Render the corridor behind them without the solid proxy that
+     * would cover the transparent slots and the floor in front. Keep
+     * the door record for the independent panel overlay below. */
+    int grateX,grateY;
+    int grate=M11_GameView_GetDm1ModernFrontGrate(view,&grateX,&grateY);
+    if(grate && !scene.primitiveCount && grateX>=0 && grateX<map->width &&
+       grateY>=0 && grateY<map->height &&
+       scene.sourceDoor[grateY][grateX].rawSquare==grate &&
+       !dm1_modern_source_door_side(&scene,grateX,grateY,direction&1))
+        scene.solid[grateY][grateX]=0;
     uint64_t ownership=UINT64_C(1469598103934665603);
     int taa=0,temporalCut=1;
     if(live){

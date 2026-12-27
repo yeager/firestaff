@@ -46,7 +46,10 @@ Extend the [G78/G79 walk](docs/dm1/modern_general_static_ownership.md#live-ceili
 to a torch-lit map with moving creatures and floor sensors. The current
 route covers the entrance and two turns in the Hall of Champions.
 Review [wall lighting](docs/dm1/modern_general_static_ownership.md#live-wall-transitions)
-at moving ornament edges and during live torch transitions.
+at moving ornament edges and during torch burnout in combat.
+The [first grate](docs/dm1/modern_source_local_light.md#grate-transparency)
+still shows a brighter floor than PC34 when the torch is removed.
+Check partial grates with moving creatures and compare shadowing.
 
 Verify the Trolin’s G638 strike in live combat and compare its G864
 far profile with the original. The motion between source frames and
