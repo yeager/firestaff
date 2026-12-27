@@ -20,7 +20,9 @@ HUD and gameplay coordinates. The current path retains source framing.
 ## CSB PC-9801 runtime verification
 
 The pcrecomp comparison now covers additional load-module windows.
-Determine reachable code and capture a matched PC-9801 video frame.
+Trace actual execution through unresolved indirect transfers and other code
+segments, then capture a matched PC-9801 video frame. The static entry audit
+provides candidate boundaries only.
 The temporary harness adjustments remain necessary for this host.
 
 ## CSB Stone Golem PBR

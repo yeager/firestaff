@@ -48,6 +48,15 @@ The regression fixture also covers a recruited party remaining blocked.
 This controlled setup does not establish a naturally reached encounter,
 or parity for groups carrying possessions or fixed drops.
 
+## CSB PC-9801 static entry audit
+
+The MZ entry audit found 2,856 candidate instruction boundaries in the
+original 3.1 load module with Capstone 5.0.9. It reported 13 indirect
+transfers, 33 assumed-return interrupts and 71 returns/stops. It handles
+relocated ordinary operands and stops at unresolved control transfers.
+Five focused synthetic tests passed. This static traversal does not prove
+execution or video parity. See [the audit guide](docs/csb/PC9801_ENTRY_AUDIT.md).
+
 ## CSB Modern actor torch shadows
 
 Modern derives a bounded ellipsoid from the middle-height vertices of
