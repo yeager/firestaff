@@ -8,7 +8,7 @@ HUD and input mapping. Separate world-only bands are drawn on either side.
 A source-map ray walk accepts ordinary corridors with one reviewed floor
 item, one verified group, one hidden wall fitting, one bare closed
 fake wall, up to four closed pits, up to two clear teleporter squares
-or up to two unmarked floor sensors. Supported groups are a lone walking
+or unmarked floor sensors as described below. Supported groups are a lone walking
 Mummy, a lone Vexirk and the map 8 Vexirk pair. Additional Things, visible
 projectiles, doors and unsupported terrain retain the fitted central canvas.
 
@@ -32,12 +32,20 @@ image was byte-identical with and without the side pass.
 | --- | --- | --- | ---: | ---: | ---: |
 | 800 × 450 | 1 (6,27,E) | Stairs (6,26) | 24,979 | 24,984 | 24,979 |
 | 1066 × 450 | 2 (11,1,S) | Pit (15,3) | 3,209 | 3,304 | 3,173 |
+| 1200 × 450 | 12 (12,16,N) | Pit (19,13) | 3,719 | 3,720 | 3,719 |
 
-These controlled poses both place the square beyond the left edge.
-At 1600 × 450 both retain the fitted central canvas. At 1036 × 450 the
-left crop starts at column 376.85 of the 3× texture. Column 375 still
-intersects the stair and is inside the conservative filtering margin.
-The test rejects this view and a stale source grid.
+The first two squares lie beyond the left edge. Map 12 puts the pit
+beyond the right edge. For that distant pit only, the control uses a
+white wall. Its silhouette count requires a change of at least eight
+RGB levels in one channel to separate it from small differences on
+the distant floor. Both padded bands still require exact RGB equality.
+
+At 1600 × 450 all three poses retain the fitted central canvas.
+At 1036 × 450 the left crop starts at column 376.85 of the 3× texture.
+Column 375 still intersects the stair. At 1309 × 450 the right edge
+falls at column 1941.33 and column 1942 intersects the map 12 pit.
+The extra filtering margin rejects both views. Removing the margin on
+either side failed the corresponding regression.
 
 A queued crop belongs to the validated drawable and central rectangle.
 If either changes before presentation, SDL skips the bands for that
@@ -312,12 +320,13 @@ the random ornament selection even when its own ordinal is zero. Lines
 2716–2721 can add footprints. `DUNVIEW.C` F0108 lines 3959–3962 has no
 floor image to draw when both are absent.
 
-The side pass accepts at most two such sensors in total, on one or two
-corridor squares. Both compact and decoded records must agree on type,
+The side pass accepts up to two sensors on one or two corridor squares,
+or three C003 party sensors on one square. Three records cannot include
+a generator. Both compact and decoded records must agree on type,
 zero ornament and successor. Repeated rays through the same chain count
 it once. Each render request checks the chains again. ReDMCSB
 `TIMELINE.C` F0245 lines 964–974 can add a group at a generator.
-A group, object, third sensor, visible mark, wall mismatch or active
+A group, object, fourth sensor, visible mark, wall mismatch or active
 Thieves' Eye keeps the fitted central view. The sensors retain their
 ordinary gameplay behavior.
 
@@ -328,7 +337,7 @@ zero. Both CPU and OpenGL retain the central image. At 3840 × 1080 the
 SDL readback changed both 1056-pixel margins and preserved all 1728 × 1080
 center pixels in the starting pose.
 
-Additional original-media controls start at three positions.
+Additional original-media controls start at four positions.
 
 - On map 2 at (24,27,E), the side view includes generator 0x0E21 at
   (24,28). After a right strafe, group 0x1032 occupies (24,27) and
@@ -336,8 +345,13 @@ Additional original-media controls start at three positions.
 - On map 3 at (4,14,E), strafing right and left changes which sensor
   lies under the party. Both 0x0E1D and 0x0C77 stay unmarked.
 - On map 3 at (7,17,N), both party sensors 0x0C7E and 0x0C7C are on
-  (7,16). Marking either record or adding a third in a negative control
-  rejects the side view.
+  (7,16). Marking either record or adding a generator rejects the side view.
+- On map 12 at (18,14,W), Chani strafes right onto the plate at (18,13)
+  and returns. Its chain is 0x0DFE → 0x0DFD → 0x0DFC. F0172 selects no
+  ornament at any of the three steps. From (12,16,N), the same plate
+  is checked even when the pit at (19,13) is cropped away. A mark or
+  generator in any position, or a fourth unmarked sensor, rejects a
+  previously cached view.
 
 ## Side resolution and fallbacks
 

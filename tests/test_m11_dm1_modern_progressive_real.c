@@ -144,6 +144,10 @@ static int lateral_gpu(void *user,const Dm1ModernScene *scene,
             if(!base || !without || control.solid[tile->z][tile->x]!=wall ||
                control.sourceClass[tile->z][tile->x]!=(sideCropWidth?tile->kind:!wall))exit(1);
             control.solid[tile->z][tile->x]=!wall;control.sourceClass[tile->z][tile->x]=wall;
+            /* Give the distant map 12 blocker a contrasting white material
+             * so its silhouette is separable from the dark far wall. */
+            int distant=sideCropWidth && !tile->left;
+            if(distant)control.materialId[tile->z][tile->x]=6;
             if(!dm1_modern_gl_adapter_lateral(user,&control,camera,revision,width,height,base,exposure) ||
                !dm1_modern_scene_render(&control,&reference,&frame) ||
                !dm1_modern_tonemap_rgba8(&frame,without,w*4,exposure))exit(1);
@@ -163,8 +167,18 @@ static int lateral_gpu(void *user,const Dm1ModernScene *scene,
                 int delta=memcmp(rgba+at,base+at,3)!=0;
                 int hit=memcmp(cpu+pos,without+pos,3)!=0;
                 if((hit || delta) && (x<196)!=tile->left)exit(1);
-                if(sideCropWidth && hit && x>=(int)floorf(196*(1600-sideCropWidth)/880.0f)-1)
-                    exit(1);
+                if(sideCropWidth && hit && (tile->left?x:w-1-x)>=
+                   (int)floorf(196*(1600-sideCropWidth)/880.0f)-1)exit(1);
+                if(distant){
+                    /* The crop and opposite band above require exact RGB.
+                     * Outside the crop, separate the white obstruction
+                     * from 1–2 code differences in the GL floor. */
+                    hit=delta=0;
+                    for(int c=0;c<3;c++){
+                        delta|=abs((int)rgba[at+c]-base[at+c])>=8;
+                        hit|=abs((int)cpu[pos+c]-without[pos+c])>=8;
+                    }
+                }
                 hits+=hit;changes+=delta;both+=hit&&delta;
             }
             free(base);free(without);
@@ -2133,9 +2147,8 @@ static int lateral_sensor_pair_check(M11_GameViewState *s,const char *archive,
                     raw[5]=saved;t->sensors[i].ornamentOrdinal=0;
                     if(!blocked)return 0;
                 }
-                /* A third unmarked sensor is also outside the budget.
-                 * Link an existing generator in both representations
-                 * for this negative probe, then restore the native tail. */
+                /* Three records cannot include a generator. Link one
+                 * in both representations and restore the native tail. */
                 unsigned char *tail=t->rawThingData[THING_TYPE_SENSOR]+
                     0x7c*s_thingDataByteCount[THING_TYPE_SENSOR];
                 if(t->sensors[0x7c].next!=THING_ENDOFLIST ||
@@ -2599,7 +2612,8 @@ static int lateral_crop_check(M11_GameViewState *s,const char *archive,
 {
     static const struct { int map,x,z,dir,tx,tz,square,w; } poses[]={
         {1, 6,27,1, 6,26,0x68,800},
-        {2,11, 1,2,15, 3,0x48,1066}
+        {2,11, 1,2,15, 3,0x48,1066},
+        {12,12,16,0,19,13,0x48,1200}
     };
     for(size_t i=0;i<sizeof(poses)/sizeof(poses[0]);i++){
         M11_GameView_Shutdown(s);
@@ -2625,11 +2639,12 @@ static int lateral_crop_check(M11_GameViewState *s,const char *archive,
             if(!dm1_modern_scene_set_cell(&grid,k,j,kind==0,0))return 0;
             grid.sourceClass[j][k]=kind;
         }
-        /* The first stair ray at 3x is column 375 from the outside.
-         * At width 1036 the crop starts at 376.85 but its linear
-         * filtering neighbour still requires rejection. */
-        const int widths[]={poses[i].w,i?1600:1036,1600};
-        for(int n=0;n<(i?2:3);n++){
+        /* At 3x, stair column 375 neighbours the left crop starting
+         * at 376.85. The map 12 pit reaches column 1942 just beyond
+         * the right edge at 1941.33. Both need the filtering margin. */
+        const int widths[]={poses[i].w,m==1?1036:m==12?1309:0,1600};
+        for(int n=0;n<3;n++){
+            if(!widths[n])continue;
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
             dm1_modern_gl_adapter_destroy(&lateralAdapter);
 #endif
@@ -2644,7 +2659,7 @@ static int lateral_crop_check(M11_GameViewState *s,const char *archive,
                 continue;
             }
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
-            sideTerrain[0]=(LateralTerrain){*tile>>5,tx,tz,1};
+            sideTerrain[0]=(LateralTerrain){*tile>>5,tx,tz,m!=12};
             sideCropWidth=widths[n];
 #endif
             if(!lateral_center_unchanged(s,indexed,rgba))return 0;
@@ -2659,8 +2674,67 @@ static int lateral_crop_check(M11_GameViewState *s,const char *archive,
             reused|=M11_Dm1ModernQueueLateral(s,&grid,&camera,1.0f);
             grid.sourceClass[tz][tx]=*tile>>5;
             if(reused)return 0;
+            if(m==12){
+                /* The same rays cross a genuine C003 plate at (18,13).
+                 * Check all three writers even on an exact cache hit. */
+                struct DungeonThings_Compat *t=s->world.things;
+                if(tiles[18*map->height+13]!=0x38 ||
+                   F0511_DUNGEON_GetSquareFirstThing_Compat(d,t,m,18,13)!=0xdfe ||
+                   !t->sensors || t->sensorCount<=0x1fe ||
+                   !t->rawThingData[THING_TYPE_SENSOR] || t->thingCounts[THING_TYPE_SENSOR]<=0x1fe)
+                    return 0;
+                for(int id=0xdfe;id>=0xdfc;id--){
+                    int index=THING_GET_INDEX(id);
+                    struct DungeonSensor_Compat *sensor=&t->sensors[index];
+                    unsigned char *raw=t->rawThingData[THING_TYPE_SENSOR]+
+                        index*s_thingDataByteCount[THING_TYPE_SENSOR];
+                    if(sensor->sensorType!=3 || sensor->ornamentOrdinal ||
+                       sensor->next!=(id==0xdfc?THING_ENDOFLIST:id-1) ||
+                       sensor->next!=F0512_DUNGEON_GetThingNext_Compat(t,id))return 0;
+                    unsigned char mark=raw[5],type=raw[2];
+                    raw[5]|=0x10;sensor->ornamentOrdinal=1;
+                    reused|=M11_Dm1ModernQueueLateral(s,&grid,&camera,1.0f);
+                    raw[5]=mark;sensor->ornamentOrdinal=0;
+                    raw[2]=(type&0x80)|6;sensor->sensorType=6;
+                    reused|=M11_Dm1ModernQueueLateral(s,&grid,&camera,1.0f);
+                    raw[2]=type;sensor->sensorType=3;
+                    if(id==0xdfc){
+                        /* Append a fourth unmarked C003 sensor. */
+                        raw[0]=9;raw[1]=0x0c;sensor->next=0x0c09;
+                        reused|=M11_Dm1ModernQueueLateral(s,&grid,&camera,1.0f);
+                        raw[0]=0xfe;raw[1]=0xff;sensor->next=THING_ENDOFLIST;
+                    }
+                }
+                if(reused || !M11_Dm1ModernQueueLateral(s,&grid,&camera,1.0f))return 0;
+            }
         }
     }
+    /* The same plate is also visible at full 32:9. Recruit Chani, set
+     * the controlled approach and strafe onto the plate and back. */
+    M11_GameView_Shutdown(s);
+    M11_GameView_Init(s);
+    if(!M11_GameView_StartDm1(s,archive))return 0;
+    s->presentationMode=M12_PRESENTATION_V22_MODERN;
+    int left=M11_DM1_MOUSE_MASK_LEFT;
+    torch_walk(s,"5555511122222115115111112166");
+    if(!pointer_click(s,indexed,112,83,left) || s->candidateMirrorOrdinal!=5 ||
+       !pointer_click(s,indexed,130,115,left) || s->world.party.championCount!=1)return 0;
+    s->world.partyMapIndex=s->world.party.mapIndex=s->world.newPartyMapIndex=12;
+    s->world.party.mapX=18;s->world.party.mapY=14;s->world.party.direction=3;
+    Dm1ModernCamera camera={0};
+    camera.x=18.5f;camera.yawRadians=3.141592654f;camera.fieldOfViewRadians=1.10f;
+    for(int k=0;k<3;k++){
+        if(k)torch_walk(s,k==1?"3":"1");
+        M11_GameView_Draw(s,indexed,320,200);
+        camera.z=14.5f-(k==1);
+        if(s->world.party.mapIndex!=12 || s->world.party.mapX!=18 ||
+           s->world.party.mapY!=14-(k==1) || s->world.party.direction!=3 ||
+           F0511_DUNGEON_GetSquareFirstThing_Compat(s->world.dungeon,s->world.things,
+               12,18,13)!=0xdfe || M11_GameView_GetFloorOrnamentOrdinal(s,0,k!=1) ||
+           !M11_Dm1ModernLateralSourceVisible(s,&camera) ||
+           !lateral_center_unchanged(s,indexed,rgba))return 0;
+    }
+    printf("PC34 map 12 three-C003 plate, strafe and return at full width\n");
     printf("PC34 cropped stair and pit with padded and full-width rejection\n");
     return 1;
 }

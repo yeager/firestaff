@@ -170,6 +170,10 @@ generator, two sensor squares and a linked pair of party sensors.
 The appearance of group 0x1032 on a side ray correctly restores the
 fitted central view.
 
+Map 12 covers three unmarked C003 sensors on a single plate. Original
+PC34 CPU and OpenGL checks verify Chani strafing onto the plate and
+back, a pit outside the right crop and the right filtering margin.
+
 ## Modern 32:9 side resolution
 
 [Side rendering](docs/dm1/DM1_MODERN_ULTRAWIDE.md#side-resolution-and-fallbacks)

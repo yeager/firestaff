@@ -281,16 +281,23 @@ static int lateral_bare_teleporter(const M11_GameViewState *view,unsigned short 
  * TIMELINE.C F0245:964-974 can add a GROUP. Reject any such successor
  * even if the cached image and the first sensor are unchanged. */
 static int lateral_unmarked_sensors(const M11_GameViewState *view,unsigned short thing,
-    int x,int z,unsigned char square,LateralSensor seen[2],int *count)
+    int x,int z,unsigned char square,LateralSensor seen[3],int *count)
 {
     /* Multiple rays can revisit the same chain in one visibility walk. */
     for(int i=0;i<*count;i++)
         if(seen[i].x==x && seen[i].z==z)return seen[i].thing==thing;
+    /* Map 12 has three C003 records on one plate. Keep the two-record
+     * bound for separate squares and any C006 generator. */
+    int singlePlate=!*count;
     while(thing!=THING_ENDOFLIST){
-        if(*count>=2 || (*count && THING_GET_INDEX(seen[0].thing)==THING_GET_INDEX(thing)))return 0;
+        if(*count>=3)return 0;
+        for(int i=0;i<*count;i++)
+            if(THING_GET_INDEX(seen[i].thing)==THING_GET_INDEX(thing))return 0;
         const struct DungeonSensor_Compat *sensor=lateral_sensor(view,thing);
         if(!sensor || (sensor->sensorType!=3 && sensor->sensorType!=6) || sensor->ornamentOrdinal)
             return 0;
+        if(sensor->sensorType!=3)singlePlate=0;
+        if(*count==2 && !singlePlate)return 0;
         seen[(*count)++]=(LateralSensor){x,z,thing};
         thing=sensor->next;
     }
@@ -320,7 +327,7 @@ static int lateral_hidden_fitting(const M11_GameViewState *view,const Dm1ModernC
 }
 
 /* Walk every side ray. Accept one reviewed mesh placement, one hidden
- * wall fitting, one closed fake wall, up to two unmarked floor sensors
+ * wall fitting, one closed fake wall, unmarked floor sensors
  * or bare terrain (two teleporters or four closed pits). Never mix them. */
 static int lateral_source_visible_at(const M11_GameViewState *view,
     const Dm1ModernCamera *camera,int scale,Dm1ModernPrimitive *mesh,
@@ -331,7 +338,7 @@ static int lateral_source_visible_at(const M11_GameViewState *view,
     int portals[2]={-1,-1};
     int pits[4],pitCount=0;
     unsigned short firstPortal=THING_NONE;
-    LateralSensor sensors[2];
+    LateralSensor sensors[3];
     int sensorCount=0;
     LateralSensor fitting={0,0,THING_NONE};
     if(!view||!camera)return 0;
