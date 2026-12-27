@@ -10507,3 +10507,5 @@ through $D1F6. Interactive native movement remains under verification.
 - DM2 preserves source destination bounds failure, hand flags and skill experience handling.
 
 - DM2 applies source hand-command skill experience for light, cloud, healing, enchantments and interfaces.
+
+- DM2 corrects bounded same-pass door occlusion and player-cell scheduling.

@@ -5291,3 +5291,12 @@ Seeded DOS menu tests verify skill changes and enchantment/light queue
 rollback. The light test covers retail actions 6 and 38. Action 39 lacks
 a discovered retail DOS hand row. Test-only field-9 overrides provide
 nonzero XP where retail rows omit it.
+
+## Same-pass door and static-object ordering
+
+The source scheduler now places the player-cell door after the dungeon
+tile passes and carries the raw tile-head handle into the viewport.
+Same-pass static objects replay the captured door surface for source
+pre-door slots. Focused pixel and door scene-control tests pass in the
+local build. Source side-frame masks and missile-only ordering remain
+incomplete.

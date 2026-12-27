@@ -4784,6 +4784,38 @@ static void dm2_runtime_populate_visible_terrain(DM2_V1_RuntimeState *rt,
             map_y >= 0 && map_y < dd->level_heights[rt->dungeon_level] &&
             dm2_runtime_is_door_at(dd, rt->dungeon_level, map_x, map_y, raw)) {
             DM2_ViewSquare *door = &viewport->squares[visible_cells[i].square];
+            {
+                uint16_t head = DM2_THING_END_MARKER;
+                const DM2_V1_SksaveMapOwner *saved = NULL;
+                door->door_tile_head_valid = 0u;
+                if (rt->boot->source_game_load_session_ready) {
+                    const DM2_V1_GameLoadRuntimeSessionCandidate *candidate =
+                        rt->boot->game_load_runtime_session_candidate
+                        ? (const DM2_V1_GameLoadRuntimeSessionCandidate *)
+                            rt->boot->game_load_runtime_session_candidate
+                        : rt->game_load_candidate;
+                    if (candidate && candidate->valid &&
+                        candidate->sksave_map_owner_valid &&
+                        candidate->sksave_map_owner.valid)
+                        saved = &candidate->sksave_map_owner;
+                }
+                if (saved) {
+                    door->door_tile_head_valid = (uint8_t)
+                        dm2_v1_sksave_map_owner_tile_record_link(
+                            saved, rt->dungeon_level, map_x, map_y, &head);
+                } else if (!rt->boot->source_game_load_session_ready) {
+                    int first = dm2_v1_dungeon_get_first_thing(
+                        dd, rt->dungeon_level, map_x, map_y);
+                    if (first >= 0) {
+                        head = (uint16_t)first;
+                        door->door_tile_head_valid = 1u;
+                    }
+                }
+                door->door_tile_head = head;
+                /* SKULLWIN c_gui_vp.cpp:2672–2680 and 5146–5152
+                 * compare the raw tile-head handle to 0x0005 before
+                 * drawing the special position-12 static object. */
+            }
             door->square_type =
                 (uint8_t)(square_type >= 0 ? square_type : type);
             door->flags |= DM2_SQF_HAS_DOOR | DM2_SQF_HAS_WALL;

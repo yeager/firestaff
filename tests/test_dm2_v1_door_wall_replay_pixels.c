@@ -56,6 +56,45 @@ int main(void)
                                           12, 1, &doors);
     assert(frame[0] == 90 && frame[1] == 90 && frame[2] == 90 &&
            frame[3] == 90 && frame[4] == 90);
+
+    /* Cell 3 uses the center order. Display index 1 is position 4
+     * (behind the door), and index 10 is position 10 (in front). */
+    {
+        int pass = dm2_v1_viewport_draw_dungeon_tiles_pass_for_cell(3);
+        assert(pass >= 0 && pass < 20);
+        viewport.squares[DM2_SQ_D1C].flags = DM2_SQF_HAS_DOOR;
+        memset(passes, 0, sizeof(passes));
+        passes[0] = (uint8_t)(pass + 1);
+        passes[1] = (uint8_t)(pass + 2);
+        door_pixels[0] = 40;
+        door_pixels[1] = 41;
+        dm2_v1_replay_same_pass_door_before_static(&viewport, &doors, pass, 1);
+        assert(frame[0] == 40 && frame[1] == 90);
+        frame[0] = 90;
+        dm2_v1_replay_same_pass_door_before_static(&viewport, &doors, pass, 10);
+        assert(frame[0] == 90 && frame[1] == 90);
+        viewport.squares[DM2_SQ_D1C].flags = 0;
+        dm2_v1_replay_same_pass_door_before_static(&viewport, &doors, pass, 1);
+        assert(frame[0] == 90);
+
+        /* Position 12 is included in the final post-door mask too. */
+        frame[1] = 90;
+        passes[1] = (uint8_t)(pass + 1);
+        dm2_v1_replay_same_pass_door_before_static(&viewport, &doors, pass, 14);
+        assert(frame[1] == 90);
+
+        viewport.squares[DM2_SQ_D0C].flags = DM2_SQF_HAS_DOOR;
+        viewport.squares[DM2_SQ_D0C].door_tile_head_valid = 1;
+        viewport.squares[DM2_SQ_D0C].door_tile_head = 6;
+        assert(dm2_v1_player_door_static_slot_admitted(&viewport, 20, 1));
+        assert(!dm2_v1_player_door_static_slot_admitted(&viewport, 20, 10));
+        assert(dm2_v1_player_door_static_slot_admitted(&viewport, 20, 14));
+        viewport.squares[DM2_SQ_D0C].door_tile_head = 5;
+        assert(!dm2_v1_player_door_static_slot_admitted(&viewport, 20, 14));
+        passes[0] = 21;
+        dm2_v1_replay_same_pass_door_before_static(&viewport, &doors, 20, 1);
+        assert(frame[0] == 40);
+    }
     puts("PASS: DM2 nearer door/wall pixel replay");
     return 0;
 }

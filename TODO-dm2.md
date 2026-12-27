@@ -6146,3 +6146,7 @@ bounded destination updates and rejection.
 Verify action 39 light XP through an authentic hand row and exercise
 these skill awards during natural play. Seeded tests do not establish
 all retail command rows or saved-map dynamic lighting.
+
+Verify same-pass door occlusion in matched authentic DOS poses. Complete
+side-cell post-leaf frame masks and missile-only slot ordering. The
+focused synthetic pixel test does not establish full visual parity.
