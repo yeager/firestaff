@@ -4888,3 +4888,12 @@ Revival now also clears the inventory projection and updates the session
 snapshot from the live hero. The DOS fixture seeds an in-memory possession
 on the defeated hero and checks both live and snapshot slots after revival.
 The previous handler leaves the snapshot stale and fails this check.
+
+## Source light word synchronization
+
+SKULLWIN/c_tim_proc.cpp:949 updates savegames1.w_00 when processing
+a light timer. The runtime now synchronizes that word's canonical bytes
+with the live light value on load, timer updates, item bonuses and rollback.
+The DOS save fixture checks the word after an injected light timer. Removing
+the byte synchronization fails the test. This verifies state consistency,
+with matched rendered lighting still requiring separate evidence.

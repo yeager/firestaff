@@ -2140,6 +2140,7 @@ int dm2_v1_runtime_get_source_rng_seed(uint32_t *out_seed);
 int dm2_v1_runtime_get_enchant_timer(uint16_t ordinal,
                                      DM2_V1_SourceTimer *out_timer);
 #ifdef FIRESTAFF_DM2_RUNTIME_TESTING
+uint16_t dm2_v1_runtime_test_get_savegame_light(void);
 int16_t dm2_v1_runtime_test_get_light(void);
 void dm2_v1_runtime_test_set_hero_ench(uint8_t countdown, int16_t target);
 #endif

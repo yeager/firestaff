@@ -751,6 +751,16 @@ static int32_t __attribute__((unused)) dm2_runtime_mac_key_can_handle(
 
 static DM2_V1_RuntimeState g_dm2_runtime;
 
+/* savegames1.w_00 is the source light word. Keep its canonical byte
+ * representation synchronized for source identity and session restoration. */
+static void dm2_runtime_set_source_light(DM2_V1_RuntimeState *rt, int16_t value)
+{
+    rt->source_light_level = value;
+    rt->source_savegames1[0] = (uint8_t)(uint16_t)value;
+    rt->source_savegames1[1] = (uint8_t)((uint16_t)value >> 8);
+}
+
+
 int dm2_v1_runtime_light_source_identity(
     DM2_V1_LightSourceIdentity *out)
 {
@@ -6805,7 +6815,7 @@ int dm2_v1_runtime_cast_spell_player(
     if (light_ctx.failed) {
         *hero = hero_before;
         rt->timer_queue = queue_before;
-        rt->source_light_level = light_before;
+        dm2_runtime_set_source_light(rt, light_before);
         rt->c_light_receipt = c_light_before;
         if (out_receipt) *out_receipt = receipt;
         return 1;
@@ -7130,7 +7140,7 @@ int dm2_v1_runtime_commit_source_game_load(DM2_V1_BootProfile *boot_profile)
     rt->source_aura_of_speed = candidate->source_savegames1_valid
         ? candidate->source_savegames1[4] : 0u;
     rt->source_aura_of_speed_valid = candidate->source_savegames1_valid;
-    rt->source_light_level = candidate->source_light_level;
+    dm2_runtime_set_source_light(rt, candidate->source_light_level);
     rt->source_attack_counter = rt->source_hero_ench_countdown;
     rt->source_savegames1[2] = rt->source_attack_counter;
     rt->session_snapshot.champion_count =
@@ -15283,7 +15293,7 @@ static int dm2_runtime_light_timer(
         remaining = (int16_t)(amount < 0 ? -(abs_amount - 1) :
                                              abs_amount - 1);
     }
-    rt->source_light_level = (int16_t)(rt->source_light_level + delta);
+    dm2_runtime_set_source_light(rt, (int16_t)(rt->source_light_level + delta));
     if (remaining != 0) {
         memset(&continuation, 0, sizeof(continuation));
         continuation.ticks_and_map =
@@ -16824,7 +16834,7 @@ static int dm2_runtime_player_defeated(DM2_V1_RuntimeState *rt, int hero_index)
             ((hero->partypos & 3) << 14));
     }
 
-    rt->source_light_level = (int16_t)(rt->source_light_level + light_delta);
+    dm2_runtime_set_source_light(rt, (int16_t)(rt->source_light_level + light_delta));
     if (light_recalc_pending && rt->c_light_map_descriptor.dynamic_light &&
         !dm2_runtime_recalc_dynamic_light(
             rt, rt->gdat_scene_source_word_mask, rt->gdat_scene_rain,
@@ -16884,7 +16894,7 @@ rollback:
     rt->session_snapshot = snapshot_backup;
     rt->gdat_scene_light_receipt = scene_light_backup;
     rt->c_light_receipt = c_light_backup;
-    rt->source_light_level = light_backup;
+    dm2_runtime_set_source_light(rt, light_backup);
     memcpy(rt->champion_inventory_objects, inventory_backup,
            sizeof(inventory_backup));
     rt->source_event_hero_index = (int16_t)leader_backup;
@@ -31873,6 +31883,11 @@ int dm2_v1_runtime_get_damage_timer(uint8_t champion,
 }
 
 #ifdef FIRESTAFF_DM2_RUNTIME_TESTING
+uint16_t dm2_v1_runtime_test_get_savegame_light(void) {
+    return (uint16_t)(g_dm2_runtime.source_savegames1[0] |
+        ((uint16_t)g_dm2_runtime.source_savegames1[1] << 8));
+}
+
 int16_t dm2_v1_runtime_test_get_light(void) {
     return g_dm2_runtime.source_light_level;
 }
@@ -35263,7 +35278,7 @@ int dm2_v1_runtime_engage_command(
     result = dm2_v1_engage_command(&patched, receipt);
     if (bind_light && light_ctx.failed) {
         rt->timer_queue = timer_queue_before;
-        rt->source_light_level = light_before;
+        dm2_runtime_set_source_light(rt, light_before);
         receipt->success = 0;
         receipt->fail_closed = 1;
         receipt->hand_cooldown_delay = 0;

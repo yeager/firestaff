@@ -263,6 +263,8 @@ static int check_case(const char *archive, int mode)
             if (!dm2_v1_runtime_get_hero_ench_countdown(&countdown_after) ||
                 countdown_after != (uint8_t)(countdown_before - 1u) ||
                 dm2_v1_runtime_test_get_light() != (int16_t)(light_before + 14) ||
+                dm2_v1_runtime_test_get_savegame_light() !=
+                    (uint16_t)dm2_v1_runtime_test_get_light() ||
                 !dm2_v1_runtime_get_source_hero_state(0, &after) ||
                 !dm2_v1_runtime_get_party_pose(
                     &map_after, &x_after, &y_after, &dir_after) ||
