@@ -324,7 +324,9 @@ void dm1_modern_bind_floor_mesh(Dm1ModernPrimitive *p,
     /* F0115 may mirror the footwear pair as a whole on side cells. */
     if(type==THING_TYPE_ARMOUR &&
        (subtype==3u||subtype==4u||subtype==15u||subtype==18u||subtype==56u)){
-        p->sourceItemMirror=(uint8_t)!!item->sourceMirrored;
+        /* G0209 G580 faces right before the F0115 flip. The shared
+         * upright pair faces left in the DM1 floor camera. */
+        p->sourceItemMirror=(uint8_t)(!!item->sourceMirrored ^ (subtype==56u));
         /* G554 shows the sandals from above. Expose the straps and soles
          * using the same display tilt used for other flat floor objects. */
         if(subtype==3u && item->graphicsId==554 &&

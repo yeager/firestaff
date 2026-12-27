@@ -17,11 +17,11 @@ retain the original sprite presentation.
 
 The Modern floor path matches the live Thing, its source graphic, square and
 cell to an authenticated F0115 receipt. The mesh faces the source camera to
-match the original front-facing item graphic. CPU and GL share the imported mesh, material samples and the
-source cutout. Later opaque F0115 writers mask earlier item geometry. The
-original source cutout bounds the mesh silhouette, so geometry outside that
-cutout is deliberately clipped. Inventory, held items, alcove variants and
-projectiles retain their existing paths.
+match the original front-facing item graphic. CPU and GL share the imported
+mesh and material samples. The progressive scene uses the combined mask
+of admitted draws and static surfaces so that depth testing can resolve
+overlapping meshes. Other source writers retain their original pixels.
+Inventory, held items, alcove variants and projectiles have separate paths.
 
 ## Chest provenance
 
@@ -45,6 +45,32 @@ The side view uses the same 25×15 cheese proportions at the cell center.
 The original PC34 checks face south from map 2 at (27, 8) for the apple
 and east from (26, 19) for the cheese. The four-mummy encounter at
 (28, 11) facing west also exercises the cheese under overlapping writers.
+
+## Armour beside Oitu profiles
+
+ReDMCSB DUNVIEW.C F0115 draws keyed items at line 5109 before the
+creature draw at lines 5598–5627. When a creature shares the view, the
+renderer can restore the captured static surface at a surviving item
+pixel if the admitted item made both the first and final opaque writes.
+This leaves the original writer and pickup maps intact. The cheese in
+the four-mummy view exposes five wall and fourteen floor samples.
+
+Where the usual floor checks fail on remote sensors, the G654 Oitu
+checks can admit G580 and G551 from C2500. This requires every creature
+draw and excludes the F0108 ornament strip. G0209 lists G580 without
+a flip at line 1505. Its toes point right in the native graphic, so
+the shared Boots of Speed mesh needs one reflection before applying the
+source flip on the floor. The inventory and cursor keep their own pose.
+
+The controlled PC34 checks temporarily remove Thing 0x183a from (24,14)
+on map 11, compare the revealed indices and restore the original list
+and frame. Facing east from (22,13) and (23,13) recovers 216 and 330
+floor samples. The D0 wall covers the toes in the first view. The
+viewport clips the pair in the second, retaining the original projected
+width. Facing west from (25,13) and (26,13) recovers 353 and 166 samples.
+The G551 helmet at (23,13) has 200 surviving writes from (22,13) and
+16 from (25,13). These checks exercise the original media in the game
+view with controlled party positions.
 
 ## Long-neck flasks
 

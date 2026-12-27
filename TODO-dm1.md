@@ -29,13 +29,14 @@ Review ray bending and multiple glass layers. The current
 [flask path](docs/dm1/tripo-item-import.md#long-neck-flasks) handles
 one layer of same-pixel transmission for verified floor stacks.
 Check residual sprite shadows where a floor item is fully obscured,
-lacks a model or shares the view with creatures.
+lacks a model or overlaps other items in a creature view.
 
 Verify the Couatl’s G626 bite during live combat. Both G624 mirror
 profiles now admit the mesh in the verified map 4 poses.
 
-Check the Oitu’s G656 strike during live combat. Floor items on map 11
-at (22,13) east and (26,13) west still use PC34 artwork.
+Check the Oitu’s G656 strike during live combat. Review the floor items
+beside F0108 ornaments at (21,12) east and (27,12) west on map 11.
+These views retain their original PC34 item artwork.
 
 Verify the Trolin’s G638 strike in live combat and compare its G864
 far profile with the original. The motion between source frames and

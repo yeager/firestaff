@@ -15,6 +15,9 @@
 - Show the color of overlapping floor items through the clear glass of
   a foreground flask in Modern DM1.
 
+- Show the Boots of Speed and helmet in 3D beside the Oitu on map 11
+  in Modern DM1. Restore the floor visible around the boots.
+
 - Show ordinary Foot Plate in steel on the Modern DM1 floor while
   preserving its inventory and cursor icon.
 

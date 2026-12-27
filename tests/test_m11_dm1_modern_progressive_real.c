@@ -136,7 +136,7 @@ static int render_gpu(void *user,const Dm1ModernScene *scene,
            scene->sourceSurfaceOwner[104*224+121]!=2u)return 0;
         for(unsigned i=0;i<224u*136u;i++){
             if(unionCreature[i] && !scene->sourceSurfaceOwner[i])return 0;
-            if(unionItem[i] && scene->sourceSurfaceOwner[i])return 0;
+            if(unionItem[i] && !scene->sourceSurfaceOwner[i])return 0;
         }
         for(int p=0;p<scene->primitiveCount;p++){
             const Dm1ModernTexture *mask=&scene->primitives[p].sourceVisibility;
@@ -1097,7 +1097,7 @@ static int footwear_check(M11_GameViewState *s,const char *archive,uint8_t *fram
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
         if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU")&&
            (presentSuccess!=previous+1||observedArmourSubtype!=pairs[n].sub||
-            observedArmourMirror!=!!r.sourceMirrored))return 0;
+            observedArmourMirror!=(!!r.sourceMirrored ^ (pairs[n].sub==56))))return 0;
 #endif
         for(int j=0;j<136;j++)for(int i=0;i<224;i++){
             int u=i-r.destinationX,v=j+33-r.destinationY;
@@ -1113,6 +1113,80 @@ static int footwear_check(M11_GameViewState *s,const char *archive,uint8_t *fram
         if(owned<200||changed<100)return 0;
     }
     return 1;
+}
+
+/* The G580 pair is the sole Thing on (24,14). Remove it for a reference
+ * draw, then require an exact indexed round trip. The original owner page
+ * must remain in force even where the 3D pair exposes fresh floor. */
+static int oitu_boot_check(M11_GameViewState *s,const uint8_t *indexed,
+    const uint8_t *rgba,const uint8_t *writers,uint64_t creatures,uint64_t items,
+    int row,int mirror)
+{
+    static const unsigned ordinal[2][2]={{0,2},{0,1}};
+    static const unsigned visible[2][2]={{330,353},{216,166}};
+    static uint8_t floor[320*200],restored[320*200],owner[224*136],indices[224*136];
+    static uint8_t pixels[48*28*4];
+    unsigned slot=ordinal[row-1][mirror],w,h,count=0;
+    M11_Dm1FloorItemHostPresentationReceipt r;
+    if(!M11_GameView_CopyDm1FloorItemDrawProjectedRgba(s,slot,&r,pixels,sizeof(pixels),&w,&h) ||
+       r.graphicsId!=580 || r.sourceThing!=0x183a || r.sourceMirrored ||
+       r.destinationX<0 || r.destinationY<33 || r.destinationY+(int)h>169 ||
+       (r.destinationX+(int)w>224)!=(row==1 && !mirror))return 0;
+    if(!M11_GameView_CopyDm1ModernProgressiveOwnership(s,owner,sizeof(owner)) ||
+       !M11_GameView_RestoreDm1ModernCreatureBackground(s,creatures,items,
+           owner,indices,sizeof(owner)) ||
+       F0511_DUNGEON_GetSquareFirstThing_Compat(s->world.dungeon,s->world.things,
+           11,24,14)!=r.sourceThing ||
+       F0512_DUNGEON_GetThingNext_Compat(s->world.things,r.sourceThing)!=THING_ENDOFLIST ||
+       !F0515_DUNGEON_UnlinkThingFromList_Compat(s->world.dungeon,s->world.things,
+           r.sourceThing,THING_ENDOFLIST,11,24,14))return 0;
+    M11_GameView_Draw(s,floor,320,200);
+    if(!F0514_DUNGEON_LinkThingToList_Compat(s->world.dungeon,s->world.things,
+           r.sourceThing,THING_ENDOFLIST,11,24,14))return 0;
+    M11_GameView_Draw(s,restored,320,200);
+    if(memcmp(indexed,restored,sizeof(restored)))return 0;
+    /* In both G580 and its floor mesh the toes point right of the cuffs.
+     * Count bright metal in the projected mesh and exclude native shadows. */
+    unsigned sum[2][2]={{0}},samples[2][2]={{0}};
+    for(unsigned y=0;y<h;y++)for(unsigned x=0;x<w && r.destinationX+x<224;x++){
+        unsigned px=r.destinationX+x,py=r.destinationY+y,at=(py-33)*224+px;
+        int upper=100*y<42*h,lower=100*y>67*h;
+        if(writers[at]==slot+1){
+            if(!pixels[(y*w+x)*4+3] || owner[at]!=2 || indices[at]!=floor[py*320+px])return 0;
+            count++;
+            if((upper || lower) && indexed[py*320+px]!=16){
+                samples[0][lower]++;sum[0][lower]+=x;
+            }
+        }
+        /* At (22,13) the D0 wall covers the right edge of G580. */
+        int wall=row==2 && !mirror && px>=191;
+        if(wall && owner[at]!=1)return 0;
+        if(!upper && !lower && !wall)continue;
+        for(unsigned j=0;j<4;j++)for(unsigned i=0;i<4;i++){
+            const uint8_t *c=rgba+(((py*4+j)*1280+px*4+i)*4);
+            if(c[0]>=130 && c[2]>110){
+                if(wall)return 0;
+                samples[1][lower]++;sum[1][lower]+=x;
+            }
+        }
+    }
+    for(int k=0;k<2;k++)
+        if(samples[k][0]<20 || samples[k][1]<20 ||
+           sum[k][1]*samples[k][0]<=sum[k][0]*samples[k][1])return 0;
+    /* Where it is present, G551 shares a square with the Oitu.
+     * Check its surviving writes without disturbing the Thing order. */
+    if((items & 2u) && slot!=1){
+        unsigned helmet=0;
+        if(!M11_GameView_CopyDm1FloorItemDrawProjectedRgba(s,1,&r,pixels,sizeof(pixels),&w,&h) ||
+           r.graphicsId!=551 || r.sourceThing!=0x1870)return 0;
+        for(unsigned i=0;i<224*136;i++)if(writers[i]==2){
+            if(!owner[i])return 0;
+            helmet++;
+        }
+        if(helmet!=(mirror?16u:200u))return 0;
+    }
+    printf("PC34 G580 recovered %u floor samples at x=%d\n",count,s->world.party.mapX);
+    return count==visible[row-1][mirror];
 }
 
 int main(void)
@@ -1816,6 +1890,7 @@ int main(void)
      * with the projection, including the fully hidden G901. */
     for(int row=0;row<3;row++)for(int mirror=0;mirror<2;mirror++){
         static const int sensorIds[]={0x2a3,0x2a2,0x29f,0x286,0x0ad};
+        static const unsigned itemMasks[3][2]={{0,0},{1,6},{3,2}};
         static const unsigned itemPixels[3][2]={{307,173},{330,369},{416,166}};
         static const unsigned group[3][2][3]={
             {{0x10ad,0x10ac},{0x10ae,0x10af}},
@@ -1826,7 +1901,7 @@ int main(void)
         static const unsigned mask[]={2,3,7};
         static const int shellCenter[]={291,485,544};
         static uint8_t plain[320*200],marks[224*136],pixels[112*81*4];
-        unsigned count=row==2?3:2,protected=0,marked=0,changed=0;
+        unsigned count=row==2?3:2,itemCount=0,marked=0,changed=0;
         int shell=0,mark=-1;
         uint64_t creatures=0,items=0;
         view.world.party.mapX=24+(mirror?1:-1)*(row?row:3);
@@ -1874,7 +1949,7 @@ int main(void)
         int before=presentSuccess;
 #endif
         if(!M11_Dm1ModernProgressiveComposeWithObjects(&view,indexed,rgba,sizeof(rgba),
-               &creatures,&items) || creatures!=mask[row] || items)goto done;
+               &creatures,&items) || creatures!=mask[row] || items!=itemMasks[row][mirror])goto done;
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
         if(gpuTest && presentSuccess!=before+1)goto done;
 #endif
@@ -1891,7 +1966,8 @@ int main(void)
                     marked++;mark=(int)src;
                 }else{
                     if(owner[at])goto done;
-                    protected++;
+                    itemCount++;
+                    if(items & (UINT64_C(1)<<(itemWriters[at]-1u)))continue;
                 }
                 for(int j=0;j<4;j++)for(int i=0;i<4;i++){
                     int ix=marks[at]?marks[at]:expected_source(indexed,owner,x,y-33,i/2,j/2);
@@ -1905,9 +1981,11 @@ int main(void)
             }
         }
         printf("PC34 Oitu x=%d mask=%u items=%u marks=%u changed=%u shell=%d\n",
-               view.world.party.mapX,mask[row],protected,marked,changed,shell);
-        if(protected!=itemPixels[row][mirror] || marked!=(row?0u:mirror?26u:25u) ||
+               view.world.party.mapX,mask[row],itemCount,marked,changed,shell);
+        if(itemCount!=itemPixels[row][mirror] || marked!=(row?0u:mirror?26u:25u) ||
            changed!=(row?0u:mirror?10u:13u) || abs(shell-shellCenter[row])>20)goto done;
+        if(row && !oitu_boot_check(&view,indexed,rgba,itemWriters,creatures,items,row,mirror))
+            goto done;
         if(row==2){
             /* G78 starts at viewport row 39. In both original views
              * this part of the floor is uniformly dark. Sampling the
@@ -2466,11 +2544,11 @@ int main(void)
             }
         }
         if(!owned || !changed) goto done;
-        /* The first floor item was drawn before the four mummies. Only
-         * its opaque pixels later covered by a creature may gain underlying
-         * wall/floor shading. An unrelated item bit cannot admit them. */
+        /* G525 was drawn before the four mummies. Check the surviving
+         * item writes separately from those covered by a creature. An
+         * unrelated item bit cannot restore either group. */
         static uint8_t withoutItem[224*136],withoutIndex[224*136];
-        unsigned walls=0,floors=0;
+        unsigned walls=0,floors=0,itemWalls=0,itemFloors=0;
         if(!M11_GameView_RestoreDm1ModernCreatureBackground(&view,creatures,2,
                withoutItem,withoutIndex,sizeof(withoutItem)) ||
            !M11_GameView_RestoreDm1ModernCreatureBackground(&view,creatures,items,
@@ -2482,15 +2560,19 @@ int main(void)
             }
             int x=(int)(i%224)-receipt.destinationX;
             int y=(int)(i/224)+33-receipt.destinationY;
-            if(!writers[i] || itemWriters[i] || owner[i] || withoutItem[i] ||
+            if((!writers[i] && itemWriters[i]!=1u) || owner[i] || withoutItem[i] ||
                x<0 || y<0 || (unsigned)x>=width || (unsigned)y>=height ||
                projected[((unsigned)y*width+(unsigned)x)*4+3]!=255u)goto done;
+            if(itemWriters[i]){
+                itemWalls+=underOwner[i]==1;itemFloors+=underOwner[i]==2;
+                continue;
+            }
             walls+=underOwner[i]==1;
             floors+=underOwner[i]==2;
         }
         if(receipt.graphicsId!=525 || receipt.sourceScaleUnits!=21 || width!=19 || height!=10 ||
            receipt.destinationX!=74 || receipt.destinationY!=121 ||
-           walls!=62 || floors!=64 || owned!=19)goto done;
+           walls!=62 || floors!=64 || itemWalls!=5 || itemFloors!=14 || owned!=19)goto done;
 #ifdef FIRESTAFF_PROGRESSIVE_GL_TEST
         if(getenv("FIRESTAFF_PROGRESSIVE_TEST_GPU")){
             int beforeRender=renderCalls,beforePresent=presentSuccess;

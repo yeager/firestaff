@@ -75531,10 +75531,10 @@ static int m11_draw_item_sprite_material(const M11_GameViewState* state,
          * must independently identify this exact item ordinal. */
         if(presentation->floorItemLane && s_m11_dm1_modern_static_ownership.owner==state &&
            s_m11_dm1_floor_item_draw_count<M11_DM1_FLOOR_ITEM_DRAW_MAX &&
-           plan.draw_x>=0 && plan.draw_y>=33 && plan.draw_x+plan.draw_w<=224 &&
+           plan.draw_x>=0 && plan.draw_y>=33 && plan.draw_x<224 && plan.draw_w<=224 &&
            plan.draw_y+plan.draw_h<=169 && fbW>=224 && fbH>=169){
             for(int y=plan.draw_y;y<plan.draw_y+plan.draw_h;y++)
-                for(int x=plan.draw_x;x<plan.draw_x+plan.draw_w;x++){
+                for(int x=plan.draw_x;x<224 && x<plan.draw_x+plan.draw_w;x++){
                     size_t at=(size_t)(y-33)*224u+(unsigned)x;
                     if(!s_m11_dm1_modern_static_ownership.pixels[at] ||
                        s_m11_dm1_progressive_item_pixels[at] ||
@@ -108321,6 +108321,18 @@ int M11_GameView_RestoreDm1ModernCreatureBackground(
         unsigned writer=s_m11_dm1_progressive_creature_pixels[i];
         unsigned item=s_m11_dm1_creature_background_item[i];
         if(item && !(admittedItems & (UINT64_C(1)<<(item-1u))))continue;
+        /* F0115:5109 precedes the creature at :5627. Where the final
+         * opaque item is exactly the first captured draw, restore the
+         * exposed static surface too. A stack or intervening overlay
+         * cannot establish that underlay from this one receipt. */
+        if(!writer && item && item==s_m11_dm1_progressive_item_pixels[i] &&
+           !s_m11_dm1_progressive_item_invalid &&
+           !s_m11_dm1_progressive_overlay_pixels[i] &&
+           !s_m11_dm1_progressive_door_pixels[i] &&
+           s_m11_dm1_modern_static_ownership.pixels[i]){
+            owners[i]=s_m11_dm1_modern_static_ownership.pixels[i];
+            indices[i]=0x10u | (s_m11_dm1_creature_background_index[i] & 15u);
+        }
         if(writer && writer<=64u && (admitted & (UINT64_C(1)<<(writer-1u))) &&
            s_m11_dm1_creature_background_owner[i]){
             owners[i]=s_m11_dm1_creature_background_owner[i];

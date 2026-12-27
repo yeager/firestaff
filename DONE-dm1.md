@@ -1,3 +1,11 @@
+## Modern armour beside Oitu profiles
+
+The existing [Boots of Speed and helmet](docs/dm1/tripo-item-import.md#armour-beside-oitu-profiles)
+meshes appear beside Oitu groups on map 11. Across four controlled views,
+all 1,065 floor samples beneath the boots matched a reference draw with
+the pair removed. The CPU and OpenGL tests covered the toe direction,
+foreground wall and right viewport edge. Both 164-frame PC34 runs passed.
+
 ## Modern compass
 
 PC34 G533 reuses the CSB compass case and dial with DM1 source binding.
