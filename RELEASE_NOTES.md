@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- CSB Modern ceilings use world-space rock relief without projected stipple normals.
+
 - CSB Modern adds shallow, view-dependent relief to nearby stone walls.
 
 - CSB Modern panoramic corridors now show animated fluxcages.

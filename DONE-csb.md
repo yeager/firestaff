@@ -1,3 +1,14 @@
+## CSB Modern ceiling relief
+
+Ceiling source stipple no longer drives screen-projected normal relief.
+Its source color remains, and world-space rock normals supply surface
+detail. Floor relief remains active.
+
+F31E/J horizontal tint and wide floor GPU regressions passed. A
+world-only 1920x540 pose inspection at (11,6) east showed fewer
+grazing-angle stripes in the ceiling. This visual judgment remains
+subjective and does not establish emulator image parity.
+
 ## CSB Modern shallow wall parallax
 
 Near source wall surfaces now use a bounded six-step parallax march.

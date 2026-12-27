@@ -322,7 +322,10 @@ static const char scene_fragment_source[] =
     "source=world_normal.y<0.0?horizontal_ceiling_tint(albedo_atlas,tint_uv,r):"
     "horizontal_filtered_tint(albedo_atlas,tint_uv,r,1.0);"
     "horizontal_height=dot(source.rgb,vec3(0.2126,0.7152,0.0722));"
-    "horizontal_relief=true;}}\n"
+    /* The ceiling raster is stipple, not a height field. Its
+     * independent world-space rock normals provide relief without
+     * turning the projected source stipple into grazing-angle stripes. */
+    "horizontal_relief=world_normal.y>0.0;}}\n"
     /* Preserve the source coverage while filtering Modern color and detail. */
     "float coverage=source.a;"
     "if(decal_mode!=0){ivec2 sz=textureSize(albedo_atlas,0);"
