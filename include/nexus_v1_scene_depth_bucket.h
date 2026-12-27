@@ -18,6 +18,11 @@ int nexus_v1_scene_depth_shift(int32_t minimum, int32_t maximum,
     int32_t base, int32_t *shift);
 /* Initialize the scene depth accumulator and bucket shift from the pool
  * count at 060951bc, as SH-2 06089078..060890da does. */
+/* Execute the shade-buffer setup prefix of 060894D0. A pending pool
+ * allocation selects the active Gouraud base and initializes both face work
+ * records. With no pending allocation the prefix leaves RAM unchanged. */
+int nexus_v1_scene_render_prepare_shade(uint8_t *work_ram_high, size_t size, int verified);
+
 int nexus_v1_scene_depth_begin(uint8_t *ram, size_t size, int verified);
 /* Build the two local bounds nodes and their auxiliary records at the
  * beginning of 06089EAC. Addresses refer to the 1 MiB high work RAM.

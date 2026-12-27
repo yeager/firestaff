@@ -42,6 +42,26 @@ int nexus_v1_scene_bounds_context_initialize(uint8_t *ram, size_t size, int veri
     return 1;
 }
 
+int nexus_v1_scene_render_prepare_shade(uint8_t *ram, size_t size, int verified)
+{
+    uint32_t selector, base;
+    if (!ram || size != 0x100000u || !verified) return 0;
+    /* 060894E0..06089514 consumes the pending allocation flag. */
+    if (!context_long(ram + 0x951b0)) return 1;
+    selector = context_long(ram + 0x95204);
+    if (selector > 1u) return 0;
+    /* 06083498 selects the word at 06095234 + 16 * selector. */
+    base = ((uint32_t)ram[0x95234u + selector * 16u] << 8) |
+        ram[0x95235u + selector * 16u];
+    context_store(ram + 0x951b0, 0);
+    context_store(ram + 0x968b8, base);
+    context_store(ram + 0x96944, context_long(ram + 0x97108));
+    context_store(ram + 0x96948, base + 32u);
+    context_store(ram + 0x96974, context_long(ram + 0x9710c));
+    context_store(ram + 0x96978, context_long(ram + 0x97104) + base + 32u);
+    return 1;
+}
+
 int nexus_v1_scene_depth_begin(uint8_t *ram, size_t size, int verified)
 {
     uint16_t count, shifted;

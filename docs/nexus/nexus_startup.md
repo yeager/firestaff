@@ -6284,3 +6284,14 @@ state-three zero-ratio transition using `verify_nexus_title_color_ratio_sh2.py
 --state3`. The platform session test advances the source fade and checks the
 recorded preview after the transition. The preview still lacks pixel-level
 comparison with a matching hardware frame.
+
+The recorded preview also applies the pending shade setup from SH-2
+`060894D0..06089514` before walking the scene. The selected pool word
+provides the command colour base and the two shade cursors. The helper
+rejects selectors outside the two known pools before modifying RAM.
+
+`verify_nexus_scene_prepare_shade_sh2.py` compares the complete work RAM
+with execution of the retail prefix for the idle case and both selected
+pools. The harness supplies controlled pending flags and cursor values to
+exercise the branches. This verifies the setup routine, and leaves the
+producer of the pending flag and display timing to be verified separately.

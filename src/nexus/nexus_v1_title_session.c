@@ -263,7 +263,8 @@ int nexus_v1_title_session_render_recorded_packets(const Nexus_TitleScreen *titl
     workspace.packed_image = malloc(workspace.packed_capacity);
     if (!ram || !origins || !scratch || !workspace.decoded_pixels || !workspace.packed_image) goto done;
     memcpy(ram, session->ram, 0x100000u);
-    if (!nexus_v1_scene_depth_begin(ram, 0x100000u, 1) ||
+    if (!nexus_v1_scene_render_prepare_shade(ram, 0x100000u, 1) ||
+        !nexus_v1_scene_depth_begin(ram, 0x100000u, 1) ||
         !nexus_v1_scene_bounds_render_frame_recorded(ram, 0x100000u, 1,
             session->host.dm, session->host.dm_size, UINT32_C(0x06049b10),
             session->camera_parent, session->scene_parent, nexus_v1_scene_bounds_title_callback_idle,
