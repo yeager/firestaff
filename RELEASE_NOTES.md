@@ -112,6 +112,9 @@
 
 - Continue F31J inscription rendering after a leading-space wrap.
 
+- Prevent CSB archenemy bump reactions after victory while retaining
+  movement blocking.
+
 - Composite mixed outer and inner D3 teleporter fields in CSB Modern
   when the intervening viewport is clear.
 

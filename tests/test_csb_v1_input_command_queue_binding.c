@@ -1669,8 +1669,82 @@ static int test_original_empty_party_group(const char *path)
     return found ? 0 : 1;
 }
 
+/* GROUP.C F0209:1946-1951 ignores all events for a victorious
+ * party's archenemy. F0366 still blocks movement into the group. */
+static int test_original_victorious_archenemy(const char *path)
+{
+    CSB_V1_DungeonData dungeon;
+    int found = 0, archenemy_type = -1;
+    for (int type = 0; type < CREATURE_TYPE_COUNT; ++type) {
+        const struct CreatureBehaviorProfile_Compat *creature = CREATURE_GetProfile_Compat(type);
+        if (creature && (creature->attributes & CREATURE_ATTR_MASK_ARCHENEMY)) {
+            archenemy_type = type;
+            break;
+        }
+    }
+    if (archenemy_type < 0) return 1;
+    memset(&dungeon, 0, sizeof(dungeon));
+    if (csb_v1_dungeon_load_from_file(&dungeon, path) != 0) return 1;
+    for (int level = 0; level < dungeon.level_count && !found; ++level) {
+        for (int x = 0; x < dungeon.level_widths[level] && !found; ++x) {
+            for (int y = 0; y + 1 < dungeon.level_heights[level] && !found; ++y) {
+                CSB_V1_F0175GroupThingReceiptPc34 group;
+                if (csb_v1_dungeon_get_raw_square(&dungeon, level, x, y + 1) != 0x20 ||
+                    !csb_v1_runtime_f0175_group_thing_receipt_pc34(
+                        &dungeon, level, x, y, &group)) continue;
+                /* Use an original group square and a controlled Chaos type.
+                 * The original file is never modified. */
+                dungeon.raw_data[group.group_record_offset + 4] = (uint8_t)archenemy_type;
+                found = 1;
+                for (int won = 0; won <= 1; ++won) {
+                    CSB_V1_RuntimeProfile profile;
+                    CSB_V1_PartyState party;
+                    CSB_V1_InputCommandRuntimeResult result;
+                    struct Dm1V1InputCommandQueuePc34Compat queue;
+                    csb_v1_runtime_init(&profile, NULL);
+                    make_party(&party);
+                    party.ChampionCount = 1;
+                    party.LeaderIndex = 0;
+                    party.PartyMapX = x;
+                    party.PartyMapY = y + 1;
+                    if (csb_v1_runtime_set_party_state(&profile, &party) != 0) {
+                        csb_v1_dungeon_free(&dungeon);
+                        return 1;
+                    }
+                    profile.party_x = x;
+                    profile.party_y = y + 1;
+                    profile.party_dir = CSB_V1_DIR_NORTH;
+                    profile.current_level = level;
+                    profile.dungeon_handle = &dungeon;
+                    profile.victory = won;
+                    csb_v1_dungeon_set_current(&dungeon);
+                    csb_v1_dungeon_set_current_level(level);
+                    DM1_V1_InputCommandQueue_InitPc34Compat(&queue);
+                    DM1_V1_InputCommandQueue_EnqueueCommandPc34Compat(
+                        &queue, DM1_V1_COMMAND_MOVE_FORWARD, 0, 0);
+                    if (csb_v1_runtime_process_input_queue(
+                            &profile, &queue, 0, 0, 0, &result) != 1 ||
+                        !result.movement_blocked_by_group ||
+                        result.movement_group_reaction_scheduled != !won) {
+                        fprintf(stderr, "Original archenemy reaction failed (won=%d).\n", won);
+                        csb_v1_dungeon_free(&dungeon);
+                        return 1;
+                    }
+                }
+                printf("Original archenemy reaction matched at map %d (%d,%d).\n",
+                       level, x, y);
+            }
+        }
+    }
+    csb_v1_dungeon_free(&dungeon);
+    if (!found) fprintf(stderr, "No supported original archenemy adjacency found.\n");
+    return found ? 0 : 1;
+}
+
 int main(int argc, char **argv)
 {
+    if (argc == 3 && strcmp(argv[1], "--original-victorious-archenemy") == 0)
+        return test_original_victorious_archenemy(argv[2]);
     if (argc == 3 && strcmp(argv[1], "--original-empty-party") == 0)
         return test_original_empty_party_group(argv[2]);
     test_empty_party_group_collision();

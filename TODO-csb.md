@@ -4,6 +4,12 @@ Compare a naturally occurring control-bearing utility dialog against
 Tsugaru if one can be reached. The focused regression injects controls
 into original UTILJ text.
 
+## CSB archenemy victory verification
+
+Compare the natural Chaos encounter and victory transition against the
+original. The controlled original-dungeon test verifies only the C31
+reaction guard after victory.
+
 ## CSB F31 outer-square verification
 
 Capture visible D3 stairs and other stair zones, D2 outer

@@ -7,6 +7,18 @@ with injected controls and a synthetic font ROM. It fails on the previous
 renderer. The source strings have not been shown to contain these controls,
 and matching emulator framebuffers remain unverified.
 
+## CSB victorious-party archenemy reactions
+
+GROUP.C F0209:1946–1951 returns before scheduling a reaction for the
+archenemy after victory. A bump still blocks the party under F0366.
+The CSB runtime now preserves that distinction.
+
+A focused test loaded the F31E/J original dungeons and substituted the
+archenemy type into one group in memory at map 1 (1,11). Both editions
+blocked movement and scheduled C31 only before victory. The previous
+implementation failed the victory case. This controlled test does not
+verify the complete victory or natural encounter sequence.
+
 ## CSB F31 outer-square draw order
 
 F31 now dispatches all D3L2/D3R2 elements before the D3L/D3R

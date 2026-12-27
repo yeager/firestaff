@@ -4550,9 +4550,12 @@ static int csb_v1_runtime_schedule_party_adjacent_group_reaction(
         thing = csb_v1_dungeon_f0159_get_next_thing_pc34(
             profile->dungeon_handle, (uint16_t)thing);
     }
-    if (!creature || (profile->party_state_valid &&
-        profile->party_state.FreezeLifeTicks &&
-        !(creature->attributes & DM1_ATTR_ARCHENEMY))) return 0;
+    /* GROUP.C F0209:1946-1951 ignores the archenemy after victory
+     * before creating a C31 reaction. Other groups still react. */
+    if (!creature || ((creature->attributes & DM1_ATTR_ARCHENEMY) &&
+                      profile->victory) ||
+        (profile->party_state_valid && profile->party_state.FreezeLifeTicks &&
+         !(creature->attributes & DM1_ATTR_ARCHENEMY))) return 0;
 
     memset(&event, 0, sizeof(event));
     event.map_time = DM1_MAP_TIME_MAKE(level, profile->game_time + 1u);
