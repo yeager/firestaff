@@ -1,3 +1,16 @@
+## CSB Modern crooked stick
+
+ReDMCSB DUNGEON.C G0238 identifies C05 subtype 33 as a stick.
+F31 G0209 selects G549, a 60x11 aspect with a bent shaft and short
+offshoot. Its source attributes select the object-as-projectile path.
+Modern now renders a tapered, irregular wooden branch in both views.
+
+The local geometry test passed for finite vertices and unit normals.
+F31E/J hardware and Mesa probes passed for the floor and controlled
+projectile, and all 180 floor objects drew with the viewport restored.
+The branch shape, bark relief and flight tilt are interpretations.
+Close-up and natural motion review remain open.
+
 ## CSB Modern sling
 
 ReDMCSB DUNGEON.C G0238 identifies C05 subtype 30 as a sling.

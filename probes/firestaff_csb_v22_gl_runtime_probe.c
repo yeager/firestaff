@@ -6606,8 +6606,8 @@ int main(int argc, char **argv)
             for (i = 0; i < pixels; i += 4u)
                 weapon_changed += memcmp(saved + i, second + i, 3u) != 0;
             {
-                const int subtypes[] = {4, 22, 25, 26, 30}, graphics[] = {510, 532, 513, 544, 546};
-                for (int fixed = 0; fixed < 5; ++fixed) {
+                const int subtypes[] = {4, 22, 25, 26, 30, 33}, graphics[] = {510, 532, 513, 544, 546, 549};
+                for (int fixed = 0; fixed < 6; ++fixed) {
                     size_t visible = 0;
                     expanded[old_size + 10] = (uint8_t)subtypes[fixed];
                     if (!csb_v22_scene_projectile_object_pc34(
@@ -7301,6 +7301,11 @@ int main(int argc, char **argv)
                     if (csb_v1_viewport_f0115_first_object_native_graphic_pc34(
                             type, subtype) != 545 || changed < 20u) goto cleanup;
                     printf("CSB V2.2 F31 Slayer viewport: changed=%zu\n", changed);
+                }
+                if (type == 5 && subtype == 33) {
+                    if (csb_v1_viewport_f0115_first_object_native_graphic_pc34(
+                            type, subtype) != 549 || changed < 20u) goto cleanup;
+                    printf("CSB V2.2 F31 stick viewport: changed=%zu\n", changed);
                 }
                 if (type == 5 && subtype == 30) {
                     if (csb_v1_viewport_f0115_first_object_native_graphic_pc34(

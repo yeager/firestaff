@@ -585,6 +585,59 @@ int csb_v22_arrow_build(float *vertices, size_t capacity, int *vertex_count)
     return 1;
 }
 
+int csb_v22_stick_build(float *vertices, size_t capacity, int *vertex_count)
+{
+    /* G549 shows a crooked branch with a short offshoot. Cross sections
+     * retain the changing thickness of the source silhouette. */
+    static const SwordPoint centers[] = {
+        {-29,1.15f,3.8f},{-25,1.2f,3.1f},{-19,1.1f,2.6f},
+        {-13,1.15f,1.8f},{-7,1.2f,1.1f},{0,1.1f,0.5f},
+        {7,1.2f,0},{14,1.1f,-0.5f},{21,1.0f,-1.1f},{29,0.8f,-1.6f}
+    };
+    static const float radius[] = {1.15f,1.35f,1.15f,1.3f,1.1f,1.2f,1.1f,1.05f,0.85f,0.55f};
+    static const SwordPoint twig[] = {
+        {7,1.2f,0},{9,1.05f,-1.8f},{10.5f,0.8f,-3.6f},{11,0.65f,-5.1f}
+    };
+    static const float twig_radius[] = {0.85f,0.72f,0.55f,0.25f};
+    enum { SIDES = 8, MAIN = 10, TWIG = 4,
+           COUNT = (MAIN+TWIG-2)*SIDES*6 + 4*SIDES*3 };
+    if (!vertices || !vertex_count || capacity < (size_t)COUNT*8u) return 0;
+    int n = 0;
+    for (int branch = 0; branch < 2; ++branch) {
+        const SwordPoint *center = branch ? twig : centers;
+        const float *r = branch ? twig_radius : radius;
+        int rings = branch ? TWIG : MAIN;
+        for (int ring = 0; ring < rings-1; ++ring) for (int side = 0; side < SIDES; ++side) {
+            SwordPoint p[4];
+            for (int k = 0; k < 4; ++k) {
+                int row = ring+(k >= 2), col = side+(k == 1 || k == 2);
+                float a = 6.28318530718f*col/SIDES;
+                float rough = 1.0f + 0.09f*sinf(row*1.7f+(col%SIDES)*2.1f);
+                p[k] = (SwordPoint){center[row].x + r[row]*cosf(a)*0.13f,
+                    center[row].y+r[row]*cosf(a)*0.75f*rough,
+                    center[row].z+r[row]*sinf(a)*rough};
+            }
+            sword_quad(vertices+n*8,p[0],p[1],p[2],p[3],side%3);
+            n += 6;
+        }
+        for (int end = 0; end < 2; ++end) for (int side = 0; side < SIDES; ++side) {
+            int row = end ? rings-1 : 0;
+            SwordPoint p[2];
+            for (int k = 0; k < 2; ++k) {
+                float a = 6.28318530718f*(side+k)/SIDES;
+                float rough = 1.0f + 0.09f*sinf(row*1.7f+((side+k)%SIDES)*2.1f);
+                p[k] = (SwordPoint){center[row].x+r[row]*cosf(a)*0.13f,
+                    center[row].y+r[row]*cosf(a)*0.75f*rough,
+                    center[row].z+r[row]*sinf(a)*rough};
+            }
+            sword_triangle(vertices+n*8,center[row],p[end ? 0 : 1],p[end ? 1 : 0],1);
+            n += 3;
+        }
+    }
+    *vertex_count = n;
+    return n == COUNT;
+}
+
 /* A planar cord follows the source sling's folded floor silhouette. */
 static void sling_cord_segment(float *vertices, const SwordPoint *a,
                                const SwordPoint *b, int material)

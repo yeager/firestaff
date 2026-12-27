@@ -327,6 +327,13 @@ int main(void)
         }
     }
     assert(!csb_v22_slayer_flight_transform(front, n, 4, 0, 0));
+    assert(!csb_v22_stick_build(front, 1, &n));
+    assert(csb_v22_stick_build(front, capacity, &n) && n == 672);
+    for (int i = 0; i < n; ++i) {
+        const float *v = front+i*8;
+        for (int c = 0; c < 8; ++c) assert(isfinite(v[c]));
+        assert(fabsf(v[5]*v[5]+v[6]*v[6]+v[7]*v[7]-1) < 0.0001f);
+    }
     assert(!csb_v22_sling_build(front, 1, &n));
     assert(csb_v22_sling_build(front, capacity, &n) && n == 456);
     for (int i = 0; i < n; ++i) {
