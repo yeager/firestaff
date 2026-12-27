@@ -25,7 +25,8 @@
   a foreground flask in Modern DM1.
 
 - Show the Boots of Speed and helmet in 3D beside the Oitu on map 11
-  in Modern DM1. Restore the floor visible around the boots.
+  in Modern DM1. Restore the floor visible around the boots and
+  darken the distant pair while keeping its gold trim.
 
 - Show ordinary Foot Plate in steel on the Modern DM1 floor while
   preserving its inventory and cursor icon.

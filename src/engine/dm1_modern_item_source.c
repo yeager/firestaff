@@ -1,5 +1,7 @@
 #include "dm1_modern_item_mesh.h"
 #include "dm1_modern_scene.h"
+#include "vga_palette_pc34_compat.h"
+#include <math.h>
 #include "m11_game_view.h"
 #include "dm1_v1_dungeon_thing_data_pc34_compat.h"
 #include "dm1_v1_viewport_floor_ceiling_items_pc34_compat.h"
@@ -161,6 +163,25 @@ int dm1_modern_item_identity(const struct DungeonThings_Compat *t,
     *outType=type;*outSubtype=sub;return 1;
 }
 
+void dm1_modern_apply_floor_palette(Dm1ModernPrimitive *p,
+    const M11_Dm1FloorItemHostPresentationReceipt *item,int level)
+{
+    /* PC34 F0115 and F0129 use G0213 on the two farthest scale steps.
+     * G580's white upper (15) becomes grey (13). Its gold trim (11)
+     * keeps its index. Transfer the neutral ratio to linear albedo,
+     * leaving reflections and the original draw pixels intact. */
+    p->sourceItemNeutralLoss=0;
+    if(!p->sourceItemMesh || p->sourceItemType!=THING_TYPE_ARMOUR ||
+       p->sourceItemSubtype!=56u || item->graphicsId!=580 ||
+       item->sourceZone!=2500 || item->assetWidth!=48 || item->assetHeight!=28 ||
+       item->sourcePaletteIndex!=2 ||
+       (item->sourceScaleUnits!=14 && item->sourceScaleUnits!=12) ||
+       (unsigned)level>=VGA_PALETTE_PC34_BRIGHTNESS_LEVELS)return;
+    const unsigned char (*rgb)[3]=G9010_auc_VgaPaletteAll_Compat[level];
+    float gain=(float)rgb[DM1_FloorOrnPalette_D3[15]][0]/rgb[15][0];
+    p->sourceItemNeutralLoss=(uint8_t)(255.0f*(1.0f-powf(gain,2.2f))+0.5f);
+}
+
 void dm1_modern_bind_floor_mesh(Dm1ModernPrimitive *p,
     const M11_Dm1FloorItemHostPresentationReceipt *item,
     unsigned type,unsigned subtype,int direction)
@@ -172,6 +193,7 @@ void dm1_modern_bind_floor_mesh(Dm1ModernPrimitive *p,
     p->sourceItemSubtype=(uint8_t)subtype;
     p->sourceItemFacing=(uint8_t)((direction+2)&3);
     p->sourceItemMirror=0;
+    p->sourceItemNeutralLoss=0;
     p->sourceItemDisplayTilt=0;
     p->sourceItemGreavesFloor=0;
     p->creatureDrawSequence=item->drawSequence;

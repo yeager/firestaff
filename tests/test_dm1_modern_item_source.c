@@ -1,5 +1,6 @@
 #include "dm1_modern_item_mesh.h"
 #include "dm1_modern_scene.h"
+#include "dm1_modern_creature_transform.h"
 #include "m11_game_view.h"
 #include "dm1_v1_dungeon_thing_data_pc34_compat.h"
 #include "dm1_v1_viewport_floor_ceiling_items_pc34_compat.h"
@@ -112,6 +113,48 @@ int main(void)
    r.graphicsId=575;r.assetWidth=23;r.assetHeight=14;r.sourceMirrored=mirror;
    dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_JUNK,25,d);
    if(p.sourceItemMirror!=mirror||p.sourceItemFacing!=((d+2)&3))return 1;
+  }
+ }
+ /* F0115 G580 D3 uses 15 -> 13 at each of the six VGA light levels.
+  * The gold material keeps index 11. Never change the shared asset. */
+ {
+  static const unsigned loss[]={134,150,172,200,233,255};
+  M11_Dm1FloorItemHostPresentationReceipt r={0};
+  Dm1ModernPrimitive p={0};
+  p.kind=DM1_MODERN_ITEM;
+  r.graphicsId=580;r.sourceZone=2500;r.assetWidth=48;r.assetHeight=28;
+  r.sourcePaletteIndex=2;r.sourceScaleUnits=14;
+  dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_ARMOUR,56,1);
+  const DM1ModernItemImport *boots=dm1_modern_item_pose(&p);
+  if(!boots || !boots->rest || boots->surfaceCount!=boots->rest->vertexCount ||
+     boots->materialCount!=3)return 1;
+  for(int level=0;level<6;level++){
+   unsigned seen=0;
+   r.sourceScaleUnits=level&1?12:14;
+   dm1_modern_apply_floor_palette(&p,&r,level);
+   if(p.sourceItemNeutralLoss!=loss[level])return 1;
+   for(unsigned i=0;i<boots->surfaceCount;i++){
+    const DM1ModernCreatureVertex *v=boots->rest->vertices+i;
+    const DM1ModernCreatureSurface *surface=boots->surfaces+i;
+    float color[3],gain=v->material==2?1.0f:(255-loss[level])/255.0f;
+    dm1_creature_surface_color(&p,v,surface,color);
+    if(v->material>=3)return 1;
+    seen|=1u<<v->material;
+    for(int c=0;c<3;c++)
+     if(fabsf(color[c]-gain*boots->materials[v->material].baseColor[c])>1.0e-5f)return 1;
+   }
+   if(seen!=7u)return 1;
+  }
+  for(int k=0;k<6;k++){
+   M11_Dm1FloorItemHostPresentationReceipt stale=r;
+   if(k==0)stale.graphicsId=556;
+   if(k==1)stale.sourceZone=2548;
+   if(k==2)stale.sourcePaletteIndex=1;
+   if(k==3)stale.sourceScaleUnits=21;
+   if(k==4)p.sourceItemSubtype=15;
+   dm1_modern_apply_floor_palette(&p,&stale,k==5?6:5);
+   if(p.sourceItemNeutralLoss)return 1;
+   p.sourceItemSubtype=56;
   }
  }
  /* G583 is the last armour row. Reject stale boots and the next index. */

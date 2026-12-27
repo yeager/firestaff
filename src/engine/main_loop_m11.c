@@ -3611,6 +3611,8 @@ static int m11_present_dm1_modern_scene(const M11_GameViewState* view,
                             &itemType, &itemSubtype) &&
                         dm1_modern_floor_item_import_checked(itemType, itemSubtype)) {
                         dm1_modern_bind_floor_mesh(&sprite, item, itemType, itemSubtype, d);
+                        if (item->sourcePaletteIndex == 2)
+                            dm1_modern_apply_floor_palette(&sprite, item, M11_GameView_GetDungeonPaletteIndex(view));
                         sourceItemMeshBound |= UINT64_C(1) << ordinal;
                     }
                     if (!dm1_modern_scene_add_primitive(&scene, &sprite))

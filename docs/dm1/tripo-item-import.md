@@ -72,6 +72,26 @@ The G551 helmet at (23,13) has 200 surviving writes from (22,13) and
 16 from (25,13). These checks exercise the original media in the game
 view with controlled party positions.
 
+### Boots of Speed at distance
+
+ReDMCSB DUNVIEW.C F0115 selects G0213 for the D3 palette at scales
+14/32 and 12/32. In G580 the white upper uses color 15, which G0213
+remaps to grey 13. The gold trim uses 11 and keeps that index. The
+Modern renderer uses the ratio between colors 13 and 15 at the active
+G9010 VGA light level, raised to 2.2 for linear color. That factor
+darkens the neutral upper and sole without changing the gold material,
+surface roughness or reflections. It is an interpretation of the
+distance palette. Nearer pairs, inventory and cursor models retain
+their existing finishes.
+
+A controlled map 11 check at (26,13) west uses 14/32 scale. At LIGHT5
+the 81 visible pixels with index 13 are black. The mesh still reflects
+some light. In a separate diagnostic the party's magical light was set
+to 99, 75, 50, 25, 1 and 0 to exercise all six F0337 levels. Mean red
+on the upper of the left boot fell from 99 through 91, 79, 62 and 40
+to 21 on CPU and OpenGL, measured at x=182–192, y=409–419 on the
+1280×800 canvas. At LIGHT5 the same sample previously averaged 141.
+
 ## Long-neck flasks
 
 ReDMCSB DUNGEON.C G0237 lines 89–98 and 103 select G501 for potion

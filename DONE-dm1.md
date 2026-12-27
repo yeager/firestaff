@@ -6,6 +6,11 @@ all 1,065 floor samples beneath the boots matched a reference draw with
 the pair removed. The CPU and OpenGL tests covered the toe direction,
 foreground wall and right viewport edge. Both 164-frame PC34 runs passed.
 
+The D3 Boots of Speed now follow the PC34 distance palette. The
+six-level check covered the upper, sole and gold trim. Controlled
+map 11 CPU and OpenGL comparisons also verified that the other three
+boot views retained identical output.
+
 ## Modern compass
 
 PC34 G533 reuses the CSB compass case and dial with DM1 source binding.

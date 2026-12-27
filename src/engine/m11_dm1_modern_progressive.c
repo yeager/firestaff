@@ -861,6 +861,8 @@ static int progressive_bind_items(const M11_GameViewState *view,
         primitive.kind=DM1_MODERN_ITEM;
         primitive.materialId=13;
         dm1_modern_bind_floor_mesh(&primitive,&item,type,subtype,direction);
+        if(item.sourcePaletteIndex==2)
+            dm1_modern_apply_floor_palette(&primitive,&item,M11_GameView_GetDungeonPaletteIndex(view));
         if(oituOnly && !primitive.sourceItemMesh)goto fail;
         if(!item.floorItemLane || item.sourceZone!=2500 || !primitive.sourceItemMesh)
             floorOnly=0;

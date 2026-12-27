@@ -437,6 +437,12 @@ static inline void dm1_creature_surface_color(
     const DM1ModernCreatureSurface *surface, float color[3])
 {
     memcpy(color, surface->baseColor, 3 * sizeof(float));
+    if (p->kind == DM1_MODERN_ITEM && p->sourceItemMesh &&
+        p->sourceItemNeutralLoss && p->sourceItemType == THING_TYPE_ARMOUR &&
+        p->sourceItemSubtype == 56 && rest->material < 2) {
+        float gain = 1.0f - p->sourceItemNeutralLoss / 255.0f;
+        for (int k = 0; k < 3; k++) color[k] *= gain;
+    }
     /* The stones go dark around the exposed G606 eye, with a bright rim. */
     if (p->kind == DM1_MODERN_CREATURE && p->sourceCreatureType == 7 &&
         rest->material == 0) {

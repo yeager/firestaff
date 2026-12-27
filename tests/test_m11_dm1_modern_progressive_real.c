@@ -1123,12 +1123,17 @@ static int oitu_boot_check(M11_GameViewState *s,const uint8_t *indexed,
     int row,int mirror)
 {
     static const unsigned ordinal[2][2]={{0,2},{0,1}};
+    static const int remap[2][2]={{0,1},{1,2}};
     static const unsigned visible[2][2]={{330,353},{216,166}};
     static uint8_t floor[320*200],restored[320*200],owner[224*136],indices[224*136];
     static uint8_t pixels[48*28*4];
     unsigned slot=ordinal[row-1][mirror],w,h,count=0;
+    int distant=remap[row-1][mirror]==2;
+    unsigned gold=0,bright=0,grey=0;
     M11_Dm1FloorItemHostPresentationReceipt r;
     if(!M11_GameView_CopyDm1FloorItemDrawProjectedRgba(s,slot,&r,pixels,sizeof(pixels),&w,&h) ||
+       r.sourcePaletteIndex!=remap[row-1][mirror] ||
+       (distant && (r.sourceScaleUnits!=14 || M11_GameView_GetDungeonPaletteIndex(s)!=5)) ||
        r.graphicsId!=580 || r.sourceThing!=0x183a || r.sourceMirrored ||
        r.destinationX<0 || r.destinationY<33 || r.destinationY+(int)h>169 ||
        (r.destinationX+(int)w>224)!=(row==1 && !mirror))return 0;
@@ -1146,7 +1151,8 @@ static int oitu_boot_check(M11_GameViewState *s,const uint8_t *indexed,
     M11_GameView_Draw(s,restored,320,200);
     if(memcmp(indexed,restored,sizeof(restored)))return 0;
     /* In both G580 and its floor mesh the toes point right of the cuffs.
-     * Count bright metal in the projected mesh and exclude native shadows. */
+     * In D3, G0213 maps white index 15 to grey 13, which is black
+     * at LIGHT5. Track the remaining cool reflections in that view. */
     unsigned sum[2][2]={{0}},samples[2][2]={{0}};
     for(unsigned y=0;y<h;y++)for(unsigned x=0;x<w && r.destinationX+x<224;x++){
         unsigned px=r.destinationX+x,py=r.destinationY+y,at=(py-33)*224+px;
@@ -1154,6 +1160,7 @@ static int oitu_boot_check(M11_GameViewState *s,const uint8_t *indexed,
         if(writers[at]==slot+1){
             if(!pixels[(y*w+x)*4+3] || owner[at]!=2 || indices[at]!=floor[py*320+px])return 0;
             count++;
+            if(distant && indexed[py*320+px]==29)grey++;
             if((upper || lower) && indexed[py*320+px]!=16){
                 samples[0][lower]++;sum[0][lower]+=x;
             }
@@ -1164,12 +1171,18 @@ static int oitu_boot_check(M11_GameViewState *s,const uint8_t *indexed,
         if(!upper && !lower && !wall)continue;
         for(unsigned j=0;j<4;j++)for(unsigned i=0;i<4;i++){
             const uint8_t *c=rgba+(((py*4+j)*1280+px*4+i)*4);
-            if(c[0]>=130 && c[2]>110){
+            int silver=c[0]>=130 && c[2]>110;
+            if(distant){
+                bright+=silver;
+                gold+=c[0]>110 && c[0]>2*c[2];
+            }
+            if(distant?(c[2]>20 && c[0]<c[2]):silver){
                 if(wall)return 0;
                 samples[1][lower]++;sum[1][lower]+=x;
             }
         }
     }
+    if(distant && (grey!=81 || gold<70 || bright>40))return 0;
     for(int k=0;k<2;k++)
         if(samples[k][0]<20 || samples[k][1]<20 ||
            sum[k][1]*samples[k][0]<=sum[k][0]*samples[k][1])return 0;

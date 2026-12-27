@@ -73,4 +73,7 @@ int dm1_modern_fit_floor_greaves(struct Dm1ModernPrimitive *p);
 void dm1_modern_bind_floor_mesh(struct Dm1ModernPrimitive *p,
     const struct M11_Dm1FloorItemHostPresentationReceipt *item,
     unsigned type,unsigned subtype,int direction);
+/* Apply the active PC34 dungeon palette to a bound floor mesh. */
+void dm1_modern_apply_floor_palette(struct Dm1ModernPrimitive *p,
+    const struct M11_Dm1FloorItemHostPresentationReceipt *item,int level);
 #endif
