@@ -8,8 +8,8 @@
 - Render the source-backed Mail Aketon and Mithral Aketon with ring relief.
 - Render the source-backed robe bodies with woven cloth relief.
 - Render the source-backed boulder with shared Bob geometry.
-- Scale PC34 DM1 floor items directly ahead at the same distance as
-  items in the side lanes. This also corrects the pickup rectangles.
+- Match PC34 floor-item scale and bottom-row placement to the original
+  view-square coordinates, including pickup rectangles.
 - Render Calista and Crown of Nerra in Modern DM1 with a shared gold circlet
   and faceted jewels.
 - Render the four closed helmets in Modern DM1 with a hinged visor and dark vents.
