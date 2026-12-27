@@ -262,12 +262,12 @@ int main(void)
    if(p.sourceItemMirror!=mirror||p.sourceItemFacing!=((d+2)&3))return 1;
   }
  }
- /* G518 serves mail shirts and leg pieces. Bind only the two shirts. */
+ /* G518 serves the torso, leg and foot slots with separate icons. */
  {
   struct DungeonArmour_Compat armour[1]={{0}};
   unsigned char raw[4]={0};
   unsigned short mail=(unsigned short)(THING_TYPE_ARMOUR<<10);
-  const unsigned variants[]={32,34},icons[]={75,76};
+  const unsigned variants[]={32,34,33,35,37,54},icons[]={75,76,91,92,115,141};
   const DM1ModernItemImport *base=dm1_modern_item_import_checked(THING_TYPE_ARMOUR,32);
   things.loaded=1;things.armours=armour;things.armourCount=1;
   things.thingCounts[THING_TYPE_ARMOUR]=1;
@@ -277,24 +277,37 @@ int main(void)
      dm1_modern_item_import_checked(THING_TYPE_ARMOUR,35)||
      dm1_modern_item_import_checked(THING_TYPE_ARMOUR,37)||
      dm1_modern_item_import_checked(THING_TYPE_ARMOUR,54))return 1;
-  for(unsigned n=0;n<2;n++){
+  for(unsigned n=0;n<6;n++){
    unsigned v=variants[n];armour[0].type=v;raw[2]=(unsigned char)v;
-   const DM1ModernItemImport *a=dm1_modern_item_import_checked(THING_TYPE_ARMOUR,v);
-   if(!a||a->rest!=base->rest||dm1_item_sprite_index(THING_TYPE_ARMOUR,v)!=518||
+   const DM1ModernItemImport *a=dm1_modern_floor_item_import_checked(THING_TYPE_ARMOUR,v);
+   if(!a||(a->rest==base->rest)!=(n<2||v==54)||dm1_item_sprite_index(THING_TYPE_ARMOUR,v)!=518||
       dm1_v1_dungeon_get_object_icon_index_pc34(&things,mail,0)!=(int)icons[n]||
       !dm1_modern_item_identity(&things,mail,518,&type,&sub)||
       type!=THING_TYPE_ARMOUR||sub!=v||
       dm1_modern_item_identity(&things,mail,519,&type,&sub))return 1;
+   raw[2]=(unsigned char)variants[(n+1)%6];
+   if(dm1_modern_item_identity(&things,mail,518,&type,&sub))return 1;
   }
   raw[2]=32;
   if(dm1_modern_item_identity(&things,mail,518,&type,&sub))return 1;
   things.armours=NULL;things.armourCount=0;
-  for(int d=0;d<4;d++)for(int mirror=0;mirror<2;mirror++){
+  for(unsigned n=0;n<6;n++)for(int d=0;d<4;d++)for(int mirror=0;mirror<2;mirror++){
    M11_Dm1FloorItemHostPresentationReceipt r={0};
    Dm1ModernPrimitive p={0};
    r.graphicsId=518;r.assetWidth=59;r.assetHeight=21;r.sourceMirrored=mirror;
-   dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_ARMOUR,32,d);
-   if(p.sourceItemMirror!=mirror||p.sourceItemFacing!=((d+2)&3))return 1;
+   r.sourceZone=2500;r.sourceZoneRow=8;p.height=14;p.width=39;
+   unsigned v=variants[n];
+   dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_ARMOUR,v,d);
+   if(!p.sourceItemMesh||p.sourceItemMirror!=mirror||p.sourceItemFacing!=((d+2)&3)||
+      dm1_modern_item_pose(&p)!=dm1_modern_floor_item_import_checked(THING_TYPE_ARMOUR,v)||
+      fabsf(p.y-0.5f*p.height+7.0f)>0.001f||p.previousY!=p.y)return 1;
+   if(n<2)continue;
+   r.sourceZoneRow=7;
+   dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_ARMOUR,v,d);
+   if(p.sourceItemMesh)return 1;
+   r.sourceZoneRow=8;r.assetWidth=58;
+   dm1_modern_bind_floor_mesh(&p,&r,THING_TYPE_ARMOUR,v,d);
+   if(p.sourceItemMesh)return 1;
   }
  }
  /* The Elven Doublet and Huke use the same G506 floor graphic. */

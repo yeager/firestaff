@@ -1550,6 +1550,7 @@ static int progressive_bind_items(const M11_GameViewState *view,
         if(!primitive.sourceItemMesh&&
            ((type==THING_TYPE_JUNK&&(subtype==46u||subtype==50u))||
             (type==THING_TYPE_ARMOUR&&(dm1_modern_elven_garment_icon(subtype)>=0||
+                                       dm1_modern_floor_mail_icon(subtype)>=0||
                                        subtype==41u||
                                        dm1_modern_leg_plate_icon(subtype)>=0))))continue;
         for(unsigned i=0;i<SOURCE_W*SOURCE_H;i++){

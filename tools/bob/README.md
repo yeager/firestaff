@@ -53,3 +53,23 @@ python3 -B tools/bob/export_dm1_elven_garment.py \
     --work-dir .codex-scratch/elven-garment \
     --output src/engine/dm1_modern_elven_garment_mesh.inc
 ```
+
+## PC34 G518 mail
+
+The shared CSB mail Aketon is a torso garment with sleeves. It also
+fits Flamebain, which has the same 0x0408 equipment mask. The 0x0410
+leg slot and 0x0420 foot slot use separate folded leggings and paired
+stockings. Their shapes and the dark edge binding interpret the common
+59 × 21 floor image. The two leg variants share geometry and use the
+iron and mithral finishes of the Aketons.
+
+```sh
+python3 -B tools/bob/export_dm1_mail.py \
+    --work-dir .codex-scratch/mail \
+    --output-dir src/engine
+```
+
+The optional box projection in the shared exporter chooses each face's
+widest plane for the ring pattern. It splits UV seams after calculating
+the smooth normals and omits collinear triangles from the OBJ fan.
+The mesh test checks that each remaining UV triangle has nonzero area.

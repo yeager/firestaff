@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- In the nearest center floor view, Modern DM1 shows folded Leg Mail
+  and Mithral Mail, paired Hosen and a mail shirt for Flamebain.
+
 - Modern DM1 shows the Elven Doublet and Elven Huke as folded green
   cloth with yellow stitching and red studs on the dungeon floor.
 

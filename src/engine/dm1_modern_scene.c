@@ -1605,7 +1605,7 @@ static int draw_creature_mesh(const Dm1ModernScene *scene,
                dm1_creature_uv_continuous(13,au,a->v,bu,b->v,cu,c->v)))&&
              mesh->vertices[mesh->indices[i]].material==0;
   int mail=p->sourceItemMesh&&p->sourceItemType==THING_TYPE_ARMOUR&&
-           (p->sourceItemSubtype==32u||p->sourceItemSubtype==34u);
+           dm1_modern_mail_surface(p->sourceItemSubtype,mesh->vertices[mesh->indices[i]].material);
   int robe=!p->sourceItemMesh&&p->sourceCreatureType==14&&
            mesh->vertices[mesh->indices[i]].material==0;
   int cloth=p->sourceItemMesh?

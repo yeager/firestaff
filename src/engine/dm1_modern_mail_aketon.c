@@ -1,5 +1,5 @@
 /* G518 provides the Mail Aketon and Mithral Aketon. The CSB Bob mesh
- * lies flat in XZ. Leg Mail, Hosen and Flamebain retain their own paths.
+ * lies flat in XZ. Flamebain shares the standard shirt on the floor.
  * DUNGEON.C G0237 and DUNVIEW.C G0209 select the source graphic. */
 #include "dm1_modern_item_mesh.h"
 #include "csb_v22_mail_aketon.h"

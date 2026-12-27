@@ -325,6 +325,8 @@ static int render(int clipped,unsigned *coverage)
 #endif
 #ifdef DM1_ITEM_MAIL_TEST
  p.height=p.width*(21.0f/59.0f);
+ if(dm1_modern_floor_mail_icon(mailSubtype)>=0&&mailSubtype!=54u)
+  p.height*=DM1_MODERN_LOWER_MAIL_HEIGHT_RATIO;
 #endif
  p.sourceMaskX=0;p.sourceMaskY=33;
  memset(mask,255,sizeof(mask));memset(occluder,255,sizeof(occluder));
@@ -660,6 +662,33 @@ int main(void)
   if(!render(0,&baseline))return 1;
   mailSubtype=34;
   if(!render(0,&variant)||variant!=baseline)return 1;
+  mailSubtype=54;
+  if(!render(0,&variant)||variant!=baseline)return 1;
+  const DM1ModernItemImport *legs=dm1_modern_floor_item_import_checked(THING_TYPE_ARMOUR,33);
+  const DM1ModernItemImport *bright=dm1_modern_floor_item_import_checked(THING_TYPE_ARMOUR,35);
+  const DM1ModernItemImport *feet=dm1_modern_floor_item_import_checked(THING_TYPE_ARMOUR,37);
+  if(!legs||!bright||!feet||legs->rest==iron->rest||feet->rest==legs->rest||
+     legs->rest!=bright->rest||legs->surfaces==bright->surfaces||
+     legs->materials[0].baseColor[0]>=bright->materials[0].baseColor[0])return 1;
+  for(unsigned n=0;n<2;n++){
+   const DM1ModernCreatureMesh *m=(n?feet:legs)->rest;
+   unsigned used=0;
+   for(unsigned j=0;j<m->indexCount;j+=3){
+    const DM1ModernCreatureVertex *a=m->vertices+m->indices[j];
+    const DM1ModernCreatureVertex *b=m->vertices+m->indices[j+1];
+    const DM1ModernCreatureVertex *c=m->vertices+m->indices[j+2];
+    float area=(b->u-a->u)*(c->v-a->v)-(c->u-a->u)*(b->v-a->v);
+    if(!isfinite(area)||fabsf(area)<1e-10f)return 1;
+    used|=1u<<a->material;
+   }
+   if(used!=3u)return 1;
+  }
+  mailSubtype=33;
+  if(!render(0,&baseline)||baseline<100)return 1;
+  mailSubtype=35;
+  if(!render(0,&variant)||variant!=baseline)return 1;
+  mailSubtype=37;
+  if(!render(0,&variant)||variant<100)return 1;
   mailSubtype=32;
  }
 #endif

@@ -1939,7 +1939,7 @@ static int append_creature_mesh(const Dm1ModernScene *scene,const Dm1ModernCamer
   if(p->sourceItemMesh&&p->sourceItemType==THING_TYPE_ARMOUR&&
      dm1_modern_woven_surface(p->sourceItemSubtype,point->material))v.tint=-13.0f;
   if(p->sourceItemMesh&&p->sourceItemType==THING_TYPE_ARMOUR&&
-     (p->sourceItemSubtype==32u||p->sourceItemSubtype==34u))v.tint=-12.0f;
+     dm1_modern_mail_surface(p->sourceItemSubtype,point->material))v.tint=-12.0f;
   /* -2.25 keeps plain mesh shading and marks authorized clear glass. */
   if(p->sourceItemMesh && p->materialId==13 && p->sourceVisibility.rgba8 &&
      (scene->primitiveCount==1 || stack) && scene->sourceSurfaceLuminance &&

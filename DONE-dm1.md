@@ -12856,3 +12856,22 @@ pickup and drop at (20,4) moved Thing 0x184b to cell 1 as 0x584b.
 Both renderers accepted four of eight sampled views after the drop.
 The other four retained the original presentation. Only the Huke was
 visually reviewed in the dungeon.
+
+## PC34 G518 mail in the nearest center floor view
+
+Leg Mail and Mithral Mail use folded leggings. Hosen uses a pair of
+mail stockings. Flamebain reuses the Aketon. The armour rows 33, 35,
+37 and 54 require matching raw records, equipment masks, icons 91, 92,
+115 and 141 respectively and the 59 × 21 G518 floor image. The new
+rows keep the original sprite outside C2500 row 8. Inventory and
+cursor registrations are unchanged.
+
+Bob reproduced the shared CSB Aketon and the two new meshes. The
+identity check and CPU and OpenGL item and mail tests passed. Original
+PC34 probes admitted Leg Mail on map 3, Leg Mail and Hosen in the
+four-item pile on map 4 and Mithral Mail on map 5. The map 4 pieces
+overlap. A controlled pickup of Hosen there and drop on map 2 also
+showed the stockings separately in two views. The two renderers
+agreed on all 20 sampled item receipts and eight after the drop.
+The map 6 probe did not expose a Flamebain receipt. Its shirt fit
+was checked in the focused render test.

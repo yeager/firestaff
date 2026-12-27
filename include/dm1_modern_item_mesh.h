@@ -11,6 +11,24 @@ const DM1ModernItemImport *dm1_modern_item_import_checked(unsigned type,unsigned
 /* Floor-only meshes preserve the individual inventory and leader-cursor
  * icons when an item has only a floor model. */
 const DM1ModernItemImport *dm1_modern_floor_item_import_checked(unsigned type,unsigned subtype);
+/* Additional G518 rows use the floor mesh only. The two Aketons also
+ * have independent inventory registrations. */
+#define DM1_MODERN_LOWER_MAIL_HEIGHT_RATIO 0.64f
+static inline int dm1_modern_floor_mail_icon(unsigned subtype)
+{
+    switch(subtype){
+    case 33:return 91;
+    case 35:return 92;
+    case 37:return 115;
+    case 54:return 141;
+    default:return -1;
+    }
+}
+static inline int dm1_modern_mail_surface(unsigned subtype,unsigned material)
+{
+    return material==0&&(subtype==32u||subtype==34u||dm1_modern_floor_mail_icon(subtype)>=0);
+}
+
 static inline int dm1_modern_elven_garment_icon(unsigned subtype)
 {
     return subtype==13?71:subtype==14?87:-1;
