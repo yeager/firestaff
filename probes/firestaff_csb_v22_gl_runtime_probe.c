@@ -6521,9 +6521,13 @@ int main(int argc, char **argv)
             }
         } else valid = 0;
         size_t hidden = 0, visible = 0;
+        /* D2C is drawn between the outer field and D1C. Its source
+         * rectangle is disjoint from the outer masks. */
+        for (int both_walls = 0; valid && both_walls < 2; ++both_walls)
         for (int field_kind = 0; valid && field_kind < 2; ++field_kind)
         for (int side = 0; valid && side < 2; ++side) {
             size_t side_hidden = 0, side_visible = 0;
+            dungeon.raw_data[offsets[6]] = both_walls ? 0u : 0x20u;
             dungeon.raw_data[offsets[14]] = field_kind ? 0x30u : 0x20u;
             dungeon.raw_data[offsets[15]] = field_kind ? 0x30u : 0x20u;
             for (int s = 0; s < 2; ++s) {
@@ -6588,7 +6592,7 @@ int main(int argc, char **argv)
         runtime->party_x = saved_x; runtime->party_y = saved_y;
         free(field);
         if (!valid) { fprintf(stderr, "D3 wall mask hidden=%zu visible=%zu\n", hidden, visible); goto cleanup; }
-        printf("CSB V2.2 D3 outer teleporter/fluxcage behind D1C: source wall mask hidden=%zu visible=%zu exact second-wall=rejected\n",
+        printf("CSB V2.2 D3 outer teleporter/fluxcage behind D1C with/without D2C: source mask hidden=%zu visible=%zu extra-wall=rejected\n",
                hidden, visible);
     }
     {
@@ -6673,7 +6677,7 @@ int main(int argc, char **argv)
                 dungeon.raw_data[heads[s]] = 0xfeu;
                 dungeon.raw_data[heads[s] + 1] = 0xffu;
             }
-            dungeon.raw_data[offsets[3]] = 0x20u;
+            dungeon.raw_data[offsets[13]] = 0x20u;
             valid = csb_v22_gl_viewport_draw(&viewport, profile, runtime, initial_palette,
                 view_projection, first, pixels, WIDTH * 4, &viewport_quads);
             if (field_kind) {
@@ -6706,11 +6710,11 @@ int main(int argc, char **argv)
                     view_projection, second, pixels, WIDTH * 4, &viewport_quads);
             if (valid) for (size_t p = 0; p < pixels; p += 4u)
                 if (memcmp(first + p, second + p, 3u)) valid = 0;
-            dungeon.raw_data[offsets[3]] = 0u; /* second wall unsupported */
+            dungeon.raw_data[offsets[13]] = 0u; /* third wall unsupported */
             if (valid && csb_v22_gl_viewport_draw(&viewport, profile, runtime,
                 initial_palette, view_projection, second, pixels, WIDTH * 4, &viewport_quads))
                 valid = 0;
-            dungeon.raw_data[offsets[3]] = 0x20u;
+            dungeon.raw_data[offsets[13]] = 0x20u;
             dungeon.map_random_wall_ornament_count[level] = 1;
             if (valid && csb_v22_gl_viewport_draw(&viewport, profile, runtime,
                 initial_palette, view_projection, second, pixels, WIDTH * 4, &viewport_quads))
@@ -6731,7 +6735,7 @@ int main(int argc, char **argv)
         runtime->party_x = saved_x; runtime->party_y = saved_y;
         free(field);
         if (!valid) { fprintf(stderr, "D3 D2C wall mask hidden=%zu visible=%zu\n", hidden, visible); goto cleanup; }
-        printf("CSB V2.2 D3 outer teleporter/fluxcage behind D2C: source wall overlap=%zu field pixels=%zu exact second-wall=rejected\n",
+        printf("CSB V2.2 D3 outer teleporter/fluxcage behind D2C: source wall overlap=%zu field pixels=%zu extra-wall=rejected\n",
                hidden, visible);
     }
     {
